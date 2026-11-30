@@ -29,7 +29,7 @@ of the hold, and must be caught on some histories, by the statement named in its
 -/
 open JinagaSpec
 
--- To memoize `Proof.bound` per read (`main`).
+-- To memoize `Proof.bound` per specification (`boundWith`).
 deriving instance BEq for Condition, Match
 deriving instance BEq for Projection, Component
 deriving instance BEq for Specification
@@ -54,10 +54,20 @@ def policyVia (via : Option Role) : Policy where
       [[{ spec := rule, givens := gs.take 1 }]]
     | none => [[]]
 
+/-- `Proof.bound`, with the checks on the specification taken from `memo`
+where it has them. Every proof of a history has one of the history's two
+specifications, and `isConnectedDeep` dominates the check's cost, so `main`
+computes them once per specification, and confirms this is `Proof.bound` on
+every read. -/
+def boundWith (memo : List (Specification × Bool)) (p : Proof) : Bool :=
+  p.givens.length == p.spec.given.length && match memo.find? (·.1 == p.spec) with
+    | some (_, b) => b
+    | none => p.bound
+
 /-- Which statements a history and its reads break, by name. -/
 def violations (m : Mutant) (P : Policy) (evs : List Event) (reads : List (Option User × FactId × Proof))
     (bound : Proof → Bool := Proof.bound) : List String := Id.run do
-  -- `bound` is `Proof.bound`, or a memo of it (`main`).
+  -- `bound` is `Proof.bound`, or a memo of it (`boundWith`).
   let m := { m with bound := m.bound <|> some bound }
   let states := (List.range (evs.length + 1)).map fun i => (evs.take i).foldl (stepWith m P) .empty
   let r := states.getLast!
@@ -233,30 +243,51 @@ def genHistory (facts : List Fact) (pool : List (Option User × FactId × Proof)
     hs := hs ++ [.event (← genUpload)]
   return hs
 
-/-- `cached_read`: every read in the history, answered by the cached
-replicator whose saves invalidate as `m` makes them, is answered as
-`Replicator.read` answers it on the state the same events produce. -/
-def cacheViolations (m : CacheMutant) (P : Policy) (hs : List Request) : List String := Id.run do
-  let mut c := Cached.empty
+/-- The answers `Replicator.read` gives to the reads of a history, in order,
+each on the state the events before it produce. -/
+def readAnswers (P : Policy) (hs : List Request) : List Response := Id.run do
   let mut r := Replicator.empty
+  let mut out := []
   for q in hs do
     match q with
-    | .read u k p =>
-      let (c', resp) := c.read P u k p
-      if resp != r.read P u k p then return ["cached_read"]
+    | .read u k p => out := r.read P u k p :: out
+    | .event e => r := r.step P e
+    | _ => pure ()
+  return out.reverse
+
+/-- `cached_read`: every read in the history, answered by the cached
+replicator `m` makes, is answered as `Replicator.read` answers it on the state
+the same events produce: `expected`, from `readAnswers`. -/
+def cacheViolations (m : CacheMutant) (P : Policy) (hs : List Request) (expected : List Response)
+    (bound : Proof → Bool := Proof.bound) : List String := Id.run do
+  -- `bound` is `Proof.bound`, or a memo of it (`boundWith`).
+  let m := { m with bound := m.bound <|> some bound }
+  let mut c := Cached.empty
+  let mut expected := expected
+  for q in hs do
+    if let .read u k p := q then
+      let (c', resp) := cachedReadWith m P c u k p
+      if some resp != expected.head? then return ["cached_read"]
       c := c'
-    | .event e => c := cachedStepWith m P c q; r := r.step P e
-    | _ => c := c.step P q
+      expected := expected.tail
+    else c := cachedStepWith m P c q
   return []
 
-/-- The cache mutant family with no field changed is `Cached.step`: the same
-entries after every request. -/
-def cacheFamilyAgrees (P : Policy) (hs : List Request) : Bool := Id.run do
+/-- The cache mutant family with no field changed but `bound` is `Cached.step`:
+the same answers, and the same entries after every request. -/
+def cacheFamilyAgrees (P : Policy) (hs : List Request) (bound : Proof → Bool) : Bool := Id.run do
+  let m : CacheMutant := { bound := some bound }
   let mut c := Cached.empty
   let mut c' := Cached.empty
   for q in hs do
-    c := c.step P q
-    c' := cachedStepWith {} P c' q
+    if let .read u k p := q then
+      let (d, a) := c.read P u k p
+      let (d', a') := cachedReadWith m P c' u k p
+      unless a == a' do return false
+      c := d; c' := d'
+    else
+      c := c.step P q
+      c' := cachedStepWith m P c' q
     let key (e : Entry) := (e.user, e.key, e.admitted)
     unless c.cache.map key == c'.cache.map key && c.replicator.store.map (·.id) == c'.replicator.store.map (·.id) do return false
   return true
@@ -280,7 +311,10 @@ def answerKeys (a : List (Held × Response)) : List (Nat × Response) := a.map f
 
 /-- Which of the hold's theorems a history breaks, run on the holding endpoint
 `m` makes, each checked as stated on every request. -/
-def holdViolations (m : HoldMutant) (P : Policy) (hs : List Request) : List String := Id.run do
+def holdViolations (m : HoldMutant) (P : Policy) (hs : List Request) (bound : Proof → Bool := Proof.bound) :
+    List String := Id.run do
+  -- `bound` is `Proof.bound`, or a memo of it (`boundWith`).
+  let m := { m with bound := m.bound <|> some bound }
   let mut s := MHolding.empty
   let mut out := []
   for q in hs do
@@ -323,15 +357,15 @@ def holdViolations (m : HoldMutant) (P : Policy) (hs : List Request) : List Stri
     s := s'
   return out.eraseDups
 
-/-- The hold mutant family with no field changed is `Holding.step`: the same
-held reads and answers after every request. Counts the reads held. -/
-def holdFamilyAgrees (P : Policy) (hs : List Request) : Option Nat := Id.run do
+/-- The hold mutant family with no field changed but `bound` is `Holding.step`:
+the same held reads and answers after every request. Counts the reads held. -/
+def holdFamilyAgrees (P : Policy) (hs : List Request) (bound : Proof → Bool) : Option Nat := Id.run do
   let mut h := Holding.empty
   let mut s := MHolding.empty
   let mut held := 0
   for q in hs do
     let (h', a) := h.step P q
-    let (s', b) := holdStepWith {} P s q
+    let (s', b) := holdStepWith { bound := some bound } P s q
     unless answerKeys a == answerKeys b && h'.held.map (·.id) == s'.held.map (·.1.id) &&
         h'.replicator.objects == s'.replicator.objects do return none
     if h'.held.length > h.held.length then held := held + 1
@@ -406,6 +440,10 @@ def main (args : List String) : IO UInt32 := do
       return (g, hs, rs, policyVia via) : Gen (Graph × List Request × List (Option User × FactId × Proof) × Policy)).run gen
     gen := gen'
     let evs := hs.filterMap Request.event?
+    -- `Proof.bound`, once per specification: every mutant asks it on every read.
+    let specs := (rs.map (·.2.2.spec)).foldl (fun ss s => if ss.contains s then ss else ss ++ [s]) []
+    let memo := specs.map fun s => (s, isWellFormedDeep s && isConnectedDeep s)
+    let bound := boundWith memo
     requests := requests + hs.length
     let mut before := Replicator.empty
     for e in evs do
@@ -413,25 +451,26 @@ def main (args : List String) : IO UInt32 := do
         if !isFresh before.store B then notFresh := notFresh + 1
         if !isClosed before.store B then notClosed := notClosed + 1
       before := before.step policy e
-    unless cacheFamilyAgrees policy hs do
+    unless cacheFamilyAgrees policy hs bound do
       throw <| IO.userError "the cache mutant family differs from Cached.step"
-    unless (cacheViolations {} policy hs).isEmpty do
+    let expected := readAnswers policy hs
+    unless (cacheViolations {} policy hs expected bound).isEmpty do
       real := real + 1
       if first.isNone then first := some s!"cached_read: {hs.length} requests"
     cacheCaught := (cacheCaught.zip cacheMutants).map fun (n, (_, m)) =>
-      if (cacheViolations m policy hs).isEmpty then n else n + 1
+      if (cacheViolations m policy hs expected bound).isEmpty then n else n + 1
     let (hhs, holdGen') := (genHolds hs).run holdGen
     holdGen := holdGen'
     holds := holds + (hhs.filter fun | .hold .. => true | _ => false).length
-    match holdFamilyAgrees policy hhs with
+    match holdFamilyAgrees policy hhs bound with
     | none => throw <| IO.userError "the hold mutant family differs from Holding.step"
     | some n => held := held + n
-    let hv := holdViolations {} policy hhs
+    let hv := holdViolations {} policy hhs bound
     unless hv.isEmpty do
       real := real + 1
       if first.isNone then first := some s!"{hv}: {hhs.length} requests with holds"
     holdCaught := (holdCaught.zip holdMutants).map fun ((n, by_), (_, mu)) =>
-      let v := holdViolations mu policy hhs
+      let v := holdViolations mu policy hhs bound
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
     let r := Replicator.run policy evs
     if let some (_, _, p) := rs.getLast? then
@@ -445,22 +484,21 @@ def main (args : List String) : IO UInt32 := do
     unless r.objects == r'.objects && r.store.map (·.id) == r'.store.map (·.id) do
       throw <| IO.userError "the mutant family's write or save differs from Replicator.step"
     for (user, key, p) in rs do
-      unless r.read policy user key p == readWith {} policy r user key p do
+      let b := p.bound
+      unless bound p == b do
+        throw <| IO.userError "the memo of Proof.bound differs from Proof.bound"
+      let resp := r.read policy user key p
+      unless resp == readWith { bound := some bound } policy r user key p do
         throw <| IO.userError "the mutant family's read differs from Replicator.read"
-      if let .ok _ := r.read policy user key p then served := served + 1
+      if let .ok _ := resp then served := served + 1
       -- `Proof.yields` agrees with the test library's nested reading.
       if p.yields r.store key != yieldsByReads p r.store key then disagree := disagree + 1
       unless confirmsWith {} p r.store key == p.confirms r.store key do
         throw <| IO.userError "the check family differs from Proof.confirms"
-      if p.bound then
+      if b then
         if p.confirms r.store key != p.yields r.store key then confirmDisagree := confirmDisagree + 1
     reads := reads + rs.length
     stored := stored + r.objects.length
-    -- `Proof.bound`, once per read: every mutant asks it several times.
-    let memo := rs.map fun (_, _, p) => (p, p.bound)
-    let bound (p : Proof) := match memo.find? fun (q, _) => q.spec == p.spec && q.givens == p.givens with
-      | some (_, b) => b
-      | none => p.bound
     let v := violations {} policy evs rs bound
     unless v.isEmpty do
       real := real + 1
