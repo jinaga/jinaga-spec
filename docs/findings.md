@@ -1957,8 +1957,8 @@ and 2 (`verify.sh` runs both):
 | cache mutant | caught on (seed 1, seed 2) | named vector | what `cached_read` rules out |
 |---|---|---|---|
 | invalidate only on a fact of the content fact's type | 47, 30 | `membership-revoked` | a cache keyed to the content's own facts misses a `Removal`, which the rule reads |
-| ignore a given arriving in the batch | 2, 2 | `given-arrives` | a given was not stored, so nothing was read; when it arrives every result is new, and no inverse need find it |
-| read each fact of a batch alone | 2, 2 | `batch-arrives-together` | facts that change a result only together (a group, its document and a membership): each fact's inverses must read the whole batch (jinaga/jinaga-spec#11) |
+| ignore a given arriving in the batch | 4, 2 | `given-arrives` | a given was not stored, so nothing was read; when it arrives every result is new, and no inverse need find it |
+| read each fact of a batch alone | 4, 2 | `batch-arrives-together` | facts that change a result only together (a group, its document and a membership): each fact's inverses must read the whole batch (jinaga/jinaga-spec#11) |
 | never invalidate on a revocation (gained-direction inverses only) | 16, 12 | `membership-revoked` | the SEC-7 scenario: a removal under a negative existential condition is a loss, which only the other direction's inverses find |
 | keep the entries the rules refused | 115, 106 | `membership-restored` | a restore turns a refusal into an admission, so refusals must be dropped too |
 | invalidate on the reader's proof only, never the rules | 43, 31 | `membership-revoked` | a reader who loses distribution rights, with the proof still yielding the fact |
@@ -2004,10 +2004,90 @@ invalidates in the same way, with `candidateInverses` from
 `inverse-candidates.ts`, and passes every content vector, as does the
 uncached `content-store.ts`.
 
-Not covered: the reactive hold (RR-6, SEC-6), purging (ST-4), chunked
-uploads, notifications and the batch status endpoint (RR-10, RR-11), and the
-client (SEC-8). A cache with a bound on its size, or entries that expire, only
-drops more, so `cached_read` covers it.
+### The reactive hold: RR-6 and SEC-6 (jinaga-spec#65)
+
+RR-6 asks that a read whose result is Reactive, because the facts that would
+grant access may still be arriving, be held for up to a timeout and
+re-evaluated as facts are saved, then answered with the object, 403, or 409
+Retry-After if still undecided, and never 403 while Reactive. SEC-6 asks that
+if the granting facts are saved within the timeout, a read that began while
+Reactive returns the object.
+
+**Reactive is derived** from the distribution rules, as jinaga-server derives
+it, not taken as a parameter. `Policy.reactive u s gs g` is `!distributes &&
+(distribution s gs).all (!·.isEmpty)`: not admitted on the current store, read
+through the rule proofs' `Proof.confirms`, and every feed matched by some rule,
+which `distribution` fixes without reading a graph. The three points this
+leaves open are decided in `docs/status.md`: every clause rather than any
+(`denied_final`), only the `distributes` half holds a read, and composition is
+not modelled.
+
+`ContentHold.lean` models the endpoint. A `hold` request is a read that asks to
+wait up to `ticks` ticks; a `tick` request is time passing. A hold that is not
+Reactive, or has no token or an unbound proof, is answered at once as `read`
+answers it. A Reactive one is held. An accepted save wakes the held reads
+whose entry `Policy.invalidates` names (`Policy.wakes`), and answers each that
+is no longer Reactive (`Policy.holds`) as `read` answers it on the new store,
+the object looked up then. A hold for `n` ticks still Reactive at its `n`-th
+tick is answered 409 (`undecided`) then; one for 0 ticks is answered 409 at
+once. Each answer names the request it answers, so the sequence of
+answers, and the request at which each is given, is the endpoint's output
+(`Holding.answersFrom`).
+
+| theorem | statement |
+|---|---|
+| `denied_final` | a read neither admitted nor Reactive is admitted on no store, so its 403 is final |
+| `held_authorized` | SEC-1 at the moment of the answer: an answer with an object, held or at once, is to a user the rules admit on the store then, and the object is the one stored then |
+| `held_not_forbidden` | no answer is 403 while the read is Reactive on the store then |
+| `held_live` | SEC-6: after any history, a held read that an accepted save admits is answered in that step with the object stored then, or 404 `not_uploaded`, and is held no longer, so never 403 or 409 |
+| `held_expires` | the tick a held read's deadline names answers it 409 and drops it, and a hold for 0 ticks is never held |
+| `held_noninterference` | SEC-5: from any state, which reads are answered, at which request, and every answer but the object (or its absence) that only an admitted reader gets, do not depend on which objects are stored |
+| `wake_on_invalidates` | after any history, waking only the held reads `Policy.invalidates` names is waking every held read on every save |
+| `Holding.run_valid` | after any history, every held read is Reactive on the current store |
+
+`held_live` and `wake_on_invalidates` rest on `Holding.run_valid`: a held read
+is Reactive, so not admitted, and a save that `invalidates` does not name
+changes neither whether the rules admit it (`admits_stable`) nor whether it is
+Reactive (`holds_stable`, from `distributes_stable`, which `admits_stable` now
+uses too). So a save that admits a held read must wake it, and a save that
+does not wake a held read leaves it held. This is what lets a replicator reuse
+the cache's inverse index for the hold. `held_noninterference` holds because
+`Policy.holds` reads only the fact store and `invalidates` only the store and
+the batch, so two states that differ only in their objects hold, wake and
+time out the same reads; the answers differ only where `read` itself does, for
+an admitted reader (`read_outcome`). For a reader the rules never admit, every
+answer, and the moment of each, is the same whatever is stored.
+
+The mutants each break one rule of the hold (`holdMutants`,
+`ContentMutants.lean`). `check-content` runs each history a second time with
+half its reads made holds of zero to five ticks and a tick after one request
+in four, from its own generator, so the counts above are unchanged. Seed 1
+makes 11112 holds, of which 5394 are held (seed 2: 11319, 5487).
+
+| hold mutant | caught on (seed 1, seed 2) | by | named vector |
+|---|---|---|---|
+| answer 403 while Reactive | 1757, 1751 | `held_not_forbidden` | `hold-membership-arrives`, `hold-revoked` |
+| decide the hold by reading objects (hold only if an object is stored) | 1757, 1751 | `held_noninterference`, `held_not_forbidden` | `hold-object-uploaded` |
+| wake only on saves of the content fact's type | 460, 455 | `held_live`, `wake_on_invalidates` | `hold-membership-arrives` |
+| look up the object when the hold starts | 4, 2 | `held_live` | `hold-object-uploaded` |
+| never time out | 1445, 1437 | `held_expires` | `hold-times-out` |
+
+The mutant that looks the object up at the start is rare on random histories:
+it needs a reader held before an upload and admitted after it. The named
+vector catches it directly. No security theorem catches it: it answers 404
+where an object is stored, which serves nothing it should not, and only
+`held_live` asks for the object stored when the read is answered.
+
+The TypeScript port `ports/typescript/content-cache.ts` holds in the same
+way, with `reactive` beside `distributes` in `content-store.ts`, and passes
+every content vector, including the five `hold-*` ones; the uncached
+`content-store.ts` does not hold, and skips them.
+
+Not covered: purging (ST-4), chunked uploads, notifications and the batch
+status endpoint (RR-10, RR-11), and the client (SEC-8). A cache with a bound on
+its size, or entries that expire, only drops more, so `cached_read` covers it.
+Whether 10 seconds suits mobile clients is out of scope: the deadline is a
+parameter of each hold.
 
 ## Where the proof effort went
 
@@ -2049,6 +2129,7 @@ drops more, so `cached_read` covers it.
 | `Proofs/Cover.lean` | A flat level, then any level, agrees on a replica holding what its feeds deliver; every flat feed is scoped and binds each label once; a replica holding what the flat feeds deliver finds the replicator's solutions. |
 | `Proofs/Content.lean` | The content store's read and write meet SEC-1 to SEC-5 for every policy, after any history of saves and uploads; an admitted reader is served and an authorized upload stored. |
 | `Proofs/ContentCache.lean` | A cache of read decisions that drops an entry on every fresh batch whose inverse candidates name its key or user never changes an answer, so SEC-1 holds at every read (SEC-7, pointwise). |
+| `Proofs/ContentHold.lean` | A read held while Reactive and woken on invalidation is answered with the object only when admitted, never 403 while Reactive, with the object as soon as a save admits it, and the same way whatever objects are stored; waking on invalidation is waking on every save. |
 | `Proofs/Children.lean` | The feeds of a specification are the flat feeds of its descendants; so each requirement holds with child specifications, the replica reads their results at every depth, and a replica that has paged every feed converges. |
 
 The redesign changed the proofs less than it changed the definitions. The

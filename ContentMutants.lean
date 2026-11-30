@@ -6,7 +6,7 @@ import JinagaSpec
 One read handler, one write handler and one save step, parameterized over the
 rule each mutant breaks. Shared by `check-content`, which checks that SEC-1 to
 SEC-5, `read_badRequest`, `confirms_eq_yields`, `read_admitted`,
-`Replicator.save_fresh` and `Replicator.run_closed` rule out each one, and `lake exe vectors`, which checks that the content vectors
+`Replicator.save_fresh`, `Replicator.run_closed` and the hold's theorems rule out each one, and `lake exe vectors`, which checks that the content vectors
 catch each one.
 -/
 open JinagaSpec
@@ -200,4 +200,69 @@ def cacheMutants : List (String × CacheMutant) := [
   ("cached_read: never invalidate on a revocation", { inverses := inversesFor true }),
   ("cached_read: keep the entries the rules refused", { refused := false }),
   ("cached_read: invalidate on the reader's proof only, never the rules", { rules := false })
+]
+
+
+/-! ## Mutants of the hold
+
+One holding read endpoint, parameterized over how it holds, wakes, answers and
+times out (`ContentHold.lean`). Each held read keeps the object stored under
+its key when it was held, which only the mutant that answers with it reads.
+With no field changed, `holdStepWith` is `Holding.step`, which
+`check-content` confirms on every request. -/
+
+structure HoldMutant where
+  /-- Whether a read is held. -/
+  holds : Policy → Replicator → Option User → FactId → Proof → Bool := fun P r u _ p => P.holds r.store u p
+  /-- Which held reads an accepted save wakes. -/
+  wakes : Policy → Graph → List Fact → Held → Bool := Policy.wakes
+  /-- Answer a woken read with the object stored when it was held. -/
+  atStart : Bool := false
+  /-- The deadline's tick answers 409, and a hold for no ticks at once. -/
+  expires : Bool := true
+
+structure MHolding where
+  replicator : Replicator
+  held : List (Held × Option Bytes)
+  now : Nat
+  count : Nat
+
+def MHolding.empty : MHolding := { replicator := .empty, held := [], now := 0, count := 0 }
+
+def HoldMutant.answer (m : HoldMutant) (P : Policy) (r : Replicator) (x : Held) (start : Option Bytes) :
+    Response :=
+  match r.read P x.user x.key x.proof, m.atStart, start with
+  | .ok _, true, some o | .notUploaded, true, some o => .ok o
+  | .ok _, true, none | .notUploaded, true, none => .notUploaded
+  | resp, _, _ => resp
+
+def holdStepWith (m : HoldMutant) (P : Policy) (h : MHolding) (q : Request) : MHolding × List (Held × Response) :=
+  let h' := { h with count := h.count + 1 }
+  match q with
+  | .event (.save B) =>
+    let r := h.replicator.step P (.save B)
+    if h.replicator.store.accepts B then
+      let (answered, held) := h.held.partition fun (x, _) =>
+        m.wakes P h.replicator.store B x && !m.holds P r x.user x.key x.proof
+      ({ h' with replicator := r, held }, answered.map fun (x, start) => (x, m.answer P r x start))
+    else ({ h' with replicator := r }, [])
+  | .event e => ({ h' with replicator := h.replicator.step P e }, [])
+  | .read .. => (h', [])
+  | .hold user key p ticks =>
+    let x : Held := { id := h.count, user, key, proof := p, deadline := h.now + ticks }
+    if !m.holds P h.replicator user key p then (h', [(x, h.replicator.read P user key p)])
+    else if m.expires && ticks == 0 then (h', [(x, .undecided)])
+    else ({ h' with held := h.held ++ [(x, h.replicator.objects.lookup key)] }, [])
+  | .tick =>
+    let (expired, held) := h.held.partition fun (x, _) => m.expires && x.deadline ≤ h.now + 1
+    ({ h' with held, now := h.now + 1 }, expired.map fun (x, _) => (x, .undecided))
+
+def holdMutants : List (String × HoldMutant) := [
+  ("held_not_forbidden: answer 403 while Reactive", { holds := fun _ _ _ _ _ => false }),
+  ("held_noninterference: decide the hold by reading objects",
+    { holds := fun P r u k p => P.holds r.store u p && (r.objects.lookup k).isSome }),
+  ("held_live: wake only on saves of the content fact's type",
+    { wakes := fun _ g B x => B.any fun f => ((g ++ B).factOf x.key).any (·.type == f.type) }),
+  ("held_live: look up the object when the hold starts", { atStart := true }),
+  ("held_expires: never time out", { expires := false })
 ]

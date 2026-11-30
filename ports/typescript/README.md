@@ -92,6 +92,16 @@ result when a given arrives) name the key for the reader's proof, or the user
 for a rule proof. A cache never changes an answer (`cached_read`), so it must
 give the same responses. Needs no jinaga.js checkout.
 
+The cached store also holds a read while it is Reactive (RR-6, the port of
+`JinagaSpec/ContentHold.lean`): `hold(id, user, key, proof, ticks)` answers at
+once unless the rules do not admit the reader now but every feed has a rule
+that could (`reactive`, in `content-store.ts`, from the same distribution
+admission uses); `save` wakes the held reads whose entry it invalidates, the
+cache's own test, and answers those no longer Reactive as `read` does then;
+`tick` answers 409 those whose deadline it reaches, and a hold for 0 ticks
+gets 409 at once. The `hold-*` vectors check every
+answer. The uncached store does not hold, and skips them.
+
 
 ## Content-hash vectors
 

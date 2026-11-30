@@ -16,10 +16,16 @@ key with random proofs. The distribution rule is membership
 is one of three values, so many content facts share one, and different bytes
 share a hash.
 
+Each history runs again with half its reads made holds (RR-6) and ticks
+among its requests, against the holding endpoint (`ContentHold.lean`), and
+checks `held_authorized`, `held_not_forbidden`, `held_live`, `held_expires`,
+`held_noninterference` and `wake_on_invalidates` (`Proofs/ContentHold.lean`)
+on every request.
+
 The theorems are proved, so the real handlers fail none of them. What the check
 measures is that each statement rules out the mutant it is meant to: each
-mutant breaks one rule of `read` or `write`, or of the cache's invalidation,
-and must be caught on some histories, by the statement named in its label.
+mutant breaks one rule of `read` or `write`, of the cache's invalidation, or
+of the hold, and must be caught on some histories, by the statement named in its label.
 -/
 open JinagaSpec
 
@@ -233,6 +239,7 @@ def cacheViolations (m : CacheMutant) (P : Policy) (hs : List Request) : List St
       if resp != r.read P u k p then return ["cached_read"]
       c := c'
     | .event e => c := cachedStepWith m P c q; r := r.step P e
+    | _ => c := c.step P q
   return []
 
 /-- The cache mutant family with no field changed is `Cached.step`: the same
@@ -247,6 +254,83 @@ def cacheFamilyAgrees (P : Policy) (hs : List Request) : Bool := Id.run do
     unless c.cache.map key == c'.cache.map key && c.replicator.store.map (·.id) == c'.replicator.store.map (·.id) do return false
   return true
 
+/-! ## The hold -/
+
+/-- `hs`, with each read, half the time, a hold for zero to five ticks, and a
+tick after one request in four. Drawn from its own generator, so that the
+histories above, and their counts, are those without holds. -/
+def genHolds (hs : List Request) : Gen (List Request) := do
+  let mut out := []
+  for q in hs do
+    let q ← match q with
+      | .read u k p => do if ← chance 1 2 then pure (Request.hold u k p (← below 6)) else pure q
+      | q => pure q
+    out := out ++ [q]
+    if ← chance 1 4 then out := out ++ [.tick]
+  return out
+
+def answerKeys (a : List (Held × Response)) : List (Nat × Response) := a.map fun (x, r) => (x.id, r)
+
+/-- Which of the hold's theorems a history breaks, run on the holding endpoint
+`m` makes, each checked as stated on every request. -/
+def holdViolations (m : HoldMutant) (P : Policy) (hs : List Request) : List String := Id.run do
+  let mut s := MHolding.empty
+  let mut out := []
+  for q in hs do
+    let (s', answers) := holdStepWith m P s q
+    let store := s'.replicator.store
+    let answered (x : Held) (r : Response) := answers.any (fun (y, r') => y.id == x.id && r' == r) &&
+      !s'.held.any (·.1.id == x.id)
+    for (x, resp) in answers do
+      -- held_authorized: an object only to a reader admitted now, the one stored now.
+      if let .ok o := resp then
+        unless (x.user.any fun u => P.admits store u x.key x.proof && s'.replicator.objects.lookup x.key == some o) do
+          out := "held_authorized" :: out
+      -- held_not_forbidden: never 403 while Reactive.
+      if resp == .forbidden && x.user.any (P.reactive · x.proof.spec x.proof.givens store) then
+        out := "held_not_forbidden" :: out
+    if let .event (.save B) := q then
+      if s.replicator.store.accepts B then
+        -- held_live: a held read the save admits is answered now, with the object stored now.
+        for (x, _) in s.held do
+          if x.user.any (P.admits store · x.key x.proof) then
+            unless answered x (match s.replicator.objects.lookup x.key with | none => .notUploaded | some o => .ok o) do
+              out := "held_live" :: out
+        -- wake_on_invalidates: the same as waking every held read.
+        let (all, allAnswers) := holdStepWith { m with wakes := fun _ _ _ _ => true } P s q
+        unless all.held.map (·.1.id) == s'.held.map (·.1.id) && answerKeys allAnswers == answerKeys answers do
+          out := "wake_on_invalidates" :: out
+    -- held_expires: the deadline's tick answers 409.
+    if let .tick := q then
+      for (x, _) in s.held do
+        if x.deadline ≤ s.now + 1 && !answered x .undecided then out := "held_expires" :: out
+    -- held_expires: a hold for no ticks is never held.
+    if let .hold _ _ _ 0 := q then
+      unless s'.held.length == s.held.length do out := "held_expires" :: out
+    -- held_noninterference: the same request, with no objects stored, holds and
+    -- answers the same reads, the same way but for the object.
+    let (n', nAnswers) := holdStepWith m P { s with replicator := { s.replicator with objects := [] } } q
+    let blind (a : List (Held × Response)) := a.map fun (x, r) => (x.id, r.outcome)
+    unless n'.held.map (·.1.id) == s'.held.map (·.1.id) && blind nAnswers == blind answers do
+      out := "held_noninterference" :: out
+    s := s'
+  return out.eraseDups
+
+/-- The hold mutant family with no field changed is `Holding.step`: the same
+held reads and answers after every request. Counts the reads held. -/
+def holdFamilyAgrees (P : Policy) (hs : List Request) : Option Nat := Id.run do
+  let mut h := Holding.empty
+  let mut s := MHolding.empty
+  let mut held := 0
+  for q in hs do
+    let (h', a) := h.step P q
+    let (s', b) := holdStepWith {} P s q
+    unless answerKeys a == answerKeys b && h'.held.map (·.id) == s'.held.map (·.1.id) &&
+        h'.replicator.objects == s'.replicator.objects do return none
+    if h'.held.length > h.held.length then held := held + 1
+    h := h'; s := s'
+  return some held
+
 def main (args : List String) : IO UInt32 := do
   let seed := (args.head?.bind String.toNat?).getD 1
   let mut gen : StdGen × Nat := (mkStdGen seed, 0)
@@ -259,6 +343,10 @@ def main (args : List String) : IO UInt32 := do
   let mut first : Option String := none
   let mut caught : List (Nat × List String) := mutants.map fun _ => (0, [])
   let mut cacheCaught : List Nat := cacheMutants.map fun _ => 0
+  let mut holdCaught : List (Nat × List String) := holdMutants.map fun _ => (0, [])
+  let mut holdGen : StdGen × Nat := (mkStdGen (seed + 7919), 0)
+  let mut held := 0
+  let mut holds := 0
   let mut requests := 0
   let mut notFresh := 0
   let mut notClosed := 0
@@ -325,6 +413,19 @@ def main (args : List String) : IO UInt32 := do
       if first.isNone then first := some s!"cached_read: {hs.length} requests"
     cacheCaught := (cacheCaught.zip cacheMutants).map fun (n, (_, m)) =>
       if (cacheViolations m policy hs).isEmpty then n else n + 1
+    let (hhs, holdGen') := (genHolds hs).run holdGen
+    holdGen := holdGen'
+    holds := holds + (hhs.filter fun | .hold .. => true | _ => false).length
+    match holdFamilyAgrees policy hhs with
+    | none => throw <| IO.userError "the hold mutant family differs from Holding.step"
+    | some n => held := held + n
+    let hv := holdViolations {} policy hhs
+    unless hv.isEmpty do
+      real := real + 1
+      if first.isNone then first := some s!"{hv}: {hhs.length} requests with holds"
+    holdCaught := (holdCaught.zip holdMutants).map fun ((n, by_), (_, mu)) =>
+      let v := holdViolations mu policy hhs
+      if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
     let r := Replicator.run policy evs
     if let some (_, _, p) := rs.getLast? then
       for d in p.spec.descendants do
@@ -362,10 +463,14 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"  mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"
   for ((label, _), n) in cacheMutants.zip cacheCaught do
     IO.println s!"  cache mutant \"{label}\": caught on {n} of {histories} histories, by cached_read"
+  IO.println s!"histories with holds {histories}: holds {holds}, held {held}"
+  for ((label, _), (n, by_)) in holdMutants.zip holdCaught do
+    IO.println s!"  hold mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"
   if disagree > 0 || confirmDisagree > 0 then return 1
   match first with
   | some f => IO.println s!"\nFIRST FAILURE\n{f}"; return 1
   | none =>
     -- Each mutant must be caught by the statement its label names.
     let named := (caught.zip mutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
-    return if named && cacheCaught.all (· > 0) then 0 else 1
+    let holdNamed := (holdCaught.zip holdMutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
+    return if named && holdNamed && cacheCaught.all (· > 0) then 0 else 1

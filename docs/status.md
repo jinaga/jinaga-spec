@@ -25,6 +25,47 @@ last checked; check the issue before acting on one.
   specification `isConnectedDeep` refuses. Reordering cannot connect, cover,
   defer and not widen all at once (N and J!, `docs/findings.md`).
 
+- **Reactive is derived, not chosen** (jinaga-spec#65, decided 2026-11-30).
+  `Policy.reactive` (`Content.lean`) is `!distributes && every clause of
+  distribution is non-empty`: the state read through the rule proofs
+  (`Proof.confirms`), and the shape `distribution` gives, which reads no
+  graph. It is not a `Policy` field or parameter. The three points the issue
+  left open are settled so:
+  - **Every clause, not any.** A feed that no rule matches can never be
+    distributed on any store, so a read with one is Denied, final
+    (`denied_final`), and gets 403 at once. jinaga-server's shape test asks for
+    *any* matching feed, so it would hold such a read until 409, never 403.
+    That is a departure from `POST /feeds`, taken because a read that can
+    never be admitted should not wait out its timeout to learn so, and because
+    under "every", Reactive means each feed has a rule that could admit it.
+  - **Only the `distributes` half holds a read.** A reader the rules admit
+    whose proof does not yield the key is refused at once (RR-5), as `read`
+    refuses it (`hold-admitted-at-once`). Access is granted by the
+    distribution rules; that the proof yields the key is the reader's own
+    claim about which fact they reached, which RR-5 refuses at once. Holding
+    it too would make every proof that names a fact it does not reach wait out
+    the deadline for a 409 instead of a 403, and no theorem needs it: SEC-6
+    is about the granting facts. A held read whose rules come to admit it but
+    whose proof does not yield is answered 403 by that save, since it is no
+    longer Reactive.
+  - **When a valid client is Reactive.** A client names the content fact
+    by its hash, so it received the fact through a feed the rules admitted,
+    and the store only grows. On one replicator its read is Reactive only
+    after a revocation, or while its own granting save is in flight. A read
+    from a replicator behind the one the client synced from is out of scope
+    (decided 2026-11-30); there a missing content fact, or a missing fact
+    that connects it to the givens, would be as Reactive as a missing
+    membership, and the yields half could not be refused at once. A hold for
+    `n` ticks is answered 409 at its `n`-th tick, so a replicator that does
+    not want a revoked reader to wait asks for 0 ticks and gets 409 at once.
+  - **Composition is not modelled.** `Policy.distribution` has neither rule
+    composition (`canAuthorizeByComposition`) nor sub-feed admission
+    (`skeletonContains`). Admission and Reactive both come from
+    `distribution`, so they agree by construction. A port must derive
+    Reactive from the same matcher its admission uses, not from
+    jinaga-server's `findRulesForIntersection`, which requires skeleton
+    equality and so calls Denied some reads a later fact could admit.
+
 ## Open work (checked 2026-11-22)
 
 - jinaga-spec#45: superseded by jinaga-spec#60 (2026-11-24). Unused givens
