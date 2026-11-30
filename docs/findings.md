@@ -1781,6 +1781,14 @@ exercised. `bound` only refuses more, so SEC-1 to SEC-6 are unchanged and
 only `read_badRequest` is restated. The vector `disconnected-proof`
 (`(g: Group) { d: Document [d->group: Group = g] x: Group } => d`, which
 yields the plan) expects 400 and catches the mutant that skips the check.
+On random histories `check-content` catches that mutant on 216 and 237 of
+2000 (seeds 1 and 2). About one random specification in nine is disconnected
+and now ends at 400, so the other mutants' counts fall by about a tenth; each
+is still caught by the statement its label names. `isConnectedDeep` builds the
+specification's feeds, so `check-content` evaluates `Proof.bound` once per
+read and gives that memo to every mutant that does not replace `bound`;
+the cache and hold handlers still call it directly, and a seed takes several
+times as long as before.
 
 **Conditions on a given are refused at RR-1.** Lean's `Specification` has no
 conditions on its givens, so no content theorem covers a proof that has them.
