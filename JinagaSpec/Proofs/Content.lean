@@ -3,6 +3,7 @@ import JinagaSpec.Proofs.Basic
 import JinagaSpec.Proofs.Children
 import JinagaSpec.Proofs.Exact
 import JinagaSpec.Proofs.WellFormedCheck
+import JinagaSpec.Proofs.Connected
 
 /-!
 # The content store's security invariants
@@ -204,15 +205,16 @@ theorem confirms_eq_yields {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, Well
 
 /-! ## The proof is checked at RR-1 -/
 
-/-- What `Proof.bound` checks (RR-1): a fact for every given, and every
+/-- What `Proof.bound` checks (RR-1): a fact for every given, every
 descendant of the specification well formed, which `confirms_eq_yields`
-assumes. -/
+assumes, and the specification connected. -/
 def Proof.Bound (p : Proof) : Prop :=
-  p.givens.length = p.spec.given.length ∧ ∀ d ∈ p.spec.descendants, WellFormed d
+  p.givens.length = p.spec.given.length ∧ (∀ d ∈ p.spec.descendants, WellFormed d) ∧
+    ConnectedDescendants p.spec
 
 /-- **`Proof.bound_iff`.** `Proof.bound` decides `Proof.Bound`. -/
 theorem Proof.bound_iff (p : Proof) : p.bound = true ↔ p.Bound := by
-  simp [Proof.bound, Proof.Bound, isWellFormedDeep_iff]
+  simp [Proof.bound, Proof.Bound, isWellFormedDeep_iff, isConnectedDeep_iff, Bool.and_assoc]
 
 /-- With a bound proof, `read` asks what `Policy.admits` asks: its check is
 `Proof.yields` (`confirms_eq_yields`). -/
@@ -221,11 +223,11 @@ theorem Replicator.read_bound {P : Policy} {r : Replicator} (hb : p.bound = true
       match r.objects.lookup key with
       | none => .notUploaded
       | some o => .ok o := by
-  simp only [read, hb, Policy.admits, confirms_eq_yields ((p.bound_iff.1 hb).2)]; rfl
+  simp only [read, hb, Policy.admits, confirms_eq_yields ((p.bound_iff.1 hb).2.1)]; rfl
 
 /-- **RR-1.** An authenticated read is refused with 400 exactly when the proof
-is not bound: a given without a fact, or a descendant that is not well
-formed. -/
+is not bound: a given without a fact, a descendant that is not well formed,
+or a specification that is not connected. -/
 theorem read_badRequest {P : Policy} {r : Replicator} :
     r.read P (some u) key p = .badRequest ↔ ¬ p.Bound := by
   rw [← p.bound_iff]
