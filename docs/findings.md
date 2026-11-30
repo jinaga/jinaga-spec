@@ -2060,16 +2060,16 @@ answer, and the moment of each, is the same whatever is stored.
 The mutants each break one rule of the hold (`holdMutants`,
 `ContentMutants.lean`). `check-content` runs each history a second time with
 half its reads made holds of zero to three ticks and a tick after one request
-in four, from its own generator, so the counts above are unchanged; seed 1
-makes HOLDS1 holds, of which HELD1 are held (seed 2: HOLDS2, HELD2).
+in four, from its own generator, so the counts above are unchanged. Seed 1
+makes 11112 holds, of which 6469 are held (seed 2: 11319, 6584).
 
 | hold mutant | caught on (seed 1, seed 2) | by | named vector |
 |---|---|---|---|
-| answer 403 while Reactive | M1 | `held_not_forbidden` | `hold-membership-arrives`, `hold-revoked` |
-| decide the hold by reading objects (hold only if an object is stored) | M2 | `held_noninterference`, `held_not_forbidden` | `hold-object-uploaded` |
-| wake only on saves of the content fact's type | M3 | `held_live`, `wake_on_invalidates` | `hold-membership-arrives` |
-| look up the object when the hold starts | M4 | `held_live` | `hold-object-uploaded` |
-| never time out | M5 | `held_expires` | `hold-times-out` |
+| answer 403 while Reactive | 1757, 1751 | `held_not_forbidden` | `hold-membership-arrives`, `hold-revoked` |
+| decide the hold by reading objects (hold only if an object is stored) | 1757, 1751 | `held_noninterference`, `held_not_forbidden` | `hold-object-uploaded` |
+| wake only on saves of the content fact's type | 481, 481 | `held_live`, `wake_on_invalidates` | `hold-membership-arrives` |
+| look up the object when the hold starts | 2, 2 | `held_live` | `hold-object-uploaded` |
+| never time out | 1392, 1370 | `held_expires` | `hold-times-out` |
 
 The mutant that looks the object up at the start is rare on random histories:
 it needs a reader held before an upload and admitted after it. The named
