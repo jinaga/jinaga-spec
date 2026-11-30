@@ -427,9 +427,9 @@ hold step whose index is `hold`, in order. A hold the rules do not decide yet
 (`Policy.reactive`) is held, and its step's `answers` is empty; any other is
 answered at once, as a read is. A held read is answered by the save that
 admits it (with the object stored then, or `not_uploaded`), by the save after
-which it is no longer Reactive (`forbidden`), or 409 `undecided` at the first
-tick past its deadline: a hold for `n` ticks waits through `n` ticks and is
-answered at the next. A save that answers nothing carries no `answers`. The
+which it is no longer Reactive (`forbidden`), or 409 `undecided` at the `n`-th
+tick of a hold for `n` ticks; a hold for 0 ticks that would be held is
+answered 409 at once. A save that answers nothing carries no `answers`. The
 uncached store, which does not hold, skips these cases.
 
 ```jsonc

@@ -98,7 +98,8 @@ once unless the rules do not admit the reader now but every feed has a rule
 that could (`reactive`, in `content-store.ts`, from the same distribution
 admission uses); `save` wakes the held reads whose entry it invalidates, the
 cache's own test, and answers those no longer Reactive as `read` does then;
-`tick` answers 409 those past their deadline. The `hold-*` vectors check every
+`tick` answers 409 those whose deadline it reaches, and a hold for 0 ticks
+gets 409 at once. The `hold-*` vectors check every
 answer. The uncached store does not hold, and skips them.
 
 

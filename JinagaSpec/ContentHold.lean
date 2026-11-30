@@ -4,12 +4,18 @@ import JinagaSpec.ContentCache
 # The reactive hold (RR-6, SEC-6)
 
 A read whose result is Reactive (`Policy.reactive`: the rules do not admit the
-reader now, but every feed has a rule that could) is not refused. It is held,
-for up to a deadline in ticks, and re-evaluated as facts are saved. It is
-answered with the object, or 404 `not_uploaded`, once the rules admit it; with
-403 once it is no longer Reactive; and with 409 at the first tick past its
-deadline if it is still Reactive then. A read that is not Reactive is answered
-at once, as `Replicator.read` answers it.
+reader now, but every feed has a rule that could) is not refused. It is held
+for up to `n` ticks, and re-evaluated as facts are saved. It is answered with
+the object, or 404 `not_uploaded`, once the rules admit it; with 403 once it
+is no longer Reactive; and with 409 at its `n`-th tick if it is still Reactive
+then, or at once if `n` is 0. A read that is not Reactive is answered at once,
+as `Replicator.read` answers it.
+
+A client that holds the content fact received it through a feed the rules
+admitted, so on one replicator a valid client's read is Reactive only after a
+revocation, or while its own granting save is in flight. Both are holds that
+may end either way, which is why the hold exists; a replicator that does not
+want to wait asks for 0 ticks.
 
 Whether a read is held (`Policy.holds`) reads only the fact store, so how and
 when a read ends does not depend on which objects are stored (SEC-5,
@@ -33,7 +39,7 @@ Written in the same portable subset as `Split.lean`.
 namespace JinagaSpec
 
 /-- A read that asked to be held: the `id`-th request, by `user`, of `key` with
-`proof`, held through the tick numbered `deadline`. -/
+`proof`, answered 409 at the tick numbered `deadline` if it is still held. -/
 structure Held where
   id : Nat
   user : Option User
@@ -71,8 +77,8 @@ def Holding.wake (P : Policy) (r : Replicator) (woken : Held → Bool) (held : L
   (kept, answered.map fun h => (h, r.read P h.user h.key h.proof))
 
 /-- A request, and the answers it gives to reads that asked to be held: at
-once, to a `hold` not held; to the held reads an accepted save wakes; and 409
-to those a tick takes past their deadline. -/
+once, to a `hold` not held, and 409 to one held for no ticks; to the held
+reads an accepted save wakes; and 409 to those whose deadline a tick reaches. -/
 def Holding.step (P : Policy) (h : Holding) (q : Request) : Holding × List (Held × Response) :=
   let h' := { h with count := h.count + 1 }
   match q with
@@ -85,10 +91,11 @@ def Holding.step (P : Policy) (h : Holding) (q : Request) : Holding × List (Hel
   | .read .. => (h', [])
   | .hold user key p ticks =>
     let read : Held := { id := h.count, user, key, proof := p, deadline := h.now + ticks }
-    if P.holds h.replicator.store user p then ({ h' with held := h.held ++ [read] }, [])
-    else (h', [(read, h.replicator.read P user key p)])
+    if !P.holds h.replicator.store user p then (h', [(read, h.replicator.read P user key p)])
+    else if ticks == 0 then (h', [(read, .undecided)])
+    else ({ h' with held := h.held ++ [read] }, [])
   | .tick =>
-    let (expired, held) := h.held.partition (·.deadline < h.now + 1)
+    let (expired, held) := h.held.partition (·.deadline ≤ h.now + 1)
     ({ h' with held, now := h.now + 1 }, expired.map (·, .undecided))
 
 /-- The state after a history of requests, from an empty replicator. -/

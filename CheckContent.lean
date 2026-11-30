@@ -300,10 +300,13 @@ def holdViolations (m : HoldMutant) (P : Policy) (hs : List Request) : List Stri
         let (all, allAnswers) := holdStepWith { m with wakes := fun _ _ _ _ => true } P s q
         unless all.held.map (·.1.id) == s'.held.map (·.1.id) && answerKeys allAnswers == answerKeys answers do
           out := "wake_on_invalidates" :: out
-    -- held_expires: a tick past the deadline answers 409.
+    -- held_expires: the deadline's tick answers 409.
     if let .tick := q then
       for (x, _) in s.held do
-        if x.deadline ≤ s.now && !answered x .undecided then out := "held_expires" :: out
+        if x.deadline ≤ s.now + 1 && !answered x .undecided then out := "held_expires" :: out
+    -- held_expires: a hold for no ticks is never held.
+    if let .hold _ _ _ 0 := q then
+      unless s'.held.length == s.held.length do out := "held_expires" :: out
     -- held_noninterference: the same request, with no objects stored, holds and
     -- answers the same reads, the same way but for the object.
     let (n', nAnswers) := holdStepWith m P { s with replicator := { s.replicator with objects := [] } } q

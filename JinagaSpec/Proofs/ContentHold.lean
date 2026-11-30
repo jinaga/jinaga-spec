@@ -13,7 +13,8 @@ import JinagaSpec.Proofs.ContentCache
 * `held_live` (SEC-6): a held read that an accepted save admits is answered
   in that step with the object, looked up then, or 404 `not_uploaded`, and is
   held no longer, so it is never answered 403 or 409.
-* `held_expires`: a tick past a held read's deadline answers it 409.
+* `held_expires`: the tick a held read's deadline names answers it 409, and
+  a hold for no ticks is never held.
 * `held_noninterference` (SEC-5): which reads are answered, at which request,
   and every answer but the object an admitted reader gets, do not depend on
   which objects are stored.
@@ -75,8 +76,9 @@ theorem Holding.answer_read {P : Policy} {h : Holding} {q : Request} (ha : (x, r
   | .event (.write ..) | .read .. => cases ha
   | .hold u k p n =>
     by_cases hh : P.holds h.replicator.store u p
-    · simp [Holding.step, hh] at ha
-    · simp only [Holding.step, hh, Bool.false_eq_true, ite_false, List.mem_singleton, Prod.mk.injEq] at ha ⊢
+    · by_cases hn : n = 0 <;> simp [Holding.step, hh, hn] at ha
+      exact .inl ha.2
+    · simp only [Holding.step, hh, Bool.not_false, ite_true, List.mem_singleton, Prod.mk.injEq] at ha ⊢
       obtain ⟨rfl, rfl⟩ := ha
       exact .inr ⟨rfl, Bool.eq_false_iff.2 hh⟩
   | .tick =>
@@ -106,11 +108,15 @@ theorem held_not_forbidden {P : Policy} {h : Holding} {q : Request} (ha : (x, .f
     · simp [Replicator.read, hb] at h
     · simpa [Policy.holds, hb] using hh
 
-/-- **A tick past its deadline answers a held read 409**, and it is held no
-longer. -/
-theorem held_expires {P : Policy} {h : Holding} (hx : x ∈ h.held) (hd : x.deadline ≤ h.now) :
-    (x, .undecided) ∈ (h.step P .tick).2 ∧ x ∉ (h.step P .tick).1.held := by
-  simp [Holding.step, List.partition_eq_filter_filter, hx, Nat.lt_succ_of_le hd]
+/-- **The tick its deadline names answers a held read 409**, and it is held no
+longer; a hold for no ticks is never held, so is answered at once. -/
+theorem held_expires {P : Policy} {h : Holding} (hx : x ∈ h.held) (hd : x.deadline ≤ h.now + 1) :
+    (x, .undecided) ∈ (h.step P .tick).2 ∧ x ∉ (h.step P .tick).1.held ∧
+      (h.step P (.hold u k p 0)).1.held = h.held := by
+  refine ⟨?_, ?_, ?_⟩
+  · simp [Holding.step, List.partition_eq_filter_filter, hx, hd]
+  · simp [Holding.step, List.partition_eq_filter_filter, hd]
+  · by_cases hh : P.holds h.replicator.store u p <;> simp [Holding.step, hh]
 
 /-! ## After any history, every held read is Reactive -/
 
@@ -137,11 +143,13 @@ theorem Holding.step_valid {P : Policy} {h : Holding} (hv : h.Valid P) (q : Requ
     simp only [Holding.step, Replicator.step, Replicator.write_store] at hx ⊢; exact hv x hx
   | .read .. => exact hv x hx
   | .hold u k p n =>
-    by_cases hh : P.holds h.replicator.store u p <;> simp [Holding.step, hh] at hx ⊢
-    · rcases hx with hx | rfl
+    by_cases hh : P.holds h.replicator.store u p
+    · by_cases hn : n = 0 <;> simp [Holding.step, hh, hn] at hx ⊢
       · exact hv x hx
-      · exact hh
-    · exact hv x hx
+      · rcases hx with hx | rfl
+        · exact hv x hx
+        · exact hh
+    · simp [Holding.step, hh] at hx ⊢; exact hv x hx
   | .tick =>
     simp only [Holding.step, List.partition_eq_filter_filter, List.mem_filter] at hx
     exact hv x hx.1
@@ -265,9 +273,10 @@ theorem Holding.step_same {P : Policy} {h h' : Holding} (hs : h.Same h') (q : Re
   | .read .. => exact ⟨⟨rfl, rfl, rfl, rfl⟩, rfl⟩
   | .hold u k p n =>
     by_cases hp : P.holds g u p
-    · simp only [Holding.step, hp, ite_true]
-      exact ⟨⟨rfl, rfl, rfl, rfl⟩, trivial⟩
-    · simp only [Holding.step, hp, Bool.false_eq_true, ite_false, outcomes, List.map_cons, List.map_nil,
+    · by_cases hn : n = 0 <;> simp only [Holding.step, hp, hn, Bool.not_true, Bool.false_eq_true, ite_false,
+        beq_self_eq_true, ite_true, beq_iff_eq]
+      all_goals exact ⟨⟨rfl, rfl, rfl, rfl⟩, trivial⟩
+    · simp only [Holding.step, hp, Bool.not_false, ite_true, outcomes, List.map_cons, List.map_nil,
         read_outcome (r := { store := g, objects := o }) (r' := { store := g, objects := o' }) rfl]
       exact ⟨⟨rfl, rfl, rfl, rfl⟩, trivial⟩
   | .tick => exact ⟨⟨rfl, rfl, rfl, rfl⟩, rfl⟩

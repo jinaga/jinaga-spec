@@ -2028,8 +2028,9 @@ Reactive, or has no token or an unbound proof, is answered at once as `read`
 answers it. A Reactive one is held. An accepted save wakes the held reads
 whose entry `Policy.invalidates` names (`Policy.wakes`), and answers each that
 is no longer Reactive (`Policy.holds`) as `read` answers it on the new store,
-the object looked up then. A tick past a held read's deadline answers it 409
-(`undecided`). Each answer names the request it answers, so the sequence of
+the object looked up then. A hold for `n` ticks still Reactive at its `n`-th
+tick is answered 409 (`undecided`) then; one for 0 ticks is answered 409 at
+once. Each answer names the request it answers, so the sequence of
 answers, and the request at which each is given, is the endpoint's output
 (`Holding.answersFrom`).
 
@@ -2039,7 +2040,7 @@ answers, and the request at which each is given, is the endpoint's output
 | `held_authorized` | SEC-1 at the moment of the answer: an answer with an object, held or at once, is to a user the rules admit on the store then, and the object is the one stored then |
 | `held_not_forbidden` | no answer is 403 while the read is Reactive on the store then |
 | `held_live` | SEC-6: after any history, a held read that an accepted save admits is answered in that step with the object stored then, or 404 `not_uploaded`, and is held no longer, so never 403 or 409 |
-| `held_expires` | a tick past a held read's deadline answers it 409 and drops it |
+| `held_expires` | the tick a held read's deadline names answers it 409 and drops it, and a hold for 0 ticks is never held |
 | `held_noninterference` | SEC-5: from any state, which reads are answered, at which request, and every answer but the object (or its absence) that only an admitted reader gets, do not depend on which objects are stored |
 | `wake_on_invalidates` | after any history, waking only the held reads `Policy.invalidates` names is waking every held read on every save |
 | `Holding.run_valid` | after any history, every held read is Reactive on the current store |

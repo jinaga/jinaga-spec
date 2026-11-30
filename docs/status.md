@@ -48,6 +48,16 @@ last checked; check the issue before acting on one.
     is about the granting facts. A held read whose rules come to admit it but
     whose proof does not yield is answered 403 by that save, since it is no
     longer Reactive.
+  - **When a valid client is Reactive.** A client names the content fact
+    by its hash, so it received the fact through a feed the rules admitted,
+    and the store only grows. On one replicator its read is Reactive only
+    after a revocation, or while its own granting save is in flight. A read
+    from a replicator behind the one the client synced from is out of scope
+    (decided 2026-11-30); there a missing content fact, or a missing fact
+    that connects it to the givens, would be as Reactive as a missing
+    membership, and the yields half could not be refused at once. A hold for
+    `n` ticks is answered 409 at its `n`-th tick, so a replicator that does
+    not want a revoked reader to wait asks for 0 ticks and gets 409 at once.
   - **Composition is not modelled.** `Policy.distribution` has neither rule
     composition (`canAuthorizeByComposition`) nor sub-feed admission
     (`skeletonContains`). Admission and Reactive both come from

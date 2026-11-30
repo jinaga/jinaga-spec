@@ -27,8 +27,10 @@
    "hold": {"user": 102, "ticks": 2, "key": 10, "givens": [1]},
    "answers": []},
   {"tick": true, "answers": []},
-  {"tick": true, "answers": []},
   {"tick": true, "answers": [{"status": 409, "hold": 3, "code": "undecided"}]},
+  {"yields": true,
+   "hold": {"user": 102, "ticks": 0, "key": 10, "givens": [1]},
+   "answers": [{"status": 409, "hold": 6, "code": "undecided"}]},
   {"save":
    [{"type": "Member",
      "predecessors": [{"role": "group", "id": 1}, {"role": "user", "id": 102}],
@@ -100,4 +102,4 @@
  "name": "hold-times-out",
  "expected": {"objects": [{"key": 10, "bytes": "plan"}]},
  "description":
- "Eve's held read waits through two ticks and is answered 409 at the third, still Reactive. Her membership arrives after, and changes nothing for that read; a new read is answered at once."}
+ "Eve's read held for two ticks is answered 409 at the second, still Reactive. A read that asks for no ticks, while still Reactive, is answered 409 at once. Her membership arrives after, and changes nothing for those reads; a new read is answered at once."}

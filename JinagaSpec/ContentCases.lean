@@ -349,9 +349,9 @@ def contentCases : List ContentCase := [
     (planStored ++ [hold eve 10 [1] 2, .tick, save eveInA, .tick, .tick, .tick])
     ["held_not_forbidden: answer 403 while Reactive", "held_live: wake only on saves of the content fact's type"],
   make "hold-times-out"
-    "Eve's held read waits through two ticks and is answered 409 at the third, still Reactive. Her membership arrives after, and changes nothing for that read; a new read is answered at once."
+    "Eve's read held for two ticks is answered 409 at the second, still Reactive. A read that asks for no ticks, while still Reactive, is answered 409 at once. Her membership arrives after, and changes nothing for those reads; a new read is answered at once."
     "RR-6"
-    (planStored ++ [hold eve 10 [1] 2, .tick, .tick, .tick, save eveInA, hold eve 10 [1] 2])
+    (planStored ++ [hold eve 10 [1] 2, .tick, .tick, hold eve 10 [1] 0, save eveInA, hold eve 10 [1] 2])
     ["held_expires: never time out"],
   make "hold-revoked"
     "Eve's membership arrives already revoked, in the batch that holds its removal: her read is woken, still Reactive, and stays held, not refused. The removal is undone, and she gets the plan."

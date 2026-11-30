@@ -218,7 +218,7 @@ structure HoldMutant where
   wakes : Policy → Graph → List Fact → Held → Bool := Policy.wakes
   /-- Answer a woken read with the object stored when it was held. -/
   atStart : Bool := false
-  /-- A tick past the deadline answers 409. -/
+  /-- The deadline's tick answers 409, and a hold for no ticks at once. -/
   expires : Bool := true
 
 structure MHolding where
@@ -250,11 +250,11 @@ def holdStepWith (m : HoldMutant) (P : Policy) (h : MHolding) (q : Request) : MH
   | .read .. => (h', [])
   | .hold user key p ticks =>
     let x : Held := { id := h.count, user, key, proof := p, deadline := h.now + ticks }
-    if m.holds P h.replicator user key p then
-      ({ h' with held := h.held ++ [(x, h.replicator.objects.lookup key)] }, [])
-    else (h', [(x, h.replicator.read P user key p)])
+    if !m.holds P h.replicator user key p then (h', [(x, h.replicator.read P user key p)])
+    else if m.expires && ticks == 0 then (h', [(x, .undecided)])
+    else ({ h' with held := h.held ++ [(x, h.replicator.objects.lookup key)] }, [])
   | .tick =>
-    let (expired, held) := h.held.partition fun (x, _) => m.expires && x.deadline < h.now + 1
+    let (expired, held) := h.held.partition fun (x, _) => m.expires && x.deadline ≤ h.now + 1
     ({ h' with held, now := h.now + 1 }, expired.map fun (x, _) => (x, .undecided))
 
 def holdMutants : List (String × HoldMutant) := [
