@@ -12,8 +12,11 @@ of saves, uploads and reads: a random well-formed specification, a graph for
 it, and memberships in its givens' facts, some removed and some removals
 restored, saved in batches, with uploads by random users to random keys and
 reads with a few random proofs among them; then reads by every user of every
-key with random proofs. The distribution rule is membership
-(`ContentCases.membersOf`). The policy makes collisions common: a content hash
+key with random proofs. Half the histories end with a read held while its
+key is uploaded and then admitted, and half with a read refused until two
+givens no match uses arrive in one batch: cases the random histories reach
+only once or twice in 2000, for the mutants they catch. The distribution rule
+is membership (`ContentCases.membersOf`). The policy makes collisions common: a content hash
 is one of three values, so many content facts share one, and different bytes
 share a hash.
 
@@ -455,6 +458,36 @@ def runShard (seed shard shards : Nat) : IO Tally := do
         let user ← if !memberUsers.isEmpty && (← chance 2 3) then some <$> pick memberUsers else genUser
         pool := (user, key, p) :: pool
       let hs ← genHistory (← genOrder g extra) pool
+      let P := policyVia via
+      let store := users.map (fun u => { id := u, type := "Jinaga.User", predecessors := [] }) ++ g ++ extra
+      let mut hs := hs
+      -- Half the time the history ends with a read held by a reader who is
+      -- not yet a member, an upload of its key while it is held, and the
+      -- membership that admits it: the object a woken read is answered with
+      -- is one stored while it was held (`held_live`).
+      let reader : User := 104
+      let joins (grp : FactId) : List Fact := [{ id := reader, type := "Jinaga.User", predecessors := [] },
+        { id := 600, type := "Member", predecessors := [("group", grp), ("user", reader)] }]
+      let held := pool.filterMap fun (_, key, p) =>
+        ((p.givens.head?.bind g.factOf).bind fun f => (groupOf f).head?).bind fun grp =>
+          if key % 4 != 3 && P.admits (store ++ joins grp) reader key p then some (key, p, grp) else none
+      if !held.isEmpty && (← chance 1 2) then
+        let (key, p, grp) ← pick held
+        hs := hs ++ [.hold (some reader) key p 5] ++
+          users.map (fun u => .event (.write (some u) key (String.ofList (List.replicate (key % 3) 'a')))) ++
+          [.event (.save (joins grp))]
+      -- Half the time it ends with a read refused only because two givens no
+      -- match uses are not yet held, both arriving in one batch, and the read
+      -- again: only a given's arrival, with the whole batch read, changes the
+      -- decision (`cached_read`).
+      let admitted := pool.filter fun (u, key, p) => u.any (P.admits store · key p)
+      if !admitted.isEmpty && (← chance 1 2) then
+        let (u, key, p) ← pick admitted
+        let lateGivens : List Label := [{ name := "late1", type := "Late" }, { name := "late2", type := "Late" }]
+        let late : Proof := { spec := { p.spec with given := p.spec.given ++ lateGivens }, givens := p.givens ++ [700, 701] }
+        hs := hs ++ [.read u key late,
+          .event (.save [{ id := 700, type := "Late", predecessors := [] }, { id := 701, type := "Late", predecessors := [] }]),
+          .read u key late]
       let mut rs := []
       for key in List.range 8 do
         for user in none :: users.map some do
@@ -471,7 +504,8 @@ def runShard (seed shard shards : Nat) : IO Tally := do
     if i % shards != shard then continue
     let evs := hs.filterMap Request.event?
     -- `Proof.bound`, once per specification: every mutant asks it on every read.
-    let specs := (rs.map (·.2.2.spec)).foldl (fun ss s => if ss.contains s then ss else ss ++ [s]) []
+    let asked := rs.map (·.2.2) ++ hs.filterMap fun | .read _ _ p | .hold _ _ p _ => some p | _ => none
+    let specs := (asked.map (·.spec)).foldl (fun ss s => if ss.contains s then ss else ss ++ [s]) []
     let memo := specs.map fun s => (s, isWellFormedDeep s && isConnectedDeep s)
     let bound := boundWith memo
     t := { t with requests := t.requests + hs.length }
