@@ -14,9 +14,18 @@
 // answers every read as the uncached one does (`cached_read`), so every read,
 // cached or not, satisfies SEC-1 at that moment (`cached_read_authorized`).
 // The proof needs each batch to be fresh, which `save` checks (`accepts`).
+//
+// The reactive hold (RR-6), ported from JinagaSpec/ContentHold.lean: `hold`
+// is a read that, while Reactive (`reactive`), waits up to a number of ticks.
+// A save wakes only the held reads whose entry it invalidates, the same test
+// the cache uses, which is the same as re-evaluating every held read
+// (`wake_on_invalidates`). A woken read no longer Reactive is answered as
+// `read` answers it then, the object looked up then (`held_live`); a tick past
+// its deadline answers 409 (`held_expires`). Whether a read is held reads only
+// the fact store (`held_noninterference`).
 
-import { ContentStore, accepts } from "./content-store.ts";
-import type { Fact, FactId, Proof, User } from "./content-store.ts";
+import { ContentStore, accepts, bound, respond } from "./content-store.ts";
+import type { Fact, FactId, Proof, Response, User } from "./content-store.ts";
 import { bind, bindGivens, evalMatches, has } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
 import { buildInverses, pinLabel, reorderInverse } from "./inverse-candidates.ts";
@@ -60,6 +69,12 @@ const mayChange = (p: Proof, g: Graph, batch: Fact[], k: FactId): boolean =>
 
 interface Entry { user: User; proof: Proof; key: FactId; admitted: boolean }
 
+/** A read that asked to be held: request `id`, held through the tick numbered `deadline`. */
+interface Held { id: number; user: User; key: FactId; proof: Proof; deadline: number }
+
+/** An answer to a read that asked to be held, by its request's id. */
+export type Answer = Response & { hold: number };
+
 const keyOf = (user: User, key: FactId, proof: Proof): string =>
     JSON.stringify([user, key, proof.specification, proof.givens]);
 
@@ -83,11 +98,48 @@ export class CachedContentStore extends ContentStore {
                 .some(clause => clause.some(q => mayChange(q, this.store, batch, e.user)));
     }
 
-    /** A batch the store accepts drops every entry it may invalidate, then is stored (`Cached.step`). */
-    save(batch: Fact[]) {
-        if (accepts(this.store, batch)) {
-            for (const [k, e] of [...this.cache]) if (this.invalidates(batch, e)) this.cache.delete(k);
-        }
+    held: Held[] = [];
+    now = 0;
+
+    /** The read is held: authenticated, bound, and Reactive (`Policy.holds`). Reads only the fact store. */
+    private holds(user: User | null, proof: Proof): boolean {
+        return user !== null && bound(proof) && this.reactive(user, proof.specification, proof.givens);
+    }
+
+    private answer(h: Held): Answer {
+        return { hold: h.id, ...this.read(h.user, h.key, h.proof) };
+    }
+
+    /**
+     * A batch the store accepts drops every entry it may invalidate, then is
+     * stored (`Cached.step`), and answers the held reads it wakes that are no
+     * longer held (`Holding.step`).
+     */
+    save(batch: Fact[]): Answer[] {
+        if (!accepts(this.store, batch)) return [];
+        for (const [k, e] of [...this.cache]) if (this.invalidates(batch, e)) this.cache.delete(k);
+        const woken = new Set(this.held.filter(h =>
+            this.invalidates(batch, { user: h.user, proof: h.proof, key: h.key, admitted: false })));
         super.save(batch);
+        const answered = this.held.filter(h => woken.has(h) && !this.holds(h.user, h.proof));
+        this.held = this.held.filter(h => !answered.includes(h));
+        return answered.map(h => this.answer(h));
+    }
+
+    /** `POST /content/{key}/read`, held for up to `ticks` ticks while Reactive (RR-6). */
+    hold(id: number, user: User | null, key: FactId, proof: Proof, ticks: number): Answer[] {
+        if (this.holds(user, proof)) {
+            this.held.push({ id, user, key, proof, deadline: this.now + ticks });
+            return [];
+        }
+        return [{ hold: id, ...this.read(user, key, proof) }];
+    }
+
+    /** Time passes: every held read past its deadline is answered 409. */
+    tick(): Answer[] {
+        this.now++;
+        const expired = this.held.filter(h => h.deadline < this.now);
+        this.held = this.held.filter(h => h.deadline >= this.now);
+        return expired.map(h => ({ hold: h.id, ...respond("undecided") }));
     }
 }

@@ -57,15 +57,15 @@ export interface Policy {
 
 export type Code =
     | "ok" | "stored" | "already_stored" | "bad_request" | "unauthenticated"
-    | "forbidden" | "not_uploaded" | "fact_missing" | "too_large" | "unprocessable";
+    | "forbidden" | "not_uploaded" | "fact_missing" | "too_large" | "unprocessable" | "undecided";
 
 export interface Response { status: number; code: Code; bytes?: string }
 
 const status: Record<Code, number> = {
     ok: 200, stored: 201, already_stored: 200, bad_request: 400, unauthenticated: 401,
-    forbidden: 403, not_uploaded: 404, fact_missing: 404, too_large: 413, unprocessable: 422
+    forbidden: 403, not_uploaded: 404, fact_missing: 404, too_large: 413, unprocessable: 422, undecided: 409
 };
-const respond = (code: Code, bytes?: string): Response =>
+export const respond = (code: Code, bytes?: string): Response =>
     bytes === undefined ? { status: status[code], code } : { status: status[code], code, bytes };
 
 /**
@@ -113,6 +113,16 @@ export class ContentStore {
     distributes(user: User, specification: any, givens: FactId[]): boolean {
         return this.policy.distribution(specification, givens).every(clause =>
             clause.some(q => bound(q) && confirms(q.specification, q.givens, this.store, user)));
+    }
+
+    /**
+     * Reactive (RR-6, `Policy.reactive`): the rules do not let the user run the
+     * specification now, but every feed has a rule that could. Derived from the
+     * same distribution as admission, never from objects.
+     */
+    reactive(user: User, specification: any, givens: FactId[]): boolean {
+        return !this.distributes(user, specification, givens) &&
+            this.policy.distribution(specification, givens).every(clause => clause.length > 0);
     }
 
     /** The rules let the user read `key` with the bound proof: what `read` asks. */

@@ -14,8 +14,11 @@
 // (./content-proof.ts), which the harness also checks against each read's
 // `yields`, the oracle's answer, for every bound proof.
 //
-// Every write's and read's response must equal `expected`, and the objects
-// stored at the end must equal `expected.objects`.
+// Every write's and read's response must equal `expected`, every hold's,
+// tick's and save's answers to held reads must equal `answers` (none, if
+// absent), and the objects stored at the end must equal `expected.objects`.
+// The cached store also holds (RR-6); the uncached one skips the cases with
+// `hold` or `tick` steps.
 import { deepStrictEqual } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -45,17 +48,34 @@ function policyOf(v: any): Policy {
 const vectors = readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort()
     .map(file => JSON.parse(readFileSync(join(vectorsDir, file), "utf8")));
 
+const holds = (v: any) => v.steps.some((step: any) => step.hold || step.tick);
+
 function run(Store: any, label: string): number {
-    let passed = 0, failures = 0;
+    let passed = 0, failures = 0, skipped = 0;
     for (const v of vectors) {
         const store = new Store(policyOf(v));
+        // A store that does not hold (`hold`, RR-6) skips the cases with holds.
+        if (holds(v) && typeof store.hold !== "function") { skipped++; continue; }
         const problems: string[] = [];
+        const expectAnswers = (i: number, actual: any, expected: any) => {
+            try { deepStrictEqual(actual ?? [], expected ?? []); }
+            catch { problems.push(`step ${i}: answers ${JSON.stringify(actual)}, expected ${JSON.stringify(expected ?? [])}`); }
+        };
         v.steps.forEach((step: any, i: number) => {
             let actual;
             if (step.save) {
                 if (isFresh(store.store, step.save) !== step.fresh) problems.push(`step ${i}: isFresh is ${!step.fresh}`);
                 if (isClosed(store.store, step.save) !== step.closed) problems.push(`step ${i}: isClosed is ${!step.closed}`);
-                store.save(step.save as Fact[]);
+                const answers = store.save(step.save as Fact[]);
+                if (typeof store.hold === "function") expectAnswers(i, answers, step.answers);
+                return;
+            }
+            if (step.tick) { expectAnswers(i, store.tick(), step.answers); return; }
+            if (step.hold) {
+                const proof: Proof = { specification: v.specification, givens: step.hold.givens };
+                if (bound(proof) && confirms(v.specification, proof.givens, store.store, step.hold.key) !== step.yields)
+                    problems.push(`step ${i}: confirms is ${!step.yields}, yields ${step.yields}`);
+                expectAnswers(i, store.hold(i, step.hold.user, step.hold.key, proof, step.hold.ticks), step.answers);
                 return;
             }
             if (step.write) actual = store.write(step.write.user, step.write.key, step.write.bytes);
@@ -74,7 +94,8 @@ function run(Store: any, label: string): number {
         if (problems.length === 0) passed++;
         else { failures++; console.log(`FAIL ${label} ${v.name}: ${problems.join("; ")}`); }
     }
-    console.log(`${passed} of ${passed + failures} content vectors pass, ${label}`);
+    console.log(`${passed} of ${passed + failures} content vectors pass, ${label}` +
+        (skipped > 0 ? ` (${skipped} with holds skipped: it does not hold)` : ""));
     return failures;
 }
 

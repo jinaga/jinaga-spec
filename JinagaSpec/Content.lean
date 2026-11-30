@@ -30,7 +30,9 @@ store with the same engine as every other proof. Because the rules are
 specifications, a save invalidates a cached decision exactly as it invalidates
 any other query (`ContentCache.lean`).
 
-Reactive authorization (RR-6), chunked uploads and the client are out of scope.
+A read whose decision may still change is held (RR-6): `Policy.reactive`
+says when, and `ContentHold.lean` models the hold. Chunked uploads and the
+client are out of scope.
 
 Written in the same portable subset as `Split.lean`.
 -/
@@ -143,6 +145,22 @@ specification at least one feed. -/
 def Policy.distributes (P : Policy) (u : User) (s : Specification) (gs : List FactId) (g : Graph) : Bool :=
   (P.distribution s gs).all fun clause => clause.any fun q => q.bound && q.confirms g u
 
+/-- **Reactive** (RR-6): the distribution rules do not let `u` run the
+specification with these givens on `g` now, but every clause (feed) has a rule
+that could. This is jinaga-server's distinction between `reactive` and
+`denied` (`POST /feeds`), derived as the server derives it, not chosen: the
+state is `distributes`, read from the givens through the rule proofs
+(`Proof.confirms`), and the shape is `distribution`, which reads no graph.
+
+Every clause, not any: a feed that no rule matches can never be distributed,
+on any store, so a read with one is denied at once (`denied_final`,
+`Proofs/ContentHold.lean`), where jinaga-server's shape test, which asks for
+any feed, would hold it until it times out. Only the `distributes` half
+holds a read: a reader the rules admit whose proof does not yield the key is
+refused at once (RR-5), as by `read`. -/
+def Policy.reactive (P : Policy) (u : User) (s : Specification) (gs : List FactId) (g : Graph) : Bool :=
+  !P.distributes u s gs g && (P.distribution s gs).all (!·.isEmpty)
+
 /-- The distribution rules let `u` run the proof, and it yields `key`. -/
 def Policy.admits (P : Policy) (g : Graph) (u : User) (key : FactId) (p : Proof) : Bool :=
   P.distributes u p.spec p.givens g && p.yields g key
@@ -178,6 +196,8 @@ inductive Response where
   | unprocessable
   /-- 413: the object breaks the declared constraints (RW-6). -/
   | tooLarge
+  /-- 409, with Retry-After: a held read still Reactive at its deadline (RR-6). -/
+  | undecided
 deriving DecidableEq, Repr
 
 /-- `PUT /content/{key}`: store `o` under `key`. The user is the one behind the

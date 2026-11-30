@@ -34,6 +34,9 @@ model, rules and hash function:
 
 Every case starts from the same store: the users' facts, both groups, Alice a
 member of group A and Mallory of group B. Eve is a member of neither.
+
+A `hold` is a read that, while Reactive, waits up to its ticks for the facts
+that would admit it, and a `tick` is time passing (`ContentHold.lean`).
 -/
 namespace JinagaSpec
 
@@ -42,6 +45,8 @@ open Build
 inductive ContentStep where
   | event (e : Event)
   | read (user : Option User) (key : FactId) (givens : List FactId)
+  | hold (user : Option User) (key : FactId) (givens : List FactId) (ticks : Nat)
+  | tick
 
 def documentsInGroup : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]] (fact "d")
@@ -147,6 +152,8 @@ def content : List (FactId × Hash × Nat) :=
 def writers : List (User × FactId) := [(alice, 10), (alice, 12), (alice, 13), (alice, 20), (mallory, 11)]
 
 def save (f : Fact) : ContentStep := .event (.save [f])
+def hold (u : Option User) (key : FactId) (givens : List FactId) (ticks : Nat) : ContentStep :=
+  .hold u key givens ticks
 def saveAll (B : List Fact) : ContentStep := .event (.save B)
 
 def user (u : User) : Fact := { id := u, type := "Jinaga.User", predecessors := [] }
@@ -161,6 +168,11 @@ def malloryInB : Fact := member 41 groupB mallory
 def aliceRemoved : Fact := removal 42 aliceInA
 /-- The removal, undone. -/
 def aliceRestored : Fact := restore 43 aliceRemoved
+
+/-- Eve's membership of group A, its removal, and the removal undone. -/
+def eveInA : Fact := member 45 groupA eve
+def eveRemoved : Fact := removal 46 eveInA
+def eveRestored : Fact := restore 47 eveRemoved
 
 /-- Group C, its minutes, and Alice's membership of it, which arrive together. -/
 def groupC : Fact := { id := 3, type := "Group", predecessors := [] }
@@ -326,7 +338,32 @@ def contentCases : List ContentCase := [
     "A batch that names a predecessor neither the store nor the batch holds is not stored: Alice's membership of group C, saved before group C, is refused. Stored, it would name group C, so no batch holding group C, and the minutes in it, would be fresh again. Saved after group C, the membership is stored, and Alice reads the minutes."
     "NF-2"
     [save aliceInC, saveAll [groupC, minutes], save aliceInC, write alice 13 "minutes", .read alice 13 [3]]
-    ["run_closed: store a batch that names a predecessor not stored"]
+    ["run_closed: store a batch that names a predecessor not stored"],
+  make "hold-admitted-at-once"
+    "A read that asks to be held is answered at once when it is not Reactive: Alice, whom the rules admit, gets the plan; Mallory, whose proof the rules let her run but which does not yield the plan, gets 403 at once. Only the distribution half of a decision holds a read."
+    "RR-6, RR-5"
+    (planStored ++ [hold alice 10 [1] 2, hold mallory 10 [2] 2]),
+  make "hold-membership-arrives"
+    "Eve's read of the plan is Reactive: the rules do not admit her, but the rule's membership could. It is held; her membership arrives within the deadline, and the save answers her read with the plan. A replicator that refuses a Reactive read at once answers 403; one that wakes only on saves of the plan's type never wakes her."
+    "RR-6, SEC-6"
+    (planStored ++ [hold eve 10 [1] 2, .tick, save eveInA, .tick, .tick, .tick])
+    ["held_not_forbidden: answer 403 while Reactive", "held_live: wake only on saves of the content fact's type"],
+  make "hold-times-out"
+    "Eve's held read waits through two ticks and is answered 409 at the third, still Reactive. Her membership arrives after, and changes nothing for that read; a new read is answered at once."
+    "RR-6"
+    (planStored ++ [hold eve 10 [1] 2, .tick, .tick, .tick, save eveInA, hold eve 10 [1] 2])
+    ["held_expires: never time out"],
+  make "hold-revoked"
+    "Eve's membership arrives already revoked, in the batch that holds its removal: her read is woken, still Reactive, and stays held, not refused. The removal is undone, and she gets the plan."
+    "RR-6, SEC-6, SEC-7"
+    (planStored ++ [hold eve 10 [1] 3, saveAll [eveInA, eveRemoved], .tick, save eveRestored])
+    ["held_not_forbidden: answer 403 while Reactive"],
+  make "hold-object-uploaded"
+    "Eve's read of the plan is held before any object is uploaded under its key. Alice uploads it mid-hold, and Eve's membership then admits her: she gets the bytes, looked up when the read is answered. Whether the read is held does not depend on there being an object."
+    "RR-6, RR-7, SEC-5"
+    [save plan, hold eve 10 [1] 3, write alice 10 "plan", save eveInA]
+    ["held_live: look up the object when the hold starts",
+     "held_noninterference: decide the hold by reading objects"]
 ]
 
 end JinagaSpec
