@@ -660,6 +660,7 @@ def JinagaSpec.Response.status : Response → Nat
   | .notUploaded | .factMissing => 404
   | .tooLarge => 413
   | .unprocessable => 422
+  | .undecided => 409
 
 def JinagaSpec.Response.code : Response → String
   | .ok _ => "ok"
@@ -672,6 +673,7 @@ def JinagaSpec.Response.code : Response → String
   | .factMissing => "fact_missing"
   | .tooLarge => "too_large"
   | .unprocessable => "unprocessable"
+  | .undecided => "undecided"
 
 def responseToJson (r : Response) : Json :=
   Json.mkObj ([("status", Json.num r.status), ("code", r.code)] ++
@@ -687,7 +689,8 @@ def JinagaSpec.ContentCase.runWith (c : ContentCase) (m : Mutant) : List (Option
   c.steps.foldl (fun (out, r) step => match step with
     | .event (.save B) => (out ++ [none], stepWith m c.policy r (.save B))
     | .event (.write u k o) => let (r', resp) := writeWith m c.policy r u k o; (out ++ [some resp], r')
-    | .read u k gs => (out ++ [some (readWith m c.policy r u k { spec := c.spec, givens := gs })], r))
+    | .read u k gs => (out ++ [some (readWith m c.policy r u k { spec := c.spec, givens := gs })], r)
+    | .hold .. | .tick => (out ++ [none], r))
     ([], .empty)
 
 /-- The case's steps, as requests to a cached replicator. -/
@@ -695,6 +698,8 @@ def JinagaSpec.ContentCase.requests (c : ContentCase) : List Request :=
   c.steps.map fun
     | .event e => .event e
     | .read u k gs => .read u k { spec := c.spec, givens := gs }
+    | .hold u k gs n => .hold u k { spec := c.spec, givens := gs } n
+    | .tick => .tick
 
 /-- Each step's response (none for a save) from a cached replicator whose
 saves invalidate as `m` makes them. -/
@@ -702,17 +707,32 @@ def JinagaSpec.ContentCase.runCached (c : ContentCase) (m : CacheMutant) : List 
   (c.requests.foldl (fun (out, s) q => match q with
     | .read u k p => let (s', resp) := s.read c.policy u k p; (out ++ [some resp], s')
     | .event (.write u k o) => (out ++ [some (s.replicator.write c.policy u k o).2], cachedStepWith m c.policy s q)
-    | .event (.save _) => (out ++ [none], cachedStepWith m c.policy s q)) (([] : List (Option Response)), Cached.empty)).1
+    | _ => (out ++ [none], cachedStepWith m c.policy s q)) (([] : List (Option Response)), Cached.empty)).1
+
+/-- Each step's answers to reads that asked to be held, from the holding
+endpoint `m` makes, by the id of the read each answers. -/
+def JinagaSpec.ContentCase.runHold (c : ContentCase) (m : HoldMutant) : List (List (Nat × Response)) :=
+  (c.requests.foldl (fun (out, s) q => let (s', a) := holdStepWith m c.policy s q
+    (out ++ [a.map fun (x, r) => (x.id, r)], s')) (([] : List (List (Nat × Response))), MHolding.empty)).1
+
+def answerToJson (x : Held) (r : Response) : Json :=
+  Json.mkObj ([("hold", Json.num x.id), ("status", Json.num r.status), ("code", r.code)] ++
+    match r with | .ok o => [("bytes", Json.str o)] | _ => [])
 
 def contentVector (c : ContentCase) : Json := Id.run do
   let P := c.policy
   let mut r : Replicator := .empty
+  let mut h : Holding := .empty
   let mut steps : Array Json := #[]
-  for step in c.steps do
+  for (step, q) in c.steps.zip c.requests do
+    let (h', as) := h.step P q
+    h := h'
+    let answers := Json.arr (as.map fun (x, r) => answerToJson x r).toArray
     match step with
     | .event (.save B) =>
-      steps := steps.push (Json.mkObj [("save", Json.arr (B.map factToJson).toArray),
-        ("fresh", isFresh r.store B), ("closed", isClosed r.store B)])
+      steps := steps.push (Json.mkObj ([("save", Json.arr (B.map factToJson).toArray),
+        ("fresh", isFresh r.store B), ("closed", isClosed r.store B)] ++
+        if as.isEmpty then [] else [("answers", answers)]))
       r := r.step P (.save B)
     | .event (.write u k o) =>
       let (r', resp) := r.write P u k o
@@ -727,6 +747,13 @@ def contentVector (c : ContentCase) : Json := Id.run do
           ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray)]),
         ("yields", p.yields r.store k),
         ("expected", responseToJson (r.read P u k p))])
+    | .hold u k gs n =>
+      let p : Proof := { spec := c.spec, givens := gs }
+      steps := steps.push (Json.mkObj [
+        ("hold", Json.mkObj [("user", userToJson u), ("key", Json.num k),
+          ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray), ("ticks", Json.num n)]),
+        ("yields", p.yields r.store k), ("answers", answers)])
+    | .tick => steps := steps.push (Json.mkObj [("tick", true), ("answers", answers)])
   return Json.mkObj [
     ("name", c.name),
     ("description", c.description),
@@ -756,19 +783,27 @@ def checkContentCases : IO Unit := do
       | .event (.save B) => oracle := oracle ++ [none]; r := r.step c.policy (.save B)
       | .event (.write u k o) => let (r', resp) := r.write c.policy u k o; oracle := oracle ++ [some resp]; r := r'
       | .read u k gs => oracle := oracle ++ [some (r.read c.policy u k { spec := c.spec, givens := gs })]
+      | .hold .. | .tick => oracle := oracle ++ [none]
     unless real.1 == oracle do
       throw <| IO.userError s!"content case {c.name}: the mutant family differs from the specification's handlers"
     -- `cached_read`: the cached replicator answers as the uncached one.
     unless c.runCached {} == oracle do
       throw <| IO.userError s!"content case {c.name}: the cached replicator answers differently"
+    -- The hold mutant family with no field changed is `Holding.step`.
+    let holdOracle := (c.requests.foldl (fun (out, h) q => let (h', a) := h.step c.policy q
+      (out ++ [a.map fun (x, r) => (x.id, r)], h')) (([] : List (List (Nat × Response))), Holding.empty)).1
+    unless c.runHold {} == holdOracle do
+      throw <| IO.userError s!"content case {c.name}: the hold mutant family differs from Holding.step"
     for label in c.catches do
-      let caught ← match mutants.find? (·.1 == label), cacheMutants.find? (·.1 == label) with
-        | some (_, m), _ => pure ((c.runWith m).1 != oracle)
-        | none, some (_, m) => pure (c.runCached m != oracle)
-        | none, none => throw <| IO.userError s!"content case {c.name}: no mutant named {label}"
+      let caught ← match mutants.find? (·.1 == label), cacheMutants.find? (·.1 == label),
+          holdMutants.find? (·.1 == label) with
+        | some (_, m), _, _ => pure ((c.runWith m).1 != oracle)
+        | none, some (_, m), _ => pure (c.runCached m != oracle)
+        | none, none, some (_, m) => pure (c.runHold m != holdOracle)
+        | none, none, none => throw <| IO.userError s!"content case {c.name}: no mutant named {label}"
       unless caught do
         throw <| IO.userError s!"content case {c.name} does not catch the mutant \"{label}\""
-  for label in mutants.map (·.1) ++ cacheMutants.map (·.1) do
+  for label in mutants.map (·.1) ++ cacheMutants.map (·.1) ++ holdMutants.map (·.1) do
     unless contentCases.any (·.catches.contains label) do
       throw <| IO.userError s!"no content vector catches the mutant \"{label}\""
 

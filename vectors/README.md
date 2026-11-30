@@ -468,9 +468,29 @@ expect 400 (RR-1).
 }
 ```
 
+The `hold-*` cases add the reactive hold (RR-6, `ContentHold.lean`). A
+`hold` step is a read that asks to be held for up to `ticks` ticks, and a
+`tick` step is a unit of time passing. A hold step, a tick, and a save that
+wakes a held read carry `answers`: the answers given at that step, each to the
+hold step whose index is `hold`, in order. A hold the rules do not decide yet
+(`Policy.reactive`) is held, and its step's `answers` is empty; any other is
+answered at once, as a read is. A held read is answered by the save that
+admits it (with the object stored then, or `not_uploaded`), by the save after
+which it is no longer Reactive (`forbidden`), or 409 `undecided` at the `n`-th
+tick of a hold for `n` ticks; a hold for 0 ticks that would be held is
+answered 409 at once. A save that answers nothing carries no `answers`. The
+uncached store, which does not hold, skips these cases.
+
+```jsonc
+    { "hold": { "user": 102, "key": 10, "givens": [1], "ticks": 2 }, "yields": true, "answers": [] },
+    { "save": [ ... ], "fresh": true, "closed": true,
+      "answers": [ { "hold": 3, "status": 200, "code": "ok", "bytes": "plan" } ] },
+    { "tick": true, "answers": [ { "hold": 3, "status": 409, "code": "undecided" } ] }
+```
+
 The codes and statuses: `ok` and `already_stored` 200, `stored` 201,
 `bad_request` 400, `unauthenticated` 401, `forbidden` 403, `not_uploaded` 404,
-`fact_missing` 404, `too_large` 413, `unprocessable` 422. The requirements
+`fact_missing` 404, `undecided` 409, `too_large` 413, `unprocessable` 422. The requirements
 give no status for an upload whose fact is not in the store (RW-2); 404
 `fact_missing` is this model's choice. An upload is checked in this order:
 token (401), fact present (404), writer (403), content-bearing (422), size
