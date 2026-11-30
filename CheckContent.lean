@@ -1,4 +1,5 @@
 import CheckGen
+import Lean.Data.Json
 import ContentMutants
 
 /-!
@@ -372,32 +373,58 @@ def holdFamilyAgrees (P : Policy) (hs : List Request) (bound : Proof → Bool) :
     h := h'; s := s'
   return some held
 
-def main (args : List String) : IO UInt32 := do
-  let seed := (args.head?.bind String.toNat?).getD 1
-  let mut gen : StdGen × Nat := (mkStdGen seed, 0)
-  let histories := 2000
-  let mut reads := 0
-  let mut served := 0
-  let mut stored := 0
-  let mut real := 0
-  let mut disagree := 0
-  let mut first : Option String := none
-  let mut caught : List (Nat × List String) := mutants.map fun _ => (0, [])
-  let mut cacheCaught : List Nat := cacheMutants.map fun _ => 0
-  let mut holdCaught : List (Nat × List String) := holdMutants.map fun _ => (0, [])
-  let mut holdGen : StdGen × Nat := (mkStdGen (seed + 7919), 0)
-  let mut held := 0
-  let mut holds := 0
-  let mut requests := 0
-  let mut notFresh := 0
-  let mut notClosed := 0
+/-- What the histories a process evaluates show: the counts `main` reports,
+summed over processes (`Tally.add`), so the report does not depend on how
+many processes share the histories. -/
+structure Tally where
+  requests : Nat := 0
+  notFresh : Nat := 0
+  notClosed : Nat := 0
+  stored : Nat := 0
+  reads : Nat := 0
+  served : Nat := 0
+  real : Nat := 0
+  disagree : Nat := 0
   -- `confirms_eq_yields`: on bound proofs, the check is `Proof.yields`.
-  let mut confirmDisagree := 0
+  confirmDisagree : Nat := 0
   -- How often `reorderChecked` refuses a pinned specification, so the check
   -- reads it in written order.
-  let mut pinned := 0
-  let mut fallback := 0
-  for _ in [0:histories] do
+  pinned : Nat := 0
+  fallback : Nat := 0
+  holds : Nat := 0
+  held : Nat := 0
+  /-- The first history, by number, whose real handlers break a statement. -/
+  first : Option (Nat × String) := none
+  caught : List (Nat × List String) := mutants.map fun _ => (0, [])
+  cacheCaught : List Nat := cacheMutants.map fun _ => 0
+  holdCaught : List (Nat × List String) := holdMutants.map fun _ => (0, [])
+  deriving Lean.ToJson, Lean.FromJson
+
+def Tally.add (a b : Tally) : Tally :=
+  let both (x y : List (Nat × List String)) := (x.zip y).map fun ((n, l), (m, k)) => (n + m, (l ++ k).eraseDups)
+  { requests := a.requests + b.requests, notFresh := a.notFresh + b.notFresh,
+    notClosed := a.notClosed + b.notClosed, stored := a.stored + b.stored, reads := a.reads + b.reads,
+    served := a.served + b.served, real := a.real + b.real, disagree := a.disagree + b.disagree,
+    confirmDisagree := a.confirmDisagree + b.confirmDisagree, pinned := a.pinned + b.pinned,
+    fallback := a.fallback + b.fallback, holds := a.holds + b.holds, held := a.held + b.held,
+    first := match a.first, b.first with
+      | some (i, f), some (j, e) => if j < i then some (j, e) else some (i, f)
+      | x, none => x
+      | none, y => y,
+    caught := both a.caught b.caught,
+    cacheCaught := (a.cacheCaught.zip b.cacheCaught).map fun (n, m) => n + m,
+    holdCaught := both a.holdCaught b.holdCaught }
+
+def histories : Nat := 2000
+
+/-- Generate every history of the seed, and evaluate those whose number is
+`shard` modulo `shards`. Every process generates every history, so each sees
+the same ones; generating is a small part of the time. -/
+def runShard (seed shard shards : Nat) : IO Tally := do
+  let mut gen : StdGen × Nat := (mkStdGen seed, 0)
+  let mut holdGen : StdGen × Nat := (mkStdGen (seed + 7919), 0)
+  let mut t : Tally := {}
+  for i in [0:histories] do
     let ((g, hs, rs, policy), gen') := (do
       -- One history in three has child specifications.
       let children ← chance 1 3
@@ -439,46 +466,46 @@ def main (args : List String) : IO UInt32 := do
         rs := (some 0, 0, { spec := bad, givens := ← genGivens bad g 0 : Proof }) :: rs
       return (g, hs, rs, policyVia via) : Gen (Graph × List Request × List (Option User × FactId × Proof) × Policy)).run gen
     gen := gen'
+    let (hhs, holdGen') := (genHolds hs).run holdGen
+    holdGen := holdGen'
+    if i % shards != shard then continue
     let evs := hs.filterMap Request.event?
     -- `Proof.bound`, once per specification: every mutant asks it on every read.
     let specs := (rs.map (·.2.2.spec)).foldl (fun ss s => if ss.contains s then ss else ss ++ [s]) []
     let memo := specs.map fun s => (s, isWellFormedDeep s && isConnectedDeep s)
     let bound := boundWith memo
-    requests := requests + hs.length
+    t := { t with requests := t.requests + hs.length }
     let mut before := Replicator.empty
     for e in evs do
       if let .save B := e then
-        if !isFresh before.store B then notFresh := notFresh + 1
-        if !isClosed before.store B then notClosed := notClosed + 1
+        if !isFresh before.store B then t := { t with notFresh := t.notFresh + 1 }
+        if !isClosed before.store B then t := { t with notClosed := t.notClosed + 1 }
       before := before.step policy e
     unless cacheFamilyAgrees policy hs bound do
       throw <| IO.userError "the cache mutant family differs from Cached.step"
     let expected := readAnswers policy hs
+    let fail (f : String) := { t with real := t.real + 1, first := t.first <|> some (i, f) }
     unless (cacheViolations {} policy hs expected bound).isEmpty do
-      real := real + 1
-      if first.isNone then first := some s!"cached_read: {hs.length} requests"
-    cacheCaught := (cacheCaught.zip cacheMutants).map fun (n, (_, m)) =>
-      if (cacheViolations m policy hs expected bound).isEmpty then n else n + 1
-    let (hhs, holdGen') := (genHolds hs).run holdGen
-    holdGen := holdGen'
-    holds := holds + (hhs.filter fun | .hold .. => true | _ => false).length
+      t := fail s!"cached_read: {hs.length} requests"
+    t := { t with cacheCaught := (t.cacheCaught.zip cacheMutants).map fun (n, (_, m)) =>
+      if (cacheViolations m policy hs expected bound).isEmpty then n else n + 1 }
+    t := { t with holds := t.holds + (hhs.filter fun | .hold .. => true | _ => false).length }
     match holdFamilyAgrees policy hhs bound with
     | none => throw <| IO.userError "the hold mutant family differs from Holding.step"
-    | some n => held := held + n
+    | some n => t := { t with held := t.held + n }
     let hv := holdViolations {} policy hhs bound
     unless hv.isEmpty do
-      real := real + 1
-      if first.isNone then first := some s!"{hv}: {hhs.length} requests with holds"
-    holdCaught := (holdCaught.zip holdMutants).map fun ((n, by_), (_, mu)) =>
+      t := fail s!"{hv}: {hhs.length} requests with holds"
+    t := { t with holdCaught := (t.holdCaught.zip holdMutants).map fun ((n, by_), (_, mu)) =>
       let v := holdViolations mu policy hhs bound
-      if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
+      if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups) }
     let r := Replicator.run policy evs
     if let some (_, _, p) := rs.getLast? then
       for d in p.spec.descendants do
         for l in d.projection.labels do
           if let some m := d.matchList.find? (·.unknown.name == l) then
-            pinned := pinned + 1
-            if (reorderChecked (d.pinResult m.unknown)).isNone then fallback := fallback + 1
+            t := { t with pinned := t.pinned + 1 }
+            if (reorderChecked (d.pinResult m.unknown)).isNone then t := { t with fallback := t.fallback + 1 }
     -- The mutant family with no rule changed is the specification's handlers.
     let r' := evs.foldl (stepWith {} policy) .empty
     unless r.objects == r'.objects && r.store.map (·.id) == r'.store.map (·.id) do
@@ -490,37 +517,65 @@ def main (args : List String) : IO UInt32 := do
       let resp := r.read policy user key p
       unless resp == readWith { bound := some bound } policy r user key p do
         throw <| IO.userError "the mutant family's read differs from Replicator.read"
-      if let .ok _ := resp then served := served + 1
+      if let .ok _ := resp then t := { t with served := t.served + 1 }
       -- `Proof.yields` agrees with the test library's nested reading.
-      if p.yields r.store key != yieldsByReads p r.store key then disagree := disagree + 1
+      if p.yields r.store key != yieldsByReads p r.store key then t := { t with disagree := t.disagree + 1 }
       unless confirmsWith {} p r.store key == p.confirms r.store key do
         throw <| IO.userError "the check family differs from Proof.confirms"
       if b then
-        if p.confirms r.store key != p.yields r.store key then confirmDisagree := confirmDisagree + 1
-    reads := reads + rs.length
-    stored := stored + r.objects.length
+        if p.confirms r.store key != p.yields r.store key then
+          t := { t with confirmDisagree := t.confirmDisagree + 1 }
+    t := { t with reads := t.reads + rs.length, stored := t.stored + r.objects.length }
     let v := violations {} policy evs rs bound
     unless v.isEmpty do
-      real := real + 1
-      if first.isNone then first := some s!"{v}: {g.length} facts, {evs.length} events"
-    caught := (caught.zip mutants).map fun ((n, by_), (_, mu)) =>
+      t := fail s!"{v}: {g.length} facts, {evs.length} events"
+    t := { t with caught := (t.caught.zip mutants).map fun ((n, by_), (_, mu)) =>
       let v := violations mu policy evs rs bound
-      if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
-  IO.println s!"histories {histories}, requests {requests}, batches not fresh {notFresh}, not closed {notClosed}, objects stored {stored}, reads {reads}, served {served}"
-  IO.println s!"real handlers: {real} histories break a statement; yields disagrees with readsOf on {disagree} reads, confirms with yields on {confirmDisagree} bound reads"
-  IO.println s!"pinned specifications {pinned}, read in written order (reorderChecked refuses) {fallback}"
-  for ((label, _), (n, by_)) in mutants.zip caught do
+      if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups) }
+  return t
+
+/-- `lake exe check-content [seed] [processes]` evaluates the seed's histories
+in `processes` processes (default 4), each started as
+`check-content shard <seed> <shard> <processes>`, which prints its `Tally` as
+JSON. -/
+def main (args : List String) : IO UInt32 := do
+  if args.head? == some "shard" then
+    match args.drop 1 |>.map String.toNat? with
+    | [some seed, some shard, some shards] =>
+      IO.println (Lean.toJson (← runShard seed shard shards)).compress
+      return 0
+    | _ => throw <| IO.userError "usage: check-content shard <seed> <shard> <shards>"
+  let seed := (args.head?.bind String.toNat?).getD 1
+  let shards := (((args.drop 1).head?.bind String.toNat?).getD 4).max 1
+  let t ← if shards == 1 then runShard seed 0 1 else do
+    let self := (← IO.appPath).toString
+    let mut children : Array (IO.Process.Child { stdout := .piped }) := #[]
+    for i in [0:shards] do
+      children := children.push (← IO.Process.spawn
+        { cmd := self, args := #["shard", toString seed, toString i, toString shards], stdout := .piped })
+    let mut t : Tally := {}
+    for child in children do
+      let out ← child.stdout.readToEnd
+      unless (← child.wait) == 0 do throw <| IO.userError "a check-content process failed"
+      match Lean.Json.parse out >>= Lean.fromJson? with
+      | .ok u => t := t.add u
+      | .error e => throw <| IO.userError s!"a check-content process printed no tally: {e}"
+    pure t
+  IO.println s!"histories {histories}, requests {t.requests}, batches not fresh {t.notFresh}, not closed {t.notClosed}, objects stored {t.stored}, reads {t.reads}, served {t.served}"
+  IO.println s!"real handlers: {t.real} histories break a statement; yields disagrees with readsOf on {t.disagree} reads, confirms with yields on {t.confirmDisagree} bound reads"
+  IO.println s!"pinned specifications {t.pinned}, read in written order (reorderChecked refuses) {t.fallback}"
+  for ((label, _), (n, by_)) in mutants.zip t.caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"
-  for ((label, _), n) in cacheMutants.zip cacheCaught do
+  for ((label, _), n) in cacheMutants.zip t.cacheCaught do
     IO.println s!"  cache mutant \"{label}\": caught on {n} of {histories} histories, by cached_read"
-  IO.println s!"histories with holds {histories}: holds {holds}, held {held}"
-  for ((label, _), (n, by_)) in holdMutants.zip holdCaught do
+  IO.println s!"histories with holds {histories}: holds {t.holds}, held {t.held}"
+  for ((label, _), (n, by_)) in holdMutants.zip t.holdCaught do
     IO.println s!"  hold mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"
-  if disagree > 0 || confirmDisagree > 0 then return 1
-  match first with
-  | some f => IO.println s!"\nFIRST FAILURE\n{f}"; return 1
+  if t.disagree > 0 || t.confirmDisagree > 0 then return 1
+  match t.first with
+  | some (_, f) => IO.println s!"\nFIRST FAILURE\n{f}"; return 1
   | none =>
     -- Each mutant must be caught by the statement its label names.
-    let named := (caught.zip mutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
-    let holdNamed := (holdCaught.zip holdMutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
-    return if named && holdNamed && cacheCaught.all (· > 0) then 0 else 1
+    let named := (t.caught.zip mutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
+    let holdNamed := (t.holdCaught.zip holdMutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
+    return if named && holdNamed && t.cacheCaught.all (· > 0) then 0 else 1
