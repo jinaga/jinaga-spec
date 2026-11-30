@@ -1767,7 +1767,7 @@ theorem holds for every policy.
 | SEC-5 | `read_noninterference`, `write_noninterference` | to a reader the rules do not admit, or a writer they refuse, the answer does not depend on which objects are stored |
 | | `read_admitted`, `write_accepted` | an admitted reader with a bound proof gets the object, or 404 `not_uploaded`; an authorized upload of matching bytes within the constraints is stored, or answered 200 if the key already holds one |
 | RR-4 | `confirms_eq_yields` | the check `read` runs, `Proof.confirms` (bind the content fact as a result and look for a solution), is `Proof.yields` for every proof whose specification's descendants are well formed |
-| RR-1 | `read_badRequest`, `Proof.bound_iff` | an authenticated read is 400 exactly when the proof is not `Proof.Bound`: a fact for every given, and every descendant well formed, which `Proof.bound` decides |
+| RR-1 | `read_badRequest`, `Proof.bound_iff` | an authenticated read is 400 exactly when the proof is not `Proof.Bound`: a fact for every given, every descendant well formed, and the specification connected, which `Proof.bound` decides |
 | RW-6 | `write_tooLarge` | an authorized upload to a content-bearing fact that breaks the constraints is 413, and stores nothing, whether or not its bytes match the content hash |
 | | `Replicator.save_fresh`, `Replicator.run_closed` | a save stores the whole batch, and only if it is fresh, or nothing; after any history the store holds every predecessor of each fact it holds |
 
@@ -1892,11 +1892,30 @@ handler calls it. `Replicator.read_bound` is the step: with a bound proof,
 attacker-supplied, so whatever a theorem assumes of it must be refused when
 false. The only hypothesis on the proof any content theorem assumes is
 `confirms_eq_yields`'s, every descendant well formed. `Proof.bound` checks it
-(`isWellFormedDeep`) and RR-1's given count, and `Proof.bound_iff` proves it
-decides `Proof.Bound`, their conjunction; `read_badRequest` proves `read`
-answers 400 exactly when the proof is not bound. Connectivity
-(`ConnectedDescendants`) is not checked: no content theorem uses it, and a
-disconnected proof is only read in written order (above).
+(`isWellFormedDeep`), RR-1's given count, and connectivity (`isConnectedDeep`),
+and `Proof.bound_iff` proves it decides `Proof.Bound`, their conjunction;
+`read_badRequest` proves `read` answers 400 exactly when the proof is not bound.
+
+**A disconnected proof is refused at RR-1** (jinaga/jinaga-spec#74, decided
+2026-11-30). No content theorem uses connectivity (`ConnectedDescendants`):
+`confirms` reads a disconnected proof in written order (above), and is still
+`Proof.yields`. But every endpoint that takes a specification refuses a
+disconnected one (jinaga/jinaga.js#436, jinaga/jinaga-server#250), and a
+replicator's query builders rely on never receiving one, so jinaga-server
+refuses it at RR-1 (jinaga/jinaga-server#261). Without this conjunct the
+spec admitted proofs the implementations answer 400, a departure no vector
+exercised. `bound` only refuses more, so SEC-1 to SEC-6 are unchanged and
+only `read_badRequest` is restated. The vector `disconnected-proof`
+(`(g: Group) { d: Document [d->group: Group = g] x: Group } => d`, which
+yields the plan) expects 400 and catches the mutant that skips the check.
+On random histories `check-content` catches that mutant on 216 and 237 of
+2000 (seeds 1 and 2). About one random specification in nine is disconnected
+and now ends at 400, so the other mutants' counts fall by about a tenth; each
+is still caught by the statement its label names. `isConnectedDeep` builds the
+specification's feeds, so `check-content` evaluates `Proof.bound` once per
+read and gives that memo to every mutant that does not replace `bound`;
+the cache and hold handlers still call it directly, and a seed takes several
+times as long as before.
 
 **Conditions on a given are refused at RR-1.** Lean's `Specification` has no
 conditions on its givens, so no content theorem covers a proof that has them.

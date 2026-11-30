@@ -15,8 +15,8 @@ open JinagaSpec
 `stepWith` are `Replicator.read`, `Replicator.write` and `Replicator.step`, which `check-content` confirms on
 every request. The specification's own handlers stay unparameterized. -/
 structure Mutant where
-  /-- Which proofs a read accepts (RR-1). -/
-  bound : Proof → Bool := Proof.bound
+  /-- Which proofs a read accepts (RR-1); `none` is `Proof.bound`. -/
+  bound : Option (Proof → Bool) := none
   /-- How a read finds the object for a key. -/
   lookup : Policy → Replicator → FactId → Option Bytes := fun _ r k => r.objects.lookup k
   /-- Whether the rules admit a reader: the distribution rules, and the
@@ -46,7 +46,7 @@ def readWith (m : Mutant) (P : Policy) (r : Replicator) (user : Option User) (ke
   match user with
   | none => .unauthenticated
   | some u =>
-    if !m.bound p then .badRequest
+    if !(m.bound.getD Proof.bound) p then .badRequest
     else if m.existenceFirst && (m.lookup P r key).isNone then .notUploaded
     else if !m.admits P r.store u key p then .forbidden
     else match m.lookup P r key with
@@ -130,7 +130,9 @@ def mutants : List (String × Mutant) := [
   checkMutants.map (fun (label, c) =>
     (label, { admits := fun P g u key p => P.distributes u p.spec p.givens g && confirmsWith c p g key })) ++ [
   ("RR-1: check only the top-level specification",
-    { bound := fun p => p.givens.length == p.spec.given.length && isWellFormed p.spec }),
+    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormed p.spec }),
+  ("RR-1: skip the connectedness check",
+    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec }),
   ("SEC-1: no distribution check", { admits := fun _ g _ key p => p.yields g key }),
   ("SEC-2: store bytes without hashing them", { checkHash := false }),
   ("SEC-3: authorize the fact's presence, not the writer", { mayCreate := fun _ _ _ _ => true }),

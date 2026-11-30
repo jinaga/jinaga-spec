@@ -115,7 +115,7 @@ theorem yields_stable {p : Proof} {g : Graph} {B : List Fact} {k : FactId} (hb :
   simp only [Proof.mayChange, List.any_eq_false, Bool.not_eq_true] at h
   refine any_congr_mem fun d hd => ?_
   rw [Bool.eq_iff_iff, List.any_eq_true, List.any_eq_true]
-  have hc := candidates_complete d ((p.bound_iff.1 hb).2 d hd) hf (d.bindGivens p.givens)
+  have hc := candidates_complete d ((p.bound_iff.1 hb).2.1 d hd) hf (d.bindGivens p.givens)
   have hk : ∀ r, r.contains (some k) = true → (r ∈ d.read g _ ↔ r ∈ d.read (g ++ B) _) := fun r hr =>
     (hc r).resolve_right fun hm => Bool.eq_false_iff.1 (h d hd r hm) hr
   exact ⟨fun ⟨r, hr, hk'⟩ => ⟨r, (hk r hk').2 hr, hk'⟩, fun ⟨r, hr, hk'⟩ => ⟨r, (hk r hk').1 hr, hk'⟩⟩
@@ -128,7 +128,7 @@ theorem distributes_stable {P : Policy} {g : Graph} {B : List Fact} {u : User} (
   refine all_congr_mem fun clause hc => any_congr_mem fun q hq => ?_
   cases hq' : q.bound
   · rfl
-  · simp [confirms_eq_yields (q.bound_iff.1 hq').2, yields_stable hq' hf (h clause hc q hq)]
+  · simp [confirms_eq_yields (q.bound_iff.1 hq').2.1, yields_stable hq' hf (h clause hc q hq)]
 
 /-- **A decision the save does not invalidate stands.** -/
 theorem admits_stable {P : Policy} {g : Graph} {B : List Fact} {e : Entry} (hb : e.proof.bound = true)
@@ -162,7 +162,7 @@ theorem Cached.read_valid {P : Policy} {c : Cached} (hv : c.Valid P) (user : Opt
       rw [← Proof.eq_of_beq hp, ← (hv e (List.mem_of_find?_eq_some he)).2]
       exact ⟨rfl, hv, trivial⟩
     case none =>
-      rw [confirms_eq_yields (p.bound_iff.1 hb).2]
+      rw [confirms_eq_yields (p.bound_iff.1 hb).2.1]
       refine ⟨rfl, fun e he => ?_, trivial⟩
       rcases List.mem_cons.1 he with rfl | he
       · exact ⟨hb, rfl⟩

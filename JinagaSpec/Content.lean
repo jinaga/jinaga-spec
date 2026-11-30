@@ -1,5 +1,6 @@
 import JinagaSpec.WellFormed
 import JinagaSpec.Reorder
+import JinagaSpec.Connected
 
 /-!
 # Distribution-based content storage
@@ -69,10 +70,15 @@ structure Policy where
   store, so this reads no graph. -/
   distribution : Specification → List FactId → List (List Proof)
 
-/-- Every given is bound, and the specification and each of its child
-specifications are well formed (RR-1). A proof that leaves a given unbound
+/-- Every given is bound, the specification and each of its child
+specifications are well formed, and the specification is connected
+(`isConnectedDeep`) (RR-1). A proof that leaves a given unbound
 says nothing about which facts its reader can reach, and `Proof.confirms`
 is `Proof.yields` only on well-formed descendants (`confirms_eq_yields`).
+A disconnected proof is refused as every endpoint that takes a specification
+refuses one (jinaga/jinaga-server#250, jinaga/jinaga.js#436): its results are
+a product, and a replicator's query builders never receive one. No theorem
+needs connectedness; refusing more proofs keeps SEC-1 to SEC-6.
 `Proof.bound_iff` proves this decides `Proof.Bound`.
 
 `Specification` has no conditions on its givens, so no theorem covers a proof
@@ -80,7 +86,7 @@ that has them. A port whose specification type can carry them (jinaga.js's
 does) refuses such a proof here too: `bound` in
 `ports/typescript/content-store.ts`. -/
 def Proof.bound (p : Proof) : Bool :=
-  p.givens.length == p.spec.given.length && isWellFormedDeep p.spec
+  p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isConnectedDeep p.spec
 
 /-- Running the proof's specification with its givens on `g` yields the fact
 `key`: some result names it, at any depth of child specifications (RR-4, CR-1).
