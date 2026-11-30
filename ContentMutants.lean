@@ -151,7 +151,8 @@ def mutants : List (String × Mutant) := [
 One cached replicator, parameterized over how a save invalidates
 (`ContentCache.lean`). With no field changed, `cachedStepWith` is
 `Cached.step` and `candidatesWith` is `candidates`, which `check-content`
-confirms on every request. Each mutant is a way to invalidate too little. -/
+confirms on every request, with `bound` a memo of `Proof.bound`. Each mutant
+is a way to invalidate too little. -/
 
 /-- A batch's candidates (`candidates`, `Reorder.lean`), parameterized over the
 inverses, whether a given arriving in the batch counts, and the graph each
@@ -166,6 +167,8 @@ def candidatesWith (inv : Specification → List Specification) (arrival : Bool)
     else inverses.flatMap (·.evaluate new (pinEnv s env f))
 
 structure CacheMutant where
+  /-- Which proofs a read accepts (RR-1); `none` is `Proof.bound`. -/
+  bound : Option (Proof → Bool) := none
   inverses : Specification → List Specification := JinagaSpec.inverses
   /-- A given arriving in the batch makes every result a candidate. -/
   arrival : Bool := true
@@ -188,11 +191,26 @@ def CacheMutant.invalidates (m : CacheMutant) (P : Policy) (g : Graph) (B : List
     (m.mayChange e.proof g B e.key ||
       m.rules && (P.distribution e.proof.spec e.proof.givens).any (·.any (m.mayChange · g B e.user)))
 
+/-- `Cached.read`, with `m.bound` for `Proof.bound`. -/
+def cachedReadWith (m : CacheMutant) (P : Policy) (c : Cached) (user : Option User) (key : FactId) (p : Proof) :
+    Cached × Response :=
+  match user with
+  | none => (c, .unauthenticated)
+  | some u =>
+    if !(m.bound.getD Proof.bound) p then (c, .badRequest)
+    else
+      let (c, a) := c.admits P u key p
+      (c, if !a then .forbidden
+        else match c.replicator.objects.lookup key with
+          | none => .notUploaded
+          | some o => .ok o)
+
 def cachedStepWith (m : CacheMutant) (P : Policy) (c : Cached) : Request → Cached
   | .event (.save B) =>
     if c.replicator.store.accepts B then
       { replicator := c.replicator.step P (.save B), cache := c.cache.filter (!m.invalidates P c.replicator.store B ·) }
     else c
+  | .read u key p => (cachedReadWith m P c u key p).1
   | q => c.step P q
 
 def cacheMutants : List (String × CacheMutant) := [
@@ -211,11 +229,20 @@ One holding read endpoint, parameterized over how it holds, wakes, answers and
 times out (`ContentHold.lean`). Each held read keeps the object stored under
 its key when it was held, which only the mutant that answers with it reads.
 With no field changed, `holdStepWith` is `Holding.step`, which
-`check-content` confirms on every request. -/
+`check-content` confirms on every request, with `bound` a memo of
+`Proof.bound`. -/
+
+/-- `Policy.holds`, with `bound` for `Proof.bound`. -/
+def holdsWith (bound : Proof → Bool) (P : Policy) (g : Graph) : Option User → Proof → Bool
+  | some u, p => bound p && P.reactive u p.spec p.givens g
+  | none, _ => false
 
 structure HoldMutant where
-  /-- Whether a read is held. -/
-  holds : Policy → Replicator → Option User → FactId → Proof → Bool := fun P r u _ p => P.holds r.store u p
+  /-- Which proofs a read accepts (RR-1); `none` is `Proof.bound`. -/
+  bound : Option (Proof → Bool) := none
+  /-- Whether a read is held, given which proofs a read accepts. -/
+  holds : (Proof → Bool) → Policy → Replicator → Option User → FactId → Proof → Bool :=
+    fun b P r u _ p => holdsWith b P r.store u p
   /-- Which held reads an accepted save wakes. -/
   wakes : Policy → Graph → List Fact → Held → Bool := Policy.wakes
   /-- Answer a woken read with the object stored when it was held. -/
@@ -231,28 +258,34 @@ structure MHolding where
 
 def MHolding.empty : MHolding := { replicator := .empty, held := [], now := 0, count := 0 }
 
+/-- `Replicator.read`, with `m.bound` for `Proof.bound`. -/
+def HoldMutant.read (m : HoldMutant) (P : Policy) (r : Replicator) (user : Option User) (key : FactId) (p : Proof) :
+    Response :=
+  readWith { bound := m.bound } P r user key p
+
 def HoldMutant.answer (m : HoldMutant) (P : Policy) (r : Replicator) (x : Held) (start : Option Bytes) :
     Response :=
-  match r.read P x.user x.key x.proof, m.atStart, start with
+  match m.read P r x.user x.key x.proof, m.atStart, start with
   | .ok _, true, some o | .notUploaded, true, some o => .ok o
   | .ok _, true, none | .notUploaded, true, none => .notUploaded
   | resp, _, _ => resp
 
 def holdStepWith (m : HoldMutant) (P : Policy) (h : MHolding) (q : Request) : MHolding × List (Held × Response) :=
   let h' := { h with count := h.count + 1 }
+  let holds := m.holds (m.bound.getD Proof.bound) P
   match q with
   | .event (.save B) =>
     let r := h.replicator.step P (.save B)
     if h.replicator.store.accepts B then
       let (answered, held) := h.held.partition fun (x, _) =>
-        m.wakes P h.replicator.store B x && !m.holds P r x.user x.key x.proof
+        m.wakes P h.replicator.store B x && !holds r x.user x.key x.proof
       ({ h' with replicator := r, held }, answered.map fun (x, start) => (x, m.answer P r x start))
     else ({ h' with replicator := r }, [])
   | .event e => ({ h' with replicator := h.replicator.step P e }, [])
   | .read .. => (h', [])
   | .hold user key p ticks =>
     let x : Held := { id := h.count, user, key, proof := p, deadline := h.now + ticks }
-    if !m.holds P h.replicator user key p then (h', [(x, h.replicator.read P user key p)])
+    if !holds h.replicator user key p then (h', [(x, m.read P h.replicator user key p)])
     else if m.expires && ticks == 0 then (h', [(x, .undecided)])
     else ({ h' with held := h.held ++ [(x, h.replicator.objects.lookup key)] }, [])
   | .tick =>
@@ -260,9 +293,9 @@ def holdStepWith (m : HoldMutant) (P : Policy) (h : MHolding) (q : Request) : MH
     ({ h' with held, now := h.now + 1 }, expired.map fun (x, _) => (x, .undecided))
 
 def holdMutants : List (String × HoldMutant) := [
-  ("held_not_forbidden: answer 403 while Reactive", { holds := fun _ _ _ _ _ => false }),
+  ("held_not_forbidden: answer 403 while Reactive", { holds := fun _ _ _ _ _ _ => false }),
   ("held_noninterference: decide the hold by reading objects",
-    { holds := fun P r u k p => P.holds r.store u p && (r.objects.lookup k).isSome }),
+    { holds := fun b P r u k p => holdsWith b P r.store u p && (r.objects.lookup k).isSome }),
   ("held_live: wake only on saves of the content fact's type",
     { wakes := fun _ g B x => B.any fun f => ((g ++ B).factOf x.key).any (·.type == f.type) }),
   ("held_live: look up the object when the hold starts", { atStart := true }),
