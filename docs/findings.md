@@ -1957,8 +1957,8 @@ and 2 (`verify.sh` runs both):
 | cache mutant | caught on (seed 1, seed 2) | named vector | what `cached_read` rules out |
 |---|---|---|---|
 | invalidate only on a fact of the content fact's type | 47, 30 | `membership-revoked` | a cache keyed to the content's own facts misses a `Removal`, which the rule reads |
-| ignore a given arriving in the batch | 2, 2 | `given-arrives` | a given was not stored, so nothing was read; when it arrives every result is new, and no inverse need find it |
-| read each fact of a batch alone | 2, 2 | `batch-arrives-together` | facts that change a result only together (a group, its document and a membership): each fact's inverses must read the whole batch (jinaga/jinaga-spec#11) |
+| ignore a given arriving in the batch | 4, 2 | `given-arrives` | a given was not stored, so nothing was read; when it arrives every result is new, and no inverse need find it |
+| read each fact of a batch alone | 4, 2 | `batch-arrives-together` | facts that change a result only together (a group, its document and a membership): each fact's inverses must read the whole batch (jinaga/jinaga-spec#11) |
 | never invalidate on a revocation (gained-direction inverses only) | 16, 12 | `membership-revoked` | the SEC-7 scenario: a removal under a negative existential condition is a loss, which only the other direction's inverses find |
 | keep the entries the rules refused | 115, 106 | `membership-restored` | a restore turns a refusal into an admission, so refusals must be dropped too |
 | invalidate on the reader's proof only, never the rules | 43, 31 | `membership-revoked` | a reader who loses distribution rights, with the proof still yielding the fact |
@@ -2060,17 +2060,17 @@ answer, and the moment of each, is the same whatever is stored.
 
 The mutants each break one rule of the hold (`holdMutants`,
 `ContentMutants.lean`). `check-content` runs each history a second time with
-half its reads made holds of zero to three ticks and a tick after one request
+half its reads made holds of zero to five ticks and a tick after one request
 in four, from its own generator, so the counts above are unchanged. Seed 1
-makes 11112 holds, of which 6469 are held (seed 2: 11319, 6584).
+makes 11112 holds, of which 5394 are held (seed 2: 11319, 5487).
 
 | hold mutant | caught on (seed 1, seed 2) | by | named vector |
 |---|---|---|---|
 | answer 403 while Reactive | 1757, 1751 | `held_not_forbidden` | `hold-membership-arrives`, `hold-revoked` |
 | decide the hold by reading objects (hold only if an object is stored) | 1757, 1751 | `held_noninterference`, `held_not_forbidden` | `hold-object-uploaded` |
-| wake only on saves of the content fact's type | 481, 481 | `held_live`, `wake_on_invalidates` | `hold-membership-arrives` |
-| look up the object when the hold starts | 2, 2 | `held_live` | `hold-object-uploaded` |
-| never time out | 1392, 1370 | `held_expires` | `hold-times-out` |
+| wake only on saves of the content fact's type | 460, 455 | `held_live`, `wake_on_invalidates` | `hold-membership-arrives` |
+| look up the object when the hold starts | 4, 2 | `held_live` | `hold-object-uploaded` |
+| never time out | 1445, 1437 | `held_expires` | `hold-times-out` |
 
 The mutant that looks the object up at the start is rare on random histories:
 it needs a reader held before an upload and admitted after it. The named

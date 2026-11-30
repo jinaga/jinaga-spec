@@ -256,14 +256,14 @@ def cacheFamilyAgrees (P : Policy) (hs : List Request) : Bool := Id.run do
 
 /-! ## The hold -/
 
-/-- `hs`, with each read, half the time, a hold for zero to three ticks, and a
+/-- `hs`, with each read, half the time, a hold for zero to five ticks, and a
 tick after one request in four. Drawn from its own generator, so that the
 histories above, and their counts, are those without holds. -/
 def genHolds (hs : List Request) : Gen (List Request) := do
   let mut out := []
   for q in hs do
     let q ← match q with
-      | .read u k p => do if ← chance 1 2 then pure (Request.hold u k p (← below 4)) else pure q
+      | .read u k p => do if ← chance 1 2 then pure (Request.hold u k p (← below 6)) else pure q
       | q => pure q
     out := out ++ [q]
     if ← chance 1 4 then out := out ++ [.tick]
