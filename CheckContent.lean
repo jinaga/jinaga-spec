@@ -29,6 +29,11 @@ of the hold, and must be caught on some histories, by the statement named in its
 -/
 open JinagaSpec
 
+-- To memoize `Proof.bound` per read (`main`).
+deriving instance BEq for Condition, Match
+deriving instance BEq for Projection, Component
+deriving instance BEq for Specification
+
 instance : Inhabited Replicator := ⟨.empty⟩
 instance : Inhabited Role := ⟨{ name := "", predecessorType := "" }⟩
 instance : Inhabited Proof := ⟨{ spec := { given := [], matchList := [], projection := .fact "" }, givens := [] }⟩
@@ -50,8 +55,10 @@ def policyVia (via : Option Role) : Policy where
     | none => [[]]
 
 /-- Which statements a history and its reads break, by name. -/
-def violations (m : Mutant) (P : Policy) (evs : List Event) (reads : List (Option User × FactId × Proof)) :
-    List String := Id.run do
+def violations (m : Mutant) (P : Policy) (evs : List Event) (reads : List (Option User × FactId × Proof))
+    (bound : Proof → Bool := Proof.bound) : List String := Id.run do
+  -- `bound` is `Proof.bound`, or a memo of it (`main`).
+  let m := { m with bound := m.bound <|> some bound }
   let states := (List.range (evs.length + 1)).map fun i => (evs.take i).foldl (stepWith m P) .empty
   let r := states.getLast!
   let mut out := []
@@ -102,16 +109,16 @@ def violations (m : Mutant) (P : Policy) (evs : List Event) (reads : List (Optio
     unless admitted || resp == readWith m P { r with objects := [] } user key p do
       out := "SEC-5" :: out
     -- RR-1: an authenticated read is refused with 400 exactly when the proof is not bound.
-    if user.isSome && (resp == .badRequest) != !p.bound then
+    if user.isSome && (resp == .badRequest) != !bound p then
       out := "RR-1" :: out
     -- confirms_eq_yields: for a bound proof, the handler's check that the proof
     -- yields the key is `Proof.yields`, seen with distribution rules that admit everyone.
     if let some u := user then
       let all := { P with distribution := fun _ _ => [] }
-      if p.bound && m.admits all r.store u key p != p.yields r.store key then
+      if bound p && m.admits all r.store u key p != p.yields r.store key then
         out := "confirms_eq_yields" :: out
     -- read_admitted: an admitted reader with a bound proof is served, or told nothing is stored.
-    if admitted && p.bound then
+    if admitted && bound p then
       unless resp == (match r.objects.lookup key with | none => .notUploaded | some o => .ok o) do
         out := "read_admitted" :: out
   return out.eraseDups
@@ -449,12 +456,17 @@ def main (args : List String) : IO UInt32 := do
         if p.confirms r.store key != p.yields r.store key then confirmDisagree := confirmDisagree + 1
     reads := reads + rs.length
     stored := stored + r.objects.length
-    let v := violations {} policy evs rs
+    -- `Proof.bound`, once per read: every mutant asks it several times.
+    let memo := rs.map fun (_, _, p) => (p, p.bound)
+    let bound (p : Proof) := match memo.find? fun (q, _) => q.spec == p.spec && q.givens == p.givens with
+      | some (_, b) => b
+      | none => p.bound
+    let v := violations {} policy evs rs bound
     unless v.isEmpty do
       real := real + 1
       if first.isNone then first := some s!"{v}: {g.length} facts, {evs.length} events"
     caught := (caught.zip mutants).map fun ((n, by_), (_, mu)) =>
-      let v := violations mu policy evs rs
+      let v := violations mu policy evs rs bound
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
   IO.println s!"histories {histories}, requests {requests}, batches not fresh {notFresh}, not closed {notClosed}, objects stored {stored}, reads {reads}, served {served}"
   IO.println s!"real handlers: {real} histories break a statement; yields disagrees with readsOf on {disagree} reads, confirms with yields on {confirmDisagree} bound reads"
