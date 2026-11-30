@@ -4,8 +4,8 @@
 // run-content-vectors.ts runs the content vectors against. The proved
 // properties are SEC-1 to SEC-5 (JinagaSpec/Proofs/Content.lean).
 //
-// A read checks its proof itself: the givens' count and `isWellFormed`
-// (./well-formed.ts, every child specification included) for RR-1
+// A read checks its proof itself: the givens' count, `isWellFormed`
+// (./well-formed.ts, every child specification included) and `isConnectedDeep` for RR-1
 // (`Proof.bound`, `read_badRequest`), then `confirms` (./content-proof.ts),
 // proved to be `Proof.yields` on every proof that passes (`confirms_eq_yields`).
 // RR-1 also refuses a proof with conditions on a given (`hasGivenConditions`):
@@ -22,7 +22,7 @@
 // every predecessor of each fact it holds (`Replicator.run_closed`).
 
 import { confirms } from "./content-proof.ts";
-import { isWellFormed } from "./well-formed.ts";
+import { isConnectedDeep, isWellFormed } from "./well-formed.ts";
 import type { Specification } from "./well-formed.ts";
 
 export type FactId = number;
@@ -76,15 +76,15 @@ export const hasGivenConditions = (specification: Specification): boolean =>
     specification.given.some(g => (g.conditions ?? []).length > 0);
 
 /**
- * Every given is bound, no given carries conditions, and every descendant is
- * well formed (RR-1, `Proof.bound`). Lean's `Specification` cannot express
+ * Every given is bound, no given carries conditions, every descendant is
+ * well formed, and the specification is connected (RR-1, `Proof.bound`). Lean's `Specification` cannot express
  * conditions on a given, so `bound` refuses them rather than ignore them; a
  * later extension could reduce them to a match instead (`reduceGivenConditions`,
  * proved to keep what a replica reads by `read_reduceGivenConditions`).
  */
 export const bound = (proof: Proof): boolean =>
     proof.givens.length === proof.specification.given.length && !hasGivenConditions(proof.specification) &&
-    isWellFormed(proof.specification);
+    isWellFormed(proof.specification) && isConnectedDeep(proof.specification);
 
 /** No stored fact has the id of a fact of the batch, or names one as a predecessor (`isFresh`). */
 export const isFresh = (store: Fact[], batch: Fact[]): boolean =>

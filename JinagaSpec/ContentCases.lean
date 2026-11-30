@@ -87,6 +87,14 @@ fact to: `(g: Group) { __f: Document [ __f->group: Group = g ] } => __f`. -/
 def declaresPinLabel : Specification :=
   spec [("g", "Group")] [unknown pinLabel "Document" [path [role "group" "Group"] "g"]] (fact pinLabel)
 
+/-- A proof whose second match joins nothing:
+`(g: Group) { d: Document [ d->group: Group = g ] x: Group } => d`. It is well
+formed and, on a store with any group, yields every document of `g`, but its
+results are a product of two components, which no endpoint accepts. -/
+def disconnectedDocuments : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"], unknown "x" "Group" []]
+    (fact "d")
+
 /-- The current members of a group, the distribution rule for its documents:
 `(g: Group) { m: Member [ m->group: Group = g->groupOf, !E { r: Removal [ r->member: Member = m,
 !E { s: Restore [ s->removal: Removal = r ] } ] } ] u: Jinaga.User [ u = m->user: Jinaga.User ] } => u`.
@@ -280,6 +288,12 @@ def contentCases : List ContentCase := [
     "The proof's specification declares `__f`, the label the replicator pins the content fact to: 400."
     "RR-1"
     (planStored ++ [.read alice 10 [1]]) [] declaresPinLabel,
+  make "disconnected-proof"
+    "The proof's specification is well formed but not connected: a second match joins nothing to the given. It yields the plan, yet the proof is refused with 400, as every endpoint that takes a specification refuses a disconnected one."
+    "RR-1"
+    (planStored ++ [.read alice 10 [1]])
+    ["RR-1: skip the connectedness check"]
+    disconnectedDocuments,
   make "given-and-unknown-projected"
     "The proof projects the group, a given, and the document, an unknown. The plan is confirmed through the second label, by pinning `d` to it. The group is confirmed by its given alone; it has no object, so 404."
     "RR-4"

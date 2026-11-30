@@ -131,6 +131,8 @@ def mutants : List (String × Mutant) := [
     (label, { admits := fun P g u key p => P.distributes u p.spec p.givens g && confirmsWith c p g key })) ++ [
   ("RR-1: check only the top-level specification",
     { bound := fun p => p.givens.length == p.spec.given.length && isWellFormed p.spec }),
+  ("RR-1: skip the connectedness check",
+    { bound := fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec }),
   ("SEC-1: no distribution check", { admits := fun _ g _ key p => p.yields g key }),
   ("SEC-2: store bytes without hashing them", { checkHash := false }),
   ("SEC-3: authorize the fact's presence, not the writer", { mayCreate := fun _ _ _ _ => true }),

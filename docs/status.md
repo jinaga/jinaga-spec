@@ -25,6 +25,12 @@ last checked; check the issue before acting on one.
   specification `isConnectedDeep` refuses. Reordering cannot connect, cover,
   defer and not widen all at once (N and J!, `docs/findings.md`).
 
+- **A disconnected proof is refused at RR-1** (jinaga-spec#74, decided
+  2026-11-30). `Proof.bound` includes `isConnectedDeep`, so the spec agrees
+  with jinaga-server, whose parser refuses one (jinaga-server#250, #261). No
+  content theorem needs connectivity; it is checked because every endpoint
+  refuses a disconnected specification.
+
 - **Reactive is derived, not chosen** (jinaga-spec#65, decided 2026-11-30).
   `Policy.reactive` (`Content.lean`) is `!distributes && every clause of
   distribution is non-empty`: the state read through the rule proofs
