@@ -35,7 +35,6 @@ echo "vectors match the oracle"
 # The randomized checks are independent processes, so they run side by side,
 # slowest first; each one's output is then filtered and printed in the order
 # below. A check that fails prints its whole log, and the script stops.
-# check-content splits each seed's histories over 4 processes of its own.
 lake build check check-inverse check-feeds check-content
 logs="$(mktemp -d)"
 pids=()
