@@ -1840,8 +1840,9 @@ feeds endpoint gives every specification at least one feed. `check-content`
 uses the empty conjunction on purpose, to test the handler's yields check
 with rules that admit everyone.
 
-`check-content` runs each statement as written on 2000 random histories per
-seed, with a policy in which a content hash is one of three values. Besides
+`check-content` runs each statement as written on 1000 random histories per
+seed (2000 before jinaga-spec#75; the counts recorded in this file are from
+runs of 2000 unless they say otherwise), with a policy in which a content hash is one of three values. Besides
 SEC-1 to SEC-5 and `read_admitted`, it checks RR-1 (`read_badRequest`) and
 `confirms_eq_yields`, which it tests on the handler: for a bound proof, the
 handler's admission with distribution rules that admit everyone must be
@@ -1850,6 +1851,18 @@ every bound read, and that a save stores only a fresh batch
 (`Replicator.save_fresh`) and keeps the store closed
 (`Replicator.run_closed`). The real handlers break none (they are proved). The
 counts are in the handlers' table below, from the same run as the cache's.
+
+The seeds are fixed, so every run evaluates the same histories: what the
+number of histories buys is margin against a change to the generator, which
+replaces them. A mutant caught on n of N histories would be missed by another
+N from the same generator with chance about e^-n. At 1000 per seed the rarest
+mutant ("skip the check that the givens are held") is caught on 4 histories
+of each seed, about 1 in 250: a chance of about 2% that a change to the
+generator alone turns the check red. The last line of `check-content`'s
+report names the rarest mutant and that chance. Halving to 500 would raise it
+to about 14%. The three mutants that were rarer still, caught on 1 to 3 of
+1000, are now reached by cases built for them (below), drawn from a generator
+of their own so that the random histories are unchanged.
 
 What each new statement rules out: `confirms_eq_yields` every mutant of the
 check (a check that ignores children or binds fewer labels refuses an
@@ -1976,8 +1989,8 @@ and 2 (`verify.sh` runs both):
 | cache mutant | caught on (seed 1, seed 2) | named vector | what `cached_read` rules out |
 |---|---|---|---|
 | invalidate only on a fact of the content fact's type | 47, 30 | `membership-revoked` | a cache keyed to the content's own facts misses a `Removal`, which the rule reads |
-| ignore a given arriving in the batch | 83, 69 (see below) | `given-arrives` | a given was not stored, so nothing was read; when it arrives every result is new, and no inverse need find it |
-| read each fact of a batch alone | 85, 71 (see below) | `batch-arrives-together` | facts that change a result only together (a group, its document and a membership): each fact's inverses must read the whole batch (jinaga/jinaga-spec#11) |
+| ignore a given arriving in the batch | 30, 27 of 1000 (see below) | `given-arrives` | a given was not stored, so nothing was read; when it arrives every result is new, and no inverse need find it |
+| read each fact of a batch alone | 30, 26 of 1000 (see below) | `batch-arrives-together` | facts that change a result only together (a group, its document and a membership): each fact's inverses must read the whole batch (jinaga/jinaga-spec#11) |
 | never invalidate on a revocation (gained-direction inverses only) | 16, 12 | `membership-revoked` | the SEC-7 scenario: a removal under a negative existential condition is a loss, which only the other direction's inverses find |
 | keep the entries the rules refused | 115, 106 | `membership-restored` | a restore turns a refusal into an admission, so refusals must be dropped too |
 | invalidate on the reader's proof only, never the rules | 43, 31 | `membership-revoked` | a reader who loses distribution rights, with the proof still yielding the fact |
@@ -1992,7 +2005,7 @@ refused and cached; then both givens saved in one batch, and the read again.
 No inverse reaches a given no match uses, so only the arrival rule finds the
 change, and only with the whole batch read, since `read` returns nothing
 until every given is held. The counts in the table for these two are from
-that commit's run; the named vectors catch each one directly.
+that commit's run, of 1000 histories; the named vectors catch each one directly.
 
 An earlier draft listed a seventh cache mutant, "store a batch without
 checking it is fresh", as a test of `candidates_complete`'s hypothesis. It
@@ -2095,7 +2108,7 @@ makes 11112 holds, of which 5394 are held (seed 2: 11319, 5487).
 | answer 403 while Reactive | 1757, 1751 | `held_not_forbidden` | `hold-membership-arrives`, `hold-revoked` |
 | decide the hold by reading objects (hold only if an object is stored) | 1757, 1751 | `held_noninterference`, `held_not_forbidden` | `hold-object-uploaded` |
 | wake only on saves of the content fact's type | 460, 455 | `held_live`, `wake_on_invalidates` | `hold-membership-arrives` |
-| look up the object when the hold starts | 91, 79 (see below) | `held_live` | `hold-object-uploaded` |
+| look up the object when the hold starts | 32, 37 of 1000 (see below) | `held_live` | `hold-object-uploaded` |
 | never time out | 1445, 1437 | `held_expires` | `hold-times-out` |
 
 The mutant that looks the object up at the start was rare on random histories
@@ -2103,8 +2116,8 @@ The mutant that looks the object up at the start was rare on random histories
 it. Since jinaga-spec#75, half the histories end with that case: a read held
 by a reader who is not yet a member, of a key the proof yields, an upload of
 the key while it is held, and the membership that admits the reader. The
-count in the table is from that commit's run; the named vector catches it
-directly. No security theorem catches it: it answers 404
+count in the table is from that commit's run, of 1000 histories; the named
+vector catches it directly. No security theorem catches it: it answers 404
 where an object is stored, which serves nothing it should not, and only
 `held_live` asks for the object stored when the read is answered.
 
