@@ -402,7 +402,10 @@ The parser scopes an existential condition's labels to the condition, so a
 later match may declare the same name. jinaga.js's inverse concatenates the
 outer and inner matches and looks labels up by name. The later match comes
 first in that list, so it captures the lookup, and the inverse misses changes
-(jinaga/jinaga.js#343, reproduced in jinaga.js itself). `check-inverse`
+(jinaga/jinaga.js#343, reproduced in jinaga.js itself). The capture is not the
+whole cause: in jinaga.js 6.17.2, `invertSpecification` still misses
+`reused-label`'s lost result after its labels are renamed apart
+(`withDistinctLabels`, "Renaming reused labels", below). `check-inverse`
 generates such names. With them, jinaga.js's inverses also report results that
 are not there.
 
@@ -1733,12 +1736,21 @@ re-rooting turns a valid reuse into an invalid one:
   turn a valid reuse into an invalid one: on
   `inverse/condition-and-later-match-share-a-name`, its inverse for the match
   `n` binds `n` first and then declares `n` again inside the event's condition,
-  and another declares `n` twice in one list. It misses the change the vector
-  makes, a lost result, which is jinaga/jinaga.js#343. So the observation holds
-  of jinaga.js's inverse, not of `inverses`. On the renamed specification its
-  inverses are well formed. jinaga.js renames only in `feedsOf`; renaming
-  before `invertSpecification` too would follow the decision in
-  `docs/status.md`. That change is not filed.
+  and another declares `n` twice in one list. So the observation holds of
+  jinaga.js's inverse, not of `inverses`. On the renamed specification its
+  inverses are well formed. The vector has the shape of `reused-label`
+  (jinaga/jinaga.js#343); what it adds is the generator's check that renaming
+  first removes the redeclaration.
+
+  Renaming does not make jinaga.js's inverse correct. It misses the change the
+  vector makes, a lost result, and in jinaga.js 6.17.2 it misses the same
+  result on the renamed specification, and on `reused-label` renamed. So the
+  miss does not come from the reused name, and renaming before
+  `invertSpecification` would remove a redeclaration but no miss. jinaga.js's
+  observer no longer calls `invertSpecification` (it reads the ported
+  candidates, jinaga/jinaga.js#349); its remaining callers, the authorization
+  websocket handler and `PurgeManager`, are what moving to the proven inverses
+  would fix.
 
 `check-feeds 1 reuse` now renames each random specification that repeats a
 label and checks it reads the same and that its feeds meet every requirement,
