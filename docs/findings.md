@@ -1750,7 +1750,7 @@ re-rooting turns a valid reuse into an invalid one:
   observer no longer calls `invertSpecification` (it reads the ported
   candidates, jinaga/jinaga.js#349); its remaining callers, the authorization
   websocket handler and `PurgeManager`, are what moving to the proven inverses
-  would fix.
+  would fix (jinaga/jinaga.js#471).
 
 `check-feeds 1 reuse` now renames each random specification that repeats a
 label and checks it reads the same and that its feeds meet every requirement,
