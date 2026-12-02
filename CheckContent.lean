@@ -11,8 +11,11 @@ of saves, uploads and reads: a random well-formed specification, a graph for
 it, and memberships in its givens' facts, some removed and some removals
 restored, saved in batches, with uploads by random users to random keys and
 reads with a few random proofs among them; then reads by every user of every
-key with random proofs. The distribution rule is membership
-(`ContentCases.membersOf`). The policy makes collisions common: a content hash
+key with random proofs. Half the histories end with a read held while its
+key is uploaded and then admitted, and half with a read refused until two
+givens no match uses arrive in one batch: cases the random histories reach
+only once or twice in 2000 histories, for the mutants they catch. The distribution rule
+is membership (`ContentCases.membersOf`). The policy makes collisions common: a content hash
 is one of three values, so many content facts share one, and different bytes
 share a hash.
 
@@ -255,6 +258,46 @@ def readAnswers (P : Policy) (hs : List Request) : List Response := Id.run do
     | _ => pure ()
   return out.reverse
 
+/-- The reader of the held case in `genEndings`: a user no membership names. -/
+def reader : User := 104
+
+/-- The facts that make `reader` a member of `grp`. -/
+def joins (grp : FactId) : List Fact :=
+  [{ id := reader, type := "Jinaga.User", predecessors := [] },
+   { id := 600, type := "Member", predecessors := [("group", grp), ("user", reader)] }]
+
+/-- Cases the random histories reach only once or twice in 2000, for the
+mutants that need them, to end a history with. Drawn from their own
+generator, so that the random histories, and their counts, are unchanged.
+
+Half the time: a read held by `reader`, who is not yet a member, of a key
+`held` says the proof yields once `reader` joins the group; an upload of the
+key while it is held; and the membership that admits `reader`. The object a
+woken read is answered with is one stored while it was held (`held_live`).
+
+Half the time: a read by a reader `admitted` says the rules admit, with a
+proof from the history and two more givens no match uses, refused because
+those givens are not yet held; both arriving in one batch; and the read
+again. No inverse reaches a given no match uses, and `read` returns nothing
+until every given is held, so only a given's arrival, with the whole batch
+read, changes the decision (`cached_read`). -/
+def genEndings (held : List (FactId × Proof × FactId)) (admitted : List (Option User × FactId × Proof)) :
+    Gen (List Request) := do
+  let mut out := []
+  if !held.isEmpty && (← chance 1 2) then
+    let (key, p, grp) ← pick held
+    out := out ++ [.hold (some reader) key p 5] ++
+      users.map (fun u => .event (.write (some u) key (String.ofList (List.replicate (key % 3) 'a')))) ++
+      [.event (.save (joins grp))]
+  if !admitted.isEmpty && (← chance 1 2) then
+    let (u, key, p) ← pick admitted
+    let lateGivens : List Label := [{ name := "late1", type := "Late" }, { name := "late2", type := "Late" }]
+    let late : Proof := { spec := { p.spec with given := p.spec.given ++ lateGivens }, givens := p.givens ++ [700, 701] }
+    out := out ++ [.read u key late,
+      .event (.save [{ id := 700, type := "Late", predecessors := [] }, { id := 701, type := "Late", predecessors := [] }]),
+      .read u key late]
+  return out
+
 /-- `cached_read`: every read in the history, answered by the cached
 replicator `m` makes, is answered as `Replicator.read` answers it on the state
 the same events produce: `expected`, from `readAnswers`. -/
@@ -375,7 +418,9 @@ def holdFamilyAgrees (P : Policy) (hs : List Request) (bound : Proof → Bool) :
 def main (args : List String) : IO UInt32 := do
   let seed := (args.head?.bind String.toNat?).getD 1
   let mut gen : StdGen × Nat := (mkStdGen seed, 0)
-  let histories := 2000
+  -- Enough that the rarest mutants are caught several times on each seed:
+  -- the report's last line says how close a run came to missing one.
+  let histories := 1000
   let mut reads := 0
   let mut served := 0
   let mut stored := 0
@@ -386,6 +431,7 @@ def main (args : List String) : IO UInt32 := do
   let mut cacheCaught : List Nat := cacheMutants.map fun _ => 0
   let mut holdCaught : List (Nat × List String) := holdMutants.map fun _ => (0, [])
   let mut holdGen : StdGen × Nat := (mkStdGen (seed + 7919), 0)
+  let mut endGen : StdGen × Nat := (mkStdGen (seed + 104729), 0)
   let mut held := 0
   let mut holds := 0
   let mut requests := 0
@@ -398,7 +444,7 @@ def main (args : List String) : IO UInt32 := do
   let mut pinned := 0
   let mut fallback := 0
   for _ in [0:histories] do
-    let ((g, hs, rs, policy), gen') := (do
+    let ((g, hs, rs, policy, toHold, toRefuse), gen') := (do
       -- One history in three has child specifications.
       let children ← chance 1 3
       let s ← if children then genChildSpec else genSpec
@@ -428,6 +474,13 @@ def main (args : List String) : IO UInt32 := do
         let user ← if !memberUsers.isEmpty && (← chance 2 3) then some <$> pick memberUsers else genUser
         pool := (user, key, p) :: pool
       let hs ← genHistory (← genOrder g extra) pool
+      -- The cases `genEndings` may end the history with, from the pool.
+      let P := policyVia via
+      let store := users.map (fun u => { id := u, type := "Jinaga.User", predecessors := [] }) ++ g ++ extra
+      let toHold := pool.filterMap fun (_, key, p) =>
+        ((p.givens.head?.bind g.factOf).bind fun f => (groupOf f).head?).bind fun grp =>
+          if key % 4 != 3 && P.admits (store ++ joins grp) reader key p then some (key, p, grp) else none
+      let toRefuse := pool.filter fun (u, key, p) => u.any (P.admits store · key p)
       let mut rs := []
       for key in List.range 8 do
         for user in none :: users.map some do
@@ -437,11 +490,17 @@ def main (args : List String) : IO UInt32 := do
       if !s.matchList.isEmpty then
         let bad := { s with projection := .composite [.specification "again" s.matchList s.projection] }
         rs := (some 0, 0, { spec := bad, givens := ← genGivens bad g 0 : Proof }) :: rs
-      return (g, hs, rs, policyVia via) : Gen (Graph × List Request × List (Option User × FactId × Proof) × Policy)).run gen
+      return (g, hs, rs, policyVia via, toHold, toRefuse) : Gen (Graph × List Request ×
+        List (Option User × FactId × Proof) × Policy × List (FactId × Proof × FactId) ×
+        List (Option User × FactId × Proof))).run gen
     gen := gen'
+    let (ending, endGen') := (genEndings toHold toRefuse).run endGen
+    endGen := endGen'
+    let hs := hs ++ ending
     let evs := hs.filterMap Request.event?
     -- `Proof.bound`, once per specification: every mutant asks it on every read.
-    let specs := (rs.map (·.2.2.spec)).foldl (fun ss s => if ss.contains s then ss else ss ++ [s]) []
+    let asked := rs.map (·.2.2) ++ hs.filterMap fun | .read _ _ p | .hold _ _ p _ => some p | _ => none
+    let specs := (asked.map (·.spec)).foldl (fun ss s => if ss.contains s then ss else ss ++ [s]) []
     let memo := specs.map fun s => (s, isWellFormedDeep s && isConnectedDeep s)
     let bound := boundWith memo
     requests := requests + hs.length
@@ -516,6 +575,15 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"histories with holds {histories}: holds {holds}, held {held}"
   for ((label, _), (n, by_)) in holdMutants.zip holdCaught do
     IO.println s!"  hold mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"
+  -- A mutant caught on `n` of these histories would be missed by another
+  -- `histories` from the same generator with chance about e^-n, so a change
+  -- to the generator that makes one rarer shows here before it turns red.
+  let counts := (mutants.zip caught).map (fun ((l, _), (n, _)) => (n, l)) ++
+    (cacheMutants.zip cacheCaught).map (fun ((l, _), n) => (n, l)) ++
+    (holdMutants.zip holdCaught).map (fun ((l, _), (n, _)) => (n, l))
+  if let some (n, label) := counts.foldl (fun r c => if r.all (c.1 < ·.1) then some c else r) none then
+    let tenths := (Float.exp (-n.toFloat) * 1000).round.toUInt64.toNat
+    IO.println s!"rarest mutant \"{label}\": caught on {n}; another {histories} histories would miss it with chance about {tenths / 10}.{tenths % 10}%"
   if disagree > 0 || confirmDisagree > 0 then return 1
   match first with
   | some f => IO.println s!"\nFIRST FAILURE\n{f}"; return 1
