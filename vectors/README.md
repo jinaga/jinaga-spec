@@ -413,13 +413,29 @@ hash function:
   content-bearing;
 - the authorization rules let a user create exactly the facts `writers` pairs
   them with, on any store;
-- the distribution rules are one specification, `rule` (with `ruleText`):
-  the specification read has one feed, which a user may read when `rule`, run
-  with the read's givens, has a result naming the user (`Policy.distributes`:
-  the rule's proof must be bound, and its results are checked as a read's
-  are). In the named cases the rule is membership in the document's group,
-  revoked by a `Removal` of the membership and given back by a `Restore` of
-  the removal.
+- the distribution rules are `rules`, each a specification `rule` (with
+  `ruleText`). They are chosen per feed: the feeds of a read are `buildFeeds`
+  of its specification, renamed first (`withDistinctLabels`), each run with
+  the facts the read's givens bind to the givens it uses (`Proof.feeds`). A
+  feed's rules are those whose givens have the same types as the feed's, in
+  order, each run with the feed's given facts; the rules cover the feed for a
+  user when one of them has a result naming the user (`Policy.covers`: the
+  rule's proof must be bound, and its results are checked as a read's are). A
+  user may read when the specification has a feed and the rules cover every
+  feed for them (`Policy.distributes`); a feed no rule matches is never
+  covered, and a specification with no feeds is refused. In the named cases a
+  Group feed's rule is membership in the group, a Document feed's membership
+  in the document's group, each revoked by a `Removal` of the membership and
+  given back by a `Restore` of the removal, and a Member feed's the
+  membership's own user.
+
+The content key must be delivered by a feed *as its leaf*: the unknown the
+feed's last match introduces (jinaga-spec#82). A given is never a leaf, nor
+is a label reached only by identity (`x = d`) or a predecessor walk outside
+every feed, nor an earlier unknown of a feed, so a read of such a fact is 403 even for a reader
+the rules cover (`content-fact-as-given`, `alias-not-a-leaf`,
+`predecessor-not-a-leaf`, `alias-beside-a-feed`,
+`earlier-unknown-of-a-feed`, `given-and-unknown-projected`).
 
 A save is a batch: `save` holds its facts, `fresh` says whether the batch
 is fresh on the store before it (`isFresh`: no stored fact has the id of one of
@@ -439,11 +455,13 @@ caches read decisions (NF-2, `ContentCache.lean`) must give the same ones
 (`cached_read`). The cases that revoke, restore, deliver a given, or deliver
 facts together in one batch catch the cache's mutants.
 
-Each read carries `yields`: whether running the specification with its givens
-on the store at that step yields the key (`Proof.yields`). The store computes
-it with the check `read` runs, `Proof.confirms`, which binds the key as a
-result and looks for a solution; a harness can check its engine against the
-field, for every proof the store does not refuse with 400. Some cases'
+Each read carries `delivers`: whether some feed of the specification, with
+the read's givens, delivers the key as its leaf on the store at that step
+(`Proof.delivers`). The store computes it with the check `read` runs,
+`Proof.confirmsLeaf`, which binds the key as each feed's leaf and looks for a
+solution; a harness can check its engine against the field, for every proof
+the store does not refuse with 400 (`given-not-held` catches a check that
+skips the feed's givens being held only through this field). Some cases'
 specifications are ill formed or declare a reserved label, and their reads
 expect 400 (RR-1).
 
@@ -455,13 +473,13 @@ expect 400 (RR-1).
   "policy": {
     "content": [ { "fact": 10, "hash": "#plan", "maxLength": 100 } ],
     "writers": [ { "user": 100, "fact": 10 } ],
-    "rule": { ... }, "ruleText": "(g: Group) { m: Member [ ... ] ... } => u"
+    "rules": [ { "rule": { ... }, "ruleText": "(g: Group) { m: Member [ ... ] ... } => u" }, ... ]
   },
   "steps": [
     { "save": [ { "id": 1, "type": "Group", "predecessors": [] } ], "fresh": true, "closed": true },
     { "write": { "user": 100, "key": 10, "bytes": "plan" },          // user null: no valid token
       "expected": { "status": 201, "code": "stored" } },
-    { "read": { "user": 101, "key": 11, "givens": [2] }, "yields": true,
+    { "read": { "user": 101, "key": 11, "givens": [2] }, "delivers": true,
       "expected": { "status": 404, "code": "not_uploaded" } }      // "ok" responses carry "bytes"
   ],
   "expected": { "objects": [ { "key": 10, "bytes": "plan" } ] }  // in the order they were stored
@@ -473,7 +491,8 @@ The `hold-*` cases add the reactive hold (RR-6, `ContentHold.lean`). A
 `tick` step is a unit of time passing. A hold step, a tick, and a save that
 wakes a held read carry `answers`: the answers given at that step, each to the
 hold step whose index is `hold`, in order. A hold the rules do not decide yet
-(`Policy.reactive`) is held, and its step's `answers` is empty; any other is
+(`Policy.reactive`: not admitted, but the specification has a feed and every
+feed has a rule) is held, and its step's `answers` is empty; any other is
 answered at once, as a read is. A held read is answered by the save that
 admits it (with the object stored then, or `not_uploaded`), by the save after
 which it is no longer Reactive (`forbidden`), or 409 `undecided` at the `n`-th
@@ -482,7 +501,7 @@ answered 409 at once. A save that answers nothing carries no `answers`. The
 uncached store, which does not hold, skips these cases.
 
 ```jsonc
-    { "hold": { "user": 102, "key": 10, "givens": [1], "ticks": 2 }, "yields": true, "answers": [] },
+    { "hold": { "user": 102, "key": 10, "givens": [1], "ticks": 2 }, "delivers": true, "answers": [] },
     { "save": [ ... ], "fresh": true, "closed": true,
       "answers": [ { "hold": 3, "status": 200, "code": "ok", "bytes": "plan" } ] },
     { "tick": true, "answers": [ { "hold": 3, "status": 409, "code": "undecided" } ] }

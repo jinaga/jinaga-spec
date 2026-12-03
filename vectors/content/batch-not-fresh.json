@@ -32,9 +32,9 @@
    "closed": true},
   {"write": {"user": 100, "key": 10, "bytes": "plan"},
    "expected": {"status": 201, "code": "stored"}},
-  {"yields": true,
-   "read": {"user": 100, "key": 10, "givens": [1]},
-   "expected": {"status": 200, "code": "ok", "bytes": "plan"}}],
+  {"read": {"user": 100, "key": 10, "givens": [1]},
+   "expected": {"status": 200, "code": "ok", "bytes": "plan"},
+   "delivers": true}],
  "specification":
  {"projection": {"type": "fact", "label": "d"},
   "matches":
@@ -53,42 +53,94 @@
    {"user": 100, "fact": 13},
    {"user": 100, "fact": 20},
    {"user": 101, "fact": 11}],
-  "ruleText":
-  "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
-  "rule":
-  {"projection": {"type": "fact", "label": "u"},
-   "matches":
-   [{"unknown": {"type": "Member", "name": "m"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-       "labelRight": "g"},
-      {"type": "existential",
-       "matches":
-       [{"unknown": {"type": "Removal", "name": "r"},
-         "conditions":
-         [{"type": "path",
-           "rolesRight": [],
-           "rolesLeft": [{"predecessorType": "Member", "name": "member"}],
-           "labelRight": "m"},
-          {"type": "existential",
-           "matches":
-           [{"unknown": {"type": "Restore", "name": "s"},
-             "conditions":
-             [{"type": "path",
-               "rolesRight": [],
-               "rolesLeft": [{"predecessorType": "Removal", "name": "removal"}],
-               "labelRight": "r"}]}],
-           "exists": false}]}],
-       "exists": false}]},
-    {"unknown": {"type": "Jinaga.User", "name": "u"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [{"predecessorType": "Jinaga.User", "name": "user"}],
-       "rolesLeft": [],
-       "labelRight": "m"}]}],
-   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  "rules":
+  [{"ruleText":
+    "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
+    "rule":
+    {"projection": {"type": "fact", "label": "u"},
+     "matches":
+     [{"unknown": {"type": "Member", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Removal", "name": "r"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Member", "name": "member"}],
+             "labelRight": "m"},
+            {"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Restore", "name": "s"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft":
+                 [{"predecessorType": "Removal", "name": "removal"}],
+                 "labelRight": "r"}]}],
+             "exists": false}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Jinaga.User", "name": "u"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Jinaga.User", "name": "user"}],
+         "rolesLeft": [],
+         "labelRight": "m"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"ruleText":
+    "(d: Document) {\n    m: Member [\n        m->group: Group = d->group: Group\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
+    "rule":
+    {"projection": {"type": "fact", "label": "u"},
+     "matches":
+     [{"unknown": {"type": "Member", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Group", "name": "group"}],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "d"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Removal", "name": "r"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Member", "name": "member"}],
+             "labelRight": "m"},
+            {"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Restore", "name": "s"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft":
+                 [{"predecessorType": "Removal", "name": "removal"}],
+                 "labelRight": "r"}]}],
+             "exists": false}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Jinaga.User", "name": "u"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Jinaga.User", "name": "user"}],
+         "rolesLeft": [],
+         "labelRight": "m"}]}],
+     "given":
+     [{"label": {"type": "Document", "name": "d"}, "conditions": []}]}},
+   {"ruleText":
+    "(m: Member) {\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
+    "rule":
+    {"projection": {"type": "fact", "label": "u"},
+     "matches":
+     [{"unknown": {"type": "Jinaga.User", "name": "u"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Jinaga.User", "name": "user"}],
+         "rolesLeft": [],
+         "labelRight": "m"}]}],
+     "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]}}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

@@ -73,16 +73,25 @@ PORT=./my-content-store.ts npm run content
 Runs each `vectors/content/` history against `content-store.ts`, the
 reference port of `JinagaSpec/Content.lean`, or against the `ContentStore`
 class that `PORT` exports. The harness builds each vector's policy from its
-data. The store checks each proof itself: the given count, no conditions on a
-given (`hasGivenConditions`: Lean's `Specification` has none, so no theorem
-covers them), and the deep `isWellFormed` of `well-formed.ts` (RR-1), then `confirms` in
-`content-proof.ts`, the port of `Proof.confirms` (RR-4), which binds the
-content fact as a result, pins it with `reorderInverse`'s `__f` and looks for
-a solution, with a port of the naive evaluator. The harness checks `confirms`
-against each bound read's `yields`. The distribution rules are the vector's
-`rule`, a specification the store runs with the proof's givens and checks with
-the same `confirms` (`Policy.distributes`); a rule proof that is not bound
-authorizes nothing. A save is a batch, stored only if it is fresh (`isFresh`)
+data. A reader may have a fact's content only if a feed of the presented
+specification delivers it as its leaf, the unknown the feed's last match
+introduces, and the rules cover every feed for the reader
+(jinaga-spec#82). The feeds are `feedsOf` of `feed-builder.ts` after
+`withDistinctLabels` (`feeds` in `content-proof.ts`, the port of
+`Proof.feeds`), and the leaf is `leaf` of `feed-builder.ts`. The store
+checks each proof itself: the given count, no conditions on a given
+(`hasGivenConditions`: Lean's `Specification` has none, so no theorem covers
+them), the deep `isWellFormed` of `well-formed.ts`, `isConnectedDeep`, and
+`isWellFormed` of every feed's leaf (RR-1, `bound`), then `confirmsLeaf` in
+`content-proof.ts`, the port of `Proof.confirmsLeaf` (RR-4), which binds the
+content fact as each feed's leaf with `confirms`, pins it with
+`reorderInverse`'s `__f` and looks for a solution, with a port of the naive
+evaluator. The harness checks `confirmsLeaf` against each bound read's
+`delivers`. The distribution rules are the vector's `rules`: a feed's rules
+are those whose givens have the feed's givens' types, run with the feed's
+given facts and checked with `confirms` (`covers`); the store asks that the
+specification has a feed and that every feed is covered (`distributes`). A
+rule proof that is not bound authorizes nothing. A save is a batch, stored only if it is fresh (`isFresh`)
 and closed (`isClosed`: every predecessor it names is in the store or the
 batch); the harness checks both against each save's `fresh` and `closed`.
 Every response and the objects stored at the end must equal the vector's.
@@ -95,14 +104,14 @@ Each history runs a second time against `content-cache.ts`, the port of
 exports), which caches each read's decision per user, proof and key, and drops
 an entry when a fresh batch's inverse candidates (`buildInverses` of
 `inverse-candidates.ts`, each reordered by `reorderInverse`, read on the store with the whole batch, and every
-result when a given arrives) name the key for the reader's proof, or the user
-for a rule proof. A cache never changes an answer (`cached_read`), so it must
+result when a given arrives) name the key for a leaf of the reader's feeds,
+or the user for a rule proof of one of them. A cache never changes an answer (`cached_read`), so it must
 give the same responses. Needs no jinaga.js checkout.
 
 The cached store also holds a read while it is Reactive (RR-6, the port of
 `JinagaSpec/ContentHold.lean`): `hold(id, user, key, proof, ticks)` answers at
-once unless the rules do not admit the reader now but every feed has a rule
-that could (`reactive`, in `content-store.ts`, from the same distribution
+once unless the rules do not admit the reader now but the proof has a feed
+and every feed has a rule that could (`reactive`, in `content-store.ts`, from the same distribution
 admission uses); `save` wakes the held reads whose entry it invalidates, the
 cache's own test, and answers those no longer Reactive as `read` does then;
 `tick` answers 409 those whose deadline it reaches, and a hold for 0 ticks

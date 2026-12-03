@@ -3,8 +3,8 @@
 //
 // A decision is cached per user, proof (specification and givens) and content
 // key. Saving a fresh batch drops every entry whose decision it may change: for
-// the reader's proof and the key, or for some distribution rule proof and the
-// user, some specification or child specification has an inverse candidate
+// a leaf of the reader's feeds and the key, or for some distribution rule proof
+// of a feed and the user, some specification or child specification has an inverse candidate
 // (`candidates`, JinagaSpec/Reorder.lean; ./inverse-candidates.ts) that names
 // that fact (`Proof.mayChange`, `Policy.invalidates`). A revocation is a
 // negative existential condition, and a restore one nested in it, so both are
@@ -27,7 +27,8 @@
 
 import { ContentStore, accepts, bound, respond } from "./content-store.ts";
 import type { Fact, FactId, Proof, Response, User } from "./content-store.ts";
-import { bind, bindGivens, evalMatches, has } from "./content-proof.ts";
+import { bind, bindGivens, evalMatches, feeds, has } from "./content-proof.ts";
+import { leaf } from "./feed-builder.ts";
 import type { Env, Graph } from "./content-proof.ts";
 import { buildInverses, pinLabel, reorderInverse } from "./inverse-candidates.ts";
 import { descendants, projectedLabels } from "./well-formed.ts";
@@ -94,9 +95,10 @@ export class CachedContentStore extends ContentStore {
 
     /** May the batch change the entry's decision? (`Policy.invalidates`) */
     private invalidates(batch: Fact[], e: Entry): boolean {
-        return mayChange(e.proof, this.store, batch, e.key) ||
-            this.policy.distribution(e.proof.specification, e.proof.givens)
-                .some(clause => clause.some(q => mayChange(q, this.store, batch, e.user)));
+        const fs = feeds(e.proof);
+        return fs.some(f => mayChange({ specification: leaf(f.specification), givens: f.givens }, this.store, batch, e.key)) ||
+            fs.some(f => this.policy.distribution(f.specification, f.givens)
+                .some(q => mayChange(q, this.store, batch, e.user)));
     }
 
     held: Held[] = [];
@@ -104,7 +106,7 @@ export class CachedContentStore extends ContentStore {
 
     /** The read is held: authenticated, bound, and Reactive (`Policy.holds`). Reads only the fact store. */
     private holds(user: User | null, proof: Proof): boolean {
-        return user !== null && bound(proof) && this.reactive(user, proof.specification, proof.givens);
+        return user !== null && bound(proof) && this.reactive(user, proof);
     }
 
     private answer(h: Held): Answer {

@@ -47,13 +47,34 @@ last checked; check the issue before acting on one.
   content theorem needs connectivity; it is checked because every endpoint
   refuses a disconnected specification.
 
-- **Reactive is derived, not chosen** (jinaga-spec#65, decided 2026-11-30).
-  `Policy.reactive` (`Content.lean`) is `!distributes && every clause of
-  distribution is non-empty`: the state read through the rule proofs
+- **Content is read only as a feed's leaf** (jinaga-spec#82, decided
+  2026-12-02). A reader may have a fact's content only if a feed of the
+  specification it presents delivers that fact as its leaf, and the rules
+  cover that feed for that reader. The feeds are `buildFeeds` after
+  `withDistinctLabels` (`Proof.feeds`), and the leaf is the unknown the
+  feed's last match introduces (`Specification.leaf`). A given, an alias
+  (`x = d`) or a predecessor walk outside every feed, and an earlier unknown
+  of a feed are never leaves. Open (asked on jinaga-spec#82): a feed whose
+  last match is itself a predecessor walk or an alias currently has that
+  label as its leaf, and a positive existential joined into a feed makes its
+  unknown the leaf. Every feed must be covered, and a specification with no feeds is
+  refused whenever rules are configured: no vacuous success
+  (`read_feedless`). The leaves are read from `buildFeeds` itself, not
+  re-derived from matches, so the labels the rules are asked about and the
+  labels that may hold the key are one set. `Policy.distribution` takes one
+  feed and returns its rule proofs, so "one clause per feed" is a definition
+  (`Policy.covers`). `read_authorized` names the feed that delivers the key
+  and says the rules cover it. jinaga-server#280 states the same rule for
+  production; don't weaken it to "any projected label" again.
+- **Reactive is derived, not chosen** (jinaga-spec#65, decided 2026-11-30;
+  restated for per-feed clauses by jinaga-spec#82). `Policy.reactive`
+  (`Content.lean`) is `!distributes`, the proof has a feed, and every feed's
+  `distribution` is non-empty: the state read through the rule proofs
   (`Proof.confirms`), and the shape `distribution` gives, which reads no
-  graph. It is not a `Policy` field or parameter. The three points the issue
-  left open are settled so:
-  - **Every clause, not any.** A feed that no rule matches can never be
+  graph. A proof with no feeds is not Reactive: it is Denied, final
+  (`denied_final`). It is not a `Policy` field or parameter. The three points
+  the issue left open are settled so:
+  - **Every feed, not any.** A feed that no rule matches can never be
     distributed on any store, so a read with one is Denied, final
     (`denied_final`), and gets 403 at once. jinaga-server's shape test asks for
     *any* matching feed, so it would hold such a read until 409, never 403.
@@ -61,14 +82,14 @@ last checked; check the issue before acting on one.
     never be admitted should not wait out its timeout to learn so, and because
     under "every", Reactive means each feed has a rule that could admit it.
   - **Only the `distributes` half holds a read.** A reader the rules admit
-    whose proof does not yield the key is refused at once (RR-5), as `read`
+    whose proof does not deliver the key is refused at once (RR-5), as `read`
     refuses it (`hold-admitted-at-once`). Access is granted by the
-    distribution rules; that the proof yields the key is the reader's own
+    distribution rules; that the proof delivers the key is the reader's own
     claim about which fact they reached, which RR-5 refuses at once. Holding
     it too would make every proof that names a fact it does not reach wait out
     the deadline for a 409 instead of a 403, and no theorem needs it: SEC-6
     is about the granting facts. A held read whose rules come to admit it but
-    whose proof does not yield is answered 403 by that save, since it is no
+    whose proof does not deliver is answered 403 by that save, since it is no
     longer Reactive.
   - **When a valid client is Reactive.** A client names the content fact
     by its hash, so it received the fact through a feed the rules admitted,
@@ -77,7 +98,7 @@ last checked; check the issue before acting on one.
     from a replicator behind the one the client synced from is out of scope
     (decided 2026-11-30); there a missing content fact, or a missing fact
     that connects it to the givens, would be as Reactive as a missing
-    membership, and the yields half could not be refused at once. A hold for
+    membership, and the delivers half could not be refused at once. A hold for
     `n` ticks is answered 409 at its `n`-th tick, so a replicator that does
     not want a revoked reader to wait asks for 0 ticks and gets 409 at once.
   - **Composition is not modelled.** `Policy.distribution` has neither rule

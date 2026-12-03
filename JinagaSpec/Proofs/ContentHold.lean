@@ -8,7 +8,7 @@ import JinagaSpec.Proofs.ContentCache
   admitted, on any store, so refusing it at once (403) is final.
 * `held_authorized` (SEC-1 at the moment of the answer): an answer with an
   object is to a user the rules admit on the store when it is given, whose
-  proof yields the fact there.
+  proof delivers the fact there as a feed's leaf.
 * `held_not_forbidden`: no read is answered 403 while it is Reactive.
 * `held_live` (SEC-6): a held read that an accepted save admits is answered
   in that step with the object, looked up then, or 404 `not_uploaded`, and is
@@ -28,14 +28,16 @@ others hold of every state.
 namespace JinagaSpec
 
 /-- **Denied is final.** A read that the rules do not admit and that is not
-Reactive has a feed that no rule matches, so the rules admit it on no store. -/
-theorem denied_final {P : Policy} (hr : P.reactive u s gs g = false) (hd : P.distributes u s gs g = false)
-    (g' : Graph) : P.distributes u s gs g' = false := by
-  simp only [Policy.reactive, hd, Bool.not_false, Bool.true_and, List.all_eq_false, Bool.not_eq_true',
-    Bool.not_eq_false, List.isEmpty_iff] at hr
-  obtain ⟨_, hc, rfl⟩ := hr
-  simp only [Policy.distributes, List.all_eq_false]
-  exact ⟨_, hc, by simp⟩
+Reactive has no feed, or a feed that no rule matches, so the rules admit it
+on no store. -/
+theorem denied_final {P : Policy} (hr : P.reactive u p g = false) (hd : P.distributes u p g = false)
+    (g' : Graph) : P.distributes u p g' = false := by
+  simp only [Policy.reactive, hd, Bool.not_false, Bool.true_and, Bool.and_eq_false_iff, List.all_eq_false,
+    Bool.not_eq_false', Bool.not_eq_true', List.isEmpty_iff] at hr
+  rcases hr with hr | ⟨f, hf, he⟩
+  · simp [Policy.distributes, hr]
+  · simp only [Policy.distributes, Policy.covers, Bool.and_eq_false_iff, List.all_eq_false]
+    exact .inr ⟨f, hf, by simp [List.isEmpty_iff.1 (by simpa using he)]⟩
 
 /-- A held read that a save does not wake stays held, or stays not held. -/
 theorem holds_stable {P : Policy} {g : Graph} {B : List Fact} {x : Held} (hf : Fresh g B)
@@ -88,8 +90,9 @@ theorem Holding.answer_read {P : Policy} {h : Holding} {q : Request} (ha : (x, r
 
 /-- **SEC-1 at the moment of the answer.** A read answered with an object,
 held or not, is by an authenticated user whom the distribution rules let run
-the proof on the store when it is answered, whose proof yields the content
-fact there, and the object is the one stored under its key then. -/
+the proof on the store when it is answered, a feed of whose proof delivers
+the content fact there as its leaf (`Policy.admits`; `read_authorized` names
+the feed), and the object is the one stored under its key then. -/
 theorem held_authorized {P : Policy} {h : Holding} {q : Request} (ha : (x, .ok o) ∈ (h.step P q).2) :
     ∃ u, x.user = some u ∧ P.admits (h.step P q).1.replicator.store u x.key x.proof = true ∧
       (h.step P q).1.replicator.objects.lookup x.key = some o := by
@@ -100,7 +103,7 @@ theorem held_authorized {P : Policy} {h : Holding} {q : Request} (ha : (x, .ok o
 /-- **No read is refused while Reactive.** A read answered 403, held or not, is
 not Reactive on the store when it is answered. -/
 theorem held_not_forbidden {P : Policy} {h : Holding} {q : Request} (ha : (x, .forbidden) ∈ (h.step P q).2)
-    (hu : x.user = some u) : P.reactive u x.proof.spec x.proof.givens (h.step P q).1.replicator.store = false := by
+    (hu : x.user = some u) : P.reactive u x.proof (h.step P q).1.replicator.store = false := by
   rcases Holding.answer_read ha with h | ⟨h, hh⟩
   · cases h
   · rw [hu] at h hh

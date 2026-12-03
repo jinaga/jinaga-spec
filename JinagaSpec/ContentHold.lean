@@ -4,7 +4,8 @@ import JinagaSpec.ContentCache
 # The reactive hold (RR-6, SEC-6)
 
 A read whose result is Reactive (`Policy.reactive`: the rules do not admit the
-reader now, but every feed has a rule that could) is not refused. It is held
+reader now, but the proof has a feed, and every feed has a rule that could) is
+not refused. It is held
 for up to `n` ticks, and re-evaluated as facts are saved. It is answered with
 the object, or 404 `not_uploaded`, once the rules admit it; with 403 once it
 is no longer Reactive; and with 409 at its `n`-th tick if it is still Reactive
@@ -51,7 +52,7 @@ structure Held where
 Reactive. Reads only the fact store. -/
 def Policy.holds (P : Policy) (g : Graph) (user : Option User) (p : Proof) : Bool :=
   match user with
-  | some u => p.bound && P.reactive u p.spec p.givens g
+  | some u => p.bound && P.reactive u p g
   | none => false
 
 /-- Saving the fresh batch `B` onto `g` may change the held read's decision:

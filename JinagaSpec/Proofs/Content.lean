@@ -14,8 +14,8 @@ of saves and uploads (`Replicator.run`), where it needs one; SEC-1, SEC-4 and
 SEC-5 hold of `read` on every state.
 
 * `read_authorized` (SEC-1): a read returns an object only to an authenticated
-  user whom the distribution rules let run the proof, and whose proof yields
-  the content fact.
+  user whom the distribution rules cover on every feed of the proof, and some
+  feed of the proof delivers the content fact as its leaf.
 * `stored_authorized` (SEC-3): every stored object was uploaded, those bytes
   exactly, for its key, by a user the authorization rules let create the
   content fact at the moment the upload was accepted, and the bytes matched
@@ -29,21 +29,30 @@ SEC-5 hold of `read` on every state.
   rules do not admit, or a writer they refuse, the answer does not depend on
   which objects are stored.
 
-`yields_iff_reads` says what `Proof.yields` means: some result a replica
+`yields_iff_reads` says what `Proof.yields`, which a rule proof must give of
+the reader, means: some result a replica
 reads (`Specification.Reads`, child specifications included) names the fact
 at some depth (`Result.Names`), which is what RR-4 and CR-1 ask. The step on
 the way is `yields_iff`: a solution of the matches, then of a child
 specification's matches from it, and so on down, names the fact
 (`Projection.Names`), which `Projection.names_iff_reads` proves is the same.
 
-`read` does not compute `Proof.yields`: it runs `Proof.confirms`, which binds
-the content fact as a result and looks for a solution, starting at the fact
-(RR-4). `confirms_eq_yields` proves the two agree on every proof whose
-specification's descendants are well formed, and `Proof.bound_iff` that
-`Proof.bound`, which `read` checks first, decides exactly that and the given
-count (`Proof.Bound`). So SEC-1 and `read_admitted`, stated against
-`Proof.yields`, say that the check is right. `read_badRequest` is RR-1: a read
-is 400 exactly when the proof is not bound.
+The content key must be delivered as a leaf (jinaga-spec#82): `read_authorized`
+names the feed of `buildFeeds` that delivers it (`Specification.DeliversLeaf`)
+and says the rules cover that feed, and `read_feedless` that a proof with no
+feeds is refused. `Proof.leaf_yields` says what a leaf yields, and
+`Proof.delivers_iff` that `Proof.delivers` is some feed delivering the key as
+its leaf.
+
+`read` does not compute `Proof.delivers`: it runs `Proof.confirmsLeaf`, which
+binds the content fact as each feed's leaf and looks for a solution, starting
+at the fact (RR-4), and `Proof.confirms` on each rule proof for the user.
+`confirmsLeaf_eq_delivers` and `confirms_eq_yields` prove each agrees with
+what it checks on every proof whose leaves, or descendants, are well formed,
+and `Proof.bound_iff` that `Proof.bound`, which `read` checks first, decides
+exactly that, the given count and connectivity (`Proof.Bound`). So SEC-1 and
+`read_admitted`, stated against `Proof.delivers`, say that the check is right.
+`read_badRequest` is RR-1: a read is 400 exactly when the proof is not bound.
 
 SEC-1 to SEC-5 only say when the replicator may serve or store. The success
 path is `read_admitted` and `write_accepted`: an admitted reader is served, or
@@ -203,31 +212,81 @@ theorem confirms_eq_yields {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, Well
   exact ⟨fun ⟨l, hl, σ, hσ, hk⟩ => ⟨_, ⟨σ, hσ, rfl⟩, List.mem_map.2 ⟨l, hl, hk⟩⟩,
     fun ⟨_, ⟨σ, hσ, e⟩, hk⟩ => let ⟨l, hl, hk⟩ := List.mem_map.1 (e ▸ hk); ⟨l, hl, σ, hσ, hk⟩⟩
 
+/-! ## Leaves -/
+
+/-- A leaf has no child specification: it is its only descendant. -/
+theorem Specification.descendants_leaf (f : Specification) : f.leaf.descendants = [f.leaf] := by
+  rw [Specification.descendants, Projection.paths]
+  cases hm : f.matchList.getLast? <;> simp [Specification.leaf, hm, Projection.children]
+
+/-- A well-formed leaf has only well-formed descendants: itself. -/
+theorem Proof.leaf_wellFormed {q : Proof} (h : WellFormed q.spec.leaf) : ∀ d ∈ q.leaf.spec.descendants, WellFormed d := by
+  simpa [Proof.leaf, Specification.descendants_leaf] using h
+
+/-- The feed `f` delivers `key` as its leaf on `g`, from `env`: its givens
+are held, and some solution of its matches binds the unknown its last match
+introduces to `key`. -/
+def Specification.DeliversLeaf (f : Specification) (g : Graph) (env : Env) (key : FactId) : Prop :=
+  ∃ m, f.matchList.getLast? = some m ∧ f.given.all (g.has env) = true ∧
+    ∃ σ ∈ evalMatches g env f.matchList, σ m.unknown.name = some key
+
+/-- **What a leaf yields.** A feed proof's leaf yields `key` exactly when the
+feed delivers it as its leaf. -/
+theorem Proof.leaf_yields (q : Proof) (g : Graph) (key : FactId) :
+    q.leaf.yields g key = true ↔ q.spec.DeliversLeaf g (q.spec.bindGivens q.givens) key := by
+  simp only [Proof.yields, Proof.leaf, Specification.descendants_leaf, List.any_cons, List.any_nil,
+    Bool.or_false, Specification.DeliversLeaf, Specification.read, Specification.evaluate]
+  rw [show q.spec.leaf.bindGivens = q.spec.bindGivens from rfl]
+  cases hl : q.spec.matchList.getLast? <;>
+    by_cases hh : q.spec.given.all (g.has (q.spec.bindGivens q.givens)) = true <;>
+    simp [hh, hl, Specification.leaf, Projection.labels]
+  exact exists_congr fun _ => and_congr_right fun _ => eq_comm
+
+/-- **`confirmsLeaf_eq_delivers`.** The replicator's check of the content key
+is `Proof.delivers`, for every proof whose feeds' leaves are well formed,
+which `Proof.bound` checks. -/
+theorem confirmsLeaf_eq_delivers {p : Proof} (hwf : ∀ f ∈ p.feeds, WellFormed f.spec.leaf) (g : Graph)
+    (key : FactId) : p.confirmsLeaf g key = p.delivers g key := by
+  rw [Bool.eq_iff_iff]
+  simp only [Proof.confirmsLeaf, Proof.delivers, List.any_eq_true]
+  exact exists_congr fun f => and_congr_right fun hf => by
+    rw [confirms_eq_yields (Proof.leaf_wellFormed (hwf f hf))]
+
+/-- A proof delivers `key` exactly when some feed `buildFeeds` builds from it
+delivers `key` as its leaf, from the facts the proof binds to its givens. -/
+theorem Proof.delivers_iff (p : Proof) (g : Graph) (key : FactId) :
+    p.delivers g key = true ↔ ∃ f ∈ buildFeeds (withDistinctLabels p.spec),
+      f.DeliversLeaf g (f.bindGivens (p.feedGivens f)) key := by
+  simp only [Proof.delivers, Proof.feeds, List.any_map, List.any_eq_true, Function.comp_def,
+    Proof.leaf_yields]; rfl
+
 /-! ## The proof is checked at RR-1 -/
 
 /-- What `Proof.bound` checks (RR-1): a fact for every given, every
 descendant of the specification well formed, which `confirms_eq_yields`
-assumes, and the specification connected. -/
+assumes, the specification connected, and every feed's leaf well formed,
+which `confirmsLeaf_eq_delivers` assumes. -/
 def Proof.Bound (p : Proof) : Prop :=
   p.givens.length = p.spec.given.length ∧ (∀ d ∈ p.spec.descendants, WellFormed d) ∧
-    ConnectedDescendants p.spec
+    ConnectedDescendants p.spec ∧ ∀ f ∈ p.feeds, WellFormed f.spec.leaf
 
 /-- **`Proof.bound_iff`.** `Proof.bound` decides `Proof.Bound`. -/
 theorem Proof.bound_iff (p : Proof) : p.bound = true ↔ p.Bound := by
-  simp [Proof.bound, Proof.Bound, isWellFormedDeep_iff, isConnectedDeep_iff, Bool.and_assoc]
+  simp [Proof.bound, Proof.Bound, isWellFormedDeep_iff, isConnectedDeep_iff, isWellFormed_iff, Bool.and_assoc]
 
 /-- With a bound proof, `read` asks what `Policy.admits` asks: its check is
-`Proof.yields` (`confirms_eq_yields`). -/
+`Proof.delivers` (`confirmsLeaf_eq_delivers`). -/
 theorem Replicator.read_bound {P : Policy} {r : Replicator} (hb : p.bound = true) :
     r.read P (some u) key p = if !P.admits r.store u key p then .forbidden else
       match r.objects.lookup key with
       | none => .notUploaded
       | some o => .ok o := by
-  simp only [read, hb, Policy.admits, confirms_eq_yields ((p.bound_iff.1 hb).2.1)]; rfl
+  simp only [read, hb, Policy.admits, confirmsLeaf_eq_delivers ((p.bound_iff.1 hb).2.2.2)]; rfl
 
 /-- **RR-1.** An authenticated read is refused with 400 exactly when the proof
 is not bound: a given without a fact, a descendant that is not well formed,
-or a specification that is not connected. -/
+a specification that is not connected, or a feed whose leaf is not well
+formed. -/
 theorem read_badRequest {P : Policy} {r : Replicator} :
     r.read P (some u) key p = .badRequest ↔ ¬ p.Bound := by
   rw [← p.bound_iff]
@@ -249,11 +308,25 @@ theorem Replicator.read_ok {P : Policy} {r : Replicator} (h : r.read P user key 
       · cases h
       · split at h <;> simp_all
 
-/-- SEC-1. -/
+/-- **SEC-1** (jinaga-spec#82). A read returns an object only to an
+authenticated user whom the rules let run the proof, so who is covered on
+every feed of it, and only if some feed `buildFeeds` builds from the proof's
+specification delivers the content fact as its leaf, from the facts the proof
+binds to its givens, and the rules cover that same feed for the user. -/
 theorem read_authorized {P : Policy} {r : Replicator} (h : r.read P user key p = .ok o) :
-    ∃ u, user = some u ∧ P.distributes u p.spec p.givens r.store = true ∧ p.yields r.store key = true := by
+    ∃ u, user = some u ∧ P.distributes u p r.store = true ∧
+      ∃ f ∈ buildFeeds (withDistinctLabels p.spec), f.DeliversLeaf r.store (f.bindGivens (p.feedGivens f)) key ∧
+        P.covers u (p.feedProof f) r.store = true := by
   obtain ⟨u, rfl, h, _⟩ := Replicator.read_ok h
-  exact ⟨u, rfl, by simpa [Policy.admits] using h⟩
+  simp only [Policy.admits, Bool.and_eq_true] at h
+  obtain ⟨f, hf, hd⟩ := (p.delivers_iff _ _).1 h.2
+  exact ⟨u, rfl, h.1, f, hf, hd, by simp_all [Policy.distributes, Proof.feeds]⟩
+
+/-- **No feeds, no read.** A bound proof whose specification has no feeds is
+refused with 403, whoever reads it: there is no vacuous success. -/
+theorem read_feedless {P : Policy} {r : Replicator} (hf : buildFeeds (withDistinctLabels p.spec) = [])
+    (hb : p.bound = true) : r.read P (some u) key p = .forbidden := by
+  simp [Replicator.read_bound hb, Policy.admits, Policy.distributes, Proof.feeds, hf]
 
 /-- SEC-2. -/
 theorem read_integrity {P : Policy} {evs : List Event}

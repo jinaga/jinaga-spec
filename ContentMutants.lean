@@ -5,7 +5,7 @@ import JinagaSpec
 
 One read handler, one write handler and one save step, parameterized over the
 rule each mutant breaks. Shared by `check-content`, which checks that SEC-1 to
-SEC-5, `read_badRequest`, `confirms_eq_yields`, `read_admitted`,
+SEC-5, `read_badRequest`, `confirmsLeaf_eq_delivers`, `read_admitted`,
 `Replicator.save_fresh`, `Replicator.run_closed` and the hold's theorems rule out each one, and `lake exe vectors`, which checks that the content vectors
 catch each one.
 -/
@@ -19,10 +19,10 @@ structure Mutant where
   bound : Option (Proof → Bool) := none
   /-- How a read finds the object for a key. -/
   lookup : Policy → Replicator → FactId → Option Bytes := fun _ r k => r.objects.lookup k
-  /-- Whether the rules admit a reader: the distribution rules, and the
-  replicator's check that the proof yields the key. -/
-  admits : Policy → Graph → User → FactId → Proof → Bool :=
-    fun P g u key p => P.distributes u p.spec p.givens g && p.confirms g key
+  /-- Whether the distribution rules let a reader run the proof (RR-3). -/
+  distributes : Policy → Graph → User → Proof → Bool := fun P g u p => P.distributes u p g
+  /-- The replicator's check that the proof delivers the key (RR-4). -/
+  confirm : Graph → FactId → Proof → Bool := fun g key p => p.confirmsLeaf g key
   /-- Answer 404 before checking the proof. -/
   existenceFirst : Bool := false
   /-- Whether the writer may create the fact. -/
@@ -41,14 +41,17 @@ structure Mutant where
   predecessor it names. -/
   checkClosed : Bool := true
 
-def readWith (m : Mutant) (P : Policy) (r : Replicator) (user : Option User) (key : FactId) (p : Proof) :
-    Response :=
+/-- `Replicator.read`, with the rules `m` changes. The decision reads only the
+fact store (its fields take a `Graph`), so a caller that asks the same read
+of several states with one store may pass it as `decided`. -/
+def readWith (m : Mutant) (P : Policy) (r : Replicator) (user : Option User) (key : FactId) (p : Proof)
+    (decided : Option Bool := none) : Response :=
   match user with
   | none => .unauthenticated
   | some u =>
     if !(m.bound.getD Proof.bound) p then .badRequest
     else if m.existenceFirst && (m.lookup P r key).isNone then .notUploaded
-    else if !m.admits P r.store u key p then .forbidden
+    else if !(decided.getD (m.distributes P r.store u p && m.confirm r.store key p)) then .forbidden
     else match m.lookup P r key with
       | none => .notUploaded
       | some o => .ok o
@@ -89,17 +92,17 @@ def byContentHash (P : Policy) (r : Replicator) (k : FactId) : Option Bytes :=
   | none => none
   | some h => (r.objects.find? fun (k', _) => (r.store.factOf k').bind P.contentHash == some h).map (·.2)
 
-/-- What a mutant of the replicator's check, `Proof.confirms`, changes. With
-no field changed, `confirmsWith` is `Proof.confirms`, which `check-content`
-confirms on every read. -/
+/-- What a mutant of the replicator's check, `Proof.confirmsLeaf`, changes.
+With no field changed, `confirmsWith` is `Proof.confirmsLeaf`, which
+`check-content` confirms on every read. -/
 structure Check where
-  /-- The specifications checked: every descendant, or fewer. -/
-  descendants : Specification → List Specification := Specification.descendants
-  /-- The projected labels bound to the content fact: all, or fewer. -/
-  labels : List Name → List Name := id
+  /-- The feeds whose leaves are checked: every feed, or fewer. -/
+  feeds : Proof → List Proof := Proof.feeds
+  /-- The labels of a feed bound to the key: its leaf, or more. -/
+  labels : Specification → List Name := fun f => f.leaf.projection.labels
   /-- The pinned match keeps its own conditions. -/
   keepConditions : Bool := true
-  /-- Every given must be held. -/
+  /-- Every given of the feed must be held. -/
   held : Bool := true
 
 def Check.pinResult (c : Check) (d : Specification) (u : Label) : Specification :=
@@ -113,27 +116,47 @@ def Check.bindsResult (c : Check) (d : Specification) (g : Graph) (env : Env) (k
   | none => env l == some key && !(evalMatches g env d.matchList).isEmpty
 
 def confirmsWith (c : Check) (p : Proof) (g : Graph) (key : FactId) : Bool :=
-  (c.descendants p.spec).any fun d =>
-    let env := d.bindGivens p.givens
-    (!c.held || d.given.all (g.has env)) && (c.labels d.projection.labels).any (c.bindsResult d g env key)
+  (c.feeds p).any fun f =>
+    let env := f.spec.bindGivens f.givens
+    (!c.held || f.spec.given.all (g.has env)) && (c.labels f.spec).any (c.bindsResult f.spec g env key)
 
-/-- Mutants of the replicator's check that a proof yields the key. -/
+/-- Mutants of the replicator's check that a feed delivers the key as its leaf. -/
 def checkMutants : List (String × Check) := [
-  ("read_admitted: yields ignores child specifications", { descendants := fun s => [s] }),
-  ("read_admitted: bind only the first projected label", { labels := List.take 1 }),
+  ("read_admitted: feeds of the top-level specification only, ignoring child specifications",
+    { feeds := fun p => (buildFeeds (withDistinctLabels { p.spec with projection := .composite [] })).map p.feedProof }),
+  ("SEC-1: confirm the key at an earlier unknown of a feed", { labels := fun f => f.matchList.map (·.unknown.name) }),
   ("SEC-1: drop the pinned match's own conditions", { keepConditions := false }),
-  ("confirms_eq_yields: skip the check that the givens are held", { held := false })
+  ("confirmsLeaf_eq_delivers: skip the check that the givens are held", { held := false })
 ]
 
+/-- jinaga/jinaga-server#311's `projectedGivenFeeds`: for each given some
+descendant projects, a feed of that given alone, with no matches. -/
+def projectedGivenFeeds (p : Proof) : List Proof :=
+  (p.spec.given.filter fun l => p.spec.descendants.any (·.projection.labels.contains l.name)).map fun l =>
+    p.feedProof { given := [l], matchList := [], projection := .composite [] }
+
 def mutants : List (String × Mutant) := [
-  ("SEC-1: no yields check", { admits := fun P g u _ p => P.distributes u p.spec p.givens g })] ++
-  checkMutants.map (fun (label, c) =>
-    (label, { admits := fun P g u key p => P.distributes u p.spec p.givens g && confirmsWith c p g key })) ++ [
+  ("SEC-1: no yields check", { confirm := fun _ _ _ => true }),
+  ("SEC-1: confirm the key at any projected label", { confirm := fun g key p => p.confirms g key }),
+  -- jinaga/jinaga-server#280: with no feeds, distribution is vacuous, and the
+  -- key is confirmed at any projected label. With leaf-only confirmation the
+  -- vacuous half alone is unobservable: no leaf delivers anything.
+  ("SEC-1: distribute a proof with no feeds, and confirm at any projected label",
+    { distributes := fun P g u p => p.feeds.isEmpty || P.distributes u p g,
+      confirm := fun g key p => if p.feeds.isEmpty then p.confirms g key else p.confirmsLeaf g key }),
+  ("SEC-1: synthesize a feed for each projected given, and let it confirm the given",
+    { distributes := fun P g u p => let fs := p.feeds ++ projectedGivenFeeds p
+        !fs.isEmpty && fs.all (P.covers u · g),
+      confirm := fun g key p => p.confirmsLeaf g key || (projectedGivenFeeds p).any fun f =>
+        f.givens == [key] && f.spec.given.all (g.has (f.spec.bindGivens f.givens)) }),
+  ("SEC-1: ask the rules about the first feed only",
+    { distributes := fun P g u p => match p.feeds with | f :: _ => P.covers u f g | [] => false })] ++
+  checkMutants.map (fun (label, c) => (label, { confirm := fun g key p => confirmsWith c p g key })) ++ [
   ("RR-1: check only the top-level specification",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormed p.spec }),
   ("RR-1: skip the connectedness check",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec }),
-  ("SEC-1: no distribution check", { admits := fun _ g _ key p => p.yields g key }),
+  ("SEC-1: no distribution check", { distributes := fun _ _ _ _ => true }),
   ("SEC-2: store bytes without hashing them", { checkHash := false }),
   ("SEC-3: authorize the fact's presence, not the writer", { mayCreate := fun _ _ _ _ => true }),
   ("SEC-3: map a key to stored bytes of the same hash", { hashShortcut := true }),
@@ -188,8 +211,8 @@ def CacheMutant.mayChange (m : CacheMutant) (p : Proof) (g : Graph) (B : List Fa
 def CacheMutant.invalidates (m : CacheMutant) (P : Policy) (g : Graph) (B : List Fact) (e : Entry) : Bool :=
   (m.refused || e.admitted) &&
     (m.anyType || B.any fun f => ((g ++ B).factOf e.key).any (·.type == f.type)) &&
-    (m.mayChange e.proof g B e.key ||
-      m.rules && (P.distribution e.proof.spec e.proof.givens).any (·.any (m.mayChange · g B e.user)))
+    (e.proof.feeds.any (m.mayChange ·.leaf g B e.key) ||
+      m.rules && e.proof.feeds.any fun f => (P.distribution f.spec f.givens).any (m.mayChange · g B e.user))
 
 /-- `Cached.read`, with `m.bound` for `Proof.bound`. -/
 def cachedReadWith (m : CacheMutant) (P : Policy) (c : Cached) (user : Option User) (key : FactId) (p : Proof) :
@@ -234,7 +257,7 @@ With no field changed, `holdStepWith` is `Holding.step`, which
 
 /-- `Policy.holds`, with `bound` for `Proof.bound`. -/
 def holdsWith (bound : Proof → Bool) (P : Policy) (g : Graph) : Option User → Proof → Bool
-  | some u, p => bound p && P.reactive u p.spec p.givens g
+  | some u, p => bound p && P.reactive u p g
   | none, _ => false
 
 structure HoldMutant where

@@ -156,10 +156,19 @@ more check, `isConnectedDeep` (`Connected.lean`, `isConnectedDeep_iff`): no
 feed and no descendant is a product of two chains, and no feed is joined only
 through a negative condition. A given no match uses is allowed
 (jinaga-spec#60). `feed-builder.ts` runs
-it after the other two. The content store's read checks `Proof.bound`
-(`isWellFormedDeep` and the given count, `Proof.bound_iff`) before
-`Proof.confirms`, whose `confirms_eq_yields` assumes every descendant well
-formed; `ports/typescript/content-store.ts` runs the same two checks, and
+it after the other two. The content store's read admits a reader only if a
+feed of the presented specification (`Proof.feeds`: `buildFeeds` after
+`withDistinctLabels`) delivers the content fact as its leaf, the unknown its
+last match introduces, and the rules cover every feed for that reader
+(jinaga-spec#82); a specification with no feeds is refused (`read_feedless`).
+It checks `Proof.bound` first (`Proof.bound_iff`): the given count,
+`isWellFormedDeep`, `isConnectedDeep`, and `isWellFormed` of every feed's
+leaf. Its checks of the key and of the rule proofs, `Proof.confirmsLeaf` and
+`Proof.confirms`, assume every leaf and every descendant well formed
+(`confirmsLeaf_eq_delivers`, `confirms_eq_yields`). That a well-formed
+specification's feeds have well-formed leaves is checked, not proved;
+`check-content` asserts the check never refuses a proof the others accept.
+`ports/typescript/content-store.ts` runs the same checks (`bound`), and
 also refuses a proof with conditions on a given, which Lean's `Specification`
 cannot express (`hasGivenConditions`). A save stores a batch only if `isFresh`
 (`isFresh_iff`: `Fresh`, the hypothesis of `candidates_complete`), which the

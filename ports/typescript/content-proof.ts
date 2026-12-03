@@ -1,9 +1,17 @@
-// The replicator's check that a read's proof yields the content fact (RR-4),
-// ported line for line from JinagaSpec/Content.lean (`Proof.confirms`), with
-// the naive evaluator it reads with (`evalMatches`, JinagaSpec/Semantics.lean).
+// The replicator's checks that a read's proof delivers the content fact as a
+// feed's leaf, and that a rule proof names the reader (RR-3, RR-4), ported
+// line for line from JinagaSpec/Content.lean (`Proof.feeds`,
+// `Proof.confirmsLeaf`, `Proof.confirms`), with the naive evaluator they read
+// with (`evalMatches`, JinagaSpec/Semantics.lean).
 //
-// For each specification and child specification of the proof, with every
-// given held, and each label it projects: bind the label to the content fact
+// A read's feeds are `buildFeeds` of its specification renamed first
+// (`withDistinctLabels`, ./distinct-labels.ts; `feedsOf`, ./feed-builder.ts),
+// each run with the facts the proof binds to the givens it uses. The content
+// key must be the leaf of one of them (`leaf`, ./feed-builder.ts): the
+// unknown its last match introduces (jinaga-spec#82).
+//
+// `confirms`: for each specification and child specification of the proof, with every
+// given held, and each label it projects: bind the label to the fact
 // and look for a solution. A label that is a given is bound already, so the
 // given must be the fact. A label that is an unknown is pinned to the fact
 // (`l = __f`, keeping its match's own conditions) and the matches are reordered
@@ -12,14 +20,18 @@
 //
 // Proved equal to `Proof.yields`, whether some result of the specification
 // names the fact, for every proof whose specification and child specifications
-// are well formed (`confirms_eq_yields`), which `read` checks first
-// (`bound`, ./content-store.ts). `bound` also refuses conditions on a given,
-// which `confirms`, like Lean's `Specification`, does not read.
+// are well formed (`confirms_eq_yields`). `confirmsLeaf` runs it on each
+// feed's leaf, and is proved equal to `Proof.delivers` for every proof whose
+// leaves are well formed (`confirmsLeaf_eq_delivers`). `read` checks both
+// first (`bound`, ./content-store.ts), which also refuses conditions on a
+// given, which `confirms`, like Lean's `Specification`, does not read.
 
 import { pinLabel, reorderInverse } from "./inverse-candidates.ts";
 import { descendants, projectedLabels } from "./well-formed.ts";
 import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
-import type { Fact, FactId } from "./content-store.ts";
+import { feedsOf, leaf } from "./feed-builder.ts";
+import { withDistinctLabels } from "./distinct-labels.ts";
+import type { Fact, FactId, Proof } from "./content-store.ts";
 
 export type Graph = Fact[];
 export type Env = Map<string, FactId>;
@@ -115,3 +127,22 @@ export function confirms(specification: Specification, givens: FactId[], g: Grap
         return d.given.every(l => has(g, env, l.label)) && projectedLabels(d.projection).some(l => bindsResult(d, g, env, key, l));
     });
 }
+
+/* ---------------- The read's feeds and their leaves (JinagaSpec/Content.lean) ---------------- */
+
+/** The facts the proof binds to the feed's givens (`Proof.feedGivens`). */
+export function feedGivens(proof: Proof, feed: Specification): FactId[] {
+    const env = bindGivens(proof.specification, proof.givens);
+    return feed.given.map(l => env.get(l.label.name)).filter((id): id is FactId => id !== undefined);
+}
+
+/**
+ * The proof's feeds: `buildFeeds` of its specification, renamed first, each
+ * run with the facts the proof binds to its givens (`Proof.feeds`).
+ */
+export const feeds = (proof: Proof): Proof[] =>
+    feedsOf(withDistinctLabels(proof.specification) as any).map(f => ({ specification: f, givens: feedGivens(proof, f as any) }));
+
+/** Some feed's leaf, pinned to `key`, has a solution with the feed's givens held (`Proof.confirmsLeaf`). */
+export const confirmsLeaf = (proof: Proof, g: Graph, key: FactId): boolean =>
+    feeds(proof).some(f => confirms(leaf(f.specification), f.givens, g, key));
