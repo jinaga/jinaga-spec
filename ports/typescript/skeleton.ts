@@ -10,7 +10,8 @@
 // - equal skeletons fix which given of the target feed each given of the rule
 //   feed stands for, the input at the same fact index (`assignmentOf`), where
 //   jinaga.js's `permutationsOf` tries every assignment of inputs of the same
-//   type (jinaga/jinaga.js#477, vector swapped-givens);
+//   type (jinaga/jinaga.js#477, vector swapped-givens), and refused if one rule
+//   given would take two facts (vector given-named-twice);
 // - a path condition with no roles on an unknown the walk already knows
 //   (`e = d`) adds an identity edge, with no role (`role: null`), where
 //   jinaga.js adds nothing (jinaga/jinaga.js#478, vector dropped-identity);
@@ -157,8 +158,8 @@ export const skeletonsEqual = (rule: Skeleton, target: Skeleton): boolean =>
  * The assignment of the target's given facts to the rule's givens that skeleton
  * equality fixes: each input of the rule's skeleton, as its given position,
  * with the fact `start` binds to the given position of the target's input at
- * the same fact index; undefined if the target has no input there
- * (`assignmentOf`). jinaga.js's `permutationsOf` tries every assignment of
+ * the same fact index; undefined if the target has no input there, or if one
+ * rule given would take two facts (`assignmentOf`). jinaga.js's `permutationsOf` tries every assignment of
  * inputs of the same type (jinaga/jinaga.js#477).
  */
 export function assignmentOf<F>(start: F[], rule: Skeleton, target: Skeleton): [number, F][] | undefined {
@@ -168,5 +169,5 @@ export function assignmentOf<F>(start: F[], rule: Skeleton, target: Skeleton): [
         if (t === undefined || t.inputIndex >= start.length) return undefined;
         a.push([r.inputIndex, start[t.inputIndex]]);
     }
-    return a;
+    return a.every(([i, x]) => a.find(([j]) => j === i)![1] === x) ? a : undefined;
 }

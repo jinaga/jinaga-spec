@@ -276,6 +276,12 @@ def skeletonContains (rule target : Skeleton) : Bool :=
 /-- jinaga.js's `permutationsOf` (jinaga/jinaga.js#477). -/
 def everyAssignment : Distribution := { assign := permutationsOf }
 
+/-- `assignmentOf` without its check that each rule given takes one fact: a
+given named twice keeps both, and the user query reads the first. -/
+def firstAssignment : Distribution :=
+  { assign := fun s r t => (r.inputs.mapM fun i => (t.inputs.find? (·.factIndex == i.factIndex)).bind fun ti =>
+      s[ti.inputIndex]?.map (i.inputIndex, ·)).toList }
+
 /-- jinaga.js's skeletons, without identity edges (jinaga/jinaga.js#478). -/
 def jinagaSkeletons : Distribution := { eq := fun r t => skeletonsEqual r.withoutIdentities t.withoutIdentities }
 
@@ -290,7 +296,8 @@ def distributionMutants : List (String × Distribution) := [
     { eq := fun r t => compareSets (· == ·) r.facts t.facts && compareSets (· == ·) r.edges t.edges }),
   ("read_admitted: ask one rule to cover every feed", { oneRule := true }),
   ("SEC-1: try every type-matching assignment of the givens", everyAssignment),
-  ("SEC-1: drop a zero-role path condition on a known unknown", jinagaSkeletons)
+  ("SEC-1: drop a zero-role path condition on a known unknown", jinagaSkeletons),
+  ("SEC-1: let a rule given named twice take two facts", firstAssignment)
 ]
 
 def mutants : List (String × Mutant) := [
@@ -389,7 +396,9 @@ def factMutants : List (String × FactMutant) := [
   ("readFacts_authorized: try every type-matching assignment of the givens",
     { distributes := everyAssignment.distributes }),
   ("readFacts_authorized: drop a zero-role path condition on a known unknown",
-    { distributes := jinagaSkeletons.distributes })
+    { distributes := jinagaSkeletons.distributes }),
+  ("readFacts_authorized: let a rule given named twice take two facts",
+    { distributes := firstAssignment.distributes })
 ]
 
 

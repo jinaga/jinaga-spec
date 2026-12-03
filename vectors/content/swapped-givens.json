@@ -66,7 +66,9 @@
    {"user": 101, "fact": 11},
    {"user": 100, "fact": 15},
    {"user": 100, "fact": 16},
-   {"user": 101, "fact": 17}],
+   {"user": 101, "fact": 17},
+   {"user": 101, "fact": 25},
+   {"user": 100, "fact": 26}],
   "rules":
   [{"userText":
     "(a: Group, b: Group) {\n    u: Jinaga.User [\n        u = a->owner: Jinaga.User\n    ]\n} => u\n",
@@ -108,7 +110,9 @@
    {"maxLength": 100, "hash": "#memo", "fact": 14},
    {"maxLength": 100, "hash": "#shared", "fact": 15},
    {"maxLength": 100, "hash": "#report", "fact": 16},
-   {"maxLength": 100, "hash": "#stray", "fact": 17}]},
+   {"maxLength": 100, "hash": "#stray", "fact": 17},
+   {"maxLength": 100, "hash": "#c", "fact": 25},
+   {"maxLength": 100, "hash": "#a", "fact": 26}]},
  "name": "swapped-givens",
  "expected": {"objects": [{"key": 15, "bytes": "shared"}]},
  "description":

@@ -2231,7 +2231,15 @@ agrees.
   now tries the single assignment `assignmentOf` (`Skeleton.lean`): each
   rule input, as its given position, with the fact bound to the target's
   input at the same fact index, and none, so the rule does not cover the
-  feed, if the target has no input there. `Rule.userProof` still matches
+  feed, if the target has no input there, or if one rule given would take
+  two facts. That happens when a given is named twice: the walk forgets a
+  given first met inside a not-exists condition, so meeting it again adds a
+  second input of the same given position, and a target with two different
+  givens at those two fact indices has an equal skeleton. Taking the first
+  fact admits the owner of a group the rule does not name for the comment;
+  jinaga.js admits that reader too (vector `given-named-twice`, with the
+  positive control `comments-in-the-shared-group`; mutant "let a rule given
+  named twice take two facts"). `Rule.userProof` still matches
   the rule feed's givens to the share specification's by name. Vectors
   `swapped-givens` (content and fact read): Alice admitted, Mallory refused.
   A second effect in jinaga.js: givens reordered by `buildFeeds`

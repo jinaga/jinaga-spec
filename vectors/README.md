@@ -463,7 +463,9 @@ condition joins its feed) and `comment-names-another-groups-document` (a
 feed whose skeleton no rule shares, though its result names the fact) pin the
 consistency half, with `swapped-givens` (the rule feed's givens take the
 facts at the same skeleton facts, not any assignment of the same types,
-jinaga/jinaga.js#477), `dropped-identity` (a feed without the rule's `e = d`
+jinaga/jinaga.js#477), `given-named-twice` (a rule given that would take
+two facts, where a given is named twice, refuses the assignment) with its
+positive control `comments-in-the-shared-group`, `dropped-identity` (a feed without the rule's `e = d`
 is not the rule's feed, jinaga/jinaga.js#478) and `archived-documents` (the
 rule's own specification, admitted). `type-mismatch` and `label-before-walk` are bound proofs
 whose skeletons jinaga.js refuses to build; they are refused with 403.

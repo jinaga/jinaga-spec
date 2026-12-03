@@ -151,6 +151,15 @@ def factReadCases : List FactReadCase := [
     primaryAndSecondary [.save ownedFacts, read alice [4, 5], read mallory [4, 5]]
     ["readFacts_authorized: try every type-matching assignment of the givens"]
     [{ share := primaryAndSecondary, user := some firstOwner }],
+  make "given-named-twice"
+    "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`; the proof puts the comment in a third group `c`. The skeletons are equal, but the rule's `b` would take two facts, groups 4 and 8, so Alice, the owner of group 4, is refused the comments of group 8. Taking the first of the two facts admits her. The rule's own specification is admitted (`comments-in-the-shared-group`)."
+    commentsInC [.save twiceFacts, read alice [5, 4, 8], read mallory [5, 4, 8]]
+    ["readFacts_authorized: let a rule given named twice take two facts"]
+    [{ share := commentsInB, user := some secondOwner }],
+  make "comments-in-the-shared-group"
+    "The rule's own specification, with the comment in `b`, group 4: Alice, its owner, reads her comment; Mallory is refused."
+    commentsInB [.save twiceFacts, read alice [5, 4], read mallory [5, 4]] []
+    [{ share := commentsInB, user := some secondOwner }],
   make "dropped-identity"
     "The rule shares a group's documents that are in one of its archives (`e = d`) with the group's owner. Alice's proof drops `e = d`, and would return Mallory's document of group 5 in group 4's archive: its skeleton is not the rule's, so she is refused. jinaga.js drops `e = d` from the skeleton, and admits her (jinaga/jinaga.js#478). The rule's own specification is admitted (`archived-documents`)."
     (archivedDocuments false) [.save ownedFacts, read alice [4]]

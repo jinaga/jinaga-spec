@@ -81,7 +81,9 @@ last checked; check the issue before acting on one.
   input at fact index `k` takes the fact of the read's feed's input at fact
   index `k` (`assignmentOf`), where jinaga.js's `permutationsOf` tries every
   assignment of inputs of the same type and admits the owner of the second
-  group through the swapped one (vector `swapped-givens`). (2) A path
+  group through the swapped one (vector `swapped-givens`); an assignment
+  that would give one rule given two facts, as a given named twice can, is
+  refused (vector `given-named-twice`). (2) A path
   condition with no roles on an unknown the walk already knows (`e = d`) is
   an identity edge, an edge with no role, where jinaga.js's
   `addPathCondition` drops it, so a rule with `e = d` covered the same feed

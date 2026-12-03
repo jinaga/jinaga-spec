@@ -35,7 +35,11 @@ their top-level not-exists conditions' edges are equal as sets, each by
 `compareSets`: the same length, and every item of the first in the second.
 Nested not-exists conditions and inputs are not compared. Equal skeletons fix
 which given of the target feed each given of the rule feed stands for: the
-input at the same fact index (`assignmentOf`).
+input at the same fact index (`assignmentOf`). A given the walk forgets after
+a not-exists condition and meets again is two inputs of one given position;
+if the target's inputs there are two different givens, the rule's given
+would take two facts, and the assignment is refused (vector
+`given-named-twice`).
 
 Where this differs from jinaga.js, on purpose:
 
@@ -45,7 +49,9 @@ Where this differs from jinaga.js, on purpose:
   `(a: Group, b: Group) { d: Document [ d->primary: Group = a
   d->secondary: Group = b ] } => d` shared with `a`'s owner, that admits the
   owner of `b`, through the swapped assignment. Here only the assignment
-  equality fixes is tried (vector `swapped-givens`).
+  equality fixes is tried (vector `swapped-givens`), and refused if one rule
+  given would take two facts (vector `given-named-twice`, which jinaga.js
+  admits too).
 * jinaga.js's `addPathCondition` adds nothing for a condition with no roles on
   an unknown it already knows (jinaga/jinaga.js#478), so `e = d` vanishes, and
   a rule whose feed has it covers the same feed without it, which reads more.
@@ -215,11 +221,13 @@ def skeletonsEqual (rule target : Skeleton) : Bool :=
 /-- The assignment of the target's given facts to the rule's givens that
 skeleton equality fixes: each input of the rule's skeleton, as its given
 position, with the fact `start` binds to the given position of the target's
-input at the same fact index; none if the target has no input there. Where
+input at the same fact index; none if the target has no input there, or if
+one rule given would take two facts (a given the walk forgets after a
+not-exists condition and meets again is two inputs of one position). Where
 jinaga.js's `permutationsOf` tries every assignment of inputs of the same type
 (jinaga/jinaga.js#477). -/
 def assignmentOf (start : List FactId) (rule target : Skeleton) : Option (List (Nat × FactId)) :=
-  rule.inputs.mapM fun r => (target.inputs.find? (·.factIndex == r.factIndex)).bind fun t =>
-    start[t.inputIndex]?.map (r.inputIndex, ·)
+  (rule.inputs.mapM fun r => (target.inputs.find? (·.factIndex == r.factIndex)).bind fun t =>
+    start[t.inputIndex]?.map (r.inputIndex, ·)).filter fun a => a.all fun (i, x) => a.lookup i == some x
 
 end JinagaSpec

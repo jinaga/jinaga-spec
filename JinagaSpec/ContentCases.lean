@@ -285,6 +285,28 @@ def firstOwner : Specification :=
   spec [("a", "Group"), ("b", "Group")] [unknown "u" "Jinaga.User" [path [] "a" [role "owner" "Jinaga.User"]]]
     (fact "u")
 
+/-- `(a: Group, b: Group) { u: Jinaga.User [ u = b->owner: Jinaga.User ] } => u`:
+the owner of the second group. -/
+def secondOwner : Specification :=
+  spec [("a", "Group"), ("b", "Group")] [unknown "u" "Jinaga.User" [path [] "b" [role "owner" "Jinaga.User"]]]
+    (fact "u")
+
+/-- `(a: Group, …) { d: Document [ d->primary: Group = a, !E { x: Flag [ x->document: Document = d,
+x->group: Group = b ] } ] e: Comment [ e->doc: Document = d, e->group: Group = <commentGroup> ] } => e`:
+the comments in a group on documents primary in `a` and not flagged in `b`.
+The walk first meets `b` inside the not-exists condition and forgets it
+there, so a second mention of a group is a second input of the skeleton. -/
+def flaggedComments (given : List (Name × Name)) (commentGroup : Name) : Specification :=
+  spec given [unknown "d" "Document" [path [role "primary" "Group"] "a",
+      notExists [unknown "x" "Flag" [path [role "document" "Document"] "d", path [role "group" "Group"] "b"]]],
+    unknown "e" "Comment" [path [role "doc" "Document"] "d", path [role "group" "Group"] commentGroup]] (fact "e")
+
+/-- The rule's share specification: the comment is in `b`, the group it is shared through. -/
+def commentsInB : Specification := flaggedComments [("a", "Group"), ("b", "Group")] "b"
+/-- The same with a third group `c` for the comment: the skeleton is the rule's,
+but its two inputs at `b`'s position are two different givens. -/
+def commentsInC : Specification := flaggedComments [("a", "Group"), ("b", "Group"), ("c", "Group")] "c"
+
 /-- `(g: Group) { u: Jinaga.User [ u = g->owner: Jinaga.User ] } => u`: the group's owner. -/
 def groupOwner : Specification :=
   spec [("g", "Group")] [unknown "u" "Jinaga.User" [path [] "g" [role "owner" "Jinaga.User"]]] (fact "u")
@@ -394,6 +416,13 @@ def shared : Fact := { id := 15, type := "Document", predecessors := [("primary"
 def archiveA : Fact := { id := 6, type := "Archive", predecessors := [("group", 4)] }
 def report : Fact := { id := 16, type := "Document", predecessors := [("group", 4), ("archive", 6)] }
 def stray : Fact := { id := 17, type := "Document", predecessors := [("group", 5), ("archive", 6)] }
+/-- Group 8, owned by Mallory; a document primary in group 5; a comment on it
+in group 8, Mallory's, and one in group 4, Alice's. -/
+def ownedC : Fact := { id := 8, type := "Group", predecessors := [("owner", mallory)] }
+def primaryInB : Fact := { id := 18, type := "Document", predecessors := [("primary", 5)] }
+def commentInC : Fact := { id := 25, type := "Comment", predecessors := [("doc", 18), ("group", 8)] }
+def commentInA : Fact := { id := 26, type := "Comment", predecessors := [("doc", 18), ("group", 4)] }
+def twiceFacts : List Fact := [ownedA, ownedB, ownedC, primaryInB, commentInC, commentInA]
 /-- The owned groups and their documents, saved as one batch. -/
 def ownedFacts : List Fact := [ownedA, ownedB, shared, archiveA, report, stray]
 
@@ -408,8 +437,10 @@ def planStored : List ContentStep := [save plan, write alice 10 "plan"]
 
 /-- The content keys and writers of the owned groups' documents, with the
 others. -/
-def owned : List (FactId × Hash × Nat) := content ++ [(15, "#shared", 100), (16, "#report", 100), (17, "#stray", 100)]
-def ownedWriters : List (User × FactId) := writers ++ [(alice, 15), (alice, 16), (mallory, 17)]
+def owned : List (FactId × Hash × Nat) :=
+  content ++ [(15, "#shared", 100), (16, "#report", 100), (17, "#stray", 100), (25, "#c", 100), (26, "#a", 100)]
+def ownedWriters : List (User × FactId) :=
+  writers ++ [(alice, 15), (alice, 16), (mallory, 17), (mallory, 25), (alice, 26)]
 
 def make (name description source : String) (steps : List ContentStep) (catches : List String := [])
     (spec : Specification := documentsInGroup) (rules : List Rule := defaultRules) : ContentCase :=
@@ -596,6 +627,18 @@ def contentCases : List ContentCase := [
     [saveAll ownedFacts, write alice 15 "shared", .read alice 15 [4, 5], .read mallory 15 [4, 5]]
     ["SEC-1: try every type-matching assignment of the givens"] primaryAndSecondary
     [{ share := primaryAndSecondary, user := some firstOwner }] with content := owned, writers := ownedWriters },
+  { make "given-named-twice"
+    "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`. The proof is the same with the comment in a third group `c`. The walk meets `b` first inside the not-exists condition and forgets it there, so the rule's skeleton has two inputs for `b` where the proof's has `b` and `c`; the skeletons are equal. The fixed assignment would give the rule's `b` two facts, groups 4 and 8, so the rule does not cover the feed: Alice, the owner of group 4, is refused Mallory's comment in group 8, and so is Mallory. Taking the first of the two facts admits Alice."
+    "RR-3, jinaga-spec#82, jinaga/jinaga.js#477"
+    [saveAll twiceFacts, write mallory 25 "c", .read alice 25 [5, 4, 8], .read mallory 25 [5, 4, 8]]
+    ["SEC-1: let a rule given named twice take two facts"] commentsInC
+    [{ share := commentsInB, user := some secondOwner }] with content := owned, writers := ownedWriters },
+  { make "comments-in-the-shared-group"
+    "The positive control of `given-named-twice`: the rule's own specification, with the comment in `b`, group 4. Alice, its owner, reads her comment; Mallory is refused."
+    "RR-3, jinaga-spec#82, jinaga/jinaga.js#477"
+    [saveAll twiceFacts, write alice 26 "a", .read alice 26 [5, 4], .read mallory 26 [5, 4]]
+    [] commentsInB
+    [{ share := commentsInB, user := some secondOwner }] with content := owned, writers := ownedWriters },
   { make "dropped-identity"
     "The rule shares a group's documents that are in one of its archives, `(g: Group) { d: Document [d->group: Group = g] e: Document [e->archive: Archive->group: Group = g, e = d] } => e`, with the group's owner. Alice's proof drops `e = d`: every document in one of the group's archives, whatever its group, beside each of the group's documents. Its skeleton is not the rule's, so she is refused Mallory's document of group 5 in group 4's archive, and her own too. jinaga.js drops `e = d` from the skeleton, so it admits her (jinaga/jinaga.js#478)."
     "RR-3, jinaga-spec#82, jinaga/jinaga.js#478"
