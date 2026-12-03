@@ -63,7 +63,10 @@ last checked; check the issue before acting on one.
   condition (`Proof.includes`, `Specification.isInput`). The input test is
   on skeleton facts, not labels: a later `x = d`, on an unknown the walk
   already knows, adds nothing to the skeleton, so that label is not an
-  input (`alias-after-a-path`).
+  input (`alias-after-a-path`). The maintainer confirmed this on
+  2026-12-03: only an alias that is a label's first path condition makes
+  it an input; an alias after another path condition does not count. It
+  holds for the fact read (#83) too, which uses the same `isInput`.
   Skeletons are compared by equality only; `skeletonContains` is out of
   scope. A rule is concrete data (`Rule`: a share specification and an
   optional user query), not a function the policy supplies.
