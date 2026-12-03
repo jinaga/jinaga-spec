@@ -3,21 +3,29 @@
 // which of them are givens (inputs), and the edges between them, numbered from
 // 1 across the whole skeleton; a negative existential condition's edges go to
 // a not-exists condition. This is jinaga.js's `skeletonOfSpecification`
-// (src/specification/skeleton.ts), compared as its `skeletonsEqual` and
-// `permutationsOf` compare (src/distribution/distribution-engine.ts).
+// (src/specification/skeleton.ts), compared as its `skeletonsEqual` compares
+// (src/distribution/distribution-engine.ts).
 //
-// Where it differs from jinaga.js, on purpose (JinagaSpec/Skeleton.lean): a
-// path condition whose right-hand label has no fact names fact 0 instead of
-// throwing, and the two sides' types are not checked; a bound proof can reach
-// either, and is refused with 403, since no rule feed jinaga.js builds has such
-// a skeleton (vectors label-before-walk, type-mismatch). Outputs are
-// not recorded, since equality does not read them.
+// Where it differs from jinaga.js, on purpose (JinagaSpec/Skeleton.lean):
+// - equal skeletons fix which given of the target feed each given of the rule
+//   feed stands for, the input at the same fact index (`assignmentOf`), where
+//   jinaga.js's `permutationsOf` tries every assignment of inputs of the same
+//   type (jinaga/jinaga.js#477, vector swapped-givens);
+// - a path condition with no roles on an unknown the walk already knows
+//   (`e = d`) adds an identity edge, with no role (`role: null`), where
+//   jinaga.js adds nothing (jinaga/jinaga.js#478, vector dropped-identity);
+// - a path condition whose right-hand label has no fact names fact 0 instead
+//   of throwing, and the two sides' types are not checked; a bound proof can
+//   reach either, and is refused with 403, since no rule feed jinaga.js builds
+//   has such a skeleton (vectors label-before-walk, type-mismatch).
+// Outputs are not recorded, since equality does not read them.
 
 import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
 
 export interface SkeletonFact { index: number; type: string }
 export interface SkeletonInput { factIndex: number; inputIndex: number }
-export interface SkeletonEdge { index: number; predecessor: number; successor: number; role: string }
+/** An edge; one with no role (`null`) is an identity, `x = d` on an unknown the walk already knows. */
+export interface SkeletonEdge { index: number; predecessor: number; successor: number; role: string | null }
 export interface NotExistsSkeleton { edges: SkeletonEdge[]; notExists: NotExistsSkeleton[] }
 export interface Skeleton {
     facts: SkeletonFact[];
@@ -51,7 +59,7 @@ function fact(w: Walk, type: string): [Walk, number] {
 }
 
 /** Add an edge to the level being walked. */
-const edge = (w: Walk, predecessor: number, successor: number, role: string): Walk =>
+const edge = (w: Walk, predecessor: number, successor: number, role: string | null): Walk =>
     ({ ...w, edgeCount: w.edgeCount + 1, edges: [...w.edges, { index: w.edgeCount + 1, predecessor, successor, role }] });
 
 /**
@@ -59,14 +67,18 @@ const edge = (w: Walk, predecessor: number, successor: number, role: string): Wa
  * there is one, or else to a new fact of type `type`. Walking up, that fact is
  * the predecessor; walking down, the successor.
  */
-function step(w: Walk, i: number, role: string, type: string, up: boolean, target: number | undefined): [Walk, number] {
+function step(w: Walk, i: number, role: string | null, type: string, up: boolean, target: number | undefined): [Walk, number] {
     let j: number;
     if (target !== undefined) j = target;
     else [w, j] = fact(w, type);
     return [up ? edge(w, j, i, role) : edge(w, i, j, role), j];
 }
 
-/** The path condition `unknown->rolesLeft = labelRight->rolesRight`, as jinaga.js's `addPathCondition` walks it. */
+/**
+ * The path condition `unknown->rolesLeft = labelRight->rolesRight`, as jinaga.js's `addPathCondition` walks it.
+ * A condition with no roles on an unknown the walk knows adds an identity edge, where jinaga.js adds
+ * nothing (jinaga/jinaga.js#478).
+ */
 function path(w: Walk, given: Label[], unknown: Label, pc: PathCondition): Walk {
     const n = given.findIndex(l => l.name === pc.labelRight);
     if (n !== -1 && lookup(w.known, pc.labelRight) === undefined) {
@@ -84,7 +96,8 @@ function path(w: Walk, given: Label[], unknown: Label, pc: PathCondition): Walk 
     down.forEach(([r, t], k) => {
         [w, i] = step(w, i, r.name, t, false, pc.rolesRight.length + k === last ? target : undefined);
     });
-    return target !== undefined ? w : { ...w, known: [[unknown.name, i], ...w.known] };
+    if (target === undefined) return { ...w, known: [[unknown.name, i], ...w.known] };
+    return pc.rolesLeft.length === 0 && pc.rolesRight.length === 0 ? edge(w, i, target, null) : w;
 }
 
 /** The matches, in order, as jinaga.js's `addEdges` walks them. */
@@ -117,7 +130,7 @@ export function skeletonOf(s: Specification): Skeleton {
 /**
  * The label's fact is an input of the specification's skeleton: a given, or an
  * alias of one by its first path condition, which names the given's own fact;
- * a later `x = d` adds nothing to the skeleton. A label with no fact counts
+ * a later `x = d` adds no fact, only an identity edge. A label with no fact counts
  * as one too (`Specification.isInput`).
  */
 export function isInput(s: Specification, l: string): boolean {
@@ -140,24 +153,20 @@ export const skeletonsEqual = (rule: Skeleton, target: Skeleton): boolean =>
     compareSets((c: NotExistsSkeleton, d: NotExistsSkeleton) => compareSets(edgesEqual, c.edges, d.edges),
         rule.notExists, target.notExists);
 
-const typeOf = (s: Skeleton, i: number): string | undefined => s.facts.find(f => f.index === i)?.type;
-
 /**
- * jinaga.js's `permutationsOf`: every way to assign each input of the rule's
- * skeleton a distinct input of the target's whose fact has the same type, each
- * as the rule input's given position and the fact `start` binds to the target
- * input's given position.
+ * The assignment of the target's given facts to the rule's givens that skeleton
+ * equality fixes: each input of the rule's skeleton, as its given position,
+ * with the fact `start` binds to the given position of the target's input at
+ * the same fact index; undefined if the target has no input there
+ * (`assignmentOf`). jinaga.js's `permutationsOf` tries every assignment of
+ * inputs of the same type (jinaga/jinaga.js#477).
  */
-export function permutationsOf<F>(start: F[], rule: Skeleton, target: Skeleton): [number, F][][] {
-    const go = (rs: SkeletonInput[], ts: SkeletonInput[]): [number, F][][] => {
-        if (rs.length === 0) return [[]];
-        const [r, ...rest] = rs;
-        return ts.flatMap((t, j) => {
-            if (t.inputIndex >= start.length) return [];
-            const x = start[t.inputIndex];
-            if (typeOf(target, t.factIndex) !== typeOf(rule, r.factIndex)) return [];
-            return go(rest, [...ts.slice(0, j), ...ts.slice(j + 1)]).map(a => [[r.inputIndex, x] as [number, F], ...a]);
-        });
-    };
-    return go(rule.inputs, target.inputs);
+export function assignmentOf<F>(start: F[], rule: Skeleton, target: Skeleton): [number, F][] | undefined {
+    const a: [number, F][] = [];
+    for (const r of rule.inputs) {
+        const t = target.inputs.find(t => t.factIndex === r.factIndex);
+        if (t === undefined || t.inputIndex >= start.length) return undefined;
+        a.push([r.inputIndex, start[t.inputIndex]]);
+    }
+    return a;
 }

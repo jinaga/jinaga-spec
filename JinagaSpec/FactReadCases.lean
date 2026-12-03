@@ -145,7 +145,21 @@ def factReadCases : List FactReadCase := [
   make "feeds-covered-by-different-rules"
     "`(g: Group) { d: Document [d->group: Group = g] } => { doc = d comments = { c: Comment [c->doc: Document = d] } => c }` has two feeds, which two different rules share with Alice. She reads the plan and its comment. No one rule shares both."
     documentsWithComments [save plan, save planComment, read alice [1]]
-    ["readFacts_bound: ask one rule to cover every feed"]
+    ["readFacts_bound: ask one rule to cover every feed"],
+  make "swapped-givens"
+    "`(a: Group, b: Group) { d: Document [d->primary: Group = a, d->secondary: Group = b] } => d`, under a rule with the same share specification shared with the owner of `a`. Alice owns group 4 and Mallory group 5: Alice reads the document primary in 4 and secondary in 5; Mallory is refused. jinaga.js admits her through the swapped assignment (jinaga/jinaga.js#477)."
+    primaryAndSecondary [.save ownedFacts, read alice [4, 5], read mallory [4, 5]]
+    ["readFacts_authorized: try every type-matching assignment of the givens"]
+    [{ share := primaryAndSecondary, user := some firstOwner }],
+  make "dropped-identity"
+    "The rule shares a group's documents that are in one of its archives (`e = d`) with the group's owner. Alice's proof drops `e = d`, and would return Mallory's document of group 5 in group 4's archive: its skeleton is not the rule's, so she is refused. jinaga.js drops `e = d` from the skeleton, and admits her (jinaga/jinaga.js#478). The rule's own specification is admitted (`archived-documents`)."
+    (archivedDocuments false) [.save ownedFacts, read alice [4]]
+    ["readFacts_authorized: drop a zero-role path condition on a known unknown"]
+    [{ share := archivedDocuments, user := some groupOwner }],
+  make "archived-documents"
+    "The rule's own share specification, a group's documents that are in one of its archives, shared with the group's owner: Alice, who owns group 4, reads its document in its archive, and not Mallory's document of group 5 in the same archive. Mallory is refused."
+    archivedDocuments [.save ownedFacts, read alice [4], read mallory [4]] []
+    [{ share := archivedDocuments, user := some groupOwner }]
 ]
 
 end JinagaSpec

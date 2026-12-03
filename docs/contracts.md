@@ -159,8 +159,8 @@ through a negative condition. A given no match uses is allowed
 it after the other two. The content store's read admits a reader only if
 the presented specification has a feed (`Specification.feeds`: `buildFeeds`
 after `withDistinctLabels`), every feed has the skeleton of some rule's feed
-with an assignment under which that rule's user query yields the reader (or
-the rule has none), and some result binds the content fact to a projected
+under whose assignment (`assignmentOf`) that rule's user query yields the
+reader (or the rule has none), and some result binds the content fact to a projected
 label whose skeleton fact is not an input (jinaga-spec#82); a field or a
 hash projected from a label binds that label's fact, as a fact projection
 does (`Projection.labels`; vector `key-through-a-field`); a specification
@@ -196,7 +196,7 @@ these checks, in this order, and the port (`ports/typescript/fact-read.ts`,
 |---|---|---|
 | a user | 401 | |
 | `Proof.bound` | 400 | the given count, `isWellFormedDeep`, `isConnectedDeep`, and the same of each user query (`Proof.bound_iff`); every descendant `WellFormed`, the hypothesis of `projectsOutputs_sound` |
-| `Policy.distributes` | 403 | at least one feed; every feed has the skeleton of some rule's feed (`skeletonsEqual`), different feeds possibly different rules, with an assignment under which that rule's user query yields the reader, or the rule has none (`Policy.Consistent`, `distributes_consistent`, shared with the content read) |
+| `Policy.distributes` | 403 | at least one feed; every feed has the skeleton of some rule's feed (`skeletonsEqual`), different feeds possibly different rules, under whose assignment (`assignmentOf`: each rule feed given takes the fact at the same skeleton fact) that rule's user query yields the reader, or the rule has none (`Policy.Consistent`, `distributes_consistent`, shared with the content read) |
 | `Specification.projectsOutputs` | 403 | every projected label, at every depth, has a skeleton fact that is not an input (`Specification.isInput`), or is reached by a path condition `m->roles = l` from a projected label `m` of the same descendant that is not an input |
 
 Requirements, each a theorem in `Proofs/FactRead.lean`:

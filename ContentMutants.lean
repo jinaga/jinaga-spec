@@ -46,19 +46,40 @@ def Prepared.bound (k : Prepared) (q : Proof) : Bool :=
   | some (_, b) => q.givens.length == q.spec.given.length && b
   | none => q.bound
 
-/-- `Rule.matchesOf`, from the rule's prepared feeds and the feed's skeleton `t`. -/
-def matchesWith (eq : Skeleton → Skeleton → Bool) (rfs : List (Specification × Skeleton)) (f : Proof) (t : Skeleton) :
-    List (Specification × List (Nat × FactId)) :=
-  rfs.flatMap fun (f', s') => if eq s' t then (permutationsOf f.givens s' t).map (f', ·) else []
+/-- jinaga.js's `permutationsOf` (jinaga/jinaga.js#477): every way to assign
+each input of the rule's skeleton a distinct input of the target's whose fact
+has the same type, each as the rule input's given position and the fact
+`start` binds to the target input's given position. The mutant that tries
+them all, where `assignmentOf` tries the one equal skeletons fix. -/
+def permutationsOf (start : List FactId) (rule target : Skeleton) : List (List (Nat × FactId)) :=
+  go rule.inputs target.inputs
+where
+  typeOf (s : Skeleton) (i : Nat) : Option Name := (s.facts.find? (·.index == i)).map (·.type)
+  go : List SkeletonInput → List SkeletonInput → List (List (Nat × FactId))
+    | [], _ => [[]]
+    | r :: rs, ts => ts.zipIdx.flatMap fun (t, j) =>
+      match start[t.inputIndex]? with
+      | some x => if typeOf target t.factIndex == typeOf rule r.factIndex then
+          (go rs (ts.eraseIdx j)).map ((r.inputIndex, x) :: ·) else []
+      | none => []
 
-/-- `Policy.userProofs`. -/
-def Prepared.userProofs (k : Prepared) (p : Proof) : List Proof :=
-  (k.feeds p).flatMap fun (f, t) => k.rules.flatMap fun (R, rfs) =>
-    (matchesWith skeletonsEqual rfs f t).filterMap fun (f', a) => R.userProof f' a
+instance : Inhabited NotExistsSkeleton := ⟨.mk [] []⟩
 
-/-- `Policy.wakes`. -/
-def Prepared.wakes (k : Prepared) (g : Graph) (B : List Fact) (h : Held) : Bool :=
-  h.user.any fun u => h.proof.mayChange g B h.key || (k.userProofs h.proof).any (·.mayChange g B u)
+/-- A not-exists condition's edges, at every depth. -/
+partial def JinagaSpec.NotExistsSkeleton.allEdges : NotExistsSkeleton → List SkeletonEdge
+  | .mk es ns => es ++ ns.flatMap allEdges
+
+/-- A not-exists condition with `f` applied to its edges, at every depth. -/
+partial def JinagaSpec.NotExistsSkeleton.mapEdges (f : SkeletonEdge → Option SkeletonEdge) : NotExistsSkeleton → NotExistsSkeleton
+  | .mk es ns => .mk (es.filterMap f) (ns.map (mapEdges f))
+
+/-- jinaga.js's skeleton (jinaga/jinaga.js#478), from the spec's: no identity
+edges, and every edge numbered as if they had never been added. -/
+def JinagaSpec.Skeleton.withoutIdentities (s : Skeleton) : Skeleton :=
+  let ids := ((s.edges ++ s.notExists.flatMap (·.allEdges)).filter (·.role.isNone)).map (·.index)
+  let f (e : SkeletonEdge) : Option SkeletonEdge :=
+    if e.role.isNone then none else some { e with index := e.index - (ids.filter (· < e.index)).length }
+  { s with edges := s.edges.filterMap f, notExists := s.notExists.map (·.mapEdges f) }
 
 /-- What a mutant of `Policy.distributes` changes. With no field changed,
 `Distribution.distributes` is `Policy.distributes`, which `check-content`
@@ -66,6 +87,8 @@ confirms on every read. -/
 structure Distribution where
   /-- How a rule feed's skeleton is compared with a feed's. -/
   eq : Skeleton → Skeleton → Bool := skeletonsEqual
+  /-- The assignments of a feed's given facts to a rule feed's givens tried. -/
+  assign : List FactId → Skeleton → Skeleton → List (List (Nat × FactId)) := fun s r t => (assignmentOf s r t).toList
   /-- The rule's user query must name the reader. -/
   users : Bool := true
   /-- One rule must cover every feed. -/
@@ -75,10 +98,24 @@ structure Distribution where
   /-- Every feed is asked about, not only the first. -/
   everyFeed : Bool := true
 
+/-- `Rule.matchesOf`, from the rule's prepared feeds and the feed's skeleton `t`. -/
+def Distribution.matches (m : Distribution) (rfs : List (Specification × Skeleton)) (f : Proof) (t : Skeleton) :
+    List (Specification × List (Nat × FactId)) :=
+  rfs.flatMap fun (f', s') => if m.eq s' t then (m.assign f.givens s' t).map (f', ·) else []
+
+/-- `Policy.userProofs`. -/
+def Prepared.userProofs (k : Prepared) (p : Proof) : List Proof :=
+  (k.feeds p).flatMap fun (f, t) => k.rules.flatMap fun (R, rfs) =>
+    (({} : Distribution).matches rfs f t).filterMap fun (f', a) => R.userProof f' a
+
+/-- `Policy.wakes`. -/
+def Prepared.wakes (k : Prepared) (g : Graph) (B : List Fact) (h : Held) : Bool :=
+  h.user.any fun u => h.proof.mayChange g B h.key || (k.userProofs h.proof).any (·.mayChange g B u)
+
 /-- `Rule.covers`, with the comparison and the user query `m` makes. -/
 def Distribution.covers (m : Distribution) (k : Prepared) (R : Rule × List (Specification × Skeleton)) (u : User)
     (f : Proof × Skeleton) (g : Graph) : Bool :=
-  (matchesWith m.eq R.2 f.1 f.2).any fun (f', a) =>
+  (m.matches R.2 f.1 f.2).any fun (f', a) =>
     !m.users || R.1.user.isNone || (R.1.userProof f' a).any fun q => k.bound q && q.confirms g u
 
 def Distribution.distributes (m : Distribution) (k : Prepared) (g : Graph) (u : User) (p : Proof) : Bool :=
@@ -236,6 +273,12 @@ def skeletonContains (rule target : Skeleton) : Bool :=
     compareSets (· == ·) target.edges (rule.edges.filter fun e => kept.contains e.predecessor && kept.contains e.successor) &&
     rule.notExists.all fun c => target.notExists.any fun t => compareSets (· == ·) t.edges c.edges
 
+/-- jinaga.js's `permutationsOf` (jinaga/jinaga.js#477). -/
+def everyAssignment : Distribution := { assign := permutationsOf }
+
+/-- jinaga.js's skeletons, without identity edges (jinaga/jinaga.js#478). -/
+def jinagaSkeletons : Distribution := { eq := fun r t => skeletonsEqual r.withoutIdentities t.withoutIdentities }
+
 /-- Mutants of the distribution rules' check. -/
 def distributionMutants : List (String × Distribution) := [
   ("SEC-1: distribute a proof with no feeds", { vacuous := true }),
@@ -245,7 +288,9 @@ def distributionMutants : List (String × Distribution) := [
   -- filters are levels, with path conditions only (`buildFeeds_feedShape`).
   ("SEC-1: ignore not-exists conditions",
     { eq := fun r t => compareSets (· == ·) r.facts t.facts && compareSets (· == ·) r.edges t.edges }),
-  ("read_admitted: ask one rule to cover every feed", { oneRule := true })
+  ("read_admitted: ask one rule to cover every feed", { oneRule := true }),
+  ("SEC-1: try every type-matching assignment of the givens", everyAssignment),
+  ("SEC-1: drop a zero-role path condition on a known unknown", jinagaSkeletons)
 ]
 
 def mutants : List (String × Mutant) := [
@@ -340,7 +385,11 @@ def factMutants : List (String × FactMutant) := [
     { distributes := ({ oneRule := true } : Distribution).distributes }),
   ("readFacts_authorized: skip the user query", { distributes := ({ users := false } : Distribution).distributes }),
   ("readFacts_authorized: ignore fields and hashes", { outputs := { labels := factLabels } }),
-  ("readFacts_authorized: check the top-level specification only", { outputs := { descendants := fun s => [s] } })
+  ("readFacts_authorized: check the top-level specification only", { outputs := { descendants := fun s => [s] } }),
+  ("readFacts_authorized: try every type-matching assignment of the givens",
+    { distributes := everyAssignment.distributes }),
+  ("readFacts_authorized: drop a zero-role path condition on a known unknown",
+    { distributes := jinagaSkeletons.distributes })
 ]
 
 

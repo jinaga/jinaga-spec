@@ -9,9 +9,10 @@
 // 1. the proof is consistent with the distribution rules: its specification
 //    has at least one feed (`buildFeeds` of it renamed first, `feeds`,
 //    ./content-proof.ts), and every feed has the skeleton (./skeleton.ts) of
-//    some feed of some rule's share specification, and for some assignment of
-//    the feed's given facts to that feed's givens (`permutationsOf`), the
-//    rule's user query yields the reader, or the rule has none. Different
+//    some feed of some rule's share specification, and, with each of that
+//    feed's givens given the fact of the feed's given at the same skeleton
+//    fact (`assignmentOf`), the rule's user query yields the reader, or the
+//    rule has none. Different
 //    feeds may be covered by different rules; no feeds is refused.
 // 2. the proof includes the fact: some result binds it to a projected label
 //    whose skeleton fact is not an input, neither a given nor an alias of one
@@ -33,7 +34,7 @@
 // holds (`Replicator.run_closed`).
 
 import { confirms, confirmsIncludes, feeds, specificationFeeds } from "./content-proof.ts";
-import { permutationsOf, skeletonOf, skeletonsEqual } from "./skeleton.ts";
+import { assignmentOf, skeletonOf, skeletonsEqual } from "./skeleton.ts";
 import { isConnectedDeep, isWellFormed } from "./well-formed.ts";
 import type { Specification } from "./well-formed.ts";
 
@@ -108,14 +109,15 @@ export const bound = (proof: Proof): boolean =>
 
 /**
  * The ways the rule may cover the feed: each feed of its share specification
- * whose skeleton equals the feed's, with each assignment of the feed's given
- * facts to that feed's givens (`Rule.matchesOf`).
+ * whose skeleton equals the feed's, with the assignment of the feed's given
+ * facts to that feed's givens the equal skeletons fix (`Rule.matchesOf`).
  */
 export function matchesOf(rule: Rule, feed: Proof): [any, [number, FactId][]][] {
     const t = skeletonOf(feed.specification);
     return specificationFeeds(rule.share).flatMap(f => {
         const s = skeletonOf(f);
-        return skeletonsEqual(s, t) ? permutationsOf(feed.givens, s, t).map(a => [f, a] as [any, [number, FactId][]]) : [];
+        const a = skeletonsEqual(s, t) ? assignmentOf(feed.givens, s, t) : undefined;
+        return a === undefined ? [] : [[f, a] as [any, [number, FactId][]]];
     });
 }
 

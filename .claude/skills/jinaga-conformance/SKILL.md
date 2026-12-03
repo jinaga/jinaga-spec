@@ -46,6 +46,13 @@ reports each read whose status differs from the vector's. It models
 jinaga-server's handler from its description in jinaga-spec#83, not from its
 code; say so when you report it.
 
+The `skeleton` check reports a feed whose skeletons differ only by the
+spec's identity edges (`e = d` on an unknown already walked, which jinaga.js
+drops: jinaga/jinaga.js#478, a deliberate divergence) as that divergence,
+not as a problem. The spec departs from jinaga.js's `permutationsOf` too
+(jinaga/jinaga.js#477), which the `read` check shows on
+`vectors/fact-read/swapped-givens.json`.
+
 `JINAGA_JS` and `JINAGA_SERVER` default to sibling checkouts. The probe exits 1 when it reports any problem, and a `.jinaga` file must hold one specification and nothing after it. The `sql`
 check runs jinaga-server's SQL builder only. It doesn't run a database, so a
 query that builds may still return wrong rows. Say so when you report it.

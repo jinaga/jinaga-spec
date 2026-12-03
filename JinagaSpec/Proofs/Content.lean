@@ -288,17 +288,17 @@ theorem Replicator.read_ok {P : Policy} {r : Replicator} (h : r.read P user key 
       · split at h <;> simp_all
 
 /-- What a rule that covers a feed says: some feed of its share specification
-has the feed's skeleton, and for some assignment of the feed's facts to that
-feed's givens, the rule shares with everyone, or its user query yields `u`. -/
+has the feed's skeleton, and with the assignment of the feed's facts to that
+feed's givens that the equal skeletons fix (`assignmentOf`), the rule shares
+with everyone, or its user query yields `u`. -/
 theorem Rule.covers_sound {R : Rule} (h : R.covers u f g = true) :
     ∃ f' ∈ R.share.feeds, skeletonsEqual (skeletonOf f') (skeletonOf f.spec) = true ∧
-      ∃ a ∈ permutationsOf f.givens (skeletonOf f') (skeletonOf f.spec),
-        R.user.isNone = true ∨ ∃ q, R.userProof f' a = some q ∧ q.yields g u = true := by
-  simp only [Rule.covers, Rule.matchesOf, List.any_eq_true, List.mem_flatMap] at h
-  obtain ⟨⟨f'', a⟩, ⟨f', hf', hm⟩, hc⟩ := h
+      ∃ a, assignmentOf f.givens (skeletonOf f') (skeletonOf f.spec) = some a ∧
+        (R.user.isNone = true ∨ ∃ q, R.userProof f' a = some q ∧ q.yields g u = true) := by
+  simp only [Rule.covers, Rule.matchesOf, List.any_eq_true, List.mem_filterMap] at h
+  obtain ⟨_, ⟨f', hf', hm⟩, hc⟩ := h
   split at hm
-  · obtain ⟨a, ha, he⟩ := List.mem_map.1 hm
-    cases he
+  · obtain ⟨a, ha, rfl⟩ := Option.map_eq_some_iff.1 hm
     refine ⟨_, hf', ‹_›, a, ha, ?_⟩
     simp only [Bool.or_eq_true, Option.any_eq_true, Bool.and_eq_true] at hc
     exact hc.imp_right fun ⟨q, hq, hb, hc⟩ => ⟨q, hq, confirms_eq_yields ((q.bound_iff.1 hb).2.1) g u ▸ hc⟩
@@ -318,15 +318,16 @@ theorem distributes_shares {P : Policy} (h : P.distributes u p g = true) : P.sha
 
 /-- What SEC-1 says of the rules, for a reader `u` of `p` on `g`: the proof's
 specification has a feed; and for every feed of it, some rule has a feed of
-the same skeleton and, for some assignment of the feed's facts to that feed's
-givens, shares with everyone or has a user query that yields `u`. The
+the same skeleton and, with each of that feed's givens given the fact of the
+feed's given at the same skeleton fact (`assignmentOf`), shares with everyone
+or has a user query that yields `u`. The
 content read (`Policy.ReadAuthorized`) and the fact read
 (`Policy.FactReadAuthorized`, `Proofs/FactRead.lean`) both ask it. -/
 def Policy.Consistent (P : Policy) (g : Graph) (u : User) (p : Proof) : Prop :=
   p.spec.feeds ≠ [] ∧
     ∀ f ∈ p.spec.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.share.feeds, skeletonsEqual (skeletonOf f') (skeletonOf f) = true ∧
-      ∃ a ∈ permutationsOf (p.feedGivens f) (skeletonOf f') (skeletonOf f),
-        R.user.isNone = true ∨ ∃ q, R.userProof f' a = some q ∧ q.yields g u = true
+      ∃ a, assignmentOf (p.feedGivens f) (skeletonOf f') (skeletonOf f) = some a ∧
+        (R.user.isNone = true ∨ ∃ q, R.userProof f' a = some q ∧ q.yields g u = true)
 
 /-- What `Policy.distributes` says: `Policy.Consistent`. -/
 theorem distributes_consistent {P : Policy} (h : P.distributes u p g = true) : P.Consistent g u p := by

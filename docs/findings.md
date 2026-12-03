@@ -2100,9 +2100,10 @@ content read by an authenticated user with a bound proof is admitted iff:
 1. **Consistency.** The proof's specification has at least one feed
    (`Specification.feeds`: `buildFeeds (withDistinctLabels s)`), and every
    feed `f` has a rule `R` and a feed `f'` of `R`'s share specification with
-   `skeletonsEqual (skeletonOf f') (skeletonOf f)`, and an assignment `a ∈
-   permutationsOf` under which `R` has no user query or its user query
-   yields the reader (`Rule.covers`). Different feeds may be covered by
+   `skeletonsEqual (skeletonOf f') (skeletonOf f)`, under whose assignment
+   `assignmentOf` (each given of `f'` takes the fact of `f`'s given at the
+   same skeleton fact) `R` has no user query or its user query yields the
+   reader (`Rule.covers`). Different feeds may be covered by
    different rules; no feeds is refused (`read_feedless`).
 2. **Inclusion.** Some descendant's result binds the key to a projected
    label whose skeleton fact is not an input: not a given, and not an alias
@@ -2110,8 +2111,8 @@ content read by an authenticated user with a bound proof is admitted iff:
 
 `read_authorized` states both, written out as `Policy.ReadAuthorized`: an
 authenticated `u`; at least one feed; every feed with a rule feed of an equal
-skeleton and an assignment under which the rule shares with everyone or its
-user query yields `u`; and a descendant's solution binding a non-input
+skeleton under whose assignment (`assignmentOf`) the rule shares with
+everyone or its user query yields `u`; and a descendant's solution binding a non-input
 projected label to the key. `cached_read_authorized` restates it for the
 cached replicator; `held_authorized` concludes `Policy.admits`, from which it
 follows.
@@ -2120,10 +2121,10 @@ follows.
 is gone: a policy holds concrete rules (`Rule`: a share specification and an
 optional user query), and the replicator computes the match itself.
 `Skeleton.lean` is a line-for-line model of jinaga.js's
-`skeletonOfSpecification`, `skeletonsEqual`, `compareSets` and
-`permutationsOf` (src/specification/skeleton.ts,
-src/distribution/distribution-engine.ts, 6.18.0), and
-`ports/typescript/skeleton.ts` ports it. The conformance probe's new
+`skeletonOfSpecification`, `skeletonsEqual` and `compareSets`
+(src/specification/skeleton.ts, src/distribution/distribution-engine.ts,
+6.18.0), but for the two bugs below, and `ports/typescript/skeleton.ts`
+ports it. The conformance probe's new
 `skeleton` check compares the port with jinaga.js on every feed of every
 content vector's specification and rules' share specifications: all 442
 agree, nested not-exists included. Deliberate differences, documented in
@@ -2206,34 +2207,81 @@ differs from every rule's in a role, and a document with no object whose
 content hash matches one stored, for the user-query, not-exists and SEC-4
 mutants.
 
-**jinaga.js: suspected bugs, recorded and not copied.**
+**jinaga.js: two bugs, fixed in the spec** (2026-12-03, pending
+jinaga/jinaga.js#477 and #478). Both let a reader through whose proof's feed
+does not equal a rule's feed under the maintainer's requirement (every feed
+equal to a rule's feed, and that rule's user query yields the reader). The
+first version of #82 copied both, to match jinaga.js's decisions; SEC-1 was
+proved against the model as it was, so it admitted these readers too. Both
+are confirmed end to end on 6.18.0 with the conformance probe's `read` check
+(`DistributionEngine.canDistributeToAll` over a `MemoryStore`) on the fact
+read vectors `swapped-givens` and `dropped-identity`, which jinaga.js answers
+200 where the spec answers 403; `archived-documents`, the positive control,
+agrees.
 
 - *Every type-matching assignment is tried* (jinaga/jinaga.js#477).
-  `canDistributeTo` runs the user query under every assignment
-  `permutationsOf` gives, which matches inputs by type only, not the one
-  assignment that skeleton equality fixes (the input at the same fact
-  index). Run end to end through `DistributionEngine` on 6.18.0: with a rule
-  `(a: Group, b: Group) { d [d->primary = a, d->secondary = b] } => d`
-  shared with `a`'s owner, the owner of `b` is admitted, through the
-  swapped assignment. `Rule.matchesOf` (`Content.lean`) uses the same
-  `permutationsOf`, so SEC-1 as stated admits that reader too; the spec
-  should take the single assignment instead. Givens reordered by
-  `buildFeeds` (`(a: Group, b: Folder) { d [d->folder = b, d->group = a] }`
-  has the feed `(b, a)`) misalign the first user-query read, which then
-  finds no one; the read is still admitted through a later one, so it shows
-  no wrong answer on its own.
-- *A second zero-role path condition on a known unknown is dropped.* In
-  `addPathCondition`, a condition with no roles on either side whose unknown
-  is already known adds no edge, so `e = d` vanishes from the skeleton: the
-  probe gives `(g: Group) { d: Document [ d->group: Group = g ] e: Document
-  [ e->group: Group = g, e = d ] }` and the same feed without `e = d` equal
-  skeletons. A rule sharing only the diagonal then covers a reader's feed of
-  every pair. `Skeleton.lean` keeps the behaviour, to match jinaga.js's
-  decisions; SEC-1 is stated against it, so the theorem holds of the model
-  as it is. Run end to end on 6.18.0, it leaks: a rule sharing a group's
-  documents that are also in one of its archives covers the query without
-  `e = d`, which returns the archive's documents of other groups
-  (jinaga/jinaga.js#478).
+  `canDistributeToAll` runs the user query under every assignment
+  `permutationsOf` gives, which matches inputs by type only. Equal
+  skeletons already fix the correspondence: the rule input at fact index
+  `k` stands for the target input at fact index `k`. With the rule
+  `(a: Group, b: Group) { d: Document [d->primary: Group = a,
+  d->secondary: Group = b] } => d` shared with `a`'s owner, Alice owning
+  group 4 and Mallory group 5, and one document primary in 4 and secondary
+  in 5, jinaga.js admits Mallory through the swapped assignment. The spec
+  now tries the single assignment `assignmentOf` (`Skeleton.lean`): each
+  rule input, as its given position, with the fact bound to the target's
+  input at the same fact index, and none, so the rule does not cover the
+  feed, if the target has no input there. `Rule.userProof` still matches
+  the rule feed's givens to the share specification's by name. Vectors
+  `swapped-givens` (content and fact read): Alice admitted, Mallory refused.
+  A second effect in jinaga.js: givens reordered by `buildFeeds`
+  (`(a: Group, b: Folder) { d [d->folder = b, d->group = a] }` has the feed
+  `(b, a)`) misalign the first user-query read, which then finds no one; the
+  read is still admitted through a later assignment, so it shows no wrong
+  answer on its own.
+  `permutationsOf` moved to `ContentMutants.lean` as the mutant "try every
+  type-matching assignment of the givens".
+- *A zero-role path condition on a known unknown is dropped*
+  (jinaga/jinaga.js#478). In `addPathCondition`, a condition with no roles
+  on either side whose unknown is already known adds no edge, so `e = d`
+  vanishes: `(g: Group) { d: Document [d->group: Group = g] e: Document
+  [e->archive: Archive->group: Group = g, e = d] } => e` and the same
+  without `e = d` have equal skeletons, and a rule sharing the first with
+  the group's owner covers the second, which returns documents of other
+  groups sitting in the group's archive. The spec's walk now adds an
+  identity edge, an edge with no role (`SkeletonEdge.role : Option Name`,
+  `none`), from `d`'s fact to `e`'s, so the two skeletons differ. An
+  `Option` role, not a reserved role name, so no path condition's own role
+  can forge one. `skeletonsEqual` compares it as any other edge, and so do
+  its consumers, `Rule.shares`, `Policy.reactive` and `denied_final`,
+  unchanged. It adds no fact, so `Specification.isInput` is unchanged: `e`
+  keeps its own fact, and is not an input, as the maintainer decided
+  (vector `alias-after-a-path`, whose rule has the same skeleton as its
+  proof, still admits). Vectors `dropped-identity` (Alice refused the other
+  group's document, and her own) and `archived-documents` (the rule's own
+  specification: Alice admitted, Mallory refused). The mutant "drop a
+  zero-role path condition on a known unknown" compares jinaga.js's
+  skeletons, `Skeleton.withoutIdentities` (`ContentMutants.lean`): no
+  identity edges, every edge renumbered as if they had never been added.
+  The probe's `skeleton` check reports a feed whose skeletons differ only
+  so as this divergence, not a problem; on the content vectors it does so
+  for `alias-after-a-path`, `archived-documents` and `dropped-identity`'s
+  rule.
+
+The theorems kept their shape: `Rule.covers_sound`, `Policy.Consistent`
+(and so `read_authorized`, `readFacts_authorized`, `cached_read_authorized`)
+state `∃ a, assignmentOf … = some a ∧ (…)` in place of `∃ a ∈
+permutationsOf …, …`. Neither change adds a hypothesis: a missing input is a
+refusal, not an assumption. Both mutants are caught by SEC-1 (and SEC-5) on
+`check-content`'s fixture, which gained the two repros (groups 840 and 841
+owned by users 100 and 101, document 842, archive 843 with documents 844 and
+845), and by `readFacts_authorized` on its fact reads; counts in the tables
+below. The TypeScript fact read runner catches both too, from
+`ports/typescript/jinaga-skeleton.ts`, which ports the two jinaga.js
+behaviours for it and for the probe.
+
+**jinaga.js: suspected bugs, recorded and not copied.**
+
 - *An unknown right-hand label throws.* jinaga.js throws "Label ... not
   found"; the model names fact 0. A bound proof can reach it (vector
   `label-before-walk`; jinaga.js's parser rejects the text, but not the
@@ -2373,6 +2421,12 @@ The handlers' mutants, from the same run:
 | check the hash before the constraints | 76, 83 | `write_tooLarge` |
 | store a batch without checking it is fresh | 305, 282 | `Replicator.save_fresh` |
 | store a batch that names a predecessor not stored | 428, 402 | `Replicator.run_closed` |
+| try every type-matching assignment of the givens (jinaga/jinaga.js#477) | 493, 480 | SEC-1, SEC-5 |
+| drop a zero-role path condition on a known unknown (jinaga/jinaga.js#478) | 493, 480 | SEC-1, SEC-5 |
+
+The last two rows are from the run of 2026-12-03 that added them, with the
+fixture's two repros; the fixture's new reads move the other rows by a few
+histories (e.g. skip the user query: 492 on seed 2).
 
 Seed 1 saves 328 batches that are not fresh and 705 that are not closed
 (seed 2: 311 and 676): a batch the replicator refuses drops its new facts,
@@ -2568,9 +2622,12 @@ vector and by `check-content`'s fact reads (histories of 1000 caught on, seeds 1
 | skip the user query | `readFacts_authorized` | `documents-of-a-group` | 663, 651 |
 | ignore fields and hashes | `readFacts_authorized` | `alias-as-a-field-and-a-hash` | 511, 485 |
 | check the top-level specification only | `readFacts_authorized` | `alias-in-a-child` | 495, 470 |
+| try every type-matching assignment of the givens (jinaga/jinaga.js#477) | `readFacts_authorized`, `readFacts_bound` | `swapped-givens` | 521, 515 |
+| drop a zero-role path condition on a known unknown (jinaga/jinaga.js#478) | `readFacts_authorized`, `readFacts_bound`, `readFacts_final` | `dropped-identity` | 493, 480 |
 
-The port (`ports/typescript/fact-read.ts`) passes all 12 vectors, and its
-runner catches six of the mutants.
+The port (`ports/typescript/fact-read.ts`) passes all 16 vectors, and its
+runner catches eight of the mutants (the last two added 2026-12-03, from
+`jinaga-skeleton.ts`).
 
 **Where jinaga.js and jinaga-server diverge.** Confirmed with the
 conformance probe's `read` check, which runs jinaga.js 6.18.0's

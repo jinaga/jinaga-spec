@@ -54,16 +54,16 @@ last checked; check the issue before acting on one.
   (`Specification.feeds`: `buildFeeds` after `withDistinctLabels`), and every
   feed has the skeleton (`Skeleton.lean`, jinaga.js's
   `skeletonOfSpecification`) of some feed of some rule's share specification,
-  and for some assignment of the feed's given facts to that feed's givens
-  (`permutationsOf`), the rule's user query yields the reader, or the rule
-  has none (`Policy.distributes`); different feeds may be covered by
+  and, with each of that feed's givens given the fact of the feed's given at
+  the same skeleton fact (`assignmentOf`), the rule's user query yields the
+  reader, or the rule has none (`Policy.distributes`); different feeds may be covered by
   different rules, and no feeds is refused (`read_feedless`); and (2) some
   result binds the key to a projected label whose skeleton fact is not an
   input: not a given, and not an alias of a given by its first path
   condition (`Proof.includes`, `Specification.isInput`). The input test is
   on skeleton facts, not labels: a later `x = d`, on an unknown the walk
-  already knows, adds nothing to the skeleton, so that label is not an
-  input (`alias-after-a-path`). The maintainer confirmed this on
+  already knows, adds no fact to the skeleton (only an identity edge), so
+  that label is not an input (`alias-after-a-path`). The maintainer confirmed this on
   2026-12-03: only an alias that is a label's first path condition makes
   it an input; an alias after another path condition does not count. It
   holds for the fact read (#83) too, which uses the same `isInput`.
@@ -75,12 +75,27 @@ last checked; check the issue before acting on one.
   (`{doc=d comment=c}` with the key at `d`), which the requirement admits.
   jinaga-server#280 states the rule for production; don't weaken it to "any
   projected label" again.
+- **The skeleton departs from jinaga.js on two bugs** (decided 2026-12-03,
+  pending jinaga/jinaga.js#477 and #478). Both admitted reads the rule above
+  does not. (1) Equal skeletons fix which given is which: the rule feed's
+  input at fact index `k` takes the fact of the read's feed's input at fact
+  index `k` (`assignmentOf`), where jinaga.js's `permutationsOf` tries every
+  assignment of inputs of the same type and admits the owner of the second
+  group through the swapped one (vector `swapped-givens`). (2) A path
+  condition with no roles on an unknown the walk already knows (`e = d`) is
+  an identity edge, an edge with no role, where jinaga.js's
+  `addPathCondition` drops it, so a rule with `e = d` covered the same feed
+  without it (vector `dropped-identity`). It adds no fact, so `isInput` is
+  unchanged (`alias-after-a-path` still admits). A port follows the spec,
+  not jinaga.js, on both; the conformance probe's `skeleton` check reports
+  the second as a known divergence (`docs/findings.md`, "jinaga.js: two
+  bugs, fixed in the spec").
 - **A fact read returns only outputs and their ancestors** (jinaga-spec#83,
   decided 2026-12-03). `POST /read` (`Replicator.readFacts`, `FactRead.lean`)
   returns results to an authenticated user with a bound proof only if the
   proof is consistent with the rules exactly as for content
   (`Policy.distributes`: at least one feed, every feed `skeletonsEqual` to some
-  rule's feed, the user query yields the reader or the rule has none,
+  rule's feed, the user query, under `assignmentOf`, yields the reader or the rule has none,
   different feeds may use different rules), and every fact it returns, as a
   fact, a field or a hash, at any depth of child specification, is bound to a
   projected label whose skeleton fact is not an input, or is an ancestor of

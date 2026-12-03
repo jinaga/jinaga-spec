@@ -231,7 +231,8 @@ def bansOfOwner (banRole : Name) : Specification :=
 
 /-- `(g: Group, d: Document) { x: Document [ x->group: Group = g, x = d ] } => x`:
 the document `d`, if it is in `g`. `x = d` is `x`'s second path condition, on
-a fact the walk already knows, so jinaga.js's skeleton drops it: `x` is a fact
+a fact the walk already knows, so it adds no fact to the skeleton, only an
+identity edge (which jinaga.js drops, jinaga/jinaga.js#478): `x` is a fact
 of its own, not an input. -/
 def aliasAfterPath : Specification :=
   spec [("g", "Group"), ("d", "Document")]
@@ -270,6 +271,33 @@ a group's documents, projected only as a field. -/
 def documentTitles : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]]
     (.composite [.field "title" "d" "title"])
+
+/-- `(a: Group, b: Group) { d: Document [ d->primary: Group = a d->secondary: Group = b ] } => d`:
+the documents whose primary group is `a` and secondary group `b`. Both
+givens are groups, so only the skeleton's fact indices tell them apart. -/
+def primaryAndSecondary : Specification :=
+  spec [("a", "Group"), ("b", "Group")]
+    [unknown "d" "Document" [path [role "primary" "Group"] "a", path [role "secondary" "Group"] "b"]] (fact "d")
+
+/-- `(a: Group, b: Group) { u: Jinaga.User [ u = a->owner: Jinaga.User ] } => u`:
+the owner of the first group. -/
+def firstOwner : Specification :=
+  spec [("a", "Group"), ("b", "Group")] [unknown "u" "Jinaga.User" [path [] "a" [role "owner" "Jinaga.User"]]]
+    (fact "u")
+
+/-- `(g: Group) { u: Jinaga.User [ u = g->owner: Jinaga.User ] } => u`: the group's owner. -/
+def groupOwner : Specification :=
+  spec [("g", "Group")] [unknown "u" "Jinaga.User" [path [] "g" [role "owner" "Jinaga.User"]]] (fact "u")
+
+/-- `(g: Group) { d: Document [ d->group: Group = g ] e: Document [ e->archive: Archive->group: Group = g ] } => e`,
+and, with `identity`, `e = d` in `e`'s match too: a group's documents that
+are in one of its archives. Without `e = d`, every document in one of the
+group's archives, whatever its group. jinaga.js's skeletons of the two are
+equal (jinaga/jinaga.js#478); the spec's are not. -/
+def archivedDocuments (identity : Bool := true) : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+    unknown "e" "Document" ([path [role "archive" "Archive", role "group" "Group"] "g"] ++
+      if identity then [path [] "d"] else [])] (fact "e")
 
 structure ContentCase where
   name : String
@@ -357,6 +385,18 @@ def aliceBannedAgain : Fact := { id := 52, type := "Ban", predecessors := [("use
 /-- Mallory's comment in group B, naming Alice's plan from group A. -/
 def malloryComment : Fact := { id := 22, type := "Comment", predecessors := [("group", 2), ("doc", 10)] }
 
+/-- Group 4, owned by Alice, and group 5, owned by Mallory; a document whose
+primary group is 4 and secondary 5; an archive of group 4; and two documents
+in it, one of group 4 and one of group 5. -/
+def ownedA : Fact := { id := 4, type := "Group", predecessors := [("owner", alice)] }
+def ownedB : Fact := { id := 5, type := "Group", predecessors := [("owner", mallory)] }
+def shared : Fact := { id := 15, type := "Document", predecessors := [("primary", 4), ("secondary", 5)] }
+def archiveA : Fact := { id := 6, type := "Archive", predecessors := [("group", 4)] }
+def report : Fact := { id := 16, type := "Document", predecessors := [("group", 4), ("archive", 6)] }
+def stray : Fact := { id := 17, type := "Document", predecessors := [("group", 5), ("archive", 6)] }
+/-- The owned groups and their documents, saved as one batch. -/
+def ownedFacts : List Fact := [ownedA, ownedB, shared, archiveA, report, stray]
+
 /-- The store every case starts from. -/
 def initialFacts : List Fact := [user alice, user mallory, user eve, groupA, groupB, aliceInA, malloryInB]
 /-- The store every case starts from, saved as one batch. -/
@@ -365,6 +405,11 @@ def write (u : Option User) (key : FactId) (o : Bytes) : ContentStep := .event (
 
 /-- Alice's plan saved and uploaded. -/
 def planStored : List ContentStep := [save plan, write alice 10 "plan"]
+
+/-- The content keys and writers of the owned groups' documents, with the
+others. -/
+def owned : List (FactId × Hash × Nat) := content ++ [(15, "#shared", 100), (16, "#report", 100), (17, "#stray", 100)]
+def ownedWriters : List (User × FactId) := writers ++ [(alice, 15), (alice, 16), (mallory, 17)]
 
 def make (name description source : String) (steps : List ContentStep) (catches : List String := [])
     (spec : Specification := documentsInGroup) (rules : List Rule := defaultRules) : ContentCase :=
@@ -541,10 +586,29 @@ def contentCases : List ContentCase := [
       save aliceUnbanned, .read alice 14 [alice], save aliceBannedAgain, .read alice 14 [alice], .read eve 14 [alice]]
     [] ownDocuments,
   make "alias-after-a-path"
-    "`(g: Group, d: Document) { x: Document [x->group: Group = g, x = d] } => x`, under a rule with the same share specification shared with everyone. `x = d` is `x`'s second path condition, on a fact the walk already knows, and jinaga.js's skeleton drops it, so `x` is a fact of its own and not an input, though every solution binds it to the given `d`. Eve reads the plan, a given of her own proof: the rule's own feed, from the group, delivers every document in it. Only an alias that is a label's first path condition makes it an input."
+    "`(g: Group, d: Document) { x: Document [x->group: Group = g, x = d] } => x`, under a rule with the same share specification shared with everyone. `x = d` is `x`'s second path condition, on a fact the walk already knows, so it adds no fact to the skeleton, only an identity edge, and `x` is a fact of its own and not an input, though every solution binds it to the given `d`. Eve reads the plan, a given of her own proof: the rule's own feed, from the group, delivers every document in it. Only an alias that is a label's first path condition makes it an input."
     "RR-4, jinaga-spec#82"
     (planStored ++ [.read eve 10 [1, 10]])
     [] aliasAfterPath [{ share := aliasAfterPath, user := none }],
+  { make "swapped-givens"
+    "`(a: Group, b: Group) { d: Document [d->primary: Group = a, d->secondary: Group = b] } => d`, under a rule with the same share specification shared with the owner of `a`. Alice owns group 4 and Mallory group 5; the document is primary in 4 and secondary in 5. Equal skeletons fix which given is which: the rule's `a` is the proof's `a`, so Alice reads the document and Mallory is refused. jinaga.js tries every assignment of givens of the same type, and admits Mallory through the swapped one (jinaga/jinaga.js#477)."
+    "RR-3, jinaga-spec#82, jinaga/jinaga.js#477"
+    [saveAll ownedFacts, write alice 15 "shared", .read alice 15 [4, 5], .read mallory 15 [4, 5]]
+    ["SEC-1: try every type-matching assignment of the givens"] primaryAndSecondary
+    [{ share := primaryAndSecondary, user := some firstOwner }] with content := owned, writers := ownedWriters },
+  { make "dropped-identity"
+    "The rule shares a group's documents that are in one of its archives, `(g: Group) { d: Document [d->group: Group = g] e: Document [e->archive: Archive->group: Group = g, e = d] } => e`, with the group's owner. Alice's proof drops `e = d`: every document in one of the group's archives, whatever its group, beside each of the group's documents. Its skeleton is not the rule's, so she is refused Mallory's document of group 5 in group 4's archive, and her own too. jinaga.js drops `e = d` from the skeleton, so it admits her (jinaga/jinaga.js#478)."
+    "RR-3, jinaga-spec#82, jinaga/jinaga.js#478"
+    [saveAll ownedFacts, write alice 16 "report", write mallory 17 "stray", .read alice 17 [4], .read alice 16 [4]]
+    ["SEC-1: drop a zero-role path condition on a known unknown"] (archivedDocuments false)
+    [{ share := archivedDocuments, user := some groupOwner }] with content := owned, writers := ownedWriters },
+  { make "archived-documents"
+    "The rule's own share specification, `(g: Group) { d: Document [d->group: Group = g] e: Document [e->archive: Archive->group: Group = g, e = d] } => e`, under that rule, shared with the group's owner: Alice, who owns group 4, reads its document in its archive; Mallory is refused it. The proof does not include Mallory's document of group 5 in the same archive: 403 for Alice too."
+    "RR-3, RR-4, jinaga-spec#82"
+    [saveAll ownedFacts, write alice 16 "report", write mallory 17 "stray", .read alice 16 [4], .read mallory 16 [4],
+      .read alice 17 [4]]
+    [] archivedDocuments
+    [{ share := archivedDocuments, user := some groupOwner }] with content := owned, writers := ownedWriters },
   make "type-mismatch"
     "`(p1: Company) { u1: Office [u1->company: Company = p1, !E { u2: Ban [u2->office: Office = p1->company: Company] }] } => u1` is bound, but its not-exists condition compares an `Office` with a `Company`. jinaga.js's skeleton throws on it; the spec's skeleton has the edge, and no rule feed that jinaga.js builds has such a skeleton: 403."
     "RR-3, jinaga-spec#82"
