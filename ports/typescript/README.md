@@ -93,7 +93,10 @@ solution, with a port of the naive evaluator. The harness checks
 `confirmsIncludes` against each bound read's `includes`. The distribution
 rules are the vector's `rules`, each a share specification and a user query
 (`Rule`); a rule covers a feed when a feed of its share specification has an
-equal skeleton and, for some `permutationsOf` assignment, the rule has no
+equal skeleton and, under the assignment the equal skeletons fix
+(`assignmentOf`, not jinaga.js's `permutationsOf`, jinaga/jinaga.js#477;
+an `e = d` on a known unknown is an identity edge, jinaga/jinaga.js#478),
+the rule has no
 user query or its user query, bound, yields the reader by `confirms`
 (`matchesOf`, `userProof`, `covers`); the store asks that the specification
 has a feed and that every feed is covered by some rule (`distributes`). A

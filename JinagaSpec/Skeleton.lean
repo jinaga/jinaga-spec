@@ -8,8 +8,8 @@ typed and numbered, which of them are givens, and the edges between them.
 The distribution rules match a feed by its skeleton
 (jinaga/jinaga-spec#82): a feed is covered by a rule feed whose skeleton is
 equal to it. This is jinaga.js's `skeletonOfSpecification`
-(`src/specification/skeleton.ts`), compared as `skeletonsEqual` and
-`permutationsOf` compare (`src/distribution/distribution-engine.ts`):
+(`src/specification/skeleton.ts`), compared as `skeletonsEqual` compares
+(`src/distribution/distribution-engine.ts`), but for two bugs, below:
 
 * The walk visits each match's conditions in order. The right-hand label of a
   path condition that is a given, and not yet a fact of the skeleton, becomes
@@ -17,9 +17,10 @@ equal to it. This is jinaga.js's `skeletonOfSpecification`
 * A path condition walks up from its right-hand label's fact, one new fact
   and edge per role, then down to the unknown, one new fact and edge per role
   of its left-hand side. If the unknown already has a fact, the condition's
-  last edge goes to that fact instead of a new one. Otherwise the unknown's
-  fact is where the walk ends: an alias (`x = d`) walks no role, adds no fact
-  and no edge, and names the fact of `d`.
+  last edge goes to that fact instead of a new one, and a condition with no
+  roles (`x = d`) adds an identity edge, with no role, from `d`'s fact to it.
+  Otherwise the unknown's fact is where the walk ends: an alias (`x = d`)
+  walks no role, adds no fact and no edge, and names the fact of `d`.
 * Facts are numbered from 1 in the order the walk adds them, and edges from 1
   across the whole skeleton, nested conditions included.
 * A positive existential condition's edges are the level's own; a negative
@@ -32,12 +33,31 @@ equal to it. This is jinaga.js's `skeletonOfSpecification`
 Two skeletons are equal (`skeletonsEqual`) when their facts, their edges and
 their top-level not-exists conditions' edges are equal as sets, each by
 `compareSets`: the same length, and every item of the first in the second.
-Nested not-exists conditions and inputs are not compared. Inputs are matched
-instead by `permutationsOf`, which assigns each of the rule feed's inputs a
-distinct input of the target feed of the same fact type.
+Nested not-exists conditions and inputs are not compared. Equal skeletons fix
+which given of the target feed each given of the rule feed stands for: the
+input at the same fact index (`assignmentOf`). A given the walk forgets after
+a not-exists condition and meets again is two inputs of one given position;
+if the target's inputs there are two different givens, the rule's given
+would take two facts, and the assignment is refused (vector
+`given-named-twice`).
 
 Where this differs from jinaga.js, on purpose:
 
+* jinaga.js's `permutationsOf` tries every assignment of the target's inputs
+  to the rule's inputs of the same fact type, and admits the reader if the
+  user query yields them under any (jinaga/jinaga.js#477). With a rule
+  `(a: Group, b: Group) { d: Document [ d->primary: Group = a
+  d->secondary: Group = b ] } => d` shared with `a`'s owner, that admits the
+  owner of `b`, through the swapped assignment. Here only the assignment
+  equality fixes is tried (vector `swapped-givens`), and refused if one rule
+  given would take two facts (vector `given-named-twice`, which jinaga.js
+  admits too).
+* jinaga.js's `addPathCondition` adds nothing for a condition with no roles on
+  an unknown it already knows (jinaga/jinaga.js#478), so `e = d` vanishes, and
+  a rule whose feed has it covers the same feed without it, which reads more.
+  Here it is an identity edge (vector `dropped-identity`). It is still not an
+  alias: the unknown keeps its own fact, and is not an input
+  (`Specification.isInput`, vector `alias-after-a-path`).
 * jinaga.js throws on a path condition whose right-hand label has no fact
   (an unknown with no path condition of its own), or whose two sides end in
   different types. Here the first names fact 0, which no skeleton has, and
@@ -70,12 +90,14 @@ structure SkeletonInput where
 deriving DecidableEq, Repr
 
 /-- An edge, from a successor to a predecessor by a role, the facts by index;
-edges are numbered from 1 across the whole skeleton. -/
+edges are numbered from 1 across the whole skeleton. An edge with no role is
+an identity: the path condition `x = d` on an unknown the walk already knows,
+from `d`'s fact to `x`'s. -/
 structure SkeletonEdge where
   index : Nat
   predecessor : Nat
   successor : Nat
-  role : Name
+  role : Option Name
 deriving DecidableEq, Repr
 
 /-- A negative existential condition: its edges, and its own negative
@@ -111,13 +133,14 @@ def fact (w : SkeletonWalk) (type : Name) : SkeletonWalk × Nat :=
   ({ w with facts := w.facts ++ [⟨i, type⟩] }, i)
 
 /-- Add an edge to the level being walked. -/
-def edge (w : SkeletonWalk) (predecessor successor : Nat) (role : Name) : SkeletonWalk :=
+def edge (w : SkeletonWalk) (predecessor successor : Nat) (role : Option Name) : SkeletonWalk :=
   { w with edgeCount := w.edgeCount + 1, edges := w.edges ++ [⟨w.edgeCount + 1, predecessor, successor, role⟩] }
 
 /-- One role of a path condition, from the fact `i`: to the fact `target`,
 if there is one, or else to a new fact of type `type`. Walking up (`up`), that
 fact is the predecessor; walking down, the successor. -/
-def step (w : SkeletonWalk) (i : Nat) (role type : Name) (up : Bool) (target : Option Nat) : SkeletonWalk × Nat :=
+def step (w : SkeletonWalk) (i : Nat) (role : Option Name) (type : Name) (up : Bool) (target : Option Nat) :
+    SkeletonWalk × Nat :=
   let (w, j) := match target with
     | some k => (w, k)
     | none => w.fact type
@@ -125,7 +148,9 @@ def step (w : SkeletonWalk) (i : Nat) (role type : Name) (up : Bool) (target : O
 
 /-- The path condition `unknown->rolesLeft = labelRight->rolesRight`, as
 jinaga.js's `addPathCondition` walks it. The condition's last role ends at the
-unknown's fact if it has one already. -/
+unknown's fact if it has one already. A condition with no roles on an unknown
+the walk knows adds an identity edge, where jinaga.js adds nothing
+(jinaga/jinaga.js#478). -/
 def path (w : SkeletonWalk) (given : List Label) (unknown : Label) (pc : PathCondition) : SkeletonWalk :=
   let w : SkeletonWalk := match given.zipIdx.find? (·.1.name == pc.labelRight), w.known.lookup pc.labelRight with
     | some (l, n), none =>
@@ -135,12 +160,12 @@ def path (w : SkeletonWalk) (given : List Label) (unknown : Label) (pc : PathCon
   let target := w.known.lookup unknown.name
   let last := pc.rolesLeft.length + pc.rolesRight.length - 1
   let (w, i) := pc.rolesRight.zipIdx.foldl (fun ((w, i) : SkeletonWalk × Nat) (r, n) =>
-    w.step i r.name r.predecessorType true (if n == last then target else none)) (w, (w.known.lookup pc.labelRight).getD 0)
+    w.step i (some r.name) r.predecessorType true (if n == last then target else none)) (w, (w.known.lookup pc.labelRight).getD 0)
   let down := (pc.rolesLeft.zip (unknown.type :: pc.rolesLeft.map (·.predecessorType))).reverse
   let (w, i) := down.zipIdx.foldl (fun ((w, i) : SkeletonWalk × Nat) (((r, t), n) : (Role × Name) × Nat) =>
-    w.step i r.name t false (if pc.rolesRight.length + n == last then target else none)) (w, i)
+    w.step i (some r.name) t false (if pc.rolesRight.length + n == last then target else none)) (w, i)
   match target with
-  | some _ => w
+  | some k => if pc.rolesLeft.isEmpty && pc.rolesRight.isEmpty then w.edge i k none else w
   | none => { w with known := (unknown.name, i) :: w.known }
 
 mutual
@@ -174,9 +199,9 @@ def skeletonOf (s : Specification) : Skeleton :=
 /-- The label's fact is an input of the specification's skeleton: a given, or
 an alias of one whose first path condition is `x = d`, which names the
 given's own fact. A later `x = d`, on an unknown the walk already knows,
-adds nothing to the skeleton, so the label keeps a fact of its own and is not
-an input (vector `alias-after-a-path`). A label with no
-fact, a given no path condition names, counts as one too. -/
+adds no fact, only an identity edge, so the label keeps a fact of its own and
+is not an input (vector `alias-after-a-path`). A label with no fact, a given
+no path condition names, counts as one too. -/
 def Specification.isInput (s : Specification) (l : Name) : Bool :=
   match s.walk.known.lookup l with
   | some i => s.walk.inputs.any (·.factIndex == i)
@@ -193,22 +218,16 @@ def skeletonsEqual (rule target : Skeleton) : Bool :=
   compareSets (· == ·) rule.facts target.facts && compareSets (· == ·) rule.edges target.edges &&
     compareSets (fun c d => compareSets (· == ·) c.edges d.edges) rule.notExists target.notExists
 
-/-- The type of the fact with index `i`. -/
-def Skeleton.typeOf (s : Skeleton) (i : Nat) : Option Name := (s.facts.find? (·.index == i)).map (·.type)
-
-/-- jinaga.js's `permutationsOf`: every way to assign each input of the rule's
-skeleton a distinct input of the target's whose fact has the same type, each
-as the rule input's given position and the fact `start` binds to the target
-input's given position. -/
-def permutationsOf (start : List FactId) (rule target : Skeleton) : List (List (Nat × FactId)) :=
-  go rule.inputs target.inputs
-where
-  go : List SkeletonInput → List SkeletonInput → List (List (Nat × FactId))
-    | [], _ => [[]]
-    | r :: rs, ts => ts.zipIdx.flatMap fun (t, j) =>
-      match start[t.inputIndex]? with
-      | some x => if target.typeOf t.factIndex == rule.typeOf r.factIndex then
-          (go rs (ts.eraseIdx j)).map ((r.inputIndex, x) :: ·) else []
-      | none => []
+/-- The assignment of the target's given facts to the rule's givens that
+skeleton equality fixes: each input of the rule's skeleton, as its given
+position, with the fact `start` binds to the given position of the target's
+input at the same fact index; none if the target has no input there, or if
+one rule given would take two facts (a given the walk forgets after a
+not-exists condition and meets again is two inputs of one position). Where
+jinaga.js's `permutationsOf` tries every assignment of inputs of the same type
+(jinaga/jinaga.js#477). -/
+def assignmentOf (start : List FactId) (rule target : Skeleton) : Option (List (Nat × FactId)) :=
+  (rule.inputs.mapM fun r => (target.inputs.find? (·.factIndex == r.factIndex)).bind fun t =>
+    start[t.inputIndex]?.map (r.inputIndex, ·)).filter fun a => a.all fun (i, x) => a.lookup i == some x
 
 end JinagaSpec

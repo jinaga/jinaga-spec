@@ -426,10 +426,14 @@ hash function:
   each run with the facts the read's givens bind to the givens it uses
   (`Proof.feeds`). A rule covers a feed for a user when some feed of its
   share specification, renamed first, has the feed's skeleton
-  (`skeletonsEqual` of jinaga.js's `skeletonOfSpecification`, equality only),
-  and for some assignment of the feed's given facts to that feed's givens
-  (`permutationsOf`), the rule has no user query, or its user query, run with
-  the facts assigned to the share specification's givens (matched by name),
+  (`skeletonsEqual` of jinaga.js's `skeletonOfSpecification`, equality only,
+  with one fix: a path condition `e = d` on an unknown already walked is an
+  identity edge with no role, which jinaga.js drops, jinaga/jinaga.js#478),
+  and, with each of that feed's givens given the fact of the feed's given at
+  the same skeleton fact (`assignmentOf`; jinaga.js tries every assignment of
+  the same types, jinaga/jinaga.js#477), the rule has no user query, or its
+  user query, run with the facts assigned to the share specification's
+  givens (matched by name),
   is bound and has a result naming the user (`Rule.covers`). A user may read
   when the specification has a feed and every feed is covered for them by
   some rule, not necessarily the same one (`Policy.distributes`); a
@@ -445,7 +449,8 @@ projected label whose skeleton fact is not an input, so neither a given nor
 an alias (`x = d`, its first path condition) of one. A read of such a fact
 is 403 even for a reader the rules cover (`content-fact-as-given`,
 `alias-of-a-given`, `given-and-unknown-projected`). A later `x = d`, on an
-unknown the walk already knows, adds nothing to the skeleton, so that label
+unknown the walk already knows, adds no fact to the skeleton, only an
+identity edge (which jinaga.js drops, jinaga/jinaga.js#478), so that label
 is not an input (`alias-after-a-path`). An earlier unknown of a feed is not an input,
 so its fact is included (`key-at-an-earlier-unknown`), as is a label
 projected only as a field (`key-through-a-field`), and a predecessor
@@ -456,7 +461,13 @@ refused whatever it projects (`alias-without-feeds`,
 `rules-asked-of-every-feed`, `commented-documents` (a positive existential
 condition joins its feed) and `comment-names-another-groups-document` (a
 feed whose skeleton no rule shares, though its result names the fact) pin the
-consistency half. `type-mismatch` and `label-before-walk` are bound proofs
+consistency half, with `swapped-givens` (the rule feed's givens take the
+facts at the same skeleton facts, not any assignment of the same types,
+jinaga/jinaga.js#477), `given-named-twice` (a rule given that would take
+two facts, where a given is named twice, refuses the assignment) with its
+positive control `comments-in-the-shared-group`, `dropped-identity` (a feed without the rule's `e = d`
+is not the rule's feed, jinaga/jinaga.js#478) and `archived-documents` (the
+rule's own specification, admitted). `type-mismatch` and `label-before-walk` are bound proofs
 whose skeletons jinaga.js refuses to build; they are refused with 403.
 
 A save is a batch: `save` holds its facts, `fresh` says whether the batch

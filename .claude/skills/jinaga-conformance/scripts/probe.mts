@@ -15,7 +15,11 @@
 //   skeleton      jinaga.js skeletonOfSpecification against the port's skeletonOf
 //                 (ports/typescript/skeleton.ts), on each feed of the port's feeds
 //                 (content-proof.ts) of the specification and of a content vector's
-//                 rules' share specifications; SHOW=1 prints each feed and its skeleton
+//                 rules' share specifications; SHOW=1 prints each feed and its skeleton.
+//                 A feed whose skeletons differ only by the spec's identity edges
+//                 (`e = d` on a known unknown, which jinaga.js drops:
+//                 jinaga/jinaga.js#478, a deliberate divergence) is reported as
+//                 that divergence, not as a problem
 //   read          a fact read vector's steps (vectors/fact-read/), answered as
 //                 jinaga-server's POST /read answers them (jinaga/jinaga-server#321):
 //                 jinaga.js's DistributionEngine.canDistributeToAll on buildFeeds,
@@ -74,9 +78,10 @@ if (check === "sql") {
   serverJinaga = await import(pathToFileURL(join(serverDir, "node_modules/jinaga/dist/index.js")).href);
 }
 
-let port: any, portFeeds: any;
+let port: any, portFeeds: any, withoutIdentities: any;
 if (check === "skeleton") {
   port = await import(pathToFileURL(join(root, "ports/typescript/skeleton.ts")).href);
+  ({ withoutIdentities } = await import(pathToFileURL(join(root, "ports/typescript/jinaga-skeleton.ts")).href));
   ({ specificationFeeds: portFeeds } = await import(pathToFileURL(join(root, "ports/typescript/content-proof.ts")).href));
 }
 // jinaga.js's skeleton in the port's shape, outputs dropped (equality does not read them).
@@ -144,7 +149,10 @@ for (const { name, spec, text, feeds, rules, steps } of items) {
           const theirs = JSON.stringify(skeletonOf(js.skeletonOfSpecification(f)));
           const ours = JSON.stringify(port.skeletonOf(f));
           if (process.env.SHOW) console.log(`${what}:\n${describe(f)}\n${theirs}`);
-          if (theirs !== ours) report(name, `${what}: skeletons differ on\n${describe(f)}\njinaga.js ${theirs}\nport      ${ours}`);
+          if (theirs === ours) continue;
+          if (theirs === JSON.stringify(withoutIdentities(port.skeletonOf(f))))
+            console.log(`${name}: ${what}: differs only by identity edges (jinaga/jinaga.js#478) on\n${describe(f)}`);
+          else report(name, `${what}: skeletons differ on\n${describe(f)}\njinaga.js ${theirs}\nport      ${ours}`);
         }
         console.log(`${name}: ${n} feed skeletons compared`);
         break;

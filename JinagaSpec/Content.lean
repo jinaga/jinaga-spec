@@ -40,9 +40,10 @@ A reader may have a fact's content when:
 1. **The proof is consistent with the distribution rules.** Its
    specification has at least one feed (`Specification.feeds`: `buildFeeds`
    after `withDistinctLabels`), and every feed has the skeleton
-   (`Skeleton.lean`) of some feed of some rule's share specification, and for
-   some assignment of the feed's given facts to that feed's givens, the rule's
-   user query yields the reader, or the rule has none (`Policy.distributes`).
+   (`Skeleton.lean`) of some feed of some rule's share specification, and,
+   with each of that feed's givens given the fact of the feed's given at the
+   same skeleton fact (`assignmentOf`), the rule's user query yields the
+   reader, or the rule has none (`Policy.distributes`).
    Different feeds may be covered by different rules. A specification with no
    feeds is refused: there is no vacuous success.
 2. **The proof includes the fact.** Some result of the specification, at any
@@ -211,13 +212,15 @@ def Proof.confirmsIncludes (p : Proof) (g : Graph) (key : FactId) : Bool :=
 /-! ## The distribution rules -/
 
 /-- The ways the rule `R` may cover the feed `f`: each feed `f'` of its share
-specification whose skeleton equals `f`'s (`skeletonsEqual`), with each
-assignment of `f`'s given facts to `f'`'s givens (`permutationsOf`). -/
+specification whose skeleton equals `f`'s (`skeletonsEqual`), with the
+assignment of `f`'s given facts to `f'`'s givens that the equal skeletons fix
+(`assignmentOf`): each given of `f'` takes the fact of `f`'s given at the same
+fact index. -/
 def Rule.matchesOf (R : Rule) (f : Proof) : List (Specification × List (Nat × FactId)) :=
-  R.share.feeds.flatMap fun f' =>
+  R.share.feeds.filterMap fun f' =>
     if skeletonsEqual (skeletonOf f') (skeletonOf f.spec) then
-      (permutationsOf f.givens (skeletonOf f') (skeletonOf f.spec)).map (f', ·)
-    else []
+      (assignmentOf f.givens (skeletonOf f') (skeletonOf f.spec)).map (f', ·)
+    else none
 
 /-- The rule's user query, run with the facts the assignment `a` gives the
 feed `f'`'s givens, as the share specification's givens of the same names; none
@@ -227,8 +230,9 @@ def Rule.userProof (R : Rule) (f' : Specification) (a : List (Nat × FactId)) : 
     fun givens => { spec := q, givens }
 
 /-- The rule `R` covers the feed `f` for `u` on `g`: some feed of its share
-specification has `f`'s skeleton, and, for some assignment of `f`'s facts to
-its givens, the rule shares with everyone, or its user query yields `u`. The
+specification has `f`'s skeleton, and, with the assignment of `f`'s facts to
+its givens that the equal skeletons fix (`assignmentOf`), the rule shares
+with everyone, or its user query yields `u`. The
 replicator checks that with `Proof.confirms` on a bound user query (it is
 `Proof.yields` there, `confirms_eq_yields`); one that is not bound counts for
 nothing. -/
