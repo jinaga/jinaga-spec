@@ -96,7 +96,13 @@ last checked; check the issue before acting on one.
   `projectsOutputs` refuses: `readFacts_final`); every other answer depends on the store only through
   the user queries and the results (`readFacts_bound`). A banned reader is
   admitted with an empty result. `field` and `hash` components are modelled
-  for this: a row holds the fact the value is read from.
+  for this: a row holds the fact the value is read from. The maintainer
+  confirmed on 2026-12-03 that (1) a content read whose key is bound only
+  through a projected field is admitted, as through a fact projection
+  (`content/key-through-a-field`), and (2) the exact inverses keep rows as
+  fact identities, fields included (`projectsUnknowns`, `Exact.lean`); a
+  port keying rows by value must count only fact and hash components
+  (`docs/findings.md`, "Rows are fact identities").
 - **Reactive is derived, not chosen** (jinaga-spec#65, decided 2026-11-30;
   restated for rules by jinaga-spec#82, 2026-12-03). `Policy.reactive`
   (`Content.lean`) is `!distributes`, the proof has a feed, and every feed
