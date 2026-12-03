@@ -53,6 +53,8 @@ mutual
   /-- A child specification prints as its matches, then its projection. -/
   partial def describeComponent (depth : Nat) : Component → String
     | .fact _ label => label
+    | .field _ label f => s!"{label}.{f}"
+    | .hash _ label => s!"#{label}"
     | .specification _ ms p =>
       let projection := match p with
         | .composite [] => ""

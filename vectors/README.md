@@ -45,6 +45,12 @@ The JSON shapes are those of `Specification` in `jinaga.js`
 (`src/specification/specification.ts`). Here givens carry `conditions: []`: the
 split does not take conditions on givens yet. Inverse vectors may carry them
 (below).
+A projection's components are `fact`, `specification`, `field`
+(`{"type":"field","name","label","field"}`) and `hash`
+(`{"type":"hash","name","label"}`); the model reads a field or a hash as the
+label it names (`Projection.labels`), as jinaga.js's inverses and feeds do
+(`projected-hash-reaches-the-tail`, `field-and-hash-name-an-undefined-label`,
+`field-and-hash-renamed`). `time` is not modelled.
 
 ## `well-formed/<name>.json`
 
@@ -564,3 +570,55 @@ A vector has `bytes` or `ramp`, never both: `"ramp": n` is the object of `n`
 bytes whose byte `i` is `i mod 256`, for an object too large to inline.
 `ports/typescript/run-content-hash-vectors.ts` (`npm run content-hash`) runs
 them.
+
+## `fact-read/<name>.json`
+
+The fact read (`POST /read`, `JinagaSpec/FactRead.lean`,
+jinaga-spec#83): a history of saves and reads, with every read's response from
+`Replicator.readFacts`. Generated from `JinagaSpec/FactReadCases.lean`; each
+case names the mutants of `ContentMutants.lean` (`factMutants`) it catches,
+and `lake exe vectors` refuses a set of cases that leaves one uncaught.
+
+```jsonc
+{
+  "name": "documents-of-a-group",
+  "description": "...",
+  "source": "jinaga-spec#83",
+  "specification": { ... }, "text": "...",   // the specification every read runs
+  "rules": [ { "share": { ... }, "shareText": "...", "user": { ... }, "userText": "..." } ],
+  "steps": [
+    { "save": [ { "id": 10, "type": "Document", "predecessors": [ { "role": "group", "id": 1 } ] } ] },
+    { "read": { "user": 100, "givens": [1] },          // user null: no token
+      "expected": { "status": 200, "code": "ok",
+                    "results": [ { "row": [10], "children": [] } ] } },
+    { "read": { "user": 102, "givens": [1] },
+      "expected": { "status": 403, "code": "forbidden" } }
+  ]
+}
+```
+
+`rules` are the content vectors' (`content/`, above), and a read is admitted
+by them exactly as a content read is (`Policy.distributes`): at least one
+feed, and every feed covered by some rule, skeletons compared by equality.
+It is also refused (403) unless every label the projection names, at every
+depth, as a fact, a field or a hash, has a skeleton fact that is not an input,
+or is reached by a path condition `m->roles = l` from a projected label `m` of
+the same descendant that is not one (`Specification.projectsOutputs`). 401 is
+no user, 400 a proof that is not bound. An admitted read returns
+`readsOf`: one entry per result, `row` the fact ids of the projection's labels
+(`Projection.labels`; a field or a hash holds the id of the fact it is read
+from), in the order they are declared, and `children` one list of results per
+child specification. Compare results as sets, at every depth.
+
+The cases: a member reads (and a non-member is refused) `documents-of-a-group`,
+`document-and-its-group` and `document-and-its-parent`; `ban-and-unban` is
+admitted, admitted with no rows under a `Ban`, admitted after the `Unban`, and
+Eve refused; `the-document`, `alias-without-feeds` and
+`predecessor-without-feeds` have no feeds and are refused for everyone;
+`alias-of-a-given`, `alias-as-a-field-and-a-hash` and `alias-in-a-child`
+project an input that no output reaches; `sub-feed-not-covered` has a feed
+only a larger rule feed contains; `feeds-covered-by-different-rules` is
+admitted through two rules.
+
+`ports/typescript/run-fact-read-vectors.ts` (`npm run fact-read`) runs them;
+the conformance skill's probe (`read`) answers them as jinaga-server#321 does.

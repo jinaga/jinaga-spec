@@ -2475,6 +2475,104 @@ its size, or entries that expire, only drops more, so `cached_read` covers it.
 Whether 10 seconds suits mobile clients is out of scope: the deadline is a
 parameter of each hold.
 
+### A fact read returns only outputs and their ancestors (jinaga-spec#83)
+
+`POST /read` returns every result of a posted specification, not one content
+fact. jinaga-server#321 describes how production answers it: it runs
+`canDistributeToAll` on the specification's feeds and, on success, every
+projected result. That has the two holes #82 closed for content. A
+specification with no feeds is vacuously admitted, and a projected given or
+alias of a given (`x = d`) is returned to anyone the rules admit for the
+other feeds.
+
+**The rule** (restated by the maintainer on 2026-12-03; `docs/status.md`).
+`Replicator.readFacts` (`FactRead.lean`) admits a bound proof for an
+authenticated user iff `Policy.distributes` (consistency, exactly as for
+content) and `Specification.projectsOutputs`: every label the projection
+names at every depth, as a fact, a field or a hash, has a skeleton fact that
+is not an input, or a projected non-input `m` of the same descendant reaches
+it by its own path condition `m->roles = l`. Theorems
+(`Proofs/FactRead.lean`):
+
+- `readFacts_authorized`: results go only to an authenticated user with a
+  `Policy.Consistent` proof, and every fact any result names, at any depth,
+  is `Proof.Includes`d or a `Graph.Ancestor` of an included fact
+  (`Policy.FactReadAuthorized`). `Policy.Consistent` is now the shared first
+  half of `Policy.ReadAuthorized`, the content read's SEC-1, and
+  `Proof.Includes` its second.
+- `readFacts_feedless`: no feeds, no read.
+- `readFacts_final`: a proof with no feeds, or a feed no rule shares
+  (`Policy.shares`, now also the static half of `Policy.reactive`), is
+  refused on every store.
+- `readFacts_bound`: otherwise the answer is `distributes` and
+  `projectsOutputs`, then the results. So a refusal depends on the store only
+  through the user queries; nothing more is claimed.
+
+The step from the specification to the store is `projectsOutputs_sound`. On
+a well-formed descendant every path condition holds at a solution
+(`evalMatches_path`, from scoping, well-naming and `evalMatches_frame`), and a
+walk reaches only its start or its ancestors (`Graph.walk_ancestor`).
+
+**Rejected: a dynamic check.** Returning only the rows whose input-labelled
+facts are ancestors of an output on the store, or refusing when one is not,
+admits more (transitive ancestors, ancestors reached through an unprojected
+label, from another descendant). But it reads the store: a refusal, or a
+dropped row, would then reveal whether a result exists. The structural check
+refuses those specifications on every store. It is sufficient, not
+necessary, and the docs say so.
+
+**Fields and hashes.** The requirement covers them, so `Component` gained
+`field` and `hash` (`Syntax.lean`). A result row holds, for each, the fact it
+is read from (`Component.labels`), as jinaga.js's inverses and intersection
+treat them. The `syntax-change-audit` skill was run over every consumer:
+`Projection.labels` (and through it the inverse, exact, store and feeds
+algorithms), `Projection.children`, `Component.allLabels` (the split's tail
+givens), `isWellFormed`'s projected test, `renameComponent`, `Json`,
+`Describe`, and `Component.beq`/`eq_of_beq`. Each treats a field or a hash
+as a fact at its label, as jinaga.js does; three new vectors pin it
+(`split/projected-hash-reaches-the-tail`,
+`well-formed/field-and-hash-name-an-undefined-label`,
+`distinct-labels/field-and-hash-renamed`), and jinaga.js agrees on all three.
+`time` and the singular field/hash projections are still not modelled.
+
+**Mutants** (`ContentMutants.lean`, `factMutants`), each caught by a named
+vector and by `check-content`'s fact reads (histories of 1000 caught on, seeds 1 and 2):
+
+| mutant | statement | vector | caught |
+|---|---|---|---|
+| admit a proof with no feeds | `readFacts_feedless`, `readFacts_final` | `predecessor-without-feeds` | 498, 476 |
+| admit a projected input when any projected label is not one | `readFacts_authorized` | `alias-of-a-given` | 520, 489 |
+| decide whether a label is an input by its name | `readFacts_authorized` | `alias-of-a-given` | 509, 479 |
+| cover a feed by a rule feed that contains it (`skeletonContains`) | `readFacts_authorized`, `readFacts_final` | `sub-feed-not-covered` | 495, 470 |
+| return every projected fact | `readFacts_authorized` | `alias-of-a-given` | 597, 556 |
+| ask one rule to cover every feed | `readFacts_bound` | `feeds-covered-by-different-rules` | 518, 502 |
+| skip the user query | `readFacts_authorized` | `documents-of-a-group` | 663, 651 |
+| ignore fields and hashes | `readFacts_authorized` | `alias-as-a-field-and-a-hash` | 511, 485 |
+| check the top-level specification only | `readFacts_authorized` | `alias-in-a-child` | 495, 470 |
+
+The port (`ports/typescript/fact-read.ts`) passes all 12 vectors, and its
+runner catches six of the mutants.
+
+**Where jinaga.js and jinaga-server diverge.** Confirmed with the
+conformance probe's `read` check, which runs jinaga.js 6.18.0's
+`DistributionEngine.canDistributeToAll` on `buildFeeds` over a `MemoryStore`
+and then reads every result, as jinaga-server#321 describes its handler.
+jinaga-server's code was not reachable from this session, so the probe
+models it from that description. Ten reads differ:
+
+- *Vacuous success.* `the-document`, `alias-without-feeds` and
+  `predecessor-without-feeds` have no feeds; jinaga.js admits them, for Alice
+  and for Eve, and returns the document or its group. The spec refuses them
+  (`readFacts_feedless`).
+- *A projected input that no output reaches.* `alias-of-a-given`,
+  `alias-as-a-field-and-a-hash` (the alias projected only as `x.title` and
+  `#x`) and `alias-in-a-child` return the aliased document to Alice once the
+  member feed is admitted. The spec refuses them (`readFacts_authorized`).
+- *Sub-feed admission.* `sub-feed-not-covered` is admitted through
+  `skeletonContains`; out of scope, as for content (#82).
+
+None is filed; the `file-divergence` skill drafts them on request.
+
 ## Where the proof effort went
 
 | file | what it proves |
@@ -2530,7 +2628,7 @@ became 350, with the check included.
 
 ## Not covered
 
-`field`/`hash`/`time` projections are not modelled. Child specifications in a
+`time` projections, and a projection that is a single field or hash, are not modelled; `field` and `hash` components are, read as the fact they name (jinaga-spec#83). Child specifications in a
 projection are read, with their results, only by feeds (`Specification.Reads`).
 `evaluate`, which the split, the store and the inverses are proved against,
 reads a projection's rows; a child specification adds none. What those

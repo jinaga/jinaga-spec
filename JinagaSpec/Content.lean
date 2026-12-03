@@ -240,6 +240,12 @@ shape test, which reads no graph. -/
 def Rule.shares (R : Rule) (f : Specification) : Bool :=
   R.share.feeds.any fun f' => skeletonsEqual (skeletonOf f') (skeletonOf f)
 
+/-- The proof has a feed, and every feed has the skeleton of some rule's feed:
+the shape test, which reads no graph. A read that fails it is refused on
+every store (`denied_final`, `readFacts_final`). -/
+def Policy.shares (P : Policy) (p : Proof) : Bool :=
+  !p.feeds.isEmpty && p.feeds.all fun f => P.rules.any (·.shares f.spec)
+
 /-- The distribution rules let `u` run the proof on `g`: it has a feed, and
 some rule covers each one; different feeds may be covered by different rules.
 A specification with no feeds is refused. -/
@@ -251,7 +257,7 @@ on `g` now, but it has a feed, and every feed has the skeleton of some rule's
 feed. This is jinaga-server's distinction between `reactive` and `denied`
 (`POST /feeds`), derived as the server derives it, not chosen: the state is
 `distributes`, read from the givens through the rules' user queries
-(`Proof.confirms`), and the shape is `Rule.shares`, which reads no graph.
+(`Proof.confirms`), and the shape is `Policy.shares`, which reads no graph.
 
 Every feed, not any: a feed whose skeleton no rule shares can never be
 covered, on any store, so a read with one is denied at once (`denied_final`,
@@ -261,7 +267,7 @@ distributed, so it is not Reactive either: denied at once. Only the
 `distributes` half holds a read: a reader the rules admit whose proof does
 not include the key is refused at once (RR-5), as by `read`. -/
 def Policy.reactive (P : Policy) (u : User) (p : Proof) (g : Graph) : Bool :=
-  !P.distributes u p g && !p.feeds.isEmpty && p.feeds.all fun f => P.rules.any (·.shares f.spec)
+  !P.distributes u p g && P.shares p
 
 /-- The distribution rules let `u` run the proof, and it includes `key`. -/
 def Policy.admits (P : Policy) (g : Graph) (u : User) (key : FactId) (p : Proof) : Bool :=

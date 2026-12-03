@@ -1,0 +1,141 @@
+import JinagaSpec.ContentCases
+import JinagaSpec.FactRead
+
+/-!
+# Named cases for the fact read
+
+Each is a history of saves and fact reads (`Replicator.readFacts`) on the
+content cases' model and store (`ContentCases.lean`): groups, documents,
+memberships, and a user's documents with bans and unbans, under the content
+cases' rules unless a case names its own. `lake exe vectors` writes one
+vector per case (`vectors/fact-read/`): every read's answer, with the
+results it returns. Each case names the mutants of the fact read
+(`factMutants`, `ContentMutants.lean`) it must catch, and the generator
+refuses a case that does not catch them, or a set of cases that leaves a
+mutant uncaught.
+
+The proofs the issue lists (jinaga-spec#83): the four that production
+answers a reader no rule shares the facts with, each refused; the three that
+a member must be admitted to and a non-member refused; and the ban and unban
+of the maintainer's restatement. Three more break one rule each: a projected
+input that only a field and a hash name, one that only a child specification
+names, and a proof whose two feeds are covered by different rules.
+-/
+namespace JinagaSpec
+
+open Build
+
+inductive FactReadStep where
+  | save (B : List Fact)
+  | read (user : Option User) (givens : List FactId)
+
+/-- `(g: Group) { d: Document [d->group: Group = g] p: Group [p = d->group: Group] }
+=> { doc = d parent = p }`: one feed, `[d, p]`, which walks on from each
+document to its group. `p` is not an input: its first path condition starts
+from `d`. -/
+def documentAndParent : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+    unknown "p" "Group" [path [] "d" [role "group" "Group"]]]
+    (.composite [.fact "doc" "d", .fact "parent" "p"])
+
+/-- `aliasAndMembers`, with the document projected only as a field and a hash:
+`(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] }
+=> { mem = m title = x.title id = #x }`. -/
+def aliasFieldAndHash : Specification :=
+  spec [("d", "Document")] [unknown "x" "Document" [path [] "d"],
+    unknown "m" "Member" [path [role "group" "Group"] "x" [role "group" "Group"]]]
+    (.composite [.fact "mem" "m", .field "title" "x" "title", .hash "id" "x"])
+
+/-- `aliasAndMembers`, with the members and the document projected only in a
+child specification: `(d: Document) { x: Document [x = d] } =>
+{ members = { m: Member [m->group: Group = x->group: Group] } => { doc = x mem = m } }`. -/
+def aliasInChild : Specification :=
+  spec [("d", "Document")] [unknown "x" "Document" [path [] "d"]]
+    (.composite [.specification "members"
+      [unknown "m" "Member" [path [role "group" "Group"] "x" [role "group" "Group"]]]
+      (.composite [.fact "doc" "x", .fact "mem" "m"])])
+
+structure FactReadCase where
+  name : String
+  description : String
+  source : String
+  rules : List Rule := defaultRules
+  spec : Specification
+  steps : List FactReadStep
+  /-- Labels of the fact read's mutants (`factMutants`) this case must catch. -/
+  catches : List String
+
+/-- The fact read reads only the rules. -/
+def FactReadCase.policy (c : FactReadCase) : Policy where
+  hash := id
+  contentHash _ := none
+  fits _ _ := false
+  mayCreate _ _ _ := false
+  rules := c.rules
+
+namespace FactReadCases
+
+open ContentCases
+
+def read (u : User) (givens : List FactId) : FactReadStep := .read (some u) givens
+def save (f : Fact) : FactReadStep := .save [f]
+
+def make (name description : String) (spec : Specification) (steps : List FactReadStep)
+    (catches : List String := []) (rules : List Rule := defaultRules) : FactReadCase :=
+  { name, description, source := "jinaga-spec#83", spec, rules, steps := .save initialFacts :: steps, catches }
+
+end FactReadCases
+
+open ContentCases FactReadCases in
+def factReadCases : List FactReadCase := [
+  make "documents-of-a-group"
+    "`(g: Group) { d: Document [d->group: Group = g] } => d`: Alice, a member of group A, reads its documents. Mallory, a member of group B, and Eve, a member of neither, are refused: the rule's user query, run with group A, names neither. A replicator that skips the user query admits them."
+    documentsInGroup [save plan, read alice [1], read mallory [1], read eve [1]]
+    ["readFacts_authorized: skip the user query"],
+  make "document-and-its-group"
+    "`(g: Group) { d: Document [d->group: Group = g] } => { doc = d group = g }`: the group is a given, so an input, but each document's own path condition reaches it, so it is an ancestor of a fact the result binds to a label that is not an input. Alice reads both; Eve is refused."
+    groupAndDocument [save plan, read alice [1], read eve [1]],
+  make "document-and-its-parent"
+    "`(g: Group) { d: Document [d->group: Group = g] p: Group [p = d->group: Group] } => { doc = d parent = p }`, under a rule with the same share specification shared with the group's members. Its one feed walks on from each document to its group, which no other rule's feed does. `p` is not an input, since its first path condition starts from `d`. Alice reads both; Eve is refused."
+    documentAndParent [save plan, read alice [1], read eve [1]] []
+    (defaultRules ++ [{ share := documentAndParent, user := some groupMembers }]),
+  make "ban-and-unban"
+    "`(u: Jinaga.User) { d: Document [d->owner: Jinaga.User = u, !E { x: Ban [x->user: Jinaga.User = u, !E { r: Unban [r->ban: Ban = x] }] }] } => d`, under a rule with the same share specification shared with the user. Alice reads her memo; banned, she is admitted and reads no results (200, empty): the result applies the ban; unbanned, she reads it again; with a second ban in force, she reads none. Eve is refused."
+    ownDocuments [save memo, read alice [alice], save aliceBanned, read alice [alice], save aliceUnbanned,
+      read alice [alice], save aliceBannedAgain, read alice [alice], read eve [alice]],
+  make "the-document"
+    "`(d: Document) { } => d` projects only its given, and has no feeds: refused, for Alice, a member of the plan's group, and for Eve. Production returned the plan (jinaga/jinaga-server#321)."
+    theDocument [save plan, read alice [10], read eve [10]],
+  make "alias-without-feeds"
+    "`(d: Document) { x: Document [x = d] } => x` reaches the plan by identity. It has no feeds, and `x` is an input: refused for Alice and Eve. Production returned the plan (jinaga/jinaga-server#321)."
+    aliasDocument [save plan, read alice [10], read eve [10]],
+  make "predecessor-without-feeds"
+    "`(d: Document) { g: Group [g = d->group: Group] } => g` reaches the plan's group by a predecessor walk. `g` is not an input, but the proof has no feeds: refused for Alice and Eve. There is no vacuous success. Production returned the group (jinaga/jinaga-server#321)."
+    documentGroup [save plan, read alice [10], read eve [10]]
+    ["readFacts_feedless: admit a proof with no feeds"],
+  make "alias-of-a-given"
+    "`(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] } => { doc = x mem = m }` has one feed, which has the skeleton of the rule sharing a document's group's memberships, and that rule names Alice. But `x` is an alias of the given, so an input, and it is not an ancestor of a membership: refused for Alice too, on every store. Production returned the plan beside the memberships (jinaga/jinaga-server#321)."
+    aliasAndMembers [save plan, read alice [10], read eve [10]]
+    ["readFacts_authorized: admit a projected input when any projected label is not one",
+     "readFacts_authorized: decide whether a label is an input by its name",
+     "readFacts_authorized: return every projected fact"],
+  make "alias-as-a-field-and-a-hash"
+    "`(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] } => { mem = m title = x.title id = #x }`: the alias of the given is projected only as a field and a hash, which reveal it as much as the fact does. Refused for Alice. A result holds, for a field or a hash, the fact it is read from."
+    aliasFieldAndHash [save plan, read alice [10]]
+    ["readFacts_authorized: ignore fields and hashes"],
+  make "alias-in-a-child"
+    "`(d: Document) { x: Document [x = d] } => { members = { m: Member [m->group: Group = x->group: Group] } => { doc = x mem = m } }`: the alias of the given is projected only in a child specification. Refused for Alice."
+    aliasInChild [save plan, read alice [10]]
+    ["readFacts_authorized: check the top-level specification only"],
+  make "sub-feed-not-covered"
+    "The only rule shares the authors of a group's documents. The proof's feed, the group's documents, is a sub-feed of it (`skeletonContains`), but its skeleton is not equal: Alice is refused. Equality only."
+    documentsInGroup [save plan, read alice [1]]
+    ["readFacts_authorized: cover a feed by a rule feed that contains it"]
+    [{ share := documentAuthors, user := some groupMembers }],
+  make "feeds-covered-by-different-rules"
+    "`(g: Group) { d: Document [d->group: Group = g] } => { doc = d comments = { c: Comment [c->doc: Document = d] } => c }` has two feeds, which two different rules share with Alice. She reads the plan and its comment. No one rule shares both."
+    documentsWithComments [save plan, save planComment, read alice [1]]
+    ["readFacts_bound: ask one rule to cover every feed"]
+]
+
+end JinagaSpec

@@ -44,6 +44,8 @@ mutual
 
   partial def componentToJson : Component → Json
     | .fact name label => Json.mkObj [("type", "fact"), ("name", name), ("label", label)]
+    | .field name label f => Json.mkObj [("type", "field"), ("name", name), ("label", label), ("field", f)]
+    | .hash name label => Json.mkObj [("type", "hash"), ("name", name), ("label", label)]
     | .specification name ms p =>
       Json.mkObj [("type", "specification"), ("name", name),
         ("matches", Json.arr (ms.map matchToJson).toArray), ("projection", projectionToJson p)]

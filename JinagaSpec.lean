@@ -52,6 +52,7 @@ import JinagaSpec.Skeleton
 import JinagaSpec.Content
 import JinagaSpec.Proofs.Content
 import JinagaSpec.ContentCases
+import JinagaSpec.FactReadCases
 import JinagaSpec.ContentCache
 import JinagaSpec.Proofs.ContentCache
 import JinagaSpec.ContentHold
@@ -87,3 +88,4 @@ import JinagaSpec.Proofs.Cascade.Enrich
 import JinagaSpec.Cascade.Within
 import JinagaSpec.Proofs.Cascade.Within
 import JinagaSpec.Cascade.Cases
+import JinagaSpec.Proofs.FactRead

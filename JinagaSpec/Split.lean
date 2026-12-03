@@ -83,7 +83,7 @@ mutual
     | c :: cs => c.allLabels ++ Component.allLabelsList cs
 
   def Component.allLabels : Component → List Name
-    | .fact _ label => [label]
+    | .fact _ label | .field _ label _ | .hash _ label => [label]
     | .specification _ ms p => declaredInMatches ms ++ usedInMatches ms ++ p.allLabels
 end
 
@@ -99,7 +99,7 @@ theorem Projection.labels_sub_allLabels : ∀ (p : Projection), ∀ x ∈ p.labe
       simp only [Component.allLabelsList, List.mem_append]
       rcases List.mem_cons.mp hc with rfl | hc
       · cases c with
-        | fact => simp [Component.labels] at hx; simp [Component.allLabels, hx]
+        | fact | field | hash => simp [Component.labels] at hx; simp [Component.allLabels, hx]
         | specification => simp [Component.labels] at hx
       · exact Or.inr (ih hc)
 

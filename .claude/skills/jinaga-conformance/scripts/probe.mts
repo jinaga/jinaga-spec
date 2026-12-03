@@ -16,6 +16,12 @@
 //                 (ports/typescript/skeleton.ts), on each feed of the port's feeds
 //                 (content-proof.ts) of the specification and of a content vector's
 //                 rules' share specifications; SHOW=1 prints each feed and its skeleton
+//   read          a fact read vector's steps (vectors/fact-read/), answered as
+//                 jinaga-server's POST /read answers them (jinaga/jinaga-server#321):
+//                 jinaga.js's DistributionEngine.canDistributeToAll on buildFeeds,
+//                 run on a MemoryStore holding the vector's facts, then every
+//                 projected result; reports each read whose status differs from
+//                 the vector's, with the results jinaga.js returned
 //
 // Exits 1 if any specification reports a problem: for `wellformed` on a
 // directory of ill-formed vectors, that is the expected result.
@@ -31,7 +37,7 @@ const jsDir = resolve(process.env.JINAGA_JS ?? join(root, "../jinaga.js"));
 const serverDir = resolve(process.env.JINAGA_SERVER ?? join(root, "../jinaga-server"));
 const [check, target] = process.argv.slice(2);
 if (!check || !target) {
-  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|skeleton> <dir|vector.json|spec.jinaga>");
+  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|skeleton|read> <dir|vector.json|spec.jinaga>");
   process.exit(2);
 }
 
@@ -44,14 +50,15 @@ const parse = (text: string) => {
   return spec;
 };
 
-type Item = { name: string; spec: any; text?: string; feeds?: any[]; rules?: any[] };
+type Item = { name: string; spec: any; text?: string; feeds?: any[]; rules?: any[]; steps?: any[] };
 function load(path: string): Item[] {
   if (statSync(path).isDirectory())
     return readdirSync(path).filter(f => f.endsWith(".json")).sort().flatMap(f => load(join(path, f)));
   const raw = readFileSync(path, "utf8");
   if (!path.endsWith(".json")) return [{ name: path, spec: parse(raw), text: raw }];
   const v = JSON.parse(raw);
-  return v.specification ? [{ name: path, spec: v.specification, feeds: v.expected?.feeds, rules: v.policy?.rules }] : [];
+  return v.specification ? [{ name: path, spec: v.specification, feeds: v.expected?.feeds,
+    rules: v.policy?.rules ?? v.rules, steps: v.steps }] : [];
 }
 
 const describe = (s: any) => js.describeSpecification(s, 0).trim();
@@ -79,8 +86,19 @@ const skeletonOf = (k: any) => ({ facts: k.facts.map((f: any) => ({ index: f.fac
   inputs: k.inputs.map((i: any) => ({ factIndex: i.factIndex, inputIndex: i.inputIndex })),
   edges: k.edges.map(edgeOf), notExists: k.notExistsConditions.map(notExistsOf) });
 
+// A fact of a vector, as jinaga.js stores it: its id as its hash.
+const ref = (type: string, id: number) => ({ type, hash: String(id) });
+function envelope(f: any, types: Map<number, string>) {
+  const predecessors: any = {};
+  for (const p of f.predecessors) {
+    const r = ref(types.get(p.id) ?? "", p.id);
+    predecessors[p.role] = predecessors[p.role] === undefined ? r : [predecessors[p.role], r].flat();
+  }
+  return { fact: { type: f.type, hash: String(f.id), predecessors, fields: {} }, signatures: [] };
+}
+
 const items = load(resolve(target));
-for (const { name, spec, text, feeds, rules } of items) {
+for (const { name, spec, text, feeds, rules, steps } of items) {
   try {
     switch (check) {
       case "wellformed": {
@@ -129,6 +147,34 @@ for (const { name, spec, text, feeds, rules } of items) {
           if (theirs !== ours) report(name, `${what}: skeletons differ on\n${describe(f)}\njinaga.js ${theirs}\nport      ${ours}`);
         }
         console.log(`${name}: ${n} feed skeletons compared`);
+        break;
+      }
+      case "read": {
+        const store = new js.MemoryStore();
+        const distribution = (rules ?? []).reduce((d: any, r: any) => js.DistributionRules.combine(d, r.share, r.user),
+          js.DistributionRules.empty);
+        const engine = new js.DistributionEngine(distribution, store);
+        const types = new Map<number, string>();
+        let i = 0;
+        for (const step of steps ?? []) {
+          i++;
+          if (step.save) {
+            for (const f of step.save) types.set(f.id, f.type);
+            await store.save(step.save.map((f: any) => envelope(f, types)));
+            continue;
+          }
+          const namedStart: any = {};
+          spec.given.forEach((g: any, j: number) => { namedStart[g.label.name] = ref(g.label.type, step.read.givens[j]); });
+          const user = step.read.user === null ? null : ref("Jinaga.User", step.read.user);
+          const decided = await engine.canDistributeToAll(js.buildFeeds(spec), namedStart, user);
+          const status = decided.type === "success" ? 200 : 403;
+          const facts = status === 200
+            ? JSON.stringify(await store.read(spec.given.map((g: any) => namedStart[g.label.name]), spec), (k, x) =>
+                k === "hash" ? Number(x) : x)
+            : "";
+          if (status !== step.expected.status)
+            report(name, `step ${i - 1}: jinaga-server answers ${status} ${facts}, the spec ${step.expected.status}`);
+        }
         break;
       }
       default:

@@ -479,7 +479,7 @@ mutual
 
   theorem renameComponent_taken : ∀ (ρ : Name → Name) (D T : List Name) (c : Component),
       ∀ x ∈ T, x ∈ (renameComponent ρ D T c).1
-    | _, _, _, .fact .. => fun _ h => h
+    | _, _, _, .fact .. | _, _, _, .field .. | _, _, _, .hash .. => fun _ h => h
     | ρ, D, T, .specification _ ms p => fun x h => by
       simp only [renameComponent]
       refine renameProjection_taken _ _ _ p x ?_
@@ -513,7 +513,7 @@ theorem renameProjection_children (ρ : Name → Name) (D T : List Name) :
     | cons c cs ih =>
       have ih' := ih (renameComponent ρ D T c).1
       cases c with
-      | fact =>
+      | fact | field | hash =>
         simpa [renameComponents, renameComponent, Projection.children] using
           ih'.mono fun a b ⟨ha, T', hT, he⟩ =>
             ⟨by simp_all [Projection.children], T', fun x hx => hT x hx, he⟩
@@ -881,7 +881,7 @@ mutual
       (∀ c' ∈ (Projection.composite [c]).children, ∀ y ∈ c'.2.paths,
         (declaredMatches (c'.1 ++ y.1)).Nodup ∧ ∀ z ∈ declaredMatches (c'.1 ++ y.1), z ∉ D) →
       (renameComponent id D T c).2 = c
-    | .fact .., _, _, _ => rfl
+    | .fact .., _, _, _ | .field .., _, _, _ | .hash .., _, _, _ => rfl
     | .specification n ms q, D, T, h => by
       have h' : ∀ y ∈ q.paths, (declaredMatches (ms ++ y.1)).Nodup ∧
           ∀ z ∈ declaredMatches (ms ++ y.1), z ∉ D := h (ms, q) (by simp [Projection.children])

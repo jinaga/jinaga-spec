@@ -182,6 +182,45 @@ ignores conditions on givens. The reserved-label
 rule makes the second harmless for the split's own labels: no declaration site,
 modelled or not, can collide with a name it may not use.
 
+## The fact read (`POST /read`, jinaga-spec#83)
+
+`Replicator.readFacts` (`FactRead.lean`) answers a proof with the
+specification's results, at every depth of child specification, a field or a
+hash standing for the fact it is read from (`Component.labels`). It runs
+these checks, in this order, and the port (`ports/typescript/fact-read.ts`,
+`FactReader.readFacts`) runs the same:
+
+| check | answer if it fails | what it establishes |
+|---|---|---|
+| a user | 401 | |
+| `Proof.bound` | 400 | the given count, `isWellFormedDeep`, `isConnectedDeep`, and the same of each user query (`Proof.bound_iff`); every descendant `WellFormed`, the hypothesis of `projectsOutputs_sound` |
+| `Policy.distributes` | 403 | at least one feed; every feed has the skeleton of some rule's feed (`skeletonsEqual`), different feeds possibly different rules, with an assignment under which that rule's user query yields the reader, or the rule has none (`Policy.Consistent`, `distributes_consistent`, shared with the content read) |
+| `Specification.projectsOutputs` | 403 | every projected label, at every depth, has a skeleton fact that is not an input (`Specification.isInput`), or is reached by a path condition `m->roles = l` from a projected label `m` of the same descendant that is not an input |
+
+Requirements, each a theorem in `Proofs/FactRead.lean`:
+
+1. **Soundness** (`readFacts_authorized`): results are returned only to an
+   authenticated user whose proof is `Policy.Consistent`, and every fact any
+   result names, as a fact, a field or a hash, at any depth, is bound to a
+   projected label whose skeleton fact is not an input (`Proof.Includes`), or
+   is an ancestor of such a fact (`Graph.Ancestor`)
+   (`Policy.FactReadAuthorized`).
+2. **No feeds, no read** (`readFacts_feedless`): a bound proof with no feeds
+   is refused.
+3. **Structural refusals are final** (`readFacts_final`): a bound proof with
+   no feeds, or with a feed whose skeleton no rule shares (`Policy.shares`),
+   is refused on every store.
+4. **Nothing else reads the store** (`readFacts_bound`): on a bound proof the
+   answer is `Policy.distributes` and `projectsOutputs`, and the results; so
+   any other refusal depends on the store only through the rules' user
+   queries.
+
+`projectsOutputs` is sufficient, not necessary: it refuses an ancestor of an
+output reached only through an unprojected label, or from another
+descendant's output. Deciding those would read the store, and a refusal would
+reveal whether the result is empty. A banned reader is admitted and reads no
+rows (`fact-read/ban-and-unban`).
+
 ## Remaining work
 
 1. **`jinaga.net`:** the same check at the same boundary, and the split

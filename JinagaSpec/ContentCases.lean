@@ -351,9 +351,10 @@ def aliceBannedAgain : Fact := { id := 52, type := "Ban", predecessors := [("use
 /-- Mallory's comment in group B, naming Alice's plan from group A. -/
 def malloryComment : Fact := { id := 22, type := "Comment", predecessors := [("group", 2), ("doc", 10)] }
 
+/-- The store every case starts from. -/
+def initialFacts : List Fact := [user alice, user mallory, user eve, groupA, groupB, aliceInA, malloryInB]
 /-- The store every case starts from, saved as one batch. -/
-def initial : List ContentStep :=
-  [saveAll [user alice, user mallory, user eve, groupA, groupB, aliceInA, malloryInB]]
+def initial : List ContentStep := [saveAll initialFacts]
 def write (u : Option User) (key : FactId) (o : Bytes) : ContentStep := .event (.write u key o)
 
 /-- Alice's plan saved and uploaded. -/

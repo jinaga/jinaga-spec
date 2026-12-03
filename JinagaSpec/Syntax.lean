@@ -82,15 +82,20 @@ mutual
     | fact (label : Name)
     | composite (components : List Component)
 
-  /-- A component names a fact, or holds a child specification: matches that
-  go on from the parent's, with a projection of their own. -/
+  /-- A component names a fact, a field of a fact (`label.field`), or a fact's
+  hash (`#label`), or holds a child specification: matches that go on from
+  the parent's, with a projection of their own. A field or a hash is read from
+  the fact its label names, so it reveals that fact: the semantics returns
+  the fact in its place (`Component.labels`, `Semantics.lean`). -/
   inductive Component where
     | fact (name : Name) (label : Name)
+    | field (name : Name) (label : Name) (field : Name)
+    | hash (name : Name) (label : Name)
     | specification (name : Name) (matchList : List Match) (projection : Projection)
 end
 
 def Component.name : Component → Name
-  | .fact name _ => name
+  | .fact name _ | .field name .. | .hash name _ => name
   | .specification name .. => name
 
 mutual
@@ -108,6 +113,8 @@ mutual
 
   def Component.beq : Component → Component → Bool
     | .fact n1 l1, .fact n2 l2 => n1 == n2 && l1 == l2
+    | .field n1 l1 f1, .field n2 l2 f2 => n1 == n2 && l1 == l2 && f1 == f2
+    | .hash n1 l1, .hash n2 l2 => n1 == n2 && l1 == l2
     | .specification n1 ms1 p1, .specification n2 ms2 p2 =>
       n1 == n2 && Match.beqList ms1 ms2 && Projection.beq p1 p2
     | _, _ => false

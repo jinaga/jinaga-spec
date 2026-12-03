@@ -1,4 +1,5 @@
 import JinagaSpec
+import CheckGen
 
 /-!
 # Mutants of the content store
@@ -267,6 +268,79 @@ def mutants : List (String × Mutant) := [
   ("write_tooLarge: check the hash before the constraints", { hashFirst := true }),
   ("save_fresh: store a batch without checking it is fresh", { checkFresh := false }),
   ("run_closed: store a batch that names a predecessor not stored", { checkClosed := false })
+]
+
+
+/-! ## Mutants of the fact read
+
+One fact read handler (`Replicator.readFacts`, `FactRead.lean`),
+parameterized over the distribution check, which reuses the content read's
+`Distribution` family, and over the structural check on the projected
+labels. With no field changed, `readFactsWith` is `Replicator.readFacts`,
+which `check-content` and `lake exe vectors` confirm on every read. -/
+
+/-- The labels whose facts a projection names as facts, ignoring fields and
+hashes. -/
+def factLabels : Projection → List Name
+  | .fact l => [l]
+  | .composite cs => cs.filterMap fun | .fact _ l => some l | _ => none
+
+/-- What a mutant of `Specification.projectsOutputs` changes. -/
+structure Outputs where
+  /-- The specifications checked: every descendant, or fewer. -/
+  descendants : Specification → List Specification := Specification.descendants
+  /-- The labels a descendant's projection names. -/
+  labels : Projection → List Name := Projection.labels
+  /-- Whether a label's skeleton fact is an input. -/
+  isInput : Specification → Name → Bool := Specification.isInput
+  /-- An input label needs a label that is not one, projected beside it. -/
+  witness : Bool := true
+  /-- That label must reach it (`Specification.reaches`). -/
+  reach : Bool := true
+
+def Outputs.check (o : Outputs) (s : Specification) : Bool :=
+  (o.descendants s).all fun d => (o.labels d.projection).all fun l =>
+    !o.isInput d l || !o.witness || (o.labels d.projection).any fun m => !o.isInput d m && (!o.reach || d.reaches m l)
+
+structure FactMutant where
+  /-- Whether the distribution rules let a reader run the proof. -/
+  distributes : Prepared → Graph → User → Proof → Bool := fun k g u p => k.distributes u p g
+  /-- The structural check on the projected labels. -/
+  outputs : Outputs := {}
+
+/-- `Replicator.readFacts`, with the checks `m` makes. -/
+def readFactsWith (m : FactMutant) (k : Prepared) (r : Replicator) (user : Option User) (p : Proof)
+    (bound : Proof → Bool := Proof.bound) : ReadResponse :=
+  match user with
+  | none => .unauthenticated
+  | some u =>
+    if !bound p then .badRequest
+    else if !(m.distributes k r.store u p && m.outputs.check p.spec) then .forbidden
+    else .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens))
+
+/-- A fact read's answer, comparable: the status, and the results as sets at
+every depth (`Result.key`). -/
+def JinagaSpec.ReadResponse.key : ReadResponse → Nat × List String
+  | .results rs => (200, ((rs.map Result.key).eraseDups.mergeSort (· ≤ ·)))
+  | .badRequest => (400, [])
+  | .unauthenticated => (401, [])
+  | .forbidden => (403, [])
+
+def factMutants : List (String × FactMutant) := [
+  ("readFacts_feedless: admit a proof with no feeds",
+    { distributes := ({ vacuous := true } : Distribution).distributes }),
+  ("readFacts_authorized: admit a projected input when any projected label is not one",
+    { outputs := { reach := false } }),
+  ("readFacts_authorized: decide whether a label is an input by its name",
+    { outputs := { isInput := fun d l => d.given.any (·.name == l) } }),
+  ("readFacts_authorized: cover a feed by a rule feed that contains it",
+    { distributes := ({ eq := fun r t => skeletonsEqual r t || skeletonContains r t } : Distribution).distributes }),
+  ("readFacts_authorized: return every projected fact", { outputs := { witness := false } }),
+  ("readFacts_bound: ask one rule to cover every feed",
+    { distributes := ({ oneRule := true } : Distribution).distributes }),
+  ("readFacts_authorized: skip the user query", { distributes := ({ users := false } : Distribution).distributes }),
+  ("readFacts_authorized: ignore fields and hashes", { outputs := { labels := factLabels } }),
+  ("readFacts_authorized: check the top-level specification only", { outputs := { descendants := fun s => [s] } })
 ]
 
 

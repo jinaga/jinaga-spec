@@ -138,6 +138,8 @@ mutual
   def renameComponent (ρ : Name → Name) (declared : List Name) (taken : List Name) :
       Component → List Name × Component
     | .fact name label => (taken, .fact name (ρ label))
+    | .field name label f => (taken, .field name (ρ label) f)
+    | .hash name label => (taken, .hash name (ρ label))
     | .specification name ms p =>
       let (st, ms', ρ') := renameMatches ρ { taken, declared } ms
       let (taken', p') := renameProjection ρ' st.declared st.taken p
