@@ -685,7 +685,7 @@ def userToJson : Option User → Json
 
 /-- The mutant's check (`Mutant.confirm`) on each read and hold with a bound
 proof, on the store then: what a port's check is compared with, the
-vector's `delivers`. -/
+vector's `includes`. -/
 def JinagaSpec.ContentCase.confirmsWith (c : ContentCase) (m : Mutant) : List Bool :=
   (c.steps.foldl (fun (out, r) step => match step with
     | .event e => (out, r.step c.policy e)
@@ -717,13 +717,13 @@ saves invalidate as `m` makes them. -/
 def JinagaSpec.ContentCase.runCached (c : ContentCase) (m : CacheMutant) : List (Option Response) :=
   (c.requests.foldl (fun (out, s) q => match q with
     | .read u k p => let (s', resp) := s.read c.policy u k p; (out ++ [some resp], s')
-    | .event (.write u k o) => (out ++ [some (s.replicator.write c.policy u k o).2], cachedStepWith m c.policy s q)
-    | _ => (out ++ [none], cachedStepWith m c.policy s q)) (([] : List (Option Response)), Cached.empty)).1
+    | .event (.write u k o) => (out ++ [some (s.replicator.write c.policy u k o).2], cachedStepWith m (.of c.policy) s q)
+    | _ => (out ++ [none], cachedStepWith m (.of c.policy) s q)) (([] : List (Option Response)), Cached.empty)).1
 
 /-- Each step's answers to reads that asked to be held, from the holding
 endpoint `m` makes, by the id of the read each answers. -/
 def JinagaSpec.ContentCase.runHold (c : ContentCase) (m : HoldMutant) : List (List (Nat × Response)) :=
-  (c.requests.foldl (fun (out, s) q => let (s', a) := holdStepWith m c.policy s q
+  (c.requests.foldl (fun (out, s) q => let (s', a) := holdStepWith m (.of c.policy) s q
     (out ++ [a.map fun (x, r) => (x.id, r)], s')) (([] : List (List (Nat × Response))), MHolding.empty)).1
 
 def answerToJson (x : Held) (r : Response) : Json :=
@@ -756,14 +756,14 @@ def contentVector (c : ContentCase) : Json := Id.run do
       steps := steps.push (Json.mkObj [
         ("read", Json.mkObj [("user", userToJson u), ("key", Json.num k),
           ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray)]),
-        ("delivers", p.delivers r.store k),
+        ("includes", p.includes r.store k),
         ("expected", responseToJson (r.read P u k p))])
     | .hold u k gs n =>
       let p : Proof := { spec := c.spec, givens := gs }
       steps := steps.push (Json.mkObj [
         ("hold", Json.mkObj [("user", userToJson u), ("key", Json.num k),
           ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray), ("ticks", Json.num n)]),
-        ("delivers", p.delivers r.store k), ("answers", answers)])
+        ("includes", p.includes r.store k), ("answers", answers)])
     | .tick => steps := steps.push (Json.mkObj [("tick", true), ("answers", answers)])
   return Json.mkObj [
     ("name", c.name),
@@ -776,7 +776,9 @@ def contentVector (c : ContentCase) : Json := Id.run do
         Json.mkObj [("fact", Json.num k), ("hash", Json.str h), ("maxLength", Json.num n)]).toArray),
       ("writers", Json.arr (c.writers.map fun (u, k) => Json.mkObj [("user", Json.num u), ("fact", Json.num k)]).toArray),
       ("rules", Json.arr (c.rules.map fun r =>
-        Json.mkObj [("rule", specificationToJson r), ("ruleText", describeSpecification r)]).toArray)]),
+        Json.mkObj [("share", specificationToJson r.share), ("shareText", describeSpecification r.share),
+          ("user", match r.user with | some q => specificationToJson q | none => Json.null),
+          ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray)]),
     ("steps", Json.arr steps),
     ("expected", Json.mkObj [("objects", Json.arr (r.objects.reverse.map fun (k, o) =>
       Json.mkObj [("key", Json.num k), ("bytes", Json.str o)]).toArray)])]
@@ -809,7 +811,7 @@ def checkContentCases : IO Unit := do
       let caught ← match mutants.find? (·.1 == label), cacheMutants.find? (·.1 == label),
           holdMutants.find? (·.1 == label) with
         -- A check mutant is caught by a response, or by the vector's
-        -- `delivers`, which a port's check is compared with on bound proofs.
+        -- `includes`, which a port's check is compared with on bound proofs.
         | some (_, m), _, _ => pure ((c.runWith m).1 != oracle || c.confirmsWith m != c.confirmsWith {})
         | none, some (_, m), _ => pure (c.runCached m != oracle)
         | none, none, some (_, m) => pure (c.runHold m != holdOracle)

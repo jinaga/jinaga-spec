@@ -4,33 +4,36 @@
 // run-content-vectors.ts runs the content vectors against. The proved
 // properties are SEC-1 to SEC-5 (JinagaSpec/Proofs/Content.lean).
 //
-// A reader may have a fact's content only if a feed of the specification it
-// presents delivers that fact as its leaf, and the rules cover every feed
-// for them (jinaga-spec#82). The feeds are `buildFeeds` of the specification,
-// renamed first (`feeds`, ./content-proof.ts); a specification with no feeds
-// is refused.
+// A reader may have a fact's content when (jinaga-spec#82):
+//
+// 1. the proof is consistent with the distribution rules: its specification
+//    has at least one feed (`buildFeeds` of it renamed first, `feeds`,
+//    ./content-proof.ts), and every feed has the skeleton (./skeleton.ts) of
+//    some feed of some rule's share specification, and for some assignment of
+//    the feed's given facts to that feed's givens (`permutationsOf`), the
+//    rule's user query yields the reader, or the rule has none. Different
+//    feeds may be covered by different rules; no feeds is refused.
+// 2. the proof includes the fact: some result binds it to a projected label
+//    whose skeleton fact is not an input, neither a given nor an alias of one
+//    by its first path condition (`confirmsIncludes`, ./content-proof.ts).
 //
 // A read checks its proof itself: the givens' count, `isWellFormed`
-// (./well-formed.ts, every child specification included), `isConnectedDeep`
-// and every feed's leaf well formed for RR-1 (`Proof.bound`,
-// `read_badRequest`), then `confirmsLeaf` (./content-proof.ts), proved to be
-// `Proof.delivers` on every proof that passes (`confirmsLeaf_eq_delivers`).
-// RR-1 also refuses a proof with conditions on a given (`hasGivenConditions`):
-// Lean's `Specification` has none, so no theorem covers one, and jinaga.js
-// evaluates them, so ignoring them would serve a reader they exclude.
-//
-// The distribution rules are proofs too (`Policy.distribution`, given one
-// feed): a user may run a specification when it has a feed and every feed
-// has a bound rule proof that names them (`Policy.covers`,
-// `Policy.distributes`), checked with `confirms`; a rule proof with
-// conditions on a given is not bound, so it authorizes nothing. A save is a
-// batch, stored only if it is fresh (`isFresh`, JinagaSpec/Content.lean), which
-// the cache's invalidation needs (./content-cache.ts), and names no
-// predecessor outside the store and the batch (`isClosed`), so the store holds
-// every predecessor of each fact it holds (`Replicator.run_closed`).
+// (./well-formed.ts, every child specification included) and
+// `isConnectedDeep` for RR-1 (`Proof.bound`, `read_badRequest`), then
+// `confirmsIncludes`, proved to be `Proof.includes` on every proof that passes
+// (`confirmsIncludes_eq_includes`). RR-1 also refuses a proof with conditions
+// on a given (`hasGivenConditions`): Lean's `Specification` has none, so no
+// theorem covers one, and jinaga.js evaluates them, so ignoring them would
+// serve a reader they exclude. A user query is checked the same way
+// (`bound`, then `confirms`); one with conditions on a given is not bound, so
+// it authorizes nothing. A save is a batch, stored only if it is fresh
+// (`isFresh`, JinagaSpec/Content.lean), which the cache's invalidation needs
+// (./content-cache.ts), and names no predecessor outside the store and the
+// batch (`isClosed`), so the store holds every predecessor of each fact it
+// holds (`Replicator.run_closed`).
 
-import { confirms, confirmsLeaf, feeds } from "./content-proof.ts";
-import { leaf } from "./feed-builder.ts";
+import { confirms, confirmsIncludes, feeds, specificationFeeds } from "./content-proof.ts";
+import { permutationsOf, skeletonOf, skeletonsEqual } from "./skeleton.ts";
 import { isConnectedDeep, isWellFormed } from "./well-formed.ts";
 import type { Specification } from "./well-formed.ts";
 
@@ -57,11 +60,18 @@ export interface Policy {
     fits(fact: Fact, bytes: string): boolean;
     /** The authorization rules let the user create the fact (RW-4). */
     mayCreate(user: User, store: Fact[], fact: Fact): boolean;
-    /**
-     * The distribution rules for one feed with its given facts (RR-3): the rule
-     * proofs that may authorize it. Reads no store.
-     */
-    distribution(feed: any, givens: FactId[]): Proof[];
+    /** The distribution rules (RR-3). */
+    rules: Rule[];
+}
+
+/**
+ * A distribution rule, `share(share).with(user)`: the feeds of the share
+ * specification may be read by the users its user query projects, run with
+ * the same givens. A rule with no user query (`null`) shares with everyone.
+ */
+export interface Rule {
+    share: any;
+    user: any | null;
 }
 
 export type Code =
@@ -86,9 +96,7 @@ export const hasGivenConditions = (specification: Specification): boolean =>
 
 /**
  * Every given is bound, no given carries conditions, every descendant is
- * well formed, the specification is connected, and every feed's leaf is well
- * formed (RR-1, `Proof.bound`). The last is checked, not proved; Lean's
- * randomized check confirms it never refuses a proof the others accept.
+ * well formed, and the specification is connected (RR-1, `Proof.bound`).
  * Lean's `Specification` cannot express
  * conditions on a given, so `bound` refuses them rather than ignore them; a
  * later extension could reduce them to a match instead (`reduceGivenConditions`,
@@ -96,8 +104,48 @@ export const hasGivenConditions = (specification: Specification): boolean =>
  */
 export const bound = (proof: Proof): boolean =>
     proof.givens.length === proof.specification.given.length && !hasGivenConditions(proof.specification) &&
-    isWellFormed(proof.specification) && isConnectedDeep(proof.specification) &&
-    feeds(proof).every(f => isWellFormed(leaf(f.specification) as any));
+    isWellFormed(proof.specification) && isConnectedDeep(proof.specification);
+
+/**
+ * The ways the rule may cover the feed: each feed of its share specification
+ * whose skeleton equals the feed's, with each assignment of the feed's given
+ * facts to that feed's givens (`Rule.matchesOf`).
+ */
+export function matchesOf(rule: Rule, feed: Proof): [any, [number, FactId][]][] {
+    const t = skeletonOf(feed.specification);
+    return specificationFeeds(rule.share).flatMap(f => {
+        const s = skeletonOf(f);
+        return skeletonsEqual(s, t) ? permutationsOf(feed.givens, s, t).map(a => [f, a] as [any, [number, FactId][]]) : [];
+    });
+}
+
+/**
+ * The rule's user query, run with the facts the assignment gives the share
+ * specification's givens, matched to the rule feed's givens by name; none if
+ * the rule has no user query, or the assignment misses a given (`Rule.userProof`).
+ */
+export function userProof(rule: Rule, ruleFeed: any, a: [number, FactId][]): Proof | undefined {
+    if (rule.user === null) return undefined;
+    const givens: FactId[] = [];
+    for (const l of rule.share.given) {
+        const i = ruleFeed.given.findIndex((g: any) => g.label.name === l.label.name);
+        const x = i === -1 ? undefined : a.find(([j]) => j === i)?.[1];
+        if (x === undefined) return undefined;
+        givens.push(x);
+    }
+    return { specification: rule.user, givens };
+}
+
+/** The user queries that may cover one of the proof's feeds, with their givens (`Policy.userProofs`). */
+export const userProofs = (rules: Rule[], proof: Proof): Proof[] =>
+    feeds(proof).flatMap(f => rules.flatMap(r => matchesOf(r, f).flatMap(([g, a]) => {
+        const q = userProof(r, g, a);
+        return q === undefined ? [] : [q];
+    })));
+
+/** Some feed of the rule's share specification has the feed's skeleton (`Rule.shares`). Reads no store. */
+export const shares = (rule: Rule, feed: any): boolean =>
+    specificationFeeds(rule.share).some(f => skeletonsEqual(skeletonOf(f), skeletonOf(feed)));
 
 /** No stored fact has the id of a fact of the batch, or names one as a predecessor (`isFresh`). */
 export const isFresh = (store: Fact[], batch: Fact[]): boolean =>
@@ -122,32 +170,38 @@ export class ContentStore {
         if (accepts(this.store, batch)) this.store.push(...batch);
     }
 
-    /** Some bound rule proof for the feed names the user (`Policy.covers`). */
-    covers(user: User, feed: Proof): boolean {
-        return this.policy.distribution(feed.specification, feed.givens).some(q =>
-            bound(q) && confirms(q.specification, q.givens, this.store, user));
+    /**
+     * The rule covers the feed for the user: for some match, the rule shares
+     * with everyone, or its user query is bound and yields the user (`Rule.covers`).
+     */
+    covers(rule: Rule, user: User, feed: Proof): boolean {
+        return matchesOf(rule, feed).some(([f, a]) => {
+            if (rule.user === null) return true;
+            const q = userProof(rule, f, a);
+            return q !== undefined && bound(q) && confirms(q.specification, q.givens, this.store, user);
+        });
     }
 
-    /** The proof has a feed, and the rules cover every one (`Policy.distributes`). */
+    /** The proof has a feed, and some rule covers each one (`Policy.distributes`). */
     distributes(user: User, proof: Proof): boolean {
         const fs = feeds(proof);
-        return fs.length > 0 && fs.every(f => this.covers(user, f));
+        return fs.length > 0 && fs.every(f => this.policy.rules.some(r => this.covers(r, user, f)));
     }
 
     /**
      * Reactive (RR-6, `Policy.reactive`): the rules do not let the user run the
-     * proof now, but it has a feed, and every feed has a rule that could.
-     * Derived from the same distribution as admission, never from objects.
+     * proof now, but it has a feed, and every feed has the skeleton of some
+     * rule's feed. Derived from the same rules as admission, never from objects.
      */
     reactive(user: User, proof: Proof): boolean {
         const fs = feeds(proof);
         return !this.distributes(user, proof) && fs.length > 0 &&
-            fs.every(f => this.policy.distribution(f.specification, f.givens).length > 0);
+            fs.every(f => this.policy.rules.some(r => shares(r, f.specification)));
     }
 
     /** The rules let the user read `key` with the bound proof: what `read` asks. */
     protected admits(user: User, key: FactId, proof: Proof): boolean {
-        return this.distributes(user, proof) && confirmsLeaf(proof, this.store, key);
+        return this.distributes(user, proof) && confirmsIncludes(proof.specification, proof.givens, this.store, key);
     }
 
     /** `PUT /content/{key}`. */

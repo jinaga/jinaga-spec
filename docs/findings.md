@@ -1771,7 +1771,7 @@ theorem holds for every policy.
 
 | | theorem | statement |
 |---|---|---|
-| SEC-1 | `read_authorized` | a read returns an object only to an authenticated user whom the rules cover on every feed of the proof, and only if some feed of `buildFeeds` delivers the content fact as its leaf, a feed the rules cover for that user (jinaga-spec#82) |
+| SEC-1 | `read_authorized` | a read returns an object only to an authenticated user, for a proof with at least one feed, each with the skeleton of some rule's feed under an assignment for which that rule shares with everyone or its user query yields the user, and only if a result binds the content fact to a projected label that is not an input (`Policy.ReadAuthorized`, jinaga-spec#82) |
 | | `read_feedless` | a bound proof whose specification has no feeds is refused with 403 |
 | SEC-2 | `read_integrity` | after any history, a read returns only bytes whose hash is the content fact's content hash |
 | SEC-3 | `stored_authorized` | every stored object was uploaded, those bytes, for that key, by a user the authorization rules let create the fact at the moment the upload was accepted |
@@ -1779,8 +1779,8 @@ theorem holds for every policy.
 | | `yields_iff_reads` | a proof yields a fact exactly when some result a replica reads (`Specification.Reads`) names it, at some depth of child specifications |
 | SEC-5 | `read_noninterference`, `write_noninterference` | to a reader the rules do not admit, or a writer they refuse, the answer does not depend on which objects are stored |
 | | `read_admitted`, `write_accepted` | an admitted reader with a bound proof gets the object, or 404 `not_uploaded`; an authorized upload of matching bytes within the constraints is stored, or answered 200 if the key already holds one |
-| RR-4 | `confirmsLeaf_eq_delivers`, `confirms_eq_yields` | the checks `read` runs, `Proof.confirmsLeaf` of the key at each feed's leaf and `Proof.confirms` of the user on each rule proof (bind the fact as a result and look for a solution), are `Proof.delivers` and `Proof.yields` on every proof whose leaves, or descendants, are well formed |
-| RR-1 | `read_badRequest`, `Proof.bound_iff` | an authenticated read is 400 exactly when the proof is not `Proof.Bound`: a fact for every given, every descendant well formed, the specification connected, and every feed's leaf well formed, which `Proof.bound` decides |
+| RR-4 | `confirmsIncludes_eq_includes`, `confirms_eq_yields` | the checks `read` runs, `Proof.confirmsIncludes` of the key at each projected label that is not an input and `Proof.confirms` of the user on each user query (bind the fact as a result and look for a solution), are `Proof.includes` and `Proof.yields` on every proof whose descendants are well formed (both from `confirmsWhere_eq_yieldsWhere`) |
+| RR-1 | `read_badRequest`, `Proof.bound_iff` | an authenticated read is 400 exactly when the proof is not `Proof.Bound`: a fact for every given, every descendant well formed, and the specification connected, which `Proof.bound` decides |
 | RW-6 | `write_tooLarge` | an authorized upload to a content-bearing fact that breaks the constraints is 413, and stores nothing, whether or not its bytes match the content hash |
 | | `Replicator.save_fresh`, `Replicator.run_closed` | a save stores the whole batch, and only if it is fresh, or nothing; after any history the store holds every predecessor of each fact it holds |
 
@@ -1820,8 +1820,9 @@ Decisions the statements forced:
   nothing is stored. The mutant that hashes first is caught only by
   `write_tooLarge` (jinaga/jinaga-spec#63).
 - **"Yields" is any projected fact, at any depth** (for the content key,
-  superseded by jinaga-spec#82, below: the key must be a feed's leaf; this
-  is still what a rule proof must yield of the reader). A proof yields `F` when
+  superseded by jinaga-spec#82, below: the key must be at a projected label
+  that is not an input; this is still what a user query must yield of the
+  reader). A proof yields `F` when
   some result names it, at any position: a reader the rules admit may see
   everything the specification returns. A child specification counts: its
   results under a solution of its parent are the results of the descendant
@@ -1937,11 +1938,12 @@ conditions on its givens, so no content theorem covers a proof that has them.
 jinaga.js's specification type has them, and evaluates them. The TypeScript
 store first accepted them and ignored them, so it served
 `(d: Document [!E { a: Archived [a->doc: Document = d] }]) { } => d` for an
-archived `d`, and a rule proof's given conditions were ignored the same way.
+archived `d`, and a rule proof's (now a user query's) given conditions were
+ignored the same way.
 Its `bound` now refuses a specification with conditions on any given
 (`hasGivenConditions`; a child specification shares its parent's givens),
-which answers a reader's proof 400 and makes a rule proof with them authorize
-nothing, as an unbound rule proof already does. The Lean generator cannot
+which answers a reader's proof 400 and makes a user query with them
+authorize nothing, as an unbound user query already does. The Lean generator cannot
 express such a proof, so `run-content-vectors.ts` checks both on two
 port-only cases. A later extension could accept them by reducing them to a
 match first (`reduceGivenConditions`, proved to keep what a replica reads by
@@ -1953,15 +1955,16 @@ so the descendant's unknowns are not distinct), `reserved-label` (the
 specification declares `__f`) and `unbound-given` (too few givens, and too
 many) expect 400.
 
-**Distribution rules are specifications (RR-3).** `Policy.distribution`
-gives, for a specification and its givens, one clause per feed, each the rule
-proofs that may authorize that feed: a rule `share(feed).with(users)` is the
-proof that runs `users` from the feed's givens. Which rule matches which feed
-is fixed by the model, so `distribution` reads no store.
-`Policy.distributes u s gs g` asks every clause for a bound rule proof that
-`Proof.confirms` on `g` names `u` (on a bound proof that is `Proof.yields`,
-`confirms_eq_yields`, which `admits_stable` reads); a rule proof that is not
-bound counts for nothing, so the policy needs no well-formedness hypothesis. The engine is the same as the
+**Distribution rules are specifications (RR-3).** A rule
+`share(share).with(user)` is a share specification and an optional user
+query (`Rule`; since jinaga-spec#82's restatement, data rather than a
+function the policy supplies). Which rule feed matches which feed is a
+skeleton comparison, which reads no store (`Rule.shares`); whether the rule
+names `u` is its user query, run with the facts the match assigns and
+checked with `Proof.confirms` on `g` (on a bound proof that is
+`Proof.yields`, `confirms_eq_yields`, which `admits_stable` reads); a user
+query that is not bound counts for nothing, so the policy needs no
+well-formedness hypothesis. The engine is the same as the
 reader's proof's (RR-3), and so are its inverses, which is what lets a save
 invalidate a cached decision (below). The named cases use membership:
 `(g: Group) { m: Member [ m->group: Group = g, !E { r: Removal [ r->member:
@@ -1970,8 +1973,8 @@ Member = m, !E { s: Restore [ s->removal: Removal = r ] } ] } ] u: Jinaga.User
 `check-content` the same rule over its random graphs.
 
 **The obligation on distribution rules** (superseded by jinaga-spec#82,
-below: a specification with no feeds is now refused, and a given is never a
-leaf, so the case below is 403). SEC-1 says the replicator asks the
+below: a specification with no feeds is now refused, and a given is an
+input, so the case below is 403). SEC-1 says the replicator asks the
 distribution engine and checks yields, and nothing more. A proof that names
 the content fact as its own given, `(d: Document) { } => d` with `d := F`, is
 well formed and yields `F` on every store that holds `F` (the vector
@@ -1988,11 +1991,11 @@ with rules that admit everyone.
 seed (2000 before jinaga-spec#75; the counts recorded in this file are from
 runs of 2000 unless they say otherwise), with a policy in which a content hash is one of three values. Besides
 SEC-1 to SEC-5 and `read_admitted`, it checks RR-1 (`read_badRequest`) and
-`confirmsLeaf_eq_delivers`, which it tests on the handler: for a bound proof,
-the handler's check of the key must be `Proof.delivers` (before
+`confirmsIncludes_eq_includes`, which it tests on the handler: for a bound
+proof, the handler's check of the key must be `Proof.includes` (before
 jinaga-spec#82, `confirms_eq_yields`, with rules that admit everyone). It
 also checks `Proof.confirms` against `Proof.yields` and
-`Proof.confirmsLeaf` against `Proof.delivers` on every bound read, and that a save stores only a fresh batch
+`Proof.confirmsIncludes` against `Proof.includes` on every bound read, and that a save stores only a fresh batch
 (`Replicator.save_fresh`) and keeps the store closed
 (`Replicator.run_closed`). The real handlers break none (they are proved). The
 counts are in the handlers' table below, from the same run as the cache's.
@@ -2001,24 +2004,25 @@ The seeds are fixed, so every run evaluates the same histories: what the
 number of histories buys is margin against a change to the generator, which
 replaces them. A mutant caught on n of N histories would be missed by another
 N from the same generator with chance about e^-n. At 1000 per seed the rarest
-mutant ("map a key to stored bytes of the same hash") is caught on 18 and 14
-histories (jinaga-spec#82's run), so a change to the generator alone turns the
-check red with chance well under 0.1%. (Before jinaga-spec#82's leaf
-fixture, the rarest was "skip the check that the givens are held", on 4 of
-each seed.) The last line of `check-content`'s
+mutant ("look up the object when the hold starts") is caught on 10 and 13
+histories (the 2026-12-03 run), so a change to the generator alone turns the
+check red with chance well under 0.1%. (Before jinaga-spec#82's fixture, the
+rarest was "skip the check that the givens are held", on 4 of each seed.) The last line of `check-content`'s
 report names the rarest mutant and that chance. Halving to 500 would raise it
 to about 14%. The three mutants that were rarer still, caught on 1 to 3 of
 1000, are now reached by cases built for them (below), drawn from a generator
 of their own so that the random histories are unchanged.
 
-What each new statement rules out: `confirmsLeaf_eq_delivers` every mutant
-of the check (one that ignores child specifications' feeds refuses an
+What each new statement rules out: `confirmsIncludes_eq_includes` every
+mutant of the check (one that ignores child specifications refuses an
 admitted reader, which `read_admitted` also sees; one that drops the pinned
-match's conditions or confirms at an earlier unknown serves a reader whose
-proof delivers nothing, which SEC-1 also sees; one that skips the feed's
-givens being held is seen by it alone, since the rule, run with the same
-given, is not held either); `read_badRequest` a 400 check that misses an
-ill-formed child specification, which `confirmsLeaf_eq_delivers` does not cover;
+match's conditions, admits a given, or tests inputs by label serves a reader
+whose proof includes nothing, which SEC-1 also sees; one that skips the
+givens being held is caught by SEC-1 and SEC-5 as well since
+jinaga-spec#82, whose `Policy.ReadAuthorized` asks that the givens be held,
+on histories where the rules admit the reader without reading that given);
+`read_badRequest` a 400 check that misses an ill-formed child specification,
+which `confirmsIncludes_eq_includes` does not cover;
 `Replicator.save_fresh` a save that stores a batch that is not fresh, and
 `Replicator.run_closed` one that stores a batch naming a predecessor it does
 not hold. On the random histories each of the last two is caught by its own
@@ -2029,19 +2033,21 @@ eight binds a given to the key read, whatever its type, so that a given the
 store does not hold as one is tried, and each history reads one proof whose
 child specification declares its parent's unknowns again. Random
 specifications rarely yield a document, so only 48 of 82000 random reads are
-served on seed 1 (61 on seed 2), and the success path is thin there. The vectors
-cover it: `vectors/content/` holds twenty-eight named histories on one
-documents-in-groups model, among them the documents read as a child
+served on seed 1 (61 on seed 2) before jinaga-spec#82, and the success path is
+thin there; with the fixture, 1999 of 49415 reads are served on seed 1 (1906
+of 48990 on seed 2). The vectors
+cover it: `vectors/content/` holds 46 named histories (as of jinaga-spec#82)
+on one documents-in-groups model, among them the documents read as a child
 specification, a proof projecting both a given and an unknown, a pinned match
 with an existential condition, a given the store does not hold, and (for the
 cache, below) a revocation, a restore, a given arriving, a batch whose facts
 change a result only together, a batch that is not fresh, and one that is
 not closed. Each is checked to catch the mutants it names, and together they
-catch all fifteen of the handlers' and all six of the cache's.
+catch every mutant of the handlers', the cache's and the hold's.
 `ports/typescript/content-store.ts` is a reference port that passes them,
-computing yields with the port of `Proof.confirms`
+computing inclusion with the port of `Proof.confirmsIncludes`
 (`ports/typescript/content-proof.ts`), which the harness also checks against
-each vector's `yields`.
+each vector's `includes`.
 
 ### The content hash (jinaga-spec#64)
 
@@ -2079,129 +2085,172 @@ bytes that are not valid UTF-8 do not survive decoding. The runner checks
 that `computeStringHash` of `not-utf8`'s lossily decoded text differs from its
 content hash.
 
-### Content is read only as a feed's leaf (jinaga-spec#82)
+### Content is read through rules that cover every feed (jinaga-spec#82)
 
 Production admitted, for an authenticated stranger, `(d: Document) { x:
 Document [x = d] } => x` with `d` bound to a document, and two more proofs
 like it (jinaga/jinaga-server#280). The spec allowed it too: with no clauses
 `Policy.distributes` was the empty conjunction, and `Proof.confirms` accepted
-the key at any projected label, so a given, an alias (`x = d`) or a
-predecessor walk (`g = d->group`), which no feed delivers, could hold the key
-without the rules ever being asked about a feed that reaches it.
+the key at any projected label, so a given or an alias (`x = d`) could hold
+the key without the rules ever being asked about a feed that reaches it.
 
-The rule, settled by the maintainer on 2026-12-02: a reader may have a fact's
-content only if a feed of the presented specification delivers that fact as
-its leaf, and the rules cover that feed for that reader. The model now says
-so by construction:
+**The rule** (restated by the maintainer on 2026-12-03; `docs/status.md`). A
+content read by an authenticated user with a bound proof is admitted iff:
 
-- `Proof.feeds` is `buildFeeds (withDistinctLabels p.spec)`, each feed run
-  with the facts the proof binds to its givens (`Proof.feedGivens`). The
-  renaming is the one `feed-builder.ts` applies (jinaga-spec#71).
-- `Specification.leaf` projects the unknown a feed's last match introduces.
-  `Proof.delivers` asks whether some feed's leaf yields the key;
-  `Proof.confirmsLeaf` is the replicator's check of it, pinning the key at
-  each leaf. The leaves are read from `buildFeeds`, not from the matches, so
-  the labels the rules are asked about and the labels that may hold the key
-  are one set.
-- `Policy.distribution` takes one feed and its given facts, and returns that
-  feed's rule proofs. `Policy.covers` asks one feed's rules, and
-  `Policy.distributes` asks that the proof has a feed and that every feed is
-  covered. "One clause per feed" is a definition, and the old docstring
-  obligation, at least one clause, is now a refusal (`read_feedless`).
-- Rule proofs keep the projection-based `Proof.yields` and `Proof.confirms`:
-  a rule `share(feed).with(users)` names the user by projection, and the user
-  is not a leaf of anything.
+1. **Consistency.** The proof's specification has at least one feed
+   (`Specification.feeds`: `buildFeeds (withDistinctLabels s)`), and every
+   feed `f` has a rule `R` and a feed `f'` of `R`'s share specification with
+   `skeletonsEqual (skeletonOf f') (skeletonOf f)`, and an assignment `a ∈
+   permutationsOf` under which `R` has no user query or its user query
+   yields the reader (`Rule.covers`). Different feeds may be covered by
+   different rules; no feeds is refused (`read_feedless`).
+2. **Inclusion.** Some descendant's result binds the key to a projected
+   label whose skeleton fact is not an input: not a given, and not an alias
+   of a given (`Proof.includes`, `Specification.isInput`).
 
-`read_authorized` (SEC-1) now names the feed: if `read` returns an object,
-the user is some `u`, `P.distributes u p` holds, and some `f ∈ buildFeeds
-(withDistinctLabels p.spec)` delivers the key as its leaf
-(`Specification.DeliversLeaf`: its last match `m`, its givens held, a
-solution of its matches with `σ m.unknown.name = some key`), and the rules
-cover that same `f`. `Proof.leaf_yields` relates a leaf's `yields` to that
-semantic statement, and `Proof.delivers_iff` lifts it to the proof.
-`cached_read_authorized` restates it for the cached replicator;
-`held_authorized` concludes `Policy.admits`, from which it follows.
+`read_authorized` states both, written out as `Policy.ReadAuthorized`: an
+authenticated `u`; at least one feed; every feed with a rule feed of an equal
+skeleton and an assignment under which the rule shares with everyone or its
+user query yields `u`; and a descendant's solution binding a non-input
+projected label to the key. `cached_read_authorized` restates it for the
+cached replicator; `held_authorized` concludes `Policy.admits`, from which it
+follows.
 
-**A hypothesis, checked rather than proved.** `confirmsLeaf_eq_delivers`
-needs every leaf well formed (`confirms_eq_yields` on the leaf, whose only
-descendant is itself, `Specification.descendants_leaf`). That a well-formed,
-connected specification's feeds have well-formed leaves is not proved here.
-`Proof.bound` checks it (`p.feeds.all fun f => isWellFormed f.spec.leaf`),
-`Proof.Bound` states it, `Proof.bound_iff` decides it, the port runs the same
-check (`bound`, `ports/typescript/content-store.ts`), and `check-content`
-throws if the check ever refuses a proof the other three checks accept. No
-vector violates it, and none can be built while that holds; a mutant that
-skips it is unobservable for the same reason, so there is none.
+**The model.** `Policy.distribution` (a function from a feed to rule proofs)
+is gone: a policy holds concrete rules (`Rule`: a share specification and an
+optional user query), and the replicator computes the match itself.
+`Skeleton.lean` is a line-for-line model of jinaga.js's
+`skeletonOfSpecification`, `skeletonsEqual`, `compareSets` and
+`permutationsOf` (src/specification/skeleton.ts,
+src/distribution/distribution-engine.ts, 6.18.0), and
+`ports/typescript/skeleton.ts` ports it. The conformance probe's new
+`skeleton` check compares the port with jinaga.js on every feed of every
+content vector's specification and rules' share specifications: all 442
+agree, nested not-exists included. Deliberate differences, documented in
+`Skeleton.lean`: a path condition whose right-hand label has no fact names
+fact 0 rather than throwing, and the two sides' types are not checked (a
+bound proof can reach either, vectors `label-before-walk` and
+`type-mismatch`, and is refused with 403 where jinaga.js throws); outputs are not recorded, since equality does
+not read them; and the user query is run with the facts the assignment gives
+the share specification's givens, matched to the rule feed's givens by
+name (`Rule.userProof`), not by position (below).
 
-**Reactive (RR-6).** `Policy.reactive` is `!distributes`, the proof has a
-feed, and every feed has a rule. A proof with no feeds is never distributed,
-so it is not Reactive: Denied, final (`denied_final`).
+`Proof.yieldsWhere` and `Proof.confirmsWhere` take the label selector as a
+parameter, so `yields`/`includes` and `confirms`/`confirmsIncludes` are one
+definition each and one proof (`confirmsWhere_eq_yieldsWhere`,
+`Proof.yieldsWhere_iff`, `yieldsWhere_stable`), with the four named facts as
+one-line corollaries.
 
-**The cache.** `Policy.invalidates` asks `Proof.mayChange` of each leaf for
-the key, and of each rule proof of each feed for the user. `yields_stable`
-now needs only that the proof's descendants are well formed, not `bound`;
-`delivers_stable` reads it on each leaf, and `distributes_stable` on each
-rule proof.
+**The leaf rule, rejected.** The first version of #82 (2026-12-02, commit
+64a922b) admitted the key only as a feed's leaf, the unknown its last match
+introduces. It was proved, and rejected: it refuses `{doc=d comment=c}` with
+the key at `d`, an earlier unknown of a feed that the reader may see, and it
+made a predecessor walk or an alias the leaf of a feed whose last match it
+was. The inclusion test above replaces it, and `Specification.leaf`,
+`Proof.delivers`, `Proof.confirmsLeaf`, their lemmas and the leaf hypothesis
+of `Proof.bound` are deleted. `key-at-an-earlier-unknown` is now admitted.
 
-**A given no feed uses does not delay a read.** Feeds keep only the givens
-their matches use (`asFeed`). Before, `read` returned nothing until every
-given was held; now a given no feed uses is not read. That follows from the
-rule (the key's feed does not read it), and the random histories' old ending
-with two such givens arriving late no longer changes a decision. It is
-replaced by an ending in which a copy of a used given arrives with the
-reader's membership of the copy's group (`genEndings`).
+**Hypotheses, and their checks.** No new theorem adds a hypothesis on its
+input. `read_authorized` and `Rule.covers_sound` have none;
+`confirmsIncludes_eq_includes` needs every descendant well formed, as
+`confirms_eq_yields` did, which `Proof.bound` checks (`Proof.bound_iff`), the
+port checks (`bound`), and the vectors' 400 cases refuse; `Proof.bound` lost
+its leaf conjunct, so it is exactly the given count, `isWellFormedDeep` and
+`isConnectedDeep`. A user query is checked with the same `Proof.bound` before
+`Proof.confirms` reads it (`Rule.covers`). `distributes_stable` and
+`admits_stable` take `Proof.mayChange` of each user query that may cover a
+feed (`Policy.userProofs`), which is what `Policy.invalidates` computes.
 
-Mutants (`ContentMutants.lean`, written before the statements), each caught
-by the statement its label names; the counts are in the handlers' table
-below:
+**Reactive (RR-6).** `Policy.reactive` is `!distributes`, at least one feed,
+and every feed with the skeleton of some rule's feed (`Rule.shares`, which
+reads no graph). `Rule.covers_shares` gives `denied_final`.
 
-- distribute a proof with no feeds, and confirm at any projected label
-  (jinaga/jinaga-server#280). The vacuous half alone is unobservable on a
-  read: with leaf-only confirmation, a proof with no feeds has no leaf to
-  confirm, so the mutant combines both halves, as production did;
-- confirm the key at any projected label (the old `Proof.confirms`);
-- synthesize a feed for each projected given, ask the rules about it, and let
-  it confirm the given (jinaga/jinaga-server#311's `projectedGivenFeeds`);
-- ask the rules about the first feed only, so a leaf of another feed is
-  served without its rules being asked;
-- confirm the key at an earlier unknown of a feed;
-- feeds of the top-level specification only, ignoring child specifications
-  (replaces "bind only the first projected label", which leaf-only
-  confirmation makes vacuous).
+**Mutants** (`ContentMutants.lean`, written before the statements; counts in
+the handlers' table below). Each is caught by the statement its label names,
+on the random histories and on a named vector:
 
-`Mutant`'s read decision is now two fields, `distributes` and `confirm`, so
-`check-content` checks `confirmsLeaf_eq_delivers` on the handler's `confirm`
-directly. The check-content policy chooses a feed's rule by its last given,
-so two feeds of one proof can be covered differently, which the first-feed
-mutant needs.
+- skeletonContains in place of equality (`sub-feed-not-covered`);
+- decide whether a label is an input by its name, so an alias of a given
+  passes (`alias-of-a-given`);
+- ask one rule to cover every feed: refuses more, so `read_admitted`
+  catches it (`feeds-covered-by-different-rules`);
+- distribute a proof with no feeds (`predecessor-without-feeds`; on
+  `alias-without-feeds` the key is an input, so inclusion refuses it too);
+- include the key at any projected label, a given included
+  (`content-fact-as-given`, `given-and-unknown-projected`);
+- skip the user query (`reader-not-distributed`);
+- ignore not-exists conditions in the skeleton comparison
+  (`filter-differs-from-rule`). Comparing nested not-exists conditions
+  too is not observable: a feed's filters are levels with path conditions
+  only (`buildFeeds_feedShape`), so there is no such mutant;
+- ask the rules about the first feed only (`rules-asked-of-every-feed`);
+- no inclusion check, no distribution check, the top-level specification
+  only, drop the pinned match's conditions, skip the givens being held.
 
-`check-content` needed two changes to reach these mutants. Random
-specifications of `genSpec` use two fact types and two roles, so on 40
-histories the no-feeds, first-feed and skip-held mutants and four of the six
-cache mutants were caught on none: they rarely have a feedless proof that
-projects a held fact, two feeds with different givens, a given of the wrong
-type whose walk still reaches a leaf, or a given arriving alone. Half the
-histories whose rule is membership of a feed's last given now end with the
-leaf fixture (`fixture`, `CheckContent.lean`): facts of the content cases'
-types with ids no random history uses, read with the content cases'
-specifications. Each per-feed rule proof and leaf also adds to a history's
-cost, and nested negative conditions can give a random specification
-hundreds of feeds (914 at most of 300 drawn, median 2), so `genContentSpec`
-draws again any specification with more than `maxFeeds` (30) feeds;
-`check-feeds` still covers the large ones.
+The #311 mutant (synthesize a feed for each projected given) is dropped: a
+synthesized feed with no matches has an empty skeleton, which no rule feed
+has, so it changes no decision.
 
-Vectors (`vectors/content/`): refused for a member and a non-member,
-`alias-not-a-leaf`, `predecessor-not-a-leaf`, `alias-beside-a-feed`,
-`content-fact-as-given` (now 403), and `earlier-unknown-of-a-feed`; admitted
-for a member only, `leaf-of-a-feed` and `child-specification-yields` (a leaf
-inside a child specification); `rules-asked-of-every-feed` refuses a leaf of
-a feed no rule matches, at once even when held; `given-and-unknown-projected`
-now refuses the projected given (403, was 404). Rules are chosen per feed by
-the types of its givens (`vectors/README.md`). `given-not-held` catches the
-check that skips the feed's givens only through each read's `delivers`: a
-rule run with the same given, of the same type, is not held either, so no
-response differs, and `lake exe vectors` counts a check mutant caught when a
-vector's `delivers` differs from the check, as a port's runner does.
+**Why check-content needed a memo.** The rule recomputes each rule's feeds
+and every skeleton on every decision, and `check-content` asks for one on
+every read of every mutant: 1000 histories ran past ten minutes.
+`ContentMutants.Prepared` computes the rules' feeds and skeletons, the
+proofs' feeds and the user queries' `Proof.bound` once per history, and the
+mutant families read through it; `check-content` throws unless
+`Distribution.distributes {}` is `Policy.distributes` and `Prepared.reactive`
+is `Policy.reactive` on every read, and the cache and hold families agree with
+`Cached.step` and `Holding.step` on every request. The spec is unchanged.
+The fixture gained four reads: user 101's after the revocation (a rule feed
+of the same skeleton whose user query does not name him), a filter that
+differs from every rule's in a role, and a document with no object whose
+content hash matches one stored, for the user-query, not-exists and SEC-4
+mutants.
+
+**jinaga.js: suspected bugs, recorded and not copied.**
+
+- *The user query's givens are positional, the permutation is not.*
+  `canDistributeTo` passes `permutationsOf`'s result straight to
+  `store.read(permutation, rule.user)`, but the permutation is indexed by
+  the rule *feed's* given positions, and jinaga.js's `buildFeeds` orders a
+  feed's givens by first use, not as the share specification declares them.
+  The probe shows the reordering: `(a: Group, b: Folder) { d: Document [
+  d->folder: Folder = b, d->group: Group = a ] } => d` has the one feed
+  `(b: Folder, a: Group) { ... }`. So the user query, whose givens are the
+  share specification's, receives the folder for `a` and the group for `b`.
+  With givens of different types it finds no user (a false refusal); with
+  two givens of one type it asks the wrong question, which could admit a
+  reader the rule does not. A feed that drops an unused given misaligns the
+  same way. Confirmed by reading the code and the probe's feed order; not
+  run end to end through `DistributionEngine`. The spec matches the givens
+  by name (`Rule.userProof`).
+- *A second zero-role path condition on a known unknown is dropped.* In
+  `addPathCondition`, a condition with no roles on either side whose unknown
+  is already known adds no edge, so `e = d` vanishes from the skeleton: the
+  probe gives `(g: Group) { d: Document [ d->group: Group = g ] e: Document
+  [ e->group: Group = g, e = d ] }` and the same feed without `e = d` equal
+  skeletons. A rule sharing only the diagonal then covers a reader's feed of
+  every pair. `Skeleton.lean` keeps the behaviour, to match jinaga.js's
+  decisions; SEC-1 is stated against it, so the theorem holds of the model
+  as it is.
+- *An unknown right-hand label throws.* jinaga.js throws "Label ... not
+  found"; the model names fact 0. A bound proof can reach it (vector
+  `label-before-walk`; jinaga.js's parser rejects the text, but not the
+  JSON); it is refused with 403, since no rule feed has fact 0. A
+  not-exists condition whose sides differ in type throws too, and is
+  refused the same way (vector `type-mismatch`).
+
+None is filed; the `file-divergence` skill drafts them on request.
+
+**Vectors** (`vectors/content/`). New: `feeds-covered-by-different-rules`,
+`sub-feed-not-covered`, `filter-differs-from-rule`, `shared-with-everyone`,
+and `ban-and-unban` (admitted, refused under a `Ban`, admitted after its
+`Unban`, refused under a second `Ban`; Eve refused).
+Renamed: `alias-not-a-leaf` to `alias-without-feeds`,
+`predecessor-not-a-leaf` to `predecessor-without-feeds`,
+`alias-beside-a-feed` to `alias-of-a-given`, `leaf-of-a-feed` to
+`documents-of-a-group`, and `earlier-unknown-of-a-feed` to
+`key-at-an-earlier-unknown`, now admitted. Each read carries `includes` in
+place of `delivers`, and each rule is `{share, user}`.
 
 ### Revocation and the proof cache: SEC-7 and NF-2
 
@@ -2223,8 +2272,9 @@ admitted)`. A read with no token, or with a proof that is not bound, is
 answered as `Replicator.read` answers it; otherwise the decision comes from
 the cache, or is computed as `read` computes it (`Proof.confirms`) and cached.
 Saving a fresh batch `B` onto `g` drops an entry when `B` may change the
-reader's proof's yields of the key, or some rule proof's yields of the user
-(`Policy.invalidates`). "May change `q.yields · k`" is `Proof.mayChange`: some
+reader's proof's inclusion of the key, or the yields of the user by some
+user query that may cover one of its feeds (`Policy.invalidates`,
+`Policy.userProofs`). "May change `q.yields · k`" is `Proof.mayChange`: some
 descendant `d` of `q.spec` has a row of `candidates d (d.bindGivens q.givens) g
 B` (`Reorder.lean`) containing `k`. Reads change the state, so a history
 (`Request`) holds reads as well as events.
@@ -2233,13 +2283,13 @@ B` (`Reorder.lean`) containing `k`. Reads change the state, so a history
 |---|---|
 | `isFresh_iff` | the freshness check `save` runs decides `Fresh`, the hypothesis of `candidates_complete` |
 | `Replicator.save_fresh` | a save stores the whole batch, and only if it is fresh, or nothing |
-| `yields_stable` | for a bound proof and a fresh batch that `mayChange` does not flag, `yields` is unchanged |
+| `yieldsWhere_stable` | for a bound proof and a fresh batch that `mayChange` does not flag, `yieldsWhere` is unchanged, whichever labels it selects |
 | `admits_stable` | for an entry with a bound proof that the save does not invalidate, `Policy.admits` is unchanged |
 | `cache_valid` | after any history, every cache entry's proof is bound and its decision is `Policy.admits` on the current store |
 | `cached_read` | after any history, the cached replicator answers every read exactly as `Replicator.read` does on the state the same saves and uploads produce |
-| `cached_read_authorized` | SEC-7, pointwise: a read answered with an object, from the cache or not, is by an authenticated user whom the rules admit on the store at that moment, and whose proof yields the fact there |
+| `cached_read_authorized` | SEC-7, pointwise: a read answered with an object, from the cache or not, is authorized on the store at that moment as `read_authorized` says (`Policy.ReadAuthorized`) |
 
-`yields_stable` is `candidates_complete` read for one fact: whether a proof
+`yieldsWhere_stable` is `candidates_complete` read for one fact: whether a proof
 yields `k` depends only on which rows naming `k` it reads, and every row a
 fresh batch adds or removes is a candidate, so if no candidate names `k`,
 neither does any change. No theorem has a hypothesis on the history: `save`
@@ -2255,18 +2305,19 @@ preceded by a later fact saved alone before a predecessor it names, with a few
 proofs read again and again through the history. Each cache mutant
 invalidates too little, in one way, and must be caught by `cached_read` and
 by a named vector. Every count in this section is from one run of
-`check-content` at jinaga-spec#82, of 1000 histories, on seeds 1 and 2
-(`verify.sh` runs both). The leaf fixture ends about a third of the histories
-and catches every cache mutant, so most of each count is the fixture's:
+`check-content` on 2026-12-03 (jinaga-spec#82's restated rule), of 1000
+histories, on seeds 1 and 2 (`verify.sh` runs both). The fixture ends half
+the histories and catches every cache mutant, so most of each count is the
+fixture's:
 
 | cache mutant | caught on (seed 1, seed 2) | named vector | what `cached_read` rules out |
 |---|---|---|---|
-| invalidate only on a fact of the content fact's type | 325, 318 | `membership-revoked` | a cache keyed to the content's own facts misses a `Removal`, which the rule reads |
-| ignore a given arriving in the batch | 320, 306 (see below) | `given-arrives` | a given was not stored, so nothing was read; when it arrives every result is new, and no inverse need find it |
-| read each fact of a batch alone | 320, 307 (see below) | `batch-arrives-together` | facts that change a result only together (a group, its document and a membership): each fact's inverses must read the whole batch (jinaga/jinaga-spec#11) |
-| never invalidate on a revocation (gained-direction inverses only) | 321, 307 | `membership-revoked` | the SEC-7 scenario: a removal under a negative existential condition is a loss, which only the other direction's inverses find |
-| keep the entries the rules refused | 353, 349 | `membership-restored` | a restore turns a refusal into an admission, so refusals must be dropped too |
-| invalidate on the reader's proof only, never the rules | 323, 318 | `membership-revoked` | a reader who loses distribution rights, with the proof still yielding the fact |
+| invalidate only on a fact of the content fact's type | 499, 474 | `membership-revoked` | a cache keyed to the content's own facts misses a `Removal`, which the rule reads |
+| ignore a given arriving in the batch | 495, 471 (see below) | `given-arrives` | a given was not stored, so nothing was read; when it arrives every result is new, and no inverse need find it |
+| read each fact of a batch alone | 495, 470 (see below) | `batch-arrives-together` | facts that change a result only together (a group, its document and a membership): each fact's inverses must read the whole batch (jinaga/jinaga-spec#11) |
+| never invalidate on a revocation (gained-direction inverses only) | 497, 473 | `membership-revoked` | the SEC-7 scenario: a removal under a negative existential condition is a loss, which only the other direction's inverses find |
+| keep the entries the rules refused | 508, 489 | `membership-restored` | a restore turns a refusal into an admission, so refusals must be dropped too |
+| invalidate on the reader's proof only, never the rules | 499, 474 | `membership-revoked` | a reader who loses distribution rights, with the proof still yielding the fact |
 
 The arrival and batch mutants were rare on random histories (1 or 2 of 2000
 on each seed): a given usually arrives before anything that could admit a
@@ -2277,11 +2328,11 @@ delays a read, so the case is a proof from the history whose first given is a
 copy of the original (a new fact of its type, with its predecessors), read
 by a reader who is a member of the copy's group only once it arrives: refused
 and cached; then the copy and the membership saved in one batch, and the
-read again. Since jinaga-spec#82, half the histories whose rule is membership
-of a feed's last given also end with the leaf fixture (`CheckContent.lean`),
+read again. Since jinaga-spec#82, half the histories also end with the
+fixture (`CheckContent.lean`),
 which revokes a membership between two reads and has a given arrive alone,
 in a batch that adds no result and no membership, so that only the arrival
-rule finds it. The counts in the table are from the jinaga-spec#82 run, of
+rule finds it. The counts in the table are from the 2026-12-03 run, of
 1000 histories; the named vectors catch each one directly.
 
 An earlier draft listed a seventh cache mutant, "store a batch without
@@ -2295,30 +2346,33 @@ The handlers' mutants, from the same run:
 
 | mutant | caught on (seed 1, seed 2) | by |
 |---|---|---|
-| no yields check | 947, 940 | SEC-1, SEC-5, `confirmsLeaf_eq_delivers` |
-| confirm the key at any projected label (the old `Proof.confirms`) | 394, 373 | SEC-1, SEC-5, `confirmsLeaf_eq_delivers`, `read_admitted` |
-| distribute a proof with no feeds, and confirm at any projected label (#280) | 326, 315 | SEC-1, SEC-5, `confirmsLeaf_eq_delivers` |
-| synthesize a feed for each projected given (#311) | 588, 581 | SEC-1, SEC-5, `confirmsLeaf_eq_delivers`, `read_admitted` |
-| ask the rules about the first feed only | 320, 305 | SEC-1, SEC-5 |
-| the check reads the top-level specification's feeds only | 325, 311 | `confirmsLeaf_eq_delivers`, `read_admitted` |
-| the check confirms at an earlier unknown of a feed | 357, 338 | SEC-1, SEC-5, `confirmsLeaf_eq_delivers` |
-| the check drops the pinned match's own conditions | 335, 304 | SEC-1, SEC-5, `confirmsLeaf_eq_delivers` |
-| the check skips the feed's givens being held | 319, 305 | `confirmsLeaf_eq_delivers` |
-| RR-1 checks only the top-level specification | 923, 919 | RR-1 |
-| RR-1 skips the connectedness check | 96, 90 | RR-1 |
-| no distribution check | 353, 338 | SEC-1, SEC-5 |
-| store bytes without hashing them | 334, 339 | SEC-2, SEC-3 |
-| authorize the fact's presence, not the writer (RW-4) | 577, 581 | SEC-3, SEC-5 |
-| map a key to stored bytes of the same hash (ST-3) | 18, 14 | SEC-3 |
-| look an object up by its content hash (ST-1) | 32, 30 | SEC-4, `read_admitted` |
-| answer 404 before checking the proof (RR-5) | 682, 698 | SEC-5 |
-| answer a repeat upload before checking the writer (RW-8) | 408, 399 | SEC-5, `write_tooLarge` |
-| check the hash before the constraints | 74, 92 | `write_tooLarge` |
-| store a batch without checking it is fresh | 271, 288 | `Replicator.save_fresh` |
-| store a batch that names a predecessor not stored | 401, 408 | `Replicator.run_closed` |
+| no inclusion check | 945, 946 | SEC-1, SEC-5, `confirmsIncludes_eq_includes` |
+| ask the rules about the first feed only | 497, 471 | SEC-1, SEC-5 |
+| distribute a proof with no feeds | 496, 472 | SEC-1, SEC-5 |
+| skip the user query | 502, 481 | SEC-1, SEC-5 |
+| cover a feed by a rule feed that contains it (`skeletonContains`) | 495, 470 | SEC-1, SEC-5 |
+| ignore not-exists conditions in the skeleton comparison | 495, 470 | SEC-1, SEC-5 |
+| ask one rule to cover every feed | 501, 474 | `read_admitted` |
+| the check reads the top-level specification only | 499, 474 | `confirmsIncludes_eq_includes`, `read_admitted` |
+| include the key at any projected label, a given included | 530, 502 | SEC-1, SEC-5, `confirmsIncludes_eq_includes` |
+| decide whether a label is an input by its name | 499, 475 | SEC-1, SEC-5, `confirmsIncludes_eq_includes` |
+| the check drops the pinned match's own conditions | 260, 277 | SEC-1, SEC-5, `confirmsIncludes_eq_includes` |
+| the check skips the givens being held | 496, 472 | SEC-1, SEC-5, `confirmsIncludes_eq_includes` |
+| RR-1 checks only the top-level specification | 899, 910 | RR-1 |
+| RR-1 skips the connectedness check | 97, 97 | RR-1 |
+| no distribution check | 506, 485 | SEC-1, SEC-5 |
+| store bytes without hashing them | 339, 318 | SEC-2, SEC-3 |
+| authorize the fact's presence, not the writer (RW-4) | 677, 655 | SEC-3, SEC-5 |
+| map a key to stored bytes of the same hash (ST-3) | 20, 16 | SEC-3 |
+| look an object up by its content hash (ST-1) | 496, 472 | SEC-4, `read_admitted` |
+| answer 404 before checking the proof (RR-5) | 756, 751 | SEC-5 |
+| answer a repeat upload before checking the writer (RW-8) | 532, 523 | SEC-5, `write_tooLarge` |
+| check the hash before the constraints | 76, 83 | `write_tooLarge` |
+| store a batch without checking it is fresh | 305, 282 | `Replicator.save_fresh` |
+| store a batch that names a predecessor not stored | 428, 402 | `Replicator.run_closed` |
 
-Seed 1 saves 299 batches that are not fresh and 679 that are not closed
-(seed 2: 319 and 669): a batch the replicator refuses drops its new facts,
+Seed 1 saves 328 batches that are not fresh and 705 that are not closed
+(seed 2: 311 and 676): a batch the replicator refuses drops its new facts,
 so later batches that name them are not closed either.
 
 The TypeScript port `ports/typescript/content-cache.ts` caches and
@@ -2337,10 +2391,10 @@ Reactive returns the object.
 
 **Reactive is derived** from the distribution rules, as jinaga-server derives
 it, not taken as a parameter. `Policy.reactive u p g` is `!distributes`, the
-proof has a feed, and `distribution` gives every feed some rule: not admitted
-on the current store, read through the rule proofs' `Proof.confirms`, and
-every feed matched by some rule, which `distribution` fixes without reading a
-graph (jinaga-spec#82; before it, the rules were asked of the whole proof, and
+proof has a feed, and every feed has the skeleton of some rule's feed: not
+admitted on the current store, read through the user queries'
+`Proof.confirms`, and every feed matched by some rule's skeleton, which reads
+no graph (`Rule.shares`, jinaga-spec#82; before it, the rules were asked of the whole proof, and
 a proof with no feeds could be Reactive). The three points this
 leaves open are decided in `docs/status.md`: every clause rather than any
 (`denied_final`), only the `distributes` half holds a read, and composition is
@@ -2386,23 +2440,26 @@ The mutants each break one rule of the hold (`holdMutants`,
 `ContentMutants.lean`). `check-content` runs each history a second time with
 half its reads made holds of zero to five ticks and a tick after one request
 in four, from its own generator, so the counts above are unchanged. Seed 1
-makes 8132 holds, of which 3332 are held (seed 2: 7876, 3336); the counts are
-from the jinaga-spec#82 run, of 1000 histories.
+makes 11378 holds, of which 2303 are held (seed 2: 11044, 2194); the counts
+are from the run of 2026-12-03 (jinaga-spec#82's restated rule), of 1000
+histories.
 
 | hold mutant | caught on (seed 1, seed 2) | by | named vector |
 |---|---|---|---|
-| answer 403 while Reactive | 886, 873 | `held_not_forbidden` | `hold-membership-arrives`, `hold-revoked` |
-| decide the hold by reading objects (hold only if an object is stored) | 886, 873 | `held_noninterference`, `held_not_forbidden` | `hold-object-uploaded` |
-| wake only on saves of the content fact's type | 211, 210 | `held_live`, `wake_on_invalidates` | `hold-membership-arrives` |
-| look up the object when the hold starts | 40, 41 (see below) | `held_live` | `hold-object-uploaded` |
-| never time out | 778, 782 | `held_expires` | `hold-times-out` |
+| answer 403 while Reactive | 735, 700 | `held_not_forbidden` | `hold-membership-arrives`, `hold-revoked` |
+| decide the hold by reading objects (hold only if an object is stored) | 735, 700 | `held_noninterference`, `held_not_forbidden` | `hold-object-uploaded` |
+| wake only on saves of the content fact's type | 294, 286 | `held_live`, `wake_on_invalidates` | `hold-membership-arrives` |
+| look up the object when the hold starts | 10, 13 (see below) | `held_live` | `hold-object-uploaded` |
+| never time out | 571, 550 | `held_expires` | `hold-times-out` |
 
 The mutant that looks the object up at the start was rare on random histories
 (2 or 3 of 2000): it needs a reader held before an upload and admitted after
 it. Since jinaga-spec#75, half the histories end with that case: a read held
 by a reader who is not yet a member, of a key the proof yields, an upload of
-the key while it is held, and the membership that admits the reader. The
-count in the table is from that commit's run, of 1000 histories; the named
+the key while it is held, and the membership that admits the reader. Under
+the restated #82 rule fewer of those cases admit the reader (a feed's rule is
+drawn for three feeds in four), so the count fell from 40 to 10 and 13 of
+1000, still a chance of about e^-10 that another 1000 miss it; the named
 vector catches it directly. No security theorem catches it: it answers 404
 where an object is stored, which serves nothing it should not, and only
 `held_live` asks for the object stored when the read is answered.

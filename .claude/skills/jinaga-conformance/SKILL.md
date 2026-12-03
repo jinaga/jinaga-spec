@@ -33,6 +33,8 @@ npx tsx $P disconnected ../../vectors/feeds         # detectDisconnectedSpecific
 npx tsx $P feeds my-spec.jinaga                     # jinaga.js buildFeeds, as text
 npx tsx $P sql ../../vectors/feeds                  # jinaga-server SQL for the vectors' feeds
 FEEDS=jinaga npx tsx $P sql ../../vectors/feeds     # ...for jinaga.js's own feeds
+npx tsx $P skeleton ../../vectors/content           # jinaga.js skeletonOfSpecification vs skeleton.ts
+SHOW=1 npx tsx $P skeleton my-spec.jinaga           # ...and print each feed's skeleton
 ```
 
 `JINAGA_JS` and `JINAGA_SERVER` default to sibling checkouts. The probe exits 1 when it reports any problem, and a `.jinaga` file must hold one specification and nothing after it. The `sql`

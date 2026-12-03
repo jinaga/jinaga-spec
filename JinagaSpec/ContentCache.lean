@@ -9,14 +9,15 @@ The replicator SHOULD cache proof results per user, specification and givens
 entry. `Cached` is the replicator of `Content.lean` with a cache of
 `Policy.admits` decisions, keyed by user, proof and content key.
 
-A decision is `P.distributes u p g && p.delivers g key`, and both parts are
-proofs read on the store: each leaf of the reader's feeds (`Proof.feeds`),
-run for the content key, and each rule proof of each feed, run for the user.
-So the inverse candidates of `Reorder.lean`, which find every result a fresh
-batch adds or removes, also find every decision it may change: a save of a
-fresh batch `B` onto `g` drops an entry when, for some leaf and the content
-key, or for some rule proof and the user, some descendant has a candidate row
-naming that fact (`Proof.mayChange`). The candidates include those of negative existential
+A decision is `P.distributes u p g && p.includes g key`, and both parts are
+proofs read on the store: the reader's proof, run for the content key, and
+each rule's user query that may cover a feed of it (`Rule.matchesOf`,
+`Rule.userProof`), run for the user. Which rule feeds match which feed reads
+no store. So the inverse candidates of `Reorder.lean`, which find every result
+a fresh batch adds or removes, also find every decision it may change: a save
+of a fresh batch `B` onto `g` drops an entry when, for the reader's proof and
+the content key, or for some user query and the user, some descendant has a
+candidate row naming that fact (`Proof.mayChange`). The candidates include those of negative existential
 conditions, so a revocation invalidates, and of conditions nested under them,
 so a restore does too.
 
@@ -44,8 +45,8 @@ def Proof.beq (p q : Proof) : Bool :=
 
 /-- Saving the fresh batch `B` onto `g` may change whether the proof yields
 `k`: for some descendant of its specification, some candidate row (`candidates`,
-`Reorder.lean`) names `k`. Asked of each leaf (`Proof.leaf`) for the content
-key, and of each rule proof for the user. -/
+`Reorder.lean`) names `k`. Asked of the reader's proof for the content key,
+and of each user query for the user. -/
 def Proof.mayChange (p : Proof) (g : Graph) (B : List Fact) (k : FactId) : Bool :=
   p.spec.descendants.any fun d => (candidates d (d.bindGivens p.givens) g B).any (·.contains (some k))
 
@@ -57,12 +58,16 @@ structure Entry where
   key : FactId
   admitted : Bool
 
+/-- The user queries that may cover a feed of the proof: for each feed, each
+rule, and each way the rule matches it. -/
+def Policy.userProofs (P : Policy) (p : Proof) : List Proof :=
+  p.feeds.flatMap fun f => P.rules.flatMap fun R => (R.matchesOf f).filterMap fun (f', a) => R.userProof f' a
+
 /-- Saving the fresh batch `B` onto `g` may change the entry's decision: it may
-change whether a leaf of the reader's feeds yields the key, or whether a rule
-proof of one of its feeds yields the user. -/
+change whether the reader's proof includes the key, or whether a user query
+that may cover one of its feeds yields the user. -/
 def Policy.invalidates (P : Policy) (g : Graph) (B : List Fact) (e : Entry) : Bool :=
-  e.proof.feeds.any (·.leaf.mayChange g B e.key) ||
-    e.proof.feeds.any fun f => (P.distribution f.spec f.givens).any (·.mayChange g B e.user)
+  e.proof.mayChange g B e.key || (P.userProofs e.proof).any (·.mayChange g B e.user)
 
 /-! ## The cached replicator -/
 
@@ -73,12 +78,12 @@ structure Cached where
 def Cached.empty : Cached := { replicator := .empty, cache := [] }
 
 /-- The rules' decision for `u` reading `key` with `p`: cached, or computed on
-the store as `Replicator.read` computes it (`Proof.confirmsLeaf`), and cached. -/
+the store as `Replicator.read` computes it (`Proof.confirmsIncludes`), and cached. -/
 def Cached.admits (P : Policy) (c : Cached) (u : User) (key : FactId) (p : Proof) : Cached × Bool :=
   match c.cache.find? fun e => e.user == u && e.key == key && e.proof.beq p with
   | some e => (c, e.admitted)
   | none =>
-    let a := P.distributes u p c.replicator.store && p.confirmsLeaf c.replicator.store key
+    let a := P.distributes u p c.replicator.store && p.confirmsIncludes c.replicator.store key
     ({ c with cache := { user := u, proof := p, key, admitted := a } :: c.cache }, a)
 
 /-- `Replicator.read`, with the decision taken from the cache. -/

@@ -1,35 +1,36 @@
-// The replicator's checks that a read's proof delivers the content fact as a
-// feed's leaf, and that a rule proof names the reader (RR-3, RR-4), ported
-// line for line from JinagaSpec/Content.lean (`Proof.feeds`,
-// `Proof.confirmsLeaf`, `Proof.confirms`), with the naive evaluator they read
-// with (`evalMatches`, JinagaSpec/Semantics.lean).
+// The replicator's checks that a read's proof includes the content fact, and
+// that a rule's user query yields the reader (RR-3, RR-4), ported line for line
+// from JinagaSpec/Content.lean (`Proof.feeds`, `Proof.confirmsWhere`,
+// `Proof.confirms`, `Proof.confirmsIncludes`), with the naive evaluator they
+// read with (`evalMatches`, JinagaSpec/Semantics.lean).
 //
 // A read's feeds are `buildFeeds` of its specification renamed first
 // (`withDistinctLabels`, ./distinct-labels.ts; `feedsOf`, ./feed-builder.ts),
-// each run with the facts the proof binds to the givens it uses. The content
-// key must be the leaf of one of them (`leaf`, ./feed-builder.ts): the
-// unknown its last match introduces (jinaga-spec#82).
+// each run with the facts the proof binds to the givens it uses.
 //
-// `confirms`: for each specification and child specification of the proof, with every
-// given held, and each label it projects: bind the label to the fact
+// `confirmsWhere`: for each specification and child specification of the proof, with every
+// given held, and each label it projects that `sel` selects: bind the label to the fact
 // and look for a solution. A label that is a given is bound already, so the
 // given must be the fact. A label that is an unknown is pinned to the fact
 // (`l = __f`, keeping its match's own conditions) and the matches are reordered
 // to start at the pin (`reorderInverse`, ./inverse-candidates.ts), so the read
 // walks from the content fact to the givens.
 //
-// Proved equal to `Proof.yields`, whether some result of the specification
-// names the fact, for every proof whose specification and child specifications
-// are well formed (`confirms_eq_yields`). `confirmsLeaf` runs it on each
-// feed's leaf, and is proved equal to `Proof.delivers` for every proof whose
-// leaves are well formed (`confirmsLeaf_eq_delivers`). `read` checks both
-// first (`bound`, ./content-store.ts), which also refuses conditions on a
-// given, which `confirms`, like Lean's `Specification`, does not read.
+// Proved equal to `Proof.yieldsWhere`, whether some result of the specification
+// binds a selected label to the fact, for every proof whose specification and
+// child specifications are well formed (`confirmsWhere_eq_yieldsWhere`).
+// `confirms` selects every label (a user query, for the reader);
+// `confirmsIncludes` those whose skeleton fact is not an input (`isInput`,
+// ./skeleton.ts): the content key may not be a given, or an alias of one
+// (jinaga-spec#82). `read` checks the proof is well formed first (`bound`,
+// ./content-store.ts), which also refuses conditions on a given, which
+// `confirms`, like Lean's `Specification`, does not read.
 
 import { pinLabel, reorderInverse } from "./inverse-candidates.ts";
 import { descendants, projectedLabels } from "./well-formed.ts";
 import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
-import { feedsOf, leaf } from "./feed-builder.ts";
+import { feedsOf } from "./feed-builder.ts";
+import { isInput } from "./skeleton.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import type { Fact, FactId, Proof } from "./content-store.ts";
 
@@ -119,16 +120,27 @@ function bindsResult(d: Specification, g: Graph, env: Env, key: FactId, l: strin
 
 /**
  * Some descendant of the proof's specification, with every given held, has a
- * projected label that some solution binds to `key` (`Proof.confirms`).
+ * projected label that `sel` selects and some solution binds to `key`
+ * (`Proof.confirmsWhere`).
  */
-export function confirms(specification: Specification, givens: FactId[], g: Graph, key: FactId): boolean {
+export function confirmsWhere(specification: Specification, givens: FactId[], g: Graph, key: FactId,
+    sel: (d: Specification, l: string) => boolean): boolean {
     return descendants(specification).some(d => {
         const env = bindGivens(d, givens);
-        return d.given.every(l => has(g, env, l.label)) && projectedLabels(d.projection).some(l => bindsResult(d, g, env, key, l));
+        return d.given.every(l => has(g, env, l.label)) &&
+            projectedLabels(d.projection).filter(l => sel(d, l)).some(l => bindsResult(d, g, env, key, l));
     });
 }
 
-/* ---------------- The read's feeds and their leaves (JinagaSpec/Content.lean) ---------------- */
+/** The check of `Proof.yields`, which the replicator runs on a rule's user query (`Proof.confirms`). */
+export const confirms = (specification: Specification, givens: FactId[], g: Graph, key: FactId): boolean =>
+    confirmsWhere(specification, givens, g, key, () => true);
+
+/** The check of `Proof.includes`, which the replicator runs on the reader's proof (`Proof.confirmsIncludes`). */
+export const confirmsIncludes = (specification: Specification, givens: FactId[], g: Graph, key: FactId): boolean =>
+    confirmsWhere(specification, givens, g, key, (d, l) => !isInput(d, l));
+
+/* ---------------- The read's feeds (JinagaSpec/Content.lean) ---------------- */
 
 /** The facts the proof binds to the feed's givens (`Proof.feedGivens`). */
 export function feedGivens(proof: Proof, feed: Specification): FactId[] {
@@ -136,13 +148,12 @@ export function feedGivens(proof: Proof, feed: Specification): FactId[] {
     return feed.given.map(l => env.get(l.label.name)).filter((id): id is FactId => id !== undefined);
 }
 
+/** A specification's feeds: `buildFeeds` of it renamed first (`Specification.feeds`). */
+export const specificationFeeds = (s: Specification): Specification[] => feedsOf(withDistinctLabels(s) as any) as any;
+
 /**
  * The proof's feeds: `buildFeeds` of its specification, renamed first, each
  * run with the facts the proof binds to its givens (`Proof.feeds`).
  */
 export const feeds = (proof: Proof): Proof[] =>
-    feedsOf(withDistinctLabels(proof.specification) as any).map(f => ({ specification: f, givens: feedGivens(proof, f as any) }));
-
-/** Some feed's leaf, pinned to `key`, has a solution with the feed's givens held (`Proof.confirmsLeaf`). */
-export const confirmsLeaf = (proof: Proof, g: Graph, key: FactId): boolean =>
-    feeds(proof).some(f => confirms(leaf(f.specification), f.givens, g, key));
+    specificationFeeds(proof.specification).map(f => ({ specification: f, givens: feedGivens(proof, f) }));

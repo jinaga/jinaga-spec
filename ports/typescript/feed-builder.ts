@@ -130,19 +130,6 @@ export const asFeed = (given: { label: Label }[], matches: Match[]): Specificati
     projection: { type: "composite", components: [] }
 });
 
-/**
- * The leaf of a feed: the feed, projecting the unknown its last match
- * introduces (`Specification.leaf`, JinagaSpec/Content.lean). A feed with no
- * match has none (`traversesSuccessors` drops every such feed).
- */
-export const leaf = (feed: Specification): Specification => {
-    const last = feed.matches[feed.matches.length - 1];
-    return {
-        ...feed,
-        projection: last !== undefined ? { type: "fact", label: last.unknown.name } : { type: "composite", components: [] }
-    };
-};
-
 /** The feeds of a specification, with no check of its input. */
 export function feedsOf(specification: Specification): Specification[] {
     return levelFeeds(projectionFeeds(specification.projection), [], specification.matches)

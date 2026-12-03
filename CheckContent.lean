@@ -5,7 +5,7 @@ import ContentMutants
 # Randomized check of the content store
 
 `lake exe check-content [seed]` tests SEC-1 to SEC-5, `read_admitted`, `write_tooLarge` and
-`confirmsLeaf_eq_delivers` (`Proofs/Content.lean`), and `Replicator.save_fresh`,
+`confirmsIncludes_eq_includes` (`Proofs/Content.lean`), and `Replicator.save_fresh`,
 `Replicator.run_closed` and `cached_read` (`Proofs/ContentCache.lean`), as the theorems state them, on random histories
 of saves, uploads and reads: a random well-formed specification, a graph for
 it, and memberships in its givens' facts, some removed and some removals
@@ -15,14 +15,14 @@ key with random proofs. Half the histories end with a read held while its
 key is uploaded and then admitted, and half with a read refused until a copy
 of its given arrives with the reader's membership of the copy's group, in one
 batch: cases the random histories reach rarely, for the mutants they catch.
-Half the histories whose rule is membership of a feed's last given itself
-end with the leaf fixture: a few facts of the content cases' types, read
-with the content cases' specifications, for the shapes jinaga-spec#82's
-mutants differ on and random specifications rarely have (no feed, two feeds
-with different givens, a given of the wrong type, a given arriving alone).
-A feed's distribution rule is membership of its last given's group
-(`ContentCases.membersOf`), so two feeds of one proof can be covered
-differently. The policy makes collisions common: a content hash
+Half the histories end with the fixture: a few facts of the content cases'
+types, read with the content cases' specifications, for the shapes
+jinaga-spec#82's mutants differ on and random specifications rarely have.
+The rules share three feeds of the history's specification in four, each
+alone (`feedRule`), with the members of its last given's group, or with
+everyone, so two feeds of one proof are covered by different rules, and one
+is sometimes not covered; and the fixture's rules (`fixtureRules`). The
+policy makes collisions common: a content hash
 is one of three values, so many content facts share one, and different bytes
 share a hash.
 
@@ -32,9 +32,12 @@ checks `held_authorized`, `held_not_forbidden`, `held_live`, `held_expires`,
 `held_noninterference` and `wake_on_invalidates` (`Proofs/ContentHold.lean`)
 on every request.
 
-It also asserts that `Proof.bound`'s check that every feed's leaf is well
-formed, which is checked rather than proved, never refuses a proof the other
-checks accept.
+It also asserts that the mutant families with nothing changed are the
+handlers' own checks (`Proof.confirmsIncludes`, `Policy.distributes`,
+`Policy.reactive`), read through `Prepared`, which computes the rules' and
+the proofs' feeds and skeletons once per history.
+
+`lake exe check-content [seed] [histories]`: 1000 histories unless given.
 
 The theorems are proved, so the real handlers fail none of them. What the check
 measures is that each statement rules out the mutant it is meant to: each
@@ -43,10 +46,6 @@ of the hold, and must be caught on some histories, by the statement named in its
 -/
 open JinagaSpec JinagaSpec.Build
 
--- To memoize `Proof.bound` per specification (`boundWith`).
-deriving instance BEq for Condition, Match
-deriving instance BEq for Projection, Component
-deriving instance BEq for Specification
 
 instance : Inhabited Replicator := ⟨.empty⟩
 instance : Inhabited Role := ⟨{ name := "", predecessorType := "" }⟩
@@ -55,34 +54,35 @@ instance : Inhabited Proof := ⟨{ spec := { given := [], matchList := [], proje
 
 /-! ## The statements, as the theorems state them -/
 
-/-- A policy in which collisions are common. A feed's distribution rule is
-membership: of the feed's last given itself, or of the fact `via` reaches
-from it, so that two feeds of one proof, with different givens, can be
-covered differently. A feed with no given has no rule. -/
-def policyVia (via : Option Role) : Policy where
+/-- The rule sharing the feed `f`: with the current members of its last
+given's group (`ContentCases.membersOf`), or of the group `via` reaches from
+it, run with all of `f`'s givens; or with everyone. -/
+def feedRule (via : Option Role) (everyone : Bool) (f : Specification) : Rule :=
+  { share := f, user := if everyone then none else f.given.getLast?.map fun l =>
+      { membersOf (l.name, l.type) ((via.map (·.predecessorType)).getD l.type) via.toList with given := f.given } }
+
+/-- A policy in which collisions are common, with the rules `rules`. -/
+def policyOf (rules : List Rule) : Policy where
   hash b := toString (b.length % 3)
   contentHash f := if f.id % 4 == 3 then none else some (toString (f.id % 3))
   fits _ b := b.length ≤ 4
   mayCreate u g f := (u * 7 + f.id * 3 + g.length) % 3 != 0
-  -- Each feed, which the current members of its last given's group may read.
-  distribution f gs := match f.given.getLast?, gs.getLast? with
-    | some l, some x =>
-      [{ spec := membersOf ("g", l.type) ((via.map (·.predecessorType)).getD l.type) via.toList, givens := [x] }]
-    | _, _ => []
+  rules := rules
 
 /-- `Proof.bound`, with the checks on the specification taken from `memo`
 where it has them. Every proof of a history has one of the history's few
-specifications, and `isConnectedDeep` and the feeds dominate the check's
-cost, so `main` computes them once per specification, and confirms this is
-`Proof.bound` on every read. -/
+specifications, and `isConnectedDeep` dominates the check's cost, so `main`
+computes it once per specification, and confirms this is `Proof.bound` on
+every read. -/
 def boundWith (memo : List (Specification × Bool)) (p : Proof) : Bool :=
   p.givens.length == p.spec.given.length && match memo.find? (·.1 == p.spec) with
     | some (_, b) => b
     | none => p.bound
 
 /-- Which statements a history and its reads break, by name. -/
-def violations (m : Mutant) (P : Policy) (evs : List Event) (reads : List (Option User × FactId × Proof))
+def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Option User × FactId × Proof))
     (bound : Proof → Bool := Proof.bound) : List String := Id.run do
+  let P := k.policy
   -- `bound` is `Proof.bound`, or a memo of it (`boundWith`).
   let m := { m with bound := m.bound <|> some bound }
   let states := (List.range (evs.length + 1)).map fun i => (evs.take i).foldl (stepWith m P) .empty
@@ -122,38 +122,41 @@ def violations (m : Mutant) (P : Policy) (evs : List Event) (reads : List (Optio
     -- The decision reads only the store, which the SEC-4 and SEC-5 variants
     -- below share, so it is computed once.
     let decided := match user with
-      | some u => if bound p then some (m.distributes P r.store u p && m.confirm r.store key p) else none
+      | some u => if bound p then some (m.distributes k r.store u p && m.confirm r.store key p) else none
       | none => none
-    let resp := readWith m P r user key p decided
+    let resp := readWith m P r user key p decided k
     if let .ok o := resp then
-      -- SEC-1: the rules distribute the proof, and some feed of `buildFeeds`
-      -- delivers the key as its leaf, a feed the rules cover.
-      let delivered (u : User) := (buildFeeds (withDistinctLabels p.spec)).any fun f =>
-        match f.matchList.getLast? with
-        | some m =>
-          let env := f.bindGivens (p.feedGivens f)
-          f.given.all (r.store.has env) && (evalMatches r.store env f.matchList).any (· m.unknown.name == some key) &&
-            P.covers u (p.feedProof f) r.store
-        | none => false
-      unless (match user with | some u => P.distributes u p r.store && delivered u | none => false) do
-        out := "SEC-1" :: out
+      -- SEC-1 (`Policy.ReadAuthorized`): a feed, every feed with a rule
+      -- feed of an equal skeleton and an assignment under which the rule
+      -- shares with everyone or its user query yields the reader, and a
+      -- result binding a projected label that is not an input to the key.
+      -- The skeletons are `k`'s, computed once (`Prepared`).
+      let authorized (u : User) := !(k.feeds p).isEmpty &&
+        ((k.feeds p).all fun (f, t) => k.rules.any fun (R, rfs) => rfs.any fun (f', s') =>
+          skeletonsEqual s' t && (permutationsOf f.givens s' t).any fun a =>
+            R.user.isNone || (R.userProof f' a).any (·.yields r.store u)) &&
+        p.spec.descendants.any fun d =>
+          let env := d.bindGivens p.givens
+          d.given.all (r.store.has env) && d.projection.labels.any fun l =>
+            !d.isInput l && (evalMatches r.store env d.matchList).any (· l == some key)
+      unless user.any authorized do out := "SEC-1" :: out
       -- SEC-2
       unless (match r.store.factOf key with | some f => P.contentHash f == some (P.hash o) | none => false) do
         out := "SEC-2" :: out
     -- SEC-4: the same store, and only the object under this key.
-    unless resp == readWith m P { r with objects := r.objects.filter (·.1 == key) } user key p decided do
+    unless resp == readWith m P { r with objects := r.objects.filter (·.1 == key) } user key p decided k do
       out := "SEC-4" :: out
     -- SEC-5: to a user the rules do not admit, the same answer with no objects.
-    let admitted := match user with | some u => P.admits r.store u key p | none => false
-    unless admitted || resp == readWith m P { r with objects := [] } user key p decided do
+    let admitted := match user with | some u => k.admits r.store u key p | none => false
+    unless admitted || resp == readWith m P { r with objects := [] } user key p decided k do
       out := "SEC-5" :: out
     -- RR-1: an authenticated read is refused with 400 exactly when the proof is not bound.
     if user.isSome && (resp == .badRequest) != !bound p then
       out := "RR-1" :: out
-    -- confirmsLeaf_eq_delivers: for a bound proof, the handler's check that
-    -- the proof delivers the key is `Proof.delivers`.
-    if bound p && m.confirm r.store key p != p.delivers r.store key then
-      out := "confirmsLeaf_eq_delivers" :: out
+    -- confirmsIncludes_eq_includes: for a bound proof, the handler's check
+    -- that the proof includes the key is `Proof.includes`.
+    if bound p && m.confirm r.store key p != p.includes r.store key then
+      out := "confirmsIncludes_eq_includes" :: out
     -- read_admitted: an admitted reader with a bound proof is served, or told nothing is stored.
     if admitted && bound p then
       unless resp == (match r.objects.lookup key with | none => .notUploaded | some o => .ok o) do
@@ -173,7 +176,7 @@ def yieldsByReads (p : Proof) (g : Graph) (key : FactId) : Bool :=
 /-! ## Random histories -/
 
 /-- The most feeds a history's specification may have. Each feed has its own
-rule proof, leaf and inverses, and nested negative conditions can give a
+rule, user query and inverses, and nested negative conditions can give a
 random specification hundreds of feeds (914 at most of 300 drawn, median 2),
 which would make a history cost minutes. `check-feeds` covers such
 specifications; here they are drawn again. -/
@@ -209,7 +212,7 @@ def genGivens (s : Specification) (g : Graph) (key : FactId) : Gen (List FactId)
   return ids
 
 /-- An upload to a random key. Half its bytes match the key's content hash in
-`policyVia`, so that most writers who may create the fact get it stored. -/
+`policyOf`, so that most writers who may create the fact get it stored. -/
 def genUpload : Gen Event := do
   let key ← below 8
   let matching := String.ofList (← repeatGen (key % 3 + 3 * (← below 2)) (pick ['a', 'b']))
@@ -304,23 +307,29 @@ def joins (grp : FactId) : List Fact :=
   [{ id := reader, type := "Jinaga.User", predecessors := [] },
    { id := 600, type := "Member", predecessors := [("group", grp), ("user", reader)] }]
 
-/-! ## The leaf fixture
+/-! ## The fixture
 
-Random specifications of `genSpec` use two fact types and two roles, so they
-rarely have a proof with no feed that still projects a held fact, two feeds
-with different givens, or a given of the wrong type whose walk still reaches
-a leaf: the shapes jinaga-spec#82's mutants differ on. The fixture saves a
-few facts of the content cases' types (`ContentCases.lean`), with ids no
-random history uses, and reads them with the content cases' specifications,
-under `policyVia none`, whose rule for a feed is membership of its last
-given. Users 100 and 101 are members of group 800; the documents 802 and
-818 are in it, with a comment 803 that also names 802, and user 100 is also
-a member of 818. The fixture revokes
-user 101's membership between two of its reads, and saves group 806 with a
-document 809 and user 100's membership in one batch, read before and after; and a subgroup alone,
-which a proof names as a given (`beside`), read before and after.
-`check-content` checks the statements on the reads on the store a history
-ends with, so user 100 stays a member. -/
+Random specifications of `genSpec` use two fact types and two roles, and the
+random rules share their own feeds, so they rarely have a proof with no feed
+that still includes a held fact, an alias of a given beside a feed, two feeds
+covered by different rules, a feed that is a sub-feed of a rule's but not
+equal to it, a filter that differs from a rule's in a role only, or a given
+of the wrong type whose walk still reaches the key: the shapes
+jinaga-spec#82's mutants differ on. The fixture saves a few facts of the
+content cases' types (`ContentCases.lean`), with ids no random history uses,
+and reads them with the content cases' specifications, under `fixtureRules`,
+which every history's policy holds and which share none of a random
+specification's types. Users 100 and 101 are members of group 800; the
+documents 802 and 818 are in it, with a comment 803 that names 802, and user
+100 is also a member of 818. Folder 820 holds document 821, in group 800,
+and user 100 is a member of the folder; user 100 owns document 824; and
+document 830, in group 800, has no object. A key
+that must be stored is never 3 mod 4, which has no content hash in
+`policyOf`. The fixture revokes user 101's membership between two of its reads, and saves
+group 806 with a document 809 and user 100's membership in one batch, read
+before and after; and a subgroup alone, which a proof names as a given
+(`beside`), read before and after. `check-content` checks the statements on
+the reads on the store a history ends with, so user 100 stays a member. -/
 
 def fixtureFacts : List Fact :=
   [{ id := 800, type := "Group", predecessors := [] },
@@ -329,7 +338,12 @@ def fixtureFacts : List Fact :=
    { id := 804, type := "Member", predecessors := [("group", 800), ("user", 100)] },
    { id := 810, type := "Member", predecessors := [("group", 800), ("user", 101)] },
    { id := 818, type := "Document", predecessors := [("group", 800)] },
-   { id := 819, type := "Member", predecessors := [("group", 818), ("user", 100)] }]
+   { id := 819, type := "Member", predecessors := [("group", 818), ("user", 100)] },
+   { id := 820, type := "Folder", predecessors := [] },
+   { id := 821, type := "Document", predecessors := [("group", 800), ("folder", 820)] },
+   { id := 822, type := "Member", predecessors := [("group", 820), ("user", 100)] },
+   { id := 824, type := "Document", predecessors := [("owner", 100)] },
+   { id := 830, type := "Document", predecessors := [("group", 800)] }]
 
 /-- Group 806, its document 809 and user 100's membership, which arrive together. -/
 def fixtureArrival : List Fact :=
@@ -337,14 +351,31 @@ def fixtureArrival : List Fact :=
    { id := 809, type := "Document", predecessors := [("group", 806)] },
    { id := 808, type := "Member", predecessors := [("group", 806), ("user", 100)] }]
 
-/-- The fixture's reads, by user 100: two feeds, of which the rules cover
-only the first (`commentsOnBoth`); no feed at all, though the document is
-projected (`theDocument`, `aliasDocument`), once for a document 818 whose own
-members include user 100, so that a feed synthesized for the given is
-covered; a projected given (`groupAndDocument`) and a projected earlier
-unknown (`documentsAndComments`), each stored, of a feed the rules cover; a
-`Group` given bound to the document, whose walk reaches the document all
-the same (`documentsBesideGroup`); and the group's documents. -/
+/-- `(f: Folder) { d: Document [ d->folder: Folder = f ] } => d`. -/
+def folderDocuments : Specification :=
+  spec [("f", "Folder")] [unknown "d" "Document" [path [role "folder" "Folder"] "f"]] (fact "d")
+
+/-- `(f: Folder) { d: Document [ d->folder: Folder = f ] o: Group [ o = d->group: Group ] } => o`:
+a folder's documents' groups, whose feed has `folderDocuments`' as a sub-feed. -/
+def folderGroups : Specification :=
+  spec [("f", "Folder")] [unknown "d" "Document" [path [role "folder" "Folder"] "f"],
+    unknown "o" "Group" [path [] "d" [role "group" "Group"]]] (fact "o")
+
+/-- The fixture's reads, all but the last by user 100: two feeds, of which the rules cover
+only the first (`commentsOnBoth`); no feed at all, though the key is
+projected (`theDocument`, `aliasDocument`, and `documentGroup`, whose group
+is not an input); a projected given (`groupAndDocument`); an alias of the
+given beside a covered feed (`aliasAndMembers`); a projected earlier unknown
+(`documentsAndComments`); two feeds covered by different rules
+(`documentsWithComments`); the group's documents, directly and as a child
+specification; a sub-feed of a rule's feed (`folderDocuments`); a filter
+that differs from every rule's in a role (`unbannedBy "issuer"`: `ownDocuments`
+and `unbannedBy "user"` filter on `user`); and a `Group`
+given bound to the document, whose walk reaches the document all the same
+(`documentsBesideGroup`); and a document of the group that nothing is
+uploaded for, whose content hash is 818's, which is. The last is the group's documents by user 101,
+whose membership the fixture revokes: a rule feed of the same skeleton, whose
+user query does not name him. -/
 def fixtureReads : List (Option User × FactId × Proof) :=
   [(some 100, 802, { spec := commentsOnBoth, givens := [800, 802] }),
    (some 100, 818, { spec := theDocument, givens := [818] }),
@@ -353,17 +384,24 @@ def fixtureReads : List (Option User × FactId × Proof) :=
    (some 100, 803, { spec := commentsOnBoth, givens := [800, 802] }),
    (some 100, 802, { spec := theDocument, givens := [802] }),
    (some 100, 802, { spec := aliasDocument, givens := [802] }),
+   (some 100, 800, { spec := documentGroup, givens := [802] }),
+   (some 100, 802, { spec := aliasAndMembers, givens := [802] }),
+   (some 100, 802, { spec := documentsWithComments, givens := [800] }),
+   (some 100, 802, { spec := groupWithDocuments, givens := [800] }),
+   (some 100, 821, { spec := folderDocuments, givens := [820] }),
+   (some 100, 824, { spec := unbannedBy "issuer", givens := [100] }),
    (some 100, 802, { spec := documentsBesideGroup, givens := [802] }),
-   (some 100, 802, { spec := documentsInGroup, givens := [800] })]
+   (some 100, 802, { spec := documentsInGroup, givens := [800] }),
+   (some 100, 830, { spec := documentsInGroup, givens := [800] }),
+   (some 101, 802, { spec := documentsInGroup, givens := [800] })]
 
-/-- Uploads of `key` by every user, of bytes whose length `policyVia` hashes
+/-- Uploads of `key` by every user, of bytes whose length `policyOf` hashes
 to the key's content hash. -/
 def uploads (key : FactId) : List Request :=
   users.map fun u => .event (.write (some u) key (String.ofList (List.replicate (key % 3) 'a')))
 
 /-- `(a: Group, b: Group) { d: Document [ d->group: Group = b
-d->group: Group = a->group: Group ] } => d`: one feed, with both givens,
-whose rule is membership of `b`. -/
+d->group: Group = a->group: Group ] } => d`: one feed, with both givens. -/
 def besideBoth : Specification :=
   spec [("a", "Group"), ("b", "Group")]
     [unknown "d" "Document" [path [role "group" "Group"] "b", path [role "group" "Group"] "a" [role "group" "Group"]]]
@@ -377,6 +415,18 @@ until the subgroup arrives, alone, and then admitted, though the arrival
 adds no document and no membership. Only the given's arrival changes it. -/
 def beside : Proof := { spec := besideBoth, givens := [812, 800] }
 
+/-- The rule for `besideBoth`: shared with the members of `b`. -/
+def besideRule : Rule := feedRule none false besideBoth
+
+/-- The rules for the fixture's specifications: those of the content cases;
+a folder's documents' groups with the folder's members; a user's documents
+unbanned on `user`, and the bans by `issuer` of a user who owns one, with the
+user; and `besideBoth`. -/
+def fixtureRules : List Rule :=
+  defaultRules ++ [{ share := folderGroups, user := some (membersOf ("f", "Folder") "Folder" []) },
+    { share := unbannedBy "user", user := some theUser }, { share := bansOfOwner "issuer", user := some theUser },
+    besideRule]
+
 /-- The fixture's requests: its facts and uploads, its reads, user 101's
 read before and after the revocation, then the arrivals, each read before
 and after. -/
@@ -384,7 +434,7 @@ def fixture : List Request :=
   let reads := fixtureReads.map fun (u, k, p) => Request.read u k p
   let mine : Request := .read (some 101) 802 { spec := documentsInGroup, givens := [800] }
   let late : Proof := { spec := documentsInGroup, givens := [806] }
-  [.event (.save fixtureFacts)] ++ uploads 802 ++ uploads 818 ++ uploads 800 ++ reads ++
+  [.event (.save fixtureFacts)] ++ uploads 802 ++ uploads 818 ++ uploads 800 ++ uploads 821 ++ uploads 824 ++ reads ++
     [mine, .event (.save [{ id := 811, type := "Removal", predecessors := [("member", 810)] }]), mine] ++
     [.read (some 100) 809 late, .event (.save fixtureArrival)] ++ uploads 809 ++ [.read (some 100) 809 late] ++
     [.read (some 100) 802 beside, .event (.save [subgroup]), .read (some 100) 802 beside]
@@ -402,7 +452,7 @@ Half the time: a read by a reader `arrives` says the rules admit once a
 batch arrives, with a proof from the history whose first given is a copy of
 the original (a new fact of the same type, with the same predecessors),
 refused because the copy is not yet held; the copy arriving in one batch
-with the reader's membership of the copy's group; and the read again. A leaf
+with the reader's membership of the copy's group; and the read again. A
 proof reads nothing until its givens are held, and no inverse reaches a
 given, so only a given's arrival changes the decision; where the copy is its
 own group, only with the whole batch read (`cached_read`). -/
@@ -420,36 +470,36 @@ def genEndings (held : List (FactId × Proof × FactId)) (arrives : List (Option
 /-- `cached_read`: every read in the history, answered by the cached
 replicator `m` makes, is answered as `Replicator.read` answers it on the state
 the same events produce: `expected`, from `readAnswers`. -/
-def cacheViolations (m : CacheMutant) (P : Policy) (hs : List Request) (expected : List Response)
+def cacheViolations (m : CacheMutant) (k : Prepared) (hs : List Request) (expected : List Response)
     (bound : Proof → Bool := Proof.bound) : List String := Id.run do
   -- `bound` is `Proof.bound`, or a memo of it (`boundWith`).
   let m := { m with bound := m.bound <|> some bound }
   let mut c := Cached.empty
   let mut expected := expected
   for q in hs do
-    if let .read u k p := q then
-      let (c', resp) := cachedReadWith m P c u k p
+    if let .read u key p := q then
+      let (c', resp) := cachedReadWith m k c u key p
       if some resp != expected.head? then return ["cached_read"]
       c := c'
       expected := expected.tail
-    else c := cachedStepWith m P c q
+    else c := cachedStepWith m k c q
   return []
 
 /-- The cache mutant family with no field changed but `bound` is `Cached.step`:
 the same answers, and the same entries after every request. -/
-def cacheFamilyAgrees (P : Policy) (hs : List Request) (bound : Proof → Bool) : Bool := Id.run do
+def cacheFamilyAgrees (k : Prepared) (hs : List Request) (bound : Proof → Bool) : Bool := Id.run do
   let m : CacheMutant := { bound := some bound }
   let mut c := Cached.empty
   let mut c' := Cached.empty
   for q in hs do
-    if let .read u k p := q then
-      let (d, a) := c.read P u k p
-      let (d', a') := cachedReadWith m P c' u k p
+    if let .read u key p := q then
+      let (d, a) := c.read k.policy u key p
+      let (d', a') := cachedReadWith m k c' u key p
       unless a == a' do return false
       c := d; c' := d'
     else
-      c := c.step P q
-      c' := cachedStepWith m P c' q
+      c := c.step k.policy q
+      c' := cachedStepWith m k c' q
     let key (e : Entry) := (e.user, e.key, e.admitted)
     unless c.cache.map key == c'.cache.map key && c.replicator.store.map (·.id) == c'.replicator.store.map (·.id) do return false
   return true
@@ -473,34 +523,34 @@ def answerKeys (a : List (Held × Response)) : List (Nat × Response) := a.map f
 
 /-- Which of the hold's theorems a history breaks, run on the holding endpoint
 `m` makes, each checked as stated on every request. -/
-def holdViolations (m : HoldMutant) (P : Policy) (hs : List Request) (bound : Proof → Bool := Proof.bound) :
+def holdViolations (m : HoldMutant) (k : Prepared) (hs : List Request) (bound : Proof → Bool := Proof.bound) :
     List String := Id.run do
   -- `bound` is `Proof.bound`, or a memo of it (`boundWith`).
   let m := { m with bound := m.bound <|> some bound }
   let mut s := MHolding.empty
   let mut out := []
   for q in hs do
-    let (s', answers) := holdStepWith m P s q
+    let (s', answers) := holdStepWith m k s q
     let store := s'.replicator.store
     let answered (x : Held) (r : Response) := answers.any (fun (y, r') => y.id == x.id && r' == r) &&
       !s'.held.any (·.1.id == x.id)
     for (x, resp) in answers do
       -- held_authorized: an object only to a reader admitted now, the one stored now.
       if let .ok o := resp then
-        unless (x.user.any fun u => P.admits store u x.key x.proof && s'.replicator.objects.lookup x.key == some o) do
+        unless (x.user.any fun u => k.admits store u x.key x.proof && s'.replicator.objects.lookup x.key == some o) do
           out := "held_authorized" :: out
       -- held_not_forbidden: never 403 while Reactive.
-      if resp == .forbidden && x.user.any (P.reactive · x.proof store) then
+      if resp == .forbidden && x.user.any (k.reactive · x.proof store) then
         out := "held_not_forbidden" :: out
     if let .event (.save B) := q then
       if s.replicator.store.accepts B then
         -- held_live: a held read the save admits is answered now, with the object stored now.
         for (x, _) in s.held do
-          if x.user.any (P.admits store · x.key x.proof) then
+          if x.user.any (k.admits store · x.key x.proof) then
             unless answered x (match s.replicator.objects.lookup x.key with | none => .notUploaded | some o => .ok o) do
               out := "held_live" :: out
         -- wake_on_invalidates: the same as waking every held read.
-        let (all, allAnswers) := holdStepWith { m with wakes := fun _ _ _ _ => true } P s q
+        let (all, allAnswers) := holdStepWith { m with wakes := fun _ _ _ _ => true } k s q
         unless all.held.map (·.1.id) == s'.held.map (·.1.id) && answerKeys allAnswers == answerKeys answers do
           out := "wake_on_invalidates" :: out
     -- held_expires: the deadline's tick answers 409.
@@ -512,7 +562,7 @@ def holdViolations (m : HoldMutant) (P : Policy) (hs : List Request) (bound : Pr
       unless s'.held.length == s.held.length do out := "held_expires" :: out
     -- held_noninterference: the same request, with no objects stored, holds and
     -- answers the same reads, the same way but for the object.
-    let (n', nAnswers) := holdStepWith m P { s with replicator := { s.replicator with objects := [] } } q
+    let (n', nAnswers) := holdStepWith m k { s with replicator := { s.replicator with objects := [] } } q
     let blind (a : List (Held × Response)) := a.map fun (x, r) => (x.id, r.outcome)
     unless n'.held.map (·.1.id) == s'.held.map (·.1.id) && blind nAnswers == blind answers do
       out := "held_noninterference" :: out
@@ -521,13 +571,13 @@ def holdViolations (m : HoldMutant) (P : Policy) (hs : List Request) (bound : Pr
 
 /-- The hold mutant family with no field changed but `bound` is `Holding.step`:
 the same held reads and answers after every request. Counts the reads held. -/
-def holdFamilyAgrees (P : Policy) (hs : List Request) (bound : Proof → Bool) : Option Nat := Id.run do
+def holdFamilyAgrees (k : Prepared) (hs : List Request) (bound : Proof → Bool) : Option Nat := Id.run do
   let mut h := Holding.empty
   let mut s := MHolding.empty
   let mut held := 0
   for q in hs do
-    let (h', a) := h.step P q
-    let (s', b) := holdStepWith { bound := some bound } P s q
+    let (h', a) := h.step k.policy q
+    let (s', b) := holdStepWith { bound := some bound } k s q
     unless answerKeys a == answerKeys b && h'.held.map (·.id) == s'.held.map (·.1.id) &&
         h'.replicator.objects == s'.replicator.objects do return none
     if h'.held.length > h.held.length then held := held + 1
@@ -539,7 +589,7 @@ def main (args : List String) : IO UInt32 := do
   let mut gen : StdGen × Nat := (mkStdGen seed, 0)
   -- Enough that the rarest mutants are caught several times on each seed:
   -- the report's last line says how close a run came to missing one.
-  let histories := 1000
+  let histories := ((args.drop 1).head?.bind String.toNat?).getD 1000
   let mut reads := 0
   let mut served := 0
   let mut stored := 0
@@ -556,8 +606,8 @@ def main (args : List String) : IO UInt32 := do
   let mut requests := 0
   let mut notFresh := 0
   let mut notClosed := 0
-  -- `confirms_eq_yields` and `confirmsLeaf_eq_delivers`: on bound proofs, the
-  -- checks are `Proof.yields` and `Proof.delivers`.
+  -- `confirms_eq_yields` and `confirmsIncludes_eq_includes`: on bound proofs,
+  -- the checks are `Proof.yields` and `Proof.includes`.
   let mut confirmDisagree := 0
   -- Bound proofs with no feeds, which every read refuses.
   let mut feedless := 0
@@ -566,7 +616,7 @@ def main (args : List String) : IO UInt32 := do
   let mut pinned := 0
   let mut fallback := 0
   for _ in [0:histories] do
-    let ((g, hs, rs, via, toHold, toRefuse), gen') := (do
+    let ((g, hs, rs, rules, toHold, toRefuse), gen') := (do
       -- One history in three has child specifications.
       let (children, s) ← genContentSpec
       let g ← if children then genFeedGraph s 6 else genAcyclicGraph s 6
@@ -579,11 +629,18 @@ def main (args : List String) : IO UInt32 := do
         | none => [f.id]
         | some r => f.predecessors.filterMap fun (n, id) => if n == r.name then some id else none
       let extra ← genMemberships g ((via.map (·.predecessorType)).getD givenType)
+      -- A rule for each of three feeds in four, sharing it with the members
+      -- of its last given's group, or one time in ten with everyone; so a
+      -- proof's feeds are often covered by different rules, and sometimes
+      -- one is not covered.
+      let mut rules := fixtureRules
+      for f in s.feeds do
+        if ← chance 3 4 then rules := rules ++ [feedRule via (← chance 1 10) f]
       let memberUsers := extra.filterMap fun m => if m.type == "Member" then m.predecessors.lookup "user" else none
       let memberGroups := extra.filterMap fun m => if m.type == "Member" then m.predecessors.lookup "group" else none
       -- A few proofs, read again and again through the history: often by a
-      -- member, of a group with members, for a key a leaf of the proof
-      -- delivers, or one the proof projects.
+      -- member, of a group with members, for a key the proof includes, or
+      -- one it projects.
       let mut pool := []
       for _ in [0:4] do
         let key ← below 8
@@ -592,14 +649,16 @@ def main (args : List String) : IO UInt32 := do
         if !givens.isEmpty && !admitted.isEmpty && (← chance 2 3) then givens := givens.set 0 (← pick admitted)
         let p : Proof := { spec := s, givens }
         let yielded := (p.spec.descendants.flatMap fun d => (d.read g (d.bindGivens givens)).flatten).filterMap id
-        let leaves := (p.feeds.flatMap fun f => (f.leaf.spec.read g (f.spec.bindGivens f.givens)).flatten).filterMap id
-        let key ← if !leaves.isEmpty && (← chance 1 2) then pick leaves
+        -- The keys a projected label that is not an input binds.
+        let included := (p.spec.descendants.flatMap fun d => (d.read g (d.bindGivens givens)).flatMap fun r =>
+          (d.projection.labels.zip r).filterMap fun (l, x) => if d.isInput l then none else x)
+        let key ← if !included.isEmpty && (← chance 1 2) then pick included
           else if !yielded.isEmpty && (← chance 2 3) then pick yielded else pure key
         let user ← if !memberUsers.isEmpty && (← chance 2 3) then some <$> pick memberUsers else genUser
         pool := (user, key, p) :: pool
       let hs ← genHistory (← genOrder g extra) pool
       -- The cases `genEndings` may end the history with, from the pool.
-      let P := policyVia via
+      let P := policyOf rules
       let store := users.map (fun u => { id := u, type := "Jinaga.User", predecessors := [] }) ++ g ++ extra
       let toHold := pool.filterMap fun (_, key, p) =>
         ((p.givens.head?.bind g.factOf).bind fun f => (groupOf f).head?).bind fun grp =>
@@ -623,11 +682,11 @@ def main (args : List String) : IO UInt32 := do
       if !s.matchList.isEmpty then
         let bad := { s with projection := .composite [.specification "again" s.matchList s.projection] }
         rs := (some 0, 0, { spec := bad, givens := ← genGivens bad g 0 : Proof }) :: rs
-      return (g, hs, rs, via, toHold, toRefuse) : Gen (Graph × List Request ×
-        List (Option User × FactId × Proof) × Option Role × List (FactId × Proof × FactId) ×
+      return (g, hs, rs, rules, toHold, toRefuse) : Gen (Graph × List Request ×
+        List (Option User × FactId × Proof) × List Rule × List (FactId × Proof × FactId) ×
         List (Option User × FactId × Proof × List Fact))).run gen
     gen := gen'
-    let policy := policyVia via
+    let policy := policyOf rules
     -- Only the copies that the batch admits, on the store the history ends with.
     let last := (Replicator.run policy (hs.filterMap Request.event?)).store
     let toRefuse := toRefuse.filter fun (u, key, p, B) =>
@@ -635,18 +694,17 @@ def main (args : List String) : IO UInt32 := do
     let (ending, endGen') := (genEndings toHold toRefuse).run endGen
     let ((withFixture, _), endGen') := (do return (← chance 1 2, ())).run endGen'
     endGen := endGen'
-    -- Half the histories whose rules are membership of a feed's last given
-    -- itself end with the leaf fixture, and read its proofs at the end.
-    let withFixture := withFixture && via.isNone
+    -- Half the histories end with the fixture, and read its proofs at the end.
     let hs := hs ++ ending ++ (if withFixture then fixture else [])
     let rs := if withFixture then rs ++ fixtureReads else rs
     let evs := hs.filterMap Request.event?
     -- `Proof.bound`, once per specification: every mutant asks it on every read.
     let asked := rs.map (·.2.2) ++ hs.filterMap fun | .read _ _ p | .hold _ _ p _ => some p | _ => none
     let specs := (asked.map (·.spec)).foldl (fun ss s => if ss.contains s then ss else ss ++ [s]) []
-    let memo := specs.map fun s => (s, isWellFormedDeep s && isConnectedDeep s &&
-      (buildFeeds (withDistinctLabels s)).all fun f => isWellFormed f.leaf)
+    let memo := specs.map fun s => (s, isWellFormedDeep s && isConnectedDeep s)
     let bound := boundWith memo
+    -- The rules' and the proofs' feeds and skeletons, once (`Prepared`).
+    let k := Prepared.of policy specs (memo := true)
     requests := requests + hs.length
     let mut before := Replicator.empty
     for e in evs do
@@ -654,26 +712,26 @@ def main (args : List String) : IO UInt32 := do
         if !isFresh before.store B then notFresh := notFresh + 1
         if !isClosed before.store B then notClosed := notClosed + 1
       before := before.step policy e
-    unless cacheFamilyAgrees policy hs bound do
+    unless cacheFamilyAgrees k hs bound do
       throw <| IO.userError "the cache mutant family differs from Cached.step"
     let expected := readAnswers policy hs
-    unless (cacheViolations {} policy hs expected bound).isEmpty do
+    unless (cacheViolations {} k hs expected bound).isEmpty do
       real := real + 1
       if first.isNone then first := some s!"cached_read: {hs.length} requests"
     cacheCaught := (cacheCaught.zip cacheMutants).map fun (n, (_, m)) =>
-      if (cacheViolations m policy hs expected bound).isEmpty then n else n + 1
+      if (cacheViolations m k hs expected bound).isEmpty then n else n + 1
     let (hhs, holdGen') := (genHolds hs).run holdGen
     holdGen := holdGen'
     holds := holds + (hhs.filter fun | .hold .. => true | _ => false).length
-    match holdFamilyAgrees policy hhs bound with
+    match holdFamilyAgrees k hhs bound with
     | none => throw <| IO.userError "the hold mutant family differs from Holding.step"
     | some n => held := held + n
-    let hv := holdViolations {} policy hhs bound
+    let hv := holdViolations {} k hhs bound
     unless hv.isEmpty do
       real := real + 1
       if first.isNone then first := some s!"{hv}: {hhs.length} requests with holds"
     holdCaught := (holdCaught.zip holdMutants).map fun ((n, by_), (_, mu)) =>
-      let v := holdViolations mu policy hhs bound
+      let v := holdViolations mu k hhs bound
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
     let r := Replicator.run policy evs
     if let some (_, _, p) := rs.getLast? then
@@ -696,27 +754,28 @@ def main (args : List String) : IO UInt32 := do
       if let .ok _ := resp then served := served + 1
       -- `Proof.yields` agrees with the test library's nested reading.
       if p.yields r.store key != yieldsByReads p r.store key then disagree := disagree + 1
-      unless confirmsWith {} p r.store key == p.confirmsLeaf r.store key do
-        throw <| IO.userError "the check family differs from Proof.confirmsLeaf"
-      -- `Proof.bound` checks that every feed's leaf is well formed, which is
-      -- not proved: it must never refuse a proof the other checks accept.
-      if p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isConnectedDeep p.spec && !b then
-        throw <| IO.userError "Proof.bound refuses a proof only for a feed's leaf that is not well formed"
+      unless confirmsWith {} p r.store key == p.confirmsIncludes r.store key do
+        throw <| IO.userError "the check family differs from Proof.confirmsIncludes"
+      if let some u := user then
+        unless ({} : Distribution).distributes k r.store u p == policy.distributes u p r.store do
+          throw <| IO.userError "the distribution family differs from Policy.distributes"
+        unless k.reactive u p r.store == policy.reactive u p r.store do
+          throw <| IO.userError "Prepared.reactive differs from Policy.reactive"
       if b then
         if p.feeds.isEmpty then feedless := feedless + 1
         if p.confirms r.store key != p.yields r.store key then confirmDisagree := confirmDisagree + 1
-        if p.confirmsLeaf r.store key != p.delivers r.store key then confirmDisagree := confirmDisagree + 1
+        if p.confirmsIncludes r.store key != p.includes r.store key then confirmDisagree := confirmDisagree + 1
     reads := reads + rs.length
     stored := stored + r.objects.length
-    let v := violations {} policy evs rs bound
+    let v := violations {} k evs rs bound
     unless v.isEmpty do
       real := real + 1
       if first.isNone then first := some s!"{v}: {g.length} facts, {evs.length} events"
     caught := (caught.zip mutants).map fun ((n, by_), (_, mu)) =>
-      let v := violations mu policy evs rs bound
+      let v := violations mu k evs rs bound
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
   IO.println s!"histories {histories}, requests {requests}, batches not fresh {notFresh}, not closed {notClosed}, objects stored {stored}, reads {reads}, served {served}"
-  IO.println s!"real handlers: {real} histories break a statement; yields disagrees with readsOf on {disagree} reads, confirms with yields or confirmsLeaf with delivers on {confirmDisagree} bound reads; bound reads with no feeds {feedless}; served {served}"
+  IO.println s!"real handlers: {real} histories break a statement; yields disagrees with readsOf on {disagree} reads, confirms with yields or confirmsIncludes with includes on {confirmDisagree} bound reads; bound reads with no feeds {feedless}; served {served}"
   IO.println s!"pinned specifications {pinned}, read in written order (reorderChecked refuses) {fallback}"
   for ((label, _), (n, by_)) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"

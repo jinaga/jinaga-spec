@@ -156,18 +156,18 @@ more check, `isConnectedDeep` (`Connected.lean`, `isConnectedDeep_iff`): no
 feed and no descendant is a product of two chains, and no feed is joined only
 through a negative condition. A given no match uses is allowed
 (jinaga-spec#60). `feed-builder.ts` runs
-it after the other two. The content store's read admits a reader only if a
-feed of the presented specification (`Proof.feeds`: `buildFeeds` after
-`withDistinctLabels`) delivers the content fact as its leaf, the unknown its
-last match introduces, and the rules cover every feed for that reader
-(jinaga-spec#82); a specification with no feeds is refused (`read_feedless`).
-It checks `Proof.bound` first (`Proof.bound_iff`): the given count,
-`isWellFormedDeep`, `isConnectedDeep`, and `isWellFormed` of every feed's
-leaf. Its checks of the key and of the rule proofs, `Proof.confirmsLeaf` and
-`Proof.confirms`, assume every leaf and every descendant well formed
-(`confirmsLeaf_eq_delivers`, `confirms_eq_yields`). That a well-formed
-specification's feeds have well-formed leaves is checked, not proved;
-`check-content` asserts the check never refuses a proof the others accept.
+it after the other two. The content store's read admits a reader only if
+the presented specification has a feed (`Specification.feeds`: `buildFeeds`
+after `withDistinctLabels`), every feed has the skeleton of some rule's feed
+with an assignment under which that rule's user query yields the reader (or
+the rule has none), and some result binds the content fact to a projected
+label whose skeleton fact is not an input (jinaga-spec#82); a specification
+with no feeds is refused (`read_feedless`). It checks `Proof.bound` first
+(`Proof.bound_iff`): the given count, `isWellFormedDeep` and
+`isConnectedDeep`, and the same of each user query before reading it. Its
+checks of the key and of the user queries, `Proof.confirmsIncludes` and
+`Proof.confirms`, assume every descendant well formed
+(`confirmsIncludes_eq_includes`, `confirms_eq_yields`).
 `ports/typescript/content-store.ts` runs the same checks (`bound`), and
 also refuses a proof with conditions on a given, which Lean's `Specification`
 cannot express (`hasGivenConditions`). A save stores a batch only if `isFresh`
