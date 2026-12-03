@@ -2525,15 +2525,31 @@ necessary, and the docs say so.
 `field` and `hash` (`Syntax.lean`). A result row holds, for each, the fact it
 is read from (`Component.labels`), as jinaga.js's inverses and intersection
 treat them. The `syntax-change-audit` skill was run over every consumer:
-`Projection.labels` (and through it the inverse, exact, store and feeds
-algorithms), `Projection.children`, `Component.allLabels` (the split's tail
-givens), `isWellFormed`'s projected test, `renameComponent`, `Json`,
-`Describe`, and `Component.beq`/`eq_of_beq`. Each treats a field or a hash
-as a fact at its label, as jinaga.js does; three new vectors pin it
+`Projection.labels` (and through it the inverse, exact and store
+algorithms; feeds read only `Projection.children`), `Projection.children`,
+`Component.allLabels` (the split's tail givens), `isWellFormed`'s projected
+test, `renameComponent`, `Json`, `Describe`, and
+`Component.beq`/`eq_of_beq`. Each treats a field or a hash as a fact at its
+label, as jinaga.js's inverse candidates, intersection and label renaming
+do; three new vectors pin it
 (`split/projected-hash-reaches-the-tail`,
 `well-formed/field-and-hash-name-an-undefined-label`,
 `distinct-labels/field-and-hash-renamed`), and jinaga.js agrees on all three.
 `time` and the singular field/hash projections are still not modelled.
+
+*Rows are fact identities.* A model row holds, for a field, the fact it is
+read from; jinaga.js's `specification-runner.ts` returns the field's value.
+Two facts with the same title give two model rows and one jinaga.js row. So
+"a row determines its solution" (`projectsUnknowns`, `Exact.lean`) and
+"results compared as sets" (`Semantics.lean`) are statements about rows of
+identities: `exact_correct` holds of them as proved, but a remove inverse
+that counts a field as projecting its unknown can report a value removed
+that another fact still yields, e.g. `(g: Group) { d: Document
+[d->group = g, !E { x: Del [x->doc = d] }] } => { t = d.title }` with two
+documents titled the same and one deleted. No inverse or exact vector
+projects a field, and `CheckGen` generates only facts. A port that keys rows
+by value must count only fact and hash components (a hash is injective)
+toward `projectsUnknowns`.
 
 **Mutants** (`ContentMutants.lean`, `factMutants`), each caught by a named
 vector and by `check-content`'s fact reads (histories of 1000 caught on, seeds 1 and 2):
