@@ -447,7 +447,8 @@ is 403 even for a reader the rules cover (`content-fact-as-given`,
 `alias-of-a-given`, `given-and-unknown-projected`). A later `x = d`, on an
 unknown the walk already knows, adds nothing to the skeleton, so that label
 is not an input (`alias-after-a-path`). An earlier unknown of a feed is not an input,
-so its fact is included (`key-at-an-earlier-unknown`), as is a predecessor
+so its fact is included (`key-at-an-earlier-unknown`), as is a label
+projected only as a field (`key-through-a-field`), and a predecessor
 walk to a fact that is not an input; a specification with no feeds is
 refused whatever it projects (`alias-without-feeds`,
 `predecessor-without-feeds`). `feeds-covered-by-different-rules`,
@@ -618,7 +619,8 @@ Eve refused; `the-document`, `alias-without-feeds` and
 `alias-of-a-given`, `alias-as-a-field-and-a-hash` and `alias-in-a-child`
 project an input that no output reaches; `sub-feed-not-covered` has a feed
 only a larger rule feed contains; `feeds-covered-by-different-rules` is
-admitted through two rules.
+admitted through two rules; `fields-and-hashes-admitted` is admitted with a
+row whose field and hashes hold the facts they are read from.
 
 `ports/typescript/run-fact-read-vectors.ts` (`npm run fact-read`) runs them;
 the conformance skill's probe (`read`) answers them as jinaga-server#321 does.

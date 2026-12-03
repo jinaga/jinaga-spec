@@ -55,6 +55,13 @@ def aliasInChild : Specification :=
       [unknown "m" "Member" [path [role "group" "Group"] "x" [role "group" "Group"]]]
       (.composite [.fact "doc" "x", .fact "mem" "m"])])
 
+/-- `(g: Group) { d: Document [d->group: Group = g] } => { doc = d title = d.title id = #d grp = #g }`:
+a group's documents, each as a fact, a field and a hash, and the group as a
+hash. Its one feed is `documentsInGroup`'s. -/
+def documentFieldsAndHashes : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]]
+    (.composite [.fact "doc" "d", .field "title" "d" "title", .hash "id" "d", .hash "grp" "g"])
+
 structure FactReadCase where
   name : String
   description : String
@@ -123,6 +130,9 @@ def factReadCases : List FactReadCase := [
     "`(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] } => { mem = m title = x.title id = #x }`: the alias of the given is projected only as a field and a hash, which reveal it as much as the fact does. Refused for Alice. A result holds, for a field or a hash, the fact it is read from."
     aliasFieldAndHash [save plan, read alice [10]]
     ["readFacts_authorized: ignore fields and hashes"],
+  make "fields-and-hashes-admitted"
+    "`(g: Group) { d: Document [d->group: Group = g] } => { doc = d title = d.title id = #d grp = #g }`: `d` is not an input, and `g`, a given, is reached by `d`'s own path condition. Alice reads the plan's row, `[10, 10, 10, 1]`: a field or a hash holds the fact it is read from. Eve is refused."
+    documentFieldsAndHashes [save plan, read alice [1], read eve [1]],
   make "alias-in-a-child"
     "`(d: Document) { x: Document [x = d] } => { members = { m: Member [m->group: Group = x->group: Group] } => { doc = x mem = m } }`: the alias of the given is projected only in a child specification. Refused for Alice."
     aliasInChild [save plan, read alice [10]]

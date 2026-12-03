@@ -265,6 +265,12 @@ def commentedDocuments : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
     exists' [unknown "c" "Comment" [path [role "doc" "Document"] "d"]]]] (fact "d")
 
+/-- `(g: Group) { d: Document [ d->group: Group = g ] } => { title = d.title }`:
+a group's documents, projected only as a field. -/
+def documentTitles : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]]
+    (.composite [.field "title" "d" "title"])
+
 structure ContentCase where
   name : String
   description : String
@@ -559,6 +565,11 @@ def contentCases : List ContentCase := [
     "RR-3, RR-4, jinaga-spec#82"
     (planStored ++ [.read alice 10 [1], save planComment, .read alice 10 [1], .read eve 10 [1]])
     [] commentedDocuments,
+  make "key-through-a-field"
+    "`(g: Group) { d: Document [d->group: Group = g] } => { title = d.title }` projects the documents only as a field. A field binds the fact it is read from, as a fact projection does, so the result includes the plan: Alice, a member, gets the bytes; Eve gets 403."
+    "RR-4, jinaga-spec#82, jinaga-spec#83"
+    (planStored ++ [.read alice 10 [1], .read eve 10 [1]])
+    [] documentTitles,
   make "rules-asked-of-every-feed"
     "The proof has two feeds: the documents of group A, which the rules cover for Alice, and their comments that also name the plan, from the group and the plan, whose skeleton no rule shares. The second feed is not covered, so Alice is refused: 403, at once even when she asks to be held, since a feed whose skeleton no rule shares can never be covered."
     "RR-3, RR-6, jinaga-spec#82"

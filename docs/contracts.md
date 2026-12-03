@@ -161,7 +161,9 @@ the presented specification has a feed (`Specification.feeds`: `buildFeeds`
 after `withDistinctLabels`), every feed has the skeleton of some rule's feed
 with an assignment under which that rule's user query yields the reader (or
 the rule has none), and some result binds the content fact to a projected
-label whose skeleton fact is not an input (jinaga-spec#82); a specification
+label whose skeleton fact is not an input (jinaga-spec#82); a field or a
+hash projected from a label binds that label's fact, as a fact projection
+does (`Projection.labels`; vector `key-through-a-field`); a specification
 with no feeds is refused (`read_feedless`). It checks `Proof.bound` first
 (`Proof.bound_iff`): the given count, `isWellFormedDeep` and
 `isConnectedDeep`, and the same of each user query before reading it. Its
