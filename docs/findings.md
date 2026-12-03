@@ -2435,6 +2435,7 @@ The handlers' mutants, from the same run:
 | store a batch that names a predecessor not stored | 428, 402 | `Replicator.run_closed` |
 | try every type-matching assignment of the givens (jinaga/jinaga.js#477) | 493, 480 | SEC-1, SEC-5 |
 | drop a zero-role path condition on a known unknown (jinaga/jinaga.js#478) | 493, 480 | SEC-1, SEC-5 |
+| let a rule given named twice take two facts (jinaga/jinaga.js#477) | 493, 480 | SEC-1, SEC-5 |
 
 The last two rows are from the run of 2026-12-03 that added them, with the
 fixture's two repros; the fixture's new reads move the other rows by a few
@@ -2636,6 +2637,7 @@ vector and by `check-content`'s fact reads (histories of 1000 caught on, seeds 1
 | check the top-level specification only | `readFacts_authorized` | `alias-in-a-child` | 495, 470 |
 | try every type-matching assignment of the givens (jinaga/jinaga.js#477) | `readFacts_authorized`, `readFacts_bound` | `swapped-givens` | 521, 515 |
 | drop a zero-role path condition on a known unknown (jinaga/jinaga.js#478) | `readFacts_authorized`, `readFacts_bound`, `readFacts_final` | `dropped-identity` | 493, 480 |
+| let a rule given named twice take two facts (jinaga/jinaga.js#477) | `readFacts_authorized`, `readFacts_bound` | `given-named-twice` | 493, 480 |
 
 The port (`ports/typescript/fact-read.ts`) passes all 16 vectors, and its
 runner catches eight of the mutants (the last two added 2026-12-03, from

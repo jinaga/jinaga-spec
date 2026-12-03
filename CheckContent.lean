@@ -386,7 +386,9 @@ documents 802 and 818 are in it, with a comment 803 that names 802, and user
 and user 100 is a member of the folder; user 100 owns document 824; and
 document 830, in group 800, has no object. Users 100 and 101 own groups 840
 and 841; document 842 is primary in 840 and secondary in 841; archive 843 of
-group 840 holds documents 844, of group 840, and 845, of group 841. A key
+group 840 holds documents 844, of group 840, and 845, of group 841. User
+101 owns group 846; document 848 is primary in 841, with a comment 849 in
+group 846. A key
 that must be stored is never 3 mod 4, which has no content hash in
 `policyOf`. The fixture revokes user 101's membership between two of its reads, and saves
 group 806 with a document 809 and user 100's membership in one batch, read
@@ -412,7 +414,10 @@ def fixtureFacts : List Fact :=
    { id := 842, type := "Document", predecessors := [("primary", 840), ("secondary", 841)] },
    { id := 843, type := "Archive", predecessors := [("group", 840)] },
    { id := 844, type := "Document", predecessors := [("group", 840), ("archive", 843)] },
-   { id := 845, type := "Document", predecessors := [("group", 841), ("archive", 843)] }]
+   { id := 845, type := "Document", predecessors := [("group", 841), ("archive", 843)] },
+   { id := 846, type := "Group", predecessors := [("owner", 101)] },
+   { id := 848, type := "Document", predecessors := [("primary", 841)] },
+   { id := 849, type := "Comment", predecessors := [("doc", 848), ("group", 846)] }]
 
 /-- Group 806, its document 809 and user 100's membership, which arrive together. -/
 def fixtureArrival : List Fact :=
@@ -449,7 +454,10 @@ first (100) and of the second (101), whom only the swapped assignment admits
 (jinaga/jinaga.js#477); and a rule whose feed has `e = d` on a known
 unknown, read with its own specification and with the same one without
 `e = d`, which reads user 101's document 845 in user 100's archive
-(jinaga/jinaga.js#478). The last is the group's documents by user 101,
+(jinaga/jinaga.js#478); and a rule sharing the comments in `b` with `b`'s
+owner, read by user 100, the owner of `b`, with the comment in a third group
+`c` (846), whose skeleton is the rule's but would give the rule's `b` two
+facts (`given-named-twice`). The last is the group's documents by user 101,
 whose membership the fixture revokes: a rule feed of the same skeleton, whose
 user query does not name him. -/
 def fixtureReads : List (Option User × FactId × Proof) :=
@@ -473,6 +481,7 @@ def fixtureReads : List (Option User × FactId × Proof) :=
    (some 101, 842, { spec := primaryAndSecondary, givens := [840, 841] }),
    (some 100, 844, { spec := archivedDocuments, givens := [840] }),
    (some 100, 845, { spec := archivedDocuments false, givens := [840] }),
+   (some 100, 849, { spec := commentsInC, givens := [841, 840, 846] }),
    (some 101, 802, { spec := documentsInGroup, givens := [800] })]
 
 /-- Uploads of `key` by every user, of bytes whose length `policyOf` hashes
@@ -502,13 +511,15 @@ def besideRule : Rule := feedRule none false besideBoth
 a folder's documents' groups with the folder's members; a user's documents
 unbanned on `user`, and the bans by `issuer` of a user who owns one, with the
 user; `besideBoth`; a document and its group with the group's members; the
-documents of two groups with the first one's owner; and a group's documents
-in its archives with the group's owner. -/
+documents of two groups with the first one's owner; a group's documents
+in its archives with the group's owner; and the comments in `b` with `b`'s
+owner. -/
 def fixtureRules : List Rule :=
   defaultRules ++ [{ share := folderGroups, user := some (membersOf ("f", "Folder") "Folder" []) },
     { share := unbannedBy "user", user := some theUser }, { share := bansOfOwner "issuer", user := some theUser },
     besideRule, { share := documentAndParent, user := some groupMembers },
-    { share := primaryAndSecondary, user := some firstOwner }, { share := archivedDocuments, user := some groupOwner }]
+    { share := primaryAndSecondary, user := some firstOwner }, { share := archivedDocuments, user := some groupOwner },
+    { share := commentsInB, user := some secondOwner }]
 
 /-- The fixture's fact reads: its content reads' proofs, and the fact read
 cases' (`FactReadCases.lean`), by user 100. -/
@@ -525,7 +536,7 @@ def fixture : List Request :=
   let mine : Request := .read (some 101) 802 { spec := documentsInGroup, givens := [800] }
   let late : Proof := { spec := documentsInGroup, givens := [806] }
   [.event (.save fixtureFacts)] ++ uploads 802 ++ uploads 818 ++ uploads 800 ++ uploads 821 ++ uploads 824 ++
-    uploads 842 ++ uploads 844 ++ uploads 845 ++ reads ++
+    uploads 842 ++ uploads 844 ++ uploads 845 ++ uploads 849 ++ reads ++
     [mine, .event (.save [{ id := 811, type := "Removal", predecessors := [("member", 810)] }]), mine] ++
     [.read (some 100) 809 late, .event (.save fixtureArrival)] ++ uploads 809 ++ [.read (some 100) 809 late] ++
     [.read (some 100) 802 beside, .event (.save [subgroup]), .read (some 100) 802 beside]
