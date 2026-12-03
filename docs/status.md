@@ -89,8 +89,8 @@ last checked; check the issue before acting on one.
   (refuses an ancestor reached through an unprojected label or from another
   descendant), and a dynamic test was rejected because its refusal would
   reveal whether the result is empty. Noninterference is claimed only for the
-  structural refusals (no feeds, or a feed no rule shares:
-  `readFacts_final`); every other answer depends on the store only through
+  structural refusals (no feeds, a feed no rule shares, or a projection
+  `projectsOutputs` refuses: `readFacts_final`); every other answer depends on the store only through
   the user queries and the results (`readFacts_bound`). A banned reader is
   admitted with an empty result. `field` and `hash` components are modelled
   for this: a row holds the fact the value is read from.

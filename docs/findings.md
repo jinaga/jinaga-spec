@@ -2501,9 +2501,9 @@ it by its own path condition `m->roles = l`. Theorems
   half of `Policy.ReadAuthorized`, the content read's SEC-1, and
   `Proof.Includes` its second.
 - `readFacts_feedless`: no feeds, no read.
-- `readFacts_final`: a proof with no feeds, or a feed no rule shares
-  (`Policy.shares`, now also the static half of `Policy.reactive`), is
-  refused on every store.
+- `readFacts_final`: a proof with no feeds, a feed no rule shares
+  (`Policy.shares`, now also the static half of `Policy.reactive`), or a
+  projection `projectsOutputs` refuses, is refused on every store.
 - `readFacts_bound`: otherwise the answer is `distributes` and
   `projectsOutputs`, then the results. So a refusal depends on the store only
   through the user queries; nothing more is claimed.

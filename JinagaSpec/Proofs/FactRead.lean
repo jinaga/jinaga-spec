@@ -14,8 +14,9 @@ import JinagaSpec.Proofs.Reorder
   (`Proof.Includes`), or is an ancestor of such a fact on the store
   (`Graph.Ancestor`) (`Policy.FactReadAuthorized`).
 * `readFacts_feedless`: a bound proof with no feeds is refused.
-* `readFacts_final`: a bound proof with no feeds, or with a feed whose skeleton
-  no rule shares, is refused on every store.
+* `readFacts_final`: a bound proof with no feeds, with a feed whose skeleton
+  no rule shares, or whose projection `projectsOutputs` refuses, is refused
+  on every store.
 * `readFacts_bound`: on a bound proof, the answer depends on the store only
   through `Policy.distributes` and the results.
 
@@ -132,11 +133,15 @@ theorem readFacts_feedless {P : Policy} {r : Replicator} (hf : p.spec.feeds = []
   simp [readFacts_bound hb, Policy.distributes, Proof.feeds, hf]
 
 /-- **Noninterference.** A bound proof with no feeds, or with a feed whose
-skeleton no rule shares (`Policy.shares`), is refused on every store: the
-refusal is final, and reveals nothing about the store. -/
-theorem readFacts_final {P : Policy} (hb : p.bound = true) (hs : P.shares p = false) (r : Replicator) :
+skeleton no rule shares (`Policy.shares`), or whose projection
+`projectsOutputs` refuses, is refused on every store: the refusal is final,
+and reveals nothing about the store. -/
+theorem readFacts_final {P : Policy} (hb : p.bound = true)
+    (hs : P.shares p = false ∨ p.spec.projectsOutputs = false) (r : Replicator) :
     r.readFacts P (some u) p = .forbidden := by
-  have hd : P.distributes u p r.store = false := Bool.eq_false_iff.2 fun h => by simp [distributes_shares h] at hs
-  simp [readFacts_bound hb, hd]
+  rcases hs with hs | hs
+  · have hd : P.distributes u p r.store = false := Bool.eq_false_iff.2 fun h => by simp [distributes_shares h] at hs
+    simp [readFacts_bound hb, hd]
+  · simp [readFacts_bound hb, hs]
 
 end JinagaSpec

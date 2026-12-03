@@ -42,8 +42,9 @@ decide, and a refusal would then reveal whether the result is empty.
 
 A read whose proof has no feeds is refused, whatever the rules: there is no
 vacuous success (`readFacts_feedless`). A read refused because it has no
-feeds, or a feed whose skeleton no rule shares (`Policy.shares`), is refused
-on every store (`readFacts_final`). Every other answer depends on the store
+feeds, a feed whose skeleton no rule shares (`Policy.shares`), or a
+projection `projectsOutputs` refuses, is refused on every store
+(`readFacts_final`). Every other answer depends on the store
 only through `Policy.distributes`, that is through the rules' user queries,
 and the results it returns (`readFacts_bound`).
 

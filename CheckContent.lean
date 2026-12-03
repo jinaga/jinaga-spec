@@ -205,7 +205,7 @@ def factViolations (m : FactMutant) (k : Prepared) (r : Replicator) (reads : Lis
         -- readFacts_feedless
         if p.feeds.isEmpty && resp.key != ReadResponse.forbidden.key then out := "readFacts_feedless" :: out
         -- readFacts_final: refused here and on the empty store.
-        if !k.policy.shares p && (resp.key != ReadResponse.forbidden.key ||
+        if (!k.policy.shares p || !p.spec.projectsOutputs) && (resp.key != ReadResponse.forbidden.key ||
             (readFactsWith m k .empty user p bound).key != ReadResponse.forbidden.key) then
           out := "readFacts_final" :: out
         -- readFacts_bound
