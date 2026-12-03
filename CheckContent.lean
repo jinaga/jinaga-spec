@@ -721,8 +721,7 @@ def main (args : List String) : IO UInt32 := do
         let p : Proof := { spec := s, givens }
         let yielded := (p.spec.descendants.flatMap fun d => (d.read g (d.bindGivens givens)).flatten).filterMap id
         -- The keys a projected label that is not an input binds.
-        let included := (p.spec.descendants.flatMap fun d => (d.read g (d.bindGivens givens)).flatMap fun r =>
-          (d.projection.labels.zip r).filterMap fun (l, x) => if d.isInput l then none else x)
+        let included := includedFacts p g
         let key ← if !included.isEmpty && (← chance 1 2) then pick included
           else if !yielded.isEmpty && (← chance 2 3) then pick yielded else pure key
         let user ← if !memberUsers.isEmpty && (← chance 2 3) then some <$> pick memberUsers else genUser
