@@ -14,10 +14,10 @@ You formalize and prove parts of Jinaga in this repository (jinaga-spec).
 3. **Write the algorithm in `JinagaSpec/` as a portable spec**, and port it line for line to `ports/typescript/`.
    - Add conformance vectors under `vectors/`.
    - Add mutants in the test files only, never in the spec.
-4. **Prove it in milestones, and commit at each one.** Draft against the compiler, then do a simplification pass as `CLAUDE.md` requires:
-   - deduplicate lemmas;
-   - collapse recursive definitions that are copies of one another into one parameterized definition;
-   - cut leftover tactic scaffolding.
+4. **Prove it in milestones, and commit at each one.**
+   - Before proving a lemma, search the project and Lean's core and Std libraries for it, or for a more general one it follows from. Grep for the statement's shape, not only a likely name, and try `exact?`.
+   - Draft against the compiler, checking one file at a time with `lake env lean`. Then do the simplification pass `CLAUDE.md` requires, and follow all of it.
+   - Split large work into stacked PRs that can each be reviewed alone, with `scripts/verify.sh` green on each.
 5. **Keep `scripts/verify.sh` green.** Every theorem depends only on the standard axioms: no `sorry`. Add each new top-level theorem to its axioms list.
 6. **Document the findings.** Record proved results, rejected designs and their reasons, and implementation bugs in `docs/findings.md` and the READMEs.
    - Confirm each jinaga.js or jinaga-server divergence with the `jinaga-conformance` skill's runners or `probe.mts`, not a one-off script.
@@ -27,6 +27,7 @@ You formalize and prove parts of Jinaga in this repository (jinaga-spec).
 **Lean notes** (Lean 4, no Mathlib)
 - `tauto`, `exacts` and `push_neg` aren't available.
 - Mutual recursion carries continuations. The termination measures are lexicographic pairs, such as `(sizeOf ms, 0)` and `(maxSize negs, negs.length)`.
+- Don't copy a `decreasing_by` block from another recursion. Share its argument as a lemma or macro in a file both import.
 - `termination_by` names only the arguments after the colon.
 - To keep an equation a termination goal needs, use `rw [h] at …` rather than `subst h`.
 
@@ -34,6 +35,7 @@ You formalize and prove parts of Jinaga in this repository (jinaga-spec).
 - each requirement is a theorem;
 - the full `scripts/verify.sh` passes on the last commit. Run it again after any final cleanup commit, however small, and report the commit it ran on;
 - the hand-back includes the syntax-change audit table, if a core type changed, and each hypothesis with its check;
+- the hand-back says what the simplification pass removed, and names any file whose `lake env lean` time grew noticeably, with the times measured before and after;
 - the port passes every vector;
 - the docs are updated;
-- a PR is open and waiting for a human to approve it. Never merge it yourself.
+- a PR, or a stack of them, is open and waiting for a human to approve it. Never merge it yourself.
