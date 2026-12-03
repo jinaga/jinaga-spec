@@ -47,13 +47,40 @@ last checked; check the issue before acting on one.
   content theorem needs connectivity; it is checked because every endpoint
   refuses a disconnected specification.
 
-- **Reactive is derived, not chosen** (jinaga-spec#65, decided 2026-11-30).
-  `Policy.reactive` (`Content.lean`) is `!distributes && every clause of
-  distribution is non-empty`: the state read through the rule proofs
-  (`Proof.confirms`), and the shape `distribution` gives, which reads no
-  graph. It is not a `Policy` field or parameter. The three points the issue
-  left open are settled so:
-  - **Every clause, not any.** A feed that no rule matches can never be
+- **Content is read through rules that cover every feed, at a non-input**
+  (jinaga-spec#82, decided 2026-12-03; replaces the leaf rule of
+  2026-12-02). A content read by an authenticated user with a bound proof is
+  admitted iff (1) the proof's specification has at least one feed
+  (`Specification.feeds`: `buildFeeds` after `withDistinctLabels`), and every
+  feed has the skeleton (`Skeleton.lean`, jinaga.js's
+  `skeletonOfSpecification`) of some feed of some rule's share specification,
+  and for some assignment of the feed's given facts to that feed's givens
+  (`permutationsOf`), the rule's user query yields the reader, or the rule
+  has none (`Policy.distributes`); different feeds may be covered by
+  different rules, and no feeds is refused (`read_feedless`); and (2) some
+  result binds the key to a projected label whose skeleton fact is not an
+  input: not a given, and not an alias of a given by its first path
+  condition (`Proof.includes`, `Specification.isInput`). The input test is
+  on skeleton facts, not labels: a later `x = d`, on an unknown the walk
+  already knows, adds nothing to the skeleton, so that label is not an
+  input (`alias-after-a-path`).
+  Skeletons are compared by equality only; `skeletonContains` is out of
+  scope. A rule is concrete data (`Rule`: a share specification and an
+  optional user query), not a function the policy supplies.
+  `read_authorized` (`Policy.ReadAuthorized`) states all of it. The leaf
+  rule was rejected: it refused a key at an earlier unknown of a feed
+  (`{doc=d comment=c}` with the key at `d`), which the requirement admits.
+  jinaga-server#280 states the rule for production; don't weaken it to "any
+  projected label" again.
+- **Reactive is derived, not chosen** (jinaga-spec#65, decided 2026-11-30;
+  restated for rules by jinaga-spec#82, 2026-12-03). `Policy.reactive`
+  (`Content.lean`) is `!distributes`, the proof has a feed, and every feed
+  has the skeleton of some rule's feed (`Rule.shares`): the state read
+  through the user queries (`Proof.confirms`), and a static shape test,
+  which reads no graph. A proof with no feeds is not Reactive: it is Denied, final
+  (`denied_final`). It is not a `Policy` field or parameter. The three points
+  the issue left open are settled so:
+  - **Every feed, not any.** A feed whose skeleton no rule shares can never be
     distributed on any store, so a read with one is Denied, final
     (`denied_final`), and gets 403 at once. jinaga-server's shape test asks for
     *any* matching feed, so it would hold such a read until 409, never 403.
@@ -61,15 +88,15 @@ last checked; check the issue before acting on one.
     never be admitted should not wait out its timeout to learn so, and because
     under "every", Reactive means each feed has a rule that could admit it.
   - **Only the `distributes` half holds a read.** A reader the rules admit
-    whose proof does not yield the key is refused at once (RR-5), as `read`
+    whose proof does not include the key is refused at once (RR-5), as `read`
     refuses it (`hold-admitted-at-once`). Access is granted by the
-    distribution rules; that the proof yields the key is the reader's own
+    distribution rules; that the proof includes the key is the reader's own
     claim about which fact they reached, which RR-5 refuses at once. Holding
     it too would make every proof that names a fact it does not reach wait out
     the deadline for a 409 instead of a 403, and no theorem needs it: SEC-6
     is about the granting facts. A held read whose rules come to admit it but
-    whose proof does not yield is answered 403 by that save, since it is no
-    longer Reactive.
+    whose proof does not include the key is answered 403 by that save, since
+    it is no longer Reactive.
   - **When a valid client is Reactive.** A client names the content fact
     by its hash, so it received the fact through a feed the rules admitted,
     and the store only grows. On one replicator its read is Reactive only
@@ -77,13 +104,13 @@ last checked; check the issue before acting on one.
     from a replicator behind the one the client synced from is out of scope
     (decided 2026-11-30); there a missing content fact, or a missing fact
     that connects it to the givens, would be as Reactive as a missing
-    membership, and the yields half could not be refused at once. A hold for
+    membership, and the inclusion half could not be refused at once. A hold for
     `n` ticks is answered 409 at its `n`-th tick, so a replicator that does
     not want a revoked reader to wait asks for 0 ticks and gets 409 at once.
-  - **Composition is not modelled.** `Policy.distribution` has neither rule
+  - **Composition is not modelled.** The rules have neither rule
     composition (`canAuthorizeByComposition`) nor sub-feed admission
-    (`skeletonContains`). Admission and Reactive both come from
-    `distribution`, so they agree by construction. A port must derive
+    (`skeletonContains`). Admission and Reactive both come from the same
+    skeleton match (`Rule.covers_shares`), so they agree by construction. A port must derive
     Reactive from the same matcher its admission uses, not from
     jinaga-server's `findRulesForIntersection`, which requires skeleton
     equality and so calls Denied some reads a later fact could admit.

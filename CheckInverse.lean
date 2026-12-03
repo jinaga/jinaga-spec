@@ -158,9 +158,9 @@ partial def chains (level : List Match) : List (List (List Match × Condition) �
 /-- A rule says what becomes of a level's conditions. It is told whether the
 level gained its solution or lost it, the condition the chain takes from this
 level (if any), and whether the result as a whole was gained. -/
-abbrev Rule := (levelGained : Bool) → (taken : Option Condition) → (resultGained : Bool) → Condition → Option Condition
+abbrev InverseRule := (levelGained : Bool) → (taken : Option Condition) → (resultGained : Bool) → Condition → Option Condition
 
-def flatten (rule : Rule) (top : List Match) (steps : List (List Match × Condition)) : List Match :=
+def flatten (rule : InverseRule) (top : List Match) (steps : List (List Match × Condition)) : List Match :=
   let flags := steps.map fun (_, c) => match c with | .existential e _ => e | .path _ => true
   let finalLevel := match steps.getLast? with
     | some (_, .existential _ inner) => inner
@@ -173,7 +173,7 @@ def flatten (rule : Rule) (top : List Match) (steps : List (List Match × Condit
     ms.map fun m => .mk m.unknown (m.conditions.filterMap (rule gained taken resultGained))
 
 /-- Every result any chain's inverse reports, whatever its operation. -/
-def ruleCandidates (rule : Rule) (s : Specification) (g : Graph) (env : Env) (f : Fact) : List Row :=
+def ruleCandidates (rule : InverseRule) (s : Specification) (g : Graph) (env : Env) (f : Fact) : List Row :=
   let top := s.given.map (fun l => Match.mk l []) ++ s.matchList
   ((chains top).filter (·.2.type == f.type)).flatMap fun (steps, pin) =>
     ((evalMatches g (fun _ => none) (flatten rule top steps)).filter fun σ =>
@@ -182,7 +182,7 @@ def ruleCandidates (rule : Rule) (s : Specification) (g : Graph) (env : Env) (f 
 
 /-- jinaga.js#338 as proposed: keep the enclosing conditions as written when the
 result was gained, negate them when it was lost, keep every sibling. -/
-def rule338 : Rule := fun _ taken resultGained c =>
+def rule338 : InverseRule := fun _ taken resultGained c =>
   if some c == taken then
     match c with
     | .existential e ms => if resultGained then some c else some (.existential (!e) ms)
@@ -193,7 +193,7 @@ def rule338 : Rule := fun _ taken resultGained c =>
 graph before `f`, and `f`. -/
 abbrev Producer := Specification → Env → Graph → Fact → List Row
 
-def byRule (rule : Rule) : Producer := fun s env store f => ruleCandidates rule s (store ++ [f]) env f
+def byRule (rule : InverseRule) : Producer := fun s env store f => ruleCandidates rule s (store ++ [f]) env f
 
 /-- Results gained or lost that a producer's candidates miss. -/
 def ruleMisses (produce : Producer) (s : Specification) (graphs : Nat) : Gen (Nat × Option String) := do

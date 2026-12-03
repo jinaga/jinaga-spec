@@ -9,10 +9,11 @@
 // `CachedContentStore`. A cache never changes an answer (`cached_read`), so
 // both must give every vector's expected responses. Each vector's policy is
 // data (vectors/README.md): the harness below turns it into a `Policy`, whose
-// distribution rule is the vector's `rule`, run with the proof's givens. The
-// store checks each proof itself, with `isWellFormed` and `confirms`
-// (./content-proof.ts), which the harness also checks against each read's
-// `yields`, the oracle's answer, for every bound proof.
+// distribution rules are the vector's `rules`, each a share specification and
+// a user query (null: shared with everyone). The store checks each proof
+// itself, with `bound` and `confirmsIncludes` (./content-proof.ts), which the
+// harness also checks against each read's `includes`, the oracle's answer, for
+// every bound proof.
 //
 // Every write's and read's response must equal `expected`, every hold's,
 // tick's and save's answers to held reads must equal `answers` (none, if
@@ -25,7 +26,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Fact, FactId, Policy, Proof } from "./content-store.ts";
 import { bound, isClosed, isFresh } from "./content-store.ts";
-import { confirms } from "./content-proof.ts";
+import { confirmsIncludes } from "./content-proof.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const vectorsDir = join(resolve(process.env.VECTORS ?? join(here, "../../vectors")), "content");
@@ -41,7 +42,7 @@ function policyOf(v: any): Policy {
         contentHash: fact => content.get(fact.id)?.hash,
         fits: (fact, bytes) => [...bytes].length <= (content.get(fact.id)?.maxLength ?? -1),
         mayCreate: (user, _, fact) => v.policy.writers.some((w: any) => w.user === user && w.fact === fact.id),
-        distribution: (_, givens) => [[{ specification: v.policy.rule, givens }]]
+        rules: v.policy.rules.map((r: any) => ({ share: r.share, user: r.user }))
     };
 }
 
@@ -73,16 +74,16 @@ function run(Store: any, label: string): number {
             if (step.tick) { expectAnswers(i, store.tick(), step.answers); return; }
             if (step.hold) {
                 const proof: Proof = { specification: v.specification, givens: step.hold.givens };
-                if (bound(proof) && confirms(v.specification, proof.givens, store.store, step.hold.key) !== step.yields)
-                    problems.push(`step ${i}: confirms is ${!step.yields}, yields ${step.yields}`);
+                if (bound(proof) && confirmsIncludes(proof.specification, proof.givens, store.store, step.hold.key) !== step.includes)
+                    problems.push(`step ${i}: confirmsIncludes is ${!step.includes}, includes ${step.includes}`);
                 expectAnswers(i, store.hold(i, step.hold.user, step.hold.key, proof, step.hold.ticks), step.answers);
                 return;
             }
             if (step.write) actual = store.write(step.write.user, step.write.key, step.write.bytes);
             else {
                 const proof: Proof = { specification: v.specification, givens: step.read.givens };
-                if (bound(proof) && confirms(v.specification, proof.givens, store.store, step.read.key) !== step.yields)
-                    problems.push(`step ${i}: confirms is ${!step.yields}, yields ${step.yields}`);
+                if (bound(proof) && confirmsIncludes(proof.specification, proof.givens, store.store, step.read.key) !== step.includes)
+                    problems.push(`step ${i}: confirmsIncludes is ${!step.includes}, includes ${step.includes}`);
                 actual = store.read(step.read.user, step.read.key, proof);
             }
             try { deepStrictEqual(actual, step.expected); }
@@ -104,31 +105,35 @@ function run(Store: any, label: string): number {
  * conditions on its givens, so the oracle cannot generate a vector with them;
  * jinaga.js's specification type has them, and evaluates them. The store must
  * not ignore them: a reader's proof with them is refused with 400 (RR-1,
- * `bound`), and a rule proof with them is not bound, so authorizes nothing.
- * Each case runs `content-fact-as-given` to its end, where its own proof is
- * served, with the plan then archived, which the conditions exclude.
+ * `bound`), and a user query with them is not bound, so authorizes nothing.
+ * Each case runs `upload-then-read` to its end, where its own proof is
+ * served, with the group then archived, which the conditions exclude.
  */
-const archived = { type: "existential", exists: false, matches: [{ unknown: { name: "a", type: "Archived" },
-    conditions: [{ type: "path", rolesLeft: [{ name: "doc", predecessorType: "Document" }], labelRight: "d", rolesRight: [] }] }] };
-const withArchived = (s: any) => ({ ...s, given: s.given.map((g: any) => ({ ...g, conditions: [archived] })) });
+const archived = (given: string, type: string) => ({ type: "existential", exists: false, matches: [{
+    unknown: { name: "a", type: "Archived" },
+    conditions: [{ type: "path", rolesLeft: [{ name: "subject", predecessorType: type }], labelRight: given, rolesRight: [] }] }] });
+const withArchived = (s: any) => ({ ...s, given: s.given.map((g: any) =>
+    ({ ...g, conditions: [archived(g.label.name, g.label.type)] })) });
 
 function runGivenConditions(Store: any, label: string): number {
-    const v = vectors.find(v => v.name === "content-fact-as-given");
+    const v = vectors.find(v => v.name === "upload-then-read");
     const last = v.steps[v.steps.length - 1].read;
-    const cases: { name: string; rule: any; specification: any; expected: any }[] = [
-        { name: "reader's proof has conditions on a given", rule: v.policy.rule,
+    if (v.steps[v.steps.length - 1].expected.code !== "ok") throw new Error("upload-then-read no longer ends served");
+    const rules = v.policy.rules;
+    const cases: { name: string; rules: any; specification: any; expected: any }[] = [
+        { name: "reader's proof has conditions on a given", rules,
           specification: withArchived(v.specification), expected: { status: 400, code: "bad_request" } },
-        { name: "rule proof has conditions on a given", rule: withArchived(v.policy.rule),
+        { name: "user query has conditions on a given", rules: rules.map((r: any) => ({ ...r, user: withArchived(r.user) })),
           specification: v.specification, expected: { status: 403, code: "forbidden" } }
     ];
     let failures = 0;
     for (const c of cases) {
-        const store = new Store(policyOf({ ...v, policy: { ...v.policy, rule: c.rule } }));
+        const store = new Store(policyOf({ ...v, policy: { ...v.policy, rules: c.rules } }));
         for (const step of v.steps) {
             if (step.save) store.save(step.save);
             else if (step.write) store.write(step.write.user, step.write.key, step.write.bytes);
         }
-        store.save([{ id: 50, type: "Archived", predecessors: [{ role: "doc", id: last.key }] }]);
+        store.save([{ id: 50, type: "Archived", predecessors: [{ role: "subject", id: last.givens[0] }] }]);
         const actual = store.read(last.user, last.key, { specification: c.specification, givens: last.givens });
         try { deepStrictEqual(actual, c.expected); }
         catch { failures++; console.log(`FAIL ${label} given conditions, ${c.name}: ${JSON.stringify(actual)}, expected ${JSON.stringify(c.expected)}`); }

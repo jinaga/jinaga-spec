@@ -12,6 +12,10 @@
 //   feeds         jinaga.js buildFeeds, printed as specification text
 //   sql           jinaga-server sqlFromFeed on each feed (FEEDS=jinaga: jinaga.js's
 //                 buildFeeds; default: the vector's expected.feeds, else buildFeeds)
+//   skeleton      jinaga.js skeletonOfSpecification against the port's skeletonOf
+//                 (ports/typescript/skeleton.ts), on each feed of the port's feeds
+//                 (content-proof.ts) of the specification and of a content vector's
+//                 rules' share specifications; SHOW=1 prints each feed and its skeleton
 //
 // Exits 1 if any specification reports a problem: for `wellformed` on a
 // directory of ill-formed vectors, that is the expected result.
@@ -27,7 +31,7 @@ const jsDir = resolve(process.env.JINAGA_JS ?? join(root, "../jinaga.js"));
 const serverDir = resolve(process.env.JINAGA_SERVER ?? join(root, "../jinaga-server"));
 const [check, target] = process.argv.slice(2);
 if (!check || !target) {
-  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql> <dir|vector.json|spec.jinaga>");
+  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|skeleton> <dir|vector.json|spec.jinaga>");
   process.exit(2);
 }
 
@@ -40,14 +44,14 @@ const parse = (text: string) => {
   return spec;
 };
 
-type Item = { name: string; spec: any; text?: string; feeds?: any[] };
+type Item = { name: string; spec: any; text?: string; feeds?: any[]; rules?: any[] };
 function load(path: string): Item[] {
   if (statSync(path).isDirectory())
     return readdirSync(path).filter(f => f.endsWith(".json")).sort().flatMap(f => load(join(path, f)));
   const raw = readFileSync(path, "utf8");
   if (!path.endsWith(".json")) return [{ name: path, spec: parse(raw), text: raw }];
   const v = JSON.parse(raw);
-  return v.specification ? [{ name: path, spec: v.specification, feeds: v.expected?.feeds }] : [];
+  return v.specification ? [{ name: path, spec: v.specification, feeds: v.expected?.feeds, rules: v.policy?.rules }] : [];
 }
 
 const describe = (s: any) => js.describeSpecification(s, 0).trim();
@@ -63,8 +67,20 @@ if (check === "sql") {
   serverJinaga = await import(pathToFileURL(join(serverDir, "node_modules/jinaga/dist/index.js")).href);
 }
 
+let port: any, portFeeds: any;
+if (check === "skeleton") {
+  port = await import(pathToFileURL(join(root, "ports/typescript/skeleton.ts")).href);
+  ({ specificationFeeds: portFeeds } = await import(pathToFileURL(join(root, "ports/typescript/content-proof.ts")).href));
+}
+// jinaga.js's skeleton in the port's shape, outputs dropped (equality does not read them).
+const notExistsOf = (c: any): any => ({ edges: c.edges.map(edgeOf), notExists: c.notExistsConditions.map(notExistsOf) });
+const edgeOf = (e: any) => ({ index: e.edgeIndex, predecessor: e.predecessorFactIndex, successor: e.successorFactIndex, role: e.roleName });
+const skeletonOf = (k: any) => ({ facts: k.facts.map((f: any) => ({ index: f.factIndex, type: f.factType })),
+  inputs: k.inputs.map((i: any) => ({ factIndex: i.factIndex, inputIndex: i.inputIndex })),
+  edges: k.edges.map(edgeOf), notExists: k.notExistsConditions.map(notExistsOf) });
+
 const items = load(resolve(target));
-for (const { name, spec, text, feeds } of items) {
+for (const { name, spec, text, feeds, rules } of items) {
   try {
     switch (check) {
       case "wellformed": {
@@ -100,6 +116,19 @@ for (const { name, spec, text, feeds } of items) {
           try { sqlFromFeed(f, start, "public", "", 100, types, roles); }
           catch (e: any) { report(name, `sqlFromFeed throws "${e.message}" on\n${describe(f)}`); }
         }
+        break;
+      }
+      case "skeleton": {
+        const specs = [["specification", spec], ...(rules ?? []).map((r: any, i: number) => [`rule ${i} share`, r.share])];
+        let n = 0;
+        for (const [what, s] of specs) for (const f of portFeeds(s)) {
+          n++;
+          const theirs = JSON.stringify(skeletonOf(js.skeletonOfSpecification(f)));
+          const ours = JSON.stringify(port.skeletonOf(f));
+          if (process.env.SHOW) console.log(`${what}:\n${describe(f)}\n${theirs}`);
+          if (theirs !== ours) report(name, `${what}: skeletons differ on\n${describe(f)}\njinaga.js ${theirs}\nport      ${ours}`);
+        }
+        console.log(`${name}: ${n} feed skeletons compared`);
         break;
       }
       default:

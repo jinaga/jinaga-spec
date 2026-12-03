@@ -3,8 +3,9 @@
 //
 // A decision is cached per user, proof (specification and givens) and content
 // key. Saving a fresh batch drops every entry whose decision it may change: for
-// the reader's proof and the key, or for some distribution rule proof and the
-// user, some specification or child specification has an inverse candidate
+// the reader's proof and the key, or for some rule's user query that may cover
+// one of its feeds (`Policy.userProofs`) and the user, some specification or
+// child specification has an inverse candidate
 // (`candidates`, JinagaSpec/Reorder.lean; ./inverse-candidates.ts) that names
 // that fact (`Proof.mayChange`, `Policy.invalidates`). A revocation is a
 // negative existential condition, and a restore one nested in it, so both are
@@ -25,7 +26,7 @@
 // its deadline names answers 409, and a hold for 0 ticks gets 409 at once
 // (`held_expires`). Whether a read is held reads only the fact store (`held_noninterference`).
 
-import { ContentStore, accepts, bound, respond } from "./content-store.ts";
+import { ContentStore, accepts, bound, respond, userProofs } from "./content-store.ts";
 import type { Fact, FactId, Proof, Response, User } from "./content-store.ts";
 import { bind, bindGivens, evalMatches, has } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
@@ -95,8 +96,7 @@ export class CachedContentStore extends ContentStore {
     /** May the batch change the entry's decision? (`Policy.invalidates`) */
     private invalidates(batch: Fact[], e: Entry): boolean {
         return mayChange(e.proof, this.store, batch, e.key) ||
-            this.policy.distribution(e.proof.specification, e.proof.givens)
-                .some(clause => clause.some(q => mayChange(q, this.store, batch, e.user)));
+            userProofs(this.policy.rules, e.proof).some(q => mayChange(q, this.store, batch, e.user));
     }
 
     held: Held[] = [];
@@ -104,7 +104,7 @@ export class CachedContentStore extends ContentStore {
 
     /** The read is held: authenticated, bound, and Reactive (`Policy.holds`). Reads only the fact store. */
     private holds(user: User | null, proof: Proof): boolean {
-        return user !== null && bound(proof) && this.reactive(user, proof.specification, proof.givens);
+        return user !== null && bound(proof) && this.reactive(user, proof);
     }
 
     private answer(h: Held): Answer {

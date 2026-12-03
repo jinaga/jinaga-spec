@@ -13,10 +13,14 @@ import JinagaSpec.Proofs.WellFormedCheck
 * `Replicator.run_closed`: the store holds every predecessor of each fact it
   holds, so a batch with the facts it already stores dropped is fresh
   (`Closed.fresh_new`).
-* `yields_stable`: for a bound proof (`p.bound = true`), a fresh batch that
-  `Proof.mayChange` does not flag leaves `Proof.yields` as it was. This is `candidates_complete` read for one fact:
-  whether a proof yields `k` depends only on which rows naming `k` it reads,
-  and every such row that the batch adds or removes is a candidate.
+* `yieldsWhere_stable`: for a proof whose descendants are well formed, a fresh
+  batch that `Proof.mayChange` does not flag leaves `Proof.yieldsWhere` as it
+  was, whichever labels it selects. This is `candidates_complete` read for one
+  fact: whether a proof yields `k` depends only on which rows naming `k` it
+  reads, and every such row that the batch adds or removes is a candidate.
+  `admits_stable` reads it for the reader's proof (`Proof.includes`), and
+  `distributes_stable` for each user query that may cover one of its feeds
+  (`Proof.yields`).
 * `admits_stable`: so does the whole decision, for an entry the save does not
   invalidate.
 * `cache_valid`: after any history, every cached decision is the one the
@@ -109,33 +113,52 @@ theorem all_congr_mem {l : List α} {p q : α → Bool} (h : ∀ a ∈ l, p a = 
   | nil => rfl
   | cons a l ih => simp only [List.all_cons, h a (.head _), ih fun b hb => h b (.tail _ hb)]
 
-/-- **A fresh batch that `mayChange` does not flag leaves `yields` as it was.** -/
-theorem yields_stable {p : Proof} {g : Graph} {B : List Fact} {k : FactId} (hb : p.bound = true)
-    (hf : Fresh g B) (h : p.mayChange g B k = false) : p.yields (g ++ B) k = p.yields g k := by
+/-- **A fresh batch that `mayChange` does not flag leaves `yieldsWhere` as it
+was**, whichever labels it selects: whether a proof yields `k` depends only on
+which rows naming `k` it reads, and every such row that the batch adds or
+removes is a candidate. -/
+theorem yieldsWhere_stable {p : Proof} {g : Graph} {B : List Fact} {k : FactId}
+    (hwf : ∀ d ∈ p.spec.descendants, WellFormed d) (hf : Fresh g B) (h : p.mayChange g B k = false)
+    (sel : Specification → Name → Bool) : p.yieldsWhere (g ++ B) k sel = p.yieldsWhere g k sel := by
   simp only [Proof.mayChange, List.any_eq_false, Bool.not_eq_true] at h
   refine any_congr_mem fun d hd => ?_
   rw [Bool.eq_iff_iff, List.any_eq_true, List.any_eq_true]
-  have hc := candidates_complete d ((p.bound_iff.1 hb).2.1 d hd) hf (d.bindGivens p.givens)
-  have hk : ∀ r, r.contains (some k) = true → (r ∈ d.read g _ ↔ r ∈ d.read (g ++ B) _) := fun r hr =>
-    (hc r).resolve_right fun hm => Bool.eq_false_iff.1 (h d hd r hm) hr
+  have hc := candidates_complete d (hwf d hd) hf (d.bindGivens p.givens)
+  have hk : ∀ r, ((d.projection.labels.zip r).any fun x => sel d x.1 && x.2 == some k) = true →
+      (r ∈ d.read g _ ↔ r ∈ d.read (g ++ B) _) := fun r hr => by
+    obtain ⟨x, hx, hs⟩ := List.any_eq_true.1 hr
+    simp only [Bool.and_eq_true, beq_iff_eq] at hs
+    exact (hc r).resolve_right fun hm =>
+      Bool.eq_false_iff.1 (h d hd r hm) (List.elem_iff.2 (hs.2 ▸ (List.of_mem_zip hx).2))
   exact ⟨fun ⟨r, hr, hk'⟩ => ⟨r, (hk r hk').2 hr, hk'⟩, fun ⟨r, hr, hk'⟩ => ⟨r, (hk r hk').1 hr, hk'⟩⟩
 
-/-- **Distribution rights no rule proof's `mayChange` flags stand.** -/
-theorem distributes_stable {P : Policy} {g : Graph} {B : List Fact} {u : User} (hf : Fresh g B)
-    (h : (P.distribution s gs).any (·.any (·.mayChange g B u)) = false) :
-    P.distributes u s gs (g ++ B) = P.distributes u s gs g := by
+/-- **Distribution rights no user query's `mayChange` flags stand.** Which
+rule feeds match which feed reads no store. -/
+theorem distributes_stable {P : Policy} {g : Graph} {B : List Fact} {u : User} {p : Proof} (hf : Fresh g B)
+    (h : (P.userProofs p).any (·.mayChange g B u) = false) :
+    P.distributes u p (g ++ B) = P.distributes u p g := by
   simp only [List.any_eq_false, Bool.not_eq_true] at h
-  refine all_congr_mem fun clause hc => any_congr_mem fun q hq => ?_
-  cases hq' : q.bound
-  · rfl
-  · simp [confirms_eq_yields (q.bound_iff.1 hq').2.1, yields_stable hq' hf (h clause hc q hq)]
+  simp only [Policy.distributes, Rule.covers]
+  congr 1
+  refine all_congr_mem fun f hf' => any_congr_mem fun R hR => any_congr_mem fun ⟨f', a⟩ hm => ?_
+  congr 1
+  cases hq : R.userProof f' a with
+  | none => rfl
+  | some q =>
+    cases hb : q.bound
+    · simp [hb]
+    · have hwf := (q.bound_iff.1 hb).2.1
+      have hm' : q ∈ P.userProofs p :=
+        List.mem_flatMap.2 ⟨f, hf', List.mem_flatMap.2 ⟨R, hR, List.mem_filterMap.2 ⟨(f', a), hm, hq⟩⟩⟩
+      simp [hb, confirms_eq_yields hwf, Proof.yields, yieldsWhere_stable hwf hf (h q hm')]
 
 /-- **A decision the save does not invalidate stands.** -/
 theorem admits_stable {P : Policy} {g : Graph} {B : List Fact} {e : Entry} (hb : e.proof.bound = true)
     (hf : Fresh g B) (h : P.invalidates g B e = false) :
     P.admits (g ++ B) e.user e.key e.proof = P.admits g e.user e.key e.proof := by
   simp only [Policy.invalidates, Bool.or_eq_false_iff] at h
-  simp only [Policy.admits, yields_stable hb hf h.1, distributes_stable hf h.2]
+  simp only [Policy.admits, Proof.includes, yieldsWhere_stable (e.proof.bound_iff.1 hb).2.1 hf h.1,
+    distributes_stable hf h.2]
 
 /-- Every cached decision is the one the store gives now, for a bound proof. -/
 def Cached.Valid (P : Policy) (c : Cached) : Prop :=
@@ -162,7 +185,7 @@ theorem Cached.read_valid {P : Policy} {c : Cached} (hv : c.Valid P) (user : Opt
       rw [← Proof.eq_of_beq hp, ← (hv e (List.mem_of_find?_eq_some he)).2]
       exact ⟨rfl, hv, trivial⟩
     case none =>
-      rw [confirms_eq_yields (p.bound_iff.1 hb).2.1]
+      rw [confirmsIncludes_eq_includes (p.bound_iff.1 hb).2.1]
       refine ⟨rfl, fun e he => ?_, trivial⟩
       rcases List.mem_cons.1 he with rfl | he
       · exact ⟨hb, rfl⟩
@@ -216,13 +239,11 @@ theorem cached_read (P : Policy) (hs : List Request) (user : Option User) (key :
   rw [(Cached.read_valid (cache_valid P hs) user key p).1, (Cached.run_valid P hs).2]
 
 /-- **SEC-7, pointwise.** A read answered with an object, whether its decision
-came from the cache or not, is by an authenticated user whom the distribution
-rules let run the proof on the store at that moment, and whose proof yields
-the content fact there. -/
+came from the cache or not, is authorized on the store at that moment as
+SEC-1 says (`read_authorized`). -/
 theorem cached_read_authorized {P : Policy} {hs : List Request}
     (h : ((Cached.run P hs).read P user key p).2 = .ok o) :
-    ∃ u, user = some u ∧ P.distributes u p.spec p.givens (Cached.run P hs).replicator.store = true ∧
-      p.yields (Cached.run P hs).replicator.store key = true := by
+    P.ReadAuthorized (Cached.run P hs).replicator.store user key p := by
   rw [(Cached.read_valid (cache_valid P hs) user key p).1] at h
   exact read_authorized h
 
