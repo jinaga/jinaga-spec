@@ -2126,8 +2126,9 @@ optional user query), and the replicator computes the match itself.
 6.18.0), but for the two bugs below, and `ports/typescript/skeleton.ts`
 ports it. The conformance probe's new
 `skeleton` check compares the port with jinaga.js on every feed of every
-content vector's specification and rules' share specifications: all 442
-agree, nested not-exists included. Deliberate differences, documented in
+content vector's specification and rules' share specifications: all 480
+agree, nested not-exists included, but for the five that differ only by
+identity edges (#478, below). Deliberate differences, documented in
 `Skeleton.lean`: a path condition whose right-hand label has no fact names
 fact 0 rather than throwing, and the two sides' types are not checked (a
 bound proof can reach either, vectors `label-before-walk` and
@@ -2271,6 +2272,9 @@ agrees.
   zero-role path condition on a known unknown" compares jinaga.js's
   skeletons, `Skeleton.withoutIdentities` (`ContentMutants.lean`): no
   identity edges, every edge renumbered as if they had never been added.
+  The converse changes too: a read whose feed adds an `e = d` the rule
+  lacks, a strictly narrower feed, is now refused where jinaga.js admits
+  it, as skeleton equality requires.
   The probe's `skeleton` check reports a feed whose skeletons differ only
   so as this divergence, not a problem; on the content vectors it does so
   for `alias-after-a-path`, `archived-documents` and `dropped-identity`'s
