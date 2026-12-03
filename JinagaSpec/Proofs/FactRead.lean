@@ -1,0 +1,147 @@
+import JinagaSpec.FactRead
+import JinagaSpec.Proofs.Content
+import JinagaSpec.Proofs.Flat
+import JinagaSpec.Proofs.Reorder
+
+/-!
+# What a fact read returns (jinaga-spec#83)
+
+* `readFacts_authorized`: a read returns results only to an authenticated
+  user whose proof is consistent with the distribution rules
+  (`Policy.Consistent`, shared with the content read's SEC-1), and every fact
+  any of its results names, at any depth, as a fact, a field or a hash, is
+  bound to a projected label whose skeleton fact is not an input
+  (`Proof.Includes`), or is an ancestor of such a fact on the store
+  (`Graph.Ancestor`) (`Policy.FactReadAuthorized`).
+* `readFacts_feedless`: a bound proof with no feeds is refused.
+* `readFacts_final`: a bound proof with no feeds, with a feed whose skeleton
+  no rule shares, or whose projection `projectsOutputs` refuses, is refused
+  on every store.
+* `readFacts_bound`: on a bound proof, the answer depends on the store only
+  through `Policy.distributes` and the results.
+
+The step from the structural check to the store is `projectsOutputs_sound`:
+a path condition `m->roles = l` holds on every solution
+(`evalMatches_path`), and a walk reaches only the fact it starts from or its
+ancestors (`Graph.walk_ancestor`).
+-/
+namespace JinagaSpec
+
+/-- `a` is an ancestor of `x` on `g`: a predecessor of it, transitively. -/
+inductive Graph.Ancestor (g : Graph) : FactId → FactId → Prop
+  | pred {a x : FactId} {f : Fact} {role : Name} : g.factOf x = some f → (role, a) ∈ f.predecessors → Ancestor g a x
+  | trans {a y x : FactId} : Ancestor g a y → Ancestor g y x → Ancestor g a x
+
+/-- A walk reaches the fact it starts from, or an ancestor of it. -/
+theorem Graph.walk_ancestor {g : Graph} : ∀ {roles : List Role} {u x : FactId},
+    x ∈ g.walk u roles → x = u ∨ g.Ancestor x u
+  | [], _, _, h => .inl (by simpa [Graph.walk] using h)
+  | role :: roles, u, x, h => by
+    obtain ⟨p, hp, hx⟩ := List.mem_flatMap.1 h
+    have hp : g.Ancestor p u := by
+      unfold Graph.step at hp
+      split at hp
+      · cases hp
+      · obtain ⟨⟨r, _⟩, hr, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hp).1
+        exact .pred ‹_› (List.mem_filter.1 hr).1
+    exact .inr ((walk_ancestor hx).elim (· ▸ hp) (.trans · hp))
+
+/-- Every path condition of a solution's matches holds on the solution, when
+the matches are scoped and well named: a later match never binds a label an
+earlier one's condition reads. -/
+theorem evalMatches_path {g : Graph} : ∀ {S : List Name} {ms : List Match} {env σ : Env},
+    ScopedMatches S ms → WellNamedMatches S ms → σ ∈ evalMatches g env ms →
+    ∀ mt ∈ ms, ∀ pc, Condition.path pc ∈ mt.conditions → pc.holds g σ mt.unknown.name = true
+  | _, [], _, _, _, _, _, _, hm, _, _ => by simp at hm
+  | S, .mk u cs :: rest, _, _, ⟨hsc, hsr⟩, ⟨_, _, _, hwr⟩, hσ, mt, hm, pc, hpc => by
+    obtain ⟨f, -, -, hc, hr⟩ := mem_evalMatches_cons.1 hσ
+    rcases List.mem_cons.1 hm with rfl | hm
+    · have hu := evalMatches_frame hr _ fun h => wellNamed_names_notin hwr _ h List.mem_cons_self
+      have hl := evalMatches_frame hr _ fun h =>
+        wellNamed_names_notin hwr _ h (List.mem_cons_of_mem _ (scopedConditions_mem hsc hpc))
+      simpa [holds, PathCondition.holds, hu, hl] using (allHold_iff cs).1 hc _ hpc
+    · exact evalMatches_path hsr hwr hr mt hm pc hpc
+
+/-- **The structural check is sound.** If every projected label names an
+output or is reached from one (`projectsOutputs`), every fact the proof
+yields is included, or an ancestor of an included fact. -/
+theorem projectsOutputs_sound {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, WellFormed d)
+    (ho : p.spec.projectsOutputs = true) (hy : p.yields g x = true) :
+    p.Includes g x ∨ ∃ y, p.Includes g y ∧ g.Ancestor x y := by
+  obtain ⟨d, hd, hg, l, hl, -, σ, hσ, hx⟩ := (p.yieldsWhere_iff g x _).1 hy
+  have hin : ∀ m ∈ d.projection.labels, d.isInput m = false → ∀ y, σ m = some y → p.Includes g y :=
+    fun m hm hi y hy => ⟨d, hd, hg, m, hm, hi, σ, hσ, hy⟩
+  cases hi : d.isInput l
+  · exact .inl (hin l hl hi x hx)
+  · simp only [Specification.projectsOutputs, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+      List.any_eq_true, Bool.and_eq_true] at ho
+    obtain ⟨m, hm, hmi, hr⟩ := (ho d hd l hl).resolve_left (by simp [hi])
+    simp only [Specification.reaches, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at hr
+    obtain ⟨mt, hmt, rfl, c, hc, hpc⟩ := hr
+    cases c with
+    | existential => simp at hpc
+    | path pc =>
+      simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hpc
+      have h := evalMatches_path (hwf d hd).inScope (hwf d hd).wellNamed hσ mt hmt pc hc
+      simp only [PathCondition.holds, hpc.1, hpc.2, hx] at h
+      cases hm' : σ mt.unknown.name with
+      | none => simp [hm'] at h
+      | some y =>
+        have hw : x ∈ g.walk y pc.rolesLeft := by simpa [hm', Graph.walk] using h
+        exact (Graph.walk_ancestor hw).elim (fun h => .inl (hin _ hm hmi _ (h ▸ hm')))
+          fun h => .inr ⟨y, hin _ hm hmi y hm', h⟩
+
+/-- What a fact read by `user` with `p`, answered with `rs`, says on `g`:
+`user` is an authenticated `u`; the proof is consistent with the rules for
+`u` (`Policy.Consistent`, as for content); and every fact a result names, at
+any depth, is included (`Proof.Includes`: bound to a projected label whose
+skeleton fact is not an input), or is an ancestor of an included fact. -/
+def Policy.FactReadAuthorized (P : Policy) (g : Graph) (user : Option User) (p : Proof) (rs : List Result) : Prop :=
+  ∃ u, user = some u ∧ P.Consistent g u p ∧
+    ∀ r ∈ rs, ∀ x, r.Names x → p.Includes g x ∨ ∃ y, p.Includes g y ∧ g.Ancestor x y
+
+/-- On a bound proof, the read is decided by `Policy.distributes` and the
+structural check alone, and an admitted read returns the specification's
+results. So the answer depends on the store only through the rules' user
+queries and the results. -/
+theorem readFacts_bound {P : Policy} {r : Replicator} (hb : p.bound = true) :
+    r.readFacts P (some u) p = if P.distributes u p r.store && p.spec.projectsOutputs
+      then .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens)) else .forbidden := by
+  simp only [Replicator.readFacts, hb, Bool.not_true, Bool.false_eq_true, ite_false]
+  cases P.distributes u p r.store <;> cases p.spec.projectsOutputs <;> rfl
+
+/-- **Soundness** (jinaga-spec#83). A fact read returns results only as
+`Policy.FactReadAuthorized` says. -/
+theorem readFacts_authorized {P : Policy} {r : Replicator} (h : r.readFacts P user p = .results rs) :
+    P.FactReadAuthorized r.store user p rs := by
+  cases user with
+  | none => cases h
+  | some u =>
+    cases hb : p.bound
+    · simp [Replicator.readFacts, hb] at h
+    rw [readFacts_bound hb] at h
+    split at h <;> cases h
+    rename_i ha
+    simp only [Bool.and_eq_true] at ha
+    exact ⟨u, rfl, distributes_consistent ha.1, fun res hr x hn => projectsOutputs_sound (p.bound_iff.1 hb).2.1 ha.2
+      ((yields_iff_reads p r.store x).2 ⟨res, reads_of_mem_readsOf hr, hn⟩)⟩
+
+/-- **No feeds, no read.** A bound proof with no feeds is refused, whoever
+reads it and whatever the rules. -/
+theorem readFacts_feedless {P : Policy} {r : Replicator} (hf : p.spec.feeds = []) (hb : p.bound = true) :
+    r.readFacts P (some u) p = .forbidden := by
+  simp [readFacts_bound hb, Policy.distributes, Proof.feeds, hf]
+
+/-- **Noninterference.** A bound proof with no feeds, or with a feed whose
+skeleton no rule shares (`Policy.shares`), or whose projection
+`projectsOutputs` refuses, is refused on every store: the refusal is final,
+and reveals nothing about the store. -/
+theorem readFacts_final {P : Policy} (hb : p.bound = true)
+    (hs : P.shares p = false ∨ p.spec.projectsOutputs = false) (r : Replicator) :
+    r.readFacts P (some u) p = .forbidden := by
+  rcases hs with hs | hs
+  · have hd : P.distributes u p r.store = false := Bool.eq_false_iff.2 fun h => by simp [distributes_shares h] at hs
+    simp [readFacts_bound hb, hd]
+  · simp [readFacts_bound hb, hs]
+
+end JinagaSpec

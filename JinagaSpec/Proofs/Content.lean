@@ -18,7 +18,8 @@ SEC-5 hold of `read` on every state.
   some rule's feed with an assignment under which that rule shares with
   everyone or its user query yields the user, and whose results bind the
   content fact to a projected label whose skeleton fact is not an input
-  (`Policy.ReadAuthorized`).
+  (`Policy.ReadAuthorized`: `Policy.Consistent` and `Proof.Includes`, which
+  the fact read's `Policy.FactReadAuthorized` shares).
 * `stored_authorized` (SEC-3): every stored object was uploaded, those bytes
   exactly, for its key, by a user the authorization rules let create the
   content fact at the moment the upload was accepted, and the bytes matched
@@ -308,35 +309,57 @@ theorem Rule.covers_shares {R : Rule} (h : R.covers u f g = true) : R.shares f.s
   let ⟨f', hf', he, _⟩ := Rule.covers_sound h
   List.any_eq_true.2 ⟨f', hf', he⟩
 
-/-- What SEC-1 says of a read by `user` of `key` with `p`, on `g`: `user` is
-an authenticated `u`; the proof's specification has a feed; for every feed
-of it, some rule has a feed of the same skeleton and, for some assignment of
-the feed's facts to that feed's givens, shares with everyone or has a user
-query that yields `u`; and some result of a descendant of the specification,
-its givens held, binds to `key` a projected label whose skeleton fact is not
-an input: neither a given nor an alias of one by its first path condition. -/
-def Policy.ReadAuthorized (P : Policy) (g : Graph) (user : Option User) (key : FactId) (p : Proof) : Prop :=
-  ∃ u, user = some u ∧ p.spec.feeds ≠ [] ∧
-    (∀ f ∈ p.spec.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.share.feeds, skeletonsEqual (skeletonOf f') (skeletonOf f) = true ∧
+/-- A rule covers only a proof whose shape it shares: the distribution
+rules admit no proof that fails `Policy.shares`, on any store. -/
+theorem distributes_shares {P : Policy} (h : P.distributes u p g = true) : P.shares p = true := by
+  simp only [Policy.distributes, Bool.and_eq_true, List.all_eq_true, List.any_eq_true] at h
+  simp only [Policy.shares, h.1, Bool.true_and, List.all_eq_true, List.any_eq_true]
+  exact fun f hf => let ⟨R, hR, hc⟩ := h.2 f hf; ⟨R, hR, Rule.covers_shares hc⟩
+
+/-- What SEC-1 says of the rules, for a reader `u` of `p` on `g`: the proof's
+specification has a feed; and for every feed of it, some rule has a feed of
+the same skeleton and, for some assignment of the feed's facts to that feed's
+givens, shares with everyone or has a user query that yields `u`. The
+content read (`Policy.ReadAuthorized`) and the fact read
+(`Policy.FactReadAuthorized`, `Proofs/FactRead.lean`) both ask it. -/
+def Policy.Consistent (P : Policy) (g : Graph) (u : User) (p : Proof) : Prop :=
+  p.spec.feeds ≠ [] ∧
+    ∀ f ∈ p.spec.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.share.feeds, skeletonsEqual (skeletonOf f') (skeletonOf f) = true ∧
       ∃ a ∈ permutationsOf (p.feedGivens f) (skeletonOf f') (skeletonOf f),
-        R.user.isNone = true ∨ ∃ q, R.userProof f' a = some q ∧ q.yields g u = true) ∧
-    ∃ d ∈ p.spec.descendants, d.given.all (g.has (d.bindGivens p.givens)) = true ∧
-      ∃ l ∈ d.projection.labels, d.isInput l = false ∧
-        ∃ σ ∈ evalMatches g (d.bindGivens p.givens) d.matchList, σ l = some key
+        R.user.isNone = true ∨ ∃ q, R.userProof f' a = some q ∧ q.yields g u = true
+
+/-- What `Policy.distributes` says: `Policy.Consistent`. -/
+theorem distributes_consistent {P : Policy} (h : P.distributes u p g = true) : P.Consistent g u p := by
+  simp only [Policy.distributes, Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff,
+    List.all_eq_true, List.any_eq_true, Proof.feeds, List.mem_map, forall_exists_index, and_imp,
+    forall_apply_eq_imp_iff₂, ne_eq, List.map_eq_nil_iff] at h
+  exact ⟨h.1, fun f hf => let ⟨R, hR, hc⟩ := h.2 f hf; ⟨R, hR, Rule.covers_sound hc⟩⟩
+
+/-- The proof includes `key` on `g`: some result of a descendant of the
+specification, its givens held, binds to `key` a projected label whose
+skeleton fact is not an input, neither a given nor an alias of one by its
+first path condition. `Proof.includes` decides it (`includes_iff`). -/
+def Proof.Includes (p : Proof) (g : Graph) (key : FactId) : Prop :=
+  ∃ d ∈ p.spec.descendants, d.given.all (g.has (d.bindGivens p.givens)) = true ∧
+    ∃ l ∈ d.projection.labels, d.isInput l = false ∧
+      ∃ σ ∈ evalMatches g (d.bindGivens p.givens) d.matchList, σ l = some key
+
+theorem includes_iff {p : Proof} : p.includes g key = true ↔ p.Includes g key := by
+  simp [Proof.includes, Proof.Includes, Proof.yieldsWhere_iff]
+
+/-- What SEC-1 says of a read by `user` of `key` with `p`, on `g`: `user` is
+an authenticated `u`, the proof is consistent with the rules for `u`, and it
+includes `key`. -/
+def Policy.ReadAuthorized (P : Policy) (g : Graph) (user : Option User) (key : FactId) (p : Proof) : Prop :=
+  ∃ u, user = some u ∧ P.Consistent g u p ∧ p.Includes g key
 
 /-- **SEC-1** (jinaga-spec#82). A read returns an object only as
 `Policy.ReadAuthorized` says. -/
 theorem read_authorized {P : Policy} {r : Replicator} (h : r.read P user key p = .ok o) :
     P.ReadAuthorized r.store user key p := by
   obtain ⟨u, rfl, h, _⟩ := Replicator.read_ok h
-  simp only [Policy.admits, Policy.distributes, Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff,
-    List.all_eq_true, List.any_eq_true, Proof.feeds, List.mem_map, forall_exists_index, and_imp,
-    forall_apply_eq_imp_iff₂, ne_eq, List.map_eq_nil_iff] at h
-  obtain ⟨⟨hne, hall⟩, hi⟩ := h
-  refine ⟨u, rfl, hne, fun f hf => ?_, ?_⟩
-  · obtain ⟨R, hR, hc⟩ := hall f hf
-    exact ⟨R, hR, Rule.covers_sound hc⟩
-  · simpa [Proof.includes, Proof.yieldsWhere_iff] using hi
+  simp only [Policy.admits, Bool.and_eq_true] at h
+  exact ⟨u, rfl, distributes_consistent h.1, includes_iff.1 h.2⟩
 
 /-- **No feeds, no read.** A bound proof whose specification has no feeds is
 refused with 403, whoever reads it: there is no vacuous success. -/

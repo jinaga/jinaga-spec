@@ -157,7 +157,15 @@ mutual
     | .specification _ _ _, .specification _ _ _, h => by
       simp only [Component.beq, Bool.and_eq_true, beq_iff_eq] at h
       rw [h.1.1, Match.eq_of_beqList h.1.2, Projection.eq_of_beq h.2]
-    | .fact _ _, .specification _ _ _, h | .specification _ _ _, .fact _ _, h => by simp [Component.beq] at h
+    | .field .., .field .., h => by
+      simp only [Component.beq, Bool.and_eq_true, beq_iff_eq] at h; rw [h.1.1, h.1.2, h.2]
+    | .hash .., .hash .., h => by
+      simp only [Component.beq, Bool.and_eq_true, beq_iff_eq] at h; rw [h.1, h.2]
+    | .fact .., .field .., h | .fact .., .hash .., h | .fact .., .specification .., h
+    | .field .., .fact .., h | .field .., .hash .., h | .field .., .specification .., h
+    | .hash .., .fact .., h | .hash .., .field .., h | .hash .., .specification .., h
+    | .specification .., .fact .., h | .specification .., .field .., h | .specification .., .hash .., h => by
+      simp [Component.beq] at h
 end
 
 /-- `exists ms` holds exactly when `ms` has a solution. -/

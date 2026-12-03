@@ -31,15 +31,8 @@ namespace JinagaSpec
 Reactive has no feed, or a feed whose skeleton no rule shares, so the rules
 admit it on no store. -/
 theorem denied_final {P : Policy} (hr : P.reactive u p g = false) (hd : P.distributes u p g = false)
-    (g' : Graph) : P.distributes u p g' = false := by
-  simp only [Policy.reactive, hd, Bool.not_false, Bool.true_and, Bool.and_eq_false_iff, List.all_eq_false,
-    Bool.not_eq_false', List.isEmpty_iff] at hr
-  rcases hr with hr | ⟨f, hf, he⟩
-  · simp [Policy.distributes, hr]
-  · refine Bool.eq_false_iff.2 fun h => he ?_
-    simp only [Policy.distributes, Bool.and_eq_true, List.all_eq_true] at h
-    obtain ⟨R, hR, hc⟩ := List.any_eq_true.1 (h.2 f hf)
-    exact List.any_eq_true.2 ⟨R, hR, Rule.covers_shares hc⟩
+    (g' : Graph) : P.distributes u p g' = false :=
+  Bool.eq_false_iff.2 fun h => by simp [Policy.reactive, hd, distributes_shares h] at hr
 
 /-- A held read that a save does not wake stays held, or stays not held. -/
 theorem holds_stable {P : Policy} {g : Graph} {B : List Fact} {x : Held} (hf : Fresh g B)

@@ -18,7 +18,10 @@ in its direction, and a replicator can push it without a second read.
   specification there. A row is absent from the new result when every
   solution that would project to it is gone, which this per-solution test
   shows only when the projection names every top-level unknown
-  (`projectsUnknowns`): then a row determines its solution.
+  (`projectsUnknowns`): then a row determines its solution. A row holds a
+  fact's identity for a field too, as `Projection.labels` reads it; a row of
+  field values, as jinaga.js returns, need not (`docs/findings.md`, "Rows are
+  fact identities").
 
 Neither test says anything about the old graph. It need not: adding a row the
 set already holds, or removing one it lacks, changes nothing, so a test that

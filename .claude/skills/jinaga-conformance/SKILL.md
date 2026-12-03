@@ -17,6 +17,7 @@ description: "Compare jinaga-spec's Lean definitions and TypeScript ports agains
 | Feed vectors vs the port (must all pass) | `JINAGA_JS=../../../jinaga.js PORT=./feed-builder.ts npm run --silent feeds` |
 | Inverse vectors vs jinaga.js / the reference | `npm run --silent inverse`, `PORT=./inverse-candidates.ts npm run --silent inverse` |
 | Cascade vectors | `npm run --silent cascade` |
+| Fact read vectors vs the port (must all pass) | `npm run --silent fact-read` |
 | Lean oracle vs jinaga.js on random specifications | `lake exe check-inverse dump <file> 1`, then `npx tsx inverse-diff.ts <file>` |
 
 ## The probe, for everything else
@@ -35,7 +36,15 @@ npx tsx $P sql ../../vectors/feeds                  # jinaga-server SQL for the 
 FEEDS=jinaga npx tsx $P sql ../../vectors/feeds     # ...for jinaga.js's own feeds
 npx tsx $P skeleton ../../vectors/content           # jinaga.js skeletonOfSpecification vs skeleton.ts
 SHOW=1 npx tsx $P skeleton my-spec.jinaga           # ...and print each feed's skeleton
+npx tsx $P read ../../vectors/fact-read             # POST /read as jinaga-server#321 answers it
 ```
+
+The `read` check replays a fact read vector's saves into a jinaga.js
+`MemoryStore`, decides each read with `DistributionEngine.canDistributeToAll`
+on `buildFeeds` (the rules combined with `DistributionRules.combine`), and
+reports each read whose status differs from the vector's. It models
+jinaga-server's handler from its description in jinaga-spec#83, not from its
+code; say so when you report it.
 
 `JINAGA_JS` and `JINAGA_SERVER` default to sibling checkouts. The probe exits 1 when it reports any problem, and a `.jinaga` file must hold one specification and nothing after it. The `sql`
 check runs jinaga-server's SQL builder only. It doesn't run a database, so a

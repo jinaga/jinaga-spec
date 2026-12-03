@@ -125,6 +125,24 @@ gets 409 at once. The `hold-*` vectors check every
 answer. The uncached store does not hold, and skips them.
 
 
+## Fact read vectors
+
+```
+npm run fact-read
+```
+
+Runs each `vectors/fact-read/` history against `fact-read.ts`, the port of
+`JinagaSpec/FactRead.lean`: `FactReader` extends the content store with
+`readFacts(user, proof)`, which answers 401 with no user, 400 for a proof that
+is not bound, 403 unless the rules admit the proof (`distributes`, shared
+with the content read) and every projected label at every depth names an
+output or is reached from one (`projectsOutputs`), and otherwise the
+specification's results (`readsOf`). Each response must equal the vector's,
+results compared as sets of rows. Then six mutants (admit with no feeds, skip
+the reach test, decide inputs by label name, admit when any projected label is
+an output, ignore fields and hashes, check the top-level specification only)
+must each fail some vector. Needs no jinaga.js checkout.
+
 ## Content-hash vectors
 
 ```

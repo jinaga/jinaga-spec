@@ -79,6 +79,16 @@ def boundWith (memo : List (Specification × Bool)) (p : Proof) : Bool :=
     | some (_, b) => b
     | none => p.bound
 
+/-- `Policy.Consistent`, as SEC-1 and the fact read's soundness state it: a
+feed, and every feed with a rule feed of an equal skeleton and an
+assignment under which the rule shares with everyone or its user query
+yields the reader. The skeletons are `k`'s, computed once (`Prepared`). -/
+def consistent (k : Prepared) (g : Graph) (u : User) (p : Proof) : Bool :=
+  !(k.feeds p).isEmpty &&
+    ((k.feeds p).all fun (f, t) => k.rules.any fun (R, rfs) => rfs.any fun (f', s') =>
+      skeletonsEqual s' t && (permutationsOf f.givens s' t).any fun a =>
+        R.user.isNone || (R.userProof f' a).any (·.yields g u))
+
 /-- Which statements a history and its reads break, by name. -/
 def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Option User × FactId × Proof))
     (bound : Proof → Bool := Proof.bound) : List String := Id.run do
@@ -131,10 +141,7 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
       -- shares with everyone or its user query yields the reader, and a
       -- result binding a projected label that is not an input to the key.
       -- The skeletons are `k`'s, computed once (`Prepared`).
-      let authorized (u : User) := !(k.feeds p).isEmpty &&
-        ((k.feeds p).all fun (f, t) => k.rules.any fun (R, rfs) => rfs.any fun (f', s') =>
-          skeletonsEqual s' t && (permutationsOf f.givens s' t).any fun a =>
-            R.user.isNone || (R.userProof f' a).any (·.yields r.store u)) &&
+      let authorized (u : User) := consistent k r.store u p &&
         p.spec.descendants.any fun d =>
           let env := d.bindGivens p.givens
           d.given.all (r.store.has env) && d.projection.labels.any fun l =>
@@ -162,6 +169,60 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
       unless resp == (match r.objects.lookup key with | none => .notUploaded | some o => .ok o) do
         out := "read_admitted" :: out
   return out.eraseDups
+
+/-! ## The fact read -/
+
+/-- Every fact a result names, at any depth. -/
+partial def resultFacts : Result → List FactId
+  | .mk row children => row.filterMap id ++ children.flatMap (·.flatMap resultFacts)
+
+/-- `xs` and their ancestors on `g` (`Graph.Ancestor`): predecessors,
+transitively, found in `g.length` rounds. -/
+def withAncestors (g : Graph) (xs : List FactId) : List FactId :=
+  (List.range g.length).foldl (fun acc _ =>
+    (acc ++ acc.flatMap fun x => ((g.factOf x).map (·.predecessors.map (·.2))).getD []).eraseDups) xs
+
+/-- The facts `Proof.Includes` holds of: bound to a projected label whose
+skeleton fact is not an input, in some descendant with its givens held. -/
+def includedFacts (p : Proof) (g : Graph) : List FactId :=
+  p.spec.descendants.flatMap fun d => (d.read g (d.bindGivens p.givens)).flatMap fun row =>
+    (d.projection.labels.zip row).filterMap fun (l, x) => if d.isInput l then none else x
+
+/-- Which of the fact read's statements (`Proofs/FactRead.lean`) the reads
+break on `r`, by name, with the fact read `m` makes. -/
+def factViolations (m : FactMutant) (k : Prepared) (r : Replicator) (reads : List (Option User × Proof))
+    (bound : Proof → Bool) : List String := Id.run do
+  let mut out := []
+  for (user, p) in reads do
+    let resp := readFactsWith m k r user p bound
+    -- readFacts_authorized (`Policy.FactReadAuthorized`).
+    if let .results rs := resp then
+      let allowed := withAncestors r.store (includedFacts p r.store)
+      unless user.any (consistent k r.store · p) && (rs.flatMap resultFacts).all allowed.contains do
+        out := "readFacts_authorized" :: out
+    if let some u := user then
+      if bound p then
+        -- readFacts_feedless
+        if p.feeds.isEmpty && resp.key != ReadResponse.forbidden.key then out := "readFacts_feedless" :: out
+        -- readFacts_final: refused here and on the empty store.
+        if (!k.policy.shares p || !p.spec.projectsOutputs) && (resp.key != ReadResponse.forbidden.key ||
+            (readFactsWith m k .empty user p bound).key != ReadResponse.forbidden.key) then
+          out := "readFacts_final" :: out
+        -- readFacts_bound
+        let expected : ReadResponse := if k.distributes u p r.store && p.spec.projectsOutputs
+          then .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens)) else .forbidden
+        if resp.key != expected.key then out := "readFacts_bound" :: out
+  return out.eraseDups
+
+/-- `s` with the components of each composite projection, at every depth,
+taken in turn as a fact, a field and a hash of the same label: the same
+results (`Component.labels`), for the mutant that ignores fields and hashes. -/
+partial def withFieldsAndHashes : Projection → Projection
+  | .fact l => .fact l
+  | .composite cs => .composite (cs.zipIdx.map fun
+    | (.fact n l, i) => if i % 3 == 1 then .field n l "f" else if i % 3 == 2 then .hash n l else .fact n l
+    | (.specification n ms q, _) => .specification n ms (withFieldsAndHashes q)
+    | (c, _) => c)
 
 /-- A proof yields `key` as `Specification.readsOf` lists nested results:
 some result, at any depth of child specifications, names it. `yields_iff`
@@ -425,7 +486,14 @@ user; and `besideBoth`. -/
 def fixtureRules : List Rule :=
   defaultRules ++ [{ share := folderGroups, user := some (membersOf ("f", "Folder") "Folder" []) },
     { share := unbannedBy "user", user := some theUser }, { share := bansOfOwner "issuer", user := some theUser },
-    besideRule]
+    besideRule, { share := documentAndParent, user := some groupMembers }]
+
+/-- The fixture's fact reads: its content reads' proofs, and the fact read
+cases' (`FactReadCases.lean`), by user 100. -/
+def factFixtureReads : List (Option User × Proof) :=
+  fixtureReads.map (fun (u, _, p) => (u, p)) ++
+    [(some 100, { spec := aliasFieldAndHash, givens := [802] }), (some 100, { spec := aliasInChild, givens := [802] }),
+     (some 100, { spec := documentAndParent, givens := [800] }), (some 100, { spec := ownDocuments, givens := [100] })]
 
 /-- The fixture's requests: its facts and uploads, its reads, user 101's
 read before and after the revocation, then the arrivals, each read before
@@ -599,6 +667,9 @@ def main (args : List String) : IO UInt32 := do
   let mut caught : List (Nat × List String) := mutants.map fun _ => (0, [])
   let mut cacheCaught : List Nat := cacheMutants.map fun _ => 0
   let mut holdCaught : List (Nat × List String) := holdMutants.map fun _ => (0, [])
+  let mut factCaught : List (Nat × List String) := factMutants.map fun _ => (0, [])
+  let mut factCount := 0
+  let mut factServed := 0
   let mut holdGen : StdGen × Nat := (mkStdGen (seed + 7919), 0)
   let mut endGen : StdGen × Nat := (mkStdGen (seed + 104729), 0)
   let mut held := 0
@@ -650,8 +721,7 @@ def main (args : List String) : IO UInt32 := do
         let p : Proof := { spec := s, givens }
         let yielded := (p.spec.descendants.flatMap fun d => (d.read g (d.bindGivens givens)).flatten).filterMap id
         -- The keys a projected label that is not an input binds.
-        let included := (p.spec.descendants.flatMap fun d => (d.read g (d.bindGivens givens)).flatMap fun r =>
-          (d.projection.labels.zip r).filterMap fun (l, x) => if d.isInput l then none else x)
+        let included := includedFacts p g
         let key ← if !included.isEmpty && (← chance 1 2) then pick included
           else if !yielded.isEmpty && (← chance 2 3) then pick yielded else pure key
         let user ← if !memberUsers.isEmpty && (← chance 2 3) then some <$> pick memberUsers else genUser
@@ -698,8 +768,16 @@ def main (args : List String) : IO UInt32 := do
     let hs := hs ++ ending ++ (if withFixture then fixture else [])
     let rs := if withFixture then rs ++ fixtureReads else rs
     let evs := hs.filterMap Request.event?
+    -- The fact reads: each reader and proof of the reads once, again with
+    -- the projection's components as facts, fields and hashes in turn, and
+    -- the fixture's.
+    let factReads := (rs.map fun (u, _, p) => (u, p)).foldl (fun acc (u, p) =>
+      if acc.any fun (v, q) => v == u && q.givens == p.givens then acc else acc ++ [(u, p)]) []
+    let factReads := factReads ++ factReads.map (fun (u, p) => (u, { p with spec := { p.spec with
+      projection := withFieldsAndHashes p.spec.projection } })) ++ (if withFixture then factFixtureReads else [])
     -- `Proof.bound`, once per specification: every mutant asks it on every read.
-    let asked := rs.map (·.2.2) ++ hs.filterMap fun | .read _ _ p | .hold _ _ p _ => some p | _ => none
+    let asked := rs.map (·.2.2) ++ factReads.map (·.2) ++
+      hs.filterMap fun | .read _ _ p | .hold _ _ p _ => some p | _ => none
     let specs := (asked.map (·.spec)).foldl (fun ss s => if ss.contains s then ss else ss ++ [s]) []
     let memo := specs.map fun s => (s, isWellFormedDeep s && isConnectedDeep s)
     let bound := boundWith memo
@@ -767,6 +845,20 @@ def main (args : List String) : IO UInt32 := do
         if p.confirmsIncludes r.store key != p.includes r.store key then confirmDisagree := confirmDisagree + 1
     reads := reads + rs.length
     stored := stored + r.objects.length
+    -- The fact read mutant family with no rule changed is `Replicator.readFacts`.
+    for (user, p) in factReads do
+      let resp := r.readFacts policy user p
+      unless resp.key == (readFactsWith {} k r user p bound).key do
+        throw <| IO.userError "the fact read mutant family differs from Replicator.readFacts"
+      if let .results _ := resp then factServed := factServed + 1
+    factCount := factCount + factReads.length
+    let fv := factViolations {} k r factReads bound
+    unless fv.isEmpty do
+      real := real + 1
+      if first.isNone then first := some s!"{fv}: fact reads on {g.length} facts"
+    factCaught := (factCaught.zip factMutants).map fun ((n, by_), (_, mu)) =>
+      let v := factViolations mu k r factReads bound
+      if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
     let v := violations {} k evs rs bound
     unless v.isEmpty do
       real := real + 1
@@ -779,6 +871,9 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"pinned specifications {pinned}, read in written order (reorderChecked refuses) {fallback}"
   for ((label, _), (n, by_)) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"
+  IO.println s!"fact reads {factCount}, served {factServed}"
+  for ((label, _), (n, by_)) in factMutants.zip factCaught do
+    IO.println s!"  fact read mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"
   for ((label, _), n) in cacheMutants.zip cacheCaught do
     IO.println s!"  cache mutant \"{label}\": caught on {n} of {histories} histories, by cached_read"
   IO.println s!"histories with holds {histories}: holds {holds}, held {held}"
@@ -789,7 +884,8 @@ def main (args : List String) : IO UInt32 := do
   -- to the generator that makes one rarer shows here before it turns red.
   let counts := (mutants.zip caught).map (fun ((l, _), (n, _)) => (n, l)) ++
     (cacheMutants.zip cacheCaught).map (fun ((l, _), n) => (n, l)) ++
-    (holdMutants.zip holdCaught).map (fun ((l, _), (n, _)) => (n, l))
+    (holdMutants.zip holdCaught).map (fun ((l, _), (n, _)) => (n, l)) ++
+    (factMutants.zip factCaught).map (fun ((l, _), (n, _)) => (n, l))
   if let some (n, label) := counts.foldl (fun r c => if r.all (c.1 < ·.1) then some c else r) none then
     let tenths := (Float.exp (-n.toFloat) * 1000).round.toUInt64.toNat
     IO.println s!"rarest mutant \"{label}\": caught on {n}; another {histories} histories would miss it with chance about {tenths / 10}.{tenths % 10}%"
@@ -800,4 +896,5 @@ def main (args : List String) : IO UInt32 := do
     -- Each mutant must be caught by the statement its label names.
     let named := (caught.zip mutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
     let holdNamed := (holdCaught.zip holdMutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
-    return if named && holdNamed && cacheCaught.all (· > 0) then 0 else 1
+    let factNamed := (factCaught.zip factMutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
+    return if named && holdNamed && factNamed && cacheCaught.all (· > 0) then 0 else 1

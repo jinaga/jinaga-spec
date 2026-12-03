@@ -730,6 +730,12 @@ def answerToJson (x : Held) (r : Response) : Json :=
   Json.mkObj ([("hold", Json.num x.id), ("status", Json.num r.status), ("code", r.code)] ++
     match r with | .ok o => [("bytes", Json.str o)] | _ => [])
 
+def rulesToJson (rules : List Rule) : Json :=
+  Json.arr (rules.map fun r =>
+    Json.mkObj [("share", specificationToJson r.share), ("shareText", describeSpecification r.share),
+      ("user", match r.user with | some q => specificationToJson q | none => Json.null),
+      ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray
+
 def contentVector (c : ContentCase) : Json := Id.run do
   let P := c.policy
   let mut r : Replicator := .empty
@@ -775,10 +781,7 @@ def contentVector (c : ContentCase) : Json := Id.run do
       ("content", Json.arr (c.content.map fun (k, h, n) =>
         Json.mkObj [("fact", Json.num k), ("hash", Json.str h), ("maxLength", Json.num n)]).toArray),
       ("writers", Json.arr (c.writers.map fun (u, k) => Json.mkObj [("user", Json.num u), ("fact", Json.num k)]).toArray),
-      ("rules", Json.arr (c.rules.map fun r =>
-        Json.mkObj [("share", specificationToJson r.share), ("shareText", describeSpecification r.share),
-          ("user", match r.user with | some q => specificationToJson q | none => Json.null),
-          ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray)]),
+      ("rules", rulesToJson c.rules)]),
     ("steps", Json.arr steps),
     ("expected", Json.mkObj [("objects", Json.arr (r.objects.reverse.map fun (k, o) =>
       Json.mkObj [("key", Json.num k), ("bytes", Json.str o)]).toArray)])]
@@ -822,6 +825,62 @@ def checkContentCases : IO Unit := do
     unless contentCases.any (·.catches.contains label) do
       throw <| IO.userError s!"no content vector catches the mutant \"{label}\""
 
+/-! ## Fact read vectors -/
+
+def readResponseToJson : ReadResponse → Json
+  | .results rs => Json.mkObj [("status", Json.num 200), ("code", "ok"), ("results", resultsToJson rs)]
+  | .badRequest => Json.mkObj [("status", Json.num 400), ("code", "bad_request")]
+  | .unauthenticated => Json.mkObj [("status", Json.num 401), ("code", "unauthenticated")]
+  | .forbidden => Json.mkObj [("status", Json.num 403), ("code", "forbidden")]
+
+/-- Each read's answer, by the fact read `m` makes; and the store at the end. -/
+def JinagaSpec.FactReadCase.runWith (c : FactReadCase) (m : Option FactMutant) : List ReadResponse :=
+  (c.steps.foldl (fun (out, r) step => match step with
+    | .save B => (out, r.step c.policy (.save B))
+    | .read u gs =>
+      let p : Proof := { spec := c.spec, givens := gs }
+      (out ++ [match m with | some m => readFactsWith m (.of c.policy) r u p | none => r.readFacts c.policy u p], r))
+    (([] : List ReadResponse), Replicator.empty)).1
+
+def factReadVector (c : FactReadCase) : Json := Id.run do
+  let mut r : Replicator := .empty
+  let mut steps : Array Json := #[]
+  for step in c.steps do
+    match step with
+    | .save B =>
+      steps := steps.push (Json.mkObj [("save", Json.arr (B.map factToJson).toArray)])
+      r := r.step c.policy (.save B)
+    | .read u gs =>
+      steps := steps.push (Json.mkObj [
+        ("read", Json.mkObj [("user", userToJson u), ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray)]),
+        ("expected", readResponseToJson (r.readFacts c.policy u { spec := c.spec, givens := gs }))])
+  return Json.mkObj [
+    ("name", c.name),
+    ("description", c.description),
+    ("source", c.source),
+    ("specification", specificationToJson c.spec),
+    ("text", describeSpecification c.spec),
+    ("rules", rulesToJson c.rules),
+    ("steps", Json.arr steps)]
+
+/-- The fact read mutant family with no rule changed answers as
+`Replicator.readFacts`; each case catches the mutants it names; every mutant
+is caught by some case. -/
+def checkFactReadCases : IO Unit := do
+  for c in factReadCases do
+    let oracle := (c.runWith none).map (·.key)
+    unless (c.runWith (some {})).map (·.key) == oracle do
+      throw <| IO.userError s!"fact read case {c.name}: the mutant family differs from Replicator.readFacts"
+    for label in c.catches do
+      match factMutants.find? (·.1 == label) with
+      | none => throw <| IO.userError s!"fact read case {c.name}: no mutant named {label}"
+      | some (_, m) =>
+        unless (c.runWith (some m)).map (·.key) != oracle do
+          throw <| IO.userError s!"fact read case {c.name} does not catch the mutant \"{label}\""
+  for (label, _) in factMutants do
+    unless factReadCases.any (·.catches.contains label) do
+      throw <| IO.userError s!"no fact read vector catches the mutant \"{label}\""
+
 def main (args : List String) : IO Unit := do
   let root : System.FilePath := args.headD "vectors"
   let splitDir := root / "split"
@@ -842,6 +901,11 @@ def main (args : List String) : IO Unit := do
   checkContentCases
   for c in contentCases do
     IO.FS.writeFile (contentDir / s!"{c.name}.json") ((contentVector c).pretty ++ "\n")
+  let factReadDir := root / "fact-read"
+  IO.FS.createDirAll factReadDir
+  checkFactReadCases
+  for c in factReadCases do
+    IO.FS.writeFile (factReadDir / s!"{c.name}.json") ((factReadVector c).pretty ++ "\n")
   IO.FS.createDirAll feedsDir
   IO.FS.createDirAll splitDir
   IO.FS.createDirAll wfDir
@@ -902,4 +966,4 @@ def main (args : List String) : IO Unit := do
   for c in JinagaSpec.Cascade.cases do
     CascadeVectors.check c
     IO.FS.writeFile (cascadeDir / s!"{c.name}.json") ((CascadeVectors.vector c).pretty ++ "\n")
-  IO.println s!"wrote {cases.length} split vectors to {splitDir}, {wellFormedCases.length} well-formedness vectors to {wfDir}, {inverseAll.length} inverse vectors to {inverseDir}, {feedAll.length} feed vectors to {feedsDir}, {distinctLabelsCases.length} renaming vectors to {distinctDir}, and {contentCases.length} content vectors to {contentDir}"
+  IO.println s!"wrote {cases.length} split vectors to {splitDir}, {wellFormedCases.length} well-formedness vectors to {wfDir}, {inverseAll.length} inverse vectors to {inverseDir}, {feedAll.length} feed vectors to {feedsDir}, {distinctLabelsCases.length} renaming vectors to {distinctDir}, {contentCases.length} content vectors to {contentDir}, and {factReadCases.length} fact read vectors to {factReadDir}"

@@ -88,6 +88,13 @@ def cases : List Case :=
       [unknown "u1" "Jinaga.User" [path [] "p1" [blog, creator]],
        unknown "u2" "Post" [path [blog] "p1" [blog]]]
       (fact "u1") },
+  { name := "projected-hash-reaches-the-tail"
+    description := "As projected-label-reaches-the-tail, with the head's label projected only as a hash and a field. A field or a hash is read from its label's fact, so the label is a given of the tail as a fact component's would be."
+    source := "jinaga/jinaga-spec#83: field and hash components"
+    spec := spec [("p1", "Post")]
+      [unknown "u1" "Jinaga.User" [path [] "p1" [blog, creator]],
+       unknown "u2" "Post" [path [blog] "p1" [blog]]]
+      (.composite [.hash "creator" "u1", .field "title" "u2" "title"]) },
   { name := "several-paths-each-walk-predecessors"
     description := "One Owner joined to both endpoints' workspaces. Each path gets its own head label."
     source := "#231, formulation A"
@@ -295,6 +302,12 @@ def wellFormedCases : List WellFormedCase :=
     source := "docs/contracts.md: the gap"
     spec := spec [("p1", "Employee")] simple
       (.composite [.fact "office" "u1", .fact "other" "nosuch"])
+    violates := ["projected"] },
+  { name := "field-and-hash-name-an-undefined-label"
+    description := "A field and a hash in a composite projection each name a label nothing declares. A field or a hash is read from the fact its label names, so it must name one in scope, as a fact component must."
+    source := "jinaga/jinaga-spec#83: field and hash components"
+    spec := spec [("p1", "Employee")] simple
+      (.composite [.fact "office" "u1", .field "name" "nosuch" "name", .hash "id" "nosuch2"])
     violates := ["projected"] },
   { name := "projection-names-a-nested-unknown"
     description := "The projection names a match declared inside an existential condition, which is not in scope outside it."

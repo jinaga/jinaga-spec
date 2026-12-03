@@ -84,10 +84,13 @@ mutual
 end
 
 def Component.labels : Component → List Name
-  | .fact _ label => [label]
+  | .fact _ label | .field _ label _ | .hash _ label => [label]
   | .specification .. => []
 
-/-- The labels whose facts a projection names. A child specification names its
+/-- The labels whose facts a projection names. A field or a hash names the
+fact it is read from: a result holds the fact in its place, which determines
+the field's value and the hash, as jinaga.js's `inverse-candidates.ts` and
+`specification-intersection.ts` treat it. A child specification names its
 own, in its own results. -/
 def Projection.labels : Projection → List Name
   | .fact label => [label]
@@ -98,7 +101,7 @@ def Projection.children : Projection → List (List Match × Projection)
   | .fact _ => []
   | .composite components => components.filterMap fun
     | .specification _ ms p => some (ms, p)
-    | .fact .. => none
+    | .fact .. | .field .. | .hash .. => none
 
 theorem Projection.sizeOf_children {p : Projection} {c : List Match × Projection} (h : c ∈ p.children) :
     sizeOf c.2 < sizeOf p := by
@@ -109,7 +112,7 @@ theorem Projection.sizeOf_children {p : Projection} {c : List Match × Projectio
     obtain ⟨x, hx, hc⟩ := h
     have := List.sizeOf_lt_of_mem hx
     cases x with
-    | fact => simp at hc
+    | fact | field | hash => simp at hc
     | specification n ms q => simp at hc; subst hc; simp at this ⊢; omega
 
 /-- The results of a specification: for each solution, the facts its

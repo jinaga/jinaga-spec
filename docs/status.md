@@ -63,7 +63,10 @@ last checked; check the issue before acting on one.
   condition (`Proof.includes`, `Specification.isInput`). The input test is
   on skeleton facts, not labels: a later `x = d`, on an unknown the walk
   already knows, adds nothing to the skeleton, so that label is not an
-  input (`alias-after-a-path`).
+  input (`alias-after-a-path`). The maintainer confirmed this on
+  2026-12-03: only an alias that is a label's first path condition makes
+  it an input; an alias after another path condition does not count. It
+  holds for the fact read (#83) too, which uses the same `isInput`.
   Skeletons are compared by equality only; `skeletonContains` is out of
   scope. A rule is concrete data (`Rule`: a share specification and an
   optional user query), not a function the policy supplies.
@@ -72,6 +75,34 @@ last checked; check the issue before acting on one.
   (`{doc=d comment=c}` with the key at `d`), which the requirement admits.
   jinaga-server#280 states the rule for production; don't weaken it to "any
   projected label" again.
+- **A fact read returns only outputs and their ancestors** (jinaga-spec#83,
+  decided 2026-12-03). `POST /read` (`Replicator.readFacts`, `FactRead.lean`)
+  returns results to an authenticated user with a bound proof only if the
+  proof is consistent with the rules exactly as for content
+  (`Policy.distributes`: at least one feed, every feed `skeletonsEqual` to some
+  rule's feed, the user query yields the reader or the rule has none,
+  different feeds may use different rules), and every fact it returns, as a
+  fact, a field or a hash, at any depth of child specification, is bound to a
+  projected label whose skeleton fact is not an input, or is an ancestor of
+  such a fact (`readFacts_authorized`, `Policy.FactReadAuthorized`). The
+  second half is checked structurally (`Specification.projectsOutputs`): each
+  projected label is not an input, or a projected non-input of the same
+  descendant reaches it by its own path condition `m->roles = l`. It reads no
+  store, so its refusals are final and reveal nothing; it is conservative
+  (refuses an ancestor reached through an unprojected label or from another
+  descendant), and a dynamic test was rejected because its refusal would
+  reveal whether the result is empty. Noninterference is claimed only for the
+  structural refusals (no feeds, a feed no rule shares, or a projection
+  `projectsOutputs` refuses: `readFacts_final`); every other answer depends on the store only through
+  the user queries and the results (`readFacts_bound`). A banned reader is
+  admitted with an empty result. `field` and `hash` components are modelled
+  for this: a row holds the fact the value is read from. The maintainer
+  confirmed on 2026-12-03 that (1) a content read whose key is bound only
+  through a projected field is admitted, as through a fact projection
+  (`content/key-through-a-field`), and (2) the exact inverses keep rows as
+  fact identities, fields included (`projectsUnknowns`, `Exact.lean`); a
+  port keying rows by value must count only fact and hash components
+  (`docs/findings.md`, "Rows are fact identities").
 - **Reactive is derived, not chosen** (jinaga-spec#65, decided 2026-11-30;
   restated for rules by jinaga-spec#82, 2026-12-03). `Policy.reactive`
   (`Content.lean`) is `!distributes`, the proof has a feed, and every feed
