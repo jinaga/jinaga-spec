@@ -2208,21 +2208,20 @@ mutants.
 
 **jinaga.js: suspected bugs, recorded and not copied.**
 
-- *The user query's givens are positional, the permutation is not.*
-  `canDistributeTo` passes `permutationsOf`'s result straight to
-  `store.read(permutation, rule.user)`, but the permutation is indexed by
-  the rule *feed's* given positions, and jinaga.js's `buildFeeds` orders a
-  feed's givens by first use, not as the share specification declares them.
-  The probe shows the reordering: `(a: Group, b: Folder) { d: Document [
-  d->folder: Folder = b, d->group: Group = a ] } => d` has the one feed
-  `(b: Folder, a: Group) { ... }`. So the user query, whose givens are the
-  share specification's, receives the folder for `a` and the group for `b`.
-  With givens of different types it finds no user (a false refusal); with
-  two givens of one type it asks the wrong question, which could admit a
-  reader the rule does not. A feed that drops an unused given misaligns the
-  same way. Confirmed by reading the code and the probe's feed order; not
-  run end to end through `DistributionEngine`. The spec matches the givens
-  by name (`Rule.userProof`).
+- *Every type-matching assignment is tried* (jinaga/jinaga.js#477).
+  `canDistributeTo` runs the user query under every assignment
+  `permutationsOf` gives, which matches inputs by type only, not the one
+  assignment that skeleton equality fixes (the input at the same fact
+  index). Run end to end through `DistributionEngine` on 6.18.0: with a rule
+  `(a: Group, b: Group) { d [d->primary = a, d->secondary = b] } => d`
+  shared with `a`'s owner, the owner of `b` is admitted, through the
+  swapped assignment. `Rule.matchesOf` (`Content.lean`) uses the same
+  `permutationsOf`, so SEC-1 as stated admits that reader too; the spec
+  should take the single assignment instead. Givens reordered by
+  `buildFeeds` (`(a: Group, b: Folder) { d [d->folder = b, d->group = a] }`
+  has the feed `(b, a)`) misalign the first user-query read, which then
+  finds no one; the read is still admitted through a later one, so it shows
+  no wrong answer on its own.
 - *A second zero-role path condition on a known unknown is dropped.* In
   `addPathCondition`, a condition with no roles on either side whose unknown
   is already known adds no edge, so `e = d` vanishes from the skeleton: the
@@ -2231,15 +2230,19 @@ mutants.
   skeletons. A rule sharing only the diagonal then covers a reader's feed of
   every pair. `Skeleton.lean` keeps the behaviour, to match jinaga.js's
   decisions; SEC-1 is stated against it, so the theorem holds of the model
-  as it is.
+  as it is. Run end to end on 6.18.0, it leaks: a rule sharing a group's
+  documents that are also in one of its archives covers the query without
+  `e = d`, which returns the archive's documents of other groups
+  (jinaga/jinaga.js#478).
 - *An unknown right-hand label throws.* jinaga.js throws "Label ... not
   found"; the model names fact 0. A bound proof can reach it (vector
   `label-before-walk`; jinaga.js's parser rejects the text, but not the
   JSON); it is refused with 403, since no rule feed has fact 0. A
   not-exists condition whose sides differ in type throws too, and is
-  refused the same way (vector `type-mismatch`).
-
-None is filed; the `file-divergence` skill drafts them on request.
+  refused the same way (vector `type-mismatch`). Not filed: jinaga.js
+  refuses both specifications with an error (the second already at parse
+  time), so it differs from the spec only in the error, not in what it
+  returns.
 
 **Vectors** (`vectors/content/`). New: `feeds-covered-by-different-rules`,
 `sub-feed-not-covered`, `filter-differs-from-rule`, `shared-with-everyone`,
