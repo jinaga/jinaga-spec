@@ -22,6 +22,8 @@ is what `u` may receive.
 * **T2** `load_served`: every fact `/load` gives `u` was named by a page
   served to `u`, or is an ancestor of one; `serve_served` that a session
   records a page's facts, and only those, against the user it served.
+  `ancestorsOf_complete` is the converse for the walk: it reaches every
+  ancestor, which T6 for `/load` uses (`load_local`).
 * **T3** `reads_relevant`: an admitted read of a bound proof returns what its
   specification reads on any part of the store that holds every relevant
   fact, its givens and every ancestor of them: the rest of the store, fresh
@@ -85,6 +87,66 @@ theorem mem_ancestorsOf {ys : List FactId} {x : FactId} (h : x ∈ g.ancestorsOf
       have ha : g.Ancestor _ w := .pred hf hp
       obtain ⟨y, hy, hwy⟩ := hxs w hw
       exact ⟨y, hy, .inr (hwy.elim (· ▸ ha) (.trans ha))⟩
+
+/-- The predecessors of the fact `y` names. -/
+def Graph.preds (g : Graph) (y : FactId) : List FactId := ((g.factOf y).map fun f => f.predecessors.map (·.2)).getD []
+
+/-- `ys` after `n` rounds of adding predecessors: `Graph.ancestorsOf` is `g.length + 1` rounds. -/
+def Graph.rounds (g : Graph) (ys : List FactId) (n : Nat) : List FactId :=
+  (List.range n).foldl (fun xs _ => xs ++ xs.flatMap g.preds) ys
+
+theorem rounds_succ (ys : List FactId) (n : Nat) :
+    g.rounds ys (n + 1) = g.rounds ys n ++ (g.rounds ys n).flatMap g.preds := by
+  simp [Graph.rounds, List.range_succ]
+
+/-- A fact new at a round ends a chain of that many facts of the graph, each
+new at its own round. -/
+theorem rounds_new {ys : List FactId} : ∀ (n : Nat) {y : FactId}, y ∈ g.rounds ys (n + 1) → y ∉ g.rounds ys n →
+    ∃ l : List FactId, l.Nodup ∧ l.length = n + 1 ∧ ∀ z ∈ l, (g.factOf z).isSome ∧ z ∈ g.rounds ys n
+  | n, y, hy, hny => by
+    rw [rounds_succ] at hy
+    obtain ⟨y', hy', hp⟩ := List.mem_flatMap.mp ((List.mem_append.mp hy).resolve_left hny)
+    have hfact : (g.factOf y').isSome := by
+      cases h : g.factOf y' with
+      | none => simp [Graph.preds, h] at hp
+      | some f => rfl
+    cases n with
+    | zero => exact ⟨[y'], by simp, rfl, by simpa using ⟨hfact, hy'⟩⟩
+    | succ n =>
+      have hny' : y' ∉ g.rounds ys n := fun h =>
+        hny (by rw [rounds_succ]; exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨y', h, hp⟩))
+      obtain ⟨l, hnd, hlen, hl⟩ := rounds_new n hy' hny'
+      refine ⟨y' :: l, List.nodup_cons.mpr ⟨fun h => hny' (hl y' h).2, hnd⟩, by simp [hlen], fun z hz => ?_⟩
+      rcases List.mem_cons.mp hz with rfl | hz
+      · exact ⟨hfact, hy'⟩
+      · exact ⟨(hl z hz).1, by rw [rounds_succ]; exact List.mem_append_left _ (hl z hz).2⟩
+
+/-- **`/load` reaches every ancestor.** One round for each fact of the graph
+is enough: a fact new at the last round would end a chain of more facts than
+the graph holds. -/
+theorem ancestorsOf_complete {ys : List FactId} {x y : FactId} (h : g.Ancestor x y) :
+    y ∈ g.ancestorsOf ys → x ∈ g.ancestorsOf ys := by
+  induction h with
+  | @pred a x f role hf hp =>
+    intro hy
+    have hsat : x ∈ g.rounds ys g.length := Classical.byContradiction fun hny => by
+      obtain ⟨l, hnd, hlen, hl⟩ := rounds_new g.length hy hny
+      have := hnd.length_le_of_subset (l₂ := g.map (·.id)) fun z hz => by
+        obtain ⟨f, hf⟩ := Option.isSome_iff_exists.mp (hl z hz).1
+        have := List.find?_some hf
+        exact List.mem_map.mpr ⟨f, List.mem_of_find?_eq_some hf, by simpa using this⟩
+      simp at this; omega
+    exact (rounds_succ ys g.length ▸ List.mem_append_right _
+      (List.mem_flatMap.mpr ⟨x, hsat, by simpa [Graph.preds, hf] using ⟨role, hp⟩⟩) : a ∈ g.rounds ys (g.length + 1))
+  | trans _ _ ih1 ih2 => exact fun hy => ih1 (ih2 hy)
+
+/-- `/load` reaches the facts it starts from. -/
+theorem self_mem_ancestorsOf {ys : List FactId} {y : FactId} (h : y ∈ ys) : y ∈ g.ancestorsOf ys := by
+  have : ∀ n, y ∈ g.rounds ys n := fun n => by
+    induction n with
+    | zero => simpa [Graph.rounds] using h
+    | succ n ih => rw [rounds_succ]; exact List.mem_append_left _ ih
+  exact this _
 
 /-- **T2, load closure.** Every fact `/load` gives `u` was asked for, and was
 named by a page served to `u` or is an ancestor of one. -/

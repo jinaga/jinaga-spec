@@ -20,6 +20,9 @@ the renamed specification reads what the specification reads:
 * **cover** — a replica that holds the givens and every fact the feeds deliver,
   with their predecessors, and any other facts of the graph it likes, reads
   what the replicator reads, child specifications' results included.
+* **page** — on that replica each feed has the tuples it has on the whole
+  graph (`feeds_local`): a page does not depend on the facts the feeds do not
+  deliver.
 * **deferral** — a new client is not sent the details of an entity that is
   excluded and whose exclusion nothing has cancelled, a child specification's
   facts about it included.
@@ -350,6 +353,7 @@ structure Tally where
   shape : Nat := 0
   antitone : Nat := 0
   cover : Nat := 0
+  page : Nat := 0
   defer : Nat := 0
   first : Option String := none
 
@@ -467,6 +471,9 @@ def main (args : List String) : IO UInt32 := do
       unless coverHolds s G env D extra do
         t := { t with cover := t.cover + 1 }
         if t.first.isNone then t := { t with first := some (report s G env s!"cover, extra {extra}") }
+      unless feeds.all fun f => sameSet (f.tuples (replica s G env D extra) env) (f.tuples G env) do
+        t := { t with page := t.page + 1 }
+        if t.first.isNone then t := { t with first := some (report s G env s!"page, extra {extra}") }
       if deferViolations s G env feeds > 0 then
         t := { t with defer := t.defer + 1 }
         if t.first.isNone then t := { t with first := some (report s G env "deferral") }
@@ -480,6 +487,7 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"shape: {t.shape} feeds wrong"
   IO.println s!"antitone: {t.antitone} wrong"
   IO.println s!"cover: {t.cover} wrong"
+  IO.println s!"page: {t.page} wrong"
   IO.println s!"deferral: {t.defer} wrong"
   for ((label, _), n) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {t.specs + feedCases.length} specifications"

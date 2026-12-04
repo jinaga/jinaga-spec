@@ -145,17 +145,20 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
-- jinaga-spec#92 (from #88), T6 in part. `Proofs/Noninterference.lean` proves that the
-  content read reads objects only at a key the rules return to the reader
-  (`read_objects_returned`) and that the cache passes no decision between
-  requests (`cached_read_events`); `held_noninterference`, `denied_final` and
-  `readFacts_final` cover the hold and the structural refusals. Not proved:
-  that every decision depends on the store only through which rules name the
-  reader and Relevant(u, G). It needs the decision factored into the naming
-  and a part that reads only Relevant(u, G), and a proof that a rule's key
-  specification, under an assignment that names the reader, reads only facts
-  of that rule's feeds (`feeds_cover` read for the key specification). The
-  feed endpoint and `/load` have T1 and T2, not T6.
+- T6 for a page of another writing of a rule's feed (what jinaga-spec#92
+  leaves, 2026-12-04). `Proofs/Noninterference.lean` proves T6 on the fact
+  store for the content read, the fact read, the feed decision in every
+  writing, a page of a rule's own feed (`page_local`) and `/load`, each as
+  "the answer on `H ++ B` is the answer on `H`" under `Policy.Sees`. For a
+  feed `Rule.covers` admits because it corresponds to a rule's feed, only one
+  direction is proved (`page_antitone`: the rest of the store adds no tuple).
+  That it removes none needs a converse of `correspondences_sound` that keeps
+  the tuple, so that a witness of the requested feed's negative condition is
+  a tuple of the rule's excluding feed. No counterexample is known, and
+  `check-feeds` checks pages of a specification's own feeds only.
+- `admits_local` assumes each descendant of each rule's share specification
+  gives every match a path condition (`RootedMatches`) and declares each
+  label once; as for T3 (`reads_relevant`), no check on a policy enforces it.
 - jinaga-spec#93 (from #88), intersected feeds are not modelled. jinaga-server serves
   one to its owner without a check; T1 would need a lemma that such a feed
   filters itself (jinaga/jinaga-server#323, item 4).

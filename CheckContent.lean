@@ -5,8 +5,10 @@ import ContentMutants
 # Randomized check of the content store
 
 `lake exe check-content [seed]` tests `read_returned` (T4), `admits_iff`,
-`admits_erase` (T5), `read_admitted`, SEC-2 to SEC-5 and `write_tooLarge`
-(`Proofs/Content.lean`, `Proofs/Projections.lean`), and
+`admits_erase` (T5), `admits_local` (T6, with `H` the facts of the types the
+rules name and the givens' ancestors), `read_admitted`, SEC-2 to SEC-5 and
+`write_tooLarge` (`Proofs/Content.lean`, `Proofs/Projections.lean`,
+`Proofs/Noninterference.lean`), and
 `Replicator.save_fresh`, `Replicator.run_closed` and `cached_read`
 (`Proofs/ContentCache.lean`), as the theorems state them, on random histories
 of saves, uploads and reads: a random well-formed specification, a graph for
@@ -100,6 +102,32 @@ def returned (P : Policy) (g : Graph) (u : User) (key : FactId) (facts : List Fa
       facts.map fun f => e.bind l.name f) [fun _ => none]
     envs.any fun a => (returnsWith R g a).contains key && (R.user.isNone || (R.userProof a).any fun q => q.yields g u)
 
+/-- `xs` and their ancestors on `g` (`Graph.Ancestor`): predecessors,
+transitively, found in `g.length` rounds. -/
+def withAncestors (g : Graph) (xs : List FactId) : List FactId :=
+  (List.range g.length).foldl (fun acc _ =>
+    (acc ++ acc.flatMap fun x => ((g.factOf x).map (·.predecessors.map (·.2))).getD []).eraseDups) xs
+
+/-- The types of the unknowns of the matches, at any depth of condition. -/
+partial def matchTypes (ms : List Match) : List Name :=
+  ms.flatMap fun m => m.unknown.type :: m.conditions.flatMap fun
+    | .path _ => []
+    | .existential _ ns => matchTypes ns
+
+/-- The types of the facts the rules' specifications can bind: every unknown
+of a share specification or a user query, at any depth. -/
+def ruleTypes (P : Policy) : List Name :=
+  (P.rules.flatMap fun R => (R.share :: R.user.toList).flatMap fun s =>
+    s.descendants.flatMap fun d => matchTypes d.matchList).eraseDups
+
+/-- A part of `g` that `Policy.Sees` holds of, for every reader, with the rest
+of `g`: the facts the rules' specifications can bind and the `givens`, with
+their ancestors. No fact of the rest is tupled, and no user query binds one,
+since none has the type of an unknown. -/
+def seenPart (types : List Name) (g : Graph) (givens : List FactId) : Graph :=
+  let keep := withAncestors g ((g.filter (types.contains ·.type)).map (·.id) ++ givens)
+  g.filter (keep.contains ·.id)
+
 /-- Which statements a history and its reads break, by name. -/
 def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Option User × FactId × Proof))
     (bound : Proof → Bool := Proof.bound) : List String := Id.run do
@@ -111,6 +139,7 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
   let m := { m with bound := m.bound <|> some bound }
   let states := (List.range (evs.length + 1)).map fun i => (evs.take i).foldl (stepWith m P) .empty
   let r := states.getLast!
+  let types := ruleTypes P
   let mut out := []
   -- SEC-3: every stored object was uploaded, those bytes, by an authorized writer.
   for (k, o) in r.objects do
@@ -169,6 +198,14 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
     if let some u := user then
       if bound p && m.admits k r.store u key { p with spec := p.spec.erase } != m.admits k r.store u key p then
         out := "admits_erase" :: out
+    -- admits_local (T6): the decision reads the store only through which
+    -- rules name the reader and the facts tupled for the reader. Without the
+    -- facts no rule's specification can bind, it is the same.
+    if let some u := user then
+      if bound p then
+        let H := seenPart types r.store p.givens
+        if H.length != r.store.length && some (m.admits k H u key p) != decided then
+          out := "admits_local" :: out
     -- admits_iff: a read is admitted only if some rule names the reader and
     -- binds the key under an assignment a correspondence of the proof fixes.
     -- `k0.admits` is that right side (`Admission.admits`, nothing changed).
@@ -184,12 +221,6 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
 /-- Every fact a result names, at any depth. -/
 partial def resultFacts : Result → List FactId
   | .mk row children => row.filterMap id ++ children.flatMap (·.flatMap resultFacts)
-
-/-- `xs` and their ancestors on `g` (`Graph.Ancestor`): predecessors,
-transitively, found in `g.length` rounds. -/
-def withAncestors (g : Graph) (xs : List FactId) : List FactId :=
-  (List.range g.length).foldl (fun acc _ =>
-    (acc ++ acc.flatMap fun x => ((g.factOf x).map (·.predecessors.map (·.2))).getD []).eraseDups) xs
 
 /-- The facts `Proof.Includes` holds of: bound to a projected label that is
 not an input, in some descendant with its givens held. -/
@@ -456,7 +487,9 @@ def fixtureFacts : List Fact :=
    { id := 861, type := "Comment", predecessors := [("doc", 862)] },
    { id := 870, type := "Document", predecessors := [("group", 840), ("group", 841)] },
    { id := 872, type := "Document", predecessors := [("primary", 841), ("secondary", 840)] },
-   { id := 874, type := "Ban", predecessors := [("subject", 101)] }]
+   { id := 874, type := "Ban", predecessors := [("subject", 101)] },
+   -- A tombstone of document 802: no rule's specification names its type (`admits_local`).
+   { id := 876, type := "Tombstone", predecessors := [("document", 802)] }]
 
 /-- Group 806, its document 809 and user 100's membership, which arrive together. -/
 def fixtureArrival : List Fact :=

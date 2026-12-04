@@ -1773,7 +1773,7 @@ theorem holds for every policy.
 |---|---|---|
 | SEC-1, T4 | `read_returned` | a read returns an object only to an authenticated user to whom the rules return the key on the store at the time of the read (`Policy.Returned`: some descendant of some rule's share specification has a solution, every condition applied, binding one of its unknowns to the key, from givens under which the rule names the user), and only the object stored under that key (jinaga-spec#88) |
 | T5 | `admits_erase`, `admits_rules_erase`, `reactive_erase`, `read_erase` | no content decision reads a fact, field or hash projection, of the proof or of a rule |
-| T6, in part | `read_objects_returned`, `cached_read_events` | the content read reads the objects only at a key the rules return to the reader, and through the cache depends on no earlier read |
+| T6 | `read_objects_returned`, `cached_read_events`, `admits_local`, `read_local` | the content read reads the objects only at a key the rules return to the reader, through the cache depends on no earlier read, and reads the fact store only through which rules name the reader and the facts tupled for the reader (jinaga-spec#92) |
 | T7 | `content_own`, `content_equivalent` | a rule's own specification, or any of the same canonical form, reads the content of every fact a solution from givens that name the reader binds to an unknown |
 | SEC-2 | `read_integrity` | after any history, a read returns only bytes whose hash is the content fact's content hash |
 | SEC-3 | `stored_authorized` | every stored object was uploaded, those bytes, for that key, by a user the authorization rules let create the fact at the moment the upload was accepted |
@@ -2359,17 +2359,55 @@ corresponds to itself.
 **What is proved.** T1 `feed_relevant`, T2 `load_served` and `serve_served`,
 T3 `reads_relevant`, T4 `read_returned` (with `cached_read_returned` through
 the cache), T5 `admits_erase`, `admits_rules_erase`, `reactive_erase`,
-`distributes_erase`, `feed_erase` and `read_erase`, T6 in part
+`distributes_erase`, `feed_erase` and `read_erase`, T6
 (`read_objects_returned`, `cached_read_events`, with `held_noninterference`,
-`denied_final` and `readFacts_final`), and T7 `feed_own`, `content_own` and
+`denied_final` and `readFacts_final`; on the fact store see "T6 on the fact
+store" below), and T7 `feed_own`, `content_own` and
 `content_equivalent`.
 
-**What is not.** T6 as stated: that every decision depends on the store only
-through which rules name the reader and Relevant(u, G). A user query reads
-facts outside Relevant(u, G), which T6 allows as "which rules name `u`", but
-separating that from the rest needs a proof that a rule's key specification,
-under a naming assignment, reads only its feeds' facts (`feeds_cover` for the
-key specification). Intersected feeds are not modelled.
+**What is not.** T6 for a page of a feed that is another writing of a rule's
+feed, in one direction (below). Intersected feeds are not modelled.
+
+**T6 on the fact store (jinaga-spec#92, 2026-12-04).** The statement is
+one-sided: split the store as `H ++ B` and show the answer on the whole
+store is the answer on `H`. `Policy.Sees P u H B` says what `H` must hold:
+`B` is fresh to it (a store holds each fact with its predecessors), every
+fact tupled for `u` on the whole store is in `H`, and each rule names `u` on
+`H` as on the whole store, under every assignment of facts of `H`. The last
+is T6's "which rules name `u`" as a hypothesis, since a user query reads
+facts that need not be relevant. Two stores with a common such `H` then
+answer alike, a refusal included.
+
+| answer | theorem | hypotheses beyond `Sees` and givens in `H` |
+|---|---|---|
+| feed decision, any writing | `covers_local` | none |
+| fact read decision | `distributes_local` | none |
+| fact read results | `reads_local` | the read is admitted and bound; `RootedMatches` of its descendants (T3) |
+| content decision, content read | `admits_local`, `read_local` | each descendant of each rule's share is well formed, declares each label once, and has `RootedMatches` |
+| page of a rule's own feed | `page_local` | the rule names `u` under the givens; the share's descendants well formed with `RootedMatches` |
+| page of any covered feed, no tuple added | `page_antitone` | the feed has `FeedShape` and binds each label once |
+| `/load` | `load_local` | the pages served to `u` named only facts of `H` (T1) |
+
+`admits_local` goes through `admits_iff` (jinaga-spec#94) and
+`flatFeeds_cover`: a solution of a rule's key specification on the whole
+store binds facts of that rule's feeds, which are tupled. `page_local` goes
+through a new `feeds_local` (`Proofs/Page.lean`), `feeds_cover` read for
+each feed's own tuples: a filter that failed only on the whole store would
+have a witness that, with the feed so far, is a tuple of the excluding feed
+the walk emitted there. `load_local` needed `/load`'s ancestor walk to be
+complete (`ancestorsOf_complete`), where T2 used only that it is sound.
+
+Not proved: that `B` removes no tuple from a page of a feed `Rule.covers`
+admits by correspondence rather than as the rule's own. It needs the
+witnesses of the requested feed's negative conditions to be tuples of the
+rule's excluding feed, a converse of `correspondences_sound` that keeps the
+tuple. No counterexample is known.
+
+`check-content` checks `admits_local` with `H` the facts of the types the
+rules name and the givens' ancestors, and the mutant that refuses the
+content of a fact a `Tombstone` names (a type no rule reads) is caught by it
+and by the vector `tombstone-outside-the-rules`. `check-feeds` checks
+`feeds_local` (`page`) on the replicas it already builds for `cover`.
 
 **Which assignments the check tries (jinaga-spec#94, 2026-12-04).** T4
 quantifies over every assignment of a rule's givens, so by itself it does not
@@ -2443,7 +2481,7 @@ the sections above that name them describe the port as it stood. The content
 store decides by `contentMatches` and `returns`, the fact read by
 `assignments` and `covers`, and the fact read runner's two jinaga.js mutants
 (every assignment by type, an alias dropped) are now transforms of the
-canonical comparison. The port passes all 71 content vectors and 23 fact read
+canonical comparison. The port passes all 72 content vectors and 23 fact read
 vectors, and catches all eight fact read mutants.
 
 ### Revocation and the proof cache: SEC-7 and NF-2
