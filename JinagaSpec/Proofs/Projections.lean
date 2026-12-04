@@ -211,7 +211,8 @@ theorem decisions_key {R R' : Rule} (hu : R.user = R'.user) (hgv : R.share.given
     fun x => keyProof_key rfl x.2
   refine ⟨?_, ?_, ?_⟩
   · simp only [Rule.returns, hk, ← hn]
-    exact any_contentMatches_key h fun x => R.names g u x.2 && ((Specification.ofKey x.1).keyProof x.2).any _
+    exact any_contentMatches_key h fun x =>
+      R.names g u x.2 && ((Specification.ofKey x.1).isKeyRunnable && ((Specification.ofKey x.1).keyProof x.2).any _)
   · rw [← hn]; exact any_contentMatches_key h fun x => R.names g u x.2
   · simpa using congrArg List.isEmpty h
 

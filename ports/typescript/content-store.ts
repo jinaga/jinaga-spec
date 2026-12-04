@@ -30,9 +30,14 @@
 // `isConnectedDeep` for RR-1 (`Proof.bound`, `read_badRequest`). RR-1 also
 // refuses a proof with conditions on a given (`hasGivenConditions`): Lean's
 // `Specification` has none, so no theorem covers one, and jinaga.js evaluates
-// them, so ignoring them would serve a reader they exclude. A user query and a
-// key specification are checked the same way (`bound`, then `confirms`); one
-// that is not bound authorizes nothing.
+// them, so ignoring them would serve a reader they exclude. A user query is
+// checked the same way (`bound`, then `confirms`); one that is not bound
+// authorizes nothing. A rule's descendant is checked only by `isKeyRunnable`,
+// its key specification well formed, not connected: the read evaluates it and
+// never serves it as feeds, and the order its matches are written in, which
+// decides whether its feeds are joined, is not part of its meaning
+// (`returns_indistinguishable`, jinaga-spec#94; jinaga-spec#101 reuses the
+// check to validate a policy's rules).
 //
 // The fact read (./fact-read.ts) still decides by feeds: every feed of the
 // proof has the canonical form of a rule's feed, tuple included, under whose
@@ -157,6 +162,15 @@ export const keySpec = (d: Specification): Specification => ({
     projection: { type: "composite", components: d.matches.map(m => ({ type: "fact", name: m.unknown.name, label: m.unknown.name } as any)) }
 });
 
+/**
+ * The check on a rule's descendant before the content read runs it: its key
+ * specification is well formed (`Specification.isKeyRunnable`). Invariant
+ * under writing the matches in any order the scope allows, the conditions in
+ * any order, and the unknowns under any legal names; jinaga-spec#101's policy
+ * validation asks it of each descendant of each rule's share specification.
+ */
+export const isKeyRunnable = (d: Specification): boolean => isWellFormed(keySpec(d));
+
 /** `keySpec(d)`, run with the facts `a` gives its givens; none if `a` leaves one unbound (`Specification.keyProof`). */
 export function keyProof(d: Specification, a: Env): Proof | undefined {
     const givens: FactId[] = [];
@@ -239,9 +253,9 @@ export class ContentStore {
      */
     returns(rule: Rule, user: User, key: FactId, proof: Proof): boolean {
         return contentMatches(rule, proof).some(([d, a]) => {
-            if (!this.names(rule, user, a)) return false;
+            if (!this.names(rule, user, a) || !isKeyRunnable(d)) return false;
             const q = keyProof(d, a);
-            return q !== undefined && bound(q) && confirms(q.specification, q.givens, this.store, key);
+            return q !== undefined && confirms(q.specification, q.givens, this.store, key);
         });
     }
 

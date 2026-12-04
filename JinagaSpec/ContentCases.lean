@@ -403,10 +403,11 @@ a: Author [ a->user: Jinaga.User = u, !E { x: Ban [ x->author: Author = a ] } ]
 c: Comment [ c->doc: Document = d, c->author: Author = a ] } => c`: the
 comments on a group's documents by the user's authors not banned; with
 `authorFirst`, the author's match before the document's. The two have one
-canonical form. Document first, the feed that stops at the ban holds the
-document and the author with nothing yet joining them, so the specification
-is not connected (`isConnectedDeep`); author first, that feed is the author
-and the ban, and it is. -/
+canonical form, so a rule written either way returns the same keys
+(`returns_indistinguishable`). Document first, the feed that stops at the ban
+holds the document and the author with nothing yet joining them, so the
+specification is not connected (`isConnectedDeep`), and a proof written so is
+refused (RR-1); author first, that feed is the author and the ban, and it is. -/
 def commentsByAuthor (authorFirst : Bool) : Specification :=
   let document := unknown "d" "Document" [path [role "group" "Group"] "g"]
   let author := unknown "a" "Author" [path [role "user" "Jinaga.User"] "u",
@@ -685,10 +686,10 @@ def contentCases : List ContentCase := [
     ["admits_iff: run a rule's key specification without checking it is well formed"]
     documentsInGroup [{ share := declaresPinLabel, user := some groupMembers }],
   { make "rule-feed-not-joined"
-    "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match: the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's key specification is not connected, and is not run. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. 403 for her reply to the plan all the same. Written author first, the rule returns it."
-    "RR-4, jinaga-spec#94, jinaga-spec#55"
+    "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match. In that order the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's specification, as feeds, is not connected. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. The content read evaluates the rule's specification and never serves it as feeds, and the order of its matches is not part of its meaning, so the rule returns her reply to the plan, as it does written author first: 200."
+    "RR-4, jinaga-spec#94"
     (planStored ++ [saveAll [aliceAuthor, reply], write alice 27 "reply", .read alice 27 [1, alice]])
-    ["admits_iff: run a rule's key specification without checking it is connected"]
+    ["returns_indistinguishable: refuse a rule's key specification whose feeds, in the order written, are not joined"]
     (commentsByAuthor true) [{ share := commentsByAuthor false, user := none }]
     with content := content ++ [(27, "#reply", 100)], writers := writers ++ [(alice, 27)] },
   make "content-fact-as-given"

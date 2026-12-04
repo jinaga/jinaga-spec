@@ -225,12 +225,12 @@ theorem feed_own {P : Policy} {r : Replicator} {R : Rule} (hR : R ∈ P.rules) {
 descendant that has the canonical form of a descendant `d'` of a rule's share
 specification, under a correspondence whose assignment names `u`, reads the
 content of every fact a solution of `d'` from that assignment binds to an
-unknown, when the store holds the givens `d'` uses and `d'.keySpec` is well
-formed and connected. -/
+unknown, when the store holds the givens `d'` uses and `d'` passes
+`Specification.isKeyRunnable`. -/
 theorem content_equivalent {P : Policy} {R : Rule} (hR : R ∈ P.rules) {p : Proof} {d d' : Specification}
     (hd : d ∈ p.spec.descendants) (hd' : d' ∈ R.share.descendants) {γ : List (Name × Name)}
     (hγ : γ ∈ d.correspondences d') {u : User} (hn : R.names g u (assignment γ (d.bindGivens p.givens)) = true)
-    (hkb : (isWellFormedDeep d'.keySpec && isConnectedDeep d'.keySpec) = true)
+    (hkb : d'.isKeyRunnable = true)
     (hheld : ∀ l ∈ d'.usedGiven, g.has (assignment γ (d.bindGivens p.givens)) l = true) {σ : Env}
     (hσ : σ ∈ evalMatches g (assignment γ (d.bindGivens p.givens)) d'.matchList) {m : Match}
     (hm : m ∈ d'.matchList) (hk : σ m.unknown.name = some key) : P.admits g u key p = true :=
@@ -239,11 +239,11 @@ theorem content_equivalent {P : Policy} {R : Rule} (hR : R ∈ P.rules) {p : Pro
 /-- **T7, for content.** A rule's own share specification, requested with
 givens the store holds, under which the rule names `u`, reads the content of
 every fact a solution of one of its descendants binds to an unknown, when the
-descendant is canonical, its `keySpec` is well formed and connected, and it
+descendant is canonical and passes `Specification.isKeyRunnable`, and it
 uses every given of the share specification or the rule has no user query. -/
 theorem content_own {P : Policy} {R : Rule} (hR : R ∈ P.rules) {p : Proof} (hs : p.spec = R.share)
     {d : Specification} (hd : d ∈ R.share.descendants) (hc : d.canonical = true)
-    (hkb : (isWellFormedDeep d.keySpec && isConnectedDeep d.keySpec) = true)
+    (hkb : d.isKeyRunnable = true)
     {u : User} (hn : R.names g u (p.spec.bindGivens p.givens) = true)
     (huse : R.user = none ∨ ∀ l ∈ R.share.given, l.name ∈ d.usedGiven.map (·.name))
     (hheld : ∀ l ∈ d.usedGiven, g.has (p.spec.bindGivens p.givens) l = true) {σ : Env}

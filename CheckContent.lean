@@ -26,7 +26,15 @@ histories, by the same reads each time.
 The rules share the history's specification, or one of its child
 specifications, or one of its feeds, each alone (`feedRule`), with the
 members of its last given's group, or with everyone; and the fixture's rules
-(`fixtureRules`). The policy makes collisions common: a content hash is one
+(`fixtureRules`). The last random rule is added again with its matches
+written in another order the scope allows and its conditions reversed
+(`reorderMatches`), from a generator of its own, so the random histories are
+unchanged; that pair, and the fixture's `commentsByAuthor` in both orders,
+are the pairs `returns_indistinguishable` is checked on: on every bound
+read, each rule of a pair returns the key exactly when the other does. The
+theorem assumes the pair indistinguishable; the check confirms it where the
+proof reads it (`indistinguishableAt`), and counts the pairs and reads where
+it fails, which the theorem does not cover. The policy makes collisions common: a content hash is one
 of three values, so many content facts share one, and different bytes share
 a hash.
 
@@ -112,9 +120,70 @@ def returned (P : Policy) (g : Graph) (u : User) (key : FactId) (facts : List Fa
       facts.map fun f => e.bind l.name f) [fun _ => none]
     envs.any fun a => (returnsWith R g a).contains key && (R.user.isNone || (R.userProof a).any fun q => q.yields g u)
 
+/-- `k` with only its `i`th rule. -/
+def Prepared.only (k : Prepared) (i : Nat) : Prepared :=
+  let one {α : Type} (xs : List α) : List α := (xs.drop i).take 1
+  { k with policy := { k.policy with rules := one k.policy.rules }, rules := one k.rules,
+           specs := k.specs.map (fun (s, fs) => (s, fs.map fun (f, css) => (f, one css))),
+           contents := k.contents.map fun (s, cs) => (s, one cs) }
+
+/-- The correspondences of the descendants of `p`'s specification to the
+`i`th rule's descendants, in order. -/
+def Prepared.corrsTo (k : Prepared) (p : Proof) (i : Nat) : List Corrs :=
+  let cs := match k.contents.find? (·.1 == p.spec.erase) with
+    | some (_, cs) => cs
+    | none => k.contentsOf p.spec
+  ((cs.drop i).headD []).map (·.2.2)
+
+/-- `returns_indistinguishable`'s hypothesis, for the `i`th and `j`th rules,
+where its proof reads it on `p`: each descendant of `p`'s specification has
+the same correspondences to the two rules' descendants, pair by pair. -/
+def indistinguishableAt (k : Prepared) (p : Proof) (i j : Nat) : Bool :=
+  k.corrsTo p i == k.corrsTo p j
+
+/-- `returns_indistinguishable`'s other hypotheses, for two rules whose
+descendants are paired in order: the same givens and user query, each pair
+passing `Specification.isKeyRunnable` alike, and each descendant
+corresponding to the other as to itself (the instance the proof reads at the
+rule's own descendant). -/
+def pairHolds (R R' : Rule) : Bool :=
+  R.user == R'.user && R.share.given == R'.share.given &&
+    R.share.descendants.length == R'.share.descendants.length &&
+    (R.share.descendants.zip R'.share.descendants).all fun (d, d') =>
+      d.isKeyRunnable == d'.isKeyRunnable && d.correspondences d == d.correspondences d' &&
+        d'.correspondences d' == d'.correspondences d
+
+/-- The labels a match names in its conditions, at any depth. -/
+partial def namedIn (m : Match) : List Name :=
+  m.conditions.flatMap fun
+    | .path pc => [pc.labelRight]
+    | .existential _ ms => ms.flatMap fun m' => m'.unknown.name :: namedIn m'
+
+/-- `ms` in a random order the scope allows: a match after every match whose
+unknown it names; each match's conditions, half the time, reversed; and the
+matches inside its conditions likewise. -/
+partial def reorderMatches (ms : List Match) : Gen (List Match) := do
+  let mut rest := []
+  for m in ms do
+    let mut cs := []
+    for c in m.conditions do
+      cs := cs ++ [← match c with
+        | .existential e ms' => do pure (Condition.existential e (← reorderMatches ms'))
+        | c => pure c]
+    rest := rest ++ [Match.mk m.unknown (if ← chance 1 2 then cs.reverse else cs)]
+  let mut out := []
+  for _ in [0:rest.length] do
+    let ready := rest.zipIdx.filter fun (m, _) =>
+      !rest.any fun m' => m'.unknown.name != m.unknown.name && (namedIn m).contains m'.unknown.name
+    if ready.isEmpty then return ms
+    let (m, i) := ready[← below ready.length]!
+    out := out ++ [m]
+    rest := rest.eraseIdx i
+  return out
+
 /-- Which statements a history and its reads break, by name. -/
 def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Option User × FactId × Proof))
-    (bound : Proof → Bool := Proof.bound) : List String := Id.run do
+    (bound : Proof → Bool := Proof.bound) (pairs : List (Nat × Nat) := []) : List String := Id.run do
   -- The rules' decision, to which `read_admitted` holds the mutant.
   let k0 := k
   let k := m.prepare k
@@ -187,6 +256,14 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
     -- (`Admission.admits`, nothing changed). A read refused where it holds
     -- is `read_admitted`'s, below.
     if decided == some true && !admitted then out := "admits_iff" :: out
+    -- returns_indistinguishable: two writings of one rule return the key alike,
+    -- where the rules' own correspondences cannot tell them apart.
+    if let some u := user then
+      if bound p then
+        for (i, j) in pairs do
+          if indistinguishableAt k0 p i j &&
+              m.admits (k.only i) r.store u key p != m.admits (k.only j) r.store u key p then
+            out := "returns_indistinguishable" :: out
     -- read_admitted: an admitted reader with a bound proof is served, or told nothing is stored.
     if admitted && bound p then
       unless resp == (match r.objects.lookup key with | none => .notUploaded | some o => .ok o) do
@@ -587,7 +664,8 @@ by a comment in his group 846, under a rule whose user query is not
 connected (`besideAGroup groupOwner`); a note on 802, under a rule that
 names the note with the reserved label; and user 100's comment 881 on 802,
 with the author's match first, under the rule that writes the document's
-first, which is not connected in that order (`commentsByAuthor`). -/
+first, which is not connected in that order, and under the rule that writes
+the author's first (`commentsByAuthor`, `fixturePairs`). -/
 def fixtureReads : List (Option User × FactId × Proof) :=
   [(some 100, 802, { spec := commentsOnBoth, givens := [800, 802] }),
    (some 100, 818, { spec := theDocument, givens := [818] }),
@@ -672,7 +750,8 @@ not banned as `subject`, with the user; and three rules that return nothing,
 whatever the store holds: the documents the comments in a group name, with a
 user query that is not bound; a document's notes, the note under the
 reserved label, with everyone; and `commentsByAuthor` written document
-first, with everyone. -/
+first, with everyone; and last, `commentsByAuthor` written author first, with
+everyone, which returns what the one before it does (`fixturePairs`). -/
 def fixtureRules : List Rule :=
   defaultRules ++ [{ share := folderGroups, user := some (membersOf ("f", "Folder") "Folder" []) },
     { share := unbannedBy "user", user := some theUser }, { share := bansOfOwner "issuer", user := some theUser },
@@ -685,7 +764,12 @@ def fixtureRules : List Rule :=
     { share := documentsInBoth, user := some firstOwner }, { share := documentsBesideGroup, user := none },
     { share := unbannedBy "subject", user := some theUser },
     { share := documentsNamedInGroup, user := some (besideAGroup groupOwner) },
-    { share := documentNotes pinLabel, user := none }, { share := commentsByAuthor false, user := none }]
+    { share := documentNotes pinLabel, user := none }, { share := commentsByAuthor false, user := none },
+    { share := commentsByAuthor true, user := none }]
+
+/-- The fixture's rules written two ways (`returns_indistinguishable`): its
+last two, by index. -/
+def fixturePairs : List (Nat × Nat) := [(fixtureRules.length - 2, fixtureRules.length - 1)]
 
 /-- The fixture's fact reads: its content reads' proofs, and the fact read
 cases' (`FactReadCases.lean`), by user 100. -/
@@ -880,6 +964,13 @@ def main (args : List String) : IO UInt32 := do
   let mut factServed := 0
   let mut holdGen : StdGen × Nat := (mkStdGen (seed + 7919), 0)
   let mut endGen : StdGen × Nat := (mkStdGen (seed + 104729), 0)
+  let mut reorderGen : StdGen × Nat := (mkStdGen (seed + 1299709), 0)
+  -- `returns_indistinguishable`: reordered rules added, the pairs whose
+  -- hypothesis fails at the rules' own descendants, and the bound reads
+  -- whose correspondences tell a pair apart.
+  let mut reordered := 0
+  let mut pairsDistinguished := 0
+  let mut readsDistinguished := 0
   let mut held := 0
   let mut holds := 0
   let mut requests := 0
@@ -967,6 +1058,19 @@ def main (args : List String) : IO UInt32 := do
         List (Option User × FactId × Proof) × List Rule × List (FactId × Proof × FactId) ×
         List (Option User × FactId × Proof × List Fact))).run gen
     gen := gen'
+    -- The last random rule, written again in another order.
+    let mut pairs := fixturePairs
+    let mut rules := rules
+    if let some R := (rules.drop fixtureRules.length).getLast? then
+      let (ms, reorderGen') := (reorderMatches R.share.matchList).run reorderGen
+      reorderGen := reorderGen'
+      let R' := { R with share := { R.share with matchList := ms } }
+      if !(ms == R.share.matchList) && isWellFormedDeep R'.share then
+        reordered := reordered + 1
+        if pairHolds R R' then
+          pairs := pairs ++ [(rules.length - 1, rules.length)]
+          rules := rules ++ [R']
+        else pairsDistinguished := pairsDistinguished + 1
     let policy := policyOf rules
     -- Only the copies that the batch admits, on the store the history ends with.
     let last := (Replicator.run policy (hs.filterMap Request.event?)).store
@@ -1050,6 +1154,9 @@ def main (args : List String) : IO UInt32 := do
           throw <| IO.userError "the distribution family differs from Policy.distributes"
         unless k.reactive u p r.store == policy.reactive u p r.store do
           throw <| IO.userError "Prepared.reactive differs from Policy.reactive"
+      if b && user.isSome then
+        for (i, j) in pairs do
+          if !indistinguishableAt k p i j then readsDistinguished := readsDistinguished + 1
       if b then
         if !policy.matches p then unmatched := unmatched + 1
         if p.confirms r.store key != p.yields r.store key then confirmDisagree := confirmDisagree + 1
@@ -1069,16 +1176,17 @@ def main (args : List String) : IO UInt32 := do
     factCaught := (factCaught.zip factMutants).map fun ((n, by_), (_, mu)) =>
       let v := factViolations mu k r factReads bound
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
-    let v := violations {} k evs rs bound
+    let v := violations {} k evs rs bound pairs
     unless v.isEmpty do
       real := real + 1
       if first.isNone then first := some s!"{v}: {g.length} facts, {evs.length} events"
     caught := (caught.zip mutants).map fun ((n, by_), (_, mu)) =>
-      let v := violations mu k evs rs bound
+      let v := violations mu k evs rs bound pairs
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
   IO.println s!"histories {histories}, requests {requests}, batches not fresh {notFresh}, not closed {notClosed}, objects stored {stored}, reads {reads}, served {served}"
   IO.println s!"real handlers: {real} histories break a statement; yields disagrees with readsOf on {disagree} reads, confirms with yields on {confirmDisagree} bound reads; bound reads no rule matches {unmatched}; served {served}"
   IO.println s!"pinned specifications {pinned}, read in written order (reorderChecked refuses) {fallback}"
+  IO.println s!"rules written again in another order {reordered}, told apart from the original by their own correspondences {pairsDistinguished}; bound reads whose correspondences tell a pair apart {readsDistinguished}"
   for ((label, _), (n, by_)) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"
   IO.println s!"fact reads {factCount}, served {factServed}"

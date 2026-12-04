@@ -33,7 +33,7 @@
   {"write": {"user": 100, "key": 27, "bytes": "reply"},
    "expected": {"status": 201, "code": "stored"}},
   {"read": {"user": 100, "key": 27, "givens": [1, 100]},
-   "expected": {"status": 403, "code": "forbidden"}}],
+   "expected": {"status": 200, "code": "ok", "bytes": "reply"}}],
  "specification":
  {"projection": {"type": "fact", "label": "c"},
   "matches":
@@ -71,7 +71,7 @@
   "given":
   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
    {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
- "source": "RR-4, jinaga-spec#94, jinaga-spec#55",
+ "source": "RR-4, jinaga-spec#94",
  "policy":
  {"writers":
   [{"user": 100, "fact": 10},
@@ -138,4 +138,4 @@
  "expected":
  {"objects": [{"key": 10, "bytes": "plan"}, {"key": 27, "bytes": "reply"}]},
  "description":
- "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match: the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's key specification is not connected, and is not run. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. 403 for her reply to the plan all the same. Written author first, the rule returns it."}
+ "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match. In that order the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's specification, as feeds, is not connected. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. The content read evaluates the rule's specification and never serves it as feeds, and the order of its matches is not part of its meaning, so the rule returns her reply to the plan, as it does written author first: 200."}

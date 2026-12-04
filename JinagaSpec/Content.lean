@@ -267,6 +267,19 @@ def Specification.keySpec (d : Specification) : Specification :=
 def Specification.keyProof (d : Specification) (a : Env) : Option Proof :=
   (d.usedGiven.mapM fun l => a l.name).map fun givens => { spec := d.keySpec, givens }
 
+/-- The check on a rule's descendant `d` before the content read runs it:
+its key specification is well formed, so `Proof.confirms` reads it as
+`Proof.yields` (`confirms_eq_yields`), and it names no reserved label
+(`rule-declares-reserved-label`). Not that it is connected: whether its
+feeds are joined depends on the order its matches are written in, which the
+canonical form a rule is matched by forgets, and the read evaluates `d`, it
+does not serve it as feeds (`returns_indistinguishable`, jinaga-spec#94).
+This check is invariant under writing the matches in any order the scope
+allows, the conditions in any order, and the unknowns under any legal names.
+Validating a policy's rules (jinaga-spec#101) asks it of each descendant of
+each rule's share specification. -/
+def Specification.isKeyRunnable (d : Specification) : Bool := isWellFormedDeep d.keySpec
+
 /-- The ways the rule's share specification matches the proof: for each
 descendant `d` of the proof's specification, each descendant `d'` of the share
 specification, and each correspondence of `d` to `d'`
@@ -280,10 +293,13 @@ def Rule.contentMatches (R : Rule) (p : Proof) : List (Specification × Env) :=
 
 /-- The rule returns `key` to `u` through the proof on `g`: some way it matches
 the proof names `u`, and, under that assignment, the rule's descendant has a
-solution that binds one of its unknowns to `key` (`Proof.confirms` on a bound
-`Specification.keyProof`). -/
+solution that binds one of its unknowns to `key` (`Proof.confirms` on
+`Specification.keyProof`, once `Specification.isKeyRunnable` passes). The
+rule's descendant is not asked to be connected (`isConnectedDeep`), as the
+reader's proof is (`Proof.bound`): see `Specification.isKeyRunnable`. -/
 def Rule.returns (R : Rule) (g : Graph) (u : User) (key : FactId) (p : Proof) : Bool :=
-  (R.contentMatches p).any fun (d, a) => R.names g u a && (d.keyProof a).any fun q => q.bound && q.confirms g key
+  (R.contentMatches p).any fun (d, a) =>
+    R.names g u a && (d.isKeyRunnable && (d.keyProof a).any (·.confirms g key))
 
 /-- The rules let `u` read the content of `key` with the proof on `g`: some
 rule returns it. -/

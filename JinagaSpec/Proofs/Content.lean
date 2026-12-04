@@ -42,13 +42,21 @@ assignments, names the reader (`Rule.names_iff`: it has no user query, or its
 user query is bound and yields the reader) and binds the key
 (`Specification.Binds`: a solution of the rule descendant's matches binds an
 unknown to the key, the store holds the givens it uses, and its
-`Specification.keySpec` is well formed and connected). That is
+`Specification.isKeyRunnable` passes). That is
 `Policy.Returned` with the assignment held to those, and three conditions
 `Policy.Returned` does not ask: the user query is bound, the givens are held,
-and the key specification is well formed and connected. T4 is the half of it
+and `Specification.isKeyRunnable`. T4 is the half of it
 that forgets which assignment and those three (`admits_returned`), and
 `Proofs/Projections.lean` proves the decision independent of the proof's
 projections (T5).
+
+`returns_indistinguishable` says the decision reads a rule's specification
+only as the canonical comparison does: a rule whose share specification's
+descendants no specification's correspondences tell apart from another's
+(`Specification.Indistinguishable`), with the same givens and user query,
+returns the same keys. Its matches may be written in any order the scope
+allows, its conditions in any order, and its unknowns under any legal names
+(jinaga-spec#94).
 
 The check of a returned key is `Proof.confirms` on the rule descendant's
 `Specification.keyProof`: `keyProof_iff` (`keyProof_sound`,
@@ -373,21 +381,22 @@ theorem lookup_zip_mapM {v : Name → Option FactId} : ∀ {ls : List Label} {xs
 /-- What the content read asks of a rule's descendant `d` under the
 assignment `a` (`keyProof_iff`): a solution of `d`'s matches, from the givens
 of `a`, binds one of its unknowns to `key`; the store holds the givens `d`
-uses; and `d.keySpec` is well formed and connected, which reads no store.
-Neither follows from `d` having the canonical form of a descendant of a bound
-proof: a reserved label is not in the form, and connectivity is of the
-matches in the order written (`rule-declares-reserved-label`,
-`rule-feed-not-joined`). -/
+uses; and `d.isKeyRunnable`, which reads no store. The last does not
+follow from `d` having the canonical form of a descendant of a bound proof: a
+reserved label is not in the form (`rule-declares-reserved-label`). Whether
+`d`'s feeds are joined in the order its matches are written is not asked
+(`returns_indistinguishable`, `rule-feed-not-joined`). -/
 def Specification.Binds (d : Specification) (g : Graph) (a : Env) (key : FactId) : Prop :=
-  (isWellFormedDeep d.keySpec && isConnectedDeep d.keySpec) = true ∧ (∀ l ∈ d.usedGiven, g.has a l = true) ∧
+  d.isKeyRunnable = true ∧ (∀ l ∈ d.usedGiven, g.has a l = true) ∧
     ∃ σ ∈ evalMatches g a d.matchList, ∃ m ∈ d.matchList, σ m.unknown.name = some key
 
-/-- What a bound `Specification.keyProof` confirms. -/
+/-- What `Specification.keyProof` confirms, once `Specification.isKeyRunnable` passes. -/
 theorem keyProof_sound {d : Specification} (hc : d.canonical = true) {a : Env} {q : Proof}
-    (hq : d.keyProof a = some q) (hb : q.bound = true) (hk : q.confirms g key = true) : d.Binds g a key := by
+    (hw : d.isKeyRunnable = true) (hq : d.keyProof a = some q) (hk : q.confirms g key = true) :
+    d.Binds g a key := by
   simp only [Specification.keyProof, Option.map_eq_some_iff] at hq
   obtain ⟨givens, hgs, rfl⟩ := hq
-  rw [confirms_eq_yields ((Proof.bound_iff _).1 hb).2.1, Proof.yields_iff_exists] at hk
+  rw [confirms_eq_yields ((isWellFormedDeep_iff d.keySpec).1 hw), Proof.yields_iff_exists] at hk
   obtain ⟨_, hd', hheld, l, hl, σ, hσ, hkey⟩ := hk
   obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hd'
   obtain rfl := (mem_paths.1 hx).resolve_right fun ⟨c, hc, _⟩ => by
@@ -397,37 +406,34 @@ theorem keyProof_sound {d : Specification} (hc : d.canonical = true) {a : Env} {
   obtain ⟨m, hm, rfl⟩ := hl
   have hag : Agree (d.usedGiven.map (·.name)) (d.keySpec.bindGivens givens) a := fun n hn => lookup_zip_mapM hgs hn
   obtain ⟨σ2, hσ2, hag2⟩ := evalMatches_agree g _ _ _ _ (canonical_spec hc).2.2 hag σ hσ
-  refine ⟨?_, fun l hl => ?_, σ2, hσ2, m, hm, (hag2 _ (List.mem_append_right _ (List.mem_map_of_mem hm))) ▸ hkey⟩
-  · simp only [Proof.bound, Bool.and_eq_true] at hb
-    simp [hb.1.2, hb.2]
-  · rw [Graph.has, ← hag l.name (List.mem_map_of_mem hl)]
-    exact List.all_eq_true.1 hheld l hl
+  refine ⟨hw, fun l hl => ?_, σ2, hσ2, m, hm, (hag2 _ (List.mem_append_right _ (List.mem_map_of_mem hm))) ▸ hkey⟩
+  rw [Graph.has, ← hag l.name (List.mem_map_of_mem hl)]
+  exact List.all_eq_true.1 hheld l hl
 
 /-- Givens drawn from `f` that are all there. -/
 theorem mapM_isSome {α β : Type} {f : α → Option β} : ∀ {L : List α}, (∀ x ∈ L, (f x).isSome) →
-    ∃ ys, L.mapM f = some ys ∧ ys.length = L.length
-  | [], _ => ⟨[], rfl, rfl⟩
+    ∃ ys, L.mapM f = some ys
+  | [], _ => ⟨[], rfl⟩
   | x :: L, h => by
     obtain ⟨y, hy⟩ := Option.isSome_iff_exists.1 (h x List.mem_cons_self)
-    obtain ⟨ys, hys, hl⟩ := mapM_isSome fun z hz => h z (List.mem_cons_of_mem _ hz)
-    exact ⟨y :: ys, by simp [List.mapM_cons, hy, hys], by simp [hl]⟩
+    obtain ⟨ys, hys⟩ := mapM_isSome fun z hz => h z (List.mem_cons_of_mem _ hz)
+    exact ⟨y :: ys, by simp [List.mapM_cons, hy, hys]⟩
 
-/-- **The converse of `keyProof_sound`.** The key proof is bound and confirms
-every key `d` binds under `a`. -/
+/-- **The converse of `keyProof_sound`.** The key proof confirms every key
+`d` binds under `a`. -/
 theorem keyProof_complete {d : Specification} (hc : d.canonical = true) {a : Env} (h : d.Binds g a key) :
-    (d.keyProof a).any (fun q => q.bound && q.confirms g key) = true := by
-  obtain ⟨hkb, hheld, σ, hσ, m, hm, hk⟩ := h
-  obtain ⟨gs, hgs, hlen⟩ := mapM_isSome (f := fun l : Label => a l.name) fun l hl => by
+    (d.keyProof a).any (·.confirms g key) = true := by
+  obtain ⟨hw, hheld, σ, hσ, m, hm, hk⟩ := h
+  obtain ⟨gs, hgs⟩ := mapM_isSome (f := fun l : Label => a l.name) fun l hl => by
     have := hheld l hl
     simp only [Graph.has] at this
     split at this <;> simp_all
-  have hb : ({ spec := d.keySpec, givens := gs } : Proof).bound = true := by
-    simpa [Proof.bound, Specification.keySpec, hlen] using hkb
   have hag : Agree (d.usedGiven.map (·.name)) a (d.keySpec.bindGivens gs) :=
     fun n hn => (lookup_zip_mapM hgs hn).symm
   obtain ⟨σ2, hσ2, hag2⟩ := evalMatches_agree g _ _ _ _ (canonical_spec hc).2.2 hag σ hσ
-  simp only [Specification.keyProof, hgs, Option.map_some, Option.any_some, hb, Bool.true_and,
-    confirms_eq_yields ((Proof.bound_iff _).1 hb).2.1, Proof.yields_iff_exists]
+  simp only [Specification.keyProof, hgs, Option.map_some, Option.any_some,
+    confirms_eq_yields (p := { spec := d.keySpec, givens := gs }) ((isWellFormedDeep_iff _).1 hw),
+    Proof.yields_iff_exists]
   refine ⟨_, List.mem_map.2 ⟨_, (mem_paths.2 (.inl rfl)), rfl⟩, ?_, m.unknown.name, ?_, σ2, ?_, ?_⟩
   · refine List.all_eq_true.2 fun l hl => ?_
     change g.has (d.keySpec.bindGivens gs) l = true
@@ -437,13 +443,12 @@ theorem keyProof_complete {d : Specification} (hc : d.canonical = true) {a : Env
   · simpa [Specification.keySpec] using hσ2
   · rw [← hag2 _ (List.mem_append_right _ (List.mem_map_of_mem hm)), hk]
 
-/-- **What a bound key proof decides.** -/
+/-- **What the check of a rule's descendant decides.** -/
 theorem keyProof_iff {d : Specification} (hc : d.canonical = true) {a : Env} :
-    (d.keyProof a).any (fun q => q.bound && q.confirms g key) = true ↔ d.Binds g a key := by
-  refine ⟨fun h => ?_, keyProof_complete hc⟩
-  simp only [Option.any_eq_true, Bool.and_eq_true] at h
-  obtain ⟨q, hq, hb, hk⟩ := h
-  exact keyProof_sound hc hq hb hk
+    d.isKeyRunnable = true ∧ (d.keyProof a).any (·.confirms g key) = true ↔ d.Binds g a key := by
+  refine ⟨fun ⟨hw, h⟩ => ?_, fun h => ⟨h.1, keyProof_complete hc h⟩⟩
+  obtain ⟨q, hq, hk⟩ := (Option.any_eq_true _ _).1 h
+  exact keyProof_sound hc hw hq hk
 
 /-- **The assignments the content read tries** (jinaga-spec#94). For a
 descendant `d'` of the rule's share specification, the assignments of its
@@ -473,8 +478,8 @@ correspondence of the proof to `d'` fixes (`Rule.Assigns`), the rule names
 assignments held to those the proof's shape fixes, no other assignment is
 tried, and each of those is; and with three conditions `Policy.Returned`
 (through `Rule.Names`) does not ask: the rule's user query is bound
-(`Rule.names_iff`), the store holds the givens `d'` uses, and `d'.keySpec` is
-well formed and connected (`Specification.Binds`). -/
+(`Rule.names_iff`), the store holds the givens `d'` uses, and `d'` passes
+`Specification.isKeyRunnable` (`Specification.Binds`). -/
 theorem admits_iff {P : Policy} : P.admits g u key p = true ↔
     ∃ R ∈ P.rules, ∃ d' a, R.Assigns p d' a ∧ R.names g u a = true ∧ d'.Binds g a key := by
   simp only [Policy.admits, Rule.returns, List.any_eq_true, Prod.exists, Rule.mem_contentMatches, Bool.and_eq_true]
@@ -494,6 +499,89 @@ theorem admits_names {P : Policy} (h : P.admits g u key p = true) : P.names g u 
   simp only [Bool.and_eq_true] at hr
   exact ⟨List.any_eq_true.2 ⟨R, hR, List.any_eq_true.2 ⟨x, hx, hr.1⟩⟩,
     List.any_eq_true.2 ⟨R, hR, by simpa using List.ne_nil_of_mem hx⟩⟩
+
+/-! ## A rule is read as its canonical form (jinaga-spec#94) -/
+
+/-- No specification's correspondences tell `d` from `d'`: the content read,
+which compares a rule's descendant with a proof's only through
+`Specification.correspondences`, matches the same proofs to each, under the
+same assignments. Two writings of one specification are so when their
+matches are permuted consistently with scope, their conditions permuted, or
+their unknowns renamed: the canonical form forgets all three. -/
+def Specification.Indistinguishable (d d' : Specification) : Prop :=
+  ∀ e : Specification, e.correspondences d = e.correspondences d'
+
+/-- A bijection of labels pairs each with one of the other list of its type. -/
+theorem mem_bijections_typed : ∀ {xs ys : List Label} {lam : List (Name × Name)}, lam ∈ bijections xs ys →
+    ∀ q ∈ lam, ∃ x ∈ xs, ∃ y ∈ ys, q = (x.name, y.name) ∧ x.type = y.type
+  | [], [], lam, h => by simp [bijections] at h; simp [h]
+  | [], _ :: _, _, h => by simp [bijections] at h
+  | x :: xs, ys, lam, h => by
+    simp only [bijections, List.mem_flatMap, List.mem_map, List.mem_eraseDups, List.mem_filter, beq_iff_eq] at h
+    obtain ⟨y, ⟨hy, ht⟩, lam', hlam', rfl⟩ := h
+    intro q hq
+    rcases List.mem_cons.1 hq with rfl | hq
+    · exact ⟨x, List.mem_cons_self, y, hy, rfl, ht.symm⟩
+    · obtain ⟨x', hx', y', hy', rfl, ht'⟩ := mem_bijections_typed hlam' q hq
+      exact ⟨x', List.mem_cons_of_mem _ hx', y', List.mem_of_mem_erase hy', rfl, ht'⟩
+
+/-- A descendant indistinguishable from one that binds the key binds it too,
+if it passes `Specification.isKeyRunnable`: it uses only givens the first uses,
+and its solutions bind the facts the first's bind to its unknowns
+(`correspondences_sound`, through the identity correspondence the first has
+to itself and so to it). -/
+theorem Specification.Binds.of_indistinguishable {d d' : Specification} (hc : d.canonical = true)
+    (hI : d.Indistinguishable d') (hw : d'.isKeyRunnable = true) (h : d.Binds g a key) :
+    d'.Binds g a key := by
+  obtain ⟨-, hheld, σ, hσ, m, hm, hk⟩ := h
+  have hι := hI d ▸ correspondences_refl hc
+  have hc' := (canonical_of_correspondences hι).2
+  have hb : d.usedGiven.map (fun l => (l.name, l.name)) ∈ bijections d.usedGiven d'.usedGiven := by
+    simp only [Specification.correspondences, hc, hc', Bool.and_self, ite_true] at hι
+    exact (List.mem_filter.1 hι).1
+  -- Every given `d'` uses is one `d` uses.
+  have hsub : ∀ l ∈ d'.usedGiven, l ∈ d.usedGiven := fun l hl => by
+    obtain ⟨q, hq, hql⟩ := List.mem_map.1 ((mem_bijections hb).2.mem_iff.2 (List.mem_map_of_mem hl))
+    obtain ⟨x0, -, rfl⟩ := List.mem_map.1 hq
+    obtain ⟨x, hx, y, hy, he, ht⟩ := mem_bijections_typed hb _ hq
+    simp only [Prod.mk.injEq] at he hql
+    have hyl : y = l := inj_of_nodup_map (canonical_spec hc').1 hy hl (he.2.symm.trans hql)
+    have hxy : x = y := by cases x; cases y; exact Label.mk.injEq .. ▸ ⟨he.1.symm.trans he.2, ht⟩
+    exact hyl ▸ hxy ▸ hx
+  have hag : Agree (d'.usedGiven.map (·.name)) (assignment (d.usedGiven.map fun l => (l.name, l.name)) a) a :=
+    fun n hn => by
+      obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hn
+      exact assignment_refl (canonical_spec hc).1 a (List.mem_map_of_mem (hsub l hl))
+  obtain ⟨σ', hσ', hy⟩ := correspondences_sound hι hσ
+  obtain ⟨y, hyn, hy⟩ := hy _ (List.mem_map_of_mem hm)
+  obtain ⟨σ'', hσ'', hag'⟩ := evalMatches_agree g _ _ _ _ (canonical_spec hc').2.2 hag σ' hσ'
+  obtain ⟨m', hm', rfl⟩ := List.mem_map.1 hyn
+  exact ⟨hw, fun l hl => hheld l (hsub l hl), σ'', hσ'', m', hm',
+    (hag' _ (List.mem_append_right _ (List.mem_map_of_mem hm'))).symm.trans (hy.symm.trans hk)⟩
+
+/-- **A rule is read as its canonical form** (jinaga-spec#94). A rule `R'`
+with the same givens and user query as `R`, each of whose descendants that
+passes `Specification.isKeyRunnable` has an indistinguishable descendant in
+`R'` that passes it too, returns every key `R` returns. Applied both ways, the two
+return the same keys: writing a rule's matches in another order the scope
+allows, its conditions in another order, or its unknowns under other legal
+names, does not change what it admits. Not true of the decision that asked
+the key specification to be connected (`isConnectedDeep`), whose feeds are
+cut in written order: `rule-feed-not-joined`'s rule, written document first,
+returned nothing, and written author first, the comment. -/
+theorem returns_indistinguishable {R R' : Rule} (hu : R.user = R'.user) (hg : R.share.given = R'.share.given)
+    (h : ∀ d ∈ R.share.descendants, d.isKeyRunnable = true →
+      ∃ d' ∈ R'.share.descendants, d'.isKeyRunnable = true ∧ d.Indistinguishable d')
+    (hr : R.returns g u key p = true) : R'.returns g u key p = true := by
+  have hn : R.names = R'.names := by funext g u a; simp only [Rule.names, Rule.userProof, hu, hg]
+  simp only [Rule.returns, List.any_eq_true, Prod.exists, Rule.mem_contentMatches, Bool.and_eq_true] at hr ⊢
+  obtain ⟨d, a, ⟨hd, e, he, γ, hγ, rfl⟩, hna, hk⟩ := hr
+  have hc := (canonical_of_correspondences hγ).2
+  have hb := (keyProof_iff hc).1 hk
+  obtain ⟨d', hd', hw, hI⟩ := h d hd hb.1
+  have hγ' : γ ∈ e.correspondences d' := hI e ▸ hγ
+  exact ⟨d', _, ⟨hd', e, he, γ, hγ', rfl⟩, hn ▸ hna,
+    (keyProof_iff (canonical_of_correspondences hγ').2).2 (hb.of_indistinguishable hc hI hw)⟩
 
 /-- **T4, content soundness** (jinaga-spec#88, SEC-1). A read returns an
 object only to an authenticated user to whom the rules return the key on the

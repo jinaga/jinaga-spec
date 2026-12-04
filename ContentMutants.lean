@@ -15,16 +15,17 @@ some rule's own specification returns, so `read_returned` does not tell it
 apart: it tries an assignment no correspondence fixes, or skips a check
 `Policy.Returned` does not ask, which `admits_iff` rules out
 (jinaga-spec#94). Each of those checks has its mutant: that the rule's user
-query is bound (`Rule.names_iff`), and the three parts of
-`Specification.Binds`, that the store holds the givens the rule's descendant
-uses, and that its key specification is well formed, and connected. The last
-two fail apart, and for a bound proof: a rule may name an unknown with a
-reserved label, which the canonical form does not record, and a rule's
-matches may be connected only in another order than written, which the
-canonical form does not record either (`isConnectedDeep` asks that every
-feed be joined, and a feed that stops at a negative condition holds the
-matches written before it), so a correspondence with a descendant of a bound
-proof forces neither.
+query is bound (`Rule.names_iff`), and the parts of `Specification.Binds`,
+that the store holds the givens the rule's descendant uses, and that it
+passes `Specification.isKeyRunnable`, its key specification well formed. The
+last fails for a bound proof: a rule may name an unknown with a reserved
+label, which the canonical form does not record.
+
+The mutant labelled `returns_indistinguishable:` is the decision as it stood
+before 2026-12-04: it also asked that the rule's key specification be
+connected (`isConnectedDeep`), whose feeds are cut in the order the matches
+are written. A rule connected only in another order then returned nothing,
+though it has the canonical form of one that returns (`rule-feed-not-joined`).
 -/
 open JinagaSpec
 
@@ -138,7 +139,9 @@ structure Prepared where
   specification shares its entry with every other that differs from it only
   there: `admits_erase`'s reads among them. -/
   contents : List (Specification × List (List (Specification × Specification × Corrs))) := []
-  /-- `isWellFormedDeep` and `isConnectedDeep` of each user query and key specification. -/
+  /-- `isWellFormedDeep` and `isConnectedDeep` of each user query and key
+  specification (the second for a user query, and for the mutant that asks
+  it of a key specification). -/
   bounds : List (Specification × Bool × Bool) := []
 
 /-- `corr` of the feed `f` to each rule's feeds, rule by rule. -/
@@ -315,8 +318,10 @@ structure Admission where
   held : Bool := true
   /-- The rule descendant's key specification must be well formed. -/
   keyWellFormed : Bool := true
-  /-- The rule descendant's key specification must be connected. -/
-  keyConnected : Bool := true
+  /-- The rule descendant's key specification must be connected
+  (`isConnectedDeep`), its feeds cut in the order its matches are written:
+  the decision before 2026-12-04. -/
+  keyConnected : Bool := false
   /-- What the key check runs of the rule's descendant. -/
   keySpec : Specification → Specification := Specification.keySpec
   /-- Every descendant of the proof is matched, not only the specification itself. -/
@@ -474,7 +479,8 @@ def admissionMutants : List (String × Admission) := [
   ("admits_iff: skip the check that the rule's givens are held", { held := false }),
   ("admits_iff: run a rule's user query without checking it is bound", { userBound := false }),
   ("admits_iff: run a rule's key specification without checking it is well formed", { keyWellFormed := false }),
-  ("admits_iff: run a rule's key specification without checking it is connected", { keyConnected := false })
+  ("returns_indistinguishable: refuse a rule's key specification whose feeds, in the order written, are not joined",
+    { keyConnected := true })
 ]
 
 /-- Mutants of the correspondence. Those labelled `admits_iff:` change which
