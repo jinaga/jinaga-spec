@@ -20,6 +20,11 @@ a member must be admitted to and a non-member refused; and the ban and unban
 of the maintainer's restatement. Three more break one rule each: a projected
 input that only a field and a hash name, one that only a child specification
 names, and a proof whose two feeds are covered by different rules.
+
+The feed cases of jinaga-spec#88: an `e = d` after a path and its hand-merged
+form, each served under the other's rule; matches in the other order, served;
+and the alias-beside-members feed, whose tuple holds a fact the rule's does
+not, refused.
 -/
 namespace JinagaSpec
 
@@ -61,6 +66,29 @@ hash. Its one feed is `documentsInGroup`'s. -/
 def documentFieldsAndHashes : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]]
     (.composite [.fact "doc" "d", .field "title" "d" "title", .hash "id" "d", .hash "grp" "g"])
+
+/-- `archivedDocuments` merged by hand: `(g: Group) { d: Document [d->group: Group = g,
+d->archive: Archive->group: Group = g] } => d`. The same canonical form. -/
+def archivedMerged : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
+    path [role "archive" "Archive", role "group" "Group"] "g"]] (fact "d")
+
+/-- `(g: Group) { m: Member [m->group: Group = g] d: Document [d->group: Group = g] } => { doc = d mem = m }`:
+a group's members and documents. -/
+def membersThenDocuments : Specification :=
+  spec [("g", "Group")] [unknown "m" "Member" [path [role "group" "Group"] "g"],
+    unknown "d" "Document" [path [role "group" "Group"] "g"]] (.composite [.fact "doc" "d", .fact "mem" "m"])
+
+/-- `membersThenDocuments` with its matches in the other order. -/
+def documentsThenMembers : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+    unknown "m" "Member" [path [role "group" "Group"] "g"]] (.composite [.fact "doc" "d", .fact "mem" "m"])
+
+/-- `aliasAndMembers` projecting only the members: `(d: Document) { x: Document [x = d]
+m: Member [m->group: Group = x->group: Group] } => m`. Its feed holds `x`, the
+document, in its tuple, where `documentMembers`' does not. -/
+def aliasMembersOnly : Specification :=
+  { aliasAndMembers with projection := fact "m" }
 
 structure FactReadCase where
   name : String
@@ -176,7 +204,23 @@ def factReadCases : List FactReadCase := [
   make "archived-documents"
     "The rule's own share specification, a group's documents that are in one of its archives, shared with the group's owner: Alice, who owns group 4, reads its document in its archive, and not Mallory's document of group 5 in the same archive. Mallory is refused."
     archivedDocuments [.save ownedFacts, read alice [4], read mallory [4]] []
-    [{ share := archivedDocuments, user := some groupOwner }]
+    [{ share := archivedDocuments, user := some groupOwner }],
+  { make "merged-under-the-alias-rule"
+    "The rule shares a group's documents in one of its archives, written with `e = d` after a path (`archivedDocuments`). Alice's proof merges `e` into `d` by hand: `(g: Group) { d: Document [d->group: Group = g, d->archive: Archive->group: Group = g] } => d`. The canonical forms are equal, so she reads group 4's document in its archive; Mallory is refused. jinaga.js keeps a separate fact for `e`, and refuses Alice."
+    archivedMerged [.save ownedFacts, read alice [4], read mallory [4]] []
+    [{ share := archivedDocuments, user := some groupOwner }] with source := "jinaga-spec#88, jinaga/jinaga.js#478" },
+  { make "alias-under-the-merged-rule"
+    "`merged-under-the-alias-rule` the other way round: the rule is the hand-merged form, and Alice reads with `e = d` after a path. She is served; Mallory is refused."
+    archivedDocuments [.save ownedFacts, read alice [4], read mallory [4]] []
+    [{ share := archivedMerged, user := some groupOwner }] with source := "jinaga-spec#88, jinaga/jinaga.js#478" },
+  { make "reordered-matches"
+    "The rule shares a group's members and documents, members first, with the group's members. Alice reads them with the documents first. The canonical forms are equal: she reads the plan with her membership; Eve is refused. jinaga.js numbers facts in the order it walks them (jinaga/jinaga.js#362)."
+    documentsThenMembers [save plan, read alice [1], read eve [1]] []
+    [{ share := membersThenDocuments, user := some groupMembers }] with source := "jinaga-spec#88, jinaga/jinaga.js#362" },
+  { make "alias-beside-members"
+    "The rule shares a document's group's members with them: `(d: Document) { m: Member [m->group: Group = d->group: Group] } => m`, whose feed's tuple is `[m]`. Alice's proof writes the document again beside the members, `(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] } => m`: its feed's tuple holds the document, which the rule's does not, so the canonical forms differ and she is refused, though her projection names only `m`. jinaga.js's skeletons are equal, and it admits the feed."
+    aliasMembersOnly [save plan, read alice [10]] []
+    [{ share := documentMembers, user := some documentGroupMembers }] with source := "jinaga-spec#88" }
 ]
 
 end JinagaSpec

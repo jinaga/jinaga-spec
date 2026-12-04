@@ -1771,15 +1771,17 @@ theorem holds for every policy.
 
 | | theorem | statement |
 |---|---|---|
-| SEC-1 | `read_authorized` | a read returns an object only to an authenticated user, for a proof with at least one feed, each with the skeleton of some rule's feed under an assignment for which that rule shares with everyone or its user query yields the user, and only if a result binds the content fact to a projected label that is not an input (`Policy.ReadAuthorized`, jinaga-spec#82) |
-| | `read_feedless` | a bound proof whose specification has no feeds is refused with 403 |
+| SEC-1, T4 | `read_returned` | a read returns an object only to an authenticated user to whom the rules return the key on the store at the time of the read (`Policy.Returned`: some descendant of some rule's share specification has a solution, every condition applied, binding one of its unknowns to the key, from givens under which the rule names the user), and only the object stored under that key (jinaga-spec#88) |
+| T5 | `admits_erase`, `admits_rules_erase`, `reactive_erase`, `read_erase` | no content decision reads a fact, field or hash projection, of the proof or of a rule |
+| T6, in part | `read_objects_returned`, `cached_read_events` | the content read reads the objects only at a key the rules return to the reader, and through the cache depends on no earlier read |
+| T7 | `content_own`, `content_equivalent` | a rule's own specification, or any of the same canonical form, reads the content of every fact a solution from givens that name the reader binds to an unknown |
 | SEC-2 | `read_integrity` | after any history, a read returns only bytes whose hash is the content fact's content hash |
 | SEC-3 | `stored_authorized` | every stored object was uploaded, those bytes, for that key, by a user the authorization rules let create the fact at the moment the upload was accepted |
 | SEC-4 | `read_isolated` | a read keyed by `F` depends on the object under `F` alone |
 | | `yields_iff_reads` | a proof yields a fact exactly when some result a replica reads (`Specification.Reads`) names it, at some depth of child specifications |
 | SEC-5 | `read_noninterference`, `write_noninterference` | to a reader the rules do not admit, or a writer they refuse, the answer does not depend on which objects are stored |
 | | `read_admitted`, `write_accepted` | an admitted reader with a bound proof gets the object, or 404 `not_uploaded`; an authorized upload of matching bytes within the constraints is stored, or answered 200 if the key already holds one |
-| RR-4 | `confirmsIncludes_eq_includes`, `confirms_eq_yields` | the checks `read` runs, `Proof.confirmsIncludes` of the key at each projected label that is not an input and `Proof.confirms` of the user on each user query (bind the fact as a result and look for a solution), are `Proof.includes` and `Proof.yields` on every proof whose descendants are well formed (both from `confirmsWhere_eq_yieldsWhere`) |
+| RR-4 | `confirms_eq_yields`, `keyProof_sound`, `keyProof_complete` | the check `read` runs, `Proof.confirms` (bind the fact as a result and look for a solution), is `Proof.yields` on every proof whose descendants are well formed; on a rule descendant's key specification it holds exactly when a solution from the assignment binds an unknown to the key |
 | RR-1 | `read_badRequest`, `Proof.bound_iff` | an authenticated read is 400 exactly when the proof is not `Proof.Bound`: a fact for every given, every descendant well formed, and the specification connected, which `Proof.bound` decides |
 | RW-6 | `write_tooLarge` | an authorized upload to a content-bearing fact that breaks the constraints is 413, and stores nothing, whether or not its bytes match the content hash |
 | | `Replicator.save_fresh`, `Replicator.run_closed` | a save stores the whole batch, and only if it is fresh, or nothing; after any history the store holds every predecessor of each fact it holds |
@@ -2087,6 +2089,10 @@ content hash.
 
 ### Content is read through rules that cover every feed (jinaga-spec#82)
 
+Superseded by jinaga-spec#88 (next section), on 2026-12-04: content is no
+longer decided by feeds, and skeletons are replaced by canonical forms. This
+section records the rule as it stood.
+
 Production admitted, for an authenticated stranger, `(d: Document) { x:
 Document [x = d] } => x` with `d` bound to a document, and two more proofs
 like it (jinaga/jinaga-server#280). The spec allowed it too: with no clauses
@@ -2314,6 +2320,103 @@ Renamed: `alias-not-a-leaf` to `alias-without-feeds`,
 `documents-of-a-group`, and `earlier-unknown-of-a-feed` to
 `key-at-an-earlier-unknown`, now admitted. Each read carries `includes` in
 place of `delivers`, and each rule is `{share, user}`.
+
+### Content is decided by the rules' own specifications (jinaga-spec#88)
+
+**Why the feed rule fell.** A feed flattens conditions into matches, so a
+proof can be covered by a rule's feeds without being the rule's
+specification. Under a rule sharing a group's documents with no Ban, the
+proof `(g) { d [d->group = g] b: Ban [b->doc = d] } => d` read the banned
+document; under a rule sharing documents that have a comment, the proof of
+their comments read the comments (`ban-as-a-match`, `comment-as-a-match`).
+Both broke T4 on 0d0d923, and the randomized check's mutant "decide by feeds"
+is the rule as it stood.
+
+**The rule.** `Policy.admits` (`Content.lean`): some rule `R`, some
+descendant `d` of the proof's specification and `d'` of `R.share` with
+`d.correspondences d'` nonempty (`Canonical.lean`), such that under the
+assignment `a` a correspondence fixes, `R.names g u a`, and `d'.keyProof a`
+is bound and `Proof.confirms` the key. `keySpec` runs `d'`'s matches with the
+givens they use, projecting every unknown, so the decision reads neither the
+proof's projection nor the rule's (T5).
+
+**Canonical forms** (`Canonical.lean`, `Proofs/Canonical.lean`) replace
+skeletons for feeds and content alike:
+
+1. Merge the facts a level's equalities join, as union-find, unless the class
+   holds two outer labels or two types. Inside a negative condition, an
+   equality between two outer facts is kept as an edge: merging there would
+   erase the condition.
+2. Record the level's facts, the outer facts an unknown was merged into (the
+   tuple's givens), its edges, and its conditions' forms.
+3. Compare forms up to a bijection of labels, so match order, condition order
+   and an alias merged by hand do not matter.
+
+`correspondences_sound` proves equivalent forms have the same solutions under
+the correspondence; `correspondences_refl` that a canonical specification
+corresponds to itself.
+
+**What is proved.** T1 `feed_relevant`, T2 `load_served` and `serve_served`,
+T3 `reads_relevant`, T4 `read_returned` (with `cached_read_returned` through
+the cache), T5 `admits_erase`, `admits_rules_erase`, `reactive_erase`,
+`distributes_erase`, `feed_erase` and `read_erase`, T6 in part
+(`read_objects_returned`, `cached_read_events`, with `held_noninterference`,
+`denied_final` and `readFacts_final`), and T7 `feed_own`, `content_own` and
+`content_equivalent`.
+
+**What is not.** T6 as stated: that every decision depends on the store only
+through which rules name the reader and Relevant(u, G). A user query reads
+facts outside Relevant(u, G), which T6 allows as "which rules name `u`", but
+separating that from the rest needs a proof that a rule's key specification,
+under a naming assignment, reads only its feeds' facts (`feeds_cover` for the
+key specification). Intersected feeds are not modelled. T4 quantifies over
+every assignment of a rule's givens, so it does not fix which assignments the
+check tries; the vectors do (`ContentMutants.lean`, the `vectors:` mutants).
+
+**Rejected along the way.**
+
+- *Admitting the key at a non-input label of the proof* (#82's inclusion
+  test): it admits a given the rule never matches, and refuses
+  `alias-after-a-path` in one order of its conditions. The test is whether
+  the rule's solution binds the key to an unknown.
+- *Taking only the first correspondence*: a symmetric rule then admits only
+  one of the assignments its symmetry relates (`symmetric-givens`).
+- *Checking the key against the proof's projection*: breaks T5; caught by
+  `admits_erase` on every history (`deleted-behind-the-projection`).
+
+**The randomized check.** `check-content` checks T4 against an oracle that
+enumerates every assignment of a rule's givens to the proof's given facts
+(`returned`), T5 on every read, and states every statement against the rules'
+own decision. Before this change it compared each mutant with the mutant's own
+correspondences, so a mutant that changed them could never break SEC-1,
+`read_admitted` or the fact read's statements (fixed in part 1 of the stack).
+Its generator now bounds a feed to six facts: same-type bijections cost `n!`,
+and an eight-fact feed took minutes and gigabytes. A thousand histories take
+about eight minutes per seed, as before.
+
+**Divergences.** Confirmed with the conformance probe (`canonical`, `read`
+and `sql` checks) on the vectors named, at jinaga.js 6.18.0 (`0346f5b`):
+
+| | vector | jinaga.js and jinaga-server | the spec |
+|---|---|---|---|
+| jinaga/jinaga.js#362 | `reordered-matches` | the two orders' feeds have different skeletons; the `read` check still admits Alice, so the numbering does not show on this read | equivalent, admitted |
+| jinaga/jinaga.js#477 | `swapped-givens` | admits Mallory through the swapped assignment | refused |
+| jinaga/jinaga.js#478 | `merged-under-the-alias-rule`, `alias-under-the-merged-rule` | skeletons differ: `/read` answers 403 to Alice | equivalent, 200 |
+| tuple ignored | `alias-beside-members` | skeletons equal: `/read` answers 200, with the document in the tuple beside the member | the tuples differ, 403 |
+| intersected feeds | none | jinaga-server serves an intersected feed to its owner without a check (jinaga-spec#88, traced, not run) | not modelled |
+| jinaga-server SQL | `alias-beside-members` | `sqlFromFeed` on jinaga.js's feed selects `f1.hash`, the document, beside the member (`hash1`, `hash3`), so the feed hands the reader the document's hash; built only, no database | refused |
+| jinaga/jinaga-server#280, #311 | the content cases | state the content rule for production against feeds and `isInput` | to restate against Returned |
+
+None of these is filed; drafts wait for the maintainer.
+
+**The port.** `ports/typescript/canonical.ts` ports `Canonical.lean` line for
+line and replaces `skeleton.ts` and `jinaga-skeleton.ts`, which are removed;
+the sections above that name them describe the port as it stood. The content
+store decides by `contentMatches` and `returns`, the fact read by
+`assignments` and `covers`, and the fact read runner's two jinaga.js mutants
+(every assignment by type, an alias dropped) are now transforms of the
+canonical comparison. The port passes all 71 content vectors and 23 fact read
+vectors, and catches all eight fact read mutants.
 
 ### Revocation and the proof cache: SEC-7 and NF-2
 

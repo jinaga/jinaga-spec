@@ -421,54 +421,51 @@ hash function:
   them with, on any store;
 - the distribution rules are `rules`, each a share specification `share`
   (with `shareText`) and a user query `user` (with `userText`), or `null`
-  for a rule that shares with everyone (`Rule`). The feeds of a read are
-  `buildFeeds` of its specification, renamed first (`withDistinctLabels`),
-  each run with the facts the read's givens bind to the givens it uses
-  (`Proof.feeds`). A rule covers a feed for a user when some feed of its
-  share specification, renamed first, has the feed's skeleton
-  (`skeletonsEqual` of jinaga.js's `skeletonOfSpecification`, equality only,
-  with one fix: a path condition `e = d` on an unknown already walked is an
-  identity edge with no role, which jinaga.js drops, jinaga/jinaga.js#478),
-  and, with each of that feed's givens given the fact of the feed's given at
-  the same skeleton fact (`assignmentOf`; jinaga.js tries every assignment of
-  the same types, jinaga/jinaga.js#477), the rule has no user query, or its
-  user query, run with the facts assigned to the share specification's
-  givens (matched by name),
-  is bound and has a result naming the user (`Rule.covers`). A user may read
-  when the specification has a feed and every feed is covered for them by
-  some rule, not necessarily the same one (`Policy.distributes`); a
-  specification with no feeds is refused. In the named cases a Group feed's
-  rule is membership in the group, a Document feed's membership in the
-  document's group, each revoked by a `Removal` of the membership and given
-  back by a `Restore` of the removal, a Member feed's the membership's own
-  user, and a user's own documents, hidden by a `Ban` and given back by an
-  `Unban` (`ban-and-unban`), the user themselves.
+  for a rule that shares with everyone (`Rule`). A rule returns the key to a
+  user (`Rule.returns`, jinaga-spec#88) when some descendant of the read's
+  specification (itself, or a child specification with its parent's
+  matches) has the canonical form (`Canonical.lean`) of some descendant of
+  the rule's share specification: the same facts, path conditions,
+  conditions (nested ones included) and facts in the tuple, whatever the
+  labels are called, in whatever order the matches and conditions are
+  written, and whether an alias is merged by hand. That correspondence fixes
+  which of the read's given facts each of the rule's givens takes, by name;
+  under it, the rule has no user query, or its user query is bound and has a
+  result naming the user (`Rule.names`); and the rule descendant's own
+  matches, run with the givens they use and projecting every unknown
+  (`Specification.keyProof`), have a solution that binds one of its unknowns
+  to the key. A user may read when some rule returns the key
+  (`Policy.admits`). In the named cases a Group's rule is membership in the
+  group, a Document's membership in the document's group, each revoked by a
+  `Removal` of the membership and given back by a `Restore` of the removal, a
+  Member's the membership's own user, and a user's own documents, hidden by a
+  `Ban` and given back by an `Unban` (`ban-and-unban`), the user themselves.
 
-The content key must be included (jinaga-spec#82): some result binds it to a
-projected label whose skeleton fact is not an input, so neither a given nor
-an alias (`x = d`, its first path condition) of one. A read of such a fact
-is 403 even for a reader the rules cover (`content-fact-as-given`,
-`alias-of-a-given`, `given-and-unknown-projected`). A later `x = d`, on an
-unknown the walk already knows, adds no fact to the skeleton, only an
-identity edge (which jinaga.js drops, jinaga/jinaga.js#478), so that label
-is not an input (`alias-after-a-path`). An earlier unknown of a feed is not an input,
-so its fact is included (`key-at-an-earlier-unknown`), as is a label
-projected only as a field (`key-through-a-field`), and a predecessor
-walk to a fact that is not an input; a specification with no feeds is
-refused whatever it projects (`alias-without-feeds`,
-`predecessor-without-feeds`). `feeds-covered-by-different-rules`,
-`sub-feed-not-covered`, `filter-differs-from-rule`, `shared-with-everyone`,
-`rules-asked-of-every-feed`, `commented-documents` (a positive existential
-condition joins its feed) and `comment-names-another-groups-document` (a
-feed whose skeleton no rule shares, though its result names the fact) pin the
-consistency half, with `swapped-givens` (the rule feed's givens take the
-facts at the same skeleton facts, not any assignment of the same types,
-jinaga/jinaga.js#477), `given-named-twice` (a rule given that would take
-two facts, where a given is named twice, refuses the assignment) with its
-positive control `comments-in-the-shared-group`, `dropped-identity` (a feed without the rule's `e = d`
-is not the rule's feed, jinaga/jinaga.js#478) and `archived-documents` (the
-rule's own specification, admitted). `type-mismatch` and `label-before-walk` are bound proofs
-whose skeletons jinaga.js refuses to build; they are refused with 403.
+The key must be one the rule's solution binds to an unknown: not an ancestor
+of such a fact (`banned-prior`), not a given the rule does not match
+(`content-fact-as-given`, `alias-of-a-given`, `given-and-unknown-projected`),
+and not a fact bound only inside a condition (`ban-as-a-match` and
+`comment-as-a-match`, the two rows of jinaga-spec#88's table, both admitted
+by a decision by feeds, and `commented-documents`). A rule that matches a
+given admits it (`alias-after-a-path` and `alias-before-a-path`, under their
+own rule, for a reader with the document's group). The read's projection
+plays no part (`key-through-a-field`, `projection-of-the-group`,
+`deleted-behind-the-projection`), nor do feeds: a specification no rule
+matches is refused whatever it projects (`alias-without-feeds`,
+`predecessor-without-feeds`). `ban-and-unban`, `banned-document` and
+`nested-condition-differs` pin conditions, nested ones included;
+`conditions-in-either-order` and `alias-before-a-path` pin order;
+`feeds-covered-by-different-rules`, `sub-feed-not-covered`,
+`filter-differs-from-rule`, `shared-with-everyone`,
+`rules-asked-of-every-feed`, `names-and-key-from-one-rule` and
+`comment-names-another-groups-document` pin the match; `swapped-givens` (the
+rule's givens take the facts its correspondence fixes, not any assignment of
+the same types, jinaga/jinaga.js#477), `symmetric-givens` (a symmetric rule,
+both assignments), `givens-equated` and `given-named-twice` (two givens stay
+two facts), with its positive control `comments-in-the-shared-group`,
+`dropped-identity` (without the rule's `e = d`, jinaga/jinaga.js#478) and
+`archived-documents` pin the givens. `type-mismatch` and `label-before-walk`
+are bound proofs no rule matches; they are refused with 403.
 
 A save is a batch: `save` holds its facts, `fresh` says whether the batch
 is fresh on the store before it (`isFresh`: no stored fact has the id of one of
@@ -488,15 +485,8 @@ caches read decisions (NF-2, `ContentCache.lean`) must give the same ones
 (`cached_read`). The cases that revoke, restore, deliver a given, or deliver
 facts together in one batch catch the cache's mutants.
 
-Each read carries `includes`: whether some result of the specification,
-with the read's givens, binds the key to a projected label whose skeleton
-fact is not an input, on the store at that step (`Proof.includes`). The
-store computes it with the check `read` runs, `Proof.confirmsIncludes`, which
-binds the key to each such label and looks for a solution; a harness can
-check its engine against the field, for every proof the store does not
-refuse with 400 (`given-not-held` catches a check that skips the givens being
-held only through this field). Some cases' specifications are ill formed or
-declare a reserved label, and their reads expect 400 (RR-1).
+Some cases' specifications are ill formed or declare a reserved label, and
+their reads expect 400 (RR-1).
 
 ```jsonc
 {
@@ -513,7 +503,7 @@ declare a reserved label, and their reads expect 400 (RR-1).
     { "save": [ { "id": 1, "type": "Group", "predecessors": [] } ], "fresh": true, "closed": true },
     { "write": { "user": 100, "key": 10, "bytes": "plan" },          // user null: no valid token
       "expected": { "status": 201, "code": "stored" } },
-    { "read": { "user": 101, "key": 11, "givens": [2] }, "includes": true,
+    { "read": { "user": 101, "key": 11, "givens": [2] },
       "expected": { "status": 404, "code": "not_uploaded" } }      // "ok" responses carry "bytes"
   ],
   "expected": { "objects": [ { "key": 10, "bytes": "plan" } ] }  // in the order they were stored
@@ -525,8 +515,8 @@ The `hold-*` cases add the reactive hold (RR-6, `ContentHold.lean`). A
 `tick` step is a unit of time passing. A hold step, a tick, and a save that
 wakes a held read carry `answers`: the answers given at that step, each to the
 hold step whose index is `hold`, in order. A hold the rules do not decide yet
-(`Policy.reactive`: not admitted, but the specification has a feed and every
-feed has the skeleton of some rule's feed) is held, and its step's `answers` is empty; any other is
+(`Policy.reactive`: some rule's share specification matches the read, but no
+way it does names the reader now) is held, and its step's `answers` is empty; any other is
 answered at once, as a read is. A held read is answered by the save that
 admits it (with the object stored then, or `not_uploaded`), by the save after
 which it is no longer Reactive (`forbidden`), or 409 `undecided` at the `n`-th
@@ -535,7 +525,7 @@ answered 409 at once. A save that answers nothing carries no `answers`. The
 uncached store, which does not hold, skips these cases.
 
 ```jsonc
-    { "hold": { "user": 102, "key": 10, "givens": [1], "ticks": 2 }, "includes": true, "answers": [] },
+    { "hold": { "user": 102, "key": 10, "givens": [1], "ticks": 2 }, "answers": [] },
     { "save": [ ... ], "fresh": true, "closed": true,
       "answers": [ { "hold": 3, "status": 200, "code": "ok", "bytes": "plan" } ] },
     { "tick": true, "answers": [ { "hold": 3, "status": 409, "code": "undecided" } ] }
@@ -609,12 +599,16 @@ and `lake exe vectors` refuses a set of cases that leaves one uncaught.
 }
 ```
 
-`rules` are the content vectors' (`content/`, above), and a read is admitted
-by them exactly as a content read is (`Policy.distributes`): at least one
-feed, and every feed covered by some rule, skeletons compared by equality.
-It is also refused (403) unless every label the projection names, at every
-depth, as a fact, a field or a hash, has a skeleton fact that is not an input,
-or is reached by a path condition `m->roles = l` from a projected label `m` of
+`rules` are the content vectors' (`content/`, above). A fact read is decided
+per feed (`Policy.distributes`): the feeds of a read are `buildFeeds` of its
+specification, renamed first (`withDistinctLabels`), each run with the facts
+the read's givens bind to the givens it uses (`Proof.feeds`); the read needs
+at least one feed, and every feed must have the canonical form of some feed of
+some rule's share specification, tuple included, under whose correspondence
+the rule names the reader; different feeds may use different rules. It is
+also refused (403) unless every label the projection names, at every depth,
+as a fact, a field or a hash, is not an input (`Specification.isInput`: a
+given, or an unknown its matches equate with one), or is reached by a path condition `m->roles = l` from a projected label `m` of
 the same descendant that is not one (`Specification.projectsOutputs`). 401 is
 no user, 400 a proof that is not bound. An admitted read returns
 `readsOf`: one entry per result, `row` the fact ids of the projection's labels
@@ -631,7 +625,13 @@ Eve refused; `the-document`, `alias-without-feeds` and
 project an input that no output reaches; `sub-feed-not-covered` has a feed
 only a larger rule feed contains; `feeds-covered-by-different-rules` is
 admitted through two rules; `fields-and-hashes-admitted` is admitted with a
-row whose field and hashes hold the facts they are read from.
+row whose field and hashes hold the facts they are read from. The feed cases
+of jinaga-spec#88: `merged-under-the-alias-rule` and
+`alias-under-the-merged-rule` (an `e = d` after a path and its hand-merged
+form, each under the other's rule, admitted), `reordered-matches` (admitted
+under the rule with its matches in the other order) and
+`alias-beside-members` (a feed whose tuple holds the document the rule's does
+not, refused, though the projection names only the member).
 
 `ports/typescript/run-fact-read-vectors.ts` (`npm run fact-read`) runs them;
 the conformance skill's probe (`read`) answers them as jinaga-server#321 does.

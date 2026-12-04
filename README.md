@@ -65,8 +65,9 @@ and the libraries now port from it:
 | `JinagaSpec/Connected.lean` | `isConnectedDeep`: the check that no feed is a product of two chains, which `buildFeeds` needs (`isConnectedDeep_iff`). |
 | `JinagaSpec/Maintain.lean` | A stream that re-checks candidates after each batch. |
 | `JinagaSpec/GivenConditions.lean` | Conditions on a given, and their reduction to a match. |
+| `JinagaSpec/Canonical.lean`, `Content.lean`, `FactRead.lean`, `Serve.lean` | Distribution (jinaga-spec#88): canonical forms of a specification, the content store and its read decided by the rules' own specifications, the fact read decided per feed, and the feed endpoint and `/load`. |
 | `JinagaSpec/Inverse.lean` | A port of `jinaga.js`'s earlier `invertSpecification`, kept to measure what the proven algorithm replaced. |
-| `JinagaSpec/Proofs/` | The proofs. `Hoist.lean` and `Store.lean` for the split, `Stream.lean`, `Exact.lean` and `GivenConditions.lean` for the inverse algorithm, `Cover.lean`, `Defer.lean`, `Children.lean` and `Contested.lean` for feeds. |
+| `JinagaSpec/Proofs/` | The proofs. `Hoist.lean` and `Store.lean` for the split, `Stream.lean`, `Exact.lean` and `GivenConditions.lean` for the inverse algorithm, `Cover.lean`, `Defer.lean`, `Children.lean` and `Contested.lean` for feeds; `Canonical.lean`, `Serve.lean` (T1, T2, T3, T7), `Content.lean` (T4), `Projections.lean` (T5) and `Noninterference.lean` (T6, in part) for distribution. |
 | `JinagaSpec/Cascade/` | A model of `@jinaga/cascade-core`'s incremental pipeline: finite maps and JSON values (`CMap.lean`, `Json.lean`), the output tree and the protocol its events keep (`Tree.lean`), steps and their composition (`Step.lean`), the steps themselves (`Steps.lean`), the input (`Input.lean`), the output session (`Session.lean`), what each step declares can change (`Sig.lean`), the steps' caches (`Cache.lean`), `flatten` (`Flatten.lean`), the steps over ordered siblings (`Ordered.lean`), named sources and joins (`Sources.lean`), `enrich` (`Enrich.lean`), and a step below the root (`Within.lean`). |
 | `JinagaSpec/Proofs/Cascade/` | The proofs that those steps are correct, that correct steps compose, and that a pipeline's output does not depend on the order its rows arrive. |
 | `JinagaSpec/Cases.lean`, `InverseCases.lean`, `Vectors.lean` | Named cases, and the program that writes the vectors from the definitions. |
@@ -470,8 +471,9 @@ harder to hide, but they are not a proof about the TypeScript.
    collections.
 4. Feeds: child specifications in projections. `jinaga.js` takes the corrections in
    `ports/typescript/feed-builder.ts`, and jinaga-server serializes saves so that
-   ids increase in commit order (jinaga/jinaga-server#203). Then skeleton
-   canonicity and distribution soundness.
+   ids increase in commit order (jinaga/jinaga-server#203). Distribution by
+   canonical form (jinaga-spec#88) proves T1 to T5 and T7; T6 holds in part
+   (`docs/status.md`, "Open work").
 
 ## License
 
