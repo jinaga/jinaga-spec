@@ -17,78 +17,139 @@ deriving instance BEq for Condition, Match
 deriving instance BEq for Projection, Component
 deriving instance BEq for Specification
 
+/-- The correspondences of one feed to one rule feed. -/
+abbrev Corrs := List (List (Name × Name))
+
 /-- What `Policy.distributes` computes from the specifications alone, once:
-each rule's feeds with their skeletons, the feeds and skeletons of the proofs'
-specifications, and whether each rule's user query is bound. `check-content`
-asks for the decision on every read of every mutant, and recomputing these
-dominated its time. With `specs` and `bounds` empty, nothing is memoized:
-`Prepared.distributes` and `Prepared.reactive` are `Policy.distributes` and
-`Policy.reactive`, which `check-content` confirms on every read. -/
+each rule's feeds, the feeds of the proofs' specifications with their
+correspondences to each rule's feeds, and whether each rule's user query is
+bound. `check-content` asks for the decision on every read of every mutant,
+and recomputing these dominated its time. With `specs` and `bounds` empty,
+nothing is memoized: `Prepared.distributes` and `Prepared.reactive` are
+`Policy.distributes` and `Policy.reactive`, which `check-content` confirms on
+every read. -/
 structure Prepared where
   policy : Policy
-  rules : List (Rule × List (Specification × Skeleton))
-  specs : List (Specification × List (Specification × Skeleton)) := []
+  rules : List (Rule × List Specification)
+  /-- The correspondences of a feed to a rule feed: `Specification.correspondences`,
+  or a mutant's. -/
+  corr : Specification → Specification → Corrs := Specification.correspondences
+  /-- Each feed of each specification, with `corr` to each rule's feeds, rule by rule. -/
+  specs : List (Specification × List (Specification × List (List Corrs))) := []
   bounds : List (Specification × Bool) := []
 
-def withSkeletons (fs : List Specification) : List (Specification × Skeleton) := fs.map fun f => (f, skeletonOf f)
+/-- `corr` of the feed `f` to each rule's feeds, rule by rule. -/
+def Prepared.corrsOf (k : Prepared) (f : Specification) : List (List Corrs) :=
+  k.rules.map fun (_, rfs) => rfs.map (k.corr f)
+
+/-- `k` with the correspondences `c`, memoized for the same specifications. -/
+def Prepared.withCorr (k : Prepared) (c : Specification → Specification → Corrs) : Prepared :=
+  let k := { k with corr := c }
+  { k with specs := k.specs.map fun (s, fs) => (s, fs.map fun (f, _) => (f, k.corrsOf f)) }
 
 /-- `P` prepared, with the feeds of `specs` and the user queries' `Proof.bound`. -/
 def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := false) : Prepared :=
-  { policy := P, rules := P.rules.map fun R => (R, withSkeletons R.share.feeds),
-    specs := specs.map fun s => (s, withSkeletons s.feeds),
-    bounds := if memo then (P.rules.filterMap (·.user)).map fun q => (q, isWellFormedDeep q && isConnectedDeep q) else [] }
+  let bounds := if memo then (P.rules.filterMap (·.user)).map fun q => (q, isWellFormedDeep q && isConnectedDeep q) else []
+  let k : Prepared := { policy := P, rules := P.rules.map fun R => (R, R.share.feeds), bounds }
+  { k with specs := specs.map fun s => (s, s.feeds.map fun f => (f, k.corrsOf f)) }
 
-def Prepared.feeds (k : Prepared) (p : Proof) : List (Proof × Skeleton) :=
-  ((k.specs.find? (·.1 == p.spec)).map (·.2) |>.getD (withSkeletons p.spec.feeds)).map fun (f, t) => (p.feedProof f, t)
+/-- The feeds of `p`, each with its correspondences to each rule's feeds. -/
+def Prepared.feeds (k : Prepared) (p : Proof) : List (Proof × List (List Corrs)) :=
+  let fs := match k.specs.find? (·.1 == p.spec) with
+    | some (_, fs) => fs
+    | none => p.spec.feeds.map fun f => (f, k.corrsOf f)
+  fs.map fun (f, cs) => (p.feedProof f, cs)
 
 def Prepared.bound (k : Prepared) (q : Proof) : Bool :=
   match k.bounds.find? (·.1 == q.spec) with
   | some (_, b) => q.givens.length == q.spec.given.length && b
   | none => q.bound
 
-/-- jinaga.js's `permutationsOf` (jinaga/jinaga.js#477): every way to assign
-each input of the rule's skeleton a distinct input of the target's whose fact
-has the same type, each as the rule input's given position and the fact
-`start` binds to the target input's given position. The mutant that tries
-them all, where `assignmentOf` tries the one equal skeletons fix. -/
-def permutationsOf (start : List FactId) (rule target : Skeleton) : List (List (Nat × FactId)) :=
-  go rule.inputs target.inputs
-where
-  typeOf (s : Skeleton) (i : Nat) : Option Name := (s.facts.find? (·.index == i)).map (·.type)
-  go : List SkeletonInput → List SkeletonInput → List (List (Nat × FactId))
-    | [], _ => [[]]
-    | r :: rs, ts => ts.zipIdx.flatMap fun (t, j) =>
-      match start[t.inputIndex]? with
-      | some x => if typeOf target t.factIndex == typeOf rule r.factIndex then
-          (go rs (ts.eraseIdx j)).map ((r.inputIndex, x) :: ·) else []
-      | none => []
+/-! ## Mutants of the canonical comparison
 
-instance : Inhabited NotExistsSkeleton := ⟨.mk [] []⟩
+One comparison of canonical forms, parameterized over what it compares
+(`Compare`), and transforms of the specifications compared. With no field
+changed and no transform, `correspondencesWith` is
+`Specification.correspondences`, which `check-content` confirms through
+`Policy.distributes` on every read. -/
 
-/-- A not-exists condition's edges, at every depth. -/
-partial def JinagaSpec.NotExistsSkeleton.allEdges : NotExistsSkeleton → List SkeletonEdge
-  | .mk es ns => es ++ ns.flatMap allEdges
+def sublists {α : Type} : List α → List (List α)
+  | [] => [[]]
+  | x :: xs => (sublists xs).flatMap fun ys => [x :: ys, ys]
 
-/-- A not-exists condition with `f` applied to its edges, at every depth. -/
-partial def JinagaSpec.NotExistsSkeleton.mapEdges (f : SkeletonEdge → Option SkeletonEdge) : NotExistsSkeleton → NotExistsSkeleton
-  | .mk es ns => .mk (es.filterMap f) (ns.map (mapEdges f))
+/-- What a mutant of `Form.equiv` compares. -/
+structure Compare where
+  /-- The facts of the tuple merged into outer labels (`Form.typed`). -/
+  typed : Bool := true
+  /-- The conditions. -/
+  conds : Bool := true
+  /-- The conditions inside conditions. -/
+  nested : Bool := true
+  /-- Pair the conditions in the order written, not by a bijection. -/
+  ordered : Bool := false
+  /-- Ask only that the feed's form be within the rule feed's. -/
+  within : Bool := false
 
-/-- jinaga.js's skeleton (jinaga/jinaga.js#478), from the spec's: no identity
-edges, and every edge numbered as if they had never been added. -/
-def JinagaSpec.Skeleton.withoutIdentities (s : Skeleton) : Skeleton :=
-  let ids := ((s.edges ++ s.notExists.flatMap (·.allEdges)).filter (·.role.isNone)).map (·.index)
-  let f (e : SkeletonEdge) : Option SkeletonEdge :=
-    if e.role.isNone then none else some { e with index := e.index - (ids.filter (· < e.index)).length }
-  { s with edges := s.edges.filterMap f, notExists := s.notExists.map (·.mapEdges f) }
+partial def Compare.equiv (c : Compare) (π : List (Name × Name)) (F F' : Form) : Bool :=
+  let same {α β : Type} (r : α → β → Bool) (xs : List α) (ys : List β) : Bool :=
+    if c.within then xs.all fun x => ys.any (r x) else sameUnder r xs ys
+  let inner : Compare := { c with conds := c.nested }
+  let cond (x y : Form) : Bool := (bijections x.nodes y.nodes).any fun lam => fresh lam π && inner.equiv (lam ++ π) x y
+  F.flag == F'.flag && same (labelRelated π) F.nodes F'.nodes && (!c.typed || same (labelRelated π) F.typed F'.typed) &&
+    same (edgeRelated π) F.edges F'.edges &&
+    (!c.conds || if c.ordered then F.conds.length == F'.conds.length && (F.conds.zip F'.conds).all fun (x, y) => cond x y
+      else same cond F.conds F'.conds)
+
+/-- `Specification.correspondences`, comparing with `c` after `pre`. -/
+def Compare.correspondences (c : Compare) (pre : Specification → Specification) (s t : Specification) :
+    List (List (Name × Name)) :=
+  let s := pre s
+  let t := pre t
+  -- Within a rule feed, the feed's facts are some of the rule feed's.
+  let targets := if c.within then sublists t.form.nodes else [t.form.nodes]
+  let F := s.form
+  let F' := t.form
+  if s.canonical && t.canonical then
+    (bijections s.usedGiven t.usedGiven).filter fun γ => targets.any fun ns =>
+      (bijections F.nodes ns).any fun lam => fresh lam γ && c.equiv (lam ++ γ) F F'
+  else []
+
+/-- jinaga.js's alias (jinaga/jinaga.js#478): a path condition with no roles
+that is not its match's first adds no fact, so it is dropped. -/
+partial def dropAliases : List Match → List Match :=
+  List.map fun
+    | .mk u (c :: cs) => .mk u (c :: (cs.filter fun
+        | .path pc => !(pc.rolesLeft.isEmpty && pc.rolesRight.isEmpty)
+        | .existential .. => true).map fun
+          | .existential e ms => .existential e (dropAliases ms)
+          | c => c)
+    | m => m
+
+/-- Merge labels from outside a level that its matches equate: each becomes
+the first outer label of its class, so a pair of givens `x = a, x = b`
+binds only `a`, and `x = d, x = e` inside a negative condition becomes a
+condition on `d` alone. -/
+partial def mergeOuter (outer : List Name) (ms : List Match) : List Match :=
+  let eqs := equalities ms
+  let ren (z : Name) : Name :=
+    if outer.contains z then (outer.find? fun o => (closure eqs z).contains o).getD z else z
+  let inner := outer ++ ms.map (·.unknown.name)
+  ms.map fun
+    | .mk u cs => .mk u (cs.map fun
+      | .path pc => .path { pc with labelRight := ren pc.labelRight }
+      | .existential e ms' => .existential e (mergeOuter inner ms'))
+
+def JinagaSpec.Specification.mapMatches (f : Specification → List Match → List Match) (s : Specification) : Specification :=
+  { s with matchList := f s s.matchList }
 
 /-- What a mutant of `Policy.distributes` changes. With no field changed,
 `Distribution.distributes` is `Policy.distributes`, which `check-content`
 confirms on every read. -/
 structure Distribution where
-  /-- How a rule feed's skeleton is compared with a feed's. -/
-  eq : Skeleton → Skeleton → Bool := skeletonsEqual
-  /-- The assignments of a feed's given facts to a rule feed's givens tried. -/
-  assign : List FactId → Skeleton → Skeleton → List (List (Nat × FactId)) := fun s r t => (assignmentOf s r t).toList
+  /-- The correspondences of a feed to a rule feed tried; `none` is
+  `Specification.correspondences`. Applied once per history
+  (`Distribution.prepare`), not on each read. -/
+  corr : Option (Specification → Specification → List (List (Name × Name))) := none
   /-- The rule's user query must name the reader. -/
   users : Bool := true
   /-- One rule must cover every feed. -/
@@ -98,33 +159,38 @@ structure Distribution where
   /-- Every feed is asked about, not only the first. -/
   everyFeed : Bool := true
 
-/-- `Rule.matchesOf`, from the rule's prepared feeds and the feed's skeleton `t`. -/
-def Distribution.matches (m : Distribution) (rfs : List (Specification × Skeleton)) (f : Proof) (t : Skeleton) :
-    List (Specification × List (Nat × FactId)) :=
-  rfs.flatMap fun (f', s') => if m.eq s' t then (m.assign f.givens s' t).map (f', ·) else []
+/-- `Rule.assignments`, from the feed's correspondences to the rule's feeds. -/
+def assignmentsOf (cs : List Corrs) (f : Proof) : List Env :=
+  cs.flatMap fun c => c.map fun γ => assignment γ (f.spec.bindGivens f.givens)
 
 /-- `Policy.userProofs`. -/
 def Prepared.userProofs (k : Prepared) (p : Proof) : List Proof :=
-  (k.feeds p).flatMap fun (f, t) => k.rules.flatMap fun (R, rfs) =>
-    (({} : Distribution).matches rfs f t).filterMap fun (f', a) => R.userProof f' a
+  (k.feeds p).flatMap fun (f, css) => (k.rules.zip css).flatMap fun ((R, _), cs) =>
+    (assignmentsOf cs f).filterMap R.userProof
 
 /-- `Policy.wakes`. -/
 def Prepared.wakes (k : Prepared) (g : Graph) (B : List Fact) (h : Held) : Bool :=
   h.user.any fun u => h.proof.mayChange g B h.key || (k.userProofs h.proof).any (·.mayChange g B u)
 
-/-- `Rule.covers`, with the comparison and the user query `m` makes. -/
-def Distribution.covers (m : Distribution) (k : Prepared) (R : Rule × List (Specification × Skeleton)) (u : User)
-    (f : Proof × Skeleton) (g : Graph) : Bool :=
-  (m.matches R.2 f.1 f.2).any fun (f', a) =>
-    !m.users || R.1.user.isNone || (R.1.userProof f' a).any fun q => k.bound q && q.confirms g u
+/-- `Rule.covers`, with the user query `m` makes. -/
+def Distribution.covers (m : Distribution) (k : Prepared) (R : Rule) (cs : List Corrs) (u : User)
+    (f : Proof) (g : Graph) : Bool :=
+  (assignmentsOf cs f).any fun a =>
+    !m.users || R.user.isNone || (R.userProof a).any fun q => k.bound q && q.confirms g u
+
+/-- `k` with `m`'s correspondences. -/
+def Distribution.prepare (m : Distribution) (k : Prepared) : Prepared :=
+  match m.corr with
+  | some c => k.withCorr c
+  | none => k
 
 def Distribution.distributes (m : Distribution) (k : Prepared) (g : Graph) (u : User) (p : Proof) : Bool :=
   match k.feeds p with
   | [] => m.vacuous
   | fs@(f :: _) =>
     let fs := if m.everyFeed then fs else [f]
-    if m.oneRule then k.rules.any fun R => fs.all (m.covers k R u · g)
-    else fs.all fun f => k.rules.any (m.covers k · u f g)
+    if m.oneRule then k.rules.zipIdx.any fun ((R, _), i) => fs.all fun (f, css) => m.covers k R (css.getD i []) u f g
+    else fs.all fun (f, css) => (k.rules.zip css).any fun ((R, _), cs) => m.covers k R cs u f g
 
 /-- `Policy.distributes`. -/
 def Prepared.distributes (k : Prepared) (u : User) (p : Proof) (g : Graph) : Bool :=
@@ -134,10 +200,14 @@ def Prepared.distributes (k : Prepared) (u : User) (p : Proof) (g : Graph) : Boo
 def Prepared.admits (k : Prepared) (g : Graph) (u : User) (key : FactId) (p : Proof) : Bool :=
   k.distributes u p g && p.includes g key
 
+/-- `Policy.shares`. -/
+def Prepared.shares (k : Prepared) (p : Proof) : Bool :=
+  let fs := k.feeds p
+  !fs.isEmpty && fs.all fun (_, css) => css.any (·.any (!·.isEmpty))
+
 /-- `Policy.reactive`. -/
 def Prepared.reactive (k : Prepared) (u : User) (p : Proof) (g : Graph) : Bool :=
-  let fs := k.feeds p
-  !k.distributes u p g && !fs.isEmpty && fs.all fun (_, t) => k.rules.any fun (_, rfs) => rfs.any (skeletonsEqual ·.2 t)
+  !k.distributes u p g && k.shares p
 
 /-- What a mutant changes. With no field changed, `readWith`, `writeWith` and
 `stepWith` are `Replicator.read`, `Replicator.write` and `Replicator.step`, which `check-content` confirms on
@@ -149,6 +219,8 @@ structure Mutant where
   lookup : Policy → Replicator → FactId → Option Bytes := fun _ r k => r.objects.lookup k
   /-- Whether the distribution rules let a reader run the proof (RR-3). -/
   distributes : Prepared → Graph → User → Proof → Bool := fun k g u p => k.distributes u p g
+  /-- What the decision computes once per history (`Distribution.prepare`). -/
+  prepare : Prepared → Prepared := id
   /-- The replicator's check that the proof includes the key (RR-4). -/
   confirm : Graph → FactId → Proof → Bool := fun g key p => p.confirmsIncludes g key
   /-- Answer 404 before checking the proof. -/
@@ -226,8 +298,8 @@ which `check-content` confirms on every read. -/
 structure Check where
   /-- The specifications checked: every descendant, or fewer. -/
   descendants : Specification → List Specification := Specification.descendants
-  /-- The labels of a descendant that may hold the key: those projected whose
-  skeleton fact is not an input, or more. -/
+  /-- The labels of a descendant that may hold the key: those projected
+  that are not inputs, or more. -/
   labels : Specification → List Name := fun d => d.projection.labels.filter (!d.isInput ·)
   /-- The pinned match keeps its own conditions. -/
   keepConditions : Bool := true
@@ -262,49 +334,40 @@ def checkMutants : List (String × Check) := [
   ("confirmsIncludes_eq_includes: skip the check that the givens are held", { held := false })
 ]
 
-/-- jinaga.js's `skeletonContains` (jinaga/jinaga.js#204): the target keeps a
-subset of the rule's facts, no rule edge runs from a kept fact to a dropped
-successor, the rule's edges among the kept facts are the target's, and every
-rule not-exists condition is the target's. -/
-def skeletonContains (rule target : Skeleton) : Bool :=
-  let kept := target.facts.map (·.index)
-  target.facts.all (rule.facts.contains ·) &&
-    rule.edges.all (fun e => kept.contains e.successor || !kept.contains e.predecessor) &&
-    compareSets (· == ·) target.edges (rule.edges.filter fun e => kept.contains e.predecessor && kept.contains e.successor) &&
-    rule.notExists.all fun c => target.notExists.any fun t => compareSets (· == ·) t.edges c.edges
+/-- A comparison mutant, with no transform. -/
+def comparing (c : Compare) : Distribution := { corr := some (c.correspondences id) }
 
-/-- jinaga.js's `permutationsOf` (jinaga/jinaga.js#477). -/
-def everyAssignment : Distribution := { assign := permutationsOf }
+/-- jinaga.js's `permutationsOf` (jinaga/jinaga.js#477): every assignment of
+the givens by type, once some correspondence exists. -/
+def everyAssignment : Distribution :=
+  { corr := some fun s t => if s.equivalent t then bijections s.usedGiven t.usedGiven else [] }
 
-/-- `assignmentOf` without its check that each rule given takes one fact: a
-given named twice keeps both, and the user query reads the first. -/
-def firstAssignment : Distribution :=
-  { assign := fun s r t => (r.inputs.mapM fun i => (t.inputs.find? (·.factIndex == i.factIndex)).bind fun ti =>
-      s[ti.inputIndex]?.map (i.inputIndex, ·)).toList }
+/-- jinaga.js's aliases (jinaga/jinaga.js#478). -/
+def jinagaAliases : Distribution := { corr := some (({} : Compare).correspondences (·.mapMatches fun _ => dropAliases)) }
 
-/-- jinaga.js's skeletons, without identity edges (jinaga/jinaga.js#478). -/
-def jinagaSkeletons : Distribution := { eq := fun r t => skeletonsEqual r.withoutIdentities t.withoutIdentities }
+/-- Two givens a specification equates merged into the first. -/
+def mergeGivens : Distribution :=
+  { corr := some (({} : Compare).correspondences (·.mapMatches fun s => mergeOuter (s.given.map (·.name)))) }
 
 /-- Mutants of the distribution rules' check. -/
 def distributionMutants : List (String × Distribution) := [
   ("SEC-1: distribute a proof with no feeds", { vacuous := true }),
   ("SEC-1: skip the user query", { users := false }),
-  ("SEC-1: cover a feed by a rule feed that contains it", { eq := fun r t => skeletonsEqual r t || skeletonContains r t }),
-  -- Comparing nested not-exists conditions too is not observable: a feed's
-  -- filters are levels, with path conditions only (`buildFeeds_feedShape`).
-  ("SEC-1: ignore not-exists conditions",
-    { eq := fun r t => compareSets (· == ·) r.facts t.facts && compareSets (· == ·) r.edges t.edges }),
+  ("SEC-1: cover a feed by a rule feed that contains it", comparing { within := true }),
+  ("SEC-1: ignore not-exists conditions", comparing { conds := false }),
+  ("SEC-1: ignore the facts of the tuple merged into givens", comparing { typed := false }),
+  ("SEC-1: pair conditions in the order written", comparing { ordered := true }),
   ("read_admitted: ask one rule to cover every feed", { oneRule := true }),
   ("SEC-1: try every type-matching assignment of the givens", everyAssignment),
-  ("SEC-1: drop a zero-role path condition on a known unknown", jinagaSkeletons),
-  ("SEC-1: let a rule given named twice take two facts", firstAssignment)
+  ("SEC-1: drop a zero-role path condition on a known unknown", jinagaAliases),
+  ("SEC-1: merge two givens the matches equate, binding the first", mergeGivens)
 ]
 
 def mutants : List (String × Mutant) := [
   ("SEC-1: no inclusion check", { confirm := fun _ _ _ => true }),
   ("SEC-1: ask the rules about the first feed only",
     { distributes := ({ everyFeed := false } : Distribution).distributes })] ++
-  distributionMutants.map (fun (label, d) => (label, { distributes := d.distributes })) ++
+  distributionMutants.map (fun (label, d) => (label, { distributes := d.distributes, prepare := d.prepare })) ++
   checkMutants.map (fun (label, c) => (label, { confirm := fun g key p => confirmsWith c p g key })) ++ [
   ("RR-1: check only the top-level specification",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormed p.spec }),
@@ -343,7 +406,7 @@ structure Outputs where
   descendants : Specification → List Specification := Specification.descendants
   /-- The labels a descendant's projection names. -/
   labels : Projection → List Name := Projection.labels
-  /-- Whether a label's skeleton fact is an input. -/
+  /-- Whether a label is an input. -/
   isInput : Specification → Name → Bool := Specification.isInput
   /-- An input label needs a label that is not one, projected beside it. -/
   witness : Bool := true
@@ -357,6 +420,8 @@ def Outputs.check (o : Outputs) (s : Specification) : Bool :=
 structure FactMutant where
   /-- Whether the distribution rules let a reader run the proof. -/
   distributes : Prepared → Graph → User → Proof → Bool := fun k g u p => k.distributes u p g
+  /-- What the decision computes once per history (`Distribution.prepare`). -/
+  prepare : Prepared → Prepared := id
   /-- The structural check on the projected labels. -/
   outputs : Outputs := {}
 
@@ -386,7 +451,7 @@ def factMutants : List (String × FactMutant) := [
   ("readFacts_authorized: decide whether a label is an input by its name",
     { outputs := { isInput := fun d l => d.given.any (·.name == l) } }),
   ("readFacts_authorized: cover a feed by a rule feed that contains it",
-    { distributes := ({ eq := fun r t => skeletonsEqual r t || skeletonContains r t } : Distribution).distributes }),
+    { distributes := (comparing { within := true }).distributes, prepare := (comparing { within := true }).prepare }),
   ("readFacts_authorized: return every projected fact", { outputs := { witness := false } }),
   ("readFacts_bound: ask one rule to cover every feed",
     { distributes := ({ oneRule := true } : Distribution).distributes }),
@@ -394,11 +459,11 @@ def factMutants : List (String × FactMutant) := [
   ("readFacts_authorized: ignore fields and hashes", { outputs := { labels := factLabels } }),
   ("readFacts_authorized: check the top-level specification only", { outputs := { descendants := fun s => [s] } }),
   ("readFacts_authorized: try every type-matching assignment of the givens",
-    { distributes := everyAssignment.distributes }),
+    { distributes := everyAssignment.distributes, prepare := everyAssignment.prepare }),
   ("readFacts_authorized: drop a zero-role path condition on a known unknown",
-    { distributes := jinagaSkeletons.distributes }),
-  ("readFacts_authorized: let a rule given named twice take two facts",
-    { distributes := firstAssignment.distributes })
+    { distributes := jinagaAliases.distributes, prepare := jinagaAliases.prepare }),
+  ("readFacts_authorized: merge two givens the matches equate, binding the first",
+    { distributes := mergeGivens.distributes, prepare := mergeGivens.prepare })
 ]
 
 

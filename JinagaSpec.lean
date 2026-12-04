@@ -48,7 +48,10 @@ import JinagaSpec.Proofs.GivenConditions
 import JinagaSpec.DistinctLabels
 import JinagaSpec.DistinctLabelsCases
 import JinagaSpec.Proofs.DistinctLabels
-import JinagaSpec.Skeleton
+import JinagaSpec.Canonical
+import JinagaSpec.Proofs.Canonical
+import JinagaSpec.Serve
+import JinagaSpec.Proofs.Serve
 import JinagaSpec.Content
 import JinagaSpec.Proofs.Content
 import JinagaSpec.ContentCases

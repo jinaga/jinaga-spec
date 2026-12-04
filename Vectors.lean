@@ -700,7 +700,7 @@ def JinagaSpec.ContentCase.runWith (c : ContentCase) (m : Mutant) : List (Option
   c.steps.foldl (fun (out, r) step => match step with
     | .event (.save B) => (out ++ [none], stepWith m c.policy r (.save B))
     | .event (.write u k o) => let (r', resp) := writeWith m c.policy r u k o; (out ++ [some resp], r')
-    | .read u k gs => (out ++ [some (readWith m c.policy r u k { spec := c.spec, givens := gs })], r)
+    | .read u k gs => (out ++ [some (readWith m c.policy r u k { spec := c.spec, givens := gs } (k := m.prepare (.of c.policy)))], r)
     | .hold .. | .tick => (out ++ [none], r))
     ([], .empty)
 
@@ -839,7 +839,7 @@ def JinagaSpec.FactReadCase.runWith (c : FactReadCase) (m : Option FactMutant) :
     | .save B => (out, r.step c.policy (.save B))
     | .read u gs =>
       let p : Proof := { spec := c.spec, givens := gs }
-      (out ++ [match m with | some m => readFactsWith m (.of c.policy) r u p | none => r.readFacts c.policy u p], r))
+      (out ++ [match m with | some m => readFactsWith m (m.prepare (.of c.policy)) r u p | none => r.readFacts c.policy u p], r))
     (([] : List ReadResponse), Replicator.empty)).1
 
 def factReadVector (c : FactReadCase) : Json := Id.run do

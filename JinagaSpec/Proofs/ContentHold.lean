@@ -28,7 +28,7 @@ others hold of every state.
 namespace JinagaSpec
 
 /-- **Denied is final.** A read that the rules do not admit and that is not
-Reactive has no feed, or a feed whose skeleton no rule shares, so the rules
+Reactive has no feed, or a feed no rule shares, so the rules
 admit it on no store. -/
 theorem denied_final {P : Policy} (hr : P.reactive u p g = false) (hd : P.distributes u p g = false)
     (g' : Graph) : P.distributes u p g' = false :=

@@ -35,7 +35,7 @@ on every request.
 It also asserts that the mutant families with nothing changed are the
 handlers' own checks (`Proof.confirmsIncludes`, `Policy.distributes`,
 `Policy.reactive`), read through `Prepared`, which computes the rules' and
-the proofs' feeds and skeletons once per history.
+the proofs' feeds once per history.
 
 `lake exe check-content [seed] [histories]`: 1000 histories unless given.
 
@@ -80,18 +80,20 @@ def boundWith (memo : List (Specification × Bool)) (p : Proof) : Bool :=
     | none => p.bound
 
 /-- `Policy.Consistent`, as SEC-1 and the fact read's soundness state it: a
-feed, and every feed with a rule feed of an equal skeleton under whose
-assignment (`assignmentOf`) the rule shares with everyone or its user query
-yields the reader. The skeletons are `k`'s, computed once (`Prepared`). -/
+feed, and every feed corresponding to a rule feed under whose assignment the
+rule shares with everyone or its user query yields the reader. The feeds are
+`k`'s, computed once (`Prepared`). -/
 def consistent (k : Prepared) (g : Graph) (u : User) (p : Proof) : Bool :=
   !(k.feeds p).isEmpty &&
-    ((k.feeds p).all fun (f, t) => k.rules.any fun (R, rfs) => rfs.any fun (f', s') =>
-      skeletonsEqual s' t && (assignmentOf f.givens s' t).any fun a =>
-        R.user.isNone || (R.userProof f' a).any (·.yields g u))
+    ((k.feeds p).all fun (f, css) => (k.rules.zip css).any fun ((R, _), cs) => cs.any fun c =>
+      c.any fun γ =>
+        let a := assignment γ (f.spec.bindGivens f.givens)
+        R.user.isNone || (R.userProof a).any (·.yields g u))
 
 /-- Which statements a history and its reads break, by name. -/
 def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Option User × FactId × Proof))
     (bound : Proof → Bool := Proof.bound) : List String := Id.run do
+  let k := m.prepare k
   let P := k.policy
   -- `bound` is `Proof.bound`, or a memo of it (`boundWith`).
   let m := { m with bound := m.bound <|> some bound }
@@ -136,11 +138,11 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
       | none => none
     let resp := readWith m P r user key p decided k
     if let .ok o := resp then
-      -- SEC-1 (`Policy.ReadAuthorized`): a feed, every feed with a rule
-      -- feed of an equal skeleton and an assignment under which the rule
-      -- shares with everyone or its user query yields the reader, and a
-      -- result binding a projected label that is not an input to the key.
-      -- The skeletons are `k`'s, computed once (`Prepared`).
+      -- SEC-1 (`Policy.ReadAuthorized`): a feed, every feed corresponding
+      -- to a rule feed under whose assignment the rule shares with everyone
+      -- or its user query yields the reader, and a result binding a
+      -- projected label that is not an input to the key. The feeds are
+      -- `k`'s, computed once (`Prepared`).
       let authorized (u : User) := consistent k r.store u p &&
         p.spec.descendants.any fun d =>
           let env := d.bindGivens p.givens
@@ -182,8 +184,8 @@ def withAncestors (g : Graph) (xs : List FactId) : List FactId :=
   (List.range g.length).foldl (fun acc _ =>
     (acc ++ acc.flatMap fun x => ((g.factOf x).map (·.predecessors.map (·.2))).getD []).eraseDups) xs
 
-/-- The facts `Proof.Includes` holds of: bound to a projected label whose
-skeleton fact is not an input, in some descendant with its givens held. -/
+/-- The facts `Proof.Includes` holds of: bound to a projected label that is
+not an input, in some descendant with its givens held. -/
 def includedFacts (p : Proof) (g : Graph) : List FactId :=
   p.spec.descendants.flatMap fun d => (d.read g (d.bindGivens p.givens)).flatMap fun row =>
     (d.projection.labels.zip row).filterMap fun (l, x) => if d.isInput l then none else x
@@ -192,6 +194,7 @@ def includedFacts (p : Proof) (g : Graph) : List FactId :=
 break on `r`, by name, with the fact read `m` makes. -/
 def factViolations (m : FactMutant) (k : Prepared) (r : Replicator) (reads : List (Option User × Proof))
     (bound : Proof → Bool) : List String := Id.run do
+  let k := m.prepare k
   let mut out := []
   for (user, p) in reads do
     let resp := readFactsWith m k r user p bound
@@ -205,7 +208,7 @@ def factViolations (m : FactMutant) (k : Prepared) (r : Replicator) (reads : Lis
         -- readFacts_feedless
         if p.feeds.isEmpty && resp.key != ReadResponse.forbidden.key then out := "readFacts_feedless" :: out
         -- readFacts_final: refused here and on the empty store.
-        if (!k.policy.shares p || !p.spec.projectsOutputs) && (resp.key != ReadResponse.forbidden.key ||
+        if (!k.shares p || !p.spec.projectsOutputs) && (resp.key != ReadResponse.forbidden.key ||
             (readFactsWith m k .empty user p bound).key != ReadResponse.forbidden.key) then
           out := "readFacts_final" :: out
         -- readFacts_bound
@@ -456,9 +459,9 @@ unknown, read with its own specification and with the same one without
 `e = d`, which reads user 101's document 845 in user 100's archive
 (jinaga/jinaga.js#478); and a rule sharing the comments in `b` with `b`'s
 owner, read by user 100, the owner of `b`, with the comment in a third group
-`c` (846), whose skeleton is the rule's but would give the rule's `b` two
+`c` (846), whose canonical form is the rule's but would give the rule's `b` two
 facts (`given-named-twice`). The last is the group's documents by user 101,
-whose membership the fixture revokes: a rule feed of the same skeleton, whose
+whose membership the fixture revokes: a rule feed of the same canonical form, whose
 user query does not name him. -/
 def fixtureReads : List (Option User × FactId × Proof) :=
   [(some 100, 802, { spec := commentsOnBoth, givens := [800, 802] }),
@@ -815,7 +818,7 @@ def main (args : List String) : IO UInt32 := do
     let specs := (asked.map (·.spec)).foldl (fun ss s => if ss.contains s then ss else ss ++ [s]) []
     let memo := specs.map fun s => (s, isWellFormedDeep s && isConnectedDeep s)
     let bound := boundWith memo
-    -- The rules' and the proofs' feeds and skeletons, once (`Prepared`).
+    -- The rules' and the proofs' feeds, once (`Prepared`).
     let k := Prepared.of policy specs (memo := true)
     requests := requests + hs.length
     let mut before := Replicator.empty
@@ -861,7 +864,7 @@ def main (args : List String) : IO UInt32 := do
       unless bound p == b do
         throw <| IO.userError "the memo of Proof.bound differs from Proof.bound"
       let resp := r.read policy user key p
-      unless resp == readWith { bound := some bound } policy r user key p do
+      unless resp == readWith { bound := some bound } policy r user key p (k := k) do
         throw <| IO.userError "the mutant family's read differs from Replicator.read"
       if let .ok _ := resp then served := served + 1
       -- `Proof.yields` agrees with the test library's nested reading.

@@ -1,0 +1,233 @@
+import JinagaSpec.Serve
+import JinagaSpec.Proofs.Canonical
+import JinagaSpec.Proofs.FactRead
+import JinagaSpec.Proofs.DistinctLabels
+import JinagaSpec.Proofs.Locality
+
+/-!
+# What a replica receives (jinaga-spec#88, T1, T2, T3, T7)
+
+For a user `u` and a store `g`, a fact is *tupled* (`Policy.Tupled`) when it
+is in a tuple of a feed of some rule's share specification, run with givens
+`a` under which the rule names `u` (`Rule.Names`: it has no user query, or
+its user query, run with `a`, yields `u`). It is *relevant*
+(`Policy.Relevant`) when it is tupled or an ancestor of a tupled fact. This
+is what `u` may receive.
+
+* **T1** `feed_relevant`: every fact a page of a feed gives `u` on `g` is
+  tupled, on the store at the time of the page. The step is
+  `covers_tupled`: a feed that corresponds to a rule feed
+  (`correspondences_sound`) has a tuple of the rule feed holding each fact
+  of each of its tuples.
+* **T2** `load_served`: every fact `/load` gives `u` was named by a page
+  served to `u`, or is an ancestor of one; `serve_served` that a session
+  records a page's facts, and only those, against the user it served.
+* **T3** `reads_relevant`: an admitted read of a bound proof returns what its
+  specification reads on any part of the store that holds every relevant
+  fact, its givens and every ancestor of them: the rest of the store, fresh
+  to that part, changes nothing (`feeds_cover_renamed`). So per-feed
+  permission is enough for facts.
+* **T7** `feed_own`: a rule's own feed, requested with the facts of givens
+  under which the rule names `u`, is served to `u`, if the feed is canonical
+  (`Specification.canonical`) and uses every given the user query reads.
+  Through `correspondences_refl`, which holds of every canonical
+  specification.
+-/
+namespace JinagaSpec
+
+variable {g : Graph}
+
+/-- `x` is in a tuple of a feed of a rule's share specification, run with
+givens under which the rule names `u`. -/
+def Policy.Tupled (P : Policy) (g : Graph) (u : User) (x : FactId) : Prop :=
+  ∃ R ∈ P.rules, ∃ a, R.Names g u a ∧ ∃ f' ∈ R.share.feeds, ∃ t ∈ f'.tuples g a, x ∈ t
+
+/-- Relevant(u, g) (jinaga-spec#88): tupled, or an ancestor of a tupled fact. -/
+def Policy.Relevant (P : Policy) (g : Graph) (u : User) (x : FactId) : Prop :=
+  P.Tupled g u x ∨ ∃ y, P.Tupled g u y ∧ g.Ancestor x y
+
+/-- **A covered feed's facts are tupled.** -/
+theorem covers_tupled {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : User} {f : Proof} (hc : R.covers u f g = true)
+    {t : List FactId} (ht : t ∈ f.spec.tuples g (f.spec.bindGivens f.givens)) {x : FactId} (hx : x ∈ t) :
+    P.Tupled g u x := by
+  obtain ⟨f', hf', γ, hγ, hn⟩ := Rule.covers_sound hc
+  obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp ht
+  obtain ⟨z, hz, hzx⟩ := List.mem_filterMap.mp hx
+  obtain ⟨σ', hσ', hag⟩ := correspondences_sound hγ hσ
+  obtain ⟨y, hy, hyz⟩ := hag z hz
+  exact ⟨R, hR, _, hn, f', hf', _, List.mem_map_of_mem hσ', List.mem_filterMap.mpr ⟨y, hy, hyz ▸ hzx⟩⟩
+
+/-- **T1, feed soundness.** Every fact a page of a feed gives `u` is tupled,
+on the store at the time of the page. -/
+theorem feed_relevant {P : Policy} {r : Replicator} {u : User} {f : Proof} {ts : List (List FactId)}
+    (h : r.feed P (some u) f = .page ts) : ∀ t ∈ ts, ∀ x ∈ t, P.Tupled r.store u x := by
+  simp only [Replicator.feed] at h
+  split at h
+  · rename_i hc
+    cases h
+    obtain ⟨R, hR, hc⟩ := List.any_eq_true.mp hc
+    exact fun t ht x hx => covers_tupled hR hc ht hx
+  · cases h
+
+/-- What `Graph.ancestorsOf` returns: the facts named, and their ancestors. -/
+theorem mem_ancestorsOf {ys : List FactId} {x : FactId} (h : x ∈ g.ancestorsOf ys) :
+    ∃ y ∈ ys, x = y ∨ g.Ancestor x y := by
+  refine foldl_inv (P := fun xs => ∀ z ∈ xs, ∃ y ∈ ys, z = y ∨ g.Ancestor z y) (fun xs _ hxs z hz => ?_) _ _
+    (fun z hz => ⟨z, hz, .inl rfl⟩) x h
+  rcases List.mem_append.mp hz with hz | hz
+  · exact hxs z hz
+  · obtain ⟨w, hw, hz⟩ := List.mem_flatMap.mp hz
+    cases hf : g.factOf w with
+    | none => simp [hf] at hz
+    | some f =>
+      simp only [hf, Option.map_some, Option.getD_some, List.mem_map] at hz
+      obtain ⟨⟨role, _⟩, hp, rfl⟩ := hz
+      have ha : g.Ancestor _ w := .pred hf hp
+      obtain ⟨y, hy, hwy⟩ := hxs w hw
+      exact ⟨y, hy, .inr (hwy.elim (· ▸ ha) (.trans ha))⟩
+
+/-- **T2, load closure.** Every fact `/load` gives `u` was asked for, and was
+named by a page served to `u` or is an ancestor of one. -/
+theorem load_served {r : Replicator} {served : Served} {u : User} {ids : List FactId} {x : Fact}
+    (h : x ∈ r.load served u ids) :
+    x.id ∈ ids ∧ ∃ y, (u, y) ∈ served ∧ (x.id = y ∨ r.store.Ancestor x.id y) := by
+  simp only [Replicator.load, List.mem_filter, Bool.and_eq_true, List.contains_iff_mem] at h
+  obtain ⟨y, hy, hxy⟩ := mem_ancestorsOf h.2.2
+  obtain ⟨⟨u', y'⟩, hs, rfl⟩ := List.mem_map.mp hy
+  have := (List.mem_filter.mp hs).2
+  simp only [beq_iff_eq] at this
+  subst this
+  exact ⟨h.2.1, y', (List.mem_filter.mp hs).1, hxy⟩
+
+/-- A session records the facts of the pages it serves, against the user it
+serves them to, and nothing else; each was tupled for that user when served. -/
+theorem serve_served {P : Policy} {s : Session} {u : User} {f : Proof} :
+    ∀ p ∈ (s.serve P u f).1.served, p ∈ s.served ∨ (p.1 = u ∧ P.Tupled s.replicator.store u p.2) := by
+  intro p hp
+  simp only [Session.serve] at hp
+  split at hp
+  · rename_i ts h
+    rcases List.mem_append.mp hp with hp | hp
+    · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+      obtain ⟨t, ht, hx⟩ := List.mem_flatten.mp hx
+      exact .inr ⟨rfl, feed_relevant h t ht x hx⟩
+    · exact .inl hp
+  · exact .inl hp
+
+/-! ## T3: a read adds nothing -/
+
+theorem canonical_of_correspondences {s t : Specification} {γ : List (Name × Name)} (h : γ ∈ s.correspondences t) :
+    s.canonical = true := by
+  simp only [Specification.correspondences] at h
+  split at h
+  · simp_all
+  · cases h
+
+theorem lookup_zip_isSome : ∀ {ns : List Name} {xs : List FactId} {n : Name}, n ∈ ns → ns.length = xs.length →
+    ((ns.zip xs).lookup n).isSome
+  | m :: ns, x :: xs, n, hn, hl => by
+    simp only [List.zip_cons_cons]
+    by_cases h : n = m
+    · simp [List.lookup, h]
+    · simp only [List.lookup, show (n == m) = false by simpa using h]
+      exact lookup_zip_isSome ((List.mem_cons.mp hn).resolve_left h) (by simpa using hl)
+
+theorem lookup_zip_filterMap {v : Name → Option FactId} : ∀ {ls : List Label}, (∀ l ∈ ls, (v l.name).isSome) →
+    ∀ {n : Name}, n ∈ ls.map (·.name) → ((ls.map (·.name)).zip (ls.filterMap (v ·.name))).lookup n = v n
+  | l :: ls, hall, n, hn => by
+    obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp (hall l List.mem_cons_self)
+    simp only [List.map_cons, List.filterMap_cons, hx, List.zip_cons_cons]
+    by_cases h : n = l.name
+    · simp [List.lookup, h, hx]
+    · simp only [List.lookup, show (n == l.name) = false by simpa using h]
+      exact lookup_zip_filterMap (fun l hl => hall l (List.mem_cons_of_mem _ hl))
+        ((List.mem_cons.mp hn).resolve_left h)
+
+theorem filterMap_congr_mem {α β : Type} {f h : α → Option β} : ∀ {L : List α}, (∀ x ∈ L, f x = h x) →
+    L.filterMap f = L.filterMap h
+  | [], _ => rfl
+  | x :: L, hfh => by
+    simp only [List.filterMap_cons, hfh x List.mem_cons_self, filterMap_congr_mem fun y hy => hfh y (List.mem_cons_of_mem _ hy)]
+
+/-- A feed's givens are some of its specification's. -/
+theorem feeds_given {s f : Specification} (hf : f ∈ s.feeds) : ∀ l ∈ f.given, l ∈ s.given := by
+  simp only [Specification.feeds, buildFeeds, feedsOf, List.mem_filter, List.mem_map] at hf
+  obtain ⟨⟨F, -, rfl⟩, -⟩ := hf
+  intro l hl
+  exact (List.mem_filter.mp hl).1
+
+/-- A feed of a bound proof, run with the facts the proof gives its givens,
+reads what it reads with the proof's own givens. -/
+theorem tuples_feedProof {p : Proof} (hb : p.bound = true) {f : Specification} (hf : f ∈ p.spec.feeds)
+    (hc : f.canonical = true) {t : List FactId} (ht : t ∈ f.tuples g (p.spec.bindGivens p.givens)) :
+    t ∈ f.tuples g (f.bindGivens (p.feedGivens f)) := by
+  obtain ⟨-, -, hsc⟩ := canonical_spec hc
+  have hall : ∀ l ∈ f.given, (p.spec.bindGivens p.givens l.name).isSome := fun l hl =>
+    lookup_zip_isSome (List.mem_map_of_mem (feeds_given hf l hl)) (by simpa using ((p.bound_iff.mp hb).1).symm)
+  have hag : Agree (f.usedGiven.map (·.name)) (p.spec.bindGivens p.givens) (f.bindGivens (p.feedGivens f)) :=
+    fun n hn => by
+      obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hn
+      exact (lookup_zip_filterMap hall (List.mem_map_of_mem (List.mem_filter.mp hl).1)).symm
+  obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp ht
+  obtain ⟨σ2, hσ2, hag2⟩ := evalMatches_agree g _ _ _ _ hsc hag σ hσ
+  refine List.mem_map.mpr ⟨σ2, hσ2, filterMap_congr_mem fun z hz => (hag2 z (List.mem_append_right _ hz)).symm⟩
+
+/-- **T3, a read adds nothing.** A bound proof the rules let `u` run on the
+store `H ++ B` reads on `H` what it reads on the whole store, when `H` holds
+its givens, every fact tupled for `u`, and `B` is fresh to `H`: per-feed
+permission is enough for facts. With `H` the relevant facts and the givens'
+ancestors, in the store's order, the read is a function of them alone. -/
+theorem reads_relevant {P : Policy} {p : Proof} {u : User} {H B : Graph} (hb : p.bound = true)
+    (hd : P.distributes u p (H ++ B) = true) (hf : Fresh H B) (hr : ∀ d ∈ p.spec.descendants, RootedMatches d.matchList)
+    (henv : Settled B (p.spec.bindGivens p.givens))
+    (hgiv : ∀ l ∈ p.spec.given, H.has (p.spec.bindGivens p.givens) l = true)
+    (hrel : ∀ x, P.Tupled (H ++ B) u x → Outside B x) :
+    ∀ r, p.spec.Reads H (p.spec.bindGivens p.givens) r ↔ p.spec.Reads (H ++ B) (p.spec.bindGivens p.givens) r := by
+  refine feeds_cover_renamed (p.bound_iff.mp hb).2.1 hr hf henv hgiv fun id hid => hrel id ?_
+  obtain ⟨f, hf', hid⟩ := List.mem_flatMap.mp hid
+  obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
+  simp only [Policy.distributes, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, Proof.feeds, List.mem_map,
+    forall_exists_index, and_imp, forall_apply_eq_imp_iff₂] at hd
+  obtain ⟨R, hR, hc⟩ := hd.2 f hf'
+  obtain ⟨_, _, γ, hγ, _⟩ := Rule.covers_sound hc
+  exact covers_tupled hR hc (tuples_feedProof hb hf' (canonical_of_correspondences hγ) ht) hid
+
+/-! ## T7: a rule's own feeds -/
+
+theorem mapM_congr_mem {α β : Type} {f h : α → Option β} : ∀ {L : List α}, (∀ x ∈ L, f x = h x) → L.mapM f = L.mapM h
+  | [], _ => rfl
+  | x :: L, hfh => by
+    simp only [List.mapM_cons, hfh x List.mem_cons_self, mapM_congr_mem fun y hy => hfh y (List.mem_cons_of_mem _ hy)]
+
+/-- Whether a rule names `u` reads only the facts its share specification's
+givens take. -/
+theorem Rule.names_congr {R : Rule} {a b : Env} (h : ∀ l ∈ R.share.given, a l.name = b l.name) :
+    R.names g u a = R.names g u b := by
+  simp only [Rule.names, Rule.userProof, mapM_congr_mem h]
+
+/-- **T7, own feeds.** A feed of a rule's share specification, requested with
+facts of its givens under which the rule names `u`, is served to `u`, when
+the feed is canonical and uses every given of the share specification, or
+the rule has no user query. -/
+theorem feed_own {P : Policy} {r : Replicator} {R : Rule} (hR : R ∈ P.rules) {f' : Specification}
+    (hf : f' ∈ R.share.feeds) (hc : f'.canonical = true) {u : User} {a : Env} (hn : R.names r.store u a = true)
+    (huse : R.user = none ∨ ∀ l ∈ R.share.given, l.name ∈ f'.usedGiven.map (·.name))
+    {givens : List FactId} (hgiv : ∀ l ∈ f'.usedGiven, f'.bindGivens givens l.name = a l.name) :
+    r.feed P (some u) { spec := f', givens } = .page (f'.tuples r.store (f'.bindGivens givens)) := by
+  have hγ := correspondences_refl hc
+  have hnd := (canonical_spec hc).1
+  have hcov : R.covers u { spec := f', givens } r.store = true := by
+    refine List.any_eq_true.mpr ⟨_, List.mem_flatMap.mpr ⟨f', hf, List.mem_map_of_mem hγ⟩, ?_⟩
+    rcases huse with hu | hu
+    · simp [Rule.names, hu]
+    · rw [Rule.names_congr fun l hl => ?_]
+      · exact hn
+      obtain ⟨l', hl', he⟩ := List.mem_map.mp (hu l hl)
+      have hp : (l'.name, l'.name) ∈ f'.usedGiven.map fun l => (l.name, l.name) := List.mem_map_of_mem hl'
+      have := find?_snd (by simpa [List.map_map, Function.comp_def] using hnd) hp
+      simp only [assignment, this, ← he]
+      exact hgiv l' hl'
+  have : (P.rules.any fun R => R.covers u { spec := f', givens } r.store) = true := List.any_eq_true.mpr ⟨R, hR, hcov⟩
+  simp only [Replicator.feed, this, ite_true]
+
+end JinagaSpec

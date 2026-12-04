@@ -321,6 +321,39 @@ def archivedDocuments (identity : Bool := true) : Specification :=
     unknown "e" "Document" ([path [role "archive" "Archive", role "group" "Group"] "g"] ++
       if identity then [path [] "d"] else [])] (fact "e")
 
+/-- `(g: Group) { x: Group [ x = g ] d: Document [ d->group: Group = x ] } => d`:
+a group's documents, with the group itself in the feed's tuple, as `x`. -/
+def documentsBesideItsGroup : Specification :=
+  spec [("g", "Group")] [unknown "x" "Group" [path [] "g"], unknown "d" "Document" [path [role "group" "Group"] "x"]]
+    (fact "d")
+
+/-- `(g: Group) { d: Document [ d->group: Group = g, !E { x: Deleted [ x->document: Document = d ] },
+!E { y: Hidden [ y->document: Document = d ] } ] } => d`: a group's documents
+neither deleted nor hidden, the two conditions in either order. -/
+def liveVisibleDocuments (deletedFirst : Bool) : Specification :=
+  let deleted := notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"]]
+  let hidden := notExists [unknown "y" "Hidden" [path [role "document" "Document"] "d"]]
+  spec [("g", "Group")]
+    [unknown "d" "Document" ([path [role "group" "Group"] "g"] ++ if deletedFirst then [deleted, hidden] else [hidden, deleted])]
+    (fact "d")
+
+/-- The two other feeds of `liveVisibleDocuments false`, each as a share
+specification: a group's hidden documents with their `Hidden`, and its
+documents not hidden with their `Deleted`. -/
+def hiddenDocuments : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+    unknown "y" "Hidden" [path [role "document" "Document"] "d"]] (fact "d")
+def deletedVisibleDocuments : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
+      notExists [unknown "y" "Hidden" [path [role "document" "Document"] "d"]]],
+    unknown "x" "Deleted" [path [role "document" "Document"] "d"]] (fact "d")
+
+/-- `(a: Group, b: Group) { x: Group [ x = a, x = b ] d: Document [ d->group: Group = x ] } => d`:
+the documents of a group that is both givens. -/
+def documentsOfBoth : Specification :=
+  spec [("a", "Group"), ("b", "Group")]
+    [unknown "x" "Group" [path [] "a", path [] "b"], unknown "d" "Document" [path [role "group" "Group"] "x"]] (fact "d")
+
 structure ContentCase where
   name : String
   description : String
@@ -617,7 +650,7 @@ def contentCases : List ContentCase := [
       save aliceUnbanned, .read alice 14 [alice], save aliceBannedAgain, .read alice 14 [alice], .read eve 14 [alice]]
     [] ownDocuments,
   make "alias-after-a-path"
-    "`(g: Group, d: Document) { x: Document [x->group: Group = g, x = d] } => x`, under a rule with the same share specification shared with everyone. `x = d` is `x`'s second path condition, on a fact the walk already knows, so it adds no fact to the skeleton, only an identity edge, and `x` is a fact of its own and not an input, though every solution binds it to the given `d`. Eve reads the plan, a given of her own proof: the rule's own feed, from the group, delivers every document in it. Only an alias that is a label's first path condition makes it an input."
+    "`(g: Group, d: Document) { x: Document [x->group: Group = g, x = d] } => x`, under a rule with the same share specification shared with everyone. `x = d` equates `x` with the given `d`, so `x` is an input, in either order of its conditions, and the proof includes nothing: 403 for Eve. Its feed is the rule's own."
     "RR-4, jinaga-spec#82"
     (planStored ++ [.read eve 10 [1, 10]])
     [] aliasAfterPath [{ share := aliasAfterPath, user := none }],
@@ -631,7 +664,7 @@ def contentCases : List ContentCase := [
     "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`. The proof is the same with the comment in a third group `c`. The walk meets `b` first inside the not-exists condition and forgets it there, so the rule's skeleton has two inputs for `b` where the proof's has `b` and `c`; the skeletons are equal. The fixed assignment would give the rule's `b` two facts, groups 4 and 8, so the rule does not cover the feed: Alice, the owner of group 4, is refused Mallory's comment in group 8, and so is Mallory. Taking the first of the two facts admits Alice."
     "RR-3, jinaga-spec#82, jinaga/jinaga.js#477"
     [saveAll twiceFacts, write mallory 25 "c", .read alice 25 [5, 4, 8], .read mallory 25 [5, 4, 8]]
-    ["SEC-1: let a rule given named twice take two facts"] commentsInC
+    [] commentsInC
     [{ share := commentsInB, user := some secondOwner }] with content := owned, writers := ownedWriters },
   { make "comments-in-the-shared-group"
     "The positive control of `given-named-twice`: the rule's own specification, with the comment in `b`, group 4. Alice, its owner, reads her comment; Mallory is refused."
@@ -652,6 +685,24 @@ def contentCases : List ContentCase := [
       .read alice 17 [4]]
     [] archivedDocuments
     [{ share := archivedDocuments, user := some groupOwner }] with content := owned, writers := ownedWriters },
+  make "group-in-the-tuple"
+    "`(g: Group) { x: Group [x = g] d: Document [d->group: Group = x] } => d` reads the documents of a group, as the rule for a group's documents does, but `x = g` puts the group, a given, in its feed's tuple, where the rule's feed has only the document. The canonical forms differ in their tuples, so the feed is not covered: 403 for Alice, a member."
+    "RR-3, jinaga-spec#88"
+    (planStored ++ [.read alice 10 [1]])
+    ["SEC-1: ignore the facts of the tuple merged into givens"] documentsBesideItsGroup,
+  make "conditions-in-either-order"
+    "A rule shares a group's documents neither deleted nor hidden, with its members. Alice's proof is the same with its two not-exists conditions in the other order. Its filtered feed has the canonical form of the rule's, though its conditions are written in the other order. Its excluding feeds do not: `buildFeeds` excludes by the first condition, then by the second with the first as a filter, so the order of the conditions decides them. Two more rules share those two feeds. So Alice reads the plan, and Eve is refused."
+    "RR-3, jinaga-spec#88"
+    (planStored ++ [.read alice 10 [1], .read eve 10 [1]])
+    ["SEC-1: pair conditions in the order written"] (liveVisibleDocuments false)
+    [{ share := liveVisibleDocuments true, user := some groupMembers }, { share := hiddenDocuments, user := some groupMembers },
+      { share := deletedVisibleDocuments, user := some groupMembers }],
+  { make "givens-equated"
+    "`(a: Group, b: Group) { x: Group [x = a, x = b] d: Document [d->group: Group = x] } => d`, under a rule with the same share specification shared with the owner of `b`. The two givens are two facts of the canonical form, equated by edges, never merged, so the rule's user query takes both: Alice, with group 4 for both, reads its report; Mallory, with group 5 for `a` and 4 for `b`, is refused. Merging the givens binds only `a`, leaves the user query's `b` unbound, and refuses Alice."
+    "RR-3, jinaga-spec#88"
+    [saveAll ownedFacts, write alice 16 "report", .read alice 16 [4, 4], .read mallory 16 [5, 4]]
+    ["SEC-1: merge two givens the matches equate, binding the first"] documentsOfBoth
+    [{ share := documentsOfBoth, user := some secondOwner }] with content := owned, writers := ownedWriters },
   make "type-mismatch"
     "`(p1: Company) { u1: Office [u1->company: Company = p1, !E { u2: Ban [u2->office: Office = p1->company: Company] }] } => u1` is bound, but its not-exists condition compares an `Office` with a `Company`. jinaga.js's skeleton throws on it; the spec's skeleton has the edge, and no rule feed that jinaga.js builds has such a skeleton: 403."
     "RR-3, jinaga-spec#82"

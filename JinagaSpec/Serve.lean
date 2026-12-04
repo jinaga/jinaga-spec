@@ -1,0 +1,73 @@
+import JinagaSpec.Content
+
+/-!
+# Serving feeds and loading facts (jinaga-spec#88)
+
+The smallest model of the two endpoints through which a replica receives
+facts:
+
+* `Replicator.feed`: a page of a feed. The request names a feed and the facts
+  of its givens (a `Proof` whose specification is the feed). It is answered
+  with the feed's tuples on the current store if some rule covers the feed for
+  the user (`Rule.covers`, `Content.lean`), and refused with 403 otherwise.
+  Bookmarks and paging are left out: a page here is every tuple.
+* `Replicator.load`: the facts a replica asks for by id. It returns those
+  named by a page served to the user, or ancestors of one, and nothing else.
+
+`Session` records the pages served to each user. `Proofs/Serve.lean` proves
+that every fact a page names is relevant to the user (T1, `feed_relevant`),
+that `/load` returns only what a page named or an ancestor of it (T2,
+`load_served`), that an admitted read returns what the specification reads on
+the relevant facts alone (T3, `reads_relevant`), and that a rule's own feeds
+are served to every user it names (T7, `feed_own`).
+
+Written in the same portable subset as `Split.lean`.
+-/
+namespace JinagaSpec
+
+/-- A feed request's answer. -/
+inductive FeedResponse where
+  /-- 200, with the feed's tuples. -/
+  | page (tuples : List (List FactId))
+  /-- 401: no valid token. -/
+  | unauthenticated
+  /-- 403: no rule covers the feed for the user. -/
+  | forbidden
+deriving DecidableEq, Repr
+
+/-- A page of the feed `f`, run with its givens: its tuples on the current
+store, if some rule covers it for the user (`Rule.covers`); otherwise 403. -/
+def Replicator.feed (P : Policy) (r : Replicator) (user : Option User) (f : Proof) : FeedResponse :=
+  match user with
+  | none => .unauthenticated
+  | some u =>
+    if P.rules.any (·.covers u f r.store) then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
+    else .forbidden
+
+/-- Each fact `ys` names, and each of its predecessors, transitively, on `g`.
+Iterated once per fact of `g`, enough to reach every ancestor. -/
+def Graph.ancestorsOf (g : Graph) (ys : List FactId) : List FactId :=
+  (List.range (g.length + 1)).foldl (fun xs _ =>
+    xs ++ xs.flatMap fun y => ((g.factOf y).map fun f => f.predecessors.map (·.2)).getD []) ys
+
+/-- The facts named by the pages served, each with the user it was served to. -/
+abbrev Served := List (User × FactId)
+
+/-- `/load`: the facts of `ids` on the store that a page served to `u`
+named, or ancestors of one. -/
+def Replicator.load (r : Replicator) (served : Served) (u : User) (ids : List FactId) : List Fact :=
+  let reach := r.store.ancestorsOf ((served.filter (·.1 == u)).map (·.2))
+  r.store.filter fun x => ids.contains x.id && reach.contains x.id
+
+/-- The replicator and the pages it has served. -/
+structure Session where
+  replicator : Replicator
+  served : Served := []
+
+/-- Serve a page of `f` to `u`, and record the facts it names. -/
+def Session.serve (P : Policy) (s : Session) (u : User) (f : Proof) : Session × FeedResponse :=
+  match s.replicator.feed P (some u) f with
+  | .page ts => ({ s with served := ts.flatten.map (u, ·) ++ s.served }, .page ts)
+  | resp => (s, resp)
+
+end JinagaSpec

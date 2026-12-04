@@ -133,23 +133,24 @@ theorem yieldsWhere_stable {p : Proof} {g : Graph} {B : List Fact} {k : FactId}
   exact ⟨fun ⟨r, hr, hk'⟩ => ⟨r, (hk r hk').2 hr, hk'⟩, fun ⟨r, hr, hk'⟩ => ⟨r, (hk r hk').1 hr, hk'⟩⟩
 
 /-- **Distribution rights no user query's `mayChange` flags stand.** Which
-rule feeds match which feed reads no store. -/
+rule feeds correspond to which feed reads no store. -/
 theorem distributes_stable {P : Policy} {g : Graph} {B : List Fact} {u : User} {p : Proof} (hf : Fresh g B)
     (h : (P.userProofs p).any (·.mayChange g B u) = false) :
     P.distributes u p (g ++ B) = P.distributes u p g := by
   simp only [List.any_eq_false, Bool.not_eq_true] at h
   simp only [Policy.distributes, Rule.covers]
   congr 1
-  refine all_congr_mem fun f hf' => any_congr_mem fun R hR => any_congr_mem fun ⟨f', a⟩ hm => ?_
+  refine all_congr_mem fun f hf' => any_congr_mem fun R hR => any_congr_mem fun a hm => ?_
+  simp only [Rule.names]
   congr 1
-  cases hq : R.userProof f' a with
+  cases hq : R.userProof a with
   | none => rfl
   | some q =>
     cases hb : q.bound
     · simp [hb]
     · have hwf := (q.bound_iff.1 hb).2.1
       have hm' : q ∈ P.userProofs p :=
-        List.mem_flatMap.2 ⟨f, hf', List.mem_flatMap.2 ⟨R, hR, List.mem_filterMap.2 ⟨(f', a), hm, hq⟩⟩⟩
+        List.mem_flatMap.2 ⟨f, hf', List.mem_flatMap.2 ⟨R, hR, List.mem_filterMap.2 ⟨a, hm, hq⟩⟩⟩
       simp [hb, confirms_eq_yields hwf, Proof.yields, yieldsWhere_stable hwf hf (h q hm')]
 
 /-- **A decision the save does not invalidate stands.** -/

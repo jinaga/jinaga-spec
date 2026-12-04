@@ -14,10 +14,10 @@ of saves and uploads (`Replicator.run`), where it needs one; SEC-1, SEC-4 and
 SEC-5 hold of `read` on every state.
 
 * `read_authorized` (SEC-1): a read returns an object only to an authenticated
-  user, for a proof with at least one feed, each of which has the skeleton of
-  some rule's feed with an assignment under which that rule shares with
+  user, for a proof with at least one feed, each of which has the canonical form
+  of some rule's feed with an assignment under which that rule shares with
   everyone or its user query yields the user, and whose results bind the
-  content fact to a projected label whose skeleton fact is not an input
+  content fact to a projected label that is not an input
   (`Policy.ReadAuthorized`: `Policy.Consistent` and `Proof.Includes`, which
   the fact read's `Policy.FactReadAuthorized` shares).
 * `stored_authorized` (SEC-3): every stored object was uploaded, those bytes
@@ -42,14 +42,14 @@ specification's matches from it, and so on down, names the fact
 (`Projection.Names`), which `Projection.names_iff_reads` proves is the same.
 
 The rule of jinaga-spec#82: `read_feedless` says a proof with no feeds is
-refused; `Rule.covers_sound` what covering a feed means, a rule feed of an
-equal skeleton, an assignment, and the user query yielding the user (or no
+refused; `Rule.covers_sound` what covering a feed means, a rule feed of the
+same canonical form, the assignment it fixes, and the user query yielding the user (or no
 user query); and `Proof.yieldsWhere_iff` what `Proof.includes` reads, a
 solution binding a selected projected label to the key, at any depth.
 
 `read` does not compute `Proof.includes`: it runs `Proof.confirmsIncludes`,
-which binds the content fact to each projected label whose skeleton fact is
-not an input and looks for a solution, starting at the fact (RR-4), and
+which binds the content fact to each projected label that is not an
+input and looks for a solution, starting at the fact (RR-4), and
 `Proof.confirms` on each user query for the user. Both are
 `Proof.confirmsWhere`, which `confirmsWhere_eq_yieldsWhere` proves agrees with
 `Proof.yieldsWhere` on every proof whose descendants are well formed
@@ -287,27 +287,32 @@ theorem Replicator.read_ok {P : Policy} {r : Replicator} (h : r.read P user key 
       · cases h
       · split at h <;> simp_all
 
-/-- What a rule that covers a feed says: some feed of its share specification
-has the feed's skeleton, and with the assignment of the feed's facts to that
-feed's givens that the equal skeletons fix (`assignmentOf`), the rule shares
-with everyone, or its user query yields `u`. -/
-theorem Rule.covers_sound {R : Rule} (h : R.covers u f g = true) :
-    ∃ f' ∈ R.share.feeds, skeletonsEqual (skeletonOf f') (skeletonOf f.spec) = true ∧
-      ∃ a, assignmentOf f.givens (skeletonOf f') (skeletonOf f.spec) = some a ∧
-        (R.user.isNone = true ∨ ∃ q, R.userProof f' a = some q ∧ q.yields g u = true) := by
-  simp only [Rule.covers, Rule.matchesOf, List.any_eq_true, List.mem_filterMap] at h
-  obtain ⟨_, ⟨f', hf', hm⟩, hc⟩ := h
-  split at hm
-  · obtain ⟨a, ha, rfl⟩ := Option.map_eq_some_iff.1 hm
-    refine ⟨_, hf', ‹_›, a, ha, ?_⟩
-    simp only [Bool.or_eq_true, Option.any_eq_true, Bool.and_eq_true] at hc
-    exact hc.imp_right fun ⟨q, hq, hb, hc⟩ => ⟨q, hq, confirms_eq_yields ((q.bound_iff.1 hb).2.1) g u ▸ hc⟩
-  · cases hm
+/-- The rule, with its share specification's givens given the facts of `a`,
+shares with everyone, or its user query yields `u`. -/
+def Rule.Names (R : Rule) (g : Graph) (u : User) (a : Env) : Prop :=
+  R.user.isNone = true ∨ ∃ q, R.userProof a = some q ∧ q.yields g u = true
 
-/-- A rule covers only a feed whose skeleton it shares. -/
+/-- What `Rule.names` checks. -/
+theorem Rule.names_sound {R : Rule} (h : R.names g u a = true) : R.Names g u a := by
+  simp only [Rule.names, Bool.or_eq_true, Option.any_eq_true, Bool.and_eq_true] at h
+  exact h.imp_right fun ⟨q, hq, hb, hc⟩ => ⟨q, hq, confirms_eq_yields ((q.bound_iff.1 hb).2.1) g u ▸ hc⟩
+
+/-- What a rule that covers a feed says: some feed of its share specification
+corresponds to the feed, and under the assignment that correspondence fixes
+the rule names `u`. -/
+theorem Rule.covers_sound {R : Rule} (h : R.covers u f g = true) :
+    ∃ f' ∈ R.share.feeds, ∃ γ ∈ f.spec.correspondences f',
+      R.Names g u (assignment γ (f.spec.bindGivens f.givens)) := by
+  simp only [Rule.covers, Rule.assignments, List.any_eq_true, List.mem_flatMap, List.mem_map] at h
+  obtain ⟨_, ⟨f', hf', γ, hγ, rfl⟩, hc⟩ := h
+  exact ⟨f', hf', γ, hγ, Rule.names_sound hc⟩
+
+/-- A rule covers only a feed it shares. -/
 theorem Rule.covers_shares {R : Rule} (h : R.covers u f g = true) : R.shares f.spec = true :=
-  let ⟨f', hf', he, _⟩ := Rule.covers_sound h
-  List.any_eq_true.2 ⟨f', hf', he⟩
+  let ⟨f', hf', γ, hγ, _⟩ := Rule.covers_sound h
+  List.any_eq_true.2 ⟨f', hf', by
+    simp only [Specification.equivalent, Bool.not_eq_eq_eq_not, Bool.not_true, List.isEmpty_eq_false_iff]
+    exact List.ne_nil_of_mem hγ⟩
 
 /-- A rule covers only a proof whose shape it shares: the distribution
 rules admit no proof that fails `Policy.shares`, on any store. -/
@@ -317,17 +322,14 @@ theorem distributes_shares {P : Policy} (h : P.distributes u p g = true) : P.sha
   exact fun f hf => let ⟨R, hR, hc⟩ := h.2 f hf; ⟨R, hR, Rule.covers_shares hc⟩
 
 /-- What SEC-1 says of the rules, for a reader `u` of `p` on `g`: the proof's
-specification has a feed; and for every feed of it, some rule has a feed of
-the same skeleton and, with each of that feed's givens given the fact of the
-feed's given at the same skeleton fact (`assignmentOf`), shares with everyone
-or has a user query that yields `u`. The
-content read (`Policy.ReadAuthorized`) and the fact read
-(`Policy.FactReadAuthorized`, `Proofs/FactRead.lean`) both ask it. -/
+specification has a feed; and every feed of it corresponds to a feed of some
+rule's share specification, and under the assignment that correspondence
+fixes the rule names `u`. The content read (`Policy.ReadAuthorized`) and the
+fact read (`Policy.FactReadAuthorized`, `Proofs/FactRead.lean`) both ask it. -/
 def Policy.Consistent (P : Policy) (g : Graph) (u : User) (p : Proof) : Prop :=
   p.spec.feeds ≠ [] ∧
-    ∀ f ∈ p.spec.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.share.feeds, skeletonsEqual (skeletonOf f') (skeletonOf f) = true ∧
-      ∃ a, assignmentOf (p.feedGivens f) (skeletonOf f') (skeletonOf f) = some a ∧
-        (R.user.isNone = true ∨ ∃ q, R.userProof f' a = some q ∧ q.yields g u = true)
+    ∀ f ∈ p.spec.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.share.feeds, ∃ γ ∈ f.correspondences f',
+      R.Names g u (assignment γ (f.bindGivens (p.feedGivens f)))
 
 /-- What `Policy.distributes` says: `Policy.Consistent`. -/
 theorem distributes_consistent {P : Policy} (h : P.distributes u p g = true) : P.Consistent g u p := by
@@ -337,9 +339,8 @@ theorem distributes_consistent {P : Policy} (h : P.distributes u p g = true) : P
   exact ⟨h.1, fun f hf => let ⟨R, hR, hc⟩ := h.2 f hf; ⟨R, hR, Rule.covers_sound hc⟩⟩
 
 /-- The proof includes `key` on `g`: some result of a descendant of the
-specification, its givens held, binds to `key` a projected label whose
-skeleton fact is not an input, neither a given nor an alias of one by its
-first path condition. `Proof.includes` decides it (`includes_iff`). -/
+specification, its givens held, binds to `key` a projected label that
+is not an input, neither a given nor equated with one by the matches. `Proof.includes` decides it (`includes_iff`). -/
 def Proof.Includes (p : Proof) (g : Graph) (key : FactId) : Prop :=
   ∃ d ∈ p.spec.descendants, d.given.all (g.has (d.bindGivens p.givens)) = true ∧
     ∃ l ∈ d.projection.labels, d.isInput l = false ∧

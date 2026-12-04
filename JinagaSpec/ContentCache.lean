@@ -11,9 +11,9 @@ entry. `Cached` is the replicator of `Content.lean` with a cache of
 
 A decision is `P.distributes u p g && p.includes g key`, and both parts are
 proofs read on the store: the reader's proof, run for the content key, and
-each rule's user query that may cover a feed of it (`Rule.matchesOf`,
-`Rule.userProof`), run for the user. Which rule feeds match which feed reads
-no store. So the inverse candidates of `Reorder.lean`, which find every result
+each rule's user query that may cover a feed of it (`Rule.assignments`,
+`Rule.userProof`), run for the user. Which rule feeds correspond to which
+feed reads no store. So the inverse candidates of `Reorder.lean`, which find every result
 a fresh batch adds or removes, also find every decision it may change: a save
 of a fresh batch `B` onto `g` drops an entry when, for the reader's proof and
 the content key, or for some user query and the user, some descendant has a
@@ -61,7 +61,7 @@ structure Entry where
 /-- The user queries that may cover a feed of the proof: for each feed, each
 rule, and each way the rule matches it. -/
 def Policy.userProofs (P : Policy) (p : Proof) : List Proof :=
-  p.feeds.flatMap fun f => P.rules.flatMap fun R => (R.matchesOf f).filterMap fun (f', a) => R.userProof f' a
+  p.feeds.flatMap fun f => P.rules.flatMap fun R => (R.assignments f).filterMap R.userProof
 
 /-- Saving the fresh batch `B` onto `g` may change the entry's decision: it may
 change whether the reader's proof includes the key, or whether a user query

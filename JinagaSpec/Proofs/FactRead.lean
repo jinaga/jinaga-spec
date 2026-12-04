@@ -10,12 +10,12 @@ import JinagaSpec.Proofs.Reorder
   user whose proof is consistent with the distribution rules
   (`Policy.Consistent`, shared with the content read's SEC-1), and every fact
   any of its results names, at any depth, as a fact, a field or a hash, is
-  bound to a projected label whose skeleton fact is not an input
+  bound to a projected label that is not an input
   (`Proof.Includes`), or is an ancestor of such a fact on the store
   (`Graph.Ancestor`) (`Policy.FactReadAuthorized`).
 * `readFacts_feedless`: a bound proof with no feeds is refused.
-* `readFacts_final`: a bound proof with no feeds, with a feed whose skeleton
-  no rule shares, or whose projection `projectsOutputs` refuses, is refused
+* `readFacts_final`: a bound proof with no feeds, with a feed no rule
+  shares, or whose projection `projectsOutputs` refuses, is refused
   on every store.
 * `readFacts_bound`: on a bound proof, the answer depends on the store only
   through `Policy.distributes` and the results.
@@ -94,8 +94,8 @@ theorem projectsOutputs_sound {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, W
 /-- What a fact read by `user` with `p`, answered with `rs`, says on `g`:
 `user` is an authenticated `u`; the proof is consistent with the rules for
 `u` (`Policy.Consistent`, as for content); and every fact a result names, at
-any depth, is included (`Proof.Includes`: bound to a projected label whose
-skeleton fact is not an input), or is an ancestor of an included fact. -/
+any depth, is included (`Proof.Includes`: bound to a projected label that is
+not an input), or is an ancestor of an included fact. -/
 def Policy.FactReadAuthorized (P : Policy) (g : Graph) (user : Option User) (p : Proof) (rs : List Result) : Prop :=
   ∃ u, user = some u ∧ P.Consistent g u p ∧
     ∀ r ∈ rs, ∀ x, r.Names x → p.Includes g x ∨ ∃ y, p.Includes g y ∧ g.Ancestor x y
@@ -132,8 +132,8 @@ theorem readFacts_feedless {P : Policy} {r : Replicator} (hf : p.spec.feeds = []
     r.readFacts P (some u) p = .forbidden := by
   simp [readFacts_bound hb, Policy.distributes, Proof.feeds, hf]
 
-/-- **Noninterference.** A bound proof with no feeds, or with a feed whose
-skeleton no rule shares (`Policy.shares`), or whose projection
+/-- **Noninterference.** A bound proof with no feeds, or with a feed no rule
+shares (`Policy.shares`), or whose projection
 `projectsOutputs` refuses, is refused on every store: the refusal is final,
 and reveals nothing about the store. -/
 theorem readFacts_final {P : Policy} (hb : p.bound = true)
