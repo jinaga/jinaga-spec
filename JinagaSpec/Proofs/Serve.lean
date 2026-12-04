@@ -116,13 +116,6 @@ theorem serve_served {P : Policy} {s : Session} {u : User} {f : Proof} :
 
 /-! ## T3: a read adds nothing -/
 
-theorem canonical_of_correspondences {s t : Specification} {γ : List (Name × Name)} (h : γ ∈ s.correspondences t) :
-    s.canonical = true := by
-  simp only [Specification.correspondences] at h
-  split at h
-  · simp_all
-  · cases h
-
 theorem lookup_zip_isSome : ∀ {ns : List Name} {xs : List FactId} {n : Name}, n ∈ ns → ns.length = xs.length →
     ((ns.zip xs).lookup n).isSome
   | m :: ns, x :: xs, n, hn, hl => by
@@ -190,7 +183,7 @@ theorem reads_relevant {P : Policy} {p : Proof} {u : User} {H B : Graph} (hb : p
     forall_exists_index, and_imp, forall_apply_eq_imp_iff₂] at hd
   obtain ⟨R, hR, hc⟩ := hd.2 f hf'
   obtain ⟨_, _, γ, hγ, _⟩ := Rule.covers_sound hc
-  exact covers_tupled hR hc (tuples_feedProof hb hf' (canonical_of_correspondences hγ) ht) hid
+  exact covers_tupled hR hc (tuples_feedProof hb hf' (canonical_of_correspondences hγ).1 ht) hid
 
 /-! ## T7: a rule's own feeds -/
 
@@ -223,11 +216,59 @@ theorem feed_own {P : Policy} {r : Replicator} {R : Rule} (hR : R ∈ P.rules) {
     · rw [Rule.names_congr fun l hl => ?_]
       · exact hn
       obtain ⟨l', hl', he⟩ := List.mem_map.mp (hu l hl)
-      have hp : (l'.name, l'.name) ∈ f'.usedGiven.map fun l => (l.name, l.name) := List.mem_map_of_mem hl'
-      have := find?_snd (by simpa [List.map_map, Function.comp_def] using hnd) hp
-      simp only [assignment, this, ← he]
+      rw [← he, assignment_refl hnd _ (List.mem_map_of_mem hl')]
       exact hgiv l' hl'
   have : (P.rules.any fun R => R.covers u { spec := f', givens } r.store) = true := List.any_eq_true.mpr ⟨R, hR, hcov⟩
   simp only [Replicator.feed, this, ite_true]
+
+/-- **T7, for content, in every equivalent writing.** A proof with a
+descendant that has the canonical form of a descendant `d'` of a rule's share
+specification, under a correspondence whose assignment names `u`, reads the
+content of every fact a solution of `d'` from that assignment binds to an
+unknown, when the store holds the givens `d'` uses and `d'.keySpec` is well
+formed and connected. -/
+theorem content_equivalent {P : Policy} {R : Rule} (hR : R ∈ P.rules) {p : Proof} {d d' : Specification}
+    (hd : d ∈ p.spec.descendants) (hd' : d' ∈ R.share.descendants) {γ : List (Name × Name)}
+    (hγ : γ ∈ d.correspondences d') {u : User} (hn : R.names g u (assignment γ (d.bindGivens p.givens)) = true)
+    (hkb : (isWellFormedDeep d'.keySpec && isConnectedDeep d'.keySpec) = true)
+    (hheld : ∀ l ∈ d'.usedGiven, g.has (assignment γ (d.bindGivens p.givens)) l = true) {σ : Env}
+    (hσ : σ ∈ evalMatches g (assignment γ (d.bindGivens p.givens)) d'.matchList) {m : Match}
+    (hm : m ∈ d'.matchList) (hk : σ m.unknown.name = some key) : P.admits g u key p = true := by
+  refine List.any_eq_true.2 ⟨R, hR, List.any_eq_true.2 ⟨(d', assignment γ (d.bindGivens p.givens)), ?_, ?_⟩⟩
+  · exact List.mem_flatMap.2 ⟨d, hd, List.mem_flatMap.2 ⟨d', hd', List.mem_map_of_mem hγ⟩⟩
+  · simp only [hn, Bool.true_and]
+    exact keyProof_complete (canonical_of_correspondences hγ).2 hkb hheld hσ hm hk
+
+/-- **T7, for content.** A rule's own share specification, requested with
+givens the store holds, under which the rule names `u`, reads the content of
+every fact a solution of one of its descendants binds to an unknown, when the
+descendant is canonical, its `keySpec` is well formed and connected, and it
+uses every given of the share specification or the rule has no user query. -/
+theorem content_own {P : Policy} {R : Rule} (hR : R ∈ P.rules) {p : Proof} (hs : p.spec = R.share)
+    {d : Specification} (hd : d ∈ R.share.descendants) (hc : d.canonical = true)
+    (hkb : (isWellFormedDeep d.keySpec && isConnectedDeep d.keySpec) = true)
+    {u : User} (hn : R.names g u (p.spec.bindGivens p.givens) = true)
+    (huse : R.user = none ∨ ∀ l ∈ R.share.given, l.name ∈ d.usedGiven.map (·.name))
+    (hheld : ∀ l ∈ d.usedGiven, g.has (p.spec.bindGivens p.givens) l = true) {σ : Env}
+    (hσ : σ ∈ evalMatches g (p.spec.bindGivens p.givens) d.matchList) {m : Match}
+    (hm : m ∈ d.matchList) (hk : σ m.unknown.name = some key) : P.admits g u key p = true := by
+  have hnd := (canonical_spec hc).1
+  have hdg : d.given = p.spec.given := by
+    obtain ⟨x, -, rfl⟩ := List.mem_map.1 hd; exact hs.symm ▸ rfl
+  have hag : Agree (d.usedGiven.map (·.name)) (p.spec.bindGivens p.givens)
+      (assignment (d.usedGiven.map fun l => (l.name, l.name)) (d.bindGivens p.givens)) := fun n hn' => by
+    rw [assignment_refl hnd _ hn', Specification.bindGivens, Specification.bindGivens, hdg]
+  obtain ⟨σ2, hσ2, hag2⟩ := evalMatches_agree g _ _ _ _ (canonical_spec hc).2.2 hag σ hσ
+  refine content_equivalent hR (hs ▸ hd) hd (correspondences_refl hc) ?_ hkb (fun l hl => ?_) hσ2 hm
+    ((hag2 _ (List.mem_append_right _ (List.mem_map_of_mem hm))).symm.trans hk)
+  · rcases huse with hu | hu
+    · simp [Rule.names, hu]
+    · rw [Rule.names_congr fun l hl => ?_]
+      · exact hn
+      obtain ⟨l', hl', he⟩ := List.mem_map.mp (hu l hl)
+      rw [← he]
+      exact (hag l'.name (List.mem_map_of_mem hl')).symm
+  · rw [Graph.has, ← hag l.name (List.mem_map_of_mem hl)]
+    exact hheld l hl
 
 end JinagaSpec

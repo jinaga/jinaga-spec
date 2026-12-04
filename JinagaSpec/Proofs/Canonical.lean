@@ -613,6 +613,20 @@ theorem assignment_pair {γ : List (Name × Name)} (hnd : (γ.map (·.2)).Nodup)
     ∀ p ∈ γ, env p.1 = assignment γ env p.2 := fun p hp => by
   simp [assignment, find?_snd hnd hp]
 
+/-- The identity correspondence gives each given the fact it had. -/
+theorem assignment_refl {U : List Label} (hnd : (U.map (·.name)).Nodup) (env : Env) {n : Name}
+    (hn : n ∈ U.map (·.name)) : assignment (U.map fun l => (l.name, l.name)) env n = env n := by
+  obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hn
+  exact (assignment_pair (by simpa [List.map_map, Function.comp_def] using hnd) env _ (List.mem_map_of_mem hl)).symm
+
+/-- Only specifications in canonical form correspond. -/
+theorem canonical_of_correspondences {s t : Specification} {γ : List (Name × Name)} (h : γ ∈ s.correspondences t) :
+    s.canonical = true ∧ t.canonical = true := by
+  simp only [Specification.correspondences] at h
+  split at h
+  · simp_all
+  · cases h
+
 /-- **Corresponding solutions.** If `γ` is a correspondence of `s` to `t`,
 every solution of `s`'s matches from `env` has a solution of `t`'s matches
 from the facts `γ` gives `t`'s givens, which binds every fact `s` binds to an

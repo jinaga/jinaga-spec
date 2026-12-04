@@ -62,13 +62,21 @@ theorem evalMatches_path {g : Graph} : ∀ {S : List Name} {ms : List Match} {en
       simpa [holds, PathCondition.holds, hu, hl] using (allHold_iff cs).1 hc _ hpc
     · exact evalMatches_path hsr hwr hr mt hm pc hpc
 
+/-- The proof includes `key` on `g`: some result of a descendant of the
+specification, its givens held, binds to `key` a projected label that is not
+an input, neither a given nor equated with one by the matches. -/
+def Proof.Includes (p : Proof) (g : Graph) (key : FactId) : Prop :=
+  ∃ d ∈ p.spec.descendants, d.given.all (g.has (d.bindGivens p.givens)) = true ∧
+    ∃ l ∈ d.projection.labels, d.isInput l = false ∧
+      ∃ σ ∈ evalMatches g (d.bindGivens p.givens) d.matchList, σ l = some key
+
 /-- **The structural check is sound.** If every projected label names an
 output or is reached from one (`projectsOutputs`), every fact the proof
 yields is included, or an ancestor of an included fact. -/
 theorem projectsOutputs_sound {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, WellFormed d)
     (ho : p.spec.projectsOutputs = true) (hy : p.yields g x = true) :
     p.Includes g x ∨ ∃ y, p.Includes g y ∧ g.Ancestor x y := by
-  obtain ⟨d, hd, hg, l, hl, -, σ, hσ, hx⟩ := (p.yieldsWhere_iff g x _).1 hy
+  obtain ⟨d, hd, hg, l, hl, σ, hσ, hx⟩ := (p.yields_iff_exists g x).1 hy
   have hin : ∀ m ∈ d.projection.labels, d.isInput m = false → ∀ y, σ m = some y → p.Includes g y :=
     fun m hm hi y hy => ⟨d, hd, hg, m, hm, hi, σ, hσ, hy⟩
   cases hi : d.isInput l

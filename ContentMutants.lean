@@ -5,14 +5,13 @@ import CheckGen
 # Mutants of the content store
 
 One read handler, one write handler and one save step, parameterized over the
-rule each mutant breaks. Shared by `check-content`, which checks that SEC-1 to
-SEC-5, `read_badRequest`, `confirmsIncludes_eq_includes`, `read_admitted`,
-`Replicator.save_fresh`, `Replicator.run_closed` and the hold's theorems rule out each one, and `lake exe vectors`, which checks that the content vectors
-catch each one.
-
-A mutant labelled `vectors:` is one the random histories and the fixture do
-not reach: the vectors catch it (`ContentCases.lean`), and `check-content`
-does not require a statement to.
+rule each mutant breaks. Shared by `check-content`, which checks that
+`read_returned` (T4), `admits_erase` (T5), `read_admitted`, SEC-2 to SEC-5,
+`read_badRequest`, `Replicator.save_fresh`, `Replicator.run_closed` and the
+hold's theorems rule out each one, and `lake exe vectors`, which checks that
+the content vectors catch each one. A mutant labelled `vectors:` admits more
+than the rules do, but only what some rule's own specification returns, so no
+theorem tells it apart: the vectors of jinaga-spec#88's table do.
 -/
 open JinagaSpec
 
@@ -21,60 +20,36 @@ deriving instance BEq for Condition, Match
 deriving instance BEq for Projection, Component
 deriving instance BEq for Specification
 
-/-- The correspondences of one feed to one rule feed. -/
+/-- The correspondences of one specification to another. -/
 abbrev Corrs := List (List (Name × Name))
 
-/-- What `Policy.distributes` computes from the specifications alone, once:
-each rule's feeds, the feeds of the proofs' specifications with their
-correspondences to each rule's feeds, and whether each rule's user query is
-bound. `check-content` asks for the decision on every read of every mutant,
-and recomputing these dominated its time. With `specs` and `bounds` empty,
-nothing is memoized: `Prepared.distributes` and `Prepared.reactive` are
-`Policy.distributes` and `Policy.reactive`, which `check-content` confirms on
-every read. -/
-structure Prepared where
-  policy : Policy
-  rules : List (Rule × List Specification)
-  /-- The correspondences of a feed to a rule feed: `Specification.correspondences`,
-  or a mutant's. -/
-  corr : Specification → Specification → Corrs := Specification.correspondences
-  /-- Each feed of each specification, with `corr` to each rule's feeds, rule by rule. -/
-  specs : List (Specification × List (Specification × List (List Corrs))) := []
-  bounds : List (Specification × Bool) := []
+/-- A specification, as a comparison reads it: transformed (`Corr.pre`), its
+canonical form, and whether it is in canonical form. Computed once per
+specification, not once per pair compared. -/
+structure Prep where
+  spec : Specification
+  form : Form
+  canonical : Bool
 
-/-- `corr` of the feed `f` to each rule's feeds, rule by rule. -/
-def Prepared.corrsOf (k : Prepared) (f : Specification) : List (List Corrs) :=
-  k.rules.map fun (_, rfs) => rfs.map (k.corr f)
+/-- How the decision compares specifications: `Specification.correspondences`
+is `cmp` on the canonical forms of `pre` of each, with `pre` the identity;
+a mutant changes either. -/
+structure Corr where
+  pre : Specification → Specification := id
+  cmp : Prep → Prep → Corrs
 
-/-- `k` with the correspondences `c`, memoized for the same specifications. -/
-def Prepared.withCorr (k : Prepared) (c : Specification → Specification → Corrs) : Prepared :=
-  let k := { k with corr := c }
-  { k with specs := k.specs.map fun (s, fs) => (s, fs.map fun (f, _) => (f, k.corrsOf f)) }
+def Corr.prep (c : Corr) (s : Specification) : Prep :=
+  let s := c.pre s
+  { spec := s, form := s.form, canonical := s.canonical }
 
-/-- `P` prepared, with the feeds of `specs` and the user queries' `Proof.bound`. -/
-def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := false) : Prepared :=
-  let bounds := if memo then (P.rules.filterMap (·.user)).map fun q => (q, isWellFormedDeep q && isConnectedDeep q) else []
-  let k : Prepared := { policy := P, rules := P.rules.map fun R => (R, R.share.feeds), bounds }
-  { k with specs := specs.map fun s => (s, s.feeds.map fun f => (f, k.corrsOf f)) }
+def Corr.corr (c : Corr) (s t : Specification) : Corrs := c.cmp (c.prep s) (c.prep t)
 
-/-- The feeds of `p`, each with its correspondences to each rule's feeds. -/
-def Prepared.feeds (k : Prepared) (p : Proof) : List (Proof × List (List Corrs)) :=
-  let fs := match k.specs.find? (·.1 == p.spec) with
-    | some (_, fs) => fs
-    | none => p.spec.feeds.map fun f => (f, k.corrsOf f)
-  fs.map fun (f, cs) => (p.feedProof f, cs)
-
-def Prepared.bound (k : Prepared) (q : Proof) : Bool :=
-  match k.bounds.find? (·.1 == q.spec) with
-  | some (_, b) => q.givens.length == q.spec.given.length && b
-  | none => q.bound
-
-/-! ## Mutants of the canonical comparison
+/-! ## Mutants of the comparison
 
 One comparison of canonical forms, parameterized over what it compares
 (`Compare`), and transforms of the specifications compared. With no field
-changed and no transform, `correspondencesWith` is
-`Specification.correspondences`, which `check-content` confirms through
+changed and no transform, `Compare.cmp` is `Specification.correspondences`,
+which `check-content` confirms through `Policy.admits` and
 `Policy.distributes` on every read. -/
 
 def sublists {α : Type} : List α → List (List α)
@@ -91,7 +66,7 @@ structure Compare where
   nested : Bool := true
   /-- Pair the conditions in the order written, not by a bijection. -/
   ordered : Bool := false
-  /-- Ask only that the feed's form be within the rule feed's. -/
+  /-- Ask only that the first form be within the second. -/
   within : Bool := false
 
 partial def Compare.equiv (c : Compare) (π : List (Name × Name)) (F F' : Form) : Bool :=
@@ -104,19 +79,109 @@ partial def Compare.equiv (c : Compare) (π : List (Name × Name)) (F F' : Form)
     (!c.conds || if c.ordered then F.conds.length == F'.conds.length && (F.conds.zip F'.conds).all fun (x, y) => cond x y
       else same cond F.conds F'.conds)
 
-/-- `Specification.correspondences`, comparing with `c` after `pre`. -/
-def Compare.correspondences (c : Compare) (pre : Specification → Specification) (s t : Specification) :
-    List (List (Name × Name)) :=
-  let s := pre s
-  let t := pre t
-  -- Within a rule feed, the feed's facts are some of the rule feed's.
+/-- `Specification.correspondences`, comparing with `c`. -/
+def Compare.cmp (c : Compare) (s t : Prep) : Corrs :=
+  -- Within the second, the first's facts are some of the second's.
   let targets := if c.within then sublists t.form.nodes else [t.form.nodes]
-  let F := s.form
-  let F' := t.form
   if s.canonical && t.canonical then
-    (bijections s.usedGiven t.usedGiven).filter fun γ => targets.any fun ns =>
-      (bijections F.nodes ns).any fun lam => fresh lam γ && c.equiv (lam ++ γ) F F'
+    (bijections s.spec.usedGiven t.spec.usedGiven).filter fun γ => targets.any fun ns =>
+      (bijections s.form.nodes ns).any fun lam => fresh lam γ && c.equiv (lam ++ γ) s.form t.form
   else []
+
+instance : Inhabited Corr := ⟨{ cmp := ({} : Compare).cmp }⟩
+
+/-- `Prepared`'s memo of the rules: each rule, its feeds, and its share
+specification's descendants, each with its `Prep`. -/
+abbrev Rules := List (Rule × List Prep × List (Specification × Prep))
+
+def Corr.rules (c : Corr) (P : Policy) : Rules :=
+  P.rules.map fun R => (R, R.share.feeds.map c.prep, R.share.descendants.map fun d => (d, c.prep d))
+
+/-- What `Policy.admits` and `Policy.distributes` compute from the
+specifications alone, once: each rule's feeds and descendants, the feeds of
+the proofs' specifications with their correspondences to each rule's feeds,
+the descendants of the proofs' specifications with their correspondences to
+each rule's descendants, and whether each user query and each rule
+descendant's `keySpec` is bound. `check-content` asks for the decision on
+every read of every mutant, and recomputing these dominated its time. With
+`specs`, `contents` and `bounds` empty, nothing is memoized but the rules:
+`Prepared.admits`, `Prepared.distributes` and `Prepared.reactive` are
+`Policy.admits`, `Policy.distributes` and `Policy.reactive`, which
+`check-content` confirms on every read. -/
+structure Prepared where
+  policy : Policy
+  /-- The comparison: `Specification.correspondences`, or a mutant's. -/
+  corr : Corr := default
+  rules : Rules
+  /-- Each feed of each specification, its fact, field and hash projections
+  dropped (`Specification.erase`, whose feeds are the specification's,
+  `feeds_erase`), with `corr` to each rule's feeds, rule by rule. -/
+  specs : List (Specification × List (Specification × List (List Corrs))) := []
+  /-- Each specification, its fact, field and hash projections dropped
+  (`Specification.erase`), rule by rule, with each descendant of it, each
+  descendant of the rule's share specification, and `corr` of the one to the
+  other. Neither the correspondences nor what the decision reads of the
+  descendants depends on those projections (`correspondences_key`), so a
+  specification shares its entry with every other that differs from it only
+  there: `admits_erase`'s reads among them. -/
+  contents : List (Specification × List (List (Specification × Specification × Corrs))) := []
+  bounds : List (Specification × Bool) := []
+
+/-- `corr` of the feed `f` to each rule's feeds, rule by rule. -/
+def Prepared.corrsOf (k : Prepared) (f : Specification) : List (List Corrs) :=
+  let a := k.corr.prep f
+  k.rules.map fun (_, rfs, _) => rfs.map (k.corr.cmp a)
+
+/-- `Rule.contentMatches`' pairs of descendants for the specification `s`, rule by rule. -/
+def Prepared.contentsOf (k : Prepared) (s : Specification) : List (List (Specification × Specification × Corrs)) :=
+  let ds := s.descendants.map fun d => (d, k.corr.prep d)
+  k.rules.map fun (_, _, rds) => ds.flatMap fun (d, a) => rds.map fun (d', b) => (d, d', k.corr.cmp a b)
+
+/-- `k` with the comparison `c`, memoized again for the same specifications:
+their feeds' if `feeds`, and their descendants' if `contents`. A mutant of
+the fact read asks only the first, and one of the content read only the
+second. -/
+def Prepared.withCorr (k : Prepared) (c : Corr) (feeds contents : Bool) : Prepared :=
+  let k := { k with corr := c, rules := c.rules k.policy }
+  { k with specs := if feeds then k.specs.map (fun (s, fs) => (s, fs.map fun (f, _) => (f, k.corrsOf f))) else [],
+           contents := if contents then k.contents.map (fun (s, _) => (s, k.contentsOf s)) else [] }
+
+/-- `P` prepared, with the feeds and descendants of `specs`, and `Proof.bound`
+of the user queries and the rules' `keySpec`s. -/
+def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := false) : Prepared :=
+  let bounds := if memo then
+      ((P.rules.filterMap (·.user)) ++ P.rules.flatMap (·.share.descendants.map (·.keySpec))).map fun q =>
+        (q, isWellFormedDeep q && isConnectedDeep q)
+    else []
+  let k : Prepared := { policy := P, rules := (default : Corr).rules P, bounds }
+  let erased := (specs.map (·.erase)).eraseDups
+  { k with specs := erased.map (fun s => (s, s.feeds.map fun f => (f, k.corrsOf f))),
+           contents := erased.map fun s => (s, k.contentsOf s) }
+
+/-- The feeds of `p`, each with its correspondences to each rule's feeds. -/
+def Prepared.feeds (k : Prepared) (p : Proof) : List (Proof × List (List Corrs)) :=
+  let fs := match k.specs.find? (·.1 == p.spec.erase) with
+    | some (_, fs) => fs
+    | none => p.spec.feeds.map fun f => (f, k.corrsOf f)
+  fs.map fun (f, cs) => (p.feedProof f, cs)
+
+def Prepared.bound (k : Prepared) (q : Proof) : Bool :=
+  match k.bounds.find? (·.1 == q.spec) with
+  | some (_, b) => q.givens.length == q.spec.given.length && b
+  | none => q.bound
+
+/-- `Rule.contentMatches`, rule by rule, each with the proof's descendant it
+comes from. -/
+def Prepared.contentMatches (k : Prepared) (p : Proof) : List (Rule × List (Specification × Specification × Env)) :=
+  let cs := match k.contents.find? (·.1 == p.spec.erase) with
+    | some (_, cs) => cs
+    | none => k.contentsOf p.spec
+  (k.rules.zip cs).map fun ((R, _, _), ts) =>
+    (R, ts.flatMap fun (d, d', γs) => γs.map fun γ => (d, d', assignment γ (d.bindGivens p.givens)))
+
+/-- `Rule.names`. -/
+def Prepared.names (k : Prepared) (R : Rule) (g : Graph) (u : User) (a : Env) : Bool :=
+  R.user.isNone || (R.userProof a).any fun q => k.bound q && q.confirms g u
 
 /-- jinaga.js's alias (jinaga/jinaga.js#478): a path condition with no roles
 that is not its match's first adds no fact, so it is dropped. -/
@@ -146,72 +211,141 @@ partial def mergeOuter (outer : List Name) (ms : List Match) : List Match :=
 def JinagaSpec.Specification.mapMatches (f : Specification → List Match → List Match) (s : Specification) : Specification :=
   { s with matchList := f s s.matchList }
 
+/-- A comparison mutant, with no transform. -/
+def comparing (c : Compare) : Corr := { cmp := c.cmp }
+
+/-- jinaga.js's `permutationsOf` (jinaga/jinaga.js#477): every assignment of
+the givens by type, once some correspondence exists. -/
+def everyAssignment : Corr :=
+  { cmp := fun s t => if (({} : Compare).cmp s t).isEmpty then [] else bijections s.spec.usedGiven t.spec.usedGiven }
+
+/-- jinaga.js's aliases (jinaga/jinaga.js#478). -/
+def jinagaAliases : Corr := { (default : Corr) with pre := (·.mapMatches fun _ => dropAliases) }
+
+/-- Two givens a specification equates merged into the first. -/
+def mergeGivens : Corr := { (default : Corr) with pre := (·.mapMatches fun s => mergeOuter (s.given.map (·.name))) }
+
+/-! ## Mutants of the distribution rules' check on feeds
+
+`Policy.distributes`, which the fact read and the feed endpoint ask, not the
+content read. -/
+
 /-- What a mutant of `Policy.distributes` changes. With no field changed,
 `Distribution.distributes` is `Policy.distributes`, which `check-content`
 confirms on every read. -/
 structure Distribution where
-  /-- The correspondences of a feed to a rule feed tried; `none` is
-  `Specification.correspondences`. Applied once per history
-  (`Distribution.prepare`), not on each read. -/
-  corr : Option (Specification → Specification → List (List (Name × Name))) := none
   /-- The rule's user query must name the reader. -/
   users : Bool := true
   /-- One rule must cover every feed. -/
   oneRule : Bool := false
   /-- A proof with no feeds is distributed. -/
   vacuous : Bool := false
-  /-- Every feed is asked about, not only the first. -/
-  everyFeed : Bool := true
 
 /-- `Rule.assignments`, from the feed's correspondences to the rule's feeds. -/
 def assignmentsOf (cs : List Corrs) (f : Proof) : List Env :=
   cs.flatMap fun c => c.map fun γ => assignment γ (f.spec.bindGivens f.givens)
 
-/-- `Policy.userProofs`. -/
-def Prepared.userProofs (k : Prepared) (p : Proof) : List Proof :=
-  (k.feeds p).flatMap fun (f, css) => (k.rules.zip css).flatMap fun ((R, _), cs) =>
-    (assignmentsOf cs f).filterMap R.userProof
-
-/-- `Policy.wakes`. -/
-def Prepared.wakes (k : Prepared) (g : Graph) (B : List Fact) (h : Held) : Bool :=
-  h.user.any fun u => h.proof.mayChange g B h.key || (k.userProofs h.proof).any (·.mayChange g B u)
-
 /-- `Rule.covers`, with the user query `m` makes. -/
 def Distribution.covers (m : Distribution) (k : Prepared) (R : Rule) (cs : List Corrs) (u : User)
     (f : Proof) (g : Graph) : Bool :=
-  (assignmentsOf cs f).any fun a =>
-    !m.users || R.user.isNone || (R.userProof a).any fun q => k.bound q && q.confirms g u
-
-/-- `k` with `m`'s correspondences. -/
-def Distribution.prepare (m : Distribution) (k : Prepared) : Prepared :=
-  match m.corr with
-  | some c => k.withCorr c
-  | none => k
+  (assignmentsOf cs f).any fun a => !m.users || k.names R g u a
 
 def Distribution.distributes (m : Distribution) (k : Prepared) (g : Graph) (u : User) (p : Proof) : Bool :=
   match k.feeds p with
   | [] => m.vacuous
-  | fs@(f :: _) =>
-    let fs := if m.everyFeed then fs else [f]
-    if m.oneRule then k.rules.zipIdx.any fun ((R, _), i) => fs.all fun (f, css) => m.covers k R (css.getD i []) u f g
-    else fs.all fun (f, css) => (k.rules.zip css).any fun ((R, _), cs) => m.covers k R cs u f g
+  | fs =>
+    if m.oneRule then k.rules.zipIdx.any fun ((R, _, _), i) => fs.all fun (f, css) => m.covers k R (css.getD i []) u f g
+    else fs.all fun (f, css) => (k.rules.zip css).any fun ((R, _, _), cs) => m.covers k R cs u f g
 
 /-- `Policy.distributes`. -/
 def Prepared.distributes (k : Prepared) (u : User) (p : Proof) (g : Graph) : Bool :=
   ({} : Distribution).distributes k g u p
-
-/-- `Policy.admits`. -/
-def Prepared.admits (k : Prepared) (g : Graph) (u : User) (key : FactId) (p : Proof) : Bool :=
-  k.distributes u p g && p.includes g key
 
 /-- `Policy.shares`. -/
 def Prepared.shares (k : Prepared) (p : Proof) : Bool :=
   let fs := k.feeds p
   !fs.isEmpty && fs.all fun (_, css) => css.any (·.any (!·.isEmpty))
 
+/-! ## Mutants of the content decision -/
+
+/-- `ms` with every condition but path conditions dropped. -/
+def dropConditions (ms : List Match) : List Match :=
+  ms.map fun m => .mk m.unknown (m.conditions.filter fun | .path _ => true | _ => false)
+
+/-- `ms` with the conditions inside its conditions dropped. -/
+def dropNested (ms : List Match) : List Match :=
+  ms.map fun m => .mk m.unknown (m.conditions.map fun
+    | .existential e ms' => .existential e (dropConditions ms')
+    | c => c)
+
+/-- `d.keySpec`, projecting the givens too. -/
+def keySpecWithGivens (d : Specification) : Specification :=
+  let cs : List Component := (d.matchList.map (·.unknown.name) ++ d.usedGiven.map (·.name)).map fun n => .fact n n
+  { d.keySpec with projection := .composite cs }
+
+/-- What a mutant of `Policy.admits` changes. With no field changed,
+`Admission.admits` is `Policy.admits`, which `check-content` confirms on every
+read: it reads the key proof as `keyProof_sound` and `keyProof_complete`
+prove it equal to `Proof.confirms`. -/
+structure Admission where
+  /-- The rule must name the reader. -/
+  users : Bool := true
+  /-- The rule's solution must bind the key. -/
+  key : Bool := true
+  /-- The store must hold the givens the rule's descendant uses. -/
+  held : Bool := true
+  /-- What the key check runs of the rule's descendant. -/
+  keySpec : Specification → Specification := Specification.keySpec
+  /-- Every descendant of the proof is matched, not only the specification itself. -/
+  children : Bool := true
+  /-- The naming and the key may come from different matches. -/
+  split : Bool := false
+  /-- The key is checked with the reader's own proof, at the labels it projects. -/
+  ownProof : Bool := false
+  /-- The decision is by feeds: the rules distribute the proof, and the proof
+  yields the key (jinaga-spec#82). -/
+  byFeeds : Bool := false
+
+def Admission.admits (m : Admission) (k : Prepared) (g : Graph) (u : User) (key : FactId) (p : Proof) : Bool :=
+  if m.byFeeds then k.distributes u p g && p.confirms g key else
+  let ms := (k.contentMatches p).flatMap fun (R, ts) =>
+    (ts.filter fun (d, _, _) => m.children || d.matchList.length == p.spec.matchList.length).map fun (_, d', a) =>
+      (R, d', a)
+  let names (R : Rule) (a : Env) : Bool := !m.users || k.names R g u a
+  -- `d.keyProof a` bound and confirming the key, read as `keyProof_sound`
+  -- and `keyProof_complete` prove it: the givens held, and a solution binding
+  -- a projected label to the key. Pinning each unknown in turn, as
+  -- `Proof.confirms` does, dominated the check's time.
+  let binds (d : Specification) (a : Env) : Bool := !m.key ||
+    if m.ownProof then p.confirms g key
+    else
+      let q := m.keySpec d
+      ((d.usedGiven.mapM fun l => a l.name).any fun givens => k.bound { spec := d.keySpec, givens }) &&
+        (!m.held || d.usedGiven.all (g.has a)) &&
+        (evalMatches g a q.matchList).any fun σ => q.projection.labels.any (σ · == some key)
+  if m.split then ms.any (fun (R, _, a) => names R a) && ms.any fun (_, d, a) => binds d a
+  else ms.any fun (R, d, a) => names R a && binds d a
+
+/-- `Policy.admits`. -/
+def Prepared.admits (k : Prepared) (g : Graph) (u : User) (key : FactId) (p : Proof) : Bool :=
+  ({} : Admission).admits k g u key p
+
 /-- `Policy.reactive`. -/
 def Prepared.reactive (k : Prepared) (u : User) (p : Proof) (g : Graph) : Bool :=
-  !k.distributes u p g && k.shares p
+  let ms := k.contentMatches p
+  ms.any (!·.2.isEmpty) && !ms.any fun (R, ts) => ts.any fun (_, _, a) => k.names R g u a
+
+/-- `Policy.userProofs`. -/
+def Prepared.userProofs (k : Prepared) (p : Proof) : List Proof :=
+  (k.contentMatches p).flatMap fun (R, ts) => ts.filterMap fun (_, _, a) => R.userProof a
+
+/-- `Policy.keyProofs`. -/
+def Prepared.keyProofs (k : Prepared) (p : Proof) : List Proof :=
+  (k.contentMatches p).flatMap fun (_, ts) => ts.filterMap fun (_, d, a) => d.keyProof a
+
+/-- `Policy.wakes`. -/
+def Prepared.wakes (k : Prepared) (g : Graph) (B : List Fact) (h : Held) : Bool :=
+  h.user.any fun u => (k.keyProofs h.proof).any (·.mayChange g B h.key) || (k.userProofs h.proof).any (·.mayChange g B u)
 
 /-- What a mutant changes. With no field changed, `readWith`, `writeWith` and
 `stepWith` are `Replicator.read`, `Replicator.write` and `Replicator.step`, which `check-content` confirms on
@@ -221,12 +355,10 @@ structure Mutant where
   bound : Option (Proof → Bool) := none
   /-- How a read finds the object for a key. -/
   lookup : Policy → Replicator → FactId → Option Bytes := fun _ r k => r.objects.lookup k
-  /-- Whether the distribution rules let a reader run the proof (RR-3). -/
-  distributes : Prepared → Graph → User → Proof → Bool := fun k g u p => k.distributes u p g
-  /-- What the decision computes once per history (`Distribution.prepare`). -/
-  prepare : Prepared → Prepared := id
-  /-- The replicator's check that the proof includes the key (RR-4). -/
-  confirm : Graph → FactId → Proof → Bool := fun g key p => p.confirmsIncludes g key
+  /-- Whether the rules let a reader have the key's content (RR-3, RR-4). -/
+  admits : Prepared → Graph → User → FactId → Proof → Bool := fun k g u key p => k.admits g u key p
+  /-- The correspondences the decision compares with, once per history (`Prepared.withCorr`). -/
+  corr : Option Corr := none
   /-- Answer 404 before checking the proof. -/
   existenceFirst : Bool := false
   /-- Whether the writer may create the fact. -/
@@ -245,6 +377,12 @@ structure Mutant where
   predecessor it names. -/
   checkClosed : Bool := true
 
+/-- `k` with `m`'s correspondences. -/
+def Mutant.prepare (m : Mutant) (k : Prepared) : Prepared :=
+  match m.corr with
+  | some c => k.withCorr c (feeds := false) (contents := true)
+  | none => k
+
 /-- `Replicator.read`, with the rules `m` changes. The decision reads only the
 fact store (its fields take a `Graph`), so a caller that asks the same read
 of several states with one store may pass it as `decided`. -/
@@ -255,7 +393,7 @@ def readWith (m : Mutant) (P : Policy) (r : Replicator) (user : Option User) (ke
   | some u =>
     if !(m.bound.getD Proof.bound) p then .badRequest
     else if m.existenceFirst && (m.lookup P r key).isNone then .notUploaded
-    else if !(decided.getD (m.distributes k r.store u p && m.confirm r.store key p)) then .forbidden
+    else if !(decided.getD (m.admits k r.store u key p)) then .forbidden
     else match m.lookup P r key with
       | none => .notUploaded
       | some o => .ok o
@@ -296,88 +434,46 @@ def byContentHash (P : Policy) (r : Replicator) (k : FactId) : Option Bytes :=
   | none => none
   | some h => (r.objects.find? fun (k', _) => (r.store.factOf k').bind P.contentHash == some h).map (·.2)
 
-/-- What a mutant of the replicator's check, `Proof.confirmsIncludes`,
-changes. With no field changed, `confirmsWith` is `Proof.confirmsIncludes`,
-which `check-content` confirms on every read. -/
-structure Check where
-  /-- The specifications checked: every descendant, or fewer. -/
-  descendants : Specification → List Specification := Specification.descendants
-  /-- The labels of a descendant that may hold the key: those projected
-  that are not inputs, or more. -/
-  labels : Specification → List Name := fun d => d.projection.labels.filter (!d.isInput ·)
-  /-- The pinned match keeps its own conditions. -/
-  keepConditions : Bool := true
-  /-- Every given must be held. -/
-  held : Bool := true
-
-def Check.pinResult (c : Check) (d : Specification) (u : Label) : Specification :=
-  { given := d.given ++ [{ name := pinLabel, type := u.type }], projection := .fact u.name,
-    matchList := d.matchList.map fun m => if m.unknown.name == u.name then
-      .mk m.unknown (pinCondition :: if c.keepConditions then m.conditions else []) else m }
-
-def Check.bindsResult (c : Check) (d : Specification) (g : Graph) (env : Env) (key : FactId) (l : Name) : Bool :=
-  match d.matchList.find? (·.unknown.name == l) with
-  | some m => !((reorderOrSelf (c.pinResult d m.unknown)).evaluate g (env.bind pinLabel key)).isEmpty
-  | none => env l == some key && !(evalMatches g env d.matchList).isEmpty
-
-def confirmsWith (c : Check) (p : Proof) (g : Graph) (key : FactId) : Bool :=
-  (c.descendants p.spec).any fun d =>
-    let env := d.bindGivens p.givens
-    (!c.held || d.given.all (g.has env)) && (c.labels d).any (c.bindsResult d g env key)
-
-/-- Mutants of the replicator's check that the proof includes the key. -/
-def checkMutants : List (String × Check) := [
-  ("read_admitted: check the top-level specification only, ignoring child specifications",
-    { descendants := fun s => [s] }),
-  ("SEC-1: include the key at any projected label, a given included", { labels := (·.projection.labels) }),
-  -- A label-based test: a label is an input only if it is a given's name, so
-  -- an alias of a given (`x = d`) passes.
-  ("SEC-1: decide whether a label is an input by its name",
-    { labels := fun d => d.projection.labels.filter fun l => !d.given.any (·.name == l) }),
-  ("SEC-1: drop the pinned match's own conditions", { keepConditions := false }),
-  ("confirmsIncludes_eq_includes: skip the check that the givens are held", { held := false })
+/-- Mutants of the content decision. -/
+def admissionMutants : List (String × Admission) := [
+  ("read_returned: skip the user query", { users := false }),
+  ("read_returned: no check that the rule's solution binds the key", { key := false }),
+  ("read_returned: decide by feeds, and the key's place in the proof's results", { byFeeds := true }),
+  ("read_returned: name the reader and bind the key through different matches", { split := true }),
+  ("read_returned: bind the key to a given too", { keySpec := keySpecWithGivens }),
+  ("read_returned: drop the rule's conditions when binding the key",
+    { keySpec := fun d => (d.mapMatches fun _ => dropConditions).keySpec }),
+  ("read_admitted: drop the conditions inside the rule's conditions when binding the key",
+    { keySpec := fun d => (d.mapMatches fun _ => dropNested).keySpec }),
+  ("read_admitted: match the proof's specification only, not its child specifications", { children := false }),
+  ("admits_erase: check the key at the labels the proof projects", { ownProof := true }),
+  ("vectors: skip the check that the rule's givens are held", { held := false })
 ]
 
-/-- A comparison mutant, with no transform. -/
-def comparing (c : Compare) : Distribution := { corr := some (c.correspondences id) }
-
-/-- jinaga.js's `permutationsOf` (jinaga/jinaga.js#477): every assignment of
-the givens by type, once some correspondence exists. -/
-def everyAssignment : Distribution :=
-  { corr := some fun s t => if s.equivalent t then bijections s.usedGiven t.usedGiven else [] }
-
-/-- jinaga.js's aliases (jinaga/jinaga.js#478). -/
-def jinagaAliases : Distribution := { corr := some (({} : Compare).correspondences (·.mapMatches fun _ => dropAliases)) }
-
-/-- Two givens a specification equates merged into the first. -/
-def mergeGivens : Distribution :=
-  { corr := some (({} : Compare).correspondences (·.mapMatches fun s => mergeOuter (s.given.map (·.name)))) }
-
-/-- Mutants of the distribution rules' check. -/
-def distributionMutants : List (String × Distribution) := [
-  ("SEC-1: distribute a proof with no feeds", { vacuous := true }),
-  ("SEC-1: skip the user query", { users := false }),
-  ("SEC-1: cover a feed by a rule feed that contains it", comparing { within := true }),
-  ("SEC-1: ignore not-exists conditions", comparing { conds := false }),
+/-- Mutants of the correspondence. Those labelled `vectors:` change which
+specifications match, or under which assignment, but each admits only what
+some rule's own specification returns, under some assignment that names the
+reader: no theorem tells them apart, and only the vectors catch them. -/
+def corrMutants : List (String × Corr) := [
+  ("vectors: match a rule specification that contains the proof's", comparing { within := true }),
+  ("vectors: ignore not-exists conditions", comparing { conds := false }),
+  ("vectors: ignore the conditions inside conditions", comparing { nested := false }),
   ("vectors: ignore the facts of the tuple merged into givens", comparing { typed := false }),
-  ("vectors: pair conditions in the order written", comparing { ordered := true }),
-  ("read_admitted: ask one rule to cover every feed", { oneRule := true }),
-  ("SEC-1: try every type-matching assignment of the givens", everyAssignment),
-  ("SEC-1: drop a zero-role path condition on a known unknown", jinagaAliases),
-  ("read_admitted: merge two givens the matches equate, binding the first", mergeGivens)
+  ("read_admitted: pair conditions in the order written", comparing { ordered := true }),
+  ("vectors: try every type-matching assignment of the givens", everyAssignment),
+  ("vectors: drop a zero-role path condition on a known unknown", jinagaAliases),
+  ("read_admitted: merge two givens the matches equate, binding the first", mergeGivens),
+  ("vectors: take only the first correspondence", { cmp := fun s t => (({} : Compare).cmp s t).take 1 })
 ]
 
-def mutants : List (String × Mutant) := [
-  ("SEC-1: no inclusion check", { confirm := fun _ _ _ => true }),
-  ("SEC-1: ask the rules about the first feed only",
-    { distributes := ({ everyFeed := false } : Distribution).distributes })] ++
-  distributionMutants.map (fun (label, d) => (label, { distributes := d.distributes, prepare := d.prepare })) ++
-  checkMutants.map (fun (label, c) => (label, { confirm := fun g key p => confirmsWith c p g key })) ++ [
+def mutants : List (String × Mutant) :=
+  admissionMutants.map (fun (label, a) => (label, { admits := a.admits })) ++
+  corrMutants.map (fun (label, c) => (label, { corr := some c })) ++ [
+  ("read_returned: admit every read", { admits := fun _ _ _ _ _ => true }),
   ("RR-1: check only the top-level specification",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormed p.spec }),
   ("RR-1: skip the connectedness check",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec }),
-  ("SEC-1: no distribution check", { distributes := fun _ _ _ _ => true }),
   ("SEC-2: store bytes without hashing them", { checkHash := false }),
   ("SEC-3: authorize the fact's presence, not the writer", { mayCreate := fun _ _ _ _ => true }),
   ("SEC-3: map a key to stored bytes of the same hash", { hashShortcut := true }),
@@ -393,8 +489,8 @@ def mutants : List (String × Mutant) := [
 /-! ## Mutants of the fact read
 
 One fact read handler (`Replicator.readFacts`, `FactRead.lean`),
-parameterized over the distribution check, which reuses the content read's
-`Distribution` family, and over the structural check on the projected
+parameterized over the distribution check (`Distribution`, and the
+correspondence mutants), and over the structural check on the projected
 labels. With no field changed, `readFactsWith` is `Replicator.readFacts`,
 which `check-content` and `lake exe vectors` confirm on every read. -/
 
@@ -424,10 +520,15 @@ def Outputs.check (o : Outputs) (s : Specification) : Bool :=
 structure FactMutant where
   /-- Whether the distribution rules let a reader run the proof. -/
   distributes : Prepared → Graph → User → Proof → Bool := fun k g u p => k.distributes u p g
-  /-- What the decision computes once per history (`Distribution.prepare`). -/
-  prepare : Prepared → Prepared := id
+  /-- The correspondences the decision compares with, once per history (`Prepared.withCorr`). -/
+  corr : Option Corr := none
   /-- The structural check on the projected labels. -/
   outputs : Outputs := {}
+
+def FactMutant.prepare (m : FactMutant) (k : Prepared) : Prepared :=
+  match m.corr with
+  | some c => k.withCorr c (feeds := true) (contents := false)
+  | none => k
 
 /-- `Replicator.readFacts`, with the checks `m` makes. -/
 def readFactsWith (m : FactMutant) (k : Prepared) (r : Replicator) (user : Option User) (p : Proof)
@@ -455,7 +556,7 @@ def factMutants : List (String × FactMutant) := [
   ("readFacts_authorized: decide whether a label is an input by its name",
     { outputs := { isInput := fun d l => d.given.any (·.name == l) } }),
   ("readFacts_authorized: cover a feed by a rule feed that contains it",
-    { distributes := (comparing { within := true }).distributes, prepare := (comparing { within := true }).prepare }),
+    { corr := some (comparing { within := true }) }),
   ("readFacts_authorized: return every projected fact", { outputs := { witness := false } }),
   ("readFacts_bound: ask one rule to cover every feed",
     { distributes := ({ oneRule := true } : Distribution).distributes }),
@@ -463,11 +564,11 @@ def factMutants : List (String × FactMutant) := [
   ("readFacts_authorized: ignore fields and hashes", { outputs := { labels := factLabels } }),
   ("readFacts_authorized: check the top-level specification only", { outputs := { descendants := fun s => [s] } }),
   ("readFacts_authorized: try every type-matching assignment of the givens",
-    { distributes := everyAssignment.distributes, prepare := everyAssignment.prepare }),
+    { corr := some everyAssignment }),
   ("readFacts_authorized: drop a zero-role path condition on a known unknown",
-    { distributes := jinagaAliases.distributes, prepare := jinagaAliases.prepare }),
+    { corr := some jinagaAliases }),
   ("readFacts_bound: merge two givens the matches equate, binding the first",
-    { distributes := mergeGivens.distributes, prepare := mergeGivens.prepare })
+    { corr := some mergeGivens })
 ]
 
 
@@ -499,8 +600,12 @@ structure CacheMutant where
   arrival : Bool := true
   /-- The graph a fact's inverses read: the store and the whole batch. -/
   graph : Graph → List Fact → Fact → Graph := fun g B _ => g ++ B
-  /-- The user queries are checked, not only the reader's proof. -/
+  /-- The user queries are checked (`Policy.userProofs`). -/
   rules : Bool := true
+  /-- The rules' own specifications are checked for the key (`Policy.keyProofs`). -/
+  keys : Bool := true
+  /-- The reader's proof is checked for the key instead. -/
+  ownProof : Bool := false
   /-- An entry the rules refused is invalidated too. -/
   refused : Bool := true
   /-- Any fact may invalidate, not only one of the content fact's type. -/
@@ -513,14 +618,15 @@ def CacheMutant.mayChange (m : CacheMutant) (p : Proof) (g : Graph) (B : List Fa
 def CacheMutant.invalidates (m : CacheMutant) (k : Prepared) (g : Graph) (B : List Fact) (e : Entry) : Bool :=
   (m.refused || e.admitted) &&
     (m.anyType || B.any fun f => ((g ++ B).factOf e.key).any (·.type == f.type)) &&
-    (m.mayChange e.proof g B e.key || m.rules && (k.userProofs e.proof).any (m.mayChange · g B e.user))
+    (m.ownProof && m.mayChange e.proof g B e.key || m.keys && (k.keyProofs e.proof).any (m.mayChange · g B e.key) ||
+      m.rules && (k.userProofs e.proof).any (m.mayChange · g B e.user))
 
 /-- `Cached.admits`, with `k` for `P`. -/
 def cachedAdmits (k : Prepared) (c : Cached) (u : User) (key : FactId) (p : Proof) : Cached × Bool :=
   match c.cache.find? fun e => e.user == u && e.key == key && e.proof.beq p with
   | some e => (c, e.admitted)
   | none =>
-    let a := k.distributes u p c.replicator.store && p.confirmsIncludes c.replicator.store key
+    let a := k.admits c.replicator.store u key p
     ({ c with cache := { user := u, proof := p, key, admitted := a } :: c.cache }, a)
 
 /-- `Cached.read`, with `m.bound` for `Proof.bound`. -/
@@ -551,7 +657,8 @@ def cacheMutants : List (String × CacheMutant) := [
   ("cached_read: read each fact of a batch alone", { graph := fun g _ f => g ++ [f] }),
   ("cached_read: never invalidate on a revocation", { inverses := inversesFor true }),
   ("cached_read: keep the entries the rules refused", { refused := false }),
-  ("cached_read: invalidate on the reader's proof only, never the rules", { rules := false })
+  ("cached_read: never invalidate on a user query", { rules := false }),
+  ("cached_read: invalidate on the reader's proof, not the rules' specifications", { keys := false, ownProof := true })
 ]
 
 

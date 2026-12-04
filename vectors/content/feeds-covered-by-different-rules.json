@@ -27,12 +27,12 @@
    [{"type": "Comment", "predecessors": [{"role": "doc", "id": 10}], "id": 21}],
    "fresh": true,
    "closed": true},
+  {"write": {"user": 100, "key": 21, "bytes": "note"},
+   "expected": {"status": 201, "code": "stored"}},
   {"read": {"user": 100, "key": 10, "givens": [1]},
-   "includes": true,
    "expected": {"status": 200, "code": "ok", "bytes": "plan"}},
   {"read": {"user": 100, "key": 21, "givens": [1]},
-   "includes": true,
-   "expected": {"status": 404, "code": "not_uploaded"}}],
+   "expected": {"status": 200, "code": "ok", "bytes": "note"}}],
  "specification":
  {"projection":
   {"type": "composite",
@@ -56,14 +56,16 @@
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
- "source": "RR-3, jinaga-spec#82",
+ "source": "RR-3, CR-1, jinaga-spec#88",
  "policy":
  {"writers":
   [{"user": 100, "fact": 10},
    {"user": 100, "fact": 12},
    {"user": 100, "fact": 13},
    {"user": 100, "fact": 14},
+   {"user": 100, "fact": 19},
    {"user": 100, "fact": 20},
+   {"user": 100, "fact": 21},
    {"user": 101, "fact": 11}],
   "rules":
   [{"userText":
@@ -348,8 +350,11 @@
    {"maxLength": 100, "hash": "#plan", "fact": 11},
    {"maxLength": 4, "hash": "#notes!", "fact": 12},
    {"maxLength": 100, "hash": "#minutes", "fact": 13},
-   {"maxLength": 100, "hash": "#memo", "fact": 14}]},
+   {"maxLength": 100, "hash": "#memo", "fact": 14},
+   {"maxLength": 100, "hash": "#rev", "fact": 19},
+   {"maxLength": 100, "hash": "#note", "fact": 21}]},
  "name": "feeds-covered-by-different-rules",
- "expected": {"objects": [{"key": 10, "bytes": "plan"}]},
+ "expected":
+ {"objects": [{"key": 10, "bytes": "plan"}, {"key": 21, "bytes": "note"}]},
  "description":
- "`(g: Group) { d: Document [d->group: Group = g] } => { doc = d comments = { c: Comment [c->doc: Document = d] } => c }` has two feeds: the documents, which one rule shares, and the documents with their comments, which another shares. Each names Alice, so she reads the plan and its comment. No one rule shares both, so a replicator that asks one rule to cover every feed refuses her."}
+ "`(g: Group) { d: Document [d->group: Group = g] } => { doc = d comments = { c: Comment [c->doc: Document = d] } => c }` has two descendants: the documents, which one rule shares, and, through the child specification, the documents with their comments, which another shares. Each names Alice, so she reads the plan, through the first, and its comment, through the second."}

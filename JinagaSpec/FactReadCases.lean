@@ -141,7 +141,7 @@ def factReadCases : List FactReadCase := [
     ["readFacts_authorized: check the top-level specification only"]
     [{ share := aliasInChild, user := some documentGroupMembers }],
   make "sub-feed-not-covered"
-    "The only rule shares the authors of a group's documents. The proof's feed, the group's documents, is a sub-feed of it (`skeletonContains`), but its skeleton is not equal: Alice is refused. Equality only."
+    "The only rule shares the authors of a group's documents. The proof's feed, the group's documents, is a sub-feed of it (jinaga.js's `skeletonContains`), but its canonical form is not the rule feed's: Alice is refused. Equality only."
     documentsInGroup [save plan, read alice [1]]
     ["readFacts_authorized: cover a feed by a rule feed that contains it"]
     [{ share := documentAuthors, user := some groupMembers }],
@@ -160,7 +160,7 @@ def factReadCases : List FactReadCase := [
     ["readFacts_bound: merge two givens the matches equate, binding the first"]
     [{ share := documentsOfBoth, user := some secondOwner }],
   make "given-named-twice"
-    "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`; the proof puts the comment in a third group `c`. The skeletons are equal, but the rule's `b` would take two facts, groups 4 and 8, so Alice, the owner of group 4, is refused the comments of group 8. Taking the first of the two facts admits her. The rule's own specification is admitted (`comments-in-the-shared-group`)."
+    "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`; the proof puts the comment in a third group `c`. jinaga.js's skeletons are equal, but the canonical forms are not: the proof's feed uses three givens, the rule's two. So Alice, the owner of group 4, is refused the comments of group 8. The rule's own specification is admitted (`comments-in-the-shared-group`)."
     commentsInC [.save twiceFacts, read alice [5, 4, 8], read mallory [5, 4, 8]]
     []
     [{ share := commentsInB, user := some secondOwner }],
@@ -169,7 +169,7 @@ def factReadCases : List FactReadCase := [
     commentsInB [.save twiceFacts, read alice [5, 4], read mallory [5, 4]] []
     [{ share := commentsInB, user := some secondOwner }],
   make "dropped-identity"
-    "The rule shares a group's documents that are in one of its archives (`e = d`) with the group's owner. Alice's proof drops `e = d`, and would return Mallory's document of group 5 in group 4's archive: its skeleton is not the rule's, so she is refused. jinaga.js drops `e = d` from the skeleton, and admits her (jinaga/jinaga.js#478). The rule's own specification is admitted (`archived-documents`)."
+    "The rule shares a group's documents that are in one of its archives (`e = d`) with the group's owner. Alice's proof drops `e = d`, and would return Mallory's document of group 5 in group 4's archive: its canonical form is not the rule's, so she is refused. jinaga.js drops `e = d` from the skeleton, and admits her (jinaga/jinaga.js#478). The rule's own specification is admitted (`archived-documents`)."
     (archivedDocuments false) [.save ownedFacts, read alice [4]]
     ["readFacts_authorized: drop a zero-role path condition on a known unknown"]
     [{ share := archivedDocuments, user := some groupOwner }],

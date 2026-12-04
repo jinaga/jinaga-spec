@@ -683,17 +683,6 @@ def userToJson : Option User → Json
   | some u => Json.num u
   | none => Json.null
 
-/-- The mutant's check (`Mutant.confirm`) on each read and hold with a bound
-proof, on the store then: what a port's check is compared with, the
-vector's `includes`. -/
-def JinagaSpec.ContentCase.confirmsWith (c : ContentCase) (m : Mutant) : List Bool :=
-  (c.steps.foldl (fun (out, r) step => match step with
-    | .event e => (out, r.step c.policy e)
-    | .read _ k gs | .hold _ k gs _ =>
-      let p : Proof := { spec := c.spec, givens := gs }
-      (if p.bound then out ++ [m.confirm r.store k p] else out, r)
-    | .tick => (out, r)) (([] : List Bool), Replicator.empty)).1
-
 /-- Each step's response (none for a save), and the state at the end, with the
 handlers `m` makes. -/
 def JinagaSpec.ContentCase.runWith (c : ContentCase) (m : Mutant) : List (Option Response) × Replicator :=
@@ -762,14 +751,12 @@ def contentVector (c : ContentCase) : Json := Id.run do
       steps := steps.push (Json.mkObj [
         ("read", Json.mkObj [("user", userToJson u), ("key", Json.num k),
           ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray)]),
-        ("includes", p.includes r.store k),
         ("expected", responseToJson (r.read P u k p))])
     | .hold u k gs n =>
-      let p : Proof := { spec := c.spec, givens := gs }
       steps := steps.push (Json.mkObj [
         ("hold", Json.mkObj [("user", userToJson u), ("key", Json.num k),
           ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray), ("ticks", Json.num n)]),
-        ("includes", p.includes r.store k), ("answers", answers)])
+        ("answers", answers)])
     | .tick => steps := steps.push (Json.mkObj [("tick", true), ("answers", answers)])
   return Json.mkObj [
     ("name", c.name),
@@ -813,9 +800,7 @@ def checkContentCases : IO Unit := do
     for label in c.catches do
       let caught ← match mutants.find? (·.1 == label), cacheMutants.find? (·.1 == label),
           holdMutants.find? (·.1 == label) with
-        -- A check mutant is caught by a response, or by the vector's
-        -- `includes`, which a port's check is compared with on bound proofs.
-        | some (_, m), _, _ => pure ((c.runWith m).1 != oracle || c.confirmsWith m != c.confirmsWith {})
+        | some (_, m), _, _ => pure ((c.runWith m).1 != oracle)
         | none, some (_, m), _ => pure (c.runCached m != oracle)
         | none, none, some (_, m) => pure (c.runHold m != holdOracle)
         | none, none, none => throw <| IO.userError s!"content case {c.name}: no mutant named {label}"

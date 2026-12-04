@@ -24,7 +24,6 @@
   {"write": {"user": null, "key": 10, "bytes": "plan"},
    "expected": {"status": 401, "code": "unauthenticated"}},
   {"read": {"user": null, "key": 10, "givens": [1]},
-   "includes": true,
    "expected": {"status": 401, "code": "unauthenticated"}}],
  "specification":
  {"projection": {"type": "fact", "label": "d"},
@@ -43,7 +42,9 @@
    {"user": 100, "fact": 12},
    {"user": 100, "fact": 13},
    {"user": 100, "fact": 14},
+   {"user": 100, "fact": 19},
    {"user": 100, "fact": 20},
+   {"user": 100, "fact": 21},
    {"user": 101, "fact": 11}],
   "rules":
   [{"userText":
@@ -328,7 +329,9 @@
    {"maxLength": 100, "hash": "#plan", "fact": 11},
    {"maxLength": 4, "hash": "#notes!", "fact": 12},
    {"maxLength": 100, "hash": "#minutes", "fact": 13},
-   {"maxLength": 100, "hash": "#memo", "fact": 14}]},
+   {"maxLength": 100, "hash": "#memo", "fact": 14},
+   {"maxLength": 100, "hash": "#rev", "fact": 19},
+   {"maxLength": 100, "hash": "#note", "fact": 21}]},
  "name": "no-token",
  "expected": {"objects": []},
  "description":
