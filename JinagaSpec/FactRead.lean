@@ -15,18 +15,19 @@ The read is admitted only when
 
 1. **the proof is consistent with the distribution rules**, exactly as for
    content (`Policy.distributes`, `Content.lean`): at least one feed, and
-   every feed has the skeleton of some rule's feed, whose user query yields
-   the reader for some assignment of the feed's facts to its givens (or the
-   rule has none); different feeds may use different rules; and
+   every feed has the canonical form of some rule's feed
+   (`Specification.correspondences`), whose user query yields the reader
+   under the assignment of givens that correspondence fixes (or the rule has
+   none); different feeds may use different rules; and
 2. **every label the projection names, at every depth, names an output or an
-   ancestor of one** (`Specification.projectsOutputs`): its skeleton fact is
-   not an input (`Specification.isInput`, `Skeleton.lean`: not a given, and
-   not an alias of one by its first path condition), or a path condition
-   `m->roles = l` of a projected label `m` whose skeleton fact is not an input,
+   ancestor of one** (`Specification.projectsOutputs`): it is not an input
+   (`Specification.isInput`, `Canonical.lean`: not a given, and not equated
+   with one by the matches), or a path condition
+   `m->roles = l` of a projected label `m` that is not an input,
    in the same descendant, reaches it from `m`'s fact.
 
-Then every fact the read returns is bound in a result to a label whose
-skeleton fact is not an input, or is an ancestor (a predecessor,
+Then every fact the read returns is bound in a result to a label that
+is not an input, or is an ancestor (a predecessor,
 transitively) of such a fact (`readFacts_authorized`,
 `Proofs/FactRead.lean`). A client holds a fact only with its predecessors (a
 fact's hash includes theirs, and `/load` returns them for that reason), so the
@@ -42,7 +43,7 @@ decide, and a refusal would then reveal whether the result is empty.
 
 A read whose proof has no feeds is refused, whatever the rules: there is no
 vacuous success (`readFacts_feedless`). A read refused because it has no
-feeds, a feed whose skeleton no rule shares (`Policy.shares`), or a
+feeds, a feed no rule shares (`Policy.shares`), or a
 projection `projectsOutputs` refuses, is refused on every store
 (`readFacts_final`). Every other answer depends on the store
 only through `Policy.distributes`, that is through the rules' user queries,
@@ -65,9 +66,9 @@ def Specification.reaches (d : Specification) (m l : Name) : Bool :=
     | .existential .. => false
 
 /-- Every label the specification projects, as a fact, a field or a hash, at
-every depth of child specification, has a skeleton fact that is not an input,
-or is reached (`Specification.reaches`) from a projected label of the same
-descendant whose skeleton fact is not one. -/
+every depth of child specification, is not an input, or is reached
+(`Specification.reaches`) from a projected label of the same descendant that
+is not one. -/
 def Specification.projectsOutputs (s : Specification) : Bool :=
   s.descendants.all fun d => d.projection.labels.all fun l =>
     !d.isInput l || d.projection.labels.any fun m => !d.isInput m && d.reaches m l

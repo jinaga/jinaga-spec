@@ -11,15 +11,14 @@
 //   disconnected  jinaga.js detectDisconnectedSpecification
 //   feeds         jinaga.js buildFeeds, printed as specification text
 //   sql           jinaga-server sqlFromFeed on each feed (FEEDS=jinaga: jinaga.js's
-//                 buildFeeds; default: the vector's expected.feeds, else buildFeeds)
-//   skeleton      jinaga.js skeletonOfSpecification against the port's skeletonOf
-//                 (ports/typescript/skeleton.ts), on each feed of the port's feeds
-//                 (content-proof.ts) of the specification and of a content vector's
-//                 rules' share specifications; SHOW=1 prints each feed and its skeleton.
-//                 A feed whose skeletons differ only by the spec's identity edges
-//                 (`e = d` on a known unknown, which jinaga.js drops:
-//                 jinaga/jinaga.js#478, a deliberate divergence) is reported as
-//                 that divergence, not as a problem
+//                 buildFeeds; default: the vector's expected.feeds, else buildFeeds);
+//                 SHOW=1 prints each feed and its SQL
+//   canonical     jinaga.js's skeleton comparison against the port's canonical
+//                 forms (ports/typescript/canonical.ts): each feed of the port's
+//                 feeds (content-proof.ts) of the specification, against each feed
+//                 of a vector's rules' share specifications; reports each pair
+//                 where jinaga.js's skeletons are equal and the forms are not
+//                 equivalent, or the other way around. SHOW=1 prints each pair
 //   read          a fact read vector's steps (vectors/fact-read/), answered as
 //                 jinaga-server's POST /read answers them (jinaga/jinaga-server#321):
 //                 jinaga.js's DistributionEngine.canDistributeToAll on buildFeeds,
@@ -41,7 +40,7 @@ const jsDir = resolve(process.env.JINAGA_JS ?? join(root, "../jinaga.js"));
 const serverDir = resolve(process.env.JINAGA_SERVER ?? join(root, "../jinaga-server"));
 const [check, target] = process.argv.slice(2);
 if (!check || !target) {
-  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|skeleton|read> <dir|vector.json|spec.jinaga>");
+  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|canonical|read> <dir|vector.json|spec.jinaga>");
   process.exit(2);
 }
 
@@ -78,18 +77,20 @@ if (check === "sql") {
   serverJinaga = await import(pathToFileURL(join(serverDir, "node_modules/jinaga/dist/index.js")).href);
 }
 
-let port: any, portFeeds: any, withoutIdentities: any;
-if (check === "skeleton") {
-  port = await import(pathToFileURL(join(root, "ports/typescript/skeleton.ts")).href);
-  ({ withoutIdentities } = await import(pathToFileURL(join(root, "ports/typescript/jinaga-skeleton.ts")).href));
+let port: any, portFeeds: any;
+if (check === "canonical") {
+  port = await import(pathToFileURL(join(root, "ports/typescript/canonical.ts")).href);
   ({ specificationFeeds: portFeeds } = await import(pathToFileURL(join(root, "ports/typescript/content-proof.ts")).href));
 }
-// jinaga.js's skeleton in the port's shape, outputs dropped (equality does not read them).
-const notExistsOf = (c: any): any => ({ edges: c.edges.map(edgeOf), notExists: c.notExistsConditions.map(notExistsOf) });
-const edgeOf = (e: any) => ({ index: e.edgeIndex, predecessor: e.predecessorFactIndex, successor: e.successorFactIndex, role: e.roleName });
-const skeletonOf = (k: any) => ({ facts: k.facts.map((f: any) => ({ index: f.factIndex, type: f.factType })),
-  inputs: k.inputs.map((i: any) => ({ factIndex: i.factIndex, inputIndex: i.inputIndex })),
-  edges: k.edges.map(edgeOf), notExists: k.notExistsConditions.map(notExistsOf) });
+// jinaga.js's `skeletonsEqual` (src/distribution/distribution-engine.ts), which
+// it does not export: facts, edges and the top-level not-exists conditions'
+// edges, each equal as sets (`compareSets`: the same length, and every item of
+// the first equal to some item of the second).
+const sameSet = <T>(a: T[], b: T[], eq: (x: T, y: T) => boolean) => a.length === b.length && a.every(x => b.some(y => eq(x, y)));
+const sameJson = (x: any, y: any) => JSON.stringify(x) === JSON.stringify(y);
+const factEq = (x: any, y: any) => x.factIndex === y.factIndex && x.factType === y.factType;
+const skeletonsEqual = (r: any, t: any) => sameSet(r.facts, t.facts, factEq) && sameSet(r.edges, t.edges, sameJson) &&
+  sameSet(r.notExistsConditions, t.notExistsConditions, (c: any, d: any) => sameSet(c.edges, d.edges, sameJson));
 
 // A fact of a vector, as jinaga.js stores it: its id as its hash.
 const ref = (type: string, id: number) => ({ type, hash: String(id) });
@@ -136,25 +137,24 @@ for (const { name, spec, text, feeds, rules, steps } of items) {
           : feeds.map((f: any) => f.specification);
         for (const f of fs) {
           const start = f.given.map((g: any) => js.dehydrateReference({ type: g.label.type, key: "value" }));
-          try { sqlFromFeed(f, start, "public", "", 100, types, roles); }
+          try {
+            const q = sqlFromFeed(f, start, "public", "", 100, types, roles);
+            if (process.env.SHOW) console.log(`${name}:\n${describe(f)}\n${q?.sql ?? JSON.stringify(q)}\n`);
+          }
           catch (e: any) { report(name, `sqlFromFeed throws "${e.message}" on\n${describe(f)}`); }
         }
         break;
       }
-      case "skeleton": {
-        const specs = [["specification", spec], ...(rules ?? []).map((r: any, i: number) => [`rule ${i} share`, r.share])];
+      case "canonical": {
         let n = 0;
-        for (const [what, s] of specs) for (const f of portFeeds(s)) {
+        for (const f of portFeeds(spec)) for (const [i, r] of (rules ?? []).entries()) for (const g of portFeeds(r.share)) {
           n++;
-          const theirs = JSON.stringify(skeletonOf(js.skeletonOfSpecification(f)));
-          const ours = JSON.stringify(port.skeletonOf(f));
-          if (process.env.SHOW) console.log(`${what}:\n${describe(f)}\n${theirs}`);
-          if (theirs === ours) continue;
-          if (theirs === JSON.stringify(withoutIdentities(port.skeletonOf(f))))
-            console.log(`${name}: ${what}: differs only by identity edges (jinaga/jinaga.js#478) on\n${describe(f)}`);
-          else report(name, `${what}: skeletons differ on\n${describe(f)}\njinaga.js ${theirs}\nport      ${ours}`);
+          const theirs = skeletonsEqual(js.skeletonOfSpecification(g), js.skeletonOfSpecification(f));
+          const ours = port.equivalent(f, g);
+          if (process.env.SHOW) console.log(`${name}: rule ${i}: skeletons ${theirs ? "equal" : "differ"}, forms ${ours ? "equivalent" : "differ"}\n${describe(f)}\n${describe(g)}\n`);
+          if (theirs !== ours) report(name, `rule ${i}: jinaga.js's skeletons ${theirs ? "equal" : "differ"}, the forms ${ours ? "are equivalent" : "differ"}, on\n${describe(f)}\nand the rule feed\n${describe(g)}`);
         }
-        console.log(`${name}: ${n} feed skeletons compared`);
+        console.log(`${name}: ${n} pairs of feeds compared`);
         break;
       }
       case "read": {

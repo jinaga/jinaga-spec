@@ -1,36 +1,30 @@
-// The replicator's checks that a read's proof includes the content fact, and
-// that a rule's user query yields the reader (RR-3, RR-4), ported line for line
-// from JinagaSpec/Content.lean (`Proof.feeds`, `Proof.confirmsWhere`,
-// `Proof.confirms`, `Proof.confirmsIncludes`), with the naive evaluator they
-// read with (`evalMatches`, JinagaSpec/Semantics.lean).
+// The replicator's check that a specification yields a fact (RR-3, RR-4),
+// ported line for line from JinagaSpec/Content.lean (`Proof.feeds`,
+// `Proof.confirms`), with the naive evaluator it reads with (`evalMatches`,
+// JinagaSpec/Semantics.lean).
 //
 // A read's feeds are `buildFeeds` of its specification renamed first
 // (`withDistinctLabels`, ./distinct-labels.ts; `feedsOf`, ./feed-builder.ts),
 // each run with the facts the proof binds to the givens it uses.
 //
-// `confirmsWhere`: for each specification and child specification of the proof, with every
-// given held, and each label it projects that `sel` selects: bind the label to the fact
-// and look for a solution. A label that is a given is bound already, so the
-// given must be the fact. A label that is an unknown is pinned to the fact
-// (`l = __f`, keeping its match's own conditions) and the matches are reordered
-// to start at the pin (`reorderInverse`, ./inverse-candidates.ts), so the read
-// walks from the content fact to the givens.
-//
-// Proved equal to `Proof.yieldsWhere`, whether some result of the specification
-// binds a selected label to the fact, for every proof whose specification and
-// child specifications are well formed (`confirmsWhere_eq_yieldsWhere`).
-// `confirms` selects every label (a user query, for the reader);
-// `confirmsIncludes` those whose skeleton fact is not an input (`isInput`,
-// ./skeleton.ts): the content key may not be a given, or an alias of one
-// (jinaga-spec#82). `read` checks the proof is well formed first (`bound`,
-// ./content-store.ts), which also refuses conditions on a given, which
-// `confirms`, like Lean's `Specification`, does not read.
+// `confirms`: for each specification and child specification of the proof,
+// with every given held, and each label it projects: bind the label to the
+// fact and look for a solution. A label that is a given is bound already, so
+// the given must be the fact. A label that is an unknown is pinned to the
+// fact (`l = __f`, keeping its match's own conditions) and the matches are
+// reordered to start at the pin (`reorderInverse`, ./inverse-candidates.ts),
+// so the read walks from the fact to the givens. Proved equal to
+// `Proof.yields` for every proof whose specification and child
+// specifications are well formed (`confirms_eq_yields`). The replicator runs
+// it on a rule's user query, for the reader, and on a rule descendant's key
+// specification, for the content key (./content-store.ts). `bound` checks
+// the proof is well formed first, which also refuses conditions on a given,
+// which `confirms`, like Lean's `Specification`, does not read.
 
 import { pinLabel, reorderInverse } from "./inverse-candidates.ts";
 import { descendants, projectedLabels } from "./well-formed.ts";
 import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
 import { feedsOf } from "./feed-builder.ts";
-import { isInput } from "./skeleton.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import type { Fact, FactId, Proof } from "./content-store.ts";
 
@@ -120,25 +114,15 @@ function bindsResult(d: Specification, g: Graph, env: Env, key: FactId, l: strin
 
 /**
  * Some descendant of the proof's specification, with every given held, has a
- * projected label that `sel` selects and some solution binds to `key`
- * (`Proof.confirmsWhere`).
+ * projected label that some solution binds to `key` (`Proof.confirms`): the
+ * check of `Proof.yields`.
  */
-export function confirmsWhere(specification: Specification, givens: FactId[], g: Graph, key: FactId,
-    sel: (d: Specification, l: string) => boolean): boolean {
-    return descendants(specification).some(d => {
+export const confirms = (specification: Specification, givens: FactId[], g: Graph, key: FactId): boolean =>
+    descendants(specification).some(d => {
         const env = bindGivens(d, givens);
         return d.given.every(l => has(g, env, l.label)) &&
-            projectedLabels(d.projection).filter(l => sel(d, l)).some(l => bindsResult(d, g, env, key, l));
+            projectedLabels(d.projection).some(l => bindsResult(d, g, env, key, l));
     });
-}
-
-/** The check of `Proof.yields`, which the replicator runs on a rule's user query (`Proof.confirms`). */
-export const confirms = (specification: Specification, givens: FactId[], g: Graph, key: FactId): boolean =>
-    confirmsWhere(specification, givens, g, key, () => true);
-
-/** The check of `Proof.includes`, which the replicator runs on the reader's proof (`Proof.confirmsIncludes`). */
-export const confirmsIncludes = (specification: Specification, givens: FactId[], g: Graph, key: FactId): boolean =>
-    confirmsWhere(specification, givens, g, key, (d, l) => !isInput(d, l));
 
 /* ---------------- The read's feeds (JinagaSpec/Content.lean) ---------------- */
 

@@ -2,7 +2,7 @@ import JinagaSpec.WellFormed
 import JinagaSpec.Reorder
 import JinagaSpec.Connected
 import JinagaSpec.DistinctLabels
-import JinagaSpec.Skeleton
+import JinagaSpec.Canonical
 
 /-!
 # Distribution-based content storage
@@ -18,8 +18,9 @@ Two endpoints change or read that index:
 * `Replicator.write` (RW-1 to RW-9): store an object under a content key, once
   the writer is authorized to create the fact and the bytes match its hash.
 * `Replicator.read` (RR-1 to RR-7): return the object under a content key, once
-  the proof is consistent with the distribution rules for the reader and
-  includes the content fact (jinaga/jinaga-spec#82).
+  some rule's share specification matches the proof, names the reader, and
+  binds the content fact to one of its unknowns on the current store
+  (jinaga/jinaga-spec#88).
 
 What a fact's fields hold and how a writer is authorized are not modelled
 here: `Policy` takes each as a parameter, and the theorems
@@ -33,28 +34,40 @@ store with the same engine as every other proof, so a save invalidates a
 cached decision exactly as it invalidates any other query
 (`ContentCache.lean`).
 
-## The rule (jinaga-spec#82)
+## The rule (jinaga-spec#88)
 
-A reader may have a fact's content when:
+A reader may have a fact's content when the fact is in the result of a
+specification the reader may query, at the time of the read. The proof says
+which:
 
-1. **The proof is consistent with the distribution rules.** Its
-   specification has at least one feed (`Specification.feeds`: `buildFeeds`
-   after `withDistinctLabels`), and every feed has the skeleton
-   (`Skeleton.lean`) of some feed of some rule's share specification, and,
-   with each of that feed's givens given the fact of the feed's given at the
-   same skeleton fact (`assignmentOf`), the rule's user query yields the
-   reader, or the rule has none (`Policy.distributes`).
-   Different feeds may be covered by different rules. A specification with no
-   feeds is refused: there is no vacuous success.
-2. **The proof includes the fact.** Some result of the specification, at any
-   depth of child specifications, binds to it a projected label whose
-   skeleton fact is not an input: not a given, and not an alias (`x = d`) of
-   one (`Proof.includes`). The test is on skeleton facts, not labels, because
-   an alias names its given's fact.
+1. **A rule's specification matches the proof.** Some descendant of the
+   proof's specification (`Specification.descendants`: the specification and
+   each child specification, with the matches on the way) has the canonical
+   form of some descendant of a rule's share specification
+   (`Specification.correspondences`, `Canonical.lean`): positive and negative
+   conditions kept as conditions, nested ones included, and the same unknowns
+   in the tuple. Projections play no part: fact, field and hash projections
+   only decide what the application sees.
+2. **The rule names the reader** under the assignment of givens that
+   correspondence fixes: its user query yields the reader, or it has none
+   (`Rule.names`). No other assignment by type is tried
+   (jinaga/jinaga.js#477).
+3. **The rule's solution binds the key to an unknown.** The rule's
+   descendant, run on the current store with those givens, has a solution
+   that binds one of its unknowns to the content fact, every condition
+   applied (`Specification.keyProof`). An ancestor of such a fact, a given,
+   and a fact bound only inside a condition are not enough: a rule that means
+   to share a given's content matches it, as in `x: Document [x = d]`.
 
-Skeletons are compared by equality only (`skeletonsEqual`); jinaga.js's
-sub-feed relaxation (`skeletonContains`, jinaga/jinaga.js#204) and rule
-composition (`canAuthorizeByComposition`) are not modelled.
+`Rule.returns` is the three together, and `Policy.admits` asks it of some
+rule. Content is not decided by feeds: a feed flattens conditions into
+matches, so a proof can be covered feed by feed without being the rule's
+specification (`Proofs/Content.lean`, `read_returned`).
+
+Feeds and specifications are compared by canonical form only; jinaga.js's
+sub-feed relaxation (`skeletonContains`, jinaga/jinaga.js#204), rule
+composition (`canAuthorizeByComposition`) and the removal of redundant
+matches are not modelled.
 
 A read whose decision may still change is held (RR-6): `Policy.reactive`
 says when, and `ContentHold.lean` models the hold. Chunked uploads and the
@@ -97,7 +110,7 @@ structure Policy where
   /-- The distribution rules (RR-3). -/
   rules : List Rule
 
-/-! ## Feeds and skeletons -/
+/-! ## Feeds -/
 
 /-- The feeds of a specification, as the feeds endpoint builds them:
 `buildFeeds`, renamed first (`withDistinctLabels`, jinaga/jinaga-spec#71).
@@ -118,9 +131,9 @@ def Proof.feeds (p : Proof) : List Proof := p.spec.feeds.map p.feedProof
 /-- Every given is bound, the specification and each of its child
 specifications are well formed, and the specification is connected
 (`isConnectedDeep`) (RR-1). A proof that leaves a given unbound says nothing
-about which facts its reader can reach. The replicator's checks
-(`Proof.confirmsWhere`) are what they check only on well-formed descendants
-(`confirmsWhere_eq_yieldsWhere`).
+about which facts its reader can reach. The replicator's check
+(`Proof.confirms`) is `Proof.yields` only on well-formed descendants
+(`confirms_eq_yields`).
 A disconnected proof is refused as every endpoint that takes a specification
 refuses one (jinaga/jinaga-server#250, jinaga/jinaga.js#436): its results are
 a product, and a replicator's query builders never receive one. No theorem
@@ -141,37 +154,26 @@ results of its descendants (`Specification.descendants`): a child
 specification's results under some solution of its parent are the results of
 the descendant whose matches go on from the parent's. -/
 
-/-- Running the proof's specification with its givens on `g`, some result
-binds a projected label that `sel` selects to `key`, at any depth of child
-specifications. -/
-def Proof.yieldsWhere (p : Proof) (g : Graph) (key : FactId) (sel : Specification → Name → Bool) : Bool :=
-  p.spec.descendants.any fun d => (d.read g (d.bindGivens p.givens)).any fun r =>
-    (d.projection.labels.zip r).any fun (l, x) => sel d l && x == some key
-
-/-- The proof yields `key`: some result names it, at any depth (CR-1). What a
-rule's user query must yield of the reader. -/
-def Proof.yields (p : Proof) (g : Graph) (key : FactId) : Bool := p.yieldsWhere g key fun _ _ => true
-
-/-- The proof includes `key` (RR-4, jinaga-spec#82): some result binds to it
-a projected label whose skeleton fact is not an input
-(`Specification.isInput`): neither a given, nor an alias of one by its first path
-condition. -/
-def Proof.includes (p : Proof) (g : Graph) (key : FactId) : Bool := p.yieldsWhere g key fun d l => !d.isInput l
+/-- The proof yields `key`: running its specification with its givens on
+`g`, some result names it, at any depth of child specifications (CR-1). What
+a rule's user query must yield of the reader. -/
+def Proof.yields (p : Proof) (g : Graph) (key : FactId) : Bool :=
+  p.spec.descendants.any fun d => (d.read g (d.bindGivens p.givens)).any fun r => r.contains (some key)
 
 /-! ## Confirming that a proof yields a fact
 
-`Proof.yieldsWhere` reads every result. The replicator need not: it knows
+`Proof.yields` reads every result. The replicator need not: it knows
 which fact it wants. For each projected label it binds that label to the fact
 and asks whether a solution exists (RR-4). A label that is a given is bound
 already, so the given must be the fact. A label that is an unknown is pinned
 to the fact with the inverse's reserved `pinLabel` (`Candidates.lean`), and
 the pinned matches are reordered to start at the pin (`reorderOrSelf`,
 `Reorder.lean`), so the read walks from the fact to the givens instead of from
-the givens to every result. `confirmsWhere_eq_yieldsWhere`
-(`Proofs/Content.lean`) proves the check is `Proof.yieldsWhere` on every proof
-whose descendants are well formed. The replicator runs it on each rule's user
-query, for the user (`Proof.confirms`), and on the reader's proof, for the
-content key (`Proof.confirmsIncludes`). -/
+the givens to every result. `confirms_eq_yields` (`Proofs/Content.lean`)
+proves the check is `Proof.yields` on every proof whose descendants are well
+formed. The replicator runs it on each rule's user query, for the user
+(`Rule.names`), and on each rule's specification, for the content key
+(`Rule.returns`). -/
 
 /-- `ms`, with the match whose unknown is `l` pinned to the new fact: it gains
 the condition `l = __f`, and keeps its own conditions. -/
@@ -193,58 +195,53 @@ def Specification.bindsResult (d : Specification) (g : Graph) (env : Env) (key :
   | some m => !((reorderOrSelf (d.pinResult m.unknown)).evaluate g (env.bind pinLabel key)).isEmpty
   | none => env l == some key && !(evalMatches g env d.matchList).isEmpty
 
-/-- Some descendant of the proof's specification, with every given held, has
-a projected label that `sel` selects and some solution binds to `key`. -/
-def Proof.confirmsWhere (p : Proof) (g : Graph) (key : FactId) (sel : Specification → Name → Bool) : Bool :=
+/-- The check of `Proof.yields` (`confirms_eq_yields`): some descendant of
+the proof's specification, with every given held, has a projected label that
+some solution binds to `key`. -/
+def Proof.confirms (p : Proof) (g : Graph) (key : FactId) : Bool :=
   p.spec.descendants.any fun d =>
     let env := d.bindGivens p.givens
-    d.given.all (g.has env) && (d.projection.labels.filter (sel d)).any (d.bindsResult g env key)
-
-/-- The check of `Proof.yields`, which the replicator runs on a rule's user
-query (`confirms_eq_yields`). -/
-def Proof.confirms (p : Proof) (g : Graph) (key : FactId) : Bool := p.confirmsWhere g key fun _ _ => true
-
-/-- The check of `Proof.includes`, which the replicator runs on the reader's
-proof (`confirmsIncludes_eq_includes`). -/
-def Proof.confirmsIncludes (p : Proof) (g : Graph) (key : FactId) : Bool :=
-  p.confirmsWhere g key fun d l => !d.isInput l
+    d.given.all (g.has env) && d.projection.labels.any (d.bindsResult g env key)
 
 /-! ## The distribution rules -/
 
-/-- The ways the rule `R` may cover the feed `f`: each feed `f'` of its share
-specification whose skeleton equals `f`'s (`skeletonsEqual`), with the
-assignment of `f`'s given facts to `f'`'s givens that the equal skeletons fix
-(`assignmentOf`): each given of `f'` takes the fact of `f`'s given at the same
-fact index. -/
-def Rule.matchesOf (R : Rule) (f : Proof) : List (Specification × List (Nat × FactId)) :=
-  R.share.feeds.filterMap fun f' =>
-    if skeletonsEqual (skeletonOf f') (skeletonOf f.spec) then
-      (assignmentOf f.givens (skeletonOf f') (skeletonOf f.spec)).map (f', ·)
-    else none
+/-- The rule's user query, run with the facts `a` gives the share
+specification's givens, by name; none if the rule has no user query, or `a`
+leaves one of them unbound. -/
+def Rule.userProof (R : Rule) (a : Env) : Option Proof :=
+  R.user.bind fun q => (R.share.given.mapM fun l => a l.name).map fun givens => { spec := q, givens }
 
-/-- The rule's user query, run with the facts the assignment `a` gives the
-feed `f'`'s givens, as the share specification's givens of the same names; none
-if the rule has no user query, or `f'` does not use one of its givens. -/
-def Rule.userProof (R : Rule) (f' : Specification) (a : List (Nat × FactId)) : Option Proof :=
-  R.user.bind fun q => (R.share.given.mapM fun l => (f'.given.findIdx? (·.name == l.name)).bind (List.lookup · a)).map
-    fun givens => { spec := q, givens }
-
-/-- The rule `R` covers the feed `f` for `u` on `g`: some feed of its share
-specification has `f`'s skeleton, and, with the assignment of `f`'s facts to
-its givens that the equal skeletons fix (`assignmentOf`), the rule shares
-with everyone, or its user query yields `u`. The
+/-- The rule, with its share specification's givens given the facts of `a`,
+names `u` on `g`: it shares with everyone, or its user query yields `u`. The
 replicator checks that with `Proof.confirms` on a bound user query (it is
 `Proof.yields` there, `confirms_eq_yields`); one that is not bound counts for
 nothing. -/
+def Rule.names (R : Rule) (g : Graph) (u : User) (a : Env) : Bool :=
+  R.user.isNone || (R.userProof a).any fun q => q.bound && q.confirms g u
+
+/-- The ways the rule `R` may cover the feed `f`: for each feed `f'` of its
+share specification and each correspondence of `f` to `f'`
+(`Specification.correspondences`, `Canonical.lean`), the facts it gives
+`f'`'s givens, which are the share specification's givens of the same names.
+Only the assignments some correspondence fixes are tried, never every one
+that matches by type (jinaga/jinaga.js#477). -/
+def Rule.assignments (R : Rule) (f : Proof) : List Env :=
+  R.share.feeds.flatMap fun f' =>
+    (f.spec.correspondences f').map fun γ => assignment γ (f.spec.bindGivens f.givens)
+
+/-- The rule `R` covers the feed `f` for `u` on `g`: some feed of its share
+specification is one with `f` (`Specification.correspondences`: the same
+canonical form, tuple included), and the rule names `u` under the
+assignment that correspondence fixes. -/
 def Rule.covers (R : Rule) (u : User) (f : Proof) (g : Graph) : Bool :=
-  (R.matchesOf f).any fun (f', a) => R.user.isNone || (R.userProof f' a).any fun q => q.bound && q.confirms g u
+  (R.assignments f).any (R.names g u)
 
-/-- Some feed of the rule's share specification has the skeleton of `f`: the
-shape test, which reads no graph. -/
+/-- Some feed of the rule's share specification is one with `f`: the shape
+test, which reads no graph. -/
 def Rule.shares (R : Rule) (f : Specification) : Bool :=
-  R.share.feeds.any fun f' => skeletonsEqual (skeletonOf f') (skeletonOf f)
+  R.share.feeds.any f.equivalent
 
-/-- The proof has a feed, and every feed has the skeleton of some rule's feed:
+/-- The proof has a feed, and every feed is one with some rule's feed:
 the shape test, which reads no graph. A read that fails it is refused on
 every store (`denied_final`, `readFacts_final`). -/
 def Policy.shares (P : Policy) (p : Proof) : Bool :=
@@ -256,26 +253,65 @@ A specification with no feeds is refused. -/
 def Policy.distributes (P : Policy) (u : User) (p : Proof) (g : Graph) : Bool :=
   !p.feeds.isEmpty && p.feeds.all fun f => P.rules.any (·.covers u f g)
 
-/-- **Reactive** (RR-6): the distribution rules do not let `u` run the proof
-on `g` now, but it has a feed, and every feed has the skeleton of some rule's
-feed. This is jinaga-server's distinction between `reactive` and `denied`
-(`POST /feeds`), derived as the server derives it, not chosen: the state is
-`distributes`, read from the givens through the rules' user queries
-(`Proof.confirms`), and the shape is `Policy.shares`, which reads no graph.
+/-! ## Content: the rules' own specifications (jinaga-spec#88) -/
 
-Every feed, not any: a feed whose skeleton no rule shares can never be
-covered, on any store, so a read with one is denied at once (`denied_final`,
-`Proofs/ContentHold.lean`), where jinaga-server's shape test, which asks for
-any feed, would hold it until it times out. A proof with no feeds is never
-distributed, so it is not Reactive either: denied at once. Only the
-`distributes` half holds a read: a reader the rules admit whose proof does
-not include the key is refused at once (RR-5), as by `read`. -/
-def Policy.reactive (P : Policy) (u : User) (p : Proof) (g : Graph) : Bool :=
-  !P.distributes u p g && P.shares p
+/-- What the content read runs of a rule's descendant `d`: its matches, run
+with only the givens they use (so that no other given need be bound), and
+projecting every unknown, whatever `d` projects. -/
+def Specification.keySpec (d : Specification) : Specification :=
+  { given := d.usedGiven, matchList := d.matchList,
+    projection := .composite (d.matchList.map fun m => .fact m.unknown.name m.unknown.name) }
 
-/-- The distribution rules let `u` run the proof, and it includes `key`. -/
+/-- `d.keySpec`, run with the facts `a` gives its givens, by name; none if
+`a` leaves one unbound. -/
+def Specification.keyProof (d : Specification) (a : Env) : Option Proof :=
+  (d.usedGiven.mapM fun l => a l.name).map fun givens => { spec := d.keySpec, givens }
+
+/-- The ways the rule's share specification matches the proof: for each
+descendant `d` of the proof's specification, each descendant `d'` of the share
+specification, and each correspondence of `d` to `d'`
+(`Specification.correspondences`: the same canonical form, conditions and
+tuple included), `d'` and the facts that correspondence gives its givens.
+A descendant of the share specification has its givens, so the rule's user
+query reads the same assignment. -/
+def Rule.contentMatches (R : Rule) (p : Proof) : List (Specification × Env) :=
+  p.spec.descendants.flatMap fun d => R.share.descendants.flatMap fun d' =>
+    (d.correspondences d').map fun γ => (d', assignment γ (d.bindGivens p.givens))
+
+/-- The rule returns `key` to `u` through the proof on `g`: some way it matches
+the proof names `u`, and, under that assignment, the rule's descendant has a
+solution that binds one of its unknowns to `key` (`Proof.confirms` on a bound
+`Specification.keyProof`). -/
+def Rule.returns (R : Rule) (g : Graph) (u : User) (key : FactId) (p : Proof) : Bool :=
+  (R.contentMatches p).any fun (d, a) => R.names g u a && (d.keyProof a).any fun q => q.bound && q.confirms g key
+
+/-- The rules let `u` read the content of `key` with the proof on `g`: some
+rule returns it. -/
 def Policy.admits (P : Policy) (g : Graph) (u : User) (key : FactId) (p : Proof) : Bool :=
-  P.distributes u p g && p.includes g key
+  P.rules.any (·.returns g u key p)
+
+/-- Some way some rule matches the proof names `u` on `g`. -/
+def Policy.names (P : Policy) (g : Graph) (u : User) (p : Proof) : Bool :=
+  P.rules.any fun R => (R.contentMatches p).any fun (_, a) => R.names g u a
+
+/-- Some rule's share specification matches the proof: the shape test, which
+reads no graph. A read that fails it is refused on every store
+(`denied_final`). -/
+def Policy.matches (P : Policy) (p : Proof) : Bool :=
+  P.rules.any fun R => !(R.contentMatches p).isEmpty
+
+/-- **Reactive** (RR-6): some rule's share specification matches the proof,
+but no way it does names `u` on `g` now. This is jinaga-server's distinction
+between `reactive` and `denied` (`POST /feeds`): the state is read from the
+givens through the rules' user queries (`Proof.confirms`), and the shape is
+`Policy.matches`, which reads no graph.
+
+A proof no rule matches is never admitted, on any store, so it is denied at
+once (`denied_final`, `Proofs/ContentHold.lean`). Only the naming half holds a
+read: a reader some rule names whose key no such rule returns is refused at
+once (RR-5), as by `read`. -/
+def Policy.reactive (P : Policy) (u : User) (p : Proof) (g : Graph) : Bool :=
+  P.matches p && !P.names g u p
 
 /-- The replicator's state: the fact store, and the objects by content key. -/
 structure Replicator where
@@ -344,10 +380,9 @@ def Replicator.write (P : Policy) (r : Replicator) (user : Option User) (key : F
           | some _ => (r, .alreadyStored)
           | none => ({ r with objects := (key, o) :: r.objects }, .stored)
 
-/-- `POST /content/{key}/read`: the object under `key`, if the distribution
-rules cover every feed of the proof for the user and the proof includes the
-content fact (RR-3, RR-4), which `Proof.confirmsIncludes` checks by binding
-the fact to each projected label whose skeleton fact is not an input.
+/-- `POST /content/{key}/read`: the object under `key`, if some rule's share
+specification matches the proof, names the user, and binds the content fact
+to an unknown on the current store (RR-3, RR-4, `Policy.admits`).
 Otherwise 403, whether or not an object is stored (RR-5). The object is looked
 up by its content key alone (ST-1). The bytes are not hashed again: `write`
 verified them. -/
@@ -357,7 +392,7 @@ def Replicator.read (P : Policy) (r : Replicator) (user : Option User) (key : Fa
   | none => .unauthenticated
   | some u =>
     if !p.bound then .badRequest
-    else if !(P.distributes u p r.store && p.confirmsIncludes r.store key) then .forbidden
+    else if !P.admits r.store u key p then .forbidden
     else match r.objects.lookup key with
       | none => .notUploaded
       | some o => .ok o

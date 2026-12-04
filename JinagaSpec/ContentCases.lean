@@ -7,8 +7,11 @@ import JinagaSpec.Content
 Each is a history of saves, uploads and reads on one model, documents in
 groups: `(g: Group) { d: Document [ d->group: Group = g ] } => d`, the same
 documents as a child specification of their group, proofs with no feeds or
-whose key is an input fact, and a user's documents with bans and unbans
-(jinaga-spec#82). `lake exe
+whose key is a given, a user's documents with bans and unbans
+(jinaga-spec#82), and the content vectors jinaga-spec#88 lists: a banned
+document, both rows of its table, a banned prior, a given refused unless the
+rule matches it, `alias-after-a-path` in both orders, symmetric givens, and
+projections that change nothing. `lake exe
 vectors` writes one content vector per case (`vectors/content/`): every
 upload's and read's response from `Replicator.write` and `Replicator.read`, and
 the objects stored at the end. The cached replicator (`ContentCache.lean`)
@@ -29,16 +32,18 @@ model, rules and hash function:
 * the authorization rules let a user create exactly the facts `writers` pairs
   them with;
 * the distribution rules are `rules`, each a share specification and a user
-  query, or none to share with everyone (`Rule`). A feed of the proof is
-  covered by a rule with a feed of the same skeleton whose user query, run
-  with the feed's facts, names the reader (`Rule.covers`). The default rules
+  query, or none to share with everyone (`Rule`). A read is admitted when a
+  descendant of the proof's specification has the canonical form of a
+  descendant of a rule's share specification, the rule names the reader under
+  the assignment that correspondence fixes, and the rule's descendant, run
+  with that assignment, binds the key to an unknown (`Rule.returns`). The default rules
   share a group's documents, its live documents, and its documents with
   their comments with the group's members, which a `Removal` revokes and a
   `Restore` of that removal gives back (`groupMembers`); a document's group's
   memberships with that group's members (`documentGroupMembers`); a
   membership's group's documents with the membership's own user
   (`memberUser`); and a user's documents not banned with the user
-  (`theUser`). A feed whose skeleton no rule shares is never covered.
+  (`theUser`). A proof no rule's specification matches is never admitted.
 
 Every case starts from the same store: the users' facts, both groups, Alice a
 member of group A and Mallory of group B. Eve is a member of neither.
@@ -138,7 +143,7 @@ def documentGroup : Specification :=
 
 /-- `(d: Document) { x: Document [ x = d ] m: Member [ m->group: Group = x->group: Group ] }
 => { doc = x mem = m }`: one feed; the document is projected, but `x` is an
-alias of the given, so its skeleton fact is an input. -/
+alias of the given, which no rule's solution binds. -/
 def aliasAndMembers : Specification :=
   spec [("d", "Document")] [unknown "x" "Document" [path [] "d"],
     unknown "m" "Member" [path [role "group" "Group"] "x" [role "group" "Group"]]]
@@ -223,7 +228,7 @@ def unbannedBy (banRole : Name) : Specification :=
     notExists [unknown "x" "Ban" [path [role banRole "Jinaga.User"] "u"]]]] (fact "d")
 
 /-- `(u: Jinaga.User) { d: Document [ d->owner: Jinaga.User = u ] x: Ban [ x->banRole: Jinaga.User = u ] } => x`:
-the bans of a user who owns a document. Its feed has the skeleton of the
+the bans of a user who owns a document. Its feed has the canonical form of the
 excluding feed of `unbannedBy banRole`. -/
 def bansOfOwner (banRole : Name) : Specification :=
   spec [("u", "Jinaga.User")] [unknown "d" "Document" [path [role "owner" "Jinaga.User"] "u"],
@@ -231,9 +236,9 @@ def bansOfOwner (banRole : Name) : Specification :=
 
 /-- `(g: Group, d: Document) { x: Document [ x->group: Group = g, x = d ] } => x`:
 the document `d`, if it is in `g`. `x = d` is `x`'s second path condition, on
-a fact the walk already knows, so it adds no fact to the skeleton, only an
-identity edge (which jinaga.js drops, jinaga/jinaga.js#478): `x` is a fact
-of its own, not an input. -/
+a fact the walk already knows, so it adds no fact to jinaga.js's skeleton,
+only an identity edge (which jinaga.js drops, jinaga/jinaga.js#478). In the
+canonical form, `x` is merged with the given `d`, and is in the tuple. -/
 def aliasAfterPath : Specification :=
   spec [("g", "Group"), ("d", "Document")]
     [unknown "x" "Document" [path [role "group" "Group"] "g", path [] "d"]] (fact "x")
@@ -260,8 +265,9 @@ def documentsNamedInGroup : Specification :=
     unknown "d" "Document" [path [] "c" [role "doc" "Document"]]] (fact "d")
 
 /-- `(g: Group) { d: Document [ d->group: Group = g, E { c: Comment [ c->doc: Document = d ] } ] } => d`:
-a group's documents that have a comment. Its one feed, `[d, c]`, has the
-skeleton of `documentsAndComments`' feed. -/
+a group's documents that have a comment. Its one feed, `[d, c]`, is
+`documentsAndComments`' feed, but the specification keeps the comment in a
+condition. -/
 def commentedDocuments : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
     exists' [unknown "c" "Comment" [path [role "doc" "Document"] "d"]]]] (fact "d")
@@ -274,7 +280,7 @@ def documentTitles : Specification :=
 
 /-- `(a: Group, b: Group) { d: Document [ d->primary: Group = a d->secondary: Group = b ] } => d`:
 the documents whose primary group is `a` and secondary group `b`. Both
-givens are groups, so only the skeleton's fact indices tell them apart. -/
+givens are groups, so only the correspondence tells them apart. -/
 def primaryAndSecondary : Specification :=
   spec [("a", "Group"), ("b", "Group")]
     [unknown "d" "Document" [path [role "primary" "Group"] "a", path [role "secondary" "Group"] "b"]] (fact "d")
@@ -294,8 +300,8 @@ def secondOwner : Specification :=
 /-- `(a: Group, …) { d: Document [ d->primary: Group = a, !E { x: Flag [ x->document: Document = d,
 x->group: Group = b ] } ] e: Comment [ e->doc: Document = d, e->group: Group = <commentGroup> ] } => e`:
 the comments in a group on documents primary in `a` and not flagged in `b`.
-The walk first meets `b` inside the not-exists condition and forgets it
-there, so a second mention of a group is a second input of the skeleton. -/
+jinaga.js's walk first meets `b` inside the not-exists condition and forgets
+it there, so a second mention of a group is a second input of its skeleton. -/
 def flaggedComments (given : List (Name × Name)) (commentGroup : Name) : Specification :=
   spec given [unknown "d" "Document" [path [role "primary" "Group"] "a",
       notExists [unknown "x" "Flag" [path [role "document" "Document"] "d", path [role "group" "Group"] "b"]]],
@@ -303,8 +309,8 @@ def flaggedComments (given : List (Name × Name)) (commentGroup : Name) : Specif
 
 /-- The rule's share specification: the comment is in `b`, the group it is shared through. -/
 def commentsInB : Specification := flaggedComments [("a", "Group"), ("b", "Group")] "b"
-/-- The same with a third group `c` for the comment: the skeleton is the rule's,
-but its two inputs at `b`'s position are two different givens. -/
+/-- The same with a third group `c` for the comment: jinaga.js's skeleton is
+the rule's, but its two inputs at `b`'s position are two different givens. -/
 def commentsInC : Specification := flaggedComments [("a", "Group"), ("b", "Group"), ("c", "Group")] "c"
 
 /-- `(g: Group) { u: Jinaga.User [ u = g->owner: Jinaga.User ] } => u`: the group's owner. -/
@@ -320,6 +326,77 @@ def archivedDocuments (identity : Bool := true) : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
     unknown "e" "Document" ([path [role "archive" "Archive", role "group" "Group"] "g"] ++
       if identity then [path [] "d"] else [])] (fact "e")
+
+/-- `(g: Group) { x: Group [ x = g ] d: Document [ d->group: Group = x ] } => d`:
+a group's documents, with the group itself in the feed's tuple, as `x`. -/
+def documentsBesideItsGroup : Specification :=
+  spec [("g", "Group")] [unknown "x" "Group" [path [] "g"], unknown "d" "Document" [path [role "group" "Group"] "x"]]
+    (fact "d")
+
+/-- `(g: Group) { d: Document [ d->group: Group = g, !E { x: Deleted [ x->document: Document = d ] },
+!E { y: Hidden [ y->document: Document = d ] } ] } => d`: a group's documents
+neither deleted nor hidden, the two conditions in either order. -/
+def liveVisibleDocuments (deletedFirst : Bool) : Specification :=
+  let deleted := notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"]]
+  let hidden := notExists [unknown "y" "Hidden" [path [role "document" "Document"] "d"]]
+  spec [("g", "Group")]
+    [unknown "d" "Document" ([path [role "group" "Group"] "g"] ++ if deletedFirst then [deleted, hidden] else [hidden, deleted])]
+    (fact "d")
+
+/-- The two other feeds of `liveVisibleDocuments false`, each as a share
+specification: a group's hidden documents with their `Hidden`, and its
+documents not hidden with their `Deleted`. -/
+def hiddenDocuments : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+    unknown "y" "Hidden" [path [role "document" "Document"] "d"]] (fact "d")
+def deletedVisibleDocuments : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
+      notExists [unknown "y" "Hidden" [path [role "document" "Document"] "d"]]],
+    unknown "x" "Deleted" [path [role "document" "Document"] "d"]] (fact "d")
+
+/-- `(a: Group, b: Group) { x: Group [ x = a, x = b ] d: Document [ d->group: Group = x ] } => d`:
+the documents of a group that is both givens. -/
+def documentsOfBoth : Specification :=
+  spec [("a", "Group"), ("b", "Group")]
+    [unknown "x" "Group" [path [] "a", path [] "b"], unknown "d" "Document" [path [role "group" "Group"] "x"]] (fact "d")
+
+/-- `(g: Group) { d: Document [ d->group: Group = g, !E { b: Ban [ b->doc: Document = d ] } ] } => d`:
+a group's documents not banned. -/
+def unbannedDocuments : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
+    notExists [unknown "b" "Ban" [path [role "doc" "Document"] "d"]]]] (fact "d")
+
+/-- `(g: Group) { d: Document [ d->group: Group = g ] b: Ban [ b->doc: Document = d ] } => d`:
+a group's banned documents, the ban a match where `unbannedDocuments` has a
+condition. Its feed is the excluding feed of `unbannedDocuments`. -/
+def bannedDocuments : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+    unknown "b" "Ban" [path [role "doc" "Document"] "d"]] (fact "d")
+
+/-- `(g: Group) { d: Document [ d->group: Group = g ] c: Comment [ c->doc: Document = d ] } => c`:
+a group's documents' comments, the comment a match where `commentedDocuments`
+has a condition. -/
+def commentsOfDocuments : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+    unknown "c" "Comment" [path [role "doc" "Document"] "d"]] (fact "c")
+
+/-- `aliasAfterPath` with its two conditions in the other order:
+`(g: Group, d: Document) { x: Document [ x = d, x->group: Group = g ] } => x`. -/
+def aliasBeforePath : Specification :=
+  spec [("g", "Group"), ("d", "Document")]
+    [unknown "x" "Document" [path [] "d", path [role "group" "Group"] "g"]] (fact "x")
+
+/-- `(a: Group, b: Group) { d: Document [ d->group: Group = a, d->group: Group = b ] } => d`:
+the documents in both groups. Swapping the givens gives the same
+specification. -/
+def documentsInBoth : Specification :=
+  spec [("a", "Group"), ("b", "Group")]
+    [unknown "d" "Document" [path [role "group" "Group"] "a", path [role "group" "Group"] "b"]] (fact "d")
+
+/-- `(g: Group) { d: Document [ d->group: Group = g ] } => { group = g }`: a
+group's documents, projecting only the group. -/
+def documentsProjectingGroup : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]] (.composite [.fact "group" "g"])
 
 structure ContentCase where
   name : String
@@ -363,9 +440,10 @@ def planDeleted : Fact := { id := 30, type := "Deleted", predecessors := [("docu
 def comment : Fact := { id := 20, type := "Comment", predecessors := [("document", 10)] }
 
 def content : List (FactId × Hash × Nat) :=
-  [(10, "#plan", 100), (11, "#plan", 100), (12, "#notes!", 4), (13, "#minutes", 100), (14, "#memo", 100)]
+  [(10, "#plan", 100), (11, "#plan", 100), (12, "#notes!", 4), (13, "#minutes", 100), (14, "#memo", 100),
+    (19, "#rev", 100), (21, "#note", 100)]
 def writers : List (User × FactId) :=
-  [(alice, 10), (alice, 12), (alice, 13), (alice, 14), (alice, 20), (mallory, 11)]
+  [(alice, 10), (alice, 12), (alice, 13), (alice, 14), (alice, 19), (alice, 20), (alice, 21), (mallory, 11)]
 
 def save (f : Fact) : ContentStep := .event (.save [f])
 def hold (u : Option User) (key : FactId) (givens : List FactId) (ticks : Nat) : ContentStep :=
@@ -426,6 +504,14 @@ def twiceFacts : List Fact := [ownedA, ownedB, ownedC, primaryInB, commentInC, c
 /-- The owned groups and their documents, saved as one batch. -/
 def ownedFacts : List Fact := [ownedA, ownedB, shared, archiveA, report, stray]
 
+/-- A ban of the plan; a revision of the plan, whose prior is the plan. -/
+def planBanned : Fact := { id := 31, type := "Ban", predecessors := [("doc", 10)] }
+def revision : Fact := { id := 19, type := "Document", predecessors := [("group", 1), ("prior", 10)] }
+/-- A document primary in group 5 and secondary in group 4, Mallory's. -/
+def reversed : Fact := { id := 24, type := "Document", predecessors := [("primary", 5), ("secondary", 4)] }
+/-- A document in both owned groups. -/
+def linkedDoc : Fact := { id := 23, type := "Document", predecessors := [("group", 4), ("group", 5)] }
+
 /-- The store every case starts from. -/
 def initialFacts : List Fact := [user alice, user mallory, user eve, groupA, groupB, aliceInA, malloryInB]
 /-- The store every case starts from, saved as one batch. -/
@@ -438,9 +524,10 @@ def planStored : List ContentStep := [save plan, write alice 10 "plan"]
 /-- The content keys and writers of the owned groups' documents, with the
 others. -/
 def owned : List (FactId × Hash × Nat) :=
-  content ++ [(15, "#shared", 100), (16, "#report", 100), (17, "#stray", 100), (25, "#c", 100), (26, "#a", 100)]
+  content ++ [(15, "#shared", 100), (16, "#report", 100), (17, "#stray", 100), (23, "#linked", 100), (24, "#reversed", 100),
+    (25, "#c", 100), (26, "#a", 100)]
 def ownedWriters : List (User × FactId) :=
-  writers ++ [(alice, 15), (alice, 16), (mallory, 17), (mallory, 25), (alice, 26)]
+  writers ++ [(alice, 15), (alice, 16), (mallory, 17), (alice, 23), (mallory, 24), (mallory, 25), (alice, 26)]
 
 def make (name description source : String) (steps : List ContentStep) (catches : List String := [])
     (spec : Specification := documentsInGroup) (rules : List Rule := defaultRules) : ContentCase :=
@@ -501,25 +588,25 @@ def contentCases : List ContentCase := [
     (planStored ++ [save notes, write eve 10 "plan", write eve 12 "x"])
     ["SEC-5: answer a repeat upload before checking the writer"],
   make "reader-not-distributed"
-    "Eve's proof includes the plan, and a rule shares its feed's skeleton, but the rule's user query, run with group A, does not name her: 403."
-    "RR-3, SEC-1"
+    "Eve's proof is the specification of the rule for a group's documents, and the rule's solution for group A binds the plan, but the rule's user query, run with group A, does not name her: 403."
+    "RR-3, T4"
     (planStored ++ [.read eve 10 [1]])
-    ["SEC-1: no distribution check", "SEC-1: skip the user query"],
+    ["read_returned: admit every read", "read_returned: skip the user query"],
   make "proof-does-not-yield"
-    "The rules cover Mallory's feed for group B, but her proof's results do not include the plan, which is in group A: 403."
-    "RR-4, SEC-1"
+    "The rule for a group's documents names Mallory for group B, but its solution for group B does not bind the plan, which is in group A: 403."
+    "RR-4, T4"
     (planStored ++ [.read mallory 10 [2]])
-    ["SEC-1: no inclusion check"],
+    ["read_returned: no check that the rule's solution binds the key"],
   make "no-existence-leak"
     "To a reader the rules do not admit, a stored object and a missing one get the same 403."
     "RR-5, SEC-5"
     (planStored ++ [save notes, .read eve 10 [1], .read eve 12 [1]])
     ["SEC-5: answer 404 before checking the proof"],
   make "child-specification-yields"
-    "Alice's proof reaches the plan through a child specification of its group, as a client's nested query does. The child's feed has the skeleton of the rule for a group's documents, and the child's result includes the plan, so she gets the bytes; Eve, who is not a member, gets 403; the same proof for group B does not include the plan."
+    "Alice's proof reaches the plan through a child specification of its group, as a client's nested query does. The child, with its parent's matches, has the canonical form of the rule for a group's documents, and that rule's solution binds the plan, so she gets the bytes; Eve, who is not a member, gets 403; for group B the rule's solution does not bind the plan."
     "RR-4, CR-1"
     (planStored ++ [.read alice 10 [1], .read eve 10 [1], .read mallory 10 [2]])
-    ["read_admitted: check the top-level specification only, ignoring child specifications"]
+    ["read_admitted: match the proof's specification only, not its child specifications"]
     groupWithDocuments,
   make "unbound-given"
     "A proof that binds fewer givens, or more, than the specification declares is refused with 400."
@@ -542,68 +629,79 @@ def contentCases : List ContentCase := [
     ["RR-1: skip the connectedness check"]
     disconnectedDocuments,
   make "given-and-unknown-projected"
-    "The proof projects the group, a given, and the document, an unknown. The plan is bound to `d`, confirmed by pinning `d` to it, so Alice gets the bytes. The group is projected, but it is an input fact of the skeleton, so the proof does not include it: 403."
-    "RR-4, jinaga-spec#82"
+    "The proof projects the group, a given, and the document, an unknown, and has the canonical form of the rule for a group's documents. The rule's solution binds the plan to `d`, so Alice gets the bytes. It binds the group to no unknown: a given is not returned, projected or not, so 403."
+    "RR-4, T4, jinaga-spec#88"
     (planStored ++ [.read alice 10 [1], .read alice 1 [1]])
-    ["SEC-1: include the key at any projected label, a given included"]
+    ["read_returned: bind the key to a given too"]
     groupAndDocument,
   make "pinned-match-keeps-conditions"
-    "The proof's document match also asks that the document is not deleted. Pinning `d` to the plan keeps that condition: Alice gets the bytes until the plan is deleted, then 403."
-    "RR-4"
+    "The proof's document match also asks that the document is not deleted, as the rule for a group's live documents does. The rule's solution applies that condition: Alice gets the bytes until the plan is deleted, then 403."
+    "RR-4, T4"
     (planStored ++ [.read alice 10 [1], save planDeleted, .read alice 10 [1]])
-    ["SEC-1: drop the pinned match's own conditions"]
+    ["read_returned: drop the rule's conditions when binding the key"]
     liveDocumentsInGroup,
   make "given-not-held"
-    "The proof binds its Group given to the plan, a Document. The store does not hold it as a Group, so the proof includes nothing, though a solution of its matches binds `d` to the plan: the walk from the given reads its predecessors, not its type. The vector's `includes` is false; a check that skips the givens being held confirms it. No rule shares the feed's skeleton: 403."
+    "The proof, the rule's own specification, binds its Group given to the plan, a Document. The store does not hold it as a Group, so the rule's specification is not run, though a solution of its matches binds `d` to the plan: the walk from the given reads its predecessors, not its type. 403."
     "RR-4"
     (planStored ++ [.read alice 10 [10]])
-    ["confirmsIncludes_eq_includes: skip the check that the givens are held"]
-    documentsBesideGroup,
+    ["vectors: skip the check that the rule's givens are held"]
+    documentsBesideGroup [{ share := documentsBesideGroup, user := none }],
   make "content-fact-as-given"
-    "`(d: Document) { } => d` with `d` bound to the plan names the plan, but it has no feed, and `d` is an input fact: 403 for Alice, a member of the plan's group, and for Eve. The vector's `includes` is false; a check that includes the key at any projected label confirms it."
-    "RR-4, SEC-1, jinaga-spec#82"
+    "`(d: Document) { } => d` with `d` bound to the plan names the plan, and a rule with the same share specification names the members of the plan's group. Its solutions bind no unknown, so they return nothing: 403 for Alice, a member, and for Eve. A rule that means to share a given's content matches it (`alias-shares-a-given`)."
+    "RR-4, T4, jinaga-spec#88"
     (planStored ++ [.read alice 10 [10], .read eve 10 [10]])
-    ["SEC-1: include the key at any projected label, a given included"] theDocument,
+    [] theDocument [{ share := theDocument, user := some documentGroupMembers }],
+  make "alias-shares-a-given"
+    "`(d: Document) { x: Document [x = d] } => x`, under a rule with the same share specification shared with the members of the document's group. The rule matches the given as the unknown `x`, so its solution returns the plan: Alice, a member, gets the bytes; Eve gets 403. The specification has no feeds: content is decided by whole specifications."
+    "RR-3, RR-4, T7, jinaga-spec#88"
+    (planStored ++ [.read alice 10 [10], .read eve 10 [10]])
+    [] aliasDocument [{ share := aliasDocument, user := some documentGroupMembers }],
   make "alias-without-feeds"
-    "`(d: Document) { x: Document [x = d] } => x` reaches the plan by identity. It has no feeds, and `x` is an input fact, the given's own: 403 for Alice, a member of the plan's group, and for Eve. Production admitted it (jinaga/jinaga-server#280): with no feeds the distribution check was vacuous, and the plan was confirmed at any projected label."
-    "RR-3, RR-4, jinaga-spec#82"
+    "`(d: Document) { x: Document [x = d] } => x` reaches the plan by identity. No rule's share specification has its canonical form, so no rule returns anything through it: 403 for Alice, a member of the plan's group, and for Eve. Production admitted it (jinaga/jinaga-server#280): with no feeds the distribution check was vacuous, and the plan was confirmed at any projected label."
+    "RR-3, RR-4, jinaga-spec#88"
     (planStored ++ [.read alice 10 [10], .read eve 10 [10]])
     [] aliasDocument,
   make "predecessor-without-feeds"
-    "`(d: Document) { g: Group [g = d->group: Group] } => g` reaches the plan's group by a predecessor walk. Its result includes the group, which is not an input fact, but it has no feeds, so it is refused, for Alice and for Eve: 403. There is no vacuous success."
-    "RR-3, jinaga-spec#82"
+    "`(d: Document) { g: Group [g = d->group: Group] } => g` reaches the plan's group by a predecessor walk. Its result includes the group, but no rule's share specification has its canonical form, so it is refused, for Alice and for Eve: 403. There is no vacuous success."
+    "RR-3, jinaga-spec#88"
     (planStored ++ [.read alice 1 [10], .read eve 1 [10]])
-    ["SEC-1: distribute a proof with no feeds"] documentGroup,
+    [] documentGroup,
   make "alias-of-a-given"
-    "`(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] } => { doc = x mem = m }` has one feed, which has the skeleton of the rule sharing a document's group's memberships, and that rule names Alice. The plan is projected, as `x`, but `x` is an alias of the given, so its skeleton fact is an input: 403 for Alice, and for Eve. A test on labels, which asks only whether `x` is a given, admits Alice."
-    "RR-4, jinaga-spec#82"
+    "`(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] } => { doc = x mem = m }` projects the plan, as `x`, an alias of the given. The rule sharing a document's group's memberships names Alice, but its canonical form has no `x` in its tuple, so it is not the proof's; and its solutions bind only memberships: 403 for Alice, and for Eve."
+    "RR-4, T4, jinaga-spec#88"
     (planStored ++ [.read alice 10 [10], .read eve 10 [10]])
-    ["SEC-1: decide whether a label is an input by its name"] aliasAndMembers,
+    [] aliasAndMembers,
   make "key-at-an-earlier-unknown"
-    "`(g: Group) { d: Document [d->group: Group = g] c: Comment [c->doc: Document = d] } => { doc = d comment = c }` has one feed, `[d, c]`, which has the skeleton of the rule sharing a group's documents with their comments. The plan is `d`, which is not an input fact, and a result binds it once the plan has a comment: Alice, a member, gets the bytes; Eve gets 403."
-    "RR-4, jinaga-spec#82"
+    "`(g: Group) { d: Document [d->group: Group = g] c: Comment [c->doc: Document = d] } => { doc = d comment = c }` has the canonical form of the rule sharing a group's documents with their comments. The plan is `d`, an unknown, and the rule's solution binds it once the plan has a comment: Alice, a member, gets the bytes; Eve gets 403."
+    "RR-4, jinaga-spec#88"
     (planStored ++ [save planComment, .read alice 10 [1], .read eve 10 [1]])
     [] documentsAndComments,
   make "documents-of-a-group"
-    "`(g: Group) { d: Document [d->group: Group = g] } => d` has one feed, which the rule for a group's documents shares, with its members. Alice, a member of group A, gets the bytes, and Eve 403."
-    "RR-3, RR-4, jinaga-spec#82"
+    "`(g: Group) { d: Document [d->group: Group = g] } => d` is the share specification of the rule for a group's documents, shared with its members. Alice, a member of group A, gets the bytes, and Eve 403."
+    "RR-3, RR-4, T7"
     (planStored ++ [.read alice 10 [1], .read eve 10 [1]]),
   make "feeds-covered-by-different-rules"
-    "`(g: Group) { d: Document [d->group: Group = g] } => { doc = d comments = { c: Comment [c->doc: Document = d] } => c }` has two feeds: the documents, which one rule shares, and the documents with their comments, which another shares. Each names Alice, so she reads the plan and its comment. No one rule shares both, so a replicator that asks one rule to cover every feed refuses her."
-    "RR-3, jinaga-spec#82"
-    (planStored ++ [save planComment, .read alice 10 [1], .read alice 21 [1]])
-    ["read_admitted: ask one rule to cover every feed"] documentsWithComments,
+    "`(g: Group) { d: Document [d->group: Group = g] } => { doc = d comments = { c: Comment [c->doc: Document = d] } => c }` has two descendants: the documents, which one rule shares, and, through the child specification, the documents with their comments, which another shares. Each names Alice, so she reads the plan, through the first, and its comment, through the second."
+    "RR-3, CR-1, jinaga-spec#88"
+    (planStored ++ [save planComment, write alice 21 "note", .read alice 10 [1], .read alice 21 [1]])
+    ["read_admitted: match the proof's specification only, not its child specifications"] documentsWithComments,
+  make "names-and-key-from-one-rule"
+    "The proof's specification, a group's documents, is one rule's, shared with the group's members; its child specification, the documents with their comments, is another's, shared with the group's owner. Group A has no owner. Alice reads the plan through the first. The second's solution binds her comment, but that rule does not name her, and the first does not bind it: 403. The rule that names the reader must be the one that returns the key."
+    "RR-3, RR-4, T4, jinaga-spec#88"
+    (planStored ++ [save planComment, write alice 21 "note", .read alice 10 [1], .read alice 21 [1]])
+    ["read_returned: name the reader and bind the key through different matches"] documentsWithComments
+    [{ share := documentsInGroup, user := some groupMembers }, { share := documentsAndComments, user := some groupOwner }],
   make "sub-feed-not-covered"
-    "The only rule shares the authors of a group's documents, whose feed walks from each document on to its author. The proof's feed, the group's documents, is a sub-feed of it (jinaga.js's `skeletonContains`, jinaga/jinaga.js#204), but its skeleton is not equal: 403 for Alice, a member. Equality only."
-    "RR-3, jinaga-spec#82"
-    (planStored ++ [.read alice 10 [1]])
-    ["SEC-1: cover a feed by a rule feed that contains it"] documentsInGroup
-    [{ share := documentAuthors, user := some groupMembers }],
+    "The only rule shares a group's documents with their comments. The proof, the group's documents, is contained in it (as in jinaga.js's `skeletonContains`, jinaga/jinaga.js#204), but its canonical form is not the rule's: 403 for Alice, a member, though the rule's solution binds the plan once it has a comment. Equality only."
+    "RR-3, jinaga-spec#88"
+    (planStored ++ [save planComment, .read alice 10 [1]])
+    ["vectors: match a rule specification that contains the proof's"] documentsInGroup
+    [{ share := documentsAndComments, user := some groupMembers }],
   make "filter-differs-from-rule"
-    "The proof is Alice's documents with no ban against her. One rule shares her documents with no ban she issued: the same facts and top-level edges as the proof's filtered feed, but its not-exists condition walks another role. Another shares her documents with the bans against her: the proof's excluding feed. The filtered feed is not covered: 403. A comparison that ignores not-exists conditions admits her."
-    "RR-3, jinaga-spec#82"
+    "The proof is Alice's documents with no ban against her. One rule shares her documents with no ban she issued: the same facts and edges as the proof, but its not-exists condition walks another role. Another shares her documents beside the bans against her: the proof's excluding feed. Neither has the proof's canonical form: 403. A comparison that ignores not-exists conditions admits her."
+    "RR-3, jinaga-spec#88"
     [save memo, write alice 14 "memo", .read alice 14 [alice]]
-    ["SEC-1: ignore not-exists conditions"] (unbannedBy "user")
+    ["vectors: ignore not-exists conditions"] (unbannedBy "user")
     [{ share := unbannedBy "issuer", user := some theUser }, { share := bansOfOwner "user", user := some theUser }],
   make "shared-with-everyone"
     "A rule with no user query shares a group's documents with everyone: Eve, a member of no group, gets the plan. A reader still needs a valid token."
@@ -611,27 +709,70 @@ def contentCases : List ContentCase := [
     (planStored ++ [.read eve 10 [1], .read none 10 [1]])
     [] documentsInGroup [{ share := documentsInGroup, user := none }],
   make "ban-and-unban"
-    "`(u: Jinaga.User) { d: Document [d->owner: Jinaga.User = u, !E { x: Ban [x->user: Jinaga.User = u, !E { r: Unban [r->ban: Ban = x] }] }] } => d`, under a rule with the same share specification shared with the user. Its three feeds, excluding, filtered and restoring, each have a rule feed's skeleton. Alice reads her memo; she is banned, and refused; the ban is undone, and she reads it again; a second ban is still in force, and she is refused."
-    "RR-3, RR-4, jinaga-spec#82"
+    "`(u: Jinaga.User) { d: Document [d->owner: Jinaga.User = u, !E { x: Ban [x->user: Jinaga.User = u, !E { r: Unban [r->ban: Ban = x] }] }] } => d`, under a rule with the same share specification shared with the user. The rule's solution applies every condition, the nested one included. Alice reads her memo; she is banned, and refused; the ban is undone, and she reads it again; a second ban is still in force, and she is refused."
+    "RR-3, RR-4, T4, jinaga-spec#88"
     [save memo, write alice 14 "memo", .read alice 14 [alice], save aliceBanned, .read alice 14 [alice],
       save aliceUnbanned, .read alice 14 [alice], save aliceBannedAgain, .read alice 14 [alice], .read eve 14 [alice]]
-    [] ownDocuments,
+    ["read_returned: drop the rule's conditions when binding the key",
+     "read_admitted: drop the conditions inside the rule's conditions when binding the key"] ownDocuments,
+  make "nested-condition-differs"
+    "The proof is Alice's documents with no ban against her that is not undone. The only rule shares her documents with no ban against her at all: the same, but for the condition inside its condition. The canonical forms differ there: 403, before any ban. A comparison that ignores conditions inside conditions admits her."
+    "RR-3, jinaga-spec#88"
+    [save memo, write alice 14 "memo", .read alice 14 [alice]]
+    ["vectors: ignore the conditions inside conditions"] ownDocuments [{ share := unbannedBy "user", user := some theUser }],
+  make "banned-document"
+    "`(g: Group) { d: Document [d->group: Group = g, !E { b: Ban [b->doc: Document = d] }] } => d`, under a rule with the same share specification shared with the group's members. Alice reads the plan; once it is banned, she is refused it, though she may still receive the plan and the ban as facts; the plan's revision, not banned, she reads."
+    "RR-3, RR-4, T4, jinaga-spec#88"
+    (planStored ++ [save revision, write alice 19 "rev", .read alice 10 [1], save planBanned, .read alice 10 [1],
+      .read alice 19 [1]])
+    ["read_returned: drop the rule's conditions when binding the key"] unbannedDocuments
+    [{ share := unbannedDocuments, user := some groupMembers }],
+  make "banned-prior"
+    "Under the rule for a group's documents not banned, the plan is banned and its revision is not. The plan is the revision's prior, a predecessor, and so an ancestor of a fact the rule returns, but the rule's solution does not bind it: 403 for Alice. Ancestors are not returned."
+    "RR-4, T4, jinaga-spec#88"
+    (planStored ++ [saveAll [revision, planBanned], write alice 19 "rev", .read alice 19 [1], .read alice 10 [1]])
+    [] unbannedDocuments [{ share := unbannedDocuments, user := some groupMembers }],
+  make "ban-as-a-match"
+    "The first row of jinaga-spec#88's table. The rule shares a group's documents not banned. The proof is a group's banned documents, `(g: Group) { d: Document [d->group: Group = g] b: Ban [b->doc: Document = d] } => d`: its feed is one of the rule's, but the ban is a match, where the rule has a condition, so its canonical form is not the rule's. The plan, banned, is refused to Alice."
+    "RR-3, T4, jinaga-spec#88"
+    (planStored ++ [save planBanned, .read alice 10 [1]])
+    ["read_returned: decide by feeds, and the key's place in the proof's results"] bannedDocuments
+    [{ share := unbannedDocuments, user := some groupMembers }],
+  make "comment-as-a-match"
+    "The second row of jinaga-spec#88's table. The rule shares a group's documents that have a comment, `(g: Group) { d: Document [d->group: Group = g, E { c: Comment [c->doc: Document = d] }] } => d`. The proof is the comments on a group's documents: the comment is a match, where the rule has a condition, so its canonical form is not the rule's. The comment is bound only inside the rule's condition: refused to Alice."
+    "RR-3, T4, jinaga-spec#88"
+    (planStored ++ [save planComment, write alice 21 "note", .read alice 21 [1]])
+    ["read_returned: decide by feeds, and the key's place in the proof's results"] commentsOfDocuments
+    [{ share := commentedDocuments, user := some groupMembers }],
   make "alias-after-a-path"
-    "`(g: Group, d: Document) { x: Document [x->group: Group = g, x = d] } => x`, under a rule with the same share specification shared with everyone. `x = d` is `x`'s second path condition, on a fact the walk already knows, so it adds no fact to the skeleton, only an identity edge, and `x` is a fact of its own and not an input, though every solution binds it to the given `d`. Eve reads the plan, a given of her own proof: the rule's own feed, from the group, delivers every document in it. Only an alias that is a label's first path condition makes it an input."
-    "RR-4, jinaga-spec#82"
-    (planStored ++ [.read eve 10 [1, 10]])
+    "`(g: Group, d: Document) { x: Document [x->group: Group = g, x = d] } => x`, under a rule with the same share specification shared with everyone. `x = d` equates `x` with the given `d`, but `x` is an unknown of the rule's matches, so its solution returns the plan: Eve reads it with group A, and not with group B."
+    "RR-4, T7, jinaga-spec#88"
+    (planStored ++ [.read eve 10 [1, 10], .read eve 10 [2, 10]])
     [] aliasAfterPath [{ share := aliasAfterPath, user := none }],
+  make "alias-before-a-path"
+    "`alias-after-a-path` with the two conditions of `x` in the other order, `x [x = d, x->group: Group = g]`, under the rule with the first order: the canonical forms are equal, and Eve reads the plan with group A, not with group B."
+    "RR-4, T7, jinaga-spec#88"
+    (planStored ++ [.read eve 10 [1, 10], .read eve 10 [2, 10]])
+    [] aliasBeforePath [{ share := aliasAfterPath, user := none }],
   { make "swapped-givens"
-    "`(a: Group, b: Group) { d: Document [d->primary: Group = a, d->secondary: Group = b] } => d`, under a rule with the same share specification shared with the owner of `a`. Alice owns group 4 and Mallory group 5; the document is primary in 4 and secondary in 5. Equal skeletons fix which given is which: the rule's `a` is the proof's `a`, so Alice reads the document and Mallory is refused. jinaga.js tries every assignment of givens of the same type, and admits Mallory through the swapped one (jinaga/jinaga.js#477)."
-    "RR-3, jinaga-spec#82, jinaga/jinaga.js#477"
-    [saveAll ownedFacts, write alice 15 "shared", .read alice 15 [4, 5], .read mallory 15 [4, 5]]
-    ["SEC-1: try every type-matching assignment of the givens"] primaryAndSecondary
+    "`(a: Group, b: Group) { d: Document [d->primary: Group = a, d->secondary: Group = b] } => d`, under a rule with the same share specification shared with the owner of `a`. Alice owns group 4 and Mallory group 5; the document is primary in 4 and secondary in 5. The canonical forms fix which given is which: the rule's `a` is the proof's `a`, so Alice reads the document and Mallory is refused. Mallory's own document, primary in 5 and secondary in 4, she reads with the groups in that order, and is refused with them in Alice's order. jinaga.js tries every assignment of givens of the same type, and admits her through the swapped one (jinaga/jinaga.js#477)."
+    "RR-3, jinaga-spec#88, jinaga/jinaga.js#477"
+    [saveAll (ownedFacts ++ [reversed]), write alice 15 "shared", write mallory 24 "reversed", .read alice 15 [4, 5],
+      .read mallory 15 [4, 5], .read mallory 24 [5, 4], .read mallory 24 [4, 5]]
+    ["vectors: try every type-matching assignment of the givens"] primaryAndSecondary
     [{ share := primaryAndSecondary, user := some firstOwner }] with content := owned, writers := ownedWriters },
+  { make "symmetric-givens"
+    "`(a: Group, b: Group) { d: Document [d->group: Group = a, d->group: Group = b] } => d`, under a rule with the same share specification shared with the owner of `a`. Swapping the givens gives the same canonical form, so both assignments correspond: with groups 5 and 4, the rule names Mallory, who owns 5, and, under the swapped assignment, Alice, who owns 4. Both read the document; Eve is refused."
+    "RR-3, jinaga-spec#88"
+    [saveAll (ownedFacts ++ [linkedDoc]), write alice 23 "linked", .read alice 23 [5, 4], .read mallory 23 [5, 4],
+      .read eve 23 [5, 4]]
+    ["vectors: take only the first correspondence"] documentsInBoth
+    [{ share := documentsInBoth, user := some firstOwner }] with content := owned, writers := ownedWriters },
   { make "given-named-twice"
-    "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`. The proof is the same with the comment in a third group `c`. The walk meets `b` first inside the not-exists condition and forgets it there, so the rule's skeleton has two inputs for `b` where the proof's has `b` and `c`; the skeletons are equal. The fixed assignment would give the rule's `b` two facts, groups 4 and 8, so the rule does not cover the feed: Alice, the owner of group 4, is refused Mallory's comment in group 8, and so is Mallory. Taking the first of the two facts admits Alice."
-    "RR-3, jinaga-spec#82, jinaga/jinaga.js#477"
+    "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`. The proof is the same with the comment in a third group `c`. jinaga.js's walk meets `b` first inside the not-exists condition and forgets it there, so the rule's skeleton has two inputs for `b` where the proof's has `b` and `c`, and the skeletons are equal. The canonical forms are not: the proof's has three givens, the rule's two. Alice, the owner of group 4, is refused Mallory's comment in group 8, and so is Mallory."
+    "RR-3, jinaga-spec#88, jinaga/jinaga.js#477"
     [saveAll twiceFacts, write mallory 25 "c", .read alice 25 [5, 4, 8], .read mallory 25 [5, 4, 8]]
-    ["SEC-1: let a rule given named twice take two facts"] commentsInC
+    [] commentsInC
     [{ share := commentsInB, user := some secondOwner }] with content := owned, writers := ownedWriters },
   { make "comments-in-the-shared-group"
     "The positive control of `given-named-twice`: the rule's own specification, with the comment in `b`, group 4. Alice, its owner, reads her comment; Mallory is refused."
@@ -640,48 +781,70 @@ def contentCases : List ContentCase := [
     [] commentsInB
     [{ share := commentsInB, user := some secondOwner }] with content := owned, writers := ownedWriters },
   { make "dropped-identity"
-    "The rule shares a group's documents that are in one of its archives, `(g: Group) { d: Document [d->group: Group = g] e: Document [e->archive: Archive->group: Group = g, e = d] } => e`, with the group's owner. Alice's proof drops `e = d`: every document in one of the group's archives, whatever its group, beside each of the group's documents. Its skeleton is not the rule's, so she is refused Mallory's document of group 5 in group 4's archive, and her own too. jinaga.js drops `e = d` from the skeleton, so it admits her (jinaga/jinaga.js#478)."
-    "RR-3, jinaga-spec#82, jinaga/jinaga.js#478"
+    "The rule shares a group's documents that are in one of its archives, `(g: Group) { d: Document [d->group: Group = g] e: Document [e->archive: Archive->group: Group = g, e = d] } => e`, with the group's owner. Alice's proof drops `e = d`: every document in one of the group's archives, whatever its group, beside each of the group's documents. Its canonical form is not the rule's, so she is refused Mallory's document of group 5 in group 4's archive, and her own too. jinaga.js drops `e = d` from the skeleton, so it admits her (jinaga/jinaga.js#478)."
+    "RR-3, jinaga-spec#88, jinaga/jinaga.js#478"
     [saveAll ownedFacts, write alice 16 "report", write mallory 17 "stray", .read alice 17 [4], .read alice 16 [4]]
-    ["SEC-1: drop a zero-role path condition on a known unknown"] (archivedDocuments false)
+    ["vectors: drop a zero-role path condition on a known unknown"] (archivedDocuments false)
     [{ share := archivedDocuments, user := some groupOwner }] with content := owned, writers := ownedWriters },
   { make "archived-documents"
-    "The rule's own share specification, `(g: Group) { d: Document [d->group: Group = g] e: Document [e->archive: Archive->group: Group = g, e = d] } => e`, under that rule, shared with the group's owner: Alice, who owns group 4, reads its document in its archive; Mallory is refused it. The proof does not include Mallory's document of group 5 in the same archive: 403 for Alice too."
-    "RR-3, RR-4, jinaga-spec#82"
+    "The rule's own share specification, `(g: Group) { d: Document [d->group: Group = g] e: Document [e->archive: Archive->group: Group = g, e = d] } => e`, under that rule, shared with the group's owner: Alice, who owns group 4, reads its document in its archive; Mallory is refused it. The rule's solution does not bind Mallory's document of group 5 in the same archive: 403 for Alice too."
+    "RR-3, RR-4, T7"
     [saveAll ownedFacts, write alice 16 "report", write mallory 17 "stray", .read alice 16 [4], .read mallory 16 [4],
       .read alice 17 [4]]
     [] archivedDocuments
     [{ share := archivedDocuments, user := some groupOwner }] with content := owned, writers := ownedWriters },
+  make "group-in-the-tuple"
+    "`(g: Group) { x: Group [x = g] d: Document [d->group: Group = x] } => d` reads the documents of a group, as the rule for a group's documents does, but `x = g` puts the group, a given, in its tuple, where the rule's has only the document. The canonical forms differ in their tuples: 403 for Alice, a member."
+    "RR-3, jinaga-spec#88"
+    (planStored ++ [.read alice 10 [1]])
+    ["vectors: ignore the facts of the tuple merged into givens"] documentsBesideItsGroup,
+  make "conditions-in-either-order"
+    "A rule shares a group's documents neither deleted nor hidden, with its members. Alice's proof is the same with its two not-exists conditions in the other order. The canonical forms pair conditions by a bijection, so they are equal: Alice reads the plan, and Eve is refused."
+    "RR-3, T7, jinaga-spec#88"
+    (planStored ++ [.read alice 10 [1], .read eve 10 [1]])
+    ["read_admitted: pair conditions in the order written"] (liveVisibleDocuments false)
+    [{ share := liveVisibleDocuments true, user := some groupMembers }],
+  { make "givens-equated"
+    "`(a: Group, b: Group) { x: Group [x = a, x = b] d: Document [d->group: Group = x] } => d`, under a rule with the same share specification shared with the owner of `b`. The two givens are two facts of the canonical form, equated by edges, never merged, so the rule's user query takes both: Alice, with group 4 for both, reads its report; Mallory, with group 5 for `a` and 4 for `b`, is refused. Merging the givens binds only `a`, leaves the user query's `b` unbound, and refuses Alice."
+    "RR-3, jinaga-spec#88"
+    [saveAll ownedFacts, write alice 16 "report", .read alice 16 [4, 4], .read mallory 16 [5, 4]]
+    ["read_admitted: merge two givens the matches equate, binding the first"] documentsOfBoth
+    [{ share := documentsOfBoth, user := some secondOwner }] with content := owned, writers := ownedWriters },
   make "type-mismatch"
-    "`(p1: Company) { u1: Office [u1->company: Company = p1, !E { u2: Ban [u2->office: Office = p1->company: Company] }] } => u1` is bound, but its not-exists condition compares an `Office` with a `Company`. jinaga.js's skeleton throws on it; the spec's skeleton has the edge, and no rule feed that jinaga.js builds has such a skeleton: 403."
-    "RR-3, jinaga-spec#82"
+    "`(p1: Company) { u1: Office [u1->company: Company = p1, !E { u2: Ban [u2->office: Office = p1->company: Company] }] } => u1` is bound, but its not-exists condition compares an `Office` with a `Company`. jinaga.js's skeleton throws on it; the spec's canonical form has the edge, and no rule's specification has its form: 403."
+    "RR-3, jinaga-spec#88"
     (planStored ++ [.read alice 10 [1]])
     [] typeMismatch,
   make "label-before-walk"
-    "`(g: Group) { x: Document [E { c: Comment [c->doc: Document = x, c->group: Group = g] }] y: Note [y->doc: Document = x] } => y` is bound, but its feed names `x` in an edge before the walk reaches it. jinaga.js's skeleton throws on it; the spec's skeleton names fact 0 there, and no rule feed that jinaga.js builds has such a skeleton: 403."
-    "RR-3, jinaga-spec#82"
+    "`(g: Group) { x: Document [E { c: Comment [c->doc: Document = x, c->group: Group = g] }] y: Note [y->doc: Document = x] } => y` is bound, but its feed names `x` in an edge before the walk reaches it. jinaga.js's skeleton throws on it; the spec's canonical form has the edge, and no rule's specification has its form: 403."
+    "RR-3, jinaga-spec#88"
     (planStored ++ [.read alice 10 [1]])
     [] labelBeforeWalk,
   make "comment-names-another-groups-document"
-    "Mallory, a member of group B only, saves a comment in group B that names Alice's plan, from group A, and reads the plan with `(g: Group) { c: Comment [c->group: Group = g] d: Document [d = c->doc: Document] } => d` from group B. The result includes the plan, but the feed `[c, d]` has a skeleton no rule shares: 403."
-    "RR-3, jinaga-spec#82"
+    "Mallory, a member of group B only, saves a comment in group B that names Alice's plan, from group A, and reads the plan with `(g: Group) { c: Comment [c->group: Group = g] d: Document [d = c->doc: Document] } => d` from group B. The result includes the plan, but no rule's specification has its canonical form: 403."
+    "RR-3, jinaga-spec#88"
     (planStored ++ [save malloryComment, .read mallory 10 [2]])
     [] documentsNamedInGroup,
   make "commented-documents"
-    "`(g: Group) { d: Document [d->group: Group = g, E { c: Comment [c->doc: Document = d] }] } => d`: its one feed has the skeleton of the rule sharing a group's documents with their comments. Before the plan has a comment, the result does not include it: 403 for Alice. Once it has one, Alice gets the bytes; Eve gets 403."
-    "RR-3, RR-4, jinaga-spec#82"
+    "`(g: Group) { d: Document [d->group: Group = g, E { c: Comment [c->doc: Document = d] }] } => d`: its one feed is that of the rule sharing a group's documents with their comments, but its canonical form keeps the comment inside a condition, where the rule has it as an unknown. No rule's specification has its form: 403 for Alice, before the plan has a comment and after."
+    "RR-3, RR-4, jinaga-spec#88"
     (planStored ++ [.read alice 10 [1], save planComment, .read alice 10 [1], .read eve 10 [1]])
     [] commentedDocuments,
   make "key-through-a-field"
-    "`(g: Group) { d: Document [d->group: Group = g] } => { title = d.title }` projects the documents only as a field. A field binds the fact it is read from, as a fact projection does, so the result includes the plan: Alice, a member, gets the bytes; Eve gets 403."
-    "RR-4, jinaga-spec#82, jinaga-spec#83"
+    "`(g: Group) { d: Document [d->group: Group = g] } => { title = d.title }` projects the documents only as a field. Projections play no part: the proof has the canonical form of the rule for a group's documents, whose solution binds the plan. Alice, a member, gets the bytes; Eve gets 403."
+    "RR-4, T5, jinaga-spec#88"
     (planStored ++ [.read alice 10 [1], .read eve 10 [1]])
     [] documentTitles,
+  make "projection-of-the-group"
+    "`(g: Group) { d: Document [d->group: Group = g] } => { group = g }` projects only the group. Projections play no part: the proof has the canonical form of the rule for a group's documents, whose solution binds the plan to `d`. Alice, a member, gets the bytes; Eve gets 403. A check of the key at the labels the proof projects refuses Alice."
+    "RR-4, T5, jinaga-spec#88"
+    (planStored ++ [.read alice 10 [1], .read eve 10 [1]])
+    ["admits_erase: check the key at the labels the proof projects"] documentsProjectingGroup,
   make "rules-asked-of-every-feed"
-    "The proof has two feeds: the documents of group A, which the rules cover for Alice, and their comments that also name the plan, from the group and the plan, whose skeleton no rule shares. The second feed is not covered, so Alice is refused: 403, at once even when she asks to be held, since a feed whose skeleton no rule shares can never be covered."
-    "RR-3, RR-6, jinaga-spec#82"
-    (planStored ++ [save planComment, .read alice 21 [1, 10], hold alice 21 [1, 10] 2])
-    ["SEC-1: ask the rules about the first feed only"] commentsOnBoth,
+    "The proof has two descendants: the documents of group A, and, through the child specification, their comments that also name the plan, from the group and the plan. No rule's specification has the second's canonical form, and the first's rule binds only documents, so Alice is refused her comment: 403, at once even when she asks to be held, since no rule returns the comment through the second however the store grows."
+    "RR-3, RR-6, jinaga-spec#88"
+    (planStored ++ [save planComment, write alice 21 "note", .read alice 21 [1, 10], hold alice 21 [1, 10] 2])
+    [] commentsOnBoth,
   make "given-not-in-store"
     "Alice's proof names a group the store does not hold: neither the proof nor the rule run with it reads anything, so 403."
     "RR-4"
@@ -692,14 +855,20 @@ def contentCases : List ContentCase := [
     (planStored ++ [.read alice 10 [1], save aliceRemoved, .read alice 10 [1]])
     ["cached_read: invalidate only on a fact of the content fact's type",
      "cached_read: never invalidate on a revocation",
-     "cached_read: invalidate on the reader's proof only, never the rules"],
+     "cached_read: never invalidate on a user query"],
+  make "deleted-behind-the-projection"
+    "Alice reads the plan with the documents of group A not deleted, projecting only the group; then the plan is deleted, and her next read is 403. A cache must drop her entry on the deletion: the rule's specification, run for the plan, changes, though no result of her proof names the plan."
+    "NF-2, T5"
+    (planStored ++ [.read alice 10 [1], save planDeleted, .read alice 10 [1]])
+    ["cached_read: invalidate on the reader's proof, not the rules' specifications"]
+    { liveDocumentsInGroup with projection := .composite [.fact "group" "g"] },
   make "membership-restored"
     "Alice's membership is removed and she is refused; then the removal is undone, and she gets the plan again. SEC-7 as written would forbid that second answer; a cache must drop the refusal."
     "NF-2, SEC-7"
     (planStored ++ [save aliceRemoved, .read alice 10 [1], save aliceRestored, .read alice 10 [1]])
     ["cached_read: keep the entries the rules refused"],
   make "given-arrives"
-    "Eve's proof is the documents of her membership's group, `(m: Member) { d: Document [d->group: Group = m->group: Group] } => d`, bound to her membership of group A, and the rule that shares it the membership's own user. Before the membership is saved she is refused; once it is, she is admitted. Only the membership arriving as the given of both the feed and the rule changes either."
+    "Eve's proof is the documents of her membership's group, `(m: Member) { d: Document [d->group: Group = m->group: Group] } => d`, bound to her membership of group A, and the rule that shares it the membership's own user. Before the membership is saved she is refused; once it is, she is admitted. Only the membership arriving as the given of both the rule's specification and its user query changes either."
     "NF-2, RR-4"
     (planStored ++ [.read eve 10 [45], save eveInA, .read eve 10 [45]])
     ["cached_read: ignore a given arriving in the batch"]
@@ -720,7 +889,7 @@ def contentCases : List ContentCase := [
     [save aliceInC, saveAll [groupC, minutes], save aliceInC, write alice 13 "minutes", .read alice 13 [3]]
     ["run_closed: store a batch that names a predecessor not stored"],
   make "hold-admitted-at-once"
-    "A read that asks to be held is answered at once when it is not Reactive: Alice, whom the rules admit, gets the plan; Mallory, whose proof the rules let her run but which does not include the plan, gets 403 at once. Only the distribution half of a decision holds a read."
+    "A read that asks to be held is answered at once when it is not Reactive: Alice, whom the rules admit, gets the plan; Mallory, whom the rule names for group B but whose solution there does not bind the plan, gets 403 at once. Only the naming half of a decision holds a read."
     "RR-6, RR-5"
     (planStored ++ [hold alice 10 [1] 2, hold mallory 10 [2] 2]),
   make "hold-membership-arrives"

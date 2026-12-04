@@ -34,8 +34,8 @@ npx tsx $P disconnected ../../vectors/feeds         # detectDisconnectedSpecific
 npx tsx $P feeds my-spec.jinaga                     # jinaga.js buildFeeds, as text
 npx tsx $P sql ../../vectors/feeds                  # jinaga-server SQL for the vectors' feeds
 FEEDS=jinaga npx tsx $P sql ../../vectors/feeds     # ...for jinaga.js's own feeds
-npx tsx $P skeleton ../../vectors/content           # jinaga.js skeletonOfSpecification vs skeleton.ts
-SHOW=1 npx tsx $P skeleton my-spec.jinaga           # ...and print each feed's skeleton
+npx tsx $P canonical ../../vectors/fact-read        # jinaga.js skeleton equality vs canonical.ts, per pair of feeds
+SHOW=1 npx tsx $P canonical ../../vectors/content   # ...and print each pair
 npx tsx $P read ../../vectors/fact-read             # POST /read as jinaga-server#321 answers it
 ```
 
@@ -46,12 +46,16 @@ reports each read whose status differs from the vector's. It models
 jinaga-server's handler from its description in jinaga-spec#83, not from its
 code; say so when you report it.
 
-The `skeleton` check reports a feed whose skeletons differ only by the
-spec's identity edges (`e = d` on an unknown already walked, which jinaga.js
-drops: jinaga/jinaga.js#478, a deliberate divergence) as that divergence,
-not as a problem. The spec departs from jinaga.js's `permutationsOf` too
-(jinaga/jinaga.js#477), which the `read` check shows on
-`vectors/fact-read/swapped-givens.json`.
+The `canonical` check compares, for each feed of a vector's specification and
+each feed of its rules' share specifications, whether jinaga.js's skeletons
+are equal with whether the spec's canonical forms are equivalent
+(jinaga-spec#88). Every disagreement is reported: the spec departs from
+jinaga.js on purpose where jinaga.js numbers facts in walk order
+(jinaga/jinaga.js#362), drops an identity (jinaga/jinaga.js#478) or ignores
+the tuple, so read each report against those before calling it new. A `.jinaga`
+file has no rules, so the check needs a vector. The spec departs from
+jinaga.js's `permutationsOf` too (jinaga/jinaga.js#477), which the `read`
+check shows on `vectors/fact-read/swapped-givens.json`.
 
 `JINAGA_JS` and `JINAGA_SERVER` default to sibling checkouts. The probe exits 1 when it reports any problem, and a `.jinaga` file must hold one specification and nothing after it. The `sql`
 check runs jinaga-server's SQL builder only. It doesn't run a database, so a

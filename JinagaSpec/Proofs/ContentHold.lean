@@ -7,8 +7,8 @@ import JinagaSpec.Proofs.ContentCache
 * `denied_final`: a read that is neither admitted nor Reactive is never
   admitted, on any store, so refusing it at once (403) is final.
 * `held_authorized` (SEC-1 at the moment of the answer): an answer with an
-  object is to a user the rules admit on the store when it is given, whose
-  proof includes the fact there.
+  object is to a user the rules admit on the store when it is given
+  (`Policy.admits`, which `read_returned` spells out).
 * `held_not_forbidden`: no read is answered 403 while it is Reactive.
 * `held_live` (SEC-6): a held read that an accepted save admits is answered
   in that step with the object, looked up then, or 404 `not_uploaded`, and is
@@ -27,12 +27,12 @@ others hold of every state.
 -/
 namespace JinagaSpec
 
-/-- **Denied is final.** A read that the rules do not admit and that is not
-Reactive has no feed, or a feed whose skeleton no rule shares, so the rules
-admit it on no store. -/
-theorem denied_final {P : Policy} (hr : P.reactive u p g = false) (hd : P.distributes u p g = false)
-    (g' : Graph) : P.distributes u p g' = false :=
-  Bool.eq_false_iff.2 fun h => by simp [Policy.reactive, hd, distributes_shares h] at hr
+/-- **Denied is final.** A read that no rule names the reader for and that is
+not Reactive matches no rule's specification, so the rules admit it on no
+store. -/
+theorem denied_final {P : Policy} (hr : P.reactive u p g = false) (hn : P.names g u p = false)
+    (g' : Graph) (u' : User) (key : FactId) : P.admits g' u' key p = false :=
+  Bool.eq_false_iff.2 fun h => by simp [Policy.reactive, hn, (admits_names h).2] at hr
 
 /-- A held read that a save does not wake stays held, or stays not held. -/
 theorem holds_stable {P : Policy} {g : Graph} {B : List Fact} {x : Held} (hf : Fresh g B)
@@ -41,7 +41,7 @@ theorem holds_stable {P : Policy} {g : Graph} {B : List Fact} {x : Held} (hf : F
   | none => rfl
   | some u =>
     simp only [Policy.wakes, hu, Option.any_some, Policy.invalidates, Bool.or_eq_false_iff] at hw
-    simp only [Policy.holds, Policy.reactive, distributes_stable hf hw.2]
+    simp only [Policy.holds, Policy.reactive, names_stable hf hw.2]
 
 theorem Replicator.step_accepts {P : Policy} {r : Replicator} (hB : r.store.accepts B = true) :
     r.step P (.save B) = { r with store := r.store ++ B } := by
@@ -84,10 +84,9 @@ theorem Holding.answer_read {P : Policy} {h : Holding} {q : Request} (ha : (x, r
     exact .inl rfl
 
 /-- **SEC-1 at the moment of the answer.** A read answered with an object,
-held or not, is by an authenticated user whom the distribution rules let run
-the proof on the store when it is answered, whose proof includes the content
-fact there (`Policy.admits`; `read_authorized` spells it out), and the
-object is the one stored under its key then. -/
+held or not, is by an authenticated user to whom the rules return the content
+fact on the store when it is answered (`Policy.admits`; `read_returned` spells
+it out), and the object is the one stored under its key then. -/
 theorem held_authorized {P : Policy} {h : Holding} {q : Request} (ha : (x, .ok o) ∈ (h.step P q).2) :
     ∃ u, x.user = some u ∧ P.admits (h.step P q).1.replicator.store u x.key x.proof = true ∧
       (h.step P q).1.replicator.objects.lookup x.key = some o := by
@@ -190,17 +189,16 @@ theorem Holding.live {P : Policy} {h : Holding} (hv : h.Valid P) (hx : x ∈ h.h
       | some o => .ok o) ∈ (h.step P (.event (.save B))).2 ∧ x ∉ (h.step P (.event (.save B))).1.held := by
   have hh := hv x hx
   simp only [hu, Policy.holds, Policy.reactive, Bool.and_eq_true, Bool.not_eq_true'] at hh
-  obtain ⟨hb, hd, _⟩ := hh
+  obtain ⟨hb, -, hd⟩ := hh
   have hw : P.wakes h.replicator.store B x = true := by
     cases hw : P.wakes h.replicator.store B x
-    · have := admits_stable (e := { user := u, proof := x.proof, key := x.key, admitted := false }) hb
+    · have := admits_stable (e := { user := u, proof := x.proof, key := x.key, admitted := false })
         (fresh_of_accepts hB) (by simpa [Policy.wakes, hu] using hw)
       rw [this] at ha
-      simp [Policy.admits, hd] at ha
+      simp [(admits_names ha).1] at hd
     · rfl
   have hn : P.holds (h.replicator.store ++ B) x.user x.proof = false := by
-    simp only [Policy.admits, Bool.and_eq_true] at ha
-    simp [Policy.holds, hu, Policy.reactive, ha.1]
+    simp [Policy.holds, hu, Policy.reactive, (admits_names ha).1]
   simp only [Holding.step, hB, ite_true, Replicator.step_accepts hB, Holding.wake,
     List.partition_eq_filter_filter, List.mem_map, List.mem_filter, Function.comp_apply, hw, hn]
   refine ⟨⟨x, ⟨hx, by simp [hw, hn]⟩, ?_⟩, by simp⟩

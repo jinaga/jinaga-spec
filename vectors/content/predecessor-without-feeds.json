@@ -24,10 +24,8 @@
   {"write": {"user": 100, "key": 10, "bytes": "plan"},
    "expected": {"status": 201, "code": "stored"}},
   {"read": {"user": 100, "key": 1, "givens": [10]},
-   "includes": true,
    "expected": {"status": 403, "code": "forbidden"}},
   {"read": {"user": 102, "key": 1, "givens": [10]},
-   "includes": true,
    "expected": {"status": 403, "code": "forbidden"}}],
  "specification":
  {"projection": {"type": "fact", "label": "g"},
@@ -39,14 +37,16 @@
       "rolesLeft": [],
       "labelRight": "d"}]}],
   "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
- "source": "RR-3, jinaga-spec#82",
+ "source": "RR-3, jinaga-spec#88",
  "policy":
  {"writers":
   [{"user": 100, "fact": 10},
    {"user": 100, "fact": 12},
    {"user": 100, "fact": 13},
    {"user": 100, "fact": 14},
+   {"user": 100, "fact": 19},
    {"user": 100, "fact": 20},
+   {"user": 100, "fact": 21},
    {"user": 101, "fact": 11}],
   "rules":
   [{"userText":
@@ -331,8 +331,10 @@
    {"maxLength": 100, "hash": "#plan", "fact": 11},
    {"maxLength": 4, "hash": "#notes!", "fact": 12},
    {"maxLength": 100, "hash": "#minutes", "fact": 13},
-   {"maxLength": 100, "hash": "#memo", "fact": 14}]},
+   {"maxLength": 100, "hash": "#memo", "fact": 14},
+   {"maxLength": 100, "hash": "#rev", "fact": 19},
+   {"maxLength": 100, "hash": "#note", "fact": 21}]},
  "name": "predecessor-without-feeds",
  "expected": {"objects": [{"key": 10, "bytes": "plan"}]},
  "description":
- "`(d: Document) { g: Group [g = d->group: Group] } => g` reaches the plan's group by a predecessor walk. Its result includes the group, which is not an input fact, but it has no feeds, so it is refused, for Alice and for Eve: 403. There is no vacuous success."}
+ "`(d: Document) { g: Group [g = d->group: Group] } => g` reaches the plan's group by a predecessor walk. Its result includes the group, but no rule's share specification has its canonical form, so it is refused, for Alice and for Eve: 403. There is no vacuous success."}

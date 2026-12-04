@@ -73,55 +73,45 @@ PORT=./my-content-store.ts npm run content
 Runs each `vectors/content/` history against `content-store.ts`, the
 reference port of `JinagaSpec/Content.lean`, or against the `ContentStore`
 class that `PORT` exports. The harness builds each vector's policy from its
-data. A reader may have a fact's content only if the presented specification
-has a feed, every feed has the skeleton (`skeleton.ts`, the port of
-`Skeleton.lean` and of jinaga.js's `skeletonOfSpecification`) of some rule's
-feed with an assignment under which that rule's user query yields the reader
-(or the rule has none), and some result binds the fact to a projected label
-whose skeleton fact is not an input: not a given, and not an alias of one by
-its first path condition
-(jinaga-spec#82). The feeds are `feedsOf` of `feed-builder.ts` after
-`withDistinctLabels` (`feeds` in `content-proof.ts`, the port of
-`Proof.feeds`). The store checks each proof itself: the given count, no
-conditions on a given (`hasGivenConditions`: Lean's `Specification` has none,
-so no theorem covers them), the deep `isWellFormed` of `well-formed.ts` and
-`isConnectedDeep` (RR-1, `bound`), then `confirmsIncludes` in
-`content-proof.ts`, the port of `Proof.confirmsIncludes` (RR-4), which binds
-the content fact to each projected label that is not an input (`isInput` of
-`skeleton.ts`), pins it with `reorderInverse`'s `__f` and looks for a
-solution, with a port of the naive evaluator. The harness checks
-`confirmsIncludes` against each bound read's `includes`. The distribution
-rules are the vector's `rules`, each a share specification and a user query
-(`Rule`); a rule covers a feed when a feed of its share specification has an
-equal skeleton and, under the assignment the equal skeletons fix
-(`assignmentOf`, not jinaga.js's `permutationsOf`, jinaga/jinaga.js#477;
-an `e = d` on a known unknown is an identity edge, jinaga/jinaga.js#478),
-the rule has no
-user query or its user query, bound, yields the reader by `confirms`
-(`matchesOf`, `userProof`, `covers`); the store asks that the specification
-has a feed and that every feed is covered by some rule (`distributes`). A
-user query that is not bound authorizes nothing. A save is a batch, stored only if it is fresh (`isFresh`)
-and closed (`isClosed`: every predecessor it names is in the store or the
-batch); the harness checks both against each save's `fresh` and `closed`.
-Every response and the objects stored at the end must equal the vector's.
-Two port-only cases, which the Lean generator cannot express, check that a
-reader's proof with conditions on a given is refused with 400 and a user
-query with them authorizes nothing.
+data. A reader may have a fact's content only if some rule returns it
+(jinaga-spec#88, `admits`): some descendant of the presented specification has
+the canonical form (`canonical.ts`, the port of `Canonical.lean`) of some
+descendant of the rule's share specification, conditions and tuple included;
+under the assignment of givens that correspondence fixes, the rule's user
+query, bound, yields the reader by `confirms` (or the rule has none); and the
+rule descendant's own matches, run with that assignment and projecting every
+unknown (`keySpec`, `keyProof`), bind the fact to an unknown by `confirms`
+(`contentMatches`, `returns`). The presented specification's projection plays
+no part. The store checks each proof itself: the given count, no conditions
+on a given (`hasGivenConditions`: Lean's `Specification` has none, so no
+theorem covers them), the deep `isWellFormed` of `well-formed.ts` and
+`isConnectedDeep` (RR-1, `bound`). `confirms`, in `content-proof.ts`, the
+port of `Proof.confirms` (RR-4), binds the fact to each projected label, pins
+it with `reorderInverse`'s `__f` and looks for a solution, with a port of the
+naive evaluator. A user query or key specification that is not bound
+authorizes nothing. A save is a batch, stored only if it is fresh
+(`isFresh`) and closed (`isClosed`: every predecessor it names is in the
+store or the batch); the harness checks both against each save's `fresh` and
+`closed`. Every response and the objects stored at the end must equal the
+vector's. Two port-only cases, which the Lean generator cannot express, check
+that a reader's proof with conditions on a given is refused with 400 and a
+user query with them authorizes nothing.
 
 Each history runs a second time against `content-cache.ts`, the port of
 `JinagaSpec/ContentCache.lean` (or the `CachedContentStore` that `CACHE_PORT`
 exports), which caches each read's decision per user, proof and key, and drops
 an entry when a fresh batch's inverse candidates (`buildInverses` of
 `inverse-candidates.ts`, each reordered by `reorderInverse`, read on the store with the whole batch, and every
-result when a given arrives) name the key for the reader's proof, or the
-user for a user query that may cover one of its feeds (`userProofs`). A cache never changes an answer (`cached_read`), so it must
+result when a given arrives) name the key for a rule's own specification the
+decision runs (`keyProofs`), or the user for a rule's user query
+(`userProofs`). A cache never changes an answer (`cached_read`), so it must
 give the same responses. Needs no jinaga.js checkout.
 
 The cached store also holds a read while it is Reactive (RR-6, the port of
 `JinagaSpec/ContentHold.lean`): `hold(id, user, key, proof, ticks)` answers at
-once unless the rules do not admit the reader now but the proof has a feed
-and every feed has the skeleton of some rule's feed (`reactive`, in
-`content-store.ts`, from the same skeleton match admission uses); `save` wakes the held reads whose entry it invalidates, the
+once unless some rule's share specification matches the proof but no way it
+does names the reader now (`reactive`, in `content-store.ts`, from the same
+match admission uses); `save` wakes the held reads whose entry it invalidates, the
 cache's own test, and answers those no longer Reactive as `read` does then;
 `tick` answers 409 those whose deadline it reaches, and a hold for 0 ticks
 gets 409 at once. The `hold-*` vectors check every
@@ -137,14 +127,18 @@ npm run fact-read
 Runs each `vectors/fact-read/` history against `fact-read.ts`, the port of
 `JinagaSpec/FactRead.lean`: `FactReader` extends the content store with
 `readFacts(user, proof)`, which answers 401 with no user, 400 for a proof that
-is not bound, 403 unless the rules admit the proof (`distributes`, shared
-with the content read) and every projected label at every depth names an
-output or is reached from one (`projectsOutputs`), and otherwise the
-specification's results (`readsOf`). Each response must equal the vector's,
-results compared as sets of rows. Then six mutants (admit with no feeds, skip
-the reach test, decide inputs by label name, admit when any projected label is
-an output, ignore fields and hashes, check the top-level specification only)
-must each fail some vector. Needs no jinaga.js checkout.
+is not bound, 403 unless the rules admit the proof (`distributes`: every feed
+has the canonical form of some rule's feed, tuple included, under whose
+assignment the rule names the reader) and every projected label at every
+depth names an output or is reached from one (`projectsOutputs`), and
+otherwise the specification's results (`readsOf`). Each response must equal
+the vector's, results compared as sets of rows. Then eight mutants (admit with
+no feeds, skip the reach test, decide inputs by label name, admit when any
+projected label is an output, ignore fields and hashes, check the top-level
+specification only, try every type-matching assignment of the givens,
+jinaga/jinaga.js#477, and drop a zero-role path condition that is not its
+match's first, jinaga/jinaga.js#478) must each fail some vector. Needs no
+jinaga.js checkout.
 
 ## Content-hash vectors
 

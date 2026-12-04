@@ -121,24 +121,27 @@ def factReadCases : List FactReadCase := [
     documentGroup [save plan, read alice [10], read eve [10]]
     ["readFacts_feedless: admit a proof with no feeds"],
   make "alias-of-a-given"
-    "`(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] } => { doc = x mem = m }` has one feed, which has the skeleton of the rule sharing a document's group's memberships, and that rule names Alice. But `x` is an alias of the given, so an input, and it is not an ancestor of a membership: refused for Alice too, on every store. Production returned the plan beside the memberships (jinaga/jinaga-server#321)."
+    "`(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] } => { doc = x mem = m }`, under a rule with the same share specification shared with the document's group's members, which names Alice. But `x` is an alias of the given, so an input, and it is not an ancestor of a membership: refused for Alice too, on every store. Under the rule sharing a document's group's memberships alone, its feed is not covered either: `x = d` puts the given in the feed's tuple. Production returned the plan beside the memberships (jinaga/jinaga-server#321)."
     aliasAndMembers [save plan, read alice [10], read eve [10]]
     ["readFacts_authorized: admit a projected input when any projected label is not one",
      "readFacts_authorized: decide whether a label is an input by its name",
-     "readFacts_authorized: return every projected fact"],
+     "readFacts_authorized: return every projected fact"]
+    [{ share := aliasAndMembers, user := some documentGroupMembers }],
   make "alias-as-a-field-and-a-hash"
-    "`(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] } => { mem = m title = x.title id = #x }`: the alias of the given is projected only as a field and a hash, which reveal it as much as the fact does. Refused for Alice. A result holds, for a field or a hash, the fact it is read from."
+    "`(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] } => { mem = m title = x.title id = #x }`: the alias of the given is projected only as a field and a hash, which reveal it as much as the fact does. Under a rule with the same share specification, refused for Alice. A result holds, for a field or a hash, the fact it is read from."
     aliasFieldAndHash [save plan, read alice [10]]
-    ["readFacts_authorized: ignore fields and hashes"],
+    ["readFacts_authorized: ignore fields and hashes"]
+    [{ share := aliasFieldAndHash, user := some documentGroupMembers }],
   make "fields-and-hashes-admitted"
     "`(g: Group) { d: Document [d->group: Group = g] } => { doc = d title = d.title id = #d grp = #g }`: `d` is not an input, and `g`, a given, is reached by `d`'s own path condition. Alice reads the plan's row, `[10, 10, 10, 1]`: a field or a hash holds the fact it is read from. Eve is refused."
     documentFieldsAndHashes [save plan, read alice [1], read eve [1]],
   make "alias-in-a-child"
-    "`(d: Document) { x: Document [x = d] } => { members = { m: Member [m->group: Group = x->group: Group] } => { doc = x mem = m } }`: the alias of the given is projected only in a child specification. Refused for Alice."
+    "`(d: Document) { x: Document [x = d] } => { members = { m: Member [m->group: Group = x->group: Group] } => { doc = x mem = m } }`: the alias of the given is projected only in a child specification. Under a rule with the same share specification, refused for Alice."
     aliasInChild [save plan, read alice [10]]
-    ["readFacts_authorized: check the top-level specification only"],
+    ["readFacts_authorized: check the top-level specification only"]
+    [{ share := aliasInChild, user := some documentGroupMembers }],
   make "sub-feed-not-covered"
-    "The only rule shares the authors of a group's documents. The proof's feed, the group's documents, is a sub-feed of it (`skeletonContains`), but its skeleton is not equal: Alice is refused. Equality only."
+    "The only rule shares the authors of a group's documents. The proof's feed, the group's documents, is a sub-feed of it (jinaga.js's `skeletonContains`), but its canonical form is not the rule feed's: Alice is refused. Equality only."
     documentsInGroup [save plan, read alice [1]]
     ["readFacts_authorized: cover a feed by a rule feed that contains it"]
     [{ share := documentAuthors, user := some groupMembers }],
@@ -151,17 +154,22 @@ def factReadCases : List FactReadCase := [
     primaryAndSecondary [.save ownedFacts, read alice [4, 5], read mallory [4, 5]]
     ["readFacts_authorized: try every type-matching assignment of the givens"]
     [{ share := primaryAndSecondary, user := some firstOwner }],
+  make "givens-equated"
+    "`(a: Group, b: Group) { x: Group [x = a, x = b] d: Document [d->group: Group = x] } => d`, under a rule with the same share specification shared with the owner of `b`. The two givens stay two facts of the canonical form, so the rule's user query takes both: Alice, with group 4 for both, reads its documents; Mallory, with 5 and 4, is refused. Merging the givens binds only `a`, and refuses Alice."
+    documentsOfBoth [.save ownedFacts, read alice [4, 4], read mallory [5, 4]]
+    ["readFacts_bound: merge two givens the matches equate, binding the first"]
+    [{ share := documentsOfBoth, user := some secondOwner }],
   make "given-named-twice"
-    "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`; the proof puts the comment in a third group `c`. The skeletons are equal, but the rule's `b` would take two facts, groups 4 and 8, so Alice, the owner of group 4, is refused the comments of group 8. Taking the first of the two facts admits her. The rule's own specification is admitted (`comments-in-the-shared-group`)."
+    "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`; the proof puts the comment in a third group `c`. jinaga.js's skeletons are equal, but the canonical forms are not: the proof's feed uses three givens, the rule's two. So Alice, the owner of group 4, is refused the comments of group 8. The rule's own specification is admitted (`comments-in-the-shared-group`)."
     commentsInC [.save twiceFacts, read alice [5, 4, 8], read mallory [5, 4, 8]]
-    ["readFacts_authorized: let a rule given named twice take two facts"]
+    []
     [{ share := commentsInB, user := some secondOwner }],
   make "comments-in-the-shared-group"
     "The rule's own specification, with the comment in `b`, group 4: Alice, its owner, reads her comment; Mallory is refused."
     commentsInB [.save twiceFacts, read alice [5, 4], read mallory [5, 4]] []
     [{ share := commentsInB, user := some secondOwner }],
   make "dropped-identity"
-    "The rule shares a group's documents that are in one of its archives (`e = d`) with the group's owner. Alice's proof drops `e = d`, and would return Mallory's document of group 5 in group 4's archive: its skeleton is not the rule's, so she is refused. jinaga.js drops `e = d` from the skeleton, and admits her (jinaga/jinaga.js#478). The rule's own specification is admitted (`archived-documents`)."
+    "The rule shares a group's documents that are in one of its archives (`e = d`) with the group's owner. Alice's proof drops `e = d`, and would return Mallory's document of group 5 in group 4's archive: its canonical form is not the rule's, so she is refused. jinaga.js drops `e = d` from the skeleton, and admits her (jinaga/jinaga.js#478). The rule's own specification is admitted (`archived-documents`)."
     (archivedDocuments false) [.save ownedFacts, read alice [4]]
     ["readFacts_authorized: drop a zero-role path condition on a known unknown"]
     [{ share := archivedDocuments, user := some groupOwner }],

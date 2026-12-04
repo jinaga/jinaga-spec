@@ -121,4 +121,4 @@
      {"label": {"type": "Group", "name": "b"}, "conditions": []}]}}],
  "name": "given-named-twice",
  "description":
- "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`; the proof puts the comment in a third group `c`. The skeletons are equal, but the rule's `b` would take two facts, groups 4 and 8, so Alice, the owner of group 4, is refused the comments of group 8. Taking the first of the two facts admits her. The rule's own specification is admitted (`comments-in-the-shared-group`)."}
+ "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`; the proof puts the comment in a third group `c`. jinaga.js's skeletons are equal, but the canonical forms are not: the proof's feed uses three givens, the rule's two. So Alice, the owner of group 4, is refused the comments of group 8. The rule's own specification is admitted (`comments-in-the-shared-group`)."}
