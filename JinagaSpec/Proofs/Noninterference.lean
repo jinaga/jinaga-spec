@@ -2,7 +2,7 @@ import JinagaSpec.Proofs.ContentCache
 import JinagaSpec.Proofs.ContentHold
 import JinagaSpec.Proofs.Serve
 import JinagaSpec.Proofs.Page
-import JinagaSpec.Proofs.Writings
+import JinagaSpec.Proofs.PolicyCheck
 
 /-!
 # Noninterference (jinaga-spec#88, T6; jinaga-spec#92)
@@ -189,7 +189,7 @@ rest is hidden from `u`, and on which the rules name `u` alike under the
 assignments the proof's correspondences fix, decide alike whether `u` reads
 the content of `key`: a refusal reads nothing else of the store. Each rule
 is to be connectable (`Rule.Connectable`, decided by `Rule.isConnectable`). -/
-theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, R.Connectable)
+theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hv : P.isValid = true)
     {p : Proof} (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ d' a, R.Assigns p d' a → R.names (H ++ B) u a = R.names (H ++ B') u a) (key : FactId) :
     P.admits (H ++ B) u key p = P.admits (H ++ B') u key p := by
@@ -202,19 +202,19 @@ theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R
   have hc := (canonical_of_correspondences hγ).2
   rw [hna]
   exact and_congr_right fun hn' =>
-    (binds_local hB hR (hcon R hR) hd' hc ((settled_bindGivens hg).assignment γ) (hna ▸ hn') key).trans
-      (binds_local hB' hR (hcon R hR) hd' hc ((settled_bindGivens hg').assignment γ) hn' key).symm
+    (binds_local hB hR (Policy.connectable_of_isValid hv hR) hd' hc ((settled_bindGivens hg).assignment γ) (hna ▸ hn') key).trans
+      (binds_local hB' hR (Policy.connectable_of_isValid hv hR) hd' hc ((settled_bindGivens hg').assignment γ) hn' key).symm
 
 /-- **T6, the content read.** On two such stores the answer to `u` is the
 same. With `read_objects_returned`, it reads the objects only where the rules
 return the key to `u`. -/
-theorem read_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, R.Connectable)
+theorem read_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hv : P.isValid = true)
     {p : Proof} (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ d' a, R.Assigns p d' a → R.names (H ++ B) u a = R.names (H ++ B') u a) (key : FactId)
     (objects : List (FactId × Bytes)) :
     ({ store := H ++ B, objects } : Replicator).read P (some u) key p =
       ({ store := H ++ B', objects } : Replicator).read P (some u) key p := by
-  simp only [Replicator.read, admits_local hB hB' hcon hg hg' hn key]
+  simp only [Replicator.read, admits_local hB hB' hv hg hg' hn key]
 
 /-! ### The fact read -/
 
@@ -222,12 +222,11 @@ theorem read_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R �
 `H` what it reads on the whole store (T3, `reads_relevant`), whether or not
 the store holds its givens. -/
 theorem reads_local (hB : P.Hidden u H B) {p : Proof} (hb : p.bound = true)
-    (hg : ∀ x ∈ p.givens, Outside B x) (hr : ∀ d ∈ p.spec.descendants, RootedMatches d.matchList)
-    (hd : P.distributes u p (H ++ B) = true) :
+    (hg : ∀ x ∈ p.givens, Outside B x) (hd : P.distributes u p (H ++ B) = true) :
     ∀ r, p.spec.Reads H (p.spec.bindGivens p.givens) r ↔ p.spec.Reads (H ++ B) (p.spec.bindGivens p.givens) r := by
   have henv := settled_bindGivens (s := p.spec) hg
   by_cases hgiv : ∀ l ∈ p.spec.given, H.has (p.spec.bindGivens p.givens) l = true
-  · exact reads_relevant hb hd hB.fresh hr henv hgiv hB.tupled
+  · exact reads_relevant hb hd hB.fresh henv hgiv hB.tupled
   · intro r
     simp only [Specification.Reads, List.all_eq_true, has_settled henv, hgiv, false_and]
 
@@ -244,7 +243,6 @@ each descendant of the proof's specification gives every match a path
 condition. -/
 theorem readFacts_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {p : Proof}
     (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
-    (hr : ∀ d ∈ p.spec.descendants, RootedMatches d.matchList)
     (hn : ∀ R ∈ P.rules, ∀ f ∈ p.feeds, ∀ a ∈ R.assignments f, R.names (H ++ B) u a = R.names (H ++ B') u a)
     (objects objects' : List (FactId × Bytes)) :
     (({ store := H ++ B, objects } : Replicator).readFacts P (some u) p).Same
@@ -256,8 +254,8 @@ theorem readFacts_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {p : Proof
     · simp [ReadResponse.Same]
     · simp only [Bool.and_eq_true] at hd
       simp only [ite_true, ReadResponse.Same]
-      exact fun r => reads_iff_readsOf.symm.trans <| (reads_local hB hb hg hr hd.1 r).symm.trans <|
-        (reads_local hB' hb hg' hr (distributes_congr hn ▸ hd.1) r).trans reads_iff_readsOf
+      exact fun r => reads_iff_readsOf.symm.trans <| (reads_local hB hb hg hd.1 r).symm.trans <|
+        (reads_local hB' hb hg' (distributes_congr hn ▸ hd.1) r).trans reads_iff_readsOf
 
 /-! ### A feed's page -/
 
@@ -336,15 +334,18 @@ theorem ancestorsOf_local (hf : Fresh H B) {ys : List FactId} (hys : ∀ y ∈ y
   · exact self_mem_ancestorsOf hy
   · exact ancestorsOf_complete (ancestor_append hxy) (self_mem_ancestorsOf hy)
 
-/-- **T6, `/load`.** When the pages recorded as served to `u` name only
-facts `B` does not hold, `/load` gives `u` from the whole store what it gives
-from `H`. T1 (`feed_relevant`) says those facts were tupled on the store at
-the time of each page; that they still are is not proved, since a later fact
-can remove a tuple. -/
-theorem load_local (hf : Fresh H B) {served : Served} (hs : ∀ p ∈ served, p.1 = u → Outside B p.2)
+/-- **T6, `/load`.** When every fact the session has recorded as served is
+tupled for its user on the store now (the session's duty, kept by
+`Session.refresh`, `refresh_tupled`), `/load` gives `u` from the whole store
+what it gives from `H`. T1 (`feed_relevant`) gives the duty at the time of
+each page, and serving keeps it (`serve_tupled`); a later fact can remove a
+tuple, so after a save the session refreshes its record. -/
+theorem load_local (hB : P.Hidden u H B) {served : Served} (hc : ∀ p ∈ served, P.Tupled (H ++ B) p.1 p.2)
     (ids : List FactId) (objects objects' : List (FactId × Bytes)) :
     ({ store := H ++ B, objects } : Replicator).load served u ids =
       ({ store := H, objects := objects' } : Replicator).load served u ids := by
+  have hf := hB.fresh
+  have hs : ∀ p ∈ served, p.1 = u → Outside B p.2 := fun p hp hu => hB.tupled _ (hu ▸ hc p hp)
   have hys : ∀ y ∈ (served.filter (·.1 == u)).map (·.2), Outside B y := fun y hy => by
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hy
     exact hs p (List.mem_filter.mp hp).1 (by simpa using (List.mem_filter.mp hp).2)
@@ -360,5 +361,33 @@ theorem load_local (hf : Fresh H B) {served : Served} (hs : ∀ p ∈ served, p.
   rw [List.filter_append, hB, List.append_nil]
   exact List.filter_congr fun x _ => by
     rw [Bool.eq_iff_iff]; simp only [Bool.and_eq_true, List.contains_iff_mem, ancestorsOf_local hf hys]
+
+/-- **Serving keeps the duty.** A session whose record names only facts
+tupled for their user now records, serving a page, only facts tupled for its
+user (T1, `serve_served`). -/
+theorem serve_tupled {s : Session} (hc : ∀ p ∈ s.served, P.Tupled s.replicator.store p.1 p.2) (f : Proof) :
+    ∀ p ∈ (s.serve P u f).1.served, P.Tupled (s.serve P u f).1.replicator.store p.1 p.2 := by
+  have hr : (s.serve P u f).1.replicator = s.replicator := by
+    simp only [Session.serve]; split <;> rfl
+  intro p hp
+  rw [hr]
+  rcases serve_served p hp with h | ⟨rfl, h⟩
+  · exact hc p h
+  · exact h
+
+/-- **Refreshing keeps the duty.** After `Session.refresh`, every fact the
+session records is tupled for its user on the current store, whatever the
+record held before and whichever pages it asks for again (T1,
+`feed_relevant`). -/
+theorem refresh_tupled {s : Session} {pages : List (User × Proof)} :
+    ∀ p ∈ (s.refresh P pages).served, P.Tupled s.replicator.store p.1 p.2 := by
+  rintro ⟨v, x⟩ hp
+  simp only [Session.refresh, List.mem_filter, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at hp
+  obtain ⟨-, ⟨w, f⟩, -, rfl, hpage⟩ := hp
+  split at hpage
+  · rename_i ts h
+    obtain ⟨t, ht, hx⟩ := List.any_eq_true.mp hpage
+    exact feed_relevant h t ht x (List.contains_iff_mem.mp hx)
+  · cases hpage
 
 end JinagaSpec

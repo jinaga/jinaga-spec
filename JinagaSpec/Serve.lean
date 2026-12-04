@@ -81,4 +81,19 @@ def Session.serve (P : Policy) (s : Session) (u : User) (f : Proof) : Session ×
   | .page ts => ({ s with served := ts.flatten.map (u, ·) ++ s.served }, .page ts)
   | resp => (s, resp)
 
+/-- **The session's duty for `/load`** (jinaga-spec#101): after the store
+changes, keep a recorded fact only while some page the session served the
+same user, asked for again on the current store, names it. `pages` are the
+feed requests the session has served, each with its user. A fact a later fact
+removed from every such page, a document deleted or a membership revoked, is
+dropped, so the record names only facts tupled for its user now
+(`refresh_tupled`), which T6 for `/load` assumes (`load_local`). An
+implementation may keep the record otherwise, provided every fact it names is
+tupled for its user on the current store. -/
+def Session.refresh (P : Policy) (s : Session) (pages : List (User × Proof)) : Session :=
+  { s with served := s.served.filter fun (u, x) => pages.any fun (v, f) => v == u &&
+      match s.replicator.feed P (some u) f with
+      | .page ts => ts.any (·.contains x)
+      | _ => false }
+
 end JinagaSpec
