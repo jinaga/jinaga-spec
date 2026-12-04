@@ -19,6 +19,10 @@
 //                 of a vector's rules' share specifications; reports each pair
 //                 where jinaga.js's skeletons are equal and the forms are not
 //                 equivalent, or the other way around. SHOW=1 prints each pair
+//   rule          jinaga.js's registration of each of a vector's distribution
+//                 rules (DistributionRules.combine, which builds the rule's
+//                 feeds and refuses one it cannot build); reports each rule
+//                 jinaga.js refuses, with its error
 //   read          a fact read vector's steps (vectors/fact-read/), answered as
 //                 jinaga-server's POST /read answers them (jinaga/jinaga-server#321):
 //                 jinaga.js's DistributionEngine.canDistributeToAll on buildFeeds,
@@ -40,7 +44,7 @@ const jsDir = resolve(process.env.JINAGA_JS ?? join(root, "../jinaga.js"));
 const serverDir = resolve(process.env.JINAGA_SERVER ?? join(root, "../jinaga-server"));
 const [check, target] = process.argv.slice(2);
 if (!check || !target) {
-  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|canonical|read> <dir|vector.json|spec.jinaga>");
+  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|canonical|rule|read> <dir|vector.json|spec.jinaga>");
   process.exit(2);
 }
 
@@ -155,6 +159,17 @@ for (const { name, spec, text, feeds, rules, steps } of items) {
           if (theirs !== ours) report(name, `rule ${i}: jinaga.js's skeletons ${theirs ? "equal" : "differ"}, the forms ${ours ? "are equivalent" : "differ"}, on\n${describe(f)}\nand the rule feed\n${describe(g)}`);
         }
         console.log(`${name}: ${n} pairs of feeds compared`);
+        break;
+      }
+      case "rule": {
+        for (const [i, r] of (rules ?? []).entries()) {
+          try {
+            js.DistributionRules.combine(js.DistributionRules.empty, r.share, r.user);
+            console.log(`${name}: rule ${i}: registered`);
+          } catch (e: any) {
+            report(name, `rule ${i}: refused: ${e.message}`);
+          }
+        }
         break;
       }
       case "read": {

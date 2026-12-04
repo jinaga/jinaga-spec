@@ -1781,7 +1781,7 @@ theorem holds for every policy.
 | | `yields_iff_reads` | a proof yields a fact exactly when some result a replica reads (`Specification.Reads`) names it, at some depth of child specifications |
 | SEC-5 | `read_noninterference`, `write_noninterference` | to a reader the rules do not admit, or a writer they refuse, the answer does not depend on which objects are stored |
 | | `read_admitted`, `write_accepted` | an admitted reader with a bound proof gets the object, or 404 `not_uploaded`; an authorized upload of matching bytes within the constraints is stored, or answered 200 if the key already holds one |
-| RR-4 | `confirms_eq_yields`, `keyProof_iff` (`keyProof_sound`, `keyProof_complete`) | the check `read` runs, `Proof.confirms` (bind the fact as a result and look for a solution), is `Proof.yields` on every proof whose descendants are well formed; on a canonical rule descendant's key proof, bound, it holds exactly when the descendant binds the key (`Specification.Binds`): a solution from the assignment binds an unknown to the key, the store holds the givens the descendant uses, and its key specification is well formed and connected |
+| RR-4 | `confirms_eq_yields`, `keyProof_iff` (`keyProof_sound`, `keyProof_complete`) | the check `read` runs, `Proof.confirms` (bind the fact as a result and look for a solution), is `Proof.yields` on every proof whose descendants are well formed; on a canonical rule descendant's key proof, bound, it holds exactly when the descendant binds the key (`Specification.Binds`): a solution from the assignment binds an unknown to the key, the store holds the givens the descendant uses, and it passes `Specification.isKeyRunnable`, its key specification well formed (until 2026-12-04, also connected) |
 | RR-1 | `read_badRequest`, `Proof.bound_iff` | an authenticated read is 400 exactly when the proof is not `Proof.Bound`: a fact for every given, every descendant well formed, and the specification connected, which `Proof.bound` decides |
 | RW-6 | `write_tooLarge` | an authorized upload to a content-bearing fact that breaks the constraints is 413, and stores nothing, whether or not its bytes match the content hash |
 | | `Replicator.save_fresh`, `Replicator.run_closed` | a save stores the whole batch, and only if it is fresh, or nothing; after any history the store holds every predecessor of each fact it holds |
@@ -2380,8 +2380,9 @@ closes that: `Policy.admits` holds exactly when, for some rule and some
 descendant `d'` of its share specification, some assignment a correspondence
 of a descendant of the proof to `d'` fixes (`Rule.Assigns`) names the reader
 (`Rule.names_iff`: no user query, or a bound one that yields them) and binds
-the key (`Specification.Binds`: `d'.keySpec` well formed and connected, the
-givens `d'` uses held by the store, and a solution of `d'`'s matches binding
+the key (`Specification.Binds`: `d'` passes `Specification.isKeyRunnable`,
+its key specification well formed (well formed and connected until
+2026-12-04, below), the givens `d'` uses held by the store, and a solution of `d'`'s matches binding
 an unknown to the key). It is `Policy.Returned` with the assignment held to
 those the proof's shape fixes, and with three conditions Returned leaves
 out: a user query that is bound (`Rule.Names` asks only that it yield the
@@ -2409,14 +2410,13 @@ matches are written in:
   (`rule-feed-not-joined`). The rule returns nothing through it; written
   author first, it returns the comment.
 
-So admission is not invariant under reordering a rule's matches, though the
-canonical form is: the second case is the standing decision that a
-disconnected feed is refused, not reordered (jinaga-spec#55), applied to a
-rule. Whether a rule's key specification should instead be run in an order
-in which it is connected is not decided here. A rule whose user query is not
-bound names no one (`user-query-not-bound`). Each of the three has a mutant
-that skips the check and a vector that catches it; the TypeScript port
-passes the three vectors unchanged.
+So admission was not invariant under reordering a rule's matches, though the
+canonical form is. This commit recorded it as #55 applied to a rule, not
+decided; it was decided the same day as a defect, and the connectivity
+check on a rule's descendant is gone (below, "A rule is read as its
+canonical form"). A rule whose user query is not bound names no one
+(`user-query-not-bound`). Each of the conditions has a mutant that skips the
+check and a vector that catches it.
 
 `check-content` tests the only-if half of `admits_iff` on every bound read
 by an authenticated user: it reports `admits_iff` when a mutant admits a
@@ -2456,7 +2456,8 @@ bound, well formed, or connected) are caught the same way, on the 82
 histories that end with the fixture, by three more reads and rules, and on
 no other history of that run. On 1000 histories each is caught on 488
 (seed 1) and 489 (seed 2), by `admits_iff`, and the real handlers break no
-statement.
+statement. (The third, the connectivity check, is now the real decision's
+absence; its mutant is the old decision, below.)
 
 **Rejected along the way.**
 
@@ -2502,6 +2503,142 @@ store decides by `contentMatches` and `returns`, the fact read by
 (every assignment by type, an alias dropped) are now transforms of the
 canonical comparison. The port passes all 71 content vectors and 23 fact read
 vectors, and catches all eight fact read mutants.
+
+### A rule is read as its canonical form (jinaga-spec#94, decided 2026-12-04)
+
+**The defect.** `rule-feed-not-joined`, as first recorded above: the rule
+`(g, u) { d: Document [d->group = g] a: Author [a->user = u, !E { Ban }]
+c: Comment [c->doc = d, c->author = a] }` admitted nothing, because
+`isConnectedDeep`'s clause 2 asks that every feed `buildFeeds` emits be
+joined, and in written order the feed that stops at the ban is `d, a, Ban`,
+with nothing joining `d` to `a`. The same matches with `a` first admitted
+the comment. The canonical form, and so the correspondence, is the same for
+both.
+
+**The decision, and its reason.** A specification's meaning, the solutions
+of `evalMatches`, is invariant under permuting matches consistently with
+scope (conjunction is commutative and associative), permuting the
+conditions of a match, and renaming labels within legal names. The
+canonical form quotients by exactly these, and jinaga-spec#88 decides
+distribution by canonical form, so admission must not see them either.
+jinaga-spec#55's "refuse, not reorder" is about the feeds a client
+subscribes to, which are the wire protocol: the written order of a proof is
+part of the request, and RR-1 keeps refusing a proof that is not connected
+as written. #55's own examples N and J! have no connected order at all, so
+refusing them is order-invariant anyway. The content read never builds or
+serves a rule's feeds; it evaluates the rule's descendant, so the
+order-dependent clause guarded nothing it uses. The reserved label `__f` is
+a different case and stays refused: `__` names are illegal in every
+specification, so that refusal is syntactic, not a failure of
+alpha-renaming.
+
+**The check.** `Specification.isKeyRunnable` (`Content.lean`): the rule
+descendant's key specification is well formed (`isWellFormedDeep`), which
+`confirms_eq_yields` needs. Well-formedness reads scope and names, and a
+permutation the scope allows and a renaming within legal names keep it.
+Connectivity (`isConnectedDeep`) is no longer asked of it, either clause:
+clause 2 is order-dependent, and clause 1 (each descendant `isConnected`
+as a label graph) would need its own invariance proof, through canonical
+forms, for a check no theorem uses. A bound proof whose descendant
+corresponds to the rule's is itself connected, so dropping clause 1 admits
+no product the read did not already evaluate through the proof. Policy
+validation (jinaga-spec#101) reuses `isKeyRunnable`, so a policy is
+validated by the same order-invariant check the read applies.
+
+**The theorem.** `returns_indistinguishable` (`Proofs/Content.lean`):
+
+```lean
+def Specification.Indistinguishable (d d' : Specification) : Prop :=
+  ∀ e : Specification, e.correspondences d = e.correspondences d'
+
+theorem returns_indistinguishable {R R' : Rule} (hu : R.user = R'.user) (hg : R.share.given = R'.share.given)
+    (h : ∀ d ∈ R.share.descendants, d.isKeyRunnable = true →
+      ∃ d' ∈ R'.share.descendants, d'.isKeyRunnable = true ∧ d.Indistinguishable d')
+    (hr : R.returns g u key p = true) : R'.returns g u key p = true
+```
+
+Applied both ways, two writings of a rule return the same keys. The
+hypothesis is that the decision's own comparison cannot tell the two
+apart, rather than "a correspondence of one to the other that is the
+identity on givens": the latter needs correspondences to compose
+(transitivity of `Form.equiv` through `bijections`), which is not proved.
+The step is `Specification.Binds.of_indistinguishable`: `d` corresponds to
+itself under the identity (`correspondences_refl`), so to `d'`, and
+`correspondences_sound` carries each solution of `d`'s binding the key to
+one of `d'`'s; a lemma `mem_bijections_typed` shows `d'` uses only givens
+`d` uses. That a scope-respecting reordering is indistinguishable is not
+proved; `check-content` tests it (below). Renaming a rule's givens is
+outside the theorem (`hg`): it changes the assignment's names.
+
+**Mutant and vector.** The mutant "refuse a rule's key specification whose
+feeds, in the order written, are not joined" is the decision before this
+change. `rule-feed-not-joined` now expects 200 with the reply's bytes, and
+catches it; the TypeScript port passes it with `isKeyRunnable`
+(`content-store.ts`). The fixture holds `commentsByAuthor` in both orders
+(`fixturePairs`); with both in the policy, the mutant still admits the read
+through the author-first rule, so `read_admitted` no longer catches it, and
+only `returns_indistinguishable` does. `check-content` checks the theorem on
+every bound read by an authenticated user, for the fixture's pair and for
+the last random rule written again in another order the scope allows, with
+each match's conditions reversed half the time, at every level
+(`reorderMatches`, from a generator of its own, so the random histories are
+unchanged). It counts the reordered rules the decision's own
+correspondences tell apart from the original (`pairHolds`, at the rule's
+descendants) and the bound reads whose correspondences tell a pair apart
+(`indistinguishableAt`). On seed 1's first 150 histories, 109 rules were
+written again in another order; the decision's correspondences told none of
+them apart from the original, and no bound read's correspondences told a
+pair apart; the real handlers break no statement, and the mutant is caught
+on 82 histories, the 82 that end with the fixture, by
+`returns_indistinguishable` alone. No random reordering caught it: a random
+specification is rarely connected in one order of its matches and not in
+another.
+
+**Not invariant, and not changed here.**
+
+- *`Policy.Tupled`, and so Relevant(u, G), the bound of T1,* is defined over
+  `R.share.feeds`, built in written order. On a store with a group's
+  document `D`, the user's author `A` and a ban of `A`, and no comment, the
+  rule written document first tuples `D`, `A` and the ban, through the
+  product feed `d, a, Ban`; written author first, only `A` and the ban
+  (evaluated with `Specification.tuples` on the two orders). So the set
+  tupled for a user is not invariant. It is larger in the order whose feeds
+  are a product, and the extra facts are in no feed a bound proof's feed
+  corresponds to (a proof's feeds are joined), so T1 stays true and only its
+  bound is looser.
+- *`Policy.distributes`, which the fact read and the feed endpoint ask,*
+  compares the proof's feeds with the rule's feeds in written order. The
+  author-first proof has the feeds `a, Ban` and `a, d, c`; under the rule
+  written document first, whose feeds are `d, a, Ban` and `d, a, c`, the
+  first has no counterpart, so the proof is not distributed, and under the
+  rule written author first it is. This is #55's decision for feeds; whether
+  a rule's feeds, as opposed to a client's, should be built in a connected
+  order is open.
+- *RR-1 on the proof* (`Proof.bound`) refuses the document-first proof and
+  admits the author-first one. That is order-dependent and kept: the proof
+  is what the client sends, every endpoint that takes a specification
+  refuses a disconnected one (jinaga-spec#74, jinaga-server's
+  `proof-bound.ts`), and jinaga.js's refusal tells the developer to move the
+  match. The content read does not serve the proof as feeds, so the
+  connectivity of the proof guards nothing the read uses either; it is
+  consistency with the other endpoints, not safety.
+
+**jinaga.js.** At 6.18.0 (`0346f5b`), `DistributionRules.combine` builds a
+rule's feeds (`buildFeedsOfRule`, `buildFeeds`), which runs
+`detectDisconnectedSpecification`, so the rule written document first is
+refused at registration: "Disconnected specification detected. The
+specification contains 2 disconnected subgraphs: Subgraph 1: ['d:Document',
+'g:Group']; Subgraph 2: ['a:Author', 'u:Jinaga.User', 'x:Ban']. One feed of
+this specification joins them only through the filter of a negative
+condition, …". Written author first, it registers. Confirmed with the
+conformance probe's new `rule` check on `rule-feed-not-joined` (rule 0
+refused) and on the vector with the author-first rule added (registered);
+the parser refuses the document-first text too (`disconnected` check). A
+replicator that loads its rules from a description fails to load every rule
+when one is written in such an order. jinaga-server's content read decides
+by feeds (`distributes`, before jinaga-spec#88) and so never reaches the
+rule's specification; the rule is refused before any read. Not filed; the
+draft waits for the maintainer.
 
 ### Revocation and the proof cache: SEC-7 and NF-2
 
