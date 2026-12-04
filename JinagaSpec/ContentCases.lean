@@ -462,6 +462,9 @@ def planDeleted : Fact := { id := 30, type := "Deleted", predecessors := [("docu
 /-- A fact of a type that is not content-bearing. -/
 def comment : Fact := { id := 20, type := "Comment", predecessors := [("document", 10)] }
 
+/-- A tombstone of the plan: a fact of a type no rule's specification names. -/
+def planTombstone : Fact := { id := 33, type := "Tombstone", predecessors := [("document", 10)] }
+
 def content : List (FactId × Hash × Nat) :=
   [(10, "#plan", 100), (11, "#plan", 100), (12, "#notes!", 4), (13, "#minutes", 100), (14, "#memo", 100),
     (19, "#rev", 100), (21, "#note", 100)]
@@ -582,6 +585,16 @@ def contentCases : List ContentCase := [
     "RW-5, SEC-2"
     [save plan, write alice 10 "plam", .read alice 10 [1]]
     ["SEC-2: store bytes without hashing them"],
+  make "tombstone-outside-the-rules"
+    "A `Tombstone` names the plan. No rule's specification names a tombstone, so it is no fact the rules give any reader, and it changes no answer: Alice reads the plan as before (T6, `admits_local`). A store that hides tombstoned content tells her that the tombstone exists."
+    "jinaga-spec#92"
+    [save plan, write alice 10 "plan", .read alice 10 [1], save planTombstone, .read alice 10 [1]]
+    ["admits_local: refuse the content of a fact a `Tombstone` names"],
+  make "removal-of-another-member"
+    "Eve joins group A, and her membership is removed. The removal is of a type the rules' user queries read, but it is in no tuple of a feed a rule shares with Alice, and the rules name Alice as before: it is outside Relevant(Alice, G), and her read of the plan is answered as before (T6, `admits_local`). A store that refuses a group's readers while any member's removal stands tells Alice that Eve was removed."
+    "jinaga-spec#92"
+    [save plan, write alice 10 "plan", save eveInA, .read alice 10 [1], save eveRemoved, .read alice 10 [1]]
+    ["admits_local: refuse every reader while another user's membership is removed"],
   make "too-large"
     "Bytes that match the content hash but exceed the declared maximum are refused with 413."
     "MD-2, RW-6"

@@ -6,8 +6,8 @@ import CheckGen
 
 One read handler, one write handler and one save step, parameterized over the
 rule each mutant breaks. Shared by `check-content`, which checks that
-`read_returned` (T4), `admits_iff`, `admits_erase` (T5), `read_admitted`,
-SEC-2 to SEC-5, `read_badRequest`, `Replicator.save_fresh`,
+`read_returned` (T4), `admits_iff`, `admits_erase` (T5), `admits_local` (T6),
+`read_admitted`, SEC-2 to SEC-5, `read_badRequest`, `Replicator.save_fresh`,
 `Replicator.run_closed` and the hold's theorems rule out each one, and
 `lake exe vectors`, which checks that the content vectors catch each one. A
 mutant labelled `admits_iff:` admits more than the rules do, but only what
@@ -26,6 +26,10 @@ before 2026-12-04: it also asked that the rule's key specification be
 connected (`isConnectedDeep`), whose feeds are cut in the order the matches
 are written. A rule connected only in another order then returned nothing,
 though it has the canonical form of one that returns (`rule-feed-not-joined`).
+The mutants labelled `admits_local:` let a refusal depend on a fact outside
+Relevant(u, G), which T6 rules out (jinaga-spec#92): a fact of a type no rule
+reads, and a `Removal`, a type the user queries read, of another user's
+membership.
 -/
 open JinagaSpec
 
@@ -517,6 +521,13 @@ def mutants : List (String × Mutant) :=
   admissionMutants.map (fun (label, a) => (label, { admits := a.admits })) ++
   corrMutants.map (fun (label, c) => (label, { corr := some c })) ++ [
   ("read_returned: admit every read", { admits := fun _ _ _ _ _ => true }),
+  ("admits_local: refuse the content of a fact a `Tombstone` names",
+    { admits := fun k g u key p => k.admits g u key p &&
+        !g.any fun x => x.type == "Tombstone" && x.predecessors.any (·.2 == key) }),
+  ("admits_local: refuse every reader while another user's membership is removed",
+    { admits := fun k g u key p => k.admits g u key p &&
+        !g.any fun x => x.type == "Removal" && x.predecessors.any fun (_, m) =>
+          (g.factOf m).any fun f => f.predecessors.lookup "user" != some u }),
   ("RR-1: check only the top-level specification",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormed p.spec }),
   ("RR-1: skip the connectedness check",
