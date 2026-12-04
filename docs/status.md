@@ -173,12 +173,27 @@ last checked; check the issue before acting on one.
     `Replicator.feed` answers for each feed of the read; the first vector's
     pins "one feed selects the rule", the second leak is shown only by the
     probe. `Replicator.feed` decides each page on the store at the time of
-    the page, but the spec does not model what wakes a stream:
-    jinaga-server's wakes on the inverses of the feed's specification, and
-    the lifted user query is what woke it when the authorizing fact arrived.
-    Removing the bypass needs another wake-up, which jinaga-spec#102 is to
-    specify and prove. jinaga/jinaga-server#323, item 4, now asks for the
-    bypass to be removed (comment of 2026-12-04).
+    the page; the lifted user query is what woke jinaga-server's stream when
+    the authorizing fact arrived, and the wake-up rule below replaces it.
+    jinaga/jinaga-server#323, item 4, now asks for the bypass to be removed
+    (comment of 2026-12-04).
+  - **A stream wakes on its feed's inverses and its rules' user queries**
+    (jinaga-spec#102, decided 2026-12-04). A subscription is answered at once
+    and stays open whatever the answer. A batch the store accepts wakes it
+    (`Policy.wakesFeed`, `Wake.lean`) when a given of the feed arrives, when
+    an inverse of the feed projecting every unknown (`tupleSpec`) has a
+    candidate, or when the user query of a rule whose feeds correspond to the
+    feed, under the assignment that correspondence fixes
+    (`Policy.feedUserProofs`), has a candidate row naming the reader
+    (`Proof.mayChange`, the content cache's test). A feed that is not well
+    formed wakes on every batch. A woken stream answers `Replicator.feed` on
+    the new store. Proved: a batch that would change a page wakes the stream,
+    a membership's removal and restore included (`feed_wakes`); every answer
+    is the feed endpoint's then (`stream_served`, so T1, `stream_relevant`);
+    and every open stream is current after any history (`stream_current`).
+    Pages are whole: bookmarks and the session's waitlist are not modelled.
+    jinaga-server's change is drafted in `docs/findings.md`, "What wakes a
+    feed's stream"; it is not filed.
   - **Composition is not modelled.** The rules have neither rule
     composition (`canAuthorizeByComposition`) nor sub-feed admission
     (`skeletonContains`), nor query minimization: these are limits of the

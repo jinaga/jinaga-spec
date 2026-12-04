@@ -28,7 +28,8 @@ modelled: on the fact read vectors `comments-beside-a-shared-feed` and
 reader, so T1 does not extend to them (jinaga-spec#93, `docs/findings.md`).
 `Replicator.feed` decides each page on the store at the time of the page, so
 a page asked for after the authorizing fact arrives is served. What asks for
-it then is not modelled: nothing here says what wakes a stream.
+it then is `Wake.lean`: a stream wakes on the batches that may change its
+page, the authorizing fact included (jinaga-spec#102).
 
 Written in the same portable subset as `Split.lean`.
 -/
