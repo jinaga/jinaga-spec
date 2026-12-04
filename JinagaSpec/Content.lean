@@ -231,7 +231,7 @@ def Specification.isFeedable (W : Specification) : Bool :=
 serves (jinaga-spec#104): every order the scope allows, at every level, of its
 matches and of each match's existential conditions
 (`Specification.writings`), that connects every feed. Two writings of a rule
-have the same ones (`Rule.connectedWritings_normalize`). -/
+have the same ones (`Specification.writings_normalize`). -/
 def Rule.connectedWritings (R : Rule) : List Specification :=
   R.share.writings.filter Specification.isFeedable
 

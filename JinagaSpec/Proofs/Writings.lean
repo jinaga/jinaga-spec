@@ -25,7 +25,7 @@ The hypothesis is that the two share specifications have the same normal form
 in whatever order. It is not `Specification.Indistinguishable`, the content
 read's: two specifications with one canonical form may write a path
 condition on either of its ends, which changes the orders their scopes allow,
-and so the feeds (`docs/findings.md`, "A rule's feeds are its writings'").
+and so the feeds (`docs/findings.md`, "A rule's feeds are those of every writing of it").
 Renaming a rule's unknowns is not covered: the normal form sorts by text,
 which holds the names.
 
