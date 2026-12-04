@@ -52,12 +52,12 @@ structure Prep where
 /-- How the decision compares specifications: `Specification.correspondences`
 is `cmp` on the canonical forms of `pre` of each, with `pre` the identity,
 against each rule's feeds: `ruleFeeds` of the rule and its connected
-writings (`Rule.connectedWritings`), `Rule.feeds` with none; a mutant changes
+writings (`Rule.connectedWritings`), `Rule.feeds` by default; a mutant changes
 any of them. -/
 structure Corr where
   pre : Specification → Specification := id
   cmp : Prep → Prep → Corrs
-  ruleFeeds : Rule → List Specification → List Specification := fun _ ws => ws.flatMap (·.feeds)
+  ruleFeeds : Rule → List Specification → List Specification := fun _ ws => firstOfNormalForms [] (ws.flatMap (·.feeds))
 
 def Corr.prep (c : Corr) (s : Specification) : Prep :=
   let s := c.pre s
@@ -284,7 +284,7 @@ def tupledBy (rules : List (Rule × List Specification)) (g : Graph) (u : User) 
 
 /-- Relevant(u, g) (`Policy.Relevant`): the facts tupled for `u`, and their ancestors. -/
 def relevantTo (P : Policy) (g : Graph) (u : User) : List FactId :=
-  closure g (tupledBy (P.rules.map fun R => (R, R.feeds)) g u)
+  closure g (tupledBy (P.rules.map fun R => (R, R.writingFeeds)) g u)
 
 /-! ## Mutants of the distribution rules' check on feeds
 

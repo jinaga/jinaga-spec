@@ -56,7 +56,7 @@ import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, equivalent, usedGiven } from "./canonical.ts";
 import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
-import { isRootedMatches, writings } from "./writings.ts";
+import { firstOfNormalForms, isRootedMatches, writings } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
 
 export type FactId = number;
@@ -161,12 +161,18 @@ export const isFeedable = (w: Specification): boolean =>
 /** The writings of the rule's share specification that connect every feed (`Rule.connectedWritings`). */
 export const connectedWritings = (rule: Rule): Specification[] => writings(rule.share).filter(isFeedable);
 
+/** Every feed of every writing that connects them (`Rule.writingFeeds`): what `tupled` reads. */
+export const writingFeeds = (rule: Rule): Specification[] => connectedWritings(rule).flatMap(specificationFeeds);
+
 /**
- * The rule's feeds: those of every writing of its share specification that
- * connects them, not those of the order it is written in (`Rule.feeds`,
- * jinaga-spec#104). A rule with no connected writing has none.
+ * The rule's feeds: those of the writings of its share specification that
+ * connect them, not those of the order it is written in, one of each normal
+ * form (`Rule.feeds`, jinaga-spec#104). A rule with no connected writing has
+ * none. They are the same for the life of a policy: compute them once per
+ * rule, when the policy is loaded, not on each request (this reference port
+ * recomputes them; see ./README.md).
  */
-export const ruleFeeds = (rule: Rule): Specification[] => connectedWritings(rule).flatMap(specificationFeeds);
+export const ruleFeeds = (rule: Rule): Specification[] => firstOfNormalForms(writingFeeds(rule));
 
 /**
  * The ways the rule may cover the feed: for each feed of the rule
@@ -221,7 +227,7 @@ export function readsAs(s: Specification, w: Specification): boolean {
  * The rule has a writing that connects every feed and reads as the rule does
  * (`Rule.isConnectable`, which decides `Rule.Connectable`): what
  * `admits_local` (T6) asks of each rule. jinaga-spec#101's policy validation
- * refuses a rule that fails it.
+ * will refuse a rule that fails it.
  */
 export const isConnectable = (rule: Rule): boolean => connectedWritings(rule).some(w => readsAs(rule.share, w));
 
@@ -296,7 +302,7 @@ export class ContentStore {
 
     /**
      * The facts tupled for the user (`Policy.Tupled`, JinagaSpec/Proofs/Serve.lean):
-     * those of every tuple of a feed of a rule (`ruleFeeds`), run with givens
+     * those of every tuple of a feed of a writing of a rule (`writingFeeds`), run with givens
      * under which the rule names the user. The assignments tried give each
      * given a stored fact of its type. The user query is asked with
      * `confirms`, which is `Proof.yields` on a bound query (`confirms_eq_yields`).
@@ -307,7 +313,7 @@ export class ContentStore {
             let envs: Env[] = [new Map()];
             for (const l of [...rule.share.given].reverse())
                 envs = envs.flatMap(e => this.store.filter(f => f.type === l.label.type).map(f => new Map(e).set(l.label.name, f.id)));
-            const feeds = ruleFeeds(rule);
+            const feeds = writingFeeds(rule);
             for (const a of envs) {
                 const q = userProof(rule, a);
                 if (rule.user !== null && !(q !== undefined && confirms(q.specification, q.givens, this.store, user))) continue;

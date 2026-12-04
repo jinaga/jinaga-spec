@@ -8,8 +8,8 @@ import JinagaSpec.Proofs.Locality
 # What a replica receives (jinaga-spec#88, T1, T2, T3, T7)
 
 For a user `u` and a store `g`, a fact is *tupled* (`Policy.Tupled`) when it
-is in a tuple of a feed of some rule (`Rule.feeds`: the feeds of each writing
-of its share specification that connects every feed), run with givens
+is in a tuple of a feed of some rule (`Rule.writingFeeds`: the feeds of each
+writing of its share specification that connects every feed), run with givens
 `a` under which the rule names `u` (`Rule.Names`: it has no user query, or
 its user query, run with `a`, yields `u`). It is *relevant*
 (`Policy.Relevant`) when it is tupled or an ancestor of a tupled fact. This
@@ -40,11 +40,13 @@ namespace JinagaSpec
 
 variable {g : Graph}
 
-/-- `x` is in a tuple of a feed of a rule (`Rule.feeds`: of a writing of its
-share specification that connects every feed), run with givens under which
-the rule names `u`. -/
+/-- `x` is in a tuple of a feed of a writing of a rule's share specification
+that connects every feed (`Rule.writingFeeds`), run with givens under which
+the rule names `u`. Every such feed, not only the one of each normal form
+`Rule.feeds` keeps: their tuples hold the same facts, but no theorem says
+so, and T6 (`binds_local`) reads the feeds of one writing. -/
 def Policy.Tupled (P : Policy) (g : Graph) (u : User) (x : FactId) : Prop :=
-  ∃ R ∈ P.rules, ∃ a, R.Names g u a ∧ ∃ f' ∈ R.feeds, ∃ t ∈ f'.tuples g a, x ∈ t
+  ∃ R ∈ P.rules, ∃ a, R.Names g u a ∧ ∃ f' ∈ R.writingFeeds, ∃ t ∈ f'.tuples g a, x ∈ t
 
 /-- Relevant(u, g) (jinaga-spec#88): tupled, or an ancestor of a tupled fact. -/
 def Policy.Relevant (P : Policy) (g : Graph) (u : User) (x : FactId) : Prop :=
@@ -59,7 +61,7 @@ theorem covers_tupled {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : User} {f
   obtain ⟨z, hz, hzx⟩ := List.mem_filterMap.mp hx
   obtain ⟨σ', hσ', hag, -⟩ := correspondences_sound hγ hσ
   obtain ⟨y, hy, hyz⟩ := hag z hz
-  exact ⟨R, hR, _, hn, f', hf', _, List.mem_map_of_mem hσ', List.mem_filterMap.mpr ⟨y, hy, hyz ▸ hzx⟩⟩
+  exact ⟨R, hR, _, hn, f', Rule.writingFeeds_of_feeds hf', _, List.mem_map_of_mem hσ', List.mem_filterMap.mpr ⟨y, hy, hyz ▸ hzx⟩⟩
 
 /-- **T1, feed soundness.** Every fact a page of a feed gives `u` is tupled,
 on the store at the time of the page. -/

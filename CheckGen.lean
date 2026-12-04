@@ -388,6 +388,24 @@ partial def reorderMatches (ms : List Match) : Gen (List Match) := do
     rest := rest.eraseIdx i
   return out
 
+/-- The child specifications of the projection, at every depth, each with
+its matches in a random order (`reorderMatches`). -/
+partial def reorderProjection : Projection → Gen Projection
+  | .composite cs => do
+    let mut out := []
+    for c in cs do
+      out := out ++ [← match c with
+        | .specification n ms p => do pure (Component.specification n (← reorderMatches ms) (← reorderProjection p))
+        | c => pure c]
+    pure (.composite out)
+  | p => pure p
+
+/-- The specification in a random order the scope allows, at every level:
+its matches, the matches of each condition and of each child
+specification (`reorderMatches`, `reorderProjection`). -/
+def reorderSpecification (s : Specification) : Gen Specification := do
+  pure { s with matchList := ← reorderMatches s.matchList, projection := ← reorderProjection s.projection }
+
 /-- The matches, at every depth of condition. -/
 partial def matchCount (ms : List Match) : Nat :=
   ms.foldl (fun n m => n + 1 + m.conditions.foldl (fun k c => match c with
@@ -407,5 +425,6 @@ def writtenSize (s : Specification) : Nat := matchCount s.matchList + projection
 
 /-- The most matches, at every depth, of a specification the randomized checks
 take as a rule's share specification: a rule's feeds enumerate its writings
-(`Rule.feeds`), which grow factorially with them. -/
+(`Rule.feeds`), which grow exponentially with them, and `check-feeds`
+compares them with every order, which grows factorially. -/
 def maxWritten : Nat := 5

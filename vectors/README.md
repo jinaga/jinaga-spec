@@ -442,7 +442,9 @@ hash function:
   `Ban` and given back by an `Unban` (`ban-and-unban`), the user themselves.
   Each rule carries `connectable` (`Rule.isConnectable`, jinaga-spec#104):
   whether some writing of its share specification, in an order the scope
-  allows, connects every feed and reads as the rule does. A port must
+  allows, connects every feed and reads as the rule does. A rule's feeds are
+  the same for the life of a policy: a port computes them once, when it
+  loads the policy (`ports/typescript/README.md`). A port must
   compute the same; `admits_local` (T6) assumes it of every rule, and
   `rule-without-connected-order` has a rule for which it is false.
 

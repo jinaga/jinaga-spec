@@ -29,8 +29,8 @@ The rules share the history's specification, or one of its child
 specifications, or one of its feeds, each alone (`feedRule`), with the
 members of its last given's group, or with everyone; and the fixture's rules
 (`fixtureRules`). The last random rule is added again with its matches
-written in another order the scope allows and its conditions reversed
-(`reorderMatches`), from a generator of its own, so the random histories are
+written in another order the scope allows, at every level, and its
+conditions reversed (`reorderSpecification`), from a generator of its own, so the random histories are
 unchanged; that pair, and the fixture's `commentsByAuthor` in both orders,
 are the pairs `returns_indistinguishable` is checked on: on every bound
 read, each rule of a pair returns the key exactly when the other does. The
@@ -149,11 +149,7 @@ passing `Specification.isKeyRunnable` alike, and each descendant
 corresponding to the other as to itself (the instance the proof reads at the
 rule's own descendant). -/
 def pairHolds (R R' : Rule) : Bool :=
-  R.user == R'.user && R.share.given == R'.share.given &&
-    R.share.descendants.length == R'.share.descendants.length &&
-    (R.share.descendants.zip R'.share.descendants).all fun (d, d') =>
-      d.isKeyRunnable == d'.isKeyRunnable && d.correspondences d == d.correspondences d' &&
-        d'.correspondences d' == d'.correspondences d
+  R.user == R'.user && R.share.given == R'.share.given && R.share.readsAs R'.share
 
 /-- The types of the unknowns of the matches, at any depth of condition. -/
 partial def matchTypes (ms : List Match) : List Name :=
@@ -168,9 +164,10 @@ policy that meets the theorem's hypotheses. -/
 def connectablePart (k : Prepared) : Policy :=
   { k.policy with rules := ((k.policy.rules.zip k.writings).filter fun (R, ws) => ws.any R.share.readsAs).map (·.1) }
 
-/-- The facts tupled for `u` on `g` (`Policy.Tupled`), with `k`'s rule feeds. -/
+/-- The facts tupled for `u` on `g` (`Policy.Tupled`), with the feeds of
+`k`'s connected writings (`Rule.writingFeeds`). -/
 def tupledFor (k : Prepared) (g : Graph) (u : User) : List FactId :=
-  tupledBy (k.rules.map fun (R, feeds, _) => (R, feeds.map (·.spec))) g u
+  tupledBy ((k.policy.rules.zip k.writings).map fun (R, ws) => (R, ws.flatMap (·.feeds))) g u
 
 /-- The stores `admits_local` compares for `u`, each as `(H ++ B, H ++ B')`.
 `H` is the facts tupled for `u` on `g` and `givens`, with their ancestors,
@@ -1054,7 +1051,7 @@ def main (args : List String) : IO UInt32 := do
       -- one is not covered. The content read matches whole specifications,
       -- so likewise a rule for the specification and each of its child
       -- specifications, two times in three. Not one with more than
-      -- `maxWritten` matches: its writings grow factorially.
+      -- `maxWritten` matches: its writings grow exponentially.
       let mut rules := fixtureRules
       for f in s.feeds do
         if ← chance 3 4 then
@@ -1117,26 +1114,27 @@ def main (args : List String) : IO UInt32 := do
     let mut pairs := fixturePairs
     let mut rules := rules
     if let some R := (rules.drop fixtureRules.length).getLast? then
-      let (ms, reorderGen') := (reorderMatches R.share.matchList).run reorderGen
+      let (s', reorderGen') := (reorderSpecification R.share).run reorderGen
       reorderGen := reorderGen'
-      let R' := { R with share := { R.share with matchList := ms } }
-      if !(ms == R.share.matchList) && isWellFormedDeep R'.share then
+      let R' := { R with share := s' }
+      if !(s' == R.share) && isWellFormedDeep R'.share then
         reordered := reordered + 1
         if pairHolds R R' then
           pairs := pairs ++ [(rules.length - 1, rules.length)]
           rules := rules ++ [R']
         else pairsDistinguished := pairsDistinguished + 1
     let policy := policyOf rules
-    -- Every rule written again in another order (`reorderMatches`): the same
-    -- normal form, so the rewrite theorems' hypothesis.
+    -- Every rule written again in another order (`reorderSpecification`):
+    -- a reordering, so the same normal form (`normalize_reorders`), the
+    -- rewrite theorems' hypothesis.
     let mut rewritten := []
     for R in rules do
-      let (ms, reorderGen') := (reorderMatches R.share.matchList).run reorderGen
+      let (s', reorderGen') := (reorderSpecification R.share).run reorderGen
       reorderGen := reorderGen'
-      let R' := { R with share := { R.share with matchList := ms } }
+      let R' := { R with share := s' }
       unless R'.share.normalize == R.share.normalize do
-        throw <| IO.userError s!"reorderMatches changed a rule's normal form:\n{describeSpecification R.share}"
-      if !(ms == R.share.matchList) then
+        throw <| IO.userError s!"reorderSpecification changed a rule's normal form:\n{describeSpecification R.share}"
+      if !(s' == R.share) then
         rewrittenRules := rewrittenRules + 1
         if !(R'.share.feeds == R.share.feeds) then writtenFeedsChanged := writtenFeedsChanged + 1
       rewritten := rewritten ++ [R']

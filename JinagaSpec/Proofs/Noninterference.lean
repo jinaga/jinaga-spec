@@ -179,7 +179,7 @@ theorem binds_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) (hcon 
     (withDistinctLabels_rooted hr d' hd') hB.fresh ha fun f hf id hid => by
       obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
       exact hB.tupled id
-        ⟨R, hR, _, Rule.names_sound hn, f, Rule.mem_feeds.2 ⟨W, hW, mem_buildFeeds.mpr ⟨d', hd', hf⟩⟩, t, ht, hid⟩
+        ⟨R, hR, _, Rule.names_sound hn, f, Rule.mem_writingFeeds.2 ⟨W, hW, mem_buildFeeds.mpr ⟨d', hd', hf⟩⟩, t, ht, hid⟩
   rw [hb, hb]
   simp only [Specification.Binds, has_settled ha, hiff]
   exact and_congr_right fun _ => and_congr_right fun _ => exists_congr fun σ => and_congr_left fun _ => (hcov σ).symm
@@ -273,12 +273,12 @@ asked of the rule. -/
 theorem page_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) {f : Proof} (hg : ∀ x ∈ f.givens, Outside B x) (hc : R.covers u f (H ++ B) = true) :
     ∀ t, t ∈ f.spec.tuples (H ++ B) (f.spec.bindGivens f.givens) ↔ t ∈ f.spec.tuples H (f.spec.bindGivens f.givens) := by
   obtain ⟨f', hf', γ, hγ, hn⟩ := Rule.covers_sound hc
-  obtain ⟨W, hW, hfW⟩ := Rule.mem_feeds.1 hf'
+  obtain ⟨W, hW, hfW⟩ := Rule.mem_writingFeeds.1 (Rule.writingFeeds_of_feeds hf')
   obtain ⟨hwf, hr, -⟩ := Rule.mem_connectedWritings hW
   have h := feeds_local hwf hr hB.fresh ((settled_bindGivens hg).assignment γ) (fun id hid => by
     obtain ⟨f1, hf1, hid⟩ := List.mem_flatMap.mp hid
     obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
-    exact hB.tupled id ⟨R, hR, _, hn, f1, Rule.mem_feeds.2 ⟨W, hW, hf1⟩, t, ht, hid⟩) f' hfW
+    exact hB.tupled id ⟨R, hR, _, hn, f1, Rule.mem_writingFeeds.2 ⟨W, hW, hf1⟩, t, ht, hid⟩) f' hfW
   have : ∀ σ, σ ∈ evalMatches (H ++ B) (f.spec.bindGivens f.givens) f.spec.matchList ↔
       σ ∈ evalMatches H (f.spec.bindGivens f.givens) f.spec.matchList := fun σ =>
     ⟨fun hσ => let ⟨σ', hσ', _, hk⟩ := correspondences_sound hγ hσ; hk H ((h σ').mpr hσ'),

@@ -5,13 +5,19 @@ import JinagaSpec.Proofs.WellFormedCheck
 /-!
 # A rule's feeds are its writings' (jinaga-spec#104)
 
-A rule's feeds are the feeds of every writing of its share specification, in
-an order the scope allows, that connects every feed (`Rule.feeds`,
-`Specification.writings`). The writings are enumerated from the
-specification's normal form, so two writings of a rule have the same feeds by
-construction, and so the same answer from every decision built on them:
+A rule's feeds are the feeds of the writings of its share specification, in
+the orders the scope allows whose cuts its feeds need, that connect every
+feed, one of each normal form (`Rule.feeds`, `Specification.writings`). The
+writings are enumerated from the specification's normal form, so two
+writings of a rule have the same feeds by construction, and so the same
+answer from every decision built on them:
 
-* `Rule.feeds_normalize`, and through it `Rule.covers_normalize`,
+* `Specification.normalize_reorders`: every reordering of the matches of
+  every level and of the conditions of every match has the same normal form,
+  since the normal form sorts by a key no two different items share
+  (`matchKey_prefixFree`, `conditionKey_prefixFree`, `mergeSort_key_perm`);
+* `Rule.writingFeeds_normalize`, `Rule.feeds_normalize`, and through them
+  `Rule.covers_normalize`,
   `Rule.shares_normalize`, `Rule.assignments_normalize`;
 * for a policy whose rules are each written again
   (`{ P with rules := P.rules.map f }`, `f` keeping each rule's normal form
@@ -26,8 +32,7 @@ in whatever order. It is not `Specification.Indistinguishable`, the content
 read's: two specifications with one canonical form may write a path
 condition on either of its ends, which changes the orders their scopes allow,
 and so the feeds (`docs/findings.md`, "A rule's feeds are those of every writing of it").
-Renaming a rule's unknowns is not covered: the normal form sorts by text,
-which holds the names.
+Renaming a rule's unknowns is not covered: the keys hold the names.
 
 What a writing gives the theorems that read a rule's feeds:
 `Rule.mem_connectedWritings` (each descendant well formed, every match with a
@@ -67,7 +72,8 @@ theorem Rule.mem_connectedWritings {R : Rule} {W : Specification} (h : W ∈ R.c
     Bool.and_eq_true, List.all_eq_true, isRootedMatches_iff] at h
   exact ⟨(isWellFormedDeep_iff W).1 h.1.2, h.2.1, h.2.2⟩
 
-theorem Rule.mem_feeds {R : Rule} {f : Specification} : f ∈ R.feeds ↔ ∃ W ∈ R.connectedWritings, f ∈ W.feeds :=
+theorem Rule.mem_writingFeeds {R : Rule} {f : Specification} :
+    f ∈ R.writingFeeds ↔ ∃ W ∈ R.connectedWritings, f ∈ W.feeds :=
   List.mem_flatMap
 
 /-- **What `Rule.isConnectable` decides.** Some writing of the rule's share
@@ -94,10 +100,9 @@ theorem Rule.Connectable.readsAs {R : Rule} (h : R.Connectable) :
 /-- An item of a list has a partner in a list of the same length. -/
 theorem exists_mem_zip {α β : Type} {l₁ : List α} {l₂ : List β} (hl : l₁.length = l₂.length) {x : α}
     (hx : x ∈ l₁) : ∃ y, (x, y) ∈ l₁.zip l₂ := by
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hx
-  have h := List.getElem_mem (l := l₁.zip l₂) (n := i) (by simp; omega)
-  rw [List.getElem_zip] at h
-  exact ⟨_, h⟩
+  rw [← List.map_fst_zip (l₁ := l₁) (l₂ := l₂) (by omega), List.mem_map] at hx
+  obtain ⟨⟨a, b⟩, h, rfl⟩ := hx
+  exact ⟨b, h⟩
 
 /-- **A writing that reads as a specification binds what it binds.** Each
 canonical descendant of `s` binds the facts its pair in `W` binds, on every
@@ -114,6 +119,179 @@ theorem Specification.binds_readsAs {s W : Specification} (h : s.readsAs W = tru
   · have hι := h1 ▸ correspondences_refl hc
     have hcW := (canonical_of_correspondences hι).2
     exact ⟨fun hb => hb.of_refl hc hι (hk ▸ hkb), fun hb => hb.of_refl hcW (h2 ▸ correspondences_refl hcW) hkb⟩
+
+/-! ## The normal form is canonical
+
+The normal form sorts by keys (`matchKey`, `conditionKey`) that no two
+different matches or conditions share: each is prefix free, so a key followed
+by anything determines the item and what follows. Sorting by such a key gives
+one list for every order of the same items, so every reordering has the same
+normal form (`Specification.normalize_reorders`). -/
+
+/-- No key is the start of another: two keys followed by anything agree only
+for the same item, followed by the same. -/
+abbrev PrefixFree {α : Type} (key : α → List Nat) : Prop :=
+  ∀ a b r r', key a ++ r = key b ++ r' → a = b ∧ r = r'
+
+theorem listKey_prefixFree {α : Type} {key : α → List Nat} (h : PrefixFree key) : PrefixFree (listKey key)
+  | [], [], _, _, hr => ⟨rfl, by simpa [listKey] using hr⟩
+  | [], _ :: _, _, _, hr | _ :: _, [], _, _, hr => by simp [listKey] at hr
+  | a :: as, b :: bs, r, r', hr => by
+    simp only [listKey, List.cons_append, List.cons.injEq, true_and, List.append_assoc] at hr
+    have ⟨h1, h2⟩ := h _ _ _ _ hr
+    have ⟨h3, h4⟩ := listKey_prefixFree h _ _ _ _ h2
+    exact ⟨by rw [h1, h3], h4⟩
+
+theorem nameKey_prefixFree : PrefixFree nameKey := fun a b r r' h => by
+  have ⟨e, h'⟩ := listKey_prefixFree (fun a b r r' h => by
+    simp only [List.cons_append, List.nil_append, List.cons.injEq] at h
+    exact ⟨by rw [← Char.ofNat_toNat a, h.1, Char.ofNat_toNat], h.2⟩) _ _ _ _ h
+  exact ⟨String.ext e, h'⟩
+
+theorem append_prefixFree {α β γ : Type} {f : γ → α} {g : γ → β} {k₁ : α → List Nat} {k₂ : β → List Nat}
+    (h₁ : PrefixFree k₁) (h₂ : PrefixFree k₂) (hfg : ∀ a b, f a = f b → g a = g b → a = b) :
+    PrefixFree fun c => k₁ (f c) ++ k₂ (g c) := fun a b r r' h => by
+  simp only [List.append_assoc] at h
+  obtain ⟨h1, h'⟩ := h₁ _ _ _ _ h
+  obtain ⟨h2, rfl⟩ := h₂ _ _ _ _ h'
+  exact ⟨hfg a b h1 h2, rfl⟩
+
+theorem labelKey_prefixFree : PrefixFree labelKey :=
+  append_prefixFree nameKey_prefixFree nameKey_prefixFree fun a b h1 h2 => by cases a; cases b; cases h1; cases h2; rfl
+
+theorem roleKey_prefixFree : PrefixFree roleKey :=
+  append_prefixFree nameKey_prefixFree nameKey_prefixFree fun a b h1 h2 => by cases a; cases b; cases h1; cases h2; rfl
+
+theorem pathKey_prefixFree : PrefixFree pathKey := fun ⟨l, n, r⟩ ⟨l', n', r'⟩ (x x' : List Nat) h => by
+  simp only [pathKey, List.append_assoc] at h
+  obtain ⟨rfl, h1⟩ := listKey_prefixFree roleKey_prefixFree _ _ _ _ h
+  obtain ⟨rfl, h2⟩ := nameKey_prefixFree _ _ _ _ h1
+  obtain ⟨rfl, rfl⟩ := listKey_prefixFree roleKey_prefixFree _ _ _ _ h2
+  exact ⟨rfl, rfl⟩
+
+mutual
+  theorem conditionKey_prefixFree : PrefixFree conditionKey
+    | .path p, .path q, r, r', h => by
+      simp only [conditionKey, List.cons_append, List.cons.injEq, true_and] at h
+      obtain ⟨rfl, rfl⟩ := pathKey_prefixFree _ _ _ _ h
+      exact ⟨rfl, rfl⟩
+    | .path _, .existential .., _, _, h | .existential .., .path _, _, _, h => by simp [conditionKey] at h
+    | .existential e ms, .existential e' ms', r, r', h => by
+      simp only [conditionKey, List.cons_append, List.cons.injEq, true_and] at h
+      obtain ⟨he, h⟩ := h
+      obtain ⟨rfl, rfl⟩ := matchesKey_prefixFree _ _ _ _ h
+      cases e <;> cases e' <;> simp_all
+
+  theorem matchKey_prefixFree : PrefixFree matchKey
+    | .mk u cs, .mk u' cs', r, r', h => by
+      simp only [matchKey, List.append_assoc] at h
+      obtain ⟨rfl, h'⟩ := labelKey_prefixFree _ _ _ _ h
+      obtain ⟨rfl, rfl⟩ := conditionsKey_prefixFree _ _ _ _ h'
+      exact ⟨rfl, rfl⟩
+
+  theorem matchesKey_prefixFree : PrefixFree matchesKey
+    | [], [], _, _, h => ⟨rfl, by simpa [matchesKey] using h⟩
+    | [], _ :: _, _, _, h | _ :: _, [], _, _, h => by simp [matchesKey] at h
+    | m :: ms, m' :: ms', r, r', h => by
+      simp only [matchesKey, List.cons_append, List.cons.injEq, true_and, List.append_assoc] at h
+      obtain ⟨rfl, h'⟩ := matchKey_prefixFree _ _ _ _ h
+      obtain ⟨rfl, rfl⟩ := matchesKey_prefixFree _ _ _ _ h'
+      exact ⟨rfl, rfl⟩
+
+  theorem conditionsKey_prefixFree : PrefixFree conditionsKey
+    | [], [], _, _, h => ⟨rfl, by simpa [conditionsKey] using h⟩
+    | [], _ :: _, _, _, h | _ :: _, [], _, _, h => by simp [conditionsKey] at h
+    | c :: cs, c' :: cs', r, r', h => by
+      simp only [conditionsKey, List.cons_append, List.cons.injEq, true_and, List.append_assoc] at h
+      obtain ⟨rfl, h'⟩ := conditionKey_prefixFree _ _ _ _ h
+      obtain ⟨rfl, rfl⟩ := conditionsKey_prefixFree _ _ _ _ h'
+      exact ⟨rfl, rfl⟩
+end
+
+/-- Sorting by a key two items share only if equal gives one list for every
+order of the same items. -/
+theorem mergeSort_key_perm {α : Type} {key : α → List Nat} (hk : PrefixFree key) {l₁ l₂ : List α}
+    (h : l₁.Perm l₂) :
+    l₁.mergeSort (fun a b => key a ≤ key b) = l₂.mergeSort (fun a b => key a ≤ key b) := by
+  have sorted := List.pairwise_mergeSort (le := fun a b => decide (key a ≤ key b))
+    (fun _ _ _ h1 h2 => decide_eq_true (List.le_trans (of_decide_eq_true h1) (of_decide_eq_true h2)))
+    (fun a b => by rcases List.le_total (key a) (key b) with h | h <;> simp [h])
+  exact List.Perm.eq_of_pairwise
+    (fun a b _ _ h1 h2 => (hk a b [] [] (by simpa using List.le_antisymm (of_decide_eq_true h1) (of_decide_eq_true h2))).1)
+    (sorted _) (sorted _) ((List.mergeSort_perm _ _).trans (h.trans (List.mergeSort_perm _ _).symm))
+
+theorem sortMatches_perm {l l' : List Match} (h : l.Perm l') : sortMatches l = sortMatches l' :=
+  mergeSort_key_perm matchKey_prefixFree h
+
+theorem sortConditions_perm {l l' : List Condition} (h : l.Perm l') : sortConditions l = sortConditions l' :=
+  mergeSort_key_perm conditionKey_prefixFree h
+
+theorem normalizeEach_perm {l l' : List Match} (h : l.Perm l') : (normalizeEach l).Perm (normalizeEach l') := by
+  induction h with
+  | nil => exact .refl _
+  | cons x _ ih => cases x; simp only [normalizeEach]; exact .cons _ ih
+  | swap x y _ => cases x; cases y; simp only [normalizeEach]; exact .swap ..
+  | trans _ _ ih ih' => exact ih.trans ih'
+
+theorem normalizeConditions_perm {l l' : List Condition} (h : l.Perm l') :
+    (normalizeConditions l).Perm (normalizeConditions l') := by
+  induction h with
+  | nil => exact .refl _
+  | cons x _ ih => cases x <;> simp only [normalizeConditions] <;> exact .cons _ ih
+  | swap x y _ => cases x <;> cases y <;> simp only [normalizeConditions] <;> exact .swap ..
+  | trans _ _ ih ih' => exact ih.trans ih'
+
+mutual
+  theorem normalizeEach_reorders : ∀ ms l, ReordersMatches ms l → normalizeEach ms = normalizeEach l
+    | [], [], _ => rfl
+    | .mk u cs :: ms, .mk _ cs' :: ms', h => by
+      rw [ReordersMatches] at h
+      obtain ⟨rfl, ⟨l, hl, hp⟩, h'⟩ := h
+      rw [normalizeEach, normalizeEach, normalizeConditions_reorders cs l hl,
+        sortConditions_perm (normalizeConditions_perm hp), normalizeEach_reorders ms ms' h']
+    | [], _ :: _, h | _ :: _, [], h => by simp [ReordersMatches] at h
+
+  theorem normalizeConditions_reorders : ∀ cs l, ReordersConditions cs l → normalizeConditions cs = normalizeConditions l
+    | [], [], _ => rfl
+    | .path _ :: cs, .path _ :: cs', h => by
+      rw [ReordersConditions] at h
+      obtain ⟨rfl, h'⟩ := h
+      rw [normalizeConditions, normalizeConditions, normalizeConditions_reorders cs cs' h']
+    | .existential _ ms :: cs, .existential _ ms' :: cs', h => by
+      rw [ReordersConditions] at h
+      obtain ⟨rfl, ⟨l, hl, hp⟩, h'⟩ := h
+      rw [normalizeConditions, normalizeConditions, normalizeEach_reorders ms l hl,
+        sortMatches_perm (normalizeEach_perm hp), normalizeConditions_reorders cs cs' h']
+    | [], _ :: _, h | _ :: _, [], h | .path _ :: _, .existential .. :: _, h
+    | .existential .. :: _, .path _ :: _, h => by simp [ReordersConditions] at h
+end
+
+mutual
+  theorem normalizeProjection_reorders : ∀ p p', ReordersProjection p p' → normalizeProjection p = normalizeProjection p'
+    | .fact _, .fact _, rfl => rfl
+    | .composite cs, .composite cs', h => by
+      rw [normalizeProjection, normalizeProjection, normalizeComponents_reorders cs cs' h]
+    | .fact _, .composite _, h | .composite _, .fact _, h => by simp [ReordersProjection] at h
+
+  theorem normalizeComponents_reorders : ∀ cs cs', ReordersComponents cs cs' → normalizeComponents cs = normalizeComponents cs'
+    | [], [], _ => rfl
+    | .specification _ ms p :: cs, .specification _ ms' p' :: cs', ⟨rfl, ⟨l, hl, hp⟩, hpp, h⟩ => by
+      rw [normalizeComponents, normalizeComponents, normalizeEach_reorders ms l hl, sortMatches_perm (normalizeEach_perm hp),
+        normalizeProjection_reorders p p' hpp, normalizeComponents_reorders cs cs' h]
+    | [], _ :: _, h | _ :: _, [], h => by simp [ReordersComponents] at h
+    | .specification .. :: _, .fact .. :: _, h | .specification .. :: _, .field .. :: _, h
+    | .specification .. :: _, .hash .. :: _, h => by simp [ReordersComponents] at h
+    | .fact .. :: cs, c' :: cs', h | .field .. :: cs, c' :: cs', h | .hash .. :: cs, c' :: cs', h => by
+      cases c' <;> simp only [ReordersComponents, reduceCtorEq, false_and] at h <;>
+        simp only [normalizeComponents, h.1, normalizeComponents_reorders cs cs' h.2]
+end
+
+/-- **The normal form is the same for every reordering**: of the matches of
+any level and the conditions of any match. -/
+theorem Specification.normalize_reorders {s t : Specification} (h : s.Reorders t) : s.normalize = t.normalize := by
+  obtain ⟨hg, ⟨l, hl, hp⟩, hproj⟩ := h
+  simp only [Specification.normalize, hg, normalizeEach_reorders _ _ hl, sortMatches_perm (normalizeEach_perm hp),
+    normalizeProjection_reorders _ _ hproj]
 
 /-! ## Two writings of a rule -/
 
@@ -140,9 +318,13 @@ theorem Specification.writings_normalize {s t : Specification} (h : s.normalize 
 
 variable {R R' : Rule}
 
+theorem Rule.writingFeeds_normalize (hs : R.share.normalize = R'.share.normalize) :
+    R.writingFeeds = R'.writingFeeds := by
+  simp only [Rule.writingFeeds, Rule.connectedWritings, Specification.writings_normalize hs]
+
 /-- **Two writings of a rule have the same feeds.** -/
 theorem Rule.feeds_normalize (hs : R.share.normalize = R'.share.normalize) : R.feeds = R'.feeds := by
-  simp only [Rule.feeds, Rule.connectedWritings, Specification.writings_normalize hs]
+  simp only [Rule.feeds, Rule.writingFeeds_normalize hs]
 
 theorem Rule.userProof_normalize (hs : R.share.normalize = R'.share.normalize) (hu : R.user = R'.user) :
     R.userProof = R'.userProof := by
@@ -181,11 +363,11 @@ theorem Policy.tupled_rewrite (hf : ∀ R ∈ P.rules, (f R).share.normalize = R
   simp only [Policy.Tupled, List.mem_map]
   constructor
   · rintro ⟨_, ⟨R, hR, rfl⟩, h⟩
-    rw [Rule.Names_normalize (hf R hR).1 (hf R hR).2, Rule.feeds_normalize (hf R hR).1] at h
+    rw [Rule.Names_normalize (hf R hR).1 (hf R hR).2, Rule.writingFeeds_normalize (hf R hR).1] at h
     exact ⟨R, hR, h⟩
   · rintro ⟨R, hR, h⟩
     refine ⟨f R, ⟨R, hR, rfl⟩, ?_⟩
-    rwa [Rule.Names_normalize (hf R hR).1 (hf R hR).2, Rule.feeds_normalize (hf R hR).1]
+    rwa [Rule.Names_normalize (hf R hR).1 (hf R hR).2, Rule.writingFeeds_normalize (hf R hR).1]
 
 /-- **Relevant(u, G) is the same in every writing of the rules**: T1's bound,
 and the complement of T6's `Policy.Hidden`. -/

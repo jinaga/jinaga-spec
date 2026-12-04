@@ -101,13 +101,18 @@ last checked; check the issue before acting on one.
   built in written order (next decision).
 - **A rule's feeds are those of every connected writing of it**
   (jinaga-spec#104, decided 2026-12-04). `Rule.feeds` is the union of the
-  feeds of every writing of the share specification
-  (`Specification.writings`: every order of every level's matches and of
-  each match's existential conditions that the scope allows, enumerated
-  from the normal form, which sorts by text) whose feeds are all joined and
-  whose matches all have a path condition. Reason: two writings of a rule
-  must distribute the same proofs and tuple the same facts, and a rule
-  written in a connected order must keep its own feeds (T7). The relation is
+  feeds of the writings of the share specification
+  (`Specification.writings`: for each level, each set of its matches and
+  each match with a negative condition outside it, the set, then that
+  match, then the rest, in the first orders the scope allows, and each
+  match's existential conditions likewise; enumerated from the normal form,
+  which sorts by a structural key, so that every reordering has the same
+  one, `Specification.normalize_reorders`) whose feeds are all joined and
+  whose matches all have a path condition, one feed of each normal form
+  (`firstOfNormalForms`); Tupled reads every feed of those writings
+  (`Rule.writingFeeds`). Reason: two writings of a rule must distribute the
+  same proofs and tuple the same facts, and a rule written in a connected
+  order must keep its own feeds (T7). The relation is
   "same normal form", not `Specification.Indistinguishable`: two writings
   that differ in which end of a path condition carries it are
   indistinguishable and have different connected orders (`docs/findings.md`,
@@ -116,9 +121,14 @@ last checked; check the issue before acting on one.
   labeling, and it drops other writings' feeds, breaking T7); refusing a
   rule not connected as written (jinaga.js, jinaga/jinaga.js#480). Cost:
   Tupled is wider for a rule with several connected writings whose feeds
-  differ, so T1's bound is looser and T6's `Hidden` asks more. Renaming is
-  not covered by a theorem. Chosen without the user (the session could not
-  ask); to be confirmed.
+  differ, so T1's bound is looser and T6's `Hidden` asks more; the writings
+  are exponential, so #101 is to refuse a rule whose bound on them exceeds
+  1000 (`docs/findings.md`). A rule some of whose matches have no path
+  condition has no feeds, as jinaga.js refuses it. Renaming is not covered
+  by a theorem; canonical labeling (colour refinement with
+  individualization) is the follow-up the user suggested. That the cut
+  orders and the deduplication lose no feed is checked, not proved. Chosen
+  without the user (the session could not ask); to be confirmed.
 - **Canonical forms replace skeletons** (jinaga-spec#88, decided 2026-12-04;
   replaces the skeleton departures of 2026-12-03). `Canonical.lean` merges
   facts a level's equalities join (union-find), but never two outer labels
@@ -207,10 +217,12 @@ last checked; check the issue before acting on one.
 
 - jinaga-spec#104 (2026-12-04): branch `claude/charming-albattani-2soufx-104`
   makes a rule's feeds, Tupled, Relevant, `distributes` and `shares`
-  invariant under rewriting a rule to the same normal form (decision above).
-  Left: renaming is not proved; that a writing reads as the rule does is
-  checked (`Specification.readsAs`), not proved. jinaga/jinaga.js#480 waits
-  on the decision.
+  invariant under rewriting a rule to the same normal form, which every
+  reordering has (decision above). Left: renaming is not proved (canonical
+  labeling, which could also replace `Form.equiv`); that a writing reads as
+  the rule does is checked (`Specification.readsAs`), not proved; that the
+  cut orders and the deduplication lose no feed is checked (`check-feeds`),
+  not proved. jinaga/jinaga.js#480 waits on the decision.
 - jinaga-spec#101 (from #92, 2026-12-04): validate policies.
   `Proofs/Noninterference.lean` proves T6 on the fact store as a claim
   about two stores, `H ++ B` and `H ++ B'`, on which the rules name `u`
@@ -227,7 +239,10 @@ last checked; check the issue before acting on one.
     `readFacts_local` and `reads_local` (as T3, `reads_relevant`) assume
     `RootedMatches` of the proof's descendants, which `isRootedMatches`
     (`Feeds.lean`, `isRootedMatches_iff`) now decides. #101 builds
-    `Policy.isValid` from these. `check-content` asserts `admits_local` only
+    `Policy.isValid` from these, and refuses a rule whose share
+    specification's bound on its writings exceeds 1000, and one some of
+    whose matches have no path condition (`docs/findings.md`, "A rule's
+    feeds are those of every writing of it"). `check-content` asserts `admits_local` only
     on the connectable rules (`connectablePart`).
   - The theorems are about stores written `H ++ B`. That the endpoints
     answer alike on a permutation of the store is not proved.
