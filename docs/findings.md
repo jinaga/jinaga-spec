@@ -2918,8 +2918,9 @@ the parser refuses the document-first text too (`disconnected` check). A
 replicator that loads its rules from a description fails to load every rule
 when one is written in such an order. jinaga-server's content read decides
 by feeds (`distributes`, before jinaga-spec#88) and so never reaches the
-rule's specification; the rule is refused before any read. Not filed; the
-draft waits for the maintainer.
+rule's specification; the rule is refused before any read. Filed as
+jinaga/jinaga.js#480 (2026-12-04); what a rule's feeds should be is
+jinaga-spec#104.
 
 ### Revocation and the proof cache: SEC-7 and NF-2
 

@@ -190,8 +190,8 @@ last checked; check the issue before acting on one.
 - jinaga-spec#104 (2026-12-04): make a rule's feeds, `Policy.Tupled` and
   `Policy.distributes` invariant under reordering its matches. They are
   built from `R.share.feeds` in written order; the content read already is
-  invariant (`returns_indistinguishable`). The jinaga.js issue on rules
-  refused at registration in written order waits on it.
+  invariant (`returns_indistinguishable`). jinaga/jinaga.js#480, a rule
+  refused at registration in written order, waits on it.
 - jinaga-spec#101 (from #92, 2026-12-04): validate policies.
   `Proofs/Noninterference.lean` proves T6 on the fact store as a claim
   about two stores, `H ++ B` and `H ++ B'`, on which the rules name `u`
