@@ -26,6 +26,18 @@
      "predecessors": [{"role": "member", "id": 45}],
      "id": 46}]},
   {"read": {"user": 101, "givens": [1]},
+   "feeds":
+   [{"text":
+     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+     "givens": [1],
+     "expected": {"status": 403, "code": "forbidden"}}],
+   "expected": {"status": 403, "code": "forbidden"}},
+  {"read": {"user": 102, "givens": [1]},
+   "feeds":
+   [{"text":
+     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+     "givens": [1],
+     "expected": {"status": 403, "code": "forbidden"}}],
    "expected": {"status": 403, "code": "forbidden"}}],
  "specification":
  {"projection": {"type": "fact", "label": "d"},
@@ -37,7 +49,7 @@
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
- "source": "jinaga-spec#83",
+ "source": "jinaga-spec#93",
  "rules":
  [{"userText":
    "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
@@ -90,4 +102,4 @@
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
  "name": "removals-beside-a-shared-feed",
  "description":
- "The only rule shares a group's documents with its members that no unrestored `Removal` revokes. Eve was a member of group A and is removed. Mallory, a member of group B, asks for group A's documents and is refused. jinaga-server's intersection lifts the rule's user query into her specification; the feed of its negative condition, group A's memberships with their removals, has no `distributionUser`, and is served to her unchecked (`feedPreVerified`): Eve's membership and its removal (jinaga-spec#93)."}
+ "The only rule shares a group's documents with its members that no unrestored `Removal` revokes. Eve was a member of group A and is removed. Mallory, a member of group B, and Eve ask for group A's documents: each is refused the read and its one feed. jinaga.js's intersection (`intersectForSubscribe`) lifts the rule's user query into the specification; the feed of its negative condition, group A's memberships with their removals, has no `distributionUser`, so it holds Eve's membership and its removal whoever asks, and jinaga-server's router, as read from its source, serves it to Mallory unchecked (`feedPreVerified`) (jinaga-spec#93)."}

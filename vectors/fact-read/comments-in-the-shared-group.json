@@ -27,9 +27,27 @@
      "predecessors": [{"role": "doc", "id": 18}, {"role": "group", "id": 4}],
      "id": 26}]},
   {"read": {"user": 100, "givens": [5, 4]},
+   "feeds":
+   [{"text":
+     "(a: Group, b: Group) {\n    d: Document [\n        d->primary: Group = a\n    ]\n    x: Flag [\n        x->document: Document = d\n        x->group: Group = b\n    ]\n}\n",
+     "givens": [5, 4],
+     "expected": {"tuples": [], "status": 200, "code": "ok"}},
+    {"text":
+     "(a: Group, b: Group) {\n    d: Document [\n        d->primary: Group = a\n        !E {\n            x: Flag [\n                x->document: Document = d\n                x->group: Group = b\n            ]\n        }\n    ]\n    e: Comment [\n        e->doc: Document = d\n        e->group: Group = b\n    ]\n}\n",
+     "givens": [5, 4],
+     "expected": {"tuples": [[18, 26]], "status": 200, "code": "ok"}}],
    "expected":
    {"status": 200, "results": [{"row": [26], "children": []}], "code": "ok"}},
   {"read": {"user": 101, "givens": [5, 4]},
+   "feeds":
+   [{"text":
+     "(a: Group, b: Group) {\n    d: Document [\n        d->primary: Group = a\n    ]\n    x: Flag [\n        x->document: Document = d\n        x->group: Group = b\n    ]\n}\n",
+     "givens": [5, 4],
+     "expected": {"status": 403, "code": "forbidden"}},
+    {"text":
+     "(a: Group, b: Group) {\n    d: Document [\n        d->primary: Group = a\n        !E {\n            x: Flag [\n                x->document: Document = d\n                x->group: Group = b\n            ]\n        }\n    ]\n    e: Comment [\n        e->doc: Document = d\n        e->group: Group = b\n    ]\n}\n",
+     "givens": [5, 4],
+     "expected": {"status": 403, "code": "forbidden"}}],
    "expected": {"status": 403, "code": "forbidden"}}],
  "specification":
  {"projection": {"type": "fact", "label": "e"},

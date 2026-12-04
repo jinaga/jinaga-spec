@@ -132,10 +132,16 @@ has the canonical form of some rule's feed, tuple included, under whose
 assignment the rule names the reader) and every projected label at every
 depth names an output or is reached from one (`projectsOutputs`), and
 otherwise the specification's results (`readsOf`). Each response must equal
-the vector's, results compared as sets of rows. Then eight mutants (admit with
+the vector's, results compared as sets of rows. `feeds(user, proof)`
+(`content-store.ts`) answers each feed of the read as the feed endpoint
+answers the same user (`feed`, the port of `Replicator.feed`,
+`JinagaSpec/Serve.lean`: the feed's tuples if some rule covers it, otherwise
+403), and each answer must equal the step's `feeds` entry, tuples compared as
+a set. Then nine mutants (admit with
 no feeds, skip the reach test, decide inputs by label name, admit when any
 projected label is an output, ignore fields and hashes, check the top-level
-specification only, try every type-matching assignment of the givens,
+specification only, admit a read, and serve its every feed, when some feed is
+covered, try every type-matching assignment of the givens,
 jinaga/jinaga.js#477, and drop a zero-role path condition that is not its
 match's first, jinaga/jinaga.js#478) must each fail some vector. Needs no
 jinaga.js checkout.

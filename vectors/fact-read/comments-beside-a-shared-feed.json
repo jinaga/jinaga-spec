@@ -22,6 +22,15 @@
      "predecessors": [{"role": "doc", "id": 10}],
      "id": 21}]},
   {"read": {"user": 100, "givens": [1]},
+   "feeds":
+   [{"text":
+     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+     "givens": [1],
+     "expected": {"tuples": [[10]], "status": 200, "code": "ok"}},
+    {"text":
+     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    c: Comment [\n        c->doc: Document = d\n    ]\n}\n",
+     "givens": [1],
+     "expected": {"status": 403, "code": "forbidden"}}],
    "expected": {"status": 403, "code": "forbidden"}}],
  "specification":
  {"projection":
@@ -46,7 +55,7 @@
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
- "source": "jinaga-spec#83",
+ "source": "jinaga-spec#93",
  "rules":
  [{"userText":
    "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
@@ -99,4 +108,4 @@
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
  "name": "comments-beside-a-shared-feed",
  "description":
- "The only rule shares a group's documents with its members. `(g: Group) { d: Document [d->group: Group = g] } => { doc = d comments = { c: Comment [c->doc: Document = d] } => c }` has that feed and a second, the documents with their comments, which no rule shares: Alice, a member, is refused. jinaga-server's intersection takes the rule because one feed matches, lifts its user query into the whole specification, and serves her every feed of the result unchecked (`feedPreVerified`), the comment included (jinaga-spec#93)."}
+ "The only rule shares a group's documents with its members. `(g: Group) { d: Document [d->group: Group = g] } => { doc = d comments = { c: Comment [c->doc: Document = d] } => c }` has that feed and a second, the documents with their comments, which no rule shares: Alice, a member, is refused the read, and of its feeds the feed endpoint serves her the first and refuses the second. jinaga.js's intersection (`intersectForSubscribe`) takes the rule because one feed matches, and lifts its user query into the whole specification; jinaga-server's router, as read from its source, serves her every feed of the result unchecked (`feedPreVerified`), the comment included (jinaga-spec#93)."}

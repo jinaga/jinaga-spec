@@ -44,7 +44,7 @@
 // batch (`isClosed`), so the store holds every predecessor of each fact it
 // holds (`Replicator.run_closed`).
 
-import { bindGivens, confirms, feeds, specificationFeeds } from "./content-proof.ts";
+import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, equivalent, usedGiven } from "./canonical.ts";
 import { descendants, isConnectedDeep, isWellFormed } from "./well-formed.ts";
@@ -92,6 +92,12 @@ export type Code =
     | "forbidden" | "not_uploaded" | "fact_missing" | "too_large" | "unprocessable" | "undecided";
 
 export interface Response { status: number; code: Code; bytes?: string }
+
+/** A feed request's answer (`FeedResponse`, JinagaSpec/Serve.lean). */
+export type FeedResponse =
+    | { status: 200; code: "ok"; tuples: FactId[][] }
+    | { status: 401; code: "unauthenticated" }
+    | { status: 403; code: "forbidden" };
 
 const status: Record<Code, number> = {
     ok: 200, stored: 201, already_stored: 200, bad_request: 400, unauthenticated: 401,
@@ -224,6 +230,29 @@ export class ContentStore {
     /** Some feed of the rule's share specification is one with the feed, and the rule names the user under its assignment (`Rule.covers`). */
     covers(rule: Rule, user: User, feed: Proof): boolean {
         return assignments(rule, feed).some(a => this.names(rule, user, a));
+    }
+
+    /** A feed's tuples: the facts each solution binds to its unknowns, in order (`Specification.tuples`). */
+    tuples(feed: Proof): FactId[][] {
+        const s = feed.specification;
+        return evalMatches(this.store, bindGivens(s, feed.givens), s.matches)
+            .map(e => s.matches.flatMap(m => e.get(m.unknown.name) ?? []));
+    }
+
+    /**
+     * A page of the feed, run with its givens: its tuples, if some rule
+     * covers it for the user; otherwise 403 (`Replicator.feed`,
+     * JinagaSpec/Serve.lean).
+     */
+    feed(user: User | null, feed: Proof): FeedResponse {
+        if (user === null) return { status: 401, code: "unauthenticated" };
+        if (!this.policy.rules.some(r => this.covers(r, user, feed))) return { status: 403, code: "forbidden" };
+        return { status: 200, code: "ok", tuples: this.tuples(feed) };
+    }
+
+    /** Each feed of the proof, as the feed endpoint answers the user. */
+    feeds(user: User | null, proof: Proof): FeedResponse[] {
+        return feeds(proof).map(f => this.feed(user, f));
     }
 
     /** The proof has a feed, and some rule covers each one (`Policy.distributes`): the fact read's check. */
