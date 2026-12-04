@@ -563,6 +563,11 @@ def contentCases : List ContentCase := [
     "jinaga-spec#92"
     [save plan, write alice 10 "plan", .read alice 10 [1], save planTombstone, .read alice 10 [1]]
     ["admits_local: refuse the content of a fact a `Tombstone` names"],
+  make "removal-of-another-member"
+    "Eve joins group A, and her membership is removed. The removal is of a type the rules' user queries read, but it is in no tuple of a feed a rule shares with Alice, and the rules name Alice as before: it is outside Relevant(Alice, G), and her read of the plan is answered as before (T6, `admits_local`). A store that refuses a group's readers while any member's removal stands tells Alice that Eve was removed."
+    "jinaga-spec#92"
+    [save plan, write alice 10 "plan", save eveInA, .read alice 10 [1], save eveRemoved, .read alice 10 [1]]
+    ["admits_local: refuse every reader while another user's membership is removed"],
   make "too-large"
     "Bytes that match the content hash but exceed the declared maximum are refused with 413."
     "MD-2, RW-6"

@@ -352,6 +352,12 @@ def Policy.Returned (P : Policy) (g : Graph) (u : User) (key : FactId) : Prop :=
   ∃ R ∈ P.rules, ∃ d ∈ R.share.descendants, ∃ a, R.Names g u a ∧
     ∃ σ ∈ evalMatches g a d.matchList, ∃ m ∈ d.matchList, σ m.unknown.name = some key
 
+/-- A name is given one of the facts it is zipped with. -/
+theorem mem_of_lookup_zip {ns : List Name} {xs : List FactId} {n : Name} {id : FactId}
+    (h : (ns.zip xs).lookup n = some id) : id ∈ xs :=
+  let ⟨_, _, h, _⟩ := List.lookup_eq_some_iff.mp h
+  (List.of_mem_zip (h ▸ by simp : (n, id) ∈ ns.zip xs)).2
+
 /-- The facts a list of givens drawn from `v` gives their names. -/
 theorem lookup_zip_mapM {v : Name → Option FactId} : ∀ {ls : List Label} {xs : List FactId},
     ls.mapM (fun l => v l.name) = some xs → ∀ {n : Name}, n ∈ ls.map (·.name) →

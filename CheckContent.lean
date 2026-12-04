@@ -5,8 +5,8 @@ import ContentMutants
 # Randomized check of the content store
 
 `lake exe check-content [seed]` tests `read_returned` (T4), `admits_iff`,
-`admits_erase` (T5), `admits_local` (T6, with `H` the facts of the types the
-rules name and the givens' ancestors), `read_admitted`, SEC-2 to SEC-5 and
+`admits_erase` (T5), `admits_local` (T6, on the stores `localStores`
+builds), `read_admitted`, SEC-2 to SEC-5 and
 `write_tooLarge` (`Proofs/Content.lean`, `Proofs/Projections.lean`,
 `Proofs/Noninterference.lean`), and
 `Replicator.save_fresh`, `Replicator.run_closed` and `cached_read`
@@ -102,35 +102,76 @@ def returned (P : Policy) (g : Graph) (u : User) (key : FactId) (facts : List Fa
       facts.map fun f => e.bind l.name f) [fun _ => none]
     envs.any fun a => (returnsWith R g a).contains key && (R.user.isNone || (R.userProof a).any fun q => q.yields g u)
 
-/-- `xs` and their ancestors on `g` (`Graph.Ancestor`): predecessors,
-transitively, found in `g.length` rounds. -/
-def withAncestors (g : Graph) (xs : List FactId) : List FactId :=
-  (List.range g.length).foldl (fun acc _ =>
-    (acc ++ acc.flatMap fun x => ((g.factOf x).map (·.predecessors.map (·.2))).getD []).eraseDups) xs
-
 /-- The types of the unknowns of the matches, at any depth of condition. -/
 partial def matchTypes (ms : List Match) : List Name :=
   ms.flatMap fun m => m.unknown.type :: m.conditions.flatMap fun
     | .path _ => []
     | .existential _ ns => matchTypes ns
 
-/-- The types of the facts the rules' specifications can bind: every unknown
-of a share specification or a user query, at any depth. -/
-def ruleTypes (P : Policy) : List Name :=
-  (P.rules.flatMap fun R => (R.share :: R.user.toList).flatMap fun s =>
-    s.descendants.flatMap fun d => matchTypes d.matchList).eraseDups
+/-- `RootedMatches`: every match, at any depth, has a path condition. -/
+partial def rooted (ms : List Match) : Bool :=
+  ms.all fun m => m.conditions.any (·.isPath) && m.conditions.all fun
+    | .path _ => true
+    | .existential _ ns => rooted ns
 
-/-- A part of `g` that `Policy.Sees` holds of, for every reader, with the rest
-of `g`: the facts the rules' specifications can bind and the `givens`, with
-their ancestors. No fact of the rest is tupled, and no user query binds one,
-since none has the type of an unknown. -/
-def seenPart (types : List Name) (g : Graph) (givens : List FactId) : Graph :=
-  let keep := withAncestors g ((g.filter (types.contains ·.type)).map (·.id) ++ givens)
-  g.filter (keep.contains ·.id)
+/-- What `admits_local` asks of the rules: each descendant of each share
+specification is well formed (`isWellFormedDeep_iff`) and gives every match a
+path condition. -/
+def regular (P : Policy) : Bool :=
+  P.rules.all fun R => isWellFormedDeep R.share && R.share.descendants.all fun d => rooted d.matchList
+
+/-- The facts tupled for `u` on `g` (`Policy.Tupled`): those of every tuple
+of a feed of a rule's share specification, run with givens under which the
+rule names `u`. The assignments tried give each given a fact of `g` of its
+type. -/
+def tupledFor (k : Prepared) (g : Graph) (u : User) : List FactId :=
+  (k.rules.flatMap fun (R, feeds, _) =>
+    let envs : List Env := R.share.given.foldr (fun l envs => envs.flatMap fun e =>
+      (g.filter (·.type == l.type)).map fun f => e.bind l.name f.id) [fun _ => none]
+    (envs.filter fun a => R.user.isNone || (R.userProof a).any (·.yields g u)).flatMap fun a =>
+      feeds.flatMap fun f => (f.spec.tuples g a).flatten).eraseDups
+
+/-- The stores `admits_local` compares for `u`, each as `(H ++ B, H ++ B')`.
+`H` is the facts tupled for `u` on `g` and `givens`, with their ancestors,
+and `B` the rest of `g`. `B'` is none of `B`; or the facts of `B` of the
+types the user queries name that have `u` as an ancestor, with their
+ancestors; or all of `B` of those types, with their ancestors. A pair is
+kept if `B'` is less than `B` and both are hidden from `u` (`Policy.Hidden`:
+both are fresh to `H`, which holds every predecessor of its facts). -/
+def secondStores (k : Prepared) (g : Graph) (u : User) (givens : List FactId) : List (Graph × Graph) :=
+  let held := closure g (tupledFor k g u ++ givens)
+  let H := g.filter (held.contains ·.id)
+  let rest (N : Graph) : Graph :=
+    let c := closure g (N.map (·.id))
+    g.filter fun x => c.contains x.id && !held.contains x.id
+  let userTypes := (k.policy.rules.flatMap fun R => R.user.toList.flatMap fun q =>
+    q.descendants.flatMap fun d => matchTypes d.matchList).eraseDups
+  let named := g.filter (userTypes.contains ·.type)
+  let B := rest g
+  if (tupledFor k (H ++ B) u).all held.contains then
+    ([[], named.filter fun x => (closure g [x.id]).contains u, named].map rest).filterMap fun B' =>
+      if B'.length < B.length && (tupledFor k (H ++ B') u).all held.contains then some (H ++ B, H ++ B') else none
+  else []
+
+/-- For each read, the stores `admits_local` compares, if its hypotheses
+hold of some pair of `secondStores`: the proof is bound, the rules are
+`regular`, and the rules name the reader alike on both, under each assignment
+a correspondence of the proof fixes. The reader's `H` holds the givens of all
+of the reader's reads. -/
+def localStores (k : Prepared) (g : Graph) (reads : List (Option User × FactId × Proof)) (bound : Proof → Bool) :
+    List (Option (Graph × Graph)) :=
+  if !regular k.policy then reads.map fun _ => none else
+  let readers := (reads.filterMap (·.1)).eraseDups.map fun u =>
+    (u, secondStores k g u (reads.flatMap fun (v, _, p) => if v == some u then p.givens else []).eraseDups)
+  reads.map fun (user, _, p) => do
+    let u ← user
+    if !bound p then none
+    (← readers.lookup u).find? fun (G, G') => (k.contentMatches p).all fun (R, ms) =>
+      ms.all fun (_, _, a) => k.names R G u a == k.names R G' u a
 
 /-- Which statements a history and its reads break, by name. -/
 def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Option User × FactId × Proof))
-    (bound : Proof → Bool := Proof.bound) : List String := Id.run do
+    (bound : Proof → Bool := Proof.bound) (stores : List (Option (Graph × Graph)) := []) : List String := Id.run do
   -- The rules' decision, to which `read_admitted` holds the mutant.
   let k0 := k
   let k := m.prepare k
@@ -139,7 +180,7 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
   let m := { m with bound := m.bound <|> some bound }
   let states := (List.range (evs.length + 1)).map fun i => (evs.take i).foldl (stepWith m P) .empty
   let r := states.getLast!
-  let types := ruleTypes P
+  let stores := if stores.length == reads.length then stores else reads.map fun _ => none
   let mut out := []
   -- SEC-3: every stored object was uploaded, those bytes, by an authorized writer.
   for (k, o) in r.objects do
@@ -171,7 +212,7 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
         out := "save_fresh" :: out
       -- run_closed: the store holds every predecessor of each fact it holds.
       unless isClosed [] s'.store do out := "run_closed" :: out
-  for (user, key, p) in reads do
+  for ((user, key, p), pair) in reads.zip stores do
     -- The decision reads only the store, which the SEC-4 and SEC-5 variants
     -- below share, so it is computed once.
     let decided := match user with
@@ -198,14 +239,11 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
     if let some u := user then
       if bound p && m.admits k r.store u key { p with spec := p.spec.erase } != m.admits k r.store u key p then
         out := "admits_erase" :: out
-    -- admits_local (T6): the decision reads the store only through which
-    -- rules name the reader and the facts tupled for the reader. Without the
-    -- facts no rule's specification can bind, it is the same.
-    if let some u := user then
-      if bound p then
-        let H := seenPart types r.store p.givens
-        if H.length != r.store.length && some (m.admits k H u key p) != decided then
-          out := "admits_local" :: out
+    -- admits_local (T6): two stores that share the facts tupled for the
+    -- reader and the givens, with their ancestors, and on which the rules
+    -- name the reader alike, decide alike (`localStores`).
+    if let (some u, some (G, G')) := (user, pair) then
+      if m.admits k G u key p != m.admits k G' u key p then out := "admits_local" :: out
     -- admits_iff: a read is admitted only if some rule names the reader and
     -- binds the key under an assignment a correspondence of the proof fixes.
     -- `k0.admits` is that right side (`Admission.admits`, nothing changed).
@@ -251,7 +289,7 @@ def factViolations (m : FactMutant) (k : Prepared) (r : Replicator) (reads : Lis
     let resp := readFactsWith m k r user p bound
     -- readFacts_authorized (`Policy.FactReadAuthorized`).
     if let .results rs := resp then
-      let allowed := withAncestors r.store (includedFacts p r.store)
+      let allowed := closure r.store (includedFacts p r.store)
       unless user.any (consistent k0 r.store · p) && (rs.flatMap resultFacts).all allowed.contains do
         out := "readFacts_authorized" :: out
     if let some u := user then
@@ -881,6 +919,9 @@ def main (args : List String) : IO UInt32 := do
   -- How often `reorderChecked` refuses a pinned specification, so the check
   -- reads it in written order.
   let mut pinned := 0
+  -- The histories whose rules meet `admits_local`'s hypotheses, and the reads it is checked on.
+  let mut localHistories := 0
+  let mut localReads := 0
   let mut fallback := 0
   for _ in [0:histories] do
     let ((g, hs, rs, rules, toHold, toRefuse), gen') := (do
@@ -1058,16 +1099,20 @@ def main (args : List String) : IO UInt32 := do
     factCaught := (factCaught.zip factMutants).map fun ((n, by_), (_, mu)) =>
       let v := factViolations mu k r factReads bound
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
-    let v := violations {} k evs rs bound
+    let stores := localStores k r.store rs bound
+    if regular policy then localHistories := localHistories + 1
+    localReads := localReads + (stores.filter (·.isSome)).length
+    let v := violations {} k evs rs bound stores
     unless v.isEmpty do
       real := real + 1
       if first.isNone then first := some s!"{v}: {g.length} facts, {evs.length} events"
     caught := (caught.zip mutants).map fun ((n, by_), (_, mu)) =>
-      let v := violations mu k evs rs bound
+      let v := violations mu k evs rs bound stores
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
   IO.println s!"histories {histories}, requests {requests}, batches not fresh {notFresh}, not closed {notClosed}, objects stored {stored}, reads {reads}, served {served}"
   IO.println s!"real handlers: {real} histories break a statement; yields disagrees with readsOf on {disagree} reads, confirms with yields on {confirmDisagree} bound reads; bound reads no rule matches {unmatched}; served {served}"
   IO.println s!"pinned specifications {pinned}, read in written order (reorderChecked refuses) {fallback}"
+  IO.println s!"admits_local: checked on {localReads} of {reads} reads, in {localHistories} of {histories} histories whose rules meet its hypotheses"
   for ((label, _), (n, by_)) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"
   IO.println s!"fact reads {factCount}, served {factServed}"

@@ -44,11 +44,13 @@ def Replicator.feed (P : Policy) (r : Replicator) (user : Option User) (f : Proo
     if P.rules.any (·.covers u f r.store) then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
     else .forbidden
 
+/-- The predecessors of the fact `y` names. -/
+def Graph.preds (g : Graph) (y : FactId) : List FactId := ((g.factOf y).map fun f => f.predecessors.map (·.2)).getD []
+
 /-- Each fact `ys` names, and each of its predecessors, transitively, on `g`.
 Iterated once per fact of `g`, enough to reach every ancestor. -/
 def Graph.ancestorsOf (g : Graph) (ys : List FactId) : List FactId :=
-  (List.range (g.length + 1)).foldl (fun xs _ =>
-    xs ++ xs.flatMap fun y => ((g.factOf y).map fun f => f.predecessors.map (·.2)).getD []) ys
+  (List.range (g.length + 1)).foldl (fun xs _ => xs ++ xs.flatMap g.preds) ys
 
 /-- The facts named by the pages served, each with the user it was served to. -/
 abbrev Served := List (User × FactId)

@@ -1773,7 +1773,7 @@ theorem holds for every policy.
 |---|---|---|
 | SEC-1, T4 | `read_returned` | a read returns an object only to an authenticated user to whom the rules return the key on the store at the time of the read (`Policy.Returned`: some descendant of some rule's share specification has a solution, every condition applied, binding one of its unknowns to the key, from givens under which the rule names the user), and only the object stored under that key (jinaga-spec#88) |
 | T5 | `admits_erase`, `admits_rules_erase`, `reactive_erase`, `read_erase` | no content decision reads a fact, field or hash projection, of the proof or of a rule |
-| T6 | `read_objects_returned`, `cached_read_events`, `admits_local`, `read_local` | the content read reads the objects only at a key the rules return to the reader, through the cache depends on no earlier read, and reads the fact store only through which rules name the reader and the facts tupled for the reader (jinaga-spec#92) |
+| T6 | `read_objects_returned`, `cached_read_events`, `admits_local`, `read_local` | the content read reads the objects only at a key the rules return to the reader, and through the cache depends on no earlier read; two stores that share the facts tupled for the reader and the givens, with their ancestors, and on which the rules name the reader alike, decide alike, when each descendant of each rule's share specification is well formed and gives every match a path condition (jinaga-spec#92) |
 | T7 | `content_own`, `content_equivalent` | a rule's own specification, or any of the same canonical form, reads the content of every fact a solution from givens that name the reader binds to an unknown |
 | SEC-2 | `read_integrity` | after any history, a read returns only bytes whose hash is the content fact's content hash |
 | SEC-3 | `stored_authorized` | every stored object was uploaded, those bytes, for that key, by a user the authorization rules let create the fact at the moment the upload was accepted |
@@ -2365,49 +2365,99 @@ the cache), T5 `admits_erase`, `admits_rules_erase`, `reactive_erase`,
 store" below), and T7 `feed_own`, `content_own` and
 `content_equivalent`.
 
-**What is not.** T6 for a page of a feed that is another writing of a rule's
-feed, in one direction (below). Intersected feeds are not modelled.
+**What is not.** Intersected feeds are not modelled. T6 on the fact store
+is proved under hypotheses on the rules that nothing enforces, and for
+stores written with the shared part first (below).
 
 **T6 on the fact store (jinaga-spec#92, 2026-12-04).** The statement is
-one-sided: split the store as `H ++ B` and show the answer on the whole
-store is the answer on `H`. `Policy.Sees P u H B` says what `H` must hold:
-`B` is fresh to it (a store holds each fact with its predecessors), every
-fact tupled for `u` on the whole store is in `H`, and each rule names `u` on
-`H` as on the whole store, under every assignment of facts of `H`. The last
-is T6's "which rules name `u`" as a hypothesis, since a user query reads
-facts that need not be relevant. Two stores with a common such `H` then
-answer alike, a refusal included.
+about two stores, `H ++ B` and `H ++ B'`. A first version was one-sided
+("the answer on `H ++ B` is the answer on `H`") and asked that each rule
+name `u` on `H` as on the whole store. That is false of the `H` it was
+meant for: on `[groupA, plan]`, which holds every fact tupled for Alice and
+the givens of her read, no rule names her, because her membership is in no
+tuple. A user query reads facts that need not be relevant, so "which rules
+name `u`" is an input beside `H`, not a property of it.
 
-| answer | theorem | hypotheses beyond `Sees` and givens in `H` |
+`Policy.Hidden P u H B` says `B` is the part of the store `H ++ B` that `u`
+is not shown: it is fresh to `H` (a store holds each fact with its
+predecessors), and holds no fact tupled for `u` on the store. With `H` the
+facts tupled for `u` and a request's givens, each with its ancestors, `B`
+is the rest. The two-store theorems take `Hidden` of `B` and of `B'`, givens
+that neither holds, and that the rules name `u` alike on the two stores
+under the assignments the request's correspondences fix; they conclude the
+same answer, a refusal included.
+
+| answer | theorem | hypotheses |
 |---|---|---|
-| feed decision, any writing | `covers_local` | none |
-| fact read decision | `distributes_local` | none |
-| fact read results | `reads_local` | the read is admitted and bound; `RootedMatches` of its descendants (T3) |
-| content decision, content read | `admits_local`, `read_local` | each descendant of each rule's share is well formed, declares each label once, and has `RootedMatches` |
-| page of a rule's own feed | `page_local` | the rule names `u` under the givens; the share's descendants well formed with `RootedMatches` |
-| page of any covered feed, no tuple added | `page_antitone` | the feed has `FeedShape` and binds each label once |
-| `/load` | `load_local` | the pages served to `u` named only facts of `H` (T1) |
+| feed decision | `covers_congr` | the rule names `u` alike under `Rule.assignments` of the feed (no `H`) |
+| fact read decision | `distributes_congr` | the same, of each feed of the proof (no `H`) |
+| whether a content read is held | `reactive_congr` | the rules name `u` alike under each assignment `Rule.Assigns` fixes for the proof (no `H`) |
+| content decision, content read | `admits_local`, `read_local` | two stores; the naming alike under `Rule.Assigns`; each descendant of each rule's share specification is well formed and has `RootedMatches` |
+| fact read | `readFacts_local` | two stores; the naming alike of each feed; `RootedMatches` of the proof's descendants; the results are compared up to the order of rows |
+| fact read results | `reads_local` | one store: `Hidden`, givens outside `B`, the read is bound and admitted, `RootedMatches` of its descendants (T3) |
+| feed endpoint | `feed_local` | two stores; the naming alike under `Rule.assignments`; each descendant of each rule's share specification is well formed and has `RootedMatches`; pages are compared as sets of tuples |
+| page of a covered feed | `page_local` | one store: `Hidden`, givens outside `B`, the rule covers the feed on `H ++ B`, the rule's share descendants well formed with `RootedMatches` |
+| `/load` | `load_local` | one store: `B` fresh to `H`, and the pages recorded as served to `u` name no fact of `B` |
 
-`admits_local` goes through `admits_iff` (jinaga-spec#94) and
-`flatFeeds_cover`: a solution of a rule's key specification on the whole
-store binds facts of that rule's feeds, which are tupled. `page_local` goes
-through a new `feeds_local` (`Proofs/Page.lean`), `feeds_cover` read for
-each feed's own tuples: a filter that failed only on the whole store would
-have a witness that, with the feed so far, is a tuple of the excluding feed
-the walk emitted there. `load_local` needed `/load`'s ancestor walk to be
-complete (`ancestorsOf_complete`), where T2 used only that it is sound.
+`admits_local` goes through `admits_iff` (jinaga-spec#94), a new
+`withDistinctLabels_descendant` (each descendant of a specification has a
+descendant of the renamed one whose solutions bind the same facts, so the
+rules need not declare each label once) and `flatFeeds_cover`: a solution of
+a rule's descendant on the whole store binds facts of that rule's feeds,
+which are tupled.
 
-Not proved: that `B` removes no tuple from a page of a feed `Rule.covers`
-admits by correspondence rather than as the rule's own. It needs the
-witnesses of the requested feed's negative conditions to be tuples of the
-rule's excluding feed, a converse of `correspondences_sound` that keeps the
-tuple. No counterexample is known.
+`page_local` holds of every feed a rule covers, through any correspondence.
+A first version covered only a rule's own feed run with givens under which
+the rule names `u`, and `Rule.covers` serves more: `documentsInBoth(a, b)`
+shared with the members of `a`, requested as the rule's own feed with the
+givens the other way round, is covered through the correspondence that
+swaps them. `correspondences_sound` now also says that the solution of the
+requested feed is one on every graph on which its corresponding solution of
+the rule's feed is one. So whatever keeps the rule's feeds' solutions from
+`H` to `H ++ B` (`feeds_local`, `Proofs/Page.lean`: a filter that failed
+only on the whole store would have a witness that, with the feed so far, is
+a tuple of the excluding feed the walk emitted there) keeps the requested
+feed's. The step that was missing is that an environment satisfying a
+level's form binds each node as the solution read from it does, which
+follows from the two directions of `level_ok`.
 
-`check-content` checks `admits_local` with `H` the facts of the types the
-rules name and the givens' ancestors, and the mutant that refuses the
-content of a fact a `Tombstone` names (a type no rule reads) is caught by it
-and by the vector `tombstone-outside-the-rules`. `check-feeds` checks
-`feeds_local` (`page`) on the replicas it already builds for `cover`.
+`load_local` needed `/load`'s ancestor walk to be complete
+(`ancestorsOf_complete`), where T2 used only that it is sound.
+
+Not proved:
+
+- That a policy meets the hypotheses on its rules. No check refuses a rule
+  whose share specification has a descendant that is not well formed or a
+  match with no path condition (`RootedMatches` has no Bool check, port
+  check or negative vector).
+- That the order of a store's facts does not matter to these endpoints. The
+  theorems are about stores written `H ++ B`; a replicator's store is in
+  arrival order (`evaluate_perm` proves order independence of
+  `Specification.evaluate` only).
+- That the pages recorded as served to `u` name only facts of `H`, which
+  `load_local` assumes. T1 says each was tupled on the store at the time of
+  its page, and a later fact can remove a tuple.
+- Anything of two stores on which the rules name `u` differently.
+
+`check-content` checks `admits_local` as stated: for each reader, `H` is the
+facts tupled for the reader (under assignments that give each given a fact
+of its type) and the givens of the reader's reads, with their ancestors;
+`B` is the rest of the store; and `B'` is the least of three candidates
+(nothing; the facts of the user queries' types that have the reader as an
+ancestor; all facts of those types) for which `B'` is hidden from the reader
+and the rules name the reader alike under the proof's assignments
+(`localStores`). It asserts only when the rules meet the hypotheses. Two
+mutants are caught by it: one refuses the content of a fact a `Tombstone`
+names, a type no rule reads (vector `tombstone-outside-the-rules`), and one
+refuses every reader while another user's membership is removed, a
+`Removal` being a type the user queries read (vector
+`removal-of-another-member`). The check takes Tupled over assignments by
+type, where `Policy.Tupled` quantifies over every assignment, and compares
+decisions on stores it lists `H` first. `check-feeds` checks `feeds_local`
+(`page`) on the replicas it builds for `cover`, on the named feed cases too,
+and scores the mutants of `buildFeeds` against it. No randomized check
+covers `page_local` for a feed that is not a rule's own, `readFacts_local`
+or `load_local`.
 
 **Which assignments the check tries (jinaga-spec#94, 2026-12-04).** T4
 quantifies over every assignment of a rule's givens, so by itself it does not

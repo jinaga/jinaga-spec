@@ -14,8 +14,10 @@ mutant labelled `admits_iff:` admits more than the rules do, but only what
 some rule's own specification returns, so `read_returned` does not tell it
 apart: it tries an assignment no correspondence fixes, or skips a part of
 `Specification.Binds`, which `admits_iff` rules out (jinaga-spec#94).
-The mutant labelled `admits_local:` lets a refusal depend on a fact of a
-type no rule reads, which T6 rules out (jinaga-spec#92).
+The mutants labelled `admits_local:` let a refusal depend on a fact outside
+Relevant(u, G), which T6 rules out (jinaga-spec#92): a fact of a type no rule
+reads, and a `Removal`, a type the user queries read, of another user's
+membership.
 -/
 open JinagaSpec
 
@@ -478,6 +480,10 @@ def mutants : List (String × Mutant) :=
   ("admits_local: refuse the content of a fact a `Tombstone` names",
     { admits := fun k g u key p => k.admits g u key p &&
         !g.any fun x => x.type == "Tombstone" && x.predecessors.any (·.2 == key) }),
+  ("admits_local: refuse every reader while another user's membership is removed",
+    { admits := fun k g u key p => k.admits g u key p &&
+        !g.any fun x => x.type == "Removal" && x.predecessors.any fun (_, m) =>
+          (g.factOf m).any fun f => f.predecessors.lookup "user" != some u }),
   ("RR-1: check only the top-level specification",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormed p.spec }),
   ("RR-1: skip the connectedness check",

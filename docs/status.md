@@ -145,20 +145,26 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
-- T6 for a page of another writing of a rule's feed (what jinaga-spec#92
-  leaves, 2026-12-04). `Proofs/Noninterference.lean` proves T6 on the fact
-  store for the content read, the fact read, the feed decision in every
-  writing, a page of a rule's own feed (`page_local`) and `/load`, each as
-  "the answer on `H ++ B` is the answer on `H`" under `Policy.Sees`. For a
-  feed `Rule.covers` admits because it corresponds to a rule's feed, only one
-  direction is proved (`page_antitone`: the rest of the store adds no tuple).
-  That it removes none needs a converse of `correspondences_sound` that keeps
-  the tuple, so that a witness of the requested feed's negative condition is
-  a tuple of the rule's excluding feed. No counterexample is known, and
-  `check-feeds` checks pages of a specification's own feeds only.
-- `admits_local` assumes each descendant of each rule's share specification
-  gives every match a path condition (`RootedMatches`) and declares each
-  label once; as for T3 (`reads_relevant`), no check on a policy enforces it.
+- What jinaga-spec#92 leaves of T6 on the fact store (2026-12-04).
+  `Proofs/Noninterference.lean` proves it as a claim about two stores,
+  `H ++ B` and `H ++ B'`, on which the rules name `u` alike and `B` and `B'`
+  hold no fact tupled for `u` (`Policy.Hidden`): the content read
+  (`read_local`), the fact read (`readFacts_local`), the feed endpoint for
+  every covered feed (`feed_local`), and `/load` (`load_local`). Still open:
+  - No check enforces the hypotheses on the rules. `admits_local`,
+    `read_local`, `feed_local` and `page_local` assume each descendant of
+    each rule's share specification is `WellFormed` and has `RootedMatches`;
+    `readFacts_local` and `reads_local` (as T3, `reads_relevant`) assume
+    `RootedMatches` of the proof's descendants. A policy is not validated,
+    and `RootedMatches` has no Bool check, port check or negative vector.
+    `check-content` asserts `admits_local` only for rules that meet them.
+  - The theorems are about stores written `H ++ B`. That the endpoints
+    answer alike on a permutation of the store is not proved.
+  - `load_local` assumes the pages recorded as served to `u` name only
+    facts of `H`. T1 gives that for the store at the time of each page, not
+    for a later one.
+  - No randomized check covers `page_local` for a feed that is not a rule's
+    own, `readFacts_local` or `load_local`.
 - jinaga-spec#93 (from #88), intersected feeds are not modelled. jinaga-server serves
   one to its owner without a check; T1 would need a lemma that such a feed
   filters itself (jinaga/jinaga-server#323, item 4).

@@ -55,7 +55,7 @@ theorem covers_tupled {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : User} {f
   obtain ⟨f', hf', γ, hγ, hn⟩ := Rule.covers_sound hc
   obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp ht
   obtain ⟨z, hz, hzx⟩ := List.mem_filterMap.mp hx
-  obtain ⟨σ', hσ', hag⟩ := correspondences_sound hγ hσ
+  obtain ⟨σ', hσ', hag, -⟩ := correspondences_sound hγ hσ
   obtain ⟨y, hy, hyz⟩ := hag z hz
   exact ⟨R, hR, _, hn, f', hf', _, List.mem_map_of_mem hσ', List.mem_filterMap.mpr ⟨y, hy, hyz ▸ hzx⟩⟩
 
@@ -80,16 +80,13 @@ theorem mem_ancestorsOf {ys : List FactId} {x : FactId} (h : x ∈ g.ancestorsOf
   · exact hxs z hz
   · obtain ⟨w, hw, hz⟩ := List.mem_flatMap.mp hz
     cases hf : g.factOf w with
-    | none => simp [hf] at hz
+    | none => simp [Graph.preds, hf] at hz
     | some f =>
-      simp only [hf, Option.map_some, Option.getD_some, List.mem_map] at hz
+      simp only [Graph.preds, hf, Option.map_some, Option.getD_some, List.mem_map] at hz
       obtain ⟨⟨role, _⟩, hp, rfl⟩ := hz
       have ha : g.Ancestor _ w := .pred hf hp
       obtain ⟨y, hy, hwy⟩ := hxs w hw
       exact ⟨y, hy, .inr (hwy.elim (· ▸ ha) (.trans ha))⟩
-
-/-- The predecessors of the fact `y` names. -/
-def Graph.preds (g : Graph) (y : FactId) : List FactId := ((g.factOf y).map fun f => f.predecessors.map (·.2)).getD []
 
 /-- `ys` after `n` rounds of adding predecessors: `Graph.ancestorsOf` is `g.length + 1` rounds. -/
 def Graph.rounds (g : Graph) (ys : List FactId) (n : Nat) : List FactId :=

@@ -472,8 +472,9 @@ harder to hide, but they are not a proof about the TypeScript.
 4. Feeds: child specifications in projections. `jinaga.js` takes the corrections in
    `ports/typescript/feed-builder.ts`, and jinaga-server serializes saves so that
    ids increase in commit order (jinaga/jinaga-server#203). Distribution by
-   canonical form (jinaga-spec#88) proves T1 to T7, T6 short of one direction for a
-   page of another writing of a rule's feed (`docs/status.md`, "Open work").
+   canonical form (jinaga-spec#88) proves T1 to T7. T6 on the fact store compares two
+   stores on which the rules name the user alike, under hypotheses on the rules that
+   no check enforces (`docs/status.md`, "Open work").
 
 ## License
 

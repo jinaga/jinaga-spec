@@ -361,12 +361,19 @@ def report (s : Specification) (g : Graph) (env : Env) (what : String) : String 
   s!"{what}\n{describeSpecification s}\ngraph: {g.map fun f => (f.id, f.type, f.predecessors)}\n" ++
     s!"givens: {s.given.map fun l => (l.name, env l.name)}"
 
+/-- **page** (`feeds_local`): on a replica of what `feeds` deliver (`D`), each
+of them has the tuples it has on the whole graph. -/
+def pageHolds (feeds : List Specification) (s : Specification) (G : Graph) (env : Env) (D extra : List FactId) : Bool :=
+  feeds.all fun f => sameSet (f.tuples (replica s G env D extra) env) (f.tuples G env)
+
 /-- A mutant is caught on a graph when a replica of its feeds reads something
-else, a tuple of one of its feeds appears behind a bookmark, or it sends a new
-client the details of an excluded entity. -/
+else, a tuple of one of its feeds appears behind a bookmark, a page of one of
+its feeds differs on the replica, or it sends a new client the details of an
+excluded entity. -/
 def caughtOn (mu : Mutant) (s : Specification) (G : Graph) (env : Env) (B : List Fact) (extra : List FactId) : Bool :=
   !coverHolds s G env (deliveredWith mu s G env) extra ||
     (buildFeedsWith mu s).any (fun f => !antitoneHolds f G B env) ||
+    !pageHolds (buildFeedsWith mu s) s G env (deliveredWith mu s G env) extra ||
     deferViolations s G env (buildFeedsWith mu s) > 0
 
 /-- What a connectivity check gets wrong on `s`: it accepts a feed that is a
@@ -417,6 +424,9 @@ def main (args : List String) : IO UInt32 := do
       unless coverHolds c.spec c.graph c.env (delivered c.spec c.graph c.env) extra do
         t := { t with cover := t.cover + 1 }
         if t.first.isNone then t := { t with first := some (report c.spec c.graph c.env s!"cover, case {c.name}, extra {extra}") }
+      unless pageHolds (buildFeeds c.spec) c.spec c.graph c.env (delivered c.spec c.graph c.env) extra do
+        t := { t with page := t.page + 1 }
+        if t.first.isNone then t := { t with first := some (report c.spec c.graph c.env s!"page, case {c.name}, extra {extra}") }
     if deferViolations c.spec c.graph c.env (buildFeeds c.spec) > 0 then
       t := { t with defer := t.defer + 1 }
       if t.first.isNone then t := { t with first := some (report c.spec c.graph c.env s!"deferral, case {c.name}") }
@@ -471,7 +481,7 @@ def main (args : List String) : IO UInt32 := do
       unless coverHolds s G env D extra do
         t := { t with cover := t.cover + 1 }
         if t.first.isNone then t := { t with first := some (report s G env s!"cover, extra {extra}") }
-      unless feeds.all fun f => sameSet (f.tuples (replica s G env D extra) env) (f.tuples G env) do
+      unless pageHolds feeds s G env D extra do
         t := { t with page := t.page + 1 }
         if t.first.isNone then t := { t with first := some (report s G env s!"page, extra {extra}") }
       if deferViolations s G env feeds > 0 then
