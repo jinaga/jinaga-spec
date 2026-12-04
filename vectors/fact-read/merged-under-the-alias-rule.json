@@ -95,7 +95,27 @@
         "rolesRight": [],
         "rolesLeft": [],
         "labelRight": "d"}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "normalForm":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Document", "name": "u0"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"}]},
+     {"unknown": {"type": "Document", "name": "u1"},
+      "conditions":
+      [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "u0"},
+       {"type": "path",
+        "rolesRight": [],
+        "rolesLeft":
+        [{"predecessorType": "Archive", "name": "archive"},
+         {"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"}]}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "connectable": true}],
  "name": "merged-under-the-alias-rule",
  "description":
  "The rule shares a group's documents in one of its archives, written with `e = d` after a path (`archivedDocuments`). Alice's proof merges `e` into `d` by hand: `(g: Group) { d: Document [d->group: Group = g, d->archive: Archive->group: Group = g] } => d`. The canonical forms are equal, so she reads group 4's document in its archive; Mallory is refused. jinaga.js keeps a separate fact for `e`, and refuses Alice."}

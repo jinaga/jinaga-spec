@@ -37,16 +37,6 @@ What T5 does not cover:
 -/
 namespace JinagaSpec
 
-mutual
-  def Projection.erase : Projection → Projection
-    | .fact _ => .composite []
-    | .composite cs => .composite (Component.eraseList cs)
-  def Component.eraseList : List Component → List Component
-    | [] => []
-    | .specification n ms p :: cs => .specification n ms p.erase :: Component.eraseList cs
-    | .fact .. :: cs | .field .. :: cs | .hash .. :: cs => Component.eraseList cs
-end
-
 theorem children_eraseList : ∀ cs : List Component,
     (Projection.composite (Component.eraseList cs)).children =
       (Projection.composite cs).children.map fun c => (c.1, c.2.erase)
@@ -111,10 +101,6 @@ theorem Projection.projectionFeeds_erase : ∀ (p : Projection) (P : List Match)
     exact congrArg (levelFeeds · P c.1) (funext (Projection.projectionFeeds_erase c.2))
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children hc
-
-/-- The specification with its fact, field and hash projections dropped, at
-every depth; its child specifications kept. -/
-def Specification.erase (s : Specification) : Specification := { s with projection := s.projection.erase }
 
 theorem Specification.descendants_erase (s : Specification) :
     s.erase.descendants.map (fun d => (d.given, d.matchList)) = s.descendants.map fun d => (d.given, d.matchList) := by
@@ -220,6 +206,23 @@ theorem decisions_key {R R' : Rule} (hu : R.user = R'.user) (hgv : R.share.given
 dropped. Its user query is kept: it projects the user. -/
 def Rule.erase (R : Rule) : Rule := { R with share := R.share.erase }
 
+mutual
+  theorem Projection.erase_erase : ∀ p : Projection, p.erase.erase = p.erase
+    | .fact _ => rfl
+    | .composite cs => by simp only [Projection.erase, Component.eraseList_erase cs]
+  theorem Component.eraseList_erase : ∀ cs : List Component, Component.eraseList (Component.eraseList cs) = Component.eraseList cs
+    | [] => rfl
+    | .specification n ms p :: cs => by
+      simp only [Component.eraseList, Projection.erase_erase p, Component.eraseList_erase cs]
+    | .fact .. :: cs | .field .. :: cs | .hash .. :: cs => by simp only [Component.eraseList, Component.eraseList_erase cs]
+end
+
+/-- A rule's feeds are its erasure's: its writings drop the fact, field and
+hash projections already. -/
+theorem Rule.feeds_erase (R : Rule) : R.erase.feeds = R.feeds := by
+  simp only [Rule.feeds, Rule.writingFeeds, Rule.connectedWritings, Specification.writings, Specification.normalize, Rule.erase,
+    Specification.erase, Projection.erase_erase]
+
 /-- `decisions_key` for a proof and its erasure. -/
 theorem decisions_proof_erase (R : Rule) (p : Proof) (g : Graph) (u : User) (key : FactId) :
     R.returns g u key { p with spec := p.spec.erase } = R.returns g u key p ∧
@@ -269,8 +272,7 @@ theorem distributes_erase {P : Policy} (u : User) (p : Proof) (g : Graph) :
   · have hf : ({ p with spec := p.spec.erase } : Proof).feeds = p.feeds := by
       simp only [Proof.feeds, p.spec.feeds_erase]; rfl
     simp only [Policy.distributes, hf]
-  · simp only [Policy.distributes, List.any_map, Function.comp_def, Rule.covers, Rule.assignments, Rule.erase,
-      Specification.feeds_erase]
+  · simp only [Policy.distributes, List.any_map, Function.comp_def, Rule.covers, Rule.assignments, Rule.feeds_erase]
     rfl
 
 /-- **T5, the feed endpoint.** A feed request whose specification differs

@@ -20,7 +20,9 @@ membership removed, then restored. A document saved while the reader is
 refused wakes the stream, which answers 403 again. A batch no inverse of the
 feed or of a corresponding rule's user query reaches wakes nothing, nor does
 another reader's membership; a feed whose givens arrive in a batch wakes; and
-a feed that is not well formed wakes on every batch.
+a feed that is not well formed wakes on every batch. A rule wakes a stream
+through the feeds of an order other than the one it is written in
+(jinaga-spec#104).
 -/
 namespace JinagaSpec
 
@@ -69,6 +71,16 @@ def documentsDeclaredTwice : Specification :=
   let d := unknown "d" "Document" [path [role "group" "Group"] "g"]
   spec [("g", "Group")] [d, d] (fact "d")
 
+/-- The feed of `commentsAndTags` written comments first that stops at the
+hidden comments: a group's documents' hidden comments, with no tag. Only the
+comments-first writing has it (jinaga-spec#104). -/
+def hiddenComments : Specification :=
+  ((commentsAndTags false).feeds.find? fun f =>
+    f.matchList.any (·.unknown.name == "h") && !f.matchList.any (·.unknown.name == "t")).getD (commentsAndTags false)
+
+/-- The comment on the plan, hidden. -/
+def planCommentHidden : Fact := { id := 60, type := "Hidden", predecessors := [("comment", 21)] }
+
 def make (name description : String) (steps : List StreamStep) (catches : List String := [])
     (feed : Specification := groupDocuments) : StreamCase :=
   { name, description, feed, steps := .save initialFacts :: save plan :: steps, catches }
@@ -105,7 +117,14 @@ def streamCases : List StreamCase := [
     "Alice subscribes to a feed that declares `d` twice. It is not well formed, so no theorem covers its inverses, and every batch the store accepts wakes the stream, a tombstone of the plan included. No rule's feed corresponds to it, so each answer is 403."
     [.subscribe alice [1], save planTombstone]
     ["hypothesis: trust the inverses of a feed that is not well formed"]
-    (feed := documentsDeclaredTwice)
+    (feed := documentsDeclaredTwice),
+  { make "membership-arrives-other-writing"
+    "One rule shares, with a group's members, a group's documents' comments not hidden beside their tags not removed, written tags first. Both orders connect every feed, and their feeds differ: comments first, the feed that stops at the hidden comments holds no tag, and only that order has it. A rule's feeds are those of every order that connects them (`Rule.feeds`, jinaga-spec#104). The plan's comment is saved and hidden, and Eve subscribes to group A's hidden comments, the comments-first feed: no rule names her, so she is refused. Her membership of group A is saved: the rule's user query, under the assignment the comments-first feed fixes, now names her, so the batch wakes the stream and it serves the hidden comment. A stream that wakes on the user queries of the rule's feeds in the order it is written finds none, and never asks again; a port that builds the rule's feeds in that order refuses her throughout."
+    [.save [planComment, planCommentHidden], .subscribe eve [1], save eveInA]
+    ["stream_current: wake on the user queries of a rule's feeds in the order it is written"]
+    (feed := hiddenComments)
+    with rules := [{ share := commentsAndTags true, user := some groupMembers }]
+         source := "jinaga-spec#102, jinaga-spec#104" }
 ]
 
 end JinagaSpec

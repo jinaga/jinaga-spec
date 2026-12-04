@@ -18,13 +18,27 @@
 // tick's and save's answers to held reads must equal `answers` (none, if
 // absent), and the objects stored at the end must equal `expected.objects`.
 // The cached store also holds (RR-6); the uncached one skips the cases with
-// `hold` or `tick` steps.
+// `hold` or `tick` steps. A vector with `factReads` is also read with the fact
+// reader (./fact-read.ts) on the store its steps end with, under its rules and
+// under the same rules written another way (`rewritten`): each read's answer
+// must equal `expected`, and each reader's Relevant(u, G) (`relevant` of the
+// store) must equal `relevant`, under both (jinaga-spec#104). Each rule's
+// `connectable` must equal the port's `isConnectable` (`Rule.isConnectable`):
+// whether some writing of it connects every feed and reads as it does, which
+// `admits_local` (T6) asks of every rule; and `normalForm` the port's
+// `normalize` of its share specification (`Specification.normalize`), unknowns
+// named canonically.
 import { deepStrictEqual } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Fact, FactId, Policy, Proof } from "./content-store.ts";
-import { isClosed, isFresh } from "./content-store.ts";
+import { isClosed, isConnectable, isFresh } from "./content-store.ts";
+import { FactReader } from "./fact-read.ts";
+import { normalize } from "./writings.ts";
+
+/** A value as JSON writes it: no undefined fields. */
+const asJson = (value: unknown) => JSON.parse(JSON.stringify(value));
 
 const here = dirname(fileURLToPath(import.meta.url));
 const vectorsDir = join(resolve(process.env.VECTORS ?? join(here, "../../vectors")), "content");
@@ -56,6 +70,10 @@ function run(Store: any, label: string): number {
         // A store that does not hold (`hold`, RR-6) skips the cases with holds.
         if (holds(v) && typeof store.hold !== "function") { skipped++; continue; }
         const problems: string[] = [];
+        v.policy.rules.forEach((r: any, i: number) => {
+            if (isConnectable(r) !== r.connectable) problems.push(`rule ${i}: isConnectable is ${!r.connectable}`);
+            try { deepStrictEqual(asJson(normalize(r.share)), r.normalForm); } catch { problems.push(`rule ${i}: another normal form`); }
+        });
         const expectAnswers = (i: number, actual: any, expected: any) => {
             try { deepStrictEqual(actual ?? [], expected ?? []); }
             catch { problems.push(`step ${i}: answers ${JSON.stringify(actual)}, expected ${JSON.stringify(expected ?? [])}`); }
@@ -83,6 +101,19 @@ function run(Store: any, label: string): number {
             try { deepStrictEqual(actual, step.expected); }
             catch { problems.push(`step ${i}: ${JSON.stringify(actual)}, expected ${JSON.stringify(step.expected)}`); }
         });
+        for (const rules of v.factReads ? [v.policy.rules, v.rewritten] : []) {
+            const reader = new FactReader(policyOf({ ...v, policy: { ...v.policy, rules } }));
+            for (const step of v.steps) if (step.save) reader.save(step.save);
+            for (const { read, expected } of v.factReads) {
+                const actual = reader.readFacts(read.user, { specification: v.specification, givens: read.givens });
+                try { deepStrictEqual(actual, expected); }
+                catch { problems.push(`fact read ${JSON.stringify(read)}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`); }
+            }
+            for (const { user, facts } of v.relevant) {
+                try { deepStrictEqual(reader.relevant(user), facts); }
+                catch { problems.push(`relevant to ${user}: ${JSON.stringify(reader.relevant(user))}, expected ${JSON.stringify(facts)}`); }
+            }
+        }
         const objects = [...store.objects].map(([key, bytes]) => ({ key, bytes }));
         try { deepStrictEqual(objects, v.expected.objects); }
         catch { problems.push(`objects ${JSON.stringify(objects)}, expected ${JSON.stringify(v.expected.objects)}`); }

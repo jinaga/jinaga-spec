@@ -84,7 +84,29 @@
              "labelRight": "u"}]}],
          "exists": false}]}],
      "given":
-     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]}},
+     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u_1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "owner"}],
+         "labelRight": "u"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Ban", "name": "u_0"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft":
+             [{"predecessorType": "Jinaga.User", "name": "issuer"}],
+             "labelRight": "u"}]}],
+         "exists": false}]}],
+     "given":
+     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+    "connectable": true},
    {"userText": "(u: Jinaga.User) {\n} => u\n",
     "user":
     {"projection": {"type": "fact", "label": "u"},
@@ -109,7 +131,25 @@
          "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
          "labelRight": "u"}]}],
      "given":
-     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]}}],
+     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u_0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "owner"}],
+         "labelRight": "u"}]},
+      {"unknown": {"type": "Ban", "name": "u_1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+         "labelRight": "u"}]}],
+     "given":
+     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+    "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

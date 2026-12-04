@@ -17,8 +17,10 @@ import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { Fact, FeedResponse, Policy } from "./content-store.ts";
-import { bindGivens } from "./content-proof.ts";
+import { userProof } from "./content-store.ts";
+import type { Fact, FeedResponse, Policy, Proof, Rule } from "./content-store.ts";
+import { bindGivens, specificationFeeds } from "./content-proof.ts";
+import { assignment, correspondences } from "./canonical.ts";
 import type { Env, Graph } from "./content-proof.ts";
 import { evaluate, pinEnv, read } from "./content-cache.ts";
 import type { Row } from "./content-cache.ts";
@@ -70,16 +72,22 @@ function candidatesWith(inverses: (s: Specification) => Specification[], s: Spec
         : reordered.flatMap(i => evaluate(i, now, pinEnv(s, env, f))));
 }
 
+/** `feedUserProofs` from the feeds of each rule in the order it is written, as before jinaga-spec#104. */
+const writtenOrderUserProofs = (rules: Rule[], feed: Proof): Proof[] =>
+    rules.flatMap(r => specificationFeeds(r.share).flatMap(f => correspondences(feed.specification, f)
+        .map(gamma => assignment(gamma, bindGivens(feed.specification, feed.givens))))
+        .flatMap(a => { const q = userProof(r, a); return q ? [q] : []; }));
+
 /** `wakesFeed` (./feed-stream.ts), with one rule changed. */
 const wakesWith = (o: { users?: boolean; inverses?: (s: Specification) => Specification[]; anyReader?: boolean;
-    fallback?: boolean; every?: boolean }) => class extends Reference {
+    fallback?: boolean; every?: boolean; userProofs?: (rules: Rule[], feed: Proof) => Proof[] }) => class extends Reference {
     protected wakes(batch: Fact[], x: Subscription): boolean {
         const s = tupleSpec(x.feed.specification);
         const env = bindGivens(x.feed.specification, x.feed.givens);
         return o.every === true || (o.fallback !== false && !isWellFormed(s)) ||
             batch.some(b => s.given.some(l => env.get(l.label.name) === b.id)) ||
             candidatesWith(buildInverses, s, env, this.store, batch).length > 0 ||
-            (o.users !== false && feedUserProofs(this.policy.rules, x.feed).some(q =>
+            (o.users !== false && (o.userProofs ?? feedUserProofs)(this.policy.rules, x.feed).some(q =>
                 descendants(q.specification).some(d =>
                     candidatesWith(o.inverses ?? buildInverses, d, bindGivens(d, q.givens), this.store, batch)
                         .some(row => o.anyReader === true || row.includes(x.user)))));
@@ -94,7 +102,8 @@ const mutants: [string, any][] = [
     }],
     ["wake on every batch", wakesWith({ every: true })],
     ["wake on a user query's candidates for any reader", wakesWith({ anyReader: true })],
-    ["trust the inverses of a feed that is not well formed", wakesWith({ fallback: false })]
+    ["trust the inverses of a feed that is not well formed", wakesWith({ fallback: false })],
+    ["wake on the user queries of a rule's feeds in the order it is written", wakesWith({ userProofs: writtenOrderUserProofs })]
 ];
 
 const problems = failures(FeedStreams);

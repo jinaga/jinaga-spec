@@ -52,7 +52,9 @@ def Specification.tupleSpec (s : Specification) : Specification :=
   { s with projection := .composite (s.matchList.map fun m => .fact m.unknown.name m.unknown.name) }
 
 /-- The user queries the feed endpoint runs for the feed `f`: each rule's,
-under each assignment by which it may cover `f` (`Rule.assignments`). -/
+under each assignment by which it may cover `f`: `Rule.assignments`, the
+list `Rule.covers` iterates, over the feeds of every writing of the rule
+that connects them (`Rule.feeds`), not only the order it is written in. -/
 def Policy.feedUserProofs (P : Policy) (f : Proof) : List Proof :=
   P.rules.flatMap fun R => (R.assignments f).filterMap R.userProof
 

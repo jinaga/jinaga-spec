@@ -74,7 +74,7 @@ export const paths = (m: Match): Match => ({ unknown: m.unknown, conditions: m.c
 const level = (matches: Match[]): Match[] => flatten(matches).map(paths);
 
 /** The negative conditions of a level, with its positive conditions joined. */
-const negativesOf = (matches: Match[]): Match[][] => flatten(matches).flatMap(negatives);
+export const negativesOf = (matches: Match[]): Match[][] => flatten(matches).flatMap(negatives);
 
 /**
  * Add a condition to the last match of the feed. Every label a filter names is

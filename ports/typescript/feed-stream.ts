@@ -40,7 +40,11 @@ export const tupleSpec = (s: Specification): Specification => ({
     projection: { type: "composite", components: s.matches.map(m => ({ type: "fact", name: m.unknown.name, label: m.unknown.name } as any)) }
 });
 
-/** The user queries the feed endpoint runs for the feed: each rule's, under each assignment by which it may cover it (`Policy.feedUserProofs`). */
+/**
+ * The user queries the feed endpoint runs for the feed: each rule's, under each assignment by which it may
+ * cover it (`Policy.feedUserProofs`): `assignments`, the list `covers` iterates, over the feeds of every
+ * writing of the rule that connects them (`ruleFeeds`, jinaga-spec#104).
+ */
 export const feedUserProofs = (rules: Rule[], feed: Proof): Proof[] =>
     rules.flatMap(r => assignments(r, feed).flatMap(a => { const q = userProof(r, a); return q ? [q] : []; }));
 

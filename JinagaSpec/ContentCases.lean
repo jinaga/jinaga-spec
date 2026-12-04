@@ -416,6 +416,35 @@ def commentsByAuthor (authorFirst : Bool) : Specification :=
     ((if authorFirst then [author, document] else [document, author]) ++
       [unknown "c" "Comment" [path [role "doc" "Document"] "d", path [role "author" "Author"] "a"]]) (fact "c")
 
+/-- `(g: Group) { d: Document [ d->group: Group = g ]
+c: Comment [ c->doc: Document = d, !E { h: Hidden [ h->comment: Comment = c ] } ]
+t: Tag [ t->doc: Document = d, !E { x: Removed [ x->tag: Tag = t ] } ] } => { comment = c tag = t }`:
+a group's documents' comments not hidden beside their tags not removed; with
+`tagsFirst`, the tag's match before the comment's. Both orders connect every
+feed, and their feeds differ: comments first, the feed that stops at the
+hidden comments holds no tag; tags first, the one that stops at the removed
+tags holds no comment (jinaga-spec#104). -/
+def commentsAndTags (tagsFirst : Bool) : Specification :=
+  let document := unknown "d" "Document" [path [role "group" "Group"] "g"]
+  let comment := unknown "c" "Comment" [path [role "doc" "Document"] "d",
+    notExists [unknown "h" "Hidden" [path [role "comment" "Comment"] "c"]]]
+  let tag := unknown "t" "Tag" [path [role "doc" "Document"] "d",
+    notExists [unknown "x" "Removed" [path [role "tag" "Tag"] "t"]]]
+  spec [("g", "Group")] (document :: if tagsFirst then [tag, comment] else [comment, tag])
+    (.composite [.fact "comment" "c", .fact "tag" "t"])
+
+/-- `(g: Group, u: Jinaga.User) { d: Document [ d->group: Group = g ]
+a: Author [ a->user: Jinaga.User = u, !E { x: Ban [ x->author: Author = a ] } ] } => d`:
+a group's documents beside a user's authors not banned. Nothing joins a
+document to an author, so in either order the feed of both is a product: no
+writing connects every feed, and the rule has no feeds
+(`Rule.isConnectable`, jinaga-spec#104). -/
+def documentsBesideAuthors : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "d" "Document" [path [role "group" "Group"] "g"],
+     unknown "a" "Author" [path [role "user" "Jinaga.User"] "u",
+       notExists [unknown "x" "Ban" [path [role "author" "Author"] "a"]]]] (fact "d")
+
 /-- `(g: Group) { d: Document [ d->group: Group = g ] } => { group = g }`: a
 group's documents, projecting only the group. -/
 def documentsProjectingGroup : Specification :=
@@ -435,6 +464,11 @@ structure ContentCase where
   steps : List ContentStep
   /-- Labels of the mutants (`ContentMutants.lean`) this case must catch. -/
   catches : List String
+  /-- The rules written another way: the same answers, the same Relevant(u, G)
+  (`Policy.distributes_rewrite`, `Policy.relevant_rewrite`). -/
+  rewritten : List Rule := []
+  /-- Fact reads (`Replicator.readFacts`) of `spec`, on the store the steps end with. -/
+  factReads : List (User × List FactId) := []
 
 def ContentCase.policy (c : ContentCase) : Policy where
   hash b := "#" ++ b
@@ -692,6 +726,11 @@ def contentCases : List ContentCase := [
     (planStored ++ [.read alice 10 [1]])
     ["admits_iff: run a rule's user query without checking it is bound"]
     documentsInGroup [{ share := documentsInGroup, user := some (besideAGroup groupMembers) }],
+  make "rule-without-connected-order"
+    "The rule shares, with the group's members, a group's documents beside a user's authors not banned. Nothing joins a document to an author, so in either order the feed of both is a product: the rule has no writing that connects every feed (`connectable` false, `Rule.isConnectable`), and no feeds (jinaga-spec#104). The content read still matches rules by their canonical forms, and Alice's proof, a group's documents, has another: 403. A policy with this rule is outside `admits_local`'s hypothesis."
+    "T6, jinaga-spec#104"
+    (planStored ++ [.read alice 10 [1]])
+    [] documentsInGroup [{ share := documentsBesideAuthors, user := some groupMembers }],
   make "rule-declares-reserved-label"
     "The rule shares a group's documents with its members, and names the document `__f`, the label the replicator pins the content fact to. Labels aside it is the proof's specification, so the canonical forms are equal and the proof is bound, but the rule's key specification is not well formed, and is not run: 403 for Alice, a member."
     "RR-4, jinaga-spec#94"
@@ -699,12 +738,13 @@ def contentCases : List ContentCase := [
     ["admits_iff: run a rule's key specification without checking it is well formed"]
     documentsInGroup [{ share := declaresPinLabel, user := some groupMembers }],
   { make "rule-feed-not-joined"
-    "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match. In that order the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's specification, as feeds, is not connected. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. The content read evaluates the rule's specification and never serves it as feeds, and the order of its matches is not part of its meaning, so the rule returns her reply to the plan, as it does written author first: 200."
+    "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match. In that order the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's specification, as feeds, is not connected. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. The content read evaluates the rule's specification and never serves it as feeds, and the order of its matches is not part of its meaning, so the rule returns her reply to the plan, as it does written author first: 200. Her fact read of the same proof is served too: the rule's feeds are those of every order that connects them (`Rule.feeds`, jinaga-spec#104), here the author first's. Relevant(u, G) is the same for the rule written either way (`rewritten`, `relevant`)."
     "RR-4, jinaga-spec#94"
     (planStored ++ [saveAll [aliceAuthor, reply], write alice 27 "reply", .read alice 27 [1, alice]])
     ["returns_indistinguishable: refuse a rule's key specification whose feeds, in the order written, are not joined"]
     (commentsByAuthor true) [{ share := commentsByAuthor false, user := none }]
-    with content := content ++ [(27, "#reply", 100)], writers := writers ++ [(alice, 27)] },
+    with content := content ++ [(27, "#reply", 100)], writers := writers ++ [(alice, 27)]
+         rewritten := [{ share := commentsByAuthor true, user := none }], factReads := [(alice, [1, alice])] },
   make "content-fact-as-given"
     "`(d: Document) { } => d` with `d` bound to the plan names the plan, and a rule with the same share specification names the members of the plan's group. Its solutions bind no unknown, so they return nothing: 403 for Alice, a member, and for Eve. A rule that means to share a given's content matches it (`alias-shares-a-given`)."
     "RR-4, T4, jinaga-spec#88"

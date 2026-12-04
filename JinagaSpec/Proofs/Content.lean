@@ -312,11 +312,26 @@ theorem Rule.names_iff {R : Rule} : R.names g u a = true ↔
 theorem Rule.names_sound {R : Rule} (h : R.names g u a = true) : R.Names g u a :=
   (Rule.names_iff.1 h).imp_right fun ⟨q, hq, _, hy⟩ => ⟨q, hq, hy⟩
 
-/-- What a rule that covers a feed says: some feed of its share specification
+theorem mem_of_mem_firstOfNormalForms :
+    ∀ {seen fs : List Specification} {f : Specification}, f ∈ firstOfNormalForms seen fs → f ∈ fs
+  | _, [], _, h => by simp [firstOfNormalForms] at h
+  | _, _ :: _, _, h => by
+    simp only [firstOfNormalForms] at h
+    split at h
+    · exact List.mem_cons_of_mem _ (mem_of_mem_firstOfNormalForms h)
+    · rcases List.mem_cons.1 h with rfl | h
+      · exact List.mem_cons_self ..
+      · exact List.mem_cons_of_mem _ (mem_of_mem_firstOfNormalForms h)
+
+/-- A rule's feed is a feed of a writing of it that connects every feed. -/
+theorem Rule.writingFeeds_of_feeds {R : Rule} {f : Specification} (h : f ∈ R.feeds) : f ∈ R.writingFeeds :=
+  mem_of_mem_firstOfNormalForms h
+
+/-- What a rule that covers a feed says: some feed of the rule (`Rule.feeds`)
 corresponds to the feed, and under the assignment that correspondence fixes
 the rule names `u`. -/
 theorem Rule.covers_sound {R : Rule} (h : R.covers u f g = true) :
-    ∃ f' ∈ R.share.feeds, ∃ γ ∈ f.spec.correspondences f',
+    ∃ f' ∈ R.feeds, ∃ γ ∈ f.spec.correspondences f',
       R.Names g u (assignment γ (f.spec.bindGivens f.givens)) := by
   simp only [Rule.covers, Rule.assignments, List.any_eq_true, List.mem_flatMap, List.mem_map] at h
   obtain ⟨_, ⟨f', hf', γ, hγ, rfl⟩, hc⟩ := h
@@ -338,12 +353,12 @@ theorem distributes_shares {P : Policy} (h : P.distributes u p g = true) : P.sha
 
 /-- What SEC-1 says of the rules, for a reader `u` of `p` on `g`: the proof's
 specification has a feed; and every feed of it corresponds to a feed of some
-rule's share specification, and under the assignment that correspondence
-fixes the rule names `u`. The fact read (`Policy.FactReadAuthorized`,
+rule (`Rule.feeds`), and under the assignment that correspondence fixes the
+rule names `u`. The fact read (`Policy.FactReadAuthorized`,
 `Proofs/FactRead.lean`) asks it. -/
 def Policy.Consistent (P : Policy) (g : Graph) (u : User) (p : Proof) : Prop :=
   p.spec.feeds ≠ [] ∧
-    ∀ f ∈ p.spec.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.share.feeds, ∃ γ ∈ f.correspondences f',
+    ∀ f ∈ p.spec.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.feeds, ∃ γ ∈ f.correspondences f',
       R.Names g u (assignment γ (f.bindGivens (p.feedGivens f)))
 
 /-- What `Policy.distributes` says: `Policy.Consistent`. -/
@@ -531,16 +546,15 @@ theorem mem_bijections_typed : ∀ {xs ys : List Label} {lam : List (Name × Nam
     · obtain ⟨x', hx', y', hy', rfl, ht'⟩ := mem_bijections_typed hlam' q hq
       exact ⟨x', List.mem_cons_of_mem _ hx', y', List.mem_of_mem_erase hy', rfl, ht'⟩
 
-/-- A descendant indistinguishable from one that binds the key binds it too,
-if it passes `Specification.isKeyRunnable`: it uses only givens the first uses,
-and its solutions bind the facts the first's bind to its unknowns
-(`correspondences_sound`, through the identity correspondence the first has
-to itself and so to it). -/
-theorem Specification.Binds.of_indistinguishable {d d' : Specification} (hc : d.canonical = true)
-    (hI : d.Indistinguishable d') (hw : d'.isKeyRunnable = true) (h : d.Binds g a key) :
-    d'.Binds g a key := by
+/-- A descendant to which one that binds the key corresponds under the
+identity of its givens binds it too, if it passes
+`Specification.isKeyRunnable`: it uses only givens the first uses, and its
+solutions bind the facts the first's bind to its unknowns
+(`correspondences_sound`). -/
+theorem Specification.Binds.of_refl {d d' : Specification} (hc : d.canonical = true)
+    (hι : d.usedGiven.map (fun l => (l.name, l.name)) ∈ d.correspondences d') (hw : d'.isKeyRunnable = true)
+    (h : d.Binds g a key) : d'.Binds g a key := by
   obtain ⟨-, hheld, σ, hσ, m, hm, hk⟩ := h
-  have hι := hI d ▸ correspondences_refl hc
   have hc' := (canonical_of_correspondences hι).2
   have hb : d.usedGiven.map (fun l => (l.name, l.name)) ∈ bijections d.usedGiven d'.usedGiven := by
     simp only [Specification.correspondences, hc, hc', Bool.and_self, ite_true] at hι
@@ -564,6 +578,14 @@ theorem Specification.Binds.of_indistinguishable {d d' : Specification} (hc : d.
   obtain ⟨m', hm', rfl⟩ := List.mem_map.1 hyn
   exact ⟨hw, fun l hl => hheld l (hsub l hl), σ'', hσ'', m', hm',
     (hag' _ (List.mem_append_right _ (List.mem_map_of_mem hm'))).symm.trans (hy.symm.trans hk)⟩
+
+/-- A descendant indistinguishable from one that binds the key binds it too,
+if it passes `Specification.isKeyRunnable`: the first corresponds to itself
+under the identity of its givens, and so to it. -/
+theorem Specification.Binds.of_indistinguishable {d d' : Specification} (hc : d.canonical = true)
+    (hI : d.Indistinguishable d') (hw : d'.isKeyRunnable = true) (h : d.Binds g a key) :
+    d'.Binds g a key :=
+  h.of_refl hc (hI d ▸ correspondences_refl hc) hw
 
 /-- **A rule is read as its canonical form** (jinaga-spec#94). A rule `R'`
 with the same givens and user query as `R`, each of whose descendants that

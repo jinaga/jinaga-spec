@@ -106,7 +106,18 @@
          "rolesRight": [],
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "g"}]}],
-     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "connectable": true},
    {"userText":
     "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
     "user":
@@ -164,7 +175,27 @@
              "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
              "labelRight": "d"}]}],
          "exists": false}]}],
-     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "u0"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "u1"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "connectable": true},
    {"userText":
     "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
     "user":
@@ -223,7 +254,24 @@
          "rolesRight": [],
          "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
          "labelRight": "d"}]}],
-     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Comment", "name": "u1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+         "labelRight": "u0"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "connectable": true},
    {"userText":
     "(d: Document) {\n    m: Member [\n        m->group: Group = d->group: Group\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
     "user":
@@ -272,8 +320,18 @@
          "rolesRight": [{"predecessorType": "Group", "name": "group"}],
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "d"}]}],
-     "given":
-     [{"label": {"type": "Document", "name": "d"}, "conditions": []}]}},
+     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Member", "name": "u0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Group", "name": "group"}],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "d"}]}],
+     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+    "connectable": true},
    {"userText":
     "(m: Member) {\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
     "user":
@@ -297,7 +355,18 @@
          "rolesRight": [{"predecessorType": "Group", "name": "group"}],
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "m"}]}],
-     "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]}},
+     "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]},
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Group", "name": "group"}],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "m"}]}],
+     "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]},
+    "connectable": true},
    {"userText": "(u: Jinaga.User) {\n} => u\n",
     "user":
     {"projection": {"type": "fact", "label": "u"},
@@ -334,7 +403,37 @@
              "exists": false}]}],
          "exists": false}]}],
      "given":
-     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]}}],
+     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u_2"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "owner"}],
+         "labelRight": "u"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Ban", "name": "u_1"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+             "labelRight": "u"},
+            {"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Unban", "name": "u_0"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft": [{"predecessorType": "Ban", "name": "ban"}],
+                 "labelRight": "u_1"}]}],
+             "exists": false}]}],
+         "exists": false}]}],
+     "given":
+     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+    "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

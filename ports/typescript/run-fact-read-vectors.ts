@@ -21,6 +21,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Policy, Proof, Rule } from "./content-store.ts";
+import { connectedWritings, isConnectable, isFeedable, ruleFeeds } from "./content-store.ts";
 import { bindGivens, feeds, specificationFeeds } from "./content-proof.ts";
 import { FactReader as Reference, reaches } from "./fact-read.ts";
 import type { Result } from "./fact-read.ts";
@@ -28,6 +29,10 @@ import { assignment, bijections, correspondences, equivalent, isInput, usedGiven
 import type { Pairs } from "./canonical.ts";
 import { descendants, projectedLabels } from "./well-formed.ts";
 import type { Match, Projection, Specification } from "./well-formed.ts";
+import { normalize } from "./writings.ts";
+
+/** A value as JSON writes it: no undefined fields. */
+const asJson = (value: unknown) => JSON.parse(JSON.stringify(value));
 
 const here = dirname(fileURLToPath(import.meta.url));
 const vectorsDir = join(resolve(process.env.VECTORS ?? join(here, "../../vectors")), "fact-read");
@@ -53,6 +58,10 @@ const vectors = readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort()
 function failures(Reader: any): string[] {
     const out: string[] = [];
     for (const v of vectors) {
+        v.rules.forEach((r: any, i: number) => {
+            if (isConnectable(r) !== r.connectable) out.push(`${v.name} rule ${i}: isConnectable is ${!r.connectable}`);
+            if (!isDeepStrictEqual(asJson(normalize(r.share)), r.normalForm)) out.push(`${v.name} rule ${i}: another normal form`);
+        });
         const reader = new Reader(policyOf(v));
         v.steps.forEach((step: any, i: number) => {
             if (step.save) { reader.save(step.save); return; }
@@ -87,10 +96,11 @@ const outputsWith = (o: { labels?: (p: Projection) => string[]; top?: boolean; w
 const withOutputs = (check: (s: Specification) => boolean) =>
     class extends Reference { protected projectsOutputs(s: Specification) { return check(s); } };
 
-/** `covers` (`Rule.covers`), with the correspondences of a feed to a rule feed changed. */
-const coversWith = (corr: (s: Specification, t: Specification) => Pairs[]) => class extends Reference {
+/** `covers` (`Rule.covers`), with the correspondences of a feed to a rule feed, or the rule's feeds, changed. */
+const coversWith = (corr: (s: Specification, t: Specification) => Pairs[],
+    feedsOfRule: (rule: Rule) => Specification[] = ruleFeeds) => class extends Reference {
     covers(rule: Rule, user: number, feed: Proof) {
-        return specificationFeeds(rule.share).some(f => corr(feed.specification, f).some(gamma =>
+        return feedsOfRule(rule).some(f => corr(feed.specification, f).some(gamma =>
             this.names(rule, user, assignment(gamma, bindGivens(feed.specification, feed.givens)))));
     }
 };
@@ -107,6 +117,11 @@ const dropAliases = (ms: Match[]): Match[] => ms.map(m => m.conditions.length ==
         .map(c => c.type === "existential" ? { ...c, matches: dropAliases(c.matches) } : c)]
 });
 const withoutAliases = (s: Specification): Specification => ({ ...s, matches: dropAliases(s.matches) });
+
+/** A rule's feeds from some of its writings (jinaga-spec#104). */
+const feedsOfWritings = (ws: (rule: Rule) => Specification[]) => coversWith(correspondences,
+    rule => ws(rule).flatMap(specificationFeeds));
+const erased = (s: Specification): Specification => ({ ...s, projection: { type: "composite", components: [] } });
 
 const mutants: [string, any][] = [
     ["admit a proof with no feeds", class extends Reference {
@@ -129,7 +144,13 @@ const mutants: [string, any][] = [
     }],
     ["try every type-matching assignment of the givens", coversWith(everyAssignment)],
     ["drop a zero-role path condition on a known unknown",
-        coversWith((s, t) => correspondences(withoutAliases(s), withoutAliases(t)))]
+        coversWith((s, t) => correspondences(withoutAliases(s), withoutAliases(t)),
+            rule => ruleFeeds({ ...rule, share: withoutAliases(rule.share) }))],
+    ["build a rule's feeds in the order it is written", feedsOfWritings(rule => [rule.share])],
+    ["build a rule's feeds in the order it is written if that connects them, else in the first connected order",
+        feedsOfWritings(rule => isFeedable(erased(rule.share)) ? [erased(rule.share)] : connectedWritings(rule).slice(0, 1))],
+    ["build a rule's feeds in one connected order, the first of its normal form",
+        feedsOfWritings(rule => connectedWritings(rule).slice(0, 1))]
 ];
 
 const problems = failures(FactReader);
