@@ -3152,7 +3152,7 @@ definition before this change), "in the order it is written if that connects
 them, else in the first connected order" (a connected order chosen
 non-canonically), and "in one connected order, the first of its normal
 form". The `check-content` fixture holds the same rule and read; on seed 1
-each is caught on 488, 488 and 489 of 1000 histories, about the half that end with the fixture. The vectors also carry
+each is caught on 488, 488 and 491 of 1000 histories, about the half that end with the fixture. The vectors also carry
 the negative case for the check: every rule of every content and fact read
 vector has `connectable`, false for `content/rule-without-connected-order`
 (a group's documents beside a user's authors, joined in no order) and for
@@ -3185,7 +3185,7 @@ policy again, its unknowns renamed one to one and then in another order at
 every level, child specifications included (`rewriteSpecification`), checks that the normal form is unchanged, and
 that every fact read is distributed and shared alike, and Relevant(u, G) is
 the same, under both policies; `admits_local` is checked on the policy's
-connectable rules (`Rule.isConnectable`). Seed 1, 1000 histories: 11,253 rules written again, 7,729 of them with other feeds in the order written, and 80,752 fact reads compared, with no difference. `check-feeds` writes each specification with at most five
+connectable rules (`Rule.isConnectable`). Seed 1, 1000 histories: 29,110 rules written again, renamed and reordered, 29,080 of them with other feeds in the order written, and 80,752 fact reads compared, with no difference. `check-feeds` writes each specification with at most five
 matches as a rule again in another order, and checks that its rule feeds are
 unchanged, joined and of the feeds' shape, that page holds on a replica of
 what they deliver on three graphs, that every feed of every connected
