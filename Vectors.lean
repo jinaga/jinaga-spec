@@ -723,6 +723,7 @@ def answerToJson (x : Held) (r : Response) : Json :=
 def refusalName : RuleRefusal → String
   | .notWellFormed => "notWellFormed"
   | .notRooted => "notRooted"
+  | .userNotBound => "userNotBound"
   | .tooManyWritings => "tooManyWritings"
   | .notConnectable => "notConnectable"
 
@@ -778,7 +779,8 @@ def contentVector (c : ContentCase) : Json := Id.run do
     match step with
     | .event (.save B) =>
       steps := steps.push (Json.mkObj ([("save", Json.arr (B.map factToJson).toArray),
-        ("fresh", isFresh r.store B), ("closed", isClosed r.store B)] ++
+        ("fresh", isFresh r.store B), ("closed", isClosed r.store B),
+        ("idsUnique", isIdsUnique B)] ++
         if as.isEmpty then [] else [("answers", answers)]))
       r := r.step P (.save B)
     | .event (.write u k o) =>

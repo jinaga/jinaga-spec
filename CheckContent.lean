@@ -727,9 +727,9 @@ documents.
 
 Last, a bound proof of a rule's canonical form, under a rule whose own
 specifications the read must refuse to run: user 101's document 848, named
-by a comment in his group 846, under a rule whose user query is not
-connected (`besideAGroup groupOwner`); a note on 802, under no rule (the
-rule that named the note with the reserved label is one a loader refuses,
+by a comment in his group 846, and a note on 802, both under no rule (the
+rules that shared them, one with a user query that is not connected and one
+that named the note with a reserved label, are ones a loader refuses,
 jinaga-spec#101); and user 100's comment 881 on 802,
 with the author's match first, under the rule that writes the document's
 first, which is not connected in that order, and under the rule that writes
@@ -815,9 +815,8 @@ the user, which returns no comment (`comment-as-a-match`); the documents of
 two groups that hold them both, with the first one's owner; the documents
 beside a group, with everyone, so that only the given not being held refuses
 `documentsBesideGroup` with a document as its group; a user's documents
-not banned as `subject`, with the user; and three rules that return nothing,
-whatever the store holds: the documents the comments in a group name, with a
-user query that is not bound; a group's documents' comments not hidden
+not banned as `subject`, with the user; and two rules that return nothing,
+whatever the store holds: a group's documents' comments not hidden
 beside their tags not removed, comments first, with its members, whose two
 connected orders have different feeds (jinaga-spec#104); and
 `commentsByAuthor` written document first, with everyone; and last, `commentsByAuthor` written author first, with
@@ -833,7 +832,6 @@ def fixtureRules : List Rule :=
     { share := ownCommented, user := some theUser },
     { share := documentsInBoth, user := some firstOwner }, { share := documentsBesideGroup, user := none },
     { share := unbannedBy "subject", user := some theUser },
-    { share := documentsNamedInGroup, user := some (besideAGroup groupOwner) },
     { share := commentsAndTags false, user := some groupMembers },
     { share := commentsByAuthor false, user := none },
     { share := commentsByAuthor true, user := none }]
@@ -1030,8 +1028,8 @@ def main (args : List String) : IO UInt32 := do
   let mut real := 0
   let mut disagree := 0
   let mut first : Option String := none
-  -- Only the mutants that differ on a policy that loads.
-  let mutants := mutants.filter fun (l, _) => !refusedPolicyMutants.contains l
+  -- Only the mutants that differ on a policy that loads, on the histories built.
+  let mutants := mutants.filter fun (l, _) => !vectorOnlyMutants.contains l
   let mut caught : List (Nat × List String) := mutants.map fun _ => (0, [])
   let mut cacheCaught : List Nat := cacheMutants.map fun _ => 0
   let mut holdCaught : List (Nat × List String) := holdMutants.map fun _ => (0, [])
@@ -1176,6 +1174,8 @@ def main (args : List String) : IO UInt32 := do
     -- skips that check is equivalent here (`refusedPolicyMutants`).
     unless rules.all (·.share.descendants.all (·.isKeyRunnable)) do
       throw <| IO.userError "a loaded rule has a key specification that is not well formed"
+    unless rules.all (·.userBound) do
+      throw <| IO.userError "a loaded rule has a user query that is not bound"
     -- Every rule written again in another order (`reorderSpecification`):
     -- a reordering, so the same normal form (`normalize_reorders`), the
     -- rewrite theorems' hypothesis.

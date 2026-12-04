@@ -442,6 +442,16 @@ theorem mapM_isSome {α β : Type} {f : α → Option β} : ∀ {L : List α}, (
     obtain ⟨ys, hys⟩ := mapM_isSome fun z hz => h z (List.mem_cons_of_mem _ hz)
     exact ⟨y :: ys, by simp [List.mapM_cons, hy, hys]⟩
 
+/-- Givens drawn from `f`, one for each item. -/
+theorem length_of_mapM {α β : Type} {f : α → Option β} : ∀ {L : List α} {ys : List β}, L.mapM f = some ys →
+    ys.length = L.length
+  | [], _, h => by cases h; rfl
+  | x :: L, _, h => by
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at h
+    obtain ⟨_, -, ys, hys, rfl⟩ := h
+    simp [length_of_mapM hys]
+
 /-- **The converse of `keyProof_sound`.** The key proof confirms every key
 `d` binds under `a`. -/
 theorem keyProof_complete {d : Specification} (hc : d.canonical = true) {a : Env} (h : d.Binds g a key) :

@@ -365,6 +365,13 @@ The handlers do not ask it: they run on any policy, so the content read
 still checks each rule's descendant (`Specification.isKeyRunnable`) and user
 query (`Proof.bound`) as it runs them. -/
 
+/-- The rule's user query, if it has one, is bound whatever facts its givens
+are given (`Proof.bound` of every `Rule.userProof`, `Rule.userProof_bound`):
+it takes as many givens as the share specification, and every descendant is
+well formed, connected and rooted. -/
+def Rule.userBound (R : Rule) : Bool :=
+  R.user.all fun q => q.given.length == R.share.given.length && isWellFormedDeep q && isConnectedDeep q && isRootedDeep q
+
 /-- Why the loader refuses a rule. -/
 inductive RuleRefusal where
   /-- Some descendant of the share specification is not well formed
@@ -374,6 +381,13 @@ inductive RuleRefusal where
   /-- Some match, at any depth, has no path condition (`isRootedDeep`), which
   jinaga.js's parser refuses. -/
   | notRooted
+  /-- The user query is not one `Proof.bound` passes with the share
+  specification's givens: it takes another number of givens, or some
+  descendant of it is not well formed, not connected, or has a match with no
+  path condition (`Rule.userBound`). `Rule.names` counts such a query for
+  nothing, so the rule would name nobody; jinaga.js refuses it when it loads
+  the rule (`rule-user-query-without-a-path`). -/
+  | userNotBound
   /-- The share specification's bound on its writings exceeds
   `writingLimit` (`Specification.writingBound`, jinaga-spec#104's limit):
   too many to enumerate for `notConnectable` and the rule's feeds
@@ -390,6 +404,7 @@ runs them, or none. -/
 def Rule.check (R : Rule) : Option RuleRefusal :=
   if !isWellFormedDeep R.share then some .notWellFormed
   else if !isRootedDeep R.share then some .notRooted
+  else if !R.userBound then some .userNotBound
   else if R.share.writingBound > writingLimit then some .tooManyWritings
   else if !R.isConnectable then some .notConnectable
   else none
@@ -546,13 +561,22 @@ holds (`isClosed_iff`). -/
 def isClosed (g : Graph) (B : List Fact) : Bool :=
   B.all fun b => b.predecessors.all fun p => (g ++ B).any (·.id == p.2)
 
-/-- A save stores the batch `B` on `g` only if it is fresh and closed. -/
-def Graph.accepts (g : Graph) (B : List Fact) : Bool := isFresh g B && isClosed g B
+/-- No two facts of `B` share an id unless they are the same fact
+(`Graph.IdsUnique`, `isIdsUnique_iff`). A fact's id stands for its hash, so
+two different facts with one id would be a collision; nothing else keeps a
+batch from naming two. -/
+def isIdsUnique (B : List Fact) : Bool :=
+  B.all fun a => B.all fun b => a.id != b.id || (a.type == b.type && a.predecessors == b.predecessors)
+
+/-- A save stores the batch `B` on `g` only if it is fresh and closed, and no
+two of its facts share an id: so the store's ids are unique
+(`Replicator.run_idsUnique`). -/
+def Graph.accepts (g : Graph) (B : List Fact) : Bool := isFresh g B && isClosed g B && isIdsUnique B
 
 /-- What changes the replicator's state: a batch of facts saved through the
 normal path, or an upload. A read changes nothing. A batch is stored only if it
-is fresh and names no predecessor outside the store and the batch, and is
-otherwise ignored. So the store holds every predecessor of each fact it holds
+is fresh, names no predecessor outside the store and the batch, and gives no
+id to two different facts, and is otherwise ignored. So the store holds every predecessor of each fact it holds
 (`Replicator.run_closed`), and a batch from which a real replicator has
 dropped the facts it already stores is fresh (`Closed.fresh_new`). The fact
 store's own authorization is not modelled, so the theorems hold against every

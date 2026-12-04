@@ -13,6 +13,7 @@
     {"type": "Member",
      "predecessors": [{"role": "group", "id": 2}, {"role": "user", "id": 101}],
      "id": 41}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"save":
@@ -28,6 +29,7 @@
     {"type": "Comment",
      "predecessors": [{"role": "doc", "id": 18}, {"role": "group", "id": 4}],
      "id": 26}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"write": {"user": 101, "key": 25, "bytes": "c"},

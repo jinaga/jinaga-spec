@@ -234,21 +234,31 @@ export function readsAs(s: Specification, w: Specification): boolean {
 export const isConnectable = (rule: Rule): boolean => connectedWritings(rule).some(w => readsAs(rule.share, w));
 
 /** Why a loader refuses a rule (`RuleRefusal`). */
-export type RuleRefusal = "notWellFormed" | "notRooted" | "tooManyWritings" | "notConnectable";
+export type RuleRefusal = "notWellFormed" | "notRooted" | "userNotBound" | "tooManyWritings" | "notConnectable";
+
+/**
+ * The rule's user query, if any, is one `bound` passes with the share
+ * specification's givens (`Rule.userBound`): otherwise it counts for nothing,
+ * and the rule names nobody.
+ */
+export const userBound = (rule: Rule): boolean =>
+    rule.user === null || bound({ specification: rule.user, givens: rule.share.given.map(() => 0) } as Proof);
 
 /**
  * The loader's check of a rule (`Rule.check`, jinaga-spec#101): the first
  * refusal, cheapest first, so that the writings are enumerated only for a rule
  * that passes the others; or null. `Rule.check_eq_none` proves it accepts
  * exactly the rules whose share specification's descendants are well formed
- * and rooted, whose bound on its writings is within the limit, and which are
- * connectable, what T6 on the content read assumes.
+ * and rooted, whose user query is bound, whose bound on its writings is
+ * within the limit, and which are connectable; T6 on the content read assumes
+ * the last.
  */
 export function checkRule(rule: Rule): RuleRefusal | null {
     // Conditions on a given, which Lean's `Specification` cannot express, are
     // refused here as `bound` refuses them in a proof.
     if (!isWellFormed(rule.share) || hasGivenConditions(rule.share)) return "notWellFormed";
     if (!isRootedDeep(rule.share)) return "notRooted";
+    if (!userBound(rule)) return "userNotBound";
     if (writingBound(rule.share) > writingLimit) return "tooManyWritings";
     if (!isConnectable(rule)) return "notConnectable";
     return null;
@@ -314,8 +324,19 @@ export const isFresh = (store: Fact[], batch: Fact[]): boolean =>
 export const isClosed = (store: Fact[], batch: Fact[]): boolean =>
     batch.every(b => b.predecessors.every(p => [...store, ...batch].some(x => x.id === p.id)));
 
-/** A save stores the batch only if it is fresh and closed (`Graph.accepts`). */
-export const accepts = (store: Fact[], batch: Fact[]): boolean => isFresh(store, batch) && isClosed(store, batch);
+/** No two facts of the batch share an id unless they are the same fact (`isIdsUnique`). */
+export const isIdsUnique = (batch: Fact[]): boolean =>
+    batch.every(a => batch.every(b => a.id !== b.id || (a.type === b.type &&
+        a.predecessors.length === b.predecessors.length &&
+        a.predecessors.every((p, i) => p.role === b.predecessors[i].role && p.id === b.predecessors[i].id))));
+
+/**
+ * A save stores the batch only if it is fresh and closed, and gives no id to
+ * two different facts (`Graph.accepts`): so the store's ids are unique
+ * (`Replicator.run_idsUnique`), which the store-order theorems assume.
+ */
+export const accepts = (store: Fact[], batch: Fact[]): boolean =>
+    isFresh(store, batch) && isClosed(store, batch) && isIdsUnique(batch);
 
 export class ContentStore {
     readonly store: Fact[] = [];

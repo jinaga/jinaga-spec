@@ -79,6 +79,10 @@ theorem walk_congr {g g' : Graph} (hfactOf : g.factOf = g'.factOf) (start : Fact
   | nil => rfl
   | cons role roles ih => simp only [Graph.walk, Graph.step, hfactOf, ih]
 
+/-- Two lists with the same members are both empty or both not. -/
+theorem isEmpty_congr {α : Type} {l l' : List α} (h : ∀ x, x ∈ l ↔ x ∈ l') : l.isEmpty = l'.isEmpty := by
+  rw [Bool.eq_iff_iff]; simp only [List.isEmpty_iff, List.eq_nil_iff_forall_not_mem, h]
+
 mutual
   theorem evalMatches_congr {g g' : Graph} (hmem : ∀ x, x ∈ g ↔ x ∈ g')
       (hfactOf : g.factOf = g'.factOf) : ∀ (ms : List Match) (env e : Env),
@@ -101,11 +105,7 @@ mutual
     | .path c, env, u => by
       simp only [holds, PathCondition.holds, walk_congr hfactOf]
     | .existential e ms, env, u => by
-      have : (evalMatches g env ms).isEmpty = (evalMatches g' env ms).isEmpty := by
-        rw [Bool.eq_iff_iff]
-        simp only [List.isEmpty_iff, List.eq_nil_iff_forall_not_mem,
-          evalMatches_congr hmem hfactOf ms env]
-      simp only [holds, this]
+      simp only [holds, isEmpty_congr (evalMatches_congr hmem hfactOf ms env)]
 end
 
 /-- Two graphs holding the same facts, one id naming at most one of them, find

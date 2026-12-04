@@ -140,19 +140,27 @@ last checked; check the issue before acting on one.
   cheapest first, so the enumeration runs only under the limit. Each test
   is proved to decide its hypothesis (`Proofs/PolicyCheck.lean`:
   `Rule.check_eq_none`, `Policy.isValid_iff`, `Policy.check_some`), and
-  `admits_local`/`read_local` take `P.isValid = true`. Ported as
+  a loaded rule's user query is bound (`Rule.userBound`, refusal
+  `userNotBound`, so no rule silently names nobody); `admits_local` and
+  `read_local` take only "every rule connectable", which a valid policy
+  gives (`Policy.connectable_of_isValid`). Ported as
   `checkRule`/`checkPolicy`/`loadPolicy`; each refusal has a vector
   (`refusal` in `rules`). The handlers stay total: they are defined on any
   policy and the loader keeps a refused one from reaching them, as
-  jinaga.js's `validateSpecificationOrThrow` does. A proof whose match has
+  jinaga.js's `validateSpecificationOrThrow` does for rootedness (it is
+  stricter: a match's first condition must be a path condition). A proof whose match has
   no path condition is not bound (`Proof.bound`, 400), as jinaga.js's
   parser refuses it; `reads_local`, `readFacts_local` and `reads_relevant`
-  lost that hypothesis. Not validated: a rule's user query (no theorem
-  needs it). The endpoints answer alike on a permutation of the store
-  (`Proofs/StoreOrder.lean`, assuming fact ids unique). The `/load` record
-  must hold only pages tupled on the current store, a conformance
-  requirement (`ports/typescript/README.md`), kept by `Session.refresh`
-  (`refresh_tupled`). Chosen without the user; to be confirmed.
+  lost that hypothesis. Not validated: that a user query projects one fact.
+  The endpoints answer alike on a permutation of the store
+  (`Proofs/StoreOrder.lean`), on unique fact ids, which every store a
+  history builds has (`Replicator.run_idsUnique`): a save refuses a batch
+  that gives one id to two facts (`isIdsUnique`). The `/load` record must
+  hold only facts tupled for the user on the current store, a conformance
+  requirement (`ports/typescript/README.md`); `load_local_of_tupled` derives
+  T6 for `/load` from it, and `Session.refresh` gives it (`refresh_tupled`,
+  a safety fact about one refresh: no history of saves, serves and refreshes
+  is proved to keep it). Chosen without the user; to be confirmed.
 - **Canonical forms replace skeletons** (jinaga-spec#88, decided 2026-12-04;
   replaces the skeleton departures of 2026-12-03). `Canonical.lean` merges
   facts a level's equalities join (union-find), but never two outer labels
@@ -238,6 +246,14 @@ last checked; check the issue before acting on one.
     T7. A port must derive Reactive from the same matcher its admission uses.
 
 ## Open work (checked 2026-12-04)
+
+- jinaga-server's `/load` does not keep the session's duty
+  (jinaga-spec#101, 2026-12-04): `DistributedFactCache` drops a recorded
+  batch five minutes after recording it (`distributed-fact-cache.ts`), not
+  when its facts stop being tupled for the user, so `/load` answers by the
+  age of each page, not by what the user may see now (`docs/findings.md`,
+  "A policy is validated when it is loaded"). Read from source, not run; an
+  issue is drafted, not filed, waiting for the user.
 
 - jinaga-spec#104 (2026-12-04): branch `claude/charming-albattani-2soufx-104`
   makes a rule's feeds, Tupled, Relevant, `distributes` and `shares`

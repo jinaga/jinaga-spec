@@ -33,7 +33,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Fact, FactId, Policy, Proof } from "./content-store.ts";
-import { checkPolicy, checkRule, isClosed, isConnectable, isFresh } from "./content-store.ts";
+import { checkPolicy, checkRule, isClosed, isConnectable, isFresh, isIdsUnique } from "./content-store.ts";
 import { FactReader } from "./fact-read.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -82,6 +82,7 @@ function run(Store: any, label: string): number {
             if (step.save) {
                 if (isFresh(store.store, step.save) !== step.fresh) problems.push(`step ${i}: isFresh is ${!step.fresh}`);
                 if (isClosed(store.store, step.save) !== step.closed) problems.push(`step ${i}: isClosed is ${!step.closed}`);
+                if (isIdsUnique(step.save) !== step.idsUnique) problems.push(`step ${i}: isIdsUnique is ${!step.idsUnique}`);
                 const answers = store.save(step.save as Fact[]);
                 if (typeof store.hold === "function") expectAnswers(i, answers, step.answers);
                 return;

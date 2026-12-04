@@ -7,8 +7,10 @@ import JinagaSpec.Proofs.Maintain
 A replicator's store lists its facts in the order they arrived, and T6
 (`Proofs/Noninterference.lean`) is stated for stores written `H ++ B`. These
 theorems say the order plays no part: on two stores that hold the same facts,
-an id naming at most one of them (content addressing gives that), every
-endpoint gives the same answer, up to the order of what it lists:
+an id naming at most one of them (`Graph.IdsUnique`, which every store a
+history builds has: `Replicator.run_idsUnique`, since a save refuses a batch
+that gives one id to two facts), every endpoint gives the same answer, up to
+the order of what it lists:
 
 * `Replicator.read_perm`: the content read, exactly;
 * `Replicator.readFacts_perm`: the fact read, up to the order of rows
@@ -31,9 +33,6 @@ structure Graph.Same (g g' : Graph) : Prop where
 
 theorem Graph.Same.of_perm {g g' : Graph} (h : g.Perm g') (hu : g.IdsUnique) : g.Same g' :=
   ⟨fun _ => h.mem_iff, factOf_congr (fun _ => h.mem_iff) hu⟩
-
-theorem isEmpty_congr {α : Type} {l l' : List α} (h : ∀ x, x ∈ l ↔ x ∈ l') : l.isEmpty = l'.isEmpty := by
-  rw [Bool.eq_iff_iff]; simp only [List.isEmpty_iff, List.eq_nil_iff_forall_not_mem, h]
 
 variable {g g' : Graph} (hs : g.Same g')
 include hs

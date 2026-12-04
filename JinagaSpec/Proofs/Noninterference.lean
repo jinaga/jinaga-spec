@@ -47,8 +47,9 @@ Then the answer to `u` is the same on both, a refusal included:
   content read is held, read the store only through the naming. These need
   no `H`.
 * `admits_local`, `read_local`: the content decision and the content read's
-  answer, for a policy the loader accepts (`Policy.isValid`,
-  jinaga-spec#101): every rule is connectable (`Rule.Connectable`), so some
+  answer, when every rule is connectable (`Rule.Connectable`), as it is of a
+  policy the loader accepts (`Policy.connectable_of_isValid`,
+  jinaga-spec#101): some
   writing of it connects every feed and reads as it does, its canonical
   descendants bind what the writing's do, and the writing's feeds are the
   rule's (jinaga-spec#104).
@@ -66,9 +67,13 @@ Then the answer to `u` is the same on both, a refusal included:
   (`correspondences_sound`), and the rule's feeds read only what they
   deliver (`feeds_local`, `Proofs/Page.lean`).
 * `load_local`: `/load` gives `u` from `H ++ B` what it gives from `H`, when
-  every fact the session records as served is tupled for its user now: the
-  session's duty, which serving keeps (`serve_tupled`) and
-  `Session.refresh` restores after any save (`refresh_tupled`).
+  the pages recorded as served to `u` name no fact of `B`;
+  `load_local_of_tupled`, when every fact recorded as served to `u` is
+  tupled for `u` now: the session's duty, which serving keeps
+  (`serve_tupled`) and `Session.refresh` gives after any save
+  (`refresh_tupled`). These are safety facts about one step each: no history
+  that interleaves saves, serves and refreshes is proved to keep the duty,
+  and `refresh_tupled` holds of a record emptied of everything.
 
 The stores are written `H ++ B`; a replicator's store is in arrival order,
 and `Proofs/StoreOrder.lean` proves every endpoint answers alike on a
@@ -184,8 +189,9 @@ theorem binds_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) (hcon 
 rest is hidden from `u`, and on which the rules name `u` alike under the
 assignments the proof's correspondences fix, decide alike whether `u` reads
 the content of `key`: a refusal reads nothing else of the store. Each rule
-is to be connectable (`Rule.Connectable`, decided by `Rule.isConnectable`). -/
-theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hv : P.isValid = true)
+is to be connectable (`Rule.Connectable`, decided by `Rule.isConnectable`;
+the loader asks it, `Policy.connectable_of_isValid`). -/
+theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, R.Connectable)
     {p : Proof} (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ d' a, R.Assigns p d' a → R.names (H ++ B) u a = R.names (H ++ B') u a) (key : FactId) :
     P.admits (H ++ B) u key p = P.admits (H ++ B') u key p := by
@@ -198,19 +204,19 @@ theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hv : P.isVal
   have hc := (canonical_of_correspondences hγ).2
   rw [hna]
   exact and_congr_right fun hn' =>
-    (binds_local hB hR (Policy.connectable_of_isValid hv hR) hd' hc ((settled_bindGivens hg).assignment γ) (hna ▸ hn') key).trans
-      (binds_local hB' hR (Policy.connectable_of_isValid hv hR) hd' hc ((settled_bindGivens hg').assignment γ) hn' key).symm
+    (binds_local hB hR (hcon R hR) hd' hc ((settled_bindGivens hg).assignment γ) (hna ▸ hn') key).trans
+      (binds_local hB' hR (hcon R hR) hd' hc ((settled_bindGivens hg').assignment γ) hn' key).symm
 
 /-- **T6, the content read.** On two such stores the answer to `u` is the
 same. With `read_objects_returned`, it reads the objects only where the rules
 return the key to `u`. -/
-theorem read_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hv : P.isValid = true)
+theorem read_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, R.Connectable)
     {p : Proof} (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ d' a, R.Assigns p d' a → R.names (H ++ B) u a = R.names (H ++ B') u a) (key : FactId)
     (objects : List (FactId × Bytes)) :
     ({ store := H ++ B, objects } : Replicator).read P (some u) key p =
       ({ store := H ++ B', objects } : Replicator).read P (some u) key p := by
-  simp only [Replicator.read, admits_local hB hB' hv hg hg' hn key]
+  simp only [Replicator.read, admits_local hB hB' hcon hg hg' hn key]
 
 /-! ### The fact read -/
 
@@ -234,9 +240,9 @@ def ReadResponse.Same : ReadResponse → ReadResponse → Prop
 
 /-- **T6, the fact read.** Two stores that share `H`, on which the rest is
 hidden from `u`, and on which the rules name `u` alike under the assignments
-the correspondences of the proof's feeds fix, give `u` the same answer, when
-each descendant of the proof's specification gives every match a path
-condition. -/
+the correspondences of the proof's feeds fix, give `u` the same answer. A
+proof that gives some match no path condition is not bound (`Proof.bound`),
+and both answer 400. -/
 theorem readFacts_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {p : Proof}
     (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ f ∈ p.feeds, ∀ a ∈ R.assignments f, R.names (H ++ B) u a = R.names (H ++ B') u a)
@@ -330,18 +336,13 @@ theorem ancestorsOf_local (hf : Fresh H B) {ys : List FactId} (hys : ∀ y ∈ y
   · exact self_mem_ancestorsOf hy
   · exact ancestorsOf_complete (ancestor_append hxy) (self_mem_ancestorsOf hy)
 
-/-- **T6, `/load`.** When every fact the session has recorded as served is
-tupled for its user on the store now (the session's duty, kept by
-`Session.refresh`, `refresh_tupled`), `/load` gives `u` from the whole store
-what it gives from `H`. T1 (`feed_relevant`) gives the duty at the time of
-each page, and serving keeps it (`serve_tupled`); a later fact can remove a
-tuple, so after a save the session refreshes its record. -/
-theorem load_local (hB : P.Hidden u H B) {served : Served} (hc : ∀ p ∈ served, P.Tupled (H ++ B) p.1 p.2)
+/-- **T6, `/load`.** When the pages recorded as served to `u` name only
+facts `B` does not hold, `/load` gives `u` from the whole store what it gives
+from `H`. -/
+theorem load_local (hf : Fresh H B) {served : Served} (hs : ∀ p ∈ served, p.1 = u → Outside B p.2)
     (ids : List FactId) (objects objects' : List (FactId × Bytes)) :
     ({ store := H ++ B, objects } : Replicator).load served u ids =
       ({ store := H, objects := objects' } : Replicator).load served u ids := by
-  have hf := hB.fresh
-  have hs : ∀ p ∈ served, p.1 = u → Outside B p.2 := fun p hp hu => hB.tupled _ (hu ▸ hc p hp)
   have hys : ∀ y ∈ (served.filter (·.1 == u)).map (·.2), Outside B y := fun y hy => by
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hy
     exact hs p (List.mem_filter.mp hp).1 (by simpa using (List.mem_filter.mp hp).2)
@@ -357,6 +358,17 @@ theorem load_local (hB : P.Hidden u H B) {served : Served} (hc : ∀ p ∈ serve
   rw [List.filter_append, hB, List.append_nil]
   exact List.filter_congr fun x _ => by
     rw [Bool.eq_iff_iff]; simp only [Bool.and_eq_true, List.contains_iff_mem, ancestorsOf_local hf hys]
+
+/-- **T6, `/load`, under the session's duty.** When every fact recorded as
+served to `u` is tupled for `u` on the store now (kept by `serve_tupled`,
+given by `Session.refresh`, `refresh_tupled`), `/load` gives `u` from the
+whole store what it gives from `H`. T1 (`feed_relevant`) gives the duty at
+the time of each page; a later fact can remove a tuple. -/
+theorem load_local_of_tupled (hB : P.Hidden u H B) {served : Served}
+    (hc : ∀ p ∈ served, p.1 = u → P.Tupled (H ++ B) u p.2) (ids : List FactId) (objects objects' : List (FactId × Bytes)) :
+    ({ store := H ++ B, objects } : Replicator).load served u ids =
+      ({ store := H, objects := objects' } : Replicator).load served u ids :=
+  load_local hB.fresh (fun p hp hu => hB.tupled _ (hc p hp hu)) ids objects objects'
 
 /-- **Serving keeps the duty.** A session whose record names only facts
 tupled for their user now records, serving a page, only facts tupled for its

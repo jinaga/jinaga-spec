@@ -459,6 +459,8 @@ structure Mutant where
   /-- A save stores a batch only if the store and the batch hold every
   predecessor it names. -/
   checkClosed : Bool := true
+  /-- A save stores a batch only if it gives no id to two different facts. -/
+  checkIdsUnique : Bool := true
 
 /-- `k` with `m`'s correspondences. -/
 def Mutant.prepare (m : Mutant) (k : Prepared) : Prepared :=
@@ -505,7 +507,8 @@ def writeWith (m : Mutant) (P : Policy) (r : Replicator) (user : Option User) (k
 
 def stepWith (m : Mutant) (P : Policy) (r : Replicator) : Event → Replicator
   | .save B =>
-    if (!m.checkFresh || isFresh r.store B) && (!m.checkClosed || isClosed r.store B) then
+    if (!m.checkFresh || isFresh r.store B) && (!m.checkClosed || isClosed r.store B) &&
+        (!m.checkIdsUnique || isIdsUnique B) then
       { r with store := r.store ++ B }
     else r
   | .write u key o => (writeWith m P r u key o).1
@@ -556,11 +559,20 @@ def corrMutants : List (String × Corr) := [
 
 /-- The mutants that differ from the handlers only on a policy the loader
 refuses (`Policy.check`, jinaga-spec#101): every descendant of a loaded rule
-is well formed, so its key specification is (`Specification.isKeyRunnable`).
-The content vectors catch them (`rule-declares-reserved-label`); `check-content`,
-whose policies all load, does not try them. -/
+is well formed, so its key specification is (`Specification.isKeyRunnable`),
+and its user query is bound (`Rule.userBound`). The content vectors catch
+them (`rule-declares-reserved-label`, `user-query-not-bound`);
+`check-content`, whose policies all load, does not try them. -/
 def refusedPolicyMutants : List String :=
-  ["admits_iff: run a rule's key specification without checking it is well formed"]
+  ["admits_iff: run a rule's key specification without checking it is well formed",
+   "admits_iff: run a rule's user query without checking it is bound"]
+
+/-- The mutants `check-content` does not try: those of `refusedPolicyMutants`,
+and the save that does not check a batch's ids, which differs only on a
+batch giving one id to two facts, which the random histories never build (each
+fact has its own id). The content vectors catch it (`batch-ids-not-unique`). -/
+def vectorOnlyMutants : List String :=
+  refusedPolicyMutants ++ ["run_idsUnique: store a batch that gives one id to two facts"]
 
 def mutants : List (String × Mutant) :=
   admissionMutants.map (fun (label, a) => (label, { admits := a.admits })) ++
@@ -587,7 +599,8 @@ def mutants : List (String × Mutant) :=
   ("SEC-5: answer a repeat upload before checking the writer", { repeatFirst := true }),
   ("write_tooLarge: check the hash before the constraints", { hashFirst := true }),
   ("save_fresh: store a batch without checking it is fresh", { checkFresh := false }),
-  ("run_closed: store a batch that names a predecessor not stored", { checkClosed := false })
+  ("run_closed: store a batch that names a predecessor not stored", { checkClosed := false }),
+  ("run_idsUnique: store a batch that gives one id to two facts", { checkIdsUnique := false })
 ]
 
 

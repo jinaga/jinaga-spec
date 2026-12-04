@@ -276,7 +276,10 @@ caught on every specification whose sample graphs had a change.
 
 `evaluate_perm` does need one hypothesis: an id names at most one fact
 (`Graph.IdsUnique`). Two facts with the same id and different content resolve
-differently depending on which comes first. Content addressing gives this. The
+differently depending on which comes first. Content addressing gives this
+of facts whose ids are their hashes, but nothing in the model did until
+jinaga-spec#101: a save accepted a batch giving one id to two facts (see
+"A policy is validated when it is loaded"). The
 theorem is stated more generally as `evaluate_congr`, for graphs holding the
 same facts with any repetition, because a replica that receives a fact twice
 holds it twice, and #9's `converge` needs exactly that.
@@ -1844,7 +1847,7 @@ theorem holds for every policy.
 |---|---|---|
 | SEC-1, T4 | `read_returned`, `admits_returned`, `admits_iff` | a read returns an object only to an authenticated user to whom the rules return the key on the store at the time of the read (`Policy.Returned`: some descendant of some rule's share specification has a solution, every condition applied, binding one of its unknowns to the key, from givens under which the rule names the user), and only the object stored under that key (jinaga-spec#88); `admits_iff` says exactly which of those keys it returns, and `admits_returned` is the half T4 needs (jinaga-spec#94) |
 | T5 | `admits_erase`, `admits_rules_erase`, `reactive_erase`, `read_erase` | no content decision reads a fact, field or hash projection, of the proof or of a rule |
-| T6 | `read_objects_returned`, `cached_read_events`, `admits_local`, `read_local` | the content read reads the objects only at a key the rules return to the reader, and through the cache depends on no earlier read; two stores that share the facts tupled for the reader and the givens, with their ancestors, and on which the rules name the reader alike, decide alike, for a policy the loader accepts (`Policy.isValid`, jinaga-spec#92, #101) |
+| T6 | `read_objects_returned`, `cached_read_events`, `admits_local`, `read_local` | the content read reads the objects only at a key the rules return to the reader, and through the cache depends on no earlier read; two stores that share the facts tupled for the reader and the givens, with their ancestors, and on which the rules name the reader alike, decide alike, when every rule is connectable, as a policy the loader accepts has (`Policy.connectable_of_isValid`, jinaga-spec#92, #101) |
 | T7 | `content_own`, `content_equivalent` | a rule's own specification, or any of the same canonical form, reads the content of every fact a solution from givens that name the reader binds to an unknown |
 | SEC-2 | `read_integrity` | after any history, a read returns only bytes whose hash is the content fact's content hash |
 | SEC-3 | `stored_authorized` | every stored object was uploaded, those bytes, for that key, by a user the authorization rules let create the fact at the moment the upload was accepted |
@@ -2471,12 +2474,12 @@ same answer, a refusal included.
 | feed decision | `covers_congr` | the rule names `u` alike under `Rule.assignments` of the feed (no `H`) |
 | fact read decision | `distributes_congr` | the same, of each feed of the proof (no `H`) |
 | whether a content read is held | `reactive_congr` | the rules name `u` alike under each assignment `Rule.Assigns` fixes for the proof (no `H`) |
-| content decision, content read | `admits_local`, `read_local` | two stores; the naming alike under `Rule.Assigns`; the policy loads (`Policy.isValid`) |
+| content decision, content read | `admits_local`, `read_local` | two stores; the naming alike under `Rule.Assigns`; every rule connectable (a loaded policy's are, `Policy.connectable_of_isValid`) |
 | fact read | `readFacts_local` | two stores; the naming alike of each feed; the results are compared up to the order of rows |
 | fact read results | `reads_local` | one store: `Hidden`, givens outside `B`, the read is bound and admitted (T3) |
 | feed endpoint | `feed_local` | two stores; the naming alike under `Rule.assignments`; pages are compared as sets of tuples |
 | page of a covered feed | `page_local` | one store: `Hidden`, givens outside `B`, the rule covers the feed on `H ++ B` |
-| `/load` | `load_local` | one store: `Hidden`, and every fact recorded as served is tupled for its user on the store (the session's duty) |
+| `/load` | `load_local`, `load_local_of_tupled` | one store: `B` fresh, and the pages recorded as served to `u` name no fact of `B`; or `Hidden` and every fact recorded as served to `u` tupled for `u` on the store (the session's duty) |
 
 Since jinaga-spec#101 a bound proof has every match rooted (`Proof.bound`),
 so the fact read's rows need nothing of the proof beyond what RR-1 checks;
@@ -3164,7 +3167,10 @@ jinaga-spec#104 `Rule.Connectable`), of the proof (`RootedMatches` of its
 descendants, for T3 `reads_relevant`, `reads_local` and
 `readFacts_local`), of the store's order (stores written `H ++ B`), and of
 the session (`load_local`: the pages recorded as served to `u` name no
-fact of `B`). Each now has a check or a theorem.
+fact of `B`). Each now has a check or a theorem. A review of the first
+version found that the new rootedness in `Proof.bound` made a user query with
+no path condition load and silently name nobody (`userNotBound` below), and
+that nothing kept a store's ids unique (the store's order, below).
 
 **The rules: checked at load.** `Rule.check` (`Content.lean`) is the
 loader's check of a rule; it returns the first refusal, or none:
@@ -3173,6 +3179,7 @@ loader's check of a rule; it returns the first refusal, or none:
 |---|---|---|---|
 | `notWellFormed` | `isWellFormedDeep` of the share specification | each descendant `WellFormed` (`isWellFormedDeep_iff`) | `content/rule-declares-reserved-label` |
 | `notRooted` | `isRootedDeep` | each descendant `RootedMatches` (`isRootedDeep_iff`) | `content/rule-match-without-a-path` (new) |
+| `userNotBound` | `Rule.userBound`: the user query takes the share specification's givens and is well formed, connected and rooted at every depth | `Rule.UserBound` (`Rule.userBound_iff`); every user proof is then bound (`Rule.userProof_bound`) | `content/rule-user-query-without-a-path` (new), `content/user-query-not-bound` |
 | `tooManyWritings` | `writingBound > writingLimit` (jinaga-spec#104's limit, 1000) | the bound itself (a `Nat` comparison) | `content/rule-with-too-many-writings` (new) |
 | `notConnectable` | `Rule.isConnectable` (jinaga-spec#104) | `Rule.Connectable` (`Rule.isConnectable_iff`) | `content/rule-without-connected-order` |
 
@@ -3203,24 +3210,33 @@ connected in written order (jinaga/jinaga.js#480, which #104 replaces with
 the content read still checks each rule descendant's key specification
 (`isKeyRunnable`) and each user query (`Proof.bound`) as it runs them, and
 every theorem but `admits_local` and `read_local` holds for every policy.
-Those two now assume `P.isValid = true` in place of "every rule
-connectable" (`Policy.connectable_of_isValid`).
+Those two still assume only that every rule is connectable, the hypothesis
+their proof reads; a policy the loader accepts gives it
+(`Policy.connectable_of_isValid`).
 
 *What is checked that no theorem reads.* Only `Rule.Connectable` is read by a
-proof. Well-formedness and rootedness of the rule as written are the
-language rules jinaga.js asks of a rule when it loads it; a rule that breaks
-one could never be parsed by a client, and since #104 the feeds come from
+proof of T6. A user query that is not bound counts for nothing in
+`Rule.names`, so a rule with one names nobody: it fails closed, but
+silently, and `Rule.userProof_bound` says a loaded rule's never is.
+Rootedness is a language rule: jinaga.js's parser refuses a match with no
+path condition (`matchStructureError`), and its loader refuses a
+distribution rule whose share specification or user query has one
+(`validateSpecificationOrThrow`, `distribution-rules.ts`, which checks
+rootedness only; jinaga.js asks `assertWellFormed` of authorization rules,
+not of distribution rules). jinaga.js is stricter than `isRootedDeep`: a
+match's first condition must be a path condition. So the spec loads every
+rule jinaga.js loads, as far as rootedness goes, and not the converse: a
+rule whose match puts an existential condition first loads here and is
+refused there. Well-formedness is the spec's own rule: a rule that breaks it
+could not have been written by a client's parser, and since #104 the feeds come from
 writings that are well formed and rooted whatever the rule. A rule that is
 not well formed may still be connectable: the writings are enumerated from
 its normal form, so a rule written with a label before its declaration has
 well-formed writings; it is refused all the same, since a client could not
 have written it.
 
-*Not validated.* A rule's user query: one that is not bound
-(`user-query-not-bound`) names no one, which fails closed, and no theorem
-needs more. jinaga.js refuses an unrooted user query, or one that projects a
-composite, at load; adding that to `Rule.check` is a candidate, left out
-because nothing proved depends on it.
+*Not validated.* That a user query projects a single fact, which jinaga.js
+refuses otherwise at load: `Rule.names` reads only whether it yields `u`.
 
 **The proof: refused at RR-1.** `Proof.bound` now also asks `isRootedDeep`:
 every match of every descendant has a path condition. So `reads_relevant`,
@@ -3241,10 +3257,19 @@ The port's `bound` asks `isRootedDeep`.
 
 **The store's order: proved.** `Proofs/StoreOrder.lean`: on two stores that
 are permutations of each other, an id naming at most one fact
-(`Graph.IdsUnique`, which content addressing gives), `Replicator.read_perm`
+(`Graph.IdsUnique`), `Replicator.read_perm`
 (the same answer), `Replicator.readFacts_perm` (up to the order of rows),
 `Replicator.feed_perm` (pages as sets of tuples) and `Replicator.load_perm`
-(the same facts, permuted). Every endpoint reads the store only through
+(the same facts, permuted). The hypothesis is discharged for every store a
+history builds (`Replicator.run_idsUnique`): a save now refuses a batch that
+gives one id to two different facts (`isIdsUnique` in `Graph.accepts`,
+decided by `isIdsUnique_iff`; the port's `accepts`; vector
+`content/batch-ids-not-unique`). Before, `isFresh` checked the batch
+against the store but not against itself, so `[⟨1, A⟩, ⟨1, B⟩, ⟨2, C,
+p = 1⟩]` was stored, and the same batch with its first two facts swapped
+gave other tuples for `(q: C) { x: A [x = q->p: A] } => x` (found in
+review). Content addressing gives unique ids only of ids that are hashes;
+the model's ids are not. Every endpoint reads the store only through
 which facts it holds and the fact an id names (`Graph.Same`), as
 `evaluate_perm` already showed for `Specification.evaluate`; the content
 read goes through `Proof.confirms` (`Graph.Same.confirms`), the fact read
@@ -3252,30 +3277,46 @@ through `Specification.Reads`, and `/load` through `Graph.ancestorsOf`,
 which reads the store's length and `Graph.preds`. So T6's answers on
 `H ++ B` are its answers on a store in arrival order.
 
-**The session's duty for `/load`: stated and kept.** `load_local` now
-assumes that every fact the session records as served is tupled for its user
-on the store now, in place of "names no fact of `B`", from which `Hidden`
-gives the latter. A session keeps it:
+**The session's duty for `/load`: stated and kept.** `load_local_of_tupled`
+derives `load_local` (whose hypothesis is still "the pages recorded as served
+to `u` name no fact of `B`") from the duty: every fact recorded as served to
+`u` is tupled for `u` on the store now, from which `Hidden` gives the
+former. A session keeps it:
 
 * serving a page keeps it on the same store (`serve_tupled`, from T1
   `serve_served`);
 * a save can break it: a ban, a removal or a deleted document removes a
   tuple, and the record still names the fact;
-* `Session.refresh` (`Serve.lean`) restores it after any change: it keeps a
+* `Session.refresh` (`Serve.lean`) gives it after any change: it keeps a
   recorded fact only while some page the session served the same user,
   asked for again on the current store, names it. `refresh_tupled` proves
   the result holds, with no hypothesis on the record or on which pages it
   asks for again.
 
+Both are safety facts about one step. `refresh_tupled` holds as well of a
+refresh that empties the record, which keeps the duty and serves nothing;
+nothing proves a refresh keeps every fact still tupled. No theorem is about
+a session history that interleaves saves, serves and refreshes: that every
+reachable session keeps the duty, if it refreshes after each save, is not
+proved. `load_local` itself asks only that the pages recorded as served to
+`u` name no fact of `B` (its hypothesis before the duty);
+`load_local_of_tupled` derives it from the duty.
+
 This is a conformance requirement on implementations (port README): a
 replicator that answers `/load` from a record of what it served must drop a
 fact from the record once it is no longer tupled for the user, or must not
-answer `/load` for it. jinaga-server's `/load` answers from such a record
-(`distributedFacts.includesAll`, `authorization-keystore.ts`, read from its
-source, not run); whether it ever drops an entry is not checked here. A fact
-dropped from the record was shown to the user once, so keeping it leaks
-nothing new; the duty is what lets T6 state `/load`'s answer as a function
-of what `u` may see now.
+answer `/load` for it. jinaga-server's `/load` answers from a record of what
+it distributed (`distributedFacts.includesAll`, `authorization-keystore.ts`),
+but that record does not keep the duty (read from its source, not run): it
+drops a batch by age, five minutes after it was recorded
+(`DistributedFactCache.removeOldBatches`, `distributed-fact-cache.ts`), not
+when its facts stop being tupled. So for up to five minutes after a ban or a
+removal, `/load` still returns facts no longer tupled for the user, and after
+five minutes it refuses facts that still are; its answer depends on the time
+since each page, not on what `u` may see now, and T6's `load_local` does not
+describe it. A fact kept in the record was shown to the user once, so the
+first leaks nothing new; it is a divergence from T6, not a disclosure.
+Recorded in `docs/status.md`'s open work, with an issue drafted, not filed.
 
 **Randomized checks.** `check-content`'s policies all load: the generator
 keeps only rules `Rule.check` accepts, and the fixture drops the rule that

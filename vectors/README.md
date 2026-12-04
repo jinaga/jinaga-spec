@@ -449,14 +449,17 @@ hash function:
   it is false. Each rule also carries `refusal` (`Rule.check`,
   jinaga-spec#101): why a loader refuses it, the first of `notWellFormed`
   (a descendant of its share specification not well formed), `notRooted` (a
-  match at any depth with no path condition), `tooManyWritings` (the share
+  match at any depth with no path condition), `userNotBound` (a user query
+  that `bound` would refuse with the share specification's givens: it would
+  name nobody), `tooManyWritings` (the share
   specification's `writingBound` over 1000, jinaga-spec#104's limit) and
   `notConnectable` (not
   `connectable`), or null if it accepts it. A port's loader must compute the
   same and refuse a policy with any rule it refuses, naming the first; T6 on
   the content read (`admits_local`) covers only a policy it accepts. The
   negative vectors are `rule-declares-reserved-label`,
-  `rule-match-without-a-path`, `rule-with-too-many-writings` and
+  `rule-match-without-a-path`, `rule-user-query-without-a-path`,
+  `user-query-not-bound`, `rule-with-too-many-writings` and
   `rule-without-connected-order`; the
   handlers answer under their rules all the same.
 
@@ -516,8 +519,11 @@ document-first rule.
 A save is a batch: `save` holds its facts, `fresh` says whether the batch
 is fresh on the store before it (`isFresh`: no stored fact has the id of one of
 its facts, or names one as a predecessor), and `closed` whether every
-predecessor its facts name is in the store or the batch (`isClosed`). A batch
-that is not both is not stored at all; a replicator first drops the facts it
+predecessor its facts name is in the store or the batch (`isClosed`), and
+`idsUnique` whether no two of its facts share an id unless they are the same
+fact (`isIdsUnique`, jinaga-spec#101: the store-order theorems assume the
+store's ids unique, `Replicator.run_idsUnique`; `batch-ids-not-unique`). A
+batch that is not all three is not stored at all; a replicator first drops the facts it
 already holds, and what remains of a closed batch is then fresh
 (`Closed.fresh_new`).
 

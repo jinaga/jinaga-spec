@@ -148,17 +148,20 @@ a rule the theorems do not cover, naming the rule and why: `loadPolicy`
 throws with the index and refusal `checkPolicy` returns. `checkRule` runs,
 cheapest first, `isWellFormed` of the share specification (and no
 conditions on a given, as `bound` refuses them), `isRootedDeep`,
-`writingBound` against `writingLimit` (1000, jinaga-spec#104's limit, so
+`userBound` (the user query, if any, passes `bound` with the share
+specification's givens), `writingBound` against `writingLimit` (1000, jinaga-spec#104's limit, so
 that the writings are enumerated only for a rule with few), and
-`isConnectable`, and returns `notWellFormed`, `notRooted`,
+`isConnectable`, and returns `notWellFormed`, `notRooted`, `userNotBound`,
 `tooManyWritings`, `notConnectable`,
 or null (`Rule.check`, decided by `Rule.check_eq_none`). The handlers do not
 call it: like Lean's, they run on any policy, and the vectors whose rules it
 refuses (`refusal` not null: `rule-declares-reserved-label`,
-`rule-match-without-a-path`, `rule-with-too-many-writings`,
+`rule-match-without-a-path`, `rule-user-query-without-a-path`,
+`user-query-not-bound`, `rule-with-too-many-writings`,
 `rule-without-connected-order`) check what
 they answer all the same. T6 on the content read (`admits_local`,
-`read_local`) covers only a policy `loadPolicy` accepts.
+`read_local`) asks only that every rule be connectable, which a policy
+`loadPolicy` accepts is.
 
 ### Conformance requirements no vector checks
 
@@ -172,8 +175,16 @@ they answer all the same. T6 on the content read (`admits_local`,
   drop a recorded fact that no page served to the same user, asked for again
   now, names (`Session.refresh`, `refresh_tupled`), or decide `/load` on
   such a page. Serving a page keeps the duty (`serve_tupled`). T6 for
-  `/load` (`load_local`) assumes it. jinaga-server's `distributedFacts` is
-  such a record.
+  `/load` (`load_local_of_tupled`) assumes it. jinaga-server's
+  `distributedFacts` does not keep it: it drops a recorded batch five
+  minutes after recording it, whatever the store holds
+  (`distributed-fact-cache.ts`), not when its facts stop being tupled
+  (`docs/findings.md`). `refresh_tupled` is a safety fact about one refresh;
+  no history of saves, serves and refreshes is proved to keep the duty.
+* **A batch's ids.** A save must refuse a batch that gives one id to two
+  different facts (`accepts`, `isIdsUnique`; vector
+  `batch-ids-not-unique`): the store-order theorems assume the store's ids
+  unique (`Replicator.run_idsUnique`).
 
 ## Fact read vectors
 

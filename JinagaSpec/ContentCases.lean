@@ -458,6 +458,14 @@ group's documents, projecting only the group. -/
 def documentsProjectingGroup : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]] (.composite [.fact "group" "g"])
 
+/-- `(g: Group) { u: Jinaga.User [ E { m: Member [ m->group: Group = g,
+m->user: Jinaga.User = u ] } ] } => u`: the users with a membership of the
+group, `u` reached only through the existential condition. As a user query it
+is not bound (`Rule.userBound`), and would name nobody. -/
+def membersWithoutAPath : Specification :=
+  spec [("g", "Group")] [unknown "u" "Jinaga.User" [exists' [unknown "m" "Member"
+    [path [role "group" "Group"] "g", path [role "user" "Jinaga.User"] "u"]]]] (fact "u")
+
 /-- The kinds of mark that take a document out of `unmarkedDocuments`. -/
 def markTypes : List String :=
   ["Deleted", "Archived", "Hidden", "Locked", "Flagged", "Expired", "Retracted", "Superseded"]
@@ -508,6 +516,8 @@ def groupA : Fact := { id := 1, type := "Group", predecessors := [] }
 def groupB : Fact := { id := 2, type := "Group", predecessors := [] }
 /-- Alice's plan, in group A. -/
 def plan : Fact := { id := 10, type := "Document", predecessors := [("group", 1)] }
+/-- A document in group B with the plan's id: a collision, or a forgery. -/
+def planInB : Fact := { id := 10, type := "Document", predecessors := [("group", 2)] }
 /-- Mallory's document in group B, naming the same content hash as `plan`. -/
 def spoof : Fact := { id := 11, type := "Document", predecessors := [("group", 2)] }
 /-- A document in group A whose maximum size is four characters. -/
@@ -742,16 +752,16 @@ def contentCases : List ContentCase := [
     ["admits_iff: skip the check that the rule's givens are held"]
     documentsBesideGroup [{ share := documentsBesideGroup, user := none }],
   make "user-query-not-bound"
-    "The rule shares a group's documents with its members, but its user query also matches `x: Group`, joined to nothing: well formed, not connected, so not bound. Run all the same, it yields Alice, a member of group A. A user query that is not bound names no one: 403 for Alice."
+    "The rule shares a group's documents with its members, but its user query also matches `x: Group`, joined to nothing: well formed, not connected, so not bound. Run all the same, it yields Alice, a member of group A. A user query that is not bound names no one: 403 for Alice. A loader refuses the policy (`refusal` `userNotBound`, jinaga-spec#101)."
     "RR-3, jinaga-spec#94"
     (planStored ++ [.read alice 10 [1]])
     ["admits_iff: run a rule's user query without checking it is bound"]
     documentsInGroup [{ share := documentsInGroup, user := some (besideAGroup groupMembers) }],
   make "rule-without-connected-order"
-    "The rule shares, with the group's members, a group's documents beside a user's authors not banned. Nothing joins a document to an author, so in either order the feed of both is a product: the rule has no writing that connects every feed (`connectable` false, `Rule.isConnectable`), and no feeds (jinaga-spec#104). The content read still matches rules by their canonical forms, and Alice's proof, a group's documents, has another: 403. A loader refuses the policy, naming the rule (`refusal` `notConnectable`, `Rule.check`, jinaga-spec#101): T6 on the content read (`admits_local`) covers only a policy it accepts."
+    "The rule shares, with everyone, a group's documents beside a user's authors not banned. Nothing joins a document to an author, so in either order the feed of both is a product: the rule has no writing that connects every feed (`connectable` false, `Rule.isConnectable`), and no feeds (jinaga-spec#104). The content read still matches rules by their canonical forms, and Alice's proof, a group's documents, has another: 403. A loader refuses the policy, naming the rule (`refusal` `notConnectable`, `Rule.check`, jinaga-spec#101): T6 on the content read (`admits_local`) covers only a policy it accepts."
     "T6, jinaga-spec#104"
     (planStored ++ [.read alice 10 [1]])
-    [] documentsInGroup [{ share := documentsBesideAuthors, user := some groupMembers }],
+    [] documentsInGroup [{ share := documentsBesideAuthors, user := none }],
   make "rule-declares-reserved-label"
     "The rule shares a group's documents with its members, and names the document `__f`, the label the replicator pins the content fact to. Labels aside it is the proof's specification, so the canonical forms are equal and the proof is bound, but the rule's key specification is not well formed, and is not run: 403 for Alice, a member. A loader refuses the policy, naming the rule (`refusal` `notWellFormed`, `Rule.check`, jinaga-spec#101)."
     "RR-4, jinaga-spec#94"
@@ -763,6 +773,11 @@ def contentCases : List ContentCase := [
     "jinaga-spec#101"
     (planStored ++ [.read alice 10 [1]])
     [] documentsInGroup [{ share := documentsCommentedInGroup, user := some groupMembers }],
+  make "rule-user-query-without-a-path"
+    "The rule shares a group's documents with the users who have a membership of the group, its user query written `(g: Group) { u: Jinaga.User [E { m: Member [m->group: Group = g, m->user: Jinaga.User = u] }] } => u`: `u` has no path condition. A query `Proof.bound` refuses counts for nothing (`Rule.names`), so the rule names nobody: a loader refuses the policy, naming the rule (`refusal` `userNotBound`, `Rule.check`, jinaga-spec#101), as jinaga.js refuses the rule when it loads it. Run all the same, Alice, a member, is refused: 403."
+    "jinaga-spec#101"
+    (planStored ++ [.read alice 10 [1]])
+    [] documentsInGroup [{ share := documentsInGroup, user := some membersWithoutAPath }],
   make "rule-with-too-many-writings"
     "The rule shares, with the group's members, a group's documents with none of eight marks: one match with eight negative conditions, `(g: Group) { d: Document [d->group: Group = g, !E { x1: Deleted [x1->document: Document = d] }, …, !E { x8: Superseded [x8->document: Document = d] }] } => d`. Its bound on its writings is 2 · (1 + 8 · 2⁷) = 2050 (`Specification.writingBound`), over 1000: a loader refuses the policy, naming the rule (`refusal` `tooManyWritings`, `Rule.check`, jinaga-spec#101 with jinaga-spec#104's limit), before it enumerates them. Run all the same, Alice's proof, a group's documents, has another canonical form: 403."
     "jinaga-spec#101, jinaga-spec#104"
@@ -1013,6 +1028,11 @@ def contentCases : List ContentCase := [
     "NF-2, RW-2"
     [saveAll [groupA, plan], write alice 10 "plan", save plan, write alice 10 "plan", .read alice 10 [1]]
     ["save_fresh: store a batch without checking it is fresh"],
+  make "batch-ids-not-unique"
+    "A batch that gives the plan's id to two different facts, the plan in group A and a document in group B, is not stored: which of them the store found for the id would depend on their order, and the store-order theorems assume no id names two facts (`Graph.IdsUnique`, `Replicator.run_idsUnique`, jinaga-spec#101). Its upload is refused. The plan alone is stored, and Alice reads it."
+    "NF-2, jinaga-spec#101"
+    [saveAll [plan, planInB], write alice 10 "plan", save plan, write alice 10 "plan", .read alice 10 [1]]
+    ["run_idsUnique: store a batch that gives one id to two facts"],
   make "batch-not-closed"
     "A batch that names a predecessor neither the store nor the batch holds is not stored: Alice's membership of group C, saved before group C, is refused. Stored, it would name group C, so no batch holding group C, and the minutes in it, would be fresh again. Saved after group C, the membership is stored, and Alice reads the minutes."
     "NF-2"

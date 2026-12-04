@@ -473,6 +473,7 @@ def main (args : List String) : IO UInt32 := do
   let mut ruleFeedCount := 0
   let mut oneOrderLoses := 0
   let mut boundTight := 0
+  let mut boundOver := 0
   let mut everyCount := 0
   let mut prunedCount := 0
   let mut reorderGen : StdGen × Nat := (mkStdGen (seed + 1299709), 0)
@@ -577,7 +578,7 @@ def main (args : List String) : IO UInt32 := do
       let n := original.erase.normalize
       let unfiltered := (levelWritings n.matchList).length * (projectionWritings n.projection).length
       if unfiltered > original.writingBound then
-        t := { t with shape := t.shape + 1 }
+        boundOver := boundOver + 1
         if t.first.isNone then t := { t with first := some s!"{unfiltered} writings, over the bound {original.writingBound}\n{describeSpecification original}" }
       boundTight := boundTight + (if unfiltered == original.writingBound then 1 else 0)
       -- `Rule.feeds`, from the connected writings enumerated once.
@@ -629,7 +630,8 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"cover: {t.cover} wrong"
   IO.println s!"page: {t.page} wrong"
   IO.println s!"deferral: {t.defer} wrong"
-  IO.println s!"rule feeds: {written} specifications as rules, {unconnectable} with no connected writing, {prunedCount} connected writings of {everyCount} in every order, {ruleFeedCount} rule feeds; one connected order loses a rule's own feed on {oneOrderLoses}; the writings reach their bound (`writingBound`) on {boundTight}"
+  IO.println s!"rule feeds: {written} specifications as rules, {unconnectable} with no connected writing, {prunedCount} connected writings of {everyCount} in every order, {ruleFeedCount} rule feeds; one connected order loses a rule's own feed on {oneOrderLoses}"
+  IO.println s!"writing bound: exceeded on {boundOver} of {written} specifications as rules, reached on {boundTight}"
   for ((label, _), n) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {t.specs + feedCases.length} specifications"
   let fmt (ns : List Nat) := s!"accepts a product feed on {ns[0]!}, a feed isConnected refuses on {ns[1]!}, a specification isConnected refuses on {ns[2]!}; refuses an unused given on {ns[3]!}"
