@@ -98,7 +98,19 @@ theorem stream_relevant {P : Policy} {s : Streams} {q : StreamRequest} {x : Subs
     ∀ t ∈ ts, ∀ y ∈ t, P.Tupled (s.step P q).1.replicator.store x.user y :=
   feed_relevant (stream_served ha).symm
 
-/-- Each open stream's last answer is the page the feed endpoint gives now. -/
+/-- **A woken stream is sent its page**: a fresh batch after which the page of
+`x`'s feed differs from the page before sends `x` the new page. -/
+theorem stream_sends {P : Policy} {s : Streams} {B : List Fact} {x : Subscription} (hx : x ∈ s.subs)
+    (hB : s.replicator.store.accepts B = true)
+    (hd : ¬ ((s.step P (.event (.save B))).1.replicator.feed P (some x.user) x.feed).Same
+      (s.replicator.feed P (some x.user) x.feed)) :
+    (x, (s.step P (.event (.save B))).1.replicator.feed P (some x.user) x.feed) ∈
+      (s.step P (.event (.save B))).2 := by
+  have hw := feed_wakes (fresh_of_accepts hB) (by simp [Streams.step, hB, Replicator.step]) hd
+  simp only [Streams.step, hB, ite_true, List.mem_map, List.mem_filter]
+  exact ⟨x, ⟨hx, hw⟩, rfl⟩
+
+/-- Each open stream's last answer is `Same` as the page the feed endpoint gives now. -/
 def Streams.Valid (P : Policy) (s : Streams) : Prop :=
   ∀ x ∈ s.subs, x.last.Same (s.replicator.feed P (some x.user) x.feed)
 
@@ -127,7 +139,7 @@ theorem Streams.step_valid {P : Policy} {s : Streams} (hv : s.Valid P) (q : Stre
       exact .refl _
 
 /-- **Every open stream is current**, after any history: its last answer is
-the page the feed endpoint gives its reader now. -/
+`Same` as the page the feed endpoint gives its reader now. -/
 theorem stream_current (P : Policy) (hs : List StreamRequest) : (Streams.run P hs).Valid P :=
   foldl_inv (P := Streams.Valid P) (fun _ q hv => Streams.step_valid hv q) hs .empty fun _ h => nomatch h
 

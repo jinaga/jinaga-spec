@@ -2820,12 +2820,15 @@ whole as in `Replicator.feed` (no bookmarks).
 | `feed_wakes` | `Proofs/Wake.lean` | **liveness**: a fresh batch after which a page of the feed to `u` differs from the page before (not `FeedResponse.Same`) wakes `u`'s stream |
 | `stream_served` | `Proofs/Wake.lean` | **safety**: every answer a request sends to a stream is `Replicator.feed`'s, on the store after the request |
 | `stream_relevant` | `Proofs/Wake.lean` | T1 for streams: every fact a stream's page names is tupled for its reader then |
-| `stream_current` | `Proofs/Wake.lean` | after any history, every open stream's last answer is the page the feed endpoint gives now |
+| `stream_sends` | `Proofs/Wake.lean` | **liveness, as sent**: a fresh batch after which a page of `x`'s feed differs from the page before sends `x` the new page |
+| `stream_current` | `Proofs/Wake.lean` | after any history, every open stream's last answer is `Same` as the page the feed endpoint gives now |
 
 No theorem has a hypothesis on its input beyond `Fresh`, which the store
-checks before it saves (`isFresh_iff`), so `stream_current` has none.
-`candidates_evaluate` needs the specification well formed; the rule checks
-that itself (`isWellFormed` of the feed's `tupleSpec`, decided by
+checks before it saves (`isFresh_iff`), so `stream_current` has none, except
+`candidates_evaluate`, which also needs no given of the feed to arrive in the
+batch (the anchor clause of `tuplesMayChange` checks that) and the
+specification well formed; the rule checks the latter
+itself (`isWellFormed` of the feed's `tupleSpec`, decided by
 `isWellFormed_iff`; `isWellFormed` in `ports/typescript/well-formed.ts`,
 called by `tuplesMayChange` in `feed-stream.ts`), and a feed that fails it
 wakes on every batch: the negative vector `feed-not-well-formed`.
