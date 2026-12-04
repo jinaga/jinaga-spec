@@ -1,0 +1,110 @@
+// Runs the stream vectors (vectors/feed-stream/) against the feed endpoint's streams.
+//
+//   npm run --silent feed-stream
+//   PORT=./my-feed-stream.ts npm run --silent feed-stream
+//
+// The streams under test are feed-stream.ts's, or the module PORT names,
+// which must export a `FeedStreams` class of the same shape: constructed with
+// a policy whose `rules` are the vector's, with `subscribe(user, feed)` and
+// `save(batch)`, each returning the answers it sends as `{ stream, answer }`,
+// where `stream` is the index of the step that subscribed. Every step's
+// answers must equal its `expected`, the tuples compared as a set.
+//
+// The reference streams also run with each mutant below in place of their
+// wake-up rule or their page, and each mutant must fail some vector: the
+// vectors' `catches` in Lean (StreamCases.lean), here.
+import { isDeepStrictEqual } from "node:util";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import type { Fact, FeedResponse, Policy } from "./content-store.ts";
+import { bindGivens } from "./content-proof.ts";
+import type { Env, Graph } from "./content-proof.ts";
+import { evaluate, pinEnv, read } from "./content-cache.ts";
+import type { Row } from "./content-cache.ts";
+import { FeedStreams as Reference, feedUserProofs, tupleSpec } from "./feed-stream.ts";
+import type { Subscription } from "./feed-stream.ts";
+import { buildInverses, buildInversesFor, reorderInverse } from "./inverse-candidates.ts";
+import { descendants, isWellFormed } from "./well-formed.ts";
+import type { Specification } from "./well-formed.ts";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const vectorsDir = join(resolve(process.env.VECTORS ?? join(here, "../../vectors")), "feed-stream");
+const { FeedStreams } = await import(pathToFileURL(resolve(process.env.PORT ?? join(here, "feed-stream.ts"))).href);
+
+const policyOf = (v: any): Policy => ({
+    hash: b => b, contentHash: () => undefined, fits: () => false, mayCreate: () => false,
+    rules: v.rules.map((r: any) => ({ share: r.share, user: r.user }))
+});
+
+const canonical = (answer: any) => answer.tuples === undefined ? answer :
+    { ...answer, tuples: [...new Set((answer.tuples as number[][]).map(t => JSON.stringify(t)))].sort() };
+const canonicalAll = (answers: any[]) => answers.map(a => ({ stream: a.stream, answer: canonical(a.answer) }));
+
+const vectors = readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort()
+    .map(file => JSON.parse(readFileSync(join(vectorsDir, file), "utf8")));
+
+/** Each vector the streams fail, with what went wrong. */
+function failures(Streams: any): string[] {
+    const out: string[] = [];
+    for (const v of vectors) {
+        const streams = new Streams(policyOf(v));
+        v.steps.forEach((step: any, i: number) => {
+            const actual = canonicalAll(step.save ? streams.save(step.save)
+                : streams.subscribe(step.subscribe.user, { specification: v.feed, givens: step.subscribe.givens }));
+            const expected = canonicalAll(step.expected);
+            if (!isDeepStrictEqual(actual, expected))
+                out.push(`${v.name} step ${i}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+        });
+    }
+    return out;
+}
+
+/** `candidates` (./content-cache.ts), from the inverses `inverses` builds. */
+function candidatesWith(inverses: (s: Specification) => Specification[], s: Specification, env: Env, g: Graph,
+    batch: Fact[]): Row[] {
+    const now = [...g, ...batch];
+    const reordered = inverses(s).map(reorderInverse);
+    return batch.flatMap(f => s.given.some(l => env.get(l.label.name) === f.id)
+        ? read(s, now, env)
+        : reordered.flatMap(i => evaluate(i, now, pinEnv(s, env, f))));
+}
+
+/** `wakesFeed` (./feed-stream.ts), with one rule changed. */
+const wakesWith = (o: { users?: boolean; inverses?: (s: Specification) => Specification[]; anyReader?: boolean;
+    fallback?: boolean; every?: boolean }) => class extends Reference {
+    protected wakes(batch: Fact[], x: Subscription): boolean {
+        const s = tupleSpec(x.feed.specification);
+        const env = bindGivens(x.feed.specification, x.feed.givens);
+        return o.every === true || (o.fallback !== false && !isWellFormed(s)) ||
+            batch.some(b => s.given.some(l => env.get(l.label.name) === b.id)) ||
+            candidatesWith(buildInverses, s, env, this.store, batch).length > 0 ||
+            (o.users !== false && feedUserProofs(this.policy.rules, x.feed).some(q =>
+                descendants(q.specification).some(d =>
+                    candidatesWith(o.inverses ?? buildInverses, d, bindGivens(d, q.givens), this.store, batch)
+                        .some(row => o.anyReader === true || row.includes(x.user)))));
+    }
+};
+
+const mutants: [string, any][] = [
+    ["wake only on the feed's own inverses", wakesWith({ users: false })],
+    ["wake on a user query's gained results only", wakesWith({ inverses: s => buildInversesFor(true, s) })],
+    ["serve a woken page without the distribution check", class extends Reference {
+        protected answer(x: Subscription): FeedResponse { return { status: 200, code: "ok", tuples: this.tuples(x.feed) }; }
+    }],
+    ["wake on every batch", wakesWith({ every: true })],
+    ["wake on a user query's candidates for any reader", wakesWith({ anyReader: true })],
+    ["trust the inverses of a feed that is not well formed", wakesWith({ fallback: false })]
+];
+
+const problems = failures(FeedStreams);
+for (const p of problems) console.log(`FAIL ${p}`);
+console.log(`${vectors.length - new Set(problems.map(p => p.split(" ")[0])).size} of ${vectors.length} stream vectors pass`);
+// The mutant family with nothing changed is the reference.
+let missed = failures(wakesWith({})).length === 0 ? 0 : 1;
+if (missed > 0) console.log("FAIL the mutant family with nothing changed fails a vector");
+for (const [label, Mutant] of mutants) {
+    if (failures(Mutant).length === 0) { missed++; console.log(`FAIL no stream vector catches the mutant "${label}"`); }
+}
+console.log(`${mutants.length - missed} of ${mutants.length} stream mutants caught`);
+process.exit(problems.length === 0 && missed === 0 ? 0 : 1);

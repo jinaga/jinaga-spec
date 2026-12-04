@@ -146,6 +146,32 @@ jinaga/jinaga.js#477, and drop a zero-role path condition that is not its
 match's first, jinaga/jinaga.js#478) must each fail some vector. Needs no
 jinaga.js checkout.
 
+## Stream vectors
+
+```
+npm run feed-stream
+PORT=./my-feed-stream.ts npm run feed-stream
+```
+
+Runs each `vectors/feed-stream/` history against `feed-stream.ts`, the port
+of `JinagaSpec/Wake.lean`, or against the `FeedStreams` class that `PORT`
+exports: `subscribe(user, feed)` answers at once with `feed`
+(`content-store.ts`, the port of `Replicator.feed`) and keeps the stream
+open whatever the answer; `save(batch)`, if the store accepts the batch,
+answers each stream it wakes with `feed` on the store that holds the batch.
+A batch wakes a stream (`wakesFeed`) when one of the feed's givens arrives in
+it, when an inverse of the feed projecting every unknown (`tupleSpec`) has a
+candidate (`candidates`, `content-cache.ts`), or when the user query of a
+rule whose feeds correspond to the feed, under the assignment that
+correspondence fixes (`feedUserProofs`), has a candidate row naming the
+reader (`mayChange`); a feed that is not well formed (`isWellFormed` of its
+`tupleSpec`) wakes on every batch. Every answer must equal the vector's,
+tuples compared as a set. Then six mutants (wake only on the feed's own
+inverses; wake only on the results a user query gains; serve a woken page
+without the distribution check; wake on every batch; wake on a user query's
+candidates for any reader; trust the inverses of a feed that is not well
+formed) must each fail some vector. Needs no jinaga.js checkout.
+
 ## Content-hash vectors
 
 ```

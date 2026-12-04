@@ -99,13 +99,18 @@ function touchCondition(gained: boolean, c: Condition): Touch<Condition>[] {
         .map(t => ({ pinned: t.pinned, value: { type: "existential", exists: true, matches: t.value } as ExistentialCondition }));
 }
 
-/** Step 1: every inverse, given the subscription's givens and the new fact as `__f`. */
-export function buildInverses(s: Specification): Specification[] {
-    return [...touchMatches(true, s.matches), ...touchMatches(false, s.matches)].map(t => ({
+/** The inverses for gained results, or for lost ones (`inversesFor`). */
+export function buildInversesFor(gained: boolean, s: Specification): Specification[] {
+    return touchMatches(gained, s.matches).map(t => ({
         given: [...s.given, { label: { name: pinLabel, type: t.pinned.type }, conditions: [] }],
         matches: t.value,
         projection: s.projection
     }));
+}
+
+/** Step 1: every inverse, given the subscription's givens and the new fact as `__f`. */
+export function buildInverses(s: Specification): Specification[] {
+    return [...buildInversesFor(true, s), ...buildInversesFor(false, s)];
 }
 
 /* ---------------- Step 2: start each inverse at the new fact, and check it ---------------- */

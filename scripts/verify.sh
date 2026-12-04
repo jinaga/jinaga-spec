@@ -67,12 +67,13 @@ jinaga="${JINAGA_JS:-../jinaga.js}"
 case "$jinaga" in /*) ;; *) jinaga="$PWD/$jinaga" ;; esac
 if [ -d "$jinaga" ]; then jinaga="$(cd "$jinaga" && pwd)"; fi
 
-echo "== Content and fact read vectors against the TypeScript reference store"
+echo "== Content, fact read and stream vectors against the TypeScript reference store"
 (
   cd ports/typescript
   npm ci --silent
   npm run --silent content | grep -E "content vectors pass|FAIL"
   npm run --silent fact-read | grep -E "fact read vectors pass|fact read mutants|FAIL"
+  npm run --silent feed-stream | grep -E "stream vectors pass|stream mutants|FAIL"
   # Checked against jinaga.js's hashing primitives too, when $jinaga is a checkout.
   JINAGA_JS="$jinaga" npm run --silent content-hash | grep -E "content-hash vectors pass|FAIL"
 )
