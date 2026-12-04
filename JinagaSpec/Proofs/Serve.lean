@@ -233,11 +233,8 @@ theorem content_equivalent {P : Policy} {R : Rule} (hR : R ∈ P.rules) {p : Pro
     (hkb : (isWellFormedDeep d'.keySpec && isConnectedDeep d'.keySpec) = true)
     (hheld : ∀ l ∈ d'.usedGiven, g.has (assignment γ (d.bindGivens p.givens)) l = true) {σ : Env}
     (hσ : σ ∈ evalMatches g (assignment γ (d.bindGivens p.givens)) d'.matchList) {m : Match}
-    (hm : m ∈ d'.matchList) (hk : σ m.unknown.name = some key) : P.admits g u key p = true := by
-  refine List.any_eq_true.2 ⟨R, hR, List.any_eq_true.2 ⟨(d', assignment γ (d.bindGivens p.givens)), ?_, ?_⟩⟩
-  · exact List.mem_flatMap.2 ⟨d, hd, List.mem_flatMap.2 ⟨d', hd', List.mem_map_of_mem hγ⟩⟩
-  · simp only [hn, Bool.true_and]
-    exact keyProof_complete (canonical_of_correspondences hγ).2 hkb hheld hσ hm hk
+    (hm : m ∈ d'.matchList) (hk : σ m.unknown.name = some key) : P.admits g u key p = true :=
+  admits_iff.2 ⟨R, hR, d', _, ⟨hd', d, hd, γ, hγ, rfl⟩, hn, hkb, hheld, σ, hσ, m, hm, hk⟩
 
 /-- **T7, for content.** A rule's own share specification, requested with
 givens the store holds, under which the rule names `u`, reads the content of

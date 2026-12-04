@@ -644,7 +644,7 @@ def contentCases : List ContentCase := [
     "The proof, the rule's own specification, binds its Group given to the plan, a Document. The store does not hold it as a Group, so the rule's specification is not run, though a solution of its matches binds `d` to the plan: the walk from the given reads its predecessors, not its type. 403."
     "RR-4"
     (planStored ++ [.read alice 10 [10]])
-    ["vectors: skip the check that the rule's givens are held"]
+    ["admits_iff: skip the check that the rule's givens are held"]
     documentsBesideGroup [{ share := documentsBesideGroup, user := none }],
   make "content-fact-as-given"
     "`(d: Document) { } => d` with `d` bound to the plan names the plan, and a rule with the same share specification names the members of the plan's group. Its solutions bind no unknown, so they return nothing: 403 for Alice, a member, and for Eve. A rule that means to share a given's content matches it (`alias-shares-a-given`)."
@@ -695,13 +695,13 @@ def contentCases : List ContentCase := [
     "The only rule shares a group's documents with their comments. The proof, the group's documents, is contained in it (as in jinaga.js's `skeletonContains`, jinaga/jinaga.js#204), but its canonical form is not the rule's: 403 for Alice, a member, though the rule's solution binds the plan once it has a comment. Equality only."
     "RR-3, jinaga-spec#88"
     (planStored ++ [save planComment, .read alice 10 [1]])
-    ["vectors: match a rule specification that contains the proof's"] documentsInGroup
+    ["admits_iff: match a rule specification that contains the proof's"] documentsInGroup
     [{ share := documentsAndComments, user := some groupMembers }],
   make "filter-differs-from-rule"
     "The proof is Alice's documents with no ban against her. One rule shares her documents with no ban she issued: the same facts and edges as the proof, but its not-exists condition walks another role. Another shares her documents beside the bans against her: the proof's excluding feed. Neither has the proof's canonical form: 403. A comparison that ignores not-exists conditions admits her."
     "RR-3, jinaga-spec#88"
     [save memo, write alice 14 "memo", .read alice 14 [alice]]
-    ["vectors: ignore not-exists conditions"] (unbannedBy "user")
+    ["admits_iff: ignore not-exists conditions"] (unbannedBy "user")
     [{ share := unbannedBy "issuer", user := some theUser }, { share := bansOfOwner "user", user := some theUser }],
   make "shared-with-everyone"
     "A rule with no user query shares a group's documents with everyone: Eve, a member of no group, gets the plan. A reader still needs a valid token."
@@ -719,7 +719,7 @@ def contentCases : List ContentCase := [
     "The proof is Alice's documents with no ban against her that is not undone. The only rule shares her documents with no ban against her at all: the same, but for the condition inside its condition. The canonical forms differ there: 403, before any ban. A comparison that ignores conditions inside conditions admits her."
     "RR-3, jinaga-spec#88"
     [save memo, write alice 14 "memo", .read alice 14 [alice]]
-    ["vectors: ignore the conditions inside conditions"] ownDocuments [{ share := unbannedBy "user", user := some theUser }],
+    ["admits_iff: ignore the conditions inside conditions"] ownDocuments [{ share := unbannedBy "user", user := some theUser }],
   make "banned-document"
     "`(g: Group) { d: Document [d->group: Group = g, !E { b: Ban [b->doc: Document = d] }] } => d`, under a rule with the same share specification shared with the group's members. Alice reads the plan; once it is banned, she is refused it, though she may still receive the plan and the ban as facts; the plan's revision, not banned, she reads."
     "RR-3, RR-4, T4, jinaga-spec#88"
@@ -759,14 +759,14 @@ def contentCases : List ContentCase := [
     "RR-3, jinaga-spec#88, jinaga/jinaga.js#477"
     [saveAll (ownedFacts ++ [reversed]), write alice 15 "shared", write mallory 24 "reversed", .read alice 15 [4, 5],
       .read mallory 15 [4, 5], .read mallory 24 [5, 4], .read mallory 24 [4, 5]]
-    ["vectors: try every type-matching assignment of the givens"] primaryAndSecondary
+    ["admits_iff: try every type-matching assignment of the givens"] primaryAndSecondary
     [{ share := primaryAndSecondary, user := some firstOwner }] with content := owned, writers := ownedWriters },
   { make "symmetric-givens"
     "`(a: Group, b: Group) { d: Document [d->group: Group = a, d->group: Group = b] } => d`, under a rule with the same share specification shared with the owner of `a`. Swapping the givens gives the same canonical form, so both assignments correspond: with groups 5 and 4, the rule names Mallory, who owns 5, and, under the swapped assignment, Alice, who owns 4. Both read the document; Eve is refused."
     "RR-3, jinaga-spec#88"
     [saveAll (ownedFacts ++ [linkedDoc]), write alice 23 "linked", .read alice 23 [5, 4], .read mallory 23 [5, 4],
       .read eve 23 [5, 4]]
-    ["vectors: take only the first correspondence"] documentsInBoth
+    ["read_admitted: take only the first correspondence"] documentsInBoth
     [{ share := documentsInBoth, user := some firstOwner }] with content := owned, writers := ownedWriters },
   { make "given-named-twice"
     "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`. The proof is the same with the comment in a third group `c`. jinaga.js's walk meets `b` first inside the not-exists condition and forgets it there, so the rule's skeleton has two inputs for `b` where the proof's has `b` and `c`, and the skeletons are equal. The canonical forms are not: the proof's has three givens, the rule's two. Alice, the owner of group 4, is refused Mallory's comment in group 8, and so is Mallory."
@@ -784,7 +784,7 @@ def contentCases : List ContentCase := [
     "The rule shares a group's documents that are in one of its archives, `(g: Group) { d: Document [d->group: Group = g] e: Document [e->archive: Archive->group: Group = g, e = d] } => e`, with the group's owner. Alice's proof drops `e = d`: every document in one of the group's archives, whatever its group, beside each of the group's documents. Its canonical form is not the rule's, so she is refused Mallory's document of group 5 in group 4's archive, and her own too. jinaga.js drops `e = d` from the skeleton, so it admits her (jinaga/jinaga.js#478)."
     "RR-3, jinaga-spec#88, jinaga/jinaga.js#478"
     [saveAll ownedFacts, write alice 16 "report", write mallory 17 "stray", .read alice 17 [4], .read alice 16 [4]]
-    ["vectors: drop a zero-role path condition on a known unknown"] (archivedDocuments false)
+    ["admits_iff: drop a zero-role path condition on a known unknown"] (archivedDocuments false)
     [{ share := archivedDocuments, user := some groupOwner }] with content := owned, writers := ownedWriters },
   { make "archived-documents"
     "The rule's own share specification, `(g: Group) { d: Document [d->group: Group = g] e: Document [e->archive: Archive->group: Group = g, e = d] } => e`, under that rule, shared with the group's owner: Alice, who owns group 4, reads its document in its archive; Mallory is refused it. The rule's solution does not bind Mallory's document of group 5 in the same archive: 403 for Alice too."
@@ -797,7 +797,7 @@ def contentCases : List ContentCase := [
     "`(g: Group) { x: Group [x = g] d: Document [d->group: Group = x] } => d` reads the documents of a group, as the rule for a group's documents does, but `x = g` puts the group, a given, in its tuple, where the rule's has only the document. The canonical forms differ in their tuples: 403 for Alice, a member."
     "RR-3, jinaga-spec#88"
     (planStored ++ [.read alice 10 [1]])
-    ["vectors: ignore the facts of the tuple merged into givens"] documentsBesideItsGroup,
+    ["admits_iff: ignore the facts of the tuple merged into givens"] documentsBesideItsGroup,
   make "conditions-in-either-order"
     "A rule shares a group's documents neither deleted nor hidden, with its members. Alice's proof is the same with its two not-exists conditions in the other order. The canonical forms pair conditions by a bijection, so they are equal: Alice reads the plan, and Eve is refused."
     "RR-3, T7, jinaga-spec#88"

@@ -2369,9 +2369,37 @@ through which rules name the reader and Relevant(u, G). A user query reads
 facts outside Relevant(u, G), which T6 allows as "which rules name `u`", but
 separating that from the rest needs a proof that a rule's key specification,
 under a naming assignment, reads only its feeds' facts (`feeds_cover` for the
-key specification). Intersected feeds are not modelled. T4 quantifies over
-every assignment of a rule's givens, so it does not fix which assignments the
-check tries; the vectors do (`ContentMutants.lean`, the `vectors:` mutants).
+key specification). Intersected feeds are not modelled.
+
+**Which assignments the check tries (jinaga-spec#94, 2026-12-04).** T4
+quantifies over every assignment of a rule's givens, so by itself it does not
+say which ones the check tries: a mutant that tries every assignment of the
+same types (jinaga/jinaga.js#477), or compares forms more loosely, admits
+only keys in Returned and passes T4. `admits_iff` (`Proofs/Content.lean`)
+closes that: `Policy.admits` holds exactly when, for some rule and some
+descendant `d'` of its share specification, some assignment a correspondence
+of a descendant of the proof to `d'` fixes (`Rule.Assigns`) names the reader
+(`Rule.names_iff`: no user query, or a bound one that yields them) and binds
+the key (`Specification.Binds`: `d'.keySpec` well formed and connected, the
+givens `d'` uses held by the store, and a solution of `d'`'s matches binding
+an unknown to the key). It is `Policy.Returned` with the assignment held to
+those the proof's shape fixes, and with the two conditions Returned leaves
+out: held givens, and a key specification the engine can run. Both
+directions were already there as `keyProof_sound`, `keyProof_complete` and
+`content_equivalent`; the theorem only states them as one equivalence, and
+`read_returned` and `content_equivalent` are now its corollaries.
+
+`check-content` tests `admits_iff` on every read, and the mutants that only
+the vectors caught are caught by it: matching a rule specification that
+contains the proof's, ignoring not-exists conditions, nested conditions or
+the facts merged into givens, trying every assignment by type, dropping a
+zero-role path condition, and skipping the check that the rule's givens are
+held. Taking only the first correspondence refuses a reader the rules admit,
+so `read_admitted` catches it. The random histories did not reach four of
+them, so the fixture reads their shapes: a symmetric rule read through its
+second correspondence, a document whose groups are the proof's the other way
+round, a rule's specification with the group in the tuple, and a condition
+that differs from the rule's only inside it.
 
 **Rejected along the way.**
 

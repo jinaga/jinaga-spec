@@ -61,7 +61,10 @@ last checked; check the issue before acting on one.
   (`read_returned`) says the read returns only keys in Returned(u, G):
   never an ancestor (a banned document's revision does not open the banned
   prior), a given, or a fact bound only inside a condition (a Ban inside
-  `!E`, a comment inside `E`). "No feeds" is no longer a refusal of its own:
+  `!E`, a comment inside `E`). `admits_iff` (jinaga-spec#94, 2026-12-04)
+  says exactly what the read decides: Returned, with the assignment held to
+  those a correspondence of the proof fixes (`Rule.Assigns`), the givens
+  held, and the rule's key specification well formed and connected. "No feeds" is no longer a refusal of its own:
   a rule `(d) { x [x = d] } => x` returns `x` to the users it names. The
   proof's projection plays no part (T5, `admits_erase`), so
   `key-through-a-field` is admitted as an instance of it, and the
@@ -156,11 +159,6 @@ last checked; check the issue before acting on one.
 - jinaga-spec#93 (from #88), intersected feeds are not modelled. jinaga-server serves
   one to its owner without a check; T1 would need a lemma that such a feed
   filters itself (jinaga/jinaga-server#323, item 4).
-- jinaga-spec#94 (from #88), T4 is stated against Returned, which quantifies over every
-  assignment of a rule's givens; the check tries only those a correspondence
-  fixes. Which assignments it tries is fixed by the vectors and
-  `read_admitted`, not by a theorem; the `vectors:` mutants in
-  `ContentMutants.lean` are the ones only vectors catch.
 
 - jinaga-spec#45: superseded by jinaga-spec#60 (2026-11-24). Unused givens
   are allowed: `ConnectedDescendants` (`Connected.lean`) no longer asks that

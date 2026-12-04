@@ -6,12 +6,14 @@ import CheckGen
 
 One read handler, one write handler and one save step, parameterized over the
 rule each mutant breaks. Shared by `check-content`, which checks that
-`read_returned` (T4), `admits_erase` (T5), `read_admitted`, SEC-2 to SEC-5,
-`read_badRequest`, `Replicator.save_fresh`, `Replicator.run_closed` and the
-hold's theorems rule out each one, and `lake exe vectors`, which checks that
-the content vectors catch each one. A mutant labelled `vectors:` admits more
-than the rules do, but only what some rule's own specification returns, so no
-theorem tells it apart: the vectors of jinaga-spec#88's table do.
+`read_returned` (T4), `admits_iff`, `admits_erase` (T5), `read_admitted`,
+SEC-2 to SEC-5, `read_badRequest`, `Replicator.save_fresh`,
+`Replicator.run_closed` and the hold's theorems rule out each one, and
+`lake exe vectors`, which checks that the content vectors catch each one. A
+mutant labelled `admits_iff:` admits more than the rules do, but only what
+some rule's own specification returns, so `read_returned` does not tell it
+apart: it tries an assignment no correspondence fixes, or skips a part of
+`Specification.Binds`, which `admits_iff` rules out (jinaga-spec#94).
 -/
 open JinagaSpec
 
@@ -447,23 +449,24 @@ def admissionMutants : List (String × Admission) := [
     { keySpec := fun d => (d.mapMatches fun _ => dropNested).keySpec }),
   ("read_admitted: match the proof's specification only, not its child specifications", { children := false }),
   ("admits_erase: check the key at the labels the proof projects", { ownProof := true }),
-  ("vectors: skip the check that the rule's givens are held", { held := false })
+  ("admits_iff: skip the check that the rule's givens are held", { held := false })
 ]
 
-/-- Mutants of the correspondence. Those labelled `vectors:` change which
+/-- Mutants of the correspondence. Those labelled `admits_iff:` change which
 specifications match, or under which assignment, but each admits only what
 some rule's own specification returns, under some assignment that names the
-reader: no theorem tells them apart, and only the vectors catch them. -/
+reader: `read_returned` allows them, and `admits_iff` does not, since the
+assignment is not one a correspondence fixes (`Rule.Assigns`). -/
 def corrMutants : List (String × Corr) := [
-  ("vectors: match a rule specification that contains the proof's", comparing { within := true }),
-  ("vectors: ignore not-exists conditions", comparing { conds := false }),
-  ("vectors: ignore the conditions inside conditions", comparing { nested := false }),
-  ("vectors: ignore the facts of the tuple merged into givens", comparing { typed := false }),
+  ("admits_iff: match a rule specification that contains the proof's", comparing { within := true }),
+  ("admits_iff: ignore not-exists conditions", comparing { conds := false }),
+  ("admits_iff: ignore the conditions inside conditions", comparing { nested := false }),
+  ("admits_iff: ignore the facts of the tuple merged into givens", comparing { typed := false }),
   ("read_admitted: pair conditions in the order written", comparing { ordered := true }),
-  ("vectors: try every type-matching assignment of the givens", everyAssignment),
-  ("vectors: drop a zero-role path condition on a known unknown", jinagaAliases),
+  ("admits_iff: try every type-matching assignment of the givens", everyAssignment),
+  ("admits_iff: drop a zero-role path condition on a known unknown", jinagaAliases),
   ("read_admitted: merge two givens the matches equate, binding the first", mergeGivens),
-  ("vectors: take only the first correspondence", { cmp := fun s t => (({} : Compare).cmp s t).take 1 })
+  ("read_admitted: take only the first correspondence", { cmp := fun s t => (({} : Compare).cmp s t).take 1 })
 ]
 
 def mutants : List (String × Mutant) :=

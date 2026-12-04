@@ -57,8 +57,7 @@ theorem read_objects_returned {P : Policy} {r r' : Replicator} (hs : r.store = r
     · rw [Replicator.read_bound hb, Replicator.read_bound hb, ← hs]
       cases ha : P.admits r.store u key p
       · rfl
-      · obtain ⟨R, hR, hr⟩ := List.any_eq_true.1 ha
-        rw [ho u rfl ⟨R, hR, Rule.returns_sound hr⟩]
+      · rw [ho u rfl (admits_returned ha)]
 
 /-- **T6, the cache.** The cached replicator's answer depends on the saves and
 uploads of the history alone, not on the reads before it, whoever made them. -/
