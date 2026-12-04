@@ -38,11 +38,15 @@ SEC-5 hold of `read` on every state.
 tries only those a correspondence of a descendant of the proof to a descendant
 of the rule's share specification fixes (`Rule.Assigns`). `admits_iff`
 (jinaga-spec#94) says exactly what it decides: some rule, under one of those
-assignments, names the reader (`Rule.names_iff`) and binds the key
+assignments, names the reader (`Rule.names_iff`: it has no user query, or its
+user query is bound and yields the reader) and binds the key
 (`Specification.Binds`: a solution of the rule descendant's matches binds an
 unknown to the key, the store holds the givens it uses, and its
-`Specification.keySpec` is well formed and connected). T4 is the half of it
-that forgets which assignment (`admits_returned`), and
+`Specification.keySpec` is well formed and connected). That is
+`Policy.Returned` with the assignment held to those, and three conditions
+`Policy.Returned` does not ask: the user query is bound, the givens are held,
+and the key specification is well formed and connected. T4 is the half of it
+that forgets which assignment and those three (`admits_returned`), and
 `Proofs/Projections.lean` proves the decision independent of the proof's
 projections (T5).
 
@@ -369,7 +373,11 @@ theorem lookup_zip_mapM {v : Name → Option FactId} : ∀ {ls : List Label} {xs
 /-- What the content read asks of a rule's descendant `d` under the
 assignment `a` (`keyProof_iff`): a solution of `d`'s matches, from the givens
 of `a`, binds one of its unknowns to `key`; the store holds the givens `d`
-uses; and `d.keySpec` is well formed and connected, which reads no store. -/
+uses; and `d.keySpec` is well formed and connected, which reads no store.
+Neither follows from `d` having the canonical form of a descendant of a bound
+proof: a reserved label is not in the form, and connectivity is of the
+matches in the order written (`rule-declares-reserved-label`,
+`rule-feed-not-joined`). -/
 def Specification.Binds (d : Specification) (g : Graph) (a : Env) (key : FactId) : Prop :=
   (isWellFormedDeep d.keySpec && isConnectedDeep d.keySpec) = true ∧ (∀ l ∈ d.usedGiven, g.has a l = true) ∧
     ∃ σ ∈ evalMatches g a d.matchList, ∃ m ∈ d.matchList, σ m.unknown.name = some key
@@ -404,14 +412,11 @@ theorem mapM_isSome {α β : Type} {f : α → Option β} : ∀ {L : List α}, (
     obtain ⟨ys, hys, hl⟩ := mapM_isSome fun z hz => h z (List.mem_cons_of_mem _ hz)
     exact ⟨y :: ys, by simp [List.mapM_cons, hy, hys], by simp [hl]⟩
 
-/-- **The converse of `keyProof_sound`.** When `a` gives every used given a
-fact the store holds, and `d.keySpec` is well formed and connected, the key
-proof confirms every fact a solution from `a` binds to an unknown. -/
-theorem keyProof_complete {d : Specification} (hc : d.canonical = true)
-    (hkb : (isWellFormedDeep d.keySpec && isConnectedDeep d.keySpec) = true) {a : Env}
-    (hheld : ∀ l ∈ d.usedGiven, g.has a l = true) {σ : Env} (hσ : σ ∈ evalMatches g a d.matchList)
-    {m : Match} (hm : m ∈ d.matchList) (hk : σ m.unknown.name = some key) :
+/-- **The converse of `keyProof_sound`.** The key proof is bound and confirms
+every key `d` binds under `a`. -/
+theorem keyProof_complete {d : Specification} (hc : d.canonical = true) {a : Env} (h : d.Binds g a key) :
     (d.keyProof a).any (fun q => q.bound && q.confirms g key) = true := by
+  obtain ⟨hkb, hheld, σ, hσ, m, hm, hk⟩ := h
   obtain ⟨gs, hgs, hlen⟩ := mapM_isSome (f := fun l : Label => a l.name) fun l hl => by
     have := hheld l hl
     simp only [Graph.has] at this
@@ -435,7 +440,7 @@ theorem keyProof_complete {d : Specification} (hc : d.canonical = true)
 /-- **What a bound key proof decides.** -/
 theorem keyProof_iff {d : Specification} (hc : d.canonical = true) {a : Env} :
     (d.keyProof a).any (fun q => q.bound && q.confirms g key) = true ↔ d.Binds g a key := by
-  refine ⟨fun h => ?_, fun ⟨hkb, hheld, σ, hσ, m, hm, hk⟩ => keyProof_complete hc hkb hheld hσ hm hk⟩
+  refine ⟨fun h => ?_, keyProof_complete hc⟩
   simp only [Option.any_eq_true, Bool.and_eq_true] at h
   obtain ⟨q, hq, hb, hk⟩ := h
   exact keyProof_sound hc hq hb hk
@@ -445,7 +450,10 @@ descendant `d'` of the rule's share specification, the assignments of its
 givens that some correspondence of a descendant of the proof's specification
 to `d'` fixes: each given of `d'` takes the fact the proof gives the given it
 corresponds to. A symmetric form has several; an assignment that only matches
-by type is not one (jinaga/jinaga.js#477). -/
+by type is not one (jinaga/jinaga.js#477). `Rule.mem_contentMatches` says
+these are the assignments `Rule.contentMatches` lists. Not `Rule.assignments`
+(`Content.lean`), which lists the same for one feed of a proof against the
+rule's feeds, for the fact read (`Rule.covers_sound`). -/
 def Rule.Assigns (R : Rule) (p : Proof) (d' : Specification) (a : Env) : Prop :=
   d' ∈ R.share.descendants ∧
     ∃ d ∈ p.spec.descendants, ∃ γ ∈ d.correspondences d', a = assignment γ (d.bindGivens p.givens)
@@ -462,8 +470,11 @@ descendant `d'` of its share specification and some assignment a
 correspondence of the proof to `d'` fixes (`Rule.Assigns`), the rule names
 `u` (`Rule.names_iff`) and `d'` binds an unknown to `key`
 (`Specification.Binds`). So the read is `Policy.Returned` with the
-assignments held to those the proof's shape fixes: no other assignment is
-tried, and each of those is. -/
+assignments held to those the proof's shape fixes, no other assignment is
+tried, and each of those is; and with three conditions `Policy.Returned`
+(through `Rule.Names`) does not ask: the rule's user query is bound
+(`Rule.names_iff`), the store holds the givens `d'` uses, and `d'.keySpec` is
+well formed and connected (`Specification.Binds`). -/
 theorem admits_iff {P : Policy} : P.admits g u key p = true ↔
     ∃ R ∈ P.rules, ∃ d' a, R.Assigns p d' a ∧ R.names g u a = true ∧ d'.Binds g a key := by
   simp only [Policy.admits, Rule.returns, List.any_eq_true, Prod.exists, Rule.mem_contentMatches, Bool.and_eq_true]
