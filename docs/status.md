@@ -142,7 +142,7 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
-- jinaga-spec#88, T6 in part. `Proofs/Noninterference.lean` proves that the
+- jinaga-spec#92 (from #88), T6 in part. `Proofs/Noninterference.lean` proves that the
   content read reads objects only at a key the rules return to the reader
   (`read_objects_returned`) and that the cache passes no decision between
   requests (`cached_read_events`); `held_noninterference`, `denied_final` and
@@ -153,10 +153,10 @@ last checked; check the issue before acting on one.
   specification, under an assignment that names the reader, reads only facts
   of that rule's feeds (`feeds_cover` read for the key specification). The
   feed endpoint and `/load` have T1 and T2, not T6.
-- jinaga-spec#88, intersected feeds are not modelled. jinaga-server serves
+- jinaga-spec#93 (from #88), intersected feeds are not modelled. jinaga-server serves
   one to its owner without a check; T1 would need a lemma that such a feed
-  filters itself.
-- jinaga-spec#88, T4 is stated against Returned, which quantifies over every
+  filters itself (jinaga/jinaga-server#323, item 4).
+- jinaga-spec#94 (from #88), T4 is stated against Returned, which quantifies over every
   assignment of a rule's givens; the check tries only those a correspondence
   fixes. Which assignments it tries is fixed by the vectors and
   `read_admitted`, not by a theorem; the `vectors:` mutants in
@@ -179,6 +179,15 @@ last checked; check the issue before acting on one.
   code was fixed in `287ef39`.
 - jinaga-spec#13: exactness when a batch's reads see later batches.
 - jinaga-spec#20: purge and purge compliance.
+- jinaga-spec#95: `verify.sh` fails at `inverse-diff.ts` against current
+  jinaga.js (68 of 400 disagree: `shakeTree` refusing unused givens,
+  jinaga/jinaga.js#141, and the new parse-time connectivity check). The
+  step was never updated when `run-vectors.ts` stopped excusing unused
+  givens. CI runs no jinaga.js cross-check, so only a local run shows it.
+- jinaga.js and jinaga-server port the #88 rules: jinaga/jinaga.js#479
+  (canonical forms in `DistributionEngine`, and the conformance pin) and
+  jinaga/jinaga-server#323 (content policy, `/read`, SQL, intersected
+  feeds).
 - jinaga-server#233: both SQL builders seed `FROM` with only the first edge's
   given.
 - jinaga.net: its vectors are pinned to an older jinaga-spec commit and need
