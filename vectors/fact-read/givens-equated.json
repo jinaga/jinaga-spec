@@ -91,7 +91,8 @@
         "labelRight": "x"}]}],
     "given":
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
-     {"label": {"type": "Group", "name": "b"}, "conditions": []}]}}],
+     {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+   "connectable": true}],
  "name": "givens-equated",
  "description":
  "`(a: Group, b: Group) { x: Group [x = a, x = b] d: Document [d->group: Group = x] } => d`, under a rule with the same share specification shared with the owner of `b`. The two givens stay two facts of the canonical form, so the rule's user query takes both: Alice, with group 4 for both, reads its documents; Mallory, with 5 and 4, is refused. Merging the givens binds only `a`, and refuses Alice."}

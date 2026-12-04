@@ -83,8 +83,8 @@
     "share":
     {"projection": {"type": "fact", "label": "d"},
      "matches": [],
-     "given":
-     [{"label": {"type": "Document", "name": "d"}, "conditions": []}]}}],
+     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+    "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

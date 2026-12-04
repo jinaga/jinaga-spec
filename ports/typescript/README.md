@@ -95,7 +95,13 @@ store or the batch); the harness checks both against each save's `fresh` and
 `closed`. Every response and the objects stored at the end must equal the
 vector's. Two port-only cases, which the Lean generator cannot express, check
 that a reader's proof with conditions on a given is refused with 400 and a
-user query with them authorizes nothing.
+user query with them authorizes nothing. Each rule's `connectable` must equal
+`isConnectable` (`content-store.ts`, the port of `Rule.isConnectable`): some
+writing of the rule (`writings.ts`, the port of `Writings.lean`) connects
+every feed and reads as the rule does. A vector with `factReads` is also read
+with `fact-read.ts` under its rules and under `rewritten`, the same rules
+written another way, and each reader's Relevant(u, G) (`relevant` on the
+store) must equal the vector's under both (jinaga-spec#104).
 
 Each history runs a second time against `content-cache.ts`, the port of
 `JinagaSpec/ContentCache.lean` (or the `CachedContentStore` that `CACHE_PORT`
@@ -129,7 +135,9 @@ Runs each `vectors/fact-read/` history against `fact-read.ts`, the port of
 `readFacts(user, proof)`, which answers 401 with no user, 400 for a proof that
 is not bound, 403 unless the rules admit the proof (`distributes`: every feed
 has the canonical form of some rule's feed, tuple included, under whose
-assignment the rule names the reader) and every projected label at every
+assignment the rule names the reader; a rule's feeds, `ruleFeeds`, are those
+of every writing of its share specification that connects them, enumerated
+by `writings.ts` from its normal form, jinaga-spec#104) and every projected label at every
 depth names an output or is reached from one (`projectsOutputs`), and
 otherwise the specification's results (`readsOf`). Each response must equal
 the vector's, results compared as sets of rows. `feeds(user, proof)`
@@ -137,13 +145,16 @@ the vector's, results compared as sets of rows. `feeds(user, proof)`
 answers the same user (`feed`, the port of `Replicator.feed`,
 `JinagaSpec/Serve.lean`: the feed's tuples if some rule covers it, otherwise
 403), and each answer must equal the step's `feeds` entry, tuples compared as
-a set. Then nine mutants (admit with
+a set. Then twelve mutants (admit with
 no feeds, skip the reach test, decide inputs by label name, admit when any
 projected label is an output, ignore fields and hashes, check the top-level
 specification only, admit a read, and serve its every feed, when some feed is
 covered, try every type-matching assignment of the givens,
 jinaga/jinaga.js#477, and drop a zero-role path condition that is not its
-match's first, jinaga/jinaga.js#478) must each fail some vector. Needs no
+match's first, jinaga/jinaga.js#478; and build a rule's feeds in the order
+it is written, in that order if it connects them and otherwise the first
+connected one, or in the first connected writing of its normal form,
+jinaga-spec#104) must each fail some vector. Needs no
 jinaga.js checkout.
 
 ## Content-hash vectors

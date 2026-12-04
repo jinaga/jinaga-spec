@@ -33,6 +33,19 @@ the renamed specification reads what the specification reads:
   `isConnected` refuses (`isConnected_asFeed`), or refuses an unused given that
   jinaga/jinaga-spec#60 allows (`connectedBreaks`).
 
+* **rule feeds** — each specification with at most `maxWritten` matches at
+  every depth (the writings grow factorially), as a rule's share
+  specification, written again in another order the scope allows
+  (`reorderMatches`): the same normal form, so the same feeds
+  (`Rule.feeds_normalize`, jinaga-spec#104); each of its feeds joined and of
+  the feeds' shape; page on a replica of what they deliver, on three graphs;
+  and, when the specification connects every feed as written, each of its
+  own feeds one with a rule feed (T7, `feed_own`). The specifications on
+  which one connected order, the first of the normal form, loses one of the
+  rule's own feeds are counted (`oneOrderLoses`), and `commentsAndTags`
+  written tags first must be one: that is why a rule's feeds are those of
+  every connected writing.
+
 A third of the specifications have child specifications, two deep at most
 (`genChildSpec`).
 
@@ -402,6 +415,14 @@ def main (args : List String) : IO UInt32 := do
   -- which it breaks each statement of `connectedBreaks`.
   let mut refused := 0
   let mut renamed := 0
+  -- jinaga-spec#104: specifications written every way, those with no
+  -- connected writing, rule feeds, and specifications on which one connected
+  -- order loses one of the rule's own feeds.
+  let mut written := 0
+  let mut unconnectable := 0
+  let mut ruleFeedCount := 0
+  let mut oneOrderLoses := 0
+  let mut reorderGen : StdGen × Nat := (mkStdGen (seed + 1299709), 0)
   let checks : List ConnectedMutant := {} :: connectedMutants.map (·.2)
   let tally (breaks : List (List Nat)) (s : Specification) : List (List Nat) :=
     (breaks.zip checks).map fun (ns, mu) =>
@@ -489,6 +510,45 @@ def main (args : List String) : IO UInt32 := do
         if t.first.isNone then t := { t with first := some (report s G env "deferral") }
       found := (found.zip mutants).map fun (was, (_, mu)) => was || caughtOn mu s G env B extra
     caught := (caught.zip found).map fun (n, b) => if b then n + 1 else n
+    -- The rule sharing the specification, and the same rule written again.
+    if writtenSize original ≤ maxWritten then
+      written := written + 1
+      let R : Rule := { share := original, user := none }
+      let (ms, reorderGen') := (reorderMatches original.matchList).run reorderGen
+      reorderGen := reorderGen'
+      let R' : Rule := { R with share := { original with matchList := ms } }
+      unless describeSpecification R'.share.normalize == describeSpecification R.share.normalize do
+        throw <| IO.userError s!"reorderMatches changed the normal form:\n{describeSpecification original}"
+      -- `Rule.feeds`, from the connected writings enumerated once.
+      let ws := R.connectedWritings
+      let fs := ws.flatMap (·.feeds)
+      unless (R'.feeds.map describeSpecification) == fs.map describeSpecification do
+        throw <| IO.userError s!"a rule written again has other feeds:\n{describeSpecification original}"
+      if ws.isEmpty then unconnectable := unconnectable + 1
+      ruleFeedCount := ruleFeedCount + fs.length
+      for f in fs do
+        unless isJoined f && feedShape f.matchList do
+          t := { t with shape := t.shape + 1 }
+          if t.first.isNone then t := { t with first := some s!"rule feed\n{describeSpecification original}\nfeed:\n{describeSpecification f}" }
+      -- T7: a rule connected as written keeps its own feeds.
+      if original.erase.isFeedable then
+        unless original.feeds.all fun f => fs.any f.equivalent do
+          t := { t with shape := t.shape + 1 }
+          if t.first.isNone then t := { t with first := some s!"feed_own\n{describeSpecification original}" }
+        let one := (ws.take 1).flatMap (·.feeds)
+        unless original.feeds.all fun f => one.any f.equivalent do oneOrderLoses := oneOrderLoses + 1
+      -- Three graphs, from the reordering's generator, so the random
+      -- specifications are those of the other checks.
+      for _ in [0:3] do
+        let ((G, env, extra), g) := (do
+          let G ← if written % 3 == 0 then genAcyclicGraph s 8 else genFeedGraph s 8
+          let env ← genEnv s G
+          let extra ← repeatGen (← below 3) (below 8)
+          return (G, env, extra) : Gen (Graph × Env × List FactId)).run reorderGen
+        reorderGen := g
+        unless pageHolds fs s G env (deliver fs G env) extra do
+          t := { t with page := t.page + 1 }
+          if t.first.isNone then t := { t with first := some (report s G env s!"page of the rule feeds, extra {extra}") }
   measureDownload
   unless (← checkExact) do
     IO.println "a candidate defers exactly while consistent and append-only"
@@ -499,6 +559,7 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"cover: {t.cover} wrong"
   IO.println s!"page: {t.page} wrong"
   IO.println s!"deferral: {t.defer} wrong"
+  IO.println s!"rule feeds: {written} specifications written every way, {unconnectable} with no connected writing, {ruleFeedCount} rule feeds; one connected order loses a rule's own feed on {oneOrderLoses}"
   for ((label, _), n) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {t.specs + feedCases.length} specifications"
   let fmt (ns : List Nat) := s!"accepts a product feed on {ns[0]!}, a feed isConnected refuses on {ns[1]!}, a specification isConnected refuses on {ns[2]!}; refuses an unused given on {ns[3]!}"
@@ -508,6 +569,14 @@ def main (args : List String) : IO UInt32 := do
   let checkOk := breaks[0]!.all (· == 0) && breaks.tail.all (·.any (· > 0))
   unless checkOk do
     IO.println "the connectivity check breaks a statement, or a mutant of it is caught on none"
+    return 1
+  -- `commentsAndTags` written tags first: the first connected writing of its
+  -- normal form is comments first, whose feeds hold none of the tags-first
+  -- feed that stops at the removed tags.
+  let R : Rule := { share := commentsAndTags true, user := none }
+  let one := (R.connectedWritings.take 1).flatMap (·.feeds)
+  if R.share.feeds.all fun f => one.any f.equivalent then
+    IO.println "one connected order keeps every feed of commentsAndTags written tags first"
     return 1
   match t.first with
   | none => return (if caught.any (· == 0) then 1 else 0)

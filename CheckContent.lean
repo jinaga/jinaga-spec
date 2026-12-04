@@ -155,68 +155,22 @@ def pairHolds (R R' : Rule) : Bool :=
       d.isKeyRunnable == d'.isKeyRunnable && d.correspondences d == d.correspondences d' &&
         d'.correspondences d' == d'.correspondences d
 
-/-- The labels a match names in its conditions, at any depth. -/
-partial def namedIn (m : Match) : List Name :=
-  m.conditions.flatMap fun
-    | .path pc => [pc.labelRight]
-    | .existential _ ms => ms.flatMap fun m' => m'.unknown.name :: namedIn m'
-
-/-- `ms` in a random order the scope allows: a match after every match whose
-unknown it names; each match's conditions, half the time, reversed; and the
-matches inside its conditions likewise. -/
-partial def reorderMatches (ms : List Match) : Gen (List Match) := do
-  let mut rest := []
-  for m in ms do
-    let mut cs := []
-    for c in m.conditions do
-      cs := cs ++ [← match c with
-        | .existential e ms' => do pure (Condition.existential e (← reorderMatches ms'))
-        | c => pure c]
-    rest := rest ++ [Match.mk m.unknown (if ← chance 1 2 then cs.reverse else cs)]
-  let mut out := []
-  for _ in [0:rest.length] do
-    let ready := rest.zipIdx.filter fun (m, _) =>
-      !rest.any fun m' => m'.unknown.name != m.unknown.name && (namedIn m).contains m'.unknown.name
-    if ready.isEmpty then return ms
-    let (m, i) := ready[← below ready.length]!
-    out := out ++ [m]
-    rest := rest.eraseIdx i
-  return out
-
 /-- The types of the unknowns of the matches, at any depth of condition. -/
 partial def matchTypes (ms : List Match) : List Name :=
   ms.flatMap fun m => m.unknown.type :: m.conditions.flatMap fun
     | .path _ => []
     | .existential _ ns => matchTypes ns
 
-/-- `RootedMatches`: every match, at any depth, has a path condition. -/
-partial def rooted (ms : List Match) : Bool :=
-  ms.all fun m => m.conditions.any (·.isPath) && m.conditions.all fun
-    | .path _ => true
-    | .existential _ ns => rooted ns
+/-- The part of a policy `admits_local` is checked on: its connectable rules
+(`Rule.isConnectable`). The fixture keeps a rule that is not well formed
+(`documentNotes pinLabel`), for a mutant of `admits_iff`; dropping it gives a
+policy that meets the theorem's hypotheses. -/
+def connectablePart (k : Prepared) : Policy :=
+  { k.policy with rules := ((k.policy.rules.zip k.writings).filter fun (R, ws) => ws.any R.share.readsAs).map (·.1) }
 
-/-- What `admits_local` asks of the rules: each descendant of each share
-specification is well formed (`isWellFormedDeep_iff`) and gives every match a
-path condition. -/
-def regular (R : Rule) : Bool :=
-  isWellFormedDeep R.share && R.share.descendants.all fun d => rooted d.matchList
-
-/-- The part of a policy `admits_local` is checked on: its `regular` rules.
-The fixture keeps a rule that is not well formed (`documentNotes pinLabel`),
-for a mutant of `admits_iff`; dropping it gives a policy that meets the
-theorem's hypotheses. -/
-def regularPart (P : Policy) : Policy := { P with rules := P.rules.filter regular }
-
-/-- The facts tupled for `u` on `g` (`Policy.Tupled`): those of every tuple
-of a feed of a rule's share specification, run with givens under which the
-rule names `u`. The assignments tried give each given a fact of `g` of its
-type. -/
+/-- The facts tupled for `u` on `g` (`Policy.Tupled`), with `k`'s rule feeds. -/
 def tupledFor (k : Prepared) (g : Graph) (u : User) : List FactId :=
-  (k.rules.flatMap fun (R, feeds, _) =>
-    let envs : List Env := R.share.given.foldr (fun l envs => envs.flatMap fun e =>
-      (g.filter (·.type == l.type)).map fun f => e.bind l.name f.id) [fun _ => none]
-    (envs.filter fun a => R.user.isNone || (R.userProof a).any (·.yields g u)).flatMap fun a =>
-      feeds.flatMap fun f => (f.spec.tuples g a).flatten).eraseDups
+  tupledBy (k.rules.map fun (R, feeds, _) => (R, feeds.map (·.spec))) g u
 
 /-- The stores `admits_local` compares for `u`, each as `(H ++ B, H ++ B')`.
 `H` is the facts tupled for `u` on `g` and `givens`, with their ancestors,
@@ -241,13 +195,12 @@ def secondStores (k : Prepared) (g : Graph) (u : User) (givens : List FactId) : 
   else []
 
 /-- For each read, the stores `admits_local` compares, if its hypotheses
-hold of some pair of `secondStores`: the proof is bound, the rules are
-`regular`, and the rules name the reader alike on both, under each assignment
+hold of some pair of `secondStores`, for `k`'s rules, all connectable
+(`connectablePart`): the proof is bound, and the rules name the reader alike on both, under each assignment
 a correspondence of the proof fixes. The reader's `H` holds the givens of all
 of the reader's reads. -/
 def localStores (k : Prepared) (g : Graph) (reads : List (Option User × FactId × Proof)) (bound : Proof → Bool) :
     List (Option (Graph × Graph)) :=
-  if !k.policy.rules.all regular then reads.map fun _ => none else
   let readers := (reads.filterMap (·.1)).eraseDups.map fun u =>
     (u, secondStores k g u (reads.flatMap fun (v, _, p) => if v == some u then p.givens else []).eraseDups)
   reads.map fun (user, _, p) => do
@@ -828,8 +781,10 @@ beside a group, with everyone, so that only the given not being held refuses
 not banned as `subject`, with the user; and three rules that return nothing,
 whatever the store holds: the documents the comments in a group name, with a
 user query that is not bound; a document's notes, the note under the
-reserved label, with everyone; and `commentsByAuthor` written document
-first, with everyone; and last, `commentsByAuthor` written author first, with
+reserved label, with everyone; a group's documents' comments not hidden
+beside their tags not removed, comments first, with its members, whose two
+connected orders have different feeds (jinaga-spec#104); and
+`commentsByAuthor` written document first, with everyone; and last, `commentsByAuthor` written author first, with
 everyone, which returns what the one before it does (`fixturePairs`). -/
 def fixtureRules : List Rule :=
   defaultRules ++ [{ share := folderGroups, user := some (membersOf ("f", "Folder") "Folder" []) },
@@ -843,7 +798,8 @@ def fixtureRules : List Rule :=
     { share := documentsInBoth, user := some firstOwner }, { share := documentsBesideGroup, user := none },
     { share := unbannedBy "subject", user := some theUser },
     { share := documentsNamedInGroup, user := some (besideAGroup groupOwner) },
-    { share := documentNotes pinLabel, user := none }, { share := commentsByAuthor false, user := none },
+    { share := documentNotes pinLabel, user := none }, { share := commentsAndTags false, user := some groupMembers },
+    { share := commentsByAuthor false, user := none },
     { share := commentsByAuthor true, user := none }]
 
 /-- The fixture's rules written two ways (`returns_indistinguishable`): its
@@ -851,11 +807,14 @@ last two, by index. -/
 def fixturePairs : List (Nat × Nat) := [(fixtureRules.length - 2, fixtureRules.length - 1)]
 
 /-- The fixture's fact reads: its content reads' proofs, and the fact read
-cases' (`FactReadCases.lean`), by user 100. -/
+cases' (`FactReadCases.lean`), by user 100: the last, `commentsAndTags`
+written tags first, is covered only by the feeds of the rule's other
+connected order (`feeds-of-another-order`). -/
 def factFixtureReads : List (Option User × Proof) :=
   fixtureReads.map (fun (u, _, p) => (u, p)) ++
     [(some 100, { spec := aliasFieldAndHash, givens := [802] }), (some 100, { spec := aliasInChild, givens := [802] }),
-     (some 100, { spec := documentAndParent, givens := [800] }), (some 100, { spec := ownDocuments, givens := [100] })]
+     (some 100, { spec := documentAndParent, givens := [800] }), (some 100, { spec := ownDocuments, givens := [100] }),
+     (some 100, { spec := commentsAndTags true, givens := [800] })]
 
 /-- Group 800's documents not deleted, projecting only the group. -/
 def groupOnly : Proof :=
@@ -1048,6 +1007,11 @@ def main (args : List String) : IO UInt32 := do
   -- hypothesis fails at the rules' own descendants, and the bound reads
   -- whose correspondences tell a pair apart.
   let mut reordered := 0
+  -- jinaga-spec#104: the policy's rules rewritten, the rules whose feeds in
+  -- written order change, and the reads checked.
+  let mut rewrittenRules := 0
+  let mut writtenFeedsChanged := 0
+  let mut rewriteReads := 0
   let mut pairsDistinguished := 0
   let mut readsDistinguished := 0
   let mut held := 0
@@ -1066,7 +1030,11 @@ def main (args : List String) : IO UInt32 := do
   let mut localHistories := 0
   let mut localReads := 0
   let mut fallback := 0
-  for _ in [0:histories] do
+  for hi in [0:histories] do
+    -- `Policy.distributes` and `Replicator.readFacts` enumerate each rule's
+    -- writings on every call (`Rule.feeds`), so the families are compared
+    -- with them on one history in four; every other check reads `Prepared`.
+    let sampled := hi % 4 == 0
     let ((g, hs, rs, rules, toHold, toRefuse), gen') := (do
       -- One history in three has child specifications.
       let (children, s) ← genContentSpec
@@ -1085,12 +1053,17 @@ def main (args : List String) : IO UInt32 := do
       -- proof's feeds are often covered by different rules, and sometimes
       -- one is not covered. The content read matches whole specifications,
       -- so likewise a rule for the specification and each of its child
-      -- specifications, two times in three.
+      -- specifications, two times in three. Not one with more than
+      -- `maxWritten` matches: its writings grow factorially.
       let mut rules := fixtureRules
       for f in s.feeds do
-        if ← chance 3 4 then rules := rules ++ [feedRule via (← chance 1 10) f]
+        if ← chance 3 4 then
+          let everyone ← chance 1 10
+          if writtenSize f ≤ maxWritten then rules := rules ++ [feedRule via everyone f]
       for d in s.descendants do
-        if ← chance 2 3 then rules := rules ++ [feedRule via (← chance 1 10) d]
+        if ← chance 2 3 then
+          let everyone ← chance 1 10
+          if writtenSize d ≤ maxWritten then rules := rules ++ [feedRule via everyone d]
       let memberUsers := extra.filterMap fun m => if m.type == "Member" then m.predecessors.lookup "user" else none
       let memberGroups := extra.filterMap fun m => if m.type == "Member" then m.predecessors.lookup "group" else none
       -- A few proofs, read again and again through the history: often by a
@@ -1154,6 +1127,20 @@ def main (args : List String) : IO UInt32 := do
           rules := rules ++ [R']
         else pairsDistinguished := pairsDistinguished + 1
     let policy := policyOf rules
+    -- Every rule written again in another order (`reorderMatches`): the same
+    -- normal form, so the rewrite theorems' hypothesis.
+    let mut rewritten := []
+    for R in rules do
+      let (ms, reorderGen') := (reorderMatches R.share.matchList).run reorderGen
+      reorderGen := reorderGen'
+      let R' := { R with share := { R.share with matchList := ms } }
+      unless R'.share.normalize == R.share.normalize do
+        throw <| IO.userError s!"reorderMatches changed a rule's normal form:\n{describeSpecification R.share}"
+      if !(ms == R.share.matchList) then
+        rewrittenRules := rewrittenRules + 1
+        if !(R'.share.feeds == R.share.feeds) then writtenFeedsChanged := writtenFeedsChanged + 1
+      rewritten := rewritten ++ [R']
+    let policy' := policyOf rewritten
     -- Only the copies that the batch admits, on the store the history ends with.
     let last := (Replicator.run policy (hs.filterMap Request.event?)).store
     let toRefuse := toRefuse.filter fun (u, key, p, B) =>
@@ -1232,7 +1219,7 @@ def main (args : List String) : IO UInt32 := do
       if let some u := user then
         unless k.admits r.store u key p == policy.admits r.store u key p do
           throw <| IO.userError "the admission family differs from Policy.admits"
-        unless ({} : Distribution).distributes k r.store u p == policy.distributes u p r.store do
+        if sampled && ({} : Distribution).distributes k r.store u p != policy.distributes u p r.store then
           throw <| IO.userError "the distribution family differs from Policy.distributes"
         unless k.reactive u p r.store == policy.reactive u p r.store do
           throw <| IO.userError "Prepared.reactive differs from Policy.reactive"
@@ -1244,10 +1231,24 @@ def main (args : List String) : IO UInt32 := do
         if p.confirms r.store key != p.yields r.store key then confirmDisagree := confirmDisagree + 1
     reads := reads + rs.length
     stored := stored + r.objects.length
+    -- `Policy.distributes_rewrite`, `Policy.shares_rewrite`, `Policy.relevant_rewrite`:
+    -- the rewritten policy prepared on its own, so each rule's feeds are
+    -- computed once (`Corr.rules`).
+    let k' := Prepared.of policy' specs
+    for (user, p) in factReads do
+      if let some u := user then
+        rewriteReads := rewriteReads + 1
+        unless k'.distributes u p r.store == k.distributes u p r.store && k'.shares p == k.shares p do
+          real := real + 1
+          if first.isNone then first := some s!"distributes_rewrite: {describeSpecification p.spec}"
+    for u in (factReads.filterMap (·.1)).eraseDups do
+      unless (tupledFor k' r.store u).mergeSort (· ≤ ·) == (tupledFor k r.store u).mergeSort (· ≤ ·) do
+        real := real + 1
+        if first.isNone then first := some s!"relevant_rewrite: user {u}"
     -- The fact read mutant family with no rule changed is `Replicator.readFacts`.
     for (user, p) in factReads do
-      let resp := r.readFacts policy user p
-      unless resp.key == (readFactsWith {} k r user p bound).key do
+      let resp := readFactsWith {} k r user p bound
+      if sampled && (r.readFacts policy user p).key != resp.key then
         throw <| IO.userError "the fact read mutant family differs from Replicator.readFacts"
       if let .results _ := resp then factServed := factServed + 1
     factCount := factCount + factReads.length
@@ -1258,8 +1259,9 @@ def main (args : List String) : IO UInt32 := do
     factCaught := (factCaught.zip factMutants).map fun ((n, by_), (_, mu)) =>
       let v := factViolations mu k r factReads bound
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
-    -- `admits_local` on the policy's regular rules (`regularPart`).
-    let kl := if policy.rules.all regular then k else Prepared.of (regularPart policy) specs (memo := true)
+    -- `admits_local` on the policy's connectable rules (`connectablePart`).
+    let connectable := connectablePart k
+    let kl := if connectable.rules.length == policy.rules.length then k else Prepared.of connectable specs (memo := true)
     let stores := localStores kl r.store rs bound
     if stores.any (·.isSome) then localHistories := localHistories + 1
     localReads := localReads + (stores.filter (·.isSome)).length
@@ -1274,7 +1276,8 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"real handlers: {real} histories break a statement; yields disagrees with readsOf on {disagree} reads, confirms with yields on {confirmDisagree} bound reads; bound reads no rule matches {unmatched}; served {served}"
   IO.println s!"pinned specifications {pinned}, read in written order (reorderChecked refuses) {fallback}"
   IO.println s!"rules written again in another order {reordered}, told apart from the original by their own correspondences {pairsDistinguished}; bound reads whose correspondences tell a pair apart {readsDistinguished}"
-  IO.println s!"admits_local: checked on {localReads} of {reads} reads, in {localHistories} of {histories} histories, on the regular rules of each policy"
+  IO.println s!"rules written again in another order, every rule of each policy {rewrittenRules}, their feeds in written order changed {writtenFeedsChanged}; fact reads checked the same under the rewritten policy {rewriteReads}"
+  IO.println s!"admits_local: checked on {localReads} of {reads} reads, in {localHistories} of {histories} histories, on the connectable rules of each policy"
   for ((label, _), (n, by_)) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"
   IO.println s!"fact reads {factCount}, served {factServed}"

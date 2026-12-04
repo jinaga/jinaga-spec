@@ -100,8 +100,8 @@
         "rolesRight": [{"predecessorType": "Group", "name": "group"}],
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "x"}]}],
-    "given":
-    [{"label": {"type": "Document", "name": "d"}, "conditions": []}]}}],
+    "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+   "connectable": true}],
  "name": "alias-as-a-field-and-a-hash",
  "description":
  "`(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] } => { mem = m title = x.title id = #x }`: the alias of the given is projected only as a field and a hash, which reveal it as much as the fact does. Under a rule with the same share specification, refused for Alice. A result holds, for a field or a hash, the fact it is read from."}

@@ -96,11 +96,29 @@ last checked; check the issue before acting on one.
   rule's specification as feeds, so the order-dependent check guarded nothing
   it uses. A reserved label (`__f`) is still refused: no specification may
   declare one, so that refusal is syntactic. Validating a policy's rules
-  (jinaga-spec#101) reuses `isKeyRunnable`. The fact read and the feed
-  endpoint still compare a proof's feeds with a rule's feeds in written order
-  (`Policy.distributes`), and `Policy.Tupled` is defined over them: neither
-  is invariant (`docs/findings.md`, "A rule is read as its canonical form";
-  jinaga-spec#104).
+  (jinaga-spec#101) reuses `isKeyRunnable`. The fact read, the feed
+  endpoint and `Policy.Tupled` read a rule's feeds, which are no longer
+  built in written order (next decision).
+- **A rule's feeds are those of every connected writing of it**
+  (jinaga-spec#104, decided 2026-12-04). `Rule.feeds` is the union of the
+  feeds of every writing of the share specification
+  (`Specification.writings`: every order of every level's matches and of
+  each match's existential conditions that the scope allows, enumerated
+  from the normal form, which sorts by text) whose feeds are all joined and
+  whose matches all have a path condition. Reason: two writings of a rule
+  must distribute the same proofs and tuple the same facts, and a rule
+  written in a connected order must keep its own feeds (T7). The relation is
+  "same normal form", not `Specification.Indistinguishable`: two writings
+  that differ in which end of a path condition carries it are
+  indistinguishable and have different connected orders (`docs/findings.md`,
+  "A rule's feeds are those of every writing of it"). Rejected: one
+  canonical order (no order-and-renaming-invariant choice without canonical
+  labeling, and it drops other writings' feeds, breaking T7); refusing a
+  rule not connected as written (jinaga.js, jinaga/jinaga.js#480). Cost:
+  Tupled is wider for a rule with several connected writings whose feeds
+  differ, so T1's bound is looser and T6's `Hidden` asks more. Renaming is
+  not covered by a theorem. Chosen without the user (the session could not
+  ask); to be confirmed.
 - **Canonical forms replace skeletons** (jinaga-spec#88, decided 2026-12-04;
   replaces the skeleton departures of 2026-12-03). `Canonical.lean` merges
   facts a level's equalities join (union-find), but never two outer labels
@@ -187,11 +205,12 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
-- jinaga-spec#104 (2026-12-04): make a rule's feeds, `Policy.Tupled` and
-  `Policy.distributes` invariant under reordering its matches. They are
-  built from `R.share.feeds` in written order; the content read already is
-  invariant (`returns_indistinguishable`). jinaga/jinaga.js#480, a rule
-  refused at registration in written order, waits on it.
+- jinaga-spec#104 (2026-12-04): branch `claude/charming-albattani-2soufx-104`
+  makes a rule's feeds, Tupled, Relevant, `distributes` and `shares`
+  invariant under rewriting a rule to the same normal form (decision above).
+  Left: renaming is not proved; that a writing reads as the rule does is
+  checked (`Specification.readsAs`), not proved. jinaga/jinaga.js#480 waits
+  on the decision.
 - jinaga-spec#101 (from #92, 2026-12-04): validate policies.
   `Proofs/Noninterference.lean` proves T6 on the fact store as a claim
   about two stores, `H ++ B` and `H ++ B'`, on which the rules name `u`
@@ -199,14 +218,17 @@ last checked; check the issue before acting on one.
   content read (`read_local`), the fact read (`readFacts_local`), the feed
   endpoint for every covered feed (`feed_local`), and `/load`
   (`load_local`). What it leaves is #101:
-  - No check enforces the hypotheses on the rules. `admits_local`,
-    `read_local`, `feed_local` and `page_local` assume each descendant of
-    each rule's share specification is `WellFormed` and has `RootedMatches`;
+  - No policy is validated. Since jinaga-spec#104, `admits_local` and
+    `read_local` assume `Rule.Connectable` of every rule, decided by
+    `Rule.isConnectable` (`Rule.isConnectable_iff`, ported as
+    `isConnectable` in `content-store.ts`; every vector rule carries
+    `connectable`, false for `content/rule-without-connected-order`);
+    `feed_local` and `page_local` assume nothing of the rules.
     `readFacts_local` and `reads_local` (as T3, `reads_relevant`) assume
-    `RootedMatches` of the proof's descendants. A policy is not validated,
-    and `RootedMatches` has no Bool check, port check or negative vector.
-    `check-content` asserts `admits_local` only on the rules that meet them
-    (`regularPart`).
+    `RootedMatches` of the proof's descendants, which `isRootedMatches`
+    (`Feeds.lean`, `isRootedMatches_iff`) now decides. #101 builds
+    `Policy.isValid` from these. `check-content` asserts `admits_local` only
+    on the connectable rules (`connectablePart`).
   - The theorems are about stores written `H ++ B`. That the endpoints
     answer alike on a permutation of the store is not proved.
   - `load_local` assumes the pages recorded as served to `u` name only

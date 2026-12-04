@@ -2875,26 +2875,11 @@ on 82 histories, the 82 that end with the fixture, by
 specification is rarely connected in one order of its matches and not in
 another.
 
-**Not invariant, and not changed here.**
+**Not invariant, and not changed here.** (`Policy.Tupled`, and so
+Relevant(u, G), and `Policy.distributes` were on this list, built from a
+rule's feeds in written order; they no longer depend on the order a rule is
+written in, below, jinaga-spec#104.)
 
-- *`Policy.Tupled`, and so Relevant(u, G), the bound of T1,* is defined over
-  `R.share.feeds`, built in written order. On a store with a group's
-  document `D`, the user's author `A` and a ban of `A`, and no comment, the
-  rule written document first tuples `D`, `A` and the ban, through the
-  product feed `d, a, Ban`; written author first, only `A` and the ban
-  (evaluated with `Specification.tuples` on the two orders). So the set
-  tupled for a user is not invariant. It is larger in the order whose feeds
-  are a product, and the extra facts are in no feed a bound proof's feed
-  corresponds to (a proof's feeds are joined), so T1 stays true and only its
-  bound is looser.
-- *`Policy.distributes`, which the fact read and the feed endpoint ask,*
-  compares the proof's feeds with the rule's feeds in written order. The
-  author-first proof has the feeds `a, Ban` and `a, d, c`; under the rule
-  written document first, whose feeds are `d, a, Ban` and `d, a, c`, the
-  first has no counterpart, so the proof is not distributed, and under the
-  rule written author first it is. This is #55's decision for feeds; whether
-  a rule's feeds, as opposed to a client's, should be built in a connected
-  order is open.
 - *RR-1 on the proof* (`Proof.bound`) refuses the document-first proof and
   admits the author-first one. That is order-dependent and kept: the proof
   is what the client sends, every endpoint that takes a specification
@@ -2920,7 +2905,164 @@ when one is written in such an order. jinaga-server's content read decides
 by feeds (`distributes`, before jinaga-spec#88) and so never reaches the
 rule's specification; the rule is refused before any read. Filed as
 jinaga/jinaga.js#480 (2026-12-04); what a rule's feeds should be is
-jinaga-spec#104.
+jinaga-spec#104, next.
+
+### A rule's feeds are those of every writing of it (jinaga-spec#104, decided 2026-12-04)
+
+**The defect.** A rule's feeds were `R.share.feeds`, built in the order the
+rule is written. `Policy.Tupled` (and so Relevant(u, G), T1's bound and
+T6's hypothesis), `Rule.assignments`, `Rule.covers`, `Policy.distributes`,
+`Rule.shares` and `Policy.shares` all read them. Two writings of
+`commentsByAuthor` have one canonical form, but written document first the
+rule's feed that stops at the ban is the product `d, a, Ban`, and the
+author-first proof's feed `a, Ban` has no counterpart: the fact read refused
+it, and on a store with a document, an author and its ban the rule tupled
+the document too.
+
+**The decision.** A rule's feeds (`Rule.feeds`, `Content.lean`) are the
+feeds of every *writing* of its share specification that connects them:
+
+* `Specification.writings` (`Writings.lean`) lists the specification with
+  the matches of every level (its own, each existential condition's at any
+  depth, each child specification's) in each order that puts a match after
+  every match of its level whose unknown it names (`ordersOf`,
+  `Match.needs`), and each match's path conditions followed by its
+  existential conditions in each order; fact, field and hash projections
+  dropped (`Specification.erase`, a feed has no projection); each well formed.
+* The writings are enumerated from the specification's normal form
+  (`Specification.normalize`), which sorts the matches of every level and the
+  conditions of every match by their text (`describeMatch`,
+  `describeCondition`). Two specifications with the same normal form have
+  the same writings, so the same rule feeds, by construction
+  (`Specification.writings_normalize`, `Rule.feeds_normalize`).
+* `Rule.connectedWritings` keeps the writings whose descendants give every
+  match a path condition (`isRootedMatches`, which jinaga.js asks before it
+  builds feeds) and whose feeds are all joined (`isJoined`):
+  `Specification.isFeedable`.
+
+A rule with no connected writing has no feeds and distributes nothing; one
+connected as written keeps its own feeds among the others, so T7
+(`feed_own`) still holds for it.
+
+**Invariance, proved.** `Proofs/Writings.lean`, for rules whose share
+specifications have the same normal form (and the same user query where it
+is read):
+
+| theorem | statement |
+|---|---|
+| `Rule.feeds_normalize` | the same rule feeds |
+| `Rule.assignments_normalize`, `Rule.covers_normalize` | the same assignments for a feed, so the same covers |
+| `Rule.shares_normalize` | the same shape test |
+| `Policy.tupled_rewrite`, `Policy.relevant_rewrite` | a policy whose rules are rewritten so: the same Tupled and Relevant(u, G) |
+| `Policy.distributes_rewrite`, `Policy.shares_rewrite` | the same fact read and feed decisions |
+| `Rule.feeds_erase` | a rule's projections play no part (T5's `distributes_erase` is unchanged) |
+
+No hypothesis beyond the same normal form: well-formedness and rootedness of
+the feeds come from the writings filter, not from the rule.
+
+**T6 reworked.** `binds_local` read the rule's own feeds in written order,
+which no longer are the rule's feeds. It now goes through a connected
+writing `W` of the rule that reads as the rule does (`Specification.readsAs`:
+descendants paired in order, `isKeyRunnable` alike, each corresponding to
+the other as to itself), so a canonical descendant of the rule binds what its
+pair binds (`Specification.binds_readsAs`, from the new
+`Specification.Binds.of_refl`, of which `Binds.of_indistinguishable` is now
+a corollary). `admits_local` and `read_local` assume `R.Connectable` of every
+rule (`Proofs/Writings.lean`) in place of "every descendant well formed and
+rooted"; `page_local` and `feed_local` assume nothing of the rules.
+`Rule.Connectable` is decided by `Rule.isConnectable` (`Content.lean`,
+`Rule.isConnectable_iff`), ported, with a negative vector (below);
+jinaga-spec#101's policy validation is to refuse a rule that fails it. That a
+writing in another order reads as the rule does is checked, not proved,
+in the style of `reorderOrSelf`: proving it would need `Form.equiv` to be
+invariant under permuting matches, which is not proved.
+
+**Rejected alternatives.**
+
+* *Indistinguishability as the relation* (`returns_indistinguishable`'s):
+  not enough for feeds. `(g, u) { d: Document [d->group = g] a: Author
+  [a->user = u, a->doc = d, !E { Ban }] }` and the same with
+  `a [a->user = u, !E { Ban }]` first and `d [d->group = g, d = a->doc]`
+  after are indistinguishable (a path condition written on either end has one
+  canonical form), but their connected orders differ: the first's feeds
+  include `d, a, Ban`, the second's `a, Ban`. Indistinguishability quotients
+  by the direction of a path condition, and writings do not, so the normal
+  form is the relation the theorems use.
+* *One canonical connected order.* No choice of one order is the same for
+  every writing of a rule and every renaming of its labels without numbering
+  them canonically; and any one order loses the feeds of the others, so a
+  rule written in another connected order would lose its own feeds and T7
+  (`feed_own`) would fail for it. `check-feeds` counts the specifications on
+  which the first connected writing of the normal form loses one of the
+  rule's own feeds. The union is the least set that keeps every connected
+  writing's own feeds and is the same for every writing.
+* *Keep written order and refuse a rule that is not connected as written*
+  (jinaga.js's behaviour, jinaga/jinaga.js#480): order-dependent, the defect
+  itself.
+
+**The cost.** Tupled is a union, so it is wider than any one order's for a
+rule with several connected writings whose feeds differ: T1's bound is
+looser, and T6's hypothesis `P.Hidden` asks more of the facts outside `H`.
+The enumeration is factorial in the matches of a level: a rule with six
+independent matches has 360 connected writings, and a history of
+`check-content` with two such rules took 24 seconds where the others take
+under one. Real rules have a few matches; the randomized checks take as a
+rule's share specification only specifications with at most five matches at
+every depth (`maxWritten`, `CheckGen.lean`), and `check-content` compares
+`Policy.distributes` and `Replicator.readFacts`, which enumerate the writings
+on every call, with the memoized decision on one history in four.
+
+**Not proved.** Renaming: the normal form sorts by text that names the
+labels, so two writings that differ by a renaming may have different normal
+forms, and no theorem says their feeds correspond. `check-content` does not
+rename rules either.
+
+**Mutants.** Three fact read mutants (`ContentMutants.lean`, and the same in
+`run-fact-read-vectors.ts`), each caught by `readFacts_bound` on the new
+fact read vector `feeds-of-another-order` (a rule written comments first,
+`commentsAndTags`, whose two connected orders have different feeds; Alice
+reads it tags first): "build a rule's feeds in the order it is written" (the
+definition before this change), "in the order it is written if that connects
+them, else in the first connected order" (a connected order chosen
+non-canonically), and "in one connected order, the first of its normal
+form". The `check-content` fixture holds the same rule and read; on seed 1's
+first 100 histories each is caught on 51, the histories that end with the
+fixture, and no random history catches one. The vectors also carry the
+negative case for the check: every rule of every content and fact read
+vector has `connectable`, false for `content/rule-without-connected-order`
+(a group's documents beside a user's authors, joined in no order) and for
+`rule-declares-reserved-label` (no writing is well formed).
+
+**Vectors.** `content/rule-feed-not-joined` gains `factReads` (Alice's fact
+read of the author-first proof under the document-first rule: 200), the rule
+written author first (`rewritten`), and Relevant(u, G) for her (`relevant`),
+which the generator checks is the same under both writings and the port
+checks under both. `fact-read/feeds-of-another-order` and
+`content/rule-without-connected-order` are new. Every other content and fact
+read vector changes only by the rules' new `connectable` field.
+
+**Randomized checks.** `check-content` writes every rule of each history's
+policy again in another order (`reorderMatches`), checks that the normal
+form is unchanged, and that every fact read is distributed and shared alike,
+and Relevant(u, G) is the same, under both policies; `admits_local` is
+checked on the policy's connectable rules (`Rule.isConnectable`). On seed
+1's first 100 histories: 1204 rules written again, 8266 fact reads compared,
+no difference; the mutant counts of the other mutants within two of
+`main`'s. `check-feeds` writes each specification with at most five matches
+as a rule again in another order, and checks that its rule feeds are
+unchanged, joined and of the feeds' shape, that page holds on a replica of
+what they deliver on three graphs, and that a rule connected as written
+keeps its own feeds (T7); and that the first connected writing of
+`commentsAndTags` written tags first loses one of its own feeds, the
+rejected single order. Seed 1: 264 specifications written every way, 16 with
+no connected writing, 604 rule feeds, nothing wrong.
+
+**jinaga.js.** jinaga.js builds a rule's feeds in written order and refuses
+the rule if they are not joined (jinaga/jinaga.js#480), so the
+document-first rule is not loaded at all. A connected rule distributes, in
+jinaga.js, only the proofs whose feeds match its written order's; the spec
+distributes those of every connected order. No new divergence is filed: #480
+covers the refusal, and the narrower distribution follows from it.
 
 ### Revocation and the proof cache: SEC-7 and NF-2
 

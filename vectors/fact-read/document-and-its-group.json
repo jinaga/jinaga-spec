@@ -98,7 +98,8 @@
         "rolesRight": [],
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "connectable": true},
   {"userText":
    "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
    "user":
@@ -156,7 +157,8 @@
             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
             "labelRight": "d"}]}],
         "exists": false}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "connectable": true},
   {"userText":
    "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
    "user":
@@ -215,7 +217,8 @@
         "rolesRight": [],
         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
         "labelRight": "d"}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "connectable": true},
   {"userText":
    "(d: Document) {\n    m: Member [\n        m->group: Group = d->group: Group\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
    "user":
@@ -264,7 +267,8 @@
         "rolesRight": [{"predecessorType": "Group", "name": "group"}],
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "d"}]}],
-    "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]}},
+    "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+   "connectable": true},
   {"userText":
    "(m: Member) {\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
    "user":
@@ -288,7 +292,8 @@
         "rolesRight": [{"predecessorType": "Group", "name": "group"}],
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "m"}]}],
-    "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]}},
+    "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]},
+   "connectable": true},
   {"userText": "(u: Jinaga.User) {\n} => u\n",
    "user":
    {"projection": {"type": "fact", "label": "u"},
@@ -325,7 +330,8 @@
             "exists": false}]}],
         "exists": false}]}],
     "given":
-    [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]}}],
+    [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+   "connectable": true}],
  "name": "document-and-its-group",
  "description":
  "`(g: Group) { d: Document [d->group: Group = g] } => { doc = d group = g }`: the group is a given, so an input, but each document's own path condition reaches it, so it is an ancestor of a fact the result binds to a label that is not an input. Alice reads both; Eve is refused."}

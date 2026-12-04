@@ -88,15 +88,13 @@ theorem Rule.isConnectable_iff {R : Rule} : R.isConnectable = true ↔ R.Connect
 
 /-- The connected writing `Rule.Connectable` names reads as the rule. -/
 theorem Rule.Connectable.readsAs {R : Rule} (h : R.Connectable) :
-    ∃ W ∈ R.connectedWritings, R.share.readsAs W = true := by
-  obtain ⟨W, hW, h⟩ := List.any_eq_true.1 (Rule.isConnectable_iff.2 h)
-  exact ⟨W, hW, h⟩
+    ∃ W ∈ R.connectedWritings, R.share.readsAs W = true :=
+  List.any_eq_true.1 (Rule.isConnectable_iff.2 h)
 
 /-- An item of a list has a partner in a list of the same length. -/
 theorem exists_mem_zip {α β : Type} {l₁ : List α} {l₂ : List β} (hl : l₁.length = l₂.length) {x : α}
     (hx : x ∈ l₁) : ∃ y, (x, y) ∈ l₁.zip l₂ := by
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hx
-  have hi2 : i < l₂.length := hl ▸ hi
   have h := List.getElem_mem (l := l₁.zip l₂) (n := i) (by simp; omega)
   rw [List.getElem_zip] at h
   exact ⟨_, h⟩
@@ -136,13 +134,9 @@ end
 /-- Two specifications with one normal form have the same writings. -/
 theorem Specification.writings_normalize {s t : Specification} (h : s.normalize = t.normalize) :
     s.writings = t.writings := by
-  have he : s.erase.normalize = t.erase.normalize := by
-    have hg := congrArg Specification.given h
-    have hm := congrArg Specification.matchList h
-    have hp := congrArg (fun s => (Specification.projection s).erase) h
-    simp only [Specification.normalize] at hg hm hp
-    simp only [Specification.normalize, Specification.erase, normalizeProjection_erase, hg, hm, hp]
-  simp only [Specification.writings, he]
+  have he (s : Specification) : s.erase.normalize = s.normalize.erase := by
+    simp only [Specification.normalize, Specification.erase, normalizeProjection_erase]
+  simp only [Specification.writings, he, h]
 
 variable {R R' : Rule}
 

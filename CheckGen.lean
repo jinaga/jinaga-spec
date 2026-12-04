@@ -357,3 +357,55 @@ def givenIds (s : Specification) (env : Env) : List FactId := s.given.filterMap 
 def replica (s : Specification) (g : Graph) (env : Env) (D : List FactId) (extra : List FactId) : Graph :=
   let held := closure g (D ++ givenIds s env ++ extra)
   g.filter (held.contains ·.id)
+
+/-! ## Writing a specification again -/
+
+/-- The labels a match names in its conditions, at any depth. -/
+partial def namedIn (m : Match) : List Name :=
+  m.conditions.flatMap fun
+    | .path pc => [pc.labelRight]
+    | .existential _ ms => ms.flatMap fun m' => m'.unknown.name :: namedIn m'
+
+/-- `ms` in a random order the scope allows: a match after every match whose
+unknown it names; each match's conditions, half the time, reversed; and the
+matches inside its conditions likewise. -/
+partial def reorderMatches (ms : List Match) : Gen (List Match) := do
+  let mut rest := []
+  for m in ms do
+    let mut cs := []
+    for c in m.conditions do
+      cs := cs ++ [← match c with
+        | .existential e ms' => do pure (Condition.existential e (← reorderMatches ms'))
+        | c => pure c]
+    rest := rest ++ [Match.mk m.unknown (if ← chance 1 2 then cs.reverse else cs)]
+  let mut out := []
+  for _ in [0:rest.length] do
+    let ready := rest.zipIdx.filter fun (m, _) =>
+      !rest.any fun m' => m'.unknown.name != m.unknown.name && (namedIn m).contains m'.unknown.name
+    if ready.isEmpty then return ms
+    let (m, i) := ready[← below ready.length]!
+    out := out ++ [m]
+    rest := rest.eraseIdx i
+  return out
+
+/-- The matches, at every depth of condition. -/
+partial def matchCount (ms : List Match) : Nat :=
+  ms.foldl (fun n m => n + 1 + m.conditions.foldl (fun k c => match c with
+    | .existential _ ns => k + matchCount ns
+    | .path _ => k) 0) 0
+
+/-- The matches of a projection's child specifications, at every depth. -/
+partial def projectionMatchCount : Projection → Nat
+  | .fact _ => 0
+  | .composite cs => cs.foldl (fun n c => match c with
+    | .specification _ ms p => n + matchCount ms + projectionMatchCount p
+    | _ => n) 0
+
+/-- The matches of a specification, at every depth, its child
+specifications' included. -/
+def writtenSize (s : Specification) : Nat := matchCount s.matchList + projectionMatchCount s.projection
+
+/-- The most matches, at every depth, of a specification the randomized checks
+take as a rule's share specification: a rule's feeds enumerate its writings
+(`Rule.feeds`), which grow factorially with them. -/
+def maxWritten : Nat := 5

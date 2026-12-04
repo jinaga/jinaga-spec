@@ -722,8 +722,41 @@ def answerToJson (x : Held) (r : Response) : Json :=
 def rulesToJson (rules : List Rule) : Json :=
   Json.arr (rules.map fun r =>
     Json.mkObj [("share", specificationToJson r.share), ("shareText", describeSpecification r.share),
+      ("connectable", r.isConnectable),
       ("user", match r.user with | some q => specificationToJson q | none => Json.null),
       ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray
+
+def readResponseToJson : ReadResponse → Json
+  | .results rs => Json.mkObj [("status", Json.num 200), ("code", "ok"), ("results", resultsToJson rs)]
+  | .badRequest => Json.mkObj [("status", Json.num 400), ("code", "bad_request")]
+  | .unauthenticated => Json.mkObj [("status", Json.num 401), ("code", "unauthenticated")]
+  | .forbidden => Json.mkObj [("status", Json.num 403), ("code", "forbidden")]
+
+/-- A content case's fact reads, on the store `r` its steps end with, and
+Relevant(u, G) for each of their readers: under its rules, and the same
+under the rules written another way (`Policy.distributes_rewrite`,
+`Policy.relevant_rewrite`), or the generator refuses the case. -/
+def contentFactReads (c : ContentCase) (r : Replicator) : List (String × Json) := Id.run do
+  if c.factReads.isEmpty then return []
+  let users : List User := (c.factReads.map (·.1)).eraseDups
+  let mut reads : Array Json := #[]
+  for (u, gs) in c.factReads do
+    let p : Proof := { spec := c.spec, givens := gs }
+    reads := reads.push (Json.mkObj [
+      ("read", Json.mkObj [("user", Json.num u), ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray)]),
+      ("expected", readResponseToJson (r.readFacts c.policy u p))])
+  return [("rewritten", rulesToJson c.rewritten), ("factReads", Json.arr reads),
+    ("relevant", Json.arr (users.map fun (u : User) => Json.mkObj [("user", Json.num u),
+      ("facts", Json.arr ((relevantTo c.policy r.store u).mergeSort (· ≤ ·) |>.map fun (x : Nat) => Json.num x).toArray)]).toArray)]
+
+/-- Whether a content case's fact reads and Relevant(u, G) are the same under
+its rules written another way. -/
+def contentRewriteHolds (c : ContentCase) (r : Replicator) : Bool :=
+  let P' := { c.policy with rules := c.rewritten }
+  (c.factReads.all fun (u, gs) => let p : Proof := { spec := c.spec, givens := gs }
+    (r.readFacts c.policy u p).key == (r.readFacts P' u p).key) &&
+  (c.factReads.all fun (u, _) =>
+    (relevantTo c.policy r.store u).mergeSort (· ≤ ·) == (relevantTo P' r.store u).mergeSort (· ≤ ·))
 
 def contentVector (c : ContentCase) : Json := Id.run do
   let P := c.policy
@@ -758,7 +791,9 @@ def contentVector (c : ContentCase) : Json := Id.run do
           ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray), ("ticks", Json.num n)]),
         ("answers", answers)])
     | .tick => steps := steps.push (Json.mkObj [("tick", true), ("answers", answers)])
-  return Json.mkObj [
+  unless contentRewriteHolds c r do
+    panic! s!"content case {c.name}: its rules written another way answer otherwise"
+  return Json.mkObj <| ([
     ("name", c.name),
     ("description", c.description),
     ("source", c.source),
@@ -771,7 +806,7 @@ def contentVector (c : ContentCase) : Json := Id.run do
       ("rules", rulesToJson c.rules)]),
     ("steps", Json.arr steps),
     ("expected", Json.mkObj [("objects", Json.arr (r.objects.reverse.map fun (k, o) =>
-      Json.mkObj [("key", Json.num k), ("bytes", Json.str o)]).toArray)])]
+      Json.mkObj [("key", Json.num k), ("bytes", Json.str o)]).toArray)])] : List (String × Json)) ++ contentFactReads c r
 
 /-- The mutant family with no rule changed answers as the specification's
 handlers do; each case catches the mutants it names; every mutant is caught by
@@ -811,12 +846,6 @@ def checkContentCases : IO Unit := do
       throw <| IO.userError s!"no content vector catches the mutant \"{label}\""
 
 /-! ## Fact read vectors -/
-
-def readResponseToJson : ReadResponse → Json
-  | .results rs => Json.mkObj [("status", Json.num 200), ("code", "ok"), ("results", resultsToJson rs)]
-  | .badRequest => Json.mkObj [("status", Json.num 400), ("code", "bad_request")]
-  | .unauthenticated => Json.mkObj [("status", Json.num 401), ("code", "unauthenticated")]
-  | .forbidden => Json.mkObj [("status", Json.num 403), ("code", "forbidden")]
 
 def feedResponseToJson : FeedResponse → Json
   | .page ts => Json.mkObj [("status", Json.num 200), ("code", "ok"),

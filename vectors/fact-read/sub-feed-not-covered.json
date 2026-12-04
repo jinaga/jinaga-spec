@@ -90,7 +90,8 @@
         "rolesRight": [{"predecessorType": "Jinaga.User", "name": "author"}],
         "rolesLeft": [],
         "labelRight": "d"}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "connectable": true}],
  "name": "sub-feed-not-covered",
  "description":
  "The only rule shares the authors of a group's documents. The proof's feed, the group's documents, is a sub-feed of it (jinaga.js's `skeletonContains`), but its canonical form is not the rule feed's: Alice is refused. Equality only."}

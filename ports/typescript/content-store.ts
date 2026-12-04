@@ -41,7 +41,10 @@
 //
 // The fact read (./fact-read.ts) still decides by feeds: every feed of the
 // proof has the canonical form of a rule's feed, tuple included, under whose
-// assignment the rule names the reader (`distributes`).
+// assignment the rule names the reader (`distributes`). A rule's feeds are
+// not those of the order it is written in, but those of every writing of its
+// share specification that connects them (`ruleFeeds`, ./writings.ts,
+// jinaga-spec#104), so two writings of a rule share the same proofs.
 //
 // A save is a batch, stored only if it is fresh (`isFresh`,
 // JinagaSpec/Content.lean), which the cache's invalidation needs
@@ -52,7 +55,8 @@
 import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, equivalent, usedGiven } from "./canonical.ts";
-import { descendants, isConnectedDeep, isWellFormed } from "./well-formed.ts";
+import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
+import { isRootedMatches, writings } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
 
 export type FactId = number;
@@ -147,19 +151,37 @@ export function userProof(rule: Rule, a: Env): Proof | undefined {
 }
 
 /**
- * The ways the rule may cover the feed: for each feed of its share
- * specification and each correspondence of the feed to it, the facts it gives
+ * The writing is one whose feeds the replicator serves: every match of every
+ * descendant has a path condition, and every feed is joined
+ * (`Specification.isFeedable`).
+ */
+export const isFeedable = (w: Specification): boolean =>
+    descendants(w).every(d => isRootedMatches(d.matches)) && specificationFeeds(w).every(f => isJoined(f));
+
+/** The writings of the rule's share specification that connect every feed (`Rule.connectedWritings`). */
+export const connectedWritings = (rule: Rule): Specification[] => writings(rule.share).filter(isFeedable);
+
+/**
+ * The rule's feeds: those of every writing of its share specification that
+ * connects them, not those of the order it is written in (`Rule.feeds`,
+ * jinaga-spec#104). A rule with no connected writing has none.
+ */
+export const ruleFeeds = (rule: Rule): Specification[] => connectedWritings(rule).flatMap(specificationFeeds);
+
+/**
+ * The ways the rule may cover the feed: for each feed of the rule
+ * (`ruleFeeds`) and each correspondence of the feed to it, the facts it gives
  * that feed's givens (`Rule.assignments`). Only the assignments some
  * correspondence fixes are tried, never every one that matches by type
  * (jinaga/jinaga.js#477).
  */
 export const assignments = (rule: Rule, feed: Proof): Env[] =>
-    specificationFeeds(rule.share).flatMap(f => correspondences(feed.specification, f)
+    ruleFeeds(rule).flatMap(f => correspondences(feed.specification, f)
         .map(gamma => assignment(gamma, bindGivens(feed.specification, feed.givens))));
 
-/** Some feed of the rule's share specification is one with the feed (`Rule.shares`). Reads no store. */
+/** Some feed of the rule (`ruleFeeds`) is one with the feed (`Rule.shares`). Reads no store. */
 export const shares = (rule: Rule, feed: Specification): boolean =>
-    specificationFeeds(rule.share).some(f => equivalent(feed, f));
+    ruleFeeds(rule).some(f => equivalent(feed, f));
 
 /** What the content read runs of a rule's descendant: its matches, projecting every unknown (`Specification.keySpec`). */
 export const keySpec = (d: Specification): Specification => ({
@@ -176,6 +198,32 @@ export const keySpec = (d: Specification): Specification => ({
  * validation asks it of each descendant of each rule's share specification.
  */
 export const isKeyRunnable = (d: Specification): boolean => isWellFormed(keySpec(d));
+
+const sameCorrespondences = (a: [string, string][][], b: [string, string][][]): boolean =>
+    JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The writing `w` reads as `s` does: their descendants, paired in order, pass
+ * `isKeyRunnable` alike, and each corresponds to the other as it does to
+ * itself (`Specification.readsAs`).
+ */
+export function readsAs(s: Specification, w: Specification): boolean {
+    const ds = descendants(s), ws = descendants(w);
+    return ds.length === ws.length && ds.every((d, i) => {
+        const d2 = ws[i];
+        return isKeyRunnable(d) === isKeyRunnable(d2) &&
+            sameCorrespondences(correspondences(d, d), correspondences(d, d2)) &&
+            sameCorrespondences(correspondences(d2, d2), correspondences(d2, d));
+    });
+}
+
+/**
+ * The rule has a writing that connects every feed and reads as the rule does
+ * (`Rule.isConnectable`, which decides `Rule.Connectable`): what
+ * `admits_local` (T6) asks of each rule. jinaga-spec#101's policy validation
+ * refuses a rule that fails it.
+ */
+export const isConnectable = (rule: Rule): boolean => connectedWritings(rule).some(w => readsAs(rule.share, w));
 
 /** `keySpec(d)`, run with the facts `a` gives its givens; none if `a` leaves one unbound (`Specification.keyProof`). */
 export function keyProof(d: Specification, a: Env): Proof | undefined {
@@ -244,6 +292,43 @@ export class ContentStore {
     /** Some feed of the rule's share specification is one with the feed, and the rule names the user under its assignment (`Rule.covers`). */
     covers(rule: Rule, user: User, feed: Proof): boolean {
         return assignments(rule, feed).some(a => this.names(rule, user, a));
+    }
+
+    /**
+     * The facts tupled for the user (`Policy.Tupled`, JinagaSpec/Proofs/Serve.lean):
+     * those of every tuple of a feed of a rule (`ruleFeeds`), run with givens
+     * under which the rule names the user. The assignments tried give each
+     * given a stored fact of its type. The user query is asked with
+     * `confirms`, which is `Proof.yields` on a bound query (`confirms_eq_yields`).
+     */
+    tupled(user: User): FactId[] {
+        const out = new Set<FactId>();
+        for (const rule of this.policy.rules) {
+            let envs: Env[] = [new Map()];
+            for (const l of [...rule.share.given].reverse())
+                envs = envs.flatMap(e => this.store.filter(f => f.type === l.label.type).map(f => new Map(e).set(l.label.name, f.id)));
+            const feeds = ruleFeeds(rule);
+            for (const a of envs) {
+                const q = userProof(rule, a);
+                if (rule.user !== null && !(q !== undefined && confirms(q.specification, q.givens, this.store, user))) continue;
+                for (const f of feeds)
+                    for (const t of this.tuples({ specification: f, givens: f.given.map((l: any) => a.get(l.label.name)!) }))
+                        t.forEach(x => out.add(x));
+            }
+        }
+        return [...out];
+    }
+
+    /** Relevant(u, G) (`Policy.Relevant`): the facts tupled for the user, and their ancestors. */
+    relevant(user: User): FactId[] {
+        const out = new Set<FactId>(this.tupled(user));
+        const todo = [...out];
+        while (todo.length > 0) {
+            const id = todo.pop();
+            const f = this.store.find(x => x.id === id);
+            for (const p of f?.predecessors ?? []) if (!out.has(p.id)) { out.add(p.id); todo.push(p.id); }
+        }
+        return [...out].sort((a, b) => a - b);
     }
 
     /** A feed's tuples: the facts each solution binds to its unknowns, in order (`Specification.tuples`). */

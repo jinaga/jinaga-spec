@@ -47,16 +47,18 @@ Then the answer to `u` is the same on both, a refusal included:
   content read is held, read the store only through the naming. These need
   no `H`.
 * `admits_local`, `read_local`: the content decision and the content read's
-  answer, when each descendant of each rule's share specification is well
-  formed and gives every match a path condition.
+  answer, when every rule is connectable (`Rule.Connectable`, decided by
+  `Rule.isConnectable`): some writing of it connects every feed and reads as
+  it does, so its canonical descendants bind what the writing's do, and the
+  writing's feeds are the rule's (jinaga-spec#104).
 * `readFacts_local`: the fact read's answer, up to the order of rows, when
   each descendant of the proof's specification gives every match a path
   condition; from `reads_local`, which says a read the rules allow reads on
   `H` what it reads on `H ++ B` (T3).
 * `feed_local`: the feed endpoint's answer, as a set of tuples, for every
-  feed, when each descendant of each rule's share specification is well
-  formed and gives every match a path condition (the same hypothesis);
-  from `page_local`, which
+  feed, with nothing asked of the rules: a rule's feeds come from writings
+  that are well formed and give every match a path condition
+  (`Rule.connectedWritings`); from `page_local`, which
   says a page of a feed a rule covers, through any correspondence, has on
   `H` the tuples it has on `H ++ B`. A covered feed's solutions are those of
   the rule's feed it corresponds to, on every graph
@@ -67,10 +69,10 @@ Then the answer to `u` is the same on both, a refusal included:
 
 ## Not proved
 
-* **That the hypotheses on the rules hold.** Nothing refuses a policy whose
-  share specifications are not well formed, or have a match with no path
-  condition. `check-content` asserts
-  `admits_local` only for rules that meet them.
+* **That the hypothesis on the rules holds.** Nothing refuses a policy with
+  a rule that is not connectable (jinaga-spec#101 is to, with
+  `Rule.isConnectable`). `check-content` asserts `admits_local` only for the
+  connectable rules.
 * **That the store's order does not matter.** The theorems are about stores
   written `H ++ B`. A replicator's store lists its facts in arrival order,
   and that these endpoints answer alike on a permutation of the store is

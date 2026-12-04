@@ -440,6 +440,11 @@ hash function:
   `Removal` of the membership and given back by a `Restore` of the removal, a
   Member's the membership's own user, and a user's own documents, hidden by a
   `Ban` and given back by an `Unban` (`ban-and-unban`), the user themselves.
+  Each rule carries `connectable` (`Rule.isConnectable`, jinaga-spec#104):
+  whether some writing of its share specification, in an order the scope
+  allows, connects every feed and reads as the rule does. A port must
+  compute the same; `admits_local` (T6) assumes it of every rule, and
+  `rule-without-connected-order` has a rule for which it is false.
 
 The key must be one the rule's solution binds to an unknown: not an ancestor
 of such a fact (`banned-prior`), not a given the rule does not match
@@ -478,6 +483,19 @@ first, whose feeds in that order are not joined, returns the comment to a
 proof written author first, as the rule written author first does: 200
 (`rule-feed-not-joined`, `returns_indistinguishable`).
 
+A case may also hold fact reads (jinaga-spec#104): `factReads`, each a
+`read` (user and givens) of the case's specification on the store the steps
+end with, with the answer of `POST /read` (`expected`, as in `fact-read/`
+below); `rewritten`, the same rules written another way; and `relevant`, for
+each reader, Relevant(u, G) on that store (`Policy.Relevant`: the facts of
+every tuple of a feed of a rule, run with givens under which the rule names
+the reader, and their ancestors, sorted). A rule's feeds are those of every
+writing of it that connects every feed (`Rule.feeds`), so the reads and
+Relevant(u, G) must be the same under `rules` and under `rewritten`
+(`Policy.distributes_rewrite`, `Policy.relevant_rewrite`).
+`rule-feed-not-joined`: the author-first proof is distributed under the
+document-first rule.
+
 A save is a batch: `save` holds its facts, `fresh` says whether the batch
 is fresh on the store before it (`isFresh`: no stored fact has the id of one of
 its facts, or names one as a predecessor), and `closed` whether every
@@ -507,7 +525,7 @@ their reads expect 400 (RR-1).
   "policy": {
     "content": [ { "fact": 10, "hash": "#plan", "maxLength": 100 } ],
     "writers": [ { "user": 100, "fact": 10 } ],
-    "rules": [ { "share": { ... }, "shareText": "(g: Group) { d: Document [ ... ] } => d",
+    "rules": [ { "share": { ... }, "shareText": "(g: Group) { d: Document [ ... ] } => d", "connectable": true,
                  "user": { ... }, "userText": "(g: Group) { m: Member [ ... ] ... } => u" }, ... ]
   },
   "steps": [
@@ -600,7 +618,7 @@ and `lake exe vectors` refuses a set of cases that leaves one uncaught.
   "description": "...",
   "source": "jinaga-spec#83",
   "specification": { ... }, "text": "...",   // the specification every read runs
-  "rules": [ { "share": { ... }, "shareText": "...", "user": { ... }, "userText": "..." } ],
+  "rules": [ { "share": { ... }, "shareText": "...", "connectable": true, "user": { ... }, "userText": "..." } ],
   "steps": [
     { "save": [ { "id": 10, "type": "Document", "predecessors": [ { "role": "group", "id": 1 } ] } ] },
     { "read": { "user": 100, "givens": [1] },          // user null: no token
@@ -621,7 +639,9 @@ per feed (`Policy.distributes`): the feeds of a read are `buildFeeds` of its
 specification, renamed first (`withDistinctLabels`), each run with the facts
 the read's givens bind to the givens it uses (`Proof.feeds`); the read needs
 at least one feed, and every feed must have the canonical form of some feed of
-some rule's share specification, tuple included, under whose correspondence
+some rule (`Rule.feeds`: the feeds of every writing of its share
+specification, in an order the scope allows, that connects every feed, not
+only of the order it is written in; `feeds-of-another-order`), tuple included, under whose correspondence
 the rule names the reader; different feeds may use different rules. It is
 also refused (403) unless every label the projection names, at every depth,
 as a fact, a field or a hash, is not an input (`Specification.isInput`: a
