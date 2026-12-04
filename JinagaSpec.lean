@@ -53,6 +53,7 @@ import JinagaSpec.Proofs.Canonical
 import JinagaSpec.Serve
 import JinagaSpec.Proofs.Serve
 import JinagaSpec.Proofs.Projections
+import JinagaSpec.Proofs.Page
 import JinagaSpec.Proofs.Noninterference
 import JinagaSpec.Content
 import JinagaSpec.Proofs.Content

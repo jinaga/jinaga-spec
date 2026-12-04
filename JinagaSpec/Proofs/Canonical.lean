@@ -21,6 +21,9 @@ means.
   a solution of `t`'s from the facts `γ` gives `t`'s givens
   (`assignment γ env`), binding each fact `s` binds to an unknown to some
   unknown of `t`. So the tuple of one names only facts in tuples of the other.
+  And the solution of `s` is one on every graph on which that solution of
+  `t` is one, so `s` keeps from one graph to another whatever solutions `t`
+  keeps (T6 for a covered feed's page, `page_local`).
 * **Every canonical specification corresponds to itself** under the identity
   of its givens (`correspondences_refl`), since its form is closed over its
   nodes and givens (`levelForm_closed`) and a closed form is one with itself
@@ -630,10 +633,14 @@ theorem canonical_of_correspondences {s t : Specification} {γ : List (Name × N
 /-- **Corresponding solutions.** If `γ` is a correspondence of `s` to `t`,
 every solution of `s`'s matches from `env` has a solution of `t`'s matches
 from the facts `γ` gives `t`'s givens, which binds every fact `s` binds to an
-unknown to an unknown of its own. -/
+unknown to an unknown of its own; and the solution of `s` is one on every
+graph on which that solution of `t` is one. So whatever keeps `t`'s solutions
+from one graph to another keeps `s`'s. -/
 theorem correspondences_sound {s t : Specification} {γ : List (Name × Name)} (hγ : γ ∈ s.correspondences t)
     {env σ : Env} (hσ : σ ∈ evalMatches g env s.matchList) :
-    ∃ σ' ∈ evalMatches g (assignment γ env) t.matchList, ∀ x ∈ names s.matchList, ∃ y ∈ names t.matchList, σ x = σ' y := by
+    ∃ σ' ∈ evalMatches g (assignment γ env) t.matchList,
+      (∀ x ∈ names s.matchList, ∃ y ∈ names t.matchList, σ x = σ' y) ∧
+      ∀ g' : Graph, σ' ∈ evalMatches g' (assignment γ env) t.matchList → σ ∈ evalMatches g' env s.matchList := by
   simp only [Specification.correspondences] at hγ
   split at hγ
   · rename_i hc
@@ -654,9 +661,35 @@ theorem correspondences_sound {s t : Specification} {γ : List (Name × Name)} (
     obtain ⟨τt, hτt, hp⟩ := extend (σ := env) (σ' := assignment γ env) (τ := τs) hnd2 hfr (assignment_pair hγnd env)
       (fun z hz => by rw [← hτs]; simp only [Specification.form] at h1; rw [h1] at hz; simp [hz])
     have hsat := (Form.equiv_sat _ _ _ τs τt heq hp).mp hs.1
-    have ht := (level_ok t.matchList true id t.usedGiven (assignment γ env) (assignment γ env) hdt hst (fun z hz => hz)
-      fun _ _ => rfl).2 τt hsat fun z hz => hτt z fun h => hz (h2.mem_iff.mp h)
-    refine ⟨_, ht, fun x hx => ?_⟩
+    have hlt := level_ok (g := g) t.matchList true id t.usedGiven (assignment γ env) (assignment γ env) hdt hst
+      (fun z hz => hz) fun _ _ => rfl
+    have ht := hlt.2 τt hsat fun z hz => hτt z fun h => hz (h2.mem_iff.mp h)
+    -- `τt` binds each node as the solution read from it does, so that solution's form on any graph is `τt`'s.
+    have hτ : (fun z => if z ∈ (levelForm true id t.usedGiven t.matchList).nodes.map (·.name) then
+        (fun z => if z ∈ names t.matchList then τt (levelRep id t.usedGiven t.matchList z) else assignment γ env z) z
+        else assignment γ env z) = τt := funext fun r => by
+      split
+      · rename_i hr
+        obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
+        obtain ⟨m, hm, -, rfl⟩ := mem_levelFacts.mp (by rw [levelForm] at hl; exact hl)
+        have hrn := levelNodes_names (by rw [levelForm] at hr; exact hr)
+        have hmn : m.unknown.name ∈ names t.matchList := List.mem_map_of_mem hm
+        have := (hlt.1 _ ht).2 m.unknown.name (List.mem_append_right _ hmn)
+        simp only [hmn, hr, hrn, ite_true] at this ⊢
+        exact this.symm
+      · exact (hτt r fun h => ‹¬_› (h2.mem_iff.mp h)).symm
+    refine ⟨_, ht, fun x hx => ?_, fun g' ht' => ?_⟩
+    rotate_left
+    · have hsat' := ((level_ok (g := g') t.matchList true id t.usedGiven (assignment γ env) (assignment γ env) hdt hst
+        (fun z hz => hz) fun _ _ => rfl).1 _ ht').1
+      rw [hτ] at hsat'
+      have := (level_ok (g := g') s.matchList true id s.usedGiven env env hds hss (fun z hz => hz) fun _ _ => rfl).2 τs
+        ((Form.equiv_sat _ _ _ τs τt heq hp).mpr hsat') fun z hz => by rw [← hτs]; simp [hz]
+      rwa [show (fun z => if z ∈ names s.matchList then τs (levelRep id s.usedGiven s.matchList z) else env z) = σ from
+        funext fun z => by
+          split
+          · exact (hs.2 z (List.mem_append_right _ ‹_›)).symm
+          · exact (evalMatches_frame hσ z ‹_›).symm] at this
     obtain ⟨m, hm, rfl⟩ := List.mem_map.mp hx
     rw [hs.2 _ (List.mem_append_right _ hx)]
     have hl := levelFacts_mem (rep := id) (outer := s.usedGiven) hm

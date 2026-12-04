@@ -167,17 +167,28 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
-- jinaga-spec#92 (from #88), T6 in part. `Proofs/Noninterference.lean` proves that the
-  content read reads objects only at a key the rules return to the reader
-  (`read_objects_returned`) and that the cache passes no decision between
-  requests (`cached_read_events`); `held_noninterference`, `denied_final` and
-  `readFacts_final` cover the hold and the structural refusals. Not proved:
-  that every decision depends on the store only through which rules name the
-  reader and Relevant(u, G). It needs the decision factored into the naming
-  and a part that reads only Relevant(u, G), and a proof that a rule's key
-  specification, under an assignment that names the reader, reads only facts
-  of that rule's feeds (`feeds_cover` read for the key specification). The
-  feed endpoint and `/load` have T1 and T2, not T6.
+- jinaga-spec#101 (from #92, 2026-12-04): validate policies.
+  `Proofs/Noninterference.lean` proves T6 on the fact store as a claim
+  about two stores, `H ++ B` and `H ++ B'`, on which the rules name `u`
+  alike and `B` and `B'` hold no fact tupled for `u` (`Policy.Hidden`): the
+  content read (`read_local`), the fact read (`readFacts_local`), the feed
+  endpoint for every covered feed (`feed_local`), and `/load`
+  (`load_local`). What it leaves is #101:
+  - No check enforces the hypotheses on the rules. `admits_local`,
+    `read_local`, `feed_local` and `page_local` assume each descendant of
+    each rule's share specification is `WellFormed` and has `RootedMatches`;
+    `readFacts_local` and `reads_local` (as T3, `reads_relevant`) assume
+    `RootedMatches` of the proof's descendants. A policy is not validated,
+    and `RootedMatches` has no Bool check, port check or negative vector.
+    `check-content` asserts `admits_local` only on the rules that meet them
+    (`regularPart`).
+  - The theorems are about stores written `H ++ B`. That the endpoints
+    answer alike on a permutation of the store is not proved.
+  - `load_local` assumes the pages recorded as served to `u` name only
+    facts of `H`. T1 gives that for the store at the time of each page, not
+    for a later one.
+  - No randomized check covers `page_local` for a feed that is not a rule's
+    own, `readFacts_local` or `load_local`.
 
 - jinaga-spec#45: superseded by jinaga-spec#60 (2026-11-24). Unused givens
   are allowed: `ConnectedDescendants` (`Connected.lean`) no longer asks that

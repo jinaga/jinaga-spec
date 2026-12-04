@@ -733,6 +733,93 @@ theorem withDistinctLabels_reads {s : Specification} (h : ∀ d ∈ s.descendant
     (g : Graph) (env : Env) (r : Result) : (withDistinctLabels s).Reads g env r ↔ s.Reads g env r := by
   rw [reads_iff_readsOf, reads_iff_readsOf, withDistinctLabels_readsOf h]
 
+/-! ## Descendants -/
+
+theorem Pointwise.exists_mem {α β : Type} {R : α → β → Prop} {l : List α} {l' : List β} (h : Pointwise R l l') :
+    (∀ a ∈ l, ∃ b ∈ l', R a b) ∧ ∀ b ∈ l', ∃ a ∈ l, R a b := by
+  induction h with
+  | nil => simp
+  | cons hab _ ih =>
+    simp only [List.mem_cons, forall_eq_or_imp, exists_eq_or_imp]
+    exact ⟨⟨.inl hab, fun a ha => .inr (ih.1 a ha)⟩, .inl hab, fun b hb => .inr (ih.2 b hb)⟩
+
+/-- Each solution of the one has a solution of the other that binds every
+label in scope as its new name is bound. -/
+def Alike (S : List Name) (ρ : Name → Name) (L L' : List Env) : Prop :=
+  (∀ σ ∈ L, ∃ σ' ∈ L', Corresponds S ρ σ σ') ∧ ∀ σ' ∈ L', ∃ σ ∈ L, Corresponds S ρ σ σ'
+
+theorem scopeAfter_eq : ∀ (S : List Name) (ms : List Match), scopeAfter S ms = (names ms).reverse ++ S
+  | _, [] => rfl
+  | S, m :: ms => by simp [scopeAfter, scopeAfter_eq _ ms, names]
+
+/-- **Each path of a projection is a path of the renamed projection**, with
+the solutions of its matches, under some renaming of the scope after it. -/
+theorem renameProjection_paths : ∀ (p : Projection) (ρ : Name → Name) (D T S : List Name),
+    (∀ x ∈ D, x ∈ T) → Hygienic S ρ D → PathsWellFormed S p → ∀ x ∈ p.paths,
+    ∃ x' ∈ (renameProjection ρ D T p).2.paths, ∃ ρ' : Name → Name,
+      (scopeAfter S x.1).map ρ' = scopeAfter (S.map ρ) x'.1 ∧
+      ∀ (g : Graph) (σ1 σ2 : Env), Corresponds S ρ σ1 σ2 →
+        Alike (scopeAfter S x.1) ρ' (evalMatches g σ1 x.1) (evalMatches g σ2 x'.1)
+  | p, ρ, D, T, S, hi, hh, hw => fun x hx => by
+    rcases mem_paths.mp hx with rfl | ⟨c, hc, y, hy, rfl⟩
+    · exact ⟨_, mem_paths.mpr (.inl rfl), ρ, rfl, fun g σ1 σ2 h => by simpa [Alike, evalMatches, scopeAfter] using h⟩
+    · obtain ⟨c', hc', -, T', hT, rfl⟩ := (renameProjection_children ρ D T p).exists_mem.1 c hc
+      have hi' := RenameState.Inv.of_taken hi hT
+      obtain ⟨hs, hwn, hw'⟩ := hw.child hc
+      obtain ⟨y', hy', ρ', hsc, hal⟩ := renameProjection_paths c.2 _ _ _ _ (renameMatches_inv hi' c.1)
+        (renameMatches_hygienic ρ _ S c.1 hh) hw' y hy
+      refine ⟨_, mem_paths.mpr (.inr ⟨_, hc', y', hy', rfl⟩), ρ', ?_, fun g σ1 σ2 h => ?_⟩
+      · rw [scopeAfter_append, hsc, renameMatches_scopeAfter ρ _ S c.1 hwn, ← scopeAfter_append]; rfl
+      · have top := (renameMatches_eval g ρ _ S c.1 σ1 σ2 hi' hh hs hwn h).exists_mem
+        simp only [Alike, mem_evalMatches_append, scopeAfter_append]
+        exact ⟨fun σ ⟨τ, hτ, hσ⟩ => let ⟨τ', hτ', hc⟩ := top.1 τ hτ
+            let ⟨σ', hσ', hc'⟩ := (hal g τ τ' hc).1 σ hσ; ⟨σ', ⟨τ', hτ', hσ'⟩, hc'⟩,
+          fun σ' ⟨τ', hτ', hσ'⟩ => let ⟨τ, hτ, hc⟩ := top.2 τ' hτ'
+            let ⟨σ, hσ, hc'⟩ := (hal g τ τ' hc).2 σ' hσ'; ⟨σ, ⟨τ, hτ, hσ⟩, hc'⟩⟩
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children hc
+
+/-- **Each descendant has a renamed descendant that binds the same facts.**
+A descendant of a specification whose descendants are well formed has a
+descendant of the renamed specification whose solutions, on every graph,
+bind the same facts to unknowns. -/
+theorem withDistinctLabels_descendant {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d)
+    {d : Specification} (hd : d ∈ s.descendants) :
+    ∃ d' ∈ (withDistinctLabels s).descendants, ∀ (g : Graph) (env : Env) (key : FactId),
+      (∃ σ ∈ evalMatches g env d.matchList, ∃ m ∈ d.matchList, σ m.unknown.name = some key) ↔
+        ∃ σ ∈ evalMatches g env d'.matchList, ∃ m ∈ d'.matchList, σ m.unknown.name = some key := by
+  rw [descendants_wellFormed_iff] at h
+  obtain ⟨-, h2, h3, h4⟩ := h
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hd
+  rw [withDistinctLabels_eq]
+  obtain ⟨x', hx', ρ', hsc, hal⟩ := renameProjection_paths s.projection _ _ _ _ (renameMatches_inv (inv_labelsOf s) _)
+    (renameMatches_hygienic _ _ _ _ (hygienic_givens s)) h4 x hx
+  refine ⟨_, List.mem_map.mpr ⟨x', hx', rfl⟩, fun g env key => ?_⟩
+  have hsa := renameMatches_scopeAfter id { taken := s.labelsOf, declared := s.given.map (·.name) } _ _ h3
+  rw [hsa, List.map_id, ← scopeAfter_append, ← scopeAfter_append, scopeAfter_eq, scopeAfter_eq, List.map_append] at hsc
+  have hnames := (List.append_inj' hsc (by simp)).1
+  rw [List.map_reverse, List.reverse_inj] at hnames
+  have top := (renameMatches_eval g id _ _ s.matchList env env (inv_labelsOf s) (hygienic_givens s) h2 h3
+    fun _ _ => rfl).exists_mem
+  dsimp only
+  simp only [mem_evalMatches_append]
+  have hin : ∀ {m : Match}, m ∈ s.matchList ++ x.1 → m.unknown.name ∈ scopeAfter (scopeAfter (s.given.map (·.name)) s.matchList) x.1 :=
+    fun hm => by rw [← scopeAfter_append]; exact mem_scopeAfter.mpr (.inl (List.mem_map_of_mem hm))
+  constructor
+  · rintro ⟨σ, ⟨τ, hτ, hσ⟩, m, hm, hk⟩
+    obtain ⟨τ', hτ', hc⟩ := top.1 τ hτ
+    obtain ⟨σ', hσ', hc'⟩ := (hal g τ τ' hc).1 σ hσ
+    have hmn : m.unknown.name ∈ names (s.matchList ++ x.1) := List.mem_map_of_mem hm
+    obtain ⟨m', hm', he⟩ := List.mem_map.mp (hnames ▸ List.mem_map_of_mem (f := ρ') hmn)
+    exact ⟨σ', ⟨τ', hτ', hσ'⟩, m', hm', he ▸ (hc' _ (hin hm)).symm.trans hk⟩
+  · rintro ⟨σ', ⟨τ', hτ', hσ'⟩, m', hm', hk⟩
+    obtain ⟨τ, hτ, hc⟩ := top.2 τ' hτ'
+    obtain ⟨σ, hσ, hc'⟩ := (hal g τ τ' hc).2 σ' hσ'
+    have hmn : m'.unknown.name ∈ names _ := List.mem_map_of_mem hm'
+    obtain ⟨n, hn, he⟩ := List.mem_map.mp (hnames.symm ▸ hmn)
+    obtain ⟨m, hm, rfl⟩ := List.mem_map.mp hn
+    exact ⟨σ, ⟨τ, hτ, hσ⟩, m, hm, (hc' _ (hin hm)).trans (he ▸ hk)⟩
+
 /-! ## Rooted matches -/
 
 theorem rootedMatches_append {a b : List Match} : RootedMatches (a ++ b) ↔ RootedMatches a ∧ RootedMatches b := by
