@@ -5,20 +5,20 @@
 //
 // A read is admitted only when
 //
-// 1. the proof is consistent with the distribution rules, exactly as for
-//    content (`distributes`, ./content-store.ts): at least one feed, and every
-//    feed has the skeleton of some rule's feed whose user query yields the
-//    reader, or which has none; and
+// 1. the proof is consistent with the distribution rules (`distributes`,
+//    ./content-store.ts): at least one feed, and every feed has the canonical
+//    form of some rule's feed, tuple included (./canonical.ts), under whose
+//    assignment the rule's user query yields the reader, or which has none; and
 // 2. every label the projection names, as a fact, a field, a hash or a time,
-//    at every depth of child specification, has a skeleton fact that is not
-//    an input (`isInput`, ./skeleton.ts), or is reached by a path condition
-//    `m->roles = l` of a projected label `m` of the same descendant whose
-//    skeleton fact is not one (`projectsOutputs`).
+//    at every depth of child specification, is not an input (`isInput`,
+//    ./canonical.ts: neither a given nor an unknown its matches equate with
+//    one), or is reached by a path condition `m->roles = l` of a projected
+//    label `m` of the same descendant that is not one (`projectsOutputs`).
 //
-// Then every fact it returns is bound to a label whose skeleton fact is not
-// an input, or is an ancestor of such a fact (`readFacts_authorized`). The
-// second check reads only the specification, so a refusal it causes is final
-// and reveals nothing about the store. A read with no feeds is refused,
+// Then every fact it returns is bound to a label that is not an input, or is
+// an ancestor of such a fact (`readFacts_authorized`). The second check reads
+// only the specification, so a refusal it causes is final and reveals nothing
+// about the store. A read with no feeds is refused,
 // whatever the rules (`readFacts_feedless`). A banned reader of a
 // specification whose result applies the ban is admitted and reads no rows.
 //
@@ -29,7 +29,7 @@ import { ContentStore, bound } from "./content-store.ts";
 import type { FactId, Proof, User } from "./content-store.ts";
 import { bindGivens, evalMatches, has } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
-import { isInput } from "./skeleton.ts";
+import { isInput } from "./canonical.ts";
 import { descendants, projectedLabels } from "./well-formed.ts";
 import type { Projection, Specification } from "./well-formed.ts";
 

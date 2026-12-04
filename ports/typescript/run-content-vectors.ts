@@ -11,9 +11,8 @@
 // data (vectors/README.md): the harness below turns it into a `Policy`, whose
 // distribution rules are the vector's `rules`, each a share specification and
 // a user query (null: shared with everyone). The store checks each proof
-// itself, with `bound` and `confirmsIncludes` (./content-proof.ts), which the
-// harness also checks against each read's `includes`, the oracle's answer, for
-// every bound proof.
+// itself, with `bound`, and decides by the rules' own specifications
+// (`admits`, ./content-store.ts).
 //
 // Every write's and read's response must equal `expected`, every hold's,
 // tick's and save's answers to held reads must equal `answers` (none, if
@@ -25,8 +24,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Fact, FactId, Policy, Proof } from "./content-store.ts";
-import { bound, isClosed, isFresh } from "./content-store.ts";
-import { confirmsIncludes } from "./content-proof.ts";
+import { isClosed, isFresh } from "./content-store.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const vectorsDir = join(resolve(process.env.VECTORS ?? join(here, "../../vectors")), "content");
@@ -74,16 +72,12 @@ function run(Store: any, label: string): number {
             if (step.tick) { expectAnswers(i, store.tick(), step.answers); return; }
             if (step.hold) {
                 const proof: Proof = { specification: v.specification, givens: step.hold.givens };
-                if (bound(proof) && confirmsIncludes(proof.specification, proof.givens, store.store, step.hold.key) !== step.includes)
-                    problems.push(`step ${i}: confirmsIncludes is ${!step.includes}, includes ${step.includes}`);
                 expectAnswers(i, store.hold(i, step.hold.user, step.hold.key, proof, step.hold.ticks), step.answers);
                 return;
             }
             if (step.write) actual = store.write(step.write.user, step.write.key, step.write.bytes);
             else {
                 const proof: Proof = { specification: v.specification, givens: step.read.givens };
-                if (bound(proof) && confirmsIncludes(proof.specification, proof.givens, store.store, step.read.key) !== step.includes)
-                    problems.push(`step ${i}: confirmsIncludes is ${!step.includes}, includes ${step.includes}`);
                 actual = store.read(step.read.user, step.read.key, proof);
             }
             try { deepStrictEqual(actual, step.expected); }

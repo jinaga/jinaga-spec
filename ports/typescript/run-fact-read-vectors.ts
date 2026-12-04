@@ -17,16 +17,14 @@ import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { bound, userProof } from "./content-store.ts";
 import type { Policy, Proof, Rule } from "./content-store.ts";
-import { confirms, feeds, specificationFeeds } from "./content-proof.ts";
-import { permutationsOf, withoutIdentities } from "./jinaga-skeleton.ts";
+import { bindGivens, feeds, specificationFeeds } from "./content-proof.ts";
 import { FactReader as Reference, reaches } from "./fact-read.ts";
 import type { Result } from "./fact-read.ts";
-import { assignmentOf, isInput, skeletonOf, skeletonsEqual } from "./skeleton.ts";
-import type { Skeleton } from "./skeleton.ts";
+import { assignment, bijections, correspondences, equivalent, isInput, usedGiven } from "./canonical.ts";
+import type { Pairs } from "./canonical.ts";
 import { descendants, projectedLabels } from "./well-formed.ts";
-import type { Projection, Specification } from "./well-formed.ts";
+import type { Match, Projection, Specification } from "./well-formed.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const vectorsDir = join(resolve(process.env.VECTORS ?? join(here, "../../vectors")), "fact-read");
@@ -79,22 +77,26 @@ const outputsWith = (o: { labels?: (p: Projection) => string[]; top?: boolean; w
 const withOutputs = (check: (s: Specification) => boolean) =>
     class extends Reference { protected projectsOutputs(s: Specification) { return check(s); } };
 
-/** `covers` (`Rule.covers`), with the assignments tried and the skeleton comparison changed. */
-const coversWith = (assign: (start: number[], r: Skeleton, t: Skeleton) => [number, number][][],
-    eq: (r: Skeleton, t: Skeleton) => boolean) => class extends Reference {
+/** `covers` (`Rule.covers`), with the correspondences of a feed to a rule feed changed. */
+const coversWith = (corr: (s: Specification, t: Specification) => Pairs[]) => class extends Reference {
     covers(rule: Rule, user: number, feed: Proof) {
-        const t = skeletonOf(feed.specification);
-        return specificationFeeds(rule.share).some(f => {
-            const s = skeletonOf(f);
-            return eq(s, t) && assign(feed.givens, s, t).some(a => {
-                if (rule.user === null) return true;
-                const q = userProof(rule, f, a);
-                return q !== undefined && bound(q) && confirms(q.specification, q.givens, this.store, user);
-            });
-        });
+        return specificationFeeds(rule.share).some(f => corr(feed.specification, f).some(gamma =>
+            this.names(rule, user, assignment(gamma, bindGivens(feed.specification, feed.givens)))));
     }
 };
-const oneAssignment = (start: number[], r: Skeleton, t: Skeleton) => { const a = assignmentOf(start, r, t); return a ? [a] : []; };
+
+/** jinaga.js's `permutationsOf` (jinaga/jinaga.js#477): every assignment of the givens by type, once the feeds are equivalent. */
+const everyAssignment = (s: Specification, t: Specification) =>
+    equivalent(s, t) ? bijections(usedGiven(s), usedGiven(t)) : [];
+
+/** jinaga.js's alias (jinaga/jinaga.js#478): a path condition with no roles that is not its match's first is dropped. */
+const dropAliases = (ms: Match[]): Match[] => ms.map(m => m.conditions.length === 0 ? m : {
+    unknown: m.unknown,
+    conditions: [m.conditions[0], ...m.conditions.slice(1)
+        .filter(c => c.type !== "path" || c.rolesLeft.length > 0 || c.rolesRight.length > 0)
+        .map(c => c.type === "existential" ? { ...c, matches: dropAliases(c.matches) } : c)]
+});
+const withoutAliases = (s: Specification): Specification => ({ ...s, matches: dropAliases(s.matches) });
 
 const mutants: [string, any][] = [
     ["admit a proof with no feeds", class extends Reference {
@@ -106,9 +108,9 @@ const mutants: [string, any][] = [
     ["return every projected fact", withOutputs(outputsWith({ witness: false }))],
     ["ignore fields and hashes", withOutputs(outputsWith({ labels: factLabels }))],
     ["check the top-level specification only", withOutputs(outputsWith({ top: true }))],
-    ["try every type-matching assignment of the givens", coversWith(permutationsOf, skeletonsEqual)],
+    ["try every type-matching assignment of the givens", coversWith(everyAssignment)],
     ["drop a zero-role path condition on a known unknown",
-        coversWith(oneAssignment, (r, t) => skeletonsEqual(withoutIdentities(r), withoutIdentities(t)))]
+        coversWith((s, t) => correspondences(withoutAliases(s), withoutAliases(t)))]
 ];
 
 const problems = failures(FactReader);
@@ -116,7 +118,7 @@ for (const p of problems) console.log(`FAIL ${p}`);
 console.log(`${vectors.length - new Set(problems.map(p => p.split(" ")[0])).size} of ${vectors.length} fact read vectors pass`);
 // The mutant families with nothing changed are the reference.
 let missed = failures(withOutputs(outputsWith({}))).length === 0 &&
-    failures(coversWith(oneAssignment, skeletonsEqual)).length === 0 ? 0 : 1;
+    failures(coversWith(correspondences)).length === 0 ? 0 : 1;
 if (missed > 0) console.log("FAIL the mutant family with nothing changed fails a vector");
 for (const [label, Mutant] of mutants) {
     if (failures(Mutant).length === 0) { missed++; console.log(`FAIL no fact read vector catches the mutant "${label}"`); }
