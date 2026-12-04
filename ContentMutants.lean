@@ -9,6 +9,10 @@ rule each mutant breaks. Shared by `check-content`, which checks that SEC-1 to
 SEC-5, `read_badRequest`, `confirmsIncludes_eq_includes`, `read_admitted`,
 `Replicator.save_fresh`, `Replicator.run_closed` and the hold's theorems rule out each one, and `lake exe vectors`, which checks that the content vectors
 catch each one.
+
+A mutant labelled `vectors:` is one the random histories and the fixture do
+not reach: the vectors catch it (`ContentCases.lean`), and `check-content`
+does not require a statement to.
 -/
 open JinagaSpec
 
@@ -355,12 +359,12 @@ def distributionMutants : List (String × Distribution) := [
   ("SEC-1: skip the user query", { users := false }),
   ("SEC-1: cover a feed by a rule feed that contains it", comparing { within := true }),
   ("SEC-1: ignore not-exists conditions", comparing { conds := false }),
-  ("SEC-1: ignore the facts of the tuple merged into givens", comparing { typed := false }),
-  ("SEC-1: pair conditions in the order written", comparing { ordered := true }),
+  ("vectors: ignore the facts of the tuple merged into givens", comparing { typed := false }),
+  ("vectors: pair conditions in the order written", comparing { ordered := true }),
   ("read_admitted: ask one rule to cover every feed", { oneRule := true }),
   ("SEC-1: try every type-matching assignment of the givens", everyAssignment),
   ("SEC-1: drop a zero-role path condition on a known unknown", jinagaAliases),
-  ("SEC-1: merge two givens the matches equate, binding the first", mergeGivens)
+  ("read_admitted: merge two givens the matches equate, binding the first", mergeGivens)
 ]
 
 def mutants : List (String × Mutant) := [
@@ -462,7 +466,7 @@ def factMutants : List (String × FactMutant) := [
     { distributes := everyAssignment.distributes, prepare := everyAssignment.prepare }),
   ("readFacts_authorized: drop a zero-role path condition on a known unknown",
     { distributes := jinagaAliases.distributes, prepare := jinagaAliases.prepare }),
-  ("readFacts_authorized: merge two givens the matches equate, binding the first",
+  ("readFacts_bound: merge two givens the matches equate, binding the first",
     { distributes := mergeGivens.distributes, prepare := mergeGivens.prepare })
 ]
 

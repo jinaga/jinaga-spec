@@ -689,19 +689,19 @@ def contentCases : List ContentCase := [
     "`(g: Group) { x: Group [x = g] d: Document [d->group: Group = x] } => d` reads the documents of a group, as the rule for a group's documents does, but `x = g` puts the group, a given, in its feed's tuple, where the rule's feed has only the document. The canonical forms differ in their tuples, so the feed is not covered: 403 for Alice, a member."
     "RR-3, jinaga-spec#88"
     (planStored ++ [.read alice 10 [1]])
-    ["SEC-1: ignore the facts of the tuple merged into givens"] documentsBesideItsGroup,
+    ["vectors: ignore the facts of the tuple merged into givens"] documentsBesideItsGroup,
   make "conditions-in-either-order"
     "A rule shares a group's documents neither deleted nor hidden, with its members. Alice's proof is the same with its two not-exists conditions in the other order. Its filtered feed has the canonical form of the rule's, though its conditions are written in the other order. Its excluding feeds do not: `buildFeeds` excludes by the first condition, then by the second with the first as a filter, so the order of the conditions decides them. Two more rules share those two feeds. So Alice reads the plan, and Eve is refused."
     "RR-3, jinaga-spec#88"
     (planStored ++ [.read alice 10 [1], .read eve 10 [1]])
-    ["SEC-1: pair conditions in the order written"] (liveVisibleDocuments false)
+    ["vectors: pair conditions in the order written"] (liveVisibleDocuments false)
     [{ share := liveVisibleDocuments true, user := some groupMembers }, { share := hiddenDocuments, user := some groupMembers },
       { share := deletedVisibleDocuments, user := some groupMembers }],
   { make "givens-equated"
     "`(a: Group, b: Group) { x: Group [x = a, x = b] d: Document [d->group: Group = x] } => d`, under a rule with the same share specification shared with the owner of `b`. The two givens are two facts of the canonical form, equated by edges, never merged, so the rule's user query takes both: Alice, with group 4 for both, reads its report; Mallory, with group 5 for `a` and 4 for `b`, is refused. Merging the givens binds only `a`, leaves the user query's `b` unbound, and refuses Alice."
     "RR-3, jinaga-spec#88"
     [saveAll ownedFacts, write alice 16 "report", .read alice 16 [4, 4], .read mallory 16 [5, 4]]
-    ["SEC-1: merge two givens the matches equate, binding the first"] documentsOfBoth
+    ["read_admitted: merge two givens the matches equate, binding the first"] documentsOfBoth
     [{ share := documentsOfBoth, user := some secondOwner }] with content := owned, writers := ownedWriters },
   make "type-mismatch"
     "`(p1: Company) { u1: Office [u1->company: Company = p1, !E { u2: Ban [u2->office: Office = p1->company: Company] }] } => u1` is bound, but its not-exists condition compares an `Office` with a `Company`. jinaga.js's skeleton throws on it; the spec's skeleton has the edge, and no rule feed that jinaga.js builds has such a skeleton: 403."

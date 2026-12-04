@@ -93,6 +93,8 @@ def consistent (k : Prepared) (g : Graph) (u : User) (p : Proof) : Bool :=
 /-- Which statements a history and its reads break, by name. -/
 def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Option User × FactId × Proof))
     (bound : Proof → Bool := Proof.bound) : List String := Id.run do
+  -- The rules' own correspondences, which the statements state.
+  let k0 := k
   let k := m.prepare k
   let P := k.policy
   -- `bound` is `Proof.bound`, or a memo of it (`boundWith`).
@@ -142,8 +144,8 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
       -- to a rule feed under whose assignment the rule shares with everyone
       -- or its user query yields the reader, and a result binding a
       -- projected label that is not an input to the key. The feeds are
-      -- `k`'s, computed once (`Prepared`).
-      let authorized (u : User) := consistent k r.store u p &&
+      -- `k0`'s, computed once (`Prepared`).
+      let authorized (u : User) := consistent k0 r.store u p &&
         p.spec.descendants.any fun d =>
           let env := d.bindGivens p.givens
           d.given.all (r.store.has env) && d.projection.labels.any fun l =>
@@ -156,7 +158,7 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
     unless resp == readWith m P { r with objects := r.objects.filter (·.1 == key) } user key p decided k do
       out := "SEC-4" :: out
     -- SEC-5: to a user the rules do not admit, the same answer with no objects.
-    let admitted := match user with | some u => k.admits r.store u key p | none => false
+    let admitted := match user with | some u => k0.admits r.store u key p | none => false
     unless admitted || resp == readWith m P { r with objects := [] } user key p decided k do
       out := "SEC-5" :: out
     -- RR-1: an authenticated read is refused with 400 exactly when the proof is not bound.
@@ -194,6 +196,8 @@ def includedFacts (p : Proof) (g : Graph) : List FactId :=
 break on `r`, by name, with the fact read `m` makes. -/
 def factViolations (m : FactMutant) (k : Prepared) (r : Replicator) (reads : List (Option User × Proof))
     (bound : Proof → Bool) : List String := Id.run do
+  -- The rules' own correspondences, which the statements state.
+  let k0 := k
   let k := m.prepare k
   let mut out := []
   for (user, p) in reads do
@@ -201,18 +205,18 @@ def factViolations (m : FactMutant) (k : Prepared) (r : Replicator) (reads : Lis
     -- readFacts_authorized (`Policy.FactReadAuthorized`).
     if let .results rs := resp then
       let allowed := withAncestors r.store (includedFacts p r.store)
-      unless user.any (consistent k r.store · p) && (rs.flatMap resultFacts).all allowed.contains do
+      unless user.any (consistent k0 r.store · p) && (rs.flatMap resultFacts).all allowed.contains do
         out := "readFacts_authorized" :: out
     if let some u := user then
       if bound p then
         -- readFacts_feedless
         if p.feeds.isEmpty && resp.key != ReadResponse.forbidden.key then out := "readFacts_feedless" :: out
         -- readFacts_final: refused here and on the empty store.
-        if (!k.shares p || !p.spec.projectsOutputs) && (resp.key != ReadResponse.forbidden.key ||
+        if (!k0.shares p || !p.spec.projectsOutputs) && (resp.key != ReadResponse.forbidden.key ||
             (readFactsWith m k .empty user p bound).key != ReadResponse.forbidden.key) then
           out := "readFacts_final" :: out
         -- readFacts_bound
-        let expected : ReadResponse := if k.distributes u p r.store && p.spec.projectsOutputs
+        let expected : ReadResponse := if k0.distributes u p r.store && p.spec.projectsOutputs
           then .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens)) else .forbidden
         if resp.key != expected.key then out := "readFacts_bound" :: out
   return out.eraseDups
@@ -246,12 +250,20 @@ which would make a history cost minutes. `check-feeds` covers such
 specifications; here they are drawn again. -/
 def maxFeeds : Nat := 30
 
+/-- The most facts a feed may have. Comparing canonical forms tries every
+bijection of facts of the same type, and a random specification's facts are
+often all of one type, so one feed of eight facts costs 8! comparisons, for
+each feed it is compared with. -/
+def maxFeedFacts : Nat := 6
+
 /-- A random specification, one in three drawn with child specifications
-(and so marked), with at most `maxFeeds` feeds. -/
+(and so marked), with at most `maxFeeds` feeds, each of at most
+`maxFeedFacts` facts. -/
 partial def genContentSpec : Gen (Bool × Specification) := do
   let children ← chance 1 3
   let s ← if children then genChildSpec else genSpec
-  if (buildFeeds (withDistinctLabels s)).length ≤ maxFeeds then return (children, s) else genContentSpec
+  let fs := buildFeeds (withDistinctLabels s)
+  if fs.length ≤ maxFeeds && fs.all (·.matchList.length ≤ maxFeedFacts) then return (children, s) else genContentSpec
 
 def genBytes : Gen Bytes := do
   let n ← below 6
@@ -420,7 +432,10 @@ def fixtureFacts : List Fact :=
    { id := 845, type := "Document", predecessors := [("group", 841), ("archive", 843)] },
    { id := 846, type := "Group", predecessors := [("owner", 101)] },
    { id := 848, type := "Document", predecessors := [("primary", 841)] },
-   { id := 849, type := "Comment", predecessors := [("doc", 848), ("group", 846)] }]
+   { id := 849, type := "Comment", predecessors := [("doc", 848), ("group", 846)] },
+   { id := 852, type := "Document", predecessors := [("owner", 101)] },
+   { id := 853, type := "Ban", predecessors := [("user", 101)] },
+   { id := 854, type := "Note", predecessors := [("doc", 802)] }]
 
 /-- Group 806, its document 809 and user 100's membership, which arrive together. -/
 def fixtureArrival : List Fact :=
@@ -437,6 +452,18 @@ a folder's documents' groups, whose feed has `folderDocuments`' as a sub-feed. -
 def folderGroups : Specification :=
   spec [("f", "Folder")] [unknown "d" "Document" [path [role "folder" "Folder"] "f"],
     unknown "o" "Group" [path [] "d" [role "group" "Group"]]] (fact "o")
+
+/-- `(g: Group) { d: Document [ d->group: Group = g ] } => { doc = d notes = { n: Note [ n->doc: Document = d ] } => n }`:
+a group's documents, and their notes in a child specification. -/
+def documentsWithNotes : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]]
+    (.composite [.fact "doc" "d", .specification "notes" [unknown "n" "Note" [path [role "doc" "Document"] "d"]] (fact "n")])
+
+/-- `(g: Group) { d: Document [ d->group: Group = g ] n: Note [ n->doc: Document = d ] } => n`:
+the child specification of `documentsWithNotes`, with its parent's matches. -/
+def documentsAndNotes : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+    unknown "n" "Note" [path [role "doc" "Document"] "d"]] (fact "n")
 
 /-- The fixture's reads, all by user 100 but the last and the second of the
 givens swapped: two feeds, of which the rules cover
@@ -462,7 +489,12 @@ owner, read by user 100, the owner of `b`, with the comment in a third group
 `c` (846), whose canonical form is the rule's but would give the rule's `b` two
 facts (`given-named-twice`). The last is the group's documents by user 101,
 whose membership the fixture revokes: a rule feed of the same canonical form, whose
-user query does not name him. -/
+user query does not name him. Then, by the users named: user 101's own
+document, while a ban of him is in force (`ownDocuments`); a note on 802
+through a child specification, whose rule names only the group's owner, which
+800 has none of (`documentsWithNotes`); a rule's specification with its
+conditions in the other order (`liveVisibleDocuments`); and the documents of a
+group that is both givens (`documentsOfBoth`). -/
 def fixtureReads : List (Option User × FactId × Proof) :=
   [(some 100, 802, { spec := commentsOnBoth, givens := [800, 802] }),
    (some 100, 818, { spec := theDocument, givens := [818] }),
@@ -485,7 +517,11 @@ def fixtureReads : List (Option User × FactId × Proof) :=
    (some 100, 844, { spec := archivedDocuments, givens := [840] }),
    (some 100, 845, { spec := archivedDocuments false, givens := [840] }),
    (some 100, 849, { spec := commentsInC, givens := [841, 840, 846] }),
-   (some 101, 802, { spec := documentsInGroup, givens := [800] })]
+   (some 101, 802, { spec := documentsInGroup, givens := [800] }),
+   (some 101, 852, { spec := ownDocuments, givens := [101] }),
+   (some 100, 854, { spec := documentsWithNotes, givens := [800] }),
+   (some 100, 802, { spec := liveVisibleDocuments false, givens := [800] }),
+   (some 100, 844, { spec := documentsOfBoth, givens := [840, 840] })]
 
 /-- Uploads of `key` by every user, of bytes whose length `policyOf` hashes
 to the key's content hash. -/
@@ -515,14 +551,19 @@ a folder's documents' groups with the folder's members; a user's documents
 unbanned on `user`, and the bans by `issuer` of a user who owns one, with the
 user; `besideBoth`; a document and its group with the group's members; the
 documents of two groups with the first one's owner; a group's documents
-in its archives with the group's owner; and the comments in `b` with `b`'s
-owner. -/
+in its archives with the group's owner; the comments in `b` with `b`'s
+owner; a group's documents' notes with the group's owner; its documents
+neither deleted nor hidden, with its members; the documents of a group
+that is both givens, with the second's owner; and `aliasInChild`, with the
+members of the document's group. -/
 def fixtureRules : List Rule :=
   defaultRules ++ [{ share := folderGroups, user := some (membersOf ("f", "Folder") "Folder" []) },
     { share := unbannedBy "user", user := some theUser }, { share := bansOfOwner "issuer", user := some theUser },
     besideRule, { share := documentAndParent, user := some groupMembers },
     { share := primaryAndSecondary, user := some firstOwner }, { share := archivedDocuments, user := some groupOwner },
-    { share := commentsInB, user := some secondOwner }]
+    { share := commentsInB, user := some secondOwner }, { share := documentsAndNotes, user := some groupOwner },
+    { share := liveVisibleDocuments true, user := some groupMembers }, { share := documentsOfBoth, user := some secondOwner },
+    { share := aliasInChild, user := some documentGroupMembers }]
 
 /-- The fixture's fact reads: its content reads' proofs, and the fact read
 cases' (`FactReadCases.lean`), by user 100. -/
@@ -539,7 +580,7 @@ def fixture : List Request :=
   let mine : Request := .read (some 101) 802 { spec := documentsInGroup, givens := [800] }
   let late : Proof := { spec := documentsInGroup, givens := [806] }
   [.event (.save fixtureFacts)] ++ uploads 802 ++ uploads 818 ++ uploads 800 ++ uploads 821 ++ uploads 824 ++
-    uploads 842 ++ uploads 844 ++ uploads 845 ++ uploads 849 ++ reads ++
+    uploads 842 ++ uploads 844 ++ uploads 845 ++ uploads 849 ++ uploads 852 ++ uploads 854 ++ reads ++
     [mine, .event (.save [{ id := 811, type := "Removal", predecessors := [("member", 810)] }]), mine] ++
     [.read (some 100) 809 late, .event (.save fixtureArrival)] ++ uploads 809 ++ [.read (some 100) 809 late] ++
     [.read (some 100) 802 beside, .event (.save [subgroup]), .read (some 100) 802 beside]
@@ -931,7 +972,10 @@ def main (args : List String) : IO UInt32 := do
   | some f => IO.println s!"\nFIRST FAILURE\n{f}"; return 1
   | none =>
     -- Each mutant must be caught by the statement its label names.
-    let named := (caught.zip mutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
+    -- A mutant labelled `vectors:` is caught by the vectors, which
+    -- `check-content`'s histories do not reach (`ContentMutants.lean`).
+    let named := (caught.zip mutants).all fun ((_, by_), (label, _)) =>
+      label.startsWith "vectors:" || by_.any (label.startsWith ·)
     let holdNamed := (holdCaught.zip holdMutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
     let factNamed := (factCaught.zip factMutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
     return if named && holdNamed && factNamed && cacheCaught.all (· > 0) then 0 else 1

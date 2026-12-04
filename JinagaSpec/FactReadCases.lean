@@ -157,7 +157,7 @@ def factReadCases : List FactReadCase := [
   make "givens-equated"
     "`(a: Group, b: Group) { x: Group [x = a, x = b] d: Document [d->group: Group = x] } => d`, under a rule with the same share specification shared with the owner of `b`. The two givens stay two facts of the canonical form, so the rule's user query takes both: Alice, with group 4 for both, reads its documents; Mallory, with 5 and 4, is refused. Merging the givens binds only `a`, and refuses Alice."
     documentsOfBoth [.save ownedFacts, read alice [4, 4], read mallory [5, 4]]
-    ["readFacts_authorized: merge two givens the matches equate, binding the first"]
+    ["readFacts_bound: merge two givens the matches equate, binding the first"]
     [{ share := documentsOfBoth, user := some secondOwner }],
   make "given-named-twice"
     "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`; the proof puts the comment in a third group `c`. The skeletons are equal, but the rule's `b` would take two facts, groups 4 and 8, so Alice, the owner of group 4, is refused the comments of group 8. Taking the first of the two facts admits her. The rule's own specification is admitted (`comments-in-the-shared-group`)."
