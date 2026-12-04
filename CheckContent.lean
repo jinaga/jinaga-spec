@@ -129,8 +129,14 @@ partial def rooted (ms : List Match) : Bool :=
 /-- What `admits_local` asks of the rules: each descendant of each share
 specification is well formed (`isWellFormedDeep_iff`) and gives every match a
 path condition. -/
-def regular (P : Policy) : Bool :=
-  P.rules.all fun R => isWellFormedDeep R.share && R.share.descendants.all fun d => rooted d.matchList
+def regular (R : Rule) : Bool :=
+  isWellFormedDeep R.share && R.share.descendants.all fun d => rooted d.matchList
+
+/-- The part of a policy `admits_local` is checked on: its `regular` rules.
+The fixture keeps a rule that is not well formed (`documentNotes pinLabel`),
+for a mutant of `admits_iff`; dropping it gives a policy that meets the
+theorem's hypotheses. -/
+def regularPart (P : Policy) : Policy := { P with rules := P.rules.filter regular }
 
 /-- The facts tupled for `u` on `g` (`Policy.Tupled`): those of every tuple
 of a feed of a rule's share specification, run with givens under which the
@@ -172,7 +178,7 @@ a correspondence of the proof fixes. The reader's `H` holds the givens of all
 of the reader's reads. -/
 def localStores (k : Prepared) (g : Graph) (reads : List (Option User × FactId × Proof)) (bound : Proof → Bool) :
     List (Option (Graph × Graph)) :=
-  if !regular k.policy then reads.map fun _ => none else
+  if !k.policy.rules.all regular then reads.map fun _ => none else
   let readers := (reads.filterMap (·.1)).eraseDups.map fun u =>
     (u, secondStores k g u (reads.flatMap fun (v, _, p) => if v == some u then p.givens else []).eraseDups)
   reads.map fun (user, _, p) => do
@@ -183,10 +189,12 @@ def localStores (k : Prepared) (g : Graph) (reads : List (Option User × FactId 
 
 /-- Which statements a history and its reads break, by name. -/
 def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Option User × FactId × Proof))
-    (bound : Proof → Bool := Proof.bound) (stores : List (Option (Graph × Graph)) := []) : List String := Id.run do
+    (bound : Proof → Bool := Proof.bound) (stores : List (Option (Graph × Graph)) := [])
+    (kl : Prepared := k) : List String := Id.run do
   -- The rules' decision, to which `read_admitted` holds the mutant.
   let k0 := k
   let k := m.prepare k
+  let kl := m.prepare kl
   let P := k.policy
   -- `bound` is `Proof.bound`, or a memo of it (`boundWith`).
   let m := { m with bound := m.bound <|> some bound }
@@ -255,7 +263,7 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
     -- reader and the givens, with their ancestors, and on which the rules
     -- name the reader alike, decide alike (`localStores`).
     if let (some u, some (G, G')) := (user, pair) then
-      if m.admits k G u key p != m.admits k G' u key p then out := "admits_local" :: out
+      if m.admits kl G u key p != m.admits kl G' u key p then out := "admits_local" :: out
     -- admits_iff, the only-if half: a read is admitted only if some rule
     -- names the reader and binds the key under an assignment a
     -- correspondence of the proof fixes. `k0.admits` is that right side
@@ -1143,20 +1151,22 @@ def main (args : List String) : IO UInt32 := do
     factCaught := (factCaught.zip factMutants).map fun ((n, by_), (_, mu)) =>
       let v := factViolations mu k r factReads bound
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
-    let stores := localStores k r.store rs bound
-    if regular policy then localHistories := localHistories + 1
+    -- `admits_local` on the policy's regular rules (`regularPart`).
+    let kl := if policy.rules.all regular then k else Prepared.of (regularPart policy) specs (memo := true)
+    let stores := localStores kl r.store rs bound
+    if stores.any (·.isSome) then localHistories := localHistories + 1
     localReads := localReads + (stores.filter (·.isSome)).length
-    let v := violations {} k evs rs bound stores
+    let v := violations {} k evs rs bound stores kl
     unless v.isEmpty do
       real := real + 1
       if first.isNone then first := some s!"{v}: {g.length} facts, {evs.length} events"
     caught := (caught.zip mutants).map fun ((n, by_), (_, mu)) =>
-      let v := violations mu k evs rs bound stores
+      let v := violations mu k evs rs bound stores kl
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
   IO.println s!"histories {histories}, requests {requests}, batches not fresh {notFresh}, not closed {notClosed}, objects stored {stored}, reads {reads}, served {served}"
   IO.println s!"real handlers: {real} histories break a statement; yields disagrees with readsOf on {disagree} reads, confirms with yields on {confirmDisagree} bound reads; bound reads no rule matches {unmatched}; served {served}"
   IO.println s!"pinned specifications {pinned}, read in written order (reorderChecked refuses) {fallback}"
-  IO.println s!"admits_local: checked on {localReads} of {reads} reads, in {localHistories} of {histories} histories whose rules meet its hypotheses"
+  IO.println s!"admits_local: checked on {localReads} of {reads} reads, in {localHistories} of {histories} histories, on the regular rules of each policy"
   for ((label, _), (n, by_)) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"
   IO.println s!"fact reads {factCount}, served {factServed}"
