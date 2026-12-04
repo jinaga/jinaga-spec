@@ -106,6 +106,21 @@ with `fact-read.ts` under its rules and under `rewritten`, the same rules
 written another way, and each reader's Relevant(u, G) (`relevant` on the
 store) must equal the vector's under both (jinaga-spec#104).
 
+**Rule feeds are a constant of the policy.** `ruleFeeds` enumerates the
+rule's writings, which grow exponentially with its matches and negative
+conditions. This reference port recomputes them on each call; an
+implementation computes them once per rule when it loads the policy and
+keeps them for its life, as the Lean checks do (`Prepared`,
+`ContentMutants.lean`). It must also refuse at load, as `checkRule` does (`tooManyWritings`),
+a rule whose bound on its writings exceeds 1000 (`docs/findings.md`, "A
+rule's feeds are those of every writing of it"): a level of `n` matches,
+`c` of them with a negative condition, contributes `1 + c · 2ⁿ⁻¹` orders; a
+match with `e` existential conditions that are not plain positive ones,
+`min(e!, 1 + e · 2ᵉ⁻¹)`; and the bounds of nested levels and child
+specifications multiply. The normal form sorts by a structural key whose
+names are compared by code point (`Array.from`), not by UTF-16 code unit,
+as Lean's `String.toList` does.
+
 Each history runs a second time against `content-cache.ts`, the port of
 `JinagaSpec/ContentCache.lean` (or the `CachedContentStore` that `CACHE_PORT`
 exports), which caches each read's decision per user, proof and key, and drops
@@ -132,12 +147,16 @@ A replicator checks its policy once, when it loads it, and refuses one with
 a rule the theorems do not cover, naming the rule and why: `loadPolicy`
 throws with the index and refusal `checkPolicy` returns. `checkRule` runs,
 cheapest first, `isWellFormed` of the share specification (and no
-conditions on a given, as `bound` refuses them), `isRootedDeep`, and
-`isConnectable`, and returns `notWellFormed`, `notRooted`, `notConnectable`,
+conditions on a given, as `bound` refuses them), `isRootedDeep`,
+`writingBound` against `writingLimit` (1000, jinaga-spec#104's limit, so
+that the writings are enumerated only for a rule with few), and
+`isConnectable`, and returns `notWellFormed`, `notRooted`,
+`tooManyWritings`, `notConnectable`,
 or null (`Rule.check`, decided by `Rule.check_eq_none`). The handlers do not
 call it: like Lean's, they run on any policy, and the vectors whose rules it
 refuses (`refusal` not null: `rule-declares-reserved-label`,
-`rule-match-without-a-path`, `rule-without-connected-order`) check what
+`rule-match-without-a-path`, `rule-with-too-many-writings`,
+`rule-without-connected-order`) check what
 they answer all the same. T6 on the content read (`admits_local`,
 `read_local`) covers only a policy `loadPolicy` accepts.
 
@@ -169,7 +188,8 @@ is not bound, 403 unless the rules admit the proof (`distributes`: every feed
 has the canonical form of some rule's feed, tuple included, under whose
 assignment the rule names the reader; a rule's feeds, `ruleFeeds`, are those
 of every writing of its share specification that connects them, enumerated
-by `writings.ts` from its normal form, jinaga-spec#104) and every projected label at every
+by `writings.ts` from its normal form, one of each normal form,
+jinaga-spec#104) and every projected label at every
 depth names an output or is reached from one (`projectsOutputs`), and
 otherwise the specification's results (`readsOf`). Each response must equal
 the vector's, results compared as sets of rows. `feeds(user, proof)`

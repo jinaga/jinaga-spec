@@ -33,18 +33,22 @@ the renamed specification reads what the specification reads:
   `isConnected` refuses (`isConnected_asFeed`), or refuses an unused given that
   jinaga/jinaga-spec#60 allows (`connectedBreaks`).
 
-* **rule feeds** — each specification with at most `maxWritten` matches at
-  every depth (the writings grow factorially), as a rule's share
-  specification, written again in another order the scope allows
-  (`reorderMatches`): the same normal form, so the same feeds
+* **rule feeds** — each specification with at most `maxWritten` matches in
+  all, at every depth (every order of them is enumerated here), as a rule's
+  share specification, written again in another order the scope allows, at
+  every level, child specifications included (`reorderSpecification`): the
+  same normal form (`normalize_reorders`), so the same feeds
   (`Rule.feeds_normalize`, jinaga-spec#104); each of its feeds joined and of
   the feeds' shape; page on a replica of what they deliver, on three graphs;
-  and, when the specification connects every feed as written, each of its
-  own feeds one with a rule feed (T7, `feed_own`). The specifications on
-  which one connected order, the first of the normal form, loses one of the
-  rule's own feeds are counted (`oneOrderLoses`), and `commentsAndTags`
-  written tags first must be one: that is why a rule's feeds are those of
-  every connected writing.
+  every feed of every connected writing in every order (`everyWriting`, which
+  `Specification.writings` prunes) one with a rule feed (`Rule.feeds`, one of
+  each normal form), so that neither the pruning nor the deduplication loses
+  a feed; and, when the specification is rooted and joined as written
+  (`isFeedable`), each of its own feeds one with a rule feed (T7 for rule
+  feeds, which no theorem proves). The specifications on which one connected
+  order, the first of the normal form, loses one of the rule's own feeds are
+  counted (`oneOrderLoses`), and `commentsAndTags` written tags first must be
+  one: that is why a rule's feeds are those of every connected writing.
 
 A third of the specifications have child specifications, two deep at most
 (`genChildSpec`).
@@ -405,6 +409,52 @@ def connectedBreaks (check : Specification → Bool) (s : Specification) : List 
    check s && !isConnected s,
    !check s && connectedWith {} s && !connectedWith { coverage := true } s]
 
+/-! ## Every writing
+
+`Specification.writings` in every order the scope allows, unpruned: what the
+pruning (`cutOrders`, `Condition.isPlain`) is checked against. -/
+
+/-- Every order of `xs` that puts each item after every item it `needs`, for
+`n` at least the length of `xs`. -/
+def ordersOf {α : Type} (needs : α → α → Bool) : Nat → List α → List (List α)
+  | _, [] => [[]]
+  | 0, _ :: _ => []
+  | n + 1, xs => (picks xs).flatMap fun (x, rest) =>
+    if rest.any (needs x) then [] else (ordersOf needs n rest).map (x :: ·)
+
+mutual
+  partial def everyLevel (ms : List Match) : List (List Match) :=
+    (ordersOf (fun x y => Match.needs x.1 y.1) ms.length (ms.map fun m => (m, everyMatch m))).flatMap
+      fun o => choices (o.map (·.2))
+
+  partial def everyMatch : Match → List Match
+    | .mk u cs => (everyConditions cs).map (.mk u ·)
+
+  partial def everyConditions (cs : List Condition) : List (List Condition) :=
+    let ws := cs.filterMap fun
+      | .existential e ms => some ((everyLevel ms).map (.existential e ·))
+      | .path _ => none
+    (ordersOf (fun _ _ => false) ws.length ws).flatMap fun o =>
+      (choices o).map (cs.filter (·.isPath) ++ ·)
+end
+
+mutual
+  partial def everyProjection : Projection → List Projection
+    | .fact l => [.fact l]
+    | .composite cs => (everyComponents cs).map .composite
+
+  partial def everyComponents : List Component → List (List Component)
+    | [] => [[]]
+    | .specification n ms p :: cs => (everyLevel ms).flatMap fun ms' => (everyProjection p).flatMap fun p' =>
+      (everyComponents cs).map (.specification n ms' p' :: ·)
+    | c :: cs => (everyComponents cs).map (c :: ·)
+end
+
+def everyWriting (s : Specification) : List Specification :=
+  let n := s.erase.normalize
+  ((everyLevel n.matchList).flatMap fun ms => (everyProjection n.projection).map fun p =>
+    { n with matchList := ms, projection := p }).filter isWellFormedDeep
+
 def main (args : List String) : IO UInt32 := do
   let seed := (args.head?.bind String.toNat?).getD 1
   let reuse := args.contains "reuse"
@@ -422,6 +472,9 @@ def main (args : List String) : IO UInt32 := do
   let mut unconnectable := 0
   let mut ruleFeedCount := 0
   let mut oneOrderLoses := 0
+  let mut boundTight := 0
+  let mut everyCount := 0
+  let mut prunedCount := 0
   let mut reorderGen : StdGen × Nat := (mkStdGen (seed + 1299709), 0)
   let checks : List ConnectedMutant := {} :: connectedMutants.map (·.2)
   let tally (breaks : List (List Nat)) (s : Specification) : List (List Nat) :=
@@ -514,23 +567,40 @@ def main (args : List String) : IO UInt32 := do
     if writtenSize original ≤ maxWritten then
       written := written + 1
       let R : Rule := { share := original, user := none }
-      let (ms, reorderGen') := (reorderMatches original.matchList).run reorderGen
+      let (s', reorderGen') := (reorderSpecification original).run reorderGen
       reorderGen := reorderGen'
-      let R' : Rule := { R with share := { original with matchList := ms } }
-      unless describeSpecification R'.share.normalize == describeSpecification R.share.normalize do
-        throw <| IO.userError s!"reorderMatches changed the normal form:\n{describeSpecification original}"
+      let R' : Rule := { R with share := s' }
+      unless R'.share.normalize.beq R.share.normalize do
+        throw <| IO.userError s!"reorderSpecification changed the normal form:\n{describeSpecification original}"
+      -- The loader's bound on the writings (`Specification.writingBound`,
+      -- jinaga-spec#101) holds, before the well-formedness filter too.
+      let n := original.erase.normalize
+      let unfiltered := (levelWritings n.matchList).length * (projectionWritings n.projection).length
+      if unfiltered > original.writingBound then
+        t := { t with shape := t.shape + 1 }
+        if t.first.isNone then t := { t with first := some s!"{unfiltered} writings, over the bound {original.writingBound}\n{describeSpecification original}" }
+      boundTight := boundTight + (if unfiltered == original.writingBound then 1 else 0)
       -- `Rule.feeds`, from the connected writings enumerated once.
       let ws := R.connectedWritings
-      let fs := ws.flatMap (·.feeds)
-      unless (R'.feeds.map describeSpecification) == fs.map describeSpecification do
+      let fs := firstOfNormalForms [] (ws.flatMap (·.feeds))
+      let fs' := R'.feeds
+      unless fs.length == fs'.length && (fs.zip fs').all fun (f, f') => f.beq f' do
         throw <| IO.userError s!"a rule written again has other feeds:\n{describeSpecification original}"
       if ws.isEmpty then unconnectable := unconnectable + 1
       ruleFeedCount := ruleFeedCount + fs.length
+      -- Every order: the pruned writings and the deduplicated feeds lose none.
+      let every := (everyWriting original).filter (·.isFeedable)
+      everyCount := everyCount + every.length
+      prunedCount := prunedCount + ws.length
+      unless (firstOfNormalForms [] (every.flatMap (·.feeds))).all fun f => fs.any f.equivalent do
+        t := { t with shape := t.shape + 1 }
+        if t.first.isNone then t := { t with first := some s!"a writing in another order has a feed no rule feed is one with\n{describeSpecification original}" }
       for f in fs do
         unless isJoined f && feedShape f.matchList do
           t := { t with shape := t.shape + 1 }
           if t.first.isNone then t := { t with first := some s!"rule feed\n{describeSpecification original}\nfeed:\n{describeSpecification f}" }
-      -- T7: a rule connected as written keeps its own feeds.
+      -- T7 for rule feeds: a rule rooted and joined as written keeps a feed
+      -- equivalent to each of its own.
       if original.erase.isFeedable then
         unless original.feeds.all fun f => fs.any f.equivalent do
           t := { t with shape := t.shape + 1 }
@@ -559,7 +629,7 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"cover: {t.cover} wrong"
   IO.println s!"page: {t.page} wrong"
   IO.println s!"deferral: {t.defer} wrong"
-  IO.println s!"rule feeds: {written} specifications written every way, {unconnectable} with no connected writing, {ruleFeedCount} rule feeds; one connected order loses a rule's own feed on {oneOrderLoses}"
+  IO.println s!"rule feeds: {written} specifications as rules, {unconnectable} with no connected writing, {prunedCount} connected writings of {everyCount} in every order, {ruleFeedCount} rule feeds; one connected order loses a rule's own feed on {oneOrderLoses}; the writings reach their bound (`writingBound`) on {boundTight}"
   for ((label, _), n) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {t.specs + feedCases.length} specifications"
   let fmt (ns : List Nat) := s!"accepts a product feed on {ns[0]!}, a feed isConnected refuses on {ns[1]!}, a specification isConnected refuses on {ns[2]!}; refuses an unused given on {ns[3]!}"

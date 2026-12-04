@@ -458,6 +458,19 @@ group's documents, projecting only the group. -/
 def documentsProjectingGroup : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]] (.composite [.fact "group" "g"])
 
+/-- The kinds of mark that take a document out of `unmarkedDocuments`. -/
+def markTypes : List String :=
+  ["Deleted", "Archived", "Hidden", "Locked", "Flagged", "Expired", "Retracted", "Superseded"]
+
+/-- `(g: Group) { d: Document [ d->group: Group = g, !E { x1: Deleted [
+x1->document: Document = d ] }, …, !E { x8: Superseded [ … ] } ] } => d`: a
+group's documents with none of eight marks. Eight negative conditions on one
+match: their writings' bound is `2 · (1 + 8 · 2⁷) = 2050`
+(`Specification.writingBound`), over the loader's limit of 1000. -/
+def unmarkedDocuments : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" (path [role "group" "Group"] "g" ::
+    (markTypes.zipIdx.map fun (t, i) => notExists [unknown s!"x{i + 1}" t [path [role "document" "Document"] "d"]]))] (fact "d")
+
 structure ContentCase where
   name : String
   description : String
@@ -750,6 +763,11 @@ def contentCases : List ContentCase := [
     "jinaga-spec#101"
     (planStored ++ [.read alice 10 [1]])
     [] documentsInGroup [{ share := documentsCommentedInGroup, user := some groupMembers }],
+  make "rule-with-too-many-writings"
+    "The rule shares, with the group's members, a group's documents with none of eight marks: one match with eight negative conditions, `(g: Group) { d: Document [d->group: Group = g, !E { x1: Deleted [x1->document: Document = d] }, …, !E { x8: Superseded [x8->document: Document = d] }] } => d`. Its bound on its writings is 2 · (1 + 8 · 2⁷) = 2050 (`Specification.writingBound`), over 1000: a loader refuses the policy, naming the rule (`refusal` `tooManyWritings`, `Rule.check`, jinaga-spec#101 with jinaga-spec#104's limit), before it enumerates them. Run all the same, Alice's proof, a group's documents, has another canonical form: 403."
+    "jinaga-spec#101, jinaga-spec#104"
+    (planStored ++ [.read alice 10 [1]])
+    [] documentsInGroup [{ share := unmarkedDocuments, user := some groupMembers }],
   { make "rule-feed-not-joined"
     "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match. In that order the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's specification, as feeds, is not connected. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. The content read evaluates the rule's specification and never serves it as feeds, and the order of its matches is not part of its meaning, so the rule returns her reply to the plan, as it does written author first: 200. Her fact read of the same proof is served too: the rule's feeds are those of every order that connects them (`Rule.feeds`, jinaga-spec#104), here the author first's. Relevant(u, G) is the same for the rule written either way (`rewritten`, `relevant`)."
     "RR-4, jinaga-spec#94"

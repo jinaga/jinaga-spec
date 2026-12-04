@@ -220,8 +220,8 @@ end
 /-- A rule's feeds are its erasure's: its writings drop the fact, field and
 hash projections already. -/
 theorem Rule.feeds_erase (R : Rule) : R.erase.feeds = R.feeds := by
-  simp only [Rule.feeds, Rule.connectedWritings, Specification.writings, Rule.erase, Specification.erase,
-    Projection.erase_erase]
+  simp only [Rule.feeds, Rule.writingFeeds, Rule.connectedWritings, Specification.writings, Rule.erase,
+    Specification.erase, Projection.erase_erase]
 
 /-- `decisions_key` for a proof and its erasure. -/
 theorem decisions_proof_erase (R : Rule) (p : Proof) (g : Graph) (u : User) (key : FactId) :

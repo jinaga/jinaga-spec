@@ -102,13 +102,18 @@ last checked; check the issue before acting on one.
   built in written order (next decision).
 - **A rule's feeds are those of every connected writing of it**
   (jinaga-spec#104, decided 2026-12-04). `Rule.feeds` is the union of the
-  feeds of every writing of the share specification
-  (`Specification.writings`: every order of every level's matches and of
-  each match's existential conditions that the scope allows, enumerated
-  from the normal form, which sorts by text) whose feeds are all joined and
-  whose matches all have a path condition. Reason: two writings of a rule
-  must distribute the same proofs and tuple the same facts, and a rule
-  written in a connected order must keep its own feeds (T7). The relation is
+  feeds of the writings of the share specification
+  (`Specification.writings`: for each level, each set of its matches and
+  each match with a negative condition outside it, the set, then that
+  match, then the rest, in the first orders the scope allows, and each
+  match's existential conditions likewise; enumerated from the normal form,
+  which sorts by a structural key, so that every reordering has the same
+  one, `Specification.normalize_reorders`) whose feeds are all joined and
+  whose matches all have a path condition, one feed of each normal form
+  (`firstOfNormalForms`); Tupled reads every feed of those writings
+  (`Rule.writingFeeds`). Reason: two writings of a rule must distribute the
+  same proofs and tuple the same facts, and a rule written in a connected
+  order must keep its own feeds (T7). The relation is
   "same normal form", not `Specification.Indistinguishable`: two writings
   that differ in which end of a path condition carries it are
   indistinguishable and have different connected orders (`docs/findings.md`,
@@ -117,14 +122,22 @@ last checked; check the issue before acting on one.
   labeling, and it drops other writings' feeds, breaking T7); refusing a
   rule not connected as written (jinaga.js, jinaga/jinaga.js#480). Cost:
   Tupled is wider for a rule with several connected writings whose feeds
-  differ, so T1's bound is looser and T6's `Hidden` asks more. Renaming is
-  not covered by a theorem. Chosen without the user (the session could not
-  ask); to be confirmed.
+  differ, so T1's bound is looser and T6's `Hidden` asks more; the writings
+  are exponential, so #101 refuses a rule whose bound on them exceeds
+  1000 (`docs/findings.md`). A rule some of whose matches have no path
+  condition has no feeds, as jinaga.js refuses it. Renaming is not covered
+  by a theorem; canonical labeling (colour refinement with
+  individualization) is the follow-up the user suggested. That the cut
+  orders and the deduplication lose no feed is checked, not proved. Chosen
+  without the user (the session could not ask); to be confirmed.
 - **A policy is validated when it is loaded** (jinaga-spec#101, decided
   2026-12-04). `Policy.check` (`Content.lean`) names the first rule that
   `Rule.check` refuses, in the order: not well formed at some depth
   (`isWellFormedDeep`), a match without a path condition at some depth
-  (`isRootedDeep`), no connected writing (`Rule.isConnectable`). Each test
+  (`isRootedDeep`), a bound on its writings over 1000
+  (`Specification.writingBound`, jinaga-spec#104's limit: enumerating the
+  writings is exponential), no connected writing (`Rule.isConnectable`),
+  cheapest first, so the enumeration runs only under the limit. Each test
   is proved to decide its hypothesis (`Proofs/PolicyCheck.lean`:
   `Rule.check_eq_none`, `Policy.isValid_iff`, `Policy.check_some`), and
   `admits_local`/`read_local` take `P.isValid = true`. Ported as
@@ -228,10 +241,12 @@ last checked; check the issue before acting on one.
 
 - jinaga-spec#104 (2026-12-04): branch `claude/charming-albattani-2soufx-104`
   makes a rule's feeds, Tupled, Relevant, `distributes` and `shares`
-  invariant under rewriting a rule to the same normal form (decision above).
-  Left: renaming is not proved; that a writing reads as the rule does is
-  checked (`Specification.readsAs`), not proved. jinaga/jinaga.js#480 waits
-  on the decision.
+  invariant under rewriting a rule to the same normal form, which every
+  reordering has (decision above). Left: renaming is not proved (canonical
+  labeling, which could also replace `Form.equiv`); that a writing reads as
+  the rule does is checked (`Specification.readsAs`), not proved; that the
+  cut orders and the deduplication lose no feed is checked (`check-feeds`),
+  not proved. jinaga/jinaga.js#480 waits on the decision.
 - jinaga-spec#45: superseded by jinaga-spec#60 (2026-11-24). Unused givens
   are allowed: `ConnectedDescendants` (`Connected.lean`) no longer asks that
   every given be used, and `isConnected` counts only the givens the matches

@@ -442,17 +442,22 @@ hash function:
   `Ban` and given back by an `Unban` (`ban-and-unban`), the user themselves.
   Each rule carries `connectable` (`Rule.isConnectable`, jinaga-spec#104):
   whether some writing of its share specification, in an order the scope
-  allows, connects every feed and reads as the rule does. A port must
+  allows, connects every feed and reads as the rule does. A rule's feeds are
+  the same for the life of a policy: a port computes them once, when it
+  loads the policy (`ports/typescript/README.md`). A port must
   compute the same, and `rule-without-connected-order` has a rule for which
   it is false. Each rule also carries `refusal` (`Rule.check`,
   jinaga-spec#101): why a loader refuses it, the first of `notWellFormed`
   (a descendant of its share specification not well formed), `notRooted` (a
-  match at any depth with no path condition) and `notConnectable` (not
+  match at any depth with no path condition), `tooManyWritings` (the share
+  specification's `writingBound` over 1000, jinaga-spec#104's limit) and
+  `notConnectable` (not
   `connectable`), or null if it accepts it. A port's loader must compute the
   same and refuse a policy with any rule it refuses, naming the first; T6 on
   the content read (`admits_local`) covers only a policy it accepts. The
   negative vectors are `rule-declares-reserved-label`,
-  `rule-match-without-a-path` and `rule-without-connected-order`; the
+  `rule-match-without-a-path`, `rule-with-too-many-writings` and
+  `rule-without-connected-order`; the
   handlers answer under their rules all the same.
 
 The key must be one the rule's solution binds to an unknown: not an ancestor

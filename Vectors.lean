@@ -723,6 +723,7 @@ def answerToJson (x : Held) (r : Response) : Json :=
 def refusalName : RuleRefusal → String
   | .notWellFormed => "notWellFormed"
   | .notRooted => "notRooted"
+  | .tooManyWritings => "tooManyWritings"
   | .notConnectable => "notConnectable"
 
 def rulesToJson (rules : List Rule) : Json :=
