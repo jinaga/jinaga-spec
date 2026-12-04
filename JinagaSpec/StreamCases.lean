@@ -1,0 +1,111 @@
+import JinagaSpec.ContentCases
+import JinagaSpec.Wake
+
+/-!
+# Named cases for the feed endpoint's streams (jinaga-spec#102)
+
+Each is a history of saves and subscriptions on the content cases' model and
+store (`ContentCases.lean`), under their rules: a reader subscribes to the
+feed of a group's documents, and saves follow. `lake exe vectors` writes one
+vector per case (`vectors/feed-stream/`): the answer each request sends, a
+subscription's at once and a save's to each stream it wakes
+(`Streams.step`, `Wake.lean`). Each case names the mutants of the streams
+(`streamMutants`, `ContentMutants.lean`) it must catch, and the generator
+refuses a case that does not catch them, or a set of cases that leaves a
+mutant uncaught.
+
+The issue's two cases: a subscription refused, then the reader's membership
+saved, which wakes the stream and serves the page; and the same with the
+membership removed, then restored. A document saved while the reader is
+refused wakes the stream, which answers 403 again. A batch no inverse of the
+feed or of a corresponding rule's user query reaches wakes nothing, nor does
+another reader's membership; a feed whose givens arrive in a batch wakes; and
+a feed that is not well formed wakes on every batch.
+-/
+namespace JinagaSpec
+
+open Build
+
+inductive StreamStep where
+  | save (B : List Fact)
+  | subscribe (user : User) (givens : List FactId)
+
+structure StreamCase where
+  name : String
+  description : String
+  source : String := "jinaga-spec#102"
+  rules : List Rule := defaultRules
+  /-- The feed every subscription is to. -/
+  feed : Specification
+  steps : List StreamStep
+  /-- Labels of the streams' mutants (`streamMutants`) this case must catch. -/
+  catches : List String
+
+/-- The streams read only the rules. -/
+def StreamCase.policy (c : StreamCase) : Policy where
+  hash := id
+  contentHash _ := none
+  fits _ _ := false
+  mayCreate _ _ _ := false
+  rules := c.rules
+
+def StreamCase.requests (c : StreamCase) : List StreamRequest :=
+  c.steps.map fun
+    | .save B => .event (.save B)
+    | .subscribe u gs => .subscribe u { spec := c.feed, givens := gs }
+
+namespace StreamCases
+
+open ContentCases
+
+/-- The one feed of `documentsInGroup`: a group's documents. -/
+def groupDocuments : Specification := documentsInGroup.feeds.headD documentsInGroup
+
+def save (f : Fact) : StreamStep := .save [f]
+
+/-- `(g: Group) { d: Document [ d->group: Group = g ] d: Document [ d->group: Group = g ] } => d`:
+a feed that declares `d` twice, so it is not well formed. -/
+def documentsDeclaredTwice : Specification :=
+  let d := unknown "d" "Document" [path [role "group" "Group"] "g"]
+  spec [("g", "Group")] [d, d] (fact "d")
+
+def make (name description : String) (steps : List StreamStep) (catches : List String := [])
+    (feed : Specification := groupDocuments) : StreamCase :=
+  { name, description, feed, steps := .save initialFacts :: save plan :: steps, catches }
+
+end StreamCases
+
+open ContentCases StreamCases in
+def streamCases : List StreamCase := [
+  make "membership-arrives"
+    "Eve subscribes to group A's documents. No rule names her, so the subscription is answered 403 and stays open. Her membership of group A is saved: the documents do not change, but the rule's user query now names her, so the batch wakes the stream and it serves the plan. A stream that wakes only on the feed's own inverses never asks again."
+    [.subscribe eve [1], save eveInA]
+    ["stream_current: wake only on the feed's own inverses"],
+  make "membership-removed"
+    "Eve, a member of group A, subscribes and is served the plan. Her membership is removed: the user query loses her, a candidate of its negative existential condition, so the batch wakes the stream, which answers 403. The removal is undone, and the stream wakes and serves the plan again. A stream that wakes only on the results a user query gains misses the removal; one that serves a woken page without the distribution check serves the plan after it."
+    [save eveInA, .subscribe eve [1], save eveRemoved, save eveRestored]
+    ["stream_current: wake on a user query's gained results only",
+     "stream_served: serve a woken page without the distribution check"],
+  make "document-while-refused"
+    "Eve subscribes to group A's documents and is refused. A document is saved in group A: the feed's own inverse wakes the stream, and the page is checked again, so she is refused again. A stream that serves a woken page without the distribution check gives her both documents."
+    [.subscribe eve [1], save notes]
+    ["stream_served: serve a woken page without the distribution check"],
+  make "unrelated-save"
+    "Alice subscribes to group A's documents and is served the plan. A document in group B and a tombstone of the plan are saved: no inverse of the feed, and no inverse of the user query of a rule whose feeds correspond to it, reaches either, so neither wakes the stream."
+    [.subscribe alice [1], save spoof, save planTombstone]
+    ["precision: wake on every batch"],
+  make "another-member-joins"
+    "Alice subscribes to group A's documents. Eve's membership of group A is saved: a candidate of the rule's user query, but its row names Eve, not Alice, so whether the rule names Alice cannot change, and her stream is not woken. Eve's own stream is."
+    [.subscribe alice [1], .subscribe eve [1], save eveInA]
+    ["precision: wake on a user query's candidates for any reader"],
+  make "group-arrives"
+    "Alice subscribes to the documents of group C before the store holds it, and is refused. Group C, its minutes and her membership arrive in one batch: a given of the feed arrives, and so does her membership, so the stream wakes and serves the minutes."
+    [.subscribe alice [3], .save [groupC, minutes, aliceInC]],
+  make "feed-not-well-formed"
+    "Alice subscribes to a feed that declares `d` twice. It is not well formed, so no theorem covers its inverses, and every batch the store accepts wakes the stream, a tombstone of the plan included. No rule's feed corresponds to it, so each answer is 403."
+    [.subscribe alice [1], save planTombstone]
+    ["hypothesis: trust the inverses of a feed that is not well formed"]
+    (feed := documentsDeclaredTwice)
+]
+
+end JinagaSpec

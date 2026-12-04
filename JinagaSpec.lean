@@ -59,6 +59,7 @@ import JinagaSpec.Content
 import JinagaSpec.Proofs.Content
 import JinagaSpec.ContentCases
 import JinagaSpec.FactReadCases
+import JinagaSpec.StreamCases
 import JinagaSpec.ContentCache
 import JinagaSpec.Proofs.ContentCache
 import JinagaSpec.ContentHold

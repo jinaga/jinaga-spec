@@ -27,7 +27,7 @@ if grep -q sorryAx "$tmp/out.txt"; then echo "one of the checked theorems depend
 echo "== Vectors are up to date"
 lake build vectors
 tmp="$(mktemp -d)"; lake exe vectors "$tmp" | grep "mutant"
-for kind in split well-formed inverse cascade feeds content distinct-labels fact-read; do
+for kind in split well-formed inverse cascade feeds content distinct-labels fact-read feed-stream; do
   diff -r "$tmp/$kind" "vectors/$kind" || { echo "vectors/$kind is out of date: run lake exe vectors"; exit 1; }
 done
 echo "vectors match the oracle"
@@ -60,7 +60,7 @@ echo "== Randomized check of feeds"
 for seed in 1 2; do grep -E "^new client|^specifications|^shape|^antitone|^cover|^page|^deferral|^exact deferral|caught|^connected" "$logs/feeds-$seed"; done
 
 echo "== Randomized check of the content store"
-for seed in 1 2; do grep -E "^histories|^real|^admits_local|mutant" "$logs/content-$seed"; done
+for seed in 1 2; do grep -E "^histories|^real|^admits_local|^streams|mutant" "$logs/content-$seed"; done
 
 # Absolute, since the steps below run from ports/typescript.
 jinaga="${JINAGA_JS:-../jinaga.js}"

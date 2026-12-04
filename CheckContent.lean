@@ -46,6 +46,13 @@ checks `held_authorized`, `held_not_forbidden`, `held_live`, `held_expires`,
 `held_noninterference` and `wake_on_invalidates` (`Proofs/ContentHold.lean`)
 on every request.
 
+Each history runs a third time with its reads dropped and, before one event in
+eight, a user subscribing to a feed of one of the history's proofs, against
+the feed endpoint's streams (`Wake.lean`), and checks `stream_served`,
+`stream_current` and `feed_wakes` (`Proofs/Wake.lean`) on every request. The
+stream mutants labelled `precision:` or `hypothesis:` break no statement;
+only the stream vectors catch them.
+
 It also asserts that the mutant families with nothing changed are the
 handlers' own checks (`Policy.admits`, `Policy.distributes`,
 `Policy.reactive`), read through `Prepared`, which computes the
@@ -1023,6 +1030,63 @@ def holdFamilyAgrees (k : Prepared) (hs : List Request) (bound : Proof → Bool)
     h := h'; s := s'
   return some held
 
+/-! ## The feed endpoint's streams (jinaga-spec#102) -/
+
+/-- The history's events, with a subscription to one of `subs` before each
+one time in eight. -/
+def genStreams (hs : List Request) (subs : List (User × Proof)) : Gen (List StreamRequest) := do
+  let mut out := []
+  for q in hs do
+    if !subs.isEmpty && (← chance 1 8) then
+      let (u, f) ← pick subs
+      out := out ++ [.subscribe u f]
+    if let .event e := q then out := out ++ [.event e]
+  return out
+
+/-- Which of the streams' theorems (`Proofs/Wake.lean`) a history breaks, run
+on the streams `m` makes, each checked as stated on every request. -/
+def streamViolations (m : StreamMutant) (k : Prepared) (hs : List StreamRequest) : List String := Id.run do
+  let mut s : MStreams := { replicator := .empty }
+  let mut out := []
+  for q in hs do
+    let (s', answers) := streamStepWith m k s q
+    let now (xc : Subscription × List (List Corrs)) := k.feed s'.replicator xc.1.user xc.1.feed xc.2
+    -- stream_served: every answer is the feed endpoint's, on the store after the request.
+    for (id, resp) in answers do
+      unless (s'.subs.find? (·.1.id == id)).any (resp == now ·) do out := "stream_served" :: out
+    -- stream_current: every open stream's last answer is the page now.
+    for xc in s'.subs do
+      unless xc.1.last.key == (now xc).key do out := "stream_current" :: out
+    -- feed_wakes: an accepted save that changes a page wakes its stream.
+    if let .event (.save B) := q then
+      if s.replicator.store.accepts B then
+        for xc in s.subs do
+          if !answers.any (·.1 == xc.1.id) &&
+              (k.feed s.replicator xc.1.user xc.1.feed xc.2).key != (now xc).key then
+            out := "feed_wakes" :: out
+    s := s'
+  return out.eraseDups
+
+/-- The stream mutant family with no field changed is `Streams.step`: the
+same answers and the same open streams after every request. Counts the
+answers to woken streams. -/
+def streamFamilyAgrees (k : Prepared) (hs : List StreamRequest) : Option Nat := Id.run do
+  let mut t : Streams := .empty
+  let mut s : MStreams := { replicator := .empty }
+  let mut woken := 0
+  for q in hs do
+    let (t', a) := t.step k.policy q
+    let (s', b) := streamStepWith {} k s q
+    unless a.map (fun (x, r) => (x.id, r)) == b &&
+        t'.subs.map (fun x => (x.id, x.last)) == s'.subs.map (fun (x, _) => (x.id, x.last)) do return none
+    if let .event _ := q then woken := woken + a.length
+    t := t'; s := s'
+  return some woken
+
+/-- A stream mutant the randomized check must catch: one labelled with a
+statement. The others are caught by the stream vectors alone. -/
+def StreamMutant.checked (label : String) : Bool := label.startsWith "stream_"
+
 def main (args : List String) : IO UInt32 := do
   let seed := (args.head?.bind String.toNat?).getD 1
   let mut gen : StdGen × Nat := (mkStdGen seed, 0)
@@ -1042,6 +1106,10 @@ def main (args : List String) : IO UInt32 := do
   let mut factCount := 0
   let mut factServed := 0
   let mut holdGen : StdGen × Nat := (mkStdGen (seed + 7919), 0)
+  let mut streamGen : StdGen × Nat := (mkStdGen (seed + 15485863), 0)
+  let mut streamCaught : List (Nat × List String) := streamMutants.map fun _ => (0, [])
+  let mut subscriptions := 0
+  let mut streamAnswers := 0
   let mut endGen : StdGen × Nat := (mkStdGen (seed + 104729), 0)
   let mut reorderGen : StdGen × Nat := (mkStdGen (seed + 1299709), 0)
   -- `returns_indistinguishable`: reordered rules added, the pairs whose
@@ -1066,8 +1134,8 @@ def main (args : List String) : IO UInt32 := do
   let mut localHistories := 0
   let mut localReads := 0
   let mut fallback := 0
-  for _ in [0:histories] do
-    let ((g, hs, rs, rules, toHold, toRefuse), gen') := (do
+  for i in [0:histories] do
+    let ((g, hs, rs, rules, toHold, toRefuse, pool), gen') := (do
       -- One history in three has child specifications.
       let (children, s) ← genContentSpec
       let g ← if children then genFeedGraph s 6 else genAcyclicGraph s 6
@@ -1136,9 +1204,9 @@ def main (args : List String) : IO UInt32 := do
       if !s.matchList.isEmpty then
         let bad := { s with projection := .composite [.specification "again" s.matchList s.projection] }
         rs := (some 0, 0, { spec := bad, givens := ← genGivens bad g 0 : Proof }) :: rs
-      return (g, hs, rs, rules, toHold, toRefuse) : Gen (Graph × List Request ×
+      return (g, hs, rs, rules, toHold, toRefuse, pool) : Gen (Graph × List Request ×
         List (Option User × FactId × Proof) × List Rule × List (FactId × Proof × FactId) ×
-        List (Option User × FactId × Proof × List Fact))).run gen
+        List (Option User × FactId × Proof × List Fact) × List (Option User × FactId × Proof))).run gen
     gen := gen'
     -- The last random rule, written again in another order.
     let mut pairs := fixturePairs
@@ -1207,6 +1275,25 @@ def main (args : List String) : IO UInt32 := do
       if first.isNone then first := some s!"{hv}: {hhs.length} requests with holds"
     holdCaught := (holdCaught.zip holdMutants).map fun ((n, by_), (_, mu)) =>
       let v := holdViolations mu k hhs bound
+      if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
+    -- The feed endpoint's streams: every user subscribing to the feeds of the pool's proofs.
+    let subs := pool.flatMap fun (_, _, p) => users.flatMap fun u => p.feeds.map (u, ·)
+    let (shs, streamGen') := (genStreams hs subs).run streamGen
+    streamGen := streamGen'
+    subscriptions := subscriptions + (shs.filter fun | .subscribe .. => true | _ => false).length
+    -- `Streams.step` recomputes every correspondence, so the family is
+    -- compared with it on one history in ten; the stream vectors compare it on each.
+    if i % 10 == 0 then
+      match streamFamilyAgrees k shs with
+      | none => throw <| IO.userError "the stream mutant family differs from Streams.step"
+      | some n => streamAnswers := streamAnswers + n
+    let sv := streamViolations {} k shs
+    unless sv.isEmpty do
+      real := real + 1
+      if first.isNone then first := some s!"{sv}: {shs.length} requests with subscriptions"
+    streamCaught := (streamCaught.zip streamMutants).map fun ((n, by_), (label, mu)) =>
+      if !StreamMutant.checked label then (n, by_) else
+      let v := streamViolations mu k shs
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
     let r := Replicator.run policy evs
     if let some (_, _, p) := rs.getLast? then
@@ -1285,13 +1372,18 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"histories with holds {histories}: holds {holds}, held {held}"
   for ((label, _), (n, by_)) in holdMutants.zip holdCaught do
     IO.println s!"  hold mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"
+  IO.println s!"streams: subscriptions {subscriptions}; answers to woken streams, in the histories compared with Streams.step, {streamAnswers}"
+  for ((label, _), (n, by_)) in streamMutants.zip streamCaught do
+    if StreamMutant.checked label then
+      IO.println s!"  stream mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"
   -- A mutant caught on `n` of these histories would be missed by another
   -- `histories` from the same generator with chance about e^-n, so a change
   -- to the generator that makes one rarer shows here before it turns red.
   let counts := (mutants.zip caught).map (fun ((l, _), (n, _)) => (n, l)) ++
     (cacheMutants.zip cacheCaught).map (fun ((l, _), n) => (n, l)) ++
     (holdMutants.zip holdCaught).map (fun ((l, _), (n, _)) => (n, l)) ++
-    (factMutants.zip factCaught).map (fun ((l, _), (n, _)) => (n, l))
+    (factMutants.zip factCaught).map (fun ((l, _), (n, _)) => (n, l)) ++
+    ((streamMutants.zip streamCaught).filter (StreamMutant.checked ·.1.1)).map (fun ((l, _), (n, _)) => (n, l))
   if let some (n, label) := counts.foldl (fun r c => if r.all (c.1 < ·.1) then some c else r) none then
     let tenths := (Float.exp (-n.toFloat) * 1000).round.toUInt64.toNat
     IO.println s!"rarest mutant \"{label}\": caught on {n}; another {histories} histories would miss it with chance about {tenths / 10}.{tenths % 10}%"
@@ -1303,4 +1395,6 @@ def main (args : List String) : IO UInt32 := do
     let named := (caught.zip mutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
     let holdNamed := (holdCaught.zip holdMutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
     let factNamed := (factCaught.zip factMutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
-    return if named && holdNamed && factNamed && cacheCaught.all (· > 0) then 0 else 1
+    let streamNamed := (streamCaught.zip streamMutants).all fun ((_, by_), (label, _)) =>
+      !StreamMutant.checked label || by_.any (label.startsWith ·)
+    return if named && holdNamed && factNamed && streamNamed && cacheCaught.all (· > 0) then 0 else 1
