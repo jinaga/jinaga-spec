@@ -106,8 +106,9 @@ last checked; check the issue before acting on one.
   each match with a negative condition outside it, the set, then that
   match, then the rest, in the first orders the scope allows, and each
   match's existential conditions likewise; enumerated from the normal form,
-  which sorts by a structural key, so that every reordering has the same
-  one, `Specification.normalize_reorders`) whose feeds are all joined and
+  which names the unknowns canonically and sorts by a structural key, so
+  that every legal renaming and reordering has the same one,
+  `Specification.normalize_rewrites`) whose feeds are all joined and
   whose matches all have a path condition, one feed of each normal form
   (`firstOfNormalForms`); Tupled reads every feed of those writings
   (`Rule.writingFeeds`). Reason: two writings of a rule must distribute the
@@ -117,18 +118,20 @@ last checked; check the issue before acting on one.
   that differ in which end of a path condition carries it are
   indistinguishable and have different connected orders (`docs/findings.md`,
   "A rule's feeds are those of every writing of it"). Rejected: one
-  canonical order (no order-and-renaming-invariant choice without canonical
-  labeling, and it drops other writings' feeds, breaking T7); refusing a
+  canonical order (it drops other writings' feeds, breaking T7); refusing a
   rule not connected as written (jinaga.js, jinaga/jinaga.js#480). Cost:
   Tupled is wider for a rule with several connected writings whose feeds
   differ, so T1's bound is looser and T6's `Hidden` asks more; the writings
   are exponential, so #101 is to refuse a rule whose bound on them exceeds
   1000 (`docs/findings.md`). A rule some of whose matches have no path
-  condition has no feeds, as jinaga.js refuses it. Renaming is not covered
-  by a theorem; canonical labeling (colour refinement with
-  individualization) is the follow-up the user suggested. That the cut
-  orders and the deduplication lose no feed is checked, not proved. Chosen
-  without the user (the session could not ask); to be confirmed.
+  condition has no feeds, as jinaga.js refuses it. Canonical naming is
+  individualization and refinement without a separate colour refinement:
+  the least key over the numberings that, one unknown at a time, give the
+  least key so far, branching on ties. A legal renaming is a function of
+  names; one that names two sibling scopes' labels of one name apart is not
+  covered. That the cut orders and the deduplication lose no feed is
+  checked, not proved. Chosen without the user (the session could not ask);
+  to be confirmed.
 - **Canonical forms replace skeletons** (jinaga-spec#88, decided 2026-12-04;
   replaces the skeleton departures of 2026-12-03). `Canonical.lean` merges
   facts a level's equalities join (union-find), but never two outer labels
@@ -218,8 +221,9 @@ last checked; check the issue before acting on one.
 - jinaga-spec#104 (2026-12-04): branch `claude/charming-albattani-2soufx-104`
   makes a rule's feeds, Tupled, Relevant, `distributes` and `shares`
   invariant under rewriting a rule to the same normal form, which every
-  reordering has (decision above). Left: renaming is not proved (canonical
-  labeling, which could also replace `Form.equiv`); that a writing reads as
+  legal renaming and reordering has (decision above). Left: a renaming that
+  is not a function of names (sibling scopes' labels of one name named
+  apart); canonical naming could also replace `Form.equiv`; that a writing reads as
   the rule does is checked (`Specification.readsAs`), not proved; that the
   cut orders and the deduplication lose no feed is checked (`check-feeds`),
   not proved. jinaga/jinaga.js#480 waits on the decision.

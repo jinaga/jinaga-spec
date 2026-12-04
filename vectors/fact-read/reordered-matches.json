@@ -115,6 +115,22 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "normalForm":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Member", "name": "u0"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"}]},
+     {"unknown": {"type": "Document", "name": "u1"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"}]}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
    "connectable": true}],
  "name": "reordered-matches",
  "description":

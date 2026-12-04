@@ -25,7 +25,9 @@
 // store) must equal `relevant`, under both (jinaga-spec#104). Each rule's
 // `connectable` must equal the port's `isConnectable` (`Rule.isConnectable`):
 // whether some writing of it connects every feed and reads as it does, which
-// `admits_local` (T6) asks of every rule.
+// `admits_local` (T6) asks of every rule; and `normalForm` the port's
+// `normalize` of its share specification (`Specification.normalize`), unknowns
+// named canonically.
 import { deepStrictEqual } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -33,6 +35,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Fact, FactId, Policy, Proof } from "./content-store.ts";
 import { isClosed, isConnectable, isFresh } from "./content-store.ts";
 import { FactReader } from "./fact-read.ts";
+import { normalize } from "./writings.ts";
+
+/** A value as JSON writes it: no undefined fields. */
+const asJson = (value: unknown) => JSON.parse(JSON.stringify(value));
 
 const here = dirname(fileURLToPath(import.meta.url));
 const vectorsDir = join(resolve(process.env.VECTORS ?? join(here, "../../vectors")), "content");
@@ -66,6 +72,7 @@ function run(Store: any, label: string): number {
         const problems: string[] = [];
         v.policy.rules.forEach((r: any, i: number) => {
             if (isConnectable(r) !== r.connectable) problems.push(`rule ${i}: isConnectable is ${!r.connectable}`);
+            try { deepStrictEqual(asJson(normalize(r.share)), r.normalForm); } catch { problems.push(`rule ${i}: another normal form`); }
         });
         const expectAnswers = (i: number, actual: any, expected: any) => {
             try { deepStrictEqual(actual ?? [], expected ?? []); }

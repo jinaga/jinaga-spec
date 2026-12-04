@@ -446,7 +446,12 @@ hash function:
   the same for the life of a policy: a port computes them once, when it
   loads the policy (`ports/typescript/README.md`). A port must
   compute the same; `admits_local` (T6) assumes it of every rule, and
-  `rule-without-connected-order` has a rule for which it is false.
+  `rule-without-connected-order` has a rule for which it is false. Each rule
+  also carries `normalForm`, the normal form of its share specification
+  (`Specification.normalize`, `NormalForm.lean`: unknowns named `u0`, `u1`,
+  ... canonically, matches and conditions sorted, projections dropped), which
+  a port's normal form must equal: it is what makes the rule's feeds the
+  same for every legal renaming and reordering of it.
 
 The key must be one the rule's solution binds to an unknown: not an ancestor
 of such a fact (`banned-prior`), not a given the rule does not match
@@ -527,7 +532,7 @@ their reads expect 400 (RR-1).
   "policy": {
     "content": [ { "fact": 10, "hash": "#plan", "maxLength": 100 } ],
     "writers": [ { "user": 100, "fact": 10 } ],
-    "rules": [ { "share": { ... }, "shareText": "(g: Group) { d: Document [ ... ] } => d", "connectable": true,
+    "rules": [ { "share": { ... }, "shareText": "(g: Group) { d: Document [ ... ] } => d", "connectable": true, "normalForm": { ... },
                  "user": { ... }, "userText": "(g: Group) { m: Member [ ... ] ... } => u" }, ... ]
   },
   "steps": [
@@ -620,7 +625,7 @@ and `lake exe vectors` refuses a set of cases that leaves one uncaught.
   "description": "...",
   "source": "jinaga-spec#83",
   "specification": { ... }, "text": "...",   // the specification every read runs
-  "rules": [ { "share": { ... }, "shareText": "...", "connectable": true, "user": { ... }, "userText": "..." } ],
+  "rules": [ { "share": { ... }, "shareText": "...", "connectable": true, "normalForm": { ... }, "user": { ... }, "userText": "..." } ],
   "steps": [
     { "save": [ { "id": 10, "type": "Document", "predecessors": [ { "role": "group", "id": 1 } ] } ] },
     { "read": { "user": 100, "givens": [1] },          // user null: no token

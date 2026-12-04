@@ -406,6 +406,26 @@ specification (`reorderMatches`, `reorderProjection`). -/
 def reorderSpecification (s : Specification) : Gen Specification := do
   pure { s with matchList := ← reorderMatches s.matchList, projection := ← reorderProjection s.projection }
 
+/-- The specification with its unknowns renamed in a random one-to-one way, to
+names no given has: a legal renaming (`Specification.LegalRenaming`), every
+occurrence of a label renamed alike. -/
+def renameSpecification (s : Specification) : Gen Specification := do
+  let us := s.unknowns
+  let mut order : List Nat := []
+  for i in List.range us.length do
+    let k ← below (order.length + 1)
+    order := order.take k ++ i :: order.drop k
+  let start := unknownPrefix s.given ++ "r"
+  pure (s.relabel fun x => match indexIn x us with
+    | some i => start ++ toString order[i]!
+    | none => x)
+
+/-- The specification written again: renamed (`renameSpecification`), then
+reordered (`reorderSpecification`), so that `Specification.Rewrites` relates
+the two. -/
+def rewriteSpecification (s : Specification) : Gen Specification := do
+  reorderSpecification (← renameSpecification s)
+
 /-- The matches, at every depth of condition. -/
 partial def matchCount (ms : List Match) : Nat :=
   ms.foldl (fun n m => n + 1 + m.conditions.foldl (fun k c => match c with

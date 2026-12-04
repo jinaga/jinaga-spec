@@ -92,6 +92,22 @@
     "given":
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+   "normalForm":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Group", "name": "u0"},
+      "conditions":
+      [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "a"},
+       {"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "b"}]},
+     {"unknown": {"type": "Document", "name": "u1"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "u0"}]}],
+    "given":
+    [{"label": {"type": "Group", "name": "a"}, "conditions": []},
+     {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
    "connectable": true}],
  "name": "givens-equated",
  "description":

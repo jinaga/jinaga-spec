@@ -240,12 +240,12 @@ def factReadCases : List FactReadCase := [
     aliasMembersOnly [save plan, read alice [10]] []
     [{ share := documentMembers, user := some documentGroupMembers }] with source := "jinaga-spec#88" },
   { make "feeds-of-another-order"
-    "The rule shares a group's documents' comments not hidden beside their tags not removed, comments first, with the group's members. Alice reads the same, tags first. Both orders connect every feed, and their feeds differ: comments first, the feed that stops at the hidden comments holds no tag; tags first, the one that stops at the removed tags holds no comment. A rule's feeds are those of every order that connects them (`Rule.feeds`), so Alice's are covered and she is served; Eve is refused. A replicator that builds a rule's feeds in the order it is written, or in one connected order, refuses Alice."
-    (commentsAndTags true) [save plan, read alice [1], read eve [1]]
+    "The rule shares a group's documents' comments not hidden beside their tags not removed, tags first, with the group's members. Alice reads the same, comments first. Both orders connect every feed, and their feeds differ: comments first, the feed that stops at the hidden comments holds no tag; tags first, the one that stops at the removed tags holds no comment. A rule's feeds are those of every order that connects them (`Rule.feeds`), so Alice's are covered and she is served; Eve is refused. A replicator that builds a rule's feeds in the order it is written, or in one connected order, refuses Alice."
+    (commentsAndTags false) [save plan, read alice [1], read eve [1]]
     ["readFacts_bound: build a rule's feeds in the order it is written",
      "readFacts_bound: build a rule's feeds in the order it is written if that connects them, else in the first connected order",
      "readFacts_bound: build a rule's feeds in one connected order, the first of its normal form"]
-    [{ share := commentsAndTags false, user := some groupMembers }] with source := "jinaga-spec#104" }
+    [{ share := commentsAndTags true, user := some groupMembers }] with source := "jinaga-spec#104" }
 ]
 
 end JinagaSpec

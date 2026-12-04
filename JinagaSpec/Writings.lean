@@ -1,5 +1,6 @@
 import JinagaSpec.Feeds
 import JinagaSpec.WellFormed
+import JinagaSpec.NormalForm
 
 /-!
 # The writings of a specification (jinaga-spec#104)
@@ -42,17 +43,12 @@ their matches and in which match a filter is written on; `check-feeds`
 compares the writings' feeds with those of every order.
 
 **The same writings for every writing.** The writings are enumerated from the
-specification's normal form (`Specification.normalize`), which sorts the
-matches of every level and the conditions of every match by their key
-(`matchKey`, `conditionKey`): the match or condition written out as numbers,
-names as their characters' code points, so that two keys are equal only for
-equal matches (`matchKey_prefixFree`, `Proofs/Writings.lean`). Text would not do:
-`->a: T->b: U = g` is the text of a path condition through roles `a` and `b`,
-and of one through a role named `a: T->b`. Two specifications that differ only
-in those orders (`Specification.Reorders`) have the same normal form
-(`Specification.normalize_reorders`), so the same writings, whatever order
-either is written in. Renaming is not covered: the keys hold the labels'
-names.
+specification's normal form (`Specification.normalize`, `NormalForm.lean`),
+which drops its projections but its child specifications, names its unknowns
+canonically, and sorts the matches of every level and the conditions of every
+match. Two specifications one of which is the other written again
+(`Specification.Rewrites`: renamed legally and reordered) have the same normal
+form (`Specification.normalize_rewrites`), so the same writings.
 
 Written in the same portable subset as `Split.lean`.
 -/
@@ -109,171 +105,6 @@ the conditions changes no feed. -/
 def Condition.isPlain : Condition → Bool
   | .existential true ms => (negativesOf ms).isEmpty
   | _ => false
-
-/-! ## Projections
-
-A feed has no projection: it reads a specification's matches, and its child
-specifications' (`projectionFeeds`). So a writing drops the fact, field and
-hash projections, at every depth, and keeps the child specifications. -/
-
-mutual
-  def Projection.erase : Projection → Projection
-    | .fact _ => .composite []
-    | .composite cs => .composite (Component.eraseList cs)
-  def Component.eraseList : List Component → List Component
-    | [] => []
-    | .specification n ms p :: cs => .specification n ms p.erase :: Component.eraseList cs
-    | .fact .. :: cs | .field .. :: cs | .hash .. :: cs => Component.eraseList cs
-end
-
-/-- The specification with its fact, field and hash projections dropped, at
-every depth; its child specifications kept. -/
-def Specification.erase (s : Specification) : Specification := { s with projection := s.projection.erase }
-
-/-! ## The normal form
-
-A match or condition is sorted by its key: itself written out as a list of
-numbers, which two different matches never share. Each list is written as
-`1` before each item and `0` at its end; a name as the list of its
-characters' code points; a condition with a tag, `0` for a path and `1` for
-an existential condition, and an existential condition's `exists` as `1` or
-`0`. Keys are compared as lists of numbers, item by item. -/
-
-/-- The list, each item written out by `key`: `1` before each, `0` after the last. -/
-def listKey {α : Type} (key : α → List Nat) : List α → List Nat
-  | [] => [0]
-  | x :: xs => 1 :: key x ++ listKey key xs
-
-/-- A name as its characters' code points. -/
-def nameKey (n : Name) : List Nat := listKey (fun c => [c.toNat]) n.toList
-
-def labelKey (l : Label) : List Nat := nameKey l.name ++ nameKey l.type
-
-def roleKey (r : Role) : List Nat := nameKey r.name ++ nameKey r.predecessorType
-
-def pathKey (pc : PathCondition) : List Nat :=
-  listKey roleKey pc.rolesLeft ++ nameKey pc.labelRight ++ listKey roleKey pc.rolesRight
-
-mutual
-  def conditionKey : Condition → List Nat
-    | .path pc => 0 :: pathKey pc
-    | .existential e ms => 1 :: (if e then 1 else 0) :: matchesKey ms
-
-  def matchKey : Match → List Nat
-    | .mk u cs => labelKey u ++ conditionsKey cs
-
-  def matchesKey : List Match → List Nat
-    | [] => [0]
-    | m :: ms => 1 :: matchKey m ++ matchesKey ms
-
-  def conditionsKey : List Condition → List Nat
-    | [] => [0]
-    | c :: cs => 1 :: conditionKey c ++ conditionsKey cs
-end
-
-/-- The matches, sorted by their key. -/
-def sortMatches (ms : List Match) : List Match :=
-  ms.mergeSort fun a b => matchKey a ≤ matchKey b
-
-/-- The conditions, sorted by their key. -/
-def sortConditions (cs : List Condition) : List Condition :=
-  cs.mergeSort fun a b => conditionKey a ≤ conditionKey b
-
-mutual
-  /-- Each match with its conditions in normal form, sorted. -/
-  def normalizeEach : List Match → List Match
-    | [] => []
-    | .mk u cs :: rest => .mk u (sortConditions (normalizeConditions cs)) :: normalizeEach rest
-
-  /-- Each existential condition with its matches in normal form, sorted. -/
-  def normalizeConditions : List Condition → List Condition
-    | [] => []
-    | .path pc :: cs => .path pc :: normalizeConditions cs
-    | .existential e ms :: cs => .existential e (sortMatches (normalizeEach ms)) :: normalizeConditions cs
-end
-
-mutual
-  def normalizeProjection : Projection → Projection
-    | .fact l => .fact l
-    | .composite cs => .composite (normalizeComponents cs)
-
-  /-- Each child specification with its matches in normal form, sorted. The
-  components keep their order. -/
-  def normalizeComponents : List Component → List Component
-    | [] => []
-    | .specification n ms p :: cs =>
-      .specification n (sortMatches (normalizeEach ms)) (normalizeProjection p) :: normalizeComponents cs
-    | c :: cs => c :: normalizeComponents cs
-end
-
-/-- The specification with the matches of every level and the conditions of
-every match sorted by their key: the same for two writings of it
-(`Specification.normalize_reorders`). -/
-def Specification.normalize (s : Specification) : Specification :=
-  { s with matchList := sortMatches (normalizeEach s.matchList), projection := normalizeProjection s.projection }
-
-/-! ## Reorderings
-
-What the normal form forgets: the order of the matches of every level and of
-the conditions of every match. A relation for the proofs
-(`Specification.normalize_reorders`); nothing computes it. -/
-
-mutual
-  /-- Each match of `ms` is its partner in `ms'`, its conditions in any order,
-  each reordered likewise. -/
-  def ReordersMatches : List Match → List Match → Prop
-    | [], [] => True
-    | .mk u cs :: ms, .mk u' cs' :: ms' =>
-      u = u' ∧ (∃ l, ReordersConditions cs l ∧ l.Perm cs') ∧ ReordersMatches ms ms'
-    | _, _ => False
-
-  /-- Each condition of `cs` is its partner in `cs'`: the same path condition,
-  or an existential condition with its matches in any order, each reordered
-  likewise. -/
-  def ReordersConditions : List Condition → List Condition → Prop
-    | [], [] => True
-    | .path pc :: cs, .path pc' :: cs' => pc = pc' ∧ ReordersConditions cs cs'
-    | .existential e ms :: cs, .existential e' ms' :: cs' =>
-      e = e' ∧ (∃ l, ReordersMatches ms l ∧ l.Perm ms') ∧ ReordersConditions cs cs'
-    | _, _ => False
-end
-
-mutual
-  def ReordersProjection : Projection → Projection → Prop
-    | .fact l, .fact l' => l = l'
-    | .composite cs, .composite cs' => ReordersComponents cs cs'
-    | _, _ => False
-
-  /-- Each component of `cs` is its partner in `cs'`: the same, or a child
-  specification with its matches in any order, each reordered likewise. -/
-  def ReordersComponents : List Component → List Component → Prop
-    | [], [] => True
-    | .specification n ms p :: cs, .specification n' ms' p' :: cs' =>
-      n = n' ∧ (∃ l, ReordersMatches ms l ∧ l.Perm ms') ∧ ReordersProjection p p' ∧ ReordersComponents cs cs'
-    | .specification .. :: _, _ :: _ | _ :: _, .specification .. :: _ => False
-    | c :: cs, c' :: cs' => c = c' ∧ ReordersComponents cs cs'
-    | _, _ => False
-end
-
-/-- `t` is `s` with the matches of every level and the conditions of every
-match in any order: what `Specification.normalize` forgets. A writing of `s`
-in another order its scope allows is one. -/
-def Specification.Reorders (s t : Specification) : Prop :=
-  s.given = t.given ∧ (∃ l, ReordersMatches s.matchList l ∧ l.Perm t.matchList) ∧
-    ReordersProjection s.projection t.projection
-
-/-- Structural equality of specifications, as `Match.beqList` and
-`Projection.beq` are. -/
-def Specification.beq (s t : Specification) : Bool :=
-  s.given == t.given && Match.beqList s.matchList t.matchList && Projection.beq s.projection t.projection
-
-/-- The specifications but those whose normal form is that of one before
-them or of one in `seen`'s, which holds normal forms. -/
-def firstOfNormalForms (seen : List Specification) : List Specification → List Specification
-  | [] => []
-  | f :: fs =>
-    let n := f.normalize
-    if seen.any n.beq then firstOfNormalForms seen fs else f :: firstOfNormalForms (n :: seen) fs
 
 /-! ## Writings -/
 
@@ -334,7 +165,7 @@ place (`Condition.isPlain`);
 each well formed. Two specifications with the same normal form have the same
 writings (`writings_normalize`). -/
 def Specification.writings (s : Specification) : List Specification :=
-  let n := s.erase.normalize
+  let n := s.normalize
   ((levelWritings n.matchList).flatMap fun ms => (projectionWritings n.projection).map fun p =>
     { n with matchList := ms, projection := p }).filter isWellFormedDeep
 

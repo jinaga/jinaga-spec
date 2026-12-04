@@ -84,6 +84,10 @@
     {"projection": {"type": "fact", "label": "d"},
      "matches": [],
      "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches": [],
+     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
     "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},

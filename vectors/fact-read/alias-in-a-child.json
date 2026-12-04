@@ -114,6 +114,28 @@
         "rolesLeft": [],
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+   "normalForm":
+   {"projection":
+    {"type": "composite",
+     "components":
+     [{"type": "specification",
+       "projection": {"type": "composite", "components": []},
+       "name": "members",
+       "matches":
+       [{"unknown": {"type": "Member", "name": "u0"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [{"predecessorType": "Group", "name": "group"}],
+           "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+           "labelRight": "u1"}]}]}]},
+    "matches":
+    [{"unknown": {"type": "Document", "name": "u1"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [],
+        "labelRight": "d"}]}],
+    "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
    "connectable": true}],
  "name": "alias-in-a-child",
  "description":
