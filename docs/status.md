@@ -135,14 +135,22 @@ last checked; check the issue before acting on one.
     tick, so a replicator that does not want a revoked reader to wait asks
     for 0 ticks and gets 409 at once.
   - **Intersected feeds are not sound, and not modelled** (jinaga-spec#93,
-    decided 2026-12-04). T1 is false of the feeds jinaga-server serves
-    through `feedPreVerified`, so that bypass must go. Two fact read vectors
-    record it (`comments-beside-a-shared-feed`,
-    `removals-beside-a-shared-feed`): the spec refuses each read, and
-    jinaga.js's intersected feeds hold facts no rule shares (`probe.mts
-    intersect`). `Replicator.feed` decides each page on the store at the
-    time of the page, so a refused subscription fills in without it. No
-    issue is filed on jinaga-server; the draft waits for the maintainer
+    decided 2026-12-04). T1 does not extend to the feeds jinaga.js's
+    `intersectForSubscribe` builds: on two fact read vectors
+    (`comments-beside-a-shared-feed`, `removals-beside-a-shared-feed`) they
+    hold facts no rule shares with the reader (`probe.mts intersect`, which
+    runs jinaga.js's engine on a `MemoryStore`). jinaga-server's router, as
+    read from its source and not run, serves those feeds to their owner
+    through `feedPreVerified` with no check, so that bypass must go. The
+    spec refuses each read, and each vector's `feeds` records what
+    `Replicator.feed` answers for each feed of the read; the first vector's
+    pins "one feed selects the rule", the second leak is shown only by the
+    probe. `Replicator.feed` decides each page on the store at the time of
+    the page, but the spec does not model what wakes a stream:
+    jinaga-server's wakes on the inverses of the feed's specification, and
+    the lifted user query is what woke it when the authorizing fact arrived.
+    Removing the bypass needs another wake-up, which is not specified here.
+    No issue is filed on jinaga-server; the draft waits for the maintainer
     (jinaga/jinaga-server#323, item 4).
   - **Composition is not modelled.** The rules have neither rule
     composition (`canAuthorizeByComposition`) nor sub-feed admission
