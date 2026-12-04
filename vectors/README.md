@@ -585,7 +585,9 @@ them.
 
 The fact read (`POST /read`, `JinagaSpec/FactRead.lean`,
 jinaga-spec#83): a history of saves and reads, with every read's response from
-`Replicator.readFacts`. Generated from `JinagaSpec/FactReadCases.lean`; each
+`Replicator.readFacts`, and the response of the feed endpoint
+(`Replicator.feed`, `JinagaSpec/Serve.lean`) to the same user for each feed
+of the read. Generated from `JinagaSpec/FactReadCases.lean`; each
 case names the mutants of `ContentMutants.lean` (`factMutants`) it catches,
 and `lake exe vectors` refuses a set of cases that leaves one uncaught.
 
@@ -600,9 +602,13 @@ and `lake exe vectors` refuses a set of cases that leaves one uncaught.
     { "save": [ { "id": 10, "type": "Document", "predecessors": [ { "role": "group", "id": 1 } ] } ] },
     { "read": { "user": 100, "givens": [1] },          // user null: no token
       "expected": { "status": 200, "code": "ok",
-                    "results": [ { "row": [10], "children": [] } ] } },
+                    "results": [ { "row": [10], "children": [] } ] },
+      "feeds": [ { "text": "(g: Group) { d: Document [...] }", "givens": [1],
+                   "expected": { "status": 200, "code": "ok", "tuples": [[10]] } } ] },
     { "read": { "user": 102, "givens": [1] },
-      "expected": { "status": 403, "code": "forbidden" } }
+      "expected": { "status": 403, "code": "forbidden" },
+      "feeds": [ { "text": "...", "givens": [1],
+                   "expected": { "status": 403, "code": "forbidden" } } ] }
   ]
 }
 ```
@@ -624,6 +630,26 @@ no user, 400 a proof that is not bound. An admitted read returns
 from), in the order they are declared, and `children` one list of results per
 child specification. Compare results as sets, at every depth.
 
+`expected` is the answer of `POST /read` alone. `feeds` is what the feed
+endpoint answers the same user on the same store, one entry per feed of the
+read (`Proof.feeds`), in `buildFeeds`' order: `text` describes the feed (for
+the reader of the vector; a runner computes the feeds itself), `givens` are
+the facts the read binds to the givens the feed uses, and `expected` is
+`Replicator.feed`'s answer: 200 with the feed's `tuples` on the store (each
+the facts a solution binds to the feed's unknowns, in order; compare as a
+set) if some rule covers that feed for the user, 403 if none does, 401 with
+no user. Each feed is decided alone, so a refused read may have a feed that
+is served (`comments-beside-a-shared-feed`: the documents' feed is the
+rule's, the comments' is no rule's), and a read with no feeds has none. An
+implementation that serves a subscription to the read's specification serves
+the user the tuples of the feeds answered 200 and nothing from the others; a
+replicator that serves every feed of a subscription once one feed selects a
+rule fails `comments-beside-a-shared-feed` and `given-named-twice` on this
+field though it answers `/read` as the vector does. The field does not model
+feeds that are not feeds of the read's specification: what jinaga.js's
+intersection adds to a specification (`removals-beside-a-shared-feed`) is
+checked only by the probe's `intersect` check, below.
+
 The cases: a member reads (and a non-member is refused) `documents-of-a-group`,
 `document-and-its-group` and `document-and-its-parent`; `ban-and-unban` is
 admitted, admitted with no rows under a `Ban`, admitted after the `Unban`, and
@@ -639,7 +665,18 @@ of jinaga-spec#88: `merged-under-the-alias-rule` and
 form, each under the other's rule, admitted), `reordered-matches` (admitted
 under the rule with its matches in the other order) and
 `alias-beside-members` (a feed whose tuple holds the document the rule's does
-not, refused, though the projection names only the member).
+not, refused, though the projection names only the member). The intersection
+cases of jinaga-spec#93, both refused: `comments-beside-a-shared-feed` (a
+member reads a group's documents with their comments under a rule that shares
+only the documents: one feed served, the other refused) and
+`removals-beside-a-shared-feed` (a member of another group, and a removed
+member, read a group's documents under a rule whose user query excludes
+removed members: the one feed refused to both).
 
-`ports/typescript/run-fact-read-vectors.ts` (`npm run fact-read`) runs them;
-the conformance skill's probe (`read`) answers them as jinaga-server#321 does.
+`ports/typescript/run-fact-read-vectors.ts` (`npm run fact-read`) runs them,
+`feeds` included; the conformance skill's probe (`read`) answers them as
+jinaga-server#321 does. The probe's `intersect` check runs jinaga.js's
+`intersectForSubscribe` on each read a vector refuses, reads every feed of
+the result from a jinaga.js `MemoryStore`, and reports the facts they hold
+beyond the givens, the reader and the tuples of `feeds`
+(jinaga-spec#93; it runs jinaga.js's engine, not jinaga-server's router).

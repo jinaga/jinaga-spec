@@ -18,8 +18,10 @@
      "predecessors": [{"role": "group", "id": 1}],
      "id": 10}]},
   {"read": {"user": 100, "givens": [10]},
+   "feeds": [],
    "expected": {"status": 403, "code": "forbidden"}},
   {"read": {"user": 102, "givens": [10]},
+   "feeds": [],
    "expected": {"status": 403, "code": "forbidden"}}],
  "specification":
  {"projection": {"type": "fact", "label": "g"},

@@ -261,6 +261,8 @@ structure Distribution where
   oneRule : Bool := false
   /-- A proof with no feeds is distributed. -/
   vacuous : Bool := false
+  /-- One covered feed admits the proof, and serves every feed of it. -/
+  someFeed : Bool := false
 
 /-- `Rule.assignments`, from the feed's correspondences to the rule's feeds. -/
 def assignmentsOf (cs : List Corrs) (f : Proof) : List Env :=
@@ -271,12 +273,23 @@ def Distribution.covers (m : Distribution) (k : Prepared) (R : Rule) (cs : List 
     (f : Proof) (g : Graph) : Bool :=
   (assignmentsOf cs f).any fun a => !m.users || k.names R g u a
 
+/-- Some rule covers the feed `f` of a proof, with its correspondences to each rule's feeds. -/
+def Distribution.coversFeed (m : Distribution) (k : Prepared) (g : Graph) (u : User) :
+    Proof × List (List Corrs) → Bool
+  | (f, css) => (k.rules.zip css).any fun ((R, _, _), cs) => m.covers k R cs u f g
+
 def Distribution.distributes (m : Distribution) (k : Prepared) (g : Graph) (u : User) (p : Proof) : Bool :=
   match k.feeds p with
   | [] => m.vacuous
   | fs =>
     if m.oneRule then k.rules.zipIdx.any fun ((R, _, _), i) => fs.all fun (f, css) => m.covers k R (css.getD i []) u f g
-    else fs.all fun (f, css) => (k.rules.zip css).any fun ((R, _, _), cs) => m.covers k R cs u f g
+    else (if m.someFeed then fs.any else fs.all) (m.coversFeed k g u)
+
+/-- Whether each feed of `p` is served to `u`: some rule covers it, as
+`Replicator.feed` asks; with `someFeed`, some rule covers some feed of `p`. -/
+def Distribution.serves (m : Distribution) (k : Prepared) (g : Graph) (u : User) (p : Proof) : List Bool :=
+  let own := (k.feeds p).map (m.coversFeed k g u)
+  if m.someFeed then own.map fun _ => own.any id else own
 
 /-- `Policy.distributes`. -/
 def Prepared.distributes (k : Prepared) (u : User) (p : Proof) (g : Graph) : Bool :=
@@ -557,8 +570,8 @@ def Outputs.check (o : Outputs) (s : Specification) : Bool :=
     !o.isInput d l || !o.witness || (o.labels d.projection).any fun m => !o.isInput d m && (!o.reach || d.reaches m l)
 
 structure FactMutant where
-  /-- Whether the distribution rules let a reader run the proof. -/
-  distributes : Prepared → Graph → User → Proof → Bool := fun k g u p => k.distributes u p g
+  /-- Whether the distribution rules let a reader run the proof, and serve each of its feeds. -/
+  distribution : Distribution := {}
   /-- The correspondences the decision compares with, once per history (`Prepared.withCorr`). -/
   corr : Option Corr := none
   /-- The structural check on the projected labels. -/
@@ -576,7 +589,7 @@ def readFactsWith (m : FactMutant) (k : Prepared) (r : Replicator) (user : Optio
   | none => .unauthenticated
   | some u =>
     if !bound p then .badRequest
-    else if !(m.distributes k r.store u p && m.outputs.check p.spec) then .forbidden
+    else if !(m.distribution.distributes k r.store u p && m.outputs.check p.spec) then .forbidden
     else .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens))
 
 /-- A fact read's answer, comparable: the status, and the results as sets at
@@ -589,7 +602,7 @@ def JinagaSpec.ReadResponse.key : ReadResponse → Nat × List String
 
 def factMutants : List (String × FactMutant) := [
   ("readFacts_feedless: admit a proof with no feeds",
-    { distributes := ({ vacuous := true } : Distribution).distributes }),
+    { distribution := { vacuous := true } }),
   ("readFacts_authorized: admit a projected input when any projected label is not one",
     { outputs := { reach := false } }),
   ("readFacts_authorized: decide whether a label is an input by its name",
@@ -598,8 +611,9 @@ def factMutants : List (String × FactMutant) := [
     { corr := some (comparing { within := true }) }),
   ("readFacts_authorized: return every projected fact", { outputs := { witness := false } }),
   ("readFacts_bound: ask one rule to cover every feed",
-    { distributes := ({ oneRule := true } : Distribution).distributes }),
-  ("readFacts_authorized: skip the user query", { distributes := ({ users := false } : Distribution).distributes }),
+    { distribution := { oneRule := true } }),
+  ("readFacts_authorized: skip the user query", { distribution := { users := false } }),
+  ("readFacts_authorized: admit when some feed is covered", { distribution := { someFeed := true } }),
   ("readFacts_authorized: ignore fields and hashes", { outputs := { labels := factLabels } }),
   ("readFacts_authorized: check the top-level specification only", { outputs := { descendants := fun s => [s] } }),
   ("readFacts_authorized: try every type-matching assignment of the givens",

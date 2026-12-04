@@ -5,10 +5,13 @@
 //
 // The reader under test is fact-read.ts, or the module PORT names, which must
 // export a `FactReader` class of the same shape: constructed with a policy
-// whose `rules` are the vector's, with `save(batch)` and
-// `readFacts(user, proof)`. Every read's answer must equal `expected`; the
-// results are compared as sets at every depth, as `resultsToJson`
-// (Vectors.lean) writes them.
+// whose `rules` are the vector's, with `save(batch)`,
+// `readFacts(user, proof)` and `feeds(user, proof)`. Every read's answer must
+// equal `expected`; the results are compared as sets at every depth, as
+// `resultsToJson` (Vectors.lean) writes them. `feeds(user, proof)` answers
+// each feed of the read's specification, in `buildFeeds`' order, as the feed
+// endpoint answers the same user (`Replicator.feed`); each must equal the
+// step's `feeds[i].expected`, the tuples compared as a set.
 //
 // The reference reader also runs with each mutant below in place of its
 // structural check, or of its distribution check, and each mutant must fail
@@ -40,6 +43,8 @@ const key = (r: Result): string =>
     JSON.stringify([r.row, r.children.map(rs => [...new Set(rs.map(key))].sort())]);
 const canonical = (answer: any) => answer.results === undefined ? answer :
     { ...answer, results: [...new Set((answer.results as Result[]).map(key))].sort() };
+const canonicalFeed = (answer: any) => answer.tuples === undefined ? answer :
+    { ...answer, tuples: [...new Set((answer.tuples as number[][]).map(t => JSON.stringify(t)))].sort() };
 
 const vectors = readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort()
     .map(file => JSON.parse(readFileSync(join(vectorsDir, file), "utf8")));
@@ -51,10 +56,15 @@ function failures(Reader: any): string[] {
         const reader = new Reader(policyOf(v));
         v.steps.forEach((step: any, i: number) => {
             if (step.save) { reader.save(step.save); return; }
-            const actual = canonical(reader.readFacts(step.read.user, { specification: v.specification, givens: step.read.givens }));
+            const proof = { specification: v.specification, givens: step.read.givens };
+            const actual = canonical(reader.readFacts(step.read.user, proof));
             const expected = canonical(step.expected);
             if (!isDeepStrictEqual(actual, expected))
                 out.push(`${v.name} step ${i}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+            const served = { givens: feeds(proof).map(f => f.givens), answers: reader.feeds(step.read.user, proof).map(canonicalFeed) };
+            const feedsExpected = { givens: step.feeds.map((f: any) => f.givens), answers: step.feeds.map((f: any) => canonicalFeed(f.expected)) };
+            if (!isDeepStrictEqual(served, feedsExpected))
+                out.push(`${v.name} step ${i}: feeds ${JSON.stringify(served)}, expected ${JSON.stringify(feedsExpected)}`);
         });
     }
     return out;
@@ -108,6 +118,15 @@ const mutants: [string, any][] = [
     ["return every projected fact", withOutputs(outputsWith({ witness: false }))],
     ["ignore fields and hashes", withOutputs(outputsWith({ labels: factLabels }))],
     ["check the top-level specification only", withOutputs(outputsWith({ top: true }))],
+    ["admit when some feed is covered", class extends Reference {
+        distributes(user: number, proof: Proof) {
+            return feeds(proof).some(f => this.policy.rules.some(r => this.covers(r, user, f)));
+        }
+        feeds(user: number | null, proof: Proof) {
+            return feeds(proof).map(f => user !== null && this.distributes(user, proof)
+                ? { status: 200 as const, code: "ok" as const, tuples: this.tuples(f) } : this.feed(user, f));
+        }
+    }],
     ["try every type-matching assignment of the givens", coversWith(everyAssignment)],
     ["drop a zero-role path condition on a known unknown",
         coversWith((s, t) => correspondences(withoutAliases(s), withoutAliases(t)))]

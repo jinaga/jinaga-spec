@@ -18,22 +18,87 @@
      "predecessors": [{"role": "owner", "id": 100}],
      "id": 14}]},
   {"read": {"user": 100, "givens": [100]},
+   "feeds":
+   [{"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"tuples": [], "status": 200, "code": "ok"}},
+    {"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"tuples": [[14]], "status": 200, "code": "ok"}},
+    {"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"tuples": [], "status": 200, "code": "ok"}}],
    "expected":
    {"status": 200, "results": [{"row": [14], "children": []}], "code": "ok"}},
   {"save":
    [{"type": "Ban", "predecessors": [{"role": "user", "id": 100}], "id": 50}]},
   {"read": {"user": 100, "givens": [100]},
+   "feeds":
+   [{"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"tuples": [[14, 50]], "status": 200, "code": "ok"}},
+    {"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"tuples": [], "status": 200, "code": "ok"}},
+    {"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"tuples": [], "status": 200, "code": "ok"}}],
    "expected": {"status": 200, "results": [], "code": "ok"}},
   {"save":
    [{"type": "Unban", "predecessors": [{"role": "ban", "id": 50}], "id": 51}]},
   {"read": {"user": 100, "givens": [100]},
+   "feeds":
+   [{"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"tuples": [[14, 50]], "status": 200, "code": "ok"}},
+    {"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"tuples": [], "status": 200, "code": "ok"}},
+    {"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"tuples": [[14, 50, 51]], "status": 200, "code": "ok"}}],
    "expected":
    {"status": 200, "results": [{"row": [14], "children": []}], "code": "ok"}},
   {"save":
    [{"type": "Ban", "predecessors": [{"role": "user", "id": 100}], "id": 52}]},
   {"read": {"user": 100, "givens": [100]},
+   "feeds":
+   [{"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"tuples": [[14, 50], [14, 52]], "status": 200, "code": "ok"}},
+    {"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"tuples": [], "status": 200, "code": "ok"}},
+    {"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"tuples": [[14, 50, 51]], "status": 200, "code": "ok"}}],
    "expected": {"status": 200, "results": [], "code": "ok"}},
   {"read": {"user": 102, "givens": [100]},
+   "feeds":
+   [{"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"status": 403, "code": "forbidden"}},
+    {"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"status": 403, "code": "forbidden"}},
+    {"text":
+     "(u: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n}\n",
+     "givens": [100],
+     "expected": {"status": 403, "code": "forbidden"}}],
    "expected": {"status": 403, "code": "forbidden"}}],
  "specification":
  {"projection": {"type": "fact", "label": "d"},
