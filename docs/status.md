@@ -149,19 +149,21 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
-- What jinaga-spec#92 leaves of T6 on the fact store (2026-12-04).
-  `Proofs/Noninterference.lean` proves it as a claim about two stores,
-  `H ++ B` and `H ++ B'`, on which the rules name `u` alike and `B` and `B'`
-  hold no fact tupled for `u` (`Policy.Hidden`): the content read
-  (`read_local`), the fact read (`readFacts_local`), the feed endpoint for
-  every covered feed (`feed_local`), and `/load` (`load_local`). Still open:
+- jinaga-spec#101 (from #92, 2026-12-04): validate policies.
+  `Proofs/Noninterference.lean` proves T6 on the fact store as a claim
+  about two stores, `H ++ B` and `H ++ B'`, on which the rules name `u`
+  alike and `B` and `B'` hold no fact tupled for `u` (`Policy.Hidden`): the
+  content read (`read_local`), the fact read (`readFacts_local`), the feed
+  endpoint for every covered feed (`feed_local`), and `/load`
+  (`load_local`). What it leaves is #101:
   - No check enforces the hypotheses on the rules. `admits_local`,
     `read_local`, `feed_local` and `page_local` assume each descendant of
     each rule's share specification is `WellFormed` and has `RootedMatches`;
     `readFacts_local` and `reads_local` (as T3, `reads_relevant`) assume
     `RootedMatches` of the proof's descendants. A policy is not validated,
     and `RootedMatches` has no Bool check, port check or negative vector.
-    `check-content` asserts `admits_local` only for rules that meet them.
+    `check-content` asserts `admits_local` only on the rules that meet them
+    (`regularPart`).
   - The theorems are about stores written `H ++ B`. That the endpoints
     answer alike on a permutation of the store is not proved.
   - `load_local` assumes the pages recorded as served to `u` name only
