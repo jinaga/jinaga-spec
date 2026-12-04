@@ -47,123 +47,120 @@ last checked; check the issue before acting on one.
   content theorem needs connectivity; it is checked because every endpoint
   refuses a disconnected specification.
 
-- **Content is read through rules that cover every feed, at a non-input**
-  (jinaga-spec#82, decided 2026-12-03; replaces the leaf rule of
-  2026-12-02). A content read by an authenticated user with a bound proof is
-  admitted iff (1) the proof's specification has at least one feed
-  (`Specification.feeds`: `buildFeeds` after `withDistinctLabels`), and every
-  feed has the skeleton (`Skeleton.lean`, jinaga.js's
-  `skeletonOfSpecification`) of some feed of some rule's share specification,
-  and, with each of that feed's givens given the fact of the feed's given at
-  the same skeleton fact (`assignmentOf`), the rule's user query yields the
-  reader, or the rule has none (`Policy.distributes`); different feeds may be covered by
-  different rules, and no feeds is refused (`read_feedless`); and (2) some
-  result binds the key to a projected label whose skeleton fact is not an
-  input: not a given, and not an alias of a given by its first path
-  condition (`Proof.includes`, `Specification.isInput`). The input test is
-  on skeleton facts, not labels: a later `x = d`, on an unknown the walk
-  already knows, adds no fact to the skeleton (only an identity edge), so
-  that label is not an input (`alias-after-a-path`). The maintainer confirmed this on
-  2026-12-03: only an alias that is a label's first path condition makes
-  it an input; an alias after another path condition does not count. It
-  holds for the fact read (#83) too, which uses the same `isInput`.
-  Skeletons are compared by equality only; `skeletonContains` is out of
-  scope. A rule is concrete data (`Rule`: a share specification and an
-  optional user query), not a function the policy supplies.
-  `read_authorized` (`Policy.ReadAuthorized`) states all of it. The leaf
-  rule was rejected: it refused a key at an earlier unknown of a feed
-  (`{doc=d comment=c}` with the key at `d`), which the requirement admits.
-  jinaga-server#280 states the rule for production; don't weaken it to "any
-  projected label" again.
-- **The skeleton departs from jinaga.js on two bugs** (decided 2026-12-03,
-  pending jinaga/jinaga.js#477 and #478). Both admitted reads the rule above
-  does not. (1) Equal skeletons fix which given is which: the rule feed's
-  input at fact index `k` takes the fact of the read's feed's input at fact
-  index `k` (`assignmentOf`), where jinaga.js's `permutationsOf` tries every
-  assignment of inputs of the same type and admits the owner of the second
-  group through the swapped one (vector `swapped-givens`); an assignment
-  that would give one rule given two facts, as a given named twice can, is
-  refused (vector `given-named-twice`). (2) A path
-  condition with no roles on an unknown the walk already knows (`e = d`) is
-  an identity edge, an edge with no role, where jinaga.js's
-  `addPathCondition` drops it, so a rule with `e = d` covered the same feed
-  without it (vector `dropped-identity`). It adds no fact, so `isInput` is
-  unchanged (`alias-after-a-path` still admits). A port follows the spec,
-  not jinaga.js, on both; the conformance probe's `skeleton` check reports
-  the second as a known divergence (`docs/findings.md`, "jinaga.js: two
-  bugs, fixed in the spec").
-- **A fact read returns only outputs and their ancestors** (jinaga-spec#83,
-  decided 2026-12-03). `POST /read` (`Replicator.readFacts`, `FactRead.lean`)
-  returns results to an authenticated user with a bound proof only if the
-  proof is consistent with the rules exactly as for content
-  (`Policy.distributes`: at least one feed, every feed `skeletonsEqual` to some
-  rule's feed, the user query, under `assignmentOf`, yields the reader or the rule has none,
-  different feeds may use different rules), and every fact it returns, as a
-  fact, a field or a hash, at any depth of child specification, is bound to a
-  projected label whose skeleton fact is not an input, or is an ancestor of
-  such a fact (`readFacts_authorized`, `Policy.FactReadAuthorized`). The
-  second half is checked structurally (`Specification.projectsOutputs`): each
-  projected label is not an input, or a projected non-input of the same
-  descendant reaches it by its own path condition `m->roles = l`. It reads no
-  store, so its refusals are final and reveal nothing; it is conservative
-  (refuses an ancestor reached through an unprojected label or from another
-  descendant), and a dynamic test was rejected because its refusal would
-  reveal whether the result is empty. Noninterference is claimed only for the
-  structural refusals (no feeds, a feed no rule shares, or a projection
-  `projectsOutputs` refuses: `readFacts_final`); every other answer depends on the store only through
-  the user queries and the results (`readFacts_bound`). A banned reader is
-  admitted with an empty result. `field` and `hash` components are modelled
-  for this: a row holds the fact the value is read from. The maintainer
-  confirmed on 2026-12-03 that (1) a content read whose key is bound only
-  through a projected field is admitted, as through a fact projection
-  (`content/key-through-a-field`), and (2) the exact inverses keep rows as
-  fact identities, fields included (`projectsUnknowns`, `Exact.lean`); a
-  port keying rows by value must count only fact and hash components
+- **Content is decided by the rules' own specifications** (jinaga-spec#88,
+  decided 2026-12-04; replaces jinaga-spec#82's feed rule of 2026-12-03). A
+  content read by an authenticated user with a bound proof is admitted iff
+  some rule returns the key (`Policy.admits`): some descendant of the proof's
+  specification has the canonical form of some descendant of the rule's share
+  specification (`Specification.correspondences`, conditions, nested ones and
+  the tuple included); under the assignment of givens that correspondence
+  fixes, the rule names the reader (its user query yields them, or it has
+  none); and under that assignment the rule descendant's matches have a
+  solution, every condition applied, that binds one of its unknowns to the
+  key (`Specification.keyProof`, checked with `Proof.confirms`). T4
+  (`read_returned`) says the read returns only keys in Returned(u, G):
+  never an ancestor (a banned document's revision does not open the banned
+  prior), a given, or a fact bound only inside a condition (a Ban inside
+  `!E`, a comment inside `E`). "No feeds" is no longer a refusal of its own:
+  a rule `(d) { x [x = d] } => x` returns `x` to the users it names. The
+  proof's projection plays no part (T5, `admits_erase`), so
+  `key-through-a-field` is admitted as an instance of it, and the
+  `isInput` test is gone from content: the key is admitted at any unknown
+  the rule's solution binds, `alias-after-a-path` in either order of its
+  conditions under its own rule. The feed rule was rejected because a proof
+  can be covered by a rule's feeds without being the rule's specification:
+  under a rule sharing documents with no Ban, the proof with the Ban as a
+  match read the banned document (`ban-as-a-match`), and under a rule
+  sharing documents with a comment, the comments (`comment-as-a-match`).
+  jinaga-server#280 and #311 state the content rule for production and need
+  restating against Returned.
+- **Canonical forms replace skeletons** (jinaga-spec#88, decided 2026-12-04;
+  replaces the skeleton departures of 2026-12-03). `Canonical.lean` merges
+  facts a level's equalities join (union-find), but never two outer labels
+  or two types, and never an equality inside a negative condition between
+  facts from outside it; records which facts are in the tuple; and compares
+  forms up to a bijection of labels, so match order, condition order and an
+  alias merged by hand do not matter. A correspondence of two
+  specifications fixes which given is which; a symmetric form relates each
+  assignment its symmetries allow (`symmetric-givens`), and no other by type
+  (`swapped-givens`, jinaga/jinaga.js#477). Two givens equated by the
+  matches stay two facts, both bound (`givens-equated`, `given-named-twice`).
+  `e = d` after a path is the same fact as its hand-merged form
+  (`merged-under-the-alias-rule`), and dropping it changes the form
+  (`dropped-identity`, jinaga/jinaga.js#478). The relation is decided here by
+  trying bijections; a port may number forms canonically instead, provided it
+  relates the same pairs and yields the same correspondences. The port's
+  `canonical.ts` replaces `skeleton.ts`, and the probe's `skeleton` check is
+  now `canonical`.
+- **A fact read is decided per feed** (jinaga-spec#83, decided 2026-12-03;
+  restated by jinaga-spec#88, 2026-12-04). `POST /read`
+  (`Replicator.readFacts`, `FactRead.lean`) returns results to an
+  authenticated user with a bound proof only if the proof has a feed and
+  every feed has the canonical form of some rule's feed, tuple included, under
+  whose assignment the rule names the reader (`Policy.distributes`; different
+  feeds may use different rules), and the projection passes
+  `Specification.projectsOutputs`: each projected label, at every depth, is
+  not an input (`Specification.isInput`: a given, or an unknown its matches
+  equate with one, in either order of its conditions), or a projected
+  non-input of the same descendant reaches it by its own path condition
+  `m->roles = l`. T3 (`reads_relevant`) says an admitted read reads only
+  Relevant facts, which is why per-feed permission is enough for facts. The
+  alias-beside-members feed, whose tuple holds the document the rule's does
+  not, is refused (`alias-beside-members`). `projectsOutputs` reads no store,
+  so its refusals are final and reveal nothing (`readFacts_final`); it is
+  conservative, and a dynamic test was rejected because its refusal would
+  reveal whether the result is empty. `field` and `hash` components are
+  modelled: a row holds the fact the value is read from. The maintainer
+  confirmed on 2026-12-03 that the exact inverses keep rows as fact
+  identities, fields included (`projectsUnknowns`, `Exact.lean`); a port
+  keying rows by value must count only fact and hash components
   (`docs/findings.md`, "Rows are fact identities").
 - **Reactive is derived, not chosen** (jinaga-spec#65, decided 2026-11-30;
-  restated for rules by jinaga-spec#82, 2026-12-03). `Policy.reactive`
-  (`Content.lean`) is `!distributes`, the proof has a feed, and every feed
-  has the skeleton of some rule's feed (`Rule.shares`): the state read
-  through the user queries (`Proof.confirms`), and a static shape test,
-  which reads no graph. A proof with no feeds is not Reactive: it is Denied, final
-  (`denied_final`). It is not a `Policy` field or parameter. The three points
-  the issue left open are settled so:
-  - **Every feed, not any.** A feed whose skeleton no rule shares can never be
-    distributed on any store, so a read with one is Denied, final
-    (`denied_final`), and gets 403 at once. jinaga-server's shape test asks for
-    *any* matching feed, so it would hold such a read until 409, never 403.
-    That is a departure from `POST /feeds`, taken because a read that can
-    never be admitted should not wait out its timeout to learn so, and because
-    under "every", Reactive means each feed has a rule that could admit it.
-  - **Only the `distributes` half holds a read.** A reader the rules admit
-    whose proof does not include the key is refused at once (RR-5), as `read`
-    refuses it (`hold-admitted-at-once`). Access is granted by the
-    distribution rules; that the proof includes the key is the reader's own
-    claim about which fact they reached, which RR-5 refuses at once. Holding
-    it too would make every proof that names a fact it does not reach wait out
-    the deadline for a 409 instead of a 403, and no theorem needs it: SEC-6
-    is about the granting facts. A held read whose rules come to admit it but
-    whose proof does not include the key is answered 403 by that save, since
-    it is no longer Reactive.
+  restated by jinaga-spec#88, 2026-12-04). `Policy.reactive` (`Content.lean`)
+  is: some rule's share specification matches the proof
+  (`Policy.matches`, a shape test that reads no graph), and no way any rule
+  matches it names the reader now (`Policy.names`). A proof no rule matches is
+  Denied, final (`denied_final`). It is not a `Policy` field or parameter.
+  - **Only the naming half holds a read.** A reader some rule names whose key
+    no such rule returns is refused at once (RR-5), as `read` refuses it
+    (`hold-admitted-at-once`). Holding it too would make every proof that
+    names a fact it does not reach wait out the deadline for a 409 instead of
+    a 403, and no theorem needs it: SEC-6 is about the granting facts.
   - **When a valid client is Reactive.** A client names the content fact
     by its hash, so it received the fact through a feed the rules admitted,
     and the store only grows. On one replicator its read is Reactive only
     after a revocation, or while its own granting save is in flight. A read
     from a replicator behind the one the client synced from is out of scope
-    (decided 2026-11-30); there a missing content fact, or a missing fact
-    that connects it to the givens, would be as Reactive as a missing
-    membership, and the inclusion half could not be refused at once. A hold for
-    `n` ticks is answered 409 at its `n`-th tick, so a replicator that does
-    not want a revoked reader to wait asks for 0 ticks and gets 409 at once.
+    (decided 2026-11-30). A hold for `n` ticks is answered 409 at its `n`-th
+    tick, so a replicator that does not want a revoked reader to wait asks
+    for 0 ticks and gets 409 at once.
   - **Composition is not modelled.** The rules have neither rule
     composition (`canAuthorizeByComposition`) nor sub-feed admission
-    (`skeletonContains`). Admission and Reactive both come from the same
-    skeleton match (`Rule.covers_shares`), so they agree by construction. A port must derive
-    Reactive from the same matcher its admission uses, not from
-    jinaga-server's `findRulesForIntersection`, which requires skeleton
-    equality and so calls Denied some reads a later fact could admit.
+    (`skeletonContains`), nor query minimization: these are limits of the
+    test, not principles, and a later test may admit them if it proves T1 to
+    T7. A port must derive Reactive from the same matcher its admission uses.
 
-## Open work (checked 2026-11-22)
+## Open work (checked 2026-12-04)
+
+- jinaga-spec#88, T6 in part. `Proofs/Noninterference.lean` proves that the
+  content read reads objects only at a key the rules return to the reader
+  (`read_objects_returned`) and that the cache passes no decision between
+  requests (`cached_read_events`); `held_noninterference`, `denied_final` and
+  `readFacts_final` cover the hold and the structural refusals. Not proved:
+  that every decision depends on the store only through which rules name the
+  reader and Relevant(u, G). It needs the decision factored into the naming
+  and a part that reads only Relevant(u, G), and a proof that a rule's key
+  specification, under an assignment that names the reader, reads only facts
+  of that rule's feeds (`feeds_cover` read for the key specification). The
+  feed endpoint and `/load` have T1 and T2, not T6.
+- jinaga-spec#88, intersected feeds are not modelled. jinaga-server serves
+  one to its owner without a check; T1 would need a lemma that such a feed
+  filters itself.
+- jinaga-spec#88, T4 is stated against Returned, which quantifies over every
+  assignment of a rule's givens; the check tries only those a correspondence
+  fixes. Which assignments it tries is fixed by the vectors and
+  `read_admitted`, not by a theorem; the `vectors:` mutants in
+  `ContentMutants.lean` are the ones only vectors catch.
 
 - jinaga-spec#45: superseded by jinaga-spec#60 (2026-11-24). Unused givens
   are allowed: `ConnectedDescendants` (`Connected.lean`) no longer asks that

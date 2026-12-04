@@ -157,19 +157,17 @@ feed and no descendant is a product of two chains, and no feed is joined only
 through a negative condition. A given no match uses is allowed
 (jinaga-spec#60). `feed-builder.ts` runs
 it after the other two. The content store's read admits a reader only if
-the presented specification has a feed (`Specification.feeds`: `buildFeeds`
-after `withDistinctLabels`), every feed has the skeleton of some rule's feed
-under whose assignment (`assignmentOf`) that rule's user query yields the
-reader (or the rule has none), and some result binds the content fact to a projected
-label whose skeleton fact is not an input (jinaga-spec#82); a field or a
-hash projected from a label binds that label's fact, as a fact projection
-does (`Projection.labels`; vector `key-through-a-field`); a specification
-with no feeds is refused (`read_feedless`). It checks `Proof.bound` first
-(`Proof.bound_iff`): the given count, `isWellFormedDeep` and
-`isConnectedDeep`, and the same of each user query before reading it. Its
-checks of the key and of the user queries, `Proof.confirmsIncludes` and
-`Proof.confirms`, assume every descendant well formed
-(`confirmsIncludes_eq_includes`, `confirms_eq_yields`).
+some rule returns the key (`Policy.admits`, jinaga-spec#88): some descendant
+of the presented specification has the canonical form (`Canonical.lean`) of
+some descendant of the rule's share specification; under the assignment that
+correspondence fixes, the rule's user query yields the reader (or the rule
+has none); and the rule descendant's own matches, from that assignment, bind
+an unknown to the key (`Specification.keyProof`). The presented
+specification's projection plays no part (`admits_erase`). It checks
+`Proof.bound` first (`Proof.bound_iff`): the given count, `isWellFormedDeep`
+and `isConnectedDeep`, and the same of each user query and key specification
+before reading it. Its check, `Proof.confirms`, assumes every descendant well
+formed (`confirms_eq_yields`).
 `ports/typescript/content-store.ts` runs the same checks (`bound`), and
 also refuses a proof with conditions on a given, which Lean's `Specification`
 cannot express (`hasGivenConditions`). A save stores a batch only if `isFresh`
@@ -196,21 +194,21 @@ these checks, in this order, and the port (`ports/typescript/fact-read.ts`,
 |---|---|---|
 | a user | 401 | |
 | `Proof.bound` | 400 | the given count, `isWellFormedDeep`, `isConnectedDeep`, and the same of each user query (`Proof.bound_iff`); every descendant `WellFormed`, the hypothesis of `projectsOutputs_sound` |
-| `Policy.distributes` | 403 | at least one feed; every feed has the skeleton of some rule's feed (`skeletonsEqual`), different feeds possibly different rules, under whose assignment (`assignmentOf`: each rule feed given takes the fact at the same skeleton fact) that rule's user query yields the reader, or the rule has none (`Policy.Consistent`, `distributes_consistent`, shared with the content read) |
-| `Specification.projectsOutputs` | 403 | every projected label, at every depth, has a skeleton fact that is not an input (`Specification.isInput`), or is reached by a path condition `m->roles = l` from a projected label `m` of the same descendant that is not an input |
+| `Policy.distributes` | 403 | at least one feed; every feed has the canonical form of some rule's feed, tuple included (`Specification.correspondences`), different feeds possibly different rules, under whose assignment (the one the correspondence fixes) that rule's user query yields the reader, or the rule has none (`Policy.Consistent`, `distributes_consistent`) |
+| `Specification.projectsOutputs` | 403 | every projected label, at every depth, is not an input (`Specification.isInput`: a given, or an unknown its matches equate with one), or is reached by a path condition `m->roles = l` from a projected label `m` of the same descendant that is not an input |
 
 Requirements, each a theorem in `Proofs/FactRead.lean`:
 
 1. **Soundness** (`readFacts_authorized`): results are returned only to an
    authenticated user whose proof is `Policy.Consistent`, and every fact any
    result names, as a fact, a field or a hash, at any depth, is bound to a
-   projected label whose skeleton fact is not an input (`Proof.Includes`), or
+   projected label that is not an input (`Proof.Includes`), or
    is an ancestor of such a fact (`Graph.Ancestor`)
    (`Policy.FactReadAuthorized`).
 2. **No feeds, no read** (`readFacts_feedless`): a bound proof with no feeds
    is refused.
 3. **Structural refusals are final** (`readFacts_final`): a bound proof with
-   no feeds, or with a feed whose skeleton no rule shares (`Policy.shares`),
+   no feeds, or with a feed whose canonical form no rule's feed has (`Policy.shares`),
    is refused on every store.
 4. **Nothing else reads the store** (`readFacts_bound`): on a bound proof the
    answer is `Policy.distributes` and `projectsOutputs`, and the results; so
