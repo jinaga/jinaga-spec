@@ -85,6 +85,7 @@
          "exists": false}]}],
      "given":
      [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+    "refusal": null,
     "connectable": true},
    {"userText": "(u: Jinaga.User) {\n} => u\n",
     "user":
@@ -111,6 +112,7 @@
          "labelRight": "u"}]}],
      "given":
      [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+    "refusal": null,
     "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},

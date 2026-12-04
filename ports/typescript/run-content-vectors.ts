@@ -25,13 +25,15 @@
 // store) must equal `relevant`, under both (jinaga-spec#104). Each rule's
 // `connectable` must equal the port's `isConnectable` (`Rule.isConnectable`):
 // whether some writing of it connects every feed and reads as it does, which
-// `admits_local` (T6) asks of every rule.
+// `admits_local` (T6) asks of every rule; and its `refusal` the port's
+// `checkRule` (`Rule.check`), the loader's check, null for a rule it accepts,
+// and `checkPolicy` must name the first rule refused (jinaga-spec#101).
 import { deepStrictEqual } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Fact, FactId, Policy, Proof } from "./content-store.ts";
-import { isClosed, isConnectable, isFresh } from "./content-store.ts";
+import { checkPolicy, checkRule, isClosed, isConnectable, isFresh } from "./content-store.ts";
 import { FactReader } from "./fact-read.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -66,7 +68,11 @@ function run(Store: any, label: string): number {
         const problems: string[] = [];
         v.policy.rules.forEach((r: any, i: number) => {
             if (isConnectable(r) !== r.connectable) problems.push(`rule ${i}: isConnectable is ${!r.connectable}`);
+            if (checkRule(r) !== r.refusal) problems.push(`rule ${i}: checkRule is ${checkRule(r)}, expected ${r.refusal}`);
         });
+        const first = v.policy.rules.findIndex((r: any) => r.refusal !== null);
+        if ((checkPolicy(v.policy.rules)?.rule ?? -1) !== first)
+            problems.push(`checkPolicy names rule ${checkPolicy(v.policy.rules)?.rule}, expected ${first}`);
         const expectAnswers = (i: number, actual: any, expected: any) => {
             try { deepStrictEqual(actual ?? [], expected ?? []); }
             catch { problems.push(`step ${i}: answers ${JSON.stringify(actual)}, expected ${JSON.stringify(expected ?? [])}`); }

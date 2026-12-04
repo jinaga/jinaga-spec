@@ -308,8 +308,9 @@ canonical form a rule is matched by forgets, and the read evaluates `d`, it
 does not serve it as feeds (`returns_indistinguishable`, jinaga-spec#94).
 This check is invariant under writing the matches in any order the scope
 allows, the conditions in any order, and the unknowns under any legal names.
-Validating a policy's rules (jinaga-spec#101) asks it of each descendant of
-each rule's share specification. -/
+A policy the loader accepts (`Rule.check`, jinaga-spec#101) has every
+descendant of every rule well formed, which asks more; the read still checks
+this, since it runs on any policy. -/
 def Specification.isKeyRunnable (d : Specification) : Bool := isWellFormedDeep d.keySpec
 
 /-- The writing `W` reads as `s` does: their descendants, paired in order,

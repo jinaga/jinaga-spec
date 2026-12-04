@@ -92,6 +92,7 @@
     "given":
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+   "refusal": null,
    "connectable": true}],
  "name": "swapped-givens",
  "description":

@@ -106,6 +106,7 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "x"}]}],
     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+   "refusal": null,
    "connectable": true}],
  "name": "alias-of-a-given",
  "description":

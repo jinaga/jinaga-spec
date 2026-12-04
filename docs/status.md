@@ -96,7 +96,8 @@ last checked; check the issue before acting on one.
   rule's specification as feeds, so the order-dependent check guarded nothing
   it uses. A reserved label (`__f`) is still refused: no specification may
   declare one, so that refusal is syntactic. Validating a policy's rules
-  (jinaga-spec#101) reuses `isKeyRunnable`. The fact read, the feed
+  (jinaga-spec#101) refuses such a rule at load (`Rule.check`,
+  `notWellFormed`). The fact read, the feed
   endpoint and `Policy.Tupled` read a rule's feeds, which are no longer
   built in written order (next decision).
 - **A rule's feeds are those of every connected writing of it**
@@ -119,6 +120,26 @@ last checked; check the issue before acting on one.
   differ, so T1's bound is looser and T6's `Hidden` asks more. Renaming is
   not covered by a theorem. Chosen without the user (the session could not
   ask); to be confirmed.
+- **A policy is validated when it is loaded** (jinaga-spec#101, decided
+  2026-12-04). `Policy.check` (`Content.lean`) names the first rule that
+  `Rule.check` refuses, in the order: not well formed at some depth
+  (`isWellFormedDeep`), a match without a path condition at some depth
+  (`isRootedDeep`), no connected writing (`Rule.isConnectable`). Each test
+  is proved to decide its hypothesis (`Proofs/PolicyCheck.lean`:
+  `Rule.check_eq_none`, `Policy.isValid_iff`, `Policy.check_some`), and
+  `admits_local`/`read_local` take `P.isValid = true`. Ported as
+  `checkRule`/`checkPolicy`/`loadPolicy`; each refusal has a vector
+  (`refusal` in `rules`). The handlers stay total: they are defined on any
+  policy and the loader keeps a refused one from reaching them, as
+  jinaga.js's `validateSpecificationOrThrow` does. A proof whose match has
+  no path condition is not bound (`Proof.bound`, 400), as jinaga.js's
+  parser refuses it; `reads_local`, `readFacts_local` and `reads_relevant`
+  lost that hypothesis. Not validated: a rule's user query (no theorem
+  needs it). The endpoints answer alike on a permutation of the store
+  (`Proofs/StoreOrder.lean`, assuming fact ids unique). The `/load` record
+  must hold only pages tupled on the current store, a conformance
+  requirement (`ports/typescript/README.md`), kept by `Session.refresh`
+  (`refresh_tupled`). Chosen without the user; to be confirmed.
 - **Canonical forms replace skeletons** (jinaga-spec#88, decided 2026-12-04;
   replaces the skeleton departures of 2026-12-03). `Canonical.lean` merges
   facts a level's equalities join (union-find), but never two outer labels
@@ -211,32 +232,6 @@ last checked; check the issue before acting on one.
   Left: renaming is not proved; that a writing reads as the rule does is
   checked (`Specification.readsAs`), not proved. jinaga/jinaga.js#480 waits
   on the decision.
-- jinaga-spec#101 (from #92, 2026-12-04): validate policies.
-  `Proofs/Noninterference.lean` proves T6 on the fact store as a claim
-  about two stores, `H ++ B` and `H ++ B'`, on which the rules name `u`
-  alike and `B` and `B'` hold no fact tupled for `u` (`Policy.Hidden`): the
-  content read (`read_local`), the fact read (`readFacts_local`), the feed
-  endpoint for every covered feed (`feed_local`), and `/load`
-  (`load_local`). What it leaves is #101:
-  - No policy is validated. Since jinaga-spec#104, `admits_local` and
-    `read_local` assume `Rule.Connectable` of every rule, decided by
-    `Rule.isConnectable` (`Rule.isConnectable_iff`, ported as
-    `isConnectable` in `content-store.ts`; every vector rule carries
-    `connectable`, false for `content/rule-without-connected-order`);
-    `feed_local` and `page_local` assume nothing of the rules.
-    `readFacts_local` and `reads_local` (as T3, `reads_relevant`) assume
-    `RootedMatches` of the proof's descendants, which `isRootedMatches`
-    (`Feeds.lean`, `isRootedMatches_iff`) now decides. #101 builds
-    `Policy.isValid` from these. `check-content` asserts `admits_local` only
-    on the connectable rules (`connectablePart`).
-  - The theorems are about stores written `H ++ B`. That the endpoints
-    answer alike on a permutation of the store is not proved.
-  - `load_local` assumes the pages recorded as served to `u` name only
-    facts of `H`. T1 gives that for the store at the time of each page, not
-    for a later one.
-  - No randomized check covers `page_local` for a feed that is not a rule's
-    own, `readFacts_local` or `load_local`.
-
 - jinaga-spec#45: superseded by jinaga-spec#60 (2026-11-24). Unused givens
   are allowed: `ConnectedDescendants` (`Connected.lean`) no longer asks that
   every given be used, and `isConnected` counts only the givens the matches

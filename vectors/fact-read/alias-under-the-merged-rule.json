@@ -93,6 +93,7 @@
          {"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "refusal": null,
    "connectable": true}],
  "name": "alias-under-the-merged-rule",
  "description":

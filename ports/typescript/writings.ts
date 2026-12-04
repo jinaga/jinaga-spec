@@ -13,7 +13,7 @@
 // writings of a specification have the same writings. Fact, field, hash and
 // time projections are dropped: a feed has no projection.
 
-import { freeIn, isWellFormed } from "./well-formed.ts";
+import { descendants, freeIn, isWellFormed } from "./well-formed.ts";
 import type { Component, Condition, Match, Projection, Role, Specification } from "./well-formed.ts";
 
 /* ---------------- Orders ---------------- */
@@ -136,3 +136,10 @@ export function writings(s: Specification): Specification[] {
 export const isRootedMatches = (ms: Match[]): boolean =>
     ms.every(m => m.conditions.some(c => c.type === "path") &&
         m.conditions.every(c => c.type === "path" || isRootedMatches(c.matches)));
+
+/**
+ * Every match of every descendant, at any depth of condition, has a path
+ * condition (`isRootedDeep`): part of RR-1 (`bound`) and of a rule's check at
+ * policy load (`checkRule`), as jinaga.js's parser refuses a match with none.
+ */
+export const isRootedDeep = (s: Specification): boolean => descendants(s).every(d => isRootedMatches(d.matches));

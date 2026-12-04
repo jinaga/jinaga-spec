@@ -180,7 +180,7 @@ of the user queries and the rules' `keySpec`s. -/
 def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := false) : Prepared :=
   let bounds := if memo then
       ((P.rules.filterMap (·.user)) ++ P.rules.flatMap (·.share.descendants.map (·.keySpec))).map fun q =>
-        (q, isWellFormedDeep q, isConnectedDeep q)
+        (q, isWellFormedDeep q, isConnectedDeep q && isRootedDeep q)
     else []
   let writings := P.rules.map Rule.connectedWritings
   let k : Prepared := { policy := P, writings, rules := (default : Corr).rules P writings, bounds }
@@ -196,11 +196,11 @@ def Prepared.feeds (k : Prepared) (p : Proof) : List (Proof × List (List Corrs)
   fs.map fun (f, cs) => (p.feedProof f, cs)
 
 /-- `Proof.bound`; a mutant leaves out the check that the specification is
-well formed, or that it is connected. -/
+well formed, or that it is connected and rooted. -/
 def Prepared.bound (k : Prepared) (q : Proof) (wellFormed connected : Bool := true) : Bool :=
   let (w, c) := match k.bounds.find? (·.1 == q.spec) with
     | some (_, b) => b
-    | none => (isWellFormedDeep q.spec, isConnectedDeep q.spec)
+    | none => (isWellFormedDeep q.spec, isConnectedDeep q.spec && isRootedDeep q.spec)
   q.givens.length == q.spec.given.length && (!wellFormed || w) && (!connected || c)
 
 /-- `Rule.contentMatches`, rule by rule, each with the proof's descendant it
@@ -554,6 +554,14 @@ def corrMutants : List (String × Corr) := [
   ("read_admitted: take only the first correspondence", { cmp := fun s t => (({} : Compare).cmp s t).take 1 })
 ]
 
+/-- The mutants that differ from the handlers only on a policy the loader
+refuses (`Policy.check`, jinaga-spec#101): every descendant of a loaded rule
+is well formed, so its key specification is (`Specification.isKeyRunnable`).
+The content vectors catch them (`rule-declares-reserved-label`); `check-content`,
+whose policies all load, does not try them. -/
+def refusedPolicyMutants : List String :=
+  ["admits_iff: run a rule's key specification without checking it is well formed"]
+
 def mutants : List (String × Mutant) :=
   admissionMutants.map (fun (label, a) => (label, { admits := a.admits })) ++
   corrMutants.map (fun (label, c) => (label, { corr := some c })) ++ [
@@ -568,7 +576,9 @@ def mutants : List (String × Mutant) :=
   ("RR-1: check only the top-level specification",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormed p.spec }),
   ("RR-1: skip the connectedness check",
-    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec }),
+    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isRootedDeep p.spec }),
+  ("RR-1: skip the check that every match has a path condition",
+    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isConnectedDeep p.spec }),
   ("SEC-2: store bytes without hashing them", { checkHash := false }),
   ("SEC-3: authorize the fact's presence, not the writer", { mayCreate := fun _ _ _ _ => true }),
   ("SEC-3: map a key to stored bytes of the same hash", { hashShortcut := true }),

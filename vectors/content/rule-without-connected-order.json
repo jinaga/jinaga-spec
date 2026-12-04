@@ -113,6 +113,7 @@
      "given":
      [{"label": {"type": "Group", "name": "g"}, "conditions": []},
       {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+    "refusal": "notConnectable",
     "connectable": false}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
@@ -125,4 +126,4 @@
  "name": "rule-without-connected-order",
  "expected": {"objects": [{"key": 10, "bytes": "plan"}]},
  "description":
- "The rule shares, with the group's members, a group's documents beside a user's authors not banned. Nothing joins a document to an author, so in either order the feed of both is a product: the rule has no writing that connects every feed (`connectable` false, `Rule.isConnectable`), and no feeds (jinaga-spec#104). The content read still matches rules by their canonical forms, and Alice's proof, a group's documents, has another: 403. A policy with this rule is outside `admits_local`'s hypothesis."}
+ "The rule shares, with the group's members, a group's documents beside a user's authors not banned. Nothing joins a document to an author, so in either order the feed of both is a product: the rule has no writing that connects every feed (`connectable` false, `Rule.isConnectable`), and no feeds (jinaga-spec#104). The content read still matches rules by their canonical forms, and Alice's proof, a group's documents, has another: 403. A loader refuses the policy, naming the rule (`refusal` `notConnectable`, `Rule.check`, jinaga-spec#101): T6 on the content read (`admits_local`) covers only a policy it accepts."}

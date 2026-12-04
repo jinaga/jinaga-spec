@@ -176,6 +176,7 @@
             "labelRight": "t"}]}],
         "exists": false}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "refusal": null,
    "connectable": true}],
  "name": "feeds-of-another-order",
  "description":

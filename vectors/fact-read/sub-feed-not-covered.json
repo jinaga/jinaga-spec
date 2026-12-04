@@ -91,6 +91,7 @@
         "rolesLeft": [],
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "refusal": null,
    "connectable": true}],
  "name": "sub-feed-not-covered",
  "description":

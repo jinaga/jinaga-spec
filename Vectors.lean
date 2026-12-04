@@ -719,10 +719,17 @@ def answerToJson (x : Held) (r : Response) : Json :=
   Json.mkObj ([("hold", Json.num x.id), ("status", Json.num r.status), ("code", r.code)] ++
     match r with | .ok o => [("bytes", Json.str o)] | _ => [])
 
+/-- A rule's refusal at policy load (`Rule.check`), as the vectors name it. -/
+def refusalName : RuleRefusal → String
+  | .notWellFormed => "notWellFormed"
+  | .notRooted => "notRooted"
+  | .notConnectable => "notConnectable"
+
 def rulesToJson (rules : List Rule) : Json :=
   Json.arr (rules.map fun r =>
     Json.mkObj [("share", specificationToJson r.share), ("shareText", describeSpecification r.share),
       ("connectable", r.isConnectable),
+      ("refusal", match r.check with | some e => Json.str (refusalName e) | none => Json.null),
       ("user", match r.user with | some q => specificationToJson q | none => Json.null),
       ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray
 

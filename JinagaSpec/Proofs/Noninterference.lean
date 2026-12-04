@@ -47,14 +47,15 @@ Then the answer to `u` is the same on both, a refusal included:
   content read is held, read the store only through the naming. These need
   no `H`.
 * `admits_local`, `read_local`: the content decision and the content read's
-  answer, when every rule is connectable (`Rule.Connectable`, decided by
-  `Rule.isConnectable`): some writing of it connects every feed and reads as
-  it does, so its canonical descendants bind what the writing's do, and the
-  writing's feeds are the rule's (jinaga-spec#104).
-* `readFacts_local`: the fact read's answer, up to the order of rows, when
-  each descendant of the proof's specification gives every match a path
-  condition; from `reads_local`, which says a read the rules allow reads on
-  `H` what it reads on `H ++ B` (T3).
+  answer, for a policy the loader accepts (`Policy.isValid`,
+  jinaga-spec#101): every rule is connectable (`Rule.Connectable`), so some
+  writing of it connects every feed and reads as it does, its canonical
+  descendants bind what the writing's do, and the writing's feeds are the
+  rule's (jinaga-spec#104).
+* `readFacts_local`: the fact read's answer, up to the order of rows; from
+  `reads_local`, which says a read the rules allow reads on `H` what it
+  reads on `H ++ B` (T3). A bound proof gives every match a path condition
+  (`Proof.bound`, jinaga-spec#101), which T3 needs.
 * `feed_local`: the feed endpoint's answer, as a set of tuples, for every
   feed, with nothing asked of the rules: a rule's feeds come from writings
   that are well formed and give every match a path condition
@@ -65,22 +66,17 @@ Then the answer to `u` is the same on both, a refusal included:
   (`correspondences_sound`), and the rule's feeds read only what they
   deliver (`feeds_local`, `Proofs/Page.lean`).
 * `load_local`: `/load` gives `u` from `H ++ B` what it gives from `H`, when
-  the pages recorded as served to `u` name no fact of `B`.
+  every fact the session records as served is tupled for its user now: the
+  session's duty, which serving keeps (`serve_tupled`) and
+  `Session.refresh` restores after any save (`refresh_tupled`).
+
+The stores are written `H ++ B`; a replicator's store is in arrival order,
+and `Proofs/StoreOrder.lean` proves every endpoint answers alike on a
+permutation of it (`Replicator.read_perm`, `readFacts_perm`, `feed_perm`,
+`load_perm`).
 
 ## Not proved
 
-* **That the hypothesis on the rules holds.** Nothing refuses a policy with
-  a rule that is not connectable (jinaga-spec#101 is to, with
-  `Rule.isConnectable`). `check-content` asserts `admits_local` only for the
-  connectable rules.
-* **That the store's order does not matter.** The theorems are about stores
-  written `H ++ B`. A replicator's store lists its facts in arrival order,
-  and that these endpoints answer alike on a permutation of the store is
-  not proved here (`evaluate_perm` proves it of `Specification.evaluate`).
-* **That the pages recorded as served name only facts of `H`.** T1
-  (`feed_relevant`) says each page's facts were tupled on the store at the
-  time of that page, and a fact tupled then need not be tupled now, so
-  `load_local` takes it as a hypothesis on the session.
 * **Anything about two stores on which the rules name `u` differently.**
   Which rules name `u` is an input of T6, not a function of `H`: a user
   query may read any fact of the store.

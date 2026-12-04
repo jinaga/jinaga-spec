@@ -443,8 +443,17 @@ hash function:
   Each rule carries `connectable` (`Rule.isConnectable`, jinaga-spec#104):
   whether some writing of its share specification, in an order the scope
   allows, connects every feed and reads as the rule does. A port must
-  compute the same; `admits_local` (T6) assumes it of every rule, and
-  `rule-without-connected-order` has a rule for which it is false.
+  compute the same, and `rule-without-connected-order` has a rule for which
+  it is false. Each rule also carries `refusal` (`Rule.check`,
+  jinaga-spec#101): why a loader refuses it, the first of `notWellFormed`
+  (a descendant of its share specification not well formed), `notRooted` (a
+  match at any depth with no path condition) and `notConnectable` (not
+  `connectable`), or null if it accepts it. A port's loader must compute the
+  same and refuse a policy with any rule it refuses, naming the first; T6 on
+  the content read (`admits_local`) covers only a policy it accepts. The
+  negative vectors are `rule-declares-reserved-label`,
+  `rule-match-without-a-path` and `rule-without-connected-order`; the
+  handlers answer under their rules all the same.
 
 The key must be one the rule's solution binds to an unknown: not an ancestor
 of such a fact (`banned-prior`), not a given the rule does not match
@@ -469,8 +478,11 @@ the same types, jinaga/jinaga.js#477), `symmetric-givens` (a symmetric rule,
 both assignments), `givens-equated` and `given-named-twice` (two givens stay
 two facts), with its positive control `comments-in-the-shared-group`,
 `dropped-identity` (without the rule's `e = d`, jinaga/jinaga.js#478) and
-`archived-documents` pin the givens. `type-mismatch` and `label-before-walk`
-are bound proofs no rule matches; they are refused with 403.
+`archived-documents` pin the givens. `type-mismatch` is a bound proof no
+rule matches; it is refused with 403. `label-before-walk` reaches `x` only
+through an existential condition, so it is not bound (`isRootedDeep`,
+jinaga-spec#101): 400; `fact-read/match-without-a-path` is the same for the
+fact read.
 
 A rule's user query is checked as a proof is (jinaga-spec#94): one that is
 not bound names no one (`user-query-not-bound`). A rule descendant whose key

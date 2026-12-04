@@ -90,6 +90,7 @@
         "rolesLeft": [],
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "refusal": null,
    "connectable": true}],
  "name": "dropped-identity",
  "description":

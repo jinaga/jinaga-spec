@@ -1844,7 +1844,7 @@ theorem holds for every policy.
 |---|---|---|
 | SEC-1, T4 | `read_returned`, `admits_returned`, `admits_iff` | a read returns an object only to an authenticated user to whom the rules return the key on the store at the time of the read (`Policy.Returned`: some descendant of some rule's share specification has a solution, every condition applied, binding one of its unknowns to the key, from givens under which the rule names the user), and only the object stored under that key (jinaga-spec#88); `admits_iff` says exactly which of those keys it returns, and `admits_returned` is the half T4 needs (jinaga-spec#94) |
 | T5 | `admits_erase`, `admits_rules_erase`, `reactive_erase`, `read_erase` | no content decision reads a fact, field or hash projection, of the proof or of a rule |
-| T6 | `read_objects_returned`, `cached_read_events`, `admits_local`, `read_local` | the content read reads the objects only at a key the rules return to the reader, and through the cache depends on no earlier read; two stores that share the facts tupled for the reader and the givens, with their ancestors, and on which the rules name the reader alike, decide alike, when each descendant of each rule's share specification is well formed and gives every match a path condition (jinaga-spec#92) |
+| T6 | `read_objects_returned`, `cached_read_events`, `admits_local`, `read_local` | the content read reads the objects only at a key the rules return to the reader, and through the cache depends on no earlier read; two stores that share the facts tupled for the reader and the givens, with their ancestors, and on which the rules name the reader alike, decide alike, for a policy the loader accepts (`Policy.isValid`, jinaga-spec#92, #101) |
 | T7 | `content_own`, `content_equivalent` | a rule's own specification, or any of the same canonical form, reads the content of every fact a solution from givens that name the reader binds to an unknown |
 | SEC-2 | `read_integrity` | after any history, a read returns only bytes whose hash is the content fact's content hash |
 | SEC-3 | `stored_authorized` | every stored object was uploaded, those bytes, for that key, by a user the authorization rules let create the fact at the moment the upload was accepted |
@@ -1853,7 +1853,7 @@ theorem holds for every policy.
 | SEC-5 | `read_noninterference`, `write_noninterference` | to a reader the rules do not admit, or a writer they refuse, the answer does not depend on which objects are stored |
 | | `read_admitted`, `write_accepted` | an admitted reader with a bound proof gets the object, or 404 `not_uploaded`; an authorized upload of matching bytes within the constraints is stored, or answered 200 if the key already holds one |
 | RR-4 | `confirms_eq_yields`, `keyProof_iff` (`keyProof_sound`, `keyProof_complete`) | the check `read` runs, `Proof.confirms` (bind the fact as a result and look for a solution), is `Proof.yields` on every proof whose descendants are well formed; on a canonical rule descendant's key proof, bound, it holds exactly when the descendant binds the key (`Specification.Binds`): a solution from the assignment binds an unknown to the key, the store holds the givens the descendant uses, and it passes `Specification.isKeyRunnable`, its key specification well formed (until 2026-12-04, also connected) |
-| RR-1 | `read_badRequest`, `Proof.bound_iff` | an authenticated read is 400 exactly when the proof is not `Proof.Bound`: a fact for every given, every descendant well formed, and the specification connected, which `Proof.bound` decides |
+| RR-1 | `read_badRequest`, `Proof.bound_iff` | an authenticated read is 400 exactly when the proof is not `Proof.Bound`: a fact for every given, every descendant well formed, the specification connected, and every match at any depth with a path condition (jinaga-spec#101), which `Proof.bound` decides |
 | RW-6 | `write_tooLarge` | an authorized upload to a content-bearing fact that breaks the constraints is 413, and stores nothing, whether or not its bytes match the content hash |
 | | `Replicator.save_fresh`, `Replicator.run_closed` | a save stores the whole batch, and only if it is fresh, or nothing; after any history the store holds every predecessor of each fact it holds |
 
@@ -1996,7 +1996,9 @@ spec admitted proofs the implementations answer 400, a departure no vector
 exercised. `bound` only refuses more, so SEC-1 to SEC-6 are unchanged and
 only `read_badRequest` is restated. The vector `disconnected-proof`
 (`(g: Group) { d: Document [d->group: Group = g] x: Group } => d`, which
-yields the plan) expects 400 and catches the mutant that skips the check.
+yields the plan; since jinaga-spec#101, which refuses `x`'s match for
+having no path condition, `x: Group [x = h]` with a second given `h`)
+expects 400 and catches the mutant that skips the check.
 On random histories `check-content` catches that mutant on 216 and 237 of
 2000 (seeds 1 and 2). About one random specification in nine is disconnected
 and now ends at 400, so the other mutants' counts fall by about a tenth; each
@@ -2209,7 +2211,8 @@ identity edges (#478, below). Deliberate differences, documented in
 `Skeleton.lean`: a path condition whose right-hand label has no fact names
 fact 0 rather than throwing, and the two sides' types are not checked (a
 bound proof can reach either, vectors `label-before-walk` and
-`type-mismatch`, and is refused with 403 where jinaga.js throws); outputs are not recorded, since equality does
+`type-mismatch`, and is refused with 403 where jinaga.js throws; since
+jinaga-spec#101 `label-before-walk` is not bound, 400); outputs are not recorded, since equality does
 not read them; and the user query is run with the facts the assignment gives
 the share specification's givens, matched to the rule feed's givens by
 name (`Rule.userProof`), not by position (below).
@@ -2374,7 +2377,9 @@ behaviours for it and for the probe.
 - *An unknown right-hand label throws.* jinaga.js throws "Label ... not
   found"; the model names fact 0. A bound proof can reach it (vector
   `label-before-walk`; jinaga.js's parser rejects the text, but not the
-  JSON); it is refused with 403, since no rule feed has fact 0. A
+  JSON); it is refused with 403, since no rule feed has fact 0. Since
+  jinaga-spec#101 RR-1 refuses that vector's proof (400), as jinaga.js's
+  parser refuses its text: `x` has no path condition. A
   not-exists condition whose sides differ in type throws too, and is
   refused the same way (vector `type-mismatch`). Not filed: jinaga.js
   refuses both specifications with an error (the second already at parse
@@ -2437,9 +2442,11 @@ store" below), and T7 `feed_own`, `content_own` and
 `content_equivalent`.
 
 **What is not.** Intersected feeds are not modelled; T1 is false of them
-("Intersected feeds are not sound", below). T6 on the fact store
-is proved under hypotheses on the rules that nothing enforces, and for
-stores written with the shared part first (below).
+("Intersected feeds are not sound", below). T6 on the fact store is
+proved for stores written with the shared part first, and
+`Proofs/StoreOrder.lean` extends it to any order of the same facts; its
+content read assumes a policy the loader accepts (jinaga-spec#101, "A
+policy is validated when it is loaded", below).
 
 **T6 on the fact store (jinaga-spec#92, 2026-12-04).** The statement is
 about two stores, `H ++ B` and `H ++ B'`. A first version was one-sided
@@ -2464,12 +2471,18 @@ same answer, a refusal included.
 | feed decision | `covers_congr` | the rule names `u` alike under `Rule.assignments` of the feed (no `H`) |
 | fact read decision | `distributes_congr` | the same, of each feed of the proof (no `H`) |
 | whether a content read is held | `reactive_congr` | the rules name `u` alike under each assignment `Rule.Assigns` fixes for the proof (no `H`) |
-| content decision, content read | `admits_local`, `read_local` | two stores; the naming alike under `Rule.Assigns`; each descendant of each rule's share specification is well formed and has `RootedMatches` |
-| fact read | `readFacts_local` | two stores; the naming alike of each feed; `RootedMatches` of the proof's descendants; the results are compared up to the order of rows |
-| fact read results | `reads_local` | one store: `Hidden`, givens outside `B`, the read is bound and admitted, `RootedMatches` of its descendants (T3) |
-| feed endpoint | `feed_local` | two stores; the naming alike under `Rule.assignments`; each descendant of each rule's share specification is well formed and has `RootedMatches`; pages are compared as sets of tuples |
-| page of a covered feed | `page_local` | one store: `Hidden`, givens outside `B`, the rule covers the feed on `H ++ B`, the rule's share descendants well formed with `RootedMatches` |
-| `/load` | `load_local` | one store: `B` fresh to `H`, and the pages recorded as served to `u` name no fact of `B` |
+| content decision, content read | `admits_local`, `read_local` | two stores; the naming alike under `Rule.Assigns`; the policy loads (`Policy.isValid`) |
+| fact read | `readFacts_local` | two stores; the naming alike of each feed; the results are compared up to the order of rows |
+| fact read results | `reads_local` | one store: `Hidden`, givens outside `B`, the read is bound and admitted (T3) |
+| feed endpoint | `feed_local` | two stores; the naming alike under `Rule.assignments`; pages are compared as sets of tuples |
+| page of a covered feed | `page_local` | one store: `Hidden`, givens outside `B`, the rule covers the feed on `H ++ B` |
+| `/load` | `load_local` | one store: `Hidden`, and every fact recorded as served is tupled for its user on the store (the session's duty) |
+
+Since jinaga-spec#101 a bound proof has every match rooted (`Proof.bound`),
+so the fact read's rows need nothing of the proof beyond what RR-1 checks;
+since jinaga-spec#104 a rule's feeds come from writings that are well formed
+and rooted, so the feed endpoint needs nothing of the rules; and the content
+read needs `Rule.Connectable` of each rule, which the loader checks.
 
 `admits_local` goes through `admits_iff` (jinaga-spec#94), a new
 `withDistinctLabels_descendant` (each descendant of a specification has a
@@ -2496,20 +2509,10 @@ follows from the two directions of `level_ok`.
 `load_local` needed `/load`'s ancestor walk to be complete
 (`ancestorsOf_complete`), where T2 used only that it is sound.
 
-Not proved:
-
-- That a policy meets the hypotheses on its rules. No check refuses a rule
-  whose share specification has a descendant that is not well formed or a
-  match with no path condition (`RootedMatches` has no Bool check, port
-  check or negative vector).
-- That the order of a store's facts does not matter to these endpoints. The
-  theorems are about stores written `H ++ B`; a replicator's store is in
-  arrival order (`evaluate_perm` proves order independence of
-  `Specification.evaluate` only).
-- That the pages recorded as served to `u` name only facts of `H`, which
-  `load_local` assumes. T1 says each was tupled on the store at the time of
-  its page, and a later fact can remove a tuple.
-- Anything of two stores on which the rules name `u` differently.
+Not proved: anything of two stores on which the rules name `u`
+differently. What this section first left open, that a policy meets the
+hypotheses on its rules, that a store's order does not matter, and that the
+facts recorded as served are still tupled, jinaga-spec#101 closes (below).
 
 `check-content` checks `admits_local` as stated: for each reader, `H` is the
 facts tupled for the reader (under assignments that give each given a fact
@@ -2518,7 +2521,8 @@ of its type) and the givens of the reader's reads, with their ancestors;
 (nothing; the facts of the user queries' types that have the reader as an
 ancestor; all facts of those types) for which `B'` is hidden from the reader
 and the rules name the reader alike under the proof's assignments
-(`localStores`). It asserts only when the rules meet the hypotheses. Two
+(`localStores`). Every history's policy loads (jinaga-spec#101), so it
+asserts on every history. Two
 mutants are caught by it: one refuses the content of a fact a `Tombstone`
 names, a type no rule reads (vector `tombstone-outside-the-rules`), and one
 refuses every reader while another user's membership is removed, a
@@ -2527,9 +2531,10 @@ refuses every reader while another user's membership is removed, a
 type, where `Policy.Tupled` quantifies over every assignment, and compares
 decisions on stores it lists `H` first. `check-feeds` checks `feeds_local`
 (`page`) on the replicas it builds for `cover`, on the named feed cases too,
-and scores the mutants of `buildFeeds` against it. No randomized check
-covers `page_local` for a feed that is not a rule's own, `readFacts_local`
-or `load_local`.
+and scores the mutants of `buildFeeds` against it. `check-content` also
+checks `readFacts_local`, `feed_local` (`page_local` for every feed of a
+fact read, a rule's own or not) and `load_local` on the same pairs of
+stores (jinaga-spec#101).
 
 **Which assignments the check tries (jinaga-spec#94, 2026-12-04).** T4
 quantifies over every assignment of a rule's givens, so by itself it does not
@@ -2823,8 +2828,9 @@ as a label graph) would need its own invariance proof, through canonical
 forms, for a check no theorem uses. A bound proof whose descendant
 corresponds to the rule's is itself connected, so dropping clause 1 admits
 no product the read did not already evaluate through the proof. Policy
-validation (jinaga-spec#101) reuses `isKeyRunnable`, so a policy is
-validated by the same order-invariant check the read applies.
+validation (jinaga-spec#101) asks more of a rule, every descendant of its
+share specification well formed (`Rule.check`); the read still applies
+`isKeyRunnable`, since it runs on any policy.
 
 **The theorem.** `returns_indistinguishable` (`Proofs/Content.lean`):
 
@@ -3063,6 +3069,130 @@ document-first rule is not loaded at all. A connected rule distributes, in
 jinaga.js, only the proofs whose feeds match its written order's; the spec
 distributes those of every connected order. No new divergence is filed: #480
 covers the refusal, and the narrower distribution follows from it.
+
+### A policy is validated when it is loaded (jinaga-spec#101, decided 2026-12-04)
+
+jinaga-spec#92 proved T6 on the fact store under hypotheses that nothing
+checked: of the rules (for `admits_local` and `read_local`, since
+jinaga-spec#104 `Rule.Connectable`), of the proof (`RootedMatches` of its
+descendants, for T3 `reads_relevant`, `reads_local` and
+`readFacts_local`), of the store's order (stores written `H ++ B`), and of
+the session (`load_local`: the pages recorded as served to `u` name no
+fact of `B`). Each now has a check or a theorem.
+
+**The rules: checked at load.** `Rule.check` (`Content.lean`) is the
+loader's check of a rule; it returns the first refusal, or none:
+
+| refusal | check | decides | negative vector |
+|---|---|---|---|
+| `notWellFormed` | `isWellFormedDeep` of the share specification | each descendant `WellFormed` (`isWellFormedDeep_iff`) | `content/rule-declares-reserved-label` |
+| `notRooted` | `isRootedDeep` | each descendant `RootedMatches` (`isRootedDeep_iff`) | `content/rule-match-without-a-path` (new) |
+| `notConnectable` | `Rule.isConnectable` (jinaga-spec#104) | `Rule.Connectable` (`Rule.isConnectable_iff`) | `content/rule-without-connected-order` |
+
+`Rule.check_eq_none` proves it accepts exactly `Rule.Valid`, the
+conjunction; `Policy.check` names the first rule refused, by index, and why
+(`Policy.check_some`), and accepts exactly a policy whose rules are all
+valid (`Policy.check_eq_none`, `Policy.isValid_iff`). The checks run cheapest
+first, so the writings, which grow factorially, are enumerated only for a
+rule that passes the others. Every rule of every content and fact read
+vector carries `refusal`, which the port's `checkRule` must give, and the
+port's `checkPolicy` must name the first rule refused.
+
+*Where it applies.* At policy load, as the issue proposed: a replicator
+loads its policy once and refuses one with a rule `Rule.check` refuses,
+naming the rule, so its author sees it (the port's `loadPolicy`). The
+alternative, refusing per read, is silent to the rule's author, and the
+refusal would have to be repeated on every endpoint. jinaga.js already
+refuses a distribution rule with an unrooted match when it loads one
+(`validateSpecificationOrThrow` in `distribution-rules.ts`), and one not
+connected in written order (jinaga/jinaga.js#480, which #104 replaces with
+`Rule.isConnectable`). The handlers are unchanged: they run on any policy, so
+the content read still checks each rule descendant's key specification
+(`isKeyRunnable`) and each user query (`Proof.bound`) as it runs them, and
+every theorem but `admits_local` and `read_local` holds for every policy.
+Those two now assume `P.isValid = true` in place of "every rule
+connectable" (`Policy.connectable_of_isValid`).
+
+*What is checked that no theorem reads.* Only `Rule.Connectable` is read by a
+proof. Well-formedness and rootedness of the rule as written are the
+language rules jinaga.js asks of a rule when it loads it; a rule that breaks
+one could never be parsed by a client, and since #104 the feeds come from
+writings that are well formed and rooted whatever the rule. A rule that is
+not well formed may still be connectable: the writings are enumerated from
+its normal form, so a rule written with a label before its declaration has
+well-formed writings; it is refused all the same, since a client could not
+have written it.
+
+*Not validated.* A rule's user query: one that is not bound
+(`user-query-not-bound`) names no one, which fails closed, and no theorem
+needs more. jinaga.js refuses an unrooted user query, or one that projects a
+composite, at load; adding that to `Rule.check` is a candidate, left out
+because nothing proved depends on it.
+
+**The proof: refused at RR-1.** `Proof.bound` now also asks `isRootedDeep`:
+every match of every descendant has a path condition. So `reads_relevant`,
+`reads_local` and `readFacts_local` drop the hypothesis, reading it from
+`Proof.Bound`. Dropping it from the theorems instead was not attempted: the
+proof of `flatFeeds_cover` uses it where a feed walks only to predecessors
+(`feeds_settled`), and jinaga.js's parser refuses a match with no path
+condition (`matchStructureError`), so no client sends such a proof and the
+spec agrees with production by refusing it. The content read refuses it too,
+since `Replicator.read` and `Replicator.readFacts` share `Proof.bound`.
+Vectors: `content/label-before-walk` (well formed and connected, `x`
+reached only through an existential condition) is now 400, not 403, and
+catches the new mutant "RR-1: skip the check that every match has a path
+condition"; `fact-read/match-without-a-path` is new. `content/disconnected-proof`
+is rewritten with two givens, `x: Group [x = h]`, so that it is rooted and
+still disconnected, and still catches "RR-1: skip the connectedness check".
+The port's `bound` asks `isRootedDeep`.
+
+**The store's order: proved.** `Proofs/StoreOrder.lean`: on two stores that
+are permutations of each other, an id naming at most one fact
+(`Graph.IdsUnique`, which content addressing gives), `Replicator.read_perm`
+(the same answer), `Replicator.readFacts_perm` (up to the order of rows),
+`Replicator.feed_perm` (pages as sets of tuples) and `Replicator.load_perm`
+(the same facts, permuted). Every endpoint reads the store only through
+which facts it holds and the fact an id names (`Graph.Same`), as
+`evaluate_perm` already showed for `Specification.evaluate`; the content
+read goes through `Proof.confirms` (`Graph.Same.confirms`), the fact read
+through `Specification.Reads`, and `/load` through `Graph.ancestorsOf`,
+which reads the store's length and `Graph.preds`. So T6's answers on
+`H ++ B` are its answers on a store in arrival order.
+
+**The session's duty for `/load`: stated and kept.** `load_local` now
+assumes that every fact the session records as served is tupled for its user
+on the store now, in place of "names no fact of `B`", from which `Hidden`
+gives the latter. A session keeps it:
+
+* serving a page keeps it on the same store (`serve_tupled`, from T1
+  `serve_served`);
+* a save can break it: a ban, a removal or a deleted document removes a
+  tuple, and the record still names the fact;
+* `Session.refresh` (`Serve.lean`) restores it after any change: it keeps a
+  recorded fact only while some page the session served the same user,
+  asked for again on the current store, names it. `refresh_tupled` proves
+  the result holds, with no hypothesis on the record or on which pages it
+  asks for again.
+
+This is a conformance requirement on implementations (port README): a
+replicator that answers `/load` from a record of what it served must drop a
+fact from the record once it is no longer tupled for the user, or must not
+answer `/load` for it. jinaga-server's `/load` answers from such a record
+(`distributedFacts.includesAll`, `authorization-keystore.ts`, read from its
+source, not run); whether it ever drops an entry is not checked here. A fact
+dropped from the record was shown to the user once, so keeping it leaks
+nothing new; the duty is what lets T6 state `/load`'s answer as a function
+of what `u` may see now.
+
+**Randomized checks.** `check-content`'s policies all load: the generator
+keeps only rules `Rule.check` accepts, and the fixture drops the rule that
+named its note `__f` (`documentNotes pinLabel`), so `connectablePart` is
+gone and `admits_local` is asserted on every history. The mutant "admits_iff:
+run a rule's key specification without checking it is well formed" differs
+from the handler only on a policy the loader refuses
+(`refusedPolicyMutants`), so `check-content` does not try it; the vector
+`rule-declares-reserved-label` catches it, and `check-content` asserts that
+every descendant of every rule of a loaded policy passes `isKeyRunnable`.
 
 ### Revocation and the proof cache: SEC-7 and NF-2
 
