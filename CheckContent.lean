@@ -4,8 +4,8 @@ import ContentMutants
 /-!
 # Randomized check of the content store
 
-`lake exe check-content [seed]` tests `read_returned` (T4), `admits_erase`
-(T5), `read_admitted`, SEC-2 to SEC-5 and `write_tooLarge`
+`lake exe check-content [seed]` tests `read_returned` (T4), `admits_iff`,
+`admits_erase` (T5), `read_admitted`, SEC-2 to SEC-5 and `write_tooLarge`
 (`Proofs/Content.lean`, `Proofs/Projections.lean`), and
 `Replicator.save_fresh`, `Replicator.run_closed` and `cached_read`
 (`Proofs/ContentCache.lean`), as the theorems state them, on random histories
@@ -20,6 +20,9 @@ batch: cases the random histories reach rarely, for the mutants they catch.
 Half the histories end with the fixture: a few facts of the content cases'
 types, read with the content cases' specifications, for the shapes
 jinaga-spec#88's mutants differ on and random specifications rarely have.
+The fixture is one fixed scenario, the same in every history that ends with
+it, not a random one: a mutant only it catches is caught on about half the
+histories, by the same reads each time.
 The rules share the history's specification, or one of its child
 specifications, or one of its feeds, each alone (`feedRule`), with the
 members of its last given's group, or with everyone; and the fixture's rules
@@ -45,7 +48,16 @@ The theorems are proved, so the real handlers fail none of them. What the check
 measures is that each statement rules out the mutant it is meant to: each
 mutant breaks one rule of `read` or `write`, of the cache's invalidation, or
 of the hold, and must be caught on some histories, by the statement named in its
-label; except a mutant labelled `vectors:`, which only the vectors catch.
+label.
+
+Of `admits_iff` the check reports one half: a read the mutant admits where
+the right side fails. The right side is `Admission.admits` with nothing
+changed (`ContentMutants.lean`), which tries the assignments of
+`Rule.Assigns` and asks `Rule.names` and, clause by clause,
+`Specification.Binds`, and which `main` confirms is `Policy.admits` on every
+read. The other half, a
+read the mutant refuses where the right side holds, is reported as
+`read_admitted`: the reader the rules admit is not served.
 -/
 open JinagaSpec JinagaSpec.Build
 
@@ -169,6 +181,12 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
     if let some u := user then
       if bound p && m.admits k r.store u key { p with spec := p.spec.erase } != m.admits k r.store u key p then
         out := "admits_erase" :: out
+    -- admits_iff, the only-if half: a read is admitted only if some rule
+    -- names the reader and binds the key under an assignment a
+    -- correspondence of the proof fixes. `k0.admits` is that right side
+    -- (`Admission.admits`, nothing changed). A read refused where it holds
+    -- is `read_admitted`'s, below.
+    if decided == some true && !admitted then out := "admits_iff" :: out
     -- read_admitted: an admitted reader with a bound proof is served, or told nothing is stored.
     if admitted && bound p then
       unless resp == (match r.objects.lookup key with | none => .notUploaded | some o => .ok o) do
@@ -415,7 +433,7 @@ document 830, in group 800, has no object. Users 100 and 101 own groups 840
 and 841; document 842 is primary in 840 and secondary in 841; archive 843 of
 group 840 holds documents 844, of group 840, and 845, of group 841. User
 101 owns group 846; document 848 is primary in 841, with a comment 849 in
-group 846. A key
+group 846. User 100 is an author (880), with a comment 881 on 802. A key
 that must be stored is never 3 mod 4, which has no content hash in
 `policyOf`. The fixture revokes user 101's membership between two of its reads, and saves
 group 806 with a document 809 and user 100's membership in one batch, read
@@ -449,7 +467,12 @@ def fixtureFacts : List Fact :=
    { id := 853, type := "Ban", predecessors := [("user", 101)] },
    { id := 854, type := "Note", predecessors := [("doc", 802)] },
    { id := 862, type := "Document", predecessors := [("owner", 101)] },
-   { id := 861, type := "Comment", predecessors := [("doc", 862)] }]
+   { id := 861, type := "Comment", predecessors := [("doc", 862)] },
+   { id := 870, type := "Document", predecessors := [("group", 840), ("group", 841)] },
+   { id := 872, type := "Document", predecessors := [("primary", 841), ("secondary", 840)] },
+   { id := 874, type := "Ban", predecessors := [("subject", 101)] },
+   { id := 880, type := "Author", predecessors := [("user", 100)] },
+   { id := 881, type := "Comment", predecessors := [("doc", 802), ("author", 880)] }]
 
 /-- Group 806, its document 809 and user 100's membership, which arrive together. -/
 def fixtureArrival : List Fact :=
@@ -492,6 +515,19 @@ def commentsOnOwn : Specification :=
   spec [("u", "Jinaga.User")] [unknown "d" "Document" [path [role "owner" "Jinaga.User"] "u"],
     unknown "c" "Comment" [path [role "doc" "Document"] "d"]] (fact "c")
 
+/-- `ownDocuments` with the ban on another role, `subject`: a user's documents
+with no ban of them as `subject` that is not undone. The fixture's rule
+(`unbannedBy "subject"`) has the same condition without the one inside it. -/
+def unbannedOrUndone : Specification :=
+  spec [("u", "Jinaga.User")] [unknown "d" "Document" [path [role "owner" "Jinaga.User"] "u",
+    notExists [unknown "x" "Ban" [path [role "subject" "Jinaga.User"] "u",
+      notExists [unknown "r" "Unban" [path [role "ban" "Ban"] "x"]]]]]] (fact "d")
+
+/-- `(d: Document) { n: Note [ n->doc: Document = d ] } => n`, a document's
+notes, the note under the label `note`. -/
+def documentNotes (note : Name := "n") : Specification :=
+  spec [("d", "Document")] [unknown note "Note" [path [role "doc" "Document"] "d"]] (fact note)
+
 /-- The fixture's reads, by user 100 unless named: two feeds, of which the rules cover
 only the first (`commentsOnBoth`); no feed at all, though the key is
 projected (`theDocument`, `aliasDocument`, and `documentGroup`, whose group
@@ -523,7 +559,35 @@ other order (`liveVisibleDocuments`); the documents of a group that is
 both givens (`documentsOfBoth`); and the comments on user 101's documents
 (861, on 862),
 whose feeds are a rule's, though the comment is a condition there
-(`commentsOnOwn`), which only a decision by feeds admits. -/
+(`commentsOnOwn`), which only a decision by feeds admits.
+
+Then the reads the rules refuse, or admit, by which assignment a
+correspondence fixes (`admits_iff`, jinaga-spec#94), each for the one mutant
+that no other read of a short run catches under its label (dropping any one
+of them, or its rule, leaves that mutant uncaught, or caught only under
+another statement, on seed 1's first 150 histories). A document in groups
+841 and 840, shared with the first one's owner, read by user 100, who owns
+the second, whom the symmetric correspondence admits (`documentsInBoth`):
+taking only the first correspondence refuses her, which is
+`read_admitted`'s. User 101's document, primary in 841 and secondary in
+840, read by user 101 with the groups the other way round, whom only an
+assignment no correspondence fixes admits (`primaryAndSecondary`). User
+100's own archived document, read with the rule's specification less
+`e = d` (`archivedDocuments false`): the rule's solution binds it, so the
+comparison that drops `e = d` admits it; without this read that mutant is
+caught only by `read_admitted`. A group's documents with the group in the
+tuple (`documentsBesideItsGroup`). User 100's document through a condition
+that differs from the rule's only inside it (`unbannedOrUndone`); user 101
+is banned as `subject` (874), so that rule returns him none of his
+documents.
+
+Last, a bound proof of a rule's canonical form, under a rule whose own
+specifications the read must refuse to run: user 101's document 848, named
+by a comment in his group 846, under a rule whose user query is not
+connected (`besideAGroup groupOwner`); a note on 802, under a rule that
+names the note with the reserved label; and user 100's comment 881 on 802,
+with the author's match first, under the rule that writes the document's
+first, which is not connected in that order (`commentsByAuthor`). -/
 def fixtureReads : List (Option User × FactId × Proof) :=
   [(some 100, 802, { spec := commentsOnBoth, givens := [800, 802] }),
    (some 100, 818, { spec := theDocument, givens := [818] }),
@@ -551,7 +615,15 @@ def fixtureReads : List (Option User × FactId × Proof) :=
    (some 100, 854, { spec := documentsWithNotes, givens := [800] }),
    (some 100, 802, { spec := liveVisibleDocuments false, givens := [800] }),
    (some 100, 844, { spec := documentsOfBoth, givens := [840, 840] }),
-   (some 101, 861, { spec := commentsOnOwn, givens := [101] })]
+   (some 101, 861, { spec := commentsOnOwn, givens := [101] }),
+   (some 100, 870, { spec := documentsInBoth, givens := [841, 840] }),
+   (some 101, 872, { spec := primaryAndSecondary, givens := [840, 841] }),
+   (some 100, 844, { spec := archivedDocuments false, givens := [840] }),
+   (some 100, 802, { spec := documentsBesideItsGroup, givens := [800] }),
+   (some 100, 824, { spec := unbannedOrUndone, givens := [100] }),
+   (some 101, 848, { spec := documentsNamedInGroup, givens := [846] }),
+   (some 100, 854, { spec := documentNotes, givens := [802] }),
+   (some 100, 881, { spec := commentsByAuthor true, givens := [800, 100] })]
 
 /-- Uploads of `key` by every user, of bytes whose length `policyOf` hashes
 to the key's content hash. -/
@@ -591,8 +663,16 @@ in its archives with the group's owner; the comments in `b` with `b`'s
 owner; a group's documents' notes with the group's owner; its documents
 neither deleted nor hidden, with its members; the documents of a group that
 is both givens, with the second's owner; `aliasInChild`, with the members
-of the document's group; and a user's documents that have a comment, with
-the user, which returns no comment (`comment-as-a-match`). -/
+of the document's group; a user's documents that have a comment, with
+the user, which returns no comment (`comment-as-a-match`); the documents of
+two groups that hold them both, with the first one's owner; the documents
+beside a group, with everyone, so that only the given not being held refuses
+`documentsBesideGroup` with a document as its group; a user's documents
+not banned as `subject`, with the user; and three rules that return nothing,
+whatever the store holds: the documents the comments in a group name, with a
+user query that is not bound; a document's notes, the note under the
+reserved label, with everyone; and `commentsByAuthor` written document
+first, with everyone. -/
 def fixtureRules : List Rule :=
   defaultRules ++ [{ share := folderGroups, user := some (membersOf ("f", "Folder") "Folder" []) },
     { share := unbannedBy "user", user := some theUser }, { share := bansOfOwner "issuer", user := some theUser },
@@ -601,7 +681,11 @@ def fixtureRules : List Rule :=
     { share := commentsInB, user := some secondOwner }, { share := documentsAndNotes, user := some groupOwner },
     { share := liveVisibleDocuments true, user := some groupMembers }, { share := documentsOfBoth, user := some secondOwner },
     { share := aliasInChild, user := some documentGroupMembers },
-    { share := ownCommented, user := some theUser }]
+    { share := ownCommented, user := some theUser },
+    { share := documentsInBoth, user := some firstOwner }, { share := documentsBesideGroup, user := none },
+    { share := unbannedBy "subject", user := some theUser },
+    { share := documentsNamedInGroup, user := some (besideAGroup groupOwner) },
+    { share := documentNotes pinLabel, user := none }, { share := commentsByAuthor false, user := none }]
 
 /-- The fixture's fact reads: its content reads' proofs, and the fact read
 cases' (`FactReadCases.lean`), by user 100. -/
@@ -1020,10 +1104,7 @@ def main (args : List String) : IO UInt32 := do
   | some f => IO.println s!"\nFIRST FAILURE\n{f}"; return 1
   | none =>
     -- Each mutant must be caught by the statement its label names.
-    -- A mutant labelled `vectors:` admits only what the rules return, so
-    -- the vectors catch it, not a statement (`ContentMutants.lean`).
-    let named := (caught.zip mutants).all fun ((_, by_), (label, _)) =>
-      label.startsWith "vectors:" || by_.any (label.startsWith ·)
+    let named := (caught.zip mutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
     let holdNamed := (holdCaught.zip holdMutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
     let factNamed := (factCaught.zip factMutants).all fun ((_, by_), (label, _)) => by_.any (label.startsWith ·)
     return if named && holdNamed && factNamed && cacheCaught.all (· > 0) then 0 else 1

@@ -6,12 +6,25 @@ import CheckGen
 
 One read handler, one write handler and one save step, parameterized over the
 rule each mutant breaks. Shared by `check-content`, which checks that
-`read_returned` (T4), `admits_erase` (T5), `read_admitted`, SEC-2 to SEC-5,
-`read_badRequest`, `Replicator.save_fresh`, `Replicator.run_closed` and the
-hold's theorems rule out each one, and `lake exe vectors`, which checks that
-the content vectors catch each one. A mutant labelled `vectors:` admits more
-than the rules do, but only what some rule's own specification returns, so no
-theorem tells it apart: the vectors of jinaga-spec#88's table do.
+`read_returned` (T4), `admits_iff`, `admits_erase` (T5), `read_admitted`,
+SEC-2 to SEC-5, `read_badRequest`, `Replicator.save_fresh`,
+`Replicator.run_closed` and the hold's theorems rule out each one, and
+`lake exe vectors`, which checks that the content vectors catch each one. A
+mutant labelled `admits_iff:` admits more than the rules do, but only what
+some rule's own specification returns, so `read_returned` does not tell it
+apart: it tries an assignment no correspondence fixes, or skips a check
+`Policy.Returned` does not ask, which `admits_iff` rules out
+(jinaga-spec#94). Each of those checks has its mutant: that the rule's user
+query is bound (`Rule.names_iff`), and the three parts of
+`Specification.Binds`, that the store holds the givens the rule's descendant
+uses, and that its key specification is well formed, and connected. The last
+two fail apart, and for a bound proof: a rule may name an unknown with a
+reserved label, which the canonical form does not record, and a rule's
+matches may be connected only in another order than written, which the
+canonical form does not record either (`isConnectedDeep` asks that every
+feed be joined, and a feed that stops at a negative condition holds the
+matches written before it), so a correspondence with a descendant of a bound
+proof forces neither.
 -/
 open JinagaSpec
 
@@ -125,7 +138,8 @@ structure Prepared where
   specification shares its entry with every other that differs from it only
   there: `admits_erase`'s reads among them. -/
   contents : List (Specification × List (List (Specification × Specification × Corrs))) := []
-  bounds : List (Specification × Bool) := []
+  /-- `isWellFormedDeep` and `isConnectedDeep` of each user query and key specification. -/
+  bounds : List (Specification × Bool × Bool) := []
 
 /-- `corr` of the feed `f` to each rule's feeds, rule by rule. -/
 def Prepared.corrsOf (k : Prepared) (f : Specification) : List (List Corrs) :=
@@ -151,7 +165,7 @@ of the user queries and the rules' `keySpec`s. -/
 def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := false) : Prepared :=
   let bounds := if memo then
       ((P.rules.filterMap (·.user)) ++ P.rules.flatMap (·.share.descendants.map (·.keySpec))).map fun q =>
-        (q, isWellFormedDeep q && isConnectedDeep q)
+        (q, isWellFormedDeep q, isConnectedDeep q)
     else []
   let k : Prepared := { policy := P, rules := (default : Corr).rules P, bounds }
   let erased := (specs.map (·.erase)).eraseDups
@@ -165,10 +179,13 @@ def Prepared.feeds (k : Prepared) (p : Proof) : List (Proof × List (List Corrs)
     | none => p.spec.feeds.map fun f => (f, k.corrsOf f)
   fs.map fun (f, cs) => (p.feedProof f, cs)
 
-def Prepared.bound (k : Prepared) (q : Proof) : Bool :=
-  match k.bounds.find? (·.1 == q.spec) with
-  | some (_, b) => q.givens.length == q.spec.given.length && b
-  | none => q.bound
+/-- `Proof.bound`; a mutant leaves out the check that the specification is
+well formed, or that it is connected. -/
+def Prepared.bound (k : Prepared) (q : Proof) (wellFormed connected : Bool := true) : Bool :=
+  let (w, c) := match k.bounds.find? (·.1 == q.spec) with
+    | some (_, b) => b
+    | none => (isWellFormedDeep q.spec, isConnectedDeep q.spec)
+  q.givens.length == q.spec.given.length && (!wellFormed || w) && (!connected || c)
 
 /-- `Rule.contentMatches`, rule by rule, each with the proof's descendant it
 comes from. -/
@@ -179,9 +196,9 @@ def Prepared.contentMatches (k : Prepared) (p : Proof) : List (Rule × List (Spe
   (k.rules.zip cs).map fun ((R, _, _), ts) =>
     (R, ts.flatMap fun (d, d', γs) => γs.map fun γ => (d, d', assignment γ (d.bindGivens p.givens)))
 
-/-- `Rule.names`. -/
-def Prepared.names (k : Prepared) (R : Rule) (g : Graph) (u : User) (a : Env) : Bool :=
-  R.user.isNone || (R.userProof a).any fun q => k.bound q && q.confirms g u
+/-- `Rule.names`; a mutant runs a user query that is not `bound`. -/
+def Prepared.names (k : Prepared) (R : Rule) (g : Graph) (u : User) (a : Env) (bound : Bool := true) : Bool :=
+  R.user.isNone || (R.userProof a).any fun q => (!bound || k.bound q) && q.confirms g u
 
 /-- jinaga.js's alias (jinaga/jinaga.js#478): a path condition with no roles
 that is not its match's first adds no fact, so it is dropped. -/
@@ -290,10 +307,16 @@ prove it equal to `Proof.confirms`. -/
 structure Admission where
   /-- The rule must name the reader. -/
   users : Bool := true
+  /-- The rule's user query must be bound. -/
+  userBound : Bool := true
   /-- The rule's solution must bind the key. -/
   key : Bool := true
   /-- The store must hold the givens the rule's descendant uses. -/
   held : Bool := true
+  /-- The rule descendant's key specification must be well formed. -/
+  keyWellFormed : Bool := true
+  /-- The rule descendant's key specification must be connected. -/
+  keyConnected : Bool := true
   /-- What the key check runs of the rule's descendant. -/
   keySpec : Specification → Specification := Specification.keySpec
   /-- Every descendant of the proof is matched, not only the specification itself. -/
@@ -311,7 +334,7 @@ def Admission.admits (m : Admission) (k : Prepared) (g : Graph) (u : User) (key 
   let ms := (k.contentMatches p).flatMap fun (R, ts) =>
     (ts.filter fun (d, _, _) => m.children || d.matchList.length == p.spec.matchList.length).map fun (_, d', a) =>
       (R, d', a)
-  let names (R : Rule) (a : Env) : Bool := !m.users || k.names R g u a
+  let names (R : Rule) (a : Env) : Bool := !m.users || k.names R g u a m.userBound
   -- `d.keyProof a` bound and confirming the key, read as `keyProof_sound`
   -- and `keyProof_complete` prove it: the givens held, and a solution binding
   -- a projected label to the key. Pinning each unknown in turn, as
@@ -320,7 +343,8 @@ def Admission.admits (m : Admission) (k : Prepared) (g : Graph) (u : User) (key 
     if m.ownProof then p.confirms g key
     else
       let q := m.keySpec d
-      ((d.usedGiven.mapM fun l => a l.name).any fun givens => k.bound { spec := d.keySpec, givens }) &&
+      ((d.usedGiven.mapM fun l => a l.name).any fun givens =>
+          k.bound { spec := d.keySpec, givens } m.keyWellFormed m.keyConnected) &&
         (!m.held || d.usedGiven.all (g.has a)) &&
         (evalMatches g a q.matchList).any fun σ => q.projection.labels.any (σ · == some key)
   if m.split then ms.any (fun (R, _, a) => names R a) && ms.any fun (_, d, a) => binds d a
@@ -447,23 +471,27 @@ def admissionMutants : List (String × Admission) := [
     { keySpec := fun d => (d.mapMatches fun _ => dropNested).keySpec }),
   ("read_admitted: match the proof's specification only, not its child specifications", { children := false }),
   ("admits_erase: check the key at the labels the proof projects", { ownProof := true }),
-  ("vectors: skip the check that the rule's givens are held", { held := false })
+  ("admits_iff: skip the check that the rule's givens are held", { held := false }),
+  ("admits_iff: run a rule's user query without checking it is bound", { userBound := false }),
+  ("admits_iff: run a rule's key specification without checking it is well formed", { keyWellFormed := false }),
+  ("admits_iff: run a rule's key specification without checking it is connected", { keyConnected := false })
 ]
 
-/-- Mutants of the correspondence. Those labelled `vectors:` change which
+/-- Mutants of the correspondence. Those labelled `admits_iff:` change which
 specifications match, or under which assignment, but each admits only what
 some rule's own specification returns, under some assignment that names the
-reader: no theorem tells them apart, and only the vectors catch them. -/
+reader: `read_returned` allows them, and `admits_iff` does not, since the
+assignment is not one a correspondence fixes (`Rule.Assigns`). -/
 def corrMutants : List (String × Corr) := [
-  ("vectors: match a rule specification that contains the proof's", comparing { within := true }),
-  ("vectors: ignore not-exists conditions", comparing { conds := false }),
-  ("vectors: ignore the conditions inside conditions", comparing { nested := false }),
-  ("vectors: ignore the facts of the tuple merged into givens", comparing { typed := false }),
+  ("admits_iff: match a rule specification that contains the proof's", comparing { within := true }),
+  ("admits_iff: ignore not-exists conditions", comparing { conds := false }),
+  ("admits_iff: ignore the conditions inside conditions", comparing { nested := false }),
+  ("admits_iff: ignore the facts of the tuple merged into givens", comparing { typed := false }),
   ("read_admitted: pair conditions in the order written", comparing { ordered := true }),
-  ("vectors: try every type-matching assignment of the givens", everyAssignment),
-  ("vectors: drop a zero-role path condition on a known unknown", jinagaAliases),
+  ("admits_iff: try every type-matching assignment of the givens", everyAssignment),
+  ("admits_iff: drop a zero-role path condition on a known unknown", jinagaAliases),
   ("read_admitted: merge two givens the matches equate, binding the first", mergeGivens),
-  ("vectors: take only the first correspondence", { cmp := fun s t => (({} : Compare).cmp s t).take 1 })
+  ("read_admitted: take only the first correspondence", { cmp := fun s t => (({} : Compare).cmp s t).take 1 })
 ]
 
 def mutants : List (String × Mutant) :=
