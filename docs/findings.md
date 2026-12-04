@@ -2369,7 +2369,8 @@ through which rules name the reader and Relevant(u, G). A user query reads
 facts outside Relevant(u, G), which T6 allows as "which rules name `u`", but
 separating that from the rest needs a proof that a rule's key specification,
 under a naming assignment, reads only its feeds' facts (`feeds_cover` for the
-key specification). Intersected feeds are not modelled. T4 quantifies over
+key specification). Intersected feeds are not modelled; T1 is false of them
+("Intersected feeds are not sound", below). T4 quantifies over
 every assignment of a rule's givens, so it does not fix which assignments the
 check tries; the vectors do (`ContentMutants.lean`, the `vectors:` mutants).
 
@@ -2403,7 +2404,7 @@ and `sql` checks) on the vectors named, at jinaga.js 6.18.0 (`0346f5b`):
 | jinaga/jinaga.js#477 | `swapped-givens` | admits Mallory through the swapped assignment | refused |
 | jinaga/jinaga.js#478 | `merged-under-the-alias-rule`, `alias-under-the-merged-rule` | skeletons differ: `/read` answers 403 to Alice | equivalent, 200 |
 | tuple ignored | `alias-beside-members` | skeletons equal: `/read` answers 200, with the document in the tuple beside the member | the tuples differ, 403 |
-| intersected feeds | none | jinaga-server serves an intersected feed to its owner without a check (jinaga-spec#88, traced, not run) | not modelled |
+| intersected feeds | `comments-beside-a-shared-feed`, `removals-beside-a-shared-feed` | jinaga-server serves an intersected feed to its owner without a check; the `intersect` check runs jinaga.js's intersection and finds facts no rule shares (jinaga-spec#93, below) | refused |
 | jinaga-server SQL | `alias-beside-members` | `sqlFromFeed` on jinaga.js's feed selects `f1.hash`, the document, beside the member (`hash1`, `hash3`), so the feed hands the reader the document's hash; built only, no database | refused |
 | jinaga/jinaga-server#280, #311 | the content cases | state the content rule for production against feeds and `isInput` | to restate against Returned |
 
@@ -2415,8 +2416,79 @@ the sections above that name them describe the port as it stood. The content
 store decides by `contentMatches` and `returns`, the fact read by
 `assignments` and `covers`, and the fact read runner's two jinaga.js mutants
 (every assignment by type, an alias dropped) are now transforms of the
-canonical comparison. The port passes all 71 content vectors and 23 fact read
+canonical comparison. The port passes all 71 content vectors and 25 fact read
 vectors, and catches all eight fact read mutants.
+
+### Intersected feeds are not sound (jinaga-spec#93, 2026-12-04)
+
+When `canDistributeToAll` refuses a subscription, jinaga-server tries
+jinaga.js's `intersectForSubscribe` (`verifyDistributionOrIntersect`,
+`src/authorization/authorization-keystore.ts`). For each rule with a user
+query, one of whose feeds has the skeleton of *some* feed of the
+specification, and whose user query's givens match the specification's in
+number and type by position, it builds a branch
+(`intersectSpecificationWithDistributionRule`): the specification with a
+given `distributionUser: Jinaga.User` added, and the user query's matches,
+unknowns renamed `dist_*`, placed before its own, the projected user pinned
+to `distributionUser`. The router remembers who owns each feed of each branch
+and serves it to that user through `feedPreVerified`, which runs no
+distribution check (`src/http/router.ts`, `queryFeed`). The stated reason is
+that the lifted user query makes the specification filter itself.
+
+It does not, for two reasons, each with a vector. The spec refuses both
+reads, and its feed endpoint (`Replicator.feed`) refuses the same feeds, by
+the same `Rule.covers`.
+
+1. **One feed selects the rule, every feed is served.**
+   `comments-beside-a-shared-feed`: the only rule shares a group's documents
+   with its members. Alice, a member, asks for the documents with their
+   comments in a child specification. The documents' feed is the rule's, so
+   the rule is taken and the whole specification is intersected. Its feeds
+   are gated by Alice's membership, which she has, and one of them holds the
+   comments. jinaga.js serves her `Comment 21`.
+2. **The user query's own feeds are served.**
+   `removals-beside-a-shared-feed`: the same rule, whose user query excludes
+   a membership with an unrestored `Removal`. Mallory, a member of another
+   group, asks for group A's documents, the rule's own specification. The
+   intersected specification has a feed for the lifted negative condition,
+   `(g: Group) { dist_m: Member [dist_m->group: Group = g] dist_r: Removal
+   [dist_r->member: Member = dist_m, !E { dist_s: Restore [...] }] }`. It
+   does not use `distributionUser`, so nothing in it depends on who asks.
+   jinaga.js serves her `Member 45` and `Removal 46`: Eve's membership of
+   group A and its removal. Every feed with `distributionUser` also holds the
+   reader's own `dist_m`.
+
+In neither case is the fact in Relevant(u, G) (`Policy.Relevant`,
+`Proofs/Serve.lean`): no rule's share specification has an unknown of type
+`Comment`, `Member` or `Removal`, and none of the three facts is a
+predecessor of a document. That last step is an argument, not a Lean
+theorem: what Lean decides is that the fact read refuses both reads (the
+vectors' `expected`).
+
+So T1 does not extend to intersected feeds, and the question of jinaga-spec#93
+is settled against the bypass. Reproduce with
+
+```bash
+cd ports/typescript
+npx tsx ../../.claude/skills/jinaga-conformance/scripts/probe.mts intersect ../../vectors/fact-read
+```
+
+which replays each vector's saves into a jinaga.js `MemoryStore`, runs
+`intersectForSubscribe` for each read the vector refuses, and reads every
+feed of every branch with the givens it uses, as `feedPreVerified` does. On
+jinaga.js 6.18.0 it reports exactly those two vectors.
+
+**Nothing replaces it.** Intersection exists so that a subscription refused
+now fills in when the authorizing fact arrives. `Replicator.feed` already has
+that property with no extra mechanism: it decides each page on the store at
+the time of the page, so a feed some rule shares is refused until the rule
+names the reader and served from then on (T7, `feed_own`). jinaga-server's
+`feedWithDistribution` path does the same for a subscriber who does not own
+the feed: a denial is an empty page and the subscription stays open. A sound
+intersection would have to serve only the feeds that are some rule's feed,
+each gated by that rule's user query under the assignment the correspondence
+fixes, which is `Rule.covers` again. Intersection is therefore not modelled
+in Lean: the spec has no use for it.
 
 ### Revocation and the proof cache: SEC-7 and NF-2
 

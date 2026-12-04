@@ -25,6 +25,12 @@
 //                 run on a MemoryStore holding the vector's facts, then every
 //                 projected result; reports each read whose status differs from
 //                 the vector's, with the results jinaga.js returned
+//   intersect     a fact read vector's steps, answered as jinaga-server's feeds
+//                 answer a subscription (`verifyDistributionOrIntersect`, then
+//                 `feedPreVerified` on each branch's feeds): for each read the
+//                 vector refuses, jinaga.js's intersectForSubscribe, then every
+//                 feed of every branch read with the user as `distributionUser`;
+//                 reports each refused read whose intersected feeds hold a fact
 //
 // Exits 1 if any specification reports a problem: for `wellformed` on a
 // directory of ill-formed vectors, that is the expected result.
@@ -40,7 +46,7 @@ const jsDir = resolve(process.env.JINAGA_JS ?? join(root, "../jinaga.js"));
 const serverDir = resolve(process.env.JINAGA_SERVER ?? join(root, "../jinaga-server"));
 const [check, target] = process.argv.slice(2);
 if (!check || !target) {
-  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|canonical|read> <dir|vector.json|spec.jinaga>");
+  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|canonical|read|intersect> <dir|vector.json|spec.jinaga>");
   process.exit(2);
 }
 
@@ -182,6 +188,40 @@ for (const { name, spec, text, feeds, rules, steps } of items) {
             : "";
           if (status !== step.expected.status)
             report(name, `step ${i - 1}: jinaga-server answers ${status} ${facts}, the spec ${step.expected.status}`);
+        }
+        break;
+      }
+      case "intersect": {
+        const store = new js.MemoryStore();
+        const distribution = (rules ?? []).reduce((d: any, r: any) => js.DistributionRules.combine(d, r.share, r.user),
+          js.DistributionRules.empty);
+        const engine = new js.DistributionEngine(distribution, store);
+        const types = new Map<number, string>();
+        let i = 0;
+        for (const step of steps ?? []) {
+          i++;
+          if (step.save) {
+            for (const f of step.save) types.set(f.id, f.type);
+            await store.save(step.save.map((f: any) => envelope(f, types)));
+            continue;
+          }
+          if (step.expected.status === 200) continue;
+          const start = spec.given.map((g: any, j: number) => ref(g.label.type, step.read.givens[j]));
+          const user = step.read.user === null ? null : ref("Jinaga.User", step.read.user);
+          const { branches, intersected } = await engine.intersectForSubscribe(start, spec, user);
+          if (!intersected) continue;
+          const served = new Set<string>();
+          for (const b of branches) for (const feed of js.buildFeeds(b.specification)) {
+            if (process.env.SHOW) console.log(describe(feed));
+            // A feed keeps only the givens it uses, as jinaga-server's `feedPreVerified` passes them.
+            const named = new Map(b.specification.given.map((g: any, j: number) => [g.label.name, b.start[j]]));
+            for (const r of await store.read(feed.given.map((g: any) => named.get(g.label.name)), feed))
+              for (const t of Object.values(r.tuple) as any[]) served.add(`${t.type} ${t.hash}`);
+          }
+          for (const s of start) served.delete(`${s.type} ${s.hash}`);
+          if (user) served.delete(`${user.type} ${user.hash}`);
+          if (served.size > 0)
+            report(name, `step ${i - 1}: the spec refuses, and jinaga-server's intersected feeds serve ${[...served].sort().join(", ")}`);
         }
         break;
       }

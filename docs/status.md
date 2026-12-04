@@ -153,9 +153,12 @@ last checked; check the issue before acting on one.
   specification, under an assignment that names the reader, reads only facts
   of that rule's feeds (`feeds_cover` read for the key specification). The
   feed endpoint and `/load` have T1 and T2, not T6.
-- jinaga-spec#93 (from #88), intersected feeds are not modelled. jinaga-server serves
-  one to its owner without a check; T1 would need a lemma that such a feed
-  filters itself (jinaga/jinaga-server#323, item 4).
+- Intersected feeds (jinaga-spec#93, 2026-12-04): T1 is false of them, so
+  jinaga-server's `feedPreVerified` bypass must go. Two fact read vectors
+  record it (`comments-beside-a-shared-feed`, `removals-beside-a-shared-feed`):
+  the spec refuses each read, and jinaga.js's intersected feeds hold facts no
+  rule shares (`probe.mts intersect`). No issue is filed on jinaga-server; the
+  draft waits for the maintainer (jinaga/jinaga-server#323, item 4).
 - jinaga-spec#94 (from #88), T4 is stated against Returned, which quantifies over every
   assignment of a rule's givens; the check tries only those a correspondence
   fixes. Which assignments it tries is fixed by the vectors and

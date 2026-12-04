@@ -21,6 +21,12 @@ that `/load` returns only what a page named or an ancestor of it (T2,
 the relevant facts alone (T3, `reads_relevant`), and that a rule's own feeds
 are served to every user it names (T7, `feed_own`).
 
+jinaga-server's intersected feeds (jinaga.js's `intersectForSubscribe`,
+served to their owner with no check) are not modelled, because T1 is false of
+them: the fact read vectors `comments-beside-a-shared-feed` and
+`removals-beside-a-shared-feed` (jinaga-spec#93). `Replicator.feed` needs no
+such mechanism: it decides each page on the store at the time of the page.
+
 Written in the same portable subset as `Split.lean`.
 -/
 namespace JinagaSpec

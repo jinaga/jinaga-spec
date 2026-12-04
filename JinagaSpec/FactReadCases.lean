@@ -25,6 +25,12 @@ The feed cases of jinaga-spec#88: an `e = d` after a path and its hand-merged
 form, each served under the other's rule; matches in the other order, served;
 and the alias-beside-members feed, whose tuple holds a fact the rule's does
 not, refused.
+
+The intersection cases of jinaga-spec#93: two reads the fact read refuses,
+on which jinaga-server's intersected feeds (jinaga.js's
+`intersectForSubscribe`, served through `feedPreVerified` with no
+distribution check) hold facts no rule shares. The `intersect` check of
+`.claude/skills/jinaga-conformance/scripts/probe.mts` reports both.
 -/
 namespace JinagaSpec
 
@@ -177,6 +183,14 @@ def factReadCases : List FactReadCase := [
     "`(g: Group) { d: Document [d->group: Group = g] } => { doc = d comments = { c: Comment [c->doc: Document = d] } => c }` has two feeds, which two different rules share with Alice. She reads the plan and its comment. No one rule shares both."
     documentsWithComments [save plan, save planComment, read alice [1]]
     ["readFacts_bound: ask one rule to cover every feed"],
+  make "comments-beside-a-shared-feed"
+    "The only rule shares a group's documents with its members. `(g: Group) { d: Document [d->group: Group = g] } => { doc = d comments = { c: Comment [c->doc: Document = d] } => c }` has that feed and a second, the documents with their comments, which no rule shares: Alice, a member, is refused. jinaga-server's intersection takes the rule because one feed matches, lifts its user query into the whole specification, and serves her every feed of the result unchecked (`feedPreVerified`), the comment included (jinaga-spec#93)."
+    documentsWithComments [save plan, save planComment, read alice [1]] []
+    [{ share := documentsInGroup, user := some groupMembers }],
+  make "removals-beside-a-shared-feed"
+    "The only rule shares a group's documents with its members that no unrestored `Removal` revokes. Eve was a member of group A and is removed. Mallory, a member of group B, asks for group A's documents and is refused. jinaga-server's intersection lifts the rule's user query into her specification; the feed of its negative condition, group A's memberships with their removals, has no `distributionUser`, and is served to her unchecked (`feedPreVerified`): Eve's membership and its removal (jinaga-spec#93)."
+    documentsInGroup [save plan, save eveInA, save eveRemoved, read mallory [1]] []
+    [{ share := documentsInGroup, user := some groupMembers }],
   make "swapped-givens"
     "`(a: Group, b: Group) { d: Document [d->primary: Group = a, d->secondary: Group = b] } => d`, under a rule with the same share specification shared with the owner of `a`. Alice owns group 4 and Mallory group 5: Alice reads the document primary in 4 and secondary in 5; Mallory is refused. jinaga.js admits her through the swapped assignment (jinaga/jinaga.js#477)."
     primaryAndSecondary [.save ownedFacts, read alice [4, 5], read mallory [4, 5]]
