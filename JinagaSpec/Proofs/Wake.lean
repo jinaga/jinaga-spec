@@ -52,10 +52,8 @@ theorem tuples_stable {f : Proof} (hf : Fresh g B) (h : f.tuplesMayChange g B = 
   obtain ⟨⟨hwf, hgiv⟩, hc⟩ := h
   have hcov := candidates_evaluate _ ((isWellFormed_iff _).1 hwf) hf (f.spec.bindGivens f.givens)
     fun b hb => by simpa using hgiv b hb
-  have hrow : ∀ r, r ∈ f.spec.tupleSpec.evaluate g _ ↔ r ∈ f.spec.tupleSpec.evaluate (g ++ B) _ := fun r =>
-    (hcov r).resolve_right (by simp [hc])
   simp only [tuples_tupleSpec, List.mem_map]
-  exact exists_congr fun a => and_congr_left' (hrow a).symm
+  exact exists_congr fun a => and_congr_left' ((hcov a).resolve_right (by simp [hc])).symm
 
 /-- **Whether a rule covers the feed stands** when no user query the feed
 endpoint runs for it is flagged for `u`. -/
@@ -104,11 +102,6 @@ theorem stream_relevant {P : Policy} {s : Streams} {q : StreamRequest} {x : Subs
 def Streams.Valid (P : Policy) (s : Streams) : Prop :=
   ∀ x ∈ s.subs, x.last.Same (s.replicator.feed P (some x.user) x.feed)
 
-/-- The feed endpoint's answer reads only the store. -/
-theorem Replicator.feed_store {P : Policy} {r r' : Replicator} (hs : r'.store = r.store) (user : Option User)
-    (f : Proof) : r'.feed P user f = r.feed P user f := by
-  simp only [Replicator.feed, hs]
-
 theorem Streams.step_valid {P : Policy} {s : Streams} (hv : s.Valid P) (q : StreamRequest) :
     (s.step P q).1.Valid P := by
   match q with
@@ -123,15 +116,9 @@ theorem Streams.step_valid {P : Policy} {s : Streams} (hv : s.Valid P) (q : Stre
         refine (hv x hx).trans (FeedResponse.Same.symm ?_)
         exact Classical.byContradiction fun hd =>
           hw (feed_wakes (fresh_of_accepts hB) rfl hd)
-    · simp only [Streams.step, hB, Bool.false_eq_true, ite_false]
-      intro x hx
-      rw [Replicator.feed_store (by rw [Replicator.step_refuses (Bool.eq_false_iff.2 hB)])]
-      exact hv x hx
+    · simpa [Streams.step, Streams.Valid, hB, Replicator.step_refuses (Bool.eq_false_iff.2 hB)] using hv
   | .event (.write u k o) =>
-    intro x hx
-    simp only [Streams.step, Replicator.step] at hx ⊢
-    rw [Replicator.feed_store (Replicator.write_store ..)]
-    exact hv x hx
+    simpa [Streams.step, Streams.Valid, Replicator.step, Replicator.feed, Replicator.write_store] using hv
   | .subscribe u f =>
     intro x hx
     rcases List.mem_append.1 hx with hx | hx
@@ -141,11 +128,7 @@ theorem Streams.step_valid {P : Policy} {s : Streams} (hv : s.Valid P) (q : Stre
 
 /-- **Every open stream is current**, after any history: its last answer is
 the page the feed endpoint gives its reader now. -/
-theorem stream_current (P : Policy) (hs : List StreamRequest) : (Streams.run P hs).Valid P := by
-  unfold Streams.run
-  suffices ∀ s : Streams, s.Valid P → (hs.foldl (fun s q => (s.step P q).1) s).Valid P from this _ nofun
-  induction hs with
-  | nil => exact fun _ h => h
-  | cons q hs ih => exact fun s hv => ih _ (Streams.step_valid hv q)
+theorem stream_current (P : Policy) (hs : List StreamRequest) : (Streams.run P hs).Valid P :=
+  foldl_inv (P := Streams.Valid P) (fun _ q hv => Streams.step_valid hv q) hs .empty fun _ h => nomatch h
 
 end JinagaSpec
