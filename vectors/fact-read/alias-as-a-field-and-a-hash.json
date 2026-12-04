@@ -102,6 +102,22 @@
         "labelRight": "x"}]}],
     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
    "refusal": null,
+   "normalForm":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Member", "name": "u0"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [{"predecessorType": "Group", "name": "group"}],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "u1"}]},
+     {"unknown": {"type": "Document", "name": "u1"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [],
+        "labelRight": "d"}]}],
+    "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
    "connectable": true}],
  "name": "alias-as-a-field-and-a-hash",
  "description":

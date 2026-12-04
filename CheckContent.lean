@@ -817,7 +817,7 @@ beside a group, with everyone, so that only the given not being held refuses
 `documentsBesideGroup` with a document as its group; a user's documents
 not banned as `subject`, with the user; and two rules that return nothing,
 whatever the store holds: a group's documents' comments not hidden
-beside their tags not removed, comments first, with its members, whose two
+beside their tags not removed, tags first, with its members, whose two
 connected orders have different feeds (jinaga-spec#104); and
 `commentsByAuthor` written document first, with everyone; and last, `commentsByAuthor` written author first, with
 everyone, which returns what the one before it does (`fixturePairs`). -/
@@ -832,7 +832,7 @@ def fixtureRules : List Rule :=
     { share := ownCommented, user := some theUser },
     { share := documentsInBoth, user := some firstOwner }, { share := documentsBesideGroup, user := none },
     { share := unbannedBy "subject", user := some theUser },
-    { share := commentsAndTags false, user := some groupMembers },
+    { share := commentsAndTags true, user := some groupMembers },
     { share := commentsByAuthor false, user := none },
     { share := commentsByAuthor true, user := none }]
 
@@ -842,13 +842,13 @@ def fixturePairs : List (Nat × Nat) := [(fixtureRules.length - 2, fixtureRules.
 
 /-- The fixture's fact reads: its content reads' proofs, and the fact read
 cases' (`FactReadCases.lean`), by user 100: the last, `commentsAndTags`
-written tags first, is covered only by the feeds of the rule's other
+written comments first, is covered only by the feeds of the rule's other
 connected order (`feeds-of-another-order`). -/
 def factFixtureReads : List (Option User × Proof) :=
   fixtureReads.map (fun (u, _, p) => (u, p)) ++
     [(some 100, { spec := aliasFieldAndHash, givens := [802] }), (some 100, { spec := aliasInChild, givens := [802] }),
      (some 100, { spec := documentAndParent, givens := [800] }), (some 100, { spec := ownDocuments, givens := [100] }),
-     (some 100, { spec := commentsAndTags true, givens := [800] })]
+     (some 100, { spec := commentsAndTags false, givens := [800] })]
 
 /-- Group 800's documents not deleted, projecting only the group. -/
 def groupOnly : Proof :=
@@ -1176,16 +1176,16 @@ def main (args : List String) : IO UInt32 := do
       throw <| IO.userError "a loaded rule has a key specification that is not well formed"
     unless rules.all (·.userBound) do
       throw <| IO.userError "a loaded rule has a user query that is not bound"
-    -- Every rule written again in another order (`reorderSpecification`):
-    -- a reordering, so the same normal form (`normalize_reorders`), the
-    -- rewrite theorems' hypothesis.
+    -- Every rule written again, its unknowns renamed and in another order
+    -- (`rewriteSpecification`): the same normal form (`normalize_rewrites`),
+    -- the rewrite theorems' hypothesis.
     let mut rewritten := []
     for R in rules do
-      let (s', reorderGen') := (reorderSpecification R.share).run reorderGen
+      let (s', reorderGen') := (rewriteSpecification R.share).run reorderGen
       reorderGen := reorderGen'
       let R' := { R with share := s' }
       unless R'.share.normalize == R.share.normalize do
-        throw <| IO.userError s!"reorderSpecification changed a rule's normal form:\n{describeSpecification R.share}"
+        throw <| IO.userError s!"rewriteSpecification changed a rule's normal form:\n{describeSpecification R.share}"
       if !(s' == R.share) then
         rewrittenRules := rewrittenRules + 1
         if !(R'.share.feeds == R.share.feeds) then writtenFeedsChanged := writtenFeedsChanged + 1
@@ -1332,7 +1332,7 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"real handlers: {real} histories break a statement; yields disagrees with readsOf on {disagree} reads, confirms with yields on {confirmDisagree} bound reads; bound reads no rule matches {unmatched}; served {served}"
   IO.println s!"pinned specifications {pinned}, read in written order (reorderChecked refuses) {fallback}"
   IO.println s!"rules written again in another order {reordered}, told apart from the original by their own correspondences {pairsDistinguished}; bound reads whose correspondences tell a pair apart {readsDistinguished}"
-  IO.println s!"rules written again in another order, every rule of each policy {rewrittenRules}, their feeds in written order changed {writtenFeedsChanged}; fact reads checked the same under the rewritten policy {rewriteReads}"
+  IO.println s!"rules written again, renamed and in another order, every rule of each policy {rewrittenRules}, their feeds in written order changed {writtenFeedsChanged}; fact reads checked the same under the rewritten policy {rewriteReads}"
   IO.println s!"admits_local: checked on {localReads} of {reads} reads, in {localHistories} of {histories} histories, each policy loaded (Policy.check)"
   for ((label, _), (n, by_)) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {histories} histories, by {by_.mergeSort (· ≤ ·)}"

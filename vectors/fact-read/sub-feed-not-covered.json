@@ -92,6 +92,22 @@
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
    "refusal": null,
+   "normalForm":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Jinaga.User", "name": "u0"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [{"predecessorType": "Jinaga.User", "name": "author"}],
+        "rolesLeft": [],
+        "labelRight": "u1"}]},
+     {"unknown": {"type": "Document", "name": "u1"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"}]}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
    "connectable": true}],
  "name": "sub-feed-not-covered",
  "description":

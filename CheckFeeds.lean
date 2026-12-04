@@ -35,10 +35,12 @@ the renamed specification reads what the specification reads:
 
 * **rule feeds** — each specification with at most `maxWritten` matches in
   all, at every depth (every order of them is enumerated here), as a rule's
-  share specification, written again in another order the scope allows, at
-  every level, child specifications included (`reorderSpecification`): the
-  same normal form (`normalize_reorders`), so the same feeds
-  (`Rule.feeds_normalize`, jinaga-spec#104); each of its feeds joined and of
+  share specification, written again, its unknowns renamed and in another
+  order the scope allows, at every level, child specifications included
+  (`rewriteSpecification`): the same normal form (`normalize_rewrites`), so
+  the same feeds (`Rule.feeds_normalize`, jinaga-spec#104), and each normal
+  form mutant (`normalFormMutants`) caught on some rule, the named
+  `tiedUnknowns` included; each of its feeds joined and of
   the feeds' shape; page on a replica of what they deliver, on three graphs;
   every feed of every connected writing in every order (`everyWriting`, which
   `Specification.writings` prunes) one with a rule feed (`Rule.feeds`, one of
@@ -47,8 +49,9 @@ the renamed specification reads what the specification reads:
   (`isFeedable`), each of its own feeds one with a rule feed (T7 for rule
   feeds, which no theorem proves). The specifications on which one connected
   order, the first of the normal form, loses one of the rule's own feeds are
-  counted (`oneOrderLoses`), and `commentsAndTags` written tags first must be
-  one: that is why a rule's feeds are those of every connected writing.
+  counted (`oneOrderLoses`), and `commentsAndTags` written comments first
+  must be one: that is why a rule's feeds are those of every connected
+  writing.
 
 A third of the specifications have child specifications, two deep at most
 (`genChildSpec`).
@@ -450,6 +453,37 @@ mutual
     | c :: cs => (everyComponents cs).map (c :: ·)
 end
 
+/-- The numbering `orderings` would find if it took, each time, only the
+first unknown whose number gives the least key, not each of them. -/
+partial def firstOrdering (score : List Name → Name → List Nat) (p : List Name) : List Name → List Name
+  | [] => p
+  | r@(a :: rest) =>
+    let u := (r.find? fun u => r.all fun v => score p u ≤ score p v).getD (minByKey (score p) a rest)
+    firstOrdering score (p ++ [u]) (r.filter (· != u))
+
+/-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
+rule and the rule written again (`rewriteSpecification`) get different ones. -/
+def normalFormMutants : List (String × (Specification → Specification)) := [
+  ("sort, keeping the names", fun s => s.erase.sorted),
+  ("number the unknowns in the sorted order", fun s => let n := s.erase.sorted; n.named n.unknowns),
+  ("take the first unknown whose number gives the least key, not each",
+    fun s => let e := s.erase; e.named (firstOrdering (fun p u => specKey (e.named (p ++ [u]))) [] e.unknowns))
+]
+
+/-- `(g: Node) { a: Node [a->parent = g] b: Node [b->parent = g]
+c: Node [c->parent = a] d: Node [d->parent = a] e: Node [e->parent = b] }`,
+written `a` first or `b` first. The leaves `c`, `d` and `e` tie for the
+first number, all the other nodes named `u` alike, but `e` is not like the
+other two: the first of them in the order written decides the normal form of
+the mutant that takes only the first, not each (jinaga-spec#104). -/
+def tiedUnknowns (bFirst : Bool) : Specification :=
+  let up : List Role := [{ name := "parent", predecessorType := "Node" }]
+  let node (n parent : Name) : Match := .mk { name := n, type := "Node" } [.path ⟨up, parent, []⟩]
+  let a := node "a" "g"; let b := node "b" "g"
+  let c := node "c" "a"; let d := node "d" "a"; let e := node "e" "b"
+  { given := [{ name := "g", type := "Node" }], matchList := if bFirst then [b, a, e, c, d] else [a, b, c, d, e],
+    projection := .fact "a" }
+
 def everyWriting (s : Specification) : List Specification :=
   let n := s.erase.normalize
   ((everyLevel n.matchList).flatMap fun ms => (everyProjection n.projection).map fun p =>
@@ -476,6 +510,7 @@ def main (args : List String) : IO UInt32 := do
   let mut boundOver := 0
   let mut everyCount := 0
   let mut prunedCount := 0
+  let mut normalCaught : List Nat := normalFormMutants.map fun _ => 0
   let mut reorderGen : StdGen × Nat := (mkStdGen (seed + 1299709), 0)
   let checks : List ConnectedMutant := {} :: connectedMutants.map (·.2)
   let tally (breaks : List (List Nat)) (s : Specification) : List (List Nat) :=
@@ -568,14 +603,16 @@ def main (args : List String) : IO UInt32 := do
     if writtenSize original ≤ maxWritten then
       written := written + 1
       let R : Rule := { share := original, user := none }
-      let (s', reorderGen') := (reorderSpecification original).run reorderGen
+      let (s', reorderGen') := (rewriteSpecification original).run reorderGen
       reorderGen := reorderGen'
       let R' : Rule := { R with share := s' }
       unless R'.share.normalize.beq R.share.normalize do
-        throw <| IO.userError s!"reorderSpecification changed the normal form:\n{describeSpecification original}"
+        throw <| IO.userError s!"rewriteSpecification changed the normal form:\n{describeSpecification original}"
+      normalCaught := (normalCaught.zip normalFormMutants).map fun (n, (_, mu)) =>
+        if (mu s').beq (mu original) then n else n + 1
       -- The loader's bound on the writings (`Specification.writingBound`,
       -- jinaga-spec#101) holds, before the well-formedness filter too.
-      let n := original.erase.normalize
+      let n := original.normalize
       let unfiltered := (levelWritings n.matchList).length * (projectionWritings n.projection).length
       if unfiltered > original.writingBound then
         boundOver := boundOver + 1
@@ -620,6 +657,11 @@ def main (args : List String) : IO UInt32 := do
         unless pageHolds fs s G env (deliver fs G env) extra do
           t := { t with page := t.page + 1 }
           if t.first.isNone then t := { t with first := some (report s G env s!"page of the rule feeds, extra {extra}") }
+  -- The named rule whose unknowns tie: one normal form however written.
+  unless (tiedUnknowns false).normalize.beq (tiedUnknowns true).normalize do
+    throw <| IO.userError "tiedUnknowns has two normal forms"
+  normalCaught := (normalCaught.zip normalFormMutants).map fun (n, (_, mu)) =>
+    if (mu (tiedUnknowns false)).beq (mu (tiedUnknowns true)) then n else n + 1
   measureDownload
   unless (← checkExact) do
     IO.println "a candidate defers exactly while consistent and append-only"
@@ -634,6 +676,11 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"writing bound: exceeded on {boundOver} of {written} specifications as rules, reached on {boundTight}"
   for ((label, _), n) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {t.specs + feedCases.length} specifications"
+  for ((label, _), n) in normalFormMutants.zip normalCaught do
+    IO.println s!"  normal form mutant \"{label}\": caught on {n} of {written + 1} rules written again, tiedUnknowns included"
+  if normalCaught.any (· == 0) then
+    IO.println "a normal form mutant is caught on no rule"
+    return 1
   let fmt (ns : List Nat) := s!"accepts a product feed on {ns[0]!}, a feed isConnected refuses on {ns[1]!}, a specification isConnected refuses on {ns[2]!}; refuses an unused given on {ns[3]!}"
   IO.println s!"connected: isConnectedDeep refuses {refused} of {t.specs} random specifications; on those and the named ones, it {fmt breaks[0]!}"
   for ((label, _), ns) in connectedMutants.zip breaks.tail do
@@ -642,13 +689,13 @@ def main (args : List String) : IO UInt32 := do
   unless checkOk do
     IO.println "the connectivity check breaks a statement, or a mutant of it is caught on none"
     return 1
-  -- `commentsAndTags` written tags first: the first connected writing of its
-  -- normal form is comments first, whose feeds hold none of the tags-first
-  -- feed that stops at the removed tags.
-  let R : Rule := { share := commentsAndTags true, user := none }
+  -- `commentsAndTags` written comments first: the first connected writing of
+  -- its normal form is tags first, whose feeds hold none of the
+  -- comments-first feed that stops at the hidden comments.
+  let R : Rule := { share := commentsAndTags false, user := none }
   let one := (R.connectedWritings.take 1).flatMap (·.feeds)
   if R.share.feeds.all fun f => one.any f.equivalent then
-    IO.println "one connected order keeps every feed of commentsAndTags written tags first"
+    IO.println "one connected order keeps every feed of commentsAndTags written comments first"
     return 1
   match t.first with
   | none => return (if caught.any (· == 0) then 1 else 0)

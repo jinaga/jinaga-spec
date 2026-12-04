@@ -730,7 +730,7 @@ def refusalName : RuleRefusal → String
 def rulesToJson (rules : List Rule) : Json :=
   Json.arr (rules.map fun r =>
     Json.mkObj [("share", specificationToJson r.share), ("shareText", describeSpecification r.share),
-      ("connectable", r.isConnectable),
+      ("connectable", r.isConnectable), ("normalForm", specificationToJson r.share.normalize),
       ("refusal", match r.check with | some e => Json.str (refusalName e) | none => Json.null),
       ("user", match r.user with | some q => specificationToJson q | none => Json.null),
       ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray

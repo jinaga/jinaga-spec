@@ -12,11 +12,11 @@
 // outside it with a negative condition, the set in its first order, then that
 // match, then the rest (`cutOrders`): sets, not orders. A plain positive
 // existential condition is written in one place (`Condition.isPlain`). The
-// writings are enumerated from the
-// specification's normal form, which sorts the matches of every level and the
-// conditions of every match by their key, so two writings of a specification
-// have the same writings. Fact, field, hash and time projections are dropped:
-// a feed has no projection.
+// writings are enumerated from the specification's normal form (a port of
+// NormalForm.lean), which drops the fact, field, hash and time projections (a
+// feed has none), names the unknowns canonically, and sorts the matches of
+// every level and the conditions of every match by their key, so two
+// writings of a specification, renamed or reordered, have the same writings.
 
 import { negativesOf } from "./feed-builder.ts";
 import { descendants, freeIn, isWellFormed } from "./well-formed.ts";
@@ -97,13 +97,13 @@ export const eraseProjection = (p: Projection): Projection =>
         { type: "composite", components: p.components.flatMap(c => c.type !== "specification" ? [] :
             [{ ...c, projection: eraseProjection(c.projection) } as Component]) };
 
-/* ---------------- The normal form ---------------- */
+/* ---------------- The normal form (NormalForm.lean) ---------------- */
 
-// The key of a match or condition (`matchKey`, `conditionKey`): it written
-// out as numbers, which two different matches never share. Each list is `1`
-// before each item and `0` at its end; a name is the list of its characters'
-// code points (not UTF-16 code units: `Array.from` walks code points, as
-// Lean's `String.toList` does).
+// The key of a specification, match, condition, projection or component
+// (`specKey`, `matchKey`, ...): it written out as numbers, which two
+// different ones never share. Each list is `1` before each item and `0` at
+// its end; a name is the list of its characters' code points (not UTF-16 code
+// units: `Array.from` walks code points, as Lean's `String.toList` does).
 const listKey = <T>(key: (x: T) => number[], xs: T[]): number[] => [...xs.flatMap(x => [1, ...key(x)]), 0];
 const nameKey = (n: string): number[] => listKey(c => [c.codePointAt(0)!], Array.from(n));
 const labelKey = (l: Label): number[] => [...nameKey(l.name), ...nameKey(l.type)];
@@ -112,6 +112,21 @@ const conditionKey = (c: Condition): number[] => c.type === "path"
     ? [0, ...listKey(roleKey, c.rolesLeft), ...nameKey(c.labelRight), ...listKey(roleKey, c.rolesRight)]
     : [1, c.exists ? 1 : 0, ...listKey(matchKey, c.matches)];
 const matchKey = (m: Match): number[] => [...labelKey(m.unknown), ...listKey(conditionKey, m.conditions)];
+type Named = { name?: string; field?: string };
+const projectionKey = (p: Projection): number[] => p.type === "composite"
+    ? [1, ...listKey(componentKey, p.components)] : [0, ...nameKey(p.label)];
+const componentKey = (c: Component): number[] => {
+    const name = nameKey((c as Named).name ?? "");
+    switch (c.type) {
+        case "specification": return [3, ...name, ...listKey(matchKey, c.matches), ...projectionKey(c.projection)];
+        case "field": return [1, ...name, ...nameKey(c.label), ...nameKey((c as Named).field ?? "")];
+        case "hash": return [2, ...name, ...nameKey(c.label)];
+        // A time component is jinaga.js's, not Lean's; the normal form drops it, with the facts.
+        default: return [c.type === "fact" ? 0 : 4, ...name, ...nameKey(c.label)];
+    }
+};
+const specKey = (s: Specification): number[] =>
+    [...listKey(labelKey, s.given.map(g => g.label)), ...listKey(matchKey, s.matches), ...projectionKey(s.projection)];
 
 /** Keys compared item by item, a key before every longer one it starts (Lean's `List` order on `Nat`). */
 const compareKeys = (a: number[], b: number[]): number => {
@@ -131,9 +146,83 @@ const normalizeProjection = (p: Projection): Projection =>
     p.type !== "composite" ? p : { type: "composite", components: p.components.map(c => c.type !== "specification" ? c :
         { ...c, matches: sortMatches(normalizeEach(c.matches)), projection: normalizeProjection(c.projection) } as Component) };
 
-/** The specification with every level's matches and every match's conditions sorted by their key (`Specification.normalize`). */
-export const normalize = (s: Specification): Specification =>
+/** The specification with every level's matches and every match's conditions sorted by their key (`Specification.sorted`). */
+const sorted = (s: Specification): Specification =>
     ({ ...s, matches: sortMatches(normalizeEach(s.matches)), projection: normalizeProjection(s.projection) });
+
+/** Every label the matches declare or name, at every depth (`labelsInMatches`). */
+const labelsInMatches = (ms: Match[]): string[] => ms.flatMap(m => [m.unknown.name, ...labelsInConditions(m.conditions)]);
+const labelsInConditions = (cs: Condition[]): string[] =>
+    cs.flatMap(c => c.type === "path" ? [c.labelRight] : labelsInMatches(c.matches));
+const labelsInProjection = (p: Projection): string[] => p.type !== "composite" ? [p.label] :
+    p.components.flatMap(c => c.type !== "specification" ? [c.label] :
+        [...labelsInMatches(c.matches), ...labelsInProjection(c.projection)]);
+
+/** Each label `x` of the matches named `f(x)`, at every depth (`relabelMatches`). */
+const relabelMatches = (f: (x: string) => string, ms: Match[]): Match[] =>
+    ms.map(m => ({ unknown: { ...m.unknown, name: f(m.unknown.name) }, conditions: relabelConditions(f, m.conditions) }));
+const relabelConditions = (f: (x: string) => string, cs: Condition[]): Condition[] =>
+    cs.map(c => c.type === "path" ? { ...c, labelRight: f(c.labelRight) } : { ...c, matches: relabelMatches(f, c.matches) });
+const relabelProjection = (f: (x: string) => string, p: Projection): Projection => p.type !== "composite"
+    ? { ...p, label: f(p.label) }
+    : { type: "composite", components: p.components.map(c => c.type !== "specification" ? { ...c, label: f(c.label) } :
+        { ...c, matches: relabelMatches(f, c.matches), projection: relabelProjection(f, c.projection) } as Component) };
+
+/** `u`, with as many `_` after it as it takes for no given's name to begin with it (`unknownPrefix`). */
+const unknownPrefix = (given: Label[]): string => {
+    const longest = Math.max(0, ...given.map(l => Array.from(l.name).length));
+    const start = (k: number) => "u" + "_".repeat(k);
+    for (let k = 0; k < longest; k++) if (!given.some(l => l.name.startsWith(start(k)))) return start(k);
+    return start(longest);
+};
+
+/** The labels of the specification that are not givens, once each (`Specification.unknowns`). */
+const unknowns = (s: Specification): string[] =>
+    [...new Set([...labelsInMatches(s.matches), ...labelsInProjection(s.projection)]
+        .filter(x => !s.given.some(g => g.label.name === x)))];
+
+/**
+ * The specification with the unknowns `named` numbered in order, `u0`, `u1`,
+ * ..., the others all `u`, then sorted (`canonicalName`, `Specification.named`).
+ */
+const named = (s: Specification, numbered: string[]): Specification => {
+    const base = unknownPrefix(s.given.map(g => g.label)), us = unknowns(s);
+    const f = (x: string) => numbered.indexOf(x) >= 0 ? base + numbered.indexOf(x) : us.includes(x) ? base : x;
+    return sorted({ ...s, matches: relabelMatches(f, s.matches), projection: relabelProjection(f, s.projection) });
+};
+
+/**
+ * The orders of `r` after `p` the search finds: each time, each item of those
+ * left whose `score` after those before it is least (`orderings`).
+ */
+function orderings(score: (p: string[], u: string) => number[], p: string[], r: string[]): string[][] {
+    if (r.length === 0) return [p];
+    const scored = r.map(u => [u, score(p, u)] as [string, number[]]);
+    return scored.filter(([, k]) => scored.every(([, k2]) => compareKeys(k, k2) <= 0))
+        .flatMap(([u]) => orderings(score, [...p, u], r.filter(x => x !== u)));
+}
+
+/**
+ * The specification under the numbering of its unknowns, of those the search
+ * finds, whose sorted specification has the least key; the first of them, if
+ * several (`Specification.leastNamed`, `minByKey`).
+ */
+const leastNamed = (s: Specification): Specification => {
+    const us = unknowns(s);
+    const ns = orderings((p, u) => specKey(named(s, [...p, u])), [], us).map(o => named(s, o));
+    return ns.length === 0 ? sorted(s) :
+        ns.slice(1).reduce((x, y) => compareKeys(specKey(x), specKey(y)) <= 0 ? x : y, ns[0]);
+};
+
+/**
+ * The normal form: the specification with its fact, field, hash and time
+ * projections dropped, its unknowns named canonically, and the matches of
+ * every level and the conditions of every match sorted
+ * (`Specification.normalize`). The same for every writing of it: its
+ * unknowns renamed legally, its matches and conditions in any order.
+ */
+export const normalize = (s: Specification): Specification =>
+    leastNamed({ ...s, projection: eraseProjection(s.projection) });
 
 /* ---------------- Writings ---------------- */
 
@@ -186,7 +275,7 @@ function componentWritings(cs: Component[]): Component[][] {
  * (`Specification.writings`).
  */
 export function writings(s: Specification): Specification[] {
-    const n = normalize({ ...s, projection: eraseProjection(s.projection) });
+    const n = normalize(s);
     return levelWritings(n.matches).flatMap(ms => projectionWritings(n.projection).map(p => ({ ...n, matches: ms, projection: p })))
         .filter(w => isWellFormed(w));
 }
@@ -222,10 +311,6 @@ export const writingBound = (s: Specification): number => levelBound(s.matches) 
 /** The most writings a loader enumerates for a rule (`writingLimit`). */
 export const writingLimit = 1000;
 
-/** The specification as a key: two are equal only if their keys are (`Specification.beq`). */
-const specificationKey = (s: Specification): string =>
-    JSON.stringify([s.given.map(g => labelKey(g.label)), listKey(matchKey, s.matches), s.projection]);
-
 /**
  * The specifications but those whose normal form is that of one before them
  * (`firstOfNormalForms`).
@@ -233,7 +318,7 @@ const specificationKey = (s: Specification): string =>
 export function firstOfNormalForms(fs: Specification[]): Specification[] {
     const seen = new Set<string>();
     return fs.filter(f => {
-        const key = specificationKey(normalize(f));
+        const key = specKey(normalize(f)).join(",");
         if (seen.has(key)) return false;
         seen.add(key);
         return true;

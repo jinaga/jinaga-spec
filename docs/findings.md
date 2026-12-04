@@ -2952,12 +2952,13 @@ each normal form:
   (`Condition.isPlain`), which is written in one place: its matches join
   the level, and where it is written changes no feed.
 * The writings are enumerated from the specification's normal form
-  (`Specification.normalize`), which sorts the matches of every level and
-  the conditions of every match by a key (`matchKey`, `conditionKey`): the
-  item written out as numbers, each list as `1` before each item and `0`
-  after the last, a name as its characters' code points. Two specifications
-  with the same normal form have the same writings, so the same rule feeds,
-  by construction (`Specification.writings_normalize`, `Rule.feeds_normalize`).
+  (`Specification.normalize`, `NormalForm.lean`), which names the unknowns
+  canonically and sorts the matches of every level and the conditions of
+  every match by a key (`matchKey`, `conditionKey`): the item written out as
+  numbers, each list as `1` before each item and `0` after the last, a name
+  as its characters' code points. Two specifications with the same normal
+  form have the same writings, so the same rule feeds, by construction
+  (`Specification.writings_normalize`, `Rule.feeds_normalize`).
 * `Rule.connectedWritings` keeps the writings whose descendants give every
   match a path condition (`isRootedMatches`, which jinaga.js asks before it
   builds feeds) and whose feeds are all joined (`isJoined`):
@@ -2993,13 +2994,66 @@ version sorted by `describeMatch` text, which is not injective:
 both print `->a: T->b: U = g`, and `(g: U) { x: X [c1, c2] }` and `[c2, c1]`,
 both well formed, had different normal forms; now they have one.
 
+**The normal form is canonical under legal renaming, proved.** Sorting
+reads the unknowns' names, so the normal form names them first
+(`Specification.leastNamed`): `u0`, `u1`, ... in the order they are numbered
+(`canonicalName`; `u` gains `_` until no given's name begins with it, and the
+givens keep their names, their identity being their position), choosing the
+numbering whose sorted specification has the least key (`specKey`, prefix
+free, `specKey_inj`). The numberings are found one unknown at a time, as in
+individualization and refinement for canonical graph labelling: with the
+unknowns not yet numbered all named `u` alike, the next unknown is each one
+whose number gives the least key (`orderings`); where several tie, each is
+followed and the least result taken (`minByKey`). The construction is
+simpler than the suggested colour refinement and has the theorem asked of
+it: a choice reads only the givens' names, the types, roles and structure,
+and the numbers given so far, never an unknown's own name.
+
+* `mem_orderings` characterises the orderings by a relation `Chosen` (each
+  step a least-scored candidate), `Chosen.map` and `Chosen.unmap` carry it
+  across a map injective on the unknowns under which the score is
+  equivariant, and `leastNamed_eq_of` concludes that two specifications whose
+  namings correspond have one least named form (`minByKey_congr`, the keys
+  injective).
+* `Specification.leastNamed_reorders`: the identity map, since a reordering
+  sorts alike (`Specification.sorted_reorders`).
+* `Specification.leastNamed_relabel`, `Specification.normalize_relabel`: the
+  renaming itself, for a *legal renaming* (`Specification.LegalRenaming`): a
+  function of names that fixes the givens' names and is one to one on the
+  labels the specification declares, at every depth, and its givens' names.
+* `Specification.normalize_rewrites`: two writings related by
+  `Specification.Rewrites` (a legal renaming, then a reordering) have the
+  same normal form, with no other hypothesis, not even `WellFormed`. So
+  `Rule.feeds_rewrites`, and every `_normalize` and `_rewrite` theorem below
+  applies to rules rewritten so.
+
+*The renaming is a function of names.* Two sibling existential conditions,
+or two child specifications, may each declare a label of one name
+(`isWellFormed` allows it), and a renaming that gives the two different names
+is not a function of names, so not covered: the normal form keeps them sharing
+a name, and the rule with them apart may have another normal form, so other
+rule feeds (each still equivalent to one of the other's, which `check-feeds`
+does not check across the two). Covering it would rename per occurrence
+(per scope), as `withDistinctLabels` does.
+
+*Ties.* `tiedUnknowns` (`CheckFeeds.lean`) is a tree, `a, b` under the given,
+`c, d` under `a` and `e` under `b`: the leaves `c`, `d`, `e` tie for the
+first number, but `e` is not like the other two, so a numbering that follows
+only the first tied unknown has two normal forms for the tree written `a`
+first and `b` first. Random specifications never tie so (below). Each tie
+multiplies the work by the number of tied unknowns; rules are normalized once
+per policy.
+
 **Invariance, proved.** `Proofs/Writings.lean`, for rules whose share
 specifications have the same normal form (and the same user query where it
-is read); with `normalize_reorders`, for every reordering:
+is read); with `normalize_rewrites` (`Proofs/NormalForm.lean`), for every
+legal renaming and reordering:
 
 | theorem | statement |
 |---|---|
 | `Specification.normalize_reorders` | a reordering has the same normal form |
+| `Specification.normalize_relabel`, `Specification.normalize_rewrites` | so does a legal renaming, and a legal renaming then a reordering |
+| `Rule.feeds_rewrites` | a rule written again so has the same rule feeds |
 | `Rule.writingFeeds_normalize`, `Rule.feeds_normalize` | the same feeds of the writings, and the same rule feeds |
 | `Rule.assignments_normalize`, `Rule.covers_normalize` | the same assignments for a feed, so the same covers |
 | `Rule.shares_normalize` | the same shape test |
@@ -3038,10 +3092,10 @@ invariant under permuting matches, which is not proved.
   include `d, a, Ban`, the second's `a, Ban`. Indistinguishability quotients
   by the direction of a path condition, and writings do not, so the normal
   form is the relation the theorems use.
-* *One canonical connected order.* No choice of one order is the same for
-  every writing of a rule and every renaming of its labels without numbering
-  them canonically; and any one order loses the feeds of the others, so a
-  rule written in another connected order would lose its own feeds.
+* *One canonical connected order.* The first connected writing of the
+  normal form is one, the same for every writing of a rule, but any one order
+  loses the feeds of the others, so a rule written in another connected order
+  would lose its own feeds.
   `check-feeds` counts the specifications on which the first connected
   writing of the normal form loses one of the rule's own feeds. The union is
   the least set that keeps every connected writing's own feeds and is the
@@ -3078,10 +3132,11 @@ and `writingLimit`, `Writings.lean`; enforced by `Rule.check` as
 
 **Not proved.**
 
-* *Renaming.* The keys hold the labels' names, so two writings that differ by
-  a renaming of their unknowns may have different normal forms, and no
-  theorem says their feeds correspond. `check-content` does not rename rules.
-* *That the cut orders lose no feed.* `check-feeds` compares, for every
+* *A renaming that is not a function of names*: one that gives two sibling
+  scopes' labels of one name different names (above).
+* *That the cut orders lose no feed.* Not attempted in the renaming round: it
+  needs feeds of two writings in different orders related through the cuts,
+  a proof about `buildFeeds` this change does not otherwise need. `check-feeds` compares, for every
   specification with at most five matches, every feed of every connected
   writing in every order (`everyWriting`) with the rule feeds, and finds each
   equivalent to one; in the port, the deduplicated counts of the benchmark
@@ -3095,30 +3150,15 @@ and `writingLimit`, `Writings.lean`; enforced by `Rule.check` as
   `check-feeds` checks it; `feed_own` is stated for the rule feeds
   themselves. An unrooted rule loses its feeds (above).
 
-**Canonical labeling, a follow-up.** Renaming invariance, and a canonical
-form that does not depend on labels' names at all, is canonical labeling of
-a vertex-coloured graph: vertices the givens (individualized by position)
-and the unknowns (coloured by type), edges the path conditions (directed,
-labelled by their role chains), each existential level a coloured subtree
-canonized bottom up. The suggested definition, the least key over the
-numberings of the unknowns that respect a colour refinement commuting with
-renaming, with colour refinement (Weisfeiler–Leman) and
-individualization–refinement to break ties (McKay 1981; Berkholz, Bonsma and
-Grohe 2017; McKay and Piperno), would close the renaming gap. It is not
-done here. Within one rule every writing has the same names, so it would
-change neither the deduplication nor the cut orders, which the structural
-key already makes canonical under reordering with a short proof. And to give
-two renamed writings of a rule the same feeds it would have to name every
-rule feed's unknowns canonically, fresh against the givens' names, and prove
-the content read's correspondences unchanged by that. The same canonical
-labeling could replace `Canonical.lean`'s bijection-trying `Form.equiv`
-(jinaga-spec#88).
+**Canonical labeling and `Form.equiv`.** The same canonical naming could
+replace `Canonical.lean`'s bijection-trying `Form.equiv` (jinaga-spec#88),
+which compares forms whose labels are merged by equalities; not done here.
 
 **Mutants.** Three fact read mutants (`ContentMutants.lean`, and the same in
 `run-fact-read-vectors.ts`), each caught by `readFacts_bound` on the new
-fact read vector `feeds-of-another-order` (a rule written comments first,
+fact read vector `feeds-of-another-order` (a rule written tags first,
 `commentsAndTags`, whose two connected orders have different feeds; Alice
-reads it tags first): "build a rule's feeds in the order it is written" (the
+reads it comments first): "build a rule's feeds in the order it is written" (the
 definition before this change), "in the order it is written if that connects
 them, else in the first connected order" (a connected order chosen
 non-canonically), and "in one connected order, the first of its normal
@@ -3135,12 +3175,25 @@ written author first (`rewritten`), and Relevant(u, G) for her (`relevant`),
 which the generator checks is the same under both writings and the port
 checks under both. `fact-read/feeds-of-another-order` and
 `content/rule-without-connected-order` are new. Every other content and fact
-read vector changes only by the rules' new `connectable` field. The cut
-orders, the keys and the deduplication changed no vector.
+read vector changes only by the rules' new `connectable` field, and each
+rule's `normalForm` (the normal form of its share specification, which the
+port's `normalize` must equal). The cut orders and the deduplication changed
+no vector. Canonical naming changed which connected order of
+`commentsAndTags` is the first of the normal form (now tags first), so
+`fact-read/feeds-of-another-order` is written the other way: the rule tags
+first, Alice reading comments first.
+
+**Normal form mutants.** `check-feeds` writes each rule again, renamed and
+reordered, and asks of three normal-form mutants that some rule tell them
+from the normal form: "sort, keeping the names" (the normal form before
+canonical naming), "number the unknowns in the sorted order" (a numbering
+that depends on the names), and "take the first unknown whose number gives
+the least key, not each" (no branching on ties). Seed 1: caught on 288, 86
+and 1 of 289 rules, the last only by `tiedUnknowns`.
 
 **Randomized checks.** `check-content` writes every rule of each history's
-policy again in another order at every level, child specifications included
-(`reorderSpecification`), checks that the normal form is unchanged, and
+policy again, its unknowns renamed one to one and then in another order at
+every level, child specifications included (`rewriteSpecification`), checks that the normal form is unchanged, and
 that every fact read is distributed and shared alike, and Relevant(u, G) is
 the same, under both policies; `admits_local` is checked on the policy's
 connectable rules (`Rule.isConnectable`). Seed 1, 1000 histories: 11,253 rules written again, 7,729 of them with other feeds in the order written, and 80,752 fact reads compared, with no difference. `check-feeds` writes each specification with at most five
@@ -3150,7 +3203,7 @@ what they deliver on three graphs, that every feed of every connected
 writing in every order is equivalent to a rule feed, and that a rule rooted
 and joined as written keeps a feed equivalent to each of its own; and that
 the first connected writing of `commentsAndTags` written tags first loses one
-of its own feeds, the rejected single order. Seed 1: 288 specifications as rules, 19 with no connected writing, 305 connected writings where every order has 461, 436 rule feeds, nothing wrong; one connected order loses a rule's own feed on 5.
+of its own feeds, the rejected single order. Seed 1: 288 specifications as rules, 19 with no connected writing, 305 connected writings where every order has 461, 436 rule feeds, nothing wrong; the first connected order of the normal form loses a rule's own feed on 12.
 
 **jinaga.js.** jinaga.js builds a rule's feeds in written order and refuses
 the rule if they are not joined (jinaga/jinaga.js#480), so the

@@ -29,6 +29,10 @@ import { assignment, bijections, correspondences, equivalent, isInput, usedGiven
 import type { Pairs } from "./canonical.ts";
 import { descendants, projectedLabels } from "./well-formed.ts";
 import type { Match, Projection, Specification } from "./well-formed.ts";
+import { normalize } from "./writings.ts";
+
+/** A value as JSON writes it: no undefined fields. */
+const asJson = (value: unknown) => JSON.parse(JSON.stringify(value));
 
 const here = dirname(fileURLToPath(import.meta.url));
 const vectorsDir = join(resolve(process.env.VECTORS ?? join(here, "../../vectors")), "fact-read");
@@ -57,6 +61,7 @@ function failures(Reader: any): string[] {
         v.rules.forEach((r: any, i: number) => {
             if (isConnectable(r) !== r.connectable) out.push(`${v.name} rule ${i}: isConnectable is ${!r.connectable}`);
             if (checkRule(r) !== r.refusal) out.push(`${v.name} rule ${i}: checkRule is ${checkRule(r)}, expected ${r.refusal}`);
+            if (!isDeepStrictEqual(asJson(normalize(r.share)), r.normalForm)) out.push(`${v.name} rule ${i}: another normal form`);
         });
         const first = v.rules.findIndex((r: any) => r.refusal !== null);
         if ((checkPolicy(v.rules)?.rule ?? -1) !== first) out.push(`${v.name}: checkPolicy names rule ${checkPolicy(v.rules)?.rule}, expected ${first}`);

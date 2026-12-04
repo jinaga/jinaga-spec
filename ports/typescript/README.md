@@ -117,9 +117,13 @@ rule's feeds are those of every writing of it"): a level of `n` matches,
 `c` of them with a negative condition, contributes `1 + c · 2ⁿ⁻¹` orders; a
 match with `e` existential conditions that are not plain positive ones,
 `min(e!, 1 + e · 2ᵉ⁻¹)`; and the bounds of nested levels and child
-specifications multiply. The normal form sorts by a structural key whose
+specifications multiply. The normal form (`normalize` in `writings.ts`, the
+port of `NormalForm.lean`) names the unknowns canonically, trying each
+unknown that ties for the next number, and sorts by a structural key whose
 names are compared by code point (`Array.from`), not by UTF-16 code unit,
-as Lean's `String.toList` does.
+as Lean's `String.toList` does. Each rule's `normalForm` in the content and
+fact read vectors must equal the port's `normalize` of its share
+specification.
 
 Each history runs a second time against `content-cache.ts`, the port of
 `JinagaSpec/ContentCache.lean` (or the `CachedContentStore` that `CACHE_PORT`

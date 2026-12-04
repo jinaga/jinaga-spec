@@ -255,9 +255,9 @@ in, one of each normal form (`firstOfNormalForms`): the others differ from it
 only in the order of their matches and conditions. A rule written document
 first, whose feed that stops at a ban is a product of documents and authors,
 has the feeds of the same rule written author first (`rule-feed-not-joined`).
-Every connected order counts, not one chosen among them: no choice of one
-order is the same for every writing of a rule without numbering its labels
-canonically, and a rule rooted and joined as written
+Every connected order counts, not one chosen among them: one order, even
+the first of the normal form, loses a feed another order has
+(`feeds-of-another-order`), and a rule rooted and joined as written
 (`Specification.isFeedable`) keeps a feed equivalent to each of its own,
 which `check-feeds` checks and no theorem proves. A rule with no connected
 writing has no feeds. They are the same for the life of a policy: an

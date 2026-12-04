@@ -27,7 +27,10 @@
 // whether some writing of it connects every feed and reads as it does, which
 // `admits_local` (T6) asks of every rule; and its `refusal` the port's
 // `checkRule` (`Rule.check`), the loader's check, null for a rule it accepts,
-// and `checkPolicy` must name the first rule refused (jinaga-spec#101).
+// and `checkPolicy` must name the first rule refused (jinaga-spec#101);
+// and `normalForm` the port's
+// `normalize` of its share specification (`Specification.normalize`), unknowns
+// named canonically.
 import { deepStrictEqual } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -35,6 +38,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Fact, FactId, Policy, Proof } from "./content-store.ts";
 import { checkPolicy, checkRule, isClosed, isConnectable, isFresh, isIdsUnique } from "./content-store.ts";
 import { FactReader } from "./fact-read.ts";
+import { normalize } from "./writings.ts";
+
+/** A value as JSON writes it: no undefined fields. */
+const asJson = (value: unknown) => JSON.parse(JSON.stringify(value));
 
 const here = dirname(fileURLToPath(import.meta.url));
 const vectorsDir = join(resolve(process.env.VECTORS ?? join(here, "../../vectors")), "content");
@@ -69,6 +76,7 @@ function run(Store: any, label: string): number {
         v.policy.rules.forEach((r: any, i: number) => {
             if (isConnectable(r) !== r.connectable) problems.push(`rule ${i}: isConnectable is ${!r.connectable}`);
             if (checkRule(r) !== r.refusal) problems.push(`rule ${i}: checkRule is ${checkRule(r)}, expected ${r.refusal}`);
+            try { deepStrictEqual(asJson(normalize(r.share)), r.normalForm); } catch { problems.push(`rule ${i}: another normal form`); }
         });
         const first = v.policy.rules.findIndex((r: any) => r.refusal !== null);
         if ((checkPolicy(v.policy.rules)?.rule ?? -1) !== first)
