@@ -29,8 +29,11 @@
 //                 answer a subscription (`verifyDistributionOrIntersect`, then
 //                 `feedPreVerified` on each branch's feeds): for each read the
 //                 vector refuses, jinaga.js's intersectForSubscribe, then every
-//                 feed of every branch read with the user as `distributionUser`;
-//                 reports each refused read whose intersected feeds hold a fact
+//                 feed of every branch read from the MemoryStore with the user
+//                 as `distributionUser`; reports each refused read whose
+//                 intersected feeds hold a fact that is not a given, the
+//                 reader, or in a tuple the vector's `feeds` serve the reader.
+//                 jinaga-server's router is not run
 //
 // Exits 1 if any specification reports a problem: for `wellformed` on a
 // directory of ill-formed vectors, that is the expected result.
@@ -109,6 +112,25 @@ function envelope(f: any, types: Map<number, string>) {
   return { fact: { type: f.type, hash: String(f.id), predecessors, fields: {} }, signatures: [] };
 }
 
+// A fact read vector's saves replayed into a jinaga.js MemoryStore under its
+// rules, and `onRead` called at each read with the step's index.
+async function replay(rules: any[] | undefined, steps: any[] | undefined,
+    onRead: (step: any, i: number, store: any, engine: any, types: Map<number, string>) => Promise<void>) {
+  const store = new js.MemoryStore();
+  const distribution = (rules ?? []).reduce((d: any, r: any) => js.DistributionRules.combine(d, r.share, r.user),
+    js.DistributionRules.empty);
+  const engine = new js.DistributionEngine(distribution, store);
+  const types = new Map<number, string>();
+  for (const [i, step] of (steps ?? []).entries()) {
+    if (step.save) {
+      for (const f of step.save) types.set(f.id, f.type);
+      await store.save(step.save.map((f: any) => envelope(f, types)));
+    }
+    else await onRead(step, i, store, engine, types);
+  }
+}
+const userOf = (step: any) => step.read.user === null ? null : ref("Jinaga.User", step.read.user);
+
 const items = load(resolve(target));
 for (const { name, spec, text, feeds, rules, steps } of items) {
   try {
@@ -164,52 +186,27 @@ for (const { name, spec, text, feeds, rules, steps } of items) {
         break;
       }
       case "read": {
-        const store = new js.MemoryStore();
-        const distribution = (rules ?? []).reduce((d: any, r: any) => js.DistributionRules.combine(d, r.share, r.user),
-          js.DistributionRules.empty);
-        const engine = new js.DistributionEngine(distribution, store);
-        const types = new Map<number, string>();
-        let i = 0;
-        for (const step of steps ?? []) {
-          i++;
-          if (step.save) {
-            for (const f of step.save) types.set(f.id, f.type);
-            await store.save(step.save.map((f: any) => envelope(f, types)));
-            continue;
-          }
+        await replay(rules, steps, async (step, i, store, engine) => {
           const namedStart: any = {};
           spec.given.forEach((g: any, j: number) => { namedStart[g.label.name] = ref(g.label.type, step.read.givens[j]); });
-          const user = step.read.user === null ? null : ref("Jinaga.User", step.read.user);
-          const decided = await engine.canDistributeToAll(js.buildFeeds(spec), namedStart, user);
+          const decided = await engine.canDistributeToAll(js.buildFeeds(spec), namedStart, userOf(step));
           const status = decided.type === "success" ? 200 : 403;
           const facts = status === 200
             ? JSON.stringify(await store.read(spec.given.map((g: any) => namedStart[g.label.name]), spec), (k, x) =>
                 k === "hash" ? Number(x) : x)
             : "";
           if (status !== step.expected.status)
-            report(name, `step ${i - 1}: jinaga-server answers ${status} ${facts}, the spec ${step.expected.status}`);
-        }
+            report(name, `step ${i}: jinaga-server answers ${status} ${facts}, the spec ${step.expected.status}`);
+        });
         break;
       }
       case "intersect": {
-        const store = new js.MemoryStore();
-        const distribution = (rules ?? []).reduce((d: any, r: any) => js.DistributionRules.combine(d, r.share, r.user),
-          js.DistributionRules.empty);
-        const engine = new js.DistributionEngine(distribution, store);
-        const types = new Map<number, string>();
-        let i = 0;
-        for (const step of steps ?? []) {
-          i++;
-          if (step.save) {
-            for (const f of step.save) types.set(f.id, f.type);
-            await store.save(step.save.map((f: any) => envelope(f, types)));
-            continue;
-          }
-          if (step.expected.status === 200) continue;
+        await replay(rules, steps, async (step, i, store, engine, types) => {
+          if (step.expected.status === 200) return;
           const start = spec.given.map((g: any, j: number) => ref(g.label.type, step.read.givens[j]));
-          const user = step.read.user === null ? null : ref("Jinaga.User", step.read.user);
+          const user = userOf(step);
           const { branches, intersected } = await engine.intersectForSubscribe(start, spec, user);
-          if (!intersected) continue;
+          if (!intersected) return;
           const served = new Set<string>();
           for (const b of branches) for (const feed of js.buildFeeds(b.specification)) {
             if (process.env.SHOW) console.log(describe(feed));
@@ -220,9 +217,12 @@ for (const { name, spec, text, feeds, rules, steps } of items) {
           }
           for (const s of start) served.delete(`${s.type} ${s.hash}`);
           if (user) served.delete(`${user.type} ${user.hash}`);
+          // What the spec's own feed endpoint serves the reader for this read (the vector's `feeds`).
+          for (const f of step.feeds ?? []) for (const t of f.expected.tuples ?? []) for (const id of t)
+            served.delete(`${types.get(id)} ${id}`);
           if (served.size > 0)
-            report(name, `step ${i - 1}: the spec refuses, and jinaga-server's intersected feeds serve ${[...served].sort().join(", ")}`);
-        }
+            report(name, `step ${i}: the spec refuses the read, and jinaga.js's intersected feeds hold ${[...served].sort().join(", ")}, which the spec's feeds do not serve the reader`);
+        });
         break;
       }
       default:

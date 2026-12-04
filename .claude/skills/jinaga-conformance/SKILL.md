@@ -52,10 +52,12 @@ refuses runs `DistributionEngine.intersectForSubscribe`, then reads every feed
 of every branch with the givens that feed uses, the reader as
 `distributionUser`: what jinaga-server serves the feed's owner through
 `feedPreVerified`, with no distribution check. It reports a refused read whose
-intersected feeds hold any fact besides the givens and the reader
-(jinaga-spec#93: `comments-beside-a-shared-feed` and
+intersected feeds hold any fact besides the givens, the reader, and the
+tuples the spec's own feed endpoint serves the reader for that read (the
+vector's `feeds`) (jinaga-spec#93: `comments-beside-a-shared-feed` and
 `removals-beside-a-shared-feed`, and no other vector). It runs jinaga.js's
-engine, not jinaga-server's router; say so when you report it.
+engine on a `MemoryStore`, not jinaga-server's router or its SQL; say so when
+you report it.
 
 The `canonical` check compares, for each feed of a vector's specification and
 each feed of its rules' share specifications, whether jinaga.js's skeletons
