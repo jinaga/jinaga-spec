@@ -65,10 +65,8 @@ last checked; check the issue before acting on one.
   says exactly what the read decides: Returned, with the assignment held to
   those a correspondence of the proof fixes (`Rule.Assigns`), and three
   conditions Returned does not ask: the rule's user query bound, the givens
-  held, and the rule's key specification well formed and connected. A rule
-  whose matches are connected only in another order than written returns
-  nothing (`rule-feed-not-joined`), as a disconnected feed is refused, not
-  reordered. "No feeds" is no longer a refusal of its own:
+  held, and the rule's descendant passing `Specification.isKeyRunnable`
+  (its key specification well formed). "No feeds" is no longer a refusal of its own:
   a rule `(d) { x [x = d] } => x` returns `x` to the users it names. The
   proof's projection plays no part (T5, `admits_erase`), so
   `key-through-a-field` is admitted as an instance of it, and the
@@ -81,6 +79,28 @@ last checked; check the issue before acting on one.
   sharing documents with a comment, the comments (`comment-as-a-match`).
   jinaga-server#280 and #311 state the content rule for production and need
   restating against Returned.
+- **A rule is read as its canonical form** (jinaga-spec#94, decided
+  2026-12-04). A specification's meaning, the solutions of its matches, does
+  not change when its matches are permuted consistently with scope
+  (conjunction is commutative and associative), its conditions permuted, or
+  its unknowns renamed within legal names; the canonical form quotients by
+  exactly these, and #88 decides distribution by canonical form. So the
+  content read asks of a rule's descendant only what is invariant under them:
+  `Specification.isKeyRunnable`, its key specification well formed, not
+  connected in written order (`isConnectedDeep`). `returns_indistinguishable`
+  proves a rule returns what any indistinguishable writing of it returns, and
+  `rule-feed-not-joined`, written document first, now returns the comment.
+  #55's "refuse, not reorder" stands for the feeds a client subscribes to,
+  which are the wire protocol, and for the proof a client sends (RR-1): its
+  written order is part of the request. The content read never serves a
+  rule's specification as feeds, so the order-dependent check guarded nothing
+  it uses. A reserved label (`__f`) is still refused: no specification may
+  declare one, so that refusal is syntactic. Validating a policy's rules
+  (jinaga-spec#101) reuses `isKeyRunnable`. The fact read and the feed
+  endpoint still compare a proof's feeds with a rule's feeds in written order
+  (`Policy.distributes`), and `Policy.Tupled` is defined over them: neither
+  is invariant (`docs/findings.md`, "A rule is read as its canonical form";
+  jinaga-spec#104).
 - **Canonical forms replace skeletons** (jinaga-spec#88, decided 2026-12-04;
   replaces the skeleton departures of 2026-12-03). `Canonical.lean` merges
   facts a level's equalities join (union-find), but never two outer labels
@@ -167,6 +187,11 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
+- jinaga-spec#104 (2026-12-04): make a rule's feeds, `Policy.Tupled` and
+  `Policy.distributes` invariant under reordering its matches. They are
+  built from `R.share.feeds` in written order; the content read already is
+  invariant (`returns_indistinguishable`). The jinaga.js issue on rules
+  refused at registration in written order waits on it.
 - jinaga-spec#101 (from #92, 2026-12-04): validate policies.
   `Proofs/Noninterference.lean` proves T6 on the fact store as a claim
   about two stores, `H ++ B` and `H ++ B'`, on which the rules name `u`

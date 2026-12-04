@@ -127,13 +127,15 @@ theorem yields_stable {p : Proof} {g : Graph} {B : List Fact} {k : FactId}
     (hc r).resolve_right fun hm => Bool.eq_false_iff.1 (h d hd r hm) hr
   exact ⟨fun ⟨r, hr, hk'⟩ => ⟨r, (hk r hk').2 hr, hk'⟩, fun ⟨r, hr, hk'⟩ => ⟨r, (hk r hk').1 hr, hk'⟩⟩
 
-/-- A bound proof's check stands when `mayChange` does not flag it. -/
-theorem confirms_stable {q : Proof} {g : Graph} {B : List Fact} {k : FactId} (hf : Fresh g B)
-    (h : q.mayChange g B k = false) : (q.bound && q.confirms (g ++ B) k) = (q.bound && q.confirms g k) := by
-  cases hb : q.bound
+/-- A proof's check, behind a test `w` that passes only well-formed proofs
+(`Proof.bound`, or `Specification.isKeyRunnable`), stands when `mayChange`
+does not flag it. -/
+theorem confirms_stable {q : Proof} {g : Graph} {B : List Fact} {k : FactId} {w : Bool}
+    (hw : w = true → ∀ d ∈ q.spec.descendants, WellFormed d) (hf : Fresh g B)
+    (h : q.mayChange g B k = false) : (w && q.confirms (g ++ B) k) = (w && q.confirms g k) := by
+  cases w
   · rfl
-  · have hwf := (q.bound_iff.1 hb).2.1
-    simp only [Bool.true_and, confirms_eq_yields hwf, yields_stable hwf hf h]
+  · simp only [Bool.true_and, confirms_eq_yields (hw rfl), yields_stable (hw rfl) hf h]
 
 /-- Under the assignment `a`, the rule names `u` after the save as before, when
 no user query in `qs` is flagged and `qs` holds the rule's user query under `a`. -/
@@ -144,7 +146,9 @@ theorem Rule.names_stable {R : Rule} {g : Graph} {B : List Fact} {u : User} {a :
   congr 1
   cases hq' : R.userProof a with
   | none => rfl
-  | some q => exact confirms_stable hf (List.any_eq_false.1 h q (hq q hq') |> Bool.eq_false_iff.2)
+  | some q =>
+    exact confirms_stable (fun hb => (q.bound_iff.1 hb).2.1) hf
+      (List.any_eq_false.1 h q (hq q hq') |> Bool.eq_false_iff.2)
 
 /-- Whether some way a rule matches the proof names `u` stands, when no user
 query is flagged. -/
@@ -166,7 +170,10 @@ theorem admits_stable {P : Policy} {g : Graph} {B : List Fact} {e : Entry} (hf :
   cases hq : d.keyProof a with
   | none => rfl
   | some q =>
-    exact confirms_stable hf (Bool.eq_false_iff.2 (List.any_eq_false.1 h.1 q
+    have hs : q.spec = d.keySpec := by
+      simp only [Specification.keyProof, Option.map_eq_some_iff] at hq
+      obtain ⟨_, _, rfl⟩ := hq; rfl
+    exact confirms_stable (fun hw => hs ▸ (isWellFormedDeep_iff _).1 hw) hf (Bool.eq_false_iff.2 (List.any_eq_false.1 h.1 q
       (List.mem_flatMap.2 ⟨R, hR, List.mem_filterMap.2 ⟨_, hx, hq⟩⟩)))
 
 /-- Every cached decision is the one the store gives now. -/
