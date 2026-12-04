@@ -63,6 +63,8 @@ import JinagaSpec.ContentCache
 import JinagaSpec.Proofs.ContentCache
 import JinagaSpec.ContentHold
 import JinagaSpec.Proofs.ContentHold
+import JinagaSpec.Wake
+import JinagaSpec.Proofs.Wake
 import JinagaSpec.Cascade.CMap
 import JinagaSpec.Cascade.Json
 import JinagaSpec.Cascade.Tree
