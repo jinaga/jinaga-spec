@@ -179,11 +179,16 @@ last checked; check the issue before acting on one.
   code was fixed in `287ef39`.
 - jinaga-spec#13: exactness when a batch's reads see later batches.
 - jinaga-spec#20: purge and purge compliance.
-- jinaga-spec#95: `verify.sh` fails at `inverse-diff.ts` against current
-  jinaga.js (68 of 400 disagree: `shakeTree` refusing unused givens,
-  jinaga/jinaga.js#141, and the new parse-time connectivity check). The
-  step was never updated when `run-vectors.ts` stopped excusing unused
-  givens. CI runs no jinaga.js cross-check, so only a local run shows it.
+- jinaga.js's `invertSpecification` and connectivity check differ from the
+  spec in two known ways, which `inverse-diff.ts` counts instead of failing
+  (jinaga-spec#95, 2026-12-04): jinaga/jinaga.js#450 (`shakeTree` throws for
+  a given no match uses) and jinaga/jinaga.js#463
+  (`detectDisconnectedSpecification` reads jinaga.js's own feeds, so it
+  refuses and accepts different specifications from `isConnectedDeep`;
+  `docs/findings.md`, "jinaga.js refuses by its own feeds"). Remove each
+  excusal from `inverse-diff.ts` when its issue closes. CI still runs no
+  jinaga.js cross-check, so only a local run with `JINAGA_JS` set shows a
+  regression.
 - jinaga.js and jinaga-server port the #88 rules: jinaga/jinaga.js#479
   (canonical forms in `DistributionEngine`, and the conformance pin) and
   jinaga/jinaga-server#323 (content policy, `/read`, SQL, intersected

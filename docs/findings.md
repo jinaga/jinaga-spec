@@ -1542,6 +1542,77 @@ rule jinaga/jinaga.js#436 puts in the parser, accepts N and J!. This session
 had no jinaga.js or jinaga-server checkout, so neither was confirmed with the
 `jinaga-conformance` runners, and no issue is drafted.
 
+#### jinaga.js refuses by its own feeds (jinaga-spec#95, 2026-12-04)
+
+`inverse-diff.ts` compares `invertSpecification` here and in jinaga.js on 400
+random specifications. Against jinaga.js 6.18.0 (`0346f5b`) 68 disagreed;
+against `c741147` none did. Run again, the 68 are three things, and only the
+last is a divergence that was not already understood:
+
+- **50: an unused given.** The port inverts a specification with a given no
+  match uses (jinaga-spec#60). jinaga.js now accepts one where it is parsed
+  (jinaga/jinaga.js#442), but `invertSpecification` still turns every given
+  into a match, and `shakeTree` throws `The labels with types [...] are not
+  connected to the rest of the graph`: jinaga/jinaga.js#450, open. (The
+  harness used to excuse these by the older `Disconnected specification`
+  message, which is why the step passed at `c741147`.)
+- **17: refused before inversion.** jinaga.js's `invertSpecification` calls
+  `detectDisconnectedSpecification` first, its port of `isConnectedDeep`.
+  `Inverse.lean` checks only `isConnected`, because every endpoint refuses a
+  disconnected specification before inverting it (jinaga-spec#74). On a
+  specification `isConnectedDeep` refuses, the port's inversion goes on to
+  invert it (3) or to refuse it in `shakeTree` with another message (14).
+  Neither is a difference in the inverse: the harness now asks only that
+  jinaga.js refuse such a specification as disconnected, and compares
+  inverses where `isConnectedDeep` holds.
+- **1, and 1 that passed unnoticed: the two connectivity checks disagree.**
+  `detectDisconnectedSpecification` reads jinaga.js's own feeds (`feedsOf`),
+  which walk a match's conditions in the order written. `buildFeeds` joins a
+  match's positive conditions before it walks its negative ones (`flatten`).
+  So the feeds differ whenever a negative condition is written before a
+  positive one on the same match, and with them which specifications have a
+  feed that is a product. Two parser-valid specifications show both
+  directions (jinaga.js 6.18.0, `isConnectedDeep` from `well-formed.ts`):
+
+  ```
+  (c: Company, g: Group) {
+      d: Document [
+          d->company: Company = c
+          !E { b: Ban [ b->document: Document = d ]  a: Admin [ a->group: Group = g ] }
+          E { s: Share [ s->document: Document = d  s->group: Group = g ] }
+      ]
+  } => d
+  ```
+
+  jinaga.js refuses it where it is parsed: its excluding feed is `d, b, a`,
+  a product of the chains of `c` and `g`. `isConnectedDeep` accepts it: the
+  excluding feed is `d, s, b, a`, which `s` joins. With the two conditions
+  swapped both accept it.
+
+  ```
+  (c: Company, g: Group) {
+      d: Document [
+          d->company: Company = c
+          E { s: Share [ s->document: Document = d  !E { r: Revoke [ r->share: Share = s ] } ] }
+          E { t: Tag [ t->document: Document = d ]  a: Admin [ a->group: Group = g ] }
+      ]
+      x: Thing [ x->group: Group = g  x->document: Document = d ]
+  } => d
+  ```
+
+  jinaga.js accepts it and builds two feeds: its excluding feed is `d, s, r`.
+  `isConnectedDeep` refuses it: the excluding feed is `d, s, t, a, r`, and
+  nothing in it joins `a` to the rest until `x`.
+
+  This is jinaga/jinaga.js#463, open: replace `feedsOf` with a port of
+  `buildFeeds`, which `detectDisconnectedSpecification` calls directly. No
+  new issue is filed; the refusal is a consequence #463's text does not
+  state. Until it closes the harness counts a specification the two checks
+  disagree on and does not compare its inverses.
+
+jinaga/jinaga.js#141, which `docs/status.md` named for the 50, is closed: it
+was the given joined only inside an existential condition.
+
 ## Unused givens are allowed (jinaga-spec#60)
 
 Decided 2026-11-23: a given no match uses must not cause refusal anywhere.
