@@ -3,6 +3,7 @@ import JinagaSpec.Reorder
 import JinagaSpec.Connected
 import JinagaSpec.DistinctLabels
 import JinagaSpec.Canonical
+import JinagaSpec.Writings
 
 /-!
 # Distribution-based content storage
@@ -219,27 +220,53 @@ nothing. -/
 def Rule.names (R : Rule) (g : Graph) (u : User) (a : Env) : Bool :=
   R.user.isNone || (R.userProof a).any fun q => q.bound && q.confirms g u
 
-/-- The ways the rule `R` may cover the feed `f`: for each feed `f'` of its
-share specification and each correspondence of `f` to `f'`
+/-- The writing is one whose feeds the replicator serves: well formed (it is
+one of `Specification.writings`), every match at any depth has a path
+condition (`isRootedMatches`, as jinaga.js asks before it builds feeds), and
+every feed is joined (`isJoined`), so that none is a product. -/
+def Specification.isFeedable (W : Specification) : Bool :=
+  W.descendants.all (isRootedMatches ·.matchList) && W.feeds.all isJoined
+
+/-- The writings of the rule's share specification whose feeds the replicator
+serves (jinaga-spec#104): every order the scope allows, at every level, of its
+matches and of each match's existential conditions
+(`Specification.writings`), that connects every feed. Two writings of a rule
+have the same ones (`Rule.connectedWritings_normalize`). -/
+def Rule.connectedWritings (R : Rule) : List Specification :=
+  R.share.writings.filter Specification.isFeedable
+
+/-- The rule's feeds (jinaga-spec#104): the feeds of every writing of its share
+specification that connects every feed, not those of the order it is written
+in. A rule written document first, whose feed that stops at a ban is a product
+of documents and authors, has the feeds of the same rule written author first
+(`rule-feed-not-joined`). Every connected order counts, not one chosen among
+them: a rule written in a connected order keeps its own feeds (T7,
+`feed_own`), and no choice of one order is the same for every writing of a
+rule without numbering its labels canonically. A rule with no connected
+writing has no feeds (`Rule.isConnectable`). -/
+def Rule.feeds (R : Rule) : List Specification := R.connectedWritings.flatMap Specification.feeds
+
+/-- The ways the rule `R` may cover the feed `f`: for each feed `f'` of the
+rule (`Rule.feeds`) and each correspondence of `f` to `f'`
 (`Specification.correspondences`, `Canonical.lean`), the facts it gives
 `f'`'s givens, which are the share specification's givens of the same names.
 Only the assignments some correspondence fixes are tried, never every one
 that matches by type (jinaga/jinaga.js#477). -/
 def Rule.assignments (R : Rule) (f : Proof) : List Env :=
-  R.share.feeds.flatMap fun f' =>
+  R.feeds.flatMap fun f' =>
     (f.spec.correspondences f').map fun γ => assignment γ (f.spec.bindGivens f.givens)
 
-/-- The rule `R` covers the feed `f` for `u` on `g`: some feed of its share
-specification is one with `f` (`Specification.correspondences`: the same
+/-- The rule `R` covers the feed `f` for `u` on `g`: some feed of the rule
+(`Rule.feeds`) is one with `f` (`Specification.correspondences`: the same
 canonical form, tuple included), and the rule names `u` under the
 assignment that correspondence fixes. -/
 def Rule.covers (R : Rule) (u : User) (f : Proof) (g : Graph) : Bool :=
   (R.assignments f).any (R.names g u)
 
-/-- Some feed of the rule's share specification is one with `f`: the shape
-test, which reads no graph. -/
+/-- Some feed of the rule (`Rule.feeds`) is one with `f`: the shape test,
+which reads no graph. -/
 def Rule.shares (R : Rule) (f : Specification) : Bool :=
-  R.share.feeds.any f.equivalent
+  R.feeds.any f.equivalent
 
 /-- The proof has a feed, and every feed is one with some rule's feed:
 the shape test, which reads no graph. A read that fails it is refused on
@@ -279,6 +306,28 @@ allows, the conditions in any order, and the unknowns under any legal names.
 Validating a policy's rules (jinaga-spec#101) asks it of each descendant of
 each rule's share specification. -/
 def Specification.isKeyRunnable (d : Specification) : Bool := isWellFormedDeep d.keySpec
+
+/-- The writing `W` reads as `s` does: their descendants, paired in order,
+pass `Specification.isKeyRunnable` alike, and each corresponds to the other
+as it does to itself (`Specification.correspondences`). That is what the
+content read compares, so a descendant of `s` binds what its pair binds
+(`Specification.Binds.of_readsAs`). A writing of `s` in another order its
+scope allows always does, as `check-content` confirms; this checks it rather
+than proving it. -/
+def Specification.readsAs (s W : Specification) : Bool :=
+  s.descendants.length == W.descendants.length &&
+    (s.descendants.zip W.descendants).all fun (d, d') =>
+      d.isKeyRunnable == d'.isKeyRunnable && d.correspondences d == d.correspondences d' &&
+        d'.correspondences d' == d'.correspondences d
+
+/-- **The rule can be served as feeds** (jinaga-spec#104): some writing of its
+share specification in an order the scope allows connects every feed
+(`Rule.connectedWritings`), and reads as the rule does
+(`Specification.readsAs`). A rule that fails has no feeds. Policy validation
+(jinaga-spec#101) asks it of each rule; T6 on the content read assumes it
+(`admits_local`), and `Rule.isConnectable_iff` proves it decides
+`Rule.Connectable`. -/
+def Rule.isConnectable (R : Rule) : Bool := R.connectedWritings.any R.share.readsAs
 
 /-- The ways the rule's share specification matches the proof: for each
 descendant `d` of the proof's specification, each descendant `d'` of the share

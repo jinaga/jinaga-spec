@@ -2,6 +2,7 @@ import JinagaSpec.Proofs.ContentCache
 import JinagaSpec.Proofs.ContentHold
 import JinagaSpec.Proofs.Serve
 import JinagaSpec.Proofs.Page
+import JinagaSpec.Proofs.Writings
 
 /-!
 # Noninterference (jinaga-spec#88, T6; jinaga-spec#92)
@@ -159,31 +160,34 @@ theorem reactive_congr {G G' : Graph} {p : Proof}
 
 /-! ### The content read -/
 
-/-- Whether a rule's descendant binds an unknown to `key`, under an
-assignment for which the rule names `u`, reads only `H`: the renamed
-descendant binds the same facts (`withDistinctLabels_descendant`), and its
-flat feeds are feeds of the rule (`flatFeeds_cover`). -/
-theorem binds_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules)
-    (hreg : ∀ d ∈ R.share.descendants, WellFormed d ∧ RootedMatches d.matchList)
-    {d : Specification} (hd : d ∈ R.share.descendants) {a : Env} (ha : Settled B a)
+/-- Whether a canonical descendant of a connectable rule binds an unknown to
+`key`, under an assignment for which the rule names `u`, reads only `H`: it
+binds what its pair in a connected writing of the rule binds
+(`Specification.binds_readsAs`), the pair's renaming binds the same facts
+(`withDistinctLabels_descendant`), and the renaming's flat feeds are feeds of
+the rule (`flatFeeds_cover`). -/
+theorem binds_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) (hcon : R.Connectable)
+    {d : Specification} (hd : d ∈ R.share.descendants) (hc : d.canonical = true) {a : Env} (ha : Settled B a)
     (hn : R.names (H ++ B) u a = true) (key : FactId) : d.Binds (H ++ B) a key ↔ d.Binds H a key := by
-  have hwf := fun d hd => (hreg d hd).1
-  obtain ⟨d', hd', hiff⟩ := withDistinctLabels_descendant hwf hd
+  obtain ⟨W, hW, hrs⟩ := hcon.readsAs
+  obtain ⟨dW, hdW, hb⟩ := Specification.binds_readsAs hrs hd hc
+  obtain ⟨hwf, hr, -⟩ := Rule.mem_connectedWritings hW
+  obtain ⟨d', hd', hiff⟩ := withDistinctLabels_descendant hwf hdW
   have hcov := flatFeeds_cover (withDistinctLabels_descendants_wellFormed hwf d' hd') (withDistinctLabels_distinct _ d' hd')
-    (withDistinctLabels_rooted (fun d hd => (hreg d hd).2) d' hd') hB.fresh ha fun f hf id hid => by
+    (withDistinctLabels_rooted hr d' hd') hB.fresh ha fun f hf id hid => by
       obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
-      exact hB.tupled id ⟨R, hR, _, Rule.names_sound hn, f, mem_buildFeeds.mpr ⟨d', hd', hf⟩, t, ht, hid⟩
+      exact hB.tupled id
+        ⟨R, hR, _, Rule.names_sound hn, f, Rule.mem_feeds.2 ⟨W, hW, mem_buildFeeds.mpr ⟨d', hd', hf⟩⟩, t, ht, hid⟩
+  rw [hb, hb]
   simp only [Specification.Binds, has_settled ha, hiff]
   exact and_congr_right fun _ => and_congr_right fun _ => exists_congr fun σ => and_congr_left fun _ => (hcov σ).symm
 
 /-- **T6, the content decision.** Two stores that share `H`, on which the
 rest is hidden from `u`, and on which the rules name `u` alike under the
 assignments the proof's correspondences fix, decide alike whether `u` reads
-the content of `key`: a refusal reads nothing else of the store. Each
-descendant of each rule's share specification is to be well formed and give
-every match a path condition. -/
-theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B')
-    (hreg : ∀ R ∈ P.rules, ∀ d ∈ R.share.descendants, WellFormed d ∧ RootedMatches d.matchList)
+the content of `key`: a refusal reads nothing else of the store. Each rule
+is to be connectable (`Rule.Connectable`, decided by `Rule.isConnectable`). -/
+theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, R.Connectable)
     {p : Proof} (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ d' a, R.Assigns p d' a → R.names (H ++ B) u a = R.names (H ++ B') u a) (key : FactId) :
     P.admits (H ++ B) u key p = P.admits (H ++ B') u key p := by
@@ -192,23 +196,23 @@ theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B')
   refine exists_congr fun R => and_congr_right fun hR => exists_congr fun d' => exists_congr fun a =>
     and_congr_right fun hA => ?_
   have hna := hn R hR d' a hA
-  obtain ⟨hd', d, -, γ, -, rfl⟩ := hA
+  obtain ⟨hd', d, -, γ, hγ, rfl⟩ := hA
+  have hc := (canonical_of_correspondences hγ).2
   rw [hna]
   exact and_congr_right fun hn' =>
-    (binds_local hB hR (hreg R hR) hd' ((settled_bindGivens hg).assignment γ) (hna ▸ hn') key).trans
-      (binds_local hB' hR (hreg R hR) hd' ((settled_bindGivens hg').assignment γ) hn' key).symm
+    (binds_local hB hR (hcon R hR) hd' hc ((settled_bindGivens hg).assignment γ) (hna ▸ hn') key).trans
+      (binds_local hB' hR (hcon R hR) hd' hc ((settled_bindGivens hg').assignment γ) hn' key).symm
 
 /-- **T6, the content read.** On two such stores the answer to `u` is the
 same. With `read_objects_returned`, it reads the objects only where the rules
 return the key to `u`. -/
-theorem read_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B')
-    (hreg : ∀ R ∈ P.rules, ∀ d ∈ R.share.descendants, WellFormed d ∧ RootedMatches d.matchList)
+theorem read_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, R.Connectable)
     {p : Proof} (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ d' a, R.Assigns p d' a → R.names (H ++ B) u a = R.names (H ++ B') u a) (key : FactId)
     (objects : List (FactId × Bytes)) :
     ({ store := H ++ B, objects } : Replicator).read P (some u) key p =
       ({ store := H ++ B', objects } : Replicator).read P (some u) key p := by
-  simp only [Replicator.read, admits_local hB hB' hreg hg hg' hn key]
+  simp only [Replicator.read, admits_local hB hB' hcon hg hg' hn key]
 
 /-! ### The fact read -/
 
@@ -260,16 +264,19 @@ any correspondence, holds on the whole store the tuples it holds on `H`. The
 feed's solutions on a graph are those of the rule's feed it corresponds to
 (`correspondences_sound`), and the rule's feeds have on `H` the solutions
 they have on the store (`feeds_local`): a filter that failed only on the
-store would have a witness in a tuple of the rule's excluding feed. -/
-theorem page_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules)
-    (hwf : ∀ d ∈ R.share.descendants, WellFormed d) (hr : ∀ d ∈ R.share.descendants, RootedMatches d.matchList)
-    {f : Proof} (hg : ∀ x ∈ f.givens, Outside B x) (hc : R.covers u f (H ++ B) = true) :
+store would have a witness in a tuple of the rule's excluding feed. The
+rule's feed is one of a writing whose descendants are well formed and give
+every match a path condition (`Rule.mem_connectedWritings`), so nothing is
+asked of the rule. -/
+theorem page_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) {f : Proof} (hg : ∀ x ∈ f.givens, Outside B x) (hc : R.covers u f (H ++ B) = true) :
     ∀ t, t ∈ f.spec.tuples (H ++ B) (f.spec.bindGivens f.givens) ↔ t ∈ f.spec.tuples H (f.spec.bindGivens f.givens) := by
   obtain ⟨f', hf', γ, hγ, hn⟩ := Rule.covers_sound hc
+  obtain ⟨W, hW, hfW⟩ := Rule.mem_feeds.1 hf'
+  obtain ⟨hwf, hr, -⟩ := Rule.mem_connectedWritings hW
   have h := feeds_local hwf hr hB.fresh ((settled_bindGivens hg).assignment γ) (fun id hid => by
     obtain ⟨f1, hf1, hid⟩ := List.mem_flatMap.mp hid
     obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
-    exact hB.tupled id ⟨R, hR, _, hn, f1, hf1, t, ht, hid⟩) f' hf'
+    exact hB.tupled id ⟨R, hR, _, hn, f1, Rule.mem_feeds.2 ⟨W, hW, hf1⟩, t, ht, hid⟩) f' hfW
   have : ∀ σ, σ ∈ evalMatches (H ++ B) (f.spec.bindGivens f.givens) f.spec.matchList ↔
       σ ∈ evalMatches H (f.spec.bindGivens f.givens) f.spec.matchList := fun σ =>
     ⟨fun hσ => let ⟨σ', hσ', _, hk⟩ := correspondences_sound hγ hσ; hk H ((h σ').mpr hσ'),
@@ -285,12 +292,10 @@ def FeedResponse.Same : FeedResponse → FeedResponse → Prop
 /-- **T6, the feed endpoint.** Two stores that share `H`, on which the rest
 is hidden from `u`, and on which the rules name `u` alike under the
 assignments the feed's correspondences fix, give `u` the same answer to a
-feed request: refused on both, or pages of the same tuples. Each descendant
-of each rule's share specification is to be well formed and give every match
-a path condition. -/
-theorem feed_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B')
-    (hreg : ∀ R ∈ P.rules, ∀ d ∈ R.share.descendants, WellFormed d ∧ RootedMatches d.matchList)
-    {f : Proof} (hg : ∀ x ∈ f.givens, Outside B x) (hg' : ∀ x ∈ f.givens, Outside B' x)
+feed request: refused on both, or pages of the same tuples. Nothing is asked
+of the rules: their feeds come from writings that are well formed and give
+every match a path condition (`Rule.connectedWritings`). -/
+theorem feed_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {f : Proof} (hg : ∀ x ∈ f.givens, Outside B x) (hg' : ∀ x ∈ f.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ a ∈ R.assignments f, R.names (H ++ B) u a = R.names (H ++ B') u a)
     (objects objects' : List (FactId × Bytes)) :
     (({ store := H ++ B, objects } : Replicator).feed P (some u) f).Same
@@ -300,9 +305,7 @@ theorem feed_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B')
   · simp [FeedResponse.Same]
   · obtain ⟨R, hR, hc⟩ := List.any_eq_true.mp hc
     simp only [ite_true, FeedResponse.Same]
-    exact fun t => (page_local hB hR (fun d hd => (hreg R hR d hd).1) (fun d hd => (hreg R hR d hd).2) hg hc t).trans
-      (page_local hB' hR (fun d hd => (hreg R hR d hd).1) (fun d hd => (hreg R hR d hd).2) hg'
-        (covers_congr (hn R hR) ▸ hc) t).symm
+    exact fun t => (page_local hB hR hg hc t).trans (page_local hB' hR hg' (covers_congr (hn R hR) ▸ hc) t).symm
 
 /-! ### `/load` -/
 

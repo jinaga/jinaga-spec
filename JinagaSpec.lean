@@ -95,3 +95,5 @@ import JinagaSpec.Cascade.Within
 import JinagaSpec.Proofs.Cascade.Within
 import JinagaSpec.Cascade.Cases
 import JinagaSpec.Proofs.FactRead
+import JinagaSpec.Writings
+import JinagaSpec.Proofs.Writings

@@ -8,7 +8,8 @@ import JinagaSpec.Proofs.Locality
 # What a replica receives (jinaga-spec#88, T1, T2, T3, T7)
 
 For a user `u` and a store `g`, a fact is *tupled* (`Policy.Tupled`) when it
-is in a tuple of a feed of some rule's share specification, run with givens
+is in a tuple of a feed of some rule (`Rule.feeds`: the feeds of each writing
+of its share specification that connects every feed), run with givens
 `a` under which the rule names `u` (`Rule.Names`: it has no user query, or
 its user query, run with `a`, yields `u`). It is *relevant*
 (`Policy.Relevant`) when it is tupled or an ancestor of a tupled fact. This
@@ -39,10 +40,11 @@ namespace JinagaSpec
 
 variable {g : Graph}
 
-/-- `x` is in a tuple of a feed of a rule's share specification, run with
-givens under which the rule names `u`. -/
+/-- `x` is in a tuple of a feed of a rule (`Rule.feeds`: of a writing of its
+share specification that connects every feed), run with givens under which
+the rule names `u`. -/
 def Policy.Tupled (P : Policy) (g : Graph) (u : User) (x : FactId) : Prop :=
-  ∃ R ∈ P.rules, ∃ a, R.Names g u a ∧ ∃ f' ∈ R.share.feeds, ∃ t ∈ f'.tuples g a, x ∈ t
+  ∃ R ∈ P.rules, ∃ a, R.Names g u a ∧ ∃ f' ∈ R.feeds, ∃ t ∈ f'.tuples g a, x ∈ t
 
 /-- Relevant(u, g) (jinaga-spec#88): tupled, or an ancestor of a tupled fact. -/
 def Policy.Relevant (P : Policy) (g : Graph) (u : User) (x : FactId) : Prop :=
@@ -257,12 +259,12 @@ theorem Rule.names_congr {R : Rule} {a b : Env} (h : ∀ l ∈ R.share.given, a 
     R.names g u a = R.names g u b := by
   simp only [Rule.names, Rule.userProof, mapM_congr_mem h]
 
-/-- **T7, own feeds.** A feed of a rule's share specification, requested with
+/-- **T7, own feeds.** A feed of a rule (`Rule.feeds`), requested with
 facts of its givens under which the rule names `u`, is served to `u`, when
 the feed is canonical and uses every given of the share specification, or
 the rule has no user query. -/
 theorem feed_own {P : Policy} {r : Replicator} {R : Rule} (hR : R ∈ P.rules) {f' : Specification}
-    (hf : f' ∈ R.share.feeds) (hc : f'.canonical = true) {u : User} {a : Env} (hn : R.names r.store u a = true)
+    (hf : f' ∈ R.feeds) (hc : f'.canonical = true) {u : User} {a : Env} (hn : R.names r.store u a = true)
     (huse : R.user = none ∨ ∀ l ∈ R.share.given, l.name ∈ f'.usedGiven.map (·.name))
     {givens : List FactId} (hgiv : ∀ l ∈ f'.usedGiven, f'.bindGivens givens l.name = a l.name) :
     r.feed P (some u) { spec := f', givens } = .page (f'.tuples r.store (f'.bindGivens givens)) := by
