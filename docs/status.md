@@ -134,6 +134,16 @@ last checked; check the issue before acting on one.
     (decided 2026-11-30). A hold for `n` ticks is answered 409 at its `n`-th
     tick, so a replicator that does not want a revoked reader to wait asks
     for 0 ticks and gets 409 at once.
+  - **Intersected feeds are not sound, and not modelled** (jinaga-spec#93,
+    decided 2026-12-04). T1 is false of the feeds jinaga-server serves
+    through `feedPreVerified`, so that bypass must go. Two fact read vectors
+    record it (`comments-beside-a-shared-feed`,
+    `removals-beside-a-shared-feed`): the spec refuses each read, and
+    jinaga.js's intersected feeds hold facts no rule shares (`probe.mts
+    intersect`). `Replicator.feed` decides each page on the store at the
+    time of the page, so a refused subscription fills in without it. No
+    issue is filed on jinaga-server; the draft waits for the maintainer
+    (jinaga/jinaga-server#323, item 4).
   - **Composition is not modelled.** The rules have neither rule
     composition (`canAuthorizeByComposition`) nor sub-feed admission
     (`skeletonContains`), nor query minimization: these are limits of the
@@ -153,12 +163,6 @@ last checked; check the issue before acting on one.
   specification, under an assignment that names the reader, reads only facts
   of that rule's feeds (`feeds_cover` read for the key specification). The
   feed endpoint and `/load` have T1 and T2, not T6.
-- Intersected feeds (jinaga-spec#93, 2026-12-04): T1 is false of them, so
-  jinaga-server's `feedPreVerified` bypass must go. Two fact read vectors
-  record it (`comments-beside-a-shared-feed`, `removals-beside-a-shared-feed`):
-  the spec refuses each read, and jinaga.js's intersected feeds hold facts no
-  rule shares (`probe.mts intersect`). No issue is filed on jinaga-server; the
-  draft waits for the maintainer (jinaga/jinaga-server#323, item 4).
 - jinaga-spec#94 (from #88), T4 is stated against Returned, which quantifies over every
   assignment of a rule's givens; the check tries only those a correspondence
   fixes. Which assignments it tries is fixed by the vectors and
