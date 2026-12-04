@@ -149,9 +149,9 @@ last checked; check the issue before acting on one.
     the page, but the spec does not model what wakes a stream:
     jinaga-server's wakes on the inverses of the feed's specification, and
     the lifted user query is what woke it when the authorizing fact arrived.
-    Removing the bypass needs another wake-up, which is not specified here.
-    No issue is filed on jinaga-server; the draft waits for the maintainer
-    (jinaga/jinaga-server#323, item 4).
+    Removing the bypass needs another wake-up, which jinaga-spec#102 is to
+    specify and prove. jinaga/jinaga-server#323, item 4, now asks for the
+    bypass to be removed (comment of 2026-12-04).
   - **Composition is not modelled.** The rules have neither rule
     composition (`canAuthorizeByComposition`) nor sub-feed admission
     (`skeletonContains`), nor query minimization: these are limits of the

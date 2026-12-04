@@ -2531,7 +2531,8 @@ its source, wakes on the inverses of the feed's specification
 arriving; a rule's own,
 unintersected feed has no inverse that fires when the `Member` fact arrives,
 and the lifted user query is what supplied that wake-up. So removing the
-bypass needs another source of it, and nothing here states or proves one.
+bypass needs another source of it, and nothing here states or proves one
+(jinaga-spec#102).
 (The content hold has its own: a held read is woken when a save may change
 what a rule's user query or key specification yields, `Policy.invalidates`,
 `wake_on_invalidates`. The feed endpoint has no counterpart.) A sound intersection would serve only the feeds
