@@ -3193,6 +3193,14 @@ from the handler only on a policy the loader refuses
 (`refusedPolicyMutants`), so `check-content` does not try it; the vector
 `rule-declares-reserved-label` catches it, and `check-content` asserts that
 every descendant of every rule of a loaded policy passes `isKeyRunnable`.
+The mutant "RR-1: skip the check that every match has a path condition" is
+caught by the fixture's read of `labelBeforeWalk` (488 of 1000 histories,
+seed 1). On one history in four, `factLocalViolations` checks
+`readFacts_local`, `feed_local` for each of the proof's feeds (covered or
+not, so `page_local` for feeds that are not a rule's own) and `load_local`
+with the record of the pages served on the first store, on the pairs of
+stores `secondStores` builds: 21093 fact reads checked, none broken (seed
+1). The run takes about 12 minutes, up from about 11.5.
 
 ### Revocation and the proof cache: SEC-7 and NF-2
 

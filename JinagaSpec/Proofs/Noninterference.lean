@@ -367,9 +367,7 @@ theorem serve_tupled {s : Session} (hc : ∀ p ∈ s.served, P.Tupled s.replicat
     simp only [Session.serve]; split <;> rfl
   intro p hp
   rw [hr]
-  rcases serve_served p hp with h | ⟨rfl, h⟩
-  · exact hc p h
-  · exact h
+  exact (serve_served p hp).elim (hc p) fun ⟨h, ht⟩ => h ▸ ht
 
 /-- **Refreshing keeps the duty.** After `Session.refresh`, every fact the
 session records is tupled for its user on the current store, whatever the
