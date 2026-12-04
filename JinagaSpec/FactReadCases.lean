@@ -9,7 +9,8 @@ content cases' model and store (`ContentCases.lean`): groups, documents,
 memberships, and a user's documents with bans and unbans, under the content
 cases' rules unless a case names its own. `lake exe vectors` writes one
 vector per case (`vectors/fact-read/`): every read's answer, with the
-results it returns. Each case names the mutants of the fact read
+results it returns, and the feed endpoint's answer to the same user for each
+feed of the read (`Replicator.feed`, `Serve.lean`). Each case names the mutants of the fact read
 (`factMutants`, `ContentMutants.lean`) it must catch, and the generator
 refuses a case that does not catch them, or a set of cases that leaves a
 mutant uncaught.
@@ -25,6 +26,14 @@ The feed cases of jinaga-spec#88: an `e = d` after a path and its hand-merged
 form, each served under the other's rule; matches in the other order, served;
 and the alias-beside-members feed, whose tuple holds a fact the rule's does
 not, refused.
+
+The intersection cases of jinaga-spec#93: reads the fact read refuses, on
+which the feeds of jinaga.js's `intersectForSubscribe` hold facts no rule
+shares with the reader. jinaga-server's router, as read from its source and
+not run, serves those feeds to their owner through `feedPreVerified` with no
+distribution check. The `intersect` check of
+`.claude/skills/jinaga-conformance/scripts/probe.mts` runs jinaga.js's engine
+on both cases and reports them.
 -/
 namespace JinagaSpec
 
@@ -177,6 +186,15 @@ def factReadCases : List FactReadCase := [
     "`(g: Group) { d: Document [d->group: Group = g] } => { doc = d comments = { c: Comment [c->doc: Document = d] } => c }` has two feeds, which two different rules share with Alice. She reads the plan and its comment. No one rule shares both."
     documentsWithComments [save plan, save planComment, read alice [1]]
     ["readFacts_bound: ask one rule to cover every feed"],
+  { make "comments-beside-a-shared-feed"
+    "The only rule shares a group's documents with its members. `(g: Group) { d: Document [d->group: Group = g] } => { doc = d comments = { c: Comment [c->doc: Document = d] } => c }` has that feed and a second, the documents with their comments, which no rule shares: Alice, a member, is refused the read, and of its feeds the feed endpoint serves her the first and refuses the second. jinaga.js's intersection (`intersectForSubscribe`) takes the rule because one feed matches, and lifts its user query into the whole specification; jinaga-server's router, as read from its source, serves her every feed of the result unchecked (`feedPreVerified`), the comment included (jinaga-spec#93)."
+    documentsWithComments [save plan, save planComment, read alice [1]]
+    ["readFacts_authorized: admit when some feed is covered"]
+    [{ share := documentsInGroup, user := some groupMembers }] with source := "jinaga-spec#93" },
+  { make "removals-beside-a-shared-feed"
+    "The only rule shares a group's documents with its members that no unrestored `Removal` revokes. Eve was a member of group A and is removed. Mallory, a member of group B, and Eve ask for group A's documents: each is refused the read and its one feed. jinaga.js's intersection (`intersectForSubscribe`) lifts the rule's user query into the specification; the feed of its negative condition, group A's memberships with their removals, has no `distributionUser`, so it holds Eve's membership and its removal whoever asks, and jinaga-server's router, as read from its source, serves it to Mallory unchecked (`feedPreVerified`) (jinaga-spec#93)."
+    documentsInGroup [save plan, save eveInA, save eveRemoved, read mallory [1], read eve [1]] []
+    [{ share := documentsInGroup, user := some groupMembers }] with source := "jinaga-spec#93" },
   make "swapped-givens"
     "`(a: Group, b: Group) { d: Document [d->primary: Group = a, d->secondary: Group = b] } => d`, under a rule with the same share specification shared with the owner of `a`. Alice owns group 4 and Mallory group 5: Alice reads the document primary in 4 and secondary in 5; Mallory is refused. jinaga.js admits her through the swapped assignment (jinaga/jinaga.js#477)."
     primaryAndSecondary [.save ownedFacts, read alice [4, 5], read mallory [4, 5]]

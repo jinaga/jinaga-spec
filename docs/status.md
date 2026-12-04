@@ -141,6 +141,24 @@ last checked; check the issue before acting on one.
     (decided 2026-11-30). A hold for `n` ticks is answered 409 at its `n`-th
     tick, so a replicator that does not want a revoked reader to wait asks
     for 0 ticks and gets 409 at once.
+  - **Intersected feeds are not sound, and not modelled** (jinaga-spec#93,
+    decided 2026-12-04). T1 does not extend to the feeds jinaga.js's
+    `intersectForSubscribe` builds: on two fact read vectors
+    (`comments-beside-a-shared-feed`, `removals-beside-a-shared-feed`) they
+    hold facts no rule shares with the reader (`probe.mts intersect`, which
+    runs jinaga.js's engine on a `MemoryStore`). jinaga-server's router, as
+    read from its source and not run, serves those feeds to their owner
+    through `feedPreVerified` with no check, so that bypass must go. The
+    spec refuses each read, and each vector's `feeds` records what
+    `Replicator.feed` answers for each feed of the read; the first vector's
+    pins "one feed selects the rule", the second leak is shown only by the
+    probe. `Replicator.feed` decides each page on the store at the time of
+    the page, but the spec does not model what wakes a stream:
+    jinaga-server's wakes on the inverses of the feed's specification, and
+    the lifted user query is what woke it when the authorizing fact arrived.
+    Removing the bypass needs another wake-up, which jinaga-spec#102 is to
+    specify and prove. jinaga/jinaga-server#323, item 4, now asks for the
+    bypass to be removed (comment of 2026-12-04).
   - **Composition is not modelled.** The rules have neither rule
     composition (`canAuthorizeByComposition`) nor sub-feed admission
     (`skeletonContains`), nor query minimization: these are limits of the
@@ -160,9 +178,6 @@ last checked; check the issue before acting on one.
   specification, under an assignment that names the reader, reads only facts
   of that rule's feeds (`feeds_cover` read for the key specification). The
   feed endpoint and `/load` have T1 and T2, not T6.
-- jinaga-spec#93 (from #88), intersected feeds are not modelled. jinaga-server serves
-  one to its owner without a check; T1 would need a lemma that such a feed
-  filters itself (jinaga/jinaga-server#323, item 4).
 
 - jinaga-spec#45: superseded by jinaga-spec#60 (2026-11-24). Unused givens
   are allowed: `ConnectedDescendants` (`Connected.lean`) no longer asks that
