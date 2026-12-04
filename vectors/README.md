@@ -467,6 +467,14 @@ two facts), with its positive control `comments-in-the-shared-group`,
 `archived-documents` pin the givens. `type-mismatch` and `label-before-walk`
 are bound proofs no rule matches; they are refused with 403.
 
+A rule's own specifications are checked as a proof's is (jinaga-spec#94). A
+user query that is not bound names no one (`user-query-not-bound`). A rule
+descendant whose key specification is not well formed returns nothing
+(`rule-declares-reserved-label`), nor does one that is not connected as
+written, though the proof, with the same matches in another order, is
+(`rule-feed-not-joined`). In each the proof is bound and has the rule's
+canonical form, and the answer is 403.
+
 A save is a batch: `save` holds its facts, `fresh` says whether the batch
 is fresh on the store before it (`isFresh`: no stored fact has the id of one of
 its facts, or names one as a predecessor), and `closed` whether every

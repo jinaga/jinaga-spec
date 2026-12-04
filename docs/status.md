@@ -63,8 +63,12 @@ last checked; check the issue before acting on one.
   prior), a given, or a fact bound only inside a condition (a Ban inside
   `!E`, a comment inside `E`). `admits_iff` (jinaga-spec#94, 2026-12-04)
   says exactly what the read decides: Returned, with the assignment held to
-  those a correspondence of the proof fixes (`Rule.Assigns`), the givens
-  held, and the rule's key specification well formed and connected. "No feeds" is no longer a refusal of its own:
+  those a correspondence of the proof fixes (`Rule.Assigns`), and three
+  conditions Returned does not ask: the rule's user query bound, the givens
+  held, and the rule's key specification well formed and connected. A rule
+  whose matches are connected only in another order than written returns
+  nothing (`rule-feed-not-joined`), as a disconnected feed is refused, not
+  reordered. "No feeds" is no longer a refusal of its own:
   a rule `(d) { x [x = d] } => x` returns `x` to the users it names. The
   proof's projection plays no part (T5, `admits_erase`), so
   `key-through-a-field` is admitted as an instance of it, and the

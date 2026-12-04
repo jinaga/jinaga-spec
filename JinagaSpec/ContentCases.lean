@@ -108,6 +108,11 @@ def disconnectedDocuments : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"], unknown "x" "Group" []]
     (fact "d")
 
+/-- `q` beside a match that joins nothing, `x: Group`: well formed, not
+connected, so no proof of it is bound. -/
+def besideAGroup (q : Specification) : Specification :=
+  { q with matchList := q.matchList ++ [unknown "x" "Group" []] }
+
 /-- The current members of a group, the distribution rule for its documents:
 `(g: Group) { m: Member [ m->group: Group = g->groupOf, !E { r: Removal [ r->member: Member = m,
 !E { s: Restore [ s->removal: Removal = r ] } ] } ] u: Jinaga.User [ u = m->user: Jinaga.User ] } => u`.
@@ -393,6 +398,23 @@ def documentsInBoth : Specification :=
   spec [("a", "Group"), ("b", "Group")]
     [unknown "d" "Document" [path [role "group" "Group"] "a", path [role "group" "Group"] "b"]] (fact "d")
 
+/-- `(g: Group, u: Jinaga.User) { d: Document [ d->group: Group = g ]
+a: Author [ a->user: Jinaga.User = u, !E { x: Ban [ x->author: Author = a ] } ]
+c: Comment [ c->doc: Document = d, c->author: Author = a ] } => c`: the
+comments on a group's documents by the user's authors not banned; with
+`authorFirst`, the author's match before the document's. The two have one
+canonical form. Document first, the feed that stops at the ban holds the
+document and the author with nothing yet joining them, so the specification
+is not connected (`isConnectedDeep`); author first, that feed is the author
+and the ban, and it is. -/
+def commentsByAuthor (authorFirst : Bool) : Specification :=
+  let document := unknown "d" "Document" [path [role "group" "Group"] "g"]
+  let author := unknown "a" "Author" [path [role "user" "Jinaga.User"] "u",
+    notExists [unknown "x" "Ban" [path [role "author" "Author"] "a"]]]
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    ((if authorFirst then [author, document] else [document, author]) ++
+      [unknown "c" "Comment" [path [role "doc" "Document"] "d", path [role "author" "Author"] "a"]]) (fact "c")
+
 /-- `(g: Group) { d: Document [ d->group: Group = g ] } => { group = g }`: a
 group's documents, projecting only the group. -/
 def documentsProjectingGroup : Specification :=
@@ -506,6 +528,10 @@ def commentInA : Fact := { id := 26, type := "Comment", predecessors := [("doc",
 def twiceFacts : List Fact := [ownedA, ownedB, ownedC, primaryInB, commentInC, commentInA]
 /-- The owned groups and their documents, saved as one batch. -/
 def ownedFacts : List Fact := [ownedA, ownedB, shared, archiveA, report, stray]
+
+/-- Alice as an author, and her reply to the plan. -/
+def aliceAuthor : Fact := { id := 9, type := "Author", predecessors := [("user", alice)] }
+def reply : Fact := { id := 27, type := "Comment", predecessors := [("doc", 10), ("author", 9)] }
 
 /-- A ban of the plan; a revision of the plan, whose prior is the plan. -/
 def planBanned : Fact := { id := 31, type := "Ban", predecessors := [("doc", 10)] }
@@ -659,6 +685,25 @@ def contentCases : List ContentCase := [
     (planStored ++ [.read alice 10 [10]])
     ["admits_iff: skip the check that the rule's givens are held"]
     documentsBesideGroup [{ share := documentsBesideGroup, user := none }],
+  make "user-query-not-bound"
+    "The rule shares a group's documents with its members, but its user query also matches `x: Group`, joined to nothing: well formed, not connected, so not bound. Run all the same, it yields Alice, a member of group A. A user query that is not bound names no one: 403 for Alice."
+    "RR-3, jinaga-spec#94"
+    (planStored ++ [.read alice 10 [1]])
+    ["admits_iff: run a rule's user query without checking it is bound"]
+    documentsInGroup [{ share := documentsInGroup, user := some (besideAGroup groupMembers) }],
+  make "rule-declares-reserved-label"
+    "The rule shares a group's documents with its members, and names the document `__f`, the label the replicator pins the content fact to. Labels aside it is the proof's specification, so the canonical forms are equal and the proof is bound, but the rule's key specification is not well formed, and is not run: 403 for Alice, a member."
+    "RR-4, jinaga-spec#94"
+    (planStored ++ [.read alice 10 [1]])
+    ["admits_iff: run a rule's key specification without checking it is well formed"]
+    documentsInGroup [{ share := declaresPinLabel, user := some groupMembers }],
+  { make "rule-feed-not-joined"
+    "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match: the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's key specification is not connected, and is not run. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. 403 for her reply to the plan all the same. Written author first, the rule returns it."
+    "RR-4, jinaga-spec#94, jinaga-spec#55"
+    (planStored ++ [saveAll [aliceAuthor, reply], write alice 27 "reply", .read alice 27 [1, alice]])
+    ["admits_iff: run a rule's key specification without checking it is connected"]
+    (commentsByAuthor true) [{ share := commentsByAuthor false, user := none }]
+    with content := content ++ [(27, "#reply", 100)], writers := writers ++ [(alice, 27)] },
   make "content-fact-as-given"
     "`(d: Document) { } => d` with `d` bound to the plan names the plan, and a rule with the same share specification names the members of the plan's group. Its solutions bind no unknown, so they return nothing: 403 for Alice, a member, and for Eve. A rule that means to share a given's content matches it (`alias-shares-a-given`)."
     "RR-4, T4, jinaga-spec#88"
