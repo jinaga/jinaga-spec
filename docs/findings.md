@@ -2520,19 +2520,21 @@ that a subscription refused now fills in when the authorizing fact arrives.
 `Replicator.feed` decides each page on the store at the time of the page: a
 feed some rule covers for the reader is refused until the rule names the
 reader, and a page asked for after that is served. T7 (`feed_own`) proves
-the served half for a rule's own feed, when the feed is canonical and uses
-every given of the share specification, or the rule has no user query; for
-other feeds it is `Rule.covers` read off the definition, not a theorem. That
+the served half for a rule's own feed, when the feed is canonical and either
+the rule has no user query or the feed uses every given of the share
+specification; for other feeds it is `Rule.covers` read off the definition,
+not a theorem. That
 is a decision per page, not a replacement for intersection. The spec does
-not model what asks for the page again. jinaga-server's stream wakes on the
-inverses of the feed's specification (`feed-stream-session.ts`,
-`registerInverseListeners`) and on its givens arriving; a rule's own,
+not model what asks for the page again. jinaga-server's stream, as read from
+its source, wakes on the inverses of the feed's specification
+(`feed-stream-session.ts`, `registerInverseListeners`) and on its givens
+arriving; a rule's own,
 unintersected feed has no inverse that fires when the `Member` fact arrives,
 and the lifted user query is what supplied that wake-up. So removing the
 bypass needs another source of it, and nothing here states or proves one.
-(The content hold has its own: a held read is woken by the candidates of the
-rules' user queries, `Policy.invalidates`, `wake_on_invalidates`. The feed
-endpoint has no counterpart.) A sound intersection would serve only the feeds
+(The content hold has its own: a held read is woken when a save may change
+what a rule's user query or key specification yields, `Policy.invalidates`,
+`wake_on_invalidates`. The feed endpoint has no counterpart.) A sound intersection would serve only the feeds
 that are some rule's feed, each gated by that rule's user query under the
 assignment the correspondence fixes, which is `Rule.covers` again; so the
 decision needs no intersection, and Lean models none.
