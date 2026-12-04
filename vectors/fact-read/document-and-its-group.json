@@ -18,11 +18,21 @@
      "predecessors": [{"role": "group", "id": 1}],
      "id": 10}]},
   {"read": {"user": 100, "givens": [1]},
+   "feeds":
+   [{"text":
+     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+     "givens": [1],
+     "expected": {"tuples": [[10]], "status": 200, "code": "ok"}}],
    "expected":
    {"status": 200,
     "results": [{"row": [1, 10], "children": []}],
     "code": "ok"}},
   {"read": {"user": 102, "givens": [1]},
+   "feeds":
+   [{"text":
+     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+     "givens": [1],
+     "expected": {"status": 403, "code": "forbidden"}}],
    "expected": {"status": 403, "code": "forbidden"}}],
  "specification":
  {"projection":

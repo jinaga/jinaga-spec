@@ -22,6 +22,15 @@
      "predecessors": [{"role": "doc", "id": 10}],
      "id": 21}]},
   {"read": {"user": 100, "givens": [1]},
+   "feeds":
+   [{"text":
+     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+     "givens": [1],
+     "expected": {"tuples": [[10]], "status": 200, "code": "ok"}},
+    {"text":
+     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    c: Comment [\n        c->doc: Document = d\n    ]\n}\n",
+     "givens": [1],
+     "expected": {"tuples": [[10, 21]], "status": 200, "code": "ok"}}],
    "expected":
    {"status": 200,
     "results": [{"row": [10], "children": [[{"row": [21], "children": []}]]}],

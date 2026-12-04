@@ -28,9 +28,19 @@
      "predecessors": [{"role": "group", "id": 5}, {"role": "archive", "id": 6}],
      "id": 17}]},
   {"read": {"user": 100, "givens": [4]},
+   "feeds":
+   [{"text":
+     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        d->archive: Archive->group: Group = g\n    ]\n}\n",
+     "givens": [4],
+     "expected": {"tuples": [[16]], "status": 200, "code": "ok"}}],
    "expected":
    {"status": 200, "results": [{"row": [16], "children": []}], "code": "ok"}},
   {"read": {"user": 101, "givens": [4]},
+   "feeds":
+   [{"text":
+     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        d->archive: Archive->group: Group = g\n    ]\n}\n",
+     "givens": [4],
+     "expected": {"status": 403, "code": "forbidden"}}],
    "expected": {"status": 403, "code": "forbidden"}}],
  "specification":
  {"projection": {"type": "fact", "label": "d"},

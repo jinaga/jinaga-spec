@@ -818,14 +818,41 @@ def readResponseToJson : ReadResponse → Json
   | .unauthenticated => Json.mkObj [("status", Json.num 401), ("code", "unauthenticated")]
   | .forbidden => Json.mkObj [("status", Json.num 403), ("code", "forbidden")]
 
-/-- Each read's answer, by the fact read `m` makes; and the store at the end. -/
-def JinagaSpec.FactReadCase.runWith (c : FactReadCase) (m : Option FactMutant) : List ReadResponse :=
+def feedResponseToJson : FeedResponse → Json
+  | .page ts => Json.mkObj [("status", Json.num 200), ("code", "ok"),
+      ("tuples", Json.arr (ts.map fun t => Json.arr (t.map fun (x : Nat) => Json.num x).toArray).toArray)]
+  | .unauthenticated => Json.mkObj [("status", Json.num 401), ("code", "unauthenticated")]
+  | .forbidden => Json.mkObj [("status", Json.num 403), ("code", "forbidden")]
+
+/-- A feed's answer, comparable: its tuples as a set. -/
+def JinagaSpec.FeedResponse.key : FeedResponse → FeedResponse
+  | .page ts => .page (ts.eraseDups.mergeSort (· ≤ ·))
+  | resp => resp
+
+/-- Each feed of the read `p`, as the feed endpoint answers `u` (`Replicator.feed`). -/
+def feedAnswers (P : Policy) (r : Replicator) (u : Option User) (p : Proof) : List FeedResponse :=
+  p.feeds.map (r.feed P u)
+
+/-- `feedAnswers`, with the checks `m` makes. -/
+def feedAnswersWith (m : FactMutant) (k : Prepared) (r : Replicator) (user : Option User) (p : Proof) :
+    List FeedResponse :=
+  match user with
+  | none => p.feeds.map fun _ => .unauthenticated
+  | some u => (p.feeds.zip (m.distribution.serves k r.store u p)).map fun (f, served) =>
+    if served then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens)) else .forbidden
+
+/-- Each read's answer, and each of its feeds' (`feedAnswers`), by the fact read `m` makes. -/
+def JinagaSpec.FactReadCase.runWith (c : FactReadCase) (m : Option FactMutant) :
+    List ((Nat × List String) × List FeedResponse) :=
   (c.steps.foldl (fun (out, r) step => match step with
     | .save B => (out, r.step c.policy (.save B))
     | .read u gs =>
       let p : Proof := { spec := c.spec, givens := gs }
-      (out ++ [match m with | some m => readFactsWith m (m.prepare (.of c.policy)) r u p | none => r.readFacts c.policy u p], r))
-    (([] : List ReadResponse), Replicator.empty)).1
+      (out ++ [match m with
+        | some m => let k := m.prepare (.of c.policy)
+          ((readFactsWith m k r u p).key, (feedAnswersWith m k r u p).map (·.key))
+        | none => ((r.readFacts c.policy u p).key, (feedAnswers c.policy r u p).map (·.key))], r))
+    (([] : List ((Nat × List String) × List FeedResponse)), Replicator.empty)).1
 
 def factReadVector (c : FactReadCase) : Json := Id.run do
   let mut r : Replicator := .empty
@@ -836,9 +863,14 @@ def factReadVector (c : FactReadCase) : Json := Id.run do
       steps := steps.push (Json.mkObj [("save", Json.arr (B.map factToJson).toArray)])
       r := r.step c.policy (.save B)
     | .read u gs =>
+      let p : Proof := { spec := c.spec, givens := gs }
       steps := steps.push (Json.mkObj [
         ("read", Json.mkObj [("user", userToJson u), ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray)]),
-        ("expected", readResponseToJson (r.readFacts c.policy u { spec := c.spec, givens := gs }))])
+        ("expected", readResponseToJson (r.readFacts c.policy u p)),
+        ("feeds", Json.arr ((p.feeds.zip (feedAnswers c.policy r u p)).map fun (f, resp) => Json.mkObj [
+          ("text", describeSpecification f.spec),
+          ("givens", Json.arr (f.givens.map fun (g : Nat) => Json.num g).toArray),
+          ("expected", feedResponseToJson resp)]).toArray)])
   return Json.mkObj [
     ("name", c.name),
     ("description", c.description),
@@ -853,14 +885,14 @@ def factReadVector (c : FactReadCase) : Json := Id.run do
 is caught by some case. -/
 def checkFactReadCases : IO Unit := do
   for c in factReadCases do
-    let oracle := (c.runWith none).map (·.key)
-    unless (c.runWith (some {})).map (·.key) == oracle do
-      throw <| IO.userError s!"fact read case {c.name}: the mutant family differs from Replicator.readFacts"
+    let oracle := c.runWith none
+    unless c.runWith (some {}) == oracle do
+      throw <| IO.userError s!"fact read case {c.name}: the mutant family differs from Replicator.readFacts or Replicator.feed"
     for label in c.catches do
       match factMutants.find? (·.1 == label) with
       | none => throw <| IO.userError s!"fact read case {c.name}: no mutant named {label}"
       | some (_, m) =>
-        unless (c.runWith (some m)).map (·.key) != oracle do
+        unless c.runWith (some m) != oracle do
           throw <| IO.userError s!"fact read case {c.name} does not catch the mutant \"{label}\""
   for (label, _) in factMutants do
     unless factReadCases.any (·.catches.contains label) do

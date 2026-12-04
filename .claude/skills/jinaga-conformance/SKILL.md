@@ -37,6 +37,7 @@ FEEDS=jinaga npx tsx $P sql ../../vectors/feeds     # ...for jinaga.js's own fee
 npx tsx $P canonical ../../vectors/fact-read        # jinaga.js skeleton equality vs canonical.ts, per pair of feeds
 SHOW=1 npx tsx $P canonical ../../vectors/content   # ...and print each pair
 npx tsx $P read ../../vectors/fact-read             # POST /read as jinaga-server#321 answers it
+npx tsx $P intersect ../../vectors/fact-read        # refused reads whose intersected feeds serve facts (jinaga-spec#93)
 ```
 
 The `read` check replays a fact read vector's saves into a jinaga.js
@@ -45,6 +46,18 @@ on `buildFeeds` (the rules combined with `DistributionRules.combine`), and
 reports each read whose status differs from the vector's. It models
 jinaga-server's handler from its description in jinaga-spec#83, not from its
 code; say so when you report it.
+
+The `intersect` check replays the same saves, and for each read the vector
+refuses runs `DistributionEngine.intersectForSubscribe`, then reads every feed
+of every branch with the givens that feed uses, the reader as
+`distributionUser`: what jinaga-server serves the feed's owner through
+`feedPreVerified`, with no distribution check. It reports a refused read whose
+intersected feeds hold any fact besides the givens, the reader, and the
+tuples the spec's own feed endpoint serves the reader for that read (the
+vector's `feeds`) (jinaga-spec#93: `comments-beside-a-shared-feed` and
+`removals-beside-a-shared-feed`, and no other vector). It runs jinaga.js's
+engine on a `MemoryStore`, not jinaga-server's router or its SQL; say so when
+you report it.
 
 The `canonical` check compares, for each feed of a vector's specification and
 each feed of its rules' share specifications, whether jinaga.js's skeletons

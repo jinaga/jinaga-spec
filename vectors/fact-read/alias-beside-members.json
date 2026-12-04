@@ -18,6 +18,11 @@
      "predecessors": [{"role": "group", "id": 1}],
      "id": 10}]},
   {"read": {"user": 100, "givens": [10]},
+   "feeds":
+   [{"text":
+     "(d: Document) {\n    x: Document [\n        x = d\n    ]\n    m: Member [\n        m->group: Group = x->group: Group\n    ]\n}\n",
+     "givens": [10],
+     "expected": {"status": 403, "code": "forbidden"}}],
    "expected": {"status": 403, "code": "forbidden"}}],
  "specification":
  {"projection": {"type": "fact", "label": "m"},
