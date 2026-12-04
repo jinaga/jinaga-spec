@@ -36,16 +36,24 @@ SEC-5 hold of `read` on every state.
 
 `Policy.Returned` quantifies over every assignment of a rule's givens; `read`
 tries only those a correspondence of a descendant of the proof to a descendant
-of the rule's share specification fixes (`Rule.contentMatches`). So T4 says the
-check never admits too much; which assignments it tries, and so which proofs it
-admits, the vectors and `read_admitted` fix, and `Proofs/Projections.lean`
-proves the decision independent of the proof's projections (T5).
+of the rule's share specification fixes (`Rule.Assigns`). `admits_iff`
+(jinaga-spec#94) says exactly what it decides: some rule, under one of those
+assignments, names the reader (`Rule.names_iff`: it has no user query, or its
+user query is bound and yields the reader) and binds the key
+(`Specification.Binds`: a solution of the rule descendant's matches binds an
+unknown to the key, the store holds the givens it uses, and its
+`Specification.keySpec` is well formed and connected). That is
+`Policy.Returned` with the assignment held to those, and three conditions
+`Policy.Returned` does not ask: the user query is bound, the givens are held,
+and the key specification is well formed and connected. T4 is the half of it
+that forgets which assignment and those three (`admits_returned`), and
+`Proofs/Projections.lean` proves the decision independent of the proof's
+projections (T5).
 
 The check of a returned key is `Proof.confirms` on the rule descendant's
-`Specification.keyProof`: `keyProof_sound` and `keyProof_complete` prove it
-holds exactly when some solution of the descendant's matches, from the
-correspondence's assignment, binds an unknown to the key. The rule's user
-query is checked the same way (`Rule.names_sound`, through
+`Specification.keyProof`: `keyProof_iff` (`keyProof_sound`,
+`keyProof_complete`) proves it decides `Specification.Binds`. The rule's user
+query is checked the same way (`Rule.names_iff`, through
 `confirms_eq_yields`).
 
 `yields_iff_reads` says what `Proof.yields`, which a user query must give of
@@ -284,10 +292,17 @@ shares with everyone, or its user query yields `u`. -/
 def Rule.Names (R : Rule) (g : Graph) (u : User) (a : Env) : Prop :=
   R.user.isNone = true ∨ ∃ q, R.userProof a = some q ∧ q.yields g u = true
 
-/-- What `Rule.names` checks. -/
-theorem Rule.names_sound {R : Rule} (h : R.names g u a = true) : R.Names g u a := by
-  simp only [Rule.names, Bool.or_eq_true, Option.any_eq_true, Bool.and_eq_true] at h
-  exact h.imp_right fun ⟨q, hq, hb, hc⟩ => ⟨q, hq, confirms_eq_yields ((q.bound_iff.1 hb).2.1) g u ▸ hc⟩
+/-- **What `Rule.names` decides.** The rule shares with everyone, or its user
+query, run with the facts of `a`, is bound and yields `u`. -/
+theorem Rule.names_iff {R : Rule} : R.names g u a = true ↔
+    R.user.isNone = true ∨ ∃ q, R.userProof a = some q ∧ q.bound = true ∧ q.yields g u = true := by
+  simp only [Rule.names, Bool.or_eq_true, Option.any_eq_true, Bool.and_eq_true]
+  exact or_congr_right (exists_congr fun q => and_congr_right fun _ => and_congr_right fun hb => by
+    rw [confirms_eq_yields ((q.bound_iff.1 hb).2.1)])
+
+/-- What `Rule.names` checks, as `Policy.Returned` reads it. -/
+theorem Rule.names_sound {R : Rule} (h : R.names g u a = true) : R.Names g u a :=
+  (Rule.names_iff.1 h).imp_right fun ⟨q, hq, _, hy⟩ => ⟨q, hq, hy⟩
 
 /-- What a rule that covers a feed says: some feed of its share specification
 corresponds to the feed, and under the assignment that correspondence fixes
@@ -355,23 +370,38 @@ theorem lookup_zip_mapM {v : Name → Option FactId} : ∀ {ls : List Label} {xs
     · simp only [List.map_cons, List.zip_cons_cons, List.lookup, show (n == l.name) = false by simpa using hnl]
       exact lookup_zip_mapM hys ((List.mem_cons.mp hn).resolve_left hnl)
 
-/-- What a bound `Specification.keyProof` confirms: a solution of `d`'s
-matches, from the givens of `a`, binds one of its unknowns to `key`. -/
+/-- What the content read asks of a rule's descendant `d` under the
+assignment `a` (`keyProof_iff`): a solution of `d`'s matches, from the givens
+of `a`, binds one of its unknowns to `key`; the store holds the givens `d`
+uses; and `d.keySpec` is well formed and connected, which reads no store.
+Neither follows from `d` having the canonical form of a descendant of a bound
+proof: a reserved label is not in the form, and connectivity is of the
+matches in the order written (`rule-declares-reserved-label`,
+`rule-feed-not-joined`). -/
+def Specification.Binds (d : Specification) (g : Graph) (a : Env) (key : FactId) : Prop :=
+  (isWellFormedDeep d.keySpec && isConnectedDeep d.keySpec) = true ∧ (∀ l ∈ d.usedGiven, g.has a l = true) ∧
+    ∃ σ ∈ evalMatches g a d.matchList, ∃ m ∈ d.matchList, σ m.unknown.name = some key
+
+/-- What a bound `Specification.keyProof` confirms. -/
 theorem keyProof_sound {d : Specification} (hc : d.canonical = true) {a : Env} {q : Proof}
-    (hq : d.keyProof a = some q) (hb : q.bound = true) (hk : q.confirms g key = true) :
-    ∃ σ ∈ evalMatches g a d.matchList, ∃ m ∈ d.matchList, σ m.unknown.name = some key := by
+    (hq : d.keyProof a = some q) (hb : q.bound = true) (hk : q.confirms g key = true) : d.Binds g a key := by
   simp only [Specification.keyProof, Option.map_eq_some_iff] at hq
   obtain ⟨givens, hgs, rfl⟩ := hq
   rw [confirms_eq_yields ((Proof.bound_iff _).1 hb).2.1, Proof.yields_iff_exists] at hk
-  obtain ⟨_, hd', -, l, hl, σ, hσ, hkey⟩ := hk
+  obtain ⟨_, hd', hheld, l, hl, σ, hσ, hkey⟩ := hk
   obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hd'
   obtain rfl := (mem_paths.1 hx).resolve_right fun ⟨c, hc, _⟩ => by
     simp [Specification.keySpec, Projection.children, List.filterMap_map, Function.comp_def] at hc
   simp only [Specification.keySpec, Projection.labels, List.flatMap_map, Component.labels, List.mem_flatMap,
     List.mem_singleton, List.append_nil] at hl hσ
   obtain ⟨m, hm, rfl⟩ := hl
-  obtain ⟨σ2, hσ2, hag2⟩ := evalMatches_agree g _ _ _ _ (canonical_spec hc).2.2 (fun n hn => lookup_zip_mapM hgs hn) σ hσ
-  exact ⟨σ2, hσ2, m, hm, (hag2 _ (List.mem_append_right _ (List.mem_map_of_mem hm))) ▸ hkey⟩
+  have hag : Agree (d.usedGiven.map (·.name)) (d.keySpec.bindGivens givens) a := fun n hn => lookup_zip_mapM hgs hn
+  obtain ⟨σ2, hσ2, hag2⟩ := evalMatches_agree g _ _ _ _ (canonical_spec hc).2.2 hag σ hσ
+  refine ⟨?_, fun l hl => ?_, σ2, hσ2, m, hm, (hag2 _ (List.mem_append_right _ (List.mem_map_of_mem hm))) ▸ hkey⟩
+  · simp only [Proof.bound, Bool.and_eq_true] at hb
+    simp [hb.1.2, hb.2]
+  · rw [Graph.has, ← hag l.name (List.mem_map_of_mem hl)]
+    exact List.all_eq_true.1 hheld l hl
 
 /-- Givens drawn from `f` that are all there. -/
 theorem mapM_isSome {α β : Type} {f : α → Option β} : ∀ {L : List α}, (∀ x ∈ L, (f x).isSome) →
@@ -382,14 +412,11 @@ theorem mapM_isSome {α β : Type} {f : α → Option β} : ∀ {L : List α}, (
     obtain ⟨ys, hys, hl⟩ := mapM_isSome fun z hz => h z (List.mem_cons_of_mem _ hz)
     exact ⟨y :: ys, by simp [List.mapM_cons, hy, hys], by simp [hl]⟩
 
-/-- **The converse of `keyProof_sound`.** When `a` gives every used given a
-fact the store holds, and `d.keySpec` is well formed and connected, the key
-proof confirms every fact a solution from `a` binds to an unknown. -/
-theorem keyProof_complete {d : Specification} (hc : d.canonical = true)
-    (hkb : (isWellFormedDeep d.keySpec && isConnectedDeep d.keySpec) = true) {a : Env}
-    (hheld : ∀ l ∈ d.usedGiven, g.has a l = true) {σ : Env} (hσ : σ ∈ evalMatches g a d.matchList)
-    {m : Match} (hm : m ∈ d.matchList) (hk : σ m.unknown.name = some key) :
+/-- **The converse of `keyProof_sound`.** The key proof is bound and confirms
+every key `d` binds under `a`. -/
+theorem keyProof_complete {d : Specification} (hc : d.canonical = true) {a : Env} (h : d.Binds g a key) :
     (d.keyProof a).any (fun q => q.bound && q.confirms g key) = true := by
+  obtain ⟨hkb, hheld, σ, hσ, m, hm, hk⟩ := h
   obtain ⟨gs, hgs, hlen⟩ := mapM_isSome (f := fun l : Label => a l.name) fun l hl => by
     have := hheld l hl
     simp only [Graph.has] at this
@@ -410,16 +437,55 @@ theorem keyProof_complete {d : Specification} (hc : d.canonical = true)
   · simpa [Specification.keySpec] using hσ2
   · rw [← hag2 _ (List.mem_append_right _ (List.mem_map_of_mem hm)), hk]
 
-/-- What a rule that returns `key` says: a descendant of its share
-specification, givens under which it names `u`, and a solution from them that
-binds one of its unknowns to `key`. -/
-theorem Rule.returns_sound {R : Rule} (h : R.returns g u key p = true) :
-    ∃ d ∈ R.share.descendants, ∃ a, R.Names g u a ∧
-      ∃ σ ∈ evalMatches g a d.matchList, ∃ m ∈ d.matchList, σ m.unknown.name = some key := by
-  simp only [Rule.returns, Rule.contentMatches, List.any_eq_true, List.mem_flatMap, List.mem_map,
-    Bool.and_eq_true, Option.any_eq_true] at h
-  obtain ⟨_, ⟨e, -, d, hd, γ, hγ, rfl⟩, hn, q, hq, hb, hk⟩ := h
-  exact ⟨d, hd, _, Rule.names_sound hn, keyProof_sound (canonical_of_correspondences hγ).2 hq hb hk⟩
+/-- **What a bound key proof decides.** -/
+theorem keyProof_iff {d : Specification} (hc : d.canonical = true) {a : Env} :
+    (d.keyProof a).any (fun q => q.bound && q.confirms g key) = true ↔ d.Binds g a key := by
+  refine ⟨fun h => ?_, keyProof_complete hc⟩
+  simp only [Option.any_eq_true, Bool.and_eq_true] at h
+  obtain ⟨q, hq, hb, hk⟩ := h
+  exact keyProof_sound hc hq hb hk
+
+/-- **The assignments the content read tries** (jinaga-spec#94). For a
+descendant `d'` of the rule's share specification, the assignments of its
+givens that some correspondence of a descendant of the proof's specification
+to `d'` fixes: each given of `d'` takes the fact the proof gives the given it
+corresponds to. A symmetric form has several; an assignment that only matches
+by type is not one (jinaga/jinaga.js#477). `Rule.mem_contentMatches` says
+these are the assignments `Rule.contentMatches` lists. Not `Rule.assignments`
+(`Content.lean`), which lists the same for one feed of a proof against the
+rule's feeds, for the fact read (`Rule.covers_sound`). -/
+def Rule.Assigns (R : Rule) (p : Proof) (d' : Specification) (a : Env) : Prop :=
+  d' ∈ R.share.descendants ∧
+    ∃ d ∈ p.spec.descendants, ∃ γ ∈ d.correspondences d', a = assignment γ (d.bindGivens p.givens)
+
+theorem Rule.mem_contentMatches {R : Rule} {p : Proof} {d' : Specification} {a : Env} :
+    (d', a) ∈ R.contentMatches p ↔ R.Assigns p d' a := by
+  simp only [Rule.contentMatches, List.mem_flatMap, List.mem_map, Prod.mk.injEq, Rule.Assigns]
+  exact ⟨fun ⟨d, hd, e, he, γ, hγ, h1, h2⟩ => h1 ▸ ⟨he, d, hd, γ, hγ, h2.symm⟩,
+    fun ⟨he, d, hd, γ, hγ, h⟩ => ⟨d, hd, d', he, γ, hγ, rfl, h.symm⟩⟩
+
+/-- **What the content read decides** (jinaga-spec#94). The rules admit `u`
+to the content of `key` with the proof exactly when, for some rule, some
+descendant `d'` of its share specification and some assignment a
+correspondence of the proof to `d'` fixes (`Rule.Assigns`), the rule names
+`u` (`Rule.names_iff`) and `d'` binds an unknown to `key`
+(`Specification.Binds`). So the read is `Policy.Returned` with the
+assignments held to those the proof's shape fixes, no other assignment is
+tried, and each of those is; and with three conditions `Policy.Returned`
+(through `Rule.Names`) does not ask: the rule's user query is bound
+(`Rule.names_iff`), the store holds the givens `d'` uses, and `d'.keySpec` is
+well formed and connected (`Specification.Binds`). -/
+theorem admits_iff {P : Policy} : P.admits g u key p = true ↔
+    ∃ R ∈ P.rules, ∃ d' a, R.Assigns p d' a ∧ R.names g u a = true ∧ d'.Binds g a key := by
+  simp only [Policy.admits, Rule.returns, List.any_eq_true, Prod.exists, Rule.mem_contentMatches, Bool.and_eq_true]
+  exact exists_congr fun R => and_congr_right fun _ => exists_congr fun d' => exists_congr fun a =>
+    and_congr_right fun ⟨_, _, _, _, hγ, _⟩ => and_congr_right fun _ =>
+      keyProof_iff (canonical_of_correspondences hγ).2
+
+/-- An admitted key is one the rules return to the reader. -/
+theorem admits_returned {P : Policy} (h : P.admits g u key p = true) : P.Returned g u key :=
+  let ⟨R, hR, d', a, hA, hn, _, _, hσ⟩ := admits_iff.1 h
+  ⟨R, hR, d', hA.1, a, Rule.names_sound hn, hσ⟩
 
 /-- A rule that returns `key` matches the proof and names `u`. -/
 theorem admits_names {P : Policy} (h : P.admits g u key p = true) : P.names g u p = true ∧ P.matches p = true := by
@@ -436,8 +502,7 @@ under that key. -/
 theorem read_returned {P : Policy} {r : Replicator} (h : r.read P user key p = .ok o) :
     ∃ u, user = some u ∧ P.Returned r.store u key ∧ r.objects.lookup key = some o := by
   obtain ⟨u, rfl, h, ho⟩ := Replicator.read_ok h
-  obtain ⟨R, hR, hr⟩ := List.any_eq_true.1 h
-  exact ⟨u, rfl, ⟨R, hR, Rule.returns_sound hr⟩, ho⟩
+  exact ⟨u, rfl, admits_returned h, ho⟩
 
 /-- SEC-2. -/
 theorem read_integrity {P : Policy} {evs : List Event}

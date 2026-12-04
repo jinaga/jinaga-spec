@@ -1542,6 +1542,77 @@ rule jinaga/jinaga.js#436 puts in the parser, accepts N and J!. This session
 had no jinaga.js or jinaga-server checkout, so neither was confirmed with the
 `jinaga-conformance` runners, and no issue is drafted.
 
+#### jinaga.js refuses by its own feeds (jinaga-spec#95, 2026-12-04)
+
+`inverse-diff.ts` compares `invertSpecification` here and in jinaga.js on 400
+random specifications. Against jinaga.js 6.18.0 (`0346f5b`) 68 disagreed;
+against `c741147` none did. Run again, the 68 are three things, and only the
+last is a divergence that was not already understood:
+
+- **50: an unused given.** The port inverts a specification with a given no
+  match uses (jinaga-spec#60). jinaga.js now accepts one where it is parsed
+  (jinaga/jinaga.js#442), but `invertSpecification` still turns every given
+  into a match, and `shakeTree` throws `The labels with types [...] are not
+  connected to the rest of the graph`: jinaga/jinaga.js#450, open. (The
+  harness used to excuse these by the older `Disconnected specification`
+  message, which is why the step passed at `c741147`.)
+- **17: refused before inversion.** jinaga.js's `invertSpecification` calls
+  `detectDisconnectedSpecification` first, its port of `isConnectedDeep`.
+  `Inverse.lean` checks only `isConnected`, because every endpoint refuses a
+  disconnected specification before inverting it (jinaga-spec#74). On a
+  specification `isConnectedDeep` refuses, the port's inversion goes on to
+  invert it (3) or to refuse it in `shakeTree` with another message (14).
+  Neither is a difference in the inverse: the harness now asks only that
+  jinaga.js refuse such a specification as disconnected, and compares
+  inverses where `isConnectedDeep` holds.
+- **1, and 1 that passed unnoticed: the two connectivity checks disagree.**
+  `detectDisconnectedSpecification` reads jinaga.js's own feeds (`feedsOf`),
+  which walk a match's conditions in the order written. `buildFeeds` joins a
+  match's positive conditions before it walks its negative ones (`flatten`).
+  So the feeds differ whenever a negative condition is written before a
+  positive one on the same match, and with them which specifications have a
+  feed that is a product. Two parser-valid specifications show both
+  directions (jinaga.js 6.18.0, `isConnectedDeep` from `well-formed.ts`):
+
+  ```
+  (c: Company, g: Group) {
+      d: Document [
+          d->company: Company = c
+          !E { b: Ban [ b->document: Document = d ]  a: Admin [ a->group: Group = g ] }
+          E { s: Share [ s->document: Document = d  s->group: Group = g ] }
+      ]
+  } => d
+  ```
+
+  jinaga.js refuses it where it is parsed: its excluding feed is `d, b, a`,
+  a product of the chains of `c` and `g`. `isConnectedDeep` accepts it: the
+  excluding feed is `d, s, b, a`, which `s` joins. With the two conditions
+  swapped both accept it.
+
+  ```
+  (c: Company, g: Group) {
+      d: Document [
+          d->company: Company = c
+          E { s: Share [ s->document: Document = d  !E { r: Revoke [ r->share: Share = s ] } ] }
+          E { t: Tag [ t->document: Document = d ]  a: Admin [ a->group: Group = g ] }
+      ]
+      x: Thing [ x->group: Group = g  x->document: Document = d ]
+  } => d
+  ```
+
+  jinaga.js accepts it and builds two feeds: its excluding feed is `d, s, r`.
+  `isConnectedDeep` refuses it: the excluding feed is `d, s, t, a, r`, and
+  nothing in it joins `a` to the rest until `x`.
+
+  This is jinaga/jinaga.js#463, open: replace `feedsOf` with a port of
+  `buildFeeds`, which `detectDisconnectedSpecification` calls directly. No
+  new issue is filed; the refusal is a consequence #463's text does not
+  state. Until it closes the harness counts a specification the two checks
+  disagree on and does not compare its inverses.
+
+jinaga/jinaga.js#141, which `docs/status.md` named for the 50, is closed: it
+was the given joined only inside an existential condition.
+
 ## Unused givens are allowed (jinaga-spec#60)
 
 Decided 2026-11-23: a given no match uses must not cause refusal anywhere.
@@ -1771,7 +1842,7 @@ theorem holds for every policy.
 
 | | theorem | statement |
 |---|---|---|
-| SEC-1, T4 | `read_returned` | a read returns an object only to an authenticated user to whom the rules return the key on the store at the time of the read (`Policy.Returned`: some descendant of some rule's share specification has a solution, every condition applied, binding one of its unknowns to the key, from givens under which the rule names the user), and only the object stored under that key (jinaga-spec#88) |
+| SEC-1, T4 | `read_returned`, `admits_returned`, `admits_iff` | a read returns an object only to an authenticated user to whom the rules return the key on the store at the time of the read (`Policy.Returned`: some descendant of some rule's share specification has a solution, every condition applied, binding one of its unknowns to the key, from givens under which the rule names the user), and only the object stored under that key (jinaga-spec#88); `admits_iff` says exactly which of those keys it returns, and `admits_returned` is the half T4 needs (jinaga-spec#94) |
 | T5 | `admits_erase`, `admits_rules_erase`, `reactive_erase`, `read_erase` | no content decision reads a fact, field or hash projection, of the proof or of a rule |
 | T6, in part | `read_objects_returned`, `cached_read_events` | the content read reads the objects only at a key the rules return to the reader, and through the cache depends on no earlier read |
 | T7 | `content_own`, `content_equivalent` | a rule's own specification, or any of the same canonical form, reads the content of every fact a solution from givens that name the reader binds to an unknown |
@@ -1781,7 +1852,7 @@ theorem holds for every policy.
 | | `yields_iff_reads` | a proof yields a fact exactly when some result a replica reads (`Specification.Reads`) names it, at some depth of child specifications |
 | SEC-5 | `read_noninterference`, `write_noninterference` | to a reader the rules do not admit, or a writer they refuse, the answer does not depend on which objects are stored |
 | | `read_admitted`, `write_accepted` | an admitted reader with a bound proof gets the object, or 404 `not_uploaded`; an authorized upload of matching bytes within the constraints is stored, or answered 200 if the key already holds one |
-| RR-4 | `confirms_eq_yields`, `keyProof_sound`, `keyProof_complete` | the check `read` runs, `Proof.confirms` (bind the fact as a result and look for a solution), is `Proof.yields` on every proof whose descendants are well formed; on a rule descendant's key specification it holds exactly when a solution from the assignment binds an unknown to the key |
+| RR-4 | `confirms_eq_yields`, `keyProof_iff` (`keyProof_sound`, `keyProof_complete`) | the check `read` runs, `Proof.confirms` (bind the fact as a result and look for a solution), is `Proof.yields` on every proof whose descendants are well formed; on a canonical rule descendant's key proof, bound, it holds exactly when the descendant binds the key (`Specification.Binds`): a solution from the assignment binds an unknown to the key, the store holds the givens the descendant uses, and its key specification is well formed and connected |
 | RR-1 | `read_badRequest`, `Proof.bound_iff` | an authenticated read is 400 exactly when the proof is not `Proof.Bound`: a fact for every given, every descendant well formed, and the specification connected, which `Proof.bound` decides |
 | RW-6 | `write_tooLarge` | an authorized upload to a content-bearing fact that breaks the constraints is 413, and stores nothing, whether or not its bytes match the content hash |
 | | `Replicator.save_fresh`, `Replicator.run_closed` | a save stores the whole batch, and only if it is fresh, or nothing; after any history the store holds every predecessor of each fact it holds |
@@ -2370,9 +2441,94 @@ facts outside Relevant(u, G), which T6 allows as "which rules name `u`", but
 separating that from the rest needs a proof that a rule's key specification,
 under a naming assignment, reads only its feeds' facts (`feeds_cover` for the
 key specification). Intersected feeds are not modelled; T1 is false of them
-("Intersected feeds are not sound", below). T4 quantifies over
-every assignment of a rule's givens, so it does not fix which assignments the
-check tries; the vectors do (`ContentMutants.lean`, the `vectors:` mutants).
+("Intersected feeds are not sound", below).
+
+**Which assignments the check tries (jinaga-spec#94, 2026-12-04).** T4
+quantifies over every assignment of a rule's givens, so by itself it does not
+say which ones the check tries: a mutant that tries every assignment of the
+same types (jinaga/jinaga.js#477), or compares forms more loosely, admits
+only keys in Returned and passes T4. `admits_iff` (`Proofs/Content.lean`)
+closes that: `Policy.admits` holds exactly when, for some rule and some
+descendant `d'` of its share specification, some assignment a correspondence
+of a descendant of the proof to `d'` fixes (`Rule.Assigns`) names the reader
+(`Rule.names_iff`: no user query, or a bound one that yields them) and binds
+the key (`Specification.Binds`: `d'.keySpec` well formed and connected, the
+givens `d'` uses held by the store, and a solution of `d'`'s matches binding
+an unknown to the key). It is `Policy.Returned` with the assignment held to
+those the proof's shape fixes, and with three conditions Returned leaves
+out: a user query that is bound (`Rule.Names` asks only that it yield the
+reader), held givens, and a key specification the engine can run. Both
+directions were already there as `keyProof_sound`, `keyProof_complete` and
+`content_equivalent`; the theorem only states them as one equivalence
+(`keyProof_iff` for the key), and `read_returned` and `content_equivalent`
+are now its corollaries.
+
+*The three conditions are each reachable with a bound proof.* A review
+asked whether the key specification's check could fail at all once a bound
+proof corresponds to the rule's descendant. It can, both halves, because a
+canonical form records neither what a label is called nor the order the
+matches are written in:
+
+- a rule that names an unknown `__f`, the reserved label, has the canonical
+  form of the proof that names it `d`, and its key specification is not
+  well formed (`rule-declares-reserved-label`);
+- `isConnectedDeep` asks that every feed be joined, and a feed that stops
+  at a negative condition holds the matches written before it. A rule
+  `(g, u) { d: Document [d->group = g] a: Author [a->user = u, !E { Ban }]
+  c: Comment [c->doc = d, c->author = a] }` has a feed `d, a, Ban` with
+  nothing joining `d` to `a`; the proof with `a` written first has the feeds
+  `a, Ban` and `a, d, c`, is bound, and has the same canonical form
+  (`rule-feed-not-joined`). The rule returns nothing through it; written
+  author first, it returns the comment.
+
+So admission is not invariant under reordering a rule's matches, though the
+canonical form is: the second case is the standing decision that a
+disconnected feed is refused, not reordered (jinaga-spec#55), applied to a
+rule. Whether a rule's key specification should instead be run in an order
+in which it is connected is not decided here. A rule whose user query is not
+bound names no one (`user-query-not-bound`). Each of the three has a mutant
+that skips the check and a vector that catches it; the TypeScript port
+passes the three vectors unchanged.
+
+`check-content` tests the only-if half of `admits_iff` on every bound read
+by an authenticated user: it reports `admits_iff` when a mutant admits a
+read and the right side fails. The right side is the decision with nothing
+changed, written as the theorem's right side is (the assignments of
+`Rule.Assigns`, `Rule.names`, and `Specification.Binds` clause by clause;
+`Admission.admits`), which the check also confirms is `Policy.admits` on
+every read. The other half, a mutant that refuses where the right side
+holds, is `read_admitted`'s: the reader the rules admit is not served. The
+mutants that only the vectors caught are now caught by `admits_iff`:
+matching a rule specification that contains the proof's, ignoring not-exists
+conditions, nested conditions or the facts merged into givens, trying every
+assignment by type, dropping a zero-role path condition, and skipping the
+check that the rule's givens are held. Taking only the first correspondence
+refuses a reader the rules admit, so `read_admitted` catches it.
+
+Most of those are caught through the fixture, which is one fixed scenario
+appended to half the histories, not through the random histories. The
+change added five reads and three rules to it, and each is needed, measured
+by dropping each in turn on seed 1's first 150 histories (82 of which end
+with the fixture):
+
+| fixture entry dropped | mutant | caught on, with and without |
+|---|---|---|
+| read of 870, `documentsInBoth`, through the second correspondence (or its rule) | take only the first correspondence | 82, 0 |
+| read of 872, `primaryAndSecondary`, groups the other way round | try every type-matching assignment | 83, 1 |
+| read of 844, `archivedDocuments` less `e = d` | drop a zero-role path condition | 82 by `admits_iff`, 82 by `read_admitted` only |
+| read of 802, the group in the tuple | ignore the facts merged into givens | 82, 0 |
+| read of 824, a condition that differs only inside it (or its rule) | ignore the conditions inside conditions | 82, 0 |
+| rule sharing `documentsBesideGroup` with everyone | skip the check that the givens are held | 82, 0 |
+
+So on that run the random histories reached one of these six mutants, once.
+An earlier version of this section said four reads and listed four shapes;
+it left out the read of 844 and the rule. The three mutants added in review
+(a user query, or a key specification, run without the check that it is
+bound, well formed, or connected) are caught the same way, on the 82
+histories that end with the fixture, by three more reads and rules, and on
+no other history of that run. On 1000 histories each is caught on 488
+(seed 1) and 489 (seed 2), by `admits_iff`, and the real handlers break no
+statement.
 
 **Rejected along the way.**
 

@@ -61,7 +61,14 @@ last checked; check the issue before acting on one.
   (`read_returned`) says the read returns only keys in Returned(u, G):
   never an ancestor (a banned document's revision does not open the banned
   prior), a given, or a fact bound only inside a condition (a Ban inside
-  `!E`, a comment inside `E`). "No feeds" is no longer a refusal of its own:
+  `!E`, a comment inside `E`). `admits_iff` (jinaga-spec#94, 2026-12-04)
+  says exactly what the read decides: Returned, with the assignment held to
+  those a correspondence of the proof fixes (`Rule.Assigns`), and three
+  conditions Returned does not ask: the rule's user query bound, the givens
+  held, and the rule's key specification well formed and connected. A rule
+  whose matches are connected only in another order than written returns
+  nothing (`rule-feed-not-joined`), as a disconnected feed is refused, not
+  reordered. "No feeds" is no longer a refusal of its own:
   a rule `(d) { x [x = d] } => x` returns `x` to the users it names. The
   proof's projection plays no part (T5, `admits_erase`), so
   `key-through-a-field` is admitted as an instance of it, and the
@@ -171,11 +178,6 @@ last checked; check the issue before acting on one.
   specification, under an assignment that names the reader, reads only facts
   of that rule's feeds (`feeds_cover` read for the key specification). The
   feed endpoint and `/load` have T1 and T2, not T6.
-- jinaga-spec#94 (from #88), T4 is stated against Returned, which quantifies over every
-  assignment of a rule's givens; the check tries only those a correspondence
-  fixes. Which assignments it tries is fixed by the vectors and
-  `read_admitted`, not by a theorem; the `vectors:` mutants in
-  `ContentMutants.lean` are the ones only vectors catch.
 
 - jinaga-spec#45: superseded by jinaga-spec#60 (2026-11-24). Unused givens
   are allowed: `ConnectedDescendants` (`Connected.lean`) no longer asks that
@@ -194,11 +196,16 @@ last checked; check the issue before acting on one.
   code was fixed in `287ef39`.
 - jinaga-spec#13: exactness when a batch's reads see later batches.
 - jinaga-spec#20: purge and purge compliance.
-- jinaga-spec#95: `verify.sh` fails at `inverse-diff.ts` against current
-  jinaga.js (68 of 400 disagree: `shakeTree` refusing unused givens,
-  jinaga/jinaga.js#141, and the new parse-time connectivity check). The
-  step was never updated when `run-vectors.ts` stopped excusing unused
-  givens. CI runs no jinaga.js cross-check, so only a local run shows it.
+- jinaga.js's `invertSpecification` and connectivity check differ from the
+  spec in two known ways, which `inverse-diff.ts` counts instead of failing
+  (jinaga-spec#95, 2026-12-04): jinaga/jinaga.js#450 (`shakeTree` throws for
+  a given no match uses) and jinaga/jinaga.js#463
+  (`detectDisconnectedSpecification` reads jinaga.js's own feeds, so it
+  refuses and accepts different specifications from `isConnectedDeep`;
+  `docs/findings.md`, "jinaga.js refuses by its own feeds"). Remove each
+  excusal from `inverse-diff.ts` when its issue closes. CI still runs no
+  jinaga.js cross-check, so only a local run with `JINAGA_JS` set shows a
+  regression.
 - jinaga.js and jinaga-server port the #88 rules: jinaga/jinaga.js#479
   (canonical forms in `DistributionEngine`, and the conformance pin) and
   jinaga/jinaga-server#323 (content policy, `/read`, SQL, intersected
