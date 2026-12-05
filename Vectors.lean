@@ -1035,6 +1035,118 @@ def checkStreamCases : IO Unit := do
     unless streamCases.any (·.catches.contains label) do
       throw <| IO.userError s!"no stream vector catches the mutant \"{label}\""
 
+/-! ## Feed identity vectors (jinaga-spec#115) -/
+
+/-- The identity of a feed: its text's SHA-512, URL-safe base64 with no padding. -/
+def feedIdentity (f : Feed) : String := Sha512.base64Url (Sha512.digest f.text.toUTF8)
+
+def factRefToJson (r : FactRef) : Json := Json.mkObj [("type", r.type), ("hash", r.hash)]
+
+/-- A feed vector's fields for one feed: the specification, its start, and
+the serialization (`Feed.text`) and identity of the feed it is (null if it is
+none, `Feed.of`). -/
+def feedFields (pre : String) (s : Specification) (start : List (Name × FactRef)) : List (String × Json) :=
+  let field (n : String) := if pre.isEmpty then n else pre ++ n.capitalize
+  let f := Feed.of s start
+  [(field "feed", specificationToJson s), (field "feedText", describeSpecification s),
+    (field "start", Json.mkObj (start.map fun (n, r) => (n, factRefToJson r))),
+    (field "serialization", match f with | some f => Json.str f.text | none => Json.null),
+    (field "identity", match f with | some f => Json.str (feedIdentity f) | none => Json.null)]
+
+def feedIdentityVector (c : FeedIdentityCase) : Json :=
+  Json.mkObj ([("name", Json.str c.name), ("description", Json.str c.description)] ++ feedFields "" c.feed c.start ++
+    match c.other with
+    | some (o, st) => feedFields "other" o st ++ [("same", Json.bool c.same)]
+    | none => [])
+
+/-- The wrong identities a reasonable implementer might compute, each a key
+of a feed (jinaga-spec#115). Each but the last must be caught by a named
+vector; the last must give every vector's key. -/
+def feedIdentityMutants : List (String × (Feed → List Nat) × Bool) :=
+  let formKey (f : Feed) (o : List (Label × FactRef)) := (f.spec.form.canon (o.map (·.1.name))).2
+  let noStarts (f : Feed) : Feed := { f with given := f.given.map fun e => (e.1, { type := e.1.type, hash := "" }) }
+  [ -- jinaga.js's `computeFeedHash`: the used givens and the unknowns numbered as written, nothing sorted.
+    ("the skeleton in written order", fun f =>
+      let s := ({ f with given := f.used } : Feed).spec
+      let name (x : Name) : Name := match indexIn x (s.given.map (·.name)) with
+        | some i => "g" ++ toString i
+        | none => canonicalName "u" s.unknowns s.unknowns x
+      specKey { s.relabel name with given := s.given.map fun l => { l with name := name l.name } } ++
+        listKey refKey (f.used.map (·.2)), true),
+    ("start facts in written given order", fun f => (noStarts f).key ++ listKey refKey (f.given.map (·.2)), true),
+    ("ignoring the start facts", fun f => (noStarts f).key, true),
+    -- An unknown equated with a given, `x [x = g]`, merged into it.
+    ("ignoring the tuple", fun f =>
+      let alias : Match → Option (Name × Name)
+        | .mk u [.path ⟨[], y, []⟩] => if f.given.any (·.1.name == y) then some (u.name, y) else none
+        | _ => none
+      let r := f.matchList.filterMap alias
+      Feed.key { f with matchList := relabelMatches (renamingOf r) (f.matchList.filter fun m => (alias m).isNone) }, true),
+    -- The givens in the first ordering by type that gives the least form, and
+    -- their start facts in that order: which ordering that is, among those a
+    -- symmetry of the form exchanges, depends on how the givens were written.
+    ("an indexing that depends on the assignment picked", fun f =>
+      let byType := (orderings f.used).filter (sortedBy fun e => nameKey e.1.type)
+      let least := leastKey (byType.map (formKey f))
+      match byType.find? (formKey f · == least) with
+      | some o => f.keyIn o
+      | none => [], true),
+    ("the first sorted ordering, not the least", fun f =>
+      match f.candidates with
+      | o :: _ => f.keyIn o
+      | [] => [], true),
+    ("the least over every ordering, not only the sorted ones", fun f => leastKey ((orderings f.used).map f.keyIn), false)]
+
+/-- The bytes of a hex string. -/
+def hexBytes (s : String) : ByteArray :=
+  let digit (c : Char) : Nat := if c.isDigit then c.toNat - '0'.toNat else c.toLower.toNat - 'a'.toNat + 10
+  let rec go : List Char → List UInt8
+    | a :: b :: rest => (digit a * 16 + digit b).toUInt8 :: go rest
+    | _ => []
+  ⟨(go s.toList).toArray⟩
+
+/-- The reference SHA-512 gives every content-hash vector's hash
+(`vectors/content-hash/`), which Node's crypto and jinaga.js's primitives also
+give. -/
+def checkSha512 (dir : System.FilePath) : IO Unit := do
+  let files ← dir.readDir
+  if files.isEmpty then throw <| IO.userError s!"no content-hash vectors in {dir}"
+  for e in files do
+    let v ← IO.ofExcept (Json.parse (← IO.FS.readFile e.path))
+    let bytes : ByteArray := match v.getObjValAs? Nat "ramp" with
+      | .ok n => ⟨(List.range n).toArray.map (·.toUInt8)⟩
+      | .error _ => hexBytes ((v.getObjValAs? String "bytes").toOption.getD "")
+    unless some (Sha512.base64 (Sha512.digest bytes)) == (v.getObjValAs? String "hash").toOption do
+      throw <| IO.userError s!"Sha512.digest is not SHA-512 on {e.fileName}"
+
+/-- The reference SHA-512 gives every content-hash vector's hash; each case
+with no other feed has no identity; each pair is one feed exactly when the
+case says so; each mutant is caught by a named vector, or gives every
+vector's key. -/
+def checkFeedIdentityCases : IO Unit := do
+  -- The content-hash vectors are written by hand, not by this program: read
+  -- from the checkout, whatever directory the vectors are written to.
+  checkSha512 ("vectors" / "content-hash")
+  let pairs := feedIdentityCases.filterMap fun c => do
+    let (o, st) ← c.other
+    pure (c, (← Feed.of c.feed c.start), (← Feed.of o st))
+  for c in feedIdentityCases do
+    if c.other.isNone && (Feed.of c.feed c.start).isSome then
+      throw <| IO.userError s!"feed identity case {c.name}: a case with no other feed must have no identity"
+  for (c, f, g) in pairs do
+    unless (f.key == g.key) == c.same do
+      throw <| IO.userError s!"feed identity case {c.name}: the keys are not as the case says"
+  for (label, m, caught) in feedIdentityMutants do
+    if caught then
+      let by_ := pairs.filter fun (c, f, g) => (m f == m g) != c.same
+      if by_.isEmpty then throw <| IO.userError s!"no feed identity vector catches the mutant \"{label}\""
+      IO.println s!"  feed identity mutant \"{label}\" caught by {", ".intercalate (by_.map (·.1.name))}"
+    else
+      for (c, f, g) in pairs do
+        unless m f == f.key && m g == g.key do
+          throw <| IO.userError s!"feed identity mutant \"{label}\" changes the key of {c.name}"
+      IO.println s!"  feed identity mutant \"{label}\" gives every vector's key"
+
 def main (args : List String) : IO Unit := do
   let root : System.FilePath := args.headD "vectors"
   let splitDir := root / "split"
@@ -1067,6 +1179,11 @@ def main (args : List String) : IO Unit := do
     if !c.renamedBy.isEmpty && c.share.isLegalRenaming (renamingOf c.renamedBy) && !c.same then
       throw <| IO.userError s!"{c.name}: a legal renaming with another normal form"
     IO.FS.writeFile (normalFormDir / s!"{c.name}.json") ((normalFormVector c).pretty ++ "\n")
+  let feedIdentityDir := root / "feed-identity"
+  IO.FS.createDirAll feedIdentityDir
+  checkFeedIdentityCases
+  for c in feedIdentityCases do
+    IO.FS.writeFile (feedIdentityDir / s!"{c.name}.json") ((feedIdentityVector c).pretty ++ "\n")
   let factReadDir := root / "fact-read"
   IO.FS.createDirAll factReadDir
   checkFactReadCases

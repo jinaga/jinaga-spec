@@ -1,0 +1,42 @@
+{"start": {"g": {"type": "Group", "hash": "hashOfGroupA"}},
+ "serialization":
+ "[1,1,71,1,114,1,111,1,117,1,112,0,1,71,1,114,1,111,1,117,1,112,0,1,104,1,97,1,115,1,104,1,79,1,102,1,71,1,114,1,111,1,117,1,112,1,65,0,0,1,1,1,0,1,1,1,0,1,0,1,1,1,1,1,103,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,1,1,71,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,0,1,1,1,0,0,1,1,1,1,1,1,0,1,1,1,1,1,103,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,1,1,71,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,0,1,0,1,0,1,0,0,0,1,1,1,0,1,1,1,0,1,1,1,1,1,103,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,1,1,71,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,0,1,0,1,1,1,0,0,1,1,1,1,1,1,0,1,0,1,1,1,1,1,103,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,1,1,71,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,0,1,0,1,0,0,0,0,1,1,1,68,1,111,1,99,1,117,1,109,1,101,1,110,1,116,0,0,0,1,1,0,0,1,0,1,1,1,103,1,114,1,111,1,117,1,112,0,1,71,1,114,1,111,1,117,1,112,0,0,1,1,0,0,0,0]",
+ "same": true,
+ "otherStart":
+ {"h": {"type": "Group", "hash": "hashOfGroupB"},
+  "g": {"type": "Group", "hash": "hashOfGroupA"}},
+ "otherSerialization":
+ "[1,1,71,1,114,1,111,1,117,1,112,0,1,71,1,114,1,111,1,117,1,112,0,1,104,1,97,1,115,1,104,1,79,1,102,1,71,1,114,1,111,1,117,1,112,1,65,0,0,1,1,1,0,1,1,1,0,1,0,1,1,1,1,1,103,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,1,1,71,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,0,1,1,1,0,0,1,1,1,1,1,1,0,1,1,1,1,1,103,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,1,1,71,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,0,1,0,1,0,1,0,0,0,1,1,1,0,1,1,1,0,1,1,1,1,1,103,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,1,1,71,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,0,1,0,1,1,1,0,0,1,1,1,1,1,1,0,1,0,1,1,1,1,1,103,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,1,1,71,1,1,1,114,1,1,1,111,1,1,1,117,1,1,1,112,1,0,1,0,1,0,1,0,0,0,0,1,1,1,68,1,111,1,99,1,117,1,109,1,101,1,110,1,116,0,0,0,1,1,0,0,1,0,1,1,1,103,1,114,1,111,1,117,1,112,0,1,71,1,114,1,111,1,117,1,112,0,0,1,1,0,0,0,0]",
+ "otherIdentity":
+ "o2s1fqH0jiIiVkVdlAkQU4YnLpBGP2lEshnokAYDe1PW8FboMjQ3HUVgmtDuIUaZP6NL4hKQL9SQVwABSgZr7A",
+ "otherFeedText":
+ "(g: Group, h: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+ "otherFeed":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "Group", "name": "h"}, "conditions": []}]},
+ "name": "unused-given",
+ "identity":
+ "o2s1fqH0jiIiVkVdlAkQU4YnLpBGP2lEshnokAYDe1PW8FboMjQ3HUVgmtDuIUaZP6NL4hKQL9SQVwABSgZr7A",
+ "feedText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+ "feed":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "description":
+ "A group's documents, and the same with a second given `h` that no match uses, from either group: the form is taken inside the givens the matches use, so one feed, one identity. Numbering every given, used or not, gives two."}
