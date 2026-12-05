@@ -26,8 +26,10 @@ batch wakes the stream (`Policy.wakesFeed`) when
   test). A candidate of a negative existential condition is one, so a
   membership's removal wakes the stream, and its restore does too.
 
-A feed whose givens and matches are not well formed has inverses no theorem
-covers, so every accepted batch wakes it.
+A feed that is not bound (`Proof.bound`: well formed, connected, the right
+number of givens) is answered 400 on every store (`Replicator.feed`), so no
+batch wakes its stream. A bound feed's `tupleSpec` is well formed
+(`isWellFormed_tupleSpec`), which the inverses' theorems ask.
 
 A woken stream answers `Replicator.feed` on the store with the batch: the
 same distribution check as every page, so waking is never a way around it.
@@ -58,20 +60,19 @@ that connects them (`Rule.feeds`), not only the order it is written in. -/
 def Policy.feedUserProofs (P : Policy) (f : Proof) : List Proof :=
   P.rules.flatMap fun R => (R.assignments f).filterMap R.userProof
 
-/-- Saving the fresh batch `B` onto `g` may change the feed's tuples: its
-givens and matches are not well formed, or one of its givens arrives in `B`,
-or some inverse of it, reordered to start at a fact of `B`, has a candidate
-row. -/
+/-- Saving the fresh batch `B` onto `g` may change the feed's tuples: one of
+its givens arrives in `B`, or some inverse of it, reordered to start at a
+fact of `B`, has a candidate row. -/
 def Proof.tuplesMayChange (f : Proof) (g : Graph) (B : List Fact) : Bool :=
   let s := f.spec.tupleSpec
   let env := f.spec.bindGivens f.givens
-  !isWellFormed s || B.any (fun b => s.given.any (env ·.name == some b.id)) || !(candidates s env g B).isEmpty
+  B.any (fun b => s.given.any (env ·.name == some b.id)) || !(candidates s env g B).isEmpty
 
 /-- Saving the fresh batch `B` onto `g` wakes `u`'s stream of the feed `f`:
-it may change the feed's tuples, or whether some rule whose feeds correspond
-to `f` names `u`. -/
+the feed is bound, and the batch may change its tuples, or whether some rule
+whose feeds correspond to `f` names `u`. -/
 def Policy.wakesFeed (P : Policy) (g : Graph) (B : List Fact) (u : User) (f : Proof) : Bool :=
-  f.tuplesMayChange g B || (P.feedUserProofs f).any (·.mayChange g B u)
+  f.bound && (f.tuplesMayChange g B || (P.feedUserProofs f).any (·.mayChange g B u))
 
 /-- An open stream: the `id`-th request, `user` subscribing to the feed
 `feed`, and the last answer sent. -/

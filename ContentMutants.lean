@@ -867,10 +867,12 @@ def Prepared.feedCorrs (k : Prepared) (f : Specification) : List (List Corrs) :=
   ((k.specs.findSome? fun (_, fs) => fs.find? (·.1 == f)).map (·.2)).getD (k.corrsOf f)
 
 /-- `Replicator.feed`, from the feed's correspondences to each rule's feeds;
-without `check`, the tuples whoever asks. -/
+without `check`, the tuples whoever asks; without `badRequest`, a feed that
+is not bound answered as one that is. -/
 def Prepared.feed (k : Prepared) (r : Replicator) (u : User) (f : Proof) (css : List (List Corrs))
-    (check : Bool := true) : FeedResponse :=
-  if !check || ({} : Distribution).coversFeed k r.store u (f, css) then
+    (check badRequest : Bool := true) : FeedResponse :=
+  if badRequest && !k.bound f then .badRequest
+  else if !check || ({} : Distribution).coversFeed k r.store u (f, css) then
     .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
   else .forbidden
 
@@ -879,8 +881,8 @@ structure StreamMutant where
   anchor : Bool := true
   /-- A candidate of the feed's own inverses wakes it. -/
   own : Bool := true
-  /-- A feed whose `tupleSpec` is not well formed wakes on every batch. -/
-  fallback : Bool := true
+  /-- Only a stream of a bound feed wakes. -/
+  gate : Bool := true
   /-- A candidate of the user query of a rule whose feeds correspond wakes it. -/
   users : Bool := true
   /-- The user queries' inverses: for gained and lost results. -/
@@ -891,6 +893,8 @@ structure StreamMutant where
   every : Bool := false
   /-- A woken page is checked, as `Replicator.feed` checks it. -/
   check : Bool := true
+  /-- A feed that is not bound is answered 400, as `Replicator.feed` answers it. -/
+  badRequest : Bool := true
   /-- The comparison the wake-up's user queries are found with, if not the
   decision's (`Policy.feedUserProofs` iterates `Rule.covers`' assignments). -/
   wakeCorr : Option Corr := none
@@ -903,11 +907,11 @@ def StreamMutant.wakes (m : StreamMutant) (k : Prepared) (g : Graph) (B : List F
   let (k, css) := match m.wakeCorr with
     | some c => let k := k.withCorr c false false; (k, k.corrsOf f.spec)
     | none => (k, css)
-  m.every || (m.fallback && !isWellFormed s) || (m.anchor && B.any fun b => s.given.any (env ·.name == some b.id)) ||
+  (!m.gate || k.bound f) && (m.every || (m.anchor && B.any fun b => s.given.any (env ·.name == some b.id)) ||
     (m.own && !(candidates s env g B).isEmpty) ||
     (m.users && (k.feedUserProofs f css).any fun q => q.spec.descendants.any fun d =>
       (candidatesWith m.userInverses true (fun g B _ => g ++ B) d (d.bindGivens q.givens) g B).any fun row =>
-        !m.reader || row.contains (some u))
+        !m.reader || row.contains (some u)))
 
 /-- `Streams`, each open stream with its feed's correspondences to each rule's feeds. -/
 structure MStreams where
@@ -922,7 +926,7 @@ def streamStepWith (m : StreamMutant) (k : Prepared) (s : MStreams) :
     let r := s.replicator.step k.policy (.save B)
     if s.replicator.store.accepts B then
       let woken := fun ((x, css) : Subscription × List (List Corrs)) => m.wakes k s.replicator.store B x.user x.feed css
-      let answer := fun ((x, css) : Subscription × List (List Corrs)) => k.feed r x.user x.feed css m.check
+      let answer := fun ((x, css) : Subscription × List (List Corrs)) => k.feed r x.user x.feed css m.check m.badRequest
       let subs := s.subs.map fun xc => if woken xc then ({ xc.1 with last := answer xc }, xc.2) else xc
       ({ s with replicator := r, subs, count := s.count + 1 },
         (s.subs.filter woken).map fun xc => (xc.1.id, answer xc))
@@ -930,7 +934,7 @@ def streamStepWith (m : StreamMutant) (k : Prepared) (s : MStreams) :
   | .event e => ({ s with replicator := s.replicator.step k.policy e, count := s.count + 1 }, [])
   | .subscribe u f =>
     let css := k.feedCorrs f.spec
-    let x : Subscription := { id := s.count, user := u, feed := f, last := k.feed s.replicator u f css }
+    let x : Subscription := { id := s.count, user := u, feed := f, last := k.feed s.replicator u f css m.check m.badRequest }
     ({ s with subs := s.subs ++ [(x, css)], count := s.count + 1 }, [(x.id, x.last)])
 
 def streamMutants : List (String × StreamMutant) := [
@@ -939,7 +943,8 @@ def streamMutants : List (String × StreamMutant) := [
   ("stream_served: serve a woken page without the distribution check", { check := false }),
   ("precision: wake on every batch", { every := true }),
   ("precision: wake on a user query's candidates for any reader", { reader := false }),
-  ("hypothesis: trust the inverses of a feed that is not well formed", { fallback := false }),
+  ("RR-1: answer a feed that is not bound as one that is", { badRequest := false }),
+  ("precision: wake a stream of a feed that is not bound", { gate := false }),
   ("stream_current: wake on the user queries of a rule's feeds in the order it is written",
     { wakeCorr := some (ruleFeedsOf fun R _ => [R.share]) })
 ]

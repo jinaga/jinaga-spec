@@ -864,6 +864,7 @@ def checkContentCases : IO Unit := do
 def feedResponseToJson : FeedResponse → Json
   | .page ts => Json.mkObj [("status", Json.num 200), ("code", "ok"),
       ("tuples", Json.arr (ts.map fun t => Json.arr (t.map fun (x : Nat) => Json.num x).toArray).toArray)]
+  | .badRequest => Json.mkObj [("status", Json.num 400), ("code", "bad_request")]
   | .unauthenticated => Json.mkObj [("status", Json.num 401), ("code", "unauthenticated")]
   | .forbidden => Json.mkObj [("status", Json.num 403), ("code", "forbidden")]
 
@@ -877,7 +878,7 @@ def feedAnswersWith (m : FactMutant) (k : Prepared) (r : Replicator) (user : Opt
   match user with
   | none => p.feeds.map fun _ => .unauthenticated
   | some u => (p.feeds.zip (m.distribution.serves k r.store u p)).map fun (f, served) =>
-    if served then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens)) else .forbidden
+    if !f.bound then .badRequest else if served then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens)) else .forbidden
 
 /-- Each read's answer, and each of its feeds' (`feedAnswers`), by the fact read `m` makes. -/
 def JinagaSpec.FactReadCase.runWith (c : FactReadCase) (m : Option FactMutant) :

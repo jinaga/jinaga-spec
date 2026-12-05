@@ -105,6 +105,7 @@ export interface Response { status: number; code: Code; bytes?: string }
 /** A feed request's answer (`FeedResponse`, JinagaSpec/Serve.lean). */
 export type FeedResponse =
     | { status: 200; code: "ok"; tuples: FactId[][] }
+    | { status: 400; code: "bad_request" }
     | { status: 401; code: "unauthenticated" }
     | { status: 403; code: "forbidden" };
 
@@ -391,12 +392,13 @@ export class ContentStore {
     }
 
     /**
-     * A page of the feed, run with its givens: its tuples, if some rule
-     * covers it for the user; otherwise 403 (`Replicator.feed`,
-     * JinagaSpec/Serve.lean).
+     * A page of the feed, run with its givens: 400 if it is not bound
+     * (`bound`, as `read` asks); its tuples, if some rule covers it for the
+     * user; otherwise 403 (`Replicator.feed`, JinagaSpec/Serve.lean).
      */
     feed(user: User | null, feed: Proof): FeedResponse {
         if (user === null) return { status: 401, code: "unauthenticated" };
+        if (!bound(feed)) return { status: 400, code: "bad_request" };
         if (!this.policy.rules.some(r => this.covers(r, user, feed))) return { status: 403, code: "forbidden" };
         return { status: 200, code: "ok", tuples: this.tuples(feed) };
     }

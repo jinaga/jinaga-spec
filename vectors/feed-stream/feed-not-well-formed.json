@@ -20,13 +20,13 @@
      "id": 10}],
    "expected": []},
   {"subscribe": {"user": 100, "givens": [1]},
-   "expected": [{"stream": 2, "answer": {"status": 403, "code": "forbidden"}}]},
-  {"save":
-   [{"type": "Tombstone",
-     "predecessors": [{"role": "document", "id": 10}],
-     "id": 33}],
    "expected":
-   [{"stream": 2, "answer": {"status": 403, "code": "forbidden"}}]}],
+   [{"stream": 2, "answer": {"status": 400, "code": "bad_request"}}]},
+  {"save":
+   [{"type": "Document",
+     "predecessors": [{"role": "group", "id": 1}],
+     "id": 12}],
+   "expected": []}],
  "source": "jinaga-spec#102",
  "rules":
  [{"userText":
@@ -429,4 +429,4 @@
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "description":
- "Alice subscribes to a feed that declares `d` twice. It is not well formed, so no theorem covers its inverses, and every batch the store accepts wakes the stream, a tombstone of the plan included. No rule's feed corresponds to it, so each answer is 403."}
+ "Alice subscribes to a feed that declares `d` twice. It is not well formed, so it is not bound, and the feed endpoint answers 400 on every store, as `/read` answers a proof (RR-1). A document saved in group A cannot change that answer, so it wakes nothing. A stream that wakes on a feed that is not bound sends the 400 again."}

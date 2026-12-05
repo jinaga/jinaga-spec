@@ -775,8 +775,9 @@ nothing. Compare `tuples` as a set. A batch wakes a stream when a given of
 the feed arrives in it, when an inverse of the feed (projecting every
 unknown, `Specification.tupleSpec`) has a candidate, or when the user query of
 a rule whose feeds correspond to the feed, under the assignment the
-correspondence fixes, has a candidate row naming the reader; and every batch
-wakes a feed that is not well formed.
+correspondence fixes, has a candidate row naming the reader. A feed that is
+not bound (`Proof.bound`) is answered 400 (`status` 400, `code`
+`bad_request`), and no batch wakes it.
 
 The cases: `membership-arrives` (refused, then the reader's membership
 wakes the stream and serves the page), `membership-removed` (served, the
@@ -785,7 +786,9 @@ removal wakes it with 403, the restore with the page again),
 refused again), `unrelated-save` and `another-member-joins` (batches that
 wake nothing: a fact no inverse reaches, and another reader's membership),
 `group-arrives` (the feed's given arrives with the reader's membership),
-`feed-not-well-formed` (every batch wakes it) and
+`feed-not-well-formed` and `feed-wrong-givens` (a feed that is not bound,
+declaring a label twice or given the wrong number of facts: 400, and a
+document saved wakes nothing) and
 `membership-arrives-other-writing` (the reader's membership wakes a stream
 of a feed that only another writing of the rule has, `Rule.feeds`,
 jinaga-spec#104; a port that finds the user queries from the rule's feeds in

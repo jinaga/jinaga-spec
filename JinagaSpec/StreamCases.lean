@@ -20,7 +20,8 @@ membership removed, then restored. A document saved while the reader is
 refused wakes the stream, which answers 403 again. A batch no inverse of the
 feed or of a corresponding rule's user query reaches wakes nothing, nor does
 another reader's membership; a feed whose givens arrive in a batch wakes; and
-a feed that is not well formed wakes on every batch. A rule wakes a stream
+a feed that is not bound (not well formed, or with the wrong number of
+givens) is answered 400 and never wakes. A rule wakes a stream
 through the feeds of an order other than the one it is written in
 (jinaga-spec#104).
 -/
@@ -114,10 +115,15 @@ def streamCases : List StreamCase := [
     "Alice subscribes to the documents of group C before the store holds it, and is refused. Group C, its minutes and her membership arrive in one batch: a given of the feed arrives, and so does her membership, so the stream wakes and serves the minutes."
     [.subscribe alice [3], .save [groupC, minutes, aliceInC]],
   make "feed-not-well-formed"
-    "Alice subscribes to a feed that declares `d` twice. It is not well formed, so no theorem covers its inverses, and every batch the store accepts wakes the stream, a tombstone of the plan included. No rule's feed corresponds to it, so each answer is 403."
-    [.subscribe alice [1], save planTombstone]
-    ["hypothesis: trust the inverses of a feed that is not well formed"]
+    "Alice subscribes to a feed that declares `d` twice. It is not well formed, so it is not bound, and the feed endpoint answers 400 on every store, as `/read` answers a proof (RR-1). A document saved in group A cannot change that answer, so it wakes nothing. A stream that wakes on a feed that is not bound sends the 400 again."
+    [.subscribe alice [1], save notes]
+    ["precision: wake a stream of a feed that is not bound"]
     (feed := documentsDeclaredTwice),
+  make "feed-wrong-givens"
+    "Alice, a member of group A, subscribes to group A's documents with two givens for the feed's one. The feed is not bound, so the answer is 400, though its specification is a rule's feed and the rule names her: an endpoint that answers it as a bound feed serves her the plan. A document saved in group A wakes nothing."
+    [.subscribe alice [1, 2], save notes]
+    ["RR-1: answer a feed that is not bound as one that is",
+     "precision: wake a stream of a feed that is not bound"],
   { make "membership-arrives-other-writing"
     "One rule shares, with a group's members, a group's documents' comments not hidden beside their tags not removed, written tags first. Both orders connect every feed, and their feeds differ: comments first, the feed that stops at the hidden comments holds no tag, and only that order has it. A rule's feeds are those of every order that connects them (`Rule.feeds`, jinaga-spec#104). The plan's comment is saved and hidden, and Eve subscribes to group A's hidden comments, the comments-first feed: no rule names her, so she is refused. Her membership of group A is saved: the rule's user query, under the assignment the comments-first feed fixes, now names her, so the batch wakes the stream and it serves the hidden comment. A stream that wakes on the user queries of the rule's feeds in the order it is written finds none, and never asks again; a port that builds the rule's feeds in that order refuses her throughout."
     [.save [planComment, planCommentHidden], .subscribe eve [1], save eveInA]

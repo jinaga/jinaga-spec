@@ -4,8 +4,11 @@ import JinagaSpec.Proofs.Noninterference
 /-!
 # What wakes a feed's stream (jinaga-spec#102)
 
+* `isWellFormed_tupleSpec`: a bound feed's `tupleSpec` is well formed, the
+  hypothesis of the inverses' theorems. A feed that is not bound is answered
+  400 on every store, and never wakes.
 * `tuples_stable`: a fresh batch that `Proof.tuplesMayChange` does not flag
-  leaves the feed's tuples as they were, as a set. A tuple is a row of
+  leaves a bound feed's tuples as they were, as a set. A tuple is a row of
   `Specification.tupleSpec`, and with no given arriving the candidates cover
   every row `evaluate` gains or loses (`candidates_evaluate`).
 * `covers_stable`: a fresh batch that flags no user query the feed endpoint
@@ -30,7 +33,7 @@ variable {g : Graph} {B : List Fact}
 
 theorem FeedResponse.Same.refl : ∀ a : FeedResponse, a.Same a
   | .page _ => fun _ => .rfl
-  | .unauthenticated | .forbidden => rfl
+  | .badRequest | .unauthenticated | .forbidden => rfl
 
 theorem FeedResponse.Same.symm {a b : FeedResponse} (h : a.Same b) : b.Same a := by
   cases a <;> cases b <;> simp_all [FeedResponse.Same]
@@ -44,13 +47,23 @@ theorem tuples_tupleSpec (s : Specification) (g : Graph) (env : Env) :
   simp [Specification.tuples, Specification.evaluate, Specification.tupleSpec, Projection.labels,
     List.flatMap_map, Component.labels, List.filterMap_map, Function.comp_def, ← List.map_eq_flatMap]
 
+/-- A bound feed's `tupleSpec` is well formed: it has the feed's givens and
+matches, which its first descendant checks, and projects only its unknowns. -/
+theorem isWellFormed_tupleSpec {f : Proof} (hb : f.bound = true) : isWellFormed f.spec.tupleSpec = true := by
+  have hd : { f.spec with matchList := f.spec.matchList ++ [] } ∈ f.spec.descendants :=
+    List.mem_map.2 ⟨([], f.spec.projection), by rw [Projection.paths]; exact List.mem_cons_self, rfl⟩
+  have := List.all_eq_true.1 (by simp_all [Proof.bound] : isWellFormedDeep f.spec = true) _ hd
+  simp only [isWellFormed, Bool.and_eq_true, List.append_nil] at this ⊢
+  exact ⟨this.1, by simpa [Specification.tupleSpec, Projection.labels, Component.labels] using
+    fun x hx => Or.inr ⟨x, hx, rfl⟩⟩
+
 /-- **The tuples stand** when `tuplesMayChange` does not flag the batch. -/
-theorem tuples_stable {f : Proof} (hf : Fresh g B) (h : f.tuplesMayChange g B = false) (t : List FactId) :
+theorem tuples_stable {f : Proof} (hb : f.bound = true) (hf : Fresh g B) (h : f.tuplesMayChange g B = false) (t : List FactId) :
     t ∈ f.spec.tuples (g ++ B) (f.spec.bindGivens f.givens) ↔ t ∈ f.spec.tuples g (f.spec.bindGivens f.givens) := by
   simp only [Proof.tuplesMayChange, Bool.or_eq_false_iff, Bool.not_eq_false', List.isEmpty_iff,
     List.any_eq_false, Bool.not_eq_true] at h
-  obtain ⟨⟨hwf, hgiv⟩, hc⟩ := h
-  have hcov := candidates_evaluate _ ((isWellFormed_iff _).1 hwf) hf (f.spec.bindGivens f.givens)
+  obtain ⟨hgiv, hc⟩ := h
+  have hcov := candidates_evaluate _ ((isWellFormed_iff _).1 (isWellFormed_tupleSpec hb)) hf (f.spec.bindGivens f.givens)
     fun b hb => by simpa using hgiv b hb
   simp only [tuples_tupleSpec, List.mem_map]
   exact exists_congr fun a => and_congr_left' ((hcov a).resolve_right (by simp [hc])).symm
@@ -68,10 +81,13 @@ theorem feed_wakes {P : Policy} {r r' : Replicator} {u : User} {f : Proof} (hf :
     (hs : r'.store = r.store ++ B) (hd : ¬ (r'.feed P (some u) f).Same (r.feed P (some u) f)) :
     P.wakesFeed r.store B u f = true := by
   refine Classical.byContradiction fun hw => hd ?_
-  simp only [Bool.not_eq_true, Policy.wakesFeed, Bool.or_eq_false_iff] at hw
-  simp only [Replicator.feed, hs, any_congr_mem fun R hR => covers_stable hR hf hw.2]
+  cases hb : f.bound
+  · simp [Replicator.feed, hb, FeedResponse.Same]
+  simp only [Bool.not_eq_true, Policy.wakesFeed, hb, Bool.true_and, Bool.or_eq_false_iff] at hw
+  simp only [Replicator.feed, hb, Bool.not_true, Bool.false_eq_true, ite_false, hs,
+    any_congr_mem fun R hR => covers_stable hR hf hw.2]
   split
-  · exact tuples_stable hf hw.1
+  · exact tuples_stable hb hf hw.1
   · trivial
 
 /-- **Safety.** Every answer a request sends to a stream is the feed

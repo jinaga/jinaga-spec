@@ -17,8 +17,8 @@ import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { userProof } from "./content-store.ts";
-import type { Fact, FeedResponse, Policy, Proof, Rule } from "./content-store.ts";
+import { bound, userProof } from "./content-store.ts";
+import type { Fact, FeedResponse, Policy, Proof, Rule, User } from "./content-store.ts";
 import { bindGivens, specificationFeeds } from "./content-proof.ts";
 import { assignment, correspondences } from "./canonical.ts";
 import type { Env, Graph } from "./content-proof.ts";
@@ -27,7 +27,7 @@ import type { Row } from "./content-cache.ts";
 import { FeedStreams as Reference, feedUserProofs, tupleSpec } from "./feed-stream.ts";
 import type { Subscription } from "./feed-stream.ts";
 import { buildInverses, buildInversesFor, reorderInverse } from "./inverse-candidates.ts";
-import { descendants, isWellFormed } from "./well-formed.ts";
+import { descendants } from "./well-formed.ts";
 import type { Specification } from "./well-formed.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -80,17 +80,17 @@ const writtenOrderUserProofs = (rules: Rule[], feed: Proof): Proof[] =>
 
 /** `wakesFeed` (./feed-stream.ts), with one rule changed. */
 const wakesWith = (o: { users?: boolean; inverses?: (s: Specification) => Specification[]; anyReader?: boolean;
-    fallback?: boolean; every?: boolean; userProofs?: (rules: Rule[], feed: Proof) => Proof[] }) => class extends Reference {
+    gate?: boolean; every?: boolean; userProofs?: (rules: Rule[], feed: Proof) => Proof[] }) => class extends Reference {
     protected wakes(batch: Fact[], x: Subscription): boolean {
         const s = tupleSpec(x.feed.specification);
         const env = bindGivens(x.feed.specification, x.feed.givens);
-        return o.every === true || (o.fallback !== false && !isWellFormed(s)) ||
+        return (o.gate === false || bound(x.feed)) && (o.every === true ||
             batch.some(b => s.given.some(l => env.get(l.label.name) === b.id)) ||
             candidatesWith(buildInverses, s, env, this.store, batch).length > 0 ||
             (o.users !== false && (o.userProofs ?? feedUserProofs)(this.policy.rules, x.feed).some(q =>
                 descendants(q.specification).some(d =>
                     candidatesWith(o.inverses ?? buildInverses, d, bindGivens(d, q.givens), this.store, batch)
-                        .some(row => o.anyReader === true || row.includes(x.user)))));
+                        .some(row => o.anyReader === true || row.includes(x.user))))));
     }
 };
 
@@ -102,7 +102,14 @@ const mutants: [string, any][] = [
     }],
     ["wake on every batch", wakesWith({ every: true })],
     ["wake on a user query's candidates for any reader", wakesWith({ anyReader: true })],
-    ["trust the inverses of a feed that is not well formed", wakesWith({ fallback: false })],
+    ["answer a feed that is not bound as one that is", class extends Reference {
+        feed(user: User | null, feed: Proof): FeedResponse {
+            if (user === null) return { status: 401, code: "unauthenticated" };
+            if (!this.policy.rules.some(r => this.covers(r, user, feed))) return { status: 403, code: "forbidden" };
+            return { status: 200, code: "ok", tuples: this.tuples(feed) };
+        }
+    }],
+    ["wake a stream of a feed that is not bound", wakesWith({ gate: false })],
     ["wake on the user queries of a rule's feeds in the order it is written", wakesWith({ userProofs: writtenOrderUserProofs })]
 ];
 

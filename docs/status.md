@@ -228,9 +228,14 @@ last checked; check the issue before acting on one.
     (`Policy.feedUserProofs`, defined on `Rule.assignments`, the list
     `Rule.covers` iterates, over the feeds of every connected writing,
     `Rule.feeds`, jinaga-spec#104), has a candidate row naming the reader
-    (`Proof.mayChange`, the content cache's test). A feed that is not well
-    formed wakes on every batch. A woken stream answers `Replicator.feed` on
-    the new store. Proved: a batch that would change a page wakes the stream,
+    (`Proof.mayChange`, the content cache's test). The feed endpoint
+    answers 400 to a feed that is not bound (well formed, connected, the
+    right number of givens: `Proof.bound`, as `/read` answers a proof,
+    RR-1); such a stream never wakes (decided 2026-12-05 on PR #108,
+    replacing "a feed that is not well formed wakes on every batch").
+    jinaga-server validates a feed before it builds it, so this changes
+    nothing it serves. A woken stream answers `Replicator.feed` on the new
+    store. Proved: a batch that would change a page wakes the stream,
     a membership's removal and restore included (`feed_wakes`); every answer
     is the feed endpoint's then (`stream_served`, so T1, `stream_relevant`);
     and every open stream is current after any history (`stream_current`).

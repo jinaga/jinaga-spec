@@ -209,15 +209,15 @@ it, when an inverse of the feed projecting every unknown (`tupleSpec`) has a
 candidate (`candidates`, `content-cache.ts`), or when the user query of a
 rule whose feeds correspond to the feed, under the assignment that
 correspondence fixes (`feedUserProofs`), has a candidate row naming the
-reader (`mayChange`); a feed that is not well formed (`isWellFormed` of its
-`tupleSpec`) wakes on every batch. Every answer must equal the vector's,
+reader (`mayChange`); a feed that is not bound (`bound`) is answered 400
+and never wakes. Every answer must equal the vector's,
 tuples compared as a set. `feedUserProofs` is built on `assignments`, the
 list `covers` iterates, over every connected writing's feeds (`ruleFeeds`,
-jinaga-spec#104). Then seven mutants (wake only on the feed's own
+jinaga-spec#104). Then eight mutants (wake only on the feed's own
 inverses; wake only on the results a user query gains; serve a woken page
 without the distribution check; wake on every batch; wake on a user query's
-candidates for any reader; trust the inverses of a feed that is not well
-formed; wake on the user queries of a rule's feeds in the order it is
+candidates for any reader; answer a feed that is not bound as one that is;
+wake a stream of a feed that is not bound; wake on the user queries of a rule's feeds in the order it is
 written) must each fail some vector. Needs no jinaga.js checkout.
 
 ## Content-hash vectors

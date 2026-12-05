@@ -16,9 +16,10 @@
 //    membership is a candidate of a negative existential condition, so it
 //    wakes the stream, and so does its restore.
 //
-// A feed whose givens and matches are not well formed wakes on every batch:
-// no theorem covers its inverses. A woken stream answers `feed` on the store
-// with the batch, the same distribution check as every page.
+// A feed that is not bound (`bound`: well formed, connected, the right number
+// of givens) is answered 400 on every store, so no batch wakes its stream. A
+// woken stream answers `feed` on the store with the batch, the same
+// distribution check as every page.
 //
 // Proved: a batch that would change a page wakes the stream (`feed_wakes`);
 // every answer a stream sends is the feed endpoint's then (`stream_served`),
@@ -26,12 +27,11 @@
 // stream's last answer is the page the feed endpoint gives now
 // (`stream_current`).
 
-import { ContentStore, accepts, assignments, userProof } from "./content-store.ts";
+import { ContentStore, accepts, assignments, bound, userProof } from "./content-store.ts";
 import type { Fact, FeedResponse, Proof, Rule, User } from "./content-store.ts";
 import { bindGivens } from "./content-proof.ts";
 import type { Graph } from "./content-proof.ts";
 import { candidates, mayChange } from "./content-cache.ts";
-import { isWellFormed } from "./well-formed.ts";
 import type { Specification } from "./well-formed.ts";
 
 /** The specification, projecting every unknown: its rows are a page's tuples (`Specification.tupleSpec`). */
@@ -52,13 +52,13 @@ export const feedUserProofs = (rules: Rule[], feed: Proof): Proof[] =>
 export function tuplesMayChange(feed: Proof, g: Graph, batch: Fact[]): boolean {
     const s = tupleSpec(feed.specification);
     const env = bindGivens(feed.specification, feed.givens);
-    return !isWellFormed(s) || batch.some(b => s.given.some(l => env.get(l.label.name) === b.id)) ||
+    return batch.some(b => s.given.some(l => env.get(l.label.name) === b.id)) ||
         candidates(s, env, g, batch).length > 0;
 }
 
 /** Saving the batch wakes the user's stream of the feed (`Policy.wakesFeed`). */
 export const wakesFeed = (rules: Rule[], g: Graph, batch: Fact[], user: User, feed: Proof): boolean =>
-    tuplesMayChange(feed, g, batch) || feedUserProofs(rules, feed).some(q => mayChange(q, g, batch, user));
+    bound(feed) && (tuplesMayChange(feed, g, batch) || feedUserProofs(rules, feed).some(q => mayChange(q, g, batch, user)));
 
 /** An open stream: the request that opened it, its reader and feed, and the last answer sent (`Subscription`). */
 export interface Subscription { id: number; user: User; feed: Proof; last: FeedResponse }
