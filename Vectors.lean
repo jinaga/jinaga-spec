@@ -1099,8 +1099,10 @@ def checkSha512 (dir : System.FilePath) : IO Unit := do
 with no other feed has no identity; each pair is one feed exactly when the
 case says so; each mutant is caught by a named vector, or gives every
 vector's key. -/
-def checkFeedIdentityCases (root : System.FilePath) : IO Unit := do
-  checkSha512 (root / "content-hash")
+def checkFeedIdentityCases : IO Unit := do
+  -- The content-hash vectors are written by hand, not by this program: read
+  -- from the checkout, whatever directory the vectors are written to.
+  checkSha512 ("vectors" / "content-hash")
   let pairs := feedIdentityCases.filterMap fun c => do
     let (o, st) ← c.other
     pure (c, (← Feed.of c.feed c.start), (← Feed.of o st))
@@ -1155,7 +1157,7 @@ def main (args : List String) : IO Unit := do
     IO.FS.writeFile (normalFormDir / s!"{c.name}.json") ((normalFormVector c).pretty ++ "\n")
   let feedIdentityDir := root / "feed-identity"
   IO.FS.createDirAll feedIdentityDir
-  checkFeedIdentityCases root
+  checkFeedIdentityCases
   for c in feedIdentityCases do
     IO.FS.writeFile (feedIdentityDir / s!"{c.name}.json") ((feedIdentityVector c).pretty ++ "\n")
   let factReadDir := root / "fact-read"
