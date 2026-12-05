@@ -357,3 +357,14 @@ def givenIds (s : Specification) (env : Env) : List FactId := s.given.filterMap 
 def replica (s : Specification) (g : Graph) (env : Env) (D : List FactId) (extra : List FactId) : Graph :=
   let held := closure g (D ++ givenIds s env ++ extra)
   g.filter (held.contains ·.id)
+
+/-- For `lake exe check mutants`, `check-inverse mutants` and `check-feeds
+mutants`: print which named vectors catch each mutant, and fail if one is
+caught by none (`scripts/verify.sh`, jinaga-spec#106). -/
+def reportMutants (what : String) (caught : List (String × List String)) : IO UInt32 := do
+  let missed := caught.filter (·.2.isEmpty)
+  for (label, by_) in caught do
+    if by_.isEmpty then IO.println s!"FAIL no named vector catches the {what} mutant \"{label}\""
+    else IO.println s!"  mutant \"{label}\": caught by {by_.take 3}{if by_.length > 3 then s!" and {by_.length - 3} more" else ""}"
+  IO.println s!"{caught.length - missed.length} of {caught.length} {what} mutants caught by named vectors"
+  return if missed.isEmpty then 0 else 1

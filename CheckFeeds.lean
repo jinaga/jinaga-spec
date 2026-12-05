@@ -376,6 +376,26 @@ def caughtOn (mu : Mutant) (s : Specification) (G : Graph) (env : Env) (B : List
     !pageHolds (buildFeedsWith mu s) s G env (deliveredWith mu s G env) extra ||
     deferViolations s G env (buildFeedsWith mu s) > 0
 
+/-- A feed case catches a mutant when, with no extra facts or with all of them,
+a replica of its feeds breaks a statement, or when, as the case's facts arrive
+in the order written, one of its feeds finds a tuple behind a bookmark. -/
+def caseCatches (mu : Mutant) (c : FeedCase) : Bool :=
+  let all := c.graph.map (·.id)
+  [[], all].any (fun extra => caughtOn mu c.spec c.graph c.env [] extra) ||
+    (List.range c.graph.length).any fun k =>
+      (buildFeedsWith mu c.spec).any fun f => !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env
+
+/-- `lake exe check-feeds mutants`: each mutant is caught by some feed vector,
+and the mutant family with no rule changed is `buildFeeds`. It is the part of
+this check that `scripts/verify.sh` runs; the random search for new vectors is
+`scripts/audit.sh`'s. The connectivity mutants are `lake exe vectors`'s. -/
+def mutantsOnCases : IO UInt32 := do
+  let cases := feedCases.map fun c => { c with spec := withDistinctLabels c.spec }
+  for c in cases do
+    unless sameSet ((buildFeeds c.spec).map (·.matchList)) ((buildFeedsWith {} c.spec).map (·.matchList)) do
+      throw <| IO.userError s!"buildFeeds differs from the mutant family on {c.name}"
+  reportMutants "feed" <| mutants.map fun (label, mu) => (label, (cases.filter (caseCatches mu)).map (·.name))
+
 /-- What a connectivity check gets wrong on `s`: it accepts a feed that is a
 product, one its path conditions do not join (`pathsJoin`); it accepts a feed
 `isConnected` refuses; it accepts a specification `isConnected` refuses; or it
@@ -393,6 +413,7 @@ def connectedBreaks (check : Specification → Bool) (s : Specification) : List 
    !check s && connectedWith {} s && !connectedWith { coverage := true } s]
 
 def main (args : List String) : IO UInt32 := do
+  if args.head? == some "mutants" then return ← mutantsOnCases
   let seed := (args.head?.bind String.toNat?).getD 1
   let reuse := args.contains "reuse"
   let mut gen : StdGen × Nat := (mkStdGen seed, 0)
@@ -430,8 +451,7 @@ def main (args : List String) : IO UInt32 := do
     if deferViolations c.spec c.graph c.env (buildFeeds c.spec) > 0 then
       t := { t with defer := t.defer + 1 }
       if t.first.isNone then t := { t with first := some (report c.spec c.graph c.env s!"deferral, case {c.name}") }
-    caught := (caught.zip mutants).map fun (n, (_, mu)) =>
-      if [[], all].any (fun extra => caughtOn mu c.spec c.graph c.env [] extra) then n + 1 else n
+    caught := (caught.zip mutants).map fun (n, (_, mu)) => if caseCatches mu c then n + 1 else n
   for _ in [0:600] do
     let (s, g) := (match t.specs % 3 with
       | 0 => genFeedSpec

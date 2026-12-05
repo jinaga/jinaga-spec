@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Everything that must hold, in one command. Exits non-zero on the first failure.
+# Everything that must hold on every commit, in one command. Exits non-zero on
+# the first failure. The randomized checks are scripts/audit.sh's.
 #
-#   scripts/verify.sh                      # Lean, vectors, randomized check, TypeScript port
+#   scripts/verify.sh                      # Lean, vectors, mutants, TypeScript port
 #   JINAGA_JS=/path/to/jinaga.js scripts/verify.sh
 #   CASCADE_CORE=/path/to/jinaga-cascade-core scripts/verify.sh
 #
@@ -32,35 +33,21 @@ for kind in split well-formed inverse cascade feeds content distinct-labels fact
 done
 echo "vectors match the oracle"
 
-# The randomized checks are independent processes, so they run side by side,
-# slowest first; each one's output is then filtered and printed in the order
-# below. A check that fails prints its whole log, and the script stops.
-lake build check check-inverse check-feeds check-content
-logs="$(mktemp -d)"
-pids=()
-run() { local log="$1" exe="$2"; shift 2; ".lake/build/bin/$exe" "$@" > "$logs/$log" 2>&1 & pids+=("$!:$log"); }
-run content-1 check-content 1
-run content-2 check-content 2
-run inverse-1 check-inverse 1
-run feeds-2 check-feeds 2
-run feeds-1 check-feeds 1
-for seed in 1 2 3; do run "check-$seed" check "$seed"; done
-failed=""
-for p in "${pids[@]}"; do wait "${p%%:*}" || failed="$failed ${p#*:}"; done
-for log in $failed; do echo "== $log failed"; cat "$logs/$log"; done
-[ -z "$failed" ]
-
-echo "== Randomized check"
-for seed in 1 2 3; do grep -E "specs|cases|maintain" "$logs/check-$seed"; done
-
-echo "== Randomized check of inversion"
-grep -E "^specifications|^complete|^sound|^by rule|^batches|^exact|caught" "$logs/inverse-1"
-
-echo "== Randomized check of feeds"
-for seed in 1 2; do grep -E "^new client|^specifications|^shape|^antitone|^cover|^page|^deferral|^exact deferral|caught|^connected" "$logs/feeds-$seed"; done
-
-echo "== Randomized check of the content store"
-for seed in 1 2; do grep -E "^histories|^real|^admits_local|mutant" "$logs/content-$seed"; done
+echo "== Every mutant is caught by a named vector"
+# The randomized checks are scripts/audit.sh's: every statement they assert is
+# proved, so a random sample of the same definitions adds no evidence on each
+# commit (jinaga-spec#106). What stays here is that each mutant of the split,
+# the inverses and the feeds is caught by a named vector; `lake exe vectors`
+# above does the same for the content, fact read, cascade and connectivity
+# mutants.
+#
+# A randomized check of a claim that is checked but not proved belongs here,
+# at a size that keeps this run short, citing the claim, until it is proved.
+# There is none today.
+lake build check check-inverse check-feeds
+.lake/build/bin/check mutants | grep -E "^[0-9]+ of|FAIL"
+.lake/build/bin/check-inverse mutants | grep -E "^[0-9]+ of|FAIL"
+.lake/build/bin/check-feeds mutants | grep -E "^[0-9]+ of|FAIL"
 
 # Absolute, since the steps below run from ports/typescript.
 jinaga="${JINAGA_JS:-../jinaga.js}"
