@@ -119,7 +119,6 @@
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "g"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-    "fuelLeft": 9998,
     "connectable": true},
    {"userText":
     "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
@@ -183,7 +182,7 @@
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Document", "name": "u1"},
+     [{"unknown": {"type": "Document", "name": "u0"},
        "conditions":
        [{"type": "path",
          "rolesRight": [],
@@ -191,15 +190,14 @@
          "labelRight": "g"},
         {"type": "existential",
          "matches":
-         [{"unknown": {"type": "Deleted", "name": "u0"},
+         [{"unknown": {"type": "Deleted", "name": "u1"},
            "conditions":
            [{"type": "path",
              "rolesRight": [],
              "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-             "labelRight": "u1"}]}],
+             "labelRight": "u0"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-    "fuelLeft": 9994,
     "connectable": true},
    {"userText":
     "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
@@ -264,20 +262,19 @@
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Document", "name": "u0"},
-       "conditions":
-       [{"type": "path",
-         "rolesRight": [],
-         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-         "labelRight": "g"}]},
-      {"unknown": {"type": "Comment", "name": "u1"},
+     [{"unknown": {"type": "Comment", "name": "u0"},
        "conditions":
        [{"type": "path",
          "rolesRight": [],
          "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
-         "labelRight": "u0"}]}],
+         "labelRight": "u1"}]},
+      {"unknown": {"type": "Document", "name": "u1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-    "fuelLeft": 9996,
     "connectable": true},
    {"userText":
     "(d: Document) {\n    m: Member [\n        m->group: Group = d->group: Group\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
@@ -339,7 +336,6 @@
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "d"}]}],
      "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
-    "fuelLeft": 9998,
     "connectable": true},
    {"userText":
     "(m: Member) {\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
@@ -376,7 +372,6 @@
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "m"}]}],
      "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]},
-    "fuelLeft": 9998,
     "connectable": true},
    {"userText": "(u: Jinaga.User) {\n} => u\n",
     "user":
@@ -419,7 +414,7 @@
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Document", "name": "u_2"},
+     [{"unknown": {"type": "Document", "name": "u_0"},
        "conditions":
        [{"type": "path",
          "rolesRight": [],
@@ -435,7 +430,7 @@
              "labelRight": "u"},
             {"type": "existential",
              "matches":
-             [{"unknown": {"type": "Unban", "name": "u_0"},
+             [{"unknown": {"type": "Unban", "name": "u_2"},
                "conditions":
                [{"type": "path",
                  "rolesRight": [],
@@ -445,7 +440,6 @@
          "exists": false}]}],
      "given":
      [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
-    "fuelLeft": 9990,
     "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},

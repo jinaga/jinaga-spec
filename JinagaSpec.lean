@@ -50,6 +50,8 @@ import JinagaSpec.DistinctLabelsCases
 import JinagaSpec.Proofs.DistinctLabels
 import JinagaSpec.Canonical
 import JinagaSpec.Proofs.Canonical
+import JinagaSpec.CanonKey
+import JinagaSpec.Proofs.CanonKey
 import JinagaSpec.Serve
 import JinagaSpec.Proofs.Serve
 import JinagaSpec.Proofs.Projections

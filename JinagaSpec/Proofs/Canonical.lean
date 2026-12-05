@@ -1,6 +1,7 @@
 import JinagaSpec.Canonical
 import JinagaSpec.Proofs.Reorder
 import JinagaSpec.Proofs.Flat
+import JinagaSpec.Proofs.NormalForm
 
 /-!
 # Equivalent specifications have corresponding solutions
@@ -646,14 +647,14 @@ theorem correspondences_sound {s t : Specification} {γ : List (Name × Name)} (
   · rename_i hc
     simp only [Bool.and_eq_true] at hc
     obtain ⟨hγb, hlam⟩ := List.mem_filter.mp hγ
-    obtain ⟨lam, hlam, hb⟩ := List.any_eq_true.mp hlam
-    simp only [Bool.and_eq_true] at hb
-    obtain ⟨hfr, heq⟩ := hb
+    obtain ⟨lam, h1, h2, hfr, heq⟩ : ∃ lam : List (Name × Name), lam.map (·.1) = s.form.nodes.map (·.name) ∧
+        (lam.map (·.2)).Perm (t.form.nodes.map (·.name)) ∧ fresh lam γ = true ∧ s.form.equiv (lam ++ γ) t.form = true := by
+      simp only [Bool.and_eq_true] at hlam
+      exact ⟨_, by simp [List.map_map, Function.comp_def], List.isPerm_iff.1 hlam.1.1, hlam.1.2, hlam.2⟩
     have hγnd : (γ.map (·.2)).Nodup := by
       obtain ⟨-, h⟩ := mem_bijections hγb
       exact h.nodup_iff.mpr (canonical_spec hc.2).1
     obtain ⟨hnd1, hnd2, hfr⟩ := fresh_iff.mp hfr
-    obtain ⟨h1, h2⟩ := mem_bijections hlam
     obtain ⟨-, hds, hss⟩ := canonical_spec hc.1
     obtain ⟨-, hdt, hst⟩ := canonical_spec hc.2
     have hs := (level_ok s.matchList true id s.usedGiven env env hds hss (fun z hz => hz) fun _ _ => rfl).1 σ hσ
@@ -871,8 +872,11 @@ theorem correspondences_refl {s : Specification} (hc : s.canonical = true) :
   have hnodes : s.form.nodes = levelFacts id s.usedGiven s.matchList true := by
     simp only [Specification.form]; rw [levelForm]; rfl
   simp only [Specification.correspondences, hc, Bool.and_self, ite_true]
-  refine List.mem_filter.mpr ⟨self_mem_bijections _, List.any_eq_true.mpr
-    ⟨_, self_mem_bijections _, Bool.and_eq_true _ _ ▸ ⟨fresh_iff.mpr ⟨?_, ?_, ?_⟩, ?_⟩⟩⟩
+  refine List.mem_filter.mpr ⟨self_mem_bijections _, ?_⟩
+  have hγ : (s.usedGiven.map fun l => (l.name, l.name)).map (·.2) =
+      (s.usedGiven.map fun l => (l.name, l.name)).map (·.1) := by simp
+  simp only [hγ, alignWith_self, Bool.and_eq_true]
+  refine ⟨⟨List.isPerm_iff.2 (by simp [List.map_map, Function.comp_def]), fresh_iff.mpr ⟨?_, ?_, ?_⟩⟩, ?_⟩
   all_goals try (simpa [List.map_map, Function.comp_def, hnodes] using levelNodes_nodup (rep := id) hd)
   · simp only [List.mem_map]
     rintro _ ⟨l, hl, rfl⟩ _ ⟨x, hx, rfl⟩

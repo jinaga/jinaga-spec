@@ -28,7 +28,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Policy, Proof, Rule } from "./content-store.ts";
-import { checkPolicy, checkRule, connectedWritings, fuelLeft, isConnectable, isFeedable, normalizeFuel, ruleFeeds, shares } from "./content-store.ts";
+import { checkPolicy, checkRule, connectedWritings, isConnectable, isFeedable, ruleFeeds, shares } from "./content-store.ts";
 import { bindGivens, feeds, specificationFeeds } from "./content-proof.ts";
 import { FactReader as Reference, reaches } from "./fact-read.ts";
 import type { Result } from "./fact-read.ts";
@@ -66,10 +66,9 @@ function failures(Reader: any): string[] {
     const out: string[] = [];
     for (const v of vectors) {
         v.rules.forEach((r: any, i: number) => {
-            if (r.normalForm !== null && isConnectable(r) !== r.connectable) out.push(`${v.name} rule ${i}: isConnectable is ${!r.connectable}`);
+            if (isConnectable(r) !== r.connectable) out.push(`${v.name} rule ${i}: isConnectable is ${!r.connectable}`);
             if (checkRule(r) !== r.refusal) out.push(`${v.name} rule ${i}: checkRule is ${checkRule(r)}, expected ${r.refusal}`);
-            if (r.normalForm !== null && !isDeepStrictEqual(asJson(normalize(r.share)), r.normalForm)) out.push(`${v.name} rule ${i}: another normal form`);
-            if ((fuelLeft(normalizeFuel, r) ?? null) !== r.fuelLeft) out.push(`${v.name} rule ${i}: fuel left ${fuelLeft(normalizeFuel, r)}, expected ${r.fuelLeft}`);
+            if (!isDeepStrictEqual(asJson(normalize(r.share)), r.normalForm)) out.push(`${v.name} rule ${i}: another normal form`);
         });
         const first = v.rules.findIndex((r: any) => r.refusal !== null);
         if ((checkPolicy(v.rules)?.rule ?? -1) !== first) out.push(`${v.name}: checkPolicy names rule ${checkPolicy(v.rules)?.rule}, expected ${first}`);

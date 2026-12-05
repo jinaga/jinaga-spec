@@ -452,9 +452,7 @@ hash function:
   match at any depth with no path condition), `userNotBound` (a user query
   that `bound` would refuse with the share specification's givens: it would
   name nobody), `tooManyWritings` (the share
-  specification's `writingBound` over 1000, jinaga-spec#104's limit),
-  `normalizationTooCostly` (normalizing it and its feeds takes more than
-  `normalizeFuel` steps: `fuelLeft` null, jinaga-spec#104's cost check) and
+  specification's `writingBound` over 1000, jinaga-spec#104's limit) and
   `notConnectable` (not
   `connectable`), or null if it accepts it. A port's loader must compute the
   same and refuse a policy with any rule it refuses, naming the first; T6 on
@@ -462,18 +460,16 @@ hash function:
   connectable, as a policy it accepts is. The
   negative vectors are `rule-declares-reserved-label`,
   `rule-match-without-a-path`, `rule-user-query-without-a-path`,
-  `user-query-not-bound`, `rule-with-too-many-writings`,
-  `rule-normalization-too-costly` and `rule-without-connected-order`; the
+  `user-query-not-bound`, `rule-with-too-many-writings` and
+  `rule-without-connected-order`; the
   handlers answer under their rules all the same. Each rule also carries `normalForm`, the normal form of its share specification
   (`Specification.normalize`, `NormalForm.lean`: unknowns named `u0`, `u1`,
   ... canonically, matches and conditions sorted, projections dropped), which
   a port's normal form must equal: it is what makes the rule's feeds the
-  same for every legal renaming and reordering of it; and `fuelLeft`, what
-  the searches for the normal forms of the rule and its writing feeds leave
-  of `normalizeFuel` steps (`Rule.fuelLeft`), or null if they need more, in
-  which case a policy refuses the rule at load (`normalizationTooCostly`),
-  and its `normalForm` and `connectable` are null: a loader never computes
-  them. `rule-reuses-a-label` has a
+  same for every legal renaming and reordering of it. `rule-lopsided-tree`
+  is a rule whose unknowns tie with no symmetry to resolve them, which
+  jinaga-spec#104's fuelled search refused and canonical labelling loads.
+  `rule-reuses-a-label` has a
   rule whose two negative conditions declare one label, written again with
   them apart: a renaming that is no function of names, so the normal forms
   differ, while the fact read and Relevant(u, G) are the same.
@@ -671,27 +667,61 @@ them.
 
 ## `normal-form/<name>.json`
 
-The normal form of a rule whose unknowns tie for the next number, and the
-cost check's count (jinaga-spec#104). Generated from
+The canonical form of a specification under the procedure of
+`JinagaSpec/Label.lean` (jinaga-spec#114): colour refinement (1-WL) of the
+specification's graph, the first smallest cell of two or more as the target
+cell, and the leaf of least key, its trace first (`fullKey`). Generated from
 `JinagaSpec/NormalFormCases.lean`.
 
 ```jsonc
 {
-  "name": "alike-negatives",
+  "name": "renamed",
   "description": "...",
-  "share": { ... }, "shareText": "...",  // the rule's share specification
-  "normalForm": { ... },                 // Specification.normalize; null when the fuel refuses it
-  "shareFuelLeft": 9994,                 // what its search leaves of normalizeFuel; null if it needs more
-  "fuelLeft": 9668                       // Rule.fuelLeft normalizeFuel: the share's and every writing feed's
+  "share": { ... }, "shareText": "...",  // the specification
+  "normalForm": { ... },                 // Specification.normalize, byte for byte
+  "key": [1, 1, 103, ...],               // specKey of the normal form
+  // A pair only:
+  "other": { ... }, "otherText": "...",  // a second specification
+  "otherNormalForm": { ... }, "otherKey": [ ... ],
+  "same": true,                          // the two are one writing: their keys are equal
+  // A pair whose other is the specification renamed only:
+  "renaming": [["a", "b"], ["b", "a"]],  // renamingOf: each name to the one it is paired with
+  "legalRenaming": true                  // Specification.isLegalRenaming, normalize_relabel's hypothesis
 }
 ```
 
-A port's normal form must equal `normalForm`, and its counts the two fuel
-fields: a search that prunes no tie fails `alike-negatives` and
-`path-tree`; one that prunes every tie but the first, symmetry or not,
-fails `path-tree` and `lopsided-tree`, whose `fuelLeft` is null (the
-policy refuses the rule). `tied-unknowns-a-first` and `-b-first` are one
-tree written two ways, with one normal form.
+A port's normal form must equal `normalForm` and its key `key`, and for a
+pair, `otherNormalForm` and `otherKey`; two specifications are one writing
+exactly when their keys are equal (`normalize_eq_iff`, and
+`specKey_inj`). The cases: leaves that tie and are not alike
+(`tied-unknowns-a-first`, `-b-first`); alike negative conditions (5 and 8);
+path-joined trees (`path-tree`, `path-tree-4x3`, `nest-4x3`,
+`lopsided-tree` of 4 and 5), which the fuelled search refused; unknowns told
+apart only by their roles (`roles-decide-the-order`, and `roles-chain`, a
+chain whose roles alone order it); two cycles that
+refinement alone does not split (`cycles-of-three-and-four`), and the family
+of `m` disjoint 3-cycles and `m` 4-cycles that refinement alone does not
+split (`cycle-family-1` to `-4`), which times the search; two conditions
+alike but for their unknowns' names (`children-named-apart`); and pairs that
+are one writing (`renamed`, `renaming-exchanges`, `reordered`,
+`conditions-in-either-order`, `cycles-of-three-and-four`) or not
+(`renaming-merges` and `renaming-names-a-given`, renamings that are not
+legal, the negative vectors of `isLegalRenaming`; `dropped-identity`,
+`given-named-twice`, `group-in-the-tuple`, `swapped-givens`). A port checks that
+`isLegalRenaming` gives `legalRenaming` and that `other` is the
+specification renamed. The correspondences of givens are
+pinned by the content vectors `symmetric-givens` and `swapped-givens`.
+The TypeScript runner checks five mutants of the procedure, on the vectors
+of at most 20 unknowns: refinement that ignores roles fails
+`roles-decide-the-order`, `roles-chain` and `cycle-family-1`; the first
+largest cell as the target cell gives another canonical form on the
+path-joined trees; numbering in written order fails `tied-unknowns-b-first`
+and most others; the least `specKey` alone, with no trace before it, fails
+`cycle-family-1`; and search without pruning must give the same normal form
+on every vector it runs on, those of at most 1000 leaves (not
+`alike-negatives-8`, `path-tree-4x3`, `nest-4x3` or `lopsided-tree-5`, past
+1000 leaves, nor `cycle-family-2` to `-4`, past 20 unknowns). The runner
+prints the vectors each mutant is not run on.
 
 ## `fact-read/<name>.json`
 

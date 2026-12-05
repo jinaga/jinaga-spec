@@ -61,7 +61,6 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "fuelLeft": 9998,
    "connectable": true}],
  "name": "anonymous-public-subscriber",
  "feed":

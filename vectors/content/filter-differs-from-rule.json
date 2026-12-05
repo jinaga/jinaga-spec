@@ -91,7 +91,7 @@
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Document", "name": "u_1"},
+     [{"unknown": {"type": "Document", "name": "u_0"},
        "conditions":
        [{"type": "path",
          "rolesRight": [],
@@ -99,7 +99,7 @@
          "labelRight": "u"},
         {"type": "existential",
          "matches":
-         [{"unknown": {"type": "Ban", "name": "u_0"},
+         [{"unknown": {"type": "Ban", "name": "u_1"},
            "conditions":
            [{"type": "path",
              "rolesRight": [],
@@ -109,7 +109,6 @@
          "exists": false}]}],
      "given":
      [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
-    "fuelLeft": 9994,
     "connectable": true},
    {"userText": "(u: Jinaga.User) {\n} => u\n",
     "user":
@@ -140,21 +139,20 @@
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Document", "name": "u_0"},
-       "conditions":
-       [{"type": "path",
-         "rolesRight": [],
-         "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "owner"}],
-         "labelRight": "u"}]},
-      {"unknown": {"type": "Ban", "name": "u_1"},
+     [{"unknown": {"type": "Ban", "name": "u_0"},
        "conditions":
        [{"type": "path",
          "rolesRight": [],
          "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+         "labelRight": "u"}]},
+      {"unknown": {"type": "Document", "name": "u_1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "owner"}],
          "labelRight": "u"}]}],
      "given":
      [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
-    "fuelLeft": 9996,
     "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},

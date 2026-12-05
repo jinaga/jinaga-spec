@@ -19,6 +19,9 @@
 // writings of a specification, renamed or reordered, have the same writings.
 
 import { negativesOf } from "./feed-builder.ts";
+import { canonicalLeaf, colours, compareKeys, indexIn, invariant, keyOf, listKeyOn as listKey, nameKeyOn as nameKey,
+    roleKeyOn as roleKey, targetCell } from "./label.ts";
+import type { Cell, CGraph, Key, Out } from "./label.ts";
 import { descendants, freeIn, isWellFormed } from "./well-formed.ts";
 import type { Component, Condition, Label, Match, Projection, Role, Specification } from "./well-formed.ts";
 
@@ -104,21 +107,10 @@ export const eraseProjection = (p: Projection): Projection =>
 // The key of a specification, match, condition, projection or component
 // (`specKey`, `matchKey`, ...): it written out as numbers, which two
 // different ones never share. Each list is `1` before each item and `0` at
-// its end; a name is the list of its characters' code points (not UTF-16 code
-// units: `Array.from` walks code points, as Lean's `String.toList` does).
-// Each key is written onto `out`, the same numbers as Lean's lists, without
-// building one list per part.
-type Out = number[];
-const listKey = <T>(key: (out: Out, x: T) => void, out: Out, xs: T[]): void => {
-    for (const x of xs) { out.push(1); key(out, x); }
-    out.push(0);
-};
-const nameKey = (out: Out, n: string): void => {
-    for (const c of n) out.push(1, c.codePointAt(0)!);
-    out.push(0);
-};
+// its end; a name is the list of its characters' code points. The writers
+// (`listKey`, `nameKey`, `roleKey`, `keyOf`) are label.ts's, shared with
+// canonical.ts.
 const labelKey = (out: Out, l: Label): void => { nameKey(out, l.name); nameKey(out, l.type); };
-const roleKey = (out: Out, r: Role): void => { nameKey(out, r.name); nameKey(out, r.predecessorType); };
 const conditionKeyOn = (out: Out, c: Condition): void => {
     if (c.type === "path") {
         out.push(0); listKey(roleKey, out, c.rolesLeft); nameKey(out, c.labelRight); listKey(roleKey, out, c.rolesRight);
@@ -142,18 +134,12 @@ const componentKey = (out: Out, c: Component): void => {
         default: out.push(c.type === "fact" ? 0 : 4); nameKey(out, name); nameKey(out, c.label);
     }
 };
-const keyOf = <T>(key: (out: Out, x: T) => void) => (x: T): number[] => { const out: Out = []; key(out, x); return out; };
 const conditionKey = keyOf(conditionKeyOn);
 const matchKey = keyOf(matchKeyOn);
-const specKey = keyOf((out: Out, s: Specification): void => {
+export const specKey = keyOf((out: Out, s: Specification): void => {
     listKey(labelKey, out, s.given.map(g => g.label)); listKey(matchKeyOn, out, s.matches); projectionKey(out, s.projection);
 });
 
-/** Keys compared item by item, a key before every longer one it starts (Lean's `List` order on `Nat`). */
-const compareKeys = (a: number[], b: number[]): number => {
-    for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
-    return a.length - b.length;
-};
 /** The items sorted by their key, each key computed once (`List.mergeSort`, stable). */
 const sortByKey = <T>(key: (x: T) => number[], xs: T[]): T[] =>
     xs.map(x => [key(x), x] as [number[], T]).sort((a, b) => compareKeys(a[0], b[0])).map(([, x]) => x);
@@ -211,186 +197,101 @@ export const unknowns = (s: Specification): string[] =>
  * The specification with the unknowns `named` numbered in order, `u0`, `u1`,
  * ..., the others all `u`, then sorted (`canonicalName`, `Specification.named`).
  */
-const named = (s: Specification, numbered: string[]): Specification => {
+export const named = (s: Specification, numbered: string[]): Specification => {
     const base = unknownPrefix(s.given.map(g => g.label)), us = unknowns(s);
     const f = (x: string) => numbered.indexOf(x) >= 0 ? base + numbered.indexOf(x) : us.includes(x) ? base : x;
     return sorted({ ...s, matches: relabelMatches(f, s.matches), projection: relabelProjection(f, s.projection) });
 };
 
-/** The items of `tied` but those a kept one before them stands for (`pruneTied`). */
-const pruneTied = (same: (v: string, u: string) => boolean, tied: string[]): string[] =>
-    tied.reduce((kept: string[], u) => kept.some(v => same(v, u)) ? kept : [...kept, u], []);
-
-export type Score = (p: string[], u: string) => number[];
-export type Same = (p: string[], v: string, u: string) => boolean;
-
-/** The items of `r` whose `score` after `p` is least, kept as `pruneTied` keeps them. */
-const keptTied = (score: Score, same: Same, p: string[], r: string[]): string[] => {
-    const scored = r.map(u => [u, score(p, u)] as [string, number[]]);
-    const tied = scored.filter(([, k]) => scored.every(([, k2]) => compareKeys(k, k2) <= 0)).map(([u]) => u);
-    return pruneTied((v, u) => same(p, v, u), tied);
-};
-
-/**
- * The orders of `r` after `p` the search finds: each time, each item of those
- * left whose `score` after those before it is least, but those an item kept
- * before them stands for (`orderings`).
+/*
+ * The graph the search refines (`Specification.graph`): the givens and labels,
+ * and an edge for each thing the specification says of them. A declaration is
+ * an edge from the label to itself, labelled with its type and the scopes it is
+ * declared in (`[0, flag]` an existential condition, `1 :: name` a child
+ * specification); a path condition an edge each way labelled with both role
+ * lists; an existential condition of the match of `x` an edge from `x` to each
+ * unknown it declares and back (`scopeEdges`, `edgesMatches`).
  */
-function orderings(score: Score, same: Same, p: string[], r: string[]): string[][] {
-    if (r.length === 0) return [p];
-    return keptTied(score, same, p, r).flatMap(u => orderings(score, same, [...p, u], r.filter(x => x !== u)));
-}
+export type LEdge = [string, Key, string];
+const rolesKey = keyOf((out: Out, rs: Role[]) => listKey(roleKey, out, rs));
+const ctxKey = keyOf((out: Out, ctx: Key[]) => listKey((o: Out, k: Key) => { o.push(...k); }, out, ctx));
+const flagKey = (e: boolean): number => e ? 1 : 0;
+const scopeEdges = (x: string, e: boolean, ms: Match[]): LEdge[] =>
+    ms.flatMap(m => [[x, [3, flagKey(e)], m.unknown.name], [m.unknown.name, [4, flagKey(e)], x]] as LEdge[]);
+const edgesMatches = (ctx: Key[], ms: Match[]): LEdge[] => ms.flatMap(m => [
+    [m.unknown.name, [0, ...ctxKey(ctx), ...keyOf(nameKey)(m.unknown.type)], m.unknown.name] as LEdge,
+    ...edgesConditions(ctx, m.unknown.name, m.conditions)]);
+const edgesConditions = (ctx: Key[], x: string, cs: Condition[]): LEdge[] => cs.flatMap(c => c.type === "path"
+    ? [[x, [1, ...rolesKey(c.rolesLeft), ...rolesKey(c.rolesRight)], c.labelRight],
+        [c.labelRight, [2, ...rolesKey(c.rolesLeft), ...rolesKey(c.rolesRight)], x]] as LEdge[]
+    : [...scopeEdges(x, c.exists, c.matches), ...edgesMatches([...ctx, [0, flagKey(c.exists)]], c.matches)]);
+const edgesProjection = (ctx: Key[], p: Projection): LEdge[] => p.type !== "composite" ? [] :
+    p.components.flatMap(c => {
+        if (c.type !== "specification") return [];
+        const inner = [...ctx, [1, ...keyOf(nameKey)((c as Named).name ?? "")]];
+        return [...edgesMatches(inner, c.matches), ...edgesProjection(inner, c.projection)];
+    });
+export const specEdges = (s: Specification): LEdge[] => [...edgesMatches([], s.matches), ...edgesProjection([], s.projection)];
 
-/**
- * `orderings`, its work counted: what is left of `fuel` once the search has
- * taken one at each order it extends, with the orders it finds; or undefined
- * if it runs out (`orderingsWithin`).
- */
-export function orderingsWithin(score: Score, same: Same, fuel: number, p: string[], r: string[]): [number, string[][]] | undefined {
-    if (r.length === 0) return [fuel, [p]];
-    if (fuel === 0) return undefined;
-    let f = fuel - 1;
-    const os: string[][] = [];
-    for (const u of keptTied(score, same, p, r)) {
-        const found = orderingsWithin(score, same, f, [...p, u], r.filter(x => x !== u));
-        if (found === undefined) return undefined;
-        f = found[0];
-        for (const o of found[1]) os.push(o);
-    }
-    return [f, os];
-}
+/** The labels of the matches and projection, at every depth (`Specification.labelsIn`). */
+const labelsIn = (s: Specification): string[] =>
+    [...declaredInMatches(s.matches), ...usedInMatches(s.matches), ...allLabels(s.projection)];
 
-/** The item of `xs` with the least key; the first of them, if several (`minByKey`). */
-const minByKey = <T>(key: (x: T) => number[], xs: T[]): T =>
-    xs.slice(1).reduce((x, y) => compareKeys(key(x), key(y)) <= 0 ? x : y, xs[0]);
-
-/** The renaming that exchanges the `i`th of `o` and the `i`th of `o2` (`exchange`). */
-const exchange = (o: string[], o2: string[]) => (x: string): string =>
-    o.indexOf(x) >= 0 ? (o2[o.indexOf(x)] ?? x) : o2.indexOf(x) >= 0 ? (o[o2.indexOf(x)] ?? x) : x;
-
-/** Every label the conditions declare, at any depth (`declaredInConditions`). */
-const declaredInConditions = (cs: Condition[]): string[] =>
-    cs.flatMap(c => c.type === "path" ? [] : c.matches.flatMap(m => [m.unknown.name, ...declaredInConditions(m.conditions)]));
-
-type Enclosing = [string, string[]][];
-/** The matches that enclose the match of `x`, outermost first, and it (`enclosingMatches`). */
-const enclosingMatches = (x: string, ms: Match[]): Enclosing | undefined => {
-    for (const m of ms) {
-        const here: [string, string[]] = [m.unknown.name, declaredInConditions(m.conditions)];
-        if (m.unknown.name === x) return [here];
-        const d = enclosingConditions(x, m.conditions);
-        if (d) return [here, ...d];
-    }
-    return undefined;
-};
-const enclosingConditions = (x: string, cs: Condition[]): Enclosing | undefined => {
-    for (const c of cs) if (c.type === "existential") { const d = enclosingMatches(x, c.matches); if (d) return d; }
-    return undefined;
-};
-const enclosingProjection = (x: string, p: Projection): Enclosing | undefined => {
-    if (p.type !== "composite") return undefined;
-    for (const c of p.components) if (c.type === "specification") {
-        const d = enclosingMatches(x, c.matches) ?? enclosingProjection(x, c.projection);
-        if (d) return d;
-    }
-    return undefined;
-};
-/** The chain itself, then the other labels declared under its outermost match (`alignedLabels`). */
-const alignedLabels = (e: Enclosing): string[] => {
-    const chain = e.map(([a]) => a);
-    return [...chain, ...(e[0]?.[1] ?? []).filter(x => !chain.includes(x))];
-};
-
-/** `Specification.enclosing`. */
-const enclosing = (s: Specification, x: string): Enclosing =>
-    enclosingMatches(x, s.matches) ?? enclosingProjection(x, s.projection) ?? [];
-
-/** The label the match of `x` in `ms` names in its first path condition (`pathParent`). */
-const pathParent = (ms: Match[], x: string): string | undefined => {
-    const c = ms.find(m => m.unknown.name === x)?.conditions.find(c => c.type === "path");
-    return c?.type === "path" ? c.labelRight : undefined;
-};
-/** `x`, then the match of `ms` it names first in a path condition, and so on, at most `n` times (`pathChain`). */
-const pathChain = (ms: Match[], n: number, x: string): string[] => {
-    const y = n === 0 ? undefined : pathParent(ms, x);
-    return y !== undefined && ms.some(m => m.unknown.name === y) ? [x, ...pathChain(ms, n - 1, y)] : [x];
-};
-/** `xs`, then the unknowns of the matches of `ms` that name one of them in a path condition, and so on, `n` times (`pathBelow`). */
-const pathBelow = (ms: Match[], n: number, xs: string[]): string[] => {
-    if (n === 0) return [];
-    const next = ms.filter(m => m.conditions.some(c => c.type === "path" && xs.includes(c.labelRight))).map(m => m.unknown.name);
-    return [...xs, ...(next.length === 0 ? [] : pathBelow(ms, n - 1, next))];
-};
-/** The labels of the subtree of the level under the `k`th of the chain `c` (`pathLabels`). */
-const pathLabels = (ms: Match[], c: string[], k: number): string[] => {
-    const chain = c.slice(0, k + 1).reverse();
-    const below = [...chain, ...new Set(pathBelow(ms, ms.length, c.slice(k, k + 1)).filter(x => !chain.includes(x)))];
-    return [...below, ...below.flatMap(x => {
-        const m = ms.find(m => m.unknown.name === x);
-        return m ? declaredInConditions(m.conditions) : [];
-    })];
-};
-
-const relabel = (f: (x: string) => string, s: Specification): Specification =>
+/** The specification with each label `x` of its matches and projection named `f(x)` (`Specification.relabel`). */
+export const relabel = (f: (x: string) => string, s: Specification): Specification =>
     ({ ...s, matches: relabelMatches(f, s.matches), projection: relabelProjection(f, s.projection) });
 
 /**
- * `σ` is a symmetry of `s` that keeps `p`: it maps the unknowns to unknowns,
- * undoing itself; it keeps the givens' names and those of `p`; and `s`
- * renamed by it sorts as `s` does (`Specification.isSymmetry`).
+ * `rho` renames the unknowns of `s` legally: it keeps every given's name and
+ * gives different names to different labels of `s` and its givens
+ * (`Specification.isLegalRenaming`, which decides `LegalRenaming`). The
+ * normal form is the same for a legal renaming only (`normalize_relabel`).
  */
-const isSymmetry = (s: Specification, us: string[], key: number[], p: string[], sigma: (x: string) => string): boolean =>
-    us.every(x => us.includes(sigma(x)) && sigma(sigma(x)) === x) &&
-    s.given.every(g => sigma(g.label.name) === g.label.name) && p.every(x => sigma(x) === x) &&
-    compareKeys(specKey(sorted(relabel(sigma, s))), key) === 0;
+export const isLegalRenaming = (s: Specification, rho: (x: string) => string): boolean => {
+    const D = [...labelsIn(s), ...s.given.map(g => g.label.name)];
+    return s.given.every(g => rho(g.label.name) === g.label.name) && D.every(x => D.every(y => rho(x) !== rho(y) || x === y));
+};
 
-/** The search's score: the key of `s` with `p` numbered, then `u` (`Specification.score`). */
-export const scoreOf = (s: Specification): Score => (p, u) => specKey(named(s, [...p, u]));
+/** The renaming a list of pairs gives: `x` to the name it is paired with first, a name it does not pair kept (`renamingOf`). */
+export const renamingOf = (r: [string, string][]) => (x: string): string => r.find(p => p[0] === x)?.[1] ?? x;
 
-/**
- * `u` is `v` after `p` up to a symmetry of `s` that keeps `p`: the two
- * exchanged; or their matches, or those that enclose them one level out at a
- * time, exchanged with the labels declared under them, the chains down to
- * `v` and `u` paired first; or, in the specification's own level, the
- * matches below the two, or below those they name through path conditions
- * one step up at a time, exchanged likewise (`Specification.symmetric`).
- */
-const symmetricOf = (s: Specification): Same => {
-    const us = unknowns(s), key = specKey(sorted(s));
-    return (p, v, u) => {
-        const holds = (sigma: (x: string) => string) => sigma(v) === u && isSymmetry(s, us, key, p, sigma);
-        const ev = enclosing(s, v), eu = enclosing(s, u);
-        const levels = Array.from({ length: Math.min(ev.length, eu.length) }, (_, k) => k);
-        const ms = s.matches, cv = pathChain(ms, ms.length, v), cu = pathChain(ms, ms.length, u);
-        const steps = Array.from({ length: Math.min(cv.length, cu.length) }, (_, k) => k);
-        return holds(exchange([v], [u])) ||
-            levels.some(k => holds(exchange(alignedLabels(ev.slice(ev.length - (k + 1))), alignedLabels(eu.slice(eu.length - (k + 1)))))) ||
-            steps.some(k => holds(exchange(pathLabels(ms, cv, k), pathLabels(ms, cu, k))));
+/** The specification as a coloured graph, the unknowns `p` individualized in order (`Specification.graph`). */
+export const specGraph = (s: Specification, edges: LEdge[], p: string[]): CGraph => {
+    const givens = s.given.map(g => g.label.name);
+    return {
+        nodes: [...new Set([...givens, ...labelsIn(s)])],
+        colour: x => {
+            const i = indexIn(x, p);
+            if (i !== undefined) return [0, i];
+            const j = indexIn(x, givens);
+            return j !== undefined ? [1, j] : [2];
+        },
+        edges,
     };
 };
 
-/**
- * The specification under the numbering of its unknowns, of those the search
- * finds, whose sorted specification has the least key; the first of them, if
- * several (`Specification.leastNamed`, `minByKey`).
- */
-const leastNamed = (s: Specification): Specification => leastOf(s, orderings(scoreOf(s), symmetricOf(s), [], unknowns(s)));
-
-/** `s` under the numbering, of the orders `os`, whose sorted specification has the least key (`Specification.leastOf`). */
-const leastOf = (s: Specification, os: string[][]): Specification => {
-    const ns = os.map(o => named(s, o));
-    return ns.length === 0 ? sorted(s) : minByKey(specKey, ns);
+/** The unknowns the search individualizes next (`Specification.cell`). */
+export const specCell = (s: Specification): Cell => {
+    const edges = specEdges(s);
+    return (p, r) => targetCell(colours(specGraph(s, edges, p)), r);
 };
 
+/** The invariant of the node `p` (`Specification.inv`). */
+export const specInv = (s: Specification): ((p: string[]) => Key) => {
+    const edges = specEdges(s);
+    return p => invariant(specGraph(s, edges, p));
+};
+
+/** The key of a leaf, after its trace: the specification under its numbering, sorted (`Specification.leafKey`). */
+export const leafKey = (s: Specification) => (o: string[]): Key => specKey(named(s, o));
+
 /**
- * The normal form of `s`, and what is left of `fuel` once its search has taken
- * a step for each order it extends; or undefined if it runs out
- * (`Specification.normalizeWithin`).
+ * `s` under the numbering of its unknowns the search finds canonical
+ * (`Specification.leastNamed`, `canonicalLeaf`).
  */
-export const normalizeWithin = (fuel: number, s: Specification): [Specification, number] | undefined => {
-    const e = { ...s, projection: eraseProjection(s.projection) };
-    const found = orderingsWithin(scoreOf(e), symmetricOf(e), fuel, [], unknowns(e));
-    return found && [leastOf(e, found[1]), found[0]];
+const leastNamed = (s: Specification): Specification => {
+    const leaf = canonicalLeaf(specCell(s), specInv(s), leafKey(s), unknowns(s));
+    return leaf ? named(s, leaf[0]) : sorted(s);
 };
 
 /**

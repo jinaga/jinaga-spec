@@ -207,17 +207,6 @@ theorem decisions_key {R R' : Rule} (hu : R.user = R'.user) (hgv : R.share.given
 dropped. Its user query is kept: it projects the user. -/
 def Rule.erase (R : Rule) : Rule := { R with share := R.share.erase }
 
-mutual
-  theorem Projection.erase_erase : ∀ p : Projection, p.erase.erase = p.erase
-    | .fact _ => rfl
-    | .composite cs => by simp only [Projection.erase, Component.eraseList_erase cs]
-  theorem Component.eraseList_erase : ∀ cs : List Component, Component.eraseList (Component.eraseList cs) = Component.eraseList cs
-    | [] => rfl
-    | .specification n ms p :: cs => by
-      simp only [Component.eraseList, Projection.erase_erase p, Component.eraseList_erase cs]
-    | .fact .. :: cs | .field .. :: cs | .hash .. :: cs => by simp only [Component.eraseList, Component.eraseList_erase cs]
-end
-
 /-- A rule's feeds are its erasure's: its writings drop the fact, field and
 hash projections already. -/
 theorem Rule.feeds_erase (R : Rule) : R.erase.feeds = R.feeds := by

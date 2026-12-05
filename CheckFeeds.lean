@@ -7,7 +7,8 @@ import JinagaSpec.FeedCases
 
 `lake exe check-feeds mutants` checks that each mutant below is caught by a
 named vector, and `lake exe check-feeds claims [seed]` checks only the rule
-feeds, whose claims no theorem proves; `scripts/verify.sh` runs those two, and
+feeds and the correspondences (`correspondencesAgree`, jinaga-spec#114),
+whose claims no theorem proves; `scripts/verify.sh` runs those two, and
 `scripts/audit.sh` the whole check (jinaga-spec#106).
 
 `lake exe check-feeds [seed] [reuse]` checks, on random well-formed
@@ -478,22 +479,17 @@ mutual
     | c :: cs => (everyComponents cs).map (c :: ·)
 end
 
-/-- The numbering `orderings` would find if it took, each time, only the
-first unknown whose number gives the least key, not each of them. -/
-def firstOrdering (score : List Name → Name → List Nat) : Nat → List Name → List Name → List Name
-  | _, p, [] => p
-  | 0, p, _ :: _ => p
-  | n + 1, p, r@(u :: us) =>
-    let v := minByKey (score p) u us
-    firstOrdering score n (p ++ [v]) (r.filter (· != v))
-
 /-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
 rule and the rule written again (`rewriteSpecification`) get different ones. -/
 def normalFormMutants : List (String × (Specification → Specification)) := [
   ("sort, keeping the names", fun s => s.erase.sorted),
   ("number the unknowns in the sorted order", fun s => let n := s.erase.sorted; n.named n.unknowns),
-  ("take the first unknown whose number gives the least key, not each",
-    fun s => let e := s.erase; e.named (firstOrdering e.score e.unknowns.length [] e.unknowns))
+  -- The first leaf in the invariant order (`firstLeaf e.cell e.inv`) is the
+  -- canonical leaf on every named vector: it differs only where refinement
+  -- after individualization ties two names no automorphism maps (two strongly
+  -- regular graphs of one parameter set, too large for a vector).
+  ("take the first leaf in each target cell's own order, not the least",
+    fun s => let e := s.erase; e.named (firstLeaf e.cell (fun _ => []) e.unknowns.length [] e.unknowns))
 ]
 
 /-- A group's documents and tags, the unknowns named as given: two matches
@@ -508,7 +504,27 @@ def documentsAndTags (d t : Name) : Specification :=
 def writtenTwice : List (String × Specification × Specification) := [
   ("tiedUnknowns", tiedUnknowns false, tiedUnknowns true),
   ("commentsAndTags", commentsAndTags false, commentsAndTags true),
-  ("documentsAndTags, the names exchanged", documentsAndTags "d" "t", documentsAndTags "t" "d")]
+  ("documentsAndTags, the names exchanged", documentsAndTags "d" "t", documentsAndTags "t" "d"),
+  ("cycles, of three first and of four first", cycles true, cycles false)]
+
+/-- The correspondences as `Specification.correspondences` found them before
+canonical labelling (jinaga-spec#114): each bijection of the givens under
+which some bijection of the top-level nodes makes the forms equivalent. The
+oracle the canonical pairing is checked against. -/
+def exhaustiveCorrespondences (s t : Specification) : List (List (Name × Name)) :=
+  let F := s.form
+  let F' := t.form
+  if s.canonical && t.canonical then
+    (bijections s.usedGiven t.usedGiven).filter fun γ =>
+      (bijections F.nodes F'.nodes).any fun lam => fresh lam γ && F.equiv (lam ++ γ) F'
+  else []
+
+/-- The canonical pairing finds every correspondence the exhaustive search
+does, and no other; `none` when the forms have too many nodes to search. -/
+def correspondencesAgree (s t : Specification) : Option Bool :=
+  if s.form.nodes.length ≤ 6 && t.form.nodes.length ≤ 6 then
+    some (s.correspondences t == exhaustiveCorrespondences s t)
+  else none
 
 def everyWriting (s : Specification) : List Specification :=
   let n := s.erase.normalize
@@ -538,6 +554,7 @@ def main (args : List String) : IO UInt32 := do
   -- connected writing, rule feeds, and specifications on which one connected
   -- order loses one of the rule's own feeds.
   let mut written := 0
+  let mut corrChecked := 0
   let mut unconnectable := 0
   let mut ruleFeedCount := 0
   let mut oneOrderLoses := 0
@@ -644,6 +661,16 @@ def main (args : List String) : IO UInt32 := do
         throw <| IO.userError s!"rewriteSpecification changed the normal form:\n{describeSpecification original}"
       normalCaught := (normalCaught.zip normalFormMutants).map fun (n, (_, mu)) =>
         if (mu s').beq (mu original) then n else n + 1
+      -- The correspondences the canonical pairing finds are the exhaustive
+      -- search's (jinaga-spec#114): the rule and the rule written again, and
+      -- each pair of its own feeds.
+      for (a, b) in (original, s') :: original.feeds.flatMap fun f => original.feeds.map (f, ·) do
+        match correspondencesAgree a b with
+        | some true => corrChecked := corrChecked + 1
+        | some false =>
+          corrChecked := corrChecked + 1
+          if t.first.isNone then t := { t with first := some s!"correspondences differ from the exhaustive search's\n{describeSpecification a}\n{describeSpecification b}" }
+        | none => pure ()
       -- The loader's bound on the writings (`Specification.writingBound`,
       -- jinaga-spec#101) holds, before the well-formedness filter too.
       let n := original.normalize
@@ -694,11 +721,18 @@ def main (args : List String) : IO UInt32 := do
   -- The named rule whose unknowns tie: one normal form however written.
   unless (tiedUnknowns false).normalize.beq (tiedUnknowns true).normalize do
     throw <| IO.userError "tiedUnknowns has two normal forms"
+  -- The named rules: tiedUnknowns, and each normal-form vector pair that is
+  -- one writing. Random rules rarely tie in a way that tells the leaf orders
+  -- apart (`cycles-of-three-and-four` does), so a mutant is caught on them
+  -- however the seed falls.
+  let named := (tiedUnknowns false, tiedUnknowns true) ::
+    normalFormCases.filterMap fun c => if c.same then c.other.map (c.share, ·) else none
   normalCaught := (normalCaught.zip normalFormMutants).map fun (n, (_, mu)) =>
-    if (mu (tiedUnknowns false)).beq (mu (tiedUnknowns true)) then n else n + 1
+    n + (named.filter fun (a, b) => !(mu a).beq (mu b)).length
   if claims then
     IO.println s!"rule feeds: {written} specifications as rules, {prunedCount} connected writings of {everyCount} in every order, {ruleFeedCount} rule feeds; {t.shape} with a feed lost or misshapen, {t.page} pages wrong"
     IO.println s!"writing bound: exceeded on {boundOver} of {written} specifications as rules, reached on {boundTight}"
+    IO.println s!"correspondences: the canonical pairing's checked against the exhaustive search's on {corrChecked} pairs"
     if let some r := t.first then IO.println s!"\nFIRST FAILURE\n{r}"
     return if t.first.isNone && boundOver == 0 && written > 0 then 0 else 1
   measureDownload
@@ -716,7 +750,7 @@ def main (args : List String) : IO UInt32 := do
   for ((label, _), n) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {t.specs + feedCases.length} specifications"
   for ((label, _), n) in normalFormMutants.zip normalCaught do
-    IO.println s!"  normal form mutant \"{label}\": caught on {n} of {written + 1} rules written again, tiedUnknowns included"
+    IO.println s!"  normal form mutant \"{label}\": caught on {n} of {written + named.length} rules written again, the named pairs included"
   if normalCaught.any (· == 0) then
     IO.println "a normal form mutant is caught on no rule"
     return 1
@@ -728,13 +762,14 @@ def main (args : List String) : IO UInt32 := do
   unless checkOk do
     IO.println "the connectivity check breaks a statement, or a mutant of it is caught on none"
     return 1
-  -- `commentsAndTags` written comments first: the first connected writing of
-  -- its normal form is tags first, whose feeds hold none of the
-  -- comments-first feed that stops at the hidden comments.
-  let R : Rule := { share := commentsAndTags false, user := none }
+  -- `commentsAndTags` written tags first: the first connected writing of
+  -- its normal form is comments first (canonical labelling, jinaga-spec#114),
+  -- whose feeds hold none of the tags-first feed that stops at the removed
+  -- tags (`feeds-of-another-order`).
+  let R : Rule := { share := commentsAndTags true, user := none }
   let one := (R.connectedWritings.take 1).flatMap (·.feeds)
   if R.share.feeds.all fun f => one.any f.equivalent then
-    IO.println "one connected order keeps every feed of commentsAndTags written comments first"
+    IO.println "one connected order keeps every feed of commentsAndTags written tags first"
     return 1
   match t.first with
   | none => return (if caught.any (· == 0) then 1 else 0)

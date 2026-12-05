@@ -99,7 +99,6 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
-   "fuelLeft": 9998,
    "connectable": true}],
  "name": "alias-beside-members",
  "description":

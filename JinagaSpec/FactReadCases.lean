@@ -258,12 +258,12 @@ def factReadCases : List FactReadCase := [
     "`(g: Group) { d: Document [E { c: Comment [c->document: Document = d, c->document: Document->group: Group = g] }] } => d`: a group's documents that have a comment in the group, `d` reached only through the existential condition. It is well formed and connected, but `d` has no path condition, which jinaga.js's parser refuses, and so does RR-1 (`Proof.bound`, `isRootedDeep`, jinaga-spec#101): 400 for Alice and for Eve. T3 (`reads_relevant`) and T6 on the fact read (`readFacts_local`) assume every match has a path condition."
     documentsCommentedInGroup [save plan, save comment, read alice [1], read eve [1]],
   { make "feeds-of-another-order"
-    "The rule shares a group's documents' comments not hidden beside their tags not removed, tags first, with the group's members. Alice reads the same, comments first. Both orders connect every feed, and their feeds differ: comments first, the feed that stops at the hidden comments holds no tag; tags first, the one that stops at the removed tags holds no comment. A rule's feeds are those of every order that connects them (`Rule.feeds`), so Alice's are covered and she is served; Eve is refused. A replicator that builds a rule's feeds in the order it is written, or in one connected order, refuses Alice."
-    (commentsAndTags false) [save plan, read alice [1], read eve [1]]
+    "The rule shares a group's documents' comments not hidden beside their tags not removed, comments first, with the group's members. Alice reads the same, tags first. Both orders connect every feed, and their feeds differ: comments first, the feed that stops at the hidden comments holds no tag; tags first, the one that stops at the removed tags holds no comment. A rule's feeds are those of every order that connects them (`Rule.feeds`), so Alice's are covered and she is served; Eve is refused. A replicator that builds a rule's feeds in the order it is written, or in one connected order (the first of the normal form's writings is comments first), refuses Alice."
+    (commentsAndTags true) [save plan, read alice [1], read eve [1]]
     ["readFacts_bound: build a rule's feeds in the order it is written",
      "readFacts_bound: build a rule's feeds in the order it is written if that connects them, else in the first connected order",
      "readFacts_bound: build a rule's feeds in one connected order, the first of its normal form"]
-    [{ share := commentsAndTags true, user := some groupMembers }] with source := "jinaga-spec#104" },
+    [{ share := commentsAndTags false, user := some groupMembers }] with source := "jinaga-spec#104" },
   { make "anonymous-reads-public"
     "The only rule shares a group's documents with everyone: no user query. A read with no user is anonymous (jinaga-spec#118) and is served the plan, as jinaga-server serves public data; Alice, a named user, is served the same."
     documentsInGroup [save plan, anonymous [1], read alice [1]]
