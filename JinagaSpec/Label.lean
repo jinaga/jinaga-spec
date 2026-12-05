@@ -7,7 +7,8 @@ The one procedure that names a structure's labels canonically. The normal
 form of a specification (`Specification.normalize`, `NormalForm.lean`) and
 the canonical form of a specification's form (`Form.canonKey`,
 `Canonical.lean`) are both this procedure, run on a coloured graph each
-builds of what it names. It is individualization and refinement, as in
+builds of what it names. That pruning never changes the result is proved for
+the normal form; for the canonical form it waits on `CanonKeyComplete`. It is individualization and refinement, as in
 McKay's canonical labelling (McKay 1981; McKay and Piperno 2014, nauty and
 Traces), with its three choices fixed, so that every implementation computes
 the same canonical form, byte for byte:
@@ -46,8 +47,12 @@ differ by an automorphism that keeps what is individualized and takes the
 earlier branch to this one, so this branch's leaves have the keys of that
 branch's, and it is skipped. Following the invariant order rather than the
 cell's own is what makes two such first leaves images of each other. Neither
-pruning changes the result: the canonical leaf has the least key of every
-leaf (`search_spec`, `canonicalLeaf_least`).
+pruning changes the result when automorphism pruning skips only branches an
+automorphism gives (`AutPrunes`): the canonical leaf then has the least key of
+every leaf (`search_spec`, `canonicalLeaf_least`). That is proved for the
+normal form (`Specification.autPrunes`); for `Form.canon` it waits on
+`CanonKeyComplete` (`CanonKey.lean`), and what is proved there
+(`canonKey_sound`) holds for whichever leaf is returned.
 
 What the procedure reads of a structure is its coloured graph (`CGraph`): its
 names, each with a colour, and labelled edges between them. A name's colour

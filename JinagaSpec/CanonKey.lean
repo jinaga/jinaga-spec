@@ -5,7 +5,8 @@ import JinagaSpec.Canonical
 
 The two halves of the statement that a form's canonical key (`Form.canon`'s
 `.2`) decides equivalence, for forms inside their givens in given orders.
-jinaga-spec#114 (S2) is to prove both; the feed identity (`FeedIdentity.lean`,
+jinaga-spec#114 (S2) proves the first (`canonKey_sound`,
+`Proofs/CanonKey.lean`); the second is open. The feed identity (`FeedIdentity.lean`,
 `Feed.key_eq_iff`) assumes them, as named hypotheses, not axioms. Here, in a
 file that imports only `Canonical.lean`, so S2 can import it.
 
@@ -39,14 +40,14 @@ def alignedEquiv (F G : Form) (o o' : List Name) : Bool :=
   let lam := F.nodes.map fun l => (l.name, alignWith (G.canon o').1 (F.canon o).1 l.name)
   (lam.map (·.2)).isPerm (G.nodes.map (·.name)) && fresh lam γ && F.equiv (lam ++ γ) G
 
-/-- **One key, one form** (to be proved by jinaga-spec#114). -/
+/-- **One key, one form** (proved: `canonKey_sound`, `Proofs/CanonKey.lean`). -/
 def CanonKeySound : Prop :=
   ∀ (s t : Specification) (o o' : List Label), s.canonical = true → t.canonical = true →
     o.Perm s.usedGiven → o'.Perm t.usedGiven → o.map (·.type) = o'.map (·.type) →
     (s.form.canon (o.map (·.name))).2 = (t.form.canon (o'.map (·.name))).2 →
     alignedEquiv s.form t.form (o.map (·.name)) (o'.map (·.name)) = true
 
-/-- **One form, one key** (to be proved by jinaga-spec#114). -/
+/-- **One form, one key** (open, jinaga-spec#114). -/
 def CanonKeyComplete : Prop :=
   ∀ (s t : Specification) (o o' : List Label), s.canonical = true → t.canonical = true →
     o.Perm s.usedGiven → o'.Perm t.usedGiven → o.map (·.type) = o'.map (·.type) →

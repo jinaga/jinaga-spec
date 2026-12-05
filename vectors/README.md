@@ -674,8 +674,12 @@ exactly when their keys are equal (`normalize_eq_iff`, and
 (`tied-unknowns-a-first`, `-b-first`); alike negative conditions (5 and 8);
 path-joined trees (`path-tree`, `path-tree-4x3`, `nest-4x3`,
 `lopsided-tree` of 4 and 5), which the fuelled search refused; unknowns told
-apart only by their roles (`roles-decide-the-order`); two cycles that
-refinement alone does not split (`cycles-of-three-and-four`); and pairs that
+apart only by their roles (`roles-decide-the-order`, and `roles-chain`, a
+chain whose roles alone order it); two cycles that
+refinement alone does not split (`cycles-of-three-and-four`), and the family
+of `m` disjoint 3-cycles and `m` 4-cycles that refinement alone does not
+split (`cycle-family-1` to `-4`), which times the search; two conditions
+alike but for their unknowns' names (`children-named-apart`); and pairs that
 are one writing (`renamed`, `renaming-exchanges`, `reordered`,
 `conditions-in-either-order`, `cycles-of-three-and-four`) or not
 (`renaming-merges` and `renaming-names-a-given`, renamings that are not
@@ -684,11 +688,17 @@ legal, the negative vectors of `isLegalRenaming`; `dropped-identity`,
 `isLegalRenaming` gives `legalRenaming` and that `other` is the
 specification renamed. The correspondences of givens are
 pinned by the content vectors `symmetric-givens` and `swapped-givens`.
-The TypeScript runner checks four mutants of the procedure: refinement that
-ignores roles fails `roles-decide-the-order`; the first largest cell as the
-target cell gives another canonical form on the path-joined trees;
-numbering in written order fails `tied-unknowns-b-first` and most others;
-and search without pruning must give the same normal form on every vector.
+The TypeScript runner checks five mutants of the procedure, on the vectors
+of at most 20 unknowns: refinement that ignores roles fails
+`roles-decide-the-order`, `roles-chain` and `cycle-family-1`; the first
+largest cell as the target cell gives another canonical form on the
+path-joined trees; numbering in written order fails `tied-unknowns-b-first`
+and most others; the least `specKey` alone, with no trace before it, fails
+`cycle-family-1`; and search without pruning must give the same normal form
+on every vector it runs on, those of at most 1000 leaves (not
+`alike-negatives-8`, `path-tree-4x3`, `nest-4x3` or `lopsided-tree-5`, past
+1000 leaves, nor `cycle-family-2` to `-4`, past 20 unknowns). The runner
+prints the vectors each mutant is not run on.
 
 ## `fact-read/<name>.json`
 
