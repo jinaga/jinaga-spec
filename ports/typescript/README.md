@@ -191,7 +191,10 @@ request with no token (jinaga-spec#118). Only a rule with no user query names
 it (`names`), and it is never Reactive, so never held. A read the rules
 refuse is answered by `refused(user)`: 403 to a user, and 401 with
 `wwwAuthenticate: "Bearer"` to an anonymous reader, on `read`, `readFacts`
-and `feed` alike. A write with no user is 401, with the same field. A
+and `feed` alike. A refusal of the request's shape, which reads no store
+(`matches` on `read`; `shares` and `projectsOutputs` on `readFacts`; no rule
+`shares` the feed on `feed`), is 403 to every reader, and is asked after the
+400 for a proof that is not bound and before the rules. A write with no user is 401, with the same field. A
 conforming server sends the header `WWW-Authenticate: Bearer` with every 401;
 the vectors write it as `"wwwAuthenticate": "Bearer"`, and the runners
 compare it with the rest of the answer. `/load` (`load`, `fact-read.ts`)

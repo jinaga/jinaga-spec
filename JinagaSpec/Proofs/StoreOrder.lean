@@ -103,21 +103,21 @@ theorem Replicator.readFacts_perm (user : Option User) (p : Proof) :
     (r.readFacts P user p).Same (r'.readFacts P user p) := by
   have hs := Graph.Same.of_perm hp hu
   simp only [Replicator.readFacts, hs.distributes]
+  split; · rfl
+  split; · rfl
   split
-  · rfl
-  · split
-    · exact .refl _
-    · exact hs.readsOf _ _
+  · exact .refl _
+  · exact hs.readsOf _ _
 
 /-- **The feed endpoint does not read the store's order**, as a set of tuples. -/
 theorem Replicator.feed_perm (user : Option User) (f : Proof) : (r.feed P user f).Same (r'.feed P user f) := by
   have hs := Graph.Same.of_perm hp hu
   simp only [Replicator.feed, hs.covers]
+  split; · rfl
+  split; · rfl
   split
-  · rfl
-  · split
-    · exact hs.tuples _ _
-    · exact .refl _
+  · exact hs.tuples _ _
+  · exact .refl _
 
 /-- **`/load` does not read the store's order**, up to the order of the facts. -/
 theorem Replicator.load_perm (served : Served) (u : Option User) (ids : List FactId) :

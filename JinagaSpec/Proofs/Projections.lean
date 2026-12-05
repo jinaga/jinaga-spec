@@ -244,6 +244,11 @@ theorem admits_erase {P : Policy} (g : Graph) (u : Option User) (key : FactId) (
     P.admits g u key { p with spec := p.spec.erase } = P.admits g u key p :=
   any_congr_mem fun R _ => (decisions_proof_erase R p g u key).1
 
+/-- Nor whether some rule's share specification matches the proof. -/
+theorem matches_erase {P : Policy} (p : Proof) :
+    P.matches { p with spec := p.spec.erase } = P.matches p :=
+  any_congr_mem fun R _ => by rw [(decisions_proof_erase R p [] none 0).2.2]
+
 /-- **T5, content, for the rules.** Nor does changing the fact, field and hash
 projections of the rules' share specifications. -/
 theorem admits_rules_erase {P : Policy} (g : Graph) (u : Option User) (key : FactId) (p : Proof) :
@@ -294,6 +299,7 @@ theorem read_erase {P : Policy} {r : Replicator} {p p' : Proof} (hb : p.bound = 
     r.read P user key p = r.read P user key p' := by
   have : P.admits r.store user key p = P.admits r.store user key p' := by
     rw [← admits_erase, ← admits_erase (p := p'), he, hg]
-  simp only [Replicator.read_bound hb, Replicator.read_bound hb', this]
+  have hm : P.matches p = P.matches p' := by rw [← matches_erase, ← matches_erase (p := p'), he, hg]
+  simp only [Replicator.read_bound hb, Replicator.read_bound hb', this, hm]
 
 end JinagaSpec

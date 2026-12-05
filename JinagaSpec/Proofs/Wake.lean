@@ -82,6 +82,7 @@ theorem feed_wakes {P : Policy} {r r' : Replicator} {u : Option User} {f : Proof
   simp only [Bool.not_eq_true, Policy.wakesFeed, hb, Bool.true_and, Bool.or_eq_false_iff] at hw
   simp only [Replicator.feed, hb, Bool.not_true, Bool.false_eq_true, ite_false, hs,
     any_congr_mem fun R hR => covers_stable hR hf hw.2]
+  split; · exact .refl _
   split
   · exact tuples_stable hb hf hw.1
   · exact .refl _

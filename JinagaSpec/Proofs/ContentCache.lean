@@ -230,8 +230,10 @@ theorem Cached.read_valid {P : Policy} {c : Cached} (hv : c.Valid P) (u : Option
   cases hb : p.bound
   · simp [read, Replicator.read, hb, hv]
   rw [Replicator.read_bound hb]
+  cases hm : P.matches p
+  · simp [Cached.read, hb, hm, hv]
   cases he : c.cache.find? fun e => e.user == u && e.key == key && e.proof.beq p <;>
-    simp only [Cached.read, Cached.admits, hb, he, Bool.not_true, Bool.false_eq_true, ite_false]
+    simp only [Cached.read, Cached.admits, hb, hm, he, Bool.not_true, Bool.false_eq_true, ite_false]
   case some e =>
     have hm := List.find?_some he
     simp only [Bool.and_eq_true, beq_iff_eq] at hm

@@ -14,8 +14,9 @@ facts:
   store if some rule covers the feed for the reader (`Rule.covers`,
   `Content.lean`), and refused with 403 if none does. The reader may be
   anonymous (jinaga-spec#118): only a rule with no user query covers a feed
-  for it, and it is refused with 401 when none does: a token is what it
-  lacks (GraphQL over HTTP's practice for a request with no credentials).
+  for it, and it is refused with 401 when none does, if some rule has a feed
+  one with it: a token is what it lacks (GraphQL over HTTP's practice for a
+  request with no credentials). A feed no rule has is 403 to every reader.
   Bookmarks and paging are left out: a page here is every tuple.
 * `Replicator.load`: the facts a replica asks for by id. It returns those
   named by a page served to the same reader, or ancestors of one, and nothing
@@ -62,11 +63,13 @@ def FeedResponse.refused (u : Option User) : FeedResponse :=
   if u.isNone then .unauthenticated else .forbidden
 
 /-- A page of the feed `f`, run with its givens: 400 if it is not bound
-(`Proof.bound`), as by `Replicator.read`; its tuples on the current store, if
-some rule covers it for the reader (`Rule.covers`); otherwise 403 to a user
-and 401 to an anonymous reader. -/
+(`Proof.bound`), as by `Replicator.read`; 403 to every reader if no rule has
+a feed one with it (`Rule.shares`, which reads no store); its tuples on the
+current store, if some rule covers it for the reader (`Rule.covers`);
+otherwise 403 to a user and 401 to an anonymous reader. -/
 def Replicator.feed (P : Policy) (r : Replicator) (u : Option User) (f : Proof) : FeedResponse :=
   if !f.bound then .badRequest
+  else if !P.rules.any (·.shares f.spec) then .forbidden
   else if P.rules.any (·.covers u f r.store) then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
   else .refused u
 

@@ -4,10 +4,11 @@ import JinagaSpec.Proofs.ContentCache
 /-!
 # The reactive hold keeps SEC-1 and SEC-5, and gives SEC-6
 
-* `denied_final`: a read that is neither admitted nor Reactive is never
-  admitted to the same reader, on any store, so refusing it at once (403, or
-  401 to an anonymous reader) is final. An anonymous reader is never Reactive
-  (jinaga-spec#118).
+* `denied_final`: a read that no rule names the reader for and that is not
+  Reactive is admitted to that reader on no store, so refusing it at once
+  (403, or 401 to an anonymous reader) is final. An anonymous reader is never
+  Reactive (jinaga-spec#118). `denied_final_user`: when the reader is a user,
+  the read is admitted to no reader, on no store: no rule matches it.
 * `held_authorized` (SEC-1 at the moment of the answer): an answer with an
   object is to a user the rules admit on the store when it is given
   (`Policy.admits`, which `read_returned` spells out).
@@ -42,6 +43,13 @@ theorem denied_final {P : Policy} (hr : P.reactive u p g = false) (hn : P.names 
     · simp only [Policy.names, Rule.names_none] at hn hn'
       exact absurd hn' (by simp [hn])
     · simp [Policy.reactive, hn, hm] at hr
+
+/-- **Denied to a user is denied to all.** A user's read that no rule names
+the user for and that is not Reactive matches no rule, so it is admitted to no
+reader, a user or anonymous, on any store. -/
+theorem denied_final_user {P : Policy} (hu : u.isSome = true) (hr : P.reactive u p g = false)
+    (hn : P.names g u p = false) (v : Option User) (g' : Graph) (key : FactId) : P.admits g' v key p = false :=
+  Bool.eq_false_iff.2 fun h => by simp [Policy.reactive, hu, hn, (admits_names h).2] at hr
 
 /-- A held read that a save does not wake stays held, or stays not held. -/
 theorem holds_stable {P : Policy} {g : Graph} {B : List Fact} {x : Held} (hf : Fresh g B)
@@ -238,7 +246,7 @@ def outcomes (a : List (Held × Response)) : List (Held × Option Response) :=
 theorem read_outcome {P : Policy} {r r' : Replicator} (hs : r.store = r'.store) :
     (r.read P user key p).outcome = (r'.read P user key p).outcome := by
   simp only [Replicator.read, hs]
-  split; rfl; split; rfl
+  split; rfl; split; rfl; split; rfl
   cases r.objects.lookup key <;> cases r'.objects.lookup key <;> rfl
 
 theorem Holding.wake_same {P : Policy} {r r' : Replicator} (hs : r.store = r'.store) (w : Held → Bool)

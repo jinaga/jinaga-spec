@@ -25,7 +25,8 @@ givens) is answered 400 and never wakes. A rule wakes a stream
 through the feeds of an order other than the one it is written in
 (jinaga-spec#104). An anonymous subscriber is refused with 401 where only
 rules with user queries share the feed, and woken only by the feed's own
-tuples; under a rule with no user query it is served (jinaga-spec#118).
+tuples; under a rule with no user query it is served; a feed no rule has
+is refused 403 to it, as to a user (jinaga-spec#118).
 -/
 namespace JinagaSpec
 
@@ -144,7 +145,12 @@ def streamCases : List StreamCase := [
   { make "anonymous-public-subscriber"
     "A rule with no user query shares a group's documents with everyone. An anonymous reader and Eve, a user who is a member of no group, subscribe to group A's documents, and both are served the plan. A document saved in group A wakes both streams, and both are served it (jinaga-spec#118)."
     [.subscribe none [1], .subscribe eve [1], save notes]
-    with source := "jinaga-spec#118", rules := [{ share := documentsInGroup, user := none }] }
+    with source := "jinaga-spec#118", rules := [{ share := documentsInGroup, user := none }] },
+  { make "anonymous-feed-no-rule-has"
+    "No rule shares anything. An anonymous reader and Eve subscribe to group A's documents: no rule has a feed one with it (`Rule.shares`), which reads no store and no token, so both are refused 403, the anonymous reader with no challenge, since a token would not lift it. A document saved in group A wakes both streams through the feed's own inverse, and both are refused 403 again (jinaga-spec#118)."
+    [.subscribe none [1], .subscribe eve [1], save notes]
+    ["feed_forbidden: refuse an anonymous subscriber 401 a feed no rule has"]
+    with source := "jinaga-spec#118", rules := [] }
 ]
 
 end JinagaSpec

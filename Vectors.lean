@@ -773,15 +773,15 @@ under the rules written another way (`Policy.distributes_rewrite`,
 `Policy.relevant_rewrite`), or the generator refuses the case. -/
 def contentFactReads (c : ContentCase) (r : Replicator) : List (String × Json) := Id.run do
   if c.factReads.isEmpty then return []
-  let users : List User := (c.factReads.map (·.1)).eraseDups
+  let users : List (Option User) := (c.factReads.map (·.1)).eraseDups
   let mut reads : Array Json := #[]
   for (u, gs) in c.factReads do
     let p : Proof := { spec := c.spec, givens := gs }
     reads := reads.push (Json.mkObj [
-      ("read", Json.mkObj [("user", Json.num u), ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray)]),
+      ("read", Json.mkObj [("user", userToJson u), ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray)]),
       ("expected", readResponseToJson (r.readFacts c.policy u p))])
   return [("rewritten", rulesToJson c.rewritten), ("factReads", Json.arr reads),
-    ("relevant", Json.arr (users.map fun (u : User) => Json.mkObj [("user", Json.num u),
+    ("relevant", Json.arr (users.map fun u => Json.mkObj [("user", userToJson u),
       ("facts", Json.arr ((relevantTo c.policy r.store u).mergeSort (· ≤ ·) |>.map fun (x : Nat) => Json.num x).toArray)]).toArray)]
 
 /-- Whether a content case's fact reads and Relevant(u, G) are the same under
@@ -900,10 +900,12 @@ def feedAnswers (P : Policy) (r : Replicator) (u : Option User) (p : Proof) : Li
 /-- `feedAnswers`, with the checks `m` makes. -/
 def feedAnswersWith (m : FactMutant) (k : Prepared) (r : Replicator) (user : Option User) (p : Proof) :
     List FeedResponse :=
-  (p.feeds.zip (m.distribution.serves k r.store user p)).map fun (f, served) =>
-    if k.refuses user then .unauthenticated
-    else if !f.bound then .badRequest else if served then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
-    else if k.unauthenticates user then .unauthenticated else .forbidden
+  ((k.feeds p).zip (m.distribution.serves k r.store user p)).map fun ((f, css), served) =>
+    if k.refuses user fun _ => served then .unauthenticated
+    else if !f.bound then .badRequest
+    else if !css.any (·.any (!·.isEmpty)) then k.misshapen user .unauthenticated .forbidden
+    else if served then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
+    else k.refused user .unauthenticated .forbidden
 
 /-- Serve each feed of the read `p` to `u` (`Session.serve`), recording its
 page for `/load`. -/

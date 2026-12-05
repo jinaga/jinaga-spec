@@ -605,7 +605,14 @@ admits it, and it is decided as any read is (400 for a proof that is not
 bound, then the rules). A read the rules refuse is answered 403 to a user and
 401 to an anonymous reader, on the content read, `/read` and the feed endpoint
 alike: the request is refused for want of a token, as GraphQL over HTTP
-answers a request with no credentials. **Every 401 carries
+answers a request with no credentials. A refusal that reads no store and no
+reader, of the request's shape, is 403 to every reader, since no token would
+lift it: a content proof no rule's share specification matches
+(`anonymous-no-rule-matches`), a fact read with no feeds, with a feed no rule
+has, or whose projection `projectsOutputs` refuses
+(`anonymous-projects-a-given`), and a feed no rule has
+(`anonymous-feed-no-rule-has`). A proof that is not bound is 400 first, to
+every reader (`anonymous-unbound-proof`). **Every 401 carries
 `"wwwAuthenticate": "Bearer"`**, the `WWW-Authenticate: Bearer` challenge a
 conforming server sends with it; a runner compares the field with the rest of
 the answer. An anonymous reader is never held (RR-6): no save can make a rule
@@ -723,8 +730,10 @@ also refused (403) unless every label the projection names, at every depth,
 as a fact, a field or a hash, is not an input (`Specification.isInput`: a
 given, or an unknown its matches equate with one), or is reached by a path condition `m->roles = l` from a projected label `m` of
 the same descendant that is not one (`Specification.projectsOutputs`). A
-refusal is 401, with `"wwwAuthenticate": "Bearer"`, to an anonymous reader
-(`"user": null`), and 403 to a user; 400 is a proof that is not bound, for
+refusal by the rules (`Policy.distributes`) is 401, with
+`"wwwAuthenticate": "Bearer"`, to an anonymous reader (`"user": null`), and
+403 to a user; a refusal that reads no store (no feeds, a feed no rule has,
+or the projection) is 403 to either; 400 is a proof that is not bound, for
 either. An admitted read returns
 `readsOf`: one entry per result, `row` the fact ids of the projection's labels
 (`Projection.labels`; a field or a hash holds the id of the fact it is read
@@ -738,8 +747,9 @@ the reader of the vector; a runner computes the feeds itself), `givens` are
 the facts the read binds to the givens the feed uses, and `expected` is
 `Replicator.feed`'s answer: 200 with the feed's `tuples` on the store (each
 the facts a solution binds to the feed's unknowns, in order; compare as a
-set) if some rule covers that feed for the reader, and otherwise 403 to a
-user and 401, with `"wwwAuthenticate": "Bearer"`, to an anonymous reader.
+set) if some rule covers that feed for the reader; 403 to every reader if no
+rule has a feed one with it; and otherwise 403 to a user and 401, with
+`"wwwAuthenticate": "Bearer"`, to an anonymous reader.
 Each feed is decided alone, so a refused read may have a feed that
 is served (`comments-beside-a-shared-feed`: the documents' feed is the
 rule's, the comments' is no rule's), and a read with no feeds has none. An
@@ -786,7 +796,10 @@ anonymous reader. `/load` refuses nothing, so it has no 401.
 The anonymous cases (jinaga-spec#118): `anonymous-reads-public` (a rule with
 no user query: the anonymous reader and Alice are served),
 `anonymous-not-shared` (rules with a user query: the anonymous reader is
-refused 401 with the challenge, Alice is served, Eve is refused 403), and
+refused 401 with the challenge, Alice is served, Eve is refused 403),
+`anonymous-projects-a-given` (a projection `projectsOutputs` refuses, under a
+rule with no user query: 403 to the anonymous reader and to Alice alike),
+`anonymous-unbound-proof` (two givens for one: 400 to both), and
 `load-anonymous-record` and `load-named-record` (each reader loads only from
 its own record).
 
@@ -854,6 +867,8 @@ the order it is written misses it). The anonymous cases (jinaga-spec#118,
 `"wwwAuthenticate": "Bearer"`; a membership, which no user query can make
 name it, wakes nothing, and a document wakes it to be refused again) and
 `anonymous-public-subscriber` (under a rule with no user query, the anonymous
-reader and Eve are served, and a document wakes both).
+reader and Eve are served, and a document wakes both) and
+`anonymous-feed-no-rule-has` (no rules: the anonymous reader and Eve are
+refused 403 alike, with no challenge).
 `ports/typescript/run-feed-stream-vectors.ts` (`npm run feed-stream`) runs
 them.

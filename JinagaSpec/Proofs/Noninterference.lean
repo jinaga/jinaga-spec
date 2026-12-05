@@ -266,12 +266,12 @@ theorem readFacts_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {p : Proof
   cases hb : p.bound
   · simp [Replicator.readFacts, hb, ReadResponse.Same]
   · rw [readFacts_bound hb, readFacts_bound hb, ← distributes_congr hn]
-    cases hd : P.distributes u p (H ++ B) && p.spec.projectsOutputs
-    · simp only [Bool.false_eq_true, ite_false]; exact .refl _
-    · simp only [Bool.and_eq_true] at hd
-      simp only [ite_true, ReadResponse.Same]
-      exact fun r => reads_iff_readsOf.symm.trans <| (reads_local hB hb hg hd.1 r).symm.trans <|
-        (reads_local hB' hb hg' (distributes_congr hn ▸ hd.1) r).trans reads_iff_readsOf
+    split; · exact .refl _
+    cases hd : P.distributes u p (H ++ B)
+    · simp only [Bool.not_false, ite_true]; exact .refl _
+    · simp only [Bool.not_true, Bool.false_eq_true, ite_false, ReadResponse.Same]
+      exact fun r => reads_iff_readsOf.symm.trans <| (reads_local hB hb hg hd r).symm.trans <|
+        (reads_local hB' hb hg' (distributes_congr hn ▸ hd) r).trans reads_iff_readsOf
 
 /-! ### A feed's page -/
 
@@ -322,6 +322,8 @@ theorem feed_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {f : Proof} (hg
       (({ store := H ++ B', objects := objects' } : Replicator).feed P u f) := by
   cases hb : f.bound; · simp [Replicator.feed, hb, FeedResponse.Same]
   simp only [Replicator.feed, hb, ← any_congr_mem fun R hR => covers_congr (hn R hR)]
+  cases P.rules.any (·.shares f.spec); · exact .refl _
+  simp only [Bool.not_true, Bool.false_eq_true, ite_false]
   cases hc : P.rules.any (·.covers u f (H ++ B))
   · exact .refl _
   · obtain ⟨R, hR, hc⟩ := List.any_eq_true.mp hc

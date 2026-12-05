@@ -228,13 +228,15 @@ Paths are relative to each library.
     query, as the spec now models (jinaga-spec#118; `anonymous-reads-public`
     agrees). One no rule admits is answered 403; the spec answers 401 with
     `WWW-Authenticate: Bearer`, keeping 403 for a named user
-    (`readFacts_unauthenticated`; the probe `read` on `anonymous-not-shared`).
-    No 401 the server sends carries the challenge. Drafted; not filed.
+    (`readFacts_unauthenticated`; the probe `read` on `anonymous-not-shared`),
+    and for a refusal of the request's shape, which both answer 403 to every
+    reader (`anonymous-projects-a-given`). No 401 the server sends carries the
+    challenge. Drafted; not filed.
 
   jinaga-server#323 (open, docs); #321 describes the handler. jinaga.js's `canDistributeToAll([])` returns success, which is where the vacuous admission comes from.
 
 **D5. Content read** (#88, #94: `Policy.admits`, T4). vectors/content.
-- jinaga-server, partial: `ContentService` (`src/content/content-service.ts:104-131`) ports the request order as it was before jinaga-spec#118: it answers 401 to every reader with no user, before RR-1, where the spec decides an anonymous reader as any other (served under a rule with no user query, 400 for an unbound proof, 401 with `WWW-Authenticate: Bearer` only when no rule admits it; `shared-with-everyone`, `anonymous-not-shared`). It has no HTTP route in production, and its 35 vendored vectors are pinned at spec `c71a068`, before #88; the spec now has 83, in the `rules` format. Neither `Policy.admits` nor Returned is implemented. jinaga-server#280, #311 (need restating), #323.
+- jinaga-server, partial: `ContentService` (`src/content/content-service.ts:104-131`) ports the request order as it was before jinaga-spec#118: it answers 401 to every reader with no user, before RR-1, where the spec decides an anonymous reader as any other (served under a rule with no user query, 400 for an unbound proof, 403 when no rule matches the proof, 401 with `WWW-Authenticate: Bearer` only when some rule matches but none admits it; `shared-with-everyone`, `anonymous-not-shared`, `anonymous-no-rule-matches`, `anonymous-unbound-proof`). It has no HTTP route in production, and its 35 vendored vectors are pinned at spec `c71a068`, before #88; the spec now has 83, in the `rules` format. Neither `Policy.admits` nor Returned is implemented. jinaga-server#280, #311 (need restating), #323.
 
 **D6. Reactive hold** (#65: Reactive derived, 409 at the n-th tick, Denied final).
 - jinaga-server, absent: the 5 `hold-*` vectors are skipped (`test/content/contentVectorsSpec.ts:83-89`, "#261 Phase 3"). The `/feeds` "reactive" label means "authorized by intersection", not the spec's Reactive.
@@ -284,7 +286,8 @@ issue was found for it.
    rule with no user query is the only kind that admits an anonymous one. A
    refusal is 401 with `WWW-Authenticate: Bearer` to an anonymous reader and
    403 to a user, on every read endpoint (GraphQL over HTTP's practice for a
-   request with no credentials). `/load` refuses nothing, and keeps the
+   request with no credentials), except a refusal of the request's shape,
+   which reads no store and no reader: 403 to every reader. `/load` refuses nothing, and keeps the
    records of the two kinds of reader apart.
 3. **Rooting** (decided 2026-12-05): the spec's `isRootedDeep` stands, and
    jinaga.js relaxes its rule that a match's first condition must be a path

@@ -16,7 +16,7 @@ of saves and uploads (`Replicator.run`), where it needs one; SEC-1, SEC-4 and
 SEC-5 hold of `read` on every state.
 
 * `read_returned` (T4 of jinaga-spec#88, SEC-1): a read returns an object only
-  to an authenticated user to whom the rules return the key on the store
+  to a reader (a user, or anonymous, jinaga-spec#118) to whom the rules return the key on the store
   (`Policy.Returned`): some descendant of some rule's share specification has
   a solution, every condition applied, that binds one of its unknowns to the
   key, from givens under which the rule names the user. Not an ancestor of
@@ -265,9 +265,9 @@ def Proof.Bound (p : Proof) : Prop :=
 theorem Proof.bound_iff (p : Proof) : p.bound = true ↔ p.Bound := by
   simp [Proof.bound, Proof.Bound, isWellFormedDeep_iff, isConnectedDeep_iff, isRootedDeep_iff, Bool.and_assoc]
 
-/-- With a bound proof, `read` asks `Policy.admits`. -/
+/-- With a bound proof, `read` asks `Policy.matches`, then `Policy.admits`. -/
 theorem Replicator.read_bound {P : Policy} {r : Replicator} (hb : p.bound = true) :
-    r.read P u key p = if !P.admits r.store u key p then .refused u else
+    r.read P u key p = if !P.matches p then .forbidden else if !P.admits r.store u key p then .refused u else
       match r.objects.lookup key with
       | none => .notUploaded
       | some o => .ok o := by
@@ -281,7 +281,9 @@ theorem read_badRequest {P : Policy} {r : Replicator} :
     r.read P u key p = .badRequest ↔ ¬ p.Bound := by
   rw [← p.bound_iff]
   unfold Replicator.read
-  cases u <;> cases p.bound <;> cases P.admits r.store _ key p <;> cases r.objects.lookup key <;> simp [Response.refused]
+  cases p.bound; · simp
+  cases P.matches p; · simp
+  cases P.admits r.store u key p <;> cases r.objects.lookup key <;> cases u <;> simp [Response.refused]
 
 /-- A read that returns an object returns the one stored under its key, to a
 reader the rules admit. -/
@@ -290,24 +292,33 @@ theorem Replicator.read_ok {P : Policy} {r : Replicator} (h : r.read P u key p =
   cases hb : p.bound
   · simp [read, hb] at h
   · rw [read_bound hb] at h
+    split at h; · cases h
     split at h
     · cases u <;> cases h
     · split at h <;> simp_all
 
 /-- **The refusals (jinaga-spec#118).** A read is answered 401, with the
 challenge `WWW-Authenticate: Bearer`, exactly when the reader is anonymous,
-the proof bound, and no rule admits it. -/
+the proof bound, some rule's share specification matches it, and no rule
+admits it. -/
 theorem read_unauthenticated {P : Policy} {r : Replicator} :
-    r.read P u key p = .unauthenticated ↔ u = none ∧ p.bound = true ∧ P.admits r.store u key p = false := by
+    r.read P u key p = .unauthenticated ↔
+      u = none ∧ p.bound = true ∧ P.matches p = true ∧ P.admits r.store u key p = false := by
   unfold Replicator.read
-  cases u <;> cases p.bound <;> cases P.admits r.store _ key p <;> cases r.objects.lookup key <;> simp [Response.refused]
+  cases p.bound; · simp
+  cases P.matches p; · simp
+  cases P.admits r.store u key p <;> cases r.objects.lookup key <;> cases u <;> simp [Response.refused]
 
-/-- A read is answered 403 exactly when the reader is a user, the proof
-bound, and no rule admits it. -/
+/-- A read is answered 403 exactly when the proof is bound and either no
+rule's share specification matches it, whoever reads, or the reader is a user
+no rule admits. -/
 theorem read_forbidden {P : Policy} {r : Replicator} :
-    r.read P u key p = .forbidden ↔ u.isSome = true ∧ p.bound = true ∧ P.admits r.store u key p = false := by
+    r.read P u key p = .forbidden ↔
+      p.bound = true ∧ (P.matches p = false ∨ u.isSome = true ∧ P.admits r.store u key p = false) := by
   unfold Replicator.read
-  cases u <;> cases p.bound <;> cases P.admits r.store _ key p <;> cases r.objects.lookup key <;> simp [Response.refused]
+  cases p.bound; · simp
+  cases P.matches p; · simp
+  cases P.admits r.store u key p <;> cases r.objects.lookup key <;> cases u <;> simp [Response.refused]
 
 /-- The rule, with its share specification's givens given the facts of `a`,
 shares with everyone, or `u` is a user its user query yields. -/
@@ -711,7 +722,7 @@ theorem read_admitted {P : Policy} {r : Replicator} (hb : p.bound = true)
     r.read P u key p = match r.objects.lookup key with
       | none => .notUploaded
       | some o => .ok o := by
-  simp only [Replicator.read_bound hb, ha]; cases r.objects.lookup key <;> rfl
+  simp only [Replicator.read_bound hb, ha, (admits_names ha).2]; cases r.objects.lookup key <;> rfl
 
 /-- An authorized writer's upload of matching bytes within the constraints is
 stored, unless the key already holds an object (RW-8). -/

@@ -28,7 +28,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Policy, Proof, Rule } from "./content-store.ts";
-import { checkPolicy, checkRule, connectedWritings, fuelLeft, isConnectable, isFeedable, normalizeFuel, ruleFeeds } from "./content-store.ts";
+import { checkPolicy, checkRule, connectedWritings, fuelLeft, isConnectable, isFeedable, normalizeFuel, ruleFeeds, shares } from "./content-store.ts";
 import { bindGivens, feeds, specificationFeeds } from "./content-proof.ts";
 import { FactReader as Reference, reaches } from "./fact-read.ts";
 import type { Result } from "./fact-read.ts";
@@ -170,6 +170,7 @@ const withLoads = (loads: (recorded: number | null, user: number | null) => bool
 
 const mutants: [string, any][] = [
     ["admit a proof with no feeds", class extends Reference {
+        shares(proof: any) { return feeds(proof).length === 0 || super.shares(proof); }
         distributes(user: number | null, proof: any) { return feeds(proof).length === 0 || super.distributes(user, proof); }
     }],
     ["admit a projected input when any projected label is not one", withOutputs(outputsWith({ reach: false }))],
@@ -179,6 +180,7 @@ const mutants: [string, any][] = [
     ["ignore fields and hashes", withOutputs(outputsWith({ labels: factLabels }))],
     ["check the top-level specification only", withOutputs(outputsWith({ top: true }))],
     ["admit when some feed is covered", class extends Reference {
+        shares(proof: Proof) { return feeds(proof).some(f => this.policy.rules.some(r => shares(r, f.specification))); }
         distributes(user: number | null, proof: Proof) {
             return feeds(proof).some(f => this.policy.rules.some(r => this.covers(r, user, f)));
         }
@@ -204,6 +206,17 @@ const mutants: [string, any][] = [
     }],
     ["refuse an anonymous reader 403", withRefusal(() => forbidden)],
     ["refuse a user 401", withRefusal(() => unauthenticated)],
+    ["refuse an anonymous reader 401 a proof projectsOutputs or Policy.shares refuses", class extends Reference {
+        readFacts(user: number | null, proof: Proof) {
+            const answer = super.readFacts(user, proof);
+            return user === null && answer.status === 403 ? unauthenticated : answer;
+        }
+    }],
+    ["refuse an anonymous reader the rules do not let read 401 before checking the proof", class extends Reference {
+        readFacts(user: number | null, proof: Proof) {
+            return user === null && !this.distributes(user, proof) ? unauthenticated : super.readFacts(user, proof);
+        }
+    }],
     ["let every user load a page served to an anonymous reader", withLoads((recorded, user) => recorded === user || recorded === null)],
     ["let an anonymous reader load every page", withLoads((recorded, user) => recorded === user || user === null)]
 ];

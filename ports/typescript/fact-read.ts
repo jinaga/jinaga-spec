@@ -89,8 +89,9 @@ export class FactReader extends ContentStore {
     /** `POST /read` (`Replicator.readFacts`), by a user or an anonymous reader. */
     readFacts(user: Reader, proof: Proof): ReadResponse {
         if (!bound(proof)) return { status: 400, code: "bad_request" };
-        if (!(this.distributes(user, proof) && this.projectsOutputs(proof.specification)))
-            return refused(user);
+        // The checks that read no store and no token: 403 to every reader (`readFacts_final`).
+        if (!(this.shares(proof) && this.projectsOutputs(proof.specification))) return { status: 403, code: "forbidden" };
+        if (!this.distributes(user, proof)) return refused(user);
         const s = proof.specification;
         return { status: 200, code: "ok", results: readsOf(s, this.store, bindGivens(s, proof.givens)) };
     }

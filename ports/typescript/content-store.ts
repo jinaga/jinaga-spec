@@ -474,12 +474,14 @@ export class ContentStore {
 
     /**
      * A page of the feed, run with its givens: 400 if it is not bound
-     * (`bound`, as `read` asks); its tuples, if some rule covers it for the
-     * reader; otherwise 403 to a user and 401 to an anonymous reader
-     * (`Replicator.feed`, JinagaSpec/Serve.lean).
+     * (`bound`, as `read` asks); 403 to every reader if no rule has a feed
+     * one with it (`shares`, which reads no store); its tuples, if some rule
+     * covers it for the reader; otherwise 403 to a user and 401 to an
+     * anonymous reader (`Replicator.feed`, JinagaSpec/Serve.lean).
      */
     feed(user: Reader, feed: Proof): FeedResponse {
         if (!bound(feed)) return { status: 400, code: "bad_request" };
+        if (!this.policy.rules.some(r => shares(r, feed.specification))) return { status: 403, code: "forbidden" };
         if (!this.policy.rules.some(r => this.covers(r, user, feed))) return refused(user);
         return { status: 200, code: "ok", tuples: this.tuples(feed) };
     }
@@ -487,6 +489,12 @@ export class ContentStore {
     /** Each feed of the proof, as the feed endpoint answers the reader. */
     feeds(user: Reader, proof: Proof): FeedResponse[] {
         return feeds(proof).map(f => this.feed(user, f));
+    }
+
+    /** The proof has a feed, and each is one with some rule's feed (`Policy.shares`): the shape test, which reads no store. */
+    shares(proof: Proof): boolean {
+        const fs = feeds(proof);
+        return fs.length > 0 && fs.every(f => this.policy.rules.some(r => shares(r, f.specification)));
     }
 
     /** The proof has a feed, and some rule covers each one (`Policy.distributes`): the fact read's check. */
@@ -512,12 +520,17 @@ export class ContentStore {
      * Reactive (RR-6, `Policy.reactive`): some rule's share specification
      * matches the proof, but no way it does names the user now. Derived from
      * the same rules as admission, never from objects. An anonymous reader is
-     * never Reactive: no save can make a rule name it.
+     * never Reactive: no save changes which rules name it.
      */
     reactive(user: Reader, proof: Proof): boolean {
         const rules = this.policy.rules;
-        return user !== null && rules.some(r => contentMatches(r, proof).length > 0) &&
+        return user !== null && this.matches(proof) &&
             !rules.some(r => contentMatches(r, proof).some(([, a]) => this.names(r, user, a)));
+    }
+
+    /** Some rule's share specification matches the proof (`Policy.matches`): the shape test, which reads no store. */
+    matches(proof: Proof): boolean {
+        return this.policy.rules.some(r => contentMatches(r, proof).length > 0);
     }
 
     /** Some rule returns `key` to the user through the bound proof (`Policy.admits`): what `read` asks. */
@@ -546,6 +559,8 @@ export class ContentStore {
     /** `POST /content/{key}/read`, by a user or an anonymous reader. */
     read(user: Reader, key: FactId, proof: Proof): Response {
         if (!bound(proof)) return respond("bad_request");
+        // No rule matching reads no store and no token: 403 to every reader.
+        if (!this.matches(proof)) return respond("forbidden");
         // Checked before the object is looked up, so the answer to a reader the
         // rules do not admit does not depend on what is stored (RR-5).
         if (!this.admits(user, key, proof)) return refused(user);

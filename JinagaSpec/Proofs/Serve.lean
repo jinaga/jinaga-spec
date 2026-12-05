@@ -84,6 +84,7 @@ theorem feed_relevant {P : Policy} {r : Replicator} {u : Option User} {f : Proof
     (h : r.feed P u f = .page ts) : ∀ t ∈ ts, ∀ x ∈ t, P.Tupled r.store u x := by
   simp only [Replicator.feed] at h
   split at h; · cases h
+  split at h; · cases h
   split at h
   · rename_i hc
     cases h
@@ -93,18 +94,26 @@ theorem feed_relevant {P : Policy} {r : Replicator} {u : Option User} {f : Proof
 
 /-- **The refusals (jinaga-spec#118).** A feed request is answered 401, with
 the challenge `WWW-Authenticate: Bearer`, exactly when the reader is
-anonymous, the feed bound, and no rule covers it. -/
+anonymous, the feed bound, some rule has a feed one with it, and no rule
+covers it. -/
 theorem feed_unauthenticated {P : Policy} {r : Replicator} {u : Option User} {f : Proof} :
-    r.feed P u f = .unauthenticated ↔ u = none ∧ f.bound = true ∧ P.rules.any (·.covers u f r.store) = false := by
+    r.feed P u f = .unauthenticated ↔ u = none ∧ f.bound = true ∧ P.rules.any (·.shares f.spec) = true ∧
+      P.rules.any (·.covers u f r.store) = false := by
   unfold Replicator.feed
-  cases u <;> cases f.bound <;> cases P.rules.any (·.covers _ f r.store) <;> simp [FeedResponse.refused]
+  cases f.bound; · simp
+  cases P.rules.any (·.shares f.spec); · simp
+  cases P.rules.any (·.covers u f r.store) <;> cases u <;> simp [FeedResponse.refused]
 
-/-- A feed request is answered 403 exactly when the reader is a user, the
-feed bound, and no rule covers it. -/
+/-- A feed request is answered 403 exactly when the feed is bound and either
+no rule has a feed one with it, whoever reads it, or the reader is a user no
+rule covers it for. -/
 theorem feed_forbidden {P : Policy} {r : Replicator} {u : Option User} {f : Proof} :
-    r.feed P u f = .forbidden ↔ u.isSome = true ∧ f.bound = true ∧ P.rules.any (·.covers u f r.store) = false := by
+    r.feed P u f = .forbidden ↔ f.bound = true ∧ (P.rules.any (·.shares f.spec) = false ∨
+      u.isSome = true ∧ P.rules.any (·.covers u f r.store) = false) := by
   unfold Replicator.feed
-  cases u <;> cases f.bound <;> cases P.rules.any (·.covers _ f r.store) <;> simp [FeedResponse.refused]
+  cases f.bound; · simp
+  cases P.rules.any (·.shares f.spec); · simp
+  cases P.rules.any (·.covers u f r.store) <;> cases u <;> simp [FeedResponse.refused]
 
 /-- What `Graph.ancestorsOf` returns: the facts named, and their ancestors. -/
 theorem mem_ancestorsOf {ys : List FactId} {x : FactId} (h : x ∈ g.ancestorsOf ys) :
@@ -314,7 +323,9 @@ theorem feed_own {P : Policy} {r : Replicator} {R : Rule} (hR : R ∈ P.rules) {
       rw [← he, assignment_refl hnd _ (List.mem_map_of_mem hl')]
       exact hgiv l' hl'
   have : (P.rules.any fun R => R.covers u { spec := f', givens } r.store) = true := List.any_eq_true.mpr ⟨R, hR, hcov⟩
-  simp [Replicator.feed, this, hb]
+  have hs : (P.rules.any fun R => R.shares ({ spec := f', givens } : Proof).spec) = true :=
+    List.any_eq_true.mpr ⟨R, hR, Rule.covers_shares hcov⟩
+  simp only [Replicator.feed, this, hb, hs]; rfl
 
 /-- **T7, for content, in every equivalent writing.** A proof with a
 descendant that has the canonical form of a descendant `d'` of a rule's share

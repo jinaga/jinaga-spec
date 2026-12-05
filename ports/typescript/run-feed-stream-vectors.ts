@@ -18,7 +18,7 @@ import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { bound, refused, userProof } from "./content-store.ts";
+import { bound, refused, shares, userProof } from "./content-store.ts";
 import type { Fact, FeedResponse, Policy, Proof, Reader, Rule } from "./content-store.ts";
 import { bindGivens, specificationFeeds } from "./content-proof.ts";
 import { assignment, correspondences } from "./canonical.ts";
@@ -113,6 +113,7 @@ const mutants: [string, any][] = [
     ["wake on a user query's candidates for any reader", wakesWith({ anyReader: true })],
     ["answer a feed that is not bound as one that is", class extends Reference {
         feed(user: Reader, feed: Proof): FeedResponse {
+            if (!this.policy.rules.some(r => shares(r, feed.specification))) return { status: 403, code: "forbidden" };
             if (!this.policy.rules.some(r => this.covers(r, user, feed))) return refused(user);
             return { status: 200, code: "ok", tuples: this.tuples(feed) };
         }
@@ -123,7 +124,13 @@ const mutants: [string, any][] = [
         names(rule: Rule, user: Reader, a: Env) { return user === null || super.names(rule, user, a); }
     }],
     ["refuse an anonymous subscriber 403", withRefusal(() => ({ status: 403, code: "forbidden" }))],
-    ["refuse a user 401", withRefusal(() => ({ status: 401, code: "unauthenticated", wwwAuthenticate: "Bearer" }))]
+    ["refuse a user 401", withRefusal(() => ({ status: 401, code: "unauthenticated", wwwAuthenticate: "Bearer" }))],
+    ["refuse an anonymous subscriber 401 a feed no rule has", class extends Reference {
+        feed(user: Reader, feed: Proof): FeedResponse {
+            const answer = super.feed(user, feed);
+            return user === null && answer.status === 403 ? { status: 401, code: "unauthenticated", wwwAuthenticate: "Bearer" } : answer;
+        }
+    }]
 ];
 
 const problems = failures(FeedStreams);

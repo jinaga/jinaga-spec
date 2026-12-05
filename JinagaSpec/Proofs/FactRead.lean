@@ -13,10 +13,12 @@ import JinagaSpec.Proofs.Reorder
   bound to a projected label that is not an input
   (`Proof.Includes`), or is an ancestor of such a fact on the store
   (`Graph.Ancestor`) (`Policy.FactReadAuthorized`).
-* `readFacts_feedless`: a bound proof with no feeds is refused.
+* `readFacts_feedless`: a bound proof with no feeds is refused 403.
 * `readFacts_final`: a bound proof with no feeds, with a feed no rule
-  shares, or whose projection `projectsOutputs` refuses, is refused
-  on every store.
+  shares, or whose projection `projectsOutputs` refuses, is refused 403 on
+  every store and to every reader, anonymous included (jinaga-spec#118).
+* `readFacts_unauthenticated`, `readFacts_forbidden`: exactly when a read is
+  answered 401 and when 403.
 * `readFacts_bound`: on a bound proof, the answer depends on the store only
   through `Policy.distributes` and the results.
 
@@ -109,32 +111,38 @@ def Policy.FactReadAuthorized (P : Policy) (g : Graph) (u : Option User) (p : Pr
   P.Consistent g u p ∧
     ∀ r ∈ rs, ∀ x, r.Names x → p.Includes g x ∨ ∃ y, p.Includes g y ∧ g.Ancestor x y
 
-/-- On a bound proof, the read is decided by `Policy.distributes` and the
-structural check alone, and an admitted read returns the specification's
-results. So the answer depends on the store only through the rules' user
-queries and the results. -/
+/-- On a bound proof, the read is decided by the checks that read no store
+(`Policy.shares`, `projectsOutputs`), then by `Policy.distributes`, and an
+admitted read returns the specification's results. So the answer depends on
+the store only through the rules' user queries and the results. -/
 theorem readFacts_bound {P : Policy} {r : Replicator} (hb : p.bound = true) :
-    r.readFacts P u p = if P.distributes u p r.store && p.spec.projectsOutputs
-      then .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens)) else .refused u := by
-  simp only [Replicator.readFacts, hb, Bool.not_true, Bool.false_eq_true, ite_false]
-  cases P.distributes u p r.store <;> cases p.spec.projectsOutputs <;> rfl
+    r.readFacts P u p = if !(P.shares p && p.spec.projectsOutputs) then .forbidden
+      else if !P.distributes u p r.store then .refused u
+      else .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens)) := by
+  simp [Replicator.readFacts, hb]
 
 /-- **The refusals (jinaga-spec#118).** A fact read is answered 401, with
 the challenge `WWW-Authenticate: Bearer`, exactly when the reader is
-anonymous, the proof bound, and the read refused. -/
+anonymous, the proof bound and passing the checks that read no store, and
+the rules do not let the reader run it. -/
 theorem readFacts_unauthenticated {P : Policy} {r : Replicator} :
-    r.readFacts P u p = .unauthenticated ↔
-      u = none ∧ p.bound = true ∧ (P.distributes u p r.store && p.spec.projectsOutputs) = false := by
+    r.readFacts P u p = .unauthenticated ↔ u = none ∧ p.bound = true ∧
+      (P.shares p && p.spec.projectsOutputs) = true ∧ P.distributes u p r.store = false := by
   unfold Replicator.readFacts
-  cases u <;> cases p.bound <;> cases P.distributes _ p r.store && p.spec.projectsOutputs <;> simp [ReadResponse.refused]
+  cases p.bound; · simp
+  cases P.shares p && p.spec.projectsOutputs; · simp
+  cases P.distributes u p r.store <;> cases u <;> simp [ReadResponse.refused]
 
-/-- A fact read is answered 403 exactly when the reader is a user, the proof
-bound, and the read refused. -/
+/-- A fact read is answered 403 exactly when the proof is bound and either
+fails a check that reads no store, whoever reads it, or the reader is a user
+the rules do not let run it. -/
 theorem readFacts_forbidden {P : Policy} {r : Replicator} :
-    r.readFacts P u p = .forbidden ↔
-      u.isSome = true ∧ p.bound = true ∧ (P.distributes u p r.store && p.spec.projectsOutputs) = false := by
+    r.readFacts P u p = .forbidden ↔ p.bound = true ∧
+      ((P.shares p && p.spec.projectsOutputs) = false ∨ u.isSome = true ∧ P.distributes u p r.store = false) := by
   unfold Replicator.readFacts
-  cases u <;> cases p.bound <;> cases P.distributes _ p r.store && p.spec.projectsOutputs <;> simp [ReadResponse.refused]
+  cases p.bound; · simp
+  cases P.shares p && p.spec.projectsOutputs; · simp
+  cases P.distributes u p r.store <;> cases u <;> simp [ReadResponse.refused]
 
 /-- **Soundness** (jinaga-spec#83). A fact read returns results only as
 `Policy.FactReadAuthorized` says. -/
@@ -143,30 +151,27 @@ theorem readFacts_authorized {P : Policy} {r : Replicator} (h : r.readFacts P u 
   cases hb : p.bound
   · simp [Replicator.readFacts, hb] at h
   rw [readFacts_bound hb] at h
-  split at h
-  case isFalse => cases u <;> cases h
+  split at h; · cases h
+  split at h; · cases u <;> cases h
   cases h
-  rename_i ha
-  simp only [Bool.and_eq_true] at ha
-  exact ⟨distributes_consistent ha.1, fun res hr x hn => projectsOutputs_sound (p.bound_iff.1 hb).2.1 ha.2
+  rename_i ho hd
+  simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true] at ho hd
+  exact ⟨distributes_consistent hd, fun res hr x hn => projectsOutputs_sound (p.bound_iff.1 hb).2.1 ho.2
     ((yields_iff_reads p r.store x).2 ⟨res, reads_of_mem_readsOf hr, hn⟩)⟩
 
-/-- **No feeds, no read.** A bound proof with no feeds is refused, whoever
-reads it and whatever the rules. -/
+/-- **No feeds, no read.** A bound proof with no feeds is refused with 403,
+whoever reads it and whatever the rules. -/
 theorem readFacts_feedless {P : Policy} {r : Replicator} (hf : p.spec.feeds = []) (hb : p.bound = true) :
-    r.readFacts P u p = .refused u := by
-  simp [readFacts_bound hb, Policy.distributes, Proof.feeds, hf]
+    r.readFacts P u p = .forbidden := by
+  simp [readFacts_bound hb, Policy.shares, Proof.feeds, hf]
 
 /-- **Noninterference.** A bound proof with no feeds, or with a feed no rule
-shares (`Policy.shares`), or whose projection
-`projectsOutputs` refuses, is refused on every store: the refusal is final,
-and reveals nothing about the store. -/
+shares (`Policy.shares`), or whose projection `projectsOutputs` refuses, is
+refused with 403 on every store and to every reader: the refusal is final,
+reveals nothing about the store, and no token would lift it. -/
 theorem readFacts_final {P : Policy} (hb : p.bound = true)
     (hs : P.shares p = false ∨ p.spec.projectsOutputs = false) (r : Replicator) :
-    r.readFacts P u p = .refused u := by
-  rcases hs with hs | hs
-  · have hd : P.distributes u p r.store = false := Bool.eq_false_iff.2 fun h => by simp [distributes_shares h] at hs
-    simp [readFacts_bound hb, hd]
-  · simp [readFacts_bound hb, hs]
+    r.readFacts P u p = .forbidden := by
+  rcases hs with hs | hs <;> simp [readFacts_bound hb, hs]
 
 end JinagaSpec

@@ -295,9 +295,13 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
         if indistinguishableAt k0 p i j &&
             m.admits (k.only i) r.store user key p != m.admits (k.only j) r.store user key p then
           out := "returns_indistinguishable" :: out
-    -- read_unauthenticated, read_forbidden: a bound read the rules refuse is
-    -- answered 401 to an anonymous reader, 403 to a user.
-    if bound p && !admitted && resp != .refused user then out := "read_refused" :: out
+    -- read_unauthenticated, read_forbidden: a bound read no rule matches is
+    -- answered 403 to every reader; one the rules refuse otherwise, 401 to an
+    -- anonymous reader and 403 to a user.
+    if bound p && !admitted then
+      let expected := if k0.matches p then Response.refused user else .forbidden
+      if resp != expected then
+        out := (if expected == .unauthenticated then "read_unauthenticated" else "read_forbidden") :: out
     -- read_admitted: an admitted reader with a bound proof is served, or told nothing is stored.
     if admitted && bound p then
       unless resp == (match r.objects.lookup key with | none => .notUploaded | some o => .ok o) do
@@ -344,15 +348,31 @@ def factViolations (m : FactMutant) (k : Prepared) (r : Replicator) (reads : Lis
         out := "readFacts_authorized" :: out
     if bound p then
       -- readFacts_feedless
-      if p.feeds.isEmpty && resp.key != (ReadResponse.refused user).key then out := "readFacts_feedless" :: out
-      -- readFacts_final: refused here and on the empty store.
-      if (!k0.shares p || !p.spec.projectsOutputs) && (resp.key != (ReadResponse.refused user).key ||
-          (readFactsWith m k .empty user p bound).key != (ReadResponse.refused user).key) then
+      if p.feeds.isEmpty && resp.key != ReadResponse.forbidden.key then out := "readFacts_feedless" :: out
+      -- readFacts_final: refused 403 here and on the empty store.
+      if (!k0.shares p || !p.spec.projectsOutputs) && (resp.key != ReadResponse.forbidden.key ||
+          (readFactsWith m k .empty user p bound).key != ReadResponse.forbidden.key) then
         out := "readFacts_final" :: out
       -- readFacts_bound
-      let expected : ReadResponse := if k0.distributes user p r.store && p.spec.projectsOutputs
-        then .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens)) else .refused user
-      if resp.key != expected.key then out := "readFacts_bound" :: out
+      let expected : ReadResponse := if !(k0.shares p && p.spec.projectsOutputs) then .forbidden
+        else if !k0.distributes user p r.store then .refused user
+        else .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens))
+      if resp.key != expected.key then
+        out := "readFacts_bound" :: out
+        -- readFacts_unauthenticated, readFacts_forbidden: the refusal's code.
+        if expected.key == ReadResponse.unauthenticated.key then out := "readFacts_unauthenticated" :: out
+        if expected.key == ReadResponse.forbidden.key then out := "readFacts_forbidden" :: out
+  -- load_served: `/load` returns only facts a page served to the same reader
+  -- named, or their ancestors, with the record of the pages of the reads'
+  -- feeds each reader is served.
+  let served : Served := reads.flatMap fun (u, p) => (k0.feeds p).flatMap fun fc =>
+    if bound fc.1 && ({} : Distribution).coversFeed k0 r.store u fc then
+      (fc.1.spec.tuples r.store (fc.1.spec.bindGivens fc.1.givens)).flatten.map (u, ·)
+    else []
+  let ids := r.store.map (·.id)
+  for u in (reads.map (·.1)).eraseDups do
+    let reach := r.store.ancestorsOf ((served.filter (·.1 == u)).map (·.2))
+    unless (loadWith m r served u ids).all (reach.contains ·.id) do out := "load_served" :: out
   return out.eraseDups
 
 /-- T6 on the fact read, the feed endpoint and `/load` (`readFacts_local`,
@@ -973,7 +993,7 @@ def holdViolations (m : HoldMutant) (k : Prepared) (hs : List Request) (bound : 
     for (x, resp) in answers do
       -- held_authorized: an object only to a reader admitted now, the one stored now.
       if let .ok o := resp then
-        unless (x.user.any fun u => k.admits store u x.key x.proof && s'.replicator.objects.lookup x.key == some o) do
+        unless k.admits store x.user x.key x.proof && s'.replicator.objects.lookup x.key == some o do
           out := "held_authorized" :: out
       -- held_not_forbidden: never 403 while Reactive.
       if resp == .forbidden && k.reactive x.user x.proof store then
@@ -982,13 +1002,16 @@ def holdViolations (m : HoldMutant) (k : Prepared) (hs : List Request) (bound : 
       if s.replicator.store.accepts B then
         -- held_live: a held read the save admits is answered now, with the object stored now.
         for (x, _) in s.held do
-          if x.user.any (k.admits store · x.key x.proof) then
+          if k.admits store x.user x.key x.proof then
             unless answered x (match s.replicator.objects.lookup x.key with | none => .notUploaded | some o => .ok o) do
               out := "held_live" :: out
         -- wake_on_invalidates: the same as waking every held read.
         let (all, allAnswers) := holdStepWith { m with wakes := fun _ _ _ _ => true } k s q
         unless all.held.map (·.1.id) == s'.held.map (·.1.id) && answerKeys allAnswers == answerKeys answers do
           out := "wake_on_invalidates" :: out
+    -- Holding.run_valid: every held read is Reactive on the current store
+    -- (an anonymous reader never is).
+    unless s'.held.all fun (x, _) => k.reactive x.user x.proof store do out := "Holding.run_valid" :: out
     -- held_expires: the deadline's tick answers 409.
     if let .tick := q then
       for (x, _) in s.held do

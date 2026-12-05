@@ -90,14 +90,20 @@ def ReadResponse.refused (u : Option User) : ReadResponse :=
   if u.isNone then .unauthenticated else .forbidden
 
 /-- `POST /read`: the proof's results, if the distribution rules let the
-reader, a user or anonymous (jinaga-spec#118), run it (`Policy.distributes`) and every label it projects names an
-output or an ancestor of one (`Specification.projectsOutputs`); otherwise
-refused, 403 to a user and 401 to an anonymous reader. A proof that is not bound is refused with 400, as by `Replicator.read`.
-The results are read as a replica reads them (`Specification.readsOf`):
-none until every given is held. -/
+reader, a user or anonymous (jinaga-spec#118), run it (`Policy.distributes`)
+and every label it projects names an output or an ancestor of one
+(`Specification.projectsOutputs`). A proof that is not bound is refused with
+400, as by `Replicator.read`. A proof that fails a check that reads no store
+and no reader, `projectsOutputs` or the shape of its feeds
+(`Policy.shares`), is refused with 403 to every reader: no store and no
+token admits it (`readFacts_final`). Otherwise a reader the rules do not let
+run it is refused, 403 to a user and 401 to an anonymous reader. The results
+are read as a replica reads them (`Specification.readsOf`): none until every
+given is held. -/
 def Replicator.readFacts (P : Policy) (r : Replicator) (u : Option User) (p : Proof) : ReadResponse :=
   if !p.bound then .badRequest
-  else if !(P.distributes u p r.store && p.spec.projectsOutputs) then .refused u
+  else if !(P.shares p && p.spec.projectsOutputs) then .forbidden
+  else if !P.distributes u p r.store then .refused u
   else .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens))
 
 end JinagaSpec

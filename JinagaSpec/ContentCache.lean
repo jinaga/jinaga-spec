@@ -98,6 +98,7 @@ def Cached.admits (P : Policy) (c : Cached) (u : Option User) (key : FactId) (p 
 def Cached.read (P : Policy) (c : Cached) (u : Option User) (key : FactId) (p : Proof) :
     Cached × Response :=
   if !p.bound then (c, .badRequest)
+  else if !P.matches p then (c, .forbidden)
   else
     let (c, a) := c.admits P u key p
     (c, if !a then .refused u
