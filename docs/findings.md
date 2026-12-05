@@ -2918,7 +2918,7 @@ each.
 |---|---|---|---|
 | wake only on the feed's own inverses (jinaga-server's unintersected stream) | 126, 123 | `feed_wakes`, `stream_current` | `membership-arrives` |
 | wake on a user query's gained results only | 63, 62 | `feed_wakes`, `stream_current` | `membership-removed` |
-| serve a woken page without the distribution check (the bypass) | 465, 468 | `stream_served`, `stream_current` | `membership-removed`, `document-while-refused` |
+| serve a woken page without the distribution check (the bypass) | 427, 415 | `stream_served`, `stream_current` | `membership-removed`, `document-while-refused` |
 | wake on every batch | (sound and live) | none | `unrelated-save` |
 | wake on a user query's candidates for any reader | (sound and live) | none | `another-member-joins` |
 | answer a feed that is not bound as one that is (RR-1) | (no bound feed differs) | none | `feed-wrong-givens` |
