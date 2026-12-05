@@ -8,7 +8,8 @@
 // a policy whose `rules` are the vector's, with `subscribe(user, feed)` and
 // `save(batch)`, each returning the answers it sends as `{ stream, answer }`,
 // where `stream` is the index of the step that subscribed. Every step's
-// answers must equal its `expected`, the tuples compared as a set.
+// answers must equal its `expected`, the tuples compared as a set. A `user`
+// of `null` is an anonymous reader (jinaga-spec#118).
 //
 // The reference streams also run with each mutant below in place of their
 // wake-up rule or their page, and each mutant must fail some vector: the
@@ -17,8 +18,8 @@ import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { bound, userProof } from "./content-store.ts";
-import type { Fact, FeedResponse, Policy, Proof, Rule, User } from "./content-store.ts";
+import { bound, refused, shares, userProof } from "./content-store.ts";
+import type { Fact, FeedResponse, Policy, Proof, Reader, Rule } from "./content-store.ts";
 import { bindGivens, specificationFeeds } from "./content-proof.ts";
 import { assignment, correspondences } from "./canonical.ts";
 import type { Env, Graph } from "./content-proof.ts";
@@ -90,7 +91,15 @@ const wakesWith = (o: { users?: boolean; inverses?: (s: Specification) => Specif
             (o.users !== false && (o.userProofs ?? feedUserProofs)(this.policy.rules, x.feed).some(q =>
                 descendants(q.specification).some(d =>
                     candidatesWith(o.inverses ?? buildInverses, d, bindGivens(d, q.givens), this.store, batch)
-                        .some(row => o.anyReader === true || row.includes(x.user))))));
+                        .some(row => o.anyReader === true || (x.user !== null && row.includes(x.user)))))));
+    }
+};
+
+/** Each refusal of the feed endpoint answered as `refuse` answers (jinaga-spec#118). */
+const withRefusal = (refuse: () => FeedResponse) => class extends Reference {
+    feed(user: Reader, feed: Proof): FeedResponse {
+        const answer = super.feed(user, feed);
+        return answer.status === 401 || answer.status === 403 ? refuse() : answer;
     }
 };
 
@@ -103,14 +112,25 @@ const mutants: [string, any][] = [
     ["wake on every batch", wakesWith({ every: true })],
     ["wake on a user query's candidates for any reader", wakesWith({ anyReader: true })],
     ["answer a feed that is not bound as one that is", class extends Reference {
-        feed(user: User | null, feed: Proof): FeedResponse {
-            if (user === null) return { status: 401, code: "unauthenticated" };
-            if (!this.policy.rules.some(r => this.covers(r, user, feed))) return { status: 403, code: "forbidden" };
+        feed(user: Reader, feed: Proof): FeedResponse {
+            if (!this.policy.rules.some(r => shares(r, feed.specification))) return { status: 403, code: "forbidden" };
+            if (!this.policy.rules.some(r => this.covers(r, user, feed))) return refused(user);
             return { status: 200, code: "ok", tuples: this.tuples(feed) };
         }
     }],
     ["wake a stream of a feed that is not bound", wakesWith({ gate: false })],
-    ["wake on the user queries of a rule's feeds in the order it is written", wakesWith({ userProofs: writtenOrderUserProofs })]
+    ["wake on the user queries of a rule's feeds in the order it is written", wakesWith({ userProofs: writtenOrderUserProofs })],
+    ["a rule with a user query names an anonymous reader", class extends Reference {
+        names(rule: Rule, user: Reader, a: Env) { return user === null || super.names(rule, user, a); }
+    }],
+    ["refuse an anonymous subscriber 403", withRefusal(() => ({ status: 403, code: "forbidden" }))],
+    ["refuse a user 401", withRefusal(() => ({ status: 401, code: "unauthenticated", wwwAuthenticate: "Bearer" }))],
+    ["refuse an anonymous subscriber 401 a feed no rule has", class extends Reference {
+        feed(user: Reader, feed: Proof): FeedResponse {
+            const answer = super.feed(user, feed);
+            return user === null && answer.status === 403 ? { status: 401, code: "unauthenticated", wwwAuthenticate: "Bearer" } : answer;
+        }
+    }]
 ];
 
 const problems = failures(FeedStreams);

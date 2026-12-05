@@ -2,7 +2,7 @@
 # The randomized checks, every seed, with the mutant-kill counts. Run it on a
 # change to CheckGen.lean or another generator, to a check driver (Check*.lean,
 # ContentMutants.lean), or to a definition a mutant targets; scripts/verify.sh
-# does not run it. About 25 minutes on four cores.
+# does not run it. About 30 minutes on four cores.
 #
 #   scripts/audit.sh
 #
