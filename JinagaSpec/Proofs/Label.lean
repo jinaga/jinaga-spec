@@ -82,17 +82,21 @@ theorem listKey_prefixFree {α : Type} {key : α → List Nat} (h : PrefixFree k
     let ⟨hm, hr⟩ := listKey_split (fun x _ y _ r r' e => let ⟨h1, h2⟩ := h x y r r' e; ⟨h1 ▸ rfl, h2⟩) e
     ⟨(List.map_inj_right fun x y e => (h x y [] [] (by simpa using e)).1).1 hm, hr⟩
 
+/-- Sorting by a key puts the keys in order. -/
+theorem mergeSort_key_sorted {α : Type} (key : α → List Nat) (l : List α) :
+    (l.mergeSort (fun a b => key a ≤ key b)).Pairwise (fun a b => key a ≤ key b) :=
+  (List.pairwise_mergeSort (le := fun a b => decide (key a ≤ key b))
+    (fun _ _ _ h1 h2 => decide_eq_true (List.le_trans (of_decide_eq_true h1) (of_decide_eq_true h2)))
+    (fun a b => by rcases List.le_total (key a) (key b) with h | h <;> simp [h]) l).imp of_decide_eq_true
+
 /-- Sorting by a key two items share only if equal gives one list for every
 order of the same items. -/
 theorem mergeSort_inj_perm {α : Type} {key : α → List Nat} (hk : ∀ a b, key a = key b → a = b) {l₁ l₂ : List α}
     (h : l₁.Perm l₂) :
-    l₁.mergeSort (fun a b => key a ≤ key b) = l₂.mergeSort (fun a b => key a ≤ key b) := by
-  have sorted := List.pairwise_mergeSort (le := fun a b => decide (key a ≤ key b))
-    (fun _ _ _ h1 h2 => decide_eq_true (List.le_trans (of_decide_eq_true h1) (of_decide_eq_true h2)))
-    (fun a b => by rcases List.le_total (key a) (key b) with h | h <;> simp [h])
-  exact List.Perm.eq_of_pairwise
-    (fun a b _ _ h1 h2 => hk a b (List.le_antisymm (of_decide_eq_true h1) (of_decide_eq_true h2)))
-    (sorted _) (sorted _) ((List.mergeSort_perm _ _).trans (h.trans (List.mergeSort_perm _ _).symm))
+    l₁.mergeSort (fun a b => key a ≤ key b) = l₂.mergeSort (fun a b => key a ≤ key b) :=
+  List.Perm.eq_of_pairwise (fun a b _ _ h1 h2 => hk a b (List.le_antisymm h1 h2))
+    (mergeSort_key_sorted key _) (mergeSort_key_sorted key _)
+    ((List.mergeSort_perm _ _).trans (h.trans (List.mergeSort_perm _ _).symm))
 
 /-- Sorting keys gives one list for every order of them. -/
 theorem sortKeys_perm {l l' : List (List Nat)} (h : l.Perm l') : sortKeys l = sortKeys l' :=
@@ -410,10 +414,6 @@ theorem CGraph.invariant_delim (G G' : CGraph) (r r' : List Nat) (h : G.invarian
 
 /-- The best so far has a key at most `k`. -/
 def Below (b : Best) (k : List Nat) : Prop := ∃ o kb, b = some (o, kb) ∧ kb ≤ k
-
-theorem Below.mono {b : Best} {k k' : List Nat} (h : Below b k) (hk : k ≤ k') : Below b k' :=
-  let ⟨o, kb, hb, hle⟩ := h
-  ⟨o, kb, hb, List.le_trans hle hk⟩
 
 theorem below_improve (b : Best) (o : List Name) (k : List Nat) : Below (improve b o k) k := by
   unfold improve

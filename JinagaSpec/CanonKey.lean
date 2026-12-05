@@ -3,16 +3,27 @@ import JinagaSpec.Canonical
 /-!
 # What the canonical key decides (jinaga-spec#114, #115)
 
-The two halves of the statement that a form's canonical key (`Form.canon`'s
-`.2`) decides equivalence, for forms inside their givens in given orders.
-jinaga-spec#114 (S2) proves the first (`canonKey_sound`,
-`Proofs/CanonKey.lean`); the second is open. The feed identity (`FeedIdentity.lean`,
-`Feed.key_eq_iff`) assumes the second, as a named hypothesis, not an axiom. Here, in a
-file that imports only `Canonical.lean`, so S2 can import it.
+What it means for two forms to be one form, and the two halves of the
+statement that a form's canonical key (`Form.canon`'s `.2`) decides it, for
+forms inside their givens in given orders. `Specification.correspondences`
+compares only keys; these statements say what that comparison decides,
+independently of it. jinaga-spec#114 (S2) proves both halves
+(`canonKey_sound`, `canonKey_complete`, `Proofs/Correspond.lean`), and so the
+iff (`canonKey_iff`). The feed identity (`FeedIdentity.lean`,
+`Feed.key_eq_iff`) assumes the second, as a named hypothesis, not an axiom;
+`canonKey_complete` discharges it. Here, in a file that imports only
+`Canonical.lean`, so S2 can import it.
 
-* `CanonKeySound`: one key, then the canonical orders pair the nodes as an
-  equivalence does: the pairing `Specification.correspondences` tries
-  (`alignWith` of the two canonical orders) passes the test it filters on.
+* `Form.equiv`: two forms are one form under a correspondence `π` of
+  the labels around them when `π` relates their nodes, typed facts and edges
+  (an edge may be written from either end), and each condition of either to a
+  condition of the other with the same flag, under `π` extended by some
+  bijection of the two conditions' own nodes (`bijections`). It reads no
+  canonical key, and is what equivalence means: nothing runs it, since
+  `Specification.correspondences` compares keys.
+* `Form.EquivUnder`: some bijection of the two forms' nodes, added to `γ`,
+  makes them one form.
+* `CanonKeySound`: one key, then equivalent under the pairing of the givens.
 * `CanonKeyComplete`: equivalent under the pairing of the givens, then one
   key. That a renaming or a reordering of a feed keeps its identity rests on
   this half alone.
@@ -23,31 +34,57 @@ those orders, paired place by place.
 -/
 namespace JinagaSpec
 
+/-- `λ` pairs labels new to `π`, each once on each side. -/
+def fresh (lam π : List (Name × Name)) : Bool :=
+  (lam.map (·.1)).Nodup && (lam.map (·.2)).Nodup &&
+    lam.all fun (a, b) => π.all fun (c, d) => a != c && b != d
+
+def related (π : List (Name × Name)) (a b : Name) : Bool := π.contains (a, b)
+
+def labelRelated (π : List (Name × Name)) (l l' : Label) : Bool := related π l.name l'.name && l.type == l'.type
+
+/-- The same path condition under `π`, as written or from its other end. -/
+def edgeRelated (π : List (Name × Name)) (e e' : Edge) : Bool :=
+  (related π e.1 e'.1 && related π e.2.labelRight e'.2.labelRight &&
+      e.2.rolesLeft == e'.2.rolesLeft && e.2.rolesRight == e'.2.rolesRight) ||
+    (related π e.1 e'.2.labelRight && related π e.2.labelRight e'.1 &&
+      e.2.rolesLeft == e'.2.rolesRight && e.2.rolesRight == e'.2.rolesLeft)
+
+/-- Each item of `xs` is related to some item of `ys`, and each item of `ys`
+to some item of `xs`. -/
+def sameUnder {α β : Type} (r : α → β → Bool) (xs : List α) (ys : List β) : Bool :=
+  xs.all (fun x => ys.any (r x)) && ys.all fun y => xs.any (r · y)
+
+/-- `F` and `F'` are one form under the correspondence `π`, which relates
+their nodes and every label around them: related nodes, typed facts and
+edges, and each condition related to one of the other with the same flag,
+under `π` extended by some bijection of the conditions' own nodes. -/
+def Form.equiv (π : List (Name × Name)) : Form → Form → Bool
+  | .mk e ns ts es cs, .mk e' ns' ts' es' cs' =>
+    e == e' && sameUnder (labelRelated π) ns ns' && sameUnder (labelRelated π) ts ts' &&
+      sameUnder (edgeRelated π) es es' &&
+      cs.attach.all (fun c => cs'.any fun c' =>
+        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equiv (lam ++ π) c.1 c') &&
+      cs'.all fun c' => cs.attach.any fun c =>
+        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equiv (lam ++ π) c.1 c'
+termination_by F _ => sizeOf F
+decreasing_by all_goals (have := List.sizeOf_lt_of_mem c.2; simp; omega)
+
 /-- `F` and `G` are one form under `γ`, a correspondence of the labels around
-them: some bijection of their nodes, added to `γ`, relates them
-(`Form.equiv`), as `Specification.correspondences` asks of the bijection it
-tries. -/
+them: some bijection of their nodes, new to `γ` and added to it, relates them
+(`Form.equiv`). -/
 def Form.EquivUnder (γ : List (Name × Name)) (F G : Form) : Prop :=
   ∃ lam : List (Name × Name), (lam.map (·.1)).Perm (F.nodes.map (·.name)) ∧
     (lam.map (·.2)).Perm (G.nodes.map (·.name)) ∧ fresh lam γ = true ∧ F.equiv (lam ++ γ) G = true
 
-/-- The test `Specification.correspondences` applies to a correspondence `γ` of
-givens: the nodes of `F` paired with those of `G` by their places in the
-canonical orders inside `o` and `o'` (`alignWith`) are a bijection, new to
-`γ`, under which the forms are equivalent. -/
-def alignedEquiv (F G : Form) (o o' : List Name) : Bool :=
-  let γ := o.zip o'
-  let lam := F.nodes.map fun l => (l.name, alignWith (G.canon o').1 (F.canon o).1 l.name)
-  (lam.map (·.2)).isPerm (G.nodes.map (·.name)) && fresh lam γ && F.equiv (lam ++ γ) G
-
-/-- **One key, one form** (proved: `canonKey_sound`, `Proofs/CanonKey.lean`). -/
+/-- **One key, one form** (proved: `canonKey_sound`, `Proofs/Correspond.lean`). -/
 def CanonKeySound : Prop :=
   ∀ (s t : Specification) (o o' : List Label), s.canonical = true → t.canonical = true →
     o.Perm s.usedGiven → o'.Perm t.usedGiven → o.map (·.type) = o'.map (·.type) →
     (s.form.canon (o.map (·.name))).2 = (t.form.canon (o'.map (·.name))).2 →
-    alignedEquiv s.form t.form (o.map (·.name)) (o'.map (·.name)) = true
+    Form.EquivUnder ((o.map (·.name)).zip (o'.map (·.name))) s.form t.form
 
-/-- **One form, one key** (open, jinaga-spec#114). -/
+/-- **One form, one key** (proved: `canonKey_complete`, `Proofs/Correspond.lean`). -/
 def CanonKeyComplete : Prop :=
   ∀ (s t : Specification) (o o' : List Label), s.canonical = true → t.canonical = true →
     o.Perm s.usedGiven → o'.Perm t.usedGiven → o.map (·.type) = o'.map (·.type) →
