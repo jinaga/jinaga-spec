@@ -63,14 +63,24 @@ for the same item, followed by the same. -/
 abbrev PrefixFree {α : Type} (key : α → List Nat) : Prop :=
   ∀ a b r r', key a ++ r = key b ++ r' → a = b ∧ r = r'
 
-theorem listKey_prefixFree {α : Type} {key : α → List Nat} (h : PrefixFree key) : PrefixFree (listKey key)
-  | [], [], _, _, hr => ⟨rfl, by simpa [listKey] using hr⟩
-  | [], _ :: _, _, _, hr | _ :: _, [], _, _, hr => by simp [listKey] at hr
-  | a :: as, b :: bs, r, r', hr => by
-    simp only [listKey, List.cons_append, List.cons.injEq, true_and, List.append_assoc] at hr
-    have ⟨h1, h2⟩ := h _ _ _ _ hr
-    have ⟨h3, h4⟩ := listKey_prefixFree h _ _ _ _ h2
-    exact ⟨by rw [h1, h3], h4⟩
+/-- Two lists of keys, each key ending itself against every key of the other,
+written out alike: the same keys, and the same after. -/
+theorem listKey_split {α β : Type} {k : α → List Nat} {k' : β → List Nat} :
+    ∀ {xs : List α} {ys : List β} {r r' : List Nat},
+      (∀ a ∈ xs, ∀ b ∈ ys, ∀ r r', k a ++ r = k' b ++ r' → k a = k' b ∧ r = r') →
+      listKey k xs ++ r = listKey k' ys ++ r' → xs.map k = ys.map k' ∧ r = r'
+  | [], [], _, _, _, h => ⟨rfl, by simpa [listKey] using h⟩
+  | [], _ :: _, _, _, _, h | _ :: _, [], _, _, _, h => by simp [listKey] at h
+  | a :: as, b :: bs, r, r', hk, h => by
+    simp only [listKey, List.cons_append, List.cons.injEq, true_and, List.append_assoc] at h
+    obtain ⟨h1, h2⟩ := hk a (.head _) b (.head _) _ _ h
+    obtain ⟨h3, h4⟩ := listKey_split (fun a ha b hb => hk a (.tail _ ha) b (.tail _ hb)) h2
+    exact ⟨by simp [h1, h3], h4⟩
+
+theorem listKey_prefixFree {α : Type} {key : α → List Nat} (h : PrefixFree key) : PrefixFree (listKey key) :=
+  fun _ _ _ _ e =>
+    let ⟨hm, hr⟩ := listKey_split (fun x _ y _ r r' e => let ⟨h1, h2⟩ := h x y r r' e; ⟨h1 ▸ rfl, h2⟩) e
+    ⟨(List.map_inj_right fun x y e => (h x y [] [] (by simpa using e)).1).1 hm, hr⟩
 
 /-- Sorting by a key two items share only if equal gives one list for every
 order of the same items. -/
@@ -362,25 +372,22 @@ theorem tracePre_prune {cell : List Name → List Name → List Name} {inv key :
   rw [fullKey, hx, List.append_assoc]
   exact Std.lt_of_lt_of_le hk List.le_append_left
 
-/-- A trace, `0`, then anything: two such agree on what follows when the
-invariants end themselves. -/
-theorem trace_split {inv inv' : List Name → List Nat}
-    (hinv : ∀ a b r r', inv a ++ r = inv' b ++ r' → r = r') :
-    ∀ (qs qs' : List (List Name)) (x y : List Nat),
-      qs.flatMap (fun q => 1 :: inv q) ++ 0 :: x = qs'.flatMap (fun q => 1 :: inv' q) ++ 0 :: y → x = y
-  | [], [], _, _, h => by simpa using h
-  | [], _ :: _, _, _, h | _ :: _, [], _, _, h => by simp at h
-  | _ :: qs, _ :: qs', x, y, h => by
-    simp only [List.flatMap_cons, List.cons_append, List.append_assoc, List.cons.injEq, true_and] at h
-    exact trace_split hinv qs qs' x y (hinv _ _ _ _ h)
+/-- A trace, `0`, then anything, is the list key of the invariants, then
+anything. -/
+theorem flatMap_listKey {α : Type} (k : α → List Nat) (qs : List α) (x : List Nat) :
+    qs.flatMap (fun q => 1 :: k q) ++ 0 :: x = listKey k qs ++ x := by
+  induction qs with
+  | nil => rfl
+  | cons q qs ih => simp [listKey, ← ih]
 
 /-- A trace, `0`, then anything, against another: when the invariants end
 themselves, the two agree on what follows the traces. -/
 theorem fullKey_split {inv inv' key key' : List Name → List Nat}
     (hinv : ∀ a b r r', inv a ++ r = inv' b ++ r' → r = r') {o o' : List Name} {r r' : List Nat}
     (h : fullKey inv key o ++ r = fullKey inv' key' o' ++ r') : key o ++ r = key' o' ++ r' := by
-  simp only [fullKey, tracePre, List.append_assoc, List.cons_append] at h
-  exact trace_split hinv _ _ _ _ h
+  simp only [fullKey, tracePre, List.append_assoc, flatMap_listKey] at h
+  exact (listKey_split (fun a _ b _ r r' h => have e := hinv a b r r' h;
+    ⟨List.append_cancel_right (e ▸ h), e⟩) h).2
 
 /-- Leaves whose traces end themselves: two keys equal only if the leaves' own
 keys are. -/

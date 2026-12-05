@@ -72,7 +72,9 @@ would not deliver the speed the decision asks for.
   (`fullKey`: for each node from the root its invariant, `CGraph.invariant`,
   then the structure's own key), found by a search with invariant pruning and
   automorphism pruning, neither of which changes the result (`search_spec`,
-  `canonicalLeaf_least`). `Specification.normalize` (`NormalForm.lean`) runs
+  `canonicalLeaf_least`): proved for the normal form
+  (`Specification.autPrunes`); for `Form.canon` it waits on
+  `CanonKeyComplete`. `Specification.normalize` (`NormalForm.lean`) runs
   it on the specification's graph; `normalize_rewrites`, `normalize_relabel`
   and `normalize_reorders` hold as before, and `orderings_complete` is
   succeeded by `canonicalLeaf_least`. `Form.canon`
@@ -101,8 +103,9 @@ would not deliver the speed the decision asks for.
   `vectors/normal-form/` carries each canonical form byte for byte and its
   key, pairs that are one writing or not, and the hard cases (`path-tree-4x3`,
   `nest-4x3`, `lopsided-tree` of 4 and 5, `alike-negatives-8`, and
-  `cycles-of-three-and-four`, which refinement alone does not split), with no
-  `fuelLeft`. The correspondences of givens are pinned by the content vectors
+  `cycles-of-three-and-four` and `cycle-family-1` to `-4`, which refinement
+  alone does not split; `roles-chain`, ordered by roles alone; and
+  `children-named-apart`), with no `fuelLeft`. The correspondences of givens are pinned by the content vectors
   `symmetric-givens` and `swapped-givens`. Left: S3's feed identities.
 
 Note that jinaga.js and jinaga-server have no limits today because they have

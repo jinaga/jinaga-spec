@@ -34,20 +34,6 @@ namespace JinagaSpec
 
 /-! ## Keys that end themselves -/
 
-/-- Two lists of keys, each key ending itself against every key of the other,
-written out alike: the same keys, and the same after. -/
-theorem listKey_split {α β : Type} {k : α → List Nat} {k' : β → List Nat} :
-    ∀ {xs : List α} {ys : List β} {r r' : List Nat},
-      (∀ a ∈ xs, ∀ b ∈ ys, ∀ r r', k a ++ r = k' b ++ r' → k a = k' b ∧ r = r') →
-      listKey k xs ++ r = listKey k' ys ++ r' → xs.map k = ys.map k' ∧ r = r'
-  | [], [], _, _, _, h => ⟨rfl, by simpa [listKey] using h⟩
-  | [], _ :: _, _, _, _, h | _ :: _, [], _, _, _, h => by simp [listKey] at h
-  | a :: as, b :: bs, r, r', hk, h => by
-    simp only [listKey, List.cons_append, List.cons.injEq, true_and, List.append_assoc] at h
-    obtain ⟨h1, h2⟩ := hk a (.head _) b (.head _) _ _ h
-    obtain ⟨h3, h4⟩ := listKey_split (fun a ha b hb => hk a (.tail _ ha) b (.tail _ hb)) h2
-    exact ⟨by simp [h1, h3], h4⟩
-
 /-- How a level's key writes a label ends itself. -/
 theorem formNum_split {O o O' o' : List Name} {x x' : Name} {r r' : List Nat}
     (h : formNum O o x ++ r = formNum O' o' x' ++ r') : formNum O o x = formNum O' o' x' ∧ r = r' := by

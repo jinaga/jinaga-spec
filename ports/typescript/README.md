@@ -122,7 +122,9 @@ returned until jinaga-spec#113 removes it; each rule in the content and fact
 read vectors still carries `fuelLeft`, which `fuelLeft(normalizeFuel, rule)`
 must equal. The normal form vectors (`npm run --silent normal-form`) pin the
 canonical forms and their keys, and pairs that are one writing or not, and
-check four mutants of the procedure (`vectors/README.md`). It must also refuse at load, as `checkRule` does (`tooManyWritings`),
+check five mutants of the procedure, among them the least `specKey` alone
+with no trace, on the vectors of at most 20 unknowns, the search without
+pruning only on those of at most 1000 leaves (`vectors/README.md`). It must also refuse at load, as `checkRule` does (`tooManyWritings`),
 a rule whose bound on its writings exceeds 1000 (`docs/findings.md`, "A
 rule's feeds are those of every writing of it"): a level of `n` matches,
 `c` of them with a negative condition, contributes `1 + c · 2ⁿ⁻¹` orders; a
