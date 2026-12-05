@@ -1,4 +1,4 @@
-import JinagaSpec.NormalForm
+import JinagaSpec.Canonical
 
 /-!
 # A feed's identity (jinaga-spec#115)
@@ -7,61 +7,61 @@ A replicator gives each feed a client subscribes to an identity, which the
 client sends back to read it (`GET /feeds/{hash}`), and by which a replicator
 keys and coalesces the feeds it serves. More than one party computes it: the
 replicator that hands it out, another replicator the client later reads from,
-and jinaga.js's in-process distribution. So it must be a function of what the
-feed reads, the same for every way of writing it, and computed alike by every
+and jinaga.js's in-process distribution. So it must be computed alike by every
 implementation, byte for byte (`docs/compliance.md`, "The isomorphism
-standard").
+standard"), and it must relate exactly the feeds that distribution treats as
+one: two feeds of one canonical form (`Canonical.lean`) with the same start
+facts under a correspondence of their givens.
+
+So the identity is taken of the feed's canonical form (`Specification.form`),
+not of its normal form (`NormalForm.lean`): the form merges an alias written
+by hand (`e = d` after a path), as distribution does, where the normal form
+keeps it; and the form lets givens correspond, where the normal form keeps
+them by position.
 
 A feed (`Feed`) is a list of matches and its givens, each with the fact it
-starts from (`FactRef`, the fact's type and hash, as the wire names it). Its
-identity is a hash of its **key** (`Feed.key`), a list of numbers:
+starts from (`FactRef`, the fact's type and hash, as the wire names it). Only
+the givens its matches use count (`Feed.used`), as only they are in its form
+(`Specification.usedGiven`). Its identity is a hash of its **key**
+(`Feed.key`), a list of numbers:
 
-1. **Name the givens by an ordering.** For an ordering `o` of the givens with
-   their start facts (`orderings`), the `i`th given is named `g` followed by
-   `i` (`givenName`), and every other label `x` is named `u` followed by `x`
-   (`givenNaming`), so that no label takes a given's name. The givens are put
-   in that order.
-2. **Take the normal form** of the feed so named (`Specification.normalize`,
-   `NormalForm.lean`, jinaga-spec#114): its unknowns named canonically, its
-   matches and conditions sorted. Its key (`specKey`) is followed by the start
-   facts in the order `o` (`refKey`): the start facts are indexed by the
-   givens' places in the normal form (`Feed.keyIn`).
-3. **Take the least key** over the orderings that list the givens by type
-   (`Feed.candidates`, `sortedBy`): the key of the form comes first, so the
-   orderings that give the least normal form are kept, and of those, the one
-   whose start facts come least. Two orderings give the same normal form when
-   an automorphism of the feed takes one to the other: a symmetric feed's
-   givens may be assigned in each way its symmetries allow, and the least key
-   is the same for every one of them, so the identity does not depend on which
-   was picked.
+1. **Order the givens.** For an ordering `o` of the used givens with their
+   start facts (`orderings`), write each given's type and start fact, in that
+   order (`entryKey`).
+2. **Key the form with its givens in that order**: the key of the canonical
+   order of the form's nodes inside the givens in the order `o`
+   (`Form.canon`, `Label.lean`), the canonical key and never the order itself,
+   since which of several leaves of one key the search ends on depends on how
+   it explores (`Feed.keyIn`).
+3. **Take the least key** over the orderings. The givens' types and start
+   facts come first, so only orderings that list them in the order of their
+   keys need be tried (`Feed.candidates`, `sortedBy`); among those, which
+   differ only on givens of one type with one start fact, the least key of
+   the form. Two orderings of givens a symmetry of the form exchanges give
+   the same key, so a symmetric feed has the same identity under every
+   assignment its symmetries allow, whichever was picked.
 
-Only orderings by type are tried: an ordering that is not sorted by type
-gives a normal form whose givens' types come in a later order, so it never
-gives the least key, and the identity reads what it would have read over
-every ordering (checked on the vectors, not proved; the theorems are stated
-for the identity as defined). The cost is a normal form for each ordering of
-the givens of each type: one, for givens of different types.
+**The identity** is the key written as a JSON array of decimal numbers with no
+spaces, `[1,1,103,...]` (`Feed.text`, `keyText`); its UTF-8 bytes hashed with
+SHA-512; the digest in URL-safe base64 (RFC 4648 §5: `-` and `_` for `+` and
+`/`) without `=` padding. That is `computeFeedHash`'s digest and encoding
+(`urlSafe(computeObjectHash(...))`, jinaga.js `src/specification/feed-cache.ts`)
+applied to the key: the canonical JSON of an array of numbers is the array as
+written. The Lean model has no concrete hash: `lake exe vectors` computes it
+with the reference SHA-512 of `JinagaSpec/Sha512.lean`, and the port with
+Node's. A feed that cannot be put in canonical form
+(`Specification.canonical`), or one of whose givens has no start fact, has no
+identity (`Feed.of`).
 
-**The identity** (`Feed.text`, then the hash) is the key written as a JSON
-array of decimal numbers with no spaces, `[1,1,103,...]` (`Feed.text`); its
-UTF-8 bytes hashed with SHA-512; the digest in the URL-safe base64 alphabet
-(RFC 4648 §5: `-` and `_` for `+` and `/`) without `=` padding. That is
-`computeFeedHash`'s digest and encoding (`urlSafe(computeObjectHash(...))`,
-jinaga.js `src/specification/feed-cache.ts`), applied to the key: the JSON
-canonical form of an array of numbers is the array as written. The Lean model
-has no concrete hash: `Vectors.lean` computes it with the reference SHA-512 of
-`JinagaSpec/Sha512.lean`, and the port with Node's.
-
-**What is proved** (`Proofs/FeedIdentity.lean`): two feeds have one key
-exactly when both are writings of one feed (`Feed.key_eq_iff`): every label,
-givens included, renamed by a function injective on the feed's labels, then
-the givens (with their start facts), the matches of every level and the
-conditions of every match in any order (`Feed.Rewrites`). So a renamed or
-reordered feed has the feed's identity (`Feed.key_rewrites`), and feeds of
-different normal forms, or of one normal form with other start facts, have
-different identities. The text determines the key (`keyText_inj`), so `Feed.text_eq_iff` is
-`Feed.key_eq_iff` for the bytes that are hashed. The hash
-is taken to be collision resistant; that is not stated.
+**What is proved** (`Proofs/FeedIdentity.lean`): given the canonical key's
+iff (`CanonKeyIff`: two canonical specifications' forms, their givens in two
+orders, have one key exactly when they are one form under the correspondence
+of givens those orders pair; jinaga-spec#114 is to prove it), two canonical
+feeds have one key exactly when they are one form with the same start facts
+under a correspondence of their givens (`Feed.key_eq_iff`); and the text
+determines the key (`keyText_inj`), so the same holds of the bytes hashed
+(`Feed.text_eq_iff`). The hash is taken to be collision resistant; that is not
+stated.
 
 Written in the same portable subset as `Split.lean`.
 -/
@@ -79,33 +79,32 @@ structure Feed where
   given : List (Label × FactRef)
   matchList : List Match
 
-/-- The feed of the specification `s` (its matches; its projection dropped)
-starting from `start`, the fact of each given by name; none if a given has
-no fact. -/
-def Feed.of (s : Specification) (start : List (Name × FactRef)) : Option Feed :=
-  (s.given.mapM fun l => (start.lookup l.name).map ((l, ·))).map fun g => { given := g, matchList := s.matchList }
-
 /-- The feed as a specification with no projection. -/
 def Feed.spec (f : Feed) : Specification :=
   { given := f.given.map (·.1), matchList := f.matchList, projection := .composite [] }
 
-/-- The feed with each label `x`, givens included, named `ρ x`. -/
-def Feed.rename (ρ : Name → Name) (f : Feed) : Feed :=
-  { given := f.given.map fun e => ({ e.1 with name := ρ e.1.name }, e.2), matchList := relabelMatches ρ f.matchList }
+/-- The feed of the specification `s` (its matches; its projection dropped)
+starting from `start`, the fact of each given by name: none if a given has no
+fact, or the specification cannot be put in canonical form. -/
+def Feed.of (s : Specification) (start : List (Name × FactRef)) : Option Feed :=
+  match s.given.mapM fun l => (start.lookup l.name).map ((l, ·)) with
+  | some g => if ({ given := g, matchList := s.matchList } : Feed).spec.canonical then
+      some { given := g, matchList := s.matchList } else none
+  | none => none
+
+/-- The givens the matches use, with their start facts. -/
+def Feed.used (f : Feed) : List (Label × FactRef) :=
+  f.given.filter fun e => (freeInMatches [] f.matchList).contains e.1.name
 
 /-! ## The key -/
 
 def refKey (r : FactRef) : List Nat := nameKey r.type ++ nameKey r.hash
 
-/-- The name of the `i`th given in an ordering. -/
-def givenName (i : Nat) : Name := "g" ++ toString i
+/-- A given's type and start fact. -/
+def entryKey (e : Name × FactRef) : List Nat := nameKey e.1 ++ refKey e.2
 
-/-- The name of `x` once the givens are named in the order `o`: the `i`th
-given `givenName i`, any other label `u` followed by its name. -/
-def givenNaming (o : List Name) (x : Name) : Name :=
-  match indexIn x o with
-  | some i => givenName i
-  | none => "u" ++ x
+/-- A given with its start fact as its key reads it: its type and start fact. -/
+def typeAndStart (e : Label × FactRef) : Name × FactRef := (e.1.type, e.2)
 
 /-- Every order of the items: each item first, followed by each order of the
 rest. -/
@@ -122,26 +121,22 @@ def sortedBy {α : Type} (key : α → List Nat) : List α → Bool
   | a :: b :: rest => decide (key a ≤ key b) && sortedBy key (b :: rest)
   | _ => true
 
-/-- The orderings of the givens the key is the least over: those that list
-them by type. -/
+/-- The orderings of the used givens the key is the least over: those that
+list them in the order of their types and start facts. -/
 def Feed.candidates (f : Feed) : List (List (Label × FactRef)) :=
-  (orderings f.given).filter (sortedBy (nameKey ·.1.type))
+  (orderings f.used).filter (sortedBy fun e => entryKey (typeAndStart e))
 
-/-- The feed with its givens in the order `o`, named by it. -/
-def Feed.under (f : Feed) (o : List (Label × FactRef)) : Feed :=
-  ({ f with given := o } : Feed).rename (givenNaming (o.map (·.1.name)))
-
-/-- The key of the feed with its givens in the order `o`: the key of its normal
-form, then its start facts in that order. -/
+/-- The key of the feed with its used givens in the order `o`: their types and
+start facts, then the canonical key of the form inside them. -/
 def Feed.keyIn (f : Feed) (o : List (Label × FactRef)) : List Nat :=
-  specKey (f.under o).spec.normalize ++ listKey refKey (o.map (·.2))
+  listKey entryKey (o.map typeAndStart) ++ (f.spec.form.canon (o.map (·.1.name))).2
 
 /-- The least of the keys; the first, if several. -/
 def leastKey : List (List Nat) → List Nat
   | [] => []
   | k :: ks => minByKey id k ks
 
-/-- **The key of a feed**: the least over the orderings of its givens by type. -/
+/-- **The key of a feed**: the least over the orderings of its used givens. -/
 def Feed.key (f : Feed) : List Nat := leastKey (f.candidates.map f.keyIn)
 
 /-- A key as a JSON array of decimal numbers, with no spaces: `[1,1,103]`. -/
@@ -150,24 +145,35 @@ def keyText (k : List Nat) : String := "[" ++ ",".intercalate (k.map toString) +
 /-- **The text the identity hashes**: the key, as a JSON array. -/
 def Feed.text (f : Feed) : String := keyText f.key
 
-/-! ## Writings of a feed
+/-! ## One form under a correspondence
 
-What the key forgets: which names the labels have, givens included, and the
-order of the givens, of the matches of every level and of the conditions of
-every match. Relations for the proofs (`Feed.key_eq_iff`); nothing computes
-them. -/
+What the key decides. Relations for the proofs (`Feed.key_eq_iff`); nothing
+computes them. -/
 
-/-- Every label of the feed: its matches' and its givens'. -/
-def Feed.domain (f : Feed) : List Name := f.spec.labelsIn ++ f.given.map (·.1.name)
+/-- `F` and `G` are one form under `γ`, a correspondence of the labels around
+them: some bijection of their nodes, added to `γ`, relates them
+(`Form.equiv`), as `Specification.correspondences` asks of the bijection it
+tries. -/
+def Form.EquivUnder (γ : List (Name × Name)) (F G : Form) : Prop :=
+  ∃ lam : List (Name × Name), (lam.map (·.1)).Perm (F.nodes.map (·.name)) ∧
+    (lam.map (·.2)).Perm (G.nodes.map (·.name)) ∧ fresh lam γ = true ∧ F.equiv (lam ++ γ) G = true
 
-/-- `g` is `f` with its givens, the matches of every level and the conditions of
-every match in any order; each given keeps its start fact. -/
-def Feed.Reorders (f g : Feed) : Prop :=
-  f.given.Perm g.given ∧ ∃ l, ReordersMatches f.matchList l ∧ l.Perm g.matchList
+/-- **The canonical key's iff**, which jinaga-spec#114 is to prove of
+`Form.canon`: two canonical specifications, their used givens in the orders
+`o` and `o'`, of the same types place by place, have forms of one canonical
+key exactly when the forms are one under the correspondence that pairs the
+givens place by place. Assumed by `Feed.key_eq_iff`, not stated as an axiom. -/
+def CanonKeyIff : Prop :=
+  ∀ (s t : Specification) (o o' : List Label), s.canonical = true → t.canonical = true →
+    o.Perm s.usedGiven → o'.Perm t.usedGiven → o.map (·.type) = o'.map (·.type) →
+    ((s.form.canon (o.map (·.name))).2 = (t.form.canon (o'.map (·.name))).2 ↔
+      Form.EquivUnder ((o.map (·.name)).zip (o'.map (·.name))) s.form t.form)
 
-/-- `g` is `f` written again: its labels, givens included, renamed by a
-function that names no two of them alike, then reordered. -/
-def Feed.Rewrites (f g : Feed) : Prop :=
-  ∃ ρ : Name → Name, (∀ x ∈ f.domain, ∀ y ∈ f.domain, ρ x = ρ y → x = y) ∧ (f.rename ρ).Reorders g
+/-- `f` and `g` are one form with the same start facts under a correspondence
+of their used givens: orders `p` and `q` of them, of the same types and start
+facts place by place, under whose pairing their forms are one. -/
+def Feed.Corresponds (f g : Feed) : Prop :=
+  ∃ p q : List (Label × FactRef), p.Perm f.used ∧ q.Perm g.used ∧ p.map typeAndStart = q.map typeAndStart ∧
+    Form.EquivUnder ((p.map (·.1.name)).zip (q.map (·.1.name))) f.spec.form g.spec.form
 
 end JinagaSpec

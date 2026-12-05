@@ -8,7 +8,7 @@ Feeds for the feed identity vectors (`vectors/feed-identity/`): pairs that
 are one feed written two ways, which must have one identity, and pairs that
 are not, which must not. Each feed is a specification with no projection and
 the fact each given starts from, by name, as jinaga.js's `computeFeedHash`
-takes them.
+takes them. A case with no other feed has no identity (`Feed.of`).
 -/
 namespace JinagaSpec
 
@@ -26,6 +26,15 @@ def documentsAndMembers (membersFirst : Bool) : Specification :=
   let d := unknown "d" "Document" [path [role "group" "Group"] "g"]
   let m := unknown "m" "Member" [path [role "group" "Group"] "g"]
   feedOf [("g", "Group")] (if membersFirst then [m, d] else [d, m])
+
+def alice : FactRef := { type := "Jinaga.User", hash := "hashOfAlice" }
+def plan : FactRef := { type := "Document", hash := "hashOfPlan" }
+
+/-- A user's memberships in a group, the givens declared user first or group
+first. -/
+def membershipsOf (userFirst : Bool) : Specification :=
+  feedOf (if userFirst then [("u", "Jinaga.User"), ("g", "Group")] else [("g", "Group"), ("u", "Jinaga.User")])
+    [unknown "m" "Member" [path [role "group" "Group"] "g", path [role "user" "Jinaga.User"] "u"]]
 
 /-- A feed case: a feed and, for a pair, another, with whether the two are one
 feed (`same`). A start lists the fact of each given by name; a given it
@@ -71,7 +80,7 @@ def feedIdentityCases : List FeedIdentityCase := [
     feed := { documentsInGroup with projection := .composite [] }, start := [("g", groupA)]
     other := some ({ documentsBesideItsGroup with projection := .composite [] }, [("g", groupA)]), same := false },
   { name := "symmetric-givens"
-    description := "The documents in both of two groups, `d->group = a, d->group = b`, from A and B, and from B and A: exchanging the givens is a symmetry of the feed, so the two assignments are one feed, with one identity. Taking the start facts in the order of the first assignment that gives the least form, rather than the least over all of them, gives two."
+    description := "The documents in both of two groups, `d->group = a, d->group = b`, from A and B, and from B and A: exchanging the givens is a symmetry of the feed, so the two assignments are one feed, with one identity. Ordering the givens by the first assignment that gives the least form, rather than by their start facts, gives two."
     feed := { documentsInBoth with projection := .composite [] }, start := [("a", groupA), ("b", groupB)]
     other := some ({ documentsInBoth with projection := .composite [] }, [("a", groupB), ("b", groupA)]) },
   { name := "swapped-givens"
@@ -79,9 +88,26 @@ def feedIdentityCases : List FeedIdentityCase := [
     feed := { primaryAndSecondary with projection := .composite [] }, start := [("a", groupA), ("b", groupB)]
     other := some ({ primaryAndSecondary with projection := .composite [] }, [("a", groupB), ("b", groupA)])
     same := false },
+  { name := "givens-of-two-types"
+    description := "A user's memberships in a group, the givens declared user first and group first: one identity. The givens are ordered by type and start fact, so the group, `Group`, comes before the user, `Jinaga.User`, however they are written."
+    feed := membershipsOf false, start := [("g", groupA), ("u", alice)]
+    other := some (membershipsOf true, [("g", groupA), ("u", alice)]) },
+  { name := "alias-in-either-order"
+    description := "The document `d`, if it is in `g`, as `x [x->group = g, x = d]` and as `x [x = d, x->group = g]`: one canonical form, in which `x` is merged with the given `d`, so one identity. jinaga.js gives two."
+    feed := { aliasAfterPath with projection := .composite [] }, start := [("g", groupA), ("d", plan)]
+    other := some ({ aliasBeforePath with projection := .composite [] }, [("g", groupA), ("d", plan)]) },
+  { name := "unused-given"
+    description := "A group's documents, and the same with a second given `h` that no match uses, from either group: the form is taken inside the givens the matches use, so one feed, one identity. jinaga.js's skeleton numbers every given, and gives two."
+    feed := feedOf [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]], start := [("g", groupA)]
+    other := some (feedOf [("g", "Group"), ("h", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]],
+      [("g", groupA), ("h", groupB)]) },
   { name := "missing-start"
     description := "A feed whose given has no start fact: no feed, so no identity (`Feed.of`)."
-    feed := documentsAndMembers false, start := [("h", groupA)] }
+    feed := documentsAndMembers false, start := [("h", groupA)] },
+  { name := "not-canonical"
+    description := "A feed that declares `d` twice: it cannot be put in canonical form (`Specification.canonical`), so it has no identity (`Feed.of`)."
+    feed := feedOf [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+      unknown "d" "Document" [path [role "group" "Group"] "g"]], start := [("g", groupA)] }
 ]
 
 end JinagaSpec

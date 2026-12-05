@@ -1,27 +1,28 @@
 import JinagaSpec.FeedIdentity
+import JinagaSpec.Proofs.Canonical
 import JinagaSpec.Proofs.NormalForm
 
 /-!
 # One key, one feed (jinaga-spec#115)
 
-`Feed.key_eq_iff`: two feeds have one key exactly when both are writings of
-one feed (`Feed.Rewrites`). Its parts:
+`Feed.key_eq_iff`: two canonical feeds have one key exactly when they are one
+form with the same start facts under a correspondence of their givens
+(`Feed.Corresponds`), given the canonical key's iff (`CanonKeyIff`). Its
+parts:
 
-* **A writing has the feed's key** (`Feed.key_rewrites`). A renaming `ρ`
-  carries each ordering of the givens to an ordering of the renamed feed's,
-  with the same start facts, and every ordering of those comes so
-  (`exists_perm_map`). Named by corresponding orderings, the two feeds are
-  one specification written again (`Feed.keyIn_rewrites`): the renaming that
-  takes the first's names to the second's (`χ`) is legal, since naming by an
-  ordering names no two labels alike (`givenNaming_inj`) and keeps each
-  given's place (`indexIn_map`). So their normal forms are equal
-  (`Specification.normalize_rewrites`), the two lists of keys have the same
-  members, and the same least (`leastKey_congr`).
-* **One key, one feed.** The key is the key of some ordering
-  (`leastKey_mem`), and the key is prefix free (`specKey_prefixFree`), so two
-  equal keys give equal normal forms and equal start facts. The normal form,
-  its givens paired with the start facts, is a writing of the feed
-  (`Feed.rewrites_under`, from `Specification.rewrites_normalize`).
+* **One key, one correspondence.** The key is the key of some ordering
+  (`leastKey_mem`), and the key is prefix free (`entryKey_prefixFree`), so two
+  equal keys give the same types and start facts in the two orderings and one
+  canonical key of the forms inside them, which `CanonKeyIff` turns into one
+  form under the orderings' pairing.
+* **One correspondence, one key.** Pair the givens as the correspondence does
+  (`Z`). Every ordering of either feed's givens comes from a reordering of
+  the pairs (`exists_perm_map`), whose other halves order the other feed's
+  givens with the same types and start facts (`typeAndStart_halves`), and the
+  forms are one under the reordered pairing as under the first, since a
+  correspondence is read as a set (`Form.equivUnder_congr`). So the two
+  feeds' keys of corresponding orderings agree (`Feed.keyIn_transport`), and
+  so do the least of them (`leastKey_congr`).
 -/
 namespace JinagaSpec
 
@@ -66,12 +67,13 @@ theorem sortedBy_of_pairwise {α : Type} {key : α → List Nat} :
     simp only [sortedBy, Bool.and_eq_true]
     exact ⟨List.rel_of_pairwise_cons h (.head _), sortedBy_of_pairwise h.of_cons⟩
 
-/-- Some ordering lists the givens by type: sorting them by type. -/
+/-- Some ordering lists the givens by type and start fact: sorting them so. -/
 theorem Feed.candidates_ne_nil (f : Feed) : f.candidates ≠ [] := by
-  let le (a b : Label × FactRef) : Bool := decide (nameKey a.1.type ≤ nameKey b.1.type)
+  let k (e : Label × FactRef) := entryKey (typeAndStart e)
+  let le (a b : Label × FactRef) : Bool := decide (k a ≤ k b)
   have hs := List.pairwise_mergeSort (le := le)
     (fun _ _ _ h1 h2 => decide_eq_true (List.le_trans (of_decide_eq_true h1) (of_decide_eq_true h2)))
-    (fun a b => by rcases List.le_total (nameKey a.1.type) (nameKey b.1.type) with h | h <;> simp [le, h]) f.given
+    (fun a b => by rcases List.le_total (k a) (k b) with h | h <;> simp [le, h]) f.used
   exact List.ne_nil_of_mem (List.mem_filter.2 ⟨mem_orderings.2 (List.mergeSort_perm _ _), sortedBy_of_pairwise hs⟩)
 
 theorem leastKey_mem : ∀ {L : List (List Nat)}, L ≠ [] → leastKey L ∈ L
@@ -87,143 +89,134 @@ theorem leastKey_congr {L L' : List (List Nat)} (h : ∀ k, k ∈ L ↔ k ∈ L'
     obtain ⟨m', hm'⟩ := minByKey_spec id k' ks'
     exact List.le_antisymm (hm _ ((h _).2 m')) (hm' _ ((h _).1 m))
 
-/-! ## Naming by an ordering -/
-
-theorem givenName_ne (i : Nat) (x : Name) : givenName i ≠ "u" ++ x := fun h => by
-  simpa [givenName] using congrArg (fun s : String => s.toList.head?) h
-
-/-- Naming by an ordering names no two labels alike. -/
-theorem givenNaming_inj {o : List Name} {a b : Name} (h : givenNaming o a = givenNaming o b) : a = b := by
-  unfold givenNaming at h
-  cases ha : indexIn a o <;> cases hb : indexIn b o <;> simp only [ha, hb] at h
-  · exact (String.append_right_inj _).1 h
-  · exact absurd h.symm (givenName_ne _ _)
-  · exact absurd h (givenName_ne _ _)
-  · have := getElem?_indexIn ha
-    rw [Nat.repr_injective ((String.append_right_inj _).1 h), getElem?_indexIn hb] at this
-    exact (Option.some.inj this).symm
-
 theorem refKey_prefixFree : PrefixFree refKey :=
   append_prefixFree nameKey_prefixFree nameKey_prefixFree fun a b h1 h2 => by cases a; cases b; cases h1; cases h2; rfl
 
-/-- The labels of the feed named by `ρ`. -/
-theorem Feed.labelsIn_rename (ρ : Name → Name) (f : Feed) : (f.rename ρ).spec.labelsIn = f.spec.labelsIn.map ρ :=
-  Specification.labelsIn_relabel ρ f.spec
+theorem entryKey_prefixFree : PrefixFree entryKey :=
+  append_prefixFree nameKey_prefixFree refKey_prefixFree fun _ _ h1 h2 => Prod.ext h1 h2
 
-/-! ## A writing has the feed's key -/
+theorem Feed.used_map (f : Feed) : f.used.map (·.1) = f.spec.usedGiven := by
+  simp [Feed.used, Feed.spec, Specification.usedGiven, usedGivens, List.filter_map, Function.comp_def]
 
-/-- Each ordering of `f`'s givens, renamed, gives the key of the renamed and
-reordered feed `g`. -/
-theorem Feed.keyIn_rewrites {f g : Feed} {ρ : Name → Name}
-    (hinj : ∀ x ∈ f.domain, ∀ y ∈ f.domain, ρ x = ρ y → x = y) (hr : (f.rename ρ).Reorders g)
-    {p : List (Label × FactRef)} (hp : p.Perm f.given) :
-    f.keyIn p = g.keyIn (p.map fun e => ({ e.1 with name := ρ e.1.name }, e.2)) := by
-  let D := f.domain
-  let o := p.map (·.1.name)
-  have ho : ∀ y ∈ o, y ∈ D := fun y hy => by
-    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hy
-    exact List.mem_append_right _ (List.mem_map_of_mem (hp.subset he))
-  have hidx : ∀ x ∈ D, indexIn (ρ x) (o.map ρ) = indexIn x o := fun x hx => indexIn_map hinj hx ho
-  -- Naming by `o` and then `χ` is renaming by `ρ` and then naming by `ρ`'s image of `o`.
-  let χ (n : Name) : Name := if h : ∃ x ∈ D, givenNaming o x = n then givenNaming (o.map ρ) (ρ h.choose) else n
-  have hχ : ∀ x ∈ D, χ (givenNaming o x) = givenNaming (o.map ρ) (ρ x) := fun x hx => by
-    have h : ∃ y ∈ D, givenNaming o y = givenNaming o x := ⟨x, hx, rfl⟩
-    simp only [χ, h, ↓reduceDIte, givenNaming_inj h.choose_spec.2]
-  have hgiven : ∀ y ∈ o, givenNaming (o.map ρ) (ρ y) = givenNaming o y := fun y hy => by
-    obtain ⟨i, hi⟩ := mem_iff_indexIn.1 hy
-    simp only [givenNaming, hidx y (ho y hy), hi]
-  have ho' : p.map (fun e => ρ e.1.name) = o.map ρ := by simp only [o, List.map_map, Function.comp_def]
-  let s := (f.under p).spec
-  have hlabels : ∀ n ∈ s.labelsIn ++ s.given.map (·.name), ∃ x ∈ D, givenNaming o x = n := fun n hn => by
-    rcases List.mem_append.1 hn with hn | hn
-    · rw [show s.labelsIn = _ from Feed.labelsIn_rename _ _] at hn
-      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hn
-      exact ⟨x, List.mem_append_left _ hx, rfl⟩
-    · simp only [s, Feed.under, Feed.rename, Feed.spec, List.map_map, List.mem_map, Function.comp_def] at hn
-      obtain ⟨e, he, rfl⟩ := hn
-      exact ⟨_, ho _ (List.mem_map_of_mem he), rfl⟩
-  have hw : s.Rewrites (g.under (p.map fun e => ({ e.1 with name := ρ e.1.name }, e.2))).spec := by
-    refine ⟨χ, ⟨fun l hl => ?_, fun a ha b hb h => ?_⟩, ⟨?_, ?_, ⟨⟩⟩⟩
-    · simp only [s, Feed.under, Feed.rename, Feed.spec, List.map_map, List.mem_map, Function.comp_def] at hl
-      obtain ⟨e, he, rfl⟩ := hl
-      have hy := List.mem_map_of_mem (f := (·.1.name)) he
-      exact (hχ _ (ho _ hy)).trans (hgiven _ hy)
-    · obtain ⟨x, hx, rfl⟩ := hlabels a ha
-      obtain ⟨y, hy, rfl⟩ := hlabels b hb
-      rw [hχ x hx, hχ y hy] at h
-      rw [hinj x hx y hy (givenNaming_inj h)]
-    · simp only [s, Feed.under, Feed.rename, Feed.spec, Specification.relabel, List.map_map, Function.comp_def, ho']
-      exact List.map_congr_left fun e he => by
-        rw [hgiven _ (List.mem_map_of_mem (f := (·.1.name)) he)]
-    · obtain ⟨l, hl, hlp⟩ := hr.2
-      have hm : relabelMatches χ (relabelMatches (givenNaming o) f.matchList) =
-          relabelMatches (givenNaming (o.map ρ)) (relabelMatches ρ f.matchList) := by
-        rw [relabelMatches_relabel f.matchList fun x hx => hχ x (List.mem_append_left _ (List.mem_append_left _ hx)),
-          relabelMatches_relabel _ fun _ _ => rfl]
-      simp only [s, Feed.under, Feed.rename, Feed.spec, Specification.relabel, List.map_map, Function.comp_def, ho']
-      rw [hm]
-      exact ⟨_, relabelMatches_reorders _ _ _ hl, relabelMatches_perm _ hlp⟩
-  rw [Feed.keyIn, Feed.keyIn, Specification.normalize_rewrites hw]
-  simp only [List.map_map, Function.comp_def]
+/-! ## A correspondence is read as a set -/
 
-/-- **A feed written again has the feed's key**: its labels, givens included,
-renamed by a function that names no two alike, and its givens, the matches
-of every level and the conditions of every match in any order. -/
-theorem Feed.key_rewrites {f g : Feed} (h : f.Rewrites g) : f.key = g.key := by
-  obtain ⟨ρ, hinj, hr⟩ := h
-  refine leastKey_congr fun k => ?_
-  simp only [List.mem_map, Feed.candidates, List.mem_filter, mem_orderings]
+theorem sameUnder_congr {α β : Type} {r r' : α → β → Bool} {xs : List α} {ys : List β}
+    (h : ∀ x ∈ xs, ∀ y ∈ ys, r x y = r' x y) : sameUnder r xs ys = sameUnder r' xs ys := by
+  apply Bool.eq_iff_iff.2
+  simp only [sameUnder, Bool.and_eq_true, List.all_eq_true, List.any_eq_true]
   constructor
-  · rintro ⟨p, ⟨hp, hs⟩, rfl⟩
-    exact ⟨_, ⟨(hp.map _).trans hr.1, by rw [sortedBy_map]; exact hs⟩, (Feed.keyIn_rewrites hinj hr hp).symm⟩
-  · rintro ⟨q, ⟨hq, hs⟩, rfl⟩
-    obtain ⟨p, hp, rfl⟩ := exists_perm_map (hq.trans hr.1.symm)
-    exact ⟨p, ⟨hp, by rwa [sortedBy_map] at hs⟩, (Feed.keyIn_rewrites hinj hr hp)⟩
+  · rintro ⟨h1, h2⟩
+    exact ⟨fun x hx => let ⟨y, hy, e⟩ := h1 x hx; ⟨y, hy, h x hx y hy ▸ e⟩,
+      fun y hy => let ⟨x, hx, e⟩ := h2 y hy; ⟨x, hx, h x hx y hy ▸ e⟩⟩
+  · rintro ⟨h1, h2⟩
+    exact ⟨fun x hx => let ⟨y, hy, e⟩ := h1 x hx; ⟨y, hy, (h x hx y hy).symm ▸ e⟩,
+      fun y hy => let ⟨x, hx, e⟩ := h2 y hy; ⟨x, hx, (h x hx y hy).symm ▸ e⟩⟩
 
-/-! ## One key, one feed -/
+/-- `Form.equiv` reads its correspondence as a set. -/
+theorem Form.equiv_congr {π π' : List (Name × Name)} (h : ∀ x, x ∈ π ↔ x ∈ π') :
+    ∀ F G : Form, F.equiv π G = F.equiv π' G
+  | .mk e ns ts es cs, .mk e' ns' ts' es' cs' => by
+    have hr : ∀ a b, related π a b = related π' a b := fun a b =>
+      Bool.eq_iff_iff.2 (by simp only [related, List.contains_iff_mem, h])
+    have hf : ∀ lam, fresh lam π = fresh lam π' := fun lam => Bool.eq_iff_iff.2 (by simp only [fresh_iff, h])
+    have hl : labelRelated π = labelRelated π' := by funext l l'; simp only [labelRelated, hr]
+    have he : edgeRelated π = edgeRelated π' := by funext x y; simp only [edgeRelated, hr]
+    rw [Bool.eq_iff_iff, Form.equiv_mk, Form.equiv_mk, hl, he,
+      sameUnder_congr (xs := cs) (ys := cs') (r' := fun c c' => (bijections c.nodes c'.nodes).any fun lam => fresh lam π' && c.equiv (lam ++ π') c')
+        fun c hc c' _ => by
+          congr 1; funext lam
+          rw [hf, Form.equiv_congr (π := lam ++ π) (π' := lam ++ π') (by simp [h]) c c']]
+termination_by F => sizeOf F
+decreasing_by (have := List.sizeOf_lt_of_mem hc; simp; omega)
 
-/-- The normal form of the feed named by an ordering of its givens, each given
-paired with its start fact, is a writing of the feed. -/
-theorem Feed.rewrites_under {f : Feed} {p : List (Label × FactRef)} (hp : p.Perm f.given) :
-    f.Rewrites ⟨(f.under p).spec.normalize.given.zip (p.map Prod.snd), (f.under p).spec.normalize.matchList⟩ := by
-  let o := p.map (·.1.name)
-  let s := (f.under p).spec
-  obtain ⟨ψ, hψ, hr⟩ : s.Rewrites s.normalize := s.rewrites_normalize
-  let name (e : Label × FactRef) : Label := { e.1 with name := givenNaming o e.1.name }
-  have hgiven : s.given = p.map name := by simp [s, o, name, Feed.under, Feed.rename, Feed.spec]
-  have hlabels : s.labelsIn = f.spec.labelsIn.map (givenNaming o) := Feed.labelsIn_rename _ _
-  have hfix : ∀ e ∈ f.given, ψ (givenNaming o e.1.name) = givenNaming o e.1.name := fun e he =>
-    hψ.1 _ (hgiven ▸ List.mem_map_of_mem (hp.symm.subset he))
-  have hdom : ∀ x ∈ f.domain, givenNaming o x ∈ s.labelsIn ++ s.given.map (·.name) := fun x hx => by
-    rcases List.mem_append.1 hx with hx | hx
-    · exact List.mem_append_left _ (hlabels ▸ List.mem_map_of_mem hx)
-    · obtain ⟨e, he, rfl⟩ := List.mem_map.1 hx
-      exact List.mem_append_right _ (hgiven ▸ List.mem_map.2 ⟨name e, List.mem_map_of_mem (hp.symm.subset he), rfl⟩)
-  refine ⟨fun x => ψ (givenNaming o x), fun x hx y hy h => givenNaming_inj (hψ.2 _ (hdom x hx) _ (hdom y hy) h), ?_, ?_⟩
-  · change (f.given.map _).Perm (s.normalize.given.zip (p.map Prod.snd))
-    have hzip : ∀ l : List (Label × FactRef), (l.map name).zip (l.map Prod.snd) = l.map fun e => (name e, e.2) := by
-      intro l; induction l <;> simp_all
-    rw [Specification.normalize_given, hgiven, hzip,
-      List.map_congr_left (g := fun e => (name e, e.2)) fun e he => by simp only [name, hfix e he]]
-    exact hp.symm.map _
-  · obtain ⟨l, hl, hlp⟩ := hr.2.1
-    refine ⟨l, ?_, hlp⟩
-    rw [Feed.rename, ← relabelMatches_relabel (f := givenNaming o) _ fun _ _ => rfl]
-    exact hl
+theorem Form.equivUnder_congr {γ γ' : List (Name × Name)} (h : γ.Perm γ') {F G : Form} :
+    Form.EquivUnder γ F G → Form.EquivUnder γ' F G := fun ⟨lam, h1, h2, hf, he⟩ =>
+  ⟨lam, h1, h2, by simpa only [fresh_iff, h.mem_iff] using hf,
+    by rwa [← Form.equiv_congr (π := lam ++ γ) fun x => by simp [h.mem_iff]]⟩
 
-/-- **One key, one feed**: two feeds have one key exactly when both are
-writings of one feed (`Feed.Rewrites`): their labels renamed, givens
-included, their givens, matches and conditions reordered, and each given's
-start fact kept. -/
-theorem Feed.key_eq_iff {f g : Feed} : f.key = g.key ↔ ∃ n, f.Rewrites n ∧ g.Rewrites n := by
-  refine ⟨fun h => ?_, fun ⟨n, hf, hg⟩ => (Feed.key_rewrites hf).trans (Feed.key_rewrites hg).symm⟩
-  obtain ⟨p, hp, hpk⟩ := List.mem_map.1 (leastKey_mem fun h => f.candidates_ne_nil (List.map_eq_nil_iff.1 h))
-  obtain ⟨q, hq, hqk⟩ := List.mem_map.1 (leastKey_mem fun h => g.candidates_ne_nil (List.map_eq_nil_iff.1 h))
-  obtain ⟨hn, hs⟩ := specKey_prefixFree _ _ _ _ (hpk.trans (h.trans hqk.symm))
-  obtain ⟨hs, -⟩ := listKey_prefixFree refKey_prefixFree _ _ [] [] (by simpa using hs)
-  refine ⟨_, Feed.rewrites_under (mem_orderings.1 (List.mem_filter.1 hp).1), ?_⟩
-  rw [hn, hs]
-  exact Feed.rewrites_under (mem_orderings.1 (List.mem_filter.1 hq).1)
+/-! ## One correspondence, one key -/
+
+/-- The names of a pair of givens. -/
+def pairNames (z : (Label × FactRef) × (Label × FactRef)) : Name × Name := (z.1.1.name, z.2.1.name)
+
+theorem zip_pairNames (Z : List ((Label × FactRef) × (Label × FactRef))) :
+    (((Z.map Prod.fst).map (·.1)).map (·.name)).zip (((Z.map Prod.snd).map (·.1)).map (·.name)) = Z.map pairNames := by
+  simp only [List.map_map, List.zip_map']; rfl
+
+/-- Two lists of givens with the same types and start facts place by place
+pair givens of the same type and start fact. -/
+theorem typeAndStart_halves : ∀ {p q : List (Label × FactRef)}, p.map typeAndStart = q.map typeAndStart →
+    ∀ z ∈ p.zip q, typeAndStart z.1 = typeAndStart z.2
+  | [], _, _, _, hz => by simp at hz
+  | _ :: _, [], h, _, _ => by simp at h
+  | _ :: _, _ :: _, h, z, hz => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    rcases List.mem_cons.1 hz with rfl | hz
+    · exact h.1
+    · exact typeAndStart_halves h.2 z hz
+
+/-- Two orderings that pair the givens as a correspondence `Z` of the two
+feeds does, reordered, give the two feeds one key. -/
+theorem Feed.keyIn_transport (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonical = true)
+    (hg : g.spec.canonical = true) {Z Z' : List ((Label × FactRef) × (Label × FactRef))}
+    (h1 : (Z.map Prod.fst).Perm f.used) (h2 : (Z.map Prod.snd).Perm g.used)
+    (hZ : ∀ z ∈ Z, typeAndStart z.1 = typeAndStart z.2)
+    (hE : Form.EquivUnder (Z.map pairNames) f.spec.form g.spec.form) (hZ' : Z'.Perm Z) :
+    f.keyIn (Z'.map Prod.fst) = g.keyIn (Z'.map Prod.snd) := by
+  have ht : (Z'.map Prod.fst).map typeAndStart = (Z'.map Prod.snd).map typeAndStart := by
+    simp only [List.map_map]
+    exact List.map_congr_left fun z hz => hZ z (hZ'.subset hz)
+  have hp : ((Z'.map Prod.fst).map (·.1)).Perm f.spec.usedGiven := f.used_map ▸ ((hZ'.map _).trans h1).map _
+  have hq : ((Z'.map Prod.snd).map (·.1)).Perm g.spec.usedGiven := g.used_map ▸ ((hZ'.map _).trans h2).map _
+  have hty : ((Z'.map Prod.fst).map (·.1)).map (·.type) = ((Z'.map Prod.snd).map (·.1)).map (·.type) := by
+    simpa [typeAndStart, List.map_map, Function.comp_def] using congrArg (List.map Prod.fst) ht
+  have hc := (H _ _ _ _ hf hg hp hq hty).2 (Form.equivUnder_congr (zip_pairNames Z' ▸ (hZ'.map pairNames).symm) hE)
+  simp only [Feed.keyIn, ht, List.map_map, Function.comp_def] at hc ⊢
+  rw [hc]
+
+/-! ## One key, one correspondence -/
+
+/-- **One key, one feed**: two canonical feeds have one key exactly when they
+are one form with the same start facts under a correspondence of their
+givens, given the canonical key's iff. -/
+theorem Feed.key_eq_iff (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonical = true)
+    (hg : g.spec.canonical = true) : f.key = g.key ↔ f.Corresponds g := by
+  constructor
+  · intro h
+    obtain ⟨p, hp, hpk⟩ := List.mem_map.1 (leastKey_mem fun h => f.candidates_ne_nil (List.map_eq_nil_iff.1 h))
+    obtain ⟨q, hq, hqk⟩ := List.mem_map.1 (leastKey_mem fun h => g.candidates_ne_nil (List.map_eq_nil_iff.1 h))
+    have hp := mem_orderings.1 (List.mem_filter.1 hp).1
+    have hq := mem_orderings.1 (List.mem_filter.1 hq).1
+    obtain ⟨ht, hc⟩ := listKey_prefixFree entryKey_prefixFree _ _ _ _ (hpk.trans (h.trans hqk.symm))
+    have hty : (p.map (·.1)).map (·.type) = (q.map (·.1)).map (·.type) := by
+      simpa [typeAndStart, List.map_map, Function.comp_def] using congrArg (List.map Prod.fst) ht
+    refine ⟨p, q, hp, hq, ht, ?_⟩
+    have := (H _ _ _ _ hf hg (f.used_map ▸ hp.map _) (g.used_map ▸ hq.map _) hty).1 (by simpa [List.map_map, Function.comp_def] using hc)
+    simpa [List.map_map, Function.comp_def] using this
+  · rintro ⟨p, q, hp, hq, ht, hE⟩
+    have hlen : p.length = q.length := by simpa using congrArg List.length ht
+    let Z := p.zip q
+    have h1 : Z.map Prod.fst = p := List.map_fst_zip (Nat.le_of_eq hlen)
+    have h2 : Z.map Prod.snd = q := List.map_snd_zip (Nat.le_of_eq hlen.symm)
+    have hZE : Form.EquivUnder (Z.map pairNames) f.spec.form g.spec.form := by
+      rw [← zip_pairNames, h1, h2]; simpa [List.map_map, Function.comp_def] using hE
+    have T := fun {Z'} => Feed.keyIn_transport H hf hg (by rw [h1]; exact hp) (by rw [h2]; exact hq) (typeAndStart_halves ht) hZE (Z' := Z')
+    have hs : ∀ Z' : List ((Label × FactRef) × (Label × FactRef)), Z'.Perm Z →
+        (sortedBy (fun e => entryKey (typeAndStart e)) (Z'.map Prod.fst) =
+          sortedBy (fun e => entryKey (typeAndStart e)) (Z'.map Prod.snd)) := fun Z' hZ' => by
+      rw [← sortedBy_map entryKey typeAndStart, ← sortedBy_map entryKey typeAndStart]
+      congr 1
+      simp only [List.map_map]
+      exact List.map_congr_left fun z hz => typeAndStart_halves ht z (hZ'.subset hz)
+    refine leastKey_congr fun k => ?_
+    simp only [List.mem_map, Feed.candidates, List.mem_filter, mem_orderings]
+    constructor
+    · rintro ⟨p', ⟨hp', hs'⟩, rfl⟩
+      obtain ⟨Z', hZ', rfl⟩ := exists_perm_map (φ := Prod.fst) (h1 ▸ hp'.trans hp.symm)
+      exact ⟨_, ⟨(hZ'.map _).trans (h2 ▸ hq), hs Z' hZ' ▸ hs'⟩, (T hZ').symm⟩
+    · rintro ⟨q', ⟨hq', hs'⟩, rfl⟩
+      obtain ⟨Z', hZ', rfl⟩ := exists_perm_map (φ := Prod.snd) (h2 ▸ hq'.trans hq.symm)
+      exact ⟨_, ⟨(hZ'.map _).trans (h1 ▸ hp), (hs Z' hZ').symm ▸ hs'⟩, T hZ'⟩
 
 /-! ## The text -/
 
@@ -285,8 +278,10 @@ theorem keyText_inj {a b : List Nat} (h : keyText a = keyText b) : a = b := by
   exact intercalate_digits_inj (by simpa using h)
 
 /-- **One text, one feed**: the bytes the identity hashes are the same for two
-feeds exactly when both are writings of one feed. -/
-theorem Feed.text_eq_iff {f g : Feed} : f.text = g.text ↔ ∃ n, f.Rewrites n ∧ g.Rewrites n :=
-  ⟨fun h => Feed.key_eq_iff.1 (keyText_inj h), fun h => congrArg keyText (Feed.key_eq_iff.2 h)⟩
+canonical feeds exactly when they are one form with the same start facts
+under a correspondence of their givens, given the canonical key's iff. -/
+theorem Feed.text_eq_iff (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonical = true)
+    (hg : g.spec.canonical = true) : f.text = g.text ↔ f.Corresponds g :=
+  ⟨fun h => (Feed.key_eq_iff H hf hg).1 (keyText_inj h), fun h => congrArg keyText ((Feed.key_eq_iff H hf hg).2 h)⟩
 
 end JinagaSpec
