@@ -117,6 +117,7 @@
         "rolesLeft": [],
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+   "fuelLeft": 9996,
    "connectable": true}],
  "name": "alias-as-a-field-and-a-hash",
  "description":

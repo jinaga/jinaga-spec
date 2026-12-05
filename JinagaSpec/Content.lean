@@ -256,8 +256,29 @@ the first of the normal form, loses a feed another order has
 (`Specification.isFeedable`) keeps a feed equivalent to each of its own,
 which `check-feeds` checks and no theorem proves. A rule with no connected
 writing has no feeds. They are the same for the life of a policy: an
-implementation computes them once (`Prepared`, `ContentMutants.lean`). -/
-def Rule.feeds (R : Rule) : List Specification := firstOfNormalForms [] R.writingFeeds
+implementation computes them once (`Prepared`, `ContentMutants.lean`).
+Feeds that sort alike are dropped before any is normalized
+(`firstOfSorted`). -/
+def Rule.feeds (R : Rule) : List Specification := firstOfNormalForms [] (firstOfSorted [] R.writingFeeds)
+
+/-- The fuel the searches for the normal forms `Rule.feeds` computes, the
+share specification's and each writing feed's but those that sort as one
+before them, leave of `fuel`, or none if they need more
+(`Specification.normalizeWithin`). -/
+def Rule.fuelLeft (fuel : Nat) (R : Rule) : Option Nat :=
+  (R.share :: firstOfSorted [] R.writingFeeds).foldlM (fun f (s : Specification) => s.normalizeWithin f) fuel
+
+/-- **The cost check** (jinaga-spec#104, for #101 to call when it loads a
+policy): normalizing the rule and its feeds takes at most `fuel` steps.
+Symmetric unknowns cost one step each (`Specification.symmetric`); unknowns
+that tie with no symmetry the search finds multiply them. -/
+def Rule.normalizesWithin (fuel : Nat) (R : Rule) : Bool := (R.fuelLeft fuel).isSome
+
+/-- The fuel a policy's rules get (`Rule.normalizesWithin`): about a second
+in the TypeScript port. It admits every rule whose bound on its writings is
+within #101's limit of 1000 among those measured (`docs/findings.md`, "The
+cost, and a limit for jinaga-spec#101"). -/
+def normalizeFuel : Nat := 10000
 
 /-- The ways the rule `R` may cover the feed `f`: for each feed `f'` of the
 rule (`Rule.feeds`) and each correspondence of `f` to `f'`

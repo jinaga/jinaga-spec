@@ -127,7 +127,13 @@ last checked; check the issue before acting on one.
   condition has no feeds, as jinaga.js refuses it. Canonical naming is
   individualization and refinement without a separate colour refinement:
   the least key over the numberings that, one unknown at a time, give the
-  least key so far, branching on ties. A legal renaming is a function of
+  least key so far, branching on ties but those a checked symmetry takes
+  one followed to (`Specification.symmetric`, `orderings_complete`). Every
+  writing feed is normalized too, so a policy refuses at load a rule whose
+  searches take more than `normalizeFuel` = 10,000 steps
+  (`Rule.normalizesWithin`, about a second in the port; ten alike sibling
+  matches take 37 ms, seven alike negative conditions 0.45 s, where
+  branching on every tie took minutes). A legal renaming is a function of
   names; one that names two sibling scopes' labels of one name apart is not
   covered. That the cut orders and the deduplication lose no feed is
   checked, not proved. Chosen without the user (the session could not ask);

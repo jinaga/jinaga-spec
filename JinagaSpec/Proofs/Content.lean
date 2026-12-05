@@ -323,9 +323,20 @@ theorem mem_of_mem_firstOfNormalForms :
       · exact List.mem_cons_self ..
       · exact List.mem_cons_of_mem _ (mem_of_mem_firstOfNormalForms h)
 
+theorem mem_of_mem_firstOfSorted :
+    ∀ {seen fs : List Specification} {f : Specification}, f ∈ firstOfSorted seen fs → f ∈ fs
+  | _, [], _, h => by simp [firstOfSorted] at h
+  | _, _ :: _, _, h => by
+    simp only [firstOfSorted] at h
+    split at h
+    · exact List.mem_cons_of_mem _ (mem_of_mem_firstOfSorted h)
+    · rcases List.mem_cons.1 h with rfl | h
+      · exact List.mem_cons_self ..
+      · exact List.mem_cons_of_mem _ (mem_of_mem_firstOfSorted h)
+
 /-- A rule's feed is a feed of a writing of it that connects every feed. -/
 theorem Rule.writingFeeds_of_feeds {R : Rule} {f : Specification} (h : f ∈ R.feeds) : f ∈ R.writingFeeds :=
-  mem_of_mem_firstOfNormalForms h
+  mem_of_mem_firstOfSorted (mem_of_mem_firstOfNormalForms h)
 
 /-- What a rule that covers a feed says: some feed of the rule (`Rule.feeds`)
 corresponds to the feed, and under the assignment that correspondence fixes

@@ -88,6 +88,7 @@
     {"projection": {"type": "composite", "components": []},
      "matches": [],
      "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+    "fuelLeft": 10000,
     "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},

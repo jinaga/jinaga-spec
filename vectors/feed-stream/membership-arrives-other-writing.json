@@ -159,6 +159,7 @@
             "labelRight": "u4"}]}],
         "exists": false}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "fuelLeft": 9974,
    "connectable": true}],
  "name": "membership-arrives-other-writing",
  "feed":

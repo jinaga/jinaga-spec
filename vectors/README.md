@@ -451,7 +451,13 @@ hash function:
   (`Specification.normalize`, `NormalForm.lean`: unknowns named `u0`, `u1`,
   ... canonically, matches and conditions sorted, projections dropped), which
   a port's normal form must equal: it is what makes the rule's feeds the
-  same for every legal renaming and reordering of it.
+  same for every legal renaming and reordering of it; and `fuelLeft`, what
+  the searches for the normal forms of the rule and its writing feeds leave
+  of `normalizeFuel` steps (`Rule.fuelLeft`), or null if they need more, in
+  which case a policy refuses the rule at load. `rule-reuses-a-label` has a
+  rule whose two negative conditions declare one label, written again with
+  them apart: a renaming that is no function of names, so the normal forms
+  differ, while the fact read and Relevant(u, G) are the same.
 
 The key must be one the rule's solution binds to an unknown: not an ancestor
 of such a fact (`banned-prior`), not a given the rule does not match

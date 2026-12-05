@@ -108,6 +108,7 @@
     "given":
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+   "fuelLeft": 9998,
    "connectable": true}],
  "name": "swapped-givens",
  "description":

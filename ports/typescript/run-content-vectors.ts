@@ -33,7 +33,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Fact, FactId, Policy, Proof } from "./content-store.ts";
-import { isClosed, isConnectable, isFresh } from "./content-store.ts";
+import { fuelLeft, isClosed, isConnectable, isFresh, normalizeFuel } from "./content-store.ts";
 import { FactReader } from "./fact-read.ts";
 import { normalize } from "./writings.ts";
 
@@ -73,6 +73,7 @@ function run(Store: any, label: string): number {
         v.policy.rules.forEach((r: any, i: number) => {
             if (isConnectable(r) !== r.connectable) problems.push(`rule ${i}: isConnectable is ${!r.connectable}`);
             try { deepStrictEqual(asJson(normalize(r.share)), r.normalForm); } catch { problems.push(`rule ${i}: another normal form`); }
+            if ((fuelLeft(normalizeFuel, r) ?? null) !== r.fuelLeft) problems.push(`rule ${i}: fuel left ${fuelLeft(normalizeFuel, r)}, expected ${r.fuelLeft}`);
         });
         const expectAnswers = (i: number, actual: any, expected: any) => {
             try { deepStrictEqual(actual ?? [], expected ?? []); }
