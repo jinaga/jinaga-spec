@@ -79,7 +79,7 @@ the canonical form (`canonical.ts`, the port of `Canonical.lean`) of some
 descendant of the rule's share specification, conditions and tuple included
 (its correspondences pair the top-level nodes by their places in the two
 forms' canonical orders, `canon`, by the procedure of `label.ts`, and confirm
-the pairing with `equiv`);
+the pairing with `equiv`, which matches each condition by its canonical key);
 under the assignment of givens that correspondence fixes, the rule's user
 query, bound, yields the reader by `confirms` (or the rule has none); and the
 rule descendant's own matches, run with that assignment and projecting every

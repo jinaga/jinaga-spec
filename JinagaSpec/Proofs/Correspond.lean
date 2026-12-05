@@ -110,18 +110,6 @@ theorem Form.equiv_eq_search_of_wf {F G : Form} {O O' : List Name} {lam : List (
   · obtain ⟨hn, hnew, hcl⟩ := (Form.closed_mk.1 hG.2.2).2.2 c hc
     exact Form.wf_congr (fun x => by rw [hm2, List.mem_append, List.mem_append, h2.mem_iff]) ⟨hn, hnew, hcl⟩
 
-/-- A bijection of labels that keeps types pairs the first list, in order,
-with a reordering of the second of the same types. -/
-theorem bijections_zip : ∀ {xs ys : List Label} {lam : List (Name × Name)}, lam ∈ bijections xs ys →
-    ∃ ys' : List Label, ys'.Perm ys ∧ ys'.map (·.type) = xs.map (·.type) ∧ lam = (xs.map (·.name)).zip (ys'.map (·.name))
-  | [], [], lam, h => by simp [bijections] at h; exact ⟨[], .nil, rfl, h⟩
-  | [], _ :: _, _, h => by simp [bijections] at h
-  | x :: xs, ys, lam, h => by
-    simp only [bijections, List.mem_flatMap, List.mem_map, List.mem_eraseDups, List.mem_filter, beq_iff_eq] at h
-    obtain ⟨y, ⟨hy, ht⟩, lam', hlam', rfl⟩ := h
-    obtain ⟨ys', hp, hty, rfl⟩ := bijections_zip hlam'
-    exact ⟨y :: ys', (hp.cons y).trans (List.perm_cons_erase hy).symm, by simp [ht, hty], rfl⟩
-
 /-- `Form.equiv_eq_search` for two canonical specifications' forms, under a
 bijection of their used givens and one of their nodes. -/
 theorem Specification.equiv_eq_search {s t : Specification} {γ lam : List (Name × Name)} (hs : s.canonical = true)
@@ -243,14 +231,13 @@ theorem correspondences_sound {s t : Specification} {γ : List (Name × Name)} (
       (∀ x ∈ names s.matchList, ∃ y ∈ names t.matchList, σ x = σ' y) ∧
       ∀ g' : Graph, σ' ∈ evalMatches g' (assignment γ env) t.matchList → σ ∈ evalMatches g' env s.matchList := by
   obtain ⟨hcs, hct, hγb, lam, h1, h2, hfr, heq⟩ := mem_correspondences.1 hγ
-  have hc : s.canonical = true ∧ t.canonical = true := ⟨hcs, hct⟩
   rw [Specification.equiv_eq_search hcs hct hγb h1 h2] at heq
   have hγnd : (γ.map (·.2)).Nodup := by
     obtain ⟨-, h⟩ := mem_bijections hγb
-    exact h.nodup_iff.mpr (canonical_spec hc.2).1
+    exact h.nodup_iff.mpr (canonical_spec hct).1
   obtain ⟨hnd1, hnd2, hfr⟩ := fresh_iff.mp hfr
-  obtain ⟨-, hds, hss⟩ := canonical_spec hc.1
-  obtain ⟨-, hdt, hst⟩ := canonical_spec hc.2
+  obtain ⟨-, hds, hss⟩ := canonical_spec hcs
+  obtain ⟨-, hdt, hst⟩ := canonical_spec hct
   have hs := (level_ok s.matchList true id s.usedGiven env env hds hss (fun z hz => hz) fun _ _ => rfl).1 σ hσ
   generalize hτs : (fun z => if z ∈ (levelForm true id s.usedGiven s.matchList).nodes.map (·.name) then σ z else env z) = τs at hs
   obtain ⟨τt, hτt, hp⟩ := extend (σ := env) (σ' := assignment γ env) (τ := τs) hnd2 hfr (assignment_pair hγnd env)

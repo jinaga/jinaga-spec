@@ -1,5 +1,35 @@
 import JinagaSpec.Proofs.CanonKey
 
+/-!
+# One form, one key (jinaga-spec#114)
+
+Two forms related by a correspondence have one canonical key
+(`canon_complete`). A correspondence is taken as a renaming `ρ` of the labels
+around a form and its nodes (`Form.Corr`): injective on them, the second
+form well formed inside the first's outer labels renamed, and the two
+equivalent under `ρ`'s pairs.
+
+* **The renamed graph** (`Form.Corr.graph`): `formGraph` of the second form is
+  that of the first renamed by `ρ`, so refinement, target cells and
+  invariants follow the renaming (`CGraph.Renamed.colours`,
+  `targetCell_map`), and the search's leaves of one are the other's, renamed
+  (`Chosen.map`, `Chosen.unmap`).
+* **Leaf keys** (`Form.Corr.leafKey`): a leaf and its renaming have one leaf
+  key, given that each pair of conditions the forms relate has one key in
+  every place (`Form.KeyInv`). That is the induction: `canon_complete`
+  recurses on the larger of the two forms, and its call on the conditions is
+  what `Form.KeyInv` asks.
+* **Automorphism pruning is sound for a form** (`Form.autPrunes`): two leaves
+  of one key differ by an automorphism (`alignWith` of the two), which is a
+  correspondence of the form with itself, so the branches the search skips
+  have the keys of those it searched. This also needs `Form.KeyInv` for the
+  form's own conditions, from the same induction. So the canonical order is
+  the leaf of least key (`Form.canon_least`), and a renaming takes it to a
+  leaf of the same least key.
+
+`canonKey_complete` (`Proofs/Correspond.lean`) is this, for two canonical
+specifications.
+-/
 namespace JinagaSpec
 
 /-! ## A form's search -/

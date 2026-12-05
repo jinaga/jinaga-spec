@@ -54,28 +54,28 @@ a specification whose matches go on from its parent's.
 
 `Form.equiv π F F'` says that `F` and `F'` are one form under the
 correspondence `π` of their labels: related nodes, related typed facts and
-related edges (an edge may be written from either end), and for each
-condition of either, a condition of the other with the same flag that is
-equivalent under `π` extended by some bijection of the conditions' own nodes
-(`bijections`). Two specifications correspond under a bijection `γ` of the
-givens their matches use (`Specification.correspondences`), when some
-bijection of their top-level nodes, added to `γ`, makes their forms
-equivalent.
+related edges (an edge may be written from either end), and the same set of
+conditions' canonical keys (`Form.canon`), each condition's taken inside the
+labels `π` relates, in `π`'s order. Two specifications correspond under a
+bijection `γ` of the givens their matches use
+(`Specification.correspondences`), when some bijection of their top-level
+nodes, added to `γ`, makes their forms equivalent.
 
-The correspondences do not try every bijection of the top-level nodes: they
-pair the nodes by their places in the two forms' canonical orders
+Neither level tries every bijection of nodes. The correspondences pair the
+top-level nodes by their places in the two forms' canonical orders
 (`Form.canon`, the procedure of `Label.lean`), and keep a bijection of the
-givens when `Form.equiv` confirms the pairing, so every correspondence found
-is one (`correspondences_sound`); that none is missed is checked
-(`check-feeds claims`), not proved. Nested conditions are still related by
-trying each bijection. An implementation may decide the relation any other
-way, provided it relates exactly the same pairs and yields the same
-correspondences of givens. A correspondence fixes which given
-of one specification is which given of the other: a rule's given takes the
-fact of the reader's given it corresponds to, and a symmetric form is meant
-to relate each given assignment its symmetries allow, and no other; that the
-correspondences are exactly those is checked (`check-feeds claims`), not
-proved.
+givens when `Form.equiv` confirms the pairing; a condition is matched by its
+canonical key. Both are proved to decide what trying every bijection decides
+(`Proofs/Correspond.lean`): two well-formed forms have one key exactly when
+some bijection of their nodes relates them (`Form.key_iff`), so `Form.equiv`
+is the search over every bijection of each condition's nodes
+(`Form.equiv_eq_search`), and the correspondences are exactly the bijections
+of the givens under which the forms are equivalent (`mem_correspondences`,
+`correspondences_eq_search`), each of which relates corresponding solutions
+(`correspondences_sound`). A symmetric form so relates each given assignment
+its symmetries allow, and no other. An implementation may decide the
+relation any other way, provided it relates exactly the same pairs and yields
+the same correspondences of givens, in the same order.
 
 A form is taken only of a level that binds each label once, none of them
 already in scope, and names only labels in scope (`Specification.canonical`).
@@ -326,9 +326,8 @@ def Form.equiv (π : List (Name × Name)) : Form → Form → Bool
 equivalent: a bijection `γ` of the givens that keeps types, under which the
 two forms, their nodes paired by their places in the canonical orders
 (`Form.canon`), are equivalent. Empty unless both can be put in canonical
-form. The pairing is the only one tried. That two equivalent forms have the
-same canonical key, and that the canonical orders then pair the nodes as
-some equivalence does, is checked (`check-feeds claims`), not proved. -/
+form. The pairing is the only one tried; it finds every correspondence
+(`mem_correspondences`, `Proofs/Correspond.lean`). -/
 def Specification.correspondences (s t : Specification) : List (List (Name × Name)) :=
   let F := s.form
   let F' := t.form

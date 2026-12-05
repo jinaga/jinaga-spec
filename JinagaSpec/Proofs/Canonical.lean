@@ -12,12 +12,16 @@ means.
 
 * **A form is a conjunction** (`Form.Sat`): its nodes and typed facts are
   facts of their types, its edges hold, and each condition has a solution
-  exactly when its flag says it must. Equivalent forms are satisfied together,
-  under environments the correspondence relates (`Form.equiv_sat`).
+  exactly when its flag says it must. Forms the exhaustive search relates
+  (`Form.equivSearch`, `Form.equiv` before jinaga-spec#114) are satisfied
+  together, under environments the correspondence relates
+  (`Form.equivSearch_sat`); `Form.equiv` is that search for well-formed forms
+  (`Form.equiv_eq_search`, `Proofs/Correspond.lean`).
 * **A level's solutions are its form's** (`level_ok`): reading a level's matches in order binds labels that
   satisfy its form, each label bound to the fact of the node it was merged
   into, and every environment that satisfies the form is read so.
-* **Corresponding solutions** (`correspondences_sound`): if `γ` is a
+* **Corresponding solutions** (`correspondences_sound`, in
+  `Proofs/Correspond.lean`, which reaches `Form.equiv` through the search): if `γ` is a
   correspondence of `s` to `t`, every solution of `s`'s matches from `env` has
   a solution of `t`'s from the facts `γ` gives `t`'s givens
   (`assignment γ env`), binding each fact `s` binds to an unknown to some
@@ -34,8 +38,9 @@ means.
 What is not proved: that the decision is complete for equivalence in
 general. Two specifications with the same solutions may have forms no
 correspondence relates (a redundant match, an equality two outer labels
-share), and are then refused. `Specification.correspondences` is sound and
-reflexive, not a decision procedure for equivalence.
+share), and are then refused. `Specification.correspondences` decides
+whether the canonical forms are one form (`mem_correspondences`), which is
+sound and reflexive, not a decision procedure for equivalence of solutions.
 -/
 namespace JinagaSpec
 
@@ -86,18 +91,26 @@ theorem sameUnder_iff {α β : Type} {r : α → β → Bool} {xs : List α} {ys
 
 /-! ## Bijections -/
 
-/-- A bijection pairs the labels of `xs`, in order, with a permutation of
-those of `ys`. -/
-theorem mem_bijections : ∀ {xs ys : List Label} {lam : List (Name × Name)}, lam ∈ bijections xs ys →
-    lam.map (·.1) = xs.map (·.name) ∧ (lam.map (·.2)).Perm (ys.map (·.name))
-  | [], [], lam, h => by simp [bijections] at h; simp [h]
+/-- A bijection of labels that keeps types pairs the first list, in order,
+with a reordering of the second of the same types. -/
+theorem bijections_zip : ∀ {xs ys : List Label} {lam : List (Name × Name)}, lam ∈ bijections xs ys →
+    ∃ ys' : List Label, ys'.Perm ys ∧ ys'.map (·.type) = xs.map (·.type) ∧ lam = (xs.map (·.name)).zip (ys'.map (·.name))
+  | [], [], lam, h => by simp [bijections] at h; exact ⟨[], .nil, rfl, h⟩
   | [], _ :: _, _, h => by simp [bijections] at h
   | x :: xs, ys, lam, h => by
-    simp only [bijections, List.mem_flatMap, List.mem_map, List.mem_eraseDups, List.mem_filter] at h
-    obtain ⟨y, ⟨hy, -⟩, lam', hlam', rfl⟩ := h
-    obtain ⟨h1, h2⟩ := mem_bijections hlam'
-    refine ⟨by simp [h1], ?_⟩
-    exact (h2.cons y.name).trans ((List.perm_cons_erase hy).map Label.name).symm
+    simp only [bijections, List.mem_flatMap, List.mem_map, List.mem_eraseDups, List.mem_filter, beq_iff_eq] at h
+    obtain ⟨y, ⟨hy, ht⟩, lam', hlam', rfl⟩ := h
+    obtain ⟨ys', hp, hty, rfl⟩ := bijections_zip hlam'
+    exact ⟨y :: ys', (hp.cons y).trans (List.perm_cons_erase hy).symm, by simp [ht, hty], rfl⟩
+
+/-- A bijection pairs the labels of `xs`, in order, with a permutation of
+those of `ys`. -/
+theorem mem_bijections {xs ys : List Label} {lam : List (Name × Name)} (h : lam ∈ bijections xs ys) :
+    lam.map (·.1) = xs.map (·.name) ∧ (lam.map (·.2)).Perm (ys.map (·.name)) := by
+  obtain ⟨ys', hp, hty, rfl⟩ := bijections_zip h
+  have hl : (xs.map (·.name)).length = (ys'.map (·.name)).length := by simpa using congrArg List.length hty.symm
+  rw [List.map_fst_zip (Nat.le_of_eq hl), List.map_snd_zip (Nat.le_of_eq hl.symm)]
+  exact ⟨rfl, hp.map _⟩
 
 theorem self_mem_bijections : ∀ xs : List Label, xs.map (fun l => (l.name, l.name)) ∈ bijections xs xs
   | [] => by simp [bijections]

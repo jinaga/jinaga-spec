@@ -17,7 +17,7 @@
 // `tracePre_prune`), or when the first leaf below it (`firstLeaf`, in that
 // same order) has the key of the first leaf below a name searched
 // (automorphism pruning). Neither changes the result (`canonicalLeaf_least`): proved for the
-// normal form (`Specification.autPrunes`); for `Form.canon` it waits on `CanonKeyComplete`.
+// normal form (`Specification.autPrunes`) and for `Form.canon` (`Form.autPrunes`).
 
 /** A key: a list of numbers, compared item by item, a key before every longer one it starts. */
 export type Key = number[];

@@ -10,25 +10,19 @@ import JinagaSpec.Proofs.Canonical
   and two equal keys have equal flags, equal node types in their canonical
   orders, and the same typed facts, edges and conditions' keys, each written
   under its canonical order (`levelKey_split`).
-* **One key, one form** (`canon_sound`, then `canonKey_sound`): two forms of
+* **One key, one form** (`canon_sound`; `canonKey_sound` in `Proofs/Correspond.lean`): two forms of
   one key are equivalent under the pairing of their canonical orders, and of
   the labels around them place by place. The pairing of each condition's nodes
   by canonical place is a bijection new to the labels around it
   (`aligned_mem_bijections`, `aligned_of_equiv`), so the induction goes down
-  through `Form.equiv`'s search for one. It holds for whichever leaf the search
+  through the search for one (`Form.equivSearch`). It holds for whichever leaf the search
   returns: it reads only that the canonical order is a leaf
   (`Form.canon_eq`, from `canonicalLeaf_found`), not that it is the least, and
   so needs no hypothesis on pruning.
 
-`CanonKeyComplete`, the other half, is not proved here. It needs the least
-leaf's key to be the same for two equivalent forms: that the search, with its
-orbit pruning, reaches a leaf of the least key (`canonicalLeaf_least` needs
-`AutPrunes`), and that a correspondence carries one form's leaves onto the
-other's with their keys. For a specification's own graph this is
-`Specification.autPrunes` and `Specification.fullKey_corr`; for a form it needs
-`formGraph` renamed under a correspondence (whose edges agree as a
-`sameUnder` relation, not as a permutation), `levelKey` and each condition's
-key unchanged under the renaming, and `Chosen.map` for the form's cells.
+`CanonKeyComplete`, the other half, is proved in `Proofs/CanonComplete.lean`,
+and both are assembled for specifications, with `Form.equiv` in place of the
+search `Form.equivSearch` this file works with, in `Proofs/Correspond.lean`.
 -/
 namespace JinagaSpec
 
