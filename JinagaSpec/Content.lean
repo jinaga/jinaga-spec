@@ -256,8 +256,19 @@ the first of the normal form, loses a feed another order has
 (`Specification.isFeedable`) keeps a feed equivalent to each of its own,
 which `check-feeds` checks and no theorem proves. A rule with no connected
 writing has no feeds. They are the same for the life of a policy: an
-implementation computes them once (`Prepared`, `ContentMutants.lean`). -/
-def Rule.feeds (R : Rule) : List Specification := firstOfNormalForms [] R.writingFeeds
+implementation computes them once (`Prepared`, `ContentMutants.lean`).
+Feeds that sort alike are dropped before any is normalized
+(`firstOfSorted`). -/
+def Rule.feeds (R : Rule) : List Specification := firstOfNormalForms [] (firstOfSorted [] R.writingFeeds)
+
+/-- **The cost check** (jinaga-spec#104, for #101 to call when it loads a
+policy): the searches for the normal forms `Rule.feeds` computes, the share
+specification's and each writing feed's but those that sort as one before
+them, take at most `fuel` steps in all (`Specification.normalizeWithin`).
+Symmetric unknowns cost one step each (`Specification.symmetric`); unknowns
+that tie with no symmetry the search finds multiply them. -/
+def Rule.normalizesWithin (fuel : Nat) (R : Rule) : Bool :=
+  ((R.share :: firstOfSorted [] R.writingFeeds).foldlM (fun f (s : Specification) => s.normalizeWithin f) fuel).isSome
 
 /-- The ways the rule `R` may cover the feed `f`: for each feed `f'` of the
 rule (`Rule.feeds`) and each correspondence of `f` to `f'`

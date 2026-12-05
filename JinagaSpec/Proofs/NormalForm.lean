@@ -201,6 +201,45 @@ theorem Specification.sorted_reorders {s t : Specification} (h : s.Reorders t) :
   simp only [Specification.sorted, hg, normalizeEach_reorders _ _ hl, sortMatches_perm (normalizeEach_perm hp),
     normalizeProjection_reorders _ _ hproj]
 
+mutual
+  theorem reorders_normalizeEach : ∀ ms, ReordersMatches ms (normalizeEach ms)
+    | [] => by simp [normalizeEach, ReordersMatches]
+    | .mk u cs :: ms => by
+      rw [normalizeEach, ReordersMatches]
+      exact ⟨rfl, ⟨_, reorders_normalizeConditions cs, (List.mergeSort_perm _ _).symm⟩, reorders_normalizeEach ms⟩
+
+  theorem reorders_normalizeConditions : ∀ cs, ReordersConditions cs (normalizeConditions cs)
+    | [] => by simp [normalizeConditions, ReordersConditions]
+    | .path _ :: cs => by
+      rw [normalizeConditions, ReordersConditions]
+      exact ⟨rfl, reorders_normalizeConditions cs⟩
+    | .existential _ ms :: cs => by
+      rw [normalizeConditions, ReordersConditions]
+      exact ⟨rfl, ⟨_, reorders_normalizeEach ms, (List.mergeSort_perm _ _).symm⟩, reorders_normalizeConditions cs⟩
+end
+
+mutual
+  theorem reorders_normalizeProjection : ∀ p, ReordersProjection p (normalizeProjection p)
+    | .fact _ => by simp [normalizeProjection, ReordersProjection]
+    | .composite cs => by
+      rw [normalizeProjection, ReordersProjection]
+      exact reorders_normalizeComponents cs
+
+  theorem reorders_normalizeComponents : ∀ cs, ReordersComponents cs (normalizeComponents cs)
+    | [] => by simp [normalizeComponents, ReordersComponents]
+    | .specification _ ms p :: cs => by
+      rw [normalizeComponents, ReordersComponents]
+      exact ⟨rfl, ⟨_, reorders_normalizeEach ms, (List.mergeSort_perm _ _).symm⟩, reorders_normalizeProjection p,
+        reorders_normalizeComponents cs⟩
+    | .fact .. :: cs | .field .. :: cs | .hash .. :: cs => by
+      simp only [normalizeComponents, ReordersComponents]
+      exact ⟨trivial, reorders_normalizeComponents cs⟩
+end
+
+/-- A specification sorted is a reordering of it. -/
+theorem Specification.reorders_sorted (s : Specification) : s.Reorders s.sorted :=
+  ⟨rfl, ⟨_, reorders_normalizeEach _, (List.mergeSort_perm _ _).symm⟩, reorders_normalizeProjection _⟩
+
 
 mutual
   theorem projectionKey_prefixFree : PrefixFree projectionKey
@@ -561,24 +600,67 @@ theorem length_filter_ne {r : List Name} {u : Name} {n : Nat} (hu : u ∈ r) (h 
   have := (List.length_filter_lt_length_iff_exists (p := (· != u))).2 ⟨u, hu, by simp⟩
   omega
 
-theorem mem_orderings {score : List Name → Name → List Nat} :
-    ∀ (n : Nat) {p r o : List Name}, r.length ≤ n → (o ∈ orderings score n p r ↔ Chosen score p r o)
-  | n, p, [], o, _ => by
-    rw [show orderings score n p [] = [p] by cases n <;> rfl, List.mem_singleton]
-    exact ⟨fun h => by subst h; exact .done _, fun h => by cases h with | done => rfl | next hu => cases hu⟩
-  | 0, _, _ :: _, _, h => by simp at h
+/-- The items that tie for the least `score` after `p`. -/
+theorem mem_tied {score : List Name → Name → List Nat} {p r : List Name} {u : Name} :
+    u ∈ ((r.map fun u => (u, score p u)).filter fun (_, k) => (r.map fun u => (u, score p u)).all fun (_, k') => k ≤ k').map
+      (·.1) ↔ u ∈ r ∧ ∀ v ∈ r, score p u ≤ score p v := by
+  simp only [List.mem_map, List.mem_filter, List.all_map, List.all_eq_true, Function.comp_def, decide_eq_true_eq]
+  constructor
+  · rintro ⟨_, ⟨⟨w, hw, rfl⟩, hmin⟩, rfl⟩
+    exact ⟨hw, hmin⟩
+  · rintro ⟨hu, hmin⟩
+    exact ⟨_, ⟨⟨u, hu, rfl⟩, hmin⟩, rfl⟩
+
+theorem pruneTied_foldl (same : Name → Name → Bool) : ∀ (tied acc : List Name),
+    (∀ x ∈ acc, x ∈ tied.foldl (fun kept u => if kept.any (same · u) then kept else kept ++ [u]) acc) ∧
+    (∀ x ∈ tied.foldl (fun kept u => if kept.any (same · u) then kept else kept ++ [u]) acc, x ∈ acc ∨ x ∈ tied) ∧
+    ∀ u ∈ tied, u ∈ tied.foldl (fun kept u => if kept.any (same · u) then kept else kept ++ [u]) acc ∨
+      ∃ v ∈ tied.foldl (fun kept u => if kept.any (same · u) then kept else kept ++ [u]) acc, same v u = true
+  | [], _ => ⟨fun _ h => h, fun _ h => .inl h, fun _ h => nomatch h⟩
+  | u :: us, acc => by
+    obtain ⟨h1, h2, h3⟩ := pruneTied_foldl same us (if acc.any (same · u) then acc else acc ++ [u])
+    have hacc : ∀ x ∈ acc, x ∈ (if acc.any (same · u) then acc else acc ++ [u]) := fun x hx => by
+      split
+      · exact hx
+      · exact List.mem_append_left _ hx
+    refine ⟨fun x hx => h1 x (hacc x hx), fun x hx => ?_, fun w hw => ?_⟩
+    · rcases h2 x hx with h | h
+      · split at h
+        · exact .inl h
+        · rcases List.mem_append.1 h with h | h
+          · exact .inl h
+          · exact .inr (List.mem_singleton.1 h ▸ .head _)
+      · exact .inr (.tail _ h)
+    · rcases List.mem_cons.1 hw with rfl | hw
+      · by_cases hc : acc.any (same · w) = true
+        · obtain ⟨v, hv, hs⟩ := List.any_eq_true.1 hc
+          exact .inr ⟨v, h1 v (hacc v hv), hs⟩
+        · exact .inl (h1 w (by simp [hc]))
+      · exact h3 w hw
+
+/-- What `pruneTied` keeps is tied. -/
+theorem pruneTied_sub {same : Name → Name → Bool} {tied : List Name} {u : Name} (h : u ∈ pruneTied same tied) :
+    u ∈ tied :=
+  ((pruneTied_foldl same tied []).2.1 u h).resolve_left (List.not_mem_nil)
+
+/-- What `pruneTied` drops, a kept one stands for. -/
+theorem pruneTied_cover {same : Name → Name → Bool} {tied : List Name} {u : Name} (h : u ∈ tied) :
+    u ∈ pruneTied same tied ∨ ∃ v ∈ pruneTied same tied, same v u = true :=
+  (pruneTied_foldl same tied []).2.2 u h
+
+/-- What the search finds is chosen. -/
+theorem orderings_chosen {score : List Name → Name → List Nat} {same : List Name → Name → Name → Bool} :
+    ∀ (n : Nat) {p r o : List Name}, o ∈ orderings score same n p r → Chosen score p r o
+  | n, p, [], o, h => by
+    rw [show orderings score same n p [] = [p] by cases n <;> rfl, List.mem_singleton] at h
+    subst h
+    exact .done _
+  | 0, _, _ :: _, _, h => by simp [orderings] at h
   | n + 1, p, a :: rest, o, h => by
-    rw [chosen_cons (List.cons_ne_nil a rest), orderings]
-    simp only [List.mem_flatMap, List.mem_filter, List.mem_map, List.all_map, List.all_eq_true, Function.comp_def,
-      decide_eq_true_eq, Prod.exists]
-    constructor
-    · rintro ⟨_, _, ⟨⟨u, hu, he⟩, hmin⟩, ho⟩
-      obtain ⟨hx, hk⟩ := Prod.mk.inj he
-      subst hx hk
-      exact ⟨u, hu, hmin, (mem_orderings n (length_filter_ne hu h)).1 ho⟩
-    · rintro ⟨u, hu, hmin, ho⟩
-      exact ⟨u, score p u, ⟨⟨u, hu, rfl⟩, hmin⟩,
-        (mem_orderings n (length_filter_ne hu h)).2 ho⟩
+    simp only [orderings, List.mem_flatMap] at h
+    obtain ⟨u, hu, ho⟩ := h
+    obtain ⟨hu, hmin⟩ := mem_tied.1 (pruneTied_sub hu)
+    exact .next hu hmin (orderings_chosen n ho)
 
 /-- The item `minByKey` finds is one of them, and its key is the least. -/
 theorem minByKey_spec {α : Type} (key : α → List Nat) :
@@ -689,59 +771,87 @@ theorem Chosen.unmap {p' r' o' : List Name} (h : Chosen score' p' r' o') :
 
 end Transfer
 
+/-! ## Pruning by symmetry
+
+The search drops an item that ties with a kept one when `same` says a
+symmetry takes the kept one to it: a renaming `σ` that keeps what is
+numbered, maps the domain `U` to itself undoing itself, and under which the
+scores and what is read of each numbering (`F`) are the same. Every
+numbering the full search finds then has one the pruned search finds that
+reads alike. -/
+
+section Prune
+
+variable {α : Type} {score : List Name → Name → List Nat} {same : List Name → Name → Name → Bool}
+  {F : List Name → α} {U : List Name}
+  (hsame : ∀ p v u, (∀ x ∈ p, x ∈ U) → v ∈ U → u ∈ U → same p v u = true →
+    ∃ σ : Name → Name, σ v = u ∧ (∀ x ∈ p, σ x = x) ∧ (∀ x ∈ U, σ x ∈ U ∧ σ (σ x) = x) ∧
+      (∀ q, (∀ x ∈ q, x ∈ U) → F (q.map σ) = F q) ∧
+      ∀ q w, (∀ x ∈ q, x ∈ U) → w ∈ U → score (q.map σ) (σ w) = score q w)
+include hsame
+
+/-- **Pruning loses nothing**: for each order chosen, the pruned search finds
+one that `F` reads alike. -/
+theorem orderings_complete : ∀ (n : Nat) {p r o : List Name}, r.length ≤ n → (∀ x ∈ p, x ∈ U) →
+    (∀ x ∈ r, x ∈ U) → (∀ x ∈ U, x ∈ r ↔ x ∉ p) → Chosen score p r o →
+      ∃ o' ∈ orderings score same n p r, F o' = F o
+  | n, p, [], o, _, _, _, _, h => by
+    cases h with
+    | done => exact ⟨p, by cases n <;> simp [orderings], rfl⟩
+    | next hu => cases hu
+  | 0, _, _ :: _, _, h, _, _, _, _ => by simp at h
+  | n + 1, p, a :: rest, o, hn, hp, hr, hpr, h => by
+    obtain ⟨u, hu, hmin, hc⟩ := (chosen_cons (List.cons_ne_nil a rest)).1 h
+    have hrest : ∀ w, ∀ x ∈ U, x ∈ (a :: rest).filter (· != w) ↔ x ∉ p ∧ x ≠ w := fun w x hx => by
+      simp only [List.mem_filter, bne_iff_ne, ne_eq, hpr x hx]
+    have hp' : ∀ w ∈ a :: rest, ∀ x ∈ p ++ [w], x ∈ U := fun w hw x hx =>
+      (List.mem_append.1 hx).elim (hp x) fun h => List.mem_singleton.1 h ▸ hr w hw
+    have hr' : ∀ w, ∀ x ∈ (a :: rest).filter (· != w), x ∈ U := fun w x hx => hr x (List.mem_filter.1 hx).1
+    have hpr' : ∀ w, ∀ x ∈ U, x ∈ (a :: rest).filter (· != w) ↔ x ∉ p ++ [w] := fun w x hx => by
+      rw [hrest w x hx]
+      simp
+    have hut := mem_tied.2 ⟨hu, hmin⟩
+    simp only [orderings, List.mem_flatMap]
+    rcases pruneTied_cover hut with hk | ⟨v, hk, hs⟩
+    · obtain ⟨o', ho', he⟩ := orderings_complete n (length_filter_ne hu hn) (hp' u hu) (hr' u) (hpr' u) hc
+      exact ⟨o', ⟨u, hk, ho'⟩, he⟩
+    · have hv := (mem_tied.1 (pruneTied_sub hk)).1
+      obtain ⟨σ, hσv, hσp, hσU, hF, hsc⟩ := hsame p v u hp (hr v hv) (hr u hu) hs
+      have hinj : ∀ x ∈ U, ∀ y ∈ U, σ x = σ y → x = y := fun x hx y hy e => by
+        rw [← (hσU x hx).2, ← (hσU y hy).2, e]
+      have hpσ : p.map σ = p := (List.map_congr_left hσp).trans (List.map_id p)
+      have himg : ∀ x, x ∈ (a :: rest).filter (· != u) ↔ ∃ y ∈ (a :: rest).filter (· != v), σ y = x := by
+        intro x
+        constructor
+        · intro hx
+          have hxU := hr' u x hx
+          obtain ⟨hxp, hxu⟩ := (hrest u x hxU).1 hx
+          refine ⟨σ x, (hrest v _ (hσU x hxU).1).2 ⟨fun h => hxp ?_, fun h => hxu ?_⟩, (hσU x hxU).2⟩
+          · rw [← (hσU x hxU).2, hσp _ h]; exact h
+          · rw [← (hσU x hxU).2, h, hσv]
+        · rintro ⟨y, hy, rfl⟩
+          have hyU := hr' v y hy
+          obtain ⟨hyp, hyv⟩ := (hrest v y hyU).1 hy
+          refine (hrest u _ (hσU y hyU).1).2 ⟨fun h => hyp ?_, fun h => hyv (hinj y hyU v (hr v hv) (h.trans hσv.symm))⟩
+          rw [← (hσU y hyU).2, hσp _ h]; exact h
+      obtain ⟨o₁, rfl, hc₁⟩ := hc.unmap hinj hsc (p := p ++ [v]) (by rw [List.map_append, hpσ]; simp [hσv])
+        (hp' v hv) (hr' v) himg
+      obtain ⟨o', ho', he⟩ := orderings_complete n (length_filter_ne hv hn) (hp' v hv) (hr' v) (hpr' v) hc₁
+      refine ⟨o', ⟨v, hk, ho'⟩, he.trans (hF o₁ fun x hx => ?_).symm⟩
+      exact (hc₁.subset x hx).elim (hp' v hv x) (hr' v x)
+
+end Prune
+
 /-! ## The least named specification -/
 
 theorem mem_unknowns {s : Specification} {x : Name} :
     x ∈ s.unknowns ↔ x ∈ s.labelsIn ∧ ∀ l ∈ s.given, l.name ≠ x := by
   simp [Specification.unknowns, List.mem_eraseDups]
 
-theorem mem_namings {s : Specification} {o : List Name} :
-    o ∈ s.namings ↔ Chosen (fun p u => specKey (s.named (p ++ [u]))) [] s.unknowns o :=
-  mem_orderings _ (Nat.le_refl _)
-
-/-- Two specifications whose unknowns correspond under `ρ`, and that are named
-alike under numberings that correspond under `ρ`, have one least named
-specification. -/
-theorem leastNamed_eq_of {s t : Specification} {ρ : Name → Name}
-    (hinj : ∀ a ∈ s.unknowns, ∀ b ∈ s.unknowns, ρ a = ρ b → a = b)
-    (hU : ∀ x, x ∈ t.unknowns ↔ ∃ y ∈ s.unknowns, ρ y = x)
-    (hn : ∀ o, (∀ x ∈ o, x ∈ s.unknowns) → t.named (o.map ρ) = s.named o) :
-    t.leastNamed = s.leastNamed := by
-  have hs : ∀ p u, (∀ x ∈ p, x ∈ s.unknowns) → u ∈ s.unknowns →
-      specKey (t.named (p.map ρ ++ [ρ u])) = specKey (s.named (p ++ [u])) := fun p u hp hu => by
-    rw [← List.map_singleton (f := ρ), ← List.map_append,
-      hn _ fun x hx => (List.mem_append.1 hx).elim (hp x) fun h => List.mem_singleton.1 h ▸ hu]
-  have hmem : ∀ z, z ∈ t.namings.map t.named ↔ z ∈ s.namings.map s.named := fun z => by
-    simp only [List.mem_map, mem_namings]
-    constructor
-    · rintro ⟨o', ho', rfl⟩
-      obtain ⟨o, rfl, ho⟩ := ho'.unmap hinj hs (p := []) rfl (by simp) (fun _ => id) hU
-      exact ⟨o, ho, (hn o fun x hx => (ho.subset x hx).resolve_left (by simp)).symm⟩
-    · rintro ⟨o, ho, rfl⟩
-      exact ⟨_, ho.map hinj hs (by simp) (fun _ => id) hU,
-        hn o fun x hx => (ho.subset x hx).resolve_left (by simp)⟩
-  have hne : ∀ u : Specification, u.namings.map u.named ≠ [] := fun u => by
-    obtain ⟨o, ho⟩ := Chosen.exists (score := fun p v => specKey (u.named (p ++ [v]))) _ [] u.unknowns (Nat.le_refl _)
-    exact List.ne_nil_of_mem (List.mem_map_of_mem (mem_namings.2 ho))
-  unfold Specification.leastNamed
-  split
-  · exact absurd ‹_› (hne t)
-  · split
-    · exact absurd ‹_› (hne s)
-    · exact minByKey_congr (fun _ _ => specKey_inj) fun z => by simp only [← ‹t.namings.map t.named = _›,
-        ← ‹s.namings.map s.named = _›, hmem]
-
 theorem canonicalName_congr {base : Name} {U U' : List Name} (h : ∀ x, x ∈ U ↔ x ∈ U') (o : List Name) :
     canonicalName base U o = canonicalName base U' o := by
   funext x
   simp only [canonicalName, List.contains_iff_mem, h]
-
-theorem Specification.leastNamed_reorders {s t : Specification} (h : s.Reorders t) : t.leastNamed = s.leastNamed := by
-  have hU : ∀ x, x ∈ t.unknowns ↔ x ∈ s.unknowns := fun x => by
-    simp only [mem_unknowns, h.1, Specification.labelsIn_reorders h x]
-  refine leastNamed_eq_of (ρ := id) (fun _ _ _ _ => id) (by simpa using hU) fun o _ => ?_
-  simp only [List.map_id_fun, id_eq, Specification.named, h.1, canonicalName_congr hU]
-  exact (Specification.sorted_reorders (Specification.relabel_reorders _ h)).symm
 
 theorem indexIn_map {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, ρ a = ρ b → a = b) {x : Name}
     (hx : x ∈ D) : ∀ {o : List Name}, (∀ y ∈ o, y ∈ D) → indexIn (ρ x) (o.map ρ) = indexIn x o
@@ -753,36 +863,152 @@ theorem indexIn_map {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, �
       · rw [beq_false_of_ne e, beq_false_of_ne fun h => e (hinj _ (ho y (.head _)) _ hx h)]
     simp only [List.map_cons, indexIn, hyx, indexIn_map hinj hx fun z hz => ho z (.tail _ hz)]
 
-theorem Specification.leastNamed_relabel {s : Specification} {ρ : Name → Name} (hρ : s.LegalRenaming ρ) :
-    (s.relabel ρ).leastNamed = s.leastNamed := by
+/-- Under a legal renaming, the unknowns are the renamed unknowns. -/
+theorem Specification.unknowns_relabel {s : Specification} {ρ : Name → Name} (hρ : s.LegalRenaming ρ) (x : Name) :
+    x ∈ (s.relabel ρ).unknowns ↔ ∃ y ∈ s.unknowns, ρ y = x := by
   obtain ⟨hfix, hinj⟩ := hρ
+  simp only [mem_unknowns, Specification.labelsIn_relabel, List.mem_map]
+  constructor
+  · rintro ⟨⟨y, hy, rfl⟩, hne⟩
+    exact ⟨y, ⟨hy, fun l hl e => hne l hl (by rw [← e, hfix l hl])⟩, rfl⟩
+  · rintro ⟨y, ⟨hy, hne⟩, rfl⟩
+    refine ⟨⟨y, hy, rfl⟩, fun l hl e => hne l hl ?_⟩
+    exact (hinj _ (List.mem_append_left _ hy) _ (List.mem_append_right _ (List.mem_map_of_mem hl))
+      (e.symm.trans (hfix l hl).symm)).symm
+
+/-- A renamed specification under the renamed numbering is the specification
+under the numbering. -/
+theorem Specification.named_relabel {s : Specification} {ρ : Name → Name} (hρ : s.LegalRenaming ρ) {o : List Name}
+    (ho : ∀ x ∈ o, x ∈ s.unknowns) : (s.relabel ρ).named (o.map ρ) = s.named o := by
   have hD : ∀ x ∈ s.labelsIn, x ∈ s.labelsIn ++ s.given.map (·.name) := fun x hx => List.mem_append_left _ hx
-  -- A label of `s` is named as a given by `ρ` only if it is that given.
-  have hgiven : ∀ x ∈ s.labelsIn, ∀ l ∈ s.given, ρ x = l.name → x = l.name := fun x hx l hl e =>
-    hinj _ (hD x hx) _ (List.mem_append_right _ (List.mem_map_of_mem hl)) (e.trans (hfix l hl).symm)
-  have hU : ∀ x, x ∈ (s.relabel ρ).unknowns ↔ ∃ y ∈ s.unknowns, ρ y = x := fun x => by
-    simp only [mem_unknowns, Specification.labelsIn_relabel, List.mem_map]
-    constructor
-    · rintro ⟨⟨y, hy, rfl⟩, hne⟩
-      exact ⟨y, ⟨hy, fun l hl e => hne l hl (by rw [← e, hfix l hl])⟩, rfl⟩
-    · rintro ⟨y, ⟨hy, hne⟩, rfl⟩
-      exact ⟨⟨y, hy, rfl⟩, fun l hl e => hne l hl (hgiven y hy l hl e.symm).symm⟩
   have hsub : ∀ x ∈ s.unknowns, x ∈ s.labelsIn := fun x hx => (mem_unknowns.1 hx).1
-  refine leastNamed_eq_of (fun a ha b hb => hinj a (hD a (hsub a ha)) b (hD b (hsub b hb))) hU fun o ho => ?_
   simp only [Specification.named]
   rw [show (s.relabel ρ).given = s.given from rfl, Specification.relabel_relabel fun x hx => ?_]
-  simp only [canonicalName, indexIn_map hinj (hD x hx) fun y hy => hD y (hsub y (ho y hy))]
+  simp only [canonicalName, indexIn_map hρ.2 (hD x hx) fun y hy => hD y (hsub y (ho y hy))]
   split
   · rfl
   · have hc : (s.relabel ρ).unknowns.contains (ρ x) = s.unknowns.contains x := by
-      rw [Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, hU]
-      exact ⟨fun ⟨y, hy, e⟩ => hinj y (hD y (hsub y hy)) x (hD x hx) e ▸ hy, fun h => ⟨x, h, rfl⟩⟩
+      rw [Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, Specification.unknowns_relabel hρ]
+      exact ⟨fun ⟨y, hy, e⟩ => hρ.2 y (hD y (hsub y hy)) x (hD x hx) e ▸ hy, fun h => ⟨x, h, rfl⟩⟩
     rw [hc]
     split
     · rfl
     · obtain ⟨l, hl, rfl⟩ : ∃ l ∈ s.given, l.name = x := Classical.byContradiction fun hn =>
         ‹¬_› (List.contains_iff_mem.2 (mem_unknowns.2 ⟨hx, fun l hl e => hn ⟨l, hl, e⟩⟩))
-      exact hfix l hl
+      exact hρ.1 l hl
+
+/-- Two specifications that sort alike sort alike renamed. -/
+theorem Specification.sorted_relabel_congr {a b : Specification} (h : a.sorted = b.sorted) (c : Name → Name) :
+    (a.relabel c).sorted = (b.relabel c).sorted := by
+  rw [Specification.sorted_reorders (Specification.relabel_reorders c a.reorders_sorted),
+    Specification.sorted_reorders (Specification.relabel_reorders c b.reorders_sorted), h]
+
+/-- What `isSymmetry` checks. -/
+theorem Specification.isSymmetry_spec {s : Specification} {p : List Name} {σ : Name → Name}
+    (h : s.isSymmetry p σ = true) :
+    (∀ x ∈ s.unknowns, σ x ∈ s.unknowns ∧ σ (σ x) = x) ∧ (∀ l ∈ s.given, σ l.name = l.name) ∧
+      (∀ x ∈ p, σ x = x) ∧ (s.relabel σ).sorted = s.sorted := by
+  simp only [Specification.isSymmetry, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem, beq_iff_eq] at h
+  exact ⟨h.1.1.1, h.1.1.2, h.1.2, specKey_inj h.2⟩
+
+/-- A symmetry is a legal renaming, under which each numbering of the unknowns
+names the specification as the numbering it renames does. -/
+theorem Specification.named_symmetry {s : Specification} {p : List Name} {σ : Name → Name}
+    (h : s.isSymmetry p σ = true) {q : List Name} (hq : ∀ x ∈ q, x ∈ s.unknowns) :
+    s.named (q.map σ) = s.named q := by
+  obtain ⟨hU, hfix, -, hsort⟩ := Specification.isSymmetry_spec h
+  -- Each label is an unknown or a given's name, which `σ` keeps and is no unknown.
+  have hcase : ∀ x ∈ s.labelsIn ++ s.given.map (·.name), x ∈ s.unknowns ∨ (σ x = x ∧ x ∉ s.unknowns) := by
+    intro x hx
+    by_cases hu : x ∈ s.unknowns
+    · exact .inl hu
+    · obtain ⟨l, hl, rfl⟩ : ∃ l ∈ s.given, l.name = x := by
+        rcases List.mem_append.1 hx with hx | hx
+        · exact Classical.byContradiction fun hn => hu (mem_unknowns.2 ⟨hx, fun l hl e => hn ⟨l, hl, e⟩⟩)
+        · simpa using hx
+      exact .inr ⟨hfix l hl, hu⟩
+  have hlegal : s.LegalRenaming σ := ⟨hfix, fun x hx y hy e => by
+    rcases hcase x hx with hx | ⟨hx, hxu⟩ <;> rcases hcase y hy with hy | ⟨hy, hyu⟩
+    · rw [← (hU x hx).2, ← (hU y hy).2, e]
+    · exact absurd (hy ▸ e ▸ (hU x hx).1) hyu
+    · exact absurd (hx ▸ e.symm ▸ (hU y hy).1) hxu
+    · rw [← hx, ← hy, e]⟩
+  have hsame : ∀ x, x ∈ (s.relabel σ).unknowns ↔ x ∈ s.unknowns := fun x => by
+    rw [Specification.unknowns_relabel hlegal]
+    exact ⟨fun ⟨y, hy, e⟩ => e ▸ (hU y hy).1, fun hx => ⟨σ x, (hU x hx).1, (hU x hx).2⟩⟩
+  rw [← Specification.named_relabel hlegal hq]
+  simp only [Specification.named, canonicalName_congr hsame, show (s.relabel σ).given = s.given from rfl]
+  exact (Specification.sorted_relabel_congr hsort _).symm
+
+/-- What `symmetric` says, a symmetry of `s` that keeps `p` does. -/
+theorem Specification.symmetric_sound {s : Specification} {p : List Name} {v u : Name}
+    (h : s.symmetric p v u = true) : ∃ σ : Name → Name, σ v = u ∧ s.isSymmetry p σ = true := by
+  simp only [Specification.symmetric, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at h
+  rcases h with h | ⟨_, -, h⟩ <;> exact ⟨_, h⟩
+
+/-- The pruned search for `s` finds, for every numbering chosen, one that
+names `s` alike. -/
+theorem Specification.mem_named_namings {s : Specification} {z : Specification} :
+    z ∈ s.namings.map s.named ↔ ∃ o, Chosen s.score [] s.unknowns o ∧ s.named o = z := by
+  simp only [List.mem_map]
+  constructor
+  · rintro ⟨o, ho, rfl⟩
+    exact ⟨o, orderings_chosen _ ho, rfl⟩
+  · rintro ⟨o, ho, rfl⟩
+    refine (orderings_complete (F := s.named) (fun p v u hp _ _ hs => ?_) _ (Nat.le_refl _) (by simp) (fun _ => id)
+      (by simp) ho).imp fun o' ⟨h, e⟩ => ⟨h, e⟩
+    obtain ⟨σ, hσv, hσ⟩ := Specification.symmetric_sound hs
+    obtain ⟨hU, -, hσp, -⟩ := Specification.isSymmetry_spec hσ
+    refine ⟨σ, hσv, hσp, hU, fun q hq => Specification.named_symmetry hσ hq, fun q w hq hw => ?_⟩
+    simp only [Specification.score, ← List.map_singleton (f := σ), ← List.map_append]
+    rw [Specification.named_symmetry hσ fun x hx => (List.mem_append.1 hx).elim (hq x) fun h =>
+      List.mem_singleton.1 h ▸ hw]
+
+/-- Two specifications whose unknowns correspond under `ρ`, and that are named
+alike under numberings that correspond under `ρ`, have one least named
+specification. -/
+theorem leastNamed_eq_of {s t : Specification} {ρ : Name → Name}
+    (hinj : ∀ a ∈ s.unknowns, ∀ b ∈ s.unknowns, ρ a = ρ b → a = b)
+    (hU : ∀ x, x ∈ t.unknowns ↔ ∃ y ∈ s.unknowns, ρ y = x)
+    (hn : ∀ o, (∀ x ∈ o, x ∈ s.unknowns) → t.named (o.map ρ) = s.named o) :
+    t.leastNamed = s.leastNamed := by
+  have hs : ∀ p u, (∀ x ∈ p, x ∈ s.unknowns) → u ∈ s.unknowns → t.score (p.map ρ) (ρ u) = s.score p u :=
+    fun p u hp hu => by
+      simp only [Specification.score]
+      rw [← List.map_singleton (f := ρ), ← List.map_append,
+        hn _ fun x hx => (List.mem_append.1 hx).elim (hp x) fun h => List.mem_singleton.1 h ▸ hu]
+  have hmem : ∀ z, z ∈ t.namings.map t.named ↔ z ∈ s.namings.map s.named := fun z => by
+    simp only [Specification.mem_named_namings]
+    constructor
+    · rintro ⟨o', ho', rfl⟩
+      obtain ⟨o, rfl, ho⟩ := ho'.unmap hinj hs (p := []) rfl (by simp) (fun _ => id) hU
+      exact ⟨o, ho, (hn o fun x hx => (ho.subset x hx).resolve_left (by simp)).symm⟩
+    · rintro ⟨o, ho, rfl⟩
+      exact ⟨_, ho.map hinj hs (by simp) (fun _ => id) hU,
+        hn o fun x hx => (ho.subset x hx).resolve_left (by simp)⟩
+  have hne : ∀ u : Specification, u.namings.map u.named ≠ [] := fun u => by
+    obtain ⟨o, ho⟩ := Chosen.exists (score := u.score) _ [] u.unknowns (Nat.le_refl _)
+    exact List.ne_nil_of_mem (Specification.mem_named_namings.2 ⟨o, ho, rfl⟩)
+  unfold Specification.leastNamed
+  split
+  · exact absurd ‹_› (hne t)
+  · split
+    · exact absurd ‹_› (hne s)
+    · exact minByKey_congr (fun _ _ => specKey_inj) fun z => by simp only [← ‹t.namings.map t.named = _›,
+        ← ‹s.namings.map s.named = _›, hmem]
+
+theorem Specification.leastNamed_reorders {s t : Specification} (h : s.Reorders t) : t.leastNamed = s.leastNamed := by
+  have hU : ∀ x, x ∈ t.unknowns ↔ x ∈ s.unknowns := fun x => by
+    simp only [mem_unknowns, h.1, Specification.labelsIn_reorders h x]
+  refine leastNamed_eq_of (ρ := id) (fun _ _ _ _ => id) (by simpa using hU) fun o _ => ?_
+  simp only [List.map_id_fun, id_eq, Specification.named, h.1, canonicalName_congr hU]
+  exact (Specification.sorted_reorders (Specification.relabel_reorders _ h)).symm
+
+theorem Specification.leastNamed_relabel {s : Specification} {ρ : Name → Name} (hρ : s.LegalRenaming ρ) :
+    (s.relabel ρ).leastNamed = s.leastNamed :=
+  leastNamed_eq_of (fun a ha b hb => hρ.2 a (List.mem_append_left _ (mem_unknowns.1 ha).1)
+    b (List.mem_append_left _ (mem_unknowns.1 hb).1)) (Specification.unknowns_relabel hρ)
+    fun _ ho => Specification.named_relabel hρ ho
 
 /-! ## The normal form -/
 
@@ -814,6 +1040,11 @@ any order. -/
 theorem Specification.normalize_rewrites {s t : Specification} (h : s.Rewrites t) : s.normalize = t.normalize := by
   obtain ⟨ρ, hρ, hr⟩ := h
   rw [← Specification.normalize_relabel hρ, Specification.normalize_reorders hr]
+
+/-- A specification that sorts as another has its normal form, so
+`firstOfSorted` drops no normal form. -/
+theorem Specification.normalize_sorted (s : Specification) : s.sorted.normalize = s.normalize :=
+  (Specification.normalize_reorders s.reorders_sorted).symm
 
 theorem Specification.normalize_given (s : Specification) : s.normalize.given = s.given := by
   unfold Specification.normalize Specification.leastNamed

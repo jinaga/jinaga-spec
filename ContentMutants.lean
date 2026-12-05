@@ -57,7 +57,7 @@ any of them. -/
 structure Corr where
   pre : Specification → Specification := id
   cmp : Prep → Prep → Corrs
-  ruleFeeds : Rule → List Specification → List Specification := fun _ ws => firstOfNormalForms [] (ws.flatMap (·.feeds))
+  ruleFeeds : Rule → List Specification → List Specification := fun _ ws => firstOfNormalForms [] (firstOfSorted [] (ws.flatMap (·.feeds)))
 
 def Corr.prep (c : Corr) (s : Specification) : Prep :=
   let s := c.pre s
