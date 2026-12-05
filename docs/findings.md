@@ -3691,7 +3691,8 @@ form in the fragment, and the definition for any other.
 lists, standard axioms only):
 - `flatSearch_found`: what the search finds is a correspondence of a feed of
   a connected writing;
-- `flatSearch_complete`: in the fragment, when a feed of a connected writing
+- `flatSearch_complete` (the feed that stops at a negative condition in
+  `flatSearch_stop`): in the fragment, when a feed of a connected writing
   corresponds under `γ`, the search does not say none. The proof has four
   steps:
   - the bijection of the correspondence is one the embedding reaches
@@ -3706,14 +3707,19 @@ lists, standard axioms only):
 - `flatCorresponds_iff`, `Rule.correspondencesOf_eq` and
   `Rule.mem_correspondencesOf`: the dispatch equals the definition over every
   writing feed (`Rule.writingCorrespondences`, over `Rule.writingFeeds`);
-- `Rule.searchCovers_sound`, `Rule.searchShares_sound` and
+- `Rule.searchCovers_iff` and `Rule.searchShares_iff`: the search covers
+  and shares exactly what the definition does over every writing feed;
   `searchCovers_tupled`: T1 for the search, through `tupled_of_corresponds`,
   which `covers_tupled` shares;
 - `Rule.correspondencesOf_normalize`, `Rule.searchCovers_normalize` and
   `Policy.searchDistributes_rewrite`: the search reads only the normal form.
 
 The completeness proof reads the canonical form's definition (`Form.equiv`,
-`bijections`, `levelForm`) through `levelForm_noEq` and `equiv_parts`. S2
+`bijections`, `levelForm`) in these places: `correspondences_of_correspondsUnder`,
+`levelForm_noEq`, `levelForm_outer`, `levelForm_flat_outer`, `equiv_parts`,
+`Form.equiv_congr`, `sameUnder_congr`, `equiv_of_cover`,
+`correspondsUnder_of_covers` and `FlatCovers`, and the search's own
+definitions `Specification.correspondsUnder` and `flatKeep`. S2
 (jinaga-spec#114), which replaces the canonical form, must keep those
 characterizations or redo these steps.
 
@@ -3728,10 +3734,11 @@ characterizations or redo these steps.
     there: 792 found, 1747 refused, 29 (1.1%) decided by the definition;
   - seed 2: 208 of 300 in the fragment, 2463 tried: 737 found, 1707
     refused, 19 (0.8%) decided by the definition.
-  Neither seed shows a disagreement with the definition, as
-  `Rule.correspondencesOf_eq` requires. Each run takes about 35 minutes,
-  enumerating the definition for every rule, so `scripts/verify.sh` does not
-  run it.
+  The run counts the search's verdicts only: that the dispatch agrees with
+  the definition is proved (`Rule.correspondencesOf_eq`), so it does not
+  enumerate the definition again. An earlier version did, and found no
+  disagreement in 35 minutes a seed. Each seed now takes about 4 seconds,
+  and `scripts/verify.sh` runs both.
 - That the definition gives the same correspondences over every writing feed
   as over `Rule.feeds`, one feed of each normal form. `Rule.covers` reads
   `Rule.feeds`, and the search is proved equal to the definition over every

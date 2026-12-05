@@ -27,14 +27,20 @@ proof runs through these files:
   the feeds of a writing of the fragment (`mem_feeds_of_writing`), and a feed
   that covers one that corresponds corresponds (`correspondsUnder_of_covers`);
 * `SearchComplete`: the search is complete in the fragment
-  (`flatSearch_complete`), so it decides what the definition does
+  (`flatSearch_complete`, with the feed that stops at a negative condition
+  in `flatSearch_stop`), so it decides what the definition does
   (`flatCorresponds_iff`) and the dispatch is the definition
-  (`Rule.correspondencesOf_eq`, `Rule.mem_correspondencesOf`); T1 for it
-  (`searchCovers_tupled`); and it reads only the normal form
+  (`Rule.correspondencesOf_eq`, `Rule.mem_correspondencesOf`), so coverage
+  and sharing by it are the definition's (`Rule.searchCovers_iff`,
+  `Rule.searchShares_iff`); T1 for it (`searchCovers_tupled`); and it reads only the normal form
   (`Policy.searchDistributes_rewrite`).
 
 The completeness proof reads the canonical form's definition (`Form.equiv`,
-`bijections`, `levelForm`) through `SearchForms` and `equiv_parts`: S2
+`bijections`, `levelForm`) in these places: `correspondences_of_correspondsUnder`,
+`levelForm_noEq`, `levelForm_outer`, `levelForm_flat_outer`, `equiv_parts`,
+`Form.equiv_congr`, `sameUnder_congr`, `equiv_of_cover`,
+`correspondsUnder_of_covers` and `FlatCovers`, and the search's own
+definitions `Specification.correspondsUnder` and `flatKeep`. S2
 (jinaga-spec#114), which replaces the canonical form, must keep those
 characterizations or redo these steps. How often the search needs the
 definition in the fragment (`flatSearch` says `unknown` when the writing it
@@ -189,29 +195,48 @@ theorem writeSpec_mem {p : Plan} {n W : Specification} (h : writeSpec p n = some
 
 /-! ## Checking a correspondence -/
 
-theorem isBijection_mem : ∀ {xs ys : List Label} {lam : List (Name × Name)},
-    isBijection xs ys lam = true → lam ∈ bijections xs ys
-  | [], ys, [], h => by
-    simp only [isBijection, List.isEmpty_iff] at h; subst h; simp [bijections]
-  | x :: xs, ys, (a, b) :: lam, h => by
-    simp only [isBijection, Bool.and_eq_true, beq_iff_eq, Option.any_eq_true] at h
-    obtain ⟨rfl, y, hy, hb⟩ := h
-    have hmem := List.find?_some hy
-    have hname := List.mem_of_find?_eq_some hy
-    simp only [beq_iff_eq] at hmem
-    simp only [bijections, List.mem_flatMap, List.mem_map]
-    exact ⟨y, hname, lam, isBijection_mem hb, by rw [hmem]⟩
-  | [], _, _ :: _, h | _ :: _, _, [], h => by simp [isBijection] at h
+/-- `isBijection` decides membership in `bijections` without listing them. -/
+theorem isBijection_iff {xs ys : List Label} {lam : List (Name × Name)} :
+    isBijection xs ys lam = true ↔ lam ∈ bijections xs ys :=
+  ⟨sound, complete⟩
+where
+  sound : ∀ {xs ys : List Label} {lam : List (Name × Name)}, isBijection xs ys lam = true → lam ∈ bijections xs ys
+    | [], ys, [], h => by
+      simp only [isBijection, List.isEmpty_iff] at h; subst h; simp [bijections]
+    | x :: xs, ys, (a, b) :: lam, h => by
+      simp only [isBijection, Bool.and_eq_true, beq_iff_eq, Option.any_eq_true] at h
+      obtain ⟨rfl, y, hy, hb⟩ := h
+      have hmem := List.find?_some hy
+      simp only [beq_iff_eq] at hmem
+      simp only [bijections, List.mem_flatMap, List.mem_map]
+      exact ⟨y, List.mem_of_find?_eq_some hy, lam, sound hb, by rw [hmem]⟩
+    | [], _, _ :: _, h | _ :: _, _, [], h => by simp [isBijection] at h
+  complete : ∀ {xs ys : List Label} {lam : List (Name × Name)}, lam ∈ bijections xs ys → isBijection xs ys lam = true
+    | [], [], lam, h => by simp [bijections] at h; subst h; rfl
+    | [], _ :: _, _, h => by simp [bijections] at h
+    | x :: xs, ys, lam, h => by
+      simp only [bijections, List.mem_flatMap, List.mem_map] at h
+      obtain ⟨y, hy, lam', hlam', rfl⟩ := h
+      simp only [isBijection, beq_self_eq_true, Bool.true_and, Option.any_eq_true]
+      refine ⟨y, ?_, complete hlam'⟩
+      obtain ⟨y', hy'⟩ := Option.isSome_iff_exists.1 (List.find?_isSome.2 ⟨y, hy, by simp⟩ :
+        ((ys.filter (·.type == x.type)).eraseDups.find? (·.name == y.name)).isSome)
+      have h1 := List.find?_some hy'
+      have h2 := (List.mem_filter.1 (List.mem_eraseDups.1 (List.mem_of_find?_eq_some hy'))).2
+      have hyt := (List.mem_filter.1 (List.mem_eraseDups.1 hy)).2
+      have : y' = y := by
+        obtain ⟨n, t⟩ := y; obtain ⟨n', t'⟩ := y'; simp_all
+      subst this; exact hy'
 
 /-- **A bijection of the top-level facts under which the forms are one makes
-`γ` a correspondence.** The search's only appeal to the canonical form's
-definition; S2 (jinaga-spec#114) must keep it. -/
+`γ` a correspondence.** One of the places the search's proof reads the
+canonical form's definition (see the module header). -/
 theorem correspondences_of_correspondsUnder {s t : Specification} {γ lam : List (Name × Name)}
     (h : s.correspondsUnder t γ lam = true) : γ ∈ s.correspondences t := by
   simp only [Specification.correspondsUnder, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨hs, ht⟩, hγ⟩, hlam⟩, hf⟩, he⟩ := h
   simp only [Specification.correspondences, hs, ht, Bool.and_self, ↓reduceIte, List.mem_filter, List.any_eq_true,
     Bool.and_eq_true]
-  exact ⟨isBijection_mem hγ, lam, isBijection_mem hlam, hf, he⟩
+  exact ⟨isBijection_iff.1 hγ, lam, isBijection_iff.1 hlam, hf, he⟩
 
 end JinagaSpec

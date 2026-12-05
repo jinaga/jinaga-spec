@@ -343,7 +343,9 @@ last checked; check the issue before acting on one.
   definition where the writing it plans is not one its check covers; any
   other rule is decided by the definition. Proved: the search is complete
   in the fragment (`flatSearch_complete`), and the dispatch equals the
-  definition over every writing feed (`Rule.correspondencesOf_eq`). Not
+  definition over every writing feed (`Rule.correspondencesOf_eq`), so
+  coverage and sharing by it are the definition's (`Rule.searchCovers_iff`,
+  `Rule.searchShares_iff`). Not
   proved: how often the search falls back (measured,
   `check-feeds membership-coverage`), and that the definition over every
   writing feed gives the correspondences `Rule.feeds` (one per normal form)

@@ -46,15 +46,6 @@ theorem flatAt_flatMatch {q : Match} (h : FlatAt q) : FlatMatch q := by
     · cases c <;> simp_all [Condition.isPath]
     · cases he; exact ⟨x, rfl, hx⟩
 
-theorem mem_negatives {q : Match} {ns : List Match} : ns ∈ q.negatives ↔ .existential false ns ∈ q.conditions := by
-  obtain ⟨u, cs⟩ := q
-  simp only [Match.negatives, List.mem_filterMap]
-  constructor
-  · rintro ⟨c, hc, he⟩
-    match c, he with
-    | .existential false _, rfl => exact hc
-  · intro h; exact ⟨_, h, rfl⟩
-
 theorem filterOf_flat {q : Match} (h : FlatAt q) {ns : List Match} (hns : ns ∈ q.negatives) :
     filterOf ns = .existential false ns := by
   obtain ⟨x, rfl, hx⟩ := (flatAt_flatMatch h).2 ns hns
@@ -98,7 +89,7 @@ theorem mem_cutConditions {q : Match} (h : FlatAt q) {a : List (List Match)} (ha
   · rintro (⟨hc, hp⟩ | ⟨ns, hns, rfl⟩)
     · exact ⟨hc, .inl hp⟩
     · rw [filterOf_flat h (ha ns hns)]
-      exact ⟨mem_negatives.1 (ha ns hns), .inr ⟨ns, hns, rfl⟩⟩
+      exact ⟨Match.mem_negatives.1 (ha ns hns), .inr ⟨ns, hns, rfl⟩⟩
   · rintro ⟨hc, hp | ⟨ns, hns, rfl⟩⟩
     · exact .inl ⟨hc, hp⟩
     · exact .inr ⟨ns, hns, filterOf_flat h (ha ns hns)⟩
@@ -110,7 +101,7 @@ theorem mem_walkedMatch {q : Match} (h : FlatAt q) {c : Condition} : c ∈ (walk
   | path => exact .inl rfl
   | existential e ns =>
     obtain ⟨rfl, -⟩ := isFlat_existential (h _ hc)
-    exact .inr ⟨ns, mem_negatives.2 hc, rfl⟩
+    exact .inr ⟨ns, Match.mem_negatives.2 hc, rfl⟩
 
 /-! ## The feeds of a writing of the fragment -/
 
@@ -304,8 +295,8 @@ theorem correspondsUnder_of_covers {f : Specification} {G : List Label} {Q Q' : 
     exact hcov.unknowns l
   have := equiv_of_cover hcov.flat hcov.flat' hcov.to hcov.back (G := (asFeed G Q).usedGiven) heq
   rw [hU] at this
-  rw [Specification.correspondsUnder, hc, hc', hfr, isBijection_of_mem (hU ▸ hγ),
-    isBijection_of_mem (bijections_perm hlam hperm)]
+  rw [Specification.correspondsUnder, hc, hc', hfr, isBijection_iff.2 (hU ▸ hγ),
+    isBijection_iff.2 (bijections_perm hlam hperm)]
   exact this
 
 end JinagaSpec

@@ -95,17 +95,27 @@ would not deliver the speed the decision asks for.
   exact, on-demand membership test that never materializes the union, and
   its worst-case cost is reported separately (NP-hard already with one
   negative condition, by a reduction from directed Hamiltonian path).
-  **Implemented 2026-12-05** (`Membership.lean`; `docs/findings.md`,
-  "Membership decided on demand"):
+  **Test implemented 2026-12-05, and proved equal to the union over every
+  writing feed; handlers still read `Rule.feeds`, and the union is still
+  built at load** (`Membership.lean`; `docs/findings.md`, "Membership decided
+  on demand"):
   - for a rule in a fragment (`Specification.isSearchFragment`), a search
     driven by the requested feed decides membership without listing the
     union; it is proved sound and complete there, and the dispatch (the
     search in the fragment, the definition elsewhere) is proved equal to the
-    definition over every writing feed (`Rule.correspondencesOf_eq`);
+    definition over every writing feed (`Rule.correspondencesOf_eq`), so
+    coverage and sharing by it are the definition's (`Rule.searchCovers_iff`,
+    `Rule.searchShares_iff`);
+  - the union it is proved equal to is `Rule.writingFeeds`, the feeds of
+    every connected writing, not `Rule.feeds`, which keeps one writing of
+    each normal form (`firstOfNormalForms`); the two differ in which
+    feeds they list, so the test does not yet replace `Rule.shares`;
   - how often the search falls back to the definition in the fragment is
-    measured, not bounded; the Hamiltonian reduction is checked, not proved;
+    measured (`check-feeds membership-coverage`), not bounded; the
+    Hamiltonian reduction is checked, not proved;
   - Lean's `Rule.covers` and the TypeScript port's `shares`, `covers`, fact
-    read and stream wake-ups keep `Rule.feeds`, so T7 is unchanged;
+    read and stream wake-ups keep `Rule.feeds`, so T7 is unchanged, and the
+    port still builds the union at load (`fuelLeft`);
   - the loader's `isConnectable` and cost check still enumerate, behind
     `tooManyWritings`.
 - **S5 (jinaga-spec#117). Vectors for the standard.** The normal-form vectors pin `fuelLeft`

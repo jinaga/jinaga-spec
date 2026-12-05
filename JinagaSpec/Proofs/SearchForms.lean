@@ -117,32 +117,4 @@ theorem bijections_perm : ∀ {xs ys ys' : List Label} {lam : List (Name × Name
     obtain ⟨y, ⟨hy, ht⟩, lam', hlam', rfl⟩ := h
     exact ⟨y, ⟨hp.subset hy, ht⟩, lam', bijections_perm hlam' (hp.erase y), rfl⟩
 
-theorem isBijection_of_mem : ∀ {xs ys : List Label} {lam : List (Name × Name)},
-    lam ∈ bijections xs ys → isBijection xs ys lam = true
-  | [], [], lam, h => by simp [bijections] at h; subst h; rfl
-  | [], _ :: _, _, h => by simp [bijections] at h
-  | x :: xs, ys, lam, h => by
-    simp only [bijections, List.mem_flatMap, List.mem_map] at h
-    obtain ⟨y, hy, lam', hlam', rfl⟩ := h
-    have hyt := (List.mem_filter.1 (List.mem_eraseDups.1 hy)).2
-    simp only [isBijection, beq_self_eq_true, Bool.true_and, Option.any_eq_true]
-    refine ⟨y, ?_, isBijection_of_mem hlam'⟩
-    have hex : ((ys.filter (·.type == x.type)).eraseDups.find? (·.name == y.name)).isSome :=
-      List.find?_isSome.2 ⟨y, hy, by simp⟩
-    obtain ⟨y', hy'⟩ := Option.isSome_iff_exists.1 hex
-    have h1 := List.find?_some hy'
-    have h2 := (List.mem_filter.1 (List.mem_eraseDups.1 (List.mem_of_find?_eq_some hy'))).2
-    have : y' = y := by
-      obtain ⟨n, t⟩ := y; obtain ⟨n', t'⟩ := y'; simp_all
-    subst this; exact hy'
-
-theorem mem_injections : ∀ {xs ys ys' : List Label} {lam : List (Name × Name)}, lam ∈ bijections xs ys' →
-    ys'.Sublist ys → lam ∈ injections xs ys
-  | [], _, [], lam, h, _ => by simp [bijections] at h; simp [injections, h]
-  | [], _, _ :: _, _, h, _ => by simp [bijections] at h
-  | x :: xs, ys, ys', lam, h, hs => by
-    simp only [bijections, injections, List.mem_flatMap, List.mem_map, List.mem_eraseDups, List.mem_filter] at h ⊢
-    obtain ⟨y, ⟨hy, ht⟩, lam', hlam', rfl⟩ := h
-    exact ⟨y, ⟨hs.subset hy, ht⟩, lam', mem_injections hlam' (hs.erase y), rfl⟩
-
 end JinagaSpec

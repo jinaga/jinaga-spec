@@ -165,6 +165,31 @@ def suffixConnects : Specification :=
     unknown "r1" "L" [path [role "d" "D"] "d", path [role "g2" "G2"] "g2"],
     unknown "r2" "R" [path [role "g2" "G2"] "g2", notExists [unknown "x" "X" [path [role "r2" "R"] "r2"]]]] (fact "d")
 
+/-- `(g: G) { d: D [ d->g: G = g, E { q: P [ q->d: D = d ] }, !E { x: X [
+x->d: D = d ] } ] } => d`: a positive condition on one match beside a
+negative one. -/
+def positiveOneMatch : Specification :=
+  spec [("g", "G")] [unknown "d" "D" [path [role "g" "G"] "g",
+    exists' [unknown "q" "P" [path [role "d" "D"] "d"]],
+    notExists [unknown "x" "X" [path [role "d" "D"] "d"]]]] (fact "d")
+
+/-- `(g: G) { d: D [ d->g: G = g, !E { x: X [ x->d: D = d ] } ] e: D [ e = d,
+!E { y: Y [ y->e: D = e ] } ] } => e`: an equality, between two matches
+with negative conditions. -/
+def equalityBetween : Specification :=
+  spec [("g", "G")] [
+    unknown "d" "D" [path [role "g" "G"] "g", notExists [unknown "x" "X" [path [role "d" "D"] "d"]]],
+    unknown "e" "D" [path [] "d", notExists [unknown "y" "Y" [path [role "e" "D"] "e"]]]] (fact "e")
+
+/-- `(g: G) { d: D [ d->g: G = g, !E { x: X [ x->d: D = d ] } ] } => { d, c =
+{ c: C [ c->d: D = d, !E { y: Y [ y->c: C = c ] } ] } => c }`: a child
+specification with a negative condition of its own. -/
+def childWithNegative : Specification :=
+  spec [("g", "G")] [
+    unknown "d" "D" [path [role "g" "G"] "g", notExists [unknown "x" "X" [path [role "d" "D"] "d"]]]]
+    (.composite [.fact "d" "d", .specification "c"
+      [unknown "c" "C" [path [role "d" "D"] "d", notExists [unknown "y" "Y" [path [role "c" "C"] "c"]]]] (fact "c")])
+
 /-- The feed of `s` as written whose unknowns are `names`, in order. -/
 def feedNamed (s : Specification) (names : List Name) : Specification :=
   (s.feeds.find? fun f => f.matchList.map (·.unknown.name) == names).getD s
@@ -229,6 +254,7 @@ def membershipCases : List MembershipCase := [
   { name := "membership-reused-label"
     description := "The rule shares a group's documents neither deleted nor hidden, its two negative conditions each declaring a label named `x` (`rule-reuses-a-label`). The requested feed stops at the hidden documents. A plan names matches and levels by their labels, and a writing's feeds rename the second `x`, so the rule is outside the search's fragment (`Specification.isSearchFragment` asks every declared label to be distinct): the definition decides, over every writing."
     rule := { share := undeletedUnhidden "x", user := none }
+    catches := ["repeated labels in the fragment"]
     feed := ((undeletedUnhidden "y").feeds.find? fun f => f.matchList.any (·.unknown.name == "y")).getD (undeletedUnhidden "y") },
   { name := "membership-arrives-other-writing"
     description := "The rule shares a group's documents' comments not hidden beside their tags not removed, written tags first (`commentsAndTags true`). The requested feed stops at the hidden comments and holds no tag: only the comments-first writing has it (the stream case of the same name)."
@@ -242,7 +268,22 @@ def membershipCases : List MembershipCase := [
   { name := "membership-suffix-connects"
     description := "The rule `suffixConnects`. The requested feed stops at the negative condition on `d`: `d`, then `n`. A writing that puts `r2` before `r1` has it too, but its feed that stops at `x` is a product of `d` and `r2`; the writing as written, `r1` before `r2`, connects every feed. The rule is in the search's fragment, but the writing the search plans is not one its check covers (`flatCheck`): the search says `unknown`, and the definition decides."
     rule := { share := suffixConnects, user := none }
-    feed := feedNamed suffixConnects ["d", "n"] }
+    feed := feedNamed suffixConnects ["d", "n"] },
+  { name := "membership-positive-one-match"
+    description := "The rule `positiveOneMatch`: a document with a positive condition on one match and a negative one. The requested feed is the positive condition's: `d`, then `q`. The definition finds it in the writing as written. The positive condition puts the rule outside the search's fragment, and the search, which reads only negative conditions, finds no writing with it: a fragment that admitted positive conditions would refuse the feed."
+    rule := { share := positiveOneMatch, user := none }
+    feed := feedNamed positiveOneMatch ["d", "q"]
+    catches := ["positive conditions in the fragment"] },
+  { name := "membership-equality"
+    description := "The rule `equalityBetween`: `e = d`, each with a negative condition. The requested feed stops at the negative condition on `e`: `d`, `e`, then `y`. The definition finds it in the writing as written. The equality puts the rule outside the search's fragment, whose edges are path conditions with roles, and the search finds no writing with it: a fragment that admitted equalities would refuse the feed."
+    rule := { share := equalityBetween, user := none }
+    feed := feedNamed equalityBetween ["d", "e", "y"]
+    catches := ["equalities in the fragment"] },
+  { name := "membership-child-specification"
+    description := "The rule `childWithNegative`: a child specification with a negative condition of its own. The requested feed is the child's: `d`, then `c`. The definition finds it in the writing as written. The child specification puts the rule outside the search's fragment, which plans only the specification's own matches, and the search finds no writing with it: a fragment that admitted child specifications would refuse the feed."
+    rule := { share := childWithNegative, user := none }
+    feed := feedNamed childWithNegative ["d", "c"]
+    catches := ["child specifications in the fragment"] }
 ]
 
 end JinagaSpec

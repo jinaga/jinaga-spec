@@ -28,31 +28,34 @@ canonical form, and a correspondence `γ` of its givens to `n`'s:
    are taken in an order that keeps each next to one already mapped
    (`nodeOrder`), so that an edge narrows the next one's candidates. The form
    merges `f`'s equalities, so they need no other treatment.
-2. *Plan a writing* (`flatPlan`): if the embedding touches the match of a
-   negative condition, the feed stops at it, so cut `n`'s matches at the
-   condition's owner, with the touched matches before it, and the owner's
-   conditions at the condition, with before it each other negative condition
-   of the owner whose form some filter of the feed's form is equivalent to
-   (`flatVerdict`). Otherwise write every level in its first order.
-3. *Check* (`flatVerdict`): the plan's writing (`writeSpec`) is well formed,
+2. *Plan a writing* (`flatCut`, `flatKeep`, `flatPlan`): if the embedding
+   touches the match of a negative condition, the feed stops at it, so cut
+   `n`'s matches at the condition's owner, with the touched matches before
+   it, and the owner's conditions at the condition, with before it each other
+   negative condition of the owner whose form some filter of the feed's form
+   is equivalent to. Otherwise write every level in its first order.
+3. *Check* (`flatCheck`): the plan's writing (`writeSpec`) is well formed,
    connects every feed, and has feeds that can be put in canonical form, and
    one of them corresponds to `f` under `γ` and the bijection the embedding
    gives (`Specification.correspondsUnder`): `found`. If the writing is not
    one the check covers, the verdict is `unknown`, and the definition decides.
 
-**What is proved** (`Proofs/Membership.lean`): in the fragment the search
-decides exactly what the definition does (`flatCorresponds_iff`): every plan
-writes one of `Specification.writings` (`writeSpec_mem`), so what it finds is
-a feed of a connected writing; and when some feed of a connected writing
-corresponds, the embedding the correspondence gives is one the search tries,
-and the writing it plans has a feed with the same nodes, the same edges, and
-the filters of that feed together with others the requested feed's form
-accounts for. So `Rule.correspondencesOf`, which dispatches between the
-search and the definition, is the definition (`Rule.correspondencesOf_eq`),
-and so are the rule's assignments, coverage and sharing by it. That the
-search meets no writing it does not cover, so that the definition is never
-enumerated for a rule in the fragment, is checked (`check-feeds claims`),
-not proved. Written in the same portable subset as `Split.lean`.
+**What is proved** (`Proofs/Membership.lean`), relative to
+`Rule.writingFeeds`, the feeds of every connected writing, not to
+`Rule.feeds`, which keeps one writing of each normal form: in the fragment
+the search decides exactly what the definition does (`flatCorresponds_iff`).
+Every plan writes one of `Specification.writings` (`writeSpec_mem`), so what
+it finds is a feed of a connected writing; and when some feed of a connected
+writing corresponds, the embedding the correspondence gives is one the search
+tries, and the writing it plans has a feed with the same nodes, the same
+edges, and the filters of that feed together with others the requested
+feed's form accounts for. So `Rule.correspondencesOf`, which dispatches
+between the search and the definition, is the definition over every writing
+feed (`Rule.correspondencesOf_eq`), and coverage and sharing by it are exactly
+the definition's (`Rule.searchCovers_iff`, `Rule.searchShares_iff`). How
+often the search answers `unknown`, so that the definition is enumerated for
+a rule in the fragment, is measured (`check-feeds membership-coverage`), not
+proved. Written in the same portable subset as `Split.lean`.
 -/
 namespace JinagaSpec
 

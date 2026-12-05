@@ -7,11 +7,13 @@ import JinagaSpec.FeedCases
 
 `lake exe check-feeds mutants` checks that each mutant below is caught by a
 named vector, the membership mutants included, and `lake exe check-feeds
-claims [seed]` checks only the rule feeds and the membership search, whose
-claims no theorem proves; `scripts/verify.sh` runs those two, and
-`scripts/audit.sh` the whole check (jinaga-spec#106). `lake exe check-feeds
-membership-timing [search-only] [dump DIR]` times the membership search
-(jinaga-spec#116).
+claims [seed]` checks only the rule feeds and the Hamiltonian reduction,
+whose claims no theorem proves (the membership search's agreement with the
+definition is proved, `Rule.correspondencesOf_eq`); `scripts/verify.sh` runs
+those two, and `scripts/audit.sh` the whole check (jinaga-spec#106). `lake
+exe check-feeds membership-coverage [seed]` measures how often the membership
+search needs the definition, and `lake exe check-feeds membership-timing
+[search-only] [dump DIR]` times it (jinaga-spec#116).
 
 `lake exe check-feeds [seed] [reuse]` checks, on random well-formed
 specifications and graphs, the requirements of chapter 12. Feeds are built
@@ -484,16 +486,57 @@ def membershipMutants : List (String × MembershipMutant) := [
 def enumerableMembershipCases : List MembershipCase :=
   membershipCases.filter fun c => c.graph.all (·.size ≤ 3)
 
+/-- A fragment the search is trusted on wider than `Specification.isSearchFragment`. -/
+structure FragmentMutant where
+  /-- Positive existential conditions are flat too. -/
+  positive : Bool := false
+  /-- Equalities (path conditions with no roles) are flat too. -/
+  equalities : Bool := false
+  /-- Child specifications are allowed. -/
+  children : Bool := false
+  /-- A label may be declared twice. -/
+  repeats : Bool := false
+
+/-- `Condition.isFlat`, with `mu`'s change. -/
+def isFlatWith (mu : FragmentMutant) (owner : Name) : Condition → Bool
+  | .path pc => mu.equalities || pc.hasRoles
+  | .existential b [.mk _ cs] => (!b || mu.positive) && cs.all fun
+    | .path pc => (mu.equalities || pc.hasRoles) && pc.labelRight == owner
+    | .existential .. => false
+  | .existential .. => false
+
+/-- `Specification.isSearchFragment`, with `mu`'s change. -/
+def isSearchFragmentWith (mu : FragmentMutant) (n : Specification) : Bool :=
+  n.matchList.all (fun m => m.conditions.all (isFlatWith mu m.unknown.name)) &&
+    (mu.children || n.projection.children.isEmpty) && (mu.repeats || (declaredMatches n.matchList).Nodup) &&
+    !(declaredMatches n.matchList).any (n.given.map (·.name)).contains
+
+/-- `Rule.correspondencesOf`, dispatching by `mu`'s fragment. -/
+def correspondencesWith (mu : FragmentMutant) (R : Rule) (f : Specification) : List (List (Name × Name)) :=
+  let n := R.share.normalize
+  if isSearchFragmentWith mu n then (injections f.usedGiven n.given).filter (n.flatCorresponds f)
+  else R.correspondencesOf f
+
+def fragmentMutants : List (String × FragmentMutant) := [
+  ("positive conditions in the fragment", { positive := true }),
+  ("equalities in the fragment", { equalities := true }),
+  ("child specifications in the fragment", { children := true }),
+  ("repeated labels in the fragment", { repeats := true })]
+
 /-- `lake exe check-feeds mutants`, for membership: on each enumerable case
-the search agrees with the definition, and each mutant is caught by a case
-that names it. -/
+the search agrees with the definition, and each mutant of the definition and
+of the fragment is caught by a case that names it. -/
 def membershipMutantsOnCases : IO UInt32 := do
   for c in enumerableMembershipCases do
     unless sharesWith {} c.rule c.feed == c.rule.searchShares c.feed do
       throw <| IO.userError s!"membership case {c.name}: the search differs from the definition"
-  reportMutants "membership" <| membershipMutants.map fun (label, mu) =>
+  let definition ← reportMutants "membership" <| membershipMutants.map fun (label, mu) =>
     (label, (enumerableMembershipCases.filter fun c =>
       c.catches.contains label && sharesWith mu c.rule c.feed != c.rule.searchShares c.feed).map (·.name))
+  let fragment ← reportMutants "membership fragment" <| fragmentMutants.map fun (label, mu) =>
+    (label, (enumerableMembershipCases.filter fun c =>
+      c.catches.contains label && correspondencesWith mu c.rule c.feed != c.rule.correspondencesOf c.feed).map (·.name))
+  return max definition fragment
 
 /-- What a connectivity check gets wrong on `s`: it accepts a feed that is a
 product, one its path conditions do not join (`pathsJoin`); it accepts a feed
@@ -626,43 +669,35 @@ def genMembershipRule : Gen Specification := do
 search decides on `count` random rules (`genMembershipRule`), each asked for
 its own writing feeds and those of the rule before: the number of rules, those
 in the fragment, requested feeds, correspondences tried in the fragment and
-the verdicts the search gave them (found, the definition consulted, none),
-correspondences the definition gives, and disagreements of
-`Rule.correspondencesOf` with the definition, with the first. That there are
-none is proved (`Rule.correspondencesOf_eq`); the counts measure how often
-the search needs the definition, which no theorem bounds. -/
-def membershipRandom (seed count : Nat) : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat × Option String := Id.run do
+the verdicts the search gave them (found, the definition consulted, none).
+That the dispatch agrees with the definition is proved
+(`Rule.correspondencesOf_eq`), so it is not checked again; the counts measure
+how often the search needs the definition, which no theorem bounds. -/
+def membershipRandom (seed count : Nat) : Nat × Nat × Nat × Nat × Nat × Nat × Nat := Id.run do
   let mut gen : StdGen × Nat := (mkStdGen (seed + 7919), 0)
   let mut rules := 0; let mut inFragment := 0; let mut feeds := 0; let mut tried := 0
-  let mut found := 0; let mut unknown := 0; let mut refused := 0; let mut shared := 0; let mut wrong := 0
-  let mut first : Option String := none
+  let mut found := 0; let mut unknown := 0; let mut refused := 0
   let mut previous : List Specification := []
   for _ in [0:count] do
     let (s, g) := genMembershipRule.run gen
     gen := g
     unless isWellFormedDeep s do continue
-    let R : Rule := { share := s, user := none }
     let n := s.normalize
     rules := rules + 1
-    let fragment := n.isSearchFragment
-    if fragment then inFragment := inFragment + 1
     let own := writingFeedsOf n
-    for f in own.take 6 ++ previous.take 6 do
-      feeds := feeds + 1
-      let reference := R.writingCorrespondences f
-      shared := shared + reference.length
-      if fragment && f.canonical then
-        for γ in injections f.usedGiven n.given do
-          tried := tried + 1
-          match flatSearch n f γ with
-          | some .found => found := found + 1
-          | some .unknown => unknown := unknown + 1
-          | none => refused := refused + 1
-      unless R.correspondencesOf f == reference do
-        wrong := wrong + 1
-        if first.isNone then first := some s!"{describeSpecification s}\nfeed:\n{describeSpecification f}"
+    if n.isSearchFragment then
+      inFragment := inFragment + 1
+      for f in own.take 6 ++ previous.take 6 do
+        feeds := feeds + 1
+        if f.canonical then
+          for γ in injections f.usedGiven n.given do
+            tried := tried + 1
+            match flatSearch n f γ with
+            | some .found => found := found + 1
+            | some .unknown => unknown := unknown + 1
+            | none => refused := refused + 1
     previous := own
-  return (rules, inFragment, feeds, tried, found, unknown, refused, shared, wrong, first)
+  return (rules, inFragment, feeds, tried, found, unknown, refused)
 
 /-- The Hamiltonian reduction (`MembershipCases.lean`) on random graphs: on
 three vertices, the rule shares the path's feed by the definition
@@ -682,8 +717,10 @@ def hamiltonianClaims (seed : Nat) : Nat × Nat × Nat := Id.run do
     let byDefinition := if n ≤ 3 then (writingFeedsOf R.share.normalize).any fun f' => !(f.correspondences f').isEmpty else G.hasHamPath
     count := count + 1
     if G.hasHamPath then positive := positive + 1
+    -- On four to seven vertices the search runs on the share specification
+    -- itself, which `flatCorresponds_iff` covers only in the fragment.
     let bySearch := if n ≤ 3 then R.searchShares f else (injections f.usedGiven R.share.given).any (R.share.flatCorresponds f)
-    if byDefinition != G.hasHamPath || bySearch != G.hasHamPath then wrong := wrong + 1
+    if byDefinition != G.hasHamPath || bySearch != G.hasHamPath || !R.share.isSearchFragment then wrong := wrong + 1
   return (count, positive, wrong)
 
 /-- Milliseconds to compute `x`, and `x`. -/
@@ -730,10 +767,9 @@ def main (args : List String) : IO UInt32 := do
   if args.head? == some "membership-timing" then return ← membershipTiming (!args.contains "search-only") (((args.dropWhile (· != "dump")).drop 1).head?.map System.FilePath.mk)
   if args.head? == some "membership-coverage" then
     let seed := ((args.drop 1).head?.bind String.toNat?).getD 1
-    let (rules, inFragment, asked, tried, found, unknown, refusedM, sharedBy, wrongM, firstM) := membershipRandom seed 300
-    IO.println s!"membership rules: {rules} random rules, {inFragment} in the fragment; {asked} requested feeds, {sharedBy} correspondences by the definition; in the fragment {tried} correspondences tried: {found} found, {unknown} decided by the definition, {refusedM} refused; {wrongM} disagreements"
-    if let some r := firstM then IO.println s!"\nFIRST DISAGREEMENT\n{r}"
-    return if wrongM == 0 then 0 else 1
+    let (rules, inFragment, asked, tried, found, unknown, refusedM) := membershipRandom seed 300
+    IO.println s!"membership coverage: {rules} random rules, {inFragment} in the fragment; {asked} requested feeds of those; {tried} correspondences tried: {found} found, {unknown} decided by the definition, {refusedM} refused"
+    return if found > 0 && found + unknown + refusedM == tried then 0 else 1
   if args.head? == some "mutants" then
     for (name, a, b) in writtenTwice do
       unless a.normalize.beq b.normalize do throw <| IO.userError s!"{name} has two normal forms"

@@ -323,10 +323,12 @@ without listing the writings (`flatCorresponds`): it embeds the feed's form
 into the rule's matches (`embedNodes`), plans one writing (`flatCut`,
 `flatKeep`, `flatPlan`) and checks its feeds (`flatCheck`). Where the planned
 writing is not one the check covers, and for any rule outside the fragment,
-the definition decides (`writingCorrespondences`). Lean proves the result
+the definition decides (`Rule.writingCorrespondences`). Lean proves the result
 the definition's (`Rule.correspondencesOf_eq`). Each `vectors/membership/`
 vector's `correspondences` must equal `correspondencesOf`'s, and its normal
-form the port's.
+form the port's. Four fragment mutants, each trusting the search on rules
+outside the fragment (positive conditions, equalities, child
+specifications, repeated labels), must each fail a vector that names it.
 
 `content-store.ts`'s `assignments` and `shares`, and so `covers`, the fact
 read and the stream's wake-ups, read `ruleFeeds` (`Rule.feeds`, one feed of

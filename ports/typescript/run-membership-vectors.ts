@@ -11,6 +11,10 @@
 // feed of a connected writing of the rule is one with the requested feed; and
 // the port's normal form must be `normalForm`.
 //
+// The dispatch also runs with each fragment mutant below, which trusts the
+// search on rules outside `isSearchFragment`, and each mutant must fail some
+// vector: the vectors' `catches` in Lean (MembershipCases.lean), here.
+//
 // An instance `check-feeds membership-timing dump DIR` writes carries
 // `expected` instead: whether the rule shares the feed. Its rule's normal form
 // is asked for within `normalizeFuel` (`normalizeWithin`), as a loader would,
@@ -22,7 +26,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { usedGiven } from "./canonical.ts";
 import { normalizeFuel } from "./content-store.ts";
-import { correspondencesOf, flatCorresponds, injections, normalFormOf } from "./membership.ts";
+import { correspondencesOf, declaredMatches, flatCorresponds, hasChildren, hasRoles, injections, normalFormOf } from "./membership.ts";
+import type { Condition, Specification } from "./well-formed.ts";
 import { normalizeWithin } from "./writings.ts";
 
 /** The value as JSON would carry it. */
@@ -33,7 +38,38 @@ const vectorsDir = process.argv[2] ? resolve(process.argv[2]) : resolve(here, ".
 const vectors = readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort()
     .map(file => JSON.parse(readFileSync(join(vectorsDir, file), "utf8")));
 
+/** A fragment wider than `isSearchFragment`. */
+interface FragmentMutant { positive?: boolean; equalities?: boolean; children?: boolean; repeats?: boolean }
+
+/** `isSearchFragment`, with `mu`'s change. */
+const isSearchFragmentWith = (mu: FragmentMutant) => (n: Specification): boolean => {
+    const roles = (c: Condition) => c.type === "path" && (mu.equalities || hasRoles(c));
+    const isFlat = (owner: string, c: Condition) => c.type === "path" ? roles(c) :
+        (!c.exists || !!mu.positive) && c.matches.length === 1 &&
+            c.matches[0].conditions.every(d => roles(d) && d.type === "path" && d.labelRight === owner);
+    const declared = declaredMatches(n.matches);
+    return n.matches.every(m => m.conditions.every(c => isFlat(m.unknown.name, c))) &&
+        (!!mu.children || !hasChildren(n.projection)) && (!!mu.repeats || new Set(declared).size === declared.length) &&
+        !declared.some(x => n.given.some(g => g.label.name === x));
+};
+
+const fragmentMutants: [string, FragmentMutant][] = [
+    ["positive conditions in the fragment", { positive: true }],
+    ["equalities in the fragment", { equalities: true }],
+    ["child specifications in the fragment", { children: true }],
+    ["repeated labels in the fragment", { repeats: true }],
+];
+
+/** `correspondencesOf`, dispatching by `mu`'s fragment. */
+const correspondencesWith = (mu: FragmentMutant, rule: any, f: Specification) => {
+    const n = normalFormOf(rule);
+    return isSearchFragmentWith(mu)(n)
+        ? injections(usedGiven(f), n.given.map(g => g.label)).filter(gamma => flatCorresponds(n, f, gamma))
+        : correspondencesOf(rule, f);
+};
+
 const problems: string[] = [];
+const caught = new Map<string, string[]>(fragmentMutants.map(([label]) => [label, []]));
 for (const v of vectors) {
     const t0 = performance.now();
     if (v.expected !== undefined) {
@@ -54,7 +90,21 @@ for (const v of vectors) {
     if (!isDeepStrictEqual(found, v.correspondences))
         problems.push(`${v.name}: found ${JSON.stringify(found)}, expected ${JSON.stringify(v.correspondences)}`);
     console.log(`  ${v.name}: normal form ${(t1 - t0).toFixed(0)} ms, search ${(t2 - t1).toFixed(0)} ms`);
+    // A Hamiltonian instance is in the fragment, so no mutant changes its dispatch.
+    if (v.expectedBy !== "definition") continue;
+    if (!isDeepStrictEqual(correspondencesWith({}, rule, v.feed), v.correspondences))
+        problems.push(`${v.name}: the fragment mutant family with nothing changed differs`);
+    for (const [label, mu] of fragmentMutants)
+        if (!isDeepStrictEqual(correspondencesWith(mu, rule, v.feed), v.correspondences)) caught.get(label)!.push(v.name);
 }
 for (const p of problems) console.log(`FAIL ${p}`);
 console.log(`${vectors.length - new Set(problems.map(p => p.split(":")[0])).size} of ${vectors.length} membership vectors pass`);
-process.exit(problems.length === 0 ? 0 : 1);
+let missed = 0;
+if (process.argv[2] === undefined) {
+    for (const [label, by] of caught) {
+        if (by.length === 0) { missed++; console.log(`FAIL no membership vector catches the fragment mutant "${label}"`); }
+        else console.log(`  fragment mutant "${label}": caught by ${by.join(", ")}`);
+    }
+    console.log(`${fragmentMutants.length - missed} of ${fragmentMutants.length} membership fragment mutants caught`);
+}
+process.exit(problems.length === 0 && missed === 0 ? 0 : 1);

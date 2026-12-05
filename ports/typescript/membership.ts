@@ -7,7 +7,7 @@
 // fragment (`isSearchFragment`: flat matches, negative conditions on one match
 // of path conditions to their owner, no child specification, every label
 // declared once and none a given's), the search below decides without listing
-// them; any other rule is decided by the definition (`writingCorrespondences`).
+// them; any other rule is decided by the definition (`Rule.writingCorrespondences`).
 //
 // 1. Embed the requested feed's form, node by node, into the rule's matches
 //    of the same types, so that every edge is one of the rule's
@@ -20,22 +20,22 @@
 //    definition decides.
 //
 // Lean proves `correspondencesOf` equal to the definition's correspondences
-// (`Rule.correspondencesOf_eq`). How often the search falls back to the
+// over every writing feed (`Rule.correspondencesOf_eq`), not over `Rule.feeds`;
+// the content store's `shares` and `covers` still read `ruleFeeds`. How often the search falls back to the
 // definition in the fragment is measured (`check-feeds membership-coverage`),
 // not bounded. The rule's normal form is computed once per rule object
 // (`normalFormOf`).
 
 import { bijections, canonical, equiv, form, fresh, levelForm, usedGiven } from "./canonical.ts";
 import type { Pairs } from "./canonical.ts";
-import { specificationFeeds, bindGivens } from "./content-proof.ts";
-import type { Env } from "./content-proof.ts";
+import { specificationFeeds } from "./content-proof.ts";
 import { negatives } from "./feed-builder.ts";
 import { descendants, isWellFormed } from "./well-formed.ts";
 import type { Component, Condition, Label, Match, PathCondition, Projection, Role, Specification } from "./well-formed.ts";
 import { cuts, firstOrder, isPlainCondition, needs, normalize } from "./writings.ts";
-import { assignment, correspondences } from "./canonical.ts";
+import { correspondences } from "./canonical.ts";
 import { isFeedable, writingFeedsOf } from "./content-store.ts";
-import type { Proof, Rule } from "./content-store.ts";
+import type { Rule } from "./content-store.ts";
 
 type Edge = [string, PathCondition];
 
@@ -199,7 +199,7 @@ const fits = (ruleEdges: Edge[], feedEdges: Edge[], phi: Pairs, x: string, u: st
 /* ---------------- The fragment the search decides exactly ---------------- */
 
 /** A path condition with roles: not an equality (`PathCondition.hasRoles`). */
-const hasRoles = (pc: PathCondition): boolean => !(pc.rolesLeft.length === 0 && pc.rolesRight.length === 0);
+export const hasRoles = (pc: PathCondition): boolean => !(pc.rolesLeft.length === 0 && pc.rolesRight.length === 0);
 
 /**
  * A condition of the match `owner` in the fragment: a path condition with
@@ -212,11 +212,11 @@ const isFlat = (owner: string, c: Condition): boolean =>
         c.matches[0].conditions.every(d => d.type === "path" && hasRoles(d) && d.labelRight === owner);
 
 /** Every label the matches declare, at any depth (`declaredMatches`). */
-const declaredMatches = (ms: Match[]): string[] =>
+export const declaredMatches = (ms: Match[]): string[] =>
     ms.flatMap(m => [m.unknown.name, ...m.conditions.flatMap(c => c.type === "existential" ? declaredMatches(c.matches) : [])]);
 
 /** The specification has child specifications (`Projection.children`). */
-const hasChildren = (q: Projection): boolean => q.type === "composite" && q.components.some(c => c.type === "specification");
+export const hasChildren = (q: Projection): boolean => q.type === "composite" && q.components.some(c => c.type === "specification");
 
 /**
  * The fragment the search decides (`Specification.isSearchFragment`): matches
@@ -344,13 +344,6 @@ export const normalFormOf = (rule: Rule): Specification => {
     return n;
 };
 
-/** The correspondences the definition gives, over every writing (`Rule.writingCorrespondences`). */
-export const writingCorrespondences = (rule: Rule, f: Specification): Pairs[] => {
-    const n = normalFormOf(rule);
-    return injections(usedGiven(f), n.given.map(g => g.label))
-        .filter(gamma => writingFeedsOf(n).some(f2 => correspondences(f, f2).some(g => same(g, gamma))));
-};
-
 /**
  * The correspondences of the feed's givens to the rule's under which some
  * writing has it (`Rule.correspondencesOf`): by the search for a normal form
@@ -364,10 +357,3 @@ export const correspondencesOf = (rule: Rule, f: Specification): Pairs[] => {
         ? flatCorresponds(n, f, gamma)
         : writingFeedsOf(n).some(f2 => correspondences(f, f2).some(g => same(g, gamma))));
 };
-
-/** `Rule.assignments`, by the search (`Rule.searchAssignments`). */
-export const searchAssignments = (rule: Rule, feed: Proof): Env[] =>
-    correspondencesOf(rule, feed.specification).map(gamma => assignment(gamma, bindGivens(feed.specification, feed.givens)));
-
-/** `Rule.shares`, by the search (`Rule.searchShares`). */
-export const searchShares = (rule: Rule, f: Specification): boolean => correspondencesOf(rule, f).length > 0;
