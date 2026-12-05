@@ -3542,10 +3542,13 @@ Three lower bounds. They are measured and argued; none is proved in Lean:
    distinct normal forms: `1 + e·2^(e−1)` feeds from a rule of size `O(e)`.
    One writing has `e + 1`.
 2. **One writing is already exponential.** The choice between filtering
-   and restoring gives `∏(1 + rᵢ)` feeds: `n` restorable deletes of distinct
-   types give `2^(n+1) − 1` feeds of one writing as written
-   (`Specification.feeds`), all of distinct normal forms. T7 makes any
-   `Rule.feeds` keep them, and a proof's own `p.feeds`, which
+   and restoring gives `∏(1 + rᵢ)` complete feeds, where `rᵢ` is the number
+   of negative conditions of the i-th delete, plus the excluding feeds:
+   `2^(n+1) − 1` feeds of one writing as written (`Specification.feeds`)
+   for `n` restorable deletes of distinct types, all of distinct normal
+   forms. "T7 for rule feeds" (the #104 requirement that a rule connected
+   as written keeps a feed equivalent to each of its own) is checked by
+   `check-feeds`, not proved. It makes any `Rule.feeds` keep them, and a proof's own `p.feeds`, which
    `Policy.distributes` builds on every request, has as many. The best
    achievable cost is therefore proportional to the number of feeds, not
    polynomial in the rule.
@@ -3562,9 +3565,15 @@ Three lower bounds. They are measured and argued; none is proved in Lean:
      path in triangle, two disjoint edges in a triangle, an edge and an
      isolated vertex in a triangle, and an out-star in a path.
 
-   So `Rule.shares`, `Rule.covers`, `Policy.distributes`, the fact read
-   and the feed endpoint are not polynomial even with polynomial canonical
-   labelling, unless P = NP.
+   A proof whose specification is that feed with `x` positive has exactly
+   one feed, so `Policy.distributes` decides the same question. So
+   `Rule.shares`, `Rule.covers`, `Policy.distributes`, the fact read and the
+   feed endpoint are not polynomial in the rule and the feed together, even
+   with polynomial canonical labelling, unless P = NP. No representation
+   computed in polynomial time from the rule decides membership in
+   polynomial time. A table built at load (exponential) and then looked up
+   per request is not ruled out. That is R2 below. A brute-force comparison
+   on 736 small graphs found no disagreement with the reduction.
 
 **Courses considered.** Each changes T7 or `Policy.distributes`, so the
 maintainer decides. #116 and #113 are paused until then; `writingBound`
@@ -3573,8 +3582,12 @@ and `tooManyWritings` stay.
 * **R1.** A rule's feeds are those of one canonical connected writing, and
   a proof's feeds are built from its own canonical writing, not its written
   order.
-  - Cost: one writing's feeds. There is no union and no
-    subgraph-isomorphism test, and T7 for rule feeds holds by construction.
+  - Cost: one writing's feeds, which bound 2 shows can still be
+    exponential. There is no union and no subgraph-isomorphism test, and
+    T7 for rule feeds holds by construction.
+  - Not yet argued: that a canonical connected writing can be found
+    without enumerating writings. `Rule.connectedWritings` filters the
+    enumeration today.
   - It replaces #104's union. #104 rejected one canonical order only
     because proofs kept written order.
   - It needs a ruling against #55 ("refuse, not reorder"): it reorders,

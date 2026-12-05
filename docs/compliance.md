@@ -86,7 +86,7 @@ would not deliver the speed the decision asks for.
   level by which matches can cut, and build each distinct feed once. This is
   open design work. Until it is done, the spec has an unbounded enumeration
   where it had a limit. **Measured 2026-12-05: no polynomial
-  characterization exists.** One writing already has `2^(n+1) − 1` feeds
+  characterization exists** (measured and argued; not proved in Lean). One writing already has `2^(n+1) − 1` feeds
   for `n` restorable deletes. The union over writings has `1 + e·2^(e−1)`
   for `e` negative conditions. Deciding membership in the union is NP-hard,
   by a reduction from subgraph isomorphism (`docs/findings.md`, "A rule's
