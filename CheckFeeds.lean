@@ -622,13 +622,15 @@ def genMembershipRule : Gen Specification := do
     scope := scope ++ [u]
   return { given := givens [("p1", "A"), ("p2", ← pick types)], matchList := ms, projection := .fact s!"u{ms.length}" }
 
-/-- The membership search against the definition on `count` random rules
-(`genMembershipRule`), each asked for its own writing feeds and those of the
-rule before: the number of rules, those in the fragment, requested feeds,
-correspondences tried in the fragment and the verdicts the search gave them
-(found, the definition consulted, none), correspondences the definition
-gives, and disagreements of `Rule.correspondencesOf` with the definition,
-with the first. -/
+/-- `lake exe check-feeds membership-coverage SEED`: how much the membership
+search decides on `count` random rules (`genMembershipRule`), each asked for
+its own writing feeds and those of the rule before: the number of rules, those
+in the fragment, requested feeds, correspondences tried in the fragment and
+the verdicts the search gave them (found, the definition consulted, none),
+correspondences the definition gives, and disagreements of
+`Rule.correspondencesOf` with the definition, with the first. That there are
+none is proved (`Rule.correspondencesOf_eq`); the counts measure how often
+the search needs the definition, which no theorem bounds. -/
 def membershipRandom (seed count : Nat) : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat × Option String := Id.run do
   let mut gen : StdGen × Nat := (mkStdGen (seed + 7919), 0)
   let mut rules := 0; let mut inFragment := 0; let mut feeds := 0; let mut tried := 0
@@ -726,6 +728,12 @@ def membershipTiming (normalize : Bool) (dump : Option System.FilePath) : IO UIn
 
 def main (args : List String) : IO UInt32 := do
   if args.head? == some "membership-timing" then return ← membershipTiming (!args.contains "search-only") (((args.dropWhile (· != "dump")).drop 1).head?.map System.FilePath.mk)
+  if args.head? == some "membership-coverage" then
+    let seed := ((args.drop 1).head?.bind String.toNat?).getD 1
+    let (rules, inFragment, asked, tried, found, unknown, refusedM, sharedBy, wrongM, firstM) := membershipRandom seed 300
+    IO.println s!"membership rules: {rules} random rules, {inFragment} in the fragment; {asked} requested feeds, {sharedBy} correspondences by the definition; in the fragment {tried} correspondences tried: {found} found, {unknown} decided by the definition, {refusedM} refused; {wrongM} disagreements"
+    if let some r := firstM then IO.println s!"\nFIRST DISAGREEMENT\n{r}"
+    return if wrongM == 0 then 0 else 1
   if args.head? == some "mutants" then
     for (name, a, b) in writtenTwice do
       unless a.normalize.beq b.normalize do throw <| IO.userError s!"{name} has two normal forms"
@@ -753,9 +761,6 @@ def main (args : List String) : IO UInt32 := do
   let mut oneOrderLoses := 0
   let mut boundTight := 0
   let mut boundOver := 0
-  let mut searched := 0
-  let mut searchShared := 0
-  let mut previous : List Specification := []
   let mut everyCount := 0
   let mut prunedCount := 0
   let mut normalCaught : List Nat := normalFormMutants.map fun _ => 0
@@ -880,18 +885,6 @@ def main (args : List String) : IO UInt32 := do
       unless (firstOfNormalForms [] (firstOfSorted [] (every.flatMap (·.feeds)))).all fun f => fs.any f.equivalent do
         t := { t with shape := t.shape + 1 }
         if t.first.isNone then t := { t with first := some s!"a writing in another order has a feed no rule feed is one with\n{describeSpecification original}" }
-      -- The membership search (jinaga-spec#116) finds the correspondences
-      -- the definition does, on the rule's feeds, those of the rule written
-      -- again, and those of the specification before.
-      let wfs := ws.flatMap (·.feeds)
-      for f in fs ++ s'.feeds ++ previous do
-        searched := searched + 1
-        let reference := (injections f.usedGiven n.given).filter fun γ => wfs.any fun f' => (f.correspondences f').contains γ
-        if !reference.isEmpty then searchShared := searchShared + 1
-        unless R.correspondencesOf f == reference do
-          t := { t with shape := t.shape + 1 }
-          if t.first.isNone then t := { t with first := some s!"the membership search finds {(R.correspondencesOf f).length} correspondences, the definition {reference.length}\n{describeSpecification original}\nfeed:\n{describeSpecification f}" }
-      previous := original.feeds
       for f in fs do
         unless isJoined f && feedShape f.matchList do
           t := { t with shape := t.shape + 1 }
@@ -924,12 +917,8 @@ def main (args : List String) : IO UInt32 := do
   if claims then
     IO.println s!"rule feeds: {written} specifications as rules, {prunedCount} connected writings of {everyCount} in every order, {ruleFeedCount} rule feeds; {t.shape} with a feed lost or misshapen, {t.page} pages wrong"
     let (graphs, positive, hamWrong) := hamiltonianClaims seed
-    IO.println s!"membership search: {searched} requested feeds, {searchShared} of them shared; Hamiltonian reduction: {hamWrong} of {graphs} random graphs ({positive} with a Hamiltonian path) disagree"
+    IO.println s!"Hamiltonian reduction: {hamWrong} of {graphs} random graphs ({positive} with a Hamiltonian path) disagree"
     if hamWrong > 0 && t.first.isNone then t := { t with first := some "the Hamiltonian reduction disagrees on a random graph" }
-    let (rules, inFragment, asked, tried, found, unknown, refusedM, sharedBy, wrongM, firstM) := membershipRandom seed 300
-    IO.println s!"membership rules: {rules} random rules, {inFragment} in the fragment; {asked} requested feeds, {sharedBy} correspondences by the definition; in the fragment {tried} correspondences tried: {found} found, {unknown} decided by the definition, {refusedM} refused; {wrongM} disagreements"
-    if let some r := firstM then
-      if t.first.isNone then t := { t with first := some s!"the membership search differs from the definition\n{r}" }
     IO.println s!"writing bound: exceeded on {boundOver} of {written} specifications as rules, reached on {boundTight}"
     if let some r := t.first then IO.println s!"\nFIRST FAILURE\n{r}"
     return if t.first.isNone && boundOver == 0 && written > 0 then 0 else 1

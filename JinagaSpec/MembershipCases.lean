@@ -227,7 +227,7 @@ def membershipCases : List MembershipCase := [
     rule := { share := ownedAndEdited "a" "b" false, user := none }
     feed := (ownedAndEdited "x" "y" true).feeds.headD (ownedAndEdited "x" "y" true) },
   { name := "membership-reused-label"
-    description := "The rule shares a group's documents neither deleted nor hidden, its two negative conditions each declaring a label named `x` (`rule-reuses-a-label`). The requested feed stops at the hidden documents. A plan names matches and levels by their labels, and a writing's feeds rename the second `x`, so the search does not cover the rule (`Specification.namesApart`): the definition decides, over every writing."
+    description := "The rule shares a group's documents neither deleted nor hidden, its two negative conditions each declaring a label named `x` (`rule-reuses-a-label`). The requested feed stops at the hidden documents. A plan names matches and levels by their labels, and a writing's feeds rename the second `x`, so the rule is outside the search's fragment (`Specification.isSearchFragment` asks every declared label to be distinct): the definition decides, over every writing."
     rule := { share := undeletedUnhidden "x", user := none }
     feed := ((undeletedUnhidden "y").feeds.find? fun f => f.matchList.any (·.unknown.name == "y")).getD (undeletedUnhidden "y") },
   { name := "membership-arrives-other-writing"
@@ -236,11 +236,11 @@ def membershipCases : List MembershipCase := [
     feed := hiddenComments
     catches := ["written order only"] },
   { name := "membership-positive-siblings"
-    description := "The rule `positiveSiblings`: a positive condition whose two matches each hold negative conditions. The requested feed stops at the first negative condition of `p1`, unfiltered, and holds `p2`, which the positive condition's level joins whole. The writing as written has it."
+    description := "The rule `positiveSiblings`: a positive condition whose two matches each hold negative conditions. The requested feed stops at the first negative condition of `p1`, unfiltered, and holds `p2`, which the positive condition's level joins whole. The writing as written has it. The positive condition puts the rule outside the search's fragment: the definition decides."
     rule := { share := positiveSiblings, user := none }
     feed := feedNamed positiveSiblings ["m", "p1", "p2", "a1"] },
   { name := "membership-suffix-connects"
-    description := "The rule `suffixConnects`. The requested feed stops at the negative condition on `d`: `d`, then `n`. A writing that puts `r2` before `r1` has it too, but its feed that stops at `x` is a product of `d` and `r2`; the writing as written, `r1` before `r2`, connects every feed."
+    description := "The rule `suffixConnects`. The requested feed stops at the negative condition on `d`: `d`, then `n`. A writing that puts `r2` before `r1` has it too, but its feed that stops at `x` is a product of `d` and `r2`; the writing as written, `r1` before `r2`, connects every feed. The rule is in the search's fragment, but the writing the search plans is not one its check covers (`flatCheck`): the search says `unknown`, and the definition decides."
     rule := { share := suffixConnects, user := none }
     feed := feedNamed suffixConnects ["d", "n"] }
 ]

@@ -336,16 +336,23 @@ last checked; check the issue before acting on one.
   negative condition, by a reduction from directed Hamiltonian path.
   Branch `claude/busy-knuth-o90u1a-s4-membership` implements the test
   (`Membership.lean`, `ports/typescript/membership.ts`; `docs/findings.md`,
-  "Membership decided on demand"). It is proved sound
-  (`Rule.correspondencesOf_sound`, `searchCovers_tupled`). Completeness is
-  checked, not proved (`check-feeds claims`, the vectors). The Hamiltonian
-  reduction is checked on random graphs and named vectors, not formalized.
-  Lean's `Rule.covers`, `shares` and `distributes` keep the definition,
-  because T7 needs completeness; the port's handlers use the search. For
-  the maintainer to decide: whether Lean's definitions switch too. A rule
-  with an equality or a reused label falls back to enumeration.
-  `writingBound` and `tooManyWritings` stay: the loader's `isConnectable`
-  and cost check still enumerate (S1).
+  "Membership decided on demand"). For a rule whose normal form is in a
+  fragment (`Specification.isSearchFragment`: flat conditions, negative
+  conditions on one match, no child specification, distinct labels) a
+  search decides without listing the writings, falling back to the
+  definition where the writing it plans is not one its check covers; any
+  other rule is decided by the definition. Proved: the search is complete
+  in the fragment (`flatSearch_complete`), and the dispatch equals the
+  definition over every writing feed (`Rule.correspondencesOf_eq`). Not
+  proved: how often the search falls back (measured,
+  `check-feeds membership-coverage`), and that the definition over every
+  writing feed gives the correspondences `Rule.feeds` (one per normal form)
+  does. The Hamiltonian reduction is checked on random graphs and named
+  vectors, not formalized. Lean's `Rule.covers`, `shares` and `distributes`
+  and the port's handlers keep `Rule.feeds`, so T7 is unchanged. For the
+  maintainer to decide: whether `Rule.covers` reads every writing feed, so
+  the search can serve it. `writingBound` and `tooManyWritings` stay: the
+  loader's `isConnectable` and cost check still enumerate (S1).
 
 - jinaga-server's `/load` does not keep the session's duty
   (jinaga-spec#101, 2026-12-04): `DistributedFactCache` drops a recorded

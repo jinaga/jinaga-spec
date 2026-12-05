@@ -113,5 +113,5 @@
   "given": [{"label": {"type": "G1", "name": "g1"}, "conditions": []}]},
  "expectedBy": "definition",
  "description":
- "The rule `suffixConnects`. The requested feed stops at the negative condition on `d`: `d`, then `n`. A writing that puts `r2` before `r1` has it too, but its feed that stops at `x` is a product of `d` and `r2`; the writing as written, `r1` before `r2`, connects every feed.",
+ "The rule `suffixConnects`. The requested feed stops at the negative condition on `d`: `d`, then `n`. A writing that puts `r2` before `r1` has it too, but its feed that stops at `x` is a product of `d` and `r2`; the writing as written, `r1` before `r2`, connects every feed. The rule is in the search's fragment, but the writing the search plans is not one its check covers (`flatCheck`): the search says `unknown`, and the definition decides.",
  "correspondences": [[["g1", "g1"]]]}

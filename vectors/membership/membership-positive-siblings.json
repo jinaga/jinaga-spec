@@ -137,5 +137,5 @@
   "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
  "expectedBy": "definition",
  "description":
- "The rule `positiveSiblings`: a positive condition whose two matches each hold negative conditions. The requested feed stops at the first negative condition of `p1`, unfiltered, and holds `p2`, which the positive condition's level joins whole. The writing as written has it.",
+ "The rule `positiveSiblings`: a positive condition whose two matches each hold negative conditions. The requested feed stops at the first negative condition of `p1`, unfiltered, and holds `p2`, which the positive condition's level joins whole. The writing as written has it. The positive condition puts the rule outside the search's fragment: the definition decides.",
  "correspondences": [[["g", "g"]]]}

@@ -97,12 +97,15 @@ would not deliver the speed the decision asks for.
   negative condition, by a reduction from directed Hamiltonian path).
   **Implemented 2026-12-05** (`Membership.lean`; `docs/findings.md`,
   "Membership decided on demand"):
-  - a search driven by the requested feed decides membership without
-    listing the union, and is proved sound;
-  - completeness and the Hamiltonian reduction are checked, not proved;
-  - the TypeScript port's `shares`, `covers`, fact read and stream wake-ups
-    use it;
-  - Lean's `Rule.covers` keeps the definition, so T7 is unchanged;
+  - for a rule in a fragment (`Specification.isSearchFragment`), a search
+    driven by the requested feed decides membership without listing the
+    union; it is proved sound and complete there, and the dispatch (the
+    search in the fragment, the definition elsewhere) is proved equal to the
+    definition over every writing feed (`Rule.correspondencesOf_eq`);
+  - how often the search falls back to the definition in the fragment is
+    measured, not bounded; the Hamiltonian reduction is checked, not proved;
+  - Lean's `Rule.covers` and the TypeScript port's `shares`, `covers`, fact
+    read and stream wake-ups keep `Rule.feeds`, so T7 is unchanged;
   - the loader's `isConnectable` and cost check still enumerate, behind
     `tooManyWritings`.
 - **S5 (jinaga-spec#117). Vectors for the standard.** The normal-form vectors pin `fuelLeft`

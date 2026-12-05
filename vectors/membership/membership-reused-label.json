@@ -86,5 +86,5 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "expectedBy": "definition",
  "description":
- "The rule shares a group's documents neither deleted nor hidden, its two negative conditions each declaring a label named `x` (`rule-reuses-a-label`). The requested feed stops at the hidden documents. A plan names matches and levels by their labels, and a writing's feeds rename the second `x`, so the search does not cover the rule (`Specification.namesApart`): the definition decides, over every writing.",
+ "The rule shares a group's documents neither deleted nor hidden, its two negative conditions each declaring a label named `x` (`rule-reuses-a-label`). The requested feed stops at the hidden documents. A plan names matches and levels by their labels, and a writing's feeds rename the second `x`, so the rule is outside the search's fragment (`Specification.isSearchFragment` asks every declared label to be distinct): the definition decides, over every writing.",
  "correspondences": [[["g", "g"]]]}

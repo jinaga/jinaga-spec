@@ -295,9 +295,8 @@ correspondence fixes (`feedUserProofs`), has a candidate row naming the
 reader (`mayChange`); a feed that is not bound (`bound`) is answered 400
 and never wakes. Every answer must equal the vector's,
 tuples compared as a set. `feedUserProofs` is built on `assignments`, the
-list `covers` iterates: the correspondences under which the feed is one of a
-feed of some connected writing of the rule (jinaga-spec#104), found by the
-membership search (`membership.ts`, below) without listing them. Then twelve mutants (wake only on the feed's own
+list `covers` iterates, over every connected writing's feeds (`ruleFeeds`,
+jinaga-spec#104). Then twelve mutants (wake only on the feed's own
 inverses; wake only on the results a user query gains; serve a woken page
 without the distribution check; wake on every batch; wake on a user query's
 candidates for any reader; answer a feed that is not bound as one that is;
@@ -313,18 +312,29 @@ npm run membership
 npx tsx run-membership-vectors.ts DIR   # instances from check-feeds membership-timing dump DIR
 ```
 
-`membership.ts` is the port of `JinagaSpec/Membership.lean` (jinaga-spec#116):
-given a rule and a requested feed, it searches for a writing of the rule's
-normal form one of whose feeds corresponds to the feed, and checks what it
-finds against the definitions, without listing the rule's writings or feeds.
+`membership.ts` is the port of `JinagaSpec/Membership.lean` (jinaga-spec#116),
+line for line: given a rule and a requested feed, `correspondencesOf` finds
+the correspondences of the feed's givens under which some feed of a connected
+writing of the rule's normal form corresponds to it. For a normal form in the
+fragment (`isSearchFragment`: every condition a path condition with roles or
+a negative condition on one match of path conditions to its owner, no child
+specification, every declared label distinct and none a given's), it searches
+without listing the writings (`flatCorresponds`): it embeds the feed's form
+into the rule's matches (`embedNodes`), plans one writing (`flatCut`,
+`flatKeep`, `flatPlan`) and checks its feeds (`flatCheck`). Where the planned
+writing is not one the check covers, and for any rule outside the fragment,
+the definition decides (`writingCorrespondences`). Lean proves the result
+the definition's (`Rule.correspondencesOf_eq`). Each `vectors/membership/`
+vector's `correspondences` must equal `correspondencesOf`'s, and its normal
+form the port's.
+
 `content-store.ts`'s `assignments` and `shares`, and so `covers`, the fact
-read and the stream's wake-ups, use it. A rule with an equality, or with a
-label declared twice, is decided over every writing instead
-(`isSearchable`). Each `vectors/membership/` vector's `correspondences` must
-equal `correspondencesOf`'s, and its normal form the port's. A caller that
-needs every feed of a rule still lists them: `writingFeeds`, which only
-`tupled` and `relevant` read (the content runner's oracle for
-Relevant(u, G)), and the loader's `isConnectable` and `fuelLeft`. Needs no
+read and the stream's wake-ups, read `ruleFeeds` (`Rule.feeds`, one feed of
+each normal form), as Lean's `Rule.covers` and T7 do, not the search: the
+search is proved equal to the definition over every writing feed
+(`Rule.writingFeeds`), and whether that gives the same correspondences as
+`Rule.feeds` is not proved. The loader computes every writing feed once per
+rule (`fuelLeft`, cached for `writingFeeds` and `ruleFeeds`). Needs no
 jinaga.js checkout.
 
 ## Content-hash vectors

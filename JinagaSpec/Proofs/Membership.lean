@@ -36,9 +36,10 @@ proof runs through these files:
 The completeness proof reads the canonical form's definition (`Form.equiv`,
 `bijections`, `levelForm`) through `SearchForms` and `equiv_parts`: S2
 (jinaga-spec#114), which replaces the canonical form, must keep those
-characterizations or redo these steps. That the search needs the definition
-for no rule in the fragment (`flatSearch` never says `unknown` there) is
-checked, not proved (`check-feeds claims`).
+characterizations or redo these steps. How often the search needs the
+definition in the fragment (`flatSearch` says `unknown` when the writing it
+plans is not one its check covers) is measured, not bounded
+(`check-feeds membership-coverage`).
 -/
 namespace JinagaSpec
 

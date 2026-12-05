@@ -20,9 +20,10 @@
 //    definition decides.
 //
 // Lean proves `correspondencesOf` equal to the definition's correspondences
-// (`Rule.correspondencesOf_eq`); that the fragment never falls back to the
-// definition is checked (`check-feeds claims`), not proved. The rule's normal
-// form is computed once per rule object (`normalFormOf`).
+// (`Rule.correspondencesOf_eq`). How often the search falls back to the
+// definition in the fragment is measured (`check-feeds membership-coverage`),
+// not bounded. The rule's normal form is computed once per rule object
+// (`normalFormOf`).
 
 import { bijections, canonical, equiv, form, fresh, levelForm, usedGiven } from "./canonical.ts";
 import type { Pairs } from "./canonical.ts";

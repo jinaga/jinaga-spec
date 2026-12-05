@@ -321,8 +321,10 @@ theorem flatSearch_complete {n f f' : Specification} {γ : List (Name × Name)} 
   have hfrom : ∀ {W'}, W' ∈ writingsOf n → ∀ m ∈ n.matchList, ∃ q ∈ W'.matchList, q.unknown = m.unknown ∧
       ∀ c, c ∈ q.conditions ↔ c ∈ m.conditions := fun hW' m hm =>
     let ⟨q, hq, hu, hp⟩ := (writing_fragment hn hW').2.2.2.2.2 m hm; ⟨q, hq, hu, fun _ => hp.mem_iff⟩
-  have hflatW : ∀ {W'}, W' ∈ writingsOf n → ∀ q ∈ W'.matchList, FlatAt q := fun hW' q hq c hc => by
-    obtain ⟨m, hm, hu, hc'⟩ := hto hW' q hq; rw [hu]; exact hflat m hm c ((hc' c).1 hc)
+  -- A match that is one of the fragment's, its conditions alike, is flat.
+  have hflatOf : ∀ {q : Match}, (∃ m ∈ n.matchList, q.unknown = m.unknown ∧ ∀ c, c ∈ q.conditions ↔ c ∈ m.conditions) →
+      FlatAt q := fun ⟨m, hm, hu, hc⟩ c h => by rw [hu]; exact hflat m hm c ((hc c).1 h)
+  have hflatW : ∀ {W'}, W' ∈ writingsOf n → ∀ q ∈ W'.matchList, FlatAt q := fun hW' q hq => hflatOf (hto hW' q hq)
   have hwalked : ∀ {W'}, W' ∈ writingsOf n → ∀ q ∈ W'.matchList.map walkedMatch, ∃ m ∈ n.matchList,
       q.unknown = m.unknown ∧ ∀ c, c ∈ q.conditions ↔ c ∈ m.conditions := fun hW' q hq => by
     obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hq
@@ -391,7 +393,7 @@ theorem flatSearch_complete {n f f' : Specification} {γ : List (Name × Name)} 
       intro q hq
       simp only [List.mem_append, List.mem_map, List.mem_cons, List.mem_nil_iff, or_false] at hq
       rcases hq with ⟨p, hp, rfl⟩ | hq | hq <;> try subst q
-      · intro c hc; obtain ⟨mp, hmp, hu, hc'⟩ := hwalked hW _ (hpre p hp); rw [hu]; exact hflat mp hmp c ((hc' c).1 hc)
+      · exact hflatOf (hwalked hW _ (hpre p hp))
       · intro c hc; rw [hmcu]; exact hmf c ((hmcc c).1 hc).1
       · exact hxf
     refine flatSearch_of_sites hQf hsite hcf hγb hlam hfr heq ?_
@@ -504,7 +506,7 @@ theorem flatSearch_complete {n f f' : Specification} {γ : List (Name × Name)} 
     · -- The covering feed is flat.
       simp only [List.mem_append, List.mem_map, List.mem_cons, List.mem_nil_iff, or_false] at hq
       rcases hq with ⟨y, hy, rfl⟩ | hq | hq <;> try subst q
-      · intro c hc; obtain ⟨my, hmy, hu, hc'⟩ := hwalked hW'm _ (hAW y hy); rw [hu]; exact hflat my hmy c ((hc' c).1 hc)
+      · exact hflatOf (hwalked hW'm _ (hAW y hy))
       · intro c hc; rw [hwcu]; exact hwf c ((hwcc c).1 hc).1
       · exact hxf
     · -- Each match of the feed is covered.
@@ -561,8 +563,7 @@ theorem flatSearch_complete {n f f' : Specification} {γ : List (Name × Name)} 
     have hQe : Q = W.matchList.map walkedMatch := by simpa [walked_eq] using hk
     subst hQe
     have hQs := hwalked hW
-    have hQf : ∀ q ∈ W.matchList.map walkedMatch, FlatAt q := fun q hq c hc => by
-      obtain ⟨m, hm, hu, hc'⟩ := hQs q hq; rw [hu]; exact hflat m hm c ((hc' c).1 hc)
+    have hQf : ∀ q ∈ W.matchList.map walkedMatch, FlatAt q := fun q hq => hflatOf (hQs q hq)
     refine flatSearch_of_sites hQf (fun q hq => ?_) hcf hγb hlam hfr heq ?_
     · obtain ⟨m, hm, hu, hc⟩ := hQs q hq
       exact ⟨m, List.mem_map.2 ⟨_, htop m hm, rfl⟩, hu.symm, fun pc hpc => (hc _).1 hpc⟩
@@ -582,8 +583,7 @@ theorem flatSearch_complete {n f f' : Specification} {γ : List (Name × Name)} 
       · obtain ⟨m, hm, hu, -⟩ := hQs q hq; rw [hu]; exact hgiv _ (htop m hm)
       · exact (mem_levelFeeds fun q hq => flatAt_flatMatch (hflatW hW' q hq)).2 (.inr (by simp [walked_eq]))
       · have hQs' := hwalked hW'
-        refine ⟨hQf, fun q hq c hc => ?_, fun q hq => ?_, fun q' hq' => ?_⟩
-        · obtain ⟨m, hm, hu, hc'⟩ := hQs' q hq; rw [hu]; exact hflat m hm c ((hc' c).1 hc)
+        refine ⟨hQf, fun q hq => hflatOf (hQs' q hq), fun q hq => ?_, fun q' hq' => ?_⟩
         · obtain ⟨m, hm, hu, hc⟩ := hQs q hq
           obtain ⟨p', hp', hu', hc'⟩ := hfrom hW' m hm
           refine ⟨walkedMatch p', List.mem_map_of_mem hp', ?_, fun c h =>
