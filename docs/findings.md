@@ -3794,7 +3794,7 @@ none but many paths through all but two vertices.
 | 10 bipartite | 59 | refused, 117 s | 4.3 s | refused, 15.0 s | 26.8 s |
 | 12 planted | 33 | refused, 40.7 s | 23 ms | refused, 6.1 s | 163 ms |
 | 12 none | 34 | refused, 43.4 s | 5 ms | refused, 6.0 s | 76 ms |
-| 12 bipartite | 83 | refused, 381 s | 273 s | PORT12BN | PORT12BS |
+| 12 bipartite | 83 | refused, 381 s | 273 s | refused, 31.2 s | 1003 s (another job shared the machine) |
 
 For comparison, enumerating the eight-negative rule's union takes 11.6 s in
 Lean (interpreted) and 0.90 s in the port. The search answers each of the
