@@ -26,10 +26,10 @@
 // implementation may decide the relation any other way that relates the same
 // pairs and yields the same correspondences of givens.
 
-import { alignWith, canonicalLeaf, colours, compareKeys, indexIn, listKey, nameKey, sortKeys, targetCell } from "./label.ts";
+import { alignWith, canonicalLeaf, colours, invariant, compareKeys, indexIn, listKey, nameKey, roleKey, sortKeys, targetCell } from "./label.ts";
 import type { CGraph, Key } from "./label.ts";
 import { usedGivens } from "./well-formed.ts";
-import type { Condition, Label, Match, PathCondition, Role, Specification } from "./well-formed.ts";
+import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
 
 export type Pairs = [string, string][];
 type Edge = [string, PathCondition];
@@ -196,7 +196,6 @@ export const form = (s: Specification): Form => levelForm(true, n => n, usedGive
 
 /* ---------------- Canonical labelling of a form ---------------- */
 
-const roleKey = (r: Role): Key => [...nameKey(r.name), ...nameKey(r.predecessorType)];
 const id = (k: Key): Key => k;
 
 /** How a level's key writes the label `x`, its nodes ordered `o` inside the labels `outer` (`formNum`). */
@@ -247,7 +246,8 @@ export function canon(outer: string[], F: Form): [string[], Key] {
     const key = (o: string[]): Key =>
         levelKey(outer, o, F.exists, F.nodes, F.typed, F.edges, F.conds.map(c => canon([...outer, ...o], c)[1]));
     const names = F.nodes.map(l => l.name);
-    return canonicalLeaf((p, r) => targetCell(colours(formGraph(outer, F, p)), r), key, names) ?? [names, key(names)];
+    return canonicalLeaf((p, r) => targetCell(colours(formGraph(outer, F, p)), r), p => invariant(formGraph(outer, F, p)), key, names) ??
+        [names, key(names)];
 }
 
 /** The lists hold the same items, as many times each (`List.isPerm`). */

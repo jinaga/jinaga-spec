@@ -58,11 +58,11 @@ Node's. A feed that cannot be put in canonical form
 (`Specification.canonical`), or one of whose givens has no start fact, has no
 identity (`Feed.of`).
 
-**What is proved** (`Proofs/FeedIdentity.lean`): given the two halves of the
-canonical key's iff (`CanonKeySound`, `CanonKeyComplete`, `CanonKey.lean`:
-two canonical specifications' forms, their givens in two orders, have one key
-exactly when they are one form under the correspondence of givens those orders
-pair; jinaga-spec#114 is to prove them), two canonical
+**What is proved** (`Proofs/FeedIdentity.lean`): given `CanonKeyComplete`
+(`CanonKey.lean`: two canonical specifications' forms, their givens in two
+orders, one form under the correspondence of givens those orders pair, have
+one key; jinaga-spec#114 is to prove it, and has proved the other half,
+`canonKey_sound`), two canonical
 feeds have one key exactly when they are one form with the same start facts
 under a correspondence of their givens (`Feed.key_eq_iff`); and the text
 determines the key (`keyText_inj`), so the same holds of the bytes hashed

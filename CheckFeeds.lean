@@ -484,8 +484,12 @@ rule and the rule written again (`rewriteSpecification`) get different ones. -/
 def normalFormMutants : List (String × (Specification → Specification)) := [
   ("sort, keeping the names", fun s => s.erase.sorted),
   ("number the unknowns in the sorted order", fun s => let n := s.erase.sorted; n.named n.unknowns),
-  ("take the first leaf of the search, not the least",
-    fun s => let e := s.erase; e.named (firstLeaf e.cell e.unknowns.length [] e.unknowns))
+  -- The first leaf in the invariant order (`firstLeaf e.cell e.inv`) is the
+  -- canonical leaf on every named vector: it differs only where refinement
+  -- after individualization ties two names no automorphism maps (two strongly
+  -- regular graphs of one parameter set, too large for a vector).
+  ("take the first leaf in each target cell's own order, not the least",
+    fun s => let e := s.erase; e.named (firstLeaf e.cell (fun _ => []) e.unknowns.length [] e.unknowns))
 ]
 
 /-- A group's documents and tags, the unknowns named as given: two matches

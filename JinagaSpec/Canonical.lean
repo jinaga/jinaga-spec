@@ -72,8 +72,10 @@ trying each bijection. An implementation may decide the relation any other
 way, provided it relates exactly the same pairs and yields the same
 correspondences of givens. A correspondence fixes which given
 of one specification is which given of the other: a rule's given takes the
-fact of the reader's given it corresponds to, and a symmetric form relates
-each given assignment its symmetries allow, and no other.
+fact of the reader's given it corresponds to, and a symmetric form is meant
+to relate each given assignment its symmetries allow, and no other; that the
+correspondences are exactly those is checked (`check-feeds claims`), not
+proved.
 
 A form is taken only of a level that binds each label once, none of them
 already in scope, and names only labels in scope (`Specification.canonical`).
@@ -315,7 +317,8 @@ def Form.canon (outer : List Name) : Form → List Name × List Nat
   | .mk e ns ts es cs =>
     let key (o : List Name) : List Nat :=
       levelKey outer o e ns ts es (cs.attach.map fun c => (Form.canon (outer ++ o) c.1).2)
-    match canonicalLeaf (fun p r => targetCell (formGraph outer (.mk e ns ts es cs) p).colours r) key (ns.map (·.name)) with
+    match canonicalLeaf (fun p r => targetCell (formGraph outer (.mk e ns ts es cs) p).colours r)
+        (fun p => (formGraph outer (.mk e ns ts es cs) p).invariant) key (ns.map (·.name)) with
     | some l => l
     | none => (ns.map (·.name), key (ns.map (·.name)))
 termination_by F => sizeOf F
@@ -325,9 +328,9 @@ decreasing_by (have := List.sizeOf_lt_of_mem c.2; simp; omega)
 equivalent: a bijection `γ` of the givens that keeps types, under which the
 two forms, their nodes paired by their places in the canonical orders
 (`Form.canon`), are equivalent. Empty unless both can be put in canonical
-form. The pairing is the only one tried: two equivalent forms have the same
-canonical key, and the canonical orders then pair the nodes as some
-equivalence does. -/
+form. The pairing is the only one tried. That two equivalent forms have the
+same canonical key, and that the canonical orders then pair the nodes as
+some equivalence does, is checked (`check-feeds claims`), not proved. -/
 def Specification.correspondences (s t : Specification) : List (List (Name × Name)) :=
   let F := s.form
   let F' := t.form

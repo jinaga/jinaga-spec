@@ -23,7 +23,7 @@ code that plainly implements the rule; otherwise it is **partial**, **diverges**
 
 The maintainer decided that implementations use a real canonical-labelling
 algorithm, of the nauty / Traces / Bliss class (colour refinement,
-individualization and refinement, automorphism pruning), and that the spec
+individualization and refinement, invariant and automorphism pruning), and that the spec
 applies **no arbitrary limits**. What "the correct graph isomorphism
 behaviour" must pin down follows from where a canonical form is observable:
 
@@ -64,20 +64,25 @@ would not deliver the speed the decision asks for.
   10,000 steps) go, with `Rule.fuelLeft`, `Rule.normalizesWithin`, the
   `fuelLeft` field of the content, fact-read and normal-form vectors, and
   `rule-too-many-writings` / `rule-normalization-too-costly` as refusals.
-- **S2 (jinaga-spec#114). Specify the canonical labelling. Done.** `Label.lean`
-  fixes the procedure: colour refinement (1-WL, `CGraph.colours`); the
-  target cell, the first smallest cell of two or more in colour order
-  (`targetCell`); the leaf of least key (`canonicalLeaf`), a branch pruned when
-  its first leaf's key is one already found, which never changes the result
-  (`explore_complete`). `Specification.normalize` (`NormalForm.lean`) runs it
-  on the specification's graph; `normalize_rewrites`, `normalize_relabel` and
-  `normalize_reorders` hold as before, and `orderings_complete` is succeeded
-  by `explore_complete` and `canonicalLeaf_least`. `Form.canon`
+- **S2 (jinaga-spec#114). Specify the canonical labelling. In review: the
+  normal form is proved, the canonical key of a form is not yet (below).**
+  `Label.lean` fixes the procedure: colour refinement (1-WL,
+  `CGraph.colours`); the target cell, the first smallest cell of two or more
+  in colour order (`targetCell`); the leaf of least key, its trace first
+  (`fullKey`: for each node from the root its invariant, `CGraph.invariant`,
+  then the structure's own key), found by a search with invariant pruning and
+  automorphism pruning, neither of which changes the result (`search_spec`,
+  `canonicalLeaf_least`). `Specification.normalize` (`NormalForm.lean`) runs
+  it on the specification's graph; `normalize_rewrites`, `normalize_relabel`
+  and `normalize_reorders` hold as before, and `orderings_complete` is
+  succeeded by `canonicalLeaf_least`. `Form.canon`
   (`Canonical.lean`) runs it on a form, and `Specification.correspondences`
   pairs the nodes of the two canonical orders, confirmed by `Form.equiv`.
-  Left over: `Form.equiv` still relates nested conditions by trying
-  bijections, and that the canonical pairing finds every correspondence is
-  checked (`check-feeds claims`), not proved. No fuel: `normalizeWithin`
+  Equal keys make the forms equivalent under the canonical pairing
+  (`canonKey_sound`). Left over: `Form.equiv` still relates nested conditions
+  by trying bijections, equivalent forms having equal keys
+  (`CanonKeyComplete`) is not proved, and that the canonical pairing finds
+  every correspondence is checked (`check-feeds claims`), not proved. No fuel: `normalizeWithin`
   leaves it untouched, so `normalizationTooCostly` never fires until S1
   removes it.
 - **S3 (jinaga-spec#115). Define feed identity.** Done (2026-12-05,
@@ -88,8 +93,8 @@ would not deliver the speed the decision asks for.
   longer depends on names, match or condition order, or which of several
   symmetric givens was written first. `Feed.key_eq_iff`: one key exactly when
   one form with the same start facts under a correspondence of givens, given
-  the two halves of the canonical key's iff (`CanonKeySound`,
-  `CanonKeyComplete`, `CanonKey.lean`), which S2 is to prove.
+  `CanonKeyComplete` (`CanonKey.lean`), the half of the canonical key's iff
+  S2 has yet to prove; the other half, `canonKey_sound`, is proved.
 - **S4 (jinaga-spec#116). Writings without enumeration.** `Rule.feeds` is the union of the
   feeds of every connected writing, and the writings are exponential in the
   rule's size, which is what `writingBound` was guarding. Removing that limit
@@ -288,9 +293,11 @@ issue was found for it.
 ### Spec (jinaga-spec)
 
 1. S1–S5 above (jinaga-spec#113–#117): the isomorphism standard and the
-   removal of the limits. S2 has landed (jinaga-spec#114), and S3
-   (jinaga-spec#115) defines the feed identity, so C1/C2/D2 work can be
-   checked against vectors; S1 waits on S4.
+   removal of the limits. S2 (jinaga-spec#114) is in review: the normal form
+   is proved, and so is half of the statement that a form's canonical key
+   decides equivalence (`canonKey_sound`); the other half
+   (`CanonKeyComplete`) is not yet. S3 (jinaga-spec#115) defines the feed
+   identity, so C1/C2/D2 work can be checked against vectors; S1 waits on S4.
 2. **Anonymous readers** (jinaga-spec#118, decided 2026-12-05): the spec
    models them. jinaga-server serves `/read` and feeds to an unauthenticated
    caller under rules with no user query (public data), and production relies

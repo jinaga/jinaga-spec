@@ -50,6 +50,8 @@ import JinagaSpec.DistinctLabelsCases
 import JinagaSpec.Proofs.DistinctLabels
 import JinagaSpec.Canonical
 import JinagaSpec.Proofs.Canonical
+import JinagaSpec.CanonKey
+import JinagaSpec.Proofs.CanonKey
 import JinagaSpec.Serve
 import JinagaSpec.Proofs.Serve
 import JinagaSpec.Proofs.Projections
@@ -105,7 +107,6 @@ import JinagaSpec.Proofs.Writings
 import JinagaSpec.Proofs.PolicyCheck
 import JinagaSpec.Proofs.StoreOrder
 import JinagaSpec.NormalFormCases
-import JinagaSpec.CanonKey
 import JinagaSpec.FeedIdentity
 import JinagaSpec.Proofs.FeedIdentity
 import JinagaSpec.FeedIdentityCases

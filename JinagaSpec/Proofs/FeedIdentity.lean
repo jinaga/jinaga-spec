@@ -1,5 +1,6 @@
 import JinagaSpec.FeedIdentity
 import JinagaSpec.Proofs.Canonical
+import JinagaSpec.Proofs.CanonKey
 import JinagaSpec.Proofs.NormalForm
 
 /-!
@@ -7,13 +8,14 @@ import JinagaSpec.Proofs.NormalForm
 
 `Feed.key_eq_iff`: two canonical feeds have one key exactly when they are one
 form with the same start facts under a correspondence of their givens
-(`Feed.Corresponds`), given the two halves of the canonical key's iff
-(`CanonKeySound`, `CanonKeyComplete`, `CanonKey.lean`). Its parts:
+(`Feed.Corresponds`), given `CanonKeyComplete` (`CanonKey.lean`), the half
+of the canonical key's iff jinaga-spec#114 has not yet proved; the other half
+is `canonKey_sound` (`Proofs/CanonKey.lean`). Its parts:
 
 * **One key, one correspondence.** The key is the key of some ordering
   (`leastKey_mem`), and the key is prefix free (`entryKey_prefixFree`), so two
   equal keys give the same types and start facts in the two orderings and one
-  canonical key of the forms inside them, which `CanonKeySound` turns into one
+  canonical key of the forms inside them, which `canonKey_sound` turns into one
   form under the orderings' pairing (`Form.equivUnder_of_alignedEquiv`).
 * **One correspondence, one key.** Pair the givens as the correspondence does
   (`Z`). Every ordering of either feed's givens comes from a reordering of
@@ -152,41 +154,12 @@ theorem entryKey_prefixFree : PrefixFree entryKey :=
 theorem Feed.used_map (f : Feed) : f.used.map (·.1) = f.spec.usedGiven := by
   simp [Feed.used, Feed.spec, Specification.usedGiven, usedGivens, List.filter_map, Function.comp_def]
 
-/-! ## A correspondence is read as a set -/
-
-theorem sameUnder_congr {α β : Type} {r r' : α → β → Bool} {xs : List α} {ys : List β}
-    (h : ∀ x ∈ xs, ∀ y ∈ ys, r x y = r' x y) : sameUnder r xs ys = sameUnder r' xs ys := by
-  apply Bool.eq_iff_iff.2
-  simp only [sameUnder, Bool.and_eq_true, List.all_eq_true, List.any_eq_true]
-  constructor
-  · rintro ⟨h1, h2⟩
-    exact ⟨fun x hx => let ⟨y, hy, e⟩ := h1 x hx; ⟨y, hy, h x hx y hy ▸ e⟩,
-      fun y hy => let ⟨x, hx, e⟩ := h2 y hy; ⟨x, hx, h x hx y hy ▸ e⟩⟩
-  · rintro ⟨h1, h2⟩
-    exact ⟨fun x hx => let ⟨y, hy, e⟩ := h1 x hx; ⟨y, hy, (h x hx y hy).symm ▸ e⟩,
-      fun y hy => let ⟨x, hx, e⟩ := h2 y hy; ⟨x, hx, (h x hx y hy).symm ▸ e⟩⟩
-
-/-- `Form.equiv` reads its correspondence as a set. -/
-theorem Form.equiv_congr {π π' : List (Name × Name)} (h : ∀ x, x ∈ π ↔ x ∈ π') :
-    ∀ F G : Form, F.equiv π G = F.equiv π' G
-  | .mk e ns ts es cs, .mk e' ns' ts' es' cs' => by
-    have hr : ∀ a b, related π a b = related π' a b := fun a b =>
-      Bool.eq_iff_iff.2 (by simp only [related, List.contains_iff_mem, h])
-    have hf : ∀ lam, fresh lam π = fresh lam π' := fun lam => Bool.eq_iff_iff.2 (by simp only [fresh_iff, h])
-    have hl : labelRelated π = labelRelated π' := by funext l l'; simp only [labelRelated, hr]
-    have he : edgeRelated π = edgeRelated π' := by funext x y; simp only [edgeRelated, hr]
-    rw [Bool.eq_iff_iff, Form.equiv_mk, Form.equiv_mk, hl, he,
-      sameUnder_congr (xs := cs) (ys := cs') (r' := fun c c' => (bijections c.nodes c'.nodes).any fun lam => fresh lam π' && c.equiv (lam ++ π') c')
-        fun c hc c' _ => by
-          congr 1; funext lam
-          rw [hf, Form.equiv_congr (π := lam ++ π) (π' := lam ++ π') (by simp [h]) c c']]
-termination_by F => sizeOf F
-decreasing_by (have := List.sizeOf_lt_of_mem hc; simp; omega)
+/-! ## A correspondence is read as a set (`Form.equiv_congr`, `Proofs/CanonKey.lean`) -/
 
 theorem Form.equivUnder_congr {γ γ' : List (Name × Name)} (h : γ.Perm γ') {F G : Form} :
     Form.EquivUnder γ F G → Form.EquivUnder γ' F G := fun ⟨lam, h1, h2, hf, he⟩ =>
   ⟨lam, h1, h2, by simpa only [fresh_iff, h.mem_iff] using hf,
-    by rwa [← Form.equiv_congr (π := lam ++ γ) fun x => by simp [h.mem_iff]]⟩
+    by rwa [← Form.equiv_congr F G (π := lam ++ γ) fun x => by simp [h.mem_iff]]⟩
 
 /-! ## One correspondence, one key -/
 
@@ -241,8 +214,8 @@ theorem Feed.keyIn_transport (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.c
 
 /-- **One key, one feed**: two canonical feeds have one key exactly when they
 are one form with the same start facts under a correspondence of their
-givens, given the canonical key's iff. -/
-theorem Feed.key_eq_iff (hS : CanonKeySound) (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.canonical = true)
+givens, given `CanonKeyComplete`. -/
+theorem Feed.key_eq_iff (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.canonical = true)
     (hg : g.spec.canonical = true) : f.key = g.key ↔ f.Corresponds g := by
   constructor
   · intro h
@@ -252,7 +225,7 @@ theorem Feed.key_eq_iff (hS : CanonKeySound) (hC : CanonKeyComplete) {f g : Feed
     have hq := (Feed.mem_candidates.1 hq).1
     obtain ⟨ht, hc⟩ := listKey_prefixFree entryKey_prefixFree _ _ _ _ (hpk.trans (h.trans hqk.symm))
     refine ⟨p, q, hp, hq, ht, ?_⟩
-    have := hS _ _ _ _ hf hg (f.used_map ▸ hp.map _) (g.used_map ▸ hq.map _) (types_of_typeAndStart ht)
+    have := canonKey_sound _ _ _ _ hf hg (f.used_map ▸ hp.map _) (g.used_map ▸ hq.map _) (types_of_typeAndStart ht)
       (by simpa [List.map_map, Function.comp_def] using hc)
     simpa [List.map_map, Function.comp_def] using Form.equivUnder_of_alignedEquiv this
   · rintro ⟨p, q, hp, hq, ht, hE⟩
@@ -308,9 +281,9 @@ theorem keyText_inj {a b : List Nat} (h : keyText a = keyText b) : a = b := by
 
 /-- **One text, one feed**: the bytes the identity hashes are the same for two
 canonical feeds exactly when they are one form with the same start facts
-under a correspondence of their givens, given the canonical key's iff. -/
-theorem Feed.text_eq_iff (hS : CanonKeySound) (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.canonical = true)
+under a correspondence of their givens, given `CanonKeyComplete`. -/
+theorem Feed.text_eq_iff (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.canonical = true)
     (hg : g.spec.canonical = true) : f.text = g.text ↔ f.Corresponds g :=
-  ⟨fun h => (Feed.key_eq_iff hS hC hf hg).1 (keyText_inj h), fun h => congrArg keyText ((Feed.key_eq_iff hS hC hf hg).2 h)⟩
+  ⟨fun h => (Feed.key_eq_iff hC hf hg).1 (keyText_inj h), fun h => congrArg keyText ((Feed.key_eq_iff hC hf hg).2 h)⟩
 
 end JinagaSpec

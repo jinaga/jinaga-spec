@@ -131,8 +131,8 @@ match with `e` existential conditions that are not plain positive ones,
 specifications multiply. The normal form (`normalize` in `writings.ts`, the
 port of `NormalForm.lean`) names the unknowns canonically by the procedure of
 `label.ts` (the port of `Label.lean`: colour refinement, the first smallest
-cell of two or more as the target cell, the leaf of least key, a branch
-pruned when its first leaf's key is one already found), run on the
+cell of two or more as the target cell, the leaf of least key with its trace
+first, `fullKey`, and invariant and automorphism pruning), run on the
 specification's graph (`specEdges`, `specGraph`), and sorts by a structural key whose
 names are compared by code point (`Array.from`), not by UTF-16 code unit,
 as Lean's `String.toList` does. Each rule's `normalForm` in the content and

@@ -49,8 +49,9 @@ The givens keep their names: a given's identity is its position, so a
 renaming of the givens is another rule.
 
 The search needs no fuel: refinement runs at most a round per node, and
-pruning (`explore`) skips a branch whose first leaf's key a found leaf
-already has, which never changes the result (`explore_complete`).
+the search (`canonicalLeaf`, `Label.lean`) skips a branch whose trace the best
+leaf so far beats, or whose first leaf's key a searched branch's first leaf
+has, which never changes the result (`canonicalLeaf_least`).
 `Specification.normalizeWithin` keeps its fuel for `Rule.normalizesWithin`
 until jinaga-spec#113 removes it.
 
@@ -391,15 +392,20 @@ def Specification.graph (s : Specification) (p : List Name) : CGraph where
 the target cell of the graph refined (`targetCell`, `Label.lean`). -/
 def Specification.cell (s : Specification) (p r : List Name) : List Name := targetCell (s.graph p).colours r
 
-/-- The key of a leaf: the specification under its numbering, sorted. -/
+/-- The invariant of the node `p` (`CGraph.invariant`): the refined graph's
+signatures, sorted. -/
+def Specification.inv (s : Specification) (p : List Name) : List Nat := (s.graph p).invariant
+
+/-- The key of a leaf, after its trace: the specification under its
+numbering, sorted. -/
 def Specification.leafKey (s : Specification) (o : List Name) : List Nat := specKey (s.named o)
 
 /-- `s` under the numbering of its unknowns the search finds canonical
-(`canonicalLeaf`, `Label.lean`): of the leaves it finds, the one whose sorted
-specification has the least key. The search always finds one
-(`Specification.leaves_ne_nil`), so the second case is never taken. -/
+(`canonicalLeaf`, `Label.lean`): of the leaves it finds, the one of least
+key, its trace first (`fullKey`). The search always finds one
+(`canonicalLeaf_least`), so the second case is never taken. -/
 def Specification.leastNamed (s : Specification) : Specification :=
-  match canonicalLeaf s.cell s.leafKey s.unknowns with
+  match canonicalLeaf s.cell s.inv s.leafKey s.unknowns with
   | some (o, _) => s.named o
   | none => s.sorted
 

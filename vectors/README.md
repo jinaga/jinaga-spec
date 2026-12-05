@@ -647,7 +647,7 @@ them.
 The canonical form of a specification under the procedure of
 `JinagaSpec/Label.lean` (jinaga-spec#114): colour refinement (1-WL) of the
 specification's graph, the first smallest cell of two or more as the target
-cell, and the leaf of least key. Generated from
+cell, and the leaf of least key, its trace first (`fullKey`). Generated from
 `JinagaSpec/NormalFormCases.lean`.
 
 ```jsonc

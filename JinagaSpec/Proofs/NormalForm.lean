@@ -22,9 +22,12 @@ every level and the conditions of every match in any order
   (`Specification.named_corr`).
 * **Pruning changes nothing**: two leaves with one key give an automorphism
   (`Specification.symmetry_of_named`), so `Specification.autPrunes` holds and
-  `explore_complete` applies; the least leaf is the least of every chosen
-  leaf (`Specification.leastNamed_spec`), the same for corresponding
-  specifications (`Specification.leastNamed_corr`).
+  `canonicalLeaf_least` applies; the least leaf, by trace and then key
+  (`fullKey`), is the least of every chosen leaf
+  (`Specification.leastNamed_spec`). Corresponding specifications have
+  corresponding traces (`Specification.fullKey_corr`, from
+  `CGraph.Renamed.invariant`), so the same leaf for both
+  (`Specification.leastNamed_corr`).
 * **Renaming and reordering are such correspondences**:
   `Specification.normalize_relabel` (a legal renaming,
   `Specification.isLegalRenaming_iff`), `Specification.normalize_reorders`
@@ -41,20 +44,6 @@ matches or conditions share: each is prefix free, so a key followed by
 anything determines the item and what follows. Sorting by such a key gives
 one list for every order of the same items, so every reordering sorts alike
 (`Specification.sorted_reorders`). -/
-
-/-- No key is the start of another: two keys followed by anything agree only
-for the same item, followed by the same. -/
-abbrev PrefixFree {α : Type} (key : α → List Nat) : Prop :=
-  ∀ a b r r', key a ++ r = key b ++ r' → a = b ∧ r = r'
-
-theorem listKey_prefixFree {α : Type} {key : α → List Nat} (h : PrefixFree key) : PrefixFree (listKey key)
-  | [], [], _, _, hr => ⟨rfl, by simpa [listKey] using hr⟩
-  | [], _ :: _, _, _, hr | _ :: _, [], _, _, hr => by simp [listKey] at hr
-  | a :: as, b :: bs, r, r', hr => by
-    simp only [listKey, List.cons_append, List.cons.injEq, true_and, List.append_assoc] at hr
-    have ⟨h1, h2⟩ := h _ _ _ _ hr
-    have ⟨h3, h4⟩ := listKey_prefixFree h _ _ _ _ h2
-    exact ⟨by rw [h1, h3], h4⟩
 
 theorem nameKey_prefixFree : PrefixFree nameKey := fun a b r r' h => by
   have ⟨e, h'⟩ := listKey_prefixFree (fun a b r r' h => by
@@ -126,13 +115,8 @@ end
 order of the same items. -/
 theorem mergeSort_key_perm {α : Type} {key : α → List Nat} (hk : PrefixFree key) {l₁ l₂ : List α}
     (h : l₁.Perm l₂) :
-    l₁.mergeSort (fun a b => key a ≤ key b) = l₂.mergeSort (fun a b => key a ≤ key b) := by
-  have sorted := List.pairwise_mergeSort (le := fun a b => decide (key a ≤ key b))
-    (fun _ _ _ h1 h2 => decide_eq_true (List.le_trans (of_decide_eq_true h1) (of_decide_eq_true h2)))
-    (fun a b => by rcases List.le_total (key a) (key b) with h | h <;> simp [h])
-  exact List.Perm.eq_of_pairwise
-    (fun a b _ _ h1 h2 => (hk a b [] [] (by simpa using List.le_antisymm (of_decide_eq_true h1) (of_decide_eq_true h2))).1)
-    (sorted _) (sorted _) ((List.mergeSort_perm _ _).trans (h.trans (List.mergeSort_perm _ _).symm))
+    l₁.mergeSort (fun a b => key a ≤ key b) = l₂.mergeSort (fun a b => key a ≤ key b) :=
+  mergeSort_inj_perm (fun a b e => (hk a b [] [] (by simpa using e)).1) h
 
 theorem sortMatches_perm {l l' : List Match} (h : l.Perm l') : sortMatches l = sortMatches l' :=
   mergeSort_key_perm matchKey_prefixFree h
@@ -1081,6 +1065,15 @@ theorem Specification.cell_corr : ∀ p r r', (∀ x ∈ p, x ∈ s.domain) → 
   fun _ _ _ hp hr hnd hnd' hr' _ hu =>
     targetCell_map hρ.2 (fun _ hx => (Specification.graph_renamed hρ h hp).colours hx) hr hnd hnd' hr' hu
 
+/-- A leaf of `s`, renamed, has the key of the leaf in `t`: its trace and its
+named specification. -/
+theorem Specification.fullKey_corr {o : List Name} (ho : ∀ x ∈ o, x ∈ s.unknowns) :
+    fullKey t.inv t.leafKey (o.map ρ) = fullKey s.inv s.leafKey o := by
+  have hD : ∀ i, ∀ x ∈ o.take i, x ∈ s.domain := fun i x hx =>
+    List.mem_append_left _ (mem_unknowns.1 (ho x (List.mem_of_mem_take hx))).1
+  simp only [fullKey, Specification.leafKey, Specification.named_corr hρ h ho,
+    tracePre_map (inv := s.inv) (inv' := t.inv) fun i => (Specification.graph_renamed hρ h (hD i)).invariant]
+
 end Corresponds
 
 /-! ## Automorphisms prune -/
@@ -1188,7 +1181,7 @@ theorem Specification.symmetry_of_named {s : Specification} {o₁ o₂ : List Na
 target cell differ by an automorphism that keeps what is individualized, so
 every key below the second is one below the first. -/
 theorem Specification.autPrunes (s : Specification) :
-    AutPrunes s.cell s.leafKey fun p r => (p ++ r).Perm s.unknowns := by
+    AutPrunes s.cell (fullKey s.inv s.leafKey) s.leafKey fun p r => (p ++ r).Perm s.unknowns := by
   intro p r u w o₁ o₂ hI hu hw h₁ h₂ hk o ho
   have hU := s.unknowns_nodup
   have hpr := hI.nodup_iff.2 hU
@@ -1234,9 +1227,8 @@ theorem Specification.autPrunes (s : Specification) :
     (fun x hx => (List.mem_append.1 hx).elim (hpD x) fun h => List.mem_singleton.1 h ▸ hrD u hur)
     (fun x hx => hrD x (List.mem_filter.1 hx).1) ((List.nodup_append.1 hpr).2.1.filter _) ((List.nodup_append.1 hpr).2.1.filter _) himg
   rw [hmap] at hmapped
-  refine ⟨o.map σ, hmapped, ?_⟩
-  simp only [Specification.leafKey]
-  rw [Specification.named_corr hσ hsort fun x hx => (ho.perm s.cell_sub (inv_step hI hU hur) hU).mem_iff.1 hx]
+  exact ⟨o.map σ, hmapped,
+    Specification.fullKey_corr hσ hsort fun x hx => (ho.perm s.cell_sub (inv_step hI hU hur) hU).mem_iff.1 hx⟩
 
 /-! ## The least named specification -/
 
@@ -1244,7 +1236,7 @@ theorem Specification.autPrunes (s : Specification) :
 the search without pruning reaches. -/
 theorem Specification.leastNamed_spec (s : Specification) :
     ∃ o, s.leastNamed = s.named o ∧ Chosen s.cell [] s.unknowns o ∧
-      ∀ o', Chosen s.cell [] s.unknowns o' → s.leafKey o ≤ s.leafKey o' := by
+      ∀ o', Chosen s.cell [] s.unknowns o' → fullKey s.inv s.leafKey o ≤ fullKey s.inv s.leafKey o' := by
   obtain ⟨o, h, hc, hle⟩ := canonicalLeaf_least s.cell_sub s.cell_ne
     (fun _ _ _ hI hu => inv_step hI s.unknowns_nodup (s.cell_sub _ _ _ hu)) s.autPrunes (U := s.unknowns) (List.Perm.refl _)
   exact ⟨o, by rw [Specification.leastNamed, h], hc, hle⟩
@@ -1265,9 +1257,9 @@ theorem Specification.leastNamed_corr {s t : Specification} {ρ : Name → Name}
   have h1 := hles o hc
   have h2 := hlet _ (hcs.map hρ.2 (Specification.cell_corr hρ h) s.cell_sub (fun _ h => nomatch h) hUD
     s.unknowns_nodup t.unknowns_nodup hU)
-  simp only [Specification.leafKey, Specification.named_corr hρ h (sub hc), Specification.named_corr hρ h (sub hcs)]
-    at h1 h2 ⊢
-  exact specKey_inj (List.le_antisymm h2 h1)
+  rw [Specification.fullKey_corr hρ h (sub hc), Specification.fullKey_corr hρ h (sub hcs)] at h2
+  rw [Specification.named_corr hρ h (sub hc)]
+  exact specKey_inj (fullKey_key (fun a b => CGraph.invariant_delim (s.graph a) (s.graph b)) (List.le_antisymm h2 h1))
 
 /-! ## The normal form -/
 
