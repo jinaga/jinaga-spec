@@ -85,7 +85,16 @@ would not deliver the speed the decision asks for.
   not enumerate writings: for example, show that the set of feeds is decided per
   level by which matches can cut, and build each distinct feed once. This is
   open design work. Until it is done, the spec has an unbounded enumeration
-  where it had a limit.
+  where it had a limit. **Measured 2026-12-05: no polynomial
+  characterization exists** (measured and argued; not proved in Lean). One writing already has `2^(n+1) − 1` feeds
+  for `n` restorable deletes. The union over writings has `1 + e·2^(e−1)`
+  for `e` negative conditions. Deciding membership in the union is NP-hard,
+  by a reduction from subgraph isomorphism (`docs/findings.md`, "A rule's
+  feeds have no polynomial characterization"). Decided
+  2026-12-05: the union stays the specification. `Rule.shares` becomes an
+  exact, on-demand membership test that never materializes the union, and
+  its worst-case cost is reported separately (NP-hard already with one
+  negative condition, by a reduction from directed Hamiltonian path).
 - **S5 (jinaga-spec#117). Vectors for the standard.** The normal-form vectors pin `fuelLeft`
   and an expected normal form produced by the current search. Replace them with
   vectors of the canonical form under the specified procedure, of pairs that
@@ -278,17 +287,23 @@ issue was found for it.
 
 1. S1–S5 above (jinaga-spec#113–#117): the isomorphism standard and the
    removal of the limits. S2 and S3 must land before any library's C1/C2/D2
-   work can be checked against vectors; S1 waits on S4.
+   work can be checked against vectors; S1 waits on S4 (see S4 above).
 2. **Anonymous readers** (jinaga-spec#118, decided 2026-12-05; done): the
    spec models them. jinaga-server serves `/read` and feeds to an
    unauthenticated caller under rules with no user query (public data), and
    production relies on it. The endpoints read at an optional reader, and a
-   rule with no user query is the only kind that admits an anonymous one. A
-   refusal is 401 with `WWW-Authenticate: Bearer` to an anonymous reader and
-   403 to a user, on every read endpoint (GraphQL over HTTP's practice for a
-   request with no credentials), except a refusal of the request's shape,
-   which reads no store and no reader: 403 to every reader. `/load` refuses nothing, and keeps the
-   records of the two kinds of reader apart.
+   rule with no user query is the only kind that admits an anonymous one.
+   Refusals follow GraphQL over HTTP's practice for a request with no
+   credentials:
+   - a refusal of the request's shape reads no store and no reader, and is
+     403 to every reader;
+   - otherwise a user gets 403;
+   - an anonymous reader gets 401 with `WWW-Authenticate: Bearer` only when
+     a token could help (on the content read, when some rule with a user
+     query matches the proof), and 403 otherwise.
+
+   `/load` refuses nothing, and keeps the records of the two kinds of
+   reader apart.
 3. **Rooting** (decided 2026-12-05): the spec's `isRootedDeep` stands, and
    jinaga.js relaxes its rule that a match's first condition must be a path
    condition (jinaga.js item 9).
