@@ -2910,14 +2910,15 @@ dropped and, before one event in eight, a user subscribing to a feed of one
 of the history's proofs, and checks `stream_served`, `stream_current` and
 `feed_wakes` on every request, under the history's policy and under the
 same policy with every rule written again in another order (jinaga-spec#104);
-the mutants run under the second. Counts are from the run of 2026-12-04
-(the last row 2026-12-05, after #104 merged), 1000 histories each.
+the mutants run under the second. Counts are from the run of 2026-12-05,
+after #104 merged and the 400 for a feed that is not bound, 1000 histories
+each.
 
 | stream mutant | caught on (seed 1, seed 2) | by | named vector |
 |---|---|---|---|
-| wake only on the feed's own inverses (jinaga-server's unintersected stream) | 146, 145 | `feed_wakes`, `stream_current` | `membership-arrives` |
-| wake on a user query's gained results only | 76, 72 | `feed_wakes`, `stream_current` | `membership-removed` |
-| serve a woken page without the distribution check (the bypass) | 467, 467 | `stream_served`, `stream_current` | `membership-removed`, `document-while-refused` |
+| wake only on the feed's own inverses (jinaga-server's unintersected stream) | 126, 123 | `feed_wakes`, `stream_current` | `membership-arrives` |
+| wake on a user query's gained results only | 63, 62 | `feed_wakes`, `stream_current` | `membership-removed` |
+| serve a woken page without the distribution check (the bypass) | 465, 468 | `stream_served`, `stream_current` | `membership-removed`, `document-while-refused` |
 | wake on every batch | (sound and live) | none | `unrelated-save` |
 | wake on a user query's candidates for any reader | (sound and live) | none | `another-member-joins` |
 | answer a feed that is not bound as one that is (RR-1) | (no bound feed differs) | none | `feed-wrong-givens` |

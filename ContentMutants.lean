@@ -934,7 +934,7 @@ def streamStepWith (m : StreamMutant) (k : Prepared) (s : MStreams) :
   | .event e => ({ s with replicator := s.replicator.step k.policy e, count := s.count + 1 }, [])
   | .subscribe u f =>
     let css := k.feedCorrs f.spec
-    let x : Subscription := { id := s.count, user := u, feed := f, last := k.feed s.replicator u f css m.check m.badRequest }
+    let x : Subscription := { id := s.count, user := u, feed := f, last := k.feed s.replicator u f css (badRequest := m.badRequest) }
     ({ s with subs := s.subs ++ [(x, css)], count := s.count + 1 }, [(x.id, x.last)])
 
 def streamMutants : List (String × StreamMutant) := [
