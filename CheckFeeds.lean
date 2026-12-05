@@ -692,8 +692,14 @@ def main (args : List String) : IO UInt32 := do
   -- The named rule whose unknowns tie: one normal form however written.
   unless (tiedUnknowns false).normalize.beq (tiedUnknowns true).normalize do
     throw <| IO.userError "tiedUnknowns has two normal forms"
+  -- The named rules: tiedUnknowns, and each normal-form vector pair that is
+  -- one writing. Random rules rarely tie in a way that tells the leaf orders
+  -- apart (`cycles-of-three-and-four` does), so a mutant is caught on them
+  -- however the seed falls.
+  let named := (tiedUnknowns false, tiedUnknowns true) ::
+    normalFormCases.filterMap fun c => if c.same then c.other.map (c.share, ·) else none
   normalCaught := (normalCaught.zip normalFormMutants).map fun (n, (_, mu)) =>
-    if (mu (tiedUnknowns false)).beq (mu (tiedUnknowns true)) then n else n + 1
+    n + (named.filter fun (a, b) => !(mu a).beq (mu b)).length
   if claims then
     IO.println s!"rule feeds: {written} specifications as rules, {prunedCount} connected writings of {everyCount} in every order, {ruleFeedCount} rule feeds; {t.shape} with a feed lost or misshapen, {t.page} pages wrong"
     IO.println s!"writing bound: exceeded on {boundOver} of {written} specifications as rules, reached on {boundTight}"
@@ -714,7 +720,7 @@ def main (args : List String) : IO UInt32 := do
   for ((label, _), n) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {t.specs + feedCases.length} specifications"
   for ((label, _), n) in normalFormMutants.zip normalCaught do
-    IO.println s!"  normal form mutant \"{label}\": caught on {n} of {written + 1} rules written again, tiedUnknowns included"
+    IO.println s!"  normal form mutant \"{label}\": caught on {n} of {written + named.length} rules written again, the named pairs included"
   if normalCaught.any (· == 0) then
     IO.println "a normal form mutant is caught on no rule"
     return 1
@@ -726,13 +732,14 @@ def main (args : List String) : IO UInt32 := do
   unless checkOk do
     IO.println "the connectivity check breaks a statement, or a mutant of it is caught on none"
     return 1
-  -- `commentsAndTags` written comments first: the first connected writing of
-  -- its normal form is tags first, whose feeds hold none of the
-  -- comments-first feed that stops at the hidden comments.
-  let R : Rule := { share := commentsAndTags false, user := none }
+  -- `commentsAndTags` written tags first: the first connected writing of
+  -- its normal form is comments first (canonical labelling, jinaga-spec#114),
+  -- whose feeds hold none of the tags-first feed that stops at the removed
+  -- tags (`feeds-of-another-order`).
+  let R : Rule := { share := commentsAndTags true, user := none }
   let one := (R.connectedWritings.take 1).flatMap (·.feeds)
   if R.share.feeds.all fun f => one.any f.equivalent then
-    IO.println "one connected order keeps every feed of commentsAndTags written comments first"
+    IO.println "one connected order keeps every feed of commentsAndTags written tags first"
     return 1
   match t.first with
   | none => return (if caught.any (· == 0) then 1 else 0)
