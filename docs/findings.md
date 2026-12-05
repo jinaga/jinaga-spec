@@ -3513,6 +3513,81 @@ jinaga.js, only the proofs whose feeds match its written order's; the spec
 distributes those of every connected order. No new divergence is filed: #480
 covers the refusal, and the narrower distribution follows from it.
 
+### A rule's feeds have no polynomial characterization (jinaga-spec#116, measured 2026-12-05)
+
+S4 asked for `Rule.feeds` defined without enumerating writings and
+polynomial apart from canonical labelling. Measured with today's
+enumeration, one feed of each normal form
+(`scripts/s4-measure/Measure.lean`, `lake env lean --run`), it cannot be:
+
+| family (given `g`) | size | rule feeds up to normal form |
+|---|---|---|
+| one match, `e` negative conditions of distinct types | e = 1..8 | 2, 5, 13, 33, 81, 193, 449, 1025 = `1 + e·2^(e−1)` (writings 1, 2, 6, 18, 50, 130, 322, 770) |
+| the same, of one type | e = 1..6 | `e + 1` |
+| `n` sibling matches of distinct types, one negative condition each | n = 1..6 | `1 + n·2^(n−1)` |
+| the same, of one type | n = 1..5 | `n + 1` |
+| `n` siblings with a restorable delete `!E{r [!E{s}]}`, distinct types | n = 1..4 | 3, 10, 35, 124 |
+| the same, of one type | n = 1..4 | 3, 6, 10, 15 |
+
+The rule with eight negative conditions (`rule-with-too-many-writings`) has
+770 writings, 6930 writing feeds and 1025 rule feeds. Enumerating them
+takes 11.6 s in Lean (interpreted) and 0.90 s in the port.
+
+Three lower bounds. They are measured and argued; none is proved in Lean:
+
+1. **The union over writings is exponential.** In the first family, the
+   writing that places a set `S` of negative conditions before condition
+   `c` gives `c`'s excluding feed with `S` as filters. The pair `(c, S)` is
+   invariant under renaming and reordering, so these feeds have pairwise
+   distinct normal forms: `1 + e·2^(e−1)` feeds from a rule of size `O(e)`.
+   One writing has `e + 1`.
+2. **One writing is already exponential.** The choice between filtering
+   and restoring gives `∏(1 + rᵢ)` feeds: `n` restorable deletes of distinct
+   types give `2^(n+1) − 1` feeds of one writing as written
+   (`Specification.feeds`), all of distinct normal forms. T7 makes any
+   `Rule.feeds` keep them, and a proof's own `p.feeds`, which
+   `Policy.distributes` builds on every request, has as many. The best
+   achievable cost is therefore proportional to the number of feeds, not
+   polynomial in the rule.
+3. **Membership is NP-hard** under the #104 definition, however it is
+   represented. The reduction is from directed subgraph isomorphism:
+   - The rule encodes a graph `G`: vertices are matches of type `V` joined
+     to `g`, and edges are matches of type `E` with roles `a` and `b` to two
+     vertices. It also has one cut match `c` with `!E{x}`.
+   - The feed is `H`'s encoding, then `c`, then `x`.
+   - The matches a writing can place before the cut are exactly the sets
+     closed under `Match.needs`, so `Rule.shares R f` holds iff `H` is a
+     subgraph of `G`.
+   - This was checked on six instances: path in path, triangle in path,
+     path in triangle, two disjoint edges in a triangle, an edge and an
+     isolated vertex in a triangle, and an out-star in a path.
+
+   So `Rule.shares`, `Rule.covers`, `Policy.distributes`, the fact read
+   and the feed endpoint are not polynomial even with polynomial canonical
+   labelling, unless P = NP.
+
+**Courses considered.** Each changes T7 or `Policy.distributes`, so the
+maintainer decides. #116 and #113 are paused until then; `writingBound`
+and `tooManyWritings` stay.
+
+* **R1.** A rule's feeds are those of one canonical connected writing, and
+  a proof's feeds are built from its own canonical writing, not its written
+  order.
+  - Cost: one writing's feeds. There is no union and no
+    subgraph-isomorphism test, and T7 for rule feeds holds by construction.
+  - It replaces #104's union. #104 rejected one canonical order only
+    because proofs kept written order.
+  - It needs a ruling against #55 ("refuse, not reorder"): it reorders,
+    but only among connected writings.
+* **R2.** Keep the union, computing each distinct feed once.
+  - Rule load grows as `e·2^(e−1)` (about 10⁷ feeds at `e = 20`), and
+    bound 3 leaves no shortcut.
+  - Without `writingBound`, load time is unbounded.
+* **R3.** Admit a proof feed that narrows a rule feed (extra filters or
+  matches).
+  - This widens `Policy.distributes`.
+  - It is query containment, which is NP-hard again.
+
 ### A policy is validated when it is loaded (jinaga-spec#101, decided 2026-12-04)
 
 jinaga-spec#92 proved T6 on the fact store under hypotheses that nothing

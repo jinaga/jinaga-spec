@@ -302,6 +302,17 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
+- jinaga-spec#116 (S4) and #113 (S1) are paused (2026-12-05). A rule's
+  feeds have no polynomial characterization: one writing has `2^(n+1) − 1`
+  feeds for `n` restorable deletes, the union over writings has
+  `1 + e·2^(e−1)` for `e` negative conditions, and membership in the union
+  is NP-hard (subgraph isomorphism). This is measured and argued, not
+  proved: `docs/findings.md`, "A rule's feeds have no polynomial
+  characterization", and `scripts/s4-measure/Measure.lean`. The maintainer
+  chooses a course among R1 (one canonical writing for rules and proofs),
+  R2 (keep the union) and R3 (narrowing cover). Until then `writingBound`
+  and `tooManyWritings` stay.
+
 - jinaga-server's `/load` does not keep the session's duty
   (jinaga-spec#101, 2026-12-04): `DistributedFactCache` drops a recorded
   batch five minutes after recording it (`distributed-fact-cache.ts`), not
