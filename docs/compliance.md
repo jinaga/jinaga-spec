@@ -98,7 +98,16 @@ would not deliver the speed the decision asks for.
   not enumerate writings: for example, show that the set of feeds is decided per
   level by which matches can cut, and build each distinct feed once. This is
   open design work. Until it is done, the spec has an unbounded enumeration
-  where it had a limit.
+  where it had a limit. **Measured 2026-12-05: no polynomial
+  characterization exists** (measured and argued; not proved in Lean). One writing already has `2^(n+1) − 1` feeds
+  for `n` restorable deletes. The union over writings has `1 + e·2^(e−1)`
+  for `e` negative conditions. Deciding membership in the union is NP-hard,
+  by a reduction from subgraph isomorphism (`docs/findings.md`, "A rule's
+  feeds have no polynomial characterization"). Decided
+  2026-12-05: the union stays the specification. `Rule.shares` becomes an
+  exact, on-demand membership test that never materializes the union, and
+  its worst-case cost is reported separately (NP-hard already with one
+  negative condition, by a reduction from directed Hamiltonian path).
 - **S5 (jinaga-spec#117). Vectors for the standard.** The S2 part is done:
   `vectors/normal-form/` carries each canonical form byte for byte and its
   key, pairs that are one writing or not, and the hard cases (`path-tree-4x3`,
@@ -291,7 +300,7 @@ issue was found for it.
    removal of the limits. S2 (jinaga-spec#114) is in review: the normal form
    is proved; that a form's canonical key decides equivalence is not yet. S3 must land
    before any library's C1/C2/D2 work can be checked against vectors; S1
-   waits on S4.
+   waits on S4 (see S4 above).
 2. **Anonymous readers** (jinaga-spec#118, decided 2026-12-05): the spec
    models them. jinaga-server serves `/read` and feeds to an unauthenticated
    caller under rules with no user query (public data), and production relies
