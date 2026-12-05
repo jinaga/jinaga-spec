@@ -2765,9 +2765,10 @@ that a subscription refused now fills in when the authorizing fact arrives.
 `Replicator.feed` decides each page on the store at the time of the page: a
 feed some rule covers for the reader is refused until the rule names the
 reader, and a page asked for after that is served. T7 (`feed_own`) proves
-the served half for a rule's own feed, when the feed is canonical and either
-the rule has no user query or the feed uses every given of the share
-specification; for other feeds it is `Rule.covers` read off the definition,
+the served half for a rule's own feed, requested bound (since 2026-12-05,
+when the feed endpoint began to answer 400 to a feed that is not), when the
+feed is canonical and either the rule has no user query or the feed uses
+every given of the share specification; for other feeds it is `Rule.covers` read off the definition,
 not a theorem. That
 is a decision per page, not a replacement for intersection. The spec does
 not model what asks for the page again. jinaga-server's stream, as read from
@@ -2776,14 +2777,180 @@ its source, wakes on the inverses of the feed's specification
 arriving; a rule's own,
 unintersected feed has no inverse that fires when the `Member` fact arrives,
 and the lifted user query is what supplied that wake-up. So removing the
-bypass needs another source of it, and nothing here states or proves one
-(jinaga-spec#102).
-(The content hold has its own: a held read is woken when a save may change
-what a rule's user query or key specification yields, `Policy.invalidates`,
-`wake_on_invalidates`. The feed endpoint has no counterpart.) A sound intersection would serve only the feeds
+bypass needs another source of it. jinaga-spec#102 states and proves one:
+"What wakes a feed's stream", below. A sound intersection would serve only the feeds
 that are some rule's feed, each gated by that rule's user query under the
 assignment the correspondence fixes, which is `Rule.covers` again; so the
 decision needs no intersection, and Lean models none.
+
+### What wakes a feed's stream (jinaga-spec#102, decided 2026-12-04)
+
+**The requirement.** Intersected feeds go (above), and with them the lifted
+user query that woke a refused subscription when the reader's membership
+arrived. What replaces it must be *live*: a batch that would change a page
+of a subscribed feed wakes the stream, a batch that changes only which rules
+name the reader included; and *safe*: a woken stream serves only what
+`Replicator.feed` serves, so waking is never a way around the check.
+
+**The rule (`Wake.lean`).** A page reads the store in two places: the feed's
+tuples, and, for each rule whose feeds correspond to the feed, the rule's
+user query under the assignment that correspondence fixes (`Rule.covers`).
+Which correspondences there are reads no store: they compare canonical forms
+of the feed and of the rule's feeds, and the policy does not change with a
+save. So a batch the store accepts wakes a stream (`Policy.wakesFeed`) when
+
+* it may change the tuples (`Proof.tuplesMayChange`): a given of the feed
+  arrives in it, or an inverse of the feed projecting every unknown
+  (`Specification.tupleSpec`, whose rows are a page's tuples) has a
+  candidate (`candidates`); or
+* it may change whether a rule names the reader: some user query the feed
+  endpoint runs for the feed (`Policy.feedUserProofs`, each rule's user query
+  under each of `Rule.assignments`) has a candidate row naming the reader
+  (`Proof.mayChange`, the content cache's own test).
+
+A rule's feeds are those of every writing of it that connects them, one of
+each normal form (`Rule.feeds`, jinaga-spec#104), not only the order it is
+written in. `Policy.feedUserProofs` is defined on `Rule.assignments`, the list
+`Rule.covers` iterates, in Lean and in the port (`assignments`,
+`content-store.ts`), so the user queries a stream wakes on are the ones the
+feed endpoint runs, whichever writing's feed the subscription corresponds
+to; `covers_stable` reads that from the definitions and needed no change
+when #104 landed. The vector `membership-arrives-other-writing` subscribes to
+a feed only another writing of the rule has (`commentsAndTags`, the rule
+written tags first, the subscription to the comments-first feed that stops
+at the hidden comments): a stream that wakes on the user queries of the
+rule's feeds in the order it is written misses the reader's membership.
+`commentsByAuthor` cannot show it: the only feed its two orders do not share
+is the ban's, whose givens leave the group unassigned, so no rule with a
+membership query is bound under it.
+
+A woken stream answers `Replicator.feed` on the store with the batch. A
+subscription is answered at once and stays open whatever the answer, as
+jinaga-server's stream does on `denied`. `Streams.step` models it, with pages
+whole as in `Replicator.feed` (no bookmarks).
+
+| theorem | file | says |
+|---|---|---|
+| `candidates_evaluate` | `Proofs/Stream.lean` | with no given of the subscription arriving, the candidates cover every row `evaluate` gains or loses, whether or not the givens are stored; `candidates_complete` now follows from it |
+| `isWellFormed_tupleSpec` | `Proofs/Wake.lean` | a bound feed's `tupleSpec` is well formed: the feed's givens and matches, which its first descendant checks, projecting only its unknowns |
+| `tuples_stable` | `Proofs/Wake.lean` | a fresh batch `tuplesMayChange` does not flag leaves a bound feed's tuples, as a set |
+| `covers_stable` | `Proofs/Wake.lean` | a fresh batch that flags no user query of `feedUserProofs` for `u` leaves `Rule.covers` for `u` (through `Rule.names_stable`) |
+| `feed_wakes` | `Proofs/Wake.lean` | **liveness**: a fresh batch after which a page of the feed to `u` differs from the page before (not `FeedResponse.Same`) wakes `u`'s stream |
+| `stream_served` | `Proofs/Wake.lean` | **safety**: every answer a request sends to a stream is `Replicator.feed`'s, on the store after the request |
+| `stream_relevant` | `Proofs/Wake.lean` | T1 for streams: every fact a stream's page names is tupled for its reader then |
+| `stream_sends` | `Proofs/Wake.lean` | **liveness, as sent**: a fresh batch after which a page of `x`'s feed differs from the page before sends `x` the new page |
+| `stream_current` | `Proofs/Wake.lean` | after any history, every open stream's last answer is `Same` as the page the feed endpoint gives now |
+
+No theorem has a hypothesis on its input beyond `Fresh`, which the store
+checks before it saves (`isFresh_iff`), so `stream_current` has none, except
+`candidates_evaluate`, which also needs no given of the feed to arrive in the
+batch (the anchor clause of `tuplesMayChange` checks that) and the
+specification well formed. The rule asks the latter of the feed itself:
+only a bound feed wakes (`Proof.bound`, decided by `Proof.bound_iff`; `bound`
+in `ports/typescript/content-store.ts`, called by `wakesFeed` in
+`feed-stream.ts`), and a bound feed's `tupleSpec` is well formed
+(`isWellFormed_tupleSpec`). `feed_wakes` gets it from the case split: a
+feed that is not bound is answered 400 before and after any batch, which is
+`Same`, so the hypothesis of the liveness statement fails; a bound one has
+it. The negative vectors are `feed-not-well-formed` and `feed-wrong-givens`:
+400 at once, and no wake.
+
+**Removal is covered, not weakened away.** The statement compares the page
+before and after, a refusal included, so a batch that revokes the reader
+must wake the stream. It does: a `Removal` of the reader's membership is a
+candidate of the user query's inverse for lost results, which goes through
+its negative existential condition, and a `Restore` of it one of the
+inverse for gained results nested in it (`membership-removed`). A deletion in
+Jinaga is a fact and a negative condition, the same case. So liveness holds
+in the strongest form the issue asks, on every fresh batch.
+
+What the theorems do not say: that a stream is woken *only* when a page
+changes. The candidates over-approximate (a woken stream may send the page
+it sent before), and nothing bounds them. That the rule wakes on what it
+should and no more is pinned by vectors (`unrelated-save`,
+`another-member-joins`), not by a theorem.
+
+**Decisions** (jinaga-spec#102, 2026-12-04; to confirm):
+
+1. *A given arriving wakes the stream*, as jinaga-server's anchor listeners
+   do (jinaga/jinaga.js#129). The proof needs it: `inverses_complete` covers
+   only batches in which no given of the subscription arrives, and when one
+   does, `candidates` gives `read`'s rows, which are none while another given
+   is not stored, though a page (which reads `evaluate`, not `read`) may
+   change. No vector or random history tells a stream without it apart, so
+   it has no mutant.
+2. *The feed endpoint answers 400 to a feed that is not bound* (well formed,
+   connected, the right number of givens: `Proof.bound`, checked before the
+   rules, as `/read` checks a proof, RR-1); such a stream never wakes
+   (`Policy.wakesFeed` asks `f.bound` first). This replaces the decision of
+   2026-12-04 that such a feed woke on every batch, which the user rejected
+   on PR #108 (2026-12-05): a stream wakes only when its page may change,
+   and a 400 is the same on every store. jinaga-server validates a feed
+   before it builds it: `POST /feeds` parses the specification, refuses a
+   start whose number or types do not match the givens with `Invalid` (400),
+   checks purge compliance, and only then calls `buildFeeds`; `GET
+   /feeds/:hash` serves only feeds the server built (`http/router.ts`, as
+   read from its source). So the 400 does not change what jinaga-server
+   serves. What it costs the spec: `feed_own` (T7) now assumes the requested
+   feed bound, which #101's policy check gives for a rule's own feeds, and
+   `feed_erase` (T5) that the feed and its erasure are both bound or
+   neither is, as `read_erase` assumes of proofs.
+3. *A woken stream always answers*, with `Replicator.feed`'s page, even when
+   it is the page it sent before; a server that sends only new tuples is the
+   same up to `FeedResponse.Same`.
+4. *A user query wakes a stream only through a row naming its reader*
+   (`Proof.mayChange` of the reader), so another member joining wakes only
+   that member's streams (`another-member-joins`).
+5. *A policy change is not a save.* The rules are fixed in the model; a
+   replicator whose rules change re-checks every open stream.
+
+**Mutants** (`streamMutants`, `ContentMutants.lean`, written before the
+statements). `check-content` runs each history a third time with its reads
+dropped and, before one event in eight, a user subscribing to a feed of one
+of the history's proofs, and checks `stream_served`, `stream_current` and
+`feed_wakes` on every request, under the history's policy and under the
+same policy with every rule written again in another order (jinaga-spec#104);
+the mutants run under the second. Counts are from the run of 2026-12-05,
+after #104 merged and the 400 for a feed that is not bound, 1000 histories
+each.
+
+| stream mutant | caught on (seed 1, seed 2) | by | named vector |
+|---|---|---|---|
+| wake only on the feed's own inverses (jinaga-server's unintersected stream) | 126, 123 | `feed_wakes`, `stream_current` | `membership-arrives` |
+| wake on a user query's gained results only | 63, 62 | `feed_wakes`, `stream_current` | `membership-removed` |
+| serve a woken page without the distribution check (the bypass) | 427, 415 | `stream_served`, `stream_current` | `membership-removed`, `document-while-refused` |
+| wake on every batch | (sound and live) | none | `unrelated-save` |
+| wake on a user query's candidates for any reader | (sound and live) | none | `another-member-joins` |
+| answer a feed that is not bound as one that is (RR-1) | (no bound feed differs) | none | `feed-wrong-givens` |
+| wake a stream of a feed that is not bound | (sound and live) | none | `feed-not-well-formed`, `feed-wrong-givens` |
+| wake on the user queries of a rule's feeds in the order it is written | 2, 1 | `feed_wakes`, `stream_current` | `membership-arrives-other-writing` |
+
+The four marked "none" break no statement: three wake too often, and the
+fourth answers a feed that is not bound, which `Replicator.feed` refuses
+by definition (RR-1) and random histories, subscribing only to the feeds of
+bound proofs, never ask. Only the vectors catch them. The
+last row breaks `stream_current` but is rare at random: a rule's feed of
+every unknown has one normal form in every order, so only a subscription to
+a feed cut at a negative existential condition, refused until a membership
+arrives, tells it apart. The vector `membership-arrives-other-writing` is
+what pins it; `check-content` still requires it to be caught (decided
+2026-12-05), and on seed 2 another 1000 histories would miss it with chance
+about 37%, so a change to the generator may turn that check red before the
+vector does. The port (`ports/typescript/feed-stream.ts`) passes every vector,
+and its runner holds the same eight mutants, one parameterized family, to
+them.
+
+**What jinaga-server must change** (for jinaga/jinaga-server#323, item 4; a
+draft, not filed): with `feedPreVerified` and `intersectedFeedOwners` gone,
+every page goes through `feedWithDistribution`, and a `FeedStreamSession`
+registers, beside the feed's inverses and its anchors, a listener on each
+inverse (for gained and for lost results) of the user query of every
+distribution rule one of whose feeds corresponds to the session's feed, run
+with the givens that correspondence assigns; a result whose projected user
+is the session's user wakes the cycle, without adding references to the
+waitlist, as an anchor listener does. The listeners are per session, since
+the feed hash is shared across users and the user query's candidates are
+read for one reader.
 
 ### A rule is read as its canonical form (jinaga-spec#94, decided 2026-12-04)
 
@@ -3746,5 +3913,7 @@ results: the inverses of a child specification (`invertProjection`) are not
 ported. In the cascade model: `groupBy`,
 `filter` and `flatten` below the root; and the caches of the steps other than
 `groupBy`, the aggregates and `defineProperty`. Conditions on givens are modelled for the inverse algorithm and
-the stream, not for the split. Skeleton canonicity (feed hashes), the stream
-session's wake-ups (liveness), and distribution soundness are not started.
+the stream, not for the split. Skeleton canonicity (feed hashes) and
+distribution soundness are not started. What wakes a feed's stream is modelled
+for whole pages (`Wake.lean`, jinaga-spec#102); bookmarks, paging and the
+stream session's waitlist are not.

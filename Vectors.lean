@@ -864,13 +864,9 @@ def checkContentCases : IO Unit := do
 def feedResponseToJson : FeedResponse → Json
   | .page ts => Json.mkObj [("status", Json.num 200), ("code", "ok"),
       ("tuples", Json.arr (ts.map fun t => Json.arr (t.map fun (x : Nat) => Json.num x).toArray).toArray)]
+  | .badRequest => Json.mkObj [("status", Json.num 400), ("code", "bad_request")]
   | .unauthenticated => Json.mkObj [("status", Json.num 401), ("code", "unauthenticated")]
   | .forbidden => Json.mkObj [("status", Json.num 403), ("code", "forbidden")]
-
-/-- A feed's answer, comparable: its tuples as a set. -/
-def JinagaSpec.FeedResponse.key : FeedResponse → FeedResponse
-  | .page ts => .page (ts.eraseDups.mergeSort (· ≤ ·))
-  | resp => resp
 
 /-- Each feed of the read `p`, as the feed endpoint answers `u` (`Replicator.feed`). -/
 def feedAnswers (P : Policy) (r : Replicator) (u : Option User) (p : Proof) : List FeedResponse :=
@@ -882,7 +878,7 @@ def feedAnswersWith (m : FactMutant) (k : Prepared) (r : Replicator) (user : Opt
   match user with
   | none => p.feeds.map fun _ => .unauthenticated
   | some u => (p.feeds.zip (m.distribution.serves k r.store u p)).map fun (f, served) =>
-    if served then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens)) else .forbidden
+    if !f.bound then .badRequest else if served then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens)) else .forbidden
 
 /-- Each read's answer, and each of its feeds' (`feedAnswers`), by the fact read `m` makes. -/
 def JinagaSpec.FactReadCase.runWith (c : FactReadCase) (m : Option FactMutant) :
@@ -941,6 +937,56 @@ def checkFactReadCases : IO Unit := do
     unless factReadCases.any (·.catches.contains label) do
       throw <| IO.userError s!"no fact read vector catches the mutant \"{label}\""
 
+/-! ## Stream vectors -/
+
+/-- The answers each request of the case sends, as `(stream, answer)`: by
+`Streams.step`, or by the stream mutant `m`. -/
+def JinagaSpec.StreamCase.runWith (c : StreamCase) (m : Option StreamMutant) : List (List (Nat × FeedResponse)) :=
+  match m with
+  | none => (c.requests.foldl (fun (out, s) q => let (s', a) := s.step c.policy q
+      (out ++ [a.map fun (x, r) => (x.id, r.key)], s')) (([] : List (List (Nat × FeedResponse))), Streams.empty)).1
+  | some m =>
+    let k := Prepared.of c.policy
+    (c.requests.foldl (fun (out, s) q => let (s', a) := streamStepWith m k s q
+      (out ++ [a.map fun (i, r) => (i, r.key)], s')) (([] : List (List (Nat × FeedResponse))),
+        ({ replicator := .empty } : MStreams))).1
+
+def streamVector (c : StreamCase) : Json := Id.run do
+  let answers := c.runWith none
+  let steps := (c.steps.zip answers).map fun (step, a) =>
+    let expected := ("expected", Json.arr (a.map fun (i, r) =>
+      Json.mkObj [("stream", Json.num i), ("answer", feedResponseToJson r)]).toArray)
+    match step with
+    | .save B => Json.mkObj [("save", Json.arr (B.map factToJson).toArray), expected]
+    | .subscribe u gs => Json.mkObj [("subscribe", Json.mkObj [("user", Json.num u),
+        ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray)]), expected]
+  return Json.mkObj [
+    ("name", c.name),
+    ("description", c.description),
+    ("source", c.source),
+    ("feed", specificationToJson c.feed),
+    ("text", describeSpecification c.feed),
+    ("rules", rulesToJson c.rules),
+    ("steps", Json.arr steps.toArray)]
+
+/-- The stream mutant family with no field changed answers as
+`Streams.step`; each case catches the mutants it names; every mutant is
+caught by some case. -/
+def checkStreamCases : IO Unit := do
+  for c in streamCases do
+    let oracle := c.runWith none
+    unless c.runWith (some {}) == oracle do
+      throw <| IO.userError s!"stream case {c.name}: the mutant family differs from Streams.step"
+    for label in c.catches do
+      match streamMutants.find? (·.1 == label) with
+      | none => throw <| IO.userError s!"stream case {c.name}: no mutant named {label}"
+      | some (_, m) =>
+        unless c.runWith (some m) != oracle do
+          throw <| IO.userError s!"stream case {c.name} does not catch the mutant \"{label}\""
+  for (label, _) in streamMutants do
+    unless streamCases.any (·.catches.contains label) do
+      throw <| IO.userError s!"no stream vector catches the mutant \"{label}\""
+
 def main (args : List String) : IO Unit := do
   let root : System.FilePath := args.headD "vectors"
   let splitDir := root / "split"
@@ -972,6 +1018,11 @@ def main (args : List String) : IO Unit := do
   checkFactReadCases
   for c in factReadCases do
     IO.FS.writeFile (factReadDir / s!"{c.name}.json") ((factReadVector c).pretty ++ "\n")
+  let streamDir := root / "feed-stream"
+  IO.FS.createDirAll streamDir
+  checkStreamCases
+  for c in streamCases do
+    IO.FS.writeFile (streamDir / s!"{c.name}.json") ((streamVector c).pretty ++ "\n")
   IO.FS.createDirAll feedsDir
   IO.FS.createDirAll splitDir
   IO.FS.createDirAll wfDir
@@ -1032,4 +1083,4 @@ def main (args : List String) : IO Unit := do
   for c in JinagaSpec.Cascade.cases do
     CascadeVectors.check c
     IO.FS.writeFile (cascadeDir / s!"{c.name}.json") ((CascadeVectors.vector c).pretty ++ "\n")
-  IO.println s!"wrote {cases.length} split vectors to {splitDir}, {wellFormedCases.length} well-formedness vectors to {wfDir}, {inverseAll.length} inverse vectors to {inverseDir}, {feedAll.length} feed vectors to {feedsDir}, {distinctLabelsCases.length} renaming vectors to {distinctDir}, {contentCases.length} content vectors to {contentDir}, and {factReadCases.length} fact read vectors to {factReadDir}"
+  IO.println s!"wrote {cases.length} split vectors to {splitDir}, {wellFormedCases.length} well-formedness vectors to {wfDir}, {inverseAll.length} inverse vectors to {inverseDir}, {feedAll.length} feed vectors to {feedsDir}, {distinctLabelsCases.length} renaming vectors to {distinctDir}, {contentCases.length} content vectors to {contentDir}, {factReadCases.length} fact read vectors to {factReadDir}, and {streamCases.length} stream vectors to {streamDir}"

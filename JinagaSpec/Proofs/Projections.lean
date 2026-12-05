@@ -27,7 +27,8 @@ What T5 does not cover:
   these: changing it changes who is named.
 * `Proof.bound` (RR-1) reads the projection, as every endpoint that takes a
   specification does: a projection that names a label out of scope is a 400.
-  `read_erase` assumes both proofs bound.
+  `read_erase` assumes both proofs bound, and `feed_erase` that both feeds
+  are bound or neither is.
 * The fact read (`FactRead.lean`) keeps `Specification.projectsOutputs`, a
   structural test on the projection that decides what the read may return
   (jinaga-spec#88 keeps it as the sufficient test for T3). Its decision
@@ -276,11 +277,14 @@ theorem distributes_erase {P : Policy} (u : User) (p : Proof) (g : Graph) :
     rfl
 
 /-- **T5, the feed endpoint.** A feed request whose specification differs
-only in fact, field and hash projections gets the same answer. -/
-theorem feed_erase {P : Policy} (r : Replicator) (user : Option User) (f : Proof) :
+only in fact, field and hash projections gets the same answer, when both
+are bound or neither is (`Proof.bound` reads the projection: 400 for one
+that names a label out of scope). -/
+theorem feed_erase {P : Policy} (r : Replicator) (user : Option User) (f : Proof)
+    (hb : ({ f with spec := f.spec.erase } : Proof).bound = f.bound) :
     r.feed P user { f with spec := f.spec.erase } = r.feed P user f := by
   have hc : ∀ t, f.spec.erase.correspondences t = f.spec.correspondences t := fun _ => correspondences_key rfl rfl
-  cases user <;> simp only [Replicator.feed, Rule.covers, Rule.assignments, hc] <;> rfl
+  cases user <;> simp only [Replicator.feed, Rule.covers, Rule.assignments, hc, hb] <;> rfl
 
 /-- **T5, the content read.** Two bound proofs whose specifications differ
 only in fact, field and hash projections, run with the same givens, get the
