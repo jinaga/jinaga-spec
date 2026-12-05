@@ -749,13 +749,16 @@ normal form's key (`specKey`), and for a pair, the other specification, its
 normal form and key, and whether the two are one writing. -/
 def normalFormVector (c : NormalFormCase) : Json :=
   let keyJson (s : Specification) : Json := Json.arr ((specKey s).map fun (n : Nat) => Json.num (n : Lean.JsonNumber)).toArray
-  Json.mkObj (([("name", c.name), ("description", c.description), ("share", specificationToJson c.share),
+  Json.mkObj ((([("name", c.name), ("description", c.description), ("share", specificationToJson c.share),
     ("shareText", describeSpecification c.share), ("normalForm", specificationToJson c.share.normalize),
     ("key", keyJson c.share.normalize)] : List (String × Json)) ++
     match c.other with
     | some o => [("other", specificationToJson o), ("otherText", describeSpecification o),
         ("otherNormalForm", specificationToJson o.normalize), ("otherKey", keyJson o.normalize), ("same", Json.bool c.same)]
-    | none => [])
+    | none => []) ++
+    (if c.renamedBy.isEmpty then [] else
+      [("renaming", Json.arr (c.renamedBy.map fun (x, y) => Json.arr #[Json.str x, Json.str y]).toArray),
+        ("legalRenaming", Json.bool (c.share.isLegalRenaming (renamingOf c.renamedBy)))]))
 
 def readResponseToJson : ReadResponse → Json
   | .results rs => Json.mkObj [("status", Json.num 200), ("code", "ok"), ("results", resultsToJson rs)]
@@ -1036,6 +1039,9 @@ def main (args : List String) : IO Unit := do
     if let some o := c.other then
       unless c.share.normalize.beq o.normalize == c.same do
         throw <| IO.userError s!"{c.name}: the normal forms are not as the case says"
+    -- A legal renaming keeps the normal form (`normalize_relabel`).
+    if !c.renamedBy.isEmpty && c.share.isLegalRenaming (renamingOf c.renamedBy) && !c.same then
+      throw <| IO.userError s!"{c.name}: a legal renaming with another normal form"
     IO.FS.writeFile (normalFormDir / s!"{c.name}.json") ((normalFormVector c).pretty ++ "\n")
   let factReadDir := root / "fact-read"
   IO.FS.createDirAll factReadDir

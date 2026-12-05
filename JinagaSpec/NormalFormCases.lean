@@ -96,6 +96,9 @@ structure NormalFormCase where
   share : Specification
   other : Option Specification := none
   same : Bool := true
+  /-- For a pair whose other is the specification renamed: the renaming, as
+  pairs (`renamingOf`). -/
+  renamedBy : List (Name × Name) := []
 
 def normalFormCases : List NormalFormCase := [
   { name := "tied-unknowns-a-first"
@@ -134,6 +137,18 @@ def normalFormCases : List NormalFormCase := [
   { name := "renamed"
     description := "The path tree with every unknown renamed: one writing, so one normal form (`normalize_relabel`)."
     share := pathTree 3 2, other := some (renamedAll (pathTree 3 2)) },
+  { name := "renaming-exchanges"
+    description := "The tree of `tiedUnknowns` with `a` and `b`, and `c` and `e`, exchanged: a legal renaming (`isLegalRenaming`), so one normal form (`normalize_relabel`)."
+    share := tiedUnknowns false, renamedBy := [("a", "b"), ("b", "a"), ("c", "e"), ("e", "c")],
+    other := some ((tiedUnknowns false).relabel (renamingOf [("a", "b"), ("b", "a"), ("c", "e"), ("e", "c")])) },
+  { name := "renaming-merges"
+    description := "The tree of `tiedUnknowns` with `d` renamed `c`: no legal renaming (two labels, one name), which `normalize_relabel` does not cover, and the normal forms differ."
+    share := tiedUnknowns false, renamedBy := [("d", "c")], same := false,
+    other := some ((tiedUnknowns false).relabel (renamingOf [("d", "c")])) },
+  { name := "renaming-names-a-given"
+    description := "The tree of `tiedUnknowns` with `a` renamed `g`, the given's name: no legal renaming, and the normal forms differ."
+    share := tiedUnknowns false, renamedBy := [("a", "g")], same := false,
+    other := some ((tiedUnknowns false).relabel (renamingOf [("a", "g")])) },
   { name := "reordered"
     description := "The path tree with its matches in the other order: one normal form (`normalize_reorders`)."
     share := pathTree 3 2, other := some { pathTree 3 2 with matchList := (pathTree 3 2).matchList.reverse } },

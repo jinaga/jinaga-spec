@@ -144,19 +144,15 @@ last checked; check the issue before acting on one.
   are exponential, so #101 refuses a rule whose bound on them exceeds
   1000 (`docs/findings.md`). A rule some of whose matches have no path
   condition has no feeds, as jinaga.js refuses it. Canonical naming is
-  individualization and refinement without a separate colour refinement:
-  the least key over the numberings that, one unknown at a time, give the
-  least key so far, branching on ties but those a checked symmetry takes
-  one followed to (`Specification.symmetric`, `orderings_complete`). Every
-  writing feed is normalized too, so a policy refuses at load a rule whose
-  searches take more than `normalizeFuel` = 10,000 steps
-  (`Rule.normalizesWithin`, about a second in the port; ten alike sibling
-  matches take 16 ms, seven alike negative conditions 0.4 s, where
-  branching on every tie took minutes). The check searches with fuel before
-  anything searches without it, and a loader runs it before it enumerates
-  a rule's writings (`Rule.isConnectable`, `Rule.feeds`). Trees joined by
-  path conditions still branch where the unnumbered unknowns' names do not
-  tell a leaf's parent apart; colour refinement would. A legal renaming is a function of
+  canonical labelling (jinaga-spec#114, `Label.lean`): colour refinement
+  (1-WL) of the specification's graph, individualization of the first
+  smallest non-trivial cell, the leaf of least key, and pruning of a branch
+  whose first leaf's key a found leaf already has, which never changes the
+  result (`explore_complete`). The hard cases (path trees 4x3, nests 4x3,
+  lopsided trees of 4 and 5, eight alike negatives) take at most about
+  0.1 s, Lean and port alike. `normalizeWithin` returns the fuel untouched,
+  so `Rule.normalizesWithin` always holds and `normalizationTooCostly` is
+  never returned; the refusal itself goes with S1 (jinaga-spec#113). A legal renaming is a function of
   names; one that names two sibling scopes' labels of one name apart is not
   covered. That the cut orders and the deduplication lose no feed is
   checked, not proved. Chosen without the user (the session could not ask);
@@ -207,9 +203,13 @@ last checked; check the issue before acting on one.
   matches stay two facts, both bound (`givens-equated`, `given-named-twice`).
   `e = d` after a path is the same fact as its hand-merged form
   (`merged-under-the-alias-rule`), and dropping it changes the form
-  (`dropped-identity`, jinaga/jinaga.js#478). The relation is decided here by
-  trying bijections; a port may number forms canonically instead, provided it
-  relates the same pairs and yields the same correspondences. The port's
+  (`dropped-identity`, jinaga/jinaga.js#478). The correspondences pair the
+  top-level nodes by their places in the two forms' canonical orders
+  (`Form.canon`, jinaga-spec#114) and confirm the pairing with `Form.equiv`:
+  sound by construction (`correspondences_sound`); that it finds every
+  correspondence the exhaustive search finds is checked (`check-feeds
+  claims`), not proved. `Form.equiv` still relates nested conditions by
+  trying bijections. The port's
   `canonical.ts` replaces `skeleton.ts`, and the probe's `skeleton` check is
   now `canonical`.
 - **A fact read is decided per feed** (jinaga-spec#83, decided 2026-12-03;

@@ -62,10 +62,15 @@ givens their matches use (`Specification.correspondences`), when some
 bijection of their top-level nodes, added to `γ`, makes their forms
 equivalent.
 
-This is a relation, decided here by trying each bijection. An implementation
-may decide it any other way, such as by numbering each form canonically and
-comparing the numberings, provided it relates exactly the same pairs and
-yields the same correspondences of givens. A correspondence fixes which given
+The correspondences do not try every bijection of the top-level nodes: they
+pair the nodes by their places in the two forms' canonical orders
+(`Form.canon`, the procedure of `Label.lean`), and keep a bijection of the
+givens when `Form.equiv` confirms the pairing, so every correspondence found
+is one (`correspondences_sound`); that none is missed is checked
+(`check-feeds claims`), not proved. Nested conditions are still related by
+trying each bijection. An implementation may decide the relation any other
+way, provided it relates exactly the same pairs and yields the same
+correspondences of givens. A correspondence fixes which given
 of one specification is which given of the other: a rule's given takes the
 fact of the reader's given it corresponds to, and a symmetric form relates
 each given assignment its symmetries allow, and no other.

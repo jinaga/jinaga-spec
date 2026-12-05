@@ -7,7 +7,9 @@
 // must equal `normalForm` byte for byte, and its key (`specKey`) `key`; the
 // search leaves the fuel as it is (`normalizeWithin`). A pair carries a second
 // specification, `other`, with its normal form and key, and `same`: whether
-// the two are one writing, so have one normal form.
+// the two are one writing, so have one normal form; where the other is the
+// specification renamed, `renaming` and whether it is legal
+// (`isLegalRenaming`), the hypothesis of `normalize_relabel`.
 //
 // The mutants of the procedure (Label.lean's three choices), here and not in
 // the spec:
@@ -26,7 +28,7 @@ import type { Specification } from "./well-formed.ts";
 import { colours, compareKeys, firstLeaf, lookup, minByKey, targetCell } from "./label.ts";
 import type { Cell, Key, Table } from "./label.ts";
 import type { LEdge } from "./writings.ts";
-import { eraseProjection, leafKey, named, normalize, normalizeWithin, specCell, specEdges, specGraph, specKey, unknowns } from "./writings.ts";
+import { eraseProjection, isLegalRenaming, leafKey, named, relabel, renamingOf, normalize, normalizeWithin, specCell, specEdges, specGraph, specKey, unknowns } from "./writings.ts";
 import { fuelLeft, normalizeFuel } from "./content-store.ts";
 
 /** The value as JSON would carry it. */
@@ -52,6 +54,11 @@ for (const v of vectors) {
     if (v.other === undefined) continue;
     check(`${v.name} (other)`, v.other, v.otherNormalForm, v.otherKey);
     if (isDeepStrictEqual(v.key, v.otherKey) !== v.same) problems.push(`${v.name}: same is ${v.same}, the keys say otherwise`);
+    if (v.renaming === undefined) continue;
+    // The other is the specification renamed; a legal renaming keeps the normal form.
+    const rho = renamingOf(v.renaming);
+    if (isLegalRenaming(v.share, rho) !== v.legalRenaming) problems.push(`${v.name}: isLegalRenaming is not ${v.legalRenaming}`);
+    if (!isDeepStrictEqual(asJson(relabel(rho, v.share)), v.other)) problems.push(`${v.name}: other is not the specification renamed`);
 }
 for (const p of problems) console.log(`FAIL ${p}`);
 console.log(`${vectors.length - new Set(problems.map(p => p.split(/[: ]/)[0])).size} of ${vectors.length} normal form vectors pass`);

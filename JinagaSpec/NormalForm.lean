@@ -25,19 +25,18 @@ only in those orders (`Specification.Reorders`) sort alike
 **Names.** Sorting reads the unknowns' names, so the normal form first names
 them canonically (`Specification.leastNamed`): the unknowns are numbered, the
 first `u0`, the next `u1`, and so on (`canonicalName`; `u` gains `_` until no
-given's name begins with it), in the numbering whose sorted specification
-has the least key (`specKey`). The numberings are not all tried. They are
-found one unknown at a time, individualization and refinement as in
-canonical graph labelling: the next unknown is each of those whose number,
-the unknowns not yet numbered all named `u` alike, gives the least key so
-far (`orderings`). Where one does, that is the only one tried; where several
-tie, each is, and the least of what they lead to is taken. A choice reads
-only the givens' names, the types, roles and structure of the matches and
-conditions, and the numbers already given, never an unknown's own name, so
-two specifications that differ in their unknowns' names (a legal renaming,
-`Specification.LegalRenaming`) have the same normal form
-(`Specification.normalize_relabel`), and so do two that differ in order too
-(`Specification.Rewrites`, `Specification.normalize_rewrites`).
+given's name begins with it), in the order of the canonical leaf of
+`Label.lean` (jinaga-spec#114): colour refinement of the specification's graph
+(`Specification.graph`), individualization of the target cell's unknowns, and
+of the leaves found, the one whose sorted specification has the least key
+(`specKey`). The graph compares names only for equality, so two
+specifications that differ in their unknowns' names (a legal renaming,
+`Specification.LegalRenaming`, decided by `Specification.isLegalRenaming`)
+have the same normal form (`Specification.normalize_relabel`), and so do two
+that differ in order too (`Specification.Rewrites`,
+`Specification.normalize_rewrites`); two have the same normal form exactly
+when both are writings of one specification
+(`Specification.normalize_eq_iff`).
 
 A renaming is a function of names: every occurrence of a label is renamed
 alike. Two sibling existential conditions, or two child specifications, may
@@ -49,21 +48,11 @@ normal forms (`docs/findings.md`).
 The givens keep their names: a given's identity is its position, so a
 renaming of the givens is another rule.
 
-Ties need two unknowns that the numbers so far do not tell apart: two
-alike, which lead to the same normal form, or two whose difference lies
-further from the numbered ones than the names `u` show (`tiedUnknowns`,
-`NormalFormCases.lean`). The search skips a tied unknown that a checked
-symmetry of the specification takes a kept one to
-(`Specification.symmetric`), which leaves the least key unchanged
-(`Specification.mem_named_namings`); a tie with no symmetry the candidates
-find, or that is no symmetry, multiplies the work by the number of tied
-unknowns. Trees joined by path conditions still branch so: a leaf under the
-parent of the numbered one and a leaf under another tie, the parents both
-named `u`. A policy normalizes each rule and each of its writing feeds,
-once, when it is loaded, and refuses a rule whose searches take more than
-`normalizeFuel` steps (`Rule.normalizesWithin`, `Content.lean`), counted
-with the fuel before any is searched without it
-(`Specification.normalizeWithin`).
+The search needs no fuel: refinement runs at most a round per node, and
+pruning (`explore`) skips a branch whose first leaf's key a found leaf
+already has, which never changes the result (`explore_complete`).
+`Specification.normalizeWithin` keeps its fuel for `Rule.normalizesWithin`
+until jinaga-spec#113 removes it.
 
 The normal form drops the fact, field and hash projections (`erase`): a feed
 reads none of them, and two rules that differ only in what they project have
@@ -283,6 +272,16 @@ no unknown as a given, or as another unknown. -/
 def Specification.LegalRenaming (s : Specification) (ρ : Name → Name) : Prop :=
   (∀ l ∈ s.given, ρ l.name = l.name) ∧
     ∀ x ∈ s.labelsIn ++ s.given.map (·.name), ∀ y ∈ s.labelsIn ++ s.given.map (·.name), ρ x = ρ y → x = y
+
+/-- Decides `LegalRenaming` (`Specification.isLegalRenaming_iff`): both
+quantify over the finitely many labels of `s` and its givens. -/
+def Specification.isLegalRenaming (s : Specification) (ρ : Name → Name) : Bool :=
+  let D := s.labelsIn ++ s.given.map (·.name)
+  s.given.all (fun l => ρ l.name == l.name) && D.all fun x => D.all fun y => ρ x != ρ y || x == y
+
+/-- The renaming a list of pairs gives: `x` to the name it is paired with
+first, a name it does not pair kept. -/
+def renamingOf (r : List (Name × Name)) (x : Name) : Name := ((r.find? (·.1 == x)).map (·.2)).getD x
 
 /-- `t` is `s` written again: its unknowns renamed legally, and the matches of
 every level and the conditions of every match in any order. -/

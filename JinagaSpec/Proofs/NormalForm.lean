@@ -13,20 +13,24 @@ every level and the conditions of every match in any order
 * **Sorting forgets order** (`Specification.sorted_reorders`): sorting is by
   keys no two different items share (`matchKey_prefixFree`,
   `conditionKey_prefixFree`, `mergeSort_key_perm`).
-* **The search reads no unknown's name.** `Chosen` is what `orderings`
-  finds (`mem_orderings`); a choice for one specification is a choice for
-  another under a correspondence `ρ` of their unknowns, when each numbering
-  scores alike under `ρ` (`Chosen.map`, `Chosen.unmap`). So the two find the
-  same named specifications, and the least is the same, since no two
-  specifications share a key (`specKey_inj`, `minByKey_congr`):
-  `leastNamed_eq_of`.
+* **The search reads no unknown's name.** The graph of a renamed
+  specification is the graph renamed (`Specification.graph_renamed`), and
+  refinement and the target cell commute with a renaming
+  (`CGraph.Renamed.colours`, `targetCell_map`), so the cells correspond
+  (`Specification.cell_corr`) and so do the leaves (`Chosen.map`,
+  `Chosen.unmap`) and their named specifications
+  (`Specification.named_corr`).
+* **Pruning changes nothing**: two leaves with one key give an automorphism
+  (`Specification.symmetry_of_named`), so `Specification.autPrunes` holds and
+  `explore_complete` applies; the least leaf is the least of every chosen
+  leaf (`Specification.leastNamed_spec`), the same for corresponding
+  specifications (`Specification.leastNamed_corr`).
 * **Renaming and reordering are such correspondences**:
-  `Specification.leastNamed_relabel` (a renamed specification under the
-  renamed numbering is the specification under the numbering: naming twice is
-  naming once, `Specification.relabel_relabel`, and a renaming keeps the
-  givens and tells the unknowns apart), `Specification.leastNamed_reorders`
-  (the identity: a reordering has the same labels, and sorts alike under every
-  naming, `Specification.relabel_reorders`).
+  `Specification.normalize_relabel` (a legal renaming,
+  `Specification.isLegalRenaming_iff`), `Specification.normalize_reorders`
+  (the identity: a reordering sorts alike and has the same edges,
+  `Specification.edges_reorders`); together `normalize_rewrites`, and with
+  `rewrites_normalize` its converse, `normalize_eq_iff`.
 -/
 namespace JinagaSpec
 
@@ -776,73 +780,6 @@ theorem Specification.edges_reorders {s t : Specification} (h : s.Reorders t) (e
   simp only [Specification.edges, List.mem_append, (edgesMatches_reorders _ l hl e).trans (edgesMatches_perm hp e),
     edgesProjection_reorders _ _ hproj e]
 
-mutual
-  theorem edgesMatches_ends {S : Name → Prop} {ctx : List (List Nat)} :
-      ∀ ms, (∀ y ∈ declaredInMatches ms ++ usedInMatches ms, S y) → ∀ e ∈ edgesMatches ctx ms, S e.1 ∧ S e.2.2
-    | [], _, _, h => by simp [edgesMatches] at h
-    | .mk u cs :: ms, hS, e, he => by
-      simp only [mem_labels_cons_match] at hS
-      simp only [edgesMatches, List.mem_cons, List.mem_append] at he
-      rcases he with (rfl | he) | he
-      · exact ⟨hS _ (.inl rfl), hS _ (.inl rfl)⟩
-      · exact edgesConditions_ends cs (hS _ (.inl rfl)) (fun y hy => hS y (.inr (.inl hy))) e he
-      · exact edgesMatches_ends ms (fun y hy => hS y (.inr (.inr hy))) e he
-
-  theorem edgesConditions_ends {S : Name → Prop} {ctx : List (List Nat)} {x : Name} :
-      ∀ cs, S x → (∀ y ∈ declaredInConditions cs ++ usedInConditions cs, S y) →
-        ∀ e ∈ edgesConditions ctx x cs, S e.1 ∧ S e.2.2
-    | [], _, _, _, h => by simp [edgesConditions] at h
-    | .path pc :: cs, hx, hS, e, he => by
-      simp only [mem_labels_cons_condition, declaredInCondition, usedInCondition, List.nil_append,
-        List.mem_singleton] at hS
-      simp only [edgesConditions, List.mem_cons] at he
-      rcases he with rfl | rfl | he
-      · exact ⟨hx, hS _ (.inl rfl)⟩
-      · exact ⟨hS _ (.inl rfl), hx⟩
-      · exact edgesConditions_ends cs hx (fun y hy => hS y (.inr hy)) e he
-    | .existential _ ms :: cs, hx, hS, e, he => by
-      simp only [mem_labels_cons_condition, declaredInCondition, usedInCondition] at hS
-      simp only [edgesConditions, List.mem_append] at he
-      rcases he with (he | he) | he
-      · simp only [scopeEdges, List.mem_flatMap, List.mem_cons, List.not_mem_nil, or_false] at he
-        obtain ⟨m, hm, rfl | rfl⟩ := he <;>
-          have := hS m.unknown.name (.inl (mem_labelsMatches.2 ⟨m, hm, by cases m; simp [declaredInMatches]⟩))
-        · exact ⟨hx, this⟩
-        · exact ⟨this, hx⟩
-      · exact edgesMatches_ends ms (fun y hy => hS y (.inl hy)) e he
-      · exact edgesConditions_ends cs hx (fun y hy => hS y (.inr hy)) e he
-end
-
-mutual
-  theorem edgesProjection_ends {S : Name → Prop} {ctx : List (List Nat)} :
-      ∀ p, (∀ y ∈ p.allLabels, S y) → ∀ e ∈ edgesProjection ctx p, S e.1 ∧ S e.2.2
-    | .fact _, _, _, h => by simp [edgesProjection] at h
-    | .composite cs, hS, e, he => edgesComponents_ends cs hS e he
-
-  theorem edgesComponents_ends {S : Name → Prop} {ctx : List (List Nat)} :
-      ∀ cs, (∀ y ∈ Component.allLabelsList cs, S y) → ∀ e ∈ edgesComponents ctx cs, S e.1 ∧ S e.2.2
-    | [], _, _, h => by simp [edgesComponents] at h
-    | .specification _ ms p :: cs, hS, e, he => by
-      simp only [Component.allLabelsList, Component.allLabels, List.mem_append] at hS
-      simp only [edgesComponents, List.mem_append] at he
-      rcases he with (he | he) | he
-      · exact edgesMatches_ends ms (fun y hy => hS y (.inl (.inl (List.mem_append.1 hy)))) e he
-      · exact edgesProjection_ends p (fun y hy => hS y (.inl (.inr hy))) e he
-      · exact edgesComponents_ends cs (fun y hy => hS y (.inr hy)) e he
-    | .fact .. :: cs, hS, e, he | .field .. :: cs, hS, e, he | .hash .. :: cs, hS, e, he => by
-      simp only [Component.allLabelsList, List.mem_append] at hS
-      exact edgesComponents_ends cs (fun y hy => hS y (.inr hy)) e (by simpa [edgesComponents] using he)
-end
-
-/-- Every edge is between labels of the specification. -/
-theorem Specification.edges_ends (s : Specification) : ∀ e ∈ s.edges, e.1 ∈ s.labelsIn ∧ e.2.2 ∈ s.labelsIn := by
-  intro e he
-  simp only [Specification.edges, List.mem_append] at he
-  rcases he with he | he
-  · exact edgesMatches_ends _ (fun y hy => by
-      simp only [Specification.labelsIn, List.mem_append]; exact .inl (List.mem_append.1 hy)) e he
-  · exact edgesProjection_ends _ (fun y hy => by simp [Specification.labelsIn, hy]) e he
-
 
 /-! ## The least named specification -/
 
@@ -1044,6 +981,25 @@ theorem Specification.relabel_of_id {f : Name → Name} {s : Specification} (hf 
     simp only [Specification.relabel, relabelMatches_id, relabelProjection_id]
   calc s.relabel f = (s.relabel id).relabel f := by rw [hid]
     _ = s := (Specification.relabel_relabel hf).trans hid
+
+/-- A list a map leaves as it is has each item fixed by the map. -/
+theorem eq_of_map_eq_self {α : Type} {f : α → α} : ∀ {l : List α}, l.map f = l → ∀ x ∈ l, f x = x
+  | [], _, _, hx => nomatch hx
+  | _ :: _, h, x, hx => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    rcases List.mem_cons.1 hx with rfl | hx
+    · exact h.1
+    · exact eq_of_map_eq_self h.2 x hx
+
+/-- Every edge is between labels of the specification: renaming every other
+name changes no edge (`Specification.relabel_of_id`, `edges_relabel`). -/
+theorem Specification.edges_ends (s : Specification) : ∀ e ∈ s.edges, e.1 ∈ s.labelsIn ∧ e.2.2 ∈ s.labelsIn := by
+  let f (x : Name) : Name := if x ∈ s.labelsIn then x else x ++ "'"
+  have hf (x : Name) (h : f x = x) : x ∈ s.labelsIn := Classical.byContradiction fun hx => by
+    have := congrArg String.length h
+    simp [f, hx] at this
+  have hmap := (s.edges_relabel f).symm.trans (congrArg Specification.edges (Specification.relabel_of_id fun x hx => by simp [f, hx]))
+  exact fun e he => have h := eq_of_map_eq_self hmap e he; ⟨hf _ (congrArg (·.1) h), hf _ (congrArg (·.2.2) h)⟩
 
 /-! ## Sorting alike -/
 
@@ -1358,6 +1314,33 @@ theorem Specification.rewrites_normalize (s : Specification) : s.erase.Rewrites 
   rw [Specification.normalize, ho]
   exact ⟨_, Specification.canonicalName_legal (fun x hx => hp.mem_iff.2 hx) (fun x hx => hp.mem_iff.1 hx),
     Specification.reorders_sorted _⟩
+
+mutual
+  theorem Projection.erase_erase : ∀ p : Projection, p.erase.erase = p.erase
+    | .fact _ => rfl
+    | .composite cs => by simp only [Projection.erase, Component.eraseList_erase cs]
+  theorem Component.eraseList_erase : ∀ cs : List Component, Component.eraseList (Component.eraseList cs) = Component.eraseList cs
+    | [] => rfl
+    | .specification n ms p :: cs => by
+      simp only [Component.eraseList, Projection.erase_erase p, Component.eraseList_erase cs]
+    | .fact .. :: cs | .field .. :: cs | .hash .. :: cs => by simp only [Component.eraseList, Component.eraseList_erase cs]
+end
+
+theorem Specification.isLegalRenaming_iff {s : Specification} {ρ : Name → Name} :
+    s.isLegalRenaming ρ = true ↔ s.LegalRenaming ρ := by
+  simp only [Specification.isLegalRenaming, Specification.LegalRenaming, Bool.and_eq_true, List.all_eq_true,
+    beq_iff_eq, Bool.or_eq_true, bne_iff_ne, ne_eq]
+  refine ⟨fun ⟨h1, h2⟩ => ⟨h1, fun x hx y hy h => (h2 x hx y hy).resolve_left (absurd h)⟩,
+    fun ⟨h1, h2⟩ => ⟨h1, fun x hx y hy => (Classical.em (ρ x = ρ y)).elim (fun h => .inr (h2 x hx y hy h)) .inl⟩⟩
+
+/-- **One normal form, one specification**: two specifications have the same
+normal form exactly when, their projections dropped, both are writings of
+one specification (`Specification.Rewrites`). -/
+theorem Specification.normalize_eq_iff {s t : Specification} :
+    s.normalize = t.normalize ↔ ∃ n, s.erase.Rewrites n ∧ t.erase.Rewrites n := by
+  refine ⟨fun h => ⟨_, s.rewrites_normalize, h ▸ t.rewrites_normalize⟩, fun ⟨n, hs, ht⟩ => ?_⟩
+  have h := (Specification.normalize_rewrites hs).trans (Specification.normalize_rewrites ht).symm
+  simpa only [Specification.normalize, Specification.erase, Projection.erase_erase] using h
 
 /-- The normal form `normalizeWithin` gives is the normal form. -/
 theorem Specification.normalizeWithin_normalize {fuel f : Nat} {s n : Specification}

@@ -3161,7 +3161,11 @@ version sorted by `describeMatch` text, which is not injective:
 both print `->a: T->b: U = g`, and `(g: U) { x: X [c1, c2] }` and `[c2, c1]`,
 both well formed, had different normal forms; now they have one.
 
-**The normal form is canonical under legal renaming, proved.** Sorting
+**The normal form is canonical under legal renaming, proved.** (The search
+described here, its symmetry pruning and its fuel are superseded by
+canonical labelling, jinaga-spec#114: see "Canonical labelling" below. The
+theorems `normalize_relabel`, `normalize_reorders` and `normalize_rewrites`
+are restated for it.) Sorting
 reads the unknowns' names, so the normal form names them first
 (`Specification.leastNamed`): `u0`, `u1`, ... in the order they are numbered
 (`canonicalName`; `u` gains `_` until no given's name begins with it, and the
@@ -3512,6 +3516,106 @@ document-first rule is not loaded at all. A connected rule distributes, in
 jinaga.js, only the proofs whose feeds match its written order's; the spec
 distributes those of every connected order. No new divergence is filed: #480
 covers the refusal, and the narrower distribution follows from it.
+
+### Canonical labelling (jinaga-spec#114, S2, 2026-12-05)
+
+The normal form, `Form.canon` and the correspondences of givens are one
+procedure, `JinagaSpec/Label.lean`, of the nauty class, its three choices
+fixed so that every implementation computes the same canonical form byte
+for byte:
+
+1. **Refinement**: colour refinement (1-WL, `CGraph.colours`). A name's next
+   colour is its rank among the signatures: its colour, then each edge from
+   it once, its label followed by the colour at its other end, sorted;
+   refined until the number of colours stops growing, at most once per node.
+   No fuel: the bound is the node count.
+2. **Target cell** (`targetCell`): the first smallest cell of two or more, in
+   colour order; when every cell is one name, the one of least colour. Chosen
+   because a small cell branches least, and the least colour among cells of
+   that size is a choice every implementation computes alike from the
+   ranks; the first largest cell, nauty's other common rule, gives another
+   canonical form on the path-joined trees (`path-tree`, `nest-4x3`,
+   `lopsided-tree`, `renamed`, `reordered`), so the rule must be fixed.
+3. **Leaf order**: the leaf of least key (`canonicalLeaf`), the key of a leaf
+   being the specification under that numbering, sorted (`specKey`).
+   Pruning skips a branch whose first leaf (`firstLeaf`) has the key of a
+   leaf already found at its node: two leaves with one key give an
+   automorphism (`alignWith`, `Specification.symmetry_of_named`), and an
+   automorphism that fixes the node maps the skipped branch onto a searched
+   one. `explore_complete`: the pruned search finds a leaf of every key the
+   unpruned one finds, so the result never changes (checked as well by the
+   TypeScript mutant "search without pruning", which must and does agree on
+   every vector).
+
+The specification's graph (`Specification.graph`): its givens and labels; a
+self-edge per declaration, labelled with the type and the scopes
+(existential flags, child names) it sits in; a path condition as an edge each
+way labelled with both role lists; an existential condition as an edge from
+its match's unknown to each unknown it declares, and back. Names are only
+compared for equality, so a legal renaming renames the graph
+(`Specification.graph_renamed`, `CGraph.Renamed.colours`, `targetCell_map`)
+and a reordering keeps its edges (`Specification.edges_reorders`).
+
+*Theorems.* `explore_sound`, `explore_complete`, `canonicalLeaf_least`,
+`firstLeaf_chosen` (`Proofs/Label.lean`); `Specification.cell_corr`,
+`named_corr`, `autPrunes`, `leastNamed_spec`, `leastNamed_corr`, then
+`normalize_relabel`, `normalize_reorders`, `normalize_rewrites` as before
+(`Proofs/NormalForm.lean`). Same canonical form iff one writing:
+`Specification.normalize_eq_iff`, two specifications have one normal form
+exactly when, their projections dropped, both are writings of one
+specification (from `normalize_rewrites` and `rewrites_normalize`). Every downstream theorem (`Rule.feeds_rewrites`, the `_normalize`
+and `_rewrite` families, `Policy.distributes_rewrite`) holds unchanged. The
+single hypothesis of the relabelling theorems is `LegalRenaming ρ` with
+`(s.relabel ρ).sorted = t.sorted`. `LegalRenaming` quantifies over the
+finitely many labels of `s` and its givens, so it is decided by
+`Specification.isLegalRenaming` (`isLegalRenaming_iff`; the port's
+`isLegalRenaming`), with the vectors `renaming-exchanges` (legal),
+`renaming-merges` and `renaming-names-a-given` (not legal, and the normal
+forms differ).
+
+*Correspondences.* `Specification.correspondences` pairs the top-level nodes
+of two forms by their places in the canonical orders (`Form.canon`: the same
+procedure on the form's graph, each condition keyed by its own canonical
+key) under each bijection of the givens, and keeps the bijection when
+`Form.equiv` confirms the pairing: sound by construction
+(`correspondences_sound`, `correspondences_refl`). That it finds every
+correspondence the exhaustive search of node bijections finds is **checked,
+not proved**: `check-feeds claims` compares the two on the rule, the rule
+written again and every pair of its feeds (1113 pairs on seed 1, all
+agreeing). The exhaustive search enumerated 14! bijections for the lopsided
+tree once it was no longer refused, and ran out of memory (13.7 GB);
+`Form.equiv` still relates nested conditions by trying bijections, the one
+isomorphism search left outside `Label.lean`.
+
+*Fuel.* `Specification.normalizeWithin` returns the fuel untouched, so
+`Rule.normalizesWithin` always holds, `normalizationTooCostly` is never
+returned, and every vector's `fuelLeft` is `normalizeFuel`; the fields and
+the refusal go with S1 (jinaga-spec#113). `content/rule-normalization-too-costly`
+now loads.
+
+*Cost* (milliseconds, the new search against the fuelled one, both in the
+TypeScript port; the fuelled one refused at 10,000 steps):
+
+| case | canonical labelling | fuelled search |
+|---|---|---|
+| alike negatives e=8 | 35 | 16 |
+| path tree 4x3 | 37 | 987 (refused) |
+| nest 4x3 | 39 | 11 |
+| lopsided m=4 | 18 | 1296 (refused) |
+| lopsided m=5 | 92 | 1801 (refused) |
+| path tree 3x2 | 2.4 | 3.9 |
+
+In compiled Lean every case takes at most about 0.12 s; the fuelled search
+took 0.97 s on negatives e=8 and about a second to refuse each refused case.
+
+*Vectors and mutants* (`vectors/normal-form/`, `run-normal-form-vectors.ts`,
+`check-feeds mutants`): refinement that ignores roles is caught by
+`roles-decide-the-order`; the first largest cell as target, by the
+path-joined trees; numbering in written order, by `tied-unknowns-b-first`
+and most others; search without pruning gives the same normal form on every
+vector, as it must; taking the search's first leaf, not the least, by
+`cycles-of-three-and-four` (two cycles, of three and of four, that colour
+refinement alone does not split).
 
 ### A policy is validated when it is loaded (jinaga-spec#101, decided 2026-12-04)
 

@@ -454,7 +454,9 @@ hash function:
   name nobody), `tooManyWritings` (the share
   specification's `writingBound` over 1000, jinaga-spec#104's limit),
   `normalizationTooCostly` (normalizing it and its feeds takes more than
-  `normalizeFuel` steps: `fuelLeft` null, jinaga-spec#104's cost check) and
+  `normalizeFuel` steps: `fuelLeft` null, jinaga-spec#104's cost check;
+  since canonical labelling, jinaga-spec#114, it never does, and
+  `fuelLeft` is always `normalizeFuel`) and
   `notConnectable` (not
   `connectable`), or null if it accepts it. A port's loader must compute the
   same and refuse a policy with any rule it refuses, naming the first; T6 on
@@ -642,27 +644,51 @@ them.
 
 ## `normal-form/<name>.json`
 
-The normal form of a rule whose unknowns tie for the next number, and the
-cost check's count (jinaga-spec#104). Generated from
+The canonical form of a specification under the procedure of
+`JinagaSpec/Label.lean` (jinaga-spec#114): colour refinement (1-WL) of the
+specification's graph, the first smallest cell of two or more as the target
+cell, and the leaf of least key. Generated from
 `JinagaSpec/NormalFormCases.lean`.
 
 ```jsonc
 {
-  "name": "alike-negatives",
+  "name": "renamed",
   "description": "...",
-  "share": { ... }, "shareText": "...",  // the rule's share specification
-  "normalForm": { ... },                 // Specification.normalize; null when the fuel refuses it
-  "shareFuelLeft": 9994,                 // what its search leaves of normalizeFuel; null if it needs more
-  "fuelLeft": 9668                       // Rule.fuelLeft normalizeFuel: the share's and every writing feed's
+  "share": { ... }, "shareText": "...",  // the specification
+  "normalForm": { ... },                 // Specification.normalize, byte for byte
+  "key": [1, 1, 103, ...],               // specKey of the normal form
+  // A pair only:
+  "other": { ... }, "otherText": "...",  // a second specification
+  "otherNormalForm": { ... }, "otherKey": [ ... ],
+  "same": true,                          // the two are one writing: their keys are equal
+  // A pair whose other is the specification renamed only:
+  "renaming": [["a", "b"], ["b", "a"]],  // renamingOf: each name to the one it is paired with
+  "legalRenaming": true                  // Specification.isLegalRenaming, normalize_relabel's hypothesis
 }
 ```
 
-A port's normal form must equal `normalForm`, and its counts the two fuel
-fields: a search that prunes no tie fails `alike-negatives` and
-`path-tree`; one that prunes every tie but the first, symmetry or not,
-fails `path-tree` and `lopsided-tree`, whose `fuelLeft` is null (the
-policy refuses the rule). `tied-unknowns-a-first` and `-b-first` are one
-tree written two ways, with one normal form.
+A port's normal form must equal `normalForm` and its key `key`, and for a
+pair, `otherNormalForm` and `otherKey`; two specifications are one writing
+exactly when their keys are equal (`normalize_eq_iff`, and
+`specKey_inj`). The cases: leaves that tie and are not alike
+(`tied-unknowns-a-first`, `-b-first`); alike negative conditions (5 and 8);
+path-joined trees (`path-tree`, `path-tree-4x3`, `nest-4x3`,
+`lopsided-tree` of 4 and 5), which the fuelled search refused; unknowns told
+apart only by their roles (`roles-decide-the-order`); two cycles that
+refinement alone does not split (`cycles-of-three-and-four`); and pairs that
+are one writing (`renamed`, `renaming-exchanges`, `reordered`,
+`conditions-in-either-order`, `cycles-of-three-and-four`) or not
+(`renaming-merges` and `renaming-names-a-given`, renamings that are not
+legal, the negative vectors of `isLegalRenaming`; `dropped-identity`,
+`given-named-twice`, `group-in-the-tuple`, `swapped-givens`). A port checks that
+`isLegalRenaming` gives `legalRenaming` and that `other` is the
+specification renamed. The correspondences of givens are
+pinned by the content vectors `symmetric-givens` and `swapped-givens`.
+The TypeScript runner checks four mutants of the procedure: refinement that
+ignores roles fails `roles-decide-the-order`; the first largest cell as the
+target cell gives another canonical form on the path-joined trees;
+numbering in written order fails `tied-unknowns-b-first` and most others;
+and search without pruning must give the same normal form on every vector.
 
 ## `fact-read/<name>.json`
 

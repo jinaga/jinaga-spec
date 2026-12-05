@@ -64,16 +64,22 @@ would not deliver the speed the decision asks for.
   10,000 steps) go, with `Rule.fuelLeft`, `Rule.normalizesWithin`, the
   `fuelLeft` field of the content, fact-read and normal-form vectors, and
   `rule-too-many-writings` / `rule-normalization-too-costly` as refusals.
-- **S2 (jinaga-spec#114). Specify the canonical labelling.** Replace `NormalForm.lean`'s
-  least-key search (individualization without refinement, pruned only by checked
-  symmetries) with colour refinement + individualization-refinement +
-  automorphism pruning, with the three choices fixed. Keep
-  `normalize_rewrites`, `normalize_relabel`, `normalize_reorders` and
-  `orderings_complete` restated for it. This subsumes jinaga-spec#110 (colour
-  refinement) and jinaga-spec#112 (`Form.equiv` by canonical numbering): one
-  canonical form serves `Form.equiv`, the correspondences of givens (from the
-  automorphism group's orbits), the normal form of a rule, and the feed's
-  identity.
+- **S2 (jinaga-spec#114). Specify the canonical labelling. Done.** `Label.lean`
+  fixes the procedure: colour refinement (1-WL, `CGraph.colours`); the
+  target cell, the first smallest cell of two or more in colour order
+  (`targetCell`); the leaf of least key (`canonicalLeaf`), a branch pruned when
+  its first leaf's key is one already found, which never changes the result
+  (`explore_complete`). `Specification.normalize` (`NormalForm.lean`) runs it
+  on the specification's graph; `normalize_rewrites`, `normalize_relabel` and
+  `normalize_reorders` hold as before, and `orderings_complete` is succeeded
+  by `explore_complete` and `canonicalLeaf_least`. `Form.canon`
+  (`Canonical.lean`) runs it on a form, and `Specification.correspondences`
+  pairs the nodes of the two canonical orders, confirmed by `Form.equiv`.
+  Left over: `Form.equiv` still relates nested conditions by trying
+  bijections, and that the canonical pairing finds every correspondence is
+  checked (`check-feeds claims`), not proved. No fuel: `normalizeWithin`
+  leaves it untouched, so `normalizationTooCostly` never fires until S1
+  removes it.
 - **S3 (jinaga-spec#115). Define feed identity.** A feed's wire hash is a hash of its canonical
   form and its start facts, so it no longer depends on match or condition
   order. This is the "skeleton canonicity (feed hashes)" that `findings.md`
@@ -86,16 +92,18 @@ would not deliver the speed the decision asks for.
   level by which matches can cut, and build each distinct feed once. This is
   open design work. Until it is done, the spec has an unbounded enumeration
   where it had a limit.
-- **S5 (jinaga-spec#117). Vectors for the standard.** The normal-form vectors pin `fuelLeft`
-  and an expected normal form produced by the current search. Replace them with
-  vectors of the canonical form under the specified procedure, of pairs that
-  are one or not, and of their correspondences of givens. Add path-joined trees
-  (`path tree 4×3`, `nest 4×3`, `lopsided m≥4`), which the limits refuse
-  today.
+- **S5 (jinaga-spec#117). Vectors for the standard.** The S2 part is done:
+  `vectors/normal-form/` carries each canonical form byte for byte and its
+  key, pairs that are one writing or not, and the hard cases (`path-tree-4x3`,
+  `nest-4x3`, `lopsided-tree` of 4 and 5, `alike-negatives-8`, and
+  `cycles-of-three-and-four`, which refinement alone does not split), with no
+  `fuelLeft`. The correspondences of givens are pinned by the content vectors
+  `symmetric-givens` and `swapped-givens`. Left: S3's feed identities.
 
 Note that jinaga.js and jinaga-server have no limits today because they have
-no search. jinaga.js loads `lopsided-tree`, which the spec currently refuses,
-and that matches the new decision.
+no search. jinaga.js loads `lopsided-tree`, which the spec refused before S2,
+and that matches the new decision. Since S2 the spec loads it too: only
+`writingBound` still refuses.
 
 ## Summary
 
@@ -194,7 +202,7 @@ Paths are relative to each library.
 - jinaga-server, **diverges**: through jinaga.js (`authorization-keystore.ts:171,193,428`).
 - jinaga.net: n/a, it has no distribution decision. It becomes required with jinaga.net#210 (local distribution engine, open).
 
-**C2. Canonical labelling** (the 2026-12-05 standard above).
+**C2. Canonical labelling** (the 2026-12-05 standard above; specified by S2, `Label.lean`, vectors `vectors/normal-form/`).
 - jinaga.js, absent: no normal form or canonical labelling. Comparisons are skeletons (C1) and `describeSpecification` text, which keys rule composition (`distribution-composition.ts:106`) and is sensitive to both names and order. The feed hash is of the skeleton: renaming leaves it unchanged, but swapping sibling matches changes it, as do `tied-unknowns-a-first` and `-b-first`. jinaga.js#479 allows a bijection search, so its acceptance criteria predate the standard.
 - jinaga-server, **diverges**: feed identity and read coalescing are the skeleton hash (`src/feeds/feed-identity.ts:50-70`). `FeedCache` keeps the last feed written for a hash (jinaga.js `feed-cache.ts:26-44`).
 - jinaga.net, absent: specifications are keyed by a SHA-512 of their descriptive text (`Jinaga/Observers/ObservableSource.cs:112,212`; `Jinaga/Identity/IdentityUtilities.cs:20`), which is sensitive to both order and names. Feed hashes are taken from the replicator. `Distribution/Skeleton.cs` is positional by design and unused in production. Today this costs duplicate listeners and `/feeds` requests, not wrong answers.
@@ -211,7 +219,7 @@ Paths are relative to each library.
 - jinaga-server, **diverges**: through jinaga.js, plus the intersected-feed bypass (D7). The probe `read`: 20 of the 27 fact-read vectors' steps differ.
 - jinaga.net: n/a (jinaga.net#210).
 
-**D3. Policy validated at load** (`Policy.check`; #101; S1 removes the two limits).
+**D3. Policy validated at load** (`Policy.check`; #101; S1 removes the two limits; since S2 the normalization limit never refuses).
 - jinaga.js and jinaga-server, partial: the load checks are in `distribution-rules.ts:102-128`; the server loads rules once at startup (`src/jinaga-server.ts:109-110`).
   - `notRooted`: enforced, stricter (A3).
   - `notWellFormed`: absent. A reserved label loads, and an out-of-scope label fails only because building the skeleton throws.
@@ -272,8 +280,9 @@ issue was found for it.
 ### Spec (jinaga-spec)
 
 1. S1–S5 above (jinaga-spec#113–#117): the isomorphism standard and the
-   removal of the limits. S2 and S3 must land before any library's C1/C2/D2
-   work can be checked against vectors; S1 waits on S4.
+   removal of the limits. S2 has landed (jinaga-spec#114); S3 must land
+   before any library's C1/C2/D2 work can be checked against vectors; S1
+   waits on S4.
 2. **Anonymous readers** (jinaga-spec#118, decided 2026-12-05): the spec
    models them. jinaga-server serves `/read` and feeds to an unauthenticated
    caller under rules with no user query (public data), and production relies

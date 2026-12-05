@@ -248,6 +248,24 @@ export const specEdges = (s: Specification): LEdge[] => [...edgesMatches([], s.m
 const labelsIn = (s: Specification): string[] =>
     [...declaredInMatches(s.matches), ...usedInMatches(s.matches), ...allLabels(s.projection)];
 
+/** The specification with each label `x` of its matches and projection named `f(x)` (`Specification.relabel`). */
+export const relabel = (f: (x: string) => string, s: Specification): Specification =>
+    ({ ...s, matches: relabelMatches(f, s.matches), projection: relabelProjection(f, s.projection) });
+
+/**
+ * `rho` renames the unknowns of `s` legally: it keeps every given's name and
+ * gives different names to different labels of `s` and its givens
+ * (`Specification.isLegalRenaming`, which decides `LegalRenaming`). The
+ * normal form is the same for a legal renaming only (`normalize_relabel`).
+ */
+export const isLegalRenaming = (s: Specification, rho: (x: string) => string): boolean => {
+    const D = [...labelsIn(s), ...s.given.map(g => g.label.name)];
+    return s.given.every(g => rho(g.label.name) === g.label.name) && D.every(x => D.every(y => rho(x) !== rho(y) || x === y));
+};
+
+/** The renaming a list of pairs gives: `x` to the name it is paired with first, a name it does not pair kept (`renamingOf`). */
+export const renamingOf = (r: [string, string][]) => (x: string): string => r.find(p => p[0] === x)?.[1] ?? x;
+
 /** The specification as a coloured graph, the unknowns `p` individualized in order (`Specification.graph`). */
 export const specGraph = (s: Specification, edges: LEdge[], p: string[]): CGraph => {
     const givens = s.given.map(g => g.label.name);
