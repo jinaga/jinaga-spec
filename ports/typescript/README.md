@@ -90,7 +90,11 @@ depth has a path condition, jinaga-spec#101) (RR-1, `bound`). `confirms`, in `co
 port of `Proof.confirms` (RR-4), binds the fact to each projected label, pins
 it with `reorderInverse`'s `__f` and looks for a solution, with a port of the
 naive evaluator. A user query or key specification that is not bound
-authorizes nothing. A save is a batch, stored only if it is fresh
+authorizes nothing. A read with no reader is anonymous (jinaga-spec#118): a
+proof no rule matches is 403 to every reader, and one the rules do not admit
+is 403 to a user and, to an anonymous reader, 401 with the challenge only
+when some rule with a user query matches the proof (`matchesNamed`, the port
+of `Policy.matchesNamed`), 403 otherwise. A save is a batch, stored only if it is fresh
 (`isFresh`) and closed (`isClosed`: every predecessor it names is in the
 store or the batch); the harness checks both against each save's `fresh` and
 `closed`. Every response and the objects stored at the end must equal the
@@ -184,6 +188,24 @@ they answer all the same. T6 on the content read (`admits_local`,
 `read_local`) asks only that every rule be connectable, which a policy
 `loadPolicy` accepts is.
 
+### Anonymous readers and the 401 challenge
+
+A reader is a `Reader`, `User | null` (`content-store.ts`); `null` is a
+request with no token (jinaga-spec#118). Only a rule with no user query names
+it (`names`), and it is never Reactive, so never held. A read the rules
+refuse is answered by `refused(user)`: 403 to a user, and 401 with
+`wwwAuthenticate: "Bearer"` to an anonymous reader, on `read`, `readFacts`
+and `feed` alike. A refusal of the request's shape, which reads no store
+(`matches` on `read`; `shares` and `projectsOutputs` on `readFacts`; no rule
+`shares` the feed on `feed`), is 403 to every reader, and is asked after the
+400 for a proof that is not bound and before the rules. A write with no user is 401, with the same field. A
+conforming server sends the header `WWW-Authenticate: Bearer` with every 401;
+the vectors write it as `"wwwAuthenticate": "Bearer"`, and the runners
+compare it with the rest of the answer. `/load` (`load`, `fact-read.ts`)
+refuses nothing: it returns what pages `serve` served to the same reader
+named, or their ancestors, keeping an anonymous reader's record apart from
+every user's.
+
 ### Conformance requirements no vector checks
 
 * **The store's order.** Every endpoint must answer alike, up to the order
@@ -215,21 +237,26 @@ npm run fact-read
 
 Runs each `vectors/fact-read/` history against `fact-read.ts`, the port of
 `JinagaSpec/FactRead.lean`: `FactReader` extends the content store with
-`readFacts(user, proof)`, which answers 401 with no user, 400 for a proof that
-is not bound, 403 unless the rules admit the proof (`distributes`: every feed
+`readFacts(user, proof)`, which answers 400 for a proof that is not bound,
+403 to every reader for a proof of the wrong shape (a feed no rule has,
+`shares`, or a projection `projectsOutputs` refuses: no token would lift
+either), a refusal (403 to a user, 401 with the challenge to an anonymous
+reader) unless the rules admit the proof (`distributes`: every feed
 has the canonical form of some rule's feed, tuple included, under whose
 assignment the rule names the reader; a rule's feeds, `ruleFeeds`, are those
 of every writing of its share specification that connects them, enumerated
 by `writings.ts` from its normal form, one of each normal form,
-jinaga-spec#104) and every projected label at every
-depth names an output or is reached from one (`projectsOutputs`), and
+jinaga-spec#104), where `projectsOutputs` asks that every projected label
+at every depth names an output or is reached from one, and
 otherwise the specification's results (`readsOf`). Each response must equal
 the vector's, results compared as sets of rows. `feeds(user, proof)`
 (`content-store.ts`) answers each feed of the read as the feed endpoint
 answers the same user (`feed`, the port of `Replicator.feed`,
 `JinagaSpec/Serve.lean`: the feed's tuples if some rule covers it, otherwise
-403), and each answer must equal the step's `feeds` entry, tuples compared as
-a set. Then twelve mutants (admit with
+the same refusal), and each answer must equal the step's `feeds` entry, tuples
+compared as a set. Each feed of a read is then served (`serve`, the port of
+`Session.serve`), and a `load` step's ids must equal what `load(user, ids)`
+returns (`Replicator.load`). Then twenty-two mutants (admit with
 no feeds, skip the reach test, decide inputs by label name, admit when any
 projected label is an output, ignore fields and hashes, check the top-level
 specification only, admit a read, and serve its every feed, when some feed is
@@ -238,8 +265,14 @@ jinaga/jinaga.js#477, and drop a zero-role path condition that is not its
 match's first, jinaga/jinaga.js#478; and build a rule's feeds in the order
 it is written, in that order if it connects them and otherwise the first
 connected one, or in the first connected writing of its normal form,
-jinaga-spec#104) must each fail some vector. Needs no
-jinaga.js checkout.
+jinaga-spec#104; let a rule with a user query name an anonymous reader, read
+an anonymous reader as Alice, refuse every anonymous read 401, refuse an
+anonymous reader 403, refuse a user 401, refuse an anonymous reader 401 a
+proof `projectsOutputs` or `shares` refuses, refuse one 401 a proof `shares`
+alone refuses, refuse an anonymous reader the rules do not let read 401
+before checking the proof, let every user load an anonymous record, and let
+an anonymous reader load every record, jinaga-spec#118) must
+each fail some vector. Needs no jinaga.js checkout.
 
 ## Stream vectors
 
@@ -264,12 +297,14 @@ and never wakes. Every answer must equal the vector's,
 tuples compared as a set. `feedUserProofs` is built on `assignments`, the
 list `covers` iterates: the correspondences under which the feed is one of a
 feed of some connected writing of the rule (jinaga-spec#104), found by the
-membership search (`membership.ts`, below) without listing them. Then eight mutants (wake only on the feed's own
+membership search (`membership.ts`, below) without listing them. Then twelve mutants (wake only on the feed's own
 inverses; wake only on the results a user query gains; serve a woken page
 without the distribution check; wake on every batch; wake on a user query's
 candidates for any reader; answer a feed that is not bound as one that is;
 wake a stream of a feed that is not bound; wake on the user queries of a rule's feeds in the order it is
-written) must each fail some vector. Needs no jinaga.js checkout.
+written; let a rule with a user query name an anonymous reader; refuse an
+anonymous subscriber 403; refuse a user 401; refuse an anonymous subscriber
+401 a feed no rule has) must each fail some vector. Needs no jinaga.js checkout.
 
 ## Membership vectors
 

@@ -7,11 +7,13 @@ import JinagaSpec.Proofs.Locality
 /-!
 # What a replica receives (jinaga-spec#88, T1, T2, T3, T7)
 
-For a user `u` and a store `g`, a fact is *tupled* (`Policy.Tupled`) when it
-is in a tuple of a feed of some rule (`Rule.writingFeeds`: the feeds of each
-writing of its share specification that connects every feed), run with givens
-`a` under which the rule names `u` (`Rule.Names`: it has no user query, or
-its user query, run with `a`, yields `u`). It is *relevant*
+For a reader `u` (a user, or `none` for an anonymous reader, jinaga-spec#118)
+and a store `g`, a fact is *tupled* (`Policy.Tupled`) when it is in a tuple of
+a feed of some rule (`Rule.writingFeeds`: the feeds of each writing of its
+share specification that connects every feed), run with givens `a` under which
+the rule names `u` (`Rule.Names`: it has no user query, or `u` is a user its
+user query, run with `a`, yields). For an anonymous reader, that is the rules
+with no user query (`Policy.tupled_none`). It is *relevant*
 (`Policy.Relevant`) when it is tupled or an ancestor of a tupled fact. This
 is what `u` may receive.
 
@@ -46,17 +48,29 @@ that connects every feed (`Rule.writingFeeds`), run with givens under which
 the rule names `u`. Every such feed, not only the one of each normal form
 `Rule.feeds` keeps: their tuples hold the same facts, but no theorem says
 so, and T6 (`binds_local`) reads the feeds of one writing. -/
-def Policy.Tupled (P : Policy) (g : Graph) (u : User) (x : FactId) : Prop :=
+def Policy.Tupled (P : Policy) (g : Graph) (u : Option User) (x : FactId) : Prop :=
   ∃ R ∈ P.rules, ∃ a, R.Names g u a ∧ ∃ f' ∈ R.writingFeeds, ∃ t ∈ f'.tuples g a, x ∈ t
 
 /-- Relevant(u, g) (jinaga-spec#88): tupled, or an ancestor of a tupled fact. -/
-def Policy.Relevant (P : Policy) (g : Graph) (u : User) (x : FactId) : Prop :=
+def Policy.Relevant (P : Policy) (g : Graph) (u : Option User) (x : FactId) : Prop :=
   P.Tupled g u x ∨ ∃ y, P.Tupled g u y ∧ g.Ancestor x y
+
+/-- **What is tupled for an anonymous reader** (jinaga-spec#118): the facts in
+the tuples of the feeds of rules with no user query, and nothing else. With
+T1 (`feed_relevant`, `readFacts_authorized`, `read_returned`) at `none`, an
+anonymous reader receives only facts those rules tuple, and with T6
+(`Policy.Hidden` at `none`) what it receives does not depend on facts no such
+rule tuples. -/
+theorem Policy.tupled_none {P : Policy} {x : FactId} :
+    P.Tupled g none x ↔ ∃ R ∈ P.rules, R.user = none ∧ ∃ a, ∃ f' ∈ R.writingFeeds, ∃ t ∈ f'.tuples g a, x ∈ t := by
+  simp only [Policy.Tupled, Rule.Names_none]
+  exact exists_congr fun R => and_congr_right fun _ =>
+    ⟨fun ⟨a, h, hf⟩ => ⟨h, a, hf⟩, fun ⟨h, a, hf⟩ => ⟨a, h, hf⟩⟩
 
 /-- A feed that corresponds to a writing feed of a rule, under an assignment
 by which the rule names `u`, has its facts tupled. -/
-theorem tupled_of_corresponds {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : User} {f : Proof} {f' : Specification}
-    (hf' : f' ∈ R.writingFeeds) {γ : List (Name × Name)} (hγ : γ ∈ f.spec.correspondences f')
+theorem tupled_of_corresponds {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : Option User} {f : Proof}
+    {f' : Specification} (hf' : f' ∈ R.writingFeeds) {γ : List (Name × Name)} (hγ : γ ∈ f.spec.correspondences f')
     (hn : R.Names g u (assignment γ (f.spec.bindGivens f.givens)))
     {t : List FactId} (ht : t ∈ f.spec.tuples g (f.spec.bindGivens f.givens)) {x : FactId} (hx : x ∈ t) :
     P.Tupled g u x := by
@@ -67,7 +81,7 @@ theorem tupled_of_corresponds {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : 
   exact ⟨R, hR, _, hn, f', hf', _, List.mem_map_of_mem hσ', List.mem_filterMap.mpr ⟨y, hy, hyz ▸ hzx⟩⟩
 
 /-- **A covered feed's facts are tupled.** -/
-theorem covers_tupled {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : User} {f : Proof} (hc : R.covers u f g = true)
+theorem covers_tupled {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : Option User} {f : Proof} (hc : R.covers u f g = true)
     {t : List FactId} (ht : t ∈ f.spec.tuples g (f.spec.bindGivens f.givens)) {x : FactId} (hx : x ∈ t) :
     P.Tupled g u x :=
   let ⟨_, hf', _, hγ, hn⟩ := Rule.covers_sound hc
@@ -75,16 +89,40 @@ theorem covers_tupled {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : User} {f
 
 /-- **T1, feed soundness.** Every fact a page of a feed gives `u` is tupled,
 on the store at the time of the page. -/
-theorem feed_relevant {P : Policy} {r : Replicator} {u : User} {f : Proof} {ts : List (List FactId)}
-    (h : r.feed P (some u) f = .page ts) : ∀ t ∈ ts, ∀ x ∈ t, P.Tupled r.store u x := by
+theorem feed_relevant {P : Policy} {r : Replicator} {u : Option User} {f : Proof} {ts : List (List FactId)}
+    (h : r.feed P u f = .page ts) : ∀ t ∈ ts, ∀ x ∈ t, P.Tupled r.store u x := by
   simp only [Replicator.feed] at h
+  split at h; · cases h
   split at h; · cases h
   split at h
   · rename_i hc
     cases h
     obtain ⟨R, hR, hc⟩ := List.any_eq_true.mp hc
     exact fun t ht x hx => covers_tupled hR hc ht hx
-  · cases h
+  · cases u <;> cases h
+
+/-- **The refusals (jinaga-spec#118).** A feed request is answered 401, with
+the challenge `WWW-Authenticate: Bearer`, exactly when the reader is
+anonymous, the feed bound, some rule has a feed one with it, and no rule
+covers it. -/
+theorem feed_unauthenticated {P : Policy} {r : Replicator} {u : Option User} {f : Proof} :
+    r.feed P u f = .unauthenticated ↔ u = none ∧ f.bound = true ∧ P.rules.any (·.shares f.spec) = true ∧
+      P.rules.any (·.covers u f r.store) = false := by
+  unfold Replicator.feed
+  cases f.bound; · simp
+  cases P.rules.any (·.shares f.spec); · simp
+  cases P.rules.any (·.covers u f r.store) <;> cases u <;> simp [FeedResponse.refused]
+
+/-- A feed request is answered 403 exactly when the feed is bound and either
+no rule has a feed one with it, whoever reads it, or the reader is a user no
+rule covers it for. -/
+theorem feed_forbidden {P : Policy} {r : Replicator} {u : Option User} {f : Proof} :
+    r.feed P u f = .forbidden ↔ f.bound = true ∧ (P.rules.any (·.shares f.spec) = false ∨
+      u.isSome = true ∧ P.rules.any (·.covers u f r.store) = false) := by
+  unfold Replicator.feed
+  cases f.bound; · simp
+  cases P.rules.any (·.shares f.spec); · simp
+  cases P.rules.any (·.covers u f r.store) <;> cases u <;> simp [FeedResponse.refused]
 
 /-- What `Graph.ancestorsOf` returns: the facts named, and their ancestors. -/
 theorem mem_ancestorsOf {ys : List FactId} {x : FactId} (h : x ∈ g.ancestorsOf ys) :
@@ -162,7 +200,7 @@ theorem self_mem_ancestorsOf {ys : List FactId} {y : FactId} (h : y ∈ ys) : y 
 
 /-- **T2, load closure.** Every fact `/load` gives `u` was asked for, and was
 named by a page served to `u` or is an ancestor of one. -/
-theorem load_served {r : Replicator} {served : Served} {u : User} {ids : List FactId} {x : Fact}
+theorem load_served {r : Replicator} {served : Served} {u : Option User} {ids : List FactId} {x : Fact}
     (h : x ∈ r.load served u ids) :
     x.id ∈ ids ∧ ∃ y, (u, y) ∈ served ∧ (x.id = y ∨ r.store.Ancestor x.id y) := by
   simp only [Replicator.load, List.mem_filter, Bool.and_eq_true, List.contains_iff_mem] at h
@@ -175,7 +213,7 @@ theorem load_served {r : Replicator} {served : Served} {u : User} {ids : List Fa
 
 /-- A session records the facts of the pages it serves, against the user it
 serves them to, and nothing else; each was tupled for that user when served. -/
-theorem serve_served {P : Policy} {s : Session} {u : User} {f : Proof} :
+theorem serve_served {P : Policy} {s : Session} {u : Option User} {f : Proof} :
     ∀ p ∈ (s.serve P u f).1.served, p ∈ s.served ∨ (p.1 = u ∧ P.Tupled s.replicator.store u p.2) := by
   intro p hp
   simp only [Session.serve] at hp
@@ -244,7 +282,7 @@ store `H ++ B` reads on `H` what it reads on the whole store, when `H` holds
 its givens, every fact tupled for `u`, and `B` is fresh to `H`: per-feed
 permission is enough for facts. With `H` the relevant facts and the givens'
 ancestors, in the store's order, the read is a function of them alone. -/
-theorem reads_relevant {P : Policy} {p : Proof} {u : User} {H B : Graph} (hb : p.bound = true)
+theorem reads_relevant {P : Policy} {p : Proof} {u : Option User} {H B : Graph} (hb : p.bound = true)
     (hd : P.distributes u p (H ++ B) = true) (hf : Fresh H B)
     (henv : Settled B (p.spec.bindGivens p.givens))
     (hgiv : ∀ l ∈ p.spec.given, H.has (p.spec.bindGivens p.givens) l = true)
@@ -277,11 +315,11 @@ with facts of its givens under which the rule names `u`, is served to `u`,
 when the feed is canonical and uses every given of the share specification,
 or the rule has no user query. -/
 theorem feed_own {P : Policy} {r : Replicator} {R : Rule} (hR : R ∈ P.rules) {f' : Specification}
-    (hf : f' ∈ R.feeds) (hc : f'.canonical = true) {u : User} {a : Env} (hn : R.names r.store u a = true)
+    (hf : f' ∈ R.feeds) (hc : f'.canonical = true) {u : Option User} {a : Env} (hn : R.names r.store u a = true)
     (huse : R.user = none ∨ ∀ l ∈ R.share.given, l.name ∈ f'.usedGiven.map (·.name))
     {givens : List FactId} (hb : ({ spec := f', givens } : Proof).bound = true)
     (hgiv : ∀ l ∈ f'.usedGiven, f'.bindGivens givens l.name = a l.name) :
-    r.feed P (some u) { spec := f', givens } = .page (f'.tuples r.store (f'.bindGivens givens)) := by
+    r.feed P u { spec := f', givens } = .page (f'.tuples r.store (f'.bindGivens givens)) := by
   have hγ := correspondences_refl hc
   have hnd := (canonical_spec hc).1
   have hcov : R.covers u { spec := f', givens } r.store = true := by
@@ -294,7 +332,9 @@ theorem feed_own {P : Policy} {r : Replicator} {R : Rule} (hR : R ∈ P.rules) {
       rw [← he, assignment_refl hnd _ (List.mem_map_of_mem hl')]
       exact hgiv l' hl'
   have : (P.rules.any fun R => R.covers u { spec := f', givens } r.store) = true := List.any_eq_true.mpr ⟨R, hR, hcov⟩
-  simp [Replicator.feed, this, hb]
+  have hs : (P.rules.any fun R => R.shares ({ spec := f', givens } : Proof).spec) = true :=
+    List.any_eq_true.mpr ⟨R, hR, Rule.covers_shares hcov⟩
+  simp only [Replicator.feed, this, hb, hs]; rfl
 
 /-- **T7, for content, in every equivalent writing.** A proof with a
 descendant that has the canonical form of a descendant `d'` of a rule's share
@@ -304,7 +344,7 @@ unknown, when the store holds the givens `d'` uses and `d'` passes
 `Specification.isKeyRunnable`. -/
 theorem content_equivalent {P : Policy} {R : Rule} (hR : R ∈ P.rules) {p : Proof} {d d' : Specification}
     (hd : d ∈ p.spec.descendants) (hd' : d' ∈ R.share.descendants) {γ : List (Name × Name)}
-    (hγ : γ ∈ d.correspondences d') {u : User} (hn : R.names g u (assignment γ (d.bindGivens p.givens)) = true)
+    (hγ : γ ∈ d.correspondences d') {u : Option User} (hn : R.names g u (assignment γ (d.bindGivens p.givens)) = true)
     (hkb : d'.isKeyRunnable = true)
     (hheld : ∀ l ∈ d'.usedGiven, g.has (assignment γ (d.bindGivens p.givens)) l = true) {σ : Env}
     (hσ : σ ∈ evalMatches g (assignment γ (d.bindGivens p.givens)) d'.matchList) {m : Match}
@@ -319,7 +359,7 @@ uses every given of the share specification or the rule has no user query. -/
 theorem content_own {P : Policy} {R : Rule} (hR : R ∈ P.rules) {p : Proof} (hs : p.spec = R.share)
     {d : Specification} (hd : d ∈ R.share.descendants) (hc : d.canonical = true)
     (hkb : d.isKeyRunnable = true)
-    {u : User} (hn : R.names g u (p.spec.bindGivens p.givens) = true)
+    {u : Option User} (hn : R.names g u (p.spec.bindGivens p.givens) = true)
     (huse : R.user = none ∨ ∀ l ∈ R.share.given, l.name ∈ d.usedGiven.map (·.name))
     (hheld : ∀ l ∈ d.usedGiven, g.has (p.spec.bindGivens p.givens) l = true) {σ : Env}
     (hσ : σ ∈ evalMatches g (p.spec.bindGivens p.givens) d.matchList) {m : Match}

@@ -631,7 +631,7 @@ theorem Rule.correspondencesOf_eq (R : Rule) (f : Specification) :
 
 /-! ## For a rule -/
 
-variable {R R' : Rule} {u : User} {g : Graph}
+variable {R R' : Rule} {u : Option User} {g : Graph}
 
 /-- **The correspondences found for a rule are the definition's**: the maps
 of the feed's givens into the normal form's under which the feed corresponds
@@ -678,7 +678,7 @@ theorem Rule.searchCovers_normalize (hs : R.share.normalize = R'.share.normalize
 /-- **The search's decision is the same in every writing of the rules**
 (`Policy.distributes_rewrite`, for the search). -/
 theorem Policy.searchDistributes_rewrite {P : Policy} {f : Rule → Rule}
-    (hf : ∀ R ∈ P.rules, (f R).share.normalize = R.share.normalize ∧ (f R).user = R.user) (u : User) (p : Proof)
+    (hf : ∀ R ∈ P.rules, (f R).share.normalize = R.share.normalize ∧ (f R).user = R.user) (u : Option User) (p : Proof)
     (g : Graph) : ({ P with rules := P.rules.map f } : Policy).searchDistributes u p g = P.searchDistributes u p g := by
   simp only [Policy.searchDistributes, List.any_map, Function.comp_def]
   exact congrArg (!p.feeds.isEmpty && ·) (all_congr_mem fun q _ => any_congr_mem fun R hR => by

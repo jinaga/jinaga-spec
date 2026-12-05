@@ -342,14 +342,14 @@ def Rule.searchAssignments (R : Rule) (f : Proof) : List Env :=
   (R.correspondencesOf f.spec).map fun γ => assignment γ (f.spec.bindGivens f.givens)
 
 /-- `Rule.covers`, by `Rule.correspondencesOf`. -/
-def Rule.searchCovers (R : Rule) (u : User) (f : Proof) (g : Graph) : Bool :=
+def Rule.searchCovers (R : Rule) (u : Option User) (f : Proof) (g : Graph) : Bool :=
   (R.searchAssignments f).any (R.names g u)
 
 /-- `Rule.shares`, by `Rule.correspondencesOf`. -/
 def Rule.searchShares (R : Rule) (f : Specification) : Bool := !(R.correspondencesOf f).isEmpty
 
 /-- `Policy.distributes`, by `Rule.correspondencesOf`. -/
-def Policy.searchDistributes (P : Policy) (u : User) (p : Proof) (g : Graph) : Bool :=
+def Policy.searchDistributes (P : Policy) (u : Option User) (p : Proof) (g : Graph) : Bool :=
   !p.feeds.isEmpty && p.feeds.all fun f => P.rules.any (·.searchCovers u f g)
 
 end JinagaSpec

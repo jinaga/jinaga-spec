@@ -1845,7 +1845,7 @@ theorem holds for every policy.
 
 | | theorem | statement |
 |---|---|---|
-| SEC-1, T4 | `read_returned`, `admits_returned`, `admits_iff` | a read returns an object only to an authenticated user to whom the rules return the key on the store at the time of the read (`Policy.Returned`: some descendant of some rule's share specification has a solution, every condition applied, binding one of its unknowns to the key, from givens under which the rule names the user), and only the object stored under that key (jinaga-spec#88); `admits_iff` says exactly which of those keys it returns, and `admits_returned` is the half T4 needs (jinaga-spec#94) |
+| SEC-1, T4 | `read_returned`, `admits_returned`, `admits_iff` | a read returns an object only to a reader (a user or anonymous) to whom the rules return the key on the store at the time of the read (`Policy.Returned`: some descendant of some rule's share specification has a solution, every condition applied, binding one of its unknowns to the key, from givens under which the rule names the user), and only the object stored under that key (jinaga-spec#88); `admits_iff` says exactly which of those keys it returns, and `admits_returned` is the half T4 needs (jinaga-spec#94) |
 | T5 | `admits_erase`, `admits_rules_erase`, `reactive_erase`, `read_erase` | no content decision reads a fact, field or hash projection, of the proof or of a rule |
 | T6 | `read_objects_returned`, `cached_read_events`, `admits_local`, `read_local` | the content read reads the objects only at a key the rules return to the reader, and through the cache depends on no earlier read; two stores that share the facts tupled for the reader and the givens, with their ancestors, and on which the rules name the reader alike, decide alike, when every rule is connectable, as a policy the loader accepts has (`Policy.connectable_of_isValid`, jinaga-spec#92, #101) |
 | T7 | `content_own`, `content_equivalent` | a rule's own specification, or any of the same canonical form, reads the content of every fact a solution from givens that name the reader binds to an unknown |
@@ -1856,7 +1856,7 @@ theorem holds for every policy.
 | SEC-5 | `read_noninterference`, `write_noninterference` | to a reader the rules do not admit, or a writer they refuse, the answer does not depend on which objects are stored |
 | | `read_admitted`, `write_accepted` | an admitted reader with a bound proof gets the object, or 404 `not_uploaded`; an authorized upload of matching bytes within the constraints is stored, or answered 200 if the key already holds one |
 | RR-4 | `confirms_eq_yields`, `keyProof_iff` (`keyProof_sound`, `keyProof_complete`) | the check `read` runs, `Proof.confirms` (bind the fact as a result and look for a solution), is `Proof.yields` on every proof whose descendants are well formed; on a canonical rule descendant's key proof, bound, it holds exactly when the descendant binds the key (`Specification.Binds`): a solution from the assignment binds an unknown to the key, the store holds the givens the descendant uses, and it passes `Specification.isKeyRunnable`, its key specification well formed (until 2026-12-04, also connected) |
-| RR-1 | `read_badRequest`, `Proof.bound_iff` | an authenticated read is 400 exactly when the proof is not `Proof.Bound`: a fact for every given, every descendant well formed, the specification connected, and every match at any depth with a path condition (jinaga-spec#101), which `Proof.bound` decides |
+| RR-1 | `read_badRequest`, `Proof.bound_iff` | a read, by a user or anonymous, is 400 exactly when the proof is not `Proof.Bound`: a fact for every given, every descendant well formed, the specification connected, and every match at any depth with a path condition (jinaga-spec#101), which `Proof.bound` decides |
 | RW-6 | `write_tooLarge` | an authorized upload to a content-bearing fact that breaks the constraints is 413, and stores nothing, whether or not its bytes match the content hash |
 | | `Replicator.save_fresh`, `Replicator.run_closed` | a save stores the whole batch, and only if it is fresh, or nothing; after any history the store holds every predecessor of each fact it holds |
 
@@ -4176,7 +4176,7 @@ answers, and the request at which each is given, is the endpoint's output
 
 | theorem | statement |
 |---|---|
-| `denied_final` | a read neither admitted nor Reactive is admitted on no store, so its 403 is final |
+| `denied_final` | a read no rule names the reader for and that is not Reactive is admitted to that reader on no store, so its refusal is final; to a user, it is admitted to no reader (`denied_final_user`) |
 | `held_authorized` | SEC-1 at the moment of the answer: an answer with an object, held or at once, is to a user the rules admit on the store then, and the object is the one stored then |
 | `held_not_forbidden` | no answer is 403 while the read is Reactive on the store then |
 | `held_live` | SEC-6: after any history, a held read that an accepted save admits is answered in that step with the object stored then, or 404 `not_uploaded`, and is held no longer, so never 403 or 409 |
@@ -4249,14 +4249,14 @@ other feeds.
 
 **The rule** (restated by the maintainer on 2026-12-03; `docs/status.md`).
 `Replicator.readFacts` (`FactRead.lean`) admits a bound proof for an
-authenticated user iff `Policy.distributes` (consistency, exactly as for
+reader (a user or anonymous) iff `Policy.distributes` (consistency, exactly as for
 content) and `Specification.projectsOutputs`: every label the projection
 names at every depth, as a fact, a field or a hash, has a skeleton fact that
 is not an input, or a projected non-input `m` of the same descendant reaches
 it by its own path condition `m->roles = l`. Theorems
 (`Proofs/FactRead.lean`):
 
-- `readFacts_authorized`: results go only to an authenticated user with a
+- `readFacts_authorized`: results go only to a reader (a user or anonymous) with a
   `Policy.Consistent` proof, and every fact any result names, at any depth,
   is `Proof.Includes`d or a `Graph.Ancestor` of an included fact
   (`Policy.FactReadAuthorized`). `Policy.Consistent` is now the shared first
@@ -4355,6 +4355,186 @@ models it from that description. Ten reads differ:
   `skeletonContains`; out of scope, as for content (#82).
 
 None is filed; the `file-divergence` skill drafts them on request.
+
+### Anonymous readers (jinaga-spec#118, decided 2026-12-05)
+
+Production serves public data to a caller with no token, under rules with no
+user query, and the spec answered every read with no user 401. Every read
+endpoint now takes an optional reader (`Option User`): `Replicator.read`,
+`Replicator.readFacts`, `Replicator.feed`, `Replicator.load`, `Cached.read`,
+`Holding`'s held reads and the streams' subscriptions. A rule names an
+anonymous reader only if it has no user query (`Rule.names`, and
+`Rule.names_none : R.names g none a = R.user.isNone`). Writes still need a
+user.
+
+**The refusal codes.** A read the rules refuse is answered 403 to a named user
+and **401 with `WWW-Authenticate: Bearer`** to an anonymous one
+(`Response.refused`, `ReadResponse.refused`, `FeedResponse.refused`), on the
+content read, `/read` and the feed endpoint, unless the refusal reads no store
+and no reader. Those refusals are of the request's shape, and a token would
+not lift them, so they are **403 to every reader, with no challenge**: on the
+content read, a proof no rule's share specification matches (`Policy.matches`);
+on `/read`, a proof with no feeds or with a feed no rule has
+(`Policy.shares`), or a projection `projectsOutputs` refuses; on the feed
+endpoint, a feed no rule has (`Rule.shares`). Each handler asks, in order:
+bound (400), the shape (403), the rules for the reader (401 or 403). A first
+draft of #118 answered the `projectsOutputs` refusal 401 to an anonymous
+reader; the maintainer's review rejected it, since no token makes a
+projection pass (`fact-read/anonymous-projects-a-given`). This is GraphQL over HTTP's
+practice: a request with no credentials that is refused is refused for want
+of a token, though the same endpoint serves anonymous requests that a public
+rule admits. A first version answered 403 to both, on the reasoning that the
+endpoint is open to anonymous callers; the maintainer revised it the same day
+in favour of the 401, so that a client knows a token may help. Each endpoint
+has two theorems that say exactly when each code is sent, with no hypothesis:
+`read_unauthenticated` / `read_forbidden`, `readFacts_unauthenticated` /
+`readFacts_forbidden`, `feed_unauthenticated` / `feed_forbidden` (for
+example, `r.read P u key p = .unauthenticated ↔ u = none ∧ p.bound = true ∧
+P.matches p = true ∧ P.matchesNamed p = true ∧ P.admits r.store u key p =
+false`, and `r.readFacts P u p = .forbidden ↔ p.bound = true ∧ ((P.shares p
+&& p.spec.projectsOutputs) = false ∨ u.isSome = true ∧ P.distributes u p
+r.store = false)`). `readFacts_final` and `readFacts_feedless` now conclude
+403 for every reader. A 400 for a proof that is not bound comes first for
+every reader (`read_badRequest`, unchanged at an optional reader), and the
+vectors pin it (`content/anonymous-unbound-proof`,
+`fact-read/anonymous-unbound-proof`).
+
+**An anonymous content read is 401 only when a token could help**
+(maintainer decision, second review of #118). A first draft answered 401 to
+every anonymous content read some rule matches but none admits, and this
+document claimed that telling apart the reads a token could lift would make
+the code read the store. It does not: whether a token could help is a
+question of the proof's shape. `Policy.matchesNamed P p` asks whether some
+rule *with a user query* matches the proof, and `admits_token_useless`
+proves that when none does, `P.admits g (some u) key p = P.admits g none key
+p` for every store, user and key: the rules a token would bring in are
+exactly the ones that match nothing. So the content read now goes bound
+(400), `Policy.matches` (403), then, if the rules do not admit the reader,
+401 to an anonymous reader when `Policy.matchesNamed` holds and 403
+otherwise (`Response.refused`, the same in `ContentCache`'s cached read and
+the port). The test reads no store; refining it further, to ask whether a
+rule with a user query could ever return *this* key, would. `read_erase`
+still holds, by `matchesNamed_erase`. The vector
+`content/anonymous-public-rule-not-returned` (only a `user := null` rule
+matches and the key is not in the group: 403 to the anonymous reader) and
+the mutant "refuse every anonymous read the rules do not admit 401" pin it.
+On `/read` and the feed endpoint no such test is needed: a request reaches
+the rules only past the shape check (`Policy.shares`, `Rule.shares`), so
+every feed has a rule, and a rule with no user query names an anonymous
+reader whenever it names anyone (`Rule.names_none`); an anonymous 401 there
+already implies a rule with a user query has the feed.
+The challenge is a fixed property of 401: the `Response` enum has no headers,
+so the vectors write `"wwwAuthenticate": "Bearer"` on every 401 (writes
+included) and the port returns it; there is no general header model.
+
+**`/load` refuses nothing**, so it has no 401: it returns the facts a page
+served to the same reader named, or their ancestors. Its record is keyed by
+the optional reader (`Served := List (Option User × FactId)`), so a page
+served anonymously is never loadable by a user, and a user's never by an
+anonymous reader (`load-anonymous-record`, `load-named-record`). Since a rule
+that names an anonymous reader names every user, every fact tupled for an
+anonymous reader is tupled for every user, so sharing anonymous records with
+users, as jinaga-server's `DistributedFactCache` does
+(`distributed-fact-cache.ts:27`), leaks nothing T1 forbids; the spec keeps the
+records apart anyway, as the maintainer asked, and the vectors pin it.
+
+**The hold.** An anonymous reader is never Reactive (`Policy.reactive` asks
+`u.isSome`): whether a rule names it reads no store (`Rule.names_none`), so no
+save changes which rules name it, and a hold would wait for nothing a save can
+give it. A read the rules do not admit it to now is answered at once (401, or
+403 if no rule matches the proof), never held or 409; a later save may still
+admit it, when a rule with no user query comes to return the key.
+`denied_final` is stated for the same reader: a read no rule names `u` for and
+that is not Reactive is admitted to `u` on no store. For a user it holds of
+every reader (`denied_final_user`): such a read matches no rule. An earlier
+draft quantified over every reader for an anonymous one too, which is false:
+a rule with a user query may match the proof and admit it to a user.
+
+**T1–T7 at an optional reader.** Every theorem was generalized rather than
+copied: the statements quantify over `u : Option User`. T1 for an anonymous
+reader is `feed_relevant` at `none`, with `Policy.tupled_none` saying what it
+means: tupled by a rule with no user query. T6 (`admits_local`,
+`readFacts_local`, `feed_local`, `load_local`) needs no new hypothesis: its
+naming hypothesis is discharged at `none` by `Rule.names_none`, which reads
+no store. The store-order theorems (`read_perm`, `readFacts_perm`,
+`feed_perm`, `load_perm`), `feed_erase`/`read_erase`, the wake theorems and
+`cached_read` hold at an optional reader, their proofs shortened (the `none`
+cases they split off are gone).
+
+**Mutants**, each caught by a named vector (`lake exe vectors`):
+
+| mutant | vector |
+|---|---|
+| content: a rule with a user query names an anonymous reader | `content/anonymous-not-shared` |
+| content: read an anonymous reader as Alice | `content/anonymous-not-shared` |
+| content: refuse every anonymous read 401 (before #118) | `content/shared-with-everyone` |
+| content: refuse an anonymous read 403 | `content/anonymous-not-shared` |
+| content: refuse a user 401 | `content/anonymous-not-shared` |
+| content: refuse an anonymous read no rule matches 401 | `content/anonymous-no-rule-matches` |
+| content: refuse an anonymous read the rules do not admit 401 before checking the proof | `content/anonymous-unbound-proof` |
+| content: refuse every anonymous read the rules do not admit 401 | `content/anonymous-public-rule-not-returned` |
+| hold: hold an anonymous read only a rule with a user query matches | `content/anonymous-not-shared` |
+| fact read: a rule with a user query names an anonymous reader | `fact-read/anonymous-not-shared` |
+| fact read: read an anonymous reader as Alice | `fact-read/anonymous-not-shared` |
+| fact read: refuse every anonymous read 401 | `fact-read/anonymous-reads-public` |
+| fact read and feeds: refuse an anonymous reader 403 | `fact-read/anonymous-not-shared` |
+| fact read and feeds: refuse a user 401 | `fact-read/anonymous-not-shared` |
+| fact read: refuse an anonymous reader 401 a proof `projectsOutputs` or `Policy.shares` refuses | `fact-read/anonymous-projects-a-given` |
+| fact read: refuse an anonymous reader 401 a proof `Policy.shares` refuses | `fact-read/comments-beside-a-shared-feed` |
+| fact read: refuse an anonymous reader the rules do not let read 401 before checking the proof | `fact-read/anonymous-unbound-proof` |
+| `/load`: every user loads a page served anonymously | `fact-read/load-anonymous-record` |
+| `/load`: an anonymous reader loads every page | `fact-read/load-named-record` |
+| streams: a rule with a user query names an anonymous reader | `feed-stream/anonymous-subscriber` |
+| streams: refuse an anonymous subscriber 403 | `feed-stream/anonymous-subscriber` |
+| streams: refuse a user 401 | `feed-stream/membership-arrives` |
+| streams: refuse an anonymous subscriber 401 a feed no rule has | `feed-stream/anonymous-feed-no-rule-has` |
+
+The port's fact-read and stream runners carry the same mutants. In
+`check-content`'s randomized histories (seed 1, 120 histories), every one of
+them is caught by the statement its label names: the refusal-code mutants
+by `read_unauthenticated`, `read_forbidden`, `readFacts_unauthenticated`,
+`readFacts_forbidden`, `readFacts_final` and `RR-1` (on 9 to 102
+histories; the content mutant that answers 401 to every anonymous read the
+rules refuse on 9, the fact-read mutant that skips `Policy.shares` on 17);
+the `/load` mutants by `load_served`, which `check-content` now checks
+against the record of the pages each reader of a history is served, through
+the closure of the reader's served facts (on 1 and 68); the hold mutant by
+`Holding.run_valid`, every held read Reactive (on 7); and the stream mutant
+by `stream_served`, now that every eighth random subscription is anonymous
+(on 35), chosen by count so that it draws nothing from the generator. Before this, those labels named statements `check-content` did not
+check, and its named-mutant test failed. The run takes 250 s, against 199 s
+before #118; a first version, which subscribed every stream for an anonymous
+reader too and checked `load_served` fact by fact, took 1012 s and caught
+the older stream mutants less often (wake only on the feed's own inverses
+on 7, on a user query's gained results on 3, serve a woken page without the
+distribution check on 45; on 18, 10 and 50 before #118 and now).
+
+**Where jinaga-server diverges** (read from source at `5d76ad7`; the `/read`
+row confirmed with the conformance probe's `read` check, which runs jinaga.js's
+`canDistributeToAll` with `userReference = null`, not the router):
+
+- `/read`, `POST /feeds` and `/load` throw `Forbidden` whatever the user, so an
+  anonymous request no rule admits is 403 (`anonymous-not-shared`:
+  "jinaga-server answers 403, the spec 401"); a denied feed poll is an empty
+  200 for both kinds of reader (D7). An anonymous request a public rule admits
+  is served by both (`anonymous-reads-public` agrees). A projection
+  `projectsOutputs` refuses is served 200 to both kinds of reader
+  (`anonymous-projects-a-given`, the probe's `read`), the known divergence of
+  D4 (jinaga/jinaga-server#321), where the spec answers 403 to both. On
+  `anonymous-unbound-proof` the probe, which runs the distribution check and
+  not the router's parsing of the givens, gives 403 to the anonymous reader
+  and 200 to Alice where the spec answers 400 to both; whether the router
+  refuses two givens for one first is not confirmed.
+- The content read (`ContentService.read`) answers 401 to every reader with no
+  user, before RR-1, as the spec did before #118.
+- No 401 carries `WWW-Authenticate`.
+- `DistributedFactCache` lets any user load a batch recorded for no user
+  (above: not a leak, but not the spec's record).
+
+An issue draft for the first three is held for the maintainer; not filed.
+
+**Not modelled.** A token presented but invalid or expired: that is the
+authentication layer's, before any endpoint here reads the reader.
 
 ## Where the proof effort went
 

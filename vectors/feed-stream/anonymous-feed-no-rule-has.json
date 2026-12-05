@@ -1,0 +1,47 @@
+{"text":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+ "steps":
+ [{"save":
+   [{"type": "Jinaga.User", "predecessors": [], "id": 100},
+    {"type": "Jinaga.User", "predecessors": [], "id": 101},
+    {"type": "Jinaga.User", "predecessors": [], "id": 102},
+    {"type": "Group", "predecessors": [], "id": 1},
+    {"type": "Group", "predecessors": [], "id": 2},
+    {"type": "Member",
+     "predecessors": [{"role": "group", "id": 1}, {"role": "user", "id": 100}],
+     "id": 40},
+    {"type": "Member",
+     "predecessors": [{"role": "group", "id": 2}, {"role": "user", "id": 101}],
+     "id": 41}],
+   "expected": []},
+  {"save":
+   [{"type": "Document",
+     "predecessors": [{"role": "group", "id": 1}],
+     "id": 10}],
+   "expected": []},
+  {"subscribe": {"user": null, "givens": [1]},
+   "expected": [{"stream": 2, "answer": {"status": 403, "code": "forbidden"}}]},
+  {"subscribe": {"user": 102, "givens": [1]},
+   "expected": [{"stream": 3, "answer": {"status": 403, "code": "forbidden"}}]},
+  {"save":
+   [{"type": "Document",
+     "predecessors": [{"role": "group", "id": 1}],
+     "id": 12}],
+   "expected":
+   [{"stream": 2, "answer": {"status": 403, "code": "forbidden"}},
+    {"stream": 3, "answer": {"status": 403, "code": "forbidden"}}]}],
+ "source": "jinaga-spec#118",
+ "rules": [],
+ "name": "anonymous-feed-no-rule-has",
+ "feed":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "description":
+ "No rule shares anything. An anonymous reader and Eve subscribe to group A's documents: no rule has a feed one with it (`Rule.shares`), which reads no store and no token, so both are refused 403, the anonymous reader with no challenge, since a token would not lift it. A document saved in group A wakes both streams through the feed's own inverse, and both are refused 403 again (jinaga-spec#118)."}

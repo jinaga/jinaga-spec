@@ -210,8 +210,8 @@ these checks, in this order, and the port (`ports/typescript/fact-read.ts`,
 
 Requirements, each a theorem in `Proofs/FactRead.lean`:
 
-1. **Soundness** (`readFacts_authorized`): results are returned only to an
-   authenticated user whose proof is `Policy.Consistent`, and every fact any
+1. **Soundness** (`readFacts_authorized`): results are returned only to a
+   reader (a user or anonymous) whose proof is `Policy.Consistent`, and every fact any
    result names, as a fact, a field or a hash, at any depth, is bound to a
    projected label that is not an input (`Proof.Includes`), or
    is an ancestor of such a fact (`Graph.Ancestor`)

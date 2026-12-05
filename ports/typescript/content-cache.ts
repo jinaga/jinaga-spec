@@ -27,7 +27,7 @@
 // (`held_expires`). Whether a read is held reads only the fact store (`held_noninterference`).
 
 import { ContentStore, accepts, bound, keyProofs, respond, userProofs } from "./content-store.ts";
-import type { Fact, FactId, Proof, Response, User } from "./content-store.ts";
+import type { Fact, FactId, Proof, Reader, Response } from "./content-store.ts";
 import { bind, bindGivens, evalMatches, has } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
 import { buildInverses, pinLabel, reorderInverse } from "./inverse-candidates.ts";
@@ -69,22 +69,22 @@ export const mayChange = (p: Proof, g: Graph, batch: Fact[], k: FactId): boolean
     descendants(p.specification).some(d =>
         candidates(d, bindGivens(d, p.givens), g, batch).some(row => row.includes(k)));
 
-interface Entry { user: User; proof: Proof; key: FactId; admitted: boolean }
+interface Entry { user: Reader; proof: Proof; key: FactId; admitted: boolean }
 
 /** A read that asked to be held: request `id`, answered 409 at the tick numbered `deadline` if still held. */
-interface Held { id: number; user: User; key: FactId; proof: Proof; deadline: number }
+interface Held { id: number; user: Reader; key: FactId; proof: Proof; deadline: number }
 
 /** An answer to a read that asked to be held, by its request's id. */
 export type Answer = Response & { hold: number };
 
-const keyOf = (user: User, key: FactId, proof: Proof): string =>
+const keyOf = (user: Reader, key: FactId, proof: Proof): string =>
     JSON.stringify([user, key, proof.specification, proof.givens]);
 
 export class CachedContentStore extends ContentStore {
     readonly cache = new Map<string, Entry>();
 
     /** The decision `read` would compute: cached, or computed and cached (`Cached.admits`). */
-    protected admits(user: User, key: FactId, proof: Proof): boolean {
+    protected admits(user: Reader, key: FactId, proof: Proof): boolean {
         const k = keyOf(user, key, proof);
         const cached = this.cache.get(k);
         if (cached !== undefined) return cached.admitted;
@@ -96,15 +96,15 @@ export class CachedContentStore extends ContentStore {
     /** May the batch change the entry's decision? (`Policy.invalidates`) */
     private invalidates(batch: Fact[], e: Entry): boolean {
         return keyProofs(this.policy.rules, e.proof).some(q => mayChange(q, this.store, batch, e.key)) ||
-            userProofs(this.policy.rules, e.proof).some(q => mayChange(q, this.store, batch, e.user));
+            (e.user !== null && userProofs(this.policy.rules, e.proof).some(q => mayChange(q, this.store, batch, e.user!)));
     }
 
     held: Held[] = [];
     now = 0;
 
-    /** The read is held: authenticated, bound, and Reactive (`Policy.holds`). Reads only the fact store. */
-    private holds(user: User | null, proof: Proof): boolean {
-        return user !== null && bound(proof) && this.reactive(user, proof);
+    /** The read is held: bound, and Reactive (`Policy.holds`), which an anonymous reader never is. Reads only the fact store. */
+    private holds(user: Reader, proof: Proof): boolean {
+        return bound(proof) && this.reactive(user, proof);
     }
 
     private answer(h: Held): Answer {
@@ -128,7 +128,7 @@ export class CachedContentStore extends ContentStore {
     }
 
     /** `POST /content/{key}/read`, held for up to `ticks` ticks while Reactive (RR-6). */
-    hold(id: number, user: User | null, key: FactId, proof: Proof, ticks: number): Answer[] {
+    hold(id: number, user: Reader, key: FactId, proof: Proof, ticks: number): Answer[] {
         if (!this.holds(user, proof)) return [{ hold: id, ...this.read(user, key, proof) }];
         if (ticks === 0) return [{ hold: id, ...respond("undecided") }];
         this.held.push({ id, user, key, proof, deadline: this.now + ticks });
