@@ -214,14 +214,14 @@ theorem Rule.feeds_erase (R : Rule) : R.erase.feeds = R.feeds := by
     Specification.erase, Projection.erase_erase]
 
 /-- `decisions_key` for a proof and its erasure. -/
-theorem decisions_proof_erase (R : Rule) (p : Proof) (g : Graph) (u : User) (key : FactId) :
+theorem decisions_proof_erase (R : Rule) (p : Proof) (g : Graph) (u : Option User) (key : FactId) :
     R.returns g u key { p with spec := p.spec.erase } = R.returns g u key p ∧
       ((R.contentMatches { p with spec := p.spec.erase }).any fun x => R.names g u x.2) = ((R.contentMatches p).any fun x => R.names g u x.2) ∧
       (R.contentMatches { p with spec := p.spec.erase }).isEmpty = (R.contentMatches p).isEmpty :=
   decisions_key rfl rfl rfl p.spec.descendants_key rfl
 
 /-- `decisions_key` for a rule and its erasure. -/
-theorem decisions_rule_erase (R : Rule) (p : Proof) (g : Graph) (u : User) (key : FactId) :
+theorem decisions_rule_erase (R : Rule) (p : Proof) (g : Graph) (u : Option User) (key : FactId) :
     R.erase.returns g u key p = R.returns g u key p ∧
       ((R.erase.contentMatches p).any fun x => R.erase.names g u x.2) = ((R.contentMatches p).any fun x => R.names g u x.2) ∧
       (R.erase.contentMatches p).isEmpty = (R.contentMatches p).isEmpty :=
@@ -229,20 +229,30 @@ theorem decisions_rule_erase (R : Rule) (p : Proof) (g : Graph) (u : User) (key 
 
 /-- **T5, content.** Changing the proof's fact, field and hash projections
 changes no content decision. -/
-theorem admits_erase {P : Policy} (g : Graph) (u : User) (key : FactId) (p : Proof) :
+theorem admits_erase {P : Policy} (g : Graph) (u : Option User) (key : FactId) (p : Proof) :
     P.admits g u key { p with spec := p.spec.erase } = P.admits g u key p :=
   any_congr_mem fun R _ => (decisions_proof_erase R p g u key).1
 
+/-- Nor whether some rule's share specification matches the proof. -/
+theorem matches_erase {P : Policy} (p : Proof) :
+    P.matches { p with spec := p.spec.erase } = P.matches p :=
+  any_congr_mem fun R _ => by rw [(decisions_proof_erase R p [] none 0).2.2]
+
+/-- Nor whether some rule with a user query does. -/
+theorem matchesNamed_erase {P : Policy} (p : Proof) :
+    P.matchesNamed { p with spec := p.spec.erase } = P.matchesNamed p :=
+  any_congr_mem fun R _ => by rw [(decisions_proof_erase R p [] none 0).2.2]
+
 /-- **T5, content, for the rules.** Nor does changing the fact, field and hash
 projections of the rules' share specifications. -/
-theorem admits_rules_erase {P : Policy} (g : Graph) (u : User) (key : FactId) (p : Proof) :
+theorem admits_rules_erase {P : Policy} (g : Graph) (u : Option User) (key : FactId) (p : Proof) :
     ({ P with rules := P.rules.map Rule.erase } : Policy).admits g u key p = P.admits g u key p := by
   simp only [Policy.admits, List.any_map, Function.comp_def]
   exact any_congr_mem fun R _ => (decisions_rule_erase R p g u key).1
 
 /-- **T5, the hold.** Whether a read is Reactive does not depend on the
 proof's fact, field and hash projections, or the rules'. -/
-theorem reactive_erase {P : Policy} (u : User) (p : Proof) (g : Graph) :
+theorem reactive_erase {P : Policy} (u : Option User) (p : Proof) (g : Graph) :
     P.reactive u { p with spec := p.spec.erase } g = P.reactive u p g ∧
       ({ P with rules := P.rules.map Rule.erase } : Policy).reactive u p g = P.reactive u p g := by
   simp only [Policy.reactive, Policy.matches, Policy.names, List.any_map, Function.comp_def]
@@ -255,7 +265,7 @@ theorem reactive_erase {P : Policy} (u : User) (p : Proof) (g : Graph) :
 /-- **T5, feeds.** Whether a rule covers a feed, and so the fact read's
 distribution check, does not depend on the fact, field and hash projections of
 the proof or of the rules' share specifications. -/
-theorem distributes_erase {P : Policy} (u : User) (p : Proof) (g : Graph) :
+theorem distributes_erase {P : Policy} (u : Option User) (p : Proof) (g : Graph) :
     P.distributes u { p with spec := p.spec.erase } g = P.distributes u p g ∧
       ({ P with rules := P.rules.map Rule.erase } : Policy).distributes u p g = P.distributes u p g := by
   refine ⟨?_, ?_⟩
@@ -273,7 +283,7 @@ theorem feed_erase {P : Policy} (r : Replicator) (user : Option User) (f : Proof
     (hb : ({ f with spec := f.spec.erase } : Proof).bound = f.bound) :
     r.feed P user { f with spec := f.spec.erase } = r.feed P user f := by
   have hc : ∀ t, f.spec.erase.correspondences t = f.spec.correspondences t := fun _ => correspondences_key rfl rfl
-  cases user <;> simp only [Replicator.feed, Rule.covers, Rule.assignments, hc, hb] <;> rfl
+  simp only [Replicator.feed, Rule.covers, Rule.assignments, hc, hb]; rfl
 
 /-- **T5, the content read.** Two bound proofs whose specifications differ
 only in fact, field and hash projections, run with the same givens, get the
@@ -281,11 +291,11 @@ same answer. -/
 theorem read_erase {P : Policy} {r : Replicator} {p p' : Proof} (hb : p.bound = true) (hb' : p'.bound = true)
     (he : p.spec.erase = p'.spec.erase) (hg : p.givens = p'.givens) (user : Option User) (key : FactId) :
     r.read P user key p = r.read P user key p' := by
-  cases user with
-  | none => rfl
-  | some u =>
-    have : P.admits r.store u key p = P.admits r.store u key p' := by
-      rw [← admits_erase, ← admits_erase (p := p'), he, hg]
-    simp only [Replicator.read_bound hb, Replicator.read_bound hb', this]
+  have : P.admits r.store user key p = P.admits r.store user key p' := by
+    rw [← admits_erase, ← admits_erase (p := p'), he, hg]
+  have hm : P.matches p = P.matches p' := by rw [← matches_erase, ← matches_erase (p := p'), he, hg]
+  have hn : P.matchesNamed p = P.matchesNamed p' := by
+    rw [← matchesNamed_erase, ← matchesNamed_erase (p := p'), he, hg]
+  simp only [Replicator.read_bound hb, Replicator.read_bound hb', this, hm, hn]
 
 end JinagaSpec

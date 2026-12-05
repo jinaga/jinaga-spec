@@ -130,7 +130,8 @@ async function replay(rules: any[] | undefined, steps: any[] | undefined,
       for (const f of step.save) types.set(f.id, f.type);
       await store.save(step.save.map((f: any) => envelope(f, types)));
     }
-    else await onRead(step, i, store, engine, types);
+    // A `load` step (`Replicator.load`, jinaga-spec#118) asks nothing of the engine.
+    else if (step.read) await onRead(step, i, store, engine, types);
   }
 }
 const userOf = (step: any) => step.read.user === null ? null : ref("Jinaga.User", step.read.user);

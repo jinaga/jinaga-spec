@@ -24,9 +24,10 @@
    "fresh": true,
    "closed": true},
   {"write": {"user": null, "key": 10, "bytes": "plan"},
-   "expected": {"status": 401, "code": "unauthenticated"}},
-  {"read": {"user": null, "key": 10, "givens": [1]},
-   "expected": {"status": 401, "code": "unauthenticated"}}],
+   "expected":
+   {"wwwAuthenticate": "Bearer", "status": 401, "code": "unauthenticated"}},
+  {"read": {"user": 100, "key": 10, "givens": [1]},
+   "expected": {"status": 404, "code": "not_uploaded"}}],
  "specification":
  {"projection": {"type": "fact", "label": "d"},
   "matches":
@@ -37,7 +38,7 @@
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
- "source": "RW-1, RR-2",
+ "source": "RW-1, jinaga-spec#118",
  "policy":
  {"writers":
   [{"user": 100, "fact": 10},
@@ -448,4 +449,4 @@
  "name": "no-token",
  "expected": {"objects": []},
  "description":
- "Without a valid token both endpoints answer 401, and nothing is stored."}
+ "Without a valid token an upload is answered 401, and nothing is stored: Alice, admitted, then gets 404 not_uploaded. Writes stay authenticated; a read without one is anonymous (jinaga-spec#118, `anonymous-not-shared`)."}

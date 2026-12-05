@@ -521,8 +521,9 @@ structure ContentCase where
   /-- The rules written another way: the same answers, the same Relevant(u, G)
   (`Policy.distributes_rewrite`, `Policy.relevant_rewrite`). -/
   rewritten : List Rule := []
-  /-- Fact reads (`Replicator.readFacts`) of `spec`, on the store the steps end with. -/
-  factReads : List (User × List FactId) := []
+  /-- Fact reads (`Replicator.readFacts`) of `spec`, on the store the steps
+  end with, each by a user or an anonymous reader (`none`). -/
+  factReads : List (Option User × List FactId) := []
 
 def ContentCase.policy (c : ContentCase) : Policy where
   hash b := "#" ++ b
@@ -662,9 +663,18 @@ def contentCases : List ContentCase := [
     "RW-8, RR-7, SEC-1"
     [save plan, .read alice 10 [1], write alice 10 "plan", write alice 10 "plan", .read alice 10 [1]],
   make "no-token"
-    "Without a valid token both endpoints answer 401, and nothing is stored."
-    "RW-1, RR-2"
-    [save plan, write none 10 "plan", .read none 10 [1]],
+    "Without a valid token an upload is answered 401, and nothing is stored: Alice, admitted, then gets 404 not_uploaded. Writes stay authenticated; a read without one is anonymous (jinaga-spec#118, `anonymous-not-shared`)."
+    "RW-1, jinaga-spec#118"
+    [save plan, write none 10 "plan", .read alice 10 [1]],
+  make "anonymous-not-shared"
+    "The rules share a group's documents only with its members, each through a user query. A read with no user is anonymous, and a rule with a user query never names it: refused with 401 and the challenge `WWW-Authenticate: Bearer`, since a token is what it lacks, and not held, since no save can make such a rule name it (`denied_final`). Alice, a member, still gets the plan; Eve, a user no rule names, is refused with 403. A replicator that reads the anonymous reader as some fixed user, Alice, or lets a user query admit it, serves the plan (jinaga-spec#118)."
+    "jinaga-spec#118, RR-5, RR-6"
+    (planStored ++ [.read none 10 [1], hold none 10 [1] 1, .tick, .read alice 10 [1], .read eve 10 [1]])
+    ["read_returned: a rule with a user query names an anonymous reader",
+     "read_returned: read an anonymous reader as Alice",
+     "Holding.run_valid: hold an anonymous read that only a rule with a user query matches",
+     "read_unauthenticated: refuse an anonymous read 403",
+     "read_forbidden: refuse a user 401"],
   make "writer-not-authorized"
     "Eve may not create the plan, so her upload of the right bytes is refused and nothing is stored."
     "RW-4, SEC-3"
@@ -884,11 +894,28 @@ def contentCases : List ContentCase := [
     [save memo, write alice 14 "memo", .read alice 14 [alice]]
     ["admits_iff: ignore not-exists conditions"] (unbannedBy "user")
     [{ share := unbannedBy "issuer", user := some theUser }, { share := bansOfOwner "user", user := some theUser }],
-  make "shared-with-everyone"
-    "A rule with no user query shares a group's documents with everyone: Eve, a member of no group, gets the plan. A reader still needs a valid token."
-    "RR-2, RR-3"
+  { make "shared-with-everyone"
+    "A rule with no user query shares a group's documents with everyone: Eve, a member of no group, gets the plan, and so does an anonymous reader, with no token (jinaga-spec#118). Production publishes public data this way. The fact read of the same proof serves both too, and Relevant(u, G) is the same for each: tupled by the rule with no user query (`Policy.tupled_none`)."
+    "RR-3, jinaga-spec#118"
     (planStored ++ [.read eve 10 [1], .read none 10 [1]])
-    [] documentsInGroup [{ share := documentsInGroup, user := none }],
+    ["read_admitted: refuse every anonymous read 401"] documentsInGroup [{ share := documentsInGroup, user := none }]
+    with rewritten := [{ share := documentsInGroup, user := none }], factReads := [(eve, [1]), (none, [1])] },
+  make "anonymous-no-rule-matches"
+    "`(d: Document) { x: Document [x = d] } => x` reaches the plan by identity, and no rule's share specification has its canonical form. Whether some rule matches a proof reads no store and no token, so the refusal is 403 to every reader: Alice, Eve, and an anonymous reader alike, with no challenge, since a token would not lift it (jinaga-spec#118)."
+    "jinaga-spec#118, RR-3"
+    (planStored ++ [.read none 10 [10], .read alice 10 [10], .read eve 10 [10]])
+    ["read_forbidden: refuse an anonymous read no rule matches 401"] aliasDocument,
+  make "anonymous-public-rule-not-returned"
+    "The only rule shares a group's documents with everyone: no user query. An anonymous reader asks, with group A's documents, for the content of Mallory's document in group B, which no solution binds: refused 403 with no challenge, as Eve is. No rule with a user query matches the proof, so every rule that does names every reader, and a token would change nothing (`admits_token_useless`, jinaga-spec#118)."
+    "jinaga-spec#118, RR-4"
+    (planStored ++ [save spoof, .read none 11 [1], .read eve 11 [1], .read none 10 [1]])
+    ["read_forbidden: refuse every anonymous read the rules do not admit 401"] documentsInGroup
+    [{ share := documentsInGroup, user := none }],
+  make "anonymous-unbound-proof"
+    "A group's documents, `(g: Group) { d: Document [d->group: Group = g] } => d`, run with two givens for its one: not bound (RR-1). An anonymous reader is answered 400, as Alice is: a proof is checked before the rules are, and a token would not make it bound (jinaga-spec#118)."
+    "jinaga-spec#118, RR-1"
+    (planStored ++ [.read none 10 [1, 1], .read alice 10 [1, 1]])
+    ["RR-1: refuse an anonymous read the rules do not admit 401 before checking the proof"],
   make "ban-and-unban"
     "`(u: Jinaga.User) { d: Document [d->owner: Jinaga.User = u, !E { x: Ban [x->user: Jinaga.User = u, !E { r: Unban [r->ban: Ban = x] }] }] } => d`, under a rule with the same share specification shared with the user. The rule's solution applies every condition, the nested one included. Alice reads her memo; she is banned, and refused; the ban is undone, and she reads it again; a second ban is still in force, and she is refused."
     "RR-3, RR-4, T4, jinaga-spec#88"
