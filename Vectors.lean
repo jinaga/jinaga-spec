@@ -685,11 +685,12 @@ def userToJson : Option User → Json
 
 /-- Each step's response (none for a save), and the state at the end, with the
 handlers `m` makes. -/
-def JinagaSpec.ContentCase.runWith (c : ContentCase) (m : Mutant) : List (Option Response) × Replicator :=
+def JinagaSpec.ContentCase.runWith (c : ContentCase) (m : Mutant) (prepared : Prepared := .of c.policy) :
+    List (Option Response) × Replicator :=
   c.steps.foldl (fun (out, r) step => match step with
     | .event (.save B) => (out ++ [none], stepWith m c.policy r (.save B))
     | .event (.write u k o) => let (r', resp) := writeWith m c.policy r u k o; (out ++ [some resp], r')
-    | .read u k gs => (out ++ [some (readWith m c.policy r u k { spec := c.spec, givens := gs } (k := m.prepare (.of c.policy)))], r)
+    | .read u k gs => (out ++ [some (readWith m c.policy r u k { spec := c.spec, givens := gs } (k := m.prepare prepared))], r)
     | .hold .. | .tick => (out ++ [none], r))
     ([], .empty)
 
@@ -703,16 +704,18 @@ def JinagaSpec.ContentCase.requests (c : ContentCase) : List Request :=
 
 /-- Each step's response (none for a save) from a cached replicator whose
 saves invalidate as `m` makes them. -/
-def JinagaSpec.ContentCase.runCached (c : ContentCase) (m : CacheMutant) : List (Option Response) :=
+def JinagaSpec.ContentCase.runCached (c : ContentCase) (m : CacheMutant) (prepared : Prepared := .of c.policy) :
+    List (Option Response) :=
   (c.requests.foldl (fun (out, s) q => match q with
     | .read u k p => let (s', resp) := s.read c.policy u k p; (out ++ [some resp], s')
-    | .event (.write u k o) => (out ++ [some (s.replicator.write c.policy u k o).2], cachedStepWith m (.of c.policy) s q)
-    | _ => (out ++ [none], cachedStepWith m (.of c.policy) s q)) (([] : List (Option Response)), Cached.empty)).1
+    | .event (.write u k o) => (out ++ [some (s.replicator.write c.policy u k o).2], cachedStepWith m prepared s q)
+    | _ => (out ++ [none], cachedStepWith m prepared s q)) (([] : List (Option Response)), Cached.empty)).1
 
 /-- Each step's answers to reads that asked to be held, from the holding
 endpoint `m` makes, by the id of the read each answers. -/
-def JinagaSpec.ContentCase.runHold (c : ContentCase) (m : HoldMutant) : List (List (Nat × Response)) :=
-  (c.requests.foldl (fun (out, s) q => let (s', a) := holdStepWith m (.of c.policy) s q
+def JinagaSpec.ContentCase.runHold (c : ContentCase) (m : HoldMutant) (prepared : Prepared := .of c.policy) :
+    List (List (Nat × Response)) :=
+  (c.requests.foldl (fun (out, s) q => let (s', a) := holdStepWith m prepared s q
     (out ++ [a.map fun (x, r) => (x.id, r)], s')) (([] : List (List (Nat × Response))), MHolding.empty)).1
 
 def answerToJson (x : Held) (r : Response) : Json :=
@@ -730,13 +733,14 @@ def refusalName : RuleRefusal → String
 
 def rulesToJson (rules : List Rule) : Json :=
   Json.arr (rules.map fun r =>
+    let left := r.fuelLeft normalizeFuel
     Json.mkObj [("share", specificationToJson r.share), ("shareText", describeSpecification r.share),
       -- A rule the cost check refuses is never normalized (`Rule.normalizesWithin`):
       -- its `connectable` and `normalForm` are null.
-      ("connectable", if r.normalizesWithin normalizeFuel then Json.bool r.isConnectable else Json.null),
-      ("normalForm", if r.normalizesWithin normalizeFuel then specificationToJson r.share.normalize else Json.null),
+      ("connectable", if left.isSome then Json.bool r.isConnectable else Json.null),
+      ("normalForm", if left.isSome then specificationToJson r.share.normalize else Json.null),
       ("refusal", match r.check with | some e => Json.str (refusalName e) | none => Json.null),
-      ("fuelLeft", match r.fuelLeft normalizeFuel with | some n => Json.num n | none => Json.null),
+      ("fuelLeft", match left with | some n => Json.num n | none => Json.null),
       ("user", match r.user with | some q => specificationToJson q | none => Json.null),
       ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray
 
@@ -841,7 +845,10 @@ handlers do; each case catches the mutants it names; every mutant is caught by
 some case. -/
 def checkContentCases : IO Unit := do
   for c in contentCases do
-    let real := c.runWith {}
+    -- Prepared once for the case: preparing enumerates each rule's writings
+    -- and runs the cost check, the most a vector costs to write.
+    let k := Prepared.of c.policy
+    let real := c.runWith {} k
     let mut r : Replicator := .empty
     let mut oracle := []
     for step in c.steps do
@@ -853,19 +860,19 @@ def checkContentCases : IO Unit := do
     unless real.1 == oracle do
       throw <| IO.userError s!"content case {c.name}: the mutant family differs from the specification's handlers"
     -- `cached_read`: the cached replicator answers as the uncached one.
-    unless c.runCached {} == oracle do
+    unless c.runCached {} k == oracle do
       throw <| IO.userError s!"content case {c.name}: the cached replicator answers differently"
     -- The hold mutant family with no field changed is `Holding.step`.
     let holdOracle := (c.requests.foldl (fun (out, h) q => let (h', a) := h.step c.policy q
       (out ++ [a.map fun (x, r) => (x.id, r)], h')) (([] : List (List (Nat × Response))), Holding.empty)).1
-    unless c.runHold {} == holdOracle do
+    unless c.runHold {} k == holdOracle do
       throw <| IO.userError s!"content case {c.name}: the hold mutant family differs from Holding.step"
     for label in c.catches do
       let caught ← match mutants.find? (·.1 == label), cacheMutants.find? (·.1 == label),
           holdMutants.find? (·.1 == label) with
-        | some (_, m), _, _ => pure ((c.runWith m).1 != oracle)
-        | none, some (_, m), _ => pure (c.runCached m != oracle)
-        | none, none, some (_, m) => pure (c.runHold m != holdOracle)
+        | some (_, m), _, _ => pure ((c.runWith m k).1 != oracle)
+        | none, some (_, m), _ => pure (c.runCached m k != oracle)
+        | none, none, some (_, m) => pure (c.runHold m k != holdOracle)
         | none, none, none => throw <| IO.userError s!"content case {c.name}: no mutant named {label}"
       unless caught do
         throw <| IO.userError s!"content case {c.name} does not catch the mutant \"{label}\""
