@@ -255,30 +255,43 @@ def flatPlan (rootKey : Option Name) (touched : List Name) : Option (Name × Nam
   | some (o, x), keep =>
     { levelCuts := rootKey.toList.map (·, o), matchesBefore := touched, condCuts := [(o, x)], condsBefore := keep }
 
-/-- The verdict of the embedding `φ` of the feed's form `F` into the fragment
+/-- Where the feed the embedding maps to stops: at no negative condition, if
+it touches the match of none; at the match `x` of a negative condition of
+`o`, if it touches that one only; and nowhere the search covers otherwise. -/
+def flatCut (sites : List (Match × Option Name)) (touched : List Name) : Option (Option (Name × Name)) :=
+  match sites.filter fun (m, o) => o.isSome && touched.contains m.unknown.name with
+  | [] => some none
+  | [(x, some o)] => some (some (o, x.unknown.name))
+  | _ => none
+
+/-- The negative conditions of `o` other than the cut `x` to write before
+it: each whose form some condition of the feed's form `F` is equivalent to,
+under `lam` and `γ`. -/
+def flatKeep (sites : List (Match × Option Name)) (F : Form) (π : List (Name × Name)) :
+    Option (Name × Name) → List Name
+  | none => []
+  | some (o, x) => (sites.filter fun (t, o') => o' == some o && t.unknown.name != x &&
+      F.conds.any fun c => (bijections c.nodes (levelForm false id [] [t]).nodes).any fun lam' =>
+        fresh lam' π && c.equiv (lam' ++ π) (levelForm false id [] [t])).map (·.1.unknown.name)
+
+/-- The verdict on the writing of `n` the plan `p` gives: `found` if it is
+one the check covers and a feed of it corresponds to `f` under `γ` and
+`lam`; `unknown` if it is not one the check covers; none otherwise. -/
+def flatCheck (n f : Specification) (γ lam : List (Name × Name)) (p : Plan) : Option Verdict :=
+  match writeSpec p n with
+  | none => some .unknown
+  | some W =>
+    if isWellFormedDeep W && W.isFeedable && W.feeds.all (·.canonical) then
+      if W.feeds.any fun f' => f.correspondsUnder f' γ lam then some .found else none
+    else some .unknown
+
+/-- The verdict of the embedding `φ` of the feed's form into the fragment
 `n`, under the correspondence of givens `γ`. -/
 def flatVerdict (n f : Specification) (γ φ : List (Name × Name)) : Option Verdict :=
-  let F := f.form
   let sites := flatSites n.matchList
-  let lam := F.nodes.map fun x => (x.name, (φ.lookup x.name).getD x.name)
-  let touched := lam.map (·.2)
-  let cut : Option (Option (Name × Name)) :=
-    match sites.filter fun (m, o) => o.isSome && touched.contains m.unknown.name with
-    | [] => some none
-    | [(x, some o)] => some (some (o, x.unknown.name))
-    | _ => none
-  cut.bind fun c =>
-    let keep := match c with
-      | none => []
-      | some (o, x) => (sites.filter fun (t, o') => o' == some o && t.unknown.name != x &&
-          F.conds.any fun c => (bijections c.nodes (levelForm false id [] [t]).nodes).any fun lam' =>
-            fresh lam' (lam ++ γ) && c.equiv (lam' ++ (lam ++ γ)) (levelForm false id [] [t])).map (·.1.unknown.name)
-    match writeSpec (flatPlan (levelKey n.matchList) touched c keep) n with
-    | none => some .unknown
-    | some W =>
-      if isWellFormedDeep W && W.isFeedable && W.feeds.all (·.canonical) then
-        if W.feeds.any fun f' => f.correspondsUnder f' γ lam then some .found else none
-      else some .unknown
+  let lam := f.form.nodes.map fun x => (x.name, (φ.lookup x.name).getD x.name)
+  (flatCut sites (lam.map (·.2))).bind fun c =>
+    flatCheck n f γ lam (flatPlan (levelKey n.matchList) (lam.map (·.2)) c (flatKeep sites f.form (lam ++ γ) c))
 
 /-- The search in the fragment: some embedding whose verdict is `found`, or
 `unknown`, the first it meets. -/

@@ -1,0 +1,627 @@
+import JinagaSpec.Proofs.FlatG
+
+namespace JinagaSpec
+
+/-! ## Names in the fragment -/
+
+theorem sublist_flatMap_of_mem {α β : Type} {f : α → List β} {a : α} : ∀ {l : List α}, a ∈ l → (f a).Sublist (l.flatMap f)
+  | _ :: l, .head _ => by simp
+  | b :: l, .tail _ h => by simpa using (sublist_flatMap_of_mem h).trans (List.sublist_append_right (f b) _)
+
+theorem declaredConditions_paths : ∀ {cs : List Condition}, (∀ d ∈ cs, ∃ pc, d = .path pc) → declaredConditions cs = []
+  | [], _ => by simp [declaredConditions]
+  | .path _ :: cs, h => by rw [declaredConditions]; exact declaredConditions_paths fun d hd => h d (List.mem_cons_of_mem _ hd)
+  | .existential .. :: _, h => by obtain ⟨_, he⟩ := h _ (List.mem_cons_self ..); cases he
+
+/-- The labels a flat match's negative conditions declare, in order. -/
+theorem negatives_names : ∀ {u : Label} {cs : List Condition}, (∀ c ∈ cs, c.isFlat u.name = true) →
+    (Match.mk u cs).negatives.flatten.map (·.unknown.name) = declaredConditions cs
+  | _, [], _ => by simp [Match.negatives, declaredConditions]
+  | u, .path _ :: cs, h => by
+    have ih := negatives_names (u := u) (cs := cs) fun d hd => h d (List.mem_cons_of_mem _ hd)
+    simp only [Match.negatives] at ih
+    simpa [Match.negatives, declaredConditions] using ih
+  | u, .existential e ns :: cs, h => by
+    have ih := negatives_names (u := u) (cs := cs) fun d hd => h d (List.mem_cons_of_mem _ hd)
+    obtain ⟨rfl, ⟨tu, tcs⟩, rfl, ht⟩ := isFlat_existential (h _ (List.mem_cons_self ..))
+    have hp : declaredConditions tcs = [] :=
+      declaredConditions_paths fun d hd => let ⟨pc, he, _⟩ := ht d hd; ⟨pc, he⟩
+    simp only [Match.negatives] at ih
+    simp [Match.negatives, declaredConditions, declaredMatches, hp, ih]
+
+/-- The fragment's matches at any depth are what it declares, in order. -/
+theorem flatSites_names : ∀ {ms : List Match}, (∀ m ∈ ms, FlatAt m) →
+    (flatSites ms).map (·.1.unknown.name) = declaredMatches ms
+  | [], _ => by simp [flatSites, declaredMatches]
+  | ⟨u, cs⟩ :: ms, h => by
+    have h1 : (Match.mk u cs).negatives.flatten.map (·.unknown.name) = declaredConditions cs :=
+      negatives_names (h _ (List.mem_cons_self ..))
+    have h2 := flatSites_names (ms := ms) fun m hm => h m (List.mem_cons_of_mem _ hm)
+    simp only [flatSites, List.flatMap_cons, List.map_cons, List.map_append, List.map_map, Function.comp_def,
+      declaredMatches, List.cons_append] at h2 ⊢
+    rw [h1, h2]; rfl
+
+theorem mem_flatSites {ms : List Match} {s : Match × Option Name} :
+    s ∈ flatSites ms ↔ ∃ m ∈ ms, s = (m, none) ∨ ∃ t ∈ m.negatives.flatten, s = (t, some m.unknown.name) := by
+  simp only [flatSites, List.mem_flatMap, List.mem_cons, List.mem_map]
+  constructor
+  · rintro ⟨m, hm, h | ⟨t, ht, rfl⟩⟩
+    · exact ⟨m, hm, .inl h⟩
+    · exact ⟨m, hm, .inr ⟨t, ht, rfl⟩⟩
+  · rintro ⟨m, hm, h | ⟨t, ht, rfl⟩⟩
+    · exact ⟨m, hm, .inl h⟩
+    · exact ⟨m, hm, .inr ⟨t, ht, rfl⟩⟩
+
+/-! ## Reading an equivalence -/
+
+theorem equiv_parts {π : List (Name × Name)} {F G : Form} (h : F.equiv π G = true) :
+    (∀ e ∈ F.edges, ∃ e' ∈ G.edges, edgeRelated π e e' = true) ∧
+    ∀ c ∈ G.conds, ∃ d ∈ F.conds, ((bijections d.nodes c.nodes).any fun lam => fresh lam π && d.equiv (lam ++ π) c) = true := by
+  obtain ⟨e, ns, ts, es, cs⟩ := F
+  obtain ⟨e', ns', ts', es', cs'⟩ := G
+  rw [Form.equiv_mk] at h
+  obtain ⟨-, -, -, h4, h5⟩ := h
+  simp only [sameUnder, Bool.and_eq_true, List.all_eq_true, List.any_eq_true] at h4 h5
+  exact ⟨h4.1, fun c hc => let ⟨d, hd, lam, hl, h1, h2⟩ := h5.2 c hc
+    ⟨d, hd, List.any_eq_true.2 ⟨lam, hl, by simp [h1, h2]⟩⟩⟩
+
+/-- The form of a specification, as `.mk` of its parts. -/
+theorem form_mk (s : Specification) : s.form = .mk true s.form.nodes s.form.typed s.form.edges s.form.conds := by
+  rw [Specification.form, levelForm]; rfl
+
+/-! ## The search reaches a correspondence's bijection -/
+
+/-- **The search reaches the bijection `lam` of a correspondence**: if every
+node `lam` maps lands on a match of the fragment, and every edge of the
+feed's form is one of the fragment's under `lam` and `γ`, the search meets
+the verdict of `lam`. -/
+theorem flatSearch_of_lam {n f : Specification} {γ lam : List (Name × Name)} {N : List Label}
+    (hlam : lam ∈ bijections f.form.nodes N) (hfr : fresh lam γ = true) (hγk : (γ.map (·.1)).Nodup)
+    (hN : ∀ y ∈ N, ∃ s ∈ (flatSites n.matchList).map (·.1), s.unknown = y)
+    (hedge : ∀ e ∈ f.form.edges, ∃ e' ∈ pathEdges ((flatSites n.matchList).map (·.1)), edgeRelated (lam ++ γ) e e' = true)
+    (hv : ((flatCut (flatSites n.matchList) (lam.map (·.2))).bind fun c => flatCheck n f γ lam
+      (flatPlan (levelKey n.matchList) (lam.map (·.2)) c (flatKeep (flatSites n.matchList) f.form (lam ++ γ) c))) ≠ none) :
+    flatSearch n f γ ≠ none := by
+  simp only [fresh, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, bne_iff_ne, ne_eq] at hfr
+  obtain ⟨⟨hk1, hk2⟩, hdis⟩ := hfr
+  have hkeys := (mem_bijections hlam).1
+  have hπ : ((lam ++ γ).map (·.1)).Nodup := by
+    rw [List.map_append, List.nodup_append]
+    refine ⟨hk1, hγk, fun a ha b hb hab => ?_⟩
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.1 ha
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hb
+    exact (hdis p hp q hq).1 hab
+  have hrel : ∀ {a b}, related (lam ++ γ) a b = true → (lam ++ γ).lookup a = some b := fun h =>
+    lookup_eq_some hπ (List.elem_iff.1 h)
+  have hnodes : (f.form.nodes.map (·.name)).Nodup := hkeys ▸ hk1
+  -- A node's image under `lam`.
+  have himg : ∀ x ∈ f.form.nodes, ∃ y ∈ N, (x.name, y.name) ∈ lam ∧ x.type = y.type := fun x hx => by
+    obtain ⟨q, hq, hq1⟩ := List.mem_map.1 (hkeys ▸ List.mem_map_of_mem hx : x.name ∈ lam.map (·.1))
+    obtain ⟨x', hx', y, hy, rfl, ht⟩ := mem_bijections_typed hlam q hq
+    have : x' = x := inj_of_nodup_map hnodes hx' hx hq1
+    subst this
+    exact ⟨y, hy, hq, ht⟩
+  have hlook : ∀ x ∈ f.form.nodes, ∀ y : Label, (x.name, y.name) ∈ lam → (lam ++ γ).lookup x.name = some y.name :=
+    fun x _ y h => lookup_eq_some hπ (List.mem_append_left _ h)
+  unfold flatSearch
+  refine embedNodes_complete (σ := fun y => List.lookup y (lam ++ γ)) (fun a pc he a' b' ha hb => ?_) (fun φ hφ => ?_) _ γ ?_ (fun y => ?_)
+    (fun x hx => ?_) (fun x hx x' hx' he => ?_)
+  · obtain ⟨⟨c, pc'⟩, he', hr⟩ := hedge _ he
+    simp only [edgeRelated, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hr
+    simp only [edgeIn, List.any_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq]
+    refine ⟨(c, pc'), he', ?_⟩
+    obtain ⟨rl, lr, rr⟩ := pc'
+    rcases hr with ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ | ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩
+    · rw [hrel h1] at ha; rw [hrel h2] at hb
+      cases ha; cases hb
+      exact .inl ⟨rfl, by simp_all⟩
+    · rw [hrel h1] at ha; rw [hrel h2] at hb
+      cases ha; cases hb
+      exact .inr ⟨⟨⟨rfl, rfl⟩, h4.symm⟩, h3.symm⟩
+  · unfold flatVerdict
+    have : (f.form.nodes.map fun x => (x.name, (List.lookup x.name φ).getD x.name)) = lam := by
+      conv => rhs; rw [← map_lookup_self hk1]
+      rw [hkeys, List.map_map]
+      refine List.map_congr_left fun x hx => ?_
+      obtain ⟨y, -, hy, -⟩ := himg x hx
+      simp [hφ, hlook x hx y hy, lookup_eq_some hk1 hy]
+    simpa only [this] using hv
+  · exact (nodeOrder_perm _ _ _).map _ |>.nodup_iff.2 hnodes
+  · have hm : y ∈ (nodeOrder f.form.edges f.form.nodes.length [] f.form.nodes).map (·.name) ↔ y ∈ lam.map (·.1) := by
+      rw [((nodeOrder_perm _ _ _).map _).mem_iff, hkeys]
+    rw [List.lookup_append]
+    by_cases hy : y ∈ lam.map (·.1)
+    · simp only [hm, hy, ↓reduceIte]
+      obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.1 hy
+      exact lookup_none fun hc => by
+        obtain ⟨⟨c, d⟩, hcd, he⟩ := List.mem_map.1 hc
+        exact (hdis _ hab _ hcd).1 he.symm
+    · simp only [hm, hy, ↓reduceIte, lookup_none hy, Option.none_or]
+  · obtain ⟨y, hy, hxy, ht⟩ := himg x (((nodeOrder_perm _ _ _).mem_iff).1 hx)
+    obtain ⟨s, hs, rfl⟩ := hN y hy
+    refine ⟨s, hs, ht.symm, lookup_eq_some hπ (List.mem_append_left _ hxy), fun p hp hpe => ?_⟩
+    exact (hdis _ hxy _ hp).2 hpe.symm
+  · have hx := ((nodeOrder_perm _ _ _).mem_iff).1 hx
+    have hx' := ((nodeOrder_perm _ _ _).mem_iff).1 hx'
+    obtain ⟨y, -, hxy, -⟩ := himg x hx
+    obtain ⟨y', -, hxy', -⟩ := himg x' hx'
+    rw [hlook x hx y hxy, hlook x' hx' y' hxy'] at he
+    exact congrArg Prod.fst (inj_of_nodup_map hk2 hxy hxy' (Option.some.inj he))
+
+/-- The search reaches a correspondence to a feed each of whose matches is
+a match of the fragment with its path conditions. -/
+theorem flatSearch_of_sites {n f : Specification} {G : List Label} {Q : List Match} {γ lam : List (Name × Name)}
+    (hQflat : ∀ q ∈ Q, FlatAt q)
+    (hsite : ∀ q ∈ Q, ∃ s ∈ (flatSites n.matchList).map (·.1), s.unknown = q.unknown ∧
+      ∀ pc, Condition.path pc ∈ q.conditions → Condition.path pc ∈ s.conditions)
+    (hcf : f.canonical = true) (hγ : γ ∈ bijections f.usedGiven (asFeed G Q).usedGiven)
+    (hlam : lam ∈ bijections f.form.nodes (asFeed G Q).form.nodes) (hfr : fresh lam γ = true)
+    (heq : f.form.equiv (lam ++ γ) (asFeed G Q).form = true)
+    (hv : ((flatCut (flatSites n.matchList) (lam.map (·.2))).bind fun c => flatCheck n f γ lam
+      (flatPlan (levelKey n.matchList) (lam.map (·.2)) c (flatKeep (flatSites n.matchList) f.form (lam ++ γ) c))) ≠ none) :
+    flatSearch n f γ ≠ none := by
+  have hr : ∀ m ∈ Q, ∀ pc, Condition.path pc ∈ m.conditions → pc.hasRoles = true :=
+    fun m hm pc hpc => isFlat_path (hQflat m hm _ hpc)
+  obtain ⟨hn', -, he', -⟩ := levelForm_noEq (e := true) (outer := (asFeed G Q).usedGiven) (equalities_nil hr) hr
+  refine flatSearch_of_lam hlam hfr ?_ (fun y hy => ?_) (fun e he => ?_) hv
+  · rw [(mem_bijections hγ).1]; exact (canonical_spec hcf).1
+  · obtain ⟨q, hq, rfl⟩ := (hn' y).1 hy
+    obtain ⟨s, hs, hu, -⟩ := hsite q hq
+    exact ⟨s, hs, hu⟩
+  · obtain ⟨e', he'm, hrel⟩ := (equiv_parts heq).1 e he
+    obtain ⟨q, hq, pc, hpc, rfl⟩ := (he' e').1 he'm
+    obtain ⟨s, hs, hu, hp⟩ := hsite q hq
+    refine ⟨(s.unknown.name, pc), ?_, by rw [hu]; exact hrel⟩
+    simp only [pathEdges, List.mem_flatMap, List.mem_filterMap]
+    exact ⟨s, hs, .path pc, hp pc hpc, rfl⟩
+
+/-! ## The check meets a covering feed -/
+
+/-- **The check finds a feed that covers one that corresponds**: if every
+writing the plan gives that the check covers has a partial feed covering
+`Q`, the verdict is not none. -/
+theorem flatCheck_of_covers {n f : Specification} {W : Specification} {Q : List Match} {γ lam : List (Name × Name)}
+    {p : Plan} (hn : n.isSearchFragment = true) (hW : W ∈ writingsOf n)
+    (hQn : ∀ q ∈ Q, q.unknown.name ∉ n.given.map (·.name))
+    (hQt : traversesSuccessors (asFeed W.given Q) = true) (hcf : f.canonical = true)
+    (hcf' : (asFeed W.given Q).canonical = true) (hγ : γ ∈ bijections f.usedGiven (asFeed W.given Q).usedGiven)
+    (hlam : lam ∈ bijections f.form.nodes (asFeed W.given Q).form.nodes) (hfr : fresh lam γ = true)
+    (heq : f.form.equiv (lam ++ γ) (asFeed W.given Q).form = true)
+    (hcov : ∀ W', writeSpec p n = some W' → W' ∈ writingsOf n → ∃ Q' ∈ levelFeeds (fun P => [P]) [] W'.matchList,
+      FlatCovers f.form (lam ++ γ) Q Q' ∧ ∀ q ∈ Q', q.unknown.name ∉ n.given.map (·.name)) :
+    flatCheck n f γ lam p ≠ none := by
+  have hWg := (writing_fragment hn hW).1
+  unfold flatCheck
+  split
+  · simp
+  · rename_i W' hW'
+    split
+    · rename_i hg
+      simp only [Bool.and_eq_true, List.all_eq_true] at hg
+      have hW'm := writeSpec_mem hW' hg.1.1
+      obtain ⟨Q', hQ', hc, hQ'n⟩ := hcov W' hW' hW'm
+      have hW'g := (writing_fragment hn hW'm).1
+      have hf'' : asFeed W'.given Q' ∈ W'.feeds :=
+        (mem_feeds_of_writing hn hW'm).2 ⟨Q', hQ', hc.traverses hQt, rfl⟩
+      have hG : ∀ q ∈ Q ++ Q', ∀ l ∈ W.given, q.unknown.name ≠ l.name := fun q hq l hl he => by
+        rcases List.mem_append.1 hq with hq | hq
+        · exact hQn q hq (he ▸ hWg ▸ List.mem_map_of_mem hl)
+        · exact hQ'n q hq (he ▸ hWg ▸ List.mem_map_of_mem hl)
+      have hcu := correspondsUnder_of_covers hc hG hcf hcf' (by rw [hWg, ← hW'g]; exact hg.2 _ hf'') hγ hlam hfr heq
+      rw [hWg, ← hW'g] at hcu
+      have hany : (W'.feeds.any fun f' => f.correspondsUnder f' γ lam) = true := List.any_eq_true.2 ⟨_, hf'', hcu⟩
+      simp [hany]
+    · simp
+
+/-! ## Pieces of a stopping feed -/
+
+theorem eq_singleton_of_nodup {α : Type} {l : List α} {e : α} (hl : l.Nodup) (he : e ∈ l) (h : ∀ y ∈ l, y = e) :
+    l = [e] := by
+  match l, hl with
+  | [], _ => cases he
+  | [y], _ => rw [h y (List.mem_singleton_self _)]
+  | y :: z :: l, hl =>
+    have := List.nodup_cons.1 hl
+    exact absurd (h z (by simp) ▸ h y (by simp) ▸ List.mem_cons_self ..) this.1
+
+theorem FlatAt.negative {q : Match} (h : FlatAt q) {ns : List Match} (hns : ns ∈ q.negatives) :
+    ∃ x, ns = [x] ∧ ∀ d ∈ x.conditions, ∃ pc, d = .path pc ∧ pc.hasRoles = true ∧ pc.labelRight = q.unknown.name :=
+  (isFlat_existential (h _ (mem_negatives.1 hns))).2
+
+theorem paths_self {x : Match} (hx : ∀ d ∈ x.conditions, d.isPath = true) : x.paths = x := by
+  obtain ⟨u, cs⟩ := x
+  have hx : ∀ d ∈ cs, d.isPath = true := hx
+  simp [Match.paths, List.filter_eq_self.2 hx]
+
+/-- **A feed that stops at a negative condition**: the matches before, as
+walked; the match, filtered by the negative conditions before the one it
+stops at; and that one's match. -/
+theorem stopFeed_eq {pre : List Match} {m x : Match} {a : List (List Match)} (hx : ∀ d ∈ x.conditions, d.isPath = true) :
+    addFilters a (walked [] pre ++ [m.paths]) ++ level [x] =
+      pre.map walkedMatch ++ [.mk m.unknown (m.conditions.filter (·.isPath) ++ a.map filterOf), x] := by
+  rw [level_single (PathNegative.noPositive hx), paths_self hx, addFilters_append_single, walked_eq]
+  obtain ⟨u, cs⟩ := m
+  simp [Match.paths]
+
+/-- A flat match's negative conditions' keys are the labels they declare. -/
+theorem keys_flat : ∀ {u : Name} {cs : List Condition}, (∀ c ∈ cs, c.isFlat u = true) →
+    (cs.filter (!·.isPath)).map (·.key) = (declaredConditions cs).map some
+  | _, [], _ => by simp [declaredConditions]
+  | u, .path _ :: cs, h => by
+    simpa [Condition.isPath, declaredConditions] using keys_flat (u := u) (cs := cs) fun c hc => h c (List.mem_cons_of_mem _ hc)
+  | u, .existential e ns :: cs, h => by
+    have ih := keys_flat (u := u) (cs := cs) fun c hc => h c (List.mem_cons_of_mem _ hc)
+    obtain ⟨rfl, ⟨tu, tcs⟩, rfl, ht⟩ := isFlat_existential (h _ (List.mem_cons_self ..))
+    have hp : declaredConditions tcs = [] :=
+      declaredConditions_paths fun d hd => let ⟨pc, he, _⟩ := ht d hd; ⟨pc, he⟩
+    rw [List.filter_cons_of_pos (by rfl), List.map_cons, ih, declaredConditions, declaredMatches, hp, declaredMatches]
+    rfl
+
+/-- The negative conditions of a match written with its path conditions,
+then `a`, then the cut `[x]`, then `b`. -/
+theorem negatives_cut {u : Label} {cs a b : List Condition} {x : Match} :
+    (Match.mk u (cs.filter (·.isPath) ++ (a ++ .existential false [x] :: b))).negatives =
+      (Match.mk u a).negatives ++ [x] :: (Match.mk u b).negatives := by
+  have : (Match.mk u (cs.filter (·.isPath))).negatives = [] := by
+    simp only [Match.negatives, List.filterMap_eq_nil_iff, List.mem_filter]
+    rintro (_ | _) ⟨-, h⟩ <;> simp_all [Condition.isPath]
+  simp only [Match.negatives, List.filterMap_append, List.filterMap_cons] at this ⊢
+  rw [this, List.nil_append]
+
+/-- A match is its unknown and its conditions. -/
+theorem Match.eta (m : Match) : Match.mk m.unknown m.conditions = m := by cases m; rfl
+
+/-- A negative condition of a flat feed's match is accounted for by a
+condition of any form equivalent to the feed's. -/
+theorem keep_of_feed {F : Form} {π : List (Name × Name)} {G : List Label} {Q : List Match} (hQ : ∀ q ∈ Q, FlatAt q)
+    (heq : F.equiv π (asFeed G Q).form = true) {q t : Match} (hq : q ∈ Q) (ht : .existential false [t] ∈ q.conditions) :
+    F.conds.any (fun d => (bijections d.nodes (levelForm false id [] [t]).nodes).any
+      fun lam => fresh lam π && d.equiv (lam ++ π) (levelForm false id [] [t])) = true := by
+  have hr : ∀ m ∈ Q, ∀ pc, Condition.path pc ∈ m.conditions → pc.hasRoles = true := fun m hm pc hpc =>
+    isFlat_path (hQ m hm _ hpc)
+  obtain ⟨-, -, -, hc⟩ := levelForm_noEq (e := true) (outer := (asFeed G Q).usedGiven) (equalities_nil hr) hr
+  obtain ⟨d, hd, h⟩ := (equiv_parts heq).2 _ ((hc _).2 ⟨q, hq, false, [t], ht, rfl⟩)
+  rw [levelForm_flat_outer (outer' := []) (hQ q hq _ ht)] at h
+  exact List.any_eq_true.2 ⟨d, hd, h⟩
+
+/-! ## Completeness -/
+
+/-- **The search is complete in the fragment**: when some feed of a
+connected writing corresponds to `f` under `γ`, the search does not say
+none. -/
+theorem flatSearch_complete {n f f' : Specification} {γ : List (Name × Name)} (hn : n.isSearchFragment = true)
+    (hf' : f' ∈ writingFeedsOf n) (hγ : γ ∈ f.correspondences f') : flatSearch n f γ ≠ none := by
+  obtain ⟨hflat, -, hnd, hng⟩ := isSearchFragment_iff.1 hn
+  obtain ⟨W, hWm, hf'W⟩ := List.mem_flatMap.1 hf'
+  have hW := (List.mem_filter.1 hWm).1
+  obtain ⟨-, -, -, hWdecl, hWto, -⟩ := writing_fragment hn hW
+  obtain ⟨Q, hQ, hQt, rfl⟩ := (mem_feeds_of_writing hn hW).1 hf'W
+  obtain ⟨hcf, hcf'⟩ := canonical_of_correspondences hγ
+  simp only [Specification.correspondences, hcf, hcf', Bool.and_self, ↓reduceIte, List.mem_filter, List.any_eq_true,
+    Bool.and_eq_true] at hγ
+  obtain ⟨hγb, lam, hlam, hfr, heq⟩ := hγ
+  -- The fragment's matches, at any depth, have distinct labels, none a given's.
+  have hsnd : ((flatSites n.matchList).map (·.1.unknown.name)).Nodup := by rw [flatSites_names hflat]; exact hnd
+  have hsinj : ∀ {s s'}, s ∈ flatSites n.matchList → s' ∈ flatSites n.matchList →
+      s.1.unknown.name = s'.1.unknown.name → s = s' := fun hs hs' he => inj_of_nodup_map hsnd hs hs' he
+  have htop : ∀ m ∈ n.matchList, (m, none) ∈ flatSites n.matchList := fun m hm => mem_flatSites.2 ⟨m, hm, .inl rfl⟩
+  have hgiv : ∀ s ∈ flatSites n.matchList, s.1.unknown.name ∉ n.given.map (·.name) := fun s hs =>
+    hng _ (flatSites_names hflat ▸ List.mem_map_of_mem hs)
+  have hsame : ∀ {m m'}, m ∈ n.matchList → m' ∈ n.matchList → m.unknown.name = m'.unknown.name → m = m' :=
+    fun hm hm' he => congrArg Prod.fst (hsinj (htop _ hm) (htop _ hm') he)
+  -- Each match of a writing is the fragment's with its unknown, its conditions alike.
+  have hto : ∀ {W'}, W' ∈ writingsOf n → ∀ q ∈ W'.matchList, ∃ m ∈ n.matchList, q.unknown = m.unknown ∧
+      ∀ c, c ∈ q.conditions ↔ c ∈ m.conditions := fun hW' q hq =>
+    let ⟨m, hm, hu, hp⟩ := (writing_fragment hn hW').2.2.2.2.1 q hq; ⟨m, hm, hu, fun _ => hp.mem_iff⟩
+  have hfrom : ∀ {W'}, W' ∈ writingsOf n → ∀ m ∈ n.matchList, ∃ q ∈ W'.matchList, q.unknown = m.unknown ∧
+      ∀ c, c ∈ q.conditions ↔ c ∈ m.conditions := fun hW' m hm =>
+    let ⟨q, hq, hu, hp⟩ := (writing_fragment hn hW').2.2.2.2.2 m hm; ⟨q, hq, hu, fun _ => hp.mem_iff⟩
+  have hflatW : ∀ {W'}, W' ∈ writingsOf n → ∀ q ∈ W'.matchList, FlatAt q := fun hW' q hq c hc => by
+    obtain ⟨m, hm, hu, hc'⟩ := hto hW' q hq; rw [hu]; exact hflat m hm c ((hc' c).1 hc)
+  have hwalked : ∀ {W'}, W' ∈ writingsOf n → ∀ q ∈ W'.matchList.map walkedMatch, ∃ m ∈ n.matchList,
+      q.unknown = m.unknown ∧ ∀ c, c ∈ q.conditions ↔ c ∈ m.conditions := fun hW' q hq => by
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hq
+    obtain ⟨m, hm, hu, hc⟩ := hto hW' p hp
+    exact ⟨m, hm, hu, fun c => (mem_walkedMatch (hflatW hW' p hp)).trans (hc c)⟩
+  -- What the bijection touches: the feed's unknowns.
+  have htouched : (∀ q ∈ Q, FlatAt q) → ∀ y, y ∈ lam.map (·.2) ↔ ∃ q ∈ Q, y = q.unknown.name := fun hQf y => by
+    have hr : ∀ m ∈ Q, ∀ pc, Condition.path pc ∈ m.conditions → pc.hasRoles = true := fun m hm pc hpc =>
+      isFlat_path (hQf m hm _ hpc)
+    rw [(mem_bijections hlam).2.mem_iff]
+    have := (levelForm_noEq (e := true) (outer := (asFeed W.given Q).usedGiven) (equalities_nil hr) hr).1
+    simp only [List.mem_map]
+    constructor
+    · rintro ⟨l, hl, rfl⟩; obtain ⟨q, hq, rfl⟩ := (this l).1 hl; exact ⟨q, hq, rfl⟩
+    · rintro ⟨q, hq, rfl⟩; exact ⟨q.unknown, (this _).2 ⟨q, hq, rfl⟩, rfl⟩
+  rcases (mem_levelFeeds fun q hq => flatAt_flatMatch (hflatW hW q hq)).1 hQ with
+    ⟨pre, m, post, a, ns, b, hms, hab, rfl⟩ | hk
+  · -- The feed stops at the negative condition `[x]` of `m`: the matches
+    -- before `m` walked, `m` filtered by the negative conditions `a`, then `x`.
+    have hmW : m ∈ W.matchList := by rw [hms]; simp
+    have hmf := hflatW hW m hmW
+    have hns : ns ∈ m.negatives := by rw [hab]; simp
+    obtain ⟨x, rfl, hx⟩ := hmf.negative hns
+    have hxp : ∀ d ∈ x.conditions, d.isPath = true := fun d hd => by obtain ⟨pc, rfl, -⟩ := hx d hd; rfl
+    have hxf : FlatAt x := fun d hd => by obtain ⟨pc, rfl, hr, -⟩ := hx d hd; exact hr
+    have ha : ∀ ns ∈ a, ns ∈ m.negatives := fun ns h => by rw [hab]; exact List.mem_append_left _ h
+    rw [stopFeed_eq hxp] at hQt hcf' hγb hlam heq htouched
+    generalize hmc : Match.mk m.unknown (m.conditions.filter (·.isPath) ++ a.map filterOf) = mc at hQt hcf' hγb hlam heq htouched
+    have hmcc : ∀ c, c ∈ mc.conditions ↔ c ∈ m.conditions ∧ (c.isPath = true ∨ ∃ ns ∈ a, c = .existential false ns) :=
+      fun c => by subst hmc; exact mem_cutConditions hmf ha
+    have hmcu : mc.unknown = m.unknown := by subst hmc; rfl
+    obtain ⟨m0, hm0, hu0, hc0⟩ := hto hW m hmW
+    have hpre : ∀ p ∈ pre, walkedMatch p ∈ W.matchList.map walkedMatch := fun p hp => by
+      rw [hms]; exact List.mem_map_of_mem (List.mem_append_left _ hp)
+    -- `W`'s matches have distinct names, and so do `m`'s negative conditions.
+    have hWnd : (declaredMatches W.matchList).Nodup := hWdecl.nodup_iff.2 hnd
+    have hdeclOf : ∀ {ms : List Match} {m : Match}, (declaredMatches ms).Nodup → m ∈ ms →
+        (declaredConditions m.conditions).Nodup := fun {ms m} hd hm => by
+      have h : (m.unknown.name :: declaredConditions m.conditions).Sublist (declaredMatches ms) := by
+        rw [declaredMatches_eq]; exact sublist_flatMap_of_mem (f := fun m : Match => m.unknown.name :: declaredConditions m.conditions) hm
+      exact (List.nodup_cons.1 (hd.sublist h)).2
+    have hmpre : ∀ p ∈ pre, p.unknown.name ≠ m.unknown.name := fun p hp he => by
+      have h := (names_sublist W.matchList).nodup hWnd
+      simp only [names, hms, List.map_append, List.map_cons, List.nodup_append] at h
+      exact h.2.2 _ (List.mem_map_of_mem hp) _ (List.mem_cons_self ..) he
+    have htx : ∀ ns ∈ a, ∀ t ∈ ns, t ≠ x := fun ns hns' t ht he => by
+      have h := hdeclOf hWnd hmW
+      rw [← negatives_names hmf, Match.eta, hab] at h
+      simp only [List.flatten_append, List.flatten_cons, List.map_append, List.nodup_append] at h
+      exact h.2.2 _ (List.mem_map_of_mem (List.mem_flatten.2 ⟨ns, hns', ht⟩)) _ (by simp [he]) rfl
+    have hsiteOf : ∀ t, [t] ∈ m0.negatives → (t, some m0.unknown.name) ∈ flatSites n.matchList := fun t ht =>
+      mem_flatSites.2 ⟨m0, hm0, .inr ⟨t, List.mem_flatten.2 ⟨[t], ht, List.mem_singleton_self _⟩, rfl⟩⟩
+    have hx0 : [x] ∈ m0.negatives := mem_negatives.2 ((hc0 _).1 (mem_negatives.1 hns))
+    have hxs := hsiteOf x hx0
+    -- Each match of the feed is one of the fragment's, with its path conditions.
+    have hsite : ∀ q ∈ pre.map walkedMatch ++ [mc, x], ∃ s ∈ (flatSites n.matchList).map (·.1),
+        s.unknown = q.unknown ∧ ∀ pc, Condition.path pc ∈ q.conditions → Condition.path pc ∈ s.conditions := by
+      intro q hq
+      simp only [List.mem_append, List.mem_map, List.mem_cons, List.mem_nil_iff, or_false] at hq
+      rcases hq with ⟨p, hp, rfl⟩ | hq | hq <;> try subst q
+      · obtain ⟨mp, hmp, hu, hc⟩ := hwalked hW _ (hpre p hp)
+        exact ⟨mp, List.mem_map.2 ⟨_, htop mp hmp, rfl⟩, hu.symm, fun pc h => (hc _).1 h⟩
+      · exact ⟨m0, List.mem_map.2 ⟨_, htop m0 hm0, rfl⟩, by rw [hmcu, hu0], fun pc h => (hc0 _).1 ((hmcc _).1 h).1⟩
+      · exact ⟨x, List.mem_map.2 ⟨_, hxs, rfl⟩, rfl, fun _ h => h⟩
+    have hQf : ∀ q ∈ pre.map walkedMatch ++ [mc, x], FlatAt q := by
+      intro q hq
+      simp only [List.mem_append, List.mem_map, List.mem_cons, List.mem_nil_iff, or_false] at hq
+      rcases hq with ⟨p, hp, rfl⟩ | hq | hq <;> try subst q
+      · intro c hc; obtain ⟨mp, hmp, hu, hc'⟩ := hwalked hW _ (hpre p hp); rw [hu]; exact hflat mp hmp c ((hc' c).1 hc)
+      · intro c hc; rw [hmcu]; exact hmf c ((hmcc c).1 hc).1
+      · exact hxf
+    refine flatSearch_of_sites hQf hsite hcf hγb hlam hfr heq ?_
+    -- The search cuts at `x`, the one negative site the bijection touches.
+    have hsnd' : (flatSites n.matchList).Nodup :=
+      List.Pairwise.of_map _ (fun _ _ hn he => hn (congrArg (·.1.unknown.name) he)) hsnd
+    have hcut : flatCut (flatSites n.matchList) (lam.map (·.2)) = some (some (m0.unknown.name, x.unknown.name)) := by
+      have hxin : (x, some m0.unknown.name) ∈ (flatSites n.matchList).filter
+          fun (m, o) => o.isSome && (lam.map (·.2)).contains m.unknown.name := by
+        refine List.mem_filter.2 ⟨hxs, ?_⟩
+        simp only [Option.isSome_some, Bool.true_and, List.contains_iff_mem]
+        exact (htouched hQf _).2 ⟨x, by simp, rfl⟩
+      have honly : ∀ s ∈ (flatSites n.matchList).filter
+          (fun (m, o) => o.isSome && (lam.map (·.2)).contains m.unknown.name), s = (x, some m0.unknown.name) := by
+        rintro ⟨s1, s2⟩ hs
+        obtain ⟨hs, hsel⟩ := List.mem_filter.1 hs
+        simp only [Bool.and_eq_true, List.contains_iff_mem] at hsel
+        obtain ⟨q, hq, hqn⟩ := (htouched hQf _).1 hsel.2
+        simp only [List.mem_append, List.mem_map, List.mem_cons, List.mem_nil_iff, or_false] at hq
+        rcases hq with ⟨p, hp, rfl⟩ | hq | hq <;> try subst q
+        · obtain ⟨mp, hmp, hu, -⟩ := hwalked hW _ (hpre p hp)
+          obtain ⟨-, rfl⟩ := Prod.mk.inj (hsinj hs (htop _ hmp) (by rw [hqn, hu]))
+          simp at hsel
+        · obtain ⟨-, rfl⟩ := Prod.mk.inj (hsinj hs (htop _ hm0) (by rw [hqn, hmcu, hu0]))
+          simp at hsel
+        · exact hsinj hs hxs hqn
+      unfold flatCut
+      rw [eq_singleton_of_nodup (hsnd'.filter _) hxin honly]
+    rw [hcut, Option.bind_some]
+    generalize hK : flatKeep (flatSites n.matchList) f.form (lam ++ γ) (some (m0.unknown.name, x.unknown.name)) = K
+    generalize hp : flatPlan (levelKey n.matchList) (lam.map (·.2)) (some (m0.unknown.name, x.unknown.name)) K = p
+    have hpL : p.levelCuts = (levelKey n.matchList).toList.map (·, m0.unknown.name) := by rw [← hp]; rfl
+    have hpM : p.matchesBefore = lam.map (·.2) := by rw [← hp]; rfl
+    have hpC : p.condCuts = [(m0.unknown.name, x.unknown.name)] := by rw [← hp]; rfl
+    have hpB : p.condsBefore = K := by rw [← hp]; rfl
+    -- What `K` keeps: the negative conditions of `m0` other than `x` the form accounts for.
+    have hKt : ∀ t, [t] ∈ m0.negatives → (t.unknown.name ∈ K ↔ t ≠ x ∧ f.form.conds.any (fun d =>
+        (bijections d.nodes (levelForm false id [] [t]).nodes).any fun lam' => fresh lam' (lam ++ γ) &&
+          d.equiv (lam' ++ (lam ++ γ)) (levelForm false id [] [t])) = true) := fun t ht => by
+      have hts := hsiteOf t ht
+      rw [← hK]
+      simp only [flatKeep, List.mem_map, List.mem_filter]
+      constructor
+      · rintro ⟨⟨t', o'⟩, ⟨hs, hsel⟩, he⟩
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (hsinj hs hts he)
+        simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hsel
+        exact ⟨fun h => hsel.1.2 (by rw [h]), hsel.2⟩
+      · rintro ⟨hne, hF⟩
+        refine ⟨_, ⟨hts, ?_⟩, rfl⟩
+        simp only [beq_self_eq_true, Bool.true_and, hF, Bool.and_true, bne_iff_ne, ne_eq]
+        exact fun he => hne (congrArg Prod.fst (hsinj hts hxs he))
+    refine flatCheck_of_covers hn hW (fun q hq => ?_) hQt hcf hcf' hγb hlam hfr heq fun W' hW' hW'm => ?_
+    · obtain ⟨s, hs, hu, -⟩ := hsite q hq
+      obtain ⟨s', hs', rfl⟩ := List.mem_map.1 hs
+      rw [← hu]; exact hgiv s' hs'
+    -- The writing the plan gives cuts the level at `m0`, and `m0` at `x`.
+    have hWl : writeLevel p n.matchList = some W'.matchList := by
+      obtain ⟨ms', hms', h⟩ := Option.bind_eq_some_iff.1 hW'
+      obtain ⟨q', -, rfl⟩ := Option.map_eq_some_iff.1 h
+      exact hms'
+    obtain ⟨c, hc, hcm⟩ := List.getElem_of_mem hm0
+    obtain ⟨k, hk⟩ : ∃ k, levelKey n.matchList = some k := by
+      cases h : n.matchList with
+      | nil => rw [h] at hm0; cases hm0
+      | cons y ys => exact ⟨_, rfl⟩
+    obtain ⟨A, w, B, hW'eq, hwu, hwc, hA⟩ := writeLevel_cut ((names_sublist _).nodup hnd) hc
+      (by
+        rw [hcm, Match.cuts, negativesOf_single (flatAt_flatMatch (hflat m0 hm0)).1]
+        cases h : m0.negatives with
+        | nil => rw [h] at hx0; cases hx0
+        | cons => rfl)
+      (by rw [hk, hpL, hk, hcm]; simp) hWl
+    rw [hcm] at hwu hwc hA
+    rw [hpM] at hA
+    obtain ⟨a', b', hwcs, ha'⟩ := writeConditions_cut (flatAt_flatCondition (hflat m0 hm0))
+      ((hc0 _).1 (mem_negatives.1 hns)) rfl rfl
+      (by rw [keys_flat (hflat m0 hm0)]; exact List.Pairwise.map _ (fun _ _ h he => h (Option.some.inj he)) (hdeclOf hnd hm0))
+      (by rw [hpC]; simp [List.lookup]) hwc
+    rw [hpB] at ha'
+    have hAW : ∀ y ∈ A, walkedMatch y ∈ W'.matchList.map walkedMatch := fun y hy => by
+      rw [hW'eq]; exact List.mem_map_of_mem (List.mem_append_left _ hy)
+    have hwW' : w ∈ W'.matchList := by rw [hW'eq]; simp
+    have hwf := hflatW hW'm w hwW'
+    have hcw : ∀ c, c ∈ w.conditions ↔ c ∈ m0.conditions := by
+      obtain ⟨m'', hm'', hu, hc⟩ := hto hW'm w hwW'
+      rw [hsame hm0 hm'' (by rw [← hwu, hu])]; exact hc
+    have hneg : w.negatives = (Match.mk w.unknown a').negatives ++ [x] :: (Match.mk w.unknown b').negatives := by
+      have := negatives_cut (u := w.unknown) (cs := m0.conditions) (a := a') (b := b') (x := x)
+      rw [← hwcs, Match.eta] at this; exact this
+    have haN : ∀ ns ∈ (Match.mk w.unknown a').negatives, ns ∈ w.negatives := fun ns h => by
+      rw [hneg]; exact List.mem_append_left _ h
+    refine ⟨_, (mem_levelFeeds fun q hq => flatAt_flatMatch (hflatW hW'm q hq)).2
+      (.inl ⟨A, w, B, _, [x], _, hW'eq, hneg, rfl⟩), ?_⟩
+    rw [stopFeed_eq hxp]
+    generalize hwc' : Match.mk w.unknown (w.conditions.filter (·.isPath) ++
+      (Match.mk w.unknown a').negatives.map filterOf) = wc
+    have hwcc : ∀ c, c ∈ wc.conditions ↔ c ∈ w.conditions ∧
+        (c.isPath = true ∨ ∃ ns ∈ (Match.mk w.unknown a').negatives, c = .existential false ns) :=
+      fun c => by subst hwc'; exact mem_cutConditions hwf haN
+    have hwcu : wc.unknown = w.unknown := by subst hwc'; rfl
+    have hsite' : ∀ q ∈ A.map walkedMatch ++ [wc, x], ∃ s ∈ flatSites n.matchList, s.1.unknown = q.unknown := by
+      intro q hq
+      simp only [List.mem_append, List.mem_map, List.mem_cons, List.mem_nil_iff, or_false] at hq
+      rcases hq with ⟨y, hy, rfl⟩ | hq | hq <;> try subst q
+      · obtain ⟨my, hmy, hu, -⟩ := hwalked hW'm _ (hAW y hy)
+        exact ⟨_, htop my hmy, hu.symm⟩
+      · exact ⟨_, htop m0 hm0, by rw [hwcu, hwu]⟩
+      · exact ⟨_, hxs, rfl⟩
+    refine ⟨⟨hQf, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_⟩, fun q hq => ?_⟩
+    · -- The covering feed is flat.
+      simp only [List.mem_append, List.mem_map, List.mem_cons, List.mem_nil_iff, or_false] at hq
+      rcases hq with ⟨y, hy, rfl⟩ | hq | hq <;> try subst q
+      · intro c hc; obtain ⟨my, hmy, hu, hc'⟩ := hwalked hW'm _ (hAW y hy); rw [hu]; exact hflat my hmy c ((hc' c).1 hc)
+      · intro c hc; rw [hwcu]; exact hwf c ((hwcc c).1 hc).1
+      · exact hxf
+    · -- Each match of the feed is covered.
+      simp only [List.mem_append, List.mem_map, List.mem_cons, List.mem_nil_iff, or_false] at hq
+      rcases hq with ⟨p, hp, rfl⟩ | hq | hq <;> try subst q
+      · obtain ⟨mp, hmp, hu, hcp⟩ := hwalked hW _ (hpre p hp)
+        have hne : mp.unknown.name ≠ m0.unknown.name := fun he => hmpre p hp (by
+          rw [show p.unknown = mp.unknown from hu, he, hu0])
+        have htm : (lam.map (·.2)).contains mp.unknown.name = true :=
+          List.contains_iff_mem.2 ((htouched hQf _).2 ⟨walkedMatch p, List.mem_append_left _ (List.mem_map_of_mem hp), by rw [hu]⟩)
+        obtain ⟨y, hy, hyu⟩ := List.mem_map.1 ((hA _).2 ⟨mp, hmp, rfl, hne, htm⟩)
+        obtain ⟨my, hmy, hu', hcy⟩ := hwalked hW'm _ (hAW y hy)
+        have : my = mp := hsame hmy hmp (by rw [← hu', show (walkedMatch y).unknown = y.unknown from rfl, hyu])
+        subst this
+        exact ⟨walkedMatch y, List.mem_append_left _ (List.mem_map_of_mem hy), hyu.trans hu.symm, fun c h => (hcy c).2 ((hcp c).1 h)⟩
+      · refine ⟨wc, by simp, by rw [hwcu, hwu, hmcu, hu0], fun c h => ?_⟩
+        obtain ⟨hcm, hp | ⟨ns, hns', rfl⟩⟩ := (hmcc c).1 h
+        · exact (hwcc c).2 ⟨(hcw c).2 ((hc0 c).1 hcm), .inl hp⟩
+        · obtain ⟨t, rfl, -⟩ := hmf.negative (ha ns hns')
+          have htx' := htx _ hns' t (List.mem_singleton_self _)
+          refine (hwcc _).2 ⟨(hcw _).2 ((hc0 _).1 hcm), .inr ⟨[t], mem_negatives.2 ((ha' _).2 ⟨(hc0 _).1 hcm, rfl,
+            fun he => htx' (by cases he; rfl), ?_⟩), rfl⟩⟩
+          simp only [Condition.key, levelKey, List.head?_cons, Option.map_some, Option.any_some, List.contains_iff_mem]
+          exact (hKt t (mem_negatives.2 ((hc0 _).1 hcm))).2 ⟨htx', keep_of_feed hQf heq (q := mc) (by simp) h⟩
+      · exact ⟨x, by simp, rfl, fun _ h => h⟩
+    · -- Each match of the covering feed is covered back, up to what `K` keeps.
+      simp only [List.mem_append, List.mem_map, List.mem_cons, List.mem_nil_iff, or_false] at hq
+      rcases hq with ⟨y, hy, rfl⟩ | hq | hq <;> try subst q
+      · obtain ⟨my, hmy, hu', hcy⟩ := hwalked hW'm _ (hAW y hy)
+        obtain ⟨m', hm', hu, hne, htm⟩ := (hA y.unknown).1 (List.mem_map_of_mem hy)
+        have : my = m' := hsame hmy hm' (by rw [← hu', ← hu]; rfl)
+        subst this
+        obtain ⟨q, hq, hqn⟩ := (htouched hQf _).1 (List.contains_iff_mem.1 htm)
+        simp only [List.mem_append, List.mem_map, List.mem_cons, List.mem_nil_iff, or_false] at hq
+        rcases hq with ⟨p, hp, rfl⟩ | hq | hq <;> try subst q
+        · obtain ⟨mp, hmp, hup, hcp⟩ := hwalked hW _ (hpre p hp)
+          have : mp = my := hsame hmp hmy (by rw [← hup, hqn])
+          subst this
+          exact ⟨walkedMatch p, List.mem_append_left _ (List.mem_map_of_mem hp), hup.trans hu'.symm, fun c h => .inl ((hcp c).2 ((hcy c).1 h))⟩
+        · exact absurd (by rw [hqn, hmcu, hu0]) hne
+        · obtain ⟨-, h⟩ := Prod.mk.inj (hsinj (htop _ hmy) hxs hqn); cases h
+      · refine ⟨mc, by simp, by rw [hwcu, hwu, hmcu, hu0], fun c h => ?_⟩
+        obtain ⟨hcm, hp | ⟨ns, hns', rfl⟩⟩ := (hwcc c).1 h
+        · exact .inl ((hmcc c).2 ⟨(hc0 c).2 ((hcw c).1 hcm), .inl hp⟩)
+        · obtain ⟨hn0, -, -, hkeep⟩ := (ha' _).1 (mem_negatives.1 hns')
+          obtain ⟨-, t, rfl, -⟩ := isFlat_existential (hflat m0 hm0 _ hn0)
+          simp only [Condition.key, levelKey, List.head?_cons, Option.map_some, Option.any_some,
+            List.contains_iff_mem] at hkeep
+          exact .inr ⟨t, rfl, ((hKt t (mem_negatives.2 hn0)).1 hkeep).2⟩
+      · exact ⟨x, by simp, rfl, fun _ h => .inl h⟩
+    · obtain ⟨s, hs, hu⟩ := hsite' q hq
+      rw [← hu]; exact hgiv s hs
+  · -- The feed stops at no negative condition: it walks every match.
+    have hQe : Q = W.matchList.map walkedMatch := by simpa [walked_eq] using hk
+    subst hQe
+    have hQs := hwalked hW
+    have hQf : ∀ q ∈ W.matchList.map walkedMatch, FlatAt q := fun q hq c hc => by
+      obtain ⟨m, hm, hu, hc'⟩ := hQs q hq; rw [hu]; exact hflat m hm c ((hc' c).1 hc)
+    refine flatSearch_of_sites hQf (fun q hq => ?_) hcf hγb hlam hfr heq ?_
+    · obtain ⟨m, hm, hu, hc⟩ := hQs q hq
+      exact ⟨m, List.mem_map.2 ⟨_, htop m hm, rfl⟩, hu.symm, fun pc hpc => (hc _).1 hpc⟩
+    · have hcut : flatCut (flatSites n.matchList) (lam.map (·.2)) = some none := by
+        unfold flatCut
+        rw [List.filter_eq_nil_iff.2 fun s hs hsel => ?_]
+        obtain ⟨m', hm', h | ⟨t, ht, rfl⟩⟩ := mem_flatSites.1 hs
+        · subst h; simp at hsel
+        · simp only [Option.isSome_some, Bool.true_and, List.contains_iff_mem] at hsel
+          obtain ⟨q, hq, hqn⟩ := (htouched hQf _).1 hsel
+          obtain ⟨m, hm, hu, -⟩ := hQs q hq
+          have := hsinj hs (htop m hm) (by simp [hqn, hu])
+          simp at this
+      rw [hcut, Option.bind_some]
+      refine flatCheck_of_covers hn hW (fun q hq => ?_) hQt hcf hcf' hγb hlam hfr heq
+        fun W' _ hW' => ⟨W'.matchList.map walkedMatch, ?_, ?_, fun q hq => ?_⟩
+      · obtain ⟨m, hm, hu, -⟩ := hQs q hq; rw [hu]; exact hgiv _ (htop m hm)
+      · exact (mem_levelFeeds fun q hq => flatAt_flatMatch (hflatW hW' q hq)).2 (.inr (by simp [walked_eq]))
+      · have hQs' := hwalked hW'
+        refine ⟨hQf, fun q hq c hc => ?_, fun q hq => ?_, fun q' hq' => ?_⟩
+        · obtain ⟨m, hm, hu, hc'⟩ := hQs' q hq; rw [hu]; exact hflat m hm c ((hc' c).1 hc)
+        · obtain ⟨m, hm, hu, hc⟩ := hQs q hq
+          obtain ⟨p', hp', hu', hc'⟩ := hfrom hW' m hm
+          refine ⟨walkedMatch p', List.mem_map_of_mem hp', ?_, fun c h =>
+            (mem_walkedMatch (hflatW hW' p' hp')).2 ((hc' c).2 ((hc c).1 h))⟩
+          show p'.unknown = q.unknown; rw [hu, hu']
+        · obtain ⟨m, hm, hu, hc⟩ := hQs' q' hq'
+          obtain ⟨p, hp, hu', hc'⟩ := hfrom hW m hm
+          refine ⟨walkedMatch p, List.mem_map_of_mem hp, ?_, fun c h =>
+            .inl ((mem_walkedMatch (hflatW hW p hp)).2 ((hc' c).2 ((hc c).1 h)))⟩
+          show p.unknown = q'.unknown; rw [hu, hu']
+      · obtain ⟨m, hm, hu, -⟩ := hwalked hW' q hq; rw [hu]; exact hgiv _ (htop m hm)
+
+/-! ## Deciding -/
+
+/-- **In the fragment the search decides what the definition does.** -/
+theorem flatCorresponds_iff {n f : Specification} {γ : List (Name × Name)} (hn : n.isSearchFragment = true) :
+    n.flatCorresponds f γ = (writingFeedsOf n).any fun f' => (f.correspondences f').contains γ := by
+  unfold Specification.flatCorresponds
+  by_cases hd : ((writingFeedsOf n).any fun f' => (f.correspondences f').contains γ) = true
+  · obtain ⟨f', hf', hc⟩ := List.any_eq_true.1 hd
+    have hc := List.elem_iff.1 hc
+    rw [hd, (canonical_of_correspondences hc).1, Bool.true_and]
+    split
+    · rfl
+    · rfl
+    · exact absurd ‹_› (flatSearch_complete hn hf' hc)
+  · rw [Bool.not_eq_true] at hd
+    rw [hd]
+    split
+    · obtain ⟨f', hf', hc⟩ := flatSearch_found ‹_›
+      exact absurd (List.any_eq_true.2 ⟨f', hf', List.elem_iff.2 hc⟩) (by rw [hd]; simp)
+    · exact Bool.and_false _
+    · exact Bool.and_false _
+
+/-- **The dispatch is the definition**: the correspondences
+`Rule.correspondencesOf` finds, by the search for a rule in the fragment and
+by the definition otherwise, are the definition's. -/
+theorem Rule.correspondencesOf_eq (R : Rule) (f : Specification) :
+    R.correspondencesOf f = R.writingCorrespondences f := by
+  unfold Rule.correspondencesOf Rule.writingCorrespondences
+  refine congrArg (List.filter · _) (funext fun γ => ?_)
+  split
+  · exact flatCorresponds_iff ‹_›
+  · rfl
+
+end JinagaSpec
