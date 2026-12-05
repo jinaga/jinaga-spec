@@ -440,6 +440,43 @@ hash function:
   `Removal` of the membership and given back by a `Restore` of the removal, a
   Member's the membership's own user, and a user's own documents, hidden by a
   `Ban` and given back by an `Unban` (`ban-and-unban`), the user themselves.
+  Each rule carries `connectable` (`Rule.isConnectable`, jinaga-spec#104):
+  whether some writing of its share specification, in an order the scope
+  allows, connects every feed and reads as the rule does. A rule's feeds are
+  the same for the life of a policy: a port computes them once, when it
+  loads the policy (`ports/typescript/README.md`). A port must
+  compute the same, and `rule-without-connected-order` has a rule for which
+  it is false. Each rule also carries `refusal` (`Rule.check`,
+  jinaga-spec#101): why a loader refuses it, the first of `notWellFormed`
+  (a descendant of its share specification not well formed), `notRooted` (a
+  match at any depth with no path condition), `userNotBound` (a user query
+  that `bound` would refuse with the share specification's givens: it would
+  name nobody), `tooManyWritings` (the share
+  specification's `writingBound` over 1000, jinaga-spec#104's limit),
+  `normalizationTooCostly` (normalizing it and its feeds takes more than
+  `normalizeFuel` steps: `fuelLeft` null, jinaga-spec#104's cost check) and
+  `notConnectable` (not
+  `connectable`), or null if it accepts it. A port's loader must compute the
+  same and refuse a policy with any rule it refuses, naming the first; T6 on
+  the content read (`admits_local`) asks only that every rule be
+  connectable, as a policy it accepts is. The
+  negative vectors are `rule-declares-reserved-label`,
+  `rule-match-without-a-path`, `rule-user-query-without-a-path`,
+  `user-query-not-bound`, `rule-with-too-many-writings`,
+  `rule-normalization-too-costly` and `rule-without-connected-order`; the
+  handlers answer under their rules all the same. Each rule also carries `normalForm`, the normal form of its share specification
+  (`Specification.normalize`, `NormalForm.lean`: unknowns named `u0`, `u1`,
+  ... canonically, matches and conditions sorted, projections dropped), which
+  a port's normal form must equal: it is what makes the rule's feeds the
+  same for every legal renaming and reordering of it; and `fuelLeft`, what
+  the searches for the normal forms of the rule and its writing feeds leave
+  of `normalizeFuel` steps (`Rule.fuelLeft`), or null if they need more, in
+  which case a policy refuses the rule at load (`normalizationTooCostly`),
+  and its `normalForm` and `connectable` are null: a loader never computes
+  them. `rule-reuses-a-label` has a
+  rule whose two negative conditions declare one label, written again with
+  them apart: a renaming that is no function of names, so the normal forms
+  differ, while the fact read and Relevant(u, G) are the same.
 
 The key must be one the rule's solution binds to an unknown: not an ancestor
 of such a fact (`banned-prior`), not a given the rule does not match
@@ -464,8 +501,11 @@ the same types, jinaga/jinaga.js#477), `symmetric-givens` (a symmetric rule,
 both assignments), `givens-equated` and `given-named-twice` (two givens stay
 two facts), with its positive control `comments-in-the-shared-group`,
 `dropped-identity` (without the rule's `e = d`, jinaga/jinaga.js#478) and
-`archived-documents` pin the givens. `type-mismatch` and `label-before-walk`
-are bound proofs no rule matches; they are refused with 403.
+`archived-documents` pin the givens. `type-mismatch` is a bound proof no
+rule matches; it is refused with 403. `label-before-walk` reaches `x` only
+through an existential condition, so it is not bound (`isRootedDeep`,
+jinaga-spec#101): 400; `fact-read/match-without-a-path` is the same for the
+fact read.
 
 A rule's user query is checked as a proof is (jinaga-spec#94): one that is
 not bound names no one (`user-query-not-bound`). A rule descendant whose key
@@ -478,11 +518,27 @@ first, whose feeds in that order are not joined, returns the comment to a
 proof written author first, as the rule written author first does: 200
 (`rule-feed-not-joined`, `returns_indistinguishable`).
 
+A case may also hold fact reads (jinaga-spec#104): `factReads`, each a
+`read` (user and givens) of the case's specification on the store the steps
+end with, with the answer of `POST /read` (`expected`, as in `fact-read/`
+below); `rewritten`, the same rules written another way; and `relevant`, for
+each reader, Relevant(u, G) on that store (`Policy.Relevant`: the facts of
+every tuple of a feed of a rule, run with givens under which the rule names
+the reader, and their ancestors, sorted). A rule's feeds are those of every
+writing of it that connects every feed (`Rule.feeds`), so the reads and
+Relevant(u, G) must be the same under `rules` and under `rewritten`
+(`Policy.distributes_rewrite`, `Policy.relevant_rewrite`).
+`rule-feed-not-joined`: the author-first proof is distributed under the
+document-first rule.
+
 A save is a batch: `save` holds its facts, `fresh` says whether the batch
 is fresh on the store before it (`isFresh`: no stored fact has the id of one of
 its facts, or names one as a predecessor), and `closed` whether every
-predecessor its facts name is in the store or the batch (`isClosed`). A batch
-that is not both is not stored at all; a replicator first drops the facts it
+predecessor its facts name is in the store or the batch (`isClosed`), and
+`idsUnique` whether no two of its facts share an id unless they are the same
+fact (`isIdsUnique`, jinaga-spec#101: the store-order theorems assume the
+store's ids unique, `Replicator.run_idsUnique`; `batch-ids-not-unique`). A
+batch that is not all three is not stored at all; a replicator first drops the facts it
 already holds, and what remains of a closed batch is then fresh
 (`Closed.fresh_new`).
 
@@ -507,7 +563,7 @@ their reads expect 400 (RR-1).
   "policy": {
     "content": [ { "fact": 10, "hash": "#plan", "maxLength": 100 } ],
     "writers": [ { "user": 100, "fact": 10 } ],
-    "rules": [ { "share": { ... }, "shareText": "(g: Group) { d: Document [ ... ] } => d",
+    "rules": [ { "share": { ... }, "shareText": "(g: Group) { d: Document [ ... ] } => d", "connectable": true, "normalForm": { ... },
                  "user": { ... }, "userText": "(g: Group) { m: Member [ ... ] ... } => u" }, ... ]
   },
   "steps": [
@@ -584,6 +640,30 @@ bytes whose byte `i` is `i mod 256`, for an object too large to inline.
 `ports/typescript/run-content-hash-vectors.ts` (`npm run content-hash`) runs
 them.
 
+## `normal-form/<name>.json`
+
+The normal form of a rule whose unknowns tie for the next number, and the
+cost check's count (jinaga-spec#104). Generated from
+`JinagaSpec/NormalFormCases.lean`.
+
+```jsonc
+{
+  "name": "alike-negatives",
+  "description": "...",
+  "share": { ... }, "shareText": "...",  // the rule's share specification
+  "normalForm": { ... },                 // Specification.normalize; null when the fuel refuses it
+  "shareFuelLeft": 9994,                 // what its search leaves of normalizeFuel; null if it needs more
+  "fuelLeft": 9668                       // Rule.fuelLeft normalizeFuel: the share's and every writing feed's
+}
+```
+
+A port's normal form must equal `normalForm`, and its counts the two fuel
+fields: a search that prunes no tie fails `alike-negatives` and
+`path-tree`; one that prunes every tie but the first, symmetry or not,
+fails `path-tree` and `lopsided-tree`, whose `fuelLeft` is null (the
+policy refuses the rule). `tied-unknowns-a-first` and `-b-first` are one
+tree written two ways, with one normal form.
+
 ## `fact-read/<name>.json`
 
 The fact read (`POST /read`, `JinagaSpec/FactRead.lean`,
@@ -600,7 +680,7 @@ and `lake exe vectors` refuses a set of cases that leaves one uncaught.
   "description": "...",
   "source": "jinaga-spec#83",
   "specification": { ... }, "text": "...",   // the specification every read runs
-  "rules": [ { "share": { ... }, "shareText": "...", "user": { ... }, "userText": "..." } ],
+  "rules": [ { "share": { ... }, "shareText": "...", "connectable": true, "normalForm": { ... }, "user": { ... }, "userText": "..." } ],
   "steps": [
     { "save": [ { "id": 10, "type": "Document", "predecessors": [ { "role": "group", "id": 1 } ] } ] },
     { "read": { "user": 100, "givens": [1] },          // user null: no token
@@ -621,7 +701,9 @@ per feed (`Policy.distributes`): the feeds of a read are `buildFeeds` of its
 specification, renamed first (`withDistinctLabels`), each run with the facts
 the read's givens bind to the givens it uses (`Proof.feeds`); the read needs
 at least one feed, and every feed must have the canonical form of some feed of
-some rule's share specification, tuple included, under whose correspondence
+some rule (`Rule.feeds`: the feeds of every writing of its share
+specification, in an order the scope allows, that connects every feed, not
+only of the order it is written in; `feeds-of-another-order`), tuple included, under whose correspondence
 the rule names the reader; different feeds may use different rules. It is
 also refused (403) unless every label the projection names, at every depth,
 as a fact, a field or a hash, is not an input (`Specification.isInput`: a
@@ -683,3 +765,58 @@ jinaga-server#321 does. The probe's `intersect` check runs jinaga.js's
 the result from a jinaga.js `MemoryStore`, and reports the facts they hold
 beyond the givens, the reader and the tuples of `feeds`
 (jinaga-spec#93; it runs jinaga.js's engine, not jinaga-server's router).
+
+## `feed-stream/<name>.json`
+
+The feed endpoint's streams (`JinagaSpec/Wake.lean`, jinaga-spec#102): a
+history of saves and subscriptions to one feed, with the answers each step
+sends. Generated from `JinagaSpec/StreamCases.lean`; each case names the
+mutants of `ContentMutants.lean` (`streamMutants`) it catches, and `lake exe
+vectors` refuses a set of cases that leaves one uncaught.
+
+```jsonc
+{
+  "name": "membership-arrives",
+  "description": "...",
+  "source": "jinaga-spec#102",
+  "feed": { ... }, "text": "...",       // the feed every subscription is to
+  "rules": [ ... ],                      // as in content/
+  "steps": [
+    { "save": [ ... ], "expected": [] },
+    { "subscribe": { "user": 102, "givens": [1] },
+      "expected": [ { "stream": 2, "answer": { "status": 403, "code": "forbidden" } } ] },
+    { "save": [ { "id": 45, "type": "Member", "predecessors": [ ... ] } ],
+      "expected": [ { "stream": 2, "answer": { "status": 200, "code": "ok", "tuples": [[10]] } } ] }
+  ]
+}
+```
+
+A subscription is answered at once with `Replicator.feed`'s answer, and stays
+open whatever it is; `stream` is the index of the step that subscribed. A
+save the store accepts (fresh and closed) answers each stream it wakes
+(`Policy.wakesFeed`), in the order they subscribed, with `Replicator.feed`'s
+answer on the store that holds the batch; a stream it does not wake gets
+nothing. Compare `tuples` as a set. A batch wakes a stream when a given of
+the feed arrives in it, when an inverse of the feed (projecting every
+unknown, `Specification.tupleSpec`) has a candidate, or when the user query of
+a rule whose feeds correspond to the feed, under the assignment the
+correspondence fixes, has a candidate row naming the reader. A feed that is
+not bound (`Proof.bound`) is answered 400 (`status` 400, `code`
+`bad_request`), and no batch wakes it.
+
+The cases: `membership-arrives` (refused, then the reader's membership
+wakes the stream and serves the page), `membership-removed` (served, the
+removal wakes it with 403, the restore with the page again),
+`document-while-refused` (a document wakes a refused stream, which is
+refused again), `unrelated-save` and `another-member-joins` (batches that
+wake nothing: a fact no inverse reaches, and another reader's membership),
+`group-arrives` (the feed's given arrives with the reader's membership),
+`feed-not-well-formed` and `feed-wrong-givens` (a feed that is not bound,
+declaring a label twice or given the wrong number of facts: 400, and a
+document saved wakes nothing) and
+`membership-arrives-other-writing` (the reader's membership wakes a stream
+of a feed that only another writing of the rule has, `Rule.feeds`,
+jinaga-spec#104; a port that finds the user queries from the rule's feeds in
+the order it is written misses it).
+`ports/typescript/run-feed-stream-vectors.ts` (`npm run feed-stream`) runs
+them.

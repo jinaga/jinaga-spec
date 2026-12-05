@@ -91,7 +91,26 @@
         "labelRight": "b"}]}],
     "given":
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
-     {"label": {"type": "Group", "name": "b"}, "conditions": []}]}}],
+     {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+   "refusal": null,
+   "normalForm":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Document", "name": "u0"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "primary"}],
+        "labelRight": "a"},
+       {"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "secondary"}],
+        "labelRight": "b"}]}],
+    "given":
+    [{"label": {"type": "Group", "name": "a"}, "conditions": []},
+     {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+   "fuelLeft": 9998,
+   "connectable": true}],
  "name": "swapped-givens",
  "description":
  "`(a: Group, b: Group) { d: Document [d->primary: Group = a, d->secondary: Group = b] } => d`, under a rule with the same share specification shared with the owner of `a`. Alice owns group 4 and Mallory group 5: Alice reads the document primary in 4 and secondary in 5; Mallory is refused. jinaga.js admits her through the swapped assignment (jinaga/jinaga.js#477)."}

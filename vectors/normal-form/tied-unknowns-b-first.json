@@ -1,0 +1,74 @@
+{"shareText":
+ "(g: Node) {\n    b: Node [\n        b->parent: Node = g\n    ]\n    a: Node [\n        a->parent: Node = g\n    ]\n    e: Node [\n        e->parent: Node = b\n    ]\n    c: Node [\n        c->parent: Node = a\n    ]\n    d: Node [\n        d->parent: Node = a\n    ]\n} => a\n",
+ "shareFuelLeft": 9988,
+ "share":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Node", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Node", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Node", "name": "e"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "b"}]},
+   {"unknown": {"type": "Node", "name": "c"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a"}]},
+   {"unknown": {"type": "Node", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a"}]}],
+  "given": [{"label": {"type": "Node", "name": "g"}, "conditions": []}]},
+ "normalForm":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "Node", "name": "u0"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "u4"}]},
+   {"unknown": {"type": "Node", "name": "u1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "u3"}]},
+   {"unknown": {"type": "Node", "name": "u2"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "u3"}]},
+   {"unknown": {"type": "Node", "name": "u3"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Node", "name": "u4"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Node", "name": "g"}, "conditions": []}]},
+ "name": "tied-unknowns-b-first",
+ "fuelLeft": 9976,
+ "description": "The same tree written `b` first: the same normal form."}

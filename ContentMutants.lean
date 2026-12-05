@@ -50,11 +50,14 @@ structure Prep where
   canonical : Bool
 
 /-- How the decision compares specifications: `Specification.correspondences`
-is `cmp` on the canonical forms of `pre` of each, with `pre` the identity;
-a mutant changes either. -/
+is `cmp` on the canonical forms of `pre` of each, with `pre` the identity,
+against each rule's feeds: `ruleFeeds` of the rule and its connected
+writings (`Rule.connectedWritings`), `Rule.feeds` by default; a mutant changes
+any of them. -/
 structure Corr where
   pre : Specification → Specification := id
   cmp : Prep → Prep → Corrs
+  ruleFeeds : Rule → List Specification → List Specification := fun _ ws => firstOfNormalForms [] (firstOfSorted [] (ws.flatMap (·.feeds)))
 
 def Corr.prep (c : Corr) (s : Specification) : Prep :=
   let s := c.pre s
@@ -112,8 +115,11 @@ instance : Inhabited Corr := ⟨{ cmp := ({} : Compare).cmp }⟩
 specification's descendants, each with its `Prep`. -/
 abbrev Rules := List (Rule × List Prep × List (Specification × Prep))
 
-def Corr.rules (c : Corr) (P : Policy) : Rules :=
-  P.rules.map fun R => (R, R.share.feeds.map c.prep, R.share.descendants.map fun d => (d, c.prep d))
+/-- The rules of `P`, given each one's connected writings, enumerated once
+(`Prepared.writings`). -/
+def Corr.rules (c : Corr) (P : Policy) (writings : List (List Specification)) : Rules :=
+  (P.rules.zip writings).map fun (R, ws) =>
+    (R, (c.ruleFeeds R ws).map c.prep, R.share.descendants.map fun d => (d, c.prep d))
 
 /-- What `Policy.admits` and `Policy.distributes` compute from the
 specifications alone, once: each rule's feeds and descendants, the feeds of
@@ -130,6 +136,8 @@ structure Prepared where
   policy : Policy
   /-- The comparison: `Specification.correspondences`, or a mutant's. -/
   corr : Corr := default
+  /-- `Rule.connectedWritings` of each rule of `policy`. -/
+  writings : List (List Specification)
   rules : Rules
   /-- Each feed of each specification, its fact, field and hash projections
   dropped (`Specification.erase`, whose feeds are the specification's,
@@ -163,18 +171,23 @@ their feeds' if `feeds`, and their descendants' if `contents`. A mutant of
 the fact read asks only the first, and one of the content read only the
 second. -/
 def Prepared.withCorr (k : Prepared) (c : Corr) (feeds contents : Bool) : Prepared :=
-  let k := { k with corr := c, rules := c.rules k.policy }
+  let k := { k with corr := c, rules := c.rules k.policy k.writings }
   { k with specs := if feeds then k.specs.map (fun (s, fs) => (s, fs.map fun (f, _) => (f, k.corrsOf f))) else [],
            contents := if contents then k.contents.map (fun (s, _) => (s, k.contentsOf s)) else [] }
 
 /-- `P` prepared, with the feeds and descendants of `specs`, and `Proof.bound`
-of the user queries and the rules' `keySpec`s. -/
+of the user queries and the rules' `keySpec`s. A rule the cost check refuses
+(`Rule.normalizesWithin`) is dropped, as a loader refuses it (`Rule.check`):
+preparing it would normalize it without fuel, so a vector with such a rule
+reads nothing, and dropping it changes no answer a vector can ask for. -/
 def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := false) : Prepared :=
+  let P := { P with rules := P.rules.filter (·.normalizesWithin normalizeFuel) }
   let bounds := if memo then
       ((P.rules.filterMap (·.user)) ++ P.rules.flatMap (·.share.descendants.map (·.keySpec))).map fun q =>
-        (q, isWellFormedDeep q, isConnectedDeep q)
+        (q, isWellFormedDeep q, isConnectedDeep q && isRootedDeep q)
     else []
-  let k : Prepared := { policy := P, rules := (default : Corr).rules P, bounds }
+  let writings := P.rules.map Rule.connectedWritings
+  let k : Prepared := { policy := P, writings, rules := (default : Corr).rules P writings, bounds }
   let erased := (specs.map (·.erase)).eraseDups
   { k with specs := erased.map (fun s => (s, s.feeds.map fun f => (f, k.corrsOf f))),
            contents := erased.map fun s => (s, k.contentsOf s) }
@@ -187,11 +200,11 @@ def Prepared.feeds (k : Prepared) (p : Proof) : List (Proof × List (List Corrs)
   fs.map fun (f, cs) => (p.feedProof f, cs)
 
 /-- `Proof.bound`; a mutant leaves out the check that the specification is
-well formed, or that it is connected. -/
+well formed, or that it is connected and rooted. -/
 def Prepared.bound (k : Prepared) (q : Proof) (wellFormed connected : Bool := true) : Bool :=
   let (w, c) := match k.bounds.find? (·.1 == q.spec) with
     | some (_, b) => b
-    | none => (isWellFormedDeep q.spec, isConnectedDeep q.spec)
+    | none => (isWellFormedDeep q.spec, isConnectedDeep q.spec && isRootedDeep q.spec)
   q.givens.length == q.spec.given.length && (!wellFormed || w) && (!connected || c)
 
 /-- `Rule.contentMatches`, rule by rule, each with the proof's descendant it
@@ -243,11 +256,39 @@ the givens by type, once some correspondence exists. -/
 def everyAssignment : Corr :=
   { cmp := fun s t => if (({} : Compare).cmp s t).isEmpty then [] else bijections s.spec.usedGiven t.spec.usedGiven }
 
-/-- jinaga.js's aliases (jinaga/jinaga.js#478). -/
-def jinagaAliases : Corr := { (default : Corr) with pre := (·.mapMatches fun _ => dropAliases) }
+/-- jinaga.js's aliases (jinaga/jinaga.js#478), dropped from a rule as it is
+written, before its writings sort its conditions. -/
+def jinagaAliases : Corr :=
+  { (default : Corr) with pre := (·.mapMatches fun _ => dropAliases),
+                          ruleFeeds := fun R _ => Rule.feeds { R with share := R.share.mapMatches fun _ => dropAliases } }
 
 /-- Two givens a specification equates merged into the first. -/
 def mergeGivens : Corr := { (default : Corr) with pre := (·.mapMatches fun s => mergeOuter (s.given.map (·.name))) }
+
+/-- A rule's feeds from the feeds of some of its writings, chosen from the
+rule and its connected writings (jinaga-spec#104). -/
+def ruleFeedsOf (writings : Rule → List Specification → List Specification) : Corr :=
+  { (default : Corr) with ruleFeeds := fun R ws => (writings R ws).flatMap (·.feeds) }
+
+/-- The order a rule is written in, if it connects every feed; otherwise the
+first connected writing. -/
+def writtenOrFirst (R : Rule) (ws : List Specification) : List Specification :=
+  if R.share.erase.isFeedable then [R.share.erase] else ws.take 1
+
+/-- The facts tupled for `u` on `g` (`Policy.Tupled`), each rule with its
+feeds: those of every tuple of a feed of a rule, run with givens under which
+the rule names `u`. The assignments tried give each given a fact of `g` of
+its type. -/
+def tupledBy (rules : List (Rule × List Specification)) (g : Graph) (u : User) : List FactId :=
+  (rules.flatMap fun (R, feeds) =>
+    let envs : List Env := R.share.given.foldr (fun l envs => envs.flatMap fun e =>
+      (g.filter (·.type == l.type)).map fun f => e.bind l.name f.id) [fun _ => none]
+    (envs.filter fun a => R.user.isNone || (R.userProof a).any (·.yields g u)).flatMap fun a =>
+      feeds.flatMap fun f => (f.tuples g a).flatten).eraseDups
+
+/-- Relevant(u, g) (`Policy.Relevant`): the facts tupled for `u`, and their ancestors. -/
+def relevantTo (P : Policy) (g : Graph) (u : User) : List FactId :=
+  closure g (tupledBy (P.rules.map fun R => (R, R.writingFeeds)) g u)
 
 /-! ## Mutants of the distribution rules' check on feeds
 
@@ -422,6 +463,8 @@ structure Mutant where
   /-- A save stores a batch only if the store and the batch hold every
   predecessor it names. -/
   checkClosed : Bool := true
+  /-- A save stores a batch only if it gives no id to two different facts. -/
+  checkIdsUnique : Bool := true
 
 /-- `k` with `m`'s correspondences. -/
 def Mutant.prepare (m : Mutant) (k : Prepared) : Prepared :=
@@ -468,7 +511,8 @@ def writeWith (m : Mutant) (P : Policy) (r : Replicator) (user : Option User) (k
 
 def stepWith (m : Mutant) (P : Policy) (r : Replicator) : Event → Replicator
   | .save B =>
-    if (!m.checkFresh || isFresh r.store B) && (!m.checkClosed || isClosed r.store B) then
+    if (!m.checkFresh || isFresh r.store B) && (!m.checkClosed || isClosed r.store B) &&
+        (!m.checkIdsUnique || isIdsUnique B) then
       { r with store := r.store ++ B }
     else r
   | .write u key o => (writeWith m P r u key o).1
@@ -517,6 +561,23 @@ def corrMutants : List (String × Corr) := [
   ("read_admitted: take only the first correspondence", { cmp := fun s t => (({} : Compare).cmp s t).take 1 })
 ]
 
+/-- The mutants that differ from the handlers only on a policy the loader
+refuses (`Policy.check`, jinaga-spec#101): every descendant of a loaded rule
+is well formed, so its key specification is (`Specification.isKeyRunnable`),
+and its user query is bound (`Rule.userBound`). The content vectors catch
+them (`rule-declares-reserved-label`, `user-query-not-bound`);
+`check-content`, whose policies all load, does not try them. -/
+def refusedPolicyMutants : List String :=
+  ["admits_iff: run a rule's key specification without checking it is well formed",
+   "admits_iff: run a rule's user query without checking it is bound"]
+
+/-- The mutants `check-content` does not try: those of `refusedPolicyMutants`,
+and the save that does not check a batch's ids, which differs only on a
+batch giving one id to two facts, which the random histories never build (each
+fact has its own id). The content vectors catch it (`batch-ids-not-unique`). -/
+def vectorOnlyMutants : List String :=
+  refusedPolicyMutants ++ ["run_idsUnique: store a batch that gives one id to two facts"]
+
 def mutants : List (String × Mutant) :=
   admissionMutants.map (fun (label, a) => (label, { admits := a.admits })) ++
   corrMutants.map (fun (label, c) => (label, { corr := some c })) ++ [
@@ -531,7 +592,9 @@ def mutants : List (String × Mutant) :=
   ("RR-1: check only the top-level specification",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormed p.spec }),
   ("RR-1: skip the connectedness check",
-    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec }),
+    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isRootedDeep p.spec }),
+  ("RR-1: skip the check that every match has a path condition",
+    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isConnectedDeep p.spec }),
   ("SEC-2: store bytes without hashing them", { checkHash := false }),
   ("SEC-3: authorize the fact's presence, not the writer", { mayCreate := fun _ _ _ _ => true }),
   ("SEC-3: map a key to stored bytes of the same hash", { hashShortcut := true }),
@@ -540,7 +603,8 @@ def mutants : List (String × Mutant) :=
   ("SEC-5: answer a repeat upload before checking the writer", { repeatFirst := true }),
   ("write_tooLarge: check the hash before the constraints", { hashFirst := true }),
   ("save_fresh: store a batch without checking it is fresh", { checkFresh := false }),
-  ("run_closed: store a batch that names a predecessor not stored", { checkClosed := false })
+  ("run_closed: store a batch that names a predecessor not stored", { checkClosed := false }),
+  ("run_idsUnique: store a batch that gives one id to two facts", { checkIdsUnique := false })
 ]
 
 
@@ -627,7 +691,13 @@ def factMutants : List (String × FactMutant) := [
   ("readFacts_authorized: drop a zero-role path condition on a known unknown",
     { corr := some jinagaAliases }),
   ("readFacts_bound: merge two givens the matches equate, binding the first",
-    { corr := some mergeGivens })
+    { corr := some mergeGivens }),
+  ("readFacts_bound: build a rule's feeds in the order it is written",
+    { corr := some (ruleFeedsOf fun R _ => [R.share]) }),
+  ("readFacts_bound: build a rule's feeds in the order it is written if that connects them, else in the first connected order",
+    { corr := some (ruleFeedsOf writtenOrFirst) }),
+  ("readFacts_bound: build a rule's feeds in one connected order, the first of its normal form",
+    { corr := some (ruleFeedsOf fun _ ws => ws.take 1) })
 ]
 
 
@@ -798,4 +868,110 @@ def holdMutants : List (String × HoldMutant) := [
     { wakes := fun _ g B x => B.any fun f => ((g ++ B).factOf x.key).any (·.type == f.type) }),
   ("held_live: look up the object when the hold starts", { atStart := true }),
   ("held_expires: never time out", { expires := false })
+]
+
+
+/-! ## Mutants of the feed endpoint's streams (jinaga-spec#102)
+
+One streaming endpoint, parameterized over which saved batches wake a stream
+and whether a woken page is checked (`Wake.lean`). With no field changed,
+`streamStepWith` is `Streams.step`, which `check-content` and `lake exe
+vectors` confirm on every request. A mutant labelled `stream_`
+breaks the statement it names; the others wake too often, or trust what no
+theorem covers, and only a vector tells them apart. -/
+
+/-- A feed's answer, comparable: its tuples as a set. -/
+def JinagaSpec.FeedResponse.key : FeedResponse → FeedResponse
+  | .page ts => .page (ts.eraseDups.mergeSort (· ≤ ·))
+  | resp => resp
+
+/-- `Policy.feedUserProofs`, from the feed's correspondences to each rule's feeds. -/
+def Prepared.feedUserProofs (k : Prepared) (f : Proof) (css : List (List Corrs)) : List Proof :=
+  (k.rules.zip css).flatMap fun ((R, _, _), cs) => (assignmentsOf cs f).filterMap R.userProof
+
+/-- `corrsOf` the feed `f`, memoized if it is a feed of one of `k`'s specifications. -/
+def Prepared.feedCorrs (k : Prepared) (f : Specification) : List (List Corrs) :=
+  ((k.specs.findSome? fun (_, fs) => fs.find? (·.1 == f)).map (·.2)).getD (k.corrsOf f)
+
+/-- `Replicator.feed`, from the feed's correspondences to each rule's feeds;
+without `check`, the tuples whoever asks; without `badRequest`, a feed that
+is not bound answered as one that is. -/
+def Prepared.feed (k : Prepared) (r : Replicator) (u : User) (f : Proof) (css : List (List Corrs))
+    (check badRequest : Bool := true) : FeedResponse :=
+  if badRequest && !k.bound f then .badRequest
+  else if !check || ({} : Distribution).coversFeed k r.store u (f, css) then
+    .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
+  else .forbidden
+
+structure StreamMutant where
+  /-- A given of the feed arriving in the batch wakes the stream. -/
+  anchor : Bool := true
+  /-- A candidate of the feed's own inverses wakes it. -/
+  own : Bool := true
+  /-- Only a stream of a bound feed wakes. -/
+  gate : Bool := true
+  /-- A candidate of the user query of a rule whose feeds correspond wakes it. -/
+  users : Bool := true
+  /-- The user queries' inverses: for gained and lost results. -/
+  userInverses : Specification → List Specification := inverses
+  /-- Only a user query's candidate row naming the reader wakes it. -/
+  reader : Bool := true
+  /-- Every accepted batch wakes it. -/
+  every : Bool := false
+  /-- A woken page is checked, as `Replicator.feed` checks it. -/
+  check : Bool := true
+  /-- A feed that is not bound is answered 400, as `Replicator.feed` answers it. -/
+  badRequest : Bool := true
+  /-- The comparison the wake-up's user queries are found with, if not the
+  decision's (`Policy.feedUserProofs` iterates `Rule.covers`' assignments). -/
+  wakeCorr : Option Corr := none
+
+/-- `Policy.wakesFeed`, with the wake-ups `m` makes. -/
+def StreamMutant.wakes (m : StreamMutant) (k : Prepared) (g : Graph) (B : List Fact) (u : User) (f : Proof)
+    (css : List (List Corrs)) : Bool :=
+  let s := f.spec.tupleSpec
+  let env := f.spec.bindGivens f.givens
+  let (k, css) := match m.wakeCorr with
+    | some c => let k := k.withCorr c false false; (k, k.corrsOf f.spec)
+    | none => (k, css)
+  (!m.gate || k.bound f) && (m.every || (m.anchor && B.any fun b => s.given.any (env ·.name == some b.id)) ||
+    (m.own && !(candidates s env g B).isEmpty) ||
+    (m.users && (k.feedUserProofs f css).any fun q => q.spec.descendants.any fun d =>
+      (candidatesWith m.userInverses true (fun g B _ => g ++ B) d (d.bindGivens q.givens) g B).any fun row =>
+        !m.reader || row.contains (some u)))
+
+/-- `Streams`, each open stream with its feed's correspondences to each rule's feeds. -/
+structure MStreams where
+  replicator : Replicator
+  subs : List (Subscription × List (List Corrs)) := []
+  count : Nat := 0
+
+/-- `Streams.step`, with the wake-ups and the check `m` makes. -/
+def streamStepWith (m : StreamMutant) (k : Prepared) (s : MStreams) :
+    StreamRequest → MStreams × List (Nat × FeedResponse)
+  | .event (.save B) =>
+    let r := s.replicator.step k.policy (.save B)
+    if s.replicator.store.accepts B then
+      let woken := fun ((x, css) : Subscription × List (List Corrs)) => m.wakes k s.replicator.store B x.user x.feed css
+      let answer := fun ((x, css) : Subscription × List (List Corrs)) => k.feed r x.user x.feed css m.check m.badRequest
+      let subs := s.subs.map fun xc => if woken xc then ({ xc.1 with last := answer xc }, xc.2) else xc
+      ({ s with replicator := r, subs, count := s.count + 1 },
+        (s.subs.filter woken).map fun xc => (xc.1.id, answer xc))
+    else ({ s with replicator := r, count := s.count + 1 }, [])
+  | .event e => ({ s with replicator := s.replicator.step k.policy e, count := s.count + 1 }, [])
+  | .subscribe u f =>
+    let css := k.feedCorrs f.spec
+    let x : Subscription := { id := s.count, user := u, feed := f, last := k.feed s.replicator u f css (badRequest := m.badRequest) }
+    ({ s with subs := s.subs ++ [(x, css)], count := s.count + 1 }, [(x.id, x.last)])
+
+def streamMutants : List (String × StreamMutant) := [
+  ("stream_current: wake only on the feed's own inverses", { users := false }),
+  ("stream_current: wake on a user query's gained results only", { userInverses := inversesFor true }),
+  ("stream_served: serve a woken page without the distribution check", { check := false }),
+  ("precision: wake on every batch", { every := true }),
+  ("precision: wake on a user query's candidates for any reader", { reader := false }),
+  ("RR-1: answer a feed that is not bound as one that is", { badRequest := false }),
+  ("precision: wake a stream of a feed that is not bound", { gate := false }),
+  ("stream_current: wake on the user queries of a rule's feeds in the order it is written",
+    { wakeCorr := some (ruleFeedsOf fun R _ => [R.share]) })
 ]

@@ -36,12 +36,16 @@
 // its key specification well formed, not connected: the read evaluates it and
 // never serves it as feeds, and the order its matches are written in, which
 // decides whether its feeds are joined, is not part of its meaning
-// (`returns_indistinguishable`, jinaga-spec#94; jinaga-spec#101 reuses the
-// check to validate a policy's rules).
+// (`returns_indistinguishable`, jinaga-spec#94). A policy is checked once,
+// when it is loaded (`checkPolicy`, `loadPolicy`, jinaga-spec#101); the
+// handlers still check what they run, since they run on any policy.
 //
 // The fact read (./fact-read.ts) still decides by feeds: every feed of the
 // proof has the canonical form of a rule's feed, tuple included, under whose
-// assignment the rule names the reader (`distributes`).
+// assignment the rule names the reader (`distributes`). A rule's feeds are
+// not those of the order it is written in, but those of every writing of its
+// share specification that connects them (`ruleFeeds`, ./writings.ts,
+// jinaga-spec#104), so two writings of a rule share the same proofs.
 //
 // A save is a batch, stored only if it is fresh (`isFresh`,
 // JinagaSpec/Content.lean), which the cache's invalidation needs
@@ -52,7 +56,8 @@
 import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, equivalent, usedGiven } from "./canonical.ts";
-import { descendants, isConnectedDeep, isWellFormed } from "./well-formed.ts";
+import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
+import { firstOfNormalForms, firstOfSorted, isRootedDeep, isRootedMatches, normalizeWithin, writingBound, writingLimit, writings, writingsOf } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
 
 export type FactId = number;
@@ -101,6 +106,7 @@ export interface Response { status: number; code: Code; bytes?: string }
 /** A feed request's answer (`FeedResponse`, JinagaSpec/Serve.lean). */
 export type FeedResponse =
     | { status: 200; code: "ok"; tuples: FactId[][] }
+    | { status: 400; code: "bad_request" }
     | { status: 401; code: "unauthenticated" }
     | { status: 403; code: "forbidden" };
 
@@ -120,7 +126,8 @@ export const hasGivenConditions = (specification: Specification): boolean =>
 
 /**
  * Every given is bound, no given carries conditions, every descendant is
- * well formed, and the specification is connected (RR-1, `Proof.bound`).
+ * well formed, the specification is connected, and every match at any depth
+ * has a path condition (RR-1, `Proof.bound`; `isRootedDeep`, jinaga-spec#101).
  * Lean's `Specification` cannot express
  * conditions on a given, so `bound` refuses them rather than ignore them; a
  * later extension could reduce them to a match instead (`reduceGivenConditions`,
@@ -128,7 +135,7 @@ export const hasGivenConditions = (specification: Specification): boolean =>
  */
 export const bound = (proof: Proof): boolean =>
     proof.givens.length === proof.specification.given.length && !hasGivenConditions(proof.specification) &&
-    isWellFormed(proof.specification) && isConnectedDeep(proof.specification);
+    isWellFormed(proof.specification) && isConnectedDeep(proof.specification) && isRootedDeep(proof.specification);
 
 /**
  * The rule's user query, run with the facts `a` gives the share
@@ -147,19 +154,89 @@ export function userProof(rule: Rule, a: Env): Proof | undefined {
 }
 
 /**
- * The ways the rule may cover the feed: for each feed of its share
- * specification and each correspondence of the feed to it, the facts it gives
+ * The writing is one whose feeds the replicator serves: every match of every
+ * descendant has a path condition, and every feed is joined
+ * (`Specification.isFeedable`).
+ */
+export const isFeedable = (w: Specification): boolean =>
+    isRootedDeep(w) && specificationFeeds(w).every(f => isJoined(f));
+
+/** The writings of the rule's share specification that connect every feed (`Rule.connectedWritings`). */
+export const connectedWritings = (rule: Rule): Specification[] => writings(rule.share).filter(isFeedable);
+
+/** Each rule's writing feeds and feeds, computed once per rule object: a constant of the policy. */
+const writingFeedsCache = new WeakMap<Rule, Specification[]>(), ruleFeedsOf = new WeakMap<Rule, Specification[]>();
+
+/** Every feed of every writing that connects them (`Rule.writingFeeds`): what `tupled` reads. */
+export const writingFeeds = (rule: Rule): Specification[] => {
+    let fs = writingFeedsCache.get(rule);
+    if (!fs) writingFeedsCache.set(rule, fs = connectedWritings(rule).flatMap(specificationFeeds));
+    return fs;
+};
+
+/** Every feed of every writing of the normal form `n` that connects them (`writingFeedsOf`). */
+const writingFeedsOf = (n: Specification): Specification[] => writingsOf(n).filter(isFeedable).flatMap(specificationFeeds);
+
+/**
+ * The rule's feeds: those of the writings of its share specification that
+ * connect them, not those of the order it is written in, one of each normal
+ * form (`Rule.feeds`, jinaga-spec#104), those that sort alike dropped first.
+ * A rule with no connected writing has none. They are the same for the life
+ * of a policy: computed once per rule (see ./README.md).
+ */
+export const ruleFeeds = (rule: Rule): Specification[] => {
+    let fs = ruleFeedsOf.get(rule);
+    if (!fs) ruleFeedsOf.set(rule, fs = firstOfNormalForms(firstOfSorted(writingFeeds(rule))));
+    return fs;
+};
+
+/**
+ * The fuel the searches for the normal forms `ruleFeeds` computes leave of
+ * `fuel`, or undefined if they need more (`Rule.fuelLeft`): first the share
+ * specification's, whose normal form the writings are enumerated from, then
+ * each writing feed's, stopping when the fuel runs out. The writing feeds
+ * are kept for `writingFeeds` and `ruleFeeds`.
+ */
+export const fuelLeft = (fuel: number, rule: Rule): number | undefined => {
+    const share = normalizeWithin(fuel, rule.share);
+    if (share === undefined) return undefined;
+    let [n, f] = share;
+    let fs = writingFeedsCache.get(rule);
+    if (!fs) writingFeedsCache.set(rule, fs = writingFeedsOf(n));
+    for (const s of firstOfSorted(fs)) {
+        const found = normalizeWithin(f, s);
+        if (found === undefined) return undefined;
+        f = found[1];
+    }
+    return f;
+};
+
+/**
+ * The cost check (`Rule.normalizesWithin`): normalizing the rule and its
+ * feeds takes at most `fuel` steps. A policy refuses a rule that fails it
+ * when it loads (jinaga-spec#101), with `normalizeFuel`, before anything
+ * that enumerates the rule's writings (`isConnectable`, `writingFeeds`,
+ * `ruleFeeds`).
+ */
+export const normalizesWithin = (fuel: number, rule: Rule): boolean => fuelLeft(fuel, rule) !== undefined;
+
+/** The fuel a policy's rules get (`normalizeFuel`). */
+export const normalizeFuel = 10000;
+
+/**
+ * The ways the rule may cover the feed: for each feed of the rule
+ * (`ruleFeeds`) and each correspondence of the feed to it, the facts it gives
  * that feed's givens (`Rule.assignments`). Only the assignments some
  * correspondence fixes are tried, never every one that matches by type
  * (jinaga/jinaga.js#477).
  */
 export const assignments = (rule: Rule, feed: Proof): Env[] =>
-    specificationFeeds(rule.share).flatMap(f => correspondences(feed.specification, f)
+    ruleFeeds(rule).flatMap(f => correspondences(feed.specification, f)
         .map(gamma => assignment(gamma, bindGivens(feed.specification, feed.givens))));
 
-/** Some feed of the rule's share specification is one with the feed (`Rule.shares`). Reads no store. */
+/** Some feed of the rule (`ruleFeeds`) is one with the feed (`Rule.shares`). Reads no store. */
 export const shares = (rule: Rule, feed: Specification): boolean =>
-    specificationFeeds(rule.share).some(f => equivalent(feed, f));
+    ruleFeeds(rule).some(f => equivalent(feed, f));
 
 /** What the content read runs of a rule's descendant: its matches, projecting every unknown (`Specification.keySpec`). */
 export const keySpec = (d: Specification): Specification => ({
@@ -172,10 +249,91 @@ export const keySpec = (d: Specification): Specification => ({
  * The check on a rule's descendant before the content read runs it: its key
  * specification is well formed (`Specification.isKeyRunnable`). Invariant
  * under writing the matches in any order the scope allows, the conditions in
- * any order, and the unknowns under any legal names; jinaga-spec#101's policy
- * validation asks it of each descendant of each rule's share specification.
+ * any order, and the unknowns under any legal names. A rule `checkRule`
+ * accepts has every descendant well formed, which asks more.
  */
 export const isKeyRunnable = (d: Specification): boolean => isWellFormed(keySpec(d));
+
+const sameCorrespondences = (a: [string, string][][], b: [string, string][][]): boolean =>
+    JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The writing `w` reads as `s` does: their descendants, paired in order, pass
+ * `isKeyRunnable` alike, and each corresponds to the other as it does to
+ * itself (`Specification.readsAs`).
+ */
+export function readsAs(s: Specification, w: Specification): boolean {
+    const ds = descendants(s), ws = descendants(w);
+    return ds.length === ws.length && ds.every((d, i) => {
+        const d2 = ws[i];
+        return isKeyRunnable(d) === isKeyRunnable(d2) &&
+            sameCorrespondences(correspondences(d, d), correspondences(d, d2)) &&
+            sameCorrespondences(correspondences(d2, d2), correspondences(d2, d));
+    });
+}
+
+/**
+ * The rule has a writing that connects every feed and reads as the rule does
+ * (`Rule.isConnectable`, which decides `Rule.Connectable`): what
+ * `admits_local` (T6) asks of each rule. A loader refuses a rule that fails
+ * it (`checkRule`).
+ */
+export const isConnectable = (rule: Rule): boolean => connectedWritings(rule).some(w => readsAs(rule.share, w));
+
+/** Why a loader refuses a rule (`RuleRefusal`). */
+export type RuleRefusal = "notWellFormed" | "notRooted" | "userNotBound" | "tooManyWritings" | "normalizationTooCostly" | "notConnectable";
+
+/**
+ * The rule's user query, if any, is one `bound` passes with the share
+ * specification's givens (`Rule.userBound`): otherwise it counts for nothing,
+ * and the rule names nobody.
+ */
+export const userBound = (rule: Rule): boolean =>
+    rule.user === null || bound({ specification: rule.user, givens: rule.share.given.map(() => 0) } as Proof);
+
+/**
+ * The loader's check of a rule (`Rule.check`, jinaga-spec#101): the first
+ * refusal, cheapest first, so that the writings are enumerated only for a rule
+ * that passes the others; or null. `Rule.check_eq_none` proves it accepts
+ * exactly the rules whose share specification's descendants are well formed
+ * and rooted, whose user query is bound, whose bound on its writings is
+ * within the limit, which normalize within `normalizeFuel` steps, and which
+ * are connectable; T6 on the content read assumes
+ * the last.
+ */
+export function checkRule(rule: Rule): RuleRefusal | null {
+    // Conditions on a given, which Lean's `Specification` cannot express, are
+    // refused here as `bound` refuses them in a proof.
+    if (!isWellFormed(rule.share) || hasGivenConditions(rule.share)) return "notWellFormed";
+    if (!isRootedDeep(rule.share)) return "notRooted";
+    if (!userBound(rule)) return "userNotBound";
+    if (writingBound(rule.share) > writingLimit) return "tooManyWritings";
+    if (!normalizesWithin(normalizeFuel, rule)) return "normalizationTooCostly";
+    if (!isConnectable(rule)) return "notConnectable";
+    return null;
+}
+
+/** The first rule the loader refuses, by index, and why; null if the policy loads (`Policy.check`). */
+export function checkPolicy(rules: Rule[]): { rule: number; refusal: RuleRefusal } | null {
+    for (let i = 0; i < rules.length; i++) {
+        const refusal = checkRule(rules[i]);
+        if (refusal !== null) return { rule: i, refusal };
+    }
+    return null;
+}
+
+/**
+ * Load a policy, as a replicator does once at startup: refuse it, naming the
+ * rule and why, if `checkPolicy` refuses a rule. The handlers below run on any
+ * policy, as `Replicator.read` does; the theorems that assume a valid policy
+ * (`admits_local`, `read_local`) cover only one loaded this way.
+ */
+export function loadPolicy(policy: Policy): Policy {
+    const refused = checkPolicy(policy.rules);
+    if (refused !== null)
+        throw new Error(`Distribution rule ${refused.rule} is refused: ${refused.refusal}.`);
+    return policy;
+}
 
 /** `keySpec(d)`, run with the facts `a` gives its givens; none if `a` leaves one unbound (`Specification.keyProof`). */
 export function keyProof(d: Specification, a: Env): Proof | undefined {
@@ -215,8 +373,19 @@ export const isFresh = (store: Fact[], batch: Fact[]): boolean =>
 export const isClosed = (store: Fact[], batch: Fact[]): boolean =>
     batch.every(b => b.predecessors.every(p => [...store, ...batch].some(x => x.id === p.id)));
 
-/** A save stores the batch only if it is fresh and closed (`Graph.accepts`). */
-export const accepts = (store: Fact[], batch: Fact[]): boolean => isFresh(store, batch) && isClosed(store, batch);
+/** No two facts of the batch share an id unless they are the same fact (`isIdsUnique`). */
+export const isIdsUnique = (batch: Fact[]): boolean =>
+    batch.every(a => batch.every(b => a.id !== b.id || (a.type === b.type &&
+        a.predecessors.length === b.predecessors.length &&
+        a.predecessors.every((p, i) => p.role === b.predecessors[i].role && p.id === b.predecessors[i].id))));
+
+/**
+ * A save stores the batch only if it is fresh and closed, and gives no id to
+ * two different facts (`Graph.accepts`): so the store's ids are unique
+ * (`Replicator.run_idsUnique`), which the store-order theorems assume.
+ */
+export const accepts = (store: Fact[], batch: Fact[]): boolean =>
+    isFresh(store, batch) && isClosed(store, batch) && isIdsUnique(batch);
 
 export class ContentStore {
     readonly store: Fact[] = [];
@@ -246,6 +415,43 @@ export class ContentStore {
         return assignments(rule, feed).some(a => this.names(rule, user, a));
     }
 
+    /**
+     * The facts tupled for the user (`Policy.Tupled`, JinagaSpec/Proofs/Serve.lean):
+     * those of every tuple of a feed of a writing of a rule (`writingFeeds`), run with givens
+     * under which the rule names the user. The assignments tried give each
+     * given a stored fact of its type. The user query is asked with
+     * `confirms`, which is `Proof.yields` on a bound query (`confirms_eq_yields`).
+     */
+    tupled(user: User): FactId[] {
+        const out = new Set<FactId>();
+        for (const rule of this.policy.rules) {
+            let envs: Env[] = [new Map()];
+            for (const l of [...rule.share.given].reverse())
+                envs = envs.flatMap(e => this.store.filter(f => f.type === l.label.type).map(f => new Map(e).set(l.label.name, f.id)));
+            const feeds = writingFeeds(rule);
+            for (const a of envs) {
+                const q = userProof(rule, a);
+                if (rule.user !== null && !(q !== undefined && confirms(q.specification, q.givens, this.store, user))) continue;
+                for (const f of feeds)
+                    for (const t of this.tuples({ specification: f, givens: f.given.map((l: any) => a.get(l.label.name)!) }))
+                        t.forEach(x => out.add(x));
+            }
+        }
+        return [...out];
+    }
+
+    /** Relevant(u, G) (`Policy.Relevant`): the facts tupled for the user, and their ancestors. */
+    relevant(user: User): FactId[] {
+        const out = new Set<FactId>(this.tupled(user));
+        const todo = [...out];
+        while (todo.length > 0) {
+            const id = todo.pop();
+            const f = this.store.find(x => x.id === id);
+            for (const p of f?.predecessors ?? []) if (!out.has(p.id)) { out.add(p.id); todo.push(p.id); }
+        }
+        return [...out].sort((a, b) => a - b);
+    }
+
     /** A feed's tuples: the facts each solution binds to its unknowns, in order (`Specification.tuples`). */
     tuples(feed: Proof): FactId[][] {
         const s = feed.specification;
@@ -254,12 +460,13 @@ export class ContentStore {
     }
 
     /**
-     * A page of the feed, run with its givens: its tuples, if some rule
-     * covers it for the user; otherwise 403 (`Replicator.feed`,
-     * JinagaSpec/Serve.lean).
+     * A page of the feed, run with its givens: 400 if it is not bound
+     * (`bound`, as `read` asks); its tuples, if some rule covers it for the
+     * user; otherwise 403 (`Replicator.feed`, JinagaSpec/Serve.lean).
      */
     feed(user: User | null, feed: Proof): FeedResponse {
         if (user === null) return { status: 401, code: "unauthenticated" };
+        if (!bound(feed)) return { status: 400, code: "bad_request" };
         if (!this.policy.rules.some(r => this.covers(r, user, feed))) return { status: 403, code: "forbidden" };
         return { status: 200, code: "ok", tuples: this.tuples(feed) };
     }

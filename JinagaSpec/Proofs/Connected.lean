@@ -27,4 +27,24 @@ theorem isConnected_asFeed (s : Specification) :
     isConnected (asFeed s.given s.matchList) = isConnected s := by
   simp [isConnected, asFeed, usedGivens]
 
+mutual
+  theorem isRootedMatches_iff : ∀ ms : List Match, isRootedMatches ms = true ↔ RootedMatches ms
+    | [] => by simp [isRootedMatches, RootedMatches]
+    | .mk _ cs :: rest => by
+      simp only [isRootedMatches, RootedMatches, Bool.and_eq_true, List.any_eq_true, isRootedConditions_iff cs,
+        isRootedMatches_iff rest, and_assoc]
+
+  theorem isRootedConditions_iff : ∀ cs : List Condition, isRootedConditions cs = true ↔ RootedConditions cs
+    | [] => by simp [isRootedConditions, RootedConditions]
+    | .path _ :: cs => by simp only [isRootedConditions, RootedConditions, isRootedConditions_iff cs]
+    | .existential _ ms :: cs => by
+      simp only [isRootedConditions, RootedConditions, Bool.and_eq_true, isRootedMatches_iff ms,
+        isRootedConditions_iff cs]
+end
+
+/-- **`isRootedDeep_iff`.** `isRootedDeep` decides `RootedMatches` of every descendant. -/
+theorem isRootedDeep_iff (s : Specification) :
+    isRootedDeep s = true ↔ ∀ d ∈ s.descendants, RootedMatches d.matchList := by
+  simp [isRootedDeep, isRootedMatches_iff]
+
 end JinagaSpec

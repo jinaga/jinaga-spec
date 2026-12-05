@@ -13,6 +13,7 @@
     {"type": "Member",
      "predecessors": [{"role": "group", "id": 2}, {"role": "user", "id": 101}],
      "id": 41}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"save":
@@ -32,6 +33,7 @@
     {"type": "Document",
      "predecessors": [{"role": "group", "id": 4}, {"role": "group", "id": 5}],
      "id": 23}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"write": {"user": 100, "key": 23, "bytes": "linked"},
@@ -108,7 +110,26 @@
          "labelRight": "b"}]}],
      "given":
      [{"label": {"type": "Group", "name": "a"}, "conditions": []},
-      {"label": {"type": "Group", "name": "b"}, "conditions": []}]}}],
+      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+    "refusal": null,
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "a"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "b"}]}],
+     "given":
+     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
+      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+    "fuelLeft": 9998,
+    "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

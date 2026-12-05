@@ -65,9 +65,11 @@ and the libraries now port from it:
 | `JinagaSpec/Connected.lean` | `isConnectedDeep`: the check that no feed is a product of two chains, which `buildFeeds` needs (`isConnectedDeep_iff`). |
 | `JinagaSpec/Maintain.lean` | A stream that re-checks candidates after each batch. |
 | `JinagaSpec/GivenConditions.lean` | Conditions on a given, and their reduction to a match. |
-| `JinagaSpec/Canonical.lean`, `Content.lean`, `FactRead.lean`, `Serve.lean` | Distribution (jinaga-spec#88): canonical forms of a specification, the content store and its read decided by the rules' own specifications, the fact read decided per feed, and the feed endpoint and `/load`. |
+| `JinagaSpec/Canonical.lean`, `Content.lean`, `FactRead.lean`, `Serve.lean`, `Wake.lean` | Distribution (jinaga-spec#88): canonical forms of a specification, the content store and its read decided by the rules' own specifications, the fact read decided per feed, the feed endpoint and `/load`, and what wakes a feed's stream (jinaga-spec#102). |
+| `JinagaSpec/NormalForm.lean` | The normal form of a specification: its unknowns named canonically, its matches and conditions sorted, its projections dropped, the same for every legal renaming and reordering (jinaga-spec#104). |
+| `JinagaSpec/Writings.lean` | The writings of a specification in the orders its scope allows whose cuts its feeds need, from its normal form: a rule's feeds are those of every writing that connects them, one of each normal form (jinaga-spec#104). |
 | `JinagaSpec/Inverse.lean` | A port of `jinaga.js`'s earlier `invertSpecification`, kept to measure what the proven algorithm replaced. |
-| `JinagaSpec/Proofs/` | The proofs. `Hoist.lean` and `Store.lean` for the split, `Stream.lean`, `Exact.lean` and `GivenConditions.lean` for the inverse algorithm, `Cover.lean`, `Defer.lean`, `Children.lean` and `Contested.lean` for feeds; `Canonical.lean`, `Serve.lean` (T1, T2, T3, T7), `Content.lean` (T4), `Projections.lean` (T5) and `Noninterference.lean` and `Page.lean` (T6) for distribution. |
+| `JinagaSpec/Proofs/` | The proofs. `Hoist.lean` and `Store.lean` for the split, `Stream.lean`, `Exact.lean` and `GivenConditions.lean` for the inverse algorithm, `Cover.lean`, `Defer.lean`, `Children.lean` and `Contested.lean` for feeds; `Canonical.lean`, `Serve.lean` (T1, T2, T3, T7), `Content.lean` (T4), `Projections.lean` (T5), `Noninterference.lean` and `Page.lean` (T6), and `Wake.lean` (the stream's wake-up rule, live and safe) for distribution, `NormalForm.lean` for the normal form being the same for every legal renaming and reordering, and `Writings.lean` for a rule's feeds being the same for every writing of it. |
 | `JinagaSpec/Cascade/` | A model of `@jinaga/cascade-core`'s incremental pipeline: finite maps and JSON values (`CMap.lean`, `Json.lean`), the output tree and the protocol its events keep (`Tree.lean`), steps and their composition (`Step.lean`), the steps themselves (`Steps.lean`), the input (`Input.lean`), the output session (`Session.lean`), what each step declares can change (`Sig.lean`), the steps' caches (`Cache.lean`), `flatten` (`Flatten.lean`), the steps over ordered siblings (`Ordered.lean`), named sources and joins (`Sources.lean`), `enrich` (`Enrich.lean`), and a step below the root (`Within.lean`). |
 | `JinagaSpec/Proofs/Cascade/` | The proofs that those steps are correct, that correct steps compose, and that a pipeline's output does not depend on the order its rows arrive. |
 | `JinagaSpec/Cases.lean`, `InverseCases.lean`, `Vectors.lean` | Named cases, and the program that writes the vectors from the definitions. |
@@ -85,17 +87,19 @@ scripts/verify.sh
 
 That builds and checks the proofs, confirms that every theorem rests only on the
 standard axioms, confirms the vectors are current, checks that every mutant is
-caught by a named vector, and runs the TypeScript ports if it finds
-`../jinaga.js` (or `JINAGA_JS`). With a warm build it takes seconds. It does
-not run the randomized checks: every statement they assert is proved, and a
-random sample of the same definitions adds no evidence on each commit.
+caught by a named vector, runs a short randomized check of the claims no
+theorem proves yet, and runs the TypeScript ports if it finds `../jinaga.js`
+(or `JINAGA_JS`). With a warm build it takes two to three minutes, most of it
+writing the vectors. It does not run the randomized checks of proved
+statements: a random sample of the same definitions adds no evidence on each
+commit.
 
 ```
 scripts/audit.sh
 ```
 
-runs them, every seed, with the mutant-kill counts, in about 18 minutes on four
-cores. Run it on a change to `CheckGen.lean` or a check driver, or to a
+runs them all, every seed, with the mutant-kill counts, in about 17
+minutes. Run it on a change to `CheckGen.lean` or a check driver, or to a
 definition a mutant targets; a mutant it catches that no vector does needs a
 vector distilled from the input that catches it (jinaga-spec#106). CI
 runs everything but the TypeScript step, which depends on a `jinaga.js`
@@ -484,9 +488,12 @@ harder to hide, but they are not a proof about the TypeScript.
 4. Feeds: child specifications in projections. `jinaga.js` takes the corrections in
    `ports/typescript/feed-builder.ts`, and jinaga-server serializes saves so that
    ids increase in commit order (jinaga/jinaga-server#203). Distribution by
-   canonical form (jinaga-spec#88) proves T1 to T7. T6 on the fact store compares two
-   stores on which the rules name the user alike, under hypotheses on the rules that
-   no check enforces (`docs/status.md`, "Open work").
+   canonical form (jinaga-spec#88) proves T1 to T7, with a rule's feeds those of
+   every writing of it that connects them (jinaga-spec#104), so the same for every
+   order the rule is written in. T6 on the fact store compares two
+   stores on which the rules name the user alike, under a hypothesis on the rules
+   (`Rule.Connectable`, decided by `Rule.isConnectable`) that no policy validation
+   enforces yet (`docs/status.md`, "Open work").
 
 ## License
 

@@ -12,12 +12,14 @@
     {"type": "Member",
      "predecessors": [{"role": "group", "id": 2}, {"role": "user", "id": 101}],
      "id": 41}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"save":
    [{"type": "Document",
      "predecessors": [{"role": "group", "id": 1}],
      "id": 10}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"write": {"user": 100, "key": 10, "bytes": "plan"},
@@ -93,8 +95,20 @@
          "rolesRight": [],
          "rolesLeft": [],
          "labelRight": "d"}]}],
-     "given":
-     [{"label": {"type": "Document", "name": "d"}, "conditions": []}]}}],
+     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+    "refusal": null,
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [],
+         "labelRight": "d"}]}],
+     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+    "fuelLeft": 9999,
+    "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

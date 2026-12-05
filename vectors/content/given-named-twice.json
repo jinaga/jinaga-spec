@@ -13,6 +13,7 @@
     {"type": "Member",
      "predecessors": [{"role": "group", "id": 2}, {"role": "user", "id": 101}],
      "id": 41}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"save":
@@ -28,6 +29,7 @@
     {"type": "Comment",
      "predecessors": [{"role": "doc", "id": 18}, {"role": "group", "id": 4}],
      "id": 26}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"write": {"user": 101, "key": 25, "bytes": "c"},
@@ -141,7 +143,45 @@
          "labelRight": "b"}]}],
      "given":
      [{"label": {"type": "Group", "name": "a"}, "conditions": []},
-      {"label": {"type": "Group", "name": "b"}, "conditions": []}]}}],
+      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+    "refusal": null,
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "primary"}],
+         "labelRight": "a"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Flag", "name": "u0"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "u1"},
+            {"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+             "labelRight": "b"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Comment", "name": "u2"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+         "labelRight": "u1"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "b"}]}],
+     "given":
+     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
+      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+    "fuelLeft": 9992,
+    "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

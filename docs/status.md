@@ -96,11 +96,86 @@ last checked; check the issue before acting on one.
   rule's specification as feeds, so the order-dependent check guarded nothing
   it uses. A reserved label (`__f`) is still refused: no specification may
   declare one, so that refusal is syntactic. Validating a policy's rules
-  (jinaga-spec#101) reuses `isKeyRunnable`. The fact read and the feed
-  endpoint still compare a proof's feeds with a rule's feeds in written order
-  (`Policy.distributes`), and `Policy.Tupled` is defined over them: neither
-  is invariant (`docs/findings.md`, "A rule is read as its canonical form";
-  jinaga-spec#104).
+  (jinaga-spec#101) refuses such a rule at load (`Rule.check`,
+  `notWellFormed`). The fact read, the feed
+  endpoint and `Policy.Tupled` read a rule's feeds, which are no longer
+  built in written order (next decision).
+- **A rule's feeds are those of every connected writing of it**
+  (jinaga-spec#104, decided 2026-12-04). `Rule.feeds` is the union of the
+  feeds of the writings of the share specification
+  (`Specification.writings`: for each level, each set of its matches and
+  each match with a negative condition outside it, the set, then that
+  match, then the rest, in the first orders the scope allows, and each
+  match's existential conditions likewise; enumerated from the normal form,
+  which names the unknowns canonically and sorts by a structural key, so
+  that every legal renaming and reordering has the same one,
+  `Specification.normalize_rewrites`) whose feeds are all joined and
+  whose matches all have a path condition, one feed of each normal form
+  (`firstOfNormalForms`); Tupled reads every feed of those writings
+  (`Rule.writingFeeds`). Reason: two writings of a rule must distribute the
+  same proofs and tuple the same facts, and a rule written in a connected
+  order must keep its own feeds (T7). The relation is
+  "same normal form", not `Specification.Indistinguishable`: two writings
+  that differ in which end of a path condition carries it are
+  indistinguishable and have different connected orders (`docs/findings.md`,
+  "A rule's feeds are those of every writing of it"). Rejected: one
+  canonical order (it drops other writings' feeds, breaking T7); refusing a
+  rule not connected as written (jinaga.js, jinaga/jinaga.js#480). Cost:
+  Tupled is wider for a rule with several connected writings whose feeds
+  differ, so T1's bound is looser and T6's `Hidden` asks more; the writings
+  are exponential, so #101 refuses a rule whose bound on them exceeds
+  1000 (`docs/findings.md`). A rule some of whose matches have no path
+  condition has no feeds, as jinaga.js refuses it. Canonical naming is
+  individualization and refinement without a separate colour refinement:
+  the least key over the numberings that, one unknown at a time, give the
+  least key so far, branching on ties but those a checked symmetry takes
+  one followed to (`Specification.symmetric`, `orderings_complete`). Every
+  writing feed is normalized too, so a policy refuses at load a rule whose
+  searches take more than `normalizeFuel` = 10,000 steps
+  (`Rule.normalizesWithin`, about a second in the port; ten alike sibling
+  matches take 16 ms, seven alike negative conditions 0.4 s, where
+  branching on every tie took minutes). The check searches with fuel before
+  anything searches without it, and a loader runs it before it enumerates
+  a rule's writings (`Rule.isConnectable`, `Rule.feeds`). Trees joined by
+  path conditions still branch where the unnumbered unknowns' names do not
+  tell a leaf's parent apart; colour refinement would. A legal renaming is a function of
+  names; one that names two sibling scopes' labels of one name apart is not
+  covered. That the cut orders and the deduplication lose no feed is
+  checked, not proved. Chosen without the user (the session could not ask);
+  to be confirmed.
+- **A policy is validated when it is loaded** (jinaga-spec#101, decided
+  2026-12-04). `Policy.check` (`Content.lean`) names the first rule that
+  `Rule.check` refuses, in the order: not well formed at some depth
+  (`isWellFormedDeep`), a match without a path condition at some depth
+  (`isRootedDeep`), a bound on its writings over 1000
+  (`Specification.writingBound`, jinaga-spec#104's limit: enumerating the
+  writings is exponential), normalizing it and its feeds taking more than
+  10,000 steps (`Rule.normalizesWithin normalizeFuel`, jinaga-spec#104's
+  cost check), no connected writing (`Rule.isConnectable`),
+  cheapest first, so the enumeration runs only under the limit. Each test
+  is proved to decide its hypothesis (`Proofs/PolicyCheck.lean`:
+  `Rule.check_eq_none`, `Policy.isValid_iff`, `Policy.check_some`), and
+  a loaded rule's user query is bound (`Rule.userBound`, refusal
+  `userNotBound`, so no rule silently names nobody); `admits_local` and
+  `read_local` take only "every rule connectable", which a valid policy
+  gives (`Policy.connectable_of_isValid`). Ported as
+  `checkRule`/`checkPolicy`/`loadPolicy`; each refusal has a vector
+  (`refusal` in `rules`). The handlers stay total: they are defined on any
+  policy and the loader keeps a refused one from reaching them, as
+  jinaga.js's `validateSpecificationOrThrow` does for rootedness (it is
+  stricter: a match's first condition must be a path condition). A proof whose match has
+  no path condition is not bound (`Proof.bound`, 400), as jinaga.js's
+  parser refuses it; `reads_local`, `readFacts_local` and `reads_relevant`
+  lost that hypothesis. Not validated: that a user query projects one fact.
+  The endpoints answer alike on a permutation of the store
+  (`Proofs/StoreOrder.lean`), on unique fact ids, which every store a
+  history builds has (`Replicator.run_idsUnique`): a save refuses a batch
+  that gives one id to two facts (`isIdsUnique`). The `/load` record must
+  hold only facts tupled for the user on the current store, a conformance
+  requirement (`ports/typescript/README.md`); `load_local_of_tupled` derives
+  T6 for `/load` from it, and `Session.refresh` gives it (`refresh_tupled`,
+  a safety fact about one refresh: no history of saves, serves and refreshes
+  is proved to keep it). Chosen without the user; to be confirmed.
 - **Canonical forms replace skeletons** (jinaga-spec#88, decided 2026-12-04;
   replaces the skeleton departures of 2026-12-03). `Canonical.lean` merges
   facts a level's equalities join (union-find), but never two outer labels
@@ -173,12 +248,34 @@ last checked; check the issue before acting on one.
     `Replicator.feed` answers for each feed of the read; the first vector's
     pins "one feed selects the rule", the second leak is shown only by the
     probe. `Replicator.feed` decides each page on the store at the time of
-    the page, but the spec does not model what wakes a stream:
-    jinaga-server's wakes on the inverses of the feed's specification, and
-    the lifted user query is what woke it when the authorizing fact arrived.
-    Removing the bypass needs another wake-up, which jinaga-spec#102 is to
-    specify and prove. jinaga/jinaga-server#323, item 4, now asks for the
-    bypass to be removed (comment of 2026-12-04).
+    the page; the lifted user query is what woke jinaga-server's stream when
+    the authorizing fact arrived, and the wake-up rule below replaces it.
+    jinaga/jinaga-server#323, item 4, now asks for the bypass to be removed
+    (comment of 2026-12-04).
+  - **A stream wakes on its feed's inverses and its rules' user queries**
+    (jinaga-spec#102, decided 2026-12-04). A subscription is answered at once
+    and stays open whatever the answer. A batch the store accepts wakes it
+    (`Policy.wakesFeed`, `Wake.lean`) when a given of the feed arrives, when
+    an inverse of the feed projecting every unknown (`tupleSpec`) has a
+    candidate, or when the user query of a rule whose feeds correspond to the
+    feed, under the assignment that correspondence fixes
+    (`Policy.feedUserProofs`, defined on `Rule.assignments`, the list
+    `Rule.covers` iterates, over the feeds of every connected writing,
+    `Rule.feeds`, jinaga-spec#104), has a candidate row naming the reader
+    (`Proof.mayChange`, the content cache's test). The feed endpoint
+    answers 400 to a feed that is not bound (well formed, connected, the
+    right number of givens: `Proof.bound`, as `/read` answers a proof,
+    RR-1); such a stream never wakes (decided 2026-12-05 on PR #108,
+    replacing "a feed that is not well formed wakes on every batch").
+    jinaga-server validates a feed before it builds it, so this changes
+    nothing it serves. A woken stream answers `Replicator.feed` on the new
+    store. Proved: a batch that would change a page wakes the stream,
+    a membership's removal and restore included (`feed_wakes`); every answer
+    is the feed endpoint's then (`stream_served`, so T1, `stream_relevant`);
+    and every open stream is current after any history (`stream_current`).
+    Pages are whole: bookmarks and the session's waitlist are not modelled.
+    jinaga-server's change is drafted in `docs/findings.md`, "What wakes a
+    feed's stream"; it is not filed.
   - **Composition is not modelled.** The rules have neither rule
     composition (`canAuthorizeByComposition`) nor sub-feed admission
     (`skeletonContains`), nor query minimization: these are limits of the
@@ -187,34 +284,23 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
-- jinaga-spec#104 (2026-12-04): make a rule's feeds, `Policy.Tupled` and
-  `Policy.distributes` invariant under reordering its matches. They are
-  built from `R.share.feeds` in written order; the content read already is
-  invariant (`returns_indistinguishable`). jinaga/jinaga.js#480, a rule
-  refused at registration in written order, waits on it.
-- jinaga-spec#101 (from #92, 2026-12-04): validate policies.
-  `Proofs/Noninterference.lean` proves T6 on the fact store as a claim
-  about two stores, `H ++ B` and `H ++ B'`, on which the rules name `u`
-  alike and `B` and `B'` hold no fact tupled for `u` (`Policy.Hidden`): the
-  content read (`read_local`), the fact read (`readFacts_local`), the feed
-  endpoint for every covered feed (`feed_local`), and `/load`
-  (`load_local`). What it leaves is #101:
-  - No check enforces the hypotheses on the rules. `admits_local`,
-    `read_local`, `feed_local` and `page_local` assume each descendant of
-    each rule's share specification is `WellFormed` and has `RootedMatches`;
-    `readFacts_local` and `reads_local` (as T3, `reads_relevant`) assume
-    `RootedMatches` of the proof's descendants. A policy is not validated,
-    and `RootedMatches` has no Bool check, port check or negative vector.
-    `check-content` asserts `admits_local` only on the rules that meet them
-    (`regularPart`).
-  - The theorems are about stores written `H ++ B`. That the endpoints
-    answer alike on a permutation of the store is not proved.
-  - `load_local` assumes the pages recorded as served to `u` name only
-    facts of `H`. T1 gives that for the store at the time of each page, not
-    for a later one.
-  - No randomized check covers `page_local` for a feed that is not a rule's
-    own, `readFacts_local` or `load_local`.
+- jinaga-server's `/load` does not keep the session's duty
+  (jinaga-spec#101, 2026-12-04): `DistributedFactCache` drops a recorded
+  batch five minutes after recording it (`distributed-fact-cache.ts`), not
+  when its facts stop being tupled for the user, so `/load` answers by the
+  age of each page, not by what the user may see now (`docs/findings.md`,
+  "A policy is validated when it is loaded"). Read from source, not run; an
+  issue is drafted, not filed, waiting for the user.
 
+- jinaga-spec#104 (2026-12-04): branch `claude/charming-albattani-2soufx-104`
+  makes a rule's feeds, Tupled, Relevant, `distributes` and `shares`
+  invariant under rewriting a rule to the same normal form, which every
+  legal renaming and reordering has (decision above). Left: a renaming that
+  is not a function of names (sibling scopes' labels of one name named
+  apart); canonical naming could also replace `Form.equiv`; that a writing reads as
+  the rule does is checked (`Specification.readsAs`), not proved; that the
+  cut orders and the deduplication lose no feed is checked (`check-feeds`),
+  not proved. jinaga/jinaga.js#480 waits on the decision.
 - jinaga-spec#45: superseded by jinaga-spec#60 (2026-11-24). Unused givens
   are allowed: `ConnectedDescendants` (`Connected.lean`) no longer asks that
   every given be used, and `isConnected` counts only the givens the matches
@@ -265,16 +351,20 @@ snapshotted. Things that differ from a local session:
   toolchain from `releases.lean-lang.org`. Allow both in the environment's
   allowed domains (Limited network access), or `*.lean-lang.org`. Without
   them, elan fails with "Could not resolve host: ...lean-lang.org".
-- `scripts/verify.sh` is the every-commit check, about 15 seconds with a warm
-  build: the Lean build, the axioms, the vectors, every mutant caught by a
-  named vector (`lake exe check mutants`, `check-inverse mutants`,
-  `check-feeds mutants`, and `lake exe vectors` for the content, fact read,
-  cascade and connectivity mutants), and the TypeScript runners.
-  `scripts/audit.sh` runs the randomized checks, every seed, in about 18
-  minutes on four cores; run it on a change to `CheckGen.lean`, a check
-  driver, or a definition a mutant targets (jinaga-spec#106). A randomized
-  check of a claim that is checked but not proved goes in `verify.sh`, small,
-  citing the claim, until the claim is proved; there is none on `main` today.
+- `scripts/verify.sh` is the every-commit check, two to three minutes with a
+  warm build (`lake exe vectors` is most of it): the Lean build, the axioms,
+  the vectors, every mutant caught by a named vector (`lake exe check
+  mutants`, `check-inverse mutants`, `check-feeds mutants`, and `lake exe
+  vectors` for the content, fact read, stream, cascade and connectivity
+  mutants), a randomized check of the claims no theorem proves, and the
+  TypeScript runners. `scripts/audit.sh` runs the randomized checks, every
+  seed, in about 17 minutes; run it on a change to `CheckGen.lean`, a
+  check driver, or a definition a mutant targets (jinaga-spec#106). A
+  randomized check stays in `verify.sh` only while its claim is checked and
+  not proved, small and citing the claim. Today that is `check-feeds claims`,
+  for jinaga-spec#104's rule feeds (the cut orders and the deduplication lose
+  no feed; T7 for rule feeds) and jinaga-spec#101's `writingBound`; remove
+  each when it is proved.
 - `verify.sh`'s TypeScript and cascade steps, and the `jinaga-conformance`
   probes, need jinaga.js, jinaga-cascade-core and jinaga-server checkouts. A
   session reaches only the repositories attached to it, so attach them and set

@@ -238,7 +238,17 @@ def factReadCases : List FactReadCase := [
   { make "alias-beside-members"
     "The rule shares a document's group's members with them: `(d: Document) { m: Member [m->group: Group = d->group: Group] } => m`, whose feed's tuple is `[m]`. Alice's proof writes the document again beside the members, `(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] } => m`: its feed's tuple holds the document, which the rule's does not, so the canonical forms differ and she is refused, though her projection names only `m`. jinaga.js's skeletons are equal, and it admits the feed."
     aliasMembersOnly [save plan, read alice [10]] []
-    [{ share := documentMembers, user := some documentGroupMembers }] with source := "jinaga-spec#88" }
+    [{ share := documentMembers, user := some documentGroupMembers }] with source := "jinaga-spec#88" },
+  make "match-without-a-path"
+    "`(g: Group) { d: Document [E { c: Comment [c->document: Document = d, c->document: Document->group: Group = g] }] } => d`: a group's documents that have a comment in the group, `d` reached only through the existential condition. It is well formed and connected, but `d` has no path condition, which jinaga.js's parser refuses, and so does RR-1 (`Proof.bound`, `isRootedDeep`, jinaga-spec#101): 400 for Alice and for Eve. T3 (`reads_relevant`) and T6 on the fact read (`readFacts_local`) assume every match has a path condition."
+    documentsCommentedInGroup [save plan, save comment, read alice [1], read eve [1]],
+  { make "feeds-of-another-order"
+    "The rule shares a group's documents' comments not hidden beside their tags not removed, tags first, with the group's members. Alice reads the same, comments first. Both orders connect every feed, and their feeds differ: comments first, the feed that stops at the hidden comments holds no tag; tags first, the one that stops at the removed tags holds no comment. A rule's feeds are those of every order that connects them (`Rule.feeds`), so Alice's are covered and she is served; Eve is refused. A replicator that builds a rule's feeds in the order it is written, or in one connected order, refuses Alice."
+    (commentsAndTags false) [save plan, read alice [1], read eve [1]]
+    ["readFacts_bound: build a rule's feeds in the order it is written",
+     "readFacts_bound: build a rule's feeds in the order it is written if that connects them, else in the first connected order",
+     "readFacts_bound: build a rule's feeds in one connected order, the first of its normal form"]
+    [{ share := commentsAndTags true, user := some groupMembers }] with source := "jinaga-spec#104" }
 ]
 
 end JinagaSpec

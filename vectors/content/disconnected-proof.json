@@ -1,5 +1,5 @@
 {"text":
- "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Group [\n    ]\n} => d\n",
+ "(g: Group, h: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Group [\n        x = h\n    ]\n} => d\n",
  "steps":
  [{"save":
    [{"type": "Jinaga.User", "predecessors": [], "id": 100},
@@ -13,17 +13,19 @@
     {"type": "Member",
      "predecessors": [{"role": "group", "id": 2}, {"role": "user", "id": 101}],
      "id": 41}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"save":
    [{"type": "Document",
      "predecessors": [{"role": "group", "id": 1}],
      "id": 10}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"write": {"user": 100, "key": 10, "bytes": "plan"},
    "expected": {"status": 201, "code": "stored"}},
-  {"read": {"user": 100, "key": 10, "givens": [1]},
+  {"read": {"user": 100, "key": 10, "givens": [1, 2]},
    "expected": {"status": 400, "code": "bad_request"}}],
  "specification":
  {"projection": {"type": "fact", "label": "d"},
@@ -34,8 +36,12 @@
       "rolesRight": [],
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
       "labelRight": "g"}]},
-   {"unknown": {"type": "Group", "name": "x"}, "conditions": []}],
-  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   {"unknown": {"type": "Group", "name": "x"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "h"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "Group", "name": "h"}, "conditions": []}]},
  "source": "RR-1",
  "policy":
  {"writers":
@@ -96,7 +102,20 @@
          "rolesRight": [],
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "g"}]}],
-     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "refusal": null,
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "fuelLeft": 9998,
+    "connectable": true},
    {"userText":
     "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
     "user":
@@ -154,7 +173,29 @@
              "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
              "labelRight": "d"}]}],
          "exists": false}]}],
-     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "refusal": null,
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "u0"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "u1"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "fuelLeft": 9994,
+    "connectable": true},
    {"userText":
     "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
     "user":
@@ -213,7 +254,26 @@
          "rolesRight": [],
          "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
          "labelRight": "d"}]}],
-     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "refusal": null,
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Comment", "name": "u1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+         "labelRight": "u0"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "fuelLeft": 9996,
+    "connectable": true},
    {"userText":
     "(d: Document) {\n    m: Member [\n        m->group: Group = d->group: Group\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
     "user":
@@ -262,8 +322,20 @@
          "rolesRight": [{"predecessorType": "Group", "name": "group"}],
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "d"}]}],
-     "given":
-     [{"label": {"type": "Document", "name": "d"}, "conditions": []}]}},
+     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+    "refusal": null,
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Member", "name": "u0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Group", "name": "group"}],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "d"}]}],
+     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+    "fuelLeft": 9998,
+    "connectable": true},
    {"userText":
     "(m: Member) {\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
     "user":
@@ -287,7 +359,20 @@
          "rolesRight": [{"predecessorType": "Group", "name": "group"}],
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "m"}]}],
-     "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]}},
+     "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]},
+    "refusal": null,
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Group", "name": "group"}],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "m"}]}],
+     "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]},
+    "fuelLeft": 9998,
+    "connectable": true},
    {"userText": "(u: Jinaga.User) {\n} => u\n",
     "user":
     {"projection": {"type": "fact", "label": "u"},
@@ -324,7 +409,39 @@
              "exists": false}]}],
          "exists": false}]}],
      "given":
-     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]}}],
+     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+    "refusal": null,
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u_2"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "owner"}],
+         "labelRight": "u"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Ban", "name": "u_1"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+             "labelRight": "u"},
+            {"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Unban", "name": "u_0"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft": [{"predecessorType": "Ban", "name": "ban"}],
+                 "labelRight": "u_1"}]}],
+             "exists": false}]}],
+         "exists": false}]}],
+     "given":
+     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+    "fuelLeft": 9990,
+    "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},
@@ -336,4 +453,4 @@
  "name": "disconnected-proof",
  "expected": {"objects": [{"key": 10, "bytes": "plan"}]},
  "description":
- "The proof's specification is well formed but not connected: a second match joins nothing to the given. It yields the plan, yet the proof is refused with 400, as every endpoint that takes a specification refuses a disconnected one."}
+ "The proof's specification is well formed, and every match has a path condition, but it is not connected: its second match, `x: Group [x = h]`, joins nothing to the first, `d: Document [d->group: Group = g]`. With groups A and B it yields the plan, yet the proof is refused with 400, as every endpoint that takes a specification refuses a disconnected one."}

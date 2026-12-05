@@ -98,7 +98,29 @@
         "rolesRight": [],
         "rolesLeft": [],
         "labelRight": "d"}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "refusal": null,
+   "normalForm":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Document", "name": "u0"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"}]},
+     {"unknown": {"type": "Document", "name": "u1"},
+      "conditions":
+      [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "u0"},
+       {"type": "path",
+        "rolesRight": [],
+        "rolesLeft":
+        [{"predecessorType": "Archive", "name": "archive"},
+         {"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"}]}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "fuelLeft": 9996,
+   "connectable": true}],
  "name": "archived-documents",
  "description":
  "The rule's own share specification, a group's documents that are in one of its archives, shared with the group's owner: Alice, who owns group 4, reads its document in its archive, and not Mallory's document of group 5 in the same archive. Mallory is refused."}

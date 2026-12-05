@@ -100,13 +100,14 @@ fact to: `(g: Group) { __f: Document [ __f->group: Group = g ] } => __f`. -/
 def declaresPinLabel : Specification :=
   spec [("g", "Group")] [unknown pinLabel "Document" [path [role "group" "Group"] "g"]] (fact pinLabel)
 
-/-- A proof whose second match joins nothing:
-`(g: Group) { d: Document [ d->group: Group = g ] x: Group } => d`. It is well
-formed and, on a store with any group, yields every document of `g`, but its
-results are a product of two components, which no endpoint accepts. -/
+/-- A proof whose second match joins nothing to the first:
+`(g: Group, h: Group) { d: Document [ d->group: Group = g ] x: Group [ x = h ] } => d`.
+It is well formed, every match has a path condition, and with `h` held it
+yields every document of `g`, but its results are a product of two
+components, which no endpoint accepts. -/
 def disconnectedDocuments : Specification :=
-  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"], unknown "x" "Group" []]
-    (fact "d")
+  spec [("g", "Group"), ("h", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+    unknown "x" "Group" [path [] "h"]] (fact "d")
 
 /-- `q` beside a match that joins nothing, `x: Group`: well formed, not
 connected, so no proof of it is bound. -/
@@ -416,10 +417,92 @@ def commentsByAuthor (authorFirst : Bool) : Specification :=
     ((if authorFirst then [author, document] else [document, author]) ++
       [unknown "c" "Comment" [path [role "doc" "Document"] "d", path [role "author" "Author"] "a"]]) (fact "c")
 
+/-- `(g: Group) { d: Document [ d->group: Group = g, !E { x: Deleted [
+x->document: Document = d ] }, !E { y: Hidden [ y->document: Document = d ] } ] } => d`,
+`y` named `second`: a group's documents neither deleted nor hidden. Named
+`x`, the two sibling conditions declare one label, which `isWellFormed`
+allows; renaming one of them apart is no function of names, so the two
+writings may have different normal forms (jinaga-spec#104). -/
+def undeletedUnhidden (second : Name) : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
+    notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"]],
+    notExists [unknown second "Hidden" [path [role "document" "Document"] "d"]]]] (fact "d")
+
+/-- `(g: Group) { d: Document [ d->group: Group = g ]
+c: Comment [ c->doc: Document = d, !E { h: Hidden [ h->comment: Comment = c ] } ]
+t: Tag [ t->doc: Document = d, !E { x: Removed [ x->tag: Tag = t ] } ] } => { comment = c tag = t }`:
+a group's documents' comments not hidden beside their tags not removed; with
+`tagsFirst`, the tag's match before the comment's. Both orders connect every
+feed, and their feeds differ: comments first, the feed that stops at the
+hidden comments holds no tag; tags first, the one that stops at the removed
+tags holds no comment (jinaga-spec#104). -/
+def commentsAndTags (tagsFirst : Bool) : Specification :=
+  let document := unknown "d" "Document" [path [role "group" "Group"] "g"]
+  let comment := unknown "c" "Comment" [path [role "doc" "Document"] "d",
+    notExists [unknown "h" "Hidden" [path [role "comment" "Comment"] "c"]]]
+  let tag := unknown "t" "Tag" [path [role "doc" "Document"] "d",
+    notExists [unknown "x" "Removed" [path [role "tag" "Tag"] "t"]]]
+  spec [("g", "Group")] (document :: if tagsFirst then [tag, comment] else [comment, tag])
+    (.composite [.fact "comment" "c", .fact "tag" "t"])
+
+/-- `(g: Group) { d: Document [ E { c: Comment [ c->document: Document = d, c->document: Document->group: Group = g ] } ] } => d`:
+a group's documents that have a comment in the group, `d` reached only through
+the existential condition, with no path condition of its own. -/
+def documentsCommentedInGroup : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [exists' [unknown "c" "Comment"
+      [path [role "document" "Document"] "d", path [role "document" "Document", role "group" "Group"] "g"]]]] (fact "d")
+
+/-- `(g: Group, u: Jinaga.User) { d: Document [ d->group: Group = g ]
+a: Author [ a->user: Jinaga.User = u, !E { x: Ban [ x->author: Author = a ] } ] } => d`:
+a group's documents beside a user's authors not banned. Nothing joins a
+document to an author, so in either order the feed of both is a product: no
+writing connects every feed, and the rule has no feeds
+(`Rule.isConnectable`, jinaga-spec#104). -/
+def documentsBesideAuthors : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "d" "Document" [path [role "group" "Group"] "g"],
+     unknown "a" "Author" [path [role "user" "Jinaga.User"] "u",
+       notExists [unknown "x" "Ban" [path [role "author" "Author"] "a"]]]] (fact "d")
+
 /-- `(g: Group) { d: Document [ d->group: Group = g ] } => { group = g }`: a
 group's documents, projecting only the group. -/
 def documentsProjectingGroup : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]] (.composite [.fact "group" "g"])
+
+/-- `(g: Group) { u: Jinaga.User [ E { m: Member [ m->group: Group = g,
+m->user: Jinaga.User = u ] } ] } => u`: the users with a membership of the
+group, `u` reached only through the existential condition. As a user query it
+is not bound (`Rule.userBound`), and would name nobody. -/
+def membersWithoutAPath : Specification :=
+  spec [("g", "Group")] [unknown "u" "Jinaga.User" [exists' [unknown "m" "Member"
+    [path [role "group" "Group"] "g", path [role "user" "Jinaga.User"] "u"]]]] (fact "u")
+
+/-- `lopsided m`: under a given folder `g`, `m` subfolders, the `i`th with
+`i` subfolders of its own, all of one type, each match joined to its parent
+by a path condition: `(g: Folder) { c1: Folder [c1->parent: Folder = g]
+c1_1: Folder [c1_1->parent: Folder = c1] c2: Folder [c2->parent: Folder = g]
+c2_1: … } => c1`. No match has a negative condition, so the rule has one
+writing (bound 1), but its leaves tie with no symmetry across their parents,
+so naming the unknowns canonically branches on every tie
+(jinaga-spec#104's cost table). -/
+def lopsided (m : Nat) : Specification :=
+  spec [("g", "Folder")] ((List.range m).flatMap fun i =>
+    unknown s!"c{i + 1}" "Folder" [path [role "parent" "Folder"] "g"] ::
+      (List.range (i + 1)).map fun j => unknown s!"c{i + 1}_{j + 1}" "Folder" [path [role "parent" "Folder"] s!"c{i + 1}"])
+    (fact "c1")
+
+/-- The kinds of mark that take a document out of `unmarkedDocuments`. -/
+def markTypes : List String :=
+  ["Deleted", "Archived", "Hidden", "Locked", "Flagged", "Expired", "Retracted", "Superseded"]
+
+/-- `(g: Group) { d: Document [ d->group: Group = g, !E { x1: Deleted [
+x1->document: Document = d ] }, …, !E { x8: Superseded [ … ] } ] } => d`: a
+group's documents with none of eight marks. Eight negative conditions on one
+match: their writings' bound is `2 · (1 + 8 · 2⁷) = 2050`
+(`Specification.writingBound`), over the loader's limit of 1000. -/
+def unmarkedDocuments : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" (path [role "group" "Group"] "g" ::
+    (markTypes.zipIdx.map fun (t, i) => notExists [unknown s!"x{i + 1}" t [path [role "document" "Document"] "d"]]))] (fact "d")
 
 structure ContentCase where
   name : String
@@ -435,6 +518,11 @@ structure ContentCase where
   steps : List ContentStep
   /-- Labels of the mutants (`ContentMutants.lean`) this case must catch. -/
   catches : List String
+  /-- The rules written another way: the same answers, the same Relevant(u, G)
+  (`Policy.distributes_rewrite`, `Policy.relevant_rewrite`). -/
+  rewritten : List Rule := []
+  /-- Fact reads (`Replicator.readFacts`) of `spec`, on the store the steps end with. -/
+  factReads : List (User × List FactId) := []
 
 def ContentCase.policy (c : ContentCase) : Policy where
   hash b := "#" ++ b
@@ -453,6 +541,8 @@ def groupA : Fact := { id := 1, type := "Group", predecessors := [] }
 def groupB : Fact := { id := 2, type := "Group", predecessors := [] }
 /-- Alice's plan, in group A. -/
 def plan : Fact := { id := 10, type := "Document", predecessors := [("group", 1)] }
+/-- A document in group B with the plan's id: a collision, or a forgery. -/
+def planInB : Fact := { id := 10, type := "Document", predecessors := [("group", 2)] }
 /-- Mallory's document in group B, naming the same content hash as `plan`. -/
 def spoof : Fact := { id := 11, type := "Document", predecessors := [("group", 2)] }
 /-- A document in group A whose maximum size is four characters. -/
@@ -663,9 +753,9 @@ def contentCases : List ContentCase := [
     "RR-1"
     (planStored ++ [.read alice 10 [1]]) [] declaresPinLabel,
   make "disconnected-proof"
-    "The proof's specification is well formed but not connected: a second match joins nothing to the given. It yields the plan, yet the proof is refused with 400, as every endpoint that takes a specification refuses a disconnected one."
+    "The proof's specification is well formed, and every match has a path condition, but it is not connected: its second match, `x: Group [x = h]`, joins nothing to the first, `d: Document [d->group: Group = g]`. With groups A and B it yields the plan, yet the proof is refused with 400, as every endpoint that takes a specification refuses a disconnected one."
     "RR-1"
-    (planStored ++ [.read alice 10 [1]])
+    (planStored ++ [.read alice 10 [1, 2]])
     ["RR-1: skip the connectedness check"]
     disconnectedDocuments,
   make "given-and-unknown-projected"
@@ -687,24 +777,56 @@ def contentCases : List ContentCase := [
     ["admits_iff: skip the check that the rule's givens are held"]
     documentsBesideGroup [{ share := documentsBesideGroup, user := none }],
   make "user-query-not-bound"
-    "The rule shares a group's documents with its members, but its user query also matches `x: Group`, joined to nothing: well formed, not connected, so not bound. Run all the same, it yields Alice, a member of group A. A user query that is not bound names no one: 403 for Alice."
+    "The rule shares a group's documents with its members, but its user query also matches `x: Group`, joined to nothing: well formed, not connected, so not bound. Run all the same, it yields Alice, a member of group A. A user query that is not bound names no one: 403 for Alice. A loader refuses the policy (`refusal` `userNotBound`, jinaga-spec#101)."
     "RR-3, jinaga-spec#94"
     (planStored ++ [.read alice 10 [1]])
     ["admits_iff: run a rule's user query without checking it is bound"]
     documentsInGroup [{ share := documentsInGroup, user := some (besideAGroup groupMembers) }],
+  make "rule-without-connected-order"
+    "The rule shares, with everyone, a group's documents beside a user's authors not banned. Nothing joins a document to an author, so in either order the feed of both is a product: the rule has no writing that connects every feed (`connectable` false, `Rule.isConnectable`), and no feeds (jinaga-spec#104). The content read still matches rules by their canonical forms, and Alice's proof, a group's documents, has another: 403. A loader refuses the policy, naming the rule (`refusal` `notConnectable`, `Rule.check`, jinaga-spec#101): T6 on the content read (`admits_local`) covers only a policy it accepts."
+    "T6, jinaga-spec#104"
+    (planStored ++ [.read alice 10 [1]])
+    [] documentsInGroup [{ share := documentsBesideAuthors, user := none }],
   make "rule-declares-reserved-label"
-    "The rule shares a group's documents with its members, and names the document `__f`, the label the replicator pins the content fact to. Labels aside it is the proof's specification, so the canonical forms are equal and the proof is bound, but the rule's key specification is not well formed, and is not run: 403 for Alice, a member."
+    "The rule shares a group's documents with its members, and names the document `__f`, the label the replicator pins the content fact to. Labels aside it is the proof's specification, so the canonical forms are equal and the proof is bound, but the rule's key specification is not well formed, and is not run: 403 for Alice, a member. A loader refuses the policy, naming the rule (`refusal` `notWellFormed`, `Rule.check`, jinaga-spec#101)."
     "RR-4, jinaga-spec#94"
     (planStored ++ [.read alice 10 [1]])
     ["admits_iff: run a rule's key specification without checking it is well formed"]
     documentsInGroup [{ share := declaresPinLabel, user := some groupMembers }],
+  make "rule-match-without-a-path"
+    "The rule shares, with the group's members, a group's documents that have a comment in the group, `(g: Group) { d: Document [E { c: Comment [c->document: Document = d, c->document: Document->group: Group = g] }] } => d`: `d` has no path condition, only the existential condition reaches it. A loader refuses the policy, naming the rule (`refusal` `notRooted`, `Rule.check`, jinaga-spec#101), as jinaga.js refuses the rule when it loads it. Run all the same, the rule has no feeds, and Alice's proof, a group's documents, has another canonical form: 403."
+    "jinaga-spec#101"
+    (planStored ++ [.read alice 10 [1]])
+    [] documentsInGroup [{ share := documentsCommentedInGroup, user := some groupMembers }],
+  make "rule-user-query-without-a-path"
+    "The rule shares a group's documents with the users who have a membership of the group, its user query written `(g: Group) { u: Jinaga.User [E { m: Member [m->group: Group = g, m->user: Jinaga.User = u] }] } => u`: `u` has no path condition. A query `Proof.bound` refuses counts for nothing (`Rule.names`), so the rule names nobody: a loader refuses the policy, naming the rule (`refusal` `userNotBound`, `Rule.check`, jinaga-spec#101), as jinaga.js refuses the rule when it loads it. Run all the same, Alice, a member, is refused: 403."
+    "jinaga-spec#101"
+    (planStored ++ [.read alice 10 [1]])
+    [] documentsInGroup [{ share := documentsInGroup, user := some membersWithoutAPath }],
+  make "rule-normalization-too-costly"
+    "The rule shares, with everyone, a lopsided tree of folders under a given folder: four subfolders, the first with one subfolder of its own, the second with two, the third with three and the fourth with four, all of one type (`lopsided 4`). It is well formed and rooted, has no user query, and has one writing (bound 1), but its unknowns tie in ways no symmetry resolves, so naming them canonically takes more than 10,000 steps (`fuelLeft` null): a loader refuses the policy, naming the rule (`refusal` `normalizationTooCostly`, `Rule.normalizesWithin normalizeFuel`, jinaga-spec#101 with jinaga-spec#104's cost check), before it normalizes the rule or builds its feeds. No read is run: answering one would normalize the rule without fuel, which is what the check exists to prevent."
+    "jinaga-spec#101, jinaga-spec#104"
+    planStored
+    [] documentsInGroup [{ share := lopsided 4, user := none }],
+  make "rule-with-too-many-writings"
+    "The rule shares, with the group's members, a group's documents with none of eight marks: one match with eight negative conditions, `(g: Group) { d: Document [d->group: Group = g, !E { x1: Deleted [x1->document: Document = d] }, …, !E { x8: Superseded [x8->document: Document = d] }] } => d`. Its bound on its writings is 2 · (1 + 8 · 2⁷) = 2050 (`Specification.writingBound`), over 1000: a loader refuses the policy, naming the rule (`refusal` `tooManyWritings`, `Rule.check`, jinaga-spec#101 with jinaga-spec#104's limit), before it enumerates them. Run all the same, Alice's proof, a group's documents, has another canonical form: 403."
+    "jinaga-spec#101, jinaga-spec#104"
+    (planStored ++ [.read alice 10 [1]])
+    [] documentsInGroup [{ share := unmarkedDocuments, user := some groupMembers }],
   { make "rule-feed-not-joined"
-    "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match. In that order the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's specification, as feeds, is not connected. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. The content read evaluates the rule's specification and never serves it as feeds, and the order of its matches is not part of its meaning, so the rule returns her reply to the plan, as it does written author first: 200."
+    "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match. In that order the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's specification, as feeds, is not connected. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. The content read evaluates the rule's specification and never serves it as feeds, and the order of its matches is not part of its meaning, so the rule returns her reply to the plan, as it does written author first: 200. Her fact read of the same proof is served too: the rule's feeds are those of every order that connects them (`Rule.feeds`, jinaga-spec#104), here the author first's. Relevant(u, G) is the same for the rule written either way (`rewritten`, `relevant`)."
     "RR-4, jinaga-spec#94"
     (planStored ++ [saveAll [aliceAuthor, reply], write alice 27 "reply", .read alice 27 [1, alice]])
     ["returns_indistinguishable: refuse a rule's key specification whose feeds, in the order written, are not joined"]
     (commentsByAuthor true) [{ share := commentsByAuthor false, user := none }]
-    with content := content ++ [(27, "#reply", 100)], writers := writers ++ [(alice, 27)] },
+    with content := content ++ [(27, "#reply", 100)], writers := writers ++ [(alice, 27)]
+         rewritten := [{ share := commentsByAuthor true, user := none }], factReads := [(alice, [1, alice])] },
+  { make "rule-reuses-a-label"
+    "The rule shares a group's documents neither deleted nor hidden, its two negative conditions each declaring a label named `x`, which well-formedness allows. Written with the second named `y` (`rewritten`), it is the same rule, but no renaming of names takes one writing to the other, so their normal forms differ (`normalForm`): `normalize_rewrites` covers renamings that are functions of names. Their feeds are the same up to those names all the same: Alice's fact read of a group's documents is served under both, and Relevant(u, G) is the same (`relevant`)."
+    "jinaga-spec#104"
+    (planStored ++ [.read alice 10 [1]])
+    [] (undeletedUnhidden "x") [{ share := undeletedUnhidden "x", user := none }]
+    with rewritten := [{ share := undeletedUnhidden "y", user := none }], factReads := [(alice, [1])] },
   make "content-fact-as-given"
     "`(d: Document) { } => d` with `d` bound to the plan names the plan, and a rule with the same share specification names the members of the plan's group. Its solutions bind no unknown, so they return nothing: 403 for Alice, a member, and for Eve. A rule that means to share a given's content matches it (`alias-shares-a-given`)."
     "RR-4, T4, jinaga-spec#88"
@@ -875,10 +997,10 @@ def contentCases : List ContentCase := [
     (planStored ++ [.read alice 10 [1]])
     [] typeMismatch,
   make "label-before-walk"
-    "`(g: Group) { x: Document [E { c: Comment [c->doc: Document = x, c->group: Group = g] }] y: Note [y->doc: Document = x] } => y` is bound, but its feed names `x` in an edge before the walk reaches it. jinaga.js's skeleton throws on it; the spec's canonical form has the edge, and no rule's specification has its form: 403."
-    "RR-3, jinaga-spec#88"
+    "`(g: Group) { x: Document [E { c: Comment [c->doc: Document = x, c->group: Group = g] }] y: Note [y->doc: Document = x] } => y` is well formed and connected, but `x` has no path condition: only the existential condition reaches it. jinaga.js's parser refuses such a match, and so does RR-1 (`Proof.bound`, `isRootedDeep`, jinaga-spec#101): 400. T3 (`reads_relevant`) assumes every match has a path condition."
+    "RR-1, jinaga-spec#101"
     (planStored ++ [.read alice 10 [1]])
-    [] labelBeforeWalk,
+    ["RR-1: skip the check that every match has a path condition"] labelBeforeWalk,
   make "comment-names-another-groups-document"
     "Mallory, a member of group B only, saves a comment in group B that names Alice's plan, from group A, and reads the plan with `(g: Group) { c: Comment [c->group: Group = g] d: Document [d = c->doc: Document] } => d` from group B. The result includes the plan, but no rule's specification has its canonical form: 403."
     "RR-3, jinaga-spec#88"
@@ -942,6 +1064,11 @@ def contentCases : List ContentCase := [
     "NF-2, RW-2"
     [saveAll [groupA, plan], write alice 10 "plan", save plan, write alice 10 "plan", .read alice 10 [1]]
     ["save_fresh: store a batch without checking it is fresh"],
+  make "batch-ids-not-unique"
+    "A batch that gives the plan's id to two different facts, the plan in group A and a document in group B, is not stored: which of them the store found for the id would depend on their order, and the store-order theorems assume no id names two facts (`Graph.IdsUnique`, `Replicator.run_idsUnique`, jinaga-spec#101). Its upload is refused. The plan alone is stored, and Alice reads it."
+    "NF-2, jinaga-spec#101"
+    [saveAll [plan, planInB], write alice 10 "plan", save plan, write alice 10 "plan", .read alice 10 [1]]
+    ["run_idsUnique: store a batch that gives one id to two facts"],
   make "batch-not-closed"
     "A batch that names a predecessor neither the store nor the batch holds is not stored: Alice's membership of group C, saved before group C, is refused. Stored, it would name group C, so no batch holding group C, and the minutes in it, would be fresh again. Saved after group C, the membership is stored, and Alice reads the minutes."
     "NF-2"

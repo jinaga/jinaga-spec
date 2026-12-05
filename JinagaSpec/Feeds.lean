@@ -315,4 +315,23 @@ mutual
     | .existential _ ms :: cs => RootedMatches ms ∧ RootedConditions cs
 end
 
+mutual
+  /-- `RootedMatches`, decided (`isRootedMatches_iff`). -/
+  def isRootedMatches : List Match → Bool
+    | [] => true
+    | .mk _ cs :: rest => cs.any (·.isPath) && isRootedConditions cs && isRootedMatches rest
+
+  def isRootedConditions : List Condition → Bool
+    | [] => true
+    | .path _ :: cs => isRootedConditions cs
+    | .existential _ ms :: cs => isRootedMatches ms && isRootedConditions cs
+end
+
+/-- Every match of the specification and of each child specification, at
+any depth, has a path condition: `RootedMatches` of each descendant
+(`isRootedDeep_iff`). Part of `Proof.bound` (RR-1) and of validating a
+policy's rules (`Rule.check`), as jinaga.js's parser and its distribution
+rules refuse a match with none (`matchStructureError`). -/
+def isRootedDeep (s : Specification) : Bool := s.descendants.all (isRootedMatches ·.matchList)
+
 end JinagaSpec

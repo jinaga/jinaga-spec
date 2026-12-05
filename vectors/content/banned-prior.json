@@ -13,12 +13,14 @@
     {"type": "Member",
      "predecessors": [{"role": "group", "id": 2}, {"role": "user", "id": 101}],
      "id": 41}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"save":
    [{"type": "Document",
      "predecessors": [{"role": "group", "id": 1}],
      "id": 10}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"write": {"user": 100, "key": 10, "bytes": "plan"},
@@ -28,6 +30,7 @@
      "predecessors": [{"role": "group", "id": 1}, {"role": "prior", "id": 10}],
      "id": 19},
     {"type": "Ban", "predecessors": [{"role": "doc", "id": 10}], "id": 31}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"write": {"user": 100, "key": 19, "bytes": "rev"},
@@ -124,7 +127,29 @@
              "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
              "labelRight": "d"}]}],
          "exists": false}]}],
-     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "refusal": null,
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Ban", "name": "u0"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+             "labelRight": "u1"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "fuelLeft": 9994,
+    "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

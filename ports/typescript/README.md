@@ -84,8 +84,9 @@ unknown (`keySpec`, `keyProof`), bind the fact to an unknown by `confirms`
 (`contentMatches`, `returns`). The presented specification's projection plays
 no part. The store checks each proof itself: the given count, no conditions
 on a given (`hasGivenConditions`: Lean's `Specification` has none, so no
-theorem covers them), the deep `isWellFormed` of `well-formed.ts` and
-`isConnectedDeep` (RR-1, `bound`). `confirms`, in `content-proof.ts`, the
+theorem covers them), the deep `isWellFormed` of `well-formed.ts`,
+`isConnectedDeep` and `isRootedDeep` (`writings.ts`: every match at any
+depth has a path condition, jinaga-spec#101) (RR-1, `bound`). `confirms`, in `content-proof.ts`, the
 port of `Proof.confirms` (RR-4), binds the fact to each projected label, pins
 it with `reorderInverse`'s `__f` and looks for a solution, with a port of the
 naive evaluator. A user query or key specification that is not bound
@@ -95,7 +96,48 @@ store or the batch); the harness checks both against each save's `fresh` and
 `closed`. Every response and the objects stored at the end must equal the
 vector's. Two port-only cases, which the Lean generator cannot express, check
 that a reader's proof with conditions on a given is refused with 400 and a
-user query with them authorizes nothing.
+user query with them authorizes nothing. Each rule's `connectable` must equal
+`isConnectable` (`content-store.ts`, the port of `Rule.isConnectable`): some
+writing of the rule (`writings.ts`, the port of `Writings.lean`) connects
+every feed and reads as the rule does. Each rule's `refusal` must equal
+`checkRule` (the port of `Rule.check`), and `checkPolicy` must name the first
+rule with one (below). A vector with `factReads` is also read
+with `fact-read.ts` under its rules and under `rewritten`, the same rules
+written another way, and each reader's Relevant(u, G) (`relevant` on the
+store) must equal the vector's under both (jinaga-spec#104).
+
+**Rule feeds are a constant of the policy.** `ruleFeeds` enumerates the
+rule's writings, which grow exponentially with its matches and negative
+conditions, and normalizes each writing feed but those that sort as one
+before them (`firstOfSorted`). This reference port computes them once per
+rule object (`WeakMap`); an implementation computes them once per rule when
+it loads the policy and keeps them for its life, as the Lean checks do
+(`Prepared`, `ContentMutants.lean`). It must refuse at load a rule whose
+normal forms take more than `normalizeFuel` (10,000) steps to find
+(`normalizesWithin`, `Rule.normalizesWithin`), about a second here: ten
+alike sibling matches take 16 ms and seven alike negative conditions 0.4 s
+(`docs/findings.md`, "The cost, and a limit for jinaga-spec#101"). It runs
+the check before `isConnectable`, `writingFeeds` or `ruleFeeds`, which
+search without fuel; the check searches the share specification's normal
+form with fuel first and enumerates the writings from it. Each rule in the
+content and fact read vectors carries `fuelLeft`, which
+`fuelLeft(normalizeFuel, rule)` must equal, and the normal form vectors
+(`npm run --silent normal-form`) pin it, and the normal form, for rules
+whose unknowns tie; a search that prunes no tie, and one that prunes every
+tie, each fail one. It must also refuse at load, as `checkRule` does (`tooManyWritings`),
+a rule whose bound on its writings exceeds 1000 (`docs/findings.md`, "A
+rule's feeds are those of every writing of it"): a level of `n` matches,
+`c` of them with a negative condition, contributes `1 + c · 2ⁿ⁻¹` orders; a
+match with `e` existential conditions that are not plain positive ones,
+`min(e!, 1 + e · 2ᵉ⁻¹)`; and the bounds of nested levels and child
+specifications multiply. The normal form (`normalize` in `writings.ts`, the
+port of `NormalForm.lean`) names the unknowns canonically, trying each
+unknown that ties for the next number but those a checked symmetry takes a
+tried one to (`symmetricOf`), and sorts by a structural key whose
+names are compared by code point (`Array.from`), not by UTF-16 code unit,
+as Lean's `String.toList` does. Each rule's `normalForm` in the content and
+fact read vectors must equal the port's `normalize` of its share
+specification.
 
 Each history runs a second time against `content-cache.ts`, the port of
 `JinagaSpec/ContentCache.lean` (or the `CachedContentStore` that `CACHE_PORT`
@@ -117,6 +159,53 @@ cache's own test, and answers those no longer Reactive as `read` does then;
 gets 409 at once. The `hold-*` vectors check every
 answer. The uncached store does not hold, and skips them.
 
+### Loading a policy (jinaga-spec#101)
+
+A replicator checks its policy once, when it loads it, and refuses one with
+a rule the theorems do not cover, naming the rule and why: `loadPolicy`
+throws with the index and refusal `checkPolicy` returns. `checkRule` runs,
+cheapest first, `isWellFormed` of the share specification (and no
+conditions on a given, as `bound` refuses them), `isRootedDeep`,
+`userBound` (the user query, if any, passes `bound` with the share
+specification's givens), `writingBound` against `writingLimit` (1000, jinaga-spec#104's limit, so
+that the writings are enumerated only for a rule with few),
+`normalizesWithin(normalizeFuel, rule)` (jinaga-spec#104's cost check, so
+that normalizing its feeds stays within about a second; a loader must run
+it before anything that enumerates writings or normalizes them), and
+`isConnectable`, and returns `notWellFormed`, `notRooted`, `userNotBound`,
+`tooManyWritings`, `normalizationTooCostly`, `notConnectable`,
+or null (`Rule.check`, decided by `Rule.check_eq_none`). The handlers do not
+call it: like Lean's, they run on any policy, and the vectors whose rules it
+refuses (`refusal` not null: `rule-declares-reserved-label`,
+`rule-match-without-a-path`, `rule-user-query-without-a-path`,
+`user-query-not-bound`, `rule-with-too-many-writings`,
+`rule-normalization-too-costly`, `rule-without-connected-order`) check what
+they answer all the same. T6 on the content read (`admits_local`,
+`read_local`) asks only that every rule be connectable, which a policy
+`loadPolicy` accepts is.
+
+### Conformance requirements no vector checks
+
+* **The store's order.** Every endpoint must answer alike, up to the order
+  of rows, tuples and loaded facts, whatever order the store's facts arrived
+  in (`Proofs/StoreOrder.lean`, `Replicator.read_perm`, `readFacts_perm`,
+  `feed_perm`, `load_perm`).
+* **The session's duty for `/load`.** A replicator that answers `/load`
+  from a record of the facts its pages served each user must keep, in that
+  record, only facts tupled for the user on the current store: after a save,
+  drop a recorded fact that no page served to the same user, asked for again
+  now, names (`Session.refresh`, `refresh_tupled`), or decide `/load` on
+  such a page. Serving a page keeps the duty (`serve_tupled`). T6 for
+  `/load` (`load_local_of_tupled`) assumes it. jinaga-server's
+  `distributedFacts` does not keep it: it drops a recorded batch five
+  minutes after recording it, whatever the store holds
+  (`distributed-fact-cache.ts`), not when its facts stop being tupled
+  (`docs/findings.md`). `refresh_tupled` is a safety fact about one refresh;
+  no history of saves, serves and refreshes is proved to keep the duty.
+* **A batch's ids.** A save must refuse a batch that gives one id to two
+  different facts (`accepts`, `isIdsUnique`; vector
+  `batch-ids-not-unique`): the store-order theorems assume the store's ids
+  unique (`Replicator.run_idsUnique`).
 
 ## Fact read vectors
 
@@ -129,7 +218,10 @@ Runs each `vectors/fact-read/` history against `fact-read.ts`, the port of
 `readFacts(user, proof)`, which answers 401 with no user, 400 for a proof that
 is not bound, 403 unless the rules admit the proof (`distributes`: every feed
 has the canonical form of some rule's feed, tuple included, under whose
-assignment the rule names the reader) and every projected label at every
+assignment the rule names the reader; a rule's feeds, `ruleFeeds`, are those
+of every writing of its share specification that connects them, enumerated
+by `writings.ts` from its normal form, one of each normal form,
+jinaga-spec#104) and every projected label at every
 depth names an output or is reached from one (`projectsOutputs`), and
 otherwise the specification's results (`readsOf`). Each response must equal
 the vector's, results compared as sets of rows. `feeds(user, proof)`
@@ -137,14 +229,46 @@ the vector's, results compared as sets of rows. `feeds(user, proof)`
 answers the same user (`feed`, the port of `Replicator.feed`,
 `JinagaSpec/Serve.lean`: the feed's tuples if some rule covers it, otherwise
 403), and each answer must equal the step's `feeds` entry, tuples compared as
-a set. Then nine mutants (admit with
+a set. Then twelve mutants (admit with
 no feeds, skip the reach test, decide inputs by label name, admit when any
 projected label is an output, ignore fields and hashes, check the top-level
 specification only, admit a read, and serve its every feed, when some feed is
 covered, try every type-matching assignment of the givens,
 jinaga/jinaga.js#477, and drop a zero-role path condition that is not its
-match's first, jinaga/jinaga.js#478) must each fail some vector. Needs no
+match's first, jinaga/jinaga.js#478; and build a rule's feeds in the order
+it is written, in that order if it connects them and otherwise the first
+connected one, or in the first connected writing of its normal form,
+jinaga-spec#104) must each fail some vector. Needs no
 jinaga.js checkout.
+
+## Stream vectors
+
+```
+npm run feed-stream
+PORT=./my-feed-stream.ts npm run feed-stream
+```
+
+Runs each `vectors/feed-stream/` history against `feed-stream.ts`, the port
+of `JinagaSpec/Wake.lean`, or against the `FeedStreams` class that `PORT`
+exports: `subscribe(user, feed)` answers at once with `feed`
+(`content-store.ts`, the port of `Replicator.feed`) and keeps the stream
+open whatever the answer; `save(batch)`, if the store accepts the batch,
+answers each stream it wakes with `feed` on the store that holds the batch.
+A batch wakes a stream (`wakesFeed`) when one of the feed's givens arrives in
+it, when an inverse of the feed projecting every unknown (`tupleSpec`) has a
+candidate (`candidates`, `content-cache.ts`), or when the user query of a
+rule whose feeds correspond to the feed, under the assignment that
+correspondence fixes (`feedUserProofs`), has a candidate row naming the
+reader (`mayChange`); a feed that is not bound (`bound`) is answered 400
+and never wakes. Every answer must equal the vector's,
+tuples compared as a set. `feedUserProofs` is built on `assignments`, the
+list `covers` iterates, over every connected writing's feeds (`ruleFeeds`,
+jinaga-spec#104). Then eight mutants (wake only on the feed's own
+inverses; wake only on the results a user query gains; serve a woken page
+without the distribution check; wake on every batch; wake on a user query's
+candidates for any reader; answer a feed that is not bound as one that is;
+wake a stream of a feed that is not bound; wake on the user queries of a rule's feeds in the order it is
+written) must each fail some vector. Needs no jinaga.js checkout.
 
 ## Content-hash vectors
 

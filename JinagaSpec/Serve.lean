@@ -7,9 +7,12 @@ The smallest model of the two endpoints through which a replica receives
 facts:
 
 * `Replicator.feed`: a page of a feed. The request names a feed and the facts
-  of its givens (a `Proof` whose specification is the feed). It is answered
-  with the feed's tuples on the current store if some rule covers the feed for
-  the user (`Rule.covers`, `Content.lean`), and refused with 403 otherwise.
+  of its givens (a `Proof` whose specification is the feed). A feed that is
+  not bound (`Proof.bound`: well formed, connected, the right number of
+  givens) is refused with 400 on every store, as `/read` refuses a proof
+  (RR-1). Otherwise it is answered with the feed's tuples on the current
+  store if some rule covers the feed for the user (`Rule.covers`,
+  `Content.lean`), and refused with 403 if none does.
   Bookmarks and paging are left out: a page here is every tuple.
 * `Replicator.load`: the facts a replica asks for by id. It returns those
   named by a page served to the user, or ancestors of one, and nothing else.
@@ -28,7 +31,8 @@ modelled: on the fact read vectors `comments-beside-a-shared-feed` and
 reader, so T1 does not extend to them (jinaga-spec#93, `docs/findings.md`).
 `Replicator.feed` decides each page on the store at the time of the page, so
 a page asked for after the authorizing fact arrives is served. What asks for
-it then is not modelled: nothing here says what wakes a stream.
+it then is `Wake.lean`: a stream wakes on the batches that may change its
+page, the authorizing fact included (jinaga-spec#102).
 
 Written in the same portable subset as `Split.lean`.
 -/
@@ -38,19 +42,23 @@ namespace JinagaSpec
 inductive FeedResponse where
   /-- 200, with the feed's tuples. -/
   | page (tuples : List (List FactId))
+  /-- 400: the feed is not bound (`Proof.bound`). -/
+  | badRequest
   /-- 401: no valid token. -/
   | unauthenticated
   /-- 403: no rule covers the feed for the user. -/
   | forbidden
 deriving DecidableEq, Repr
 
-/-- A page of the feed `f`, run with its givens: its tuples on the current
-store, if some rule covers it for the user (`Rule.covers`); otherwise 403. -/
+/-- A page of the feed `f`, run with its givens: 400 if it is not bound
+(`Proof.bound`), as by `Replicator.read`; its tuples on the current store, if
+some rule covers it for the user (`Rule.covers`); otherwise 403. -/
 def Replicator.feed (P : Policy) (r : Replicator) (user : Option User) (f : Proof) : FeedResponse :=
   match user with
   | none => .unauthenticated
   | some u =>
-    if P.rules.any (·.covers u f r.store) then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
+    if !f.bound then .badRequest
+    else if P.rules.any (·.covers u f r.store) then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
     else .forbidden
 
 /-- The predecessors of the fact `y` names. -/
@@ -80,5 +88,20 @@ def Session.serve (P : Policy) (s : Session) (u : User) (f : Proof) : Session ×
   match s.replicator.feed P (some u) f with
   | .page ts => ({ s with served := ts.flatten.map (u, ·) ++ s.served }, .page ts)
   | resp => (s, resp)
+
+/-- **The session's duty for `/load`** (jinaga-spec#101): after the store
+changes, keep a recorded fact only while some page the session served the
+same user, asked for again on the current store, names it. `pages` are the
+feed requests the session has served, each with its user. A fact a later fact
+removed from every such page, a document deleted or a membership revoked, is
+dropped, so the record names only facts tupled for its user now
+(`refresh_tupled`), which T6 for `/load` assumes (`load_local`). An
+implementation may keep the record otherwise, provided every fact it names is
+tupled for its user on the current store. -/
+def Session.refresh (P : Policy) (s : Session) (pages : List (User × Proof)) : Session :=
+  { s with served := s.served.filter fun (u, x) => pages.any fun (v, f) => v == u &&
+      match s.replicator.feed P (some u) f with
+      | .page ts => ts.any (·.contains x)
+      | _ => false }
 
 end JinagaSpec

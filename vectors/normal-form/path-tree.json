@@ -1,0 +1,123 @@
+{"shareText":
+ "(g: G) {\n    a0: A [\n        a0->g: G = g\n    ]\n    a1: A [\n        a1->g: G = g\n    ]\n    a2: A [\n        a2->g: G = g\n    ]\n    b0_0: B [\n        b0_0->a: A = a0\n    ]\n    b0_1: B [\n        b0_1->a: A = a0\n    ]\n    b1_0: B [\n        b1_0->a: A = a1\n    ]\n    b1_1: B [\n        b1_1->a: A = a1\n    ]\n    b2_0: B [\n        b2_0->a: A = a2\n    ]\n    b2_1: B [\n        b2_1->a: A = a2\n    ]\n} => g\n",
+ "shareFuelLeft": 9923,
+ "share":
+ {"projection": {"type": "fact", "label": "g"},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a0"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "A", "name": "a1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "A", "name": "a2"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "B", "name": "b0_0"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a0"}]},
+   {"unknown": {"type": "B", "name": "b0_1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a0"}]},
+   {"unknown": {"type": "B", "name": "b1_0"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a1"}]},
+   {"unknown": {"type": "B", "name": "b1_1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a1"}]},
+   {"unknown": {"type": "B", "name": "b2_0"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a2"}]},
+   {"unknown": {"type": "B", "name": "b2_1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a2"}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "normalForm":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "B", "name": "u0"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "u8"}]},
+   {"unknown": {"type": "B", "name": "u1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "u7"}]},
+   {"unknown": {"type": "B", "name": "u2"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "u6"}]},
+   {"unknown": {"type": "B", "name": "u3"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "u6"}]},
+   {"unknown": {"type": "B", "name": "u4"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "u7"}]},
+   {"unknown": {"type": "B", "name": "u5"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "u8"}]},
+   {"unknown": {"type": "A", "name": "u6"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "A", "name": "u7"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "A", "name": "u8"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "name": "path-tree",
+ "fuelLeft": 9846,
+ "description":
+ "Three matches under the given, each with two joined to it by a path condition. Some ties are symmetries (exchanging two subtrees), some are not (a leaf under the numbered one's parent and one under another): `fuelLeft` pins which the search prunes."}
