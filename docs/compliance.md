@@ -236,16 +236,16 @@ Paths are relative to each library.
   jinaga-server#323 (open, docs); #321 describes the handler. jinaga.js's `canDistributeToAll([])` returns success, which is where the vacuous admission comes from.
 
 **D5. Content read** (#88, #94: `Policy.admits`, T4). vectors/content.
-- jinaga-server, partial: `ContentService` (`src/content/content-service.ts:104-131`) ports the request order as it was before jinaga-spec#118: it answers 401 to every reader with no user, before RR-1, where the spec decides an anonymous reader as any other (served under a rule with no user query, 400 for an unbound proof, 403 when no rule matches the proof, 401 with `WWW-Authenticate: Bearer` only when some rule matches but none admits it; `shared-with-everyone`, `anonymous-not-shared`, `anonymous-no-rule-matches`, `anonymous-unbound-proof`). It has no HTTP route in production, and its 35 vendored vectors are pinned at spec `c71a068`, before #88; the spec now has 83, in the `rules` format. Neither `Policy.admits` nor Returned is implemented. jinaga-server#280, #311 (need restating), #323.
+- jinaga-server, partial: `ContentService` (`src/content/content-service.ts:104-131`) ports the request order as it was before jinaga-spec#118: it answers 401 to every reader with no user, before RR-1, where the spec decides an anonymous reader as any other (served under a rule with no user query, 400 for an unbound proof, 403 when no rule matches the proof, 401 with `WWW-Authenticate: Bearer` only when some rule with a user query matches the proof but none admits the reader, 403 when only rules with no user query match and none admits it; `shared-with-everyone`, `anonymous-not-shared`, `anonymous-no-rule-matches`, `anonymous-public-rule-not-returned`, `anonymous-unbound-proof`). It has no HTTP route in production, and its 35 vendored vectors are pinned at spec `c71a068`, before #88; the spec now has 83, in the `rules` format. Neither `Policy.admits` nor Returned is implemented. jinaga-server#280, #311 (need restating), #323.
 
 **D6. Reactive hold** (#65: Reactive derived, 409 at the n-th tick, Denied final).
 - jinaga-server, absent: the 5 `hold-*` vectors are skipped (`test/content/contentVectorsSpec.ts:83-89`, "#261 Phase 3"). The `/feeds` "reactive" label means "authorized by intersection", not the spec's Reactive.
 
-**D7. Feed endpoint** (400 `Proof.bound` / 401 with `WWW-Authenticate: Bearer` to an anonymous reader no rule covers the feed for, 403 to a user / page; no bypass, #93, #118).
+**D7. Feed endpoint** (400 `Proof.bound` / 403 to every reader for a feed no rule has / 401 with `WWW-Authenticate: Bearer` to an anonymous reader no rule covers the feed for, 403 to a user / page; no bypass, #93, #118).
 - jinaga-server, **diverges**:
   - the `feedPreVerified` bypass is present (`router.ts:764-768`, `authorization-keystore.ts:207-224`). The probe `intersect` reproduces the leaks: Comment 21 and Member 40 on `comments-beside-a-shared-feed`; Member 45 and Removal 46 on `removals-beside-a-shared-feed`;
   - a denied poll is 200 with an empty page, not 403 (`router.ts:801-807`, commented as intended so that the client keeps polling);
-  - an anonymous caller gets pages of a feed a rule with no user query covers, as the spec does (jinaga-spec#118); one no rule covers is denied like a user (an empty 200 on a poll, above), where the spec answers 401 with `WWW-Authenticate: Bearer`;
+  - an anonymous caller gets pages of a feed a rule with no user query covers, as the spec does (jinaga-spec#118); one no rule covers is denied like a user (an empty 200 on a poll, above), where the spec answers 401 with `WWW-Authenticate: Bearer` when some rule with a user query has the feed, and 403 to every reader when no rule has it (`anonymous-feed-no-rule-has`);
   - a reserved label is not 400 (A1);
   - count and type mismatches of the givens are 400 (`router.ts:609-618`).
 

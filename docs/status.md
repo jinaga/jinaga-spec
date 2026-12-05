@@ -30,7 +30,14 @@ last checked; check the issue before acting on one.
   rule has, or a projection `projectsOutputs` refuses), is **403 to every
   reader**, since no token lifts it (revised 2026-12-05 on review). Each
   handler asks, in order: bound (400), the shape (403), the rules for the
-  reader (401 or 403). Writes stay authenticated (401 with no user). `/load` refuses
+  reader (401 or 403). On the content read an anonymous refusal is 401 only
+  when a token could help, when some rule with a user query matches the
+  proof (`Policy.matchesNamed`), and 403 otherwise (`admits_token_useless`;
+  decided on the second review of #118). On `/read` and the feed endpoint an
+  anonymous 401 already implies a rule with a user query has the feed
+  (`Rule.names_none`). RR-2 (401 for a request with no token) now applies to
+  writes only; reads follow #118. jinaga-server's `content-service.ts:106`
+  still cites RR-2 for reads. Writes stay authenticated (401 with no user). `/load` refuses
   nothing; its record is keyed by the optional reader, so an anonymous
   record is never loadable by a user, nor a user's by an anonymous reader. A
   token presented but invalid or expired is the authentication layer's, and

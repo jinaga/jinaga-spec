@@ -277,8 +277,12 @@ def Prepared.refuses (k : Prepared) (u : Option User) (admitted : Unit → Bool)
   u.isNone && (k.anonymous == .refused || k.anonymous == .challengedFirst && !admitted ())
 
 /-- A refusal by the rules: 401 or 403, as `k`'s mutant answers `u`. -/
-def Prepared.refused {α} (k : Prepared) (u : Option User) (unauthenticated forbidden : α) : α :=
-  if k.refusal.unauthenticates u then unauthenticated else forbidden
+def Prepared.refused {α} (k : Prepared) (u : Option User) (unauthenticated forbidden : α)
+    (tokenHelps : Bool := true) : α :=
+  let unauth := match k.refusal with
+    | .byReader => u.isNone && tokenHelps
+    | r => r.unauthenticates u
+  if unauth then unauthenticated else forbidden
 
 /-- A refusal that reads no store: 403, or 401 as `k`'s mutant answers `u`. -/
 def Prepared.misshapen {α} (k : Prepared) (u : Option User) (unauthenticated forbidden : α) : α :=
@@ -508,6 +512,10 @@ def Prepared.admits (k : Prepared) (g : Graph) (u : Option User) (key : FactId) 
 def Prepared.matches (k : Prepared) (p : Proof) : Bool :=
   ({} : Admission).matches k p
 
+/-- `Policy.matchesNamed`: some rule with a user query matches the proof. -/
+def Prepared.matchesNamed (k : Prepared) (p : Proof) : Bool :=
+  (k.contentMatches p).any fun (R, ts) => R.user.isSome && !ts.isEmpty
+
 /-- `Policy.reactive`; the mutant `held` lets an anonymous reader be Reactive. -/
 def Prepared.reactive (k : Prepared) (u : Option User) (p : Proof) (g : Graph) : Bool :=
   let ms := k.contentMatches p
@@ -537,6 +545,8 @@ structure Mutant where
   admits : Prepared → Graph → Option User → FactId → Proof → Bool := fun k g u key p => k.admits g u key p
   /-- Whether some rule matches the proof: the shape test, which reads no store. -/
   shaped : Prepared → Proof → Bool := Prepared.matches
+  /-- Whether a token could help an anonymous reader the rules refuse. -/
+  tokenHelps : Prepared → Proof → Bool := Prepared.matchesNamed
   /-- The correspondences the decision compares with, once per history (`Prepared.withCorr`). -/
   corr : Option Corr := none
   /-- How an anonymous reader is read. -/
@@ -582,7 +592,7 @@ def readWith (m : Mutant) (P : Policy) (r : Replicator) (user : Option User) (ke
   else if !(m.bound.getD Proof.bound) p then .badRequest
   else if m.existenceFirst && (m.lookup P r key).isNone then .notUploaded
   else if !m.shaped k p then k.misshapen user .unauthenticated .forbidden
-  else if !admitted () then k.refused user .unauthenticated .forbidden
+  else if !admitted () then k.refused user .unauthenticated .forbidden (m.tokenHelps k p)
   else match m.lookup P r key with
     | none => .notUploaded
     | some o => .ok o
@@ -711,6 +721,7 @@ def mutants : List (String × Mutant) :=
   ("read_unauthenticated: refuse an anonymous read 403", { refusal := .forbidden }),
   ("read_forbidden: refuse a user 401", { refusal := .unauthenticated }),
   ("read_forbidden: refuse an anonymous read no rule matches 401", { shape := .byReader }),
+  ("read_forbidden: refuse every anonymous read the rules do not admit 401", { tokenHelps := fun _ _ => true }),
   ("RR-1: refuse an anonymous read the rules do not admit 401 before checking the proof",
     { anonymous := .challengedFirst })
 ]
@@ -754,6 +765,8 @@ structure FactMutant where
   corr : Option Corr := none
   /-- The structural check on the projected labels. -/
   outputs : Outputs := {}
+  /-- The shape check asks `Policy.shares`, as well as `projectsOutputs`. -/
+  checkShares : Bool := true
   /-- How an anonymous reader is read. -/
   anonymous : Anonymous := .named
   /-- The code a refusal carries, by the fact read and the feed endpoint. -/
@@ -776,7 +789,8 @@ def readFactsWith (m : FactMutant) (k : Prepared) (r : Replicator) (user : Optio
   let admitted := fun (_ : Unit) => m.distribution.distributes k r.store user p
   if k.refuses user admitted then .unauthenticated
   else if !bound p then .badRequest
-  else if !(m.distribution.shares k p && m.outputs.check p.spec) then k.misshapen user .unauthenticated .forbidden
+  else if !((!m.checkShares || m.distribution.shares k p) && m.outputs.check p.spec) then
+    k.misshapen user .unauthenticated .forbidden
   else if !admitted () then k.refused user .unauthenticated .forbidden
   else .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens))
 
@@ -828,6 +842,7 @@ def factMutants : List (String × FactMutant) := [
   ("readFacts_forbidden: refuse a user 401", { refusal := .unauthenticated }),
   ("readFacts_final: refuse an anonymous reader 401 a proof projectsOutputs or Policy.shares refuses",
     { shape := .byReader }),
+  ("readFacts_final: refuse an anonymous reader 401 a proof Policy.shares refuses", { checkShares := false }),
   ("readFacts_bound: refuse an anonymous reader the rules do not let read 401 before checking the proof",
     { anonymous := .challengedFirst }),
   ("load_served: let every user load a page served to an anonymous reader",
@@ -900,7 +915,7 @@ def cachedReadWith (m : CacheMutant) (k : Prepared) (c : Cached) (user : Option 
   else if !k.matches p then (c, .forbidden)
   else
     let (c, a) := cachedAdmits k c user key p
-    (c, if !a then .refused user
+    (c, if !a then .refused user (k.matchesNamed p)
       else match c.replicator.objects.lookup key with
         | none => .notUploaded
         | some o => .ok o)

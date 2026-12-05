@@ -504,6 +504,13 @@ reads no graph. A read that fails it is refused on every store
 def Policy.matches (P : Policy) (p : Proof) : Bool :=
   P.rules.any fun R => !(R.contentMatches p).isEmpty
 
+/-- Some rule with a user query matches the proof: whether a token could
+change the decision (jinaga-spec#118). It reads no graph and no reader. When
+it fails, the rules admit an anonymous reader exactly when they admit any
+user (`admits_token_useless`), so a refusal is final for every reader. -/
+def Policy.matchesNamed (P : Policy) (p : Proof) : Bool :=
+  P.rules.any fun R => R.user.isSome && !(R.contentMatches p).isEmpty
+
 /-- **Reactive** (RR-6): the reader is a user, some rule's share
 specification matches the proof, but no way it does names `u` on `g` now. This is jinaga-server's distinction
 between `reactive` and `denied` (`POST /feeds`): the state is read from the
@@ -515,8 +522,8 @@ once (`denied_final`, `Proofs/ContentHold.lean`). Only the naming half holds a
 read: a reader some rule names whose key no such rule returns is refused at
 once (RR-5), as by `read`. An anonymous reader is never Reactive: which
 rules name it reads no store (`Rule.names_none`), so no save changes which
-rules name it, and a read is refused at once, with 401 if some rule matches
-it (jinaga-spec#118). A later save may still admit it, as it may any reader
+rules name it, and a read is refused at once, with 401 if some rule with a
+user query matches it (`Policy.matchesNamed`, jinaga-spec#118). A later save may still admit it, as it may any reader
 whom a matching rule names, by binding the key. -/
 def Policy.reactive (P : Policy) (u : Option User) (p : Proof) (g : Graph) : Bool :=
   u.isSome && P.matches p && !P.names g u p
@@ -589,12 +596,11 @@ def Replicator.write (P : Policy) (r : Replicator) (user : Option User) (key : F
           | some _ => (r, .alreadyStored)
           | none => ({ r with objects := (key, o) :: r.objects }, .stored)
 
-/-- A read refused for who reads it: 401 to an anonymous reader, for want of
-a token, and 403 to a user (jinaga-spec#118). A refusal that holds for every
-reader on every store, a shape no rule has, is 403 to all: a token cannot
-help. -/
-def Response.refused (u : Option User) : Response :=
-  if u.isNone then .unauthenticated else .forbidden
+/-- A read the rules refuse: 401 to an anonymous reader when a token could
+help (`tokenHelps`: some rule with a user query matches the proof), and
+otherwise 403, to a user and to an anonymous reader alike (jinaga-spec#118). -/
+def Response.refused (u : Option User) (tokenHelps : Bool) : Response :=
+  if u.isNone && tokenHelps then .unauthenticated else .forbidden
 
 /-- `POST /content/{key}/read`: the object under `key`, if some rule's share
 specification matches the proof, names the reader, and binds the content fact
@@ -602,15 +608,17 @@ to an unknown on the current store (RR-3, RR-4, `Policy.admits`).
 Otherwise refused, whether or not an object is stored (RR-5): with 403 to
 every reader if no rule's share specification matches the proof
 (`Policy.matches`, which reads no store, so no reader is admitted on any
-store, `denied_final`); otherwise 403 to a user and 401 to an anonymous
-reader (`none`, jinaga-spec#118), whom only rules with no user query admit,
-so a token is what it lacks. The object is looked up by its content key
-alone (ST-1). The bytes are not hashed again: `write` verified them. -/
+store, `denied_final`); otherwise 403 to a user, and to an anonymous reader
+(`none`, jinaga-spec#118) 401 if some rule with a user query matches the
+proof (`Policy.matchesNamed`), since a token may then help, and 403 if none
+does, since a token changes no decision (`admits_token_useless`). Both tests
+read no store. The object is looked up by its content key alone (ST-1). The
+bytes are not hashed again: `write` verified them. -/
 def Replicator.read (P : Policy) (r : Replicator) (u : Option User) (key : FactId) (p : Proof) :
     Response :=
   if !p.bound then .badRequest
   else if !P.matches p then .forbidden
-  else if !P.admits r.store u key p then .refused u
+  else if !P.admits r.store u key p then .refused u (P.matchesNamed p)
   else match r.objects.lookup key with
     | none => .notUploaded
     | some o => .ok o

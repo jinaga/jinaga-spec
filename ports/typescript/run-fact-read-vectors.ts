@@ -212,6 +212,9 @@ const mutants: [string, any][] = [
             return user === null && answer.status === 403 ? unauthenticated : answer;
         }
     }],
+    ["refuse an anonymous reader 401 a proof Policy.shares refuses", class extends Reference {
+        shares(_proof: Proof) { return true; }
+    }],
     ["refuse an anonymous reader the rules do not let read 401 before checking the proof", class extends Reference {
         readFacts(user: number | null, proof: Proof) {
             return user === null && !this.distributes(user, proof) ? unauthenticated : super.readFacts(user, proof);

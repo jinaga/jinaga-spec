@@ -905,6 +905,12 @@ def contentCases : List ContentCase := [
     "jinaga-spec#118, RR-3"
     (planStored ++ [.read none 10 [10], .read alice 10 [10], .read eve 10 [10]])
     ["read_forbidden: refuse an anonymous read no rule matches 401"] aliasDocument,
+  make "anonymous-public-rule-not-returned"
+    "The only rule shares a group's documents with everyone: no user query. An anonymous reader asks, with group A's documents, for the content of Mallory's document in group B, which no solution binds: refused 403 with no challenge, as Eve is. No rule with a user query matches the proof, so every rule that does names every reader, and a token would change nothing (`admits_token_useless`, jinaga-spec#118)."
+    "jinaga-spec#118, RR-4"
+    (planStored ++ [save spoof, .read none 11 [1], .read eve 11 [1], .read none 10 [1]])
+    ["read_forbidden: refuse every anonymous read the rules do not admit 401"] documentsInGroup
+    [{ share := documentsInGroup, user := none }],
   make "anonymous-unbound-proof"
     "A group's documents, `(g: Group) { d: Document [d->group: Group = g] } => d`, run with two givens for its one: not bound (RR-1). An anonymous reader is answered 400, as Alice is: a proof is checked before the rules are, and a token would not make it bound (jinaga-spec#118)."
     "jinaga-spec#118, RR-1"

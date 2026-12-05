@@ -267,7 +267,7 @@ theorem Proof.bound_iff (p : Proof) : p.bound = true ↔ p.Bound := by
 
 /-- With a bound proof, `read` asks `Policy.matches`, then `Policy.admits`. -/
 theorem Replicator.read_bound {P : Policy} {r : Replicator} (hb : p.bound = true) :
-    r.read P u key p = if !P.matches p then .forbidden else if !P.admits r.store u key p then .refused u else
+    r.read P u key p = if !P.matches p then .forbidden else if !P.admits r.store u key p then .refused u (P.matchesNamed p) else
       match r.objects.lookup key with
       | none => .notUploaded
       | some o => .ok o := by
@@ -283,7 +283,8 @@ theorem read_badRequest {P : Policy} {r : Replicator} :
   unfold Replicator.read
   cases p.bound; · simp
   cases P.matches p; · simp
-  cases P.admits r.store u key p <;> cases r.objects.lookup key <;> cases u <;> simp [Response.refused]
+  cases P.admits r.store u key p <;> cases r.objects.lookup key <;> cases u <;> cases P.matchesNamed p <;>
+    simp [Response.refused]
 
 /-- A read that returns an object returns the one stored under its key, to a
 reader the rules admit. -/
@@ -294,31 +295,50 @@ theorem Replicator.read_ok {P : Policy} {r : Replicator} (h : r.read P u key p =
   · rw [read_bound hb] at h
     split at h; · cases h
     split at h
-    · cases u <;> cases h
+    · simp only [Response.refused] at h; split at h <;> cases h
     · split at h <;> simp_all
 
 /-- **The refusals (jinaga-spec#118).** A read is answered 401, with the
 challenge `WWW-Authenticate: Bearer`, exactly when the reader is anonymous,
-the proof bound, some rule's share specification matches it, and no rule
-admits it. -/
+the proof bound, some rule's share specification matches it, some rule with a
+user query does (so a token may help), and no rule admits it. -/
 theorem read_unauthenticated {P : Policy} {r : Replicator} :
-    r.read P u key p = .unauthenticated ↔
-      u = none ∧ p.bound = true ∧ P.matches p = true ∧ P.admits r.store u key p = false := by
+    r.read P u key p = .unauthenticated ↔ u = none ∧ p.bound = true ∧ P.matches p = true ∧
+      P.matchesNamed p = true ∧ P.admits r.store u key p = false := by
   unfold Replicator.read
   cases p.bound; · simp
   cases P.matches p; · simp
-  cases P.admits r.store u key p <;> cases r.objects.lookup key <;> cases u <;> simp [Response.refused]
+  cases P.admits r.store u key p <;> cases r.objects.lookup key <;> cases u <;> cases P.matchesNamed p <;>
+    simp [Response.refused]
 
 /-- A read is answered 403 exactly when the proof is bound and either no
-rule's share specification matches it, whoever reads, or the reader is a user
-no rule admits. -/
+rule's share specification matches it, whoever reads, or no rule admits the
+reader and either it is a user or no rule with a user query matches the
+proof, so that no token would help. -/
 theorem read_forbidden {P : Policy} {r : Replicator} :
-    r.read P u key p = .forbidden ↔
-      p.bound = true ∧ (P.matches p = false ∨ u.isSome = true ∧ P.admits r.store u key p = false) := by
+    r.read P u key p = .forbidden ↔ p.bound = true ∧ (P.matches p = false ∨
+      P.admits r.store u key p = false ∧ (u.isSome = true ∨ P.matchesNamed p = false)) := by
   unfold Replicator.read
   cases p.bound; · simp
   cases P.matches p; · simp
-  cases P.admits r.store u key p <;> cases r.objects.lookup key <;> cases u <;> simp [Response.refused]
+  cases P.admits r.store u key p <;> cases r.objects.lookup key <;> cases u <;> cases P.matchesNamed p <;>
+    simp [Response.refused]
+
+theorem any_congr_mem {l : List α} {p q : α → Bool} (h : ∀ a ∈ l, p a = q a) : l.any p = l.any q := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => simp only [List.any_cons, h a (.head _), ih fun b hb => h b (.tail _ hb)]
+
+/-- **A token changes nothing where no rule with a user query matches**
+(jinaga-spec#118). Then every rule that matches the proof names every reader,
+so the rules admit a user exactly when they admit an anonymous reader, on
+every store: the 403 such an anonymous read is refused with is final. -/
+theorem admits_token_useless {P : Policy} (h : P.matchesNamed p = false) (g : Graph) (u : User)
+    (key : FactId) : P.admits g (some u) key p = P.admits g none key p := by
+  refine any_congr_mem fun R hR => ?_
+  have := List.any_eq_false.1 h R hR
+  unfold Rule.returns
+  cases hu : R.user <;> simp_all [Rule.names]
 
 /-- The rule, with its share specification's givens given the facts of `a`,
 shares with everyone, or `u` is a user its user query yields. -/

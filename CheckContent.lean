@@ -299,7 +299,7 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
     -- answered 403 to every reader; one the rules refuse otherwise, 401 to an
     -- anonymous reader and 403 to a user.
     if bound p && !admitted then
-      let expected := if k0.matches p then Response.refused user else .forbidden
+      let expected := if k0.matches p then Response.refused user (k0.matchesNamed p) else .forbidden
       if resp != expected then
         out := (if expected == .unauthenticated then "read_unauthenticated" else "read_forbidden") :: out
     -- read_admitted: an admitted reader with a bound proof is served, or told nothing is stored.
@@ -331,10 +331,19 @@ def consistent (k : Prepared) (g : Graph) (u : Option User) (p : Proof) : Bool :
         let a := assignment γ (f.spec.bindGivens f.givens)
         R.user.isNone || (R.userProof a).any fun q => u.any (q.yields g))
 
+/-- The record of the pages the feed endpoint serves each reader of `reads`,
+for each feed of its proof (`Session.serve`). -/
+def servedBy (k : Prepared) (r : Replicator) (reads : List (Option User × Proof)) (bound : Proof → Bool) : Served :=
+  reads.flatMap fun (u, p) => (k.feeds p).flatMap fun fc =>
+    if bound fc.1 && ({} : Distribution).coversFeed k r.store u fc then
+      (fc.1.spec.tuples r.store (fc.1.spec.bindGivens fc.1.givens)).flatten.map (u, ·)
+    else []
+
 /-- Which of the fact read's statements (`Proofs/FactRead.lean`) the reads
-break on `r`, by name, with the fact read `m` makes. -/
+break on `r`, by name, with the fact read `m` makes. `served` is
+`servedBy k r reads bound`, computed once for every mutant. -/
 def factViolations (m : FactMutant) (k : Prepared) (r : Replicator) (reads : List (Option User × Proof))
-    (bound : Proof → Bool) : List String := Id.run do
+    (bound : Proof → Bool) (served : Served) : List String := Id.run do
   -- The rules' own correspondences, which the statements state.
   let k0 := k
   let k := m.prepare k
@@ -363,16 +372,12 @@ def factViolations (m : FactMutant) (k : Prepared) (r : Replicator) (reads : Lis
         if expected.key == ReadResponse.unauthenticated.key then out := "readFacts_unauthenticated" :: out
         if expected.key == ReadResponse.forbidden.key then out := "readFacts_forbidden" :: out
   -- load_served: `/load` returns only facts a page served to the same reader
-  -- named, or their ancestors, with the record of the pages of the reads'
-  -- feeds each reader is served.
-  let served : Served := reads.flatMap fun (u, p) => (k0.feeds p).flatMap fun fc =>
-    if bound fc.1 && ({} : Distribution).coversFeed k0 r.store u fc then
-      (fc.1.spec.tuples r.store (fc.1.spec.bindGivens fc.1.givens)).flatten.map (u, ·)
-    else []
-  let ids := r.store.map (·.id)
+  -- named, or their ancestors. `/load` of every fact returns the closure of
+  -- the records the mutant lets the reader load (`loadWith`), so it holds
+  -- exactly when each of those records is in the closure of the reader's own.
   for u in (reads.map (·.1)).eraseDups do
-    let reach := r.store.ancestorsOf ((served.filter (·.1 == u)).map (·.2))
-    unless (loadWith m r served u ids).all (reach.contains ·.id) do out := "load_served" :: out
+    let reach := closure r.store ((served.filter (·.1 == u)).map (·.2))
+    unless (served.filter (m.loads ·.1 u)).all (reach.contains ·.2) do out := "load_served" :: out
   return out.eraseDups
 
 /-- T6 on the fact read, the feed endpoint and `/load` (`readFacts_local`,
@@ -1047,12 +1052,16 @@ def holdFamilyAgrees (k : Prepared) (hs : List Request) (bound : Proof → Bool)
 
 /-- The history's events, with a subscription to one of `subs` before each
 one time in eight. -/
-def genStreams (hs : List Request) (subs : List (Option User × Proof)) : Gen (List StreamRequest) := do
+def genStreams (hs : List Request) (subs : List (User × Proof)) : Gen (List StreamRequest) := do
   let mut out := []
+  let mut n := 0
   for q in hs do
     if !subs.isEmpty && (← chance 1 8) then
       let (u, f) ← pick subs
-      out := out ++ [.subscribe u f]
+      -- Every eighth subscription is anonymous (jinaga-spec#118), drawing
+      -- nothing from the generator, so the named ones are as before.
+      n := n + 1
+      out := out ++ [.subscribe (if n % 8 == 0 then none else some u) f]
     if let .event e := q then out := out ++ [.event e]
   return out
 
@@ -1336,9 +1345,9 @@ def main (args : List String) : IO UInt32 := do
     holdCaught := (holdCaught.zip holdMutants).map fun ((n, by_), (_, mu)) =>
       let v := holdViolations mu k hhs bound
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
-    -- The feed endpoint's streams: every user, and an anonymous reader,
-    -- subscribing to the feeds of the pool's proofs.
-    let subs := pool.flatMap fun (_, _, p) => (none :: users.map some).flatMap fun u => p.feeds.map (u, ·)
+    -- The feed endpoint's streams: every user, and one time in eight an
+    -- anonymous reader, subscribing to the feeds of the pool's proofs.
+    let subs := pool.flatMap fun (_, _, p) => users.flatMap fun u => p.feeds.map (u, ·)
     let (shs, streamGen') := (genStreams hs subs).run streamGen
     streamGen := streamGen'
     subscriptions := subscriptions + (shs.filter fun | .subscribe .. => true | _ => false).length
@@ -1413,7 +1422,8 @@ def main (args : List String) : IO UInt32 := do
         throw <| IO.userError "the fact read mutant family differs from Replicator.readFacts"
       if let .results _ := resp then factServed := factServed + 1
     factCount := factCount + factReads.length
-    let fv := factViolations {} k r factReads bound
+    let record := servedBy k r factReads bound
+    let fv := factViolations {} k r factReads bound record
     unless fv.isEmpty do
       real := real + 1
       if first.isNone then first := some s!"{fv}: fact reads on {g.length} facts"
@@ -1426,7 +1436,7 @@ def main (args : List String) : IO UInt32 := do
         real := real + 1
         if first.isNone then first := some s!"{lv}: fact reads on {g.length} facts"
     factCaught := (factCaught.zip factMutants).map fun ((n, by_), (_, mu)) =>
-      let v := factViolations mu k r factReads bound
+      let v := factViolations mu k r factReads bound record
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
     -- `admits_local`, on every history: its policy loads.
     let stores := localStores k r.store rs bound

@@ -101,7 +101,7 @@ def Cached.read (P : Policy) (c : Cached) (u : Option User) (key : FactId) (p : 
   else if !P.matches p then (c, .forbidden)
   else
     let (c, a) := c.admits P u key p
-    (c, if !a then .refused u
+    (c, if !a then .refused u (P.matchesNamed p)
       else match c.replicator.objects.lookup key with
         | none => .notUploaded
         | some o => .ok o)

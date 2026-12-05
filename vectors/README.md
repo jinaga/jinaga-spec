@@ -603,15 +603,24 @@ with no token. A write with no token is refused 401 (RW-1). A read with no
 token is an anonymous reader: only a rule with no user query (`"user": null`)
 admits it, and it is decided as any read is (400 for a proof that is not
 bound, then the rules). A read the rules refuse is answered 403 to a user and
-401 to an anonymous reader, on the content read, `/read` and the feed endpoint
-alike: the request is refused for want of a token, as GraphQL over HTTP
-answers a request with no credentials. A refusal that reads no store and no
-reader, of the request's shape, is 403 to every reader, since no token would
-lift it: a content proof no rule's share specification matches
-(`anonymous-no-rule-matches`), a fact read with no feeds, with a feed no rule
-has, or whose projection `projectsOutputs` refuses
-(`anonymous-projects-a-given`), and a feed no rule has
-(`anonymous-feed-no-rule-has`). A proof that is not bound is 400 first, to
+401 to an anonymous reader on `/read` and the feed endpoint: the request is
+refused for want of a token, as GraphQL over HTTP answers a request with no
+credentials. On the content read an anonymous reader the rules refuse is 401
+only when a token could help, that is when some rule with a user query
+matches the proof (`Policy.matchesNamed`); otherwise it is 403, since
+`admits_token_useless` shows no user would be admitted either
+(`anonymous-public-rule-not-returned`). On `/read` and the feed endpoint no
+such test is needed: a read reaches the rules only past the shape check, and
+a rule with no user query that has the feed admits an anonymous reader as
+readily as a user (`Rule.names_none`), so an anonymous 401 there already
+implies a covering rule with a user query. A refusal that reads no store and
+no reader, of the request's shape, is 403 to every reader, since no token
+would lift it: a content proof no rule's share specification matches
+(`anonymous-no-rule-matches`); a fact read with no feeds, with a feed no
+rule has (`Policy.shares`, `comments-beside-a-shared-feed`), or whose
+projection `projectsOutputs` refuses (`anonymous-projects-a-given`); and a
+feed no rule has (`anonymous-feed-no-rule-has`). A proof that is not bound
+is 400 first, to
 every reader (`anonymous-unbound-proof`). **Every 401 carries
 `"wwwAuthenticate": "Bearer"`**, the `WWW-Authenticate: Bearer` challenge a
 conforming server sends with it; a runner compares the field with the rest of

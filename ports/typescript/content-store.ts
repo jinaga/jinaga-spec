@@ -533,6 +533,11 @@ export class ContentStore {
         return this.policy.rules.some(r => contentMatches(r, proof).length > 0);
     }
 
+    /** Some rule with a user query matches the proof (`Policy.matchesNamed`): whether a token could help. Reads no store. */
+    matchesNamed(proof: Proof): boolean {
+        return this.policy.rules.some(r => r.user !== null && contentMatches(r, proof).length > 0);
+    }
+
     /** Some rule returns `key` to the user through the bound proof (`Policy.admits`): what `read` asks. */
     protected admits(user: Reader, key: FactId, proof: Proof): boolean {
         return this.policy.rules.some(r => this.returns(r, user, key, proof));
@@ -563,7 +568,8 @@ export class ContentStore {
         if (!this.matches(proof)) return respond("forbidden");
         // Checked before the object is looked up, so the answer to a reader the
         // rules do not admit does not depend on what is stored (RR-5).
-        if (!this.admits(user, key, proof)) return refused(user);
+        // 401 only where a token could help: some rule with a user query matches (`admits_token_useless`).
+        if (!this.admits(user, key, proof)) return this.matchesNamed(proof) ? refused(user) : respond("forbidden");
         const bytes = this.objects.get(key);
         return bytes === undefined ? respond("not_uploaded") : respond("ok", bytes);
     }
