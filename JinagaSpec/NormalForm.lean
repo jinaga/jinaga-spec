@@ -243,33 +243,10 @@ def Specification.Reorders (s t : Specification) : Prop :=
 
 /-! ## Labels and renaming -/
 
-mutual
-  /-- Every label the matches declare or name, at every depth. -/
-  def labelsInMatches : List Match → List Name
-    | [] => []
-    | .mk u cs :: ms => u.name :: labelsInConditions cs ++ labelsInMatches ms
-
-  def labelsInConditions : List Condition → List Name
-    | [] => []
-    | .path pc :: cs => pc.labelRight :: labelsInConditions cs
-    | .existential _ ms :: cs => labelsInMatches ms ++ labelsInConditions cs
-end
-
-mutual
-  def labelsInProjection : Projection → List Name
-    | .fact l => [l]
-    | .composite cs => labelsInComponents cs
-
-  def labelsInComponents : List Component → List Name
-    | [] => []
-    | .fact _ l :: cs | .field _ l _ :: cs | .hash _ l :: cs => l :: labelsInComponents cs
-    | .specification _ ms p :: cs => labelsInMatches ms ++ labelsInProjection p ++ labelsInComponents cs
-end
-
 /-- Every label the specification's matches and projection declare or name,
 at every depth, its child specifications' included; not its givens. -/
 def Specification.labelsIn (s : Specification) : List Name :=
-  labelsInMatches s.matchList ++ labelsInProjection s.projection
+  declaredInMatches s.matchList ++ usedInMatches s.matchList ++ s.projection.allLabels
 
 mutual
   /-- Each label `x` the matches declare or name, at every depth, named `f x`. -/

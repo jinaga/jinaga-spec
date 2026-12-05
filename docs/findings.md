@@ -3260,7 +3260,7 @@ canonical naming), "number the unknowns in the sorted order" (a numbering
 that depends on the names), and "take the first unknown whose number gives
 the least key, not each" (no branching on ties, the unsound pruning: it
 treats unknowns whose partial keys are equal as alike). Seed 1: caught on
-288, 86 and 1 of 289 rules, the last only by `tiedUnknowns`.
+288, 88 and 1 of 289 rules, the last only by `tiedUnknowns`.
 
 **Randomized checks.** `check-content` writes every rule of each history's
 policy again, its unknowns renamed one to one and then in another order at

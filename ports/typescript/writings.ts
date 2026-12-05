@@ -171,13 +171,16 @@ const normalizeProjection = (p: Projection): Projection =>
 const sorted = (s: Specification): Specification =>
     ({ ...s, matches: sortMatches(normalizeEach(s.matches)), projection: normalizeProjection(s.projection) });
 
-/** Every label the matches declare or name, at every depth (`labelsInMatches`). */
-const labelsInMatches = (ms: Match[]): string[] => ms.flatMap(m => [m.unknown.name, ...labelsInConditions(m.conditions)]);
-const labelsInConditions = (cs: Condition[]): string[] =>
-    cs.flatMap(c => c.type === "path" ? [c.labelRight] : labelsInMatches(c.matches));
-const labelsInProjection = (p: Projection): string[] => p.type !== "composite" ? [p.label] :
+/** Every unknown the matches declare, at any depth (`declaredInMatches`). */
+const declaredInMatches = (ms: Match[]): string[] =>
+    ms.flatMap(m => [m.unknown.name, ...m.conditions.flatMap(c => c.type === "path" ? [] : declaredInMatches(c.matches))]);
+/** The labels the conditions name on their right-hand side, at any depth (`usedInMatches`). */
+const usedInMatches = (ms: Match[]): string[] =>
+    ms.flatMap(m => m.conditions.flatMap(c => c.type === "path" ? [c.labelRight] : usedInMatches(c.matches)));
+/** Every label a projection names, child specifications' included (`Projection.allLabels`). */
+const allLabels = (p: Projection): string[] => p.type !== "composite" ? [p.label] :
     p.components.flatMap(c => c.type !== "specification" ? [c.label] :
-        [...labelsInMatches(c.matches), ...labelsInProjection(c.projection)]);
+        [...declaredInMatches(c.matches), ...usedInMatches(c.matches), ...allLabels(c.projection)]);
 
 /** Each label `x` of the matches named `f(x)`, at every depth (`relabelMatches`). */
 const relabelMatches = (f: (x: string) => string, ms: Match[]): Match[] =>
@@ -199,7 +202,7 @@ const unknownPrefix = (given: Label[]): string => {
 
 /** The labels of the specification that are not givens, once each (`Specification.unknowns`). */
 const unknowns = (s: Specification): string[] =>
-    [...new Set([...labelsInMatches(s.matches), ...labelsInProjection(s.projection)]
+    [...new Set([...declaredInMatches(s.matches), ...usedInMatches(s.matches), ...allLabels(s.projection)]
         .filter(x => !s.given.some(g => g.label.name === x)))];
 
 /**

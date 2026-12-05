@@ -301,90 +301,115 @@ theorem specKey_inj {s t : Specification} (h : specKey s = specKey t) : s = t :=
 /-! ## Labels under renaming and reordering -/
 
 mutual
-  theorem labelsInMatches_relabel (f : Name → Name) :
-      ∀ ms, labelsInMatches (relabelMatches f ms) = (labelsInMatches ms).map f
-    | [] => by simp [relabelMatches, labelsInMatches]
-    | .mk u cs :: ms => by
-      simp only [relabelMatches, labelsInMatches, labelsInConditions_relabel f cs, labelsInMatches_relabel f ms,
+  theorem declaredInMatches_relabel (f : Name → Name) :
+      ∀ ms, declaredInMatches (relabelMatches f ms) = (declaredInMatches ms).map f
+    | [] => by simp [relabelMatches, declaredInMatches]
+    | .mk _ cs :: ms => by
+      simp only [relabelMatches, declaredInMatches, declaredInConditions_relabel f cs, declaredInMatches_relabel f ms,
         List.map_cons, List.map_append]
 
-  theorem labelsInConditions_relabel (f : Name → Name) :
-      ∀ cs, labelsInConditions (relabelConditions f cs) = (labelsInConditions cs).map f
-    | [] => by simp [relabelConditions, labelsInConditions]
-    | .path _ :: cs => by simp only [relabelConditions, labelsInConditions, labelsInConditions_relabel f cs, List.map_cons]
+  theorem declaredInConditions_relabel (f : Name → Name) :
+      ∀ cs, declaredInConditions (relabelConditions f cs) = (declaredInConditions cs).map f
+    | [] => by simp [relabelConditions, declaredInConditions]
+    | .path _ :: cs => by
+      simp only [relabelConditions, declaredInConditions, declaredInCondition, declaredInConditions_relabel f cs,
+        List.nil_append]
     | .existential _ ms :: cs => by
-      simp only [relabelConditions, labelsInConditions, labelsInMatches_relabel f ms, labelsInConditions_relabel f cs,
-        List.map_append]
+      simp only [relabelConditions, declaredInConditions, declaredInCondition, declaredInMatches_relabel f ms,
+        declaredInConditions_relabel f cs, List.map_append]
 end
 
 mutual
-  theorem labelsInProjection_relabel (f : Name → Name) :
-      ∀ p, labelsInProjection (relabelProjection f p) = (labelsInProjection p).map f
-    | .fact _ => by simp [relabelProjection, labelsInProjection]
-    | .composite cs => by simp only [relabelProjection, labelsInProjection, labelsInComponents_relabel f cs]
+  theorem usedInMatches_relabel (f : Name → Name) :
+      ∀ ms, usedInMatches (relabelMatches f ms) = (usedInMatches ms).map f
+    | [] => by simp [relabelMatches, usedInMatches]
+    | .mk _ cs :: ms => by
+      simp only [relabelMatches, usedInMatches, usedInConditions_relabel f cs, usedInMatches_relabel f ms,
+        List.map_append]
 
-  theorem labelsInComponents_relabel (f : Name → Name) :
-      ∀ cs, labelsInComponents (relabelComponents f cs) = (labelsInComponents cs).map f
-    | [] => by simp [relabelComponents, labelsInComponents]
+  theorem usedInConditions_relabel (f : Name → Name) :
+      ∀ cs, usedInConditions (relabelConditions f cs) = (usedInConditions cs).map f
+    | [] => by simp [relabelConditions, usedInConditions]
+    | .path _ :: cs => by
+      simp only [relabelConditions, usedInConditions, usedInCondition, usedInConditions_relabel f cs,
+        List.map_cons, List.singleton_append]
+    | .existential _ ms :: cs => by
+      simp only [relabelConditions, usedInConditions, usedInCondition, usedInMatches_relabel f ms,
+        usedInConditions_relabel f cs, List.map_append]
+end
+
+mutual
+  theorem allLabels_relabel (f : Name → Name) : ∀ p, (relabelProjection f p).allLabels = p.allLabels.map f
+    | .fact _ => rfl
+    | .composite cs => by simp only [relabelProjection, Projection.allLabels, allLabelsList_relabel f cs]
+
+  theorem allLabelsList_relabel (f : Name → Name) :
+      ∀ cs, Component.allLabelsList (relabelComponents f cs) = (Component.allLabelsList cs).map f
+    | [] => by simp [relabelComponents, Component.allLabelsList]
     | .fact .. :: cs | .field .. :: cs | .hash .. :: cs => by
-      simp only [relabelComponents, labelsInComponents, labelsInComponents_relabel f cs, List.map_cons]
+      simp only [relabelComponents, Component.allLabelsList, Component.allLabels, allLabelsList_relabel f cs,
+        List.map_cons, List.singleton_append]
     | .specification _ ms p :: cs => by
-      simp only [relabelComponents, labelsInComponents, labelsInMatches_relabel f ms, labelsInProjection_relabel f p,
-        labelsInComponents_relabel f cs, List.map_append]
+      simp only [relabelComponents, Component.allLabelsList, Component.allLabels, declaredInMatches_relabel f ms,
+        usedInMatches_relabel f ms, allLabels_relabel f p, allLabelsList_relabel f cs, List.map_append]
 end
 
 theorem Specification.labelsIn_relabel (f : Name → Name) (s : Specification) :
     (s.relabel f).labelsIn = s.labelsIn.map f := by
-  simp only [Specification.labelsIn, Specification.relabel, labelsInMatches_relabel, labelsInProjection_relabel,
-    List.map_append]
+  simp only [Specification.labelsIn, Specification.relabel, declaredInMatches_relabel, usedInMatches_relabel,
+    allLabels_relabel, List.map_append]
 
 mutual
   /-- Renaming twice is renaming once, by the composite on the labels there are. -/
   theorem relabelMatches_relabel {f g h : Name → Name} :
-      ∀ ms, (∀ x ∈ labelsInMatches ms, g (f x) = h x) → relabelMatches g (relabelMatches f ms) = relabelMatches h ms
+      ∀ ms, (∀ x ∈ declaredInMatches ms ++ usedInMatches ms, g (f x) = h x) →
+        relabelMatches g (relabelMatches f ms) = relabelMatches h ms
     | [], _ => by simp [relabelMatches]
     | .mk u cs :: ms, hx => by
-      simp only [labelsInMatches, List.mem_cons, List.mem_append] at hx
-      simp only [relabelMatches, hx u.name (.inl (.inl rfl)),
-        relabelConditions_relabel cs fun x h => hx x (.inl (.inr h)),
-        relabelMatches_relabel ms fun x h => hx x (.inr h)]
+      simp only [declaredInMatches, usedInMatches, List.mem_append, List.mem_cons] at hx
+      simp only [relabelMatches, hx u.name (by simp),
+        relabelConditions_relabel cs fun x h => hx x (by rcases List.mem_append.1 h with h | h <;> simp [h]),
+        relabelMatches_relabel ms fun x h => hx x (by rcases List.mem_append.1 h with h | h <;> simp [h])]
 
   theorem relabelConditions_relabel {f g h : Name → Name} :
-      ∀ cs, (∀ x ∈ labelsInConditions cs, g (f x) = h x) →
+      ∀ cs, (∀ x ∈ declaredInConditions cs ++ usedInConditions cs, g (f x) = h x) →
         relabelConditions g (relabelConditions f cs) = relabelConditions h cs
     | [], _ => by simp [relabelConditions]
     | .path pc :: cs, hx => by
-      simp only [labelsInConditions, List.mem_cons] at hx
-      simp only [relabelConditions, hx pc.labelRight (.inl rfl), relabelConditions_relabel cs fun x h => hx x (.inr h)]
+      simp only [declaredInConditions, usedInConditions, declaredInCondition, usedInCondition, List.mem_append,
+        List.mem_cons] at hx
+      simp only [relabelConditions, hx pc.labelRight (by simp),
+        relabelConditions_relabel cs fun x h => hx x (by rcases List.mem_append.1 h with h | h <;> simp [h])]
     | .existential _ ms :: cs, hx => by
-      simp only [labelsInConditions, List.mem_append] at hx
-      simp only [relabelConditions, relabelMatches_relabel ms fun x h => hx x (.inl h),
-        relabelConditions_relabel cs fun x h => hx x (.inr h)]
+      simp only [declaredInConditions, usedInConditions, declaredInCondition, usedInCondition, List.mem_append] at hx
+      simp only [relabelConditions,
+        relabelMatches_relabel ms fun x h => hx x (by rcases List.mem_append.1 h with h | h <;> simp [h]),
+        relabelConditions_relabel cs fun x h => hx x (by rcases List.mem_append.1 h with h | h <;> simp [h])]
 end
 
 mutual
   theorem relabelProjection_relabel {f g h : Name → Name} :
-      ∀ p, (∀ x ∈ labelsInProjection p, g (f x) = h x) → relabelProjection g (relabelProjection f p) = relabelProjection h p
+      ∀ p, (∀ x ∈ p.allLabels, g (f x) = h x) → relabelProjection g (relabelProjection f p) = relabelProjection h p
     | .fact l, hx => by simp only [relabelProjection, hx l (.head _)]
     | .composite cs, hx => by simp only [relabelProjection, relabelComponents_relabel cs hx]
 
   theorem relabelComponents_relabel {f g h : Name → Name} :
-      ∀ cs, (∀ x ∈ labelsInComponents cs, g (f x) = h x) →
+      ∀ cs, (∀ x ∈ Component.allLabelsList cs, g (f x) = h x) →
         relabelComponents g (relabelComponents f cs) = relabelComponents h cs
     | [], _ => by simp [relabelComponents]
     | .fact _ l :: cs, hx | .field _ l _ :: cs, hx | .hash _ l :: cs, hx => by
-      simp only [labelsInComponents, List.mem_cons] at hx
+      simp only [Component.allLabelsList, Component.allLabels, List.singleton_append, List.mem_cons] at hx
       simp only [relabelComponents, hx l (.inl rfl), relabelComponents_relabel cs fun x h => hx x (.inr h)]
     | .specification _ ms p :: cs, hx => by
-      simp only [labelsInComponents, List.mem_append] at hx
-      simp only [relabelComponents, relabelMatches_relabel ms fun x h => hx x (.inl (.inl h)),
+      simp only [Component.allLabelsList, Component.allLabels, List.mem_append] at hx
+      simp only [relabelComponents, relabelMatches_relabel ms fun x h => hx x (.inl (.inl (List.mem_append.1 h))),
         relabelProjection_relabel p fun x h => hx x (.inl (.inr h)), relabelComponents_relabel cs fun x h => hx x (.inr h)]
 end
 
 theorem Specification.relabel_relabel {f g h : Name → Name} {s : Specification}
     (hx : ∀ x ∈ s.labelsIn, g (f x) = h x) : (s.relabel f).relabel g = s.relabel h := by
   simp only [Specification.labelsIn, List.mem_append] at hx
-  simp only [Specification.relabel, relabelMatches_relabel _ fun x h => hx x (.inl h),
+  simp only [Specification.relabel, relabelMatches_relabel _ fun x h => hx x (.inl (List.mem_append.1 h)),
     relabelProjection_relabel _ fun x h => hx x (.inr h)]
 
 theorem relabelMatches_perm (f : Name → Name) {l l' : List Match} (h : l.Perm l') :
@@ -462,72 +487,93 @@ theorem Specification.relabel_reorders (f : Name → Name) {s t : Specification}
   exact ⟨hg, ⟨_, relabelMatches_reorders f _ l hl, relabelMatches_perm f hp⟩,
     relabelProjection_reorders f _ _ hproj⟩
 
-theorem mem_labelsInMatches {x : Name} : ∀ {ms : List Match}, x ∈ labelsInMatches ms ↔ ∃ m ∈ ms, x ∈ labelsInMatches [m]
-  | [] => by simp [labelsInMatches]
-  | .mk _ _ :: ms => by simp [labelsInMatches, mem_labelsInMatches (ms := ms), or_assoc]
+theorem mem_labels_cons_match {x : Name} {u : Label} {cs : List Condition} {ms : List Match} :
+    x ∈ declaredInMatches (.mk u cs :: ms) ++ usedInMatches (.mk u cs :: ms) ↔
+      x = u.name ∨ x ∈ declaredInConditions cs ++ usedInConditions cs ∨ x ∈ declaredInMatches ms ++ usedInMatches ms := by
+  simp only [declaredInMatches, usedInMatches, List.mem_append, List.mem_cons]
+  constructor
+  · rintro (((h | h) | h) | h | h) <;> simp [h]
+  · rintro (h | (h | h) | h | h) <;> simp [h]
 
-theorem mem_labelsInConditions {x : Name} :
-    ∀ {cs : List Condition}, x ∈ labelsInConditions cs ↔ ∃ c ∈ cs, x ∈ labelsInConditions [c]
-  | [] => by simp [labelsInConditions]
-  | .path _ :: cs | .existential .. :: cs => by simp [labelsInConditions, mem_labelsInConditions (cs := cs)]
+theorem mem_labels_cons_condition {x : Name} {c : Condition} {cs : List Condition} :
+    x ∈ declaredInConditions (c :: cs) ++ usedInConditions (c :: cs) ↔
+      x ∈ declaredInCondition c ++ usedInCondition c ∨ x ∈ declaredInConditions cs ++ usedInConditions cs := by
+  simp only [declaredInConditions, usedInConditions, List.mem_append]
+  constructor
+  · rintro ((h | h) | h | h) <;> simp [h]
+  · rintro ((h | h) | h | h) <;> simp [h]
+
+theorem mem_labelsMatches {x : Name} : ∀ {ms : List Match},
+    x ∈ declaredInMatches ms ++ usedInMatches ms ↔ ∃ m ∈ ms, x ∈ declaredInMatches [m] ++ usedInMatches [m]
+  | [] => by simp [declaredInMatches, usedInMatches]
+  | .mk _ _ :: ms => by
+    simp only [mem_labels_cons_match, mem_labelsMatches (ms := ms), List.mem_cons, exists_eq_or_imp]
+    simp [declaredInMatches, usedInMatches, or_assoc]
+
+theorem mem_labelsConditions {x : Name} : ∀ {cs : List Condition},
+    x ∈ declaredInConditions cs ++ usedInConditions cs ↔ ∃ c ∈ cs, x ∈ declaredInCondition c ++ usedInCondition c
+  | [] => by simp [declaredInConditions, usedInConditions]
+  | _ :: cs => by simp only [mem_labels_cons_condition, mem_labelsConditions (cs := cs), List.mem_cons, exists_eq_or_imp]
+
+theorem labelsMatches_perm {l l' : List Match} (hp : l.Perm l') (x : Name) :
+    x ∈ declaredInMatches l ++ usedInMatches l ↔ x ∈ declaredInMatches l' ++ usedInMatches l' := by
+  simp only [mem_labelsMatches (ms := l), mem_labelsMatches (ms := l'), hp.mem_iff]
 
 mutual
-  theorem labelsInMatches_reorders :
-      ∀ ms l, ReordersMatches ms l → ∀ x, x ∈ labelsInMatches ms ↔ x ∈ labelsInMatches l
+  theorem labelsMatches_reorders : ∀ ms l, ReordersMatches ms l → ∀ x,
+      x ∈ declaredInMatches ms ++ usedInMatches ms ↔ x ∈ declaredInMatches l ++ usedInMatches l
     | [], [], _, _ => .rfl
     | .mk u cs :: ms, .mk _ cs' :: ms', h, x => by
       rw [ReordersMatches] at h
       obtain ⟨rfl, ⟨l, hl, hp⟩, h'⟩ := h
-      simp only [labelsInMatches, List.mem_cons, List.mem_append, labelsInConditions_reorders cs l hl x,
-        labelsInMatches_reorders ms ms' h' x, mem_labelsInConditions (cs := l), mem_labelsInConditions (cs := cs'),
-        hp.mem_iff]
+      simp only [mem_labels_cons_match, labelsConditions_reorders cs l hl x, labelsMatches_reorders ms ms' h' x,
+        mem_labelsConditions (cs := l), mem_labelsConditions (cs := cs'), hp.mem_iff]
     | [], _ :: _, h, _ | _ :: _, [], h, _ => by simp [ReordersMatches] at h
 
-  theorem labelsInConditions_reorders :
-      ∀ cs l, ReordersConditions cs l → ∀ x, x ∈ labelsInConditions cs ↔ x ∈ labelsInConditions l
+  theorem labelsConditions_reorders : ∀ cs l, ReordersConditions cs l → ∀ x,
+      x ∈ declaredInConditions cs ++ usedInConditions cs ↔ x ∈ declaredInConditions l ++ usedInConditions l
     | [], [], _, _ => .rfl
     | .path _ :: cs, .path _ :: cs', h, x => by
       rw [ReordersConditions] at h
       obtain ⟨rfl, h'⟩ := h
-      simp only [labelsInConditions, List.mem_cons, labelsInConditions_reorders cs cs' h' x]
+      simp only [mem_labels_cons_condition, labelsConditions_reorders cs cs' h' x]
     | .existential _ ms :: cs, .existential _ ms' :: cs', h, x => by
       rw [ReordersConditions] at h
       obtain ⟨rfl, ⟨l, hl, hp⟩, h'⟩ := h
-      simp only [labelsInConditions, List.mem_append, labelsInMatches_reorders ms l hl x,
-        labelsInConditions_reorders cs cs' h' x, mem_labelsInMatches (ms := l), mem_labelsInMatches (ms := ms'),
-        hp.mem_iff]
+      simp only [mem_labels_cons_condition, declaredInCondition, usedInCondition,
+        (labelsMatches_reorders ms l hl x).trans (labelsMatches_perm hp x), labelsConditions_reorders cs cs' h' x]
     | [], _ :: _, h, _ | _ :: _, [], h, _ | .path _ :: _, .existential .. :: _, h, _
     | .existential .. :: _, .path _ :: _, h, _ => by simp [ReordersConditions] at h
 end
 
 mutual
-  theorem labelsInProjection_reorders :
-      ∀ p p', ReordersProjection p p' → ∀ x, x ∈ labelsInProjection p ↔ x ∈ labelsInProjection p'
+  theorem allLabels_reorders : ∀ p p', ReordersProjection p p' → ∀ x, x ∈ p.allLabels ↔ x ∈ p'.allLabels
     | .fact _, .fact _, rfl, _ => .rfl
-    | .composite cs, .composite cs', h, x => labelsInComponents_reorders cs cs' h x
+    | .composite cs, .composite cs', h, x => allLabelsList_reorders cs cs' h x
     | .fact _, .composite _, h, _ | .composite _, .fact _, h, _ => by simp [ReordersProjection] at h
 
-  theorem labelsInComponents_reorders :
-      ∀ cs cs', ReordersComponents cs cs' → ∀ x, x ∈ labelsInComponents cs ↔ x ∈ labelsInComponents cs'
+  theorem allLabelsList_reorders : ∀ cs cs', ReordersComponents cs cs' → ∀ x,
+      x ∈ Component.allLabelsList cs ↔ x ∈ Component.allLabelsList cs'
     | [], [], _, _ => .rfl
     | .specification _ ms p :: cs, .specification _ ms' p' :: cs', ⟨_, ⟨l, hl, hp⟩, hpp, h⟩, x => by
-      simp only [labelsInComponents, List.mem_append, labelsInMatches_reorders ms l hl x,
-        labelsInProjection_reorders p p' hpp x, labelsInComponents_reorders cs cs' h x,
-        mem_labelsInMatches (ms := l), mem_labelsInMatches (ms := ms'), hp.mem_iff]
+      have := (labelsMatches_reorders ms l hl x).trans (labelsMatches_perm hp x)
+      simp only [Component.allLabelsList, Component.allLabels, List.mem_append] at this ⊢
+      rw [this, allLabels_reorders p p' hpp x, allLabelsList_reorders cs cs' h x]
     | [], _ :: _, h, _ | _ :: _, [], h, _ => by simp [ReordersComponents] at h
     | .specification .. :: _, .fact .. :: _, h, _ | .specification .. :: _, .field .. :: _, h, _
     | .specification .. :: _, .hash .. :: _, h, _ => by simp [ReordersComponents] at h
     | .fact .. :: cs, c' :: cs', h, x | .field .. :: cs, c' :: cs', h, x | .hash .. :: cs, c' :: cs', h, x => by
       cases c' <;> simp only [ReordersComponents, reduceCtorEq, false_and] at h <;>
-        obtain ⟨he, h⟩ := h <;> cases he <;> simp only [labelsInComponents, List.mem_cons, labelsInComponents_reorders cs cs' h x]
+        obtain ⟨he, h⟩ := h <;> cases he <;>
+        simp only [Component.allLabelsList, Component.allLabels, List.mem_append, allLabelsList_reorders cs cs' h x]
 end
 
 theorem Specification.labelsIn_reorders {s t : Specification} (h : s.Reorders t) (x : Name) :
     x ∈ s.labelsIn ↔ x ∈ t.labelsIn := by
   obtain ⟨-, ⟨l, hl, hp⟩, hproj⟩ := h
-  simp only [Specification.labelsIn, List.mem_append, labelsInMatches_reorders _ l hl x,
-    labelsInProjection_reorders _ _ hproj x, mem_labelsInMatches (ms := l), mem_labelsInMatches (ms := t.matchList),
-    hp.mem_iff]
+  have := (labelsMatches_reorders _ l hl x).trans (labelsMatches_perm hp x)
+  simp only [Specification.labelsIn, List.mem_append] at this ⊢
+  rw [this, allLabels_reorders _ _ hproj x]
 
 /-! ## Dropping the projections -/
 
@@ -568,18 +614,19 @@ mutual
 end
 
 mutual
-  theorem labelsInProjection_erase : ∀ p : Projection, ∀ x ∈ labelsInProjection p.erase, x ∈ labelsInProjection p
-    | .fact _, _, h => by simp [Projection.erase, labelsInProjection, labelsInComponents] at h
-    | .composite cs, x, h => labelsInComponents_erase cs x h
+  theorem allLabels_erase : ∀ p : Projection, ∀ x ∈ p.erase.allLabels, x ∈ p.allLabels
+    | .fact _, _, h => by simp [Projection.erase, Projection.allLabels, Component.allLabelsList] at h
+    | .composite cs, x, h => allLabelsList_erase cs x h
 
-  theorem labelsInComponents_erase :
-      ∀ cs : List Component, ∀ x ∈ labelsInComponents (Component.eraseList cs), x ∈ labelsInComponents cs
+  theorem allLabelsList_erase :
+      ∀ cs : List Component, ∀ x ∈ Component.allLabelsList (Component.eraseList cs), x ∈ Component.allLabelsList cs
     | [], _, h => h
     | .specification _ ms p :: cs, x, h => by
-      simp only [Component.eraseList, labelsInComponents, List.mem_append] at h ⊢
-      exact h.imp (Or.imp_right (labelsInProjection_erase p x)) (labelsInComponents_erase cs x)
-    | .fact .. :: cs, x, h | .field .. :: cs, x, h | .hash .. :: cs, x, h =>
-      .tail _ (labelsInComponents_erase cs x h)
+      simp only [Component.eraseList, Component.allLabelsList, Component.allLabels, List.mem_append] at h ⊢
+      exact h.imp (Or.imp_right (allLabels_erase p x)) (allLabelsList_erase cs x)
+    | .fact .. :: cs, x, h | .field .. :: cs, x, h | .hash .. :: cs, x, h => by
+      simp only [Component.allLabelsList, Component.allLabels, List.mem_append] at h ⊢
+      exact .inr (allLabelsList_erase cs x h)
 end
 
 /-! ## The search -/
@@ -1029,7 +1076,7 @@ theorem Specification.normalize_relabel {s : Specification} {ρ : Name → Name}
     simp only [Specification.erase, Specification.relabel, relabelProjection_erase]
   have hsub : ∀ x ∈ s.erase.labelsIn, x ∈ s.labelsIn := fun x hx => by
     simp only [Specification.labelsIn, Specification.erase, List.mem_append] at hx ⊢
-    exact hx.imp_right (labelsInProjection_erase _ x)
+    exact hx.imp_right (allLabels_erase _ x)
   have hD : ∀ x ∈ s.erase.labelsIn ++ s.given.map (·.name), x ∈ s.labelsIn ++ s.given.map (·.name) := fun x hx =>
     (List.mem_append.1 hx).elim (fun h => List.mem_append_left _ (hsub x h)) (List.mem_append_right _)
   simp only [Specification.normalize, he]
