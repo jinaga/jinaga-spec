@@ -26,14 +26,14 @@
    [{"text":
      "(g: Group) {\n    d: Document [\n    ]\n    c: Comment [\n        c->document: Document = d\n        c->document: Document->group: Group = g\n    ]\n}\n",
      "givens": [1],
-     "expected": {"status": 403, "code": "forbidden"}}],
+     "expected": {"status": 400, "code": "bad_request"}}],
    "expected": {"status": 400, "code": "bad_request"}},
   {"read": {"user": 102, "givens": [1]},
    "feeds":
    [{"text":
      "(g: Group) {\n    d: Document [\n    ]\n    c: Comment [\n        c->document: Document = d\n        c->document: Document->group: Group = g\n    ]\n}\n",
      "givens": [1],
-     "expected": {"status": 403, "code": "forbidden"}}],
+     "expected": {"status": 400, "code": "bad_request"}}],
    "expected": {"status": 400, "code": "bad_request"}}],
  "specification":
  {"projection": {"type": "fact", "label": "d"},
