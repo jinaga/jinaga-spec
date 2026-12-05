@@ -1,5 +1,13 @@
-import JinagaSpec.Proofs.FlatC
+import JinagaSpec.Proofs.SearchWritings
 
+/-!
+# SearchPlans (jinaga-spec#116, S4)
+
+What a plan with a cut writes: the level cut at a match
+(`writeLevel_cut`) and the match cut at a negative condition
+(`writeConditions_cut`). See
+`Proofs/Membership.lean` for the whole proof.
+-/
 namespace JinagaSpec
 
 /-! ## What a plan with a cut writes -/

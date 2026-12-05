@@ -1,5 +1,11 @@
-import JinagaSpec.Proofs.FlatE
+import JinagaSpec.Proofs.SearchEmbed
 
+/-!
+# SearchSound (jinaga-spec#116, S4)
+
+What the search finds, it finds in the definition (`flatSearch_found`). See
+`Proofs/Membership.lean` for the whole proof.
+-/
 namespace JinagaSpec
 
 /-! ## Soundness -/

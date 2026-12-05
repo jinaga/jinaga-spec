@@ -743,6 +743,48 @@ theorem Pointwise.exists_mem {α β : Type} {R : α → β → Prop} {l : List �
     simp only [List.mem_cons, forall_eq_or_imp, exists_eq_or_imp]
     exact ⟨⟨.inl hab, fun a ha => .inr (ih.1 a ha)⟩, .inl hab, fun b hb => .inr (ih.2 b hb)⟩
 
+theorem Pointwise.getElem? {α β : Type} {R : α → β → Prop} :
+    ∀ {as : List α} {bs : List β}, Pointwise R as bs → ∀ i : Nat,
+      (as[i]? = none ∧ bs[i]? = none) ∨ ∃ a b, as[i]? = some a ∧ bs[i]? = some b ∧ R a b
+  | _, _, .nil, _ => .inl ⟨rfl, rfl⟩
+  | _, _, .cons h _, 0 => .inr ⟨_, _, rfl, rfl, h⟩
+  | _, _, .cons _ t, i + 1 => by simpa using t.getElem? i
+
+theorem Pointwise.filterMap_getElem? {α β : Type} {R : α → β → Prop} {as : List α} {bs : List β}
+    (h : Pointwise R as bs) : ∀ o : List Nat, Pointwise R (o.filterMap (as[·]?)) (o.filterMap (bs[·]?))
+  | [] => .nil
+  | i :: o => by
+    rcases h.getElem? i with ⟨ha, hb⟩ | ⟨a, b, ha, hb, hr⟩
+    · simpa [List.filterMap_cons, ha, hb] using h.filterMap_getElem? o
+    · simpa [List.filterMap_cons, ha, hb] using Pointwise.cons hr (h.filterMap_getElem? o)
+
+theorem Pointwise.filter {α β : Type} {R : α → β → Prop} {p : α → Bool} {q : β → Bool}
+    (hpq : ∀ a b, R a b → p a = q b) : ∀ {as bs}, Pointwise R as bs → Pointwise R (as.filter p) (bs.filter q)
+  | _, _, .nil => .nil
+  | _, _, .cons (a := a) (b := b) h t => by
+    simp only [List.filter_cons, hpq a b h]
+    split
+    · exact .cons h (Pointwise.filter hpq t)
+    · exact Pointwise.filter hpq t
+
+theorem Pointwise.map_right {α β γ : Type} {R : α → γ → Prop} {g : β → γ} :
+    ∀ {l : List α} {l' : List β}, Pointwise R l (l'.map g) → Pointwise (fun a b => R a (g b)) l l'
+  | [], [], _ => .nil
+  | _ :: _, [], h => by cases h
+  | [], _ :: _, h => by cases h
+  | _ :: _, _ :: _, .cons h t => .cons h (Pointwise.map_right t)
+
+theorem Pointwise.mono_mem {α β : Type} {R R' : α → β → Prop} :
+    ∀ {l : List α} {l' : List β}, Pointwise R l l' → (∀ a b, b ∈ l' → R a b → R' a b) → Pointwise R' l l'
+  | _, _, .nil, _ => .nil
+  | _, _, .cons h t, f => .cons (f _ _ (List.mem_cons_self ..) h)
+      (t.mono_mem fun a b hb => f a b (List.mem_cons_of_mem _ hb))
+
+theorem Pointwise.flatMap_perm {α β γ : Type} {R : α → β → Prop} {f : α → List γ} {g : β → List γ}
+    (hfg : ∀ a b, R a b → (f a).Perm (g b)) : ∀ {l : List α} {l' : List β}, Pointwise R l l' → (l.flatMap f).Perm (l'.flatMap g)
+  | _, _, .nil => .nil
+  | _, _, .cons h t => by simpa using (hfg _ _ h).append (Pointwise.flatMap_perm hfg t)
+
 /-- Each solution of the one has a solution of the other that binds every
 label in scope as its new name is bound. -/
 def Alike (S : List Name) (ρ : Name → Name) (L L' : List Env) : Prop :=

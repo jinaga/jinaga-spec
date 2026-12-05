@@ -15,7 +15,7 @@
 // 2. Plan a writing (`flatPlan`): cut at the negative condition the embedding
 //    touches, if any, with the touched matches before it and the negative
 //    conditions the feed's filters account for.
-// 3. Check (`flatVerdict`): one of the writing's feeds corresponds to the
+// 3. Check (`flatCheck`): one of the writing's feeds corresponds to the
 //    requested feed; if the writing is one the check does not cover, the
 //    definition decides.
 //
@@ -229,7 +229,7 @@ export const isSearchFragment = (n: Specification): boolean => {
 };
 
 /** Every match of the fragment, with the owner of the negative condition it is in, if any (`flatSites`). */
-const flatSites = (ms: Match[]): [Match, string | undefined][] =>
+const flatSites = (ms: Match[]): Site[] =>
     ms.flatMap(m => [[m, undefined] as [Match, string | undefined],
         ...negatives(m).flat().map(x => [x, m.unknown.name] as [Match, string | undefined])]);
 
@@ -263,29 +263,46 @@ function embedNodes<A>(sites: Match[], ruleEdges: Edge[], feedEdges: Edge[], k: 
 type Verdict = "found" | "unknown";
 
 /** The plan an embedding gives in the fragment (`flatPlan`). */
-const flatPlan = (rootKey: string | undefined, touched: string[], c: [string, string] | undefined, keep: string[]): Plan =>
-    c === undefined ? emptyPlan :
+const flatPlan = (rootKey: string | undefined, touched: string[], c: [string, string] | null, keep: string[]): Plan =>
+    c === null ? emptyPlan :
     { levelCuts: rootKey === undefined ? [] : [[rootKey, c[0]]], matchesBefore: touched, condCuts: [c], condsBefore: keep };
 
-/** The verdict of the embedding `phi` of the feed's form into the fragment `n` (`flatVerdict`). */
-function flatVerdict(n: Specification, f: Specification, gamma: Pairs, phi: Pairs): Verdict | undefined {
-    const F = form(f);
-    const sites = flatSites(n.matches);
-    const lam: Pairs = F.nodes.map(x => [x.name, lookup(phi, x.name) ?? x.name]);
-    const touched = lam.map(p => p[1]);
+type Site = [Match, string | undefined];
+
+/** Where the feed the embedding maps to stops (`flatCut`): `null` for nowhere, a cut, or `undefined` for none the search covers. */
+function flatCut(sites: Site[], touched: string[]): [string, string] | null | undefined {
     const stops = sites.filter(([m, o]) => o !== undefined && touched.includes(m.unknown.name));
-    if (stops.length > 1) return undefined;
-    const c: [string, string] | undefined = stops.length === 0 ? undefined : [stops[0][1]!, stops[0][0].unknown.name];
-    const keep = c === undefined ? [] : sites.filter(([t, o]) => o === c[0] && t.unknown.name !== c[1] &&
+    if (stops.length === 0) return null;
+    if (stops.length === 1) return [stops[0][1]!, stops[0][0].unknown.name];
+    return undefined;
+}
+
+/** The negative conditions of `o` other than the cut `x` to write before it (`flatKeep`). */
+const flatKeep = (sites: Site[], F: ReturnType<typeof form>, pi: Pairs, c: [string, string] | null): string[] =>
+    c === null ? [] : sites.filter(([t, o]) => o === c[0] && t.unknown.name !== c[1] &&
         F.conds.some(d => {
             const tf = levelForm(false, z => z, [], [t]);
-            return bijections(d.nodes, tf.nodes).some(lam2 => fresh(lam2, [...lam, ...gamma]) && equiv([...lam2, ...lam, ...gamma], d, tf));
+            return bijections(d.nodes, tf.nodes).some(lam2 => fresh(lam2, pi) && equiv([...lam2, ...pi], d, tf));
         })).map(([t]) => t.unknown.name);
-    const W = writeSpec(flatPlan(levelKey(n.matches), touched, c, keep), n);
+
+/** The verdict on the writing of `n` the plan `p` gives (`flatCheck`). */
+function flatCheck(n: Specification, f: Specification, gamma: Pairs, lam: Pairs, p: Plan): Verdict | undefined {
+    const W = writeSpec(p, n);
     if (W === undefined) return "unknown";
     const feeds = isWellFormedDeep(W) && isFeedable(W) ? specificationFeeds(W) : undefined;
     if (feeds === undefined || !feeds.every(canonical)) return "unknown";
     return feeds.some(f2 => correspondsUnder(f, f2, gamma, lam)) ? "found" : undefined;
+}
+
+/** The verdict of the embedding `phi` of the feed's form into the fragment `n` (`flatVerdict`). */
+function flatVerdict(n: Specification, f: Specification, gamma: Pairs, phi: Pairs): Verdict | undefined {
+    const sites = flatSites(n.matches);
+    const lam: Pairs = form(f).nodes.map(x => [x.name, lookup(phi, x.name) ?? x.name]);
+    const touched = lam.map(p => p[1]);
+    const c = flatCut(sites, touched);
+    if (c === undefined) return undefined;
+    return flatCheck(n, f, gamma, lam,
+        flatPlan(levelKey(n.matches), touched, c, flatKeep(sites, form(f), [...lam, ...gamma], c)));
 }
 
 /** The search in the fragment (`flatSearch`). */

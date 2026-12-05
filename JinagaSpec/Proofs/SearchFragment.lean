@@ -1,5 +1,13 @@
-import JinagaSpec.Proofs.FlatF
+import JinagaSpec.Proofs.SearchSound
 
+/-!
+# SearchFragment (jinaga-spec#116, S4)
+
+What the fragment check means (`isSearchFragment_iff`), the feeds of a
+writing of the fragment (`mem_feeds_of_writing`), and a feed that covers one
+that corresponds corresponds (`correspondsUnder_of_covers`). See
+`Proofs/Membership.lean` for the whole proof.
+-/
 namespace JinagaSpec
 
 /-! ## The fragment -/
@@ -136,11 +144,6 @@ theorem declaredConditions_eq : ∀ cs : List Condition, declaredConditions cs =
   | [] => by simp [declaredConditions]
   | .path _ :: cs => by simp [declaredConditions, declaredConditions_eq cs]
   | .existential _ _ :: cs => by simp [declaredConditions, declaredConditions_eq cs]
-
-theorem Pointwise.flatMap_perm {α β γ : Type} {R : α → β → Prop} {f : α → List γ} {g : β → List γ}
-    (hfg : ∀ a b, R a b → (f a).Perm (g b)) : ∀ {l : List α} {l' : List β}, Pointwise R l l' → (l.flatMap f).Perm (l'.flatMap g)
-  | _, _, .nil => .nil
-  | _, _, .cons h t => by simpa using (hfg _ _ h).append (Pointwise.flatMap_perm hfg t)
 
 /-- What a writing of the fragment keeps. -/
 theorem writing_fragment {n W : Specification} (hn : n.isSearchFragment = true) (hW : W ∈ writingsOf n) :

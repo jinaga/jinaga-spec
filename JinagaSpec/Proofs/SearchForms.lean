@@ -1,5 +1,12 @@
 import JinagaSpec.Proofs.Membership
 
+/-!
+# SearchForms (jinaga-spec#116, S4)
+
+The form of a level with no equality: each label stands for itself, so its
+nodes, edges and conditions are those of its matches (`levelForm_noEq`). See
+`Proofs/Membership.lean` for the whole proof.
+-/
 namespace JinagaSpec
 
 /-! ## Forms of levels with no equality -/

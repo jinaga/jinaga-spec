@@ -105,6 +105,7 @@ import JinagaSpec.Proofs.NormalForm
 import JinagaSpec.Writings
 import JinagaSpec.Proofs.Writings
 import JinagaSpec.Proofs.Membership
+import JinagaSpec.Proofs.SearchComplete
 import JinagaSpec.Proofs.PolicyCheck
 import JinagaSpec.Proofs.StoreOrder
 import JinagaSpec.NormalFormCases

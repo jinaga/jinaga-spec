@@ -2,58 +2,45 @@ import JinagaSpec.Membership
 import JinagaSpec.Proofs.Writings
 
 /-!
-# The search for a rule's feed is sound (jinaga-spec#116, S4)
+# Membership in a rule's feeds, decided without listing them (jinaga-spec#116, S4)
 
-`Specification.correspondsSomewhere` decides whether some feed of a connected
-writing of a rule's normal form corresponds to a requested feed, without
-listing the writings (`Membership.lean`). What it finds, it finds in the
-definitions:
+`Rule.correspondencesOf` finds the correspondences of a requested feed to the
+feeds of the connected writings of a rule's normal form (`Membership.lean`).
+For a normal form in the fragment (`Specification.isSearchFragment`) it
+searches, embedding the feed's form into the rule's matches and checking the
+one writing each embedding plans; for any other it lists the writings. The
+proof runs through these files:
 
-* `writeSpec_mem`: a plan writes one of `writingsOf n`, when what it writes is
-  well formed: each level's order is one `cutOrders` lists (`planOrder_mem`),
-  and each match's conditions one `conditionWritings` lists;
-* `correspondences_of_correspondsUnder`: a bijection of the top-level facts
-  under which the forms are one makes `γ` a correspondence. This is the only
-  lemma that reads the canonical form's definition (`Form.equiv`,
-  `bijections`): S2 (jinaga-spec#114) replaces it, and must keep this
-  characterization of `Specification.correspondences`;
-* `correspondsSomewhere_sound`, `Rule.correspondencesOf_sound`: a
-  correspondence the search finds is one of a feed of a connected writing
-  (`Rule.writingFeeds`);
-* `Rule.searchCovers_sound`, `Rule.searchShares_sound`, and T1 for it,
-  `searchCovers_tupled`: a feed the search covers is tupled.
+* here: a plan writes one of `writingsOf n`, when what it writes is well
+  formed (`writeSpec_mem`), and a bijection of the top-level facts under which
+  the forms are one makes `γ` a correspondence
+  (`correspondences_of_correspondsUnder`);
+* `SearchForms`, `SearchFeeds`, `SearchWritings`: the forms, the feeds and
+  the writings of a level whose conditions are flat;
+* `SearchPlans`: what a plan with a cut writes (`writeLevel_cut`,
+  `writeConditions_cut`);
+* `SearchEmbed`: the embedding reaches every bijection whose edges are the
+  rule's (`embedNodes_complete`);
+* `SearchSound`: what the search finds, it finds in the definition
+  (`flatSearch_found`);
+* `SearchFragment`: what the fragment check means (`isSearchFragment_iff`),
+  the feeds of a writing of the fragment (`mem_feeds_of_writing`), and a feed
+  that covers one that corresponds corresponds (`correspondsUnder_of_covers`);
+* `SearchComplete`: the search is complete in the fragment
+  (`flatSearch_complete`), so it decides what the definition does
+  (`flatCorresponds_iff`) and the dispatch is the definition
+  (`Rule.correspondencesOf_eq`, `Rule.mem_correspondencesOf`); T1 for it
+  (`searchCovers_tupled`); and it reads only the normal form
+  (`Policy.searchDistributes_rewrite`).
 
-It reads only the normal form, so it is the same for every writing of a rule
-(`Rule.correspondencesOf_normalize`, `Rule.searchCovers_normalize`). That it
-is complete is checked, not proved (`check-feeds claims`).
+The completeness proof reads the canonical form's definition (`Form.equiv`,
+`bijections`, `levelForm`) through `SearchForms` and `equiv_parts`: S2
+(jinaga-spec#114), which replaces the canonical form, must keep those
+characterizations or redo these steps. That the search needs the definition
+for no rule in the fragment (`flatSearch` never says `unknown` there) is
+checked, not proved (`check-feeds claims`).
 -/
 namespace JinagaSpec
-
-/-! ## Two lists, item by item (`Pointwise`) -/
-
-theorem Pointwise.getElem? {α β : Type} {R : α → β → Prop} :
-    ∀ {as : List α} {bs : List β}, Pointwise R as bs → ∀ i : Nat,
-      (as[i]? = none ∧ bs[i]? = none) ∨ ∃ a b, as[i]? = some a ∧ bs[i]? = some b ∧ R a b
-  | _, _, .nil, _ => .inl ⟨rfl, rfl⟩
-  | _, _, .cons h _, 0 => .inr ⟨_, _, rfl, rfl, h⟩
-  | _, _, .cons _ t, i + 1 => by simpa using t.getElem? i
-
-theorem Pointwise.filterMap_getElem? {α β : Type} {R : α → β → Prop} {as : List α} {bs : List β}
-    (h : Pointwise R as bs) : ∀ o : List Nat, Pointwise R (o.filterMap (as[·]?)) (o.filterMap (bs[·]?))
-  | [] => .nil
-  | i :: o => by
-    rcases h.getElem? i with ⟨ha, hb⟩ | ⟨a, b, ha, hb, hr⟩
-    · simpa [List.filterMap_cons, ha, hb] using h.filterMap_getElem? o
-    · simpa [List.filterMap_cons, ha, hb] using Pointwise.cons hr (h.filterMap_getElem? o)
-
-theorem Pointwise.filter {α β : Type} {R : α → β → Prop} {p : α → Bool} {q : β → Bool}
-    (hpq : ∀ a b, R a b → p a = q b) : ∀ {as bs}, Pointwise R as bs → Pointwise R (as.filter p) (bs.filter q)
-  | _, _, .nil => .nil
-  | _, _, .cons (a := a) (b := b) h t => by
-    simp only [List.filter_cons, hpq a b h]
-    split
-    · exact .cons h (Pointwise.filter hpq t)
-    · exact Pointwise.filter hpq t
 
 /-- Taking, of each list, an item `f` makes of the item related to it, is one
 of the `choices`. -/

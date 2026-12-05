@@ -1,5 +1,12 @@
-import JinagaSpec.Proofs.FlatD
+import JinagaSpec.Proofs.SearchPlans
 
+/-!
+# SearchEmbed (jinaga-spec#116, S4)
+
+The embedding reaches every bijection of the feed's labels whose edges are
+the rule's (`embedNodes_complete`). See
+`Proofs/Membership.lean` for the whole proof.
+-/
 namespace JinagaSpec
 
 /-! ## The embedding reaches every correspondence -/
@@ -54,17 +61,6 @@ theorem lookup_none {lam : List (Name × Name)} {a : Name} (h : a ∉ lam.map (�
     simp only [List.lookup, ih h.2]
     rw [show (a == c) = false from beq_false_of_ne h.1]
 
-theorem mem_of_lookup {lam : List (Name × Name)} {a b : Name} (h : lam.lookup a = some b) : (a, b) ∈ lam := by
-  induction lam with
-  | nil => cases h
-  | cons q lam ih =>
-    obtain ⟨c, d⟩ := q
-    simp only [List.lookup] at h
-    split at h
-    · rename_i hc; cases h; rw [beq_iff_eq.1 hc]; exact List.mem_cons_self ..
-    · exact List.mem_cons_of_mem _ (ih h)
-
-/-- A map with distinct keys, read back key by key. -/
 theorem map_lookup_self : ∀ {lam : List (Name × Name)}, (lam.map (·.1)).Nodup →
     (lam.map (·.1)).map (fun a => (a, (lam.lookup a).getD a)) = lam
   | [], _ => rfl

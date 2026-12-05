@@ -1,5 +1,12 @@
-import JinagaSpec.Proofs.FlatB
+import JinagaSpec.Proofs.SearchFeeds
 
+/-!
+# SearchWritings (jinaga-spec#116, S4)
+
+The writings of a level whose conditions are flat: its matches in some
+order, each with its conditions in some order (`writing_flat`). See
+`Proofs/Membership.lean` for the whole proof.
+-/
 namespace JinagaSpec
 
 /-! ## Orders are permutations -/
@@ -153,19 +160,6 @@ theorem perm_of_mem_conditionWritings {cs cs' : List Condition} (h : ∀ c ∈ c
   rw [List.map_map] at this
   simp only [Function.comp_def, List.map_id'] at this
   exact this.trans (List.filter_append_perm _ _)
-
-theorem Pointwise.map_right {α β γ : Type} {R : α → γ → Prop} {g : β → γ} :
-    ∀ {l : List α} {l' : List β}, Pointwise R l (l'.map g) → Pointwise (fun a b => R a (g b)) l l'
-  | [], [], _ => .nil
-  | _ :: _, [], h => by cases h
-  | [], _ :: _, h => by cases h
-  | _ :: _, _ :: _, .cons h t => .cons h (Pointwise.map_right t)
-
-theorem Pointwise.mono_mem {α β : Type} {R R' : α → β → Prop} :
-    ∀ {l : List α} {l' : List β}, Pointwise R l l' → (∀ a b, b ∈ l' → R a b → R' a b) → Pointwise R' l l'
-  | _, _, .nil, _ => .nil
-  | _, _, .cons h t, f => .cons (f _ _ (List.mem_cons_self ..) h)
-      (t.mono_mem fun a b hb => f a b (List.mem_cons_of_mem _ hb))
 
 /-- A writing of a level: its matches in some order, each written some way. -/
 theorem mem_levelWritings_inv {ms ws : List Match} (h : ws ∈ levelWritings ms) :

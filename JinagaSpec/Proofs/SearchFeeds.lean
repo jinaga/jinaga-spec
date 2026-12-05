@@ -1,5 +1,12 @@
-import JinagaSpec.Proofs.FlatA
+import JinagaSpec.Proofs.SearchForms
 
+/-!
+# SearchFeeds (jinaga-spec#116, S4)
+
+The feeds of a level whose matches have no positive condition and only
+negative conditions on one match of path conditions (`mem_levelFeeds`). See
+`Proofs/Membership.lean` for the whole proof.
+-/
 namespace JinagaSpec
 
 /-! ## The feeds of a flat level -/

@@ -1,5 +1,14 @@
-import JinagaSpec.Proofs.FlatG
+import JinagaSpec.Proofs.SearchFragment
+import JinagaSpec.Proofs.Serve
+import JinagaSpec.Proofs.ContentCache
 
+/-!
+# SearchComplete (jinaga-spec#116, S4)
+
+The search is complete in the fragment (`flatSearch_complete`), so the
+dispatch is the definition (`Rule.correspondencesOf_eq`). See
+`Proofs/Membership.lean` for the whole proof.
+-/
 namespace JinagaSpec
 
 /-! ## Names in the fragment -/
@@ -64,10 +73,6 @@ theorem equiv_parts {π : List (Name × Name)} {F G : Form} (h : F.equiv π G = 
   simp only [sameUnder, Bool.and_eq_true, List.all_eq_true, List.any_eq_true] at h4 h5
   exact ⟨h4.1, fun c hc => let ⟨d, hd, lam, hl, h1, h2⟩ := h5.2 c hc
     ⟨d, hd, List.any_eq_true.2 ⟨lam, hl, by simp [h1, h2]⟩⟩⟩
-
-/-- The form of a specification, as `.mk` of its parts. -/
-theorem form_mk (s : Specification) : s.form = .mk true s.form.nodes s.form.typed s.form.edges s.form.conds := by
-  rw [Specification.form, levelForm]; rfl
 
 /-! ## The search reaches a correspondence's bijection -/
 
@@ -623,5 +628,60 @@ theorem Rule.correspondencesOf_eq (R : Rule) (f : Specification) :
   split
   · exact flatCorresponds_iff ‹_›
   · rfl
+
+/-! ## For a rule -/
+
+variable {R R' : Rule} {u : User} {g : Graph}
+
+/-- **The correspondences found for a rule are the definition's**: the maps
+of the feed's givens into the normal form's under which the feed corresponds
+to a feed of a connected writing. -/
+theorem Rule.mem_correspondencesOf {f : Specification} {γ : List (Name × Name)} :
+    γ ∈ R.correspondencesOf f ↔ γ ∈ injections f.usedGiven R.share.normalize.given ∧
+      ∃ f' ∈ R.writingFeeds, γ ∈ f.correspondences f' := by
+  rw [Rule.correspondencesOf_eq, Rule.writingCorrespondences, List.mem_filter, List.any_eq_true]
+  simp only [List.elem_iff]
+  rfl
+
+theorem Rule.searchCovers_sound {f : Proof} (h : R.searchCovers u f g = true) :
+    ∃ f' ∈ R.writingFeeds, ∃ γ ∈ f.spec.correspondences f', R.Names g u (assignment γ (f.spec.bindGivens f.givens)) := by
+  simp only [Rule.searchCovers, Rule.searchAssignments, List.any_map, List.any_eq_true, Function.comp_def] at h
+  obtain ⟨γ, hγ, hn⟩ := h
+  obtain ⟨f', hf', hc⟩ := (Rule.mem_correspondencesOf.1 hγ).2
+  exact ⟨f', hf', γ, hc, Rule.names_sound hn⟩
+
+theorem Rule.searchShares_sound {f : Specification} (h : R.searchShares f = true) :
+    ∃ f' ∈ R.writingFeeds, f.equivalent f' = true := by
+  simp only [Rule.searchShares, Bool.not_eq_eq_eq_not, Bool.not_true, List.isEmpty_eq_false_iff] at h
+  obtain ⟨γ, hγ⟩ := List.exists_mem_of_ne_nil _ h
+  obtain ⟨f', hf', hc⟩ := (Rule.mem_correspondencesOf.1 hγ).2
+  exact ⟨f', hf', by simpa [Specification.equivalent] using List.ne_nil_of_mem hc⟩
+
+/-- **T1 for the search: a feed it covers has its facts tupled.** -/
+theorem searchCovers_tupled {P : Policy} (hR : R ∈ P.rules) {f : Proof} (hc : R.searchCovers u f g = true)
+    {t : List FactId} (ht : t ∈ f.spec.tuples g (f.spec.bindGivens f.givens)) {x : FactId} (hx : x ∈ t) :
+    P.Tupled g u x :=
+  let ⟨_, hf', _, hγ, hn⟩ := Rule.searchCovers_sound hc
+  tupled_of_corresponds hR hf' hγ hn ht hx
+
+/-- The search reads only the rule's normal form, so it is the same for
+every writing of the rule. -/
+theorem Rule.correspondencesOf_normalize (hs : R.share.normalize = R'.share.normalize) :
+    R.correspondencesOf = R'.correspondencesOf := by
+  funext f; simp only [Rule.correspondencesOf, hs]
+
+theorem Rule.searchCovers_normalize (hs : R.share.normalize = R'.share.normalize) (hu : R.user = R'.user) :
+    R.searchCovers = R'.searchCovers := by
+  funext u f g
+  simp only [Rule.searchCovers, Rule.searchAssignments, Rule.correspondencesOf_normalize hs, Rule.names_normalize hs hu]
+
+/-- **The search's decision is the same in every writing of the rules**
+(`Policy.distributes_rewrite`, for the search). -/
+theorem Policy.searchDistributes_rewrite {P : Policy} {f : Rule → Rule}
+    (hf : ∀ R ∈ P.rules, (f R).share.normalize = R.share.normalize ∧ (f R).user = R.user) (u : User) (p : Proof)
+    (g : Graph) : ({ P with rules := P.rules.map f } : Policy).searchDistributes u p g = P.searchDistributes u p g := by
+  simp only [Policy.searchDistributes, List.any_map, Function.comp_def]
+  exact congrArg (!p.feeds.isEmpty && ·) (all_congr_mem fun q _ => any_congr_mem fun R hR => by
+    rw [Rule.searchCovers_normalize (hf R hR).1 (hf R hR).2])
 
 end JinagaSpec
