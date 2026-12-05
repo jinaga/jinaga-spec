@@ -1,0 +1,78 @@
+{"text":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+ "steps":
+ [{"save":
+   [{"type": "Jinaga.User", "predecessors": [], "id": 100},
+    {"type": "Jinaga.User", "predecessors": [], "id": 101},
+    {"type": "Jinaga.User", "predecessors": [], "id": 102},
+    {"type": "Group", "predecessors": [], "id": 1},
+    {"type": "Group", "predecessors": [], "id": 2},
+    {"type": "Member",
+     "predecessors": [{"role": "group", "id": 1}, {"role": "user", "id": 100}],
+     "id": 40},
+    {"type": "Member",
+     "predecessors": [{"role": "group", "id": 2}, {"role": "user", "id": 101}],
+     "id": 41}],
+   "expected": []},
+  {"save":
+   [{"type": "Document",
+     "predecessors": [{"role": "group", "id": 1}],
+     "id": 10}],
+   "expected": []},
+  {"subscribe": {"user": null, "givens": [1]},
+   "expected":
+   [{"stream": 2, "answer": {"tuples": [[10]], "status": 200, "code": "ok"}}]},
+  {"subscribe": {"user": 102, "givens": [1]},
+   "expected":
+   [{"stream": 3, "answer": {"tuples": [[10]], "status": 200, "code": "ok"}}]},
+  {"save":
+   [{"type": "Document",
+     "predecessors": [{"role": "group", "id": 1}],
+     "id": 12}],
+   "expected":
+   [{"stream": 2,
+     "answer": {"tuples": [[10], [12]], "status": 200, "code": "ok"}},
+    {"stream": 3,
+     "answer": {"tuples": [[10], [12]], "status": 200, "code": "ok"}}]}],
+ "source": "jinaga-spec#118",
+ "rules":
+ [{"userText": null,
+   "user": null,
+   "shareText":
+   "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n} => d\n",
+   "share":
+   {"projection": {"type": "fact", "label": "d"},
+    "matches":
+    [{"unknown": {"type": "Document", "name": "d"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"}]}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "refusal": null,
+   "normalForm":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Document", "name": "u0"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"}]}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "fuelLeft": 10000,
+   "connectable": true}],
+ "name": "anonymous-public-subscriber",
+ "feed":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "description":
+ "A rule with no user query shares a group's documents with everyone. An anonymous reader and Eve, a user who is a member of no group, subscribe to group A's documents, and both are served the plan. A document saved in group A wakes both streams, and both are served it (jinaga-spec#118)."}
