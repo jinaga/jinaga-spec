@@ -66,7 +66,6 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "fuelLeft": 9998,
    "connectable": true}],
  "relevant":
  [{"user": 102, "facts": [1, 10]}, {"user": null, "facts": [1, 10]}],
@@ -106,7 +105,6 @@
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "g"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-    "fuelLeft": 9998,
     "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},

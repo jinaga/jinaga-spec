@@ -1,5 +1,6 @@
 import JinagaSpec.Reorder
 import JinagaSpec.DistinctLabels
+import JinagaSpec.NormalForm
 
 /-!
 # Canonical forms (jinaga/jinaga-spec#88)
@@ -51,23 +52,23 @@ a specification whose matches go on from its parent's.
 
 ## Equivalence
 
-`Form.equiv π F F'` says that `F` and `F'` are one form under the
-correspondence `π` of their labels: related nodes, related typed facts and
-related edges (an edge may be written from either end), and for each
-condition of either, a condition of the other with the same flag that is
-equivalent under `π` extended by some bijection of the conditions' own nodes
-(`bijections`). Two specifications correspond under a bijection `γ` of the
-givens their matches use (`Specification.correspondences`), when some
-bijection of their top-level nodes, added to `γ`, makes their forms
-equivalent.
-
-This is a relation, decided here by trying each bijection. An implementation
-may decide it any other way, such as by numbering each form canonically and
-comparing the numberings, provided it relates exactly the same pairs and
-yields the same correspondences of givens. A correspondence fixes which given
-of one specification is which given of the other: a rule's given takes the
-fact of the reader's given it corresponds to, and a symmetric form relates
-each given assignment its symmetries allow, and no other.
+Two specifications correspond under a bijection `γ` of the givens their
+matches use (`Specification.correspondences`) when their forms have one
+canonical key (`Form.canon`, the procedure of `Label.lean`), each taken inside
+its givens in `γ`'s order. What that decides is stated in `CanonKey.lean`:
+some bijection of the two forms' nodes, added to `γ`, relates their nodes,
+typed facts and edges, and each condition to one of the other under a
+bijection of the conditions' own nodes, in turn (`Form.equiv`,
+`Form.EquivUnder`). One key exactly when the forms are so equivalent
+(`canonKey_iff`, `Proofs/Correspond.lean`), so the correspondences are exactly
+the bijections of the givens under which the forms are equivalent
+(`mem_correspondences`), each of which relates corresponding solutions
+(`correspondences_sound`). A correspondence fixes which given of one
+specification is which given of the other: a rule's given takes the fact of
+the reader's given it corresponds to, and a symmetric form relates each given
+assignment its symmetries allow, and no other. An implementation may decide
+the relation any other way, provided it yields the same correspondences of
+givens, in the same order.
 
 A form is taken only of a level that binds each label once, none of them
 already in scope, and names only labels in scope (`Specification.canonical`).
@@ -180,7 +181,7 @@ mutual
   termination_by cs => (sizeOf cs, 0)
 end
 
-/-! ## Equivalence -/
+/-! ## Bijections -/
 
 /-- Every bijection of the labels `xs` onto the labels `ys` that keeps types,
 as pairs of names: each label of `xs`, in order, with a label of `ys` of its
@@ -190,40 +191,6 @@ def bijections : List Label → List Label → List (List (Name × Name))
   | [], _ :: _ => []
   | x :: xs, ys => (ys.filter (·.type == x.type)).eraseDups.flatMap fun y =>
     (bijections xs (ys.erase y)).map ((x.name, y.name) :: ·)
-
-/-- `λ` pairs labels new to `π`, each once on each side. -/
-def fresh (lam π : List (Name × Name)) : Bool :=
-  (lam.map (·.1)).Nodup && (lam.map (·.2)).Nodup &&
-    lam.all fun (a, b) => π.all fun (c, d) => a != c && b != d
-
-def related (π : List (Name × Name)) (a b : Name) : Bool := π.contains (a, b)
-
-def labelRelated (π : List (Name × Name)) (l l' : Label) : Bool := related π l.name l'.name && l.type == l'.type
-
-/-- The same path condition under `π`, as written or from its other end. -/
-def edgeRelated (π : List (Name × Name)) (e e' : Edge) : Bool :=
-  (related π e.1 e'.1 && related π e.2.labelRight e'.2.labelRight &&
-      e.2.rolesLeft == e'.2.rolesLeft && e.2.rolesRight == e'.2.rolesRight) ||
-    (related π e.1 e'.2.labelRight && related π e.2.labelRight e'.1 &&
-      e.2.rolesLeft == e'.2.rolesRight && e.2.rolesRight == e'.2.rolesLeft)
-
-/-- Each item of `xs` is related to some item of `ys`, and each item of `ys`
-to some item of `xs`. -/
-def sameUnder {α β : Type} (r : α → β → Bool) (xs : List α) (ys : List β) : Bool :=
-  xs.all (fun x => ys.any (r x)) && ys.all fun y => xs.any (r · y)
-
-/-- `F` and `F'` are one form under the correspondence `π`, which relates
-their nodes and every label around them. -/
-def Form.equiv (π : List (Name × Name)) : Form → Form → Bool
-  | .mk e ns ts es cs, .mk e' ns' ts' es' cs' =>
-    e == e' && sameUnder (labelRelated π) ns ns' && sameUnder (labelRelated π) ts ts' &&
-      sameUnder (edgeRelated π) es es' &&
-      cs.attach.all (fun c => cs'.any fun c' =>
-        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equiv (lam ++ π) c.1 c') &&
-      cs'.all fun c' => cs.attach.any fun c =>
-        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equiv (lam ++ π) c.1 c'
-termination_by F _ => sizeOf F
-decreasing_by all_goals (have := List.sizeOf_lt_of_mem c.2; simp; omega)
 
 /-! ## Specifications -/
 
@@ -246,16 +213,86 @@ def Specification.canonical (s : Specification) : Bool :=
 use. -/
 def Specification.form (s : Specification) : Form := levelForm true id s.usedGiven s.matchList
 
+/-! ## Canonical labelling of a form
+
+The procedure of `Label.lean`, run on a form: it orders the form's nodes
+canonically (`Form.canon`), and a correspondence of two forms pairs the nodes
+the two orders put in the same place. -/
+
+/-- How a level's key writes the label `x`, its nodes ordered `o` inside the
+labels `outer`: the `i`th node `[1, i]`, the `i`th outer label `[0, i]`, any
+other label by its name. -/
+def formNum (outer o : List Name) (x : Name) : List Nat :=
+  match indexIn x o with
+  | some i => [1, i]
+  | none => match indexIn x outer with
+    | some i => [0, i]
+    | none => 2 :: nameKey x
+
+/-- An edge's key, from whichever end gives the lesser key: a path condition
+may be written from either end. -/
+def formEdgeKey (num : Name → List Nat) (e : Edge) : List Nat :=
+  let k₁ := listKey id [num e.1, listKey roleKey e.2.rolesLeft, listKey roleKey e.2.rolesRight, num e.2.labelRight]
+  let k₂ := listKey id [num e.2.labelRight, listKey roleKey e.2.rolesRight, listKey roleKey e.2.rolesLeft, num e.1]
+  if k₁ ≤ k₂ then k₁ else k₂
+
+/-- The keys, sorted, each once: the same for every order and repetition. -/
+def setKey (ks : List (List Nat)) : List Nat := listKey id (sortKeys ks).eraseDups
+
+/-- The type of the node `x`. -/
+def nodeType (ns : List Label) (x : Name) : Name := ((ns.find? (·.name == x)).map (·.type)).getD ""
+
+/-- The key of a level under the order `o` of its nodes: its flag, its nodes'
+types in that order, and its typed facts, edges and conditions' keys, each a
+set. -/
+def levelKey (outer o : List Name) (e : Bool) (ns ts : List Label) (es : List Edge) (conds : List (List Nat)) :
+    List Nat :=
+  (if e then 1 else 0) :: listKey (fun x => nameKey (nodeType ns x)) o ++
+    setKey (ts.map fun l => formNum outer o l.name ++ nameKey l.type) ++ setKey (es.map (formEdgeKey (formNum outer o))) ++
+    setKey conds
+
+/-- The graph refinement reads of a form inside the labels `outer`, the nodes
+`p` individualized: the outer labels coloured by their place, the other nodes
+by their type; an edge for each path condition from each end, labelled with
+the roles at that end and then at the other; and an edge from each outer label
+a node is merged into to itself, labelled with its type. -/
+def formGraph (outer : List Name) (F : Form) (p : List Name) : CGraph where
+  nodes := (outer ++ F.nodes.map (·.name)).eraseDups
+  colour x := match indexIn x p with
+    | some i => [0, i]
+    | none => match indexIn x outer with
+      | some i => [1, i]
+      | none => 2 :: nameKey (nodeType F.nodes x)
+  edges := F.typed.map (fun l => (l.name, 1 :: nameKey l.type, l.name)) ++
+    F.edges.flatMap fun e =>
+      [(e.1, 0 :: listKey roleKey e.2.rolesLeft ++ listKey roleKey e.2.rolesRight, e.2.labelRight),
+        (e.2.labelRight, 0 :: listKey roleKey e.2.rolesRight ++ listKey roleKey e.2.rolesLeft, e.1)]
+
+/-- **The canonical order** of a form's nodes inside the labels `outer`, and
+its key: the canonical leaf of `canonicalLeaf` (`Label.lean`), each leaf's key
+its level's (`levelKey`), each condition's key its own canonical key inside
+the outer labels and the nodes in the leaf's order. -/
+def Form.canon (outer : List Name) : Form → List Name × List Nat
+  | .mk e ns ts es cs =>
+    let key (o : List Name) : List Nat :=
+      levelKey outer o e ns ts es (cs.attach.map fun c => (Form.canon (outer ++ o) c.1).2)
+    match canonicalLeaf (fun p r => targetCell (formGraph outer (.mk e ns ts es cs) p).colours r)
+        (fun p => (formGraph outer (.mk e ns ts es cs) p).invariant) key (ns.map (·.name)) with
+    | some l => l
+    | none => (ns.map (·.name), key (ns.map (·.name)))
+termination_by F => sizeOf F
+decreasing_by (have := List.sizeOf_lt_of_mem c.2; simp; omega)
+
 /-- Each correspondence of `s`'s used givens to `t`'s under which the two are
-equivalent: a bijection of the givens that keeps types, and some bijection of
-the top-level nodes with which the forms are equivalent. Empty unless both can
-be put in canonical form. -/
+equivalent: a bijection `γ` of the givens that keeps types, under which the
+two forms have one canonical key, each taken inside its givens in `γ`'s
+order (`Form.canon`). Empty unless both can be put in canonical form. These
+are exactly the bijections of the givens under which some bijection of the
+nodes relates the forms (`mem_correspondences`, `Proofs/Correspond.lean`). -/
 def Specification.correspondences (s t : Specification) : List (List (Name × Name)) :=
-  let F := s.form
-  let F' := t.form
   if s.canonical && t.canonical then
     (bijections s.usedGiven t.usedGiven).filter fun γ =>
-      (bijections F.nodes F'.nodes).any fun lam => fresh lam γ && F.equiv (lam ++ γ) F'
+      (s.form.canon (γ.map (·.1))).2 == (t.form.canon (γ.map (·.2))).2
   else []
 
 /-- The facts a correspondence `γ` gives the givens of the second

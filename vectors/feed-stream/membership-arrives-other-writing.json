@@ -123,44 +123,43 @@
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
-    [{"unknown": {"type": "Tag", "name": "u1"},
+    [{"unknown": {"type": "Comment", "name": "u0"},
       "conditions":
       [{"type": "path",
         "rolesRight": [],
         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
-        "labelRight": "u3"},
+        "labelRight": "u1"},
        {"type": "existential",
         "matches":
-        [{"unknown": {"type": "Removed", "name": "u0"},
+        [{"unknown": {"type": "Hidden", "name": "u3"},
           "conditions":
           [{"type": "path",
             "rolesRight": [],
-            "rolesLeft": [{"predecessorType": "Tag", "name": "tag"}],
-            "labelRight": "u1"}]}],
+            "rolesLeft": [{"predecessorType": "Comment", "name": "comment"}],
+            "labelRight": "u0"}]}],
         "exists": false}]},
-     {"unknown": {"type": "Document", "name": "u3"},
+     {"unknown": {"type": "Document", "name": "u1"},
       "conditions":
       [{"type": "path",
         "rolesRight": [],
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]},
-     {"unknown": {"type": "Comment", "name": "u4"},
+     {"unknown": {"type": "Tag", "name": "u2"},
       "conditions":
       [{"type": "path",
         "rolesRight": [],
         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
-        "labelRight": "u3"},
+        "labelRight": "u1"},
        {"type": "existential",
         "matches":
-        [{"unknown": {"type": "Hidden", "name": "u2"},
+        [{"unknown": {"type": "Removed", "name": "u4"},
           "conditions":
           [{"type": "path",
             "rolesRight": [],
-            "rolesLeft": [{"predecessorType": "Comment", "name": "comment"}],
-            "labelRight": "u4"}]}],
+            "rolesLeft": [{"predecessorType": "Tag", "name": "tag"}],
+            "labelRight": "u2"}]}],
         "exists": false}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "fuelLeft": 9974,
    "connectable": true}],
  "name": "membership-arrives-other-writing",
  "feed":

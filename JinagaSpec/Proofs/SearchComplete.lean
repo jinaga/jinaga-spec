@@ -85,7 +85,7 @@ theorem flatSearch_of_lam {n f : Specification} {γ lam : List (Name × Name)} {
     (hN : ∀ y ∈ N, ∃ s ∈ (flatSites n.matchList).map (·.1), s.unknown = y)
     (hedge : ∀ e ∈ f.form.edges, ∃ e' ∈ pathEdges ((flatSites n.matchList).map (·.1)), edgeRelated (lam ++ γ) e e' = true)
     (hv : ((flatCut (flatSites n.matchList) (lam.map (·.2))).bind fun c => flatCheck n f γ lam
-      (flatPlan (levelKey n.matchList) (lam.map (·.2)) c (flatKeep (flatSites n.matchList) f.form (lam ++ γ) c))) ≠ none) :
+      (flatPlan (levelName n.matchList) (lam.map (·.2)) c (flatKeep (flatSites n.matchList) f.form (lam ++ γ) c))) ≠ none) :
     flatSearch n f γ ≠ none := by
   simp only [fresh, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, bne_iff_ne, ne_eq] at hfr
   obtain ⟨⟨hk1, hk2⟩, hdis⟩ := hfr
@@ -163,7 +163,7 @@ theorem flatSearch_of_sites {n f : Specification} {G : List Label} {Q : List Mat
     (hlam : lam ∈ bijections f.form.nodes (asFeed G Q).form.nodes) (hfr : fresh lam γ = true)
     (heq : f.form.equiv (lam ++ γ) (asFeed G Q).form = true)
     (hv : ((flatCut (flatSites n.matchList) (lam.map (·.2))).bind fun c => flatCheck n f γ lam
-      (flatPlan (levelKey n.matchList) (lam.map (·.2)) c (flatKeep (flatSites n.matchList) f.form (lam ++ γ) c))) ≠ none) :
+      (flatPlan (levelName n.matchList) (lam.map (·.2)) c (flatKeep (flatSites n.matchList) f.form (lam ++ γ) c))) ≠ none) :
     flatSearch n f γ ≠ none := by
   have hr : ∀ m ∈ Q, ∀ pc, Condition.path pc ∈ m.conditions → pc.hasRoles = true :=
     fun m hm pc hpc => isFlat_path (hQflat m hm _ hpc)
@@ -450,8 +450,8 @@ theorem flatSearch_stop {n f W : Specification} {γ lam : List (Name × Name)} {
     rw [eq_singleton_of_nodup (hsnd'.filter _) hxin honly]
   rw [hcut, Option.bind_some]
   generalize hK : flatKeep (flatSites n.matchList) f.form (lam ++ γ) (some (m0.unknown.name, x.unknown.name)) = K
-  generalize hp : flatPlan (levelKey n.matchList) (lam.map (·.2)) (some (m0.unknown.name, x.unknown.name)) K = p
-  have hpL : p.levelCuts = (levelKey n.matchList).toList.map (·, m0.unknown.name) := by rw [← hp]; rfl
+  generalize hp : flatPlan (levelName n.matchList) (lam.map (·.2)) (some (m0.unknown.name, x.unknown.name)) K = p
+  have hpL : p.levelCuts = (levelName n.matchList).toList.map (·, m0.unknown.name) := by rw [← hp]; rfl
   have hpM : p.matchesBefore = lam.map (·.2) := by rw [← hp]; rfl
   have hpC : p.condCuts = [(m0.unknown.name, x.unknown.name)] := by rw [← hp]; rfl
   have hpB : p.condsBefore = K := by rw [← hp]; rfl
@@ -481,7 +481,7 @@ theorem flatSearch_stop {n f W : Specification} {γ lam : List (Name × Name)} {
     obtain ⟨q', -, rfl⟩ := Option.map_eq_some_iff.1 h
     exact hms'
   obtain ⟨c, hc, hcm⟩ := List.getElem_of_mem hm0
-  obtain ⟨k, hk⟩ : ∃ k, levelKey n.matchList = some k := by
+  obtain ⟨k, hk⟩ : ∃ k, levelName n.matchList = some k := by
     cases h : n.matchList with
     | nil => rw [h] at hm0; cases hm0
     | cons y ys => exact ⟨_, rfl⟩
@@ -555,7 +555,7 @@ theorem flatSearch_stop {n f W : Specification} {γ lam : List (Name × Name)} {
         have htx' := htx _ hns' t (List.mem_singleton_self _)
         refine (hwcc _).2 ⟨(hcw _).2 ((hc0 _).1 hcm), .inr ⟨[t], Match.mem_negatives.2 ((ha' _).2 ⟨(hc0 _).1 hcm, rfl,
           fun he => htx' (by cases he; rfl), ?_⟩), rfl⟩⟩
-        simp only [Condition.key, levelKey, List.head?_cons, Option.map_some, Option.any_some, List.contains_iff_mem]
+        simp only [Condition.key, levelName, List.head?_cons, Option.map_some, Option.any_some, List.contains_iff_mem]
         exact (hKt t (Match.mem_negatives.2 ((hc0 _).1 hcm))).2 ⟨htx', keep_of_feed hQf heq (q := mc) (by simp) h⟩
     · exact ⟨x, by simp, rfl, fun _ h => h⟩
   · -- Each match of the covering feed is covered back, up to what `K` keeps.
@@ -579,7 +579,7 @@ theorem flatSearch_stop {n f W : Specification} {γ lam : List (Name × Name)} {
       · exact .inl ((hmcc c).2 ⟨(hc0 c).2 ((hcw c).1 hcm), .inl hp⟩)
       · obtain ⟨hn0, -, -, hkeep⟩ := (ha' _).1 (Match.mem_negatives.1 hns')
         obtain ⟨-, t, rfl, -⟩ := isFlat_existential (hflat m0 hm0 _ hn0)
-        simp only [Condition.key, levelKey, List.head?_cons, Option.map_some, Option.any_some,
+        simp only [Condition.key, levelName, List.head?_cons, Option.map_some, Option.any_some,
           List.contains_iff_mem] at hkeep
         exact .inr ⟨t, rfl, ((hKt t (Match.mem_negatives.2 hn0)).1 hkeep).2⟩
     · exact ⟨x, by simp, rfl, fun _ h => .inl h⟩
@@ -594,10 +594,7 @@ theorem flatSearch_complete {n f f' : Specification} {γ : List (Name × Name)} 
   obtain ⟨W, hWm, hf'W⟩ := List.mem_flatMap.1 hf'
   have hW := (List.mem_filter.1 hWm).1
   obtain ⟨Q, hQ, hQt, rfl⟩ := (mem_feeds_of_writing hn hW).1 hf'W
-  obtain ⟨hcf, hcf'⟩ := canonical_of_correspondences hγ
-  simp only [Specification.correspondences, hcf, hcf', Bool.and_self, ↓reduceIte, List.mem_filter, List.any_eq_true,
-    Bool.and_eq_true] at hγ
-  obtain ⟨hγb, lam, hlam, hfr, heq⟩ := hγ
+  obtain ⟨hcf, hcf', hγb, lam, hlam, hfr, heq⟩ := mem_correspondences_search.1 hγ
   rcases (mem_levelFeeds fun q hq => flatAt_flatMatch (writing_flatAt hn hW q hq)).1 hQ with
     ⟨pre, m, post, a, ns, b, hms, hab, rfl⟩ | hk
   · exact flatSearch_stop hn hW hms hab rfl hQt hcf hcf' hγb hlam hfr heq

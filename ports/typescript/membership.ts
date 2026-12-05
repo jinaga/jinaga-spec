@@ -32,9 +32,9 @@ import { specificationFeeds } from "./content-proof.ts";
 import { negatives } from "./feed-builder.ts";
 import { descendants, isWellFormed } from "./well-formed.ts";
 import type { Component, Condition, Label, Match, PathCondition, Projection, Role, Specification } from "./well-formed.ts";
-import { cuts, firstOrder, isPlainCondition, needs, normalize } from "./writings.ts";
+import { cuts, firstOrder, isPlainCondition, needs, normalize, writingsOf } from "./writings.ts";
 import { correspondences } from "./canonical.ts";
-import { isFeedable, writingFeedsOf } from "./content-store.ts";
+import { isFeedable } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 
 type Edge = [string, PathCondition];
@@ -60,13 +60,16 @@ const findSome = <T, A>(xs: T[], f: (x: T) => A | undefined): A | undefined => {
     return undefined;
 };
 
+/** Every feed of every writing of the normal form `n` that connects them (`writingFeedsOf`). */
+export const writingFeedsOf = (n: Specification): Specification[] => writingsOf(n).filter(isFeedable).flatMap(specificationFeeds);
+
 /* ---------------- Writing a plan ---------------- */
 
-/** The level's key: the name of its first match's unknown (`levelKey`). */
-const levelKey = (ms: Match[]): string | undefined => ms[0]?.unknown.name;
+/** The level's key: the name of its first match's unknown (`levelName`). */
+const levelName = (ms: Match[]): string | undefined => ms[0]?.unknown.name;
 
 /** An existential condition's key: its level's (`Condition.key`). */
-const conditionKey = (c: Condition): string | undefined => c.type === "existential" ? levelKey(c.matches) : undefined;
+const conditionKey = (c: Condition): string | undefined => c.type === "existential" ? levelName(c.matches) : undefined;
 
 /** Where to cut a writing (`Plan`). */
 export interface Plan { levelCuts: [string, string][]; condCuts: [string, string][]; matchesBefore: string[]; condsBefore: string[] }
@@ -93,7 +96,7 @@ const idxOf = <T>(xs: T[], x: T): number | undefined => { const i = xs.indexOf(x
 function writeLevel(p: Plan, ms: Match[]): Match[] | undefined {
     const ws = writeMatches(p, ms);
     if (ws === undefined) return undefined;
-    const k = levelKey(ms);
+    const k = levelName(ms);
     const c = k === undefined ? undefined : lookup(p.levelCuts, k);
     const o = planOrder((i, j) => needs(ms[i], ms[j]), i => cuts(ms[i]), ms.length,
         c === undefined ? undefined : idxOf(ms.map(m => m.unknown.name), c),
@@ -303,7 +306,7 @@ function flatVerdict(n: Specification, f: Specification, gamma: Pairs, phi: Pair
     const c = flatCut(sites, touched);
     if (c === undefined) return undefined;
     return flatCheck(n, f, gamma, lam,
-        flatPlan(levelKey(n.matches), touched, c, flatKeep(sites, form(f), [...lam, ...gamma], c)));
+        flatPlan(levelName(n.matches), touched, c, flatKeep(sites, form(f), [...lam, ...gamma], c)));
 }
 
 /** The search in the fragment (`flatSearch`). */

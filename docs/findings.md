@@ -2613,7 +2613,7 @@ with the fixture):
 | read of 872, `primaryAndSecondary`, groups the other way round | try every type-matching assignment | 83, 1 |
 | read of 844, `archivedDocuments` less `e = d` | drop a zero-role path condition | 82 by `admits_iff`, 82 by `read_admitted` only |
 | read of 802, the group in the tuple | ignore the facts merged into givens | 82, 0 |
-| read of 824, a condition that differs only inside it (or its rule) | ignore the conditions inside conditions | 82, 0 |
+| read of 824, a condition that differs only inside it (or its rule) | take the conditions' keys without the conditions inside them | 82, 0 |
 | rule sharing `documentsBesideGroup` with everyone | skip the check that the givens are held | 82, 0 |
 
 So on that run the random histories reached one of these six mutants, once.
@@ -3018,7 +3018,10 @@ Applied both ways, two writings of a rule return the same keys. The
 hypothesis is that the decision's own comparison cannot tell the two
 apart, rather than "a correspondence of one to the other that is the
 identity on givens": the latter needs correspondences to compose
-(transitivity of `Form.equiv` through `bijections`), which is not proved.
+(transitivity of equivalence, `Form.EquivUnder`, through `bijections`),
+which is not proved. Since jinaga-spec#114 a correspondence is an equality of
+canonical keys (`mem_correspondences`, `canonKey_iff`), which composes, but
+composing the bijections of the givens is not stated.
 The step is `Specification.Binds.of_indistinguishable`: `d` corresponds to
 itself under the identity (`correspondences_refl`), so to `d'`, and
 `correspondences_sound` carries each solution of `d`'s binding the key to
@@ -3161,7 +3164,11 @@ version sorted by `describeMatch` text, which is not injective:
 both print `->a: T->b: U = g`, and `(g: U) { x: X [c1, c2] }` and `[c2, c1]`,
 both well formed, had different normal forms; now they have one.
 
-**The normal form is canonical under legal renaming, proved.** Sorting
+**The normal form is canonical under legal renaming, proved.** (The search
+described here, its symmetry pruning and its fuel are superseded by
+canonical labelling, jinaga-spec#114: see "Canonical labelling" below. The
+theorems `normalize_relabel`, `normalize_reorders` and `normalize_rewrites`
+are restated for it.) Sorting
 reads the unknowns' names, so the normal form names them first
 (`Specification.leastNamed`): `u0`, `u1`, ... in the order they are numbered
 (`canonicalName`; `u` gains `_` until no given's name begins with it, and the
@@ -3293,8 +3300,10 @@ rooted"; `page_local` and `feed_local` assume nothing of the rules.
 `Rule.isConnectable_iff`), ported, with a negative vector (below);
 jinaga-spec#101's policy validation will refuse a rule that fails it. That a
 writing in another order reads as the rule does is checked, not proved,
-in the style of `reorderOrSelf`: proving it would need `Form.equiv` to be
-invariant under permuting matches, which is not proved.
+in the style of `reorderOrSelf`: proving it would need the forms of the two
+writings to be equivalent (`Form.EquivUnder`; equivalently, since
+jinaga-spec#114, to have one canonical key, `canonKey_iff`), which is not
+proved for a permutation of matches.
 
 **Rejected alternatives.**
 
@@ -3441,17 +3450,20 @@ and `writingLimit`, `Writings.lean`; enforced by `Rule.check` as
   equivalent to one; in the port, the deduplicated counts of the benchmark
   rules are the same as every order's.
 * *That deduplication loses nothing for `covers` and `shares`*: a dropped
-  feed has the normal form of a kept one, so the same canonical form up to
-  order, but `Form.equiv` is not proved invariant under order. Checked by
+  feed has the normal form of a kept one, but that one normal form gives one
+  form key (`Form.canon`, and so `Form.EquivUnder` by `canonKey_iff`) is not
+  proved. Checked by
   `check-feeds` with the cut orders (above).
 * *T7 for rule feeds*: a rule rooted and joined as written
   (`Specification.isFeedable`) keeps a feed equivalent to each of its own.
   `check-feeds` checks it; `feed_own` is stated for the rule feeds
   themselves. An unrooted rule loses its feeds (above).
 
-**Canonical labeling and `Form.equiv`.** The same canonical naming could
-replace `Canonical.lean`'s bijection-trying `Form.equiv` (jinaga-spec#88),
-which compares forms whose labels are merged by equalities; not done here.
+**Canonical labeling and `Form.equiv`.** The same canonical naming now
+replaces trying bijections (jinaga-spec#114): `Specification.correspondences`
+compares the forms' canonical keys (`Form.canon`), and `Form.equiv`, which
+still tries bijections, is only what equivalence means, in the proofs
+(below, "What the canonical key decides").
 
 **Mutants.** Three fact read mutants (`ContentMutants.lean`, and the same in
 `run-fact-read-vectors.ts`), each caught by `readFacts_bound` on the new
@@ -3512,6 +3524,260 @@ document-first rule is not loaded at all. A connected rule distributes, in
 jinaga.js, only the proofs whose feeds match its written order's; the spec
 distributes those of every connected order. No new divergence is filed: #480
 covers the refusal, and the narrower distribution follows from it.
+
+### Canonical labelling (jinaga-spec#114, S2, 2026-12-05)
+
+The normal form, `Form.canon` and the correspondences of givens are one
+procedure, `JinagaSpec/Label.lean`: individualization and refinement with
+nauty's trace-first leaf order, invariant pruning and automorphism pruning,
+its three choices fixed so that every implementation computes the same
+canonical form byte for byte:
+
+1. **Refinement**: colour refinement (1-WL, `CGraph.colours`). A name's next
+   colour is its rank among the signatures: its colour, then each edge from
+   it once, its label followed by the colour at its other end, sorted;
+   refined until the number of colours stops growing, at most once per node.
+   No fuel: the bound is the node count.
+2. **Target cell** (`targetCell`): the first smallest cell of two or more, in
+   colour order; when every cell is one name, the one of least colour. Chosen
+   because a small cell branches least, and the least colour among cells of
+   that size is a choice every implementation computes alike from the
+   ranks; the first largest cell, nauty's other common rule, gives another
+   canonical form on the path-joined trees (`path-tree`, `nest-4x3`,
+   `lopsided-tree`, `renamed`, `reordered`), so the rule must be fixed.
+3. **Leaf order** (`fullKey`, changed in review, 2026-12-05): the leaf of
+   least key, a leaf's key being its **trace** first and then the
+   specification under its numbering, sorted (`specKey`):
+   `fullKey inv key o = tracePre inv o ++ 0 :: key o`, where
+   `tracePre inv o` is, for each prefix `q` of `o` from `[]` to `o`, `1`
+   followed by `inv q`, and `inv q` is the invariant of the node `q`
+   (`CGraph.invariant`): `listKey (listKey fun n => [n])` of the sorted
+   signatures of the refined graph's names, which hold the cells' sizes in
+   colour order and the quotient. Each invariant ends itself
+   (`CGraph.invariant_delim`), so two equal full keys have equal `specKey`s
+   (`fullKey_key`).
+
+   **The search** (`search`, `searchStep`) keeps the best leaf so far and,
+   below each node, tries the target cell's names in the order of the
+   invariant of the node each individualizes (`byInvariant`, a stable sort).
+   *Invariant pruning*: a name is skipped when the best key so far is less
+   than the trace of the node below it, since every leaf below has a key
+   that starts with that trace (`tracePre_prune`). *Automorphism pruning*: a
+   name is skipped when the first leaf below it (`firstLeaf`, which follows
+   the same invariant order) has the `specKey` of the first leaf below a
+   name already searched at that node: two leaves with one key give an
+   automorphism (`Specification.symmetry_of_named`) that fixes the node and
+   maps the skipped branch onto a searched one (`AutPrunes`,
+   `Specification.autPrunes`). `search_spec` and `canonicalLeaf_least`: the
+   leaf found is reached, and its key is at most that of every leaf of the
+   unpruned tree, so neither pruning changes the result (checked as well by
+   the TypeScript mutant "search without pruning", which must and does agree
+   on every vector it runs on).
+
+   *Rejected: the least `specKey` alone.* The first version of S2 took the
+   leaf of least `specKey`, with no trace, and could prune only by
+   automorphism. On the cycle family (`cycleFamily m`: `m` cycles of three
+   and `m` of four that colour refinement does not split) its search grew
+   exponentially: 0.07 s, 0.56 s, 5.0 s and 41 s for `m` = 1 to 4 in the
+   TypeScript port (the reviewer's measurement). A key that starts with the
+   trace lets a node be judged before its leaves; nauty orders leaves the
+   same way. Two further steps were needed before the family was
+   polynomial, each found by timing: trying the cell's names in invariant
+   order (without it both the worse-trace and the better-trace children were
+   searched in full at each level), and making `firstLeaf` follow that order
+   rather than the cell's own (otherwise the first leaves below two names an
+   automorphism swaps visit the remaining cycles in name order, get
+   different keys, and automorphism pruning never fires).
+
+The specification's graph (`Specification.graph`): its givens and labels; a
+self-edge per declaration, labelled with the type and the scopes
+(existential flags, child names) it sits in; a path condition as an edge each
+way labelled with both role lists; an existential condition as an edge from
+its match's unknown to each unknown it declares, and back. Names are only
+compared for equality, so a legal renaming renames the graph
+(`Specification.graph_renamed`, `CGraph.Renamed.colours`, `targetCell_map`)
+and a reordering keeps its edges (`Specification.edges_reorders`).
+
+*Theorems.* `search_spec`, `tracePre_prune`, `fullKey_key`,
+`canonicalLeaf_least`, `firstLeaf_chosen`, `CGraph.Renamed.invariant`
+(`Proofs/Label.lean`); `Specification.cell_corr`, `named_corr`,
+`fullKey_corr` (corresponding leaves have one trace), `autPrunes`,
+`leastNamed_spec`, `leastNamed_corr`, then
+`normalize_relabel`, `normalize_reorders`, `normalize_rewrites` as before
+(`Proofs/NormalForm.lean`). Same canonical form iff one writing:
+`Specification.normalize_eq_iff`, two specifications have one normal form
+exactly when, their projections dropped, both are writings of one
+specification (from `normalize_rewrites` and `rewrites_normalize`). Every downstream theorem (`Rule.feeds_rewrites`, the `_normalize`
+and `_rewrite` families, `Policy.distributes_rewrite`) holds unchanged. The
+single hypothesis of the relabelling theorems is `LegalRenaming ρ` with
+`(s.relabel ρ).sorted = t.sorted`. `LegalRenaming` quantifies over the
+finitely many labels of `s` and its givens, so it is decided by
+`Specification.isLegalRenaming` (`isLegalRenaming_iff`; the port's
+`isLegalRenaming`), with the vectors `renaming-exchanges` (legal),
+`renaming-merges` and `renaming-names-a-given` (not legal, and the normal
+forms differ).
+
+*Correspondences.* `Specification.correspondences` keeps each bijection of
+the givens under which the two forms have one canonical key (`Form.canon`:
+the same procedure on the form's graph, each condition keyed by its own
+canonical key), each taken inside its givens in the bijection's order. That
+is exactly the bijections under which some bijection of the nodes makes the
+forms equivalent (`Form.equiv`), in the same order
+(**proved**, `mem_correspondences`, `correspondences_eq_search`, below;
+`check-feeds claims` compared the two until then, 1113 pairs on seed 1, all
+agreeing, and no longer does), so sound (`correspondences_sound`) and
+reflexive (`correspondences_refl`). For S4's proofs, which read a
+correspondence as a bijection of the nodes, `mem_correspondences_search`
+states membership in exactly those terms. Trying every bijection enumerated
+14! of them for the lopsided tree once it was no longer refused, and ran out
+of memory (13.7 GB); nothing tries them now: `Form.equiv` is only the
+meaning of equivalence, in the proofs.
+
+*What the canonical key decides* (`CanonKey.lean`, `Proofs/CanonKey.lean`).
+S3 (jinaga-spec#115) states the two halves as `CanonKeySound` and
+`CanonKeyComplete`, for two canonical specifications and orders of their used
+givens of the same types place by place.
+
+- **One key, one form: proved** (`canonKey_sound : CanonKeySound`). Two forms
+  with one key are equivalent (`Form.EquivUnder`, by `Form.equiv`) under the
+  pairing of each node with the node at its place in the other canonical
+  order, which is a bijection of the nodes and new to the givens. The
+  general form is `canon_sound`: for forms well formed inside labels `O` and
+  `O'` of one length (`Form.Wf`), equal keys make the canonical orders, zipped,
+  with `O.zip O'`, a correspondence `Form.equiv` accepts. The induction goes
+  through the key's parse (`canonKey_split`: a key ends itself, so the
+  conditions' keys inside a level's key are read back as a set,
+  `levelKey_split`) and, for each condition, through the pairing by canonical
+  place (`aligned_mem_bijections`, `aligned_of_equiv`), which is the bijection
+  `Form.equiv` asks for. It reads only that the canonical order
+  is some leaf of the labelling search (`canonicalLeaf_found`, from `search_found`), so
+  it holds for whichever leaf is returned, with no hypothesis on pruning.
+- **One form, one key: proved** (`canonKey_complete : CanonKeyComplete`,
+  `Proofs/CanonComplete.lean`). The general form is `canon_complete`: a
+  correspondence taken as a renaming `ρ` (`Form.Corr`: injective on the
+  labels, the forms equivalent under `ρ`'s pairs) keeps the key. `formGraph`
+  renamed is the other form's graph (`Form.Corr.graph`; its edges agree as a
+  set, both ways and from either end), so the search's leaves of one are the
+  other's renamed (`Chosen.map`, `Chosen.unmap`) with the same leaf keys
+  (`Form.Corr.leafKey`), given that the conditions keep their keys
+  (`Form.KeyInv`). Automorphism pruning is sound for a form
+  (`Form.autPrunes`: two first leaves of one key differ by `alignWith`, a
+  correspondence of the form with itself), so the canonical order is the leaf
+  of least key (`Form.canon_least`). Both needs on the conditions come from
+  one induction, on the larger of the two forms: the review's point that a
+  form's `AutPrunes` needs completeness for its own conditions is why
+  `Form.autPrunes` takes `Form.KeyInv` for every pair of them.
+- **The iff** (`canonKey_iff`, `Proofs/Correspond.lean`): for two canonical
+  specifications and orders `o`, `o'` of their used givens of the same types,
+  equal keys exactly when the forms are equivalent under `o.zip o'`
+  (`Form.EquivUnder`). For forms: `Form.key_iff` (equal keys inside `O`, `O'`
+  exactly when some bijection of the nodes, new to `O.zip O'`, relates them).
+  How it relates to `Specification.normalize_eq_iff`: the normal form is a
+  canonical form of the whole specification, givens included, and keeps the
+  givens *by position* (`normalize_given`), so `s.normalize = t.normalize`
+  exactly when the two are rewritings of one specification with the givens in
+  the same places. `canonKey_iff` instead takes the orders of the givens as
+  arguments, so it relates forms under *any* pairing of the givens:
+  a rule and a reader whose givens of one type are written in the other order
+  (`swapped-givens`) have different normal forms, but equal keys under the
+  pairing that swaps them, and so a correspondence. The two are not
+  comparable in general: the normal form also reads the projection, which a
+  form does not, and fixes the givens' places, which `canonKey_iff` takes as
+  arguments; no theorem relates them directly.
+- **The correspondences are exactly the equivalences** (`mem_correspondences`):
+  `γ ∈ s.correspondences t` exactly when both are canonical, `γ` is a
+  bijection of their used givens that keeps types, and `Form.EquivUnder γ`.
+  So comparing keys finds every correspondence that trying every bijection of
+  the nodes does, in the same order (`correspondences_eq_search`, against
+  `Specification.correspondencesSearch`; `mem_correspondences_search` states
+  membership with the bijection of the nodes explicit), and a symmetric form relates each
+  assignment its automorphisms allow and no other. `correspondencesAgree` is
+  gone from `check-feeds claims`.
+- **Correspondences compare keys; `Form.equiv` is only the meaning**
+  (jinaga-spec#114 gap 1). `Specification.correspondences` compares the two forms' canonical
+  keys under each bijection of the givens and tries no bijection of the
+  nodes, at any depth. An earlier draft kept a `Form.equiv` that paired the
+  nodes by canonical place and compared the conditions' keys, proved equal
+  to trying bijections for well-formed forms; review rejected it, because it
+  made `CanonKeySound` quantify over a relation defined by keys, so "one key,
+  one form" said less than it read. `Form.equiv` is again the relation that
+  tries a bijection of each condition's nodes (`CanonKey.lean`), now only a
+  definition; `Form.EquivUnder`, `CanonKeySound` and `CanonKeyComplete` are
+  stated with it. The key-based relation, its port, the proofs that it was
+  the other, and the measurement script are deleted. Every vector
+  is unchanged. The TypeScript content runner takes 20.1, 19.9 and 19.6 s
+  (21.0, 20.8 and 20.9 s with the key-based `equiv`), the normal-form runner
+  81, 78 and 87 s (84, 95 and 87 s): no cost to decide.
+- **Mutants of the key comparison** (`ContentMutants.lean`, `Compare`, which
+  is `Specification.correspondences` with no field changed). Each is caught
+  by `lake exe vectors` on the named vector:
+
+  | mutant | changes | vector |
+  |---|---|---|
+  | admits_iff: match a rule specification that contains the proof's | compare with the key of the rule's form restricted to some of its nodes (`within`) | `sub-feed-not-covered` |
+  | admits_iff: ignore not-exists conditions | drop the conditions before taking the key (`conds`) | `filter-differs-from-rule` |
+  | admits_iff: take the conditions' keys without the conditions inside them | drop the conditions inside conditions (`nested`) | `nested-condition-differs` |
+  | admits_iff: ignore the facts of the tuple merged into givens | drop the typed facts (`typed`) | `group-in-the-tuple` |
+  | read_admitted: compare the conditions' keys as a list, in the order written | append the conditions' keys in the order written (`ordered`) | `conditions-in-either-order` |
+  | read_admitted: take only the first correspondence | keep only the first bijection | `symmetric-givens` |
+
+*Fuel.* The search needs no fuel, so jinaga-spec#104's cost check is gone:
+`Specification.normalizeWithin`, `Rule.fuelLeft`, `Rule.normalizesWithin`,
+`normalizeFuel`, the refusal `normalizationTooCostly` and the vectors'
+`fuelLeft`. The lopsided tree that the cost check refused, once
+`content/rule-normalization-too-costly`, is now `content/rule-lopsided-tree`,
+and loads.
+
+*Cost* (milliseconds in the TypeScript port: the trace-first search, the
+first S2 search by `specKey` alone, and the fuelled one, refused at 10,000
+steps):
+
+| case | trace first | `specKey` alone | fuelled search |
+|---|---|---|---|
+| alike negatives e=8 | 130 | 35 | 16 |
+| path tree 4x3 | 100 | 37 | 987 (refused) |
+| nest 4x3 | 145 | 39 | 11 |
+| lopsided m=4 | 80 | 18 | 1296 (refused) |
+| lopsided m=5 | 327 | 92 | 1801 (refused) |
+| path tree 3x2 | 11 | 2.4 | 3.9 |
+| cycle family m=1 | 64 | 74 | |
+| cycle family m=2 | 696 | 560 | |
+| cycle family m=3 | 3,200 | 5,000 | |
+| cycle family m=4 | 11,494 | 41,000 | |
+
+The trace costs a refinement per child tried, so the small cases are about
+three times slower; the cycle family grows polynomially (the search visits
+one node per unknown, plus the root; on `m` = 1, 2, 3 it evaluates 209,
+1109 and 3366 invariants), where it grew exponentially. In compiled Lean the
+cycle family takes 0.09 s, 1.4 s, 8.4 s and 34 s for `m` = 1 to 4, and every
+other case at most 0.7 s (`lopsided-tree-5`). `CGraph.invariant` binds the
+refined colours once (`let c := G.colours`); written inside the `map`, Lean
+recomputed the refinement for each name, and the family took 18 s at `m` = 2.
+
+*Vectors and mutants* (`vectors/normal-form/`, `run-normal-form-vectors.ts`,
+`check-feeds mutants`). The TypeScript mutants run on the vectors of at most
+20 unknowns (a mutant search has no invariant pruning to keep it polynomial,
+and takes minutes on `cycle-family-2` and up). Refinement that ignores roles
+is caught by `roles-decide-the-order`, `roles-chain` and `cycle-family-1`;
+the first largest cell as target, by the path-joined trees; numbering in
+written order, by `tied-unknowns-b-first` and most others; the least
+`specKey` alone, with no trace (the first S2 leaf order), by
+`cycle-family-1`, so the trace is part of the canonical key and not only a
+speed-up; search without pruning (every leaf, the least `fullKey`; run only
+on vectors of at most 1000 leaves) gives the same normal form on every
+vector it runs on, as it must; taking the first leaf in each target cell's
+own order, not the least (`check-feeds mutants`), by
+`cycles-of-three-and-four` (two cycles, of three and of four, that colour
+refinement alone does not split). The first leaf in the invariant order
+(`firstLeaf`, which the search follows) is the canonical leaf on every named
+vector, the cycle families included: it differs only where refinement after
+individualization ties two names that no automorphism maps, as in two
+strongly regular graphs with one parameter set (the Shrikhande graph and the
+4x4 rook's graph), about 128 unknowns written as a specification, too large
+for a vector. It is still not canonical, and is not a mutant the vectors can
+catch. `children-named-apart` pairs two
+child specifications alike but for their names, their unknowns' names
+exchanged: one normal form.
 
 ### A rule's feeds have no polynomial characterization (jinaga-spec#116, measured 2026-12-05)
 
@@ -3717,11 +3983,12 @@ lists, standard axioms only):
 The completeness proof reads the canonical form's definition (`Form.equiv`,
 `bijections`, `levelForm`) in these places: `correspondences_of_correspondsUnder`,
 `levelForm_noEq`, `levelForm_outer`, `levelForm_flat_outer`, `equiv_parts`,
-`Form.equiv_congr`, `sameUnder_congr`, `equiv_of_cover`,
+`Form.equiv_of_parts`, `sameUnder_congr_right`, `equiv_of_cover`,
 `correspondsUnder_of_covers` and `FlatCovers`, and the search's own
 definitions `Specification.correspondsUnder` and `flatKeep`. S2
-(jinaga-spec#114), which replaces the canonical form, must keep those
-characterizations or redo these steps.
+(jinaga-spec#114), which decides correspondences by canonical keys, keeps
+`Form.equiv` as the definition of one form, and the proof reaches
+`Specification.correspondences` through `mem_correspondences_search` alone.
 
 **Not proved.**
 - How often the search needs the definition. Within the fragment it falls
@@ -3810,41 +4077,61 @@ normal form for a rule's union: it is what `Rule.writingFeeds` is defined by.
 
 **Timings** (`check-feeds membership-timing`, compiled Lean; the port with
 `npx tsx run-membership-vectors.ts DIR` on the same instances, from
-`membership-timing dump DIR`; re-measured 2026-12-05 on the fragment search,
-on a 4-core machine with another job running). The search runs on the share
-specification as written (see above); the rule's normal form, which a loader
-computes once (`Rule.normalizesWithin`, within `normalizeFuel`), is timed
-apart. "planted" is a random graph with a planted Hamiltonian path, "none" a
-random graph with none, and "bipartite" edges both ways between `n/2 + 1`
-vertices and the `n/2 − 1` others, which has none but many paths through all
-but two vertices.
+`membership-timing dump DIR`; measured after the merge of S2,
+jinaga-spec#114, on a 4-core machine with other jobs running). The rule's
+normal form, which a loader computes once, by S2's canonical labelling with
+no fuel, is timed apart from the search a request runs on it. "planted" is
+a random graph with a planted Hamiltonian path, "none" a random graph with
+none, and "bipartite" edges both ways between `n/2 + 1` vertices and the
+`n/2 − 1` others, which has none but many paths through all but two
+vertices. The port's 12-vertex bipartite search was not re-run (1037 s
+before S2, on the share specification).
 
 | instance | matches | Lean: normal form | Lean: search | port: normal form | port: search |
 |---|---|---|---|---|---|
-| eight negatives, 4 feeds | 1 | 6 ms | 0–1 ms | 7–15 ms | 3–20 ms |
-| 6 planted | 16 | refused, 13.3 s | 1 ms | refused, 1.8 s | 2 ms |
-| 6 none | 15 | 1.6 s | 0 ms | 0.21 s | 1 ms |
-| 6 bipartite | 23 | refused, 22.5 s | 2 ms | refused, 2.4 s | 13 ms |
-| 8 planted | 21 | refused, 20.2 s | 3 ms | refused, 2.1 s | 5 ms |
-| 8 none | 19 | 8.3 s | 1 ms | 0.83 s | 2 ms |
-| 8 bipartite | 39 | refused, 50.0 s | 93 ms | refused, 4.2 s | 318 ms |
-| 10 planted | 28 | refused, 34.5 s | 6 ms | refused, 3.0 s | 24 ms |
-| 10 none | 29 | refused, 34.4 s | 7 ms | refused, 3.1 s | 31 ms |
-| 10 bipartite | 59 | refused, 123 s | 4.4 s | refused, 8.0 s | 15.7 s |
-| 12 planted | 33 | refused, 41.8 s | 13 ms | refused, 4.2 s | 47 ms |
-| 12 none | 34 | refused, 44.3 s | 5 ms | refused, 4.1 s | 26 ms |
-| 12 bipartite | 83 | refused, 374 s | 289 s | refused, 16.6 s | 1037 s |
+| eight negatives, 4 feeds | 1 | 17–25 ms | 0–1 ms | 38–74 ms | 4–7 ms |
+| 6 planted | 16 | 132 ms | 1 ms | 84 ms | 2 ms |
+| 6 none | 15 | 89 ms | 0 ms | 53 ms | 1 ms |
+| 6 bipartite | 23 | 479 ms | 2 ms | 322 ms | 9 ms |
+| 8 planted | 21 | 221 ms | 2 ms | 141 ms | 9 ms |
+| 8 none | 19 | 196 ms | 1 ms | 117 ms | 2 ms |
+| 8 bipartite | 39 | 3.4 s | 75 ms | 1.7 s | 336 ms |
+| 10 planted | 28 | 567 ms | 3 ms | 316 ms | 14 ms |
+| 10 none | 29 | 641 ms | 6 ms | 386 ms | 35 ms |
+| 10 bipartite | 59 | 13.7 s | 4.1 s | 7.1 s | 17.9 s |
+| 12 planted | 33 | 1.0 s | 16 ms | 637 ms | 62 ms |
+| 12 none | 34 | 1.1 s | 4 ms | 561 ms | 42 ms |
+| 12 bipartite | 83 | 49.2 s | 264 s | not re-run | not re-run |
+
+Before S2 (the same instances, 2026-12-05), the normal form was searched
+within jinaga-spec#104's fuel (`normalizeFuel`), and "refused" is what that
+fuel refused, after the time shown; the search then ran on the share
+specification as written:
+
+| instance | Lean: normal form | Lean: search | port: normal form | port: search |
+|---|---|---|---|---|
+| 6 planted | refused by #104's fuel, 13.3 s | 1 ms | refused by #104's fuel, 1.8 s | 2 ms |
+| 6 none | 1.6 s | 0 ms | 0.21 s | 1 ms |
+| 6 bipartite | refused by #104's fuel, 22.5 s | 2 ms | refused by #104's fuel, 2.4 s | 13 ms |
+| 8 planted | refused by #104's fuel, 20.2 s | 3 ms | refused by #104's fuel, 2.1 s | 5 ms |
+| 8 none | 8.3 s | 1 ms | 0.83 s | 2 ms |
+| 8 bipartite | refused by #104's fuel, 50.0 s | 93 ms | refused by #104's fuel, 4.2 s | 318 ms |
+| 10 planted | refused by #104's fuel, 34.5 s | 6 ms | refused by #104's fuel, 3.0 s | 24 ms |
+| 10 none | refused by #104's fuel, 34.4 s | 7 ms | refused by #104's fuel, 3.1 s | 31 ms |
+| 10 bipartite | refused by #104's fuel, 123 s | 4.4 s | refused by #104's fuel, 8.0 s | 15.7 s |
+| 12 planted | refused by #104's fuel, 41.8 s | 13 ms | refused by #104's fuel, 4.2 s | 47 ms |
+| 12 none | refused by #104's fuel, 44.3 s | 5 ms | refused by #104's fuel, 4.1 s | 26 ms |
+| 12 bipartite | refused by #104's fuel, 374 s | 289 s | refused by #104's fuel, 16.6 s | 1037 s |
 
 - On random graphs the search is fast, with or without a path: the
   embedding fails or succeeds early.
 - The bipartite family is the worst case the reduction predicts. It grows by
-  a factor of about 50 to 65 for every two vertices: 2 ms, 93 ms, 4.4 s and
-  289 s in Lean. The fragment search is no faster here than the general
+  a factor of about 40 to 65 for every two vertices: 2 ms, 75 ms, 4.1 s and
+  264 s in Lean. The fragment search is no faster here than the general
   search it replaced (3 ms, 78 ms, 4.3 s, 273 s): the embedding dominates.
-- The rule's normal form costs more than the search on every Hamiltonian
-  instance but the largest bipartite one. Its fuel counts steps, not time,
-  so the cost check takes 13 to 374 s in Lean before it refuses. That
-  belongs to S2, which replaces the normal form.
+- With S2 every instance has a normal form, and it costs less than the
+  search on the largest bipartite instance, more on the others; it is
+  computed once per rule, at load, not per request.
 
 **Who still pays for every feed** (acceptance (c)):
 - `Policy.Tupled` and `Policy.Relevant` read every writing feed
@@ -3857,17 +4144,16 @@ but two vertices.
 - The request handlers: `Rule.covers`, `Rule.shares`, the fact read and the
   stream's wake-ups (`Policy.feedUserProofs`, #102), through
   `Rule.assignments`. In Lean and in the port they read `Rule.feeds`, which
-  T7 needs. The port computes `Rule.feeds` once per rule, at load, from
-  every writing feed (`fuelLeft` caches the union for `writingFeeds` and
-  `ruleFeeds`), so the union is materialized there, once per policy, not per
-  request. What a request needs is every correspondence of the requested
+  T7 needs. The port computes `Rule.feeds` once per rule, from every
+  writing feed (cached for `writingFeeds` and `ruleFeeds`), so the union is
+  materialized there, once per policy, not per request. What a request needs is every correspondence of the requested
   feed, not every feed of the rule: `Rule.correspondencesOf`, one search per
   map of the feed's givens, at most `k!` for `k` givens of a type. Serving
   the handlers from it waits on the maintainer's decision above.
 - The loader's check (`Rule.check`) still enumerates. `Rule.isConnectable`
-  lists the connected writings, and the cost check (`Rule.fuelLeft`)
-  normalizes every writing feed. Both run once per policy, behind
-  `tooManyWritings` (`writingBound`), which stays.
+  lists the connected writings, once per policy, behind `tooManyWritings`
+  (`writingBound`), which stays. (Until jinaga-spec#114 the cost check,
+  `Rule.fuelLeft`, also normalized every writing feed.)
 
 ### A policy is validated when it is loaded (jinaga-spec#101, decided 2026-12-04)
 
@@ -3891,7 +4177,7 @@ loader's check of a rule; it returns the first refusal, or none:
 | `notRooted` | `isRootedDeep` | each descendant `RootedMatches` (`isRootedDeep_iff`) | `content/rule-match-without-a-path` (new) |
 | `userNotBound` | `Rule.userBound`: the user query takes the share specification's givens and is well formed, connected and rooted at every depth | `Rule.UserBound` (`Rule.userBound_iff`); every user proof is then bound (`Rule.userProof_bound`) | `content/rule-user-query-without-a-path` (new), `content/user-query-not-bound` |
 | `tooManyWritings` | `writingBound > writingLimit` (jinaga-spec#104's limit, 1000) | the bound itself (a `Nat` comparison) | `content/rule-with-too-many-writings` (new) |
-| `normalizationTooCostly` | `Rule.normalizesWithin normalizeFuel` (jinaga-spec#104's cost check, 10,000 steps) | the test itself (a `Bool`) | `content/rule-normalization-too-costly` (new: `lopsided 4`, bound 1) |
+| `normalizationTooCostly` (removed by jinaga-spec#114: canonical labelling needs no fuel) | `Rule.normalizesWithin normalizeFuel` (jinaga-spec#104's cost check, 10,000 steps) | the test itself (a `Bool`) | `content/rule-normalization-too-costly` (`lopsided 4`, bound 1; now `content/rule-lopsided-tree`, which loads) |
 | `notConnectable` | `Rule.isConnectable` (jinaga-spec#104) | `Rule.Connectable` (`Rule.isConnectable_iff`) | `content/rule-without-connected-order` |
 
 `Rule.check_eq_none` proves it accepts exactly `Rule.Valid`, the

@@ -154,7 +154,7 @@ theorem writeConditions_cut {p : Plan} {owner : Name} {cs cs' : List Condition} 
 before it, in some order, then the match, then the rest. -/
 theorem writeLevel_cut {p : Plan} {ms W : List Match} (hnd : (ms.map (·.unknown.name)).Nodup) {c : Nat}
     (hc : c < ms.length) (hcut : ms[c].cuts = true)
-    (hl : ((levelKey ms).bind fun k => p.levelCuts.lookup k) = some ms[c].unknown.name)
+    (hl : ((levelName ms).bind fun k => p.levelCuts.lookup k) = some ms[c].unknown.name)
     (h : writeLevel p ms = some W) :
     ∃ A w B, W = A ++ w :: B ∧ w.unknown = ms[c].unknown ∧
       writeConditions p ms[c].unknown.name ms[c].conditions = some w.conditions ∧
@@ -164,7 +164,7 @@ theorem writeLevel_cut {p : Plan} {ms W : List Match} (hnd : (ms.map (·.unknown
   obtain ⟨ws, hws, h⟩ := Option.bind_eq_some_iff.1 h
   have hpw := writeMatches_spec hws
   have hlen := hpw.length_eq
-  have hidx : ((levelKey ms).bind fun k => (p.levelCuts.lookup k).bind fun c' =>
+  have hidx : ((levelName ms).bind fun k => (p.levelCuts.lookup k).bind fun c' =>
       (ms.map (·.unknown.name)).idxOf? c') = some c := by
     obtain ⟨k, hk, hk'⟩ := Option.bind_eq_some_iff.1 hl
     rw [hk, Option.bind_some, hk', Option.bind_some, List.idxOf?_eq_some_iff]

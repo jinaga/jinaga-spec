@@ -60,35 +60,7 @@
  "normalForm":
  {"projection": {"type": "composite", "components": []},
   "matches":
-  [{"unknown": {"type": "V", "name": "u0"},
-    "conditions":
-    [{"type": "path",
-      "rolesRight": [],
-      "rolesLeft": [{"predecessorType": "Graph", "name": "graph"}],
-      "labelRight": "g"}]},
-   {"unknown": {"type": "E", "name": "u1"},
-    "conditions":
-    [{"type": "path",
-      "rolesRight": [],
-      "rolesLeft": [{"predecessorType": "V", "name": "from"}],
-      "labelRight": "u0"},
-     {"type": "path",
-      "rolesRight": [],
-      "rolesLeft": [{"predecessorType": "V", "name": "to"}],
-      "labelRight": "u2"}]},
-   {"unknown": {"type": "V", "name": "u2"},
-    "conditions":
-    [{"type": "path",
-      "rolesRight": [],
-      "rolesLeft": [{"predecessorType": "Graph", "name": "graph"}],
-      "labelRight": "g"}]},
-   {"unknown": {"type": "V", "name": "u3"},
-    "conditions":
-    [{"type": "path",
-      "rolesRight": [],
-      "rolesLeft": [{"predecessorType": "Graph", "name": "graph"}],
-      "labelRight": "g"}]},
-   {"unknown": {"type": "E", "name": "u4"},
+  [{"unknown": {"type": "E", "name": "u0"},
     "conditions":
     [{"type": "path",
       "rolesRight": [],
@@ -97,8 +69,8 @@
      {"type": "path",
       "rolesRight": [],
       "rolesLeft": [{"predecessorType": "V", "name": "to"}],
-      "labelRight": "u2"}]},
-   {"unknown": {"type": "Cut", "name": "u6"},
+      "labelRight": "u5"}]},
+   {"unknown": {"type": "Cut", "name": "u1"},
     "conditions":
     [{"type": "path",
       "rolesRight": [],
@@ -106,13 +78,41 @@
       "labelRight": "g"},
      {"type": "existential",
       "matches":
-      [{"unknown": {"type": "X", "name": "u5"},
+      [{"unknown": {"type": "X", "name": "u6"},
         "conditions":
         [{"type": "path",
           "rolesRight": [],
           "rolesLeft": [{"predecessorType": "Cut", "name": "cut"}],
-          "labelRight": "u6"}]}],
-      "exists": false}]}],
+          "labelRight": "u1"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "E", "name": "u2"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "V", "name": "from"}],
+      "labelRight": "u4"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "V", "name": "to"}],
+      "labelRight": "u5"}]},
+   {"unknown": {"type": "V", "name": "u3"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Graph", "name": "graph"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "V", "name": "u4"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Graph", "name": "graph"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "V", "name": "u5"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Graph", "name": "graph"}],
+      "labelRight": "g"}]}],
   "given": [{"label": {"type": "Graph", "name": "g"}, "conditions": []}]},
  "name": "hamiltonian-converging",
  "feedText":

@@ -8,12 +8,12 @@ last checked; check the issue before acting on one.
 
 - **Isomorphism is canonical labelling, with no arbitrary limits** (decided
   by the maintainer 2026-12-05). Implementations use a nauty-class algorithm
-  (colour refinement, individualization and refinement, automorphism
-  pruning). The spec defines the canonical form as that procedure, with its
+  (colour refinement, individualization and refinement, invariant and
+  automorphism pruning). The spec defines the canonical form as that procedure, with its
   refinement, target-cell selector and leaf order fixed, because a feed's
   identity on the wire is a hash of a canonical structure that more than one
   party computes. It drops `writingBound` and `normalizeFuel` and their
-  refusals. This supersedes the limits in the #101 and #104 decisions below.
+  refusals (the fuel went with S2; the bound waits for S4). This supersedes the limits in the #101 and #104 decisions below.
   The spec work (S1–S5) is in `docs/compliance.md`, "The isomorphism
   standard"; S4, a rule's feeds without enumerating its writings, is open
   design. Filed as jinaga-spec#113 (S1) to #117 (S5).
@@ -165,19 +165,16 @@ last checked; check the issue before acting on one.
   are exponential, so #101 refuses a rule whose bound on them exceeds
   1000 (`docs/findings.md`). A rule some of whose matches have no path
   condition has no feeds, as jinaga.js refuses it. Canonical naming is
-  individualization and refinement without a separate colour refinement:
-  the least key over the numberings that, one unknown at a time, give the
-  least key so far, branching on ties but those a checked symmetry takes
-  one followed to (`Specification.symmetric`, `orderings_complete`). Every
-  writing feed is normalized too, so a policy refuses at load a rule whose
-  searches take more than `normalizeFuel` = 10,000 steps
-  (`Rule.normalizesWithin`, about a second in the port; ten alike sibling
-  matches take 16 ms, seven alike negative conditions 0.4 s, where
-  branching on every tie took minutes). The check searches with fuel before
-  anything searches without it, and a loader runs it before it enumerates
-  a rule's writings (`Rule.isConnectable`, `Rule.feeds`). Trees joined by
-  path conditions still branch where the unnumbered unknowns' names do not
-  tell a leaf's parent apart; colour refinement would. A legal renaming is a function of
+  canonical labelling (jinaga-spec#114, `Label.lean`): colour refinement
+  (1-WL) of the specification's graph, individualization of the first
+  smallest non-trivial cell, the leaf of least key with its trace first
+  (`fullKey`), and invariant and automorphism pruning, which never change the
+  result (`canonicalLeaf_least`). The hard cases (path trees 4x3, nests 4x3,
+  lopsided trees of 4 and 5, eight alike negatives) take at most 0.7 s in
+  compiled Lean and 0.33 s in the port; the cycle family of `m` cycles of
+  three and `m` of four, polynomial, 34 s in Lean and 11.5 s in the port at
+  `m` = 4. It needs no fuel, so the fuel and its refusal
+  (`normalizationTooCostly`) are removed. A legal renaming is a function of
   names; one that names two sibling scopes' labels of one name apart is not
   covered. That the cut orders and the deduplication lose no feed is
   checked, not proved. Chosen without the user (the session could not ask);
@@ -188,9 +185,7 @@ last checked; check the issue before acting on one.
   (`isWellFormedDeep`), a match without a path condition at some depth
   (`isRootedDeep`), a bound on its writings over 1000
   (`Specification.writingBound`, jinaga-spec#104's limit: enumerating the
-  writings is exponential), normalizing it and its feeds taking more than
-  10,000 steps (`Rule.normalizesWithin normalizeFuel`, jinaga-spec#104's
-  cost check), no connected writing (`Rule.isConnectable`),
+  writings is exponential), no connected writing (`Rule.isConnectable`),
   cheapest first, so the enumeration runs only under the limit. Each test
   is proved to decide its hypothesis (`Proofs/PolicyCheck.lean`:
   `Rule.check_eq_none`, `Policy.isValid_iff`, `Policy.check_some`), and
@@ -224,13 +219,21 @@ last checked; check the issue before acting on one.
   alias merged by hand do not matter. A correspondence of two
   specifications fixes which given is which; a symmetric form relates each
   assignment its symmetries allow (`symmetric-givens`), and no other by type
-  (`swapped-givens`, jinaga/jinaga.js#477). Two givens equated by the
+  (`swapped-givens`, jinaga/jinaga.js#477): pinned by these vectors, and that the correspondences are exactly these is proved (`mem_correspondences`,
+  jinaga-spec#114). Two givens equated by the
   matches stay two facts, both bound (`givens-equated`, `given-named-twice`).
   `e = d` after a path is the same fact as its hand-merged form
   (`merged-under-the-alias-rule`), and dropping it changes the form
-  (`dropped-identity`, jinaga/jinaga.js#478). The relation is decided here by
-  trying bijections; a port may number forms canonically instead, provided it
-  relates the same pairs and yields the same correspondences. The port's
+  (`dropped-identity`, jinaga/jinaga.js#478). The correspondences are the
+  bijections of the givens under which the two forms have one canonical key
+  (`Form.canon`, jinaga-spec#114): exactly the bijections under which some
+  bijection of the nodes makes the forms equivalent (`Form.equiv`;
+  `mem_correspondences`, `correspondences_eq_search`), so sound
+  (`correspondences_sound`) and complete. Equal canonical keys exactly when
+  the forms are equivalent under the pairing of the givens (`canonKey_iff`,
+  from `canonKey_sound` and `canonKey_complete`; `findings.md`, "What the
+  canonical key decides"). No bijection of the nodes is tried: `Form.equiv`
+  is only the meaning, in the proofs. The port's
   `canonical.ts` replaces `skeleton.ts`, and the probe's `skeleton` check is
   now `canonical`.
 - **A fact read is decided per feed** (jinaga-spec#83, decided 2026-12-03;
@@ -369,7 +372,7 @@ last checked; check the issue before acting on one.
   invariant under rewriting a rule to the same normal form, which every
   legal renaming and reordering has (decision above). Left: a renaming that
   is not a function of names (sibling scopes' labels of one name named
-  apart); canonical naming could also replace `Form.equiv`; that a writing reads as
+  apart); canonical keys replaced `Form.equiv` (jinaga-spec#114); that a writing reads as
   the rule does is checked (`Specification.readsAs`), not proved; that the
   cut orders and the deduplication lose no feed is checked (`check-feeds`),
   not proved. jinaga/jinaga.js#480 waits on the decision.

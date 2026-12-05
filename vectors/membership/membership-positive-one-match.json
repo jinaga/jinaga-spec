@@ -31,7 +31,7 @@
  "normalForm":
  {"projection": {"type": "composite", "components": []},
   "matches":
-  [{"unknown": {"type": "D", "name": "u2"},
+  [{"unknown": {"type": "D", "name": "u0"},
     "conditions":
     [{"type": "path",
       "rolesRight": [],
@@ -44,16 +44,16 @@
         [{"type": "path",
           "rolesRight": [],
           "rolesLeft": [{"predecessorType": "D", "name": "d"}],
-          "labelRight": "u2"}]}],
+          "labelRight": "u0"}]}],
       "exists": false},
      {"type": "existential",
       "matches":
-      [{"unknown": {"type": "P", "name": "u0"},
+      [{"unknown": {"type": "P", "name": "u2"},
         "conditions":
         [{"type": "path",
           "rolesRight": [],
           "rolesLeft": [{"predecessorType": "D", "name": "d"}],
-          "labelRight": "u2"}]}],
+          "labelRight": "u0"}]}],
       "exists": true}]}],
   "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
  "name": "membership-positive-one-match",

@@ -55,7 +55,7 @@
  "normalForm":
  {"projection": {"type": "composite", "components": []},
   "matches":
-  [{"unknown": {"type": "M", "name": "u5"},
+  [{"unknown": {"type": "M", "name": "u0"},
     "conditions":
     [{"type": "path",
       "rolesRight": [],
@@ -63,36 +63,12 @@
       "labelRight": "g"},
      {"type": "existential",
       "matches":
-      [{"unknown": {"type": "P2", "name": "u1"},
+      [{"unknown": {"type": "P1", "name": "u1"},
         "conditions":
         [{"type": "path",
           "rolesRight": [],
           "rolesLeft": [{"predecessorType": "M", "name": "m"}],
-          "labelRight": "u5"},
-         {"type": "existential",
-          "matches":
-          [{"unknown": {"type": "B", "name": "u0"},
-            "conditions":
-            [{"type": "path",
-              "rolesRight": [],
-              "rolesLeft": [{"predecessorType": "P2", "name": "p2"}],
-              "labelRight": "u1"}]}],
-          "exists": false}]},
-       {"unknown": {"type": "P1", "name": "u4"},
-        "conditions":
-        [{"type": "path",
-          "rolesRight": [],
-          "rolesLeft": [{"predecessorType": "M", "name": "m"}],
-          "labelRight": "u5"},
-         {"type": "existential",
-          "matches":
-          [{"unknown": {"type": "A2", "name": "u2"},
-            "conditions":
-            [{"type": "path",
-              "rolesRight": [],
-              "rolesLeft": [{"predecessorType": "P1", "name": "p1"}],
-              "labelRight": "u4"}]}],
-          "exists": false},
+          "labelRight": "u0"},
          {"type": "existential",
           "matches":
           [{"unknown": {"type": "A1", "name": "u3"},
@@ -100,7 +76,31 @@
             [{"type": "path",
               "rolesRight": [],
               "rolesLeft": [{"predecessorType": "P1", "name": "p1"}],
-              "labelRight": "u4"}]}],
+              "labelRight": "u1"}]}],
+          "exists": false},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "A2", "name": "u4"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "P1", "name": "p1"}],
+              "labelRight": "u1"}]}],
+          "exists": false}]},
+       {"unknown": {"type": "P2", "name": "u2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "M", "name": "m"}],
+          "labelRight": "u0"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "B", "name": "u5"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "P2", "name": "p2"}],
+              "labelRight": "u2"}]}],
           "exists": false}]}],
       "exists": true}]}],
   "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},

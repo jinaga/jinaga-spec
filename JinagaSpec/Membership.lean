@@ -1,4 +1,5 @@
 import JinagaSpec.Content
+import JinagaSpec.CanonKey
 
 /-!
 # Is a feed one of a rule's? (jinaga-spec#116, S4)
@@ -59,14 +60,20 @@ proved. Written in the same portable subset as `Split.lean`.
 -/
 namespace JinagaSpec
 
+/-- Every feed of every writing of the normal form `n` that connects every
+feed: `Rule.writingFeeds` of a rule whose share specification has the
+normal form `n`. -/
+def writingFeedsOf (n : Specification) : List Specification :=
+  ((writingsOf n).filter Specification.isFeedable).flatMap Specification.feeds
+
 /-! ## Writing a plan -/
 
 /-- The level's key: the name of its first match's unknown. -/
-def levelKey (ms : List Match) : Option Name := ms.head?.map (·.unknown.name)
+def levelName (ms : List Match) : Option Name := ms.head?.map (·.unknown.name)
 
 /-- An existential condition's key: its level's. -/
 def Condition.key : Condition → Option Name
-  | .existential _ ms => levelKey ms
+  | .existential _ ms => levelName ms
   | .path _ => none
 
 /-- Where to cut a writing: for a level (by key), the match cut at (by
@@ -99,7 +106,7 @@ mutual
   def writeLevel (p : Plan) (ms : List Match) : Option (List Match) :=
     (writeMatches p ms).bind fun ws =>
       (planOrder (fun i j => ms[i]?.any fun x => ms[j]?.any fun y => x.needs y) (fun i => ms[i]?.any (·.cuts))
-        ms.length ((levelKey ms).bind fun k => (p.levelCuts.lookup k).bind fun c => (ms.map (·.unknown.name)).idxOf? c)
+        ms.length ((levelName ms).bind fun k => (p.levelCuts.lookup k).bind fun c => (ms.map (·.unknown.name)).idxOf? c)
         (fun i => ms[i]?.any fun m => p.matchesBefore.contains m.unknown.name)).map fun o => o.filterMap (ws[·]?)
   termination_by (sizeOf ms, 1)
 
@@ -294,7 +301,7 @@ def flatVerdict (n f : Specification) (γ φ : List (Name × Name)) : Option Ver
   let sites := flatSites n.matchList
   let lam := f.form.nodes.map fun x => (x.name, (φ.lookup x.name).getD x.name)
   (flatCut sites (lam.map (·.2))).bind fun c =>
-    flatCheck n f γ lam (flatPlan (levelKey n.matchList) (lam.map (·.2)) c (flatKeep sites f.form (lam ++ γ) c))
+    flatCheck n f γ lam (flatPlan (levelName n.matchList) (lam.map (·.2)) c (flatKeep sites f.form (lam ++ γ) c))
 
 /-- The search in the fragment: some embedding whose verdict is `found`, or
 `unknown`, the first it meets. -/

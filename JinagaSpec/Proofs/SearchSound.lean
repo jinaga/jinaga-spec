@@ -108,7 +108,7 @@ theorem equiv_of_cover {G : List Label} {Q Q' : List Match} {π : List (Name × 
   have hcond : ∀ {Q : List Match}, (∀ q ∈ Q, ∀ c ∈ q.conditions, c.isFlat q.unknown.name = true) →
       ∀ q ∈ Q, ∀ e ns, Condition.existential e ns ∈ q.conditions → ∀ outer, levelForm e id outer ns = levelForm e id [] ns :=
     fun hQ q hq e ns hc outer => levelForm_flat_outer (hQ q hq _ hc)
-  refine Form.equiv_congr h (fun l => ?_) (fun x => by rw [ht, ht']) (fun x => ?_) (fun c hcm => ?_) (fun c hcm => ?_)
+  refine Form.equiv_of_parts h (fun l => ?_) (fun x => by rw [ht, ht']) (fun x => ?_) (fun c hcm => ?_) (fun c hcm => ?_)
   · rw [hn, hn']
     constructor
     · rintro ⟨q, hq, rfl⟩

@@ -34,7 +34,19 @@
  "normalForm":
  {"projection": {"type": "composite", "components": []},
   "matches":
-  [{"unknown": {"type": "D", "name": "u2"},
+  [{"unknown": {"type": "D", "name": "u0"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "u1"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Y", "name": "u3"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "D", "name": "e"}],
+          "labelRight": "u0"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "D", "name": "u1"},
     "conditions":
     [{"type": "path",
       "rolesRight": [],
@@ -42,24 +54,12 @@
       "labelRight": "g"},
      {"type": "existential",
       "matches":
-      [{"unknown": {"type": "X", "name": "u0"},
+      [{"unknown": {"type": "X", "name": "u2"},
         "conditions":
         [{"type": "path",
           "rolesRight": [],
           "rolesLeft": [{"predecessorType": "D", "name": "d"}],
-          "labelRight": "u2"}]}],
-      "exists": false}]},
-   {"unknown": {"type": "D", "name": "u3"},
-    "conditions":
-    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "u2"},
-     {"type": "existential",
-      "matches":
-      [{"unknown": {"type": "Y", "name": "u1"},
-        "conditions":
-        [{"type": "path",
-          "rolesRight": [],
-          "rolesLeft": [{"predecessorType": "D", "name": "e"}],
-          "labelRight": "u3"}]}],
+          "labelRight": "u1"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
  "name": "membership-equality",

@@ -1,0 +1,214 @@
+// Canonical labelling (Label.lean, jinaga-spec#114): individualization and
+// refinement, its three choices fixed so that every implementation computes
+// the same canonical form, byte for byte.
+//
+//   1. Refinement (`colours`): colour refinement (1-WL). A name's colour
+//      becomes its rank among the signatures: its colour, then each edge from
+//      it once, its label followed by the colour at its other end, sorted.
+//   2. Target cell (`targetCell`): the first smallest cell of two or more, in
+//      colour order; when every cell is one name, the one of least colour.
+//   3. Leaf order (`fullKey`): the leaf of least key, where a leaf's key is
+//      its trace (`tracePre`: for each node from the root, `1` and the node's
+//      invariant, `invariant`), then `0`, then the structure's own key.
+//
+// The search (`search`) tries the names of each target cell in the order of
+// the invariant of the node below each (`byInvariant`); it skips a name when
+// the best key so far is less than that node's trace (invariant pruning,
+// `tracePre_prune`), or when the first leaf below it (`firstLeaf`, in that
+// same order) has the key of the first leaf below a name searched
+// (automorphism pruning). Neither changes the result (`canonicalLeaf_least`): proved for the
+// normal form (`Specification.autPrunes`) and for `Form.canon` (`Form.autPrunes`).
+
+/** A key: a list of numbers, compared item by item, a key before every longer one it starts. */
+export type Key = number[];
+
+/** Keys compared item by item, a key before every longer one it starts (Lean's `List` order on `Nat`). */
+export const compareKeys = (a: Key, b: Key): number => {
+    for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return a.length - b.length;
+};
+
+// The key writers: each writes its key onto `out`, the same numbers as Lean's
+// lists, without building one list per part; `keyOf` gives the key itself.
+// The one copy of each, for writings.ts and canonical.ts alike.
+export type Out = number[];
+
+/** The key a writer writes, as a list (`keyOf`). */
+export const keyOf = <T>(key: (out: Out, x: T) => void) => (x: T): Key => { const out: Out = []; key(out, x); return out; };
+
+/** The list, each item written by `key`: `1` before each, `0` after the last (`listKey`). */
+export const listKeyOn = <T>(key: (out: Out, x: T) => void, out: Out, xs: T[]): void => {
+    for (const x of xs) { out.push(1); key(out, x); }
+    out.push(0);
+};
+
+/** A name as its characters' code points, not UTF-16 code units: `for ... of` walks code points, as Lean's
+ * `String.toList` does (`nameKey`). */
+export const nameKeyOn = (out: Out, n: string): void => {
+    for (const c of n) out.push(1, c.codePointAt(0)!);
+    out.push(0);
+};
+
+/** A role: its name, then its predecessor type (`roleKey`). */
+export const roleKeyOn = (out: Out, r: { name: string; predecessorType: string }): void => {
+    nameKeyOn(out, r.name); nameKeyOn(out, r.predecessorType);
+};
+
+/** The list, each item's key from `key` (`listKey`). */
+export const listKey = <T>(key: (x: T) => Key, xs: T[]): Key => {
+    const out: Out = [];
+    listKeyOn((o: Out, x: T) => { o.push(...key(x)); }, out, xs);
+    return out;
+};
+export const nameKey = keyOf(nameKeyOn);
+export const roleKey = keyOf(roleKeyOn);
+
+/** The keys, sorted (`sortKeys`). */
+export const sortKeys = (ks: Key[]): Key[] => [...ks].sort(compareKeys);
+
+/** Where `x` first is in `xs`, if it is there (`indexIn`). */
+export const indexIn = (x: string, xs: string[]): number | undefined => {
+    const i = xs.indexOf(x);
+    return i >= 0 ? i : undefined;
+};
+
+/** The item of `x :: xs` with the least key; the first of them, if several (`minByKey`). */
+export const minByKey = <T>(key: (x: T) => Key, x: T, xs: T[]): T =>
+    xs.reduce((m, y) => compareKeys(key(m), key(y)) <= 0 ? m : y, x);
+
+/** The renaming that takes the `i`th of `o2` to the `i`th of `o1`, and keeps every other name (`alignWith`). */
+export const alignWith = (o1: string[], o2: string[]) => (x: string): string => {
+    const i = indexIn(x, o2);
+    return i === undefined ? x : (o1[i] ?? x);
+};
+
+/** Colours by name; a name the table lacks is `0` (`lookup`). */
+export type Table = Map<string, number>;
+export const lookup = (t: Table, x: string): number => t.get(x) ?? 0;
+
+/** A coloured graph (`CGraph`): names, each with a colour, and labelled edges between them. */
+export type CGraph = { nodes: string[]; colour: (x: string) => Key; edges: [string, Key, string][] };
+
+/** Each name with its rank by its key: how many of the names have a smaller key (`rankBy`). */
+export const rankBy = (keys: [string, Key][]): Table => {
+    const t: Table = new Map();
+    for (const [x, k] of keys) if (!t.has(x)) t.set(x, keys.filter(([, k2]) => compareKeys(k2, k) < 0).length);
+    return t;
+};
+
+/** Each edge from each name, once each (`(G.edges.filter (·.1 == x)).eraseDups`). */
+const edgesFrom = (G: CGraph): Map<string, [Key, string][]> => {
+    const out = new Map<string, [Key, string][]>(), seen = new Set<string>();
+    for (const e of G.edges) {
+        const id = JSON.stringify(e);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (!out.has(e[0])) out.set(e[0], []);
+        out.get(e[0])!.push([e[1], e[2]]);
+    }
+    return out;
+};
+
+/** What `x` is in a round of refinement under the colours `c` (`CGraph.signature`). */
+const signature = (from: Map<string, [Key, string][]>, c: Table, x: string): Key =>
+    [lookup(c, x), ...listKey((k: Key) => k, sortKeys((from.get(x) ?? []).map(([l, y]) => [...l, lookup(c, y)])))];
+
+/** How many colours the table gives (`colourCount`). */
+const colourCount = (c: Table): number => {
+    const values = new Set(c.values());
+    let n = 0;
+    for (let i = 0; i < c.size; i++) if (values.has(i)) n++;
+    return n;
+};
+
+/** The refinement (`CGraph.colours`, `CGraph.refineFrom`): ranked colours, refined at most a round for each node. */
+export const colours = (G: CGraph): Table => {
+    const from = edgesFrom(G);
+    let c = rankBy(G.nodes.map(x => [x, G.colour(x)]));
+    for (let n = G.nodes.length; n > 0; n--) {
+        const c2 = rankBy(G.nodes.map(x => [x, signature(from, c, x)]));
+        if (colourCount(c2) <= colourCount(c)) break;
+        c = c2;
+    }
+    return c;
+};
+
+/** What the target cell is chosen by, for the cell of `u` among `r` (`cellKey`). */
+const cellKey = (c: Table, r: string[], u: string): Key => {
+    const size = r.filter(v => lookup(c, v) === lookup(c, u)).length;
+    return size >= 2 ? [0, size, lookup(c, u)] : [1, lookup(c, u)];
+};
+
+/** The target cell among the names `r` not yet individualized, coloured `c` (`targetCell`). */
+export const targetCell = (c: Table, r: string[]): string[] => {
+    const keys = r.map(u => [u, cellKey(c, r, u)] as [string, Key]);
+    return keys.filter(([, k]) => keys.every(([, k2]) => compareKeys(k, k2) <= 0)).map(([u]) => u);
+};
+
+export type Cell = (p: string[], r: string[]) => string[];
+
+/** The best leaf so far, with its key, if any (`Best`). */
+export type Best = [string[], Key] | undefined;
+
+/** The invariant of a node: the sorted signatures of its graph's names under its colours (`CGraph.invariant`). */
+export const invariant = (G: CGraph): Key => {
+    const from = edgesFrom(G), c = colours(G);
+    return listKey((k: Key) => listKey((n: number) => [n], k), sortKeys(G.nodes.map(x => signature(from, c, x))));
+};
+
+/** The trace of the path `p`: for the node at each of its prefixes, `1` and its invariant (`tracePre`). */
+export const tracePre = (inv: (p: string[]) => Key, p: string[]): Key => {
+    const out: Key = [];
+    for (let i = 0; i <= p.length; i++) out.push(1, ...inv(p.slice(0, i)));
+    return out;
+};
+
+/** The key of a leaf: its trace, `0`, then its own key (`fullKey`). */
+export const fullKey = (inv: (p: string[]) => Key, key: (o: string[]) => Key, o: string[]): Key =>
+    [...tracePre(inv, o), 0, ...key(o)];
+
+/** The better of the best so far and the leaf `o` of key `k`; the best so far if they tie (`improve`). */
+export const improve = (b: Best, o: string[], k: Key): Best => b !== undefined && compareKeys(b[1], k) <= 0 ? b : [o, k];
+
+/** The best so far beats every leaf whose key starts with `t` (`beats`). */
+export const beats = (b: Best, t: Key): boolean => b !== undefined && compareKeys(b[1], t) < 0;
+
+/** The names of a target cell in the order of the invariant each gives the node it individualizes, stably (`byInvariant`). */
+export const byInvariant = (inv: (p: string[]) => Key, p: string[], cs: string[]): string[] =>
+    cs.map(u => [inv([...p, u]), u] as [Key, string]).sort((a, b) => compareKeys(a[0], b[0])).map(e => e[1]);
+
+/** The leaf below `p`, the names `r` left, the search reaches first: each time, the first name `byInvariant` gives (`firstLeaf`). */
+export const firstLeaf = (cell: Cell, inv: (p: string[]) => Key, n: number, p: string[], r: string[]): string[] => {
+    while (n > 0 && r.length > 0) {
+        const u = byInvariant(inv, p, cell(p, r))[0];
+        if (u === undefined) return p;
+        p = [...p, u]; r = r.filter(x => x !== u); n--;
+    }
+    return p;
+};
+
+/**
+ * The search below the node `p`, the names `r` left, `t` its trace, `b` the best so far: the best after it (`search`).
+ * Each name `u` of the target cell, in the order `byInvariant` gives (`searchStep`), is skipped when the best so far
+ * beats the trace of the node below it (invariant pruning), or when the first leaf below it has the key of the first
+ * leaf below a name searched (automorphism pruning); otherwise the search goes below it.
+ */
+export function search(cell: Cell, inv: (p: string[]) => Key, key: (o: string[]) => Key, n: number, p: string[], r: string[], t: Key, b: Best): Best {
+    if (r.length === 0) return improve(b, p, [...t, 0, ...key(p)]);
+    if (n === 0) return b;
+    const seen: Key[] = [];
+    for (const u of byInvariant(inv, p, cell(p, r))) {
+        const rest = r.filter(x => x !== u);
+        const t2 = [...t, 1, ...inv([...p, u])];
+        if (beats(b, t2)) continue;
+        const k = key(firstLeaf(cell, inv, n - 1, [...p, u], rest));
+        if (seen.some(k2 => compareKeys(k2, k) === 0)) continue;
+        b = search(cell, inv, key, n - 1, [...p, u], rest, t2, b);
+        seen.push(k);
+    }
+    return b;
+}
+
+/** The canonical leaf: the leaf of least key (`fullKey`) the search finds from nothing individualized (`canonicalLeaf`). */
+export const canonicalLeaf = (cell: Cell, inv: (p: string[]) => Key, key: (o: string[]) => Key, domain: string[]): Best =>
+    search(cell, inv, key, domain.length, [], domain, tracePre(inv, []), undefined);

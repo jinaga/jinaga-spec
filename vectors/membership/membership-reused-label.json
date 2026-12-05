@@ -31,7 +31,7 @@
  "normalForm":
  {"projection": {"type": "composite", "components": []},
   "matches":
-  [{"unknown": {"type": "Document", "name": "u1"},
+  [{"unknown": {"type": "Document", "name": "u0"},
     "conditions":
     [{"type": "path",
       "rolesRight": [],
@@ -39,21 +39,21 @@
       "labelRight": "g"},
      {"type": "existential",
       "matches":
-      [{"unknown": {"type": "Deleted", "name": "u0"},
+      [{"unknown": {"type": "Deleted", "name": "u1"},
         "conditions":
         [{"type": "path",
           "rolesRight": [],
           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-          "labelRight": "u1"}]}],
+          "labelRight": "u0"}]}],
       "exists": false},
      {"type": "existential",
       "matches":
-      [{"unknown": {"type": "Hidden", "name": "u0"},
+      [{"unknown": {"type": "Hidden", "name": "u1"},
         "conditions":
         [{"type": "path",
           "rolesRight": [],
           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-          "labelRight": "u1"}]}],
+          "labelRight": "u0"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "name": "membership-reused-label",

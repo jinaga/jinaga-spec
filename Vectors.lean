@@ -732,34 +732,32 @@ def refusalName : RuleRefusal → String
   | .notRooted => "notRooted"
   | .userNotBound => "userNotBound"
   | .tooManyWritings => "tooManyWritings"
-  | .normalizationTooCostly => "normalizationTooCostly"
   | .notConnectable => "notConnectable"
 
 def rulesToJson (rules : List Rule) : Json :=
   Json.arr (rules.map fun r =>
-    let left := r.fuelLeft normalizeFuel
     Json.mkObj [("share", specificationToJson r.share), ("shareText", describeSpecification r.share),
-      -- A rule the cost check refuses is never normalized (`Rule.normalizesWithin`):
-      -- its `connectable` and `normalForm` are null.
-      ("connectable", if left.isSome then Json.bool r.isConnectable else Json.null),
-      ("normalForm", if left.isSome then specificationToJson r.share.normalize else Json.null),
+      ("connectable", Json.bool r.isConnectable),
+      ("normalForm", specificationToJson r.share.normalize),
       ("refusal", match r.check with | some e => Json.str (refusalName e) | none => Json.null),
-      ("fuelLeft", match left with | some n => Json.num n | none => Json.null),
       ("user", match r.user with | some q => specificationToJson q | none => Json.null),
       ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray
 
-/-- A normal form vector: the share specification of a rule, its normal form
-unless the fuel refuses it, and what the searches leave of `normalizeFuel`,
-for the rule (`Rule.fuelLeft`) and for its share specification alone. -/
+/-- A normal form vector: a specification and its normal form, with the
+normal form's key (`specKey`), and for a pair, the other specification, its
+normal form and key, and whether the two are one writing. -/
 def normalFormVector (c : NormalFormCase) : Json :=
-  let rule : Rule := { share := c.share, user := none }
-  let left := rule.fuelLeft normalizeFuel
-  let shareLeft := c.share.normalizeWithin normalizeFuel
-  Json.mkObj [("name", c.name), ("description", c.description), ("share", specificationToJson c.share),
-    ("shareText", describeSpecification c.share),
-    ("normalForm", match shareLeft with | some (n, _) => specificationToJson n | none => Json.null),
-    ("shareFuelLeft", match shareLeft with | some (_, f) => Json.num f | none => Json.null),
-    ("fuelLeft", match left with | some n => Json.num n | none => Json.null)]
+  let keyJson (s : Specification) : Json := Json.arr ((specKey s).map fun (n : Nat) => Json.num (n : Lean.JsonNumber)).toArray
+  Json.mkObj ((([("name", c.name), ("description", c.description), ("share", specificationToJson c.share),
+    ("shareText", describeSpecification c.share), ("normalForm", specificationToJson c.share.normalize),
+    ("key", keyJson c.share.normalize)] : List (String × Json)) ++
+    match c.other with
+    | some o => [("other", specificationToJson o), ("otherText", describeSpecification o),
+        ("otherNormalForm", specificationToJson o.normalize), ("otherKey", keyJson o.normalize), ("same", Json.bool c.same)]
+    | none => []) ++
+    (if c.renamedBy.isEmpty then [] else
+      [("renaming", Json.arr (c.renamedBy.map fun (x, y) => Json.arr #[Json.str x, Json.str y]).toArray),
+        ("legalRenaming", Json.bool (c.share.isLegalRenaming (renamingOf c.renamedBy)))]))
 
 def readResponseToJson : ReadResponse → Json
   | .results rs => Json.mkObj [("status", Json.num 200), ("code", "ok"), ("results", resultsToJson rs)]
@@ -1072,7 +1070,7 @@ normal form the cost check refuses (`rule-normalization-too-costly`). -/
 def checkMembershipCases : IO Unit := do
   for (name, rules, feeds) in contentCases.map (fun c => (c.name, c.rules ++ c.rewritten, c.spec.feeds)) ++
       streamCases.map (fun c => (c.name, c.rules, [c.feed])) do
-    for R in rules.filter (·.share.normalizeWithin normalizeFuel |>.isSome) do
+    for R in rules do
       for f in feeds ++ rules.flatMap (·.share.feeds) do
         unless searchAgrees R f do
           throw <| IO.userError s!"case {name}: the membership search differs from the definition on a feed"
@@ -1105,6 +1103,12 @@ def main (args : List String) : IO Unit := do
   unless (tiedUnknowns false).normalize.beq (tiedUnknowns true).normalize do
     throw <| IO.userError "tiedUnknowns has two normal forms"
   for c in normalFormCases do
+    if let some o := c.other then
+      unless c.share.normalize.beq o.normalize == c.same do
+        throw <| IO.userError s!"{c.name}: the normal forms are not as the case says"
+    -- A legal renaming keeps the normal form (`normalize_relabel`).
+    if !c.renamedBy.isEmpty && c.share.isLegalRenaming (renamingOf c.renamedBy) && !c.same then
+      throw <| IO.userError s!"{c.name}: a legal renaming with another normal form"
     IO.FS.writeFile (normalFormDir / s!"{c.name}.json") ((normalFormVector c).pretty ++ "\n")
   let factReadDir := root / "fact-read"
   IO.FS.createDirAll factReadDir

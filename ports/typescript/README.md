@@ -76,7 +76,9 @@ class that `PORT` exports. The harness builds each vector's policy from its
 data. A reader may have a fact's content only if some rule returns it
 (jinaga-spec#88, `admits`): some descendant of the presented specification has
 the canonical form (`canonical.ts`, the port of `Canonical.lean`) of some
-descendant of the rule's share specification, conditions and tuple included;
+descendant of the rule's share specification, conditions and tuple included
+(its correspondences are the bijections of the givens under which the two
+forms have one canonical key, `canon`, by the procedure of `label.ts`);
 under the assignment of givens that correspondence fixes, the rule's user
 query, bound, yields the reader by `confirms` (or the rule has none); and the
 rule descendant's own matches, run with that assignment and projecting every
@@ -116,28 +118,22 @@ conditions, and normalizes each writing feed but those that sort as one
 before them (`firstOfSorted`). This reference port computes them once per
 rule object (`WeakMap`); an implementation computes them once per rule when
 it loads the policy and keeps them for its life, as the Lean checks do
-(`Prepared`, `ContentMutants.lean`). It must refuse at load a rule whose
-normal forms take more than `normalizeFuel` (10,000) steps to find
-(`normalizesWithin`, `Rule.normalizesWithin`), about a second here: ten
-alike sibling matches take 16 ms and seven alike negative conditions 0.4 s
-(`docs/findings.md`, "The cost, and a limit for jinaga-spec#101"). It runs
-the check before `isConnectable`, `writingFeeds` or `ruleFeeds`, which
-search without fuel; the check searches the share specification's normal
-form with fuel first and enumerates the writings from it. Each rule in the
-content and fact read vectors carries `fuelLeft`, which
-`fuelLeft(normalizeFuel, rule)` must equal, and the normal form vectors
-(`npm run --silent normal-form`) pin it, and the normal form, for rules
-whose unknowns tie; a search that prunes no tie, and one that prunes every
-tie, each fail one. It must also refuse at load, as `checkRule` does (`tooManyWritings`),
+(`Prepared`, `ContentMutants.lean`). The normal form vectors (`npm run --silent normal-form`) pin the
+canonical forms and their keys, and pairs that are one writing or not, and
+check five mutants of the procedure, among them the least `specKey` alone
+with no trace, on the vectors of at most 20 unknowns, the search without
+pruning only on those of at most 1000 leaves (`vectors/README.md`). It must also refuse at load, as `checkRule` does (`tooManyWritings`),
 a rule whose bound on its writings exceeds 1000 (`docs/findings.md`, "A
 rule's feeds are those of every writing of it"): a level of `n` matches,
 `c` of them with a negative condition, contributes `1 + c · 2ⁿ⁻¹` orders; a
 match with `e` existential conditions that are not plain positive ones,
 `min(e!, 1 + e · 2ᵉ⁻¹)`; and the bounds of nested levels and child
 specifications multiply. The normal form (`normalize` in `writings.ts`, the
-port of `NormalForm.lean`) names the unknowns canonically, trying each
-unknown that ties for the next number but those a checked symmetry takes a
-tried one to (`symmetricOf`), and sorts by a structural key whose
+port of `NormalForm.lean`) names the unknowns canonically by the procedure of
+`label.ts` (the port of `Label.lean`: colour refinement, the first smallest
+cell of two or more as the target cell, the leaf of least key with its trace
+first, `fullKey`, and invariant and automorphism pruning), run on the
+specification's graph (`specEdges`, `specGraph`), and sorts by a structural key whose
 names are compared by code point (`Array.from`), not by UTF-16 code unit,
 as Lean's `String.toList` does. Each rule's `normalForm` in the content and
 fact read vectors must equal the port's `normalize` of its share
@@ -172,18 +168,15 @@ cheapest first, `isWellFormed` of the share specification (and no
 conditions on a given, as `bound` refuses them), `isRootedDeep`,
 `userBound` (the user query, if any, passes `bound` with the share
 specification's givens), `writingBound` against `writingLimit` (1000, jinaga-spec#104's limit, so
-that the writings are enumerated only for a rule with few),
-`normalizesWithin(normalizeFuel, rule)` (jinaga-spec#104's cost check, so
-that normalizing its feeds stays within about a second; a loader must run
-it before anything that enumerates writings or normalizes them), and
+that the writings are enumerated only for a rule with few), and
 `isConnectable`, and returns `notWellFormed`, `notRooted`, `userNotBound`,
-`tooManyWritings`, `normalizationTooCostly`, `notConnectable`,
+`tooManyWritings`, `notConnectable`,
 or null (`Rule.check`, decided by `Rule.check_eq_none`). The handlers do not
 call it: like Lean's, they run on any policy, and the vectors whose rules it
 refuses (`refusal` not null: `rule-declares-reserved-label`,
 `rule-match-without-a-path`, `rule-user-query-without-a-path`,
 `user-query-not-bound`, `rule-with-too-many-writings`,
-`rule-normalization-too-costly`, `rule-without-connected-order`) check what
+`rule-without-connected-order`) check what
 they answer all the same. T6 on the content read (`admits_local`,
 `read_local`) asks only that every rule be connectable, which a policy
 `loadPolicy` accepts is.
@@ -335,8 +328,8 @@ read and the stream's wake-ups, read `ruleFeeds` (`Rule.feeds`, one feed of
 each normal form), as Lean's `Rule.covers` and T7 do, not the search: the
 search is proved equal to the definition over every writing feed
 (`Rule.writingFeeds`), and whether that gives the same correspondences as
-`Rule.feeds` is not proved. The loader computes every writing feed once per
-rule (`fuelLeft`, cached for `writingFeeds` and `ruleFeeds`). Needs no
+`Rule.feeds` is not proved. The store computes every writing feed once per
+rule (cached for `writingFeeds` and `ruleFeeds`). Needs no
 jinaga.js checkout.
 
 ## Content-hash vectors

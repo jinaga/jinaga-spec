@@ -38,11 +38,12 @@ proof runs through these files:
 The completeness proof reads the canonical form's definition (`Form.equiv`,
 `bijections`, `levelForm`) in these places: `correspondences_of_correspondsUnder`,
 `levelForm_noEq`, `levelForm_outer`, `levelForm_flat_outer`, `equiv_parts`,
-`Form.equiv_congr`, `sameUnder_congr`, `equiv_of_cover`,
+`Form.equiv_of_parts`, `sameUnder_congr_right`, `equiv_of_cover`,
 `correspondsUnder_of_covers` and `FlatCovers`, and the search's own
 definitions `Specification.correspondsUnder` and `flatKeep`. S2
-(jinaga-spec#114), which replaces the canonical form, must keep those
-characterizations or redo these steps. How often the search needs the
+(jinaga-spec#114), which decides correspondences by canonical keys, keeps
+`Form.equiv` as the definition of one form, and the proof reaches
+`Specification.correspondences` through `mem_correspondences_search` alone. How often the search needs the
 definition in the fragment (`flatSearch` says `unknown` when the writing it
 plans is not one its check covers) is measured, not bounded
 (`check-feeds membership-coverage`).
@@ -235,8 +236,6 @@ theorem correspondences_of_correspondsUnder {s t : Specification} {γ lam : List
     (h : s.correspondsUnder t γ lam = true) : γ ∈ s.correspondences t := by
   simp only [Specification.correspondsUnder, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨hs, ht⟩, hγ⟩, hlam⟩, hf⟩, he⟩ := h
-  simp only [Specification.correspondences, hs, ht, Bool.and_self, ↓reduceIte, List.mem_filter, List.any_eq_true,
-    Bool.and_eq_true]
-  exact ⟨isBijection_iff.1 hγ, lam, isBijection_iff.1 hlam, hf, he⟩
+  exact mem_correspondences_search.2 ⟨hs, ht, isBijection_iff.1 hγ, lam, isBijection_iff.1 hlam, hf, he⟩
 
 end JinagaSpec

@@ -1,5 +1,5 @@
 import JinagaSpec.Serve
-import JinagaSpec.Proofs.Canonical
+import JinagaSpec.Proofs.Correspond
 import JinagaSpec.Proofs.FactRead
 import JinagaSpec.Proofs.DistinctLabels
 import JinagaSpec.Proofs.Locality

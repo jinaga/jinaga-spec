@@ -1,4 +1,5 @@
 import JinagaSpec.Split
+import JinagaSpec.Label
 
 /-!
 # The normal form of a specification (jinaga-spec#104)
@@ -24,19 +25,18 @@ only in those orders (`Specification.Reorders`) sort alike
 **Names.** Sorting reads the unknowns' names, so the normal form first names
 them canonically (`Specification.leastNamed`): the unknowns are numbered, the
 first `u0`, the next `u1`, and so on (`canonicalName`; `u` gains `_` until no
-given's name begins with it), in the numbering whose sorted specification
-has the least key (`specKey`). The numberings are not all tried. They are
-found one unknown at a time, individualization and refinement as in
-canonical graph labelling: the next unknown is each of those whose number,
-the unknowns not yet numbered all named `u` alike, gives the least key so
-far (`orderings`). Where one does, that is the only one tried; where several
-tie, each is, and the least of what they lead to is taken. A choice reads
-only the givens' names, the types, roles and structure of the matches and
-conditions, and the numbers already given, never an unknown's own name, so
-two specifications that differ in their unknowns' names (a legal renaming,
-`Specification.LegalRenaming`) have the same normal form
-(`Specification.normalize_relabel`), and so do two that differ in order too
-(`Specification.Rewrites`, `Specification.normalize_rewrites`).
+given's name begins with it), in the order of the canonical leaf of
+`Label.lean` (jinaga-spec#114): colour refinement of the specification's graph
+(`Specification.graph`), individualization of the target cell's unknowns, and
+of the leaves found, the one whose sorted specification has the least key
+(`specKey`). The graph compares names only for equality, so two
+specifications that differ in their unknowns' names (a legal renaming,
+`Specification.LegalRenaming`, decided by `Specification.isLegalRenaming`)
+have the same normal form (`Specification.normalize_relabel`), and so do two
+that differ in order too (`Specification.Rewrites`,
+`Specification.normalize_rewrites`); two have the same normal form exactly
+when both are writings of one specification
+(`Specification.normalize_eq_iff`).
 
 A renaming is a function of names: every occurrence of a label is renamed
 alike. Two sibling existential conditions, or two child specifications, may
@@ -48,21 +48,10 @@ normal forms (`docs/findings.md`).
 The givens keep their names: a given's identity is its position, so a
 renaming of the givens is another rule.
 
-Ties need two unknowns that the numbers so far do not tell apart: two
-alike, which lead to the same normal form, or two whose difference lies
-further from the numbered ones than the names `u` show (`tiedUnknowns`,
-`NormalFormCases.lean`). The search skips a tied unknown that a checked
-symmetry of the specification takes a kept one to
-(`Specification.symmetric`), which leaves the least key unchanged
-(`Specification.mem_named_namings`); a tie with no symmetry the candidates
-find, or that is no symmetry, multiplies the work by the number of tied
-unknowns. Trees joined by path conditions still branch so: a leaf under the
-parent of the numbered one and a leaf under another tie, the parents both
-named `u`. A policy normalizes each rule and each of its writing feeds,
-once, when it is loaded, and refuses a rule whose searches take more than
-`normalizeFuel` steps (`Rule.normalizesWithin`, `Content.lean`), counted
-with the fuel before any is searched without it
-(`Specification.normalizeWithin`).
+Refinement runs at most a round per node, and the search (`canonicalLeaf`,
+`Label.lean`) skips a branch whose trace the best leaf so far beats, or whose
+first leaf's key a searched branch's first leaf has, which never changes the
+result (`canonicalLeaf_least`).
 
 The normal form drops the fact, field and hash projections (`erase`): a feed
 reads none of them, and two rules that differ only in what they project have
@@ -101,14 +90,6 @@ characters' code points; a condition with a tag, `0` for a path and `1` for
 an existential condition, and an existential condition's `exists` as `1` or
 `0`; a projection and a component likewise with a tag. Keys are compared as
 lists of numbers, item by item. -/
-
-/-- The list, each item written out by `key`: `1` before each, `0` after the last. -/
-def listKey {α : Type} (key : α → List Nat) : List α → List Nat
-  | [] => [0]
-  | x :: xs => 1 :: key x ++ listKey key xs
-
-/-- A name as its characters' code points. -/
-def nameKey (n : Name) : List Nat := listKey (fun c => [c.toNat]) n.toList
 
 def labelKey (l : Label) : List Nat := nameKey l.name ++ nameKey l.type
 
@@ -291,17 +272,22 @@ def Specification.LegalRenaming (s : Specification) (ρ : Name → Name) : Prop 
   (∀ l ∈ s.given, ρ l.name = l.name) ∧
     ∀ x ∈ s.labelsIn ++ s.given.map (·.name), ∀ y ∈ s.labelsIn ++ s.given.map (·.name), ρ x = ρ y → x = y
 
+/-- Decides `LegalRenaming` (`Specification.isLegalRenaming_iff`): both
+quantify over the finitely many labels of `s` and its givens. -/
+def Specification.isLegalRenaming (s : Specification) (ρ : Name → Name) : Bool :=
+  let D := s.labelsIn ++ s.given.map (·.name)
+  s.given.all (fun l => ρ l.name == l.name) && D.all fun x => D.all fun y => ρ x != ρ y || x == y
+
+/-- The renaming a list of pairs gives: `x` to the name it is paired with
+first, a name it does not pair kept. -/
+def renamingOf (r : List (Name × Name)) (x : Name) : Name := ((r.find? (·.1 == x)).map (·.2)).getD x
+
 /-- `t` is `s` written again: its unknowns renamed legally, and the matches of
 every level and the conditions of every match in any order. -/
 def Specification.Rewrites (s t : Specification) : Prop :=
   ∃ ρ, s.LegalRenaming ρ ∧ (s.relabel ρ).Reorders t
 
 /-! ## Canonical names -/
-
-/-- Where `x` first is in `xs`, if it is there. -/
-def indexIn (x : Name) : List Name → Option Nat
-  | [] => none
-  | y :: ys => if y == x then some 0 else (indexIn x ys).map (· + 1)
 
 /-- `u`, with as many `_` after it as it takes for no given's name to begin
 with it (character by character): the start of every canonical name, so
@@ -329,180 +315,97 @@ then sorted. -/
 def Specification.named (s : Specification) (named : List Name) : Specification :=
   (s.relabel (canonicalName (unknownPrefix s.given) s.unknowns named)).sorted
 
-/-- The items of `tied` but those a kept one before them stands for
-(`same v u`): each kept once its predecessors are. -/
-def pruneTied (same : Name → Name → Bool) (tied : List Name) : List Name :=
-  tied.foldl (fun kept u => if kept.any (same · u) then kept else kept ++ [u]) []
+/-! ## The graph the search refines
 
-/-- The orders of `r` after `p` that the search finds: each time, each item
-of those left whose `score` after those before it is least, but those an
-item kept before them stands for (`same p v u`); `p` itself once none is
-left, for `n` at least the length of `r`. -/
-def orderings (score : List Name → Name → List Nat) (same : List Name → Name → Name → Bool) :
-    Nat → List Name → List Name → List (List Name)
-  | _, p, [] => [p]
-  | 0, _, _ :: _ => []
-  | n + 1, p, r@(_ :: _) =>
-    let scored := r.map fun u => (u, score p u)
-    let tied := (scored.filter fun (_, k) => scored.all fun (_, k') => k ≤ k').map (·.1)
-    (pruneTied (same p) tied).flatMap fun u => orderings score same n (p ++ [u]) (r.filter (· != u))
+The search reads a specification as a coloured graph (`Specification.graph`):
+its givens and labels, and an edge for each thing the specification says of
+them (`edgesMatches`). Each label's declaration is an edge from it to itself,
+labelled with its type and the scopes it is declared in, outermost first
+(`[0, flag]` an existential condition, `1 :: name` a child specification); a
+path condition `x->roles = y->roles'` an edge from `x` to `y` labelled with
+both role lists, and its reverse; an existential condition of the match of
+`x` an edge from `x` to each unknown it declares, labelled with its flag, and
+its reverse. A given is coloured by its position, and an individualized
+unknown by its place in the order; the other unknowns alike. Names are
+compared only for equality, so a renamed specification has the renamed graph
+(`Specification.edges_relabel`), and a reordered one the same edges
+(`Specification.edges_reorders`). -/
 
-/-- `orderings`, its work counted: `some` of what is left of `fuel` once the
-search has taken one from it at each order it extends, with the orders it
-finds (`orderingsWithin_orderings`), or `none` if it runs out. -/
-def orderingsWithin (score : List Name → Name → List Nat) (same : List Name → Name → Name → Bool) :
-    Nat → Nat → List Name → List Name → Option (Nat × List (List Name))
-  | fuel, _, p, [] => some (fuel, [p])
-  | fuel, 0, _, _ :: _ => some (fuel, [])
-  | fuel, n + 1, p, r@(_ :: _) =>
-    if fuel = 0 then none else
-    let scored := r.map fun u => (u, score p u)
-    let tied := (scored.filter fun (_, k) => scored.all fun (_, k') => k ≤ k').map (·.1)
-    (pruneTied (same p) tied).foldlM (fun (f, os) u =>
-      (orderingsWithin score same f n (p ++ [u]) (r.filter (· != u))).map fun (f', os') => (f', os ++ os'))
-      (fuel - 1, [])
-
-/-- The item of `x :: xs` with the least key; the first of them, if several. -/
-def minByKey {α : Type} (key : α → List Nat) : α → List α → α
-  | x, [] => x
-  | x, y :: ys => minByKey key (if key x ≤ key y then x else y) ys
-
-/-- The renaming that exchanges the `i`th of `o` and the `i`th of `o'`. -/
-def exchange (o o' : List Name) (x : Name) : Name :=
-  match indexIn x o, indexIn x o' with
-  | some i, _ => o'.getD i x
-  | none, some i => o.getD i x
-  | none, none => x
+/-- The edges from an existential condition of the match of `x` with the flag
+`e`: to each unknown it declares, and back. -/
+def scopeEdges (x : Name) (e : Bool) (ms : List Match) : List (Name × List Nat × Name) :=
+  ms.flatMap fun m => [(x, [3, if e then 1 else 0], m.unknown.name), (m.unknown.name, [4, if e then 1 else 0], x)]
 
 mutual
-  /-- The matches that enclose the match of `x`, outermost first, and it, by
-  their unknowns and the labels declared in their conditions at any depth, if
-  one of `ms` declares `x` at any depth. -/
-  def enclosingMatches (x : Name) : List Match → Option (List (Name × List Name))
-    | [] => none
+  /-- The edges of the matches, declared in the scopes `ctx`. -/
+  def edgesMatches (ctx : List (List Nat)) : List Match → List (Name × List Nat × Name)
+    | [] => []
     | .mk u cs :: ms =>
-      if u.name == x then some [(u.name, declaredInConditions cs)]
-      else ((enclosingConditions x cs).map ((u.name, declaredInConditions cs) :: ·)).orElse fun _ =>
-        enclosingMatches x ms
+      (u.name, 0 :: listKey id ctx ++ nameKey u.type, u.name) :: edgesConditions ctx u.name cs ++ edgesMatches ctx ms
 
-  def enclosingConditions (x : Name) : List Condition → Option (List (Name × List Name))
-    | [] => none
-    | .path _ :: cs => enclosingConditions x cs
-    | .existential _ ms :: cs => (enclosingMatches x ms).orElse fun _ => enclosingConditions x cs
+  /-- The edges of the conditions of the match of `x`. -/
+  def edgesConditions (ctx : List (List Nat)) (x : Name) : List Condition → List (Name × List Nat × Name)
+    | [] => []
+    | .path pc :: cs =>
+      (x, 1 :: listKey roleKey pc.rolesLeft ++ listKey roleKey pc.rolesRight, pc.labelRight) ::
+        (pc.labelRight, 2 :: listKey roleKey pc.rolesLeft ++ listKey roleKey pc.rolesRight, x) ::
+          edgesConditions ctx x cs
+    | .existential e ms :: cs =>
+      scopeEdges x e ms ++ edgesMatches (ctx ++ [[0, if e then 1 else 0]]) ms ++ edgesConditions ctx x cs
 end
 
 mutual
-  def enclosingProjection (x : Name) : Projection → Option (List (Name × List Name))
-    | .fact _ => none
-    | .composite cs => enclosingComponents x cs
+  def edgesProjection (ctx : List (List Nat)) : Projection → List (Name × List Nat × Name)
+    | .fact _ => []
+    | .composite cs => edgesComponents ctx cs
 
-  def enclosingComponents (x : Name) : List Component → Option (List (Name × List Name))
-    | [] => none
-    | .specification _ ms p :: cs =>
-      ((enclosingMatches x ms).orElse fun _ => enclosingProjection x p).orElse fun _ => enclosingComponents x cs
-    | _ :: cs => enclosingComponents x cs
+  /-- The edges of the child specifications, each in its own scope. -/
+  def edgesComponents (ctx : List (List Nat)) : List Component → List (Name × List Nat × Name)
+    | [] => []
+    | .specification n ms p :: cs =>
+      edgesMatches (ctx ++ [1 :: nameKey n]) ms ++ edgesProjection (ctx ++ [1 :: nameKey n]) p ++ edgesComponents ctx cs
+    | _ :: cs => edgesComponents ctx cs
 end
 
-/-- The matches that enclose the match of `x` in its level, outermost first,
-and it: each by its unknown and the labels declared under it. -/
-def Specification.enclosing (s : Specification) (x : Name) : List (Name × List Name) :=
-  ((enclosingMatches x s.matchList).orElse fun _ => enclosingProjection x s.projection).getD []
+/-- The edges of the specification: of its matches, and of its child
+specifications. -/
+def Specification.edges (s : Specification) : List (Name × List Nat × Name) :=
+  edgesMatches [] s.matchList ++ edgesProjection [] s.projection
 
-/-- The labels of a chain of enclosing matches, outermost first (as
-`enclosing` gives them): the chain itself, then the other labels declared
-under the outermost, in the order written. -/
-def alignedLabels (e : List (Name × List Name)) : List Name :=
-  let chain := e.map (·.1)
-  chain ++ ((e.head?.map (·.2)).getD []).filter (· ∉ chain)
+/-- The specification as a coloured graph, the unknowns `p` individualized in
+order: the `i`th coloured `[0, i]`, the `i`th given `[1, i]`, every other
+label `[2]`. -/
+def Specification.graph (s : Specification) (p : List Name) : CGraph where
+  nodes := (s.given.map (·.name) ++ s.labelsIn).eraseDups
+  colour x := match indexIn x p with
+    | some i => [0, i]
+    | none => match indexIn x (s.given.map (·.name)) with
+      | some i => [1, i]
+      | none => [2]
+  edges := s.edges
 
-/-- The label the match of `x` in `ms` names in its first path condition, if
-`ms` holds one for `x`. -/
-def pathParent (ms : List Match) (x : Name) : Option Name :=
-  (ms.find? (·.unknown.name == x)).bind fun m => m.conditions.findSome? fun
-    | .path pc => some pc.labelRight
-    | .existential .. => none
+/-! ## The search -/
 
-/-- `x`, then the match of `ms` it names first in a path condition, and so on
-while one of `ms` holds it, at most `n` times: the chain from `x` up the
-level's path conditions, innermost first. -/
-def pathChain (ms : List Match) : Nat → Name → List Name
-  | 0, x => [x]
-  | n + 1, x =>
-    match pathParent ms x with
-    | some y => if ms.any (·.unknown.name == y) then x :: pathChain ms n y else [x]
-    | none => [x]
+/-- The unknowns the search individualizes next, after `p`, of those `r` left:
+the target cell of the graph refined (`targetCell`, `Label.lean`). -/
+def Specification.cell (s : Specification) (p r : List Name) : List Name := targetCell (s.graph p).colours r
 
-/-- `xs`, then the unknowns of the matches of `ms` that name one of them in a
-path condition, and so on, `n` times: the level's matches below `xs`. -/
-def pathBelow (ms : List Match) : Nat → List Name → List Name
-  | 0, _ => []
-  | n + 1, xs =>
-    let next := (ms.filter fun m => m.conditions.any fun
-      | .path pc => xs.contains pc.labelRight
-      | .existential .. => false).map (·.unknown.name)
-    xs ++ if next.isEmpty then [] else pathBelow ms n next
+/-- The invariant of the node `p` (`CGraph.invariant`): the refined graph's
+signatures, sorted. -/
+def Specification.inv (s : Specification) (p : List Name) : List Nat := (s.graph p).invariant
 
-/-- The labels of the subtree of the level `ms` under the `k`th of the chain
-`c` (`pathChain`): the chain from there down, then the other matches below
-it (`pathBelow`) in the order written, then the labels each declares in its
-conditions. -/
-def pathLabels (ms : List Match) (c : List Name) (k : Nat) : List Name :=
-  let chain := (c.take (k + 1)).reverse
-  let below := chain ++ ((pathBelow ms ms.length ((c.drop k).take 1)).filter (· ∉ chain)).eraseDups
-  below ++ below.flatMap fun x => ((ms.find? (·.unknown.name == x)).map (declaredInConditions ·.conditions)).getD []
+/-- The key of a leaf, after its trace: the specification under its
+numbering, sorted. -/
+def Specification.leafKey (s : Specification) (o : List Name) : List Nat := specKey (s.named o)
 
-/-- `σ` is a symmetry of `s` that keeps `p`: it maps the unknowns to
-unknowns, undoing itself; it keeps the givens' names and those of `p`; and
-`s` renamed by it sorts as `s` does. -/
-def Specification.isSymmetry (s : Specification) (p : List Name) (σ : Name → Name) : Bool :=
-  s.unknowns.all (fun x => s.unknowns.contains (σ x) && σ (σ x) == x) &&
-    s.given.all (fun l => σ l.name == l.name) && p.all (fun x => σ x == x) &&
-    specKey (s.relabel σ).sorted == specKey s.sorted
-
-/-- The search's score: the key of `s` with `p` numbered, then `u`. -/
-def Specification.score (s : Specification) (p : List Name) (u : Name) : List Nat :=
-  specKey (s.named (p ++ [u]))
-
-/-- `u` is `v` after `p` up to a symmetry of `s` that keeps `p`, by one of the
-renamings tried, the cheapest first: the two exchanged; or the matches of
-the two, or those that enclose them one level out at a time (`enclosing`),
-exchanged with the labels declared under them, the chains down to `v` and
-`u` paired first, the rest in the order written (`alignedLabels`); or, in
-the specification's own level, the matches below the two, or below those
-they name through path conditions one step up at a time (`pathChain`),
-exchanged likewise (`pathLabels`). Only the check (`isSymmetry`) matters to
-the normal form: a symmetry these miss costs a branch of the search, never
-a different result. -/
-def Specification.symmetric (s : Specification) (p : List Name) (v u : Name) : Bool :=
-  let holds (σ : Name → Name) := σ v == u && s.isSymmetry p σ
-  let ev := s.enclosing v
-  let eu := s.enclosing u
-  let ms := s.matchList
-  let cv := pathChain ms ms.length v
-  let cu := pathChain ms ms.length u
-  holds (exchange [v] [u]) ||
-    (List.range (min ev.length eu.length)).any (fun k =>
-      holds (exchange (alignedLabels (ev.drop (ev.length - (k + 1)))) (alignedLabels (eu.drop (eu.length - (k + 1)))))) ||
-    (List.range (min cv.length cu.length)).any fun k => holds (exchange (pathLabels ms cv k) (pathLabels ms cu k))
-
-/-- The numberings of the unknowns of `s` the search finds: each time, each
-unknown whose number gives the least key so far, but one a symmetry of `s`
-takes a kept one to. -/
-def Specification.namings (s : Specification) : List (List Name) :=
-  orderings s.score s.symmetric s.unknowns.length [] s.unknowns
-
-/-- `s` under the numbering of its unknowns, of the orders `os`, whose sorted
-specification has the least key. -/
-def Specification.leastOf (s : Specification) (os : List (List Name)) : Specification :=
-  match os.map s.named with
-  | [] => s.sorted
-  | n :: ns => minByKey specKey n ns
-
-/-- `s` under the numbering of its unknowns, of those the search finds, whose
-sorted specification has the least key. The search finds one at least, so
-`leastOf`'s first case is never taken (`Chosen.exists`,
-`Specification.mem_named_namings`). -/
-def Specification.leastNamed (s : Specification) : Specification := s.leastOf s.namings
+/-- `s` under the numbering of its unknowns the search finds canonical
+(`canonicalLeaf`, `Label.lean`): of the leaves it finds, the one of least
+key, its trace first (`fullKey`). The search always finds one
+(`canonicalLeaf_found`), so the second case is never taken. -/
+def Specification.leastNamed (s : Specification) : Specification :=
+  match canonicalLeaf s.cell s.inv s.leafKey s.unknowns with
+  | some (o, _) => s.named o
+  | none => s.sorted
 
 /-- **The normal form**: the specification with its fact, field and hash
 projections dropped, its unknowns named canonically, and the matches of
@@ -532,12 +435,5 @@ def firstOfSorted (seen : List Specification) : List Specification → List Spec
   | f :: fs =>
     let o := f.sorted
     if seen.any o.beq then firstOfSorted seen fs else f :: firstOfSorted (o :: seen) fs
-
-/-- The normal form of `s` (`Specification.normalizeWithin_normalize`), and
-what is left of `fuel` once its search has taken a step from it for each
-order it extends; or `none` if it runs out. -/
-def Specification.normalizeWithin (fuel : Nat) (s : Specification) : Option (Specification × Nat) :=
-  let e := s.erase
-  (orderingsWithin e.score e.symmetric fuel e.unknowns.length [] e.unknowns).map fun (f, os) => (e.leastOf os, f)
 
 end JinagaSpec

@@ -813,8 +813,8 @@ def contentCases : List ContentCase := [
     "jinaga-spec#101"
     (planStored ++ [.read alice 10 [1]])
     [] documentsInGroup [{ share := documentsInGroup, user := some membersWithoutAPath }],
-  make "rule-normalization-too-costly"
-    "The rule shares, with everyone, a lopsided tree of folders under a given folder: four subfolders, the first with one subfolder of its own, the second with two, the third with three and the fourth with four, all of one type (`lopsided 4`). It is well formed and rooted, has no user query, and has one writing (bound 1), but its unknowns tie in ways no symmetry resolves, so naming them canonically takes more than 10,000 steps (`fuelLeft` null): a loader refuses the policy, naming the rule (`refusal` `normalizationTooCostly`, `Rule.normalizesWithin normalizeFuel`, jinaga-spec#101 with jinaga-spec#104's cost check), before it normalizes the rule or builds its feeds. No read is run: answering one would normalize the rule without fuel, which is what the check exists to prevent."
+  make "rule-lopsided-tree"
+    "The rule shares, with everyone, a lopsided tree of folders under a given folder: four subfolders, the first with one subfolder of its own, the second with two, the third with three and the fourth with four, all of one type (`lopsided 4`). It is well formed and rooted, has no user query, and has one writing (bound 1). Its unknowns tie in ways no symmetry resolves, and the fuelled search of jinaga-spec#104 took more than 10,000 steps to name them, so a loader refused it. Canonical labelling (jinaga-spec#114) refines the tree's colours until the parents differ by how many subfolders they have, and reaches one leaf: the policy loads (`refusal` null)."
     "jinaga-spec#101, jinaga-spec#104"
     planStored
     [] documentsInGroup [{ share := lopsided 4, user := none }],
@@ -927,7 +927,7 @@ def contentCases : List ContentCase := [
     "The proof is Alice's documents with no ban against her that is not undone. The only rule shares her documents with no ban against her at all: the same, but for the condition inside its condition. The canonical forms differ there: 403, before any ban. A comparison that ignores conditions inside conditions admits her."
     "RR-3, jinaga-spec#88"
     [save memo, write alice 14 "memo", .read alice 14 [alice]]
-    ["admits_iff: ignore the conditions inside conditions"] ownDocuments [{ share := unbannedBy "user", user := some theUser }],
+    ["admits_iff: take the conditions' keys without the conditions inside them"] ownDocuments [{ share := unbannedBy "user", user := some theUser }],
   make "banned-document"
     "`(g: Group) { d: Document [d->group: Group = g, !E { b: Ban [b->doc: Document = d] }] } => d`, under a rule with the same share specification shared with the group's members. Alice reads the plan; once it is banned, she is refused it, though she may still receive the plan and the ban as facts; the plan's revision, not banned, she reads."
     "RR-3, RR-4, T4, jinaga-spec#88"
@@ -1010,7 +1010,7 @@ def contentCases : List ContentCase := [
     "A rule shares a group's documents neither deleted nor hidden, with its members. Alice's proof is the same with its two not-exists conditions in the other order. The canonical forms pair conditions by a bijection, so they are equal: Alice reads the plan, and Eve is refused."
     "RR-3, T7, jinaga-spec#88"
     (planStored ++ [.read alice 10 [1], .read eve 10 [1]])
-    ["read_admitted: pair conditions in the order written"] (liveVisibleDocuments false)
+    ["read_admitted: compare the conditions' keys as a list, in the order written"] (liveVisibleDocuments false)
     [{ share := liveVisibleDocuments true, user := some groupMembers }],
   { make "givens-equated"
     "`(a: Group, b: Group) { x: Group [x = a, x = b] d: Document [d->group: Group = x] } => d`, under a rule with the same share specification shared with the owner of `b`. The two givens are two facts of the canonical form, equated by edges, never merged, so the rule's user query takes both: Alice, with group 4 for both, reads its report; Mallory, with group 5 for `a` and 4 for `b`, is refused. Merging the givens binds only `a`, leaves the user query's `b` unbound, and refuses Alice."

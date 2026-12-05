@@ -81,7 +81,7 @@ theorem levelForm_noEq {e : Bool} {outer : List Label} {ms : List Match} (h : eq
 
 /-! ## Equivalence, item by item -/
 
-theorem sameUnder_congr {α β : Type} {r : α → β → Bool} {xs : List α} {ys ys' : List β}
+theorem sameUnder_congr_right {α β : Type} {r : α → β → Bool} {xs : List α} {ys ys' : List β}
     (h : sameUnder r xs ys = true) (hy : ∀ y, y ∈ ys ↔ y ∈ ys') : sameUnder r xs ys' = true := by
   simp only [sameUnder, Bool.and_eq_true, List.all_eq_true, List.any_eq_true] at h ⊢
   exact ⟨fun x hx => let ⟨y, hy', hr⟩ := h.1 x hx; ⟨y, (hy y).1 hy', hr⟩,
@@ -90,7 +90,7 @@ theorem sameUnder_congr {α β : Type} {r : α → β → Bool} {xs : List α} {
 /-- **A form equivalent to one is equivalent to any with the same nodes,
 typed facts and edges, its conditions and others the first form accounts
 for.** Equivalence reads each component as a set. -/
-theorem Form.equiv_congr {π : List (Name × Name)} {F : Form} {e : Bool} {ns ts ns' ts' : List Label}
+theorem Form.equiv_of_parts {π : List (Name × Name)} {F : Form} {e : Bool} {ns ts ns' ts' : List Label}
     {es es' : List Edge} {cs cs' : List Form} (h : F.equiv π (.mk e ns ts es cs) = true)
     (hn : ∀ x, x ∈ ns ↔ x ∈ ns') (ht : ∀ x, x ∈ ts ↔ x ∈ ts') (he : ∀ x, x ∈ es ↔ x ∈ es')
     (hc : ∀ c ∈ cs, c ∈ cs') (hc' : ∀ c ∈ cs', c ∈ cs ∨ F.conds.any (fun d =>
@@ -99,7 +99,7 @@ theorem Form.equiv_congr {π : List (Name × Name)} {F : Form} {e : Bool} {ns ts
   obtain ⟨e0, ns0, ts0, es0, cs0⟩ := F
   rw [Form.equiv_mk] at h ⊢
   obtain ⟨h1, h2, h3, h4, h5⟩ := h
-  refine ⟨h1, sameUnder_congr h2 hn, sameUnder_congr h3 ht, sameUnder_congr h4 he, ?_⟩
+  refine ⟨h1, sameUnder_congr_right h2 hn, sameUnder_congr_right h3 ht, sameUnder_congr_right h4 he, ?_⟩
   simp only [sameUnder, Bool.and_eq_true, List.all_eq_true, List.any_eq_true] at h5 ⊢
   refine ⟨fun d hd => let ⟨c, hc0, hr⟩ := h5.1 d hd; ⟨c, hc c hc0, hr⟩, fun c hc0 => ?_⟩
   rcases hc' c hc0 with hc0 | hc0

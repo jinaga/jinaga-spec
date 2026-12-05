@@ -49,32 +49,7 @@
  "normalForm":
  {"projection": {"type": "composite", "components": []},
   "matches":
-  [{"unknown": {"type": "R", "name": "u1"},
-    "conditions":
-    [{"type": "path",
-      "rolesRight": [],
-      "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
-      "labelRight": "g2"},
-     {"type": "existential",
-      "matches":
-      [{"unknown": {"type": "X", "name": "u0"},
-        "conditions":
-        [{"type": "path",
-          "rolesRight": [],
-          "rolesLeft": [{"predecessorType": "R", "name": "r2"}],
-          "labelRight": "u1"}]}],
-      "exists": false}]},
-   {"unknown": {"type": "L", "name": "u2"},
-    "conditions":
-    [{"type": "path",
-      "rolesRight": [],
-      "rolesLeft": [{"predecessorType": "D", "name": "d"}],
-      "labelRight": "u4"},
-     {"type": "path",
-      "rolesRight": [],
-      "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
-      "labelRight": "g2"}]},
-   {"unknown": {"type": "D", "name": "u4"},
+  [{"unknown": {"type": "D", "name": "u0"},
     "conditions":
     [{"type": "path",
       "rolesRight": [],
@@ -87,7 +62,32 @@
         [{"type": "path",
           "rolesRight": [],
           "rolesLeft": [{"predecessorType": "D", "name": "d"}],
-          "labelRight": "u4"}]}],
+          "labelRight": "u0"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "L", "name": "u1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "D", "name": "d"}],
+      "labelRight": "u0"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
+      "labelRight": "g2"}]},
+   {"unknown": {"type": "R", "name": "u2"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
+      "labelRight": "g2"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "u4"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "R", "name": "r2"}],
+          "labelRight": "u2"}]}],
       "exists": false}]}],
   "given":
   [{"label": {"type": "G1", "name": "g1"}, "conditions": []},

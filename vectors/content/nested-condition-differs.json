@@ -99,7 +99,7 @@
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Document", "name": "u_1"},
+     [{"unknown": {"type": "Document", "name": "u_0"},
        "conditions":
        [{"type": "path",
          "rolesRight": [],
@@ -107,7 +107,7 @@
          "labelRight": "u"},
         {"type": "existential",
          "matches":
-         [{"unknown": {"type": "Ban", "name": "u_0"},
+         [{"unknown": {"type": "Ban", "name": "u_1"},
            "conditions":
            [{"type": "path",
              "rolesRight": [],
@@ -116,7 +116,6 @@
          "exists": false}]}],
      "given":
      [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
-    "fuelLeft": 9994,
     "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},

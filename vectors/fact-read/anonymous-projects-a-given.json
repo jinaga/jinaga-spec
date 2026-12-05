@@ -75,20 +75,16 @@
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
-    [{"unknown": {"type": "Member", "name": "u0"},
+    [{"unknown": {"type": "Document", "name": "u0"},
+      "conditions":
+      [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "d"}]},
+     {"unknown": {"type": "Member", "name": "u1"},
       "conditions":
       [{"type": "path",
         "rolesRight": [{"predecessorType": "Group", "name": "group"}],
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-        "labelRight": "u1"}]},
-     {"unknown": {"type": "Document", "name": "u1"},
-      "conditions":
-      [{"type": "path",
-        "rolesRight": [],
-        "rolesLeft": [],
-        "labelRight": "d"}]}],
+        "labelRight": "u0"}]}],
     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
-   "fuelLeft": 9996,
    "connectable": true}],
  "name": "anonymous-projects-a-given",
  "description":
