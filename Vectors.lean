@@ -727,6 +727,19 @@ def rulesToJson (rules : List Rule) : Json :=
       ("user", match r.user with | some q => specificationToJson q | none => Json.null),
       ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray
 
+/-- A normal form vector: the share specification of a rule, its normal form
+unless the fuel refuses it, and what the searches leave of `normalizeFuel`,
+for the rule (`Rule.fuelLeft`) and for its share specification alone. -/
+def normalFormVector (c : NormalFormCase) : Json :=
+  let rule : Rule := { share := c.share, user := none }
+  let left := rule.fuelLeft normalizeFuel
+  let shareLeft := c.share.normalizeWithin normalizeFuel
+  Json.mkObj [("name", c.name), ("description", c.description), ("share", specificationToJson c.share),
+    ("shareText", describeSpecification c.share),
+    ("normalForm", match shareLeft with | some (n, _) => specificationToJson n | none => Json.null),
+    ("shareFuelLeft", match shareLeft with | some (_, f) => Json.num f | none => Json.null),
+    ("fuelLeft", match left with | some n => Json.num n | none => Json.null)]
+
 def readResponseToJson : ReadResponse → Json
   | .results rs => Json.mkObj [("status", Json.num 200), ("code", "ok"), ("results", resultsToJson rs)]
   | .badRequest => Json.mkObj [("status", Json.num 400), ("code", "bad_request")]
@@ -993,6 +1006,12 @@ def main (args : List String) : IO Unit := do
   checkContentCases
   for c in contentCases do
     IO.FS.writeFile (contentDir / s!"{c.name}.json") ((contentVector c).pretty ++ "\n")
+  let normalFormDir := root / "normal-form"
+  IO.FS.createDirAll normalFormDir
+  unless (tiedUnknowns false).normalize.beq (tiedUnknowns true).normalize do
+    throw <| IO.userError "tiedUnknowns has two normal forms"
+  for c in normalFormCases do
+    IO.FS.writeFile (normalFormDir / s!"{c.name}.json") ((normalFormVector c).pretty ++ "\n")
   let factReadDir := root / "fact-read"
   IO.FS.createDirAll factReadDir
   checkFactReadCases

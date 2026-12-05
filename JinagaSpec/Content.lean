@@ -244,6 +244,12 @@ connects every feed (jinaga-spec#104): what Tupled(u, G) reads
 (`Policy.Tupled`). -/
 def Rule.writingFeeds (R : Rule) : List Specification := R.connectedWritings.flatMap Specification.feeds
 
+/-- Every feed of every writing of the normal form `n` that connects every
+feed: `Rule.writingFeeds` of a rule whose share specification has the
+normal form `n`. -/
+def writingFeedsOf (n : Specification) : List Specification :=
+  ((writingsOf n).filter Specification.isFeedable).flatMap Specification.feeds
+
 /-- The rule's feeds (jinaga-spec#104): the feeds of the writings of its share
 specification that connect every feed, not those of the order it is written
 in, one of each normal form (`firstOfNormalForms`): the others differ from it
@@ -261,15 +267,20 @@ Feeds that sort alike are dropped before any is normalized
 (`firstOfSorted`). -/
 def Rule.feeds (R : Rule) : List Specification := firstOfNormalForms [] (firstOfSorted [] R.writingFeeds)
 
-/-- The fuel the searches for the normal forms `Rule.feeds` computes, the
-share specification's and each writing feed's but those that sort as one
-before them, leave of `fuel`, or none if they need more
-(`Specification.normalizeWithin`). -/
-def Rule.fuelLeft (fuel : Nat) (R : Rule) : Option Nat :=
-  (R.share :: firstOfSorted [] R.writingFeeds).foldlM (fun f (s : Specification) => s.normalizeWithin f) fuel
+/-- The fuel the searches for the normal forms `Rule.feeds` computes leave of
+`fuel`, or none if they need more (`Specification.normalizeWithin`): first
+the share specification's, which gives the normal form the writings are
+enumerated from, so that nothing is searched without fuel; then each
+writing feed's but those that sort as one before them. -/
+def Rule.fuelLeft (fuel : Nat) (R : Rule) : Option Nat := do
+  let (n, f) ← R.share.normalizeWithin fuel
+  (firstOfSorted [] (writingFeedsOf n)).foldlM (fun f (s : Specification) => (s.normalizeWithin f).map (·.2)) f
 
 /-- **The cost check** (jinaga-spec#104, for #101 to call when it loads a
-policy): normalizing the rule and its feeds takes at most `fuel` steps.
+policy): normalizing the rule and its feeds takes at most `fuel` steps. A
+loader runs it before anything that enumerates the rule's writings
+(`Rule.isConnectable`, `Rule.writingFeeds`, `Rule.feeds`), whose normal
+forms are then found in no more steps than it counted.
 Symmetric unknowns cost one step each (`Specification.symmetric`); unknowns
 that tie with no symmetry the search finds multiply them. -/
 def Rule.normalizesWithin (fuel : Nat) (R : Rule) : Bool := (R.fuelLeft fuel).isSome

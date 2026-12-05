@@ -1,0 +1,96 @@
+{"shareText":
+ "(g: Node) {\n    a0: Node [\n        a0->parent: Node = g\n    ]\n    a1: Node [\n        a1->parent: Node = g\n    ]\n    a2: Node [\n        a2->parent: Node = g\n    ]\n    a3: Node [\n        a3->parent: Node = g\n    ]\n    c0_0: Node [\n        c0_0->parent: Node = a0\n    ]\n    c1_0: Node [\n        c1_0->parent: Node = a1\n    ]\n    c1_1: Node [\n        c1_1->parent: Node = a1\n    ]\n    c2_0: Node [\n        c2_0->parent: Node = a2\n    ]\n    c2_1: Node [\n        c2_1->parent: Node = a2\n    ]\n    c2_2: Node [\n        c2_2->parent: Node = a2\n    ]\n    c3_0: Node [\n        c3_0->parent: Node = a3\n    ]\n    c3_1: Node [\n        c3_1->parent: Node = a3\n    ]\n    c3_2: Node [\n        c3_2->parent: Node = a3\n    ]\n    c3_3: Node [\n        c3_3->parent: Node = a3\n    ]\n} => g\n",
+ "shareFuelLeft": null,
+ "share":
+ {"projection": {"type": "fact", "label": "g"},
+  "matches":
+  [{"unknown": {"type": "Node", "name": "a0"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Node", "name": "a1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Node", "name": "a2"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Node", "name": "a3"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Node", "name": "c0_0"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a0"}]},
+   {"unknown": {"type": "Node", "name": "c1_0"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a1"}]},
+   {"unknown": {"type": "Node", "name": "c1_1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a1"}]},
+   {"unknown": {"type": "Node", "name": "c2_0"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a2"}]},
+   {"unknown": {"type": "Node", "name": "c2_1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a2"}]},
+   {"unknown": {"type": "Node", "name": "c2_2"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a2"}]},
+   {"unknown": {"type": "Node", "name": "c3_0"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a3"}]},
+   {"unknown": {"type": "Node", "name": "c3_1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a3"}]},
+   {"unknown": {"type": "Node", "name": "c3_2"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a3"}]},
+   {"unknown": {"type": "Node", "name": "c3_3"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a3"}]}],
+  "given": [{"label": {"type": "Node", "name": "g"}, "conditions": []}]},
+ "normalForm": null,
+ "name": "lopsided-tree",
+ "fuelLeft": null,
+ "description":
+ "Four nodes under the given with one, two, three and four under them: the leaves tie with no symmetry across parents, and the search needs more than `normalizeFuel` steps, so `fuelLeft` is null and a policy refuses the rule (`Rule.normalizesWithin`). Its normal form is not given: finding it is what the fuel refuses."}

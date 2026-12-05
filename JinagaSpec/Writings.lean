@@ -79,9 +79,13 @@ def splits {α : Type} : List α → List (List α × List α)
 /-- The orders of `xs` whose cuts a level's feeds need: `xs` in its first
 order, and for each set `s` of its items and each item `c` outside it that
 `cuts`, `s` in its first order, then `c`, then the rest in theirs; each once.
-Items are numbered, so that two orders are compared by their numbers. -/
+Items are numbered, so that two orders are compared by their numbers. With
+no item that cuts, the first order alone, the sets not enumerated: the work
+is proportional to the orders' count before they are made unique,
+`1 + c · 2ⁿ⁻¹` for `c` items that cut. -/
 def cutOrders (needs : Nat → Nat → Bool) (cuts : Nat → Bool) (n : Nat) : List (List Nat) :=
   let first (xs : List Nat) := firstOrder needs xs.length xs
+  if !(List.range n).any cuts then (first (List.range n)).toList else
   ((first (List.range n)).toList ++ (splits (List.range n)).flatMap fun (s, r) => (picks r).filterMap fun (c, rest) =>
     if cuts c then (first s).bind fun a => (first rest).map fun b => a ++ c :: b else none).eraseDups
 
@@ -156,6 +160,11 @@ mutual
     | c :: cs => (componentWritings cs).map (c :: ·)
 end
 
+/-- The writings of the normal form `n` (`Specification.writings`). -/
+def writingsOf (n : Specification) : List Specification :=
+  ((levelWritings n.matchList).flatMap fun ms => (projectionWritings n.projection).map fun p =>
+    { n with matchList := ms, projection := p }).filter isWellFormedDeep
+
 /-- The writings of the specification in an order the scope allows, its
 fact, field and hash projections dropped: the matches of its normal form, at
 every level, in the orders that put a match after those whose unknowns it
@@ -164,9 +173,6 @@ conditions in the orders whose cuts its feeds need, a plain one in one
 place (`Condition.isPlain`);
 each well formed. Two specifications with the same normal form have the same
 writings (`writings_normalize`). -/
-def Specification.writings (s : Specification) : List Specification :=
-  let n := s.normalize
-  ((levelWritings n.matchList).flatMap fun ms => (projectionWritings n.projection).map fun p =>
-    { n with matchList := ms, projection := p }).filter isWellFormedDeep
+def Specification.writings (s : Specification) : List Specification := writingsOf s.normalize
 
 end JinagaSpec

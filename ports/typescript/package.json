@@ -12,7 +12,8 @@
     "content": "tsx run-content-vectors.ts",
     "content-hash": "tsx run-content-hash-vectors.ts",
     "fact-read": "tsx run-fact-read-vectors.ts",
-    "feed-stream": "tsx run-feed-stream-vectors.ts"
+    "feed-stream": "tsx run-feed-stream-vectors.ts",
+    "normal-form": "tsx run-normal-form-vectors.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
