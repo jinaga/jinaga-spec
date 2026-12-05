@@ -17,10 +17,31 @@ last checked; check the issue before acting on one.
   The spec work (S1–S5) is in `docs/compliance.md`, "The isomorphism
   standard"; S4, a rule's feeds without enumerating its writings, is open
   design. Filed as jinaga-spec#113 (S1) to #117 (S5).
-- **Anonymous readers are modelled** (decided 2026-12-05, jinaga-spec#118).
-  A read with no user is admitted by rules with no user query, as
-  jinaga-server serves public data today; the endpoints' 401 for a missing
-  user is to be restated.
+- **Anonymous readers are modelled** (decided 2026-12-05, jinaga-spec#118;
+  response codes revised the same day). A read with no user is admitted by
+  rules with no user query, as jinaga-server serves public data today. Every
+  read endpoint (content read, `/read`, the feed endpoint) answers a refusal
+  by the reader: **401 with `WWW-Authenticate: Bearer`** to an anonymous
+  request no rule admits, and **403** to a named user no rule admits. This is
+  GraphQL over HTTP's practice: a request with no credentials that is refused
+  is refused for want of a token, even on an endpoint that serves anonymous
+  requests. A refusal that reads no store and no reader, of the request's
+  shape (no rule matches the content proof; a proof with no feeds, a feed no
+  rule has, or a projection `projectsOutputs` refuses), is **403 to every
+  reader**, since no token lifts it (revised 2026-12-05 on review). Each
+  handler asks, in order: bound (400), the shape (403), the rules for the
+  reader (401 or 403). On the content read an anonymous refusal is 401 only
+  when a token could help, when some rule with a user query matches the
+  proof (`Policy.matchesNamed`), and 403 otherwise (`admits_token_useless`;
+  decided on the second review of #118). On `/read` and the feed endpoint an
+  anonymous 401 already implies a rule with a user query has the feed
+  (`Rule.names_none`). RR-2 (401 for a request with no token) now applies to
+  writes only; reads follow #118. jinaga-server's `content-service.ts:106`
+  still cites RR-2 for reads. Writes stay authenticated (401 with no user). `/load` refuses
+  nothing; its record is keyed by the optional reader, so an anonymous
+  record is never loadable by a user, nor a user's by an anonymous reader. A
+  token presented but invalid or expired is the authentication layer's, and
+  is not modelled.
 - **Rooting is `isRootedDeep`** (decided 2026-12-05). jinaga.js relaxes its
   "first condition is a path condition" rule to it; the spec does not adopt
   the stricter rule.
@@ -67,7 +88,7 @@ last checked; check the issue before acting on one.
 
 - **Content is decided by the rules' own specifications** (jinaga-spec#88,
   decided 2026-12-04; replaces jinaga-spec#82's feed rule of 2026-12-03). A
-  content read by an authenticated user with a bound proof is admitted iff
+  content read by a reader (a user or anonymous) with a bound proof is admitted iff
   some rule returns the key (`Policy.admits`): some descendant of the proof's
   specification has the canonical form of some descendant of the rule's share
   specification (`Specification.correspondences`, conditions, nested ones and
@@ -214,8 +235,8 @@ last checked; check the issue before acting on one.
   now `canonical`.
 - **A fact read is decided per feed** (jinaga-spec#83, decided 2026-12-03;
   restated by jinaga-spec#88, 2026-12-04). `POST /read`
-  (`Replicator.readFacts`, `FactRead.lean`) returns results to an
-  authenticated user with a bound proof only if the proof has a feed and
+  (`Replicator.readFacts`, `FactRead.lean`) returns results to a
+  reader (a user or anonymous) with a bound proof only if the proof has a feed and
   every feed has the canonical form of some rule's feed, tuple included, under
   whose assignment the rule names the reader (`Policy.distributes`; different
   feeds may use different rules), and the projection passes

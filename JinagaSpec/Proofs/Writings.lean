@@ -164,7 +164,7 @@ variable {P : Policy} {f : Rule → Rule}
 
 /-- **Tupled(u, G) is the same in every writing of the rules.** -/
 theorem Policy.tupled_rewrite (hf : ∀ R ∈ P.rules, (f R).share.normalize = R.share.normalize ∧ (f R).user = R.user)
-    {u : User} {x : FactId} : ({ P with rules := P.rules.map f } : Policy).Tupled g u x ↔ P.Tupled g u x := by
+    {u : Option User} {x : FactId} : ({ P with rules := P.rules.map f } : Policy).Tupled g u x ↔ P.Tupled g u x := by
   simp only [Policy.Tupled, List.mem_map]
   constructor
   · rintro ⟨_, ⟨R, hR, rfl⟩, h⟩
@@ -177,13 +177,13 @@ theorem Policy.tupled_rewrite (hf : ∀ R ∈ P.rules, (f R).share.normalize = R
 /-- **Relevant(u, G) is the same in every writing of the rules**: T1's bound,
 and the complement of T6's `Policy.Hidden`. -/
 theorem Policy.relevant_rewrite (hf : ∀ R ∈ P.rules, (f R).share.normalize = R.share.normalize ∧ (f R).user = R.user)
-    {u : User} {x : FactId} : ({ P with rules := P.rules.map f } : Policy).Relevant g u x ↔ P.Relevant g u x := by
+    {u : Option User} {x : FactId} : ({ P with rules := P.rules.map f } : Policy).Relevant g u x ↔ P.Relevant g u x := by
   simp only [Policy.Relevant, Policy.tupled_rewrite hf]
 
 /-- **The fact read's and the feed endpoint's decision is the same in every
 writing of the rules.** -/
 theorem Policy.distributes_rewrite (hf : ∀ R ∈ P.rules, (f R).share.normalize = R.share.normalize ∧ (f R).user = R.user)
-    (u : User) (p : Proof) (g : Graph) :
+    (u : Option User) (p : Proof) (g : Graph) :
     ({ P with rules := P.rules.map f } : Policy).distributes u p g = P.distributes u p g := by
   simp only [Policy.distributes, List.any_map, Function.comp_def]
   exact congrArg (!p.feeds.isEmpty && ·) (all_congr_mem fun q _ => any_congr_mem fun R hR => by

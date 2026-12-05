@@ -48,17 +48,16 @@ structure Held where
   proof : Proof
   deadline : Nat
 
-/-- The read is held on the store `g`: authenticated, with a bound proof, and
-Reactive. Reads only the fact store. -/
+/-- The read is held on the store `g`: with a bound proof, and Reactive (so
+by a user: an anonymous reader is never Reactive). Reads only the fact
+store. -/
 def Policy.holds (P : Policy) (g : Graph) (user : Option User) (p : Proof) : Bool :=
-  match user with
-  | some u => p.bound && P.reactive u p g
-  | none => false
+  p.bound && P.reactive user p g
 
 /-- Saving the fresh batch `B` onto `g` may change the held read's decision:
 `Policy.invalidates` names its entry. -/
 def Policy.wakes (P : Policy) (g : Graph) (B : List Fact) (h : Held) : Bool :=
-  h.user.any fun u => P.invalidates g B { user := u, proof := h.proof, key := h.key, admitted := false }
+  P.invalidates g B { user := h.user, proof := h.proof, key := h.key, admitted := false }
 
 /-- The read endpoint with the hold: the replicator, the reads held, the ticks
 passed and the requests handled. -/
