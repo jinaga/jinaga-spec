@@ -1041,16 +1041,17 @@ vector; the last must give every vector's key. -/
 def feedIdentityMutants : List (String × (Feed → List Nat) × Bool) :=
   let formKey (f : Feed) (o : List (Label × FactRef)) := (f.spec.form.canon (o.map (·.1.name))).2
   let noStarts (f : Feed) : Feed := { f with given := f.given.map fun e => (e.1, { type := e.1.type, hash := "" }) }
-  [ -- jinaga.js's `computeFeedHash`: givens and unknowns numbered as written, nothing sorted.
+  [ -- jinaga.js's `computeFeedHash`: the used givens and the unknowns numbered as written, nothing sorted.
     ("the skeleton in written order", fun f =>
-      let s := f.spec
+      let s := ({ f with given := f.used } : Feed).spec
       let name (x : Name) : Name := match indexIn x (s.given.map (·.name)) with
         | some i => "g" ++ toString i
         | none => canonicalName "u" s.unknowns s.unknowns x
-      specKey (s.relabel name) ++ listKey refKey (f.given.map (·.2)), true),
+      specKey { s.relabel name with given := s.given.map fun l => { l with name := name l.name } } ++
+        listKey refKey (f.used.map (·.2)), true),
     ("start facts in written given order", fun f => (noStarts f).key ++ listKey refKey (f.given.map (·.2)), true),
     ("ignoring the start facts", fun f => (noStarts f).key, true),
-    -- An unknown equated with a given, `x [x = g]`, merged into it, as jinaga.js's skeleton does.
+    -- An unknown equated with a given, `x [x = g]`, merged into it.
     ("ignoring the tuple", fun f =>
       let alias : Match → Option (Name × Name)
         | .mk u [.path ⟨[], y, []⟩] => if f.given.any (·.1.name == y) then some (u.name, y) else none

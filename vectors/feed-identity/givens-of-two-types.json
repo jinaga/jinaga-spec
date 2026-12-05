@@ -51,4 +51,4 @@
   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
    {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
  "description":
- "A user's memberships in a group, the givens declared user first and group first: one identity. The givens are ordered by type and start fact, so the group, `Group`, comes before the user, `Jinaga.User`, however they are written."}
+ "A user's memberships in a group, the givens declared user first and group first: one identity. The givens are ordered by type and start fact, so the group, `Group`, comes before the user, `Jinaga.User`, however they are written. jinaga.js gives two."}

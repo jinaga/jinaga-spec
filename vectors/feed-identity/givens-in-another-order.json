@@ -51,4 +51,4 @@
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
  "description":
- "Documents primary in `a` and secondary in `b`, and the same with the givens declared `b` first, each given starting from the same group as before: one feed, one identity. Taking the start facts in the order the givens are written gives two."}
+ "Documents primary in `a` and secondary in `b`, and the same with the givens declared `b` first, each given starting from the same group as before: one feed, one identity. Taking the start facts in the order the givens are written gives two, and so does jinaga.js."}

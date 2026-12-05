@@ -53,7 +53,7 @@ const jsDir = resolve(process.env.JINAGA_JS ?? join(root, "../jinaga.js"));
 const serverDir = resolve(process.env.JINAGA_SERVER ?? join(root, "../jinaga-server"));
 const [check, target] = process.argv.slice(2);
 if (!check || !target) {
-  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|canonical|rule|read|intersect> <dir|vector.json|spec.jinaga>");
+  console.error("usage: probe.mts <wellformed|disconnected|feeds|sql|canonical|rule|read|intersect|feedhash> <dir|vector.json|spec.jinaga>");
   process.exit(2);
 }
 
@@ -66,13 +66,14 @@ const parse = (text: string) => {
   return spec;
 };
 
-type Item = { name: string; spec: any; text?: string; feeds?: any[]; rules?: any[]; steps?: any[] };
+type Item = { name: string; spec: any; text?: string; feeds?: any[]; rules?: any[]; steps?: any[]; feed?: any };
 function load(path: string): Item[] {
   if (statSync(path).isDirectory())
     return readdirSync(path).filter(f => f.endsWith(".json")).sort().flatMap(f => load(join(path, f)));
   const raw = readFileSync(path, "utf8");
   if (!path.endsWith(".json")) return [{ name: path, spec: parse(raw), text: raw }];
   const v = JSON.parse(raw);
+  if (v.feed) return [{ name: path, spec: v.feed, feed: v }];
   return v.specification ? [{ name: path, spec: v.specification, feeds: v.expected?.feeds,
     rules: v.policy?.rules ?? v.rules, steps: v.steps }] : [];
 }
@@ -89,6 +90,15 @@ if (check === "sql") {
   maps = await import(pathToFileURL(join(serverDir, "src/postgres/maps.ts")).href);
   serverJinaga = await import(pathToFileURL(join(serverDir, "node_modules/jinaga/dist/index.js")).href);
 }
+
+let computeFeedHash: any;
+if (check === "feedhash")
+  ({ computeFeedHash } = await import(pathToFileURL(join(jsDir, "src/specification/feed-cache.ts")).href));
+// jinaga.js's identity of a feed vector's feed: `computeFeedHash`, or the error it throws.
+const feedHash = (spec: any, start: any) => {
+  try { return computeFeedHash(spec, start); }
+  catch (e: any) { return `throws "${e.message}"`; }
+};
 
 let port: any, portFeeds: any;
 if (check === "canonical") {
@@ -136,7 +146,7 @@ async function replay(rules: any[] | undefined, steps: any[] | undefined,
 const userOf = (step: any) => step.read.user === null ? null : ref("Jinaga.User", step.read.user);
 
 const items = load(resolve(target));
-for (const { name, spec, text, feeds, rules, steps } of items) {
+for (const { name, spec, text, feeds, rules, steps, feed } of items) {
   try {
     switch (check) {
       case "wellformed": {
@@ -187,6 +197,18 @@ for (const { name, spec, text, feeds, rules, steps } of items) {
           if (theirs !== ours) report(name, `rule ${i}: jinaga.js's skeletons ${theirs ? "equal" : "differ"}, the forms ${ours ? "are equivalent" : "differ"}, on\n${describe(f)}\nand the rule feed\n${describe(g)}`);
         }
         console.log(`${name}: ${n} pairs of feeds compared`);
+        break;
+      }
+      case "feedhash": {
+        // jinaga.js's `computeFeedHash` on a feed identity vector
+        // (vectors/feed-identity/): whether a pair is one identity, against `same`.
+        if (!feed) break;
+        const mine = feedHash(spec, feed.start);
+        if (feed.otherFeed === undefined) { console.log(`${name}: ${mine}; the spec: ${feed.identity ?? "no identity"}`); break; }
+        const theirs = feedHash(feed.otherFeed, feed.otherStart);
+        console.log(`${name}: ${mine} / ${theirs}`);
+        if ((mine === theirs) !== feed.same)
+          report(name, `jinaga.js gives ${mine === theirs ? "one identity" : "two identities"}, the spec ${feed.same ? "one" : "two"}`);
         break;
       }
       case "rule": {

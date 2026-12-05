@@ -51,4 +51,4 @@
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
  "description":
- "The documents in both of two groups, `d->group = a, d->group = b`, from A and B, and from B and A: exchanging the givens is a symmetry of the feed, so the two assignments are one feed, with one identity. Ordering the givens by the first assignment that gives the least form, rather than by their start facts, gives two."}
+ "The documents in both of two groups, `d->group = a, d->group = b`, from A and B, and from B and A: exchanging the givens is a symmetry of the feed, so the two assignments are one feed, with one identity. Ordering the givens by the first assignment that gives the least form, rather than by their start facts, gives two. jinaga.js gives two."}

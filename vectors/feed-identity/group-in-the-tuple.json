@@ -38,4 +38,4 @@
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "description":
- "A group's documents, and the same with the group in the tuple as `x`, `x = g`: the second feed delivers the group as well, so two identities. Merging `x` into the given, as jinaga.js's skeleton does, ignores the tuple and gives one."}
+ "A group's documents, and the same with the group in the tuple as `x`, `x = g`: the second feed delivers the group as well, so two identities. Merging `x` into the given, which ignores the tuple, gives one."}

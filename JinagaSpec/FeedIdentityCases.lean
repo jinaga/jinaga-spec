@@ -62,7 +62,7 @@ def feedIdentityCases : List FeedIdentityCase := [
     other := some (feedOf [("group", "Group")] [unknown "doc" "Document" [path [role "group" "Group"] "group"],
       unknown "member" "Member" [path [role "group" "Group"] "group"]], [("group", groupA)]) },
   { name := "givens-in-another-order"
-    description := "Documents primary in `a` and secondary in `b`, and the same with the givens declared `b` first, each given starting from the same group as before: one feed, one identity. Taking the start facts in the order the givens are written gives two."
+    description := "Documents primary in `a` and secondary in `b`, and the same with the givens declared `b` first, each given starting from the same group as before: one feed, one identity. Taking the start facts in the order the givens are written gives two, and so does jinaga.js."
     feed := { primaryAndSecondary with projection := .composite [] }, start := [("a", groupA), ("b", groupB)]
     other := some ({ primaryAndSecondary with given := primaryAndSecondary.given.reverse, projection := .composite [] },
       [("a", groupA), ("b", groupB)]) },
@@ -76,11 +76,11 @@ def feedIdentityCases : List FeedIdentityCase := [
     feed := documentsAndMembers false, start := [("g", groupA)]
     other := some (documentsAndMembers false, [("g", groupB)]), same := false },
   { name := "group-in-the-tuple"
-    description := "A group's documents, and the same with the group in the tuple as `x`, `x = g`: the second feed delivers the group as well, so two identities. Merging `x` into the given, as jinaga.js's skeleton does, ignores the tuple and gives one."
+    description := "A group's documents, and the same with the group in the tuple as `x`, `x = g`: the second feed delivers the group as well, so two identities. Merging `x` into the given, which ignores the tuple, gives one."
     feed := { documentsInGroup with projection := .composite [] }, start := [("g", groupA)]
     other := some ({ documentsBesideItsGroup with projection := .composite [] }, [("g", groupA)]), same := false },
   { name := "symmetric-givens"
-    description := "The documents in both of two groups, `d->group = a, d->group = b`, from A and B, and from B and A: exchanging the givens is a symmetry of the feed, so the two assignments are one feed, with one identity. Ordering the givens by the first assignment that gives the least form, rather than by their start facts, gives two."
+    description := "The documents in both of two groups, `d->group = a, d->group = b`, from A and B, and from B and A: exchanging the givens is a symmetry of the feed, so the two assignments are one feed, with one identity. Ordering the givens by the first assignment that gives the least form, rather than by their start facts, gives two. jinaga.js gives two."
     feed := { documentsInBoth with projection := .composite [] }, start := [("a", groupA), ("b", groupB)]
     other := some ({ documentsInBoth with projection := .composite [] }, [("a", groupB), ("b", groupA)]) },
   { name := "swapped-givens"
@@ -89,7 +89,7 @@ def feedIdentityCases : List FeedIdentityCase := [
     other := some ({ primaryAndSecondary with projection := .composite [] }, [("a", groupB), ("b", groupA)])
     same := false },
   { name := "givens-of-two-types"
-    description := "A user's memberships in a group, the givens declared user first and group first: one identity. The givens are ordered by type and start fact, so the group, `Group`, comes before the user, `Jinaga.User`, however they are written."
+    description := "A user's memberships in a group, the givens declared user first and group first: one identity. The givens are ordered by type and start fact, so the group, `Group`, comes before the user, `Jinaga.User`, however they are written. jinaga.js gives two."
     feed := membershipsOf false, start := [("g", groupA), ("u", alice)]
     other := some (membershipsOf true, [("g", groupA), ("u", alice)]) },
   { name := "alias-in-either-order"
@@ -97,7 +97,7 @@ def feedIdentityCases : List FeedIdentityCase := [
     feed := { aliasAfterPath with projection := .composite [] }, start := [("g", groupA), ("d", plan)]
     other := some ({ aliasBeforePath with projection := .composite [] }, [("g", groupA), ("d", plan)]) },
   { name := "unused-given"
-    description := "A group's documents, and the same with a second given `h` that no match uses, from either group: the form is taken inside the givens the matches use, so one feed, one identity. jinaga.js's skeleton numbers every given, and gives two."
+    description := "A group's documents, and the same with a second given `h` that no match uses, from either group: the form is taken inside the givens the matches use, so one feed, one identity. Numbering every given, used or not, gives two."
     feed := feedOf [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]], start := [("g", groupA)]
     other := some (feedOf [("g", "Group"), ("h", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]],
       [("g", groupA), ("h", groupB)]) },
