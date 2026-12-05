@@ -99,3 +99,4 @@ import JinagaSpec.NormalForm
 import JinagaSpec.Proofs.NormalForm
 import JinagaSpec.Writings
 import JinagaSpec.Proofs.Writings
+import JinagaSpec.NormalFormCases

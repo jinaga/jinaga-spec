@@ -69,7 +69,7 @@ and give every match a path condition, and every feed of it is joined. -/
 theorem Rule.mem_connectedWritings {R : Rule} {W : Specification} (h : W ∈ R.connectedWritings) :
     (∀ d ∈ W.descendants, WellFormed d) ∧ (∀ d ∈ W.descendants, RootedMatches d.matchList) ∧
       ∀ f ∈ W.feeds, isJoined f = true := by
-  simp only [Rule.connectedWritings, Specification.writings, List.mem_filter, Specification.isFeedable,
+  simp only [Rule.connectedWritings, Specification.writings, writingsOf, List.mem_filter, Specification.isFeedable,
     Bool.and_eq_true, List.all_eq_true, isRootedMatches_iff] at h
   exact ⟨(isWellFormedDeep_iff W).1 h.1.2, h.2.1, h.2.2⟩
 
