@@ -28,11 +28,18 @@ jobs:
       # .lake (keyed on the toolchain and the lake manifest) -- the official,
       # maintained action, rather than piping elan's installer script from a
       # mutable branch.
+      #
+      # The action builds, too: it saves its cache inside this step, so a build
+      # left to scripts/audit.sh would come after the save, and nothing would be
+      # cached. build-args lists every target scripts/audit.sh builds; its own
+      # `lake build` calls then find them up to date. Keep the two in step: a
+      # target missing here is still built, only never cached.
       - name: Set up Lean
         uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596 # v1.6.0
         with:
           auto-config: false
-          build: false
+          build: true
+          build-args: "JinagaSpec check check-inverse check-feeds check-content"
           test: false
           lint: false
 
