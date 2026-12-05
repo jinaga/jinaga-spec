@@ -1008,29 +1008,38 @@ def checkStreamCases : IO Unit := do
     unless streamCases.any (·.catches.contains label) do
       throw <| IO.userError s!"no stream vector catches the mutant \"{label}\""
 
+/-- The correspondences a membership case pins: the definition's, over every
+writing (`Rule.writingCorrespondences`); for a Hamiltonian instance too large
+to enumerate, its one correspondence exactly when `Digraph.hasHamPath`
+(`MembershipCases.lean`: the reduction is checked on the small instances,
+not proved). -/
+def MembershipCase.expected (c : MembershipCase) : List (List (Name × Name)) :=
+  match c.graph with
+  | some G => if G.size ≤ 3 then c.rule.writingCorrespondences c.feed
+    else (injections c.feed.usedGiven c.rule.share.normalize.given).filter fun _ => G.hasHamPath
+  | none => c.rule.writingCorrespondences c.feed
+
 /-- A membership vector (jinaga-spec#116): a rule, a requested feed, the
 rule's normal form, and the correspondences of the feed's givens to it under
-which some feed of a connected writing is one with the feed
-(`Rule.correspondencesOf`). -/
+which some feed of a connected writing is one with the feed: the
+definition's (`MembershipCase.expected`), which the search must find. -/
 def membershipVector (c : MembershipCase) : Json :=
   let pairs (γ : List (Name × Name)) : Json := Json.arr (γ.map fun (a, b) => Json.arr #[Json.str a, Json.str b]).toArray
   Json.mkObj [("name", c.name), ("description", c.description),
     ("share", specificationToJson c.rule.share), ("shareText", describeSpecification c.rule.share),
     ("normalForm", specificationToJson c.rule.share.normalize),
     ("feed", specificationToJson c.feed), ("feedText", describeSpecification c.feed),
-    ("correspondences", Json.arr ((c.rule.correspondencesOf c.feed).map pairs).toArray)]
+    ("expectedBy", if c.graph.any (·.size > 3) then "hasHamPath" else "definition"),
+    ("correspondences", Json.arr (c.expected.map pairs).toArray)]
 
 /-- The search finds the correspondences the definition does. -/
 def searchAgrees (R : Rule) (f : Specification) : Bool :=
-  let n := R.share.normalize
-  R.correspondencesOf f == (injections f.usedGiven n.given).filter fun γ =>
-    (writingFeedsOf n).any fun f' => (f.correspondences f').contains γ
+  R.correspondencesOf f == R.writingCorrespondences f
 
-/-- Each membership case's search agrees with the definition: every writing
-where they can be enumerated, and otherwise `Digraph.hasHamPath`; and so does
-it on each rule of the content and stream cases, for the feeds of their
-proofs and rules, but for a rule whose normal form the cost check refuses
-(`rule-normalization-too-costly`). -/
+/-- Each membership case's search agrees with what it pins
+(`MembershipCase.expected`); and so does it on each rule of the content and
+stream cases, for the feeds of their proofs and rules, but for a rule whose
+normal form the cost check refuses (`rule-normalization-too-costly`). -/
 def checkMembershipCases : IO Unit := do
   for (name, rules, feeds) in contentCases.map (fun c => (c.name, c.rules ++ c.rewritten, c.spec.feeds)) ++
       streamCases.map (fun c => (c.name, c.rules, [c.feed])) do
@@ -1039,15 +1048,8 @@ def checkMembershipCases : IO Unit := do
         unless searchAgrees R f do
           throw <| IO.userError s!"case {name}: the membership search differs from the definition on a feed"
   for c in membershipCases do
-    let found := c.rule.correspondencesOf c.feed
-    match c.graph with
-    | some G =>
-      if found.isEmpty == G.hasHamPath then
-        throw <| IO.userError s!"membership case {c.name}: the search differs from hasHamPath"
-    | none => pure ()
-    if c.graph.all (·.size ≤ 3) then
-      unless searchAgrees c.rule c.feed do
-        throw <| IO.userError s!"membership case {c.name}: the search differs from the definition"
+    unless c.rule.correspondencesOf c.feed == c.expected do
+      throw <| IO.userError s!"membership case {c.name}: the search differs from the definition"
 
 def main (args : List String) : IO Unit := do
   let root : System.FilePath := args.headD "vectors"

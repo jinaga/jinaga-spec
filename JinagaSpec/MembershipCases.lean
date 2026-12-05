@@ -140,6 +140,35 @@ def ownedAndEdited (a b : Name) (swapped : Bool) : Specification :=
   spec [(a, "Jinaga.User"), (b, "Jinaga.User")]
     [unknown "d" "Document" [path [role "owner" "Jinaga.User"] o, path [role "editor" "Jinaga.User"] e]] (fact "d")
 
+/-! ## Positive conditions and later cuts -/
+
+/-- `(g: G) { m: M [ m->g: G = g, E { p1: P1 [ p1->m: M = m, !E { a1: A1 [ a1->p1: P1 = p1 ] },
+!E { a2: A2 [ a2->p1: P1 = p1 ] } ], p2: P2 [ p2->m: M = m, !E { b: B [ b->p2: P2 = p2 ] } ] } ] } => m`:
+a positive condition whose two matches each hold negative conditions. A feed
+joins the positive condition's level whole, so a feed that stops at a
+negative condition of `p1` holds `p2` too. -/
+def positiveSiblings : Specification :=
+  let p1 := unknown "p1" "P1" [path [role "m" "M"] "m",
+      notExists [unknown "a1" "A1" [path [role "p1" "P1"] "p1"]],
+      notExists [unknown "a2" "A2" [path [role "p1" "P1"] "p1"]]]
+  let p2 := unknown "p2" "P2" [path [role "m" "M"] "m",
+      notExists [unknown "b" "B" [path [role "p2" "P2"] "p2"]]]
+  spec [("g", "G")] [unknown "m" "M" [path [role "g" "G"] "g", exists' [p1, p2]]] (fact "m")
+
+/-- `(g1: G1, g2: G2) { d: D [ d->g1: G1 = g1, !E { n: N [ n->d: D = d ] } ]
+r1: L [ r1->d: D = d, r1->g2: G2 = g2 ] r2: R [ r2->g2: G2 = g2, !E { x: X [ x->r2: R = r2 ] } ] } => d`:
+only `r1` joins `g2`'s matches to `d`, so a writing connects every feed only
+if it writes `r1` before `r2`, whatever it writes before the cut at `n`. -/
+def suffixConnects : Specification :=
+  spec [("g1", "G1"), ("g2", "G2")] [
+    unknown "d" "D" [path [role "g1" "G1"] "g1", notExists [unknown "n" "N" [path [role "d" "D"] "d"]]],
+    unknown "r1" "L" [path [role "d" "D"] "d", path [role "g2" "G2"] "g2"],
+    unknown "r2" "R" [path [role "g2" "G2"] "g2", notExists [unknown "x" "X" [path [role "r2" "R"] "r2"]]]] (fact "d")
+
+/-- The feed of `s` as written whose unknowns are `names`, in order. -/
+def feedNamed (s : Specification) (names : List Name) : Specification :=
+  (s.feeds.find? fun f => f.matchList.map (·.unknown.name) == names).getD s
+
 /-! ## The cases -/
 
 structure MembershipCase where
@@ -205,7 +234,15 @@ def membershipCases : List MembershipCase := [
     description := "The rule shares a group's documents' comments not hidden beside their tags not removed, written tags first (`commentsAndTags true`). The requested feed stops at the hidden comments and holds no tag: only the comments-first writing has it (the stream case of the same name)."
     rule := { share := commentsAndTags true, user := none }
     feed := hiddenComments
-    catches := ["written order only"] }
+    catches := ["written order only"] },
+  { name := "membership-positive-siblings"
+    description := "The rule `positiveSiblings`: a positive condition whose two matches each hold negative conditions. The requested feed stops at the first negative condition of `p1`, unfiltered, and holds `p2`, which the positive condition's level joins whole. The writing as written has it."
+    rule := { share := positiveSiblings, user := none }
+    feed := feedNamed positiveSiblings ["m", "p1", "p2", "a1"] },
+  { name := "membership-suffix-connects"
+    description := "The rule `suffixConnects`. The requested feed stops at the negative condition on `d`: `d`, then `n`. A writing that puts `r2` before `r1` has it too, but its feed that stops at `x` is a product of `d` and `r2`; the writing as written, `r1` before `r2`, connects every feed."
+    rule := { share := suffixConnects, user := none }
+    feed := feedNamed suffixConnects ["d", "n"] }
 ]
 
 end JinagaSpec

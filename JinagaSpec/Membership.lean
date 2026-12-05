@@ -6,48 +6,52 @@ import JinagaSpec.Content
 A rule's feeds are those of every connected writing of its share
 specification (`Rule.feeds`, `Rule.writingFeeds`, jinaga-spec#104). There can
 be exponentially many, and deciding whether a feed is one of them is NP-hard
-(`docs/findings.md`, "A rule's feeds have no polynomial characterization"). So a
-replicator does not list them: given the feed a reader asks for, it searches
-for a writing that has it (`Specification.correspondsSomewhere`), driven by
-the requested feed, and checks what it finds against the definitions.
+(`docs/findings.md`, "A rule's feeds have no polynomial characterization"). So
+for a rule in the fragment below a replicator does not list them: given the
+feed a reader asks for, it searches for a writing that has it, driven by the
+requested feed, and checks what it finds against the definitions. Every other
+rule is decided by the definition, over every writing (`writingFeedsOf`).
 
-**The search.** Given the rule's normal form `n`, the requested feed `f` and
-a correspondence `γ` of `f`'s givens to `n`'s:
+**The fragment** (`Specification.isSearchFragment`, of the rule's normal form
+`n`): the specification's own matches only, no child specification; each
+match's conditions are path conditions with roles and negative conditions on
+one match whose conditions are path conditions with roles to the match that
+holds it; and every label is declared once, none a given's. It holds
+`unmarkedDocuments`, the Hamiltonian rules (`hamRule`) and `commentsAndTags`.
 
-1. *Compile the rule* (`layoutLevel`): every match at any depth, with the level
-   it is in, and every level with where it is (the specification's own or a
-   child's, a positive existential condition of a match, a negative one).
-2. *Pin the givens* by `γ`.
-3. *Embed the feed's matches* (`embed`): map each, one to one, to a match of the
-   rule of its type, so that each of its path conditions, written on either
-   end, is one of the rule's between the images (roles included). Matches are
-   taken in an order that keeps each next to one already mapped
-   (`embedOrder`), so that a path condition narrows the next one's candidates.
-4. *Map each filter* of the feed (a negative condition it carries) to a
-   negative condition of the rule of the same types (`assignFilters`). Not
-   one to one: a feed's filters are compared as a set (`Form.equiv`), so
-   two alike filters are one (`eight-negatives-filter-twice`).
-5. *Plan a writing* (`stopPlans`): the matches and conditions the embedding
-   touched are those written before the cut at which the feed stops, if it
-   stops; the plan cuts there, at every level the feed walked to reach it
-   (`Layout.cutAt`), and writes everything else in its first order.
-6. *Check* (`Witness.check`): write the plan (`writeSpec`), ask that the
-   writing be well formed and connect every feed (`Specification.isFeedable`),
-   and that one of its feeds correspond to `f` under `γ` and the bijection the
-   embedding gives (`Specification.correspondsUnder`).
+**The search** (`flatSearch`), for a requested feed `f` that can be put in
+canonical form, and a correspondence `γ` of its givens to `n`'s:
 
-A specification the search does not cover (`Specification.isSearchable`: an
-equality between labels, a path condition with no roles, which the canonical
-form merges; or a label declared twice, by sibling conditions or child
-specifications, which the plan could not tell apart and a writing's feeds
-rename, `rule-reuses-a-label`) is decided by the definition itself, over
-every writing (`writingFeedsOf`).
+1. *Embed the feed's form* (`embedNodes`): map each node of `f.form`, one to
+   one, to a match of `n` of its type, so that each edge of the form, written
+   on either end, is one of `n`'s between the images (roles included). Nodes
+   are taken in an order that keeps each next to one already mapped
+   (`nodeOrder`), so that an edge narrows the next one's candidates. The form
+   merges `f`'s equalities, so they need no other treatment.
+2. *Plan a writing* (`flatPlan`): if the embedding touches the match of a
+   negative condition, the feed stops at it, so cut `n`'s matches at the
+   condition's owner, with the touched matches before it, and the owner's
+   conditions at the condition, with before it each other negative condition
+   of the owner whose form some filter of the feed's form is equivalent to
+   (`flatVerdict`). Otherwise write every level in its first order.
+3. *Check* (`flatVerdict`): the plan's writing (`writeSpec`) is well formed,
+   connects every feed, and has feeds that can be put in canonical form, and
+   one of them corresponds to `f` under `γ` and the bijection the embedding
+   gives (`Specification.correspondsUnder`): `found`. If the writing is not
+   one the check covers, the verdict is `unknown`, and the definition decides.
 
-**What is proved** (`Proofs/Membership.lean`): every plan writes one of
-`Specification.writings` (`writeSpec_mem`), so the search is *sound*: a feed
-it finds corresponds to a feed of a connected writing
-(`correspondsSomewhere_sound`). That it is *complete*, finding one whenever a
-feed of some connected writing corresponds, is checked (`check-feeds claims`),
+**What is proved** (`Proofs/Membership.lean`): in the fragment the search
+decides exactly what the definition does (`flatCorresponds_iff`): every plan
+writes one of `Specification.writings` (`writeSpec_mem`), so what it finds is
+a feed of a connected writing; and when some feed of a connected writing
+corresponds, the embedding the correspondence gives is one the search tries,
+and the writing it plans has a feed with the same nodes, the same edges, and
+the filters of that feed together with others the requested feed's form
+accounts for. So `Rule.correspondencesOf`, which dispatches between the
+search and the definition, is the definition (`Rule.correspondencesOf_eq`),
+and so are the rule's assignments, coverage and sharing by it. That the
+search meets no writing it does not cover, so that the definition is never
+enumerated for a rule in the fragment, is checked (`check-feeds claims`),
 not proved. Written in the same portable subset as `Split.lean`.
 -/
 namespace JinagaSpec
@@ -156,114 +160,6 @@ def Specification.correspondsUnder (s t : Specification) (γ lam : List (Name ×
   s.canonical && t.canonical && isBijection s.usedGiven t.usedGiven γ &&
     isBijection s.form.nodes t.form.nodes lam && fresh lam γ && s.form.equiv (lam ++ γ) t.form
 
-/-- What the search found: a plan, which of its writing's feeds, and the
-bijection of the top-level facts. -/
-structure Witness where
-  plan : Plan
-  feed : Nat
-  lam : List (Name × Name)
-
-/-- The plan writes a writing of `n` that connects every feed, whose
-`feed`th feed corresponds to `f` under `γ` and `lam`. -/
-def Witness.check (n f : Specification) (γ : List (Name × Name)) (w : Witness) : Bool :=
-  match writeSpec w.plan n with
-  | none => false
-  | some W => isWellFormedDeep W && W.isFeedable && (W.feeds[w.feed]?.any fun f' => f.correspondsUnder f' γ w.lam)
-
-/-! ## The rule's layout -/
-
-/-- Where a level is: the specification's own or a child specification's, a
-positive existential condition of a match, or a negative one. -/
-inductive LevelKind where
-  | root
-  | positive (owner : Name)
-  | negative (owner : Name)
-
-/-- Every match of a specification at any depth with its level's key, every
-level with where it is, and every negative condition with its key, its match,
-and its matches. -/
-structure Layout where
-  sites : List (Match × Name) := []
-  levels : List (Name × LevelKind) := []
-  negatives : List (Name × Name × List Match) := []
-
-def Layout.append (a b : Layout) : Layout :=
-  { sites := a.sites ++ b.sites, levels := a.levels ++ b.levels, negatives := a.negatives ++ b.negatives }
-
-mutual
-  def layoutLevel (kind : LevelKind) (ms : List Match) : Layout :=
-    match levelKey ms with
-    | none => {}
-    | some k => let l := layoutMatches k ms; { l with levels := (k, kind) :: l.levels }
-  termination_by (sizeOf ms, 1)
-
-  def layoutMatches (k : Name) : List Match → Layout
-    | [] => {}
-    | .mk u cs :: rest => (({ sites := [(.mk u cs, k)] } : Layout).append (layoutConditions u.name cs)).append (layoutMatches k rest)
-  termination_by ms => (sizeOf ms, 0)
-
-  def layoutConditions (owner : Name) : List Condition → Layout
-    | [] => {}
-    | .path _ :: cs => layoutConditions owner cs
-    | .existential e ms :: cs =>
-      let l := layoutLevel (if e then .positive owner else .negative owner) ms
-      let l := if e then l else { l with negatives := ((levelKey ms).getD "", owner, ms) :: l.negatives }
-      l.append (layoutConditions owner cs)
-  termination_by cs => (sizeOf cs, 0)
-end
-
-mutual
-  def layoutProjection : Projection → Layout
-    | .fact _ => {}
-    | .composite cs => layoutComponents cs
-
-  def layoutComponents : List Component → Layout
-    | [] => {}
-    | .specification _ ms q :: cs => ((layoutLevel .root ms).append (layoutProjection q)).append (layoutComponents cs)
-    | _ :: cs => layoutComponents cs
-end
-
-def Specification.layout (n : Specification) : Layout := (layoutLevel .root n.matchList).append (layoutProjection n.projection)
-
-def Layout.levelOf (L : Layout) (x : Name) : Option Name := (L.sites.find? (·.1.unknown.name == x)).map (·.2)
-
-def Layout.kindOf (L : Layout) (k : Name) : Option LevelKind := L.levels.lookup k
-
-/-- Every path condition of the layout's matches, on the match it is written on. -/
-def Layout.edges (L : Layout) : List Edge :=
-  L.sites.flatMap fun (m, _) => m.conditions.filterMap fun
-    | .path pc => some (m.unknown.name, pc)
-    | .existential .. => none
-
-/-- Up from the match `m` through positive levels to the negative condition
-it is in, and that condition's match: the restore that walks a level of `m`'s. -/
-def Layout.enclosingNegative (L : Layout) : Nat → Name → Option (Name × Name)
-  | 0, _ => none
-  | fuel + 1, m => (L.levelOf m).bind fun k =>
-    match L.kindOf k with
-    | some (.positive o) => L.enclosingNegative fuel o
-    | some (.negative o) => some (k, o)
-    | _ => none
-
-/-- Cut at the match `k` at its level, and at every level the walk to it went
-through: a positive level is walked within its match, a negative one by
-restoring the negative condition it is in. -/
-def Layout.cutAt (L : Layout) : Nat → Name → Plan → Plan
-  | 0, _, p => p
-  | fuel + 1, k, p =>
-    match L.levelOf k with
-    | none => p
-    | some lk =>
-      let p := { p with levelCuts := (lk, k) :: p.levelCuts }
-      match L.kindOf lk with
-      | some (.positive o) => L.cutAt fuel o p
-      | some (.negative o) =>
-        match L.enclosingNegative fuel o with
-        | some (N, q) => L.cutAt fuel q { p with condCuts := (q, N) :: p.condCuts }
-        | none => p
-      | _ => p
-
-/-! ## The search -/
 
 /-- The path condition `(a, pc)`, written on either end, is one of `edges`. -/
 def edgeIn (edges : List Edge) (a : Name) (pc : PathCondition) : Bool :=
@@ -281,128 +177,129 @@ def fits (ruleEdges feedEdges : List Edge) (φ : List (Name × Name)) (x u : Nam
       | _, _ => true
     else true
 
-/-- The path conditions between `x` and the labels `placed`. -/
-def linkCount (edges : List Edge) (placed : List Name) (x : Name) : Nat :=
-  (edges.filter fun (a, pc) => (a == x && placed.contains pc.labelRight) || (pc.labelRight == x && placed.contains a)).length
 
-/-- The feed's matches, each next the first with the most path conditions to
-those before it. -/
-def embedOrder (edges : List Edge) : Nat → List Name → List Match → List Match
-  | _, _, [] => []
-  | 0, _, ms => ms
-  | fuel + 1, placed, m :: ms =>
-    let best := ms.foldl (fun b c => if linkCount edges placed c.unknown.name > linkCount edges placed b.unknown.name then c else b) m
-    best :: embedOrder edges fuel (best.unknown.name :: placed) ((m :: ms).erase best)
+/-! ## The fragment the search decides exactly -/
 
-/-- Each one-to-one map of the matches `xs` to the sites of their types under
-which every path condition fits, extending `φ`, handed to `k` until it finds
-something. -/
-def embed {α : Type} (sites : List (Match × Name)) (ruleEdges feedEdges : List Edge)
-    (k : List (Name × Name) → Option α) : List Match → List (Name × Name) → Option α
-  | [], φ => k φ
-  | x :: xs, φ =>
-    (sites.filter fun (m, _) => m.unknown.type == x.unknown.type && !(φ.any (·.2 == m.unknown.name)) &&
-        fits ruleEdges feedEdges φ x.unknown.name m.unknown.name).findSome? fun (m, _) =>
-      embed sites ruleEdges feedEdges k xs ((x.unknown.name, m.unknown.name) :: φ)
+/-- A path condition with roles: not an equality, which the canonical form
+would merge. -/
+def PathCondition.hasRoles (pc : PathCondition) : Bool := !(pc.rolesLeft.isEmpty && pc.rolesRight.isEmpty)
 
-/-- The same types, as many of each. -/
-def sameTypes (xs ys : List Match) : Bool :=
-  xs.length == ys.length && xs.all fun x =>
-    (xs.filter (·.unknown.type == x.unknown.type)).length == (ys.filter (·.unknown.type == x.unknown.type)).length
+/-- A condition of the match `owner` in the fragment: a path condition with
+roles, or a negative existential condition on one match whose conditions are
+path conditions with roles to `owner`. -/
+def Condition.isFlat (owner : Name) : Condition → Bool
+  | .path pc => pc.hasRoles
+  | .existential false [.mk _ cs] => cs.all fun
+    | .path pc => pc.hasRoles && pc.labelRight == owner
+    | .existential .. => false
+  | .existential .. => false
 
-/-- Each map of the feed's filters to the rule's negative conditions of the
-same types, handed to `k` with their keys. -/
-def assignFilters {α : Type} (negs : List (Name × Name × List Match)) (k : List Name → Option α) :
-    List (List Match) → List Name → Option α
-  | [], used => k used
-  | flt :: rest, used =>
-    (negs.filter fun (_, _, ms) => sameTypes (level ms) flt).findSome? fun (key, _, _) =>
-      assignFilters negs k rest (key :: used)
+/-- **The fragment the search decides** (`Specification.flatCorresponds`):
+the specification's matches only, each with conditions `Condition.isFlat`,
+no child specification, and every label declared once, none a given's. -/
+def Specification.isSearchFragment (n : Specification) : Bool :=
+  n.matchList.all (fun m => m.conditions.all (Condition.isFlat m.unknown.name)) && n.projection.children.isEmpty &&
+    (declaredMatches n.matchList).Nodup && !(declaredMatches n.matchList).any (n.given.map (·.name)).contains
 
-/-- The matches of the level `k` that the match `c` needs, at any remove. -/
-def Layout.needed (L : Layout) (k : Name) (c : Match) : List Name :=
-  let items := (L.sites.filter (·.2 == k)).map (·.1)
-  (List.range items.length).foldl (fun acc _ =>
-    acc ++ ((items.filter fun x => !acc.contains x.unknown.name &&
-      (c :: items.filter (acc.contains ·.unknown.name)).any (·.needs x)).map (·.unknown.name)).eraseDups) []
+/-- Every match of the fragment: the specification's own, with none, and the
+match of each negative condition, with its owner's unknown. -/
+def flatSites (ms : List Match) : List (Match × Option Name) :=
+  ms.flatMap fun m => (m, none) :: m.negatives.flatten.map fun x => (x, some m.unknown.name)
 
-/-- The plans an embedding gives: the touched matches and conditions written
-before the cut; and no cut, or one at each negative condition touched of a
-touched match. A feed that stops at no cut of a level is the same in every
-writing of it that connects every feed, so for each match that cuts, the plan
-that writes before it only what it needs is tried too. -/
-def stopPlans (L : Layout) (touched conds : List Name) : List Plan :=
-  let base : Plan := { matchesBefore := touched, condsBefore := conds }
-  base :: (touched.flatMap fun k =>
-    (L.negatives.filter fun (key, owner, _) => owner == k && conds.contains key).map fun (key, _, _) =>
-      L.cutAt (L.sites.length + 1) k { base with condCuts := [(k, key)] }) ++
-    (L.sites.filter (·.1.cuts)).map fun (c, k) =>
-      { base with levelCuts := [(k, c.unknown.name)], matchesBefore := L.needed k c }
-
-/-- The search for a writing of `n` with a feed that corresponds to `f` under
-`γ`: each embedding, each assignment of filters, each plan, each feed of the
-plan's writing, until one checks. -/
-def searchWitness (n f : Specification) (γ : List (Name × Name)) : Option Witness :=
-  let L := n.layout
-  let ruleEdges := L.edges
-  let feedEdges := f.matchList.flatMap fun m => m.conditions.filterMap fun
+/-- The path conditions of the matches, each on its match. -/
+def pathEdges (ms : List Match) : List Edge :=
+  ms.flatMap fun m => m.conditions.filterMap fun
     | .path pc => some (m.unknown.name, pc)
     | .existential .. => none
-  let nodes := f.form.nodes
-  embed L.sites ruleEdges feedEdges (fun φ =>
-      let touched := φ.map (·.2)
-      assignFilters L.negatives (fun keys =>
-          let conds := keys ++ touched.filterMap fun x => (L.levelOf x).bind fun k =>
-            match L.kindOf k with
-            | some .root | none => none
-            | _ => some k
-          let lam := nodes.map fun x => (x.name, (φ.lookup x.name).getD x.name)
-          (stopPlans L touched conds).findSome? fun p =>
-            (writeSpec p n).bind fun W =>
-              if isWellFormedDeep W && W.isFeedable then
-                (W.feeds.zipIdx.find? fun (f', _) => f.correspondsUnder f' γ lam).map fun (_, i) =>
-                  { plan := p, feed := i, lam }
-              else none)
-        (f.matchList.flatMap Match.negatives) [])
-    (embedOrder feedEdges f.matchList.length [] f.matchList) γ
+
+/-- The edges between `x` and the labels `placed`. -/
+def edgeCount (edges : List Edge) (placed : List Name) (x : Name) : Nat :=
+  (edges.filter fun (a, pc) => (a == x && placed.contains pc.labelRight) || (pc.labelRight == x && placed.contains a)).length
+
+/-- The nodes, each next the first with the most edges to those before it,
+so that each edge narrows the next node's candidates. -/
+def nodeOrder (edges : List Edge) : Nat → List Name → List Label → List Label
+  | _, _, [] => []
+  | 0, _, xs => xs
+  | fuel + 1, placed, x :: xs =>
+    let best := xs.foldl (fun b c => if edgeCount edges placed c.name > edgeCount edges placed b.name then c else b) x
+    best :: nodeOrder edges fuel (best.name :: placed) ((x :: xs).erase best)
+
+/-- Each one-to-one map of the nodes `xs` to the sites of their types under
+which every edge fits, extending `φ`, handed to `k` until it finds something. -/
+def embedNodes {α : Type} (sites : List Match) (ruleEdges feedEdges : List Edge)
+    (k : List (Name × Name) → Option α) : List Label → List (Name × Name) → Option α
+  | [], φ => k φ
+  | x :: xs, φ =>
+    (sites.filter fun m => m.unknown.type == x.type && !(φ.any (·.2 == m.unknown.name)) &&
+        fits ruleEdges feedEdges φ x.name m.unknown.name).findSome? fun m =>
+      embedNodes sites ruleEdges feedEdges k xs ((x.name, m.unknown.name) :: φ)
+
+/-- What the check of one embedding says. -/
+inductive Verdict where
+  /-- A writing has a feed that corresponds. -/
+  | found
+  /-- The writing the embedding plans is not one the check covers (not
+  well formed, not connected, or a feed that cannot be put in canonical
+  form): the definition decides. -/
+  | unknown
+deriving DecidableEq
+
+/-- The plan an embedding gives in the fragment, if the feed it maps to
+stops at a negative condition: cut the specification's matches at the
+condition's owner `o`, writing before it those the embedding touched; cut
+`o`'s conditions at the condition, writing before it the negative conditions
+`keep` names. With none, every level in its first order. -/
+def flatPlan (rootKey : Option Name) (touched : List Name) : Option (Name × Name) → List Name → Plan
+  | none, _ => {}
+  | some (o, x), keep =>
+    { levelCuts := rootKey.toList.map (·, o), matchesBefore := touched, condCuts := [(o, x)], condsBefore := keep }
+
+/-- The verdict of the embedding `φ` of the feed's form `F` into the fragment
+`n`, under the correspondence of givens `γ`. -/
+def flatVerdict (n f : Specification) (γ φ : List (Name × Name)) : Option Verdict :=
+  let F := f.form
+  let sites := flatSites n.matchList
+  let lam := F.nodes.map fun x => (x.name, (φ.lookup x.name).getD x.name)
+  let touched := lam.map (·.2)
+  let cut : Option (Option (Name × Name)) :=
+    match sites.filter fun (m, o) => o.isSome && touched.contains m.unknown.name with
+    | [] => some none
+    | [(x, some o)] => some (some (o, x.unknown.name))
+    | _ => none
+  cut.bind fun c =>
+    let keep := match c with
+      | none => []
+      | some (o, x) => (sites.filter fun (t, o') => o' == some o && t.unknown.name != x &&
+          F.conds.any fun c => (bijections c.nodes (levelForm false id [] [t]).nodes).any fun lam' =>
+            fresh lam' (lam ++ γ) && c.equiv (lam' ++ (lam ++ γ)) (levelForm false id [] [t])).map (·.1.unknown.name)
+    match writeSpec (flatPlan (levelKey n.matchList) touched c keep) n with
+    | none => some .unknown
+    | some W =>
+      if isWellFormedDeep W && W.isFeedable && W.feeds.all (·.canonical) then
+        if W.feeds.any fun f' => f.correspondsUnder f' γ lam then some .found else none
+      else some .unknown
+
+/-- The search in the fragment: some embedding whose verdict is `found`, or
+`unknown`, the first it meets. -/
+def flatSearch (n f : Specification) (γ : List (Name × Name)) : Option Verdict :=
+  let F := f.form
+  let sites := flatSites n.matchList
+  embedNodes (sites.map (·.1)) (pathEdges (sites.map (·.1))) F.edges (flatVerdict n f γ)
+    (nodeOrder F.edges F.nodes.length [] F.nodes) γ
+
+/-- **Some feed of a connected writing of the fragment `n` corresponds to `f`
+under `γ`** (`flatCorresponds_iff`): none if `f` cannot be put in canonical
+form; otherwise the search's verdict, and the definition where the search
+meets a writing it does not cover. -/
+def Specification.flatCorresponds (n f : Specification) (γ : List (Name × Name)) : Bool :=
+  f.canonical && match flatSearch n f γ with
+    | some .found => true
+    | some .unknown => (writingFeedsOf n).any fun f' => (f.correspondences f').contains γ
+    | none => false
+
 
 /-! ## Deciding -/
-
-mutual
-  /-- Some path condition at any depth has no roles: an equality, which the
-  canonical form merges. -/
-  def hasEqualityMatches : List Match → Bool
-    | [] => false
-    | .mk _ cs :: rest => hasEqualityConditions cs || hasEqualityMatches rest
-
-  def hasEqualityConditions : List Condition → Bool
-    | [] => false
-    | .path pc :: cs => (pc.rolesLeft.isEmpty && pc.rolesRight.isEmpty) || hasEqualityConditions cs
-    | .existential _ ms :: cs => hasEqualityMatches ms || hasEqualityConditions cs
-end
-
-/-- No two matches at any depth, of any level or child specification,
-declare one label, and none declares a given's: each match and each level
-has its own name, and the feeds of a writing keep them (`withDistinctLabels`
-renames nothing). -/
-def Specification.namesApart (s : Specification) : Bool :=
-  let names := s.layout.sites.map (·.1.unknown.name)
-  names.eraseDups.length == names.length && !names.any (s.given.map (·.name)).contains
-
-/-- The search covers the rule's normal form `n` and the feed `f`: neither has
-an equality at any depth, and each declares each label once
-(`Specification.namesApart`). -/
-def Specification.isSearchable (n f : Specification) : Bool :=
-  !hasEqualityMatches n.matchList && !(n.descendants.any (hasEqualityMatches ·.matchList)) &&
-    !hasEqualityMatches f.matchList && n.namesApart && f.namesApart
-
-/-- **Some feed of a connected writing of the normal form `n` corresponds to
-`f` under `γ`**, decided by the search, which lists no writing, when it covers
-them (`Specification.isSearchable`), and otherwise by every writing's feeds
-(`writingFeedsOf`). -/
-def Specification.correspondsSomewhere (n f : Specification) (γ : List (Name × Name)) : Bool :=
-  if n.isSearchable f then (searchWitness n f γ).any (·.check n f γ)
-  else (writingFeedsOf n).any fun f' => (f.correspondences f').contains γ
 
 /-- Every one-to-one map of `xs` into `ys` that keeps types. -/
 def injections : List Label → List Label → List (List (Name × Name))
@@ -410,26 +307,35 @@ def injections : List Label → List Label → List (List (Name × Name))
   | x :: xs, ys => (ys.filter (·.type == x.type)).eraseDups.flatMap fun y =>
     (injections xs (ys.erase y)).map ((x.name, y.name) :: ·)
 
-/-- **The correspondences of the feed to the rule's feeds**, found without
-listing them: each map of the feed's givens into the share specification's
-under which some feed of a connected writing corresponds
-(`Specification.correspondsSomewhere`). -/
+/-- The correspondences the definition gives, over every writing
+(`writingFeedsOf`), each map of the feed's givens into the normal form's
+once. -/
+def Rule.writingCorrespondences (R : Rule) (f : Specification) : List (List (Name × Name)) :=
+  let n := R.share.normalize
+  (injections f.usedGiven n.given).filter fun γ => (writingFeedsOf n).any fun f' => (f.correspondences f').contains γ
+
+/-- **The correspondences of the feed to the rule's feeds**: for a rule
+whose normal form is in the fragment (`Specification.isSearchFragment`), found
+by the search, which lists no writing; for any other, by the definition. The
+same as the definition's (`Rule.correspondencesOf_eq`). -/
 def Rule.correspondencesOf (R : Rule) (f : Specification) : List (List (Name × Name)) :=
   let n := R.share.normalize
-  (injections f.usedGiven n.given).filter (n.correspondsSomewhere f)
+  (injections f.usedGiven n.given).filter fun γ =>
+    if n.isSearchFragment then n.flatCorresponds f γ
+    else (writingFeedsOf n).any fun f' => (f.correspondences f').contains γ
 
-/-- `Rule.assignments`, by the search. -/
+/-- `Rule.assignments`, by `Rule.correspondencesOf`. -/
 def Rule.searchAssignments (R : Rule) (f : Proof) : List Env :=
   (R.correspondencesOf f.spec).map fun γ => assignment γ (f.spec.bindGivens f.givens)
 
-/-- `Rule.covers`, by the search. -/
+/-- `Rule.covers`, by `Rule.correspondencesOf`. -/
 def Rule.searchCovers (R : Rule) (u : User) (f : Proof) (g : Graph) : Bool :=
   (R.searchAssignments f).any (R.names g u)
 
-/-- `Rule.shares`, by the search. -/
+/-- `Rule.shares`, by `Rule.correspondencesOf`. -/
 def Rule.searchShares (R : Rule) (f : Specification) : Bool := !(R.correspondencesOf f).isEmpty
 
-/-- `Policy.distributes`, by the search. -/
+/-- `Policy.distributes`, by `Rule.correspondencesOf`. -/
 def Policy.searchDistributes (P : Policy) (u : User) (p : Proof) (g : Graph) : Bool :=
   !p.feeds.isEmpty && p.feeds.all fun f => P.rules.any (·.searchCovers u f g)
 

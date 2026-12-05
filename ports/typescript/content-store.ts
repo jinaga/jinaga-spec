@@ -55,8 +55,7 @@
 
 import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
-import { assignment, correspondences, usedGiven } from "./canonical.ts";
-import { searchAssignments, searchShares } from "./membership.ts";
+import { assignment, correspondences, equivalent, usedGiven } from "./canonical.ts";
 import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
 import { firstOfNormalForms, firstOfSorted, isRootedDeep, isRootedMatches, normalizeWithin, writingBound, writingLimit, writings, writingsOf } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
@@ -229,14 +228,15 @@ export const normalizeFuel = 10000;
  * (`ruleFeeds`) and each correspondence of the feed to it, the facts it gives
  * that feed's givens (`Rule.assignments`). Only the assignments some
  * correspondence fixes are tried, never every one that matches by type
- * (jinaga/jinaga.js#477). Decided by the membership search, which lists no
- * writing (`searchAssignments`, ./membership.ts, jinaga-spec#116): the same
- * correspondences, each once.
+ * (jinaga/jinaga.js#477).
  */
-export const assignments = (rule: Rule, feed: Proof): Env[] => searchAssignments(rule, feed);
+export const assignments = (rule: Rule, feed: Proof): Env[] =>
+    ruleFeeds(rule).flatMap(f => correspondences(feed.specification, f)
+        .map(gamma => assignment(gamma, bindGivens(feed.specification, feed.givens))));
 
-/** Some feed of the rule (`ruleFeeds`) is one with the feed (`Rule.shares`), by the membership search. Reads no store. */
-export const shares = (rule: Rule, feed: Specification): boolean => searchShares(rule, feed);
+/** Some feed of the rule (`ruleFeeds`) is one with the feed (`Rule.shares`). Reads no store. */
+export const shares = (rule: Rule, feed: Specification): boolean =>
+    ruleFeeds(rule).some(f => equivalent(feed, f));
 
 /** What the content read runs of a rule's descendant: its matches, projecting every unknown (`Specification.keySpec`). */
 export const keySpec = (d: Specification): Specification => ({
