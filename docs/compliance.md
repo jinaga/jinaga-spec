@@ -66,7 +66,7 @@ would not deliver the speed the decision asks for.
   `Rule.normalizesWithin` and the vectors' `fuelLeft`) went with S2, which
   needs none.
 - **S2 (jinaga-spec#114). Specify the canonical labelling. In review: the
-  normal form is proved, the canonical key of a form is not yet (below).**
+  normal form and the canonical key of a form are both proved (below).**
   `Label.lean` fixes the procedure: colour refinement (1-WL,
   `CGraph.colours`); the target cell, the first smallest cell of two or more
   in colour order (`targetCell`); the leaf of least key, its trace first
@@ -74,20 +74,17 @@ would not deliver the speed the decision asks for.
   then the structure's own key), found by a search with invariant pruning and
   automorphism pruning, neither of which changes the result (`search_spec`,
   `canonicalLeaf_least`): proved for the normal form
-  (`Specification.autPrunes`); for `Form.canon` it waits on
-  `CanonKeyComplete`. `Specification.normalize` (`NormalForm.lean`) runs
+  (`Specification.autPrunes`) and for `Form.canon` (`Form.autPrunes`). `Specification.normalize` (`NormalForm.lean`) runs
   it on the specification's graph; `normalize_rewrites`, `normalize_relabel`
   and `normalize_reorders` hold as before, and `orderings_complete` is
   succeeded by `canonicalLeaf_least`. `Form.canon`
   (`Canonical.lean`) runs it on a form, and `Specification.correspondences`
-  pairs the nodes of the two canonical orders, confirmed by `Form.equiv`.
-  Equal keys make the forms equivalent under the canonical pairing
-  (`canonKey_sound`). Left over: `Form.equiv` still relates nested conditions
-  by trying bijections, equivalent forms having equal keys
-  (`CanonKeyComplete`) is not proved, and that the canonical pairing finds
-  every correspondence is checked (`check-feeds claims`), not proved. The
-  search needs no fuel, so the fuel and its refusal (`normalizationTooCostly`)
-  are gone.
+  keeps the bijections of the givens under which the two forms have one key.
+  Equal keys exactly when the forms are equivalent under the pairing of the
+  givens (`canonKey_iff`), so the correspondences are exactly the
+  equivalences (`Form.equiv`, under some bijection of the nodes;
+  `mem_correspondences`, `correspondences_eq_search`). The labelling search
+  needs no fuel, so the fuel and its refusal (`normalizationTooCostly`) are gone.
 - **S3 (jinaga-spec#115). Define feed identity.** Done (2026-12-05,
   `FeedIdentity.lean`, `findings.md` "Feed identity"). A feed's wire hash is
   SHA-512, URL-safe base64 with no padding, of a key: its used givens' types
@@ -95,9 +92,8 @@ would not deliver the speed the decision asks for.
   with the givens in that order, least over the orderings that tie. It no
   longer depends on names, match or condition order, or which of several
   symmetric givens was written first. `Feed.key_eq_iff`: one key exactly when
-  one form with the same start facts under a correspondence of givens, given
-  `CanonKeyComplete` (`CanonKey.lean`), the half of the canonical key's iff
-  S2 has yet to prove; the other half, `canonKey_sound`, is proved.
+  one form with the same start facts under a correspondence of givens, with
+  no hypothesis beyond the feeds' Bool checks (from `canonKey_iff`).
 - **S4 (jinaga-spec#116). Writings without enumeration.** `Rule.feeds` is the union of the
   feeds of every connected writing, and the writings are exponential in the
   rule's size, which is what `writingBound` was guarding. Removing that limit
@@ -312,11 +308,10 @@ issue was found for it.
 
 1. S1–S5 above (jinaga-spec#113–#117): the isomorphism standard and the
    removal of the limits. S2 (jinaga-spec#114) is in review: the normal form
-   is proved, and so is half of the statement that a form's canonical key
-   decides equivalence (`canonKey_sound`); the other half
-   (`CanonKeyComplete`) is not yet. S3 (jinaga-spec#115) defines the feed
-   identity, so C1/C2/D2 work can be checked against vectors; S1 waits on S4
-   (see S4 above).
+   is proved, and that a form's canonical key decides equivalence
+   (`canonKey_iff`). S3 (jinaga-spec#115) defines the feed identity, so
+   C1/C2/D2 work can be checked against vectors; S1 waits on S4 (see S4
+   above).
 2. **Anonymous readers** (jinaga-spec#118, decided 2026-12-05; done): the
    spec models them. jinaga-server serves `/read` and feeds to an
    unauthenticated caller under rules with no user query (public data), and

@@ -3,6 +3,7 @@ import JinagaSpec.Proofs.Basic
 import JinagaSpec.Proofs.Children
 import JinagaSpec.Proofs.Exact
 import JinagaSpec.Proofs.WellFormedCheck
+import JinagaSpec.Proofs.Correspond
 import JinagaSpec.Proofs.Connected
 import JinagaSpec.Proofs.Canonical
 import JinagaSpec.Proofs.Locality

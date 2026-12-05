@@ -77,9 +77,8 @@ data. A reader may have a fact's content only if some rule returns it
 (jinaga-spec#88, `admits`): some descendant of the presented specification has
 the canonical form (`canonical.ts`, the port of `Canonical.lean`) of some
 descendant of the rule's share specification, conditions and tuple included
-(its correspondences pair the top-level nodes by their places in the two
-forms' canonical orders, `canon`, by the procedure of `label.ts`, and confirm
-the pairing with `equiv`);
+(its correspondences are the bijections of the givens under which the two
+forms have one canonical key, `canon`, by the procedure of `label.ts`);
 under the assignment of givens that correspondence fixes, the rule's user
 query, bound, yields the reader by `confirms` (or the rule has none); and the
 rule descendant's own matches, run with that assignment and projecting every

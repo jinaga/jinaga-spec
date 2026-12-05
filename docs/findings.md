@@ -2613,7 +2613,7 @@ with the fixture):
 | read of 872, `primaryAndSecondary`, groups the other way round | try every type-matching assignment | 83, 1 |
 | read of 844, `archivedDocuments` less `e = d` | drop a zero-role path condition | 82 by `admits_iff`, 82 by `read_admitted` only |
 | read of 802, the group in the tuple | ignore the facts merged into givens | 82, 0 |
-| read of 824, a condition that differs only inside it (or its rule) | ignore the conditions inside conditions | 82, 0 |
+| read of 824, a condition that differs only inside it (or its rule) | take the conditions' keys without the conditions inside them | 82, 0 |
 | rule sharing `documentsBesideGroup` with everyone | skip the check that the givens are held | 82, 0 |
 
 So on that run the random histories reached one of these six mutants, once.
@@ -3018,7 +3018,10 @@ Applied both ways, two writings of a rule return the same keys. The
 hypothesis is that the decision's own comparison cannot tell the two
 apart, rather than "a correspondence of one to the other that is the
 identity on givens": the latter needs correspondences to compose
-(transitivity of `Form.equiv` through `bijections`), which is not proved.
+(transitivity of equivalence, `Form.EquivUnder`, through `bijections`),
+which is not proved. Since jinaga-spec#114 a correspondence is an equality of
+canonical keys (`mem_correspondences`, `canonKey_iff`), which composes, but
+composing the bijections of the givens is not stated.
 The step is `Specification.Binds.of_indistinguishable`: `d` corresponds to
 itself under the identity (`correspondences_refl`), so to `d'`, and
 `correspondences_sound` carries each solution of `d`'s binding the key to
@@ -3297,8 +3300,10 @@ rooted"; `page_local` and `feed_local` assume nothing of the rules.
 `Rule.isConnectable_iff`), ported, with a negative vector (below);
 jinaga-spec#101's policy validation will refuse a rule that fails it. That a
 writing in another order reads as the rule does is checked, not proved,
-in the style of `reorderOrSelf`: proving it would need `Form.equiv` to be
-invariant under permuting matches, which is not proved.
+in the style of `reorderOrSelf`: proving it would need the forms of the two
+writings to be equivalent (`Form.EquivUnder`; equivalently, since
+jinaga-spec#114, to have one canonical key, `canonKey_iff`), which is not
+proved for a permutation of matches.
 
 **Rejected alternatives.**
 
@@ -3445,17 +3450,20 @@ and `writingLimit`, `Writings.lean`; enforced by `Rule.check` as
   equivalent to one; in the port, the deduplicated counts of the benchmark
   rules are the same as every order's.
 * *That deduplication loses nothing for `covers` and `shares`*: a dropped
-  feed has the normal form of a kept one, so the same canonical form up to
-  order, but `Form.equiv` is not proved invariant under order. Checked by
+  feed has the normal form of a kept one, but that one normal form gives one
+  form key (`Form.canon`, and so `Form.EquivUnder` by `canonKey_iff`) is not
+  proved. Checked by
   `check-feeds` with the cut orders (above).
 * *T7 for rule feeds*: a rule rooted and joined as written
   (`Specification.isFeedable`) keeps a feed equivalent to each of its own.
   `check-feeds` checks it; `feed_own` is stated for the rule feeds
   themselves. An unrooted rule loses its feeds (above).
 
-**Canonical labeling and `Form.equiv`.** The same canonical naming could
-replace `Canonical.lean`'s bijection-trying `Form.equiv` (jinaga-spec#88),
-which compares forms whose labels are merged by equalities; not done here.
+**Canonical labeling and `Form.equiv`.** The same canonical naming now
+replaces trying bijections (jinaga-spec#114): `Specification.correspondences`
+compares the forms' canonical keys (`Form.canon`), and `Form.equiv`, which
+still tries bijections, is only what equivalence means, in the proofs
+(below, "What the canonical key decides").
 
 **Mutants.** Three fact read mutants (`ContentMutants.lean`, and the same in
 `run-fact-read-vectors.ts`), each caught by `readFacts_bound` on the new
@@ -3609,19 +3617,21 @@ finitely many labels of `s` and its givens, so it is decided by
 `renaming-merges` and `renaming-names-a-given` (not legal, and the normal
 forms differ).
 
-*Correspondences.* `Specification.correspondences` pairs the top-level nodes
-of two forms by their places in the canonical orders (`Form.canon`: the same
-procedure on the form's graph, each condition keyed by its own canonical
-key) under each bijection of the givens, and keeps the bijection when
-`Form.equiv` confirms the pairing: sound by construction
-(`correspondences_sound`, `correspondences_refl`). That it finds every
-correspondence the exhaustive search of node bijections finds is **checked,
-not proved**: `check-feeds claims` compares the two on the rule, the rule
-written again and every pair of its feeds (1113 pairs on seed 1, all
-agreeing). The exhaustive search enumerated 14! bijections for the lopsided
-tree once it was no longer refused, and ran out of memory (13.7 GB);
-`Form.equiv` still relates nested conditions by trying bijections, the one
-isomorphism search left outside `Label.lean`.
+*Correspondences.* `Specification.correspondences` keeps each bijection of
+the givens under which the two forms have one canonical key (`Form.canon`:
+the same procedure on the form's graph, each condition keyed by its own
+canonical key), each taken inside its givens in the bijection's order. That
+is exactly the bijections under which some bijection of the nodes makes the
+forms equivalent (`Form.equiv`), in the same order
+(**proved**, `mem_correspondences`, `correspondences_eq_search`, below;
+`check-feeds claims` compared the two until then, 1113 pairs on seed 1, all
+agreeing, and no longer does), so sound (`correspondences_sound`) and
+reflexive (`correspondences_refl`). For S4's proofs, which read a
+correspondence as a bijection of the nodes, `mem_correspondences_search`
+states membership in exactly those terms. Trying every bijection enumerated
+14! of them for the lopsided tree once it was no longer refused, and ran out
+of memory (13.7 GB); nothing tries them now: `Form.equiv` is only the
+meaning of equivalence, in the proofs.
 
 *What the canonical key decides* (`CanonKey.lean`, `Proofs/CanonKey.lean`).
 S3 (jinaga-spec#115) states the two halves as `CanonKeySound` and
@@ -3629,9 +3639,9 @@ S3 (jinaga-spec#115) states the two halves as `CanonKeySound` and
 givens of the same types place by place.
 
 - **One key, one form: proved** (`canonKey_sound : CanonKeySound`). Two forms
-  with one key are equivalent under the pairing `correspondences` tries (each
-  node with the node at its place in the other canonical order), that pairing
-  is a bijection of the nodes and new to the givens (`alignedEquiv`). The
+  with one key are equivalent (`Form.EquivUnder`, by `Form.equiv`) under the
+  pairing of each node with the node at its place in the other canonical
+  order, which is a bijection of the nodes and new to the givens. The
   general form is `canon_sound`: for forms well formed inside labels `O` and
   `O'` of one length (`Form.Wf`), equal keys make the canonical orders, zipped,
   with `O.zip O'`, a correspondence `Form.equiv` accepts. The induction goes
@@ -3639,23 +3649,77 @@ givens of the same types place by place.
   conditions' keys inside a level's key are read back as a set,
   `levelKey_split`) and, for each condition, through the pairing by canonical
   place (`aligned_mem_bijections`, `aligned_of_equiv`), which is the bijection
-  `Form.equiv`'s search needs to find. It reads only that the canonical order
-  is some leaf of the search (`canonicalLeaf_found`, from `search_found`), so
+  `Form.equiv` asks for. It reads only that the canonical order
+  is some leaf of the labelling search (`canonicalLeaf_found`, from `search_found`), so
   it holds for whichever leaf is returned, with no hypothesis on pruning.
-- **One form, one key: not proved.** `CanonKeyComplete` needs the least leaf's
-  key to be the same for equivalent forms. For a specification's own graph
-  that is `Specification.autPrunes` with `Specification.fullKey_corr`; for a
-  form it needs `formGraph` renamed under a correspondence (whose edges agree
-  as `sameUnder`, both ways and from either end, not as a permutation),
-  `levelKey` and each nested condition's key invariant under the renaming
-  (a second induction through `Form.equiv`'s bijections), and `Chosen.map`
-  for the form's target cells. That is the work left of jinaga-spec#114's B1.
-  Without it, the iff for `Form.canon` (the analogue of
-  `Specification.normalize_eq_iff`), the statement that `correspondences` is
-  exactly the set of correspondences, and replacing `Form.equiv`'s nested
-  bijection search by a comparison of keys all wait: each needs equivalence to
-  imply equal keys. `correspondencesAgree` stays in `check-feeds claims` for
-  that reason.
+- **One form, one key: proved** (`canonKey_complete : CanonKeyComplete`,
+  `Proofs/CanonComplete.lean`). The general form is `canon_complete`: a
+  correspondence taken as a renaming `ρ` (`Form.Corr`: injective on the
+  labels, the forms equivalent under `ρ`'s pairs) keeps the key. `formGraph`
+  renamed is the other form's graph (`Form.Corr.graph`; its edges agree as a
+  set, both ways and from either end), so the search's leaves of one are the
+  other's renamed (`Chosen.map`, `Chosen.unmap`) with the same leaf keys
+  (`Form.Corr.leafKey`), given that the conditions keep their keys
+  (`Form.KeyInv`). Automorphism pruning is sound for a form
+  (`Form.autPrunes`: two first leaves of one key differ by `alignWith`, a
+  correspondence of the form with itself), so the canonical order is the leaf
+  of least key (`Form.canon_least`). Both needs on the conditions come from
+  one induction, on the larger of the two forms: the review's point that a
+  form's `AutPrunes` needs completeness for its own conditions is why
+  `Form.autPrunes` takes `Form.KeyInv` for every pair of them.
+- **The iff** (`canonKey_iff`, `Proofs/Correspond.lean`): for two canonical
+  specifications and orders `o`, `o'` of their used givens of the same types,
+  equal keys exactly when the forms are equivalent under `o.zip o'`
+  (`Form.EquivUnder`). For forms: `Form.key_iff` (equal keys inside `O`, `O'`
+  exactly when some bijection of the nodes, new to `O.zip O'`, relates them).
+  How it relates to `Specification.normalize_eq_iff`: the normal form is a
+  canonical form of the whole specification, givens included, and keeps the
+  givens *by position* (`normalize_given`), so `s.normalize = t.normalize`
+  exactly when the two are rewritings of one specification with the givens in
+  the same places. `canonKey_iff` instead takes the orders of the givens as
+  arguments, so it relates forms under *any* pairing of the givens:
+  a rule and a reader whose givens of one type are written in the other order
+  (`swapped-givens`) have different normal forms, but equal keys under the
+  pairing that swaps them, and so a correspondence. The two are not
+  comparable in general: the normal form also reads the projection, which a
+  form does not, and fixes the givens' places, which `canonKey_iff` takes as
+  arguments; no theorem relates them directly.
+- **The correspondences are exactly the equivalences** (`mem_correspondences`):
+  `γ ∈ s.correspondences t` exactly when both are canonical, `γ` is a
+  bijection of their used givens that keeps types, and `Form.EquivUnder γ`.
+  So comparing keys finds every correspondence that trying every bijection of
+  the nodes does, in the same order (`correspondences_eq_search`, against
+  `Specification.correspondencesSearch`; `mem_correspondences_search` states
+  membership with the bijection of the nodes explicit), and a symmetric form relates each
+  assignment its automorphisms allow and no other. `correspondencesAgree` is
+  gone from `check-feeds claims`.
+- **Correspondences compare keys; `Form.equiv` is only the meaning**
+  (jinaga-spec#114 gap 1). `Specification.correspondences` compares the two forms' canonical
+  keys under each bijection of the givens and tries no bijection of the
+  nodes, at any depth. An earlier draft kept a `Form.equiv` that paired the
+  nodes by canonical place and compared the conditions' keys, proved equal
+  to trying bijections for well-formed forms; review rejected it, because it
+  made `CanonKeySound` quantify over a relation defined by keys, so "one key,
+  one form" said less than it read. `Form.equiv` is again the relation that
+  tries a bijection of each condition's nodes (`CanonKey.lean`), now only a
+  definition; `Form.EquivUnder`, `CanonKeySound` and `CanonKeyComplete` are
+  stated with it. The key-based relation, its port, the proofs that it was
+  the other, and the measurement script are deleted. Every vector
+  is unchanged. The TypeScript content runner takes 20.1, 19.9 and 19.6 s
+  (21.0, 20.8 and 20.9 s with the key-based `equiv`), the normal-form runner
+  81, 78 and 87 s (84, 95 and 87 s): no cost to decide.
+- **Mutants of the key comparison** (`ContentMutants.lean`, `Compare`, which
+  is `Specification.correspondences` with no field changed). Each is caught
+  by `lake exe vectors` on the named vector:
+
+  | mutant | changes | vector |
+  |---|---|---|
+  | admits_iff: match a rule specification that contains the proof's | compare with the key of the rule's form restricted to some of its nodes (`within`) | `sub-feed-not-covered` |
+  | admits_iff: ignore not-exists conditions | drop the conditions before taking the key (`conds`) | `filter-differs-from-rule` |
+  | admits_iff: take the conditions' keys without the conditions inside them | drop the conditions inside conditions (`nested`) | `nested-condition-differs` |
+  | admits_iff: ignore the facts of the tuple merged into givens | drop the typed facts (`typed`) | `group-in-the-tuple` |
+  | read_admitted: compare the conditions' keys as a list, in the order written | append the conditions' keys in the order written (`ordered`) | `conditions-in-either-order` |
+  | read_admitted: take only the first correspondence | keep only the first bijection | `symmetric-givens` |
 
 *Fuel.* The search needs no fuel, so jinaga-spec#104's cost check is gone:
 `Specification.normalizeWithin`, `Rule.fuelLeft`, `Rule.normalizesWithin`,
@@ -3773,31 +3837,21 @@ checks the reference SHA-512 against every content-hash vector.
 *Theorems* (`Proofs/FeedIdentity.lean`). `Feed.key_eq_iff`: two canonical
 feeds have one key exactly when they are one form with the same start facts
 under a correspondence of their used givens (`Feed.Corresponds`), and
-`Feed.text_eq_iff` the same of the bytes hashed (from `keyText_inj`). Both
-rest on the two halves of the canonical key's iff, stated in
-`JinagaSpec/CanonKey.lean`; S2 has proved the first (`canonKey_sound`,
-`Proofs/CanonKey.lean`), so both theorems take only `CanonKeyComplete`, as a
-named hypothesis, not an axiom, until S2 proves it. For two canonical
-specifications and orders `o`, `o'` of their used givens with the same types
-place by place:
-
-- `CanonKeySound` (proved, `canonKey_sound`): if the forms inside `o` and `o'` have one canonical key,
-  the pairing `Specification.correspondences` tries passes the test it filters
-  on (`alignedEquiv`: the nodes paired by `alignWith` of the two canonical
-  orders are a bijection, new to the givens' pairing, under which `Form.equiv`
-  holds). `Form.equivUnder_of_alignedEquiv` turns that into a correspondence.
-- `CanonKeyComplete` (not yet proved): if the forms are one under the pairing of `o` and `o'`
-  (`Form.EquivUnder`), they have one canonical key.
-
-The direction "one correspondence, one key" uses `CanonKeyComplete` alone, and
-so does the invariance under a renaming or a legal reordering, which follows
-once a writing's form is shown equivalent to the original's (not yet proved;
+`Feed.text_eq_iff` the same of the bytes hashed (from `keyText_inj`). Neither
+takes a hypothesis beyond the feeds' Bool checks (`Specification.canonical`).
+Both rest on the canonical key's iff (`canonKey_iff`, `Proofs/Correspond.lean`):
+for two canonical specifications and orders `o`, `o'` of their used givens
+with the same types place by place, the forms inside `o` and `o'` have one
+canonical key exactly when they are one under the pairing of `o` and `o'`
+(`Form.EquivUnder`). "One key, one correspondence" uses `canonKey_sound`;
+"one correspondence, one key" uses `canonKey_complete`, and so does the
+invariance under a renaming or a legal reordering, which follows once a
+writing's form is shown equivalent to the original's (not yet proved;
 checked by `renamed`, `swapped-sibling-matches`, `swapped-conditions` and
-`alias-in-either-order`). Until S2 proves it, `CanonKeyComplete` is checked,
-not proved: `check-feeds claims` compares, for every bijection of the used givens
-of the pairs whose correspondences it already checks, whether the canonical
-keys are equal with whether the exhaustive search finds that correspondence
-(`canonKeysAgree`; 1113 pairs on seed 1 and 1409 on seed 2, all agreeing). The rest is proved:
+`alias-in-either-order`). Until S2 proved `canonKey_complete`, both theorems
+took it as a hypothesis (`hC : CanonKeyComplete`) and `check-feeds claims`
+compared the keys with an exhaustive search (`canonKeysAgree`); with the
+theorem proved, the hypothesis and the check are gone. The rest is proved:
 prefix freedom of the entries (`entryKey_prefixFree`), that a correspondence
 is read as a set (`Form.equiv_congr`, `Form.equivUnder_congr`), that the
 candidates are exactly the sorted orderings (`mem_sortedOrderings`,
@@ -4729,9 +4783,8 @@ results: the inverses of a child specification (`invertProjection`) are not
 ported. In the cascade model: `groupBy`,
 `filter` and `flatten` below the root; and the caches of the steps other than
 `groupBy`, the aggregates and `defineProperty`. Conditions on givens are modelled for the inverse algorithm and
-the stream, not for the split. Feed identity is defined (jinaga-spec#115), resting on
-`CanonKeyComplete`, the half of the canonical key's iff S2 has yet to
-prove; distribution
+the stream, not for the split. Feed identity is defined and proved
+(jinaga-spec#115, `Feed.key_eq_iff`, from `canonKey_iff`); distribution
 soundness is not started. What wakes a feed's stream is modelled
 for whole pages (`Wake.lean`, jinaga-spec#102); bookmarks, paging and the
 stream session's waitlist are not.

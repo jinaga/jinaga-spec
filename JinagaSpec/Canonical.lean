@@ -52,30 +52,23 @@ a specification whose matches go on from its parent's.
 
 ## Equivalence
 
-`Form.equiv π F F'` says that `F` and `F'` are one form under the
-correspondence `π` of their labels: related nodes, related typed facts and
-related edges (an edge may be written from either end), and for each
-condition of either, a condition of the other with the same flag that is
-equivalent under `π` extended by some bijection of the conditions' own nodes
-(`bijections`). Two specifications correspond under a bijection `γ` of the
-givens their matches use (`Specification.correspondences`), when some
-bijection of their top-level nodes, added to `γ`, makes their forms
-equivalent.
-
-The correspondences do not try every bijection of the top-level nodes: they
-pair the nodes by their places in the two forms' canonical orders
-(`Form.canon`, the procedure of `Label.lean`), and keep a bijection of the
-givens when `Form.equiv` confirms the pairing, so every correspondence found
-is one (`correspondences_sound`); that none is missed is checked
-(`check-feeds claims`), not proved. Nested conditions are still related by
-trying each bijection. An implementation may decide the relation any other
-way, provided it relates exactly the same pairs and yields the same
-correspondences of givens. A correspondence fixes which given
-of one specification is which given of the other: a rule's given takes the
-fact of the reader's given it corresponds to, and a symmetric form is meant
-to relate each given assignment its symmetries allow, and no other; that the
-correspondences are exactly those is checked (`check-feeds claims`), not
-proved.
+Two specifications correspond under a bijection `γ` of the givens their
+matches use (`Specification.correspondences`) when their forms have one
+canonical key (`Form.canon`, the procedure of `Label.lean`), each taken inside
+its givens in `γ`'s order. What that decides is stated in `CanonKey.lean`:
+some bijection of the two forms' nodes, added to `γ`, relates their nodes,
+typed facts and edges, and each condition to one of the other under a
+bijection of the conditions' own nodes, in turn (`Form.equiv`,
+`Form.EquivUnder`). One key exactly when the forms are so equivalent
+(`canonKey_iff`, `Proofs/Correspond.lean`), so the correspondences are exactly
+the bijections of the givens under which the forms are equivalent
+(`mem_correspondences`), each of which relates corresponding solutions
+(`correspondences_sound`). A correspondence fixes which given of one
+specification is which given of the other: a rule's given takes the fact of
+the reader's given it corresponds to, and a symmetric form relates each given
+assignment its symmetries allow, and no other. An implementation may decide
+the relation any other way, provided it yields the same correspondences of
+givens, in the same order.
 
 A form is taken only of a level that binds each label once, none of them
 already in scope, and names only labels in scope (`Specification.canonical`).
@@ -188,7 +181,7 @@ mutual
   termination_by cs => (sizeOf cs, 0)
 end
 
-/-! ## Equivalence -/
+/-! ## Bijections -/
 
 /-- Every bijection of the labels `xs` onto the labels `ys` that keeps types,
 as pairs of names: each label of `xs`, in order, with a label of `ys` of its
@@ -198,40 +191,6 @@ def bijections : List Label → List Label → List (List (Name × Name))
   | [], _ :: _ => []
   | x :: xs, ys => (ys.filter (·.type == x.type)).eraseDups.flatMap fun y =>
     (bijections xs (ys.erase y)).map ((x.name, y.name) :: ·)
-
-/-- `λ` pairs labels new to `π`, each once on each side. -/
-def fresh (lam π : List (Name × Name)) : Bool :=
-  (lam.map (·.1)).Nodup && (lam.map (·.2)).Nodup &&
-    lam.all fun (a, b) => π.all fun (c, d) => a != c && b != d
-
-def related (π : List (Name × Name)) (a b : Name) : Bool := π.contains (a, b)
-
-def labelRelated (π : List (Name × Name)) (l l' : Label) : Bool := related π l.name l'.name && l.type == l'.type
-
-/-- The same path condition under `π`, as written or from its other end. -/
-def edgeRelated (π : List (Name × Name)) (e e' : Edge) : Bool :=
-  (related π e.1 e'.1 && related π e.2.labelRight e'.2.labelRight &&
-      e.2.rolesLeft == e'.2.rolesLeft && e.2.rolesRight == e'.2.rolesRight) ||
-    (related π e.1 e'.2.labelRight && related π e.2.labelRight e'.1 &&
-      e.2.rolesLeft == e'.2.rolesRight && e.2.rolesRight == e'.2.rolesLeft)
-
-/-- Each item of `xs` is related to some item of `ys`, and each item of `ys`
-to some item of `xs`. -/
-def sameUnder {α β : Type} (r : α → β → Bool) (xs : List α) (ys : List β) : Bool :=
-  xs.all (fun x => ys.any (r x)) && ys.all fun y => xs.any (r · y)
-
-/-- `F` and `F'` are one form under the correspondence `π`, which relates
-their nodes and every label around them. -/
-def Form.equiv (π : List (Name × Name)) : Form → Form → Bool
-  | .mk e ns ts es cs, .mk e' ns' ts' es' cs' =>
-    e == e' && sameUnder (labelRelated π) ns ns' && sameUnder (labelRelated π) ts ts' &&
-      sameUnder (edgeRelated π) es es' &&
-      cs.attach.all (fun c => cs'.any fun c' =>
-        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equiv (lam ++ π) c.1 c') &&
-      cs'.all fun c' => cs.attach.any fun c =>
-        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equiv (lam ++ π) c.1 c'
-termination_by F _ => sizeOf F
-decreasing_by all_goals (have := List.sizeOf_lt_of_mem c.2; simp; omega)
 
 /-! ## Specifications -/
 
@@ -326,19 +285,14 @@ decreasing_by (have := List.sizeOf_lt_of_mem c.2; simp; omega)
 
 /-- Each correspondence of `s`'s used givens to `t`'s under which the two are
 equivalent: a bijection `γ` of the givens that keeps types, under which the
-two forms, their nodes paired by their places in the canonical orders
-(`Form.canon`), are equivalent. Empty unless both can be put in canonical
-form. The pairing is the only one tried. That two equivalent forms have the
-same canonical key, and that the canonical orders then pair the nodes as
-some equivalence does, is checked (`check-feeds claims`), not proved. -/
+two forms have one canonical key, each taken inside its givens in `γ`'s
+order (`Form.canon`). Empty unless both can be put in canonical form. These
+are exactly the bijections of the givens under which some bijection of the
+nodes relates the forms (`mem_correspondences`, `Proofs/Correspond.lean`). -/
 def Specification.correspondences (s t : Specification) : List (List (Name × Name)) :=
-  let F := s.form
-  let F' := t.form
   if s.canonical && t.canonical then
     (bijections s.usedGiven t.usedGiven).filter fun γ =>
-      let lam := F.nodes.map fun l =>
-        (l.name, alignWith (F'.canon (γ.map (·.2))).1 (F.canon (γ.map (·.1))).1 l.name)
-      (lam.map (·.2)).isPerm (F'.nodes.map (·.name)) && fresh lam γ && F.equiv (lam ++ γ) F'
+      (s.form.canon (γ.map (·.1))).2 == (t.form.canon (γ.map (·.2))).2
   else []
 
 /-- The facts a correspondence `γ` gives the givens of the second

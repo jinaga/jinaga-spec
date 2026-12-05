@@ -1,6 +1,6 @@
 import JinagaSpec.FeedIdentity
 import JinagaSpec.Proofs.Canonical
-import JinagaSpec.Proofs.CanonKey
+import JinagaSpec.Proofs.Correspond
 import JinagaSpec.Proofs.NormalForm
 
 /-!
@@ -8,24 +8,23 @@ import JinagaSpec.Proofs.NormalForm
 
 `Feed.key_eq_iff`: two canonical feeds have one key exactly when they are one
 form with the same start facts under a correspondence of their givens
-(`Feed.Corresponds`), given `CanonKeyComplete` (`CanonKey.lean`), the half
-of the canonical key's iff jinaga-spec#114 has not yet proved; the other half
-is `canonKey_sound` (`Proofs/CanonKey.lean`). Its parts:
+(`Feed.Corresponds`), with no hypothesis beyond the feeds' Bool checks. It
+rests on the canonical key's iff (`canonKey_sound`, `canonKey_complete`,
+`Proofs/Correspond.lean`). Its parts:
 
 * **One key, one correspondence.** The key is the key of some ordering
   (`leastKey_mem`), and the key is prefix free (`entryKey_prefixFree`), so two
   equal keys give the same types and start facts in the two orderings and one
   canonical key of the forms inside them, which `canonKey_sound` turns into one
-  form under the orderings' pairing (`Form.equivUnder_of_alignedEquiv`).
+  form under the orderings' pairing.
 * **One correspondence, one key.** Pair the givens as the correspondence does
   (`Z`). Every ordering of either feed's givens comes from a reordering of
   the pairs (`exists_perm_map`), whose other halves order the other feed's
   givens with the same types and start facts (`typeAndStart_halves`), and the
   forms are one under the reordered pairing as under the first, since a
   correspondence is read as a set (`Form.equivUnder_congr`). So the two
-  feeds' keys of corresponding orderings agree (`Feed.keyIn_transport`), and
-  so do the least of them (`leastKey_congr`). This half needs only
-  `CanonKeyComplete`.
+  feeds' keys of corresponding orderings agree (`Feed.keyIn_transport`, from
+  `canonKey_complete`), and so do the least of them (`leastKey_congr`).
 -/
 namespace JinagaSpec
 
@@ -186,16 +185,9 @@ theorem types_of_typeAndStart {p q : List (Label × FactRef)} (h : p.map typeAnd
     (p.map (·.1)).map (·.type) = (q.map (·.1)).map (·.type) := by
   simpa [typeAndStart, List.map_map, Function.comp_def] using congrArg (List.map Prod.fst) h
 
-/-- The pairing `Specification.correspondences` tries, when it passes, is a
-correspondence. -/
-theorem Form.equivUnder_of_alignedEquiv {F G : Form} {o o' : List Name} (h : alignedEquiv F G o o' = true) :
-    Form.EquivUnder (o.zip o') F G := by
-  simp only [alignedEquiv, Bool.and_eq_true] at h
-  exact ⟨_, by simp [List.map_map, Function.comp_def], List.isPerm_iff.1 h.1.1, h.1.2, h.2⟩
-
 /-- Two orderings that pair the givens as a correspondence `Z` of the two
 feeds does, reordered, give the two feeds one key. -/
-theorem Feed.keyIn_transport (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.canonical = true)
+theorem Feed.keyIn_transport {f g : Feed} (hf : f.spec.canonical = true)
     (hg : g.spec.canonical = true) {Z Z' : List ((Label × FactRef) × (Label × FactRef))}
     (h1 : (Z.map Prod.fst).Perm f.used) (h2 : (Z.map Prod.snd).Perm g.used)
     (hZ : ∀ z ∈ Z, typeAndStart z.1 = typeAndStart z.2)
@@ -206,7 +198,7 @@ theorem Feed.keyIn_transport (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.c
     exact List.map_congr_left fun z hz => hZ z (hZ'.subset hz)
   have hp : ((Z'.map Prod.fst).map (·.1)).Perm f.spec.usedGiven := f.used_map ▸ ((hZ'.map _).trans h1).map _
   have hq : ((Z'.map Prod.snd).map (·.1)).Perm g.spec.usedGiven := g.used_map ▸ ((hZ'.map _).trans h2).map _
-  have hc := hC _ _ _ _ hf hg hp hq (types_of_typeAndStart ht) (Form.equivUnder_congr (zip_pairNames Z' ▸ (hZ'.map pairNames).symm) hE)
+  have hc := canonKey_complete _ _ _ _ hf hg hp hq (types_of_typeAndStart ht) (Form.equivUnder_congr (zip_pairNames Z' ▸ (hZ'.map pairNames).symm) hE)
   simp only [Feed.keyIn, ht, List.map_map, Function.comp_def] at hc ⊢
   rw [hc]
 
@@ -214,8 +206,8 @@ theorem Feed.keyIn_transport (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.c
 
 /-- **One key, one feed**: two canonical feeds have one key exactly when they
 are one form with the same start facts under a correspondence of their
-givens, given `CanonKeyComplete`. -/
-theorem Feed.key_eq_iff (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.canonical = true)
+givens. -/
+theorem Feed.key_eq_iff {f g : Feed} (hf : f.spec.canonical = true)
     (hg : g.spec.canonical = true) : f.key = g.key ↔ f.Corresponds g := by
   constructor
   · intro h
@@ -225,9 +217,8 @@ theorem Feed.key_eq_iff (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.canoni
     have hq := (Feed.mem_candidates.1 hq).1
     obtain ⟨ht, hc⟩ := listKey_prefixFree entryKey_prefixFree _ _ _ _ (hpk.trans (h.trans hqk.symm))
     refine ⟨p, q, hp, hq, ht, ?_⟩
-    have := canonKey_sound _ _ _ _ hf hg (f.used_map ▸ hp.map _) (g.used_map ▸ hq.map _) (types_of_typeAndStart ht)
-      (by simpa [List.map_map, Function.comp_def] using hc)
-    simpa [List.map_map, Function.comp_def] using Form.equivUnder_of_alignedEquiv this
+    simpa [List.map_map, Function.comp_def] using canonKey_sound _ _ _ _ hf hg (f.used_map ▸ hp.map _)
+      (g.used_map ▸ hq.map _) (types_of_typeAndStart ht) (by simpa [List.map_map, Function.comp_def] using hc)
   · rintro ⟨p, q, hp, hq, ht, hE⟩
     have hlen : p.length = q.length := by simpa using congrArg List.length ht
     let Z := p.zip q
@@ -235,7 +226,7 @@ theorem Feed.key_eq_iff (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.canoni
     have h2 : Z.map Prod.snd = q := List.map_snd_zip (Nat.le_of_eq hlen.symm)
     have hZE : Form.EquivUnder (Z.map pairNames) f.spec.form g.spec.form := by
       rw [← zip_pairNames, h1, h2]; simpa [List.map_map, Function.comp_def] using hE
-    have T := fun {Z'} => Feed.keyIn_transport hC hf hg (by rw [h1]; exact hp) (by rw [h2]; exact hq) (typeAndStart_halves ht) hZE (Z' := Z')
+    have T := fun {Z'} => Feed.keyIn_transport hf hg (by rw [h1]; exact hp) (by rw [h2]; exact hq) (typeAndStart_halves ht) hZE (Z' := Z')
     have hs : ∀ Z' : List ((Label × FactRef) × (Label × FactRef)), Z'.Perm Z →
         (sortedBy (fun e => entryKey (typeAndStart e)) (Z'.map Prod.fst) =
           sortedBy (fun e => entryKey (typeAndStart e)) (Z'.map Prod.snd)) := fun Z' hZ' => by
@@ -281,9 +272,9 @@ theorem keyText_inj {a b : List Nat} (h : keyText a = keyText b) : a = b := by
 
 /-- **One text, one feed**: the bytes the identity hashes are the same for two
 canonical feeds exactly when they are one form with the same start facts
-under a correspondence of their givens, given `CanonKeyComplete`. -/
-theorem Feed.text_eq_iff (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.canonical = true)
+under a correspondence of their givens. -/
+theorem Feed.text_eq_iff {f g : Feed} (hf : f.spec.canonical = true)
     (hg : g.spec.canonical = true) : f.text = g.text ↔ f.Corresponds g :=
-  ⟨fun h => (Feed.key_eq_iff hC hf hg).1 (keyText_inj h), fun h => congrArg keyText ((Feed.key_eq_iff hC hf hg).2 h)⟩
+  ⟨fun h => (Feed.key_eq_iff hf hg).1 (keyText_inj h), fun h => congrArg keyText ((Feed.key_eq_iff hf hg).2 h)⟩
 
 end JinagaSpec
