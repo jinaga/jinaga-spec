@@ -133,8 +133,12 @@ last checked; check the issue before acting on one.
   writing feed is normalized too, so a policy refuses at load a rule whose
   searches take more than `normalizeFuel` = 10,000 steps
   (`Rule.normalizesWithin`, about a second in the port; ten alike sibling
-  matches take 37 ms, seven alike negative conditions 0.45 s, where
-  branching on every tie took minutes). A legal renaming is a function of
+  matches take 16 ms, seven alike negative conditions 0.4 s, where
+  branching on every tie took minutes). The check searches with fuel before
+  anything searches without it, and a loader runs it before it enumerates
+  a rule's writings (`Rule.isConnectable`, `Rule.feeds`). Trees joined by
+  path conditions still branch where the unnumbered unknowns' names do not
+  tell a leaf's parent apart; colour refinement would. A legal renaming is a function of
   names; one that names two sibling scopes' labels of one name apart is not
   covered. That the cut orders and the deduplication lose no feed is
   checked, not proved. Chosen without the user (the session could not ask);

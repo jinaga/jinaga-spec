@@ -3034,9 +3034,13 @@ and the numbers given so far, never an unknown's own name.
   same normal form, with no other hypothesis, not even `WellFormed`. So
   `Rule.feeds_rewrites`, and every `_normalize` and `_rewrite` theorem below
   applies to rules rewritten so.
-* `Specification.rewrites_normalize`: the normal form is itself a writing of
-  the specification, its projections dropped (`s.erase.Rewrites
-  s.normalize`): the numbering is a legal renaming
+* `Specification.rewrites_normalize`: the normal form is the
+  specification, its projections dropped, renamed legally and reordered
+  (`s.erase.Rewrites s.normalize`). Not a writing: `Reorders` allows orders
+  the scope does not, so `(g: G) { x: A [x->g = g] y: B [y->p: A = x] }`
+  normalizes to a form that is not well formed; proving it a writing would
+  need a sort that respects the scope, which nothing here needs. The
+  numbering is a legal renaming
   (`Specification.canonicalName_legal`; the numbers are no given's name,
   `unknownPrefix_not_prefix`, and are distinct, `Nat.repr_injective`), and
   sorting a reordering.
@@ -3052,10 +3056,14 @@ a renaming `σ` that fixes the givens and the numbered unknowns, maps the
 unknowns into the unknowns and undoes itself on them, and under which the
 sorted specification has the same key (`Specification.isSymmetry`, a check
 of the renaming, not a comparison of partial keys). The renamings tried are
-cheap candidates: `v` and `u` exchanged; and the matches of `v` and `u`, or
+cheap candidates: `v` and `u` exchanged; the matches of `v` and `u`, or
 those that enclose them one level out at a time, exchanged with everything
 declared under them, the chains down to `v` and `u` paired first
-(`alignedLabels`). Only the check matters to the result: a candidate that is
+(`alignedLabels`); and, in the specification's own level, the matches below
+`v` and `u` through path conditions, or below those they name one step up
+at a time (`pathChain`), exchanged with what is declared under them
+(`pathLabels`), which finds the symmetries of trees joined by path
+conditions, as the feeds flatten positive existential conditions into. Only the check matters to the result: a candidate that is
 no symmetry is refused, and a symmetry no candidate finds costs a branch of
 the search, never another normal form (`orderings_complete`,
 `Specification.symmetric_sound`). Pruning by partial keys that are merely
@@ -3073,7 +3081,7 @@ normal forms differ, and the fact read and Relevant(u, G) are the same under
 both. Covering it would rename per occurrence (per scope), as
 `withDistinctLabels` does.
 
-*Ties.* `tiedUnknowns` (`CheckFeeds.lean`) is a tree, `a, b` under the given,
+*Ties.* `tiedUnknowns` (`NormalFormCases.lean`) is a tree, `a, b` under the given,
 `c, d` under `a` and `e` under `b`: the leaves `c`, `d`, `e` tie for the
 first number, but `e` is not like the other two, so a numbering that follows
 only the first tied unknown has two normal forms for the tree written `a`
@@ -3161,52 +3169,86 @@ implementation computes them once, when it loads the policy, not on each
 request (the Lean checks memoize them in `Prepared`, the port per rule
 object).
 
-In the port, on one machine, computing a rule's feeds from scratch, under
-the given `g`: `siblings k` is `k` matches of one type each joined to `g`;
-`negatives e` one match with `e` negative conditions of one type;
-`n×e` `n` matches each with `e` negative conditions, of one type or each of
-its own; `lopsided m` `m` children of `g`, the `i`th with `i` children, all
-of one type, whose leaves tie with no symmetry across parents. Steps are
-those of `Rule.fuelLeft`. Before: the commit that introduced canonical
-naming, which branched on every tie; the figures before canonical naming
-were about 60 ms (6×1, each of its own type) and 0.7 s (3×3).
+In the port, on one machine, each rule fresh: the cost check
+(`fuelLeft`), then the rule's feeds (`ruleFeeds`, which reuses the writing
+feeds the check enumerated). Under the given `g`: `siblings k` is `k`
+matches of one type each joined to `g`; `negatives e` one match with `e`
+negative conditions of one type; `n×e` `n` matches each with `e` negative
+conditions, of one type or each of its own; `lopsided m` `m` children of
+`g`, the `i`th with `i` children, all of one type, whose leaves tie with no
+symmetry across parents; `path tree k×j` `k` matches joined to `g`, each
+with `j` joined to it by a path condition; `nest k×j` the same with the `j`
+in a positive existential condition of their parent, which the feeds
+flatten into a path tree. Steps are those of `Rule.fuelLeft`. Before: the
+commit that introduced canonical naming, which branched on every tie, and
+enumerated every split of a level's matches even when none cuts; the
+figures before canonical naming were about 60 ms (6×1, each of its own
+type) and 0.7 s (3×3).
 
-| rule | rule feeds | steps | before | now |
+| rule | rule feeds | steps | before | now (check, then feeds) |
 |---|---|---|---|---|
-| siblings k=8 | 1 | 16 | 12 s | 21 ms |
-| siblings k=10 | 1 | 20 | over 2 min (k=9: 143 s) | 28 to 37 ms |
-| negatives e=6 | 7 | 878 | 68 s | 245 ms |
-| negatives e=7 | 8 | 2256 | over 12 min | 400 to 450 ms |
-| negatives e=8 | 9 | 5650 | | 550 to 610 ms |
-| 6×1, one type | 7 | 1368 | 351 s | 130 to 290 ms |
-| 3×3, one type | 10 | 1032 | | 580 to 600 ms |
-| 6×1, each its own type | 193 | | | 340 ms |
-| 3×3, each its own type | 145 | | | 740 ms |
-| lopsided m=3 | 1 | 618 | | 50 ms |
-| lopsided m=4 | | over 20,000 (share alone) | | refused |
+| siblings k=8 | 1 | 16 | 12 s | 10 ms |
+| siblings k=10 | 1 | 20 | over 2 min (k=9: 143 s) | 16 ms |
+| siblings k=20 | 1 | 40 | | 46 ms |
+| siblings k=40 | 1 | 80 | | 0.28 s |
+| negatives e=6 | 7 | 878 | 68 s | 0.16 s |
+| negatives e=7 | 8 | 2256 | over 12 min | 0.40 s |
+| negatives e=8 | 9 | 5650 | | 0.97 s |
+| 6×1, one type | 7 | 1368 | 351 s | 0.29 s |
+| 3×3, one type | 10 | 1032 | | 0.86 s |
+| 6×1, each its own type | 193 | 1368 | | 0.24 s |
+| 3×3, each its own type | 145 | 1032 | | 0.83 s |
+| lopsided m=3 | 1 | 618 | | 77 ms |
+| path tree 3×3 | 1 | 2874 | | 0.31 s |
+| path tree 4×2 | 1 | 1256 | | 0.14 s |
+| nest 3×3 | 1 | 1449 | | 0.23 s |
+| lopsided m=4 | | refused | 8.8 s to refuse | refused in 0.95 s |
+| lopsided m=5 | | refused | over 300 s | refused in 1.4 s |
+| path tree 4×3 | | refused | | refused in 0.73 s |
+| nest 4×3 | | refused | | refused in 0.84 s |
 
 **The cost check** (`Rule.normalizesWithin fuel R`, `Content.lean`; the
 port's `normalizesWithin`): the searches for the normal forms of the share
 specification and of each writing feed, those that sort as one before them
 dropped, take at most `fuel` steps in all, a step for each partial
-numbering the search extends. The fuel is `normalizeFuel`, **10,000**:
-about 0.1 ms a step in the port, so about a second for the worst rule
-accepted, and it accepts every rule above that the limit below accepts
-(negatives e=8 has 770 writings and takes 5650 steps), refusing the
-lopsided trees from m=4. `Rule.check` asks it after the writing bound and
-before `Rule.isConnectable` (refusal `normalizationTooCostly`, jinaga-spec#101;
+numbering the search extends. The fuel is `normalizeFuel`, **10,000**,
+about a second in the port: the worst rule above it accepts takes 0.97 s
+in all (negatives e=8: 770 writings, 5650 steps), and it refuses the
+lopsided trees from m=4 and the path trees from 4×3 in about a second
+(a step costs more in a larger specification: lopsided m=5 takes 1.4 s to
+refuse). It accepts every rule above that the limit below accepts.
+
+*Nothing is searched without fuel.* `Rule.fuelLeft` searches for the share
+specification's normal form first, with the fuel
+(`Specification.normalizeWithin`, which finds what `normalize` finds,
+`Specification.normalizeWithin_normalize`), enumerates the writings from
+that normal form (`writingsOf`), and then searches for each writing feed's,
+stopping when the fuel runs out. A loader runs it before anything that
+enumerates the writings without fuel (`Rule.isConnectable`,
+`Rule.writingFeeds`, `Rule.feeds`, whose searches then take no more steps
+than it counted). `Rule.check` does so, after the writing bound and before
+`Rule.isConnectable` (refusal `normalizationTooCostly`, jinaga-spec#101;
 vector `content/rule-normalization-too-costly`, `lopsided 4`, whose bound
-is 1, so the refusal is this check's alone). A loader must run it before
-anything that enumerates a rule's writings or normalizes them (its feeds,
-`Rule.isConnectable`): a rule with one writing can still be too costly to
-normalize. It stays after the writing bound, which is a cheap structural
-count, because `Rule.fuelLeft` enumerates the writing feeds before it
-counts their searches, so the bound is what keeps the cost check itself
-within reach for a rule with many writings. Every rule of every content and fact read vector
-carries `fuelLeft`, what `Rule.fuelLeft normalizeFuel` leaves, which the
-port must equal. Symmetric unknowns cost one step each; what remains
-exponential is ties no candidate symmetry resolves, as in `tiedUnknowns`
-and the lopsided trees, and the number of writings itself. **Proposed limit**,
+is 1, so the refusal is this check's alone): a rule with one writing can
+still be too costly to normalize. The writings' enumeration itself is not
+counted: it is proportional to the bound below, which `Rule.check` asks
+first, so that the bound keeps the cost check within reach, as
+`cutOrders` enumerates no split of a level none of whose matches cuts
+(twenty sibling matches took 9 to 12 s before, forty ran out of memory).
+
+Every rule of every content and fact read vector carries `fuelLeft`, what
+`Rule.fuelLeft normalizeFuel` leaves, which the port must equal; the normal
+form vectors (`vectors/normal-form/`) carry it for rules whose unknowns tie:
+`alike-negatives` and `path-tree`, which a search that prunes no tie
+fails; `path-tree` and `lopsided-tree` (`fuelLeft` null), which a search
+that prunes every tie but the first fails; and `tiedUnknowns` both ways,
+with its normal form. Symmetric unknowns cost one step each. What remains
+exponential is ties that are no symmetry: unknowns that the names `u` of
+those not yet numbered do not tell apart, as in `tiedUnknowns`, the
+lopsided trees and the path trees (a leaf under the numbered one's parent
+and a leaf under another, which only refining the unnumbered unknowns by
+their neighbours, as colour refinement does, would tell apart), and the
+number of writings itself. **Proposed limit**,
 for #101 to enforce at policy load, as a requirement on every port: the
 bound `B` on a rule's writings, computed from its share specification
 without enumerating them, at most **1000** (`Specification.writingBound`
@@ -3219,6 +3261,7 @@ and `writingLimit`, `Writings.lean`; enforced by `Rule.check` as
 
 **Not proved.**
 
+* *That the normal form is a writing*: it need not be well formed (above).
 * *That the fuel accepts every rule the writings' limit accepts*: measured
   on the families above, not proved; the two are separate checks.
 * *A renaming that is not a function of names*: one that gives two sibling

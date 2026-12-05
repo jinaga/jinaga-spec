@@ -640,6 +640,30 @@ bytes whose byte `i` is `i mod 256`, for an object too large to inline.
 `ports/typescript/run-content-hash-vectors.ts` (`npm run content-hash`) runs
 them.
 
+## `normal-form/<name>.json`
+
+The normal form of a rule whose unknowns tie for the next number, and the
+cost check's count (jinaga-spec#104). Generated from
+`JinagaSpec/NormalFormCases.lean`.
+
+```jsonc
+{
+  "name": "alike-negatives",
+  "description": "...",
+  "share": { ... }, "shareText": "...",  // the rule's share specification
+  "normalForm": { ... },                 // Specification.normalize; null when the fuel refuses it
+  "shareFuelLeft": 9994,                 // what its search leaves of normalizeFuel; null if it needs more
+  "fuelLeft": 9668                       // Rule.fuelLeft normalizeFuel: the share's and every writing feed's
+}
+```
+
+A port's normal form must equal `normalForm`, and its counts the two fuel
+fields: a search that prunes no tie fails `alike-negatives` and
+`path-tree`; one that prunes every tie but the first, symmetry or not,
+fails `path-tree` and `lopsided-tree`, whose `fuelLeft` is null (the
+policy refuses the rule). `tied-unknowns-a-first` and `-b-first` are one
+tree written two ways, with one normal form.
+
 ## `fact-read/<name>.json`
 
 The fact read (`POST /read`, `JinagaSpec/FactRead.lean`,

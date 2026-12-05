@@ -1,0 +1,117 @@
+{"shareText":
+ "(g: G) {\n    a: A [\n        a->g: G = g\n        !E {\n            x0: X [\n                x0->a: A = a\n            ]\n        }\n        !E {\n            x1: X [\n                x1->a: A = a\n            ]\n        }\n        !E {\n            x2: X [\n                x2->a: A = a\n            ]\n        }\n        !E {\n            x3: X [\n                x3->a: A = a\n            ]\n        }\n        !E {\n            x4: X [\n                x4->a: A = a\n            ]\n        }\n    ]\n} => a\n",
+ "shareFuelLeft": 9994,
+ "share":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x0"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x1"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x3"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x4"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "normalForm":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "A", "name": "u5"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "u0"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "u5"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "u1"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "u5"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "u2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "u5"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "u3"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "u5"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "u4"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "u5"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "name": "alike-negatives",
+ "fuelLeft": 9668,
+ "description":
+ "One match with five alike negative conditions. Their unknowns tie, each a symmetry of the others: a search that prunes no tie takes more steps than `fuelLeft` says."}

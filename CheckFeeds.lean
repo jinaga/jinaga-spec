@@ -471,20 +471,6 @@ def normalFormMutants : List (String × (Specification → Specification)) := [
     fun s => let e := s.erase; e.named (firstOrdering e.score e.unknowns.length [] e.unknowns))
 ]
 
-/-- `(g: Node) { a: Node [a->parent = g] b: Node [b->parent = g]
-c: Node [c->parent = a] d: Node [d->parent = a] e: Node [e->parent = b] }`,
-written `a` first or `b` first. The leaves `c`, `d` and `e` tie for the
-first number, all the other nodes named `u` alike, but `e` is not like the
-other two: the first of them in the order written decides the normal form of
-the mutant that takes only the first, not each (jinaga-spec#104). -/
-def tiedUnknowns (bFirst : Bool) : Specification :=
-  let up : List Role := [{ name := "parent", predecessorType := "Node" }]
-  let node (n parent : Name) : Match := .mk { name := n, type := "Node" } [.path ⟨up, parent, []⟩]
-  let a := node "a" "g"; let b := node "b" "g"
-  let c := node "c" "a"; let d := node "d" "a"; let e := node "e" "b"
-  { given := [{ name := "g", type := "Node" }], matchList := if bFirst then [b, a, e, c, d] else [a, b, c, d, e],
-    projection := .fact "a" }
-
 def everyWriting (s : Specification) : List Specification :=
   let n := s.erase.normalize
   ((everyLevel n.matchList).flatMap fun ms => (everyProjection n.projection).map fun p =>

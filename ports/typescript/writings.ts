@@ -52,7 +52,8 @@ export const splits = <T>(xs: T[]): [T[], T[]][] =>
  * The orders of the items `0 … n-1` whose cuts a level's feeds need: all in
  * their first order, and for each set of them and each item outside it that
  * `cuts`, the set in its first order, then that item, then the rest; each
- * once, the first time (`cutOrders`).
+ * once, the first time (`cutOrders`). With no item that cuts, the first order
+ * alone, the sets not enumerated.
  */
 export function cutOrders(needs: (i: number, j: number) => boolean, cuts: (i: number) => boolean, n: number): number[][] {
     const first = (xs: number[]) => firstOrder(needs, xs.length, xs);
@@ -60,6 +61,7 @@ export function cutOrders(needs: (i: number, j: number) => boolean, cuts: (i: nu
     const orders: number[][] = [];
     const whole = first(all);
     if (whole !== undefined) orders.push(whole);
+    if (!all.some(cuts)) return orders;
     for (const [s, r] of splits(all))
         for (const [c, rest] of picks(r)) {
             if (!cuts(c)) continue;
@@ -201,7 +203,7 @@ const unknownPrefix = (given: Label[]): string => {
 };
 
 /** The labels of the specification that are not givens, once each (`Specification.unknowns`). */
-const unknowns = (s: Specification): string[] =>
+export const unknowns = (s: Specification): string[] =>
     [...new Set([...declaredInMatches(s.matches), ...usedInMatches(s.matches), ...allLabels(s.projection)]
         .filter(x => !s.given.some(g => g.label.name === x)))];
 
@@ -219,8 +221,8 @@ const named = (s: Specification, numbered: string[]): Specification => {
 const pruneTied = (same: (v: string, u: string) => boolean, tied: string[]): string[] =>
     tied.reduce((kept: string[], u) => kept.some(v => same(v, u)) ? kept : [...kept, u], []);
 
-type Score = (p: string[], u: string) => number[];
-type Same = (p: string[], v: string, u: string) => boolean;
+export type Score = (p: string[], u: string) => number[];
+export type Same = (p: string[], v: string, u: string) => boolean;
 
 /** The items of `r` whose `score` after `p` is least, kept as `pruneTied` keeps them. */
 const keptTied = (score: Score, same: Same, p: string[], r: string[]): string[] => {
@@ -239,16 +241,23 @@ function orderings(score: Score, same: Same, p: string[], r: string[]): string[]
     return keptTied(score, same, p, r).flatMap(u => orderings(score, same, [...p, u], r.filter(x => x !== u)));
 }
 
-/** What is left of `fuel` once the search has taken one at each step, or undefined if it runs out (`orderingsWithin`). */
-function orderingsWithin(score: Score, same: Same, fuel: number, p: string[], r: string[]): number | undefined {
-    if (r.length === 0) return fuel;
+/**
+ * `orderings`, its work counted: what is left of `fuel` once the search has
+ * taken one at each order it extends, with the orders it finds; or undefined
+ * if it runs out (`orderingsWithin`).
+ */
+export function orderingsWithin(score: Score, same: Same, fuel: number, p: string[], r: string[]): [number, string[][]] | undefined {
+    if (r.length === 0) return [fuel, [p]];
     if (fuel === 0) return undefined;
-    let f: number | undefined = fuel - 1;
+    let f = fuel - 1;
+    const os: string[][] = [];
     for (const u of keptTied(score, same, p, r)) {
-        f = orderingsWithin(score, same, f, [...p, u], r.filter(x => x !== u));
-        if (f === undefined) return undefined;
+        const found = orderingsWithin(score, same, f, [...p, u], r.filter(x => x !== u));
+        if (found === undefined) return undefined;
+        f = found[0];
+        for (const o of found[1]) os.push(o);
     }
-    return f;
+    return [f, os];
 }
 
 /** The item of `xs` with the least key; the first of them, if several (`minByKey`). */
@@ -296,6 +305,32 @@ const alignedLabels = (e: Enclosing): string[] => {
 const enclosing = (s: Specification, x: string): Enclosing =>
     enclosingMatches(x, s.matches) ?? enclosingProjection(x, s.projection) ?? [];
 
+/** The label the match of `x` in `ms` names in its first path condition (`pathParent`). */
+const pathParent = (ms: Match[], x: string): string | undefined => {
+    const c = ms.find(m => m.unknown.name === x)?.conditions.find(c => c.type === "path");
+    return c?.type === "path" ? c.labelRight : undefined;
+};
+/** `x`, then the match of `ms` it names first in a path condition, and so on, at most `n` times (`pathChain`). */
+const pathChain = (ms: Match[], n: number, x: string): string[] => {
+    const y = n === 0 ? undefined : pathParent(ms, x);
+    return y !== undefined && ms.some(m => m.unknown.name === y) ? [x, ...pathChain(ms, n - 1, y)] : [x];
+};
+/** `xs`, then the unknowns of the matches of `ms` that name one of them in a path condition, and so on, `n` times (`pathBelow`). */
+const pathBelow = (ms: Match[], n: number, xs: string[]): string[] => {
+    if (n === 0) return [];
+    const next = ms.filter(m => m.conditions.some(c => c.type === "path" && xs.includes(c.labelRight))).map(m => m.unknown.name);
+    return [...xs, ...(next.length === 0 ? [] : pathBelow(ms, n - 1, next))];
+};
+/** The labels of the subtree of the level under the `k`th of the chain `c` (`pathLabels`). */
+const pathLabels = (ms: Match[], c: string[], k: number): string[] => {
+    const chain = c.slice(0, k + 1).reverse();
+    const below = [...chain, ...new Set(pathBelow(ms, ms.length, c.slice(k, k + 1)).filter(x => !chain.includes(x)))];
+    return [...below, ...below.flatMap(x => {
+        const m = ms.find(m => m.unknown.name === x);
+        return m ? declaredInConditions(m.conditions) : [];
+    })];
+};
+
 const relabel = (f: (x: string) => string, s: Specification): Specification =>
     ({ ...s, matches: relabelMatches(f, s.matches), projection: relabelProjection(f, s.projection) });
 
@@ -310,13 +345,15 @@ const isSymmetry = (s: Specification, us: string[], key: number[], p: string[], 
     compareKeys(specKey(sorted(relabel(sigma, s))), key) === 0;
 
 /** The search's score: the key of `s` with `p` numbered, then `u` (`Specification.score`). */
-const scoreOf = (s: Specification): Score => (p, u) => specKey(named(s, [...p, u]));
+export const scoreOf = (s: Specification): Score => (p, u) => specKey(named(s, [...p, u]));
 
 /**
  * `u` is `v` after `p` up to a symmetry of `s` that keeps `p`: the two
  * exchanged; or their matches, or those that enclose them one level out at a
  * time, exchanged with the labels declared under them, the chains down to
- * `v` and `u` paired first (`Specification.symmetric`).
+ * `v` and `u` paired first; or, in the specification's own level, the
+ * matches below the two, or below those they name through path conditions
+ * one step up at a time, exchanged likewise (`Specification.symmetric`).
  */
 const symmetricOf = (s: Specification): Same => {
     const us = unknowns(s), key = specKey(sorted(s));
@@ -324,8 +361,11 @@ const symmetricOf = (s: Specification): Same => {
         const holds = (sigma: (x: string) => string) => sigma(v) === u && isSymmetry(s, us, key, p, sigma);
         const ev = enclosing(s, v), eu = enclosing(s, u);
         const levels = Array.from({ length: Math.min(ev.length, eu.length) }, (_, k) => k);
+        const ms = s.matches, cv = pathChain(ms, ms.length, v), cu = pathChain(ms, ms.length, u);
+        const steps = Array.from({ length: Math.min(cv.length, cu.length) }, (_, k) => k);
         return holds(exchange([v], [u])) ||
-            levels.some(k => holds(exchange(alignedLabels(ev.slice(ev.length - (k + 1))), alignedLabels(eu.slice(eu.length - (k + 1))))));
+            levels.some(k => holds(exchange(alignedLabels(ev.slice(ev.length - (k + 1))), alignedLabels(eu.slice(eu.length - (k + 1)))))) ||
+            steps.some(k => holds(exchange(pathLabels(ms, cv, k), pathLabels(ms, cu, k))));
     };
 };
 
@@ -334,18 +374,23 @@ const symmetricOf = (s: Specification): Same => {
  * finds, whose sorted specification has the least key; the first of them, if
  * several (`Specification.leastNamed`, `minByKey`).
  */
-const leastNamed = (s: Specification): Specification => {
-    const ns = orderings(scoreOf(s), symmetricOf(s), [], unknowns(s)).map(o => named(s, o));
+const leastNamed = (s: Specification): Specification => leastOf(s, orderings(scoreOf(s), symmetricOf(s), [], unknowns(s)));
+
+/** `s` under the numbering, of the orders `os`, whose sorted specification has the least key (`Specification.leastOf`). */
+const leastOf = (s: Specification, os: string[][]): Specification => {
+    const ns = os.map(o => named(s, o));
     return ns.length === 0 ? sorted(s) : minByKey(specKey, ns);
 };
 
 /**
- * What is left of `fuel` once the search for the normal form of `s` has taken
- * a step for each order it extends, or undefined (`Specification.normalizeWithin`).
+ * The normal form of `s`, and what is left of `fuel` once its search has taken
+ * a step for each order it extends; or undefined if it runs out
+ * (`Specification.normalizeWithin`).
  */
-export const normalizeWithin = (fuel: number, s: Specification): number | undefined => {
+export const normalizeWithin = (fuel: number, s: Specification): [Specification, number] | undefined => {
     const e = { ...s, projection: eraseProjection(s.projection) };
-    return orderingsWithin(scoreOf(e), symmetricOf(e), fuel, [], unknowns(e));
+    const found = orderingsWithin(scoreOf(e), symmetricOf(e), fuel, [], unknowns(e));
+    return found && [leastOf(e, found[1]), found[0]];
 };
 
 /**
@@ -408,8 +453,10 @@ function componentWritings(cs: Component[]): Component[][] {
  * field, hash and time projections dropped, each well formed
  * (`Specification.writings`).
  */
-export function writings(s: Specification): Specification[] {
-    const n = normalize(s);
+export const writings = (s: Specification): Specification[] => writingsOf(normalize(s));
+
+/** The writings of the normal form `n` (`writingsOf`). */
+export function writingsOf(n: Specification): Specification[] {
     return levelWritings(n.matches).flatMap(ms => projectionWritings(n.projection).map(p => ({ ...n, matches: ms, projection: p })))
         .filter(w => isWellFormed(w));
 }

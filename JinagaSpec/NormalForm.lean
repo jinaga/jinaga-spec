@@ -51,13 +51,18 @@ renaming of the givens is another rule.
 Ties need two unknowns that the numbers so far do not tell apart: two
 alike, which lead to the same normal form, or two whose difference lies
 further from the numbered ones than the names `u` show (`tiedUnknowns`,
-`CheckFeeds.lean`). The search skips a tied unknown that a checked symmetry
-of the specification takes a kept one to (`Specification.symmetric`), which
-leaves the least key unchanged (`Specification.mem_named_namings`); a tie
-with no symmetry the candidates find multiplies the work by the number of
-tied unknowns. A policy normalizes each rule and each of its writing feeds,
+`NormalFormCases.lean`). The search skips a tied unknown that a checked
+symmetry of the specification takes a kept one to
+(`Specification.symmetric`), which leaves the least key unchanged
+(`Specification.mem_named_namings`); a tie with no symmetry the candidates
+find, or that is no symmetry, multiplies the work by the number of tied
+unknowns. Trees joined by path conditions still branch so: a leaf under the
+parent of the numbered one and a leaf under another tie, the parents both
+named `u`. A policy normalizes each rule and each of its writing feeds,
 once, when it is loaded, and refuses a rule whose searches take more than
-`normalizeFuel` steps (`Rule.normalizesWithin`, `Content.lean`).
+`normalizeFuel` steps (`Rule.normalizesWithin`, `Content.lean`), counted
+with the fuel before any is searched without it
+(`Specification.normalizeWithin`).
 
 The normal form drops the fact, field and hash projections (`erase`): a feed
 reads none of them, and two rules that differ only in what they project have
@@ -342,19 +347,20 @@ def orderings (score : List Name → Name → List Nat) (same : List Name → Na
     let tied := (scored.filter fun (_, k) => scored.all fun (_, k') => k ≤ k').map (·.1)
     (pruneTied (same p) tied).flatMap fun u => orderings score same n (p ++ [u]) (r.filter (· != u))
 
-/-- The search's work, counted: `some` of what is left of `fuel` once the
-search has taken one from it at each step it takes, or `none` if it runs
-out. -/
+/-- `orderings`, its work counted: `some` of what is left of `fuel` once the
+search has taken one from it at each order it extends, with the orders it
+finds (`orderingsWithin_orderings`), or `none` if it runs out. -/
 def orderingsWithin (score : List Name → Name → List Nat) (same : List Name → Name → Name → Bool) :
-    Nat → Nat → List Name → List Name → Option Nat
-  | fuel, _, _, [] => some fuel
-  | _, 0, _, _ :: _ => some 0
+    Nat → Nat → List Name → List Name → Option (Nat × List (List Name))
+  | fuel, _, p, [] => some (fuel, [p])
+  | fuel, 0, _, _ :: _ => some (fuel, [])
   | fuel, n + 1, p, r@(_ :: _) =>
     if fuel = 0 then none else
     let scored := r.map fun u => (u, score p u)
     let tied := (scored.filter fun (_, k) => scored.all fun (_, k') => k ≤ k').map (·.1)
-    (pruneTied (same p) tied).foldlM (fun f u => orderingsWithin score same f n (p ++ [u]) (r.filter (· != u)))
-      (fuel - 1)
+    (pruneTied (same p) tied).foldlM (fun (f, os) u =>
+      (orderingsWithin score same f n (p ++ [u]) (r.filter (· != u))).map fun (f', os') => (f', os ++ os'))
+      (fuel - 1, [])
 
 /-- The item of `x :: xs` with the least key; the first of them, if several. -/
 def minByKey {α : Type} (key : α → List Nat) : α → List α → α
@@ -409,6 +415,42 @@ def alignedLabels (e : List (Name × List Name)) : List Name :=
   let chain := e.map (·.1)
   chain ++ ((e.head?.map (·.2)).getD []).filter (· ∉ chain)
 
+/-- The label the match of `x` in `ms` names in its first path condition, if
+`ms` holds one for `x`. -/
+def pathParent (ms : List Match) (x : Name) : Option Name :=
+  (ms.find? (·.unknown.name == x)).bind fun m => m.conditions.findSome? fun
+    | .path pc => some pc.labelRight
+    | .existential .. => none
+
+/-- `x`, then the match of `ms` it names first in a path condition, and so on
+while one of `ms` holds it, at most `n` times: the chain from `x` up the
+level's path conditions, innermost first. -/
+def pathChain (ms : List Match) : Nat → Name → List Name
+  | 0, x => [x]
+  | n + 1, x =>
+    match pathParent ms x with
+    | some y => if ms.any (·.unknown.name == y) then x :: pathChain ms n y else [x]
+    | none => [x]
+
+/-- `xs`, then the unknowns of the matches of `ms` that name one of them in a
+path condition, and so on, `n` times: the level's matches below `xs`. -/
+def pathBelow (ms : List Match) : Nat → List Name → List Name
+  | 0, _ => []
+  | n + 1, xs =>
+    let next := (ms.filter fun m => m.conditions.any fun
+      | .path pc => xs.contains pc.labelRight
+      | .existential .. => false).map (·.unknown.name)
+    xs ++ if next.isEmpty then [] else pathBelow ms n next
+
+/-- The labels of the subtree of the level `ms` under the `k`th of the chain
+`c` (`pathChain`): the chain from there down, then the other matches below
+it (`pathBelow`) in the order written, then the labels each declares in its
+conditions. -/
+def pathLabels (ms : List Match) (c : List Name) (k : Nat) : List Name :=
+  let chain := (c.take (k + 1)).reverse
+  let below := chain ++ ((pathBelow ms ms.length ((c.drop k).take 1)).filter (· ∉ chain)).eraseDups
+  below ++ below.flatMap fun x => ((ms.find? (·.unknown.name == x)).map (declaredInConditions ·.conditions)).getD []
+
 /-- `σ` is a symmetry of `s` that keeps `p`: it maps the unknowns to
 unknowns, undoing itself; it keeps the givens' names and those of `p`; and
 `s` renamed by it sorts as `s` does. -/
@@ -425,16 +467,23 @@ def Specification.score (s : Specification) (p : List Name) (u : Name) : List Na
 renamings tried, the cheapest first: the two exchanged; or the matches of
 the two, or those that enclose them one level out at a time (`enclosing`),
 exchanged with the labels declared under them, the chains down to `v` and
-`u` paired first, the rest in the order written (`alignedLabels`). Only the
-check (`isSymmetry`) matters to the normal form: a symmetry these miss costs
-a branch of the search, never a different result. -/
+`u` paired first, the rest in the order written (`alignedLabels`); or, in
+the specification's own level, the matches below the two, or below those
+they name through path conditions one step up at a time (`pathChain`),
+exchanged likewise (`pathLabels`). Only the check (`isSymmetry`) matters to
+the normal form: a symmetry these miss costs a branch of the search, never
+a different result. -/
 def Specification.symmetric (s : Specification) (p : List Name) (v u : Name) : Bool :=
   let holds (σ : Name → Name) := σ v == u && s.isSymmetry p σ
   let ev := s.enclosing v
   let eu := s.enclosing u
+  let ms := s.matchList
+  let cv := pathChain ms ms.length v
+  let cu := pathChain ms ms.length u
   holds (exchange [v] [u]) ||
     (List.range (min ev.length eu.length)).any (fun k =>
-      holds (exchange (alignedLabels (ev.drop (ev.length - (k + 1)))) (alignedLabels (eu.drop (eu.length - (k + 1))))))
+      holds (exchange (alignedLabels (ev.drop (ev.length - (k + 1)))) (alignedLabels (eu.drop (eu.length - (k + 1)))))) ||
+    (List.range (min cv.length cu.length)).any fun k => holds (exchange (pathLabels ms cv k) (pathLabels ms cu k))
 
 /-- The numberings of the unknowns of `s` the search finds: each time, each
 unknown whose number gives the least key so far, but one a symmetry of `s`
@@ -442,13 +491,18 @@ takes a kept one to. -/
 def Specification.namings (s : Specification) : List (List Name) :=
   orderings s.score s.symmetric s.unknowns.length [] s.unknowns
 
-/-- `s` under the numbering of its unknowns, of those the search finds, whose
-sorted specification has the least key. The search finds one at least, so
-the first case is never taken (`Chosen.exists`, `Specification.mem_named_namings`). -/
-def Specification.leastNamed (s : Specification) : Specification :=
-  match s.namings.map s.named with
+/-- `s` under the numbering of its unknowns, of the orders `os`, whose sorted
+specification has the least key. -/
+def Specification.leastOf (s : Specification) (os : List (List Name)) : Specification :=
+  match os.map s.named with
   | [] => s.sorted
   | n :: ns => minByKey specKey n ns
+
+/-- `s` under the numbering of its unknowns, of those the search finds, whose
+sorted specification has the least key. The search finds one at least, so
+`leastOf`'s first case is never taken (`Chosen.exists`,
+`Specification.mem_named_namings`). -/
+def Specification.leastNamed (s : Specification) : Specification := s.leastOf s.namings
 
 /-- **The normal form**: the specification with its fact, field and hash
 projections dropped, its unknowns named canonically, and the matches of
@@ -479,10 +533,11 @@ def firstOfSorted (seen : List Specification) : List Specification → List Spec
     let o := f.sorted
     if seen.any o.beq then firstOfSorted seen fs else f :: firstOfSorted (o :: seen) fs
 
-/-- What is left of `fuel` once the search for the normal form of `s` has
-taken a step from it for each order it extends, or `none` if it runs out. -/
-def Specification.normalizeWithin (fuel : Nat) (s : Specification) : Option Nat :=
+/-- The normal form of `s` (`Specification.normalizeWithin_normalize`), and
+what is left of `fuel` once its search has taken a step from it for each
+order it extends; or `none` if it runs out. -/
+def Specification.normalizeWithin (fuel : Nat) (s : Specification) : Option (Specification × Nat) :=
   let e := s.erase
-  orderingsWithin e.score e.symmetric fuel e.unknowns.length [] e.unknowns
+  (orderingsWithin e.score e.symmetric fuel e.unknowns.length [] e.unknowns).map fun (f, os) => (e.leastOf os, f)
 
 end JinagaSpec

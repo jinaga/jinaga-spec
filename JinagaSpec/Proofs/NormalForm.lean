@@ -992,7 +992,7 @@ theorem Specification.named_symmetry {s : Specification} {p : List Name} {σ : N
 theorem Specification.symmetric_sound {s : Specification} {p : List Name} {v u : Name}
     (h : s.symmetric p v u = true) : ∃ σ : Name → Name, σ v = u ∧ s.isSymmetry p σ = true := by
   simp only [Specification.symmetric, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at h
-  rcases h with h | ⟨_, -, h⟩ <;> exact ⟨_, h⟩
+  rcases h with (h | ⟨_, -, h⟩) | ⟨_, -, h⟩ <;> exact ⟨_, h⟩
 
 /-- The pruned search for `s` finds, for every numbering chosen, one that
 names `s` alike. -/
@@ -1037,7 +1037,7 @@ theorem leastNamed_eq_of {s t : Specification} {ρ : Name → Name}
   have hne : ∀ u : Specification, u.namings.map u.named ≠ [] := fun u => by
     obtain ⟨o, ho⟩ := Chosen.exists (score := u.score) _ [] u.unknowns (Nat.le_refl _)
     exact List.ne_nil_of_mem (Specification.mem_named_namings.2 ⟨o, ho, rfl⟩)
-  unfold Specification.leastNamed
+  unfold Specification.leastNamed Specification.leastOf
   split
   · exact absurd ‹_› (hne t)
   · split
@@ -1192,12 +1192,13 @@ theorem Chosen.supset {score : List Name → Name → List Nat} {p r o : List Na
     · exact .inl (List.mem_append_right _ (List.mem_singleton.2 e))
     · exact hx.imp (List.mem_append_left _) fun h => List.mem_filter.2 ⟨h, by simpa using e⟩
 
-/-- **The normal form keeps the meaning**: it is the specification, its
-projections dropped, written again (`Specification.Rewrites`): its unknowns
-renamed legally and its matches and conditions reordered. -/
+/-- The normal form is the specification, its projections dropped, renamed
+legally and reordered (`Specification.Rewrites`). `Reorders` allows orders
+the scope does not, so the normal form need not be well formed: it is a
+representative, not a writing. -/
 theorem Specification.rewrites_normalize (s : Specification) : s.erase.Rewrites s.normalize := by
   obtain ⟨o, hc, ho⟩ : ∃ o, Chosen s.erase.score [] s.erase.unknowns o ∧ s.normalize = s.erase.named o := by
-    unfold Specification.normalize Specification.leastNamed
+    unfold Specification.normalize Specification.leastNamed Specification.leastOf
     split
     · rename_i h
       obtain ⟨o, hc⟩ := Chosen.exists (score := s.erase.score) _ [] s.erase.unknowns (Nat.le_refl _)
@@ -1209,13 +1210,54 @@ theorem Specification.rewrites_normalize (s : Specification) : s.erase.Rewrites 
   exact ⟨_, Specification.canonicalName_legal (fun x hx => hc.supset x (.inr hx))
     (fun x hx => (hc.subset x hx).resolve_left (by simp)), Specification.reorders_sorted _⟩
 
+/-- The fuelled search finds what the search finds. -/
+theorem orderingsWithin_orderings {score : List Name → Name → List Nat} {same : List Name → Name → Name → Bool} :
+    ∀ (n fuel : Nat) (p r : List Name) {f : Nat} {os : List (List Name)},
+      orderingsWithin score same fuel n p r = some (f, os) → os = orderings score same n p r
+  | _, _, _, [], _, _, h => by simp only [orderingsWithin, Option.some.injEq, Prod.mk.injEq] at h; simp [orderings, h.2]
+  | 0, _, _, _ :: _, _, _, h => by simp only [orderingsWithin, Option.some.injEq, Prod.mk.injEq] at h; simp [orderings, h.2]
+  | n + 1, fuel, p, v :: vs, f, os, h => by
+    unfold orderingsWithin at h
+    split at h
+    · exact nomatch h
+    simp only [orderings]
+    simp only at h
+    generalize pruneTied _ _ = L at h ⊢
+    suffices ∀ (L : List Name) (g : Nat) (acc : List (List Name)), L.foldlM (fun (x : Nat × List (List Name)) u =>
+        match x with
+        | (f, os) => (orderingsWithin score same f n (p ++ [u]) ((v :: vs).filter (· != u))).map fun x =>
+          match x with
+          | (f', os') => (f', os ++ os')) (g, acc) = some (f, os) →
+        os = acc ++ L.flatMap fun u => orderings score same n (p ++ [u]) ((v :: vs).filter (· != u)) from
+      this L _ [] h
+    intro L
+    induction L with
+    | nil => intro g acc h; simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq, Prod.mk.injEq] at h; simp [h.2]
+    | cons u L ih =>
+      intro g acc h
+      simp only [List.foldlM_cons, Option.bind_eq_bind] at h
+      cases hw : orderingsWithin score same g n (p ++ [u]) ((v :: vs).filter (· != u)) with
+      | none => simp [hw] at h
+      | some b =>
+        simp only [hw, Option.map_some, Option.bind_some] at h
+        rw [ih _ _ h, orderingsWithin_orderings n g _ _ hw]
+        simp
+
+/-- **The fuelled normal form is the normal form.** -/
+theorem Specification.normalizeWithin_normalize {fuel f : Nat} {s n : Specification}
+    (h : s.normalizeWithin fuel = some (n, f)) : n = s.normalize := by
+  obtain ⟨⟨_, os⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h
+  cases h2
+  rw [orderingsWithin_orderings _ _ _ _ h1]
+  rfl
+
 /-- A specification that sorts as another has its normal form, so
 `firstOfSorted` drops no normal form. -/
 theorem Specification.normalize_sorted (s : Specification) : s.sorted.normalize = s.normalize :=
   (Specification.normalize_reorders s.reorders_sorted).symm
 
 theorem Specification.normalize_given (s : Specification) : s.normalize.given = s.given := by
-  unfold Specification.normalize Specification.leastNamed
+  unfold Specification.normalize Specification.leastNamed Specification.leastOf
   split
   · rfl
   · rename_i n ns hl

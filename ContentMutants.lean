@@ -176,8 +176,12 @@ def Prepared.withCorr (k : Prepared) (c : Corr) (feeds contents : Bool) : Prepar
            contents := if contents then k.contents.map (fun (s, _) => (s, k.contentsOf s)) else [] }
 
 /-- `P` prepared, with the feeds and descendants of `specs`, and `Proof.bound`
-of the user queries and the rules' `keySpec`s. -/
+of the user queries and the rules' `keySpec`s. A rule the cost check refuses
+(`Rule.normalizesWithin`) is dropped, as a loader refuses it (`Rule.check`):
+preparing it would normalize it without fuel, so a vector with such a rule
+reads nothing, and dropping it changes no answer a vector can ask for. -/
 def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := false) : Prepared :=
+  let P := { P with rules := P.rules.filter (·.normalizesWithin normalizeFuel) }
   let bounds := if memo then
       ((P.rules.filterMap (·.user)) ++ P.rules.flatMap (·.share.descendants.map (·.keySpec))).map fun q =>
         (q, isWellFormedDeep q, isConnectedDeep q && isRootedDeep q)

@@ -115,10 +115,16 @@ it loads the policy and keeps them for its life, as the Lean checks do
 (`Prepared`, `ContentMutants.lean`). It must refuse at load a rule whose
 normal forms take more than `normalizeFuel` (10,000) steps to find
 (`normalizesWithin`, `Rule.normalizesWithin`), about a second here: ten
-alike sibling matches take 37 ms and seven alike negative conditions 0.45 s
-(`docs/findings.md`, "The cost, and a limit for jinaga-spec#101"). Each
-rule in the content and fact read vectors carries `fuelLeft`, which
-`fuelLeft(normalizeFuel, rule)` must equal. It must also refuse at load, as `checkRule` does (`tooManyWritings`),
+alike sibling matches take 16 ms and seven alike negative conditions 0.4 s
+(`docs/findings.md`, "The cost, and a limit for jinaga-spec#101"). It runs
+the check before `isConnectable`, `writingFeeds` or `ruleFeeds`, which
+search without fuel; the check searches the share specification's normal
+form with fuel first and enumerates the writings from it. Each rule in the
+content and fact read vectors carries `fuelLeft`, which
+`fuelLeft(normalizeFuel, rule)` must equal, and the normal form vectors
+(`npm run --silent normal-form`) pin it, and the normal form, for rules
+whose unknowns tie; a search that prunes no tie, and one that prunes every
+tie, each fail one. It must also refuse at load, as `checkRule` does (`tooManyWritings`),
 a rule whose bound on its writings exceeds 1000 (`docs/findings.md`, "A
 rule's feeds are those of every writing of it"): a level of `n` matches,
 `c` of them with a negative condition, contributes `1 + c · 2ⁿ⁻¹` orders; a
