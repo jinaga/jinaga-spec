@@ -522,6 +522,19 @@ def correspondencesAgree (s t : Specification) : Option Bool :=
     some (s.correspondences t == exhaustiveCorrespondences s t)
   else none
 
+/-- The canonical key decides the correspondences (`CanonKeySound` and
+`CanonKeyComplete`, `CanonKey.lean`, which the feed identity assumes,
+jinaga-spec#115): for each bijection `γ` of the used givens, the forms inside
+the givens in `γ`'s two orders have one canonical key exactly when the
+exhaustive search finds `γ`. `none` when the forms have too many nodes to
+search, or either specification is not canonical. -/
+def canonKeysAgree (s t : Specification) : Option Bool :=
+  if s.canonical && t.canonical && s.form.nodes.length ≤ 6 && t.form.nodes.length ≤ 6 then
+    let found := exhaustiveCorrespondences s t
+    some ((bijections s.usedGiven t.usedGiven).all fun γ =>
+      ((s.form.canon (γ.map (·.1))).2 == (t.form.canon (γ.map (·.2))).2) == found.contains γ)
+  else none
+
 def everyWriting (s : Specification) : List Specification :=
   let n := s.erase.normalize
   ((everyLevel n.matchList).flatMap fun ms => (everyProjection n.projection).map fun p =>
@@ -551,6 +564,7 @@ def main (args : List String) : IO UInt32 := do
   -- order loses one of the rule's own feeds.
   let mut written := 0
   let mut corrChecked := 0
+  let mut keysChecked := 0
   let mut unconnectable := 0
   let mut ruleFeedCount := 0
   let mut oneOrderLoses := 0
@@ -667,6 +681,12 @@ def main (args : List String) : IO UInt32 := do
           corrChecked := corrChecked + 1
           if t.first.isNone then t := { t with first := some s!"correspondences differ from the exhaustive search's\n{describeSpecification a}\n{describeSpecification b}" }
         | none => pure ()
+        match canonKeysAgree a b with
+        | some true => keysChecked := keysChecked + 1
+        | some false =>
+          keysChecked := keysChecked + 1
+          if t.first.isNone then t := { t with first := some s!"the canonical key does not decide the correspondences\n{describeSpecification a}\n{describeSpecification b}" }
+        | none => pure ()
       -- The loader's bound on the writings (`Specification.writingBound`,
       -- jinaga-spec#101) holds, before the well-formedness filter too.
       let n := original.normalize
@@ -723,6 +743,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"rule feeds: {written} specifications as rules, {prunedCount} connected writings of {everyCount} in every order, {ruleFeedCount} rule feeds; {t.shape} with a feed lost or misshapen, {t.page} pages wrong"
     IO.println s!"writing bound: exceeded on {boundOver} of {written} specifications as rules, reached on {boundTight}"
     IO.println s!"correspondences: the canonical pairing's checked against the exhaustive search's on {corrChecked} pairs"
+    IO.println s!"canonical keys: equal exactly for the exhaustive search's correspondences on {keysChecked} pairs"
     if let some r := t.first then IO.println s!"\nFIRST FAILURE\n{r}"
     return if t.first.isNone && boundOver == 0 && written > 0 then 0 else 1
   measureDownload

@@ -25,7 +25,10 @@ last checked; check the issue before acting on one.
   form, not the normal form, because distribution relates feeds by form
   equivalence (aliases merged, unused givens dropped, givens corresponding);
   over the key, never `Form.canon`'s order, which depends on the search.
-  `Feed.key_eq_iff` rests on `CanonKeyIff`, which S2 is to prove.
+  `Feed.key_eq_iff` rests on `CanonKeySound` and `CanonKeyComplete`
+  (`CanonKey.lean`), which S2 is to prove. In jinaga.js's primitives the
+  identity is `urlSafe(computeStringHash(serialization))`, not
+  `computeObjectHash(key)`.
 - **Anonymous readers are modelled** (decided 2026-12-05, jinaga-spec#118).
   A read with no user is admitted by rules with no user query, as
   jinaga-server serves public data today; the endpoints' 401 for a missing

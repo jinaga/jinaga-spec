@@ -36,6 +36,14 @@ def membershipsOf (userFirst : Bool) : Specification :=
   feedOf (if userFirst then [("u", "Jinaga.User"), ("g", "Group")] else [("g", "Group"), ("u", "Jinaga.User")])
     [unknown "m" "Member" [path [role "group" "Group"] "g", path [role "user" "Jinaga.User"] "u"]]
 
+/-- Documents primary in `a`, secondary in `b` and tertiary in `c`, the
+givens declared in that order or the reverse. -/
+def primarySecondaryTertiary (reversed : Bool) : Specification :=
+  let given := [("a", "Group"), ("b", "Group"), ("c", "Group")]
+  feedOf (if reversed then given.reverse else given)
+    [unknown "d" "Document" [path [role "primary" "Group"] "a", path [role "secondary" "Group"] "b",
+      path [role "tertiary" "Group"] "c"]]
+
 /-- A feed case: a feed and, for a pair, another, with whether the two are one
 feed (`same`). A start lists the fact of each given by name; a given it
 leaves out has no fact, and the feed no identity (`Feed.of`). -/
@@ -101,6 +109,15 @@ def feedIdentityCases : List FeedIdentityCase := [
     feed := feedOf [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]], start := [("g", groupA)]
     other := some (feedOf [("g", "Group"), ("h", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]],
       [("g", groupA), ("h", groupB)]) },
+  { name := "tied-givens"
+    description := "Documents primary in `a` and secondary in `b`, both from group A, and the same with the givens declared `b` first: one feed, one identity. The two givens have one type and one start fact, so both orderings are tried and the least form key taken; taking the first ordering the givens' types and start facts allow, rather than the least, gives two."
+    feed := { primaryAndSecondary with projection := .composite [] }, start := [("a", groupA), ("b", groupA)]
+    other := some ({ primaryAndSecondary with given := primaryAndSecondary.given.reverse, projection := .composite [] },
+      [("a", groupA), ("b", groupA)]) },
+  { name := "three-tied-givens"
+    description := "Documents primary in `a`, secondary in `b` and tertiary in `c`, from A, A and B, and the same with the givens declared `c, b, a`, so their start facts written B, A, A: one feed, one identity. `a` and `b` tie; `c`, with another start fact, is placed by it."
+    feed := primarySecondaryTertiary false, start := [("a", groupA), ("b", groupA), ("c", groupB)]
+    other := some (primarySecondaryTertiary true, [("a", groupA), ("b", groupA), ("c", groupB)]) },
   { name := "missing-start"
     description := "A feed whose given has no start fact: no feed, so no identity (`Feed.of`)."
     feed := documentsAndMembers false, start := [("h", groupA)] },

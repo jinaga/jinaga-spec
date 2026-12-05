@@ -12,8 +12,9 @@
 // inside them in that order (`keyIn`); the least of those (`key`). The
 // identity is the key written as a JSON array of numbers with no spaces
 // (`keyText`), hashed with SHA-512, in URL-safe base64 without padding
-// (`identity`): jinaga.js's `computeFeedHash` digest and encoding, applied to
-// the key in place of its skeleton.
+// (`identity`). In jinaga.js's primitives that is
+// `urlSafe(computeStringHash(text))`, not `computeObjectHash(key)`, whose
+// canonical JSON writes a top-level array as an object.
 
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -33,8 +34,13 @@ export interface Feed { given: [Label, FactRef][]; matches: Match[] }
 export const feedSpec = (f: Feed): Specification =>
     ({ given: f.given.map(([l]) => ({ label: l, conditions: [] })), matches: f.matches, projection: { type: "composite", components: [] } });
 
-/** The feed of `s` from `start`: none if a given has no fact, or `s` cannot be put in canonical form (`Feed.of`). */
+/**
+ * The feed of `s` from `start`: none if a given has no fact, or `s` cannot be put in canonical form (`Feed.of`).
+ * jinaga.js's givens carry conditions, which Lean's `Specification` does not: a feed's givens have none once
+ * they are reduced (`reduceGivenConditions`), so a given with conditions is refused here, not dropped.
+ */
 export function feedOf(s: Specification, start: Record<string, FactRef>): Feed | undefined {
+    if (s.given.some(g => (g.conditions ?? []).length > 0)) return undefined;
     if (!s.given.every(g => Object.hasOwn(start, g.label.name))) return undefined;
     const f: Feed = { given: s.given.map(g => [g.label, start[g.label.name]]), matches: s.matches };
     return canonical(feedSpec(f)) ? f : undefined;
@@ -63,9 +69,20 @@ export function orderings<T>(l: T[]): T[][] {
 export const sortedBy = <T>(key: (x: T) => Key, l: T[]): boolean =>
     l.every((a, i) => i + 1 >= l.length || compareKeys(key(a), key(l[i + 1])) <= 0);
 
+/**
+ * The orderings of `l` in the order of `key`, built directly (`sortedOrderings`): the items of the least
+ * key, in each order, followed by each such ordering of the rest.
+ */
+export function sortedOrderings<T>(key: (x: T) => Key, l: T[]): T[][] {
+    if (l.length === 0) return [[]];
+    const k = key(minByKey(key, l[0], l.slice(1)));
+    const rest = sortedOrderings(key, l.filter(x => compareKeys(key(x), k) !== 0));
+    return orderings(l.filter(x => compareKeys(key(x), k) === 0)).flatMap(o => rest.map(q => [...o, ...q]));
+}
+
 /** The orderings of the used givens by type and start fact (`Feed.candidates`). */
 export const candidates = (f: Feed): [Label, FactRef][][] =>
-    orderings(used(f)).filter(o => sortedBy(e => entryKey(typeAndStart(e)), o));
+    sortedOrderings(e => entryKey(typeAndStart(e)), used(f));
 
 /** The key with the used givens in the order `o` (`Feed.keyIn`). */
 export const keyIn = (f: Feed, o: [Label, FactRef][]): Key =>

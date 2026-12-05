@@ -91,9 +91,20 @@ if (check === "sql") {
   serverJinaga = await import(pathToFileURL(join(serverDir, "node_modules/jinaga/dist/index.js")).href);
 }
 
-let computeFeedHash: any;
-if (check === "feedhash")
+let computeFeedHash: any, computeStringHash: any;
+if (check === "feedhash") {
   ({ computeFeedHash } = await import(pathToFileURL(join(jsDir, "src/specification/feed-cache.ts")).href));
+  ({ computeStringHash } = await import(pathToFileURL(join(jsDir, "src/util/encoding.ts")).href));
+}
+// The spec's identity in jinaga.js's primitives: `urlSafe(computeStringHash(serialization))`
+// (`feed-cache.ts`'s `urlSafe`), not `computeObjectHash` of the key, whose canonical JSON writes
+// a top-level array as an object.
+const urlSafe = (h: string) => h.replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+const checkIdentity = (name: string, serialization: string | null, identity: string | null) => {
+  if (serialization === null) return;
+  const theirs = urlSafe(computeStringHash(serialization));
+  if (theirs !== identity) report(name, `urlSafe(computeStringHash(serialization)) is ${theirs}, the vector's identity ${identity}`);
+};
 // jinaga.js's identity of a feed vector's feed: `computeFeedHash`, or the error it throws.
 const feedHash = (spec: any, start: any) => {
   try { return computeFeedHash(spec, start); }
@@ -203,6 +214,8 @@ for (const { name, spec, text, feeds, rules, steps, feed } of items) {
         // jinaga.js's `computeFeedHash` on a feed identity vector
         // (vectors/feed-identity/): whether a pair is one identity, against `same`.
         if (!feed) break;
+        checkIdentity(name, feed.serialization, feed.identity);
+        if (feed.otherFeed !== undefined) checkIdentity(`${name} (other)`, feed.otherSerialization, feed.otherIdentity);
         const mine = feedHash(spec, feed.start);
         if (feed.otherFeed === undefined) { console.log(`${name}: ${mine}; the spec: ${feed.identity ?? "no identity"}`); break; }
         const theirs = feedHash(feed.otherFeed, feed.otherStart);

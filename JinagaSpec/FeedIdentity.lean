@@ -1,4 +1,4 @@
-import JinagaSpec.Canonical
+import JinagaSpec.CanonKey
 
 /-!
 # A feed's identity (jinaga-spec#115)
@@ -37,26 +37,32 @@ the givens its matches use count (`Feed.used`), as only they are in its form
    facts come first, so only orderings that list them in the order of their
    keys need be tried (`Feed.candidates`, `sortedBy`); among those, which
    differ only on givens of one type with one start fact, the least key of
-   the form. Two orderings of givens a symmetry of the form exchanges give
+   the form. They are built directly (`sortedOrderings`): the givens of the
+   least key in each order, followed by each such ordering of the rest, so
+   the cost is the product of the factorials of the sizes of the groups of
+   givens with one type and one start fact, not the factorial of their
+   number. Two orderings of givens a symmetry of the form exchanges give
    the same key, so a symmetric feed has the same identity under every
    assignment its symmetries allow, whichever was picked.
 
 **The identity** is the key written as a JSON array of decimal numbers with no
-spaces, `[1,1,103,...]` (`Feed.text`, `keyText`); its UTF-8 bytes hashed with
-SHA-512; the digest in URL-safe base64 (RFC 4648 §5: `-` and `_` for `+` and
-`/`) without `=` padding. That is `computeFeedHash`'s digest and encoding
-(`urlSafe(computeObjectHash(...))`, jinaga.js `src/specification/feed-cache.ts`)
-applied to the key: the canonical JSON of an array of numbers is the array as
-written. The Lean model has no concrete hash: `lake exe vectors` computes it
+spaces, `[1,1,103,...]` (the serialization: `Feed.text`, `keyText`); its UTF-8
+bytes hashed with SHA-512; the digest in URL-safe base64 (RFC 4648 §5: `-` and
+`_` for `+` and `/`) without `=` padding. In jinaga.js's primitives that is
+`urlSafe(computeStringHash(text))` (`src/util/encoding.ts`, and `urlSafe` of
+`src/specification/feed-cache.ts`). It is **not** `computeObjectHash(key)`:
+jinaga.js's `canonicalize` writes a top-level array as an object,
+`{"0":...,"1":...}`, with its keys sorted as strings. The Lean model has no concrete hash: `lake exe vectors` computes it
 with the reference SHA-512 of `JinagaSpec/Sha512.lean`, and the port with
 Node's. A feed that cannot be put in canonical form
 (`Specification.canonical`), or one of whose givens has no start fact, has no
 identity (`Feed.of`).
 
-**What is proved** (`Proofs/FeedIdentity.lean`): given the canonical key's
-iff (`CanonKeyIff`: two canonical specifications' forms, their givens in two
-orders, have one key exactly when they are one form under the correspondence
-of givens those orders pair; jinaga-spec#114 is to prove it), two canonical
+**What is proved** (`Proofs/FeedIdentity.lean`): given the two halves of the
+canonical key's iff (`CanonKeySound`, `CanonKeyComplete`, `CanonKey.lean`:
+two canonical specifications' forms, their givens in two orders, have one key
+exactly when they are one form under the correspondence of givens those orders
+pair; jinaga-spec#114 is to prove them), two canonical
 feeds have one key exactly when they are one form with the same start facts
 under a correspondence of their givens (`Feed.key_eq_iff`); and the text
 determines the key (`keyText_inj`), so the same holds of the bytes hashed
@@ -121,10 +127,35 @@ def sortedBy {α : Type} (key : α → List Nat) : List α → Bool
   | a :: b :: rest => decide (key a ≤ key b) && sortedBy key (b :: rest)
   | _ => true
 
+theorem minByKey_mem {α : Type} (key : α → List Nat) : ∀ (x : α) (l : List α), minByKey key x l ∈ x :: l
+  | x, [] => .head _
+  | x, y :: ys => by
+    rw [minByKey]
+    rcases List.mem_cons.1 (minByKey_mem key (if key x ≤ key y then x else y) ys) with h | h
+    · rw [h]; split <;> simp
+    · exact .tail _ (.tail _ h)
+
+/-- Leaving out the items of the least key leaves fewer. -/
+theorem length_rest_lt {α : Type} (key : α → List Nat) (x : α) (xs : List α) :
+    ((x :: xs).filter (key · != key (minByKey key x xs))).length < (x :: xs).length :=
+  List.length_filter_lt_length_iff_exists.2 ⟨minByKey key x xs, minByKey_mem key x xs, by simp⟩
+
+/-- The orderings of `l` that list it in the order of `key`, built directly:
+the items of the least key, in each order, followed by each such ordering of
+the rest. -/
+def sortedOrderings {α : Type} [DecidableEq α] (key : α → List Nat) : List α → List (List α)
+  | [] => [[]]
+  | x :: xs =>
+    let k := key (minByKey key x xs)
+    ((orderings ((x :: xs).filter (key · == k))).flatMap fun o =>
+      (sortedOrderings key ((x :: xs).filter (key · != k))).map (o ++ ·))
+termination_by l => l.length
+decreasing_by exact length_rest_lt key x xs
+
 /-- The orderings of the used givens the key is the least over: those that
 list them in the order of their types and start facts. -/
 def Feed.candidates (f : Feed) : List (List (Label × FactRef)) :=
-  (orderings f.used).filter (sortedBy fun e => entryKey (typeAndStart e))
+  sortedOrderings (fun e => entryKey (typeAndStart e)) f.used
 
 /-- The key of the feed with its used givens in the order `o`: their types and
 start facts, then the canonical key of the form inside them. -/
@@ -149,25 +180,6 @@ def Feed.text (f : Feed) : String := keyText f.key
 
 What the key decides. Relations for the proofs (`Feed.key_eq_iff`); nothing
 computes them. -/
-
-/-- `F` and `G` are one form under `γ`, a correspondence of the labels around
-them: some bijection of their nodes, added to `γ`, relates them
-(`Form.equiv`), as `Specification.correspondences` asks of the bijection it
-tries. -/
-def Form.EquivUnder (γ : List (Name × Name)) (F G : Form) : Prop :=
-  ∃ lam : List (Name × Name), (lam.map (·.1)).Perm (F.nodes.map (·.name)) ∧
-    (lam.map (·.2)).Perm (G.nodes.map (·.name)) ∧ fresh lam γ = true ∧ F.equiv (lam ++ γ) G = true
-
-/-- **The canonical key's iff**, which jinaga-spec#114 is to prove of
-`Form.canon`: two canonical specifications, their used givens in the orders
-`o` and `o'`, of the same types place by place, have forms of one canonical
-key exactly when the forms are one under the correspondence that pairs the
-givens place by place. Assumed by `Feed.key_eq_iff`, not stated as an axiom. -/
-def CanonKeyIff : Prop :=
-  ∀ (s t : Specification) (o o' : List Label), s.canonical = true → t.canonical = true →
-    o.Perm s.usedGiven → o'.Perm t.usedGiven → o.map (·.type) = o'.map (·.type) →
-    ((s.form.canon (o.map (·.name))).2 = (t.form.canon (o'.map (·.name))).2 ↔
-      Form.EquivUnder ((o.map (·.name)).zip (o'.map (·.name))) s.form t.form)
 
 /-- `f` and `g` are one form with the same start facts under a correspondence
 of their used givens: orders `p` and `q` of them, of the same types and start

@@ -1067,15 +1067,40 @@ def feedIdentityMutants : List (String × (Feed → List Nat) × Bool) :=
       match byType.find? (formKey f · == least) with
       | some o => f.keyIn o
       | none => [], true),
+    ("the first sorted ordering, not the least", fun f =>
+      match f.candidates with
+      | o :: _ => f.keyIn o
+      | [] => [], true),
     ("the least over every ordering, not only the sorted ones", fun f => leastKey ((orderings f.used).map f.keyIn), false)]
 
-/-- Each pair is one feed exactly when the case says so; the reference SHA-512
-gives the FIPS 180-2 digest of "abc"; each mutant is caught by a named vector,
-or gives every vector's key. -/
-def checkFeedIdentityCases : IO Unit := do
-  unless Sha512.base64 (Sha512.digest "abc".toUTF8) ==
-      "3a81oZNherrMQXNJriBBMRLm+k6JqX6iCp7u5ktV05ohkpkqJ0/BqDa6PCOj/uu9RU1EI2Q86A4qmslPpUyknw==" do
-    throw <| IO.userError "Sha512.digest is not SHA-512"
+/-- The bytes of a hex string. -/
+def hexBytes (s : String) : ByteArray :=
+  let digit (c : Char) : Nat := if c.isDigit then c.toNat - '0'.toNat else c.toLower.toNat - 'a'.toNat + 10
+  let rec go : List Char → List UInt8
+    | a :: b :: rest => (digit a * 16 + digit b).toUInt8 :: go rest
+    | _ => []
+  ⟨(go s.toList).toArray⟩
+
+/-- The reference SHA-512 gives every content-hash vector's hash
+(`vectors/content-hash/`), which Node's crypto and jinaga.js's primitives also
+give. -/
+def checkSha512 (dir : System.FilePath) : IO Unit := do
+  let files ← dir.readDir
+  if files.isEmpty then throw <| IO.userError s!"no content-hash vectors in {dir}"
+  for e in files do
+    let v ← IO.ofExcept (Json.parse (← IO.FS.readFile e.path))
+    let bytes : ByteArray := match v.getObjValAs? Nat "ramp" with
+      | .ok n => ⟨(List.range n).toArray.map (·.toUInt8)⟩
+      | .error _ => hexBytes ((v.getObjValAs? String "bytes").toOption.getD "")
+    unless some (Sha512.base64 (Sha512.digest bytes)) == (v.getObjValAs? String "hash").toOption do
+      throw <| IO.userError s!"Sha512.digest is not SHA-512 on {e.fileName}"
+
+/-- The reference SHA-512 gives every content-hash vector's hash; each case
+with no other feed has no identity; each pair is one feed exactly when the
+case says so; each mutant is caught by a named vector, or gives every
+vector's key. -/
+def checkFeedIdentityCases (root : System.FilePath) : IO Unit := do
+  checkSha512 (root / "content-hash")
   let pairs := feedIdentityCases.filterMap fun c => do
     let (o, st) ← c.other
     pure (c, (← Feed.of c.feed c.start), (← Feed.of o st))
@@ -1130,7 +1155,7 @@ def main (args : List String) : IO Unit := do
     IO.FS.writeFile (normalFormDir / s!"{c.name}.json") ((normalFormVector c).pretty ++ "\n")
   let feedIdentityDir := root / "feed-identity"
   IO.FS.createDirAll feedIdentityDir
-  checkFeedIdentityCases
+  checkFeedIdentityCases root
   for c in feedIdentityCases do
     IO.FS.writeFile (feedIdentityDir / s!"{c.name}.json") ((feedIdentityVector c).pretty ++ "\n")
   let factReadDir := root / "fact-read"

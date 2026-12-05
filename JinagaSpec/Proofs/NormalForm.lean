@@ -293,19 +293,15 @@ mutual
       exact ⟨rfl, rfl⟩
 end
 
-/-- No specification's key is the start of another's. -/
-theorem specKey_prefixFree : PrefixFree specKey := fun s t r r' h => by
+/-- Two specifications with one key are one. -/
+theorem specKey_inj {s t : Specification} (h : specKey s = specKey t) : s = t := by
   obtain ⟨g, ms, p⟩ := s
   obtain ⟨g', ms', p'⟩ := t
   simp only [specKey, List.append_assoc] at h
   obtain ⟨rfl, h1⟩ := listKey_prefixFree labelKey_prefixFree _ _ _ _ h
   obtain ⟨rfl, h2⟩ := matchesKey_prefixFree _ _ _ _ h1
-  obtain ⟨rfl, rfl⟩ := projectionKey_prefixFree _ _ _ _ h2
-  exact ⟨rfl, rfl⟩
-
-/-- Two specifications with one key are one. -/
-theorem specKey_inj {s t : Specification} (h : specKey s = specKey t) : s = t :=
-  (specKey_prefixFree s t [] [] (by simpa using h)).1
+  obtain ⟨rfl, -⟩ := projectionKey_prefixFree _ _ [] [] (by simpa using h2)
+  rfl
 
 /-! ## Labels under renaming and reordering -/
 

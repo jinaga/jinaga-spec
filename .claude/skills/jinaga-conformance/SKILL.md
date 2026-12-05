@@ -44,7 +44,9 @@ npx tsx $P feedhash ../../vectors/feed-identity     # jinaga.js computeFeedHash 
 The `feedhash` check runs jinaga.js's `computeFeedHash`
 (`src/specification/feed-cache.ts`) on each feed identity vector's feed and
 start, prints the hashes, and reports each pair whose hashes are equal where
-the spec gives two identities, or differ where it gives one.
+the spec gives two identities, or differ where it gives one. It also checks
+each vector's identity against jinaga.js's primitives,
+`urlSafe(computeStringHash(serialization))`, and reports any that differ.
 
 The `read` check replays a fact read vector's saves into a jinaga.js
 `MemoryStore`, decides each read with `DistributionEngine.canDistributeToAll`

@@ -105,6 +105,7 @@ import JinagaSpec.Proofs.Writings
 import JinagaSpec.Proofs.PolicyCheck
 import JinagaSpec.Proofs.StoreOrder
 import JinagaSpec.NormalFormCases
+import JinagaSpec.CanonKey
 import JinagaSpec.FeedIdentity
 import JinagaSpec.Proofs.FeedIdentity
 import JinagaSpec.FeedIdentityCases

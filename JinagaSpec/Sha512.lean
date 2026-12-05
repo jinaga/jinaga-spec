@@ -4,8 +4,9 @@
 The hash of a feed's identity (`FeedIdentity.lean`) and of content
 (`vectors/content-hash/`) is SHA-512 (FIPS 180-4), which the model leaves
 abstract: no theorem reads a digest. `lake exe vectors` computes the feed
-identities it writes with this reference, and checks it first against the
-content-hash vectors, which Node's crypto and jinaga.js's primitives also pass.
+identities it writes with this reference, and checks it first against every
+content-hash vector (`checkSha512`, `Vectors.lean`), which Node's crypto and
+jinaga.js's primitives also pass.
 Nothing in the specification depends on it.
 -/
 namespace JinagaSpec.Sha512

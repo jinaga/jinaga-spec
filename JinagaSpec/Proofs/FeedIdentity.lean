@@ -7,14 +7,14 @@ import JinagaSpec.Proofs.NormalForm
 
 `Feed.key_eq_iff`: two canonical feeds have one key exactly when they are one
 form with the same start facts under a correspondence of their givens
-(`Feed.Corresponds`), given the canonical key's iff (`CanonKeyIff`). Its
-parts:
+(`Feed.Corresponds`), given the two halves of the canonical key's iff
+(`CanonKeySound`, `CanonKeyComplete`, `CanonKey.lean`). Its parts:
 
 * **One key, one correspondence.** The key is the key of some ordering
   (`leastKey_mem`), and the key is prefix free (`entryKey_prefixFree`), so two
   equal keys give the same types and start facts in the two orderings and one
-  canonical key of the forms inside them, which `CanonKeyIff` turns into one
-  form under the orderings' pairing.
+  canonical key of the forms inside them, which `CanonKeySound` turns into one
+  form under the orderings' pairing (`Form.equivUnder_of_alignedEquiv`).
 * **One correspondence, one key.** Pair the givens as the correspondence does
   (`Z`). Every ordering of either feed's givens comes from a reordering of
   the pairs (`exists_perm_map`), whose other halves order the other feed's
@@ -22,7 +22,8 @@ parts:
   forms are one under the reordered pairing as under the first, since a
   correspondence is read as a set (`Form.equivUnder_congr`). So the two
   feeds' keys of corresponding orderings agree (`Feed.keyIn_transport`), and
-  so do the least of them (`leastKey_congr`).
+  so do the least of them (`leastKey_congr`). This half needs only
+  `CanonKeyComplete`.
 -/
 namespace JinagaSpec
 
@@ -60,12 +61,64 @@ theorem sortedBy_map {α β : Type} (key : β → List Nat) (φ : α → β) :
   | [] | [_] => rfl
   | _ :: b :: r => by simp only [List.map_cons, sortedBy, ← sortedBy_map key φ (b :: r)]
 
-theorem sortedBy_of_pairwise {α : Type} {key : α → List Nat} :
-    ∀ {l : List α}, l.Pairwise (fun a b => decide (key a ≤ key b) = true) → sortedBy key l = true
-  | [], _ | [_], _ => rfl
-  | _ :: b :: r, h => by
-    simp only [sortedBy, Bool.and_eq_true]
-    exact ⟨List.rel_of_pairwise_cons h (.head _), sortedBy_of_pairwise h.of_cons⟩
+theorem sortedBy_iff_pairwise {α : Type} {key : α → List Nat} :
+    ∀ {l : List α}, sortedBy key l = true ↔ l.Pairwise (fun a b => key a ≤ key b)
+  | [] | [_] => by simp [sortedBy]
+  | a :: b :: r => by
+    simp only [sortedBy, Bool.and_eq_true, decide_eq_true_eq, sortedBy_iff_pairwise (l := b :: r)]
+    refine ⟨fun ⟨hab, h⟩ => List.Pairwise.cons (fun c hc => ?_) h,
+      fun h => ⟨List.rel_of_pairwise_cons h (.head _), h.of_cons⟩⟩
+    rcases List.mem_cons.1 hc with rfl | hc
+    · exact hab
+    · exact List.le_trans hab (List.rel_of_pairwise_cons h hc)
+
+/-- A list in which no item without `P` comes before one with it is its items
+with `P` followed by the rest. -/
+theorem eq_filter_append {α : Type} (P : α → Bool) :
+    ∀ {p : List α}, p.Pairwise (fun a b => P b = true → P a = true) → p = p.filter P ++ p.filter (!P ·)
+  | [], _ => rfl
+  | x :: xs, h => by
+    rw [List.pairwise_cons] at h
+    by_cases hx : P x = true
+    · simp only [List.filter_cons, hx, ite_true, Bool.not_true, Bool.false_eq_true, ite_false, List.cons_append]
+      exact congrArg (x :: ·) (eq_filter_append P h.2)
+    · have h1 : xs.filter P = [] := List.filter_eq_nil_iff.2 fun b hb hPb => hx (h.1 b hb hPb)
+      have h2 : xs.filter (!P ·) = xs := List.filter_eq_self.2 fun b hb => by
+        simpa using fun hPb => hx (h.1 b hb hPb)
+      simp [hx, h1, h2]
+
+/-- **The orderings built directly are the sorted ones.** -/
+theorem mem_sortedOrderings {α : Type} [DecidableEq α] (key : α → List Nat) :
+    ∀ {l p : List α}, p ∈ sortedOrderings key l ↔ p.Perm l ∧ sortedBy key p = true
+  | [], p => by
+    simp only [sortedOrderings, List.mem_singleton, List.perm_nil]
+    exact ⟨fun h => ⟨h, h ▸ rfl⟩, (·.1)⟩
+  | x :: xs, p => by
+    have hmin := (minByKey_spec key x xs).2
+    rw [sortedOrderings]
+    simp only [List.mem_flatMap, List.mem_map, mem_orderings, sortedBy_iff_pairwise]
+    constructor
+    · rintro ⟨o, ho, q, hq, rfl⟩
+      obtain ⟨hq, hs⟩ := (mem_sortedOrderings key).1 hq
+      have hk : ∀ a ∈ o, key a = key (minByKey key x xs) := fun a ha => by
+        simpa using (List.mem_filter.1 (ho.subset ha)).2
+      refine ⟨(ho.append hq).trans (List.filter_append_perm _ _), List.pairwise_append.2
+        ⟨List.pairwise_of_forall_mem_list fun a ha b hb => by rw [hk a ha, hk b hb]; exact List.le_refl _,
+          sortedBy_iff_pairwise.1 hs, fun a ha b hb => ?_⟩⟩
+      rw [hk a ha]
+      exact hmin b (List.mem_filter.1 (hq.subset hb)).1
+    · rintro ⟨hp, hs⟩
+      have hsplit := eq_filter_append (key · == key (minByKey key x xs)) (hs.imp_of_mem fun {a _} ha _ hab hb => by
+        simp only [beq_iff_eq] at hb ⊢
+        exact List.le_antisymm (hb ▸ hab) (hmin a (hp.subset ha)))
+      exact ⟨_, hp.filter _, _, (mem_sortedOrderings key).2 ⟨hp.filter _,
+        sortedBy_iff_pairwise.2 (hs.sublist List.filter_sublist)⟩, hsplit.symm⟩
+termination_by l => l.length
+decreasing_by all_goals (simp_wf; exact length_rest_lt key x xs)
+
+theorem Feed.mem_candidates {f : Feed} {p : List (Label × FactRef)} :
+    p ∈ f.candidates ↔ p.Perm f.used ∧ sortedBy (fun e => entryKey (typeAndStart e)) p = true :=
+  mem_sortedOrderings _
 
 /-- Some ordering lists the givens by type and start fact: sorting them so. -/
 theorem Feed.candidates_ne_nil (f : Feed) : f.candidates ≠ [] := by
@@ -74,7 +127,8 @@ theorem Feed.candidates_ne_nil (f : Feed) : f.candidates ≠ [] := by
   have hs := List.pairwise_mergeSort (le := le)
     (fun _ _ _ h1 h2 => decide_eq_true (List.le_trans (of_decide_eq_true h1) (of_decide_eq_true h2)))
     (fun a b => by rcases List.le_total (k a) (k b) with h | h <;> simp [le, h]) f.used
-  exact List.ne_nil_of_mem (List.mem_filter.2 ⟨mem_orderings.2 (List.mergeSort_perm _ _), sortedBy_of_pairwise hs⟩)
+  exact List.ne_nil_of_mem (Feed.mem_candidates.2 ⟨List.mergeSort_perm _ _,
+    sortedBy_iff_pairwise.2 (hs.imp fun h => of_decide_eq_true h)⟩)
 
 theorem leastKey_mem : ∀ {L : List (List Nat)}, L ≠ [] → leastKey L ∈ L
   | k :: ks, _ => (minByKey_spec id k ks).1
@@ -159,9 +213,16 @@ theorem types_of_typeAndStart {p q : List (Label × FactRef)} (h : p.map typeAnd
     (p.map (·.1)).map (·.type) = (q.map (·.1)).map (·.type) := by
   simpa [typeAndStart, List.map_map, Function.comp_def] using congrArg (List.map Prod.fst) h
 
+/-- The pairing `Specification.correspondences` tries, when it passes, is a
+correspondence. -/
+theorem Form.equivUnder_of_alignedEquiv {F G : Form} {o o' : List Name} (h : alignedEquiv F G o o' = true) :
+    Form.EquivUnder (o.zip o') F G := by
+  simp only [alignedEquiv, Bool.and_eq_true] at h
+  exact ⟨_, by simp [List.map_map, Function.comp_def], List.isPerm_iff.1 h.1.1, h.1.2, h.2⟩
+
 /-- Two orderings that pair the givens as a correspondence `Z` of the two
 feeds does, reordered, give the two feeds one key. -/
-theorem Feed.keyIn_transport (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonical = true)
+theorem Feed.keyIn_transport (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.canonical = true)
     (hg : g.spec.canonical = true) {Z Z' : List ((Label × FactRef) × (Label × FactRef))}
     (h1 : (Z.map Prod.fst).Perm f.used) (h2 : (Z.map Prod.snd).Perm g.used)
     (hZ : ∀ z ∈ Z, typeAndStart z.1 = typeAndStart z.2)
@@ -172,7 +233,7 @@ theorem Feed.keyIn_transport (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonic
     exact List.map_congr_left fun z hz => hZ z (hZ'.subset hz)
   have hp : ((Z'.map Prod.fst).map (·.1)).Perm f.spec.usedGiven := f.used_map ▸ ((hZ'.map _).trans h1).map _
   have hq : ((Z'.map Prod.snd).map (·.1)).Perm g.spec.usedGiven := g.used_map ▸ ((hZ'.map _).trans h2).map _
-  have hc := (H _ _ _ _ hf hg hp hq (types_of_typeAndStart ht)).2 (Form.equivUnder_congr (zip_pairNames Z' ▸ (hZ'.map pairNames).symm) hE)
+  have hc := hC _ _ _ _ hf hg hp hq (types_of_typeAndStart ht) (Form.equivUnder_congr (zip_pairNames Z' ▸ (hZ'.map pairNames).symm) hE)
   simp only [Feed.keyIn, ht, List.map_map, Function.comp_def] at hc ⊢
   rw [hc]
 
@@ -181,18 +242,19 @@ theorem Feed.keyIn_transport (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonic
 /-- **One key, one feed**: two canonical feeds have one key exactly when they
 are one form with the same start facts under a correspondence of their
 givens, given the canonical key's iff. -/
-theorem Feed.key_eq_iff (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonical = true)
+theorem Feed.key_eq_iff (hS : CanonKeySound) (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.canonical = true)
     (hg : g.spec.canonical = true) : f.key = g.key ↔ f.Corresponds g := by
   constructor
   · intro h
     obtain ⟨p, hp, hpk⟩ := List.mem_map.1 (leastKey_mem fun h => f.candidates_ne_nil (List.map_eq_nil_iff.1 h))
     obtain ⟨q, hq, hqk⟩ := List.mem_map.1 (leastKey_mem fun h => g.candidates_ne_nil (List.map_eq_nil_iff.1 h))
-    have hp := mem_orderings.1 (List.mem_filter.1 hp).1
-    have hq := mem_orderings.1 (List.mem_filter.1 hq).1
+    have hp := (Feed.mem_candidates.1 hp).1
+    have hq := (Feed.mem_candidates.1 hq).1
     obtain ⟨ht, hc⟩ := listKey_prefixFree entryKey_prefixFree _ _ _ _ (hpk.trans (h.trans hqk.symm))
     refine ⟨p, q, hp, hq, ht, ?_⟩
-    have := (H _ _ _ _ hf hg (f.used_map ▸ hp.map _) (g.used_map ▸ hq.map _) (types_of_typeAndStart ht)).1 (by simpa [List.map_map, Function.comp_def] using hc)
-    simpa [List.map_map, Function.comp_def] using this
+    have := hS _ _ _ _ hf hg (f.used_map ▸ hp.map _) (g.used_map ▸ hq.map _) (types_of_typeAndStart ht)
+      (by simpa [List.map_map, Function.comp_def] using hc)
+    simpa [List.map_map, Function.comp_def] using Form.equivUnder_of_alignedEquiv this
   · rintro ⟨p, q, hp, hq, ht, hE⟩
     have hlen : p.length = q.length := by simpa using congrArg List.length ht
     let Z := p.zip q
@@ -200,7 +262,7 @@ theorem Feed.key_eq_iff (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonical = 
     have h2 : Z.map Prod.snd = q := List.map_snd_zip (Nat.le_of_eq hlen.symm)
     have hZE : Form.EquivUnder (Z.map pairNames) f.spec.form g.spec.form := by
       rw [← zip_pairNames, h1, h2]; simpa [List.map_map, Function.comp_def] using hE
-    have T := fun {Z'} => Feed.keyIn_transport H hf hg (by rw [h1]; exact hp) (by rw [h2]; exact hq) (typeAndStart_halves ht) hZE (Z' := Z')
+    have T := fun {Z'} => Feed.keyIn_transport hC hf hg (by rw [h1]; exact hp) (by rw [h2]; exact hq) (typeAndStart_halves ht) hZE (Z' := Z')
     have hs : ∀ Z' : List ((Label × FactRef) × (Label × FactRef)), Z'.Perm Z →
         (sortedBy (fun e => entryKey (typeAndStart e)) (Z'.map Prod.fst) =
           sortedBy (fun e => entryKey (typeAndStart e)) (Z'.map Prod.snd)) := fun Z' hZ' => by
@@ -209,7 +271,7 @@ theorem Feed.key_eq_iff (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonical = 
       simp only [List.map_map]
       exact List.map_congr_left fun z hz => typeAndStart_halves ht z (hZ'.subset hz)
     refine leastKey_congr fun k => ?_
-    simp only [List.mem_map, Feed.candidates, List.mem_filter, mem_orderings]
+    simp only [List.mem_map, Feed.mem_candidates]
     constructor
     · rintro ⟨p', ⟨hp', hs'⟩, rfl⟩
       obtain ⟨Z', hZ', rfl⟩ := exists_perm_map (φ := Prod.fst) (h1 ▸ hp'.trans hp.symm)
@@ -220,55 +282,22 @@ theorem Feed.key_eq_iff (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonical = 
 
 /-! ## The text -/
 
-theorem comma_not_mem_toDigits (n : Nat) : ',' ∉ Nat.toDigits 10 n := fun h => by
-  simpa using Nat.isDigit_of_mem_toDigits (by decide) (by decide) h
+theorem toDigits_inj {x y : Nat} (h : Nat.toDigits 10 x = Nat.toDigits 10 y) : x = y :=
+  Nat.repr_injective (String.ext (by simpa [Nat.toList_repr] using h))
 
-/-- Two lists with no comma, each followed by nothing or by a comma and more,
-agree only if both parts do. -/
-theorem append_comma : ∀ {a b r r' : List Char}, ',' ∉ a → ',' ∉ b →
-    (∀ c ∈ r.head?, c = ',') → (∀ c ∈ r'.head?, c = ',') → a ++ r = b ++ r' → a = b ∧ r = r'
-  | [], [], _, _, _, _, _, _, h => ⟨rfl, h⟩
-  | [], c :: _, _, _, _, hb, hr, _, h => by
-    simp only [List.nil_append, List.cons_append] at h
-    subst h
-    obtain rfl := hr c rfl
-    exact absurd List.mem_cons_self hb
-  | c :: _, [], _, _, ha, _, _, hr', h => by
-    simp only [List.nil_append, List.cons_append] at h
-    subst h
-    obtain rfl := hr' c rfl
-    exact absurd List.mem_cons_self ha
-  | c :: a, c' :: b, _, _, ha, hb, hr, hr', h => by
-    simp only [List.cons_append, List.cons.injEq] at h
-    obtain ⟨rfl, h⟩ := h
-    obtain ⟨rfl, rfl⟩ := append_comma (fun h => ha (.tail _ h)) (fun h => hb (.tail _ h)) hr hr' h
-    exact ⟨rfl, rfl⟩
-
-theorem intercalate_digits_inj : ∀ {a b : List Nat},
-    [','].intercalate (a.map (Nat.toDigits 10)) = [','].intercalate (b.map (Nat.toDigits 10)) → a = b
-  | [], [], _ => rfl
-  | [], _ :: _, h | _ :: _, [], h => by
-    cases ‹List Nat› <;> simp [List.intercalate_cons_of_ne_nil, Nat.toDigits_ne_nil] at h
-  | x :: xs, y :: ys, h => by
-    -- The digits of the first number, then nothing or a comma and the rest.
-    have split : ∀ (z : Nat) (zs : List Nat), [','].intercalate ((z :: zs).map (Nat.toDigits 10)) =
-        Nat.toDigits 10 z ++ (if zs = [] then [] else ',' :: [','].intercalate (zs.map (Nat.toDigits 10))) := by
-      intro z zs; cases zs <;> simp
-    have hhead : ∀ zs : List Nat,
-        ∀ c ∈ (if zs = [] then [] else ',' :: [','].intercalate (zs.map (Nat.toDigits 10))).head?, c = ',' := by
-      intro zs c hc
-      split at hc <;> simp at hc
-      exact hc.symm
-    rw [split, split] at h
-    obtain ⟨hd, ht⟩ := append_comma (comma_not_mem_toDigits _) (comma_not_mem_toDigits _) (hhead _) (hhead _) h
-    have hxy : x = y := Nat.repr_injective (String.ext (by simpa [Nat.toList_repr] using hd))
-    subst hxy
-    have : xs = ys :=
-      match xs, ys, ht with
-      | [], [], _ => rfl
-      | [], _ :: _, ht | _ :: _, [], ht => by simp at ht
-      | _ :: _, _ :: _, ht => intercalate_digits_inj (by simpa using ht)
-    rw [this]
+/-- Numbers written in decimal and joined by commas can be read back. -/
+theorem intercalate_digits_inj {a b : List Nat}
+    (h : [','].intercalate (a.map (Nat.toDigits 10)) = [','].intercalate (b.map (Nat.toDigits 10))) : a = b := by
+  have hc : ∀ l : List Nat, ∀ d ∈ l.map (Nat.toDigits 10), ',' ∉ d := fun l d hd => by
+    obtain ⟨n, -, rfl⟩ := List.mem_map.1 hd
+    exact fun h => by simpa using Nat.isDigit_of_mem_toDigits (by decide) (by decide) h
+  match a, b with
+  | [], [] => rfl
+  | [], _ :: _ | _ :: _, [] => cases ‹List Nat› <;> simp [List.intercalate_cons_of_ne_nil, Nat.toDigits_ne_nil] at h
+  | x :: xs, y :: ys =>
+    have := congrArg (List.splitOn ',') h
+    rw [List.splitOn_intercalate _ (hc _) (by simp), List.splitOn_intercalate _ (hc _) (by simp)] at this
+    exact List.map_inj_right (fun _ _ => toDigits_inj) |>.1 this
 
 /-- **The text determines the key.** -/
 theorem keyText_inj {a b : List Nat} (h : keyText a = keyText b) : a = b := by
@@ -280,8 +309,8 @@ theorem keyText_inj {a b : List Nat} (h : keyText a = keyText b) : a = b := by
 /-- **One text, one feed**: the bytes the identity hashes are the same for two
 canonical feeds exactly when they are one form with the same start facts
 under a correspondence of their givens, given the canonical key's iff. -/
-theorem Feed.text_eq_iff (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonical = true)
+theorem Feed.text_eq_iff (hS : CanonKeySound) (hC : CanonKeyComplete) {f g : Feed} (hf : f.spec.canonical = true)
     (hg : g.spec.canonical = true) : f.text = g.text ↔ f.Corresponds g :=
-  ⟨fun h => (Feed.key_eq_iff H hf hg).1 (keyText_inj h), fun h => congrArg keyText ((Feed.key_eq_iff H hf hg).2 h)⟩
+  ⟨fun h => (Feed.key_eq_iff hS hC hf hg).1 (keyText_inj h), fun h => congrArg keyText ((Feed.key_eq_iff hS hC hf hg).2 h)⟩
 
 end JinagaSpec
