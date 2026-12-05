@@ -4,8 +4,7 @@
 //   npm run --silent normal-form
 //
 // Each vector is a share specification. The port's normal form (`normalize`)
-// must equal `normalForm` byte for byte, and its key (`specKey`) `key`; the
-// search leaves the fuel as it is (`normalizeWithin`). A pair carries a second
+// must equal `normalForm` byte for byte, and its key (`specKey`) `key`. A pair carries a second
 // specification, `other`, with its normal form and key, and `same`: whether
 // the two are one writing, so have one normal form; where the other is the
 // specification renamed, `renaming` and whether it is legal
@@ -34,8 +33,7 @@ import type { Specification } from "./well-formed.ts";
 import { canonicalLeaf, colours, compareKeys, firstLeaf, fullKey, invariant, lookup, minByKey, targetCell } from "./label.ts";
 import type { Cell, Key, Table } from "./label.ts";
 import type { LEdge } from "./writings.ts";
-import { eraseProjection, isLegalRenaming, leafKey, named, relabel, renamingOf, normalize, normalizeWithin, specCell, specEdges, specGraph, specInv, specKey, unknowns } from "./writings.ts";
-import { fuelLeft, normalizeFuel } from "./content-store.ts";
+import { eraseProjection, isLegalRenaming, leafKey, named, relabel, renamingOf, normalize, specCell, specEdges, specGraph, specInv, specKey, unknowns } from "./writings.ts";
 
 /** The value as JSON would carry it. */
 const asJson = (value: unknown) => JSON.parse(JSON.stringify(value));
@@ -50,13 +48,9 @@ const check = (name: string, s: Specification, normalForm: unknown, key: Key) =>
     const n = normalize(s);
     if (!isDeepStrictEqual(asJson(n), normalForm)) problems.push(`${name}: another normal form`);
     if (!isDeepStrictEqual(specKey(n), key)) problems.push(`${name}: another key`);
-    const found = normalizeWithin(normalizeFuel, s);
-    if (!found || !isDeepStrictEqual(asJson(found[0]), normalForm) || found[1] !== normalizeFuel)
-        problems.push(`${name}: normalizeWithin gives another normal form, or takes fuel`);
 };
 for (const v of vectors) {
     check(v.name, v.share, v.normalForm, v.key);
-    if (fuelLeft(normalizeFuel, { share: v.share } as any) !== normalizeFuel) problems.push(`${v.name}: the rule takes fuel`);
     if (v.other === undefined) continue;
     check(`${v.name} (other)`, v.other, v.otherNormalForm, v.otherKey);
     if (isDeepStrictEqual(v.key, v.otherKey) !== v.same) problems.push(`${v.name}: same is ${v.same}, the keys say otherwise`);

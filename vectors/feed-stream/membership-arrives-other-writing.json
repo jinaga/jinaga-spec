@@ -160,7 +160,6 @@
             "labelRight": "u2"}]}],
         "exists": false}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "fuelLeft": 10000,
    "connectable": true}],
  "name": "membership-arrives-other-writing",
  "feed":

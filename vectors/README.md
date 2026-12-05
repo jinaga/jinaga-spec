@@ -452,11 +452,7 @@ hash function:
   match at any depth with no path condition), `userNotBound` (a user query
   that `bound` would refuse with the share specification's givens: it would
   name nobody), `tooManyWritings` (the share
-  specification's `writingBound` over 1000, jinaga-spec#104's limit),
-  `normalizationTooCostly` (normalizing it and its feeds takes more than
-  `normalizeFuel` steps: `fuelLeft` null, jinaga-spec#104's cost check;
-  since canonical labelling, jinaga-spec#114, it never does, and
-  `fuelLeft` is always `normalizeFuel`) and
+  specification's `writingBound` over 1000, jinaga-spec#104's limit) and
   `notConnectable` (not
   `connectable`), or null if it accepts it. A port's loader must compute the
   same and refuse a policy with any rule it refuses, naming the first; T6 on
@@ -464,18 +460,16 @@ hash function:
   connectable, as a policy it accepts is. The
   negative vectors are `rule-declares-reserved-label`,
   `rule-match-without-a-path`, `rule-user-query-without-a-path`,
-  `user-query-not-bound`, `rule-with-too-many-writings`,
-  `rule-normalization-too-costly` and `rule-without-connected-order`; the
+  `user-query-not-bound`, `rule-with-too-many-writings` and
+  `rule-without-connected-order`; the
   handlers answer under their rules all the same. Each rule also carries `normalForm`, the normal form of its share specification
   (`Specification.normalize`, `NormalForm.lean`: unknowns named `u0`, `u1`,
   ... canonically, matches and conditions sorted, projections dropped), which
   a port's normal form must equal: it is what makes the rule's feeds the
-  same for every legal renaming and reordering of it; and `fuelLeft`, what
-  the searches for the normal forms of the rule and its writing feeds leave
-  of `normalizeFuel` steps (`Rule.fuelLeft`), or null if they need more, in
-  which case a policy refuses the rule at load (`normalizationTooCostly`),
-  and its `normalForm` and `connectable` are null: a loader never computes
-  them. `rule-reuses-a-label` has a
+  same for every legal renaming and reordering of it. `rule-lopsided-tree`
+  is a rule whose unknowns tie with no symmetry to resolve them, which
+  jinaga-spec#104's fuelled search refused and canonical labelling loads.
+  `rule-reuses-a-label` has a
   rule whose two negative conditions declare one label, written again with
   them apart: a renaming that is no function of names, so the normal forms
   differ, while the fact read and Relevant(u, G) are the same.

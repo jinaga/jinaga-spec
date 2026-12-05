@@ -85,7 +85,6 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "u0"}]}],
     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
-   "fuelLeft": 10000,
    "connectable": true}],
  "name": "anonymous-projects-a-given",
  "description":

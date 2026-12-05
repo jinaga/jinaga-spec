@@ -13,7 +13,6 @@ must meet for the theorems to cover them:
 | each descendant `RootedMatches` | `isRootedDeep` | `isRootedDeep_iff` |
 | the user query bound (`Rule.UserBound`) | `Rule.userBound` | `Rule.userBound_iff` |
 | `writingBound ≤ writingLimit` | the same comparison | (a `Nat` comparison) |
-| `normalizesWithin normalizeFuel` | the same test | (a `Bool`, kept as one) |
 | `Rule.Connectable` | `Rule.isConnectable` | `Rule.isConnectable_iff` |
 
 `Rule.check_eq_none` assembles them; `Policy.isValid_iff` asks it of every
@@ -33,12 +32,8 @@ are stricter than `isRootedDeep`: they ask that a match's first condition be
 a path condition, so the spec accepts every rule jinaga.js accepts here, not
 the converse. The bound keeps the enumeration of writings that
 `Rule.isConnectable` and the rule's feeds run within reach (jinaga-spec#104's
-limit), and comes before it. The cost check (`Rule.normalizesWithin`) comes
-after the bound, because `Rule.fuelLeft` counts the writing feeds' searches,
-and before `Rule.isConnectable`: a loader must run it before anything that
-enumerates writings or normalizes them, since a rule it refuses (a
-`lopsided` tree, `ContentCases.lean`) can have a single writing and still
-take longer to normalize than a loader can wait.
+limit), and comes before it. Normalizing needs no check of its own:
+canonical labelling (jinaga-spec#114) takes no fuel.
 -/
 namespace JinagaSpec
 
@@ -64,7 +59,7 @@ theorem Rule.userProof_bound {R : Rule} (h : R.userBound = true) {a : Env} {p : 
 /-- What the loader asks of a rule (`Rule.check`). -/
 def Rule.Valid (R : Rule) : Prop :=
   (∀ d ∈ R.share.descendants, WellFormed d) ∧ (∀ d ∈ R.share.descendants, RootedMatches d.matchList) ∧
-    R.UserBound ∧ R.share.writingBound ≤ writingLimit ∧ R.normalizesWithin normalizeFuel = true ∧ R.Connectable
+    R.UserBound ∧ R.share.writingBound ≤ writingLimit ∧ R.Connectable
 
 /-- What the loader asks of a policy: every rule valid. -/
 def Policy.Valid (P : Policy) : Prop := ∀ R ∈ P.rules, R.Valid
@@ -98,6 +93,6 @@ theorem Policy.check_some {P : Policy} {i : Nat} {e : RuleRefusal} (h : P.check 
 /-- A rule of a valid policy is connectable: what T6 on the content read asks. -/
 theorem Policy.connectable_of_isValid {P : Policy} (h : P.isValid = true) {R : Rule} (hR : R ∈ P.rules) :
     R.Connectable :=
-  (Policy.isValid_iff.1 h R hR).2.2.2.2.2
+  (Policy.isValid_iff.1 h R hR).2.2.2.2
 
 end JinagaSpec

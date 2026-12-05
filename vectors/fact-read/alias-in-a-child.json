@@ -137,7 +137,6 @@
         "rolesLeft": [],
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
-   "fuelLeft": 10000,
    "connectable": true}],
  "name": "alias-in-a-child",
  "description":

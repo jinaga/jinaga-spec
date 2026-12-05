@@ -36,7 +36,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Fact, FactId, Policy, Proof } from "./content-store.ts";
-import { checkPolicy, checkRule, fuelLeft, isClosed, isConnectable, isFresh, isIdsUnique, normalizeFuel } from "./content-store.ts";
+import { checkPolicy, checkRule, isClosed, isConnectable, isFresh, isIdsUnique } from "./content-store.ts";
 import { FactReader } from "./fact-read.ts";
 import { normalize } from "./writings.ts";
 
@@ -74,12 +74,9 @@ function run(Store: any, label: string): number {
         if (holds(v) && typeof store.hold !== "function") { skipped++; continue; }
         const problems: string[] = [];
         v.policy.rules.forEach((r: any, i: number) => {
-            // A rule the cost check refuses is never normalized: null `connectable` and `normalForm`.
-            if (r.normalForm !== null && isConnectable(r) !== r.connectable) problems.push(`rule ${i}: isConnectable is ${!r.connectable}`);
+            if (isConnectable(r) !== r.connectable) problems.push(`rule ${i}: isConnectable is ${!r.connectable}`);
             if (checkRule(r) !== r.refusal) problems.push(`rule ${i}: checkRule is ${checkRule(r)}, expected ${r.refusal}`);
-            if (r.normalForm !== null)
-                try { deepStrictEqual(asJson(normalize(r.share)), r.normalForm); } catch { problems.push(`rule ${i}: another normal form`); }
-            if ((fuelLeft(normalizeFuel, r) ?? null) !== r.fuelLeft) problems.push(`rule ${i}: fuel left ${fuelLeft(normalizeFuel, r)}, expected ${r.fuelLeft}`);
+            try { deepStrictEqual(asJson(normalize(r.share)), r.normalForm); } catch { problems.push(`rule ${i}: another normal form`); }
         });
         const first = v.policy.rules.findIndex((r: any) => r.refusal !== null);
         if ((checkPolicy(v.policy.rules)?.rule ?? -1) !== first)

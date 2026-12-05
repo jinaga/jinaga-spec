@@ -108,7 +108,6 @@
      "given":
      [{"label": {"type": "Group", "name": "g"}, "conditions": []},
       {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
-    "fuelLeft": 10000,
     "connectable": false}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
