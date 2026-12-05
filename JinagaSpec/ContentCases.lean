@@ -417,6 +417,17 @@ def commentsByAuthor (authorFirst : Bool) : Specification :=
     ((if authorFirst then [author, document] else [document, author]) ++
       [unknown "c" "Comment" [path [role "doc" "Document"] "d", path [role "author" "Author"] "a"]]) (fact "c")
 
+/-- `(g: Group) { d: Document [ d->group: Group = g, !E { x: Deleted [
+x->document: Document = d ] }, !E { y: Hidden [ y->document: Document = d ] } ] } => d`,
+`y` named `second`: a group's documents neither deleted nor hidden. Named
+`x`, the two sibling conditions declare one label, which `isWellFormed`
+allows; renaming one of them apart is no function of names, so the two
+writings may have different normal forms (jinaga-spec#104). -/
+def undeletedUnhidden (second : Name) : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
+    notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"]],
+    notExists [unknown second "Hidden" [path [role "document" "Document"] "d"]]]] (fact "d")
+
 /-- `(g: Group) { d: Document [ d->group: Group = g ]
 c: Comment [ c->doc: Document = d, !E { h: Hidden [ h->comment: Comment = c ] } ]
 t: Tag [ t->doc: Document = d, !E { x: Removed [ x->tag: Tag = t ] } ] } => { comment = c tag = t }`:
@@ -465,6 +476,20 @@ is not bound (`Rule.userBound`), and would name nobody. -/
 def membersWithoutAPath : Specification :=
   spec [("g", "Group")] [unknown "u" "Jinaga.User" [exists' [unknown "m" "Member"
     [path [role "group" "Group"] "g", path [role "user" "Jinaga.User"] "u"]]]] (fact "u")
+
+/-- `lopsided m`: under a given folder `g`, `m` subfolders, the `i`th with
+`i` subfolders of its own, all of one type, each match joined to its parent
+by a path condition: `(g: Folder) { c1: Folder [c1->parent: Folder = g]
+c1_1: Folder [c1_1->parent: Folder = c1] c2: Folder [c2->parent: Folder = g]
+c2_1: … } => c1`. No match has a negative condition, so the rule has one
+writing (bound 1), but its leaves tie with no symmetry across their parents,
+so naming the unknowns canonically branches on every tie
+(jinaga-spec#104's cost table). -/
+def lopsided (m : Nat) : Specification :=
+  spec [("g", "Folder")] ((List.range m).flatMap fun i =>
+    unknown s!"c{i + 1}" "Folder" [path [role "parent" "Folder"] "g"] ::
+      (List.range (i + 1)).map fun j => unknown s!"c{i + 1}_{j + 1}" "Folder" [path [role "parent" "Folder"] s!"c{i + 1}"])
+    (fact "c1")
 
 /-- The kinds of mark that take a document out of `unmarkedDocuments`. -/
 def markTypes : List String :=
@@ -778,6 +803,11 @@ def contentCases : List ContentCase := [
     "jinaga-spec#101"
     (planStored ++ [.read alice 10 [1]])
     [] documentsInGroup [{ share := documentsInGroup, user := some membersWithoutAPath }],
+  make "rule-normalization-too-costly"
+    "The rule shares, with everyone, a lopsided tree of folders under a given folder: four subfolders, the first with one subfolder of its own, the second with two, the third with three and the fourth with four, all of one type (`lopsided 4`). It is well formed and rooted, has no user query, and has one writing (bound 1), but its unknowns tie in ways no symmetry resolves, so naming them canonically takes more than 10,000 steps (`fuelLeft` null): a loader refuses the policy, naming the rule (`refusal` `normalizationTooCostly`, `Rule.normalizesWithin normalizeFuel`, jinaga-spec#101 with jinaga-spec#104's cost check), before it builds the rule's feeds. Run all the same, Alice's proof, a group's documents, has another canonical form: 403."
+    "jinaga-spec#101, jinaga-spec#104"
+    (planStored ++ [.read alice 10 [1]])
+    [] documentsInGroup [{ share := lopsided 4, user := none }],
   make "rule-with-too-many-writings"
     "The rule shares, with the group's members, a group's documents with none of eight marks: one match with eight negative conditions, `(g: Group) { d: Document [d->group: Group = g, !E { x1: Deleted [x1->document: Document = d] }, …, !E { x8: Superseded [x8->document: Document = d] }] } => d`. Its bound on its writings is 2 · (1 + 8 · 2⁷) = 2050 (`Specification.writingBound`), over 1000: a loader refuses the policy, naming the rule (`refusal` `tooManyWritings`, `Rule.check`, jinaga-spec#101 with jinaga-spec#104's limit), before it enumerates them. Run all the same, Alice's proof, a group's documents, has another canonical form: 403."
     "jinaga-spec#101, jinaga-spec#104"
@@ -791,6 +821,12 @@ def contentCases : List ContentCase := [
     (commentsByAuthor true) [{ share := commentsByAuthor false, user := none }]
     with content := content ++ [(27, "#reply", 100)], writers := writers ++ [(alice, 27)]
          rewritten := [{ share := commentsByAuthor true, user := none }], factReads := [(alice, [1, alice])] },
+  { make "rule-reuses-a-label"
+    "The rule shares a group's documents neither deleted nor hidden, its two negative conditions each declaring a label named `x`, which well-formedness allows. Written with the second named `y` (`rewritten`), it is the same rule, but no renaming of names takes one writing to the other, so their normal forms differ (`normalForm`): `normalize_rewrites` covers renamings that are functions of names. Their feeds are the same up to those names all the same: Alice's fact read of a group's documents is served under both, and Relevant(u, G) is the same (`relevant`)."
+    "jinaga-spec#104"
+    (planStored ++ [.read alice 10 [1]])
+    [] (undeletedUnhidden "x") [{ share := undeletedUnhidden "x", user := none }]
+    with rewritten := [{ share := undeletedUnhidden "y", user := none }], factReads := [(alice, [1])] },
   make "content-fact-as-given"
     "`(d: Document) { } => d` with `d` bound to the plan names the plan, and a rule with the same share specification names the members of the plan's group. Its solutions bind no unknown, so they return nothing: 403 for Alice, a member, and for Eve. A rule that means to share a given's content matches it (`alias-shares-a-given`)."
     "RR-4, T4, jinaga-spec#88"

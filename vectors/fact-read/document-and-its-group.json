@@ -110,6 +110,7 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "fuelLeft": 9998,
    "connectable": true},
   {"userText":
    "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
@@ -189,6 +190,7 @@
             "labelRight": "u1"}]}],
         "exists": false}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "fuelLeft": 9994,
    "connectable": true},
   {"userText":
    "(g: Group) {\n    m: Member [\n        m->group: Group = g\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
@@ -266,6 +268,7 @@
         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
         "labelRight": "u0"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "fuelLeft": 9996,
    "connectable": true},
   {"userText":
    "(d: Document) {\n    m: Member [\n        m->group: Group = d->group: Group\n        !E {\n            r: Removal [\n                r->member: Member = m\n                !E {\n                    s: Restore [\n                        s->removal: Removal = r\n                    ]\n                }\n            ]\n        }\n    ]\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
@@ -327,6 +330,7 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+   "fuelLeft": 9998,
    "connectable": true},
   {"userText":
    "(m: Member) {\n    u: Jinaga.User [\n        u = m->user: Jinaga.User\n    ]\n} => u\n",
@@ -363,6 +367,7 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "m"}]}],
     "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]},
+   "fuelLeft": 9998,
    "connectable": true},
   {"userText": "(u: Jinaga.User) {\n} => u\n",
    "user":
@@ -431,6 +436,7 @@
         "exists": false}]}],
     "given":
     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+   "fuelLeft": 9990,
    "connectable": true}],
  "name": "document-and-its-group",
  "description":

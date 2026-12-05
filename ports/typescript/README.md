@@ -108,10 +108,17 @@ store) must equal the vector's under both (jinaga-spec#104).
 
 **Rule feeds are a constant of the policy.** `ruleFeeds` enumerates the
 rule's writings, which grow exponentially with its matches and negative
-conditions. This reference port recomputes them on each call; an
-implementation computes them once per rule when it loads the policy and
-keeps them for its life, as the Lean checks do (`Prepared`,
-`ContentMutants.lean`). It must also refuse at load, as `checkRule` does (`tooManyWritings`),
+conditions, and normalizes each writing feed but those that sort as one
+before them (`firstOfSorted`). This reference port computes them once per
+rule object (`WeakMap`); an implementation computes them once per rule when
+it loads the policy and keeps them for its life, as the Lean checks do
+(`Prepared`, `ContentMutants.lean`). It must refuse at load a rule whose
+normal forms take more than `normalizeFuel` (10,000) steps to find
+(`normalizesWithin`, `Rule.normalizesWithin`), about a second here: ten
+alike sibling matches take 37 ms and seven alike negative conditions 0.45 s
+(`docs/findings.md`, "The cost, and a limit for jinaga-spec#101"). Each
+rule in the content and fact read vectors carries `fuelLeft`, which
+`fuelLeft(normalizeFuel, rule)` must equal. It must also refuse at load, as `checkRule` does (`tooManyWritings`),
 a rule whose bound on its writings exceeds 1000 (`docs/findings.md`, "A
 rule's feeds are those of every writing of it"): a level of `n` matches,
 `c` of them with a negative condition, contributes `1 + c · 2ⁿ⁻¹` orders; a
@@ -119,7 +126,8 @@ match with `e` existential conditions that are not plain positive ones,
 `min(e!, 1 + e · 2ᵉ⁻¹)`; and the bounds of nested levels and child
 specifications multiply. The normal form (`normalize` in `writings.ts`, the
 port of `NormalForm.lean`) names the unknowns canonically, trying each
-unknown that ties for the next number, and sorts by a structural key whose
+unknown that ties for the next number but those a checked symmetry takes a
+tried one to (`symmetricOf`), and sorts by a structural key whose
 names are compared by code point (`Array.from`), not by UTF-16 code unit,
 as Lean's `String.toList` does. Each rule's `normalForm` in the content and
 fact read vectors must equal the port's `normalize` of its share
@@ -154,15 +162,18 @@ cheapest first, `isWellFormed` of the share specification (and no
 conditions on a given, as `bound` refuses them), `isRootedDeep`,
 `userBound` (the user query, if any, passes `bound` with the share
 specification's givens), `writingBound` against `writingLimit` (1000, jinaga-spec#104's limit, so
-that the writings are enumerated only for a rule with few), and
+that the writings are enumerated only for a rule with few),
+`normalizesWithin(normalizeFuel, rule)` (jinaga-spec#104's cost check, so
+that normalizing its feeds stays within about a second; a loader must run
+it before anything that enumerates writings or normalizes them), and
 `isConnectable`, and returns `notWellFormed`, `notRooted`, `userNotBound`,
-`tooManyWritings`, `notConnectable`,
+`tooManyWritings`, `normalizationTooCostly`, `notConnectable`,
 or null (`Rule.check`, decided by `Rule.check_eq_none`). The handlers do not
 call it: like Lean's, they run on any policy, and the vectors whose rules it
 refuses (`refusal` not null: `rule-declares-reserved-label`,
 `rule-match-without-a-path`, `rule-user-query-without-a-path`,
 `user-query-not-bound`, `rule-with-too-many-writings`,
-`rule-without-connected-order`) check what
+`rule-normalization-too-costly`, `rule-without-connected-order`) check what
 they answer all the same. T6 on the content read (`admits_local`,
 `read_local`) asks only that every rule be connectable, which a policy
 `loadPolicy` accepts is.

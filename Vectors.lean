@@ -725,13 +725,18 @@ def refusalName : RuleRefusal → String
   | .notRooted => "notRooted"
   | .userNotBound => "userNotBound"
   | .tooManyWritings => "tooManyWritings"
+  | .normalizationTooCostly => "normalizationTooCostly"
   | .notConnectable => "notConnectable"
 
 def rulesToJson (rules : List Rule) : Json :=
   Json.arr (rules.map fun r =>
     Json.mkObj [("share", specificationToJson r.share), ("shareText", describeSpecification r.share),
-      ("connectable", r.isConnectable), ("normalForm", specificationToJson r.share.normalize),
+      -- A rule the cost check refuses is never normalized (`Rule.normalizesWithin`):
+      -- its `connectable` and `normalForm` are null.
+      ("connectable", if r.normalizesWithin normalizeFuel then Json.bool r.isConnectable else Json.null),
+      ("normalForm", if r.normalizesWithin normalizeFuel then specificationToJson r.share.normalize else Json.null),
       ("refusal", match r.check with | some e => Json.str (refusalName e) | none => Json.null),
+      ("fuelLeft", match r.fuelLeft normalizeFuel with | some n => Json.num n | none => Json.null),
       ("user", match r.user with | some q => specificationToJson q | none => Json.null),
       ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray
 

@@ -3004,13 +3004,21 @@ free, `specKey_inj`). The numberings are found one unknown at a time, as in
 individualization and refinement for canonical graph labelling: with the
 unknowns not yet numbered all named `u` alike, the next unknown is each one
 whose number gives the least key (`orderings`); where several tie, each is
-followed and the least result taken (`minByKey`). The construction is
+followed, but those a symmetry of the specification takes one already
+followed to (below), and the least result taken (`minByKey`). The construction is
 simpler than the suggested colour refinement and has the theorem asked of
 it: a choice reads only the givens' names, the types, roles and structure,
 and the numbers given so far, never an unknown's own name.
 
-* `mem_orderings` characterises the orderings by a relation `Chosen` (each
-  step a least-scored candidate), `Chosen.map` and `Chosen.unmap` carry it
+* `Chosen` relates the orderings with no pruning (each step a least-scored
+  candidate); `orderings_chosen` says the search finds only such orderings,
+  and `orderings_complete`, for any pruning by a relation `same` whose
+  every pair is related by a renaming that keeps the numbered unknowns,
+  undoes itself on the rest and under which the score and a function `F` are
+  equivariant, that every chosen ordering has one found with the same `F`.
+  With `F` the named specification, `Specification.mem_named_namings`: the
+  pruned namings name the specification exactly as the chosen ones do, so
+  `leastNamed` is unchanged. `Chosen.map` and `Chosen.unmap` carry `Chosen`
   across a map injective on the unknowns under which the score is
   equivariant, and `leastNamed_eq_of` concludes that two specifications whose
   namings correspond have one least named form (`minByKey_congr`, the keys
@@ -3026,23 +3034,55 @@ and the numbers given so far, never an unknown's own name.
   same normal form, with no other hypothesis, not even `WellFormed`. So
   `Rule.feeds_rewrites`, and every `_normalize` and `_rewrite` theorem below
   applies to rules rewritten so.
+* `Specification.rewrites_normalize`: the normal form is itself a writing of
+  the specification, its projections dropped (`s.erase.Rewrites
+  s.normalize`): the numbering is a legal renaming
+  (`Specification.canonicalName_legal`; the numbers are no given's name,
+  `unknownPrefix_not_prefix`, and are distinct, `Nat.repr_injective`), and
+  sorting a reordering.
 
+*Givens are not renamed.* A given's identity is its position: a read names
+the given facts in order, and `LegalRenaming` fixes the givens' names. Two
+rules that differ only in their givens' names have different normal forms
+and are different rules.
+
+*Pruning by symmetry* (`Specification.symmetric`). Among the unknowns tied
+for the next number, the search skips `u` when a kept `v` is taken to it by
+a renaming `σ` that fixes the givens and the numbered unknowns, maps the
+unknowns into the unknowns and undoes itself on them, and under which the
+sorted specification has the same key (`Specification.isSymmetry`, a check
+of the renaming, not a comparison of partial keys). The renamings tried are
+cheap candidates: `v` and `u` exchanged; and the matches of `v` and `u`, or
+those that enclose them one level out at a time, exchanged with everything
+declared under them, the chains down to `v` and `u` paired first
+(`alignedLabels`). Only the check matters to the result: a candidate that is
+no symmetry is refused, and a symmetry no candidate finds costs a branch of
+the search, never another normal form (`orderings_complete`,
+`Specification.symmetric_sound`). Pruning by partial keys that are merely
+equal is unsound: `tiedUnknowns` (below) has leaves that tie and are not
+alike.
 *The renaming is a function of names.* Two sibling existential conditions,
 or two child specifications, may each declare a label of one name
 (`isWellFormed` allows it), and a renaming that gives the two different names
 is not a function of names, so not covered: the normal form keeps them sharing
-a name, and the rule with them apart may have another normal form, so other
-rule feeds (each still equivalent to one of the other's, which `check-feeds`
-does not check across the two). Covering it would rename per occurrence
-(per scope), as `withDistinctLabels` does.
+a name, and the rule with them apart may have another normal form. Its
+feeds are still the same up to those names: `content/rule-reuses-a-label`
+has a group's documents neither deleted nor hidden, the two negative
+conditions declaring `x` both, written again with the second `y`; the
+normal forms differ, and the fact read and Relevant(u, G) are the same under
+both. Covering it would rename per occurrence (per scope), as
+`withDistinctLabels` does.
 
 *Ties.* `tiedUnknowns` (`CheckFeeds.lean`) is a tree, `a, b` under the given,
 `c, d` under `a` and `e` under `b`: the leaves `c`, `d`, `e` tie for the
 first number, but `e` is not like the other two, so a numbering that follows
 only the first tied unknown has two normal forms for the tree written `a`
-first and `b` first. Random specifications never tie so (below). Each tie
-multiplies the work by the number of tied unknowns; rules are normalized once
-per policy.
+first and `b` first. Random specifications never tie so (below). A tie
+with no symmetry the candidates find multiplies the work by the number of
+tied unknowns; a policy's rules, and every writing feed of each (those that
+sort as one before them dropped first, `firstOfSorted`), are normalized
+once, when the policy is loaded, within a bound on the steps
+(`Rule.normalizesWithin`, below).
 
 **Invariance, proved.** `Proofs/Writings.lean`, for rules whose share
 specifications have the same normal form (and the same user query where it
@@ -3114,12 +3154,59 @@ wider than any one order's for a rule with several connected writings whose
 feeds differ: T1's bound is looser, and T6's hypothesis `P.Hidden` asks
 more of the facts outside `H`. The writings are still exponential: the cut
 orders of each level multiply with each match's condition orders and each
-nested level's. In the port, on one machine, one enumeration of a rule's
-feeds takes about 60 ms for six matches each with one negative condition
-(130 connected writings), and about 0.7 s for three matches each with three
-negative conditions (1296). Rule feeds are a constant of the policy: an
+nested level's. Each writing feed is normalized too (`Rule.feeds`, those
+that sort as one before them dropped first), and each normalization is a
+search whose ties branch. Rule feeds are a constant of the policy: an
 implementation computes them once, when it loads the policy, not on each
-request (the Lean checks memoize them in `Prepared`). **Proposed limit**,
+request (the Lean checks memoize them in `Prepared`, the port per rule
+object).
+
+In the port, on one machine, computing a rule's feeds from scratch, under
+the given `g`: `siblings k` is `k` matches of one type each joined to `g`;
+`negatives e` one match with `e` negative conditions of one type;
+`n×e` `n` matches each with `e` negative conditions, of one type or each of
+its own; `lopsided m` `m` children of `g`, the `i`th with `i` children, all
+of one type, whose leaves tie with no symmetry across parents. Steps are
+those of `Rule.fuelLeft`. Before: the commit that introduced canonical
+naming, which branched on every tie; the figures before canonical naming
+were about 60 ms (6×1, each of its own type) and 0.7 s (3×3).
+
+| rule | rule feeds | steps | before | now |
+|---|---|---|---|---|
+| siblings k=8 | 1 | 16 | 12 s | 21 ms |
+| siblings k=10 | 1 | 20 | over 2 min (k=9: 143 s) | 28 to 37 ms |
+| negatives e=6 | 7 | 878 | 68 s | 245 ms |
+| negatives e=7 | 8 | 2256 | over 12 min | 400 to 450 ms |
+| negatives e=8 | 9 | 5650 | | 550 to 610 ms |
+| 6×1, one type | 7 | 1368 | 351 s | 130 to 290 ms |
+| 3×3, one type | 10 | 1032 | | 580 to 600 ms |
+| 6×1, each its own type | 193 | | | 340 ms |
+| 3×3, each its own type | 145 | | | 740 ms |
+| lopsided m=3 | 1 | 618 | | 50 ms |
+| lopsided m=4 | | over 20,000 (share alone) | | refused |
+
+**The cost check** (`Rule.normalizesWithin fuel R`, `Content.lean`; the
+port's `normalizesWithin`): the searches for the normal forms of the share
+specification and of each writing feed, those that sort as one before them
+dropped, take at most `fuel` steps in all, a step for each partial
+numbering the search extends. The fuel is `normalizeFuel`, **10,000**:
+about 0.1 ms a step in the port, so about a second for the worst rule
+accepted, and it accepts every rule above that the limit below accepts
+(negatives e=8 has 770 writings and takes 5650 steps), refusing the
+lopsided trees from m=4. `Rule.check` asks it after the writing bound and
+before `Rule.isConnectable` (refusal `normalizationTooCostly`, jinaga-spec#101;
+vector `content/rule-normalization-too-costly`, `lopsided 4`, whose bound
+is 1, so the refusal is this check's alone). A loader must run it before
+anything that enumerates a rule's writings or normalizes them (its feeds,
+`Rule.isConnectable`): a rule with one writing can still be too costly to
+normalize. It stays after the writing bound, which is a cheap structural
+count, because `Rule.fuelLeft` enumerates the writing feeds before it
+counts their searches, so the bound is what keeps the cost check itself
+within reach for a rule with many writings. Every rule of every content and fact read vector
+carries `fuelLeft`, what `Rule.fuelLeft normalizeFuel` leaves, which the
+port must equal. Symmetric unknowns cost one step each; what remains
+exponential is ties no candidate symmetry resolves, as in `tiedUnknowns`
+and the lopsided trees, and the number of writings itself. **Proposed limit**,
 for #101 to enforce at policy load, as a requirement on every port: the
 bound `B` on a rule's writings, computed from its share specification
 without enumerating them, at most **1000** (`Specification.writingBound`
@@ -3132,6 +3219,8 @@ and `writingLimit`, `Writings.lean`; enforced by `Rule.check` as
 
 **Not proved.**
 
+* *That the fuel accepts every rule the writings' limit accepts*: measured
+  on the families above, not proved; the two are separate checks.
 * *A renaming that is not a function of names*: one that gives two sibling
   scopes' labels of one name different names (above).
 * *That the cut orders lose no feed.* Not attempted in the renaming round: it
@@ -3178,7 +3267,8 @@ checks under both. `fact-read/feeds-of-another-order` and
 read vector changes only by the rules' new `connectable` field, and each
 rule's `normalForm` (the normal form of its share specification, which the
 port's `normalize` must equal). The cut orders and the deduplication changed
-no vector. Canonical naming changed which connected order of
+no vector. Pruning by symmetry changed no normal form; every rule gains
+`fuelLeft`, and `content/rule-reuses-a-label` is new (above). Canonical naming changed which connected order of
 `commentsAndTags` is the first of the normal form (now tags first), so
 `fact-read/feeds-of-another-order` is written the other way: the rule tags
 first, Alice reading comments first.
@@ -3188,8 +3278,9 @@ reordered, and asks of three normal-form mutants that some rule tell them
 from the normal form: "sort, keeping the names" (the normal form before
 canonical naming), "number the unknowns in the sorted order" (a numbering
 that depends on the names), and "take the first unknown whose number gives
-the least key, not each" (no branching on ties). Seed 1: caught on 288, 86
-and 1 of 289 rules, the last only by `tiedUnknowns`.
+the least key, not each" (no branching on ties, the unsound pruning: it
+treats unknowns whose partial keys are equal as alike). Seed 1: caught on
+288, 88 and 1 of 289 rules, the last only by `tiedUnknowns`.
 
 **Randomized checks.** `check-content` writes every rule of each history's
 policy again, its unknowns renamed one to one and then in another order at
@@ -3234,6 +3325,7 @@ loader's check of a rule; it returns the first refusal, or none:
 | `notRooted` | `isRootedDeep` | each descendant `RootedMatches` (`isRootedDeep_iff`) | `content/rule-match-without-a-path` (new) |
 | `userNotBound` | `Rule.userBound`: the user query takes the share specification's givens and is well formed, connected and rooted at every depth | `Rule.UserBound` (`Rule.userBound_iff`); every user proof is then bound (`Rule.userProof_bound`) | `content/rule-user-query-without-a-path` (new), `content/user-query-not-bound` |
 | `tooManyWritings` | `writingBound > writingLimit` (jinaga-spec#104's limit, 1000) | the bound itself (a `Nat` comparison) | `content/rule-with-too-many-writings` (new) |
+| `normalizationTooCostly` | `Rule.normalizesWithin normalizeFuel` (jinaga-spec#104's cost check, 10,000 steps) | the test itself (a `Bool`) | `content/rule-normalization-too-costly` (new: `lopsided 4`, bound 1) |
 | `notConnectable` | `Rule.isConnectable` (jinaga-spec#104) | `Rule.Connectable` (`Rule.isConnectable_iff`) | `content/rule-without-connected-order` |
 
 `Rule.check_eq_none` proves it accepts exactly `Rule.Valid`, the

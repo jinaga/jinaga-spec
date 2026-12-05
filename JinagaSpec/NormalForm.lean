@@ -1,4 +1,4 @@
-import JinagaSpec.Syntax
+import JinagaSpec.Split
 
 /-!
 # The normal form of a specification (jinaga-spec#104)
@@ -45,11 +45,19 @@ them different names is not one: the normal form keeps the two sharing a
 name, so that rule and the one with the two names apart may have different
 normal forms (`docs/findings.md`).
 
+The givens keep their names: a given's identity is its position, so a
+renaming of the givens is another rule.
+
 Ties need two unknowns that the numbers so far do not tell apart: two
 alike, which lead to the same normal form, or two whose difference lies
 further from the numbered ones than the names `u` show (`tiedUnknowns`,
-`CheckFeeds.lean`). Each tie multiplies the work by the number of tied
-unknowns; a policy's rules are normalized once, when it is loaded.
+`CheckFeeds.lean`). The search skips a tied unknown that a checked symmetry
+of the specification takes a kept one to (`Specification.symmetric`), which
+leaves the least key unchanged (`Specification.mem_named_namings`); a tie
+with no symmetry the candidates find multiplies the work by the number of
+tied unknowns. A policy normalizes each rule and each of its writing feeds,
+once, when it is loaded, and refuses a rule whose searches take more than
+`normalizeFuel` steps (`Rule.normalizesWithin`, `Content.lean`).
 
 The normal form drops the fact, field and hash projections (`erase`): a feed
 reads none of them, and two rules that differ only in what they project have
@@ -235,33 +243,10 @@ def Specification.Reorders (s t : Specification) : Prop :=
 
 /-! ## Labels and renaming -/
 
-mutual
-  /-- Every label the matches declare or name, at every depth. -/
-  def labelsInMatches : List Match → List Name
-    | [] => []
-    | .mk u cs :: ms => u.name :: labelsInConditions cs ++ labelsInMatches ms
-
-  def labelsInConditions : List Condition → List Name
-    | [] => []
-    | .path pc :: cs => pc.labelRight :: labelsInConditions cs
-    | .existential _ ms :: cs => labelsInMatches ms ++ labelsInConditions cs
-end
-
-mutual
-  def labelsInProjection : Projection → List Name
-    | .fact l => [l]
-    | .composite cs => labelsInComponents cs
-
-  def labelsInComponents : List Component → List Name
-    | [] => []
-    | .fact _ l :: cs | .field _ l _ :: cs | .hash _ l :: cs => l :: labelsInComponents cs
-    | .specification _ ms p :: cs => labelsInMatches ms ++ labelsInProjection p ++ labelsInComponents cs
-end
-
 /-- Every label the specification's matches and projection declare or name,
 at every depth, its child specifications' included; not its givens. -/
 def Specification.labelsIn (s : Specification) : List Name :=
-  labelsInMatches s.matchList ++ labelsInProjection s.projection
+  declaredInMatches s.matchList ++ usedInMatches s.matchList ++ s.projection.allLabels
 
 mutual
   /-- Each label `x` the matches declare or name, at every depth, named `f x`. -/
@@ -314,11 +299,13 @@ def indexIn (x : Name) : List Name → Option Nat
   | y :: ys => if y == x then some 0 else (indexIn x ys).map (· + 1)
 
 /-- `u`, with as many `_` after it as it takes for no given's name to begin
-with it: the start of every canonical name, so that none is a given's. -/
+with it (character by character): the start of every canonical name, so
+that none is a given's (`unknownPrefix_not_prefix`). -/
 def unknownPrefix (given : List Label) : Name :=
   let longest := given.foldl (fun n l => max n l.name.length) 0
   let start (k : Nat) : Name := "u" ++ "".pushn '_' k
-  start (((List.range longest).find? fun k => !given.any fun l => (start k).isPrefixOf l.name).getD longest)
+  start (((List.range longest).find? fun k => !given.any fun l => (start k).toList.isPrefixOf l.name.toList).getD
+    longest)
 
 /-- The labels of `s` that are not givens: the unknowns, once each. -/
 def Specification.unknowns (s : Specification) : List Name :=
@@ -337,30 +324,127 @@ then sorted. -/
 def Specification.named (s : Specification) (named : List Name) : Specification :=
   (s.relabel (canonicalName (unknownPrefix s.given) s.unknowns named)).sorted
 
+/-- The items of `tied` but those a kept one before them stands for
+(`same v u`): each kept once its predecessors are. -/
+def pruneTied (same : Name → Name → Bool) (tied : List Name) : List Name :=
+  tied.foldl (fun kept u => if kept.any (same · u) then kept else kept ++ [u]) []
+
 /-- The orders of `r` after `p` that the search finds: each time, each item
-of those left whose `score` after those before it is least; `p` itself once
-none is left, for `n` at least the length of `r`. -/
-def orderings (score : List Name → Name → List Nat) : Nat → List Name → List Name → List (List Name)
+of those left whose `score` after those before it is least, but those an
+item kept before them stands for (`same p v u`); `p` itself once none is
+left, for `n` at least the length of `r`. -/
+def orderings (score : List Name → Name → List Nat) (same : List Name → Name → Name → Bool) :
+    Nat → List Name → List Name → List (List Name)
   | _, p, [] => [p]
   | 0, _, _ :: _ => []
   | n + 1, p, r@(_ :: _) =>
     let scored := r.map fun u => (u, score p u)
-    (scored.filter fun (_, k) => scored.all fun (_, k') => k ≤ k').flatMap fun (u, _) =>
-      orderings score n (p ++ [u]) (r.filter (· != u))
+    let tied := (scored.filter fun (_, k) => scored.all fun (_, k') => k ≤ k').map (·.1)
+    (pruneTied (same p) tied).flatMap fun u => orderings score same n (p ++ [u]) (r.filter (· != u))
 
-/-- The numberings of the unknowns of `s` the search finds: each time, each
-unknown whose number gives the least key so far. -/
-def Specification.namings (s : Specification) : List (List Name) :=
-  orderings (fun p u => specKey (s.named (p ++ [u]))) s.unknowns.length [] s.unknowns
+/-- The search's work, counted: `some` of what is left of `fuel` once the
+search has taken one from it at each step it takes, or `none` if it runs
+out. -/
+def orderingsWithin (score : List Name → Name → List Nat) (same : List Name → Name → Name → Bool) :
+    Nat → Nat → List Name → List Name → Option Nat
+  | fuel, _, _, [] => some fuel
+  | _, 0, _, _ :: _ => some 0
+  | fuel, n + 1, p, r@(_ :: _) =>
+    if fuel = 0 then none else
+    let scored := r.map fun u => (u, score p u)
+    let tied := (scored.filter fun (_, k) => scored.all fun (_, k') => k ≤ k').map (·.1)
+    (pruneTied (same p) tied).foldlM (fun f u => orderingsWithin score same f n (p ++ [u]) (r.filter (· != u)))
+      (fuel - 1)
 
 /-- The item of `x :: xs` with the least key; the first of them, if several. -/
 def minByKey {α : Type} (key : α → List Nat) : α → List α → α
   | x, [] => x
   | x, y :: ys => minByKey key (if key x ≤ key y then x else y) ys
 
+/-- The renaming that exchanges the `i`th of `o` and the `i`th of `o'`. -/
+def exchange (o o' : List Name) (x : Name) : Name :=
+  match indexIn x o, indexIn x o' with
+  | some i, _ => o'.getD i x
+  | none, some i => o.getD i x
+  | none, none => x
+
+mutual
+  /-- The matches that enclose the match of `x`, outermost first, and it, by
+  their unknowns and the labels declared in their conditions at any depth, if
+  one of `ms` declares `x` at any depth. -/
+  def enclosingMatches (x : Name) : List Match → Option (List (Name × List Name))
+    | [] => none
+    | .mk u cs :: ms =>
+      if u.name == x then some [(u.name, declaredInConditions cs)]
+      else ((enclosingConditions x cs).map ((u.name, declaredInConditions cs) :: ·)).orElse fun _ =>
+        enclosingMatches x ms
+
+  def enclosingConditions (x : Name) : List Condition → Option (List (Name × List Name))
+    | [] => none
+    | .path _ :: cs => enclosingConditions x cs
+    | .existential _ ms :: cs => (enclosingMatches x ms).orElse fun _ => enclosingConditions x cs
+end
+
+mutual
+  def enclosingProjection (x : Name) : Projection → Option (List (Name × List Name))
+    | .fact _ => none
+    | .composite cs => enclosingComponents x cs
+
+  def enclosingComponents (x : Name) : List Component → Option (List (Name × List Name))
+    | [] => none
+    | .specification _ ms p :: cs =>
+      ((enclosingMatches x ms).orElse fun _ => enclosingProjection x p).orElse fun _ => enclosingComponents x cs
+    | _ :: cs => enclosingComponents x cs
+end
+
+/-- The matches that enclose the match of `x` in its level, outermost first,
+and it: each by its unknown and the labels declared under it. -/
+def Specification.enclosing (s : Specification) (x : Name) : List (Name × List Name) :=
+  ((enclosingMatches x s.matchList).orElse fun _ => enclosingProjection x s.projection).getD []
+
+/-- The labels of a chain of enclosing matches, outermost first (as
+`enclosing` gives them): the chain itself, then the other labels declared
+under the outermost, in the order written. -/
+def alignedLabels (e : List (Name × List Name)) : List Name :=
+  let chain := e.map (·.1)
+  chain ++ ((e.head?.map (·.2)).getD []).filter (· ∉ chain)
+
+/-- `σ` is a symmetry of `s` that keeps `p`: it maps the unknowns to
+unknowns, undoing itself; it keeps the givens' names and those of `p`; and
+`s` renamed by it sorts as `s` does. -/
+def Specification.isSymmetry (s : Specification) (p : List Name) (σ : Name → Name) : Bool :=
+  s.unknowns.all (fun x => s.unknowns.contains (σ x) && σ (σ x) == x) &&
+    s.given.all (fun l => σ l.name == l.name) && p.all (fun x => σ x == x) &&
+    specKey (s.relabel σ).sorted == specKey s.sorted
+
+/-- The search's score: the key of `s` with `p` numbered, then `u`. -/
+def Specification.score (s : Specification) (p : List Name) (u : Name) : List Nat :=
+  specKey (s.named (p ++ [u]))
+
+/-- `u` is `v` after `p` up to a symmetry of `s` that keeps `p`, by one of the
+renamings tried, the cheapest first: the two exchanged; or the matches of
+the two, or those that enclose them one level out at a time (`enclosing`),
+exchanged with the labels declared under them, the chains down to `v` and
+`u` paired first, the rest in the order written (`alignedLabels`). Only the
+check (`isSymmetry`) matters to the normal form: a symmetry these miss costs
+a branch of the search, never a different result. -/
+def Specification.symmetric (s : Specification) (p : List Name) (v u : Name) : Bool :=
+  let holds (σ : Name → Name) := σ v == u && s.isSymmetry p σ
+  let ev := s.enclosing v
+  let eu := s.enclosing u
+  holds (exchange [v] [u]) ||
+    (List.range (min ev.length eu.length)).any (fun k =>
+      holds (exchange (alignedLabels (ev.drop (ev.length - (k + 1)))) (alignedLabels (eu.drop (eu.length - (k + 1))))))
+
+/-- The numberings of the unknowns of `s` the search finds: each time, each
+unknown whose number gives the least key so far, but one a symmetry of `s`
+takes a kept one to. -/
+def Specification.namings (s : Specification) : List (List Name) :=
+  orderings s.score s.symmetric s.unknowns.length [] s.unknowns
+
 /-- `s` under the numbering of its unknowns, of those the search finds, whose
 sorted specification has the least key. The search finds one at least, so
-the first case is never taken (`namings_ne_nil`). -/
+the first case is never taken (`Chosen.exists`, `Specification.mem_named_namings`). -/
 def Specification.leastNamed (s : Specification) : Specification :=
   match s.namings.map s.named with
   | [] => s.sorted
@@ -384,5 +468,21 @@ def firstOfNormalForms (seen : List Specification) : List Specification → List
   | f :: fs =>
     let n := f.normalize
     if seen.any n.beq then firstOfNormalForms seen fs else f :: firstOfNormalForms (n :: seen) fs
+
+/-- The specifications but those that sort as one before them, or as one of
+`seen`, which holds sorted specifications. One that sorts as another has its
+normal form (`Specification.normalize_sorted`): dropping it first saves
+normalizing it, and leaves `firstOfNormalForms` as it is. -/
+def firstOfSorted (seen : List Specification) : List Specification → List Specification
+  | [] => []
+  | f :: fs =>
+    let o := f.sorted
+    if seen.any o.beq then firstOfSorted seen fs else f :: firstOfSorted (o :: seen) fs
+
+/-- What is left of `fuel` once the search for the normal form of `s` has
+taken a step from it for each order it extends, or `none` if it runs out. -/
+def Specification.normalizeWithin (fuel : Nat) (s : Specification) : Option Nat :=
+  let e := s.erase
+  orderingsWithin e.score e.symmetric fuel e.unknowns.length [] e.unknowns
 
 end JinagaSpec

@@ -104,38 +104,59 @@ export const eraseProjection = (p: Projection): Projection =>
 // different ones never share. Each list is `1` before each item and `0` at
 // its end; a name is the list of its characters' code points (not UTF-16 code
 // units: `Array.from` walks code points, as Lean's `String.toList` does).
-const listKey = <T>(key: (x: T) => number[], xs: T[]): number[] => [...xs.flatMap(x => [1, ...key(x)]), 0];
-const nameKey = (n: string): number[] => listKey(c => [c.codePointAt(0)!], Array.from(n));
-const labelKey = (l: Label): number[] => [...nameKey(l.name), ...nameKey(l.type)];
-const roleKey = (r: Role): number[] => [...nameKey(r.name), ...nameKey(r.predecessorType)];
-const conditionKey = (c: Condition): number[] => c.type === "path"
-    ? [0, ...listKey(roleKey, c.rolesLeft), ...nameKey(c.labelRight), ...listKey(roleKey, c.rolesRight)]
-    : [1, c.exists ? 1 : 0, ...listKey(matchKey, c.matches)];
-const matchKey = (m: Match): number[] => [...labelKey(m.unknown), ...listKey(conditionKey, m.conditions)];
-type Named = { name?: string; field?: string };
-const projectionKey = (p: Projection): number[] => p.type === "composite"
-    ? [1, ...listKey(componentKey, p.components)] : [0, ...nameKey(p.label)];
-const componentKey = (c: Component): number[] => {
-    const name = nameKey((c as Named).name ?? "");
-    switch (c.type) {
-        case "specification": return [3, ...name, ...listKey(matchKey, c.matches), ...projectionKey(c.projection)];
-        case "field": return [1, ...name, ...nameKey(c.label), ...nameKey((c as Named).field ?? "")];
-        case "hash": return [2, ...name, ...nameKey(c.label)];
-        // A time component is jinaga.js's, not Lean's; the normal form drops it, with the facts.
-        default: return [c.type === "fact" ? 0 : 4, ...name, ...nameKey(c.label)];
+// Each key is written onto `out`, the same numbers as Lean's lists, without
+// building one list per part.
+type Out = number[];
+const listKey = <T>(key: (out: Out, x: T) => void, out: Out, xs: T[]): void => {
+    for (const x of xs) { out.push(1); key(out, x); }
+    out.push(0);
+};
+const nameKey = (out: Out, n: string): void => {
+    for (const c of n) out.push(1, c.codePointAt(0)!);
+    out.push(0);
+};
+const labelKey = (out: Out, l: Label): void => { nameKey(out, l.name); nameKey(out, l.type); };
+const roleKey = (out: Out, r: Role): void => { nameKey(out, r.name); nameKey(out, r.predecessorType); };
+const conditionKeyOn = (out: Out, c: Condition): void => {
+    if (c.type === "path") {
+        out.push(0); listKey(roleKey, out, c.rolesLeft); nameKey(out, c.labelRight); listKey(roleKey, out, c.rolesRight);
+    } else {
+        out.push(1, c.exists ? 1 : 0); listKey(matchKeyOn, out, c.matches);
     }
 };
-const specKey = (s: Specification): number[] =>
-    [...listKey(labelKey, s.given.map(g => g.label)), ...listKey(matchKey, s.matches), ...projectionKey(s.projection)];
+const matchKeyOn = (out: Out, m: Match): void => { labelKey(out, m.unknown); listKey(conditionKeyOn, out, m.conditions); };
+type Named = { name?: string; field?: string };
+const projectionKey = (out: Out, p: Projection): void => {
+    if (p.type === "composite") { out.push(1); listKey(componentKey, out, p.components); }
+    else { out.push(0); nameKey(out, p.label); }
+};
+const componentKey = (out: Out, c: Component): void => {
+    const name = (c as Named).name ?? "";
+    switch (c.type) {
+        case "specification": out.push(3); nameKey(out, name); listKey(matchKeyOn, out, c.matches); projectionKey(out, c.projection); return;
+        case "field": out.push(1); nameKey(out, name); nameKey(out, c.label); nameKey(out, (c as Named).field ?? ""); return;
+        case "hash": out.push(2); nameKey(out, name); nameKey(out, c.label); return;
+        // A time component is jinaga.js's, not Lean's; the normal form drops it, with the facts.
+        default: out.push(c.type === "fact" ? 0 : 4); nameKey(out, name); nameKey(out, c.label);
+    }
+};
+const keyOf = <T>(key: (out: Out, x: T) => void) => (x: T): number[] => { const out: Out = []; key(out, x); return out; };
+const conditionKey = keyOf(conditionKeyOn);
+const matchKey = keyOf(matchKeyOn);
+const specKey = keyOf((out: Out, s: Specification): void => {
+    listKey(labelKey, out, s.given.map(g => g.label)); listKey(matchKeyOn, out, s.matches); projectionKey(out, s.projection);
+});
 
 /** Keys compared item by item, a key before every longer one it starts (Lean's `List` order on `Nat`). */
 const compareKeys = (a: number[], b: number[]): number => {
     for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
     return a.length - b.length;
 };
-const byKey = <T>(key: (x: T) => number[]) => (a: T, b: T) => compareKeys(key(a), key(b));
-const sortMatches = (ms: Match[]): Match[] => [...ms].sort(byKey(matchKey));
-const sortConditions = (cs: Condition[]): Condition[] => [...cs].sort(byKey(conditionKey));
+/** The items sorted by their key, each key computed once (`List.mergeSort`, stable). */
+const sortByKey = <T>(key: (x: T) => number[], xs: T[]): T[] =>
+    xs.map(x => [key(x), x] as [number[], T]).sort((a, b) => compareKeys(a[0], b[0])).map(([, x]) => x);
+const sortMatches = (ms: Match[]): Match[] => sortByKey(matchKey, ms);
+const sortConditions = (cs: Condition[]): Condition[] => sortByKey(conditionKey, cs);
 
 /** Each match with its conditions in normal form, sorted (`normalizeEach`). */
 const normalizeEach = (ms: Match[]): Match[] =>
@@ -150,13 +171,16 @@ const normalizeProjection = (p: Projection): Projection =>
 const sorted = (s: Specification): Specification =>
     ({ ...s, matches: sortMatches(normalizeEach(s.matches)), projection: normalizeProjection(s.projection) });
 
-/** Every label the matches declare or name, at every depth (`labelsInMatches`). */
-const labelsInMatches = (ms: Match[]): string[] => ms.flatMap(m => [m.unknown.name, ...labelsInConditions(m.conditions)]);
-const labelsInConditions = (cs: Condition[]): string[] =>
-    cs.flatMap(c => c.type === "path" ? [c.labelRight] : labelsInMatches(c.matches));
-const labelsInProjection = (p: Projection): string[] => p.type !== "composite" ? [p.label] :
+/** Every unknown the matches declare, at any depth (`declaredInMatches`). */
+const declaredInMatches = (ms: Match[]): string[] =>
+    ms.flatMap(m => [m.unknown.name, ...m.conditions.flatMap(c => c.type === "path" ? [] : declaredInMatches(c.matches))]);
+/** The labels the conditions name on their right-hand side, at any depth (`usedInMatches`). */
+const usedInMatches = (ms: Match[]): string[] =>
+    ms.flatMap(m => m.conditions.flatMap(c => c.type === "path" ? [c.labelRight] : usedInMatches(c.matches)));
+/** Every label a projection names, child specifications' included (`Projection.allLabels`). */
+const allLabels = (p: Projection): string[] => p.type !== "composite" ? [p.label] :
     p.components.flatMap(c => c.type !== "specification" ? [c.label] :
-        [...labelsInMatches(c.matches), ...labelsInProjection(c.projection)]);
+        [...declaredInMatches(c.matches), ...usedInMatches(c.matches), ...allLabels(c.projection)]);
 
 /** Each label `x` of the matches named `f(x)`, at every depth (`relabelMatches`). */
 const relabelMatches = (f: (x: string) => string, ms: Match[]): Match[] =>
@@ -178,7 +202,7 @@ const unknownPrefix = (given: Label[]): string => {
 
 /** The labels of the specification that are not givens, once each (`Specification.unknowns`). */
 const unknowns = (s: Specification): string[] =>
-    [...new Set([...labelsInMatches(s.matches), ...labelsInProjection(s.projection)]
+    [...new Set([...declaredInMatches(s.matches), ...usedInMatches(s.matches), ...allLabels(s.projection)]
         .filter(x => !s.given.some(g => g.label.name === x)))];
 
 /**
@@ -191,16 +215,119 @@ const named = (s: Specification, numbered: string[]): Specification => {
     return sorted({ ...s, matches: relabelMatches(f, s.matches), projection: relabelProjection(f, s.projection) });
 };
 
+/** The items of `tied` but those a kept one before them stands for (`pruneTied`). */
+const pruneTied = (same: (v: string, u: string) => boolean, tied: string[]): string[] =>
+    tied.reduce((kept: string[], u) => kept.some(v => same(v, u)) ? kept : [...kept, u], []);
+
+type Score = (p: string[], u: string) => number[];
+type Same = (p: string[], v: string, u: string) => boolean;
+
+/** The items of `r` whose `score` after `p` is least, kept as `pruneTied` keeps them. */
+const keptTied = (score: Score, same: Same, p: string[], r: string[]): string[] => {
+    const scored = r.map(u => [u, score(p, u)] as [string, number[]]);
+    const tied = scored.filter(([, k]) => scored.every(([, k2]) => compareKeys(k, k2) <= 0)).map(([u]) => u);
+    return pruneTied((v, u) => same(p, v, u), tied);
+};
+
 /**
  * The orders of `r` after `p` the search finds: each time, each item of those
- * left whose `score` after those before it is least (`orderings`).
+ * left whose `score` after those before it is least, but those an item kept
+ * before them stands for (`orderings`).
  */
-function orderings(score: (p: string[], u: string) => number[], p: string[], r: string[]): string[][] {
+function orderings(score: Score, same: Same, p: string[], r: string[]): string[][] {
     if (r.length === 0) return [p];
-    const scored = r.map(u => [u, score(p, u)] as [string, number[]]);
-    return scored.filter(([, k]) => scored.every(([, k2]) => compareKeys(k, k2) <= 0))
-        .flatMap(([u]) => orderings(score, [...p, u], r.filter(x => x !== u)));
+    return keptTied(score, same, p, r).flatMap(u => orderings(score, same, [...p, u], r.filter(x => x !== u)));
 }
+
+/** What is left of `fuel` once the search has taken one at each step, or undefined if it runs out (`orderingsWithin`). */
+function orderingsWithin(score: Score, same: Same, fuel: number, p: string[], r: string[]): number | undefined {
+    if (r.length === 0) return fuel;
+    if (fuel === 0) return undefined;
+    let f: number | undefined = fuel - 1;
+    for (const u of keptTied(score, same, p, r)) {
+        f = orderingsWithin(score, same, f, [...p, u], r.filter(x => x !== u));
+        if (f === undefined) return undefined;
+    }
+    return f;
+}
+
+/** The item of `xs` with the least key; the first of them, if several (`minByKey`). */
+const minByKey = <T>(key: (x: T) => number[], xs: T[]): T =>
+    xs.slice(1).reduce((x, y) => compareKeys(key(x), key(y)) <= 0 ? x : y, xs[0]);
+
+/** The renaming that exchanges the `i`th of `o` and the `i`th of `o2` (`exchange`). */
+const exchange = (o: string[], o2: string[]) => (x: string): string =>
+    o.indexOf(x) >= 0 ? (o2[o.indexOf(x)] ?? x) : o2.indexOf(x) >= 0 ? (o[o2.indexOf(x)] ?? x) : x;
+
+/** Every label the conditions declare, at any depth (`declaredInConditions`). */
+const declaredInConditions = (cs: Condition[]): string[] =>
+    cs.flatMap(c => c.type === "path" ? [] : c.matches.flatMap(m => [m.unknown.name, ...declaredInConditions(m.conditions)]));
+
+type Enclosing = [string, string[]][];
+/** The matches that enclose the match of `x`, outermost first, and it (`enclosingMatches`). */
+const enclosingMatches = (x: string, ms: Match[]): Enclosing | undefined => {
+    for (const m of ms) {
+        const here: [string, string[]] = [m.unknown.name, declaredInConditions(m.conditions)];
+        if (m.unknown.name === x) return [here];
+        const d = enclosingConditions(x, m.conditions);
+        if (d) return [here, ...d];
+    }
+    return undefined;
+};
+const enclosingConditions = (x: string, cs: Condition[]): Enclosing | undefined => {
+    for (const c of cs) if (c.type === "existential") { const d = enclosingMatches(x, c.matches); if (d) return d; }
+    return undefined;
+};
+const enclosingProjection = (x: string, p: Projection): Enclosing | undefined => {
+    if (p.type !== "composite") return undefined;
+    for (const c of p.components) if (c.type === "specification") {
+        const d = enclosingMatches(x, c.matches) ?? enclosingProjection(x, c.projection);
+        if (d) return d;
+    }
+    return undefined;
+};
+/** The chain itself, then the other labels declared under its outermost match (`alignedLabels`). */
+const alignedLabels = (e: Enclosing): string[] => {
+    const chain = e.map(([a]) => a);
+    return [...chain, ...(e[0]?.[1] ?? []).filter(x => !chain.includes(x))];
+};
+
+/** `Specification.enclosing`. */
+const enclosing = (s: Specification, x: string): Enclosing =>
+    enclosingMatches(x, s.matches) ?? enclosingProjection(x, s.projection) ?? [];
+
+const relabel = (f: (x: string) => string, s: Specification): Specification =>
+    ({ ...s, matches: relabelMatches(f, s.matches), projection: relabelProjection(f, s.projection) });
+
+/**
+ * `σ` is a symmetry of `s` that keeps `p`: it maps the unknowns to unknowns,
+ * undoing itself; it keeps the givens' names and those of `p`; and `s`
+ * renamed by it sorts as `s` does (`Specification.isSymmetry`).
+ */
+const isSymmetry = (s: Specification, us: string[], key: number[], p: string[], sigma: (x: string) => string): boolean =>
+    us.every(x => us.includes(sigma(x)) && sigma(sigma(x)) === x) &&
+    s.given.every(g => sigma(g.label.name) === g.label.name) && p.every(x => sigma(x) === x) &&
+    compareKeys(specKey(sorted(relabel(sigma, s))), key) === 0;
+
+/** The search's score: the key of `s` with `p` numbered, then `u` (`Specification.score`). */
+const scoreOf = (s: Specification): Score => (p, u) => specKey(named(s, [...p, u]));
+
+/**
+ * `u` is `v` after `p` up to a symmetry of `s` that keeps `p`: the two
+ * exchanged; or their matches, or those that enclose them one level out at a
+ * time, exchanged with the labels declared under them, the chains down to
+ * `v` and `u` paired first (`Specification.symmetric`).
+ */
+const symmetricOf = (s: Specification): Same => {
+    const us = unknowns(s), key = specKey(sorted(s));
+    return (p, v, u) => {
+        const holds = (sigma: (x: string) => string) => sigma(v) === u && isSymmetry(s, us, key, p, sigma);
+        const ev = enclosing(s, v), eu = enclosing(s, u);
+        const levels = Array.from({ length: Math.min(ev.length, eu.length) }, (_, k) => k);
+        return holds(exchange([v], [u])) ||
+            levels.some(k => holds(exchange(alignedLabels(ev.slice(ev.length - (k + 1))), alignedLabels(eu.slice(eu.length - (k + 1))))));
+    };
+};
 
 /**
  * The specification under the numbering of its unknowns, of those the search
@@ -208,10 +335,17 @@ function orderings(score: (p: string[], u: string) => number[], p: string[], r: 
  * several (`Specification.leastNamed`, `minByKey`).
  */
 const leastNamed = (s: Specification): Specification => {
-    const us = unknowns(s);
-    const ns = orderings((p, u) => specKey(named(s, [...p, u])), [], us).map(o => named(s, o));
-    return ns.length === 0 ? sorted(s) :
-        ns.slice(1).reduce((x, y) => compareKeys(specKey(x), specKey(y)) <= 0 ? x : y, ns[0]);
+    const ns = orderings(scoreOf(s), symmetricOf(s), [], unknowns(s)).map(o => named(s, o));
+    return ns.length === 0 ? sorted(s) : minByKey(specKey, ns);
+};
+
+/**
+ * What is left of `fuel` once the search for the normal form of `s` has taken
+ * a step for each order it extends, or undefined (`Specification.normalizeWithin`).
+ */
+export const normalizeWithin = (fuel: number, s: Specification): number | undefined => {
+    const e = { ...s, projection: eraseProjection(s.projection) };
+    return orderingsWithin(scoreOf(e), symmetricOf(e), fuel, [], unknowns(e));
 };
 
 /**
@@ -319,6 +453,17 @@ export function firstOfNormalForms(fs: Specification[]): Specification[] {
     const seen = new Set<string>();
     return fs.filter(f => {
         const key = specKey(normalize(f)).join(",");
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+}
+
+/** The specifications but those that sort as one before them (`firstOfSorted`): they have its normal form. */
+export function firstOfSorted(fs: Specification[]): Specification[] {
+    const seen = new Set<string>();
+    return fs.filter(f => {
+        const key = specKey(sorted(f)).join(",");
         if (seen.has(key)) return false;
         seen.add(key);
         return true;

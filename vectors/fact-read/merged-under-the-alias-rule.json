@@ -116,6 +116,7 @@
          {"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "fuelLeft": 9996,
    "connectable": true}],
  "name": "merged-under-the-alias-rule",
  "description":

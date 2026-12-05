@@ -455,11 +455,12 @@ end
 
 /-- The numbering `orderings` would find if it took, each time, only the
 first unknown whose number gives the least key, not each of them. -/
-partial def firstOrdering (score : List Name → Name → List Nat) (p : List Name) : List Name → List Name
-  | [] => p
-  | r@(a :: rest) =>
-    let u := (r.find? fun u => r.all fun v => score p u ≤ score p v).getD (minByKey (score p) a rest)
-    firstOrdering score (p ++ [u]) (r.filter (· != u))
+def firstOrdering (score : List Name → Name → List Nat) : Nat → List Name → List Name → List Name
+  | _, p, [] => p
+  | 0, p, _ :: _ => p
+  | n + 1, p, r@(u :: us) =>
+    let v := minByKey (score p) u us
+    firstOrdering score n (p ++ [v]) (r.filter (· != v))
 
 /-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
 rule and the rule written again (`rewriteSpecification`) get different ones. -/
@@ -467,7 +468,7 @@ def normalFormMutants : List (String × (Specification → Specification)) := [
   ("sort, keeping the names", fun s => s.erase.sorted),
   ("number the unknowns in the sorted order", fun s => let n := s.erase.sorted; n.named n.unknowns),
   ("take the first unknown whose number gives the least key, not each",
-    fun s => let e := s.erase; e.named (firstOrdering (fun p u => specKey (e.named (p ++ [u]))) [] e.unknowns))
+    fun s => let e := s.erase; e.named (firstOrdering e.score e.unknowns.length [] e.unknowns))
 ]
 
 /-- `(g: Node) { a: Node [a->parent = g] b: Node [b->parent = g]
@@ -620,7 +621,7 @@ def main (args : List String) : IO UInt32 := do
       boundTight := boundTight + (if unfiltered == original.writingBound then 1 else 0)
       -- `Rule.feeds`, from the connected writings enumerated once.
       let ws := R.connectedWritings
-      let fs := firstOfNormalForms [] (ws.flatMap (·.feeds))
+      let fs := firstOfNormalForms [] (firstOfSorted [] (ws.flatMap (·.feeds)))
       let fs' := R'.feeds
       unless fs.length == fs'.length && (fs.zip fs').all fun (f, f') => f.beq f' do
         throw <| IO.userError s!"a rule written again has other feeds:\n{describeSpecification original}"
@@ -630,7 +631,7 @@ def main (args : List String) : IO UInt32 := do
       let every := (everyWriting original).filter (·.isFeedable)
       everyCount := everyCount + every.length
       prunedCount := prunedCount + ws.length
-      unless (firstOfNormalForms [] (every.flatMap (·.feeds))).all fun f => fs.any f.equivalent do
+      unless (firstOfNormalForms [] (firstOfSorted [] (every.flatMap (·.feeds)))).all fun f => fs.any f.equivalent do
         t := { t with shape := t.shape + 1 }
         if t.first.isNone then t := { t with first := some s!"a writing in another order has a feed no rule feed is one with\n{describeSpecification original}" }
       for f in fs do

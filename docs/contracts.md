@@ -173,7 +173,8 @@ decided by `Rule.check_eq_none`; the port's `checkPolicy` and `loadPolicy`):
 it is refused, naming the rule, unless every rule's share specification has
 every descendant well formed and rooted, its user query is bound
 (`Rule.userBound`), its bound on its writings is at most 1000
-(`Specification.writingBound`), and the rule is connectable
+(`Specification.writingBound`), it normalizes within `normalizeFuel` steps
+(`Rule.normalizesWithin`), and the rule is connectable
 (`Rule.isConnectable`). `admits_local` and `read_local` assume every rule
 connectable, which a policy it accepts gives; no other theorem asks anything
 of the policy. Its check, `Proof.confirms`, assumes every descendant well

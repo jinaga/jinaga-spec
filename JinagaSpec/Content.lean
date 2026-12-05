@@ -261,8 +261,29 @@ the first of the normal form, loses a feed another order has
 (`Specification.isFeedable`) keeps a feed equivalent to each of its own,
 which `check-feeds` checks and no theorem proves. A rule with no connected
 writing has no feeds. They are the same for the life of a policy: an
-implementation computes them once (`Prepared`, `ContentMutants.lean`). -/
-def Rule.feeds (R : Rule) : List Specification := firstOfNormalForms [] R.writingFeeds
+implementation computes them once (`Prepared`, `ContentMutants.lean`).
+Feeds that sort alike are dropped before any is normalized
+(`firstOfSorted`). -/
+def Rule.feeds (R : Rule) : List Specification := firstOfNormalForms [] (firstOfSorted [] R.writingFeeds)
+
+/-- The fuel the searches for the normal forms `Rule.feeds` computes, the
+share specification's and each writing feed's but those that sort as one
+before them, leave of `fuel`, or none if they need more
+(`Specification.normalizeWithin`). -/
+def Rule.fuelLeft (fuel : Nat) (R : Rule) : Option Nat :=
+  (R.share :: firstOfSorted [] R.writingFeeds).foldlM (fun f (s : Specification) => s.normalizeWithin f) fuel
+
+/-- **The cost check** (jinaga-spec#104; the loader asks it, `Rule.check`, jinaga-spec#101, when it loads a
+policy): normalizing the rule and its feeds takes at most `fuel` steps.
+Symmetric unknowns cost one step each (`Specification.symmetric`); unknowns
+that tie with no symmetry the search finds multiply them. -/
+def Rule.normalizesWithin (fuel : Nat) (R : Rule) : Bool := (R.fuelLeft fuel).isSome
+
+/-- The fuel a policy's rules get (`Rule.normalizesWithin`): about a second
+in the TypeScript port. It admits every rule whose bound on its writings is
+within #101's limit of 1000 among those measured (`docs/findings.md`, "The
+cost, and a limit for jinaga-spec#101"). -/
+def normalizeFuel : Nat := 10000
 
 /-- The ways the rule `R` may cover the feed `f`: for each feed `f'` of the
 rule (`Rule.feeds`) and each correspondence of `f` to `f'`
@@ -393,6 +414,11 @@ inductive RuleRefusal where
   too many to enumerate for `notConnectable` and the rule's feeds
   (`rule-with-too-many-writings`). -/
   | tooManyWritings
+  /-- Normalizing the share specification and its writing feeds takes more
+  than `normalizeFuel` steps (`Rule.normalizesWithin`, jinaga-spec#104's cost
+  check): ties among its unknowns that no symmetry resolves
+  (`rule-normalization-too-costly`). -/
+  | normalizationTooCostly
   /-- No writing of the share specification connects every feed and reads as
   it does (`Rule.isConnectable`): the rule has no feeds, and T6 on the content
   read does not cover it (`rule-without-connected-order`). -/
@@ -406,6 +432,7 @@ def Rule.check (R : Rule) : Option RuleRefusal :=
   else if !isRootedDeep R.share then some .notRooted
   else if !R.userBound then some .userNotBound
   else if R.share.writingBound > writingLimit then some .tooManyWritings
+  else if !R.normalizesWithin normalizeFuel then some .normalizationTooCostly
   else if !R.isConnectable then some .notConnectable
   else none
 

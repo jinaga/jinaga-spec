@@ -173,6 +173,7 @@
     "given":
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+   "fuelLeft": 9992,
    "connectable": true}],
  "name": "given-named-twice",
  "description":

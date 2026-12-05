@@ -108,6 +108,7 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "fuelLeft": 9996,
    "connectable": true}],
  "name": "sub-feed-not-covered",
  "description":

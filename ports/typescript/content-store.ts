@@ -57,7 +57,7 @@ import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, equivalent, usedGiven } from "./canonical.ts";
 import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
-import { firstOfNormalForms, isRootedDeep, writingBound, writingLimit, writings } from "./writings.ts";
+import { firstOfNormalForms, firstOfSorted, isRootedDeep, isRootedMatches, normalizeWithin, writingBound, writingLimit, writings } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
 
 export type FactId = number;
@@ -163,18 +163,51 @@ export const isFeedable = (w: Specification): boolean =>
 /** The writings of the rule's share specification that connect every feed (`Rule.connectedWritings`). */
 export const connectedWritings = (rule: Rule): Specification[] => writings(rule.share).filter(isFeedable);
 
+/** Each rule's writing feeds and feeds, computed once per rule object: a constant of the policy. */
+const writingFeedsOf = new WeakMap<Rule, Specification[]>(), ruleFeedsOf = new WeakMap<Rule, Specification[]>();
+
 /** Every feed of every writing that connects them (`Rule.writingFeeds`): what `tupled` reads. */
-export const writingFeeds = (rule: Rule): Specification[] => connectedWritings(rule).flatMap(specificationFeeds);
+export const writingFeeds = (rule: Rule): Specification[] => {
+    let fs = writingFeedsOf.get(rule);
+    if (!fs) writingFeedsOf.set(rule, fs = connectedWritings(rule).flatMap(specificationFeeds));
+    return fs;
+};
 
 /**
  * The rule's feeds: those of the writings of its share specification that
  * connect them, not those of the order it is written in, one of each normal
- * form (`Rule.feeds`, jinaga-spec#104). A rule with no connected writing has
- * none. They are the same for the life of a policy: compute them once per
- * rule, when the policy is loaded, not on each request (this reference port
- * recomputes them; see ./README.md).
+ * form (`Rule.feeds`, jinaga-spec#104), those that sort alike dropped first.
+ * A rule with no connected writing has none. They are the same for the life
+ * of a policy: computed once per rule (see ./README.md).
  */
-export const ruleFeeds = (rule: Rule): Specification[] => firstOfNormalForms(writingFeeds(rule));
+export const ruleFeeds = (rule: Rule): Specification[] => {
+    let fs = ruleFeedsOf.get(rule);
+    if (!fs) ruleFeedsOf.set(rule, fs = firstOfNormalForms(firstOfSorted(writingFeeds(rule))));
+    return fs;
+};
+
+/**
+ * The fuel the searches for the normal forms `ruleFeeds` computes leave of
+ * `fuel`, or undefined if they need more (`Rule.fuelLeft`).
+ */
+export const fuelLeft = (fuel: number, rule: Rule): number | undefined => {
+    let f: number | undefined = fuel;
+    for (const s of [rule.share, ...firstOfSorted(writingFeeds(rule))]) {
+        f = normalizeWithin(f, s);
+        if (f === undefined) return undefined;
+    }
+    return f;
+};
+
+/**
+ * The cost check (`Rule.normalizesWithin`): normalizing the rule and its
+ * feeds takes at most `fuel` steps. A policy refuses a rule that fails it
+ * when it loads (jinaga-spec#101), with `normalizeFuel`.
+ */
+export const normalizesWithin = (fuel: number, rule: Rule): boolean => fuelLeft(fuel, rule) !== undefined;
+
+/** The fuel a policy's rules get (`normalizeFuel`). */
+export const normalizeFuel = 10000;
 
 /**
  * The ways the rule may cover the feed: for each feed of the rule
@@ -234,7 +267,7 @@ export function readsAs(s: Specification, w: Specification): boolean {
 export const isConnectable = (rule: Rule): boolean => connectedWritings(rule).some(w => readsAs(rule.share, w));
 
 /** Why a loader refuses a rule (`RuleRefusal`). */
-export type RuleRefusal = "notWellFormed" | "notRooted" | "userNotBound" | "tooManyWritings" | "notConnectable";
+export type RuleRefusal = "notWellFormed" | "notRooted" | "userNotBound" | "tooManyWritings" | "normalizationTooCostly" | "notConnectable";
 
 /**
  * The rule's user query, if any, is one `bound` passes with the share
@@ -250,7 +283,8 @@ export const userBound = (rule: Rule): boolean =>
  * that passes the others; or null. `Rule.check_eq_none` proves it accepts
  * exactly the rules whose share specification's descendants are well formed
  * and rooted, whose user query is bound, whose bound on its writings is
- * within the limit, and which are connectable; T6 on the content read assumes
+ * within the limit, which normalize within `normalizeFuel` steps, and which
+ * are connectable; T6 on the content read assumes
  * the last.
  */
 export function checkRule(rule: Rule): RuleRefusal | null {
@@ -260,6 +294,7 @@ export function checkRule(rule: Rule): RuleRefusal | null {
     if (!isRootedDeep(rule.share)) return "notRooted";
     if (!userBound(rule)) return "userNotBound";
     if (writingBound(rule.share) > writingLimit) return "tooManyWritings";
+    if (!normalizesWithin(normalizeFuel, rule)) return "normalizationTooCostly";
     if (!isConnectable(rule)) return "notConnectable";
     return null;
 }
