@@ -57,14 +57,14 @@ labelling" instead would be algorithm-independent, but no known algorithm
 computes a lexicographically least form efficiently in the worst case, so it
 would not deliver the speed the decision asks for.
 
-### What this changes in the spec (to be filed)
+### What this changes in the spec
 
-- **S1. Drop the limits.** `Policy.check`'s `tooManyWritings`
+- **S1 (jinaga-spec#113). Drop the limits.** `Policy.check`'s `tooManyWritings`
   (`writingBound` ≤ 1000) and `normalizationTooCostly` (`normalizeFuel` =
   10,000 steps) go, with `Rule.fuelLeft`, `Rule.normalizesWithin`, the
   `fuelLeft` field of the content, fact-read and normal-form vectors, and
   `rule-too-many-writings` / `rule-normalization-too-costly` as refusals.
-- **S2. Specify the canonical labelling.** Replace `NormalForm.lean`'s
+- **S2 (jinaga-spec#114). Specify the canonical labelling.** Replace `NormalForm.lean`'s
   least-key search (individualization without refinement, pruned only by checked
   symmetries) with colour refinement + individualization-refinement +
   automorphism pruning, with the three choices fixed. Keep
@@ -74,11 +74,11 @@ would not deliver the speed the decision asks for.
   canonical form serves `Form.equiv`, the correspondences of givens (from the
   automorphism group's orbits), the normal form of a rule, and the feed's
   identity.
-- **S3. Define feed identity.** A feed's wire hash is a hash of its canonical
+- **S3 (jinaga-spec#115). Define feed identity.** A feed's wire hash is a hash of its canonical
   form and its start facts, so it no longer depends on match or condition
   order. This is the "skeleton canonicity (feed hashes)" that `findings.md`
   lists as not started.
-- **S4. Writings without enumeration.** `Rule.feeds` is the union of the
+- **S4 (jinaga-spec#116). Writings without enumeration.** `Rule.feeds` is the union of the
   feeds of every connected writing, and the writings are exponential in the
   rule's size, which is what `writingBound` was guarding. Removing that limit
   needs a characterization of a rule's feeds, up to canonical form, that does
@@ -86,7 +86,7 @@ would not deliver the speed the decision asks for.
   level by which matches can cut, and build each distinct feed once. This is
   open design work. Until it is done, the spec has an unbounded enumeration
   where it had a limit.
-- **S5. Vectors for the standard.** The normal-form vectors pin `fuelLeft`
+- **S5 (jinaga-spec#117). Vectors for the standard.** The normal-form vectors pin `fuelLeft`
   and an expected normal form produced by the current search. Replace them with
   vectors of the canonical form under the specified procedure, of pairs that
   are one or not, and of their correspondences of givens. Add path-joined trees
@@ -149,7 +149,7 @@ Paths are relative to each library.
 - jinaga.net, complies: `Jinaga/Projections/ConnectedSpecification.cs:58`, refused in `FeedBuilder.cs:286`. Agrees on every vector. It is reached only through `FeedBuilder`, which production never calls (the replicator builds the feeds).
 
 **A3. Rooted** (`isRootedDeep`; #101; `Proof.bound` 400).
-- jinaga.js, partial (stricter): `matchStructureError` (`specification-validation.ts:20-35`) requires a match's *first* condition to be a path condition. `(g: Group) { d: Document [ !E { x: Del [x->doc: Document = d] } d->group: Group = g ] } => d` is rooted and connected in the spec, but jinaga.js refuses it. Not filed.
+- jinaga.js, partial (stricter; to relax, decided 2026-12-05): `matchStructureError` (`specification-validation.ts:20-35`) requires a match's *first* condition to be a path condition. `(g: Group) { d: Document [ !E { x: Del [x->doc: Document = d] } d->group: Group = g ] } => d` is rooted and connected in the spec, but jinaga.js refuses it. Not filed.
 - jinaga-server, partial: text endpoints inherit the parser's stricter check. The content proof check has no rootedness clause: `label-before-walk` is bound there, where the spec answers 400 (`proof-bound.ts`). Not filed.
 - jinaga.net, complies: `FeedBuilder.cs:335` `CheckRooted`, at every depth.
 
@@ -224,7 +224,9 @@ Paths are relative to each library.
 - jinaga-server, **diverges** (`router.ts:530-565`, `authorization-keystore.ts:163-177`):
   - there is no `projectsOutputs`: `alias-of-a-given`, `alias-as-a-field-and-a-hash` and `alias-in-a-child` get 200 where the spec gives 403;
   - a proof with no feeds is admitted (`the-document`, `alias-without-feeds`, `predecessor-without-feeds`);
-  - an unauthenticated caller is served, not given 401.
+  - an unauthenticated caller is served, not given 401. The spec will model
+    anonymous readers (jinaga-spec#118), so this is a spec gap, not only a
+    server one.
 
   jinaga-server#323 (open, docs); #321 describes the handler. jinaga.js's `canDistributeToAll([])` returns success, which is where the vacuous admission comes from.
 
@@ -238,7 +240,7 @@ Paths are relative to each library.
 - jinaga-server, **diverges**:
   - the `feedPreVerified` bypass is present (`router.ts:764-768`, `authorization-keystore.ts:207-224`). The probe `intersect` reproduces the leaks: Comment 21 and Member 40 on `comments-beside-a-shared-feed`; Member 45 and Removal 46 on `removals-beside-a-shared-feed`;
   - a denied poll is 200 with an empty page, not 403 (`router.ts:801-807`, commented as intended so that the client keeps polling);
-  - no user check, so an anonymous caller gets pages, not 401;
+  - no user check, so an anonymous caller gets pages, not 401 (to be modelled: jinaga-spec#118);
   - a reserved label is not 400 (A1);
   - count and type mismatches of the givens are 400 (`router.ts:609-618`).
 
@@ -269,18 +271,19 @@ issue was found for it.
 
 ### Spec (jinaga-spec)
 
-1. S1–S5 above: the isomorphism standard and the removal of the limits. S2 and
-   S3 must land before any library's C1/C2/D2 work can be checked against
-   vectors.
-2. Decide two questions the assessment raised:
-   - **Anonymous readers.** jinaga-server serves `/read` and feeds to an
-     unauthenticated caller under rules with no user query (public data). The
-     spec answers 401. Either the spec models a public reader, or the server
-     refuses.
-   - **Stricter rooting.** jinaga.js refuses a match whose first condition is
-     not a path condition. Either the spec adopts that rule, or jinaga.js
-     relaxes to `isRootedDeep`.
-3. Fix `docs/status.md`'s jinaga.net entry (done with this document).
+1. S1–S5 above (jinaga-spec#113–#117): the isomorphism standard and the
+   removal of the limits. S2 and S3 must land before any library's C1/C2/D2
+   work can be checked against vectors; S1 waits on S4.
+2. **Anonymous readers** (jinaga-spec#118, decided 2026-12-05): the spec
+   models them. jinaga-server serves `/read` and feeds to an unauthenticated
+   caller under rules with no user query (public data), and production relies
+   on it. The endpoints read at an optional reader, and a rule with no user
+   query is the only kind that admits an anonymous one. Until #118 lands, the
+   spec's 401 for a missing user is not a divergence to fix in the server.
+3. **Rooting** (decided 2026-12-05): the spec's `isRootedDeep` stands, and
+   jinaga.js relaxes its rule that a match's first condition must be a path
+   condition (jinaga.js item 9).
+4. Fix `docs/status.md`'s jinaga.net entry (done with this document).
 
 ### jinaga.js
 
@@ -301,14 +304,17 @@ issue was found for it.
    (D7; the server's copy is jinaga-server#323 item 4).
 8. **New:** the WebSocket handler re-answers the feed on wake and wakes on
    rules' user queries (D8), or is deprecated.
-9. Decide the stricter rooting rule (spec item 2).
+9. **New:** relax `matchStructureError` (`specification-validation.ts:20-35`)
+   from "the first condition is a path condition" to `isRootedDeep` (some
+   path condition, at every depth), at the parser and at distribution-rule load
+   (A3, D3; decided 2026-12-05).
 
 ### jinaga-server
 
 1. Remove `feedPreVerified` (D7). jinaga-server#323 item 4. This also removes
    its effect on `/load` (D9) and on woken streams (D8).
 2. `/read` per the spec: `projectsOutputs`, refuse a proof with no feeds,
-   and 401 (D4). **New** in this repository's tracker: `findings.md` says it is
+   and 401 for a missing user, once jinaga-spec#118 says which code (D4). **New** in this repository's tracker: `findings.md` says it is
    not filed, and #323 covers the policy.
 3. **New:** answer a denied feed poll with 403, not an empty 200 (D7). The
    stream stays open, as the spec's does.

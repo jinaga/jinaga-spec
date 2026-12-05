@@ -16,7 +16,14 @@ last checked; check the issue before acting on one.
   refusals. This supersedes the limits in the #101 and #104 decisions below.
   The spec work (S1–S5) is in `docs/compliance.md`, "The isomorphism
   standard"; S4, a rule's feeds without enumerating its writings, is open
-  design.
+  design. Filed as jinaga-spec#113 (S1) to #117 (S5).
+- **Anonymous readers are modelled** (decided 2026-12-05, jinaga-spec#118).
+  A read with no user is admitted by rules with no user query, as
+  jinaga-server serves public data today; the endpoints' 401 for a missing
+  user is to be restated.
+- **Rooting is `isRootedDeep`** (decided 2026-12-05). jinaga.js relaxes its
+  "first condition is a path condition" rule to it; the spec does not adopt
+  the stricter rule.
 - **Feeds must defer.** A new client skips the details of a deleted entity, and
   restorable deletes are common. The "levels" algorithm (no filters) was proved
   consistent and rejected for violating deferral: don't propose it again.
