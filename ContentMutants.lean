@@ -116,7 +116,8 @@ def Corr.corr (c : Corr) (s t : Specification) : Corrs := c.cmp (c.prep s) (c.pr
 
 One comparison of canonical forms, parameterized over what it compares
 (`Compare`), and transforms of the specifications compared. With no field
-changed and no transform, `Compare.cmp` is `Specification.correspondences`,
+changed and no transform, `Compare.cmp` is `Specification.correspondences`
+(the same key comparison),
 which `check-content` confirms through `Policy.admits` and
 `Policy.distributes` on every read. -/
 
@@ -124,38 +125,52 @@ def sublists {α : Type} : List α → List (List α)
   | [] => [[]]
   | x :: xs => (sublists xs).flatMap fun ys => [x :: ys, ys]
 
-/-- What a mutant of `Form.equiv` compares. -/
+/-- What a mutant of the comparison of canonical keys compares. -/
 structure Compare where
   /-- The facts of the tuple merged into outer labels (`Form.typed`). -/
   typed : Bool := true
-  /-- The conditions' keys. -/
+  /-- The conditions. -/
   conds : Bool := true
   /-- The conditions inside conditions, in each condition's key. -/
   nested : Bool := true
-  /-- Compare the conditions' keys as a list, in the order written, not as a set. -/
+  /-- Compare the conditions' keys also as a list, in the order written. -/
   ordered : Bool := false
-  /-- Ask only that the first form be within the second. -/
+  /-- Ask only that the first form be the second's with some of its nodes. -/
   within : Bool := false
 
-/-- `Form.equiv`, comparing what `c` says: with no field changed, it is
-`Form.equiv`. -/
-def Compare.equiv (c : Compare) (π : List (Name × Name)) (F F' : Form) : Bool :=
-  let same {α β : Type} (r : α → β → Bool) (xs : List α) (ys : List β) : Bool :=
-    if c.within then xs.all fun x => ys.any (r x) else sameUnder r xs ys
-  let key (O : List Name) : Form → List Nat
-    | .mk e ns ts es cs => (Form.canon O (.mk e ns ts es (if c.nested then cs else []))).2
-  let ks := F.conds.map (key (π.map (·.1)))
-  let ks' := F'.conds.map (key (π.map (·.2)))
-  F.flag == F'.flag && same (labelRelated π) F.nodes F'.nodes && (!c.typed || same (labelRelated π) F.typed F'.typed) &&
-    same (edgeRelated π) F.edges F'.edges && (!c.conds || if c.ordered then ks == ks' else same (· == ·) ks ks')
+/-- Every label a form names, at any depth. -/
+partial def JinagaSpec.Form.mentions : Form → List Name
+  | .mk _ ns ts es cs =>
+    ns.map (·.name) ++ ts.map (·.name) ++ es.flatMap (fun e => [e.1, e.2.labelRight]) ++ cs.flatMap Form.mentions
 
-/-- `Specification.correspondences`, comparing with `c`. -/
+/-- The form with only the nodes `keep`, and what names none of the others. -/
+def JinagaSpec.Form.restrict (keep : List Label) : Form → Form
+  | .mk e ns ts es cs =>
+    let gone := (ns.filter fun l => !keep.any (·.name == l.name)).map (·.name)
+    .mk e keep (ts.filter fun l => !gone.contains l.name)
+      (es.filter fun d => !gone.contains d.1 && !gone.contains d.2.labelRight)
+      (cs.filter fun c => !c.mentions.any gone.contains)
+
+/-- The form as `c` reads it. -/
+def Compare.form (c : Compare) : Form → Form
+  | .mk e ns ts es cs => .mk e ns (if c.typed then ts else [])  es
+      (if !c.conds then [] else if c.nested then cs else cs.map fun | .mk e' ns' ts' es' _ => .mk e' ns' ts' es' [])
+
+/-- The canonical key of the form inside `O`, as `c` reads it: with no field
+changed, `Form.canon`'s. -/
+def Compare.key (c : Compare) (O : List Name) (F : Form) : List Nat :=
+  let F := c.form F
+  let (o, k) := F.canon O
+  if c.ordered then k ++ listKey id (F.conds.map fun x => (x.canon (O ++ o)).2) else k
+
+/-- `Specification.correspondences`, comparing keys as `c` reads them. -/
 def Compare.cmp (c : Compare) (s t : Prep) : Corrs :=
-  -- Within the second, the first's facts are some of the second's.
-  let targets := if c.within then sublists t.form.nodes else [t.form.nodes]
+  -- Within the second, the first is the second with some of its nodes.
+  let targets := if c.within then (sublists t.form.nodes).map (t.form.restrict ·) else [t.form]
   if s.canonical && t.canonical then
-    (bijections s.spec.usedGiven t.spec.usedGiven).filter fun γ => targets.any fun ns =>
-      (bijections s.form.nodes ns).any fun lam => fresh lam γ && c.equiv (lam ++ γ) s.form t.form
+    (bijections s.spec.usedGiven t.spec.usedGiven).filter fun γ =>
+      let k := c.key (γ.map (·.1)) s.form
+      targets.any (c.key (γ.map (·.2)) · == k)
   else []
 
 instance : Inhabited Corr := ⟨{ cmp := ({} : Compare).cmp }⟩

@@ -1,4 +1,4 @@
-import JinagaSpec.Canonical
+import JinagaSpec.CanonKey
 import JinagaSpec.Proofs.Reorder
 import JinagaSpec.Proofs.Flat
 import JinagaSpec.Proofs.NormalForm
@@ -12,16 +12,14 @@ means.
 
 * **A form is a conjunction** (`Form.Sat`): its nodes and typed facts are
   facts of their types, its edges hold, and each condition has a solution
-  exactly when its flag says it must. Forms the exhaustive search relates
-  (`Form.equivSearch`, `Form.equiv` before jinaga-spec#114) are satisfied
-  together, under environments the correspondence relates
-  (`Form.equivSearch_sat`); `Form.equiv` is that search for well-formed forms
-  (`Form.equiv_eq_search`, `Proofs/Correspond.lean`).
+  exactly when its flag says it must. Forms the search relates
+  (`Form.equivSearch`, `CanonKey.lean`) are satisfied together, under
+  environments the correspondence relates (`Form.equivSearch_sat`).
 * **A level's solutions are its form's** (`level_ok`): reading a level's matches in order binds labels that
   satisfy its form, each label bound to the fact of the node it was merged
   into, and every environment that satisfies the form is read so.
 * **Corresponding solutions** (`correspondences_sound`, in
-  `Proofs/Correspond.lean`, which reaches `Form.equiv` through the search): if `γ` is a
+  `Proofs/Correspond.lean`, which reaches the search through the key): if `γ` is a
   correspondence of `s` to `t`, every solution of `s`'s matches from `env` has
   a solution of `t`'s from the facts `γ` gives `t`'s givens
   (`assignment γ env`), binding each fact `s` binds to an unknown to some
@@ -30,17 +28,16 @@ means.
   `t` is one, so `s` keeps from one graph to another whatever solutions `t`
   keeps (T6 for a covered feed's page, `page_local`).
 * **Every canonical specification corresponds to itself** under the identity
-  of its givens (`correspondences_refl`), since its form is closed over its
-  nodes and givens (`levelForm_closed`) and a closed form is one with itself
-  (`Form.equiv_refl`). This is what keeps the comparison from refusing a
-  rule's own feeds (T7).
+  of its givens (`correspondences_refl`): its form has one key with itself.
+  This is what keeps the comparison from refusing a rule's own feeds (T7).
 
 What is not proved: that the decision is complete for equivalence in
 general. Two specifications with the same solutions may have forms no
 correspondence relates (a redundant match, an equality two outer labels
 share), and are then refused. `Specification.correspondences` decides
-whether the canonical forms are one form (`mem_correspondences`), which is
-sound and reflexive, not a decision procedure for equivalence of solutions.
+whether the canonical forms are one form (`mem_correspondences`,
+`Proofs/Correspond.lean`), which is sound and reflexive, not a decision
+procedure for equivalence of solutions.
 -/
 namespace JinagaSpec
 
@@ -81,10 +78,14 @@ theorem labelRelated_typed {π : List (Name × Name)} {σ σ' : Env} (hπ : ∀ 
   simp only [labelRelated, related, Bool.and_eq_true, List.contains_iff_mem, beq_iff_eq] at h
   simp only [Typed, ← hπ _ h.1, h.2]
 
+theorem sameUnder_eq_true {α β : Type} {r : α → β → Bool} {xs : List α} {ys : List β} :
+    sameUnder r xs ys = true ↔ (∀ x ∈ xs, ∃ y ∈ ys, r x y = true) ∧ ∀ y ∈ ys, ∃ x ∈ xs, r x y = true := by
+  simp only [sameUnder, Bool.and_eq_true, List.all_eq_true, List.any_eq_true]
+
 theorem sameUnder_iff {α β : Type} {r : α → β → Bool} {xs : List α} {ys : List β} {P : α → Prop} {Q : β → Prop}
     (h : sameUnder r xs ys = true) (hPQ : ∀ x y, r x y = true → (P x ↔ Q y)) :
     (∀ x ∈ xs, P x) ↔ ∀ y ∈ ys, Q y := by
-  simp only [sameUnder, Bool.and_eq_true, List.all_eq_true, List.any_eq_true] at h
+  rw [sameUnder_eq_true] at h
   constructor
   · intro hx y hy; obtain ⟨x, hx', hr⟩ := h.2 y hy; exact (hPQ x y hr).mp (hx x hx')
   · intro hy x hx; obtain ⟨y, hy', hr⟩ := h.1 x hx; exact (hPQ x y hr).mpr (hy y hy')
@@ -160,29 +161,7 @@ theorem Form.sat_mk {e : Bool} {ns ts : List Label} {es : List Edge} {cs : List 
   rw [Form.Sat]
   simp only [List.mem_attach, true_implies, Subtype.forall]
 
-/-- `Form.equiv` as it was before canonical labelling (jinaga-spec#114): each
-condition related to one of the other by trying every bijection of their
-nodes (`bijections`). The proofs reach `Form.equiv` through it
-(`Form.equiv_eq_search`, `Proofs/Correspond.lean`), and `check-feeds` uses it
-as the oracle of the exhaustive search. -/
-def Form.equivSearch (π : List (Name × Name)) : Form → Form → Bool
-  | .mk e ns ts es cs, .mk e' ns' ts' es' cs' =>
-    e == e' && sameUnder (labelRelated π) ns ns' && sameUnder (labelRelated π) ts ts' &&
-      sameUnder (edgeRelated π) es es' &&
-      cs.attach.all (fun c => cs'.any fun c' =>
-        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equivSearch (lam ++ π) c.1 c') &&
-      cs'.all fun c' => cs.attach.any fun c =>
-        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equivSearch (lam ++ π) c.1 c'
-termination_by F _ => sizeOf F
-decreasing_by all_goals (have := List.sizeOf_lt_of_mem c.2; simp; omega)
-
-theorem Form.equiv_mk {π : List (Name × Name)} {e e' : Bool} {ns ts ns' ts' : List Label} {es es' : List Edge}
-    {cs cs' : List Form} : (Form.mk e ns ts es cs).equiv π (.mk e' ns' ts' es' cs') = true ↔
-      e = e' ∧ sameUnder (labelRelated π) ns ns' = true ∧ sameUnder (labelRelated π) ts ts' = true ∧
-      sameUnder (edgeRelated π) es es' = true ∧
-      sameUnder (fun c c' => (c.canon (π.map (·.1))).2 == (c'.canon (π.map (·.2))).2) cs cs' = true := by
-  simp only [Form.equiv, Bool.and_eq_true, beq_iff_eq, and_assoc]
-
+/-- `Form.equivSearch` of two forms, part by part. -/
 theorem Form.equivSearch_mk {π : List (Name × Name)} {e e' : Bool} {ns ts ns' ts' : List Label} {es es' : List Edge}
     {cs cs' : List Form} : (Form.mk e ns ts es cs).equivSearch π (.mk e' ns' ts' es' cs') = true ↔
       e = e' ∧ sameUnder (labelRelated π) ns ns' = true ∧ sameUnder (labelRelated π) ts ts' = true ∧
@@ -744,21 +723,6 @@ theorem Form.closed_mk {N : List Name} {e : Bool} {ns ts : List Label} {es : Lis
       ∀ c ∈ cs, (c.nodes.map (·.name)).Nodup ∧ (∀ l ∈ c.nodes, l.name ∉ N) ∧ c.Closed (c.nodes.map (·.name) ++ N) := by
   rw [Form.Closed]; simp only [List.mem_attach, true_implies, Subtype.forall]
 
-/-- **A closed form is one form with itself**, each label for itself: each
-condition has its own key on both sides. -/
-theorem Form.equiv_refl {F : Form} {N : List Name} (h : F.Closed N) : F.equiv (N.map fun z => (z, z)) F = true := by
-  obtain ⟨e, ns, ts, es, cs⟩ := F
-  obtain ⟨hl, he, -⟩ := Form.closed_mk.mp h
-  have hrel : ∀ z ∈ N, related (N.map fun z => (z, z)) z z = true := fun z hz => by
-    simp [related]; exact hz
-  have hself : ∀ {α : Type} (r : α → α → Bool) (xs : List α), (∀ x ∈ xs, r x x = true) → sameUnder r xs xs = true :=
-    fun r xs h => by simp only [sameUnder, Bool.and_eq_true, List.all_eq_true, List.any_eq_true]; exact
-      ⟨fun x hx => ⟨x, hx, h x hx⟩, fun x hx => ⟨x, hx, h x hx⟩⟩
-  refine Form.equiv_mk.mpr ⟨rfl, hself _ _ fun l h' => ?_, hself _ _ fun l h' => ?_,
-    hself _ _ fun ed h' => by simp [edgeRelated, hrel _ (he ed h').1, hrel _ (he ed h').2], hself _ _ fun c _ => by simp [Function.comp_def]⟩
-  · simp [labelRelated, hrel _ (hl l (List.mem_append_left _ h'))]
-  · simp [labelRelated, hrel _ (hl l (List.mem_append_right _ h'))]
-
 /-- A level names each of its nodes once. -/
 theorem levelNodes_nodup (hd : Distinct (outer.map (·.name)) ms) : ((levelFacts rep outer ms true).map (·.name)).Nodup := by
   have hn := (names_sublist ms).nodup hd.1
@@ -807,23 +771,7 @@ decreasing_by exact sizeOf_cond_lt hm hc'
 itself. -/
 theorem correspondences_refl {s : Specification} (hc : s.canonical = true) :
     s.usedGiven.map (fun l => (l.name, l.name)) ∈ s.correspondences s := by
-  obtain ⟨hgn, hd, hsc⟩ := canonical_spec hc
-  have hnodes : s.form.nodes = levelFacts id s.usedGiven s.matchList true := by
-    simp only [Specification.form]; rw [levelForm]; rfl
-  simp only [Specification.correspondences, hc, Bool.and_self, ite_true]
-  refine List.mem_filter.mpr ⟨self_mem_bijections _, ?_⟩
-  have hγ : (s.usedGiven.map fun l => (l.name, l.name)).map (·.2) =
-      (s.usedGiven.map fun l => (l.name, l.name)).map (·.1) := by simp
-  simp only [hγ, alignWith_self, Bool.and_eq_true]
-  refine ⟨⟨List.isPerm_iff.2 (by simp [List.map_map, Function.comp_def]), fresh_iff.mpr ⟨?_, ?_, ?_⟩⟩, ?_⟩
-  all_goals try (simpa [List.map_map, Function.comp_def, hnodes] using levelNodes_nodup (rep := id) hd)
-  · simp only [List.mem_map]
-    rintro _ ⟨l, hl, rfl⟩ _ ⟨x, hx, rfl⟩
-    have hn := hd.2 l.name ((names_sublist _).subset (levelNodes_names (List.mem_map_of_mem (hnodes ▸ hl))))
-    have hx := List.mem_map_of_mem (f := (·.name)) hx
-    exact ⟨fun h => hn (by simp only at h; rw [h]; exact hx), fun h => hn (by simp only at h; rw [h]; exact hx)⟩
-  · have := Form.equiv_refl (levelForm_closed s.matchList true id s.usedGiven _ hd hsc (fun z hz => hz) fun z hz => hz)
-    rw [List.map_append, List.map_map, List.map_map] at this
-    rw [hnodes]; exact this
+  simp only [Specification.correspondences, hc, Bool.and_self, ↓reduceIte]
+  exact List.mem_filter.mpr ⟨self_mem_bijections _, by simp [List.map_map, Function.comp_def]⟩
 
 end JinagaSpec

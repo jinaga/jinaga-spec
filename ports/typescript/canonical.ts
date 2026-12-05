@@ -18,15 +18,15 @@
 // joins two outer labels or two types; records the level's facts (`nodes`),
 // the outer facts an unknown was merged into (`typed`), the path conditions
 // between the facts (`edges`), and the forms of its existential conditions.
-// Two forms are equivalent under a correspondence of their labels. The
-// correspondences of two specifications pair the top-level nodes by their
-// places in each form's canonical order (`canon`, the procedure of
-// ./label.ts), and confirm the pairing with `equiv`; the forms of nested
-// conditions are still related by trying each bijection, as in Lean. An
-// implementation may decide the relation any other way that relates the same
-// pairs and yields the same correspondences of givens.
+// The correspondences of two specifications are the bijections of their givens
+// under which the two forms have one canonical key (`canon`, the procedure of
+// ./label.ts), each inside its givens in the bijection's order. In Lean, that
+// is proved to be exactly the bijections under which some bijection of the
+// nodes relates the forms (`mem_correspondences`). An implementation may
+// decide the relation any other way that yields the same correspondences of
+// givens, in the same order.
 
-import { alignWith, canonicalLeaf, colours, invariant, compareKeys, indexIn, listKey, nameKey, roleKey, sortKeys, targetCell } from "./label.ts";
+import { canonicalLeaf, colours, invariant, compareKeys, indexIn, listKey, nameKey, roleKey, sortKeys, targetCell } from "./label.ts";
 import type { CGraph, Key } from "./label.ts";
 import { usedGivens } from "./well-formed.ts";
 import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
@@ -134,24 +134,6 @@ export function bijections(xs: Label[], ys: Label[]): Pairs[] {
     });
 }
 
-/** `lam` pairs labels new to `pi`, each once on each side (`fresh`). */
-const fresh = (lam: Pairs, pi: Pairs) => nodup(lam.map(p => p[0])) && nodup(lam.map(p => p[1])) &&
-    lam.every(([a, b]) => pi.every(([c, d]) => a !== c && b !== d));
-
-const related = (pi: Pairs, a: string, b: string) => pi.some(([c, d]) => c === a && d === b);
-const labelRelated = (pi: Pairs) => (l: Label, m: Label) => related(pi, l.name, m.name) && l.type === m.type;
-
-/** The same path condition under `pi`, as written or from its other end (`edgeRelated`). */
-const edgeRelated = (pi: Pairs) => (e: Edge, f: Edge) =>
-    (related(pi, e[0], f[0]) && related(pi, e[1].labelRight, f[1].labelRight) &&
-        rolesEq(e[1].rolesLeft, f[1].rolesLeft) && rolesEq(e[1].rolesRight, f[1].rolesRight)) ||
-    (related(pi, e[0], f[1].labelRight) && related(pi, e[1].labelRight, f[0]) &&
-        rolesEq(e[1].rolesLeft, f[1].rolesRight) && rolesEq(e[1].rolesRight, f[1].rolesLeft));
-
-/** Each item of `xs` is related to some item of `ys`, and each of `ys` to some of `xs` (`sameUnder`). */
-const sameUnder = <A, B>(r: (a: A, b: B) => boolean, xs: A[], ys: B[]) =>
-    xs.every(x => ys.some(y => r(x, y))) && ys.every(y => xs.some(x => r(x, y)));
-
 /* ---------------- Specifications ---------------- */
 
 /** Every label the matches declare, at any depth (`declaredMatches`). */
@@ -243,39 +225,17 @@ export function canon(outer: string[], F: Form): [string[], Key] {
 }
 
 /**
- * `F` and `G` are one form under the correspondence `pi`: the same flag,
- * related nodes, typed facts and edges, and the same set of conditions'
- * canonical keys, each taken inside the labels `pi` relates, in its order
- * (`Form.equiv`).
- */
-export function equiv(pi: Pairs, F: Form, G: Form): boolean {
-    const outer = pi.map(p => p[0]), outer2 = pi.map(p => p[1]);
-    return F.exists === G.exists && sameUnder(labelRelated(pi), F.nodes, G.nodes) &&
-        sameUnder(labelRelated(pi), F.typed, G.typed) && sameUnder(edgeRelated(pi), F.edges, G.edges) &&
-        sameUnder(keyEq, F.conds.map(c => canon(outer, c)[1]), G.conds.map(c => canon(outer2, c)[1]));
-}
-
-/** The lists hold the same items, as many times each (`List.isPerm`). */
-const isPerm = (xs: string[], ys: string[]): boolean => {
-    const a = [...xs].sort(), b = [...ys].sort();
-    return a.length === b.length && a.every((x, i) => x === b[i]);
-};
-
-/**
  * Each correspondence of `s`'s used givens to `t`'s under which the two are
  * equivalent: a bijection `gamma` of the givens that keeps types, under which
- * the two forms, their nodes paired by their places in the canonical orders
- * (`canon`), are equivalent; empty unless both can be put in canonical form
+ * the two forms have one canonical key, each taken inside its givens in
+ * `gamma`'s order (`canon`); empty unless both can be put in canonical form
  * (`Specification.correspondences`).
  */
 export function correspondences(s: Specification, t: Specification): Pairs[] {
     if (!(canonical(s) && canonical(t))) return [];
     const F = form(s), G = form(t);
-    return bijections(usedGiven(s), usedGiven(t)).filter(gamma => {
-        const align = alignWith(canon(gamma.map(p => p[1]), G)[0], canon(gamma.map(p => p[0]), F)[0]);
-        const lam: Pairs = F.nodes.map(l => [l.name, align(l.name)]);
-        return isPerm(lam.map(p => p[1]), G.nodes.map(l => l.name)) && fresh(lam, gamma) && equiv([...lam, ...gamma], F, G);
-    });
+    return bijections(usedGiven(s), usedGiven(t)).filter(gamma =>
+        keyEq(canon(gamma.map(p => p[0]), F)[1], canon(gamma.map(p => p[1]), G)[1]));
 }
 
 /** The specifications are equivalent (`Specification.equivalent`). */

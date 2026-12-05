@@ -3609,19 +3609,19 @@ finitely many labels of `s` and its givens, so it is decided by
 `renaming-merges` and `renaming-names-a-given` (not legal, and the normal
 forms differ).
 
-*Correspondences.* `Specification.correspondences` pairs the top-level nodes
-of two forms by their places in the canonical orders (`Form.canon`: the same
-procedure on the form's graph, each condition keyed by its own canonical
-key) under each bijection of the givens, and keeps the bijection when
-`Form.equiv` confirms the pairing: sound by construction
-(`correspondences_sound`, `correspondences_refl`), and it finds every
-correspondence the exhaustive search of node bijections finds, in the same
-order (**proved**, `correspondences_eq_search`, below; `check-feeds claims`
-compared the two until then, 1113 pairs on seed 1, all agreeing, and no
-longer does). The exhaustive search enumerated 14! bijections for the
-lopsided tree once it was no longer refused, and ran out of memory (13.7 GB).
-`Form.equiv` no longer searches either: it compares the conditions' canonical
-keys (below).
+*Correspondences.* `Specification.correspondences` keeps each bijection of
+the givens under which the two forms have one canonical key (`Form.canon`:
+the same procedure on the form's graph, each condition keyed by its own
+canonical key), each taken inside its givens in the bijection's order. That
+is exactly the bijections under which the exhaustive search of node
+bijections (`Form.equivSearch`) relates the forms, in the same order
+(**proved**, `mem_correspondences`, `correspondences_eq_search`, below;
+`check-feeds claims` compared the two until then, 1113 pairs on seed 1, all
+agreeing, and no longer does), so sound (`correspondences_sound`) and
+reflexive (`correspondences_refl`). The exhaustive search enumerated 14!
+bijections for the lopsided tree once it was no longer refused, and ran out
+of memory (13.7 GB); it no longer runs anywhere but in the proofs, as the
+meaning of equivalence.
 
 *What the canonical key decides* (`CanonKey.lean`, `Proofs/CanonKey.lean`).
 S3 (jinaga-spec#115) states the two halves as `CanonKeySound` and
@@ -3629,17 +3629,17 @@ S3 (jinaga-spec#115) states the two halves as `CanonKeySound` and
 givens of the same types place by place.
 
 - **One key, one form: proved** (`canonKey_sound : CanonKeySound`). Two forms
-  with one key are equivalent under the pairing `correspondences` tries (each
-  node with the node at its place in the other canonical order), that pairing
-  is a bijection of the nodes and new to the givens (`alignedEquiv`). The
+  with one key are equivalent (`Form.EquivUnder`, over the search) under the
+  pairing of each node with the node at its place in the other canonical
+  order, which is a bijection of the nodes and new to the givens. The
   general form is `canon_sound`: for forms well formed inside labels `O` and
   `O'` of one length (`Form.Wf`), equal keys make the canonical orders, zipped,
-  with `O.zip O'`, a correspondence `Form.equiv` accepts. The induction goes
+  with `O.zip O'`, a correspondence the search accepts. The induction goes
   through the key's parse (`canonKey_split`: a key ends itself, so the
   conditions' keys inside a level's key are read back as a set,
   `levelKey_split`) and, for each condition, through the pairing by canonical
   place (`aligned_mem_bijections`, `aligned_of_equiv`), which is the bijection
-  `Form.equiv`'s search needs to find. It reads only that the canonical order
+  the search needs to find. It reads only that the canonical order
   is some leaf of the search (`canonicalLeaf_found`, from `search_found`), so
   it holds for whichever leaf is returned, with no hypothesis on pruning.
 - **One form, one key: proved** (`canonKey_complete : CanonKeyComplete`,
@@ -3682,34 +3682,32 @@ givens of the same types place by place.
   `Specification.correspondencesSearch`), and a symmetric form relates each
   assignment its automorphisms allow and no other. `correspondencesAgree` is
   gone from `check-feeds claims`.
-- **`Form.equiv` compares keys** (jinaga-spec#114 gap 1). A form's conditions
-  are now related by the set of their canonical keys, each taken inside the
-  labels the correspondence relates in its order, not by trying every
-  bijection of their nodes: `Form.equiv` is no longer recursive. For
-  correspondences that pair labels once on each side around well-formed
-  conditions it is the old search (`Form.equiv_eq_search`); the search is
-  kept as `Form.equivSearch` (`Proofs/Canonical.lean`), the relation the
-  proofs work in (`Form.equivSearch_sat`), and as the statement of
-  `correspondences_eq_search`. Outside those hypotheses the two may differ:
-  `Form.equiv`'s only caller, `correspondences`, checks
-  `Specification.canonical` first, which gives them (`Specification.form_wf`).
-  Every vector is unchanged. The two `Compare` mutants that alter the
-  comparison of conditions now alter the key comparison: "take the
-  conditions' keys without the conditions inside them" (caught by
-  `content/nested-condition-differs`) and "compare the conditions' keys as a
-  list, in the order written" (caught by `content/conditions-in-either-order`).
-- **Cost of comparing keys** (`scripts/s2-measure/Equiv.lean`, interpreted,
-  so relative). On the 1497 calls `correspondences` makes on the content
-  vectors, `Form.equiv` takes 36 µs a call, the old search 5 µs: each call now
-  labels each condition canonically, where the search found the one bijection
-  of a small condition at once. On one negative condition of `n` unknowns of
-  one type, compared with itself, keys cost 0.8, 4.4, 17, 52, 142, 340 and
-  723 ms for `n` = 1 to 7, the search 0.03, 0.07, 0.18, 0.42, 1.8, 9.2 and
-  58 ms: the search grows as `n!`, the keys polynomially, and they cross near
-  `n = 9`. The TypeScript content runner takes about 27 s with keys and 21 s
-  with the search. A port may cache each condition's key: it is the key
-  `Form.canon` already computed for the condition inside the parent's
-  canonical order, but `Form.equiv` asks it in the correspondence's order.
+- **Correspondences compare keys; `Form.equiv` is gone** (jinaga-spec#114
+  gap 1). `Specification.correspondences` compares the two forms' canonical
+  keys under each bijection of the givens and tries no bijection of the
+  nodes, at any depth. An earlier draft kept a `Form.equiv` that paired the
+  nodes by canonical place and compared the conditions' keys, proved equal
+  to the search for well-formed forms; review rejected it, because it made
+  `CanonKeySound` quantify over a relation defined by keys, so "one key, one
+  form" said less than it read. `Form.EquivUnder`, `CanonKeySound` and
+  `CanonKeyComplete` are now stated over the search (`Form.equivSearch`,
+  `CanonKey.lean`), and the key-based `Form.equiv`, its port, the proofs
+  that it is the search, and the measurement script are deleted. Every vector
+  is unchanged. The TypeScript content runner takes 20.1, 19.9 and 19.6 s
+  (21.0, 20.8 and 20.9 s with the key-based `equiv`), the normal-form runner
+  81, 78 and 87 s (84, 95 and 87 s): no cost to decide.
+- **Mutants of the key comparison** (`ContentMutants.lean`, `Compare`, which
+  is `Specification.correspondences` with no field changed). Each is caught
+  by `lake exe vectors` on the named vector:
+
+  | mutant | changes | vector |
+  |---|---|---|
+  | admits_iff: match a rule specification that contains the proof's | compare with the key of the rule's form restricted to some of its nodes (`within`) | `sub-feed-not-covered` |
+  | admits_iff: ignore not-exists conditions | drop the conditions before taking the key (`conds`) | `filter-differs-from-rule` |
+  | admits_iff: take the conditions' keys without the conditions inside them | drop the conditions inside conditions (`nested`) | `nested-condition-differs` |
+  | admits_iff: ignore the facts of the tuple merged into givens | drop the typed facts (`typed`) | `group-in-the-tuple` |
+  | read_admitted: compare the conditions' keys as a list, in the order written | append the conditions' keys in the order written (`ordered`) | `conditions-in-either-order` |
+  | read_admitted: take only the first correspondence | keep only the first bijection | `symmetric-givens` |
 
 *Fuel.* `Specification.normalizeWithin` returns the fuel untouched, so
 `Rule.normalizesWithin` always holds, `normalizationTooCostly` is never

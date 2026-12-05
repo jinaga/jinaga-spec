@@ -3,41 +3,31 @@ import JinagaSpec.Proofs.CanonComplete
 /-!
 # What the canonical key decides (jinaga-spec#114)
 
-The canonical key (`Form.canon`'s `.2`) decides equivalence, and
-`Specification.correspondences` finds every correspondence and no other.
+The canonical key (`Form.canon`'s `.2`) decides equivalence
+(`Form.equivSearch`, `CanonKey.lean`), so `Specification.correspondences`,
+which compares only keys, finds every correspondence and no other.
 
-* **The key decides a condition** (`Form.key_iff`): two forms well formed
-  inside labels `O` and `O'` of one length, each named once, have one
-  canonical key exactly when some bijection of their nodes, new to the
-  labels, relates them under the pairing of `O` and `O'` by place, as the
-  exhaustive search `Form.equivSearch` asks (`canon_sound` one way,
-  `canon_complete` the other).
-* **`Form.equiv` is the exhaustive search** (`Form.equiv_eq_search`):
-  `Form.equiv` compares the conditions' sets of canonical keys, where the
-  search tries every bijection of their nodes; for well-formed forms the two
-  agree. Every theorem about the search (`Form.equivSearch_sat`) is so one
-  about `Form.equiv`.
+* **The key decides a form** (`Form.key_iff`): two forms well formed inside
+  labels `O` and `O'` of one length, each named once, have one canonical key
+  exactly when some bijection of their nodes, new to the labels, makes them
+  one form under it and the pairing of `O` and `O'` by place (`canon_sound`
+  one way, `canon_complete` the other).
 * **One key, one form, both ways** (`canonKey_sound`, `canonKey_complete`,
-  `canonKey_iff`): for canonical specifications inside orders of their used
-  givens, equal keys exactly when the forms are equivalent under the pairing
-  of the givens by place.
-* **The correspondences are exactly the equivalences** (`mem_correspondences`):
-  `γ` is a correspondence of `s` to `t` exactly when both are canonical, `γ` is
-  a bijection of their used givens that keeps types, and some bijection of the
-  nodes relates the forms under `γ`. So the canonical pairing finds what the
-  exhaustive search does (`correspondences_eq_search`), which `check-feeds`
-  checked before this was proved.
-* **Corresponding solutions** (`correspondences_sound`), moved here from
-  `Proofs/Canonical.lean` since it reaches `Form.equiv` through the search.
+  `canonKey_iff`): the same, for canonical specifications inside orders of
+  their used givens.
+* **The correspondences are exactly the equivalences**
+  (`mem_correspondences`): `γ` is a correspondence of `s` to `t` exactly when
+  both are canonical, `γ` is a bijection of their used givens that keeps
+  types, and the forms are equivalent under `γ`. So comparing keys finds what
+  the exhaustive search of every bijection of the nodes does, in the same
+  order (`correspondences_eq_search`).
+* **Corresponding solutions** (`correspondences_sound`).
 -/
 namespace JinagaSpec
 
 variable {g : Graph}
 
 /-! ## The key decides a form -/
-
-theorem Form.wf_congr {F : Form} {N N' : List Name} (h : ∀ x, x ∈ N ↔ x ∈ N') (hF : F.Wf N) : F.Wf N' :=
-  ⟨hF.1, fun l hl hn => hF.2.1 l hl ((h _).2 hn), Form.closed_congr F (fun x => by simp only [List.mem_append, h]) hF.2.2⟩
 
 /-- **One key, one form**, for a form: the pairing of the canonical orders
 by place is a bijection of the nodes under which the search relates them. -/
@@ -72,54 +62,6 @@ theorem Form.key_iff {F G : Form} {O O' : List Name} (hnd : O.Nodup) (hnd' : O'.
   ⟨Form.key_sound hF hG hlen, fun ⟨_, hb, hfr, heq⟩ =>
     Form.key_complete hnd hnd' hlen hF hG ((mem_bijections hb).1 ▸ .refl _) hfr heq⟩
 
-/-- **`Form.equiv` is the exhaustive search** under a correspondence that
-pairs labels once on each side, around conditions well formed inside what it
-relates: each condition's key in place of the search for a bijection of its
-nodes. -/
-theorem Form.equiv_eq_search {F G : Form} {π : List (Name × Name)} (hnd : (π.map (·.1)).Nodup)
-    (hnd' : (π.map (·.2)).Nodup) (hF : ∀ c ∈ F.conds, c.Wf (π.map (·.1))) (hG : ∀ c ∈ G.conds, c.Wf (π.map (·.2))) :
-    F.equiv π G = F.equivSearch π G := by
-  obtain ⟨e, ns, ts, es, cs⟩ := F
-  obtain ⟨e', ns', ts', es', cs'⟩ := G
-  have hπ : (π.map (·.1)).zip (π.map (·.2)) = π := by
-    rw [← List.unzip_fst, ← List.unzip_snd, List.zip_unzip]
-  rw [Bool.eq_iff_iff, Form.equiv_mk, Form.equivSearch_mk, sameUnder_congr (xs := cs) (ys := cs') (r' := fun c c' =>
-    (bijections c.nodes c'.nodes).any fun lam => fresh lam π && c.equivSearch (lam ++ π) c') fun c hc c' hc' => by
-      rw [Bool.eq_iff_iff, beq_iff_eq, Form.key_iff hnd hnd' (by simp) (hF c hc) (hG c' hc'), hπ]
-      simp [List.any_eq_true]]
-
-/-- `Form.equiv_eq_search` for two well-formed forms inside the labels `O`
-and `O'` paired by place, under a bijection of their nodes. -/
-theorem Form.equiv_eq_search_of_wf {F G : Form} {O O' : List Name} {lam : List (Name × Name)} (hF : F.Wf O)
-    (hG : G.Wf O') (hnd : O.Nodup) (hnd' : O'.Nodup) (hlen : O.length = O'.length)
-    (h1 : (lam.map (·.1)).Perm (F.nodes.map (·.name))) (h2 : (lam.map (·.2)).Perm (G.nodes.map (·.name))) :
-    F.equiv (lam ++ O.zip O') G = F.equivSearch (lam ++ O.zip O') G := by
-  obtain ⟨e, ns, ts, es, cs⟩ := F
-  obtain ⟨e', ns', ts', es', cs'⟩ := G
-  have hm1 : (lam ++ O.zip O').map (·.1) = lam.map (·.1) ++ O := by simp [List.map_fst_zip, hlen]
-  have hm2 : (lam ++ O.zip O').map (·.2) = lam.map (·.2) ++ O' := by simp [List.map_snd_zip, hlen]
-  refine Form.equiv_eq_search ?_ ?_ (fun c hc => ?_) (fun c hc => ?_)
-  · rw [hm1, List.nodup_append]
-    exact ⟨h1.nodup_iff.2 hF.1, hnd, fun a ha b hb hab => by
-      subst hab; obtain ⟨l, hl, rfl⟩ := List.mem_map.1 (h1.mem_iff.1 ha); exact hF.2.1 l hl hb⟩
-  · rw [hm2, List.nodup_append]
-    exact ⟨h2.nodup_iff.2 hG.1, hnd', fun a ha b hb hab => by
-      subst hab; obtain ⟨l, hl, rfl⟩ := List.mem_map.1 (h2.mem_iff.1 ha); exact hG.2.1 l hl hb⟩
-  · obtain ⟨hn, hnew, hcl⟩ := (Form.closed_mk.1 hF.2.2).2.2 c hc
-    exact Form.wf_congr (fun x => by rw [hm1, List.mem_append, List.mem_append, h1.mem_iff]) ⟨hn, hnew, hcl⟩
-  · obtain ⟨hn, hnew, hcl⟩ := (Form.closed_mk.1 hG.2.2).2.2 c hc
-    exact Form.wf_congr (fun x => by rw [hm2, List.mem_append, List.mem_append, h2.mem_iff]) ⟨hn, hnew, hcl⟩
-
-/-- `Form.equiv_eq_search` for two canonical specifications' forms, under a
-bijection of their used givens and one of their nodes. -/
-theorem Specification.equiv_eq_search {s t : Specification} {γ lam : List (Name × Name)} (hs : s.canonical = true)
-    (ht : t.canonical = true) (hγ : γ ∈ bijections s.usedGiven t.usedGiven)
-    (h1 : (lam.map (·.1)).Perm (s.form.nodes.map (·.name))) (h2 : (lam.map (·.2)).Perm (t.form.nodes.map (·.name))) :
-    s.form.equiv (lam ++ γ) t.form = s.form.equivSearch (lam ++ γ) t.form := by
-  obtain ⟨o', hp', hty, rfl⟩ := bijections_zip hγ
-  have hlen : (s.usedGiven.map (·.name)).length = (o'.map (·.name)).length := by simpa using (congrArg List.length hty).symm
-  exact Form.equiv_eq_search_of_wf (Specification.form_wf hs (.refl _)) (Specification.form_wf ht (hp'.map _))
-    (canonical_spec hs).1 ((hp'.map _).nodup_iff.2 (canonical_spec ht).1) hlen h1 h2
 
 /-! ## One key, one form, both ways -/
 
@@ -136,17 +78,14 @@ theorem canonKey_setup {s t : Specification} {o o' : List Label} (hs : s.canonic
 /-- **One key, one form** (`CanonKeySound`). -/
 theorem canonKey_sound : CanonKeySound := by
   intro s t o o' hs ht hp hp' hty hk
-  obtain ⟨hF, hG, hnd, hnd', hlen⟩ := canonKey_setup hs ht hp hp' hty
-  obtain ⟨hperm, hf, hq⟩ := aligned_of_equiv hF hG hk (canon_sound _ _ _ _ hF hG hlen hk)
-  simp only [alignedEquiv, Bool.and_eq_true, List.isPerm_iff]
-  refine ⟨⟨hperm, hf⟩, ?_⟩
-  rwa [Form.equiv_eq_search_of_wf hF hG hnd hnd' hlen (by simp [List.map_map, Function.comp_def]) hperm]
+  obtain ⟨hF, hG, -, -, hlen⟩ := canonKey_setup hs ht hp hp' hty
+  obtain ⟨lam, hb, hfr, heq⟩ := Form.key_sound hF hG hlen hk
+  exact ⟨lam, ((mem_bijections hb).1 ▸ .refl _), (mem_bijections hb).2, hfr, heq⟩
 
 /-- **One form, one key** (`CanonKeyComplete`). -/
 theorem canonKey_complete : CanonKeyComplete := by
-  intro s t o o' hs ht hp hp' hty ⟨lam, h1, h2, hfr, heq⟩
+  intro s t o o' hs ht hp hp' hty ⟨lam, h1, _, hfr, heq⟩
   obtain ⟨hF, hG, hnd, hnd', hlen⟩ := canonKey_setup hs ht hp hp' hty
-  rw [Form.equiv_eq_search_of_wf hF hG hnd hnd' hlen h1 h2] at heq
   exact Form.key_complete hnd hnd' hlen hF hG h1 hfr heq
 
 /-- **The key decides equivalence**: two canonical specifications inside
@@ -155,36 +94,38 @@ their forms are equivalent under the pairing of the givens by place. -/
 theorem canonKey_iff {s t : Specification} {o o' : List Label} (hs : s.canonical = true) (ht : t.canonical = true)
     (hp : o.Perm s.usedGiven) (hp' : o'.Perm t.usedGiven) (hty : o.map (·.type) = o'.map (·.type)) :
     (s.form.canon (o.map (·.name))).2 = (t.form.canon (o'.map (·.name))).2 ↔
-      Form.EquivUnder ((o.map (·.name)).zip (o'.map (·.name))) s.form t.form := by
-  refine ⟨fun hk => ?_, canonKey_complete s t o o' hs ht hp hp' hty⟩
-  have := canonKey_sound s t o o' hs ht hp hp' hty hk
-  simp only [alignedEquiv, Bool.and_eq_true, List.isPerm_iff] at this
-  exact ⟨_, by simp [List.map_map, Function.comp_def], this.1.1, this.1.2, this.2⟩
+      Form.EquivUnder ((o.map (·.name)).zip (o'.map (·.name))) s.form t.form :=
+  ⟨canonKey_sound s t o o' hs ht hp hp' hty, canonKey_complete s t o o' hs ht hp hp' hty⟩
 
 /-! ## The correspondences are exactly the equivalences -/
+
+/-- The test `Specification.correspondences` applies to a bijection `γ` of
+two canonical specifications' used givens: one key exactly when the forms
+are equivalent under `γ`, and exactly when the search finds a bijection of
+their nodes that relates them under `γ`. -/
+theorem correspondence_key {s t : Specification} {γ : List (Name × Name)} (hs : s.canonical = true)
+    (ht : t.canonical = true) (hγ : γ ∈ bijections s.usedGiven t.usedGiven) :
+    ((s.form.canon (γ.map (·.1))).2 = (t.form.canon (γ.map (·.2))).2 ↔ Form.EquivUnder γ s.form t.form) ∧
+      ((s.form.canon (γ.map (·.1))).2 = (t.form.canon (γ.map (·.2))).2 ↔
+        ∃ lam ∈ bijections s.form.nodes t.form.nodes, fresh lam γ = true ∧ s.form.equivSearch (lam ++ γ) t.form = true) := by
+  obtain ⟨o', hp', hty, rfl⟩ := bijections_zip hγ
+  obtain ⟨hF, hG, hnd, hnd', hlen⟩ := canonKey_setup hs ht (.refl _) hp' hty.symm
+  rw [List.map_fst_zip (Nat.le_of_eq hlen), List.map_snd_zip (Nat.le_of_eq hlen.symm)]
+  exact ⟨canonKey_iff hs ht (.refl _) hp' hty.symm, Form.key_iff hnd hnd' hlen hF hG⟩
 
 /-- **The correspondences are exactly the equivalences**: `γ` is a
 correspondence of `s` to `t` exactly when both are canonical, `γ` is a
 bijection of their used givens that keeps types, and the forms are one under
-`γ` and some bijection of their nodes. The canonical pairing misses none. -/
+`γ` and some bijection of their nodes. Comparing keys misses none. -/
 theorem mem_correspondences {s t : Specification} {γ : List (Name × Name)} :
     γ ∈ s.correspondences t ↔ s.canonical = true ∧ t.canonical = true ∧ γ ∈ bijections s.usedGiven t.usedGiven ∧
       Form.EquivUnder γ s.form t.form := by
-  simp only [Specification.correspondences]
-  split
-  · rename_i hc
-    simp only [Bool.and_eq_true] at hc
-    simp only [hc.1, hc.2, List.mem_filter, Bool.and_eq_true, List.isPerm_iff, true_and]
-    refine and_congr_right fun hγ => ⟨fun ⟨⟨hp, hf⟩, hq⟩ => ⟨_, by simp [List.map_map, Function.comp_def], hp, hf, hq⟩,
-      fun hE => ?_⟩
-    obtain ⟨o', hp', hty, rfl⟩ := bijections_zip hγ
-    obtain ⟨-, -, -, -, hlen⟩ := canonKey_setup hc.1 hc.2 (.refl _) hp' hty.symm
-    have := canonKey_sound s t _ o' hc.1 hc.2 (.refl _) hp' hty.symm
-      ((canonKey_iff hc.1 hc.2 (.refl _) hp' hty.symm).2 hE)
-    simp only [alignedEquiv, Bool.and_eq_true, List.isPerm_iff] at this
-    rwa [List.map_fst_zip (Nat.le_of_eq hlen), List.map_snd_zip (Nat.le_of_eq hlen.symm)]
-  · rename_i hc
-    simp only [List.not_mem_nil, false_iff]
+  rw [Specification.correspondences]
+  by_cases hc : (s.canonical && t.canonical) = true
+  · simp only [Bool.and_eq_true] at hc
+    simp only [hc.1, hc.2, Bool.and_self, ↓reduceIte, List.mem_filter, beq_iff_eq, true_and]
+    exact and_congr_right fun hγ => (correspondence_key hc.1 hc.2 hγ).1
+  · simp only [hc, Bool.false_eq_true, ↓reduceIte, List.not_mem_nil, false_iff]
     rintro ⟨h1, h2, -⟩
     simp [h1, h2] at hc
 
@@ -198,24 +139,30 @@ def Specification.correspondencesSearch (s t : Specification) : List (List (Name
       (bijections s.form.nodes t.form.nodes).any fun lam => fresh lam γ && s.form.equivSearch (lam ++ γ) t.form
   else []
 
-/-- **The canonical pairing finds what the exhaustive search does**, in the
-same order. -/
+/-- **Comparing keys finds what the exhaustive search does**, in the same
+order. -/
 theorem correspondences_eq_search (s t : Specification) : s.correspondences t = s.correspondencesSearch t := by
   rw [Specification.correspondences, Specification.correspondencesSearch]
   by_cases hc : (s.canonical && t.canonical) = true
   · simp only [hc, ↓reduceIte]
     simp only [Bool.and_eq_true] at hc
     refine List.filter_congr fun γ hγ => ?_
-    have hm := (mem_correspondences (s := s) (t := t) (γ := γ))
-    simp only [Specification.correspondences, hc.1, hc.2, Bool.and_self, ↓reduceIte, List.mem_filter] at hm
-    rw [Bool.eq_iff_iff, List.any_eq_true]
-    refine (and_iff_right hγ).symm.trans (hm.trans ?_)
-    simp only [hγ, true_and]
-    obtain ⟨o', hp', hty, rfl⟩ := bijections_zip hγ
-    obtain ⟨hF, hG, hnd, hnd', hlen⟩ := canonKey_setup hc.1 hc.2 (.refl _) hp' hty.symm
-    rw [← canonKey_iff hc.1 hc.2 (.refl _) hp' hty.symm, Form.key_iff hnd hnd' hlen hF hG]
+    rw [Bool.eq_iff_iff, beq_iff_eq, (correspondence_key hc.1 hc.2 hγ).2, List.any_eq_true]
     simp only [Bool.and_eq_true]
   · simp only [hc, Bool.false_eq_true, ↓reduceIte]
+
+/-- `mem_correspondences` as the search reads it: some bijection of the
+nodes, new to `γ`, under which the forms are one. -/
+theorem mem_correspondences_search {s t : Specification} {γ : List (Name × Name)} :
+    γ ∈ s.correspondences t ↔ s.canonical = true ∧ t.canonical = true ∧ γ ∈ bijections s.usedGiven t.usedGiven ∧
+      ∃ lam ∈ bijections s.form.nodes t.form.nodes, fresh lam γ = true ∧ s.form.equivSearch (lam ++ γ) t.form = true := by
+  rw [correspondences_eq_search, Specification.correspondencesSearch]
+  by_cases hc : (s.canonical && t.canonical) = true
+  · simp only [Bool.and_eq_true] at hc
+    simp [hc.1, hc.2]
+  · simp only [hc, Bool.false_eq_true, ↓reduceIte, List.not_mem_nil, false_iff]
+    rintro ⟨h1, h2, -⟩
+    simp [h1, h2] at hc
 
 /-! ## Corresponding solutions -/
 
@@ -231,7 +178,6 @@ theorem correspondences_sound {s t : Specification} {γ : List (Name × Name)} (
       (∀ x ∈ names s.matchList, ∃ y ∈ names t.matchList, σ x = σ' y) ∧
       ∀ g' : Graph, σ' ∈ evalMatches g' (assignment γ env) t.matchList → σ ∈ evalMatches g' env s.matchList := by
   obtain ⟨hcs, hct, hγb, lam, h1, h2, hfr, heq⟩ := mem_correspondences.1 hγ
-  rw [Specification.equiv_eq_search hcs hct hγb h1 h2] at heq
   have hγnd : (γ.map (·.2)).Nodup := by
     obtain ⟨-, h⟩ := mem_bijections hγb
     exact h.nodup_iff.mpr (canonical_spec hct).1

@@ -227,17 +227,16 @@ last checked; check the issue before acting on one.
   matches stay two facts, both bound (`givens-equated`, `given-named-twice`).
   `e = d` after a path is the same fact as its hand-merged form
   (`merged-under-the-alias-rule`), and dropping it changes the form
-  (`dropped-identity`, jinaga/jinaga.js#478). The correspondences pair the
-  top-level nodes by their places in the two forms' canonical orders
-  (`Form.canon`, jinaga-spec#114) and confirm the pairing with `Form.equiv`:
-  sound by construction (`correspondences_sound`), and it finds every
-  correspondence the exhaustive search finds (`correspondences_eq_search`).
-  Equal canonical keys exactly when the forms are equivalent under the
-  pairing of the givens (`canonKey_iff`, from `canonKey_sound` and
-  `canonKey_complete`; `findings.md`, "What the canonical key decides").
-  `Form.equiv` relates nested conditions by their canonical keys, not by
-  trying bijections (`Form.equiv_eq_search`); that is slower on the content
-  vectors (decision pending: `findings.md`, "Cost of comparing keys"). The port's
+  (`dropped-identity`, jinaga/jinaga.js#478). The correspondences are the
+  bijections of the givens under which the two forms have one canonical key
+  (`Form.canon`, jinaga-spec#114): exactly the bijections under which the
+  exhaustive search (`Form.equivSearch`) relates the forms
+  (`mem_correspondences`, `correspondences_eq_search`), so sound
+  (`correspondences_sound`) and complete for that search. Equal canonical
+  keys exactly when the forms are equivalent under the pairing of the givens
+  (`canonKey_iff`, from `canonKey_sound` and `canonKey_complete`;
+  `findings.md`, "What the canonical key decides"). No bijection search runs:
+  the search is only the meaning, in the proofs. The port's
   `canonical.ts` replaces `skeleton.ts`, and the probe's `skeleton` check is
   now `canonical`.
 - **A fact read is decided per feed** (jinaga-spec#83, decided 2026-12-03;
@@ -357,7 +356,7 @@ last checked; check the issue before acting on one.
   invariant under rewriting a rule to the same normal form, which every
   legal renaming and reordering has (decision above). Left: a renaming that
   is not a function of names (sibling scopes' labels of one name named
-  apart); canonical naming could also replace `Form.equiv`; that a writing reads as
+  apart); canonical keys replaced `Form.equiv` (jinaga-spec#114); that a writing reads as
   the rule does is checked (`Specification.readsAs`), not proved; that the
   cut orders and the deduplication lose no feed is checked (`check-feeds`),
   not proved. jinaga/jinaga.js#480 waits on the decision.

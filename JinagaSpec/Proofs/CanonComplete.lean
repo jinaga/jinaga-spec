@@ -117,10 +117,6 @@ theorem related_graph {D : List Name} {ρ : Name → Name} {a b : Name} :
   simp only [related, List.contains_iff_mem, List.mem_map, Prod.mk.injEq]
   exact ⟨fun ⟨x, hx, e1, e2⟩ => ⟨e1 ▸ hx, e1 ▸ e2.symm⟩, fun ⟨hx, e⟩ => ⟨a, hx, rfl, e.symm⟩⟩
 
-theorem sameUnder_spec {α β : Type} {r : α → β → Bool} {xs : List α} {ys : List β} (h : sameUnder r xs ys = true) :
-    (∀ x ∈ xs, ∃ y ∈ ys, r x y = true) ∧ ∀ y ∈ ys, ∃ x ∈ xs, r x y = true := by
-  simpa only [sameUnder, Bool.and_eq_true, List.all_eq_true, List.any_eq_true] using h
-
 /-- The two edges of the graph of a form that a path condition gives, one
 from each end. -/
 abbrev edgePair (d : Edge) : List (Name × List Nat × Name) :=
@@ -166,21 +162,18 @@ theorem formEdgeKey_eq {num num' : Name → List Nat} {d d' : Edge}
   · rfl
   · rename_i h₁ h₂; exact absurd ((List.le_total _ _).resolve_left h₂) h₁
 
-theorem eraseDups_sublist {α : Type} [BEq α] [LawfulBEq α] : ∀ (n : Nat) (l : List α), l.length ≤ n →
-    l.eraseDups.Sublist l
-  | _, [], _ => by simp
-  | n + 1, a :: as, h => by
+theorem eraseDups_sublist {α : Type} [BEq α] [LawfulBEq α] : ∀ l : List α, l.eraseDups.Sublist l
+  | [] => by simp
+  | a :: as => by
     rw [List.eraseDups_cons]
-    exact ((eraseDups_sublist n _ (Nat.le_trans (List.length_filter_le _ _) (Nat.le_of_succ_le_succ h))).trans
-      List.filter_sublist).cons_cons a
+    exact ((eraseDups_sublist _).trans List.filter_sublist).cons_cons a
+termination_by l => l.length
+decreasing_by exact Nat.lt_succ_of_le (List.length_filter_le _ _)
 
 /-- Keys with the same members have the same `setKey`. -/
 theorem setKey_congr {ks ks' : List (List Nat)} (h : ∀ k, k ∈ ks ↔ k ∈ ks') : setKey ks = setKey ks' := by
   have sorted : ∀ ks : List (List Nat), ((sortKeys ks).eraseDups).Pairwise (· ≤ ·) := fun ks =>
-    ((List.pairwise_mergeSort (le := fun a b => decide (a ≤ b))
-      (fun _ _ _ h1 h2 => decide_eq_true (List.le_trans (of_decide_eq_true h1) (of_decide_eq_true h2)))
-      (fun a b => by rcases List.le_total a b with h | h <;> simp [h]) ks).sublist
-        (eraseDups_sublist _ _ (Nat.le_refl _))).imp of_decide_eq_true
+    (mergeSort_key_sorted id ks).sublist (eraseDups_sublist _)
   unfold setKey
   congr 1
   refine List.Perm.eq_of_pairwise (fun a b _ _ h1 h2 => List.le_antisymm h1 h2) (sorted ks) (sorted ks') ?_
@@ -235,9 +228,9 @@ theorem parts : e = e' ∧
       l.name ∈ Form.dom O (.mk e ns ts es cs) ∧ l'.name = ρ l.name ∧ l.type = l'.type := fun hl => by
     simp only [labelRelated, Bool.and_eq_true, related_graph, beq_iff_eq] at hl
     exact ⟨hl.1.1, hl.1.2, hl.2⟩
-  obtain ⟨hn1, hn2⟩ := sameUnder_spec hn
-  obtain ⟨ht1, ht2⟩ := sameUnder_spec ht
-  obtain ⟨hd1, hd2⟩ := sameUnder_spec hd
+  obtain ⟨hn1, hn2⟩ := sameUnder_eq_true.1 hn
+  obtain ⟨ht1, ht2⟩ := sameUnder_eq_true.1 ht
+  obtain ⟨hd1, hd2⟩ := sameUnder_eq_true.1 hd
   exact ⟨he, fun l hl => (hn1 l hl).imp fun _ ⟨h1, h2⟩ => ⟨h1, (lab h2).2⟩,
     fun l hl => (hn2 l hl).imp fun _ ⟨h1, h2⟩ => ⟨h1, (lab h2).2⟩,
     fun l hl => (ht1 l hl).imp fun _ ⟨h1, h2⟩ => ⟨h1, lab h2⟩,
@@ -386,7 +379,7 @@ theorem leafKey (hIH : ∀ c ∈ cs, ∀ c' ∈ cs', Form.KeyInv c c') {o : List
     obtain ⟨hcorr, hmap⟩ := h.cond ho hc hc' hb hf hq
     rw [← hmap]
     exact (hIH c hc c' hc' _ _ hcorr).symm
-  obtain ⟨hc1, hc2⟩ := sameUnder_spec hc
+  obtain ⟨hc1, hc2⟩ := sameUnder_eq_true.1 hc
   congr 1
   congr 1
   congr 1
@@ -464,9 +457,7 @@ theorem alignWith_perm {U o₁ o₂ : List Name} (hU : U.Nodup) (h₁ : o₁.Per
     obtain ⟨hx, e⟩ := (hzip _ _).1 (mem_zip_swap this)
     exact ⟨_, hx, e.symm⟩
   · by_cases ha : a ∈ U <;> by_cases hb : b ∈ U
-    · have e1 := (mem_zip_iff_align hnd₁ hlen.symm _ _).1 (mem_zip_swap ((hzip a _).2 ⟨ha, rfl⟩))
-      have e2 := (mem_zip_iff_align hnd₁ hlen.symm _ _).1 (mem_zip_swap ((hzip b _).2 ⟨hb, rfl⟩))
-      rw [e1.2, e2.2, hab]
+    · exact alignWith_injOn hnd₂ hnd₁ hlen (h₂.mem_iff.2 ha) (h₂.mem_iff.2 hb) hab
     · exact absurd (hkeep b hb ▸ hab ▸ hin a ha) hb
     · exact absurd (hkeep a ha ▸ hab.symm ▸ hin b hb) ha
     · rwa [hkeep a ha, hkeep b hb] at hab
@@ -587,16 +578,13 @@ of `alignWith` on the first, which is injective there. -/
 theorem zip_graph {O O' : List Name} (hnd : O.Nodup) (hnd' : O'.Nodup) (hlen : O.length = O'.length) :
     (∀ p, p ∈ O.zip O' ↔ p ∈ O.map fun x => (x, alignWith O' O x)) ∧
       ∀ a ∈ O, ∀ b ∈ O, alignWith O' O a = alignWith O' O b → a = b := by
-  refine ⟨fun ⟨x, y⟩ => ?_, fun a ha b hb hab => ?_⟩
-  · rw [mem_zip_iff_align hnd hlen, List.mem_map]
-    simp only [Prod.mk.injEq]
-    constructor
-    · rintro ⟨hx, rfl⟩
-      exact ⟨x, hx, rfl, rfl⟩
-    · rintro ⟨x, hx, rfl, rfl⟩
-      exact ⟨hx, rfl⟩
-  · have e1 := (mem_zip_iff_align hnd' hlen.symm _ _).1 (mem_zip_swap ((mem_zip_iff_align hnd hlen a _).2 ⟨ha, rfl⟩))
-    have e2 := (mem_zip_iff_align hnd' hlen.symm _ _).1 (mem_zip_swap ((mem_zip_iff_align hnd hlen b _).2 ⟨hb, rfl⟩))
-    rw [e1.2, e2.2, hab]
+  refine ⟨fun ⟨x, y⟩ => ?_, fun _ ha _ hb => alignWith_injOn hnd hnd' hlen ha hb⟩
+  rw [mem_zip_iff_align hnd hlen, List.mem_map]
+  simp only [Prod.mk.injEq]
+  constructor
+  · rintro ⟨hx, rfl⟩
+    exact ⟨x, hx, rfl, rfl⟩
+  · rintro ⟨x, hx, rfl, rfl⟩
+    exact ⟨hx, rfl⟩
 
 end JinagaSpec

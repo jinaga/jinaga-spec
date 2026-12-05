@@ -21,8 +21,7 @@ import JinagaSpec.Proofs.Canonical
   so needs no hypothesis on pruning.
 
 `CanonKeyComplete`, the other half, is proved in `Proofs/CanonComplete.lean`,
-and both are assembled for specifications, with `Form.equiv` in place of the
-search `Form.equivSearch` this file works with, in `Proofs/Correspond.lean`.
+and both are assembled for specifications in `Proofs/Correspond.lean`.
 -/
 namespace JinagaSpec
 
@@ -247,6 +246,14 @@ theorem mem_zip_iff_align : ∀ {o o' : List Name}, o.Nodup → o.length = o'.le
       exact ⟨fun h => h.elim id fun ⟨h', _⟩ => absurd h' (List.nodup_cons.1 hnd).1, .inl⟩
     · simp only [h, ↓reduceIte, Prod.mk.injEq, false_and, false_or, Ne.symm h]
 
+/-- Two orders without repetition, of one length: `alignWith` of them is
+injective on the first. -/
+theorem alignWith_injOn {o o' : List Name} (hnd : o.Nodup) (hnd' : o'.Nodup) (hl : o.length = o'.length) {a b : Name}
+    (ha : a ∈ o) (hb : b ∈ o) (h : alignWith o' o a = alignWith o' o b) : a = b := by
+  have e1 := (mem_zip_iff_align hnd' hl.symm _ _).1 (mem_zip_swap ((mem_zip_iff_align hnd hl a _).2 ⟨ha, rfl⟩))
+  have e2 := (mem_zip_iff_align hnd' hl.symm _ _).1 (mem_zip_swap ((mem_zip_iff_align hnd hl b _).2 ⟨hb, rfl⟩))
+  rw [e1.2, e2.2, h]
+
 /-- How a level's key writes a label in scope says where it is: two labels
 written alike are at one place of the nodes' orders or of the outer labels. -/
 theorem formNum_rel {O o O' o' : List Name} {x x' : Name} (h : formNum O o x = formNum O' o' x')
@@ -440,11 +447,6 @@ theorem edgeRelated_of_key {O o O' o' : List Name} {d d' : Edge}
   · simp [edgeRelated, rel ha (.inr rfl) (.inl rfl), rel hb (.inl rfl) (.inr rfl), hL, hR]
   · simp [edgeRelated, rel ha (.inr rfl) (.inr rfl), rel hb (.inl rfl) (.inl rfl), hL, hR]
 
-theorem sameUnder_of {α β : Type} {r : α → β → Bool} {xs : List α} {ys : List β}
-    (h1 : ∀ x ∈ xs, ∃ y ∈ ys, r x y = true) (h2 : ∀ y ∈ ys, ∃ x ∈ xs, r x y = true) : sameUnder r xs ys = true := by
-  simp only [sameUnder, Bool.and_eq_true, List.all_eq_true, List.any_eq_true]
-  exact ⟨h1, h2⟩
-
 theorem labelRelated_iff {π : List (Name × Name)} {l l' : Label} :
     labelRelated π l l' = true ↔ (l.name, l'.name) ∈ π ∧ l.type = l'.type := by
   simp [labelRelated, related]
@@ -467,8 +469,7 @@ theorem Form.wf_cond {O o N : List Name} {c : Form} (hp : ∀ x, x ∈ o ↔ x �
 
 /-- **The pairing by canonical places**: if the canonical orders, paired by
 place, relate two well-formed forms of one key, so do the nodes of the first
-paired with their places' nodes of the second (`alignedEquiv`'s pairing),
-which is a bijection of the nodes, new to the labels around them. -/
+paired with their places' nodes of the second, which is a bijection of the nodes, new to the labels around them. -/
 theorem aligned_of_equiv {F G : Form} {O O' : List Name} (hF : F.Wf O) (hG : G.Wf O')
     (hk : (F.canon O).2 = (G.canon O').2)
     (h : F.equivSearch ((F.canon O).1.zip (G.canon O').1 ++ O.zip O') G = true) :
@@ -539,9 +540,9 @@ theorem leaf_sound : ∀ (F G : Form) (O O' o o' : List Name), F.Wf O → G.Wf O
       rwa [Form.equivSearch_congr c c' (π' := c.nodes.map (fun l => (l.name,
         alignWith (c'.canon (O' ++ o')).1 (c.canon (O ++ o)).1 l.name)) ++ (O ++ o).zip (O' ++ o')) fun p => by
           simp only [List.mem_append, memb]]
-    refine Form.equivSearch_mk.2 ⟨he, sameUnder_of (fun l hl => ?_) (fun l' hl' => ?_),
-      sameUnder_of (fun l hl => ?_) (fun l' hl' => ?_), sameUnder_of (fun d hd => ?_) (fun d' hd' => ?_),
-      sameUnder_of (fun c hc => ?_) (fun c' hc' => ?_)⟩
+    refine Form.equivSearch_mk.2 ⟨he, sameUnder_eq_true.2 ⟨fun l hl => ?_, fun l' hl' => ?_⟩,
+      sameUnder_eq_true.2 ⟨fun l hl => ?_, fun l' hl' => ?_⟩, sameUnder_eq_true.2 ⟨fun d hd => ?_, fun d' hd' => ?_⟩,
+      sameUnder_eq_true.2 ⟨fun c hc => ?_, fun c' hc' => ?_⟩⟩
     · obtain ⟨l', hl', hz, ht⟩ := hty l hl
       exact ⟨l', hl', labelRelated_iff.2 ⟨List.mem_append_left _ hz, ht⟩⟩
     · obtain ⟨l, hl, hz, ht⟩ := hty' l' hl'

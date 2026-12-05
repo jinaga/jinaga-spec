@@ -78,11 +78,11 @@ would not deliver the speed the decision asks for.
   and `normalize_reorders` hold as before, and `orderings_complete` is
   succeeded by `canonicalLeaf_least`. `Form.canon`
   (`Canonical.lean`) runs it on a form, and `Specification.correspondences`
-  pairs the nodes of the two canonical orders, confirmed by `Form.equiv`.
+  keeps the bijections of the givens under which the two forms have one key.
   Equal keys exactly when the forms are equivalent under the pairing of the
-  givens (`canonKey_iff`), the canonical pairing finds every correspondence
-  (`mem_correspondences`, `correspondences_eq_search`), and `Form.equiv`
-  relates nested conditions by their canonical keys (`Form.equiv_eq_search`). No fuel: `normalizeWithin`
+  givens (`canonKey_iff`), so the correspondences are exactly the
+  equivalences the exhaustive search (`Form.equivSearch`) finds
+  (`mem_correspondences`, `correspondences_eq_search`). No fuel: `normalizeWithin`
   leaves it untouched, so `normalizationTooCostly` never fires until S1
   removes it.
 - **S3 (jinaga-spec#115). Define feed identity.** A feed's wire hash is a hash of its canonical
