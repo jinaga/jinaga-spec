@@ -315,4 +315,16 @@ mutual
     | .existential _ ms :: cs => RootedMatches ms ∧ RootedConditions cs
 end
 
+mutual
+  /-- `RootedMatches`, decided (`isRootedMatches_iff`). -/
+  def isRootedMatches : List Match → Bool
+    | [] => true
+    | .mk _ cs :: rest => cs.any (·.isPath) && isRootedConditions cs && isRootedMatches rest
+
+  def isRootedConditions : List Condition → Bool
+    | [] => true
+    | .path _ :: cs => isRootedConditions cs
+    | .existential _ ms :: cs => isRootedMatches ms && isRootedConditions cs
+end
+
 end JinagaSpec

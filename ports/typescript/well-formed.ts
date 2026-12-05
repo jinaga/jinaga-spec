@@ -145,7 +145,7 @@ export function isConnected(specification: Specification): boolean {
 }
 
 /** Labels the matches name but do not bind. `inner` holds the labels bound around them. */
-function freeIn(inner: string[], matches: Match[]): string[] {
+export function freeIn(inner: string[], matches: Match[]): string[] {
     return matches.flatMap(m => m.conditions.flatMap(c => c.type === "path"
         ? (inner.includes(c.labelRight) ? [] : [c.labelRight])
         : freeIn([...inner, ...c.matches.map(n => n.unknown.name)], c.matches)));
@@ -163,7 +163,7 @@ export function usedGivens<G extends { label: Label }>(given: G[], matches: Matc
  * product; and it passes `isConnected`, so each filter's matches are joined to
  * it (`isJoined`).
  */
-const isJoined = (f: Specification): boolean =>
+export const isJoined = (f: Specification): boolean =>
     isConnected(f) && isConnected(asFeed(f.given, f.matches.map(paths)));
 
 /**

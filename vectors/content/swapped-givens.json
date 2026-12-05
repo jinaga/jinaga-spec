@@ -113,7 +113,25 @@
          "labelRight": "b"}]}],
      "given":
      [{"label": {"type": "Group", "name": "a"}, "conditions": []},
-      {"label": {"type": "Group", "name": "b"}, "conditions": []}]}}],
+      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "primary"}],
+         "labelRight": "a"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "secondary"}],
+         "labelRight": "b"}]}],
+     "given":
+     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
+      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+    "fuelLeft": 9998,
+    "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

@@ -440,6 +440,24 @@ hash function:
   `Removal` of the membership and given back by a `Restore` of the removal, a
   Member's the membership's own user, and a user's own documents, hidden by a
   `Ban` and given back by an `Unban` (`ban-and-unban`), the user themselves.
+  Each rule carries `connectable` (`Rule.isConnectable`, jinaga-spec#104):
+  whether some writing of its share specification, in an order the scope
+  allows, connects every feed and reads as the rule does. A rule's feeds are
+  the same for the life of a policy: a port computes them once, when it
+  loads the policy (`ports/typescript/README.md`). A port must
+  compute the same; `admits_local` (T6) assumes it of every rule, and
+  `rule-without-connected-order` has a rule for which it is false. Each rule
+  also carries `normalForm`, the normal form of its share specification
+  (`Specification.normalize`, `NormalForm.lean`: unknowns named `u0`, `u1`,
+  ... canonically, matches and conditions sorted, projections dropped), which
+  a port's normal form must equal: it is what makes the rule's feeds the
+  same for every legal renaming and reordering of it; and `fuelLeft`, what
+  the searches for the normal forms of the rule and its writing feeds leave
+  of `normalizeFuel` steps (`Rule.fuelLeft`), or null if they need more, in
+  which case a policy refuses the rule at load. `rule-reuses-a-label` has a
+  rule whose two negative conditions declare one label, written again with
+  them apart: a renaming that is no function of names, so the normal forms
+  differ, while the fact read and Relevant(u, G) are the same.
 
 The key must be one the rule's solution binds to an unknown: not an ancestor
 of such a fact (`banned-prior`), not a given the rule does not match
@@ -478,6 +496,19 @@ first, whose feeds in that order are not joined, returns the comment to a
 proof written author first, as the rule written author first does: 200
 (`rule-feed-not-joined`, `returns_indistinguishable`).
 
+A case may also hold fact reads (jinaga-spec#104): `factReads`, each a
+`read` (user and givens) of the case's specification on the store the steps
+end with, with the answer of `POST /read` (`expected`, as in `fact-read/`
+below); `rewritten`, the same rules written another way; and `relevant`, for
+each reader, Relevant(u, G) on that store (`Policy.Relevant`: the facts of
+every tuple of a feed of a rule, run with givens under which the rule names
+the reader, and their ancestors, sorted). A rule's feeds are those of every
+writing of it that connects every feed (`Rule.feeds`), so the reads and
+Relevant(u, G) must be the same under `rules` and under `rewritten`
+(`Policy.distributes_rewrite`, `Policy.relevant_rewrite`).
+`rule-feed-not-joined`: the author-first proof is distributed under the
+document-first rule.
+
 A save is a batch: `save` holds its facts, `fresh` says whether the batch
 is fresh on the store before it (`isFresh`: no stored fact has the id of one of
 its facts, or names one as a predecessor), and `closed` whether every
@@ -507,7 +538,7 @@ their reads expect 400 (RR-1).
   "policy": {
     "content": [ { "fact": 10, "hash": "#plan", "maxLength": 100 } ],
     "writers": [ { "user": 100, "fact": 10 } ],
-    "rules": [ { "share": { ... }, "shareText": "(g: Group) { d: Document [ ... ] } => d",
+    "rules": [ { "share": { ... }, "shareText": "(g: Group) { d: Document [ ... ] } => d", "connectable": true, "normalForm": { ... },
                  "user": { ... }, "userText": "(g: Group) { m: Member [ ... ] ... } => u" }, ... ]
   },
   "steps": [
@@ -584,6 +615,30 @@ bytes whose byte `i` is `i mod 256`, for an object too large to inline.
 `ports/typescript/run-content-hash-vectors.ts` (`npm run content-hash`) runs
 them.
 
+## `normal-form/<name>.json`
+
+The normal form of a rule whose unknowns tie for the next number, and the
+cost check's count (jinaga-spec#104). Generated from
+`JinagaSpec/NormalFormCases.lean`.
+
+```jsonc
+{
+  "name": "alike-negatives",
+  "description": "...",
+  "share": { ... }, "shareText": "...",  // the rule's share specification
+  "normalForm": { ... },                 // Specification.normalize; null when the fuel refuses it
+  "shareFuelLeft": 9994,                 // what its search leaves of normalizeFuel; null if it needs more
+  "fuelLeft": 9668                       // Rule.fuelLeft normalizeFuel: the share's and every writing feed's
+}
+```
+
+A port's normal form must equal `normalForm`, and its counts the two fuel
+fields: a search that prunes no tie fails `alike-negatives` and
+`path-tree`; one that prunes every tie but the first, symmetry or not,
+fails `path-tree` and `lopsided-tree`, whose `fuelLeft` is null (the
+policy refuses the rule). `tied-unknowns-a-first` and `-b-first` are one
+tree written two ways, with one normal form.
+
 ## `fact-read/<name>.json`
 
 The fact read (`POST /read`, `JinagaSpec/FactRead.lean`,
@@ -600,7 +655,7 @@ and `lake exe vectors` refuses a set of cases that leaves one uncaught.
   "description": "...",
   "source": "jinaga-spec#83",
   "specification": { ... }, "text": "...",   // the specification every read runs
-  "rules": [ { "share": { ... }, "shareText": "...", "user": { ... }, "userText": "..." } ],
+  "rules": [ { "share": { ... }, "shareText": "...", "connectable": true, "normalForm": { ... }, "user": { ... }, "userText": "..." } ],
   "steps": [
     { "save": [ { "id": 10, "type": "Document", "predecessors": [ { "role": "group", "id": 1 } ] } ] },
     { "read": { "user": 100, "givens": [1] },          // user null: no token
@@ -621,7 +676,9 @@ per feed (`Policy.distributes`): the feeds of a read are `buildFeeds` of its
 specification, renamed first (`withDistinctLabels`), each run with the facts
 the read's givens bind to the givens it uses (`Proof.feeds`); the read needs
 at least one feed, and every feed must have the canonical form of some feed of
-some rule's share specification, tuple included, under whose correspondence
+some rule (`Rule.feeds`: the feeds of every writing of its share
+specification, in an order the scope allows, that connects every feed, not
+only of the order it is written in; `feeds-of-another-order`), tuple included, under whose correspondence
 the rule names the reader; different feeds may use different rules. It is
 also refused (403) unless every label the projection names, at every depth,
 as a fact, a field or a hash, is not an input (`Specification.isInput`: a

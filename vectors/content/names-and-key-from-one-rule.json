@@ -116,7 +116,19 @@
          "rolesRight": [],
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "g"}]}],
-     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "fuelLeft": 9998,
+    "connectable": true},
    {"userText":
     "(g: Group) {\n    u: Jinaga.User [\n        u = g->owner: Jinaga.User\n    ]\n} => u\n",
     "user":
@@ -150,7 +162,25 @@
          "rolesRight": [],
          "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
          "labelRight": "d"}]}],
-     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u0"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Comment", "name": "u1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+         "labelRight": "u0"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "fuelLeft": 9996,
+    "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

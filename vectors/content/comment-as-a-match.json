@@ -116,7 +116,28 @@
              "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
              "labelRight": "d"}]}],
          "exists": true}]}],
-     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "normalForm":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "u1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Comment", "name": "u0"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+             "labelRight": "u1"}]}],
+         "exists": true}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "fuelLeft": 9996,
+    "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

@@ -105,8 +105,25 @@
         "rolesRight": [{"predecessorType": "Group", "name": "group"}],
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "x"}]}],
-    "given":
-    [{"label": {"type": "Document", "name": "d"}, "conditions": []}]}}],
+    "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+   "normalForm":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Member", "name": "u0"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [{"predecessorType": "Group", "name": "group"}],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "u1"}]},
+     {"unknown": {"type": "Document", "name": "u1"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [],
+        "labelRight": "d"}]}],
+    "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+   "fuelLeft": 9996,
+   "connectable": true}],
  "name": "alias-of-a-given",
  "description":
  "`(d: Document) { x: Document [x = d] m: Member [m->group: Group = x->group: Group] } => { doc = x mem = m }`, under a rule with the same share specification shared with the document's group's members, which names Alice. But `x` is an alias of the given, so an input, and it is not an ancestor of a membership: refused for Alice too, on every store. Under the rule sharing a document's group's memberships alone, its feed is not covered either: `x = d` puts the given in the feed's tuple. Production returned the plan beside the memberships (jinaga/jinaga-server#321)."}

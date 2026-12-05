@@ -92,7 +92,25 @@
         [{"predecessorType": "Archive", "name": "archive"},
          {"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "normalForm":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Document", "name": "u0"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft":
+        [{"predecessorType": "Archive", "name": "archive"},
+         {"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"},
+       {"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"}]}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "fuelLeft": 9998,
+   "connectable": true}],
  "name": "alias-under-the-merged-rule",
  "description":
  "`merged-under-the-alias-rule` the other way round: the rule is the hand-merged form, and Alice reads with `e = d` after a path. She is served; Mallory is refused."}
