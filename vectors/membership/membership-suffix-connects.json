@@ -1,0 +1,117 @@
+{"shareText":
+ "(g1: G1, g2: G2) {\n    d: D [\n        d->g1: G1 = g1\n        !E {\n            n: N [\n                n->d: D = d\n            ]\n        }\n    ]\n    r1: L [\n        r1->d: D = d\n        r1->g2: G2 = g2\n    ]\n    r2: R [\n        r2->g2: G2 = g2\n        !E {\n            x: X [\n                x->r2: R = r2\n            ]\n        }\n    ]\n} => d\n",
+ "share":
+ {"projection": {"type": "fact", "label": "d"},
+  "matches":
+  [{"unknown": {"type": "D", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G1", "name": "g1"}],
+      "labelRight": "g1"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "N", "name": "n"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "D", "name": "d"}],
+          "labelRight": "d"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "L", "name": "r1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "D", "name": "d"}],
+      "labelRight": "d"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
+      "labelRight": "g2"}]},
+   {"unknown": {"type": "R", "name": "r2"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
+      "labelRight": "g2"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "R", "name": "r2"}],
+          "labelRight": "r2"}]}],
+      "exists": false}]}],
+  "given":
+  [{"label": {"type": "G1", "name": "g1"}, "conditions": []},
+   {"label": {"type": "G2", "name": "g2"}, "conditions": []}]},
+ "normalForm":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "R", "name": "u1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
+      "labelRight": "g2"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "u0"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "R", "name": "r2"}],
+          "labelRight": "u1"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "L", "name": "u2"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "D", "name": "d"}],
+      "labelRight": "u4"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
+      "labelRight": "g2"}]},
+   {"unknown": {"type": "D", "name": "u4"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G1", "name": "g1"}],
+      "labelRight": "g1"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "N", "name": "u3"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "D", "name": "d"}],
+          "labelRight": "u4"}]}],
+      "exists": false}]}],
+  "given":
+  [{"label": {"type": "G1", "name": "g1"}, "conditions": []},
+   {"label": {"type": "G2", "name": "g2"}, "conditions": []}]},
+ "name": "membership-suffix-connects",
+ "feedText":
+ "(g1: G1) {\n    d: D [\n        d->g1: G1 = g1\n    ]\n    n: N [\n        n->d: D = d\n    ]\n}\n",
+ "feed":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "D", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G1", "name": "g1"}],
+      "labelRight": "g1"}]},
+   {"unknown": {"type": "N", "name": "n"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "D", "name": "d"}],
+      "labelRight": "d"}]}],
+  "given": [{"label": {"type": "G1", "name": "g1"}, "conditions": []}]},
+ "expectedBy": "definition",
+ "description":
+ "The rule `suffixConnects`. The requested feed stops at the negative condition on `d`: `d`, then `n`. A writing that puts `r2` before `r1` has it too, but its feed that stops at `x` is a product of `d` and `r2`; the writing as written, `r1` before `r2`, connects every feed.",
+ "correspondences": [[["g1", "g1"]]]}

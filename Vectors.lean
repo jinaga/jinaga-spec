@@ -1013,7 +1013,7 @@ writing (`Rule.writingCorrespondences`); for a Hamiltonian instance too large
 to enumerate, its one correspondence exactly when `Digraph.hasHamPath`
 (`MembershipCases.lean`: the reduction is checked on the small instances,
 not proved). -/
-def MembershipCase.expected (c : MembershipCase) : List (List (Name × Name)) :=
+def JinagaSpec.MembershipCase.expected (c : MembershipCase) : List (List (Name × Name)) :=
   match c.graph with
   | some G => if G.size ≤ 3 then c.rule.writingCorrespondences c.feed
     else (injections c.feed.usedGiven c.rule.share.normalize.given).filter fun _ => G.hasHamPath

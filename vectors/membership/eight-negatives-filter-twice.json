@@ -201,6 +201,7 @@
       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
       "labelRight": "d"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "expectedBy": "definition",
  "description":
  "The same rule. The requested feed stops at the fifth mark and is filtered twice by the first: the rule has one condition on it, so no feed of the rule has the feed.",
  "correspondences": [[["g", "g"]]]}

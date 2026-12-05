@@ -191,6 +191,7 @@
       "rolesLeft": [{"predecessorType": "Cut", "name": "cut"}],
       "labelRight": "c"}]}],
   "given": [{"label": {"type": "Graph", "name": "g"}, "conditions": []}]},
+ "expectedBy": "definition",
  "description":
  "The rule encodes the graph 0→1, 1→2, 0→2, written vertices, edges, then the cut. The requested feed is a path on three vertices, the cut and its negative condition's match: the writing that places the vertices, the edges 0→1 and 1→2, the cut, then 0→2 has it. As written, the cut follows every edge, and its feed holds three.",
  "correspondences": [[["g", "g"]]]}

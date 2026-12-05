@@ -51,6 +51,7 @@
   "given":
   [{"label": {"type": "Jinaga.User", "name": "x"}, "conditions": []},
    {"label": {"type": "Jinaga.User", "name": "y"}, "conditions": []}]},
+ "expectedBy": "definition",
  "description":
  "The rule `(a: Jinaga.User, b: Jinaga.User) { d: Document [ d->owner: Jinaga.User = a, d->editor: Jinaga.User = b ] } => d` and a feed of the same shape whose givens are named and written the other way round: of the two maps of its givens to the rule's, which have one type, only the one that keeps the roles is a correspondence.",
  "correspondences": [[["x", "b"], ["y", "a"]]]}

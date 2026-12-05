@@ -171,6 +171,7 @@
       "rolesLeft": [{"predecessorType": "Cut", "name": "cut"}],
       "labelRight": "c"}]}],
   "given": [{"label": {"type": "Graph", "name": "g"}, "conditions": []}]},
+ "expectedBy": "definition",
  "description":
  "The rule encodes the graph 0→1, 1→0 and the vertex 2, which no edge touches: no Hamiltonian path. A map that sends two of the path's vertices to the vertex 0 relates every node and edge both ways.",
  "correspondences": []}

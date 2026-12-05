@@ -3,37 +3,37 @@
 // writing of its share specification (`writingFeeds`, ./content-store.ts,
 // jinaga-spec#104). There can be exponentially many, and deciding whether a
 // feed is one of them is NP-hard (docs/findings.md, "A rule's feeds have no
-// polynomial characterization"), so they are not listed: given the feed a
-// reader asks for, the search looks for a writing that has it
-// (`correspondsSomewhere`), driven by the requested feed, and checks what it
-// finds against the definitions (`checkWitness`).
+// polynomial characterization"). For a rule whose normal form is in the
+// fragment (`isSearchFragment`: flat matches, negative conditions on one match
+// of path conditions to their owner, no child specification, every label
+// declared once and none a given's), the search below decides without listing
+// them; any other rule is decided by the definition (`writingCorrespondences`).
 //
-// 1. Compile the rule (`layoutLevel`): every match at any depth with its
-//    level, and every level with where it is.
-// 2. Pin the givens by the correspondence `gamma`.
-// 3. Embed the feed's matches one to one in the rule's of the same types, so
-//    that every path condition, roles included, is one of the rule's
-//    (`embed`), in an order that keeps each next to one already placed
-//    (`embedOrder`).
-// 4. Map each filter of the feed to a negative condition of the rule of the
-//    same types (`assignFilters`), not one to one: filters compare as a set.
-// 5. Plan a writing (`stopPlans`) and write it (`writeSpec`).
-// 6. Check: the writing is well formed and connects every feed, and one of
-//    its feeds corresponds to the requested feed (`correspondsUnder`).
+// 1. Embed the requested feed's form, node by node, into the rule's matches
+//    of the same types, so that every edge is one of the rule's
+//    (`embedNodes`), each node next to one already placed (`nodeOrder`).
+// 2. Plan a writing (`flatPlan`): cut at the negative condition the embedding
+//    touches, if any, with the touched matches before it and the negative
+//    conditions the feed's filters account for.
+// 3. Check (`flatVerdict`): one of the writing's feeds corresponds to the
+//    requested feed; if the writing is one the check does not cover, the
+//    definition decides.
 //
-// Lean proves the search sound (`correspondsSomewhere_sound`); completeness is
-// checked (`check-feeds claims`) and by the membership vectors.
+// Lean proves `correspondencesOf` equal to the definition's correspondences
+// (`Rule.correspondencesOf_eq`); that the fragment never falls back to the
+// definition is checked (`check-feeds claims`), not proved. The rule's normal
+// form is computed once per rule object (`normalFormOf`).
 
-import { canonical, equiv, form, fresh, usedGiven } from "./canonical.ts";
+import { bijections, canonical, equiv, form, fresh, levelForm, usedGiven } from "./canonical.ts";
 import type { Pairs } from "./canonical.ts";
 import { specificationFeeds, bindGivens } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
-import { level, negatives } from "./feed-builder.ts";
+import { negatives } from "./feed-builder.ts";
 import { descendants, isWellFormed } from "./well-formed.ts";
 import type { Component, Condition, Label, Match, PathCondition, Projection, Role, Specification } from "./well-formed.ts";
-import { cuts, firstOrder, isPlainCondition, needs, normalize, writingsOf } from "./writings.ts";
+import { cuts, firstOrder, isPlainCondition, needs, normalize } from "./writings.ts";
 import { assignment, correspondences } from "./canonical.ts";
-import { isFeedable } from "./content-store.ts";
+import { isFeedable, writingFeedsOf } from "./content-store.ts";
 import type { Proof, Rule } from "./content-store.ts";
 
 type Edge = [string, PathCondition];
@@ -179,89 +179,7 @@ export const correspondsUnder = (s: Specification, t: Specification, gamma: Pair
     canonical(s) && canonical(t) && isBijection(usedGiven(s), usedGiven(t), gamma) &&
     isBijection(form(s).nodes, form(t).nodes, lam) && fresh(lam, gamma) && equiv([...lam, ...gamma], form(s), form(t));
 
-/** What the search found (`Witness`). */
-export interface Witness { plan: Plan; feed: number; lam: Pairs }
-
 const isWellFormedDeep = (s: Specification) => descendants(s).every(d => isWellFormed(d as any));
-
-/** The plan writes a connected writing whose `feed`th feed corresponds to `f` (`Witness.check`). */
-export function checkWitness(n: Specification, f: Specification, gamma: Pairs, w: Witness): boolean {
-    const W = writeSpec(w.plan, n);
-    if (W === undefined) return false;
-    const f2 = isWellFormedDeep(W) && isFeedable(W) ? specificationFeeds(W)[w.feed] : undefined;
-    return f2 !== undefined && correspondsUnder(f, f2, gamma, w.lam);
-}
-
-/* ---------------- The rule's layout ---------------- */
-
-/** Where a level is (`LevelKind`). */
-type LevelKind = { kind: "root" } | { kind: "positive"; owner: string } | { kind: "negative"; owner: string };
-
-/** Every match at any depth with its level's key, every level with where it is, every negative condition (`Layout`). */
-interface Layout { sites: [Match, string][]; levels: [string, LevelKind][]; negatives: [string, string, Match[]][] }
-
-const emptyLayout = (): Layout => ({ sites: [], levels: [], negatives: [] });
-const append = (a: Layout, b: Layout): Layout =>
-    ({ sites: [...a.sites, ...b.sites], levels: [...a.levels, ...b.levels], negatives: [...a.negatives, ...b.negatives] });
-
-function layoutLevel(kind: LevelKind, ms: Match[]): Layout {
-    const k = levelKey(ms);
-    if (k === undefined) return emptyLayout();
-    const l = layoutMatches(k, ms);
-    return { ...l, levels: [[k, kind], ...l.levels] };
-}
-
-const layoutMatches = (k: string, ms: Match[]): Layout =>
-    ms.reduceRight((acc, m) => append(append({ sites: [[m, k]], levels: [], negatives: [] }, layoutConditions(m.unknown.name, m.conditions)), acc), emptyLayout());
-
-const layoutConditions = (owner: string, cs: Condition[]): Layout =>
-    cs.reduceRight((acc, c) => {
-        if (c.type === "path") return acc;
-        let l = layoutLevel(c.exists ? { kind: "positive", owner } : { kind: "negative", owner }, c.matches);
-        if (!c.exists) l = { ...l, negatives: [[levelKey(c.matches) ?? "", owner, c.matches], ...l.negatives] };
-        return append(l, acc);
-    }, emptyLayout());
-
-const layoutProjection = (q: Projection): Layout => q.type !== "composite" ? emptyLayout() :
-    q.components.reduceRight((acc, c) => c.type !== "specification" ? acc :
-        append(append(layoutLevel({ kind: "root" }, c.matches), layoutProjection(c.projection)), acc), emptyLayout());
-
-const layout = (n: Specification): Layout => append(layoutLevel({ kind: "root" }, n.matches), layoutProjection(n.projection));
-
-const levelOf = (L: Layout, x: string): string | undefined => L.sites.find(s => s[0].unknown.name === x)?.[1];
-const kindOf = (L: Layout, k: string): LevelKind | undefined => lookup(L.levels, k);
-
-/** Every path condition of the layout's matches, on the match it is written on (`Layout.edges`). */
-const layoutEdges = (L: Layout): Edge[] =>
-    L.sites.flatMap(([m]) => m.conditions.flatMap(c => c.type === "path" ? [[m.unknown.name, c] as Edge] : []));
-
-/** Up from `m` through positive levels to the negative condition it is in, and its match (`Layout.enclosingNegative`). */
-function enclosingNegative(L: Layout, fuel: number, m: string): [string, string] | undefined {
-    if (fuel === 0) return undefined;
-    const k = levelOf(L, m);
-    if (k === undefined) return undefined;
-    const kind = kindOf(L, k);
-    if (kind?.kind === "positive") return enclosingNegative(L, fuel - 1, kind.owner);
-    if (kind?.kind === "negative") return [k, kind.owner];
-    return undefined;
-}
-
-/** Cut at the match `k` at its level, and at every level the walk to it went through (`Layout.cutAt`). */
-function cutAt(L: Layout, fuel: number, k: string, p: Plan): Plan {
-    if (fuel === 0) return p;
-    const lk = levelOf(L, k);
-    if (lk === undefined) return p;
-    p = { ...p, levelCuts: [[lk, k], ...p.levelCuts] };
-    const kind = kindOf(L, lk);
-    if (kind?.kind === "positive") return cutAt(L, fuel - 1, kind.owner, p);
-    if (kind?.kind === "negative") {
-        const e = enclosingNegative(L, fuel - 1, kind.owner);
-        return e === undefined ? p : cutAt(L, fuel - 1, e[1], { ...p, condCuts: [[e[1], e[0]], ...p.condCuts] });
-    }
-    return p;
-}
-
-/* ---------------- The search ---------------- */
 
 /** The path condition `(a, pc)`, written on either end, is one of `edges` (`edgeIn`). */
 const edgeIn = (edges: Edge[], a: string, pc: PathCondition): boolean =>
@@ -277,109 +195,120 @@ const fits = (ruleEdges: Edge[], feedEdges: Edge[], phi: Pairs, x: string, u: st
         return a2 === undefined || b2 === undefined || edgeIn(ruleEdges, a2, { ...pc, labelRight: b2 });
     });
 
-/** The path conditions between `x` and the labels `placed` (`linkCount`). */
-const linkCount = (edges: Edge[], placed: string[], x: string): number =>
+/* ---------------- The fragment the search decides exactly ---------------- */
+
+/** A path condition with roles: not an equality (`PathCondition.hasRoles`). */
+const hasRoles = (pc: PathCondition): boolean => !(pc.rolesLeft.length === 0 && pc.rolesRight.length === 0);
+
+/**
+ * A condition of the match `owner` in the fragment: a path condition with
+ * roles, or a negative existential condition on one match whose conditions
+ * are path conditions with roles to `owner` (`Condition.isFlat`).
+ */
+const isFlat = (owner: string, c: Condition): boolean =>
+    c.type === "path" ? hasRoles(c) :
+    !c.exists && c.matches.length === 1 &&
+        c.matches[0].conditions.every(d => d.type === "path" && hasRoles(d) && d.labelRight === owner);
+
+/** Every label the matches declare, at any depth (`declaredMatches`). */
+const declaredMatches = (ms: Match[]): string[] =>
+    ms.flatMap(m => [m.unknown.name, ...m.conditions.flatMap(c => c.type === "existential" ? declaredMatches(c.matches) : [])]);
+
+/** The specification has child specifications (`Projection.children`). */
+const hasChildren = (q: Projection): boolean => q.type === "composite" && q.components.some(c => c.type === "specification");
+
+/**
+ * The fragment the search decides (`Specification.isSearchFragment`): matches
+ * whose conditions are `isFlat`, no child specification, every label declared
+ * once, none a given's.
+ */
+export const isSearchFragment = (n: Specification): boolean => {
+    const declared = declaredMatches(n.matches);
+    return n.matches.every(m => m.conditions.every(c => isFlat(m.unknown.name, c))) && !hasChildren(n.projection) &&
+        eraseDups(declared).length === declared.length && !declared.some(x => n.given.some(g => g.label.name === x));
+};
+
+/** Every match of the fragment, with the owner of the negative condition it is in, if any (`flatSites`). */
+const flatSites = (ms: Match[]): [Match, string | undefined][] =>
+    ms.flatMap(m => [[m, undefined] as [Match, string | undefined],
+        ...negatives(m).flat().map(x => [x, m.unknown.name] as [Match, string | undefined])]);
+
+/** The path conditions of the matches, each on its match (`pathEdges`). */
+const pathEdges = (ms: Match[]): Edge[] =>
+    ms.flatMap(m => m.conditions.flatMap(c => c.type === "path" ? [[m.unknown.name, c] as Edge] : []));
+
+/** The edges between `x` and the labels `placed` (`edgeCount`). */
+const edgeCount = (edges: Edge[], placed: string[], x: string): number =>
     edges.filter(([a, pc]) => (a === x && placed.includes(pc.labelRight)) || (pc.labelRight === x && placed.includes(a))).length;
 
-/** The feed's matches, each next the first with the most path conditions to those before it (`embedOrder`). */
-function embedOrder(edges: Edge[], fuel: number, placed: string[], ms: Match[]): Match[] {
-    if (ms.length === 0) return [];
-    if (fuel === 0) return ms;
-    const best = ms.slice(1).reduce((b, c) => linkCount(edges, placed, c.unknown.name) > linkCount(edges, placed, b.unknown.name) ? c : b, ms[0]);
-    return [best, ...embedOrder(edges, fuel - 1, [best.unknown.name, ...placed], erase(ms, best))];
+/** The nodes, each next the first with the most edges to those before it (`nodeOrder`). */
+function nodeOrder(edges: Edge[], fuel: number, placed: string[], xs: Label[]): Label[] {
+    if (xs.length === 0) return [];
+    if (fuel === 0) return xs;
+    const best = xs.slice(1).reduce((b, c) => edgeCount(edges, placed, c.name) > edgeCount(edges, placed, b.name) ? c : b, xs[0]);
+    return [best, ...nodeOrder(edges, fuel - 1, [best.name, ...placed], erase(xs, best, labelEq))];
 }
 
-/** Each one-to-one map of `xs` to the sites of their types under which every path condition fits, handed to `k` (`embed`). */
-function embed<A>(sites: [Match, string][], ruleEdges: Edge[], feedEdges: Edge[], k: (phi: Pairs) => A | undefined,
-    xs: Match[], phi: Pairs): A | undefined {
+/** Each one-to-one map of the nodes `xs` to the sites of their types under which every edge fits, handed to `k` (`embedNodes`). */
+function embedNodes<A>(sites: Match[], ruleEdges: Edge[], feedEdges: Edge[], k: (phi: Pairs) => A | undefined,
+    xs: Label[], phi: Pairs): A | undefined {
     if (xs.length === 0) return k(phi);
     const [x, ...rest] = xs;
-    return findSome(sites.filter(([m]) => m.unknown.type === x.unknown.type && !phi.some(p => p[1] === m.unknown.name) &&
-        fits(ruleEdges, feedEdges, phi, x.unknown.name, m.unknown.name)),
-        ([m]) => embed(sites, ruleEdges, feedEdges, k, rest, [[x.unknown.name, m.unknown.name], ...phi]));
+    return findSome(sites.filter(m => m.unknown.type === x.type && !phi.some(p => p[1] === m.unknown.name) &&
+        fits(ruleEdges, feedEdges, phi, x.name, m.unknown.name)),
+        m => embedNodes(sites, ruleEdges, feedEdges, k, rest, [[x.name, m.unknown.name], ...phi]));
 }
 
-/** The same types, as many of each (`sameTypes`). */
-const sameTypes = (xs: Match[], ys: Match[]): boolean =>
-    xs.length === ys.length && xs.every(x =>
-        xs.filter(y => y.unknown.type === x.unknown.type).length === ys.filter(y => y.unknown.type === x.unknown.type).length);
+/** What the check of one embedding says (`Verdict`): a feed that corresponds, or a writing the definition decides. */
+type Verdict = "found" | "unknown";
 
-/** Each map of the feed's filters to the rule's negative conditions of the same types, handed to `k` with their keys (`assignFilters`). */
-function assignFilters<A>(negs: [string, string, Match[]][], k: (keys: string[]) => A | undefined, filters: Match[][], used: string[]): A | undefined {
-    if (filters.length === 0) return k(used);
-    const [flt, ...rest] = filters;
-    return findSome(negs.filter(([, , ms]) => sameTypes(level(ms), flt)), ([key]) => assignFilters(negs, k, rest, [key, ...used]));
+/** The plan an embedding gives in the fragment (`flatPlan`). */
+const flatPlan = (rootKey: string | undefined, touched: string[], c: [string, string] | undefined, keep: string[]): Plan =>
+    c === undefined ? emptyPlan :
+    { levelCuts: rootKey === undefined ? [] : [[rootKey, c[0]]], matchesBefore: touched, condCuts: [c], condsBefore: keep };
+
+/** The verdict of the embedding `phi` of the feed's form into the fragment `n` (`flatVerdict`). */
+function flatVerdict(n: Specification, f: Specification, gamma: Pairs, phi: Pairs): Verdict | undefined {
+    const F = form(f);
+    const sites = flatSites(n.matches);
+    const lam: Pairs = F.nodes.map(x => [x.name, lookup(phi, x.name) ?? x.name]);
+    const touched = lam.map(p => p[1]);
+    const stops = sites.filter(([m, o]) => o !== undefined && touched.includes(m.unknown.name));
+    if (stops.length > 1) return undefined;
+    const c: [string, string] | undefined = stops.length === 0 ? undefined : [stops[0][1]!, stops[0][0].unknown.name];
+    const keep = c === undefined ? [] : sites.filter(([t, o]) => o === c[0] && t.unknown.name !== c[1] &&
+        F.conds.some(d => {
+            const tf = levelForm(false, z => z, [], [t]);
+            return bijections(d.nodes, tf.nodes).some(lam2 => fresh(lam2, [...lam, ...gamma]) && equiv([...lam2, ...lam, ...gamma], d, tf));
+        })).map(([t]) => t.unknown.name);
+    const W = writeSpec(flatPlan(levelKey(n.matches), touched, c, keep), n);
+    if (W === undefined) return "unknown";
+    const feeds = isWellFormedDeep(W) && isFeedable(W) ? specificationFeeds(W) : undefined;
+    if (feeds === undefined || !feeds.every(canonical)) return "unknown";
+    return feeds.some(f2 => correspondsUnder(f, f2, gamma, lam)) ? "found" : undefined;
 }
 
-/** The matches of the level `k` that the match `c` needs, at any remove (`Layout.needed`). */
-function needed(L: Layout, k: string, c: Match): string[] {
-    const items = L.sites.filter(s => s[1] === k).map(s => s[0]);
-    return range(items.length).reduce((acc: string[]) => [...acc, ...eraseDups(items.filter(x => !acc.includes(x.unknown.name) &&
-        [c, ...items.filter(y => acc.includes(y.unknown.name))].some(y => needs(y, x))).map(x => x.unknown.name))], []);
+/** The search in the fragment (`flatSearch`). */
+function flatSearch(n: Specification, f: Specification, gamma: Pairs): Verdict | undefined {
+    const F = form(f);
+    const sites = flatSites(n.matches).map(([m]) => m);
+    return embedNodes(sites, pathEdges(sites), F.edges, phi => flatVerdict(n, f, gamma, phi),
+        nodeOrder(F.edges, F.nodes.length, [], F.nodes), gamma);
 }
 
-/** The plans an embedding gives (`stopPlans`). */
-function stopPlans(L: Layout, touched: string[], conds: string[]): Plan[] {
-    const base: Plan = { ...emptyPlan, matchesBefore: touched, condsBefore: conds };
-    return [base,
-        ...touched.flatMap(k => L.negatives.filter(([key, owner]) => owner === k && conds.includes(key))
-            .map(([key]) => cutAt(L, L.sites.length + 1, k, { ...base, condCuts: [[k, key]] }))),
-        ...L.sites.filter(([c]) => cuts(c)).map(([c, k]) => ({ ...base, levelCuts: [[k, c.unknown.name]] as [string, string][], matchesBefore: needed(L, k, c) }))];
-}
-
-/** The search for a writing of `n` with a feed that corresponds to `f` under `gamma` (`searchWitness`). */
-export function searchWitness(n: Specification, f: Specification, gamma: Pairs): Witness | undefined {
-    const L = layout(n);
-    const ruleEdges = layoutEdges(L);
-    const feedEdges: Edge[] = f.matches.flatMap(m => m.conditions.flatMap(c => c.type === "path" ? [[m.unknown.name, c] as Edge] : []));
-    const nodes = form(f).nodes;
-    return embed(L.sites, ruleEdges, feedEdges, phi => {
-        const touched = phi.map(p => p[1]);
-        return assignFilters(L.negatives, keys => {
-            const conds = [...keys, ...touched.flatMap(x => {
-                const k = levelOf(L, x);
-                if (k === undefined) return [];
-                const kind = kindOf(L, k);
-                return kind === undefined || kind.kind === "root" ? [] : [k];
-            })];
-            const lam: Pairs = nodes.map(x => [x.name, lookup(phi, x.name) ?? x.name]);
-            return findSome(stopPlans(L, touched, conds), p => {
-                const W = writeSpec(p, n);
-                if (W === undefined || !(isWellFormedDeep(W) && isFeedable(W))) return undefined;
-                const i = specificationFeeds(W).findIndex(f2 => correspondsUnder(f, f2, gamma, lam));
-                return i < 0 ? undefined : { plan: p, feed: i, lam };
-            });
-        }, f.matches.flatMap(negatives), []);
-    }, embedOrder(feedEdges, f.matches.length, [], f.matches), gamma);
+/**
+ * Some feed of a connected writing of the fragment `n` corresponds to `f`
+ * under `gamma` (`Specification.flatCorresponds`): the search's verdict, and
+ * the definition where it meets a writing it does not cover.
+ */
+export function flatCorresponds(n: Specification, f: Specification, gamma: Pairs): boolean {
+    if (!canonical(f)) return false;
+    const v = flatSearch(n, f, gamma);
+    return v === "found" ||
+        (v === "unknown" && writingFeedsOf(n).some(f2 => correspondences(f, f2).some(g => same(g, gamma))));
 }
 
 /* ---------------- Deciding ---------------- */
-
-/** Some path condition at any depth has no roles: an equality (`hasEqualityMatches`). */
-const hasEqualityMatches = (ms: Match[]): boolean =>
-    ms.some(m => m.conditions.some(c => c.type === "path"
-        ? c.rolesLeft.length === 0 && c.rolesRight.length === 0
-        : hasEqualityMatches(c.matches)));
-
-/** No two matches at any depth declare one label, and none a given's (`Specification.namesApart`). */
-const namesApart = (s: Specification): boolean => {
-    const names = layout(s).sites.map(([m]) => m.unknown.name);
-    return eraseDups(names).length === names.length && !names.some(x => s.given.some(g => g.label.name === x));
-};
-
-/** The search covers the normal form `n` and the feed `f` (`Specification.isSearchable`). */
-export const isSearchable = (n: Specification, f: Specification): boolean =>
-    !hasEqualityMatches(n.matches) && !descendants(n).some(d => hasEqualityMatches(d.matches)) && !hasEqualityMatches(f.matches) &&
-    namesApart(n) && namesApart(f);
-
-const writingFeedsOf = (n: Specification): Specification[] => writingsOf(n).filter(isFeedable).flatMap(specificationFeeds);
-
-/** Some feed of a connected writing of `n` corresponds to `f` under `gamma` (`Specification.correspondsSomewhere`). */
-export const correspondsSomewhere = (n: Specification, f: Specification, gamma: Pairs): boolean => {
-    if (!isSearchable(n, f)) return writingFeedsOf(n).some(f2 => correspondences(f, f2).some(g => same(g, gamma)));
-    const w = searchWitness(n, f, gamma);
-    return w !== undefined && checkWitness(n, f, gamma, w);
-};
 
 /** Every one-to-one map of `xs` into `ys` that keeps types (`injections`). */
 export function injections(xs: Label[], ys: Label[]): Pairs[] {
@@ -397,10 +326,25 @@ export const normalFormOf = (rule: Rule): Specification => {
     return n;
 };
 
-/** The correspondences of the feed's givens to the rule's under which some writing has it (`Rule.correspondencesOf`). */
+/** The correspondences the definition gives, over every writing (`Rule.writingCorrespondences`). */
+export const writingCorrespondences = (rule: Rule, f: Specification): Pairs[] => {
+    const n = normalFormOf(rule);
+    return injections(usedGiven(f), n.given.map(g => g.label))
+        .filter(gamma => writingFeedsOf(n).some(f2 => correspondences(f, f2).some(g => same(g, gamma))));
+};
+
+/**
+ * The correspondences of the feed's givens to the rule's under which some
+ * writing has it (`Rule.correspondencesOf`): by the search for a normal form
+ * in the fragment, by the definition otherwise. Lean proves them the
+ * definition's (`Rule.correspondencesOf_eq`).
+ */
 export const correspondencesOf = (rule: Rule, f: Specification): Pairs[] => {
     const n = normalFormOf(rule);
-    return injections(usedGiven(f), n.given.map(g => g.label)).filter(gamma => correspondsSomewhere(n, f, gamma));
+    const fragment = isSearchFragment(n);
+    return injections(usedGiven(f), n.given.map(g => g.label)).filter(gamma => fragment
+        ? flatCorresponds(n, f, gamma)
+        : writingFeedsOf(n).some(f2 => correspondences(f, f2).some(g => same(g, gamma))));
 };
 
 /** `Rule.assignments`, by the search (`Rule.searchAssignments`). */

@@ -171,6 +171,7 @@
       "rolesLeft": [{"predecessorType": "Cut", "name": "cut"}],
       "labelRight": "c"}]}],
   "given": [{"label": {"type": "Graph", "name": "g"}, "conditions": []}]},
+ "expectedBy": "definition",
  "description":
  "The rule encodes the graph 0→1, 2→1: no directed Hamiltonian path. Without roles, the edge 2→1 reads as 1→2, and the path 0, 1, 2 is there.",
  "correspondences": []}

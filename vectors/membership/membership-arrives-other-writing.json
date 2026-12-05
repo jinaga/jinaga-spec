@@ -109,6 +109,7 @@
       "rolesLeft": [{"predecessorType": "Comment", "name": "comment"}],
       "labelRight": "c"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "expectedBy": "definition",
  "description":
  "The rule shares a group's documents' comments not hidden beside their tags not removed, written tags first (`commentsAndTags true`). The requested feed stops at the hidden comments and holds no tag: only the comments-first writing has it (the stream case of the same name).",
  "correspondences": [[["g", "g"]]]}

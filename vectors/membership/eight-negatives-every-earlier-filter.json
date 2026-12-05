@@ -246,6 +246,7 @@
       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
       "labelRight": "d"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "expectedBy": "definition",
  "description":
  "The same rule. The requested feed stops at the first mark, filtered by the seven others: the writing that places the first condition last has it.",
  "correspondences": [[["g", "g"]]]}

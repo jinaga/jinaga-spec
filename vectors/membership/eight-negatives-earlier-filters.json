@@ -210,6 +210,7 @@
       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
       "labelRight": "d"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "expectedBy": "definition",
  "description":
  "The rule with eight negative conditions on one match (`rule-with-too-many-writings`, 770 writings, 1025 feeds). The requested feed stops at the fifth mark, filtered by the first, third and eighth: a writing that places those three conditions before the fifth, and the others after it, has it.",
  "correspondences": [[["g", "g"]]]}

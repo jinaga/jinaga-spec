@@ -1,0 +1,141 @@
+{"shareText":
+ "(g: G) {\n    m: M [\n        m->g: G = g\n        E {\n            p1: P1 [\n                p1->m: M = m\n                !E {\n                    a1: A1 [\n                        a1->p1: P1 = p1\n                    ]\n                }\n                !E {\n                    a2: A2 [\n                        a2->p1: P1 = p1\n                    ]\n                }\n            ]\n            p2: P2 [\n                p2->m: M = m\n                !E {\n                    b: B [\n                        b->p2: P2 = p2\n                    ]\n                }\n            ]\n        }\n    ]\n} => m\n",
+ "share":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "M", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "P1", "name": "p1"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "M", "name": "m"}],
+          "labelRight": "m"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "A1", "name": "a1"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "P1", "name": "p1"}],
+              "labelRight": "p1"}]}],
+          "exists": false},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "A2", "name": "a2"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "P1", "name": "p1"}],
+              "labelRight": "p1"}]}],
+          "exists": false}]},
+       {"unknown": {"type": "P2", "name": "p2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "M", "name": "m"}],
+          "labelRight": "m"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "B", "name": "b"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "P2", "name": "p2"}],
+              "labelRight": "p2"}]}],
+          "exists": false}]}],
+      "exists": true}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "normalForm":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "M", "name": "u5"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "P2", "name": "u1"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "M", "name": "m"}],
+          "labelRight": "u5"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "B", "name": "u0"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "P2", "name": "p2"}],
+              "labelRight": "u1"}]}],
+          "exists": false}]},
+       {"unknown": {"type": "P1", "name": "u4"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "M", "name": "m"}],
+          "labelRight": "u5"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "A2", "name": "u2"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "P1", "name": "p1"}],
+              "labelRight": "u4"}]}],
+          "exists": false},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "A1", "name": "u3"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "P1", "name": "p1"}],
+              "labelRight": "u4"}]}],
+          "exists": false}]}],
+      "exists": true}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "name": "membership-positive-siblings",
+ "feedText":
+ "(g: G) {\n    m: M [\n        m->g: G = g\n    ]\n    p1: P1 [\n        p1->m: M = m\n    ]\n    p2: P2 [\n        p2->m: M = m\n    ]\n    a1: A1 [\n        a1->p1: P1 = p1\n    ]\n}\n",
+ "feed":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "M", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "P1", "name": "p1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "M", "name": "m"}],
+      "labelRight": "m"}]},
+   {"unknown": {"type": "P2", "name": "p2"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "M", "name": "m"}],
+      "labelRight": "m"}]},
+   {"unknown": {"type": "A1", "name": "a1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "P1", "name": "p1"}],
+      "labelRight": "p1"}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "expectedBy": "definition",
+ "description":
+ "The rule `positiveSiblings`: a positive condition whose two matches each hold negative conditions. The requested feed stops at the first negative condition of `p1`, unfiltered, and holds `p2`, which the positive condition's level joins whole. The writing as written has it.",
+ "correspondences": [[["g", "g"]]]}

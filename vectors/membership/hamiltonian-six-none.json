@@ -335,5 +335,6 @@
       "rolesLeft": [{"predecessorType": "Cut", "name": "cut"}],
       "labelRight": "c"}]}],
   "given": [{"label": {"type": "Graph", "name": "g"}, "conditions": []}]},
+ "expectedBy": "hasHamPath",
  "description": "A random graph on six vertices with no Hamiltonian path.",
  "correspondences": []}

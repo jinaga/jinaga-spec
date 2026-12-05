@@ -81,6 +81,7 @@
       "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
       "labelRight": "r"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "expectedBy": "definition",
  "description":
  "A group's documents not deleted, or restored. The requested feed is the restore branch: a document, its deletion and the deletion's restoration, all positive. Only a builder that restores through the canceller's level gives it.",
  "correspondences": [[["g", "g"]]]}

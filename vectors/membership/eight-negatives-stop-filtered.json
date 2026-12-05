@@ -192,6 +192,7 @@
       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
       "labelRight": "d"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "expectedBy": "definition",
  "description":
  "The same rule, and the feed that stops at the fifth mark, filtered by the fifth too: no writing places a condition before itself.",
  "correspondences": []}

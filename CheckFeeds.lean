@@ -589,6 +589,79 @@ def everyWriting (s : Specification) : List Specification :=
   ((everyLevel n.matchList).flatMap fun ms => (everyProjection n.projection).map fun p =>
     { n with matchList := ms, projection := p }).filter isWellFormedDeep
 
+/-- A random rule for the membership search (jinaga-spec#116): two givens,
+two to five matches, each joined to an earlier label by a path with roles,
+some with negative conditions on one match of paths to their owner (the
+fragment, `Specification.isSearchFragment`); and, one rule in three, a
+condition outside it: a positive condition holding a negative one, a
+negative condition on two matches, or one nested in another. -/
+def genMembershipRule : Gen Specification := do
+  let types ← pick [["A"], ["A", "B"]]
+  let roles : Gen (List Role) := do repeatGen ((← below 2) + 1) (do return role (← pick ["x", "y"]) (← pick types))
+  let outside ← chance 1 3
+  let mut scope := ["p1", "p2"]
+  let mut ms : List Match := []
+  for i in [0:(← below 4) + 2] do
+    let u := s!"u{i + 1}"
+    let mut cs := [path (← roles) (← pick scope) (← roles)]
+    if ← chance 1 3 then cs := cs ++ [path (← roles) (← pick scope) (← roles)]
+    for _ in [0:(← below 3)] do
+      let x := s!"n{← fresh}"
+      let inner : Match := .mk { name := x, type := ← pick types } [path (← roles) u (← roles)]
+      let other : Match := .mk { name := s!"q{← fresh}", type := ← pick types } [path (← roles) x (← roles)]
+      let k4 ← below 4
+      let kind := if outside then k4 else 0
+      let r1 ← roles
+      let r2 ← roles
+      cs := cs ++ [match kind with
+        | 0 => notExists [inner]
+        | 1 => exists' [.mk other.unknown [path r1 u r2, notExists [inner]]]
+        | 2 => notExists [inner, other]
+        | _ => notExists [.mk inner.unknown (inner.conditions ++ [notExists [other]])]]
+    ms := ms ++ [.mk { name := u, type := ← pick types } cs]
+    scope := scope ++ [u]
+  return { given := givens [("p1", "A"), ("p2", ← pick types)], matchList := ms, projection := .fact s!"u{ms.length}" }
+
+/-- The membership search against the definition on `count` random rules
+(`genMembershipRule`), each asked for its own writing feeds and those of the
+rule before: the number of rules, those in the fragment, requested feeds,
+correspondences tried in the fragment and the verdicts the search gave them
+(found, the definition consulted, none), correspondences the definition
+gives, and disagreements of `Rule.correspondencesOf` with the definition,
+with the first. -/
+def membershipRandom (seed count : Nat) : Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat × Option String := Id.run do
+  let mut gen : StdGen × Nat := (mkStdGen (seed + 7919), 0)
+  let mut rules := 0; let mut inFragment := 0; let mut feeds := 0; let mut tried := 0
+  let mut found := 0; let mut unknown := 0; let mut refused := 0; let mut shared := 0; let mut wrong := 0
+  let mut first : Option String := none
+  let mut previous : List Specification := []
+  for _ in [0:count] do
+    let (s, g) := genMembershipRule.run gen
+    gen := g
+    unless isWellFormedDeep s do continue
+    let R : Rule := { share := s, user := none }
+    let n := s.normalize
+    rules := rules + 1
+    let fragment := n.isSearchFragment
+    if fragment then inFragment := inFragment + 1
+    let own := writingFeedsOf n
+    for f in own.take 6 ++ previous.take 6 do
+      feeds := feeds + 1
+      let reference := R.writingCorrespondences f
+      shared := shared + reference.length
+      if fragment && f.canonical then
+        for γ in injections f.usedGiven n.given do
+          tried := tried + 1
+          match flatSearch n f γ with
+          | some .found => found := found + 1
+          | some .unknown => unknown := unknown + 1
+          | none => refused := refused + 1
+      unless R.correspondencesOf f == reference do
+        wrong := wrong + 1
+        if first.isNone then first := some s!"{describeSpecification s}\nfeed:\n{describeSpecification f}"
+    previous := own
+  return (rules, inFragment, feeds, tried, found, unknown, refused, shared, wrong, first)
+
 /-- The Hamiltonian reduction (`MembershipCases.lean`) on random graphs: on
 three vertices, the rule shares the path's feed by the definition
 (`writingFeedsOf`) exactly when the graph has a Hamiltonian path; on four to
@@ -607,7 +680,7 @@ def hamiltonianClaims (seed : Nat) : Nat × Nat × Nat := Id.run do
     let byDefinition := if n ≤ 3 then (writingFeedsOf R.share.normalize).any fun f' => !(f.correspondences f').isEmpty else G.hasHamPath
     count := count + 1
     if G.hasHamPath then positive := positive + 1
-    let bySearch := if n ≤ 3 then R.searchShares f else (injections f.usedGiven R.share.given).any (R.share.correspondsSomewhere f)
+    let bySearch := if n ≤ 3 then R.searchShares f else (injections f.usedGiven R.share.given).any (R.share.flatCorresponds f)
     if byDefinition != G.hasHamPath || bySearch != G.hasHamPath then wrong := wrong + 1
   return (count, positive, wrong)
 
@@ -637,10 +710,10 @@ def membershipTiming (normalize : Bool) (dump : Option System.FilePath) : IO UIn
     let normalized := match normal with
       | some _ => s!"normal form {tn} ms"
       | none => if normalize then s!"refused by the cost check after {tn} ms" else "not normalized"
-    let (ts, onShare) ← timed fun _ => (injections f.usedGiven R.share.given).any (R.share.correspondsSomewhere f)
+    let (ts, onShare) ← timed fun _ => (injections f.usedGiven R.share.given).any (R.share.flatCorresponds f)
     let onNormal ← match normal with
       | some (n, _) => do
-        let (t, b) ← timed fun _ => (injections f.usedGiven n.given).any (n.correspondsSomewhere f)
+        let (t, b) ← timed fun _ => (injections f.usedGiven n.given).any (n.flatCorresponds f)
         pure s!", on the normal form {b} in {t} ms"
       | none => pure ""
     if onShare != expected then wrong := wrong + 1
@@ -853,6 +926,10 @@ def main (args : List String) : IO UInt32 := do
     let (graphs, positive, hamWrong) := hamiltonianClaims seed
     IO.println s!"membership search: {searched} requested feeds, {searchShared} of them shared; Hamiltonian reduction: {hamWrong} of {graphs} random graphs ({positive} with a Hamiltonian path) disagree"
     if hamWrong > 0 && t.first.isNone then t := { t with first := some "the Hamiltonian reduction disagrees on a random graph" }
+    let (rules, inFragment, asked, tried, found, unknown, refusedM, sharedBy, wrongM, firstM) := membershipRandom seed 300
+    IO.println s!"membership rules: {rules} random rules, {inFragment} in the fragment; {asked} requested feeds, {sharedBy} correspondences by the definition; in the fragment {tried} correspondences tried: {found} found, {unknown} decided by the definition, {refusedM} refused; {wrongM} disagreements"
+    if let some r := firstM then
+      if t.first.isNone then t := { t with first := some s!"the membership search differs from the definition\n{r}" }
     IO.println s!"writing bound: exceeded on {boundOver} of {written} specifications as rules, reached on {boundTight}"
     if let some r := t.first then IO.println s!"\nFIRST FAILURE\n{r}"
     return if t.first.isNone && boundOver == 0 && written > 0 then 0 else 1

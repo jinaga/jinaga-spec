@@ -105,7 +105,7 @@ const levelEdges = (rep: (n: string) => string, outer: Label[], ms: Match[]): Ed
         : [])).filter(e => !trivial(e)), edgeEq);
 
 /** The form of the level `ms`, with the flag `e`, inside the labels `outer` (`levelForm`). */
-function levelForm(e: boolean, rep: (n: string) => string, outer: Label[], ms: Match[]): Form {
+export function levelForm(e: boolean, rep: (n: string) => string, outer: Label[], ms: Match[]): Form {
     return {
         exists: e, nodes: levelFacts(rep, outer, ms, true), typed: levelFacts(rep, outer, ms, false),
         edges: levelEdges(rep, outer, ms),

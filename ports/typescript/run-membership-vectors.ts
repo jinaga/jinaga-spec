@@ -5,7 +5,8 @@
 //   npx tsx run-membership-vectors.ts DIR    # check-feeds membership-timing's instances
 //
 // Each vector is a rule's share specification and a requested feed. The
-// port's search (`correspondencesOf`) must find exactly `correspondences`:
+// port's dispatch (`correspondencesOf`: the search for a rule in the
+// fragment, the definition otherwise) must find exactly `correspondences`:
 // the maps of the feed's givens to the rule's normal form's under which some
 // feed of a connected writing of the rule is one with the requested feed; and
 // the port's normal form must be `normalForm`.
@@ -13,15 +14,15 @@
 // An instance `check-feeds membership-timing dump DIR` writes carries
 // `expected` instead: whether the rule shares the feed. Its rule's normal form
 // is asked for within `normalizeFuel` (`normalizeWithin`), as a loader would,
-// and timed; the search runs on the share specification as written, as Lean's
-// timing does. The time each step takes is printed.
+// and timed; the fragment search (`flatCorresponds`) runs on the share
+// specification as written, as Lean's timing does. The time each step takes is printed.
 import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { usedGiven } from "./canonical.ts";
 import { normalizeFuel } from "./content-store.ts";
-import { correspondencesOf, correspondsSomewhere, injections, normalFormOf } from "./membership.ts";
+import { correspondencesOf, flatCorresponds, injections, normalFormOf } from "./membership.ts";
 import { normalizeWithin } from "./writings.ts";
 
 /** The value as JSON would carry it. */
@@ -39,7 +40,7 @@ for (const v of vectors) {
         const normal = normalizeWithin(normalizeFuel, v.share);
         const t1 = performance.now();
         const shares = injections(usedGiven(v.feed), v.share.given.map((g: any) => g.label))
-            .some(gamma => correspondsSomewhere(v.share, v.feed, gamma));
+            .some(gamma => flatCorresponds(v.share, v.feed, gamma));
         const t2 = performance.now();
         if (shares !== v.expected) problems.push(`${v.name}: shares ${shares}, expected ${v.expected}`);
         console.log(`  ${v.name}: ${normal ? "normal form" : "refused by the cost check after"} ${(t1 - t0).toFixed(0)} ms, search on the share specification ${(t2 - t1).toFixed(0)} ms`);

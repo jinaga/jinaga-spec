@@ -175,7 +175,7 @@ export const writingFeeds = (rule: Rule): Specification[] => {
 };
 
 /** Every feed of every writing of the normal form `n` that connects them (`writingFeedsOf`). */
-const writingFeedsOf = (n: Specification): Specification[] => writingsOf(n).filter(isFeedable).flatMap(specificationFeeds);
+export const writingFeedsOf = (n: Specification): Specification[] => writingsOf(n).filter(isFeedable).flatMap(specificationFeeds);
 
 /**
  * The rule's feeds: those of the writings of its share specification that
