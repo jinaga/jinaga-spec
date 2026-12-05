@@ -3575,9 +3575,43 @@ Three lower bounds. They are measured and argued; none is proved in Lean:
    per request is not ruled out. That is R2 below. A brute-force comparison
    on 736 small graphs found no disagreement with the reduction.
 
-**Courses considered.** Each changes T7 or `Policy.distributes`, so the
-maintainer decides. #116 and #113 are paused until then; `writingBound`
-and `tooManyWritings` stay.
+   **One negative condition and a path pattern suffice** (the maintainer's
+   sharpening, 2026-12-05). The construction is the same, with `x` of a
+   fresh type attached to `c`, and the requested feed is the encoding of a
+   directed path on `|V(G)|` vertices, then `c`, then `x`.
+   - Every set of vertex and edge matches closed under endpoint
+     dependencies can precede `c`: the selected vertices, then their edges,
+     then `c`, then the rest. All of these prefixes are connected through
+     `g`.
+   - An equivalent feed must come from that cut, because only it
+     introduces `x` as a positive match.
+   - The correspondence is injective and preserves roles, so a matching
+     prefix exists exactly when `G` has a directed Hamiltonian path.
+
+   So a fixed root, one cut and a path-shaped pattern do not make
+   membership tractable. To be formalized in Lean.
+
+**Decision (the maintainer, 2026-12-05).** #104's union stays the
+specification of which feeds exist, and the course is R2's semantics.
+Eager enumeration is replaced by an exact membership test computed on
+demand, driven by the requested feed. The test:
+- compiles the rule into typed matches, role constraints, scope
+  dependencies, and cut and restore choices;
+- pins the givens by position;
+- filters candidates by type and role chain;
+- propagates dependencies and enforces injectivity;
+- searches what stays ambiguous.
+
+A successful witness (a connected writing or cut witness, the choices that
+produce the feed, and the correspondence) is checked against the existing
+semantics. Precedents for the matching step are Solnon's LAD and the
+Glasgow Subgraph Solver. S4's acceptance becomes: do not materialize the
+union, and report the worst-case cost of deciding membership separately.
+A caller that needs every feed still pays the output cost: `Tupled` and
+`Relevant`, and the stream's wake-ups (#102). #55's refusal of a proof not
+connected as written stays. If predictable polynomial request time is ever
+required, the reduction points to a change in the accepted rule fragment or
+in distribution semantics, not to an algorithm. The courses weighed:
 
 * **R1.** A rule's feeds are those of one canonical connected writing, and
   a proof's feeds are built from its own canonical writing, not its written

@@ -90,8 +90,11 @@ would not deliver the speed the decision asks for.
   for `n` restorable deletes. The union over writings has `1 + e·2^(e−1)`
   for `e` negative conditions. Deciding membership in the union is NP-hard,
   by a reduction from subgraph isomorphism (`docs/findings.md`, "A rule's
-  feeds have no polynomial characterization"). S4 and S1 are paused for
-  the maintainer's choice of course; `writingBound` stays.
+  feeds have no polynomial characterization"). Decided
+  2026-12-05: the union stays the specification. `Rule.shares` becomes an
+  exact, on-demand membership test that never materializes the union, and
+  its worst-case cost is reported separately (NP-hard already with one
+  negative condition, by a reduction from directed Hamiltonian path).
 - **S5 (jinaga-spec#117). Vectors for the standard.** The normal-form vectors pin `fuelLeft`
   and an expected normal form produced by the current search. Replace them with
   vectors of the canonical form under the specified procedure, of pairs that
