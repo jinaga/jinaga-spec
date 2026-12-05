@@ -211,7 +211,11 @@ last checked; check the issue before acting on one.
   (`Form.canon`, jinaga-spec#114) and confirm the pairing with `Form.equiv`:
   sound by construction (`correspondences_sound`); that it finds every
   correspondence the exhaustive search finds is checked (`check-feeds
-  claims`), not proved. `Form.equiv` still relates nested conditions by
+  claims`), not proved. Equal canonical keys make the forms equivalent under
+  that pairing (`canonKey_sound`, S3's `CanonKeySound`); equivalent forms
+  having equal keys (`CanonKeyComplete`) is not proved, and the iff for
+  `Form.canon` and the exact characterization of the correspondences wait on
+  it (`findings.md`, "What the canonical key decides"). `Form.equiv` still relates nested conditions by
   trying bijections. The port's
   `canonical.ts` replaces `skeleton.ts`, and the probe's `skeleton` check is
   now `canonical`.

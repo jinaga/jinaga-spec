@@ -3623,6 +3623,40 @@ tree once it was no longer refused, and ran out of memory (13.7 GB);
 `Form.equiv` still relates nested conditions by trying bijections, the one
 isomorphism search left outside `Label.lean`.
 
+*What the canonical key decides* (`CanonKey.lean`, `Proofs/CanonKey.lean`).
+S3 (jinaga-spec#115) states the two halves as `CanonKeySound` and
+`CanonKeyComplete`, for two canonical specifications and orders of their used
+givens of the same types place by place.
+
+- **One key, one form: proved** (`canonKey_sound : CanonKeySound`). Two forms
+  with one key are equivalent under the pairing `correspondences` tries (each
+  node with the node at its place in the other canonical order), that pairing
+  is a bijection of the nodes and new to the givens (`alignedEquiv`). The
+  general form is `canon_sound`: for forms well formed inside labels `O` and
+  `O'` of one length (`Form.Wf`), equal keys make the canonical orders, zipped,
+  with `O.zip O'`, a correspondence `Form.equiv` accepts. The induction goes
+  through the key's parse (`canonKey_split`: a key ends itself, so the
+  conditions' keys inside a level's key are read back as a set,
+  `levelKey_split`) and, for each condition, through the pairing by canonical
+  place (`aligned_mem_bijections`, `aligned_of_equiv`), which is the bijection
+  `Form.equiv`'s search needs to find. It reads only that the canonical order
+  is some leaf of the search (`canonicalLeaf_found`, from `search_found`), so
+  it holds for whichever leaf is returned, with no hypothesis on pruning.
+- **One form, one key: not proved.** `CanonKeyComplete` needs the least leaf's
+  key to be the same for equivalent forms. For a specification's own graph
+  that is `Specification.autPrunes` with `Specification.fullKey_corr`; for a
+  form it needs `formGraph` renamed under a correspondence (whose edges agree
+  as `sameUnder`, both ways and from either end, not as a permutation),
+  `levelKey` and each nested condition's key invariant under the renaming
+  (a second induction through `Form.equiv`'s bijections), and `Chosen.map`
+  for the form's target cells. That is the work left of jinaga-spec#114's B1.
+  Without it, the iff for `Form.canon` (the analogue of
+  `Specification.normalize_eq_iff`), the statement that `correspondences` is
+  exactly the set of correspondences, and replacing `Form.equiv`'s nested
+  bijection search by a comparison of keys all wait: each needs equivalence to
+  imply equal keys. `correspondencesAgree` stays in `check-feeds claims` for
+  that reason.
+
 *Fuel.* `Specification.normalizeWithin` returns the fuel untouched, so
 `Rule.normalizesWithin` always holds, `normalizationTooCostly` is never
 returned, and every vector's `fuelLeft` is `normalizeFuel`; the fields and

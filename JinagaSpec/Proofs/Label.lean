@@ -18,6 +18,11 @@ runs on.
   one first leaf to the other gives). So the canonical leaf is reached and
   has the least key of every leaf the search without pruning reaches
   (`canonicalLeaf_least`).
+
+Without `AutPrunes`, the search still returns a leaf with its key
+(`canonicalLeaf_found`): what `canonKey_sound` reads of a form's canonical
+order. And a leaf's key parses: its trace ends itself, so two keys agree on
+what follows their traces (`fullKey_split`).
 -/
 namespace JinagaSpec
 
@@ -357,23 +362,31 @@ theorem tracePre_prune {cell : List Name → List Name → List Name} {inv key :
   rw [fullKey, hx, List.append_assoc]
   exact Std.lt_of_lt_of_le hk List.le_append_left
 
+/-- A trace, `0`, then anything: two such agree on what follows when the
+invariants end themselves. -/
+theorem trace_split {inv inv' : List Name → List Nat}
+    (hinv : ∀ a b r r', inv a ++ r = inv' b ++ r' → r = r') :
+    ∀ (qs qs' : List (List Name)) (x y : List Nat),
+      qs.flatMap (fun q => 1 :: inv q) ++ 0 :: x = qs'.flatMap (fun q => 1 :: inv' q) ++ 0 :: y → x = y
+  | [], [], _, _, h => by simpa using h
+  | [], _ :: _, _, _, h | _ :: _, [], _, _, h => by simp at h
+  | _ :: qs, _ :: qs', x, y, h => by
+    simp only [List.flatMap_cons, List.cons_append, List.append_assoc, List.cons.injEq, true_and] at h
+    exact trace_split hinv qs qs' x y (hinv _ _ _ _ h)
+
+/-- A trace, `0`, then anything, against another: when the invariants end
+themselves, the two agree on what follows the traces. -/
+theorem fullKey_split {inv inv' key key' : List Name → List Nat}
+    (hinv : ∀ a b r r', inv a ++ r = inv' b ++ r' → r = r') {o o' : List Name} {r r' : List Nat}
+    (h : fullKey inv key o ++ r = fullKey inv' key' o' ++ r') : key o ++ r = key' o' ++ r' := by
+  simp only [fullKey, tracePre, List.append_assoc, List.cons_append] at h
+  exact trace_split hinv _ _ _ _ h
+
 /-- Leaves whose traces end themselves: two keys equal only if the leaves' own
 keys are. -/
 theorem fullKey_key {inv key : List Name → List Nat} (hinv : ∀ a b r r', inv a ++ r = inv b ++ r' → r = r')
     {o o' : List Name} (h : fullKey inv key o = fullKey inv key o') : key o = key o' := by
-  have : ∀ qs qs' : List (List Name), ∀ x y : List Nat,
-      qs.flatMap (fun q => 1 :: inv q) ++ 0 :: x = qs'.flatMap (fun q => 1 :: inv q) ++ 0 :: y → x = y := by
-    intro qs
-    induction qs with
-    | nil => intro qs' x y h; cases qs' <;> simp_all
-    | cons q qs ih =>
-      intro qs' x y h
-      cases qs' with
-      | nil => simp at h
-      | cons q' qs' =>
-        simp only [List.flatMap_cons, List.cons_append, List.append_assoc, List.cons.injEq, true_and] at h
-        exact ih qs' x y (hinv _ _ _ _ h)
-  exact this _ _ _ _ h
+  simpa using fullKey_split (key := key) (key' := key) (o := o) (o' := o') (r := []) (r' := []) hinv (by rw [h])
 
 /-- A path renamed has the trace of the path, when each node renamed has the
 node's invariant. -/
@@ -566,6 +579,81 @@ theorem canonicalLeaf_least {cell : List Name → List Name → List Name} {inv 
     rw [ho] at hb
     cases hb
     exact hle
+
+/-- **The search finds a leaf**, with no hypothesis on pruning: what it returns
+is the best so far or a leaf below the node with its key, and it returns some
+leaf. -/
+theorem search_found {cell : List Name → List Name → List Name} {inv key : List Name → List Nat}
+    (hsub : ∀ p r u, u ∈ cell p r → u ∈ r) (hne : ∀ p r, r ≠ [] → cell p r ≠ []) :
+    ∀ (n : Nat) {p r : List Name} (b : Best), r.length ≤ n →
+      (search cell inv key n p r (tracePre inv p) b = b ∨
+        ∃ o, Chosen cell p r o ∧ search cell inv key n p r (tracePre inv p) b = some (o, fullKey inv key o)) ∧
+      (search cell inv key n p r (tracePre inv p) b).isSome
+  | n, p, [], b, _ => by
+    rw [show search cell inv key n p [] (tracePre inv p) b = improve b p (fullKey inv key p) by cases n <;> rfl]
+    refine ⟨(improve_cases _ _ _).imp_right fun h => ⟨p, .done p, h⟩, ?_⟩
+    rcases improve_cases b p (fullKey inv key p) with h | h <;> rw [h]
+    · unfold improve at h; split at h <;> simp_all
+    · rfl
+  | 0, _, _ :: _, _, h => by simp at h
+  | n + 1, p, a :: rest, b, hn => by
+    simp only [search]
+    let step := searchStep cell inv key n (fun p r t b => search cell inv key n p r t b) p (a :: rest) (tracePre inv p)
+    -- What each step keeps: the best so far or a leaf below the node.
+    let A (st : Best × List (List Nat)) : Prop :=
+      st.1 = b ∨ ∃ o, Chosen cell p (a :: rest) o ∧ st.1 = some (o, fullKey inv key o)
+    have hstep : ∀ st u, u ∈ cell p (a :: rest) → A st → (st.1.isSome ∨ st = (none, [])) →
+        A (step st u) ∧ (step st u).1.isSome := by
+      intro st u hu hA hS
+      have hlen := length_filter_ne (hsub _ _ _ hu) hn
+      by_cases hb : beats st.1 (tracePre inv p ++ 1 :: inv (p ++ [u]))
+      · have hs : step st u = st := by simp only [step, searchStep, hb, ↓reduceIte]
+        rw [hs]
+        refine ⟨hA, hS.resolve_right fun h => ?_⟩
+        rw [h] at hb; exact absurd hb (by simp [beats])
+      by_cases hk : st.2.contains (key (firstLeaf cell inv n (p ++ [u]) ((a :: rest).filter (· != u))))
+      · have hs : step st u = st := by simp only [step, searchStep, hb, hk, ↓reduceIte, Bool.false_eq_true]
+        rw [hs]
+        refine ⟨hA, hS.resolve_right fun h => ?_⟩
+        rw [h] at hk; exact absurd hk (by simp)
+      · have hs : (step st u).1 = search cell inv key n (p ++ [u]) ((a :: rest).filter (· != u))
+            (tracePre inv (p ++ [u])) st.1 := by
+          simp only [step, searchStep, hb, hk, ↓reduceIte, tracePre_snoc, Bool.false_eq_true]
+        obtain ⟨sA, sS⟩ := search_found hsub hne n st.1 hlen
+        refine ⟨?_, hs ▸ sS⟩
+        show (step st u).1 = b ∨ _
+        rw [hs]
+        exact sA.elim (fun h => by rw [h]; exact hA) fun ⟨o, ho, h⟩ => .inr ⟨o, .next hu ho, h⟩
+    have hfold : ∀ (cs : List Name) (st : Best × List (List Nat)), (∀ u ∈ cs, u ∈ cell p (a :: rest)) →
+        A st → st.1.isSome → A (cs.foldl step st) ∧ (cs.foldl step st).1.isSome := by
+      intro cs
+      induction cs with
+      | nil => exact fun st _ hA hS => ⟨hA, hS⟩
+      | cons u us ih =>
+        intro st hc hA hS
+        obtain ⟨hA', hS'⟩ := hstep st u (hc u (.head _)) hA (.inl hS)
+        exact ih _ (fun v hv => hc v (.tail _ hv)) hA' hS'
+    obtain ⟨u, us, hcs⟩ := List.exists_cons_of_ne_nil (show byInvariant inv p (cell p (a :: rest)) ≠ [] from by
+      obtain ⟨v, hv⟩ := List.exists_mem_of_ne_nil _ (hne p (a :: rest) (List.cons_ne_nil _ _))
+      exact List.ne_nil_of_mem (mem_byInvariant.2 hv))
+    have hc : ∀ v ∈ u :: us, v ∈ cell p (a :: rest) := fun v hv => mem_byInvariant.1 (hcs ▸ hv)
+    rw [hcs, List.foldl_cons]
+    by_cases hb : b.isSome
+    · obtain ⟨hA', hS'⟩ := hstep (b, []) u (hc u (.head _)) (.inl rfl) (.inl hb)
+      exact hfold us _ (fun v hv => hc v (.tail _ hv)) hA' hS'
+    · obtain ⟨hA', hS'⟩ := hstep (b, []) u (hc u (.head _)) (.inl rfl)
+        (.inr (by cases b <;> simp_all))
+      exact hfold us _ (fun v hv => hc v (.tail _ hv)) hA' hS'
+
+/-- **The canonical leaf is found**, with no hypothesis on pruning: a leaf
+reached from nothing individualized, with its key. -/
+theorem canonicalLeaf_found {cell : List Name → List Name → List Name} {inv key : List Name → List Nat}
+    (hsub : ∀ p r u, u ∈ cell p r → u ∈ r) (hne : ∀ p r, r ≠ [] → cell p r ≠ []) (U : List Name) :
+    ∃ o, canonicalLeaf cell inv key U = some (o, fullKey inv key o) ∧ Chosen cell [] U o := by
+  obtain ⟨hA, hS⟩ := search_found (inv := inv) (key := key) hsub hne U.length (p := []) (r := U) none (Nat.le_refl _)
+  rcases hA with h | ⟨o, ho, h⟩
+  · rw [h] at hS; exact absurd hS (by simp)
+  · exact ⟨o, h, ho⟩
 
 theorem perm_cons_filter {r : List Name} {u : Name} (hnd : r.Nodup) (hu : u ∈ r) :
     (u :: r.filter (· != u)).Perm r :=

@@ -78,9 +78,11 @@ would not deliver the speed the decision asks for.
   succeeded by `canonicalLeaf_least`. `Form.canon`
   (`Canonical.lean`) runs it on a form, and `Specification.correspondences`
   pairs the nodes of the two canonical orders, confirmed by `Form.equiv`.
-  Left over: `Form.equiv` still relates nested conditions by trying
-  bijections, and that the canonical pairing finds every correspondence is
-  checked (`check-feeds claims`), not proved. No fuel: `normalizeWithin`
+  Equal keys make the forms equivalent under the canonical pairing
+  (`canonKey_sound`). Left over: `Form.equiv` still relates nested conditions
+  by trying bijections, equivalent forms having equal keys
+  (`CanonKeyComplete`) is not proved, and that the canonical pairing finds
+  every correspondence is checked (`check-feeds claims`), not proved. No fuel: `normalizeWithin`
   leaves it untouched, so `normalizationTooCostly` never fires until S1
   removes it.
 - **S3 (jinaga-spec#115). Define feed identity.** A feed's wire hash is a hash of its canonical
