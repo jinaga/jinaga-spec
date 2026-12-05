@@ -6,6 +6,24 @@ last checked; check the issue before acting on one.
 
 ## Standing decisions
 
+- **Isomorphism is canonical labelling, with no arbitrary limits** (decided
+  by the maintainer 2026-12-05). Implementations use a nauty-class algorithm
+  (colour refinement, individualization and refinement, automorphism
+  pruning). The spec defines the canonical form as that procedure, with its
+  refinement, target-cell selector and leaf order fixed, because a feed's
+  identity on the wire is a hash of a canonical structure that more than one
+  party computes. It drops `writingBound` and `normalizeFuel` and their
+  refusals. This supersedes the limits in the #101 and #104 decisions below.
+  The spec work (S1–S5) is in `docs/compliance.md`, "The isomorphism
+  standard"; S4, a rule's feeds without enumerating its writings, is open
+  design. Filed as jinaga-spec#113 (S1) to #117 (S5).
+- **Anonymous readers are modelled** (decided 2026-12-05, jinaga-spec#118).
+  A read with no user is admitted by rules with no user query, as
+  jinaga-server serves public data today; the endpoints' 401 for a missing
+  user is to be restated.
+- **Rooting is `isRootedDeep`** (decided 2026-12-05). jinaga.js relaxes its
+  "first condition is a path condition" rule to it; the spec does not adopt
+  the stricter rule.
 - **Feeds must defer.** A new client skips the details of a deleted entity, and
   restorable deletes are common. The "levels" algorithm (no filters) was proved
   consistent and rejected for violating deferral: don't propose it again.
@@ -334,9 +352,12 @@ last checked; check the issue before acting on one.
   feeds).
 - jinaga-server#233: both SQL builders seed `FROM` with only the first edge's
   given.
-- jinaga.net: its vectors are pinned to an older jinaga-spec commit and need
-  a re-pin, then a port of `read`, given arrival and `reduceGivenConditions`
-  (last checked 2026-10-27).
+- jinaga.net: `read`, given arrival and `reduceGivenConditions` are ported
+  (jinaga.net#311, #325, #329 closed). Left: re-pin `Vectors/` from `79d406a`,
+  read a `hash` projection in the conformance loader, and rename reused labels
+  (jinaga.net#395). Checked 2026-12-05 (`docs/compliance.md`).
+- Library compliance, row by row, with the work list for each library:
+  `docs/compliance.md` (assessed 2026-12-05).
 
 ## Cloud sessions
 
