@@ -34,18 +34,18 @@ import { buildInverses, pinLabel, reorderInverse } from "./inverse-candidates.ts
 import { descendants, projectedLabels } from "./well-formed.ts";
 import type { Specification } from "./well-formed.ts";
 
-type Row = (FactId | undefined)[];
+export type Row = (FactId | undefined)[];
 
 /** The rows the specification reads (`Specification.evaluate`). */
-const evaluate = (s: Specification, g: Graph, env: Env): Row[] =>
+export const evaluate = (s: Specification, g: Graph, env: Env): Row[] =>
     evalMatches(g, env, s.matches).map(e => projectedLabels(s.projection).map(l => e.get(l)));
 
 /** Nothing until every given is held (`Specification.read`). */
-const read = (s: Specification, g: Graph, env: Env): Row[] =>
+export const read = (s: Specification, g: Graph, env: Env): Row[] =>
     s.given.every(l => has(g, env, l.label)) ? evaluate(s, g, env) : [];
 
 /** The givens' bindings, and the new fact as `__f` (`pinEnv`). */
-function pinEnv(s: Specification, env: Env, f: Fact): Env {
+export function pinEnv(s: Specification, env: Env, f: Fact): Env {
     const restricted: Env = new Map([...env].filter(([n]) => s.given.some(l => l.label.name === n)));
     return bind(restricted, pinLabel, f.id);
 }
@@ -56,7 +56,7 @@ function pinEnv(s: Specification, env: Env, f: Fact): Env {
  * and otherwise each inverse reordered to start at it; all read on the store
  * that holds the whole batch.
  */
-function candidates(s: Specification, env: Env, g: Graph, batch: Fact[]): Row[] {
+export function candidates(s: Specification, env: Env, g: Graph, batch: Fact[]): Row[] {
     const now = [...g, ...batch];
     const inverses = buildInverses(s as any).map(reorderInverse);
     return batch.flatMap(f => s.given.some(l => env.get(l.label.name) === f.id)
@@ -65,7 +65,7 @@ function candidates(s: Specification, env: Env, g: Graph, batch: Fact[]): Row[] 
 }
 
 /** Saving the batch may change whether the proof yields `k` (`Proof.mayChange`). */
-const mayChange = (p: Proof, g: Graph, batch: Fact[], k: FactId): boolean =>
+export const mayChange = (p: Proof, g: Graph, batch: Fact[], k: FactId): boolean =>
     descendants(p.specification).some(d =>
         candidates(d, bindGivens(d, p.givens), g, batch).some(row => row.includes(k)));
 

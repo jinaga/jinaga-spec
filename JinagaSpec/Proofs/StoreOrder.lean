@@ -120,8 +120,10 @@ theorem Replicator.feed_perm (user : Option User) (f : Proof) : (r.feed P user f
   | some u =>
     simp only [Replicator.feed, hs.covers]
     split
-    · exact hs.tuples _ _
     · rfl
+    · split
+      · exact hs.tuples _ _
+      · rfl
 
 /-- **`/load` does not read the store's order**, up to the order of the facts. -/
 theorem Replicator.load_perm (served : Served) (u : User) (ids : List FactId) :

@@ -241,6 +241,35 @@ connected one, or in the first connected writing of its normal form,
 jinaga-spec#104) must each fail some vector. Needs no
 jinaga.js checkout.
 
+## Stream vectors
+
+```
+npm run feed-stream
+PORT=./my-feed-stream.ts npm run feed-stream
+```
+
+Runs each `vectors/feed-stream/` history against `feed-stream.ts`, the port
+of `JinagaSpec/Wake.lean`, or against the `FeedStreams` class that `PORT`
+exports: `subscribe(user, feed)` answers at once with `feed`
+(`content-store.ts`, the port of `Replicator.feed`) and keeps the stream
+open whatever the answer; `save(batch)`, if the store accepts the batch,
+answers each stream it wakes with `feed` on the store that holds the batch.
+A batch wakes a stream (`wakesFeed`) when one of the feed's givens arrives in
+it, when an inverse of the feed projecting every unknown (`tupleSpec`) has a
+candidate (`candidates`, `content-cache.ts`), or when the user query of a
+rule whose feeds correspond to the feed, under the assignment that
+correspondence fixes (`feedUserProofs`), has a candidate row naming the
+reader (`mayChange`); a feed that is not bound (`bound`) is answered 400
+and never wakes. Every answer must equal the vector's,
+tuples compared as a set. `feedUserProofs` is built on `assignments`, the
+list `covers` iterates, over every connected writing's feeds (`ruleFeeds`,
+jinaga-spec#104). Then eight mutants (wake only on the feed's own
+inverses; wake only on the results a user query gains; serve a woken page
+without the distribution check; wake on every batch; wake on a user query's
+candidates for any reader; answer a feed that is not bound as one that is;
+wake a stream of a feed that is not bound; wake on the user queries of a rule's feeds in the order it is
+written) must each fail some vector. Needs no jinaga.js checkout.
+
 ## Content-hash vectors
 
 ```

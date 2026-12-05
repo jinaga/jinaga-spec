@@ -294,7 +294,7 @@ def FeedResponse.Same : FeedResponse → FeedResponse → Prop
 /-- **T6, the feed endpoint.** Two stores that share `H`, on which the rest
 is hidden from `u`, and on which the rules name `u` alike under the
 assignments the feed's correspondences fix, give `u` the same answer to a
-feed request: refused on both, or pages of the same tuples. Nothing is asked
+feed request: refused on both (400 or 403), or pages of the same tuples. Nothing is asked
 of the rules: their feeds come from writings that are well formed and give
 every match a path condition (`Rule.connectedWritings`). -/
 theorem feed_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {f : Proof} (hg : ∀ x ∈ f.givens, Outside B x) (hg' : ∀ x ∈ f.givens, Outside B' x)
@@ -302,7 +302,8 @@ theorem feed_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {f : Proof} (hg
     (objects objects' : List (FactId × Bytes)) :
     (({ store := H ++ B, objects } : Replicator).feed P (some u) f).Same
       (({ store := H ++ B', objects := objects' } : Replicator).feed P (some u) f) := by
-  simp only [Replicator.feed, ← any_congr_mem fun R hR => covers_congr (hn R hR)]
+  cases hb : f.bound; · simp [Replicator.feed, hb, FeedResponse.Same]
+  simp only [Replicator.feed, hb, ← any_congr_mem fun R hR => covers_congr (hn R hR)]
   cases hc : P.rules.any (·.covers u f (H ++ B))
   · simp [FeedResponse.Same]
   · obtain ⟨R, hR, hc⟩ := List.any_eq_true.mp hc

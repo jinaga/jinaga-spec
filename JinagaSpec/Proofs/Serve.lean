@@ -30,8 +30,9 @@ is what `u` may receive.
   fact, its givens and every ancestor of them: the rest of the store, fresh
   to that part, changes nothing (`feeds_cover_renamed`). So per-feed
   permission is enough for facts.
-* **T7** `feed_own`: a rule's own feed, requested with the facts of givens
-  under which the rule names `u`, is served to `u`, if the feed is canonical
+* **T7** `feed_own`: a rule's own feed, requested bound (`Proof.bound`: a
+  feed that is not is answered 400) with the facts of givens under which
+  the rule names `u`, is served to `u`, if the feed is canonical
   (`Specification.canonical`) and uses every given the user query reads.
   Through `correspondences_refl`, which holds of every canonical
   specification.
@@ -68,6 +69,7 @@ on the store at the time of the page. -/
 theorem feed_relevant {P : Policy} {r : Replicator} {u : User} {f : Proof} {ts : List (List FactId)}
     (h : r.feed P (some u) f = .page ts) : ∀ t ∈ ts, ∀ x ∈ t, P.Tupled r.store u x := by
   simp only [Replicator.feed] at h
+  split at h; · cases h
   split at h
   · rename_i hc
     cases h
@@ -261,14 +263,15 @@ theorem Rule.names_congr {R : Rule} {a b : Env} (h : ∀ l ∈ R.share.given, a 
     R.names g u a = R.names g u b := by
   simp only [Rule.names, Rule.userProof, mapM_congr_mem h]
 
-/-- **T7, own feeds.** A feed of a rule (`Rule.feeds`), requested with
-facts of its givens under which the rule names `u`, is served to `u`, when
-the feed is canonical and uses every given of the share specification, or
-the rule has no user query. -/
+/-- **T7, own feeds.** A feed of a rule (`Rule.feeds`), requested, bound,
+with facts of its givens under which the rule names `u`, is served to `u`,
+when the feed is canonical and uses every given of the share specification,
+or the rule has no user query. -/
 theorem feed_own {P : Policy} {r : Replicator} {R : Rule} (hR : R ∈ P.rules) {f' : Specification}
     (hf : f' ∈ R.feeds) (hc : f'.canonical = true) {u : User} {a : Env} (hn : R.names r.store u a = true)
     (huse : R.user = none ∨ ∀ l ∈ R.share.given, l.name ∈ f'.usedGiven.map (·.name))
-    {givens : List FactId} (hgiv : ∀ l ∈ f'.usedGiven, f'.bindGivens givens l.name = a l.name) :
+    {givens : List FactId} (hb : ({ spec := f', givens } : Proof).bound = true)
+    (hgiv : ∀ l ∈ f'.usedGiven, f'.bindGivens givens l.name = a l.name) :
     r.feed P (some u) { spec := f', givens } = .page (f'.tuples r.store (f'.bindGivens givens)) := by
   have hγ := correspondences_refl hc
   have hnd := (canonical_spec hc).1
@@ -282,7 +285,7 @@ theorem feed_own {P : Policy} {r : Replicator} {R : Rule} (hR : R ∈ P.rules) {
       rw [← he, assignment_refl hnd _ (List.mem_map_of_mem hl')]
       exact hgiv l' hl'
   have : (P.rules.any fun R => R.covers u { spec := f', givens } r.store) = true := List.any_eq_true.mpr ⟨R, hR, hcov⟩
-  simp only [Replicator.feed, this, ite_true]
+  simp [Replicator.feed, this, hb]
 
 /-- **T7, for content, in every equivalent writing.** A proof with a
 descendant that has the canonical form of a descendant `d'` of a rule's share

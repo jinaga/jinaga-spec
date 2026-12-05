@@ -765,3 +765,58 @@ jinaga-server#321 does. The probe's `intersect` check runs jinaga.js's
 the result from a jinaga.js `MemoryStore`, and reports the facts they hold
 beyond the givens, the reader and the tuples of `feeds`
 (jinaga-spec#93; it runs jinaga.js's engine, not jinaga-server's router).
+
+## `feed-stream/<name>.json`
+
+The feed endpoint's streams (`JinagaSpec/Wake.lean`, jinaga-spec#102): a
+history of saves and subscriptions to one feed, with the answers each step
+sends. Generated from `JinagaSpec/StreamCases.lean`; each case names the
+mutants of `ContentMutants.lean` (`streamMutants`) it catches, and `lake exe
+vectors` refuses a set of cases that leaves one uncaught.
+
+```jsonc
+{
+  "name": "membership-arrives",
+  "description": "...",
+  "source": "jinaga-spec#102",
+  "feed": { ... }, "text": "...",       // the feed every subscription is to
+  "rules": [ ... ],                      // as in content/
+  "steps": [
+    { "save": [ ... ], "expected": [] },
+    { "subscribe": { "user": 102, "givens": [1] },
+      "expected": [ { "stream": 2, "answer": { "status": 403, "code": "forbidden" } } ] },
+    { "save": [ { "id": 45, "type": "Member", "predecessors": [ ... ] } ],
+      "expected": [ { "stream": 2, "answer": { "status": 200, "code": "ok", "tuples": [[10]] } } ] }
+  ]
+}
+```
+
+A subscription is answered at once with `Replicator.feed`'s answer, and stays
+open whatever it is; `stream` is the index of the step that subscribed. A
+save the store accepts (fresh and closed) answers each stream it wakes
+(`Policy.wakesFeed`), in the order they subscribed, with `Replicator.feed`'s
+answer on the store that holds the batch; a stream it does not wake gets
+nothing. Compare `tuples` as a set. A batch wakes a stream when a given of
+the feed arrives in it, when an inverse of the feed (projecting every
+unknown, `Specification.tupleSpec`) has a candidate, or when the user query of
+a rule whose feeds correspond to the feed, under the assignment the
+correspondence fixes, has a candidate row naming the reader. A feed that is
+not bound (`Proof.bound`) is answered 400 (`status` 400, `code`
+`bad_request`), and no batch wakes it.
+
+The cases: `membership-arrives` (refused, then the reader's membership
+wakes the stream and serves the page), `membership-removed` (served, the
+removal wakes it with 403, the restore with the page again),
+`document-while-refused` (a document wakes a refused stream, which is
+refused again), `unrelated-save` and `another-member-joins` (batches that
+wake nothing: a fact no inverse reaches, and another reader's membership),
+`group-arrives` (the feed's given arrives with the reader's membership),
+`feed-not-well-formed` and `feed-wrong-givens` (a feed that is not bound,
+declaring a label twice or given the wrong number of facts: 400, and a
+document saved wakes nothing) and
+`membership-arrives-other-writing` (the reader's membership wakes a stream
+of a feed that only another writing of the rule has, `Rule.feeds`,
+jinaga-spec#104; a port that finds the user queries from the rule's feeds in
+the order it is written misses it).
+`ports/typescript/run-feed-stream-vectors.ts` (`npm run feed-stream`) runs
+them.

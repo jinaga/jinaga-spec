@@ -51,6 +51,28 @@ theorem givens_stored_append {s : Specification} {env : Env}
   exact forall₂_congr fun l hl => by
     rw [has_append_outside fun b hb heq => hgiv b hb (List.any_eq_true.mpr ⟨l, hl, by simp [heq]⟩)]
 
+/-- **The candidates cover what a specification evaluates**, when no given
+arrives in the batch: every result `evaluate` gains or loses is a candidate,
+whether or not the givens are stored. -/
+theorem candidates_evaluate (s : Specification) (hwf : WellFormed s) (hf : Fresh g B) (env : Env)
+    (hgiv : ∀ f ∈ B, ¬ (s.given.any (env ·.name == some f.id)) = true) :
+    Covers (s.evaluate · env) g B (candidates s env g B) := by
+  intro r
+  have hfound : ∀ f ∈ B, ∀ ι ∈ inverses s, r ∈ ι.evaluate (g ++ B) (pinEnv s env f) →
+      r ∈ candidates s env g B := fun f hfB ι hι hr => by
+    refine List.mem_flatMap.mpr ⟨f, hfB, ?_⟩
+    simp only [factCandidates, hgiv f hfB, Bool.false_eq_true, ite_false]
+    exact List.mem_flatMap.mpr ⟨reorderOrSelf ι, List.mem_map.mpr ⟨ι, hι, rfl⟩,
+      (reorderOrSelf_correct ι _ r).mpr hr⟩
+  have h := inverses_complete s hwf hf env hgiv r
+  by_cases h1 : r ∈ s.evaluate g env <;> by_cases h2 : r ∈ s.evaluate (g ++ B) env
+  · exact Or.inl (iff_of_true h1 h2)
+  · obtain ⟨f, hfB, ι, hι, hr⟩ := h.2 h1 h2
+    exact Or.inr (hfound f hfB ι (List.mem_append_right _ hι) hr)
+  · obtain ⟨f, hfB, ι, hι, hr⟩ := h.1 h1 h2
+    exact Or.inr (hfound f hfB ι (List.mem_append_left _ hι) hr)
+  · exact Or.inl (iff_of_false h1 h2)
+
 /-- **`candidates_complete`.** For a well-formed specification and a fresh
 batch, the candidates include every result the batch adds or removes, as a
 replica reads them. -/
@@ -64,24 +86,10 @@ theorem candidates_complete (s : Specification) (hwf : WellFormed s) (hf : Fresh
     · exact Or.inr (List.mem_flatMap.mpr ⟨f, hfB, by simpa [factCandidates, hg] using h2⟩)
     · exact Or.inl (by simp [read_given_arrives hf hfB hg, h2])
   simp only [not_exists, not_and] at hgiv
-  have hhas := givens_stored_append (g := g) hgiv
+  simp only [Specification.read, givens_stored_append (g := g) hgiv]
   by_cases hpres : s.given.all (g.has env) = true
-  · have hfound : ∀ f ∈ B, ∀ ι ∈ inverses s, r ∈ ι.evaluate (g ++ B) (pinEnv s env f) →
-        r ∈ candidates s env g B := fun f hfB ι hι hr => by
-      refine List.mem_flatMap.mpr ⟨f, hfB, ?_⟩
-      simp only [factCandidates, hgiv f hfB, Bool.false_eq_true, ite_false]
-      exact List.mem_flatMap.mpr ⟨reorderOrSelf ι, List.mem_map.mpr ⟨ι, hι, rfl⟩,
-        (reorderOrSelf_correct ι _ r).mpr hr⟩
-    have h := inverses_complete s hwf hf env hgiv r
-    simp only [Specification.read, hhas, hpres, ite_true]
-    by_cases h1 : r ∈ s.evaluate g env <;> by_cases h2 : r ∈ s.evaluate (g ++ B) env
-    · exact Or.inl (iff_of_true h1 h2)
-    · obtain ⟨f, hfB, ι, hι, hr⟩ := h.2 h1 h2
-      exact Or.inr (hfound f hfB ι (List.mem_append_right _ hι) hr)
-    · obtain ⟨f, hfB, ι, hι, hr⟩ := h.1 h1 h2
-      exact Or.inr (hfound f hfB ι (List.mem_append_left _ hι) hr)
-    · exact Or.inl (iff_of_false h1 h2)
-  · exact Or.inl (by simp [Specification.read, hhas, hpres])
+  · simpa [hpres] using candidates_evaluate s hwf hf env hgiv r
+  · exact Or.inl (by simp [hpres])
 
 /-- **Notifying each fact of a batch.** Start from a held set that equals the
 result on `g`. Save a fresh batch `B`, then, for each of its facts, re-check
