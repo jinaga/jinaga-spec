@@ -448,3 +448,14 @@ take as a rule's share specification: a rule's feeds enumerate its writings
 (`Rule.feeds`), which grow exponentially with them, and `check-feeds`
 compares them with every order, which grows factorially. -/
 def maxWritten : Nat := 5
+
+/-- For `lake exe check mutants`, `check-inverse mutants` and `check-feeds
+mutants`: print which named vectors catch each mutant, and fail if one is
+caught by none (`scripts/verify.sh`, jinaga-spec#106). -/
+def reportMutants (what : String) (caught : List (String × List String)) : IO UInt32 := do
+  let missed := caught.filter (·.2.isEmpty)
+  for (label, by_) in caught do
+    if by_.isEmpty then IO.println s!"FAIL no named vector catches the {what} mutant \"{label}\""
+    else IO.println s!"  mutant \"{label}\": caught by {by_.take 3}{if by_.length > 3 then s!" and {by_.length - 3} more" else ""}"
+  IO.println s!"{caught.length - missed.length} of {caught.length} {what} mutants caught by named vectors"
+  return if missed.isEmpty then 0 else 1

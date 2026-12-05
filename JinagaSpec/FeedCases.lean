@@ -246,7 +246,16 @@ def feedCases : List FeedCase := [
     givens := [("b", 0), ("u", 1)]
     graph := [⟨0, "Blog", []⟩, ⟨1, "User", []⟩, ⟨2, "User", []⟩, ⟨3, "Post", [("blog", 0)]⟩,
       ⟨4, "Comment", [("post", 3), ("author", 1)]⟩, ⟨5, "Comment", [("post", 3), ("author", 2)]⟩,
-      ⟨6, "Post", [("blog", 0)]⟩] }]
+      ⟨6, "Post", [("blog", 0)]⟩] },
+  { name := "predecessor-then-successors"
+    description := "The other comments on a comment's post. The feed walks from the given comment to its post, a predecessor, and then to the post's comments, its successors. A replica that holds the given and its predecessors still lacks the other comments, so the feed cannot be dropped."
+    source := "jinaga/jinaga-spec#106"
+    spec := spec [("c", "Comment")]
+      [unknown "p" "Post" [path [] "c" [r "post" "Post"]],
+       unknown "o" "Comment" [path [r "post" "Post"] "p"]]
+      (fact "o")
+    givens := [("c", 1)]
+    graph := [⟨0, "Post", []⟩, ⟨1, "Comment", [("post", 0)]⟩, ⟨2, "Comment", [("post", 0)]⟩] }]
 
 def FeedCase.env (c : FeedCase) : Env := c.spec.bindGivens (c.spec.given.map fun l => (c.givens.lookup l.name).getD 0)
 

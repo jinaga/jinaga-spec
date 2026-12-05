@@ -75,7 +75,7 @@ and the libraries now port from it:
 | `JinagaSpec/Cases.lean`, `InverseCases.lean`, `Vectors.lean` | Named cases, and the program that writes the vectors from the definitions. |
 | `vectors/` | The generated conformance vectors: `split/`, `well-formed/`, `inverse/`, `cascade/` and `feeds/`. Any port can read them; `vectors/README.md` gives the format. |
 | `ports/typescript/` | Runs the vectors against `jinaga.js`, holds reference implementations of `isWellFormed`, of the inverse algorithm and of `buildFeeds`, and audits `jinaga.js`'s parser. |
-| `Check.lean`, `CheckInverse.lean`, `CheckFeeds.lean` | Randomized tests of the theorems, with mutation checks. They run before a proof exists, and keep earning their place after. |
+| `Check.lean`, `CheckInverse.lean`, `CheckFeeds.lean`, `CheckContent.lean` | Randomized tests of the theorems, with mutation checks: a screen before a proof exists, and a search for inputs that catch a mutant, which are then kept as named vectors. `scripts/audit.sh` runs them; each one's `mutants` mode, which `scripts/verify.sh` runs, checks that every mutant is caught by a named vector. |
 | `docs/findings.md` | What each step turned up, in order. Read it after the theorems. |
 | `docs/contracts.md` | What the split expects, who must provide it, and how to check a sequence of steps. |
 
@@ -86,8 +86,22 @@ scripts/verify.sh
 ```
 
 That builds and checks the proofs, confirms that every theorem rests only on the
-standard axioms, confirms the vectors are current, runs the randomized checks,
-and runs the TypeScript ports if it finds `../jinaga.js` (or `JINAGA_JS`). CI
+standard axioms, confirms the vectors are current, checks that every mutant is
+caught by a named vector, runs a short randomized check of the claims no
+theorem proves yet, and runs the TypeScript ports if it finds `../jinaga.js`
+(or `JINAGA_JS`). With a warm build it takes two to three minutes, most of it
+writing the vectors. It does not run the randomized checks of proved
+statements: a random sample of the same definitions adds no evidence on each
+commit.
+
+```
+scripts/audit.sh
+```
+
+runs them all, every seed, with the mutant-kill counts, in about 17
+minutes. Run it on a change to `CheckGen.lean` or a check driver, or to a
+definition a mutant targets; a mutant it catches that no vector does needs a
+vector distilled from the input that catches it (jinaga-spec#106). CI
 runs everything but the TypeScript step, which depends on a `jinaga.js`
 checkout. It needs [`elan`](https://github.com/leanprover/elan); the
 toolchain is pinned in `lean-toolchain`, and there is no other Lean dependency

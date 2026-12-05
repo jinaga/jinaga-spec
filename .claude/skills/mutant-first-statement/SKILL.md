@@ -44,6 +44,13 @@ to be restated and proved again. Mutants are cheap; a second proof is not.
    input that exposes it (extend `CheckGen.lean`) or the statement doesn't
    cover it (back to step 3).
 
+   Then pin each mutant with a named vector: distill the smallest input the
+   random check catches it on into a case (`FeedCases.lean`,
+   `InverseCases.lean`, or a named counterexample in the check file), and
+   confirm `lake exe check-feeds mutants` (or `check`, `check-inverse`)
+   reports it caught. `scripts/verify.sh` runs only that mode; the random
+   check is `scripts/audit.sh`'s (jinaga-spec#106).
+
 5. **If the strongest form fails a vector**, weaken it to the strongest form
    that holds, record the counterexample vector, and write the weaker form's
    meaning in `docs/findings.md` (as with "withheld while every witness

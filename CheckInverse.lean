@@ -195,6 +195,15 @@ abbrev Producer := Specification → Env → Graph → Fact → List Row
 
 def byRule (rule : InverseRule) : Producer := fun s env store f => ruleCandidates rule s (store ++ [f]) env f
 
+/-- The results `f` changes on `store` that a producer's candidates miss. -/
+def producerMisses (produce : Producer) (s : Specification) (env : Env) (store : Graph) (f : Fact) : List Row :=
+  let old := s.evaluate store env
+  let new := s.evaluate (store ++ [f]) env
+  let changed := new.filter (!old.contains ·) ++ old.filter (!new.contains ·)
+  if changed.isEmpty then [] else
+    let candidates := produce s env store f
+    changed.filter (!candidates.contains ·)
+
 /-- Results gained or lost that a producer's candidates miss. -/
 def ruleMisses (produce : Producer) (s : Specification) (graphs : Nat) : Gen (Nat × Option String) := do
   let mut missed := 0
@@ -208,13 +217,7 @@ def ruleMisses (produce : Producer) (s : Specification) (graphs : Nat) : Gen (Na
           store ← genGraph s 8
           env ← genEnv s store
     let f ← genFreshFact s store 8
-    let g' := store ++ [f]
-    let old := s.evaluate store env
-    let new := s.evaluate g' env
-    let changed := new.filter (!old.contains ·) ++ old.filter (!new.contains ·)
-    let m := if changed.isEmpty then [] else
-      let candidates := produce s env store f
-      changed.filter (!candidates.contains ·)
+    let m := producerMisses produce s env store f
     missed := missed + m.length
     if !m.isEmpty && report.isNone then
       report := some s!"{describeSpecification s}graph\n{showGraph store}\nnew fact {f.id}: {f.type} {f.predecessors}\nmissed {m}"
@@ -266,6 +269,31 @@ mutant reads each fact's inverses on the store and that fact alone; another
 finds nothing when a given arrives. Sometimes a given carries a random
 condition, and the candidates are those of the reduction; a third mutant uses
 the specification without the condition. -/
+def measureBatch (s : Specification) (c : ConditionedSpecification) (store : Graph) (env : Env)
+    (B : List Fact) : Option (BatchTally × Option String) :=
+  let red := reduceGivenConditions (givenConditionsLabel c) c
+  if !isWellFormed red then none else
+  let old := c.read store env
+  let new := c.read (store ++ B) env
+  let changed := new.filter (!old.contains ·) ++ old.filter (!new.contains ·)
+  let found := candidates red env store B
+  let missed := changed.filter (!found.contains ·)
+  let alone := B.flatMap fun f => candidates red env store [f]
+  let givenIgnored := B.flatMap fun f =>
+    if red.given.any (env ·.name == some f.id) then [] else factCandidates red env (store ++ B) f
+  let conditionDropped := candidates s env store B
+  let t : BatchTally := {
+    batches := 1, changed := changed.length, missed := missed.length
+    linked := if B.any (fun f => B.any (·.predecessors.any (·.2 == f.id))) then 1 else 0
+    untriggered := if !changed.isEmpty && found.isEmpty then 1 else 0
+    aloneMissed := (changed.filter (!alone.contains ·)).length
+    givenIgnoredMissed := (changed.filter (!givenIgnored.contains ·)).length
+    conditioned := if c.conditions.isEmpty then 0 else 1
+    conditionDroppedMissed := (changed.filter (!conditionDropped.contains ·)).length
+    givenArrived := if s.given.any (fun l => B.any (env l.name == some ·.id)) then 1 else 0 }
+  some (t, if missed.isEmpty then none else
+    some s!"{describeConditioned c}graph\n{showGraph store}\nbatch\n{showGraph B}\nmissed {missed}")
+
 def checkBatches (s : Specification) (graphs : Nat) : Gen (BatchTally × Option String) := do
   let mut t : BatchTally := {}
   let mut report := none
@@ -279,27 +307,9 @@ def checkBatches (s : Specification) (graphs : Nat) : Gen (BatchTally × Option 
       let m ← genMatch 2 types (s.given.map (·.name)) s!"c{← fresh}" (← pick types) 1
       let e ← chance 1 2
       c := { c with given := c.given.map fun (l', gcs) => if l'.name == n then (l', [(e, [m])]) else (l', gcs) }
-    let red := reduceGivenConditions (givenConditionsLabel c) c
-    unless isWellFormed red do continue
-    let old := c.read store env
-    let new := c.read (store ++ B) env
-    let changed := new.filter (!old.contains ·) ++ old.filter (!new.contains ·)
-    let found := candidates red env store B
-    let missed := changed.filter (!found.contains ·)
-    let alone := B.flatMap fun f => candidates red env store [f]
-    let givenIgnored := B.flatMap fun f =>
-      if red.given.any (env ·.name == some f.id) then [] else factCandidates red env (store ++ B) f
-    let conditionDropped := candidates s env store B
-    t := t.add { batches := 1, changed := changed.length, missed := missed.length
-                 linked := if B.any (fun f => B.any (·.predecessors.any (·.2 == f.id))) then 1 else 0
-                 untriggered := if !changed.isEmpty && found.isEmpty then 1 else 0
-                 aloneMissed := (changed.filter (!alone.contains ·)).length
-                 givenIgnoredMissed := (changed.filter (!givenIgnored.contains ·)).length
-                 conditioned := if c.conditions.isEmpty then 0 else 1
-                 conditionDroppedMissed := (changed.filter (!conditionDropped.contains ·)).length
-                 givenArrived := if s.given.any (fun l => B.any (env l.name == some ·.id)) then 1 else 0 }
-    if !missed.isEmpty && report.isNone then
-      report := some s!"{describeConditioned c}graph\n{showGraph store}\nbatch\n{showGraph B}\nmissed {missed}"
+    if let some (u, r) := measureBatch s c store env B then
+      t := t.add u
+      if report.isNone then report := r
   return (t, report)
 
 /-! ## Exact inverses
@@ -466,6 +476,13 @@ structure ReorderTally where
   withResults : Nat := 0
   mutantCaught : Nat := 0
 
+/-- Mutant: a reordering that forgets to reverse the edges it moves. -/
+def unreversed (r : Specification) : Specification :=
+  { r with matchList := r.matchList.map fun
+    | .mk u cs => .mk u (cs.map fun
+      | .path pc => .path { rolesLeft := pc.rolesRight, labelRight := pc.labelRight, rolesRight := pc.rolesLeft }
+      | c => c) }
+
 /-- Reorder every inverse of `s`; compare each with the original on random graphs. -/
 def checkReorder (s : Specification) (graphs : Nat) : Gen (ReorderTally × Option String) := do
   let mut t : ReorderTally := {}
@@ -489,12 +506,7 @@ def checkReorder (s : Specification) (graphs : Nat) : Gen (ReorderTally × Optio
         let e := pinEnv s env f
         let expected := i.evaluate g' e
         if !expected.isEmpty then t := { t with withResults := t.withResults + 1 }
-        -- Mutant: a reordering that forgets to reverse the edges it moves.
-        let unreversed := r.matchList.map fun
-          | .mk u cs => .mk u (cs.map fun
-            | .path pc => .path { rolesLeft := pc.rolesRight, labelRight := pc.labelRight, rolesRight := pc.rolesLeft }
-            | c => c)
-        if !sameSet expected ({ r with matchList := unreversed }.evaluate g' e) then
+        if !sameSet expected ((unreversed r).evaluate g' e) then
           t := { t with mutantCaught := t.mutantCaught + 1 }
         if !sameSet expected (r.evaluate g' e) then
           t := { t with disagree := t.disagree + 1 }
@@ -534,7 +546,52 @@ def dump (path : System.FilePath) (seed : Nat) : IO Unit := do
   IO.FS.writeFile path ((Json.arr out).compress ++ "\n")
   IO.println s!"wrote {out.size} specifications to {path}"
 
+/-! ## Mutants on the named cases
+
+`lake exe check-inverse mutants` runs each mutant above on the inverse vectors
+(`inverseCases`) alone, and fails if one passes every vector. It is the part of
+this check that `scripts/verify.sh` runs; the random search for new vectors is
+`scripts/audit.sh`'s. -/
+
+/-- Each fact of a case's batch in turn, fresh on the graph and the batch before it. -/
+def JinagaSpec.InverseCase.steps (c : InverseCase) : List (Graph × Fact) :=
+  (c.batch.zip (List.range c.batch.length)).map fun (f, i) => (c.graph ++ c.batch.take i, f)
+
+/-- Whether a named case catches each mutant. -/
+def caseCatches (c : InverseCase) : List (String × Bool) :=
+  let s := c.reduced
+  let env := c.env
+  let whole := c.graph ++ c.batch
+  let byL4 (op : List Inverse → List Inverse) (caught : Tally → Bool) := match invertSpecification s with
+    | .ok inverses => c.steps.any fun (store, f) => caught (measureL4 s (op inverses) store env f).1
+    | .error _ => false
+  let batch := (measureBatch c.spec c.conditioned c.graph env c.batch).map (·.1)
+  let exact := (measureExact s c.graph env c.batch).1
+  [("notify a fact the store already has", match invertSpecification s with
+      | .ok inverses => whole.any fun f => (fired inverses .add s whole env f).any (!(s.evaluate whole env).contains ·)
+      | .error _ => false),
+   ("drop existential conditions", byL4 (·.map dropConditions) (·.addAbsent > 0)),
+   ("#338 as proposed", c.steps.any fun (store, f) => !(producerMisses (byRule rule338) s env store f).isEmpty),
+   ("read each fact alone", batch.any (·.aloneMissed > 0)),
+   ("ignore a given arriving", batch.any (·.givenIgnoredMissed > 0)),
+   ("drop conditions on a given", batch.any (·.conditionDroppedMissed > 0)),
+   ("add inverses without the re-attached conditions", exact.noConjAddAbsent > 0),
+   ("remove inverses without the flipped test", exact.noFlipRemovePresent > 0),
+   ("swap roles of every path condition", (inverses s).any fun i => match reorderChecked i with
+      | none => false
+      | some r => c.steps.any fun (store, f) =>
+        let g' := store ++ [f]
+        let e := pinEnv s env f
+        !sameSet (i.evaluate g' e) ((unreversed r).evaluate g' e))]
+
+def mutantsOnCases : IO UInt32 :=
+  let byCase := inverseCases.map fun c => (c.name, caseCatches c)
+  let labels := ((byCase.head?.map (·.2)).getD []).map (·.1)
+  reportMutants "inverse" <| labels.map fun label =>
+    (label, (byCase.filter fun (_, cs) => cs.contains (label, true)).map (·.1))
+
 def main (args : List String) : IO UInt32 := do
+  if args.head? == some "mutants" then return ← mutantsOnCases
   if args.head? == some "dump-candidates" then
     dumpCandidates (args.getD 1 "candidates-dump.json") ((args.getD 2 "1").toNat?.getD 1)
     return 0

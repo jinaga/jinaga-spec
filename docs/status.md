@@ -351,6 +351,20 @@ snapshotted. Things that differ from a local session:
   toolchain from `releases.lean-lang.org`. Allow both in the environment's
   allowed domains (Limited network access), or `*.lean-lang.org`. Without
   them, elan fails with "Could not resolve host: ...lean-lang.org".
+- `scripts/verify.sh` is the every-commit check, two to three minutes with a
+  warm build (`lake exe vectors` is most of it): the Lean build, the axioms,
+  the vectors, every mutant caught by a named vector (`lake exe check
+  mutants`, `check-inverse mutants`, `check-feeds mutants`, and `lake exe
+  vectors` for the content, fact read, stream, cascade and connectivity
+  mutants), a randomized check of the claims no theorem proves, and the
+  TypeScript runners. `scripts/audit.sh` runs the randomized checks, every
+  seed, in about 17 minutes; run it on a change to `CheckGen.lean`, a
+  check driver, or a definition a mutant targets (jinaga-spec#106). A
+  randomized check stays in `verify.sh` only while its claim is checked and
+  not proved, small and citing the claim. Today that is `check-feeds claims`,
+  for jinaga-spec#104's rule feeds (the cut orders and the deduplication lose
+  no feed; T7 for rule feeds) and jinaga-spec#101's `writingBound`; remove
+  each when it is proved.
 - `verify.sh`'s TypeScript and cascade steps, and the `jinaga-conformance`
   probes, need jinaga.js, jinaga-cascade-core and jinaga-server checkouts. A
   session reaches only the repositories attached to it, so attach them and set

@@ -5,6 +5,11 @@ import JinagaSpec.FeedCases
 /-!
 # Randomized check of feeds
 
+`lake exe check-feeds mutants` checks that each mutant below is caught by a
+named vector, and `lake exe check-feeds claims [seed]` checks only the rule
+feeds, whose claims no theorem proves; `scripts/verify.sh` runs those two, and
+`scripts/audit.sh` the whole check (jinaga-spec#106).
+
 `lake exe check-feeds [seed] [reuse]` checks, on random well-formed
 specifications and graphs, the requirements of chapter 12. Feeds are built
 from the renamed specification (`withDistinctLabels`), so with `reuse`, whose
@@ -396,6 +401,26 @@ def caughtOn (mu : Mutant) (s : Specification) (G : Graph) (env : Env) (B : List
     !pageHolds (buildFeedsWith mu s) s G env (deliveredWith mu s G env) extra ||
     deferViolations s G env (buildFeedsWith mu s) > 0
 
+/-- A feed case catches a mutant when, with no extra facts or with all of them,
+a replica of its feeds breaks a statement, or when, as the case's facts arrive
+in the order written, one of its feeds finds a tuple behind a bookmark. -/
+def caseCatches (mu : Mutant) (c : FeedCase) : Bool :=
+  let all := c.graph.map (·.id)
+  [[], all].any (fun extra => caughtOn mu c.spec c.graph c.env [] extra) ||
+    (List.range c.graph.length).any fun k =>
+      (buildFeedsWith mu c.spec).any fun f => !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env
+
+/-- `lake exe check-feeds mutants`: each mutant is caught by some feed vector,
+and the mutant family with no rule changed is `buildFeeds`. It is the part of
+this check that `scripts/verify.sh` runs; the random search for new vectors is
+`scripts/audit.sh`'s. The connectivity mutants are `lake exe vectors`'s. -/
+def mutantsOnCases : IO UInt32 := do
+  let cases := feedCases.map fun c => { c with spec := withDistinctLabels c.spec }
+  for c in cases do
+    unless sameSet ((buildFeeds c.spec).map (·.matchList)) ((buildFeedsWith {} c.spec).map (·.matchList)) do
+      throw <| IO.userError s!"buildFeeds differs from the mutant family on {c.name}"
+  reportMutants "feed" <| mutants.map fun (label, mu) => (label, (cases.filter (caseCatches mu)).map (·.name))
+
 /-- What a connectivity check gets wrong on `s`: it accepts a feed that is a
 product, one its path conditions do not join (`pathsJoin`); it accepts a feed
 `isConnected` refuses; it accepts a specification `isConnected` refuses; or it
@@ -471,12 +496,35 @@ def normalFormMutants : List (String × (Specification → Specification)) := [
     fun s => let e := s.erase; e.named (firstOrdering e.score e.unknowns.length [] e.unknowns))
 ]
 
+/-- A group's documents and tags, the unknowns named as given: two matches
+that differ, so a sort that reads the names orders them by name. -/
+def documentsAndTags (d t : Name) : Specification :=
+  spec [("g", "Group")]
+    [unknown d "Document" [path [role "group" "Group"] "g"],
+     unknown t "Tag" [path [role "group" "Group"] "g"]]
+    (.composite [.fact "document" d, .fact "tag" t])
+
+/-- Named pairs of one rule written twice, for `lake exe check-feeds mutants`. -/
+def writtenTwice : List (String × Specification × Specification) := [
+  ("tiedUnknowns", tiedUnknowns false, tiedUnknowns true),
+  ("commentsAndTags", commentsAndTags false, commentsAndTags true),
+  ("documentsAndTags, the names exchanged", documentsAndTags "d" "t", documentsAndTags "t" "d")]
+
 def everyWriting (s : Specification) : List Specification :=
   let n := s.erase.normalize
   ((everyLevel n.matchList).flatMap fun ms => (everyProjection n.projection).map fun p =>
     { n with matchList := ms, projection := p }).filter isWellFormedDeep
 
 def main (args : List String) : IO UInt32 := do
+  if args.head? == some "mutants" then
+    for (name, a, b) in writtenTwice do
+      unless a.normalize.beq b.normalize do throw <| IO.userError s!"{name} has two normal forms"
+    let normal ← reportMutants "normal form" <| normalFormMutants.map fun (label, mu) =>
+      (label, (writtenTwice.filter fun (_, a, b) => !(mu a).beq (mu b)).map (·.1))
+    return max normal (← mutantsOnCases)
+  -- `claims`: only the rule feeds, which hold claims no theorem proves.
+  let claims := args.head? == some "claims"
+  let args := if claims then args.drop 1 else args
   let seed := (args.head?.bind String.toNat?).getD 1
   let reuse := args.contains "reuse"
   let mut gen : StdGen × Nat := (mkStdGen seed, 0)
@@ -527,8 +575,7 @@ def main (args : List String) : IO UInt32 := do
     if deferViolations c.spec c.graph c.env (buildFeeds c.spec) > 0 then
       t := { t with defer := t.defer + 1 }
       if t.first.isNone then t := { t with first := some (report c.spec c.graph c.env s!"deferral, case {c.name}") }
-    caught := (caught.zip mutants).map fun (n, (_, mu)) =>
-      if [[], all].any (fun extra => caughtOn mu c.spec c.graph c.env [] extra) then n + 1 else n
+    caught := (caught.zip mutants).map fun (n, (_, mu)) => if caseCatches mu c then n + 1 else n
   for _ in [0:600] do
     let (s, g) := (match t.specs % 3 with
       | 0 => genFeedSpec
@@ -557,7 +604,7 @@ def main (args : List String) : IO UInt32 := do
         t := { t with shape := t.shape + 1 }
         if t.first.isNone then t := { t with first := some s!"shape\n{describeSpecification s}\nfeed:\n{describeSpecification f}" }
     let mut found := mutants.map fun _ => false
-    for _ in [0:30] do
+    for _ in [0:if claims then 0 else 30] do
       let ((G, env, B, extra), g) := (do
         let G ← if t.specs % 3 == 0 then genAcyclicGraph s 8 else genFeedGraph s 8
         let env ← genEnv s G
@@ -649,6 +696,11 @@ def main (args : List String) : IO UInt32 := do
     throw <| IO.userError "tiedUnknowns has two normal forms"
   normalCaught := (normalCaught.zip normalFormMutants).map fun (n, (_, mu)) =>
     if (mu (tiedUnknowns false)).beq (mu (tiedUnknowns true)) then n else n + 1
+  if claims then
+    IO.println s!"rule feeds: {written} specifications as rules, {prunedCount} connected writings of {everyCount} in every order, {ruleFeedCount} rule feeds; {t.shape} with a feed lost or misshapen, {t.page} pages wrong"
+    IO.println s!"writing bound: exceeded on {boundOver} of {written} specifications as rules, reached on {boundTight}"
+    if let some r := t.first then IO.println s!"\nFIRST FAILURE\n{r}"
+    return if t.first.isNone && boundOver == 0 && written > 0 then 0 else 1
   measureDownload
   unless (← checkExact) do
     IO.println "a candidate defers exactly while consistent and append-only"

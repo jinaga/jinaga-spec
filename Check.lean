@@ -126,6 +126,16 @@ def evaluateStoreNoGuard (split : Split) (store : Graph) (f : Fact) (env : Env) 
     (evalMatches (Graph.authGraph store f) env split.head.matchList).flatMap fun tuple =>
       tail.evaluate store (tuple.restrictTo (tail.given.map (·.name)))
 
+/-- The mutant's named case: a new `A` whose `x` is an `A` some other `A` names
+as its `y`. The head hoists `p1->x` and finds it in the store, so the tail,
+run on the store without the new fact, finds `s1` and returns the new fact,
+which the store does not hold. -/
+def absentGivenCounterexample : Specification × Graph × Fact :=
+  let s := spec [("p1", "A")]
+    [unknown "s1" "A" [path [role "y" "A"] "p1" [role "x" "A"]]]
+    (fact "p1")
+  (s, [⟨0, "A", []⟩, ⟨1, "A", [("y", 0)]⟩], ⟨2, "A", [("x", 0)]⟩)
+
 /-- How often does dropping the absent-given rule change the result of a
 specification whose tail reads the given? It must, every time, or the guard is
 not doing anything `evaluateStore` didn't already do for free. -/
@@ -369,7 +379,47 @@ def checkPerm (s : Specification) (graphs : Nat) : Gen Nat := do
       if !sameSet (s.evaluate g env) (s.evaluate g' env) then wrong := wrong + 1
   return wrong
 
+/-! ## Mutants on the named cases
+
+`lake exe check mutants` runs each mutant above on named vectors alone, and
+fails if one passes them all. It is the part of this check that
+`scripts/verify.sh` runs; the random search for new vectors is
+`scripts/audit.sh`'s. The split vectors carry no graph, so the split and
+maintenance mutants run on the inverse and feed vectors, which do: each a
+specification, a graph and givens, and for the inverse vectors a batch. -/
+
+/-- The specifications, graphs and givens of the inverse and feed vectors. -/
+def namedGraphs : List (String × Specification × Graph × Env) :=
+  inverseCases.map (fun c => (c.name, c.reduced, c.graph ++ c.batch, c.env)) ++
+    feedCases.map fun c => (c.name, c.spec, c.graph, c.env)
+
+/-- Whether a mutant of the split, of maintenance, of the store or of hoisting
+is caught by some named vector or counterexample, and by which. -/
+def namedCatches : List (String × List String) :=
+  let split := mutants.map fun (label, mutate) =>
+    (label, namedGraphs.filterMap fun (name, s, g, env) =>
+      let sp := splitBeforeFirstSuccessor s
+      if sp.tail.isSome && !sameSet (s.evaluate g env) ((mutate sp).evaluate g env) then some name else none)
+  let maintain := ("drop one changed row from the candidates", inverseCases.filterMap fun c =>
+    let (s, env) := (c.reduced, c.env)
+    let state := maintainStep (s.evaluate · env) (coveringCandidates true s env) (c.graph, s.evaluate c.graph env) c.batch
+    if sameSet state.2 (s.evaluate state.1 env) then none else some c.name)
+  let (cx, gx) := polarityCounterexample
+  let (cx2, gx2) := polarityDoubleNegCounterexample
+  let p1 : Env := fun n => if n = "p1" then some 0 else none
+  let hoist := [
+    ("hoist ignoring polarity", if sameSet (cx.evaluate gx p1) ((hoistNoPolarity cx).evaluate gx p1) then []
+      else ["polarityCounterexample"]),
+    ("hoist with naive parity", if sameSet (cx2.evaluate gx2 p1) ((hoistNaiveParity cx2).evaluate gx2 p1) then []
+      else ["polarityDoubleNegCounterexample"]),
+    ("drop the absent-given rule", let (s, store, f) := absentGivenCounterexample
+      let env : Env := fun n => if n = "p1" then some f.id else none
+      if (evaluateStoreNoGuard (splitBeforeFirstSuccessor s) store f env).isEmpty then []
+      else ["absentGivenCounterexample"])]
+  split ++ [maintain] ++ hoist
+
 def main (args : List String) : IO UInt32 := do
+  if args.head? == some "mutants" then return ← reportMutants "split, store, maintenance and hoisting" namedCatches
   let seed := (args.head?.bind String.toNat?).getD 1
   let duplicates := args.contains "duplicates"
   let mut gen : StdGen × Nat := (mkStdGen seed, 0)

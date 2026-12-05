@@ -1,0 +1,51 @@
+{"text":
+ "(c: Comment) {\n    p: Post [\n        p = c->post: Post\n    ]\n    o: Comment [\n        o->post: Post = p\n    ]\n} => o\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "o"},
+  "matches":
+  [{"unknown": {"type": "Post", "name": "p"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [{"predecessorType": "Post", "name": "post"}],
+      "rolesLeft": [],
+      "labelRight": "c"}]},
+   {"unknown": {"type": "Comment", "name": "o"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Post", "name": "post"}],
+      "labelRight": "p"}]}],
+  "given": [{"label": {"type": "Comment", "name": "c"}, "conditions": []}]},
+ "source": "jinaga/jinaga-spec#106",
+ "rowLabels": ["o"],
+ "name": "predecessor-then-successors",
+ "graph":
+ [{"type": "Post", "predecessors": [], "id": 0},
+  {"type": "Comment", "predecessors": [{"role": "post", "id": 0}], "id": 1},
+  {"type": "Comment", "predecessors": [{"role": "post", "id": 0}], "id": 2}],
+ "givens": {"c": 1},
+ "expected":
+ {"results": [[1], [2]],
+  "feeds":
+  [{"text":
+    "(c: Comment) {\n    p: Post [\n        p = c->post: Post\n    ]\n    o: Comment [\n        o->post: Post = p\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Post", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Post", "name": "post"}],
+         "rolesLeft": [],
+         "labelRight": "c"}]},
+      {"unknown": {"type": "Comment", "name": "o"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Post", "name": "post"}],
+         "labelRight": "p"}]}],
+     "given":
+     [{"label": {"type": "Comment", "name": "c"}, "conditions": []}]}}],
+  "delivered": [0, 1, 2]},
+ "description":
+ "The other comments on a comment's post. The feed walks from the given comment to its post, a predecessor, and then to the post's comments, its successors. A replica that holds the given and its predecessors still lacks the other comments, so the feed cannot be dropped."}

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Everything that must hold, in one command. Exits non-zero on the first failure.
+# Everything that must hold on every commit, in one command. Exits non-zero on
+# the first failure. The randomized checks are scripts/audit.sh's.
 #
-#   scripts/verify.sh                      # Lean, vectors, randomized check, TypeScript port
+#   scripts/verify.sh                      # Lean, vectors, mutants, TypeScript port
 #   JINAGA_JS=/path/to/jinaga.js scripts/verify.sh
 #   CASCADE_CORE=/path/to/jinaga-cascade-core scripts/verify.sh
 #
@@ -32,41 +33,37 @@ for kind in split well-formed inverse cascade feeds content distinct-labels fact
 done
 echo "vectors match the oracle"
 
-# The randomized checks are independent processes, so they run side by side,
-# slowest first; each one's output is then filtered and printed in the order
-# below. A check that fails prints its whole log, and the script stops.
-lake build check check-inverse check-feeds check-content
-logs="$(mktemp -d)"
-pids=()
-run() { local log="$1" exe="$2"; shift 2; ".lake/build/bin/$exe" "$@" > "$logs/$log" 2>&1 & pids+=("$!:$log"); }
-run content-1 check-content 1
-run content-2 check-content 2
-run inverse-1 check-inverse 1
-run feeds-2 check-feeds 2
-run feeds-1 check-feeds 1
-for seed in 1 2 3; do run "check-$seed" check "$seed"; done
+echo "== Every mutant is caught by a named vector"
+# The randomized checks of proved statements are scripts/audit.sh's: a random
+# sample of the same definitions adds no evidence on each commit
+# (jinaga-spec#106). What stays here is that each mutant of the split, the
+# inverses, the feeds and the normal form is caught by a named vector;
+# `lake exe vectors` above does the same for the content, fact read, stream,
+# cascade and connectivity mutants.
+lake build check check-inverse check-feeds
+.lake/build/bin/check mutants | grep -E "^[0-9]+ of|FAIL"
+.lake/build/bin/check-inverse mutants | grep -E "^[0-9]+ of|FAIL"
+.lake/build/bin/check-feeds mutants | grep -E "^[0-9]+ of|FAIL"
+
+echo "== Randomized check of claims no theorem proves"
+# A randomized check stays here only while its claim is checked and not
+# proved, at a size that keeps this run short; remove it when the claim is
+# proved. `check-feeds claims` writes each random specification of at most
+# `maxWritten` matches as a rule and checks, of its feeds (jinaga-spec#104,
+# jinaga-spec#101; docs/findings.md, "Not proved"):
+#   - the cut orders lose no feed, and the deduplication none: every feed of
+#     every connected writing in every order is one with a rule feed;
+#   - T7 for rule feeds: a rule rooted and joined as written keeps a feed
+#     equivalent to each of its own;
+#   - `Specification.writingBound` bounds the writings.
+claims="$(mktemp -d)"
+.lake/build/bin/check-feeds claims 1 > "$claims/1" 2>&1 & one=$!
+.lake/build/bin/check-feeds claims 2 > "$claims/2" 2>&1 & two=$!
 failed=""
-for p in "${pids[@]}"; do wait "${p%%:*}" || failed="$failed ${p#*:}"; done
-for log in $failed; do echo "== $log failed"; cat "$logs/$log"; done
+wait "$one" || failed=1
+wait "$two" || failed=1
+cat "$claims/1" "$claims/2"
 [ -z "$failed" ]
-
-echo "== Randomized check"
-for seed in 1 2 3; do grep -E "specs|cases|maintain" "$logs/check-$seed"; done
-
-echo "== Randomized check of inversion"
-grep -E "^specifications|^complete|^sound|^by rule|^batches|^exact|caught" "$logs/inverse-1"
-
-echo "== Randomized check of feeds"
-for seed in 1 2; do grep -E "^new client|^specifications|^shape|^antitone|^cover|^page|^deferral|^exact deferral|caught|^connected|^rule feeds|^writing bound" "$logs/feeds-$seed"; done
-for seed in 1 2; do
-  grep -q "^writing bound: exceeded on 0 of [1-9]" "$logs/feeds-$seed" || { echo "feeds-$seed: the writing bound was not checked, or exceeded"; exit 1; }
-done
-
-echo "== Randomized check of the content store"
-for seed in 1 2; do grep -E "^histories|^real|^admits_local|^readFacts_local|^streams|mutant" "$logs/content-$seed"; done
-for seed in 1 2; do
-  grep -q "^readFacts_local, feed_local, load_local: checked on [1-9]" "$logs/content-$seed" || { echo "content-$seed: T6 on the fact store was not checked"; exit 1; }
-done
 
 # Absolute, since the steps below run from ports/typescript.
 jinaga="${JINAGA_JS:-../jinaga.js}"
