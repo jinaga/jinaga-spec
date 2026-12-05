@@ -48,12 +48,10 @@ normal forms (`docs/findings.md`).
 The givens keep their names: a given's identity is its position, so a
 renaming of the givens is another rule.
 
-The search needs no fuel: refinement runs at most a round per node, and
-the search (`canonicalLeaf`, `Label.lean`) skips a branch whose trace the best
-leaf so far beats, or whose first leaf's key a searched branch's first leaf
-has, which never changes the result (`canonicalLeaf_least`).
-`Specification.normalizeWithin` keeps its fuel for `Rule.normalizesWithin`
-until jinaga-spec#113 removes it.
+Refinement runs at most a round per node, and the search (`canonicalLeaf`,
+`Label.lean`) skips a branch whose trace the best leaf so far beats, or whose
+first leaf's key a searched branch's first leaf has, which never changes the
+result (`canonicalLeaf_least`).
 
 The normal form drops the fact, field and hash projections (`erase`): a feed
 reads none of them, and two rules that differ only in what they project have
@@ -437,11 +435,5 @@ def firstOfSorted (seen : List Specification) : List Specification → List Spec
   | f :: fs =>
     let o := f.sorted
     if seen.any o.beq then firstOfSorted seen fs else f :: firstOfSorted (o :: seen) fs
-
-/-- The normal form of `s` and `fuel`, untouched. Canonical labelling needs no
-fuel (jinaga-spec#114); this stays, trivially satisfied, until
-`Rule.normalizesWithin` and its refusal go (jinaga-spec#113). -/
-def Specification.normalizeWithin (fuel : Nat) (s : Specification) : Option (Specification × Nat) :=
-  some (s.normalize, fuel)
 
 end JinagaSpec

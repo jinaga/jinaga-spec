@@ -119,12 +119,7 @@ conditions, and normalizes each writing feed but those that sort as one
 before them (`firstOfSorted`). This reference port computes them once per
 rule object (`WeakMap`); an implementation computes them once per rule when
 it loads the policy and keeps them for its life, as the Lean checks do
-(`Prepared`, `ContentMutants.lean`). Its normal forms need no fuel since canonical labelling
-(jinaga-spec#114): `normalizeWithin` leaves the fuel as it is, so
-`normalizesWithin` always holds and `normalizationTooCostly` is never
-returned until jinaga-spec#113 removes it; each rule in the content and fact
-read vectors still carries `fuelLeft`, which `fuelLeft(normalizeFuel, rule)`
-must equal. The normal form vectors (`npm run --silent normal-form`) pin the
+(`Prepared`, `ContentMutants.lean`). The normal form vectors (`npm run --silent normal-form`) pin the
 canonical forms and their keys, and pairs that are one writing or not, and
 check five mutants of the procedure, among them the least `specKey` alone
 with no trace, on the vectors of at most 20 unknowns, the search without
@@ -174,17 +169,15 @@ cheapest first, `isWellFormed` of the share specification (and no
 conditions on a given, as `bound` refuses them), `isRootedDeep`,
 `userBound` (the user query, if any, passes `bound` with the share
 specification's givens), `writingBound` against `writingLimit` (1000, jinaga-spec#104's limit, so
-that the writings are enumerated only for a rule with few),
-`normalizesWithin(normalizeFuel, rule)` (jinaga-spec#104's cost check,
-which canonical labelling always passes, jinaga-spec#114), and
+that the writings are enumerated only for a rule with few), and
 `isConnectable`, and returns `notWellFormed`, `notRooted`, `userNotBound`,
-`tooManyWritings`, `normalizationTooCostly`, `notConnectable`,
+`tooManyWritings`, `notConnectable`,
 or null (`Rule.check`, decided by `Rule.check_eq_none`). The handlers do not
 call it: like Lean's, they run on any policy, and the vectors whose rules it
 refuses (`refusal` not null: `rule-declares-reserved-label`,
 `rule-match-without-a-path`, `rule-user-query-without-a-path`,
 `user-query-not-bound`, `rule-with-too-many-writings`,
-`rule-normalization-too-costly`, `rule-without-connected-order`) check what
+`rule-without-connected-order`) check what
 they answer all the same. T6 on the content read (`admits_local`,
 `read_local`) asks only that every rule be connectable, which a policy
 `loadPolicy` accepts is.

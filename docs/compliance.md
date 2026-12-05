@@ -60,10 +60,11 @@ would not deliver the speed the decision asks for.
 ### What this changes in the spec
 
 - **S1 (jinaga-spec#113). Drop the limits.** `Policy.check`'s `tooManyWritings`
-  (`writingBound` ≤ 1000) and `normalizationTooCostly` (`normalizeFuel` =
-  10,000 steps) go, with `Rule.fuelLeft`, `Rule.normalizesWithin`, the
-  `fuelLeft` field of the content, fact-read and normal-form vectors, and
-  `rule-too-many-writings` / `rule-normalization-too-costly` as refusals.
+  (`writingBound` ≤ 1000) goes, with `rule-with-too-many-writings` as a
+  refusal, once S4 stops `Rule.feeds` enumerating writings. The fuel
+  (`normalizationTooCostly`, `normalizeFuel` = 10,000 steps, `Rule.fuelLeft`,
+  `Rule.normalizesWithin` and the vectors' `fuelLeft`) went with S2, which
+  needs none.
 - **S2 (jinaga-spec#114). Specify the canonical labelling. In review: the
   normal form is proved, the canonical key of a form is not yet (below).**
   `Label.lean` fixes the procedure: colour refinement (1-WL,
@@ -84,9 +85,9 @@ would not deliver the speed the decision asks for.
   (`canonKey_sound`). Left over: `Form.equiv` still relates nested conditions
   by trying bijections, equivalent forms having equal keys
   (`CanonKeyComplete`) is not proved, and that the canonical pairing finds
-  every correspondence is checked (`check-feeds claims`), not proved. No fuel: `normalizeWithin`
-  leaves it untouched, so `normalizationTooCostly` never fires until S1
-  removes it.
+  every correspondence is checked (`check-feeds claims`), not proved. The
+  search needs no fuel, so the fuel and its refusal (`normalizationTooCostly`)
+  are gone.
 - **S3 (jinaga-spec#115). Define feed identity.** Done (2026-12-05,
   `FeedIdentity.lean`, `findings.md` "Feed identity"). A feed's wire hash is
   SHA-512, URL-safe base64 with no padding, of a key: its used givens' types
@@ -120,7 +121,7 @@ would not deliver the speed the decision asks for.
   `nest-4x3`, `lopsided-tree` of 4 and 5, `alike-negatives-8`, and
   `cycles-of-three-and-four` and `cycle-family-1` to `-4`, which refinement
   alone does not split; `roles-chain`, ordered by roles alone; and
-  `children-named-apart`), with no `fuelLeft`. The correspondences of givens are pinned by the content vectors
+  `children-named-apart`). The correspondences of givens are pinned by the content vectors
   `symmetric-givens` and `swapped-givens`. S3's feed identities are in
   `vectors/feed-identity/`, each with its serialization and identity byte for
   byte. Done.

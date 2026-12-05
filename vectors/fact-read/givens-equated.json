@@ -112,7 +112,6 @@
     "given":
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
-   "fuelLeft": 10000,
    "connectable": true}],
  "name": "givens-equated",
  "description":

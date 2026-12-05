@@ -295,13 +295,6 @@ const leastNamed = (s: Specification): Specification => {
 };
 
 /**
- * The normal form of `s` and `fuel`, untouched (`Specification.normalizeWithin`).
- * Canonical labelling needs no fuel; this stays until jinaga-spec#113.
- */
-export const normalizeWithin = (fuel: number, s: Specification): [Specification, number] | undefined =>
-    [normalize(s), fuel];
-
-/**
  * The normal form: the specification with its fact, field, hash and time
  * projections dropped, its unknowns named canonically, and the matches of
  * every level and the conditions of every match sorted

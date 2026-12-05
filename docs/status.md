@@ -13,7 +13,7 @@ last checked; check the issue before acting on one.
   refinement, target-cell selector and leaf order fixed, because a feed's
   identity on the wire is a hash of a canonical structure that more than one
   party computes. It drops `writingBound` and `normalizeFuel` and their
-  refusals. This supersedes the limits in the #101 and #104 decisions below.
+  refusals (the fuel went with S2; the bound waits for S4). This supersedes the limits in the #101 and #104 decisions below.
   The spec work (S1–S5) is in `docs/compliance.md`, "The isomorphism
   standard"; S4, a rule's feeds without enumerating its writings, is open
   design. Filed as jinaga-spec#113 (S1) to #117 (S5).
@@ -185,9 +185,8 @@ last checked; check the issue before acting on one.
   lopsided trees of 4 and 5, eight alike negatives) take at most 0.7 s in
   compiled Lean and 0.33 s in the port; the cycle family of `m` cycles of
   three and `m` of four, polynomial, 34 s in Lean and 11.5 s in the port at
-  `m` = 4. `normalizeWithin` returns the fuel untouched,
-  so `Rule.normalizesWithin` always holds and `normalizationTooCostly` is
-  never returned; the refusal itself goes with S1 (jinaga-spec#113). A legal renaming is a function of
+  `m` = 4. It needs no fuel, so the fuel and its refusal
+  (`normalizationTooCostly`) are removed. A legal renaming is a function of
   names; one that names two sibling scopes' labels of one name apart is not
   covered. That the cut orders and the deduplication lose no feed is
   checked, not proved. Chosen without the user (the session could not ask);
@@ -198,9 +197,7 @@ last checked; check the issue before acting on one.
   (`isWellFormedDeep`), a match without a path condition at some depth
   (`isRootedDeep`), a bound on its writings over 1000
   (`Specification.writingBound`, jinaga-spec#104's limit: enumerating the
-  writings is exponential), normalizing it and its feeds taking more than
-  10,000 steps (`Rule.normalizesWithin normalizeFuel`, jinaga-spec#104's
-  cost check), no connected writing (`Rule.isConnectable`),
+  writings is exponential), no connected writing (`Rule.isConnectable`),
   cheapest first, so the enumeration runs only under the limit. Each test
   is proved to decide its hypothesis (`Proofs/PolicyCheck.lean`:
   `Rule.check_eq_none`, `Policy.isValid_iff`, `Policy.check_some`), and

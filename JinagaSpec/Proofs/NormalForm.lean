@@ -1334,12 +1334,6 @@ theorem Specification.normalize_eq_iff {s t : Specification} :
   have h := (Specification.normalize_rewrites hs).trans (Specification.normalize_rewrites ht).symm
   simpa only [Specification.normalize, Specification.erase, Projection.erase_erase] using h
 
-/-- The normal form `normalizeWithin` gives is the normal form. -/
-theorem Specification.normalizeWithin_normalize {fuel f : Nat} {s n : Specification}
-    (h : s.normalizeWithin fuel = some (n, f)) : n = s.normalize := by
-  simp only [Specification.normalizeWithin, Option.some.injEq, Prod.mk.injEq] at h
-  exact h.1.symm
-
 /-- A specification that sorts as another has its normal form, so
 `firstOfSorted` drops no normal form. -/
 theorem Specification.normalize_sorted (s : Specification) : s.sorted.normalize = s.normalize :=
