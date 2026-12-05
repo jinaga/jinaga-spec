@@ -3513,6 +3513,128 @@ jinaga.js, only the proofs whose feeds match its written order's; the spec
 distributes those of every connected order. No new divergence is filed: #480
 covers the refusal, and the narrower distribution follows from it.
 
+### A rule's feeds have no polynomial characterization (jinaga-spec#116, measured 2026-12-05)
+
+S4 asked for `Rule.feeds` defined without enumerating writings and
+polynomial apart from canonical labelling. Measured with today's
+enumeration, one feed of each normal form
+(`scripts/s4-measure/Measure.lean`, `lake env lean --run`), it cannot be:
+
+| family (given `g`) | size | rule feeds up to normal form |
+|---|---|---|
+| one match, `e` negative conditions of distinct types | e = 1..8 | 2, 5, 13, 33, 81, 193, 449, 1025 = `1 + e·2^(e−1)` (writings 1, 2, 6, 18, 50, 130, 322, 770) |
+| the same, of one type | e = 1..6 | `e + 1` |
+| `n` sibling matches of distinct types, one negative condition each | n = 1..6 | `1 + n·2^(n−1)` |
+| the same, of one type | n = 1..5 | `n + 1` |
+| `n` siblings with a restorable delete `!E{r [!E{s}]}`, distinct types | n = 1..4 | 3, 10, 35, 124 |
+| the same, of one type | n = 1..4 | 3, 6, 10, 15 |
+
+The rule with eight negative conditions (`rule-with-too-many-writings`) has
+770 writings, 6930 writing feeds and 1025 rule feeds. Enumerating them
+takes 11.6 s in Lean (interpreted) and 0.90 s in the port.
+
+Three lower bounds. They are measured and argued; none is proved in Lean:
+
+1. **The union over writings is exponential.** In the first family, the
+   writing that places a set `S` of negative conditions before condition
+   `c` gives `c`'s excluding feed with `S` as filters. The pair `(c, S)` is
+   invariant under renaming and reordering, so these feeds have pairwise
+   distinct normal forms: `1 + e·2^(e−1)` feeds from a rule of size `O(e)`.
+   One writing has `e + 1`.
+2. **One writing is already exponential.** The choice between filtering
+   and restoring gives `∏(1 + rᵢ)` complete feeds, where `rᵢ` is the number
+   of negative conditions of the i-th delete, plus the excluding feeds:
+   `2^(n+1) − 1` feeds of one writing as written (`Specification.feeds`)
+   for `n` restorable deletes of distinct types, all of distinct normal
+   forms. "T7 for rule feeds" (the #104 requirement that a rule connected
+   as written keeps a feed equivalent to each of its own) is checked by
+   `check-feeds`, not proved. It makes any `Rule.feeds` keep them, and a proof's own `p.feeds`, which
+   `Policy.distributes` builds on every request, has as many. The best
+   achievable cost is therefore proportional to the number of feeds, not
+   polynomial in the rule.
+3. **Membership is NP-hard** under the #104 definition, however it is
+   represented. The reduction is from directed subgraph isomorphism:
+   - The rule encodes a graph `G`: vertices are matches of type `V` joined
+     to `g`, and edges are matches of type `E` with roles `a` and `b` to two
+     vertices. It also has one cut match `c` with `!E{x}`.
+   - The feed is `H`'s encoding, then `c`, then `x`.
+   - The matches a writing can place before the cut are exactly the sets
+     closed under `Match.needs`, so `Rule.shares R f` holds iff `H` is a
+     subgraph of `G`.
+   - This was checked on six instances: path in path, triangle in path,
+     path in triangle, two disjoint edges in a triangle, an edge and an
+     isolated vertex in a triangle, and an out-star in a path.
+
+   A proof whose specification is that feed with `x` positive has exactly
+   one feed, so `Policy.distributes` decides the same question. So
+   `Rule.shares`, `Rule.covers`, `Policy.distributes`, the fact read and the
+   feed endpoint are not polynomial in the rule and the feed together, even
+   with polynomial canonical labelling, unless P = NP. No representation
+   computed in polynomial time from the rule decides membership in
+   polynomial time. A table built at load (exponential) and then looked up
+   per request is not ruled out. That is R2 below. A brute-force comparison
+   on 736 small graphs found no disagreement with the reduction.
+
+   **One negative condition and a path pattern suffice** (the maintainer's
+   sharpening, 2026-12-05). The construction is the same, with `x` of a
+   fresh type attached to `c`, and the requested feed is the encoding of a
+   directed path on `|V(G)|` vertices, then `c`, then `x`.
+   - Every set of vertex and edge matches closed under endpoint
+     dependencies can precede `c`: the selected vertices, then their edges,
+     then `c`, then the rest. All of these prefixes are connected through
+     `g`.
+   - An equivalent feed must come from that cut, because only it
+     introduces `x` as a positive match.
+   - The correspondence is injective and preserves roles, so a matching
+     prefix exists exactly when `G` has a directed Hamiltonian path.
+
+   So a fixed root, one cut and a path-shaped pattern do not make
+   membership tractable. To be formalized in Lean.
+
+**Decision (the maintainer, 2026-12-05).** #104's union stays the
+specification of which feeds exist, and the course is R2's semantics.
+Eager enumeration is replaced by an exact membership test computed on
+demand, driven by the requested feed. The test:
+- compiles the rule into typed matches, role constraints, scope
+  dependencies, and cut and restore choices;
+- pins the givens by position;
+- filters candidates by type and role chain;
+- propagates dependencies and enforces injectivity;
+- searches what stays ambiguous.
+
+A successful witness (a connected writing or cut witness, the choices that
+produce the feed, and the correspondence) is checked against the existing
+semantics. Precedents for the matching step are Solnon's LAD and the
+Glasgow Subgraph Solver. S4's acceptance becomes: do not materialize the
+union, and report the worst-case cost of deciding membership separately.
+A caller that needs every feed still pays the output cost: `Tupled` and
+`Relevant`, and the stream's wake-ups (#102). #55's refusal of a proof not
+connected as written stays. If predictable polynomial request time is ever
+required, the reduction points to a change in the accepted rule fragment or
+in distribution semantics, not to an algorithm. The courses weighed:
+
+* **R1.** A rule's feeds are those of one canonical connected writing, and
+  a proof's feeds are built from its own canonical writing, not its written
+  order.
+  - Cost: one writing's feeds, which bound 2 shows can still be
+    exponential. There is no union and no subgraph-isomorphism test, and
+    T7 for rule feeds holds by construction.
+  - Not yet argued: that a canonical connected writing can be found
+    without enumerating writings. `Rule.connectedWritings` filters the
+    enumeration today.
+  - It replaces #104's union. #104 rejected one canonical order only
+    because proofs kept written order.
+  - It needs a ruling against #55 ("refuse, not reorder"): it reorders,
+    but only among connected writings.
+* **R2.** Keep the union, computing each distinct feed once.
+  - Rule load grows as `e·2^(e−1)` (about 10⁷ feeds at `e = 20`), and
+    bound 3 leaves no shortcut.
+  - Without `writingBound`, load time is unbounded.
+* **R3.** Admit a proof feed that narrows a rule feed (extra filters or
+  matches).
+  - This widens `Policy.distributes`.
+  - It is query containment, which is NP-hard again.
+
 ### A policy is validated when it is loaded (jinaga-spec#101, decided 2026-12-04)
 
 jinaga-spec#92 proved T6 on the fact store under hypotheses that nothing
