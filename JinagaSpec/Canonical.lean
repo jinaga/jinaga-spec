@@ -220,19 +220,6 @@ to some item of `xs`. -/
 def sameUnder {α β : Type} (r : α → β → Bool) (xs : List α) (ys : List β) : Bool :=
   xs.all (fun x => ys.any (r x)) && ys.all fun y => xs.any (r · y)
 
-/-- `F` and `F'` are one form under the correspondence `π`, which relates
-their nodes and every label around them. -/
-def Form.equiv (π : List (Name × Name)) : Form → Form → Bool
-  | .mk e ns ts es cs, .mk e' ns' ts' es' cs' =>
-    e == e' && sameUnder (labelRelated π) ns ns' && sameUnder (labelRelated π) ts ts' &&
-      sameUnder (edgeRelated π) es es' &&
-      cs.attach.all (fun c => cs'.any fun c' =>
-        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equiv (lam ++ π) c.1 c') &&
-      cs'.all fun c' => cs.attach.any fun c =>
-        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equiv (lam ++ π) c.1 c'
-termination_by F _ => sizeOf F
-decreasing_by all_goals (have := List.sizeOf_lt_of_mem c.2; simp; omega)
-
 /-! ## Specifications -/
 
 /-- Every label the matches declare, at any depth, is declared once and none
@@ -323,6 +310,17 @@ def Form.canon (outer : List Name) : Form → List Name × List Nat
     | none => (ns.map (·.name), key (ns.map (·.name)))
 termination_by F => sizeOf F
 decreasing_by (have := List.sizeOf_lt_of_mem c.2; simp; omega)
+
+/-- `F` and `F'` are one form under the correspondence `π`, which relates
+their nodes and every label around them: the same flag, related nodes,
+related typed facts and related edges, and the same set of conditions'
+canonical keys, each condition's taken inside the labels `π` relates, in
+`π`'s order (`Form.canon`). -/
+def Form.equiv (π : List (Name × Name)) : Form → Form → Bool
+  | .mk e ns ts es cs, .mk e' ns' ts' es' cs' =>
+    e == e' && sameUnder (labelRelated π) ns ns' && sameUnder (labelRelated π) ts ts' &&
+      sameUnder (edgeRelated π) es es' &&
+      sameUnder (fun c c' => (c.canon (π.map (·.1))).2 == (c'.canon (π.map (·.2))).2) cs cs'
 
 /-- Each correspondence of `s`'s used givens to `t`'s under which the two are
 equivalent: a bijection `γ` of the givens that keeps types, under which the

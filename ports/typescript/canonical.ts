@@ -152,17 +152,6 @@ const edgeRelated = (pi: Pairs) => (e: Edge, f: Edge) =>
 const sameUnder = <A, B>(r: (a: A, b: B) => boolean, xs: A[], ys: B[]) =>
     xs.every(x => ys.some(y => r(x, y))) && ys.every(y => xs.some(x => r(x, y)));
 
-/** The condition `c` has a counterpart `c2` with the same flag, under `pi` extended by a bijection of their nodes. */
-const condRelated = (pi: Pairs) => (c: Form, c2: Form) =>
-    bijections(c.nodes, c2.nodes).some(lam => fresh(lam, pi) && equiv([...lam, ...pi], c, c2));
-
-/** `F` and `G` are one form under the correspondence `pi` (`Form.equiv`). */
-export function equiv(pi: Pairs, F: Form, G: Form): boolean {
-    return F.exists === G.exists && sameUnder(labelRelated(pi), F.nodes, G.nodes) &&
-        sameUnder(labelRelated(pi), F.typed, G.typed) && sameUnder(edgeRelated(pi), F.edges, G.edges) &&
-        sameUnder(condRelated(pi), F.conds, G.conds);
-}
-
 /* ---------------- Specifications ---------------- */
 
 /** Every label the matches declare, at any depth (`declaredMatches`). */
@@ -213,9 +202,12 @@ const formEdgeKey = (num: (x: string) => Key) => (e: Edge): Key => {
     return compareKeys(k1, k2) <= 0 ? k1 : k2;
 };
 
+/** Two keys are one key. */
+const keyEq = (a: Key, b: Key) => compareKeys(a, b) === 0;
+
 /** The keys, sorted, each once (`setKey`). */
 const setKey = (ks: Key[]): Key =>
-    listKey(id, eraseDups(sortKeys(ks), (a, b) => compareKeys(a, b) === 0));
+    listKey(id, eraseDups(sortKeys(ks), keyEq));
 
 /** The type of the node `x` (`nodeType`). */
 const nodeType = (ns: Label[], x: string): string => ns.find(l => l.name === x)?.type ?? "";
@@ -248,6 +240,19 @@ export function canon(outer: string[], F: Form): [string[], Key] {
     const names = F.nodes.map(l => l.name);
     return canonicalLeaf((p, r) => targetCell(colours(formGraph(outer, F, p)), r), p => invariant(formGraph(outer, F, p)), key, names) ??
         [names, key(names)];
+}
+
+/**
+ * `F` and `G` are one form under the correspondence `pi`: the same flag,
+ * related nodes, typed facts and edges, and the same set of conditions'
+ * canonical keys, each taken inside the labels `pi` relates, in its order
+ * (`Form.equiv`).
+ */
+export function equiv(pi: Pairs, F: Form, G: Form): boolean {
+    const outer = pi.map(p => p[0]), outer2 = pi.map(p => p[1]);
+    return F.exists === G.exists && sameUnder(labelRelated(pi), F.nodes, G.nodes) &&
+        sameUnder(labelRelated(pi), F.typed, G.typed) && sameUnder(edgeRelated(pi), F.edges, G.edges) &&
+        sameUnder(keyEq, F.conds.map(c => canon(outer, c)[1]), G.conds.map(c => canon(outer2, c)[1]));
 }
 
 /** The lists hold the same items, as many times each (`List.isPerm`). */

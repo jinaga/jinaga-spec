@@ -293,20 +293,20 @@ theorem fresh_congr {lam π π' : List (Name × Name)} (h : ∀ p, p ∈ π ↔ 
   rw [Bool.eq_iff_iff, fresh_iff, fresh_iff]; simp only [h]
 
 /-- Two correspondences that hold the same pairs relate the same forms. -/
-theorem Form.equiv_congr : ∀ (F G : Form) {π π' : List (Name × Name)}, (∀ p, p ∈ π ↔ p ∈ π') →
-    F.equiv π G = F.equiv π' G
+theorem Form.equivSearch_congr : ∀ (F G : Form) {π π' : List (Name × Name)}, (∀ p, p ∈ π ↔ p ∈ π') →
+    F.equivSearch π G = F.equivSearch π' G
   | .mk e ns ts es cs, .mk e' ns' ts' es' cs', π, π', h => by
     have hr : ∀ a b, related π a b = related π' a b := fun a b => by
       rw [related, related, Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, h]
     have hl : labelRelated π = labelRelated π' := by funext l l'; simp only [labelRelated, hr]
     have he : edgeRelated π = edgeRelated π' := by funext d d'; simp only [edgeRelated, hr]
     have hc : ∀ c ∈ cs, ∀ c' ∈ cs',
-        ((bijections c.nodes c'.nodes).any fun lam => fresh lam π && c.equiv (lam ++ π) c') =
-          ((bijections c.nodes c'.nodes).any fun lam => fresh lam π' && c.equiv (lam ++ π') c') := by
+        ((bijections c.nodes c'.nodes).any fun lam => fresh lam π && c.equivSearch (lam ++ π) c') =
+          ((bijections c.nodes c'.nodes).any fun lam => fresh lam π' && c.equivSearch (lam ++ π') c') := by
       intro c hc c' _
       congr 1; funext lam
-      rw [fresh_congr h, Form.equiv_congr c c' (π := lam ++ π) (π' := lam ++ π') fun p => by simp only [List.mem_append, h]]
-    rw [Bool.eq_iff_iff, Form.equiv_mk, Form.equiv_mk, hl, he, sameUnder_congr hc]
+      rw [fresh_congr h, Form.equivSearch_congr c c' (π := lam ++ π) (π' := lam ++ π') fun p => by simp only [List.mem_append, h]]
+    rw [Bool.eq_iff_iff, Form.equivSearch_mk, Form.equivSearch_mk, hl, he, sameUnder_congr hc]
 termination_by F => sizeOf F
 decreasing_by have := List.sizeOf_lt_of_mem hc; simp; omega
 
@@ -477,17 +477,17 @@ paired with their places' nodes of the second (`alignedEquiv`'s pairing),
 which is a bijection of the nodes, new to the labels around them. -/
 theorem aligned_of_equiv {F G : Form} {O O' : List Name} (hF : F.Wf O) (hG : G.Wf O')
     (hk : (F.canon O).2 = (G.canon O').2)
-    (h : F.equiv ((F.canon O).1.zip (G.canon O').1 ++ O.zip O') G = true) :
+    (h : F.equivSearch ((F.canon O).1.zip (G.canon O').1 ++ O.zip O') G = true) :
     let lam := F.nodes.map fun l => (l.name, alignWith (G.canon O').1 (F.canon O).1 l.name)
     (lam.map (·.2)).Perm (G.nodes.map (·.name)) ∧ fresh lam (O.zip O') = true ∧
-      F.equiv (lam ++ O.zip O') G = true := by
+      F.equivSearch (lam ++ O.zip O') G = true := by
   intro lam
   have hp := F.canon_perm O hF.1
   have hp' := G.canon_perm O' hG.1
   obtain ⟨hmem, hperm⟩ := aligned_pairs hp hp' hF.1 (canon_types hF.1 hG.1 hk).1
   refine ⟨hperm, fresh_iff.2 ⟨by simpa [lam, List.map_map, Function.comp_def] using hF.1,
     hperm.nodup_iff.2 hG.1, fun p hpl q hq => ?_⟩,
-    by rwa [Form.equiv_congr F G (π' := (F.canon O).1.zip (G.canon O').1 ++ O.zip O') fun p => by
+    by rwa [Form.equivSearch_congr F G (π' := (F.canon O).1.zip (G.canon O').1 ++ O.zip O') fun p => by
       simp only [List.mem_append]; exact or_congr_left (hmem p)]⟩
   obtain ⟨h1, h2⟩ := List.of_mem_zip ((hmem p).1 hpl)
   obtain ⟨l, hl, e1⟩ := List.mem_map.1 (hp.mem_iff.1 h1)
@@ -513,7 +513,7 @@ the labels, paired by place: two leaves of one key, paired by place too,
 relate them. -/
 theorem leaf_sound : ∀ (F G : Form) (O O' o o' : List Name), F.Wf O → G.Wf O' → O.length = O'.length →
     o.Perm (F.nodes.map (·.name)) → o'.Perm (G.nodes.map (·.name)) → F.leafKey O o = G.leafKey O' o' →
-    F.equiv (o.zip o' ++ O.zip O') G = true
+    F.equivSearch (o.zip o' ++ O.zip O') G = true
   | .mk e ns ts es cs, .mk e' ns' ts' es' cs', O, O', o, o', ⟨hnd, _, hcl⟩, ⟨hnd', _, hcl'⟩, hlO, hp, hp', h => by
     obtain ⟨hl, hty⟩ := leaf_types hnd hnd' hp hp' h
     obtain ⟨-, hty'⟩ := leaf_types hnd' hnd hp' hp h.symm
@@ -532,7 +532,7 @@ theorem leaf_sound : ∀ (F G : Form) (O O' o o' : List Name), F.Wf O → G.Wf O
     -- conditions
     have nest : ∀ c ∈ cs, ∀ c' ∈ cs', (c.canon (O ++ o)).2 = (c'.canon (O' ++ o')).2 →
         ∃ lam ∈ bijections c.nodes c'.nodes, fresh lam (o.zip o' ++ O.zip O') = true ∧
-          c.equiv (lam ++ (o.zip o' ++ O.zip O')) c' = true := by
+          c.equivSearch (lam ++ (o.zip o' ++ O.zip O')) c' = true := by
       intro c hc c' hc' hk
       have wf := Form.wf_cond (fun _ => hp.mem_iff) (hcl3 c hc)
       have wf' := Form.wf_cond (fun _ => hp'.mem_iff) (hcl3' c' hc')
@@ -542,10 +542,10 @@ theorem leaf_sound : ∀ (F G : Form) (O O' o o' : List Name), F.Wf O → G.Wf O
         (leaf_sound c c' (O ++ o) (O' ++ o') _ _ wf wf' (by simp [hlO, hl]) (c.canon_perm _ wf.1)
           (c'.canon_perm _ wf'.1) (canon_leafKey hk))
       refine ⟨_, aligned_mem_bijections wf.1 wf'.1 hk, by rwa [fresh_congr memb], ?_⟩
-      rwa [Form.equiv_congr c c' (π' := c.nodes.map (fun l => (l.name,
+      rwa [Form.equivSearch_congr c c' (π' := c.nodes.map (fun l => (l.name,
         alignWith (c'.canon (O' ++ o')).1 (c.canon (O ++ o)).1 l.name)) ++ (O ++ o).zip (O' ++ o')) fun p => by
           simp only [List.mem_append, memb]]
-    refine Form.equiv_mk.2 ⟨he, sameUnder_of (fun l hl => ?_) (fun l' hl' => ?_),
+    refine Form.equivSearch_mk.2 ⟨he, sameUnder_of (fun l hl => ?_) (fun l' hl' => ?_),
       sameUnder_of (fun l hl => ?_) (fun l' hl' => ?_), sameUnder_of (fun d hd => ?_) (fun d' hd' => ?_),
       sameUnder_of (fun c hc => ?_) (fun c' hc' => ?_)⟩
     · obtain ⟨l', hl', hz, ht⟩ := hty l hl
@@ -577,7 +577,7 @@ decreasing_by have := List.sizeOf_lt_of_mem hc; simp; omega
 labels, paired by place: the canonical orders, paired by place too, relate
 them. -/
 theorem canon_sound (F G : Form) (O O' : List Name) (hF : F.Wf O) (hG : G.Wf O') (hlO : O.length = O'.length)
-    (h : (F.canon O).2 = (G.canon O').2) : F.equiv ((F.canon O).1.zip (G.canon O').1 ++ O.zip O') G = true :=
+    (h : (F.canon O).2 = (G.canon O').2) : F.equivSearch ((F.canon O).1.zip (G.canon O').1 ++ O.zip O') G = true :=
   leaf_sound F G O O' _ _ hF hG hlO (F.canon_perm O hF.1) (G.canon_perm O' hG.1) (canon_leafKey h)
 
 /-- A canonical specification's form is well formed inside its used givens,
@@ -592,15 +592,5 @@ theorem Specification.form_wf {s : Specification} (hc : s.canonical = true) {O :
   rw [hnodes]
   exact Form.closed_congr _ (fun x => by simp only [List.mem_append, hO.mem_iff])
     (levelForm_closed s.matchList true id s.usedGiven _ hd hsc (fun z hz => hz) fun z hz => hz)
-
-/-- **One key, one form** (`CanonKeySound`). -/
-theorem canonKey_sound : CanonKeySound := by
-  intro s t o o' hs ht hp hp' hty hk
-  have hF := Specification.form_wf hs (hp.map (·.name))
-  have hG := Specification.form_wf ht (hp'.map (·.name))
-  obtain ⟨hperm, hf, hq⟩ := aligned_of_equiv hF hG hk
-    (canon_sound _ _ _ _ hF hG (by simpa using congrArg List.length hty) hk)
-  simp only [alignedEquiv, Bool.and_eq_true, List.isPerm_iff]
-  exact ⟨⟨hperm, hf⟩, hq⟩
 
 end JinagaSpec

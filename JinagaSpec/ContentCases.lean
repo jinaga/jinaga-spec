@@ -900,7 +900,7 @@ def contentCases : List ContentCase := [
     "The proof is Alice's documents with no ban against her that is not undone. The only rule shares her documents with no ban against her at all: the same, but for the condition inside its condition. The canonical forms differ there: 403, before any ban. A comparison that ignores conditions inside conditions admits her."
     "RR-3, jinaga-spec#88"
     [save memo, write alice 14 "memo", .read alice 14 [alice]]
-    ["admits_iff: ignore the conditions inside conditions"] ownDocuments [{ share := unbannedBy "user", user := some theUser }],
+    ["admits_iff: take the conditions' keys without the conditions inside them"] ownDocuments [{ share := unbannedBy "user", user := some theUser }],
   make "banned-document"
     "`(g: Group) { d: Document [d->group: Group = g, !E { b: Ban [b->doc: Document = d] }] } => d`, under a rule with the same share specification shared with the group's members. Alice reads the plan; once it is banned, she is refused it, though she may still receive the plan and the ban as facts; the plan's revision, not banned, she reads."
     "RR-3, RR-4, T4, jinaga-spec#88"
@@ -983,7 +983,7 @@ def contentCases : List ContentCase := [
     "A rule shares a group's documents neither deleted nor hidden, with its members. Alice's proof is the same with its two not-exists conditions in the other order. The canonical forms pair conditions by a bijection, so they are equal: Alice reads the plan, and Eve is refused."
     "RR-3, T7, jinaga-spec#88"
     (planStored ++ [.read alice 10 [1], .read eve 10 [1]])
-    ["read_admitted: pair conditions in the order written"] (liveVisibleDocuments false)
+    ["read_admitted: compare the conditions' keys as a list, in the order written"] (liveVisibleDocuments false)
     [{ share := liveVisibleDocuments true, user := some groupMembers }],
   { make "givens-equated"
     "`(a: Group, b: Group) { x: Group [x = a, x = b] d: Document [d->group: Group = x] } => d`, under a rule with the same share specification shared with the owner of `b`. The two givens are two facts of the canonical form, equated by edges, never merged, so the rule's user query takes both: Alice, with group 4 for both, reads its report; Mallory, with group 5 for `a` and 4 for `b`, is refused. Merging the givens binds only `a`, leaves the user query's `b` unbound, and refuses Alice."

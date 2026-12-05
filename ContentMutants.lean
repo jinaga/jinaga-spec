@@ -81,24 +81,26 @@ def sublists {α : Type} : List α → List (List α)
 structure Compare where
   /-- The facts of the tuple merged into outer labels (`Form.typed`). -/
   typed : Bool := true
-  /-- The conditions. -/
+  /-- The conditions' keys. -/
   conds : Bool := true
-  /-- The conditions inside conditions. -/
+  /-- The conditions inside conditions, in each condition's key. -/
   nested : Bool := true
-  /-- Pair the conditions in the order written, not by a bijection. -/
+  /-- Compare the conditions' keys as a list, in the order written, not as a set. -/
   ordered : Bool := false
   /-- Ask only that the first form be within the second. -/
   within : Bool := false
 
-partial def Compare.equiv (c : Compare) (π : List (Name × Name)) (F F' : Form) : Bool :=
+/-- `Form.equiv`, comparing what `c` says: with no field changed, it is
+`Form.equiv`. -/
+def Compare.equiv (c : Compare) (π : List (Name × Name)) (F F' : Form) : Bool :=
   let same {α β : Type} (r : α → β → Bool) (xs : List α) (ys : List β) : Bool :=
     if c.within then xs.all fun x => ys.any (r x) else sameUnder r xs ys
-  let inner : Compare := { c with conds := c.nested }
-  let cond (x y : Form) : Bool := (bijections x.nodes y.nodes).any fun lam => fresh lam π && inner.equiv (lam ++ π) x y
+  let key (O : List Name) : Form → List Nat
+    | .mk e ns ts es cs => (Form.canon O (.mk e ns ts es (if c.nested then cs else []))).2
+  let ks := F.conds.map (key (π.map (·.1)))
+  let ks' := F'.conds.map (key (π.map (·.2)))
   F.flag == F'.flag && same (labelRelated π) F.nodes F'.nodes && (!c.typed || same (labelRelated π) F.typed F'.typed) &&
-    same (edgeRelated π) F.edges F'.edges &&
-    (!c.conds || if c.ordered then F.conds.length == F'.conds.length && (F.conds.zip F'.conds).all fun (x, y) => cond x y
-      else same cond F.conds F'.conds)
+    same (edgeRelated π) F.edges F'.edges && (!c.conds || if c.ordered then ks == ks' else same (· == ·) ks ks')
 
 /-- `Specification.correspondences`, comparing with `c`. -/
 def Compare.cmp (c : Compare) (s t : Prep) : Corrs :=
@@ -552,9 +554,9 @@ assignment is not one a correspondence fixes (`Rule.Assigns`). -/
 def corrMutants : List (String × Corr) := [
   ("admits_iff: match a rule specification that contains the proof's", comparing { within := true }),
   ("admits_iff: ignore not-exists conditions", comparing { conds := false }),
-  ("admits_iff: ignore the conditions inside conditions", comparing { nested := false }),
+  ("admits_iff: take the conditions' keys without the conditions inside them", comparing { nested := false }),
   ("admits_iff: ignore the facts of the tuple merged into givens", comparing { typed := false }),
-  ("read_admitted: pair conditions in the order written", comparing { ordered := true }),
+  ("read_admitted: compare the conditions' keys as a list, in the order written", comparing { ordered := true }),
   ("admits_iff: try every type-matching assignment of the givens", everyAssignment),
   ("admits_iff: drop a zero-role path condition on a known unknown", jinagaAliases),
   ("read_admitted: merge two givens the matches equate, binding the first", mergeGivens),

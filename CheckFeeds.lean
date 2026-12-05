@@ -7,8 +7,9 @@ import JinagaSpec.FeedCases
 
 `lake exe check-feeds mutants` checks that each mutant below is caught by a
 named vector, and `lake exe check-feeds claims [seed]` checks only the rule
-feeds and the correspondences (`correspondencesAgree`, jinaga-spec#114),
-whose claims no theorem proves; `scripts/verify.sh` runs those two, and
+feeds, whose claims no theorem proves (the correspondences it also checked,
+against the exhaustive search, are proved since jinaga-spec#114:
+`correspondences_eq_search`); `scripts/verify.sh` runs those two, and
 `scripts/audit.sh` the whole check (jinaga-spec#106).
 
 `lake exe check-feeds [seed] [reuse]` checks, on random well-formed
@@ -507,25 +508,6 @@ def writtenTwice : List (String × Specification × Specification) := [
   ("documentsAndTags, the names exchanged", documentsAndTags "d" "t", documentsAndTags "t" "d"),
   ("cycles, of three first and of four first", cycles true, cycles false)]
 
-/-- The correspondences as `Specification.correspondences` found them before
-canonical labelling (jinaga-spec#114): each bijection of the givens under
-which some bijection of the top-level nodes makes the forms equivalent. The
-oracle the canonical pairing is checked against. -/
-def exhaustiveCorrespondences (s t : Specification) : List (List (Name × Name)) :=
-  let F := s.form
-  let F' := t.form
-  if s.canonical && t.canonical then
-    (bijections s.usedGiven t.usedGiven).filter fun γ =>
-      (bijections F.nodes F'.nodes).any fun lam => fresh lam γ && F.equiv (lam ++ γ) F'
-  else []
-
-/-- The canonical pairing finds every correspondence the exhaustive search
-does, and no other; `none` when the forms have too many nodes to search. -/
-def correspondencesAgree (s t : Specification) : Option Bool :=
-  if s.form.nodes.length ≤ 6 && t.form.nodes.length ≤ 6 then
-    some (s.correspondences t == exhaustiveCorrespondences s t)
-  else none
-
 def everyWriting (s : Specification) : List Specification :=
   let n := s.erase.normalize
   ((everyLevel n.matchList).flatMap fun ms => (everyProjection n.projection).map fun p =>
@@ -554,7 +536,6 @@ def main (args : List String) : IO UInt32 := do
   -- connected writing, rule feeds, and specifications on which one connected
   -- order loses one of the rule's own feeds.
   let mut written := 0
-  let mut corrChecked := 0
   let mut unconnectable := 0
   let mut ruleFeedCount := 0
   let mut oneOrderLoses := 0
@@ -661,16 +642,6 @@ def main (args : List String) : IO UInt32 := do
         throw <| IO.userError s!"rewriteSpecification changed the normal form:\n{describeSpecification original}"
       normalCaught := (normalCaught.zip normalFormMutants).map fun (n, (_, mu)) =>
         if (mu s').beq (mu original) then n else n + 1
-      -- The correspondences the canonical pairing finds are the exhaustive
-      -- search's (jinaga-spec#114): the rule and the rule written again, and
-      -- each pair of its own feeds.
-      for (a, b) in (original, s') :: original.feeds.flatMap fun f => original.feeds.map (f, ·) do
-        match correspondencesAgree a b with
-        | some true => corrChecked := corrChecked + 1
-        | some false =>
-          corrChecked := corrChecked + 1
-          if t.first.isNone then t := { t with first := some s!"correspondences differ from the exhaustive search's\n{describeSpecification a}\n{describeSpecification b}" }
-        | none => pure ()
       -- The loader's bound on the writings (`Specification.writingBound`,
       -- jinaga-spec#101) holds, before the well-formedness filter too.
       let n := original.normalize
@@ -726,7 +697,6 @@ def main (args : List String) : IO UInt32 := do
   if claims then
     IO.println s!"rule feeds: {written} specifications as rules, {prunedCount} connected writings of {everyCount} in every order, {ruleFeedCount} rule feeds; {t.shape} with a feed lost or misshapen, {t.page} pages wrong"
     IO.println s!"writing bound: exceeded on {boundOver} of {written} specifications as rules, reached on {boundTight}"
-    IO.println s!"correspondences: the canonical pairing's checked against the exhaustive search's on {corrChecked} pairs"
     if let some r := t.first then IO.println s!"\nFIRST FAILURE\n{r}"
     return if t.first.isNone && boundOver == 0 && written > 0 then 0 else 1
   measureDownload
