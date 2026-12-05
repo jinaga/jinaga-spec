@@ -166,12 +166,18 @@ const mutantUnknowns = 20;
 const small = (v: { share: Specification; other?: Specification }) =>
     [v.share, ...(v.other ? [v.other] : [])].every(s => unknowns(s).length <= mutantUnknowns);
 
-/** The vectors on which a mutant gives another normal form; a vector it does not run on (`undefined`) is skipped. */
-const differs = (f: (s: Specification) => Specification | undefined) => vectors.filter(small).filter(v => {
-    const a = f(v.share), b = v.other === undefined ? undefined : f(v.other);
-    return (a !== undefined && !isDeepStrictEqual(asJson(a), v.normalForm)) ||
-        (b !== undefined && !isDeepStrictEqual(asJson(b), v.otherNormalForm));
-}).map(v => v.name);
+/** The vectors on which a mutant gives another normal form, and those it is not run on: past
+ * `mutantUnknowns` unknowns, or where it gives up (`undefined`). */
+const differs = (f: (s: Specification) => Specification | undefined) => {
+    const skipped: string[] = vectors.filter(v => !small(v)).map(v => v.name);
+    const found = vectors.filter(small).filter(v => {
+        const a = f(v.share), b = v.other === undefined ? undefined : f(v.other);
+        if (a === undefined || (v.other !== undefined && b === undefined)) skipped.push(v.name);
+        return (a !== undefined && !isDeepStrictEqual(asJson(a), v.normalForm)) ||
+            (b !== undefined && !isDeepStrictEqual(asJson(b), v.otherNormalForm));
+    }).map(v => v.name);
+    return { found, skipped };
+};
 
 const mutants: [string, (s: Specification) => Specification | undefined, boolean][] = [
     ["refinement that ignores roles", normalizeWith(ignoreRoles, ignoreRolesInv), true],
@@ -182,12 +188,13 @@ const mutants: [string, (s: Specification) => Specification | undefined, boolean
 ];
 let missed = 0;
 for (const [label, f, caught] of mutants) {
-    const found = differs(f);
+    const { found, skipped } = differs(f);
     if ((found.length > 0) !== caught) {
         missed++;
         console.log(caught ? `FAIL no normal form vector catches the mutant "${label}"`
             : `FAIL the mutant "${label}" changes the normal form of ${found.join(", ")}`);
-    } else console.log(caught ? `  "${label}" caught by ${found.join(", ")}` : `  "${label}" gives the same normal form on every vector`);
+    } else console.log(caught ? `  "${label}" caught by ${found.join(", ")}`
+        : `  "${label}" gives the same normal form on every vector it runs on (not run on ${skipped.join(", ")})`);
 }
 console.log(`${mutants.length - missed} of ${mutants.length} normal form mutants behave as required`);
 process.exit(problems.length === 0 && missed === 0 ? 0 : 1);

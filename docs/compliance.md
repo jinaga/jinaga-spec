@@ -72,7 +72,9 @@ would not deliver the speed the decision asks for.
   (`fullKey`: for each node from the root its invariant, `CGraph.invariant`,
   then the structure's own key), found by a search with invariant pruning and
   automorphism pruning, neither of which changes the result (`search_spec`,
-  `canonicalLeaf_least`). `Specification.normalize` (`NormalForm.lean`) runs
+  `canonicalLeaf_least`): proved for the normal form
+  (`Specification.autPrunes`); for `Form.canon` it waits on
+  `CanonKeyComplete`. `Specification.normalize` (`NormalForm.lean`) runs
   it on the specification's graph; `normalize_rewrites`, `normalize_relabel`
   and `normalize_reorders` hold as before, and `orderings_complete` is
   succeeded by `canonicalLeaf_least`. `Form.canon`
@@ -102,13 +104,23 @@ would not deliver the speed the decision asks for.
   not enumerate writings: for example, show that the set of feeds is decided per
   level by which matches can cut, and build each distinct feed once. This is
   open design work. Until it is done, the spec has an unbounded enumeration
-  where it had a limit.
+  where it had a limit. **Measured 2026-12-05: no polynomial
+  characterization exists** (measured and argued; not proved in Lean). One writing already has `2^(n+1) − 1` feeds
+  for `n` restorable deletes. The union over writings has `1 + e·2^(e−1)`
+  for `e` negative conditions. Deciding membership in the union is NP-hard,
+  by a reduction from subgraph isomorphism (`docs/findings.md`, "A rule's
+  feeds have no polynomial characterization"). Decided
+  2026-12-05: the union stays the specification. `Rule.shares` becomes an
+  exact, on-demand membership test that never materializes the union, and
+  its worst-case cost is reported separately (NP-hard already with one
+  negative condition, by a reduction from directed Hamiltonian path).
 - **S5 (jinaga-spec#117). Vectors for the standard.** The S2 part is done:
   `vectors/normal-form/` carries each canonical form byte for byte and its
   key, pairs that are one writing or not, and the hard cases (`path-tree-4x3`,
   `nest-4x3`, `lopsided-tree` of 4 and 5, `alike-negatives-8`, and
-  `cycles-of-three-and-four`, which refinement alone does not split), with no
-  `fuelLeft`. The correspondences of givens are pinned by the content vectors
+  `cycles-of-three-and-four` and `cycle-family-1` to `-4`, which refinement
+  alone does not split; `roles-chain`, ordered by roles alone; and
+  `children-named-apart`), with no `fuelLeft`. The correspondences of givens are pinned by the content vectors
   `symmetric-givens` and `swapped-givens`. S3's feed identities are in
   `vectors/feed-identity/`, each with its serialization and identity byte for
   byte. Done.
@@ -297,7 +309,8 @@ issue was found for it.
    is proved, and so is half of the statement that a form's canonical key
    decides equivalence (`canonKey_sound`); the other half
    (`CanonKeyComplete`) is not yet. S3 (jinaga-spec#115) defines the feed
-   identity, so C1/C2/D2 work can be checked against vectors; S1 waits on S4.
+   identity, so C1/C2/D2 work can be checked against vectors; S1 waits on S4
+   (see S4 above).
 2. **Anonymous readers** (jinaga-spec#118, decided 2026-12-05): the spec
    models them. jinaga-server serves `/read` and feeds to an unauthenticated
    caller under rules with no user query (public data), and production relies

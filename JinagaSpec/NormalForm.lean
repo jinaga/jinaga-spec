@@ -403,7 +403,7 @@ def Specification.leafKey (s : Specification) (o : List Name) : List Nat := spec
 /-- `s` under the numbering of its unknowns the search finds canonical
 (`canonicalLeaf`, `Label.lean`): of the leaves it finds, the one of least
 key, its trace first (`fullKey`). The search always finds one
-(`canonicalLeaf_least`), so the second case is never taken. -/
+(`canonicalLeaf_found`), so the second case is never taken. -/
 def Specification.leastNamed (s : Specification) : Specification :=
   match canonicalLeaf s.cell s.inv s.leafKey s.unknowns with
   | some (o, _) => s.named o
