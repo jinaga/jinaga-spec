@@ -105,16 +105,20 @@ theorem self_mem_bijections : ∀ xs : List Label, xs.map (fun l => (l.name, l.n
     simp only [bijections, List.map_cons, List.mem_flatMap, List.mem_map, List.mem_eraseDups, List.mem_filter]
     exact ⟨x, ⟨List.mem_cons_self, by simp⟩, _, by rw [List.erase_cons_head]; exact self_mem_bijections xs, rfl⟩
 
-theorem find?_snd {lam : List (Name × Name)} (hnd : (lam.map (·.2)).Nodup) {p : Name × Name} (hp : p ∈ lam) :
-    lam.find? (·.2 == p.2) = some p := by
-  induction lam with
+/-- In a list whose items have distinct keys, the item found by its key is it. -/
+theorem find?_key {α β : Type} [BEq β] [LawfulBEq β] {f : α → β} {l : List α} (hnd : (l.map f).Nodup) {p : α}
+    (hp : p ∈ l) : l.find? (f · == f p) = some p := by
+  induction l with
   | nil => simp at hp
-  | cons q lam ih =>
+  | cons q l ih =>
     simp only [List.map_cons, List.nodup_cons, List.mem_map] at hnd
     rcases List.mem_cons.mp hp with rfl | hp
     · simp
-    · have : q.2 ≠ p.2 := fun h => hnd.1 ⟨p, hp, h.symm⟩
+    · have : f q ≠ f p := fun h => hnd.1 ⟨p, hp, h.symm⟩
       simp [this, ih hnd.2 hp]
+
+theorem find?_snd {lam : List (Name × Name)} (hnd : (lam.map (·.2)).Nodup) {p : Name × Name} (hp : p ∈ lam) :
+    lam.find? (·.2 == p.2) = some p := find?_key hnd hp
 
 /-- Extend related environments across a bijection of new labels: an
 environment that changes only `lam`'s first labels has one, changing only its

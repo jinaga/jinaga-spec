@@ -52,6 +52,7 @@ import JinagaSpec.Canonical
 import JinagaSpec.Proofs.Canonical
 import JinagaSpec.CanonKey
 import JinagaSpec.Proofs.CanonKey
+import JinagaSpec.Proofs.CanonComplete
 import JinagaSpec.Serve
 import JinagaSpec.Proofs.Serve
 import JinagaSpec.Proofs.Projections
