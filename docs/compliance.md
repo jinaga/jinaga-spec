@@ -80,10 +80,15 @@ would not deliver the speed the decision asks for.
   checked (`check-feeds claims`), not proved. No fuel: `normalizeWithin`
   leaves it untouched, so `normalizationTooCostly` never fires until S1
   removes it.
-- **S3 (jinaga-spec#115). Define feed identity.** A feed's wire hash is a hash of its canonical
-  form and its start facts, so it no longer depends on match or condition
-  order. This is the "skeleton canonicity (feed hashes)" that `findings.md`
-  lists as not started.
+- **S3 (jinaga-spec#115). Define feed identity.** Done (2026-12-05,
+  `FeedIdentity.lean`, `findings.md` "Feed identity"). A feed's wire hash is
+  SHA-512, URL-safe base64 with no padding, of a key: its used givens' types
+  and start facts, sorted, then the canonical key of its form (`Form.canon`)
+  with the givens in that order, least over the orderings that tie. It no
+  longer depends on names, match or condition order, or which of several
+  symmetric givens was written first. `Feed.key_eq_iff`: one key exactly when
+  one form with the same start facts under a correspondence of givens, given
+  the canonical key's iff (`CanonKeyIff`), which S2 is to prove.
 - **S4 (jinaga-spec#116). Writings without enumeration.** `Rule.feeds` is the union of the
   feeds of every connected writing, and the writings are exponential in the
   rule's size, which is what `writingBound` was guarding. Removing that limit
@@ -98,7 +103,9 @@ would not deliver the speed the decision asks for.
   `nest-4x3`, `lopsided-tree` of 4 and 5, `alike-negatives-8`, and
   `cycles-of-three-and-four`, which refinement alone does not split), with no
   `fuelLeft`. The correspondences of givens are pinned by the content vectors
-  `symmetric-givens` and `swapped-givens`. Left: S3's feed identities.
+  `symmetric-givens` and `swapped-givens`. S3's feed identities are in
+  `vectors/feed-identity/`, each with its serialization and identity byte for
+  byte. Done.
 
 Note that jinaga.js and jinaga-server have no limits today because they have
 no search. jinaga.js loads `lopsided-tree`, which the spec refused before S2,
@@ -120,7 +127,7 @@ and that matches the new decision. Since S2 the spec loads it too: only
 | B4 | content hash | absent (primitives agree) | complies | complies |
 | B5 | cascade | n/a | n/a | n/a |
 | C1 | canonical-form equivalence | **diverges** | **diverges** | n/a |
-| C2 | canonical labelling (2026-12-05 standard) | absent | **diverges** | absent |
+| C2 | canonical labelling and feed identity (2026-12-05 standard) | **diverges** | **diverges** | absent |
 | D1 | store authorization | complies | n/a (jinaga.js) | complies |
 | D2 | distribution (`Policy.distributes`) | **diverges** | **diverges** | n/a |
 | D3 | policy validated at load | partial | partial | n/a |
@@ -202,8 +209,8 @@ Paths are relative to each library.
 - jinaga-server, **diverges**: through jinaga.js (`authorization-keystore.ts:171,193,428`).
 - jinaga.net: n/a, it has no distribution decision. It becomes required with jinaga.net#210 (local distribution engine, open).
 
-**C2. Canonical labelling** (the 2026-12-05 standard above; specified by S2, `Label.lean`, vectors `vectors/normal-form/`).
-- jinaga.js, absent: no normal form or canonical labelling. Comparisons are skeletons (C1) and `describeSpecification` text, which keys rule composition (`distribution-composition.ts:106`) and is sensitive to both names and order. The feed hash is of the skeleton: renaming leaves it unchanged, but swapping sibling matches changes it, as do `tied-unknowns-a-first` and `-b-first`. jinaga.js#479 allows a bijection search, so its acceptance criteria predate the standard.
+**C2. Canonical labelling and feed identity** (the 2026-12-05 standard above; specified by S2, `Label.lean`, vectors `vectors/normal-form/`, and S3, `FeedIdentity.lean`, vectors `vectors/feed-identity/`).
+- jinaga.js, **diverges**: `computeFeedHash` (`specification/feed-cache.ts:57`) gives two identities where the spec gives one on 6 of the 9 feed identity pairs that are one feed: `swapped-sibling-matches`, `swapped-conditions`, `givens-in-another-order`, `givens-of-two-types`, `symmetric-givens`, `alias-in-either-order` (`probe.mts feedhash`); it agrees on the rest, and returns a hash for a feed with no start fact or that is not canonical. No normal form or canonical labelling. Comparisons are skeletons (C1) and `describeSpecification` text, which keys rule composition (`distribution-composition.ts:106`) and is sensitive to both names and order. The feed hash is of the skeleton: renaming leaves it unchanged, but swapping sibling matches changes it, as do `tied-unknowns-a-first` and `-b-first`. jinaga.js#479 allows a bijection search, so its acceptance criteria predate the standard.
 - jinaga-server, **diverges**: feed identity and read coalescing are the skeleton hash (`src/feeds/feed-identity.ts:50-70`). `FeedCache` keeps the last feed written for a hash (jinaga.js `feed-cache.ts:26-44`).
 - jinaga.net, absent: specifications are keyed by a SHA-512 of their descriptive text (`Jinaga/Observers/ObservableSource.cs:112,212`; `Jinaga/Identity/IdentityUtilities.cs:20`), which is sensitive to both order and names. Feed hashes are taken from the replicator. `Distribution/Skeleton.cs` is positional by design and unused in production. Today this costs duplicate listeners and `/feeds` requests, not wrong answers.
 
@@ -280,9 +287,9 @@ issue was found for it.
 ### Spec (jinaga-spec)
 
 1. S1–S5 above (jinaga-spec#113–#117): the isomorphism standard and the
-   removal of the limits. S2 has landed (jinaga-spec#114); S3 must land
-   before any library's C1/C2/D2 work can be checked against vectors; S1
-   waits on S4.
+   removal of the limits. S2 has landed (jinaga-spec#114), and S3
+   (jinaga-spec#115) defines the feed identity, so C1/C2/D2 work can be
+   checked against vectors; S1 waits on S4.
 2. **Anonymous readers** (jinaga-spec#118, decided 2026-12-05): the spec
    models them. jinaga-server serves `/read` and feeds to an unauthenticated
    caller under rules with no user query (public data), and production relies

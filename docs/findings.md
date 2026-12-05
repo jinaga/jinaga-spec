@@ -3617,6 +3617,89 @@ vector, as it must; taking the search's first leaf, not the least, by
 `cycles-of-three-and-four` (two cycles, of three and of four, that colour
 refinement alone does not split).
 
+### Feed identity (jinaga-spec#115, S3, 2026-12-05)
+
+A feed's identity is what a client sends back to `GET /feeds/{hash}`, and what
+jinaga-server keys and coalesces reads by; more than one party computes it, so
+it is defined byte for byte (`JinagaSpec/FeedIdentity.lean`, the reference
+SHA-512 `JinagaSpec/Sha512.lean`, the port `ports/typescript/feed-identity.ts`).
+
+*Form, not normal form.* The identity is taken of the feed's canonical form
+(`Specification.form`, `Form.canon`), not of its normal form
+(`Specification.normalize`). Distribution treats two feeds as one when their
+forms are equivalent under a correspondence of givens (`Policy.distributes`,
+`Specification.correspondences`), and the wire identity must relate exactly
+those. The two differ: the form merges an alias written by hand (`x = d`), takes
+only the givens the matches use, and lets givens correspond, where the normal
+form keeps every given in its place. A first version over the normal form
+(proved, `Feed.key_eq_iff` with no hypotheses, commit c242c02) was replaced for
+that reason: under it `unused-given`, one feed to distribution, would be two
+identities.
+
+*The key* (`Feed.key`): for each ordering of the used givens that lists them in
+the order of their types and start facts (`Feed.candidates`), the givens' types
+and start facts (`entryKey`), followed by the canonical key of the form with
+its givens in that order (`(Form.canon o F).2`, never the order `.1`, which
+depends on how the search explores); the least such key. The types and starts
+come first, so only the sorted orderings need be tried, and they differ only on
+givens of one type with one start fact. Symmetric givens get one identity under
+every assignment the automorphisms allow: two orderings a symmetry exchanges
+give the same form key, and the starts decide which comes first, never the
+order the givens were written in.
+
+*The identity*: the key as a JSON array of decimal numbers with no spaces
+(`keyText`), its UTF-8 bytes hashed with SHA-512, URL-safe base64 with no
+padding. That is `computeFeedHash`'s digest and encoding
+(`urlSafe(computeObjectHash(...))`) applied to the key: the canonical JSON of a
+number array is the array as written. A feed with a given that has no start
+fact, or that cannot be put in canonical form (`Specification.canonical`), has
+no identity (`Feed.of`).
+
+*Theorems* (`Proofs/FeedIdentity.lean`). `Feed.key_eq_iff`: two canonical
+feeds have one key exactly when they are one form with the same start facts
+under a correspondence of their used givens (`Feed.Corresponds`), and
+`Feed.text_eq_iff` the same of the bytes hashed (from `keyText_inj`). Both take
+`CanonKeyIff` as a named hypothesis, not an axiom: two canonical
+specifications' forms, their givens in two orders of the same types, have one
+canonical key exactly when they are one form under the pairing of those orders.
+That is S2's to prove (jinaga-spec#114); until then it is checked, not proved
+(`check-feeds claims`, and every vector here). The rest is proved: prefix
+freedom of the entries (`entryKey_prefixFree`), that a correspondence is read
+as a set (`Form.equiv_congr`, `Form.equivUnder_congr`), and that every
+candidate ordering of one feed has a matching candidate of the other
+(`Feed.keyIn_transport`, `exists_perm_map`, `leastKey_congr`). The hash is
+taken to be collision resistant; that is not stated. That a renaming or a legal
+reordering keeps the identity follows from `Feed.key_eq_iff` once a writing's
+form is shown equivalent to the original's, which S2 has not proved; it is
+checked by `renamed`, `swapped-sibling-matches`, `swapped-conditions` and
+`alias-in-either-order`. The one hypothesis on the input, `canonical`, is a
+Bool already, ported (`canonical.ts`), enforced by `Feed.of`, with the negative
+vector `not-canonical`.
+
+*Vectors and mutants* (`vectors/feed-identity/`, `lake exe vectors`,
+`run-feed-identity-vectors.ts`):
+
+| mutant | caught by |
+|---|---|
+| the skeleton in written order (`computeFeedHash`) | `swapped-sibling-matches`, `swapped-conditions`, `givens-in-another-order`, `symmetric-givens`, `givens-of-two-types`, `alias-in-either-order` |
+| start facts in written given order | `givens-in-another-order`, `symmetric-givens`, `givens-of-two-types`, `unused-given` |
+| ignoring the start facts | `different-start-facts`, `swapped-givens` |
+| ignoring the tuple (`x [x = g]` merged into `g`) | `group-in-the-tuple` |
+| an indexing that depends on the assignment picked | `symmetric-givens` |
+| the least over every ordering, not only the sorted ones | none, as it must: it gives every vector's key |
+
+*jinaga.js* (`probe.mts feedhash`, jinaga.js `computeFeedHash`): gives two
+identities where the spec gives one on `swapped-sibling-matches`,
+`swapped-conditions`, `givens-in-another-order`, `givens-of-two-types`,
+`symmetric-givens` and `alias-in-either-order`, exactly the vectors that catch
+the written-order mutant. It agrees on `renamed`, `unused-given`,
+`different-forms`, `different-start-facts`, `swapped-givens` and
+`group-in-the-tuple`. It returns a hash for `missing-start` (the start
+reference is undefined) and for `not-canonical`, where the spec has none.
+jinaga-server keys feeds by the same function, so it diverges alike. The
+order dependence is jinaga/jinaga.js#362 (open); a comment adding these
+vectors and the standard is drafted, not filed.
+
 ### A policy is validated when it is loaded (jinaga-spec#101, decided 2026-12-04)
 
 jinaga-spec#92 proved T6 on the fact store under hypotheses that nothing
@@ -4211,7 +4294,8 @@ results: the inverses of a child specification (`invertProjection`) are not
 ported. In the cascade model: `groupBy`,
 `filter` and `flatten` below the root; and the caches of the steps other than
 `groupBy`, the aggregates and `defineProperty`. Conditions on givens are modelled for the inverse algorithm and
-the stream, not for the split. Skeleton canonicity (feed hashes) and
-distribution soundness are not started. What wakes a feed's stream is modelled
+the stream, not for the split. Feed identity is defined (jinaga-spec#115), resting on
+the canonical key's iff (`CanonKeyIff`), which S2 is to prove; distribution
+soundness is not started. What wakes a feed's stream is modelled
 for whole pages (`Wake.lean`, jinaga-spec#102); bookmarks, paging and the
 stream session's waitlist are not.

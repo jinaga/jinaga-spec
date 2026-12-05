@@ -155,6 +155,10 @@ theorem typeAndStart_halves : ∀ {p q : List (Label × FactRef)}, p.map typeAnd
     · exact h.1
     · exact typeAndStart_halves h.2 z hz
 
+theorem types_of_typeAndStart {p q : List (Label × FactRef)} (h : p.map typeAndStart = q.map typeAndStart) :
+    (p.map (·.1)).map (·.type) = (q.map (·.1)).map (·.type) := by
+  simpa [typeAndStart, List.map_map, Function.comp_def] using congrArg (List.map Prod.fst) h
+
 /-- Two orderings that pair the givens as a correspondence `Z` of the two
 feeds does, reordered, give the two feeds one key. -/
 theorem Feed.keyIn_transport (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonical = true)
@@ -168,9 +172,7 @@ theorem Feed.keyIn_transport (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonic
     exact List.map_congr_left fun z hz => hZ z (hZ'.subset hz)
   have hp : ((Z'.map Prod.fst).map (·.1)).Perm f.spec.usedGiven := f.used_map ▸ ((hZ'.map _).trans h1).map _
   have hq : ((Z'.map Prod.snd).map (·.1)).Perm g.spec.usedGiven := g.used_map ▸ ((hZ'.map _).trans h2).map _
-  have hty : ((Z'.map Prod.fst).map (·.1)).map (·.type) = ((Z'.map Prod.snd).map (·.1)).map (·.type) := by
-    simpa [typeAndStart, List.map_map, Function.comp_def] using congrArg (List.map Prod.fst) ht
-  have hc := (H _ _ _ _ hf hg hp hq hty).2 (Form.equivUnder_congr (zip_pairNames Z' ▸ (hZ'.map pairNames).symm) hE)
+  have hc := (H _ _ _ _ hf hg hp hq (types_of_typeAndStart ht)).2 (Form.equivUnder_congr (zip_pairNames Z' ▸ (hZ'.map pairNames).symm) hE)
   simp only [Feed.keyIn, ht, List.map_map, Function.comp_def] at hc ⊢
   rw [hc]
 
@@ -188,10 +190,8 @@ theorem Feed.key_eq_iff (H : CanonKeyIff) {f g : Feed} (hf : f.spec.canonical = 
     have hp := mem_orderings.1 (List.mem_filter.1 hp).1
     have hq := mem_orderings.1 (List.mem_filter.1 hq).1
     obtain ⟨ht, hc⟩ := listKey_prefixFree entryKey_prefixFree _ _ _ _ (hpk.trans (h.trans hqk.symm))
-    have hty : (p.map (·.1)).map (·.type) = (q.map (·.1)).map (·.type) := by
-      simpa [typeAndStart, List.map_map, Function.comp_def] using congrArg (List.map Prod.fst) ht
     refine ⟨p, q, hp, hq, ht, ?_⟩
-    have := (H _ _ _ _ hf hg (f.used_map ▸ hp.map _) (g.used_map ▸ hq.map _) hty).1 (by simpa [List.map_map, Function.comp_def] using hc)
+    have := (H _ _ _ _ hf hg (f.used_map ▸ hp.map _) (g.used_map ▸ hq.map _) (types_of_typeAndStart ht)).1 (by simpa [List.map_map, Function.comp_def] using hc)
     simpa [List.map_map, Function.comp_def] using this
   · rintro ⟨p, q, hp, hq, ht, hE⟩
     have hlen : p.length = q.length := by simpa using congrArg List.length ht

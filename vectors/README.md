@@ -690,6 +690,46 @@ target cell gives another canonical form on the path-joined trees;
 numbering in written order fails `tied-unknowns-b-first` and most others;
 and search without pruning must give the same normal form on every vector.
 
+## `feed-identity/<name>.json`
+
+A feed's identity on the wire (jinaga-spec#115, `JinagaSpec/FeedIdentity.lean`):
+a feed (a specification with no projection) and the fact each given starts
+from. Generated from `JinagaSpec/FeedIdentityCases.lean`.
+
+```jsonc
+{
+  "name": "symmetric-givens",
+  "description": "...",
+  "feed": { ... }, "feedText": "...",          // the feed
+  "start": { "a": { "type": "Group", "hash": "hashOfGroupA" }, ... },  // each given's start fact, by name
+  "serialization": "[1,1,71,...]",             // Feed.text: the key as a JSON array; null if no identity
+  "identity": "vZV4PmbA...",                    // SHA-512 of serialization's UTF-8, URL-safe base64, no padding
+  // A pair only:
+  "otherFeed": { ... }, "otherFeedText": "...", "otherStart": { ... },
+  "otherSerialization": "...", "otherIdentity": "...",
+  "same": true                                 // one feed: one identity
+}
+```
+
+The key (`Feed.key`): for each ordering of the givens the matches use that
+lists them in the order of their types and start facts, the types and start
+facts (`entryKey`), then the canonical key of the feed's form with its givens
+in that order (`Form.canon`'s key); the least of those. A feed with a given
+that has no start fact, or that is not `canonical`, has no identity
+(`missing-start`, `not-canonical`). Pairs that are one feed: `renamed`,
+`swapped-sibling-matches`, `swapped-conditions`, `givens-in-another-order`,
+`givens-of-two-types`, `symmetric-givens` (symmetric givens with their start
+facts exchanged), `alias-in-either-order`, `unused-given`. Pairs that are not:
+`different-forms`, `different-start-facts`, `group-in-the-tuple`,
+`swapped-givens`. `lake exe vectors` checks that each mutant of the identity
+is caught by a named pair (`feedIdentityMutants`, `Vectors.lean`): the skeleton
+in written order (jinaga.js's `computeFeedHash`), start facts in written given
+order, ignoring the start facts, ignoring the tuple, and an ordering of
+symmetric givens that depends on the assignment picked; and that taking the
+least over every ordering, not only the sorted ones, gives every vector's key.
+`ports/typescript/run-feed-identity-vectors.ts` (`npm run feed-identity`)
+runs them.
+
 ## `fact-read/<name>.json`
 
 The fact read (`POST /read`, `JinagaSpec/FactRead.lean`,

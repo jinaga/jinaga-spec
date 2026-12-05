@@ -17,6 +17,15 @@ last checked; check the issue before acting on one.
   The spec work (S1–S5) is in `docs/compliance.md`, "The isomorphism
   standard"; S4, a rule's feeds without enumerating its writings, is open
   design. Filed as jinaga-spec#113 (S1) to #117 (S5).
+- **A feed's identity hashes its canonical form's key** (S3, jinaga-spec#115,
+  2026-12-05, for the maintainer's review on the S3 pull request). The key is
+  the used givens' types and start facts, sorted, then the canonical key of
+  `Form.canon` with the givens in that order, least over orderings that tie;
+  SHA-512 of it as a JSON number array, URL-safe base64, no padding. Over the
+  form, not the normal form, because distribution relates feeds by form
+  equivalence (aliases merged, unused givens dropped, givens corresponding);
+  over the key, never `Form.canon`'s order, which depends on the search.
+  `Feed.key_eq_iff` rests on `CanonKeyIff`, which S2 is to prove.
 - **Anonymous readers are modelled** (decided 2026-12-05, jinaga-spec#118).
   A read with no user is admitted by rules with no user query, as
   jinaga-server serves public data today; the endpoints' 401 for a missing
