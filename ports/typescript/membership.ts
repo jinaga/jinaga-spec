@@ -26,23 +26,19 @@
 // not bounded. The rule's normal form is computed once per rule object
 // (`normalFormOf`).
 
-import { bijections, canonical, equiv, form, fresh, levelForm, usedGiven } from "./canonical.ts";
+import { bijections, canonical, correspondences, declaredMatches, equiv, eraseDups, form, fresh, labelEq, levelForm, rolesEq, usedGiven } from "./canonical.ts";
 import type { Pairs } from "./canonical.ts";
 import { specificationFeeds } from "./content-proof.ts";
 import { negatives } from "./feed-builder.ts";
-import { descendants, isWellFormed } from "./well-formed.ts";
-import type { Component, Condition, Label, Match, PathCondition, Projection, Role, Specification } from "./well-formed.ts";
+import { isWellFormed } from "./well-formed.ts";
+import type { Component, Condition, Label, Match, PathCondition, Projection, Specification } from "./well-formed.ts";
 import { cuts, firstOrder, isPlainCondition, needs, normalize, writingsOf } from "./writings.ts";
-import { correspondences } from "./canonical.ts";
 import { isFeedable } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 
 type Edge = [string, PathCondition];
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const labelEq = (a: Label, b: Label) => a.name === b.name && a.type === b.type;
-const rolesEq = (a: Role[], b: Role[]) =>
-    a.length === b.length && a.every((r, i) => r.name === b[i].name && r.predecessorType === b[i].predecessorType);
 const pathEq = (a: PathCondition, b: PathCondition) =>
     a.labelRight === b.labelRight && rolesEq(a.rolesLeft, b.rolesLeft) && rolesEq(a.rolesRight, b.rolesRight);
 const lookup = <B>(xs: [string, B][], k: string): B | undefined => xs.find(p => p[0] === k)?.[1];
@@ -52,16 +48,13 @@ const erase = <T>(xs: T[], x: T, eq: (a: T, b: T) => boolean = (a, b) => a === b
     const i = xs.findIndex(y => eq(y, x));
     return i < 0 ? xs : [...xs.slice(0, i), ...xs.slice(i + 1)];
 };
-/** `List.eraseDups`: the first of each run of equal items. */
-const eraseDups = <T>(xs: T[], eq: (a: T, b: T) => boolean = (a, b) => a === b): T[] =>
-    xs.filter((x, i) => xs.findIndex(y => eq(x, y)) === i);
 const findSome = <T, A>(xs: T[], f: (x: T) => A | undefined): A | undefined => {
     for (const x of xs) { const a = f(x); if (a !== undefined) return a; }
     return undefined;
 };
 
 /** Every feed of every writing of the normal form `n` that connects them (`writingFeedsOf`). */
-export const writingFeedsOf = (n: Specification): Specification[] => writingsOf(n).filter(isFeedable).flatMap(specificationFeeds);
+const writingFeedsOf = (n: Specification): Specification[] => writingsOf(n).filter(isFeedable).flatMap(specificationFeeds);
 
 /* ---------------- Writing a plan ---------------- */
 
@@ -72,12 +65,12 @@ const levelName = (ms: Match[]): string | undefined => ms[0]?.unknown.name;
 const conditionKey = (c: Condition): string | undefined => c.type === "existential" ? levelName(c.matches) : undefined;
 
 /** Where to cut a writing (`Plan`). */
-export interface Plan { levelCuts: [string, string][]; condCuts: [string, string][]; matchesBefore: string[]; condsBefore: string[] }
+interface Plan { levelCuts: [string, string][]; condCuts: [string, string][]; matchesBefore: string[]; condsBefore: string[] }
 
 const emptyPlan: Plan = { levelCuts: [], condCuts: [], matchesBefore: [], condsBefore: [] };
 
 /** An order of `n` items that `cutOrders` lists (`planOrder`). */
-export function planOrder(needsAt: (i: number, j: number) => boolean, cutsAt: (i: number) => boolean, n: number,
+function planOrder(needsAt: (i: number, j: number) => boolean, cutsAt: (i: number) => boolean, n: number,
     cut: number | undefined, before: (i: number) => boolean): number[] | undefined {
     const first = (xs: number[]) => firstOrder(needsAt, xs.length, xs);
     const ahead = (i: number) => i !== (cut ?? n) && before(i);
@@ -160,7 +153,7 @@ function writeComponents(p: Plan, cs: Component[]): Component[] | undefined {
 }
 
 /** The writing of the normal form `n` the plan picks (`writeSpec`). */
-export function writeSpec(p: Plan, n: Specification): Specification | undefined {
+function writeSpec(p: Plan, n: Specification): Specification | undefined {
     const ms = writeLevel(p, n.matches);
     if (ms === undefined) return undefined;
     const q = writeProjection(p, n.projection);
@@ -179,11 +172,9 @@ function isBijection(xs: Label[], ys: Label[], lam: Pairs): boolean {
 }
 
 /** `gamma` is one of `correspondences(s, t)`, under `lam` (`Specification.correspondsUnder`). */
-export const correspondsUnder = (s: Specification, t: Specification, gamma: Pairs, lam: Pairs): boolean =>
+const correspondsUnder = (s: Specification, t: Specification, gamma: Pairs, lam: Pairs): boolean =>
     canonical(s) && canonical(t) && isBijection(usedGiven(s), usedGiven(t), gamma) &&
     isBijection(form(s).nodes, form(t).nodes, lam) && fresh(lam, gamma) && equiv([...lam, ...gamma], form(s), form(t));
-
-const isWellFormedDeep = (s: Specification) => descendants(s).every(d => isWellFormed(d as any));
 
 /** The path condition `(a, pc)`, written on either end, is one of `edges` (`edgeIn`). */
 const edgeIn = (edges: Edge[], a: string, pc: PathCondition): boolean =>
@@ -213,10 +204,6 @@ const isFlat = (owner: string, c: Condition): boolean =>
     c.type === "path" ? hasRoles(c) :
     !c.exists && c.matches.length === 1 &&
         c.matches[0].conditions.every(d => d.type === "path" && hasRoles(d) && d.labelRight === owner);
-
-/** Every label the matches declare, at any depth (`declaredMatches`). */
-export const declaredMatches = (ms: Match[]): string[] =>
-    ms.flatMap(m => [m.unknown.name, ...m.conditions.flatMap(c => c.type === "existential" ? declaredMatches(c.matches) : [])]);
 
 /** The specification has child specifications (`Projection.children`). */
 export const hasChildren = (q: Projection): boolean => q.type === "composite" && q.components.some(c => c.type === "specification");
@@ -293,7 +280,7 @@ const flatKeep = (sites: Site[], F: ReturnType<typeof form>, pi: Pairs, c: [stri
 function flatCheck(n: Specification, f: Specification, gamma: Pairs, lam: Pairs, p: Plan): Verdict | undefined {
     const W = writeSpec(p, n);
     if (W === undefined) return "unknown";
-    const feeds = isWellFormedDeep(W) && isFeedable(W) ? specificationFeeds(W) : undefined;
+    const feeds = isWellFormed(W) && isFeedable(W) ? specificationFeeds(W) : undefined;
     if (feeds === undefined || !feeds.every(canonical)) return "unknown";
     return feeds.some(f2 => correspondsUnder(f, f2, gamma, lam)) ? "found" : undefined;
 }
@@ -310,7 +297,7 @@ function flatVerdict(n: Specification, f: Specification, gamma: Pairs, phi: Pair
 }
 
 /** The search in the fragment (`flatSearch`). */
-function flatSearch(n: Specification, f: Specification, gamma: Pairs): Verdict | undefined {
+export function flatSearch(n: Specification, f: Specification, gamma: Pairs): Verdict | undefined {
     const F = form(f);
     const sites = flatSites(n.matches).map(([m]) => m);
     return embedNodes(sites, pathEdges(sites), F.edges, phi => flatVerdict(n, f, gamma, phi),

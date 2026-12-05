@@ -48,16 +48,31 @@ theorem levelForm_outer {e : Bool} {rep : Name → Name} {outer outer' : List La
   rw [levelForm, levelForm, hc, hc]
   simp only [levelFacts, levelEdges, levelRep_eq h, levelTarget_eq_id h]
 
-/-- The form of a level with no equality: its unknowns, no typed fact, its
-path conditions, and the forms of its existential conditions. -/
-theorem levelForm_noEq {e : Bool} {outer : List Label} {ms : List Match} (h : equalities ms = [])
-    (hr : ∀ m ∈ ms, ∀ pc, Condition.path pc ∈ m.conditions → pc.hasRoles = true) :
+theorem equalities_nil {ms : List Match} (h : ∀ m ∈ ms, ∀ pc, Condition.path pc ∈ m.conditions → pc.hasRoles = true) :
+    equalities ms = [] := by
+  simp only [equalities, List.flatMap_eq_nil_iff, List.filterMap_eq_nil_iff]
+  intro m hm c hc
+  cases c with
+  | path pc =>
+    have := h m hm pc hc
+    simp only [PathCondition.hasRoles, Bool.not_eq_eq_eq_not, Bool.not_true, Bool.and_eq_false_iff] at this
+    simp only [ite_eq_right_iff, reduceCtorEq, imp_false, Bool.and_eq_true, not_and, Bool.not_eq_true]
+    rcases this with h' | h' <;> simp [h']
+  | existential _ _ => rfl
+
+/-- The form of a level of flat matches, which holds no equality: its
+unknowns, no typed fact, its path conditions, and the forms of its
+existential conditions. -/
+theorem levelForm_noEq {e : Bool} {outer : List Label} {ms : List Match}
+    (hf : ∀ m ∈ ms, ∀ c ∈ m.conditions, c.isFlat m.unknown.name = true) :
     (∀ l, l ∈ (levelForm e id outer ms).nodes ↔ ∃ m ∈ ms, l = m.unknown) ∧
     (levelForm e id outer ms).typed = [] ∧
     (∀ x, x ∈ (levelForm e id outer ms).edges ↔ ∃ m ∈ ms, ∃ pc, Condition.path pc ∈ m.conditions ∧
       x = (m.unknown.name, pc)) ∧
     (∀ F, F ∈ (levelForm e id outer ms).conds ↔ ∃ m ∈ ms, ∃ e' ns, Condition.existential e' ns ∈ m.conditions ∧
       F = levelForm e' id (outer ++ ms.map (·.unknown)) ns) := by
+  have hr : ∀ m ∈ ms, ∀ pc, Condition.path pc ∈ m.conditions → pc.hasRoles = true := fun m hm _ hpc => hf m hm _ hpc
+  have h := equalities_nil hr
   have hloc : ∀ m ∈ ms, isLocalIn ms m.unknown.name = true := fun m hm =>
     List.any_eq_true.2 ⟨m, hm, beq_self_eq_true _⟩
   rw [levelForm]

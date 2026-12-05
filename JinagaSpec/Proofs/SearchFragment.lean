@@ -285,13 +285,10 @@ theorem correspondsUnder_of_covers {f : Specification} {G : List Label} {Q Q' : 
     have := levelNodes_nodup (rep := id) (canonical_spec h).2.1
     rw [Specification.form, levelForm]
     exact List.Pairwise.of_map (·.name) (fun _ _ hn he => hn (congrArg (·.name) he)) this
-  have hr : ∀ (Q : List Match), (∀ q ∈ Q, FlatAt q) → ∀ m ∈ Q, ∀ pc, Condition.path pc ∈ m.conditions →
-      pc.hasRoles = true := fun Q hQ m hm pc hpc => isFlat_path (hQ m hm _ hpc)
   have hperm : (asFeed G Q).form.nodes.Perm (asFeed G Q').form.nodes := by
     refine (List.perm_ext_iff_of_nodup (hnodes Q hc0) (hnodes Q' hc')).2 fun l => ?_
     simp only [Specification.form, asFeed]
-    rw [(levelForm_noEq (equalities_nil (hr Q hcov.flat)) (hr Q hcov.flat)).1,
-      (levelForm_noEq (equalities_nil (hr Q' hcov.flat')) (hr Q' hcov.flat')).1]
+    rw [(levelForm_noEq hcov.flat).1, (levelForm_noEq hcov.flat').1]
     exact hcov.unknowns l
   have := equiv_of_cover hcov.flat hcov.flat' hcov.to hcov.back (G := (asFeed G Q).usedGiven) heq
   rw [hU] at this

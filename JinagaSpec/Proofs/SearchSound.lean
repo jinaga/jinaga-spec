@@ -59,18 +59,6 @@ theorem isFlat_existential {o : Name} {e : Bool} {ns : List Match} (h : (Conditi
     | path pc => simp only [Bool.and_eq_true, beq_iff_eq] at this; exact ⟨pc, rfl, this⟩
     | existential _ _ => simp at this
 
-theorem equalities_nil {ms : List Match} (h : ∀ m ∈ ms, ∀ pc, Condition.path pc ∈ m.conditions → pc.hasRoles = true) :
-    equalities ms = [] := by
-  simp only [equalities, List.flatMap_eq_nil_iff, List.filterMap_eq_nil_iff]
-  intro m hm c hc
-  cases c with
-  | path pc =>
-    have := h m hm pc hc
-    simp only [PathCondition.hasRoles, Bool.not_eq_eq_eq_not, Bool.not_true, Bool.and_eq_false_iff] at this
-    simp only [ite_eq_right_iff, reduceCtorEq, imp_false, Bool.and_eq_true, not_and, Bool.not_eq_true]
-    rcases this with h' | h' <;> simp [h']
-  | existential _ _ => rfl
-
 /-- The level of a negative condition of a flat match has the same form
 inside any labels. -/
 theorem levelForm_flat_outer {o : Name} {e : Bool} {ns : List Match} {outer outer' : List Label}
@@ -94,11 +82,8 @@ theorem equiv_of_cover {G : List Label} {Q Q' : List Match} {π : List (Name × 
       ∃ t, c = .existential false [t] ∧ F.conds.any (fun d => (bijections d.nodes (levelForm false id [] [t]).nodes).any
         fun lam => fresh lam π && d.equiv (lam ++ π) (levelForm false id [] [t])) = true)
     (h : F.equiv π (levelForm true id G Q) = true) : F.equiv π (levelForm true id G Q') = true := by
-  have hr : ∀ (Q : List Match), (∀ q ∈ Q, ∀ c ∈ q.conditions, c.isFlat q.unknown.name = true) →
-      ∀ m ∈ Q, ∀ pc, Condition.path pc ∈ m.conditions → pc.hasRoles = true :=
-    fun Q hQ m hm pc hpc => isFlat_path (hQ m hm _ hpc)
-  obtain ⟨hn, ht, he, hc⟩ := levelForm_noEq (e := true) (outer := G) (equalities_nil (hr Q hQ)) (hr Q hQ)
-  obtain ⟨hn', ht', he', hc'⟩ := levelForm_noEq (e := true) (outer := G) (equalities_nil (hr Q' hQ')) (hr Q' hQ')
+  obtain ⟨hn, ht, he, hc⟩ := levelForm_noEq (e := true) (outer := G) hQ
+  obtain ⟨hn', ht', he', hc'⟩ := levelForm_noEq (e := true) (outer := G) hQ'
   have hmk : ∀ ms : List Match, levelForm true id G ms = .mk true (levelForm true id G ms).nodes
       (levelForm true id G ms).typed (levelForm true id G ms).edges (levelForm true id G ms).conds := fun ms => by
     rw [levelForm]; rfl

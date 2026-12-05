@@ -1059,22 +1059,12 @@ def membershipVector (c : MembershipCase) : Json :=
     ("expectedBy", if c.graph.any (·.size > 3) then "hasHamPath" else "definition"),
     ("correspondences", Json.arr (c.expected.map pairs).toArray)]
 
-/-- The search finds the correspondences the definition does. -/
-def searchAgrees (R : Rule) (f : Specification) : Bool :=
-  R.correspondencesOf f == R.writingCorrespondences f
-
-/-- Each membership case's search agrees with what it pins
-(`MembershipCase.expected`); and so does it on each rule of the content and
-stream cases, for the feeds of their proofs and rules, but for a rule whose
-normal form the cost check refuses (`rule-normalization-too-costly`). -/
+/-- On each Hamiltonian instance too large to enumerate, the search finds a
+correspondence exactly when `Digraph.hasHamPath` (`MembershipCase.expected`):
+the reduction, which no theorem proves. That the search agrees with the
+definition elsewhere is proved (`Rule.correspondencesOf_eq`). -/
 def checkMembershipCases : IO Unit := do
-  for (name, rules, feeds) in contentCases.map (fun c => (c.name, c.rules ++ c.rewritten, c.spec.feeds)) ++
-      streamCases.map (fun c => (c.name, c.rules, [c.feed])) do
-    for R in rules do
-      for f in feeds ++ rules.flatMap (·.share.feeds) do
-        unless searchAgrees R f do
-          throw <| IO.userError s!"case {name}: the membership search differs from the definition on a feed"
-  for c in membershipCases do
+  for c in membershipCases.filter (·.graph.any (·.size > 3)) do
     unless c.rule.correspondencesOf c.feed == c.expected do
       throw <| IO.userError s!"membership case {c.name}: the search differs from the definition"
 

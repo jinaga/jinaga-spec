@@ -3982,9 +3982,10 @@ lists, standard axioms only):
 
 The completeness proof reads the canonical form's definition (`Form.equiv`,
 `bijections`, `levelForm`) in these places: `correspondences_of_correspondsUnder`,
+`isBijection_iff`, `levelTarget_eq_id`, `levelRep_eq`, `levelRep_id`,
 `levelForm_noEq`, `levelForm_outer`, `levelForm_flat_outer`, `equiv_parts`,
-`Form.equiv_of_parts`, `sameUnder_congr_right`, `equiv_of_cover`,
-`correspondsUnder_of_covers` and `FlatCovers`, and the search's own
+`Form.equiv_of_parts`, `sameUnder_congr_right`, `bijections_perm`,
+`equiv_of_cover`, `correspondsUnder_of_covers` and `FlatCovers`, and the search's own
 definitions `Specification.correspondsUnder` and `flatKeep`. S2
 (jinaga-spec#114), which decides correspondences by canonical keys, keeps
 `Form.equiv` as the definition of one form, and the proof reaches
@@ -4034,6 +4035,10 @@ The review found two rules it got wrong, now vectors:
   hold negative conditions. It is now outside the fragment;
 - `membership-suffix-connects`: the writing the search planned did not
   connect. The search now says `unknown` there, and the definition decides.
+  (Until the re-review of S4 its types let the normal form put `r1` first,
+  and the search found the feed: no vector reached the fallback. Its types
+  now put `r2` first, and the mutant "fallback dropped", which trusts only
+  `found`, is caught by it.)
 
 Restricting the search to the fragment, with the definition everywhere else,
 made completeness provable.

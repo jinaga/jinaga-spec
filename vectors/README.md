@@ -754,8 +754,14 @@ mutants`): a correspondence that need not be one to one
 (`hamiltonian-two-cycle`), one that ignores roles (`hamiltonian-converging`),
 only the writing the rule is written in (`hamiltonian-path-extra-edge`,
 `membership-arrives-other-writing`), and feeds with no restore branches
-(`restore-feed`). `ports/typescript/run-membership-vectors.ts` (`npm run
-membership`) runs them.
+(`restore-feed`). Five mutants of the fragment are each caught by one named
+here too: the search trusted on positive conditions
+(`membership-positive-one-match`), on equalities (`membership-equality`), on
+child specifications (`membership-child-specification`) and on a label
+declared twice (`membership-reused-label`), and the search's `unknown` not
+left to the definition ("fallback dropped", `membership-suffix-connects`).
+`ports/typescript/run-membership-vectors.ts` (`npm run membership`) runs them,
+the fragment mutants included.
 
 ## `fact-read/<name>.json`
 

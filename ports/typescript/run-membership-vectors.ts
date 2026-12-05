@@ -23,8 +23,8 @@ import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { usedGiven } from "./canonical.ts";
-import { correspondencesOf, declaredMatches, flatCorresponds, hasChildren, hasRoles, injections, normalFormOf } from "./membership.ts";
+import { canonical, declaredMatches, usedGiven } from "./canonical.ts";
+import { correspondencesOf, flatCorresponds, flatSearch, hasChildren, hasRoles, injections, normalFormOf } from "./membership.ts";
 import type { Condition, Specification } from "./well-formed.ts";
 import { normalize } from "./writings.ts";
 
@@ -37,7 +37,7 @@ const vectors = readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort()
     .map(file => JSON.parse(readFileSync(join(vectorsDir, file), "utf8")));
 
 /** A fragment wider than `isSearchFragment`. */
-interface FragmentMutant { positive?: boolean; equalities?: boolean; children?: boolean; repeats?: boolean }
+interface FragmentMutant { positive?: boolean; equalities?: boolean; children?: boolean; repeats?: boolean; noFallback?: boolean }
 
 /** `isSearchFragment`, with `mu`'s change. */
 const isSearchFragmentWith = (mu: FragmentMutant) => (n: Specification): boolean => {
@@ -56,13 +56,15 @@ const fragmentMutants: [string, FragmentMutant][] = [
     ["equalities in the fragment", { equalities: true }],
     ["child specifications in the fragment", { children: true }],
     ["repeated labels in the fragment", { repeats: true }],
+    ["fallback dropped", { noFallback: true }],
 ];
 
 /** `correspondencesOf`, dispatching by `mu`'s fragment. */
 const correspondencesWith = (mu: FragmentMutant, rule: any, f: Specification) => {
     const n = normalFormOf(rule);
     return isSearchFragmentWith(mu)(n)
-        ? injections(usedGiven(f), n.given.map(g => g.label)).filter(gamma => flatCorresponds(n, f, gamma))
+        ? injections(usedGiven(f), n.given.map(g => g.label)).filter(gamma => mu.noFallback
+            ? canonical(f) && flatSearch(n, f, gamma) === "found" : flatCorresponds(n, f, gamma))
         : correspondencesOf(rule, f);
 };
 

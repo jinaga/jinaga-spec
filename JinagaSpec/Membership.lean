@@ -5,7 +5,7 @@ import JinagaSpec.CanonKey
 # Is a feed one of a rule's? (jinaga-spec#116, S4)
 
 A rule's feeds are those of every connected writing of its share
-specification (`Rule.feeds`, `Rule.writingFeeds`, jinaga-spec#104). There can
+specification (`Rule.writingFeeds`, jinaga-spec#104). There can
 be exponentially many, and deciding whether a feed is one of them is NP-hard
 (`docs/findings.md`, "A rule's feeds have no polynomial characterization"). So
 for a rule in the fragment below a replicator does not list them: given the

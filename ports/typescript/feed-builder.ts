@@ -71,7 +71,7 @@ function flatten(matches: Match[]): Match[] {
 export const paths = (m: Match): Match => ({ unknown: m.unknown, conditions: m.conditions.filter(isPath) });
 
 /** A negative condition's level: its matches, positives joined, path conditions only. */
-export const level = (matches: Match[]): Match[] => flatten(matches).map(paths);
+const level = (matches: Match[]): Match[] => flatten(matches).map(paths);
 
 /** The negative conditions of a level, with its positive conditions joined. */
 export const negativesOf = (matches: Match[]): Match[][] => flatten(matches).flatMap(negatives);

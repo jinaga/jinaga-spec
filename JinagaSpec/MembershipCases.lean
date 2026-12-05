@@ -156,14 +156,16 @@ def positiveSiblings : Specification :=
   spec [("g", "G")] [unknown "m" "M" [path [role "g" "G"] "g", exists' [p1, p2]]] (fact "m")
 
 /-- `(g1: G1, g2: G2) { d: D [ d->g1: G1 = g1, !E { n: N [ n->d: D = d ] } ]
-r1: L [ r1->d: D = d, r1->g2: G2 = g2 ] r2: R [ r2->g2: G2 = g2, !E { x: X [ x->r2: R = r2 ] } ] } => d`:
+r1: Link [ r1->d: D = d, r1->g2: G2 = g2 ] r2: Anchor [ r2->g2: G2 = g2, !E { x: X [ x->r2: Anchor = r2 ] } ] } => d`:
 only `r1` joins `g2`'s matches to `d`, so a writing connects every feed only
-if it writes `r1` before `r2`, whatever it writes before the cut at `n`. -/
+if it writes `r1` before `r2`, whatever it writes before the cut at `n`. The
+types are chosen so that the normal form puts `r2` (`Anchor`) before `r1`
+(`Link`). -/
 def suffixConnects : Specification :=
   spec [("g1", "G1"), ("g2", "G2")] [
     unknown "d" "D" [path [role "g1" "G1"] "g1", notExists [unknown "n" "N" [path [role "d" "D"] "d"]]],
-    unknown "r1" "L" [path [role "d" "D"] "d", path [role "g2" "G2"] "g2"],
-    unknown "r2" "R" [path [role "g2" "G2"] "g2", notExists [unknown "x" "X" [path [role "r2" "R"] "r2"]]]] (fact "d")
+    unknown "r1" "Link" [path [role "d" "D"] "d", path [role "g2" "G2"] "g2"],
+    unknown "r2" "Anchor" [path [role "g2" "G2"] "g2", notExists [unknown "x" "X" [path [role "r2" "Anchor"] "r2"]]]] (fact "d")
 
 /-- `(g: G) { d: D [ d->g: G = g, E { q: P [ q->d: D = d ] }, !E { x: X [
 x->d: D = d ] } ] } => d`: a positive condition on one match beside a
@@ -266,7 +268,8 @@ def membershipCases : List MembershipCase := [
     rule := { share := positiveSiblings, user := none }
     feed := feedNamed positiveSiblings ["m", "p1", "p2", "a1"] },
   { name := "membership-suffix-connects"
-    description := "The rule `suffixConnects`. The requested feed stops at the negative condition on `d`: `d`, then `n`. A writing that puts `r2` before `r1` has it too, but its feed that stops at `x` is a product of `d` and `r2`; the writing as written, `r1` before `r2`, connects every feed. The rule is in the search's fragment, but the writing the search plans is not one its check covers (`flatCheck`): the search says `unknown`, and the definition decides."
+    description := "The rule `suffixConnects`. The requested feed stops at the negative condition on `d`: `d`, then `n`. The rule is in the search's fragment. The search cuts at `n`, writes `d` first, and the other matches in the normal form's order, which puts `r2` (`Anchor`) before `r1` (`Link`). That writing has the feed, but its feed that stops at `x` is a product of `d` and `r2`, so it does not connect every feed and is not one the search's check covers (`flatCheck`): the search says `unknown`, and the definition decides. It finds the writing as written, `r1` before `r2`, which connects every feed and has the feed."
+    catches := ["fallback dropped"]
     rule := { share := suffixConnects, user := none }
     feed := feedNamed suffixConnects ["d", "n"] },
   { name := "membership-positive-one-match"
