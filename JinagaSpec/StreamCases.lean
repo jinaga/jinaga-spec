@@ -31,7 +31,7 @@ open Build
 
 inductive StreamStep where
   | save (B : List Fact)
-  | subscribe (user : User) (givens : List FactId)
+  | subscribe (user : Option User) (givens : List FactId)
 
 structure StreamCase where
   name : String
@@ -130,7 +130,13 @@ def streamCases : List StreamCase := [
     ["stream_current: wake on the user queries of a rule's feeds in the order it is written"]
     (feed := hiddenComments)
     with rules := [{ share := commentsAndTags true, user := some groupMembers }]
-         source := "jinaga-spec#102, jinaga-spec#104" }
+         source := "jinaga-spec#102, jinaga-spec#104" },
+  { make "anonymous-subscriber"
+    "An anonymous reader (no user, jinaga-spec#118) subscribes to group A's documents, which the rules share only with its members: refused with 403, and the stream stays open. Eve's membership of group A is a candidate of the rules' user query, but no user query names an anonymous reader, so it wakes nothing. A document saved in group A wakes the stream through the feed's own inverse, and it is refused again. A stream that lets a user query name an anonymous reader serves it the plan; one that wakes on a user query's candidates for any reader wakes it on the membership."
+    [.subscribe none [1], save eveInA, save notes]
+    ["stream_served: a rule with a user query names an anonymous reader",
+     "precision: wake on a user query's candidates for any reader"]
+    with source := "jinaga-spec#118" }
 ]
 
 end JinagaSpec

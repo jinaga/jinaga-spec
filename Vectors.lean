@@ -760,7 +760,6 @@ def normalFormVector (c : NormalFormCase) : Json :=
 def readResponseToJson : ReadResponse → Json
   | .results rs => Json.mkObj [("status", Json.num 200), ("code", "ok"), ("results", resultsToJson rs)]
   | .badRequest => Json.mkObj [("status", Json.num 400), ("code", "bad_request")]
-  | .unauthenticated => Json.mkObj [("status", Json.num 401), ("code", "unauthenticated")]
   | .forbidden => Json.mkObj [("status", Json.num 403), ("code", "forbidden")]
 
 /-- A content case's fact reads, on the store `r` its steps end with, and
@@ -886,7 +885,6 @@ def feedResponseToJson : FeedResponse → Json
   | .page ts => Json.mkObj [("status", Json.num 200), ("code", "ok"),
       ("tuples", Json.arr (ts.map fun t => Json.arr (t.map fun (x : Nat) => Json.num x).toArray).toArray)]
   | .badRequest => Json.mkObj [("status", Json.num 400), ("code", "bad_request")]
-  | .unauthenticated => Json.mkObj [("status", Json.num 401), ("code", "unauthenticated")]
   | .forbidden => Json.mkObj [("status", Json.num 403), ("code", "forbidden")]
 
 /-- Each feed of the read `p`, as the feed endpoint answers `u` (`Replicator.feed`). -/
@@ -896,32 +894,49 @@ def feedAnswers (P : Policy) (r : Replicator) (u : Option User) (p : Proof) : Li
 /-- `feedAnswers`, with the checks `m` makes. -/
 def feedAnswersWith (m : FactMutant) (k : Prepared) (r : Replicator) (user : Option User) (p : Proof) :
     List FeedResponse :=
-  match user with
-  | none => p.feeds.map fun _ => .unauthenticated
-  | some u => (p.feeds.zip (m.distribution.serves k r.store u p)).map fun (f, served) =>
-    if !f.bound then .badRequest else if served then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens)) else .forbidden
+  (p.feeds.zip (m.distribution.serves k r.store user p)).map fun (f, served) =>
+    if k.refuses user then .forbidden
+    else if !f.bound then .badRequest else if served then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens)) else .forbidden
 
-/-- Each read's answer, and each of its feeds' (`feedAnswers`), by the fact read `m` makes. -/
+/-- Serve each feed of the read `p` to `u` (`Session.serve`), recording its
+page for `/load`. -/
+def serveFeeds (P : Policy) (s : Session) (u : Option User) (p : Proof) : Session :=
+  p.feeds.foldl (fun s f => (s.serve P u f).1) s
+
+/-- The answer to each read and `/load` of the case: a read's, with each of
+its feeds' (`feedAnswers`), and the ids `/load` returns; by the
+specification, or by the fact read `m` makes. -/
 def JinagaSpec.FactReadCase.runWith (c : FactReadCase) (m : Option FactMutant) :
-    List ((Nat × List String) × List FeedResponse) :=
-  (c.steps.foldl (fun (out, r) step => match step with
-    | .save B => (out, r.step c.policy (.save B))
+    List (Sum ((Nat × List String) × List FeedResponse) (List FactId)) :=
+  (c.steps.foldl (fun (out, s) step => match step with
+    | .save B => (out, { s with replicator := s.replicator.step c.policy (.save B) })
     | .read u gs =>
       let p : Proof := { spec := c.spec, givens := gs }
-      (out ++ [match m with
-        | some m => let k := m.prepare (.of c.policy)
-          ((readFactsWith m k r u p).key, (feedAnswersWith m k r u p).map (·.key))
-        | none => ((r.readFacts c.policy u p).key, (feedAnswers c.policy r u p).map (·.key))], r))
-    (([] : List ((Nat × List String) × List FeedResponse)), Replicator.empty)).1
+      let r := s.replicator
+      match m with
+      | some m =>
+        let k := m.prepare (.of c.policy)
+        let pages := feedAnswersWith m k r u p
+        (out ++ [.inl ((readFactsWith m k r u p).key, pages.map (·.key))],
+          { s with served := (pages.flatMap fun | .page ts => ts.flatten.map (u, ·) | _ => []) ++ s.served })
+      | none => (out ++ [.inl ((r.readFacts c.policy u p).key, (feedAnswers c.policy r u p).map (·.key))],
+          serveFeeds c.policy s u p)
+    | .load u ids =>
+      let loaded := match m with
+        | some m => loadWith m s.replicator s.served u ids
+        | none => s.replicator.load s.served u ids
+      (out ++ [.inr ((loaded.map (·.id)).mergeSort (· ≤ ·))], s))
+    (([] : List (Sum ((Nat × List String) × List FeedResponse) (List FactId))), ({ replicator := .empty } : Session))).1
 
 def factReadVector (c : FactReadCase) : Json := Id.run do
-  let mut r : Replicator := .empty
+  let mut s : Session := { replicator := .empty }
   let mut steps : Array Json := #[]
   for step in c.steps do
+    let r := s.replicator
     match step with
     | .save B =>
       steps := steps.push (Json.mkObj [("save", Json.arr (B.map factToJson).toArray)])
-      r := r.step c.policy (.save B)
+      s := { s with replicator := r.step c.policy (.save B) }
     | .read u gs =>
       let p : Proof := { spec := c.spec, givens := gs }
       steps := steps.push (Json.mkObj [
@@ -931,6 +946,11 @@ def factReadVector (c : FactReadCase) : Json := Id.run do
           ("text", describeSpecification f.spec),
           ("givens", Json.arr (f.givens.map fun (g : Nat) => Json.num g).toArray),
           ("expected", feedResponseToJson resp)]).toArray)])
+      s := serveFeeds c.policy s u p
+    | .load u ids =>
+      steps := steps.push (Json.mkObj [
+        ("load", Json.mkObj [("user", userToJson u), ("ids", Json.arr (ids.map fun (x : Nat) => Json.num x).toArray)]),
+        ("expected", Json.arr (((r.load s.served u ids).map (·.id)).mergeSort (· ≤ ·) |>.map fun (x : Nat) => Json.num x).toArray)])
   return Json.mkObj [
     ("name", c.name),
     ("description", c.description),
@@ -979,7 +999,7 @@ def streamVector (c : StreamCase) : Json := Id.run do
       Json.mkObj [("stream", Json.num i), ("answer", feedResponseToJson r)]).toArray)
     match step with
     | .save B => Json.mkObj [("save", Json.arr (B.map factToJson).toArray), expected]
-    | .subscribe u gs => Json.mkObj [("subscribe", Json.mkObj [("user", Json.num u),
+    | .subscribe u gs => Json.mkObj [("subscribe", Json.mkObj [("user", userToJson u),
         ("givens", Json.arr (gs.map fun (g : Nat) => Json.num g).toArray)]), expected]
   return Json.mkObj [
     ("name", c.name),

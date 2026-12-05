@@ -127,11 +127,11 @@ descendants from that assignment binds an unknown to `key`. The assignments
 tried give each given one of `facts`, the proof's givens: every assignment a
 decision built from the proof can make, so a mutant is not caught for an
 assignment it could not have made. -/
-def returned (P : Policy) (g : Graph) (u : User) (key : FactId) (facts : List FactId) : Bool :=
+def returned (P : Policy) (g : Graph) (u : Option User) (key : FactId) (facts : List FactId) : Bool :=
   P.rules.any fun R =>
     let envs : List Env := R.share.given.foldr (fun l envs => envs.flatMap fun e =>
       facts.map fun f => e.bind l.name f) [fun _ => none]
-    envs.any fun a => (returnsWith R g a).contains key && (R.user.isNone || (R.userProof a).any fun q => q.yields g u)
+    envs.any fun a => (returnsWith R g a).contains key && (R.user.isNone || (R.userProof a).any fun q => u.any (q.yields g))
 
 /-- `k` with only its `i`th rule. -/
 def Prepared.only (k : Prepared) (i : Nat) : Prepared :=
@@ -170,7 +170,7 @@ partial def matchTypes (ms : List Match) : List Name :=
 
 /-- The facts tupled for `u` on `g` (`Policy.Tupled`), with the feeds of
 `k`'s connected writings (`Rule.writingFeeds`). -/
-def tupledFor (k : Prepared) (g : Graph) (u : User) : List FactId :=
+def tupledFor (k : Prepared) (g : Graph) (u : Option User) : List FactId :=
   tupledBy ((k.policy.rules.zip k.writings).map fun (R, ws) => (R, ws.flatMap (·.feeds))) g u
 
 /-- The stores `admits_local` compares for `u`, each as `(H ++ B, H ++ B')`.
@@ -180,7 +180,7 @@ types the user queries name that have `u` as an ancestor, with their
 ancestors; or all of `B` of those types, with their ancestors. A pair is
 kept if `B'` is less than `B` and both are hidden from `u` (`Policy.Hidden`:
 both are fresh to `H`, which holds every predecessor of its facts). -/
-def secondStores (k : Prepared) (g : Graph) (u : User) (givens : List FactId) : List (Graph × Graph) :=
+def secondStores (k : Prepared) (g : Graph) (u : Option User) (givens : List FactId) : List (Graph × Graph) :=
   let held := closure g (tupledFor k g u ++ givens)
   let H := g.filter (held.contains ·.id)
   let rest (N : Graph) : Graph :=
@@ -191,7 +191,7 @@ def secondStores (k : Prepared) (g : Graph) (u : User) (givens : List FactId) : 
   let named := g.filter (userTypes.contains ·.type)
   let B := rest g
   if (tupledFor k (H ++ B) u).all held.contains then
-    ([[], named.filter fun x => (closure g [x.id]).contains u, named].map rest).filterMap fun B' =>
+    ([[], named.filter fun x => u.any (closure g [x.id]).contains, named].map rest).filterMap fun B' =>
       if B'.length < B.length && (tupledFor k (H ++ B') u).all held.contains then some (H ++ B, H ++ B') else none
   else []
 
@@ -202,10 +202,9 @@ a correspondence of the proof fixes. The reader's `H` holds the givens of all
 of the reader's reads. -/
 def localStores (k : Prepared) (g : Graph) (reads : List (Option User × FactId × Proof)) (bound : Proof → Bool) :
     List (Option (Graph × Graph)) :=
-  let readers := (reads.filterMap (·.1)).eraseDups.map fun u =>
-    (u, secondStores k g u (reads.flatMap fun (v, _, p) => if v == some u then p.givens else []).eraseDups)
-  reads.map fun (user, _, p) => do
-    let u ← user
+  let readers := (reads.map (·.1)).eraseDups.map fun u =>
+    (u, secondStores k g u (reads.flatMap fun (v, _, p) => if v == u then p.givens else []).eraseDups)
+  reads.map fun (u, _, p) => do
     if !bound p then none
     (← readers.lookup u).find? fun (G, G') => (k.contentMatches p).all fun (R, ms) =>
       ms.all fun (_, _, a) => k.names R G u a == k.names R G' u a
@@ -257,13 +256,11 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
   for ((user, key, p), pair) in reads.zip stores do
     -- The decision reads only the store, which the SEC-4 and SEC-5 variants
     -- below share, so it is computed once.
-    let decided := match user with
-      | some u => if bound p then some (m.admits k r.store u key p) else none
-      | none => none
+    let decided := if bound p then some (m.admits k r.store user key p) else none
     let resp := readWith m P r user key p decided k
     if let .ok o := resp then
       -- read_returned (T4): some rule's own specification returns the key to the reader.
-      unless user.any (returned P r.store · key p.givens.eraseDups) do out := "read_returned" :: out
+      unless returned P r.store user key p.givens.eraseDups do out := "read_returned" :: out
       -- SEC-2
       unless (match r.store.factOf key with | some f => P.contentHash f == some (P.hash o) | none => false) do
         out := "SEC-2" :: out
@@ -271,21 +268,20 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
     unless resp == readWith m P { r with objects := r.objects.filter (·.1 == key) } user key p decided k do
       out := "SEC-4" :: out
     -- SEC-5: to a user the rules do not admit, the same answer with no objects.
-    let admitted := match user with | some u => k0.admits r.store u key p | none => false
+    let admitted := k0.admits r.store user key p
     unless admitted || resp == readWith m P { r with objects := [] } user key p decided k do
       out := "SEC-5" :: out
-    -- RR-1: an authenticated read is refused with 400 exactly when the proof is not bound.
-    if user.isSome && (resp == .badRequest) != !bound p then
+    -- RR-1: a read is refused with 400 exactly when the proof is not bound.
+    if (resp == .badRequest) != !bound p then
       out := "RR-1" :: out
     -- admits_erase (T5): the decision does not read the projection.
-    if let some u := user then
-      if bound p && m.admits k r.store u key { p with spec := p.spec.erase } != m.admits k r.store u key p then
-        out := "admits_erase" :: out
+    if bound p && m.admits k r.store user key { p with spec := p.spec.erase } != m.admits k r.store user key p then
+      out := "admits_erase" :: out
     -- admits_local (T6): two stores that share the facts tupled for the
     -- reader and the givens, with their ancestors, and on which the rules
     -- name the reader alike, decide alike (`localStores`).
-    if let (some u, some (G, G')) := (user, pair) then
-      if m.admits k G u key p != m.admits k G' u key p then out := "admits_local" :: out
+    if let some (G, G') := pair then
+      if m.admits k G user key p != m.admits k G' user key p then out := "admits_local" :: out
     -- admits_iff, the only-if half: a read is admitted only if some rule
     -- names the reader and binds the key under an assignment a
     -- correspondence of the proof fixes. `k0.admits` is that right side
@@ -294,12 +290,11 @@ def violations (m : Mutant) (k : Prepared) (evs : List Event) (reads : List (Opt
     if decided == some true && !admitted then out := "admits_iff" :: out
     -- returns_indistinguishable: two writings of one rule return the key alike,
     -- where the rules' own correspondences cannot tell them apart.
-    if let some u := user then
-      if bound p then
-        for (i, j) in pairs do
-          if indistinguishableAt k0 p i j &&
-              m.admits (k.only i) r.store u key p != m.admits (k.only j) r.store u key p then
-            out := "returns_indistinguishable" :: out
+    if bound p then
+      for (i, j) in pairs do
+        if indistinguishableAt k0 p i j &&
+            m.admits (k.only i) r.store user key p != m.admits (k.only j) r.store user key p then
+          out := "returns_indistinguishable" :: out
     -- read_admitted: an admitted reader with a bound proof is served, or told nothing is stored.
     if admitted && bound p then
       unless resp == (match r.objects.lookup key with | none => .notUploaded | some o => .ok o) do
@@ -322,12 +317,12 @@ def includedFacts (p : Proof) (g : Graph) : List FactId :=
 every feed corresponding to a rule feed under whose assignment the rule shares
 with everyone or its user query yields the reader. The feeds are `k`'s,
 computed once (`Prepared`). -/
-def consistent (k : Prepared) (g : Graph) (u : User) (p : Proof) : Bool :=
+def consistent (k : Prepared) (g : Graph) (u : Option User) (p : Proof) : Bool :=
   !(k.feeds p).isEmpty &&
     ((k.feeds p).all fun (f, css) => (k.rules.zip css).any fun ((R, _, _), cs) => cs.any fun c =>
       c.any fun γ =>
         let a := assignment γ (f.spec.bindGivens f.givens)
-        R.user.isNone || (R.userProof a).any (·.yields g u))
+        R.user.isNone || (R.userProof a).any fun q => u.any (q.yields g))
 
 /-- Which of the fact read's statements (`Proofs/FactRead.lean`) the reads
 break on `r`, by name, with the fact read `m` makes. -/
@@ -342,20 +337,19 @@ def factViolations (m : FactMutant) (k : Prepared) (r : Replicator) (reads : Lis
     -- readFacts_authorized (`Policy.FactReadAuthorized`).
     if let .results rs := resp then
       let allowed := closure r.store (includedFacts p r.store)
-      unless user.any (consistent k0 r.store · p) && (rs.flatMap resultFacts).all allowed.contains do
+      unless consistent k0 r.store user p && (rs.flatMap resultFacts).all allowed.contains do
         out := "readFacts_authorized" :: out
-    if let some u := user then
-      if bound p then
-        -- readFacts_feedless
-        if p.feeds.isEmpty && resp.key != ReadResponse.forbidden.key then out := "readFacts_feedless" :: out
-        -- readFacts_final: refused here and on the empty store.
-        if (!k0.shares p || !p.spec.projectsOutputs) && (resp.key != ReadResponse.forbidden.key ||
-            (readFactsWith m k .empty user p bound).key != ReadResponse.forbidden.key) then
-          out := "readFacts_final" :: out
-        -- readFacts_bound
-        let expected : ReadResponse := if k0.distributes u p r.store && p.spec.projectsOutputs
-          then .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens)) else .forbidden
-        if resp.key != expected.key then out := "readFacts_bound" :: out
+    if bound p then
+      -- readFacts_feedless
+      if p.feeds.isEmpty && resp.key != ReadResponse.forbidden.key then out := "readFacts_feedless" :: out
+      -- readFacts_final: refused here and on the empty store.
+      if (!k0.shares p || !p.spec.projectsOutputs) && (resp.key != ReadResponse.forbidden.key ||
+          (readFactsWith m k .empty user p bound).key != ReadResponse.forbidden.key) then
+        out := "readFacts_final" :: out
+      -- readFacts_bound
+      let expected : ReadResponse := if k0.distributes user p r.store && p.spec.projectsOutputs
+        then .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens)) else .forbidden
+      if resp.key != expected.key then out := "readFacts_bound" :: out
   return out.eraseDups
 
 /-- T6 on the fact read, the feed endpoint and `/load` (`readFacts_local`,
@@ -372,8 +366,8 @@ def factLocalViolations (k : Prepared) (g : Graph) (reads : List (Option User ×
     Nat × List String := Id.run do
   let mut checked := 0
   let mut out := []
-  for u in (reads.filterMap (·.1)).eraseDups do
-    let mine := reads.filterMap fun (v, p) => if v == some u then some p else none
+  for u in (reads.map (·.1)).eraseDups do
+    let mine := reads.filterMap fun (v, p) => if v == u then some p else none
     let pairs := secondStores k g u (mine.flatMap (·.givens)).eraseDups
     for p in mine do
       let fs := k.feeds p
@@ -383,7 +377,7 @@ def factLocalViolations (k : Prepared) (g : Graph) (reads : List (Option User ×
         checked := checked + 1
         let r : Replicator := { store := G, objects := [] }
         let r' : Replicator := { store := G', objects := [] }
-        if (readFactsWith {} k r (some u) p bound).key != (readFactsWith {} k r' (some u) p bound).key then
+        if (readFactsWith {} k r u p bound).key != (readFactsWith {} k r' u p bound).key then
           out := "readFacts_local" :: out
         let pageKey (G : Graph) (fc : Proof × List (List Corrs)) : Option (List String) :=
           if ({} : Distribution).coversFeed k G u fc then

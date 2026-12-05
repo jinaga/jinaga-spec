@@ -28,7 +28,7 @@
   {"read": {"user": 102, "key": 10, "givens": [1]},
    "expected": {"status": 200, "code": "ok", "bytes": "plan"}},
   {"read": {"user": null, "key": 10, "givens": [1]},
-   "expected": {"status": 401, "code": "unauthenticated"}}],
+   "expected": {"status": 200, "code": "ok", "bytes": "plan"}}],
  "specification":
  {"projection": {"type": "fact", "label": "d"},
   "matches":
@@ -39,7 +39,7 @@
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
- "source": "RR-2, RR-3",
+ "source": "RR-3, jinaga-spec#118",
  "policy":
  {"writers":
   [{"user": 100, "fact": 10},
@@ -89,4 +89,4 @@
  "name": "shared-with-everyone",
  "expected": {"objects": [{"key": 10, "bytes": "plan"}]},
  "description":
- "A rule with no user query shares a group's documents with everyone: Eve, a member of no group, gets the plan. A reader still needs a valid token."}
+ "A rule with no user query shares a group's documents with everyone: Eve, a member of no group, gets the plan, and so does an anonymous reader, with no token (jinaga-spec#118). Production publishes public data this way."}

@@ -30,6 +30,12 @@ The mutants labelled `admits_local:` let a refusal depend on a fact outside
 Relevant(u, G), which T6 rules out (jinaga-spec#92): a fact of a type no rule
 reads, and a `Removal`, a type the user queries read, of another user's
 membership.
+
+The mutants of the anonymous reader (jinaga-spec#118, `Anonymous`) read a
+read with no user otherwise than `Rule.names`: a rule with a user query names
+it, it is read as a fixed user, it is refused, or it is held while a rule
+with a user query matches. The fact read's mutants also share the `/load`
+record across readers, as jinaga-server's `DistributedFactCache` does.
 -/
 open JinagaSpec
 
@@ -40,6 +46,22 @@ deriving instance BEq for Specification
 
 /-- The correspondences of one specification to another. -/
 abbrev Corrs := List (List (Name × Name))
+
+/-- How a mutant reads an anonymous reader (jinaga-spec#118). `named` is
+`Rule.names`: only a rule with no user query names it. -/
+inductive Anonymous where
+  | named
+  /-- A rule with a user query names it too, as if it named everyone. -/
+  | everyRule
+  /-- It is read as the user `u`. -/
+  | asUser (u : User)
+  /-- Every read endpoint refuses it: 401 for content, as before
+  jinaga-spec#118, and 403 where no 401 is left to give. -/
+  | refused
+  /-- It is Reactive, as a user is: held while a rule matches that does not
+  name it. -/
+  | held
+deriving BEq
 
 /-- A specification, as a comparison reads it: transformed (`Corr.pre`), its
 canonical form, and whether it is in canonical form. Computed once per
@@ -155,6 +177,8 @@ structure Prepared where
   specification (the second for a user query, and for the mutant that asks
   it of a key specification). -/
   bounds : List (Specification × Bool × Bool) := []
+  /-- How an anonymous reader is read: `named`, or a mutant's. -/
+  anonymous : Anonymous := .named
 
 /-- `corr` of the feed `f` to each rule's feeds, rule by rule. -/
 def Prepared.corrsOf (k : Prepared) (f : Specification) : List (List Corrs) :=
@@ -216,9 +240,17 @@ def Prepared.contentMatches (k : Prepared) (p : Proof) : List (Rule × List (Spe
   (k.rules.zip cs).map fun ((R, _, _), ts) =>
     (R, ts.flatMap fun (d, d', γs) => γs.map fun γ => (d, d', assignment γ (d.bindGivens p.givens)))
 
-/-- `Rule.names`; a mutant runs a user query that is not `bound`. -/
-def Prepared.names (k : Prepared) (R : Rule) (g : Graph) (u : User) (a : Env) (bound : Bool := true) : Bool :=
-  R.user.isNone || (R.userProof a).any fun q => (!bound || k.bound q) && q.confirms g u
+/-- An anonymous reader is refused at once by `k`'s mutant. -/
+def Prepared.refuses (k : Prepared) (u : Option User) : Bool := u.isNone && k.anonymous == .refused
+
+/-- `Rule.names`; a mutant runs a user query that is not `bound`, or reads
+an anonymous reader otherwise (`Anonymous`). -/
+def Prepared.names (k : Prepared) (R : Rule) (g : Graph) (u : Option User) (a : Env) (bound : Bool := true) : Bool :=
+  let u := match k.anonymous, u with
+    | .asUser v, none => some v
+    | _, u => u
+  R.user.isNone || (u.isNone && k.anonymous == .everyRule) ||
+    (R.userProof a).any fun q => (!bound || k.bound q) && u.any (q.confirms g)
 
 /-- jinaga.js's alias (jinaga/jinaga.js#478): a path condition with no roles
 that is not its match's first adds no fact, so it is dropped. -/
@@ -279,15 +311,15 @@ def writtenOrFirst (R : Rule) (ws : List Specification) : List Specification :=
 feeds: those of every tuple of a feed of a rule, run with givens under which
 the rule names `u`. The assignments tried give each given a fact of `g` of
 its type. -/
-def tupledBy (rules : List (Rule × List Specification)) (g : Graph) (u : User) : List FactId :=
+def tupledBy (rules : List (Rule × List Specification)) (g : Graph) (u : Option User) : List FactId :=
   (rules.flatMap fun (R, feeds) =>
     let envs : List Env := R.share.given.foldr (fun l envs => envs.flatMap fun e =>
       (g.filter (·.type == l.type)).map fun f => e.bind l.name f.id) [fun _ => none]
-    (envs.filter fun a => R.user.isNone || (R.userProof a).any (·.yields g u)).flatMap fun a =>
+    (envs.filter fun a => R.user.isNone || (R.userProof a).any fun q => u.any (q.yields g)).flatMap fun a =>
       feeds.flatMap fun f => (f.tuples g a).flatten).eraseDups
 
 /-- Relevant(u, g) (`Policy.Relevant`): the facts tupled for `u`, and their ancestors. -/
-def relevantTo (P : Policy) (g : Graph) (u : User) : List FactId :=
+def relevantTo (P : Policy) (g : Graph) (u : Option User) : List FactId :=
   closure g (tupledBy (P.rules.map fun R => (R, R.writingFeeds)) g u)
 
 /-! ## Mutants of the distribution rules' check on feeds
@@ -313,16 +345,16 @@ def assignmentsOf (cs : List Corrs) (f : Proof) : List Env :=
   cs.flatMap fun c => c.map fun γ => assignment γ (f.spec.bindGivens f.givens)
 
 /-- `Rule.covers`, with the user query `m` makes. -/
-def Distribution.covers (m : Distribution) (k : Prepared) (R : Rule) (cs : List Corrs) (u : User)
+def Distribution.covers (m : Distribution) (k : Prepared) (R : Rule) (cs : List Corrs) (u : Option User)
     (f : Proof) (g : Graph) : Bool :=
   (assignmentsOf cs f).any fun a => !m.users || k.names R g u a
 
 /-- Some rule covers the feed `f` of a proof, with its correspondences to each rule's feeds. -/
-def Distribution.coversFeed (m : Distribution) (k : Prepared) (g : Graph) (u : User) :
+def Distribution.coversFeed (m : Distribution) (k : Prepared) (g : Graph) (u : Option User) :
     Proof × List (List Corrs) → Bool
   | (f, css) => (k.rules.zip css).any fun ((R, _, _), cs) => m.covers k R cs u f g
 
-def Distribution.distributes (m : Distribution) (k : Prepared) (g : Graph) (u : User) (p : Proof) : Bool :=
+def Distribution.distributes (m : Distribution) (k : Prepared) (g : Graph) (u : Option User) (p : Proof) : Bool :=
   match k.feeds p with
   | [] => m.vacuous
   | fs =>
@@ -331,12 +363,12 @@ def Distribution.distributes (m : Distribution) (k : Prepared) (g : Graph) (u : 
 
 /-- Whether each feed of `p` is served to `u`: some rule covers it, as
 `Replicator.feed` asks; with `someFeed`, some rule covers some feed of `p`. -/
-def Distribution.serves (m : Distribution) (k : Prepared) (g : Graph) (u : User) (p : Proof) : List Bool :=
+def Distribution.serves (m : Distribution) (k : Prepared) (g : Graph) (u : Option User) (p : Proof) : List Bool :=
   let own := (k.feeds p).map (m.coversFeed k g u)
   if m.someFeed then own.map fun _ => own.any id else own
 
 /-- `Policy.distributes`. -/
-def Prepared.distributes (k : Prepared) (u : User) (p : Proof) (g : Graph) : Bool :=
+def Prepared.distributes (k : Prepared) (u : Option User) (p : Proof) (g : Graph) : Bool :=
   ({} : Distribution).distributes k g u p
 
 /-- `Policy.shares`. -/
@@ -392,7 +424,7 @@ structure Admission where
   yields the key (jinaga-spec#82). -/
   byFeeds : Bool := false
 
-def Admission.admits (m : Admission) (k : Prepared) (g : Graph) (u : User) (key : FactId) (p : Proof) : Bool :=
+def Admission.admits (m : Admission) (k : Prepared) (g : Graph) (u : Option User) (key : FactId) (p : Proof) : Bool :=
   if m.byFeeds then k.distributes u p g && p.confirms g key else
   let ms := (k.contentMatches p).flatMap fun (R, ts) =>
     (ts.filter fun (d, _, _) => m.children || d.matchList.length == p.spec.matchList.length).map fun (_, d', a) =>
@@ -414,13 +446,13 @@ def Admission.admits (m : Admission) (k : Prepared) (g : Graph) (u : User) (key 
   else ms.any fun (R, d, a) => names R a && binds d a
 
 /-- `Policy.admits`. -/
-def Prepared.admits (k : Prepared) (g : Graph) (u : User) (key : FactId) (p : Proof) : Bool :=
+def Prepared.admits (k : Prepared) (g : Graph) (u : Option User) (key : FactId) (p : Proof) : Bool :=
   ({} : Admission).admits k g u key p
 
-/-- `Policy.reactive`. -/
-def Prepared.reactive (k : Prepared) (u : User) (p : Proof) (g : Graph) : Bool :=
+/-- `Policy.reactive`; the mutant `held` lets an anonymous reader be Reactive. -/
+def Prepared.reactive (k : Prepared) (u : Option User) (p : Proof) (g : Graph) : Bool :=
   let ms := k.contentMatches p
-  ms.any (!·.2.isEmpty) && !ms.any fun (R, ts) => ts.any fun (_, _, a) => k.names R g u a
+  (u.isSome || k.anonymous == .held) && ms.any (!·.2.isEmpty) && !ms.any fun (R, ts) => ts.any fun (_, _, a) => k.names R g u a
 
 /-- `Policy.userProofs`. -/
 def Prepared.userProofs (k : Prepared) (p : Proof) : List Proof :=
@@ -432,7 +464,7 @@ def Prepared.keyProofs (k : Prepared) (p : Proof) : List Proof :=
 
 /-- `Policy.wakes`. -/
 def Prepared.wakes (k : Prepared) (g : Graph) (B : List Fact) (h : Held) : Bool :=
-  h.user.any fun u => (k.keyProofs h.proof).any (·.mayChange g B h.key) || (k.userProofs h.proof).any (·.mayChange g B u)
+  (k.keyProofs h.proof).any (·.mayChange g B h.key) || (k.userProofs h.proof).any fun q => h.user.any (q.mayChange g B)
 
 /-- What a mutant changes. With no field changed, `readWith`, `writeWith` and
 `stepWith` are `Replicator.read`, `Replicator.write` and `Replicator.step`, which `check-content` confirms on
@@ -443,9 +475,11 @@ structure Mutant where
   /-- How a read finds the object for a key. -/
   lookup : Policy → Replicator → FactId → Option Bytes := fun _ r k => r.objects.lookup k
   /-- Whether the rules let a reader have the key's content (RR-3, RR-4). -/
-  admits : Prepared → Graph → User → FactId → Proof → Bool := fun k g u key p => k.admits g u key p
+  admits : Prepared → Graph → Option User → FactId → Proof → Bool := fun k g u key p => k.admits g u key p
   /-- The correspondences the decision compares with, once per history (`Prepared.withCorr`). -/
   corr : Option Corr := none
+  /-- How an anonymous reader is read. -/
+  anonymous : Anonymous := .named
   /-- Answer 404 before checking the proof. -/
   existenceFirst : Bool := false
   /-- Whether the writer may create the fact. -/
@@ -468,6 +502,7 @@ structure Mutant where
 
 /-- `k` with `m`'s correspondences. -/
 def Mutant.prepare (m : Mutant) (k : Prepared) : Prepared :=
+  let k := { k with anonymous := m.anonymous }
   match m.corr with
   | some c => k.withCorr c (feeds := false) (contents := true)
   | none => k
@@ -477,15 +512,13 @@ fact store (its fields take a `Graph`), so a caller that asks the same read
 of several states with one store may pass it as `decided`. -/
 def readWith (m : Mutant) (P : Policy) (r : Replicator) (user : Option User) (key : FactId) (p : Proof)
     (decided : Option Bool := none) (k : Prepared := .of P) : Response :=
-  match user with
-  | none => .unauthenticated
-  | some u =>
-    if !(m.bound.getD Proof.bound) p then .badRequest
-    else if m.existenceFirst && (m.lookup P r key).isNone then .notUploaded
-    else if !(decided.getD (m.admits k r.store u key p)) then .forbidden
-    else match m.lookup P r key with
-      | none => .notUploaded
-      | some o => .ok o
+  if k.refuses user then .unauthenticated
+  else if !(m.bound.getD Proof.bound) p then .badRequest
+  else if m.existenceFirst && (m.lookup P r key).isNone then .notUploaded
+  else if !(decided.getD (m.admits k r.store user key p)) then .forbidden
+  else match m.lookup P r key with
+    | none => .notUploaded
+    | some o => .ok o
 
 def writeWith (m : Mutant) (P : Policy) (r : Replicator) (user : Option User) (key : FactId) (o : Bytes) :
     Replicator × Response :=
@@ -588,7 +621,7 @@ def mutants : List (String × Mutant) :=
   ("admits_local: refuse every reader while another user's membership is removed",
     { admits := fun k g u key p => k.admits g u key p &&
         !g.any fun x => x.type == "Removal" && x.predecessors.any fun (_, m) =>
-          (g.factOf m).any fun f => f.predecessors.lookup "user" != some u }),
+          (g.factOf m).any fun f => f.predecessors.lookup "user" != u }),
   ("RR-1: check only the top-level specification",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormed p.spec }),
   ("RR-1: skip the connectedness check",
@@ -604,7 +637,10 @@ def mutants : List (String × Mutant) :=
   ("write_tooLarge: check the hash before the constraints", { hashFirst := true }),
   ("save_fresh: store a batch without checking it is fresh", { checkFresh := false }),
   ("run_closed: store a batch that names a predecessor not stored", { checkClosed := false }),
-  ("run_idsUnique: store a batch that gives one id to two facts", { checkIdsUnique := false })
+  ("run_idsUnique: store a batch that gives one id to two facts", { checkIdsUnique := false }),
+  ("read_returned: a rule with a user query names an anonymous reader", { anonymous := .everyRule }),
+  ("read_returned: read an anonymous reader as Alice", { anonymous := .asUser 100 }),
+  ("jinaga-spec#118: answer an anonymous read 401", { anonymous := .refused })
 ]
 
 
@@ -646,8 +682,14 @@ structure FactMutant where
   corr : Option Corr := none
   /-- The structural check on the projected labels. -/
   outputs : Outputs := {}
+  /-- How an anonymous reader is read. -/
+  anonymous : Anonymous := .named
+  /-- Whether a reader may load what a page served to the recorded reader
+  named: the same reader (`Replicator.load`), or a mutant's. -/
+  loads : Option User → Option User → Bool := (· == ·)
 
 def FactMutant.prepare (m : FactMutant) (k : Prepared) : Prepared :=
+  let k := { k with anonymous := m.anonymous }
   match m.corr with
   | some c => k.withCorr c (feeds := true) (contents := false)
   | none => k
@@ -655,19 +697,21 @@ def FactMutant.prepare (m : FactMutant) (k : Prepared) : Prepared :=
 /-- `Replicator.readFacts`, with the checks `m` makes. -/
 def readFactsWith (m : FactMutant) (k : Prepared) (r : Replicator) (user : Option User) (p : Proof)
     (bound : Proof → Bool := Proof.bound) : ReadResponse :=
-  match user with
-  | none => .unauthenticated
-  | some u =>
-    if !bound p then .badRequest
-    else if !(m.distribution.distributes k r.store u p && m.outputs.check p.spec) then .forbidden
-    else .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens))
+  if k.refuses user then .forbidden
+  else if !bound p then .badRequest
+  else if !(m.distribution.distributes k r.store user p && m.outputs.check p.spec) then .forbidden
+  else .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens))
+
+/-- `Replicator.load`, with the records `m` lets a reader load. -/
+def loadWith (m : FactMutant) (r : Replicator) (served : Served) (u : Option User) (ids : List FactId) : List Fact :=
+  let reach := r.store.ancestorsOf ((served.filter (m.loads ·.1 u)).map (·.2))
+  r.store.filter fun x => ids.contains x.id && reach.contains x.id
 
 /-- A fact read's answer, comparable: the status, and the results as sets at
 every depth (`Result.key`). -/
 def JinagaSpec.ReadResponse.key : ReadResponse → Nat × List String
   | .results rs => (200, ((rs.map Result.key).eraseDups.mergeSort (· ≤ ·)))
   | .badRequest => (400, [])
-  | .unauthenticated => (401, [])
   | .forbidden => (403, [])
 
 def factMutants : List (String × FactMutant) := [
@@ -697,7 +741,13 @@ def factMutants : List (String × FactMutant) := [
   ("readFacts_bound: build a rule's feeds in the order it is written if that connects them, else in the first connected order",
     { corr := some (ruleFeedsOf writtenOrFirst) }),
   ("readFacts_bound: build a rule's feeds in one connected order, the first of its normal form",
-    { corr := some (ruleFeedsOf fun _ ws => ws.take 1) })
+    { corr := some (ruleFeedsOf fun _ ws => ws.take 1) }),
+  ("readFacts_authorized: a rule with a user query names an anonymous reader", { anonymous := .everyRule }),
+  ("readFacts_authorized: read an anonymous reader as Alice", { anonymous := .asUser 100 }),
+  ("jinaga-spec#118: refuse an anonymous reader", { anonymous := .refused }),
+  ("load_served: let every user load a page served to an anonymous reader",
+    { loads := fun recorded u => recorded == u || recorded.isNone }),
+  ("load_served: let an anonymous reader load every page", { loads := fun recorded u => recorded == u || u.isNone })
 ]
 
 
@@ -748,10 +798,10 @@ def CacheMutant.invalidates (m : CacheMutant) (k : Prepared) (g : Graph) (B : Li
   (m.refused || e.admitted) &&
     (m.anyType || B.any fun f => ((g ++ B).factOf e.key).any (·.type == f.type)) &&
     (m.ownProof && m.mayChange e.proof g B e.key || m.keys && (k.keyProofs e.proof).any (m.mayChange · g B e.key) ||
-      m.rules && (k.userProofs e.proof).any (m.mayChange · g B e.user))
+      m.rules && (k.userProofs e.proof).any fun q => e.user.any (m.mayChange q g B))
 
 /-- `Cached.admits`, with `k` for `P`. -/
-def cachedAdmits (k : Prepared) (c : Cached) (u : User) (key : FactId) (p : Proof) : Cached × Bool :=
+def cachedAdmits (k : Prepared) (c : Cached) (u : Option User) (key : FactId) (p : Proof) : Cached × Bool :=
   match c.cache.find? fun e => e.user == u && e.key == key && e.proof.beq p with
   | some e => (c, e.admitted)
   | none =>
@@ -761,16 +811,13 @@ def cachedAdmits (k : Prepared) (c : Cached) (u : User) (key : FactId) (p : Proo
 /-- `Cached.read`, with `m.bound` for `Proof.bound`. -/
 def cachedReadWith (m : CacheMutant) (k : Prepared) (c : Cached) (user : Option User) (key : FactId) (p : Proof) :
     Cached × Response :=
-  match user with
-  | none => (c, .unauthenticated)
-  | some u =>
-    if !(m.bound.getD Proof.bound) p then (c, .badRequest)
-    else
-      let (c, a) := cachedAdmits k c u key p
-      (c, if !a then .forbidden
-        else match c.replicator.objects.lookup key with
-          | none => .notUploaded
-          | some o => .ok o)
+  if !(m.bound.getD Proof.bound) p then (c, .badRequest)
+  else
+    let (c, a) := cachedAdmits k c user key p
+    (c, if !a then .forbidden
+      else match c.replicator.objects.lookup key with
+        | none => .notUploaded
+        | some o => .ok o)
 
 def cachedStepWith (m : CacheMutant) (k : Prepared) (c : Cached) : Request → Cached
   | .event (.save B) =>
@@ -801,9 +848,8 @@ With no field changed, `holdStepWith` is `Holding.step`, which
 `Proof.bound`. -/
 
 /-- `Policy.holds`, with `bound` for `Proof.bound`. -/
-def holdsWith (bound : Proof → Bool) (k : Prepared) (g : Graph) : Option User → Proof → Bool
-  | some u, p => bound p && k.reactive u p g
-  | none, _ => false
+def holdsWith (bound : Proof → Bool) (k : Prepared) (g : Graph) (u : Option User) (p : Proof) : Bool :=
+  bound p && k.reactive u p g
 
 structure HoldMutant where
   /-- Which proofs a read accepts (RR-1); `none` is `Proof.bound`. -/
@@ -817,6 +863,8 @@ structure HoldMutant where
   atStart : Bool := false
   /-- The deadline's tick answers 409, and a hold for no ticks at once. -/
   expires : Bool := true
+  /-- How an anonymous reader is read. -/
+  anonymous : Anonymous := .named
 
 structure MHolding where
   replicator : Replicator
@@ -839,6 +887,7 @@ def HoldMutant.answer (m : HoldMutant) (k : Prepared) (r : Replicator) (x : Held
   | resp, _, _ => resp
 
 def holdStepWith (m : HoldMutant) (k : Prepared) (h : MHolding) (q : Request) : MHolding × List (Held × Response) :=
+  let k := { k with anonymous := m.anonymous }
   let h' := { h with count := h.count + 1 }
   let holds := m.holds (m.bound.getD Proof.bound) k
   match q with
@@ -867,7 +916,8 @@ def holdMutants : List (String × HoldMutant) := [
   ("held_live: wake only on saves of the content fact's type",
     { wakes := fun _ g B x => B.any fun f => ((g ++ B).factOf x.key).any (·.type == f.type) }),
   ("held_live: look up the object when the hold starts", { atStart := true }),
-  ("held_expires: never time out", { expires := false })
+  ("held_expires: never time out", { expires := false }),
+  ("denied_final: hold an anonymous read that only a rule with a user query matches", { anonymous := .held })
 ]
 
 
@@ -896,9 +946,10 @@ def Prepared.feedCorrs (k : Prepared) (f : Specification) : List (List Corrs) :=
 /-- `Replicator.feed`, from the feed's correspondences to each rule's feeds;
 without `check`, the tuples whoever asks; without `badRequest`, a feed that
 is not bound answered as one that is. -/
-def Prepared.feed (k : Prepared) (r : Replicator) (u : User) (f : Proof) (css : List (List Corrs))
+def Prepared.feed (k : Prepared) (r : Replicator) (u : Option User) (f : Proof) (css : List (List Corrs))
     (check badRequest : Bool := true) : FeedResponse :=
-  if badRequest && !k.bound f then .badRequest
+  if k.refuses u then .forbidden
+  else if badRequest && !k.bound f then .badRequest
   else if !check || ({} : Distribution).coversFeed k r.store u (f, css) then
     .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
   else .forbidden
@@ -925,9 +976,11 @@ structure StreamMutant where
   /-- The comparison the wake-up's user queries are found with, if not the
   decision's (`Policy.feedUserProofs` iterates `Rule.covers`' assignments). -/
   wakeCorr : Option Corr := none
+  /-- How an anonymous reader is read. -/
+  anonymous : Anonymous := .named
 
 /-- `Policy.wakesFeed`, with the wake-ups `m` makes. -/
-def StreamMutant.wakes (m : StreamMutant) (k : Prepared) (g : Graph) (B : List Fact) (u : User) (f : Proof)
+def StreamMutant.wakes (m : StreamMutant) (k : Prepared) (g : Graph) (B : List Fact) (u : Option User) (f : Proof)
     (css : List (List Corrs)) : Bool :=
   let s := f.spec.tupleSpec
   let env := f.spec.bindGivens f.givens
@@ -938,7 +991,7 @@ def StreamMutant.wakes (m : StreamMutant) (k : Prepared) (g : Graph) (B : List F
     (m.own && !(candidates s env g B).isEmpty) ||
     (m.users && (k.feedUserProofs f css).any fun q => q.spec.descendants.any fun d =>
       (candidatesWith m.userInverses true (fun g B _ => g ++ B) d (d.bindGivens q.givens) g B).any fun row =>
-        !m.reader || row.contains (some u)))
+        !m.reader || u.any (row.contains ∘ some)))
 
 /-- `Streams`, each open stream with its feed's correspondences to each rule's feeds. -/
 structure MStreams where
@@ -948,7 +1001,9 @@ structure MStreams where
 
 /-- `Streams.step`, with the wake-ups and the check `m` makes. -/
 def streamStepWith (m : StreamMutant) (k : Prepared) (s : MStreams) :
-    StreamRequest → MStreams × List (Nat × FeedResponse)
+    StreamRequest → MStreams × List (Nat × FeedResponse) :=
+  let k := { k with anonymous := m.anonymous }
+  fun
   | .event (.save B) =>
     let r := s.replicator.step k.policy (.save B)
     if s.replicator.store.accepts B then
@@ -973,5 +1028,6 @@ def streamMutants : List (String × StreamMutant) := [
   ("RR-1: answer a feed that is not bound as one that is", { badRequest := false }),
   ("precision: wake a stream of a feed that is not bound", { gate := false }),
   ("stream_current: wake on the user queries of a rule's feeds in the order it is written",
-    { wakeCorr := some (ruleFeedsOf fun R _ => [R.share]) })
+    { wakeCorr := some (ruleFeedsOf fun R _ => [R.share]) }),
+  ("stream_served: a rule with a user query names an anonymous reader", { anonymous := .everyRule })
 ]
