@@ -24,8 +24,9 @@ a correspondence `γ` of `f`'s givens to `n`'s:
    taken in an order that keeps each next to one already mapped
    (`embedOrder`), so that a path condition narrows the next one's candidates.
 4. *Map each filter* of the feed (a negative condition it carries) to a
-   negative condition of the rule of the same types, one to one
-   (`assignFilters`).
+   negative condition of the rule of the same types (`assignFilters`). Not
+   one to one: a feed's filters are compared as a set (`Form.equiv`), so
+   two alike filters are one (`eight-negatives-filter-twice`).
 5. *Plan a writing* (`stopPlans`): the matches and conditions the embedding
    touched are those written before the cut at which the feed stops, if it
    stops; the plan cuts there, at every level the feed walked to reach it
@@ -37,8 +38,10 @@ a correspondence `γ` of `f`'s givens to `n`'s:
 
 A specification the search does not cover (`Specification.isSearchable`: an
 equality between labels, a path condition with no roles, which the canonical
-form merges) is decided by the definition itself, over every writing
-(`writingFeedsOf`).
+form merges; or a label declared twice, by sibling conditions or child
+specifications, which the plan could not tell apart and a writing's feeds
+rename, `rule-reuses-a-label`) is decided by the definition itself, over
+every writing (`writingFeedsOf`).
 
 **What is proved** (`Proofs/Membership.lean`): every plan writes one of
 `Specification.writings` (`writeSpec_mem`), so the search is *sound*: a feed
@@ -307,13 +310,13 @@ def sameTypes (xs ys : List Match) : Bool :=
   xs.length == ys.length && xs.all fun x =>
     (xs.filter (·.unknown.type == x.unknown.type)).length == (ys.filter (·.unknown.type == x.unknown.type)).length
 
-/-- Each one-to-one map of the feed's filters to the rule's negative
-conditions of the same types, handed to `k` with their keys. -/
+/-- Each map of the feed's filters to the rule's negative conditions of the
+same types, handed to `k` with their keys. -/
 def assignFilters {α : Type} (negs : List (Name × Name × List Match)) (k : List Name → Option α) :
     List (List Match) → List Name → Option α
   | [], used => k used
   | flt :: rest, used =>
-    (negs.filter fun (key, _, ms) => !used.contains key && sameTypes (level ms) flt).findSome? fun (key, _, _) =>
+    (negs.filter fun (_, _, ms) => sameTypes (level ms) flt).findSome? fun (key, _, _) =>
       assignFilters negs k rest (key :: used)
 
 /-- The matches of the level `k` that the match `c` needs, at any remove. -/
@@ -378,11 +381,20 @@ mutual
     | .existential _ ms :: cs => hasEqualityMatches ms || hasEqualityConditions cs
 end
 
+/-- No two matches at any depth, of any level or child specification,
+declare one label, and none declares a given's: each match and each level
+has its own name, and the feeds of a writing keep them (`withDistinctLabels`
+renames nothing). -/
+def Specification.namesApart (s : Specification) : Bool :=
+  let names := s.layout.sites.map (·.1.unknown.name)
+  names.eraseDups.length == names.length && !names.any (s.given.map (·.name)).contains
+
 /-- The search covers the rule's normal form `n` and the feed `f`: neither has
-an equality at any depth. -/
+an equality at any depth, and each declares each label once
+(`Specification.namesApart`). -/
 def Specification.isSearchable (n f : Specification) : Bool :=
   !hasEqualityMatches n.matchList && !(n.descendants.any (hasEqualityMatches ·.matchList)) &&
-    !hasEqualityMatches f.matchList
+    !hasEqualityMatches f.matchList && n.namesApart && f.namesApart
 
 /-- **Some feed of a connected writing of the normal form `n` corresponds to
 `f` under `γ`**, decided by the search, which lists no writing, when it covers

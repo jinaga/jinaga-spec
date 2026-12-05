@@ -130,7 +130,7 @@ export function bijections(xs: Label[], ys: Label[]): Pairs[] {
 }
 
 /** `lam` pairs labels new to `pi`, each once on each side (`fresh`). */
-const fresh = (lam: Pairs, pi: Pairs) => nodup(lam.map(p => p[0])) && nodup(lam.map(p => p[1])) &&
+export const fresh = (lam: Pairs, pi: Pairs) => nodup(lam.map(p => p[0])) && nodup(lam.map(p => p[1])) &&
     lam.every(([a, b]) => pi.every(([c, d]) => a !== c && b !== d));
 
 const related = (pi: Pairs, a: string, b: string) => pi.some(([c, d]) => c === a && d === b);

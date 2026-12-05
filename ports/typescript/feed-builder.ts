@@ -53,7 +53,7 @@ type Specification = { given: Given[]; matches: Match[]; projection: Projection 
 type Continuation = (feed: Match[]) => Match[][];
 
 const isPath = (c: Condition): c is PathCondition => c.type === "path";
-const negatives = (m: Match): Match[][] =>
+export const negatives = (m: Match): Match[][] =>
     m.conditions.flatMap(c => c.type === "existential" && !c.exists ? [c.matches] : []);
 
 /**
@@ -71,7 +71,7 @@ function flatten(matches: Match[]): Match[] {
 export const paths = (m: Match): Match => ({ unknown: m.unknown, conditions: m.conditions.filter(isPath) });
 
 /** A negative condition's level: its matches, positives joined, path conditions only. */
-const level = (matches: Match[]): Match[] => flatten(matches).map(paths);
+export const level = (matches: Match[]): Match[] => flatten(matches).map(paths);
 
 /** The negative conditions of a level, with its positive conditions joined. */
 export const negativesOf = (matches: Match[]): Match[][] => flatten(matches).flatMap(negatives);

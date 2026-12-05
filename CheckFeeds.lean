@@ -421,6 +421,77 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"buildFeeds differs from the mutant family on {c.name}"
   reportMutants "feed" <| mutants.map fun (label, mu) => (label, (cases.filter (caseCatches mu)).map (·.name))
 
+/-! ## Membership mutants (jinaga-spec#116)
+
+The plausible wrong ways to decide whether a feed is one of a rule's
+(`Rule.searchShares`), each a change to the definition it is checked against
+(`writingFeedsOf`, `Specification.correspondences`): a correspondence that
+need not be one to one; one that ignores roles; only the writing the rule is
+written in; and feeds built with no restore branches. Each must be caught by
+a named membership vector (`membershipCases`), on which the family with
+nothing changed agrees with the search. -/
+
+/-- Which part of membership a mutant changes. -/
+structure MembershipMutant where
+  /-- The correspondence of the top-level facts is one to one. -/
+  injective : Bool := true
+  /-- Path conditions are compared with their roles. -/
+  roles : Bool := true
+  /-- Every connected writing counts, not only the one the rule is written in. -/
+  allOrders : Bool := true
+  /-- Feeds restore through a canceller's level. -/
+  restores : Bool := true
+
+mutual
+  partial def eraseRolesMatch : Match → Match
+    | .mk u cs => .mk u (cs.map eraseRolesCondition)
+
+  partial def eraseRolesCondition : Condition → Condition
+    | .path pc => .path { pc with rolesLeft := pc.rolesLeft.map ({ · with name := "" }),
+                                  rolesRight := pc.rolesRight.map ({ · with name := "" }) }
+    | .existential b ms => .existential b (ms.map eraseRolesMatch)
+end
+
+/-- Every map of `xs` into `ys` that keeps types, one to one or not. -/
+def typedMaps (xs ys : List Label) : List (List (Name × Name)) :=
+  xs.foldr (fun x acc => (ys.filter (·.type == x.type)).flatMap fun y => acc.map ((x.name, y.name) :: ·)) [[]]
+
+/-- `s` and `t` are one form under some map of their top-level facts, not
+necessarily one to one. -/
+def correspondsLoosely (s t : Specification) : Bool :=
+  s.canonical && t.canonical && (bijections s.usedGiven t.usedGiven).any fun γ =>
+    (typedMaps s.form.nodes t.form.nodes).any fun lam =>
+      lam.all (fun (a, b) => γ.all fun (c, d) => a != c && b != d) && s.form.equiv (lam ++ γ) t.form
+
+/-- Whether `R` shares `f`, by the definition with `mu`'s change. -/
+def sharesWith (mu : MembershipMutant) (R : Rule) (f : Specification) : Bool :=
+  let erase (s : Specification) := if mu.roles then s else { s with matchList := s.matchList.map eraseRolesMatch }
+  let ws := if mu.allOrders then (writingsOf (erase R.share).normalize).filter Specification.isFeedable
+    else [erase R.share]
+  let feeds := ws.flatMap fun W => if mu.restores then W.feeds else buildFeedsWith { restores := false } W
+  feeds.any fun f' => if mu.injective then !((erase f).correspondences f').isEmpty else correspondsLoosely (erase f) f'
+
+def membershipMutants : List (String × MembershipMutant) := [
+  ("not one to one", { injective := false }),
+  ("roles ignored", { roles := false }),
+  ("written order only", { allOrders := false }),
+  ("restore branches dropped", { restores := false })]
+
+/-- The membership cases small enough to enumerate every writing of. -/
+def enumerableMembershipCases : List MembershipCase :=
+  membershipCases.filter fun c => c.graph.all (·.size ≤ 3)
+
+/-- `lake exe check-feeds mutants`, for membership: on each enumerable case
+the search agrees with the definition, and each mutant is caught by a case
+that names it. -/
+def membershipMutantsOnCases : IO UInt32 := do
+  for c in enumerableMembershipCases do
+    unless sharesWith {} c.rule c.feed == c.rule.searchShares c.feed do
+      throw <| IO.userError s!"membership case {c.name}: the search differs from the definition"
+  reportMutants "membership" <| membershipMutants.map fun (label, mu) =>
+    (label, (enumerableMembershipCases.filter fun c =>
+      c.catches.contains label && sharesWith mu c.rule c.feed != c.rule.searchShares c.feed).map (·.name))
+
 /-- What a connectivity check gets wrong on `s`: it accepts a feed that is a
 product, one its path conditions do not join (`pathsJoin`); it accepts a feed
 `isConnected` refuses; it accepts a specification `isConnected` refuses; or it
@@ -515,13 +586,54 @@ def everyWriting (s : Specification) : List Specification :=
   ((everyLevel n.matchList).flatMap fun ms => (everyProjection n.projection).map fun p =>
     { n with matchList := ms, projection := p }).filter isWellFormedDeep
 
+/-- Milliseconds to compute `x`, and `x`. -/
+def timed {α : Type} (x : Unit → α) : IO (Nat × α) := do
+  let t0 ← IO.monoMsNow
+  let a ← IO.lazyPure x
+  return ((← IO.monoMsNow) - t0, a)
+
+/-- `lake exe check-feeds membership-timing`: the membership search on the
+eight-negative fixture and on Hamiltonian instances of 6 to 12 vertices, with
+and without a Hamiltonian path; the rule's normal form, which a loader
+computes once (`Rule.normalizesWithin`), apart from the search a request
+runs. The search here runs on the normal form if the cost check admits it,
+and on the share specification itself either way; with `search-only`, only
+on the share specification. With `dump DIR`, it writes each instance to `DIR`
+for the port (`npx tsx run-membership-vectors.ts DIR`). -/
+def membershipTiming (normalize : Bool) (dump : Option System.FilePath) : IO UInt32 := do
+  let mut wrong := 0
+  let fixtures := (membershipCases.filter (·.name.startsWith "eight")).map fun c =>
+    (c.name, c.rule, c.feed, c.rule.searchShares c.feed)
+  let graphs := [6, 8, 10, 12].flatMap fun n =>
+    [(s!"hamiltonian-{n}-planted", randomDigraph n n 7 true), (s!"hamiltonian-{n}-none", nonHamiltonian n (2 * n) 7),
+     (s!"hamiltonian-{n}-bipartite", lopsidedBipartite n)]
+  for (name, R, f, expected) in fixtures ++ graphs.map fun (name, G) => (name, hamRule G, pathFeed G.size, G.hasHamPath) do
+    let (tn, normal) ← timed fun _ => if normalize then R.share.normalizeWithin normalizeFuel else none
+    let normalized := match normal with
+      | some (n, _) => s!"normal form {tn} ms"
+      | none => if normalize then s!"refused by the cost check after {tn} ms" else "not normalized"
+    let (ts, onShare) ← timed fun _ => (injections f.usedGiven R.share.given).any (R.share.correspondsSomewhere f)
+    let onNormal ← match normal with
+      | some (n, _) => do
+        let (t, b) ← timed fun _ => (injections f.usedGiven n.given).any (n.correspondsSomewhere f)
+        pure s!", on the normal form {b} in {t} ms"
+      | none => pure ""
+    if onShare != expected then wrong := wrong + 1
+    if let some dir := dump then
+      IO.FS.createDirAll dir
+      IO.FS.writeFile (dir / s!"{name}.json") <| (Lean.Json.mkObj [("name", name), ("share", specificationToJson R.share),
+        ("feed", specificationToJson f), ("expected", Lean.Json.bool expected)]).pretty ++ "\n"
+    IO.println s!"{name}: {R.share.matchList.length} matches, {normalized}; search on the share specification {onShare} in {ts} ms{onNormal}; expected {expected}"
+  return if wrong == 0 then 0 else 1
+
 def main (args : List String) : IO UInt32 := do
+  if args.head? == some "membership-timing" then return ← membershipTiming (!args.contains "search-only") (((args.dropWhile (· != "dump")).drop 1).head?.map System.FilePath.mk)
   if args.head? == some "mutants" then
     for (name, a, b) in writtenTwice do
       unless a.normalize.beq b.normalize do throw <| IO.userError s!"{name} has two normal forms"
     let normal ← reportMutants "normal form" <| normalFormMutants.map fun (label, mu) =>
       (label, (writtenTwice.filter fun (_, a, b) => !(mu a).beq (mu b)).map (·.1))
-    return max normal (← mutantsOnCases)
+    return max normal (max (← mutantsOnCases) (← membershipMutantsOnCases))
   -- `claims`: only the rule feeds, which hold claims no theorem proves.
   let claims := args.head? == some "claims"
   let args := if claims then args.drop 1 else args
@@ -543,6 +655,9 @@ def main (args : List String) : IO UInt32 := do
   let mut oneOrderLoses := 0
   let mut boundTight := 0
   let mut boundOver := 0
+  let mut searched := 0
+  let mut searchShared := 0
+  let mut previous : List Specification := []
   let mut everyCount := 0
   let mut prunedCount := 0
   let mut normalCaught : List Nat := normalFormMutants.map fun _ => 0
@@ -667,6 +782,18 @@ def main (args : List String) : IO UInt32 := do
       unless (firstOfNormalForms [] (firstOfSorted [] (every.flatMap (·.feeds)))).all fun f => fs.any f.equivalent do
         t := { t with shape := t.shape + 1 }
         if t.first.isNone then t := { t with first := some s!"a writing in another order has a feed no rule feed is one with\n{describeSpecification original}" }
+      -- The membership search (jinaga-spec#116) finds the correspondences
+      -- the definition does, on the rule's feeds, those of the rule written
+      -- again, and those of the specification before.
+      let wfs := ws.flatMap (·.feeds)
+      for f in fs ++ s'.feeds ++ previous do
+        searched := searched + 1
+        let reference := (injections f.usedGiven n.given).filter fun γ => wfs.any fun f' => (f.correspondences f').contains γ
+        if !reference.isEmpty then searchShared := searchShared + 1
+        unless R.correspondencesOf f == reference do
+          t := { t with shape := t.shape + 1 }
+          if t.first.isNone then t := { t with first := some s!"the membership search finds {(R.correspondencesOf f).length} correspondences, the definition {reference.length}\n{describeSpecification original}\nfeed:\n{describeSpecification f}" }
+      previous := original.feeds
       for f in fs do
         unless isJoined f && feedShape f.matchList do
           t := { t with shape := t.shape + 1 }
@@ -698,6 +825,7 @@ def main (args : List String) : IO UInt32 := do
     if (mu (tiedUnknowns false)).beq (mu (tiedUnknowns true)) then n else n + 1
   if claims then
     IO.println s!"rule feeds: {written} specifications as rules, {prunedCount} connected writings of {everyCount} in every order, {ruleFeedCount} rule feeds; {t.shape} with a feed lost or misshapen, {t.page} pages wrong"
+    IO.println s!"membership search: {searched} requested feeds, {searchShared} of them shared"
     IO.println s!"writing bound: exceeded on {boundOver} of {written} specifications as rules, reached on {boundTight}"
     if let some r := t.first then IO.println s!"\nFIRST FAILURE\n{r}"
     return if t.first.isNone && boundOver == 0 && written > 0 then 0 else 1

@@ -1008,6 +1008,47 @@ def checkStreamCases : IO Unit := do
     unless streamCases.any (·.catches.contains label) do
       throw <| IO.userError s!"no stream vector catches the mutant \"{label}\""
 
+/-- A membership vector (jinaga-spec#116): a rule, a requested feed, the
+rule's normal form, and the correspondences of the feed's givens to it under
+which some feed of a connected writing is one with the feed
+(`Rule.correspondencesOf`). -/
+def membershipVector (c : MembershipCase) : Json :=
+  let pairs (γ : List (Name × Name)) : Json := Json.arr (γ.map fun (a, b) => Json.arr #[Json.str a, Json.str b]).toArray
+  Json.mkObj [("name", c.name), ("description", c.description),
+    ("share", specificationToJson c.rule.share), ("shareText", describeSpecification c.rule.share),
+    ("normalForm", specificationToJson c.rule.share.normalize),
+    ("feed", specificationToJson c.feed), ("feedText", describeSpecification c.feed),
+    ("correspondences", Json.arr ((c.rule.correspondencesOf c.feed).map pairs).toArray)]
+
+/-- The search finds the correspondences the definition does. -/
+def searchAgrees (R : Rule) (f : Specification) : Bool :=
+  let n := R.share.normalize
+  R.correspondencesOf f == (injections f.usedGiven n.given).filter fun γ =>
+    (writingFeedsOf n).any fun f' => (f.correspondences f').contains γ
+
+/-- Each membership case's search agrees with the definition: every writing
+where they can be enumerated, and otherwise `Digraph.hasHamPath`; and so does
+it on each rule of the content and stream cases, for the feeds of their
+proofs and rules, but for a rule whose normal form the cost check refuses
+(`rule-normalization-too-costly`). -/
+def checkMembershipCases : IO Unit := do
+  for (name, rules, feeds) in contentCases.map (fun c => (c.name, c.rules ++ c.rewritten, c.spec.feeds)) ++
+      streamCases.map (fun c => (c.name, c.rules, [c.feed])) do
+    for R in rules.filter (·.share.normalizeWithin normalizeFuel |>.isSome) do
+      for f in feeds ++ rules.flatMap (·.share.feeds) do
+        unless searchAgrees R f do
+          throw <| IO.userError s!"case {name}: the membership search differs from the definition on a feed"
+  for c in membershipCases do
+    let found := c.rule.correspondencesOf c.feed
+    match c.graph with
+    | some G =>
+      if found.isEmpty == G.hasHamPath then
+        throw <| IO.userError s!"membership case {c.name}: the search differs from hasHamPath"
+    | none => pure ()
+    if c.graph.all (·.size ≤ 3) then
+      unless searchAgrees c.rule c.feed do
+        throw <| IO.userError s!"membership case {c.name}: the search differs from the definition"
+
 def main (args : List String) : IO Unit := do
   let root : System.FilePath := args.headD "vectors"
   let splitDir := root / "split"
@@ -1039,6 +1080,11 @@ def main (args : List String) : IO Unit := do
   checkFactReadCases
   for c in factReadCases do
     IO.FS.writeFile (factReadDir / s!"{c.name}.json") ((factReadVector c).pretty ++ "\n")
+  let membershipDir := root / "membership"
+  IO.FS.createDirAll membershipDir
+  checkMembershipCases
+  for c in membershipCases do
+    IO.FS.writeFile (membershipDir / s!"{c.name}.json") ((membershipVector c).pretty ++ "\n")
   let streamDir := root / "feed-stream"
   IO.FS.createDirAll streamDir
   checkStreamCases
@@ -1104,4 +1150,4 @@ def main (args : List String) : IO Unit := do
   for c in JinagaSpec.Cascade.cases do
     CascadeVectors.check c
     IO.FS.writeFile (cascadeDir / s!"{c.name}.json") ((CascadeVectors.vector c).pretty ++ "\n")
-  IO.println s!"wrote {cases.length} split vectors to {splitDir}, {wellFormedCases.length} well-formedness vectors to {wfDir}, {inverseAll.length} inverse vectors to {inverseDir}, {feedAll.length} feed vectors to {feedsDir}, {distinctLabelsCases.length} renaming vectors to {distinctDir}, {contentCases.length} content vectors to {contentDir}, {factReadCases.length} fact read vectors to {factReadDir}, and {streamCases.length} stream vectors to {streamDir}"
+  IO.println s!"wrote {cases.length} split vectors to {splitDir}, {wellFormedCases.length} well-formedness vectors to {wfDir}, {inverseAll.length} inverse vectors to {inverseDir}, {feedAll.length} feed vectors to {feedsDir}, {distinctLabelsCases.length} renaming vectors to {distinctDir}, {contentCases.length} content vectors to {contentDir}, {factReadCases.length} fact read vectors to {factReadDir}, {streamCases.length} stream vectors to {streamDir}, and {membershipCases.length} membership vectors to {membershipDir}"

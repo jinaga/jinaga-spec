@@ -81,14 +81,14 @@ const freeLabels = (c: Condition): string[] =>
     c.type === "path" ? [c.labelRight] : freeIn(c.matches.map(m => m.unknown.name), c.matches);
 
 /** The match names the other's unknown, so it is written after it (`Match.needs`). */
-const needs = (m: Match, m2: Match): boolean =>
+export const needs = (m: Match, m2: Match): boolean =>
     m.conditions.some(c => freeLabels(c).includes(m2.unknown.name));
 
 /** The match has a negative condition, at any depth of positive condition: the level's feeds are cut at it (`Match.cuts`). */
-const cuts = (m: Match): boolean => negativesOf([m]).length > 0;
+export const cuts = (m: Match): boolean => negativesOf([m]).length > 0;
 
 /** A positive existential condition with no negative condition at any depth (`Condition.isPlain`). */
-const isPlainCondition = (c: Condition): boolean =>
+export const isPlainCondition = (c: Condition): boolean =>
     c.type === "existential" && c.exists && negativesOf(c.matches).length === 0;
 
 /* ---------------- Projections ---------------- */
