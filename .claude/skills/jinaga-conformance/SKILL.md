@@ -38,7 +38,15 @@ npx tsx $P canonical ../../vectors/fact-read        # jinaga.js skeleton equalit
 SHOW=1 npx tsx $P canonical ../../vectors/content   # ...and print each pair
 npx tsx $P read ../../vectors/fact-read             # POST /read as jinaga-server#321 answers it
 npx tsx $P intersect ../../vectors/fact-read        # refused reads whose intersected feeds serve facts (jinaga-spec#93)
+npx tsx $P feedhash ../../vectors/feed-identity     # jinaga.js computeFeedHash per pair, against `same` (jinaga-spec#115)
 ```
+
+The `feedhash` check runs jinaga.js's `computeFeedHash`
+(`src/specification/feed-cache.ts`) on each feed identity vector's feed and
+start, prints the hashes, and reports each pair whose hashes are equal where
+the spec gives two identities, or differ where it gives one. It also checks
+each vector's identity against jinaga.js's primitives,
+`urlSafe(computeStringHash(serialization))`, and reports any that differ.
 
 The `read` check replays a fact read vector's saves into a jinaga.js
 `MemoryStore`, decides each read with `DistributionEngine.canDistributeToAll`

@@ -9,10 +9,9 @@ forms inside their givens in given orders. `Specification.correspondences`
 compares only keys; these statements say what that comparison decides,
 independently of it. jinaga-spec#114 (S2) proves both halves
 (`canonKey_sound`, `canonKey_complete`, `Proofs/Correspond.lean`), and so the
-iff (`canonKey_iff`). The feed identity (`FeedIdentity.lean`,
-`Feed.key_eq_iff`) assumes the second, as a named hypothesis, not an axiom;
-`canonKey_complete` discharges it. Here, in a file that imports only
-`Canonical.lean`, so S2 can import it.
+iff (`canonKey_iff`), on which the feed identity (`FeedIdentity.lean`,
+`Feed.key_eq_iff`) rests. Here, in a file that imports only `Canonical.lean`,
+so `Canonical.lean`'s consumers can import it.
 
 * `Form.equiv`: two forms are one form under a correspondence `π` of
   the labels around them when `π` relates their nodes, typed facts and edges
@@ -26,7 +25,7 @@ iff (`canonKey_iff`). The feed identity (`FeedIdentity.lean`,
 * `CanonKeySound`: one key, then equivalent under the pairing of the givens.
 * `CanonKeyComplete`: equivalent under the pairing of the givens, then one
   key. That a renaming or a reordering of a feed keeps its identity rests on
-  this half alone.
+  this half (`Feed.keyIn_transport`).
 
 Both are stated for two canonical specifications and orders `o`, `o'` of their
 used givens, of the same types place by place, the forms inside the givens in

@@ -113,3 +113,7 @@ import JinagaSpec.Proofs.SearchComplete
 import JinagaSpec.Proofs.PolicyCheck
 import JinagaSpec.Proofs.StoreOrder
 import JinagaSpec.NormalFormCases
+import JinagaSpec.FeedIdentity
+import JinagaSpec.Proofs.FeedIdentity
+import JinagaSpec.FeedIdentityCases
+import JinagaSpec.Sha512

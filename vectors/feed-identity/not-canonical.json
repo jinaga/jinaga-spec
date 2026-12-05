@@ -1,0 +1,24 @@
+{"start": {"g": {"type": "Group", "hash": "hashOfGroupA"}},
+ "serialization": null,
+ "name": "not-canonical",
+ "identity": null,
+ "feedText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+ "feed":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "description":
+ "A feed that declares `d` twice: it cannot be put in canonical form (`Specification.canonical`), so it has no identity (`Feed.of`)."}
