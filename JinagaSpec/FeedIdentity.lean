@@ -59,7 +59,8 @@ the givens (with their start facts), the matches of every level and the
 conditions of every match in any order (`Feed.Rewrites`). So a renamed or
 reordered feed has the feed's identity (`Feed.key_rewrites`), and feeds of
 different normal forms, or of one normal form with other start facts, have
-different identities. The text determines the key (`Feed.text_inj`). The hash
+different identities. The text determines the key (`keyText_inj`), so `Feed.text_eq_iff` is
+`Feed.key_eq_iff` for the bytes that are hashed. The hash
 is taken to be collision resistant; that is not stated.
 
 Written in the same portable subset as `Split.lean`.
@@ -143,9 +144,11 @@ def leastKey : List (List Nat) → List Nat
 /-- **The key of a feed**: the least over the orderings of its givens by type. -/
 def Feed.key (f : Feed) : List Nat := leastKey (f.candidates.map f.keyIn)
 
-/-- **The text the identity hashes**: the key as a JSON array of decimal
-numbers, with no spaces. -/
-def Feed.text (f : Feed) : String := "[" ++ ",".intercalate (f.key.map toString) ++ "]"
+/-- A key as a JSON array of decimal numbers, with no spaces: `[1,1,103]`. -/
+def keyText (k : List Nat) : String := "[" ++ ",".intercalate (k.map toString) ++ "]"
+
+/-- **The text the identity hashes**: the key, as a JSON array. -/
+def Feed.text (f : Feed) : String := keyText f.key
 
 /-! ## Writings of a feed
 
