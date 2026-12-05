@@ -666,12 +666,14 @@ def contentCases : List ContentCase := [
     "RW-1, jinaga-spec#118"
     [save plan, write none 10 "plan", .read alice 10 [1]],
   make "anonymous-not-shared"
-    "The rules share a group's documents only with its members, each through a user query. A read with no user is anonymous, and a rule with a user query never names it: refused with 403, not 401, and not held, since no save can make such a rule name it (`denied_final`). Alice, a member, still gets the plan. A replicator that reads the anonymous reader as some fixed user, Alice, or lets a user query admit it, serves the plan (jinaga-spec#118)."
+    "The rules share a group's documents only with its members, each through a user query. A read with no user is anonymous, and a rule with a user query never names it: refused with 401 and the challenge `WWW-Authenticate: Bearer`, since a token is what it lacks, and not held, since no save can make such a rule name it (`denied_final`). Alice, a member, still gets the plan; Eve, a user no rule names, is refused with 403. A replicator that reads the anonymous reader as some fixed user, Alice, or lets a user query admit it, serves the plan (jinaga-spec#118)."
     "jinaga-spec#118, RR-5, RR-6"
-    (planStored ++ [.read none 10 [1], hold none 10 [1] 1, .tick, .read alice 10 [1]])
+    (planStored ++ [.read none 10 [1], hold none 10 [1] 1, .tick, .read alice 10 [1], .read eve 10 [1]])
     ["read_returned: a rule with a user query names an anonymous reader",
      "read_returned: read an anonymous reader as Alice",
-     "denied_final: hold an anonymous read that only a rule with a user query matches"],
+     "denied_final: hold an anonymous read that only a rule with a user query matches",
+     "read_unauthenticated: refuse an anonymous read 403",
+     "read_forbidden: refuse a user 401"],
   make "writer-not-authorized"
     "Eve may not create the plan, so her upload of the right bytes is refused and nothing is stored."
     "RW-4, SEC-3"
@@ -895,7 +897,7 @@ def contentCases : List ContentCase := [
     "A rule with no user query shares a group's documents with everyone: Eve, a member of no group, gets the plan, and so does an anonymous reader, with no token (jinaga-spec#118). Production publishes public data this way."
     "RR-3, jinaga-spec#118"
     (planStored ++ [.read eve 10 [1], .read none 10 [1]])
-    ["jinaga-spec#118: answer an anonymous read 401"] documentsInGroup [{ share := documentsInGroup, user := none }],
+    ["jinaga-spec#118: refuse every anonymous read 401"] documentsInGroup [{ share := documentsInGroup, user := none }],
   make "ban-and-unban"
     "`(u: Jinaga.User) { d: Document [d->owner: Jinaga.User = u, !E { x: Ban [x->user: Jinaga.User = u, !E { r: Unban [r->ban: Ban = x] }] }] } => d`, under a rule with the same share specification shared with the user. The rule's solution applies every condition, the nested one included. Alice reads her memo; she is banned, and refused; the ban is undone, and she reads it again; a second ban is still in force, and she is refused."
     "RR-3, RR-4, T4, jinaga-spec#88"

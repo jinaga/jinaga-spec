@@ -89,7 +89,22 @@ theorem feed_relevant {P : Policy} {r : Replicator} {u : Option User} {f : Proof
     cases h
     obtain ⟨R, hR, hc⟩ := List.any_eq_true.mp hc
     exact fun t ht x hx => covers_tupled hR hc ht hx
-  · cases h
+  · cases u <;> cases h
+
+/-- **The refusals (jinaga-spec#118).** A feed request is answered 401, with
+the challenge `WWW-Authenticate: Bearer`, exactly when the reader is
+anonymous, the feed bound, and no rule covers it. -/
+theorem feed_unauthenticated {P : Policy} {r : Replicator} {u : Option User} {f : Proof} :
+    r.feed P u f = .unauthenticated ↔ u = none ∧ f.bound = true ∧ P.rules.any (·.covers u f r.store) = false := by
+  unfold Replicator.feed
+  cases u <;> cases f.bound <;> cases P.rules.any (·.covers _ f r.store) <;> simp [FeedResponse.refused]
+
+/-- A feed request is answered 403 exactly when the reader is a user, the
+feed bound, and no rule covers it. -/
+theorem feed_forbidden {P : Policy} {r : Replicator} {u : Option User} {f : Proof} :
+    r.feed P u f = .forbidden ↔ u.isSome = true ∧ f.bound = true ∧ P.rules.any (·.covers u f r.store) = false := by
+  unfold Replicator.feed
+  cases u <;> cases f.bound <;> cases P.rules.any (·.covers _ f r.store) <;> simp [FeedResponse.refused]
 
 /-- What `Graph.ancestorsOf` returns: the facts named, and their ancestors. -/
 theorem mem_ancestorsOf {ys : List FactId} {x : FactId} (h : x ∈ g.ancestorsOf ys) :

@@ -13,6 +13,13 @@
 // endpoint answers the same user (`Replicator.feed`); each must equal the
 // step's `feeds[i].expected`, the tuples compared as a set.
 //
+// A `load` step asks `load(user, ids)` (`Replicator.load`) for the facts the
+// pages served to the same reader name, or their ancestors: every feed of each
+// earlier read is served with `serve(user, feed)` (`Session.serve`). The ids
+// it returns, sorted, must equal `expected`. A `user` of `null` is an
+// anonymous reader (jinaga-spec#118), refused with 401 and
+// `wwwAuthenticate: "Bearer"` where no rule with no user query admits it.
+//
 // The reference reader also runs with each mutant below in place of its
 // structural check, or of its distribution check, and each mutant must fail
 // some vector: the vectors' `catches` in Lean (FactReadCases.lean), here.
@@ -69,6 +76,12 @@ function failures(Reader: any): string[] {
         const reader = new Reader(policyOf(v));
         v.steps.forEach((step: any, i: number) => {
             if (step.save) { reader.save(step.save); return; }
+            if (step.load) {
+                const loaded = reader.load(step.load.user, step.load.ids).map((f: any) => f.id).sort((a: number, b: number) => a - b);
+                if (!isDeepStrictEqual(loaded, step.expected))
+                    out.push(`${v.name} step ${i}: loaded ${JSON.stringify(loaded)}, expected ${JSON.stringify(step.expected)}`);
+                return;
+            }
             const proof = { specification: v.specification, givens: step.read.givens };
             const actual = canonical(reader.readFacts(step.read.user, proof));
             const expected = canonical(step.expected);
@@ -78,6 +91,8 @@ function failures(Reader: any): string[] {
             const feedsExpected = { givens: step.feeds.map((f: any) => f.givens), answers: step.feeds.map((f: any) => canonicalFeed(f.expected)) };
             if (!isDeepStrictEqual(served, feedsExpected))
                 out.push(`${v.name} step ${i}: feeds ${JSON.stringify(served)}, expected ${JSON.stringify(feedsExpected)}`);
+            // Each feed's page is served, and recorded for `/load` (`Session.serve`).
+            for (const f of feeds(proof)) reader.serve(step.read.user, f);
         });
     }
     return out;
@@ -103,7 +118,7 @@ const withOutputs = (check: (s: Specification) => boolean) =>
 /** `covers` (`Rule.covers`), with the correspondences of a feed to a rule feed, or the rule's feeds, changed. */
 const coversWith = (corr: (s: Specification, t: Specification) => Pairs[],
     feedsOfRule: (rule: Rule) => Specification[] = ruleFeeds) => class extends Reference {
-    covers(rule: Rule, user: number, feed: Proof) {
+    covers(rule: Rule, user: number | null, feed: Proof) {
         return feedsOfRule(rule).some(f => corr(feed.specification, f).some(gamma =>
             this.names(rule, user, assignment(gamma, bindGivens(feed.specification, feed.givens)))));
     }
@@ -127,9 +142,35 @@ const feedsOfWritings = (ws: (rule: Rule) => Specification[]) => coversWith(corr
     rule => ws(rule).flatMap(specificationFeeds));
 const erased = (s: Specification): Specification => ({ ...s, projection: { type: "composite", components: [] } });
 
+/** Each refusal of the fact read and the feed endpoint answered as `refuse` answers the reader. */
+const withRefusal = (refuse: (user: number | null) => any) => class extends Reference {
+    readFacts(user: number | null, proof: Proof) {
+        const answer = super.readFacts(user, proof);
+        return answer.status === 401 || answer.status === 403 ? refuse(user) : answer;
+    }
+    feed(user: number | null, feed: Proof) {
+        const answer = super.feed(user, feed);
+        return answer.status === 401 || answer.status === 403 ? refuse(user) : answer;
+    }
+};
+const unauthenticated = { status: 401, code: "unauthenticated", wwwAuthenticate: "Bearer" };
+const forbidden = { status: 403, code: "forbidden" };
+
+/** `names` (`Rule.names`), with an anonymous reader read otherwise (jinaga-spec#118). */
+const namesAnonymous = (names: (rule: Rule, named: boolean) => boolean, as: number | null = null) => class extends Reference {
+    names(rule: Rule, user: number | null, a: any) {
+        return user === null ? names(rule, super.names(rule, as, a)) : super.names(rule, user, a);
+    }
+};
+
+/** `load` (`Replicator.load`), letting a reader load what `loads` says. */
+const withLoads = (loads: (recorded: number | null, user: number | null) => boolean) => class extends Reference {
+    protected loads(recorded: number | null, user: number | null) { return loads(recorded, user); }
+};
+
 const mutants: [string, any][] = [
     ["admit a proof with no feeds", class extends Reference {
-        distributes(user: number, proof: any) { return feeds(proof).length === 0 || super.distributes(user, proof); }
+        distributes(user: number | null, proof: any) { return feeds(proof).length === 0 || super.distributes(user, proof); }
     }],
     ["admit a projected input when any projected label is not one", withOutputs(outputsWith({ reach: false }))],
     ["decide whether a label is an input by its name",
@@ -138,11 +179,11 @@ const mutants: [string, any][] = [
     ["ignore fields and hashes", withOutputs(outputsWith({ labels: factLabels }))],
     ["check the top-level specification only", withOutputs(outputsWith({ top: true }))],
     ["admit when some feed is covered", class extends Reference {
-        distributes(user: number, proof: Proof) {
+        distributes(user: number | null, proof: Proof) {
             return feeds(proof).some(f => this.policy.rules.some(r => this.covers(r, user, f)));
         }
         feeds(user: number | null, proof: Proof) {
-            return feeds(proof).map(f => user !== null && this.distributes(user, proof)
+            return feeds(proof).map(f => this.distributes(user, proof)
                 ? { status: 200 as const, code: "ok" as const, tuples: this.tuples(f) } : this.feed(user, f));
         }
     }],
@@ -154,7 +195,17 @@ const mutants: [string, any][] = [
     ["build a rule's feeds in the order it is written if that connects them, else in the first connected order",
         feedsOfWritings(rule => isFeedable(erased(rule.share)) ? [erased(rule.share)] : connectedWritings(rule).slice(0, 1))],
     ["build a rule's feeds in one connected order, the first of its normal form",
-        feedsOfWritings(rule => connectedWritings(rule).slice(0, 1))]
+        feedsOfWritings(rule => connectedWritings(rule).slice(0, 1))],
+    ["a rule with a user query names an anonymous reader", namesAnonymous(() => true)],
+    ["read an anonymous reader as Alice", namesAnonymous((_, named) => named, 100)],
+    ["refuse every anonymous read 401", class extends withRefusal(u => u === null ? unauthenticated : forbidden) {
+        readFacts(user: number | null, proof: Proof) { return user === null ? unauthenticated : super.readFacts(user, proof); }
+        feed(user: number | null, feed: Proof) { return user === null ? unauthenticated : super.feed(user, feed); }
+    }],
+    ["refuse an anonymous reader 403", withRefusal(() => forbidden)],
+    ["refuse a user 401", withRefusal(() => unauthenticated)],
+    ["let every user load a page served to an anonymous reader", withLoads((recorded, user) => recorded === user || recorded === null)],
+    ["let an anonymous reader load every page", withLoads((recorded, user) => recorded === user || user === null)]
 ];
 
 const problems = failures(FactReader);

@@ -79,18 +79,25 @@ inductive ReadResponse where
   | results (rs : List Result)
   /-- 400: the proof is not bound (`Proof.bound`). -/
   | badRequest
-  /-- 403, to a user or an anonymous reader alike. -/
+  /-- 401, with the challenge `WWW-Authenticate: Bearer`: refused, to an
+  anonymous reader (jinaga-spec#118). -/
+  | unauthenticated
+  /-- 403: refused, to a user. -/
   | forbidden
+
+/-- A fact read refused: 401 to an anonymous reader, 403 to a user. -/
+def ReadResponse.refused (u : Option User) : ReadResponse :=
+  if u.isNone then .unauthenticated else .forbidden
 
 /-- `POST /read`: the proof's results, if the distribution rules let the
 reader, a user or anonymous (jinaga-spec#118), run it (`Policy.distributes`) and every label it projects names an
 output or an ancestor of one (`Specification.projectsOutputs`); otherwise
-403. A proof that is not bound is refused with 400, as by `Replicator.read`.
+refused, 403 to a user and 401 to an anonymous reader. A proof that is not bound is refused with 400, as by `Replicator.read`.
 The results are read as a replica reads them (`Specification.readsOf`):
 none until every given is held. -/
 def Replicator.readFacts (P : Policy) (r : Replicator) (u : Option User) (p : Proof) : ReadResponse :=
   if !p.bound then .badRequest
-  else if !(P.distributes u p r.store && p.spec.projectsOutputs) then .forbidden
+  else if !(P.distributes u p r.store && p.spec.projectsOutputs) then .refused u
   else .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens))
 
 end JinagaSpec

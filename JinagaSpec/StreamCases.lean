@@ -23,7 +23,9 @@ another reader's membership; a feed whose givens arrive in a batch wakes; and
 a feed that is not bound (not well formed, or with the wrong number of
 givens) is answered 400 and never wakes. A rule wakes a stream
 through the feeds of an order other than the one it is written in
-(jinaga-spec#104).
+(jinaga-spec#104). An anonymous subscriber is refused with 401 where only
+rules with user queries share the feed, and woken only by the feed's own
+tuples; under a rule with no user query it is served (jinaga-spec#118).
 -/
 namespace JinagaSpec
 
@@ -93,7 +95,8 @@ def streamCases : List StreamCase := [
   make "membership-arrives"
     "Eve subscribes to group A's documents. No rule names her, so the subscription is answered 403 and stays open. Her membership of group A is saved: the documents do not change, but the rule's user query now names her, so the batch wakes the stream and it serves the plan. A stream that wakes only on the feed's own inverses never asks again."
     [.subscribe eve [1], save eveInA]
-    ["stream_current: wake only on the feed's own inverses"],
+    ["stream_current: wake only on the feed's own inverses",
+     "feed_forbidden: refuse a user 401"],
   make "membership-removed"
     "Eve, a member of group A, subscribes and is served the plan. Her membership is removed: the user query loses her, a candidate of its negative existential condition, so the batch wakes the stream, which answers 403. The removal is undone, and the stream wakes and serves the plan again. A stream that wakes only on the results a user query gains misses the removal; one that serves a woken page without the distribution check serves the plan after it."
     [save eveInA, .subscribe eve [1], save eveRemoved, save eveRestored]
@@ -132,11 +135,16 @@ def streamCases : List StreamCase := [
     with rules := [{ share := commentsAndTags true, user := some groupMembers }]
          source := "jinaga-spec#102, jinaga-spec#104" },
   { make "anonymous-subscriber"
-    "An anonymous reader (no user, jinaga-spec#118) subscribes to group A's documents, which the rules share only with its members: refused with 403, and the stream stays open. Eve's membership of group A is a candidate of the rules' user query, but no user query names an anonymous reader, so it wakes nothing. A document saved in group A wakes the stream through the feed's own inverse, and it is refused again. A stream that lets a user query name an anonymous reader serves it the plan; one that wakes on a user query's candidates for any reader wakes it on the membership."
+    "An anonymous reader (no user, jinaga-spec#118) subscribes to group A's documents, which the rules share only with its members: refused with 401 and the challenge `WWW-Authenticate: Bearer`, and the stream stays open. Eve's membership of group A is a candidate of the rules' user query, but no user query names an anonymous reader, so it wakes nothing. A document saved in group A wakes the stream through the feed's own inverse, and it is refused again. A stream that lets a user query name an anonymous reader serves it the plan; one that wakes on a user query's candidates for any reader wakes it on the membership."
     [.subscribe none [1], save eveInA, save notes]
     ["stream_served: a rule with a user query names an anonymous reader",
-     "precision: wake on a user query's candidates for any reader"]
-    with source := "jinaga-spec#118" }
+     "precision: wake on a user query's candidates for any reader",
+     "feed_unauthenticated: refuse an anonymous subscriber 403"]
+    with source := "jinaga-spec#118" },
+  { make "anonymous-public-subscriber"
+    "A rule with no user query shares a group's documents with everyone. An anonymous reader and Eve, a user who is a member of no group, subscribe to group A's documents, and both are served the plan. A document saved in group A wakes both streams, and both are served it (jinaga-spec#118)."
+    [.subscribe none [1], .subscribe eve [1], save notes]
+    with source := "jinaga-spec#118", rules := [{ share := documentsInGroup, user := none }] }
 ]
 
 end JinagaSpec

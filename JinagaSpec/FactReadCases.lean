@@ -34,6 +34,12 @@ not run, serves those feeds to their owner through `feedPreVerified` with no
 distribution check. The `intersect` check of
 `.claude/skills/jinaga-conformance/scripts/probe.mts` runs jinaga.js's engine
 on both cases and reports them.
+
+The anonymous cases of jinaga-spec#118: an anonymous reader (no user) is
+served under a rule with no user query, and refused with 401 under rules with
+user queries, where a user no rule names is refused with 403. A `load` step
+asks `/load` (`Replicator.load`) with the record of every page served so far
+(`Session.serve`): each reader, anonymous or not, loads only from its own.
 -/
 namespace JinagaSpec
 
@@ -260,12 +266,14 @@ def factReadCases : List FactReadCase := [
   { make "anonymous-reads-public"
     "The only rule shares a group's documents with everyone: no user query. A read with no user is anonymous (jinaga-spec#118) and is served the plan, as jinaga-server serves public data; Alice, a named user, is served the same."
     documentsInGroup [save plan, anonymous [1], read alice [1]]
-    ["jinaga-spec#118: refuse an anonymous reader"] publicDocuments with source := "jinaga-spec#118" },
+    ["jinaga-spec#118: refuse every anonymous read 401"] publicDocuments with source := "jinaga-spec#118" },
   { make "anonymous-not-shared"
-    "The rules share a group's documents only with its members, each through a user query, which never names an anonymous reader: its read and its feed are refused with 403, not 401 (jinaga-spec#118). Alice, a member, is served."
-    documentsInGroup [save plan, anonymous [1], read alice [1]]
+    "The rules share a group's documents only with its members, each through a user query, which never names an anonymous reader: its read and its feed are refused with 401 and the challenge `WWW-Authenticate: Bearer`, since a token is what it lacks (jinaga-spec#118). Alice, a member, is served; Eve, a user no rule names, is refused with 403."
+    documentsInGroup [save plan, anonymous [1], read alice [1], read eve [1]]
     ["readFacts_authorized: a rule with a user query names an anonymous reader",
-     "readFacts_authorized: read an anonymous reader as Alice"] with source := "jinaga-spec#118" },
+     "readFacts_authorized: read an anonymous reader as Alice",
+     "readFacts_unauthenticated: refuse an anonymous reader 403",
+     "readFacts_forbidden: refuse a user 401"] with source := "jinaga-spec#118" },
   { make "load-anonymous-record"
     "Under a rule sharing a group's documents with everyone, an anonymous reader is served the plan's feed and loads the plan and its group, an ancestor. Alice was served nothing: she loads nothing, though the record is public. The record is keyed by the optional reader (`Replicator.load`); jinaga-server's `DistributedFactCache` lets any user load a batch recorded for no user."
     documentsInGroup [save plan, anonymous [1], .load none [10, 1], .load (some alice) [10, 1]]

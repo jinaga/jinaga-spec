@@ -101,21 +101,33 @@ export type Code =
     | "ok" | "stored" | "already_stored" | "bad_request" | "unauthenticated"
     | "forbidden" | "not_uploaded" | "fact_missing" | "too_large" | "unprocessable" | "undecided";
 
-export interface Response { status: number; code: Code; bytes?: string }
+/**
+ * A reader: a user, or `null` for an anonymous reader, with no token
+ * (jinaga-spec#118). Only a rule with no user query names an anonymous reader.
+ */
+export type Reader = User | null;
+
+/** A 401 carries the challenge `WWW-Authenticate: Bearer` (jinaga-spec#118). */
+export interface Response { status: number; code: Code; bytes?: string; wwwAuthenticate?: "Bearer" }
 
 /** A feed request's answer (`FeedResponse`, JinagaSpec/Serve.lean). */
 export type FeedResponse =
     | { status: 200; code: "ok"; tuples: FactId[][] }
     | { status: 400; code: "bad_request" }
-    | { status: 401; code: "unauthenticated" }
+    | { status: 401; code: "unauthenticated"; wwwAuthenticate: "Bearer" }
     | { status: 403; code: "forbidden" };
+
+/** A refusal: 401, with the challenge, to an anonymous reader, and 403 to a user (`refused`). */
+export const refused = (user: Reader): { status: 401; code: "unauthenticated"; wwwAuthenticate: "Bearer" } | { status: 403; code: "forbidden" } =>
+    user === null ? { status: 401, code: "unauthenticated", wwwAuthenticate: "Bearer" } : { status: 403, code: "forbidden" };
 
 const status: Record<Code, number> = {
     ok: 200, stored: 201, already_stored: 200, bad_request: 400, unauthenticated: 401,
     forbidden: 403, not_uploaded: 404, fact_missing: 404, too_large: 413, unprocessable: 422, undecided: 409
 };
 export const respond = (code: Code, bytes?: string): Response =>
-    bytes === undefined ? { status: status[code], code } : { status: status[code], code, bytes };
+    code === "unauthenticated" ? { status: 401, code, wwwAuthenticate: "Bearer" }
+    : bytes === undefined ? { status: status[code], code } : { status: status[code], code, bytes };
 
 /**
  * Some given carries conditions. A child specification has its parent's givens
@@ -401,17 +413,18 @@ export class ContentStore {
 
     /**
      * The rule, with its share specification's givens given the facts of
-     * `a`, names the user: it shares with everyone, or its user query is
-     * bound and yields the user (`Rule.names`).
+     * `a`, names the reader: it shares with everyone, or the reader is a user
+     * its user query, bound, yields (`Rule.names`). An anonymous reader is
+     * named only by a rule with no user query.
      */
-    names(rule: Rule, user: User, a: Env): boolean {
+    names(rule: Rule, user: Reader, a: Env): boolean {
         if (rule.user === null) return true;
         const q = userProof(rule, a);
-        return q !== undefined && bound(q) && confirms(q.specification, q.givens, this.store, user);
+        return user !== null && q !== undefined && bound(q) && confirms(q.specification, q.givens, this.store, user);
     }
 
-    /** Some feed of the rule's share specification is one with the feed, and the rule names the user under its assignment (`Rule.covers`). */
-    covers(rule: Rule, user: User, feed: Proof): boolean {
+    /** Some feed of the rule's share specification is one with the feed, and the rule names the reader under its assignment (`Rule.covers`). */
+    covers(rule: Rule, user: Reader, feed: Proof): boolean {
         return assignments(rule, feed).some(a => this.names(rule, user, a));
     }
 
@@ -422,7 +435,7 @@ export class ContentStore {
      * given a stored fact of its type. The user query is asked with
      * `confirms`, which is `Proof.yields` on a bound query (`confirms_eq_yields`).
      */
-    tupled(user: User): FactId[] {
+    tupled(user: Reader): FactId[] {
         const out = new Set<FactId>();
         for (const rule of this.policy.rules) {
             let envs: Env[] = [new Map()];
@@ -431,7 +444,7 @@ export class ContentStore {
             const feeds = writingFeeds(rule);
             for (const a of envs) {
                 const q = userProof(rule, a);
-                if (rule.user !== null && !(q !== undefined && confirms(q.specification, q.givens, this.store, user))) continue;
+                if (rule.user !== null && !(user !== null && q !== undefined && confirms(q.specification, q.givens, this.store, user))) continue;
                 for (const f of feeds)
                     for (const t of this.tuples({ specification: f, givens: f.given.map((l: any) => a.get(l.label.name)!) }))
                         t.forEach(x => out.add(x));
@@ -441,7 +454,7 @@ export class ContentStore {
     }
 
     /** Relevant(u, G) (`Policy.Relevant`): the facts tupled for the user, and their ancestors. */
-    relevant(user: User): FactId[] {
+    relevant(user: Reader): FactId[] {
         const out = new Set<FactId>(this.tupled(user));
         const todo = [...out];
         while (todo.length > 0) {
@@ -462,22 +475,22 @@ export class ContentStore {
     /**
      * A page of the feed, run with its givens: 400 if it is not bound
      * (`bound`, as `read` asks); its tuples, if some rule covers it for the
-     * user; otherwise 403 (`Replicator.feed`, JinagaSpec/Serve.lean).
+     * reader; otherwise 403 to a user and 401 to an anonymous reader
+     * (`Replicator.feed`, JinagaSpec/Serve.lean).
      */
-    feed(user: User | null, feed: Proof): FeedResponse {
-        if (user === null) return { status: 401, code: "unauthenticated" };
+    feed(user: Reader, feed: Proof): FeedResponse {
         if (!bound(feed)) return { status: 400, code: "bad_request" };
-        if (!this.policy.rules.some(r => this.covers(r, user, feed))) return { status: 403, code: "forbidden" };
+        if (!this.policy.rules.some(r => this.covers(r, user, feed))) return refused(user);
         return { status: 200, code: "ok", tuples: this.tuples(feed) };
     }
 
-    /** Each feed of the proof, as the feed endpoint answers the user. */
-    feeds(user: User | null, proof: Proof): FeedResponse[] {
+    /** Each feed of the proof, as the feed endpoint answers the reader. */
+    feeds(user: Reader, proof: Proof): FeedResponse[] {
         return feeds(proof).map(f => this.feed(user, f));
     }
 
     /** The proof has a feed, and some rule covers each one (`Policy.distributes`): the fact read's check. */
-    distributes(user: User, proof: Proof): boolean {
+    distributes(user: Reader, proof: Proof): boolean {
         const fs = feeds(proof);
         return fs.length > 0 && fs.every(f => this.policy.rules.some(r => this.covers(r, user, f)));
     }
@@ -487,7 +500,7 @@ export class ContentStore {
      * matches the proof names the user, and under that assignment the rule's
      * descendant has a solution that binds an unknown to `key` (`Rule.returns`).
      */
-    returns(rule: Rule, user: User, key: FactId, proof: Proof): boolean {
+    returns(rule: Rule, user: Reader, key: FactId, proof: Proof): boolean {
         return contentMatches(rule, proof).some(([d, a]) => {
             if (!this.names(rule, user, a) || !isKeyRunnable(d)) return false;
             const q = keyProof(d, a);
@@ -498,21 +511,22 @@ export class ContentStore {
     /**
      * Reactive (RR-6, `Policy.reactive`): some rule's share specification
      * matches the proof, but no way it does names the user now. Derived from
-     * the same rules as admission, never from objects.
+     * the same rules as admission, never from objects. An anonymous reader is
+     * never Reactive: no save can make a rule name it.
      */
-    reactive(user: User, proof: Proof): boolean {
+    reactive(user: Reader, proof: Proof): boolean {
         const rules = this.policy.rules;
-        return rules.some(r => contentMatches(r, proof).length > 0) &&
+        return user !== null && rules.some(r => contentMatches(r, proof).length > 0) &&
             !rules.some(r => contentMatches(r, proof).some(([, a]) => this.names(r, user, a)));
     }
 
     /** Some rule returns `key` to the user through the bound proof (`Policy.admits`): what `read` asks. */
-    protected admits(user: User, key: FactId, proof: Proof): boolean {
+    protected admits(user: Reader, key: FactId, proof: Proof): boolean {
         return this.policy.rules.some(r => this.returns(r, user, key, proof));
     }
 
     /** `PUT /content/{key}`. */
-    write(user: User | null, key: FactId, bytes: string): Response {
+    write(user: Reader, key: FactId, bytes: string): Response {
         const P = this.policy;
         if (user === null) return respond("unauthenticated");
         const fact = this.store.find(f => f.id === key);
@@ -529,13 +543,12 @@ export class ContentStore {
         return respond("stored");
     }
 
-    /** `POST /content/{key}/read`. */
-    read(user: User | null, key: FactId, proof: Proof): Response {
-        if (user === null) return respond("unauthenticated");
+    /** `POST /content/{key}/read`, by a user or an anonymous reader. */
+    read(user: Reader, key: FactId, proof: Proof): Response {
         if (!bound(proof)) return respond("bad_request");
         // Checked before the object is looked up, so the answer to a reader the
         // rules do not admit does not depend on what is stored (RR-5).
-        if (!this.admits(user, key, proof)) return respond("forbidden");
+        if (!this.admits(user, key, proof)) return refused(user);
         const bytes = this.objects.get(key);
         return bytes === undefined ? respond("not_uploaded") : respond("ok", bytes);
     }

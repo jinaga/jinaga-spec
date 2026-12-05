@@ -106,7 +106,7 @@ theorem Replicator.readFacts_perm (user : Option User) (p : Proof) :
   split
   · rfl
   · split
-    · rfl
+    · cases user <;> rfl
     · exact hs.readsOf _ _
 
 /-- **The feed endpoint does not read the store's order**, as a set of tuples. -/
@@ -117,7 +117,7 @@ theorem Replicator.feed_perm (user : Option User) (f : Proof) : (r.feed P user f
   · rfl
   · split
     · exact hs.tuples _ _
-    · rfl
+    · cases user <;> rfl
 
 /-- **`/load` does not read the store's order**, up to the order of the facts. -/
 theorem Replicator.load_perm (served : Served) (u : Option User) (ids : List FactId) :

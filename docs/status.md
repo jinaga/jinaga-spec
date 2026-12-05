@@ -17,10 +17,19 @@ last checked; check the issue before acting on one.
   The spec work (S1–S5) is in `docs/compliance.md`, "The isomorphism
   standard"; S4, a rule's feeds without enumerating its writings, is open
   design. Filed as jinaga-spec#113 (S1) to #117 (S5).
-- **Anonymous readers are modelled** (decided 2026-12-05, jinaga-spec#118).
-  A read with no user is admitted by rules with no user query, as
-  jinaga-server serves public data today; the endpoints' 401 for a missing
-  user is to be restated.
+- **Anonymous readers are modelled** (decided 2026-12-05, jinaga-spec#118;
+  response codes revised the same day). A read with no user is admitted by
+  rules with no user query, as jinaga-server serves public data today. Every
+  read endpoint (content read, `/read`, the feed endpoint) answers a refusal
+  by the reader: **401 with `WWW-Authenticate: Bearer`** to an anonymous
+  request no rule admits, and **403** to a named user no rule admits. This is
+  GraphQL over HTTP's practice: a request with no credentials that is refused
+  is refused for want of a token, even on an endpoint that serves anonymous
+  requests. Writes stay authenticated (401 with no user). `/load` refuses
+  nothing; its record is keyed by the optional reader, so an anonymous
+  record is never loadable by a user, nor a user's by an anonymous reader. A
+  token presented but invalid or expired is the authentication layer's, and
+  is not modelled.
 - **Rooting is `isRootedDeep`** (decided 2026-12-05). jinaga.js relaxes its
   "first condition is a path condition" rule to it; the spec does not adopt
   the stricter rule.

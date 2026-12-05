@@ -24,7 +24,8 @@
    "fresh": true,
    "closed": true},
   {"write": {"user": null, "key": 10, "bytes": "plan"},
-   "expected": {"status": 401, "code": "unauthenticated"}},
+   "expected":
+   {"wwwAuthenticate": "Bearer", "status": 401, "code": "unauthenticated"}},
   {"read": {"user": 100, "key": 10, "givens": [1]},
    "expected": {"status": 404, "code": "not_uploaded"}}],
  "specification":

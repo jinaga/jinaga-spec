@@ -24,9 +24,14 @@
 //
 // A result holds the fact a field or a hash is read from, as the Lean model
 // does: a server returns the field's value or the hash in its place.
+//
+// The reader may be anonymous (`null`, jinaga-spec#118): a refused read is
+// 403 to a user and 401, with `wwwAuthenticate: "Bearer"`, to an anonymous
+// reader (`refused`). `/load` (`load`, JinagaSpec/Serve.lean's
+// `Replicator.load`) returns only what pages served to the same reader named.
 
-import { ContentStore, bound } from "./content-store.ts";
-import type { FactId, Proof, User } from "./content-store.ts";
+import { ContentStore, bound, refused } from "./content-store.ts";
+import type { Fact, FactId, FeedResponse, Proof, Reader } from "./content-store.ts";
 import { bindGivens, evalMatches, has } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
 import { isInput } from "./canonical.ts";
@@ -72,7 +77,7 @@ export const readsOf = (s: Specification, g: Graph, env: Env): Result[] =>
 export type ReadResponse =
     | { status: 200; code: "ok"; results: Result[] }
     | { status: 400; code: "bad_request" }
-    | { status: 401; code: "unauthenticated" }
+    | { status: 401; code: "unauthenticated"; wwwAuthenticate: "Bearer" }
     | { status: 403; code: "forbidden" };
 
 export class FactReader extends ContentStore {
@@ -81,13 +86,42 @@ export class FactReader extends ContentStore {
         return projectsOutputs(s);
     }
 
-    /** `POST /read` (`Replicator.readFacts`). */
-    readFacts(user: User | null, proof: Proof): ReadResponse {
-        if (user === null) return { status: 401, code: "unauthenticated" };
+    /** `POST /read` (`Replicator.readFacts`), by a user or an anonymous reader. */
+    readFacts(user: Reader, proof: Proof): ReadResponse {
         if (!bound(proof)) return { status: 400, code: "bad_request" };
         if (!(this.distributes(user, proof) && this.projectsOutputs(proof.specification)))
-            return { status: 403, code: "forbidden" };
+            return refused(user);
         const s = proof.specification;
         return { status: 200, code: "ok", results: readsOf(s, this.store, bindGivens(s, proof.givens)) };
+    }
+
+    /** The facts named by the pages served, each with its reader (`Served`, JinagaSpec/Serve.lean). */
+    served: [Reader, FactId][] = [];
+
+    /** Serve a page of the feed to the reader, and record the facts it names (`Session.serve`). */
+    serve(user: Reader, feed: Proof): FeedResponse {
+        const answer = this.feed(user, feed);
+        if (answer.status === 200) this.served = [...answer.tuples.flat().map(x => [user, x] as [Reader, FactId]), ...this.served];
+        return answer;
+    }
+
+    /** Whether a reader may load what a page served to the recorded reader named; a test may override it with a mutant. */
+    protected loads(recorded: Reader, user: Reader): boolean {
+        return recorded === user;
+    }
+
+    /**
+     * `/load` (`Replicator.load`): the facts of `ids` that a page served to
+     * the same reader named, or ancestors of one. The record is keyed by the
+     * reader: an anonymous reader loads only what was served anonymously, and
+     * a user nothing that was (jinaga-spec#118). `Graph.ancestorsOf`'s rounds
+     * of predecessors, as a set.
+     */
+    load(user: Reader, ids: FactId[]): Fact[] {
+        const reach = new Set(this.served.filter(([u]) => this.loads(u, user)).map(([, x]) => x));
+        for (let i = 0; i <= this.store.length; i++)
+            for (const y of [...reach])
+                for (const p of this.store.find(f => f.id === y)?.predecessors ?? []) reach.add(p.id);
+        return this.store.filter(x => ids.includes(x.id) && reach.has(x.id));
     }
 }

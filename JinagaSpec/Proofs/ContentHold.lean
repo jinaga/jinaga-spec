@@ -5,8 +5,9 @@ import JinagaSpec.Proofs.ContentCache
 # The reactive hold keeps SEC-1 and SEC-5, and gives SEC-6
 
 * `denied_final`: a read that is neither admitted nor Reactive is never
-  admitted to the same reader, on any store, so refusing it at once (403) is
-  final. An anonymous reader is never Reactive (jinaga-spec#118).
+  admitted to the same reader, on any store, so refusing it at once (403, or
+  401 to an anonymous reader) is final. An anonymous reader is never Reactive
+  (jinaga-spec#118).
 * `held_authorized` (SEC-1 at the moment of the answer): an answer with an
   object is to a user the rules admit on the store when it is given
   (`Policy.admits`, which `read_returned` spells out).

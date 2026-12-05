@@ -14,7 +14,8 @@ facts:
   store if some rule covers the feed for the reader (`Rule.covers`,
   `Content.lean`), and refused with 403 if none does. The reader may be
   anonymous (jinaga-spec#118): only a rule with no user query covers a feed
-  for it, and it is refused with 403, not 401, when none does.
+  for it, and it is refused with 401 when none does: a token is what it
+  lacks (GraphQL over HTTP's practice for a request with no credentials).
   Bookmarks and paging are left out: a page here is every tuple.
 * `Replicator.load`: the facts a replica asks for by id. It returns those
   named by a page served to the same reader, or ancestors of one, and nothing
@@ -49,17 +50,25 @@ inductive FeedResponse where
   | page (tuples : List (List FactId))
   /-- 400: the feed is not bound (`Proof.bound`). -/
   | badRequest
-  /-- 403: no rule covers the feed for the reader, a user or anonymous. -/
+  /-- 401, with the challenge `WWW-Authenticate: Bearer`: no rule covers the
+  feed for an anonymous reader (jinaga-spec#118). -/
+  | unauthenticated
+  /-- 403: no rule covers the feed for a user. -/
   | forbidden
 deriving DecidableEq, Repr
 
+/-- A feed request refused: 401 to an anonymous reader, 403 to a user. -/
+def FeedResponse.refused (u : Option User) : FeedResponse :=
+  if u.isNone then .unauthenticated else .forbidden
+
 /-- A page of the feed `f`, run with its givens: 400 if it is not bound
 (`Proof.bound`), as by `Replicator.read`; its tuples on the current store, if
-some rule covers it for the reader (`Rule.covers`); otherwise 403. -/
+some rule covers it for the reader (`Rule.covers`); otherwise 403 to a user
+and 401 to an anonymous reader. -/
 def Replicator.feed (P : Policy) (r : Replicator) (u : Option User) (f : Proof) : FeedResponse :=
   if !f.bound then .badRequest
   else if P.rules.any (·.covers u f r.store) then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
-  else .forbidden
+  else .refused u
 
 /-- The predecessors of the fact `y` names. -/
 def Graph.preds (g : Graph) (y : FactId) : List FactId := ((g.factOf y).map fun f => f.predecessors.map (·.2)).getD []

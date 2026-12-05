@@ -267,7 +267,7 @@ theorem Proof.bound_iff (p : Proof) : p.bound = true ↔ p.Bound := by
 
 /-- With a bound proof, `read` asks `Policy.admits`. -/
 theorem Replicator.read_bound {P : Policy} {r : Replicator} (hb : p.bound = true) :
-    r.read P u key p = if !P.admits r.store u key p then .forbidden else
+    r.read P u key p = if !P.admits r.store u key p then .refused u else
       match r.objects.lookup key with
       | none => .notUploaded
       | some o => .ok o := by
@@ -282,7 +282,7 @@ theorem read_badRequest {P : Policy} {r : Replicator} :
   rw [← p.bound_iff]
   cases hb : p.bound
   · simp [Replicator.read, hb]
-  · rw [Replicator.read_bound hb]; split <;> (try split) <;> simp
+  · rw [Replicator.read_bound hb]; split <;> (try split) <;> simp [Response.refused]; split <;> simp
 
 /-- A read that returns an object returns the one stored under its key, to a
 reader the rules admit. -/
@@ -292,8 +292,23 @@ theorem Replicator.read_ok {P : Policy} {r : Replicator} (h : r.read P u key p =
   · simp [read, hb] at h
   · rw [read_bound hb] at h
     split at h
-    · cases h
+    · cases u <;> cases h
     · split at h <;> simp_all
+
+/-- **The refusals (jinaga-spec#118).** A read is answered 401, with the
+challenge `WWW-Authenticate: Bearer`, exactly when the reader is anonymous,
+the proof bound, and no rule admits it. -/
+theorem read_unauthenticated {P : Policy} {r : Replicator} :
+    r.read P u key p = .unauthenticated ↔ u = none ∧ p.bound = true ∧ P.admits r.store u key p = false := by
+  unfold Replicator.read
+  cases u <;> cases p.bound <;> cases P.admits r.store _ key p <;> cases r.objects.lookup key <;> simp [Response.refused]
+
+/-- A read is answered 403 exactly when the reader is a user, the proof
+bound, and no rule admits it. -/
+theorem read_forbidden {P : Policy} {r : Replicator} :
+    r.read P u key p = .forbidden ↔ u.isSome = true ∧ p.bound = true ∧ P.admits r.store u key p = false := by
+  unfold Replicator.read
+  cases u <;> cases p.bound <;> cases P.admits r.store _ key p <;> cases r.objects.lookup key <;> simp [Response.refused]
 
 /-- The rule, with its share specification's givens given the facts of `a`,
 shares with everyone, or `u` is a user its user query yields. -/

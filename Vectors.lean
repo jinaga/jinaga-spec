@@ -675,9 +675,14 @@ def JinagaSpec.Response.code : Response → String
   | .unprocessable => "unprocessable"
   | .undecided => "undecided"
 
-def responseToJson (r : Response) : Json :=
-  Json.mkObj ([("status", Json.num r.status), ("code", r.code)] ++
-    match r with | .ok o => [("bytes", Json.str o)] | _ => [])
+/-- A 401's challenge, which every 401 carries (jinaga-spec#118). -/
+def challenge : List (String × Json) := [("wwwAuthenticate", "Bearer")]
+
+def responseFields (r : Response) : List (String × Json) :=
+  [("status", Json.num r.status), ("code", r.code)] ++
+    match r with | .ok o => [("bytes", Json.str o)] | .unauthenticated => challenge | _ => []
+
+def responseToJson (r : Response) : Json := Json.mkObj (responseFields r)
 
 def userToJson : Option User → Json
   | some u => Json.num u
@@ -719,8 +724,7 @@ def JinagaSpec.ContentCase.runHold (c : ContentCase) (m : HoldMutant) (prepared 
     (out ++ [a.map fun (x, r) => (x.id, r)], s')) (([] : List (List (Nat × Response))), MHolding.empty)).1
 
 def answerToJson (x : Held) (r : Response) : Json :=
-  Json.mkObj ([("hold", Json.num x.id), ("status", Json.num r.status), ("code", r.code)] ++
-    match r with | .ok o => [("bytes", Json.str o)] | _ => [])
+  Json.mkObj (("hold", Json.num x.id) :: responseFields r)
 
 /-- A rule's refusal at policy load (`Rule.check`), as the vectors name it. -/
 def refusalName : RuleRefusal → String
@@ -760,6 +764,7 @@ def normalFormVector (c : NormalFormCase) : Json :=
 def readResponseToJson : ReadResponse → Json
   | .results rs => Json.mkObj [("status", Json.num 200), ("code", "ok"), ("results", resultsToJson rs)]
   | .badRequest => Json.mkObj [("status", Json.num 400), ("code", "bad_request")]
+  | .unauthenticated => Json.mkObj ([("status", Json.num 401), ("code", "unauthenticated")] ++ challenge)
   | .forbidden => Json.mkObj [("status", Json.num 403), ("code", "forbidden")]
 
 /-- A content case's fact reads, on the store `r` its steps end with, and
@@ -885,6 +890,7 @@ def feedResponseToJson : FeedResponse → Json
   | .page ts => Json.mkObj [("status", Json.num 200), ("code", "ok"),
       ("tuples", Json.arr (ts.map fun t => Json.arr (t.map fun (x : Nat) => Json.num x).toArray).toArray)]
   | .badRequest => Json.mkObj [("status", Json.num 400), ("code", "bad_request")]
+  | .unauthenticated => Json.mkObj ([("status", Json.num 401), ("code", "unauthenticated")] ++ challenge)
   | .forbidden => Json.mkObj [("status", Json.num 403), ("code", "forbidden")]
 
 /-- Each feed of the read `p`, as the feed endpoint answers `u` (`Replicator.feed`). -/
@@ -895,8 +901,9 @@ def feedAnswers (P : Policy) (r : Replicator) (u : Option User) (p : Proof) : Li
 def feedAnswersWith (m : FactMutant) (k : Prepared) (r : Replicator) (user : Option User) (p : Proof) :
     List FeedResponse :=
   (p.feeds.zip (m.distribution.serves k r.store user p)).map fun (f, served) =>
-    if k.refuses user then .forbidden
-    else if !f.bound then .badRequest else if served then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens)) else .forbidden
+    if k.refuses user then .unauthenticated
+    else if !f.bound then .badRequest else if served then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
+    else if k.unauthenticates user then .unauthenticated else .forbidden
 
 /-- Serve each feed of the read `p` to `u` (`Session.serve`), recording its
 page for `/load`. -/

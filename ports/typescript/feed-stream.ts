@@ -28,7 +28,7 @@
 // (`stream_current`).
 
 import { ContentStore, accepts, assignments, bound, userProof } from "./content-store.ts";
-import type { Fact, FeedResponse, Proof, Rule, User } from "./content-store.ts";
+import type { Fact, FeedResponse, Proof, Reader, Rule } from "./content-store.ts";
 import { bindGivens } from "./content-proof.ts";
 import type { Graph } from "./content-proof.ts";
 import { candidates, mayChange } from "./content-cache.ts";
@@ -57,11 +57,12 @@ export function tuplesMayChange(feed: Proof, g: Graph, batch: Fact[]): boolean {
 }
 
 /** Saving the batch wakes the user's stream of the feed (`Policy.wakesFeed`). */
-export const wakesFeed = (rules: Rule[], g: Graph, batch: Fact[], user: User, feed: Proof): boolean =>
-    bound(feed) && (tuplesMayChange(feed, g, batch) || feedUserProofs(rules, feed).some(q => mayChange(q, g, batch, user)));
+export const wakesFeed = (rules: Rule[], g: Graph, batch: Fact[], user: Reader, feed: Proof): boolean =>
+    bound(feed) && (tuplesMayChange(feed, g, batch) ||
+        (user !== null && feedUserProofs(rules, feed).some(q => mayChange(q, g, batch, user))));
 
 /** An open stream: the request that opened it, its reader and feed, and the last answer sent (`Subscription`). */
-export interface Subscription { id: number; user: User; feed: Proof; last: FeedResponse }
+export interface Subscription { id: number; user: Reader; feed: Proof; last: FeedResponse }
 
 /** An answer a request sends to a stream. */
 export interface StreamAnswer { stream: number; answer: FeedResponse }
@@ -81,7 +82,7 @@ export class FeedStreams extends ContentStore {
     }
 
     /** Subscribe: answered at once, and kept open (`Streams.step`, `subscribe`). */
-    subscribe(user: User, feed: Proof): StreamAnswer[] {
+    subscribe(user: Reader, feed: Proof): StreamAnswer[] {
         const x: Subscription = { id: this.count++, user, feed, last: this.feed(user, feed) };
         this.subs.push(x);
         return [{ stream: x.id, answer: x.last }];

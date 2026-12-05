@@ -4040,6 +4040,112 @@ models it from that description. Ten reads differ:
 
 None is filed; the `file-divergence` skill drafts them on request.
 
+### Anonymous readers (jinaga-spec#118, decided 2026-12-05)
+
+Production serves public data to a caller with no token, under rules with no
+user query, and the spec answered every read with no user 401. Every read
+endpoint now takes an optional reader (`Option User`): `Replicator.read`,
+`Replicator.readFacts`, `Replicator.feed`, `Replicator.load`, `Cached.read`,
+`Holding`'s held reads and the streams' subscriptions. A rule names an
+anonymous reader only if it has no user query (`Rule.names`, and
+`Rule.names_none : R.names g none a = R.user.isNone`). Writes still need a
+user.
+
+**The refusal codes.** A read the rules refuse is answered 403 to a named user
+and **401 with `WWW-Authenticate: Bearer`** to an anonymous one
+(`Response.refused`, `ReadResponse.refused`, `FeedResponse.refused`), on the
+content read, `/read` and the feed endpoint. This is GraphQL over HTTP's
+practice: a request with no credentials that is refused is refused for want
+of a token, though the same endpoint serves anonymous requests that a public
+rule admits. A first version answered 403 to both, on the reasoning that the
+endpoint is open to anonymous callers; the maintainer revised it the same day
+in favour of the 401, so that a client knows a token may help. Each endpoint
+has two theorems that say exactly when each code is sent, with no hypothesis:
+`read_unauthenticated` / `read_forbidden`, `readFacts_unauthenticated` /
+`readFacts_forbidden`, `feed_unauthenticated` / `feed_forbidden` (for
+example, `r.read P u key p = .unauthenticated ↔ u = none ∧ p.bound = true ∧
+P.admits r.store u key p = false`). A 400 for a proof that is not bound comes
+first for every reader (`read_badRequest`, unchanged at an optional reader).
+The challenge is a fixed property of 401: the `Response` enum has no headers,
+so the vectors write `"wwwAuthenticate": "Bearer"` on every 401 (writes
+included) and the port returns it; there is no general header model.
+
+**`/load` refuses nothing**, so it has no 401: it returns the facts a page
+served to the same reader named, or their ancestors. Its record is keyed by
+the optional reader (`Served := List (Option User × FactId)`), so a page
+served anonymously is never loadable by a user, and a user's never by an
+anonymous reader (`load-anonymous-record`, `load-named-record`). Since a rule
+that names an anonymous reader names every user, every fact tupled for an
+anonymous reader is tupled for every user, so sharing anonymous records with
+users, as jinaga-server's `DistributedFactCache` does
+(`distributed-fact-cache.ts:27`), leaks nothing T1 forbids; the spec keeps the
+records apart anyway, as the maintainer asked, and the vectors pin it.
+
+**The hold.** An anonymous reader is never Reactive (`Policy.reactive` asks
+`u.isSome`): whether a rule names it reads no store (`Rule.names_none`), so a
+read no rule admits it to now is admitted on no later store either, and is
+answered 401 at once, never held or 409. `denied_final` is stated for the same
+reader (a refusal to `u` stays a refusal to `u`); an earlier draft quantified
+over every reader, which an anonymous refusal cannot give.
+
+**T1–T7 at an optional reader.** Every theorem was generalized rather than
+copied: the statements quantify over `u : Option User`. T1 for an anonymous
+reader is `feed_relevant` at `none`, with `Policy.tupled_none` saying what it
+means: tupled by a rule with no user query. T6 (`admits_local`,
+`readFacts_local`, `feed_local`, `load_local`) needs no new hypothesis: its
+naming hypothesis is discharged at `none` by `Rule.names_none`, which reads
+no store. The store-order theorems (`read_perm`, `readFacts_perm`,
+`feed_perm`, `load_perm`), `feed_erase`/`read_erase`, the wake theorems and
+`cached_read` hold at an optional reader, their proofs shortened (the `none`
+cases they split off are gone).
+
+**Mutants**, each caught by a named vector (`lake exe vectors`):
+
+| mutant | vector |
+|---|---|
+| content: a rule with a user query names an anonymous reader | `content/anonymous-not-shared` |
+| content: read an anonymous reader as Alice | `content/anonymous-not-shared` |
+| content: refuse every anonymous read 401 (before #118) | `content/shared-with-everyone` |
+| content: refuse an anonymous read 403 | `content/anonymous-not-shared` |
+| content: refuse a user 401 | `content/anonymous-not-shared` |
+| hold: hold an anonymous read only a rule with a user query matches | `content/anonymous-not-shared` |
+| fact read: a rule with a user query names an anonymous reader | `fact-read/anonymous-not-shared` |
+| fact read: read an anonymous reader as Alice | `fact-read/anonymous-not-shared` |
+| fact read: refuse every anonymous read 401 | `fact-read/anonymous-reads-public` |
+| fact read and feeds: refuse an anonymous reader 403 | `fact-read/anonymous-not-shared` |
+| fact read and feeds: refuse a user 401 | `fact-read/anonymous-not-shared` |
+| `/load`: every user loads a page served anonymously | `fact-read/load-anonymous-record` |
+| `/load`: an anonymous reader loads every page | `fact-read/load-named-record` |
+| streams: a rule with a user query names an anonymous reader | `feed-stream/anonymous-subscriber` |
+| streams: refuse an anonymous subscriber 403 | `feed-stream/anonymous-subscriber` |
+| streams: refuse a user 401 | `feed-stream/membership-arrives` |
+
+The port's fact-read and stream runners carry the same mutants. In
+`check-content`'s randomized histories (seed 2, 150 histories) the refusal
+mutants are caught on 128 to 145 histories; the `/load`, hold and stream
+anonymous mutants on none, since its generator neither serves pages to two
+kinds of reader nor holds anonymous reads: the named vectors catch them.
+
+**Where jinaga-server diverges** (read from source at `5d76ad7`; the `/read`
+row confirmed with the conformance probe's `read` check, which runs jinaga.js's
+`canDistributeToAll` with `userReference = null`, not the router):
+
+- `/read`, `POST /feeds` and `/load` throw `Forbidden` whatever the user, so an
+  anonymous request no rule admits is 403 (`anonymous-not-shared`:
+  "jinaga-server answers 403, the spec 401"); a denied feed poll is an empty
+  200 for both kinds of reader (D7). An anonymous request a public rule admits
+  is served by both (`anonymous-reads-public` agrees).
+- The content read (`ContentService.read`) answers 401 to every reader with no
+  user, before RR-1, as the spec did before #118.
+- No 401 carries `WWW-Authenticate`.
+- `DistributedFactCache` lets any user load a batch recorded for no user
+  (above: not a leak, but not the spec's record).
+
+An issue draft for the first three is held for the maintainer; not filed.
+
+**Not modelled.** A token presented but invalid or expired: that is the
+authentication layer's, before any endpoint here reads the reader.
+
 ## Where the proof effort went
 
 | file | what it proves |

@@ -22,8 +22,10 @@
    [{"text":
      "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
      "givens": [1],
-     "expected": {"status": 403, "code": "forbidden"}}],
-   "expected": {"status": 403, "code": "forbidden"}},
+     "expected":
+     {"wwwAuthenticate": "Bearer", "status": 401, "code": "unauthenticated"}}],
+   "expected":
+   {"wwwAuthenticate": "Bearer", "status": 401, "code": "unauthenticated"}},
   {"read": {"user": 100, "givens": [1]},
    "feeds":
    [{"text":
@@ -31,7 +33,14 @@
      "givens": [1],
      "expected": {"tuples": [[10]], "status": 200, "code": "ok"}}],
    "expected":
-   {"status": 200, "results": [{"row": [10], "children": []}], "code": "ok"}}],
+   {"status": 200, "results": [{"row": [10], "children": []}], "code": "ok"}},
+  {"read": {"user": 102, "givens": [1]},
+   "feeds":
+   [{"text":
+     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+     "givens": [1],
+     "expected": {"status": 403, "code": "forbidden"}}],
+   "expected": {"status": 403, "code": "forbidden"}}],
  "specification":
  {"projection": {"type": "fact", "label": "d"},
   "matches":
@@ -434,4 +443,4 @@
    "connectable": true}],
  "name": "anonymous-not-shared",
  "description":
- "The rules share a group's documents only with its members, each through a user query, which never names an anonymous reader: its read and its feed are refused with 403, not 401 (jinaga-spec#118). Alice, a member, is served."}
+ "The rules share a group's documents only with its members, each through a user query, which never names an anonymous reader: its read and its feed are refused with 401 and the challenge `WWW-Authenticate: Bearer`, since a token is what it lacks (jinaga-spec#118). Alice, a member, is served; Eve, a user no rule names, is refused with 403."}

@@ -115,9 +115,26 @@ results. So the answer depends on the store only through the rules' user
 queries and the results. -/
 theorem readFacts_bound {P : Policy} {r : Replicator} (hb : p.bound = true) :
     r.readFacts P u p = if P.distributes u p r.store && p.spec.projectsOutputs
-      then .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens)) else .forbidden := by
+      then .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens)) else .refused u := by
   simp only [Replicator.readFacts, hb, Bool.not_true, Bool.false_eq_true, ite_false]
   cases P.distributes u p r.store <;> cases p.spec.projectsOutputs <;> rfl
+
+/-- **The refusals (jinaga-spec#118).** A fact read is answered 401, with
+the challenge `WWW-Authenticate: Bearer`, exactly when the reader is
+anonymous, the proof bound, and the read refused. -/
+theorem readFacts_unauthenticated {P : Policy} {r : Replicator} :
+    r.readFacts P u p = .unauthenticated ↔
+      u = none ∧ p.bound = true ∧ (P.distributes u p r.store && p.spec.projectsOutputs) = false := by
+  unfold Replicator.readFacts
+  cases u <;> cases p.bound <;> cases P.distributes _ p r.store && p.spec.projectsOutputs <;> simp [ReadResponse.refused]
+
+/-- A fact read is answered 403 exactly when the reader is a user, the proof
+bound, and the read refused. -/
+theorem readFacts_forbidden {P : Policy} {r : Replicator} :
+    r.readFacts P u p = .forbidden ↔
+      u.isSome = true ∧ p.bound = true ∧ (P.distributes u p r.store && p.spec.projectsOutputs) = false := by
+  unfold Replicator.readFacts
+  cases u <;> cases p.bound <;> cases P.distributes _ p r.store && p.spec.projectsOutputs <;> simp [ReadResponse.refused]
 
 /-- **Soundness** (jinaga-spec#83). A fact read returns results only as
 `Policy.FactReadAuthorized` says. -/
@@ -126,7 +143,9 @@ theorem readFacts_authorized {P : Policy} {r : Replicator} (h : r.readFacts P u 
   cases hb : p.bound
   · simp [Replicator.readFacts, hb] at h
   rw [readFacts_bound hb] at h
-  split at h <;> cases h
+  split at h
+  case isFalse => cases u <;> cases h
+  cases h
   rename_i ha
   simp only [Bool.and_eq_true] at ha
   exact ⟨distributes_consistent ha.1, fun res hr x hn => projectsOutputs_sound (p.bound_iff.1 hb).2.1 ha.2
@@ -135,7 +154,7 @@ theorem readFacts_authorized {P : Policy} {r : Replicator} (h : r.readFacts P u 
 /-- **No feeds, no read.** A bound proof with no feeds is refused, whoever
 reads it and whatever the rules. -/
 theorem readFacts_feedless {P : Policy} {r : Replicator} (hf : p.spec.feeds = []) (hb : p.bound = true) :
-    r.readFacts P u p = .forbidden := by
+    r.readFacts P u p = .refused u := by
   simp [readFacts_bound hb, Policy.distributes, Proof.feeds, hf]
 
 /-- **Noninterference.** A bound proof with no feeds, or with a feed no rule
@@ -144,7 +163,7 @@ shares (`Policy.shares`), or whose projection
 and reveals nothing about the store. -/
 theorem readFacts_final {P : Policy} (hb : p.bound = true)
     (hs : P.shares p = false ∨ p.spec.projectsOutputs = false) (r : Replicator) :
-    r.readFacts P u p = .forbidden := by
+    r.readFacts P u p = .refused u := by
   rcases hs with hs | hs
   · have hd : P.distributes u p r.store = false := Bool.eq_false_iff.2 fun h => by simp [distributes_shares h] at hs
     simp [readFacts_bound hb, hd]

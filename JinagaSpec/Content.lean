@@ -88,9 +88,13 @@ abbrev User := FactId
 /-! A reader is an `Option User`: `some u`, a user behind a valid token, or
 `none`, an anonymous reader (jinaga-spec#118). Every read endpoint takes one:
 an anonymous reader is admitted only by rules with no user query
-(`Rule.names`), which share with everyone, and a read no rule admits is
-refused with 403 whether or not it carries a user. Writes still need a user
-(`Replicator.write`, 401). -/
+(`Rule.names`), which share with everyone. A read no rule admits is refused
+with 403 to a user, and with 401 and the challenge `WWW-Authenticate: Bearer`
+to an anonymous reader: the whole request is refused for want of a token, as
+GraphQL over HTTP answers a request with no credentials, though the same
+endpoint serves anonymous reads that a rule with no user query admits. Writes
+still need a user (`Replicator.write`, 401). A token presented but invalid or
+expired is the authentication layer's, and is not modelled. -/
 
 /-- A reader's proof: a specification and the given facts it is run with. -/
 structure Proof where
@@ -511,7 +515,7 @@ once (`denied_final`, `Proofs/ContentHold.lean`). Only the naming half holds a
 read: a reader some rule names whose key no such rule returns is refused at
 once (RR-5), as by `read`. An anonymous reader is never Reactive: whether a
 rule names it reads no store (`Rule.names_none`), so a read no rule admits
-it to now is admitted on no store, and is refused at once with 403
+it to now is admitted on no store, and is refused at once with 401
 (jinaga-spec#118). -/
 def Policy.reactive (P : Policy) (u : Option User) (p : Proof) (g : Graph) : Bool :=
   u.isSome && P.matches p && !P.names g u p
@@ -533,8 +537,8 @@ inductive Response where
   | alreadyStored
   /-- 400: the proof is not bound (RR-1, `Proof.bound`). -/
   | badRequest
-  /-- 401: no valid token, for a write (RW-1). A read with none is an
-  anonymous read (jinaga-spec#118). -/
+  /-- 401, with the challenge `WWW-Authenticate: Bearer`: no token, for a
+  write (RW-1), or for an anonymous read no rule admits (jinaga-spec#118). -/
   | unauthenticated
   /-- 403 (RW-4, RR-5). -/
   | forbidden
@@ -584,17 +588,23 @@ def Replicator.write (P : Policy) (r : Replicator) (user : Option User) (key : F
           | some _ => (r, .alreadyStored)
           | none => ({ r with objects := (key, o) :: r.objects }, .stored)
 
+/-- A read refused: 401 to an anonymous reader, for want of a token, and 403
+to a user (jinaga-spec#118). -/
+def Response.refused (u : Option User) : Response :=
+  if u.isNone then .unauthenticated else .forbidden
+
 /-- `POST /content/{key}/read`: the object under `key`, if some rule's share
 specification matches the proof, names the reader, and binds the content fact
 to an unknown on the current store (RR-3, RR-4, `Policy.admits`).
-Otherwise 403, whether or not an object is stored (RR-5), and whether or not
-the read carries a user: an anonymous reader (`none`) is admitted by rules
-with no user query (jinaga-spec#118). The object is looked up by its content
-key alone (ST-1). The bytes are not hashed again: `write` verified them. -/
+Otherwise refused, whether or not an object is stored (RR-5): 403 to a user,
+and 401 to an anonymous reader (`none`, jinaga-spec#118), whom only rules with
+no user query admit, so a token is what it lacks. The object is looked up by
+its content key alone (ST-1). The bytes are not hashed again: `write`
+verified them. -/
 def Replicator.read (P : Policy) (r : Replicator) (u : Option User) (key : FactId) (p : Proof) :
     Response :=
   if !p.bound then .badRequest
-  else if !P.admits r.store u key p then .forbidden
+  else if !P.admits r.store u key p then .refused u
   else match r.objects.lookup key with
     | none => .notUploaded
     | some o => .ok o

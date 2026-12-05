@@ -20,7 +20,10 @@
      "id": 10}],
    "expected": []},
   {"subscribe": {"user": null, "givens": [1]},
-   "expected": [{"stream": 2, "answer": {"status": 403, "code": "forbidden"}}]},
+   "expected":
+   [{"stream": 2,
+     "answer":
+     {"wwwAuthenticate": "Bearer", "status": 401, "code": "unauthenticated"}}]},
   {"save":
    [{"type": "Member",
      "predecessors": [{"role": "group", "id": 1}, {"role": "user", "id": 102}],
@@ -31,7 +34,11 @@
      "predecessors": [{"role": "group", "id": 1}],
      "id": 12}],
    "expected":
-   [{"stream": 2, "answer": {"status": 403, "code": "forbidden"}}]}],
+   [{"stream": 2,
+     "answer":
+     {"wwwAuthenticate": "Bearer",
+      "status": 401,
+      "code": "unauthenticated"}}]}],
  "source": "jinaga-spec#118",
  "rules":
  [{"userText":
@@ -434,4 +441,4 @@
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "description":
- "An anonymous reader (no user, jinaga-spec#118) subscribes to group A's documents, which the rules share only with its members: refused with 403, and the stream stays open. Eve's membership of group A is a candidate of the rules' user query, but no user query names an anonymous reader, so it wakes nothing. A document saved in group A wakes the stream through the feed's own inverse, and it is refused again. A stream that lets a user query name an anonymous reader serves it the plan; one that wakes on a user query's candidates for any reader wakes it on the membership."}
+ "An anonymous reader (no user, jinaga-spec#118) subscribes to group A's documents, which the rules share only with its members: refused with 401 and the challenge `WWW-Authenticate: Bearer`, and the stream stays open. Eve's membership of group A is a candidate of the rules' user query, but no user query names an anonymous reader, so it wakes nothing. A document saved in group A wakes the stream through the feed's own inverse, and it is refused again. A stream that lets a user query name an anonymous reader serves it the plan; one that wakes on a user query's candidates for any reader wakes it on the membership."}
