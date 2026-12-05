@@ -2890,8 +2890,10 @@ should and no more is pinned by vectors (`unrelated-save`,
 statements). `check-content` runs each history a third time with its reads
 dropped and, before one event in eight, a user subscribing to a feed of one
 of the history's proofs, and checks `stream_served`, `stream_current` and
-`feed_wakes` on every request. Counts are from the run of 2026-12-04, 1000
-histories each.
+`feed_wakes` on every request, under the history's policy and under the
+same policy with every rule written again in another order (jinaga-spec#104);
+the mutants run under the second. Counts are from the run of 2026-12-04
+(the last row 2026-12-05, after #104 merged), 1000 histories each.
 
 | stream mutant | caught on (seed 1, seed 2) | by | named vector |
 |---|---|---|---|
@@ -2901,11 +2903,16 @@ histories each.
 | wake on every batch | (sound and live) | none | `unrelated-save` |
 | wake on a user query's candidates for any reader | (sound and live) | none | `another-member-joins` |
 | trust the inverses of a feed that is not well formed | (no well-formed feed differs) | none | `feed-not-well-formed` |
+| wake on the user queries of a rule's feeds in the order it is written | 2, 1 | `feed_wakes`, `stream_current` | `membership-arrives-other-writing` |
 
 The last three break no statement: the first two wake too often, and the
 third trusts inverses no theorem covers. Only the vectors catch them. The
-port (`ports/typescript/feed-stream.ts`) passes every vector, and its runner
-holds the same six mutants, one parameterized family, to them.
+last is rare at random: a rule's feed of every unknown has one normal form in
+every order, so only a subscription to a feed cut at a negative existential
+condition, refused until a membership arrives, tells it apart; the vector
+pins it. The port (`ports/typescript/feed-stream.ts`) passes every vector,
+and its runner holds the same seven mutants, one parameterized family, to
+them.
 
 **What jinaga-server must change** (for jinaga/jinaga-server#323, item 4; a
 draft, not filed): with `feedPreVerified` and `intersectedFeedOwners` gone,

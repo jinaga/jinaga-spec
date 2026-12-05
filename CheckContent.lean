@@ -1233,6 +1233,9 @@ def main (args : List String) : IO UInt32 := do
     let bound := boundWith memo
     -- The correspondences of the proofs' descendants and feeds, once (`Prepared`).
     let k := Prepared.of policy specs (memo := true)
+    -- The rewritten policy, prepared on its own, so each rule's feeds are
+    -- computed once (`Corr.rules`).
+    let k' := Prepared.of policy' specs
     requests := requests + hs.length
     let mut before := Replicator.empty
     for e in evs do
@@ -1272,13 +1275,16 @@ def main (args : List String) : IO UInt32 := do
       match streamFamilyAgrees k shs with
       | none => throw <| IO.userError "the stream mutant family differs from Streams.step"
       | some n => streamAnswers := streamAnswers + n
-    let sv := streamViolations {} k shs
+    -- The theorems hold of the policy and of its rewriting; the mutants run
+    -- on the rewriting, whose rules are written in an order other than the
+    -- one their feeds were drawn from (jinaga-spec#104).
+    let sv := streamViolations {} k shs ++ streamViolations {} k' shs
     unless sv.isEmpty do
       real := real + 1
-      if first.isNone then first := some s!"{sv}: {shs.length} requests with subscriptions"
+      if first.isNone then first := some s!"{sv.eraseDups}: {shs.length} requests with subscriptions"
     streamCaught := (streamCaught.zip streamMutants).map fun ((n, by_), (label, mu)) =>
       if !StreamMutant.checked label then (n, by_) else
-      let v := streamViolations mu k shs
+      let v := streamViolations mu k' shs
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
     let r := Replicator.run policy evs
     if let some (_, _, p) := rs.getLast? then
@@ -1316,10 +1322,7 @@ def main (args : List String) : IO UInt32 := do
         if p.confirms r.store key != p.yields r.store key then confirmDisagree := confirmDisagree + 1
     reads := reads + rs.length
     stored := stored + r.objects.length
-    -- `Policy.distributes_rewrite`, `Policy.shares_rewrite`, `Policy.relevant_rewrite`:
-    -- the rewritten policy prepared on its own, so each rule's feeds are
-    -- computed once (`Corr.rules`).
-    let k' := Prepared.of policy' specs
+    -- `Policy.distributes_rewrite`, `Policy.shares_rewrite`, `Policy.relevant_rewrite`.
     for (user, p) in factReads do
       if let some u := user then
         rewriteReads := rewriteReads + 1
