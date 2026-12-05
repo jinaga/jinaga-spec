@@ -52,11 +52,9 @@ theorem fresh_of_accepts (hB : Graph.accepts g B = true) : Fresh g B :=
 /-- **A save stores the whole batch, and only if it is fresh, or nothing.** -/
 theorem Replicator.save_fresh (P : Policy) (r : Replicator) (B : List Fact) :
     (r.step P (.save B)).store = r.store ∨ (r.step P (.save B)).store = r.store ++ B ∧ Fresh r.store B := by
-  unfold step Graph.accepts
-  by_cases h : (isFresh r.store B && isClosed r.store B) = true
-  · simp only [Bool.and_eq_true] at h
-    simp [h, (isFresh_iff _ _).1 h.1]
-  · simp [h]
+  by_cases h : r.store.accepts B
+  · exact .inr ⟨by simp [step, h], fresh_of_accepts h⟩
+  · exact .inl (by simp [step, h])
 
 /-- The graph holds every predecessor of each fact it holds. -/
 def Closed (g : Graph) : Prop := ∀ x ∈ g, ∀ p ∈ x.predecessors, ∃ y ∈ g, y.id = p.2
@@ -79,11 +77,48 @@ theorem Replicator.run_closed (P : Policy) (evs : List Event) : Closed (Replicat
       · simp only [step, h, ite_true]
         simp only [Graph.accepts, Bool.and_eq_true, isClosed, List.all_eq_true, List.any_eq_true,
           beq_iff_eq] at h
-        have hc := h.2
+        have hc := h.1.2
         intro x hx p hp
         rcases List.mem_append.1 hx with hx | hx
         · obtain ⟨y, hy, e⟩ := hr x hx p hp; exact ⟨y, List.mem_append_left _ hy, e⟩
         · exact hc x hx p hp
+      · simpa [step, h] using hr
+
+theorem isIdsUnique_iff (B : List Fact) : isIdsUnique B = true ↔ Graph.IdsUnique B := by
+  simp only [isIdsUnique, Graph.IdsUnique, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq, Bool.and_eq_true,
+    beq_iff_eq]
+  refine ⟨fun h a ha b hb he => ?_, fun h a ha b hb => ?_⟩
+  · obtain ⟨ht, hp⟩ := (h a ha b hb).resolve_left (· he)
+    cases a; cases b; simp_all
+  · by_cases he : a.id = b.id
+    · exact .inr (by rw [h a ha b hb he]; exact ⟨rfl, rfl⟩)
+    · exact .inl he
+
+/-- A fresh batch whose ids are unique keeps a store's ids unique. -/
+theorem Graph.IdsUnique.append {g : Graph} {B : List Fact} (hg : g.IdsUnique) (hB : Graph.IdsUnique B)
+    (hf : Fresh g B) : (g ++ B).IdsUnique := by
+  intro a ha b hb he
+  rcases List.mem_append.1 ha with ha | ha <;> rcases List.mem_append.1 hb with hb | hb
+  · exact hg a ha b hb he
+  · exact absurd he (hf.idNew a ha b hb)
+  · exact absurd he.symm (hf.idNew b hb a ha)
+  · exact hB a ha b hb he
+
+/-- **The store's ids are unique**, after any history: what the store-order
+theorems assume (`Replicator.read_perm`, `Proofs/StoreOrder.lean`). -/
+theorem Replicator.run_idsUnique (P : Policy) (evs : List Event) : (Replicator.run P evs).store.IdsUnique := by
+  unfold Replicator.run
+  suffices ∀ r : Replicator, r.store.IdsUnique → (evs.foldl (step P) r).store.IdsUnique from this _ nofun
+  induction evs with
+  | nil => exact fun _ h => h
+  | cons e evs ih =>
+    refine fun r hr => ih _ ?_
+    cases e with
+    | write u k o => show (r.write P u k o).1.store.IdsUnique; rw [write_store]; exact hr
+    | save B =>
+      by_cases h : r.store.accepts B
+      · simp only [step, h, ite_true]
+        exact hr.append ((isIdsUnique_iff B).1 (by simp_all [Graph.accepts])) (fresh_of_accepts h)
       · simpa [step, h] using hr
 
 /-- On a closed store, a batch with the facts the store already holds dropped

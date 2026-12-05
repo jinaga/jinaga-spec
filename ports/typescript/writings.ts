@@ -19,7 +19,7 @@
 // writings of a specification, renamed or reordered, have the same writings.
 
 import { negativesOf } from "./feed-builder.ts";
-import { freeIn, isWellFormed } from "./well-formed.ts";
+import { descendants, freeIn, isWellFormed } from "./well-formed.ts";
 import type { Component, Condition, Label, Match, Projection, Role, Specification } from "./well-formed.ts";
 
 /* ---------------- Orders ---------------- */
@@ -461,6 +461,37 @@ export function writingsOf(n: Specification): Specification[] {
         .filter(w => isWellFormed(w));
 }
 
+/* ---------------- A bound on the writings ---------------- */
+
+const factorial = (n: number): number => n <= 1 ? 1 : n * factorial(n - 1);
+const product = (ns: number[]): number => ns.reduce((a, b) => a * b, 1);
+
+/** The bound on the writings of a level: `(1 + c · 2ⁿ⁻¹) ·` its matches' bounds (`levelBound`). */
+const levelBound = (ms: Match[]): number =>
+    (1 + ms.filter(cuts).length * 2 ** Math.max(ms.length - 1, 0)) * product(ms.map(m => conditionsBound(m.conditions)));
+
+/** The bound on the writings of a match's conditions (`conditionsBound`). */
+const conditionsBound = (cs: Condition[]): number => {
+    const e = cs.filter(c => c.type !== "path" && !isPlainCondition(c)).length;
+    return Math.min(factorial(e), 1 + e * 2 ** Math.max(e - 1, 0)) *
+        product(cs.flatMap(c => c.type === "path" ? [] : [levelBound(c.matches)]));
+};
+
+const projectionBound = (p: Projection): number =>
+    p.type !== "composite" ? 1 : product(p.components.flatMap(c => c.type !== "specification" ? [] :
+        [levelBound(c.matches) * projectionBound(c.projection)]));
+
+/**
+ * The bound on the writings of the specification, computed without
+ * enumerating them (`Specification.writingBound`): a loader refuses a rule
+ * whose share specification's exceeds `writingLimit` (jinaga-spec#104's limit,
+ * `Rule.check`).
+ */
+export const writingBound = (s: Specification): number => levelBound(s.matches) * projectionBound(s.projection);
+
+/** The most writings a loader enumerates for a rule (`writingLimit`). */
+export const writingLimit = 1000;
+
 /**
  * The specifications but those whose normal form is that of one before them
  * (`firstOfNormalForms`).
@@ -490,3 +521,10 @@ export function firstOfSorted(fs: Specification[]): Specification[] {
 export const isRootedMatches = (ms: Match[]): boolean =>
     ms.every(m => m.conditions.some(c => c.type === "path") &&
         m.conditions.every(c => c.type === "path" || isRootedMatches(c.matches)));
+
+/**
+ * Every match of every descendant, at any depth of condition, has a path
+ * condition (`isRootedDeep`): part of RR-1 (`bound`) and of a rule's check at
+ * policy load (`checkRule`), as jinaga.js's parser refuses a match with none.
+ */
+export const isRootedDeep = (s: Specification): boolean => descendants(s).every(d => isRootedMatches(d.matches));

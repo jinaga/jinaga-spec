@@ -493,6 +493,8 @@ def main (args : List String) : IO UInt32 := do
   let mut unconnectable := 0
   let mut ruleFeedCount := 0
   let mut oneOrderLoses := 0
+  let mut boundTight := 0
+  let mut boundOver := 0
   let mut everyCount := 0
   let mut prunedCount := 0
   let mut normalCaught : List Nat := normalFormMutants.map fun _ => 0
@@ -595,6 +597,14 @@ def main (args : List String) : IO UInt32 := do
         throw <| IO.userError s!"rewriteSpecification changed the normal form:\n{describeSpecification original}"
       normalCaught := (normalCaught.zip normalFormMutants).map fun (n, (_, mu)) =>
         if (mu s').beq (mu original) then n else n + 1
+      -- The loader's bound on the writings (`Specification.writingBound`,
+      -- jinaga-spec#101) holds, before the well-formedness filter too.
+      let n := original.normalize
+      let unfiltered := (levelWritings n.matchList).length * (projectionWritings n.projection).length
+      if unfiltered > original.writingBound then
+        boundOver := boundOver + 1
+        if t.first.isNone then t := { t with first := some s!"{unfiltered} writings, over the bound {original.writingBound}\n{describeSpecification original}" }
+      boundTight := boundTight + (if unfiltered == original.writingBound then 1 else 0)
       -- `Rule.feeds`, from the connected writings enumerated once.
       let ws := R.connectedWritings
       let fs := firstOfNormalForms [] (firstOfSorted [] (ws.flatMap (·.feeds)))
@@ -650,6 +660,7 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"page: {t.page} wrong"
   IO.println s!"deferral: {t.defer} wrong"
   IO.println s!"rule feeds: {written} specifications as rules, {unconnectable} with no connected writing, {prunedCount} connected writings of {everyCount} in every order, {ruleFeedCount} rule feeds; one connected order loses a rule's own feed on {oneOrderLoses}"
+  IO.println s!"writing bound: exceeded on {boundOver} of {written} specifications as rules, reached on {boundTight}"
   for ((label, _), n) in mutants.zip caught do
     IO.println s!"  mutant \"{label}\": caught on {n} of {t.specs + feedCases.length} specifications"
   for ((label, _), n) in normalFormMutants.zip normalCaught do

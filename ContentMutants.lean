@@ -176,11 +176,15 @@ def Prepared.withCorr (k : Prepared) (c : Corr) (feeds contents : Bool) : Prepar
            contents := if contents then k.contents.map (fun (s, _) => (s, k.contentsOf s)) else [] }
 
 /-- `P` prepared, with the feeds and descendants of `specs`, and `Proof.bound`
-of the user queries and the rules' `keySpec`s. -/
+of the user queries and the rules' `keySpec`s. A rule the cost check refuses
+(`Rule.normalizesWithin`) is dropped, as a loader refuses it (`Rule.check`):
+preparing it would normalize it without fuel, so a vector with such a rule
+reads nothing, and dropping it changes no answer a vector can ask for. -/
 def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := false) : Prepared :=
+  let P := { P with rules := P.rules.filter (·.normalizesWithin normalizeFuel) }
   let bounds := if memo then
       ((P.rules.filterMap (·.user)) ++ P.rules.flatMap (·.share.descendants.map (·.keySpec))).map fun q =>
-        (q, isWellFormedDeep q, isConnectedDeep q)
+        (q, isWellFormedDeep q, isConnectedDeep q && isRootedDeep q)
     else []
   let writings := P.rules.map Rule.connectedWritings
   let k : Prepared := { policy := P, writings, rules := (default : Corr).rules P writings, bounds }
@@ -196,11 +200,11 @@ def Prepared.feeds (k : Prepared) (p : Proof) : List (Proof × List (List Corrs)
   fs.map fun (f, cs) => (p.feedProof f, cs)
 
 /-- `Proof.bound`; a mutant leaves out the check that the specification is
-well formed, or that it is connected. -/
+well formed, or that it is connected and rooted. -/
 def Prepared.bound (k : Prepared) (q : Proof) (wellFormed connected : Bool := true) : Bool :=
   let (w, c) := match k.bounds.find? (·.1 == q.spec) with
     | some (_, b) => b
-    | none => (isWellFormedDeep q.spec, isConnectedDeep q.spec)
+    | none => (isWellFormedDeep q.spec, isConnectedDeep q.spec && isRootedDeep q.spec)
   q.givens.length == q.spec.given.length && (!wellFormed || w) && (!connected || c)
 
 /-- `Rule.contentMatches`, rule by rule, each with the proof's descendant it
@@ -459,6 +463,8 @@ structure Mutant where
   /-- A save stores a batch only if the store and the batch hold every
   predecessor it names. -/
   checkClosed : Bool := true
+  /-- A save stores a batch only if it gives no id to two different facts. -/
+  checkIdsUnique : Bool := true
 
 /-- `k` with `m`'s correspondences. -/
 def Mutant.prepare (m : Mutant) (k : Prepared) : Prepared :=
@@ -505,7 +511,8 @@ def writeWith (m : Mutant) (P : Policy) (r : Replicator) (user : Option User) (k
 
 def stepWith (m : Mutant) (P : Policy) (r : Replicator) : Event → Replicator
   | .save B =>
-    if (!m.checkFresh || isFresh r.store B) && (!m.checkClosed || isClosed r.store B) then
+    if (!m.checkFresh || isFresh r.store B) && (!m.checkClosed || isClosed r.store B) &&
+        (!m.checkIdsUnique || isIdsUnique B) then
       { r with store := r.store ++ B }
     else r
   | .write u key o => (writeWith m P r u key o).1
@@ -554,6 +561,23 @@ def corrMutants : List (String × Corr) := [
   ("read_admitted: take only the first correspondence", { cmp := fun s t => (({} : Compare).cmp s t).take 1 })
 ]
 
+/-- The mutants that differ from the handlers only on a policy the loader
+refuses (`Policy.check`, jinaga-spec#101): every descendant of a loaded rule
+is well formed, so its key specification is (`Specification.isKeyRunnable`),
+and its user query is bound (`Rule.userBound`). The content vectors catch
+them (`rule-declares-reserved-label`, `user-query-not-bound`);
+`check-content`, whose policies all load, does not try them. -/
+def refusedPolicyMutants : List String :=
+  ["admits_iff: run a rule's key specification without checking it is well formed",
+   "admits_iff: run a rule's user query without checking it is bound"]
+
+/-- The mutants `check-content` does not try: those of `refusedPolicyMutants`,
+and the save that does not check a batch's ids, which differs only on a
+batch giving one id to two facts, which the random histories never build (each
+fact has its own id). The content vectors catch it (`batch-ids-not-unique`). -/
+def vectorOnlyMutants : List String :=
+  refusedPolicyMutants ++ ["run_idsUnique: store a batch that gives one id to two facts"]
+
 def mutants : List (String × Mutant) :=
   admissionMutants.map (fun (label, a) => (label, { admits := a.admits })) ++
   corrMutants.map (fun (label, c) => (label, { corr := some c })) ++ [
@@ -568,7 +592,9 @@ def mutants : List (String × Mutant) :=
   ("RR-1: check only the top-level specification",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormed p.spec }),
   ("RR-1: skip the connectedness check",
-    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec }),
+    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isRootedDeep p.spec }),
+  ("RR-1: skip the check that every match has a path condition",
+    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isConnectedDeep p.spec }),
   ("SEC-2: store bytes without hashing them", { checkHash := false }),
   ("SEC-3: authorize the fact's presence, not the writer", { mayCreate := fun _ _ _ _ => true }),
   ("SEC-3: map a key to stored bytes of the same hash", { hashShortcut := true }),
@@ -577,7 +603,8 @@ def mutants : List (String × Mutant) :=
   ("SEC-5: answer a repeat upload before checking the writer", { repeatFirst := true }),
   ("write_tooLarge: check the hash before the constraints", { hashFirst := true }),
   ("save_fresh: store a batch without checking it is fresh", { checkFresh := false }),
-  ("run_closed: store a batch that names a predecessor not stored", { checkClosed := false })
+  ("run_closed: store a batch that names a predecessor not stored", { checkClosed := false }),
+  ("run_idsUnique: store a batch that gives one id to two facts", { checkIdsUnique := false })
 ]
 
 

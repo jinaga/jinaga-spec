@@ -13,12 +13,14 @@
     {"type": "Member",
      "predecessors": [{"role": "group", "id": 2}, {"role": "user", "id": 101}],
      "id": 41}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"save":
    [{"type": "Document",
      "predecessors": [{"role": "group", "id": 1}],
      "id": 10}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"write": {"user": 100, "key": 10, "bytes": "plan"},
@@ -27,6 +29,7 @@
    [{"type": "Comment",
      "predecessors": [{"role": "group", "id": 2}, {"role": "doc", "id": 10}],
      "id": 22}],
+   "idsUnique": true,
    "fresh": true,
    "closed": true},
   {"read": {"user": 101, "key": 10, "givens": [2]},
@@ -108,6 +111,7 @@
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "g"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "refusal": null,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -178,6 +182,7 @@
              "labelRight": "d"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "refusal": null,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -258,6 +263,7 @@
          "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
          "labelRight": "d"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "refusal": null,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -325,6 +331,7 @@
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "d"}]}],
      "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+    "refusal": null,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -361,6 +368,7 @@
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "m"}]}],
      "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]},
+    "refusal": null,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -410,6 +418,7 @@
          "exists": false}]}],
      "given":
      [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+    "refusal": null,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":

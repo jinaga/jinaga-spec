@@ -119,6 +119,7 @@
             "labelRight": "c"}]}],
         "exists": false}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "refusal": null,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":

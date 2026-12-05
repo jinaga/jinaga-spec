@@ -719,10 +719,23 @@ def answerToJson (x : Held) (r : Response) : Json :=
   Json.mkObj ([("hold", Json.num x.id), ("status", Json.num r.status), ("code", r.code)] ++
     match r with | .ok o => [("bytes", Json.str o)] | _ => [])
 
+/-- A rule's refusal at policy load (`Rule.check`), as the vectors name it. -/
+def refusalName : RuleRefusal → String
+  | .notWellFormed => "notWellFormed"
+  | .notRooted => "notRooted"
+  | .userNotBound => "userNotBound"
+  | .tooManyWritings => "tooManyWritings"
+  | .normalizationTooCostly => "normalizationTooCostly"
+  | .notConnectable => "notConnectable"
+
 def rulesToJson (rules : List Rule) : Json :=
   Json.arr (rules.map fun r =>
     Json.mkObj [("share", specificationToJson r.share), ("shareText", describeSpecification r.share),
-      ("connectable", r.isConnectable), ("normalForm", specificationToJson r.share.normalize),
+      -- A rule the cost check refuses is never normalized (`Rule.normalizesWithin`):
+      -- its `connectable` and `normalForm` are null.
+      ("connectable", if r.normalizesWithin normalizeFuel then Json.bool r.isConnectable else Json.null),
+      ("normalForm", if r.normalizesWithin normalizeFuel then specificationToJson r.share.normalize else Json.null),
+      ("refusal", match r.check with | some e => Json.str (refusalName e) | none => Json.null),
       ("fuelLeft", match r.fuelLeft normalizeFuel with | some n => Json.num n | none => Json.null),
       ("user", match r.user with | some q => specificationToJson q | none => Json.null),
       ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray
@@ -784,7 +797,8 @@ def contentVector (c : ContentCase) : Json := Id.run do
     match step with
     | .event (.save B) =>
       steps := steps.push (Json.mkObj ([("save", Json.arr (B.map factToJson).toArray),
-        ("fresh", isFresh r.store B), ("closed", isClosed r.store B)] ++
+        ("fresh", isFresh r.store B), ("closed", isClosed r.store B),
+        ("idsUnique", isIdsUnique B)] ++
         if as.isEmpty then [] else [("answers", answers)]))
       r := r.step P (.save B)
     | .event (.write u k o) =>

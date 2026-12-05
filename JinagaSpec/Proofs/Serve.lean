@@ -236,12 +236,12 @@ its givens, every fact tupled for `u`, and `B` is fresh to `H`: per-feed
 permission is enough for facts. With `H` the relevant facts and the givens'
 ancestors, in the store's order, the read is a function of them alone. -/
 theorem reads_relevant {P : Policy} {p : Proof} {u : User} {H B : Graph} (hb : p.bound = true)
-    (hd : P.distributes u p (H ++ B) = true) (hf : Fresh H B) (hr : ∀ d ∈ p.spec.descendants, RootedMatches d.matchList)
+    (hd : P.distributes u p (H ++ B) = true) (hf : Fresh H B)
     (henv : Settled B (p.spec.bindGivens p.givens))
     (hgiv : ∀ l ∈ p.spec.given, H.has (p.spec.bindGivens p.givens) l = true)
     (hrel : ∀ x, P.Tupled (H ++ B) u x → Outside B x) :
     ∀ r, p.spec.Reads H (p.spec.bindGivens p.givens) r ↔ p.spec.Reads (H ++ B) (p.spec.bindGivens p.givens) r := by
-  refine feeds_cover_renamed (p.bound_iff.mp hb).2.1 hr hf henv hgiv fun id hid => hrel id ?_
+  refine feeds_cover_renamed (p.bound_iff.mp hb).2.1 (p.bound_iff.mp hb).2.2.2 hf henv hgiv fun id hid => hrel id ?_
   obtain ⟨f, hf', hid⟩ := List.mem_flatMap.mp hid
   obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
   simp only [Policy.distributes, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, Proof.feeds, List.mem_map,

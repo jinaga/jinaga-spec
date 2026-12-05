@@ -25,7 +25,10 @@
 // store) must equal `relevant`, under both (jinaga-spec#104). Each rule's
 // `connectable` must equal the port's `isConnectable` (`Rule.isConnectable`):
 // whether some writing of it connects every feed and reads as it does, which
-// `admits_local` (T6) asks of every rule; and `normalForm` the port's
+// `admits_local` (T6) asks of every rule; and its `refusal` the port's
+// `checkRule` (`Rule.check`), the loader's check, null for a rule it accepts,
+// and `checkPolicy` must name the first rule refused (jinaga-spec#101);
+// and `normalForm` the port's
 // `normalize` of its share specification (`Specification.normalize`), unknowns
 // named canonically.
 import { deepStrictEqual } from "node:assert";
@@ -33,7 +36,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Fact, FactId, Policy, Proof } from "./content-store.ts";
-import { fuelLeft, isClosed, isConnectable, isFresh, normalizeFuel } from "./content-store.ts";
+import { checkPolicy, checkRule, fuelLeft, isClosed, isConnectable, isFresh, isIdsUnique, normalizeFuel } from "./content-store.ts";
 import { FactReader } from "./fact-read.ts";
 import { normalize } from "./writings.ts";
 
@@ -71,10 +74,16 @@ function run(Store: any, label: string): number {
         if (holds(v) && typeof store.hold !== "function") { skipped++; continue; }
         const problems: string[] = [];
         v.policy.rules.forEach((r: any, i: number) => {
-            if (isConnectable(r) !== r.connectable) problems.push(`rule ${i}: isConnectable is ${!r.connectable}`);
-            try { deepStrictEqual(asJson(normalize(r.share)), r.normalForm); } catch { problems.push(`rule ${i}: another normal form`); }
+            // A rule the cost check refuses is never normalized: null `connectable` and `normalForm`.
+            if (r.normalForm !== null && isConnectable(r) !== r.connectable) problems.push(`rule ${i}: isConnectable is ${!r.connectable}`);
+            if (checkRule(r) !== r.refusal) problems.push(`rule ${i}: checkRule is ${checkRule(r)}, expected ${r.refusal}`);
+            if (r.normalForm !== null)
+                try { deepStrictEqual(asJson(normalize(r.share)), r.normalForm); } catch { problems.push(`rule ${i}: another normal form`); }
             if ((fuelLeft(normalizeFuel, r) ?? null) !== r.fuelLeft) problems.push(`rule ${i}: fuel left ${fuelLeft(normalizeFuel, r)}, expected ${r.fuelLeft}`);
         });
+        const first = v.policy.rules.findIndex((r: any) => r.refusal !== null);
+        if ((checkPolicy(v.policy.rules)?.rule ?? -1) !== first)
+            problems.push(`checkPolicy names rule ${checkPolicy(v.policy.rules)?.rule}, expected ${first}`);
         const expectAnswers = (i: number, actual: any, expected: any) => {
             try { deepStrictEqual(actual ?? [], expected ?? []); }
             catch { problems.push(`step ${i}: answers ${JSON.stringify(actual)}, expected ${JSON.stringify(expected ?? [])}`); }
@@ -84,6 +93,7 @@ function run(Store: any, label: string): number {
             if (step.save) {
                 if (isFresh(store.store, step.save) !== step.fresh) problems.push(`step ${i}: isFresh is ${!step.fresh}`);
                 if (isClosed(store.store, step.save) !== step.closed) problems.push(`step ${i}: isClosed is ${!step.closed}`);
+                if (isIdsUnique(step.save) !== step.idsUnique) problems.push(`step ${i}: isIdsUnique is ${!step.idsUnique}`);
                 const answers = store.save(step.save as Fact[]);
                 if (typeof store.hold === "function") expectAnswers(i, answers, step.answers);
                 return;

@@ -47,21 +47,6 @@ namespace JinagaSpec
 
 variable {g : Graph}
 
-mutual
-  theorem isRootedMatches_iff : ∀ ms : List Match, isRootedMatches ms = true ↔ RootedMatches ms
-    | [] => by simp [isRootedMatches, RootedMatches]
-    | .mk _ cs :: rest => by
-      simp only [isRootedMatches, RootedMatches, Bool.and_eq_true, List.any_eq_true, isRootedConditions_iff cs,
-        isRootedMatches_iff rest, and_assoc]
-
-  theorem isRootedConditions_iff : ∀ cs : List Condition, isRootedConditions cs = true ↔ RootedConditions cs
-    | [] => by simp [isRootedConditions, RootedConditions]
-    | .path _ :: cs => by simp only [isRootedConditions, RootedConditions, isRootedConditions_iff cs]
-    | .existential _ ms :: cs => by
-      simp only [isRootedConditions, RootedConditions, Bool.and_eq_true, isRootedMatches_iff ms,
-        isRootedConditions_iff cs]
-end
-
 /-! ## What a connected writing gives -/
 
 /-- A writing a rule's feeds come from has descendants that are well formed
@@ -70,7 +55,7 @@ theorem Rule.mem_connectedWritings {R : Rule} {W : Specification} (h : W ∈ R.c
     (∀ d ∈ W.descendants, WellFormed d) ∧ (∀ d ∈ W.descendants, RootedMatches d.matchList) ∧
       ∀ f ∈ W.feeds, isJoined f = true := by
   simp only [Rule.connectedWritings, Specification.writings, writingsOf, List.mem_filter, Specification.isFeedable,
-    Bool.and_eq_true, List.all_eq_true, isRootedMatches_iff] at h
+    Bool.and_eq_true, List.all_eq_true, isRootedDeep_iff, isRootedMatches_iff] at h
   exact ⟨(isWellFormedDeep_iff W).1 h.1.2, h.2.1, h.2.2⟩
 
 theorem Rule.mem_writingFeeds {R : Rule} {f : Specification} :
@@ -90,7 +75,7 @@ def Rule.Connectable (R : Rule) : Prop :=
 
 theorem Rule.isConnectable_iff {R : Rule} : R.isConnectable = true ↔ R.Connectable := by
   simp only [Rule.isConnectable, Rule.connectedWritings, Specification.isFeedable, Specification.readsAs,
-    List.any_eq_true, List.mem_filter, Bool.and_eq_true, List.all_eq_true, isRootedMatches_iff, beq_iff_eq,
+    List.any_eq_true, List.mem_filter, Bool.and_eq_true, List.all_eq_true, isRootedDeep_iff, beq_iff_eq,
     Rule.Connectable, Prod.forall, and_assoc]
 
 /-- The connected writing `Rule.Connectable` names reads as the rule. -/

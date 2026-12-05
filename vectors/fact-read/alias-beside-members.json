@@ -88,6 +88,7 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+   "refusal": null,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":

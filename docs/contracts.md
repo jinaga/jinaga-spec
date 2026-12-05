@@ -164,9 +164,20 @@ correspondence fixes, the rule's user query yields the reader (or the rule
 has none); and the rule descendant's own matches, from that assignment, bind
 an unknown to the key (`Specification.keyProof`). The presented
 specification's projection plays no part (`admits_erase`). It checks
-`Proof.bound` first (`Proof.bound_iff`): the given count, `isWellFormedDeep`
-and `isConnectedDeep`, and the same of each user query and key specification
-before reading it. Its check, `Proof.confirms`, assumes every descendant well
+`Proof.bound` first (`Proof.bound_iff`): the given count, `isWellFormedDeep`,
+`isConnectedDeep` and `isRootedDeep` (every match at any depth has a path
+condition, jinaga-spec#101), and the same of each user query, and
+`isKeyRunnable` of each key specification, before reading it. The policy is
+checked once, when a replicator loads it (`Policy.check`, `Rule.check`,
+decided by `Rule.check_eq_none`; the port's `checkPolicy` and `loadPolicy`):
+it is refused, naming the rule, unless every rule's share specification has
+every descendant well formed and rooted, its user query is bound
+(`Rule.userBound`), its bound on its writings is at most 1000
+(`Specification.writingBound`), it normalizes within `normalizeFuel` steps
+(`Rule.normalizesWithin`), and the rule is connectable
+(`Rule.isConnectable`). `admits_local` and `read_local` assume every rule
+connectable, which a policy it accepts gives; no other theorem asks anything
+of the policy. Its check, `Proof.confirms`, assumes every descendant well
 formed (`confirms_eq_yields`).
 `ports/typescript/content-store.ts` runs the same checks (`bound`), and
 also refuses a proof with conditions on a given, which Lean's `Specification`
@@ -193,7 +204,7 @@ these checks, in this order, and the port (`ports/typescript/fact-read.ts`,
 | check | answer if it fails | what it establishes |
 |---|---|---|
 | a user | 401 | |
-| `Proof.bound` | 400 | the given count, `isWellFormedDeep`, `isConnectedDeep`, and the same of each user query (`Proof.bound_iff`); every descendant `WellFormed`, the hypothesis of `projectsOutputs_sound` |
+| `Proof.bound` | 400 | the given count, `isWellFormedDeep`, `isConnectedDeep`, `isRootedDeep`, and the same of each user query (`Proof.bound_iff`); every descendant `WellFormed`, the hypothesis of `projectsOutputs_sound`, and `RootedMatches`, the hypothesis T3 (`reads_relevant`) and `readFacts_local` read from it (jinaga-spec#101) |
 | `Policy.distributes` | 403 | at least one feed; every feed has the canonical form of some rule's feed, tuple included (`Specification.correspondences`), different feeds possibly different rules, under whose assignment (the one the correspondence fixes) that rule's user query yields the reader, or the rule has none (`Policy.Consistent`, `distributes_consistent`) |
 | `Specification.projectsOutputs` | 403 | every projected label, at every depth, is not an input (`Specification.isInput`: a given, or an unknown its matches equate with one), or is reached by a path condition `m->roles = l` from a projected label `m` of the same descendant that is not an input |
 

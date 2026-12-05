@@ -445,16 +445,35 @@ hash function:
   allows, connects every feed and reads as the rule does. A rule's feeds are
   the same for the life of a policy: a port computes them once, when it
   loads the policy (`ports/typescript/README.md`). A port must
-  compute the same; `admits_local` (T6) assumes it of every rule, and
-  `rule-without-connected-order` has a rule for which it is false. Each rule
-  also carries `normalForm`, the normal form of its share specification
+  compute the same, and `rule-without-connected-order` has a rule for which
+  it is false. Each rule also carries `refusal` (`Rule.check`,
+  jinaga-spec#101): why a loader refuses it, the first of `notWellFormed`
+  (a descendant of its share specification not well formed), `notRooted` (a
+  match at any depth with no path condition), `userNotBound` (a user query
+  that `bound` would refuse with the share specification's givens: it would
+  name nobody), `tooManyWritings` (the share
+  specification's `writingBound` over 1000, jinaga-spec#104's limit),
+  `normalizationTooCostly` (normalizing it and its feeds takes more than
+  `normalizeFuel` steps: `fuelLeft` null, jinaga-spec#104's cost check) and
+  `notConnectable` (not
+  `connectable`), or null if it accepts it. A port's loader must compute the
+  same and refuse a policy with any rule it refuses, naming the first; T6 on
+  the content read (`admits_local`) asks only that every rule be
+  connectable, as a policy it accepts is. The
+  negative vectors are `rule-declares-reserved-label`,
+  `rule-match-without-a-path`, `rule-user-query-without-a-path`,
+  `user-query-not-bound`, `rule-with-too-many-writings`,
+  `rule-normalization-too-costly` and `rule-without-connected-order`; the
+  handlers answer under their rules all the same. Each rule also carries `normalForm`, the normal form of its share specification
   (`Specification.normalize`, `NormalForm.lean`: unknowns named `u0`, `u1`,
   ... canonically, matches and conditions sorted, projections dropped), which
   a port's normal form must equal: it is what makes the rule's feeds the
   same for every legal renaming and reordering of it; and `fuelLeft`, what
   the searches for the normal forms of the rule and its writing feeds leave
   of `normalizeFuel` steps (`Rule.fuelLeft`), or null if they need more, in
-  which case a policy refuses the rule at load. `rule-reuses-a-label` has a
+  which case a policy refuses the rule at load (`normalizationTooCostly`),
+  and its `normalForm` and `connectable` are null: a loader never computes
+  them. `rule-reuses-a-label` has a
   rule whose two negative conditions declare one label, written again with
   them apart: a renaming that is no function of names, so the normal forms
   differ, while the fact read and Relevant(u, G) are the same.
@@ -482,8 +501,11 @@ the same types, jinaga/jinaga.js#477), `symmetric-givens` (a symmetric rule,
 both assignments), `givens-equated` and `given-named-twice` (two givens stay
 two facts), with its positive control `comments-in-the-shared-group`,
 `dropped-identity` (without the rule's `e = d`, jinaga/jinaga.js#478) and
-`archived-documents` pin the givens. `type-mismatch` and `label-before-walk`
-are bound proofs no rule matches; they are refused with 403.
+`archived-documents` pin the givens. `type-mismatch` is a bound proof no
+rule matches; it is refused with 403. `label-before-walk` reaches `x` only
+through an existential condition, so it is not bound (`isRootedDeep`,
+jinaga-spec#101): 400; `fact-read/match-without-a-path` is the same for the
+fact read.
 
 A rule's user query is checked as a proof is (jinaga-spec#94): one that is
 not bound names no one (`user-query-not-bound`). A rule descendant whose key
@@ -512,8 +534,11 @@ document-first rule.
 A save is a batch: `save` holds its facts, `fresh` says whether the batch
 is fresh on the store before it (`isFresh`: no stored fact has the id of one of
 its facts, or names one as a predecessor), and `closed` whether every
-predecessor its facts name is in the store or the batch (`isClosed`). A batch
-that is not both is not stored at all; a replicator first drops the facts it
+predecessor its facts name is in the store or the batch (`isClosed`), and
+`idsUnique` whether no two of its facts share an id unless they are the same
+fact (`isIdsUnique`, jinaga-spec#101: the store-order theorems assume the
+store's ids unique, `Replicator.run_idsUnique`; `batch-ids-not-unique`). A
+batch that is not all three is not stored at all; a replicator first drops the facts it
 already holds, and what remains of a closed batch is then fresh
 (`Closed.fresh_new`).
 

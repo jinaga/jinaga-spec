@@ -179,6 +179,7 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "refusal": null,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -249,6 +250,7 @@
             "labelRight": "d"}]}],
         "exists": false}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "refusal": null,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -329,6 +331,7 @@
         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "refusal": null,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -396,6 +399,7 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+   "refusal": null,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -432,6 +436,7 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "m"}]}],
     "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]},
+   "refusal": null,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -481,6 +486,7 @@
         "exists": false}]}],
     "given":
     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+   "refusal": null,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":

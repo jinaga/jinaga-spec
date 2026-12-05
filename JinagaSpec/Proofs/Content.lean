@@ -255,13 +255,15 @@ theorem confirms_eq_yields {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, Well
 
 /-- What `Proof.bound` checks (RR-1): a fact for every given, every
 descendant of the specification well formed, which `confirms_eq_yields`
-assumes, and the specification connected. -/
+assumes, the specification connected, and every match of every descendant
+with a path condition, which T3 (`reads_relevant`) assumes. -/
 def Proof.Bound (p : Proof) : Prop :=
-  p.givens.length = p.spec.given.length ∧ (∀ d ∈ p.spec.descendants, WellFormed d) ∧ ConnectedDescendants p.spec
+  p.givens.length = p.spec.given.length ∧ (∀ d ∈ p.spec.descendants, WellFormed d) ∧ ConnectedDescendants p.spec ∧
+    ∀ d ∈ p.spec.descendants, RootedMatches d.matchList
 
 /-- **`Proof.bound_iff`.** `Proof.bound` decides `Proof.Bound`. -/
 theorem Proof.bound_iff (p : Proof) : p.bound = true ↔ p.Bound := by
-  simp [Proof.bound, Proof.Bound, isWellFormedDeep_iff, isConnectedDeep_iff, Bool.and_assoc]
+  simp [Proof.bound, Proof.Bound, isWellFormedDeep_iff, isConnectedDeep_iff, isRootedDeep_iff, Bool.and_assoc]
 
 /-- With a bound proof, `read` asks `Policy.admits`. -/
 theorem Replicator.read_bound {P : Policy} {r : Replicator} (hb : p.bound = true) :
@@ -273,7 +275,7 @@ theorem Replicator.read_bound {P : Policy} {r : Replicator} (hb : p.bound = true
 
 /-- **RR-1.** An authenticated read is refused with 400 exactly when the proof
 is not bound: a given without a fact, a descendant that is not well formed,
-or a specification that is not connected. -/
+a specification that is not connected, or a match with no path condition. -/
 theorem read_badRequest {P : Policy} {r : Replicator} :
     r.read P (some u) key p = .badRequest ↔ ¬ p.Bound := by
   rw [← p.bound_iff]
@@ -450,6 +452,16 @@ theorem mapM_isSome {α β : Type} {f : α → Option β} : ∀ {L : List α}, (
     obtain ⟨y, hy⟩ := Option.isSome_iff_exists.1 (h x List.mem_cons_self)
     obtain ⟨ys, hys⟩ := mapM_isSome fun z hz => h z (List.mem_cons_of_mem _ hz)
     exact ⟨y :: ys, by simp [List.mapM_cons, hy, hys]⟩
+
+/-- Givens drawn from `f`, one for each item. -/
+theorem length_of_mapM {α β : Type} {f : α → Option β} : ∀ {L : List α} {ys : List β}, L.mapM f = some ys →
+    ys.length = L.length
+  | [], _, h => by cases h; rfl
+  | x :: L, _, h => by
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at h
+    obtain ⟨_, -, ys, hys, rfl⟩ := h
+    simp [length_of_mapM hys]
 
 /-- **The converse of `keyProof_sound`.** The key proof confirms every key
 `d` binds under `a`. -/

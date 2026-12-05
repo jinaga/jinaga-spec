@@ -36,8 +36,9 @@
 // its key specification well formed, not connected: the read evaluates it and
 // never serves it as feeds, and the order its matches are written in, which
 // decides whether its feeds are joined, is not part of its meaning
-// (`returns_indistinguishable`, jinaga-spec#94; jinaga-spec#101 reuses the
-// check to validate a policy's rules).
+// (`returns_indistinguishable`, jinaga-spec#94). A policy is checked once,
+// when it is loaded (`checkPolicy`, `loadPolicy`, jinaga-spec#101); the
+// handlers still check what they run, since they run on any policy.
 //
 // The fact read (./fact-read.ts) still decides by feeds: every feed of the
 // proof has the canonical form of a rule's feed, tuple included, under whose
@@ -56,7 +57,7 @@ import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, equivalent, usedGiven } from "./canonical.ts";
 import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
-import { firstOfNormalForms, firstOfSorted, isRootedMatches, normalizeWithin, writings, writingsOf } from "./writings.ts";
+import { firstOfNormalForms, firstOfSorted, isRootedDeep, isRootedMatches, normalizeWithin, writingBound, writingLimit, writings, writingsOf } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
 
 export type FactId = number;
@@ -125,7 +126,8 @@ export const hasGivenConditions = (specification: Specification): boolean =>
 
 /**
  * Every given is bound, no given carries conditions, every descendant is
- * well formed, and the specification is connected (RR-1, `Proof.bound`).
+ * well formed, the specification is connected, and every match at any depth
+ * has a path condition (RR-1, `Proof.bound`; `isRootedDeep`, jinaga-spec#101).
  * Lean's `Specification` cannot express
  * conditions on a given, so `bound` refuses them rather than ignore them; a
  * later extension could reduce them to a match instead (`reduceGivenConditions`,
@@ -133,7 +135,7 @@ export const hasGivenConditions = (specification: Specification): boolean =>
  */
 export const bound = (proof: Proof): boolean =>
     proof.givens.length === proof.specification.given.length && !hasGivenConditions(proof.specification) &&
-    isWellFormed(proof.specification) && isConnectedDeep(proof.specification);
+    isWellFormed(proof.specification) && isConnectedDeep(proof.specification) && isRootedDeep(proof.specification);
 
 /**
  * The rule's user query, run with the facts `a` gives the share
@@ -157,7 +159,7 @@ export function userProof(rule: Rule, a: Env): Proof | undefined {
  * (`Specification.isFeedable`).
  */
 export const isFeedable = (w: Specification): boolean =>
-    descendants(w).every(d => isRootedMatches(d.matches)) && specificationFeeds(w).every(f => isJoined(f));
+    isRootedDeep(w) && specificationFeeds(w).every(f => isJoined(f));
 
 /** The writings of the rule's share specification that connect every feed (`Rule.connectedWritings`). */
 export const connectedWritings = (rule: Rule): Specification[] => writings(rule.share).filter(isFeedable);
@@ -247,8 +249,8 @@ export const keySpec = (d: Specification): Specification => ({
  * The check on a rule's descendant before the content read runs it: its key
  * specification is well formed (`Specification.isKeyRunnable`). Invariant
  * under writing the matches in any order the scope allows, the conditions in
- * any order, and the unknowns under any legal names; jinaga-spec#101's policy
- * validation asks it of each descendant of each rule's share specification.
+ * any order, and the unknowns under any legal names. A rule `checkRule`
+ * accepts has every descendant well formed, which asks more.
  */
 export const isKeyRunnable = (d: Specification): boolean => isWellFormed(keySpec(d));
 
@@ -273,10 +275,65 @@ export function readsAs(s: Specification, w: Specification): boolean {
 /**
  * The rule has a writing that connects every feed and reads as the rule does
  * (`Rule.isConnectable`, which decides `Rule.Connectable`): what
- * `admits_local` (T6) asks of each rule. jinaga-spec#101's policy validation
- * will refuse a rule that fails it.
+ * `admits_local` (T6) asks of each rule. A loader refuses a rule that fails
+ * it (`checkRule`).
  */
 export const isConnectable = (rule: Rule): boolean => connectedWritings(rule).some(w => readsAs(rule.share, w));
+
+/** Why a loader refuses a rule (`RuleRefusal`). */
+export type RuleRefusal = "notWellFormed" | "notRooted" | "userNotBound" | "tooManyWritings" | "normalizationTooCostly" | "notConnectable";
+
+/**
+ * The rule's user query, if any, is one `bound` passes with the share
+ * specification's givens (`Rule.userBound`): otherwise it counts for nothing,
+ * and the rule names nobody.
+ */
+export const userBound = (rule: Rule): boolean =>
+    rule.user === null || bound({ specification: rule.user, givens: rule.share.given.map(() => 0) } as Proof);
+
+/**
+ * The loader's check of a rule (`Rule.check`, jinaga-spec#101): the first
+ * refusal, cheapest first, so that the writings are enumerated only for a rule
+ * that passes the others; or null. `Rule.check_eq_none` proves it accepts
+ * exactly the rules whose share specification's descendants are well formed
+ * and rooted, whose user query is bound, whose bound on its writings is
+ * within the limit, which normalize within `normalizeFuel` steps, and which
+ * are connectable; T6 on the content read assumes
+ * the last.
+ */
+export function checkRule(rule: Rule): RuleRefusal | null {
+    // Conditions on a given, which Lean's `Specification` cannot express, are
+    // refused here as `bound` refuses them in a proof.
+    if (!isWellFormed(rule.share) || hasGivenConditions(rule.share)) return "notWellFormed";
+    if (!isRootedDeep(rule.share)) return "notRooted";
+    if (!userBound(rule)) return "userNotBound";
+    if (writingBound(rule.share) > writingLimit) return "tooManyWritings";
+    if (!normalizesWithin(normalizeFuel, rule)) return "normalizationTooCostly";
+    if (!isConnectable(rule)) return "notConnectable";
+    return null;
+}
+
+/** The first rule the loader refuses, by index, and why; null if the policy loads (`Policy.check`). */
+export function checkPolicy(rules: Rule[]): { rule: number; refusal: RuleRefusal } | null {
+    for (let i = 0; i < rules.length; i++) {
+        const refusal = checkRule(rules[i]);
+        if (refusal !== null) return { rule: i, refusal };
+    }
+    return null;
+}
+
+/**
+ * Load a policy, as a replicator does once at startup: refuse it, naming the
+ * rule and why, if `checkPolicy` refuses a rule. The handlers below run on any
+ * policy, as `Replicator.read` does; the theorems that assume a valid policy
+ * (`admits_local`, `read_local`) cover only one loaded this way.
+ */
+export function loadPolicy(policy: Policy): Policy {
+    const refused = checkPolicy(policy.rules);
+    if (refused !== null)
+        throw new Error(`Distribution rule ${refused.rule} is refused: ${refused.refusal}.`);
+    return policy;
+}
 
 /** `keySpec(d)`, run with the facts `a` gives its givens; none if `a` leaves one unbound (`Specification.keyProof`). */
 export function keyProof(d: Specification, a: Env): Proof | undefined {
@@ -316,8 +373,19 @@ export const isFresh = (store: Fact[], batch: Fact[]): boolean =>
 export const isClosed = (store: Fact[], batch: Fact[]): boolean =>
     batch.every(b => b.predecessors.every(p => [...store, ...batch].some(x => x.id === p.id)));
 
-/** A save stores the batch only if it is fresh and closed (`Graph.accepts`). */
-export const accepts = (store: Fact[], batch: Fact[]): boolean => isFresh(store, batch) && isClosed(store, batch);
+/** No two facts of the batch share an id unless they are the same fact (`isIdsUnique`). */
+export const isIdsUnique = (batch: Fact[]): boolean =>
+    batch.every(a => batch.every(b => a.id !== b.id || (a.type === b.type &&
+        a.predecessors.length === b.predecessors.length &&
+        a.predecessors.every((p, i) => p.role === b.predecessors[i].role && p.id === b.predecessors[i].id))));
+
+/**
+ * A save stores the batch only if it is fresh and closed, and gives no id to
+ * two different facts (`Graph.accepts`): so the store's ids are unique
+ * (`Replicator.run_idsUnique`), which the store-order theorems assume.
+ */
+export const accepts = (store: Fact[], batch: Fact[]): boolean =>
+    isFresh(store, batch) && isClosed(store, batch) && isIdsUnique(batch);
 
 export class ContentStore {
     readonly store: Fact[] = [];

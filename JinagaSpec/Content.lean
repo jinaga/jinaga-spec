@@ -131,8 +131,9 @@ def Proof.feedProof (p : Proof) (f : Specification) : Proof := { spec := f, give
 def Proof.feeds (p : Proof) : List Proof := p.spec.feeds.map p.feedProof
 
 /-- Every given is bound, the specification and each of its child
-specifications are well formed, and the specification is connected
-(`isConnectedDeep`) (RR-1). A proof that leaves a given unbound says nothing
+specifications are well formed, the specification is connected
+(`isConnectedDeep`), and every match at any depth has a path condition
+(`isRootedDeep`) (RR-1). A proof that leaves a given unbound says nothing
 about which facts its reader can reach. The replicator's check
 (`Proof.confirms`) is `Proof.yields` only on well-formed descendants
 (`confirms_eq_yields`).
@@ -140,6 +141,11 @@ A disconnected proof is refused as every endpoint that takes a specification
 refuses one (jinaga/jinaga-server#250, jinaga/jinaga.js#436): its results are
 a product, and a replicator's query builders never receive one. No theorem
 needs connectedness; refusing more proofs keeps SEC-1 to SEC-6.
+A match with no path condition is refused as jinaga.js's parser refuses one
+(`matchStructureError`), so no client sends it; T3 (`reads_relevant`) and the
+fact read's T6 (`readFacts_local`) need it: a feed that walks only to
+predecessors reaches nothing the reader is not shown only if every match is
+rooted (jinaga-spec#101).
 `Proof.bound_iff` proves this decides `Proof.Bound`.
 
 `Specification` has no conditions on its givens, so no theorem covers a proof
@@ -147,7 +153,7 @@ that has them. A port whose specification type can carry them (jinaga.js's
 does) refuses such a proof here too: `bound` in
 `ports/typescript/content-store.ts`. -/
 def Proof.bound (p : Proof) : Bool :=
-  p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isConnectedDeep p.spec
+  p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isConnectedDeep p.spec && isRootedDeep p.spec
 
 /-! ## What a proof yields
 
@@ -225,8 +231,7 @@ def Rule.names (R : Rule) (g : Graph) (u : User) (a : Env) : Bool :=
 one of `Specification.writings`), every match at any depth has a path
 condition (`isRootedMatches`, as jinaga.js asks before it builds feeds), and
 every feed is joined (`isJoined`), so that none is a product. -/
-def Specification.isFeedable (W : Specification) : Bool :=
-  W.descendants.all (isRootedMatches ·.matchList) && W.feeds.all isJoined
+def Specification.isFeedable (W : Specification) : Bool := isRootedDeep W && W.feeds.all isJoined
 
 /-- The writings of the rule's share specification whose feeds the replicator
 serves (jinaga-spec#104): the orders the scope allows, at every level, of its
@@ -276,8 +281,8 @@ def Rule.fuelLeft (fuel : Nat) (R : Rule) : Option Nat := do
   let (n, f) ← R.share.normalizeWithin fuel
   (firstOfSorted [] (writingFeedsOf n)).foldlM (fun f (s : Specification) => (s.normalizeWithin f).map (·.2)) f
 
-/-- **The cost check** (jinaga-spec#104, for #101 to call when it loads a
-policy): normalizing the rule and its feeds takes at most `fuel` steps. A
+/-- **The cost check** (jinaga-spec#104; the loader asks it, `Rule.check`, jinaga-spec#101, when it
+loads a policy): normalizing the rule and its feeds takes at most `fuel` steps. A
 loader runs it before anything that enumerates the rule's writings
 (`Rule.isConnectable`, `Rule.writingFeeds`, `Rule.feeds`), whose normal
 forms are then found in no more steps than it counted.
@@ -348,8 +353,9 @@ canonical form a rule is matched by forgets, and the read evaluates `d`, it
 does not serve it as feeds (`returns_indistinguishable`, jinaga-spec#94).
 This check is invariant under writing the matches in any order the scope
 allows, the conditions in any order, and the unknowns under any legal names.
-Validating a policy's rules (jinaga-spec#101) asks it of each descendant of
-each rule's share specification. -/
+A policy the loader accepts (`Rule.check`, jinaga-spec#101) has every
+descendant of every rule well formed, which asks more; the read still checks
+this, since it runs on any policy. -/
 def Specification.isKeyRunnable (d : Specification) : Bool := isWellFormedDeep d.keySpec
 
 /-- The writing `W` reads as `s` does: their descendants, paired in order,
@@ -371,10 +377,83 @@ share specification in an order the scope allows connects every feed
 (`Specification.readsAs`). A rule with no connected writing has no feeds;
 one may have feeds and fail, as a rule whose matches are written out of the
 order its scope allows does. Policy validation
-(jinaga-spec#101) will ask it of each rule; T6 on the content read assumes it
+(jinaga-spec#101) asks it of each rule (`Rule.check`); T6 on the content read assumes it
 (`admits_local`), and `Rule.isConnectable_iff` proves it decides
 `Rule.Connectable`. -/
 def Rule.isConnectable (R : Rule) : Bool := R.connectedWritings.any R.share.readsAs
+
+/-! ## Validating a policy at load (jinaga-spec#101)
+
+A replicator loads its policy once, and refuses one with a rule the theorems
+do not cover, naming the rule and why (`Policy.check`), rather than serve
+under it: a rule refused at each read would be silent to its author. The
+checks are in the order a loader runs them, cheapest first, so that the
+writings (`Rule.isConnectable`), which grow factorially with a level's
+matches, are enumerated only for a rule that passes the others. Each decides
+a proposition (`Rule.check_eq_none`, `Proofs/PolicyCheck.lean`); T6 on the
+content read (`admits_local`, `read_local`) is stated for a policy that
+passes (`Policy.isValid`), and every other theorem holds for every policy.
+The handlers do not ask it: they run on any policy, so the content read
+still checks each rule's descendant (`Specification.isKeyRunnable`) and user
+query (`Proof.bound`) as it runs them. -/
+
+/-- The rule's user query, if it has one, is bound whatever facts its givens
+are given (`Proof.bound` of every `Rule.userProof`, `Rule.userProof_bound`):
+it takes as many givens as the share specification, and every descendant is
+well formed, connected and rooted. -/
+def Rule.userBound (R : Rule) : Bool :=
+  R.user.all fun q => q.given.length == R.share.given.length && isWellFormedDeep q && isConnectedDeep q && isRootedDeep q
+
+/-- Why the loader refuses a rule. -/
+inductive RuleRefusal where
+  /-- Some descendant of the share specification is not well formed
+  (`isWellFormedDeep`): a label out of scope, declared again where another
+  declaration of it is in scope, or reserved (`rule-declares-reserved-label`). -/
+  | notWellFormed
+  /-- Some match, at any depth, has no path condition (`isRootedDeep`), which
+  jinaga.js's parser refuses. -/
+  | notRooted
+  /-- The user query is not one `Proof.bound` passes with the share
+  specification's givens: it takes another number of givens, or some
+  descendant of it is not well formed, not connected, or has a match with no
+  path condition (`Rule.userBound`). `Rule.names` counts such a query for
+  nothing, so the rule would name nobody; jinaga.js refuses it when it loads
+  the rule (`rule-user-query-without-a-path`). -/
+  | userNotBound
+  /-- The share specification's bound on its writings exceeds
+  `writingLimit` (`Specification.writingBound`, jinaga-spec#104's limit):
+  too many to enumerate for `notConnectable` and the rule's feeds
+  (`rule-with-too-many-writings`). -/
+  | tooManyWritings
+  /-- Normalizing the share specification and its writing feeds takes more
+  than `normalizeFuel` steps (`Rule.normalizesWithin`, jinaga-spec#104's cost
+  check): ties among its unknowns that no symmetry resolves
+  (`rule-normalization-too-costly`). -/
+  | normalizationTooCostly
+  /-- No writing of the share specification connects every feed and reads as
+  it does (`Rule.isConnectable`): the rule has no feeds, and T6 on the content
+  read does not cover it (`rule-without-connected-order`). -/
+  | notConnectable
+deriving DecidableEq, Repr
+
+/-- The loader's check of a rule: the first refusal, in the order a loader
+runs them, or none. -/
+def Rule.check (R : Rule) : Option RuleRefusal :=
+  if !isWellFormedDeep R.share then some .notWellFormed
+  else if !isRootedDeep R.share then some .notRooted
+  else if !R.userBound then some .userNotBound
+  else if R.share.writingBound > writingLimit then some .tooManyWritings
+  else if !R.normalizesWithin normalizeFuel then some .normalizationTooCostly
+  else if !R.isConnectable then some .notConnectable
+  else none
+
+/-- The loader's check of a policy: the first rule it refuses, by its index
+in `rules`, and why; none if it loads. -/
+def Policy.check (P : Policy) : Option (Nat × RuleRefusal) :=
+  P.rules.zipIdx.findSome? fun (R, i) => R.check.map (i, ·)
+
+/-- The policy loads: no rule is refused (`Policy.check_eq_none`). -/
+def Policy.isValid (P : Policy) : Bool := P.rules.all (·.check.isNone)
 
 /-- The ways the rule's share specification matches the proof: for each
 descendant `d` of the proof's specification, each descendant `d'` of the share
@@ -520,13 +599,22 @@ holds (`isClosed_iff`). -/
 def isClosed (g : Graph) (B : List Fact) : Bool :=
   B.all fun b => b.predecessors.all fun p => (g ++ B).any (·.id == p.2)
 
-/-- A save stores the batch `B` on `g` only if it is fresh and closed. -/
-def Graph.accepts (g : Graph) (B : List Fact) : Bool := isFresh g B && isClosed g B
+/-- No two facts of `B` share an id unless they are the same fact
+(`Graph.IdsUnique`, `isIdsUnique_iff`). A fact's id stands for its hash, so
+two different facts with one id would be a collision; nothing else keeps a
+batch from naming two. -/
+def isIdsUnique (B : List Fact) : Bool :=
+  B.all fun a => B.all fun b => a.id != b.id || (a.type == b.type && a.predecessors == b.predecessors)
+
+/-- A save stores the batch `B` on `g` only if it is fresh and closed, and no
+two of its facts share an id: so the store's ids are unique
+(`Replicator.run_idsUnique`). -/
+def Graph.accepts (g : Graph) (B : List Fact) : Bool := isFresh g B && isClosed g B && isIdsUnique B
 
 /-- What changes the replicator's state: a batch of facts saved through the
 normal path, or an upload. A read changes nothing. A batch is stored only if it
-is fresh and names no predecessor outside the store and the batch, and is
-otherwise ignored. So the store holds every predecessor of each fact it holds
+is fresh, names no predecessor outside the store and the batch, and gives no
+id to two different facts, and is otherwise ignored. So the store holds every predecessor of each fact it holds
 (`Replicator.run_closed`), and a batch from which a real replicator has
 dropped the facts it already stores is fresh (`Closed.fresh_new`). The fact
 store's own authorization is not modelled, so the theorems hold against every
