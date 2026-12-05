@@ -280,9 +280,8 @@ with no path condition. -/
 theorem read_badRequest {P : Policy} {r : Replicator} :
     r.read P u key p = .badRequest ↔ ¬ p.Bound := by
   rw [← p.bound_iff]
-  cases hb : p.bound
-  · simp [Replicator.read, hb]
-  · rw [Replicator.read_bound hb]; split <;> (try split) <;> simp [Response.refused]; split <;> simp
+  unfold Replicator.read
+  cases u <;> cases p.bound <;> cases P.admits r.store _ key p <;> cases r.objects.lookup key <;> simp [Response.refused]
 
 /-- A read that returns an object returns the one stored under its key, to a
 reader the rules admit. -/

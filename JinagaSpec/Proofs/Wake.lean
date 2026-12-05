@@ -31,10 +31,6 @@ namespace JinagaSpec
 
 variable {g : Graph} {B : List Fact}
 
-theorem FeedResponse.Same.refl : ∀ a : FeedResponse, a.Same a
-  | .page _ => fun _ => .rfl
-  | .badRequest | .unauthenticated | .forbidden => rfl
-
 theorem FeedResponse.Same.symm {a b : FeedResponse} (h : a.Same b) : b.Same a := by
   cases a <;> cases b <;> simp_all [FeedResponse.Same]
 

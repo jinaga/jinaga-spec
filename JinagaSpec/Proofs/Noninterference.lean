@@ -214,7 +214,7 @@ theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R
   have hc := (canonical_of_correspondences hγ).2
   rw [hna]
   exact and_congr_right fun hn' =>
-    (binds_local hB hR (hcon R hR) hd' hc ((settled_bindGivens hg).assignment γ) (hna ▸ hn') key).trans
+    (binds_local hB hR (hcon R hR) hd' hc ((settled_bindGivens hg).assignment γ) (hna.trans hn') key).trans
       (binds_local hB' hR (hcon R hR) hd' hc ((settled_bindGivens hg').assignment γ) hn' key).symm
 
 /-- **T6, the content read.** On two such stores the answer to `u` is the
@@ -248,6 +248,10 @@ def ReadResponse.Same : ReadResponse → ReadResponse → Prop
   | .results rs, .results rs' => ∀ r : Result, (∃ r' ∈ rs, r.SetEq r') ↔ ∃ r' ∈ rs', r.SetEq r'
   | a, b => a = b
 
+theorem ReadResponse.Same.refl : ∀ a : ReadResponse, a.Same a
+  | .results _ => fun _ => .rfl
+  | .badRequest | .unauthenticated | .forbidden => rfl
+
 /-- **T6, the fact read.** Two stores that share `H`, on which the rest is
 hidden from `u`, and on which the rules name `u` alike under the assignments
 the correspondences of the proof's feeds fix, give `u` the same answer. A
@@ -263,7 +267,7 @@ theorem readFacts_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {p : Proof
   · simp [Replicator.readFacts, hb, ReadResponse.Same]
   · rw [readFacts_bound hb, readFacts_bound hb, ← distributes_congr hn]
     cases hd : P.distributes u p (H ++ B) && p.spec.projectsOutputs
-    · cases u <;> rfl
+    · simp only [Bool.false_eq_true, ite_false]; exact .refl _
     · simp only [Bool.and_eq_true] at hd
       simp only [ite_true, ReadResponse.Same]
       exact fun r => reads_iff_readsOf.symm.trans <| (reads_local hB hb hg hd.1 r).symm.trans <|
@@ -301,6 +305,10 @@ def FeedResponse.Same : FeedResponse → FeedResponse → Prop
   | .page ts, .page ts' => ∀ t, t ∈ ts ↔ t ∈ ts'
   | a, b => a = b
 
+theorem FeedResponse.Same.refl : ∀ a : FeedResponse, a.Same a
+  | .page _ => fun _ => .rfl
+  | .badRequest | .unauthenticated | .forbidden => rfl
+
 /-- **T6, the feed endpoint.** Two stores that share `H`, on which the rest
 is hidden from `u`, and on which the rules name `u` alike under the
 assignments the feed's correspondences fix, give `u` the same answer to a
@@ -315,7 +323,7 @@ theorem feed_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {f : Proof} (hg
   cases hb : f.bound; · simp [Replicator.feed, hb, FeedResponse.Same]
   simp only [Replicator.feed, hb, ← any_congr_mem fun R hR => covers_congr (hn R hR)]
   cases hc : P.rules.any (·.covers u f (H ++ B))
-  · cases u <;> rfl
+  · exact .refl _
   · obtain ⟨R, hR, hc⟩ := List.any_eq_true.mp hc
     simp only [ite_true, FeedResponse.Same]
     exact fun t => (page_local hB hR hg hc t).trans (page_local hB' hR hg' (covers_congr (hn R hR) ▸ hc) t).symm
