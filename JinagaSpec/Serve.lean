@@ -11,13 +11,20 @@ facts:
   not bound (`Proof.bound`: well formed, connected, the right number of
   givens) is refused with 400 on every store, as `/read` refuses a proof
   (RR-1). Otherwise it is answered with the feed's tuples on the current
-  store if some rule covers the feed for the user (`Rule.covers`,
-  `Content.lean`), and refused with 403 if none does.
+  store if some rule covers the feed for the reader (`Rule.covers`,
+  `Content.lean`), and refused with 403 if none does. The reader may be
+  anonymous (jinaga-spec#118): only a rule with no user query covers a feed
+  for it, and it is refused with 401 when none does, if some rule has a feed
+  one with it: a token is what it lacks (GraphQL over HTTP's practice for a
+  request with no credentials). A feed no rule has is 403 to every reader.
   Bookmarks and paging are left out: a page here is every tuple.
 * `Replicator.load`: the facts a replica asks for by id. It returns those
-  named by a page served to the user, or ancestors of one, and nothing else.
+  named by a page served to the same reader, or ancestors of one, and nothing
+  else. The record is keyed by the optional reader: a page served to an
+  anonymous reader is never loadable by a user, nor a user's by an anonymous
+  reader (jinaga-spec#118).
 
-`Session` records the pages served to each user. `Proofs/Serve.lean` proves
+`Session` records the pages served to each reader. `Proofs/Serve.lean` proves
 that every fact a page names is relevant to the user (T1, `feed_relevant`),
 that `/load` returns only what a page named or an ancestor of it (T2,
 `load_served`), that an admitted read returns what the specification reads on
@@ -44,22 +51,27 @@ inductive FeedResponse where
   | page (tuples : List (List FactId))
   /-- 400: the feed is not bound (`Proof.bound`). -/
   | badRequest
-  /-- 401: no valid token. -/
+  /-- 401, with the challenge `WWW-Authenticate: Bearer`: no rule covers the
+  feed for an anonymous reader (jinaga-spec#118). -/
   | unauthenticated
-  /-- 403: no rule covers the feed for the user. -/
+  /-- 403: no rule covers the feed for a user. -/
   | forbidden
 deriving DecidableEq, Repr
 
+/-- A feed request refused: 401 to an anonymous reader, 403 to a user. -/
+def FeedResponse.refused (u : Option User) : FeedResponse :=
+  if u.isNone then .unauthenticated else .forbidden
+
 /-- A page of the feed `f`, run with its givens: 400 if it is not bound
-(`Proof.bound`), as by `Replicator.read`; its tuples on the current store, if
-some rule covers it for the user (`Rule.covers`); otherwise 403. -/
-def Replicator.feed (P : Policy) (r : Replicator) (user : Option User) (f : Proof) : FeedResponse :=
-  match user with
-  | none => .unauthenticated
-  | some u =>
-    if !f.bound then .badRequest
-    else if P.rules.any (·.covers u f r.store) then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
-    else .forbidden
+(`Proof.bound`), as by `Replicator.read`; 403 to every reader if no rule has
+a feed one with it (`Rule.shares`, which reads no store); its tuples on the
+current store, if some rule covers it for the reader (`Rule.covers`);
+otherwise 403 to a user and 401 to an anonymous reader. -/
+def Replicator.feed (P : Policy) (r : Replicator) (u : Option User) (f : Proof) : FeedResponse :=
+  if !f.bound then .badRequest
+  else if !P.rules.any (·.shares f.spec) then .forbidden
+  else if P.rules.any (·.covers u f r.store) then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
+  else .refused u
 
 /-- The predecessors of the fact `y` names. -/
 def Graph.preds (g : Graph) (y : FactId) : List FactId := ((g.factOf y).map fun f => f.predecessors.map (·.2)).getD []
@@ -69,12 +81,14 @@ Iterated once per fact of `g`, enough to reach every ancestor. -/
 def Graph.ancestorsOf (g : Graph) (ys : List FactId) : List FactId :=
   (List.range (g.length + 1)).foldl (fun xs _ => xs ++ xs.flatMap g.preds) ys
 
-/-- The facts named by the pages served, each with the user it was served to. -/
-abbrev Served := List (User × FactId)
+/-- The facts named by the pages served, each with the reader it was served
+to: a user, or `none` for an anonymous reader. -/
+abbrev Served := List (Option User × FactId)
 
-/-- `/load`: the facts of `ids` on the store that a page served to `u`
-named, or ancestors of one. -/
-def Replicator.load (r : Replicator) (served : Served) (u : User) (ids : List FactId) : List Fact :=
+/-- `/load`: the facts of `ids` on the store that a page served to the same
+reader `u` named, or ancestors of one. An anonymous reader loads only what
+was served anonymously, and a user nothing that was. -/
+def Replicator.load (r : Replicator) (served : Served) (u : Option User) (ids : List FactId) : List Fact :=
   let reach := r.store.ancestorsOf ((served.filter (·.1 == u)).map (·.2))
   r.store.filter fun x => ids.contains x.id && reach.contains x.id
 
@@ -84,8 +98,8 @@ structure Session where
   served : Served := []
 
 /-- Serve a page of `f` to `u`, and record the facts it names. -/
-def Session.serve (P : Policy) (s : Session) (u : User) (f : Proof) : Session × FeedResponse :=
-  match s.replicator.feed P (some u) f with
+def Session.serve (P : Policy) (s : Session) (u : Option User) (f : Proof) : Session × FeedResponse :=
+  match s.replicator.feed P u f with
   | .page ts => ({ s with served := ts.flatten.map (u, ·) ++ s.served }, .page ts)
   | resp => (s, resp)
 
@@ -98,9 +112,9 @@ dropped, so the record names only facts tupled for its user now
 (`refresh_tupled`), which T6 for `/load` assumes (`load_local`). An
 implementation may keep the record otherwise, provided every fact it names is
 tupled for its user on the current store. -/
-def Session.refresh (P : Policy) (s : Session) (pages : List (User × Proof)) : Session :=
+def Session.refresh (P : Policy) (s : Session) (pages : List (Option User × Proof)) : Session :=
   { s with served := s.served.filter fun (u, x) => pages.any fun (v, f) => v == u &&
-      match s.replicator.feed P (some u) f with
+      match s.replicator.feed P u f with
       | .page ts => ts.any (·.contains x)
       | _ => false }
 

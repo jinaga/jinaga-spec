@@ -7,7 +7,7 @@ The two halves of the statement that a form's canonical key (`Form.canon`'s
 `.2`) decides equivalence, for forms inside their givens in given orders.
 jinaga-spec#114 (S2) proves the first (`canonKey_sound`,
 `Proofs/CanonKey.lean`); the second is open. The feed identity (`FeedIdentity.lean`,
-`Feed.key_eq_iff`) assumes them, as named hypotheses, not axioms. Here, in a
+`Feed.key_eq_iff`) assumes the second, as a named hypothesis, not an axiom. Here, in a
 file that imports only `Canonical.lean`, so S2 can import it.
 
 * `CanonKeySound`: one key, then the canonical orders pair the nodes as an

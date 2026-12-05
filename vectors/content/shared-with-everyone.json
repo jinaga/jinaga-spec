@@ -28,7 +28,7 @@
   {"read": {"user": 102, "key": 10, "givens": [1]},
    "expected": {"status": 200, "code": "ok", "bytes": "plan"}},
   {"read": {"user": null, "key": 10, "givens": [1]},
-   "expected": {"status": 401, "code": "unauthenticated"}}],
+   "expected": {"status": 200, "code": "ok", "bytes": "plan"}}],
  "specification":
  {"projection": {"type": "fact", "label": "d"},
   "matches":
@@ -39,7 +39,37 @@
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
- "source": "RR-2, RR-3",
+ "source": "RR-3, jinaga-spec#118",
+ "rewritten":
+ [{"userText": null,
+   "user": null,
+   "shareText":
+   "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n} => d\n",
+   "share":
+   {"projection": {"type": "fact", "label": "d"},
+    "matches":
+    [{"unknown": {"type": "Document", "name": "d"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"}]}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "refusal": null,
+   "normalForm":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Document", "name": "u0"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"}]}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+   "fuelLeft": 10000,
+   "connectable": true}],
+ "relevant":
+ [{"user": 102, "facts": [1, 10]}, {"user": null, "facts": [1, 10]}],
  "policy":
  {"writers":
   [{"user": 100, "fact": 10},
@@ -87,6 +117,13 @@
    {"maxLength": 100, "hash": "#rev", "fact": 19},
    {"maxLength": 100, "hash": "#note", "fact": 21}]},
  "name": "shared-with-everyone",
+ "factReads":
+ [{"read": {"user": 102, "givens": [1]},
+   "expected":
+   {"status": 200, "results": [{"row": [10], "children": []}], "code": "ok"}},
+  {"read": {"user": null, "givens": [1]},
+   "expected":
+   {"status": 200, "results": [{"row": [10], "children": []}], "code": "ok"}}],
  "expected": {"objects": [{"key": 10, "bytes": "plan"}]},
  "description":
- "A rule with no user query shares a group's documents with everyone: Eve, a member of no group, gets the plan. A reader still needs a valid token."}
+ "A rule with no user query shares a group's documents with everyone: Eve, a member of no group, gets the plan, and so does an anonymous reader, with no token (jinaga-spec#118). Production publishes public data this way. The fact read of the same proof serves both too, and Relevant(u, G) is the same for each: tupled by the rule with no user query (`Policy.tupled_none`)."}

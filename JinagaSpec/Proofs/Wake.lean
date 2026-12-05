@@ -31,10 +31,6 @@ namespace JinagaSpec
 
 variable {g : Graph} {B : List Fact}
 
-theorem FeedResponse.Same.refl : ∀ a : FeedResponse, a.Same a
-  | .page _ => fun _ => .rfl
-  | .badRequest | .unauthenticated | .forbidden => rfl
-
 theorem FeedResponse.Same.symm {a b : FeedResponse} (h : a.Same b) : b.Same a := by
   cases a <;> cases b <;> simp_all [FeedResponse.Same]
 
@@ -70,15 +66,15 @@ theorem tuples_stable {f : Proof} (hb : f.bound = true) (hf : Fresh g B) (h : f.
 
 /-- **Whether a rule covers the feed stands** when no user query the feed
 endpoint runs for it is flagged for `u`. -/
-theorem covers_stable {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : User} {f : Proof} (hf : Fresh g B)
-    (h : (P.feedUserProofs f).any (·.mayChange g B u) = false) : R.covers u f (g ++ B) = R.covers u f g :=
+theorem covers_stable {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : Option User} {f : Proof} (hf : Fresh g B)
+    (h : (P.feedUserProofs f).any (fun q => u.any (q.mayChange g B)) = false) : R.covers u f (g ++ B) = R.covers u f g :=
   any_congr_mem fun _ ha => Rule.names_stable hf h fun _ hq =>
     List.mem_flatMap.2 ⟨R, hR, List.mem_filterMap.2 ⟨_, ha, hq⟩⟩
 
 /-- **Liveness.** If a page of `f` to `u` on the store with a fresh batch
 would differ from the page before it, the batch wakes `u`'s stream of `f`. -/
-theorem feed_wakes {P : Policy} {r r' : Replicator} {u : User} {f : Proof} (hf : Fresh r.store B)
-    (hs : r'.store = r.store ++ B) (hd : ¬ (r'.feed P (some u) f).Same (r.feed P (some u) f)) :
+theorem feed_wakes {P : Policy} {r r' : Replicator} {u : Option User} {f : Proof} (hf : Fresh r.store B)
+    (hs : r'.store = r.store ++ B) (hd : ¬ (r'.feed P u f).Same (r.feed P u f)) :
     P.wakesFeed r.store B u f = true := by
   refine Classical.byContradiction fun hw => hd ?_
   cases hb : f.bound
@@ -86,14 +82,15 @@ theorem feed_wakes {P : Policy} {r r' : Replicator} {u : User} {f : Proof} (hf :
   simp only [Bool.not_eq_true, Policy.wakesFeed, hb, Bool.true_and, Bool.or_eq_false_iff] at hw
   simp only [Replicator.feed, hb, Bool.not_true, Bool.false_eq_true, ite_false, hs,
     any_congr_mem fun R hR => covers_stable hR hf hw.2]
+  split; · exact .refl _
   split
   · exact tuples_stable hb hf hw.1
-  · trivial
+  · exact .refl _
 
 /-- **Safety.** Every answer a request sends to a stream is the feed
 endpoint's answer to its reader, on the store after the request. -/
 theorem stream_served {P : Policy} {s : Streams} {q : StreamRequest} {x : Subscription} {resp : FeedResponse}
-    (ha : (x, resp) ∈ (s.step P q).2) : resp = (s.step P q).1.replicator.feed P (some x.user) x.feed := by
+    (ha : (x, resp) ∈ (s.step P q).2) : resp = (s.step P q).1.replicator.feed P x.user x.feed := by
   match q with
   | .event (.save B) =>
     by_cases hB : s.replicator.store.accepts B
@@ -118,9 +115,9 @@ theorem stream_relevant {P : Policy} {s : Streams} {q : StreamRequest} {x : Subs
 `x`'s feed differs from the page before sends `x` the new page. -/
 theorem stream_sends {P : Policy} {s : Streams} {B : List Fact} {x : Subscription} (hx : x ∈ s.subs)
     (hB : s.replicator.store.accepts B = true)
-    (hd : ¬ ((s.step P (.event (.save B))).1.replicator.feed P (some x.user) x.feed).Same
-      (s.replicator.feed P (some x.user) x.feed)) :
-    (x, (s.step P (.event (.save B))).1.replicator.feed P (some x.user) x.feed) ∈
+    (hd : ¬ ((s.step P (.event (.save B))).1.replicator.feed P x.user x.feed).Same
+      (s.replicator.feed P x.user x.feed)) :
+    (x, (s.step P (.event (.save B))).1.replicator.feed P x.user x.feed) ∈
       (s.step P (.event (.save B))).2 := by
   have hw := feed_wakes (fresh_of_accepts hB) (by simp [Streams.step, hB, Replicator.step]) hd
   simp only [Streams.step, hB, ite_true, List.mem_map, List.mem_filter]
@@ -128,7 +125,7 @@ theorem stream_sends {P : Policy} {s : Streams} {B : List Fact} {x : Subscriptio
 
 /-- Each open stream's last answer is `Same` as the page the feed endpoint gives now. -/
 def Streams.Valid (P : Policy) (s : Streams) : Prop :=
-  ∀ x ∈ s.subs, x.last.Same (s.replicator.feed P (some x.user) x.feed)
+  ∀ x ∈ s.subs, x.last.Same (s.replicator.feed P x.user x.feed)
 
 theorem Streams.step_valid {P : Policy} {s : Streams} (hv : s.Valid P) (q : StreamRequest) :
     (s.step P q).1.Valid P := by
