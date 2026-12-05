@@ -23,7 +23,7 @@ code that plainly implements the rule; otherwise it is **partial**, **diverges**
 
 The maintainer decided that implementations use a real canonical-labelling
 algorithm, of the nauty / Traces / Bliss class (colour refinement,
-individualization and refinement, automorphism pruning), and that the spec
+individualization and refinement, invariant and automorphism pruning), and that the spec
 applies **no arbitrary limits**. What "the correct graph isomorphism
 behaviour" must pin down follows from where a canonical form is observable:
 
@@ -64,15 +64,18 @@ would not deliver the speed the decision asks for.
   10,000 steps) go, with `Rule.fuelLeft`, `Rule.normalizesWithin`, the
   `fuelLeft` field of the content, fact-read and normal-form vectors, and
   `rule-too-many-writings` / `rule-normalization-too-costly` as refusals.
-- **S2 (jinaga-spec#114). Specify the canonical labelling. Done.** `Label.lean`
-  fixes the procedure: colour refinement (1-WL, `CGraph.colours`); the
-  target cell, the first smallest cell of two or more in colour order
-  (`targetCell`); the leaf of least key (`canonicalLeaf`), a branch pruned when
-  its first leaf's key is one already found, which never changes the result
-  (`explore_complete`). `Specification.normalize` (`NormalForm.lean`) runs it
-  on the specification's graph; `normalize_rewrites`, `normalize_relabel` and
-  `normalize_reorders` hold as before, and `orderings_complete` is succeeded
-  by `explore_complete` and `canonicalLeaf_least`. `Form.canon`
+- **S2 (jinaga-spec#114). Specify the canonical labelling. In review: the
+  normal form is proved, the canonical key of a form is not yet (below).**
+  `Label.lean` fixes the procedure: colour refinement (1-WL,
+  `CGraph.colours`); the target cell, the first smallest cell of two or more
+  in colour order (`targetCell`); the leaf of least key, its trace first
+  (`fullKey`: for each node from the root its invariant, `CGraph.invariant`,
+  then the structure's own key), found by a search with invariant pruning and
+  automorphism pruning, neither of which changes the result (`search_spec`,
+  `canonicalLeaf_least`). `Specification.normalize` (`NormalForm.lean`) runs
+  it on the specification's graph; `normalize_rewrites`, `normalize_relabel`
+  and `normalize_reorders` hold as before, and `orderings_complete` is
+  succeeded by `canonicalLeaf_least`. `Form.canon`
   (`Canonical.lean`) runs it on a form, and `Specification.correspondences`
   pairs the nodes of the two canonical orders, confirmed by `Form.equiv`.
   Left over: `Form.equiv` still relates nested conditions by trying
@@ -280,7 +283,8 @@ issue was found for it.
 ### Spec (jinaga-spec)
 
 1. S1–S5 above (jinaga-spec#113–#117): the isomorphism standard and the
-   removal of the limits. S2 has landed (jinaga-spec#114); S3 must land
+   removal of the limits. S2 (jinaga-spec#114) is in review: the normal form
+   is proved; that a form's canonical key decides equivalence is not yet. S3 must land
    before any library's C1/C2/D2 work can be checked against vectors; S1
    waits on S4.
 2. **Anonymous readers** (jinaga-spec#118, decided 2026-12-05): the spec

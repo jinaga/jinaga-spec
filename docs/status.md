@@ -8,8 +8,8 @@ last checked; check the issue before acting on one.
 
 - **Isomorphism is canonical labelling, with no arbitrary limits** (decided
   by the maintainer 2026-12-05). Implementations use a nauty-class algorithm
-  (colour refinement, individualization and refinement, automorphism
-  pruning). The spec defines the canonical form as that procedure, with its
+  (colour refinement, individualization and refinement, invariant and
+  automorphism pruning). The spec defines the canonical form as that procedure, with its
   refinement, target-cell selector and leaf order fixed, because a feed's
   identity on the wire is a hash of a canonical structure that more than one
   party computes. It drops `writingBound` and `normalizeFuel` and their
@@ -146,11 +146,13 @@ last checked; check the issue before acting on one.
   condition has no feeds, as jinaga.js refuses it. Canonical naming is
   canonical labelling (jinaga-spec#114, `Label.lean`): colour refinement
   (1-WL) of the specification's graph, individualization of the first
-  smallest non-trivial cell, the leaf of least key, and pruning of a branch
-  whose first leaf's key a found leaf already has, which never changes the
-  result (`explore_complete`). The hard cases (path trees 4x3, nests 4x3,
-  lopsided trees of 4 and 5, eight alike negatives) take at most about
-  0.1 s, Lean and port alike. `normalizeWithin` returns the fuel untouched,
+  smallest non-trivial cell, the leaf of least key with its trace first
+  (`fullKey`), and invariant and automorphism pruning, which never change the
+  result (`canonicalLeaf_least`). The hard cases (path trees 4x3, nests 4x3,
+  lopsided trees of 4 and 5, eight alike negatives) take at most 0.7 s in
+  compiled Lean and 0.33 s in the port; the cycle family of `m` cycles of
+  three and `m` of four, polynomial, 34 s in Lean and 11.5 s in the port at
+  `m` = 4. `normalizeWithin` returns the fuel untouched,
   so `Rule.normalizesWithin` always holds and `normalizationTooCostly` is
   never returned; the refusal itself goes with S1 (jinaga-spec#113). A legal renaming is a function of
   names; one that names two sibling scopes' labels of one name apart is not
@@ -199,7 +201,8 @@ last checked; check the issue before acting on one.
   alias merged by hand do not matter. A correspondence of two
   specifications fixes which given is which; a symmetric form relates each
   assignment its symmetries allow (`symmetric-givens`), and no other by type
-  (`swapped-givens`, jinaga/jinaga.js#477). Two givens equated by the
+  (`swapped-givens`, jinaga/jinaga.js#477): checked on these vectors and by
+  `check-feeds claims`, not yet proved (jinaga-spec#114). Two givens equated by the
   matches stay two facts, both bound (`givens-equated`, `given-named-twice`).
   `e = d` after a path is the same fact as its hand-merged form
   (`merged-under-the-alias-rule`), and dropping it changes the form

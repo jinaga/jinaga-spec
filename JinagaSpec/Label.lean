@@ -23,24 +23,37 @@ the same canonical form, byte for byte:
    one name, the one of least colour. Smallest first branches least at each
    step, the choice McKay's first programs made; colour order makes it
    canonical.
-3. **Leaf order** (`explore`, then `minByKey`): a leaf numbers every name, in
-   the order they were individualized; its key is the structure written out
-   under that numbering, and the canonical leaf is the one of least key.
+3. **Leaf order** (`fullKey`): a leaf numbers every name, in the order they
+   were individualized. Its key is its **trace** first (`tracePre`): for each
+   node on the way from the root, `1` and the node's invariant
+   (`CGraph.invariant`: the refined graph's signatures, sorted, which hold
+   the cells' sizes in colour order and the quotient), then `0`, then the
+   structure written out under the numbering. The canonical leaf is the one
+   of least key. Comparing traces first is what nauty does: it lets a node be
+   judged before its leaves are reached.
 
-**Pruning.** Below each individualization the search tries each name of the
-target cell in turn. Before searching below one, it follows the first name of
-each target cell down to a leaf; if that leaf's key is one a leaf already
-found at this node has, the two leaves differ by an automorphism that keeps
-what is individualized and takes the earlier branch to this one, so this
-branch's leaves have the keys of that branch's, and it is skipped. Pruning
-never changes the result (`explore_complete`, `Proofs/Label.lean`): a search
-without it finds the same least key.
+**Pruning** (`search`, `searchStep`). The search keeps the best leaf found
+so far, and below each node tries the names of the target cell in the order
+of the invariant each gives the node below it (`byInvariant`), so the branch
+of least trace is searched first. *Invariant pruning*: a name is skipped when
+the best key so far is less than the trace of the node below it, since every
+leaf below that node has a key that starts with its trace
+(`tracePre_prune`, `Proofs/Label.lean`). *Automorphism pruning*: before
+searching below a name, the search follows the first name of each target
+cell in that same order down to a leaf (`firstLeaf`), and if that leaf's key
+is the key of the first leaf below a name already searched, the two leaves
+differ by an automorphism that keeps what is individualized and takes the
+earlier branch to this one, so this branch's leaves have the keys of that
+branch's, and it is skipped. Following the invariant order rather than the
+cell's own is what makes two such first leaves images of each other. Neither
+pruning changes the result: the canonical leaf has the least key of every
+leaf (`search_spec`, `canonicalLeaf_least`).
 
 What the procedure reads of a structure is its coloured graph (`CGraph`): its
 names, each with a colour, and labelled edges between them. A name's colour
 and an edge's label are keys, lists of numbers; the procedure compares them,
 never a name's characters, so a structure renamed has the renamed search
-(`CGraph.colours_map`).
+(`CGraph.Renamed.colours`, `CGraph.Renamed.invariant`).
 
 Written in the same portable subset as `Split.lean`.
 -/
@@ -128,35 +141,89 @@ def targetCell (c : List (Name × Nat)) (r : List Name) : List Name :=
   let keys := r.map fun u => (u, cellKey c r u)
   (keys.filter fun (_, k) => keys.all fun (_, k') => k ≤ k').map (·.1)
 
-/-- The leaf below `p`, the names `r` left: each time, the first name of the
-target cell `cell` gives. -/
-def firstLeaf (cell : List Name → List Name → List Name) : Nat → List Name → List Name → List Name
+/-- **The invariant** of a node: the refined graph's signatures, sorted, each
+written out so that it ends itself (`listKey`). It holds the cells' sizes in
+colour order and the quotient: for each name, how many edges of each label
+go from it to each cell. -/
+def CGraph.invariant (G : CGraph) : List Nat :=
+  let c := G.colours
+  listKey (listKey fun n => [n]) (sortKeys (G.nodes.map fun x => G.signature c x))
+
+/-- **The trace** of the path `p`: for the node at each of its prefixes, from
+the root, `1` and the node's invariant `inv`. Every leaf below `p` has a key
+that starts with it. -/
+def tracePre (inv : List Name → List Nat) (p : List Name) : List Nat :=
+  ((List.range (p.length + 1)).map (p.take ·)).flatMap fun q => 1 :: inv q
+
+/-- **The key of a leaf** `o`: its trace, `0`, then its own key. Leaves are
+compared by trace first, as nauty compares them. -/
+def fullKey (inv key : List Name → List Nat) (o : List Name) : List Nat := tracePre inv o ++ 0 :: key o
+
+/-- The best leaf so far, with its key, if any. -/
+abbrev Best := Option (List Name × List Nat)
+
+/-- The better of the best so far and the leaf `o` of key `k`; the best so far
+if they tie. -/
+def improve (b : Best) (o : List Name) (k : List Nat) : Best :=
+  match b with
+  | some (_, kb) => if kb ≤ k then b else some (o, k)
+  | none => some (o, k)
+
+/-- The best so far beats every leaf whose key starts with `t`. -/
+def beats (b : Best) (t : List Nat) : Bool :=
+  match b with
+  | some (_, kb) => decide (kb < t)
+  | none => false
+
+/-- The names of a target cell in the order of the invariant each gives the
+node it individualizes, stably: the branch of least trace is searched first,
+so the branches of greater trace are cut as soon as a leaf below it is found. -/
+def byInvariant (inv : List Name → List Nat) (p : List Name) (cs : List Name) : List Name :=
+  ((cs.map fun u => (inv (p ++ [u]), u)).mergeSort fun a b => a.1 ≤ b.1).map (·.2)
+
+/-- The leaf below `p`, the names `r` left, that the search reaches first:
+each time, the first name of the target cell in the order `byInvariant`
+gives. Following that order, rather than the cell's own, is what lets the
+first leaves below two names an automorphism swaps have equal keys, so that
+automorphism pruning finds them. -/
+def firstLeaf (cell : List Name → List Name → List Name) (inv : List Name → List Nat) :
+    Nat → List Name → List Name → List Name
   | n + 1, p, r@(_ :: _) =>
-    match cell p r with
-    | u :: _ => firstLeaf cell n (p ++ [u]) (r.filter (· != u))
+    match byInvariant inv p (cell p r) with
+    | u :: _ => firstLeaf cell inv n (p ++ [u]) (r.filter (· != u))
     | [] => p
   | _, p, _ => p
 
-/-- **The search**: the leaves found below `p`, the names `r` left, each with
-its `key`. Each name `u` of the target cell `cell` gives is individualized in
-turn, and the leaves below it searched, unless the first leaf below it has
-the key of a leaf already found at this node (pruning). -/
-def explore (cell : List Name → List Name → List Name) (key : List Name → List Nat) :
-    Nat → List Name → List Name → List (List Name × List Nat)
-  | _, p, [] => [(p, key p)]
-  | 0, _, _ :: _ => []
-  | n + 1, p, r@(_ :: _) =>
-    (cell p r).foldl (fun found u =>
-      if found.isEmpty then explore cell key n (p ++ [u]) (r.filter (· != u)) else
-      let k := key (firstLeaf cell n (p ++ [u]) (r.filter (· != u)))
-      if found.any (·.2 == k) then found else found ++ explore cell key n (p ++ [u]) (r.filter (· != u))) []
+/-- One name `u` of the target cell at the node `p`, `t` its trace, the names
+`r` left: the best so far and the keys of the first leaves below the names
+searched. `u` is skipped when the best so far beats the trace of the node it
+individualizes (invariant pruning), or when the first leaf below it has the
+key of the first leaf below a name searched (automorphism pruning);
+otherwise `go` searches below it. -/
+def searchStep (cell : List Name → List Name → List Name) (inv key : List Name → List Nat) (n : Nat)
+    (go : List Name → List Name → List Nat → Best → Best) (p r : List Name) (t : List Nat)
+    (st : Best × List (List Nat)) (u : Name) : Best × List (List Nat) :=
+  let r' := r.filter (· != u)
+  let t' := t ++ 1 :: inv (p ++ [u])
+  if beats st.1 t' then st else
+  let k := key (firstLeaf cell inv n (p ++ [u]) r')
+  if st.2.contains k then st else (go (p ++ [u]) r' t' st.1, st.2 ++ [k])
 
-/-- **The canonical leaf**: of the leaves the search finds from nothing
-individualized, the one of least key; the first of them, if several. -/
-def canonicalLeaf (cell : List Name → List Name → List Name) (key : List Name → List Nat) (domain : List Name) :
-    Option (List Name × List Nat) :=
-  match explore cell key domain.length [] domain with
-  | [] => none
-  | l :: ls => some (minByKey (·.2) l ls)
+/-- **The search** below the node `p`, the names `r` left, `t` its trace, `b`
+the best leaf so far: the best leaf after it. Each name of its target cell is
+searched in turn (`searchStep`), in the order `byInvariant` gives. -/
+def search (cell : List Name → List Name → List Name) (inv key : List Name → List Nat) :
+    Nat → List Name → List Name → List Nat → Best → Best
+  | _, p, [], t, b => improve b p (t ++ 0 :: key p)
+  | 0, _, _ :: _, _, b => b
+  | n + 1, p, r@(_ :: _), t, b =>
+    ((byInvariant inv p (cell p r)).foldl
+      (searchStep cell inv key n (fun p r t b => search cell inv key n p r t b) p r t) (b, [])).1
+
+/-- **The canonical leaf**: the leaf of least key (`fullKey`) the search finds
+from nothing individualized. -/
+def canonicalLeaf (cell : List Name → List Name → List Name) (inv key : List Name → List Nat) (domain : List Name) :
+    Best :=
+  search cell inv key domain.length [] domain (tracePre inv []) none
 
 end JinagaSpec

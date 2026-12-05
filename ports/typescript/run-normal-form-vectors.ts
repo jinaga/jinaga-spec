@@ -18,17 +18,23 @@
 //   - another target-cell rule (the first largest cell) must give another
 //     canonical form on some vector: the rule is a choice every implementation
 //     must make alike;
-//   - search without pruning must give the same normal form on every vector:
-//     pruning never changes the result (`explore_complete`).
+//   - the leaf of least `leafKey` alone, with no trace before it (the order
+//     before invariant pruning), must give another normal form on some
+//     vector: the trace is part of the canonical key;
+// The mutants run on the vectors of at most `mutantUnknowns` unknowns.
+//   - search without pruning (every leaf, the least `fullKey`) must give the
+//     same normal form on every vector it runs on: pruning never changes the
+//     result (`canonicalLeaf_least`). It runs only on vectors of at most
+//     `leafCap` leaves.
 import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Specification } from "./well-formed.ts";
-import { colours, compareKeys, firstLeaf, lookup, minByKey, targetCell } from "./label.ts";
+import { canonicalLeaf, colours, compareKeys, firstLeaf, fullKey, invariant, lookup, minByKey, targetCell } from "./label.ts";
 import type { Cell, Key, Table } from "./label.ts";
 import type { LEdge } from "./writings.ts";
-import { eraseProjection, isLegalRenaming, leafKey, named, relabel, renamingOf, normalize, normalizeWithin, specCell, specEdges, specGraph, specKey, unknowns } from "./writings.ts";
+import { eraseProjection, isLegalRenaming, leafKey, named, relabel, renamingOf, normalize, normalizeWithin, specCell, specEdges, specGraph, specInv, specKey, unknowns } from "./writings.ts";
 import { fuelLeft, normalizeFuel } from "./content-store.ts";
 
 /** The value as JSON would carry it. */
@@ -65,26 +71,64 @@ console.log(`${vectors.length - new Set(problems.map(p => p.split(/[: ]/)[0])).s
 
 /* ---------------- Mutants ---------------- */
 
-/** The search with pruning or without (`explore`, Label.lean), as the mutants need it. */
-function exploreWith(prune: boolean, cell: Cell, key: (o: string[]) => Key, n: number, p: string[], r: string[]): [string[], Key][] {
+/** Every leaf below `p`, the names `r` left, without pruning; `undefined` past `cap` leaves. */
+function leaves(cell: Cell, p: string[], r: string[], cap: number): string[][] | undefined {
+    if (r.length === 0) return [p];
+    const out: string[][] = [];
+    for (const u of cell(p, r)) {
+        const below = leaves(cell, [...p, u], r.filter(x => x !== u), cap - out.length);
+        if (below === undefined) return undefined;
+        out.push(...below);
+        if (out.length > cap) return undefined;
+    }
+    return out;
+}
+
+/** The leaf of least `key` of `ls` (`minByKey`). */
+const least = (key: (o: string[]) => Key, ls: string[][]): string[] => {
+    const ks = ls.map(o => [o, key(o)] as [string[], Key]);
+    return minByKey(e => e[1], ks[0], ks.slice(1))[0];
+};
+
+/** The specification with its projection erased, as `normalize` numbers it. */
+const erased = (s0: Specification): Specification => ({ ...s0, projection: eraseProjection(s0.projection) });
+
+/** The normal form, the search run with the target cell `cellOf` and the invariant `invOf` give. */
+const normalizeWith = (cellOf: (s: Specification) => Cell, invOf: (s: Specification) => (p: string[]) => Key) =>
+    (s0: Specification): Specification => {
+        const s = erased(s0);
+        return named(s, canonicalLeaf(cellOf(s), invOf(s), leafKey(s), unknowns(s))![0]);
+    };
+
+/** Past this many leaves the search without pruning is not run (N3: it would take minutes). */
+const leafCap = 1000;
+
+/** The leaf of least key (`fullKey`) of every leaf, no pruning; `undefined` past `leafCap` leaves. */
+const unpruned = (s0: Specification): Specification | undefined => {
+    const s = erased(s0);
+    const ls = leaves(specCell(s), [], unknowns(s), leafCap);
+    return ls && named(s, least(o => fullKey(specInv(s), leafKey(s), o), ls));
+};
+
+/** The search before invariant pruning: the leaf of least `leafKey` alone, with no trace before it. The
+ * first leaves are those of the cell's own order (`firstLeaf` with a constant invariant). */
+function exploreNoTrace(cell: Cell, key: (o: string[]) => Key, n: number, p: string[], r: string[]): [string[], Key][] {
     if (r.length === 0) return [[p, key(p)]];
     if (n === 0) return [];
     let found: [string[], Key][] = [];
     for (const u of cell(p, r)) {
         const rest = r.filter(x => x !== u);
-        if (prune && found.length > 0) {
-            const k = key(firstLeaf(cell, n - 1, [...p, u], rest));
+        if (found.length > 0) {
+            const k = key(firstLeaf(cell, () => [], n - 1, [...p, u], rest));
             if (found.some(([, k2]) => compareKeys(k2, k) === 0)) continue;
         }
-        found = [...found, ...exploreWith(prune, cell, key, n - 1, [...p, u], rest)];
+        found = [...found, ...exploreNoTrace(cell, key, n - 1, [...p, u], rest)];
     }
     return found;
 }
-
-/** The normal form, its unknowns numbered by the canonical leaf of `cell`'s search (`Specification.leastNamed`). */
-const normalizeWith = (prune: boolean, cellOf: (s: Specification) => Cell) => (s0: Specification): Specification => {
-    const s = { ...s0, projection: eraseProjection(s0.projection) };
-    const [l, ...ls] = exploreWith(prune, cellOf(s), leafKey(s), unknowns(s).length, [], unknowns(s));
+const noTrace = (s0: Specification): Specification => {
+    const s = erased(s0);
+    const [l, ...ls] = exploreNoTrace(specCell(s), leafKey(s), unknowns(s).length, [], unknowns(s));
     return named(s, minByKey(e => e[1], l, ls)[0]);
 };
 
@@ -93,6 +137,10 @@ const withoutRoles = (es: LEdge[]): LEdge[] => es.map(([x, l, y]) => [x, l[0] ==
 const ignoreRoles = (s: Specification): Cell => {
     const edges = withoutRoles(specEdges(s));
     return (p, r) => targetCell(colours(specGraph(s, edges, p)), r);
+};
+const ignoreRolesInv = (s: Specification) => {
+    const edges = withoutRoles(specEdges(s));
+    return (p: string[]) => invariant(specGraph(s, edges, p));
 };
 
 /** The first largest cell of two or more, in colour order; the target-cell mutant. */
@@ -108,20 +156,29 @@ const largestCellOf = (s: Specification): Cell => {
 
 /** The unknowns numbered in the order they are written. */
 const writtenOrder = (s0: Specification): Specification => {
-    const s = { ...s0, projection: eraseProjection(s0.projection) };
+    const s = erased(s0);
     return named(s, unknowns(s));
 };
 
-/** A mutant's normal forms of every vector's specifications. */
-const differs = (f: (s: Specification) => Specification) => vectors.filter(v =>
-    !isDeepStrictEqual(asJson(f(v.share)), v.normalForm) ||
-    (v.other !== undefined && !isDeepStrictEqual(asJson(f(v.other)), v.otherNormalForm))).map(v => v.name);
+/** The mutants run on the vectors of at most this many unknowns: a mutant search has no invariant
+ * pruning to keep it polynomial, and on the cycle families (`cycle-family-2` and up) it takes minutes. */
+const mutantUnknowns = 20;
+const small = (v: { share: Specification; other?: Specification }) =>
+    [v.share, ...(v.other ? [v.other] : [])].every(s => unknowns(s).length <= mutantUnknowns);
 
-const mutants: [string, (s: Specification) => Specification, boolean][] = [
-    ["refinement that ignores roles", normalizeWith(true, ignoreRoles), true],
-    ["another target-cell rule (the first largest cell)", normalizeWith(true, largestCellOf), true],
+/** The vectors on which a mutant gives another normal form; a vector it does not run on (`undefined`) is skipped. */
+const differs = (f: (s: Specification) => Specification | undefined) => vectors.filter(small).filter(v => {
+    const a = f(v.share), b = v.other === undefined ? undefined : f(v.other);
+    return (a !== undefined && !isDeepStrictEqual(asJson(a), v.normalForm)) ||
+        (b !== undefined && !isDeepStrictEqual(asJson(b), v.otherNormalForm));
+}).map(v => v.name);
+
+const mutants: [string, (s: Specification) => Specification | undefined, boolean][] = [
+    ["refinement that ignores roles", normalizeWith(ignoreRoles, ignoreRolesInv), true],
+    ["another target-cell rule (the first largest cell)", normalizeWith(largestCellOf, specInv), true],
     ["numbering in written order", writtenOrder, true],
-    ["search without pruning", normalizeWith(false, specCell), false],
+    ["least specKey only (no trace)", noTrace, true],
+    [`search without pruning (vectors of at most ${leafCap} leaves)`, unpruned, false],
 ];
 let missed = 0;
 for (const [label, f, caught] of mutants) {

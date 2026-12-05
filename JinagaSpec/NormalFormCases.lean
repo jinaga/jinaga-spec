@@ -77,6 +77,48 @@ def rolesDecide : Specification :=
       .mk { name := "x2", type := "A" } [path "p" "A" "x0", path "p" "A" "x1"]],
     projection := .composite [] }
 
+/-- Two unknowns joined to the given by the roles `q` and `p`, and one more
+below each, joined by the other role. Refinement that ignores roles ties the
+two pairs, and the least key of the leaves it then compares is another
+numbering. -/
+def rolesChain : Specification :=
+  let path (role t y : Name) : Condition := .path ⟨[{ name := role, predecessorType := t }], y, []⟩
+  { given := [{ name := "g", type := "G" }],
+    matchList := [.mk { name := "x0", type := "A" } [path "q" "G" "g"],
+      .mk { name := "x1", type := "A" } [path "p" "G" "g"],
+      .mk { name := "x2", type := "A" } [path "q" "A" "x1"],
+      .mk { name := "y0", type := "A" } [path "p" "A" "x0"]],
+    projection := .composite [] }
+
+/-- Two child specifications alike but for their names, each with one unknown
+of type `A` joined to the given; `swapped` names the first child's unknown
+`y` and the second's `x`, a legal renaming. The unknowns are told apart only
+by the component they are in. -/
+def twoChildren (swapped : Bool) : Specification :=
+  let child (n x : Name) : Component :=
+    .specification n [.mk { name := x, type := "A" } [.path ⟨[{ name := "g", predecessorType := "G" }], "g", []⟩]]
+      (.composite [])
+  { given := [{ name := "g", type := "G" }], matchList := [],
+    projection := .composite (if swapped then [child "first" "y", child "second" "x"]
+      else [child "first" "x", child "second" "y"]) }
+
+/-- Nodes `A`, each joined to the given, and edges `B`, each naming two nodes
+by the roles `l` and `r`: the nodes in `m` cycles of three and `m` of four.
+Well formed and rooted; refinement alone tells no node of a cycle of three
+from one of a cycle of four. Without invariant pruning, and without first
+leaves that follow the invariant order, the search is exponential in `m`;
+with them, polynomial. -/
+def cycleFamily (m : Nat) : Specification :=
+  let node (x : Name) : Match := .mk { name := x, type := "A" } [.path ⟨[{ name := "group", predecessorType := "G" }], "g", []⟩]
+  let edge (x l r : Name) : Match := .mk { name := x, type := "B" }
+    [.path ⟨[{ name := "l", predecessorType := "A" }], l, []⟩, .path ⟨[{ name := "r", predecessorType := "A" }], r, []⟩]
+  let cycle (pre : String) (n : Nat) : List Match × List Match :=
+    ((List.range n).map fun i => node s!"{pre}a{i}",
+      (List.range n).map fun i => edge s!"{pre}b{i}" s!"{pre}a{i}" s!"{pre}a{(i + 1) % n}")
+  let cs := (List.range m).flatMap fun k => [cycle s!"t{k}" 3, cycle s!"f{k}" 4]
+  { given := [{ name := "g", type := "G" }], matchList := cs.flatMap (·.1) ++ cs.flatMap (·.2),
+    projection := .composite [] }
+
 /-- Unknowns of one type in two cycles, of three and of four, each naming the
 next by one role: every unknown has one edge out and one in, so refinement
 alone tells none apart, though one of the cycle of three is not one of the
@@ -110,6 +152,12 @@ def normalFormCases : List NormalFormCase := [
   { name := "roles-decide-the-order"
     description := "Three unknowns of one type, told apart by their roles and how they join (`rolesDecide`). Refinement that ignores roles orders them otherwise, so finds another normal form."
     share := rolesDecide },
+  { name := "roles-chain"
+    description := "Two unknowns joined to the given by different roles, and one below each by the other role (`rolesChain`). Refinement that ignores roles ties them, and finds another normal form."
+    share := rolesChain },
+  { name := "children-named-apart"
+    description := "Two child specifications alike but for their names, one unknown of one type in each, and the same with their unknowns' names exchanged (`twoChildren`): a legal renaming, so one normal form (`normalize_relabel`). Only the component a child's unknown is in tells it from the other's."
+    share := twoChildren false, other := some (twoChildren true) },
   { name := "alike-negatives"
     description := "One match with five alike negative conditions: their unknowns are one cell, each a symmetry of the others."
     share := alikeNegatives 5 },
@@ -134,6 +182,18 @@ def normalFormCases : List NormalFormCase := [
   { name := "cycles-of-three-and-four"
     description := "Two cycles of one type, of three and of four (`cycles`), written either way: refinement tells no unknown apart, and individualizing one of each gives different leaves. One normal form; taking the search's first leaf, not the least, finds two."
     share := cycles true, other := some (cycles false) },
+  { name := "cycle-family-1"
+    description := "One cycle of three and one of four, nodes joined to the given and edges naming two nodes (`cycleFamily 1`). With invariant pruning, and first leaves that follow the invariant order, the family's search grows polynomially in the number of cycles; without them, exponentially."
+    share := cycleFamily 1 },
+  { name := "cycle-family-2"
+    description := "Two cycles of three and two of four (`cycleFamily 2`)."
+    share := cycleFamily 2 },
+  { name := "cycle-family-3"
+    description := "Three cycles of three and three of four (`cycleFamily 3`)."
+    share := cycleFamily 3 },
+  { name := "cycle-family-4"
+    description := "Four cycles of three and four of four (`cycleFamily 4`): 56 unknowns."
+    share := cycleFamily 4 },
   { name := "renamed"
     description := "The path tree with every unknown renamed: one writing, so one normal form (`normalize_relabel`)."
     share := pathTree 3 2, other := some (renamedAll (pathTree 3 2)) },
