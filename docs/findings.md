@@ -4151,10 +4151,16 @@ cases they split off are gone).
 | streams: refuse an anonymous subscriber 401 a feed no rule has | `feed-stream/anonymous-feed-no-rule-has` |
 
 The port's fact-read and stream runners carry the same mutants. In
-`check-content`'s randomized histories (seed 2, 150 histories) the refusal
-mutants are caught on 128 to 145 histories; the `/load`, hold and stream
-anonymous mutants on none, since its generator neither serves pages to two
-kinds of reader nor holds anonymous reads: the named vectors catch them.
+`check-content`'s randomized histories (seed 1, 120 histories), every one of
+them is caught by the statement its label names: the refusal-code mutants
+by `read_unauthenticated`, `read_forbidden`, `readFacts_unauthenticated`,
+`readFacts_forbidden` and `RR-1` (on 28 to 102 histories); the `/load`
+mutants by `load_served`, which `check-content` now checks against the
+record of the pages each reader of a history is served (on 1 and 68); the
+hold mutant by `Holding.run_valid`, every held read Reactive (on 7); and the
+stream mutant by `stream_served`, now that the random streams have anonymous
+subscribers too (on 48). Before this, those labels named statements
+`check-content` did not check, and its named-mutant test failed.
 
 **Where jinaga-server diverges** (read from source at `5d76ad7`; the `/read`
 row confirmed with the conformance probe's `read` check, which runs jinaga.js's

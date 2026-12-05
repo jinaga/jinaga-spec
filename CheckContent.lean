@@ -1047,7 +1047,7 @@ def holdFamilyAgrees (k : Prepared) (hs : List Request) (bound : Proof → Bool)
 
 /-- The history's events, with a subscription to one of `subs` before each
 one time in eight. -/
-def genStreams (hs : List Request) (subs : List (User × Proof)) : Gen (List StreamRequest) := do
+def genStreams (hs : List Request) (subs : List (Option User × Proof)) : Gen (List StreamRequest) := do
   let mut out := []
   for q in hs do
     if !subs.isEmpty && (← chance 1 8) then
@@ -1336,8 +1336,9 @@ def main (args : List String) : IO UInt32 := do
     holdCaught := (holdCaught.zip holdMutants).map fun ((n, by_), (_, mu)) =>
       let v := holdViolations mu k hhs bound
       if v.isEmpty then (n, by_) else (n + 1, (by_ ++ v).eraseDups)
-    -- The feed endpoint's streams: every user subscribing to the feeds of the pool's proofs.
-    let subs := pool.flatMap fun (_, _, p) => users.flatMap fun u => p.feeds.map (u, ·)
+    -- The feed endpoint's streams: every user, and an anonymous reader,
+    -- subscribing to the feeds of the pool's proofs.
+    let subs := pool.flatMap fun (_, _, p) => (none :: users.map some).flatMap fun u => p.feeds.map (u, ·)
     let (shs, streamGen') := (genStreams hs subs).run streamGen
     streamGen := streamGen'
     subscriptions := subscriptions + (shs.filter fun | .subscribe .. => true | _ => false).length
