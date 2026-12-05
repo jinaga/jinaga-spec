@@ -69,6 +69,10 @@ def minByKey {α : Type} (key : α → List Nat) : α → List α → α
   | x, [] => x
   | x, y :: ys => minByKey key (if key x ≤ key y then x else y) ys
 
+/-- The renaming that takes the `i`th of `o₂` to the `i`th of `o₁`, and keeps
+every other name. -/
+def alignWith (o₁ o₂ : List Name) (x : Name) : Name := ((indexIn x o₂).bind (o₁[·]?)).getD x
+
 /-- The value a table gives `x`: the first its entries pair with `x`, or `0`. -/
 def lookup (t : List (Name × Nat)) (x : Name) : Nat := ((t.find? (·.1 == x)).map (·.2)).getD 0
 

@@ -744,18 +744,18 @@ def rulesToJson (rules : List Rule) : Json :=
       ("user", match r.user with | some q => specificationToJson q | none => Json.null),
       ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray
 
-/-- A normal form vector: the share specification of a rule, its normal form
-unless the fuel refuses it, and what the searches leave of `normalizeFuel`,
-for the rule (`Rule.fuelLeft`) and for its share specification alone. -/
+/-- A normal form vector: a specification and its normal form, with the
+normal form's key (`specKey`), and for a pair, the other specification, its
+normal form and key, and whether the two are one writing. -/
 def normalFormVector (c : NormalFormCase) : Json :=
-  let rule : Rule := { share := c.share, user := none }
-  let left := rule.fuelLeft normalizeFuel
-  let shareLeft := c.share.normalizeWithin normalizeFuel
-  Json.mkObj [("name", c.name), ("description", c.description), ("share", specificationToJson c.share),
-    ("shareText", describeSpecification c.share),
-    ("normalForm", match shareLeft with | some (n, _) => specificationToJson n | none => Json.null),
-    ("shareFuelLeft", match shareLeft with | some (_, f) => Json.num f | none => Json.null),
-    ("fuelLeft", match left with | some n => Json.num n | none => Json.null)]
+  let keyJson (s : Specification) : Json := Json.arr ((specKey s).map fun (n : Nat) => Json.num (n : Lean.JsonNumber)).toArray
+  Json.mkObj (([("name", c.name), ("description", c.description), ("share", specificationToJson c.share),
+    ("shareText", describeSpecification c.share), ("normalForm", specificationToJson c.share.normalize),
+    ("key", keyJson c.share.normalize)] : List (String × Json)) ++
+    match c.other with
+    | some o => [("other", specificationToJson o), ("otherText", describeSpecification o),
+        ("otherNormalForm", specificationToJson o.normalize), ("otherKey", keyJson o.normalize), ("same", Json.bool c.same)]
+    | none => [])
 
 def readResponseToJson : ReadResponse → Json
   | .results rs => Json.mkObj [("status", Json.num 200), ("code", "ok"), ("results", resultsToJson rs)]
@@ -1033,6 +1033,9 @@ def main (args : List String) : IO Unit := do
   unless (tiedUnknowns false).normalize.beq (tiedUnknowns true).normalize do
     throw <| IO.userError "tiedUnknowns has two normal forms"
   for c in normalFormCases do
+    if let some o := c.other then
+      unless c.share.normalize.beq o.normalize == c.same do
+        throw <| IO.userError s!"{c.name}: the normal forms are not as the case says"
     IO.FS.writeFile (normalFormDir / s!"{c.name}.json") ((normalFormVector c).pretty ++ "\n")
   let factReadDir := root / "fact-read"
   IO.FS.createDirAll factReadDir

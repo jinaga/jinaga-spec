@@ -1,12 +1,13 @@
-import JinagaSpec.Content
+import JinagaSpec.ContentCases
 
 /-!
-# Normal form vectors (jinaga-spec#104)
+# Normal form vectors (jinaga-spec#104, jinaga-spec#114)
 
-Specifications whose unknowns tie for the next number, for the normal form
-vectors (`vectors/normal-form/`): each with its normal form and what the
-search leaves of `normalizeFuel` (`Rule.fuelLeft`), so that a port that
-prunes no tie, or prunes one that is no symmetry, fails one of them.
+Specifications for the normal form vectors (`vectors/normal-form/`), each
+with its normal form, byte for byte: specifications whose unknowns tie, which
+only canonical labelling names alike for every writing; the hard cases the
+fuelled search refused (path trees, nests, lopsided trees, alike negative
+conditions); and pairs of specifications that are, or are not, one writing.
 -/
 namespace JinagaSpec
 
@@ -51,27 +52,107 @@ def lopsidedTree (m : Nat) : Specification :=
         child s!"c{i}_{l}" "Node" "parent" "Node" s!"a{i}",
     projection := .fact "g" }
 
+/-- `k` matches under the given, each with a condition that `j` matches
+joined to it must satisfy, all of one type at each depth. -/
+def nestTree (k j : Nat) : Specification :=
+  { given := [{ name := "g", type := "G" }],
+    matchList := (List.range k).map fun i =>
+      .mk { name := s!"a{i}", type := "A" } [.path ⟨[{ name := "g", predecessorType := "G" }], "g", []⟩,
+        .existential true ((List.range j).map fun l => child s!"b{i}_{l}" "B" "a" "A" s!"a{i}")],
+    projection := .fact "g" }
+
+/-- The specification with each label `x` of its matches and projection named
+`r_x`: a legal renaming, for the renamed pair. -/
+def renamedAll (s : Specification) : Specification := s.relabel fun x =>
+  if s.given.any (·.name == x) then x else "r_" ++ x
+
+/-- Three unknowns of one type told apart only by their roles and how they
+join: the colours refinement gives them, the roles included, order them, each
+in a cell of its own. -/
+def rolesDecide : Specification :=
+  let path (role t y : Name) : Condition := .path ⟨[{ name := role, predecessorType := t }], y, []⟩
+  { given := [{ name := "g", type := "G" }],
+    matchList := [.mk { name := "x0", type := "A" } [path "q" "G" "g", path "p" "G" "g"],
+      .mk { name := "x1", type := "A" } [path "q" "A" "x0"],
+      .mk { name := "x2", type := "A" } [path "p" "A" "x0", path "p" "A" "x1"]],
+    projection := .composite [] }
+
+/-- Unknowns of one type in two cycles, of three and of four, each naming the
+next by one role: every unknown has one edge out and one in, so refinement
+alone tells none apart, though one of the cycle of three is not one of the
+cycle of four. Written with the cycle of three first, or of four. -/
+def cycles (threeFirst : Bool) : Specification :=
+  let next (x y : Name) : Match := .mk { name := x, type := "A" } [.path ⟨[{ name := "next", predecessorType := "A" }], y, []⟩]
+  let three := [next "a0" "a1", next "a1" "a2", next "a2" "a0"]
+  let four := [next "b0" "b1", next "b1" "b2", next "b2" "b3", next "b3" "b0"]
+  { given := [{ name := "g", type := "G" }], matchList := if threeFirst then three ++ four else four ++ three,
+    projection := .composite [] }
+
+/-- A normal form case: a specification and, for a pair, another, with
+whether the two are one writing (`same`). -/
 structure NormalFormCase where
   name : String
   description : String
   share : Specification
+  other : Option Specification := none
+  same : Bool := true
 
 def normalFormCases : List NormalFormCase := [
   { name := "tied-unknowns-a-first"
-    description := "Leaves that tie for the first number and are not alike (`tiedUnknowns`), written `a` first. A search that follows only the first tied unknown, or that prunes one no symmetry takes a kept one to, finds another normal form for one of the two writings."
+    description := "Leaves that tie for the first number and are not alike (`tiedUnknowns`), written `a` first. Numbering the unknowns in the order written, or following only the first of a tied cell, finds another normal form for one of the two writings."
     share := tiedUnknowns false },
   { name := "tied-unknowns-b-first"
     description := "The same tree written `b` first: the same normal form."
     share := tiedUnknowns true },
+  { name := "roles-decide-the-order"
+    description := "Three unknowns of one type, told apart by their roles and how they join (`rolesDecide`). Refinement that ignores roles orders them otherwise, so finds another normal form."
+    share := rolesDecide },
   { name := "alike-negatives"
-    description := "One match with five alike negative conditions. Their unknowns tie, each a symmetry of the others: a search that prunes no tie takes more steps than `fuelLeft` says."
+    description := "One match with five alike negative conditions: their unknowns are one cell, each a symmetry of the others."
     share := alikeNegatives 5 },
+  { name := "alike-negatives-8"
+    description := "One match with eight alike negative conditions. The fuelled search took nearly a second; canonical labelling finds one leaf below each cell and prunes the rest by the automorphisms it finds."
+    share := alikeNegatives 8 },
   { name := "path-tree"
-    description := "Three matches under the given, each with two joined to it by a path condition. Some ties are symmetries (exchanging two subtrees), some are not (a leaf under the numbered one's parent and one under another): `fuelLeft` pins which the search prunes."
+    description := "Three matches under the given, each with two joined to it by a path condition. Some exchanges are symmetries (two subtrees), some are not (a leaf and one under another parent)."
     share := pathTree 3 2 },
+  { name := "path-tree-4x3"
+    description := "Four matches under the given, each with three joined to it: the fuelled search refused it."
+    share := pathTree 4 3 },
+  { name := "nest-4x3"
+    description := "Four matches under the given, each with a condition that three matches joined to it must satisfy: the fuelled search refused it."
+    share := nestTree 4 3 },
   { name := "lopsided-tree"
-    description := "Four nodes under the given with one, two, three and four under them: the leaves tie with no symmetry across parents, and the search needs more than `normalizeFuel` steps, so `fuelLeft` is null and a policy refuses the rule (`Rule.normalizesWithin`). Its normal form is not given: finding it is what the fuel refuses."
-    share := lopsidedTree 4 }
+    description := "Four nodes under the given with one, two, three and four under them, all of one type: the leaves tie with no symmetry across parents. Refinement tells the parents apart by how many they have under them, so one leaf is reached. The fuelled search refused it."
+    share := lopsidedTree 4 },
+  { name := "lopsided-tree-5"
+    description := "Five nodes under the given with one to five under them: the fuelled search refused it."
+    share := lopsidedTree 5 },
+  { name := "cycles-of-three-and-four"
+    description := "Two cycles of one type, of three and of four (`cycles`), written either way: refinement tells no unknown apart, and individualizing one of each gives different leaves. One normal form; taking the search's first leaf, not the least, finds two."
+    share := cycles true, other := some (cycles false) },
+  { name := "renamed"
+    description := "The path tree with every unknown renamed: one writing, so one normal form (`normalize_relabel`)."
+    share := pathTree 3 2, other := some (renamedAll (pathTree 3 2)) },
+  { name := "reordered"
+    description := "The path tree with its matches in the other order: one normal form (`normalize_reorders`)."
+    share := pathTree 3 2, other := some { pathTree 3 2 with matchList := (pathTree 3 2).matchList.reverse } },
+  { name := "conditions-in-either-order"
+    description := "A group's documents neither deleted nor hidden, the two negative conditions in either order: one normal form."
+    share := liveVisibleDocuments false, other := some (liveVisibleDocuments true) },
+  { name := "dropped-identity"
+    description := "A group's documents in one of its archives, with and without `e = d`: two normal forms. The normal form merges no alias and drops no identity; that is the canonical form's (`Canonical.lean`), and these two are not one form either."
+    share := archivedDocuments, other := some (archivedDocuments false), same := false },
+  { name := "given-named-twice"
+    description := "Comments in `b` on documents primary in `a` and not flagged in `b`, and the same with the comment in a third given `c`: two normal forms."
+    share := commentsInB, other := some commentsInC, same := false },
+  { name := "group-in-the-tuple"
+    description := "A group's documents, and the same with the group in the tuple as `x`, `x = g`: two normal forms."
+    share := documentsInGroup, other := some documentsBesideItsGroup, same := false },
+  { name := "swapped-givens"
+    description := "Documents primary in `a` and secondary in `b`, and the same with the givens declared `b` first: the givens keep their places, so two normal forms. Which correspondences of givens two specifications have is the canonical form's (`Specification.correspondences`)."
+    share := primaryAndSecondary,
+    other := some { primaryAndSecondary with given := primaryAndSecondary.given.reverse }, same := false }
 ]
 
 end JinagaSpec

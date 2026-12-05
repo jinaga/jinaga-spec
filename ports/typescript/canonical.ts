@@ -18,13 +18,18 @@
 // joins two outer labels or two types; records the level's facts (`nodes`),
 // the outer facts an unknown was merged into (`typed`), the path conditions
 // between the facts (`edges`), and the forms of its existential conditions.
-// Two forms are equivalent under a correspondence of their labels; the
-// relation is decided here by trying each bijection, as in Lean. An
-// implementation may decide it any other way that relates the same pairs and
-// yields the same correspondences of givens.
+// Two forms are equivalent under a correspondence of their labels. The
+// correspondences of two specifications pair the top-level nodes by their
+// places in each form's canonical order (`canon`, the procedure of
+// ./label.ts), and confirm the pairing with `equiv`; the forms of nested
+// conditions are still related by trying each bijection, as in Lean. An
+// implementation may decide the relation any other way that relates the same
+// pairs and yields the same correspondences of givens.
 
+import { alignWith, canonicalLeaf, colours, compareKeys, indexIn, listKey, nameKey, sortKeys, targetCell } from "./label.ts";
+import type { CGraph, Key } from "./label.ts";
 import { usedGivens } from "./well-formed.ts";
-import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
+import type { Condition, Label, Match, PathCondition, Role, Specification } from "./well-formed.ts";
 
 export type Pairs = [string, string][];
 type Edge = [string, PathCondition];
@@ -189,16 +194,83 @@ export const canonical = (s: Specification) =>
 /** The specification's canonical form: its matches, inside the givens they use (`Specification.form`). */
 export const form = (s: Specification): Form => levelForm(true, n => n, usedGiven(s), s.matches);
 
+/* ---------------- Canonical labelling of a form ---------------- */
+
+const roleKey = (r: Role): Key => [...nameKey(r.name), ...nameKey(r.predecessorType)];
+const id = (k: Key): Key => k;
+
+/** How a level's key writes the label `x`, its nodes ordered `o` inside the labels `outer` (`formNum`). */
+const formNum = (outer: string[], o: string[]) => (x: string): Key => {
+    const i = indexIn(x, o);
+    if (i !== undefined) return [1, i];
+    const j = indexIn(x, outer);
+    return j !== undefined ? [0, j] : [2, ...nameKey(x)];
+};
+
+/** An edge's key, from whichever end gives the lesser key (`formEdgeKey`). */
+const formEdgeKey = (num: (x: string) => Key) => (e: Edge): Key => {
+    const k1 = listKey(id, [num(e[0]), listKey(roleKey, e[1].rolesLeft), listKey(roleKey, e[1].rolesRight), num(e[1].labelRight)]);
+    const k2 = listKey(id, [num(e[1].labelRight), listKey(roleKey, e[1].rolesRight), listKey(roleKey, e[1].rolesLeft), num(e[0])]);
+    return compareKeys(k1, k2) <= 0 ? k1 : k2;
+};
+
+/** The keys, sorted, each once (`setKey`). */
+const setKey = (ks: Key[]): Key =>
+    listKey(id, eraseDups(sortKeys(ks), (a, b) => compareKeys(a, b) === 0));
+
+/** The type of the node `x` (`nodeType`). */
+const nodeType = (ns: Label[], x: string): string => ns.find(l => l.name === x)?.type ?? "";
+
+/** The key of a level under the order `o` of its nodes (`levelKey`). */
+const levelKey = (outer: string[], o: string[], e: boolean, ns: Label[], ts: Label[], es: Edge[], conds: Key[]): Key => [
+    e ? 1 : 0, ...listKey(x => nameKey(nodeType(ns, x)), o),
+    ...setKey(ts.map(l => [...formNum(outer, o)(l.name), ...nameKey(l.type)])), ...setKey(es.map(formEdgeKey(formNum(outer, o)))),
+    ...setKey(conds)];
+
+/** The graph refinement reads of a form inside the labels `outer`, the nodes `p` individualized (`formGraph`). */
+const formGraph = (outer: string[], F: Form, p: string[]): CGraph => ({
+    nodes: [...new Set([...outer, ...F.nodes.map(l => l.name)])],
+    colour: x => {
+        const i = indexIn(x, p);
+        if (i !== undefined) return [0, i];
+        const j = indexIn(x, outer);
+        return j !== undefined ? [1, j] : [2, ...nameKey(nodeType(F.nodes, x))];
+    },
+    edges: [...F.typed.map(l => [l.name, [1, ...nameKey(l.type)], l.name] as [string, Key, string]),
+        ...F.edges.flatMap(e => [
+            [e[0], [0, ...listKey(roleKey, e[1].rolesLeft), ...listKey(roleKey, e[1].rolesRight)], e[1].labelRight],
+            [e[1].labelRight, [0, ...listKey(roleKey, e[1].rolesRight), ...listKey(roleKey, e[1].rolesLeft)], e[0]]] as [string, Key, string][])],
+});
+
+/** The canonical order of a form's nodes inside the labels `outer`, and its key (`Form.canon`). */
+export function canon(outer: string[], F: Form): [string[], Key] {
+    const key = (o: string[]): Key =>
+        levelKey(outer, o, F.exists, F.nodes, F.typed, F.edges, F.conds.map(c => canon([...outer, ...o], c)[1]));
+    const names = F.nodes.map(l => l.name);
+    return canonicalLeaf((p, r) => targetCell(colours(formGraph(outer, F, p)), r), key, names) ?? [names, key(names)];
+}
+
+/** The lists hold the same items, as many times each (`List.isPerm`). */
+const isPerm = (xs: string[], ys: string[]): boolean => {
+    const a = [...xs].sort(), b = [...ys].sort();
+    return a.length === b.length && a.every((x, i) => x === b[i]);
+};
+
 /**
  * Each correspondence of `s`'s used givens to `t`'s under which the two are
- * equivalent; empty unless both can be put in canonical form
+ * equivalent: a bijection `gamma` of the givens that keeps types, under which
+ * the two forms, their nodes paired by their places in the canonical orders
+ * (`canon`), are equivalent; empty unless both can be put in canonical form
  * (`Specification.correspondences`).
  */
 export function correspondences(s: Specification, t: Specification): Pairs[] {
     if (!(canonical(s) && canonical(t))) return [];
     const F = form(s), G = form(t);
-    return bijections(usedGiven(s), usedGiven(t)).filter(gamma =>
-        bijections(F.nodes, G.nodes).some(lam => fresh(lam, gamma) && equiv([...lam, ...gamma], F, G)));
+    return bijections(usedGiven(s), usedGiven(t)).filter(gamma => {
+        const align = alignWith(canon(gamma.map(p => p[1]), G)[0], canon(gamma.map(p => p[0]), F)[0]);
+        const lam: Pairs = F.nodes.map(l => [l.name, align(l.name)]);
+        return isPerm(lam.map(p => p[1]), G.nodes.map(l => l.name)) && fresh(lam, gamma) && equiv([...lam, ...gamma], F, G);
+    });
 }
 
 /** The specifications are equivalent (`Specification.equivalent`). */

@@ -121,23 +121,7 @@
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
-    [{"unknown": {"type": "Document", "name": "u_0"},
-      "conditions":
-      [{"type": "path",
-        "rolesRight": [],
-        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-        "labelRight": "g"}]},
-     {"unknown": {"type": "Comment", "name": "u_1"},
-      "conditions":
-      [{"type": "path",
-        "rolesRight": [],
-        "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
-        "labelRight": "u_3"},
-       {"type": "path",
-        "rolesRight": [],
-        "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
-        "labelRight": "u_0"}]},
-     {"unknown": {"type": "Author", "name": "u_3"},
+    [{"unknown": {"type": "Author", "name": "u_0"},
       "conditions":
       [{"type": "path",
         "rolesRight": [],
@@ -145,17 +129,33 @@
         "labelRight": "u"},
        {"type": "existential",
         "matches":
-        [{"unknown": {"type": "Ban", "name": "u_2"},
+        [{"unknown": {"type": "Ban", "name": "u_3"},
           "conditions":
           [{"type": "path",
             "rolesRight": [],
             "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
-            "labelRight": "u_3"}]}],
-        "exists": false}]}],
+            "labelRight": "u_0"}]}],
+        "exists": false}]},
+     {"unknown": {"type": "Comment", "name": "u_1"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+        "labelRight": "u_0"},
+       {"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+        "labelRight": "u_2"}]},
+     {"unknown": {"type": "Document", "name": "u_2"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "g"}]}],
     "given":
     [{"label": {"type": "Group", "name": "g"}, "conditions": []},
      {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
-   "fuelLeft": 9990,
+   "fuelLeft": 10000,
    "connectable": true}],
  "relevant": [{"user": 100, "facts": [1, 9, 10, 27, 100]}],
  "policy":
@@ -215,23 +215,7 @@
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Document", "name": "u_0"},
-       "conditions":
-       [{"type": "path",
-         "rolesRight": [],
-         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-         "labelRight": "g"}]},
-      {"unknown": {"type": "Comment", "name": "u_1"},
-       "conditions":
-       [{"type": "path",
-         "rolesRight": [],
-         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
-         "labelRight": "u_3"},
-        {"type": "path",
-         "rolesRight": [],
-         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
-         "labelRight": "u_0"}]},
-      {"unknown": {"type": "Author", "name": "u_3"},
+     [{"unknown": {"type": "Author", "name": "u_0"},
        "conditions":
        [{"type": "path",
          "rolesRight": [],
@@ -239,17 +223,33 @@
          "labelRight": "u"},
         {"type": "existential",
          "matches":
-         [{"unknown": {"type": "Ban", "name": "u_2"},
+         [{"unknown": {"type": "Ban", "name": "u_3"},
            "conditions":
            [{"type": "path",
              "rolesRight": [],
              "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
-             "labelRight": "u_3"}]}],
-         "exists": false}]}],
+             "labelRight": "u_0"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Comment", "name": "u_1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "u_0"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+         "labelRight": "u_2"}]},
+      {"unknown": {"type": "Document", "name": "u_2"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}],
      "given":
      [{"label": {"type": "Group", "name": "g"}, "conditions": []},
       {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
-    "fuelLeft": 9990,
+    "fuelLeft": 10000,
     "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},

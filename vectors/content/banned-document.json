@@ -138,7 +138,7 @@
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Document", "name": "u1"},
+     [{"unknown": {"type": "Document", "name": "u0"},
        "conditions":
        [{"type": "path",
          "rolesRight": [],
@@ -146,15 +146,15 @@
          "labelRight": "g"},
         {"type": "existential",
          "matches":
-         [{"unknown": {"type": "Ban", "name": "u0"},
+         [{"unknown": {"type": "Ban", "name": "u1"},
            "conditions":
            [{"type": "path",
              "rolesRight": [],
              "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
-             "labelRight": "u1"}]}],
+             "labelRight": "u0"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-    "fuelLeft": 9994,
+    "fuelLeft": 10000,
     "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},

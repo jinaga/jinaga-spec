@@ -55,7 +55,11 @@ echo "== Randomized check of claims no theorem proves"
 #     every connected writing in every order is one with a rule feed;
 #   - T7 for rule feeds: a rule rooted and joined as written keeps a feed
 #     equivalent to each of its own;
-#   - `Specification.writingBound` bounds the writings.
+#   - `Specification.writingBound` bounds the writings;
+#   - the correspondences `Specification.correspondences` finds by pairing
+#     the nodes of the canonical orders (`Form.canon`, jinaga-spec#114) are
+#     exactly those the exhaustive search of every bijection finds, on the
+#     rule and the rule written again and on each pair of its feeds.
 claims="$(mktemp -d)"
 .lake/build/bin/check-feeds claims 1 > "$claims/1" 2>&1 & one=$!
 .lake/build/bin/check-feeds claims 2 > "$claims/2" 2>&1 & two=$!

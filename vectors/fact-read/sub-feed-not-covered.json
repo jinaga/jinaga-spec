@@ -95,20 +95,20 @@
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
-    [{"unknown": {"type": "Jinaga.User", "name": "u0"},
-      "conditions":
-      [{"type": "path",
-        "rolesRight": [{"predecessorType": "Jinaga.User", "name": "author"}],
-        "rolesLeft": [],
-        "labelRight": "u1"}]},
-     {"unknown": {"type": "Document", "name": "u1"},
+    [{"unknown": {"type": "Document", "name": "u0"},
       "conditions":
       [{"type": "path",
         "rolesRight": [],
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-        "labelRight": "g"}]}],
+        "labelRight": "g"}]},
+     {"unknown": {"type": "Jinaga.User", "name": "u1"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [{"predecessorType": "Jinaga.User", "name": "author"}],
+        "rolesLeft": [],
+        "labelRight": "u0"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "fuelLeft": 9996,
+   "fuelLeft": 10000,
    "connectable": true}],
  "name": "sub-feed-not-covered",
  "description":

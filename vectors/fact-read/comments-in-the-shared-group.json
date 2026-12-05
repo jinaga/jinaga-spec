@@ -141,7 +141,17 @@
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
-    [{"unknown": {"type": "Document", "name": "u1"},
+    [{"unknown": {"type": "Comment", "name": "u0"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+        "labelRight": "u1"},
+       {"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+        "labelRight": "b"}]},
+     {"unknown": {"type": "Document", "name": "u1"},
       "conditions":
       [{"type": "path",
         "rolesRight": [],
@@ -149,7 +159,7 @@
         "labelRight": "a"},
        {"type": "existential",
         "matches":
-        [{"unknown": {"type": "Flag", "name": "u0"},
+        [{"unknown": {"type": "Flag", "name": "u2"},
           "conditions":
           [{"type": "path",
             "rolesRight": [],
@@ -159,21 +169,11 @@
             "rolesRight": [],
             "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
             "labelRight": "b"}]}],
-        "exists": false}]},
-     {"unknown": {"type": "Comment", "name": "u2"},
-      "conditions":
-      [{"type": "path",
-        "rolesRight": [],
-        "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
-        "labelRight": "u1"},
-       {"type": "path",
-        "rolesRight": [],
-        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-        "labelRight": "b"}]}],
+        "exists": false}]}],
     "given":
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
-   "fuelLeft": 9992,
+   "fuelLeft": 10000,
    "connectable": true}],
  "name": "comments-in-the-shared-group",
  "description":

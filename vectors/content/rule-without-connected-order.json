@@ -84,13 +84,7 @@
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Document", "name": "u_0"},
-       "conditions":
-       [{"type": "path",
-         "rolesRight": [],
-         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-         "labelRight": "g"}]},
-      {"unknown": {"type": "Author", "name": "u_2"},
+     [{"unknown": {"type": "Author", "name": "u_0"},
        "conditions":
        [{"type": "path",
          "rolesRight": [],
@@ -98,17 +92,23 @@
          "labelRight": "u"},
         {"type": "existential",
          "matches":
-         [{"unknown": {"type": "Ban", "name": "u_1"},
+         [{"unknown": {"type": "Ban", "name": "u_2"},
            "conditions":
            [{"type": "path",
              "rolesRight": [],
              "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
-             "labelRight": "u_2"}]}],
-         "exists": false}]}],
+             "labelRight": "u_0"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Document", "name": "u_1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}],
      "given":
      [{"label": {"type": "Group", "name": "g"}, "conditions": []},
       {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
-    "fuelLeft": 9997,
+    "fuelLeft": 10000,
     "connectable": false}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},

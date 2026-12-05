@@ -174,7 +174,7 @@
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Document", "name": "u8"},
+     [{"unknown": {"type": "Document", "name": "u0"},
        "conditions":
        [{"type": "path",
          "rolesRight": [],
@@ -182,39 +182,30 @@
          "labelRight": "g"},
         {"type": "existential",
          "matches":
-         [{"unknown": {"type": "Superseded", "name": "u0"},
+         [{"unknown": {"type": "Archived", "name": "u1"},
            "conditions":
            [{"type": "path",
              "rolesRight": [],
              "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-             "labelRight": "u8"}]}],
+             "labelRight": "u0"}]}],
          "exists": false},
         {"type": "existential",
          "matches":
-         [{"unknown": {"type": "Retracted", "name": "u1"},
+         [{"unknown": {"type": "Deleted", "name": "u2"},
            "conditions":
            [{"type": "path",
              "rolesRight": [],
              "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-             "labelRight": "u8"}]}],
+             "labelRight": "u0"}]}],
          "exists": false},
         {"type": "existential",
          "matches":
-         [{"unknown": {"type": "Locked", "name": "u2"},
+         [{"unknown": {"type": "Expired", "name": "u3"},
            "conditions":
            [{"type": "path",
              "rolesRight": [],
              "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-             "labelRight": "u8"}]}],
-         "exists": false},
-        {"type": "existential",
-         "matches":
-         [{"unknown": {"type": "Hidden", "name": "u3"},
-           "conditions":
-           [{"type": "path",
-             "rolesRight": [],
-             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-             "labelRight": "u8"}]}],
+             "labelRight": "u0"}]}],
          "exists": false},
         {"type": "existential",
          "matches":
@@ -223,37 +214,46 @@
            [{"type": "path",
              "rolesRight": [],
              "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-             "labelRight": "u8"}]}],
+             "labelRight": "u0"}]}],
          "exists": false},
         {"type": "existential",
          "matches":
-         [{"unknown": {"type": "Expired", "name": "u5"},
+         [{"unknown": {"type": "Hidden", "name": "u5"},
            "conditions":
            [{"type": "path",
              "rolesRight": [],
              "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-             "labelRight": "u8"}]}],
+             "labelRight": "u0"}]}],
          "exists": false},
         {"type": "existential",
          "matches":
-         [{"unknown": {"type": "Deleted", "name": "u6"},
+         [{"unknown": {"type": "Locked", "name": "u6"},
            "conditions":
            [{"type": "path",
              "rolesRight": [],
              "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-             "labelRight": "u8"}]}],
+             "labelRight": "u0"}]}],
          "exists": false},
         {"type": "existential",
          "matches":
-         [{"unknown": {"type": "Archived", "name": "u7"},
+         [{"unknown": {"type": "Retracted", "name": "u7"},
            "conditions":
            [{"type": "path",
              "rolesRight": [],
              "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-             "labelRight": "u8"}]}],
+             "labelRight": "u0"}]}],
+         "exists": false},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Superseded", "name": "u8"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "u0"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-    "fuelLeft": 4350,
+    "fuelLeft": 10000,
     "connectable": true}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},

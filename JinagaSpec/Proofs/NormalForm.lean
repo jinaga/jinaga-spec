@@ -1152,9 +1152,12 @@ theorem Chosen.perm {cell : List Name → List Name → List Name} (hsub : ∀ p
   obtain ⟨q, rfl, hq⟩ := h.shape hsub (List.nodup_append.1 (hI.nodup_iff.2 hnd)).2.1
   exact (hq.append_left p).trans hI
 
-/-- The renaming that takes the `i`th of `o₂` to the `i`th of `o₁`, and keeps
-every other name. -/
-def alignWith (o₁ o₂ : List Name) (x : Name) : Name := ((indexIn x o₂).bind (o₁[·]?)).getD x
+/-- An order aligned with itself keeps every name. -/
+theorem alignWith_self (o : List Name) (x : Name) : alignWith o o x = x := by
+  unfold alignWith
+  cases h : indexIn x o with
+  | none => rfl
+  | some i => simp [getElem?_indexIn h]
 
 /-- Two orders of the unknowns that name `s` alike differ by an automorphism
 of `s`: a legal renaming `σ` under which `s` sorts as itself, which takes the

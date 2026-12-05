@@ -286,8 +286,9 @@ loads a policy): normalizing the rule and its feeds takes at most `fuel` steps. 
 loader runs it before anything that enumerates the rule's writings
 (`Rule.isConnectable`, `Rule.writingFeeds`, `Rule.feeds`), whose normal
 forms are then found in no more steps than it counted.
-Symmetric unknowns cost one step each (`Specification.symmetric`); unknowns
-that tie with no symmetry the search finds multiply them. -/
+Canonical labelling (jinaga-spec#114) needs no fuel: `normalizeWithin` leaves
+it untouched, so the check holds for every rule, until jinaga-spec#113
+removes it. -/
 def Rule.normalizesWithin (fuel : Nat) (R : Rule) : Bool := (R.fuelLeft fuel).isSome
 
 /-- The fuel a policy's rules get (`Rule.normalizesWithin`): about a second
@@ -427,8 +428,9 @@ inductive RuleRefusal where
   | tooManyWritings
   /-- Normalizing the share specification and its writing feeds takes more
   than `normalizeFuel` steps (`Rule.normalizesWithin`, jinaga-spec#104's cost
-  check): ties among its unknowns that no symmetry resolves
-  (`rule-normalization-too-costly`). -/
+  check). Canonical labelling (jinaga-spec#114) takes no fuel, so no rule is
+  refused this way now (`rule-normalization-too-costly`); jinaga-spec#113
+  removes it. -/
   | normalizationTooCostly
   /-- No writing of the share specification connects every feed and reads as
   it does (`Rule.isConnectable`): the rule has no feeds, and T6 on the content
