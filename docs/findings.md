@@ -3018,7 +3018,10 @@ Applied both ways, two writings of a rule return the same keys. The
 hypothesis is that the decision's own comparison cannot tell the two
 apart, rather than "a correspondence of one to the other that is the
 identity on givens": the latter needs correspondences to compose
-(transitivity of `Form.equiv` through `bijections`), which is not proved.
+(transitivity of equivalence, `Form.EquivUnder`, through `bijections`),
+which is not proved. Since jinaga-spec#114 a correspondence is an equality of
+canonical keys (`mem_correspondences`, `canonKey_iff`), which composes, but
+composing the bijections of the givens is not stated.
 The step is `Specification.Binds.of_indistinguishable`: `d` corresponds to
 itself under the identity (`correspondences_refl`), so to `d'`, and
 `correspondences_sound` carries each solution of `d`'s binding the key to
@@ -3297,8 +3300,10 @@ rooted"; `page_local` and `feed_local` assume nothing of the rules.
 `Rule.isConnectable_iff`), ported, with a negative vector (below);
 jinaga-spec#101's policy validation will refuse a rule that fails it. That a
 writing in another order reads as the rule does is checked, not proved,
-in the style of `reorderOrSelf`: proving it would need `Form.equiv` to be
-invariant under permuting matches, which is not proved.
+in the style of `reorderOrSelf`: proving it would need the forms of the two
+writings to be equivalent (`Form.EquivUnder`; equivalently, since
+jinaga-spec#114, to have one canonical key, `canonKey_iff`), which is not
+proved for a permutation of matches.
 
 **Rejected alternatives.**
 
@@ -3445,17 +3450,20 @@ and `writingLimit`, `Writings.lean`; enforced by `Rule.check` as
   equivalent to one; in the port, the deduplicated counts of the benchmark
   rules are the same as every order's.
 * *That deduplication loses nothing for `covers` and `shares`*: a dropped
-  feed has the normal form of a kept one, so the same canonical form up to
-  order, but `Form.equiv` is not proved invariant under order. Checked by
+  feed has the normal form of a kept one, but that one normal form gives one
+  form key (`Form.canon`, and so `Form.EquivUnder` by `canonKey_iff`) is not
+  proved. Checked by
   `check-feeds` with the cut orders (above).
 * *T7 for rule feeds*: a rule rooted and joined as written
   (`Specification.isFeedable`) keeps a feed equivalent to each of its own.
   `check-feeds` checks it; `feed_own` is stated for the rule feeds
   themselves. An unrooted rule loses its feeds (above).
 
-**Canonical labeling and `Form.equiv`.** The same canonical naming could
-replace `Canonical.lean`'s bijection-trying `Form.equiv` (jinaga-spec#88),
-which compares forms whose labels are merged by equalities; not done here.
+**Canonical labeling and `Form.equiv`.** The same canonical naming now
+replaces trying bijections (jinaga-spec#114): `Specification.correspondences`
+compares the forms' canonical keys (`Form.canon`), and `Form.equiv`, which
+still tries bijections, is only what equivalence means, in the proofs
+(below, "What the canonical key decides").
 
 **Mutants.** Three fact read mutants (`ContentMutants.lean`, and the same in
 `run-fact-read-vectors.ts`), each caught by `readFacts_bound` on the new
@@ -3613,15 +3621,17 @@ forms differ).
 the givens under which the two forms have one canonical key (`Form.canon`:
 the same procedure on the form's graph, each condition keyed by its own
 canonical key), each taken inside its givens in the bijection's order. That
-is exactly the bijections under which the exhaustive search of node
-bijections (`Form.equivSearch`) relates the forms, in the same order
+is exactly the bijections under which some bijection of the nodes makes the
+forms equivalent (`Form.equiv`), in the same order
 (**proved**, `mem_correspondences`, `correspondences_eq_search`, below;
 `check-feeds claims` compared the two until then, 1113 pairs on seed 1, all
 agreeing, and no longer does), so sound (`correspondences_sound`) and
-reflexive (`correspondences_refl`). The exhaustive search enumerated 14!
-bijections for the lopsided tree once it was no longer refused, and ran out
-of memory (13.7 GB); it no longer runs anywhere but in the proofs, as the
-meaning of equivalence.
+reflexive (`correspondences_refl`). For S4's proofs, which read a
+correspondence as a bijection of the nodes, `mem_correspondences_search`
+states membership in exactly those terms. Trying every bijection enumerated
+14! of them for the lopsided tree once it was no longer refused, and ran out
+of memory (13.7 GB); nothing tries them now: `Form.equiv` is only the
+meaning of equivalence, in the proofs.
 
 *What the canonical key decides* (`CanonKey.lean`, `Proofs/CanonKey.lean`).
 S3 (jinaga-spec#115) states the two halves as `CanonKeySound` and
@@ -3629,18 +3639,18 @@ S3 (jinaga-spec#115) states the two halves as `CanonKeySound` and
 givens of the same types place by place.
 
 - **One key, one form: proved** (`canonKey_sound : CanonKeySound`). Two forms
-  with one key are equivalent (`Form.EquivUnder`, over the search) under the
+  with one key are equivalent (`Form.EquivUnder`, by `Form.equiv`) under the
   pairing of each node with the node at its place in the other canonical
   order, which is a bijection of the nodes and new to the givens. The
   general form is `canon_sound`: for forms well formed inside labels `O` and
   `O'` of one length (`Form.Wf`), equal keys make the canonical orders, zipped,
-  with `O.zip O'`, a correspondence the search accepts. The induction goes
+  with `O.zip O'`, a correspondence `Form.equiv` accepts. The induction goes
   through the key's parse (`canonKey_split`: a key ends itself, so the
   conditions' keys inside a level's key are read back as a set,
   `levelKey_split`) and, for each condition, through the pairing by canonical
   place (`aligned_mem_bijections`, `aligned_of_equiv`), which is the bijection
-  the search needs to find. It reads only that the canonical order
-  is some leaf of the search (`canonicalLeaf_found`, from `search_found`), so
+  `Form.equiv` asks for. It reads only that the canonical order
+  is some leaf of the labelling search (`canonicalLeaf_found`, from `search_found`), so
   it holds for whichever leaf is returned, with no hypothesis on pruning.
 - **One form, one key: proved** (`canonKey_complete : CanonKeyComplete`,
   `Proofs/CanonComplete.lean`). The general form is `canon_complete`: a
@@ -3677,22 +3687,24 @@ givens of the same types place by place.
 - **The correspondences are exactly the equivalences** (`mem_correspondences`):
   `γ ∈ s.correspondences t` exactly when both are canonical, `γ` is a
   bijection of their used givens that keeps types, and `Form.EquivUnder γ`.
-  So the canonical pairing finds every correspondence the exhaustive search
-  does, in the same order (`correspondences_eq_search`, against
-  `Specification.correspondencesSearch`), and a symmetric form relates each
+  So comparing keys finds every correspondence that trying every bijection of
+  the nodes does, in the same order (`correspondences_eq_search`, against
+  `Specification.correspondencesSearch`; `mem_correspondences_search` states
+  membership with the bijection of the nodes explicit), and a symmetric form relates each
   assignment its automorphisms allow and no other. `correspondencesAgree` is
   gone from `check-feeds claims`.
-- **Correspondences compare keys; `Form.equiv` is gone** (jinaga-spec#114
-  gap 1). `Specification.correspondences` compares the two forms' canonical
+- **Correspondences compare keys; `Form.equiv` is only the meaning**
+  (jinaga-spec#114 gap 1). `Specification.correspondences` compares the two forms' canonical
   keys under each bijection of the givens and tries no bijection of the
   nodes, at any depth. An earlier draft kept a `Form.equiv` that paired the
   nodes by canonical place and compared the conditions' keys, proved equal
-  to the search for well-formed forms; review rejected it, because it made
-  `CanonKeySound` quantify over a relation defined by keys, so "one key, one
-  form" said less than it read. `Form.EquivUnder`, `CanonKeySound` and
-  `CanonKeyComplete` are now stated over the search (`Form.equivSearch`,
-  `CanonKey.lean`), and the key-based `Form.equiv`, its port, the proofs
-  that it is the search, and the measurement script are deleted. Every vector
+  to trying bijections for well-formed forms; review rejected it, because it
+  made `CanonKeySound` quantify over a relation defined by keys, so "one key,
+  one form" said less than it read. `Form.equiv` is again the relation that
+  tries a bijection of each condition's nodes (`CanonKey.lean`), now only a
+  definition; `Form.EquivUnder`, `CanonKeySound` and `CanonKeyComplete` are
+  stated with it. The key-based relation, its port, the proofs that it was
+  the other, and the measurement script are deleted. Every vector
   is unchanged. The TypeScript content runner takes 20.1, 19.9 and 19.6 s
   (21.0, 20.8 and 20.9 s with the key-based `equiv`), the normal-form runner
   81, 78 and 87 s (84, 95 and 87 s): no cost to decide.

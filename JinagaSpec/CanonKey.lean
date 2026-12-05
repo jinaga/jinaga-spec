@@ -14,12 +14,13 @@ iff (`canonKey_iff`). The feed identity (`FeedIdentity.lean`,
 `canonKey_complete` discharges it. Here, in a file that imports only
 `Canonical.lean`, so S2 can import it.
 
-* `Form.equivSearch`: two forms are one form under a correspondence `π` of
+* `Form.equiv`: two forms are one form under a correspondence `π` of
   the labels around them when `π` relates their nodes, typed facts and edges
   (an edge may be written from either end), and each condition of either to a
   condition of the other with the same flag, under `π` extended by some
-  bijection of the two conditions' own nodes, tried in turn (`bijections`).
-  It reads no canonical key.
+  bijection of the two conditions' own nodes (`bijections`). It reads no
+  canonical key, and is what equivalence means: nothing runs it, since
+  `Specification.correspondences` compares keys.
 * `Form.EquivUnder`: some bijection of the two forms' nodes, added to `γ`,
   makes them one form.
 * `CanonKeySound`: one key, then equivalent under the pairing of the givens.
@@ -58,23 +59,23 @@ def sameUnder {α β : Type} (r : α → β → Bool) (xs : List α) (ys : List 
 their nodes and every label around them: related nodes, typed facts and
 edges, and each condition related to one of the other with the same flag,
 under `π` extended by some bijection of the conditions' own nodes. -/
-def Form.equivSearch (π : List (Name × Name)) : Form → Form → Bool
+def Form.equiv (π : List (Name × Name)) : Form → Form → Bool
   | .mk e ns ts es cs, .mk e' ns' ts' es' cs' =>
     e == e' && sameUnder (labelRelated π) ns ns' && sameUnder (labelRelated π) ts ts' &&
       sameUnder (edgeRelated π) es es' &&
       cs.attach.all (fun c => cs'.any fun c' =>
-        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equivSearch (lam ++ π) c.1 c') &&
+        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equiv (lam ++ π) c.1 c') &&
       cs'.all fun c' => cs.attach.any fun c =>
-        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equivSearch (lam ++ π) c.1 c'
+        (bijections c.1.nodes c'.nodes).any fun lam => fresh lam π && Form.equiv (lam ++ π) c.1 c'
 termination_by F _ => sizeOf F
 decreasing_by all_goals (have := List.sizeOf_lt_of_mem c.2; simp; omega)
 
 /-- `F` and `G` are one form under `γ`, a correspondence of the labels around
 them: some bijection of their nodes, new to `γ` and added to it, relates them
-(`Form.equivSearch`). -/
+(`Form.equiv`). -/
 def Form.EquivUnder (γ : List (Name × Name)) (F G : Form) : Prop :=
   ∃ lam : List (Name × Name), (lam.map (·.1)).Perm (F.nodes.map (·.name)) ∧
-    (lam.map (·.2)).Perm (G.nodes.map (·.name)) ∧ fresh lam γ = true ∧ F.equivSearch (lam ++ γ) G = true
+    (lam.map (·.2)).Perm (G.nodes.map (·.name)) ∧ fresh lam γ = true ∧ F.equiv (lam ++ γ) G = true
 
 /-- **One key, one form** (proved: `canonKey_sound`, `Proofs/Correspond.lean`). -/
 def CanonKeySound : Prop :=

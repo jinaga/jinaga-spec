@@ -110,7 +110,7 @@ structure Form.Corr (O : List Name) (ρ : Name → Name) (F G : Form) : Prop whe
   wf : F.Wf O
   wf' : G.Wf (O.map ρ)
   inj : ∀ a ∈ F.dom O, ∀ b ∈ F.dom O, ρ a = ρ b → a = b
-  equiv : F.equivSearch ((F.dom O).map fun x => (x, ρ x)) G = true
+  equiv : F.equiv ((F.dom O).map fun x => (x, ρ x)) G = true
 
 theorem related_graph {D : List Name} {ρ : Name → Name} {a b : Name} :
     related (D.map fun x => (x, ρ x)) a b = true ↔ a ∈ D ∧ b = ρ a := by
@@ -222,8 +222,8 @@ theorem parts : e = e' ∧
     (∀ d' ∈ es', ∃ d ∈ es, edgeRelated ((Form.dom O (.mk e ns ts es cs)).map fun x => (x, ρ x)) d d' = true) ∧
     sameUnder (fun c c' => (bijections c.nodes c'.nodes).any fun lam =>
       fresh lam ((Form.dom O (.mk e ns ts es cs)).map fun x => (x, ρ x)) &&
-        c.equivSearch (lam ++ (Form.dom O (.mk e ns ts es cs)).map fun x => (x, ρ x)) c') cs cs' = true := by
-  obtain ⟨he, hn, ht, hd, hc⟩ := Form.equivSearch_mk.1 h.equiv
+        c.equiv (lam ++ (Form.dom O (.mk e ns ts es cs)).map fun x => (x, ρ x)) c') cs cs' = true := by
+  obtain ⟨he, hn, ht, hd, hc⟩ := Form.equiv_mk.1 h.equiv
   have lab : ∀ {l l'}, labelRelated ((Form.dom O (.mk e ns ts es cs)).map fun x => (x, ρ x)) l l' = true →
       l.name ∈ Form.dom O (.mk e ns ts es cs) ∧ l'.name = ρ l.name ∧ l.type = l'.type := fun hl => by
     simp only [labelRelated, Bool.and_eq_true, related_graph, beq_iff_eq] at hl
@@ -323,7 +323,7 @@ inside `O` and a leaf's order of `F`'s nodes. -/
 theorem cond {o : List Name} (ho : o.Perm (ns.map (·.name))) {c c' : Form} (hc : c ∈ cs) (hc' : c' ∈ cs')
     {lam : List (Name × Name)} (hb : lam ∈ bijections c.nodes c'.nodes)
     (hf : fresh lam ((Form.dom O (.mk e ns ts es cs)).map fun x => (x, ρ x)) = true)
-    (hq : c.equivSearch (lam ++ (Form.dom O (.mk e ns ts es cs)).map fun x => (x, ρ x)) c' = true) :
+    (hq : c.equiv (lam ++ (Form.dom O (.mk e ns ts es cs)).map fun x => (x, ρ x)) c' = true) :
     Form.Corr (O ++ o) (extendBy lam ρ) c c' ∧ (O ++ o).map (extendBy lam ρ) = O.map ρ ++ o.map ρ := by
   obtain ⟨h1, -⟩ := mem_bijections hb
   have hD : ∀ x, x ∈ O ++ o ↔ x ∈ Form.dom O (.mk e ns ts es cs) := fun x => by
@@ -337,7 +337,7 @@ theorem cond {o : List Name} (ho : o.Perm (ns.map (·.name))) {c c' : Form} (hc 
   refine ⟨⟨Form.wf_cond (fun _ => ho.mem_iff) (hcl c hc), hmap ▸ Form.wf_cond (N := ns'.map (·.name))
     (fun y => by rw [h.nodes_iff, List.mem_map]; exact exists_congr fun x => and_congr_left' ho.mem_iff)
     (hcl' c' hc'), hinj, ?_⟩, hmap⟩
-  rw [Form.equivSearch_congr c c' hgraph]
+  rw [Form.equiv_congr c c' hgraph]
   exact hq
 
 end
@@ -372,7 +372,7 @@ theorem leafKey (hIH : ∀ c ∈ cs, ∀ c' ∈ cs', Form.KeyInv c c') {o : List
     · exact formEdgeKey_eq (.inr ⟨by rw [h1, num _ hb], by rw [h2, num _ ha], h3, h4⟩)
   have ckey : ∀ c ∈ cs, ∀ c' ∈ cs', (bijections c.nodes c'.nodes).any (fun lam =>
       fresh lam ((Form.dom O (.mk e ns ts es cs)).map fun x => (x, ρ x)) &&
-        c.equivSearch (lam ++ (Form.dom O (.mk e ns ts es cs)).map fun x => (x, ρ x)) c') = true →
+        c.equiv (lam ++ (Form.dom O (.mk e ns ts es cs)).map fun x => (x, ρ x)) c') = true →
       (c'.canon (O.map ρ ++ o.map ρ)).2 = (c.canon (O ++ o)).2 := fun c hc c' hc' hr => by
     obtain ⟨lam, hb, hfq⟩ := List.any_eq_true.1 hr
     obtain ⟨hf, hq⟩ := Bool.and_eq_true _ _ ▸ hfq
@@ -508,7 +508,7 @@ theorem Form.autPrunes {O : List Name} {F : Form} (hwf : F.Wf O)
   have hOσ : O.map σ = O := by rw [List.map_congr_left hOk, List.map_id']
   have hc : Form.Corr O σ (.mk e ns ts es cs) (.mk e ns ts es cs) := by
     refine ⟨hwf, by rw [hOσ]; exact hwf, fun a _ b _ hab => hinj a b hab, ?_⟩
-    rw [Form.equivSearch_congr _ _ (π' := (p ++ [u] ++ q₂).zip (p ++ [w] ++ q₁) ++ O.zip O)]
+    rw [Form.equiv_congr _ _ (π' := (p ++ [u] ++ q₂).zip (p ++ [w] ++ q₁) ++ O.zip O)]
     · exact heq
     rintro ⟨x, y⟩
     rw [List.mem_map, List.mem_append, hzip, mem_zip_self]
@@ -572,19 +572,5 @@ decreasing_by
   all_goals
     rcases List.mem_append.1 h₁ with h₁ | h₁ <;> rcases List.mem_append.1 h₂ with h₂ | h₂ <;>
       have := List.sizeOf_lt_of_mem h₁ <;> have := List.sizeOf_lt_of_mem h₂ <;> simp <;> omega
-
-/-- Two orders of the same length, without repetition: their zip is the graph
-of `alignWith` on the first, which is injective there. -/
-theorem zip_graph {O O' : List Name} (hnd : O.Nodup) (hnd' : O'.Nodup) (hlen : O.length = O'.length) :
-    (∀ p, p ∈ O.zip O' ↔ p ∈ O.map fun x => (x, alignWith O' O x)) ∧
-      ∀ a ∈ O, ∀ b ∈ O, alignWith O' O a = alignWith O' O b → a = b := by
-  refine ⟨fun ⟨x, y⟩ => ?_, fun _ ha _ hb => alignWith_injOn hnd hnd' hlen ha hb⟩
-  rw [mem_zip_iff_align hnd hlen, List.mem_map]
-  simp only [Prod.mk.injEq]
-  constructor
-  · rintro ⟨hx, rfl⟩
-    exact ⟨x, hx, rfl, rfl⟩
-  · rintro ⟨x, hx, rfl, rfl⟩
-    exact ⟨hx, rfl⟩
 
 end JinagaSpec

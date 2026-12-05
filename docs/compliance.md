@@ -82,9 +82,9 @@ would not deliver the speed the decision asks for.
   keeps the bijections of the givens under which the two forms have one key.
   Equal keys exactly when the forms are equivalent under the pairing of the
   givens (`canonKey_iff`), so the correspondences are exactly the
-  equivalences the exhaustive search (`Form.equivSearch`) finds
-  (`mem_correspondences`, `correspondences_eq_search`). The search needs no
-  fuel, so the fuel and its refusal (`normalizationTooCostly`) are gone.
+  equivalences (`Form.equiv`, under some bijection of the nodes;
+  `mem_correspondences`, `correspondences_eq_search`). The labelling search
+  needs no fuel, so the fuel and its refusal (`normalizationTooCostly`) are gone.
 - **S3 (jinaga-spec#115). Define feed identity.** A feed's wire hash is a hash of its canonical
   form and its start facts, so it no longer depends on match or condition
   order. This is the "skeleton canonicity (feed hashes)" that `findings.md`

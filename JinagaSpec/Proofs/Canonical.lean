@@ -12,14 +12,14 @@ means.
 
 * **A form is a conjunction** (`Form.Sat`): its nodes and typed facts are
   facts of their types, its edges hold, and each condition has a solution
-  exactly when its flag says it must. Forms the search relates
-  (`Form.equivSearch`, `CanonKey.lean`) are satisfied together, under
-  environments the correspondence relates (`Form.equivSearch_sat`).
+  exactly when its flag says it must. Equivalent forms
+  (`Form.equiv`, `CanonKey.lean`) are satisfied together, under
+  environments the correspondence relates (`Form.equiv_sat`).
 * **A level's solutions are its form's** (`level_ok`): reading a level's matches in order binds labels that
   satisfy its form, each label bound to the fact of the node it was merged
   into, and every environment that satisfies the form is read so.
 * **Corresponding solutions** (`correspondences_sound`, in
-  `Proofs/Correspond.lean`, which reaches the search through the key): if `γ` is a
+  `Proofs/Correspond.lean`, which reaches `Form.equiv` through the key): if `γ` is a
   correspondence of `s` to `t`, every solution of `s`'s matches from `env` has
   a solution of `t`'s from the facts `γ` gives `t`'s givens
   (`assignment γ env`), binding each fact `s` binds to an unknown to some
@@ -161,14 +161,14 @@ theorem Form.sat_mk {e : Bool} {ns ts : List Label} {es : List Edge} {cs : List 
   rw [Form.Sat]
   simp only [List.mem_attach, true_implies, Subtype.forall]
 
-/-- `Form.equivSearch` of two forms, part by part. -/
-theorem Form.equivSearch_mk {π : List (Name × Name)} {e e' : Bool} {ns ts ns' ts' : List Label} {es es' : List Edge}
-    {cs cs' : List Form} : (Form.mk e ns ts es cs).equivSearch π (.mk e' ns' ts' es' cs') = true ↔
+/-- `Form.equiv` of two forms, part by part. -/
+theorem Form.equiv_mk {π : List (Name × Name)} {e e' : Bool} {ns ts ns' ts' : List Label} {es es' : List Edge}
+    {cs cs' : List Form} : (Form.mk e ns ts es cs).equiv π (.mk e' ns' ts' es' cs') = true ↔
       e = e' ∧ sameUnder (labelRelated π) ns ns' = true ∧ sameUnder (labelRelated π) ts ts' = true ∧
       sameUnder (edgeRelated π) es es' = true ∧
-      sameUnder (fun c c' => (bijections c.nodes c'.nodes).any fun lam => fresh lam π && c.equivSearch (lam ++ π) c') cs cs' =
+      sameUnder (fun c c' => (bijections c.nodes c'.nodes).any fun lam => fresh lam π && c.equiv (lam ++ π) c') cs cs' =
         true := by
-  rw [Form.equivSearch]
+  rw [Form.equiv]
   simp only [sameUnder, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.any_eq_true, List.mem_attach,
     true_and, Subtype.exists, Subtype.forall, and_assoc, exists_prop, true_implies]
 
@@ -178,22 +178,22 @@ theorem fresh_iff {lam π : List (Name × Name)} : fresh lam π = true ↔
 
 /-- **Equivalent forms are satisfied together**, by environments the
 correspondence relates. -/
-theorem Form.equivSearch_sat : ∀ (F F' : Form) (π : List (Name × Name)) (σ σ' : Env), F.equivSearch π F' = true →
+theorem Form.equiv_sat : ∀ (F F' : Form) (π : List (Name × Name)) (σ σ' : Env), F.equiv π F' = true →
     (∀ p ∈ π, σ p.1 = σ' p.2) → (F.Sat g σ ↔ F'.Sat g σ')
   | .mk e ns ts es cs, .mk e' ns' ts' es' cs', π, σ, σ', h, hπ => by
-    obtain ⟨-, hns, hts, hes, hcs⟩ := Form.equivSearch_mk.mp h
-    have cond : ∀ c ∈ cs, ∀ c', (∃ lam ∈ bijections c.nodes c'.nodes, fresh lam π = true ∧ c.equivSearch (lam ++ π) c' = true) →
+    obtain ⟨-, hns, hts, hes, hcs⟩ := Form.equiv_mk.mp h
+    have cond : ∀ c ∈ cs, ∀ c', (∃ lam ∈ bijections c.nodes c'.nodes, fresh lam π = true ∧ c.equiv (lam ++ π) c' = true) →
         c.flag = c'.flag ∧ ((∃ τ, (∀ z, z ∉ c.nodes.map (·.name) → τ z = σ z) ∧ c.Sat g τ) ↔
           (∃ τ, (∀ z, z ∉ c'.nodes.map (·.name) → τ z = σ' z) ∧ c'.Sat g τ)) := by
       intro c hc c' hlam
       obtain ⟨lam, hlam, hfr, heq⟩ := hlam
       obtain ⟨hnd1, hnd2, hfr⟩ := fresh_iff.mp hfr
       obtain ⟨h1, h2⟩ := mem_bijections hlam
-      refine ⟨by obtain ⟨_, _, _, _, _⟩ := c; obtain ⟨_, _, _, _, _⟩ := c'; exact (Form.equivSearch_mk.mp heq).1, ?_, ?_⟩
+      refine ⟨by obtain ⟨_, _, _, _, _⟩ := c; obtain ⟨_, _, _, _, _⟩ := c'; exact (Form.equiv_mk.mp heq).1, ?_, ?_⟩
       · rintro ⟨τ, hτ, hs⟩
         obtain ⟨τ', hτ', hp⟩ := extend hnd2 hfr hπ (fun z hz => hτ z (h1 ▸ hz))
         exact ⟨τ', fun z hz => hτ' z fun h => hz (h2.mem_iff.mp h),
-          (Form.equivSearch_sat c c' (lam ++ π) τ τ' heq hp).mp hs⟩
+          (Form.equiv_sat c c' (lam ++ π) τ τ' heq hp).mp hs⟩
       · rintro ⟨τ', hτ', hs⟩
         obtain ⟨τ, hτ, hp⟩ := extend (lam := lam.map Prod.swap) (π := π.map Prod.swap) (σ := σ') (σ' := σ) (τ := τ')
           (by rw [List.map_map]; exact hnd1)
@@ -201,13 +201,13 @@ theorem Form.equivSearch_sat : ∀ (F F' : Form) (π : List (Name × Name)) (σ 
           (by simp only [List.mem_map]; rintro _ ⟨q, hq, rfl⟩; exact (hπ q hq).symm)
           (fun z hz => hτ' z fun h => hz (by rw [List.map_map]; exact h2.mem_iff.mpr h))
         refine ⟨τ, fun z hz => hτ z fun h => hz (by rw [List.map_map] at h; rw [← h1]; exact h), ?_⟩
-        refine (Form.equivSearch_sat c c' (lam ++ π) τ τ' heq fun p hp' => ?_).mpr hs
+        refine (Form.equiv_sat c c' (lam ++ π) τ τ' heq fun p hp' => ?_).mpr hs
         exact (hp p.swap (by simpa [List.map_append] using List.mem_map_of_mem (f := Prod.swap) hp')).symm
     rw [Form.sat_mk, Form.sat_mk]
     refine and_congr (sameUnder_iff hns fun _ _ => labelRelated_typed hπ) <|
       and_congr (sameUnder_iff hts fun _ _ => labelRelated_typed hπ) <|
       and_congr (sameUnder_iff hes fun _ _ h => by rw [edgeRelated_holds hπ h]) ?_
-    simp only [sameUnder, Bool.and_eq_true, List.all_eq_true, List.any_eq_true] at hcs
+    simp only [sameUnder_eq_true, List.any_eq_true, Bool.and_eq_true] at hcs
     constructor
     · intro hl c' hc'
       obtain ⟨c, hc, hr⟩ := hcs.2 c' hc'

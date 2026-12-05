@@ -153,7 +153,7 @@ def JinagaSpec.Form.restrict (keep : List Label) : Form → Form
 
 /-- The form as `c` reads it. -/
 def Compare.form (c : Compare) : Form → Form
-  | .mk e ns ts es cs => .mk e ns (if c.typed then ts else [])  es
+  | .mk e ns ts es cs => .mk e ns (if c.typed then ts else []) es
       (if !c.conds then [] else if c.nested then cs else cs.map fun | .mk e' ns' ts' es' _ => .mk e' ns' ts' es' [])
 
 /-- The canonical key of the form inside `O`, as `c` reads it: with no field

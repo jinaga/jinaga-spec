@@ -58,7 +58,7 @@ canonical key (`Form.canon`, the procedure of `Label.lean`), each taken inside
 its givens in `γ`'s order. What that decides is stated in `CanonKey.lean`:
 some bijection of the two forms' nodes, added to `γ`, relates their nodes,
 typed facts and edges, and each condition to one of the other under a
-bijection of the conditions' own nodes, in turn (`Form.equivSearch`,
+bijection of the conditions' own nodes, in turn (`Form.equiv`,
 `Form.EquivUnder`). One key exactly when the forms are so equivalent
 (`canonKey_iff`, `Proofs/Correspond.lean`), so the correspondences are exactly
 the bijections of the givens under which the forms are equivalent

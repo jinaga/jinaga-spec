@@ -8,7 +8,7 @@ import JinagaSpec.FeedCases
 `lake exe check-feeds mutants` checks that each mutant below is caught by a
 named vector, and `lake exe check-feeds claims [seed]` checks only the rule
 feeds, whose claims no theorem proves (the correspondences it also checked,
-against the exhaustive search, are proved since jinaga-spec#114:
+against trying every bijection of the nodes, are proved since jinaga-spec#114:
 `correspondences_eq_search`); `scripts/verify.sh` runs those two, and
 `scripts/audit.sh` the whole check (jinaga-spec#106).
 

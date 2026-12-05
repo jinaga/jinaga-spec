@@ -226,14 +226,14 @@ last checked; check the issue before acting on one.
   (`merged-under-the-alias-rule`), and dropping it changes the form
   (`dropped-identity`, jinaga/jinaga.js#478). The correspondences are the
   bijections of the givens under which the two forms have one canonical key
-  (`Form.canon`, jinaga-spec#114): exactly the bijections under which the
-  exhaustive search (`Form.equivSearch`) relates the forms
-  (`mem_correspondences`, `correspondences_eq_search`), so sound
-  (`correspondences_sound`) and complete for that search. Equal canonical
-  keys exactly when the forms are equivalent under the pairing of the givens
-  (`canonKey_iff`, from `canonKey_sound` and `canonKey_complete`;
-  `findings.md`, "What the canonical key decides"). No bijection search runs:
-  the search is only the meaning, in the proofs. The port's
+  (`Form.canon`, jinaga-spec#114): exactly the bijections under which some
+  bijection of the nodes makes the forms equivalent (`Form.equiv`;
+  `mem_correspondences`, `correspondences_eq_search`), so sound
+  (`correspondences_sound`) and complete. Equal canonical keys exactly when
+  the forms are equivalent under the pairing of the givens (`canonKey_iff`,
+  from `canonKey_sound` and `canonKey_complete`; `findings.md`, "What the
+  canonical key decides"). No bijection of the nodes is tried: `Form.equiv`
+  is only the meaning, in the proofs. The port's
   `canonical.ts` replaces `skeleton.ts`, and the probe's `skeleton` check is
   now `canonical`.
 - **A fact read is decided per feed** (jinaga-spec#83, decided 2026-12-03;
