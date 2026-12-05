@@ -45,11 +45,19 @@ them different names is not one: the normal form keeps the two sharing a
 name, so that rule and the one with the two names apart may have different
 normal forms (`docs/findings.md`).
 
+The givens keep their names: a given's identity is its position, so a
+renaming of the givens is another rule.
+
 Ties need two unknowns that the numbers so far do not tell apart: two
 alike, which lead to the same normal form, or two whose difference lies
 further from the numbered ones than the names `u` show (`tiedUnknowns`,
-`CheckFeeds.lean`). Each tie multiplies the work by the number of tied
-unknowns; a policy's rules are normalized once, when it is loaded.
+`CheckFeeds.lean`). The search skips a tied unknown that a checked symmetry
+of the specification takes a kept one to (`Specification.symmetric`), which
+leaves the least key unchanged (`Specification.mem_named_namings`); a tie
+with no symmetry the candidates find multiplies the work by the number of
+tied unknowns. A policy normalizes each rule and each of its writing feeds,
+once, when it is loaded, and refuses a rule whose searches take more than
+`normalizeFuel` steps (`Rule.normalizesWithin`, `Content.lean`).
 
 The normal form drops the fact, field and hash projections (`erase`): a feed
 reads none of them, and two rules that differ only in what they project have
@@ -314,11 +322,13 @@ def indexIn (x : Name) : List Name → Option Nat
   | y :: ys => if y == x then some 0 else (indexIn x ys).map (· + 1)
 
 /-- `u`, with as many `_` after it as it takes for no given's name to begin
-with it: the start of every canonical name, so that none is a given's. -/
+with it (character by character): the start of every canonical name, so
+that none is a given's (`unknownPrefix_not_prefix`). -/
 def unknownPrefix (given : List Label) : Name :=
   let longest := given.foldl (fun n l => max n l.name.length) 0
   let start (k : Nat) : Name := "u" ++ "".pushn '_' k
-  start (((List.range longest).find? fun k => !given.any fun l => (start k).isPrefixOf l.name).getD longest)
+  start (((List.range longest).find? fun k => !given.any fun l => (start k).toList.isPrefixOf l.name.toList).getD
+    longest)
 
 /-- The labels of `s` that are not givens: the unknowns, once each. -/
 def Specification.unknowns (s : Specification) : List Name :=

@@ -261,14 +261,24 @@ Feeds that sort alike are dropped before any is normalized
 (`firstOfSorted`). -/
 def Rule.feeds (R : Rule) : List Specification := firstOfNormalForms [] (firstOfSorted [] R.writingFeeds)
 
+/-- The fuel the searches for the normal forms `Rule.feeds` computes, the
+share specification's and each writing feed's but those that sort as one
+before them, leave of `fuel`, or none if they need more
+(`Specification.normalizeWithin`). -/
+def Rule.fuelLeft (fuel : Nat) (R : Rule) : Option Nat :=
+  (R.share :: firstOfSorted [] R.writingFeeds).foldlM (fun f (s : Specification) => s.normalizeWithin f) fuel
+
 /-- **The cost check** (jinaga-spec#104, for #101 to call when it loads a
-policy): the searches for the normal forms `Rule.feeds` computes, the share
-specification's and each writing feed's but those that sort as one before
-them, take at most `fuel` steps in all (`Specification.normalizeWithin`).
+policy): normalizing the rule and its feeds takes at most `fuel` steps.
 Symmetric unknowns cost one step each (`Specification.symmetric`); unknowns
 that tie with no symmetry the search finds multiply them. -/
-def Rule.normalizesWithin (fuel : Nat) (R : Rule) : Bool :=
-  ((R.share :: firstOfSorted [] R.writingFeeds).foldlM (fun f (s : Specification) => s.normalizeWithin f) fuel).isSome
+def Rule.normalizesWithin (fuel : Nat) (R : Rule) : Bool := (R.fuelLeft fuel).isSome
+
+/-- The fuel a policy's rules get (`Rule.normalizesWithin`): about a second
+in the TypeScript port. It admits every rule whose bound on its writings is
+within #101's limit of 1000 among those measured (`docs/findings.md`, "The
+cost, and a limit for jinaga-spec#101"). -/
+def normalizeFuel : Nat := 10000
 
 /-- The ways the rule `R` may cover the feed `f`: for each feed `f'` of the
 rule (`Rule.feeds`) and each correspondence of `f` to `f'`

@@ -21,7 +21,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Policy, Proof, Rule } from "./content-store.ts";
-import { connectedWritings, isConnectable, isFeedable, ruleFeeds } from "./content-store.ts";
+import { connectedWritings, fuelLeft, isConnectable, isFeedable, normalizeFuel, ruleFeeds } from "./content-store.ts";
 import { bindGivens, feeds, specificationFeeds } from "./content-proof.ts";
 import { FactReader as Reference, reaches } from "./fact-read.ts";
 import type { Result } from "./fact-read.ts";
@@ -61,6 +61,7 @@ function failures(Reader: any): string[] {
         v.rules.forEach((r: any, i: number) => {
             if (isConnectable(r) !== r.connectable) out.push(`${v.name} rule ${i}: isConnectable is ${!r.connectable}`);
             if (!isDeepStrictEqual(asJson(normalize(r.share)), r.normalForm)) out.push(`${v.name} rule ${i}: another normal form`);
+            if ((fuelLeft(normalizeFuel, r) ?? null) !== r.fuelLeft) out.push(`${v.name} rule ${i}: fuel left ${fuelLeft(normalizeFuel, r)}, expected ${r.fuelLeft}`);
         });
         const reader = new Reader(policyOf(v));
         v.steps.forEach((step: any, i: number) => {

@@ -416,6 +416,17 @@ def commentsByAuthor (authorFirst : Bool) : Specification :=
     ((if authorFirst then [author, document] else [document, author]) ++
       [unknown "c" "Comment" [path [role "doc" "Document"] "d", path [role "author" "Author"] "a"]]) (fact "c")
 
+/-- `(g: Group) { d: Document [ d->group: Group = g, !E { x: Deleted [
+x->document: Document = d ] }, !E { y: Hidden [ y->document: Document = d ] } ] } => d`,
+`y` named `second`: a group's documents neither deleted nor hidden. Named
+`x`, the two sibling conditions declare one label, which `isWellFormed`
+allows; renaming one of them apart is no function of names, so the two
+writings may have different normal forms (jinaga-spec#104). -/
+def undeletedUnhidden (second : Name) : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
+    notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"]],
+    notExists [unknown second "Hidden" [path [role "document" "Document"] "d"]]]] (fact "d")
+
 /-- `(g: Group) { d: Document [ d->group: Group = g ]
 c: Comment [ c->doc: Document = d, !E { h: Hidden [ h->comment: Comment = c ] } ]
 t: Tag [ t->doc: Document = d, !E { x: Removed [ x->tag: Tag = t ] } ] } => { comment = c tag = t }`:
@@ -745,6 +756,12 @@ def contentCases : List ContentCase := [
     (commentsByAuthor true) [{ share := commentsByAuthor false, user := none }]
     with content := content ++ [(27, "#reply", 100)], writers := writers ++ [(alice, 27)]
          rewritten := [{ share := commentsByAuthor true, user := none }], factReads := [(alice, [1, alice])] },
+  { make "rule-reuses-a-label"
+    "The rule shares a group's documents neither deleted nor hidden, its two negative conditions each declaring a label named `x`, which well-formedness allows. Written with the second named `y` (`rewritten`), it is the same rule, but no renaming of names takes one writing to the other, so their normal forms differ (`normalForm`): `normalize_rewrites` covers renamings that are functions of names. Their feeds are the same up to those names all the same: Alice's fact read of a group's documents is served under both, and Relevant(u, G) is the same (`relevant`)."
+    "jinaga-spec#104"
+    (planStored ++ [.read alice 10 [1]])
+    [] (undeletedUnhidden "x") [{ share := undeletedUnhidden "x", user := none }]
+    with rewritten := [{ share := undeletedUnhidden "y", user := none }], factReads := [(alice, [1])] },
   make "content-fact-as-given"
     "`(d: Document) { } => d` with `d` bound to the plan names the plan, and a rule with the same share specification names the members of the plan's group. Its solutions bind no unknown, so they return nothing: 403 for Alice, a member, and for Eve. A rule that means to share a given's content matches it (`alias-shares-a-given`)."
     "RR-4, T4, jinaga-spec#88"

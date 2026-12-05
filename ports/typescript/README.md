@@ -105,10 +105,17 @@ store) must equal the vector's under both (jinaga-spec#104).
 
 **Rule feeds are a constant of the policy.** `ruleFeeds` enumerates the
 rule's writings, which grow exponentially with its matches and negative
-conditions. This reference port recomputes them on each call; an
-implementation computes them once per rule when it loads the policy and
-keeps them for its life, as the Lean checks do (`Prepared`,
-`ContentMutants.lean`). It must also refuse at load, as jinaga-spec#101 will,
+conditions, and normalizes each writing feed but those that sort as one
+before them (`firstOfSorted`). This reference port computes them once per
+rule object (`WeakMap`); an implementation computes them once per rule when
+it loads the policy and keeps them for its life, as the Lean checks do
+(`Prepared`, `ContentMutants.lean`). It must refuse at load a rule whose
+normal forms take more than `normalizeFuel` (10,000) steps to find
+(`normalizesWithin`, `Rule.normalizesWithin`), about a second here: ten
+alike sibling matches take 37 ms and seven alike negative conditions 0.45 s
+(`docs/findings.md`, "The cost, and a limit for jinaga-spec#101"). Each
+rule in the content and fact read vectors carries `fuelLeft`, which
+`fuelLeft(normalizeFuel, rule)` must equal. It must also refuse at load, as jinaga-spec#101 will,
 a rule whose bound on its writings exceeds 1000 (`docs/findings.md`, "A
 rule's feeds are those of every writing of it"): a level of `n` matches,
 `c` of them with a negative condition, contributes `1 + c · 2ⁿ⁻¹` orders; a
@@ -116,7 +123,8 @@ match with `e` existential conditions that are not plain positive ones,
 `min(e!, 1 + e · 2ᵉ⁻¹)`; and the bounds of nested levels and child
 specifications multiply. The normal form (`normalize` in `writings.ts`, the
 port of `NormalForm.lean`) names the unknowns canonically, trying each
-unknown that ties for the next number, and sorts by a structural key whose
+unknown that ties for the next number but those a checked symmetry takes a
+tried one to (`symmetricOf`), and sorts by a structural key whose
 names are compared by code point (`Array.from`), not by UTF-16 code unit,
 as Lean's `String.toList` does. Each rule's `normalForm` in the content and
 fact read vectors must equal the port's `normalize` of its share

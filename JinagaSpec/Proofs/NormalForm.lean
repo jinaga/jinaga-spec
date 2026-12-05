@@ -1,4 +1,5 @@
 import JinagaSpec.NormalForm
+import Std.Data.String.ToNat
 
 /-!
 # The normal form is the same for every writing (jinaga-spec#104)
@@ -1040,6 +1041,126 @@ any order. -/
 theorem Specification.normalize_rewrites {s t : Specification} (h : s.Rewrites t) : s.normalize = t.normalize := by
   obtain ⟨ρ, hρ, hr⟩ := h
   rw [← Specification.normalize_relabel hρ, Specification.normalize_reorders hr]
+
+/-! ## The normal form is a writing of the specification -/
+
+theorem le_foldl_max (f : Label → Nat) : ∀ (ls : List Label) (n : Nat),
+    n ≤ ls.foldl (fun m l => max m (f l)) n ∧ ∀ l ∈ ls, f l ≤ ls.foldl (fun m l => max m (f l)) n
+  | [], _ => ⟨Nat.le_refl _, fun _ h => nomatch h⟩
+  | l :: ls, n => by
+    obtain ⟨h1, h2⟩ := le_foldl_max f ls (max n (f l))
+    refine ⟨Nat.le_trans (Nat.le_max_left _ _) h1, fun l' hl' => ?_⟩
+    rcases List.mem_cons.1 hl' with rfl | hl'
+    · exact Nat.le_trans (Nat.le_max_right _ _) h1
+    · exact h2 l' hl'
+
+/-- No given's name begins with the prefix of the canonical names. -/
+theorem unknownPrefix_not_prefix {given : List Label} {l : Label} (hl : l ∈ given) :
+    ¬(unknownPrefix given).toList <+: l.name.toList := by
+  unfold unknownPrefix
+  cases hk : (List.range (given.foldl (fun n l => max n l.name.length) 0)).find? fun k =>
+      !given.any fun l => ("u" ++ "".pushn '_' k).toList.isPrefixOf l.name.toList with
+  | some k =>
+    have := List.find?_some hk
+    simp only [Bool.not_eq_true', List.any_eq_false, List.isPrefixOf_iff_prefix] at this
+    simp only [hk, Option.getD_some]
+    simpa using this l hl
+  | none =>
+    intro h
+    have hlen := h.length_le
+    have hl' := (le_foldl_max (fun l => l.name.length) given 0).2 l hl
+    simp only [hk, Option.getD_none, String.length_toList, String.length_append, String.length_pushn] at hlen
+    have : ("u" : String).length = 1 := rfl
+    have : ("" : String).length = 0 := rfl
+    omega
+
+theorem mem_iff_indexIn {x : Name} : ∀ {o : List Name}, x ∈ o ↔ ∃ i, indexIn x o = some i
+  | [] => by simp [indexIn]
+  | y :: ys => by
+    simp only [List.mem_cons, indexIn, mem_iff_indexIn (o := ys)]
+    by_cases e : y = x
+    · subst e; simp
+    · simp only [beq_false_of_ne e, Ne.symm e, false_or, Bool.false_eq_true, ↓reduceIte, Option.map_eq_some_iff]
+      exact ⟨fun ⟨i, h⟩ => ⟨i + 1, i, h, rfl⟩, fun ⟨_, i, h, _⟩ => ⟨i, h⟩⟩
+
+theorem getElem?_indexIn {x : Name} : ∀ {o : List Name} {i : Nat}, indexIn x o = some i → o[i]? = some x
+  | [], _, h => by simp [indexIn] at h
+  | y :: ys, i, h => by
+    simp only [indexIn] at h
+    split at h
+    · cases h; simpa using (beq_iff_eq.1 ‹_›)
+    · obtain ⟨j, hj, rfl⟩ := Option.map_eq_some_iff.1 h
+      simpa using getElem?_indexIn hj
+
+/-- Numbering every unknown, in an order of them, is a legal renaming. -/
+theorem Specification.canonicalName_legal {s : Specification} {o : List Name} (hU : ∀ x ∈ s.unknowns, x ∈ o)
+    (ho : ∀ x ∈ o, x ∈ s.unknowns) :
+    s.LegalRenaming (canonicalName (unknownPrefix s.given) s.unknowns o) := by
+  -- A label that is no unknown is a given's name, which the numbering keeps.
+  have hkeep : ∀ x, x ∉ s.unknowns → canonicalName (unknownPrefix s.given) s.unknowns o x = x := fun x hx => by
+    have : indexIn x o = none := Option.eq_none_iff_forall_ne_some.2 fun i hi =>
+      hx (ho x (mem_iff_indexIn.2 ⟨i, hi⟩))
+    simp [canonicalName, this, hx]
+  have hnum : ∀ x ∈ s.unknowns, ∃ i, indexIn x o = some i ∧
+      canonicalName (unknownPrefix s.given) s.unknowns o x = unknownPrefix s.given ++ toString i := fun x hx => by
+    obtain ⟨i, hi⟩ := mem_iff_indexIn.1 (hU x hx)
+    exact ⟨i, hi, by simp [canonicalName, hi]⟩
+  have hgiven : ∀ l ∈ s.given, l.name ∉ s.unknowns := fun l hl h => (mem_unknowns.1 h).2 l hl rfl
+  have hD : ∀ x ∈ s.labelsIn ++ s.given.map (·.name), x ∈ s.unknowns ∨ ∃ l ∈ s.given, l.name = x := by
+    intro x hx
+    by_cases hu : x ∈ s.unknowns
+    · exact .inl hu
+    · refine .inr ?_
+      rcases List.mem_append.1 hx with hx | hx
+      · exact Classical.byContradiction fun hn => hu (mem_unknowns.2 ⟨hx, fun l hl e => hn ⟨l, hl, e⟩⟩)
+      · simpa using hx
+  -- A number is no given's name.
+  have hne : ∀ l ∈ s.given, ∀ i : Nat, unknownPrefix s.given ++ toString i ≠ l.name := fun l hl i e =>
+    unknownPrefix_not_prefix hl (e ▸ by simp [String.toList_append])
+  refine ⟨fun l hl => hkeep _ (hgiven l hl), fun x hx y hy e => ?_⟩
+  rcases hD x hx with hx | ⟨l, hl, rfl⟩ <;> rcases hD y hy with hy | ⟨l', hl', rfl⟩
+  · obtain ⟨i, hi, ex⟩ := hnum x hx
+    obtain ⟨j, hj, ey⟩ := hnum y hy
+    rw [ex, ey, String.append_right_inj] at e
+    have := getElem?_indexIn hi
+    rw [Nat.repr_injective e, getElem?_indexIn hj] at this
+    exact (Option.some.inj this).symm
+  · obtain ⟨i, -, ex⟩ := hnum x hx
+    rw [ex, hkeep _ (hgiven l' hl')] at e
+    exact absurd e (hne l' hl' i)
+  · obtain ⟨j, -, ey⟩ := hnum y hy
+    rw [ey, hkeep _ (hgiven l hl)] at e
+    exact absurd e.symm (hne l hl j)
+  · rwa [hkeep _ (hgiven l hl), hkeep _ (hgiven l' hl')] at e
+
+/-- Chosen orders hold everything they were chosen from. -/
+theorem Chosen.supset {score : List Name → Name → List Nat} {p r o : List Name} (h : Chosen score p r o) :
+    ∀ x, x ∈ p ∨ x ∈ r → x ∈ o := by
+  induction h with
+  | done => exact fun x hx => hx.elim id fun h => nomatch h
+  | @next p r o u _ _ _ ih =>
+    intro x hx
+    apply ih
+    by_cases e : x = u
+    · exact .inl (List.mem_append_right _ (List.mem_singleton.2 e))
+    · exact hx.imp (List.mem_append_left _) fun h => List.mem_filter.2 ⟨h, by simpa using e⟩
+
+/-- **The normal form keeps the meaning**: it is the specification, its
+projections dropped, written again (`Specification.Rewrites`): its unknowns
+renamed legally and its matches and conditions reordered. -/
+theorem Specification.rewrites_normalize (s : Specification) : s.erase.Rewrites s.normalize := by
+  obtain ⟨o, hc, ho⟩ : ∃ o, Chosen s.erase.score [] s.erase.unknowns o ∧ s.normalize = s.erase.named o := by
+    unfold Specification.normalize Specification.leastNamed
+    split
+    · rename_i h
+      obtain ⟨o, hc⟩ := Chosen.exists (score := s.erase.score) _ [] s.erase.unknowns (Nat.le_refl _)
+      exact absurd h (List.ne_nil_of_mem (Specification.mem_named_namings.2 ⟨o, hc, rfl⟩))
+    · rename_i n ns h
+      obtain ⟨o, hc, e⟩ := Specification.mem_named_namings.1 (h ▸ (minByKey_spec specKey n ns).1)
+      exact ⟨o, hc, e.symm⟩
+  rw [ho]
+  exact ⟨_, Specification.canonicalName_legal (fun x hx => hc.supset x (.inr hx))
+    (fun x hx => (hc.subset x hx).resolve_left (by simp)), Specification.reorders_sorted _⟩
 
 /-- A specification that sorts as another has its normal form, so
 `firstOfSorted` drops no normal form. -/

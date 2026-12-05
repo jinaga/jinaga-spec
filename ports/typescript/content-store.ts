@@ -185,18 +185,27 @@ export const ruleFeeds = (rule: Rule): Specification[] => {
 };
 
 /**
- * The cost check (`Rule.normalizesWithin`): the searches for the normal forms
- * `ruleFeeds` computes take at most `fuel` steps in all. A policy refuses a
- * rule that fails it when it loads (jinaga-spec#101).
+ * The fuel the searches for the normal forms `ruleFeeds` computes leave of
+ * `fuel`, or undefined if they need more (`Rule.fuelLeft`).
  */
-export const normalizesWithin = (fuel: number, rule: Rule): boolean => {
+export const fuelLeft = (fuel: number, rule: Rule): number | undefined => {
     let f: number | undefined = fuel;
     for (const s of [rule.share, ...firstOfSorted(writingFeeds(rule))]) {
         f = normalizeWithin(f, s);
-        if (f === undefined) return false;
+        if (f === undefined) return undefined;
     }
-    return true;
+    return f;
 };
+
+/**
+ * The cost check (`Rule.normalizesWithin`): normalizing the rule and its
+ * feeds takes at most `fuel` steps. A policy refuses a rule that fails it
+ * when it loads (jinaga-spec#101), with `normalizeFuel`.
+ */
+export const normalizesWithin = (fuel: number, rule: Rule): boolean => fuelLeft(fuel, rule) !== undefined;
+
+/** The fuel a policy's rules get (`normalizeFuel`). */
+export const normalizeFuel = 10000;
 
 /**
  * The ways the rule may cover the feed: for each feed of the rule
