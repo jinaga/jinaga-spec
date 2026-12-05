@@ -3997,10 +3997,12 @@ definitions `Specification.correspondsUnder` and `flatKeep`. S2
   often. `check-feeds membership-coverage SEED` measures it on 300 random
   rules (`genMembershipRule`), a third of them with kinds outside the
   fragment:
-  - seed 1: 206 of 300 rules in the fragment, 2568 correspondences tried
-    there: 792 found, 1747 refused, 29 (1.1%) decided by the definition;
-  - seed 2: 208 of 300 in the fragment, 2463 tried: 737 found, 1707
-    refused, 19 (0.8%) decided by the definition.
+  - seed 1: 206 of 300 rules in the fragment, 2574 correspondences tried
+    there: 806 found, 1747 refused, 21 (0.8%) decided by the definition;
+  - seed 2: 208 of 300 in the fragment, 2483 tried: 736 found, 1727
+    refused, 20 (0.8%) decided by the definition.
+  (Before S2's canonical forms, jinaga-spec#114: 2568 tried, 792 found, 29
+  by the definition; and 2463, 737, 19.)
   The run counts the search's verdicts only: that the dispatch agrees with
   the definition is proved (`Rule.correspondencesOf_eq`), so it does not
   enumerate the definition again. An earlier version did, and found no

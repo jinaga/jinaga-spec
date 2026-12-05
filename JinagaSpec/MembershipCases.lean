@@ -216,7 +216,7 @@ def membershipCases : List MembershipCase := [
     rule := { share := unmarkedDocuments, user := none }
     feed := unmarkedFeed 4 [0, 2, 7] },
   { name := "eight-negatives-filter-twice"
-    description := "The same rule. The requested feed stops at the fifth mark and is filtered twice by the first: the rule has one condition on it, so no feed of the rule has the feed."
+    description := "The same rule. The requested feed stops at the fifth mark and is filtered twice by the first. Two alike negative conditions are one filter, and equivalence reads a form's conditions as a set (`Form.equiv`, through `sameUnder`), so the feed is one with the rule's feed that stops at the fifth mark filtered once by the first: a writing that places the first mark before the fifth, and the others after it, has it."
     rule := { share := unmarkedDocuments, user := none }
     feed := unmarkedFeed 4 [0, 0] },
   { name := "eight-negatives-stop-filtered"
