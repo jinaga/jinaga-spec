@@ -57,7 +57,7 @@ import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, equivalent, usedGiven } from "./canonical.ts";
 import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
-import { firstOfNormalForms, firstOfSorted, isRootedDeep, isRootedMatches, normalizeWithin, writingBound, writingLimit, writings, writingsOf } from "./writings.ts";
+import { firstOfNormalForms, firstOfSorted, isRootedDeep, isRootedMatches, writingBound, writingLimit, writings } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
 
 export type FactId = number;
@@ -186,9 +186,6 @@ export const writingFeeds = (rule: Rule): Specification[] => {
     return fs;
 };
 
-/** Every feed of every writing of the normal form `n` that connects them (`writingFeedsOf`). */
-const writingFeedsOf = (n: Specification): Specification[] => writingsOf(n).filter(isFeedable).flatMap(specificationFeeds);
-
 /**
  * The rule's feeds: those of the writings of its share specification that
  * connect them, not those of the order it is written in, one of each normal
@@ -201,39 +198,6 @@ export const ruleFeeds = (rule: Rule): Specification[] => {
     if (!fs) ruleFeedsOf.set(rule, fs = firstOfNormalForms(firstOfSorted(writingFeeds(rule))));
     return fs;
 };
-
-/**
- * The fuel the searches for the normal forms `ruleFeeds` computes leave of
- * `fuel`, or undefined if they need more (`Rule.fuelLeft`): first the share
- * specification's, whose normal form the writings are enumerated from, then
- * each writing feed's, stopping when the fuel runs out. The writing feeds
- * are kept for `writingFeeds` and `ruleFeeds`.
- */
-export const fuelLeft = (fuel: number, rule: Rule): number | undefined => {
-    const share = normalizeWithin(fuel, rule.share);
-    if (share === undefined) return undefined;
-    let [n, f] = share;
-    let fs = writingFeedsCache.get(rule);
-    if (!fs) writingFeedsCache.set(rule, fs = writingFeedsOf(n));
-    for (const s of firstOfSorted(fs)) {
-        const found = normalizeWithin(f, s);
-        if (found === undefined) return undefined;
-        f = found[1];
-    }
-    return f;
-};
-
-/**
- * The cost check (`Rule.normalizesWithin`): normalizing the rule and its
- * feeds takes at most `fuel` steps. A policy refuses a rule that fails it
- * when it loads (jinaga-spec#101), with `normalizeFuel`, before anything
- * that enumerates the rule's writings (`isConnectable`, `writingFeeds`,
- * `ruleFeeds`).
- */
-export const normalizesWithin = (fuel: number, rule: Rule): boolean => fuelLeft(fuel, rule) !== undefined;
-
-/** The fuel a policy's rules get (`normalizeFuel`). */
-export const normalizeFuel = 10000;
 
 /**
  * The ways the rule may cover the feed: for each feed of the rule
@@ -293,7 +257,7 @@ export function readsAs(s: Specification, w: Specification): boolean {
 export const isConnectable = (rule: Rule): boolean => connectedWritings(rule).some(w => readsAs(rule.share, w));
 
 /** Why a loader refuses a rule (`RuleRefusal`). */
-export type RuleRefusal = "notWellFormed" | "notRooted" | "userNotBound" | "tooManyWritings" | "normalizationTooCostly" | "notConnectable";
+export type RuleRefusal = "notWellFormed" | "notRooted" | "userNotBound" | "tooManyWritings" | "notConnectable";
 
 /**
  * The rule's user query, if any, is one `bound` passes with the share
@@ -309,9 +273,8 @@ export const userBound = (rule: Rule): boolean =>
  * that passes the others; or null. `Rule.check_eq_none` proves it accepts
  * exactly the rules whose share specification's descendants are well formed
  * and rooted, whose user query is bound, whose bound on its writings is
- * within the limit, which normalize within `normalizeFuel` steps, and which
- * are connectable; T6 on the content read assumes
- * the last.
+ * within the limit, and which are connectable; T6 on the content read
+ * assumes the last.
  */
 export function checkRule(rule: Rule): RuleRefusal | null {
     // Conditions on a given, which Lean's `Specification` cannot express, are
@@ -320,7 +283,6 @@ export function checkRule(rule: Rule): RuleRefusal | null {
     if (!isRootedDeep(rule.share)) return "notRooted";
     if (!userBound(rule)) return "userNotBound";
     if (writingBound(rule.share) > writingLimit) return "tooManyWritings";
-    if (!normalizesWithin(normalizeFuel, rule)) return "normalizationTooCostly";
     if (!isConnectable(rule)) return "notConnectable";
     return null;
 }

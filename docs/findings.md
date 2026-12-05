@@ -3657,11 +3657,12 @@ givens of the same types place by place.
   imply equal keys. `correspondencesAgree` stays in `check-feeds claims` for
   that reason.
 
-*Fuel.* `Specification.normalizeWithin` returns the fuel untouched, so
-`Rule.normalizesWithin` always holds, `normalizationTooCostly` is never
-returned, and every vector's `fuelLeft` is `normalizeFuel`; the fields and
-the refusal go with S1 (jinaga-spec#113). `content/rule-normalization-too-costly`
-now loads.
+*Fuel.* The search needs no fuel, so jinaga-spec#104's cost check is gone:
+`Specification.normalizeWithin`, `Rule.fuelLeft`, `Rule.normalizesWithin`,
+`normalizeFuel`, the refusal `normalizationTooCostly` and the vectors'
+`fuelLeft`. The lopsided tree that the cost check refused, once
+`content/rule-normalization-too-costly`, is now `content/rule-lopsided-tree`,
+and loads.
 
 *Cost* (milliseconds in the TypeScript port: the trace-first search, the
 first S2 search by `specKey` alone, and the fuelled one, refused at 10,000
@@ -3858,7 +3859,7 @@ loader's check of a rule; it returns the first refusal, or none:
 | `notRooted` | `isRootedDeep` | each descendant `RootedMatches` (`isRootedDeep_iff`) | `content/rule-match-without-a-path` (new) |
 | `userNotBound` | `Rule.userBound`: the user query takes the share specification's givens and is well formed, connected and rooted at every depth | `Rule.UserBound` (`Rule.userBound_iff`); every user proof is then bound (`Rule.userProof_bound`) | `content/rule-user-query-without-a-path` (new), `content/user-query-not-bound` |
 | `tooManyWritings` | `writingBound > writingLimit` (jinaga-spec#104's limit, 1000) | the bound itself (a `Nat` comparison) | `content/rule-with-too-many-writings` (new) |
-| `normalizationTooCostly` | `Rule.normalizesWithin normalizeFuel` (jinaga-spec#104's cost check, 10,000 steps) | the test itself (a `Bool`) | `content/rule-normalization-too-costly` (new: `lopsided 4`, bound 1) |
+| `normalizationTooCostly` (removed by jinaga-spec#114: canonical labelling needs no fuel) | `Rule.normalizesWithin normalizeFuel` (jinaga-spec#104's cost check, 10,000 steps) | the test itself (a `Bool`) | `content/rule-normalization-too-costly` (`lopsided 4`, bound 1; now `content/rule-lopsided-tree`, which loads) |
 | `notConnectable` | `Rule.isConnectable` (jinaga-spec#104) | `Rule.Connectable` (`Rule.isConnectable_iff`) | `content/rule-without-connected-order` |
 
 `Rule.check_eq_none` proves it accepts exactly `Rule.Valid`, the

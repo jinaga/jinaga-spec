@@ -108,7 +108,6 @@
         "rolesLeft": [],
         "labelRight": "u0"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "fuelLeft": 10000,
    "connectable": true}],
  "name": "sub-feed-not-covered",
  "description":

@@ -813,8 +813,8 @@ def contentCases : List ContentCase := [
     "jinaga-spec#101"
     (planStored ++ [.read alice 10 [1]])
     [] documentsInGroup [{ share := documentsInGroup, user := some membersWithoutAPath }],
-  make "rule-normalization-too-costly"
-    "The rule shares, with everyone, a lopsided tree of folders under a given folder: four subfolders, the first with one subfolder of its own, the second with two, the third with three and the fourth with four, all of one type (`lopsided 4`). It is well formed and rooted, has no user query, and has one writing (bound 1). Its unknowns tie in ways no symmetry resolves, and the fuelled search of jinaga-spec#104 took more than 10,000 steps to name them, so a loader refused it (`normalizationTooCostly`). Canonical labelling (jinaga-spec#114) refines the tree's colours until the parents differ by how many subfolders they have, and reaches one leaf: the rule normalizes with its fuel untouched (`fuelLeft` 10000, `Rule.normalizesWithin` holds for every rule until jinaga-spec#113 removes it), and the policy loads (`refusal` null)."
+  make "rule-lopsided-tree"
+    "The rule shares, with everyone, a lopsided tree of folders under a given folder: four subfolders, the first with one subfolder of its own, the second with two, the third with three and the fourth with four, all of one type (`lopsided 4`). It is well formed and rooted, has no user query, and has one writing (bound 1). Its unknowns tie in ways no symmetry resolves, and the fuelled search of jinaga-spec#104 took more than 10,000 steps to name them, so a loader refused it. Canonical labelling (jinaga-spec#114) refines the tree's colours until the parents differ by how many subfolders they have, and reaches one leaf: the policy loads (`refusal` null)."
     "jinaga-spec#101, jinaga-spec#104"
     planStored
     [] documentsInGroup [{ share := lopsided 4, user := none }],

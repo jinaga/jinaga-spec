@@ -116,7 +116,6 @@
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "fuelLeft": 10000,
    "connectable": true}],
  "name": "merged-under-the-alias-rule",
  "description":
