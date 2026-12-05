@@ -79,23 +79,18 @@ inductive ReadResponse where
   | results (rs : List Result)
   /-- 400: the proof is not bound (`Proof.bound`). -/
   | badRequest
-  /-- 401: no valid token. -/
-  | unauthenticated
-  /-- 403. -/
+  /-- 403, to a user or an anonymous reader alike. -/
   | forbidden
 
 /-- `POST /read`: the proof's results, if the distribution rules let the
-user run it (`Policy.distributes`) and every label it projects names an
+reader, a user or anonymous (jinaga-spec#118), run it (`Policy.distributes`) and every label it projects names an
 output or an ancestor of one (`Specification.projectsOutputs`); otherwise
 403. A proof that is not bound is refused with 400, as by `Replicator.read`.
 The results are read as a replica reads them (`Specification.readsOf`):
 none until every given is held. -/
-def Replicator.readFacts (P : Policy) (r : Replicator) (user : Option User) (p : Proof) : ReadResponse :=
-  match user with
-  | none => .unauthenticated
-  | some u =>
-    if !p.bound then .badRequest
-    else if !(P.distributes u p r.store && p.spec.projectsOutputs) then .forbidden
-    else .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens))
+def Replicator.readFacts (P : Policy) (r : Replicator) (u : Option User) (p : Proof) : ReadResponse :=
+  if !p.bound then .badRequest
+  else if !(P.distributes u p r.store && p.spec.projectsOutputs) then .forbidden
+  else .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens))
 
 end JinagaSpec

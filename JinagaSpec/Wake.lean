@@ -24,7 +24,8 @@ batch wakes the stream (`Policy.wakesFeed`) when
   endpoint runs for the feed (`Policy.feedUserProofs`) has a candidate row
   naming the reader (`Proof.mayChange`, `ContentCache.lean`, the cache's own
   test). A candidate of a negative existential condition is one, so a
-  membership's removal wakes the stream, and its restore does too.
+  membership's removal wakes the stream, and its restore does too. No user
+  query names an anonymous reader, so only the tuples wake its stream.
 
 A feed that is not bound (`Proof.bound`: well formed, connected, the right
 number of givens) is answered 400 on every store (`Replicator.feed`), so no
@@ -71,21 +72,21 @@ def Proof.tuplesMayChange (f : Proof) (g : Graph) (B : List Fact) : Bool :=
 /-- Saving the fresh batch `B` onto `g` wakes `u`'s stream of the feed `f`:
 the feed is bound, and the batch may change its tuples, or whether some rule
 whose feeds correspond to `f` names `u`. -/
-def Policy.wakesFeed (P : Policy) (g : Graph) (B : List Fact) (u : User) (f : Proof) : Bool :=
-  f.bound && (f.tuplesMayChange g B || (P.feedUserProofs f).any (·.mayChange g B u))
+def Policy.wakesFeed (P : Policy) (g : Graph) (B : List Fact) (u : Option User) (f : Proof) : Bool :=
+  f.bound && (f.tuplesMayChange g B || (P.feedUserProofs f).any fun q => u.any (q.mayChange g B))
 
-/-- An open stream: the `id`-th request, `user` subscribing to the feed
-`feed`, and the last answer sent. -/
+/-- An open stream: the `id`-th request, `user` (a user, or `none` for an
+anonymous reader) subscribing to the feed `feed`, and the last answer sent. -/
 structure Subscription where
   id : Nat
-  user : User
+  user : Option User
   feed : Proof
   last : FeedResponse
 
 /-- An event, or a subscription to a feed. -/
 inductive StreamRequest where
   | event (e : Event)
-  | subscribe (user : User) (f : Proof)
+  | subscribe (user : Option User) (f : Proof)
 
 /-- The feed endpoint's streams: the replicator, the open streams, and the
 requests handled. -/
@@ -105,14 +106,14 @@ def Streams.step (P : Policy) (s : Streams) : StreamRequest → Streams × List 
     let r := s.replicator.step P (.save B)
     if s.replicator.store.accepts B then
       let woken (x : Subscription) := P.wakesFeed s.replicator.store B x.user x.feed
-      let answer (x : Subscription) := r.feed P (some x.user) x.feed
+      let answer (x : Subscription) := r.feed P x.user x.feed
       let subs := s.subs.map fun x => if woken x then { x with last := answer x } else x
       ({ s with replicator := r, subs, count := s.count + 1 },
         (s.subs.filter woken).map fun x => (x, answer x))
     else ({ s with replicator := r, count := s.count + 1 }, [])
   | .event e => ({ s with replicator := s.replicator.step P e, count := s.count + 1 }, [])
   | .subscribe u f =>
-    let x : Subscription := { id := s.count, user := u, feed := f, last := s.replicator.feed P (some u) f }
+    let x : Subscription := { id := s.count, user := u, feed := f, last := s.replicator.feed P u f }
     ({ s with subs := s.subs ++ [x], count := s.count + 1 }, [(x, x.last)])
 
 /-- The streams after a history of requests, from an empty replicator. -/

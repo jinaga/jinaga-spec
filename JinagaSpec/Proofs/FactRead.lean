@@ -6,8 +6,8 @@ import JinagaSpec.Proofs.Reorder
 /-!
 # What a fact read returns (jinaga-spec#83)
 
-* `readFacts_authorized`: a read returns results only to an authenticated
-  user whose proof is consistent with the distribution rules
+* `readFacts_authorized`: a read returns results only to a reader (a user,
+  or anonymous, jinaga-spec#118) whose proof is consistent with the distribution rules
   (`Policy.Consistent`, shared with the content read's SEC-1), and every fact
   any of its results names, at any depth, as a fact, a field or a hash, is
   bound to a projected label that is not an input
@@ -99,13 +99,14 @@ theorem projectsOutputs_sound {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, W
         exact (Graph.walk_ancestor hw).elim (fun h => .inl (hin _ hm hmi _ (h ▸ hm')))
           fun h => .inr ⟨y, hin _ hm hmi y hm', h⟩
 
-/-- What a fact read by `user` with `p`, answered with `rs`, says on `g`:
-`user` is an authenticated `u`; the proof is consistent with the rules for
-`u` (`Policy.Consistent`, as for content); and every fact a result names, at
-any depth, is included (`Proof.Includes`: bound to a projected label that is
-not an input), or is an ancestor of an included fact. -/
-def Policy.FactReadAuthorized (P : Policy) (g : Graph) (user : Option User) (p : Proof) (rs : List Result) : Prop :=
-  ∃ u, user = some u ∧ P.Consistent g u p ∧
+/-- What a fact read by the reader `u` with `p`, answered with `rs`, says on
+`g`: the proof is consistent with the rules for `u` (`Policy.Consistent`, as
+for content; for an anonymous reader, through rules with no user query
+alone); and every fact a result names, at any depth, is included
+(`Proof.Includes`: bound to a projected label that is not an input), or is an
+ancestor of an included fact. -/
+def Policy.FactReadAuthorized (P : Policy) (g : Graph) (u : Option User) (p : Proof) (rs : List Result) : Prop :=
+  P.Consistent g u p ∧
     ∀ r ∈ rs, ∀ x, r.Names x → p.Includes g x ∨ ∃ y, p.Includes g y ∧ g.Ancestor x y
 
 /-- On a bound proof, the read is decided by `Policy.distributes` and the
@@ -113,31 +114,28 @@ structural check alone, and an admitted read returns the specification's
 results. So the answer depends on the store only through the rules' user
 queries and the results. -/
 theorem readFacts_bound {P : Policy} {r : Replicator} (hb : p.bound = true) :
-    r.readFacts P (some u) p = if P.distributes u p r.store && p.spec.projectsOutputs
+    r.readFacts P u p = if P.distributes u p r.store && p.spec.projectsOutputs
       then .results (p.spec.readsOf r.store (p.spec.bindGivens p.givens)) else .forbidden := by
   simp only [Replicator.readFacts, hb, Bool.not_true, Bool.false_eq_true, ite_false]
   cases P.distributes u p r.store <;> cases p.spec.projectsOutputs <;> rfl
 
 /-- **Soundness** (jinaga-spec#83). A fact read returns results only as
 `Policy.FactReadAuthorized` says. -/
-theorem readFacts_authorized {P : Policy} {r : Replicator} (h : r.readFacts P user p = .results rs) :
-    P.FactReadAuthorized r.store user p rs := by
-  cases user with
-  | none => cases h
-  | some u =>
-    cases hb : p.bound
-    · simp [Replicator.readFacts, hb] at h
-    rw [readFacts_bound hb] at h
-    split at h <;> cases h
-    rename_i ha
-    simp only [Bool.and_eq_true] at ha
-    exact ⟨u, rfl, distributes_consistent ha.1, fun res hr x hn => projectsOutputs_sound (p.bound_iff.1 hb).2.1 ha.2
-      ((yields_iff_reads p r.store x).2 ⟨res, reads_of_mem_readsOf hr, hn⟩)⟩
+theorem readFacts_authorized {P : Policy} {r : Replicator} (h : r.readFacts P u p = .results rs) :
+    P.FactReadAuthorized r.store u p rs := by
+  cases hb : p.bound
+  · simp [Replicator.readFacts, hb] at h
+  rw [readFacts_bound hb] at h
+  split at h <;> cases h
+  rename_i ha
+  simp only [Bool.and_eq_true] at ha
+  exact ⟨distributes_consistent ha.1, fun res hr x hn => projectsOutputs_sound (p.bound_iff.1 hb).2.1 ha.2
+    ((yields_iff_reads p r.store x).2 ⟨res, reads_of_mem_readsOf hr, hn⟩)⟩
 
 /-- **No feeds, no read.** A bound proof with no feeds is refused, whoever
 reads it and whatever the rules. -/
 theorem readFacts_feedless {P : Policy} {r : Replicator} (hf : p.spec.feeds = []) (hb : p.bound = true) :
-    r.readFacts P (some u) p = .forbidden := by
+    r.readFacts P u p = .forbidden := by
   simp [readFacts_bound hb, Policy.distributes, Proof.feeds, hf]
 
 /-- **Noninterference.** A bound proof with no feeds, or with a feed no rule
@@ -146,7 +144,7 @@ shares (`Policy.shares`), or whose projection
 and reveals nothing about the store. -/
 theorem readFacts_final {P : Policy} (hb : p.bound = true)
     (hs : P.shares p = false ∨ p.spec.projectsOutputs = false) (r : Replicator) :
-    r.readFacts P (some u) p = .forbidden := by
+    r.readFacts P u p = .forbidden := by
   rcases hs with hs | hs
   · have hd : P.distributes u p r.store = false := Bool.eq_false_iff.2 fun h => by simp [distributes_shares h] at hs
     simp [readFacts_bound hb, hd]

@@ -8,7 +8,9 @@ import JinagaSpec.Proofs.PolicyCheck
 # Noninterference (jinaga-spec#88, T6; jinaga-spec#92)
 
 T6 says every response to `u` is a function of `u`'s own requests, which
-rules name `u`, Relevant(u, G), and the objects of Returned(u, G).
+rules name `u`, Relevant(u, G), and the objects of Returned(u, G). The
+reader `u` is a user or anonymous (`none`, jinaga-spec#118); every theorem
+below holds of both.
 
 ## The objects and the cache
 
@@ -80,6 +82,17 @@ and `Proofs/StoreOrder.lean` proves every endpoint answers alike on a
 permutation of it (`Replicator.read_perm`, `readFacts_perm`, `feed_perm`,
 `load_perm`).
 
+## The anonymous reader
+
+At `u = none` the theorems say more: which rules name an anonymous reader
+reads no store (`Rule.names_none`: exactly those with no user query), so the
+hypothesis that the rules name `u` alike on the two stores holds of every
+pair, and `Policy.Hidden none H B` asks only that `B` hold no fact the feeds
+of a rule with no user query tuple (`Policy.tupled_none`). So what an
+anonymous reader receives, from the feed endpoint (`feed_local`), the fact
+read (`readFacts_local`) and the content read (`read_local`), does not depend
+on facts in no such rule's tuples.
+
 ## Not proved
 
 * **Anything about two stores on which the rules name `u` differently.**
@@ -93,17 +106,14 @@ objects only at a key the rules return to `u`: two replicators with the same
 fact store, whose objects agree at the key wherever the rules return it to
 the reader, give the same answer. -/
 theorem read_objects_returned {P : Policy} {r r' : Replicator} (hs : r.store = r'.store)
-    (ho : ∀ u, user = some u → P.Returned r.store u key → r.objects.lookup key = r'.objects.lookup key) :
+    (ho : P.Returned r.store user key → r.objects.lookup key = r'.objects.lookup key) :
     r.read P user key p = r'.read P user key p := by
-  cases user with
-  | none => rfl
-  | some u =>
-    cases hb : p.bound
-    · simp [Replicator.read, hb]
-    · rw [Replicator.read_bound hb, Replicator.read_bound hb, ← hs]
-      cases ha : P.admits r.store u key p
-      · rfl
-      · rw [ho u rfl (admits_returned ha)]
+  cases hb : p.bound
+  · simp [Replicator.read, hb]
+  · rw [Replicator.read_bound hb, Replicator.read_bound hb, ← hs]
+    cases ha : P.admits r.store user key p
+    · rfl
+    · rw [ho (admits_returned ha)]
 
 /-- **T6, the cache.** The cached replicator's answer depends on the saves and
 uploads of the history alone, not on the reads before it, whoever made them. -/
@@ -114,7 +124,7 @@ theorem cached_read_events {P : Policy} {hs hs' : List Request}
 
 /-! ## T6: the store, through the naming and the facts tupled for `u` -/
 
-variable {P : Policy} {H B B' : Graph} {u : User}
+variable {P : Policy} {H B B' : Graph} {u : Option User}
 
 /-- **`B` is the part of the store `H ++ B` that `u` is not shown.** It is
 fresh to `H` (a store holds each fact with its predecessors, so `H` is closed
@@ -122,7 +132,7 @@ under them), and holds no fact tupled for `u` on the store. With `H` the
 facts tupled for `u` and a request's givens, each with its ancestors, `B` is
 the rest of the store. Nothing is asked of the rules' user queries: they may
 read `B`. -/
-structure Policy.Hidden (P : Policy) (u : User) (H B : Graph) : Prop where
+structure Policy.Hidden (P : Policy) (u : Option User) (H B : Graph) : Prop where
   fresh : Fresh H B
   tupled : ∀ x, P.Tupled (H ++ B) u x → Outside B x
 
@@ -158,7 +168,7 @@ assignments the proof's correspondences fix. -/
 theorem reactive_congr {G G' : Graph} {p : Proof}
     (hn : ∀ R ∈ P.rules, ∀ d' a, R.Assigns p d' a → R.names G u a = R.names G' u a) :
     P.reactive u p G = P.reactive u p G' :=
-  congrArg (P.matches p && !·) (any_congr_mem fun R hR => any_congr_mem fun (d', a) h =>
+  congrArg (u.isSome && P.matches p && !·) (any_congr_mem fun R hR => any_congr_mem fun (d', a) h =>
     hn R hR d' a (Rule.mem_contentMatches.mp h))
 
 /-! ### The content read -/
@@ -214,8 +224,8 @@ theorem read_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R �
     {p : Proof} (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ d' a, R.Assigns p d' a → R.names (H ++ B) u a = R.names (H ++ B') u a) (key : FactId)
     (objects : List (FactId × Bytes)) :
-    ({ store := H ++ B, objects } : Replicator).read P (some u) key p =
-      ({ store := H ++ B', objects } : Replicator).read P (some u) key p := by
+    ({ store := H ++ B, objects } : Replicator).read P u key p =
+      ({ store := H ++ B', objects } : Replicator).read P u key p := by
   simp only [Replicator.read, admits_local hB hB' hcon hg hg' hn key]
 
 /-! ### The fact read -/
@@ -247,8 +257,8 @@ theorem readFacts_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {p : Proof
     (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ f ∈ p.feeds, ∀ a ∈ R.assignments f, R.names (H ++ B) u a = R.names (H ++ B') u a)
     (objects objects' : List (FactId × Bytes)) :
-    (({ store := H ++ B, objects } : Replicator).readFacts P (some u) p).Same
-      (({ store := H ++ B', objects := objects' } : Replicator).readFacts P (some u) p) := by
+    (({ store := H ++ B, objects } : Replicator).readFacts P u p).Same
+      (({ store := H ++ B', objects := objects' } : Replicator).readFacts P u p) := by
   cases hb : p.bound
   · simp [Replicator.readFacts, hb, ReadResponse.Same]
   · rw [readFacts_bound hb, readFacts_bound hb, ← distributes_congr hn]
@@ -300,8 +310,8 @@ every match a path condition (`Rule.connectedWritings`). -/
 theorem feed_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {f : Proof} (hg : ∀ x ∈ f.givens, Outside B x) (hg' : ∀ x ∈ f.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ a ∈ R.assignments f, R.names (H ++ B) u a = R.names (H ++ B') u a)
     (objects objects' : List (FactId × Bytes)) :
-    (({ store := H ++ B, objects } : Replicator).feed P (some u) f).Same
-      (({ store := H ++ B', objects := objects' } : Replicator).feed P (some u) f) := by
+    (({ store := H ++ B, objects } : Replicator).feed P u f).Same
+      (({ store := H ++ B', objects := objects' } : Replicator).feed P u f) := by
   cases hb : f.bound; · simp [Replicator.feed, hb, FeedResponse.Same]
   simp only [Replicator.feed, hb, ← any_congr_mem fun R hR => covers_congr (hn R hR)]
   cases hc : P.rules.any (·.covers u f (H ++ B))
@@ -386,7 +396,7 @@ theorem serve_tupled {s : Session} (hc : ∀ p ∈ s.served, P.Tupled s.replicat
 session records is tupled for its user on the current store, whatever the
 record held before and whichever pages it asks for again (T1,
 `feed_relevant`). -/
-theorem refresh_tupled {s : Session} {pages : List (User × Proof)} :
+theorem refresh_tupled {s : Session} {pages : List (Option User × Proof)} :
     ∀ p ∈ (s.refresh P pages).served, P.Tupled s.replicator.store p.1 p.2 := by
   rintro ⟨v, x⟩ hp
   simp only [Session.refresh, List.mem_filter, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at hp

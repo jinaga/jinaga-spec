@@ -173,22 +173,28 @@ theorem confirms_stable {q : Proof} {g : Graph} {B : List Fact} {k : FactId} {w 
   · simp only [Bool.true_and, confirms_eq_yields (hw rfl), yields_stable (hw rfl) hf h]
 
 /-- Under the assignment `a`, the rule names `u` after the save as before, when
-no user query in `qs` is flagged and `qs` holds the rule's user query under `a`. -/
-theorem Rule.names_stable {R : Rule} {g : Graph} {B : List Fact} {u : User} {a : Env} {qs : List Proof}
-    (hf : Fresh g B) (h : qs.any (·.mayChange g B u) = false) (hq : ∀ q, R.userProof a = some q → q ∈ qs) :
+no user query in `qs` is flagged for `u` and `qs` holds the rule's user query
+under `a`. An anonymous reader flags none, and needs none flagged
+(`Rule.names_none`). -/
+theorem Rule.names_stable {R : Rule} {g : Graph} {B : List Fact} {u : Option User} {a : Env} {qs : List Proof}
+    (hf : Fresh g B) (h : qs.any (fun q => u.any (q.mayChange g B)) = false)
+    (hq : ∀ q, R.userProof a = some q → q ∈ qs) :
     R.names (g ++ B) u a = R.names g u a := by
-  simp only [Rule.names]
-  congr 1
-  cases hq' : R.userProof a with
-  | none => rfl
-  | some q =>
-    exact confirms_stable (fun hb => (q.bound_iff.1 hb).2.1) hf
-      (List.any_eq_false.1 h q (hq q hq') |> Bool.eq_false_iff.2)
+  cases u with
+  | none => simp [Rule.names]
+  | some u =>
+    simp only [Rule.names, Option.any_some] at h ⊢
+    congr 1
+    cases hq' : R.userProof a with
+    | none => rfl
+    | some q =>
+      exact confirms_stable (fun hb => (q.bound_iff.1 hb).2.1) hf
+        (List.any_eq_false.1 h q (hq q hq') |> Bool.eq_false_iff.2)
 
 /-- Whether some way a rule matches the proof names `u` stands, when no user
 query is flagged. -/
-theorem names_stable {P : Policy} {g : Graph} {B : List Fact} {u : User} {p : Proof} (hf : Fresh g B)
-    (h : (P.userProofs p).any (·.mayChange g B u) = false) :
+theorem names_stable {P : Policy} {g : Graph} {B : List Fact} {u : Option User} {p : Proof} (hf : Fresh g B)
+    (h : (P.userProofs p).any (fun q => u.any (q.mayChange g B)) = false) :
     P.names (g ++ B) u p = P.names g u p :=
   any_congr_mem fun R hR => any_congr_mem fun x hx => Rule.names_stable hf h fun _ hq =>
     List.mem_flatMap.2 ⟨R, hR, List.mem_filterMap.2 ⟨x, hx, hq⟩⟩
@@ -217,29 +223,26 @@ def Cached.Valid (P : Policy) (c : Cached) : Prop :=
 
 /-- On a valid cache, a read answers as `Replicator.read` does, keeps the
 cache valid, and changes neither store nor objects. -/
-theorem Cached.read_valid {P : Policy} {c : Cached} (hv : c.Valid P) (user : Option User) (key : FactId)
+theorem Cached.read_valid {P : Policy} {c : Cached} (hv : c.Valid P) (u : Option User) (key : FactId)
     (p : Proof) :
-    (c.read P user key p).2 = c.replicator.read P user key p ∧ (c.read P user key p).1.Valid P ∧
-      (c.read P user key p).1.replicator = c.replicator := by
-  cases user with
-  | none => exact ⟨rfl, hv, rfl⟩
-  | some u =>
-    cases hb : p.bound
-    · simp [read, Replicator.read, hb, hv]
-    rw [Replicator.read_bound hb]
-    cases he : c.cache.find? fun e => e.user == u && e.key == key && e.proof.beq p <;>
-      simp only [Cached.read, Cached.admits, hb, he, Bool.not_true, Bool.false_eq_true, ite_false]
-    case some e =>
-      have hm := List.find?_some he
-      simp only [Bool.and_eq_true, beq_iff_eq] at hm
-      obtain ⟨⟨rfl, rfl⟩, hp⟩ := hm
-      rw [← Proof.eq_of_beq hp, ← hv e (List.mem_of_find?_eq_some he)]
-      exact ⟨rfl, hv, trivial⟩
-    case none =>
-      refine ⟨rfl, fun e he => ?_, trivial⟩
-      rcases List.mem_cons.1 he with rfl | he
-      · rfl
-      · exact hv e he
+    (c.read P u key p).2 = c.replicator.read P u key p ∧ (c.read P u key p).1.Valid P ∧
+      (c.read P u key p).1.replicator = c.replicator := by
+  cases hb : p.bound
+  · simp [read, Replicator.read, hb, hv]
+  rw [Replicator.read_bound hb]
+  cases he : c.cache.find? fun e => e.user == u && e.key == key && e.proof.beq p <;>
+    simp only [Cached.read, Cached.admits, hb, he, Bool.not_true, Bool.false_eq_true, ite_false]
+  case some e =>
+    have hm := List.find?_some he
+    simp only [Bool.and_eq_true, beq_iff_eq] at hm
+    obtain ⟨⟨rfl, rfl⟩, hp⟩ := hm
+    rw [← Proof.eq_of_beq hp, ← hv e (List.mem_of_find?_eq_some he)]
+    exact ⟨rfl, hv, trivial⟩
+  case none =>
+    refine ⟨rfl, fun e he => ?_, trivial⟩
+    rcases List.mem_cons.1 he with rfl | he
+    · rfl
+    · exact hv e he
 
 /-- Every request keeps the cache valid, and moves the replicator as its event
 does. -/
@@ -289,13 +292,11 @@ theorem cached_read (P : Policy) (hs : List Request) (user : Option User) (key :
   rw [(Cached.read_valid (cache_valid P hs) user key p).1, (Cached.run_valid P hs).2]
 
 /-- **SEC-7, pointwise.** A read answered with an object, whether its decision
-came from the cache or not, is to a user the rules return the key to on the
+came from the cache or not, is to a reader the rules return the key to on the
 store at that moment, as T4 says (`read_returned`). -/
 theorem cached_read_returned {P : Policy} {hs : List Request}
-    (h : ((Cached.run P hs).read P user key p).2 = .ok o) :
-    ∃ u, user = some u ∧ P.Returned (Cached.run P hs).replicator.store u key := by
-  rw [(Cached.read_valid (cache_valid P hs) user key p).1] at h
-  obtain ⟨u, hu, hr, -⟩ := read_returned h
-  exact ⟨u, hu, hr⟩
+    (h : ((Cached.run P hs).read P u key p).2 = .ok o) : P.Returned (Cached.run P hs).replicator.store u key := by
+  rw [(Cached.read_valid (cache_valid P hs) u key p).1] at h
+  exact (read_returned h).1
 
 end JinagaSpec

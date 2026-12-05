@@ -267,48 +267,57 @@ theorem Proof.bound_iff (p : Proof) : p.bound = true ↔ p.Bound := by
 
 /-- With a bound proof, `read` asks `Policy.admits`. -/
 theorem Replicator.read_bound {P : Policy} {r : Replicator} (hb : p.bound = true) :
-    r.read P (some u) key p = if !P.admits r.store u key p then .forbidden else
+    r.read P u key p = if !P.admits r.store u key p then .forbidden else
       match r.objects.lookup key with
       | none => .notUploaded
       | some o => .ok o := by
   simp only [read, hb]; rfl
 
-/-- **RR-1.** An authenticated read is refused with 400 exactly when the proof
-is not bound: a given without a fact, a descendant that is not well formed,
-a specification that is not connected, or a match with no path condition. -/
+/-- **RR-1.** A read, by a user or an anonymous reader, is refused with 400
+exactly when the proof is not bound: a given without a fact, a descendant
+that is not well formed, a specification that is not connected, or a match
+with no path condition. -/
 theorem read_badRequest {P : Policy} {r : Replicator} :
-    r.read P (some u) key p = .badRequest ↔ ¬ p.Bound := by
+    r.read P u key p = .badRequest ↔ ¬ p.Bound := by
   rw [← p.bound_iff]
   cases hb : p.bound
   · simp [Replicator.read, hb]
   · rw [Replicator.read_bound hb]; split <;> (try split) <;> simp
 
 /-- A read that returns an object returns the one stored under its key, to a
-user the rules admit. -/
-theorem Replicator.read_ok {P : Policy} {r : Replicator} (h : r.read P user key p = .ok o) :
-    ∃ u, user = some u ∧ P.admits r.store u key p = true ∧ r.objects.lookup key = some o := by
-  cases user with
-  | none => simp [read] at h
-  | some u =>
-    cases hb : p.bound
-    · simp [read, hb] at h
-    · rw [read_bound hb] at h
-      split at h
-      · cases h
-      · split at h <;> simp_all
+reader the rules admit. -/
+theorem Replicator.read_ok {P : Policy} {r : Replicator} (h : r.read P u key p = .ok o) :
+    P.admits r.store u key p = true ∧ r.objects.lookup key = some o := by
+  cases hb : p.bound
+  · simp [read, hb] at h
+  · rw [read_bound hb] at h
+    split at h
+    · cases h
+    · split at h <;> simp_all
 
 /-- The rule, with its share specification's givens given the facts of `a`,
-shares with everyone, or its user query yields `u`. -/
-def Rule.Names (R : Rule) (g : Graph) (u : User) (a : Env) : Prop :=
-  R.user.isNone = true ∨ ∃ q, R.userProof a = some q ∧ q.yields g u = true
+shares with everyone, or `u` is a user its user query yields. -/
+def Rule.Names (R : Rule) (g : Graph) (u : Option User) (a : Env) : Prop :=
+  R.user.isNone = true ∨ ∃ q, R.userProof a = some q ∧ u.any (q.yields g) = true
 
-/-- **What `Rule.names` decides.** The rule shares with everyone, or its user
-query, run with the facts of `a`, is bound and yields `u`. -/
+/-- **What `Rule.names` decides.** The rule shares with everyone, or `u` is a
+user and the rule's user query, run with the facts of `a`, is bound and
+yields `u`. -/
 theorem Rule.names_iff {R : Rule} : R.names g u a = true ↔
-    R.user.isNone = true ∨ ∃ q, R.userProof a = some q ∧ q.bound = true ∧ q.yields g u = true := by
+    R.user.isNone = true ∨ ∃ q, R.userProof a = some q ∧ q.bound = true ∧ u.any (q.yields g) = true := by
   simp only [Rule.names, Bool.or_eq_true, Option.any_eq_true, Bool.and_eq_true]
   exact or_congr_right (exists_congr fun q => and_congr_right fun _ => and_congr_right fun hb => by
-    rw [confirms_eq_yields ((q.bound_iff.1 hb).2.1)])
+    rw [funext (confirms_eq_yields ((q.bound_iff.1 hb).2.1) g)])
+
+/-- **An anonymous reader is named by the rules with no user query, and only
+those** (jinaga-spec#118), on every store: a rule with a user query never
+names it. -/
+theorem Rule.names_none {R : Rule} : R.names g none a = R.user.isNone := by
+  simp [Rule.names]
+
+/-- What `Rule.Names` says of an anonymous reader. -/
+theorem Rule.Names_none {R : Rule} : R.Names g none a ↔ R.user = none := by
+  simp [Rule.Names]
 
 /-- What `Rule.names` checks, as `Policy.Returned` reads it. -/
 theorem Rule.names_sound {R : Rule} (h : R.names g u a = true) : R.Names g u a :=
@@ -369,7 +378,7 @@ specification has a feed; and every feed of it corresponds to a feed of some
 rule (`Rule.feeds`), and under the assignment that correspondence fixes the
 rule names `u`. The fact read (`Policy.FactReadAuthorized`,
 `Proofs/FactRead.lean`) asks it. -/
-def Policy.Consistent (P : Policy) (g : Graph) (u : User) (p : Proof) : Prop :=
+def Policy.Consistent (P : Policy) (g : Graph) (u : Option User) (p : Proof) : Prop :=
   p.spec.feeds ≠ [] ∧
     ∀ f ∈ p.spec.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.feeds, ∃ γ ∈ f.correspondences f',
       R.Names g u (assignment γ (f.bindGivens (p.feedGivens f)))
@@ -388,7 +397,7 @@ solution of a descendant of some rule's share specification binds to one of
 its unknowns, every condition applied, from givens under which the rule names
 `u`. Not an ancestor of such a fact, nor a given, nor a fact bound only inside
 a condition. -/
-def Policy.Returned (P : Policy) (g : Graph) (u : User) (key : FactId) : Prop :=
+def Policy.Returned (P : Policy) (g : Graph) (u : Option User) (key : FactId) : Prop :=
   ∃ R ∈ P.rules, ∃ d ∈ R.share.descendants, ∃ a, R.Names g u a ∧
     ∃ σ ∈ evalMatches g a d.matchList, ∃ m ∈ d.matchList, σ m.unknown.name = some key
 
@@ -635,19 +644,19 @@ theorem returns_indistinguishable {R R' : Rule} (hu : R.user = R'.user) (hg : R.
     (keyProof_iff (canonical_of_correspondences hγ').2).2 (hb.of_indistinguishable hc hI hw)⟩
 
 /-- **T4, content soundness** (jinaga-spec#88, SEC-1). A read returns an
-object only to an authenticated user to whom the rules return the key on the
-store at the time of the read (`Policy.Returned`), and only the object stored
-under that key. -/
-theorem read_returned {P : Policy} {r : Replicator} (h : r.read P user key p = .ok o) :
-    ∃ u, user = some u ∧ P.Returned r.store u key ∧ r.objects.lookup key = some o := by
-  obtain ⟨u, rfl, h, ho⟩ := Replicator.read_ok h
-  exact ⟨u, rfl, admits_returned h, ho⟩
+object only to a reader to whom the rules return the key on the store at the
+time of the read (`Policy.Returned`), and only the object stored under that
+key. An anonymous reader is returned only keys of rules with no user query
+(`Rule.Names_none`, jinaga-spec#118). -/
+theorem read_returned {P : Policy} {r : Replicator} (h : r.read P u key p = .ok o) :
+    P.Returned r.store u key ∧ r.objects.lookup key = some o :=
+  (Replicator.read_ok h).imp_left admits_returned
 
 /-- SEC-2. -/
 theorem read_integrity {P : Policy} {evs : List Event}
     (h : (Replicator.run P evs).read P user key p = .ok o) :
     ∃ f, (Replicator.run P evs).store.factOf key = some f ∧ P.contentHash f = some (P.hash o) := by
-  obtain ⟨_, _, _, hl⟩ := Replicator.read_ok h
+  obtain ⟨_, hl⟩ := Replicator.read_ok h
   have hmem : (key, o) ∈ (Replicator.run P evs).objects := by
     obtain ⟨_, _, he, _⟩ := List.lookup_eq_some_iff.1 hl; rw [he]; simp
   obtain ⟨pre, post, _, f, rfl, hf, _, hh⟩ := stored_authorized hmem
@@ -663,14 +672,9 @@ theorem read_isolated {P : Policy} {r r' : Replicator} (hs : r.store = r'.store)
 
 /-- SEC-5. -/
 theorem read_noninterference {P : Policy} {r : Replicator}
-    (hu : ∀ u, user = some u → P.admits r.store u key p = false) (objects : List (FactId × Bytes)) :
-    r.read P user key p = { r with objects }.read P user key p := by
-  cases user with
-  | none => rfl
-  | some u =>
-    cases hb : p.bound
-    · simp [Replicator.read, hb]
-    · simp [Replicator.read_bound hb, hu u rfl]
+    (hu : P.admits r.store u key p = false) (objects : List (FactId × Bytes)) :
+    r.read P u key p = { r with objects }.read P u key p := by
+  simp [Replicator.read, hu]
 
 /-- SEC-5, for uploads: to a writer the authorization rules refuse, the
 answer does not depend on which objects are stored. -/
@@ -687,10 +691,10 @@ theorem write_noninterference {P : Policy} {r : Replicator}
 
 /-- An admitted reader with a bound proof gets the object stored under the
 key, or 404 `not_uploaded` if there is none (RR-7). With SEC-1, this fixes
-every answer `read` gives an authenticated user. -/
+every answer `read` gives. -/
 theorem read_admitted {P : Policy} {r : Replicator} (hb : p.bound = true)
     (ha : P.admits r.store u key p = true) :
-    r.read P (some u) key p = match r.objects.lookup key with
+    r.read P u key p = match r.objects.lookup key with
       | none => .notUploaded
       | some o => .ok o := by
   simp only [Replicator.read_bound hb, ha]; cases r.objects.lookup key <;> rfl

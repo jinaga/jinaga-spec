@@ -85,6 +85,13 @@ abbrev Hash := String
 /-- A user, by the id of their user fact. -/
 abbrev User := FactId
 
+/-! A reader is an `Option User`: `some u`, a user behind a valid token, or
+`none`, an anonymous reader (jinaga-spec#118). Every read endpoint takes one:
+an anonymous reader is admitted only by rules with no user query
+(`Rule.names`), which share with everyone, and a read no rule admits is
+refused with 403 whether or not it carries a user. Writes still need a user
+(`Replicator.write`, 401). -/
+
 /-- A reader's proof: a specification and the given facts it is run with. -/
 structure Proof where
   spec : Specification
@@ -220,12 +227,14 @@ def Rule.userProof (R : Rule) (a : Env) : Option Proof :=
   R.user.bind fun q => (R.share.given.mapM fun l => a l.name).map fun givens => { spec := q, givens }
 
 /-- The rule, with its share specification's givens given the facts of `a`,
-names `u` on `g`: it shares with everyone, or its user query yields `u`. The
-replicator checks that with `Proof.confirms` on a bound user query (it is
-`Proof.yields` there, `confirms_eq_yields`); one that is not bound counts for
-nothing. -/
-def Rule.names (R : Rule) (g : Graph) (u : User) (a : Env) : Bool :=
-  R.user.isNone || (R.userProof a).any fun q => q.bound && q.confirms g u
+names the reader `u` on `g`: it shares with everyone, or `u` is a user its
+user query yields. A rule with a user query never names an anonymous reader
+(`none`), and whether a rule names one reads no store (`Rule.names_none`).
+The replicator checks the user query with `Proof.confirms` on a bound user
+query (it is `Proof.yields` there, `confirms_eq_yields`); one that is not
+bound counts for nothing. -/
+def Rule.names (R : Rule) (g : Graph) (u : Option User) (a : Env) : Bool :=
+  R.user.isNone || (R.userProof a).any fun q => q.bound && u.any (q.confirms g)
 
 /-- The writing is one whose feeds the replicator serves: well formed (it is
 one of `Specification.writings`), every match at any depth has a path
@@ -310,7 +319,7 @@ def Rule.assignments (R : Rule) (f : Proof) : List Env :=
 (`Rule.feeds`) is one with `f` (`Specification.correspondences`: the same
 canonical form, tuple included), and the rule names `u` under the
 assignment that correspondence fixes. -/
-def Rule.covers (R : Rule) (u : User) (f : Proof) (g : Graph) : Bool :=
+def Rule.covers (R : Rule) (u : Option User) (f : Proof) (g : Graph) : Bool :=
   (R.assignments f).any (R.names g u)
 
 /-- Some feed of the rule (`Rule.feeds`) is one with `f`: the shape test,
@@ -327,7 +336,7 @@ def Policy.shares (P : Policy) (p : Proof) : Bool :=
 /-- The distribution rules let `u` run the proof on `g`: it has a feed, and
 some rule covers each one; different feeds may be covered by different rules.
 A specification with no feeds is refused. -/
-def Policy.distributes (P : Policy) (u : User) (p : Proof) (g : Graph) : Bool :=
+def Policy.distributes (P : Policy) (u : Option User) (p : Proof) (g : Graph) : Bool :=
   !p.feeds.isEmpty && p.feeds.all fun f => P.rules.any (·.covers u f g)
 
 /-! ## Content: the rules' own specifications (jinaga-spec#88) -/
@@ -472,17 +481,17 @@ solution that binds one of its unknowns to `key` (`Proof.confirms` on
 `Specification.keyProof`, once `Specification.isKeyRunnable` passes). The
 rule's descendant is not asked to be connected (`isConnectedDeep`), as the
 reader's proof is (`Proof.bound`): see `Specification.isKeyRunnable`. -/
-def Rule.returns (R : Rule) (g : Graph) (u : User) (key : FactId) (p : Proof) : Bool :=
+def Rule.returns (R : Rule) (g : Graph) (u : Option User) (key : FactId) (p : Proof) : Bool :=
   (R.contentMatches p).any fun (d, a) =>
     R.names g u a && (d.isKeyRunnable && (d.keyProof a).any (·.confirms g key))
 
 /-- The rules let `u` read the content of `key` with the proof on `g`: some
 rule returns it. -/
-def Policy.admits (P : Policy) (g : Graph) (u : User) (key : FactId) (p : Proof) : Bool :=
+def Policy.admits (P : Policy) (g : Graph) (u : Option User) (key : FactId) (p : Proof) : Bool :=
   P.rules.any (·.returns g u key p)
 
 /-- Some way some rule matches the proof names `u` on `g`. -/
-def Policy.names (P : Policy) (g : Graph) (u : User) (p : Proof) : Bool :=
+def Policy.names (P : Policy) (g : Graph) (u : Option User) (p : Proof) : Bool :=
   P.rules.any fun R => (R.contentMatches p).any fun (_, a) => R.names g u a
 
 /-- Some rule's share specification matches the proof: the shape test, which
@@ -491,8 +500,8 @@ reads no graph. A read that fails it is refused on every store
 def Policy.matches (P : Policy) (p : Proof) : Bool :=
   P.rules.any fun R => !(R.contentMatches p).isEmpty
 
-/-- **Reactive** (RR-6): some rule's share specification matches the proof,
-but no way it does names `u` on `g` now. This is jinaga-server's distinction
+/-- **Reactive** (RR-6): the reader is a user, some rule's share
+specification matches the proof, but no way it does names `u` on `g` now. This is jinaga-server's distinction
 between `reactive` and `denied` (`POST /feeds`): the state is read from the
 givens through the rules' user queries (`Proof.confirms`), and the shape is
 `Policy.matches`, which reads no graph.
@@ -500,9 +509,12 @@ givens through the rules' user queries (`Proof.confirms`), and the shape is
 A proof no rule matches is never admitted, on any store, so it is denied at
 once (`denied_final`, `Proofs/ContentHold.lean`). Only the naming half holds a
 read: a reader some rule names whose key no such rule returns is refused at
-once (RR-5), as by `read`. -/
-def Policy.reactive (P : Policy) (u : User) (p : Proof) (g : Graph) : Bool :=
-  P.matches p && !P.names g u p
+once (RR-5), as by `read`. An anonymous reader is never Reactive: whether a
+rule names it reads no store (`Rule.names_none`), so a read no rule admits
+it to now is admitted on no store, and is refused at once with 403
+(jinaga-spec#118). -/
+def Policy.reactive (P : Policy) (u : Option User) (p : Proof) (g : Graph) : Bool :=
+  u.isSome && P.matches p && !P.names g u p
 
 /-- The replicator's state: the fact store, and the objects by content key. -/
 structure Replicator where
@@ -521,7 +533,8 @@ inductive Response where
   | alreadyStored
   /-- 400: the proof is not bound (RR-1, `Proof.bound`). -/
   | badRequest
-  /-- 401: no valid token (RR-2). -/
+  /-- 401: no valid token, for a write (RW-1). A read with none is an
+  anonymous read (jinaga-spec#118). -/
   | unauthenticated
   /-- 403 (RW-4, RR-5). -/
   | forbidden
@@ -572,21 +585,19 @@ def Replicator.write (P : Policy) (r : Replicator) (user : Option User) (key : F
           | none => ({ r with objects := (key, o) :: r.objects }, .stored)
 
 /-- `POST /content/{key}/read`: the object under `key`, if some rule's share
-specification matches the proof, names the user, and binds the content fact
+specification matches the proof, names the reader, and binds the content fact
 to an unknown on the current store (RR-3, RR-4, `Policy.admits`).
-Otherwise 403, whether or not an object is stored (RR-5). The object is looked
-up by its content key alone (ST-1). The bytes are not hashed again: `write`
-verified them. -/
-def Replicator.read (P : Policy) (r : Replicator) (user : Option User) (key : FactId) (p : Proof) :
+Otherwise 403, whether or not an object is stored (RR-5), and whether or not
+the read carries a user: an anonymous reader (`none`) is admitted by rules
+with no user query (jinaga-spec#118). The object is looked up by its content
+key alone (ST-1). The bytes are not hashed again: `write` verified them. -/
+def Replicator.read (P : Policy) (r : Replicator) (u : Option User) (key : FactId) (p : Proof) :
     Response :=
-  match user with
-  | none => .unauthenticated
-  | some u =>
-    if !p.bound then .badRequest
-    else if !P.admits r.store u key p then .forbidden
-    else match r.objects.lookup key with
-      | none => .notUploaded
-      | some o => .ok o
+  if !p.bound then .badRequest
+  else if !P.admits r.store u key p then .forbidden
+  else match r.objects.lookup key with
+    | none => .notUploaded
+    | some o => .ok o
 
 /-- The batch `B` is new to `g`: no fact of `g` has the id of a fact of `B`,
 or names one as a predecessor (`Fresh`, `Proofs/Fresh.lean`; `isFresh_iff`). -/

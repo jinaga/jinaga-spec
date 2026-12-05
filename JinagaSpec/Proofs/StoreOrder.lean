@@ -55,15 +55,15 @@ theorem Graph.Same.confirms (p : Proof) (key : FactId) : p.confirms g key = p.co
   simp only [Proof.confirms, hs.has, hs.bindsResult]
 
 theorem Graph.Same.names (R : Rule) : R.names g = R.names g' := by
-  funext u a; simp only [Rule.names, hs.confirms]
+  funext u a; simp only [Rule.names, funext (hs.confirms _)]
 
 theorem Graph.Same.admits (P : Policy) : P.admits g = P.admits g' := by
   funext u key p; simp only [Policy.admits, Rule.returns, hs.names, hs.confirms]
 
-theorem Graph.Same.covers (R : Rule) (u : User) (f : Proof) : R.covers u f g = R.covers u f g' := by
+theorem Graph.Same.covers (R : Rule) (u : Option User) (f : Proof) : R.covers u f g = R.covers u f g' := by
   simp only [Rule.covers, hs.names]
 
-theorem Graph.Same.distributes (P : Policy) (u : User) (p : Proof) : P.distributes u p g = P.distributes u p g' := by
+theorem Graph.Same.distributes (P : Policy) (u : Option User) (p : Proof) : P.distributes u p g = P.distributes u p g' := by
   simp only [Policy.distributes, hs.covers]
 
 theorem Graph.Same.tuples (f : Specification) (env : Env) (t : List FactId) : t ∈ f.tuples g env ↔ t ∈ f.tuples g' env := by
@@ -102,31 +102,25 @@ theorem Replicator.read_perm (ho : r.objects = r'.objects) (user : Option User) 
 theorem Replicator.readFacts_perm (user : Option User) (p : Proof) :
     (r.readFacts P user p).Same (r'.readFacts P user p) := by
   have hs := Graph.Same.of_perm hp hu
-  cases user with
-  | none => rfl
-  | some u =>
-    simp only [Replicator.readFacts, hs.distributes]
-    split
+  simp only [Replicator.readFacts, hs.distributes]
+  split
+  · rfl
+  · split
     · rfl
-    · split
-      · rfl
-      · exact hs.readsOf _ _
+    · exact hs.readsOf _ _
 
 /-- **The feed endpoint does not read the store's order**, as a set of tuples. -/
 theorem Replicator.feed_perm (user : Option User) (f : Proof) : (r.feed P user f).Same (r'.feed P user f) := by
   have hs := Graph.Same.of_perm hp hu
-  cases user with
-  | none => rfl
-  | some u =>
-    simp only [Replicator.feed, hs.covers]
-    split
+  simp only [Replicator.feed, hs.covers]
+  split
+  · rfl
+  · split
+    · exact hs.tuples _ _
     · rfl
-    · split
-      · exact hs.tuples _ _
-      · rfl
 
 /-- **`/load` does not read the store's order**, up to the order of the facts. -/
-theorem Replicator.load_perm (served : Served) (u : User) (ids : List FactId) :
+theorem Replicator.load_perm (served : Served) (u : Option User) (ids : List FactId) :
     (r.load served u ids).Perm (r'.load served u ids) := by
   have ha : r.store.ancestorsOf = r'.store.ancestorsOf := by
     have : r.store.preds = r'.store.preds := by funext y; simp only [Graph.preds, (Graph.Same.of_perm hp hu).factOf]

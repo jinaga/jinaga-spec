@@ -5,7 +5,8 @@ import JinagaSpec.Proofs.ContentCache
 # The reactive hold keeps SEC-1 and SEC-5, and gives SEC-6
 
 * `denied_final`: a read that is neither admitted nor Reactive is never
-  admitted, on any store, so refusing it at once (403) is final.
+  admitted to the same reader, on any store, so refusing it at once (403) is
+  final. An anonymous reader is never Reactive (jinaga-spec#118).
 * `held_authorized` (SEC-1 at the moment of the answer): an answer with an
   object is to a user the rules admit on the store when it is given
   (`Policy.admits`, which `read_returned` spells out).
@@ -28,20 +29,24 @@ others hold of every state.
 namespace JinagaSpec
 
 /-- **Denied is final.** A read that no rule names the reader for and that is
-not Reactive matches no rule's specification, so the rules admit it on no
-store. -/
+not Reactive is admitted to that reader on no store: a user's matches no
+rule's specification, and no rule with no user query matches an anonymous
+reader's, which is never Reactive, since whether a rule names it reads no
+store (`Rule.names_none`). -/
 theorem denied_final {P : Policy} (hr : P.reactive u p g = false) (hn : P.names g u p = false)
-    (g' : Graph) (u' : User) (key : FactId) : P.admits g' u' key p = false :=
-  Bool.eq_false_iff.2 fun h => by simp [Policy.reactive, hn, (admits_names h).2] at hr
+    (g' : Graph) (key : FactId) : P.admits g' u key p = false :=
+  Bool.eq_false_iff.2 fun h => by
+    obtain ⟨hn', hm⟩ := admits_names h
+    cases u
+    · simp only [Policy.names, Rule.names_none] at hn hn'
+      exact absurd hn' (by simp [hn])
+    · simp [Policy.reactive, hn, hm] at hr
 
 /-- A held read that a save does not wake stays held, or stays not held. -/
 theorem holds_stable {P : Policy} {g : Graph} {B : List Fact} {x : Held} (hf : Fresh g B)
     (hw : P.wakes g B x = false) : P.holds (g ++ B) x.user x.proof = P.holds g x.user x.proof := by
-  cases hu : x.user with
-  | none => rfl
-  | some u =>
-    simp only [Policy.wakes, hu, Option.any_some, Policy.invalidates, Bool.or_eq_false_iff] at hw
-    simp only [Policy.holds, Policy.reactive, names_stable hf hw.2]
+  simp only [Policy.wakes, Policy.invalidates, Bool.or_eq_false_iff] at hw
+  simp only [Policy.holds, Policy.reactive, names_stable hf hw.2]
 
 theorem Replicator.step_accepts {P : Policy} {r : Replicator} (hB : r.store.accepts B = true) :
     r.step P (.save B) = { r with store := r.store ++ B } := by
@@ -84,11 +89,11 @@ theorem Holding.answer_read {P : Policy} {h : Holding} {q : Request} (ha : (x, r
     exact .inl rfl
 
 /-- **SEC-1 at the moment of the answer.** A read answered with an object,
-held or not, is by an authenticated user to whom the rules return the content
-fact on the store when it is answered (`Policy.admits`; `read_returned` spells
-it out), and the object is the one stored under its key then. -/
+held or not, is by a reader to whom the rules return the content fact on the
+store when it is answered (`Policy.admits`; `read_returned` spells it out),
+and the object is the one stored under its key then. -/
 theorem held_authorized {P : Policy} {h : Holding} {q : Request} (ha : (x, .ok o) ∈ (h.step P q).2) :
-    ∃ u, x.user = some u ∧ P.admits (h.step P q).1.replicator.store u x.key x.proof = true ∧
+    P.admits (h.step P q).1.replicator.store x.user x.key x.proof = true ∧
       (h.step P q).1.replicator.objects.lookup x.key = some o := by
   rcases Holding.answer_read ha with h | ⟨h, _⟩
   · cases h
@@ -96,12 +101,11 @@ theorem held_authorized {P : Policy} {h : Holding} {q : Request} (ha : (x, .ok o
 
 /-- **No read is refused while Reactive.** A read answered 403, held or not, is
 not Reactive on the store when it is answered. -/
-theorem held_not_forbidden {P : Policy} {h : Holding} {q : Request} (ha : (x, .forbidden) ∈ (h.step P q).2)
-    (hu : x.user = some u) : P.reactive u x.proof (h.step P q).1.replicator.store = false := by
+theorem held_not_forbidden {P : Policy} {h : Holding} {q : Request} (ha : (x, .forbidden) ∈ (h.step P q).2) :
+    P.reactive x.user x.proof (h.step P q).1.replicator.store = false := by
   rcases Holding.answer_read ha with h | ⟨h, hh⟩
   · cases h
-  · rw [hu] at h hh
-    cases hb : x.proof.bound
+  · cases hb : x.proof.bound
     · simp [Replicator.read, hb] at h
     · simpa [Policy.holds, hb] using hh
 
@@ -182,40 +186,40 @@ theorem wake_on_invalidates (P : Policy) (hs : List Request) (hB : (Holding.run 
 
 /-- A held read that an accepted save admits is woken, answered as `read`
 answers an admitted reader, and held no longer. -/
-theorem Holding.live {P : Policy} {h : Holding} (hv : h.Valid P) (hx : x ∈ h.held) (hu : x.user = some u)
-    (hB : h.replicator.store.accepts B = true) (ha : P.admits (h.replicator.store ++ B) u x.key x.proof = true) :
+theorem Holding.live {P : Policy} {h : Holding} (hv : h.Valid P) (hx : x ∈ h.held)
+    (hB : h.replicator.store.accepts B = true) (ha : P.admits (h.replicator.store ++ B) x.user x.key x.proof = true) :
     (x, match h.replicator.objects.lookup x.key with
       | none => .notUploaded
       | some o => .ok o) ∈ (h.step P (.event (.save B))).2 ∧ x ∉ (h.step P (.event (.save B))).1.held := by
   have hh := hv x hx
-  simp only [hu, Policy.holds, Policy.reactive, Bool.and_eq_true, Bool.not_eq_true'] at hh
+  simp only [Policy.holds, Policy.reactive, Bool.and_eq_true, Bool.not_eq_true'] at hh
   obtain ⟨hb, -, hd⟩ := hh
   have hw : P.wakes h.replicator.store B x = true := by
     cases hw : P.wakes h.replicator.store B x
-    · have := admits_stable (e := { user := u, proof := x.proof, key := x.key, admitted := false })
-        (fresh_of_accepts hB) (by simpa [Policy.wakes, hu] using hw)
+    · have := admits_stable (e := { user := x.user, proof := x.proof, key := x.key, admitted := false })
+        (fresh_of_accepts hB) hw
       rw [this] at ha
       simp [(admits_names ha).1] at hd
     · rfl
   have hn : P.holds (h.replicator.store ++ B) x.user x.proof = false := by
-    simp [Policy.holds, hu, Policy.reactive, (admits_names ha).1]
+    simp [Policy.holds, Policy.reactive, (admits_names ha).1]
   simp only [Holding.step, hB, ite_true, Replicator.step_accepts hB, Holding.wake,
     List.partition_eq_filter_filter, List.mem_map, List.mem_filter, Function.comp_apply, hw, hn]
   refine ⟨⟨x, ⟨hx, by simp [hw, hn]⟩, ?_⟩, by simp⟩
-  rw [hu, read_admitted (r := { store := _, objects := _ }) hb ha]; rfl
+  rw [read_admitted (r := { store := _, objects := _ }) hb ha]; rfl
 
 /-- **SEC-6.** After any history, a held read of a user whom an accepted save
 admits is answered in that step with the object stored under its key then, or
 404 `not_uploaded` if there is none, and is held no longer: it is never
 answered 403 or 409. -/
-theorem held_live {P : Policy} {hs : List Request} (hx : x ∈ (Holding.run P hs).held) (hu : x.user = some u)
+theorem held_live {P : Policy} {hs : List Request} (hx : x ∈ (Holding.run P hs).held)
     (hB : (Holding.run P hs).replicator.store.accepts B = true)
-    (ha : P.admits ((Holding.run P hs).replicator.store ++ B) u x.key x.proof = true) :
+    (ha : P.admits ((Holding.run P hs).replicator.store ++ B) x.user x.key x.proof = true) :
     (x, match (Holding.run P hs).replicator.objects.lookup x.key with
       | none => .notUploaded
       | some o => .ok o) ∈ ((Holding.run P hs).step P (.event (.save B))).2 ∧
     x ∉ ((Holding.run P hs).step P (.event (.save B))).1.held :=
-  Holding.live (Holding.run_valid P hs) hx hu hB ha
+  Holding.live (Holding.run_valid P hs) hx hB ha
 
 /-! ## SEC-5 -/
 
@@ -232,12 +236,9 @@ def outcomes (a : List (Held × Response)) : List (Held × Option Response) :=
 
 theorem read_outcome {P : Policy} {r r' : Replicator} (hs : r.store = r'.store) :
     (r.read P user key p).outcome = (r'.read P user key p).outcome := by
-  cases user with
-  | none => rfl
-  | some u =>
-    simp only [Replicator.read, hs]
-    split; rfl; split; rfl
-    cases r.objects.lookup key <;> cases r'.objects.lookup key <;> rfl
+  simp only [Replicator.read, hs]
+  split; rfl; split; rfl
+  cases r.objects.lookup key <;> cases r'.objects.lookup key <;> rfl
 
 theorem Holding.wake_same {P : Policy} {r r' : Replicator} (hs : r.store = r'.store) (w : Held → Bool)
     (l : List Held) : (wake P r w l).1 = (wake P r' w l).1 ∧ outcomes (wake P r w l).2 = outcomes (wake P r' w l).2 := by

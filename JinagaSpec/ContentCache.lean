@@ -7,7 +7,8 @@ import JinagaSpec.Reorder
 The replicator SHOULD cache proof results per user, specification and givens
 (NF-2), and any saved fact that could change a result MUST invalidate the
 entry. `Cached` is the replicator of `Content.lean` with a cache of
-`Policy.admits` decisions, keyed by user, proof and content key.
+`Policy.admits` decisions, keyed by reader (a user, or anonymous), proof and
+content key.
 
 A decision is `P.admits g u key p`, and it reads the store only through
 proofs: for each way some rule's share specification matches the proof
@@ -22,8 +23,9 @@ a candidate row naming that fact (`Proof.mayChange`). The candidates include tho
 conditions, so a revocation invalidates, and of conditions nested under them,
 so a restore does too.
 
-A read with no token, or with a proof that is not bound, is answered as
-`Replicator.read` answers it, and nothing is cached. Otherwise the decision is
+A read with a proof that is not bound is answered as `Replicator.read`
+answers it, and nothing is cached. An anonymous reader's decisions are cached
+under `none`; no user query can change one (`Rule.names_none`). Otherwise the decision is
 taken from the cache, or computed on the store and cached. Reads change the
 state, so a history (`Request`) holds reads as well as events.
 
@@ -54,7 +56,7 @@ def Proof.mayChange (p : Proof) (g : Graph) (B : List Fact) (k : FactId) : Bool 
 /-- A cached decision: whether the rules admit `user` reading `key` with
 `proof`. -/
 structure Entry where
-  user : User
+  user : Option User
   proof : Proof
   key : FactId
   admitted : Bool
@@ -73,7 +75,7 @@ def Policy.keyProofs (P : Policy) (p : Proof) : List Proof :=
 change whether a key proof yields the key, or whether a user query yields the
 user. -/
 def Policy.invalidates (P : Policy) (g : Graph) (B : List Fact) (e : Entry) : Bool :=
-  (P.keyProofs e.proof).any (·.mayChange g B e.key) || (P.userProofs e.proof).any (·.mayChange g B e.user)
+  (P.keyProofs e.proof).any (·.mayChange g B e.key) || (P.userProofs e.proof).any fun q => e.user.any (q.mayChange g B)
 
 /-! ## The cached replicator -/
 
@@ -85,7 +87,7 @@ def Cached.empty : Cached := { replicator := .empty, cache := [] }
 
 /-- The rules' decision for `u` reading `key` with `p`: cached, or computed on
 the store as `Replicator.read` computes it, and cached. -/
-def Cached.admits (P : Policy) (c : Cached) (u : User) (key : FactId) (p : Proof) : Cached × Bool :=
+def Cached.admits (P : Policy) (c : Cached) (u : Option User) (key : FactId) (p : Proof) : Cached × Bool :=
   match c.cache.find? fun e => e.user == u && e.key == key && e.proof.beq p with
   | some e => (c, e.admitted)
   | none =>
@@ -93,18 +95,15 @@ def Cached.admits (P : Policy) (c : Cached) (u : User) (key : FactId) (p : Proof
     ({ c with cache := { user := u, proof := p, key, admitted := a } :: c.cache }, a)
 
 /-- `Replicator.read`, with the decision taken from the cache. -/
-def Cached.read (P : Policy) (c : Cached) (user : Option User) (key : FactId) (p : Proof) :
+def Cached.read (P : Policy) (c : Cached) (u : Option User) (key : FactId) (p : Proof) :
     Cached × Response :=
-  match user with
-  | none => (c, .unauthenticated)
-  | some u =>
-    if !p.bound then (c, .badRequest)
-    else
-      let (c, a) := c.admits P u key p
-      (c, if !a then .forbidden
-        else match c.replicator.objects.lookup key with
-          | none => .notUploaded
-          | some o => .ok o)
+  if !p.bound then (c, .badRequest)
+  else
+    let (c, a) := c.admits P u key p
+    (c, if !a then .forbidden
+      else match c.replicator.objects.lookup key with
+        | none => .notUploaded
+        | some o => .ok o)
 
 /-- An event or a read, in the order the replicator handles them. A `read` is
 answered at once (RR-5). A `hold` is a read that, while Reactive, waits up to
