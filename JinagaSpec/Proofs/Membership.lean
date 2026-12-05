@@ -29,55 +29,36 @@ is complete is checked, not proved (`check-feeds claims`).
 -/
 namespace JinagaSpec
 
-/-! ## Two lists, item by item -/
+/-! ## Two lists, item by item (`Pointwise`) -/
 
-/-- `R` relates the two lists item by item. -/
-inductive Forall2 {α β : Type} (R : α → β → Prop) : List α → List β → Prop
-  | nil : Forall2 R [] []
-  | cons {a b as bs} : R a b → Forall2 R as bs → Forall2 R (a :: as) (b :: bs)
-
-theorem Forall2.getElem? {α β : Type} {R : α → β → Prop} :
-    ∀ {as : List α} {bs : List β}, Forall2 R as bs → ∀ i : Nat,
+theorem Pointwise.getElem? {α β : Type} {R : α → β → Prop} :
+    ∀ {as : List α} {bs : List β}, Pointwise R as bs → ∀ i : Nat,
       (as[i]? = none ∧ bs[i]? = none) ∨ ∃ a b, as[i]? = some a ∧ bs[i]? = some b ∧ R a b
   | _, _, .nil, _ => .inl ⟨rfl, rfl⟩
   | _, _, .cons h _, 0 => .inr ⟨_, _, rfl, rfl, h⟩
   | _, _, .cons _ t, i + 1 => by simpa using t.getElem? i
 
-theorem Forall2.filterMap_getElem? {α β : Type} {R : α → β → Prop} {as : List α} {bs : List β}
-    (h : Forall2 R as bs) : ∀ o : List Nat, Forall2 R (o.filterMap (as[·]?)) (o.filterMap (bs[·]?))
+theorem Pointwise.filterMap_getElem? {α β : Type} {R : α → β → Prop} {as : List α} {bs : List β}
+    (h : Pointwise R as bs) : ∀ o : List Nat, Pointwise R (o.filterMap (as[·]?)) (o.filterMap (bs[·]?))
   | [] => .nil
   | i :: o => by
     rcases h.getElem? i with ⟨ha, hb⟩ | ⟨a, b, ha, hb, hr⟩
     · simpa [List.filterMap_cons, ha, hb] using h.filterMap_getElem? o
-    · simpa [List.filterMap_cons, ha, hb] using Forall2.cons hr (h.filterMap_getElem? o)
+    · simpa [List.filterMap_cons, ha, hb] using Pointwise.cons hr (h.filterMap_getElem? o)
 
-theorem Forall2.filter {α β : Type} {R : α → β → Prop} {p : α → Bool} {q : β → Bool}
-    (hpq : ∀ a b, R a b → p a = q b) : ∀ {as bs}, Forall2 R as bs → Forall2 R (as.filter p) (bs.filter q)
+theorem Pointwise.filter {α β : Type} {R : α → β → Prop} {p : α → Bool} {q : β → Bool}
+    (hpq : ∀ a b, R a b → p a = q b) : ∀ {as bs}, Pointwise R as bs → Pointwise R (as.filter p) (bs.filter q)
   | _, _, .nil => .nil
   | _, _, .cons (a := a) (b := b) h t => by
     simp only [List.filter_cons, hpq a b h]
     split
-    · exact .cons h (Forall2.filter hpq t)
-    · exact Forall2.filter hpq t
-
-theorem Forall2.append {α β : Type} {R : α → β → Prop} :
-    ∀ {as bs cs ds}, Forall2 R as bs → Forall2 R cs ds → Forall2 R (as ++ cs) (bs ++ ds)
-  | _, _, _, _, .nil, h => h
-  | _, _, _, _, .cons h t, h' => .cons h (t.append h')
-
-theorem Forall2.imp {α β : Type} {R S : α → β → Prop} (hRS : ∀ a b, R a b → S a b) :
-    ∀ {as bs}, Forall2 R as bs → Forall2 S as bs
-  | _, _, .nil => .nil
-  | _, _, .cons h t => .cons (hRS _ _ h) (t.imp hRS)
-
-theorem Forall2.length_eq {α β : Type} {R : α → β → Prop} : ∀ {as bs}, Forall2 R as bs → as.length = bs.length
-  | _, _, .nil => rfl
-  | _, _, .cons _ t => by simp [t.length_eq]
+    · exact .cons h (Pointwise.filter hpq t)
+    · exact Pointwise.filter hpq t
 
 /-- Taking, of each list, an item `f` makes of the item related to it, is one
 of the `choices`. -/
 theorem mem_choices {α β γ : Type} {f : α → γ} {L : β → List γ} :
-    ∀ {as bs}, Forall2 (fun a b => f a ∈ L b) as bs → as.map f ∈ choices (bs.map L)
+    ∀ {as bs}, Pointwise (fun a b => f a ∈ L b) as bs → as.map f ∈ choices (bs.map L)
   | _, _, .nil => by simp [choices]
   | _, _, .cons h t => by
     simp only [List.map_cons, choices, List.mem_flatMap, List.mem_map]
@@ -148,7 +129,7 @@ mutual
   termination_by (sizeOf ms, 1)
 
   theorem writeMatches_mem {p : Plan} : ∀ {ms ws : List Match}, writeMatches p ms = some ws →
-      Forall2 (fun w (m : Match) => w ∈ (conditionWritings m.conditions).map (.mk m.unknown ·)) ws ms
+      Pointwise (fun w (m : Match) => w ∈ (conditionWritings m.conditions).map (.mk m.unknown ·)) ws ms
     | [], ws, h => by simp [writeMatches] at h; subst h; exact .nil
     | .mk u cs :: rest, ws, h => by
       rw [writeMatches] at h
@@ -170,11 +151,11 @@ mutual
     rw [conditionWritings, List.partition_eq_filter_filter, List.mem_flatMap]
     refine ⟨o, hF.length_eq ▸ planOrder_mem ho, List.mem_map.2 ⟨_, ?_, rfl⟩⟩
     exact mem_choices (f := Prod.snd) (L := Prod.snd)
-      (Forall2.imp (fun _ _ h => h.2) (hT.append (hF.filterMap_getElem? o)))
+      ((hT.append (hF.filterMap_getElem? o)).mono fun _ _ h => h.2)
   termination_by (sizeOf cs, 1)
 
   theorem writeExistentials_mem {p : Plan} : ∀ {cs : List Condition} {ws : List (Condition × Condition)},
-      writeExistentials p cs = some ws → Forall2 (fun w e => w.1 = e.1 ∧ w.2 ∈ e.2) ws (existentialWritings cs)
+      writeExistentials p cs = some ws → Pointwise (fun w e => w.1 = e.1 ∧ w.2 ∈ e.2) ws (existentialWritings cs)
     | [], ws, h => by simp [writeExistentials] at h; subst h; simp [existentialWritings]; exact .nil
     | .path _ :: cs, ws, h => by
       rw [writeExistentials] at h; rw [existentialWritings]; exact writeExistentials_mem h
@@ -299,13 +280,9 @@ theorem Rule.searchShares_sound {f : Specification} (h : R.searchShares f = true
 /-- **T1 for the search: a feed it covers has its facts tupled.** -/
 theorem searchCovers_tupled {P : Policy} (hR : R ∈ P.rules) {f : Proof} (hc : R.searchCovers u f g = true)
     {t : List FactId} (ht : t ∈ f.spec.tuples g (f.spec.bindGivens f.givens)) {x : FactId} (hx : x ∈ t) :
-    P.Tupled g u x := by
-  obtain ⟨f', hf', γ, hγ, hn⟩ := Rule.searchCovers_sound hc
-  obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp ht
-  obtain ⟨z, hz, hzx⟩ := List.mem_filterMap.mp hx
-  obtain ⟨σ', hσ', hag, -⟩ := correspondences_sound hγ hσ
-  obtain ⟨y, hy, hyz⟩ := hag z hz
-  exact ⟨R, hR, _, hn, f', hf', _, List.mem_map_of_mem hσ', List.mem_filterMap.mpr ⟨y, hy, hyz ▸ hzx⟩⟩
+    P.Tupled g u x :=
+  let ⟨_, hf', _, hγ, hn⟩ := Rule.searchCovers_sound hc
+  tupled_of_corresponds hR hf' hγ hn ht hx
 
 /-- The search reads only the rule's normal form, so it is the same for
 every writing of the rule. -/

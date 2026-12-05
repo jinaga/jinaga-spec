@@ -262,13 +262,35 @@ correspondence fixes (`feedUserProofs`), has a candidate row naming the
 reader (`mayChange`); a feed that is not bound (`bound`) is answered 400
 and never wakes. Every answer must equal the vector's,
 tuples compared as a set. `feedUserProofs` is built on `assignments`, the
-list `covers` iterates, over every connected writing's feeds (`ruleFeeds`,
-jinaga-spec#104). Then eight mutants (wake only on the feed's own
+list `covers` iterates: the correspondences under which the feed is one of a
+feed of some connected writing of the rule (jinaga-spec#104), found by the
+membership search (`membership.ts`, below) without listing them. Then eight mutants (wake only on the feed's own
 inverses; wake only on the results a user query gains; serve a woken page
 without the distribution check; wake on every batch; wake on a user query's
 candidates for any reader; answer a feed that is not bound as one that is;
 wake a stream of a feed that is not bound; wake on the user queries of a rule's feeds in the order it is
 written) must each fail some vector. Needs no jinaga.js checkout.
+
+## Membership vectors
+
+```
+npm run membership
+npx tsx run-membership-vectors.ts DIR   # instances from check-feeds membership-timing dump DIR
+```
+
+`membership.ts` is the port of `JinagaSpec/Membership.lean` (jinaga-spec#116):
+given a rule and a requested feed, it searches for a writing of the rule's
+normal form one of whose feeds corresponds to the feed, and checks what it
+finds against the definitions, without listing the rule's writings or feeds.
+`content-store.ts`'s `assignments` and `shares`, and so `covers`, the fact
+read and the stream's wake-ups, use it. A rule with an equality, or with a
+label declared twice, is decided over every writing instead
+(`isSearchable`). Each `vectors/membership/` vector's `correspondences` must
+equal `correspondencesOf`'s, and its normal form the port's. A caller that
+needs every feed of a rule still lists them: `writingFeeds`, which only
+`tupled` and `relevant` read (the content runner's oracle for
+Relevant(u, G)), and the loader's `isConnectable` and `fuelLeft`. Needs no
+jinaga.js checkout.
 
 ## Content-hash vectors
 

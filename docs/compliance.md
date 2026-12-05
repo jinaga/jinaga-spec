@@ -95,6 +95,16 @@ would not deliver the speed the decision asks for.
   exact, on-demand membership test that never materializes the union, and
   its worst-case cost is reported separately (NP-hard already with one
   negative condition, by a reduction from directed Hamiltonian path).
+  **Implemented 2026-12-05** (`Membership.lean`; `docs/findings.md`,
+  "Membership decided on demand"):
+  - a search driven by the requested feed decides membership without
+    listing the union, and is proved sound;
+  - completeness and the Hamiltonian reduction are checked, not proved;
+  - the TypeScript port's `shares`, `covers`, fact read and stream wake-ups
+    use it;
+  - Lean's `Rule.covers` keeps the definition, so T7 is unchanged;
+  - the loader's `isConnectable` and cost check still enumerate, behind
+    `tooManyWritings`.
 - **S5 (jinaga-spec#117). Vectors for the standard.** The normal-form vectors pin `fuelLeft`
   and an expected normal form produced by the current search. Replace them with
   vectors of the canonical form under the specified procedure, of pairs that

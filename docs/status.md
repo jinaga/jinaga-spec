@@ -312,9 +312,19 @@ last checked; check the issue before acting on one.
   2026-12-05: #104's union stays the specification, and membership is
   decided on demand by an exact test that never materializes the union.
   Its worst-case cost is reported separately; it is NP-hard with one
-  negative condition, by a reduction from directed Hamiltonian path. Next
-  milestone: prove the test equivalent to the union. `writingBound` and
-  `tooManyWritings` stay until it lands (S1).
+  negative condition, by a reduction from directed Hamiltonian path.
+  Branch `claude/busy-knuth-o90u1a-s4-membership` implements the test
+  (`Membership.lean`, `ports/typescript/membership.ts`; `docs/findings.md`,
+  "Membership decided on demand"). It is proved sound
+  (`Rule.correspondencesOf_sound`, `searchCovers_tupled`). Completeness is
+  checked, not proved (`check-feeds claims`, the vectors). The Hamiltonian
+  reduction is checked on random graphs and named vectors, not formalized.
+  Lean's `Rule.covers`, `shares` and `distributes` keep the definition,
+  because T7 needs completeness; the port's handlers use the search. For
+  the maintainer to decide: whether Lean's definitions switch too. A rule
+  with an equality or a reused label falls back to enumeration.
+  `writingBound` and `tooManyWritings` stay: the loader's `isConnectable`
+  and cost check still enumerate (S1).
 
 - jinaga-server's `/load` does not keep the session's duty
   (jinaga-spec#101, 2026-12-04): `DistributedFactCache` drops a recorded

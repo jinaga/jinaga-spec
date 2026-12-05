@@ -6,9 +6,12 @@ import JinagaSpec.FeedCases
 # Randomized check of feeds
 
 `lake exe check-feeds mutants` checks that each mutant below is caught by a
-named vector, and `lake exe check-feeds claims [seed]` checks only the rule
-feeds, whose claims no theorem proves; `scripts/verify.sh` runs those two, and
-`scripts/audit.sh` the whole check (jinaga-spec#106).
+named vector, the membership mutants included, and `lake exe check-feeds
+claims [seed]` checks only the rule feeds and the membership search, whose
+claims no theorem proves; `scripts/verify.sh` runs those two, and
+`scripts/audit.sh` the whole check (jinaga-spec#106). `lake exe check-feeds
+membership-timing [search-only] [dump DIR]` times the membership search
+(jinaga-spec#116).
 
 `lake exe check-feeds [seed] [reuse]` checks, on random well-formed
 specifications and graphs, the requirements of chapter 12. Feeds are built
@@ -586,6 +589,28 @@ def everyWriting (s : Specification) : List Specification :=
   ((everyLevel n.matchList).flatMap fun ms => (everyProjection n.projection).map fun p =>
     { n with matchList := ms, projection := p }).filter isWellFormedDeep
 
+/-- The Hamiltonian reduction (`MembershipCases.lean`) on random graphs: on
+three vertices, the rule shares the path's feed by the definition
+(`writingFeedsOf`) exactly when the graph has a Hamiltonian path; on four to
+seven, the search says so too, run on the share specification as written, whose
+normal form takes seconds to find. The counts of graphs, of those with a
+Hamiltonian path, and of disagreements. -/
+def hamiltonianClaims (seed : Nat) : Nat × Nat × Nat := Id.run do
+  let mut wrong := 0
+  let mut count := 0
+  let mut positive := 0
+  for i in [0:60] do
+    let n := if i < 30 then 3 else 4 + i % 4
+    let G := randomDigraph n (i % (2 * n) + 1) (seed * 1000 + i) false
+    let R := hamRule G
+    let f := pathFeed n
+    let byDefinition := if n ≤ 3 then (writingFeedsOf R.share.normalize).any fun f' => !(f.correspondences f').isEmpty else G.hasHamPath
+    count := count + 1
+    if G.hasHamPath then positive := positive + 1
+    let bySearch := if n ≤ 3 then R.searchShares f else (injections f.usedGiven R.share.given).any (R.share.correspondsSomewhere f)
+    if byDefinition != G.hasHamPath || bySearch != G.hasHamPath then wrong := wrong + 1
+  return (count, positive, wrong)
+
 /-- Milliseconds to compute `x`, and `x`. -/
 def timed {α : Type} (x : Unit → α) : IO (Nat × α) := do
   let t0 ← IO.monoMsNow
@@ -610,7 +635,7 @@ def membershipTiming (normalize : Bool) (dump : Option System.FilePath) : IO UIn
   for (name, R, f, expected) in fixtures ++ graphs.map fun (name, G) => (name, hamRule G, pathFeed G.size, G.hasHamPath) do
     let (tn, normal) ← timed fun _ => if normalize then R.share.normalizeWithin normalizeFuel else none
     let normalized := match normal with
-      | some (n, _) => s!"normal form {tn} ms"
+      | some _ => s!"normal form {tn} ms"
       | none => if normalize then s!"refused by the cost check after {tn} ms" else "not normalized"
     let (ts, onShare) ← timed fun _ => (injections f.usedGiven R.share.given).any (R.share.correspondsSomewhere f)
     let onNormal ← match normal with
@@ -825,7 +850,9 @@ def main (args : List String) : IO UInt32 := do
     if (mu (tiedUnknowns false)).beq (mu (tiedUnknowns true)) then n else n + 1
   if claims then
     IO.println s!"rule feeds: {written} specifications as rules, {prunedCount} connected writings of {everyCount} in every order, {ruleFeedCount} rule feeds; {t.shape} with a feed lost or misshapen, {t.page} pages wrong"
-    IO.println s!"membership search: {searched} requested feeds, {searchShared} of them shared"
+    let (graphs, positive, hamWrong) := hamiltonianClaims seed
+    IO.println s!"membership search: {searched} requested feeds, {searchShared} of them shared; Hamiltonian reduction: {hamWrong} of {graphs} random graphs ({positive} with a Hamiltonian path) disagree"
+    if hamWrong > 0 && t.first.isNone then t := { t with first := some "the Hamiltonian reduction disagrees on a random graph" }
     IO.println s!"writing bound: exceeded on {boundOver} of {written} specifications as rules, reached on {boundTight}"
     if let some r := t.first then IO.println s!"\nFIRST FAILURE\n{r}"
     return if t.first.isNone && boundOver == 0 && written > 0 then 0 else 1

@@ -350,7 +350,7 @@ export function searchWitness(n: Specification, f: Specification, gamma: Pairs):
                 return i < 0 ? undefined : { plan: p, feed: i, lam };
             });
         }, f.matches.flatMap(negatives), []);
-    }, embedOrder(feedEdges, f.matches.length, [], f.matches), [...gamma]);
+    }, embedOrder(feedEdges, f.matches.length, [], f.matches), gamma);
 }
 
 /* ---------------- Deciding ---------------- */

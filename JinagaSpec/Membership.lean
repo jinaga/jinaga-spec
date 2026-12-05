@@ -30,7 +30,7 @@ a correspondence `γ` of `f`'s givens to `n`'s:
 5. *Plan a writing* (`stopPlans`): the matches and conditions the embedding
    touched are those written before the cut at which the feed stops, if it
    stops; the plan cuts there, at every level the feed walked to reach it
-   (`Layout.stopAt`), and writes everything else in its first order.
+   (`Layout.cutAt`), and writes everything else in its first order.
 6. *Check* (`Witness.check`): write the plan (`writeSpec`), ask that the
    writing be well formed and connect every feed (`Specification.isFeedable`),
    and that one of its feeds correspond to `f` under `γ` and the bijection the
@@ -364,7 +364,7 @@ def searchWitness (n f : Specification) (γ : List (Name × Name)) : Option Witn
                   { plan := p, feed := i, lam }
               else none)
         (f.matchList.flatMap Match.negatives) [])
-    (embedOrder feedEdges f.matchList.length [] f.matchList) (γ.map fun (a, b) => (a, b))
+    (embedOrder feedEdges f.matchList.length [] f.matchList) γ
 
 /-! ## Deciding -/
 
