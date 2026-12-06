@@ -76,12 +76,6 @@ export const indexIn = (x: string, xs: string[]): number | undefined => {
 export const minByKey = <T>(key: (x: T) => Key, x: T, xs: T[]): T =>
     xs.reduce((m, y) => compareKeys(key(m), key(y)) <= 0 ? m : y, x);
 
-/** The renaming that takes the `i`th of `o2` to the `i`th of `o1`, and keeps every other name (`alignWith`). */
-export const alignWith = (o1: string[], o2: string[]) => (x: string): string => {
-    const i = indexIn(x, o2);
-    return i === undefined ? x : (o1[i] ?? x);
-};
-
 /** Colours by name; a name the table lacks is `0` (`lookup`). */
 export type Table = Map<string, number>;
 export const lookup = (t: Table, x: string): number => t.get(x) ?? 0;

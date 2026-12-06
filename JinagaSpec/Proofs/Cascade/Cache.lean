@@ -458,14 +458,6 @@ theorem deposit_total (contributes : Props → Bool) (w : Props → Int) (a : Ag
     · simp [hc, Map.set, h, Ne.symm h]
   · simp [hc]
 
-theorem withdraw_items (contributes : Props → Bool) (w : Props → Int) (a : AggCache) (r : Key)
-    (ps : Props) : (a.withdraw contributes w r ps).items = a.items := by
-  unfold AggCache.withdraw; split <;> rfl
-
-theorem deposit_items (contributes : Props → Bool) (w : Props → Int) (a : AggCache) (r : Key)
-    (ps : Props) : (a.deposit contributes w r ps).items = a.items := by
-  unfold AggCache.deposit; split <;> rfl
-
 /-- The cached aggregate is the tree's. -/
 theorem value_eq {c : Level} {contributes : Props → Bool} {w : Props → Int} {tracked : List String}
     {a : AggCache} {T : Tree} (h : a.Describes c contributes w tracked T) (r : Key) :

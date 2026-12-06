@@ -89,12 +89,6 @@ theorem caught_sync {T : List (List FactId)} {b : List Nat} {D : List FactId} (h
 /-- The bookmark names only facts of `g`. -/
 def Graph.Bounds (g : Graph) (b : List Nat) : Prop := ∀ id ∈ b, ∃ x ∈ g, x.id = id
 
-theorem bounds_page {g : Graph} {T P : List (List FactId)} {b : List Nat} (hb : g.Bounds b)
-    (hT : ∀ t ∈ T, g.Bounds t) (hp : IsPage T P b) : g.Bounds (nextBookmark b P) := by
-  rcases nextBookmark_cases b P with h | ⟨p, hpP, h⟩
-  · rw [h]; exact hb
-  · rw [h]; exact fun id hid => hT p (hp.beyond p hpP).1 id (mem_position.mp hid)
-
 theorem Graph.Bounds.append {g : Graph} {b : List Nat} (h : g.Bounds b) (B : List Fact) : (g ++ B).Bounds b :=
   fun id hid => let ⟨x, hx, he⟩ := h id hid; ⟨x, List.mem_append_left _ hx, he⟩
 

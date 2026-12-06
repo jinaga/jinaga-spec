@@ -42,8 +42,6 @@ theorem eq_of_id {A : Arrays} (hnd : (A.map (·.id)).Nodup) {e f : Located} (he 
 
 /-! ## The index locates every entry -/
 
-theorem ancestors_nil (T : Tree) : T.ancestors [] none = some [] := rfl
-
 theorem ancestors_some {T : Tree} {l : Level} (hl : l ≠ []) (q : Key) :
     T.ancestors l (some q) =
       (T.get (l.dropLast, q)).bind fun m => (T.ancestors l.dropLast m.parent).map (· ++ [q]) := by
@@ -90,8 +88,6 @@ theorem exists_concat {xs : List Key} (h : xs ≠ []) : ∃ ys y, xs = ys ++ [y]
   rcases List.eq_nil_or_concat xs with h' | ⟨ys, y, h'⟩
   · exact absurd h' h
   · exact ⟨ys, y, by rw [h', List.concat_eq_append]⟩
-
-theorem parentHeld_nil (A : Arrays) : A.parentHeld [] [] = true := rfl
 
 theorem parentHeld_decomp {A : Arrays} {l : Level} {kp : List Key} (h : A.parentHeld l kp = true)
     (hkp : kp ≠ []) :

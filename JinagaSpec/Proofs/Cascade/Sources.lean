@@ -139,11 +139,6 @@ theorem Join.andThen_correct {S : Step} {Fs : Tree → Tree} (hJ : JCorrect J G)
   obtain ⟨W, hW, hWe⟩ := Cascade.run_correct hS hFs _ _ _ (hG.wf F hF) hU
   exact ⟨W, hW, hWe.trans (hFs.equiv _ _ hU' (hG.wf F' (Forest.apply_wf hF he)) hUe)⟩
 
-theorem JDenotation.andThen {Fs : Tree → Tree} (hG : JDenotation G) (hFs : Denotation Fs) :
-    JDenotation (Fs ∘ G) :=
-  ⟨fun F hF => hFs.wf _ (hG.wf F hF),
-   fun F H hF hH h => hFs.equiv _ _ (hG.wf F hF) (hG.wf H hH) (hG.equiv F H hF hH h)⟩
-
 /-- **`Join.order_independent`.** Two sequences of source events that reach
 equivalent sources produce equivalent outputs, however the sources' events
 interleave. -/

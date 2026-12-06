@@ -20,9 +20,6 @@ theorem flatten_append : ∀ (a b : List Match), flatten (a ++ b) = flatten a ++
     simp only [flatten, List.cons_append, flattenMatches_cons, List.append_assoc]
     rw [show flattenMatches (fun _ => true) (a ++ b) = flatten (a ++ b) from rfl, flatten_append a b]
 
-theorem flatten_cons (m : Match) (ms : List Match) : flatten (m :: ms) = flatten [m] ++ flatten ms :=
-  flatten_append [m] ms
-
 theorem level_append (a b : List Match) : level (a ++ b) = level a ++ level b := by
   simp [level, flatten_append]
 

@@ -110,8 +110,6 @@ def Corr.prep (c : Corr) (s : Specification) : Prep :=
   let s := c.pre s
   { spec := s, form := s.form, canonical := s.canonical }
 
-def Corr.corr (c : Corr) (s t : Specification) : Corrs := c.cmp (c.prep s) (c.prep t)
-
 /-! ## Mutants of the comparison
 
 One comparison of canonical forms, parameterized over what it compares

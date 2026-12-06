@@ -5,10 +5,9 @@ import JinagaSpec.Proofs.Derivation
 # Flat levels
 
 What every feed algorithm here relies on: a level with every positive condition
-joined into it (`flatten`), its scoping and its labels; a flat level agreeing
-on a replica and the replicator's graph when its solutions are delivered
-(`flat_agree`); and a feed that walks only to predecessors delivering only what
-the replica holds (`dropped_settled`).
+joined into it (`flatten`), its scoping and its labels; and a feed that walks
+only to predecessors delivering only what the replica holds
+(`dropped_settled`).
 
 `flatFeeds_cover`: a replica that holds every fact the feeds deliver on the
 replicator's graph, with their predecessors, finds the solutions the replicator
@@ -188,7 +187,7 @@ theorem Distinct.flat {S : List Name} {ms : List Match} (h : Distinct S ms) :
   · exact (List.nodup_append.mp hnd).2.2 x hxn x hneg rfl
   · exact h.2 x (mem_of_count_le hc (List.mem_append_right _ hneg)) hxS
 
-/-! ## A flat level agrees -/
+/-! ## A level's path conditions -/
 
 variable {g : Graph} {B : List Fact}
 
@@ -215,104 +214,6 @@ theorem scopedConditions_mem {inner outer : List Name} :
     ∀ {cs : List Condition} {c : Condition}, ScopedConditions inner outer cs → c ∈ cs → ScopedCondition inner outer c
   | _ :: _, _, ⟨h, _⟩, .head _ => h
   | _ :: _, _, ⟨_, h⟩, .tail _ hc => scopedConditions_mem h hc
-
-/-- The conditions of a flat match agree on both graphs at `e'`, given that the
-negative ones agree at `τ`, which agrees with `e'` on the scope. -/
-theorem allHold_flat (hf : Fresh g B) {u : Name} {S : List Name} {e' τ : Env} (he' : Settled B e')
-    (hag : Agree (u :: S) e' τ) :
-    ∀ {cs : List Condition}, FlatConditions cs → ScopedConditions (u :: S) S cs →
-      (∀ ns, Condition.existential false ns ∈ cs →
-        ((∃ σ, σ ∈ evalMatches g τ ns) ↔ (∃ σ, σ ∈ evalMatches (g ++ B) τ ns))) →
-      allHold g e' u cs = allHold (g ++ B) e' u cs
-  | [], _, _, _ => rfl
-  | c :: cs, hfl, ⟨hc, hcs⟩, hneg => by
-    have ih := allHold_flat hf he' hag (fun d hd => hfl d (List.mem_cons_of_mem _ hd)) hcs
-      fun ns h => hneg ns (List.mem_cons_of_mem _ h)
-    simp only [allHold, ih]
-    congr 1
-    rcases hfl c (List.mem_cons_self ..) with hp | ⟨ns, rfl⟩
-    · cases c with
-      | path pc => simp only [holds, pathHolds_fresh hf pc (he' u) (he' pc.labelRight)]
-      | existential => simp [Condition.isPath] at hp
-    · rw [holds_agree g _ u S e' τ hc hag, holds_agree (g ++ B) _ u S e' τ hc hag]
-      have := hneg ns (List.mem_cons_self ..)
-      simp only [holds]
-      congr 2
-      cases h1 : evalMatches g τ ns <;> cases h2 : evalMatches (g ++ B) τ ns <;> simp_all
-
-/-- **A flat level agrees.** Its matches carry only path conditions and
-negative ones. Every solution of its path conditions on the replicator's graph
-binds facts the replica holds, and at each such solution each negative
-condition's own level agrees, for any scope among the level's labels and the
-labels around it. Then the level has the same solutions on both graphs. -/
-theorem flat_agree (hf : Fresh g B) : ∀ (L : List Match) (S : List Name) (e : Env),
-    Flat L → ScopedMatches S L → (names L).Nodup → (∀ x ∈ names L, x ∉ S) → Settled B e →
-    (∀ τ ∈ evalMatches (g ++ B) e (L.map Match.paths), Settled B τ ∧
-      ∀ m ∈ L, ∀ ns ∈ m.negatives, ∀ S' : List Name, (∀ x ∈ S', x ∈ names L ∨ x ∈ S) → ScopedMatches S' ns →
-        ((∃ σ, σ ∈ evalMatches g τ ns) ↔ (∃ σ, σ ∈ evalMatches (g ++ B) τ ns))) →
-    ∀ σ, σ ∈ evalMatches g e L ↔ σ ∈ evalMatches (g ++ B) e L
-  | [], _, _, _, _, _, _, _, _, σ => Iff.rfl
-  | .mk u cs :: L, S, e, hfl, ⟨hcs, hL⟩, hnd, hdis, he, hτ, σ => by
-    have hnd' : u.name ∉ names L ∧ (names L).Nodup := by simpa [names] using hnd
-    have hdis' : ∀ x ∈ names L, x ∉ u.name :: S := by
-      intro x hx hxS
-      rcases List.mem_cons.mp hxS with rfl | hxS
-      · exact hnd'.1 hx
-      · exact hdis x (by simp [names] at hx ⊢; exact Or.inr hx) hxS
-    -- Through a candidate `f` whose path conditions hold, the rest of the level
-    -- meets the same premises, and if the rest has a solution of its path
-    -- conditions, the candidate's conditions agree.
-    have step : ∀ f ∈ g ++ B, f.type = u.type → Outside B f.id →
-        allHold (g ++ B) (e.bind u.name f.id) u.name (cs.filter (·.isPath)) = true →
-        (∀ τ ∈ evalMatches (g ++ B) (e.bind u.name f.id) (L.map Match.paths), Settled B τ ∧
-          ∀ m ∈ L, ∀ ns ∈ m.negatives, ∀ S' : List Name, (∀ x ∈ S', x ∈ names L ∨ x ∈ u.name :: S) →
-            ScopedMatches S' ns → ((∃ σ, σ ∈ evalMatches g τ ns) ↔ (∃ σ, σ ∈ evalMatches (g ++ B) τ ns))) ∧
-        (∀ τ ∈ evalMatches (g ++ B) (e.bind u.name f.id) (L.map Match.paths),
-          allHold g (e.bind u.name f.id) u.name cs = allHold (g ++ B) (e.bind u.name f.id) u.name cs) := by
-      intro f hfG ht hout hp
-      have hlift : ∀ τ ∈ evalMatches (g ++ B) (e.bind u.name f.id) (L.map Match.paths),
-          τ ∈ evalMatches (g ++ B) e ((Match.mk u cs :: L).map Match.paths) := fun τ hτ' =>
-        mem_evalMatches_cons.mpr ⟨f, hfG, ht, hp, hτ'⟩
-      have hscope : ∀ x, x ∈ names L ∨ x ∈ u.name :: S → x ∈ names (Match.mk u cs :: L) ∨ x ∈ S := by
-        intro x hx
-        simp only [names, List.map_cons, Match.unknown_mk, List.mem_cons] at hx ⊢
-        rcases hx with hx | rfl | hx
-        · exact Or.inl (Or.inr hx)
-        · exact Or.inl (Or.inl rfl)
-        · exact Or.inr hx
-      refine ⟨fun τ hτ' => ⟨(hτ τ (hlift τ hτ')).1, fun m hm ns hns S' hS' =>
-          (hτ τ (hlift τ hτ')).2 m (List.mem_cons_of_mem _ hm) ns hns S' fun x hx => hscope x (hS' x hx)⟩, ?_⟩
-      intro τ hτ'
-      have hag : Agree (u.name :: S) (e.bind u.name f.id) τ := fun x hx =>
-        (evalMatches_frame hτ' x (show x ∉ names (L.map Match.paths) by
-          rw [names_paths]; exact fun hm => hdis' x hm hx)).symm
-      refine allHold_flat hf (he.bind hout) hag (hfl _ (List.mem_cons_self ..)) hcs fun ns hns => ?_
-      exact (hτ τ (hlift τ hτ')).2 _ (List.mem_cons_self ..) ns (Match.mem_negatives.mpr hns) (u.name :: S)
-        (fun x hx => hscope x (Or.inr hx))
-        (scopedConditions_mem hcs hns)
-    constructor
-    · intro h
-      obtain ⟨f, hfg, ht, hc, hr⟩ := mem_evalMatches_cons.mp h
-      have hout : Outside B f.id := fun b hb => hf.idNew f hfg b hb
-      have hp : allHold (g ++ B) (e.bind u.name f.id) u.name (cs.filter (·.isPath)) = true := by
-        rw [allHold_paths_fresh hf (he.bind hout) fun c hc => (List.mem_filter.mp hc).2]
-        exact allHold_filter_paths hc
-      obtain ⟨hrest, hagree⟩ := step f (List.mem_append_left _ hfg) ht hout hp
-      have hτ' := evalMatches_paths_mono hf (pathsOnly_paths L) (he.bind hout) (evalMatches_paths hr)
-      refine mem_evalMatches_cons.mpr ⟨f, List.mem_append_left _ hfg, ht, hagree σ hτ' ▸ hc, ?_⟩
-      exact (flat_agree hf L _ _ (fun m hm => hfl m (List.mem_cons_of_mem _ hm)) hL hnd'.2 hdis' (he.bind hout)
-        hrest σ).mp hr
-    · intro h
-      obtain ⟨f, hfG, ht, hc, hr⟩ := mem_evalMatches_cons.mp h
-      have hp := allHold_filter_paths hc
-      have hτ' := evalMatches_paths hr
-      have hset := (hτ σ (mem_evalMatches_cons.mpr ⟨f, hfG, ht, hp, hτ'⟩)).1
-      have hout : Outside B f.id := hset u.name f.id (by rw [evalMatches_frame hτ' u.name (show u.name ∉ names (L.map Match.paths) by rw [names_paths]; exact hnd'.1)]; simp [Env.bind])
-      have hfg : f ∈ g := (List.mem_append.mp hfG).resolve_right fun hb => hout f hb rfl
-      obtain ⟨hrest, hagree⟩ := step f hfG ht hout hp
-      refine mem_evalMatches_cons.mpr ⟨f, hfg, ht, (hagree σ hτ').symm ▸ hc, ?_⟩
-      exact (flat_agree hf L _ _ (fun m hm => hfl m (List.mem_cons_of_mem _ hm)) hL hnd'.2 hdis' (he.bind hout)
-        hrest σ).mpr hr
 
 /-! ## Every feed is scoped and binds each label once -/
 

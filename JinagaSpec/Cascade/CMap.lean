@@ -29,8 +29,6 @@ theorem lt_irrefl (a : α) : ¬ lt a a := List.lt_irrefl (enc a)
 
 theorem lt_trans {a b c : α} (h₁ : lt a b) (h₂ : lt b c) : lt a c := List.lt_trans h₁ h₂
 
-theorem lt_asymm {a b : α} (h : lt a b) : ¬ lt b a := fun h' => lt_irrefl a (lt_trans h h')
-
 theorem lt_total {a b : α} (h : a ≠ b) : lt a b ∨ lt b a := by
   rcases List.le_total (enc a) (enc b) with h' | h'
   · rcases List.le_iff_lt_or_eq.mp h' with h' | h'
