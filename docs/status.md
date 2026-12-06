@@ -18,17 +18,34 @@ last checked; check the issue before acting on one.
   standard"; S4, a rule's feeds without enumerating its writings, is open
   design. Filed as jinaga-spec#113 (S1) to #117 (S5).
 - **A feed's identity hashes its canonical form's key** (S3, jinaga-spec#115,
-  2026-12-05, for the maintainer's review on the S3 pull request). The key is
-  the used givens' types and start facts, sorted, then the canonical key of
-  `Form.canon` with the givens in that order, least over orderings that tie;
-  SHA-512 of it as a JSON number array, URL-safe base64, no padding. Over the
+  2026-12-05, for the maintainer's review on the S3 pull request; the key
+  revised by jinaga-spec#129, below). The key is the canonical key of
+  `Form.canon` on the form with its used givens as nodes, each given coloured
+  by its start fact; SHA-512 of it as a JSON number array, URL-safe base64, no
+  padding. Over the
   form, not the normal form, because distribution relates feeds by form
   equivalence (aliases merged, unused givens dropped, givens corresponding);
   over the key, never `Form.canon`'s order, which depends on the search.
   `Feed.key_eq_iff` takes no hypothesis beyond the feeds' Bool checks; it
-  rests on `canonKey_iff` (S2). In jinaga.js's primitives the
+  rests on what the canonical key decides of coloured forms (`canon_sound`,
+  `Form.key_complete`, S2). In jinaga.js's primitives the
   identity is `urlSafe(computeStringHash(serialization))`, not
   `computeObjectHash(key)`.
+- **Tied givens are coloured inside the labelling, not searched outside it**
+  (jinaga-spec#129, decided 2026-12-06; implementation for review). The feed key
+  no longer takes the least over the orderings of givens of one type and
+  start fact (`sortedOrderings`, `k!` for `k` such givens: 7 givens took 7 s
+  in Lean and 1.3 s in the port). Each given is a node of the form, coloured
+  by its start fact (`Feed.colour`), and one canonical labelling orders them
+  (`Form.canon`'s colouring `col`, `nodeKey`): no brute force outside the
+  labelling, no fuel, no cap. Every feed identity changed, since a key now
+  writes each node's colour. `Specification.correspondences` is unchanged:
+  it must list every correspondence, not one, which one coloured search does
+  not give; it uses `noColour`. The canonical numbering of the givens
+  (`Feed.canonGivens`) recovers one γ, a correspondence of two feeds of one
+  key (`Feed.canonGivens_correspond`). jinaga-spec#134 needs every γ up to
+  the automorphisms that fix the givens; that the others are this one
+  composed with a colour-keeping automorphism is not proved.
 - **Anonymous readers are modelled** (decided 2026-12-05, jinaga-spec#118;
   response codes revised the same day). A read with no user is admitted by
   rules with no user query, as jinaga-server serves public data today. Every

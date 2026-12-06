@@ -3667,6 +3667,20 @@ givens of the same types place by place.
   one induction, on the larger of the two forms: the review's point that a
   form's `AutPrunes` needs completeness for its own conditions is why
   `Form.autPrunes` takes `Form.KeyInv` for every pair of them.
+- **Coloured nodes** (jinaga-spec#129). `Form.canon` takes a colouring of the
+  top level's nodes, `col` (default `noColour`): the search colours, and a
+  level's key writes, each node by its type and its colour (`nodeKey`).
+  These take any colourings `col`, `col'` of the two forms: `canon_sound`,
+  `leaf_sound`, `leaf_types`, `canon_types` and `canon_nodeKeys` (one key
+  gives one order of types and colours) need nothing of them;
+  `canon_complete`, `Form.Corr.graph`, `Form.Corr.leafKey` and
+  `Form.key_complete` need the bijection to keep colours (`hcol`);
+  `Form.autPrunes` derives that an automorphism the search prunes by keeps
+  them, so `Form.canon_least` holds for any colouring. `canonKey_sound`, `canonKey_complete`,
+  `Form.key_sound`, `Form.key_iff`, `canonKey_iff` and `mem_correspondences`
+  are stated for `noColour` only, which is all `correspondences` uses. The
+  feed key colours givens by start fact (S3, below); every other caller uses
+  `noColour` on both sides, where `hcol` is `rfl`.
 - **The iff** (`canonKey_iff`, `Proofs/Correspond.lean`): for two canonical
   specifications and orders `o`, `o'` of their used givens of the same types,
   equal keys exactly when the forms are equivalent under `o.zip o'`
@@ -3798,29 +3812,99 @@ form keeps every given in its place. A first version over the normal form
 that reason: under it `unused-given`, one feed to distribution, would be two
 identities.
 
-*The key* (`Feed.key`): for each ordering of the used givens that lists them in
-the order of their types and start facts (`Feed.candidates`), the givens' types
-and start facts (`entryKey`), followed by the canonical key of the form with
-its givens in that order (`(Form.canon o F).2`, never the order `.1`, which
-depends on how the search explores); the least such key. The types and starts
-come first, so only the sorted orderings need be tried, and they differ only on
-givens of one type with one start fact. Symmetric givens get one identity under
-every assignment the automorphisms allow: two orderings a symmetry exchanges
-give the same form key, and the starts decide which comes first, never the
-order the givens were written in.
+*The key* (`Feed.key`, jinaga-spec#129): the canonical key of the feed's form
+with its used givens as nodes too (`Feed.form`, `Form.withNodes`), inside no
+outer labels, each given coloured by its start fact (`Feed.colour`). The search
+colours every node by its type and that colour (`nodeKey`, `Canonical.lean`;
+`Form.canon` takes the colouring as an argument, by default none, `noColour`),
+so refinement tells givens apart by type and start fact as it tells any nodes
+apart, and one canonical labelling orders the givens with the form's own
+nodes. The key is the canonical key, never the order, which depends on how the
+search explores. Symmetric givens of one type and start fact are one orbit to
+the search, so they get one identity under every assignment the automorphisms
+allow; givens of one type and start fact that no symmetry exchanges are told
+apart by the form, as any other nodes are.
 
-*Cost.* The sorted orderings are built directly (`sortedOrderings`): the
-givens of the least entry key, in each order, followed by each sorted ordering
-of the rest. The cost is the product of the factorials of the sizes of the
-groups of givens with one type and one start fact, not the factorial of the
-number of givens (`mem_sortedOrderings`: they are exactly the sorted
-orderings). The first version built every ordering and filtered: 9 givens of
-distinct types took 3.6 s in the port. Now (the port, `TIMING=1`): 8, 9 and 12
-givens of distinct types take a few milliseconds each, with one candidate; 7
-givens of one type and one start fact, 5040 candidates, about 2.1 s with S2's
-trace-first leaf order (650 ms before it). Searching once,
-with the givens coloured by their entry keys inside `Form.canon`, would remove
-the remaining factorial; it is a follow-up.
+*The design it replaced* (S3 as first merged): for each ordering of the used
+givens sorted by type and start fact (`sortedOrderings`, `Feed.candidates`),
+the givens' types and starts followed by the canonical key of the form inside
+the givens in that order (`Feed.keyIn`); the least such key. Its cost was the
+product of the factorials of the sizes of the groups of givens with one type
+and one start fact, a brute force outside the canonical labelling. It is kept
+in `Vectors.lean` (`keyIn`, `orderings`) as a cross-check: on every pair of
+vectors it decides one feed or two as the new key does (the mutant table
+below), though its keys differ.
+
+*Cost.* Lean (`lake env lean --run`, interpreted), the key of a document with a
+path to each of `k` givens of one type, all from one fact, by `k` roles (no
+symmetry: the form alone tells them apart) or by one role (every exchange a
+symmetry), in milliseconds:
+
+| `k` | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|
+| before, `k` roles | 4 | 26 | 125 | 786 | 7008 | 66817 |
+| after, `k` roles | 5 | 7 | 12 | 21 | 32 | 50 |
+| before, one role | 5 | 18 | 118 | 877 | 7973 | not run |
+| after, one role | 11 | 28 | 70 | 110 | 217 | 423 |
+
+and 12 givens by one role take 3.9 s after. The port (`npx tsx`, the same
+feeds; before measured on main at f2db1f9):
+
+| `k` | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|
+| before, `k` roles | 7 | 14 | 58 | 258 | 1294 | 12237 |
+| after, `k` roles | 8 | 8 | 6 | 7 | 17 | 10 |
+| before, one role | 12 | 29 | 128 | 302 | 1080 | not run |
+| after, one role | 7 | 11 | 19 | 19 | 36 | 51 |
+
+`run-feed-identity-vectors.ts` (`TIMING=1`) times 3 to 8 givens of distinct
+types and of one type and start fact: a few milliseconds each. Small feeds
+cost slightly more than before (the givens are nodes of the search now); no
+feed costs a factorial in its givens outside the labelling. The key is longer:
+every node's entry writes its colour, empty or not (7 givens by `k` roles:
+1742 numbers before, 6509 after), so **every feed identity changed**, not only
+those of tied givens; the vectors were regenerated by `lake exe vectors`.
+
+*`Specification.correspondences` is unchanged.* It must list every bijection
+of the givens under which the forms are one, not one of them: a rule's given
+takes the fact of each reader's given it corresponds to, and a symmetric form
+relates every assignment its symmetries allow (`mem_correspondences`). The
+coloured search yields one correspondence (`Feed.canonGivens_correspond`,
+below); every correspondence is that one composed with an automorphism of the
+form that keeps types, which the search does not enumerate. Listing them from
+one search would need the automorphism group as output, a larger change than
+#129 and not needed by the identity. So `correspondences` keeps testing each
+type-keeping bijection by the key of the forms inside the givens in its order,
+with no colouring (`noColour`), and `canonKey_iff` and `mem_correspondences`
+hold as before; their proofs take the colouring as a parameter that is
+`noColour` on both sides (`Form.key_complete`'s `hcol` holds by `rfl`).
+
+*Recovering the correspondence* (jinaga-spec#134). The canonical order numbers
+the givens (`Feed.canonGivens`, the canonical order's givens with their start
+facts). `Feed.canonGivens_correspond` proves that, for two canonical feeds of
+one key, pairing their givens place by place in that numbering is a
+correspondence: the numberings are orders of the used givens with the same
+types and start facts place by place, under whose pairing the forms are one.
+So a party holding two feeds of one identity recovers **one** γ by zipping
+their canonical numberings, with no search. The numbering is pinned by the
+vectors (`canonGivens`, the given names in canonical order, written by `lake
+exe vectors`): the port's runner checks each feed's list, and that zipping
+the two lists of a pair that is one feed is a correspondence
+(`chain-reversed` pairs `a` with `c` and `b` with `b`); a mutant that keys
+correctly but numbers the givens wrongly is caught by a named vector. What
+#134 still needs:
+
+- **Every γ, not one.** #134 needs every correspondence up to the
+  automorphisms of the form that fix the givens. Every other γ is this one
+  composed with an automorphism of the coloured form (one that keeps types
+  and start facts), which the search prunes by and does not enumerate. That
+  every correspondence arises so is **not proved**, and listing them would
+  need the search to return the automorphisms it prunes by, or a search per
+  γ as `correspondences` does.
+- **The numbering on the wire.** The wire identity is a hash of the key
+  alone; a party that has only an identity and its own feed recomputes its
+  own numbering (it is deterministic) and must receive or recompute the
+  other's.
 
 *The identity*: the key as a JSON array of decimal numbers with no spaces
 (the serialization, `Feed.text`, `keyText`), its UTF-8 bytes hashed with
@@ -3839,26 +3923,35 @@ feeds have one key exactly when they are one form with the same start facts
 under a correspondence of their used givens (`Feed.Corresponds`), and
 `Feed.text_eq_iff` the same of the bytes hashed (from `keyText_inj`). Neither
 takes a hypothesis beyond the feeds' Bool checks (`Specification.canonical`).
-Both rest on the canonical key's iff (`canonKey_iff`, `Proofs/Correspond.lean`):
-for two canonical specifications and orders `o`, `o'` of their used givens
-with the same types place by place, the forms inside `o` and `o'` have one
-canonical key exactly when they are one under the pairing of `o` and `o'`
-(`Form.EquivUnder`). "One key, one correspondence" uses `canonKey_sound`;
-"one correspondence, one key" uses `canonKey_complete`, and so does the
-invariance under a renaming or a legal reordering, which follows once a
-writing's form is shown equivalent to the original's (not yet proved;
-checked by `renamed`, `swapped-sibling-matches`, `swapped-conditions` and
-`alias-in-either-order`). Until S2 proved `canonKey_complete`, both theorems
-took it as a hypothesis (`hC : CanonKeyComplete`) and `check-feeds claims`
-compared the keys with an exhaustive search (`canonKeysAgree`); with the
-theorem proved, the hypothesis and the check are gone. The rest is proved:
-prefix freedom of the entries (`entryKey_prefixFree`), that a correspondence
-is read as a set (`Form.equiv_congr`, `Form.equivUnder_congr`), that the
-candidates are exactly the sorted orderings (`mem_sortedOrderings`,
-`Feed.mem_candidates`), and that every candidate of one feed has a matching
-candidate of the other (`Feed.keyIn_transport`, `exists_perm_map`,
-`leastKey_congr`). The hash is taken to be collision resistant; that is not
-stated. The one hypothesis on the input, `canonical`, is a Bool already,
+Both rest on what the canonical key decides of a form whose nodes are coloured
+(`Proofs/CanonKey.lean`, `CanonComplete.lean`, `Correspond.lean`, each now
+taking the colouring `col` as a parameter): one key gives one order of node
+types and colours place by place (`canon_nodeKeys`, from `nodeKey_split`) and
+relates the forms under the pairing of the canonical orders (`canon_sound`);
+and forms related by a bijection that keeps colours have one key
+(`canon_complete`, `Form.key_complete`, each with the hypothesis `hcol` that
+the bijection keeps colours; an automorphism the search prunes by keeps them,
+`Form.autPrunes`). "One key, one correspondence" is
+`Feed.canonGivens_correspond`: a given is at each place of one canonical order
+exactly where a given of the other is, of its type and start fact
+(`Feed.start_rel`), so the givens in canonical order correspond, and the other
+pairs are a bijection of the forms' own nodes (`Pointwise.mem_zip_filter`,
+`Form.equiv_withNodes`). "One correspondence, one key" is
+`Feed.key_of_corresponds`: the correspondence's bijection of the nodes with
+its pairing of the givens relates the forms with their givens as nodes
+(`Form.withNodes_equiv`) and keeps colours, since paired givens have one start
+fact. The invariance under a renaming or a legal reordering follows once a
+writing's form is shown equivalent to the original's (not yet proved; checked
+by `renamed`, `swapped-sibling-matches`, `swapped-conditions` and
+`alias-in-either-order`). Deleted with the old design: `orderings`,
+`sortedBy`, `sortedOrderings`, `Feed.candidates`, `Feed.keyIn`, `leastKey`,
+`entryKey`, `minByKey_mem`, `length_rest_lt`, and their lemmas
+(`mem_orderings`, `exists_perm_map`, `sortedBy_map`, `sortedBy_iff_pairwise`,
+`eq_filter_append`, `mem_sortedOrderings`, `Feed.mem_candidates`,
+`Feed.candidates_ne_nil`, `leastKey_mem`, `leastKey_congr`,
+`entryKey_prefixFree`, `Form.equivUnder_congr`, `Feed.keyIn_transport`,
+`types_of_typeAndStart`, `zip_pairNames`, `typeAndStart_halves`). The hash is
+taken to be collision resistant; that is not stated. The one hypothesis on the input, `canonical`, is a Bool already,
 ported (`canonical.ts`), enforced by `Feed.of`, with the negative vector
 `not-canonical`.
 
@@ -3867,21 +3960,34 @@ ported (`canonical.ts`), enforced by `Feed.of`, with the negative vector
 
 | mutant | caught by |
 |---|---|
-| the skeleton in written order (`computeFeedHash`) | `swapped-sibling-matches`, `swapped-conditions`, `givens-in-another-order`, `symmetric-givens`, `givens-of-two-types`, `alias-in-either-order`, `tied-givens`, `three-tied-givens` |
-| start facts in written given order | `givens-in-another-order`, `symmetric-givens`, `givens-of-two-types`, `unused-given`, `three-tied-givens` |
-| ignoring the start facts | `different-start-facts`, `swapped-givens` |
+| the skeleton in written order (`computeFeedHash`) | `swapped-sibling-matches`, `swapped-conditions`, `givens-in-another-order`, `symmetric-givens`, `symmetric-three-givens`, `chain-reversed`, `givens-of-two-types`, `alias-in-either-order`, `tied-givens`, `three-tied-givens` |
+| start facts in written given order | `givens-in-another-order`, `symmetric-givens`, `symmetric-three-givens`, `chain-reversed`, `givens-of-two-types`, `unused-given`, `three-tied-givens` |
+| ignoring the start facts | `different-start-facts`, `chain-other-middle`, `swapped-givens` |
+| givens coloured by type only, start facts listed in the order the labelling numbers them | `symmetric-givens`, `symmetric-three-givens`, `chain-reversed` |
 | ignoring the tuple (`x [x = g]` merged into `g`) | `group-in-the-tuple` |
-| an indexing that depends on the assignment picked | `symmetric-givens` |
-| the first sorted ordering, not the least | `tied-givens`, `three-tied-givens` |
-| the least over every ordering, not only the sorted ones | none, as it must: it gives every vector's key |
+| (old design) an indexing that depends on the assignment picked | `symmetric-givens`, `symmetric-three-givens`, `chain-reversed` |
+| (old design) the first sorted ordering, not the least | `tied-givens`, `three-tied-givens` |
+| the givens written in the reverse order | none, as it must: it gives every vector's key |
+| (old design) the least over every ordering of the givens | none, as it must: it decides every pair as the key does, with keys of its own |
+
+The numbering of the givens (`canonGivens`, in every vector) has its own
+mutants in the port's runner, which key correctly but number the givens
+wrongly; each is caught where zipping a same pair's numberings is not a
+correspondence: the givens in written order (`chain-reversed`,
+`givens-in-another-order`, `givens-of-two-types`, `symmetric-givens`,
+`symmetric-three-givens`, `three-tied-givens`, `tied-givens`), and the givens
+numbered by the labelling with no colours (`chain-reversed`,
+`symmetric-givens`, `symmetric-three-givens`).
 
 *jinaga.js* (`probe.mts feedhash`, jinaga.js `computeFeedHash`): gives two
 identities where the spec gives one on `swapped-sibling-matches`,
 `swapped-conditions`, `givens-in-another-order`, `givens-of-two-types`,
-`symmetric-givens`, `alias-in-either-order`, `tied-givens` and
-`three-tied-givens`, exactly the vectors that catch the written-order mutant.
-It agrees on `renamed`, `unused-given`, `different-forms`,
-`different-start-facts`, `swapped-givens` and `group-in-the-tuple`. It returns
+`symmetric-givens`, `symmetric-three-givens`, `chain-reversed`,
+`alias-in-either-order`, `tied-givens` and `three-tied-givens` (10 of the 13
+pairs that are one feed), exactly the vectors that catch the written-order
+mutant. It agrees on `renamed`, `unused-given`, `different-forms`,
+`different-start-facts`, `chain-other-middle`, `swapped-givens` and
+`group-in-the-tuple`. It returns
 a hash for `missing-start` (the start reference is undefined) and for
 `not-canonical`, where the spec has none. jinaga-server keys feeds by the same
 function, so it diverges alike. The order dependence is jinaga/jinaga.js#362
@@ -5045,7 +5151,7 @@ ported. In the cascade model: `groupBy`,
 `filter` and `flatten` below the root; and the caches of the steps other than
 `groupBy`, the aggregates and `defineProperty`. Conditions on givens are modelled for the inverse algorithm and
 the stream, not for the split. Feed identity is defined and proved
-(jinaga-spec#115, `Feed.key_eq_iff`, from `canonKey_iff`); distribution
+(jinaga-spec#115, #129, `Feed.key_eq_iff`, from `canon_sound` and `Form.key_complete`); distribution
 soundness is not started. What wakes a feed's stream is modelled
 for whole pages (`Wake.lean`, jinaga-spec#102); bookmarks, paging and the
 stream session's waitlist are not.

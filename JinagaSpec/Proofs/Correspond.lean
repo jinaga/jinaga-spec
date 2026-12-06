@@ -35,25 +35,28 @@ by place is a bijection of the nodes under which `Form.equiv` relates them. -/
 theorem Form.key_sound {F G : Form} {O O' : List Name} (hF : F.Wf O) (hG : G.Wf O') (hlen : O.length = O'.length)
     (hk : (F.canon O).2 = (G.canon O').2) :
     ∃ lam ∈ bijections F.nodes G.nodes, fresh lam (O.zip O') = true ∧ F.equiv (lam ++ O.zip O') G = true := by
-  obtain ⟨-, hf, hq⟩ := aligned_of_equiv hF hG hk (canon_sound _ _ _ _ hF hG hlen hk)
+  obtain ⟨-, hf, hq⟩ := aligned_of_equiv hF hG hk (canon_sound _ _ _ _ _ _ hF hG hlen hk)
   exact ⟨_, aligned_mem_bijections hF.1 hG.1 hk, hf, hq⟩
 
 /-- **One form, one key**, for a form: a bijection of the nodes, new to the
-labels around them, under which `Form.equiv` relates two forms, gives them
-one key. -/
-theorem Form.key_complete {F G : Form} {O O' : List Name} {lam : List (Name × Name)} (hnd : O.Nodup) (hnd' : O'.Nodup)
-    (hlen : O.length = O'.length) (hF : F.Wf O) (hG : G.Wf O') (h1 : (lam.map (·.1)).Perm (F.nodes.map (·.name)))
-    (hfr : fresh lam (O.zip O') = true) (heq : F.equiv (lam ++ O.zip O') G = true) :
-    (F.canon O).2 = (G.canon O').2 := by
+labels around them, that keeps the nodes' colours and under which
+`Form.equiv` relates two forms, gives them one key. -/
+theorem Form.key_complete {F G : Form} {O O' : List Name} {lam : List (Name × Name)} {col col' : Name → List Nat}
+    (hnd : O.Nodup) (hnd' : O'.Nodup) (hlen : O.length = O'.length) (hF : F.Wf O) (hG : G.Wf O')
+    (h1 : (lam.map (·.1)).Perm (F.nodes.map (·.name))) (hfr : fresh lam (O.zip O') = true)
+    (heq : F.equiv (lam ++ O.zip O') G = true) (hcol : ∀ q ∈ lam, col' q.2 = col q.1) :
+    (F.canon O col).2 = (G.canon O' col').2 := by
   have hzip := zip_eq_graph hnd hlen
   obtain ⟨hout, hinj, hgraph⟩ := extendBy_spec (E := F.nodes.map (·.name) ++ O)
     (fun _ ha _ hb => alignWith_injOn hnd hnd' hlen ha hb)
     (fresh_congr hzip ▸ hfr) fun x => by rw [List.mem_append, h1.mem_iff]
   have hmap : O.map (extendBy lam (alignWith O' O)) = O' := by
     rw [List.map_congr_left hout, map_alignWith hnd hlen]
-  have := canon_complete _ _ _ _ ⟨hF, by rw [hmap]; exact hG, hinj, by
+  have := canon_complete _ _ _ _ col col' ⟨hF, by rw [hmap]; exact hG, hinj, by
     rw [Form.equiv_congr _ _ (π' := lam ++ O.zip O') fun p => by simp only [hgraph, List.mem_append, hzip]]
-    exact heq⟩
+    exact heq⟩ fun x hx => by
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.1 (h1.mem_iff.2 hx)
+      rw [extendBy_of_mem (fresh_iff.1 hfr).1 hq, hcol q hq]
   rwa [hmap] at this
 
 /-- **The key decides a form**: one key exactly when `Form.equiv` relates the
@@ -62,7 +65,7 @@ theorem Form.key_iff {F G : Form} {O O' : List Name} (hnd : O.Nodup) (hnd' : O'.
     (hF : F.Wf O) (hG : G.Wf O') : (F.canon O).2 = (G.canon O').2 ↔
       ∃ lam ∈ bijections F.nodes G.nodes, fresh lam (O.zip O') = true ∧ F.equiv (lam ++ O.zip O') G = true :=
   ⟨Form.key_sound hF hG hlen, fun ⟨_, hb, hfr, heq⟩ =>
-    Form.key_complete hnd hnd' hlen hF hG ((mem_bijections hb).1 ▸ .refl _) hfr heq⟩
+    Form.key_complete hnd hnd' hlen hF hG ((mem_bijections hb).1 ▸ .refl _) hfr heq fun _ _ => rfl⟩
 
 
 /-! ## One key, one form, both ways -/
@@ -88,7 +91,7 @@ theorem canonKey_sound : CanonKeySound := by
 theorem canonKey_complete : CanonKeyComplete := by
   intro s t o o' hs ht hp hp' hty ⟨lam, h1, _, hfr, heq⟩
   obtain ⟨hF, hG, hnd, hnd', hlen⟩ := canonKey_setup hs ht hp hp' hty
-  exact Form.key_complete hnd hnd' hlen hF hG h1 hfr heq
+  exact Form.key_complete hnd hnd' hlen hF hG h1 hfr heq fun _ _ => rfl
 
 /-- **The key decides equivalence**: two canonical specifications inside
 orders of their used givens of the same types have one key exactly when

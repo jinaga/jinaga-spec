@@ -1075,8 +1075,9 @@ def feedIdentity (f : Feed) : String := Sha512.base64Url (Sha512.digest f.text.t
 
 def factRefToJson (r : FactRef) : Json := Json.mkObj [("type", r.type), ("hash", r.hash)]
 
-/-- A feed vector's fields for one feed: the specification, its start, and
-the serialization (`Feed.text`) and identity of the feed it is (null if it is
+/-- A feed vector's fields for one feed: the specification, its start, the
+serialization (`Feed.text`) and identity of the feed it is, and the names of
+its used givens in canonical order (`Feed.canonGivens`; all null if it is
 none, `Feed.of`). -/
 def feedFields (pre : String) (s : Specification) (start : List (Name × FactRef)) : List (String × Json) :=
   let field (n : String) := if pre.isEmpty then n else pre ++ n.capitalize
@@ -1084,7 +1085,10 @@ def feedFields (pre : String) (s : Specification) (start : List (Name × FactRef
   [(field "feed", specificationToJson s), (field "feedText", describeSpecification s),
     (field "start", Json.mkObj (start.map fun (n, r) => (n, factRefToJson r))),
     (field "serialization", match f with | some f => Json.str f.text | none => Json.null),
-    (field "identity", match f with | some f => Json.str (feedIdentity f) | none => Json.null)]
+    (field "identity", match f with | some f => Json.str (feedIdentity f) | none => Json.null),
+    (field "canonGivens", match f with
+      | some f => Json.arr (f.canonGivens.map fun e => Json.str e.1.name).toArray
+      | none => Json.null)]
 
 def feedIdentityVector (c : FeedIdentityCase) : Json :=
   Json.mkObj ([("name", Json.str c.name), ("description", Json.str c.description)] ++ feedFields "" c.feed c.start ++
@@ -1092,10 +1096,42 @@ def feedIdentityVector (c : FeedIdentityCase) : Json :=
     | some (o, st) => feedFields "other" o st ++ [("same", Json.bool c.same)]
     | none => [])
 
+/-- Every order of the items: the first inserted at each place of each order
+of the rest. -/
+def orderings {α : Type} : List α → List (List α)
+  | [] => [[]]
+  | x :: xs => (orderings xs).flatMap fun o => (List.range (o.length + 1)).map fun i => o.take i ++ x :: o.drop i
+
+/-- The items come in the order of their keys. -/
+def sortedBy {α : Type} (key : α → List Nat) : List α → Bool
+  | a :: b :: rest => decide (key a ≤ key b) && sortedBy key (b :: rest)
+  | _ => true
+
+/-- The least of the keys; the first, if several. -/
+def leastKey : List (List Nat) → List Nat
+  | [] => []
+  | k :: ks => minByKey id k ks
+
+/-- The key of the design before jinaga-spec#129, with the used givens in the
+order `o`: their types and start facts, then the canonical key of the form
+inside them. -/
+def keyIn (f : Feed) (o : List (Label × FactRef)) : List Nat :=
+  listKey (fun e : Name × FactRef => nameKey e.1 ++ refKey e.2) (o.map typeAndStart) ++
+    (f.spec.form.canon (o.map (·.1.name))).2
+
+/-- What a feed-identity mutant must do on the vectors: be caught by a named
+vector, give every vector's key, or decide every pair of vectors as the key
+does while giving keys of its own. -/
+inductive MutantExpect where
+  | caught
+  | sameKey
+  | sameDecisions
+
 /-- The wrong identities a reasonable implementer might compute, each a key
-of a feed (jinaga-spec#115). Each but the last must be caught by a named
-vector; the last must give every vector's key. -/
-def feedIdentityMutants : List (String × (Feed → List Nat) × Bool) :=
+of a feed (jinaga-spec#115), and two right ones: the key of the givens
+written in the reverse order, and the key of the design before
+jinaga-spec#129, the least over every ordering of the givens. -/
+def feedIdentityMutants : List (String × (Feed → List Nat) × MutantExpect) :=
   let formKey (f : Feed) (o : List (Label × FactRef)) := (f.spec.form.canon (o.map (·.1.name))).2
   let noStarts (f : Feed) : Feed := { f with given := f.given.map fun e => (e.1, { type := e.1.type, hash := "" }) }
   [ -- jinaga.js's `computeFeedHash`: the used givens and the unknowns numbered as written, nothing sorted.
@@ -1105,16 +1141,23 @@ def feedIdentityMutants : List (String × (Feed → List Nat) × Bool) :=
         | some i => "g" ++ toString i
         | none => canonicalName "u" s.unknowns s.unknowns x
       specKey { s.relabel name with given := s.given.map fun l => { l with name := name l.name } } ++
-        listKey refKey (f.used.map (·.2)), true),
-    ("start facts in written given order", fun f => (noStarts f).key ++ listKey refKey (f.given.map (·.2)), true),
-    ("ignoring the start facts", fun f => (noStarts f).key, true),
+        listKey refKey (f.used.map (·.2)), .caught),
+    ("start facts in written given order", fun f => (noStarts f).key ++ listKey refKey (f.given.map (·.2)), .caught),
+    ("ignoring the start facts", fun f => (noStarts f).key, .caught),
+    -- The givens coloured by type alone, as every node is, and their start
+    -- facts listed after the key in the order the labelling numbers them:
+    -- which of the givens a symmetry of the form exchanges it numbers first
+    -- depends on how they were written.
+    ("givens coloured by type only, start facts in canonical order", fun f =>
+      let k := f.form.canon [] noColour
+      k.2 ++ listKey refKey ((k.1.filterMap f.start).map (·.2)), .caught),
     -- An unknown equated with a given, `x [x = g]`, merged into it.
     ("ignoring the tuple", fun f =>
       let alias : Match → Option (Name × Name)
         | .mk u [.path ⟨[], y, []⟩] => if f.given.any (·.1.name == y) then some (u.name, y) else none
         | _ => none
       let r := f.matchList.filterMap alias
-      Feed.key { f with matchList := relabelMatches (renamingOf r) (f.matchList.filter fun m => (alias m).isNone) }, true),
+      Feed.key { f with matchList := relabelMatches (renamingOf r) (f.matchList.filter fun m => (alias m).isNone) }, .caught),
     -- The givens in the first ordering by type that gives the least form, and
     -- their start facts in that order: which ordering that is, among those a
     -- symmetry of the form exchanges, depends on how the givens were written.
@@ -1122,13 +1165,17 @@ def feedIdentityMutants : List (String × (Feed → List Nat) × Bool) :=
       let byType := (orderings f.used).filter (sortedBy fun e => nameKey e.1.type)
       let least := leastKey (byType.map (formKey f))
       match byType.find? (formKey f · == least) with
-      | some o => f.keyIn o
-      | none => [], true),
+      | some o => keyIn f o
+      | none => [], .caught),
+    -- The design before jinaga-spec#129, but taking the first ordering that
+    -- lists the givens by type and start fact, not the least key over them.
     ("the first sorted ordering, not the least", fun f =>
-      match f.candidates with
-      | o :: _ => f.keyIn o
-      | [] => [], true),
-    ("the least over every ordering, not only the sorted ones", fun f => leastKey ((orderings f.used).map f.keyIn), false)]
+      match (orderings f.used).filter (sortedBy fun e => nameKey e.1.type ++ refKey e.2) with
+      | o :: _ => keyIn f o
+      | [] => [], .caught),
+    ("the givens written in the reverse order", fun f => Feed.key { f with given := f.given.reverse }, .sameKey),
+    ("the least over every ordering of the givens (before jinaga-spec#129)", fun f =>
+      leastKey ((orderings f.used).map (keyIn f)), .sameDecisions)]
 
 /-- The bytes of a hex string. -/
 def hexBytes (s : String) : ByteArray :=
@@ -1169,16 +1216,21 @@ def checkFeedIdentityCases : IO Unit := do
   for (c, f, g) in pairs do
     unless (f.key == g.key) == c.same do
       throw <| IO.userError s!"feed identity case {c.name}: the keys are not as the case says"
-  for (label, m, caught) in feedIdentityMutants do
-    if caught then
-      let by_ := pairs.filter fun (c, f, g) => (m f == m g) != c.same
+  for (label, m, expect) in feedIdentityMutants do
+    let by_ := pairs.filter fun (c, f, g) => (m f == m g) != c.same
+    match expect with
+    | .caught =>
       if by_.isEmpty then throw <| IO.userError s!"no feed identity vector catches the mutant \"{label}\""
       IO.println s!"  feed identity mutant \"{label}\" caught by {", ".intercalate (by_.map (·.1.name))}"
-    else
+    | .sameKey =>
       for (c, f, g) in pairs do
         unless m f == f.key && m g == g.key do
           throw <| IO.userError s!"feed identity mutant \"{label}\" changes the key of {c.name}"
       IO.println s!"  feed identity mutant \"{label}\" gives every vector's key"
+    | .sameDecisions =>
+      if let some (c, _, _) := by_.head? then
+        throw <| IO.userError s!"feed identity mutant \"{label}\" decides {c.name} otherwise"
+      IO.println s!"  feed identity mutant \"{label}\" decides every vector as the key does"
 
 def main (args : List String) : IO Unit := do
   let root : System.FilePath := args.headD "vectors"

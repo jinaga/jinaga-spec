@@ -6,20 +6,19 @@
 // (./canonical.ts) with the same start facts under a correspondence of their
 // givens.
 //
-// The key of a feed: for each ordering of the givens its matches use, listed
-// in the order of their types and start facts (`candidates`), the givens'
-// types and start facts followed by the canonical key of the feed's form
-// inside them in that order (`keyIn`); the least of those (`key`). The
-// identity is the key written as a JSON array of numbers with no spaces
+// The key of a feed: the canonical key of the feed's form with the givens its
+// matches use as nodes (`feedForm`), each given coloured by its start fact
+// (`colour`), so that one canonical labelling orders the givens with the
+// form's own nodes (`key`, jinaga/jinaga-spec#129). The identity is the key written as a JSON array of numbers with no spaces
 // (`keyText`), hashed with SHA-512, in URL-safe base64 without padding
 // (`identity`). In jinaga.js's primitives that is
 // `urlSafe(computeStringHash(text))`, not `computeObjectHash(key)`, whose
 // canonical JSON writes a top-level array as an object.
 
 import { createHash } from "node:crypto";
-import { isDeepStrictEqual } from "node:util";
 import { canon, canonical, form } from "./canonical.ts";
-import { compareKeys, listKey, minByKey, nameKey } from "./label.ts";
+import type { Form } from "./canonical.ts";
+import { nameKey } from "./label.ts";
 import type { Key } from "./label.ts";
 import { usedGivens } from "./well-formed.ts";
 import type { Label, Match, Specification } from "./well-formed.ts";
@@ -52,47 +51,29 @@ export const used = (f: Feed): [Label, FactRef][] =>
 
 export const refKey = (r: FactRef): Key => [...nameKey(r.type), ...nameKey(r.hash)];
 
-export const entryKey = ([type, ref]: [string, FactRef]): Key => [...nameKey(type), ...refKey(ref)];
-
 export const typeAndStart = ([l, ref]: [Label, FactRef]): [string, FactRef] => [l.type, ref];
 
-/** Every order of the items (`orderings`). */
-export function orderings<T>(l: T[]): T[][] {
-    if (l.length === 0) return [[]];
-    return l.flatMap(y => {
-        const i = l.findIndex(x => isDeepStrictEqual(x, y));
-        return orderings([...l.slice(0, i), ...l.slice(i + 1)]).map(p => [y, ...p]);
-    });
-}
+/** The form with the labels `gs` as nodes too, ahead of its own (`Form.withNodes`). */
+const withNodes = (gs: Label[], F: Form): Form => ({ ...F, nodes: [...gs, ...F.nodes] });
 
-/** The items come in the order of their keys (`sortedBy`). */
-export const sortedBy = <T>(key: (x: T) => Key, l: T[]): boolean =>
-    l.every((a, i) => i + 1 >= l.length || compareKeys(key(a), key(l[i + 1])) <= 0);
+/** The feed's form with its used givens as nodes (`Feed.form`). */
+export const feedForm = (f: Feed): Form => withNodes(used(f).map(([l]) => l), form(feedSpec(f)));
 
-/**
- * The orderings of `l` in the order of `key`, built directly (`sortedOrderings`): the items of the least
- * key, in each order, followed by each such ordering of the rest.
- */
-export function sortedOrderings<T>(key: (x: T) => Key, l: T[]): T[][] {
-    if (l.length === 0) return [[]];
-    const k = key(minByKey(key, l[0], l.slice(1)));
-    const rest = sortedOrderings(key, l.filter(x => compareKeys(key(x), k) !== 0));
-    return orderings(l.filter(x => compareKeys(key(x), k) === 0)).flatMap(o => rest.map(q => [...o, ...q]));
-}
+/** The used given named `x`, with its start fact, if there is one (`Feed.start`). */
+export const start = (f: Feed, x: string): [Label, FactRef] | undefined => used(f).find(([l]) => l.name === x);
 
-/** The orderings of the used givens by type and start fact (`Feed.candidates`). */
-export const candidates = (f: Feed): [Label, FactRef][][] =>
-    sortedOrderings(e => entryKey(typeAndStart(e)), used(f));
+/** The colour of a node: a used given's start fact; no colour for any other node (`Feed.colour`). */
+export const colour = (f: Feed) => (x: string): number[] => {
+    const e = start(f, x);
+    return e ? refKey(e[1]) : [];
+};
 
-/** The key with the used givens in the order `o` (`Feed.keyIn`). */
-export const keyIn = (f: Feed, o: [Label, FactRef][]): Key =>
-    [...listKey(entryKey, o.map(typeAndStart)), ...canon(o.map(([l]) => l.name), form(feedSpec(f)))[1]];
+/** The key of a feed: the canonical key of its form with its givens as nodes, each coloured by its start fact (`Feed.key`). */
+export const key = (f: Feed): Key => canon([], feedForm(f), colour(f))[1];
 
-/** The least of the keys; the first, if several (`leastKey`). */
-export const leastKey = (ks: Key[]): Key => ks.length === 0 ? [] : minByKey(k => k, ks[0], ks.slice(1));
-
-/** The key of a feed (`Feed.key`). */
-export const key = (f: Feed): Key => leastKey(candidates(f).map(o => keyIn(f, o)));
+/** The used givens in the order the canonical labelling numbers them (`Feed.canonGivens`). */
+export const canonGivens = (f: Feed): [Label, FactRef][] =>
+    canon([], feedForm(f), colour(f))[0].flatMap(x => { const e = start(f, x); return e ? [e] : []; });
 
 /** A key as a JSON array of decimal numbers, with no spaces (`keyText`). */
 export const keyText = (k: Key): string => "[" + k.join(",") + "]";

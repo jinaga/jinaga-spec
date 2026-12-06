@@ -21,4 +21,5 @@
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "description":
- "A feed that declares `d` twice: it cannot be put in canonical form (`Specification.canonical`), so it has no identity (`Feed.of`)."}
+ "A feed that declares `d` twice: it cannot be put in canonical form (`Specification.canonical`), so it has no identity (`Feed.of`).",
+ "canonGivens": null}
