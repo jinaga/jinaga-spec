@@ -413,15 +413,14 @@ theorem cell : ∀ p r r', (∀ x ∈ p, x ∈ Form.dom O (.mk e ns ts es cs)) �
     r.Nodup → r'.Nodup → (∀ y, y ∈ r' ↔ ∃ x ∈ r, ρ x = y) → ∀ u ∈ Form.dom O (.mk e ns ts es cs),
       (ρ u ∈ Form.cell (O.map ρ) (.mk e' ns' ts' es' cs') col' (p.map ρ) r' ↔
         u ∈ Form.cell O (.mk e ns ts es cs) col p r) :=
-  fun _ _ _ hp hr hnd hnd' hr' _ hu => targetCell_map h.inj (fun _ hx => ((h.graph hcol).individualize hp).colours hx) hr hnd hnd' hr' hu
+  fun _ _ _ hp hr hnd hnd' hr' _ hu => (h.graph hcol).cell hp hr hnd hnd' hr' hu
 
 /-- **A leaf's full key reads no name**: its trace and its own key. -/
 theorem fullKey (hIH : ∀ c ∈ cs, ∀ c' ∈ cs', Form.KeyInv c c') {o : List Name} (ho : o.Perm (ns.map (·.name))) :
     JinagaSpec.fullKey (Form.inv (O.map ρ) (.mk e' ns' ts' es' cs') col') (Form.leafKey (O.map ρ) col' (.mk e' ns' ts' es' cs'))
       (o.map ρ) = JinagaSpec.fullKey (Form.inv O (.mk e ns ts es cs) col) (Form.leafKey O col (.mk e ns ts es cs)) o := by
   rw [JinagaSpec.fullKey, JinagaSpec.fullKey, h.leafKey hcol hIH ho, tracePre_map (inv := Form.inv O (.mk e ns ts es cs) col)
-    fun i => ((h.graph hcol).individualize (p := o.take i) fun x hx =>
-      List.mem_append_left _ (ho.mem_iff.1 (List.mem_of_mem_take hx))).invariant]
+    fun i => (h.graph hcol).inv (p := o.take i) fun x hx => List.mem_append_left _ (ho.mem_iff.1 (List.mem_of_mem_take hx))]
 
 end Form.Corr
 

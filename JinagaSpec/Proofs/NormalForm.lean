@@ -1051,8 +1051,7 @@ theorem Specification.graph_renamed : s.graph.Renamed t.graph ρ s.domain := by
 
 theorem Specification.cell_corr : ∀ p r r', (∀ x ∈ p, x ∈ s.domain) → (∀ x ∈ r, x ∈ s.domain) → r.Nodup →
     r'.Nodup → (∀ y, y ∈ r' ↔ ∃ x ∈ r, ρ x = y) → ∀ u ∈ s.domain, (ρ u ∈ t.cell (p.map ρ) r' ↔ u ∈ s.cell p r) :=
-  fun _ _ _ hp hr hnd hnd' hr' _ hu =>
-    targetCell_map hρ.2 (fun _ hx => ((Specification.graph_renamed hρ h).individualize hp).colours hx) hr hnd hnd' hr' hu
+  fun _ _ _ hp hr hnd hnd' hr' _ hu => (Specification.graph_renamed hρ h).cell hp hr hnd hnd' hr' hu
 
 /-- A leaf of `s`, renamed, has the key of the leaf in `t`: its trace and its
 named specification. -/
@@ -1061,7 +1060,7 @@ theorem Specification.fullKey_corr {o : List Name} (ho : ∀ x ∈ o, x ∈ s.un
   have hD : ∀ i, ∀ x ∈ o.take i, x ∈ s.domain := fun i x hx =>
     List.mem_append_left _ (mem_unknowns.1 (ho x (List.mem_of_mem_take hx))).1
   simp only [fullKey, Specification.leafKey, Specification.named_corr hρ h ho,
-    tracePre_map (inv := s.inv) (inv' := t.inv) fun i => ((Specification.graph_renamed hρ h).individualize (hD i)).invariant]
+    tracePre_map (inv := s.inv) (inv' := t.inv) fun i => (Specification.graph_renamed hρ h).inv (hD i)]
 
 end Corresponds
 

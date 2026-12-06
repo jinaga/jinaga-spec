@@ -257,6 +257,9 @@ theorem individualize {p : List Name} (hp : ∀ x ∈ p, x ∈ D) :
     (G.individualize p).Renamed (G'.individualize (p.map ρ)) ρ D :=
   { h with colour := fun x hx => by simp only [CGraph.individualize, indexIn_map h.inj (h.nodes_sub x hx) hp, h.colour x hx] }
 
+/-- **The invariant of a node reads no name**. -/
+theorem inv {p : List Name} (hp : ∀ x ∈ p, x ∈ D) : G'.inv (p.map ρ) = G.inv p := (h.individualize hp).invariant
+
 end CGraph.Renamed
 
 /-! ## The target cell -/
@@ -314,6 +317,12 @@ theorem targetCell_map {c c' : List (Name × Nat)} {r r' : List Name} {ρ : Name
     exact ⟨hx, fun v hv => by simpa [hk x hu, hk v (hrD v hv)] using hmin (ρ v) ⟨v, hv, rfl⟩⟩
   · rintro ⟨hx, hmin⟩
     exact ⟨⟨u, hx, rfl⟩, fun v ⟨w, hw, he⟩ => by rw [← he, hk u hu, hk w (hrD w hw)]; exact hmin w hw⟩
+
+/-- **The target cell of a node reads no name**. -/
+theorem CGraph.Renamed.cell {G G' : CGraph} {ρ : Name → Name} {D : List Name} (h : G.Renamed G' ρ D)
+    {p r r' : List Name} (hp : ∀ x ∈ p, x ∈ D) (hr : ∀ x ∈ r, x ∈ D) (hnd : r.Nodup) (hnd' : r'.Nodup)
+    (hr' : ∀ y, y ∈ r' ↔ ∃ x ∈ r, ρ x = y) {u : Name} (hu : u ∈ D) : ρ u ∈ G'.cell (p.map ρ) r' ↔ u ∈ G.cell p r :=
+  targetCell_map h.inj (fun _ hx => (h.individualize hp).colours hx) hr hnd hnd' hr' hu
 
 /-! ## The search -/
 

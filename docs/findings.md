@@ -3623,8 +3623,8 @@ one job at a time):
 | `Rule.feeds` of those 10 as share specifications | 3.5 s | 3.1–3.5 s | ≈ 1.1 |
 | `correspondences` on 330 pairs of their feeds | 17.7–18.1 s | 16.0–16.6 s | 1.10 |
 | normal form, bipartite 6 / 8 / 10 / 12 (`membership-timing`) | 0.48 / 3.0 / 13.4 / 48.5 s | 0.43 / 2.7 / 12.0 / 44.2 s | 1.10–1.12 |
-| port: `npm run content` | 10.2 s | 7.5 s | 1.36 |
-| port: `npm run normal-form` (it already built the edges once) | 21.2 s | 20.2 s | 1.05 |
+| port: `npm run content` (±15% from run to run) | 10.2 s | 7.5 s | ≈ 1.2–1.4 |
+| port: `npm run normal-form` (it already built the edges once) | 21.2 s | 20.2 s | within noise |
 
 What remains is refinement: the same node's refinement is computed again by
 `CGraph.cell`, by `CGraph.inv`, by `byInvariant` for each name of the cell
