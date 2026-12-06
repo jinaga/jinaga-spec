@@ -9,7 +9,8 @@ spike raised and did not answer.
 is new and not reserved, and the projection names declared labels. Two
 experiments show these are necessary, not just convenient.
 
-- **Shadowing.** `lake exe check 1 duplicates` lets the random generator reuse
+- **Shadowing.** `lake exe check 1 duplicates` (a mode removed with the
+  randomized checks, jinaga-spec#106) let the random generator reuse
   label names. The split then disagrees with the whole specification in about 630
   of 30,000 checks. With well-formed specifications it disagrees in none, across
   many seeds.
@@ -1826,7 +1827,7 @@ re-rooting turns a valid reuse into an invalid one:
   websocket handler and `PurgeManager`, are what moving to the proven inverses
   would fix (jinaga/jinaga.js#471).
 
-`check-feeds 1 reuse` now renames each random specification that repeats a
+`check-feeds 1 reuse` (removed in jinaga-spec#106) renamed each random specification that repeats a
 label and checks it reads the same and that its feeds meet every requirement,
 with none of the exemptions that run used to need. On seed 1 it renames 39 of
 600 specifications, and finds no feed wrong for shape, antitone, cover or
