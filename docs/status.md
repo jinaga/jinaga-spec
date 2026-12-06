@@ -28,7 +28,8 @@ last checked; check the issue before acting on one.
   over the key, never `Form.canon`'s order, which depends on the search.
   `Feed.key_eq_iff` takes no hypothesis beyond the feeds' Bool checks; it
   rests on what the canonical key decides of coloured forms (`canon_sound`,
-  `Form.key_complete`, S2). In jinaga.js's primitives the
+  `Form.key_complete`, S2). A feed written again (`Specification.Rewrites`)
+  keeps its identity, if it has one: `Feed.key_rewrites` (jinaga-spec#130). In jinaga.js's primitives the
   identity is `urlSafe(computeStringHash(serialization))`, not
   `computeObjectHash(key)`.
 - **Tied givens are coloured inside the labelling, not searched outside it**
@@ -436,7 +437,8 @@ last checked; check the issue before acting on one.
   legal renaming and reordering has (decision above). Left: a renaming that
   is not a function of names (sibling scopes' labels of one name named
   apart); canonical keys replaced `Form.equiv` (jinaga-spec#114); that a writing reads as
-  the rule does is checked (`Specification.readsAs`), not proved; that the
+  the rule does is checked (`Specification.readsAs`), not proved (its forms
+  are equivalent, `Specification.form_rewrites`, jinaga-spec#130); that the
   cut orders and the deduplication lose no feed is checked (`check-feeds`),
   not proved. jinaga/jinaga.js#480 waits on the decision.
 - jinaga-spec#45: superseded by jinaga-spec#60 (2026-11-24). Unused givens

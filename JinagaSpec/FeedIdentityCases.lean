@@ -146,6 +146,13 @@ def feedIdentityCases : List FeedIdentityCase := [
     description := "Documents primary in `a`, secondary in `b` and tertiary in `c`, from A, A and B, and the same with the givens declared `c, b, a`, so their start facts written B, A, A: one feed, one identity. `a` and `b` tie; `c`, with another start fact, is told apart by its colour."
     feed := primarySecondaryTertiary false, start := [("a", groupA), ("b", groupA), ("c", groupB)]
     other := some (primarySecondaryTertiary true, [("a", groupA), ("b", groupA), ("c", groupB)]) },
+  { name := "swapped-out-of-scope"
+    description := "A group's documents and their comments, `d [d->group = g]` then `c [c->document = d]`, and the same with the two matches swapped. Swapping is a writing (`Specification.Rewrites`), and the forms are equivalent (`Specification.form_rewrites`), but the swapped feed names `d` before declaring it, so it is not canonical (`Specification.canonical` asks that each match name only labels in scope) and has no identity (`Feed.of`). A writing of a canonical feed need not be canonical."
+    feed := feedOf [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+      unknown "c" "Comment" [path [role "document" "Document"] "d"]], start := [("g", groupA)]
+    other := some (feedOf [("g", "Group")] [unknown "c" "Comment" [path [role "document" "Document"] "d"],
+      unknown "d" "Document" [path [role "group" "Group"] "g"]], [("g", groupA)])
+    same := false },
   { name := "missing-start"
     description := "A feed whose given has no start fact: no feed, so no identity (`Feed.of`)."
     feed := documentsAndMembers false, start := [("h", groupA)] },
