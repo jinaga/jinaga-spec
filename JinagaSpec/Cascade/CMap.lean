@@ -29,8 +29,6 @@ theorem lt_irrefl (a : α) : ¬ lt a a := List.lt_irrefl (enc a)
 
 theorem lt_trans {a b c : α} (h₁ : lt a b) (h₂ : lt b c) : lt a c := List.lt_trans h₁ h₂
 
-theorem lt_asymm {a b : α} (h : lt a b) : ¬ lt b a := fun h' => lt_irrefl a (lt_trans h h')
-
 theorem lt_total {a b : α} (h : a ≠ b) : lt a b ∨ lt b a := by
   rcases List.le_total (enc a) (enc b) with h' | h'
   · rcases List.le_iff_lt_or_eq.mp h' with h' | h'
@@ -287,43 +285,12 @@ theorem get_ofFn (ks : List α) (f : α → Option β) (k : α) :
 /-- The keys of a map. -/
 def keys (m : CMap α β) : List α := m.entries.map (·.1)
 
-theorem get_isSome_iff_mem_keys (m : CMap α β) (k : α) : (m.get k).isSome ↔ k ∈ m.keys := by
-  obtain ⟨l, hl⟩ := m
-  show (lookup k l).isSome ↔ k ∈ l.map (·.1)
-  clear hl
-  induction l with
-  | nil => simp [lookup_nil]
-  | cons e l ih =>
-    obtain ⟨k₀, v₀⟩ := e
-    rw [lookup_cons]
-    by_cases h : k₀ = k
-    · subst h; simp
-    · simp only [h, ↓reduceIte, List.map_cons, List.mem_cons]
-      rw [ih]
-      constructor
-      · exact Or.inr
-      · rintro (h' | h')
-        · exact absurd h'.symm h
-        · exact h'
-
 omit [DecidableEq α] in
 theorem entries_inj {m₁ m₂ : CMap α β} (h : m₁.entries = m₂.entries) : m₁ = m₂ := by
   cases m₁; cases m₂; cases h; rfl
 
 instance [DecidableEq β] : DecidableEq (CMap α β) := fun m₁ m₂ =>
   if h : m₁.entries = m₂.entries then isTrue (entries_inj h) else isFalse fun e => h (e ▸ rfl)
-
-/-- A map is the map of its keys to its values. -/
-theorem eq_ofFn (m : CMap α β) : m = ofFn m.keys m.get :=
-  ext fun k => by
-    rw [get_ofFn]
-    by_cases h : k ∈ m.keys
-    · simp [h]
-    · have hn : m.get k = none := by
-        cases hg : m.get k with
-        | none => rfl
-        | some _ => exact absurd ((get_isSome_iff_mem_keys m k).mp (by simp [hg])) h
-      simp [h, hn]
 
 end CMap
 

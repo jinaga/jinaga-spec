@@ -35,7 +35,8 @@ A third:
   any that are consistent and append-only send, on some graph, the details of
   an entity whose one delete stands (`exact_deferral_impossible`). Paging by bookmark loses nothing while the graph grows,
   provided ids increase in commit order (`Cursor.lean`;
-  jinaga/jinaga-server#203). So a replica that pages every feed to an empty
+  jinaga/jinaga-server#203), and a replica that saves a page's facts before
+  its bookmark is caught up at every point between (`Caught.mono`). So a replica that pages every feed to an empty
   page converges (`feed_converges`). A specification one of whose feeds would
   be a product of two chains, or joined only through a negative condition, is
   refused (`isConnectedDeep`).
@@ -243,7 +244,8 @@ theorem exact_stream_correct (s : Specification) (hwf : WellFormed s) (hpu : Pro
 
 The remove test is per solution, so it is exact for rows only when a row
 determines its solution: when the projection names every top-level unknown
-(`ProjectsUnknowns`). It rests on `adds_sound` and `removes_sound` (sound on
+(`ProjectsUnknowns`, which the Bool check `projectsUnknowns` decides:
+`projectsUnknowns_iff`). It rests on `adds_sound` and `removes_sound` (sound on
 the new graph, with no freshness needed) and `changes_complete`.
 
 A given may carry existential conditions, as in jinaga.js. `reduceGivenConditions`
@@ -283,10 +285,12 @@ theorem order_independent (hS : Correct S F) (hF : Denotation F) {T T₁ T₂ : 
       U₁.Equiv U₂
 ```
 
-Proved correct: `dropProperty`, `defineProperty` (when its function reads only
+Proved correct: `dropProperty` (`dropProperty_correct`, a denotation by
+`dropProperty_denotation`), `defineProperty` (when its function reads only
 the properties the caller lists), the aggregates (`aggregate_correct`, for any
 function of the contributing children's values, and a denotation when that
-function ignores their order: `sum` and `count`, `min`, `max` and `average`), `groupBy` at the root (`groupBy_correct`, where a
+function ignores their order: `sum` and `count`, and `min`, `max` and
+`average`, `min_denotation`, `max_denotation`, `average_denotation`), `groupBy` at the root (`groupBy_correct`, where a
 regroup is one `placed` event), and `filter` at the root (`filter_correct`,
 which adds or removes a whole subtree when a row's visibility changes, and never
 forwards the change that caused it).
@@ -369,8 +373,9 @@ The arrays are modelled by their located entries: each node with its level and
 its ancestors' keys, which is a nested keyed array up to the order of each
 array. Nested arrays that hold a tree hold each node where the index locates it
 (`located`), so an accepted event, located and run, leaves arrays that hold the
-new tree (`session_apply`). Queueing and flushing keep the session's invariant,
-and a flush drops no operation (`inv_enqueue`, `inv_flush`). The index records a
+new tree (`session_apply`). The empty session has its invariant, queueing and
+flushing keep it, and a flush drops no operation (`inv_empty`, `inv_enqueue`,
+`inv_flush`). The index records a
 placement before the operation is pushed, because the push can flush and the
 flush can call back: `record_before_push` shows a child queued from that
 callback is dropped if the placement is recorded after.
@@ -380,7 +385,8 @@ which levels' nodes can move (`mutableProperties`, `mutablePlacement`), and the
 output session and later steps subscribe only to what it declares
 (jinaga/jinaga-cascade-core#30). `Sig.lean` models that part of a descriptor:
 each step's `….sig` is its TypeScript descriptor transform, and `…_keeps` proves
-the step emits only what its output signature declares. Keeping composes
+the step emits only what its output signature declares (`dropProperty_keeps`,
+`filter_keeps`, `flatten_keeps`, …). Keeping composes
 (`andThen_keeps`), so a pipeline emits only declared events for what a caller
 does (`ops_declared`), and a subscriber to its descriptor hears all of them
 (`ops_heard`).
@@ -393,7 +399,8 @@ knows, and its computed value). Each implements its step (`…_implements`): fro
 a cache that describes the input, it emits exactly the step's events, and its
 new cache describes the new input. So over any input the protocol accepts the
 cached step emits what the step emits (`implements_run`), and is correct
-(`…_cached_correct`). Like the TypeScript, an aggregate refreshes its snapshot
+(`groupBy_cached_correct`, `aggregate_cached_correct`,
+`defineProperty_cached_correct`). Like the TypeScript, an aggregate refreshes its snapshot
 of a child only for the aggregated property, and `defineProperty` only for the
 properties the caller lists; each needs the contract that what it computes reads
 only those. The order in which a TypeScript step notifies listeners, which puts

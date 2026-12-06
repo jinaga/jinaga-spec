@@ -538,18 +538,6 @@ theorem hoistMatches_head_irrel {g : Graph} (S G : List Name) (i : Nat) (pos : B
     simp [Env.bind, hxn]
   exact evalMatches_agree g (hoistMatches S i pos ms).2.1 G (env.bind n v) env hG hag e' he'
 
-theorem hoistConditions_head_irrel {g : Graph} (S G : List Name) (i : Nat) (pos : Bool) (cs : List Condition)
-    (hG : ScopedMatches G (hoistConditions S i pos cs).2.1)
-    (n : Name) (hn : n ∉ G) (v : FactId) (env : Env) (e' : Env)
-    (he' : e' ∈ evalMatches g (env.bind n v) (hoistConditions S i pos cs).2.1) :
-    ∃ e'' ∈ evalMatches g env (hoistConditions S i pos cs).2.1,
-      Agree (G ++ (hoistConditions S i pos cs).2.1.map (·.unknown.name)) e' e'' := by
-  have hag : Agree G (env.bind n v) env := by
-    intro x hx
-    have hxn : x ≠ n := fun h => hn (h ▸ hx)
-    simp [Env.bind, hxn]
-  exact evalMatches_agree g (hoistConditions S i pos cs).2.1 G (env.bind n v) env hG hag e' he'
-
 /-! ## The general correctness argument -/
 
 mutual

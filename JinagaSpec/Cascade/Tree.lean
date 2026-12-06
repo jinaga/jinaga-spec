@@ -123,13 +123,6 @@ def Key.groupValues? : Key → Option (List (Option Val))
     | _ => none
   | _ => none
 
-theorem Key.groupValues?_group (vs : List (Option Val)) : (Key.group vs).groupValues? = some vs := by
-  simp only [Key.group, Key.groupValues?]
-  induction vs with
-  | nil => rfl
-  | cons v vs ih =>
-    cases v <;> simp_all [Json.ofOption, List.mapM_cons]
-
 abbrev Id := Level × Key
 
 structure Node where

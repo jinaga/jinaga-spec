@@ -30,7 +30,7 @@ type PathCondition = { type: "path"; rolesLeft: Role[]; labelRight: string; role
 type ExistentialCondition = { type: "existential"; exists: boolean; matches: Match[] };
 type Condition = PathCondition | ExistentialCondition;
 type Match = { unknown: Label; conditions: Condition[] };
-type Given = { label: Label; conditions: unknown[] };
+type Given = { label: Label; conditions?: ExistentialCondition[] };
 type Component = { type: "specification"; name: string; matches: Match[]; projection: Projection } |
     { type: "fact" | "field" | "hash" | "time"; name: string; label: string };
 type Projection = { type: "composite"; components: Component[] } | { type: "fact" | "field" | "hash" | "time"; label: string };
@@ -54,7 +54,7 @@ export function withDistinctLabels(specification: Specification): Specification 
     // Every name the specification declares, its givens' conditions included,
     // or the walk has made.
     const givenConditions = specification.given.flatMap(g =>
-        (g.conditions as Condition[]).flatMap(c => c.type === "existential" ? declared(c.matches) : []));
+        (g.conditions ?? []).flatMap(c => c.type === "existential" ? declared(c.matches) : []));
     const taken = new Set<string>([...givens, ...givenConditions, ...declared(specification.matches),
         ...declaredInProjection(specification.projection)]);
 

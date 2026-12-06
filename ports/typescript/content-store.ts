@@ -57,7 +57,7 @@ import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, equivalent, usedGiven } from "./canonical.ts";
 import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
-import { firstOfNormalForms, firstOfSorted, isRootedDeep, isRootedMatches, writingBound, writingLimit, writings } from "./writings.ts";
+import { firstOfNormalForms, firstOfSorted, isRootedDeep, writingBound, writingLimit, writings } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
 
 export type FactId = number;
