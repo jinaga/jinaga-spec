@@ -41,9 +41,9 @@ Written in the same portable subset as `Split.lean`.
 -/
 namespace JinagaSpec
 
-/-- The specifications but those whose key one before them has, or one of
-`seen` is: the first of each key. -/
-def firstOfKeys {β : Type} [BEq β] (key : Specification → β) (seen : List β) : List Specification → List Specification
+/-- The items but those whose key one before them has, or one of `seen` is:
+the first of each key. -/
+def firstOfKeys {α β : Type} [BEq β] (key : α → β) (seen : List β) : List α → List α
   | [] => []
   | f :: fs => if seen.contains (key f) then firstOfKeys key seen fs else f :: firstOfKeys key (key f :: seen) fs
 
@@ -85,5 +85,66 @@ their forms' counts agree (`Form.countsAgree`). Every equivalence passes it
 (`countsAgree_of_correspondence`). -/
 def Specification.countsAgree (f e : Specification) : Bool :=
   (f.usedGiven.map (·.type)).isPerm (e.usedGiven.map (·.type)) && f.form.countsAgree e.form
+
+/-! ## The request (jinaga-spec#134, phase 2)
+
+A requested feed is written by the requester, who may repeat a condition, a
+path condition or a typed fact any number of times: the canonical key reads
+each as a set (`setKey`), so the repeats change neither its meaning nor its
+key. The request is therefore collapsed first (`Form.collapse`): at each
+level, innermost first, each repeat dropped. What is left is no larger than
+any feed it corresponds to (`Form.collapse_size`), so a request larger than
+an established feed is refused (`Rule.candidates`) before it is labelled,
+and labelling it costs no more than labelling that feed
+(`Rule.request_cost`). -/
+
+/-- **The collapsed form** inside the labels `O`: its typed facts each once;
+its path conditions the first of each edge key (`formEdgeKey`, which reads an
+edge from either end), its nodes numbered in order; and its conditions, each
+collapsed itself inside its nodes and `O`, the first of each canonical key
+there (`Form.canon`). It means what the form means (`Form.collapse_sat`), and
+has its key inside any order of `O` (`Form.collapse_key`). -/
+def Form.collapse (O : List Name) : Form → Form
+  | .mk e ns ts es cs =>
+    let N := ns.map (·.name) ++ O
+    .mk e ns ts.eraseDups (firstOfKeys (formEdgeKey (formNum O (ns.map (·.name)))) [] es)
+      (firstOfKeys (fun c => (c.canon N).2) [] (cs.attach.map fun c => c.1.collapse N))
+termination_by F => sizeOf F
+decreasing_by (have := List.sizeOf_lt_of_mem c.2; simp; omega)
+
+/-- The size of a form: one for each level, fact, typed fact and path
+condition, at every depth. -/
+def Form.size : Form → Nat
+  | .mk _ ns ts es cs => 1 + ns.length + ts.length + es.length + (cs.attach.map fun c => c.1.size).sum
+termination_by F => sizeOf F
+decreasing_by (have := List.sizeOf_lt_of_mem c.2; simp; omega)
+
+/-- **The request** of a requested feed: its form, collapsed inside its used
+givens. -/
+def Specification.request (f : Specification) : Form := f.form.collapse (f.usedGiven.map (·.name))
+
+/-- A form's colour-refinement **histogram** inside the labels `O`: the
+invariant of its graph (`formGraph`, `CGraph.invariant`), each outer label
+coloured by its place in `O`, no node by a colour of its own. Stable
+refinement, no individualization: polynomial in the form, and the same for
+equivalent forms (`Form.histogram_of_key`). -/
+def Form.histogram (O : List Name) (F : Form) : List Nat := (formGraph O noColour F).invariant
+
+/-- **The histogram check** of a requested feed `f` against an established
+feed `e`: under some bijection `γ` of their used givens, the request's
+histogram inside `γ`'s first names is the feed's inside its second. Every
+correspondence passes it (`histogramsAgree_of_correspondence`). -/
+def Specification.histogramsAgree (f e : Specification) : Bool :=
+  (bijections f.usedGiven e.usedGiven).any fun γ => f.request.histogram (γ.map (·.1)) == e.form.histogram (γ.map (·.2))
+
+/-- The correspondences of the requested feed `f` to the established feed
+`e`, as `Specification.correspondences` but labelling the request
+(`Specification.request`), not the form as written: the same ones
+(`requestCorrespondences_eq`). -/
+def Specification.requestCorrespondences (f e : Specification) : List (List (Name × Name)) :=
+  if f.canonical && e.canonical then
+    (bijections f.usedGiven e.usedGiven).filter fun γ =>
+      (f.request.canon (γ.map (·.1))).2 == (e.form.canon (γ.map (·.2))).2
+  else []
 
 end JinagaSpec

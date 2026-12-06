@@ -271,22 +271,29 @@ them, and no two are one (`Rule.established_spec`). The same for the life of
 a policy: an implementation computes them once, when it loads the policy. -/
 def Rule.established (R : Rule) : List Specification := establish R.writingFeeds
 
-/-- The established feeds the counts check leaves for the requested feed `f`
-(`Specification.countsAgree`): the only ones a correspondence is computed
-to. None when `f` has more facts than every established feed
-(`Rule.candidates_larger`). -/
-def Rule.candidates (R : Rule) (f : Specification) : List Specification := R.established.filter f.countsAgree
+/-- The established feeds the pre-checks leave for the requested feed `f`: the
+counts check (`Specification.countsAgree`), then the size check, the request
+(`Specification.request`, collapsed) no larger than the feed, then the
+histogram check (`Specification.histogramsAgree`). The only ones a
+correspondence is computed to, none of them refusing one
+(`Rule.correspondences_candidates`). None when `f` has more facts than every
+established feed (`Rule.candidates_larger`). What a request costs is bounded
+by the established feeds alone (`Rule.request_cost`). -/
+def Rule.candidates (R : Rule) (f : Specification) : List Specification :=
+  R.established.filter fun e => f.countsAgree e && decide (f.request.size ≤ e.form.size) && f.histogramsAgree e
 
 /-- The ways the rule `R` may cover the feed `f`: for each established feed
-`f'` the counts check leaves (`Rule.candidates`) and each correspondence of
-`f` to `f'` (`Specification.correspondences`, `Canonical.lean`), every one,
+`f'` the pre-checks leave (`Rule.candidates`) and each correspondence of
+`f` to `f'`, found by labelling the request
+(`Specification.requestCorrespondences`: those of
+`Specification.correspondences`, `Canonical.lean`), every one,
 the facts it gives `f'`'s givens, which are the share specification's givens
 of the same names. Only the assignments some correspondence fixes are tried,
 never every one that matches by type (jinaga/jinaga.js#477). They are those
 of every writing feed (`Rule.mem_assignments`). -/
 def Rule.assignments (R : Rule) (f : Proof) : List Env :=
   (R.candidates f.spec).flatMap fun f' =>
-    (f.spec.correspondences f').map fun γ => assignment γ (f.spec.bindGivens f.givens)
+    (f.spec.requestCorrespondences f').map fun γ => assignment γ (f.spec.bindGivens f.givens)
 
 /-- The rule `R` covers the feed `f` for `u` on `g`: some writing feed of the
 rule is one with `f` (`Specification.correspondences`: the same canonical
@@ -298,7 +305,7 @@ def Rule.covers (R : Rule) (u : Option User) (f : Proof) (g : Graph) : Bool :=
 /-- Some established feed of the rule is one with `f`: the shape test,
 which reads no graph. -/
 def Rule.shares (R : Rule) (f : Specification) : Bool :=
-  (R.candidates f).any f.equivalent
+  (R.candidates f).any fun e => !(f.requestCorrespondences e).isEmpty
 
 /-- The proof has a feed, and every feed is one with some rule's feed:
 the shape test, which reads no graph. A read that fails it is refused on
