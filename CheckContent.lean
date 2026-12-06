@@ -900,6 +900,27 @@ def factFixtureReads : List (Option User × Proof) :=
      (some 100, { spec := pairedDeletions, givens := [890, 891] }),
      (some 100, { spec := pairedDeletions, givens := [891, 890] })]
 
+/-- The fixture's stream (`membership-arrives-other-writing`, jinaga-spec#104):
+group 900's document 901 has a comment 902, hidden (903); user 103, a member
+of no fixture group, subscribes to group 900's hidden comments, the feed of
+`commentsAndTags` written comments first, which `fixtureRules` holds written
+tags first; then user 103's membership of group 900 (904) arrives, which
+wakes the stream through the rule's user query under that feed's assignment.
+A stream that wakes on the user queries of a rule's feeds in the order it is
+written never asks again. The mutants run on the policy rewritten in another
+order, so they differ here only when the rewriting writes that rule's tags
+first. Random subscriptions are to the pool's feeds, of random rules, which
+never have two connected orders with different feeds. Appended to the
+streams of a history that ends with the fixture, drawing nothing from the
+generator, so the random streams are as before. -/
+def fixtureStream : List StreamRequest :=
+  [.event (.save [{ id := 900, type := "Group", predecessors := [] },
+      { id := 901, type := "Document", predecessors := [("group", 900)] },
+      { id := 902, type := "Comment", predecessors := [("doc", 901)] },
+      { id := 903, type := "Hidden", predecessors := [("comment", 902)] }]),
+    .subscribe (some 103) { spec := StreamCases.hiddenComments, givens := [900] },
+    .event (.save [{ id := 904, type := "Member", predecessors := [("group", 900), ("user", 103)] }])]
+
 /-- Group 800's documents not deleted, projecting only the group. -/
 def groupOnly : Proof :=
   { spec := { liveDocumentsInGroup with projection := .composite [.fact "group" "g"] }, givens := [800] }
@@ -1371,6 +1392,7 @@ def main (args : List String) : IO UInt32 := do
     let subs := pool.flatMap fun (_, _, p) => users.flatMap fun u => p.feeds.map (u, ·)
     let (shs, streamGen') := (genStreams hs subs).run streamGen
     streamGen := streamGen'
+    let shs := if withFixture then shs ++ fixtureStream else shs
     subscriptions := subscriptions + (shs.filter fun | .subscribe .. => true | _ => false).length
     -- `Streams.step` recomputes every correspondence, so the family is
     -- compared with it on one history in ten; the stream vectors compare it on each.
