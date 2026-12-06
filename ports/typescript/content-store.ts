@@ -60,7 +60,7 @@ import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, equivalent, usedGiven } from "./canonical.ts";
 import { candidates, establish } from "./established.ts";
 import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
-import { firstOfNormalForms, firstOfSorted, isRootedDeep, writingBound, writingLimit, writings } from "./writings.ts";
+import { isRootedDeep, writings } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
 
 export type FactId = number;
@@ -179,9 +179,8 @@ export const isFeedable = (w: Specification): boolean =>
 /** The writings of the rule's share specification that connect every feed (`Rule.connectedWritings`). */
 export const connectedWritings = (rule: Rule): Specification[] => writings(rule.share).filter(isFeedable);
 
-/** Each rule's writing feeds, feeds and established feeds, computed once per rule object: a constant of the policy. */
-const writingFeedsCache = new WeakMap<Rule, Specification[]>(), ruleFeedsOf = new WeakMap<Rule, Specification[]>(),
-    establishedOf = new WeakMap<Rule, Specification[]>();
+/** Each rule's writing feeds and established feeds, computed once per rule object: a constant of the policy. */
+const writingFeedsCache = new WeakMap<Rule, Specification[]>(), establishedOf = new WeakMap<Rule, Specification[]>();
 
 /** Every feed of every writing that connects them (`Rule.writingFeeds`): what `tupled` reads. */
 export const writingFeeds = (rule: Rule): Specification[] => {
@@ -199,21 +198,6 @@ export const writingFeeds = (rule: Rule): Specification[] => {
 export const established = (rule: Rule): Specification[] => {
     let fs = establishedOf.get(rule);
     if (!fs) establishedOf.set(rule, fs = establish(writingFeeds(rule)));
-    return fs;
-};
-
-/**
- * The rule's feeds as jinaga-spec#104 deduplicated them, one of each normal
- * form. No handler reads them since jinaga-spec#134 (`established`); its
- * second phase removes them. Those of the writings of its share specification
- * that connect them, not those of the order it is written in, one of each
- * normal form (`Rule.feeds`, jinaga-spec#104), those that sort alike dropped first.
- * A rule with no connected writing has none. They are the same for the life
- * of a policy: computed once per rule (see ./README.md).
- */
-export const ruleFeeds = (rule: Rule): Specification[] => {
-    let fs = ruleFeedsOf.get(rule);
-    if (!fs) ruleFeedsOf.set(rule, fs = firstOfNormalForms(firstOfSorted(writingFeeds(rule))));
     return fs;
 };
 
@@ -275,7 +259,7 @@ export function readsAs(s: Specification, w: Specification): boolean {
 export const isConnectable = (rule: Rule): boolean => connectedWritings(rule).some(w => readsAs(rule.share, w));
 
 /** Why a loader refuses a rule (`RuleRefusal`). */
-export type RuleRefusal = "notWellFormed" | "notRooted" | "userNotBound" | "tooManyWritings" | "notConnectable";
+export type RuleRefusal = "notWellFormed" | "notRooted" | "userNotBound" | "notConnectable";
 
 /**
  * The rule's user query, if any, is one `bound` passes with the share
@@ -290,9 +274,9 @@ export const userBound = (rule: Rule): boolean =>
  * refusal, cheapest first, so that the writings are enumerated only for a rule
  * that passes the others; or null. `Rule.check_eq_none` proves it accepts
  * exactly the rules whose share specification's descendants are well formed
- * and rooted, whose user query is bound, whose bound on its writings is
- * within the limit, and which are connectable; T6 on the content read
- * assumes the last.
+ * and rooted, whose user query is bound, and which are connectable; T6 on
+ * the content read assumes the last. No check refuses a rule for its size
+ * (jinaga-spec#113, #134).
  */
 export function checkRule(rule: Rule): RuleRefusal | null {
     // Conditions on a given, which Lean's `Specification` cannot express, are
@@ -300,7 +284,6 @@ export function checkRule(rule: Rule): RuleRefusal | null {
     if (!isWellFormed(rule.share) || hasGivenConditions(rule.share)) return "notWellFormed";
     if (!isRootedDeep(rule.share)) return "notRooted";
     if (!userBound(rule)) return "userNotBound";
-    if (writingBound(rule.share) > writingLimit) return "tooManyWritings";
     if (!isConnectable(rule)) return "notConnectable";
     return null;
 }

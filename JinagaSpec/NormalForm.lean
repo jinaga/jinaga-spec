@@ -418,22 +418,4 @@ def Specification.normalize (s : Specification) : Specification := s.erase.least
 def Specification.beq (s t : Specification) : Bool :=
   s.given == t.given && Match.beqList s.matchList t.matchList && Projection.beq s.projection t.projection
 
-/-- The specifications but those whose normal form is that of one before
-them or of one in `seen`'s, which holds normal forms. -/
-def firstOfNormalForms (seen : List Specification) : List Specification → List Specification
-  | [] => []
-  | f :: fs =>
-    let n := f.normalize
-    if seen.any n.beq then firstOfNormalForms seen fs else f :: firstOfNormalForms (n :: seen) fs
-
-/-- The specifications but those that sort as one before them, or as one of
-`seen`, which holds sorted specifications. One that sorts as another has its
-normal form (`Specification.normalize_sorted`): dropping it first saves
-normalizing it, and leaves `firstOfNormalForms` as it is. -/
-def firstOfSorted (seen : List Specification) : List Specification → List Specification
-  | [] => []
-  | f :: fs =>
-    let o := f.sorted
-    if seen.any o.beq then firstOfSorted seen fs else f :: firstOfSorted (o :: seen) fs
-
 end JinagaSpec

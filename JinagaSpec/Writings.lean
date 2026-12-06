@@ -39,8 +39,9 @@ allows, then that match, then the rest likewise (`cutOrders`): at most
 `2ⁿ · n` orders of `n` matches, not `n!`. A match's existential conditions
 likewise, but for one with no negative condition at any depth
 (`Condition.isPlain`), which is written in one place. The feeds this loses differ from one it keeps only in the order of
-their matches and in which match a filter is written on; `check-feeds`
-compares the writings' feeds with those of every order.
+their matches and in which match a filter is written on. That it loses no
+feed up to equivalence is an open claim, not proved and no longer checked
+(`docs/findings.md`, "Open claims").
 
 **The same writings for every writing.** The writings are enumerated from the
 specification's normal form (`Specification.normalize`, `NormalForm.lean`),
@@ -174,73 +175,5 @@ place (`Condition.isPlain`);
 each well formed. Two specifications with the same normal form have the same
 writings (`writings_normalize`). -/
 def Specification.writings (s : Specification) : List Specification := writingsOf s.normalize
-
-/-! ## A bound on the writings
-
-The writings are exponential in the matches of a level and the conditions of
-a match. A loader refuses a rule whose share specification has too many to
-enumerate (`RuleRefusal.tooManyWritings`, `Content.lean`), on a bound
-computed without enumerating them, from the counts `cutOrders` and `choices`
-multiply:
-
-* a level of `n` matches, `c` of them cuts (`Match.cuts`):
-  `(1 + c · 2ⁿ⁻¹) ·` the product of its matches' bounds;
-* a match with `e` existential conditions that are not plain
-  (`Condition.isPlain`): `min(e!, 1 + e · 2ᵉ⁻¹) ·` the product of the bounds
-  of the levels of all its existential conditions;
-* a specification: its matches' bound, as a level, times the product of the
-  bounds of its child specifications' levels, at every depth.
-
-Not proved to bound `Specification.writings`: `check-feeds` checks it. -/
-
-/-- `n!`. -/
-def factorial (n : Nat) : Nat := (List.range n).foldl (fun a i => a * (i + 1)) 1
-
-mutual
-  /-- The bound on the writings of a level. -/
-  def levelBound (ms : List Match) : Nat :=
-    (1 + (ms.filter (·.cuts)).length * 2 ^ (ms.length - 1)) * matchesBound ms
-  termination_by (sizeOf ms, 1)
-
-  /-- The product of the matches' bounds. -/
-  def matchesBound : List Match → Nat
-    | [] => 1
-    | .mk _ cs :: rest => conditionsBound cs * matchesBound rest
-  termination_by ms => (sizeOf ms, 0)
-
-  /-- The bound on the writings of a match's conditions. -/
-  def conditionsBound (cs : List Condition) : Nat :=
-    let e := (cs.filter fun c => !c.isPath && !c.isPlain).length
-    min (factorial e) (1 + e * 2 ^ (e - 1)) * existentialsBound cs
-  termination_by (sizeOf cs, 1)
-
-  /-- The product of the bounds of the existential conditions' levels. -/
-  def existentialsBound : List Condition → Nat
-    | [] => 1
-    | .path _ :: cs => existentialsBound cs
-    | .existential _ ms :: cs => levelBound ms * existentialsBound cs
-  termination_by cs => (sizeOf cs, 0)
-end
-
-mutual
-  def projectionBound : Projection → Nat
-    | .fact _ => 1
-    | .composite cs => componentsBound cs
-
-  /-- The product of the child specifications' bounds. -/
-  def componentsBound : List Component → Nat
-    | [] => 1
-    | .specification _ ms p :: cs => levelBound ms * projectionBound p * componentsBound cs
-    | _ :: cs => componentsBound cs
-end
-
-/-- The bound on the writings of the specification (above). It does not
-depend on the order of any level or of any match's conditions. -/
-def Specification.writingBound (s : Specification) : Nat :=
-  levelBound s.matchList * projectionBound s.projection
-
-/-- The most writings a loader enumerates for a rule (jinaga-spec#104's
-limit): about a second in the TypeScript port. -/
-def writingLimit : Nat := 1000
 
 end JinagaSpec

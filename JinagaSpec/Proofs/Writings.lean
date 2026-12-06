@@ -9,9 +9,7 @@ import JinagaSpec.Proofs.NormalForm
 A rule's feeds are the feeds of the writings of its share specification, in
 the orders the scope allows whose cuts its feeds need, that connect every
 feed (`Rule.writingFeeds`, `Specification.writings`), one of each class kept
-as its established feeds (`Rule.established`, jinaga-spec#134). `Rule.feeds`,
-one of each normal form, is no longer read by any decision and goes in the
-second phase of jinaga-spec#134. The writings are enumerated from the specification's normal form, so two
+as its established feeds (`Rule.established`, jinaga-spec#134). The writings are enumerated from the specification's normal form, so two
 writings of a rule have the same feeds by construction, and so the same
 answer from every decision built on them:
 
@@ -19,8 +17,8 @@ answer from every decision built on them:
   specification written again, its unknowns renamed legally and the matches
   of every level and the conditions of every match in any order, has the same
   normal form;
-* `Rule.writingFeeds_normalize`, `Rule.established_normalize` (jinaga-spec#134),
-  `Rule.feeds_normalize` (`Rule.feeds_rewrites`), and through the established
+* `Rule.writingFeeds_normalize`, `Rule.established_normalize` (jinaga-spec#134,
+  `Rule.established_rewrites`), and through the established
   feeds `Rule.covers_normalize`, `Rule.shares_normalize`,
   `Rule.assignments_normalize`;
 * for a policy whose rules are each written again
@@ -128,10 +126,6 @@ theorem Rule.established_normalize (hs : R.share.normalize = R'.share.normalize)
     R.established = R'.established := by
   simp only [Rule.established, Rule.writingFeeds_normalize hs]
 
-/-- **Two writings of a rule have the same feeds.** -/
-theorem Rule.feeds_normalize (hs : R.share.normalize = R'.share.normalize) : R.feeds = R'.feeds := by
-  simp only [Rule.feeds, Rule.writingFeeds_normalize hs]
-
 theorem Rule.userProof_normalize (hs : R.share.normalize = R'.share.normalize) (hu : R.user = R'.user) :
     R.userProof = R'.userProof := by
   have hg : R.share.given = R'.share.given := by
@@ -160,12 +154,12 @@ theorem Rule.covers_normalize (hs : R.share.normalize = R'.share.normalize) (hu 
 theorem Rule.shares_normalize (hs : R.share.normalize = R'.share.normalize) : R.shares = R'.shares := by
   funext f; simp only [Rule.shares, Rule.candidates, Rule.established_normalize hs]
 
-/-- **A rule written again has the same feeds**: its unknowns renamed legally,
-and the matches of every level and the conditions of every match in any
-order. The other theorems of this section follow likewise from
+/-- **A rule written again has the same established feeds**: its unknowns
+renamed legally, and the matches of every level and the conditions of every
+match in any order. The other theorems of this section follow likewise from
 `Specification.normalize_rewrites`. -/
-theorem Rule.feeds_rewrites (h : R.share.Rewrites R'.share) : R.feeds = R'.feeds :=
-  Rule.feeds_normalize (Specification.normalize_rewrites h)
+theorem Rule.established_rewrites (h : R.share.Rewrites R'.share) : R.established = R'.established :=
+  Rule.established_normalize (Specification.normalize_rewrites h)
 
 /-! ## A policy whose rules are written again -/
 

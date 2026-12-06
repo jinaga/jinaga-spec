@@ -370,32 +370,6 @@ theorem Rule.Names_none {R : Rule} : R.Names g none a ↔ R.user = none := by
 theorem Rule.names_sound {R : Rule} (h : R.names g u a = true) : R.Names g u a :=
   (Rule.names_iff.1 h).imp_right fun ⟨q, hq, _, hy⟩ => ⟨q, hq, hy⟩
 
-theorem mem_of_mem_firstOfNormalForms :
-    ∀ {seen fs : List Specification} {f : Specification}, f ∈ firstOfNormalForms seen fs → f ∈ fs
-  | _, [], _, h => by simp [firstOfNormalForms] at h
-  | _, _ :: _, _, h => by
-    simp only [firstOfNormalForms] at h
-    split at h
-    · exact List.mem_cons_of_mem _ (mem_of_mem_firstOfNormalForms h)
-    · rcases List.mem_cons.1 h with rfl | h
-      · exact List.mem_cons_self ..
-      · exact List.mem_cons_of_mem _ (mem_of_mem_firstOfNormalForms h)
-
-theorem mem_of_mem_firstOfSorted :
-    ∀ {seen fs : List Specification} {f : Specification}, f ∈ firstOfSorted seen fs → f ∈ fs
-  | _, [], _, h => by simp [firstOfSorted] at h
-  | _, _ :: _, _, h => by
-    simp only [firstOfSorted] at h
-    split at h
-    · exact List.mem_cons_of_mem _ (mem_of_mem_firstOfSorted h)
-    · rcases List.mem_cons.1 h with rfl | h
-      · exact List.mem_cons_self ..
-      · exact List.mem_cons_of_mem _ (mem_of_mem_firstOfSorted h)
-
-/-- A rule's feed is a feed of a writing of it that connects every feed. -/
-theorem Rule.writingFeeds_of_feeds {R : Rule} {f : Specification} (h : f ∈ R.feeds) : f ∈ R.writingFeeds :=
-  mem_of_mem_firstOfSorted (mem_of_mem_firstOfNormalForms h)
-
 /-- What a rule that covers a feed says: some writing feed of the rule
 (`Rule.writingFeeds`) corresponds to the feed, and under the assignment that
 correspondence fixes the rule names `u` (`Rule.covers_iff`). -/

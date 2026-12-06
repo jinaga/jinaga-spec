@@ -87,4 +87,4 @@
  "name": "load-eight-negatives",
  "established": 1025,
  "description":
- "The rule with eight negative conditions on one match (`rule-with-too-many-writings`, `unmarkedDocuments`), which the loader still refuses for its writings (jinaga-spec#113; removing that refusal is the second phase of jinaga-spec#134). Its 6930 writing feeds make 1025 established feeds, `1 + 8 · 2⁷`, each mark's type telling them apart."}
+ "The rule with eight negative conditions on one match (`rule-with-eight-marks`, `unmarkedDocuments`), which the loader accepts: it refuses no rule for its size (jinaga-spec#113, jinaga-spec#134). Its 6930 writing feeds make 1025 established feeds, `1 + 8 · 2⁷`, each mark's type telling them apart."}

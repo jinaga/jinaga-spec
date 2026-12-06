@@ -1365,11 +1365,6 @@ theorem Specification.normalize_eq_iff {s t : Specification} :
   have h := (Specification.normalize_rewrites hs).trans (Specification.normalize_rewrites ht).symm
   simpa only [Specification.normalize, Specification.erase, Projection.erase_erase] using h
 
-/-- A specification that sorts as another has its normal form, so
-`firstOfSorted` drops no normal form. -/
-theorem Specification.normalize_sorted (s : Specification) : s.sorted.normalize = s.normalize :=
-  (Specification.normalize_reorders s.reorders_sorted).symm
-
 theorem Specification.normalize_given (s : Specification) : s.normalize.given = s.given := by
   obtain ⟨o, ho, -⟩ := s.erase.leastNamed_spec
   rw [Specification.normalize, ho]

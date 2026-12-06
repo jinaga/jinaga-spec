@@ -18,9 +18,6 @@
 #   stream, cascade and connectivity mutants). A mutant caught here and by no vector
 #   needs a vector distilled from the history that catches it.
 #
-# A claim that is checked but not proved is also checked in scripts/verify.sh,
-# at a size that keeps it short, citing the claim, until it is proved
-# (`check-feeds claims`); the full check-feeds here covers it at full size.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.elan/bin:$PATH"
@@ -50,10 +47,7 @@ echo "== Randomized check of inversion"
 grep -E "^specifications|^complete|^sound|^by rule|^batches|^exact|caught|^reorder" "$logs/inverse-1"
 
 echo "== Randomized check of feeds"
-for seed in 1 2; do grep -E "^new client|^specifications|^shape|^antitone|^cover|^page|^deferral|^exact deferral|caught|^connected|^rule feeds|^writing bound" "$logs/feeds-$seed"; done
-for seed in 1 2; do
-  grep -q "^writing bound: exceeded on 0 of [1-9]" "$logs/feeds-$seed" || { echo "feeds-$seed: the writing bound was not checked, or exceeded"; exit 1; }
-done
+for seed in 1 2; do grep -E "^new client|^specifications|^shape|^antitone|^cover|^page|^deferral|^exact deferral|caught|^connected" "$logs/feeds-$seed"; done
 
 echo "== Randomized check of the content store"
 for seed in 1 2; do grep -E "^histories|^real|^admits_local|^readFacts_local|^streams|mutant" "$logs/content-$seed"; done

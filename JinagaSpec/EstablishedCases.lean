@@ -150,7 +150,7 @@ def establishedCases : List EstablishedCase := [
     rule := { share := threeTags, user := none }
     catches := ["established: drop a writing feed only when it is written alike"] },
   { name := "load-eight-negatives"
-    description := "The rule with eight negative conditions on one match (`rule-with-too-many-writings`, `unmarkedDocuments`), which the loader still refuses for its writings (jinaga-spec#113; removing that refusal is the second phase of jinaga-spec#134). Its 6930 writing feeds make 1025 established feeds, `1 + 8 · 2⁷`, each mark's type telling them apart."
+    description := "The rule with eight negative conditions on one match (`rule-with-eight-marks`, `unmarkedDocuments`), which the loader accepts: it refuses no rule for its size (jinaga-spec#113, jinaga-spec#134). Its 6930 writing feeds make 1025 established feeds, `1 + 8 · 2⁷`, each mark's type telling them apart."
     rule := { share := unmarkedDocuments, user := some groupMembers } },
   { name := "tied-givens-second-correspondence"
     description := "The rule `groupPair`, symmetric in its two givens of one type, and the same feed requested with its givens named otherwise. Both bijections of the givens are correspondences, in this order: `g1` as `a`, then `g1` as `b`. A rule whose user query reads `a` names a reader under only one of them (the fact read case of the same name), so every correspondence is kept, not the first."
