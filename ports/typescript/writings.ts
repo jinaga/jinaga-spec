@@ -1,7 +1,7 @@
 // A port of JinagaSpec/Writings.lean (jinaga-spec#104): every writing of a
 // specification in an order its scope allows. A rule's feeds are those of
 // every writing of its share specification that connects them
-// (`ruleFeeds`, ./content-store.ts), not those of the order it is written in.
+// (`writingFeeds`, ./content-store.ts), not those of the order it is written in.
 //
 // A writing has the matches of each level (its own, those of each
 // existential condition at any depth, and those of each child specification)
@@ -357,62 +357,6 @@ export const writings = (s: Specification): Specification[] => writingsOf(normal
 export function writingsOf(n: Specification): Specification[] {
     return levelWritings(n.matches).flatMap(ms => projectionWritings(n.projection).map(p => ({ ...n, matches: ms, projection: p })))
         .filter(w => isWellFormed(w));
-}
-
-/* ---------------- A bound on the writings ---------------- */
-
-const factorial = (n: number): number => n <= 1 ? 1 : n * factorial(n - 1);
-const product = (ns: number[]): number => ns.reduce((a, b) => a * b, 1);
-
-/** The bound on the writings of a level: `(1 + c · 2ⁿ⁻¹) ·` its matches' bounds (`levelBound`). */
-const levelBound = (ms: Match[]): number =>
-    (1 + ms.filter(cuts).length * 2 ** Math.max(ms.length - 1, 0)) * product(ms.map(m => conditionsBound(m.conditions)));
-
-/** The bound on the writings of a match's conditions (`conditionsBound`). */
-const conditionsBound = (cs: Condition[]): number => {
-    const e = cs.filter(c => c.type !== "path" && !isPlainCondition(c)).length;
-    return Math.min(factorial(e), 1 + e * 2 ** Math.max(e - 1, 0)) *
-        product(cs.flatMap(c => c.type === "path" ? [] : [levelBound(c.matches)]));
-};
-
-const projectionBound = (p: Projection): number =>
-    p.type !== "composite" ? 1 : product(p.components.flatMap(c => c.type !== "specification" ? [] :
-        [levelBound(c.matches) * projectionBound(c.projection)]));
-
-/**
- * The bound on the writings of the specification, computed without
- * enumerating them (`Specification.writingBound`): a loader refuses a rule
- * whose share specification's exceeds `writingLimit` (jinaga-spec#104's limit,
- * `Rule.check`).
- */
-export const writingBound = (s: Specification): number => levelBound(s.matches) * projectionBound(s.projection);
-
-/** The most writings a loader enumerates for a rule (`writingLimit`). */
-export const writingLimit = 1000;
-
-/**
- * The specifications but those whose normal form is that of one before them
- * (`firstOfNormalForms`).
- */
-export function firstOfNormalForms(fs: Specification[]): Specification[] {
-    const seen = new Set<string>();
-    return fs.filter(f => {
-        const key = specKey(normalize(f)).join(",");
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-    });
-}
-
-/** The specifications but those that sort as one before them (`firstOfSorted`): they have its normal form. */
-export function firstOfSorted(fs: Specification[]): Specification[] {
-    const seen = new Set<string>();
-    return fs.filter(f => {
-        const key = specKey(sorted(f)).join(",");
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-    });
 }
 
 /** Every match, at any depth of condition, has a path condition (`isRootedMatches`). */

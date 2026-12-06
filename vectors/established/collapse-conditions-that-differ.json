@@ -1,0 +1,123 @@
+{"writingFeeds": 2,
+ "source": "jinaga-spec#134",
+ "sized": [],
+ "shareText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    e: Document [\n        e->group: Group = g\n        !E {\n            f: Flag [\n                f->target: Document = d\n            ]\n        }\n    ]\n} => e\n",
+ "share":
+ {"projection": {"type": "fact", "label": "e"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Document", "name": "e"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Flag", "name": "f"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "target"}],
+          "labelRight": "d"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "requestSize": 11,
+ "name": "collapse-conditions-that-differ",
+ "feedText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    e: Document [\n        e->group: Group = g\n        !E {\n            f: Flag [\n                f->target: Document = d\n            ]\n        }\n        !E {\n            f2: Flag [\n                f2->target: Document = e\n            ]\n        }\n    ]\n} => e\n",
+ "feed":
+ {"projection": {"type": "fact", "label": "e"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Document", "name": "e"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Flag", "name": "f"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "target"}],
+          "labelRight": "d"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Flag", "name": "f2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "target"}],
+          "labelRight": "e"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "establishedFeedsText":
+ ["(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Document [\n        u1->group: Group = g\n    ]\n    u2: Flag [\n        u2->target: Document = u0\n    ]\n}\n",
+  "(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Document [\n        u1->group: Group = g\n        !E {\n            u2: Flag [\n                u2->target: Document = u0\n            ]\n        }\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Document", "name": "u1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Flag", "name": "u2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "target"}],
+       "labelRight": "u0"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Document", "name": "u1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Flag", "name": "u2"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "target"}],
+           "labelRight": "u0"}]}],
+       "exists": false}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "established": 2,
+ "description":
+ "The rule `flaggedPair`, the second of two documents while the first is not flagged, and the feed `flaggedPairBoth`, which flags the second too. Its two conditions' counts agree with the rule's one condition, so the counts check leaves the rule's filtered feed; but they are not one condition, so the request keeps both, is larger than that feed, and the size check refuses it. A collapse that dropped a condition whose counts agree with one before it would drop the second flag and admit a feed the rule does not have. Without the size check, the request would be labelled and correspond to nothing.",
+ "counted": [1],
+ "correspondences": [],
+ "candidates": []}

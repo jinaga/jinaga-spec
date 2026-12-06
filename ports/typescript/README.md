@@ -112,33 +112,18 @@ with `fact-read.ts` under its rules and under `rewritten`, the same rules
 written another way, and each reader's Relevant(u, G) (`relevant` on the
 store) must equal the vector's under both (jinaga-spec#104).
 
-**Rule feeds are a constant of the policy.** `ruleFeeds` enumerates the
-rule's writings, which grow exponentially with its matches and negative
-conditions, and normalizes each writing feed but those that sort as one
-before them (`firstOfSorted`). This reference port computes them once per
-rule object (`WeakMap`); an implementation computes them once per rule when
-it loads the policy and keeps them for its life, as the Lean checks do
-(`Prepared`, `ContentMutants.lean`). The normal form vectors (`npm run --silent normal-form`) pin the
+**Established feeds are a constant of the policy.** `established`
+(`content-store.ts`) enumerates the rule's writing feeds, which grow
+exponentially with its matches and negative conditions, and keeps one of
+each class (`establish`). This reference port computes them once per rule
+object (`WeakMap`); an implementation computes them once per rule when it
+loads the policy and keeps them for its life. No rule is refused for its
+size (jinaga-spec#134): what a request costs is bounded by the established
+feeds (`Rule.request_cost`). The normal form vectors (`npm run --silent normal-form`) pin the
 canonical forms and their keys, and pairs that are one writing or not, and
 check five mutants of the procedure, among them the least `specKey` alone
 with no trace, on the vectors of at most 20 unknowns, the search without
-pruning only on those of at most 1000 leaves (`vectors/README.md`). It must also refuse at load, as `checkRule` does (`tooManyWritings`),
-a rule whose bound on its writings exceeds 1000 (`docs/findings.md`, "A
-rule's feeds are those of every writing of it"): a level of `n` matches,
-`c` of them with a negative condition, contributes `1 + c · 2ⁿ⁻¹` orders; a
-match with `e` existential conditions that are not plain positive ones,
-`min(e!, 1 + e · 2ᵉ⁻¹)`; and the bounds of nested levels and child
-specifications multiply. The normal form (`normalize` in `writings.ts`, the
-port of `NormalForm.lean`) names the unknowns canonically by the procedure of
-`label.ts` (the port of `Label.lean`: colour refinement, the first smallest
-cell of two or more as the target cell, the leaf of least key with its trace
-first, `fullKey`, and invariant and automorphism pruning), run on the
-specification's graph (`specEdges`, `specGraph`), built once and recoloured at each
-node of the search (`individualize`), and sorts by a structural key whose
-names are compared by code point (`Array.from`), not by UTF-16 code unit,
-as Lean's `String.toList` does. Each rule's `normalForm` in the content and
-fact read vectors must equal the port's `normalize` of its share
-specification.
+pruning only on those of at most 1000 leaves (`vectors/README.md`).
 
 Each history runs a second time against `content-cache.ts`, the port of
 `JinagaSpec/ContentCache.lean` (or the `CachedContentStore` that `CACHE_PORT`
@@ -168,16 +153,13 @@ throws with the index and refusal `checkPolicy` returns. `checkRule` runs,
 cheapest first, `isWellFormed` of the share specification (and no
 conditions on a given, as `bound` refuses them), `isRootedDeep`,
 `userBound` (the user query, if any, passes `bound` with the share
-specification's givens), `writingBound` against `writingLimit` (1000, jinaga-spec#104's limit, so
-that the writings are enumerated only for a rule with few), and
-`isConnectable`, and returns `notWellFormed`, `notRooted`, `userNotBound`,
-`tooManyWritings`, `notConnectable`,
+specification's givens), and `isConnectable`, and returns `notWellFormed`,
+`notRooted`, `userNotBound`, `notConnectable`,
 or null (`Rule.check`, decided by `Rule.check_eq_none`). The handlers do not
 call it: like Lean's, they run on any policy, and the vectors whose rules it
 refuses (`refusal` not null: `rule-declares-reserved-label`,
 `rule-match-without-a-path`, `rule-user-query-without-a-path`,
-`user-query-not-bound`, `rule-with-too-many-writings`,
-`rule-without-connected-order`) check what
+`user-query-not-bound`, `rule-without-connected-order`) check what
 they answer all the same. T6 on the content read (`admits_local`,
 `read_local`) asks only that every rule be connectable, which a policy
 `loadPolicy` accepts is.
@@ -237,10 +219,10 @@ Runs each `vectors/fact-read/` history against `fact-read.ts`, the port of
 either), a refusal (403 to a user, 401 with the challenge to an anonymous
 reader) unless the rules admit the proof (`distributes`: every feed
 has the canonical form of some rule's feed, tuple included, under whose
-assignment the rule names the reader; a rule's feeds, `ruleFeeds`, are those
-of every writing of its share specification that connects them, enumerated
-by `writings.ts` from its normal form, one of each normal form,
-jinaga-spec#104), where `projectsOutputs` asks that every projected label
+assignment the rule names the reader; a rule's feeds, `established`, are one
+of each class of the feeds of every writing of its share specification that
+connects them, enumerated by `writings.ts` from its normal form,
+jinaga-spec#104 and jinaga-spec#134), where `projectsOutputs` asks that every projected label
 at every depth names an output or is reached from one, and
 otherwise the specification's results (`readsOf`). Each response must equal
 the vector's, results compared as sets of rows. `feeds(user, proof)`
@@ -291,8 +273,8 @@ correspondence fixes (`feedUserProofs`), has a candidate row naming the
 reader (`mayChange`); a feed that is not bound (`bound`) is answered 400
 and never wakes. Every answer must equal the vector's,
 tuples compared as a set. `feedUserProofs` is built on `assignments`, the
-list `covers` iterates, over every connected writing's feeds (`ruleFeeds`,
-jinaga-spec#104). Then twelve mutants (wake only on the feed's own
+list `covers` iterates, over the rule's established feeds (`established`,
+jinaga-spec#134). Then twelve mutants (wake only on the feed's own
 inverses; wake only on the results a user query gains; serve a woken page
 without the distribution check; wake on every batch; wake on a user query's
 candidates for any reader; answer a feed that is not bound as one that is;
@@ -300,36 +282,6 @@ wake a stream of a feed that is not bound; wake on the user queries of a rule's 
 written; let a rule with a user query name an anonymous reader; refuse an
 anonymous subscriber 403; refuse a user 401; refuse an anonymous subscriber
 401 a feed no rule has) must each fail some vector. Needs no jinaga.js checkout.
-
-## Membership vectors
-
-```
-npm run membership
-npx tsx run-membership-vectors.ts DIR   # instances from check-feeds membership-timing dump DIR
-```
-
-`membership.ts` is the port of `JinagaSpec/Membership.lean` (jinaga-spec#116),
-line for line: given a rule and a requested feed, `correspondencesOf` finds
-the correspondences of the feed's givens under which some feed of a connected
-writing of the rule's normal form corresponds to it. For a normal form in the
-fragment (`isSearchFragment`: every condition a path condition with roles or
-a negative condition on one match of path conditions to its owner, no child
-specification, every declared label distinct and none a given's), it searches
-without listing the writings (`flatCorresponds`): it embeds the feed's form
-into the rule's matches (`embedNodes`), plans one writing (`flatCut`,
-`flatKeep`, `flatPlan`) and checks its feeds (`flatCheck`). Where the planned
-writing is not one the check covers, and for any rule outside the fragment,
-the definition decides (`Rule.writingCorrespondences`). Lean proves the result
-the definition's (`Rule.correspondencesOf_eq`). Each `vectors/membership/`
-vector's `correspondences` must equal `correspondencesOf`'s, and its normal
-form the port's. Four fragment mutants, each trusting the search on rules
-outside the fragment (positive conditions, equalities, child
-specifications, repeated labels), must each fail a vector that names it.
-
-`content-store.ts`'s `assignments` and `shares`, and so `covers`, the fact
-read and the stream's wake-ups, read the rule's established feeds
-(`established`, below), as Lean's `Rule.covers` and T7 do, not the search.
-Needs no jinaga.js checkout.
 
 ## Established feed vectors
 
@@ -341,14 +293,23 @@ npm run established
 (jinaga-spec#134). When a policy is loaded, `establish` keeps one of the
 rule's writing feeds (`writingFeeds`) of each class, keyed by `feedKey`: the
 used givens and the canonical key with each given its own colour. A request
-filters the established feeds by `countsAgree` (`candidates`) and takes every
-correspondence to each (`content-store.ts`, `assignments`); Lean proves that
-admits what every writing feed does under every correspondence
-(`Rule.covers_iff`). `content-store.ts` caches the established feeds per rule
-(`established`). `ruleFeeds` (`Rule.feeds`) is kept unread until phase 2
-removes it. Each `vectors/established/` vector's counts, established feeds,
-candidates and correspondences must match; the runner prints the load and
-request time of each.
+collapses the requested feed's form (`collapse`, `request`), filters the
+established feeds by `countsAgree`, then by the request's `size`, then by
+`histogramsAgree` (`candidates`), and takes every correspondence to each,
+labelling the request (`requestCorrespondences`; `content-store.ts`,
+`assignments`). Lean proves that admits what every writing feed does under
+every correspondence (`Rule.covers_iff`), that no pre-check refuses a
+correspondence (`Rule.mem_candidates`), and that the request's cost is
+bounded by the established feeds (`Rule.request_cost`). `content-store.ts`
+caches the established feeds per rule (`established`). Each
+`vectors/established/` vector's counts, established feeds, request size,
+the places each pre-check leaves and correspondences must match; the runner
+prints the load and request time of each. It also runs the request with
+each of fourteen mutants (`establishedMutants`, `ContentMutants.lean`, but
+the two that change the load): skip the collapse, collapse the top level
+only, collapse conditions whose counts agree, no size check, no histogram
+check, the histogram with the givens in written order, and the phase-1
+counts and correspondence mutants; each must fail some vector.
 
 ## Content-hash vectors
 

@@ -1,0 +1,83 @@
+{"writingFeeds": 1,
+ "source": "jinaga-spec#134",
+ "sized": [0],
+ "shareText":
+ "(g: Group) {\n    a: Node [\n        a->group: Group = g\n    ]\n    b: Node [\n        b->parent: Node = a\n    ]\n    c: Node [\n        c->parent: Node = b\n    ]\n} => c\n",
+ "share":
+ {"projection": {"type": "fact", "label": "c"},
+  "matches":
+  [{"unknown": {"type": "Node", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Node", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a"}]},
+   {"unknown": {"type": "Node", "name": "c"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "b"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "requestSize": 7,
+ "name": "histogram-star-against-chain",
+ "feedText":
+ "(g: Group) {\n    a: Node [\n        a->group: Group = g\n    ]\n    b: Node [\n        b->parent: Node = a\n    ]\n    c: Node [\n        c->parent: Node = a\n    ]\n} => c\n",
+ "feed":
+ {"projection": {"type": "fact", "label": "c"},
+  "matches":
+  [{"unknown": {"type": "Node", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Node", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a"}]},
+   {"unknown": {"type": "Node", "name": "c"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+      "labelRight": "a"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "establishedFeedsText":
+ ["(g: Group) {\n    u0: Node [\n        u0->group: Group = g\n    ]\n    u1: Node [\n        u1->parent: Node = u0\n    ]\n    u2: Node [\n        u2->parent: Node = u1\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Node", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Node", "name": "u1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+       "labelRight": "u0"}]},
+    {"unknown": {"type": "Node", "name": "u2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
+       "labelRight": "u1"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "established": 1,
+ "description":
+ "The rule `nodeChain`, a chain of three nodes under a group, and the feed `nodeStar`, a star of three. Their counts agree, three nodes and the roles `group` and `parent`, and they are of one size; but the star's first node has two children, and colour refinement tells it from every node of the chain. The histogram check refuses it before it is labelled.",
+ "counted": [0],
+ "correspondences": [],
+ "candidates": []}

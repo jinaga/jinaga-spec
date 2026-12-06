@@ -287,8 +287,7 @@ that names a label out of scope). -/
 theorem feed_erase {P : Policy} (r : Replicator) (user : Option User) (f : Proof)
     (hb : ({ f with spec := f.spec.erase } : Proof).bound = f.bound) :
     r.feed P user { f with spec := f.spec.erase } = r.feed P user f := by
-  have hc : ∀ t, f.spec.erase.correspondences t = f.spec.correspondences t := fun _ => correspondences_key rfl rfl
-  simp only [Replicator.feed, Rule.covers, Rule.assignments, hc, hb]; rfl
+  simp only [Replicator.feed, Rule.covers, Rule.assignments, hb]; rfl
 
 /-- **T5, the content read.** Two bound proofs whose specifications differ
 only in fact, field and hash projections, run with the same givens, get the

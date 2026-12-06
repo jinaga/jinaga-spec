@@ -7,9 +7,10 @@ Rules and requested feeds for the established feed vectors
 (`vectors/established/`). A **load** case pins a rule's established feeds
 (`Rule.established`): how many writing feeds there are, how many established
 feeds they make, and, when there are few, each one's text. A **request** case
-adds a requested feed and pins which established feeds the counts check
-leaves (`Rule.candidates`) and every correspondence of the feed to each
-(`Specification.correspondences`). Each case names the mutants of the
+adds a requested feed and pins the size of its request
+(`Specification.request`, collapsed), which established feeds the counts,
+size and histogram checks leave in turn (`Rule.candidates`), and every
+correspondence of the feed to each (`Specification.requestCorrespondences`). Each case names the mutants of the
 established feeds (`establishedMutants`, `ContentMutants.lean`) it must
 catch; the generator refuses a case that does not catch them, or a set of
 cases that leaves a mutant uncaught.
@@ -131,6 +132,52 @@ def threeTags : Specification :=
       notExists [unknown s!"r{i}" "Removal" [path [role "tag" "Tag"] s!"t{i}"]]]
   spec [("g", "Group")] (unknown "d" "Document" [path [role "group" "Group"] "g"] :: [1, 2, 3].map tag) (fact "d")
 
+/-- A group's documents not deleted, or deleted and restored:
+`(g: Group) { d: Document [ d->group: Group = g, !E { x: Deleted [ x->document: Document = d,
+!E { r: Restored [ r->deleted: Deleted = x ] } ] } ] } => d`. -/
+def restorableDocuments : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
+    notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d",
+      notExists [unknown "r" "Restored" [path [role "deleted" "Deleted"] "x"]]]]]] (fact "d")
+
+/-- The same, with the restoration written twice inside the deletion:
+`… !E { x: Deleted [ x->document: Document = d, !E { r1: Restored [ … ] }, !E { r2: Restored [ … ] } ] } …`. -/
+def restorableTwice : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
+    notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d",
+      notExists [unknown "r1" "Restored" [path [role "deleted" "Deleted"] "x"]],
+      notExists [unknown "r2" "Restored" [path [role "deleted" "Deleted"] "x"]]]]]] (fact "d")
+
+/-- Two documents of a group, the second while the first is not flagged:
+`(g: Group) { d: Document [ d->group: Group = g ] e: Document [ e->group: Group = g,
+!E { f: Flag [ f->target: Document = d ] } ] } => e`. -/
+def flaggedPair : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+    unknown "e" "Document" [path [role "group" "Group"] "g",
+      notExists [unknown "f" "Flag" [path [role "target" "Document"] "d"]]]] (fact "e")
+
+/-- The same, the second document not flagged either:
+`… e: Document [ e->group: Group = g, !E { f: Flag [ f->target: Document = d ] },
+!E { f2: Flag [ f2->target: Document = e ] } ] …`. Its two conditions' counts
+agree, one flag and one role each, but they flag different documents. -/
+def flaggedPairBoth : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+    unknown "e" "Document" [path [role "group" "Group"] "g",
+      notExists [unknown "f" "Flag" [path [role "target" "Document"] "d"]],
+      notExists [unknown "f2" "Flag" [path [role "target" "Document"] "e"]]]] (fact "e")
+
+/-- A chain of three nodes under a group:
+`(g: Group) { a: Node [ a->group: Group = g ] b: Node [ b->parent: Node = a ] c: Node [ c->parent: Node = b ] } => c`. -/
+def nodeChain : Specification :=
+  spec [("g", "Group")] [unknown "a" "Node" [path [role "group" "Group"] "g"],
+    unknown "b" "Node" [path [role "parent" "Node"] "a"], unknown "c" "Node" [path [role "parent" "Node"] "b"]] (fact "c")
+
+/-- A star of three nodes under a group, `c->parent: Node = a` where the
+chain has `b`: as many facts of each type, the same roles, the same size. -/
+def nodeStar : Specification :=
+  spec [("g", "Group")] [unknown "a" "Node" [path [role "group" "Group"] "g"],
+    unknown "b" "Node" [path [role "parent" "Node"] "a"], unknown "c" "Node" [path [role "parent" "Node"] "a"]] (fact "c")
+
 structure EstablishedCase where
   name : String
   description : String
@@ -150,7 +197,7 @@ def establishedCases : List EstablishedCase := [
     rule := { share := threeTags, user := none }
     catches := ["established: drop a writing feed only when it is written alike"] },
   { name := "load-eight-negatives"
-    description := "The rule with eight negative conditions on one match (`rule-with-too-many-writings`, `unmarkedDocuments`), which the loader still refuses for its writings (jinaga-spec#113; removing that refusal is the second phase of jinaga-spec#134). Its 6930 writing feeds make 1025 established feeds, `1 + 8 · 2⁷`, each mark's type telling them apart."
+    description := "The rule with eight negative conditions on one match (`rule-with-eight-marks`, `unmarkedDocuments`), which the loader accepts: it refuses no rule for its size (jinaga-spec#113, jinaga-spec#134). Its 6930 writing feeds make 1025 established feeds, `1 + 8 · 2⁷`, each mark's type telling them apart."
     rule := { share := unmarkedDocuments, user := some groupMembers } },
   { name := "tied-givens-second-correspondence"
     description := "The rule `groupPair`, symmetric in its two givens of one type, and the same feed requested with its givens named otherwise. Both bijections of the givens are correspondences, in this order: `g1` as `a`, then `g1` as `b`. A rule whose user query reads `a` names a reader under only one of them (the fact read case of the same name), so every correspondence is kept, not the first."
@@ -163,9 +210,10 @@ def establishedCases : List EstablishedCase := [
     rule := { share := pairedDocuments, user := some firstGroupMembers }
     feed := some pairedDeletions
     catches := ["established: stop at the first established feed that corresponds",
-      "established: every bijection of the givens once the feeds are equivalent, ignoring start facts"] },
+      "established: every bijection of the givens once the feeds are equivalent, ignoring start facts",
+      "request: histogram with the givens in the order they are written"] },
   { name := "counts-larger-than-every-feed"
-    description := "The rule `undeletedDocuments`, whose feeds have at most two facts, and a requested feed of three: a group's documents, their comments and the comments' replies. The counts check leaves no established feed, so no correspondence is computed for this feed. A feed whose counts agree with an established feed's is still labelled itself, at a cost the policy's counts bound only by its number of facts, and a feed that repeats a condition is not bounded by them at all (docs/findings.md, \"Established feeds\", Cost)."
+    description := "The rule `undeletedDocuments`, whose feeds have at most two facts, and a requested feed of three: a group's documents, their comments and the comments' replies. The counts check leaves no established feed, so no correspondence is computed for this feed."
     rule := { share := undeletedDocuments, user := none }
     feed := some documentComments
     catches := ["established: compute a correspondence to every established feed"] },
@@ -175,10 +223,10 @@ def establishedCases : List EstablishedCase := [
     feed := some ownedDeletions
     catches := ["established: count the facts only"] },
   { name := "counts-condition-twice"
-    description := "The rule `undeletedDocuments` and its filtered feed with the negative condition written twice. Two alike conditions are one, as the canonical key reads conditions as a set, so the feed is one with the rule's filtered feed. A counts check that counted the conditions, not compared them as a set, would refuse it."
+    description := "The rule `undeletedDocuments` and its filtered feed with the negative condition written twice. Two alike conditions are one, as the canonical key reads conditions as a set, so the feed is one with the rule's filtered feed. A counts check that counted the conditions, not compared them as a set, would refuse it. The request is collapsed before it is labelled: the repeat dropped, it is no larger than the rule's feed, and the size check leaves it. Labelled as written, it is larger, and the size check would refuse it."
     rule := { share := undeletedDocuments, user := none }
     feed := some undeletedTwice
-    catches := ["established: count the conditions"] },
+    catches := ["established: count the conditions", "request: skip the collapse"] },
   { name := "counts-fewer-givens"
     description := "The rule `groupPair`, a pair of two groups, and the feed `onePair`, a pair of one group requested with one given. Its form has the facts and roles of the rule's feed, two groups and a pair, but it uses one given, not two: the counts check compares the used givens' types too, and leaves no established feed."
     rule := { share := groupPair, user := none }
@@ -187,7 +235,22 @@ def establishedCases : List EstablishedCase := [
   { name := "symmetric-marks"
     description := "The rule `markedByRole`, five negative conditions of one type on one match told apart by their roles, and its feed that stops at the fourth mark, filtered by the four others written in reverse order. A mapping that pairs facts by type alone tries every pairing of the marks; colour refinement, which the canonical labelling runs, tells each mark by its role. The counts check leaves one of the 81 established feeds (`1 + 5 · 2⁴`, from 300 writing feeds), by the roles of the marks, and it corresponds."
     rule := { share := markedByRole, user := none }
-    feed := some markedByRoleFeed }
+    feed := some markedByRoleFeed },
+  { name := "collapse-nested-repeat"
+    description := "The rule `restorableDocuments`, a group's documents not deleted or restored, and its filtered feed with the restoration written twice inside the deletion. The request is collapsed innermost first: the repeat inside the deletion dropped, its size is 9; collapsed at the top level only, 12. A feed's filter holds no condition of its own (the rule's filtered feed is `!E { x: Deleted [ x->document = d ] }`), so no established feed's counts agree with this request, and it is refused before it is labelled either way: the vector pins the request's size."
+    rule := { share := restorableDocuments, user := none }
+    feed := some restorableTwice
+    catches := ["request: collapse the top level only"] },
+  { name := "collapse-conditions-that-differ"
+    description := "The rule `flaggedPair`, the second of two documents while the first is not flagged, and the feed `flaggedPairBoth`, which flags the second too. Its two conditions' counts agree with the rule's one condition, so the counts check leaves the rule's filtered feed; but they are not one condition, so the request keeps both, is larger than that feed, and the size check refuses it. A collapse that dropped a condition whose counts agree with one before it would drop the second flag and admit a feed the rule does not have. Without the size check, the request would be labelled and correspond to nothing."
+    rule := { share := flaggedPair, user := none }
+    feed := some flaggedPairBoth
+    catches := ["request: collapse conditions whose counts agree", "request: no size check"] },
+  { name := "histogram-star-against-chain"
+    description := "The rule `nodeChain`, a chain of three nodes under a group, and the feed `nodeStar`, a star of three. Their counts agree, three nodes and the roles `group` and `parent`, and they are of one size; but the star's first node has two children, and colour refinement tells it from every node of the chain. The histogram check refuses it before it is labelled."
+    rule := { share := nodeChain, user := none }
+    feed := some nodeStar
+    catches := ["request: no histogram check"] }
 ]
 
 end JinagaSpec

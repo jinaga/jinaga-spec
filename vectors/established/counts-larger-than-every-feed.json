@@ -1,5 +1,6 @@
 {"writingFeeds": 2,
  "source": "jinaga-spec#134",
+ "sized": [],
  "shareText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
  "share":
@@ -21,6 +22,7 @@
           "labelRight": "d"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "requestSize": 7,
  "name": "counts-larger-than-every-feed",
  "feedText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    c: Comment [\n        c->document: Document = d\n    ]\n    r: Reply [\n        r->comment: Comment = c\n    ]\n} => r\n",
@@ -85,6 +87,7 @@
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
  "established": 2,
  "description":
- "The rule `undeletedDocuments`, whose feeds have at most two facts, and a requested feed of three: a group's documents, their comments and the comments' replies. The counts check leaves no established feed, so no correspondence is computed for this feed. A feed whose counts agree with an established feed's is still labelled itself, at a cost the policy's counts bound only by its number of facts, and a feed that repeats a condition is not bounded by them at all (docs/findings.md, \"Established feeds\", Cost).",
+ "The rule `undeletedDocuments`, whose feeds have at most two facts, and a requested feed of three: a group's documents, their comments and the comments' replies. The counts check leaves no established feed, so no correspondence is computed for this feed.",
+ "counted": [],
  "correspondences": [],
  "candidates": []}

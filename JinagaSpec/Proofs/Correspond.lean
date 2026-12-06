@@ -38,6 +38,24 @@ theorem Form.key_sound {F G : Form} {O O' : List Name} (hF : F.Wf O) (hG : G.Wf 
   obtain ⟨-, hf, hq⟩ := aligned_of_equiv hF hG hk (canon_sound _ _ _ _ _ _ hF hG hlen hk)
   exact ⟨_, aligned_mem_bijections hF.1 hG.1 hk, hf, hq⟩
 
+/-- A bijection of the nodes, new to the labels around them, under which
+`Form.equiv` relates two forms is a renaming of the first onto the second
+(`Form.Corr`) that sends `O` to `O'` and each node as the bijection does. -/
+theorem Form.corr_of_equiv {F G : Form} {O O' : List Name} {lam : List (Name × Name)}
+    (hnd : O.Nodup) (hnd' : O'.Nodup) (hlen : O.length = O'.length) (hF : F.Wf O) (hG : G.Wf O')
+    (h1 : (lam.map (·.1)).Perm (F.nodes.map (·.name))) (hfr : fresh lam (O.zip O') = true)
+    (heq : F.equiv (lam ++ O.zip O') G = true) :
+    ∃ ρ, Form.Corr O ρ F G ∧ O.map ρ = O' ∧ ∀ q ∈ lam, ρ q.1 = q.2 := by
+  have hzip := zip_eq_graph hnd hlen
+  obtain ⟨hout, hinj, hgraph⟩ := extendBy_spec (E := F.nodes.map (·.name) ++ O)
+    (fun _ ha _ hb => alignWith_injOn hnd hnd' hlen ha hb)
+    (fresh_congr hzip ▸ hfr) fun x => by rw [List.mem_append, h1.mem_iff]
+  have hmap : O.map (extendBy lam (alignWith O' O)) = O' := by
+    rw [List.map_congr_left hout, map_alignWith hnd hlen]
+  refine ⟨_, ⟨hF, by rw [hmap]; exact hG, hinj, by
+    rw [Form.equiv_congr _ _ (π' := lam ++ O.zip O') fun p => by simp only [hgraph, List.mem_append, hzip]]
+    exact heq⟩, hmap, fun q hq => extendBy_of_mem (fresh_iff.1 hfr).1 hq⟩
+
 /-- **One form, one key**, for a form: a bijection of the nodes, new to the
 labels around them, that keeps the nodes' colours and under which
 `Form.equiv` relates two forms, gives them one key. -/
@@ -46,17 +64,10 @@ theorem Form.key_complete {F G : Form} {O O' : List Name} {lam : List (Name × N
     (h1 : (lam.map (·.1)).Perm (F.nodes.map (·.name))) (hfr : fresh lam (O.zip O') = true)
     (heq : F.equiv (lam ++ O.zip O') G = true) (hcol : ∀ q ∈ lam, col' q.2 = col q.1) :
     (F.canon O col).2 = (G.canon O' col').2 := by
-  have hzip := zip_eq_graph hnd hlen
-  obtain ⟨hout, hinj, hgraph⟩ := extendBy_spec (E := F.nodes.map (·.name) ++ O)
-    (fun _ ha _ hb => alignWith_injOn hnd hnd' hlen ha hb)
-    (fresh_congr hzip ▸ hfr) fun x => by rw [List.mem_append, h1.mem_iff]
-  have hmap : O.map (extendBy lam (alignWith O' O)) = O' := by
-    rw [List.map_congr_left hout, map_alignWith hnd hlen]
-  have := canon_complete _ _ _ _ col col' ⟨hF, by rw [hmap]; exact hG, hinj, by
-    rw [Form.equiv_congr _ _ (π' := lam ++ O.zip O') fun p => by simp only [hgraph, List.mem_append, hzip]]
-    exact heq⟩ fun x hx => by
-      obtain ⟨q, hq, rfl⟩ := List.mem_map.1 (h1.mem_iff.2 hx)
-      rw [extendBy_of_mem (fresh_iff.1 hfr).1 hq, hcol q hq]
+  obtain ⟨ρ, hc, hmap, hρ⟩ := Form.corr_of_equiv hnd hnd' hlen hF hG h1 hfr heq
+  have := canon_complete _ _ _ _ col col' hc fun x hx => by
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.1 (h1.mem_iff.2 hx)
+    rw [hρ q hq, hcol q hq]
   rwa [hmap] at this
 
 /-- **The key decides a form**: one key exactly when `Form.equiv` relates the

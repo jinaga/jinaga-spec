@@ -263,26 +263,6 @@ connects every feed (jinaga-spec#104): what Tupled(u, G) reads
 (`Policy.Tupled`). -/
 def Rule.writingFeeds (R : Rule) : List Specification := R.connectedWritings.flatMap Specification.feeds
 
-/-- The rule's feeds as jinaga-spec#104 deduplicated them, one of each normal
-form. No handler reads them since jinaga-spec#134, which reads the
-established feeds (`Rule.established`), one of each class of equivalence;
-jinaga-spec#134's second phase removes them. The feeds of the writings of its share
-specification that connect every feed, not those of the order it is written
-in, one of each normal form (`firstOfNormalForms`): the others differ from it
-only in the order of their matches and conditions. A rule written document
-first, whose feed that stops at a ban is a product of documents and authors,
-has the feeds of the same rule written author first (`rule-feed-not-joined`).
-Every connected order counts, not one chosen among them: one order, even
-the first of the normal form, loses a feed another order has
-(`feeds-of-another-order`), and a rule rooted and joined as written
-(`Specification.isFeedable`) keeps a feed equivalent to each of its own,
-which `check-feeds` checks and no theorem proves. A rule with no connected
-writing has no feeds. They are the same for the life of a policy: an
-implementation computes them once (`Prepared`, `ContentMutants.lean`).
-Feeds that sort alike are dropped before any is normalized
-(`firstOfSorted`). -/
-def Rule.feeds (R : Rule) : List Specification := firstOfNormalForms [] (firstOfSorted [] R.writingFeeds)
-
 /-- The rule's **established feeds** (jinaga-spec#134): one feed of each
 class of its writing feeds (`Rule.writingFeeds`), two being one class when
 they use the same givens and are equivalent with each given paired with
@@ -291,22 +271,29 @@ them, and no two are one (`Rule.established_spec`). The same for the life of
 a policy: an implementation computes them once, when it loads the policy. -/
 def Rule.established (R : Rule) : List Specification := establish R.writingFeeds
 
-/-- The established feeds the counts check leaves for the requested feed `f`
-(`Specification.countsAgree`): the only ones a correspondence is computed
-to. None when `f` has more facts than every established feed
-(`Rule.candidates_larger`). -/
-def Rule.candidates (R : Rule) (f : Specification) : List Specification := R.established.filter f.countsAgree
+/-- The established feeds the pre-checks leave for the requested feed `f`: the
+counts check (`Specification.countsAgree`), then the size check, the request
+(`Specification.request`, collapsed) no larger than the feed, then the
+histogram check (`Specification.histogramsAgree`). The only ones a
+correspondence is computed to, none of them refusing one
+(`Rule.correspondences_candidates`). None when `f` has more facts than every
+established feed (`Rule.candidates_larger`). What a request costs is bounded
+by the established feeds alone (`Rule.request_cost`). -/
+def Rule.candidates (R : Rule) (f : Specification) : List Specification :=
+  R.established.filter fun e => f.countsAgree e && decide (f.request.size ≤ e.form.size) && f.histogramsAgree e
 
 /-- The ways the rule `R` may cover the feed `f`: for each established feed
-`f'` the counts check leaves (`Rule.candidates`) and each correspondence of
-`f` to `f'` (`Specification.correspondences`, `Canonical.lean`), every one,
+`f'` the pre-checks leave (`Rule.candidates`) and each correspondence of
+`f` to `f'`, found by labelling the request
+(`Specification.requestCorrespondences`: those of
+`Specification.correspondences`, `Canonical.lean`), every one,
 the facts it gives `f'`'s givens, which are the share specification's givens
 of the same names. Only the assignments some correspondence fixes are tried,
 never every one that matches by type (jinaga/jinaga.js#477). They are those
 of every writing feed (`Rule.mem_assignments`). -/
 def Rule.assignments (R : Rule) (f : Proof) : List Env :=
   (R.candidates f.spec).flatMap fun f' =>
-    (f.spec.correspondences f').map fun γ => assignment γ (f.spec.bindGivens f.givens)
+    (f.spec.requestCorrespondences f').map fun γ => assignment γ (f.spec.bindGivens f.givens)
 
 /-- The rule `R` covers the feed `f` for `u` on `g`: some writing feed of the
 rule is one with `f` (`Specification.correspondences`: the same canonical
@@ -318,7 +305,7 @@ def Rule.covers (R : Rule) (u : Option User) (f : Proof) (g : Graph) : Bool :=
 /-- Some established feed of the rule is one with `f`: the shape test,
 which reads no graph. -/
 def Rule.shares (R : Rule) (f : Specification) : Bool :=
-  (R.candidates f).any f.equivalent
+  (R.candidates f).any fun e => !(f.requestCorrespondences e).isEmpty
 
 /-- The proof has a feed, and every feed is one with some rule's feed:
 the shape test, which reads no graph. A read that fails it is refused on
@@ -391,7 +378,10 @@ do not cover, naming the rule and why (`Policy.check`), rather than serve
 under it: a rule refused at each read would be silent to its author. The
 checks are in the order a loader runs them, cheapest first, so that the
 writings (`Rule.isConnectable`), which grow factorially with a level's
-matches, are enumerated only for a rule that passes the others. Each decides
+matches, are enumerated only for a rule that passes the others. No check
+refuses a rule for its size (jinaga-spec#113, #134): the policy's complexity
+is its author's choice, paid once at load, and it bounds what a request costs
+(`Rule.request_cost`). Each decides
 a proposition (`Rule.check_eq_none`, `Proofs/PolicyCheck.lean`); T6 on the
 content read (`admits_local`, `read_local`) is stated for a policy that
 passes (`Policy.isValid`), and every other theorem holds for every policy.
@@ -422,11 +412,6 @@ inductive RuleRefusal where
   nothing, so the rule would name nobody; jinaga.js refuses it when it loads
   the rule (`rule-user-query-without-a-path`). -/
   | userNotBound
-  /-- The share specification's bound on its writings exceeds
-  `writingLimit` (`Specification.writingBound`, jinaga-spec#104's limit):
-  too many to enumerate for `notConnectable` and the rule's feeds
-  (`rule-with-too-many-writings`). -/
-  | tooManyWritings
   /-- No writing of the share specification connects every feed and reads as
   it does (`Rule.isConnectable`): the rule has no feeds, and T6 on the content
   read does not cover it (`rule-without-connected-order`). -/
@@ -439,7 +424,6 @@ def Rule.check (R : Rule) : Option RuleRefusal :=
   if !isWellFormedDeep R.share then some .notWellFormed
   else if !isRootedDeep R.share then some .notRooted
   else if !R.userBound then some .userNotBound
-  else if R.share.writingBound > writingLimit then some .tooManyWritings
   else if !R.isConnectable then some .notConnectable
   else none
 

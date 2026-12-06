@@ -1,5 +1,6 @@
 {"writingFeeds": 1,
  "source": "jinaga-spec#134",
+ "sized": [0],
  "shareText":
  "(a: Group, b: Group) {\n    p: Pair [\n        p->group: Group = a\n        p->group: Group = b\n    ]\n} => p\n",
  "share":
@@ -18,6 +19,7 @@
   "given":
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+ "requestSize": 4,
  "name": "tied-givens-second-correspondence",
  "feedText":
  "(g1: Group, g2: Group) {\n    q: Pair [\n        q->group: Group = g1\n        q->group: Group = g2\n    ]\n} => q\n",
@@ -58,6 +60,7 @@
  "established": 1,
  "description":
  "The rule `groupPair`, symmetric in its two givens of one type, and the same feed requested with its givens named otherwise. Both bijections of the givens are correspondences, in this order: `g1` as `a`, then `g1` as `b`. A rule whose user query reads `a` names a reader under only one of them (the fact read case of the same name), so every correspondence is kept, not the first.",
+ "counted": [0],
  "correspondences":
  [{"established": 0,
    "correspondences":

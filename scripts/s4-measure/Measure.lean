@@ -7,6 +7,8 @@ Measurements for the S4 report, not part of the spec. Run from the repository
 root with `lake env lean --run scripts/s4-measure/Measure.lean`.
 The numbers in `docs/findings.md` were taken at commit `a3f0938`; nothing
 runs this script, so a later change to the feeds may break it.
+Since jinaga-spec#134 phase 2 it no longer builds: `Rule.feeds` and
+`Specification.writingBound` are deleted. Run it at `a3f0938`.
 
 1. A rule's feeds (`Rule.feeds`, the union over its connected writings, one of
    each normal form) for one match with `e` negative conditions of distinct
