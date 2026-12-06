@@ -209,7 +209,7 @@ last checked; check the issue before acting on one.
 - **A rule's feeds are those of every connected writing of it**
   (jinaga-spec#104, decided 2026-12-04; since jinaga-spec#134 the decisions
   read `Rule.writingFeeds` through `Rule.established`, and its phase 2
-  deleted `Rule.feeds`). `Rule.feeds` is the union of the
+  deleted `Rule.feeds`). `Rule.feeds` was the union of the
   feeds of the writings of the share specification
   (`Specification.writings`: for each level, each set of its matches and
   each match with a negative condition outside it, the set, then that
@@ -412,7 +412,7 @@ last checked; check the issue before acting on one.
   `1 + e·2^(e−1)` for `e` negative conditions, and membership in the union
   is NP-hard (subgraph isomorphism). This is measured and argued, not
   proved: `docs/findings.md`, "A rule's feeds have no polynomial
-  characterization", and `a3f0938:scripts/s4-measure/Measure.lean` (deleted since). Decided
+  characterization", and `c4cca54:scripts/s4-measure/Measure.lean` (deleted since). Decided
   2026-12-05: #104's union stays the specification, and membership is
   decided on demand by an exact test that never materializes the union.
   Its worst-case cost is reported separately; it is NP-hard with one

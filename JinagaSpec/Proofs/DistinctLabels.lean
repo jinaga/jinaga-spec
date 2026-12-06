@@ -743,21 +743,6 @@ theorem Pointwise.exists_mem {α β : Type} {R : α → β → Prop} {l : List �
     simp only [List.mem_cons, forall_eq_or_imp, exists_eq_or_imp]
     exact ⟨⟨.inl hab, fun a ha => .inr (ih.1 a ha)⟩, .inl hab, fun b hb => .inr (ih.2 b hb)⟩
 
-theorem Pointwise.getElem? {α β : Type} {R : α → β → Prop} :
-    ∀ {as : List α} {bs : List β}, Pointwise R as bs → ∀ i : Nat,
-      (as[i]? = none ∧ bs[i]? = none) ∨ ∃ a b, as[i]? = some a ∧ bs[i]? = some b ∧ R a b
-  | _, _, .nil, _ => .inl ⟨rfl, rfl⟩
-  | _, _, .cons h _, 0 => .inr ⟨_, _, rfl, rfl, h⟩
-  | _, _, .cons _ t, i + 1 => by simpa using t.getElem? i
-
-theorem Pointwise.filterMap_getElem? {α β : Type} {R : α → β → Prop} {as : List α} {bs : List β}
-    (h : Pointwise R as bs) : ∀ o : List Nat, Pointwise R (o.filterMap (as[·]?)) (o.filterMap (bs[·]?))
-  | [] => .nil
-  | i :: o => by
-    rcases h.getElem? i with ⟨ha, hb⟩ | ⟨a, b, ha, hb, hr⟩
-    · simpa [List.filterMap_cons, ha, hb] using h.filterMap_getElem? o
-    · simpa [List.filterMap_cons, ha, hb] using Pointwise.cons hr (h.filterMap_getElem? o)
-
 theorem Pointwise.filter {α β : Type} {R : α → β → Prop} {p : α → Bool} {q : β → Bool}
     (hpq : ∀ a b, R a b → p a = q b) : ∀ {as bs}, Pointwise R as bs → Pointwise R (as.filter p) (bs.filter q)
   | _, _, .nil => .nil

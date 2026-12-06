@@ -4270,8 +4270,7 @@ in `scripts/verify.sh`'s axioms list):
   ```lean
   theorem Rule.request_cost (R : Rule) (f : Specification) :
       (R.candidates f).Sublist R.established ∧
-      ∀ e ∈ R.established, f.countsAgree e = true →
-    ∀ e ∈ R.candidates f, e ∈ R.established ∧ f.countsAgree e = true ∧ f.request.size ≤ e.form.size ∧
+      ∀ e ∈ R.candidates f, e ∈ R.established ∧ f.countsAgree e = true ∧ f.request.size ≤ e.form.size ∧
       f.request.nodes.length = e.form.nodes.length ∧ f.usedGiven.length = e.usedGiven.length ∧
       (bijections f.usedGiven e.usedGiven).length ≤ e.usedGiven.length ^ e.usedGiven.length
   ```
@@ -4488,13 +4487,13 @@ jinaga-spec#134 would make the item obsolete, so it was not done here.
 ### A rule's feeds have no polynomial characterization (jinaga-spec#116, measured 2026-12-05)
 
 *`Rule.feeds`, the measurement's other inputs and the measurement script are
-deleted in #134 phase 2; the script is at `a3f0938:scripts/s4-measure/Measure.lean`. The
+deleted in #134 phase 2; the script is at `c4cca54:scripts/s4-measure/Measure.lean`. The
 Hamiltonian reduction is moot: it was about deleted code.*
 
 S4 asked for `Rule.feeds` defined without enumerating writings and
 polynomial apart from canonical labelling. Measured with today's
 enumeration, one feed of each normal form
-(`a3f0938:scripts/s4-measure/Measure.lean`, `lake env lean --run`), it cannot be:
+(`c4cca54:scripts/s4-measure/Measure.lean`, `lake env lean --run`), it cannot be:
 
 | family (given `g`) | size | rule feeds up to normal form |
 |---|---|---|

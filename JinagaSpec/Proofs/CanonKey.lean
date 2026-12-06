@@ -300,19 +300,19 @@ theorem sameUnder_congr {α β : Type} {r r' : α → β → Bool} {xs : List α
 theorem fresh_congr {lam π π' : List (Name × Name)} (h : ∀ p, p ∈ π ↔ p ∈ π') : fresh lam π = fresh lam π' := by
   rw [Bool.eq_iff_iff, fresh_iff, fresh_iff]; simp only [h]
 
-/-- Two correspondences that hold the same pairs relate the same forms. -/
+theorem related_congr {π π' : List (Name × Name)} (h : ∀ p, p ∈ π ↔ p ∈ π') (a b : Name) :
+    related π a b = related π' a b := by
+  rw [related, related, Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, h]
+
 theorem edgeRelated_congr {π π' : List (Name × Name)} (h : ∀ p, p ∈ π ↔ p ∈ π') (d d' : Edge) :
     edgeRelated π d d' = edgeRelated π' d d' := by
-  have hr : ∀ a b, related π a b = related π' a b := fun a b => by
-    rw [related, related, Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, h]
-  simp only [edgeRelated, hr]
+  simp only [edgeRelated, related_congr h]
 
+/-- Two correspondences that hold the same pairs relate the same forms. -/
 theorem Form.equiv_congr : ∀ (F G : Form) {π π' : List (Name × Name)}, (∀ p, p ∈ π ↔ p ∈ π') →
     F.equiv π G = F.equiv π' G
   | .mk e ns ts es cs, .mk e' ns' ts' es' cs', π, π', h => by
-    have hr : ∀ a b, related π a b = related π' a b := fun a b => by
-      rw [related, related, Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, h]
-    have hl : labelRelated π = labelRelated π' := by funext l l'; simp only [labelRelated, hr]
+    have hl : labelRelated π = labelRelated π' := by funext l l'; simp only [labelRelated, related_congr h]
     have he : edgeRelated π = edgeRelated π' := funext fun d => funext (edgeRelated_congr h d)
     have hc : ∀ c ∈ cs, ∀ c' ∈ cs',
         ((bijections c.nodes c'.nodes).any fun lam => fresh lam π && c.equiv (lam ++ π) c') =

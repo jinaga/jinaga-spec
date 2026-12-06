@@ -236,8 +236,9 @@ feeds a request is labelled against, its candidates, are some of the rule's
 established feeds, and each one passed the counts check, is no smaller than
 the request, has as many facts and used givens, and is tried with at most
 `k^k` bijections of the givens for its `k` used givens. What is labelled is
-so bounded by the policy. Building and collapsing the request come before
-these checks (`docs/findings.md`, "Established feeds: the request, collapsed
+so bounded by the policy. Building the request's form comes before these
+checks; collapsing it, only after some established feed passes the counts
+check (`docs/findings.md`, "Established feeds: the request, collapsed
 and bounded", residual cost). -/
 theorem Rule.request_cost (R : Rule) (f : Specification) :
     (R.candidates f).Sublist R.established ∧
