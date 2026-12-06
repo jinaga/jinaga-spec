@@ -231,7 +231,7 @@ const nodeKey = (col: (x: string) => number[], ns: Label[], x: string): Key =>
     [...nameKey(nodeType(ns, x)), ...listKey(n => [n], col(x))];
 
 /** The key of a level under the order `o` of its nodes (`levelKey`). */
-const levelKey = (outer: string[], col: (x: string) => number[], o: string[], e: boolean, ns: Label[], ts: Label[], es: Edge[],
+export const levelKey = (outer: string[], col: (x: string) => number[], o: string[], e: boolean, ns: Label[], ts: Label[], es: Edge[],
     conds: Key[]): Key => [
     e ? 1 : 0, ...listKey(x => nodeKey(col, ns, x), o),
     ...setKey(ts.map(l => [...formNum(outer, o)(l.name), ...nameKey(l.type)])), ...setKey(es.map(formEdgeKey(formNum(outer, o)))),
@@ -241,7 +241,7 @@ const levelKey = (outer: string[], col: (x: string) => number[], o: string[], e:
  * The graph refinement reads of a form inside the labels `outer`, each node coloured by `col` as well as its type
  * (`formGraph`). The search individualizes its nodes in it (`individualize`).
  */
-const formGraph = (outer: string[], col: (x: string) => number[], F: Form): CGraph => ({
+export const formGraph = (outer: string[], col: (x: string) => number[], F: Form): CGraph => ({
     nodes: [...new Set([...outer, ...F.nodes.map(l => l.name)])],
     colour: x => {
         const j = indexIn(x, outer);

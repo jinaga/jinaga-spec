@@ -271,6 +271,8 @@
   0,
   1,
   0],
+ "otherCanonicalIdentity":
+ "j9ees7BwxWaAImTl5SwQzUNYAGvVJ3D3S6gMbHyF-df8xiZK8fXpO7TWvVsEQGbf1Cm4AHjOvVozSrGfmRrQoQ",
  "other":
  {"projection": {"type": "fact", "label": "d"},
   "matches":
@@ -541,4 +543,7 @@
   1,
   0],
  "description":
- "A group's documents neither deleted nor hidden, the two negative conditions in either order: one normal form."}
+ "A group's documents neither deleted nor hidden, the two negative conditions in either order: one normal form.",
+ "correspondences": [[["g", "g"]]],
+ "canonicalIdentity":
+ "j9ees7BwxWaAImTl5SwQzUNYAGvVJ3D3S6gMbHyF-df8xiZK8fXpO7TWvVsEQGbf1Cm4AHjOvVozSrGfmRrQoQ"}

@@ -326,6 +326,8 @@
   0,
   1,
   0],
+ "otherCanonicalIdentity":
+ "3jBbovv_IkMxrXAb2zzzIlSEXvxwD6sE8uja_2AFU07Og1pywMQEvnQJ0fOJM0n1lmwASgRZVg7fYtCtrSIVCg",
  "other":
  {"projection": {"type": "fact", "label": "b"},
   "matches":
@@ -651,4 +653,7 @@
   1,
   0],
  "description":
- "The tree of `tiedUnknowns` with `a` and `b`, and `c` and `e`, exchanged: a legal renaming (`isLegalRenaming`), so one normal form (`normalize_relabel`)."}
+ "The tree of `tiedUnknowns` with `a` and `b`, and `c` and `e`, exchanged: a legal renaming (`isLegalRenaming`), so one normal form (`normalize_relabel`).",
+ "correspondences": [[["g", "g"]]],
+ "canonicalIdentity":
+ "3jBbovv_IkMxrXAb2zzzIlSEXvxwD6sE8uja_2AFU07Og1pywMQEvnQJ0fOJM0n1lmwASgRZVg7fYtCtrSIVCg"}

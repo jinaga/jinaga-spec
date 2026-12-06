@@ -359,6 +359,7 @@
   0,
   1,
   0],
+ "otherCanonicalIdentity": null,
  "other":
  {"projection": {"type": "fact", "label": "g"},
   "matches":
@@ -717,4 +718,7 @@
   1,
   0],
  "description":
- "The path tree with its matches in the other order: one normal form (`normalize_reorders`)."}
+ "The path tree with its matches in the other order: one normal form (`normalize_reorders`).",
+ "correspondences": [],
+ "canonicalIdentity":
+ "xT_Y5Z--SW_tEGx3UQtiifPT2M-7k16La3-IEQKFwiWOTNuGKK7LFq9-6YpPLBoNHVB7no5cD1354i7NkBC7KA"}

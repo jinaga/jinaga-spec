@@ -180,4 +180,6 @@
   1,
   0],
  "description":
- "Three unknowns of one type, told apart by their roles and how they join (`rolesDecide`). Refinement that ignores roles orders them otherwise, so finds another normal form."}
+ "Three unknowns of one type, told apart by their roles and how they join (`rolesDecide`). Refinement that ignores roles orders them otherwise, so finds another normal form.",
+ "canonicalIdentity":
+ "jmuZ-snNvASJ_O2hKwQFPnScFQalVAva8iLtRN9wWPdwYNtQ3SLx9B_5ez-TiFvqLuBG36z82F0duEbpBrojfA"}

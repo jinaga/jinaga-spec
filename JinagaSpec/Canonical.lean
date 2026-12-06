@@ -307,6 +307,13 @@ def Specification.correspondences (s t : Specification) : List (List (Name × Na
       (s.form.canon (γ.map (·.1))).2 == (t.form.canon (γ.map (·.2))).2
   else []
 
+/-- **The canonical key of a specification**, which the normal form vectors
+pin (hashed): of its form inside its used givens, in the order declared
+(`Form.canon`'s key, no node coloured); `none` unless it can be put in
+canonical form (`Specification.canonical`). -/
+def Specification.canonKey (s : Specification) : Option (List Nat) :=
+  if s.canonical then some (s.form.canon (s.usedGiven.map (·.name))).2 else none
+
 /-- The facts a correspondence `γ` gives the givens of the second
 specification: each takes the fact `env` binds to the given of the first it
 corresponds to. -/

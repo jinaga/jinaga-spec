@@ -324,4 +324,6 @@
   1,
   0],
  "description":
- "Leaves that tie for the first number and are not alike (`tiedUnknowns`), written `a` first. Numbering the unknowns in the order written, or following only the first of a tied cell, finds another normal form for one of the two writings."}
+ "Leaves that tie for the first number and are not alike (`tiedUnknowns`), written `a` first. Numbering the unknowns in the order written, or following only the first of a tied cell, finds another normal form for one of the two writings.",
+ "canonicalIdentity":
+ "3jBbovv_IkMxrXAb2zzzIlSEXvxwD6sE8uja_2AFU07Og1pywMQEvnQJ0fOJM0n1lmwASgRZVg7fYtCtrSIVCg"}

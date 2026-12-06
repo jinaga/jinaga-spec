@@ -878,4 +878,6 @@
   1,
   0],
  "description":
- "Four nodes under the given with one, two, three and four under them, all of one type: the leaves tie with no symmetry across parents. Refinement tells the parents apart by how many they have under them, so one leaf is reached. The fuelled search refused it."}
+ "Four nodes under the given with one, two, three and four under them, all of one type: the leaves tie with no symmetry across parents. Refinement tells the parents apart by how many they have under them, so one leaf is reached. The fuelled search refused it.",
+ "canonicalIdentity":
+ "koNBaOqvK8YBflKN9aL2Zcce9L_R62wCFjS6r8n2lG8EhZ8vibsnU2eNqKqXBiIWqCEyXgyz3prE80sOLv3DWQ"}

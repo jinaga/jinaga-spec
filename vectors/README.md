@@ -680,10 +680,12 @@ cell, and the leaf of least key, its trace first (`fullKey`). Generated from
   "share": { ... }, "shareText": "...",  // the specification
   "normalForm": { ... },                 // Specification.normalize, byte for byte
   "key": [1, 1, 103, ...],               // specKey of the normal form
+  "canonicalIdentity": "x3Jd...",        // the canonical key of the form, hashed; null if not canonical
   // A pair only:
   "other": { ... }, "otherText": "...",  // a second specification
-  "otherNormalForm": { ... }, "otherKey": [ ... ],
+  "otherNormalForm": { ... }, "otherKey": [ ... ], "otherCanonicalIdentity": "...",
   "same": true,                          // the two are one writing: their keys are equal
+  "correspondences": [[["g", "g"]]],     // Specification.correspondences of the two; empty if not equivalent
   // A pair whose other is the specification renamed only:
   "renaming": [["a", "b"], ["b", "a"]],  // renamingOf: each name to the one it is paired with
   "legalRenaming": true                  // Specification.isLegalRenaming, normalize_relabel's hypothesis
@@ -693,7 +695,20 @@ cell, and the leaf of least key, its trace first (`fullKey`). Generated from
 A port's normal form must equal `normalForm` and its key `key`, and for a
 pair, `otherNormalForm` and `otherKey`; two specifications are one writing
 exactly when their keys are equal (`normalize_eq_iff`, and
-`specKey_inj`). The cases: leaves that tie and are not alike
+`specKey_inj`). The canonical form is pinned too (jinaga-spec#117): the
+canonical key of the specification's form inside its used givens, in the
+order declared (`Specification.canonKey`: `Form.canon`'s key, no node
+coloured), hashed, since the key holds the search's trace and runs to 300,000
+numbers on `cycle-family-4`. The hash input is `[`, the key's numbers in
+decimal joined by `,` with no whitespace, then `]`, as UTF-8 bytes; the
+identity is their SHA-512 in base64 with the URL-safe alphabet of RFC 4648
+§5 and no `=` padding, as a feed's identity is (`keyText`); `null` when the specification cannot be put in
+canonical form (`Specification.canonical`: `cycles-of-three-and-four`, which
+names a label before it is declared, and the other of `reordered`,
+`renaming-merges` and `renaming-names-a-given`). For a pair, a port must find
+exactly `correspondences`, in that order. The hard cases (`alike-negatives-8`,
+`path-tree-4x3`, `nest-4x3`, `lopsided-tree` of 4 and 5) are each pinned in
+both forms. The cases: leaves that tie and are not alike
 (`tied-unknowns-a-first`, `-b-first`); alike negative conditions (5 and 8);
 path-joined trees (`path-tree`, `path-tree-4x3`, `nest-4x3`,
 `lopsided-tree` of 4 and 5), which the fuelled search refused; unknowns told
@@ -710,15 +725,33 @@ legal, the negative vectors of `isLegalRenaming`; `dropped-identity`,
 `given-named-twice`, `group-in-the-tuple`, `swapped-givens`). A port checks that
 `isLegalRenaming` gives `legalRenaming` and that `other` is the
 specification renamed. The correspondences of givens are
-pinned by the content vectors `symmetric-givens` and `swapped-givens`.
-The TypeScript runner checks five mutants of the procedure, on the vectors
-of at most 20 unknowns: refinement that ignores roles fails
-`roles-decide-the-order`, `roles-chain` and `cycle-family-1`; the first
-largest cell as the target cell gives another canonical form on the
-path-joined trees; numbering in written order fails `tied-unknowns-b-first`
-and most others; the least `specKey` alone, with no trace before it, fails
-`cycle-family-1`; and search without pruning must give the same normal form
-on every vector it runs on, those of at most 1000 leaves (not
+pinned by the content vectors `symmetric-givens` and `swapped-givens` too.
+`lake exe vectors` runs the mutants of the procedure in `LabelMutants.lean`,
+the procedure with one choice varied, for the normal form and the canonical
+key both. Each normal form case names the mutants it catches by another
+normal form (`NormalFormCase.catches`) or, for a mutant that changes only the
+canonical key, by another canonical key (`catchesByKey`). Refinement that
+ignores roles is caught by `roles-decide-the-order` and `roles-chain`; the
+first largest cell as the target cell by `path-tree`, `path-tree-4x3`,
+`nest-4x3` and `lopsided-tree` of 4 and 5; nauty's first non-trivial cell (the
+first cell of two or more in colour order, whatever its size) by
+`lopsided-tree` of 4 and 5, by the canonical key alone. Search without
+automorphism pruning must give the same normal form and canonical key on
+every vector it finishes: it gives up past 500 nodes (`alike-negatives-8`,
+`path-tree-4x3`, `nest-4x3` and `lopsided-tree` of 4 and 5) and is not run past
+20 unknowns (`cycle-family-2` to `-4`), and the generator prints both lists.
+With nothing varied the family is the production procedure, proved
+(`Procedure.normalize_default`, `Procedure.canonKey_default`). The production
+definitions stay unparameterized.
+
+The TypeScript runner checks six mutants of the normal form, on the vectors
+of at most 20 unknowns, each but the last caught by the vector it names:
+refinement that ignores roles by `roles-chain`; the first largest cell as the
+target cell by `path-tree`; the first non-trivial cell by `lopsided-tree`, by
+its `canonicalIdentity` (the target-cell mutants are compared on both); numbering in written order by
+`tied-unknowns-b-first`; the least `specKey` alone, with no trace before it,
+by `cycle-family-1`; and search without pruning must give the same normal
+form on every vector it runs on, those of at most 1000 leaves (not
 `alike-negatives-8`, `path-tree-4x3`, `nest-4x3` or `lopsided-tree-5`, past
 1000 leaves, nor `cycle-family-2` to `-4`, past 20 unknowns). The runner
 prints the vectors each mutant is not run on.

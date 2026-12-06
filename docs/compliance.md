@@ -144,10 +144,22 @@ would not deliver the speed the decision asks for.
   `nest-4x3`, `lopsided-tree` of 4 and 5, `alike-negatives-8`, and
   `cycles-of-three-and-four` and `cycle-family-1` to `-4`, which refinement
   alone does not split; `roles-chain`, ordered by roles alone; and
-  `children-named-apart`). The correspondences of givens are pinned by the content vectors
-  `symmetric-givens` and `swapped-givens`. S3's feed identities are in
+  `children-named-apart`). Each also pins the canonical key of its form
+  (`Specification.canonKey`, `Form.canon`'s key), hashed as a feed's identity
+  is, except `cycles-of-three-and-four`, whose identities are null: it names a
+  label before declaring it, so is not canonical. Each pair pins the
+  correspondences of its givens. The correspondences are pinned by the content vectors
+  `symmetric-givens` and `swapped-givens` too. S3's feed identities are in
   `vectors/feed-identity/`, each with its serialization and identity byte for
-  byte. Done.
+  byte. The mutants of the procedure (`LabelMutants.lean`, run by
+  `lake exe vectors`) are each caught by named vectors: refinement that
+  ignores roles by `roles-decide-the-order` and `roles-chain`; the first
+  largest cell as the target cell by `path-tree`, `path-tree-4x3`,
+  `nest-4x3` and `lopsided-tree` of 4 and 5; nauty's first non-trivial cell
+  by `lopsided-tree` of 4 and 5, by the canonical key alone. Search without
+  automorphism pruning gives the same normal form and canonical key on every
+  vector it finishes. With nothing varied the mutant family is the procedure
+  (`Procedure.normalize_default`, `Procedure.canonKey_default`). Done.
 
 Note that jinaga.js and jinaga-server have no limits today because they have
 no search. jinaga.js loads `lopsided-tree`, which the spec refused before S2,

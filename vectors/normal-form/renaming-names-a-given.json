@@ -320,6 +320,7 @@
   0,
   1,
   0],
+ "otherCanonicalIdentity": null,
  "other":
  {"projection": {"type": "fact", "label": "g"},
   "matches":
@@ -645,4 +646,7 @@
   1,
   0],
  "description":
- "The tree of `tiedUnknowns` with `a` renamed `g`, the given's name: no legal renaming, and the normal forms differ."}
+ "The tree of `tiedUnknowns` with `a` renamed `g`, the given's name: no legal renaming, and the normal forms differ.",
+ "correspondences": [],
+ "canonicalIdentity":
+ "3jBbovv_IkMxrXAb2zzzIlSEXvxwD6sE8uja_2AFU07Og1pywMQEvnQJ0fOJM0n1lmwASgRZVg7fYtCtrSIVCg"}

@@ -442,4 +442,6 @@
   1,
   0],
  "description":
- "One match with eight alike negative conditions. The fuelled search took nearly a second; canonical labelling finds one leaf below each cell and prunes the rest by the automorphisms it finds."}
+ "One match with eight alike negative conditions. The fuelled search took nearly a second; canonical labelling finds one leaf below each cell and prunes the rest by the automorphisms it finds.",
+ "canonicalIdentity":
+ "wShhAH0X3ZHxPilnMxhL9wgStProMwxytomPLisgVvNZPK_V00ZeMj4Qn3FAajp4Udq1FgirK5aueBH1QkUskA"}
