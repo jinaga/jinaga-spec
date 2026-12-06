@@ -19,8 +19,8 @@
 // writings of a specification, renamed or reordered, have the same writings.
 
 import { negativesOf } from "./feed-builder.ts";
-import { canonicalLeaf, colours, compareKeys, indexIn, invariant, keyOf, listKeyOn as listKey, nameKeyOn as nameKey,
-    roleKeyOn as roleKey, targetCell } from "./label.ts";
+import { canonicalLeaf, cell, compareKeys, indexIn, inv, keyOf, listKeyOn as listKey, nameKeyOn as nameKey,
+    roleKeyOn as roleKey } from "./label.ts";
 import type { Cell, CGraph, Key, Out } from "./label.ts";
 import { descendants, freeIn, isWellFormed } from "./well-formed.ts";
 import type { Component, Condition, Label, Match, Projection, Role, Specification } from "./well-formed.ts";
@@ -255,14 +255,16 @@ export const isLegalRenaming = (s: Specification, rho: (x: string) => string): b
 /** The renaming a list of pairs gives: `x` to the name it is paired with first, a name it does not pair kept (`renamingOf`). */
 export const renamingOf = (r: [string, string][]) => (x: string): string => r.find(p => p[0] === x)?.[1] ?? x;
 
-/** The specification as a coloured graph, the unknowns `p` individualized in order (`Specification.graph`). */
-export const specGraph = (s: Specification, edges: LEdge[], p: string[]): CGraph => {
+/**
+ * The specification as a coloured graph: the `i`th given coloured `[1, i]`, every other label `[2]`
+ * (`Specification.graph`). The search individualizes its unknowns in it (`individualize`). The edges are the
+ * specification's unless given (the mutants' edges).
+ */
+export const specGraph = (s: Specification, edges: LEdge[] = specEdges(s)): CGraph => {
     const givens = s.given.map(g => g.label.name);
     return {
         nodes: [...new Set([...givens, ...labelsIn(s)])],
         colour: x => {
-            const i = indexIn(x, p);
-            if (i !== undefined) return [0, i];
             const j = indexIn(x, givens);
             return j !== undefined ? [1, j] : [2];
         },
@@ -271,16 +273,10 @@ export const specGraph = (s: Specification, edges: LEdge[], p: string[]): CGraph
 };
 
 /** The unknowns the search individualizes next (`Specification.cell`). */
-export const specCell = (s: Specification): Cell => {
-    const edges = specEdges(s);
-    return (p, r) => targetCell(colours(specGraph(s, edges, p)), r);
-};
+export const specCell = (s: Specification): Cell => cell(specGraph(s));
 
 /** The invariant of the node `p` (`Specification.inv`). */
-export const specInv = (s: Specification): ((p: string[]) => Key) => {
-    const edges = specEdges(s);
-    return p => invariant(specGraph(s, edges, p));
-};
+export const specInv = (s: Specification): ((p: string[]) => Key) => inv(specGraph(s));
 
 /** The key of a leaf, after its trace: the specification under its numbering, sorted (`Specification.leafKey`). */
 export const leafKey = (s: Specification) => (o: string[]): Key => specKey(named(s, o));
@@ -290,7 +286,8 @@ export const leafKey = (s: Specification) => (o: string[]): Key => specKey(named
  * (`Specification.leastNamed`, `canonicalLeaf`).
  */
 const leastNamed = (s: Specification): Specification => {
-    const leaf = canonicalLeaf(specCell(s), specInv(s), leafKey(s), unknowns(s));
+    const G = specGraph(s);
+    const leaf = canonicalLeaf(cell(G), inv(G), leafKey(s), unknowns(s));
     return leaf ? named(s, leaf[0]) : sorted(s);
 };
 

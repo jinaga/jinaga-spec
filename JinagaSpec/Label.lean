@@ -153,6 +153,23 @@ def CGraph.invariant (G : CGraph) : List Nat :=
   let c := G.colours
   listKey (listKey fun n => [n]) (sortKeys (G.nodes.map fun x => G.signature c x))
 
+/-- `G` with the names `p` individualized, in order: the `i`th coloured
+`[0, i]`, every other name as `G` colours it. A structure's graph gives every
+colour a first number of `1` or more, so the individualized names come first.
+A search builds the graph once and only recolours it at each node: the names
+and edges are the same at every node. -/
+def CGraph.individualize (G : CGraph) (p : List Name) : CGraph :=
+  { G with colour := fun x => match indexIn x p with
+    | some i => [0, i]
+    | none => G.colour x }
+
+/-- The target cell at the node `p` of the search of `G`, of the names `r`
+left: the target cell of `G` refined with `p` individualized. -/
+def CGraph.cell (G : CGraph) (p r : List Name) : List Name := targetCell (G.individualize p).colours r
+
+/-- The invariant of the node `p` of the search of `G`. -/
+def CGraph.inv (G : CGraph) (p : List Name) : List Nat := (G.individualize p).invariant
+
 /-- **The trace** of the path `p`: for the node at each of its prefixes, from
 the root, `1` and the node's invariant `inv`. Every leaf below `p` has a key
 that starts with it. -/

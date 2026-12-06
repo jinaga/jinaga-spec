@@ -3560,7 +3560,7 @@ canonical form byte for byte:
    (`CGraph.invariant`): `listKey (listKey fun n => [n])` of the sorted
    signatures of the refined graph's names, which hold the cells' sizes in
    colour order and the quotient. Each invariant ends itself
-   (`CGraph.invariant_delim`), so two equal full keys have equal `specKey`s
+   (`CGraph.inv_delim`), so two equal full keys have equal `specKey`s
    (`fullKey_key`).
 
    **The search** (`search`, `searchStep`) keeps the best leaf so far and,
@@ -3603,6 +3603,41 @@ its match's unknown to each unknown it declares, and back. Names are only
 compared for equality, so a legal renaming renames the graph
 (`Specification.graph_renamed`, `CGraph.Renamed.colours`, `targetCell_map`)
 and a reordering keeps its edges (`Specification.edges_reorders`).
+
+*The graph is built once per labelling* (2026-12-06). `Specification.graph`
+and `formGraph` took the individualized prefix, so the names and edges were
+rebuilt at every node of the search, for every name `byInvariant` and
+`firstLeaf` tried. They no longer do: `leastNamed` and `Form.canon` build the
+graph once, and each node only recolours it (`CGraph.individualize`, the
+`i`th individualized name `[0, i]`, every other its colour in the graph)
+before refining (`CGraph.cell`, `CGraph.inv`). The colour keys are the ones
+used before, so every vector is unchanged. A renaming carries through
+individualization (`CGraph.Renamed.individualize`). The gain is about a
+tenth, not more, because building the graph was not the cost: sampled
+stacks of the CI audit pass through `Specification.graph` because the
+search calls it, but on the normal forms of `check-feeds membership-timing`
+about 7% of samples were in building it and the rest in refinement itself
+(`rankBy`, quadratic in the names, half of the samples; `CGraph.signature`,
+which filters every edge for each name in each round, most of the rest).
+Measured on the parent commit and on this change (compiled Lean, 4 cores,
+one job at a time):
+
+| measure | before | after | factor |
+|---|---|---|---|
+| `check-content 1 5` (five histories, identical output) | 70.3 s | 63.0 s | 1.12 |
+| `normalize` of 10 random specifications (seed 1) | 0.34 s | 0.29–0.33 s | ≈ 1.1 |
+| `Rule.feeds` of those 10 as share specifications | 3.5 s | 3.1–3.5 s | ≈ 1.1 |
+| `correspondences` on 330 pairs of their feeds | 17.7–18.1 s | 16.0–16.6 s | 1.10 |
+| normal form, bipartite 6 / 8 / 10 / 12 (`membership-timing`) | 0.48 / 3.0 / 13.4 / 48.5 s | 0.43 / 2.7 / 12.0 / 44.2 s | 1.10–1.12 |
+| port: `npm run content` (±15% from run to run) | 10.2 s | 7.5 s | ≈ 1.2–1.4 |
+| port: `npm run normal-form` (it already built the edges once) | 21.2 s | 20.2 s | within noise |
+
+What remains is refinement: the same node's refinement is computed again by
+`CGraph.cell`, by `CGraph.inv`, by `byInvariant` for each name of the cell
+and by `firstLeaf` on the way down, and `rankBy` and the edge filter of
+`CGraph.signature` are quadratic. The audit's three hours come from
+recomputing `Rule.feeds` on every read, which jinaga-spec#134 (membership
+against feeds established at load) removes.
 
 *Theorems.* `search_spec`, `tracePre_prune`, `fullKey_key`,
 `canonicalLeaf_least`, `firstLeaf_chosen`, `CGraph.Renamed.invariant`

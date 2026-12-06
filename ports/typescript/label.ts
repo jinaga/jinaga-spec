@@ -150,6 +150,24 @@ export const invariant = (G: CGraph): Key => {
     return listKey((k: Key) => listKey((n: number) => [n], k), sortKeys(G.nodes.map(x => signature(from, c, x))));
 };
 
+/**
+ * `G` with the names `p` individualized, in order: the `i`th coloured `[0, i]`, every other name as `G` colours it
+ * (`CGraph.individualize`). A search builds the graph once and only recolours it at each node.
+ */
+export const individualize = (G: CGraph, p: string[]): CGraph => ({
+    ...G,
+    colour: x => {
+        const i = indexIn(x, p);
+        return i !== undefined ? [0, i] : G.colour(x);
+    },
+});
+
+/** The target cell at the node `p` of the search of `G`, of the names `r` left (`CGraph.cell`). */
+export const cell = (G: CGraph): Cell => (p, r) => targetCell(colours(individualize(G, p)), r);
+
+/** The invariant of the node `p` of the search of `G` (`CGraph.inv`). */
+export const inv = (G: CGraph) => (p: string[]): Key => invariant(individualize(G, p));
+
 /** The trace of the path `p`: for the node at each of its prefixes, `1` and its invariant (`tracePre`). */
 export const tracePre = (inv: (p: string[]) => Key, p: string[]): Key => {
     const out: Key = [];
