@@ -535,6 +535,48 @@ mutual
     | .existential .. :: _, .path _ :: _, h, _ => by simp [ReordersConditions] at h
 end
 
+theorem declaredInMatches_flatMap : ∀ ms : List Match,
+    declaredInMatches ms = ms.flatMap fun m => m.unknown.name :: declaredInConditions m.conditions
+  | [] => rfl
+  | .mk _ _ :: ms => by simp [declaredInMatches, declaredInMatches_flatMap ms]
+
+theorem declaredInConditions_flatMap : ∀ cs : List Condition, declaredInConditions cs = cs.flatMap declaredInCondition
+  | [] => rfl
+  | _ :: cs => by simp [declaredInConditions, declaredInConditions_flatMap cs]
+
+theorem declaredInMatches_perm {l l' : List Match} (hp : l.Perm l') :
+    (declaredInMatches l).Perm (declaredInMatches l') := by
+  rw [declaredInMatches_flatMap, declaredInMatches_flatMap]; exact hp.flatMap_right _
+
+theorem declaredInConditions_perm {l l' : List Condition} (hp : l.Perm l') :
+    (declaredInConditions l).Perm (declaredInConditions l') := by
+  rw [declaredInConditions_flatMap, declaredInConditions_flatMap]; exact hp.flatMap_right _
+
+mutual
+  /-- A reordering declares the same labels, as many times each. -/
+  theorem declaredInMatches_reorders : ∀ ms l, ReordersMatches ms l →
+      (declaredInMatches ms).Perm (declaredInMatches l)
+    | [], [], _ => .refl _
+    | .mk u cs :: ms, .mk _ cs' :: ms', h => by
+      rw [ReordersMatches] at h
+      obtain ⟨rfl, ⟨l, hl, hp⟩, h'⟩ := h
+      exact ((declaredInConditions_reorders cs l hl).trans (declaredInConditions_perm hp)).append (declaredInMatches_reorders ms ms' h') |>.cons _
+    | [], _ :: _, h | _ :: _, [], h => by simp [ReordersMatches] at h
+
+  theorem declaredInConditions_reorders : ∀ cs l, ReordersConditions cs l →
+      (declaredInConditions cs).Perm (declaredInConditions l)
+    | [], [], _ => .refl _
+    | .path _ :: cs, .path _ :: cs', h => by
+      rw [ReordersConditions] at h
+      exact (declaredInConditions_reorders cs cs' h.2).append_left _
+    | .existential _ ms :: cs, .existential _ ms' :: cs', h => by
+      rw [ReordersConditions] at h
+      obtain ⟨-, ⟨l, hl, hp⟩, h'⟩ := h
+      exact ((declaredInMatches_reorders ms l hl).trans (declaredInMatches_perm hp)).append (declaredInConditions_reorders cs cs' h')
+    | [], _ :: _, h | _ :: _, [], h | .path _ :: _, .existential .. :: _, h
+    | .existential .. :: _, .path _ :: _, h => by simp [ReordersConditions] at h
+end
+
 mutual
   theorem allLabels_reorders : ∀ p p', ReordersProjection p p' → ∀ x, x ∈ p.allLabels ↔ x ∈ p'.allLabels
     | .fact _, .fact _, rfl, _ => .rfl
@@ -1262,12 +1304,20 @@ theorem Specification.erase_reorders {s t : Specification} (h : s.Reorders t) : 
 theorem Specification.relabel_erase (ρ : Name → Name) (s : Specification) : (s.relabel ρ).erase = s.erase.relabel ρ := by
   simp only [Specification.erase, Specification.relabel, relabelProjection_erase]
 
+/-- A renaming legal for `s` is legal for a specification with its givens
+and fewer labels. -/
+theorem Specification.LegalRenaming.mono {s t : Specification} {ρ : Name → Name} (hρ : s.LegalRenaming ρ)
+    (hg : t.given = s.given) (hl : ∀ x ∈ t.labelsIn, x ∈ s.labelsIn) : t.LegalRenaming ρ := by
+  have hD : ∀ x ∈ t.labelsIn ++ t.given.map (·.name), x ∈ s.labelsIn ++ s.given.map (·.name) := fun x hx => by
+    rw [hg] at hx
+    exact (List.mem_append.1 hx).elim (fun h => List.mem_append_left _ (hl x h)) (List.mem_append_right _)
+  exact ⟨hg ▸ hρ.1, fun x hx y hy => hρ.2 x (hD x hx) y (hD y hy)⟩
+
 theorem Specification.legal_erase {s : Specification} {ρ : Name → Name} (hρ : s.LegalRenaming ρ) :
-    s.erase.LegalRenaming ρ := by
-  have hD : ∀ x ∈ s.erase.labelsIn ++ s.given.map (·.name), x ∈ s.labelsIn ++ s.given.map (·.name) := fun x hx => by
+    s.erase.LegalRenaming ρ :=
+  hρ.mono rfl fun x hx => by
     simp only [Specification.labelsIn, Specification.erase, List.mem_append] at hx ⊢
-    exact hx.imp_left (Or.imp_right (allLabels_erase _ x))
-  exact ⟨hρ.1, fun x hx y hy => hρ.2 x (hD x hx) y (hD y hy)⟩
+    exact hx.imp_right (allLabels_erase _ x)
 
 /-- **The normal form is the same for every reordering**: of the matches of
 any level and the conditions of any match. -/

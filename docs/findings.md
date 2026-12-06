@@ -3017,11 +3017,11 @@ theorem returns_indistinguishable {R R' : Rule} (hu : R.user = R'.user) (hg : R.
 Applied both ways, two writings of a rule return the same keys. The
 hypothesis is that the decision's own comparison cannot tell the two
 apart, rather than "a correspondence of one to the other that is the
-identity on givens": the latter needs correspondences to compose
-(transitivity of equivalence, `Form.EquivUnder`, through `bijections`),
-which is not proved. Since jinaga-spec#114 a correspondence is an equality of
-canonical keys (`mem_correspondences`, `canonKey_iff`), which composes, but
-composing the bijections of the givens is not stated.
+identity on givens": the latter needs correspondences to compose. They do
+since jinaga-spec#130 (`Specification.equivUnder_trans`,
+`Proofs/FormRewrites.lean`: equivalence under the pairing of `o` with `o'`,
+and of `o'` with `o''`, gives it under the pairing of `o` with `o''`), but the
+theorem keeps the weaker hypothesis, which is all its proof reads.
 The step is `Specification.Binds.of_indistinguishable`: `d` corresponds to
 itself under the identity (`correspondences_refl`), so to `d'`, and
 `correspondences_sound` carries each solution of `d`'s binding the key to
@@ -3300,10 +3300,15 @@ rooted"; `page_local` and `feed_local` assume nothing of the rules.
 `Rule.isConnectable_iff`), ported, with a negative vector (below);
 jinaga-spec#101's policy validation will refuse a rule that fails it. That a
 writing in another order reads as the rule does is checked, not proved,
-in the style of `reorderOrSelf`: proving it would need the forms of the two
-writings to be equivalent (`Form.EquivUnder`; equivalently, since
-jinaga-spec#114, to have one canonical key, `canonKey_iff`), which is not
-proved for a permutation of matches.
+in the style of `reorderOrSelf`. Its core is proved since jinaga-spec#130: a
+writing of a canonical specification has a form equivalent to its own under
+the identity on the givens (`Specification.form_rewrites`), so if it is
+canonical too, each corresponds to the other as to itself. A writing of a
+canonical specification need not be canonical: `isScopedMatches` reads the
+order of a level's matches, so swapping `d [d->group = g]` and
+`c [c->document = d]` names `d` before it is declared (vector
+`feed-identity/swapped-out-of-scope`). Not proved: that the descendants of
+the two rules pair in order with `isKeyRunnable` alike.
 
 **Rejected alternatives.**
 
@@ -3452,7 +3457,8 @@ and `writingLimit`, `Writings.lean`; enforced by `Rule.check` as
 * *That deduplication loses nothing for `covers` and `shares`*: a dropped
   feed has the normal form of a kept one, but that one normal form gives one
   form key (`Form.canon`, and so `Form.EquivUnder` by `canonKey_iff`) is not
-  proved. Checked by
+  proved (jinaga-spec#130's third item, left; see "A writing keeps the form"
+  below). Checked by
   `check-feeds` with the cut orders (above).
 * *T7 for rule feeds*: a rule rooted and joined as written
   (`Specification.isFeedable`) keeps a feed equivalent to each of its own.
@@ -3940,10 +3946,10 @@ pairs are a bijection of the forms' own nodes (`Pointwise.mem_zip_filter`,
 `Feed.key_of_corresponds`: the correspondence's bijection of the nodes with
 its pairing of the givens relates the forms with their givens as nodes
 (`Form.withNodes_equiv`) and keeps colours, since paired givens have one start
-fact. The invariance under a renaming or a legal reordering follows once a
-writing's form is shown equivalent to the original's (not yet proved; checked
-by `renamed`, `swapped-sibling-matches`, `swapped-conditions` and
-`alias-in-either-order`). Deleted with the old design: `orderings`,
+fact. The invariance under a renaming or a legal reordering is
+`Feed.key_rewrites` (jinaga-spec#130, below); the vectors `renamed`,
+`swapped-sibling-matches`, `swapped-conditions` and `alias-in-either-order`
+check it on the port. Deleted with the old design: `orderings`,
 `sortedBy`, `sortedOrderings`, `Feed.candidates`, `Feed.keyIn`, `leastKey`,
 `entryKey`, `minByKey_mem`, `length_rest_lt`, and their lemmas
 (`mem_orderings`, `exists_perm_map`, `sortedBy_map`, `sortedBy_iff_pairwise`,
@@ -3986,12 +3992,89 @@ identities where the spec gives one on `swapped-sibling-matches`,
 `alias-in-either-order`, `tied-givens` and `three-tied-givens` (10 of the 13
 pairs that are one feed), exactly the vectors that catch the written-order
 mutant. It agrees on `renamed`, `unused-given`, `different-forms`,
-`different-start-facts`, `chain-other-middle`, `swapped-givens` and
-`group-in-the-tuple`. It returns
+`different-start-facts`, `chain-other-middle`, `swapped-givens`,
+`group-in-the-tuple` and `swapped-out-of-scope` (it throws "Label d not
+found" on the swapped feed, which has no identity). It returns
 a hash for `missing-start` (the start reference is undefined) and for
 `not-canonical`, where the spec has none. jinaga-server keys feeds by the same
 function, so it diverges alike. The order dependence is jinaga/jinaga.js#362
 (open); a comment adding these vectors and the standard is drafted, not filed.
+
+### A writing keeps the form (jinaga-spec#130, 2026-12-06)
+
+`Proofs/FormRewrites.lean`. S2 and S3 left three facts unproved. Two are now
+theorems; the third is left.
+
+**Equivalence is transitive.** `Specification.equivUnder_trans`: take
+canonical `s`, `t` and `u`, and orders `o`, `o'` and `o''` of their used
+givens with the same types place by place. If `s` and `t` are equivalent
+under the pairing of `o` with `o'` (`Form.EquivUnder`, the names zipped), and
+`t` and `u` under the pairing of `o'` with `o''`, then `s` and `u` are
+equivalent under the pairing of `o` with `o''`. Pairing by place composes the
+bijections of the givens. Any two bijections can be written with the second's
+first labels in the first's second order, so this is composition in general.
+The proof is two lines: key equality is transitive, and `canonKey_iff` turns
+each equivalence into one.
+
+**A writing keeps the form.** `Specification.form_rewrites`: if `s` is
+canonical and `s.Rewrites t` (unknowns renamed legally, matches and
+conditions reordered at every depth), then `t.usedGiven = s.usedGiven`. Their
+forms are also equivalent (`Form.EquivUnder`) under the pairing of each used
+given with itself. `t` need not be canonical: the proof asks of it only that
+it declare each label once and none of the used givens, which a writing keeps
+(`Specification.distinct_rewrites`, from `declaredInMatches_reorders`, a
+permutation of the declared labels). Corollaries:
+
+- `Specification.canon_rewrites`: if `t` is canonical too, the canonical keys
+  under the used givens are equal.
+- `Feed.key_rewrites`: if `s.Rewrites t`, `Feed.of s start = some f` and
+  `Feed.of t start = some g`, then `f.key = g.key`. So a specification's feed
+  identity (`Feed.text`) is that of every writing of it that has a feed, from
+  the same start. It needs no canonicity hypothesis, since `Feed.of` returns
+  only canonical feeds.
+
+A writing of a canonical specification need not be canonical, so it need not
+have a feed. `isScopedMatches` reads the order of a level's matches: given
+`g: Group`, the matches `d: Document [d->group = g]` then
+`c: Comment [c->document = d]` are canonical, and the same two swapped are a
+writing (`ρ` the identity) that names `d` before declaring it, so they are
+not canonical and have no identity. The vector
+`feed-identity/swapped-out-of-scope` pins this: the pair has one form but
+only the first has an identity.
+
+How the proof goes. A writing changes a level's form only in the names of its
+nodes. `mergeTarget` merges each class of labels joined by equalities into
+its outer label, or else into its first unknown, and which unknown comes
+first depends on the order. So `levelForm_rewrites` pairs each node with the
+node its unknown's renaming stands for. It recurses into the conditions and
+passes the outer levels' pairing down. It rests on three facts:
+
+- `closure_joined`: the bounded closure (`closure`, `eqs.length + 1` steps)
+  is the whole class, whatever the order. Each step that adds a label joins
+  one more equality with both ends inside, so the closure stops growing in
+  time.
+- `LevelCorr.target`: merging reads labels only by class, type and whether
+  they are outer, so it commutes with a renaming that tells the level's
+  labels apart.
+- `freeIn_rel`: a writing names the same free labels, renamed, so the used
+  givens agree.
+
+The proof reads the reorderings as sets of related items (`Both`, `MatchRel`,
+`CondRel`). That is all the form needs, since it compares its nodes, edges
+and conditions as sets.
+
+**Left: one normal form, one form key** (the third item). For canonical
+`s` and `t` with `s.normalize = t.normalize`, `normalize_eq_iff` gives some
+`n` with `s.erase.Rewrites n` and `t.erase.Rewrites n`, and `form_rewrites`
+makes the forms of `s` and `t` each equivalent to `n`'s under the identity on
+the givens. `n` need not be canonical (the example above), so
+`canonKey_iff` and `equivUnder_trans`, which ask every form to be a canonical
+specification's, do not join the two. Closing the item needs one of:
+equivalence symmetric and transitive at the level of forms
+(`Form.equiv` composed through the bijections of the nodes, with no
+canonicity), or `Specification.Rewrites` symmetric and transitive, so that
+`s.erase.Rewrites t.erase` and `canon_rewrites` applies. Neither is proved.
+jinaga-spec#134 would make the item obsolete, so it was not done here.
 
 ### A rule's feeds have no polynomial characterization (jinaga-spec#116, measured 2026-12-05)
 
