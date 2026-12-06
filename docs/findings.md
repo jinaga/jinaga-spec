@@ -3301,11 +3301,14 @@ rooted"; `page_local` and `feed_local` assume nothing of the rules.
 jinaga-spec#101's policy validation will refuse a rule that fails it. That a
 writing in another order reads as the rule does is checked, not proved,
 in the style of `reorderOrSelf`. Its core is proved since jinaga-spec#130: a
-writing of a canonical specification, canonical too, has a form equivalent to
-its own under the identity on the givens (`Specification.form_rewrites`), so
-each corresponds to the other as to itself. Not proved: that the writing is
-canonical when the specification is, and that the descendants of the two
-rules pair in order with `isKeyRunnable` alike.
+writing of a canonical specification has a form equivalent to its own under
+the identity on the givens (`Specification.form_rewrites`), so if it is
+canonical too, each corresponds to the other as to itself. A writing of a
+canonical specification need not be canonical: `isScopedMatches` reads the
+order of a level's matches, so swapping `d [d->group = g]` and
+`c [c->document = d]` names `d` before it is declared (vector
+`feed-identity/swapped-out-of-scope`). Not proved: that the descendants of
+the two rules pair in order with `isKeyRunnable` alike.
 
 **Rejected alternatives.**
 
@@ -3989,8 +3992,9 @@ identities where the spec gives one on `swapped-sibling-matches`,
 `alias-in-either-order`, `tied-givens` and `three-tied-givens` (10 of the 13
 pairs that are one feed), exactly the vectors that catch the written-order
 mutant. It agrees on `renamed`, `unused-given`, `different-forms`,
-`different-start-facts`, `chain-other-middle`, `swapped-givens` and
-`group-in-the-tuple`. It returns
+`different-start-facts`, `chain-other-middle`, `swapped-givens`,
+`group-in-the-tuple` and `swapped-out-of-scope` (it throws "Label d not
+found" on the swapped feed, which has no identity). It returns
 a hash for `missing-start` (the start reference is undefined) and for
 `not-canonical`, where the spec has none. jinaga-server keys feeds by the same
 function, so it diverges alike. The order dependence is jinaga/jinaga.js#362
@@ -4012,19 +4016,31 @@ first labels in the first's second order, so this is composition in general.
 The proof is two lines: key equality is transitive, and `canonKey_iff` turns
 each equivalence into one.
 
-**A writing keeps the form.** `Specification.form_rewrites`: if `s` and `t`
-are canonical and `s.Rewrites t` (unknowns renamed legally, matches and
+**A writing keeps the form.** `Specification.form_rewrites`: if `s` is
+canonical and `s.Rewrites t` (unknowns renamed legally, matches and
 conditions reordered at every depth), then `t.usedGiven = s.usedGiven`. Their
 forms are also equivalent (`Form.EquivUnder`) under the pairing of each used
-given with itself. Corollaries:
+given with itself. `t` need not be canonical: the proof asks of it only that
+it declare each label once and none of the used givens, which a writing keeps
+(`Specification.distinct_rewrites`, from `declaredInMatches_reorders`, a
+permutation of the declared labels). Corollaries:
 
-- `Specification.canon_rewrites`: the canonical keys under the used givens
-  are equal.
+- `Specification.canon_rewrites`: if `t` is canonical too, the canonical keys
+  under the used givens are equal.
 - `Feed.key_rewrites`: if `s.Rewrites t`, `Feed.of s start = some f` and
   `Feed.of t start = some g`, then `f.key = g.key`. So a specification's feed
-  identity (`Feed.text`) is that of every writing of it, from the same start.
-  It needs no canonicity hypothesis, since `Feed.of` returns only canonical
-  feeds.
+  identity (`Feed.text`) is that of every writing of it that has a feed, from
+  the same start. It needs no canonicity hypothesis, since `Feed.of` returns
+  only canonical feeds.
+
+A writing of a canonical specification need not be canonical, so it need not
+have a feed. `isScopedMatches` reads the order of a level's matches: given
+`g: Group`, the matches `d: Document [d->group = g]` then
+`c: Comment [c->document = d]` are canonical, and the same two swapped are a
+writing (`ρ` the identity) that names `d` before declaring it, so they are
+not canonical and have no identity. The vector
+`feed-identity/swapped-out-of-scope` pins this: the pair has one form but
+only the first has an identity.
 
 How the proof goes. A writing changes a level's form only in the names of its
 nodes. `mergeTarget` merges each class of labels joined by equalities into
@@ -4047,14 +4063,18 @@ The proof reads the reorderings as sets of related items (`Both`, `MatchRel`,
 `CondRel`). That is all the form needs, since it compares its nodes, edges
 and conditions as sets.
 
-**Left: one normal form, one form key** (the third item). For
-`s.normalize = t.normalize` to give one key, the two need a canonical common
-writing. `normalize_eq_iff` gives some `n` with `s.erase.Rewrites n` and
-`t.erase.Rewrites n`, and `canon_rewrites` applies to each once `n` is
-canonical. That a writing of a canonical specification is canonical is not
-proved. `Both` forgets multiplicity, so it cannot carry the `Nodup` of the
-declared labels; that needs the positional `Reorders` itself. jinaga-spec#134
-would make the item obsolete, so it was not done here.
+**Left: one normal form, one form key** (the third item). For canonical
+`s` and `t` with `s.normalize = t.normalize`, `normalize_eq_iff` gives some
+`n` with `s.erase.Rewrites n` and `t.erase.Rewrites n`, and `form_rewrites`
+makes the forms of `s` and `t` each equivalent to `n`'s under the identity on
+the givens. `n` need not be canonical (the example above), so
+`canonKey_iff` and `equivUnder_trans`, which ask every form to be a canonical
+specification's, do not join the two. Closing the item needs one of:
+equivalence symmetric and transitive at the level of forms
+(`Form.equiv` composed through the bijections of the nodes, with no
+canonicity), or `Specification.Rewrites` symmetric and transitive, so that
+`s.erase.Rewrites t.erase` and `canon_rewrites` applies. Neither is proved.
+jinaga-spec#134 would make the item obsolete, so it was not done here.
 
 ### A rule's feeds have no polynomial characterization (jinaga-spec#116, measured 2026-12-05)
 

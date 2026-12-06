@@ -29,7 +29,7 @@ last checked; check the issue before acting on one.
   `Feed.key_eq_iff` takes no hypothesis beyond the feeds' Bool checks; it
   rests on what the canonical key decides of coloured forms (`canon_sound`,
   `Form.key_complete`, S2). A feed written again (`Specification.Rewrites`)
-  keeps its identity: `Feed.key_rewrites` (jinaga-spec#130). In jinaga.js's primitives the
+  keeps its identity, if it has one: `Feed.key_rewrites` (jinaga-spec#130). In jinaga.js's primitives the
   identity is `urlSafe(computeStringHash(serialization))`, not
   `computeObjectHash(key)`.
 - **Tied givens are coloured inside the labelling, not searched outside it**

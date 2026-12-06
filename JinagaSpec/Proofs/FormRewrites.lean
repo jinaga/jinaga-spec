@@ -14,8 +14,10 @@ import JinagaSpec.Proofs.DistinctLabels
 * **A writing keeps the form** (`Specification.form_rewrites`): a canonical
   specification written again (`Specification.Rewrites`: its unknowns renamed
   legally, and the matches of every level and the conditions of every match
-  in any order), canonical too, uses the same givens and has an equivalent
-  form, each given paired with itself; so it has the same canonical key
+  in any order) uses the same givens and has an equivalent form, each given
+  paired with itself. The writing need not be canonical: a reordering can
+  put a match before the one it names (`swapped-out-of-scope`). If it is
+  canonical too, it has the same canonical key
   (`Specification.canon_rewrites`), and a feed written again has the same
   identity (`Feed.key_rewrites`).
 
@@ -44,39 +46,6 @@ theorem Specification.equivUnder_trans {s t u : Specification} {o o' o'' : List 
     (((canonKey_iff hs ht hp hp' hty).2 h).trans ((canonKey_iff ht hu hp' hp'' hty').2 h'))
 
 /-! ## The closure of the equalities is a class -/
-
-/-- `Z` holds of both ends of each equality or of neither: a union of classes. -/
-def Joined (eqs : List (Name × Name)) (Z : Name → Prop) : Prop := ∀ p ∈ eqs, Z p.1 ↔ Z p.2
-
-theorem mem_linked {eqs : List (Name × Name)} {xs : List Name} {y : Name} :
-    y ∈ linked eqs xs ↔ y ∈ xs ∨ ∃ p ∈ eqs, (p.1 ∈ xs ∧ p.2 = y) ∨ (p.2 ∈ xs ∧ p.1 = y) := by
-  simp only [linked, List.mem_append, List.mem_filterMap]
-  constructor
-  · rintro (h | ⟨⟨a, b⟩, hp, h⟩)
-    · exact .inl h
-    · by_cases ha : a ∈ xs
-      · simp only [List.contains_iff_mem.2 ha, ite_true, Option.some.injEq] at h
-        exact .inr ⟨_, hp, .inl ⟨ha, h⟩⟩
-      · simp only [show xs.contains a = false by simpa using ha, Bool.false_eq_true, ite_false] at h
-        by_cases hb : b ∈ xs
-        · simp only [List.contains_iff_mem.2 hb, ite_true, Option.some.injEq] at h
-          exact .inr ⟨_, hp, .inr ⟨hb, h⟩⟩
-        · simp [hb] at h
-  · rintro (h | ⟨⟨a, b⟩, hp, ⟨ha, rfl⟩ | ⟨hb, rfl⟩⟩)
-    · exact .inl h
-    · exact .inr ⟨_, hp, by simp [ha]⟩
-    · by_cases ha : a ∈ xs
-      · exact .inl ha
-      · exact .inr ⟨_, hp, by simp [ha, hb]⟩
-
-/-- The closure lies in every union of classes that holds `x`. -/
-theorem closure_least {eqs : List (Name × Name)} {Z : Name → Prop} (hZ : Joined eqs Z) {x : Name} (hx : Z x) :
-    ∀ y ∈ closure eqs x, Z y := by
-  refine foldl_inv (P := fun xs => ∀ y ∈ xs, Z y) (fun xs _ hxs y hy => ?_) _ _ (by simpa using hx)
-  rcases mem_linked.1 hy with hy | ⟨p, hp, ⟨h, rfl⟩ | ⟨h, rfl⟩⟩
-  · exact hxs y hy
-  · exact (hZ p hp).1 (hxs _ h)
-  · exact (hZ p hp).2 (hxs _ h)
 
 theorem countP_lt {α : Type} {p q : α → Bool} : ∀ {l : List α}, (∀ x ∈ l, p x → q x) → (∃ x ∈ l, q x ∧ ¬p x) →
     l.countP p < l.countP q
@@ -238,18 +207,6 @@ theorem mergedBy_spec {outer locals : List Label} {P : Name → Bool} (hm : merg
         rw [eq_of_length_le_one hm.2 _ (List.mem_of_mem_head? h') o (List.mem_filter.2 ⟨ho, hP⟩)]
     · rw [show outer.filter (P ·.name) = [] from List.filter_eq_nil_iff.2 fun o ho => by simp [hno o ho]]
       rfl
-
-theorem mergeTarget_mem (outer locals : List Label) (eqs : List (Name × Name)) (x : Name) :
-    mergeTarget outer locals eqs x ∈ closure eqs x := by
-  rw [mergeTarget_eq]
-  split
-  · rename_i hm
-    by_cases ho : ∃ o ∈ outer, (closure eqs x).contains o.name = true
-    · obtain ⟨o, ho, hP⟩ := ho
-      rw [(mergedBy_spec hm).1 o ho hP]; simpa using hP
-    · obtain ⟨l, -, hP, h⟩ := (mergedBy_spec hm).2 fun o h' => by simpa using fun h => ho ⟨o, h', by simpa using h⟩
-      rw [h]; simpa using hP
-  · exact mem_closure_self eqs x
 
 /-- **Two labels merge into one exactly when they are one, or one merged
 class.** -/
@@ -481,6 +438,29 @@ theorem matchRel_of_reorders (ρ : Name → Name) :
 theorem MatchesRel.both {ρ : Name → Name} {ms ms' : List Match} (h : MatchesRel ρ ms ms') : Both (MatchRel ρ) ms ms' :=
   let ⟨l, hl, hp⟩ := h; (matchRel_of_reorders ρ ms l hl).perm hp
 
+/-- A writing's unknowns are the renamed unknowns. -/
+theorem Both.unknowns {ρ : Name → Name} {ms ms' : List Match} (hb : Both (MatchRel ρ) ms ms') (a' : Label) :
+    a' ∈ ms'.map (·.unknown) ↔ ∃ a ∈ ms.map (·.unknown), a' = { a with name := ρ a.name } := by
+  simp only [List.mem_map]
+  constructor
+  · rintro ⟨m', hm', rfl⟩
+    obtain ⟨m, hm, hr⟩ := hb.2 m' hm'
+    exact ⟨_, ⟨m, hm, rfl⟩, hr.1⟩
+  · rintro ⟨_, ⟨m, hm, rfl⟩, rfl⟩
+    obtain ⟨m', hm', hr⟩ := hb.1 m hm
+    exact ⟨m', hm', hr.1⟩
+
+theorem Both.names {ρ : Name → Name} {ms ms' : List Match} (hb : Both (MatchRel ρ) ms ms') (x : Name) :
+    x ∈ names ms' ↔ ∃ y ∈ names ms, x = ρ y := by
+  rw [mem_names_iff]
+  constructor
+  · rintro ⟨a', ha', rfl⟩
+    obtain ⟨a, ha, rfl⟩ := (hb.unknowns a').1 ha'
+    exact ⟨a.name, mem_names_iff.2 ⟨a, ha, rfl⟩, rfl⟩
+  · rintro ⟨y, hy, rfl⟩
+    obtain ⟨a, ha, rfl⟩ := mem_names_iff.1 hy
+    exact ⟨_, (hb.unknowns _).2 ⟨a, ha, rfl⟩, rfl⟩
+
 theorem mem_freeInMatches {inner : List Name} {x : Name} : ∀ {ms : List Match},
     x ∈ freeInMatches inner ms ↔ ∃ m ∈ ms, x ∈ freeInConditions inner m.conditions
   | [] => by simp [freeInMatches]
@@ -527,20 +507,13 @@ theorem freeIn_rel {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀
         (fun z => by
           have hns : ∀ y ∈ names ns, y ∈ D := fun y hy =>
             hD _ (List.mem_append_right _ (declared_cond_sub hm hc ((names_sublist ns).subset hy)))
-          simp only [List.mem_append, hin]
+          rw [List.mem_append, hin, hr.both.names]
           constructor
-          · rintro (⟨y, hy, hyD, rfl⟩ | hz)
-            · exact ⟨y, .inl hy, hyD, rfl⟩
-            · obtain ⟨a', ha', rfl⟩ := mem_names_iff.1 hz
-              obtain ⟨n, hn, rfl⟩ := List.mem_map.1 ha'
-              obtain ⟨n0, hn0, hu, -⟩ := hr.both.2 n hn
-              have h0 : n0.unknown.name ∈ names ns := List.mem_map_of_mem hn0
-              exact ⟨_, .inr h0, hns _ h0, by rw [hu]⟩
-          · rintro ⟨y, hy | hy, hyD, rfl⟩
-            · exact .inl ⟨y, hy, hyD, rfl⟩
-            · obtain ⟨n, hn, rfl⟩ := List.mem_map.1 hy
-              obtain ⟨n', hn', hu, -⟩ := hr.both.1 n hn
-              exact .inr (List.mem_map.2 ⟨n', hn', by rw [hu]⟩))
+          · rintro (⟨y, hy, hyD, rfl⟩ | ⟨y, hy, rfl⟩)
+            · exact ⟨y, List.mem_append_left _ hy, hyD, rfl⟩
+            · exact ⟨y, List.mem_append_right _ hy, hns y hy, rfl⟩
+          · rintro ⟨y, hy, hyD, rfl⟩
+            exact (List.mem_append.1 hy).imp (fun hy => ⟨y, hy, hyD, rfl⟩) fun hy => ⟨y, hy, rfl⟩)
         x hx
     rw [mem_freeInMatches, mem_freeInMatches]
     simp only [mem_freeInConditions]
@@ -570,23 +543,12 @@ theorem freeIn_rel {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀
 termination_by ms => sizeOf ms
 decreasing_by exact sizeOf_cond_lt hm hc
 
-theorem mem_equalities {ms : List Match} {p : Name × Name} : p ∈ equalities ms ↔
-    ∃ m ∈ ms, ∃ pc, Condition.path pc ∈ m.conditions ∧ pc.rolesLeft = [] ∧ pc.rolesRight = [] ∧
-      p = (m.unknown.name, pc.labelRight) := by
-  simp only [equalities, List.mem_flatMap, List.mem_filterMap]
-  refine exists_congr fun m => and_congr_right fun _ => ⟨fun ⟨c, hc, h⟩ => ?_, fun ⟨pc, hc, h1, h2, h⟩ => ⟨_, hc, ?_⟩⟩
-  · cases c with
-    | path pc =>
-      by_cases hr : pc.rolesLeft.isEmpty && pc.rolesRight.isEmpty
-      · simp only [hr, ite_true, Option.some.injEq] at h
-        simp only [Bool.and_eq_true, List.isEmpty_iff] at hr
-        exact ⟨pc, hc, hr.1, hr.2, h.symm⟩
-      · simp [hr] at h
-    | existential => simp at h
-  · simp [h1, h2, h]
-
 theorem nodup_of_names {l : List Label} (h : (l.map (·.name)).Nodup) : l.Nodup :=
   List.Pairwise.of_map (·.name) (fun _ _ h e => h (congrArg _ e)) h
+
+/-- The labels in scope inside a level are distinct. -/
+theorem nodup_scope {S : List Name} {ms : List Match} (hS : S.Nodup) (hd : Distinct S ms) : (S ++ names ms).Nodup :=
+  List.nodup_append.2 ⟨hS, (names_sublist ms).nodup hd.1, fun _ ha _ hb e => hd.2 _ ((names_sublist ms).subset hb) (e ▸ ha)⟩
 
 /-- In a correspondence named once on each side, a label is paired with one. -/
 theorem pair_unique {P : List (Name × Name)} (h1 : (P.map (·.1)).Nodup) (h2 : (P.map (·.2)).Nodup)
@@ -621,15 +583,6 @@ theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a �
       cases c with
       | path pc => cases hr; exact ⟨pc, hc, rfl⟩
       | existential => obtain ⟨_, h, _⟩ := hr; cases h
-    have hnames' : ∀ x, x ∈ names ms' ↔ ∃ y ∈ names ms, x = ρ y := fun x => by
-      simp only [names, List.mem_map]
-      constructor
-      · rintro ⟨m', hm', rfl⟩
-        obtain ⟨m, hm, hr⟩ := hb.2 m' hm'
-        exact ⟨_, ⟨m, hm, rfl⟩, hρn hr⟩
-      · rintro ⟨_, ⟨m, hm, rfl⟩, rfl⟩
-        obtain ⟨m', hm', hr⟩ := hb.1 m hm
-        exact ⟨m', hm', hρn hr⟩
     have hlc : LevelCorr ρ D outer outer' ms ms' := {
       inj := hinj
       dom := fun a ha => by
@@ -651,51 +604,31 @@ theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a �
       nodup := nodup_of_names hnd
       nodup' := nodup_of_names hnd'
       outers := ho
-      locals := fun a' => by
-        simp only [List.mem_map]
-        constructor
-        · rintro ⟨m', hm', rfl⟩
-          obtain ⟨m, hm, hr⟩ := hb.2 m' hm'
-          exact ⟨_, ⟨m, hm, rfl⟩, hr.1⟩
-        · rintro ⟨_, ⟨m, hm, rfl⟩, rfl⟩
-          obtain ⟨m', hm', hr⟩ := hb.1 m hm
-          exact ⟨m', hm', hr.1⟩
+      locals := hb.unknowns
       disj := fun a ha hn => hd.2 _ ((names_sublist ms).subset hn) (List.mem_map_of_mem ha)
       disj' := fun a ha hn => hd'.2 _ ((names_sublist ms').subset hn) (List.mem_map_of_mem ha) }
     have ht := fun {x} (hx : x ∈ names ms) => hlc.target hx
-    have hρm : ∀ {z}, z ∈ names ms → ρ z ∈ names ms' := fun hz => (hnames' _).2 ⟨_, hz, rfl⟩
+    have hρm : ∀ {z}, z ∈ names ms → ρ z ∈ names ms' := fun hz => (hb.names _).2 ⟨_, hz, rfl⟩
     have hidem : ∀ x, levelTarget outer ms (levelTarget outer ms x) = levelTarget outer ms x := mergeTarget_idem
     have hr_out : ∀ z ∈ outer.map (·.name), levelRep rep outer ms z = rep z := fun z hz =>
       levelRep_outer fun h => hd.2 z ((names_sublist ms).subset h) hz
     have hr'_out : ∀ z ∈ outer.map (·.name), levelRep rep' outer' ms' (ρ z) = rep' (ρ z) := fun z hz => by
       obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hz
       exact levelRep_outer (hlc.disj' _ ((ho _).2 ⟨a, ha, rfl⟩))
-    have hr_loc : ∀ {z}, z ∈ names ms → levelTarget outer ms z ∈ names ms →
-        levelRep rep outer ms z = levelTarget outer ms z := fun hz h => by
-      simp [levelRep, isLocalIn_iff.2 hz, isLocalIn_iff.2 h]
-    have hr'_loc : ∀ {z}, z ∈ names ms' → levelTarget outer' ms' z ∈ names ms' →
-        levelRep rep' outer' ms' z = levelTarget outer' ms' z := fun hz h => by
-      simp [levelRep, isLocalIn_iff.2 hz, isLocalIn_iff.2 h]
-    have hr_nloc : ∀ {z}, z ∈ names ms → levelTarget outer ms z ∉ names ms →
-        levelRep rep outer ms z = rep (levelTarget outer ms z) := fun hz h => by
-      simp [levelRep, isLocalIn_iff.2 hz, isLocalIn_iff, h]
-    have hr'_nloc : ∀ {z}, z ∈ names ms' → levelTarget outer' ms' z ∉ names ms' →
-        levelRep rep' outer' ms' z = rep' (levelTarget outer' ms' z) := fun hz h => by
-      simp [levelRep, isLocalIn_iff.2 hz, isLocalIn_iff, h]
     -- `f`: each node to the node its renaming stands for.
     have hf : ∀ {n}, n ∈ names ms → levelTarget outer ms n ∈ names ms →
         levelRep rep' outer' ms' (ρ n) = levelTarget outer' ms' (ρ n) := fun hn h =>
-      hr'_loc (hρm hn) ((ht hn).2.1.1 h)
+      levelRep_local_target (hρm hn) ((ht hn).2.1.1 h)
     have hfr : ∀ {x}, x ∈ names ms → levelTarget outer ms x ∈ names ms →
         levelRep rep' outer' ms' (ρ (levelRep rep outer ms x)) = levelRep rep' outer' ms' (ρ x) := fun hx h => by
-      rw [hr_loc hx h, hf h (by rwa [hidem]), hf hx h]
+      rw [levelRep_local_target (rep := rep) hx h, hf h (by rwa [hidem]), hf hx h]
       exact ((ht h).1 _ hx).1 (hidem _)
     have hnode : ∀ l ∈ levelFacts rep outer ms true, l.name ∈ names ms ∧ levelTarget outer ms l.name = l.name := by
       intro l hl
       obtain ⟨m, hm, hloc, rfl⟩ := mem_levelFacts.1 hl
       have hx : m.unknown.name ∈ names ms := List.mem_map_of_mem hm
       have h := isLocalIn_iff.1 hloc
-      simp only [hr_loc hx h]
+      simp only [levelRep_local_target (rep := rep) hx h]
       exact ⟨h, hidem _⟩
     have hnd0 := levelNodes_nodup (rep := rep) hd
     have hnd0' := levelNodes_nodup (rep := rep') hd'
@@ -764,7 +697,7 @@ theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a �
           rw [← hfr hz h, hle, h1]
         · have hn : levelTarget outer ms z ∉ names ms := fun h => by
             obtain ⟨a, ha, e⟩ := List.mem_map.1 h1; exact hlc.disj a ha (e ▸ h)
-          rw [h2, hr'_nloc (hρm hz) ((not_congr (ht hz).2.1).1 hn), (ht hz).2.2 hn]
+          rw [h2, levelRep_outer_target (hρm hz) ((not_congr (ht hz).2.1).1 hn), (ht hz).2.2 hn]
           exact List.mem_append_right _ (hπ _ h1)
     have hON : (outer ++ ms.map (·.unknown)).map (·.name) = outer.map (·.name) ++ names ms := by simp [names]
     have hON' : (outer' ++ ms'.map (·.unknown)).map (·.name) = outer'.map (·.name) ++ names ms' := by simp [names]
@@ -780,12 +713,7 @@ theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a �
       have hdn' := distinct_cond hd' hm' hc'
       obtain ⟨lam', hb', hf', hq'⟩ := levelForm_rewrites hinj ns ns' e' _ _ _ _ (lam ++ π) hr.both
         (by rw [hON]; exact hdn) (by rw [hON']; exact hdn') (by rw [hON]; exact scoped_cond hsc hm hc)
-        (by
-          rw [hON, List.nodup_append]
-          exact ⟨hnd, (names_sublist ms).nodup hd.1, fun a ha b hb e => hd.2 _ ((names_sublist ms).subset hb) (e ▸ ha)⟩)
-        (by
-          rw [hON', List.nodup_append]
-          exact ⟨hnd', (names_sublist ms').nodup hd'.1, fun a ha b hb e => hd'.2 _ ((names_sublist ms').subset hb) (e ▸ ha)⟩)
+        (by rw [hON]; exact nodup_scope hnd hd) (by rw [hON']; exact nodup_scope hnd' hd')
         (fun a' => by simp only [List.mem_append, ho, hlc.locals, or_and_right, exists_or])
         (fun x hx => by
           rw [hON] at hx
@@ -896,22 +824,40 @@ theorem Specification.usedGiven_rewrites (hs : s.canonical = true) (h : s.Rewrit
   rw [Specification.usedGiven, Specification.usedGiven, usedGivens, usedGivens, ← hg]
   exact (List.filter_congr fun l hl => by simp [s.freeIn_rewrites hs h hl]).symm
 
+/-- A writing of a canonical specification declares each label once, and
+none of the givens its matches use. -/
+theorem Specification.distinct_rewrites (hs : s.canonical = true) (h : s.Rewrites t) :
+    Distinct (s.usedGiven.map (·.name)) t.matchList := by
+  obtain ⟨ρ, ⟨hfix, hinj⟩, -, ⟨l, hl, hp⟩, -⟩ := h
+  obtain ⟨-, hd, -⟩ := canonical_spec hs
+  have hD : ∀ x ∈ declaredMatches s.matchList, x ∈ s.domain := fun x hx =>
+    Specification.scope_domain x (List.mem_append_right _ hx)
+  have hP : (declaredMatches t.matchList).Perm ((declaredMatches s.matchList).map ρ) := by
+    rw [← declaredInMatches_eq, ← declaredInMatches_eq, ← declaredInMatches_relabel]
+    exact ((declaredInMatches_reorders _ l hl).trans (declaredInMatches_perm hp)).symm
+  refine ⟨hP.nodup_iff.2 (nodup_map_of_inj hd.1 fun a ha b hb => hinj a (hD a ha) b (hD b hb)), fun x hx hS => ?_⟩
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (hP.subset hx)
+  obtain ⟨g, hg, e⟩ := List.mem_map.1 hS
+  have hg' := (List.mem_filter.1 hg).1
+  have : y = g.name := hinj y (hD y hy) g.name (List.mem_append_right _ (List.mem_map_of_mem hg')) (by rw [hfix g hg', e])
+  exact hd.2 y hy (this ▸ List.mem_map_of_mem hg)
+
 /-- **A writing has an equivalent form** (jinaga-spec#130): a writing of a
-canonical specification, canonical too, uses the same givens, and its form is
-equivalent to the specification's under the pairing of each given with
-itself. -/
-theorem Specification.form_rewrites (hs : s.canonical = true) (ht : t.canonical = true) (h : s.Rewrites t) :
+canonical specification uses the same givens, and its form is equivalent to
+the specification's under the pairing of each given with itself. The writing
+need not be canonical. -/
+theorem Specification.form_rewrites (hs : s.canonical = true) (h : s.Rewrites t) :
     t.usedGiven = s.usedGiven ∧
       Form.EquivUnder ((s.usedGiven.map (·.name)).zip (t.usedGiven.map (·.name))) s.form t.form := by
   have hu := s.usedGiven_rewrites hs h
+  have hd' := s.distinct_rewrites hs h
   obtain ⟨ρ, ⟨hfix, hinj⟩, -, hm, -⟩ := h
   obtain ⟨hnd, hd, hsc⟩ := canonical_spec hs
-  obtain ⟨hnd', hd', -⟩ := canonical_spec ht
   have hρ : ∀ l ∈ s.usedGiven, ρ l.name = l.name := fun l hl => hfix l (List.mem_filter.1 hl).1
-  rw [hu] at hnd' hd' ⊢
+  rw [hu]
   obtain ⟨lam, hb, hf, he⟩ := levelForm_rewrites hinj s.matchList t.matchList true id id s.usedGiven s.usedGiven
     ((s.usedGiven.map (·.name)).zip (s.usedGiven.map (·.name)))
-    (MatchesRel.both hm) hd hd' hsc hnd hnd'
+    (MatchesRel.both hm) hd hd' hsc hnd hnd
     (fun a' => ⟨fun h => ⟨a', h, by rw [hρ a' h]⟩, fun ⟨a, ha, e⟩ => by rw [e, hρ a ha]; exact ha⟩)
     Specification.scope_domain
     (fun z hz => by obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hz; simp [hρ l hl, mem_zip_self, hz])
@@ -923,11 +869,11 @@ theorem Specification.form_rewrites (hs : s.canonical = true) (ht : t.canonical 
   refine ⟨rfl, lam, h1 ▸ .refl _, ?_, hf, ?_⟩ <;> unfold Specification.form <;> rwa [hu]
 
 /-- **A writing has the same key** (jinaga-spec#130): the canonical key of
-the form of a writing of a canonical specification, canonical too, under its
-givens, is the specification's. -/
+the form of a writing of a canonical specification, if it is canonical too,
+under its givens, is the specification's. -/
 theorem Specification.canon_rewrites (hs : s.canonical = true) (ht : t.canonical = true) (h : s.Rewrites t) :
     (s.form.canon (s.usedGiven.map (·.name))).2 = (t.form.canon (t.usedGiven.map (·.name))).2 :=
-  let ⟨hu, he⟩ := s.form_rewrites hs ht h
+  let ⟨hu, he⟩ := s.form_rewrites hs h
   (canonKey_iff hs ht (.refl _) (.refl _) (by rw [hu])).2 he
 
 /-! ## A feed written again keeps its identity -/
@@ -935,12 +881,10 @@ theorem Specification.canon_rewrites (hs : s.canonical = true) (ht : t.canonical
 /-- A writing of a specification, both with no projection. -/
 theorem Specification.Rewrites.feed (h : s.Rewrites t) :
     ({ s with projection := .composite [] } : Specification).Rewrites { t with projection := .composite [] } := by
-  obtain ⟨ρ, ⟨hfix, hinj⟩, hg, hm, -⟩ := h
-  have hsub : ∀ x ∈ ({ s with projection := .composite [] } : Specification).domain, x ∈ s.domain := fun x hx => by
-    simp only [Specification.labelsIn, List.mem_append] at hx ⊢
-    simp only [Projection.allLabels, Component.allLabelsList, List.not_mem_nil, or_false] at hx
-    rcases hx with (hx | hx) | hx <;> simp [hx]
-  exact ⟨ρ, ⟨hfix, fun x hx y hy => hinj x (hsub x hx) y (hsub y hy)⟩, hg, hm, by
+  obtain ⟨ρ, hρ, hg, hm, -⟩ := h
+  exact ⟨ρ, hρ.mono rfl fun x hx => by
+    simp only [Specification.labelsIn, Projection.allLabels, Component.allLabelsList, List.mem_append,
+      List.not_mem_nil, or_false] at hx ⊢; exact .inl hx, hg, hm, by
     simp [Specification.relabel, relabelProjection, relabelComponents, ReordersProjection, ReordersComponents]⟩
 
 /-- The feed `Feed.of` gives: canonical, of the specification's givens with
@@ -988,6 +932,6 @@ theorem Feed.key_rewrites {start : List (Name × FactRef)} {f g : Feed} (h : s.R
     exact Bool.eq_iff_iff.2 (by simpa [Feed.spec] using f.spec.freeIn_rewrites hfc h' hx)
   refine Feed.key_of_corresponds hfc hgc ⟨f.used, g.used, .refl _, .refl _, by rw [hused], ?_⟩
   rw [Feed.names_used, Feed.names_used]
-  exact (f.spec.form_rewrites hfc hgc h').2
+  exact (f.spec.form_rewrites hfc h').2
 
 end JinagaSpec
