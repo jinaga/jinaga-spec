@@ -239,7 +239,6 @@ theorem mergedBy_spec {outer locals : List Label} {P : Name → Bool} (hm : merg
     · rw [show outer.filter (P ·.name) = [] from List.filter_eq_nil_iff.2 fun o ho => by simp [hno o ho]]
       rfl
 
-
 theorem mergeTarget_mem (outer locals : List Label) (eqs : List (Name × Name)) (x : Name) :
     mergeTarget outer locals eqs x ∈ closure eqs x := by
   rw [mergeTarget_eq]
@@ -343,7 +342,6 @@ theorem mergesBy_map {outer locals outer' locals' : List Label} {P P' : Name →
     obtain ⟨b, hb, rfl⟩ := (ho b').1 hb'
     rw [h a ha (by rwa [← hP a (hin ha)]) b hb (by rwa [← hP b (hin hb)])]
 
-
 /-! ## Levels renamed -/
 
 /-- The level `ms'` inside `outer'` is the level `ms` inside `outer` renamed
@@ -424,7 +422,6 @@ theorem LevelCorr.target {ρ : Name → Name} {D : List Name} {outer outer' : Li
           fun hn => absurd (mem_names_iff.2 ⟨l, hl, rfl⟩) hn⟩
     · exact ⟨iff_of_true hx (hρ hx), fun hn => absurd hx hn⟩
 
-
 /-! ## A writing, as sets -/
 
 /-- Each item of `xs` is related to some item of `ys`, and each of `ys` to
@@ -483,7 +480,6 @@ theorem matchRel_of_reorders (ρ : Name → Name) :
 
 theorem MatchesRel.both {ρ : Name → Name} {ms ms' : List Match} (h : MatchesRel ρ ms ms') : Both (MatchRel ρ) ms ms' :=
   let ⟨l, hl, hp⟩ := h; (matchRel_of_reorders ρ ms l hl).perm hp
-
 
 theorem mem_freeInMatches {inner : List Name} {x : Name} : ∀ {ms : List Match},
     x ∈ freeInMatches inner ms ↔ ∃ m ∈ ms, x ∈ freeInConditions inner m.conditions
@@ -562,8 +558,7 @@ theorem freeIn_rel {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀
         cases c with
         | path pc =>
           cases hr
-          have := hinj _ hx _ (hpD hm hc) e
-          exact ⟨m, hm, .inl ⟨pc, hc, this, (not_congr (hρin _ hx)).1 hn⟩⟩
+          exact ⟨m, hm, .inl ⟨pc, hc, hinj _ hx _ (hpD hm hc) e, (not_congr (hρin _ hx)).1 hn⟩⟩
         | existential => obtain ⟨_, h, _⟩ := hr; cases h
       · obtain ⟨m, hm, hmr⟩ := hb.2 m' hm'
         obtain ⟨c, hc, hr⟩ := hmr.2.2 _ hc'
@@ -574,7 +569,6 @@ theorem freeIn_rel {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀
           exact ⟨m, hm, .inr ⟨_, ns, hc, (hrec hm hmr hc hr).2 hf⟩⟩
 termination_by ms => sizeOf ms
 decreasing_by exact sizeOf_cond_lt hm hc
-
 
 theorem mem_equalities {ms : List Match} {p : Name × Name} : p ∈ equalities ms ↔
     ∃ m ∈ ms, ∃ pc, Condition.path pc ∈ m.conditions ∧ pc.rolesLeft = [] ∧ pc.rolesRight = [] ∧
@@ -875,5 +869,125 @@ theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a �
         exact ⟨_, mem_condForms.2 ⟨m, hm, _, ns, hc, rfl⟩, hrec hm hm' hc hc' hmr⟩
 termination_by ms => sizeOf ms
 decreasing_by exact sizeOf_cond_lt hm hc
+
+/-! ## A writing keeps the form -/
+
+variable {s t : Specification}
+
+/-- What a canonical specification's matches declare, and the givens they
+use, are its labels. -/
+theorem Specification.scope_domain : ∀ x ∈ s.usedGiven.map (·.name) ++ declaredMatches s.matchList, x ∈ s.domain := by
+  intro x hx
+  rcases List.mem_append.1 hx with hx | hx
+  · obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hx
+    exact List.mem_append_right _ (List.mem_map_of_mem (List.mem_filter.1 hl).1)
+  · simp [Specification.labelsIn, declaredInMatches_eq, hx]
+
+/-- A writing of a canonical specification uses the same givens. -/
+theorem Specification.freeIn_rewrites (hs : s.canonical = true) (h : s.Rewrites t) {l : Label} (hl : l ∈ s.given) :
+    l.name ∈ freeInMatches [] s.matchList ↔ l.name ∈ freeInMatches [] t.matchList := by
+  obtain ⟨ρ, ⟨hfix, hinj⟩, -, hm, -⟩ := h
+  have := freeIn_rel hinj s.matchList t.matchList _ [] [] (MatchesRel.both hm) (canonical_spec hs).2.2
+    Specification.scope_domain (by simp) l.name (List.mem_append_right _ (List.mem_map_of_mem hl))
+  rwa [hfix l hl] at this
+
+theorem Specification.usedGiven_rewrites (hs : s.canonical = true) (h : s.Rewrites t) : t.usedGiven = s.usedGiven := by
+  have hg : s.given = t.given := let ⟨_, _, hg, _⟩ := h; hg
+  rw [Specification.usedGiven, Specification.usedGiven, usedGivens, usedGivens, ← hg]
+  exact (List.filter_congr fun l hl => by simp [s.freeIn_rewrites hs h hl]).symm
+
+/-- **A writing has an equivalent form** (jinaga-spec#130): a writing of a
+canonical specification, canonical too, uses the same givens, and its form is
+equivalent to the specification's under the pairing of each given with
+itself. -/
+theorem Specification.form_rewrites (hs : s.canonical = true) (ht : t.canonical = true) (h : s.Rewrites t) :
+    t.usedGiven = s.usedGiven ∧
+      Form.EquivUnder ((s.usedGiven.map (·.name)).zip (t.usedGiven.map (·.name))) s.form t.form := by
+  have hu := s.usedGiven_rewrites hs h
+  obtain ⟨ρ, ⟨hfix, hinj⟩, -, hm, -⟩ := h
+  obtain ⟨hnd, hd, hsc⟩ := canonical_spec hs
+  obtain ⟨hnd', hd', -⟩ := canonical_spec ht
+  have hρ : ∀ l ∈ s.usedGiven, ρ l.name = l.name := fun l hl => hfix l (List.mem_filter.1 hl).1
+  rw [hu] at hnd' hd' ⊢
+  obtain ⟨lam, hb, hf, he⟩ := levelForm_rewrites hinj s.matchList t.matchList true id id s.usedGiven s.usedGiven
+    ((s.usedGiven.map (·.name)).zip (s.usedGiven.map (·.name)))
+    (MatchesRel.both hm) hd hd' hsc hnd hnd'
+    (fun a' => ⟨fun h => ⟨a', h, by rw [hρ a' h]⟩, fun ⟨a, ha, e⟩ => by rw [e, hρ a ha]; exact ha⟩)
+    Specification.scope_domain
+    (fun z hz => by obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hz; simp [hρ l hl, mem_zip_self, hz])
+    (by rwa [List.map_fst_zip (Nat.le_refl _)]) (by rwa [List.map_snd_zip (Nat.le_refl _)])
+    (fun ⟨_, _⟩ hp => by
+      obtain ⟨h1, h2⟩ := mem_zip_self.1 hp
+      exact ⟨fun h => hd.2 _ h h1, fun h => hd'.2 _ h (h2 ▸ h1)⟩)
+  obtain ⟨h1, h2⟩ := mem_bijections hb
+  refine ⟨rfl, lam, h1 ▸ .refl _, ?_, hf, ?_⟩ <;> unfold Specification.form <;> rwa [hu]
+
+/-- **A writing has the same key** (jinaga-spec#130): the canonical key of
+the form of a writing of a canonical specification, canonical too, under its
+givens, is the specification's. -/
+theorem Specification.canon_rewrites (hs : s.canonical = true) (ht : t.canonical = true) (h : s.Rewrites t) :
+    (s.form.canon (s.usedGiven.map (·.name))).2 = (t.form.canon (t.usedGiven.map (·.name))).2 :=
+  let ⟨hu, he⟩ := s.form_rewrites hs ht h
+  (canonKey_iff hs ht (.refl _) (.refl _) (by rw [hu])).2 he
+
+/-! ## A feed written again keeps its identity -/
+
+/-- A writing of a specification, both with no projection. -/
+theorem Specification.Rewrites.feed (h : s.Rewrites t) :
+    ({ s with projection := .composite [] } : Specification).Rewrites { t with projection := .composite [] } := by
+  obtain ⟨ρ, ⟨hfix, hinj⟩, hg, hm, -⟩ := h
+  have hsub : ∀ x ∈ ({ s with projection := .composite [] } : Specification).domain, x ∈ s.domain := fun x hx => by
+    simp only [Specification.labelsIn, List.mem_append] at hx ⊢
+    simp only [Projection.allLabels, Component.allLabelsList, List.not_mem_nil, or_false] at hx
+    rcases hx with (hx | hx) | hx <;> simp [hx]
+  exact ⟨ρ, ⟨hfix, fun x hx y hy => hinj x (hsub x hx) y (hsub y hy)⟩, hg, hm, by
+    simp [Specification.relabel, relabelProjection, relabelComponents, ReordersProjection, ReordersComponents]⟩
+
+/-- The feed `Feed.of` gives: canonical, of the specification's givens with
+their start facts, and its matches. -/
+theorem Feed.of_some {start : List (Name × FactRef)} {f : Feed} (h : Feed.of s start = some f) :
+    f.spec.canonical = true ∧ s.given.mapM (fun l => (start.lookup l.name).map ((l, ·))) = some f.given ∧
+      f.spec = { s with projection := .composite [] } := by
+  unfold Feed.of at h
+  split at h
+  · rename_i G hG
+    split at h
+    · cases h
+      refine ⟨‹_›, hG, ?_⟩
+      have hmap : ∀ {L : List Label} {G : List (Label × FactRef)},
+          L.mapM (fun l => (start.lookup l.name).map ((l, ·))) = some G → G.map (·.1) = L := by
+        intro L
+        induction L with
+        | nil => intro G h; cases h; rfl
+        | cons l L ih =>
+          intro G h
+          simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+            Option.some.injEq, Option.map_eq_some_iff] at h
+          obtain ⟨_, ⟨_, -, rfl⟩, G', hG', rfl⟩ := h
+          simp [ih hG']
+      simp [Feed.spec, hmap hG]
+    · cases h
+  · cases h
+
+/-- **A feed written again keeps its identity** (jinaga-spec#130): the feeds
+of a specification and of a writing of it, from one start, have one key. -/
+theorem Feed.key_rewrites {start : List (Name × FactRef)} {f g : Feed} (h : s.Rewrites t)
+    (hf : Feed.of s start = some f) (hg : Feed.of t start = some g) : f.key = g.key := by
+  obtain ⟨hfc, hfg, hfs⟩ := Feed.of_some hf
+  obtain ⟨hgc, hgg, hgs⟩ := Feed.of_some hg
+  have h' := h.feed
+  rw [← hfs, ← hgs] at h'
+  have hG : f.given = g.given := by
+    obtain ⟨_, -, e, -⟩ := h
+    rw [← e] at hgg
+    exact Option.some.inj (hfg.symm.trans hgg)
+  have hused : f.used = g.used := by
+    rw [Feed.used, Feed.used, ← hG]
+    refine List.filter_congr fun x hx => ?_
+    have hx : x.1 ∈ f.spec.given := List.mem_map_of_mem hx
+    exact Bool.eq_iff_iff.2 (by simpa [Feed.spec] using f.spec.freeIn_rewrites hfc h' hx)
+  refine Feed.key_of_corresponds hfc hgc ⟨f.used, g.used, .refl _, .refl _, by rw [hused], ?_⟩
+  rw [Feed.names_used, Feed.names_used]
+  exact (f.spec.form_rewrites hfc hgc h').2
 
 end JinagaSpec
