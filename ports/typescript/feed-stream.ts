@@ -42,8 +42,9 @@ export const tupleSpec = (s: Specification): Specification => ({
 
 /**
  * The user queries the feed endpoint runs for the feed: each rule's, under each assignment by which it may
- * cover it (`Policy.feedUserProofs`): `assignments`, the list `covers` iterates, over the feeds of every
- * writing of the rule that connects them (`ruleFeeds`, jinaga-spec#104).
+ * cover it (`Policy.feedUserProofs`): `assignments`, the list `covers` iterates, over the rule's
+ * established feeds, one of each class of the feeds of every writing of the rule that connects them
+ * (`established`, jinaga-spec#104, jinaga-spec#134).
  */
 export const feedUserProofs = (rules: Rule[], feed: Proof): Proof[] =>
     rules.flatMap(r => assignments(r, feed).flatMap(a => { const q = userProof(r, a); return q ? [q] : []; }));

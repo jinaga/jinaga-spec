@@ -4077,14 +4077,59 @@ axioms list):
 - `Rule.established_normalize`, invariance under the normal form, and
   `Rule.established_erase`, invariance under erasing projections.
 - `firstOfKeys_congr`: keying through an injective function keeps the same
-  feeds. The vector generator hashes each key before comparing it
-  (`establishHashed`, proved equal to `establish`).
+  feeds. The vector generator hashes each key before comparing it;
+  `establishHashed_eq` (`ContentMutants.lean`, a test file, so not in the
+  axioms list) derives from `firstOfKeys_congr` that this keeps the same
+  feeds as `establish`.
 
-T7 (`feed_own`, `Proofs/Serve.lean`), `Rule.covers_sound`, `covers_shares`
-and the projection and normal-form results are re-proved through
-`Rule.covers_iff` over `Rule.writingFeeds`.
+T7 (`feed_own`, `Proofs/Serve.lean`), `Rule.covers_sound` and
+`covers_shares` are re-proved through `Rule.covers_iff` over
+`Rule.writingFeeds`. The normal-form results (`Rule.assignments_normalize`,
+`Rule.shares_normalize`, `Proofs/Writings.lean`) are re-proved through
+`Rule.established_normalize`, and the projection result `distributes_erase`
+(`Proofs/Projections.lean`) through `Rule.established_erase`.
 
-*Cost.* The eight-negatives rule (`load-eight-negatives`) has 6930 writing
+*Cost: what is bounded and what is not.* A request labels the **requested
+feed itself**: `Specification.correspondences` runs the canonical labelling
+on the requested feed's form under each bijection of its givens. The counts
+check pins only the multiset of node types, the multiset of given types, the
+set of role shapes and the set of condition shapes. So, against a loaded
+policy:
+
+- **Bounded by the policy:** the number of candidates (at most the
+  established feeds), the bijections tried per candidate (those of the
+  candidate's used givens, by type), and the number of facts `k` of a feed
+  that passes the counts check (the candidate's). The cost of each test is
+  bounded by the worst canonical labelling of **any** form with those counts,
+  not by the established feed's own labelling.
+- **(a) Symmetry is the requester's choice.** Of two forms with the same
+  counts, the requester picks the one to label. A star (every fact pointing to
+  the first) against a chain rule feed (each fact pointing to the previous)
+  of one type and role passes the counts check at every `k` measured, 4 to
+  15, and has no correspondence. Labelling the star costs more than the
+  chain's own labelling, and the gap grows with `k` (reviewer's measurement,
+  Lean, 2026-12-06: chain to chain 22, 82, 238, 564 ms and star to chain 59,
+  476, 2314, 8220 ms at `k` = 6, 9, 12, 15). It stays bounded by `k`, which
+  the policy bounds.
+- **(b) Duplicate conditions are not bounded.** Conditions are compared as a
+  set, because the canonical key collapses equivalent duplicates (`setKey`).
+  So `undeletedDocuments`' feed with its negative condition written `n` times
+  passes the counts check, corresponds, and is admitted, and labelling it
+  grows faster than linearly in `n` (33, 69, 164, 627 ms at `n` = 50, 100, 200,
+  400). `Rule.candidates_larger` does not stop it: it counts facts, and the
+  duplicates are in conditions it compares as a set. Nothing in phase 1
+  bounds `n`.
+
+Options for phase 2, for the maintainer to decide:
+
+- a stronger pre-check that never refuses an equivalence, such as comparing
+  the histograms of stable colour-refinement colours of the two forms;
+- a mapping guided by the established feed's colours, so the requester's
+  form is never labelled on its own;
+- for duplicates, either collapsing duplicate conditions in the request
+  before mapping, or refusing a request that has them.
+
+*Load cost.* The eight-negatives rule (`load-eight-negatives`) has 6930 writing
 feeds and 1025 established feeds. In Lean, `establish` took 88 s comparing
 the keys directly, since they share long prefixes; it is fast with the keys
 hashed. The port loads the rule in about 12 s. `tooManyWritings` still
@@ -4105,6 +4150,16 @@ runner has the two that change admission):
 | no counts check (a correspondence to every established feed) | `counts-larger-than-every-feed` |
 | count the facts only | `counts-other-roles` |
 | count conditions as a multiset | `counts-condition-twice` |
+| counts ignore the used givens' types | `counts-fewer-givens` |
+| every bijection once the feeds are equivalent, ignoring start facts | `swapped-rule-givens` |
+| givens paired in written order | `tied-givens-second-correspondence` |
+
+`counts-fewer-givens` checks that the counts check compares the used givens'
+types: a pair of one group has the facts and roles of a pair of two, but one
+used given. Two more request mutants are killed: every bijection of the
+givens once the feeds are equivalent, ignoring start facts
+(`swapped-rule-givens`), and the givens paired in written order
+(`tied-givens-second-correspondence`).
 
 *Phase 2* removes `tooManyWritings` and `writingLimit`, `Rule.feeds` (with
 `firstOfNormalForms`, `firstOfSorted`, `Rule.writingFeeds_of_feeds` and the

@@ -56,6 +56,18 @@ last checked; check the issue before acting on one.
   over every writing feed and every γ (`Rule.covers_iff`). `Rule.feeds`,
   `tooManyWritings` and S4's `flatSearch` remain until phase 2
   (`docs/findings.md`, "Established feeds").
+  **Cost is not yet bounded by the policy alone.** The request labels the
+  requested feed itself, and the counts check pins only type multisets and
+  role and condition-shape sets. Bounded by the policy: the candidates, the
+  bijections per candidate, and the number of facts `k`; each test costs at
+  most the worst labelling of a form with those counts. Not bounded: (a)
+  the requester picks the symmetry of the form labelled (a star against a
+  chain passes the counts check and costs more than the chain's labelling);
+  (b) a condition repeated `n` times passes the counts check and is admitted
+  at a cost superlinear in `n`. Phase-2 options, for the maintainer:
+  a stronger pre-check that never refuses an equivalence (stable
+  colour-refinement histograms); mapping guided by the established feed's
+  colours; collapsing or refusing duplicate conditions in the request.
 - **Anonymous readers are modelled** (decided 2026-12-05, jinaga-spec#118;
   response codes revised the same day). A read with no user is admitted by
   rules with no user query, as jinaga-server serves public data today. Every
@@ -179,7 +191,9 @@ last checked; check the issue before acting on one.
   endpoint and `Policy.Tupled` read a rule's feeds, which are no longer
   built in written order (next decision).
 - **A rule's feeds are those of every connected writing of it**
-  (jinaga-spec#104, decided 2026-12-04). `Rule.feeds` is the union of the
+  (jinaga-spec#104, decided 2026-12-04; since jinaga-spec#134 the decisions
+  read `Rule.writingFeeds` through `Rule.established`, and `Rule.feeds` is
+  read by none and goes in its phase 2). `Rule.feeds` is the union of the
   feeds of the writings of the share specification
   (`Specification.writings`: for each level, each set of its matches and
   each match with a negative condition outside it, the set, then that
@@ -341,8 +355,9 @@ last checked; check the issue before acting on one.
     candidate, or when the user query of a rule whose feeds correspond to the
     feed, under the assignment that correspondence fixes
     (`Policy.feedUserProofs`, defined on `Rule.assignments`, the list
-    `Rule.covers` iterates, over the feeds of every connected writing,
-    `Rule.feeds`, jinaga-spec#104), has a candidate row naming the reader
+    `Rule.covers` iterates, over the rule's established feeds, one of each
+    class of the feeds of every connected writing, `Rule.established`,
+    jinaga-spec#104 and #134), has a candidate row naming the reader
     (`Proof.mayChange`, the content cache's test). The feed endpoint
     answers 400 to a feed that is not bound (well formed, connected, the
     right number of givens: `Proof.bound`, as `/read` answers a proof,
@@ -399,14 +414,13 @@ last checked; check the issue before acting on one.
   coverage and sharing by it are the definition's (`Rule.searchCovers_iff`,
   `Rule.searchShares_iff`). Not
   proved: how often the search falls back (measured,
-  `check-feeds membership-coverage`), and that the definition over every
-  writing feed gives the correspondences `Rule.feeds` (one per normal form)
-  does. The Hamiltonian reduction is checked on random graphs and named
-  vectors, not formalized. Lean's `Rule.covers`, `shares` and `distributes`
-  and the port's handlers keep `Rule.feeds`, so T7 is unchanged. For the
-  maintainer to decide: whether `Rule.covers` reads every writing feed, so
-  the search can serve it. `writingBound` and `tooManyWritings` stay: the
-  loader's `isConnectable` and cost check still enumerate (S1).
+  `check-feeds membership-coverage`). The Hamiltonian reduction is checked
+  on random graphs and named vectors, not formalized. Decided by
+  jinaga-spec#134 (2026-12-06): `Rule.covers`, `shares` and `distributes`
+  and the port's handlers read every writing feed, through the established
+  feeds, not the search, and `flatSearch` is deleted in #134's phase 2.
+  `writingBound` and `tooManyWritings` stay until then: the loader's
+  `isConnectable` and cost check still enumerate (S1).
 
 - jinaga-server's `/load` does not keep the session's duty
   (jinaga-spec#101, 2026-12-04): `DistributedFactCache` drops a recorded

@@ -149,7 +149,7 @@ const edgeRelated = (pi: Pairs) => (e: Edge, f: Edge) =>
         rolesEq(e[1].rolesLeft, f[1].rolesRight) && rolesEq(e[1].rolesRight, f[1].rolesLeft));
 
 /** Each item of `xs` is related to some item of `ys`, and each of `ys` to some of `xs` (`sameUnder`). */
-const sameUnder = <A, B>(r: (a: A, b: B) => boolean, xs: A[], ys: B[]) =>
+export const sameUnder = <A, B>(r: (a: A, b: B) => boolean, xs: A[], ys: B[]) =>
     xs.every(x => ys.some(y => r(x, y))) && ys.every(y => xs.some(x => r(x, y)));
 
 /** The condition `c` has a counterpart `c2` with the same flag, under `pi` extended by a bijection of their nodes. */

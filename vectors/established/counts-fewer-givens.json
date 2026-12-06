@@ -1,0 +1,56 @@
+{"writingFeeds": 1,
+ "source": "jinaga-spec#134",
+ "shareText":
+ "(a: Group, b: Group) {\n    p: Pair [\n        p->group: Group = a\n        p->group: Group = b\n    ]\n} => p\n",
+ "share":
+ {"projection": {"type": "fact", "label": "p"},
+  "matches":
+  [{"unknown": {"type": "Pair", "name": "p"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "a"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "b"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "a"}, "conditions": []},
+   {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+ "name": "counts-fewer-givens",
+ "feedText":
+ "(g: Group) {\n    q: Pair [\n        q->group: Group = g\n    ]\n} => q\n",
+ "feed":
+ {"projection": {"type": "fact", "label": "q"},
+  "matches":
+  [{"unknown": {"type": "Pair", "name": "q"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "establishedFeedsText":
+ ["(a: Group, b: Group) {\n    u0: Pair [\n        u0->group: Group = a\n        u0->group: Group = b\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Pair", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "a"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "b"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
+    {"label": {"type": "Group", "name": "b"}, "conditions": []}]}],
+ "established": 1,
+ "description":
+ "The rule `groupPair`, a pair of two groups, and the feed `onePair`, a pair of one group requested with one given. Its form has the facts and roles of the rule's feed, two groups and a pair, but it uses one given, not two: the counts check compares the used givens' types too, and leaves no established feed.",
+ "correspondences": [],
+ "candidates": []}

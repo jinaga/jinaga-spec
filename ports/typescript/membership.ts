@@ -20,8 +20,10 @@
 //    definition decides.
 //
 // Lean proves `correspondencesOf` equal to the definition's correspondences
-// over every writing feed (`Rule.correspondencesOf_eq`), not over `Rule.feeds`;
-// the content store's `shares` and `covers` still read `ruleFeeds`. How often the search falls back to the
+// over every writing feed (`Rule.correspondencesOf_eq`). The content store's
+// `shares` and `covers` read the established feeds (`established`,
+// jinaga-spec#134), not this search, which the second phase of jinaga-spec#134
+// removes. How often the search falls back to the
 // definition in the fragment is measured (`check-feeds membership-coverage`),
 // not bounded. The rule's normal form is computed once per rule object
 // (`normalFormOf`).

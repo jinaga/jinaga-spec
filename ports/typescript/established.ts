@@ -18,7 +18,7 @@
 // correspondence (`Rule.covers_iff`), and the counts check is proved never to
 // refuse an equivalence (`countsAgree_of_correspondence`).
 
-import { canon, canonical, form, usedGiven } from "./canonical.ts";
+import { canon, canonical, form, rolesEq, sameUnder, usedGiven } from "./canonical.ts";
 import type { Form } from "./canonical.ts";
 import { compareKeys } from "./label.ts";
 import type { Key } from "./label.ts";
@@ -47,16 +47,10 @@ export function establish(fs: Specification[]): Specification[] {
     return out;
 }
 
-const rolesEq = (a: Edge[1]["rolesLeft"], b: Edge[1]["rolesLeft"]) =>
-    a.length === b.length && a.every((r, i) => r.name === b[i].name && r.predecessorType === b[i].predecessorType);
-
 /** Two path conditions have the same roles, as written or from the other end (`rolesRelated`). */
 const rolesRelated = (e: Edge, f: Edge) =>
     (rolesEq(e[1].rolesLeft, f[1].rolesLeft) && rolesEq(e[1].rolesRight, f[1].rolesRight)) ||
     (rolesEq(e[1].rolesLeft, f[1].rolesRight) && rolesEq(e[1].rolesRight, f[1].rolesLeft));
-
-const sameUnder = <A, B>(r: (a: A, b: B) => boolean, xs: A[], ys: B[]) =>
-    xs.every(x => ys.some(y => r(x, y))) && ys.every(y => xs.some(x => r(x, y)));
 
 /** The same items, as many of each (`List.isPerm`). */
 const isPerm = (xs: string[], ys: string[]) => {

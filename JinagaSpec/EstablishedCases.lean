@@ -34,6 +34,13 @@ def groupPairRequested : Specification :=
   spec [("g1", "Group"), ("g2", "Group")]
     [unknown "q" "Pair" [path [role "group" "Group"] "g1", path [role "group" "Group"] "g2"]] (fact "q")
 
+/-- A pair of one group, requested with one given:
+`(g: Group) { q: Pair [ q->group: Group = g ] } => q`. Its forms' facts are
+`groupPair`'s feed's, two groups and a pair, with the same roles; only its
+used givens differ. -/
+def onePair : Specification :=
+  spec [("g", "Group")] [unknown "q" "Pair" [path [role "group" "Group"] "g"]] (fact "q")
+
 /-- The current members of the first of two groups:
 `(a: Group, b: Group) { m: Member [ m->group: Group = a, … ] u: Jinaga.User [ u = m->user: Jinaga.User ] } => u`. -/
 def firstGroupMembers : Specification :=
@@ -149,14 +156,16 @@ def establishedCases : List EstablishedCase := [
     description := "The rule `groupPair`, symmetric in its two givens of one type, and the same feed requested with its givens named otherwise. Both bijections of the givens are correspondences, in this order: `g1` as `a`, then `g1` as `b`. A rule whose user query reads `a` names a reader under only one of them (the fact read case of the same name), so every correspondence is kept, not the first."
     rule := { share := groupPair, user := some firstGroupMembers }
     feed := some groupPairRequested
-    catches := ["established: keep only the first correspondence"] },
+    catches := ["established: keep only the first correspondence",
+      "established: pair the givens in the order they are written"] },
   { name := "swapped-rule-givens"
     description := "The rule `pairedDocuments` and the feed `pairedDeletions`: a pair of groups, a document of the first, and its deletion. It is one with two established feeds: the one that stops at `x`'s deletion, `g1` as `a`, and the one that stops at `y`'s, `g1` as `b`. Under a user query that reads `a`, a member of the first group is named under the one and a member of the second under the other (the fact read case of the same name), so the request does not stop at the first established feed that corresponds."
     rule := { share := pairedDocuments, user := some firstGroupMembers }
     feed := some pairedDeletions
-    catches := ["established: stop at the first established feed that corresponds"] },
+    catches := ["established: stop at the first established feed that corresponds",
+      "established: every bijection of the givens once the feeds are equivalent, ignoring start facts"] },
   { name := "counts-larger-than-every-feed"
-    description := "The rule `undeletedDocuments`, whose feeds have at most two facts, and a requested feed of three: a group's documents, their comments and the comments' replies. The counts check leaves no established feed, so no correspondence is computed: the request costs what the policy's feeds do, not what the requested feed does."
+    description := "The rule `undeletedDocuments`, whose feeds have at most two facts, and a requested feed of three: a group's documents, their comments and the comments' replies. The counts check leaves no established feed, so no correspondence is computed for this feed. A feed whose counts agree with an established feed's is still labelled itself, at a cost the policy's counts bound only by its number of facts, and a feed that repeats a condition is not bounded by them at all (docs/findings.md, \"Established feeds\", Cost)."
     rule := { share := undeletedDocuments, user := none }
     feed := some documentComments
     catches := ["established: compute a correspondence to every established feed"] },
@@ -170,6 +179,11 @@ def establishedCases : List EstablishedCase := [
     rule := { share := undeletedDocuments, user := none }
     feed := some undeletedTwice
     catches := ["established: count the conditions"] },
+  { name := "counts-fewer-givens"
+    description := "The rule `groupPair`, a pair of two groups, and the feed `onePair`, a pair of one group requested with one given. Its form has the facts and roles of the rule's feed, two groups and a pair, but it uses one given, not two: the counts check compares the used givens' types too, and leaves no established feed."
+    rule := { share := groupPair, user := none }
+    feed := some onePair
+    catches := ["established: counts ignore the used givens' types"] },
   { name := "symmetric-marks"
     description := "The rule `markedByRole`, five negative conditions of one type on one match told apart by their roles, and its feed that stops at the fourth mark, filtered by the four others written in reverse order. A mapping that pairs facts by type alone tries every pairing of the marks; colour refinement, which the canonical labelling runs, tells each mark by its role. The counts check leaves one of the 81 established feeds (`1 + 5 · 2⁴`, from 300 writing feeds), by the roles of the marks, and it corresponds."
     rule := { share := markedByRole, user := none }

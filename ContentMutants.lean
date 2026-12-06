@@ -1208,5 +1208,11 @@ def establishedMutants : List (String × EstablishedMutant) := [
   ("established: count the facts only",
     { counts := fun f e => f.form.nodes.length == e.form.nodes.length }),
   ("established: count the conditions",
-    { counts := fun f e => f.countsAgree e && f.form.conds.length == e.form.conds.length })
+    { counts := fun f e => f.countsAgree e && f.form.conds.length == e.form.conds.length }),
+  ("established: counts ignore the used givens' types", { counts := fun f e => f.form.countsAgree e.form }),
+  ("established: every bijection of the givens once the feeds are equivalent, ignoring start facts",
+    { correspondences := fun f e => if f.equivalent e then bijections f.usedGiven e.usedGiven else [] }),
+  ("established: pair the givens in the order they are written",
+    { correspondences := fun f e =>
+        if f.equivalent e then [(f.usedGiven.map (·.name)).zip (e.usedGiven.map (·.name))] else [] })
 ]

@@ -8,8 +8,10 @@ import JinagaSpec.Proofs.NormalForm
 
 A rule's feeds are the feeds of the writings of its share specification, in
 the orders the scope allows whose cuts its feeds need, that connect every
-feed, one of each normal form (`Rule.feeds`, `Specification.writings`). The
-writings are enumerated from the specification's normal form, so two
+feed (`Rule.writingFeeds`, `Specification.writings`), one of each class kept
+as its established feeds (`Rule.established`, jinaga-spec#134). `Rule.feeds`,
+one of each normal form, is no longer read by any decision and goes in the
+second phase of jinaga-spec#134. The writings are enumerated from the specification's normal form, so two
 writings of a rule have the same feeds by construction, and so the same
 answer from every decision built on them:
 

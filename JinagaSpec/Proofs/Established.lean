@@ -110,19 +110,8 @@ feed. -/
 theorem Specification.feedKey_eq_iff {e f : Specification} (he : e.canonical = true) (hf : f.canonical = true) :
     e.feedKey = f.feedKey ↔ e.SameFeed f := by
   simp only [Specification.feedKey, Prod.mk.injEq, Specification.SameFeed, he, hf, true_and]
-  constructor
-  · rintro ⟨hu, hk⟩
-    refine ⟨hu, ?_⟩
-    have := (canonKey_iff he hf (.refl _) (.refl _) (congrArg (List.map (·.type)) hu)).1 hk
-    rwa [← hu] at this
-  · rintro ⟨hu, h⟩
-    refine ⟨hu, (canonKey_iff he hf (.refl _) (.refl _) (congrArg (List.map (·.type)) hu)).2 ?_⟩
-    rwa [← hu]
-
-theorem Form.EquivUnder.congr {γ γ' : List (Name × Name)} {F G : Form} (h : ∀ p, p ∈ γ ↔ p ∈ γ') :
-    Form.EquivUnder γ F G → Form.EquivUnder γ' F G
-  | ⟨lam, h1, h2, hfr, heq⟩ => ⟨lam, h1, h2, fresh_congr h ▸ hfr,
-      Form.equiv_congr F G (π := lam ++ γ) (π' := lam ++ γ') (fun p => by simp only [List.mem_append, h]) ▸ heq⟩
+  refine and_congr_right fun hu => ?_
+  rw [canonKey_iff he hf (.refl _) (.refl _) (congrArg (List.map (·.type)) hu), ← hu]
 
 /-- **One established feed, the same correspondences.** A feed corresponds
 to one established feed under every `γ` under which it corresponds to
@@ -167,13 +156,6 @@ theorem Rule.established_spec (R : Rule) :
       hk ((Specification.feedKey_eq_iff (hmem _ he).2 (hmem _ he').2).2 hs)
 
 /-! ## The counts check -/
-
-theorem sameUnder_imp {α β : Type} {r s : α → β → Bool} {xs : List α} {ys : List β}
-    (h : ∀ x ∈ xs, ∀ y ∈ ys, r x y = true → s x y = true) (hr : sameUnder r xs ys = true) :
-    sameUnder s xs ys = true := by
-  rw [sameUnder_eq_true] at hr ⊢
-  exact ⟨fun x hx => let ⟨y, hy, e⟩ := hr.1 x hx; ⟨y, hy, h x hx y hy e⟩,
-    fun y hy => let ⟨x, hx, e⟩ := hr.2 y hy; ⟨x, hx, h x hx y hy e⟩⟩
 
 theorem Form.countsAgree_mk {e e' : Bool} {ns ts ns' ts' : List Label} {es es' : List Edge} {cs cs' : List Form} :
     (Form.mk e ns ts es cs).countsAgree (.mk e' ns' ts' es' cs') = true ↔

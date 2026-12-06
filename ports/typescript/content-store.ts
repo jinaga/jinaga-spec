@@ -44,8 +44,10 @@
 // proof has the canonical form of a rule's feed, tuple included, under whose
 // assignment the rule names the reader (`distributes`). A rule's feeds are
 // not those of the order it is written in, but those of every writing of its
-// share specification that connects them (`ruleFeeds`, ./writings.ts,
-// jinaga-spec#104), so two writings of a rule share the same proofs.
+// share specification that connects them (`writingFeeds`, ./writings.ts,
+// jinaga-spec#104), one of each class kept when the policy is loaded
+// (`established`, jinaga-spec#134), so two writings of a rule share the same
+// proofs.
 //
 // A save is a batch, stored only if it is fresh (`isFresh`,
 // JinagaSpec/Content.lean), which the cache's invalidation needs
