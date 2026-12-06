@@ -16,9 +16,10 @@
 // the spec:
 //   - refinement that ignores roles must give another normal form on
 //     `roles-chain`, and numbering in written order on `tied-unknowns-b-first`;
-//   - another target-cell rule (the first largest cell) must give another
-//     normal form on `path-tree`: the rule is a choice every implementation
-//     must make alike;
+//   - another target-cell rule must give another normal form or canonical
+//     identity: the first largest cell on `path-tree`, the first non-trivial
+//     cell (nauty's) on `lopsided-tree`, by its canonical identity alone. The
+//     rule is a choice every implementation must make alike;
 //   - the leaf of least `leafKey` alone, with no trace before it (the order
 //     before invariant pruning), must give another normal form on
 //     `cycle-family-1`: the trace is part of the canonical key;
@@ -33,7 +34,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Specification } from "./well-formed.ts";
-import { canon, canonical, correspondences, form, usedGiven } from "./canonical.ts";
+import { canon, canonical, correspondences, form, formGraph, levelKey, noColour, usedGiven } from "./canonical.ts";
+import type { Form } from "./canonical.ts";
 import { keyText } from "./feed-identity.ts";
 import { canonicalLeaf, colours, compareKeys, firstLeaf, fullKey, invariant, lookup, minByKey, targetCell } from "./label.ts";
 import type { Cell, Key, Table } from "./label.ts";
@@ -49,12 +51,12 @@ const vectors = readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort()
     .map(file => JSON.parse(readFileSync(join(vectorsDir, file), "utf8")));
 
 const problems: string[] = [];
-/** The identity of the canonical key of the specification's form inside its used givens, in the order declared:
- * SHA-512 of its `keyText`, URL-safe base64; `null` unless it can be put in canonical form
- * (`Specification.canonKey`, `Vectors.lean`). */
-const canonIdentity = (s: Specification): string | null => canonical(s)
-    ? createHash("sha512").update(keyText(canon(usedGiven(s).map(l => l.name), form(s))[1]), "utf8").digest("base64url")
-    : null;
+/** A key's identity: SHA-512 of its `keyText`, URL-safe base64. */
+const identityOf = (k: Key): string => createHash("sha512").update(keyText(k), "utf8").digest("base64url");
+/** The identity of the canonical key of the specification's form inside its used givens, in the order declared;
+ * `null` unless it can be put in canonical form (`Specification.canonKey`, `Canonical.lean`). */
+const canonIdentity = (s: Specification): string | null =>
+    canonical(s) ? identityOf(canon(usedGiven(s).map(l => l.name), form(s))[1]) : null;
 const check = (name: string, s: Specification, normalForm: unknown, key: Key, canonicalIdentity: string | null) => {
     const n = normalize(s);
     if (!isDeepStrictEqual(asJson(n), normalForm)) problems.push(`${name}: another normal form`);
@@ -150,16 +152,35 @@ const ignoreRolesInv = (s: Specification) => {
     return (p: string[]) => invariant(specGraph(s, edges, p));
 };
 
-/** The first largest cell of two or more, in colour order; the target-cell mutant. */
-const largestCell = (c: Table, r: string[]): string[] => {
-    const size = (u: string) => r.filter(v => lookup(c, v) === lookup(c, u)).length;
-    const big = r.filter(u => r.every(v => size(u) > size(v) || (size(u) === size(v) && lookup(c, u) <= lookup(c, v))));
-    return big.length > 0 ? big : targetCell(c, r);
+/** A target-cell rule (`cellRule`, `LabelMutants.lean`): the names whose cell has the least key, a cell of two or
+ * more keyed `0`, then `rank` of its size among `r.length` names, then its colour; a cell of one `1` and its colour. */
+const cellRule = (rank: (n: number, size: number) => number[]) => (c: Table, r: string[]): string[] => {
+    const cellKey = (u: string): Key => {
+        const size = r.filter(v => lookup(c, v) === lookup(c, u)).length;
+        return size >= 2 ? [0, ...rank(r.length, size), lookup(c, u)] : [1, lookup(c, u)];
+    };
+    return r.filter(u => r.every(v => compareKeys(cellKey(u), cellKey(v)) <= 0));
 };
-const largestCellOf = (s: Specification): Cell => {
+/** The first largest cell of two or more, in colour order. */
+const largestCell = cellRule((n, size) => [n - size]);
+/** The first cell of two or more in colour order, whatever its size: nauty's first non-trivial cell. */
+const firstNonTrivialCell = cellRule(() => []);
+const cellOf = (rule: (c: Table, r: string[]) => string[]) => (s: Specification): Cell => {
     const edges = specEdges(s);
-    return (p, r) => largestCell(colours(specGraph(s, edges, p)), r);
+    return (p, r) => rule(colours(specGraph(s, edges, p)), r);
 };
+
+/** `canon`'s key with the target-cell rule `rule`, no node coloured. */
+const canonWith = (rule: (c: Table, r: string[]) => string[]) => function go(outer: string[], F: Form): Key {
+    const key = (o: string[]): Key =>
+        levelKey(outer, noColour, o, F.exists, F.nodes, F.typed, F.edges, F.conds.map(c => go([...outer, ...o], c)));
+    const names = F.nodes.map(l => l.name);
+    const graph = (p: string[]) => formGraph(outer, noColour, F, p);
+    return (canonicalLeaf((p, r) => rule(colours(graph(p)), r), p => invariant(graph(p)), key, names) ?? [names, key(names)])[1];
+};
+/** `canonIdentity` with the target-cell rule `rule`. */
+const canonIdentityWith = (rule: (c: Table, r: string[]) => string[]) => (s: Specification): string | null =>
+    canonical(s) ? identityOf(canonWith(rule)(usedGiven(s).map(l => l.name), form(s))) : null;
 
 /** The unknowns numbered in the order they are written. */
 const writtenOrder = (s0: Specification): Specification => {
@@ -173,31 +194,37 @@ const mutantUnknowns = 20;
 const small = (v: { share: Specification; other?: Specification }) =>
     [v.share, ...(v.other ? [v.other] : [])].every(s => unknowns(s).length <= mutantUnknowns);
 
-/** The vectors on which a mutant gives another normal form, and those it is not run on: past
- * `mutantUnknowns` unknowns, or where it gives up (`undefined`). */
-const differs = (f: (s: Specification) => Specification | undefined) => {
+/** The vectors on which a mutant gives another normal form, or with `g`, another canonical identity, and those
+ * it is not run on: past `mutantUnknowns` unknowns, or where it gives up (`undefined`). */
+const differs = (f: (s: Specification) => Specification | undefined, g?: (s: Specification) => string | null) => {
     const skipped: string[] = vectors.filter(v => !small(v)).map(v => v.name);
     const found = vectors.filter(small).filter(v => {
         const a = f(v.share), b = v.other === undefined ? undefined : f(v.other);
         if (a === undefined || (v.other !== undefined && b === undefined)) skipped.push(v.name);
         return (a !== undefined && !isDeepStrictEqual(asJson(a), v.normalForm)) ||
-            (b !== undefined && !isDeepStrictEqual(asJson(b), v.otherNormalForm));
+            (b !== undefined && !isDeepStrictEqual(asJson(b), v.otherNormalForm)) ||
+            (g !== undefined && (g(v.share) !== v.canonicalIdentity ||
+                (v.other !== undefined && g(v.other) !== v.otherCanonicalIdentity)));
     }).map(v => v.name);
     return { found, skipped };
 };
 
-/** Each mutant, with the vector that must catch it; `undefined` for one that must give the same normal form on
- * every vector it runs on. */
-const mutants: [string, (s: Specification) => Specification | undefined, string | undefined][] = [
-    ["refinement that ignores roles", normalizeWith(ignoreRoles, ignoreRolesInv), "roles-chain"],
-    ["another target-cell rule (the first largest cell)", normalizeWith(largestCellOf, specInv), "path-tree"],
-    ["numbering in written order", writtenOrder, "tied-unknowns-b-first"],
-    ["least specKey only (no trace)", noTrace, "cycle-family-1"],
-    [`search without pruning (vectors of at most ${leafCap} leaves)`, unpruned, undefined],
+/** Each mutant, with its canonical identity where it varies the target cell, and the vector that must catch it;
+ * `undefined` for one that must give the same normal form on every vector it runs on. */
+const mutants: [string, (s: Specification) => Specification | undefined, ((s: Specification) => string | null) | undefined,
+    string | undefined][] = [
+    ["refinement that ignores roles", normalizeWith(ignoreRoles, ignoreRolesInv), undefined, "roles-chain"],
+    ["another target-cell rule (the first largest cell)", normalizeWith(cellOf(largestCell), specInv),
+        canonIdentityWith(largestCell), "path-tree"],
+    ["another target-cell rule (the first non-trivial cell)", normalizeWith(cellOf(firstNonTrivialCell), specInv),
+        canonIdentityWith(firstNonTrivialCell), "lopsided-tree"],
+    ["numbering in written order", writtenOrder, undefined, "tied-unknowns-b-first"],
+    ["least specKey only (no trace)", noTrace, undefined, "cycle-family-1"],
+    [`search without pruning (vectors of at most ${leafCap} leaves)`, unpruned, undefined, undefined],
 ];
 let missed = 0;
-for (const [label, f, killer] of mutants) {
-    const { found, skipped } = differs(f);
+for (const [label, f, g, killer] of mutants) {
+    const { found, skipped } = differs(f, g);
     if (killer === undefined ? found.length > 0 : !found.includes(killer)) {
         missed++;
         console.log(killer !== undefined ? `FAIL the normal form vector ${killer} does not catch the mutant "${label}"`

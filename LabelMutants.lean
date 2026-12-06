@@ -5,13 +5,15 @@ import JinagaSpec
 
 The procedure of `Label.lean` with one of its choices varied, for the normal
 form (`Specification.normalize`) and for the canonical key of a form
-(`Form.canon`). `lake exe vectors` runs them on the normal form vectors
-(`checkLabelMutants`, `Vectors.lean`): with nothing varied the family is the
-production procedure on every vector of at most `mutantUnknowns` unknowns; each vector catches the mutants it
-names (`NormalFormCase.catches`), by another normal form or another
-canonical key; every mutant in `labelMutants` is caught by some vector; and
-the search without automorphism pruning (`noAutPruning`) gives the same normal
-form and canonical key on every such vector it finishes, since pruning never
+(`Form.canon`). With nothing varied the family is the procedure
+(`Procedure.normalize_default`, `Procedure.canonKey_default`). `lake exe
+vectors` runs the mutants on the normal form vectors (`checkLabelMutants`,
+`Vectors.lean`): each vector catches the mutants it names, by another normal
+form (`NormalFormCase.catches`) or another canonical key
+(`NormalFormCase.catchesByKey`); every mutant in `labelMutants` is caught by
+some vector; and the search without automorphism pruning (`noAutPruning`)
+gives the same normal form and canonical key on every vector of at most
+`mutantUnknowns` unknowns it finishes, since pruning never
 changes the result (`canonicalLeaf_least`).
 
 Here, and not in the spec: `Specification.normalize` and `Form.canon` stay
@@ -33,14 +35,22 @@ structure Procedure where
 def withoutRoles (tags : List Nat) (G : CGraph) : CGraph :=
   { G with edges := G.edges.map fun (x, l, y) => (x, if tags.any (l.head? == some ·) then l.take 1 else l, y) }
 
-/-- The first largest cell of two or more, in colour order; or, if each is
-alone, the one of least colour: `targetCell` with larger before smaller. -/
-def largestCell (c : List (Name × Nat)) (r : List Name) : List Name :=
+/-- A target-cell rule: the names of `r` coloured `c` whose cell has the
+least key, a cell of two or more keyed `0`, then `rank` of its size among
+`r.length` names, then its colour, and a cell of one keyed `1` and its colour.
+The spec's rule (`targetCell`) ranks by the size itself. -/
+def cellRule (rank : Nat → Nat → List Nat) (c : List (Name × Nat)) (r : List Name) : List Name :=
   let cellKey (u : Name) : List Nat :=
     let size := r.countP (lookup c · == lookup c u)
-    if 2 ≤ size then [0, r.length - size, lookup c u] else [1, lookup c u]
-  let keys := r.map fun u => (u, cellKey u)
-  (keys.filter fun (_, k) => keys.all fun (_, k') => k ≤ k').map (·.1)
+    if 2 ≤ size then 0 :: rank r.length size ++ [lookup c u] else [1, lookup c u]
+  r.filter fun u => r.all fun v => cellKey u ≤ cellKey v
+
+/-- The first largest cell of two or more, in colour order. -/
+def largestCell : List (Name × Nat) → List Name → List Name := cellRule fun n size => [n - size]
+
+/-- The first cell of two or more in colour order, whatever its size:
+nauty's first non-trivial cell. -/
+def firstNonTrivialCell : List (Name × Nat) → List Name → List Name := cellRule fun _ _ => []
 
 /-- The nodes the search without automorphism pruning gives up after: it is
 exponential where pruning is not, and each node refines a graph
@@ -59,51 +69,81 @@ def searchNoAut (cell : List Name → List Name → List Name) (inv key : List N
       if nodeCap < st.2 || beats st.1 t' then st else searchNoAut cell inv key n (p ++ [u]) (r.filter (· != u)) t' st)
       (b, k + 1)
 
-/-- The canonical leaf under `P` of the structure whose graph, its names `p`
+/-- The search under `P` of the structure whose graph, its names `p`
 individualized, is `graph p`, its roles on the edges whose labels start with
-one of `tags`; `none` if the search gave up. -/
+one of `tags`: what `canonicalLeaf` gives; `none` if the search gave up. -/
 def Procedure.leaf (P : Procedure) (tags : List Nat) (graph : List Name → CGraph) (key : List Name → List Nat)
-    (domain : List Name) : Option (List Name × List Nat) :=
+    (domain : List Name) : Option Best :=
   let G (p : List Name) := if P.roles then graph p else withoutRoles tags (graph p)
   let cell (p r : List Name) := P.cell (G p).colours r
   let inv (p : List Name) := (G p).invariant
-  if P.autPrune then canonicalLeaf cell inv key domain else
+  if P.autPrune then some (canonicalLeaf cell inv key domain) else
   match searchNoAut cell inv key domain.length [] domain (tracePre inv []) (none, 0) with
-  | (b, k) => if nodeCap < k then none else b
+  | (b, k) => if nodeCap < k then none else some b
 
 /-- `Specification.normalize` under `P`; `none` if the search gave up. A
 specification's roles are on its path edges, `1` and `2`. -/
 def Procedure.normalize (P : Procedure) (s : Specification) : Option Specification :=
   let s := s.erase
-  (P.leaf [1, 2] s.graph s.leafKey s.unknowns).map (s.named ·.1)
+  (P.leaf [1, 2] s.graph s.leafKey s.unknowns).map fun
+    | some (o, _) => s.named o
+    | none => s.sorted
+
+/-- A condition of a form is smaller than the form: the measure of
+`Procedure.canonKey` and of `Procedure.canonKey_default`. -/
+theorem sizeOf_cond {c : Form} {e : Bool} {ns ts : List Label} {es : List Edge} {cs : List Form} (h : c ∈ cs) :
+    sizeOf c < sizeOf (Form.mk e ns ts es cs) := by
+  have := List.sizeOf_lt_of_mem h; simp; omega
 
 /-- `Form.canon`'s key under `P`, no node coloured; `none` if a search gave
 up. A form's roles are on its path edges, `0`. A condition's search that gives
 up under some order of the nodes around it but not under the one chosen
 leaves a key that is not the production's: a loud failure, not a silent one. -/
-partial def Procedure.canonKey (P : Procedure) (outer : List Name) : Form → Option (List Nat)
+def Procedure.canonKey (P : Procedure) (outer : List Name) (F : Form) : Option (List Nat) :=
+  match F with
   | .mk e ns ts es cs =>
-    let conds (o : List Name) := cs.mapM (P.canonKey (outer ++ o))
+    let conds (o : List Name) := cs.attach.mapM fun c => P.canonKey (outer ++ o) c.1
     let key (o : List Name) := levelKey outer noColour o e ns ts es ((conds o).getD [])
     match P.leaf [0] (formGraph outer noColour (.mk e ns ts es cs)) key (ns.map (·.name)) with
-    | some (o, k) => (conds o).map fun _ => k
+    | some (some (o, k)) => (conds o).map fun _ => k
+    | some none => (conds (ns.map (·.name))).map fun _ => key (ns.map (·.name))
     | none => none
+termination_by sizeOf F
+decreasing_by exact sizeOf_cond c.2
+
+/-- With nothing varied, the family's normal form is the spec's. -/
+theorem Procedure.normalize_default (s : Specification) : ({} : Procedure).normalize s = some s.normalize := rfl
+
+/-- With nothing varied, the family's canonical key is `Form.canon`'s. -/
+theorem Procedure.canonKey_default (outer : List Name) (F : Form) :
+    ({} : Procedure).canonKey outer F = some (F.canon outer).2 := by
+  match F with
+  | .mk e ns ts es cs =>
+    have ih (o : List Name) : (cs.attach.mapM fun c => ({} : Procedure).canonKey (outer ++ o) c.1) =
+        some (cs.attach.map fun c => (Form.canon (outer ++ o) c.1).2) :=
+      (mapM_congr_mem fun c _ => Procedure.canonKey_default (outer ++ o) c.1).trans List.mapM_pure
+    rw [Procedure.canonKey, Form.canon]
+    simp only [Procedure.leaf, ih]
+    split <;> simp_all
+termination_by sizeOf F
+decreasing_by exact sizeOf_cond c.2
 
 /-- `Specification.canonKey` under `P`; `none` if a search gave up. -/
 def Procedure.specCanonKey (P : Procedure) (s : Specification) : Option (Option (List Nat)) :=
   if s.canonical then (P.canonKey (s.usedGiven.map (·.name)) s.form).map some else some none
 
-/-- The family with nothing varied, and the search without automorphism
-pruning, run on the vectors of at most this many unknowns: each search of the
-family copies `Form.canon`'s recursion and the search without pruning is
-exponential, and on `cycle-family-2` and up either takes minutes. -/
+/-- The search without automorphism pruning runs on the vectors of at most
+this many unknowns: on `cycle-family-2` and up it takes minutes even to give
+up. -/
 def mutantUnknowns : Nat := 20
 
 /-- Each mutant of the procedure that some normal form vector must catch, by
-another normal form or another canonical key. -/
+another normal form (`NormalFormCase.catches`) or, where it changes only the
+canonical key, by another canonical key (`NormalFormCase.catchesByKey`). -/
 def labelMutants : List (String × Procedure) := [
   ("refinement that ignores roles", { roles := false }),
-  ("another target-cell rule (the first largest cell)", { cell := largestCell })
+  ("another target-cell rule (the first largest cell)", { cell := largestCell }),
+  ("another target-cell rule (the first non-trivial cell)", { cell := firstNonTrivialCell })
 ]
 
 /-- The mutant that must give the same normal form and canonical key on every

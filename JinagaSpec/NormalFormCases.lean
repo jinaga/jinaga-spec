@@ -141,10 +141,11 @@ structure NormalFormCase where
   /-- For a pair whose other is the specification renamed: the renaming, as
   pairs (`renamingOf`). -/
   renamedBy : List (Name × Name) := []
-  /-- The mutants of the procedure this case catches, by label
-  (`labelMutants`, `LabelMutants.lean`): by another normal form or another
-  canonical key. -/
+  /-- The mutants of the procedure this case catches by another normal form,
+  by label (`labelMutants`, `LabelMutants.lean`). -/
   catches : List String := []
+  /-- The mutants it catches by another canonical key (`Specification.canonKey`). -/
+  catchesByKey : List String := []
 
 def normalFormCases : List NormalFormCase := [
   { name := "tied-unknowns-a-first"
@@ -179,10 +180,12 @@ def normalFormCases : List NormalFormCase := [
     share := nestTree 4 3, catches := ["another target-cell rule (the first largest cell)"] },
   { name := "lopsided-tree"
     description := "Four nodes under the given with one, two, three and four under them, all of one type: the leaves tie with no symmetry across parents. Refinement tells the parents apart by how many they have under them, so one leaf is reached. The fuelled search refused it."
-    share := lopsidedTree 4, catches := ["another target-cell rule (the first largest cell)"] },
+    share := lopsidedTree 4, catches := ["another target-cell rule (the first largest cell)"],
+    catchesByKey := ["another target-cell rule (the first non-trivial cell)"] },
   { name := "lopsided-tree-5"
     description := "Five nodes under the given with one to five under them: the fuelled search refused it."
-    share := lopsidedTree 5, catches := ["another target-cell rule (the first largest cell)"] },
+    share := lopsidedTree 5, catches := ["another target-cell rule (the first largest cell)"],
+    catchesByKey := ["another target-cell rule (the first non-trivial cell)"] },
   { name := "cycles-of-three-and-four"
     description := "Two cycles of one type, of three and of four (`cycles`), written either way: refinement tells no unknown apart, and individualizing one of each gives different leaves. One normal form; taking the search's first leaf, not the least, finds two."
     share := cycles true, other := some (cycles false) },

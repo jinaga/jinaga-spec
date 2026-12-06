@@ -697,10 +697,12 @@ pair, `otherNormalForm` and `otherKey`; two specifications are one writing
 exactly when their keys are equal (`normalize_eq_iff`, and
 `specKey_inj`). The canonical form is pinned too (jinaga-spec#117): the
 canonical key of the specification's form inside its used givens, in the
-order declared (`Form.canon`'s key, no node coloured), written as a feed's key
-is (`keyText`) and hashed as a feed's identity is (SHA-512, URL-safe base64,
-no padding), since the key holds the search's trace and runs to 300,000
-numbers on `cycle-family-4`; `null` when the specification cannot be put in
+order declared (`Specification.canonKey`: `Form.canon`'s key, no node
+coloured), hashed, since the key holds the search's trace and runs to 300,000
+numbers on `cycle-family-4`. The hash input is `[`, the key's numbers in
+decimal joined by `,` with no whitespace, then `]`, as UTF-8 bytes; the
+identity is their SHA-512 in base64 with the URL-safe alphabet of RFC 4648
+§5 and no `=` padding, as a feed's identity is (`keyText`); `null` when the specification cannot be put in
 canonical form (`Specification.canonical`: `cycles-of-three-and-four`, which
 names a label before it is declared, and the other of `reordered`,
 `renaming-merges` and `renaming-names-a-given`). For a pair, a port must find
@@ -726,22 +728,27 @@ specification renamed. The correspondences of givens are
 pinned by the content vectors `symmetric-givens` and `swapped-givens` too.
 `lake exe vectors` runs the mutants of the procedure in `LabelMutants.lean`,
 the procedure with one choice varied, for the normal form and the canonical
-key both: each normal form case names the mutants it catches
-(`NormalFormCase.catches`), by another normal form or another canonical key.
-Refinement that ignores roles is caught by `roles-decide-the-order` and
-`roles-chain`; the first largest cell as the target cell by `path-tree`,
-`path-tree-4x3`, `nest-4x3` and `lopsided-tree` of 4 and 5; and search without
-automorphism pruning must give the same normal form and canonical key on every
-vector it finishes: it gives up past 500 nodes (`alike-negatives-8`,
+key both. Each normal form case names the mutants it catches by another
+normal form (`NormalFormCase.catches`) or, for a mutant that changes only the
+canonical key, by another canonical key (`catchesByKey`). Refinement that
+ignores roles is caught by `roles-decide-the-order` and `roles-chain`; the
+first largest cell as the target cell by `path-tree`, `path-tree-4x3`,
+`nest-4x3` and `lopsided-tree` of 4 and 5; nauty's first non-trivial cell (the
+first cell of two or more in colour order, whatever its size) by
+`lopsided-tree` of 4 and 5, by the canonical key alone. Search without
+automorphism pruning must give the same normal form and canonical key on
+every vector it finishes: it gives up past 500 nodes (`alike-negatives-8`,
 `path-tree-4x3`, `nest-4x3` and `lopsided-tree` of 4 and 5) and is not run past
 20 unknowns (`cycle-family-2` to `-4`), and the generator prints both lists.
-With nothing varied the family must be the production procedure on every
-vector of at most 20 unknowns. The production definitions stay unparameterized.
+With nothing varied the family is the production procedure, proved
+(`Procedure.normalize_default`, `Procedure.canonKey_default`). The production
+definitions stay unparameterized.
 
-The TypeScript runner checks five mutants of the normal form, on the vectors
+The TypeScript runner checks six mutants of the normal form, on the vectors
 of at most 20 unknowns, each but the last caught by the vector it names:
 refinement that ignores roles by `roles-chain`; the first largest cell as the
-target cell by `path-tree`; numbering in written order by
+target cell by `path-tree`; the first non-trivial cell by `lopsided-tree`, by
+its `canonicalIdentity` (the target-cell mutants are compared on both); numbering in written order by
 `tied-unknowns-b-first`; the least `specKey` alone, with no trace before it,
 by `cycle-family-1`; and search without pruning must give the same normal
 form on every vector it runs on, those of at most 1000 leaves (not

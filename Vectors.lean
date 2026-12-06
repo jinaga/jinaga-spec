@@ -744,13 +744,6 @@ def rulesToJson (rules : List Rule) : Json :=
       ("user", match r.user with | some q => specificationToJson q | none => Json.null),
       ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray
 
-/-- The canonical key a normal form vector pins: of the specification's form
-inside its used givens, in the order declared (`Form.canon`'s key, no node
-coloured); `none` unless it can be put in canonical form
-(`Specification.canonical`). -/
-def JinagaSpec.Specification.canonKey (s : Specification) : Option (List Nat) :=
-  if s.canonical then some (s.form.canon (s.usedGiven.map (·.name))).2 else none
-
 /-- A normal form vector: a specification and its normal form, with the
 normal form's key (`specKey`) and the identity of the canonical key of its
 form (`Specification.canonKey`: SHA-512 of its `keyText`, URL-safe base64
@@ -986,35 +979,33 @@ def factReadVector (c : FactReadCase) : Json := Id.run do
     ("steps", Json.arr steps)]
 
 /-- The mutants of canonical labelling on the normal form vectors
-(`LabelMutants.lean`): with nothing varied the family is the production
-procedure on every vector; each case catches the mutants it names, by another
-normal form or another canonical key; every mutant of `labelMutants` is
-caught by some case; and the search without automorphism pruning
-(`noAutPruning`) gives the same normal form and canonical key on every case
-it finishes. -/
+(`LabelMutants.lean`). With nothing varied the family is the procedure
+(`Procedure.normalize_default`, `Procedure.canonKey_default`). Each case
+catches the mutants it names, by another normal form (`catches`) or another
+canonical key (`catchesByKey`); every mutant of `labelMutants` is caught by
+some case; and the search without automorphism pruning (`noAutPruning`) gives
+the same normal form and canonical key on every case of at most
+`mutantUnknowns` unknowns it finishes. -/
 def checkLabelMutants : IO Unit := do
   let specs (c : NormalFormCase) := c.share :: c.other.toList
-  let agrees (P : Procedure) (s : Specification) : Option Bool := do
-    let n ← P.normalize s
-    let k ← P.specCanonKey s
-    return n.beq s.normalize && k == s.canonKey
-  let (small, large) := normalFormCases.partition fun c => (specs c).all (·.unknowns.length ≤ mutantUnknowns)
-  for c in small do
-    unless (specs c).all (agrees {} · == some true) do
-      throw <| IO.userError s!"normal form case {c.name}: the mutant family with nothing varied differs from the procedure"
+  let byForm (P : Procedure) (s : Specification) : Bool := (P.normalize s).any (!·.beq s.normalize)
+  let byKey (P : Procedure) (s : Specification) : Bool := (P.specCanonKey s).any (· != s.canonKey)
   for c in normalFormCases do
-    for label in c.catches do
+    for (label, how, differs) in c.catches.map (·, "normal form", byForm) ++ c.catchesByKey.map (·, "canonical key", byKey) do
       match labelMutants.find? (·.1 == label) with
       | none => throw <| IO.userError s!"normal form case {c.name}: no mutant named {label}"
       | some (_, P) =>
-        unless (specs c).any (agrees P · == some false) do
-          throw <| IO.userError s!"normal form case {c.name} does not catch the mutant \"{label}\""
+        unless (specs c).any (differs P) do
+          throw <| IO.userError s!"normal form case {c.name} does not catch the mutant \"{label}\" by its {how}"
   for (label, _) in labelMutants do
-    let by_ := normalFormCases.filter (·.catches.contains label)
+    let by_ := normalFormCases.filter fun c => c.catches.contains label || c.catchesByKey.contains label
     if by_.isEmpty then throw <| IO.userError s!"no normal form vector catches the mutant \"{label}\""
     IO.println s!"  normal form mutant \"{label}\": caught by {by_.map (·.name)}"
   let (label, P) := noAutPruning
-  let results := small.map fun c => (c.name, (specs c).mapM (agrees P))
+  let (small, large) := normalFormCases.partition fun c => (specs c).all (·.unknowns.length ≤ mutantUnknowns)
+  let agrees (s : Specification) : Option Bool := do
+    return (← P.normalize s).beq s.normalize && (← P.specCanonKey s) == s.canonKey
+  let results := small.map fun c => (c.name, (specs c).mapM agrees)
   if let some (name, _) := results.find? (·.2.any (·.any (!·))) then
     throw <| IO.userError s!"the normal form mutant \"{label}\" changes the result on {name}"
   IO.println (s!"  normal form mutant \"{label}\": the same on every vector it finishes (gives up past {nodeCap} nodes " ++
