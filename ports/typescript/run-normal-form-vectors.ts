@@ -39,8 +39,8 @@ import type { Specification } from "./well-formed.ts";
 import { canon, canonical, correspondences, form, formGraph, levelKey, noColour, usedGiven } from "./canonical.ts";
 import type { Form } from "./canonical.ts";
 import { keyText } from "./feed-identity.ts";
-import { canonicalLeaf, colours, compareKeys, firstLeaf, fullKey, invariant, lookup, minByKey, targetCell } from "./label.ts";
-import type { Cell, Key, Table } from "./label.ts";
+import { canonicalLeaf, cell, colours, compareKeys, firstLeaf, fullKey, individualize, inv, lookup, minByKey, targetCell } from "./label.ts";
+import type { CGraph, Cell, Key, Table } from "./label.ts";
 import type { LEdge } from "./writings.ts";
 import { eraseProjection, isLegalRenaming, leafKey, named, relabel, renamingOf, normalize, specCell, specEdges, specGraph, specInv, specKey, unknowns } from "./writings.ts";
 
@@ -145,14 +145,8 @@ const noTrace = (s0: Specification): Specification => {
 
 /** Each path edge's label without its roles: `1` or `2` alone. */
 const withoutRoles = (es: LEdge[]): LEdge[] => es.map(([x, l, y]) => [x, l[0] === 1 || l[0] === 2 ? [l[0]] : l, y]);
-const ignoreRoles = (s: Specification): Cell => {
-    const edges = withoutRoles(specEdges(s));
-    return (p, r) => targetCell(colours(specGraph(s, edges, p)), r);
-};
-const ignoreRolesInv = (s: Specification) => {
-    const edges = withoutRoles(specEdges(s));
-    return (p: string[]) => invariant(specGraph(s, edges, p));
-};
+const ignoreRoles = (s: Specification): Cell => cell(specGraph(s, withoutRoles(specEdges(s))));
+const ignoreRolesInv = (s: Specification) => inv(specGraph(s, withoutRoles(specEdges(s))));
 
 /** A target-cell rule (`cellRule`, `LabelMutants.lean`): the names whose cell has the least key, a cell of two or
  * more keyed `0`, then `rank` of its size among `r.length` names, then its colour; a cell of one `1` and its colour. */
@@ -167,18 +161,17 @@ const cellRule = (rank: (n: number, size: number) => number[]) => (c: Table, r: 
 const largestCell = cellRule((n, size) => [n - size]);
 /** The first cell of two or more in colour order, whatever its size: nauty's first non-trivial cell. */
 const firstNonTrivialCell = cellRule(() => []);
-const cellOf = (rule: (c: Table, r: string[]) => string[]) => (s: Specification): Cell => {
-    const edges = specEdges(s);
-    return (p, r) => rule(colours(specGraph(s, edges, p)), r);
-};
+/** `cell` with the target-cell rule `rule`. */
+const cellWith = (rule: (c: Table, r: string[]) => string[], G: CGraph): Cell => (p, r) => rule(colours(individualize(G, p)), r);
+const cellOf = (rule: (c: Table, r: string[]) => string[]) => (s: Specification): Cell => cellWith(rule, specGraph(s));
 
 /** `canon`'s key with the target-cell rule `rule`, no node coloured. */
 const canonWith = (rule: (c: Table, r: string[]) => string[]) => function go(outer: string[], F: Form): Key {
     const key = (o: string[]): Key =>
         levelKey(outer, noColour, o, F.exists, F.nodes, F.typed, F.edges, F.conds.map(c => go([...outer, ...o], c)));
     const names = F.nodes.map(l => l.name);
-    const graph = (p: string[]) => formGraph(outer, noColour, F, p);
-    return (canonicalLeaf((p, r) => rule(colours(graph(p)), r), p => invariant(graph(p)), key, names) ?? [names, key(names)])[1];
+    const G = formGraph(outer, noColour, F);
+    return (canonicalLeaf(cellWith(rule, G), inv(G), key, names) ?? [names, key(names)])[1];
 };
 /** `canonIdentity` with the target-cell rule `rule`. */
 const canonIdentityWith = (rule: (c: Table, r: string[]) => string[]) => (s: Specification): string | null =>

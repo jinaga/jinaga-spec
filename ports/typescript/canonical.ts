@@ -26,7 +26,7 @@
 // decide the relation any other way that yields the same correspondences of
 // givens, in the same order.
 
-import { canonicalLeaf, colours, invariant, compareKeys, indexIn, listKey, nameKey, roleKey, sortKeys, targetCell } from "./label.ts";
+import { canonicalLeaf, cell, compareKeys, indexIn, inv, listKey, nameKey, roleKey, sortKeys } from "./label.ts";
 import type { CGraph, Key } from "./label.ts";
 import { usedGivens } from "./well-formed.ts";
 import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
@@ -238,14 +238,12 @@ export const levelKey = (outer: string[], col: (x: string) => number[], o: strin
     ...setKey(conds)];
 
 /**
- * The graph refinement reads of a form inside the labels `outer`, each node coloured by `col` as well as its type,
- * the nodes `p` individualized (`formGraph`).
+ * The graph refinement reads of a form inside the labels `outer`, each node coloured by `col` as well as its type
+ * (`formGraph`). The search individualizes its nodes in it (`individualize`).
  */
-export const formGraph = (outer: string[], col: (x: string) => number[], F: Form, p: string[]): CGraph => ({
+export const formGraph = (outer: string[], col: (x: string) => number[], F: Form): CGraph => ({
     nodes: [...new Set([...outer, ...F.nodes.map(l => l.name)])],
     colour: x => {
-        const i = indexIn(x, p);
-        if (i !== undefined) return [0, i];
         const j = indexIn(x, outer);
         return j !== undefined ? [1, j] : [2, ...nodeKey(col, F.nodes, x)];
     },
@@ -263,8 +261,8 @@ export function canon(outer: string[], F: Form, col: (x: string) => number[] = n
     const key = (o: string[]): Key =>
         levelKey(outer, col, o, F.exists, F.nodes, F.typed, F.edges, F.conds.map(c => canon([...outer, ...o], c)[1]));
     const names = F.nodes.map(l => l.name);
-    return canonicalLeaf((p, r) => targetCell(colours(formGraph(outer, col, F, p)), r),
-        p => invariant(formGraph(outer, col, F, p)), key, names) ?? [names, key(names)];
+    const G = formGraph(outer, col, F);
+    return canonicalLeaf(cell(G), inv(G), key, names) ?? [names, key(names)];
 }
 
 /**

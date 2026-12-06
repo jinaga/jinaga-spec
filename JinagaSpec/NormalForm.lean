@@ -372,27 +372,25 @@ specifications. -/
 def Specification.edges (s : Specification) : List (Name × List Nat × Name) :=
   edgesMatches [] s.matchList ++ edgesProjection [] s.projection
 
-/-- The specification as a coloured graph, the unknowns `p` individualized in
-order: the `i`th coloured `[0, i]`, the `i`th given `[1, i]`, every other
-label `[2]`. -/
-def Specification.graph (s : Specification) (p : List Name) : CGraph where
+/-- The specification as a coloured graph: the `i`th given coloured `[1, i]`,
+every other label `[2]`. The search individualizes its unknowns in it
+(`CGraph.individualize`, `Label.lean`), the `i`th coloured `[0, i]`. -/
+def Specification.graph (s : Specification) : CGraph where
   nodes := (s.given.map (·.name) ++ s.labelsIn).eraseDups
-  colour x := match indexIn x p with
-    | some i => [0, i]
-    | none => match indexIn x (s.given.map (·.name)) with
-      | some i => [1, i]
-      | none => [2]
+  colour x := match indexIn x (s.given.map (·.name)) with
+    | some i => [1, i]
+    | none => [2]
   edges := s.edges
 
 /-! ## The search -/
 
 /-- The unknowns the search individualizes next, after `p`, of those `r` left:
-the target cell of the graph refined (`targetCell`, `Label.lean`). -/
-def Specification.cell (s : Specification) (p r : List Name) : List Name := targetCell (s.graph p).colours r
+the target cell of the graph refined (`CGraph.cell`, `Label.lean`). -/
+def Specification.cell (s : Specification) : List Name → List Name → List Name := s.graph.cell
 
-/-- The invariant of the node `p` (`CGraph.invariant`): the refined graph's
+/-- The invariant of the node `p` (`CGraph.inv`): the refined graph's
 signatures, sorted. -/
-def Specification.inv (s : Specification) (p : List Name) : List Nat := (s.graph p).invariant
+def Specification.inv (s : Specification) : List Name → List Nat := s.graph.inv
 
 /-- The key of a leaf, after its trace: the specification under its
 numbering, sorted. -/
@@ -401,9 +399,11 @@ def Specification.leafKey (s : Specification) (o : List Name) : List Nat := spec
 /-- `s` under the numbering of its unknowns the search finds canonical
 (`canonicalLeaf`, `Label.lean`): of the leaves it finds, the one of least
 key, its trace first (`fullKey`). The search always finds one
-(`canonicalLeaf_found`), so the second case is never taken. -/
+(`canonicalLeaf_found`), so the second case is never taken. The graph is
+built once (`G`): from node to node only its colouring changes. -/
 def Specification.leastNamed (s : Specification) : Specification :=
-  match canonicalLeaf s.cell s.inv s.leafKey s.unknowns with
+  let G := s.graph
+  match canonicalLeaf G.cell G.inv s.leafKey s.unknowns with
   | some (o, _) => s.named o
   | none => s.sorted
 

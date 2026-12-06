@@ -134,6 +134,16 @@ theorem rankBy_tableOf (xs : List Name) (k : Name → List Nat) :
   simp only [rankBy, List.map_map, List.countP_map]
   rfl
 
+theorem indexIn_map {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, ρ a = ρ b → a = b) {x : Name}
+    (hx : x ∈ D) : ∀ {o : List Name}, (∀ y ∈ o, y ∈ D) → indexIn (ρ x) (o.map ρ) = indexIn x o
+  | [], _ => rfl
+  | y :: ys, ho => by
+    have hyx : (ρ y == ρ x) = (y == x) := by
+      by_cases e : y = x
+      · subst e; simp
+      · rw [beq_false_of_ne e, beq_false_of_ne fun h => e (hinj _ (ho y (.head _)) _ hx h)]
+    simp only [List.map_cons, indexIn, hyx, indexIn_map hinj hx fun z hz => ho z (.tail _ hz)]
+
 /-! ## Refinement reads no name -/
 
 /-- `G'` is `G` with its names renamed by `ρ`, injective on `D`, which holds
@@ -241,6 +251,15 @@ theorem invariant : G'.invariant = G.invariant := by
   congr 2
   exact List.map_congr_left fun x hx => h.signature hg (h.nodes_sub x hx)
 
+/-- **Individualizing reads no name**: the renamed graph with the renamed
+names individualized is the graph with the names individualized, renamed. -/
+theorem individualize {p : List Name} (hp : ∀ x ∈ p, x ∈ D) :
+    (G.individualize p).Renamed (G'.individualize (p.map ρ)) ρ D :=
+  { h with colour := fun x hx => by simp only [CGraph.individualize, indexIn_map h.inj (h.nodes_sub x hx) hp, h.colour x hx] }
+
+/-- **The invariant of a node reads no name**. -/
+theorem inv {p : List Name} (hp : ∀ x ∈ p, x ∈ D) : G'.inv (p.map ρ) = G.inv p := (h.individualize hp).invariant
+
 end CGraph.Renamed
 
 /-! ## The target cell -/
@@ -298,6 +317,12 @@ theorem targetCell_map {c c' : List (Name × Nat)} {r r' : List Name} {ρ : Name
     exact ⟨hx, fun v hv => by simpa [hk x hu, hk v (hrD v hv)] using hmin (ρ v) ⟨v, hv, rfl⟩⟩
   · rintro ⟨hx, hmin⟩
     exact ⟨⟨u, hx, rfl⟩, fun v ⟨w, hw, he⟩ => by rw [← he, hk u hu, hk w (hrD w hw)]; exact hmin w hw⟩
+
+/-- **The target cell of a node reads no name**. -/
+theorem CGraph.Renamed.cell {G G' : CGraph} {ρ : Name → Name} {D : List Name} (h : G.Renamed G' ρ D)
+    {p r r' : List Name} (hp : ∀ x ∈ p, x ∈ D) (hr : ∀ x ∈ r, x ∈ D) (hnd : r.Nodup) (hnd' : r'.Nodup)
+    (hr' : ∀ y, y ∈ r' ↔ ∃ x ∈ r, ρ x = y) {u : Name} (hu : u ∈ D) : ρ u ∈ G'.cell (p.map ρ) r' ↔ u ∈ G.cell p r :=
+  targetCell_map h.inj (fun _ hx => (h.individualize hp).colours hx) hr hnd hnd' hr' hu
 
 /-! ## The search -/
 
@@ -406,7 +431,7 @@ theorem tracePre_map {inv inv' : List Name → List Nat} {ρ : Name → Name} {o
   simp only [tracePre, List.length_map, List.flatMap_map, ← List.map_take, h]
 
 /-- An invariant ends itself: whatever follows two invariants, they agree on it. -/
-theorem CGraph.invariant_delim (G G' : CGraph) (r r' : List Nat) (h : G.invariant ++ r = G'.invariant ++ r') :
+theorem CGraph.inv_delim (G G' : CGraph) (p p' : List Name) (r r' : List Nat) (h : G.inv p ++ r = G'.inv p' ++ r') :
     r = r' :=
   (listKey_prefixFree (listKey_prefixFree fun a b r r' h => by simpa using h) _ _ _ _ h).2
 

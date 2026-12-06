@@ -25,8 +25,9 @@ namespace JinagaSpec
 structure Procedure where
   /-- Whether refinement and the invariant read the roles on an edge. -/
   roles : Bool := true
-  /-- The target cell among the names `r` coloured `c`. -/
-  cell : List (Name × Nat) → List Name → List Name := targetCell
+  /-- The target cell at the node `p` of the search of `G`, of the names `r`
+  left. -/
+  cell : CGraph → List Name → List Name → List Name := CGraph.cell
   /-- Whether the search prunes by automorphisms. -/
   autPrune : Bool := true
 
@@ -35,22 +36,24 @@ structure Procedure where
 def withoutRoles (tags : List Nat) (G : CGraph) : CGraph :=
   { G with edges := G.edges.map fun (x, l, y) => (x, if tags.any (l.head? == some ·) then l.take 1 else l, y) }
 
-/-- A target-cell rule: the names of `r` coloured `c` whose cell has the
-least key, a cell of two or more keyed `0`, then `rank` of its size among
-`r.length` names, then its colour, and a cell of one keyed `1` and its colour.
-The spec's rule (`targetCell`) ranks by the size itself. -/
-def cellRule (rank : Nat → Nat → List Nat) (c : List (Name × Nat)) (r : List Name) : List Name :=
+/-- A target-cell rule: the names of `r` whose cell, in `G` refined with `p`
+individualized, has the least key, a cell of two or more keyed `0`, then
+`rank` of its size among `r.length` names, then its colour, and a cell of one
+keyed `1` and its colour. The spec's rule (`CGraph.cell`) ranks by the size
+itself. -/
+def cellRule (rank : Nat → Nat → List Nat) (G : CGraph) (p r : List Name) : List Name :=
+  let c := (G.individualize p).colours
   let cellKey (u : Name) : List Nat :=
     let size := r.countP (lookup c · == lookup c u)
     if 2 ≤ size then 0 :: rank r.length size ++ [lookup c u] else [1, lookup c u]
   r.filter fun u => r.all fun v => cellKey u ≤ cellKey v
 
 /-- The first largest cell of two or more, in colour order. -/
-def largestCell : List (Name × Nat) → List Name → List Name := cellRule fun n size => [n - size]
+def largestCell : CGraph → List Name → List Name → List Name := cellRule fun n size => [n - size]
 
 /-- The first cell of two or more in colour order, whatever its size:
 nauty's first non-trivial cell. -/
-def firstNonTrivialCell : List (Name × Nat) → List Name → List Name := cellRule fun _ _ => []
+def firstNonTrivialCell : CGraph → List Name → List Name → List Name := cellRule fun _ _ => []
 
 /-- The nodes the search without automorphism pruning gives up after: it is
 exponential where pruning is not, and each node refines a graph
@@ -69,16 +72,14 @@ def searchNoAut (cell : List Name → List Name → List Name) (inv key : List N
       if nodeCap < st.2 || beats st.1 t' then st else searchNoAut cell inv key n (p ++ [u]) (r.filter (· != u)) t' st)
       (b, k + 1)
 
-/-- The search under `P` of the structure whose graph, its names `p`
-individualized, is `graph p`, its roles on the edges whose labels start with
-one of `tags`: what `canonicalLeaf` gives; `none` if the search gave up. -/
-def Procedure.leaf (P : Procedure) (tags : List Nat) (graph : List Name → CGraph) (key : List Name → List Nat)
+/-- The search under `P` of the structure whose graph is `G`, its roles on the
+edges whose labels start with one of `tags`: what `canonicalLeaf` gives;
+`none` if the search gave up. -/
+def Procedure.leaf (P : Procedure) (tags : List Nat) (G : CGraph) (key : List Name → List Nat)
     (domain : List Name) : Option Best :=
-  let G (p : List Name) := if P.roles then graph p else withoutRoles tags (graph p)
-  let cell (p r : List Name) := P.cell (G p).colours r
-  let inv (p : List Name) := (G p).invariant
-  if P.autPrune then some (canonicalLeaf cell inv key domain) else
-  match searchNoAut cell inv key domain.length [] domain (tracePre inv []) (none, 0) with
+  let G := if P.roles then G else withoutRoles tags G
+  if P.autPrune then some (canonicalLeaf (P.cell G) G.inv key domain) else
+  match searchNoAut (P.cell G) G.inv key domain.length [] domain (tracePre G.inv []) (none, 0) with
   | (b, k) => if nodeCap < k then none else some b
 
 /-- `Specification.normalize` under `P`; `none` if the search gave up. A
