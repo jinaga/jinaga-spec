@@ -784,17 +784,17 @@ from. Generated from `JinagaSpec/FeedIdentityCases.lean`.
 }
 ```
 
-The key (`Feed.key`): for each ordering of the givens the matches use that
-lists them in the order of their types and start facts, the types and start
-facts (`entryKey`), then the canonical key of the feed's form with its givens
-in that order (`Form.canon`'s key); the least of those. The entries are a
-list key (`listKey entryKey`): each entry is `1` followed by the entry's key,
-and the list ends with `0`. An entry's key is three name keys in a row: the
-given's type, its start fact's type, and its start fact's hash. A name key
-writes each character as `1` followed by its code point, and ends with `0`.
-So a `Group` given from the fact `Group`/`hashOfGroupA` is the entry
-`1, 1,71, 1,114, 1,111, 1,117, 1,112, 0, 1,71, ..., 0, 1,104, ..., 1,65, 0`,
-and the form key follows the final `0` of the list. The identity is
+The key (`Feed.key`, jinaga-spec#129): the canonical key (`Form.canon`'s
+key: the leaf's trace of invariants, then its level key, `fullKey`) of the
+feed's form with the givens the matches use as nodes too (`Feed.form`), inside
+no outer labels, each given coloured by its start fact (`Feed.colour`). The
+search colours, and a level's key writes, each node by `nodeKey`: the name
+key of its type, then its colour as a list key of numbers (`1, n` for each
+number `n`, then `0`); a given's colour is its start fact's `refKey`, the name
+keys of the fact's type and hash, and any other node's colour is empty, so
+written `0`. A name key writes each character as `1` followed by its code
+point, and ends with `0`. Every identity changed with #129, which replaced
+the least over the orderings of tied givens. The identity is
 SHA-512 of the serialization's UTF-8 bytes, URL-safe base64 with no padding: in
 jinaga.js's primitives `urlSafe(computeStringHash(serialization))`, not
 `computeObjectHash` of the key, whose canonical JSON writes a top-level array
@@ -803,17 +803,23 @@ that has no start fact, or that is not `canonical`, has no identity
 (`missing-start`, `not-canonical`). Pairs that are one feed: `renamed`,
 `swapped-sibling-matches`, `swapped-conditions`, `givens-in-another-order`,
 `givens-of-two-types`, `symmetric-givens` (symmetric givens with their start
-facts exchanged), `alias-in-either-order`, `unused-given`, and the ties, givens
-of one type with one start fact that only the form key orders: `tied-givens`
-(two) and `three-tied-givens` (two tied, one placed by its start fact). Pairs that are not:
-`different-forms`, `different-start-facts`, `group-in-the-tuple`,
-`swapped-givens`. `lake exe vectors` checks that each mutant of the identity
-is caught by a named pair (`feedIdentityMutants`, `Vectors.lean`): the skeleton
-in written order (jinaga.js's `computeFeedHash`), start facts in written given
-order, ignoring the start facts, ignoring the tuple, an ordering of
+facts exchanged), `symmetric-three-givens` (three, rotated),
+`chain-reversed` (the ends of a chain of three givens exchanged),
+`alias-in-either-order`, `unused-given`, and the ties, givens of one type with
+one start fact that only the form tells apart: `tied-givens` (two) and
+`three-tied-givens` (two tied, one told apart by its start fact). Pairs that
+are not: `different-forms`, `different-start-facts`, `group-in-the-tuple`,
+`chain-other-middle` (the chain with its middle given's start exchanged with
+an end's), `swapped-givens`. `lake exe vectors` checks that each mutant of the
+identity is caught by a named pair (`feedIdentityMutants`, `Vectors.lean`):
+the skeleton in written order (jinaga.js's `computeFeedHash`), start facts in
+written given order, ignoring the start facts, the givens coloured by type
+only with their start facts listed in the order the labelling numbers them,
+ignoring the tuple, and two from the design before #129 (an ordering of
 symmetric givens that depends on the assignment picked, and the first sorted
-ordering rather than the least; and that taking the
-least over every ordering, not only the sorted ones, gives every vector's key.
+ordering rather than the least); that the givens written in the reverse order
+give every vector's key; and that the design before #129, the least over
+every ordering of the givens, decides every pair as the key does.
 `ports/typescript/run-feed-identity-vectors.ts` (`npm run feed-identity`)
 runs them.
 

@@ -356,21 +356,24 @@ TIMING=1 npm run --silent feed-identity
 ```
 
 `feed-identity.ts` ports `JinagaSpec/FeedIdentity.lean` line for line
-(jinaga-spec#115): a feed's key (its used givens' types and start facts,
-sorted, then the canonical key of its form, `canon` in `canonical.ts`, with
-the givens in that order; the least over orderings that tie), the key as a
+(jinaga-spec#115, #129): a feed's key (the canonical key, `canon` in
+`canonical.ts`, of its form with its used givens as nodes, `feedForm`, each
+given coloured by its start fact, `colour`; `canon` takes the colouring as an
+argument, by default none), the givens in canonical order (`canonGivens`), the key as a
 JSON array of numbers (`text`), and the identity, SHA-512 of that text in
 URL-safe base64 with no padding (`identity`). The runner checks each
 `vectors/feed-identity/` vector's `serialization` and `identity` byte for
 byte (both null where the feed has none: a given with no start fact, or a
 feed that is not `canonical`), that a pair has one identity exactly when
-`same`, and that four mutants are each caught by some pair: the start facts
-in written given order, ignoring the start facts, an ordering of symmetric
-givens that depends on the assignment picked, and the first sorted ordering
-rather than the least. The sorted orderings are built directly
-(`sortedOrderings`), so the cost is the product of the factorials of the
-groups of givens with one type and one start fact; `TIMING=1` prints it for 8,
-9 and 12 givens of distinct types and 7 of one type and start fact. With a
+`same`, that the givens written in the reverse order give every vector's
+key, and that five mutants are each caught by some pair: the start facts in
+written given order, ignoring the start facts, the givens coloured by type
+only with their start facts listed in the order the labelling numbers them,
+and, from the design before #129 (defined in the runner, not the port), an
+ordering of symmetric givens that depends on the assignment picked and the
+first sorted ordering rather than the least. No ordering of the givens is
+tried outside the labelling; `TIMING=1` prints the key's time for 3 to 8
+givens of distinct types and of one type and start fact. With a
 jinaga.js checkout, it also checks each identity against jinaga.js's own
 primitives, `urlSafe(computeStringHash(serialization))`. `feedOf` refuses a
 given with conditions, which Lean's specification has no place for, rather

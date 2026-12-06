@@ -87,13 +87,16 @@ would not deliver the speed the decision asks for.
   needs no fuel, so the fuel and its refusal (`normalizationTooCostly`) are gone.
 - **S3 (jinaga-spec#115). Define feed identity.** Done (2026-12-05,
   `FeedIdentity.lean`, `findings.md` "Feed identity"). A feed's wire hash is
-  SHA-512, URL-safe base64 with no padding, of a key: its used givens' types
-  and start facts, sorted, then the canonical key of its form (`Form.canon`)
-  with the givens in that order, least over the orderings that tie. It no
-  longer depends on names, match or condition order, or which of several
-  symmetric givens was written first. `Feed.key_eq_iff`: one key exactly when
-  one form with the same start facts under a correspondence of givens, with
-  no hypothesis beyond the feeds' Bool checks (from `canonKey_iff`).
+  SHA-512, URL-safe base64 with no padding, of a key: the canonical key
+  (`Form.canon`) of its form with its used givens as nodes, each given
+  coloured by its start fact (jinaga-spec#129, which replaced a least over
+  the orderings of tied givens, factorial in their number, with one coloured
+  canonical labelling). It does not depend on names, match or condition
+  order, or which of several symmetric givens was written first.
+  `Feed.key_eq_iff`: one key exactly when one form with the same start facts
+  under a correspondence of givens, with no hypothesis beyond the feeds' Bool
+  checks; and the pairing of the givens in canonical order is such a
+  correspondence (`Feed.canonGivens_correspond`).
 - **S4 (jinaga-spec#116). Writings without enumeration.** `Rule.feeds` is the union of the
   feeds of every connected writing, and the writings are exponential in the
   rule's size, which is what `writingBound` was guarding. Removing that limit
@@ -249,7 +252,7 @@ Paths are relative to each library.
 - jinaga.net: n/a, it has no distribution decision. It becomes required with jinaga.net#210 (local distribution engine, open).
 
 **C2. Canonical labelling and feed identity** (the 2026-12-05 standard above; specified by S2, `Label.lean`, vectors `vectors/normal-form/`, and S3, `FeedIdentity.lean`, vectors `vectors/feed-identity/`).
-- jinaga.js, **diverges**: `computeFeedHash` (`specification/feed-cache.ts:57`) gives two identities where the spec gives one on 8 of the 11 feed identity pairs that are one feed: `swapped-sibling-matches`, `swapped-conditions`, `givens-in-another-order`, `givens-of-two-types`, `symmetric-givens`, `alias-in-either-order`, `tied-givens`, `three-tied-givens` (`probe.mts feedhash`); it agrees on the rest, and returns a hash for a feed with no start fact or that is not canonical. No normal form or canonical labelling. Comparisons are skeletons (C1) and `describeSpecification` text, which keys rule composition (`distribution-composition.ts:106`) and is sensitive to both names and order. The feed hash is of the skeleton: renaming leaves it unchanged, but swapping sibling matches changes it, as do `tied-unknowns-a-first` and `-b-first`. jinaga.js#479 allows a bijection search, so its acceptance criteria predate the standard.
+- jinaga.js, **diverges**: `computeFeedHash` (`specification/feed-cache.ts:57`) gives two identities where the spec gives one on 10 of the 13 feed identity pairs that are one feed: `swapped-sibling-matches`, `swapped-conditions`, `givens-in-another-order`, `givens-of-two-types`, `symmetric-givens`, `symmetric-three-givens`, `chain-reversed`, `alias-in-either-order`, `tied-givens`, `three-tied-givens` (`probe.mts feedhash`); it agrees on the rest, and returns a hash for a feed with no start fact or that is not canonical. No normal form or canonical labelling. Comparisons are skeletons (C1) and `describeSpecification` text, which keys rule composition (`distribution-composition.ts:106`) and is sensitive to both names and order. The feed hash is of the skeleton: renaming leaves it unchanged, but swapping sibling matches changes it, as do `tied-unknowns-a-first` and `-b-first`. jinaga.js#479 allows a bijection search, so its acceptance criteria predate the standard.
 - jinaga-server, **diverges**: feed identity and read coalescing are the skeleton hash (`src/feeds/feed-identity.ts:50-70`). `FeedCache` keeps the last feed written for a hash (jinaga.js `feed-cache.ts:26-44`).
 - jinaga.net, absent: specifications are keyed by a SHA-512 of their descriptive text (`Jinaga/Observers/ObservableSource.cs:112,212`; `Jinaga/Identity/IdentityUtilities.cs:20`), which is sensitive to both order and names. Feed hashes are taken from the replicator. `Distribution/Skeleton.cs` is positional by design and unused in production. Today this costs duplicate listeners and `/feeds` requests, not wrong answers.
 
