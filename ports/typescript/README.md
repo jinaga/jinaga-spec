@@ -293,8 +293,10 @@ npm run established
 (jinaga-spec#134). When a policy is loaded, `establish` keeps one of the
 rule's writing feeds (`writingFeeds`) of each class, keyed by `feedKey`: the
 used givens and the canonical key with each given its own colour. A request
-collapses the requested feed's form (`collapse`, `request`), filters the
-established feeds by `countsAgree`, then by the request's `size`, then by
+filters the established feeds by `countsAgree`; once one passes, it
+collapses the requested feed's form (`collapse`, `request`, built once,
+`lazyRequest`, as `Rule.candidates` reads it only after the counts check),
+and filters by the request's `size`, then by
 `histogramsAgree` (`candidates`), and takes every correspondence to each,
 labelling the request (`requestCorrespondences`; `content-store.ts`,
 `assignments`). Lean proves that admits what every writing feed does under
@@ -305,9 +307,10 @@ caches the established feeds per rule (`established`). Each
 `vectors/established/` vector's counts, established feeds, request size,
 the places each pre-check leaves and correspondences must match; the runner
 prints the load and request time of each. It also runs the request with
-each of fourteen mutants (`establishedMutants`, `ContentMutants.lean`, but
+each of fifteen mutants (`establishedMutants`, `ContentMutants.lean`, but
 the two that change the load): skip the collapse, collapse the top level
-only, collapse conditions whose counts agree, no size check, no histogram
+only, collapse conditions whose counts agree, deduplicate path conditions
+as written, no size check, no histogram
 check, the histogram with the givens in written order, and the phase-1
 counts and correspondence mutants; each must fail some vector.
 

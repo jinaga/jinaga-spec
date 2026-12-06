@@ -11,10 +11,10 @@
 // writing feeds equivalent only with two of the rule's givens swapped are two
 // established feeds, since the rule's user query reads its givens by name.
 //
-// A request is collapsed first (`collapse`, `request`): each repeated typed
-// fact, path condition and condition dropped, innermost first. It tests the
-// feed against the established feeds the counts check leaves (`countsAgree`),
-// then those no smaller than the request (`size`), then those whose
+// A request tests the feed against the established feeds the counts check
+// leaves (`countsAgree`). Once one passes, the feed is collapsed (`collapse`,
+// `request`, built once, `lazyRequest`): each repeated typed fact, path
+// condition and condition dropped, innermost first. Then it keeps those no smaller than the request (`size`), then those whose
 // colour-refinement histogram is the request's (`histogramsAgree`):
 // `candidates`. It labels the request against each and keeps every
 // correspondence, not the first (`requestCorrespondences`; ./content-store.ts,
@@ -75,12 +75,11 @@ export const countsAgree = (f: Specification, e: Specification): boolean =>
 
 /**
  * The established feeds the counts check, then the size check, then the histogram check leave for the requested
- * feed (`Rule.candidates`).
+ * feed (`Rule.candidates`). The request `r` is built only once some established feed passes the counts check, as
+ * `Rule.candidates` reads it only after: a request no established feed counts as is refused before it is collapsed.
  */
-export const candidates = (established: Specification[], f: Specification): Specification[] => {
-    const r = request(f), n = size(r);
-    return established.filter(e => countsAgree(f, e) && n <= size(form(e)) && histogramsAgree(f, e, r));
-};
+export const candidates = (established: Specification[], f: Specification, r: () => Form = lazyRequest(f)): Specification[] =>
+    established.filter(e => countsAgree(f, e) && size(r()) <= size(form(e)) && histogramsAgree(f, e, r()));
 
 /* ---------------- The request (jinaga-spec#134, phase 2) ---------------- */
 
@@ -117,6 +116,12 @@ export const size = (F: Form): number =>
 
 /** The request of a requested feed: its form, collapsed inside its used givens (`Specification.request`). */
 export const request = (f: Specification): Form => collapse(usedGiven(f).map(l => l.name), form(f));
+
+/** `request(f)`, built the first time it is read and kept. */
+export function lazyRequest(f: Specification): () => Form {
+    let r: Form | undefined;
+    return () => r ??= request(f);
+}
 
 /** A form's colour-refinement histogram inside the labels `outer` (`Form.histogram`). */
 export const histogram = (outer: string[], F: Form): Key => invariant(formGraph(outer, noColour, F));

@@ -133,7 +133,7 @@
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
  "established": 3,
  "description":
- "The rule `restorableDocuments`, a group's documents not deleted or restored, and its filtered feed with the restoration written twice inside the deletion. The request is collapsed innermost first: the repeat inside the deletion dropped, its size is 9; collapsed at the top level only, 12. A feed's filter holds no condition of its own (the rule's filtered feed is `!E { x: Deleted [ x->document = d ] }`), so no established feed's counts agree with this request, and it is refused before it is labelled either way: the vector pins the request's size.",
+ "The rule `restorableDocuments`, a group's documents not deleted or restored, and its filtered feed with the restoration written twice inside the deletion. The request is collapsed innermost first: the repeat inside the deletion dropped, its size is 9; collapsed at the top level only, 12. A feed's filter holds no condition of its own (the rule's filtered feed is `!E { x: Deleted [ x->document = d ] }`), so no established feed's counts agree with this request, and it is refused before it is labelled either way: this vector pins the request's size. `collapse-edge-both-ends` catches the same mutant by admission, with a repeat inside a condition of a feed's filter.",
  "counted": [],
  "correspondences": [],
  "candidates": []}

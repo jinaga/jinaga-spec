@@ -232,26 +232,26 @@ theorem bijections_length : ∀ (xs ys : List Label), (bijections xs ys).length 
     exact Nat.le_trans (bijections_length xs _) (Nat.pow_le_pow_left List.length_erase_le _)
 
 /-- **What a request costs is bounded by the policy** (jinaga-spec#134): the
-established feeds a request is labelled against are some of the rule's, each
-one the counts check leaves; it computes the histogram of the request, and
-labels it, only against a feed no smaller than the request, of as many facts
-and used givens; and it tries at most `k^k` bijections of the givens against
-a feed of `k` used givens. The request is collapsed first: that pass alone
-reads the request as written (`docs/findings.md`, "Established feeds",
-Cost). -/
+feeds a request is labelled against, its candidates, are some of the rule's
+established feeds, and each one passed the counts check, is no smaller than
+the request, has as many facts and used givens, and is tried with at most
+`k^k` bijections of the givens for its `k` used givens. What is labelled is
+so bounded by the policy. Building and collapsing the request come before
+these checks (`docs/findings.md`, "Established feeds: the request, collapsed
+and bounded", residual cost). -/
 theorem Rule.request_cost (R : Rule) (f : Specification) :
     (R.candidates f).Sublist R.established ∧
-    ∀ e ∈ R.established, f.countsAgree e = true →
-      (f.request.size ≤ e.form.size → f.histogramsAgree e = true → e ∈ R.candidates f) ∧
+    ∀ e ∈ R.candidates f, e ∈ R.established ∧ f.countsAgree e = true ∧ f.request.size ≤ e.form.size ∧
       f.request.nodes.length = e.form.nodes.length ∧ f.usedGiven.length = e.usedGiven.length ∧
       (bijections f.usedGiven e.usedGiven).length ≤ e.usedGiven.length ^ e.usedGiven.length := by
-  refine ⟨List.filter_sublist, fun e he hc => ?_⟩
+  refine ⟨List.filter_sublist, fun e he => ?_⟩
+  obtain ⟨he, hc⟩ := List.mem_filter.1 he
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+  obtain ⟨⟨hc, hs⟩, -⟩ := hc
   obtain ⟨hg, hf⟩ := Bool.and_eq_true _ _ ▸ hc
   have hl : f.usedGiven.length = e.usedGiven.length := by simpa using (List.isPerm_iff.1 hg).length_eq
-  refine ⟨fun hs hh => List.mem_filter.2 ⟨he, by simp [hc, hs, hh]⟩, ?_, hl, ?_⟩
-  · rw [Specification.request, Form.collapse_nodes]; exact Form.countsAgree_length hf
-  · have := bijections_length f.usedGiven e.usedGiven
-    rwa [hl] at this
+  refine ⟨he, hc, hs, ?_, hl, by have := bijections_length f.usedGiven e.usedGiven; rwa [hl] at this⟩
+  rw [Specification.request, Form.collapse_nodes]; exact Form.countsAgree_length hf
 
 /-! ## Admission -/
 

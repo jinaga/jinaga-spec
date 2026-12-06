@@ -519,7 +519,8 @@ below); `rewritten`, the same rules written another way; and `relevant`, for
 each reader, Relevant(u, G) on that store (`Policy.Relevant`: the facts of
 every tuple of a feed of a rule, run with givens under which the rule names
 the reader, and their ancestors, sorted). A rule's feeds are those of every
-writing of it that connects every feed (`Rule.feeds`), so the reads and
+writing of it that connects every feed (its established feeds,
+`Rule.established`, one of each class, jinaga-spec#134), so the reads and
 Relevant(u, G) must be the same under `rules` and under `rewritten`
 (`Policy.distributes_rewrite`, `Policy.relevant_rewrite`).
 `rule-feed-not-joined`: the author-first proof is distributed under the
@@ -785,7 +786,7 @@ requested feed with what the request finds (jinaga-spec#134,
 A port must find as many writing feeds and established feeds, the same
 established feeds in the same order where they are listed, and for a request
 the same `requestSize`, `counted`, `sized`, `candidates` and
-`correspondences`. Sixteen mutants are each caught by a vector that names it
+`correspondences`. Seventeen mutants are each caught by a vector that names it
 (`lake exe vectors` checks them): dedup by plain
 isomorphism (`load-swapped-givens`) or by written form (`load-three-tags`);
 only the first correspondence, or the givens paired in written order
@@ -796,8 +797,11 @@ equivalent, ignoring start facts (`swapped-rule-givens`); no counts check
 count conditions as a multiset (`counts-condition-twice`); ignore the used
 givens' types (`counts-fewer-givens`); skip the collapse
 (`counts-condition-twice`); collapse the top level only
-(`collapse-nested-repeat`, by the request's size: a feed's filter holds no
-condition of its own, so no established feed can tell the two apart);
+(`collapse-edge-both-ends`, a path condition written from both ends inside
+a filter's condition, and `collapse-nested-repeat`, by the request's size);
+deduplicate path conditions as written, not by edge key
+(`collapse-edge-both-ends`, and `collapse-edge-both-ends-top` at the top
+level);
 collapse conditions whose counts agree, or no size check
 (`collapse-conditions-that-differ`); no histogram check
 (`histogram-star-against-chain`); the histogram with the givens in written
@@ -913,9 +917,10 @@ per feed (`Policy.distributes`): the feeds of a read are `buildFeeds` of its
 specification, renamed first (`withDistinctLabels`), each run with the facts
 the read's givens bind to the givens it uses (`Proof.feeds`); the read needs
 at least one feed, and every feed must have the canonical form of some feed of
-some rule (`Rule.feeds`: the feeds of every writing of its share
-specification, in an order the scope allows, that connects every feed, not
-only of the order it is written in; `feeds-of-another-order`), tuple included, under whose correspondence
+some rule (`Rule.established`: one of each class of the feeds of every
+writing of its share specification, in an order the scope allows, that
+connects every feed, not only of the order it is written in;
+`feeds-of-another-order`), tuple included, under whose correspondence
 the rule names the reader; different feeds may use different rules. It is
 also refused (403) unless every label the projection names, at every depth,
 as a fact, a field or a hash, is not an input (`Specification.isInput`: a
@@ -1051,8 +1056,8 @@ wake nothing: a fact no inverse reaches, and another reader's membership),
 declaring a label twice or given the wrong number of facts: 400, and a
 document saved wakes nothing) and
 `membership-arrives-other-writing` (the reader's membership wakes a stream
-of a feed that only another writing of the rule has, `Rule.feeds`,
-jinaga-spec#104; a port that finds the user queries from the rule's feeds in
+of a feed that only another writing of the rule has, `Rule.established`,
+jinaga-spec#104 and #134; a port that finds the user queries from the rule's feeds in
 the order it is written misses it). The anonymous cases (jinaga-spec#118,
 `"user": null`): `anonymous-subscriber` (refused 401 with
 `"wwwAuthenticate": "Bearer"`; a membership, which no user query can make

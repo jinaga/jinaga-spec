@@ -58,7 +58,7 @@
 import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, usedGiven } from "./canonical.ts";
-import { candidates, establish, request, requestCorrespondences } from "./established.ts";
+import { candidates, establish, lazyRequest, requestCorrespondences } from "./established.ts";
 import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
 import { isRootedDeep, writings } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
@@ -210,15 +210,15 @@ export const established = (rule: Rule): Specification[] => {
  * (jinaga/jinaga.js#477).
  */
 export const assignments = (rule: Rule, feed: Proof): Env[] => {
-    const r = request(feed.specification);
-    return candidates(established(rule), feed.specification).flatMap(f => requestCorrespondences(feed.specification, f, r)
+    const r = lazyRequest(feed.specification);
+    return candidates(established(rule), feed.specification, r).flatMap(f => requestCorrespondences(feed.specification, f, r())
         .map(gamma => assignment(gamma, bindGivens(feed.specification, feed.givens))));
 };
 
 /** Some established feed of the rule the pre-checks leave is one with the feed (`Rule.shares`). Reads no store. */
 export const shares = (rule: Rule, feed: Specification): boolean => {
-    const r = request(feed);
-    return candidates(established(rule), feed).some(f => requestCorrespondences(feed, f, r).length > 0);
+    const r = lazyRequest(feed);
+    return candidates(established(rule), feed, r).some(f => requestCorrespondences(feed, f, r()).length > 0);
 };
 
 /** What the content read runs of a rule's descendant: its matches, projecting every unknown (`Specification.keySpec`). */

@@ -1,0 +1,90 @@
+{"writingFeeds": 1,
+ "source": "jinaga-spec#134",
+ "sized": [0],
+ "shareText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n    y: Reason [\n        y->deleted: Deleted = x\n    ]\n} => y\n",
+ "share":
+ {"projection": {"type": "fact", "label": "y"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Deleted", "name": "x"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+      "labelRight": "d"}]},
+   {"unknown": {"type": "Reason", "name": "y"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+      "labelRight": "x"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "requestSize": 7,
+ "name": "collapse-edge-both-ends-top",
+ "feedText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n    y: Reason [\n        y->deleted: Deleted = x\n    ]\n    w: Deleted [\n        w = x\n        w = y->deleted: Deleted\n    ]\n} => y\n",
+ "feed":
+ {"projection": {"type": "fact", "label": "y"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Deleted", "name": "x"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+      "labelRight": "d"}]},
+   {"unknown": {"type": "Reason", "name": "y"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+      "labelRight": "x"}]},
+   {"unknown": {"type": "Deleted", "name": "w"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "x"},
+     {"type": "path",
+      "rolesRight": [{"predecessorType": "Deleted", "name": "deleted"}],
+      "rolesLeft": [],
+      "labelRight": "y"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "establishedFeedsText":
+ ["(g: Group) {\n    u1: Document [\n        u1->group: Group = g\n    ]\n    u0: Deleted [\n        u0->document: Document = u1\n    ]\n    u2: Reason [\n        u2->deleted: Deleted = u0\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Deleted", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "u1"}]},
+    {"unknown": {"type": "Reason", "name": "u2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+       "labelRight": "u0"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "established": 1,
+ "description":
+ "The rule `reasonOfDeletion`, the reasons for a group's documents' deletions, and its feed with the reason's path condition written again from the deletion's end, at the top level (`reasonOfDeletionBothEnds`). The request keeps one of the two, size 7, and corresponds; deduplicating path conditions as written keeps both, size 8, and the size check refuses it.",
+ "counted": [0],
+ "correspondences": [{"established": 0, "correspondences": [[["g", "g"]]]}],
+ "candidates": [0]}

@@ -64,8 +64,12 @@ last checked; check the issue before acting on one.
   than the feed), then a colour-refinement histogram check
   (`Specification.histogramsAgree`); no check refuses a correspondence
   (`Rule.mem_candidates`), and `Rule.request_cost` bounds what is labelled by
-  the established feeds. Residual cost, chosen by the requester: building and
-  collapsing the request, both polynomial in its length. `Rule.feeds`,
+  the established feeds. Residual cost, chosen by the requester: building the
+  request's form and the counts check, polynomial in its length; and
+  collapsing it, which runs only after some established feed passes the
+  counts check, polynomial in its length times a function of the policy (an
+  argument, not a theorem); and a read's number of feeds, exponential in its
+  restorable conditions (jinaga-spec#144). No limit on a request's length. `Rule.feeds`,
   `tooManyWritings`, `writingLimit`, `flatSearch` and `Membership.lean` are
   deleted. What follows is phase 1's account.
   **Phase 1: cost is not yet bounded by the policy alone.** The request labels the
@@ -408,7 +412,7 @@ last checked; check the issue before acting on one.
   `1 + e·2^(e−1)` for `e` negative conditions, and membership in the union
   is NP-hard (subgraph isomorphism). This is measured and argued, not
   proved: `docs/findings.md`, "A rule's feeds have no polynomial
-  characterization", and `scripts/s4-measure/Measure.lean`. Decided
+  characterization", and `a3f0938:scripts/s4-measure/Measure.lean` (deleted since). Decided
   2026-12-05: #104's union stays the specification, and membership is
   decided on demand by an exact test that never materializes the union.
   Its worst-case cost is reported separately; it is NP-hard with one
@@ -426,7 +430,7 @@ last checked; check the issue before acting on one.
   coverage and sharing by it are the definition's (`Rule.searchCovers_iff`,
   `Rule.searchShares_iff`). Not
   proved: how often the search falls back (measured,
-  `check-feeds membership-coverage`). The Hamiltonian reduction is checked
+  `check-feeds membership-coverage`). The Hamiltonian reduction (moot since #134 phase 2) was checked
   on random graphs and named vectors, not formalized. Decided by
   jinaga-spec#134 (2026-12-06): `Rule.covers`, `shares` and `distributes`
   and the port's handlers read every writing feed, through the established

@@ -100,9 +100,6 @@ theorem Form.collapse_mk {O : List Name} {e : Bool} {ns ts : List Label} {es : L
 theorem Form.collapse_nodes (O : List Name) : ∀ F : Form, (F.collapse O).nodes = F.nodes
   | .mk .. => by rw [Form.collapse_mk]; rfl
 
-theorem Form.Wf.congr {F : Form} {O O' : List Name} (hm : ∀ x, x ∈ O ↔ x ∈ O') (h : F.Wf O) : F.Wf O' :=
-  ⟨h.1, fun l hl h' => h.2.1 l hl ((hm _).2 h'), Form.closed_congr F (fun x => by simp only [List.mem_append, hm]) h.2.2⟩
-
 theorem zip_self_congr {N N' : List Name} (hm : ∀ x, x ∈ N ↔ x ∈ N') (p : Name × Name) : p ∈ N.zip N ↔ p ∈ N'.zip N' := by
   obtain ⟨x, y⟩ := p; rw [mem_zip_self, mem_zip_self, hm]
 
@@ -112,12 +109,6 @@ theorem zip_append_self (a b : List Name) (p : Name × Name) : p ∈ (a ++ b).zi
   constructor
   · rintro ⟨h | h, rfl⟩ <;> simp [h]
   · rintro (⟨h, rfl⟩ | ⟨h, rfl⟩) <;> simp [h]
-
-theorem edgeRelated_congr {π π' : List (Name × Name)} (h : ∀ p, p ∈ π ↔ p ∈ π') (d d' : Edge) :
-    edgeRelated π d d' = edgeRelated π' d d' := by
-  have hr : ∀ a b, related π a b = related π' a b := fun a b => by
-    rw [related, related, Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, h]
-  simp only [edgeRelated, hr]
 
 /-- A form well formed inside `O`, collapsed, is too. -/
 theorem Form.collapse_wf : ∀ (F : Form) {O : List Name}, F.Wf O → (F.collapse O).Wf O

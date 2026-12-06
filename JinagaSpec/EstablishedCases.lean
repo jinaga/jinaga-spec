@@ -178,6 +178,39 @@ def nodeStar : Specification :=
   spec [("g", "Group")] [unknown "a" "Node" [path [role "group" "Group"] "g"],
     unknown "b" "Node" [path [role "parent" "Node"] "a"], unknown "c" "Node" [path [role "parent" "Node"] "a"]] (fact "c")
 
+/-- A group's documents not deleted, a deletion with a reason:
+`(g: Group) { d: Document [ d->group: Group = g, !E { x: Deleted [ x->document: Document = d ]
+y: Reason [ y->deleted: Deleted = x ] } ] } => d`. -/
+def deletedWithReason : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
+    notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"],
+               unknown "y" "Reason" [path [role "deleted" "Deleted"] "x"]]]] (fact "d")
+
+/-- Its filtered feed, the reason's path condition written again from the
+deletion's end: `w`, one with `x`, has `w = y->deleted: Deleted`. Its form's
+condition has the path condition `y->deleted = x` and the same one written
+`x = y->deleted`, one edge. -/
+def deletedWithReasonBothEnds : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
+    notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"],
+               unknown "y" "Reason" [path [role "deleted" "Deleted"] "x"],
+               unknown "w" "Deleted" [path [] "x", path [] "y" [role "deleted" "Deleted"]]]]] (fact "d")
+
+/-- The reasons for a group's documents' deletions: `deletedWithReason`'s
+facts at the top level, no condition. -/
+def reasonOfDeletion : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+    unknown "x" "Deleted" [path [role "document" "Document"] "d"],
+    unknown "y" "Reason" [path [role "deleted" "Deleted"] "x"]] (fact "y")
+
+/-- The same with the reason's path condition written again from the
+deletion's end, at the top level. -/
+def reasonOfDeletionBothEnds : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
+    unknown "x" "Deleted" [path [role "document" "Document"] "d"],
+    unknown "y" "Reason" [path [role "deleted" "Deleted"] "x"],
+    unknown "w" "Deleted" [path [] "x", path [] "y" [role "deleted" "Deleted"]]] (fact "y")
+
 structure EstablishedCase where
   name : String
   description : String
@@ -237,7 +270,7 @@ def establishedCases : List EstablishedCase := [
     rule := { share := markedByRole, user := none }
     feed := some markedByRoleFeed },
   { name := "collapse-nested-repeat"
-    description := "The rule `restorableDocuments`, a group's documents not deleted or restored, and its filtered feed with the restoration written twice inside the deletion. The request is collapsed innermost first: the repeat inside the deletion dropped, its size is 9; collapsed at the top level only, 12. A feed's filter holds no condition of its own (the rule's filtered feed is `!E { x: Deleted [ x->document = d ] }`), so no established feed's counts agree with this request, and it is refused before it is labelled either way: the vector pins the request's size."
+    description := "The rule `restorableDocuments`, a group's documents not deleted or restored, and its filtered feed with the restoration written twice inside the deletion. The request is collapsed innermost first: the repeat inside the deletion dropped, its size is 9; collapsed at the top level only, 12. A feed's filter holds no condition of its own (the rule's filtered feed is `!E { x: Deleted [ x->document = d ] }`), so no established feed's counts agree with this request, and it is refused before it is labelled either way: this vector pins the request's size. `collapse-edge-both-ends` catches the same mutant by admission, with a repeat inside a condition of a feed's filter."
     rule := { share := restorableDocuments, user := none }
     feed := some restorableTwice
     catches := ["request: collapse the top level only"] },
@@ -250,7 +283,17 @@ def establishedCases : List EstablishedCase := [
     description := "The rule `nodeChain`, a chain of three nodes under a group, and the feed `nodeStar`, a star of three. Their counts agree, three nodes and the roles `group` and `parent`, and they are of one size; but the star's first node has two children, and colour refinement tells it from every node of the chain. The histogram check refuses it before it is labelled."
     rule := { share := nodeChain, user := none }
     feed := some nodeStar
-    catches := ["request: no histogram check"] }
+    catches := ["request: no histogram check"] },
+  { name := "collapse-edge-both-ends"
+    description := "The rule `deletedWithReason`, a group's documents not deleted with a reason, and its filtered feed with the reason's path condition written again from the deletion's end (`deletedWithReasonBothEnds`). The two are one edge, read from either end (`formEdgeKey`), so the request keeps one and is the rule's filtered feed, size 8, and corresponds. The repeat is inside the filter's condition, one level deep, where the counts check lets it through: collapsed at the top level only the request keeps both, size 9, and the size check refuses a feed the rule has; so does deduplicating path conditions as written, which does not see that the two are one."
+    rule := { share := deletedWithReason, user := none }
+    feed := some deletedWithReasonBothEnds
+    catches := ["request: collapse the top level only", "request: deduplicate path conditions as written"] },
+  { name := "collapse-edge-both-ends-top"
+    description := "The rule `reasonOfDeletion`, the reasons for a group's documents' deletions, and its feed with the reason's path condition written again from the deletion's end, at the top level (`reasonOfDeletionBothEnds`). The request keeps one of the two, size 7, and corresponds; deduplicating path conditions as written keeps both, size 8, and the size check refuses it."
+    rule := { share := reasonOfDeletion, user := none }
+    feed := some reasonOfDeletionBothEnds
+    catches := ["request: deduplicate path conditions as written"] }
 ]
 
 end JinagaSpec

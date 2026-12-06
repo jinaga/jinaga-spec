@@ -58,16 +58,21 @@ const reference: Mutant = {
 const firstBy = <T>(same: (a: T, b: T) => boolean, xs: T[]): T[] =>
     xs.reduce((kept: T[], x) => kept.some(k => same(k, x)) ? kept : [...kept, x], []);
 
-/** `collapse`, its conditions the first of each class under `same`, collapsed themselves only if `deep` (`collapseWith`). */
-const collapseWith = (same: (N: string[], c: Form, d: Form) => boolean, deep: boolean) => function go(outer: string[], F: Form): Form {
+type Edges = (outer: string[], names: string[], es: Form["edges"]) => Form["edges"];
+/** The path conditions `collapse` keeps: the first of each edge key (`keyEdges`). */
+const keyEdges: Edges = (outer, names, es) => firstOfKeys(formEdgeKey(formNum(outer, names)), es);
+
+/** `collapse`, its path conditions those `edges` keeps, its conditions the first of each class under `same`, collapsed themselves only if `deep` (`collapseWith`). */
+const collapseWith = (edges: Edges, same: (N: string[], c: Form, d: Form) => boolean, deep: boolean) => function go(outer: string[], F: Form): Form {
     const names = F.nodes.map(l => l.name);
     const N = [...names, ...outer];
     return {
         exists: F.exists, nodes: F.nodes, typed: eraseDups(F.typed, labelEq),
-        edges: firstOfKeys(formEdgeKey(formNum(outer, names)), F.edges),
+        edges: edges(outer, names, F.edges),
         conds: firstBy((c, d) => same(N, c, d), F.conds.map(c => deep ? go(N, c) : c)),
     };
 };
+const sameKey = (N: string[], c: Form, d: Form) => keyEq(canon(N, c)[1], canon(N, d)[1]);
 const givenNames = (f: Specification) => usedGiven(f).map(l => l.name);
 
 const mutants: [string, Partial<Mutant>][] = [
@@ -84,9 +89,11 @@ const mutants: [string, Partial<Mutant>][] = [
         { correspondences: (f, _, e) => equivalent(f, e) ? [givenNames(f).map((a, i) => [a, givenNames(e)[i]] as [string, string])] : [] }],
     ["request: skip the collapse", { request: form }],
     ["request: collapse the top level only",
-        { request: f => collapseWith((N, c, d) => keyEq(canon(N, c)[1], canon(N, d)[1]), false)(givenNames(f), form(f)) }],
+        { request: f => collapseWith(keyEdges, sameKey, false)(givenNames(f), form(f)) }],
     ["request: collapse conditions whose counts agree",
-        { request: f => collapseWith((_, c, d) => formCountsAgree(c, d), true)(givenNames(f), form(f)) }],
+        { request: f => collapseWith(keyEdges, (_, c, d) => formCountsAgree(c, d), true)(givenNames(f), form(f)) }],
+    ["request: deduplicate path conditions as written",
+        { request: f => collapseWith((_, __, es) => eraseDups(es, (a, b) => isDeepStrictEqual(a, b)), sameKey, true)(givenNames(f), form(f)) }],
     ["request: no size check", { size: false }],
     ["request: no histogram check", { histogram: () => true }],
     ["request: histogram with the givens in the order they are written",

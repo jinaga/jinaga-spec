@@ -1186,14 +1186,20 @@ theorem establishHashed_eq : establishHashed = establish := funext fun _ =>
 def firstBy {α : Type} (same : α → α → Bool) (xs : List α) : List α :=
   xs.foldl (fun kept x => if kept.any (same · x) then kept else kept ++ [x]) []
 
-/-- `Form.collapse`, its conditions kept the first of each class under
-`same` inside the labels around them, and collapsed themselves only if
-`deep`. With `same` one canonical key and `deep`, `Form.collapse`. -/
-def collapseWith (same : List Name → Form → Form → Bool) (deep : Bool) (O : List Name) : Form → Form
+/-- The path conditions `Form.collapse` keeps of a level of nodes `ns`
+inside the labels `O`: the first of each edge key. -/
+def keyEdges (O ns : List Name) (es : List Edge) : List Edge := firstOfKeys (formEdgeKey (formNum O ns)) [] es
+
+/-- `Form.collapse`, its path conditions those `edges` keeps, its conditions
+kept the first of each class under `same` inside the labels around them,
+and collapsed themselves only if `deep`. With `keyEdges`, `same` one
+canonical key and `deep`, `Form.collapse`. -/
+def collapseWith (edges : List Name → List Name → List Edge → List Edge) (same : List Name → Form → Form → Bool)
+    (deep : Bool) (O : List Name) : Form → Form
   | .mk e ns ts es cs =>
     let N := ns.map (·.name) ++ O
-    .mk e ns ts.eraseDups (firstOfKeys (formEdgeKey (formNum O (ns.map (·.name)))) [] es)
-      (firstBy (same N) (cs.attach.map fun c => if deep then collapseWith same deep N c.1 else c.1))
+    .mk e ns ts.eraseDups (edges O (ns.map (·.name)) es)
+      (firstBy (same N) (cs.attach.map fun c => if deep then collapseWith edges same deep N c.1 else c.1))
 termination_by F => sizeOf F
 decreasing_by (have := List.sizeOf_lt_of_mem c.2; simp; omega)
 
@@ -1253,9 +1259,12 @@ def establishedMutants : List (String × EstablishedMutant) := [
         if f.equivalent e then [(f.usedGiven.map (·.name)).zip (e.usedGiven.map (·.name))] else [] }),
   ("request: skip the collapse", { request := (·.form) }),
   ("request: collapse the top level only",
-    { request := fun f => collapseWith (fun N c c' => (c.canon N).2 == (c'.canon N).2) false (f.usedGiven.map (·.name)) f.form }),
+    { request := fun f => collapseWith keyEdges (fun N c c' => (c.canon N).2 == (c'.canon N).2) false (f.usedGiven.map (·.name)) f.form }),
   ("request: collapse conditions whose counts agree",
-    { request := fun f => collapseWith (fun _ c c' => c.countsAgree c') true (f.usedGiven.map (·.name)) f.form }),
+    { request := fun f => collapseWith keyEdges (fun _ c c' => c.countsAgree c') true (f.usedGiven.map (·.name)) f.form }),
+  ("request: deduplicate path conditions as written",
+    { request := fun f => collapseWith (fun _ _ es => es.eraseDups) (fun N c c' => (c.canon N).2 == (c'.canon N).2) true
+        (f.usedGiven.map (·.name)) f.form }),
   ("request: no size check", { size := false }),
   ("request: no histogram check", { histogram := fun _ _ _ => true }),
   ("request: histogram with the givens in the order they are written",

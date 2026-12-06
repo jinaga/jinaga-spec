@@ -1208,7 +1208,7 @@ def main (args : List String) : IO UInt32 := do
   let mut fallback := 0
   for hi in [0:histories] do
     -- `Policy.distributes` and `Replicator.readFacts` enumerate each rule's
-    -- writings on every call (`Rule.feeds`), so the families are compared
+    -- writings on every call (`Rule.established`), so the families are compared
     -- with them on one history in four; every other check reads `Prepared`.
     let sampled := hi % 4 == 0
     let ((g, hs, rs, rules, toHold, toRefuse, pool), gen') := (do

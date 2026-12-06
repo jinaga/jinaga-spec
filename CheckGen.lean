@@ -444,8 +444,8 @@ specifications' included. -/
 def writtenSize (s : Specification) : Nat := matchCount s.matchList + projectionMatchCount s.projection
 
 /-- The most matches, at every depth, of a specification the randomized checks
-take as a rule's share specification: a rule's feeds enumerate its writings
-(`Rule.feeds`), which grow exponentially with them, and `check-feeds`
+take as a rule's share specification: a rule's established feeds enumerate
+its writings (`Rule.established`), which grow exponentially with them, and `check-feeds`
 compares them with every order, which grows factorially. -/
 def maxWritten : Nat := 5
 

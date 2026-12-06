@@ -4240,11 +4240,14 @@ individualization). A candidate is then labelled through the request
 *Proved* (`JinagaSpec/Proofs/Collapse.lean`, `Proofs/Established.lean`; all
 in `scripts/verify.sh`'s axioms list):
 
-- **Every writing means the same** (T7, #104). `Form.collapse_equiv`: the
-  collapsed form is `Form.equiv` to the form, every label and node paired
-  with itself. `Form.collapse_sat` and `Specification.request_sat`: it has
-  the same solutions on every graph. `Form.collapse_key`: it has the same
-  canonical key inside any order of the labels around it.
+- **Every writing of the requested feed means the same** (T7, #104).
+  `Form.collapse_equiv`: the collapsed form is `Form.equiv` to the form,
+  every label and node paired with itself. `Form.collapse_sat` and
+  `Specification.request_sat`: it has the same solutions on every graph.
+  `Form.collapse_key`: it has the same canonical key inside any order of the
+  labels around it. This covers one requested feed and its collapse, not a
+  rule: a rule that repeats a condition can admit different reads than the
+  same rule written once (jinaga-spec#143, open).
 - **The collapsed form is what is labelled and mapped, and finds the same
   correspondences**: `requestCorrespondences_eq`
   (`f.requestCorrespondences e = f.correspondences e`). `Rule.mem_assignments`,
@@ -4260,15 +4263,15 @@ in `scripts/verify.sh`'s axioms list):
   `Form.Corr.graph`), and the invariant reads no name
   (`CGraph.Renamed.invariant`). With `countsAgree_of_correspondence`, they
   give `Rule.mem_candidates`.
-- **The cost theorem**, `Rule.request_cost`:
+- **The cost theorem**, `Rule.request_cost`, on what is labelled:
 
   ```lean
   theorem Rule.request_cost (R : Rule) (f : Specification) :
       (R.candidates f).Sublist R.established ∧
       ∀ e ∈ R.established, f.countsAgree e = true →
-        (f.request.size ≤ e.form.size → f.histogramsAgree e = true → e ∈ R.candidates f) ∧
-        f.request.nodes.length = e.form.nodes.length ∧ f.usedGiven.length = e.usedGiven.length ∧
-        (bijections f.usedGiven e.usedGiven).length ≤ e.usedGiven.length ^ e.usedGiven.length
+    ∀ e ∈ R.candidates f, e ∈ R.established ∧ f.countsAgree e = true ∧ f.request.size ≤ e.form.size ∧
+      f.request.nodes.length = e.form.nodes.length ∧ f.usedGiven.length = e.usedGiven.length ∧
+      (bijections f.usedGiven e.usedGiven).length ≤ e.usedGiven.length ^ e.usedGiven.length
   ```
 
   The feeds a request is labelled against are some of the rule's
@@ -4281,17 +4284,28 @@ in `scripts/verify.sh`'s axioms list):
   bijections: by the policy. No hypothesis on the requester's symmetry is
   needed, since the form labelled is no larger than the feed.
 
-*Residual cost, chosen by the requester.* Two passes read the request as
-written, before the size check can refuse it: building its form (merging,
-closure, `eraseDups`) and collapsing it. The collapse labels each condition
-of the request once (`Form.canon` inside its level). The counts check pins
-each condition's facts to an established feed's condition's, but not its
-path conditions or its conditions. Both passes are polynomial in the
-request's length. Neither is bounded by the policy, and neither is proved
-polynomial here. The counts check itself is polynomial in both feeds. A
-port that wants a bound independent of the request's length can refuse a
-request longer than some constant times the largest established feed before
-building its form; that limit is not part of the spec.
+*Residual cost, chosen by the requester* (an argument, not a theorem: the
+spec has no cost model). Before the size check can refuse a request, two
+passes read it as written. Building its form (merging, closure,
+`eraseDups`) and the counts check run on every request, and are polynomial
+in its length. The collapse runs only once some established feed passes the
+counts check (`Rule.candidates` reads `f.request` after `countsAgree`; the
+port builds it then, `lazyRequest`). It is not polynomial in general: it
+labels each condition (`Form.canon` inside its level), and canonical
+labelling is exponential in the worst case in a level's nodes. But after the
+counts check every condition that reaches the collapse is one level deep,
+since an established feed's filter holds no condition of its own, and has
+as many facts as some established feed's condition. So each labelling the
+collapse runs is of a level whose nodes are bounded by the policy, with path
+conditions polynomial in the request's length, and the collapse compares
+the keys of at most as many conditions as the request has. Its cost is
+polynomial in the request's length times a function of the policy. No limit
+on the request's length is part of the spec: a constant times the largest
+established feed would be an arbitrary limit (decided 2026-12-06).
+
+A read, not a single request, has another cost the requester chooses: the
+number of feeds it requests (`buildFeeds`) is exponential in its restorable
+conditions (jinaga-spec#144, open). Each feed is a request bounded as above.
 
 *Measured* (`vectors/established/`; the generator checks every case catches
 its mutants):
@@ -4310,10 +4324,22 @@ its mutants):
   no condition of its own.** `restorableDocuments`' filtered feed is
   `!E { x: Deleted [ … ] }`, the restoration dropped. So the counts check
   refuses any request with a condition inside a condition, and a top-level
-  collapse admits and refuses what the innermost-first one does. The vector
-  pins the request's size, which the port must equal. No vector can tell the
-  two apart by admission while established feeds keep their conditions one
-  deep.
+  collapse refuses this request as the innermost-first one does. The vector
+  pins the request's size. That does not make the two collapses alike by
+  admission: inside a condition one level deep, which the counts check lets
+  through, a path condition written from both ends is one edge
+  (`collapse-edge-both-ends`, next).
+- `collapse-edge-both-ends` (`deletedWithReason`,
+  `deletedWithReasonBothEnds`, the reviewer's counterexample on #142): the
+  filter's condition repeats the reason's path condition from the
+  deletion's end. Collapsed innermost first the request is the rule's
+  filtered feed, size 8, and corresponds; collapsed at the top level only it
+  keeps both, size 9, and the size check refuses a feed the rule has. So
+  does deduplicating path conditions as written (`eraseDups`, not
+  `firstOfKeys` by `formEdgeKey`). `collapse-edge-both-ends-top`
+  (`reasonOfDeletion`) is the same at the top level, size 7 against 8.
+  Established feeds keep no nested condition (buildFeeds' contract, decided
+  2026-12-06), so these two vectors pin the deduplication of edges.
 
 *Mutants* (`ContentMutants.lean`, `establishedMutants`). The port's
 established runner mirrors them, with the phase-1 request mutants, and
@@ -4322,7 +4348,8 @@ requires each to fail some vector:
 | Mutant | Killed by |
 |---|---|
 | skip the collapse (size, histogram and labelling of the form as written) | `counts-condition-twice` |
-| collapse the top level only | `collapse-nested-repeat` (the request's size) |
+| collapse the top level only | `collapse-edge-both-ends`, and `collapse-nested-repeat` by the request's size |
+| deduplicate path conditions as written | `collapse-edge-both-ends`, `collapse-edge-both-ends-top` |
 | collapse conditions whose counts agree (siblings that differ) | `collapse-conditions-that-differ` |
 | no size check | `collapse-conditions-that-differ` |
 | no histogram check | `histogram-star-against-chain` |
@@ -4366,7 +4393,9 @@ hypothesis. No new hypothesis on the input.
 
 Claims checked by randomized checks deleted in #134 phase 2 that still apply
 to the established feeds and are not proved. None is checked now: the
-repository is moving to proof only.
+repository is moving to proof only. Both are completeness questions (does a
+writing feed miss a feed the rule has), not soundness; they are
+jinaga-spec#145.
 
 - **Cut orders lose no feed, up to equivalence.** Of a level's orders the
   writings take only those that differ in which matches come before each cut
@@ -4377,11 +4406,6 @@ repository is moving to proof only.
 - **T7 for a rule rooted and joined as written**: each of the rule's own
   feeds is equivalent to some writing feed. Checked by the same step; not
   proved.
-- **The Hamiltonian reduction** ("A rule's feeds have no polynomial
-  characterization", below): deciding whether a rule has a feed of a given
-  shape is as hard as finding a directed Hamiltonian path. It was checked on
-  random graphs and named vectors (`hamiltonian-*`, `CheckFeeds.lean`); it is
-  now an argument only.
 
 ### A writing keeps the form (jinaga-spec#130, 2026-12-06)
 
@@ -4461,14 +4485,14 @@ jinaga-spec#134 would make the item obsolete, so it was not done here.
 
 ### A rule's feeds have no polynomial characterization (jinaga-spec#116, measured 2026-12-05)
 
-*`Rule.feeds` and the measurement's other inputs are deleted in #134 phase
-2; `scripts/s4-measure/Measure.lean` no longer builds. The reduction is an
-open claim ("Open claims").*
+*`Rule.feeds`, the measurement's other inputs and the measurement script are
+deleted in #134 phase 2; the script is at `a3f0938:scripts/s4-measure/Measure.lean`. The
+Hamiltonian reduction is moot: it was about deleted code.*
 
 S4 asked for `Rule.feeds` defined without enumerating writings and
 polynomial apart from canonical labelling. Measured with today's
 enumeration, one feed of each normal form
-(`scripts/s4-measure/Measure.lean`, `lake env lean --run`), it cannot be:
+(`a3f0938:scripts/s4-measure/Measure.lean`, `lake env lean --run`), it cannot be:
 
 | family (given `g`) | size | rule feeds up to normal form |
 |---|---|---|
