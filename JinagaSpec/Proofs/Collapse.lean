@@ -159,15 +159,20 @@ theorem labelRelated_self {N : List Name} {l : Label} (h : l.name ∈ N) : label
 theorem edgeRelated_self {N : List Name} {d : Edge} (h : d.1 ∈ N ∧ d.2.labelRight ∈ N) : edgeRelated (N.zip N) d d = true := by
   simp [edgeRelated, related, mem_zip_self, h]
 
+/-- The labels around a form's conditions, its nodes in a canonical order
+after the labels around it, are named once. -/
+theorem nodup_outer {F : Form} {P o : List Name} (hP : P.Nodup) (hF : F.Wf P) (ho : o.Perm (F.nodes.map (·.name))) :
+    (P ++ o).Nodup :=
+  List.nodup_append.2 ⟨hP, ho.nodup_iff.2 hF.1, fun a ha b hb e => by
+    obtain ⟨l, hl, rfl⟩ := List.mem_map.1 (ho.mem_iff.1 hb); exact hF.2.1 l hl (e ▸ ha)⟩
+
 /-- **The collapsed form means what the form means**: they are equivalent,
 each label around them and each node paired with itself. -/
 theorem Form.collapse_equiv : ∀ (F : Form) {O : List Name}, F.Wf O → O.Nodup →
     (F.collapse O).equiv ((F.dom O).zip (F.dom O)) F = true
   | .mk e ns ts es cs, O, hF, hO => by
-    obtain ⟨hnd, hout, hcl⟩ := hF
-    obtain ⟨h1, h2, h3⟩ := Form.closed_mk.1 (hcl : Form.Closed (ns.map (·.name) ++ O) _)
-    have hN : (ns.map (·.name) ++ O).Nodup := List.nodup_append.2 ⟨hnd, hO, fun a ha b hb e => by
-      obtain ⟨l, hl, rfl⟩ := List.mem_map.1 ha; exact hout l hl (e ▸ hb)⟩
+    have hN : (ns.map (·.name) ++ O).Nodup := List.perm_append_comm.nodup_iff.1 (nodup_outer hO hF (.refl _))
+    obtain ⟨h1, h2, h3⟩ := Form.closed_mk.1 (hF.2.2 : Form.Closed (ns.map (·.name) ++ O) _)
     have hequiv : ∀ c ∈ cs, (c.collapse (ns.map (·.name) ++ O)).equiv
         ((c.dom (ns.map (·.name) ++ O)).zip (c.dom (ns.map (·.name) ++ O))) c = true := fun c hm =>
       Form.collapse_equiv c (h3 c hm) hN
@@ -270,13 +275,6 @@ theorem Form.key_congr {c c' : Form} {N N' : List Name} (hN' : N'.Nodup) (hm : �
     (by rwa [Form.equiv_congr _ _ (π' := lam ++ N.zip N) fun p => by rw [List.mem_append, List.mem_append, zip_self_congr hm]])
     fun _ _ => rfl
 
-/-- The labels around a form's conditions, its nodes in a canonical order
-after the labels around it, are named once. -/
-theorem nodup_outer {F : Form} {P o : List Name} (hP : P.Nodup) (hF : F.Wf P) (ho : o.Perm (F.nodes.map (·.name))) :
-    (P ++ o).Nodup :=
-  List.nodup_append.2 ⟨hP, ho.nodup_iff.2 hF.1, fun a ha b hb e => by
-    obtain ⟨l, hl, rfl⟩ := List.mem_map.1 (ho.mem_iff.1 hb); exact hF.2.1 l hl (e ▸ ha)⟩
-
 /-- **A collapsed form is no larger than any form of its key**: of its typed
 facts, path conditions and conditions, no two have one key, and each has one
 of the other's. -/
@@ -285,9 +283,9 @@ theorem Form.collapse_size : ∀ (F G : Form) {O P P' : List Name}, F.Wf O → O
     (F.collapse O).size ≤ G.size
   | .mk e ns ts es cs, .mk e' ns' ts' es' cs', O, P, P', hF, hO, hm, hG, hP, hP', hl, hk => by
     have hC := (Form.collapse_wf _ hF).congr hm
+    have hN : (ns.map (·.name) ++ O).Nodup := List.perm_append_comm.nodup_iff.1 (nodup_outer hO hF (.refl _))
     rw [Form.collapse_mk] at hk hC ⊢
-    obtain ⟨hnd, hout, hcl⟩ := hF
-    obtain ⟨h1, h2, h3⟩ := Form.closed_mk.1 (hcl : Form.Closed (ns.map (·.name) ++ O) _)
+    obtain ⟨h1, h2, h3⟩ := Form.closed_mk.1 (hF.2.2 : Form.Closed (ns.map (·.name) ++ O) _)
     obtain ⟨-, -, h3'⟩ := Form.closed_mk.1 (hG.2.2 : Form.Closed (ns'.map (·.name) ++ P') _)
     have ho := Form.canon_perm P _ noColour hC.1
     have ho' := Form.canon_perm P' _ noColour hG.1
@@ -295,8 +293,6 @@ theorem Form.collapse_size : ∀ (F G : Form) {O P P' : List Name}, F.Wf O → O
     generalize (Form.canon P _ noColour).1 = o at ho hnk hT hE hK
     generalize (Form.canon P' _ noColour).1 = o' at ho' hnk hT hE hK
     have hlo : o.length = o'.length := by simpa using congrArg List.length hnk
-    have hN : (ns.map (·.name) ++ O).Nodup := List.nodup_append.2 ⟨hnd, hO, fun a ha b hb e => by
-      obtain ⟨l, hl, rfl⟩ := List.mem_map.1 ha; exact hout l hl (e ▸ hb)⟩
     have hNo : ∀ x, x ∈ ns.map (·.name) ++ O ↔ x ∈ P ++ o := fun x => by
       rw [List.mem_append, List.mem_append, hm, ho.mem_iff, or_comm]; rfl
     have hPo := nodup_outer hP hC ho
@@ -339,11 +335,7 @@ theorem Form.collapse_size : ∀ (F G : Form) {O P P' : List Name}, F.Wf O → O
         refine ⟨c', hc', he, Form.collapse_size c0 c' (h3 c0 hm) hN hNo (Form.Wf.congr (fun x => ?_) (h3' c' hc' : c'.Wf (ns'.map (·.name) ++ P'))) hPo hP'o
           (by simp [hl, hlo]) he.symm⟩
         rw [List.mem_append, List.mem_append, ho'.mem_iff, or_comm]
-    have hns : ns.length = ns'.length := by
-      have e1 := ho.length_eq
-      have e2 := ho'.length_eq
-      rw [List.length_map] at e1 e2
-      exact e1.symm.trans (hlo.trans e2)
+    have hns : ns.length = ns'.length := by simpa [Form.nodes] using ho.length_eq.symm.trans (hlo.trans ho'.length_eq)
     rw [Form.size_mk, Form.size_mk]
     omega
 termination_by F => sizeOf F

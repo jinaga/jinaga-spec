@@ -3088,6 +3088,10 @@ jinaga-spec#104, next.
 
 ### A rule's feeds are those of every writing of it (jinaga-spec#104, decided 2026-12-04)
 
+*Since #134 phase 2, `Rule.feeds`, the writing bound and its limit are
+deleted; a rule is read through its established feeds ("Established feeds",
+below). This section is the record of the #104 decision.*
+
 **The defect.** A rule's feeds were `R.share.feeds`, built in the order the
 rule is written. `Policy.Tupled` (and so Relevant(u, G), T1's bound and
 T6's hypothesis), `Rule.assignments`, `Rule.covers`, `Policy.distributes`,
@@ -4206,7 +4210,178 @@ givens once the feeds are equivalent, ignoring start facts
 *Phase 2* removes `tooManyWritings` and `writingLimit`, `Rule.feeds` (with
 `firstOfNormalForms`, `firstOfSorted`, `Rule.writingFeeds_of_feeds` and the
 port's `ruleFeeds`), and S4's `flatSearch` and `Membership.lean`, and states
-the cost theorem.
+the cost theorem: done, next section.
+
+### Established feeds: the request, collapsed and bounded (jinaga-spec#134, phase 2, 2026-12-06)
+
+Phase 1 left the cost of a request in the requester's hands (above,
+*Cost*): a feed that repeats a condition `n` times passed the counts check
+and was labelled at a cost growing with `n`, and the requester chose which of
+the forms with the policy's counts was labelled. The maintainer decided
+(#134): collapse duplicates in the request before mapping, add a
+colour-refinement histogram pre-check, state the cost bound as a theorem,
+and delete the writing limit and the phase-1 leftovers.
+
+**The request** (`Specification.request`, `Established.lean`) is the
+requested feed's form collapsed inside its used givens (`Form.collapse`): at
+each level, innermost first, its typed facts each once, its path conditions
+the first of each edge key (`formEdgeKey`, which reads an edge from either
+end; the level's nodes numbered in their written order), and its conditions,
+each collapsed itself, the first of each canonical key inside the level's
+nodes and the labels around it. `Rule.candidates` is now three pre-checks in
+turn: the counts check; then a **size check**, the request's `Form.size` no
+more than the established feed's form's; then a **histogram check**
+(`Specification.histogramsAgree`): under some bijection `γ` of the used
+givens, the invariant of the request's `formGraph` inside `γ`'s first names
+is the feed's inside its second (stable colour refinement, no
+individualization). A candidate is then labelled through the request
+(`Specification.requestCorrespondences`), not the form as written.
+
+*Proved* (`JinagaSpec/Proofs/Collapse.lean`, `Proofs/Established.lean`; all
+in `scripts/verify.sh`'s axioms list):
+
+- **Every writing means the same** (T7, #104). `Form.collapse_equiv`: the
+  collapsed form is `Form.equiv` to the form, every label and node paired
+  with itself. `Form.collapse_sat` and `Specification.request_sat`: it has
+  the same solutions on every graph. `Form.collapse_key`: it has the same
+  canonical key inside any order of the labels around it.
+- **The collapsed form is what is labelled and mapped, and finds the same
+  correspondences**: `requestCorrespondences_eq`
+  (`f.requestCorrespondences e = f.correspondences e`). `Rule.mem_assignments`,
+  `Rule.covers_iff`, `Rule.shares_iff` and `Policy.distributes_iff` hold as
+  before, now through the request.
+- **No pre-check refuses a correspondence.** `size_of_correspondence`: the
+  request is no larger than any feed it corresponds to, from
+  `Form.collapse_size` (no two of a collapsed form's typed facts, path
+  conditions or conditions have one key, and each has one of the other
+  form's: `sum_le_of_keys`). `histogramsAgree_of_correspondence`, from
+  `Form.histogram_of_key`: the bijection of the nodes the key gives renames
+  one form's graph onto the other's (`Form.corr_of_equiv`,
+  `Form.Corr.graph`), and the invariant reads no name
+  (`CGraph.Renamed.invariant`). With `countsAgree_of_correspondence`, they
+  give `Rule.mem_candidates`.
+- **The cost theorem**, `Rule.request_cost`:
+
+  ```lean
+  theorem Rule.request_cost (R : Rule) (f : Specification) :
+      (R.candidates f).Sublist R.established ∧
+      ∀ e ∈ R.established, f.countsAgree e = true →
+        (f.request.size ≤ e.form.size → f.histogramsAgree e = true → e ∈ R.candidates f) ∧
+        f.request.nodes.length = e.form.nodes.length ∧ f.usedGiven.length = e.usedGiven.length ∧
+        (bijections f.usedGiven e.usedGiven).length ≤ e.usedGiven.length ^ e.usedGiven.length
+  ```
+
+  The feeds a request is labelled against are some of the rule's
+  established feeds. Each the counts check leaves pins the request's facts
+  and used givens to the feed's. The histogram and the labelling run only on
+  a request no larger than the feed, since the size check comes first. At
+  most `k^k` bijections are tried against a feed of `k` used givens
+  (`bijections_length`). So the labelling's work, a function of the form it
+  labels, is bounded by the established feeds' sizes, counts and
+  bijections: by the policy. No hypothesis on the requester's symmetry is
+  needed, since the form labelled is no larger than the feed.
+
+*Residual cost, chosen by the requester.* Two passes read the request as
+written, before the size check can refuse it: building its form (merging,
+closure, `eraseDups`) and collapsing it. The collapse labels each condition
+of the request once (`Form.canon` inside its level). The counts check pins
+each condition's facts to an established feed's condition's, but not its
+path conditions or its conditions. Both passes are polynomial in the
+request's length. Neither is bounded by the policy, and neither is proved
+polynomial here. The counts check itself is polynomial in both feeds. A
+port that wants a bound independent of the request's length can refuse a
+request longer than some constant times the largest established feed before
+building its form; that limit is not part of the spec.
+
+*Measured* (`vectors/established/`; the generator checks every case catches
+its mutants):
+
+- `counts-condition-twice`: the request's repeat collapses, to size 6, the
+  feed's. Labelled as written it would be 9 and refused.
+- `collapse-conditions-that-differ` (`flaggedPair`, `flaggedPairBoth`): two
+  conditions whose counts agree but which flag different documents are not
+  one. The request keeps both (size 11 against 8), and the size check
+  refuses it after the counts check left the feed.
+- `histogram-star-against-chain` (`nodeChain`, `nodeStar`): phase 1's star
+  against a chain passes the counts and size checks, and the histogram check
+  refuses it before it is labelled.
+- `collapse-nested-repeat`: the request collapses innermost first, to size
+  9; collapsed at the top level only, 12. **Finding: a feed's filter holds
+  no condition of its own.** `restorableDocuments`' filtered feed is
+  `!E { x: Deleted [ … ] }`, the restoration dropped. So the counts check
+  refuses any request with a condition inside a condition, and a top-level
+  collapse admits and refuses what the innermost-first one does. The vector
+  pins the request's size, which the port must equal. No vector can tell the
+  two apart by admission while established feeds keep their conditions one
+  deep.
+
+*Mutants* (`ContentMutants.lean`, `establishedMutants`). The port's
+established runner mirrors them, with the phase-1 request mutants, and
+requires each to fail some vector:
+
+| Mutant | Killed by |
+|---|---|
+| skip the collapse (size, histogram and labelling of the form as written) | `counts-condition-twice` |
+| collapse the top level only | `collapse-nested-repeat` (the request's size) |
+| collapse conditions whose counts agree (siblings that differ) | `collapse-conditions-that-differ` |
+| no size check | `collapse-conditions-that-differ` |
+| no histogram check | `histogram-star-against-chain` |
+| histogram with the givens in written order (refuses a true correspondence) | `swapped-rule-givens` |
+
+The vectors now carry the request's size and the places each pre-check
+leaves (`requestSize`, `counted`, `sized`, `candidates`). A mutant of one
+check shows there even when a later check hides it in the admission.
+
+*Hypotheses.* The theorems on a form take `Form.Wf` (nodes named once, none
+an outer label, closed) and the outer labels named once. At the
+specification level both follow from `Specification.canonical`
+(`Specification.form_setup`), which `Specification.correspondences` and
+`requestCorrespondences` already check, returning none otherwise; its check,
+port and negative vectors are #114's. `Rule.request_cost` takes no
+hypothesis. No new hypothesis on the input.
+
+*Deleted in phase 2* (decision 4; closes #113):
+
+- `RuleRefusal.tooManyWritings`, `writingLimit`, `Specification.writingBound`
+  and the bound's helpers (`Writings.lean`). The loader refuses no rule for
+  its size: `rule-with-too-many-writings` is now `rule-with-eight-marks`,
+  accepted, and `load-eight-negatives` loads it (6930 writing feeds, 1025
+  established feeds). The policy's own complexity bounds a request
+  (`Rule.request_cost`).
+- `Rule.feeds`, `firstOfNormalForms`, `firstOfSorted`,
+  `Specification.normalize_sorted`, `Rule.writingFeeds_of_feeds`,
+  `Rule.feeds_normalize`, and the port's `ruleFeeds`. `Rule.feeds_rewrites`
+  is replaced by `Rule.established_rewrites`: two rewritings of a rule have
+  the same established feeds.
+- S4's `flatSearch` and `Membership.lean`, with `MembershipCases.lean`,
+  `Proofs/Membership.lean`, `Proofs/Search*.lean`, `vectors/membership/`,
+  `ports/typescript/membership.ts` and its runner; `scripts/verify.sh`'s
+  `check-feeds claims` and `membership-coverage` steps; and
+  `CheckFeeds.lean`'s membership mutants, coverage, timing and Hamiltonian
+  check. The established feeds decide membership. The sections below on
+  S4, the writing bound and `Rule.feeds` are kept as the record of what was
+  decided then.
+
+### Open claims
+
+Claims checked by randomized checks deleted in #134 phase 2 that still apply
+to the established feeds and are not proved. None is checked now: the
+repository is moving to proof only.
+
+- **Cut orders lose no feed, up to equivalence.** Of a level's orders the
+  writings take only those that differ in which matches come before each cut
+  (`cutOrders`, `Writings.lean`). The feeds of the orders not taken differ
+  from one taken only in the order of their matches and in which match a
+  filter is written on. That each is equivalent to some feed of a taken order
+  was checked by `check-feeds claims`; it is not proved.
+- **T7 for a rule rooted and joined as written**: each of the rule's own
+  feeds is equivalent to some writing feed. Checked by the same step; not
+  proved.
+- **The Hamiltonian reduction** ("A rule's feeds have no polynomial
+  characterization", below): deciding whether a rule has a feed of a given
+  shape is as hard as finding a directed Hamiltonian path. It was checked on
+  random graphs and named vectors (`hamiltonian-*`, `CheckFeeds.lean`); it is
+  now an argument only.
 
 ### A writing keeps the form (jinaga-spec#130, 2026-12-06)
 
@@ -4285,6 +4460,10 @@ canonicity), or `Specification.Rewrites` symmetric and transitive, so that
 jinaga-spec#134 would make the item obsolete, so it was not done here.
 
 ### A rule's feeds have no polynomial characterization (jinaga-spec#116, measured 2026-12-05)
+
+*`Rule.feeds` and the measurement's other inputs are deleted in #134 phase
+2; `scripts/s4-measure/Measure.lean` no longer builds. The reduction is an
+open claim ("Open claims").*
 
 S4 asked for `Rule.feeds` defined without enumerating writings and
 polynomial apart from canonical labelling. Measured with today's
@@ -4408,6 +4587,9 @@ in distribution semantics, not to an algorithm. The courses weighed:
   - It is query containment, which is NP-hard again.
 
 ### Membership decided on demand (jinaga-spec#116, 2026-12-05)
+
+*Deleted in #134 phase 2, with its checks: the established feeds decide
+membership. Its unproved claims are listed under "Open claims".*
 
 The decision above, implemented. `Rule.correspondencesOf` (`Membership.lean`)
 finds the correspondences of a requested feed's givens to the givens of the
@@ -4688,7 +4870,7 @@ loader's check of a rule; it returns the first refusal, or none:
 | `notWellFormed` | `isWellFormedDeep` of the share specification | each descendant `WellFormed` (`isWellFormedDeep_iff`) | `content/rule-declares-reserved-label` |
 | `notRooted` | `isRootedDeep` | each descendant `RootedMatches` (`isRootedDeep_iff`) | `content/rule-match-without-a-path` (new) |
 | `userNotBound` | `Rule.userBound`: the user query takes the share specification's givens and is well formed, connected and rooted at every depth | `Rule.UserBound` (`Rule.userBound_iff`); every user proof is then bound (`Rule.userProof_bound`) | `content/rule-user-query-without-a-path` (new), `content/user-query-not-bound` |
-| `tooManyWritings` | `writingBound > writingLimit` (jinaga-spec#104's limit, 1000) | the bound itself (a `Nat` comparison) | `content/rule-with-too-many-writings` (new) |
+| `tooManyWritings` (removed by jinaga-spec#134 phase 2: no rule is refused for its size) | `writingBound > writingLimit` (jinaga-spec#104's limit, 1000) | the bound itself (a `Nat` comparison) | `content/rule-with-too-many-writings` (now `content/rule-with-eight-marks`, which loads) |
 | `normalizationTooCostly` (removed by jinaga-spec#114: canonical labelling needs no fuel) | `Rule.normalizesWithin normalizeFuel` (jinaga-spec#104's cost check, 10,000 steps) | the test itself (a `Bool`) | `content/rule-normalization-too-costly` (`lopsided 4`, bound 1; now `content/rule-lopsided-tree`, which loads) |
 | `notConnectable` | `Rule.isConnectable` (jinaga-spec#104) | `Rule.Connectable` (`Rule.isConnectable_iff`) | `content/rule-without-connected-order` |
 
@@ -4698,7 +4880,7 @@ conjunction; `Policy.check` names the first rule refused, by index, and why
 valid (`Policy.check_eq_none`, `Policy.isValid_iff`). The checks run cheapest
 first, so the writings, which grow factorially, are enumerated only for a
 rule that passes the others, and only under jinaga-spec#104's bound on them
-(`tooManyWritings`). That the bound bounds the writings is not proved:
+(`tooManyWritings`, until jinaga-spec#134 phase 2 deleted it). That the bound bounded the writings was not proved:
 `check-feeds` checks it on every specification it writes as a rule, before
 the writings are filtered for well-formedness (the bound counts `cutOrders`'
 `1 + c · 2ⁿ⁻¹` and, for conditions, `min(e!, 1 + e · 2ᵉ⁻¹)`, since

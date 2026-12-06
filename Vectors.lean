@@ -1082,11 +1082,14 @@ def checkStreamCases : IO Unit := do
 
 /-- An established feed vector, as the mutant `m` answers it (with no field
 changed, `Rule.established`, `Rule.candidates` and
-`Specification.correspondences`): the rule, how many writing feeds it has
-and how many established feeds they make, each one, with its text, when
-there are at most 16; and for a request, the requested feed, the places of the
-established feeds the counts check leaves (`candidates`), and each that
-corresponds with every correspondence (`correspondences`). -/
+`Specification.requestCorrespondences`): the rule, how many writing feeds it
+has and how many established feeds they make, each one, with its text, when
+there are at most 16; and for a request, the requested feed, the size of its
+request (`Specification.request`, collapsed; `Form.size`), the places of the
+established feeds the counts check leaves (`counted`), of those the size
+check leaves (`sized`), of those the histogram check leaves (`candidates`),
+and each candidate that corresponds with every correspondence
+(`correspondences`). -/
 def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json :=
   let pairs (γ : List (Name × Name)) : Json := Json.arr (γ.map fun (a, b) => Json.arr #[Json.str a, Json.str b]).toArray
   let ws := c.rule.writingFeeds
@@ -1094,8 +1097,10 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
   let request : List (String × Json) := match c.feed with
     | none => []
     | some f =>
-      let (candidates, found) := m.request est f
+      let (size, counted, sized, candidates, found) := m.answer est f
       [("feed", specificationToJson f), ("feedText", Json.str (describeSpecification f)),
+        ("requestSize", Lean.toJson size), ("counted", Json.arr (counted.map Lean.toJson).toArray),
+        ("sized", Json.arr (sized.map Lean.toJson).toArray),
         ("candidates", Json.arr (candidates.map Lean.toJson).toArray),
         ("correspondences", Json.arr (found.map fun ((i : Nat), (γs : List (List (Name × Name)))) =>
           Json.mkObj [("established", Lean.toJson i), ("correspondences", Json.arr (γs.map pairs).toArray)]).toArray)]
