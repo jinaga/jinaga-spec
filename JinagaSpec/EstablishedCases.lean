@@ -166,6 +166,21 @@ def flaggedPairBoth : Specification :=
       notExists [unknown "f" "Flag" [path [role "target" "Document"] "d"]],
       notExists [unknown "f2" "Flag" [path [role "target" "Document"] "e"]]]] (fact "e")
 
+/-- A document with no linked pair of an `A` and a `B` on it, the `B` naming
+the `A`, written from the `A`: `!E { a: A [ a->doc = d ], b: B [ b->doc = d,
+b->a = a ] }` (the reviewer's counterexample on jinaga-spec#147). -/
+def linkedFromA : Condition := notExists [unknown "a" "A" [path [role "doc" "Document"] "d"],
+  unknown "b" "B" [path [role "doc" "Document"] "d", path [role "a" "A"] "a"]]
+
+/-- The same condition written from the `B`: `!E { b2: B [ b2->doc = d ],
+a2: A [ a2->doc = d, a2 = b2->a ] }`. Its `repeatKey` is `linkedFromA`'s. -/
+def linkedFromB : Condition := notExists [unknown "b2" "B" [path [role "doc" "Document"] "d"],
+  unknown "a2" "A" [path [role "doc" "Document"] "d", path [] "b2" [role "a" "A"]]]
+
+/-- The documents of a group with the conditions `cs`. -/
+def unlinkedDocuments (cs : List Condition) : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" ([path [role "group" "Group"] "g"] ++ cs)] (fact "d")
+
 /-- A chain of three nodes under a group:
 `(g: Group) { a: Node [ a->group: Group = g ] b: Node [ b->parent: Node = a ] c: Node [ c->parent: Node = b ] } => c`. -/
 def nodeChain : Specification :=
@@ -220,6 +235,10 @@ structure EstablishedCase where
   /-- A read whose feeds (`Specification.collapsed`, `Proof.feeds`) are each
   requested of the rule (jinaga-spec#143). -/
   read : Option Specification := none
+  /-- The rule's share specification written another way, with the rule's
+  user query: its established feeds, their feed keys and the read's
+  admission are compared with the rule's (jinaga-spec#143). -/
+  rewritten : Option Specification := none
   /-- The established feed mutants (`establishedMutants`) it must catch. -/
   catches : List String := []
 
@@ -321,7 +340,18 @@ def establishedCases : List EstablishedCase := [
     description := "The rule `flaggedPair` and the read `flaggedPairBoth`, whose two negative conditions have agreeing counts but flag different documents. They are not one condition, so the read keeps both: of its 3 feeds the first is shared, the two that read the second document's flag are not, and the read is refused. A collapse that dropped a condition whose counts agree with one before it would read `flaggedPair` instead, a read that means something else, and admit it."
     rule := { share := flaggedPair, user := none }
     read := some flaggedPairBoth
-    catches := ["repeated: collapse conditions whose counts agree"] }
+    catches := ["repeated: collapse conditions whose counts agree"] },
+  { name := "repeated-condition-reordered"
+    description := "The rule with `linkedFromA` and then `linkedFromB`, one condition written from either end, and the same rule with the two in the other order (`rewritten`), which has the same normal form (the reviewer's counterexample on jinaga-spec#147). The share's normal form is collapsed, so both orders keep the same copy and have the same established feeds (`Rule.established_rewrites`), and the read with `linkedFromA` once is admitted under both. Collapsed as written, each keeps the copy written first, and the two orders have different established feeds, of the same feed keys."
+    rule := { share := unlinkedDocuments [linkedFromA, linkedFromB], user := none }
+    rewritten := some (unlinkedDocuments [linkedFromB, linkedFromA])
+    read := some (unlinkedDocuments [linkedFromA])
+    catches := ["repeated: collapse the share as written"] },
+  { name := "repeated-condition-written-differently"
+    description := "The rule with `linkedFromA` once, and the rule with `linkedFromB` and then `linkedFromA` (`rewritten`): the same rule with the condition written again from the other end. Their normal forms collapse to different normal forms, the second keeping the copy from `B`, so their established feeds differ as written; their feed keys are the same, and the read with `linkedFromA` once is admitted under both. That rules such as these always have established feeds of the same feed keys is not proved (`docs/findings.md`, \"A repeated condition is one condition\")."
+    rule := { share := unlinkedDocuments [linkedFromA], user := none }
+    rewritten := some (unlinkedDocuments [linkedFromB, linkedFromA])
+    read := some (unlinkedDocuments [linkedFromA]) }
 ]
 
 end JinagaSpec

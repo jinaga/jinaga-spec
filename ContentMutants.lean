@@ -1229,10 +1229,10 @@ changed by `K`: with `Specification.collapse`, `Specification.collapsed`'s. -/
 def readFeedsWith (K : Specification → Specification) (s : Specification) : List Specification :=
   (K (withDistinctLabels s)).feeds
 
-/-- A rule's writing feeds, its writings those of its share specification
-changed by `K`: with `Specification.collapse`, `Rule.writingFeeds`. -/
+/-- A rule's writing feeds, its writings those of its share specification's
+normal form changed by `K`: with `Specification.collapse`, `Rule.writingFeeds`. -/
 def writingFeedsWith (K : Specification → Specification) (R : Rule) : List Specification :=
-  ((K R.share).writings.filter Specification.isFeedable).flatMap Specification.feeds
+  ((K R.share.normalize).writings.filter Specification.isFeedable).flatMap Specification.feeds
 
 /-- The key of a condition by what its counts read: a path condition as
 written, an existential condition by its flag and its unknowns' types. -/
@@ -1302,6 +1302,8 @@ def establishedMutants : List (String × EstablishedMutant) := [
   ("request: no size check", { size := false }),
   ("repeated: no collapse", { writingFeeds := writingFeedsWith id, readFeeds := readFeedsWith id }),
   ("repeated: collapse the read only", { writingFeeds := writingFeedsWith id }),
+  ("repeated: collapse the share as written",
+    { writingFeeds := fun R => (R.share.collapse.writings.filter Specification.isFeedable).flatMap Specification.feeds }),
   ("repeated: collapse the rule only", { readFeeds := readFeedsWith id }),
   ("repeated: collapse the top level only",
     { writingFeeds := writingFeedsWith (collapseSpecWith repeatKey false),

@@ -1118,12 +1118,25 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
         ("readFeeds", Json.arr (fs.map specificationToJson).toArray),
         ("readShared", Json.arr (shared.map Json.bool).toArray),
         ("readAdmitted", Json.bool (!fs.isEmpty && shared.all id))]
+  let readAdmitted (est : List Specification) : List Bool := c.read.toList.map fun s =>
+    let fs := m.readFeeds s
+    !fs.isEmpty && fs.all fun f => !(m.answer est f).2.2.2.2.isEmpty
+  let rewritten : List (String × Json) := match c.rewritten with
+    | none => []
+    | some s =>
+      let est' := m.establish (m.writingFeeds { c.rule with share := s })
+      [("rewritten", specificationToJson s), ("rewrittenText", Json.str (describeSpecification s)),
+        ("rewrittenEstablishedFeeds", Json.arr (est'.map specificationToJson).toArray),
+        ("rewrittenEstablishedFeedsText", Json.arr (est'.map fun e => Json.str (describeSpecification e)).toArray),
+        ("rewrittenSameFeeds", Json.bool (est'.map describeSpecification == est.map describeSpecification)),
+        ("rewrittenSameKeys", Json.bool (est'.map Specification.feedKey == est.map Specification.feedKey))] ++
+      (readAdmitted est').map fun b => ("rewrittenReadAdmitted", Json.bool b)
   let texts : List (String × Json) := if est.length ≤ 16 then
       [("establishedFeeds", Json.arr (est.map specificationToJson).toArray),
         ("establishedFeedsText", Json.arr (est.map fun e => Json.str (describeSpecification e)).toArray)] else []
   Json.mkObj ([("name", Json.str c.name), ("description", Json.str c.description), ("source", Json.str "jinaga-spec#134"),
     ("share", specificationToJson c.rule.share), ("shareText", Json.str (describeSpecification c.rule.share)),
-    ("writingFeeds", Lean.toJson ws.length), ("established", Lean.toJson est.length)] ++ texts ++ request ++ read)
+    ("writingFeeds", Lean.toJson ws.length), ("established", Lean.toJson est.length)] ++ texts ++ request ++ read ++ rewritten)
 
 /-- Each case catches the mutants it names, and every mutant is caught by some
 case. -/

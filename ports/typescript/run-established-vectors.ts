@@ -36,10 +36,10 @@ import { collapsed, specificationFeeds } from "./content-proof.ts";
 import { isFeedable, writingFeeds } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
-import { collapseSpecification, countsAgree, establish, firstOfKeys, formCountsAgree, histogram, repeatKey, request, size }
+import { collapseSpecification, countsAgree, establish, feedKey, firstOfKeys, formCountsAgree, histogram, repeatKey, request, size }
     from "./established.ts";
 import type { Condition, Label, Match, Specification } from "./well-formed.ts";
-import { writings } from "./writings.ts";
+import { normalize, writings } from "./writings.ts";
 
 /** The request's steps, each one a mutant may change (`EstablishedMutant`, ContentMutants.lean). */
 interface Mutant {
@@ -87,9 +87,9 @@ const collapseSpecWith = (key: (L: Label[], c: Condition) => string, deep: boole
 /** A read's feeds, its specification renamed apart and changed by `K` (`readFeedsWith`). */
 const readFeedsWith = (K: (s: Specification) => Specification) => (s: Specification) =>
     specificationFeeds(K(withDistinctLabels(s) as any));
-/** A rule's writing feeds, its share specification changed by `K` (`writingFeedsWith`). */
+/** A rule's writing feeds, its share specification's normal form changed by `K` (`writingFeedsWith`). */
 const writingFeedsWith = (K: (s: Specification) => Specification) => (rule: Rule) =>
-    writings(K(rule.share)).filter(isFeedable).flatMap(specificationFeeds);
+    writings(K(normalize(rule.share as any) as any)).filter(isFeedable).flatMap(specificationFeeds);
 const ident = (s: Specification) => s;
 const byRepeatKey = (L: Label[], c: Condition) => JSON.stringify(repeatKey(L, c));
 /** An existential condition by its flag and its unknowns' types (`countsKey`). */
@@ -139,6 +139,8 @@ const mutants: [string, Partial<Mutant>][] = [
     ["request: no size check", { size: false }],
     ["repeated: no collapse", { writingFeeds: writingFeedsWith(ident), readFeeds: readFeedsWith(ident) }],
     ["repeated: collapse the read only", { writingFeeds: writingFeedsWith(ident) }],
+    ["repeated: collapse the share as written",
+        { writingFeeds: rule => writings(collapseSpecification(rule.share)).filter(isFeedable).flatMap(specificationFeeds) }],
     ["repeated: collapse the rule only", { readFeeds: readFeedsWith(ident) }],
     ["repeated: collapse the top level only",
         { writingFeeds: writingFeedsWith(collapseSpecWith(byRepeatKey, false)), readFeeds: readFeedsWith(collapseSpecWith(byRepeatKey, false)) }],
@@ -184,6 +186,16 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
         out.writingFeeds = ws.length;
         out.established = est.length;
         if (v.establishedFeeds !== undefined) out.establishedFeeds = asJson(est);
+        if (v.rewritten !== undefined) {
+            const est2 = establish(m.writingFeeds({ share: v.rewritten, user: null } as any));
+            const keys = (es: Specification[]) => JSON.stringify(es.map(feedKey));
+            Object.assign(out, {
+                rewrittenEstablishedFeeds: asJson(est2),
+                rewrittenSameFeeds: isDeepStrictEqual(asJson(est2), asJson(est)),
+                rewrittenSameKeys: keys(est2) === keys(est),
+            });
+            if (v.read !== undefined) out.rewrittenReadAdmitted = admitted(m, est2, m.readFeeds(v.read));
+        }
     }
     if (v.feed !== undefined) Object.assign(out, asJson(answer(m, est, v.feed)));
     if (v.read !== undefined) {
@@ -192,6 +204,11 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
         Object.assign(out, { readFeeds: asJson(fs), readShared: shared, readAdmitted: fs.length > 0 && shared.every(b => b) });
     }
     return { out, est };
+}
+
+/** Whether every feed of a read is shared by some established feed, and it has one. */
+function admitted(m: Mutant, est: Specification[], fs: Specification[]): boolean {
+    return fs.length > 0 && fs.every(f => answer(m, est, f).correspondences.length > 0);
 }
 
 const problems: string[] = [];
@@ -222,6 +239,7 @@ process.exit(problems.length === 0 && missed === 0 ? 0 : 1);
 
 /** The answer but the load's fields. */
 function withoutLoad(out: any) {
-    const { writingFeeds: _, established: __, establishedFeeds: ___, ...rest } = out;
+    const { writingFeeds: _, established: __, establishedFeeds: ___, rewrittenEstablishedFeeds: _a, rewrittenSameFeeds: _b,
+        rewrittenSameKeys: _c, rewrittenReadAdmitted: _d, ...rest } = out;
     return rest;
 }

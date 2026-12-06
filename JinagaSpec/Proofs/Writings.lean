@@ -69,7 +69,7 @@ with a path condition and every feed joined, and reads as the rule: its
 descendants, paired in order with the rule's, pass `isKeyRunnable` alike and
 correspond to them as each does to itself. -/
 def Rule.Connectable (R : Rule) : Prop :=
-  ∃ W ∈ R.share.collapse.writings, (∀ d ∈ W.descendants, RootedMatches d.matchList) ∧ (∀ f ∈ W.feeds, isJoined f = true) ∧
+  ∃ W ∈ R.share.normalize.collapse.writings, (∀ d ∈ W.descendants, RootedMatches d.matchList) ∧ (∀ f ∈ W.feeds, isJoined f = true) ∧
     R.share.descendants.length = W.descendants.length ∧
     ∀ p ∈ R.share.descendants.zip W.descendants, p.1.isKeyRunnable = p.2.isKeyRunnable ∧
       p.1.correspondences p.1 = p.1.correspondences p.2 ∧ p.2.correspondences p.2 = p.2.correspondences p.1
@@ -116,61 +116,64 @@ theorem Specification.writings_normalize {s t : Specification} (h : s.normalize 
 
 variable {R R' : Rule}
 
-theorem Rule.writingFeeds_normalize (hs : R.share.collapse.normalize = R'.share.collapse.normalize) :
+/-- **Two rules whose normal forms collapse to one normal form have the same
+writing feeds**: a rule and the rule with a condition written again, in any
+order (jinaga-spec#143). -/
+theorem Rule.writingFeeds_collapse (hs : R.share.normalize.collapse.normalize = R'.share.normalize.collapse.normalize) :
     R.writingFeeds = R'.writingFeeds := by
   simp only [Rule.writingFeeds, Rule.connectedWritings, Specification.writings_normalize hs]
 
+theorem Rule.writingFeeds_normalize (hs : R.share.normalize = R'.share.normalize) :
+    R.writingFeeds = R'.writingFeeds :=
+  Rule.writingFeeds_collapse (by rw [hs])
+
 /-- **Two writings of a rule have the same established feeds**, and so the
 same answer to every request (jinaga-spec#134). -/
-theorem Rule.established_normalize (hs : R.share.collapse.normalize = R'.share.collapse.normalize) :
+theorem Rule.established_normalize (hs : R.share.normalize = R'.share.normalize) :
     R.established = R'.established := by
   simp only [Rule.established, Rule.writingFeeds_normalize hs]
 
-theorem Rule.userProof_normalize (hs : R.share.collapse.normalize = R'.share.collapse.normalize) (hu : R.user = R'.user) :
+theorem Rule.userProof_normalize (hs : R.share.normalize = R'.share.normalize) (hu : R.user = R'.user) :
     R.userProof = R'.userProof := by
   have hg : R.share.given = R'.share.given := by
-    rw [← R.share.collapse_given, ← R'.share.collapse_given, ← R.share.collapse.normalize_given, ← R'.share.collapse.normalize_given, hs]
+    rw [← R.share.normalize_given, ← R'.share.normalize_given, hs]
   funext a; simp only [Rule.userProof, hu, hg]
 
-theorem Rule.names_normalize (hs : R.share.collapse.normalize = R'.share.collapse.normalize) (hu : R.user = R'.user) :
+theorem Rule.names_normalize (hs : R.share.normalize = R'.share.normalize) (hu : R.user = R'.user) :
     R.names = R'.names := by
   funext g u a; simp only [Rule.names, hu, Rule.userProof_normalize hs hu]
 
-theorem Rule.Names_normalize (hs : R.share.collapse.normalize = R'.share.collapse.normalize) (hu : R.user = R'.user) :
+theorem Rule.Names_normalize (hs : R.share.normalize = R'.share.normalize) (hu : R.user = R'.user) :
     R.Names = R'.Names := by
   funext g u a; simp only [Rule.Names, hu, Rule.userProof_normalize hs hu]
 
 /-- **The assignments a rule tries are the same in every writing of it.** -/
-theorem Rule.assignments_normalize (hs : R.share.collapse.normalize = R'.share.collapse.normalize) :
+theorem Rule.assignments_normalize (hs : R.share.normalize = R'.share.normalize) :
     R.assignments = R'.assignments := by
   funext f; simp only [Rule.assignments, Rule.candidates, Rule.established_normalize hs]
 
 /-- **Whether a rule covers a feed is the same in every writing of it.** -/
-theorem Rule.covers_normalize (hs : R.share.collapse.normalize = R'.share.collapse.normalize) (hu : R.user = R'.user) :
+theorem Rule.covers_normalize (hs : R.share.normalize = R'.share.normalize) (hu : R.user = R'.user) :
     R.covers = R'.covers := by
   funext u f g; simp only [Rule.covers, Rule.assignments_normalize hs, Rule.names_normalize hs hu]
 
 /-- **Whether a rule shares a feed is the same in every writing of it.** -/
-theorem Rule.shares_normalize (hs : R.share.collapse.normalize = R'.share.collapse.normalize) : R.shares = R'.shares := by
+theorem Rule.shares_normalize (hs : R.share.normalize = R'.share.normalize) : R.shares = R'.shares := by
   funext f; simp only [Rule.shares, Rule.candidates, Rule.established_normalize hs]
 
 /-- **A rule written again has the same established feeds**: its unknowns
 renamed legally, and the matches of every level and the conditions of every
-match in any order, when neither writing has a condition to collapse
-(`Specification.collapse`). The other theorems of this
-section follow likewise from `Specification.normalize_rewrites`. That a
-collapse and a writing commute, so that the last two hypotheses can go, is
-open (`docs/findings.md`, jinaga-spec#143); the vectors check it. -/
-theorem Rule.established_rewrites (h : R.share.Rewrites R'.share) (hR : R.share.collapse = R.share)
-    (hR' : R'.share.collapse = R'.share) : R.established = R'.established :=
-  Rule.established_normalize (by rw [hR, hR']; exact Specification.normalize_rewrites h)
+match in any order. The other theorems of this section follow likewise from
+`Specification.normalize_rewrites`. -/
+theorem Rule.established_rewrites (h : R.share.Rewrites R'.share) : R.established = R'.established :=
+  Rule.established_normalize (Specification.normalize_rewrites h)
 
 /-! ## A policy whose rules are written again -/
 
 variable {P : Policy} {f : Rule → Rule}
 
 /-- **Tupled(u, G) is the same in every writing of the rules.** -/
-theorem Policy.tupled_rewrite (hf : ∀ R ∈ P.rules, (f R).share.collapse.normalize = R.share.collapse.normalize ∧ (f R).user = R.user)
+theorem Policy.tupled_rewrite (hf : ∀ R ∈ P.rules, (f R).share.normalize = R.share.normalize ∧ (f R).user = R.user)
     {u : Option User} {x : FactId} : ({ P with rules := P.rules.map f } : Policy).Tupled g u x ↔ P.Tupled g u x := by
   simp only [Policy.Tupled, List.mem_map]
   constructor
@@ -183,13 +186,13 @@ theorem Policy.tupled_rewrite (hf : ∀ R ∈ P.rules, (f R).share.collapse.norm
 
 /-- **Relevant(u, G) is the same in every writing of the rules**: T1's bound,
 and the complement of T6's `Policy.Hidden`. -/
-theorem Policy.relevant_rewrite (hf : ∀ R ∈ P.rules, (f R).share.collapse.normalize = R.share.collapse.normalize ∧ (f R).user = R.user)
+theorem Policy.relevant_rewrite (hf : ∀ R ∈ P.rules, (f R).share.normalize = R.share.normalize ∧ (f R).user = R.user)
     {u : Option User} {x : FactId} : ({ P with rules := P.rules.map f } : Policy).Relevant g u x ↔ P.Relevant g u x := by
   simp only [Policy.Relevant, Policy.tupled_rewrite hf]
 
 /-- **The fact read's and the feed endpoint's decision is the same in every
 writing of the rules.** -/
-theorem Policy.distributes_rewrite (hf : ∀ R ∈ P.rules, (f R).share.collapse.normalize = R.share.collapse.normalize ∧ (f R).user = R.user)
+theorem Policy.distributes_rewrite (hf : ∀ R ∈ P.rules, (f R).share.normalize = R.share.normalize ∧ (f R).user = R.user)
     (u : Option User) (p : Proof) (g : Graph) :
     ({ P with rules := P.rules.map f } : Policy).distributes u p g = P.distributes u p g := by
   simp only [Policy.distributes, List.any_map, Function.comp_def]
@@ -197,7 +200,7 @@ theorem Policy.distributes_rewrite (hf : ∀ R ∈ P.rules, (f R).share.collapse
     rw [Rule.covers_normalize (hf R hR).1 (hf R hR).2])
 
 /-- **The shape test is the same in every writing of the rules.** -/
-theorem Policy.shares_rewrite (hf : ∀ R ∈ P.rules, (f R).share.collapse.normalize = R.share.collapse.normalize) (p : Proof) :
+theorem Policy.shares_rewrite (hf : ∀ R ∈ P.rules, (f R).share.normalize = R.share.normalize) (p : Proof) :
     ({ P with rules := P.rules.map f } : Policy).shares p = P.shares p := by
   simp only [Policy.shares, List.any_map, Function.comp_def]
   exact congrArg (!p.feeds.isEmpty && ·) (all_congr_mem fun q _ => any_congr_mem fun R hR => by
@@ -205,36 +208,32 @@ theorem Policy.shares_rewrite (hf : ∀ R ∈ P.rules, (f R).share.collapse.norm
 
 /-! ## A repeated condition (jinaga-spec#143)
 
-A rule's writings are those of its share specification collapsed
-(`Rule.connectedWritings`), and a read's feeds those of its specification
-renamed apart and collapsed (`Specification.collapse_collapsed`,
-`Proofs/Repeated.lean`): either written with a condition repeated has the
-same established feeds and the same decisions. -/
+A rule's writings are those of its share specification's normal form
+collapsed (`Rule.connectedWritings`), and a read's feeds those of its
+specification renamed apart and collapsed (`Specification.collapsed`,
+`Proofs/Repeated.lean`). -/
 
-/-- **The rule side.** Two rules whose share specifications have one collapse,
-such as a share specification and its collapse, or two that differ only by
-repeated conditions, have the same established feeds. -/
-theorem Rule.established_collapse {R R' : Rule} (h : R.share.collapse = R'.share.collapse) :
-    R.established = R'.established :=
-  Rule.established_normalize (congrArg Specification.normalize h)
+/-- **The rule side.** Two rules whose normal forms collapse to one normal
+form have the same established feeds: among them a rule and the rule with a
+condition written again under other labels (`undeletedTwice` and
+`undeletedDocuments`), and two rules that repeat a condition in different
+orders. Two rules whose repeats are written differently, one of them keeping
+a copy the other does not have, are not covered: their established feeds
+have the same feed keys on the vectors, which is not proved
+(`docs/findings.md`, "A repeated condition is one condition"). -/
+theorem Rule.established_collapse (hs : R.share.normalize.collapse.normalize = R'.share.normalize.collapse.normalize) :
+    R.established = R'.established := by
+  simp only [Rule.established, Rule.writingFeeds_collapse hs]
 
-/-- **The shape test does not see a repeated condition**, of the read or of
-a rule. -/
+/-- **The shape test does not see the read's repeated conditions**: a read and
+its collapsed form are decided alike. -/
 theorem Policy.shares_collapse {P : Policy} {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, WellFormed d) :
-    P.shares { p with spec := p.spec.collapsed } = P.shares p ∧
-      ({ P with rules := P.rules.map fun R => { R with share := R.share.collapse } } : Policy).shares p = P.shares p :=
-  ⟨by simp only [Policy.shares, Proof.feeds_collapsed hwf],
-    Policy.shares_rewrite (f := fun R => { R with share := R.share.collapse })
-      (fun R _ => congrArg Specification.normalize R.share.collapse_collapse) p⟩
+    P.shares { p with spec := p.spec.collapsed } = P.shares p := by
+  simp only [Policy.shares, Proof.feeds_collapsed hwf]
 
 /-- **Nor does the fact read's decision.** -/
 theorem Policy.distributes_collapse {P : Policy} {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, WellFormed d)
-    (u : Option User) (g : Graph) :
-    P.distributes u { p with spec := p.spec.collapsed } g = P.distributes u p g ∧
-      ({ P with rules := P.rules.map fun R => { R with share := R.share.collapse } } : Policy).distributes u p g =
-        P.distributes u p g :=
-  ⟨by simp only [Policy.distributes, Proof.feeds_collapsed hwf],
-    Policy.distributes_rewrite (f := fun R => { R with share := R.share.collapse })
-      (fun R _ => ⟨congrArg Specification.normalize R.share.collapse_collapse, rfl⟩) u p g⟩
+    (u : Option User) (g : Graph) : P.distributes u { p with spec := p.spec.collapsed } g = P.distributes u p g := by
+  simp only [Policy.distributes, Proof.feeds_collapsed hwf]
 
 end JinagaSpec

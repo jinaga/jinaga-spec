@@ -142,9 +142,10 @@ def Proof.feedProof (p : Proof) (f : Specification) : Proof := { spec := f, give
 /-- The specification a read or a rule is built from: renamed apart
 (`withDistinctLabels`), then with its repeated conditions collapsed
 (`Specification.collapse`, jinaga-spec#143). It reads what the specification
-reads (`Specification.collapsed_readsOf`), and a specification and its
-collapse, or two that differ only by repeated conditions, give the same one
-(`Specification.collapse_collapsed`, `Specification.collapsed_congr`). -/
+reads (`Specification.collapsed_readsOf`). A specification that declares
+each label once and its collapse give the same one
+(`Specification.collapse_collapsed`), and so do two such specifications whose
+collapses are equal (`Specification.collapsed_congr`). -/
 def Specification.collapsed (s : Specification) : Specification := (withDistinctLabels s).collapse
 
 /-- The proof's feeds, each run with the facts the proof binds to its givens:
@@ -260,17 +261,20 @@ def Specification.isFeedable (W : Specification) : Bool := isRootedDeep W && W.f
 serves (jinaga-spec#104): the orders the scope allows, at every level, of its
 matches and of each match's existential conditions
 (`Specification.writings`), that connect every feed, of the share
-specification collapsed (`Specification.collapse`, jinaga-spec#143), so that
-a rule and the rule with a condition repeated have one set of writings
-(`Rule.established_collapse`). It is not renamed apart first: nothing proved
-of a rule reads its writings' meaning, which `Rule.isConnectable` checks
-against the share specification as written (`Specification.readsAs`). Two writings of a rule
-have the same ones (`Specification.writings_normalize`). A rule some of whose
+specification's normal form collapsed (`Specification.normalize`,
+`Specification.collapse`, jinaga-spec#143). Two writings of a rule have the
+same ones (`Rule.writingFeeds_normalize`), and so do two rules whose normal
+forms collapse to one normal form (`Rule.writingFeeds_collapse`), such as a
+rule and the rule with a condition written again. Collapsing the normal form,
+not the share as written, keeps the first of two repeated conditions the same
+in every writing of the rule. It is not renamed apart first: nothing proved of
+a rule reads its writings' meaning, which `Rule.isConnectable` checks against
+the share specification as written (`Specification.readsAs`). A rule some of whose
 matches have no path condition has none: jinaga.js asks every match to begin
 with one before it builds feeds, and policy validation (jinaga-spec#101)
 will refuse such a rule. -/
 def Rule.connectedWritings (R : Rule) : List Specification :=
-  R.share.collapse.writings.filter Specification.isFeedable
+  R.share.normalize.collapse.writings.filter Specification.isFeedable
 
 /-- Every feed of every writing of the rule's share specification that
 connects every feed (jinaga-spec#104): what Tupled(u, G) reads
