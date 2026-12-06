@@ -855,7 +855,7 @@ def factMutants : List (String × FactMutant) := [
     { corr := some (ruleFeedsOf fun _ ws => ws.take 1) }),
   ("readFacts_bound: keep one rule feed of each isomorphism class, ignoring which of the rule's givens each given is",
     { corr := some { (default : Corr) with ruleFeeds := fun _ ws => plainIsomorphism (ws.flatMap (·.feeds)) } }),
-  ("readFacts_authorized: take only the first correspondence",
+  ("readFacts_bound: take only the first correspondence",
     { corr := some { cmp := fun s t => (({} : Compare).cmp s t).take 1 } }),
   ("readFacts_authorized: a rule with a user query names an anonymous reader", { anonymous := .everyRule }),
   ("readFacts_authorized: read an anonymous reader as Alice", { anonymous := .asUser 100 }),
