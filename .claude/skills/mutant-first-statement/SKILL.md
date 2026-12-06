@@ -31,29 +31,30 @@ to be restated and proved again. Mutants are cheap; a second proof is not.
    of the statement it violates. If you can't point to one, the statement is
    too weak — strengthen it before proving.
 
-4. **Make the randomized check test the statement as written**, not a
-   paraphrase of it: the same quantifiers and the same scope (per descendant,
-   not top level only). Run it:
+4. **Check the statement on vectors, as written**: the same quantifiers and
+   the same scope (per descendant, not top level only). For each mutant,
+   write the smallest input that exposes it as a named case
+   (`FeedCases.lean`, `InverseCases.lean`, the content cases, or a named
+   counterexample in the check file), and confirm the real algorithm passes
+   every case and each mutant fails one:
 
    ```bash
-   lake build check-feeds && lake exe check-feeds 1 && lake exe check-feeds 2
+   lake exe vectors && lake exe check-feeds mutants
    ```
 
-   Every mutant must be caught on some specifications, and the real algorithm
-   on none. A mutant caught on zero means the generator doesn't produce the
-   input that exposes it (extend `CheckGen.lean`) or the statement doesn't
-   cover it (back to step 3).
+   (or `check mutants`, `check-inverse mutants`). `scripts/verify.sh` fails
+   unless every mutant is caught by a named vector. A mutant no case catches
+   means the cases miss the input that exposes it (add one) or the statement
+   doesn't cover it (back to step 3).
 
-   Then pin each mutant with a named vector: distill the smallest input the
-   random check catches it on into a case (`FeedCases.lean`,
-   `InverseCases.lean`, or a named counterexample in the check file), and
-   confirm `lake exe check-feeds mutants` (or `check`, `check-inverse`)
-   reports it caught. `scripts/verify.sh` runs only that mode; the random
-   check is `scripts/audit.sh`'s (jinaga-spec#106).
+   There are no randomized runs of proved statements (jinaga-spec#106). Until
+   the statement is proved, a short randomized claim check in
+   `scripts/verify.sh` may stand in for the proof; remove it once the proof
+   compiles.
 
 5. **If the strongest form fails a vector**, weaken it to the strongest form
    that holds, record the counterexample vector, and write the weaker form's
    meaning in `docs/findings.md` (as with "withheld while every witness
    stands", which fails four levels deep).
 
-6. **Only now prove it.** Record the mutant counts in `docs/findings.md`.
+6. **Only now prove it.** Record the mutants and the vector that catches each in `docs/findings.md`.

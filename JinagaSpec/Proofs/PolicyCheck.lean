@@ -93,4 +93,44 @@ theorem Policy.connectable_of_isValid {P : Policy} (h : P.isValid = true) {R : R
     R.Connectable :=
   (Policy.isValid_iff.1 h R hR).2.2.2
 
+/-! ## A loaded rule's key specifications are well formed -/
+
+/-- **A well-formed descendant's key specification is well formed.** Its
+givens are those the matches use, and its projection names only unknowns. -/
+theorem Specification.keySpec_wellFormed {d : Specification} (hwf : WellFormed d) : WellFormed d.keySpec := by
+  have hsub : ∀ x ∈ d.usedGiven.map (·.name), x ∈ d.given.map (·.name) := by
+    simp only [Specification.usedGiven, usedGivens, List.mem_map, List.mem_filter]
+    rintro x ⟨l, ⟨hl, -⟩, rfl⟩
+    exact ⟨l, hl, rfl⟩
+  refine ⟨fun g hg => hwf.givensOrdinary g (List.mem_filter.mp hg).1, ?_,
+    wellNamedMatches_antitone _ _ _ hsub hwf.wellNamed, ?_⟩
+  · refine scopedMatches_restrict _ _ _ [] hwf.inScope hwf.wellNamed fun x hx h => ?_
+    simp only [List.not_mem_nil, or_false] at h
+    obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hx
+    exact List.mem_map_of_mem (List.mem_filter.mpr ⟨hl, by simpa [Specification.keySpec] using h⟩)
+  · intro x hx
+    simp only [Specification.keySpec, Projection.labels, List.mem_flatMap, List.mem_map] at hx
+    obtain ⟨_, ⟨m, hm, rfl⟩, hx⟩ := hx
+    simp only [Component.labels, List.mem_singleton] at hx
+    exact Or.inr (List.mem_map.mpr ⟨m, hm, hx.symm⟩)
+
+/-- **A well-formed specification passes `isKeyRunnable`.** Its key
+specification is well formed and has no child specification. -/
+theorem Specification.isKeyRunnable_of_wellFormed {d : Specification} (hwf : WellFormed d) :
+    d.isKeyRunnable = true := by
+  rw [Specification.isKeyRunnable, isWellFormedDeep_iff]
+  intro e he
+  have hc : d.keySpec.projection.children = [] := by
+    simp [Specification.keySpec, Projection.children, List.filterMap_map]
+  simp only [Specification.descendants, paths_of_children_nil hc, List.map_cons, List.map_nil,
+    List.append_nil, List.mem_singleton] at he
+  subst he
+  exact Specification.keySpec_wellFormed hwf
+
+/-- **A loaded rule's descendants pass `isKeyRunnable`**, so the content read's
+check of them never refuses one (`Specification.isKeyRunnable`). -/
+theorem Rule.check_keyRunnable {R : Rule} (h : R.check = none) :
+    ∀ d ∈ R.share.descendants, d.isKeyRunnable = true := fun d hd =>
+  Specification.isKeyRunnable_of_wellFormed ((Rule.check_eq_none.1 h).1 d hd)
+
 end JinagaSpec

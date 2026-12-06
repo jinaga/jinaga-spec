@@ -514,15 +514,17 @@ snapshotted. Things that differ from a local session:
   warm build (`lake exe vectors` is most of it): the Lean build, the axioms,
   the vectors, every mutant caught by a named vector (`lake exe check
   mutants`, `check-inverse mutants`, `check-feeds mutants`, and `lake exe
-  vectors` for the content, fact read, stream, cascade and connectivity
-  mutants), a randomized check of the claims no theorem proves, and the
-  TypeScript runners. `scripts/audit.sh` runs the randomized checks, every
-  seed, in about 17 minutes; run it on a change to `CheckGen.lean`, a
-  check driver, or a definition a mutant targets (jinaga-spec#106). A
-  randomized check stays in `verify.sh` only while its claim is checked and
-  not proved, small and citing the claim. Since jinaga-spec#134 phase 2 there
-  is none: `check-feeds claims` is deleted, and its claims are listed as
-  open in `docs/findings.md`, "Open claims".
+  vectors` for the content, fact read, stream, established feed, canonical
+  labelling, cascade and connectivity mutants), and the TypeScript runners.
+  There is no randomized check: the drivers that screened proved statements
+  on random inputs (`check`, `check-inverse`, `check-feeds` and
+  `check-content` in full, and `scripts/audit.sh`, which ran them) were
+  removed (jinaga-spec#106), each mutant they searched for being caught by a
+  named vector, and `check-feeds claims` and `membership-coverage` were
+  removed with `Rule.feeds` and the flat search (jinaga-spec#134 phase 2):
+  the claims that still apply are open (`docs/findings.md`, "Open claims",
+  jinaga-spec#145). A new mutant needs a named vector; distill one by hand,
+  or with a throwaway search in the scratchpad.
 - `verify.sh`'s TypeScript and cascade steps, and the `jinaga-conformance`
   probes, need jinaga.js, jinaga-cascade-core and jinaga-server checkouts. A
   session reaches only the repositories attached to it, so attach them and set

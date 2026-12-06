@@ -147,6 +147,16 @@ def orderFromPin (givens : List Name) (ms : List Match) : Option (List Match) :=
   let (_, p, fromGivens) := grow bound bound p ms.length
   if p.labels.isEmpty && p.edges.isEmpty && p.filters.isEmpty then some (fromPin ++ fromGivens) else none
 
+/-- Every match leads with a path condition from a label already bound, so a
+reader can walk to it from the new fact or a given. What `orderFromPin`
+produces (`orderFromPin_navigable`). -/
+def navigable (bound : List Name) : List Match → Bool
+  | [] => true
+  | .mk u cs :: rest =>
+    (match cs.head? with
+      | some (.path pc) => bound.contains pc.labelRight
+      | _ => false) && navigable (u.name :: bound) rest
+
 /-! ## Checking the result -/
 
 mutual

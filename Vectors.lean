@@ -132,7 +132,7 @@ def randomInverseCases (namePrefix : String) (size count : Nat) : List InverseCa
   let mut out : List InverseCase := []
   for _ in [0:2000] do
     if out.length ≥ count then break
-    let (s, g) := (genSpec false 3 true).run gen
+    let (s, g) := (genSpec 3 true).run gen
     gen := g
     -- Only specifications jinaga.js's `invertSpecification` accepts: every
     -- label joined to the others, and every given used, since jinaga.js

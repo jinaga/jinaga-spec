@@ -9,7 +9,8 @@ spike raised and did not answer.
 is new and not reserved, and the projection names declared labels. Two
 experiments show these are necessary, not just convenient.
 
-- **Shadowing.** `lake exe check 1 duplicates` lets the random generator reuse
+- **Shadowing.** `lake exe check 1 duplicates` (a mode removed with the
+  randomized checks, jinaga-spec#106) let the random generator reuse
   label names. The split then disagrees with the whole specification in about 630
   of 30,000 checks. With well-formed specifications it disagrees in none, across
   many seeds.
@@ -269,10 +270,11 @@ visits them — the same reason the general proof above did not need
 
 `maintain_correct` (jinaga/jinaga-spec#6) takes no hypothesis about the
 specification or the facts: a held set re-checked on candidates that cover each
-step's change equals `evaluate` after every insertion. `lake exe check` runs it
+step's change equals `evaluate` after every insertion. `lake exe check` ran it
 over about 6,850 random batches of one to three facts per seed (seeds 1–3) with
-no failure, and a mutant that drops one changed row from the candidates is
-caught on every specification whose sample graphs had a change.
+no failure, until that randomized mode was removed (jinaga-spec#106), and a
+mutant that drops one changed row from the candidates was caught on every
+specification whose sample graphs had a change.
 
 `evaluate_perm` does need one hypothesis: an id names at most one fact
 (`Graph.IdsUnique`). Two facts with the same id and different content resolve
@@ -1826,7 +1828,7 @@ re-rooting turns a valid reuse into an invalid one:
   websocket handler and `PurgeManager`, are what moving to the proven inverses
   would fix (jinaga/jinaga.js#471).
 
-`check-feeds 1 reuse` now renames each random specification that repeats a
+`check-feeds 1 reuse` (removed in jinaga-spec#106) renamed each random specification that repeats a
 label and checks it reads the same and that its feeds meet every requirement,
 with none of the exemptions that run used to need. On seed 1 it renames 39 of
 600 specifications, and finds no feed wrong for shape, antitone, cover or
@@ -5580,6 +5582,77 @@ An issue draft for the first three is held for the maintainer; not filed.
 **Not modelled.** A token presented but invalid or expired: that is the
 authentication layer's, before any endpoint here reads the reader.
 
+### The randomized checks of proved statements removed (jinaga-spec#106, 2026-12-06)
+
+A random sample of the same Lean definitions adds no evidence to a statement
+once its proof compiles, and the audit that ran those samples had grown to
+74–191 minutes in CI (jinaga-spec#106). Each statement every randomized check
+evaluated was classified: (a) a statement a theorem proves, (b) a claim no
+theorem proves, or (c) a mutant search, whose mutants must each be caught by a
+named vector that `scripts/verify.sh` runs. Every driver whose statements were
+all (a) and whose mutants all had a vector is deleted: `check-content`
+(`CheckContent.lean`, its fixtures included), the random modes of `check` and
+`check-inverse`, and the parts of `check-feeds` that were (a). So is
+`scripts/audit.sh`; its workflow, `.github/workflows/audit.yml`, goes with
+it (a workflow change the maintainer pushes).
+
+*The two (b) gates among them are now theorems.* The random check of
+inversion failed when an inverse `reorderChecked` returns did not lead each
+match with a path condition from a label already bound (`navigable`), and no
+theorem said so. `orderFromPin_navigable` (`Proofs/Reorder.lean`) does: each
+match `grow` places leads with the edge that reached it (`step_lead`), and the
+givens' pass starts where the new fact's ended (`grow_spec`);
+`reorder_navigable` states it for every inverse `reorder` returns, and
+`reorderChecked_navigable` follows in one line. The random check of the
+content store failed when a loaded rule's share descendant did not pass
+`Specification.isKeyRunnable`; `Rule.check_keyRunnable`
+(`Proofs/PolicyCheck.lean`) proves every one does, since the key
+specification of a well-formed descendant is well formed
+(`Specification.keySpec_wellFormed`, from `scopedMatches_restrict` and
+`wellNamedMatches_antitone` in `Proofs/Derivation.lean`).
+
+The checks also ran `candidates_complete_given` with the label
+`givenConditionsLabel` picks, which the theorem asks be unused (`hx`) and
+nothing proved. `givenConditionsLabel_fresh` and `givenConditionsLabel_unused`
+(`Proofs/GivenConditions.lean`) prove it, and `candidates_complete_reduced`
+states the theorem with that label and no `hx`.
+
+The inventory's (a) column also counts `distributes_rewrite`,
+`shares_rewrite` and `relevant_rewrite`, which the removed content check
+exercised on random rewritings of rules.
+
+*What was measured and not gated goes with the drivers.* No statement
+depended on these, but the numbers they printed are no longer produced:
+jinaga.js's `invertSpecification` (this repository's port) against law L4 on
+random specifications, which this file records above ("jinaga.js's inverses
+miss changes, from one cause"); the removes outside `ProjectsUnknowns`; how
+often `reorderChecked` refuses (the exact and pinned fallbacks); the facts a
+new client downloads with levels and with feeds (`measureDownload`); how
+often one connected order loses a rule's own feed; and, in `check-content`,
+the pairs of a rule and its reordering that `readsAs` tells apart, which
+`Specification.readsAs`'s docstring says no theorem rules out.
+
+*What stays randomized* is only what no theorem proves, all of it about
+`Rule.feeds`, writings and the flat search, which jinaga-spec#134's second
+phase deletes: `check-feeds claims` (the cut orders and the deduplication lose
+no feed, T7 for rule feeds, each rule feed joined, of the feeds' shape and
+paging alike, `writingBound`, the Hamiltonian reduction, and the
+`commentsAndTags` case for every connected writing) and `check-feeds
+membership-coverage`, a measurement. Both were deleted with what they
+checked in #134 phase 2; the claims that still apply are open ("Open
+claims", jinaga-spec#145). With `JINAGA_JS` set, `check-inverse
+dump` and `dump-candidates` still draw random specifications for the
+TypeScript ports to compare with jinaga.js and with the Lean definition.
+
+*Cost, before the removal* (CPU seconds, user and system, one process each,
+compiled Lean, under contention from other builds): `check-content` on 40
+histories 338 s, so about 8,400 s per seed of 1000; `check-inverse 1` 186 s;
+`check-feeds` 102–122 s per seed; `check` 4.5–5.9 s per seed. Of
+`check-content`, canonical labelling was about 75% of the samples, and
+`Rule.feeds` recomputed on each read most of the rest; of `check-feeds`,
+`caughtOn` (the mutant scores) about 80%, and the writing bound and the flat
+search almost none.
+
 ## Where the proof effort went
 
 | file | what it proves |
@@ -5596,7 +5669,7 @@ authentication layer's, before any endpoint here reads the reader.
 | `Proofs/Inverse.lean` | `shakeTree`'s rotation loop always stops within the length of the suffix it rotates. |
 | `Proofs/Fresh.lean` | A fresh batch changes no walk that starts outside it. |
 | `Proofs/Candidates.lean` | Every result a fresh batch changes is a result of one of the inverses, given one of the batch's facts. |
-| `Proofs/Reorder.lean` | Matches are a conjunction, so a checked arrangement has the same solutions; flattening an `exists` keeps them. |
+| `Proofs/Reorder.lean` | Matches are a conjunction, so a checked arrangement has the same solutions; flattening an `exists` keeps them; the arrangement `orderFromPin` makes is navigable from the new fact and the givens. |
 | `Proofs/Exact.lean` | Two match lists over the same unknowns read as one are a conjunction; the exact inverses are sound on the new graph and complete, so a stream that applies their changes is exact. |
 | `Proofs/DistinctLabels.lean` | Renaming reused labels keeps well-formedness, rootedness and results, at every depth, establishes `DistinctLabels`, and changes a specification that repeats nothing, its givens' names included, not at all; the inverses, the split and reducing conditions on a given keep `DistinctLabels`. |
 | `Proofs/Stream.lean` | The candidates cover every change a replica reads, a replica that notifies each fact of a batch is exact, and a re-checking stream is exact. |
