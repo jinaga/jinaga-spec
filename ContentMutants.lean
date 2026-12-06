@@ -1238,9 +1238,10 @@ def readsAsEvery (s W : Specification) : Bool :=
         d'.correspondences d' == d'.correspondences d
 
 /-- A rule's writing feeds, its writings those of its share specification's
-normal form changed by `K`: with `Specification.collapse`, `Rule.writingFeeds`. -/
+normal form renamed apart and changed by `K`: with `Specification.collapse`,
+`Rule.writingFeeds`. -/
 def writingFeedsWith (K : Specification → Specification) (R : Rule) : List Specification :=
-  ((K R.share.normalize).writings.filter Specification.isFeedable).flatMap Specification.feeds
+  ((K (withDistinctLabels R.share.normalize)).writings.filter Specification.isFeedable).flatMap Specification.feeds
 
 /-- The key of a condition by what its counts read: a path condition as
 written, an existential condition by its flag and its unknowns' types. -/

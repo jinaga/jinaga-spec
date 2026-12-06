@@ -99,9 +99,9 @@ const collapseSpecWith = (key: (L: Label[], c: Condition) => string, deep: boole
 /** A read's feeds, its specification renamed apart and changed by `K` (`readFeedsWith`). */
 const readFeedsWith = (K: (s: Specification) => Specification) => (s: Specification) =>
     specificationFeeds(K(withDistinctLabels(s) as any));
-/** A rule's writing feeds, its share specification's normal form changed by `K` (`writingFeedsWith`). */
+/** A rule's writing feeds, its share specification's normal form renamed apart and changed by `K` (`writingFeedsWith`). */
 const writingFeedsWith = (K: (s: Specification) => Specification) => (rule: Rule) =>
-    writings(K(normalize(rule.share as any) as any)).filter(isFeedable).flatMap(specificationFeeds);
+    writings(K(withDistinctLabels(normalize(rule.share as any) as any) as any)).filter(isFeedable).flatMap(specificationFeeds);
 const ident = (s: Specification) => s;
 const byRepeatKey = (L: Label[], c: Condition) => JSON.stringify(repeatKey(L, c));
 /** An existential condition by its flag and its unknowns' types (`countsKey`). */

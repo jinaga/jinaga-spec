@@ -7,8 +7,9 @@ import JinagaSpec.Proofs.DistinctLabels
 
 A read's feeds are built from its specification renamed apart and with its
 repeated conditions collapsed (`Specification.collapsed`, `Content.lean`), and
-a rule's writings from its share specification's normal form collapsed
-(`Rule.connectedWritings`). Proved here:
+a rule's writings from its share specification's normal form renamed apart
+and collapsed (`Rule.connectedWritings`, which reads what the normal form
+reads: `Rule.writingSource_readsOf`, `Proofs/Writings.lean`). Proved here:
 
 * `Specification.collapsed_readsOf`, `Specification.collapsed_reads`: **the
   collapse reads what the specification reads**, child specifications

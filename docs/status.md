@@ -397,8 +397,8 @@ last checked; check the issue before acting on one.
 
 - jinaga-spec#143 (2026-12-06), for review on branch
   `claude/busy-knuth-o90u1a-repeated-conditions`. A repeated condition is
-  collapsed before any feed is built: a rule's share specification's normal
-  form before its writings are taken, and a read after it is renamed apart
+  collapsed before any feed is built, after renaming apart: a rule's share
+  specification's normal form before its writings are taken, and a read
   (`docs/findings.md`, "A repeated condition is one condition"). Not
   proved, both checked by vectors: a rule's established feed keys when a
   repeat is written differently (jinaga-spec#148), and a read's decisions

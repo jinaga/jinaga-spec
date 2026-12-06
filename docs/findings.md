@@ -3291,15 +3291,16 @@ legal renaming and reordering:
 
 No hypothesis beyond the same normal form: well-formedness and rootedness of
 the feeds come from the writings filter, not from the rule. (Since
-jinaga-spec#143 the writings are those of the normal form collapsed, and the
+jinaga-spec#143 the writings are those of the normal form renamed apart and
+collapsed, and the
 same normal form is still the only hypothesis: `Rule.established_rewrites`.)
 
 **T6 reworked.** `binds_local` read the rule's own feeds in written order,
 which no longer are the rule's feeds. It now goes through a connected
 writing `W` of the rule that reads as the rule does (`Specification.readsAs`:
 descendants paired in order, `isKeyRunnable` alike, each corresponding to
-the other as to itself), so a canonical descendant of the rule binds what its
-pair binds (`Specification.binds_readsAs`, from the new
+the other as to itself, at each canonical descendant of the rule), so a
+canonical descendant of the rule binds what its pair binds (`Specification.binds_readsAs`, from the new
 `Specification.Binds.of_refl`, of which `Binds.of_indistinguishable` is now
 a corollary). `admits_local` and `read_local` assume `R.Connectable` of every
 rule (`Proofs/Writings.lean`) in place of "every descendant well formed and
@@ -4429,8 +4430,8 @@ Each decision below follows from a requirement the maintainer stated for
 - **Every writing of a rule means the same, and repeating a condition is a
   writing (R1).** So the collapse is of the specification, before any feed
   is built, on both sides: a rule's writings are those of its share
-  specification's normal form collapsed (`Rule.connectedWritings`), and a
-  read's feeds those of its specification renamed apart and collapsed
+  specification's normal form renamed apart and collapsed
+  (`Rule.connectedWritings`), and a read's feeds those of its specification renamed apart and collapsed
   (`Specification.collapsed`, `Proof.feeds`). Collapsing only one side
   leaves the other's extra feed. Collapsing each feed after it is built is
   too late, since the crossing feed is already one of them.
@@ -4460,16 +4461,32 @@ Each decision below follows from a requirement the maintainer stated for
   copies and have different established feeds (the reviewer's counterexample
   on #147, `repeated-condition-reordered`). The normal form orders the
   conditions first, so every order keeps the same copy.
-- **The read side renames apart first, and the rule side does not.** The
-  read's collapse must keep what it reads, and the proof of that
-  (`collapseMatches_eval`) needs each label declared once: under shadowing,
-  two conditions of one key can name different facts. Renaming
-  (`withDistinctLabels`) first establishes it for every well-formed read.
-  A rule's writings are checked against its share specification as written
-  (`Rule.isConnectable`, `Specification.readsAs`), so nothing proved of a
-  rule depends on its writings' meaning. Renaming first would make a rule
-  that reuses a label unconnectable (`rule-reuses-a-label`: the writings of
-  the renamed share no longer read as the share written).
+- **Both sides rename apart before collapsing.** The collapse must keep
+  what it reads, and the proof of that (`collapseMatches_eval`) needs each
+  label declared once: under shadowing, two conditions of one key can name
+  different facts. Renaming (`withDistinctLabels`) first establishes it for
+  every well-formed specification. The read side collapses
+  `withDistinctLabels s` (`Specification.collapsed`); the rule side takes
+  its writings from `withDistinctLabels R.share.normalize` collapsed
+  (`Rule.connectedWritings`), so what they are taken from reads what the
+  normal form reads (`Rule.writingSource_readsOf`, from
+  `collapsed_readsOf`, every descendant of the normal form well formed). A
+  rule that reuses a label stays connectable (`rule-reuses-a-label`,
+  `repeated-condition-reused-labels`): its writings are compared with the
+  share only at the share's canonical descendants (`Specification.readsAs`,
+  below). That the normal form reads what the share reads, and that the
+  writings read what they are taken from, are still unproved; `readsAs`
+  checks the second at the canonical descendants.
+  The mutant that collapses the normal form without renaming it apart is
+  not in the table: no vector catches it, and on a well-formed share none
+  can. Well-formedness forbids declaring a label already in scope, so a
+  share reuses a label only across sibling existential conditions, and at
+  every condition the labels in scope are distinct. Renaming apart is then
+  a bijection on them, under which `repeatKey` (a path condition as
+  written, an existential condition's Form key, both read through the
+  labels in scope) keeps the same conditions equal. The two collapses drop
+  the same conditions, and their writing feeds were equal on every
+  established case, `repeated-condition-reused-labels` included.
 
 *Proved* (`JinagaSpec/Proofs/Repeated.lean`, and the policy theorems at the
 end of `Proofs/Writings.lean`; all in `scripts/verify.sh`'s axioms list):
@@ -4530,7 +4547,7 @@ loader already run. `∀ d ∈ s.descendants, DistinctLabels d` is taken by
 `distinct-labels.ts` and recorded on each `vectors/distinct-labels/` vector
 (`distinctLabels`; nine of the eleven break it). `withDistinctLabels`
 establishes it for every specification (`withDistinctLabels_distinct`). No
-algorithm needs it of its input: the read side renames apart before
+algorithm needs it of its input: both sides rename apart before
 collapsing, so the theorems about what the server decides (`collapsed_*`,
 `Proof.feeds_collapsed`, the policy theorems) take only `WellFormed`.
 
@@ -4541,8 +4558,8 @@ under a legal renaming of its labels (jinaga-spec#149).
 *A rule that reuses a label stays connectable.* Requirement: a legal rule
 that loaded before #143 must still load. A share that reuses labels and
 repeats a condition (`linkedFromA` and the same condition written from `B`
-under the same labels `a` and `b`, `repeated-condition-reused-labels`) binds
-a label twice, so it is not canonical: it corresponds to nothing, and the
+under the same labels `a` and `b`, `repeated-condition-reused-labels`) is
+not canonical (it binds a label twice, or repeats a used given's name): it corresponds to nothing, and the
 content read never reads it. Its collapsed writings bind each label once and
 are canonical. `Specification.readsAs` compared the share and a writing at
 every pair of descendants, and so found their correspondences different and

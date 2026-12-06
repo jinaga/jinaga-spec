@@ -70,7 +70,7 @@ descendants, paired in order with the rule's, at each canonical descendant of
 the rule pass `isKeyRunnable` alike and correspond to it as each does to
 itself. -/
 def Rule.Connectable (R : Rule) : Prop :=
-  ∃ W ∈ R.share.normalize.collapse.writings, (∀ d ∈ W.descendants, RootedMatches d.matchList) ∧ (∀ f ∈ W.feeds, isJoined f = true) ∧
+  ∃ W ∈ R.share.normalize.collapsed.writings, (∀ d ∈ W.descendants, RootedMatches d.matchList) ∧ (∀ f ∈ W.feeds, isJoined f = true) ∧
     R.share.descendants.length = W.descendants.length ∧
     ∀ p ∈ R.share.descendants.zip W.descendants, p.1.canonical = true → p.1.isKeyRunnable = p.2.isKeyRunnable ∧
       p.1.correspondences p.1 = p.1.correspondences p.2 ∧ p.2.correspondences p.2 = p.2.correspondences p.1
@@ -122,7 +122,7 @@ variable {R R' : Rule}
 /-- **Two rules whose normal forms collapse to one normal form have the same
 writing feeds**: a rule and the rule with a condition written again, in any
 order (jinaga-spec#143). -/
-theorem Rule.writingFeeds_collapse (hs : R.share.normalize.collapse.normalize = R'.share.normalize.collapse.normalize) :
+theorem Rule.writingFeeds_collapse (hs : R.share.normalize.collapsed.normalize = R'.share.normalize.collapsed.normalize) :
     R.writingFeeds = R'.writingFeeds := by
   simp only [Rule.writingFeeds, Rule.connectedWritings, Specification.writings_normalize hs]
 
@@ -216,6 +216,13 @@ collapsed (`Rule.connectedWritings`), and a read's feeds those of its
 specification renamed apart and collapsed (`Specification.collapsed`,
 `Proofs/Repeated.lean`). -/
 
+/-- **What a rule's writings are taken from reads what its normal form
+reads** (`Rule.connectedWritings`): its normal form renamed apart and
+collapsed, every descendant well formed. -/
+theorem Rule.writingSource_readsOf (R : Rule) (h : ∀ d ∈ R.share.normalize.descendants, WellFormed d)
+    (g : Graph) (env : Env) : R.share.normalize.collapsed.readsOf g env = R.share.normalize.readsOf g env :=
+  Specification.collapsed_readsOf h g env
+
 /-- **The rule side.** Two rules whose normal forms collapse to one normal
 form have the same established feeds: among them a rule and the rule with a
 condition written again under other labels (`undeletedTwice` and
@@ -224,7 +231,7 @@ orders. Two rules whose repeats are written differently, one of them keeping
 a copy the other does not have, are not covered: their established feeds
 have the same feed keys on the vectors, which is not proved
 (`docs/findings.md`, "A repeated condition is one condition"). -/
-theorem Rule.established_collapse (hs : R.share.normalize.collapse.normalize = R'.share.normalize.collapse.normalize) :
+theorem Rule.established_collapse (hs : R.share.normalize.collapsed.normalize = R'.share.normalize.collapsed.normalize) :
     R.established = R'.established := by
   simp only [Rule.established, Rule.writingFeeds_collapse hs]
 

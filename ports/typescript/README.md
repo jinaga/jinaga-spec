@@ -315,8 +315,8 @@ check, the histogram with the givens in written order, and the phase-1
 counts and correspondence mutants; each must fail some vector.
 
 A rule's writing feeds are those of its share specification's normal form
-collapsed (`collapseSpecification`, `established.ts`; `connectedWritings`,
-`content-store.ts`). A read's feeds are those of its specification renamed
+renamed apart and collapsed (`collapsed`, `content-proof.ts`; `connectedWritings`,
+`content-store.ts`), as `Rule.connectedWritings` takes them. A read's feeds are those of its specification renamed
 apart and collapsed (`collapsed`, `content-proof.ts`). A repeated
 condition, at any depth, is one condition (jinaga-spec#143). A vector with a
 `read` gives the read's feeds, which of them some established feed
@@ -329,7 +329,8 @@ condition still loads. Nine more mutants change where the collapse runs, or
 compare at every descendant: none, the
 read only, the rule only, the share as written rather than its normal form,
 the top level only, conditions written alike, conditions whose counts agree,
-after building the feeds, and `readsAs` at every descendant. Those that change the rule's writing feeds reload it.
+after building the feeds, and `readsAs` at every descendant. Those that change the rule's writing feeds or how the loader finds it
+connectable reload it (`reloads`, `run-established-vectors.ts`).
 
 ## Content-hash vectors
 
