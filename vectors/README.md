@@ -796,6 +796,48 @@ left to the definition ("fallback dropped", `membership-suffix-connects`).
 `ports/typescript/run-membership-vectors.ts` (`npm run membership`) runs them,
 the fragment mutants included.
 
+## `established/<name>.json`
+
+A rule's share specification, its established feeds, and optionally a
+requested feed with what the request finds (jinaga-spec#134,
+`JinagaSpec/Established.lean`). Generated from
+`JinagaSpec/EstablishedCases.lean`.
+
+```jsonc
+{
+  "name": "symmetric-marks",
+  "description": "...",
+  "source": "jinaga-spec#134",
+  "share": { ... }, "shareText": "...",  // the rule's share specification
+  "writingFeeds": 300,                   // Rule.writingFeeds, how many
+  "established": 81,                     // Rule.established, how many
+  "establishedFeeds": [ ... ],           // and which, in order, where at most 16
+  "establishedFeedsText": [ "..." ],
+  "feed": { ... }, "feedText": "...",    // a request vector only: the requested feed
+  "candidates": [4],                     // places of the established feeds the counts check leaves
+  "correspondences": [                   // each candidate that corresponds, with every correspondence
+    { "established": 4, "correspondences": [[["g", "g"]]] }
+  ]
+}
+```
+
+A port must find as many writing feeds and established feeds, the same
+established feeds in the same order where they are listed, and for a request
+the same `candidates` and `correspondences`. Ten mutants are each caught by
+a vector that names it (`lake exe vectors` checks them): dedup by plain
+isomorphism (`load-swapped-givens`) or by written form (`load-three-tags`);
+only the first correspondence, or the givens paired in written order
+(`tied-givens-second-correspondence`); stop at the first established feed
+that corresponds, or take every bijection of the givens once the feeds are
+equivalent, ignoring start facts (`swapped-rule-givens`); no counts check
+(`counts-larger-than-every-feed`); count facts only (`counts-other-roles`);
+count conditions as a multiset (`counts-condition-twice`); ignore the used
+givens' types (`counts-fewer-givens`). `load-eight-negatives` (6930 writing feeds, 1025
+established) measures the load. `ports/typescript/run-established-vectors.ts`
+(`npm run established`) runs them. The two fact-read vectors
+`tied-givens-second-correspondence` and `swapped-rule-givens` show the same
+cases through a read.
+
 ## `feed-identity/<name>.json`
 
 A feed's identity on the wire (jinaga-spec#115, `JinagaSpec/FeedIdentity.lean`):

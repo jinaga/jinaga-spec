@@ -44,8 +44,10 @@
 // proof has the canonical form of a rule's feed, tuple included, under whose
 // assignment the rule names the reader (`distributes`). A rule's feeds are
 // not those of the order it is written in, but those of every writing of its
-// share specification that connects them (`ruleFeeds`, ./writings.ts,
-// jinaga-spec#104), so two writings of a rule share the same proofs.
+// share specification that connects them (`writingFeeds`, ./writings.ts,
+// jinaga-spec#104), one of each class kept when the policy is loaded
+// (`established`, jinaga-spec#134), so two writings of a rule share the same
+// proofs.
 //
 // A save is a batch, stored only if it is fresh (`isFresh`,
 // JinagaSpec/Content.lean), which the cache's invalidation needs
@@ -56,6 +58,7 @@
 import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, equivalent, usedGiven } from "./canonical.ts";
+import { candidates, establish } from "./established.ts";
 import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
 import { firstOfNormalForms, firstOfSorted, isRootedDeep, writingBound, writingLimit, writings } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
@@ -176,8 +179,9 @@ export const isFeedable = (w: Specification): boolean =>
 /** The writings of the rule's share specification that connect every feed (`Rule.connectedWritings`). */
 export const connectedWritings = (rule: Rule): Specification[] => writings(rule.share).filter(isFeedable);
 
-/** Each rule's writing feeds and feeds, computed once per rule object: a constant of the policy. */
-const writingFeedsCache = new WeakMap<Rule, Specification[]>(), ruleFeedsOf = new WeakMap<Rule, Specification[]>();
+/** Each rule's writing feeds, feeds and established feeds, computed once per rule object: a constant of the policy. */
+const writingFeedsCache = new WeakMap<Rule, Specification[]>(), ruleFeedsOf = new WeakMap<Rule, Specification[]>(),
+    establishedOf = new WeakMap<Rule, Specification[]>();
 
 /** Every feed of every writing that connects them (`Rule.writingFeeds`): what `tupled` reads. */
 export const writingFeeds = (rule: Rule): Specification[] => {
@@ -187,9 +191,23 @@ export const writingFeeds = (rule: Rule): Specification[] => {
 };
 
 /**
- * The rule's feeds: those of the writings of its share specification that
- * connect them, not those of the order it is written in, one of each normal
- * form (`Rule.feeds`, jinaga-spec#104), those that sort alike dropped first.
+ * The rule's established feeds (`Rule.established`, jinaga-spec#134): one
+ * writing feed of each class, two being one class when they use the same
+ * givens and are equivalent with each given paired with itself
+ * (./established.ts). Computed once per rule, when the policy is loaded.
+ */
+export const established = (rule: Rule): Specification[] => {
+    let fs = establishedOf.get(rule);
+    if (!fs) establishedOf.set(rule, fs = establish(writingFeeds(rule)));
+    return fs;
+};
+
+/**
+ * The rule's feeds as jinaga-spec#104 deduplicated them, one of each normal
+ * form. No handler reads them since jinaga-spec#134 (`established`); its
+ * second phase removes them. Those of the writings of its share specification
+ * that connect them, not those of the order it is written in, one of each
+ * normal form (`Rule.feeds`, jinaga-spec#104), those that sort alike dropped first.
  * A rule with no connected writing has none. They are the same for the life
  * of a policy: computed once per rule (see ./README.md).
  */
@@ -200,19 +218,19 @@ export const ruleFeeds = (rule: Rule): Specification[] => {
 };
 
 /**
- * The ways the rule may cover the feed: for each feed of the rule
- * (`ruleFeeds`) and each correspondence of the feed to it, the facts it gives
- * that feed's givens (`Rule.assignments`). Only the assignments some
- * correspondence fixes are tried, never every one that matches by type
- * (jinaga/jinaga.js#477).
+ * The ways the rule may cover the feed: for each established feed the counts
+ * check leaves (`candidates`) and each correspondence of the feed to it, every
+ * one, the facts it gives that feed's givens (`Rule.assignments`). Only the
+ * assignments some correspondence fixes are tried, never every one that
+ * matches by type (jinaga/jinaga.js#477).
  */
 export const assignments = (rule: Rule, feed: Proof): Env[] =>
-    ruleFeeds(rule).flatMap(f => correspondences(feed.specification, f)
+    candidates(established(rule), feed.specification).flatMap(f => correspondences(feed.specification, f)
         .map(gamma => assignment(gamma, bindGivens(feed.specification, feed.givens))));
 
-/** Some feed of the rule (`ruleFeeds`) is one with the feed (`Rule.shares`). Reads no store. */
+/** Some established feed of the rule the counts check leaves is one with the feed (`Rule.shares`). Reads no store. */
 export const shares = (rule: Rule, feed: Specification): boolean =>
-    ruleFeeds(rule).some(f => equivalent(feed, f));
+    candidates(established(rule), feed).some(f => equivalent(feed, f));
 
 /** What the content read runs of a rule's descendant: its matches, projecting every unknown (`Specification.keySpec`). */
 export const keySpec = (d: Specification): Specification => ({

@@ -4,6 +4,7 @@ import JinagaSpec.Connected
 import JinagaSpec.DistinctLabels
 import JinagaSpec.Canonical
 import JinagaSpec.Writings
+import JinagaSpec.Established
 
 /-!
 # Distribution-based content storage
@@ -102,8 +103,8 @@ structure Proof where
   givens : List FactId
 
 /-- A distribution rule, `share(share).with(user)`: the rule's feeds
-(`Rule.feeds`, those of the writings of the share specification that connect
-them) may be read by the users its user query projects, run with the same
+(`Rule.established`, those of the writings of the share specification that
+connect them, one of each class) may be read by the users its user query projects, run with the same
 givens. A rule with no user query shares with everyone. -/
 structure Rule where
   share : Specification
@@ -262,7 +263,10 @@ connects every feed (jinaga-spec#104): what Tupled(u, G) reads
 (`Policy.Tupled`). -/
 def Rule.writingFeeds (R : Rule) : List Specification := R.connectedWritings.flatMap Specification.feeds
 
-/-- The rule's feeds (jinaga-spec#104): the feeds of the writings of its share
+/-- The rule's feeds as jinaga-spec#104 deduplicated them, one of each normal
+form. No handler reads them since jinaga-spec#134, which reads the
+established feeds (`Rule.established`), one of each class of equivalence;
+jinaga-spec#134's second phase removes them. The feeds of the writings of its share
 specification that connect every feed, not those of the order it is written
 in, one of each normal form (`firstOfNormalForms`): the others differ from it
 only in the order of their matches and conditions. A rule written document
@@ -279,27 +283,42 @@ Feeds that sort alike are dropped before any is normalized
 (`firstOfSorted`). -/
 def Rule.feeds (R : Rule) : List Specification := firstOfNormalForms [] (firstOfSorted [] R.writingFeeds)
 
-/-- The ways the rule `R` may cover the feed `f`: for each feed `f'` of the
-rule (`Rule.feeds`) and each correspondence of `f` to `f'`
-(`Specification.correspondences`, `Canonical.lean`), the facts it gives
-`f'`'s givens, which are the share specification's givens of the same names.
-Only the assignments some correspondence fixes are tried, never every one
-that matches by type (jinaga/jinaga.js#477). -/
+/-- The rule's **established feeds** (jinaga-spec#134): one feed of each
+class of its writing feeds (`Rule.writingFeeds`), two being one class when
+they use the same givens and are equivalent with each given paired with
+itself (`establish`, `Specification.SameFeed`). Every writing feed is one of
+them, and no two are one (`Rule.established_spec`). The same for the life of
+a policy: an implementation computes them once, when it loads the policy. -/
+def Rule.established (R : Rule) : List Specification := establish R.writingFeeds
+
+/-- The established feeds the counts check leaves for the requested feed `f`
+(`Specification.countsAgree`): the only ones a correspondence is computed
+to. None when `f` has more facts than every established feed
+(`Rule.candidates_larger`). -/
+def Rule.candidates (R : Rule) (f : Specification) : List Specification := R.established.filter f.countsAgree
+
+/-- The ways the rule `R` may cover the feed `f`: for each established feed
+`f'` the counts check leaves (`Rule.candidates`) and each correspondence of
+`f` to `f'` (`Specification.correspondences`, `Canonical.lean`), every one,
+the facts it gives `f'`'s givens, which are the share specification's givens
+of the same names. Only the assignments some correspondence fixes are tried,
+never every one that matches by type (jinaga/jinaga.js#477). They are those
+of every writing feed (`Rule.mem_assignments`). -/
 def Rule.assignments (R : Rule) (f : Proof) : List Env :=
-  R.feeds.flatMap fun f' =>
+  (R.candidates f.spec).flatMap fun f' =>
     (f.spec.correspondences f').map fun γ => assignment γ (f.spec.bindGivens f.givens)
 
-/-- The rule `R` covers the feed `f` for `u` on `g`: some feed of the rule
-(`Rule.feeds`) is one with `f` (`Specification.correspondences`: the same
-canonical form, tuple included), and the rule names `u` under the
-assignment that correspondence fixes. -/
+/-- The rule `R` covers the feed `f` for `u` on `g`: some writing feed of the
+rule is one with `f` (`Specification.correspondences`: the same canonical
+form, tuple included), and the rule names `u` under the assignment that
+correspondence fixes (`Rule.covers_iff`). -/
 def Rule.covers (R : Rule) (u : Option User) (f : Proof) (g : Graph) : Bool :=
   (R.assignments f).any (R.names g u)
 
-/-- Some feed of the rule (`Rule.feeds`) is one with `f`: the shape test,
+/-- Some established feed of the rule is one with `f`: the shape test,
 which reads no graph. -/
 def Rule.shares (R : Rule) (f : Specification) : Bool :=
-  R.feeds.any f.equivalent
+  (R.candidates f).any f.equivalent
 
 /-- The proof has a feed, and every feed is one with some rule's feed:
 the shape test, which reads no graph. A read that fails it is refused on

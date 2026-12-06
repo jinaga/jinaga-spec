@@ -293,15 +293,9 @@ theorem formNum_rel' {O o O' o' : List Name} {x x' : Name} (h : formNum O o x = 
 /-! ## Equivalence reads only which pairs a correspondence holds -/
 
 theorem sameUnder_congr {α β : Type} {r r' : α → β → Bool} {xs : List α} {ys : List β}
-    (h : ∀ x ∈ xs, ∀ y ∈ ys, r x y = r' x y) : sameUnder r xs ys = sameUnder r' xs ys := by
-  rw [Bool.eq_iff_iff, sameUnder_eq_true, sameUnder_eq_true]
-  constructor
-  · rintro ⟨h1, h2⟩
-    exact ⟨fun x hx => let ⟨y, hy, e⟩ := h1 x hx; ⟨y, hy, h x hx y hy ▸ e⟩,
-      fun y hy => let ⟨x, hx, e⟩ := h2 y hy; ⟨x, hx, h x hx y hy ▸ e⟩⟩
-  · rintro ⟨h1, h2⟩
-    exact ⟨fun x hx => let ⟨y, hy, e⟩ := h1 x hx; ⟨y, hy, (h x hx y hy).symm ▸ e⟩,
-      fun y hy => let ⟨x, hx, e⟩ := h2 y hy; ⟨x, hx, (h x hx y hy).symm ▸ e⟩⟩
+    (h : ∀ x ∈ xs, ∀ y ∈ ys, r x y = r' x y) : sameUnder r xs ys = sameUnder r' xs ys :=
+  Bool.eq_iff_iff.2 ⟨sameUnder_imp fun x hx y hy e => h x hx y hy ▸ e,
+    sameUnder_imp fun x hx y hy e => (h x hx y hy).symm ▸ e⟩
 
 theorem fresh_congr {lam π π' : List (Name × Name)} (h : ∀ p, p ∈ π ↔ p ∈ π') : fresh lam π = fresh lam π' := by
   rw [Bool.eq_iff_iff, fresh_iff, fresh_iff]; simp only [h]
@@ -323,6 +317,13 @@ theorem Form.equiv_congr : ∀ (F G : Form) {π π' : List (Name × Name)}, (∀
     rw [Bool.eq_iff_iff, Form.equiv_mk, Form.equiv_mk, hl, he, sameUnder_congr hc]
 termination_by F => sizeOf F
 decreasing_by have := List.sizeOf_lt_of_mem hc; simp; omega
+
+/-- Two correspondences that hold the same pairs relate the same forms up to
+the names of their facts. -/
+theorem Form.EquivUnder.congr {γ γ' : List (Name × Name)} {F G : Form} (h : ∀ p, p ∈ γ ↔ p ∈ γ') :
+    Form.EquivUnder γ F G → Form.EquivUnder γ' F G
+  | ⟨lam, h1, h2, hfr, heq⟩ => ⟨lam, h1, h2, fresh_congr h ▸ hfr,
+      Form.equiv_congr F G (π := lam ++ γ) (π' := lam ++ γ') (fun p => by simp only [List.mem_append, h]) ▸ heq⟩
 
 /-- Closedness reads only which names `N` holds. -/
 theorem Form.closed_congr : ∀ (F : Form) {N N' : List Name}, (∀ x, x ∈ N ↔ x ∈ N') → F.Closed N → F.Closed N'

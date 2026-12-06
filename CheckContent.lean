@@ -643,7 +643,17 @@ def fixtureFacts : List Fact :=
    -- A tombstone of document 802: no rule's specification names its type (`admits_local`).
    { id := 876, type := "Tombstone", predecessors := [("document", 802)] },
    { id := 880, type := "Author", predecessors := [("user", 100)] },
-   { id := 881, type := "Comment", predecessors := [("doc", 802), ("author", 880)] }]
+   { id := 881, type := "Comment", predecessors := [("doc", 802), ("author", 880)] },
+   -- Groups 890 and 891 in pair 893, user 100 a member of 890 only, and a
+   -- deleted document of each in the pair (`pairedDocuments`, jinaga-spec#134).
+   { id := 890, type := "Group", predecessors := [] },
+   { id := 891, type := "Group", predecessors := [] },
+   { id := 892, type := "Member", predecessors := [("group", 890), ("user", 100)] },
+   { id := 893, type := "Pair", predecessors := [("group", 890), ("group", 891)] },
+   { id := 894, type := "Document", predecessors := [("pair", 893), ("group", 890)] },
+   { id := 895, type := "Deleted", predecessors := [("document", 894)] },
+   { id := 896, type := "Document", predecessors := [("pair", 893), ("group", 891)] },
+   { id := 897, type := "Deleted", predecessors := [("document", 896)] }]
 
 /-- Group 806, its document 809 and user 100's membership, which arrive together. -/
 def fixtureArrival : List Fact :=
@@ -847,7 +857,10 @@ beside a group, with everyone, so that only the given not being held refuses
 not banned as `subject`, with the user; and two rules that return nothing,
 whatever the store holds: a group's documents' comments not hidden
 beside their tags not removed, tags first, with its members, whose two
-connected orders have different feeds (jinaga-spec#104); and
+connected orders have different feeds (jinaga-spec#104); a pair of groups'
+documents not deleted, with the first group's members (`pairedDocuments`),
+whose feeds that stop at either document's deletion are two established
+feeds, one only with the givens swapped (jinaga-spec#134); and
 `commentsByAuthor` written document first, with everyone; and last, `commentsByAuthor` written author first, with
 everyone, which returns what the one before it does (`fixturePairs`). -/
 def fixtureRules : List Rule :=
@@ -862,6 +875,7 @@ def fixtureRules : List Rule :=
     { share := documentsInBoth, user := some firstOwner }, { share := documentsBesideGroup, user := none },
     { share := unbannedBy "subject", user := some theUser },
     { share := commentsAndTags true, user := some groupMembers },
+    { share := pairedDocuments, user := some firstGroupMembers },
     { share := commentsByAuthor false, user := none },
     { share := commentsByAuthor true, user := none }]
 
@@ -870,14 +884,42 @@ last two, by index. -/
 def fixturePairs : List (Nat × Nat) := [(fixtureRules.length - 2, fixtureRules.length - 1)]
 
 /-- The fixture's fact reads: its content reads' proofs, and the fact read
-cases' (`FactReadCases.lean`), by user 100: the last, `commentsAndTags`
-written comments first, is covered only by the feeds of the rule's other
-connected order (`feeds-of-another-order`). -/
+cases' (`FactReadCases.lean`), by user 100: `commentsAndTags` written
+comments first is covered only by the feeds of the rule's other connected
+order (`feeds-of-another-order`); and the deletions of a document of the
+first of two paired groups, 890 and 891, then 891 and 890, each covered by
+only one of the two established feeds of `pairedDocuments`, which name user
+100 as a member of 890 (`swapped-rule-givens`). Random specifications have
+one given type and rules that share their own feeds, so they never have a
+rule whose feeds are one only with its givens swapped. -/
 def factFixtureReads : List (Option User × Proof) :=
   fixtureReads.map (fun (u, _, p) => (u, p)) ++
     [(some 100, { spec := aliasFieldAndHash, givens := [802] }), (some 100, { spec := aliasInChild, givens := [802] }),
      (some 100, { spec := documentAndParent, givens := [800] }), (some 100, { spec := ownDocuments, givens := [100] }),
-     (some 100, { spec := commentsAndTags false, givens := [800] })]
+     (some 100, { spec := commentsAndTags false, givens := [800] }),
+     (some 100, { spec := pairedDeletions, givens := [890, 891] }),
+     (some 100, { spec := pairedDeletions, givens := [891, 890] })]
+
+/-- The fixture's stream (`membership-arrives-other-writing`, jinaga-spec#104):
+group 900's document 901 has a comment 902, hidden (903); user 103, a member
+of no fixture group, subscribes to group 900's hidden comments, the feed of
+`commentsAndTags` written comments first, which `fixtureRules` holds written
+tags first; then user 103's membership of group 900 (904) arrives, which
+wakes the stream through the rule's user query under that feed's assignment.
+A stream that wakes on the user queries of a rule's feeds in the order it is
+written never asks again. The mutants run on the policy rewritten in another
+order, so they differ here only when the rewriting writes that rule's tags
+first. Random subscriptions are to the pool's feeds, of random rules, which
+never have two connected orders with different feeds. Appended to the
+streams of a history that ends with the fixture, drawing nothing from the
+generator, so the random streams are as before. -/
+def fixtureStream : List StreamRequest :=
+  [.event (.save [{ id := 900, type := "Group", predecessors := [] },
+      { id := 901, type := "Document", predecessors := [("group", 900)] },
+      { id := 902, type := "Comment", predecessors := [("doc", 901)] },
+      { id := 903, type := "Hidden", predecessors := [("comment", 902)] }]),
+    .subscribe (some 103) { spec := StreamCases.hiddenComments, givens := [900] },
+    .event (.save [{ id := 904, type := "Member", predecessors := [("group", 900), ("user", 103)] }])]
 
 /-- Group 800's documents not deleted, projecting only the group. -/
 def groupOnly : Proof :=
@@ -1350,6 +1392,7 @@ def main (args : List String) : IO UInt32 := do
     let subs := pool.flatMap fun (_, _, p) => users.flatMap fun u => p.feeds.map (u, ·)
     let (shs, streamGen') := (genStreams hs subs).run streamGen
     streamGen := streamGen'
+    let shs := if withFixture then shs ++ fixtureStream else shs
     subscriptions := subscriptions + (shs.filter fun | .subscribe .. => true | _ => false).length
     -- `Streams.step` recomputes every correspondence, so the family is
     -- compared with it on one history in ten; the stream vectors compare it on each.

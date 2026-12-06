@@ -287,7 +287,7 @@ asked of the rule. -/
 theorem page_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) {f : Proof} (hg : ∀ x ∈ f.givens, Outside B x) (hc : R.covers u f (H ++ B) = true) :
     ∀ t, t ∈ f.spec.tuples (H ++ B) (f.spec.bindGivens f.givens) ↔ t ∈ f.spec.tuples H (f.spec.bindGivens f.givens) := by
   obtain ⟨f', hf', γ, hγ, hn⟩ := Rule.covers_sound hc
-  obtain ⟨W, hW, hfW⟩ := Rule.mem_writingFeeds.1 (Rule.writingFeeds_of_feeds hf')
+  obtain ⟨W, hW, hfW⟩ := Rule.mem_writingFeeds.1 hf'
   obtain ⟨hwf, hr, -⟩ := Rule.mem_connectedWritings hW
   have h := feeds_local hwf hr hB.fresh ((settled_bindGivens hg).assignment γ) (fun id hid => by
     obtain ⟨f1, hf1, hid⟩ := List.mem_flatMap.mp hid

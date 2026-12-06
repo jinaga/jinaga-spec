@@ -4035,6 +4035,179 @@ a hash for `missing-start` (the start reference is undefined) and for
 function, so it diverges alike. The order dependence is jinaga/jinaga.js#362
 (open); a comment adding these vectors and the standard is drafted, not filed.
 
+### Established feeds: membership by isomorphism (jinaga-spec#134, phase 1, 2026-12-06)
+
+A rule's feeds are the feeds of every connected writing of its share
+specification (`Rule.writingFeeds`, #104). The replicator now enumerates them
+once, when it loads the policy, and keeps one of each class: the rule's
+**established feeds** (`Rule.established`, `establish`,
+`JinagaSpec/Established.lean`). A request tests the requested feed against
+them, with no normal form: a **counts check** first
+(`Specification.countsAgree`), then every correspondence to each established
+feed the check leaves (`Rule.candidates`, `Rule.assignments`). `Rule.covers`,
+`Rule.shares` and `Policy.distributes` read the established feeds, and so do
+the port's handlers (`ports/typescript/content-store.ts`, `established.ts`).
+`Rule.feeds` (#104's one feed per normal form) is kept, unread by them, until
+phase 2.
+
+*The class.* Two writing feeds are one class when both are canonical, they use
+the same givens (`usedGiven`, by name and type, in order), and their forms are
+equivalent with **each given paired with itself** (`Specification.SameFeed`:
+`Form.EquivUnder (O.zip O)`). One canonical key per feed decides it: the used
+givens and the key of `Form.canon` with the givens as its fixed prefix
+(`Specification.feedKey`, `Specification.feedKey_eq_iff`). `establish` keeps
+the first feed of each key (`firstOfKeys`).
+
+*Givens are coloured by identity at load.* A rule's given is its own colour,
+as a requested feed's given is coloured by its start fact (#129). The rule's
+user query reads its givens by name, so two writing feeds that are equivalent
+only by swapping two of the rule's givens admit different requests, and they
+are two established feeds. Plain isomorphism (any type-keeping pairing of the
+givens) would merge them. Measured (`vectors/established/`): the
+`load-swapped-givens` rule has 6 writing feeds and 5 established feeds, where
+plain isomorphism keeps 3. `swapped-rule-givens` (`vectors/fact-read/`) is a
+read that plain isomorphism refuses to a reader the rule admits.
+
+**Finding: "at most one established feed matches; stop at the first" is
+false.** #134 proposed that a requested feed matches at most one established
+feed. Under identity colouring, a requested feed whose givens are tied (one
+type, start facts of one type) can correspond to two established feeds that
+differ only in which rule given is which. The reader may be admitted by the
+second and not the first. So the request tries every candidate the counts
+check leaves, and every correspondence to each. The mutant "stop at the first
+established feed that corresponds" is killed by `swapped-rule-givens`, and
+"keep only the first correspondence" by `tied-givens-second-correspondence`.
+
+*The counts check* compares the requested feed with an established feed:
+
+- used-given types as a multiset;
+- node types as a multiset (`isPerm`);
+- path conditions' roles as a set, as written or from the other end
+  (`rolesRelated`);
+- conditions as a set, recursively (`Form.countsAgree`).
+
+Conditions and roles are compared as sets, not multisets, because the
+canonical key collapses duplicate equivalent conditions (`setKey`): two
+equivalent forms can have different numbers of each. Counting conditions is a
+mutant killed by `counts-condition-twice`; counting only facts is one killed
+by `counts-other-roles`. `countsAgree_of_correspondence` proves the check
+never refuses a feed that some correspondence relates. `Rule.candidates_larger`
+proves a feed with more facts than every established feed has no candidate.
+
+*The mapping step* is `Specification.correspondences`: for each type-keeping
+bijection of the used givens, it compares canonical keys. It is not a
+VF2-style vertex-by-vertex mapping; each correspondence costs one canonical
+labelling. No stored key is looked up, so recovering γ from a key (#129's
+`Feed.canonGivens_correspond`) is not needed, and the "every γ" gap noted
+under "Feed identity" does not arise here.
+
+*Proved* (`JinagaSpec/Proofs/Established.lean`; all in `scripts/verify.sh`'s
+axioms list):
+
+- `Rule.established_spec`: every established feed is a canonical writing
+  feed, every canonical writing feed is `SameFeed` as some established feed,
+  and no two established feeds are `SameFeed`.
+- `Specification.SameFeed.correspondences`: two feeds of one class have the
+  same correspondences from every feed, so it does not matter which
+  representative is kept.
+- `Rule.mem_assignments`, `Rule.covers_iff`, `Rule.covers_iff_equiv`,
+  `Rule.shares_iff` and `Policy.distributes_iff`: admission through the
+  established feeds equals admission over every writing feed, under **every**
+  correspondence γ.
+- `countsAgree_of_correspondence` and `Rule.candidates_larger`: the counts
+  check.
+- `Rule.established_normalize`, invariance under the normal form, and
+  `Rule.established_erase`, invariance under erasing projections.
+- `firstOfKeys_congr`: keying through an injective function keeps the same
+  feeds. The vector generator hashes each key before comparing it;
+  `establishHashed_eq` (`ContentMutants.lean`, a test file, so not in the
+  axioms list) derives from `firstOfKeys_congr` that this keeps the same
+  feeds as `establish`.
+
+T7 (`feed_own`, `Proofs/Serve.lean`), `Rule.covers_sound` and
+`covers_shares` are re-proved through `Rule.covers_iff` over
+`Rule.writingFeeds`. The normal-form results (`Rule.assignments_normalize`,
+`Rule.shares_normalize`, `Proofs/Writings.lean`) are re-proved through
+`Rule.established_normalize`, and the projection result `distributes_erase`
+(`Proofs/Projections.lean`) through `Rule.established_erase`.
+
+*Cost: what is bounded and what is not.* A request labels the **requested
+feed itself**: `Specification.correspondences` runs the canonical labelling
+on the requested feed's form under each bijection of its givens. The counts
+check pins only the multiset of node types, the multiset of given types, the
+set of role shapes and the set of condition shapes. So, against a loaded
+policy:
+
+- **Bounded by the policy:** the number of candidates (at most the
+  established feeds), the bijections tried per candidate (those of the
+  candidate's used givens, by type), and the number of facts `k` of a feed
+  that passes the counts check (the candidate's). The cost of each test is
+  bounded by the worst canonical labelling of **any** form with those counts,
+  not by the established feed's own labelling.
+- **(a) Symmetry is the requester's choice.** Of two forms with the same
+  counts, the requester picks the one to label. A star (every fact pointing to
+  the first) against a chain rule feed (each fact pointing to the previous)
+  of one type and role passes the counts check at every `k` measured, 4 to
+  15, and has no correspondence. Labelling the star costs more than the
+  chain's own labelling, and the gap grows with `k` (reviewer's measurement,
+  Lean, 2026-12-06: chain to chain 22, 82, 238, 564 ms and star to chain 59,
+  476, 2314, 8220 ms at `k` = 6, 9, 12, 15). It stays bounded by `k`, which
+  the policy bounds.
+- **(b) Duplicate conditions are not bounded.** Conditions are compared as a
+  set, because the canonical key collapses equivalent duplicates (`setKey`).
+  So `undeletedDocuments`' feed with its negative condition written `n` times
+  passes the counts check, corresponds, and is admitted, and labelling it
+  grows faster than linearly in `n` (33, 69, 164, 627 ms at `n` = 50, 100, 200,
+  400). `Rule.candidates_larger` does not stop it: it counts facts, and the
+  duplicates are in conditions it compares as a set. Nothing in phase 1
+  bounds `n`.
+
+Options for phase 2, for the maintainer to decide:
+
+- a stronger pre-check that never refuses an equivalence, such as comparing
+  the histograms of stable colour-refinement colours of the two forms;
+- a mapping guided by the established feed's colours, so the requester's
+  form is never labelled on its own;
+- for duplicates, either collapsing duplicate conditions in the request
+  before mapping, or refusing a request that has them.
+
+*Load cost.* The eight-negatives rule (`load-eight-negatives`) has 6930 writing
+feeds and 1025 established feeds. In Lean, `establish` took 88 s comparing
+the keys directly, since they share long prefixes; it is fast with the keys
+hashed. The port loads the rule in about 12 s. `tooManyWritings` still
+refuses that rule at load, and removing it is phase 2. The `symmetric-marks`
+rule (five negative conditions of one type, told apart by role) has 300
+writing feeds and 81 established feeds, and the counts check leaves one
+candidate for its feed, a pruning that type checks alone can't make.
+
+*Mutants* (`ContentMutants.lean`, `establishedMutants`; the port's fact-read
+runner has the two that change admission):
+
+| Mutant | Killed by |
+|---|---|
+| dedup by plain isomorphism, ignoring which given is which | `load-swapped-givens`, `swapped-rule-givens` |
+| dedup by written form (`describeSpecification`) | `load-three-tags` |
+| keep only the first correspondence | `tied-givens-second-correspondence` |
+| stop at the first established feed that corresponds | `swapped-rule-givens` |
+| no counts check (a correspondence to every established feed) | `counts-larger-than-every-feed` |
+| count the facts only | `counts-other-roles` |
+| count conditions as a multiset | `counts-condition-twice` |
+| counts ignore the used givens' types | `counts-fewer-givens` |
+| every bijection once the feeds are equivalent, ignoring start facts | `swapped-rule-givens` |
+| givens paired in written order | `tied-givens-second-correspondence` |
+
+`counts-fewer-givens` checks that the counts check compares the used givens'
+types: a pair of one group has the facts and roles of a pair of two, but one
+used given. Two more request mutants are killed: every bijection of the
+givens once the feeds are equivalent, ignoring start facts
+(`swapped-rule-givens`), and the givens paired in written order
+(`tied-givens-second-correspondence`).
+
+*Phase 2* removes `tooManyWritings` and `writingLimit`, `Rule.feeds` (with
+`firstOfNormalForms`, `firstOfSorted`, `Rule.writingFeeds_of_feeds` and the
+port's `ruleFeeds`), and S4's `flatSearch` and `Membership.lean`, and states
+the cost theorem.
+
 ### A writing keeps the form (jinaga-spec#130, 2026-12-06)
 
 `Proofs/FormRewrites.lean`. S2 and S3 left three facts unproved. Two are now

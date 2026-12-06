@@ -82,6 +82,13 @@ theorem sameUnder_eq_true {α β : Type} {r : α → β → Bool} {xs : List α}
     sameUnder r xs ys = true ↔ (∀ x ∈ xs, ∃ y ∈ ys, r x y = true) ∧ ∀ y ∈ ys, ∃ x ∈ xs, r x y = true := by
   simp only [sameUnder, Bool.and_eq_true, List.all_eq_true, List.any_eq_true]
 
+theorem sameUnder_imp {α β : Type} {r s : α → β → Bool} {xs : List α} {ys : List β}
+    (h : ∀ x ∈ xs, ∀ y ∈ ys, r x y = true → s x y = true) (hr : sameUnder r xs ys = true) :
+    sameUnder s xs ys = true := by
+  rw [sameUnder_eq_true] at hr ⊢
+  exact ⟨fun x hx => let ⟨y, hy, e⟩ := hr.1 x hx; ⟨y, hy, h x hx y hy e⟩,
+    fun y hy => let ⟨x, hx, e⟩ := hr.2 y hy; ⟨x, hx, h x hx y hy e⟩⟩
+
 theorem sameUnder_iff {α β : Type} {r : α → β → Bool} {xs : List α} {ys : List β} {P : α → Prop} {Q : β → Prop}
     (h : sameUnder r xs ys = true) (hPQ : ∀ x y, r x y = true → (P x ↔ Q y)) :
     (∀ x ∈ xs, P x) ↔ ∀ y ∈ ys, Q y := by

@@ -59,10 +59,13 @@ import JinagaSpec.Proofs.Serve
 import JinagaSpec.Proofs.Projections
 import JinagaSpec.Proofs.Page
 import JinagaSpec.Proofs.Noninterference
+import JinagaSpec.Established
 import JinagaSpec.Content
+import JinagaSpec.Proofs.Established
 import JinagaSpec.Membership
 import JinagaSpec.Proofs.Content
 import JinagaSpec.ContentCases
+import JinagaSpec.EstablishedCases
 import JinagaSpec.FactReadCases
 import JinagaSpec.StreamCases
 import JinagaSpec.MembershipCases

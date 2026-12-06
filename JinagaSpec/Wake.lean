@@ -56,8 +56,9 @@ def Specification.tupleSpec (s : Specification) : Specification :=
 
 /-- The user queries the feed endpoint runs for the feed `f`: each rule's,
 under each assignment by which it may cover `f`: `Rule.assignments`, the
-list `Rule.covers` iterates, over the feeds of every writing of the rule
-that connects them (`Rule.feeds`), not only the order it is written in. -/
+list `Rule.covers` iterates, over the rule's established feeds, one of each
+class of the feeds of every writing of the rule that connects them
+(`Rule.established`), not only the order it is written in. -/
 def Policy.feedUserProofs (P : Policy) (f : Proof) : List Proof :=
   P.rules.flatMap fun R => (R.assignments f).filterMap R.userProof
 
