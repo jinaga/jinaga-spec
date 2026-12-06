@@ -115,9 +115,6 @@ instance : Encode String :=
 /-- A map as a value. -/
 def Json.ofMap (m : CMap Json Json) : Json := .map m.entries
 
-theorem Json.ofMap_inj {m₁ m₂ : CMap Json Json} (h : Json.ofMap m₁ = Json.ofMap m₂) : m₁ = m₂ :=
-  CMap.entries_inj (Json.map.inj h)
-
 /-! ## Canonical values -/
 
 mutual

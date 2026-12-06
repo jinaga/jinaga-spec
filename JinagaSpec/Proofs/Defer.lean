@@ -20,9 +20,6 @@ theorem flatten_append : ∀ (a b : List Match), flatten (a ++ b) = flatten a ++
     simp only [flatten, List.cons_append, flattenMatches_cons, List.append_assoc]
     rw [show flattenMatches (fun _ => true) (a ++ b) = flatten (a ++ b) from rfl, flatten_append a b]
 
-theorem flatten_cons (m : Match) (ms : List Match) : flatten (m :: ms) = flatten [m] ++ flatten ms :=
-  flatten_append [m] ms
-
 theorem level_append (a b : List Match) : level (a ++ b) = level a ++ level b := by
   simp [level, flatten_append]
 
@@ -206,10 +203,6 @@ theorem declared_cons (m : Match) (rest : List Match) :
 theorem level_ne_nil (m : Match) : level [m] ≠ [] := by
   obtain ⟨u, cs⟩ := m
   simp [level, flatten, flattenMatches_cons]
-
-/-- Restricting an agreement to fewer labels. -/
-theorem Agree.sub {S T : List Name} {e1 e2 : Env} (h : Agree T e1 e2) (hs : ∀ x ∈ S, x ∈ T) : Agree S e1 e2 :=
-  fun x hx => h x (hs x hx)
 
 /-! ## Hygiene along the walk -/
 

@@ -82,9 +82,6 @@ def liveDocumentsInGroup : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
     notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"]]]] (fact "d")
 
-/-- `(g: Group) { } => g`. -/
-def theGroup : Specification := spec [("g", "Group")] [] (fact "g")
-
 /-- `(d: Document) { } => d`: the content fact as its own given. -/
 def theDocument : Specification := spec [("d", "Document")] [] (fact "d")
 
@@ -348,17 +345,6 @@ def liveVisibleDocuments (deletedFirst : Bool) : Specification :=
   spec [("g", "Group")]
     [unknown "d" "Document" ([path [role "group" "Group"] "g"] ++ if deletedFirst then [deleted, hidden] else [hidden, deleted])]
     (fact "d")
-
-/-- The two other feeds of `liveVisibleDocuments false`, each as a share
-specification: a group's hidden documents with their `Hidden`, and its
-documents not hidden with their `Deleted`. -/
-def hiddenDocuments : Specification :=
-  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"],
-    unknown "y" "Hidden" [path [role "document" "Document"] "d"]] (fact "d")
-def deletedVisibleDocuments : Specification :=
-  spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g",
-      notExists [unknown "y" "Hidden" [path [role "document" "Document"] "d"]]],
-    unknown "x" "Deleted" [path [role "document" "Document"] "d"]] (fact "d")
 
 /-- `(a: Group, b: Group) { x: Group [ x = a, x = b ] d: Document [ d->group: Group = x ] } => d`:
 the documents of a group that is both givens. -/

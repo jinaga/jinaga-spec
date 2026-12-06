@@ -45,7 +45,7 @@ type PathCondition = { type: "path"; rolesLeft: Role[]; labelRight: string; role
 type ExistentialCondition = { type: "existential"; exists: boolean; matches: Match[] };
 type Condition = PathCondition | ExistentialCondition;
 type Match = { unknown: Label; conditions: Condition[] };
-type Given = { label: Label; conditions: unknown[] };
+type Given = { label: Label; conditions?: ExistentialCondition[] };
 type Component = { type: "specification"; name: string; matches: Match[]; projection: Projection } |
     { type: "fact" | "field" | "hash" | "time"; name: string; label: string };
 type Projection = { type: "composite"; components: Component[] } | { type: "fact" | "field" | "hash" | "time"; label: string };

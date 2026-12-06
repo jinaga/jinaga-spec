@@ -13,12 +13,6 @@ descriptor hears every one (`ops_heard`).
 -/
 namespace JinagaSpec.Cascade
 
-theorem declared_added (σ : Sig) (l : Level) (k : Key) (p : Option Key) (ps : Props) :
-    (Event.added l k p ps).Declared σ := trivial
-
-theorem declared_removed (σ : Sig) (l : Level) (k : Key) : (Event.removed l k).Declared σ :=
-  trivial
-
 /-- A signature that declares at least what another does. -/
 theorem declared_mono {σ σ' : Sig} (hm : ∀ l p, σ.mutable l p = true → σ'.mutable l p = true)
     (hv : ∀ l, σ.movable l = true → σ'.movable l = true) {e : Event} (h : e.Declared σ) :
@@ -324,13 +318,5 @@ theorem tiers_keeps : Keeps tiers Sig.input tiersSig :=
   andThen_keeps _ (andThen_keeps _ (andThen_keeps _ (andThen_keeps _
     (groupBy_keeps _ _ _) (aggregate_keeps _ _ _ _ _)) (defineProperty_keeps _ _ _ _ _))
     (groupBy_keeps _ _ _)) (aggregate_keeps _ _ _ _ _)
-
-/-- An item moves between tiers, because its tier is derived from its total. Its
-total and the tier's total can change; its rows never move. -/
-theorem tiersSig_facts :
-    tiersSig.movable ["groups"] = true ∧ tiersSig.movable ["groups", "items"] = false ∧
-      tiersSig.mutable ["groups"] "total" = true ∧ tiersSig.mutable [] "tierTotal" = true ∧
-      tiersSig.mutable ["groups", "items"] "v" = false := by
-  decide
 
 end JinagaSpec.Cascade

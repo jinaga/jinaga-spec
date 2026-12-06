@@ -1183,7 +1183,7 @@ Before the requirements were written down, a simpler algorithm, *levels*, was
 proved consistent. It had one feed per level, positive conditions joined, path
 conditions only, and no filter at all. It was six lines against the machine's
 22. It met consistency and append-only, but it sends every deleted entity's
-details to every new client, so it fails deferral. The lemmas its proof needed
+details to every new client, so it fails deferral. Its flattening lemmas
 survive in `Proofs/Flat.lean`. Its measurements on `check-feeds`' seed 1 are
 kept for comparison, from before the check generated child specifications.
 Levels made 1,641 feeds and delivered 8,934 facts. The corrected filtered

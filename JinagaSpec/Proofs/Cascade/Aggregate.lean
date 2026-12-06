@@ -456,28 +456,13 @@ theorem aggregate_correct (c : Level) (hc : c ≠ []) (q : String) (contributes 
 
 /-! ## `min`, `max` and `average` -/
 
-/-- **`min_correct`.** `min(p)` over the children at `c`: the least defined `p`. -/
-theorem min_correct (c : Level) (hc : c ≠ []) (q p : String) :
-    Correct (aggregateStep c q (fun _ => true) (minOf p)) (aggregate.F c q (fun _ => true) (minOf p)) :=
-  aggregate_correct c hc q _ _
-
 theorem min_denotation (c : Level) (q p : String) :
     Denotation (aggregate.F c q (fun _ => true) (minOf p)) :=
   aggregate_denotation c q _ _ (minOf_perm p)
 
-/-- **`max_correct`.** -/
-theorem max_correct (c : Level) (hc : c ≠ []) (q p : String) :
-    Correct (aggregateStep c q (fun _ => true) (maxOf p)) (aggregate.F c q (fun _ => true) (maxOf p)) :=
-  aggregate_correct c hc q _ _
-
 theorem max_denotation (c : Level) (q p : String) :
     Denotation (aggregate.F c q (fun _ => true) (maxOf p)) :=
   aggregate_denotation c q _ _ (maxOf_perm p)
-
-/-- **`average_correct`.** -/
-theorem average_correct (c : Level) (hc : c ≠ []) (q p : String) :
-    Correct (aggregateStep c q (fun _ => true) (averageOf p)) (aggregate.F c q (fun _ => true) (averageOf p)) :=
-  aggregate_correct c hc q _ _
 
 theorem average_denotation (c : Level) (q p : String) :
     Denotation (aggregate.F c q (fun _ => true) (averageOf p)) :=
