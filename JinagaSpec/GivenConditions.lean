@@ -20,8 +20,9 @@ exact.
 
 The new match needs a label the specification does not use.
 `givenConditionsLabel` picks the first of `given`, `given2`, `given3`, ... that
-the specification does not name anywhere. The theorem holds for any unused
-label, and the vector generator checks the one this picks.
+the specification does not name anywhere. The theorems hold for any unused
+label, and this one is unused (`givenConditionsLabel_fresh`,
+`givenConditionsLabel_unused`).
 -/
 namespace JinagaSpec
 

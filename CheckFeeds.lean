@@ -585,7 +585,7 @@ def claims (seed : Nat) : IO UInt32 := do
     let (original, g) := (match i % 3 with
       | 0 => genFeedSpec
       | 1 => genChildSpec
-      | _ => genSpec false 3 false).run gen
+      | _ => genSpec 3 false).run gen
     gen := g
     unless isWellFormedDeep original do
       throw <| IO.userError s!"the generator made a specification that is not well-formed:\n{describeSpecification original}"

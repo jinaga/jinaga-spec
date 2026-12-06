@@ -124,7 +124,7 @@ end
 /-- `maxDepth` bounds how deeply existential conditions nest. With `reuse`, a
 match sometimes takes a name an earlier existential condition declared, which
 the parser allows because that name went out of scope with the condition. -/
-def genSpec (duplicates : Bool := false) (maxDepth : Nat := 2) (reuse : Bool := false) : Gen Specification := do
+def genSpec (maxDepth : Nat := 2) (reuse : Bool := false) : Gen Specification := do
   let types ← factTypes
   let count ← below 2
   let given := (List.range (count + 1)).map fun i => (s!"p{i + 1}", "A")
@@ -133,11 +133,12 @@ def genSpec (duplicates : Bool := false) (maxDepth : Nat := 2) (reuse : Bool := 
   for i in [0:(← below 4) + 1] do
     -- Sometimes name an unknown `s{i}`, so that split labels must avoid it.
     let collide ← chance 1 5
-    let duplicate ← pick ["p1", "u1", "u2", "s1"]
+    -- A draw kept so that the seeded specifications stay the ones they were
+    -- (it chose a duplicate name for a mode removed in jinaga-spec#106).
+    let _ ← pick ["p1", "u1", "u2", "s1"]
     let outOfScope := (innerNamesMatches matchList).filter (!scope.contains ·)
     let fresh := if collide then s!"s{i + 1}" else s!"u{i + 1}"
-    let name ← if duplicates then pure duplicate
-      else if reuse && !outOfScope.isEmpty then do
+    let name ← if reuse && !outOfScope.isEmpty then do
         if ← chance 1 3 then pick outOfScope else pure fresh
       else pure fresh
     matchList := matchList ++ [← genMatch maxDepth types scope name (← pick types) 0]

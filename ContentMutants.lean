@@ -114,10 +114,10 @@ def Corr.prep (c : Corr) (s : Specification) : Prep :=
 
 One comparison of canonical forms, parameterized over what it compares
 (`Compare`), and transforms of the specifications compared. With no field
-changed and no transform, `Compare.cmp` is `Specification.correspondences`
-(the same key comparison),
-which `lake exe vectors` confirms through `Policy.admits` and
-`Policy.distributes` on every content vector. -/
+changed and no transform, `Compare.cmp` is meant to be
+`Specification.correspondences` (the same key comparison). `lake exe vectors` does not compare the two directly: it compares the
+unchanged mutant family's answers on every content vector with the
+specification's handlers' (`checkContentCases`). -/
 
 def sublists {α : Type} : List α → List (List α)
   | [] => [[]]
@@ -192,8 +192,10 @@ descendant's `keySpec` is bound. The vectors ask for the decision on
 every read of every mutant. With
 `specs`, `contents` and `bounds` empty, nothing is memoized but the rules:
 `Prepared.admits`, `Prepared.distributes` and `Prepared.reactive` are
-`Policy.admits`, `Policy.distributes` and `Policy.reactive`, which
-`lake exe vectors` confirms on every content vector. -/
+meant to be `Policy.admits`, `Policy.distributes` and `Policy.reactive`.
+`lake exe vectors` does not compare the two directly: it compares the
+unchanged mutant family's answers on every content vector with the
+specification's handlers' (`checkContentCases`). -/
 structure Prepared where
   policy : Policy
   /-- The comparison: `Specification.correspondences`, or a mutant's. -/
@@ -391,8 +393,10 @@ def relevantTo (P : Policy) (g : Graph) (u : Option User) : List FactId :=
 content read. -/
 
 /-- What a mutant of `Policy.distributes` changes. With no field changed,
-`Distribution.distributes` is `Policy.distributes`, which `lake exe vectors`
-confirms on every content vector. -/
+`Distribution.distributes` is meant to be `Policy.distributes`.
+`lake exe vectors` does not compare the two directly: it compares the
+unchanged mutant family's answers on every content vector with the
+specification's handlers' (`checkContentCases`). -/
 structure Distribution where
   /-- The rule's user query must name the reader. -/
   users : Bool := true
@@ -464,9 +468,11 @@ def keySpecWithGivens (d : Specification) : Specification :=
   { d.keySpec with projection := .composite cs }
 
 /-- What a mutant of `Policy.admits` changes. With no field changed,
-`Admission.admits` is `Policy.admits`, which `lake exe vectors` confirms on
-every content vector: it reads the key proof as `keyProof_sound` and `keyProof_complete`
-prove it equal to `Proof.confirms`. -/
+`Admission.admits` is meant to be `Policy.admits`: it reads the key proof,
+which `keyProof_sound` and `keyProof_complete` prove equal to
+`Proof.confirms`. `lake exe vectors` does not compare the two directly: it compares the
+unchanged mutant family's answers on every content vector with the
+specification's handlers' (`checkContentCases`). -/
 structure Admission where
   /-- The rule must name the reader. -/
   users : Bool := true

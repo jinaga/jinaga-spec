@@ -92,8 +92,8 @@ That builds and checks the proofs, confirms that every theorem rests only on the
 standard axioms, confirms the vectors are current, checks that every mutant is
 caught by a named vector, runs a short randomized check of the claims no
 theorem proves yet, and runs the TypeScript ports if it finds `../jinaga.js`
-(or `JINAGA_JS`). With a warm build it takes two to three minutes, most of it
-writing the vectors. A proved statement is not checked at random: a random
+(or `JINAGA_JS`). From a cold build it takes about seven to eight minutes
+on two cores, most of it building the proofs and writing the vectors. A proved statement is not checked at random: a random
 sample of the same definitions adds no evidence, so the randomized checks of
 proved statements were removed (jinaga-spec#106). A mutant needs a named
 vector that catches it. CI runs everything but the TypeScript step, which

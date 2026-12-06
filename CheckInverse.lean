@@ -8,8 +8,9 @@ import CheckGen
 mutants break are proved: `candidates_complete` (`Proofs/Stream.lean`),
 `candidates_complete_given` (`Proofs/GivenConditions.lean`), `adds_sound`,
 `removes_sound`, `changes_complete` and `exact_correct` (`Proofs/Exact.lean`),
-and `reorderOrSelf_correct` and `reorderChecked_navigable`
-(`Proofs/Reorder.lean`). The randomized check that screened them before their
+and `reorderOrSelf_correct` (`Proofs/Reorder.lean`). No mutant breaks
+navigability; `reorder_navigable` and `reorderChecked_navigable` prove it
+outright. The randomized check that screened them before their
 proofs, and measured jinaga.js's `invertSpecification` (this port) against
 law L4, was removed (jinaga-spec#106); `docs/findings.md` records what it
 found.
@@ -155,7 +156,7 @@ def dumpCandidates (path : System.FilePath) (seed : Nat) : IO Unit := do
   let mut gen : StdGen × Nat := (mkStdGen seed, 0)
   let mut out : Array Json := #[]
   for _ in [0:400] do
-    let (s, g) := (genSpec false 3 true).run gen
+    let (s, g) := (genSpec 3 true).run gen
     gen := g
     let is := inverses s
     out := out.push (Json.mkObj [("specification", specificationToJson s),
@@ -171,7 +172,7 @@ def dump (path : System.FilePath) (seed : Nat) : IO Unit := do
     -- No reused names: with them, two matches of one name can carry the same
     -- condition, and the TypeScript removes it by identity where the port
     -- removes it by equality (`Inverse.lean`). jinaga.js#343 is that case.
-    let (s, g) := (genSpec false 3 false).run gen
+    let (s, g) := (genSpec 3 false).run gen
     gen := g
     let inverses := match invertSpecification s with
       | .ok is => Json.arr (is.map fun ι => Json.str ι.describe).toArray
@@ -239,4 +240,5 @@ def main (args : List String) : IO UInt32 := do
   | "dump" :: rest =>
     dump (rest.getD 0 "inverse-dump.json") ((rest.getD 1 "1").toNat?.getD 1)
     return 0
-  | _ => mutantsOnCases
+  | ["mutants"] => mutantsOnCases
+  | _ => IO.println "usage: check-inverse mutants | dump [file] [seed] | dump-candidates [file] [seed]"; return 2

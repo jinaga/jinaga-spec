@@ -232,5 +232,7 @@ def namedCatches : List (String × List String) :=
       else ["absentGivenCounterexample"])]
   split ++ [maintain] ++ hoist
 
-def main (_ : List String) : IO UInt32 :=
-  reportMutants "split, store, maintenance and hoisting" namedCatches
+def main (args : List String) : IO UInt32 :=
+  match args with
+  | ["mutants"] => reportMutants "split, store, maintenance and hoisting" namedCatches
+  | _ => do IO.println "usage: check mutants"; return 2

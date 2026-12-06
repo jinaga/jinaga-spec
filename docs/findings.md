@@ -270,10 +270,11 @@ visits them — the same reason the general proof above did not need
 
 `maintain_correct` (jinaga/jinaga-spec#6) takes no hypothesis about the
 specification or the facts: a held set re-checked on candidates that cover each
-step's change equals `evaluate` after every insertion. `lake exe check` runs it
+step's change equals `evaluate` after every insertion. `lake exe check` ran it
 over about 6,850 random batches of one to three facts per seed (seeds 1–3) with
-no failure, and a mutant that drops one changed row from the candidates is
-caught on every specification whose sample graphs had a change.
+no failure, until that randomized mode was removed (jinaga-spec#106), and a
+mutant that drops one changed row from the candidates was caught on every
+specification whose sample graphs had a change.
 
 `evaluate_perm` does need one hypothesis: an id names at most one fact
 (`Graph.IdsUnique`). Two facts with the same id and different content resolve
@@ -5389,13 +5390,30 @@ all (a) and whose mutants all had a vector is deleted: `check-content`
 `scripts/audit.sh`; its workflow, `.github/workflows/audit.yml`, goes with
 it (a workflow change the maintainer pushes).
 
-*The one (b) gate among them is now a theorem.* The random check of inversion
-failed when an inverse `reorderChecked` returns did not lead each match with a
-path condition from a label already bound (`navigable`), and no theorem said
-so. `orderFromPin_navigable` (`Proofs/Reorder.lean`) does: each match `grow`
-places leads with the edge that reached it (`step_lead`), and the givens' pass
-starts where the new fact's ended (`grow_spec`); `reorderChecked_navigable`
-states it for the inverse.
+*The two (b) gates among them are now theorems.* The random check of
+inversion failed when an inverse `reorderChecked` returns did not lead each
+match with a path condition from a label already bound (`navigable`), and no
+theorem said so. `orderFromPin_navigable` (`Proofs/Reorder.lean`) does: each
+match `grow` places leads with the edge that reached it (`step_lead`), and the
+givens' pass starts where the new fact's ended (`grow_spec`);
+`reorder_navigable` states it for every inverse `reorder` returns, and
+`reorderChecked_navigable` follows in one line. The random check of the
+content store failed when a loaded rule's share descendant did not pass
+`Specification.isKeyRunnable`; `Rule.check_keyRunnable`
+(`Proofs/PolicyCheck.lean`) proves every one does, since the key
+specification of a well-formed descendant is well formed
+(`Specification.keySpec_wellFormed`, from `scopedMatches_restrict` and
+`wellNamedMatches_antitone` in `Proofs/Derivation.lean`).
+
+The checks also ran `candidates_complete_given` with the label
+`givenConditionsLabel` picks, which the theorem asks be unused (`hx`) and
+nothing proved. `givenConditionsLabel_fresh` and `givenConditionsLabel_unused`
+(`Proofs/GivenConditions.lean`) prove it, and `candidates_complete_reduced`
+states the theorem with that label and no `hx`.
+
+The inventory's (a) column also counts `distributes_rewrite`,
+`shares_rewrite` and `relevant_rewrite`, which the removed content check
+exercised on random rewritings of rules.
 
 *What was measured and not gated goes with the drivers.* No statement
 depended on these, but the numbers they printed are no longer produced:

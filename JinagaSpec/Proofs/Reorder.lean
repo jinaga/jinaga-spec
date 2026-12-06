@@ -444,12 +444,16 @@ theorem orderFromPin_navigable {givens : List Name} {ms r : List Match}
     · simp
   · cases h
 
-/-- **`reorderChecked_navigable`.** A reordered inverse that checks is
-navigable from the new fact and the inverse's other givens. -/
-theorem reorderChecked_navigable {i r : Specification} (h : reorderChecked i = some r) :
+/-- **`reorder_navigable`.** A reordered inverse is navigable from the new
+fact and the inverse's other givens. -/
+theorem reorder_navigable {i r : Specification} (h : reorder i = some r) :
     navigable (pinLabel :: (i.given.map (·.name)).filter (· != pinLabel)) r.matchList = true := by
-  simp only [reorderChecked, reorder, Option.filter_eq_some_iff, Option.map_eq_some_iff] at h
-  obtain ⟨⟨ms, hms, rfl⟩, -⟩ := h
+  obtain ⟨ms, hms, rfl⟩ := Option.map_eq_some_iff.mp h
   exact orderFromPin_navigable hms
+
+/-- **`reorderChecked_navigable`.** So is one that checks. -/
+theorem reorderChecked_navigable {i r : Specification} (h : reorderChecked i = some r) :
+    navigable (pinLabel :: (i.given.map (·.name)).filter (· != pinLabel)) r.matchList = true :=
+  reorder_navigable (Option.filter_eq_some_iff.mp h).1
 
 end JinagaSpec

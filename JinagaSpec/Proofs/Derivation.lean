@@ -108,6 +108,88 @@ theorem wellNamed_ordinary {ms : List Match} :
     · exact h.2.1
     · exact ih h.2.2.2 m' hm'
 
+/-! ## Scope needs only the labels the matches name -/
+
+mutual
+  /-- Matches in scope of `A` are in scope of any `A'` that holds every label
+  of `A` they name freely, or that `I` holds. -/
+  theorem scopedMatches_restrict :
+      ∀ (ms : List Match) (A A' I : List Name), ScopedMatches A ms → WellNamedMatches A ms →
+        (∀ x ∈ A, x ∈ freeInMatches I ms ∨ x ∈ I → x ∈ A') → ScopedMatches A' ms
+    | [], _, _, _, _, _, _ => trivial
+    | .mk u cs :: rest, A, A', I, hs, hw, hA => by
+      obtain ⟨hs1, hs2⟩ : ScopedConditions (u.name :: A) A cs ∧ ScopedMatches (u.name :: A) rest := hs
+      obtain ⟨-, -, hw1, hw2⟩ := hw
+      have hfree : freeInMatches I (.mk u cs :: rest) = freeInConditions I cs ++ freeInMatches I rest := by rw [freeInMatches]
+      have lift (F : List Name) (hF : ∀ x ∈ F, x ∈ freeInMatches I (.mk u cs :: rest)) :
+          ∀ x ∈ u.name :: A, x ∈ F ∨ x ∈ I → x ∈ u.name :: A' := by
+        intro x hx h
+        rcases List.mem_cons.mp hx with rfl | hx
+        · exact List.mem_cons_self ..
+        · exact List.mem_cons_of_mem _ (hA x hx (h.imp_left (hF x)))
+      exact ⟨scopedConditions_restrict cs (u.name :: A) (u.name :: A') A A' I hs1 hw1
+          (lift _ fun x h => by rw [hfree]; exact List.mem_append_left _ h)
+          (fun x hx h => hA x hx (h.imp_left fun h => by rw [hfree]; exact List.mem_append_left _ h)),
+        scopedMatches_restrict rest (u.name :: A) (u.name :: A') I hs2 hw2
+          (lift _ fun x h => by rw [hfree]; exact List.mem_append_right _ h)⟩
+
+  theorem scopedConditions_restrict :
+      ∀ (cs : List Condition) (inner inner' outer outer' I : List Name),
+        ScopedConditions inner outer cs → WellNamedConditions inner cs →
+        (∀ x ∈ inner, x ∈ freeInConditions I cs ∨ x ∈ I → x ∈ inner') →
+        (∀ x ∈ outer, x ∈ freeInConditions I cs ∨ x ∈ I → x ∈ outer') →
+        ScopedConditions inner' outer' cs
+    | [], _, _, _, _, _, _, _, _, _ => trivial
+    | .path pc :: cs, inner, inner', outer, outer', I, hs, hw, hi, ho => by
+      obtain ⟨hs1, hs2⟩ : pc.labelRight ∈ outer ∧ ScopedConditions inner outer cs := hs
+      have hfree : freeInConditions I (.path pc :: cs) =
+          (if I.contains pc.labelRight then [] else [pc.labelRight]) ++ freeInConditions I cs := by
+        rw [freeInConditions]
+      refine ⟨ho _ hs1 ?_, scopedConditions_restrict cs inner inner' outer outer' I hs2 hw.2
+        (fun x hx h => hi x hx (h.imp_left fun h => by rw [hfree]; exact List.mem_append_right _ h))
+        (fun x hx h => ho x hx (h.imp_left fun h => by rw [hfree]; exact List.mem_append_right _ h))⟩
+      by_cases hI : pc.labelRight ∈ I
+      · exact Or.inr hI
+      · exact Or.inl (by rw [hfree]; simp [hI])
+    | .existential e ms :: cs, inner, inner', outer, outer', I, hs, hw, hi, ho => by
+      obtain ⟨hs1, hs2⟩ : ScopedMatches inner ms ∧ ScopedConditions inner outer cs := hs
+      obtain ⟨hw1, hw2⟩ : WellNamedMatches inner ms ∧ WellNamedConditions inner cs := hw
+      have hfree : freeInConditions I (.existential e ms :: cs) =
+          freeInMatches (I ++ ms.map (·.unknown.name)) ms ++ freeInConditions I cs := by
+        rw [freeInConditions]
+      refine ⟨scopedMatches_restrict ms inner inner' (I ++ ms.map (·.unknown.name)) hs1 hw1 fun x hx h => ?_,
+        scopedConditions_restrict cs inner inner' outer outer' I hs2 hw2
+          (fun x hx h => hi x hx (h.imp_left fun h => by rw [hfree]; exact List.mem_append_right _ h))
+          (fun x hx h => ho x hx (h.imp_left fun h => by rw [hfree]; exact List.mem_append_right _ h))⟩
+      rcases h with h | h
+      · exact hi x hx (Or.inl (by rw [hfree]; exact List.mem_append_left _ h))
+      · rcases List.mem_append.mp h with h | h
+        · exact hi x hx (Or.inr h)
+        · exact absurd hx (wellNamed_names_notin hw1 x h)
+end
+
+mutual
+  /-- Well named in a scope, well named in any smaller one. -/
+  theorem wellNamedMatches_antitone :
+      ∀ (ms : List Match) (A A' : List Name), (∀ x ∈ A', x ∈ A) → WellNamedMatches A ms → WellNamedMatches A' ms
+    | [], _, _, _, _ => trivial
+    | .mk u cs :: rest, A, A', hsub, ⟨h1, h2, h3, h4⟩ => by
+      have hsub' : ∀ x ∈ u.name :: A', x ∈ u.name :: A := fun x hx => by
+        rcases List.mem_cons.mp hx with rfl | hx
+        · exact List.mem_cons_self ..
+        · exact List.mem_cons_of_mem _ (hsub x hx)
+      exact ⟨fun h => h1 (hsub _ h), h2, wellNamedConditions_antitone cs _ _ hsub' h3,
+        wellNamedMatches_antitone rest _ _ hsub' h4⟩
+
+  theorem wellNamedConditions_antitone :
+      ∀ (cs : List Condition) (A A' : List Name), (∀ x ∈ A', x ∈ A) → WellNamedConditions A cs →
+        WellNamedConditions A' cs
+    | [], _, _, _, _ => trivial
+    | .path _ :: cs, A, A', hsub, ⟨_, h⟩ => ⟨trivial, wellNamedConditions_antitone cs A A' hsub h⟩
+    | .existential _ ms :: cs, A, A', hsub, ⟨h1, h2⟩ =>
+      ⟨wellNamedMatches_antitone ms A A' hsub h1, wellNamedConditions_antitone cs A A' hsub h2⟩
+end
+
 /-! ## Every label a scoped, well-named list of matches uses is ordinary
 
 A used label is either something already in scope (ordinary, by hypothesis) or
