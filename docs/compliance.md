@@ -59,9 +59,11 @@ would not deliver the speed the decision asks for.
 
 ### What this changes in the spec
 
-- **S1 (jinaga-spec#113). Drop the limits.** `Policy.check`'s `tooManyWritings`
-  (`writingBound` ≤ 1000) goes, with `rule-with-too-many-writings` as a
-  refusal, once S4 stops `Rule.feeds` enumerating writings. The fuel
+- **S1 (jinaga-spec#113). Drop the limits. Done in jinaga-spec#134 phase 2.**
+  `Policy.check`'s `tooManyWritings` (`writingBound` ≤ 1000) is deleted;
+  `rule-with-too-many-writings` is now `rule-with-eight-marks`, accepted, and
+  the cost of a request is bounded by the rule's established feeds
+  (`Rule.request_cost`). The fuel
   (`normalizationTooCostly`, `normalizeFuel` = 10,000 steps, `Rule.fuelLeft`,
   `Rule.normalizesWithin` and the vectors' `fuelLeft`) went with S2, which
   needs none.
@@ -97,7 +99,12 @@ would not deliver the speed the decision asks for.
   under a correspondence of givens, with no hypothesis beyond the feeds' Bool
   checks; and the pairing of the givens in canonical order is such a
   correspondence (`Feed.canonGivens_correspond`).
-- **S4 (jinaga-spec#116). Writings without enumeration.** `Rule.feeds` is the union of the
+- **S4 (jinaga-spec#116). Writings without enumeration. Superseded by
+  jinaga-spec#134:** a rule's writing feeds are enumerated once per rule, at
+  load, and one of each class kept (`Rule.established`); a request is decided
+  against those (`Rule.covers_iff`), and its cost is bounded by them
+  (`Rule.request_cost`). Phase 2 deleted `Rule.feeds`, `flatSearch` and
+  `Membership.lean`. What follows is the record of S4. `Rule.feeds` was the union of the
   feeds of every connected writing, and the writings are exponential in the
   rule's size, which is what `writingBound` was guarding. Removing that limit
   needs a characterization of a rule's feeds, up to canonical form, that does
@@ -163,8 +170,8 @@ would not deliver the speed the decision asks for.
 
 Note that jinaga.js and jinaga-server have no limits today because they have
 no search. jinaga.js loads `lopsided-tree`, which the spec refused before S2,
-and that matches the new decision. Since S2 the spec loads it too: only
-`writingBound` still refuses.
+and that matches the new decision. Since S2 the spec loads it too, and since
+jinaga-spec#134 phase 2 no rule is refused for its size.
 
 ## Summary
 

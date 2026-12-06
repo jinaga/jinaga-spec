@@ -1,5 +1,6 @@
 {"writingFeeds": 1,
  "source": "jinaga-spec#134",
+ "sized": [],
  "shareText":
  "(a: Group, b: Group) {\n    p: Pair [\n        p->group: Group = a\n        p->group: Group = b\n    ]\n} => p\n",
  "share":
@@ -18,6 +19,7 @@
   "given":
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+ "requestSize": 3,
  "name": "counts-fewer-givens",
  "feedText":
  "(g: Group) {\n    q: Pair [\n        q->group: Group = g\n    ]\n} => q\n",
@@ -52,5 +54,6 @@
  "established": 1,
  "description":
  "The rule `groupPair`, a pair of two groups, and the feed `onePair`, a pair of one group requested with one given. Its form has the facts and roles of the rule's feed, two groups and a pair, but it uses one given, not two: the counts check compares the used givens' types too, and leaves no established feed.",
+ "counted": [],
  "correspondences": [],
  "candidates": []}

@@ -199,7 +199,7 @@ export const form = (s: Specification): Form => levelForm(true, n => n, usedGive
 const id = (k: Key): Key => k;
 
 /** How a level's key writes the label `x`, its nodes ordered `o` inside the labels `outer` (`formNum`). */
-const formNum = (outer: string[], o: string[]) => (x: string): Key => {
+export const formNum = (outer: string[], o: string[]) => (x: string): Key => {
     const i = indexIn(x, o);
     if (i !== undefined) return [1, i];
     const j = indexIn(x, outer);
@@ -207,14 +207,14 @@ const formNum = (outer: string[], o: string[]) => (x: string): Key => {
 };
 
 /** An edge's key, from whichever end gives the lesser key (`formEdgeKey`). */
-const formEdgeKey = (num: (x: string) => Key) => (e: Edge): Key => {
+export const formEdgeKey = (num: (x: string) => Key) => (e: Edge): Key => {
     const k1 = listKey(id, [num(e[0]), listKey(roleKey, e[1].rolesLeft), listKey(roleKey, e[1].rolesRight), num(e[1].labelRight)]);
     const k2 = listKey(id, [num(e[1].labelRight), listKey(roleKey, e[1].rolesRight), listKey(roleKey, e[1].rolesLeft), num(e[0])]);
     return compareKeys(k1, k2) <= 0 ? k1 : k2;
 };
 
 /** Two keys are one key. */
-const keyEq = (a: Key, b: Key) => compareKeys(a, b) === 0;
+export const keyEq = (a: Key, b: Key) => compareKeys(a, b) === 0;
 
 /** The keys, sorted, each once (`setKey`). */
 const setKey = (ks: Key[]): Key =>

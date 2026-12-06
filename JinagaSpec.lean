@@ -61,14 +61,13 @@ import JinagaSpec.Proofs.Page
 import JinagaSpec.Proofs.Noninterference
 import JinagaSpec.Established
 import JinagaSpec.Content
+import JinagaSpec.Proofs.Collapse
 import JinagaSpec.Proofs.Established
-import JinagaSpec.Membership
 import JinagaSpec.Proofs.Content
 import JinagaSpec.ContentCases
 import JinagaSpec.EstablishedCases
 import JinagaSpec.FactReadCases
 import JinagaSpec.StreamCases
-import JinagaSpec.MembershipCases
 import JinagaSpec.ContentCache
 import JinagaSpec.Proofs.ContentCache
 import JinagaSpec.ContentHold
@@ -111,8 +110,6 @@ import JinagaSpec.NormalForm
 import JinagaSpec.Proofs.NormalForm
 import JinagaSpec.Writings
 import JinagaSpec.Proofs.Writings
-import JinagaSpec.Proofs.Membership
-import JinagaSpec.Proofs.SearchComplete
 import JinagaSpec.Proofs.PolicyCheck
 import JinagaSpec.Proofs.StoreOrder
 import JinagaSpec.NormalFormCases

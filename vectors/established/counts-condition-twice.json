@@ -1,5 +1,6 @@
 {"writingFeeds": 2,
  "source": "jinaga-spec#134",
+ "sized": [1],
  "shareText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
  "share":
@@ -21,6 +22,7 @@
           "labelRight": "d"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "requestSize": 6,
  "name": "counts-condition-twice",
  "feedText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x1: Deleted [\n                x1->document: Document = d\n            ]\n        }\n        !E {\n            x2: Deleted [\n                x2->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
@@ -91,6 +93,7 @@
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
  "established": 2,
  "description":
- "The rule `undeletedDocuments` and its filtered feed with the negative condition written twice. Two alike conditions are one, as the canonical key reads conditions as a set, so the feed is one with the rule's filtered feed. A counts check that counted the conditions, not compared them as a set, would refuse it.",
+ "The rule `undeletedDocuments` and its filtered feed with the negative condition written twice. Two alike conditions are one, as the canonical key reads conditions as a set, so the feed is one with the rule's filtered feed. A counts check that counted the conditions, not compared them as a set, would refuse it. The request is collapsed before it is labelled: the repeat dropped, it is no larger than the rule's feed, and the size check leaves it. Labelled as written, it is larger, and the size check would refuse it.",
+ "counted": [1],
  "correspondences": [{"established": 1, "correspondences": [[["g", "g"]]]}],
  "candidates": [1]}

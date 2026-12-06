@@ -1155,10 +1155,11 @@ def streamMutants : List (String × StreamMutant) := [
 /-! ## Mutants of the established feeds (jinaga-spec#134)
 
 One load and one request, parameterized over how the established feeds are
-kept, the counts check, the correspondences, and whether the request stops at
-the first established feed that corresponds. With no field changed they are
-`Rule.established` (`establishHashed_eq`), `Rule.candidates` and
-`Specification.correspondences`. -/
+kept, the counts check, how the request is collapsed (`collapseWith`), the
+size and histogram checks, the correspondences, and whether the request
+stops at the first established feed that corresponds. With no field changed
+they are `Rule.established` (`establishHashed_eq`), `Rule.candidates` and
+`Specification.requestCorrespondences`. -/
 
 /-- `establish`, comparing a hash of each feed's key before the key: the same
 feeds (`establishHashed_eq`), in time the generator can afford on the 6930
@@ -1170,20 +1171,61 @@ def establishHashed (fs : List Specification) : List Specification :=
 theorem establishHashed_eq : establishHashed = establish := funext fun _ =>
   firstOfKeys_congr (fun _ _ => ⟨fun h => (Prod.mk.inj h).2, fun h => by rw [h]⟩) [] _
 
+/-- The first of each class of `xs` under `same`, in order. -/
+def firstBy {α : Type} (same : α → α → Bool) (xs : List α) : List α :=
+  xs.foldl (fun kept x => if kept.any (same · x) then kept else kept ++ [x]) []
+
+/-- The path conditions `Form.collapse` keeps of a level of nodes `ns`
+inside the labels `O`: the first of each edge key. -/
+def keyEdges (O ns : List Name) (es : List Edge) : List Edge := firstOfKeys (formEdgeKey (formNum O ns)) [] es
+
+/-- `Form.collapse`, its path conditions those `edges` keeps, its conditions
+kept the first of each class under `same` inside the labels around them,
+and collapsed themselves only if `deep`. With `keyEdges`, `same` one
+canonical key and `deep`, `Form.collapse`. -/
+def collapseWith (edges : List Name → List Name → List Edge → List Edge) (same : List Name → Form → Form → Bool)
+    (deep : Bool) (O : List Name) : Form → Form
+  | .mk e ns ts es cs =>
+    let N := ns.map (·.name) ++ O
+    .mk e ns ts.eraseDups (edges O (ns.map (·.name)) es)
+      (firstBy (same N) (cs.attach.map fun c => if deep then collapseWith edges same deep N c.1 else c.1))
+termination_by F => sizeOf F
+decreasing_by (have := List.sizeOf_lt_of_mem c.2; simp; omega)
+
+/-- The correspondences of `f` to `e`, labelling the form `r` in place of `f`'s
+request: `Specification.requestCorrespondences` when `r` is the request. -/
+def labelWith (f : Specification) (r : Form) (e : Specification) : List (List (Name × Name)) :=
+  if f.canonical && e.canonical then
+    (bijections f.usedGiven e.usedGiven).filter fun γ => (r.canon (γ.map (·.1))).2 == (e.form.canon (γ.map (·.2))).2
+  else []
+
 structure EstablishedMutant where
   establish : List Specification → List Specification := establishHashed
   counts : Specification → Specification → Bool := Specification.countsAgree
-  correspondences : Specification → Specification → List (List (Name × Name)) := Specification.correspondences
+  /-- The form the size check, the histogram check and the labelling read. -/
+  request : Specification → Form := Specification.request
+  size : Bool := true
+  /-- The histogram check, of the request `r` of `f` against `e`. -/
+  histogram : Specification → Form → Specification → Bool := fun f r e =>
+    (bijections f.usedGiven e.usedGiven).any fun γ => r.histogram (γ.map (·.1)) == e.form.histogram (γ.map (·.2))
+  /-- The correspondences of `f`, its request `r`, to `e`. -/
+  correspondences : Specification → Form → Specification → List (List (Name × Name)) := labelWith
   firstFeed : Bool := false
 
-/-- What a request answers: the places of the established feeds the counts
-check leaves, and each with its correspondences, those with none left out;
-only the first, if the mutant stops there. -/
-def EstablishedMutant.request (m : EstablishedMutant) (est : List Specification) (f : Specification) :
-    List Nat × List (Nat × List (List (Name × Name))) :=
-  let candidates := ((List.range est.length).zip est).filter fun (_, e) => m.counts f e
-  let found := (candidates.map fun (i, e) => (i, m.correspondences f e)).filter (!·.2.isEmpty)
-  (candidates.map (·.1), if m.firstFeed then found.take 1 else found)
+/-- What a request answers: the request's size; the places of the
+established feeds the counts check leaves, of those the size check leaves,
+and of those the histogram check leaves; and each of the last with its
+correspondences, those with none left out; only the first, if the mutant
+stops there. The correspondences are computed by labelling the mutant's
+request, inside the givens of each bijection, against each feed. -/
+def EstablishedMutant.answer (m : EstablishedMutant) (est : List Specification) (f : Specification) :
+    Nat × List Nat × List Nat × List Nat × List (Nat × List (List (Name × Name))) :=
+  let r := m.request f
+  let counted := ((List.range est.length).zip est).filter fun (_, e) => m.counts f e
+  let sized := counted.filter fun (_, e) => !m.size || decide (r.size ≤ e.form.size)
+  let candidates := sized.filter fun (_, e) => m.histogram f r e
+  let found := (candidates.map fun (i, e) => (i, m.correspondences f r e)).filter (!·.2.isEmpty)
+  (r.size, counted.map (·.1), sized.map (·.1), candidates.map (·.1), if m.firstFeed then found.take 1 else found)
 
 def establishedMutants : List (String × EstablishedMutant) := [
   ("established: one feed of each isomorphism class, ignoring which given is which",
@@ -1191,7 +1233,7 @@ def establishedMutants : List (String × EstablishedMutant) := [
   ("established: drop a writing feed only when it is written alike",
     { establish := fun fs => firstOfKeys (describeSpecification ·) [] (fs.filter (·.canonical)) }),
   ("established: keep only the first correspondence",
-    { correspondences := fun f e => (f.correspondences e).take 1 }),
+    { correspondences := fun f r e => (labelWith f r e).take 1 }),
   ("established: stop at the first established feed that corresponds", { firstFeed := true }),
   ("established: compute a correspondence to every established feed", { counts := fun _ _ => true }),
   ("established: count the facts only",
@@ -1200,8 +1242,20 @@ def establishedMutants : List (String × EstablishedMutant) := [
     { counts := fun f e => f.countsAgree e && f.form.conds.length == e.form.conds.length }),
   ("established: counts ignore the used givens' types", { counts := fun f e => f.form.countsAgree e.form }),
   ("established: every bijection of the givens once the feeds are equivalent, ignoring start facts",
-    { correspondences := fun f e => if f.equivalent e then bijections f.usedGiven e.usedGiven else [] }),
+    { correspondences := fun f _ e => if f.equivalent e then bijections f.usedGiven e.usedGiven else [] }),
   ("established: pair the givens in the order they are written",
-    { correspondences := fun f e =>
-        if f.equivalent e then [(f.usedGiven.map (·.name)).zip (e.usedGiven.map (·.name))] else [] })
+    { correspondences := fun f _ e =>
+        if f.equivalent e then [(f.usedGiven.map (·.name)).zip (e.usedGiven.map (·.name))] else [] }),
+  ("request: skip the collapse", { request := (·.form) }),
+  ("request: collapse the top level only",
+    { request := fun f => collapseWith keyEdges (fun N c c' => (c.canon N).2 == (c'.canon N).2) false (f.usedGiven.map (·.name)) f.form }),
+  ("request: collapse conditions whose counts agree",
+    { request := fun f => collapseWith keyEdges (fun _ c c' => c.countsAgree c') true (f.usedGiven.map (·.name)) f.form }),
+  ("request: deduplicate path conditions as written",
+    { request := fun f => collapseWith (fun _ _ es => es.eraseDups) (fun N c c' => (c.canon N).2 == (c'.canon N).2) true
+        (f.usedGiven.map (·.name)) f.form }),
+  ("request: no size check", { size := false }),
+  ("request: no histogram check", { histogram := fun _ _ _ => true }),
+  ("request: histogram with the givens in the order they are written",
+    { histogram := fun f r e => r.histogram (f.usedGiven.map (·.name)) == e.form.histogram (e.usedGiven.map (·.name)) })
 ]

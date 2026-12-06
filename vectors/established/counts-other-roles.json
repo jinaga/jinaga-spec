@@ -1,5 +1,6 @@
 {"writingFeeds": 2,
  "source": "jinaga-spec#134",
+ "sized": [],
  "shareText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
  "share":
@@ -21,6 +22,7 @@
           "labelRight": "d"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "requestSize": 5,
  "name": "counts-other-roles",
  "feedText":
  "(g: Group) {\n    d: Document [\n        d->owner: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n} => x\n",
@@ -80,5 +82,6 @@
  "established": 2,
  "description":
  "The rule `undeletedDocuments` and a feed with as many facts as its feed that stops at the deletion, of the same types, the document reached through `owner` instead of `group`. The counts check refuses it on its roles alone, before any correspondence is computed.",
+ "counted": [],
  "correspondences": [],
  "candidates": []}

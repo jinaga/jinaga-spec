@@ -451,17 +451,15 @@ hash function:
   (a descendant of its share specification not well formed), `notRooted` (a
   match at any depth with no path condition), `userNotBound` (a user query
   that `bound` would refuse with the share specification's givens: it would
-  name nobody), `tooManyWritings` (the share
-  specification's `writingBound` over 1000, jinaga-spec#104's limit) and
-  `notConnectable` (not
-  `connectable`), or null if it accepts it. A port's loader must compute the
+  name nobody) and `notConnectable` (not `connectable`), or null if it
+  accepts it. No rule is refused for its size (jinaga-spec#134):
+  `rule-with-eight-marks`, eight negative conditions on one match, loads. A port's loader must compute the
   same and refuse a policy with any rule it refuses, naming the first; T6 on
   the content read (`admits_local`) asks only that every rule be
   connectable, as a policy it accepts is. The
   negative vectors are `rule-declares-reserved-label`,
   `rule-match-without-a-path`, `rule-user-query-without-a-path`,
-  `user-query-not-bound`, `rule-with-too-many-writings` and
-  `rule-without-connected-order`; the
+  `user-query-not-bound` and `rule-without-connected-order`; the
   handlers answer under their rules all the same. Each rule also carries `normalForm`, the normal form of its share specification
   (`Specification.normalize`, `NormalForm.lean`: unknowns named `u0`, `u1`,
   ... canonically, matches and conditions sorted, projections dropped), which
@@ -521,7 +519,8 @@ below); `rewritten`, the same rules written another way; and `relevant`, for
 each reader, Relevant(u, G) on that store (`Policy.Relevant`: the facts of
 every tuple of a feed of a rule, run with givens under which the rule names
 the reader, and their ancestors, sorted). A rule's feeds are those of every
-writing of it that connects every feed (`Rule.feeds`), so the reads and
+writing of it that connects every feed (its established feeds,
+`Rule.established`, one of each class, jinaga-spec#134), so the reads and
 Relevant(u, G) must be the same under `rules` and under `rewritten`
 (`Policy.distributes_rewrite`, `Policy.relevant_rewrite`).
 `rule-feed-not-joined`: the author-first proof is distributed under the
@@ -756,46 +755,6 @@ form on every vector it runs on, those of at most 1000 leaves (not
 1000 leaves, nor `cycle-family-2` to `-4`, past 20 unknowns). The runner
 prints the vectors each mutant is not run on.
 
-## `membership/<name>.json`
-
-A rule's share specification and a requested feed, with the correspondences
-under which the feed is one of the rule's (jinaga-spec#116): the maps of the
-feed's givens to the rule's normal form's for which some feed of a writing
-that connects every feed is one with it (`Rule.correspondencesOf`, decided
-without listing the writings, `JinagaSpec/Membership.lean`). Generated from
-`JinagaSpec/MembershipCases.lean`; the generator checks each against every
-writing (`writingFeedsOf`) where they can be enumerated, and the Hamiltonian
-instances against `Digraph.hasHamPath`.
-
-```jsonc
-{
-  "name": "hamiltonian-two-cycle",
-  "description": "...",
-  "share": { ... }, "shareText": "...",  // the rule's share specification
-  "normalForm": { ... },                 // Specification.normalize of it
-  "feed": { ... }, "feedText": "...",    // the requested feed
-  "correspondences": [[["g", "g"]]]      // empty: the rule does not share the feed
-}
-```
-
-A port must find exactly `correspondences`, in that order, and the normal
-form `normalForm`. The vectors include the eight-negative rule
-(`rule-with-too-many-writings`), which is decided without its 1025 feeds, and
-the Hamiltonian construction, on which deciding membership is NP-hard. Four
-mutants of the definition are each caught by one named here (`check-feeds
-mutants`): a correspondence that need not be one to one
-(`hamiltonian-two-cycle`), one that ignores roles (`hamiltonian-converging`),
-only the writing the rule is written in (`hamiltonian-path-extra-edge`,
-`membership-arrives-other-writing`), and feeds with no restore branches
-(`restore-feed`). Five mutants of the fragment are each caught by one named
-here too: the search trusted on positive conditions
-(`membership-positive-one-match`), on equalities (`membership-equality`), on
-child specifications (`membership-child-specification`) and on a label
-declared twice (`membership-reused-label`), and the search's `unknown` not
-left to the definition ("fallback dropped", `membership-suffix-connects`).
-`ports/typescript/run-membership-vectors.ts` (`npm run membership`) runs them,
-the fragment mutants included.
-
 ## `established/<name>.json`
 
 A rule's share specification, its established feeds, and optionally a
@@ -814,7 +773,10 @@ requested feed with what the request finds (jinaga-spec#134,
   "establishedFeeds": [ ... ],           // and which, in order, where at most 16
   "establishedFeedsText": [ "..." ],
   "feed": { ... }, "feedText": "...",    // a request vector only: the requested feed
-  "candidates": [4],                     // places of the established feeds the counts check leaves
+  "requestSize": 17,                     // Form.size of its request (Specification.request, collapsed)
+  "counted": [4],                        // places of the established feeds the counts check leaves
+  "sized": [4],                          // of those, the ones no smaller than the request
+  "candidates": [4],                     // of those, the ones whose histogram is the request's
   "correspondences": [                   // each candidate that corresponds, with every correspondence
     { "established": 4, "correspondences": [[["g", "g"]]] }
   ]
@@ -823,8 +785,9 @@ requested feed with what the request finds (jinaga-spec#134,
 
 A port must find as many writing feeds and established feeds, the same
 established feeds in the same order where they are listed, and for a request
-the same `candidates` and `correspondences`. Ten mutants are each caught by
-a vector that names it (`lake exe vectors` checks them): dedup by plain
+the same `requestSize`, `counted`, `sized`, `candidates` and
+`correspondences`. Seventeen mutants are each caught by a vector that names it
+(`lake exe vectors` checks them): dedup by plain
 isomorphism (`load-swapped-givens`) or by written form (`load-three-tags`);
 only the first correspondence, or the givens paired in written order
 (`tied-givens-second-correspondence`); stop at the first established feed
@@ -832,9 +795,20 @@ that corresponds, or take every bijection of the givens once the feeds are
 equivalent, ignoring start facts (`swapped-rule-givens`); no counts check
 (`counts-larger-than-every-feed`); count facts only (`counts-other-roles`);
 count conditions as a multiset (`counts-condition-twice`); ignore the used
-givens' types (`counts-fewer-givens`). `load-eight-negatives` (6930 writing feeds, 1025
-established) measures the load. `ports/typescript/run-established-vectors.ts`
-(`npm run established`) runs them. The two fact-read vectors
+givens' types (`counts-fewer-givens`); skip the collapse
+(`counts-condition-twice`); collapse the top level only
+(`collapse-edge-both-ends`, a path condition written from both ends inside
+a filter's condition, and `collapse-nested-repeat`, by the request's size);
+deduplicate path conditions as written, not by edge key
+(`collapse-edge-both-ends`, and `collapse-edge-both-ends-top` at the top
+level);
+collapse conditions whose counts agree, or no size check
+(`collapse-conditions-that-differ`); no histogram check
+(`histogram-star-against-chain`); the histogram with the givens in written
+order (`swapped-rule-givens`). `load-eight-negatives` (6930 writing feeds,
+1025 established) measures the load. `ports/typescript/run-established-vectors.ts`
+(`npm run established`) runs them, and runs the request with each mutant but
+the two that change the load, each of which must fail some vector. The two fact-read vectors
 `tied-givens-second-correspondence` and `swapped-rule-givens` show the same
 cases through a read.
 
@@ -943,9 +917,10 @@ per feed (`Policy.distributes`): the feeds of a read are `buildFeeds` of its
 specification, renamed first (`withDistinctLabels`), each run with the facts
 the read's givens bind to the givens it uses (`Proof.feeds`); the read needs
 at least one feed, and every feed must have the canonical form of some feed of
-some rule (`Rule.feeds`: the feeds of every writing of its share
-specification, in an order the scope allows, that connects every feed, not
-only of the order it is written in; `feeds-of-another-order`), tuple included, under whose correspondence
+some rule (`Rule.established`: one of each class of the feeds of every
+writing of its share specification, in an order the scope allows, that
+connects every feed, not only of the order it is written in;
+`feeds-of-another-order`), tuple included, under whose correspondence
 the rule names the reader; different feeds may use different rules. It is
 also refused (403) unless every label the projection names, at every depth,
 as a fact, a field or a hash, is not an input (`Specification.isInput`: a
@@ -1081,8 +1056,8 @@ wake nothing: a fact no inverse reaches, and another reader's membership),
 declaring a label twice or given the wrong number of facts: 400, and a
 document saved wakes nothing) and
 `membership-arrives-other-writing` (the reader's membership wakes a stream
-of a feed that only another writing of the rule has, `Rule.feeds`,
-jinaga-spec#104; a port that finds the user queries from the rule's feeds in
+of a feed that only another writing of the rule has, `Rule.established`,
+jinaga-spec#104 and #134; a port that finds the user queries from the rule's feeds in
 the order it is written misses it). The anonymous cases (jinaga-spec#118,
 `"user": null`): `anonymous-subscriber` (refused 401 with
 `"wwwAuthenticate": "Bearer"`; a membership, which no user query can make

@@ -300,14 +300,20 @@ theorem sameUnder_congr {α β : Type} {r r' : α → β → Bool} {xs : List α
 theorem fresh_congr {lam π π' : List (Name × Name)} (h : ∀ p, p ∈ π ↔ p ∈ π') : fresh lam π = fresh lam π' := by
   rw [Bool.eq_iff_iff, fresh_iff, fresh_iff]; simp only [h]
 
+theorem related_congr {π π' : List (Name × Name)} (h : ∀ p, p ∈ π ↔ p ∈ π') (a b : Name) :
+    related π a b = related π' a b := by
+  rw [related, related, Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, h]
+
+theorem edgeRelated_congr {π π' : List (Name × Name)} (h : ∀ p, p ∈ π ↔ p ∈ π') (d d' : Edge) :
+    edgeRelated π d d' = edgeRelated π' d d' := by
+  simp only [edgeRelated, related_congr h]
+
 /-- Two correspondences that hold the same pairs relate the same forms. -/
 theorem Form.equiv_congr : ∀ (F G : Form) {π π' : List (Name × Name)}, (∀ p, p ∈ π ↔ p ∈ π') →
     F.equiv π G = F.equiv π' G
   | .mk e ns ts es cs, .mk e' ns' ts' es' cs', π, π', h => by
-    have hr : ∀ a b, related π a b = related π' a b := fun a b => by
-      rw [related, related, Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, h]
-    have hl : labelRelated π = labelRelated π' := by funext l l'; simp only [labelRelated, hr]
-    have he : edgeRelated π = edgeRelated π' := by funext d d'; simp only [edgeRelated, hr]
+    have hl : labelRelated π = labelRelated π' := by funext l l'; simp only [labelRelated, related_congr h]
+    have he : edgeRelated π = edgeRelated π' := funext fun d => funext (edgeRelated_congr h d)
     have hc : ∀ c ∈ cs, ∀ c' ∈ cs',
         ((bijections c.nodes c'.nodes).any fun lam => fresh lam π && c.equiv (lam ++ π) c') =
           ((bijections c.nodes c'.nodes).any fun lam => fresh lam π' && c.equiv (lam ++ π') c') := by
@@ -428,6 +434,9 @@ is closed over its nodes and `O`: the forms a canonical key is taken of. -/
 def Form.Wf (O : List Name) (F : Form) : Prop :=
   (F.nodes.map (·.name)).Nodup ∧ (∀ l ∈ F.nodes, l.name ∉ O) ∧ F.Closed (F.nodes.map (·.name) ++ O)
 
+theorem Form.Wf.congr {F : Form} {O O' : List Name} (hm : ∀ x, x ∈ O ↔ x ∈ O') (h : F.Wf O) : F.Wf O' :=
+  ⟨h.1, fun l hl h' => h.2.1 l hl ((hm _).2 h'), Form.closed_congr F (fun x => by simp only [List.mem_append, hm]) h.2.2⟩
+
 theorem Form.canon_perm (O : List Name) (F : Form) (col : Name → List Nat) (hnd : (F.nodes.map (·.name)).Nodup) :
     (F.canon O col).1.Perm (F.nodes.map (·.name)) := by
   obtain ⟨o, ho, h⟩ := Form.canon_eq O F col
@@ -498,10 +507,8 @@ theorem canon_nodeKeys {F G : Form} {O O' : List Name} {col col' : Name → List
 order `o`, is well formed inside `O ++ o`. -/
 theorem Form.wf_cond {O o N : List Name} {c : Form} (hp : ∀ x, x ∈ o ↔ x ∈ N)
     (h : (c.nodes.map (·.name)).Nodup ∧ (∀ l ∈ c.nodes, l.name ∉ N ++ O) ∧ c.Closed (c.nodes.map (·.name) ++ (N ++ O))) :
-    c.Wf (O ++ o) := by
-  have hm : ∀ x, x ∈ N ++ O ↔ x ∈ O ++ o := fun x => by simp only [List.mem_append, hp]; exact or_comm
-  exact ⟨h.1, fun l hl hO => h.2.1 l hl ((hm _).2 hO),
-    Form.closed_congr c (fun x => by simp only [List.mem_append] at hm ⊢; rw [hm]) h.2.2⟩
+    c.Wf (O ++ o) :=
+  Form.Wf.congr (fun x => by simp only [List.mem_append, hp]; exact or_comm) h
 
 /-- **The pairing by canonical places**: if the canonical orders, paired by
 place, relate two well-formed forms of one key, so do the nodes of the first

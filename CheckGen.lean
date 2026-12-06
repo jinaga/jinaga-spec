@@ -3,7 +3,7 @@ import JinagaSpec
 /-!
 # Random specifications and graphs
 
-Shared by `check-feeds claims`, `check-inverse dump`, and the random vectors
+Shared by `check-inverse dump` and the random vectors
 `lake exe vectors` draws. Every specification `genSpec` makes is well scoped
 by construction.
 -/
@@ -359,29 +359,6 @@ def givenIds (s : Specification) (env : Env) : List FactId := s.given.filterMap 
 def replica (s : Specification) (g : Graph) (env : Env) (D : List FactId) (extra : List FactId) : Graph :=
   let held := closure g (D ++ givenIds s env ++ extra)
   g.filter (held.contains ·.id)
-
-/-- The matches, at every depth of condition. -/
-partial def matchCount (ms : List Match) : Nat :=
-  ms.foldl (fun n m => n + 1 + m.conditions.foldl (fun k c => match c with
-    | .existential _ ns => k + matchCount ns
-    | .path _ => k) 0) 0
-
-/-- The matches of a projection's child specifications, at every depth. -/
-partial def projectionMatchCount : Projection → Nat
-  | .fact _ => 0
-  | .composite cs => cs.foldl (fun n c => match c with
-    | .specification _ ms p => n + matchCount ms + projectionMatchCount p
-    | _ => n) 0
-
-/-- The matches of a specification, at every depth, its child
-specifications' included. -/
-def writtenSize (s : Specification) : Nat := matchCount s.matchList + projectionMatchCount s.projection
-
-/-- The most matches, at every depth, of a specification `check-feeds claims`
-takes as a rule's share specification: a rule's feeds enumerate its writings
-(`Rule.feeds`), which grow exponentially with them, and `check-feeds`
-compares them with every order, which grows factorially. -/
-def maxWritten : Nat := 5
 
 /-- For `lake exe check mutants`, `check-inverse mutants` and `check-feeds
 mutants`: print which named vectors catch each mutant, and fail if one is

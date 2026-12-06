@@ -11,16 +11,22 @@
 // writing feeds equivalent only with two of the rule's givens swapped are two
 // established feeds, since the rule's user query reads its givens by name.
 //
-// A request tests a feed against the established feeds the counts check
-// leaves (`candidates`, `countsAgree`), and keeps every correspondence to
-// each, not the first (./content-store.ts, `assignments`). In Lean, that is
-// proved to admit exactly what every writing feed admits, under every
-// correspondence (`Rule.covers_iff`), and the counts check is proved never to
-// refuse an equivalence (`countsAgree_of_correspondence`).
+// A request tests the feed against the established feeds the counts check
+// leaves (`countsAgree`). Once one passes, the feed is collapsed (`collapse`,
+// `request`, built once, `lazyRequest`): each repeated typed fact, path
+// condition and condition dropped, innermost first. Then it keeps those no smaller than the request (`size`), then those whose
+// colour-refinement histogram is the request's (`histogramsAgree`):
+// `candidates`. It labels the request against each and keeps every
+// correspondence, not the first (`requestCorrespondences`; ./content-store.ts,
+// `assignments`). In Lean, that is proved to admit exactly what every writing
+// feed admits, under every correspondence (`Rule.covers_iff`), no pre-check
+// to refuse a correspondence (`Rule.mem_candidates`), and the request's cost
+// to be bounded by the established feeds (`Rule.request_cost`).
 
-import { canon, canonical, form, rolesEq, sameUnder, usedGiven } from "./canonical.ts";
-import type { Form } from "./canonical.ts";
-import { compareKeys } from "./label.ts";
+import { bijections, canon, canonical, eraseDups, form, formEdgeKey, formGraph, formNum, keyEq, labelEq, noColour, rolesEq,
+    sameUnder, usedGiven } from "./canonical.ts";
+import type { Form, Pairs } from "./canonical.ts";
+import { compareKeys, invariant } from "./label.ts";
 import type { Key } from "./label.ts";
 import type { Label, Specification } from "./well-formed.ts";
 
@@ -67,6 +73,68 @@ export const formCountsAgree = (F: Form, G: Form): boolean =>
 export const countsAgree = (f: Specification, e: Specification): boolean =>
     isPerm(usedGiven(f).map(l => l.type), usedGiven(e).map(l => l.type)) && formCountsAgree(form(f), form(e));
 
-/** The established feeds the counts check leaves for the requested feed (`Rule.candidates`). */
-export const candidates = (established: Specification[], f: Specification): Specification[] =>
-    established.filter(e => countsAgree(f, e));
+/**
+ * The established feeds the counts check, then the size check, then the histogram check leave for the requested
+ * feed (`Rule.candidates`). The request `r` is built only once some established feed passes the counts check, as
+ * `Rule.candidates` reads it only after: a request no established feed counts as is refused before it is collapsed.
+ */
+export const candidates = (established: Specification[], f: Specification, r: () => Form = lazyRequest(f)): Specification[] =>
+    established.filter(e => countsAgree(f, e) && size(r()) <= size(form(e)) && histogramsAgree(f, e, r()));
+
+/* ---------------- The request (jinaga-spec#134, phase 2) ---------------- */
+
+/** The items but those whose key one before them has: the first of each key (`firstOfKeys`). */
+export function firstOfKeys<T>(key: (x: T) => Key, xs: T[]): T[] {
+    const seen: Key[] = [], out: T[] = [];
+    for (const x of xs) {
+        const k = key(x);
+        if (seen.some(s => keyEq(s, k))) continue;
+        seen.push(k);
+        out.push(x);
+    }
+    return out;
+}
+
+/**
+ * The collapsed form inside the labels `outer` (`Form.collapse`): its typed facts each once, its path conditions
+ * the first of each edge key, and its conditions, each collapsed inside its nodes and `outer`, the first of each
+ * canonical key there.
+ */
+export function collapse(outer: string[], F: Form): Form {
+    const names = F.nodes.map(l => l.name);
+    const N = [...names, ...outer];
+    return {
+        exists: F.exists, nodes: F.nodes, typed: eraseDups(F.typed, labelEq),
+        edges: firstOfKeys(formEdgeKey(formNum(outer, names)), F.edges),
+        conds: firstOfKeys(c => canon(N, c)[1], F.conds.map(c => collapse(N, c))),
+    };
+}
+
+/** The size of a form: one for each level, fact, typed fact and path condition, at every depth (`Form.size`). */
+export const size = (F: Form): number =>
+    1 + F.nodes.length + F.typed.length + F.edges.length + F.conds.reduce((n, c) => n + size(c), 0);
+
+/** The request of a requested feed: its form, collapsed inside its used givens (`Specification.request`). */
+export const request = (f: Specification): Form => collapse(usedGiven(f).map(l => l.name), form(f));
+
+/** `request(f)`, built the first time it is read and kept. */
+export function lazyRequest(f: Specification): () => Form {
+    let r: Form | undefined;
+    return () => r ??= request(f);
+}
+
+/** A form's colour-refinement histogram inside the labels `outer` (`Form.histogram`). */
+export const histogram = (outer: string[], F: Form): Key => invariant(formGraph(outer, noColour, F));
+
+/** The histogram check of `f`, its request `r`, against `e` (`Specification.histogramsAgree`). */
+export const histogramsAgree = (f: Specification, e: Specification, r: Form = request(f)): boolean =>
+    bijections(usedGiven(f), usedGiven(e)).some(gamma =>
+        keyEq(histogram(gamma.map(p => p[0]), r), histogram(gamma.map(p => p[1]), form(e))));
+
+/** The correspondences of `f` to `e`, labelling `f`'s request (`Specification.requestCorrespondences`). */
+export function requestCorrespondences(f: Specification, e: Specification, r: Form = request(f)): Pairs[] {
+    if (!(canonical(f) && canonical(e))) return [];
+    const G = form(e);
+    return bijections(usedGiven(f), usedGiven(e)).filter(gamma =>
+        keyEq(canon(gamma.map(p => p[0]), r)[1], canon(gamma.map(p => p[1]), G)[1]));
+}

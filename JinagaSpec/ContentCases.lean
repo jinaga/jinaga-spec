@@ -484,8 +484,8 @@ def markTypes : List String :=
 /-- `(g: Group) { d: Document [ d->group: Group = g, !E { x1: Deleted [
 x1->document: Document = d ] }, …, !E { x8: Superseded [ … ] } ] } => d`: a
 group's documents with none of eight marks. Eight negative conditions on one
-match: their writings' bound is `2 · (1 + 8 · 2⁷) = 2050`
-(`Specification.writingBound`), over the loader's limit of 1000. -/
+match: 6930 writing feeds, 1025 established feeds (`load-eight-negatives`),
+which a loader enumerates once (jinaga-spec#134). -/
 def unmarkedDocuments : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" (path [role "group" "Group"] "g" ::
     (markTypes.zipIdx.map fun (t, i) => notExists [unknown s!"x{i + 1}" t [path [role "document" "Document"] "d"]]))] (fact "d")
@@ -804,9 +804,9 @@ def contentCases : List ContentCase := [
     "jinaga-spec#101, jinaga-spec#104"
     planStored
     [] documentsInGroup [{ share := lopsided 4, user := none }],
-  make "rule-with-too-many-writings"
-    "The rule shares, with the group's members, a group's documents with none of eight marks: one match with eight negative conditions, `(g: Group) { d: Document [d->group: Group = g, !E { x1: Deleted [x1->document: Document = d] }, …, !E { x8: Superseded [x8->document: Document = d] }] } => d`. Its bound on its writings is 2 · (1 + 8 · 2⁷) = 2050 (`Specification.writingBound`), over 1000: a loader refuses the policy, naming the rule (`refusal` `tooManyWritings`, `Rule.check`, jinaga-spec#101 with jinaga-spec#104's limit), before it enumerates them. Run all the same, Alice's proof, a group's documents, has another canonical form: 403."
-    "jinaga-spec#101, jinaga-spec#104"
+  make "rule-with-eight-marks"
+    "The rule shares, with the group's members, a group's documents with none of eight marks: one match with eight negative conditions, `(g: Group) { d: Document [d->group: Group = g, !E { x1: Deleted [x1->document: Document = d] }, …, !E { x8: Superseded [x8->document: Document = d] }] } => d`. Its writings are many (6930 writing feeds, 1025 established feeds, `load-eight-negatives`), and the loader refuses no rule for its size (jinaga-spec#113, jinaga-spec#134): the policy's complexity is its author's choice, paid once at load, and it bounds what a request costs. The policy loads (`refusal` null). Alice's proof, a group's documents, has another canonical form: 403."
+    "jinaga-spec#101, jinaga-spec#104, jinaga-spec#134"
     (planStored ++ [.read alice 10 [1]])
     [] documentsInGroup [{ share := unmarkedDocuments, user := some groupMembers }],
   { make "rule-feed-not-joined"

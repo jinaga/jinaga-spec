@@ -1,0 +1,121 @@
+{"writingFeeds": 2,
+ "source": "jinaga-spec#134",
+ "sized": [1],
+ "shareText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n            y: Reason [\n                y->deleted: Deleted = x\n            ]\n        }\n    ]\n} => d\n",
+ "share":
+ {"projection": {"type": "fact", "label": "d"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"}]},
+       {"unknown": {"type": "Reason", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+          "labelRight": "x"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "requestSize": 8,
+ "name": "collapse-edge-both-ends",
+ "feedText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n            y: Reason [\n                y->deleted: Deleted = x\n            ]\n            w: Deleted [\n                w = x\n                w = y->deleted: Deleted\n            ]\n        }\n    ]\n} => d\n",
+ "feed":
+ {"projection": {"type": "fact", "label": "d"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"}]},
+       {"unknown": {"type": "Reason", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+          "labelRight": "x"}]},
+       {"unknown": {"type": "Deleted", "name": "w"},
+        "conditions":
+        [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "x"},
+         {"type": "path",
+          "rolesRight": [{"predecessorType": "Deleted", "name": "deleted"}],
+          "rolesLeft": [],
+          "labelRight": "y"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "establishedFeedsText":
+ ["(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Deleted [\n        u1->document: Document = u0\n    ]\n    u2: Reason [\n        u2->deleted: Deleted = u1\n    ]\n}\n",
+  "(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n        !E {\n            u1: Deleted [\n                u1->document: Document = u0\n            ]\n            u2: Reason [\n                u2->deleted: Deleted = u1\n            ]\n        }\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Deleted", "name": "u1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "u0"}]},
+    {"unknown": {"type": "Reason", "name": "u2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+       "labelRight": "u1"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Deleted", "name": "u1"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "u0"}]},
+        {"unknown": {"type": "Reason", "name": "u2"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+           "labelRight": "u1"}]}],
+       "exists": false}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "established": 2,
+ "description":
+ "The rule `deletedWithReason`, a group's documents not deleted with a reason, and its filtered feed with the reason's path condition written again from the deletion's end (`deletedWithReasonBothEnds`). The two are one edge, read from either end (`formEdgeKey`), so the request keeps one and is the rule's filtered feed, size 8, and corresponds. The repeat is inside the filter's condition, one level deep, where the counts check lets it through: collapsed at the top level only the request keeps both, size 9, and the size check refuses a feed the rule has; so does deduplicating path conditions as written, which does not see that the two are one.",
+ "counted": [1],
+ "correspondences": [{"established": 1, "correspondences": [[["g", "g"]]]}],
+ "candidates": [1]}

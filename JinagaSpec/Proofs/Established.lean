@@ -1,5 +1,5 @@
 import JinagaSpec.Content
-import JinagaSpec.Proofs.Correspond
+import JinagaSpec.Proofs.Collapse
 
 /-!
 # Established feeds (jinaga-spec#134)
@@ -28,74 +28,6 @@ their keys agree inside any order of the givens, so the key comparison of
 `Specification.correspondences` composes.
 -/
 namespace JinagaSpec
-
-/-! ## The first of each key -/
-
-section
-variable {β : Type} [BEq β] {key : Specification → β}
-
-theorem mem_of_mem_firstOfKeys : ∀ {seen : List β} {fs : List Specification} {f : Specification},
-    f ∈ firstOfKeys key seen fs → f ∈ fs
-  | _, [], _, h => by simp [firstOfKeys] at h
-  | _, _ :: _, _, h => by
-    simp only [firstOfKeys] at h
-    split at h
-    · exact List.mem_cons_of_mem _ (mem_of_mem_firstOfKeys h)
-    · rcases List.mem_cons.1 h with rfl | h
-      · exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ (mem_of_mem_firstOfKeys h)
-
-variable [LawfulBEq β]
-
-/-- Each specification's key is one of `seen`, or one kept has it. -/
-theorem firstOfKeys_complete : ∀ {seen : List β} {fs : List Specification} {f : Specification}, f ∈ fs →
-    key f ∈ seen ∨ ∃ e ∈ firstOfKeys key seen fs, key e = key f
-  | _, [], _, h => by simp at h
-  | seen, x :: fs, f, h => by
-    simp only [firstOfKeys]
-    split
-    · rcases List.mem_cons.1 h with rfl | h
-      · exact .inl (List.contains_iff_mem.1 ‹_›)
-      · exact firstOfKeys_complete h
-    · rcases List.mem_cons.1 h with rfl | h
-      · exact .inr ⟨_, List.mem_cons_self, rfl⟩
-      · rcases firstOfKeys_complete (seen := key x :: seen) h with h | ⟨e, he, hk⟩
-        · rcases List.mem_cons.1 h with h | h
-          · exact .inr ⟨x, List.mem_cons_self, h.symm⟩
-          · exact .inl h
-        · exact .inr ⟨e, List.mem_cons_of_mem _ he, hk⟩
-
-/-- The keys kept are none of `seen`, and each is kept once. -/
-theorem firstOfKeys_distinct : ∀ {seen : List β} {fs : List Specification},
-    (∀ e ∈ firstOfKeys key seen fs, key e ∉ seen) ∧ (firstOfKeys key seen fs).Pairwise (key · ≠ key ·)
-  | _, [] => by simp [firstOfKeys]
-  | seen, x :: fs => by
-    simp only [firstOfKeys]
-    split
-    · exact firstOfKeys_distinct
-    · rename_i hx
-      have ⟨hn, hp⟩ := firstOfKeys_distinct (seen := key x :: seen) (fs := fs)
-      refine ⟨fun e he => ?_, List.pairwise_cons.2 ⟨fun e he h => hn e he (h ▸ List.mem_cons_self), hp⟩⟩
-      rcases List.mem_cons.1 he with rfl | he
-      · exact fun h => hx (List.contains_iff_mem.2 h)
-      · exact fun h => hn e he (List.mem_cons_of_mem _ h)
-
-/-- Two keys that tell the same specifications apart keep the same ones. An
-implementation may so compare a hash of the key before the key. -/
-theorem firstOfKeys_congr {γ : Type} [BEq γ] [LawfulBEq γ] {key' : Specification → γ}
-    (h : ∀ f g, key' f = key' g ↔ key f = key g) :
-    ∀ (ss fs : List Specification), firstOfKeys key' (ss.map key') fs = firstOfKeys key (ss.map key) fs
-  | _, [] => rfl
-  | ss, f :: fs => by
-    have hc : (ss.map key').contains (key' f) = (ss.map key).contains (key f) := by
-      rw [Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, List.mem_map, List.mem_map]
-      exact exists_congr fun g => and_congr_right fun _ => h g f
-    simp only [firstOfKeys, hc]
-    split
-    · exact firstOfKeys_congr h ss fs
-    · exact congrArg (f :: ·) (firstOfKeys_congr h (f :: ss) fs)
-
-end
 
 /-! ## One established feed -/
 
@@ -199,19 +131,133 @@ theorem countsAgree_of_correspondence {f e : Specification} {γ : List (Name × 
   simp only [Specification.countsAgree, Bool.and_eq_true, List.isPerm_iff]
   exact ⟨hty ▸ hys.map _, Form.countsAgree_of_equiv _ _ heq (hnty ▸ hns.map _)⟩
 
+/-! ## The request -/
+
+/-- A canonical specification's form is well formed inside its used givens,
+which are named once. -/
+theorem Specification.form_setup {f : Specification} (hf : f.canonical = true) :
+    f.form.Wf (f.usedGiven.map (·.name)) ∧ (f.usedGiven.map (·.name)).Nodup :=
+  ⟨Specification.form_wf hf (.refl _), (canonical_spec hf).1⟩
+
+/-- **The request means what the feed means**: on every graph, the same
+solutions. -/
+theorem Specification.request_sat {g : Graph} {f : Specification} (hf : f.canonical = true) (σ : Env) :
+    f.request.Sat g σ ↔ f.form.Sat g σ :=
+  Form.collapse_sat (Specification.form_setup hf).1 (Specification.form_setup hf).2 σ
+
+/-- **Labelling the request finds the feed's correspondences**, all and
+only. -/
+theorem requestCorrespondences_eq (f e : Specification) : f.requestCorrespondences e = f.correspondences e := by
+  unfold Specification.requestCorrespondences Specification.correspondences
+  split
+  · rename_i hc
+    obtain ⟨hF, hU⟩ := Specification.form_setup (Bool.and_eq_true _ _ ▸ hc).1
+    refine List.filter_congr fun γ hb => ?_
+    rw [(mem_bijections hb).1, Specification.request, Form.collapse_key hF hU hU fun _ => .rfl]
+  · rfl
+
+/-- What a correspondence `γ` of `f` to `e` says of the request: it and `e`'s
+form are well formed inside `γ`'s two sides, each named once, of one length,
+and have one key inside them. -/
+theorem request_of_correspondence {f e : Specification} {γ : List (Name × Name)} (hγ : γ ∈ f.correspondences e) :
+    f.request.Wf (γ.map (·.1)) ∧ e.form.Wf (γ.map (·.2)) ∧ (γ.map (·.1)).Nodup ∧ (γ.map (·.2)).Nodup ∧
+      (γ.map (·.1)).length = (γ.map (·.2)).length ∧ (f.request.canon (γ.map (·.1))).2 = (e.form.canon (γ.map (·.2))).2 ∧
+      γ.map (·.1) = f.usedGiven.map (·.name) := by
+  rw [← requestCorrespondences_eq] at hγ
+  unfold Specification.requestCorrespondences at hγ
+  split at hγ
+  · rename_i hc
+    obtain ⟨hf, he⟩ := Bool.and_eq_true _ _ ▸ hc
+    obtain ⟨hb, hk⟩ := List.mem_filter.1 hγ
+    obtain ⟨h1, h2⟩ := mem_bijections hb
+    obtain ⟨hF, hU⟩ := Specification.form_setup hf
+    rw [h1] at hk ⊢
+    exact ⟨Form.collapse_wf _ hF, Specification.form_wf he h2, hU, h2.nodup_iff.2 (canonical_spec he).1,
+      by rw [← h1]; simp, beq_iff_eq.1 hk, rfl⟩
+  · simp at hγ
+
+/-- **The size check never refuses a correspondence**: the request is no
+larger than any feed it corresponds to. -/
+theorem size_of_correspondence {f e : Specification} {γ : List (Name × Name)} (hγ : γ ∈ f.correspondences e) :
+    f.request.size ≤ e.form.size := by
+  obtain ⟨-, hG, -, hV, hl, hk, h1⟩ := request_of_correspondence hγ
+  have hf := (mem_correspondences.1 hγ).1
+  obtain ⟨hF, hU⟩ := Specification.form_setup hf
+  rw [h1] at hk hl
+  exact Form.collapse_size _ _ hF hU (fun _ => .rfl) hG hU hV hl hk
+
+/-- **The histogram check never refuses a correspondence.** -/
+theorem histogramsAgree_of_correspondence {f e : Specification} {γ : List (Name × Name)} (hγ : γ ∈ f.correspondences e) :
+    f.histogramsAgree e = true := by
+  obtain ⟨hF, hG, hU, hV, hl, hk, -⟩ := request_of_correspondence hγ
+  exact List.any_eq_true.2 ⟨γ, (mem_correspondences.1 hγ).2.2.1, beq_iff_eq.2 (Form.histogram_of_key hU hV hl hF hG hk)⟩
+
+/-- **No pre-check refuses a correspondence**: an established feed the
+requested feed corresponds to is a candidate. -/
+theorem Rule.mem_candidates {R : Rule} {f e : Specification} {γ : List (Name × Name)} (he : e ∈ R.established)
+    (hγ : γ ∈ f.correspondences e) : e ∈ R.candidates f :=
+  List.mem_filter.2 ⟨he, by
+    simp only [countsAgree_of_correspondence hγ, size_of_correspondence hγ, histogramsAgree_of_correspondence hγ,
+      decide_true, Bool.and_self]⟩
+
 /-- **A feed larger than every established feed is refused by the counts
 check**: no established feed is left to compute a correspondence to, so the
 rule covers it for no reader. -/
 theorem Rule.candidates_larger {R : Rule} {f : Specification}
     (h : ∀ e ∈ R.established, e.form.nodes.length < f.form.nodes.length) : R.candidates f = [] :=
   List.filter_eq_nil_iff.2 fun e he hc => by
-    have := Form.countsAgree_length (Bool.and_eq_true _ _ ▸ hc).2
-    exact Nat.lt_irrefl _ (this ▸ h e he)
+    simp only [Bool.and_eq_true] at hc
+    exact Nat.lt_irrefl _ (Form.countsAgree_length (Bool.and_eq_true _ _ ▸ hc.1.1).2 ▸ h e he)
+
+/-! ## What a request costs -/
+
+theorem sum_le_length_mul {α : Type} {g : α → Nat} {c : Nat} : ∀ {l : List α}, (∀ x ∈ l, g x ≤ c) →
+    (l.map g).sum ≤ l.length * c
+  | [], _ => Nat.zero_le _
+  | x :: l, h => by
+    have := sum_le_length_mul (l := l) fun y hy => h y (List.mem_cons_of_mem _ hy)
+    have := h x List.mem_cons_self
+    simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul]
+    omega
+
+/-- There are at most `|ys|^|xs|` bijections of `xs` onto `ys`. -/
+theorem bijections_length : ∀ (xs ys : List Label), (bijections xs ys).length ≤ ys.length ^ xs.length
+  | [], [] => by simp [bijections]
+  | [], _ :: _ => by simp [bijections]
+  | x :: xs, ys => by
+    rw [bijections, List.length_flatMap, List.length_cons, Nat.pow_succ, Nat.mul_comm]
+    refine Nat.le_trans (sum_le_length_mul (c := ys.length ^ xs.length) fun y _ => ?_)
+      (Nat.mul_le_mul_right _ (((eraseDups_sublist _).trans List.filter_sublist).length_le))
+    rw [List.length_map]
+    exact Nat.le_trans (bijections_length xs _) (Nat.pow_le_pow_left List.length_erase_le _)
+
+/-- **What a request costs is bounded by the policy** (jinaga-spec#134): the
+feeds a request is labelled against, its candidates, are some of the rule's
+established feeds, and each one passed the counts check, is no smaller than
+the request, has as many facts and used givens, and is tried with at most
+`k^k` bijections of the givens for its `k` used givens. What is labelled is
+so bounded by the policy. Building the request's form comes before these
+checks; collapsing it, only after some established feed passes the counts
+check (`docs/findings.md`, "Established feeds: the request, collapsed
+and bounded", residual cost). -/
+theorem Rule.request_cost (R : Rule) (f : Specification) :
+    (R.candidates f).Sublist R.established ∧
+    ∀ e ∈ R.candidates f, e ∈ R.established ∧ f.countsAgree e = true ∧ f.request.size ≤ e.form.size ∧
+      f.request.nodes.length = e.form.nodes.length ∧ f.usedGiven.length = e.usedGiven.length ∧
+      (bijections f.usedGiven e.usedGiven).length ≤ e.usedGiven.length ^ e.usedGiven.length := by
+  refine ⟨List.filter_sublist, fun e he => ?_⟩
+  obtain ⟨he, hc⟩ := List.mem_filter.1 he
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+  obtain ⟨⟨hc, hs⟩, -⟩ := hc
+  obtain ⟨hg, hf⟩ := Bool.and_eq_true _ _ ▸ hc
+  have hl : f.usedGiven.length = e.usedGiven.length := by simpa using (List.isPerm_iff.1 hg).length_eq
+  refine ⟨he, hc, hs, ?_, hl, by have := bijections_length f.usedGiven e.usedGiven; rwa [hl] at this⟩
+  rw [Specification.request, Form.collapse_nodes]; exact Form.countsAgree_length hf
 
 /-! ## Admission -/
 
 /-- **The correspondences a request finds**, to the established feeds the
-counts check leaves, are exactly those to every writing feed of the rule. -/
+pre-checks leave, are exactly those to every writing feed of the rule. -/
 theorem Rule.correspondences_candidates {R : Rule} {f : Specification} {γ : List (Name × Name)} :
     (∃ e ∈ R.candidates f, γ ∈ f.correspondences e) ↔ ∃ f' ∈ R.writingFeeds, γ ∈ f.correspondences f' := by
   constructor
@@ -220,14 +266,14 @@ theorem Rule.correspondences_candidates {R : Rule} {f : Specification} {γ : Lis
   · rintro ⟨f', hf', hγ⟩
     obtain ⟨e, he, hs⟩ := (Rule.established_spec R).2.1 f' hf' (mem_correspondences.1 hγ).2.1
     have hγ' := hs.correspondences hγ
-    exact ⟨e, List.mem_filter.2 ⟨he, countsAgree_of_correspondence hγ'⟩, hγ'⟩
+    exact ⟨e, Rule.mem_candidates he hγ', hγ'⟩
 
 /-- **The assignments a request tries** are exactly those of every
 correspondence, every `γ`, of the feed to every writing feed of the rule. -/
 theorem Rule.mem_assignments {R : Rule} {f : Proof} {a : Env} :
     a ∈ R.assignments f ↔
       ∃ f' ∈ R.writingFeeds, ∃ γ ∈ f.spec.correspondences f', a = assignment γ (f.spec.bindGivens f.givens) := by
-  simp only [Rule.assignments, List.mem_flatMap, List.mem_map]
+  simp only [Rule.assignments, requestCorrespondences_eq, List.mem_flatMap, List.mem_map]
   constructor
   · rintro ⟨e, he, γ, hγ, rfl⟩
     obtain ⟨f', hf', hγ⟩ := Rule.correspondences_candidates.1 ⟨e, he, hγ⟩
@@ -263,7 +309,7 @@ theorem Rule.covers_iff_equiv {R : Rule} {u : Option User} {f : Proof} {g : Grap
 /-- The shape test: some writing feed of the rule is one with `f`. -/
 theorem Rule.shares_iff {R : Rule} {f : Specification} :
     R.shares f = true ↔ ∃ f' ∈ R.writingFeeds, f.equivalent f' = true := by
-  simp only [Rule.shares, List.any_eq_true, Specification.equivalent, Bool.not_eq_eq_eq_not, Bool.not_true,
+  simp only [Rule.shares, List.any_eq_true, Specification.equivalent, requestCorrespondences_eq, Bool.not_eq_eq_eq_not, Bool.not_true,
     List.isEmpty_eq_false_iff_exists_mem]
   constructor
   · rintro ⟨e, he, γ, hγ⟩

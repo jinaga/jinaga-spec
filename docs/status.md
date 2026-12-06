@@ -13,7 +13,7 @@ last checked; check the issue before acting on one.
   refinement, target-cell selector and leaf order fixed, because a feed's
   identity on the wire is a hash of a canonical structure that more than one
   party computes. It drops `writingBound` and `normalizeFuel` and their
-  refusals (the fuel went with S2; the bound waits for S4). This supersedes the limits in the #101 and #104 decisions below.
+  refusals (the fuel went with S2; the bound went with jinaga-spec#134 phase 2). This supersedes the limits in the #101 and #104 decisions below.
   The spec work (S1–S5) is in `docs/compliance.md`, "The isomorphism
   standard"; S4, a rule's feeds without enumerating its writings, is open
   design. Filed as jinaga-spec#113 (S1) to #117 (S5).
@@ -48,16 +48,31 @@ last checked; check the issue before acting on one.
   the automorphisms that fix the givens; that the others are this one
   composed with a colour-keeping automorphism is not proved.
 - **A rule's feeds are its established feeds** (jinaga-spec#134 phase 1,
-  2026-12-06, for review). At load, every writing feed is enumerated and one
+  2026-12-06; phase 2 for review). At load, every writing feed is enumerated and one
   of each class is kept (`Rule.established`). A class is the same used
   givens, equivalent with each given paired with itself, so a rule's givens
   are coloured by identity. A request runs the counts check, then every
   correspondence to every candidate, not the first: two established feeds can
   both correspond to one feed with tied givens. Admission equals `Rule.covers`
-  over every writing feed and every γ (`Rule.covers_iff`). `Rule.feeds`,
-  `tooManyWritings` and S4's `flatSearch` remain until phase 2
-  (`docs/findings.md`, "Established feeds").
-  **Cost is not yet bounded by the policy alone.** The request labels the
+  over every writing feed and every γ (`Rule.covers_iff`) (`docs/findings.md`,
+  "Established feeds").
+  **Phase 2 bounds the cost by the policy** (`docs/findings.md`, "Established
+  feeds: the request, collapsed and bounded"). The request is the requested
+  feed's form collapsed innermost first (`Specification.request`,
+  `Form.collapse`, proved equivalent: `Form.collapse_equiv`), and the
+  candidates pass the counts check, then a size check (the request no larger
+  than the feed), then a colour-refinement histogram check
+  (`Specification.histogramsAgree`); no check refuses a correspondence
+  (`Rule.mem_candidates`), and `Rule.request_cost` bounds what is labelled by
+  the established feeds. Residual cost, chosen by the requester: building the
+  request's form and the counts check, polynomial in its length; and
+  collapsing it, which runs only after some established feed passes the
+  counts check, polynomial in its length times a function of the policy (an
+  argument, not a theorem); and a read's number of feeds, exponential in its
+  restorable conditions (jinaga-spec#144). No limit on a request's length. `Rule.feeds`,
+  `tooManyWritings`, `writingLimit`, `flatSearch` and `Membership.lean` are
+  deleted. What follows is phase 1's account.
+  **Phase 1: cost is not yet bounded by the policy alone.** The request labels the
   requested feed itself, and the counts check pins only type multisets and
   role and condition-shape sets. Bounded by the policy: the candidates, the
   bijections per candidate, and the number of facts `k`; each test costs at
@@ -193,8 +208,8 @@ last checked; check the issue before acting on one.
   built in written order (next decision).
 - **A rule's feeds are those of every connected writing of it**
   (jinaga-spec#104, decided 2026-12-04; since jinaga-spec#134 the decisions
-  read `Rule.writingFeeds` through `Rule.established`, and `Rule.feeds` is
-  read by none and goes in its phase 2). `Rule.feeds` is the union of the
+  read `Rule.writingFeeds` through `Rule.established`, and its phase 2
+  deleted `Rule.feeds`). `Rule.feeds` was the union of the
   feeds of the writings of the share specification
   (`Specification.writings`: for each level, each set of its matches and
   each match with a negative condition outside it, the set, then that
@@ -237,10 +252,9 @@ last checked; check the issue before acting on one.
   2026-12-04). `Policy.check` (`Content.lean`) names the first rule that
   `Rule.check` refuses, in the order: not well formed at some depth
   (`isWellFormedDeep`), a match without a path condition at some depth
-  (`isRootedDeep`), a bound on its writings over 1000
-  (`Specification.writingBound`, jinaga-spec#104's limit: enumerating the
-  writings is exponential), no connected writing (`Rule.isConnectable`),
-  cheapest first, so the enumeration runs only under the limit. Each test
+  (`isRootedDeep`), no connected writing (`Rule.isConnectable`), cheapest
+  first. (The bound on its writings, `writingBound` over 1000, was deleted in
+  jinaga-spec#134 phase 2: no rule is refused for its size.) Each test
   is proved to decide its hypothesis (`Proofs/PolicyCheck.lean`:
   `Rule.check_eq_none`, `Policy.isValid_iff`, `Policy.check_some`), and
   a loaded rule's user query is bound (`Rule.userBound`, refusal
@@ -381,15 +395,16 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
-- jinaga-spec#134 (2026-12-06). Phase 1 is on branch
-  `claude/busy-knuth-o90u1a-established-feeds`: established feeds and the
-  counts check, read by `Rule.covers`, `shares` and `distributes` and by the
-  port's handlers, with vectors in `vectors/established/`. Phase 2 removes
-  `tooManyWritings`/`writingLimit`, `Rule.feeds` (`firstOfNormalForms`,
-  `firstOfSorted`, `Rule.writingFeeds_of_feeds`, the port's `ruleFeeds`) and
-  `flatSearch`/`Membership.lean`, and states the cost theorem. This
-  supersedes the S4 entry below on one point: `Rule.covers` now reads every
-  writing feed.
+- jinaga-spec#134 (2026-12-06). Phase 1 is merged (#140): established
+  feeds and the counts check, read by `Rule.covers`, `shares` and
+  `distributes` and by the port's handlers, with vectors in
+  `vectors/established/`. Phase 2 is on branch
+  `claude/busy-knuth-o90u1a-established-phase2`, for review: the collapsed
+  request, the size and histogram checks, the cost theorem
+  (`Rule.request_cost`), and the deletion of `tooManyWritings`/`writingLimit`,
+  `Rule.feeds` and `flatSearch`/`Membership.lean`. Its unproved claims are
+  listed in `docs/findings.md`, "Open claims". This supersedes the S4 entry
+  below.
 
 - jinaga-spec#116 (S4) and #113 (S1) (2026-12-05). A rule's
   feeds have no polynomial characterization: one writing has `2^(n+1) − 1`
@@ -397,7 +412,7 @@ last checked; check the issue before acting on one.
   `1 + e·2^(e−1)` for `e` negative conditions, and membership in the union
   is NP-hard (subgraph isomorphism). This is measured and argued, not
   proved: `docs/findings.md`, "A rule's feeds have no polynomial
-  characterization", and `scripts/s4-measure/Measure.lean`. Decided
+  characterization", and `c4cca54:scripts/s4-measure/Measure.lean` (deleted since). Decided
   2026-12-05: #104's union stays the specification, and membership is
   decided on demand by an exact test that never materializes the union.
   Its worst-case cost is reported separately; it is NP-hard with one
@@ -415,13 +430,14 @@ last checked; check the issue before acting on one.
   coverage and sharing by it are the definition's (`Rule.searchCovers_iff`,
   `Rule.searchShares_iff`). Not
   proved: how often the search falls back (measured,
-  `check-feeds membership-coverage`). The Hamiltonian reduction is checked
+  `check-feeds membership-coverage`). The Hamiltonian reduction (moot since #134 phase 2) was checked
   on random graphs and named vectors, not formalized. Decided by
   jinaga-spec#134 (2026-12-06): `Rule.covers`, `shares` and `distributes`
   and the port's handlers read every writing feed, through the established
   feeds, not the search, and `flatSearch` is deleted in #134's phase 2.
-  `writingBound` and `tooManyWritings` stay until then: the loader's
-  `isConnectable` and cost check still enumerate (S1).
+  Phase 2 deleted them, with `writingBound` and `tooManyWritings`; the
+  loader's `isConnectable` and the established feeds still enumerate, once
+  per rule (S1).
 
 - jinaga-server's `/load` does not keep the session's duty
   (jinaga-spec#101, 2026-12-04): `DistributedFactCache` drops a recorded
@@ -499,22 +515,16 @@ snapshotted. Things that differ from a local session:
   the vectors, every mutant caught by a named vector (`lake exe check
   mutants`, `check-inverse mutants`, `check-feeds mutants`, and `lake exe
   vectors` for the content, fact read, stream, established feed, canonical
-  labelling, cascade and connectivity mutants), a randomized check of the claims no theorem proves, and the
-  TypeScript runners. There is no other randomized check: the drivers that
-  screened proved statements on random inputs (`check`, `check-inverse`,
-  `check-feeds` and `check-content` in full, and `scripts/audit.sh`, which
-  ran them) were removed (jinaga-spec#106), each mutant they searched for
-  being caught by a named vector. A new mutant needs a named vector; distill
-  one by hand, or with a throwaway search in the scratchpad. A randomized
-  check stays in `verify.sh` only while its claim is checked and not proved,
-  small and citing the claim. Today that is `check-feeds claims`, for
-  jinaga-spec#104's rule feeds (the cut orders and the deduplication lose no
-  feed; T7 for rule feeds; each rule feed joined, of the feeds' shape, and
-  paging alike on a replica), jinaga-spec#101's `writingBound` and
-  jinaga-spec#116's Hamiltonian reduction, and `check-feeds
-  membership-coverage`, a measurement. All of it is about `Rule.feeds`,
-  writings and the flat search, which jinaga-spec#134's second phase deletes;
-  remove each check with what it checks, or when its claim is proved.
+  labelling, cascade and connectivity mutants), and the TypeScript runners.
+  There is no randomized check: the drivers that screened proved statements
+  on random inputs (`check`, `check-inverse`, `check-feeds` and
+  `check-content` in full, and `scripts/audit.sh`, which ran them) were
+  removed (jinaga-spec#106), each mutant they searched for being caught by a
+  named vector, and `check-feeds claims` and `membership-coverage` were
+  removed with `Rule.feeds` and the flat search (jinaga-spec#134 phase 2):
+  the claims that still apply are open (`docs/findings.md`, "Open claims",
+  jinaga-spec#145). A new mutant needs a named vector; distill one by hand,
+  or with a throwaway search in the scratchpad.
 - `verify.sh`'s TypeScript and cascade steps, and the `jinaga-conformance`
   probes, need jinaga.js, jinaga-cascade-core and jinaga-server checkouts. A
   session reaches only the repositories attached to it, so attach them and set
