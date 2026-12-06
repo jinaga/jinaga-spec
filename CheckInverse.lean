@@ -458,15 +458,6 @@ def namedCase (label : String) (c : Specification × Graph × Fact) : IO Unit :=
 
 /-! ## Reordering (layer 4) -/
 
-/-- Every match leads with a path condition from a label already bound, so a
-reader can walk to it. -/
-def navigable (bound : List Name) : List Match → Bool
-  | [] => true
-  | .mk u cs :: rest =>
-    (match cs.head? with
-      | some (.path pc) => bound.contains pc.labelRight
-      | _ => false) && navigable (u.name :: bound) rest
-
 structure ReorderTally where
   inverses : Nat := 0
   refused : Nat := 0

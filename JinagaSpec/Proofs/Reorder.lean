@@ -391,4 +391,65 @@ theorem reorderOrSelf_correct (i : Specification) (env : Env) (row : List (Optio
       obtain ⟨σ', hσ', hag⟩ := hfc.1 σ hσ
       exact ⟨σ', (arranges_correct harr env σ').mp hσ', (hsame σ hσ σ' hσ' hag).symm⟩
 
+/-! ## A reordered inverse is navigable
+
+Each match `grow` places leads with the edge that reached it, from a label
+already bound (`step_lead`); the givens' pass starts where the new fact's
+ended (`grow_spec`). -/
+
+theorem navigable_append (xs ys : List Match) : ∀ b : List Name,
+    navigable b (xs ++ ys) = (navigable b xs && navigable ((xs.map (·.unknown.name)).reverse ++ b) ys) := by
+  induction xs with
+  | nil => simp [navigable]
+  | cons m xs ih => intro b; rcases m with ⟨u, cs⟩; simp [navigable, ih, Bool.and_assoc]
+
+theorem step_lead {reach bound : List Name} {p p' : Pending} {u : Label} {m : Match}
+    (h : step reach bound p = some (u, p', m)) :
+    ∃ pc rest, m = .mk u (.path pc :: rest) ∧ pc.labelRight ∈ reach := by
+  obtain ⟨u', -, hu'⟩ := List.exists_of_findSome?_eq_some h
+  obtain ⟨lead, hlead, heq⟩ := Option.map_eq_some_iff.mp hu'
+  obtain ⟨e, -, he⟩ := List.exists_of_findSome?_eq_some hlead
+  cases heq
+  refine ⟨lead.2.2, _, rfl, ?_⟩
+  unfold reaching at he
+  split at he
+  · cases he; simp_all
+  · split at he
+    · cases he; simp_all [Edge.reverse]
+    · cases he
+
+theorem grow_spec : ∀ (n : Nat) (reach bound : List Name) (p : Pending), (∀ x ∈ reach, x ∈ bound) →
+    navigable bound (grow reach bound p n).2.2 = true ∧
+      (grow reach bound p n).1 = ((grow reach bound p n).2.2.map (·.unknown.name)).reverse ++ bound
+  | 0, _, _, _, _ => by simp [grow, navigable]
+  | n + 1, reach, bound, p, hsub => by
+    unfold grow
+    split
+    · simp [navigable]
+    · rename_i u p' m hs
+      obtain ⟨pc, rest, rfl, hpc⟩ := step_lead hs
+      have ih := grow_spec n (u.name :: reach) (u.name :: bound) p'
+        fun x hx => by simp at hx ⊢; rcases hx with h | h <;> simp [h, hsub]
+      simp [navigable, hsub _ hpc, ih.1, ih.2]
+
+/-- **`orderFromPin_navigable`.** Every match of a reordered list leads with
+a path condition from the new fact, a given, or a match before it. -/
+theorem orderFromPin_navigable {givens : List Name} {ms r : List Match}
+    (h : orderFromPin givens ms = some r) : navigable (pinLabel :: givens) r = true := by
+  dsimp only [orderFromPin] at h
+  split at h
+  · cases h
+    rw [navigable_append, Bool.and_eq_true, ← (grow_spec _ _ _ _ ?_).2]
+    · exact ⟨(grow_spec _ _ _ _ (by simp)).1, (grow_spec _ _ _ _ fun _ h => h).1⟩
+    · simp
+  · cases h
+
+/-- **`reorderChecked_navigable`.** A reordered inverse that checks is
+navigable from the new fact and the inverse's other givens. -/
+theorem reorderChecked_navigable {i r : Specification} (h : reorderChecked i = some r) :
+    navigable (pinLabel :: (i.given.map (·.name)).filter (· != pinLabel)) r.matchList = true := by
+  simp only [reorderChecked, reorder, Option.filter_eq_some_iff, Option.map_eq_some_iff] at h
+  obtain ⟨⟨ms, hms, rfl⟩, -⟩ := h
+  exact orderFromPin_navigable hms
+
 end JinagaSpec
