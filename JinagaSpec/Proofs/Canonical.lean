@@ -465,6 +465,15 @@ theorem path_scope {S : List Name} (hsc : ScopedMatches S ms) {m : Match} (hm : 
   obtain ⟨T, hT, -, hcs⟩ := scoped_mem hsc m hm
   exact List.mem_append.mpr (hT _ (scopedConditions_mem hcs hc))
 
+/-- A condition's level names only labels in scope around its match's level. -/
+theorem scoped_cond {S : List Name} (hsc : ScopedMatches S ms) {m : Match} (hm : m ∈ ms) {e : Bool}
+    {ms' : List Match} (hc : Condition.existential e ms' ∈ m.conditions) : ScopedMatches (S ++ names ms) ms' := by
+  obtain ⟨T, hT, hmn, hcs⟩ := scoped_mem hsc m hm
+  refine scopedMatches_mono _ _ _ (fun x hx => ?_) (scopedConditions_mem hcs hc)
+  rcases List.mem_cons.mp hx with rfl | hx
+  · exact List.mem_append_right _ hmn
+  · exact List.mem_append.mpr (hT x hx)
+
 /-- What a condition's level inherits: its labels are new, it names only labels
 in scope, and the facts its outer labels stand for are its parent's nodes or
 what the parent's outer labels stand for. -/
@@ -473,13 +482,8 @@ theorem cond_level {S R : List Name} (hS : outer.map (·.name) = S) (hd : Distin
     (hc : Condition.existential e ms' ∈ m.conditions) :
     (outer ++ ms.map (·.unknown)).map (·.name) = S ++ names ms ∧ Distinct (S ++ names ms) ms' ∧
       ScopedMatches (S ++ names ms) ms' ∧
-      ∀ z ∈ S ++ names ms, levelRep rep outer ms z ∈ (levelFacts rep outer ms true).map (·.name) ++ R := by
-  refine ⟨by simp [hS, names], distinct_cond hd hm hc, ?_, levelRep_mem hS hd hrep⟩
-  · obtain ⟨T, hT, hmn, hcs⟩ := scoped_mem hsc m hm
-    refine scopedMatches_mono _ _ _ (fun x hx => ?_) (scopedConditions_mem hcs hc)
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact List.mem_append_right _ hmn
-    · exact List.mem_append.mpr (hT x hx)
+      ∀ z ∈ S ++ names ms, levelRep rep outer ms z ∈ (levelFacts rep outer ms true).map (·.name) ++ R :=
+  ⟨by simp [hS, names], distinct_cond hd hm hc, scoped_cond hsc hm hc, levelRep_mem hS hd hrep⟩
 
 /-- **A level's solutions are its form's.** Read with `σ` around it, each
 solution of the matches satisfies the form, each label bound to the fact of
