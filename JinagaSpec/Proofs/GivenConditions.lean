@@ -130,6 +130,47 @@ theorem candidates_complete_given (c : ConditionedSpecification) (x : Name)
     Covers (c.read · env) g B (candidates (reduceGivenConditions x c) env g B) := fun r => by
   simpa only [read_reduceGivenConditions c x hwf hx] using candidates_complete _ hwf hf env r
 
+/-- **`givenConditionsLabel` is unused.** Its candidates are distinct, and
+there is one more of them than the specification has labels. -/
+theorem givenConditionsLabel_fresh (c : ConditionedSpecification) :
+    givenConditionsLabel c ∉ c.labels := by
+  let cs := "given" :: (List.range c.labels.length).map fun i => s!"given{i + 2}"
+  have hnd : cs.Nodup := by
+    refine List.nodup_cons.2 ⟨fun h => ?_, List.pairwise_map.2 (List.nodup_range.imp fun hne h => hne ?_)⟩
+    · obtain ⟨i, -, hi⟩ := List.mem_map.1 h
+      have := (String.append_right_inj "given").mp (hi.trans (String.append_empty (s := "given")).symm)
+      simp only [Nat.toString_eq_repr] at this
+      exact Nat.repr_ne_empty this
+    · have := (String.append_right_inj _).mp h
+      simp only [Nat.toString_eq_repr] at this
+      exact Nat.add_right_cancel (Nat.repr_injective this)
+  show (cs.find? (!c.labels.contains ·)).getD "given" ∉ c.labels
+  cases hf : cs.find? (!c.labels.contains ·) with
+  | some x => simpa using List.find?_some hf
+  | none =>
+    have := hnd.length_le_of_subset fun x hx => by simpa using List.find?_eq_none.mp hf x hx
+    simp [cs] at this; omega
+
+/-- `givenConditionsLabel` meets the hypothesis on the new label of
+`read_reduceGivenConditions`, `candidates_complete_given` and
+`stream_correct_given`. -/
+theorem givenConditionsLabel_unused (c : ConditionedSpecification) :
+    givenConditionsLabel c ∉ usedInConditions c.conditions ++ usedInMatches c.matchList ++ c.projection.labels :=
+  fun h => givenConditionsLabel_fresh c <| by
+    simp only [List.mem_append] at h
+    rcases h with (h | h) | h
+    · simp [ConditionedSpecification.labels, h]
+    · simp [ConditionedSpecification.labels, h]
+    · simp [ConditionedSpecification.labels, Projection.labels_sub_allLabels _ _ h]
+
+/-- **The candidates of the reduction `candidates` reads cover a conditioned
+specification**, with the label `givenConditionsLabel` picks. -/
+theorem candidates_complete_reduced (c : ConditionedSpecification)
+    (hwf : WellFormed (reduceGivenConditions (givenConditionsLabel c) c))
+    {g : Graph} {B : List Fact} (hf : Fresh g B) (env : Env) :
+    Covers (c.read · env) g B (candidates (reduceGivenConditions (givenConditionsLabel c) c) env g B) :=
+  candidates_complete_given c _ hwf (givenConditionsLabel_unused c) hf env
+
 /-- **A stream of a conditioned specification is its result.** Re-checking
 the candidates of the reduction, after each fresh batch, holds exactly what a
 replica reads. -/

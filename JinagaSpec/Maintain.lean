@@ -17,8 +17,8 @@ every batch, provided each step's candidates `Cover` the change. Where the
 candidates come from is a separate question (jinaga/jinaga-spec#7, #11).
 
 The result is any function of the graph: a stream maintains
-`(s.read · env)`, what a replica reads, and the randomized check also
-maintains `(s.evaluate · env)`. Nothing here depends on which.
+`(s.read · env)`, what a replica reads, and the maintenance mutant's vectors
+(`lake exe check mutants`) maintain `(s.evaluate · env)`. Nothing here depends on which.
 -/
 namespace JinagaSpec
 

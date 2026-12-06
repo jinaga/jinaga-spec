@@ -355,9 +355,9 @@ canonical form a rule is matched by forgets, and the read evaluates `d`, it
 does not serve it as feeds (`returns_indistinguishable`, jinaga-spec#94).
 This check is invariant under writing the matches in any order the scope
 allows, the conditions in any order, and the unknowns under any legal names.
-A policy the loader accepts (`Rule.check`, jinaga-spec#101) has every
-descendant of every rule well formed, which asks more; the read still checks
-this, since it runs on any policy. -/
+Every descendant of a rule the loader accepts (`Rule.check`, jinaga-spec#101)
+passes it (`Rule.check_keyRunnable`, `Proofs/PolicyCheck.lean`); the read
+still checks it, since it runs on any policy. -/
 def Specification.isKeyRunnable (d : Specification) : Bool := isWellFormedDeep d.keySpec
 
 /-- The writing `W` reads as `s` does: their descendants, paired in order,
@@ -365,8 +365,8 @@ pass `Specification.isKeyRunnable` alike, and each corresponds to the other
 as it does to itself (`Specification.correspondences`). That is what the
 content read compares, so a descendant of `s` binds what its pair binds
 (`Specification.binds_readsAs`). A writing of `s` in another order its
-scope allows always does, as `check-content` confirms; this checks it rather
-than proving it. -/
+scope allows always does, as `check-content` found on random rules before it
+was removed (jinaga-spec#106); no theorem proves it, so this checks it. -/
 def Specification.readsAs (s W : Specification) : Bool :=
   s.descendants.length == W.descendants.length &&
     (s.descendants.zip W.descendants).all fun (d, d') =>
