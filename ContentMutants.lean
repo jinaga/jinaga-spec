@@ -99,12 +99,12 @@ structure Prep where
 /-- How the decision compares specifications: `Specification.correspondences`
 is `cmp` on the canonical forms of `pre` of each, with `pre` the identity,
 against each rule's feeds: `ruleFeeds` of the rule and its connected
-writings (`Rule.connectedWritings`), `Rule.feeds` by default; a mutant changes
+writings (`Rule.connectedWritings`), `Rule.established` by default; a mutant changes
 any of them. -/
 structure Corr where
   pre : Specification → Specification := id
   cmp : Prep → Prep → Corrs
-  ruleFeeds : Rule → List Specification → List Specification := fun _ ws => firstOfNormalForms [] (firstOfSorted [] (ws.flatMap (·.feeds)))
+  ruleFeeds : Rule → List Specification → List Specification := fun _ ws => establish (ws.flatMap (·.feeds))
 
 def Corr.prep (c : Corr) (s : Specification) : Prep :=
   let s := c.pre s
@@ -348,7 +348,7 @@ def everyAssignment : Corr :=
 written, before its writings sort its conditions. -/
 def jinagaAliases : Corr :=
   { (default : Corr) with pre := (·.mapMatches fun _ => dropAliases),
-                          ruleFeeds := fun R _ => Rule.feeds { R with share := R.share.mapMatches fun _ => dropAliases } }
+                          ruleFeeds := fun R _ => Rule.established { R with share := R.share.mapMatches fun _ => dropAliases } }
 
 /-- Two givens a specification equates merged into the first. -/
 def mergeGivens : Corr := { (default : Corr) with pre := (·.mapMatches fun s => mergeOuter (s.given.map (·.name))) }

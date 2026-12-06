@@ -85,7 +85,7 @@ theorem covers_tupled {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : Option U
     {t : List FactId} (ht : t ∈ f.spec.tuples g (f.spec.bindGivens f.givens)) {x : FactId} (hx : x ∈ t) :
     P.Tupled g u x :=
   let ⟨_, hf', _, hγ, hn⟩ := Rule.covers_sound hc
-  tupled_of_corresponds hR (Rule.writingFeeds_of_feeds hf') hγ hn ht hx
+  tupled_of_corresponds hR hf' hγ hn ht hx
 
 /-- **T1, feed soundness.** Every fact a page of a feed gives `u` is tupled,
 on the store at the time of the page. -/
@@ -310,12 +310,14 @@ theorem Rule.names_congr {R : Rule} {a b : Env} (h : ∀ l ∈ R.share.given, a 
     R.names g u a = R.names g u b := by
   simp only [Rule.names, Rule.userProof, mapM_congr_mem h]
 
-/-- **T7, own feeds.** A feed of a rule (`Rule.feeds`), requested, bound,
-with facts of its givens under which the rule names `u`, is served to `u`,
-when the feed is canonical and uses every given of the share specification,
-or the rule has no user query. -/
+/-- **T7, own feeds.** A feed of any connected writing of a rule
+(`Rule.writingFeeds`), requested, bound, with facts of its givens under
+which the rule names `u`, is served to `u`, when the feed is canonical and
+uses every given of the share specification, or the rule has no user query.
+The rule covers it through the established feed of its class
+(`Rule.covers_iff`, jinaga-spec#134). -/
 theorem feed_own {P : Policy} {r : Replicator} {R : Rule} (hR : R ∈ P.rules) {f' : Specification}
-    (hf : f' ∈ R.feeds) (hc : f'.canonical = true) {u : Option User} {a : Env} (hn : R.names r.store u a = true)
+    (hf : f' ∈ R.writingFeeds) (hc : f'.canonical = true) {u : Option User} {a : Env} (hn : R.names r.store u a = true)
     (huse : R.user = none ∨ ∀ l ∈ R.share.given, l.name ∈ f'.usedGiven.map (·.name))
     {givens : List FactId} (hb : ({ spec := f', givens } : Proof).bound = true)
     (hgiv : ∀ l ∈ f'.usedGiven, f'.bindGivens givens l.name = a l.name) :
@@ -323,7 +325,7 @@ theorem feed_own {P : Policy} {r : Replicator} {R : Rule} (hR : R ∈ P.rules) {
   have hγ := correspondences_refl hc
   have hnd := (canonical_spec hc).1
   have hcov : R.covers u { spec := f', givens } r.store = true := by
-    refine List.any_eq_true.mpr ⟨_, List.mem_flatMap.mpr ⟨f', hf, List.mem_map_of_mem hγ⟩, ?_⟩
+    refine Rule.covers_iff.2 ⟨f', hf, _, hγ, ?_⟩
     rcases huse with hu | hu
     · simp [Rule.names, hu]
     · rw [Rule.names_congr fun l hl => ?_]

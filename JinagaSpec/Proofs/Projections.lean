@@ -207,11 +207,15 @@ theorem decisions_key {R R' : Rule} (hu : R.user = R'.user) (hgv : R.share.given
 dropped. Its user query is kept: it projects the user. -/
 def Rule.erase (R : Rule) : Rule := { R with share := R.share.erase }
 
-/-- A rule's feeds are its erasure's: its writings drop the fact, field and
-hash projections already. -/
-theorem Rule.feeds_erase (R : Rule) : R.erase.feeds = R.feeds := by
-  simp only [Rule.feeds, Rule.writingFeeds, Rule.connectedWritings, Specification.writings, Specification.normalize, Rule.erase,
+/-- A rule's writing feeds are its erasure's: its writings drop the fact,
+field and hash projections already. -/
+theorem Rule.writingFeeds_erase (R : Rule) : R.erase.writingFeeds = R.writingFeeds := by
+  simp only [Rule.writingFeeds, Rule.connectedWritings, Specification.writings, Specification.normalize, Rule.erase,
     Specification.erase, Projection.erase_erase]
+
+/-- A rule's established feeds are its erasure's. -/
+theorem Rule.established_erase (R : Rule) : R.erase.established = R.established := by
+  simp only [Rule.established, Rule.writingFeeds_erase]
 
 /-- `decisions_key` for a proof and its erasure. -/
 theorem decisions_proof_erase (R : Rule) (p : Proof) (g : Graph) (u : Option User) (key : FactId) :
@@ -272,7 +276,8 @@ theorem distributes_erase {P : Policy} (u : Option User) (p : Proof) (g : Graph)
   · have hf : ({ p with spec := p.spec.erase } : Proof).feeds = p.feeds := by
       simp only [Proof.feeds, p.spec.feeds_erase]; rfl
     simp only [Policy.distributes, hf]
-  · simp only [Policy.distributes, List.any_map, Function.comp_def, Rule.covers, Rule.assignments, Rule.feeds_erase]
+  · simp only [Policy.distributes, List.any_map, Function.comp_def, Rule.covers, Rule.assignments, Rule.candidates,
+      Rule.established_erase]
     rfl
 
 /-- **T5, the feed endpoint.** A feed request whose specification differs

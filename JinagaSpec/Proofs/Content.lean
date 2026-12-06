@@ -6,6 +6,7 @@ import JinagaSpec.Proofs.WellFormedCheck
 import JinagaSpec.Proofs.Correspond
 import JinagaSpec.Proofs.Connected
 import JinagaSpec.Proofs.Canonical
+import JinagaSpec.Proofs.Established
 import JinagaSpec.Proofs.Locality
 
 /-!
@@ -395,20 +396,19 @@ theorem mem_of_mem_firstOfSorted :
 theorem Rule.writingFeeds_of_feeds {R : Rule} {f : Specification} (h : f ∈ R.feeds) : f ∈ R.writingFeeds :=
   mem_of_mem_firstOfSorted (mem_of_mem_firstOfNormalForms h)
 
-/-- What a rule that covers a feed says: some feed of the rule (`Rule.feeds`)
-corresponds to the feed, and under the assignment that correspondence fixes
-the rule names `u`. -/
+/-- What a rule that covers a feed says: some writing feed of the rule
+(`Rule.writingFeeds`) corresponds to the feed, and under the assignment that
+correspondence fixes the rule names `u` (`Rule.covers_iff`). -/
 theorem Rule.covers_sound {R : Rule} (h : R.covers u f g = true) :
-    ∃ f' ∈ R.feeds, ∃ γ ∈ f.spec.correspondences f',
-      R.Names g u (assignment γ (f.spec.bindGivens f.givens)) := by
-  simp only [Rule.covers, Rule.assignments, List.any_eq_true, List.mem_flatMap, List.mem_map] at h
-  obtain ⟨_, ⟨f', hf', γ, hγ, rfl⟩, hc⟩ := h
-  exact ⟨f', hf', γ, hγ, Rule.names_sound hc⟩
+    ∃ f' ∈ R.writingFeeds, ∃ γ ∈ f.spec.correspondences f',
+      R.Names g u (assignment γ (f.spec.bindGivens f.givens)) :=
+  let ⟨f', hf', γ, hγ, hn⟩ := Rule.covers_iff.1 h
+  ⟨f', hf', γ, hγ, Rule.names_sound hn⟩
 
 /-- A rule covers only a feed it shares. -/
 theorem Rule.covers_shares {R : Rule} (h : R.covers u f g = true) : R.shares f.spec = true :=
-  let ⟨f', hf', γ, hγ, _⟩ := Rule.covers_sound h
-  List.any_eq_true.2 ⟨f', hf', by
+  let ⟨f', hf', γ, hγ, _⟩ := Rule.covers_iff.1 h
+  Rule.shares_iff.2 ⟨f', hf', by
     simp only [Specification.equivalent, Bool.not_eq_eq_eq_not, Bool.not_true, List.isEmpty_eq_false_iff]
     exact List.ne_nil_of_mem hγ⟩
 
@@ -420,13 +420,13 @@ theorem distributes_shares {P : Policy} (h : P.distributes u p g = true) : P.sha
   exact fun f hf => let ⟨R, hR, hc⟩ := h.2 f hf; ⟨R, hR, Rule.covers_shares hc⟩
 
 /-- What SEC-1 says of the rules, for a reader `u` of `p` on `g`: the proof's
-specification has a feed; and every feed of it corresponds to a feed of some
-rule (`Rule.feeds`), and under the assignment that correspondence fixes the
+specification has a feed; and every feed of it corresponds to a writing feed
+of some rule (`Rule.writingFeeds`), and under the assignment that correspondence fixes the
 rule names `u`. The fact read (`Policy.FactReadAuthorized`,
 `Proofs/FactRead.lean`) asks it. -/
 def Policy.Consistent (P : Policy) (g : Graph) (u : Option User) (p : Proof) : Prop :=
   p.spec.feeds ≠ [] ∧
-    ∀ f ∈ p.spec.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.feeds, ∃ γ ∈ f.correspondences f',
+    ∀ f ∈ p.spec.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.writingFeeds, ∃ γ ∈ f.correspondences f',
       R.Names g u (assignment γ (f.bindGivens (p.feedGivens f)))
 
 /-- What `Policy.distributes` says: `Policy.Consistent`. -/
