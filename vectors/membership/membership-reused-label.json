@@ -1,0 +1,90 @@
+{"shareText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n        !E {\n            x: Hidden [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
+ "share":
+ {"projection": {"type": "fact", "label": "d"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Hidden", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "normalForm":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "u0"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "u1"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "u0"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Hidden", "name": "u1"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "u0"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "name": "membership-reused-label",
+ "feedText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n    y: Hidden [\n        y->document: Document = d\n    ]\n}\n",
+ "feed":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Hidden", "name": "y"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+      "labelRight": "d"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "expectedBy": "definition",
+ "description":
+ "The rule shares a group's documents neither deleted nor hidden, its two negative conditions each declaring a label named `x` (`rule-reuses-a-label`). The requested feed stops at the hidden documents. A plan names matches and levels by their labels, and a writing's feeds rename the second `x`, so the rule is outside the search's fragment (`Specification.isSearchFragment` asks every declared label to be distinct): the definition decides, over every writing.",
+ "correspondences": [[["g", "g"]]]}

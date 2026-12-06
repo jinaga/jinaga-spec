@@ -1,0 +1,57 @@
+{"shareText":
+ "(a: Jinaga.User, b: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = a\n        d->editor: Jinaga.User = b\n    ]\n} => d\n",
+ "share":
+ {"projection": {"type": "fact", "label": "d"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "owner"}],
+      "labelRight": "a"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "editor"}],
+      "labelRight": "b"}]}],
+  "given":
+  [{"label": {"type": "Jinaga.User", "name": "a"}, "conditions": []},
+   {"label": {"type": "Jinaga.User", "name": "b"}, "conditions": []}]},
+ "normalForm":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "u0"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "editor"}],
+      "labelRight": "b"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "owner"}],
+      "labelRight": "a"}]}],
+  "given":
+  [{"label": {"type": "Jinaga.User", "name": "a"}, "conditions": []},
+   {"label": {"type": "Jinaga.User", "name": "b"}, "conditions": []}]},
+ "name": "membership-given-assignment",
+ "feedText":
+ "(x: Jinaga.User, y: Jinaga.User) {\n    d: Document [\n        d->owner: Jinaga.User = y\n        d->editor: Jinaga.User = x\n    ]\n}\n",
+ "feed":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "owner"}],
+      "labelRight": "y"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "editor"}],
+      "labelRight": "x"}]}],
+  "given":
+  [{"label": {"type": "Jinaga.User", "name": "x"}, "conditions": []},
+   {"label": {"type": "Jinaga.User", "name": "y"}, "conditions": []}]},
+ "expectedBy": "definition",
+ "description":
+ "The rule `(a: Jinaga.User, b: Jinaga.User) { d: Document [ d->owner: Jinaga.User = a, d->editor: Jinaga.User = b ] } => d` and a feed of the same shape whose givens are named and written the other way round: of the two maps of its givens to the rule's, which have one type, only the one that keeps the roles is a correspondence.",
+ "correspondences": [[["x", "b"], ["y", "a"]]]}

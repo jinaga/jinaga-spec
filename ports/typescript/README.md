@@ -298,6 +298,40 @@ written; let a rule with a user query name an anonymous reader; refuse an
 anonymous subscriber 403; refuse a user 401; refuse an anonymous subscriber
 401 a feed no rule has) must each fail some vector. Needs no jinaga.js checkout.
 
+## Membership vectors
+
+```
+npm run membership
+npx tsx run-membership-vectors.ts DIR   # instances from check-feeds membership-timing dump DIR
+```
+
+`membership.ts` is the port of `JinagaSpec/Membership.lean` (jinaga-spec#116),
+line for line: given a rule and a requested feed, `correspondencesOf` finds
+the correspondences of the feed's givens under which some feed of a connected
+writing of the rule's normal form corresponds to it. For a normal form in the
+fragment (`isSearchFragment`: every condition a path condition with roles or
+a negative condition on one match of path conditions to its owner, no child
+specification, every declared label distinct and none a given's), it searches
+without listing the writings (`flatCorresponds`): it embeds the feed's form
+into the rule's matches (`embedNodes`), plans one writing (`flatCut`,
+`flatKeep`, `flatPlan`) and checks its feeds (`flatCheck`). Where the planned
+writing is not one the check covers, and for any rule outside the fragment,
+the definition decides (`Rule.writingCorrespondences`). Lean proves the result
+the definition's (`Rule.correspondencesOf_eq`). Each `vectors/membership/`
+vector's `correspondences` must equal `correspondencesOf`'s, and its normal
+form the port's. Four fragment mutants, each trusting the search on rules
+outside the fragment (positive conditions, equalities, child
+specifications, repeated labels), must each fail a vector that names it.
+
+`content-store.ts`'s `assignments` and `shares`, and so `covers`, the fact
+read and the stream's wake-ups, read `ruleFeeds` (`Rule.feeds`, one feed of
+each normal form), as Lean's `Rule.covers` and T7 do, not the search: the
+search is proved equal to the definition over every writing feed
+(`Rule.writingFeeds`), and whether that gives the same correspondences as
+`Rule.feeds` is not proved. The store computes every writing feed once per
+rule (cached for `writingFeeds` and `ruleFeeds`). Needs no
+jinaga.js checkout.
+
 ## Content-hash vectors
 
 ```

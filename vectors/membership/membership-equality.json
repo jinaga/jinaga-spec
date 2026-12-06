@@ -1,0 +1,99 @@
+{"shareText":
+ "(g: G) {\n    d: D [\n        d->g: G = g\n        !E {\n            x: X [\n                x->d: D = d\n            ]\n        }\n    ]\n    e: D [\n        e = d\n        !E {\n            y: Y [\n                y->e: D = e\n            ]\n        }\n    ]\n} => e\n",
+ "share":
+ {"projection": {"type": "fact", "label": "e"},
+  "matches":
+  [{"unknown": {"type": "D", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "D", "name": "d"}],
+          "labelRight": "d"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "D", "name": "e"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "d"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Y", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "D", "name": "e"}],
+          "labelRight": "e"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "normalForm":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "D", "name": "u0"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "u1"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Y", "name": "u3"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "D", "name": "e"}],
+          "labelRight": "u0"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "D", "name": "u1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "u2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "D", "name": "d"}],
+          "labelRight": "u1"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "name": "membership-equality",
+ "feedText":
+ "(g: G) {\n    d: D [\n        d->g: G = g\n        !E {\n            x: X [\n                x->d: D = d\n            ]\n        }\n    ]\n    e: D [\n        e = d\n    ]\n    y: Y [\n        y->e: D = e\n    ]\n}\n",
+ "feed":
+ {"projection": {"type": "composite", "components": []},
+  "matches":
+  [{"unknown": {"type": "D", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "D", "name": "d"}],
+          "labelRight": "d"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "D", "name": "e"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "d"}]},
+   {"unknown": {"type": "Y", "name": "y"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "D", "name": "e"}],
+      "labelRight": "e"}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "expectedBy": "definition",
+ "description":
+ "The rule `equalityBetween`: `e = d`, each with a negative condition. The requested feed stops at the negative condition on `e`: `d`, `e`, then `y`. The definition finds it in the writing as written. The equality puts the rule outside the search's fragment, whose edges are path conditions with roles, and the search finds no writing with it: a fragment that admitted equalities would refuse the feed.",
+ "correspondences": [[["g", "g"]]]}

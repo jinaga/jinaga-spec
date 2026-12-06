@@ -6,11 +6,16 @@ import JinagaSpec.FeedCases
 # Randomized check of feeds
 
 `lake exe check-feeds mutants` checks that each mutant below is caught by a
-named vector, and `lake exe check-feeds claims [seed]` checks only the rule
-feeds, whose claims no theorem proves (the correspondences it also checked,
-against trying every bijection of the nodes, are proved since jinaga-spec#114:
-`correspondences_eq_search`); `scripts/verify.sh` runs those two, and
-`scripts/audit.sh` the whole check (jinaga-spec#106).
+named vector, the membership mutants included, and `lake exe check-feeds
+claims [seed]` checks only the rule feeds and the Hamiltonian reduction,
+whose claims no theorem proves (the correspondences it also checked, against
+trying every bijection of the nodes, are proved since jinaga-spec#114:
+`correspondences_eq_search`; the membership search's agreement with the
+definition is proved too, `Rule.correspondencesOf_eq`); `scripts/verify.sh`
+runs those two, and `scripts/audit.sh` the whole check (jinaga-spec#106).
+`lake exe check-feeds membership-coverage [seed]` measures how often the
+membership search needs the definition, and `lake exe check-feeds
+membership-timing [dump DIR]` times it (jinaga-spec#116).
 
 `lake exe check-feeds [seed] [reuse]` checks, on random well-formed
 specifications and graphs, the requirements of chapter 12. Feeds are built
@@ -423,6 +428,124 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"buildFeeds differs from the mutant family on {c.name}"
   reportMutants "feed" <| mutants.map fun (label, mu) => (label, (cases.filter (caseCatches mu)).map (·.name))
 
+/-! ## Membership mutants (jinaga-spec#116)
+
+The plausible wrong ways to decide whether a feed is one of a rule's
+(`Rule.searchShares`), each a change to the definition it is checked against
+(`writingFeedsOf`, `Specification.correspondences`): a correspondence that
+need not be one to one; one that ignores roles; only the writing the rule is
+written in; and feeds built with no restore branches. Each must be caught by
+a named membership vector (`membershipCases`), on which the family with
+nothing changed agrees with the search. -/
+
+/-- Which part of membership a mutant changes. -/
+structure MembershipMutant where
+  /-- The correspondence of the top-level facts is one to one. -/
+  injective : Bool := true
+  /-- Path conditions are compared with their roles. -/
+  roles : Bool := true
+  /-- Every connected writing counts, not only the one the rule is written in. -/
+  allOrders : Bool := true
+  /-- Feeds restore through a canceller's level. -/
+  restores : Bool := true
+
+mutual
+  partial def eraseRolesMatch : Match → Match
+    | .mk u cs => .mk u (cs.map eraseRolesCondition)
+
+  partial def eraseRolesCondition : Condition → Condition
+    | .path pc => .path { pc with rolesLeft := pc.rolesLeft.map ({ · with name := "" }),
+                                  rolesRight := pc.rolesRight.map ({ · with name := "" }) }
+    | .existential b ms => .existential b (ms.map eraseRolesMatch)
+end
+
+/-- Every map of `xs` into `ys` that keeps types, one to one or not. -/
+def typedMaps (xs ys : List Label) : List (List (Name × Name)) :=
+  xs.foldr (fun x acc => (ys.filter (·.type == x.type)).flatMap fun y => acc.map ((x.name, y.name) :: ·)) [[]]
+
+/-- `s` and `t` are one form under some map of their top-level facts, not
+necessarily one to one. -/
+def correspondsLoosely (s t : Specification) : Bool :=
+  s.canonical && t.canonical && (bijections s.usedGiven t.usedGiven).any fun γ =>
+    (typedMaps s.form.nodes t.form.nodes).any fun lam =>
+      lam.all (fun (a, b) => γ.all fun (c, d) => a != c && b != d) && s.form.equiv (lam ++ γ) t.form
+
+/-- Whether `R` shares `f`, by the definition with `mu`'s change. -/
+def sharesWith (mu : MembershipMutant) (R : Rule) (f : Specification) : Bool :=
+  let erase (s : Specification) := if mu.roles then s else { s with matchList := s.matchList.map eraseRolesMatch }
+  let ws := if mu.allOrders then (writingsOf (erase R.share).normalize).filter Specification.isFeedable
+    else [erase R.share]
+  let feeds := ws.flatMap fun W => if mu.restores then W.feeds else buildFeedsWith { restores := false } W
+  feeds.any fun f' => if mu.injective then !((erase f).correspondences f').isEmpty else correspondsLoosely (erase f) f'
+
+def membershipMutants : List (String × MembershipMutant) := [
+  ("not one to one", { injective := false }),
+  ("roles ignored", { roles := false }),
+  ("written order only", { allOrders := false }),
+  ("restore branches dropped", { restores := false })]
+
+/-- The membership cases small enough to enumerate every writing of. -/
+def enumerableMembershipCases : List MembershipCase :=
+  membershipCases.filter fun c => c.graph.all (·.size ≤ 3)
+
+/-- A fragment the search is trusted on wider than `Specification.isSearchFragment`,
+or a search trusted further than `Specification.flatCorresponds` trusts it. -/
+structure FragmentMutant where
+  /-- Positive existential conditions are flat too. -/
+  positive : Bool := false
+  /-- Equalities (path conditions with no roles) are flat too. -/
+  equalities : Bool := false
+  /-- Child specifications are allowed. -/
+  children : Bool := false
+  /-- A label may be declared twice. -/
+  repeats : Bool := false
+  /-- Only `found` counts: `unknown` is not left to the definition. -/
+  noFallback : Bool := false
+
+/-- `Condition.isFlat`, with `mu`'s change. -/
+def isFlatWith (mu : FragmentMutant) (owner : Name) : Condition → Bool
+  | .path pc => mu.equalities || pc.hasRoles
+  | .existential b [.mk _ cs] => (!b || mu.positive) && cs.all fun
+    | .path pc => (mu.equalities || pc.hasRoles) && pc.labelRight == owner
+    | .existential .. => false
+  | .existential .. => false
+
+/-- `Specification.isSearchFragment`, with `mu`'s change. -/
+def isSearchFragmentWith (mu : FragmentMutant) (n : Specification) : Bool :=
+  n.matchList.all (fun m => m.conditions.all (isFlatWith mu m.unknown.name)) &&
+    (mu.children || n.projection.children.isEmpty) && (mu.repeats || (declaredMatches n.matchList).Nodup) &&
+    !(declaredMatches n.matchList).any (n.given.map (·.name)).contains
+
+/-- `Rule.correspondencesOf`, dispatching by `mu`'s fragment. -/
+def correspondencesWith (mu : FragmentMutant) (R : Rule) (f : Specification) : List (List (Name × Name)) :=
+  let n := R.share.normalize
+  let search (γ : List (Name × Name)) :=
+    if mu.noFallback then f.canonical && flatSearch n f γ == some .found else n.flatCorresponds f γ
+  if isSearchFragmentWith mu n then (injections f.usedGiven n.given).filter search
+  else R.correspondencesOf f
+
+def fragmentMutants : List (String × FragmentMutant) := [
+  ("positive conditions in the fragment", { positive := true }),
+  ("equalities in the fragment", { equalities := true }),
+  ("child specifications in the fragment", { children := true }),
+  ("repeated labels in the fragment", { repeats := true }),
+  ("fallback dropped", { noFallback := true })]
+
+/-- `lake exe check-feeds mutants`, for membership: on each enumerable case
+the search agrees with the definition, and each mutant of the definition and
+of the fragment is caught by a case that names it. -/
+def membershipMutantsOnCases : IO UInt32 := do
+  for c in enumerableMembershipCases do
+    unless sharesWith {} c.rule c.feed == c.rule.searchShares c.feed do
+      throw <| IO.userError s!"membership case {c.name}: the search differs from the definition"
+  let definition ← reportMutants "membership" <| membershipMutants.map fun (label, mu) =>
+    (label, (enumerableMembershipCases.filter fun c =>
+      c.catches.contains label && sharesWith mu c.rule c.feed != c.rule.searchShares c.feed).map (·.name))
+  let fragment ← reportMutants "membership fragment" <| fragmentMutants.map fun (label, mu) =>
+    (label, (enumerableMembershipCases.filter fun c =>
+      c.catches.contains label && correspondencesWith mu c.rule c.feed != c.rule.correspondencesOf c.feed).map (·.name))
+  return max definition fragment
+
 /-- What a connectivity check gets wrong on `s`: it accepts a feed that is a
 product, one its path conditions do not join (`pathsJoin`); it accepts a feed
 `isConnected` refuses; it accepts a specification `isConnected` refuses; or it
@@ -513,13 +636,140 @@ def everyWriting (s : Specification) : List Specification :=
   ((everyLevel n.matchList).flatMap fun ms => (everyProjection n.projection).map fun p =>
     { n with matchList := ms, projection := p }).filter isWellFormedDeep
 
+/-- A random rule for the membership search (jinaga-spec#116): two givens,
+two to five matches, each joined to an earlier label by a path with roles,
+some with negative conditions on one match of paths to their owner (the
+fragment, `Specification.isSearchFragment`); and, one rule in three, a
+condition outside it: a positive condition holding a negative one, a
+negative condition on two matches, or one nested in another. -/
+def genMembershipRule : Gen Specification := do
+  let types ← pick [["A"], ["A", "B"]]
+  let roles : Gen (List Role) := do repeatGen ((← below 2) + 1) (do return role (← pick ["x", "y"]) (← pick types))
+  let outside ← chance 1 3
+  let mut scope := ["p1", "p2"]
+  let mut ms : List Match := []
+  for i in [0:(← below 4) + 2] do
+    let u := s!"u{i + 1}"
+    let mut cs := [path (← roles) (← pick scope) (← roles)]
+    if ← chance 1 3 then cs := cs ++ [path (← roles) (← pick scope) (← roles)]
+    for _ in [0:(← below 3)] do
+      let x := s!"n{← fresh}"
+      let inner : Match := .mk { name := x, type := ← pick types } [path (← roles) u (← roles)]
+      let other : Match := .mk { name := s!"q{← fresh}", type := ← pick types } [path (← roles) x (← roles)]
+      let k4 ← below 4
+      let kind := if outside then k4 else 0
+      let r1 ← roles
+      let r2 ← roles
+      cs := cs ++ [match kind with
+        | 0 => notExists [inner]
+        | 1 => exists' [.mk other.unknown [path r1 u r2, notExists [inner]]]
+        | 2 => notExists [inner, other]
+        | _ => notExists [.mk inner.unknown (inner.conditions ++ [notExists [other]])]]
+    ms := ms ++ [.mk { name := u, type := ← pick types } cs]
+    scope := scope ++ [u]
+  return { given := givens [("p1", "A"), ("p2", ← pick types)], matchList := ms, projection := .fact s!"u{ms.length}" }
+
+/-- `lake exe check-feeds membership-coverage SEED`: how much the membership
+search decides on `count` random rules (`genMembershipRule`), each asked for
+its own writing feeds and those of the rule before: the number of rules, those
+in the fragment, requested feeds, correspondences tried in the fragment and
+the verdicts the search gave them (found, the definition consulted, none).
+That the dispatch agrees with the definition is proved
+(`Rule.correspondencesOf_eq`), so it is not checked again; the counts measure
+how often the search needs the definition, which no theorem bounds. -/
+def membershipRandom (seed count : Nat) : Nat × Nat × Nat × Nat × Nat × Nat × Nat := Id.run do
+  let mut gen : StdGen × Nat := (mkStdGen (seed + 7919), 0)
+  let mut rules := 0; let mut inFragment := 0; let mut feeds := 0; let mut tried := 0
+  let mut found := 0; let mut unknown := 0; let mut refused := 0
+  let mut previous : List Specification := []
+  for _ in [0:count] do
+    let (s, g) := genMembershipRule.run gen
+    gen := g
+    unless isWellFormedDeep s do continue
+    let n := s.normalize
+    rules := rules + 1
+    let own := writingFeedsOf n
+    if n.isSearchFragment then
+      inFragment := inFragment + 1
+      for f in own.take 6 ++ previous.take 6 do
+        feeds := feeds + 1
+        if f.canonical then
+          for γ in injections f.usedGiven n.given do
+            tried := tried + 1
+            match flatSearch n f γ with
+            | some .found => found := found + 1
+            | some .unknown => unknown := unknown + 1
+            | none => refused := refused + 1
+    previous := own
+  return (rules, inFragment, feeds, tried, found, unknown, refused)
+
+/-- The Hamiltonian reduction (`MembershipCases.lean`) on random graphs: on
+three vertices, the rule shares the path's feed by the definition
+(`writingFeedsOf`) exactly when the graph has a Hamiltonian path; on four to
+seven, the search says so too, run on the share specification as written, whose
+normal form takes seconds to find. The counts of graphs, of those with a
+Hamiltonian path, and of disagreements. -/
+def hamiltonianClaims (seed : Nat) : Nat × Nat × Nat := Id.run do
+  let mut wrong := 0
+  let mut count := 0
+  let mut positive := 0
+  for i in [0:60] do
+    let n := if i < 30 then 3 else 4 + i % 4
+    let G := randomDigraph n (i % (2 * n) + 1) (seed * 1000 + i) false
+    let R := hamRule G
+    let f := pathFeed n
+    let byDefinition := if n ≤ 3 then (writingFeedsOf R.share.normalize).any fun f' => !(f.correspondences f').isEmpty else G.hasHamPath
+    count := count + 1
+    if G.hasHamPath then positive := positive + 1
+    -- On four to seven vertices the search runs on the share specification
+    -- itself, which `flatCorresponds_iff` covers only in the fragment.
+    let bySearch := if n ≤ 3 then R.searchShares f else (injections f.usedGiven R.share.given).any (R.share.flatCorresponds f)
+    if byDefinition != G.hasHamPath || bySearch != G.hasHamPath || !R.share.isSearchFragment then wrong := wrong + 1
+  return (count, positive, wrong)
+
+/-- Milliseconds to compute `x`, and `x`. -/
+def timed {α : Type} (x : Unit → α) : IO (Nat × α) := do
+  let t0 ← IO.monoMsNow
+  let a ← IO.lazyPure x
+  return ((← IO.monoMsNow) - t0, a)
+
+/-- `lake exe check-feeds membership-timing`: the membership search on the
+eight-negative fixture and on Hamiltonian instances of 6 to 12 vertices, with
+and without a Hamiltonian path; the rule's normal form, which a loader
+computes once, apart from the search a request runs on it. With `dump DIR`,
+it writes each instance to `DIR` for the port (`npx tsx
+run-membership-vectors.ts DIR`). -/
+def membershipTiming (dump : Option System.FilePath) : IO UInt32 := do
+  let mut wrong := 0
+  let fixtures := (membershipCases.filter (·.name.startsWith "eight")).map fun c =>
+    (c.name, c.rule, c.feed, c.rule.searchShares c.feed)
+  let graphs := [6, 8, 10, 12].flatMap fun n =>
+    [(s!"hamiltonian-{n}-planted", randomDigraph n n 7 true), (s!"hamiltonian-{n}-none", nonHamiltonian n (2 * n) 7),
+     (s!"hamiltonian-{n}-bipartite", lopsidedBipartite n)]
+  for (name, R, f, expected) in fixtures ++ graphs.map fun (name, G) => (name, hamRule G, pathFeed G.size, G.hasHamPath) do
+    let (tn, n) ← timed fun _ => R.share.normalize
+    let (ts, found) ← timed fun _ => (injections f.usedGiven n.given).any (n.flatCorresponds f)
+    if found != expected || !n.isSearchFragment then wrong := wrong + 1
+    if let some dir := dump then
+      IO.FS.createDirAll dir
+      IO.FS.writeFile (dir / s!"{name}.json") <| (Lean.Json.mkObj [("name", name), ("share", specificationToJson R.share),
+        ("feed", specificationToJson f), ("expected", Lean.Json.bool expected)]).pretty ++ "\n"
+    IO.println s!"{name}: {R.share.matchList.length} matches, normal form {tn} ms; search {found} in {ts} ms; expected {expected}"
+  return if wrong == 0 then 0 else 1
+
 def main (args : List String) : IO UInt32 := do
+  if args.head? == some "membership-timing" then return ← membershipTiming (((args.dropWhile (· != "dump")).drop 1).head?.map System.FilePath.mk)
+  if args.head? == some "membership-coverage" then
+    let seed := ((args.drop 1).head?.bind String.toNat?).getD 1
+    let (rules, inFragment, asked, tried, found, unknown, refusedM) := membershipRandom seed 300
+    IO.println s!"membership coverage: {rules} random rules, {inFragment} in the fragment; {asked} requested feeds of those; {tried} correspondences tried: {found} found, {unknown} decided by the definition, {refusedM} refused"
+    return if found > 0 then 0 else 1
   if args.head? == some "mutants" then
     for (name, a, b) in writtenTwice do
       unless a.normalize.beq b.normalize do throw <| IO.userError s!"{name} has two normal forms"
     let normal ← reportMutants "normal form" <| normalFormMutants.map fun (label, mu) =>
       (label, (writtenTwice.filter fun (_, a, b) => !(mu a).beq (mu b)).map (·.1))
-    return max normal (← mutantsOnCases)
+    return max normal (max (← mutantsOnCases) (← membershipMutantsOnCases))
   -- `claims`: only the rule feeds, which hold claims no theorem proves.
   let claims := args.head? == some "claims"
   let args := if claims then args.drop 1 else args
@@ -702,6 +952,9 @@ def main (args : List String) : IO UInt32 := do
     n + (named.filter fun (a, b) => !(mu a).beq (mu b)).length
   if claims then
     IO.println s!"rule feeds: {written} specifications as rules, {prunedCount} connected writings of {everyCount} in every order, {ruleFeedCount} rule feeds; {t.shape} with a feed lost or misshapen, {t.page} pages wrong"
+    let (graphs, positive, hamWrong) := hamiltonianClaims seed
+    IO.println s!"Hamiltonian reduction: {hamWrong} of {graphs} random graphs ({positive} with a Hamiltonian path) disagree"
+    if hamWrong > 0 && t.first.isNone then t := { t with first := some "the Hamiltonian reduction disagrees on a random graph" }
     IO.println s!"writing bound: exceeded on {boundOver} of {written} specifications as rules, reached on {boundTight}"
     if let some r := t.first then IO.println s!"\nFIRST FAILURE\n{r}"
     return if t.first.isNone && boundOver == 0 && written > 0 then 0 else 1

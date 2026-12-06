@@ -3963,7 +3963,8 @@ Three lower bounds. They are measured and argued; none is proved in Lean:
      prefix exists exactly when `G` has a directed Hamiltonian path.
 
    So a fixed root, one cut and a path-shaped pattern do not make
-   membership tractable. To be formalized in Lean.
+   membership tractable. Checked on random graphs and named vectors, not
+   formalized in Lean (next section, "The Hamiltonian reduction, checked").
 
 **Decision (the maintainer, 2026-12-05).** #104's union stays the
 specification of which feeds exist, and the course is R2's semantics.
@@ -4008,6 +4009,266 @@ in distribution semantics, not to an algorithm. The courses weighed:
   matches).
   - This widens `Policy.distributes`.
   - It is query containment, which is NP-hard again.
+
+### Membership decided on demand (jinaga-spec#116, 2026-12-05)
+
+The decision above, implemented. `Rule.correspondencesOf` (`Membership.lean`)
+finds the correspondences of a requested feed's givens to the givens of the
+rule's normal form `n` under which some feed of a connected writing of `n`
+corresponds to it. `ports/typescript/membership.ts` is its line-for-line
+port.
+
+**The fragment** (`Specification.isSearchFragment`; its meaning is
+`isSearchFragment_iff`). A normal form is in it when:
+- every condition of every match `m` is flat for `m`
+  (`Condition.isFlat m.unknown.name`): a path condition with roles, or a
+  negative existential condition on one match whose conditions are all path
+  conditions with roles that end at `m`;
+- its projection has no child specification;
+- the labels it declares at any depth (`declaredMatches`) are distinct, and
+  none is a given's.
+
+`unmarkedDocuments` (the eight-negative rule), every `hamRule G` and
+`commentsAndTags` are in it. A rule with an equality, a positive existential
+condition (`membership-positive-siblings`), a negative condition of more than
+one match or with conditions of its own, a child specification, or a reused
+label (`membership-reused-label`) is not. For such a rule the definition
+decides, over every writing (`writingFeedsOf`).
+
+**The search** (`flatSearch`), for each one-to-one map `γ` of the feed's
+givens to the normal form's that keeps types:
+1. embed the nodes of the feed's form one to one into the rule's matches at
+   any depth (`flatSites`) of the same types, each next to one already placed
+   (`nodeOrder`). Every edge of the form must be a path condition of the rule
+   between the images, roles included and from either end (`embedNodes`,
+   `fits`);
+2. find where the feed stops (`flatCut`). If the embedding touches no match
+   of a negative condition, the feed walks every match. If it touches one,
+   the match `x` of a negative condition of `o`, the feed stops there. If it
+   touches more, no feed corresponds: a feed passes through at most one
+   negative condition;
+3. plan a writing (`flatPlan`). With no stop, the first order. With a stop,
+   cut the level at `o` with the touched matches before it, and cut `o`'s
+   conditions at `x` with before it the other negative conditions of `o` that
+   a condition of the feed's form accounts for (`flatKeep`);
+4. write the plan (`writeSpec`) and check it (`flatCheck`). If the writing is
+   well formed, connects every feed and its feeds have canonical forms, the
+   verdict is `found` when one corresponds to `f` under `γ` and the embedding
+   (`correspondsUnder`), and none otherwise. Any other writing is not one the
+   check covers, and the verdict is `unknown`.
+
+`Specification.flatCorresponds` answers `found` with yes, none with no, and
+`unknown` by the definition. `Rule.correspondencesOf` runs it for a normal
+form in the fragment, and the definition for any other.
+
+**Proved** (`Proofs/Membership.lean` and the `Proofs/Search*.lean` files it
+lists, standard axioms only):
+- `flatSearch_found`: what the search finds is a correspondence of a feed of
+  a connected writing;
+- `flatSearch_complete` (the feed that stops at a negative condition in
+  `flatSearch_stop`): in the fragment, when a feed of a connected writing
+  corresponds under `γ`, the search does not say none. The proof has four
+  steps:
+  - the bijection of the correspondence is one the embedding reaches
+    (`embedNodes_complete`);
+  - the feed walks every match or stops at one negative condition
+    (`mem_feeds_of_writing`, `mem_levelFeeds`);
+  - the planned writing cuts where the feed stops (`writeLevel_cut`,
+    `writeConditions_cut`), and has a feed whose matches cover the requested
+    feed's, up to filters its form accounts for;
+  - that feed corresponds under the same bijection
+    (`correspondsUnder_of_covers`);
+- `flatCorresponds_iff`, `Rule.correspondencesOf_eq` and
+  `Rule.mem_correspondencesOf`: the dispatch equals the definition over every
+  writing feed (`Rule.writingCorrespondences`, over `Rule.writingFeeds`);
+- `Rule.searchCovers_iff` and `Rule.searchShares_iff`: the search covers
+  and shares exactly what the definition does over every writing feed;
+  `searchCovers_tupled`: T1 for the search, through `tupled_of_corresponds`,
+  which `covers_tupled` shares;
+- `Rule.correspondencesOf_normalize`, `Rule.searchCovers_normalize` and
+  `Policy.searchDistributes_rewrite`: the search reads only the normal form.
+
+The completeness proof reads the canonical form's definition (`Form.equiv`,
+`bijections`, `levelForm`) in these places: `correspondences_of_correspondsUnder`,
+`isBijection_iff`, `levelTarget_eq_id`, `levelRep_eq`, `levelRep_id`,
+`levelForm_noEq`, `levelForm_outer`, `levelForm_flat_outer`, `equiv_parts`,
+`Form.equiv_of_parts`, `sameUnder_congr_right`, `bijections_perm`,
+`equiv_of_cover`, `correspondsUnder_of_covers` and `FlatCovers`, and the search's own
+definitions `Specification.correspondsUnder` and `flatKeep`. S2
+(jinaga-spec#114), which decides correspondences by canonical keys, keeps
+`Form.equiv` as the definition of one form, and the proof reaches
+`Specification.correspondences` through `mem_correspondences_search` alone.
+
+**Not proved.**
+- How often the search needs the definition. Within the fragment it falls
+  back wherever the writing it plans is not one its check covers.
+  `membership-suffix-connects` is one such rule. No theorem bounds how
+  often. `check-feeds membership-coverage SEED` measures it on 300 random
+  rules (`genMembershipRule`), a third of them with kinds outside the
+  fragment:
+  - seed 1: 206 of 300 rules in the fragment, 2574 correspondences tried
+    there: 806 found, 1747 refused, 21 (0.8%) decided by the definition;
+  - seed 2: 208 of 300 in the fragment, 2483 tried: 736 found, 1727
+    refused, 20 (0.8%) decided by the definition.
+  (Before S2's canonical forms, jinaga-spec#114: 2568 tried, 792 found, 29
+  by the definition; and 2463, 737, 19.)
+  The run counts the search's verdicts only: that the dispatch agrees with
+  the definition is proved (`Rule.correspondencesOf_eq`), so it does not
+  enumerate the definition again. An earlier version did, and found no
+  disagreement in 35 minutes a seed. Each seed now takes about 4 seconds,
+  and `scripts/verify.sh` runs both.
+- That the definition gives the same correspondences over every writing feed
+  as over `Rule.feeds`, one feed of each normal form. `Rule.covers` reads
+  `Rule.feeds`, and the search is proved equal to the definition over every
+  writing feed only.
+- The Hamiltonian reduction (below).
+
+`Rule.covers`, `Rule.shares`, `Rule.assignments` and so `Policy.distributes`
+keep `Rule.feeds`, in Lean and in the port (`content-store.ts`). T7,
+`Policy.distributes` and #55 are unchanged. The search's versions are
+separate (`Rule.searchCovers`, `Rule.searchShares`,
+`Policy.searchDistributes`). For the maintainer to decide: whether
+`Rule.covers` should read every writing feed (`Rule.writingFeeds`), as
+`Policy.Tupled` already does, so that the search can serve it.
+
+**Rejected: a search over every rule.** The first version searched every rule
+without an equality or a reused label:
+- it compiled the rule into a layout, assigned the feed's filters to
+  negative conditions, and tried several cuts per embedding;
+- it was proved sound, but its completeness needed a characterization of
+  `buildFeeds` over every writing that was not found.
+
+The review found two rules it got wrong, now vectors:
+- `membership-positive-siblings`: a positive condition whose two matches
+  hold negative conditions. It is now outside the fragment;
+- `membership-suffix-connects`: the writing the search planned did not
+  connect. The search now says `unknown` there, and the definition decides.
+  (Until the re-review of S4 its types let the normal form put `r1` first,
+  and the search found the feed: no vector reached the fallback. Its types
+  now put `r2` first, and the mutant "fallback dropped", which trusts only
+  `found`, is caught by it.)
+
+Restricting the search to the fragment, with the definition everywhere else,
+made completeness provable.
+
+**Mutants** (`check-feeds mutants`, written before the vectors). Each changes
+the definition the search is checked against, and each is caught by a named
+vector:
+
+| mutant | caught by |
+|---|---|
+| the correspondence need not be one to one | `hamiltonian-two-cycle` |
+| roles are ignored | `hamiltonian-converging` |
+| only the writing the rule is written in | `hamiltonian-path-extra-edge`, `membership-arrives-other-writing` |
+| feeds built with no restore branches | `restore-feed` |
+
+**The Hamiltonian reduction, checked.** `MembershipCases.lean` builds the
+rule `hamRule G` and the feed `pathFeed n`:
+- the rule has one `V` match per vertex joined to the given `g`, and one `E`
+  match per edge with roles `from` and `to`. Its cut `c` is joined to `g` and
+  has `!E { x }`;
+- the feed is a directed path on `n` vertices, then `c`, then `x`.
+
+`Rule.shares (hamRule G) (pathFeed n) ↔ G has a Hamiltonian path` is not
+formalized in Lean. `hamRule G` is in the fragment, so `flatCorresponds_iff`
+settles the search's side. The graph side would still need the feeds of
+`hamRule G`'s writings, through `buildFeeds`, `withDistinctLabels` and
+`Form.equiv`. It is checked instead:
+- `check-feeds claims` draws 60 random graphs per seed (18 of seed 1's with
+  a Hamiltonian path). On three vertices it compares the definition
+  (`writingFeedsOf`) with `Digraph.hasHamPath` (Held–Karp). On four to seven
+  it compares the search with `hasHamPath`. No disagreement;
+- the vectors `hamiltonian-path-extra-edge`, `hamiltonian-two-cycle`,
+  `hamiltonian-converging`, `hamiltonian-six-planted` and
+  `hamiltonian-six-none` are checked against the definition or
+  `hasHamPath`.
+
+Those checks run the search on the share specification as written, to skip
+its normal form. `flatCorresponds_iff` holds for any specification in the
+fragment, normal or not, so run that way the search decides membership in
+the feeds of the share specification's own writings. That these are the
+normal form's, up to renaming, is not proved. The search does need the
+normal form for a rule's union: it is what `Rule.writingFeeds` is defined by.
+
+**Timings** (`check-feeds membership-timing`, compiled Lean; the port with
+`npx tsx run-membership-vectors.ts DIR` on the same instances, from
+`membership-timing dump DIR`; measured after the merge of S2,
+jinaga-spec#114, on a 4-core machine with other jobs running). The rule's
+normal form, which a loader computes once, by S2's canonical labelling with
+no fuel, is timed apart from the search a request runs on it. "planted" is
+a random graph with a planted Hamiltonian path, "none" a random graph with
+none, and "bipartite" edges both ways between `n/2 + 1` vertices and the
+`n/2 − 1` others, which has none but many paths through all but two
+vertices. The port's 12-vertex bipartite search was not re-run (1037 s
+before S2, on the share specification).
+
+| instance | matches | Lean: normal form | Lean: search | port: normal form | port: search |
+|---|---|---|---|---|---|
+| eight negatives, 4 feeds | 1 | 17–25 ms | 0–1 ms | 38–74 ms | 4–7 ms |
+| 6 planted | 16 | 132 ms | 1 ms | 84 ms | 2 ms |
+| 6 none | 15 | 89 ms | 0 ms | 53 ms | 1 ms |
+| 6 bipartite | 23 | 479 ms | 2 ms | 322 ms | 9 ms |
+| 8 planted | 21 | 221 ms | 2 ms | 141 ms | 9 ms |
+| 8 none | 19 | 196 ms | 1 ms | 117 ms | 2 ms |
+| 8 bipartite | 39 | 3.4 s | 75 ms | 1.7 s | 336 ms |
+| 10 planted | 28 | 567 ms | 3 ms | 316 ms | 14 ms |
+| 10 none | 29 | 641 ms | 6 ms | 386 ms | 35 ms |
+| 10 bipartite | 59 | 13.7 s | 4.1 s | 7.1 s | 17.9 s |
+| 12 planted | 33 | 1.0 s | 16 ms | 637 ms | 62 ms |
+| 12 none | 34 | 1.1 s | 4 ms | 561 ms | 42 ms |
+| 12 bipartite | 83 | 49.2 s | 264 s | not re-run | not re-run |
+
+Before S2 (the same instances, 2026-12-05), the normal form was searched
+within jinaga-spec#104's fuel (`normalizeFuel`), and "refused" is what that
+fuel refused, after the time shown; the search then ran on the share
+specification as written:
+
+| instance | Lean: normal form | Lean: search | port: normal form | port: search |
+|---|---|---|---|---|
+| 6 planted | refused by #104's fuel, 13.3 s | 1 ms | refused by #104's fuel, 1.8 s | 2 ms |
+| 6 none | 1.6 s | 0 ms | 0.21 s | 1 ms |
+| 6 bipartite | refused by #104's fuel, 22.5 s | 2 ms | refused by #104's fuel, 2.4 s | 13 ms |
+| 8 planted | refused by #104's fuel, 20.2 s | 3 ms | refused by #104's fuel, 2.1 s | 5 ms |
+| 8 none | 8.3 s | 1 ms | 0.83 s | 2 ms |
+| 8 bipartite | refused by #104's fuel, 50.0 s | 93 ms | refused by #104's fuel, 4.2 s | 318 ms |
+| 10 planted | refused by #104's fuel, 34.5 s | 6 ms | refused by #104's fuel, 3.0 s | 24 ms |
+| 10 none | refused by #104's fuel, 34.4 s | 7 ms | refused by #104's fuel, 3.1 s | 31 ms |
+| 10 bipartite | refused by #104's fuel, 123 s | 4.4 s | refused by #104's fuel, 8.0 s | 15.7 s |
+| 12 planted | refused by #104's fuel, 41.8 s | 13 ms | refused by #104's fuel, 4.2 s | 47 ms |
+| 12 none | refused by #104's fuel, 44.3 s | 5 ms | refused by #104's fuel, 4.1 s | 26 ms |
+| 12 bipartite | refused by #104's fuel, 374 s | 289 s | refused by #104's fuel, 16.6 s | 1037 s |
+
+- On random graphs the search is fast, with or without a path: the
+  embedding fails or succeeds early.
+- The bipartite family is the worst case the reduction predicts. It grows by
+  a factor of about 40 to 65 for every two vertices: 2 ms, 75 ms, 4.1 s and
+  264 s in Lean. The fragment search is no faster here than the general
+  search it replaced (3 ms, 78 ms, 4.3 s, 273 s): the embedding dominates.
+- With S2 every instance has a normal form, and it costs less than the
+  search on the largest bipartite instance, more on the others; it is
+  computed once per rule, at load, not per request.
+
+**Who still pays for every feed** (acceptance (c)):
+- `Policy.Tupled` and `Policy.Relevant` read every writing feed
+  (`Rule.writingFeeds`). In Lean they are `Prop`s, used in theorems (T1 to
+  T7). The port computes them in `ContentStore.tupled` and `relevant`, which
+  only the content vector runner calls, as an oracle; no request handler
+  does. jinaga-server's `/load` does not compute them. Their cost is the
+  union: each connected writing's feeds, exponential in the negative
+  conditions.
+- The request handlers: `Rule.covers`, `Rule.shares`, the fact read and the
+  stream's wake-ups (`Policy.feedUserProofs`, #102), through
+  `Rule.assignments`. In Lean and in the port they read `Rule.feeds`, which
+  T7 needs. The port computes `Rule.feeds` once per rule, from every
+  writing feed (cached for `writingFeeds` and `ruleFeeds`), so the union is
+  materialized there, once per policy, not per request. What a request needs is every correspondence of the requested
+  feed, not every feed of the rule: `Rule.correspondencesOf`, one search per
+  map of the feed's givens, at most `k!` for `k` givens of a type. Serving
+  the handlers from it waits on the maintainer's decision above.
+- The loader's check (`Rule.check`) still enumerates. `Rule.isConnectable`
+  lists the connected writings, once per policy, behind `tooManyWritings`
+  (`writingBound`), which stays. (Until jinaga-spec#114 the cost check,
+  `Rule.fuelLeft`, also normalized every writing feed.)
 
 ### A policy is validated when it is loaded (jinaga-spec#101, decided 2026-12-04)
 

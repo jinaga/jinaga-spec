@@ -348,9 +348,28 @@ last checked; check the issue before acting on one.
   2026-12-05: #104's union stays the specification, and membership is
   decided on demand by an exact test that never materializes the union.
   Its worst-case cost is reported separately; it is NP-hard with one
-  negative condition, by a reduction from directed Hamiltonian path. Next
-  milestone: prove the test equivalent to the union. `writingBound` and
-  `tooManyWritings` stay until it lands (S1).
+  negative condition, by a reduction from directed Hamiltonian path.
+  Branch `claude/busy-knuth-o90u1a-s4-membership` implements the test
+  (`Membership.lean`, `ports/typescript/membership.ts`; `docs/findings.md`,
+  "Membership decided on demand"). For a rule whose normal form is in a
+  fragment (`Specification.isSearchFragment`: flat conditions, negative
+  conditions on one match, no child specification, distinct labels) a
+  search decides without listing the writings, falling back to the
+  definition where the writing it plans is not one its check covers; any
+  other rule is decided by the definition. Proved: the search is complete
+  in the fragment (`flatSearch_complete`), and the dispatch equals the
+  definition over every writing feed (`Rule.correspondencesOf_eq`), so
+  coverage and sharing by it are the definition's (`Rule.searchCovers_iff`,
+  `Rule.searchShares_iff`). Not
+  proved: how often the search falls back (measured,
+  `check-feeds membership-coverage`), and that the definition over every
+  writing feed gives the correspondences `Rule.feeds` (one per normal form)
+  does. The Hamiltonian reduction is checked on random graphs and named
+  vectors, not formalized. Lean's `Rule.covers`, `shares` and `distributes`
+  and the port's handlers keep `Rule.feeds`, so T7 is unchanged. For the
+  maintainer to decide: whether `Rule.covers` reads every writing feed, so
+  the search can serve it. `writingBound` and `tooManyWritings` stay: the
+  loader's `isConnectable` and cost check still enumerate (S1).
 
 - jinaga-server's `/load` does not keep the session's duty
   (jinaga-spec#101, 2026-12-04): `DistributedFactCache` drops a recorded

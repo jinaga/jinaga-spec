@@ -53,7 +53,7 @@ type Specification = { given: Given[]; matches: Match[]; projection: Projection 
 type Continuation = (feed: Match[]) => Match[][];
 
 const isPath = (c: Condition): c is PathCondition => c.type === "path";
-const negatives = (m: Match): Match[][] =>
+export const negatives = (m: Match): Match[][] =>
     m.conditions.flatMap(c => c.type === "existential" && !c.exists ? [c.matches] : []);
 
 /**

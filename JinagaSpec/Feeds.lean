@@ -79,9 +79,10 @@ def Match.negatives : Match → List (List Match)
 abbrev flatten (ms : List Match) : List Match := flattenMatches (fun _ => true) ms
 
 /-- A match's negative conditions are the negative conditions among its conditions. -/
-theorem Match.mem_negatives {u : Label} {cs : List Condition} {ns : List Match} :
-    ns ∈ (Match.mk u cs).negatives ↔ Condition.existential false ns ∈ cs := by
-  simp only [Match.negatives, List.mem_filterMap]
+theorem Match.mem_negatives {m : Match} {ns : List Match} :
+    ns ∈ m.negatives ↔ Condition.existential false ns ∈ m.conditions := by
+  obtain ⟨u, cs⟩ := m
+  simp only [Match.negatives, Match.conditions, List.mem_filterMap]
   constructor
   · rintro ⟨c, hc, h⟩
     cases c with

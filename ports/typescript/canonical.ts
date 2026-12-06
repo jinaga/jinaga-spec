@@ -37,14 +37,14 @@ type Edge = [string, PathCondition];
 /** The canonical form of a level (`Form`). */
 export interface Form { exists: boolean; nodes: Label[]; typed: Label[]; edges: Edge[]; conds: Form[] }
 
-const labelEq = (a: Label, b: Label) => a.name === b.name && a.type === b.type;
-const rolesEq = (a: PathCondition["rolesLeft"], b: PathCondition["rolesLeft"]) =>
+export const labelEq = (a: Label, b: Label) => a.name === b.name && a.type === b.type;
+export const rolesEq = (a: PathCondition["rolesLeft"], b: PathCondition["rolesLeft"]) =>
     a.length === b.length && a.every((r, i) => r.name === b[i].name && r.predecessorType === b[i].predecessorType);
 const edgeEq = (a: Edge, b: Edge) => a[0] === b[0] && a[1].labelRight === b[1].labelRight &&
     rolesEq(a[1].rolesLeft, b[1].rolesLeft) && rolesEq(a[1].rolesRight, b[1].rolesRight);
 
 /** `List.eraseDups`: the first of each run of equal items. */
-const eraseDups = <T>(xs: T[], eq: (a: T, b: T) => boolean): T[] =>
+export const eraseDups = <T>(xs: T[], eq: (a: T, b: T) => boolean = (a, b) => a === b): T[] =>
     xs.reduce((acc: T[], x) => acc.some(y => eq(x, y)) ? acc : [...acc, x], []);
 
 const nodup = (xs: string[]) => new Set(xs).size === xs.length;
@@ -110,7 +110,7 @@ const levelEdges = (rep: (n: string) => string, outer: Label[], ms: Match[]): Ed
         : [])).filter(e => !trivial(e)), edgeEq);
 
 /** The form of the level `ms`, with the flag `e`, inside the labels `outer` (`levelForm`). */
-function levelForm(e: boolean, rep: (n: string) => string, outer: Label[], ms: Match[]): Form {
+export function levelForm(e: boolean, rep: (n: string) => string, outer: Label[], ms: Match[]): Form {
     return {
         exists: e, nodes: levelFacts(rep, outer, ms, true), typed: levelFacts(rep, outer, ms, false),
         edges: levelEdges(rep, outer, ms),
@@ -134,10 +134,39 @@ export function bijections(xs: Label[], ys: Label[]): Pairs[] {
     });
 }
 
+/** `lam` pairs labels new to `pi`, each once on each side (`fresh`). */
+export const fresh = (lam: Pairs, pi: Pairs) => nodup(lam.map(p => p[0])) && nodup(lam.map(p => p[1])) &&
+    lam.every(([a, b]) => pi.every(([c, d]) => a !== c && b !== d));
+
+const related = (pi: Pairs, a: string, b: string) => pi.some(([c, d]) => c === a && d === b);
+const labelRelated = (pi: Pairs) => (l: Label, m: Label) => related(pi, l.name, m.name) && l.type === m.type;
+
+/** The same path condition under `pi`, as written or from its other end (`edgeRelated`). */
+const edgeRelated = (pi: Pairs) => (e: Edge, f: Edge) =>
+    (related(pi, e[0], f[0]) && related(pi, e[1].labelRight, f[1].labelRight) &&
+        rolesEq(e[1].rolesLeft, f[1].rolesLeft) && rolesEq(e[1].rolesRight, f[1].rolesRight)) ||
+    (related(pi, e[0], f[1].labelRight) && related(pi, e[1].labelRight, f[0]) &&
+        rolesEq(e[1].rolesLeft, f[1].rolesRight) && rolesEq(e[1].rolesRight, f[1].rolesLeft));
+
+/** Each item of `xs` is related to some item of `ys`, and each of `ys` to some of `xs` (`sameUnder`). */
+const sameUnder = <A, B>(r: (a: A, b: B) => boolean, xs: A[], ys: B[]) =>
+    xs.every(x => ys.some(y => r(x, y))) && ys.every(y => xs.some(x => r(x, y)));
+
+/** The condition `c` has a counterpart `c2` with the same flag, under `pi` extended by a bijection of their nodes. */
+const condRelated = (pi: Pairs) => (c: Form, c2: Form) =>
+    bijections(c.nodes, c2.nodes).some(lam => fresh(lam, pi) && equiv([...lam, ...pi], c, c2));
+
+/** `F` and `G` are one form under the correspondence `pi` (`Form.equiv`). */
+export function equiv(pi: Pairs, F: Form, G: Form): boolean {
+    return F.exists === G.exists && sameUnder(labelRelated(pi), F.nodes, G.nodes) &&
+        sameUnder(labelRelated(pi), F.typed, G.typed) && sameUnder(edgeRelated(pi), F.edges, G.edges) &&
+        sameUnder(condRelated(pi), F.conds, G.conds);
+}
+
 /* ---------------- Specifications ---------------- */
 
 /** Every label the matches declare, at any depth (`declaredMatches`). */
-const declaredMatches = (ms: Match[]): string[] =>
+export const declaredMatches = (ms: Match[]): string[] =>
     ms.flatMap(m => [m.unknown.name, ...m.conditions.flatMap(c => c.type === "existential" ? declaredMatches(c.matches) : [])]);
 
 /** Every path condition names a label in scope (`isScopedMatches`). */

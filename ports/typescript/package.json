@@ -14,6 +14,7 @@
     "fact-read": "tsx run-fact-read-vectors.ts",
     "feed-stream": "tsx run-feed-stream-vectors.ts",
     "normal-form": "tsx run-normal-form-vectors.ts",
+    "membership": "tsx run-membership-vectors.ts",
     "feed-identity": "tsx run-feed-identity-vectors.ts"
   },
   "devDependencies": {

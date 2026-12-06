@@ -67,16 +67,25 @@ theorem Policy.tupled_none {P : Policy} {x : FactId} :
   exact exists_congr fun R => and_congr_right fun _ =>
     ⟨fun ⟨a, h, hf⟩ => ⟨h, a, hf⟩, fun ⟨h, a, hf⟩ => ⟨a, h, hf⟩⟩
 
-/-- **A covered feed's facts are tupled.** -/
-theorem covers_tupled {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : Option User} {f : Proof} (hc : R.covers u f g = true)
+/-- A feed that corresponds to a writing feed of a rule, under an assignment
+by which the rule names `u`, has its facts tupled. -/
+theorem tupled_of_corresponds {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : Option User} {f : Proof}
+    {f' : Specification} (hf' : f' ∈ R.writingFeeds) {γ : List (Name × Name)} (hγ : γ ∈ f.spec.correspondences f')
+    (hn : R.Names g u (assignment γ (f.spec.bindGivens f.givens)))
     {t : List FactId} (ht : t ∈ f.spec.tuples g (f.spec.bindGivens f.givens)) {x : FactId} (hx : x ∈ t) :
     P.Tupled g u x := by
-  obtain ⟨f', hf', γ, hγ, hn⟩ := Rule.covers_sound hc
   obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp ht
   obtain ⟨z, hz, hzx⟩ := List.mem_filterMap.mp hx
   obtain ⟨σ', hσ', hag, -⟩ := correspondences_sound hγ hσ
   obtain ⟨y, hy, hyz⟩ := hag z hz
-  exact ⟨R, hR, _, hn, f', Rule.writingFeeds_of_feeds hf', _, List.mem_map_of_mem hσ', List.mem_filterMap.mpr ⟨y, hy, hyz ▸ hzx⟩⟩
+  exact ⟨R, hR, _, hn, f', hf', _, List.mem_map_of_mem hσ', List.mem_filterMap.mpr ⟨y, hy, hyz ▸ hzx⟩⟩
+
+/-- **A covered feed's facts are tupled.** -/
+theorem covers_tupled {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : Option User} {f : Proof} (hc : R.covers u f g = true)
+    {t : List FactId} (ht : t ∈ f.spec.tuples g (f.spec.bindGivens f.givens)) {x : FactId} (hx : x ∈ t) :
+    P.Tupled g u x :=
+  let ⟨_, hf', _, hγ, hn⟩ := Rule.covers_sound hc
+  tupled_of_corresponds hR (Rule.writingFeeds_of_feeds hf') hγ hn ht hx
 
 /-- **T1, feed soundness.** Every fact a page of a feed gives `u` is tupled,
 on the store at the time of the page. -/

@@ -723,6 +723,46 @@ on every vector it runs on, those of at most 1000 leaves (not
 1000 leaves, nor `cycle-family-2` to `-4`, past 20 unknowns). The runner
 prints the vectors each mutant is not run on.
 
+## `membership/<name>.json`
+
+A rule's share specification and a requested feed, with the correspondences
+under which the feed is one of the rule's (jinaga-spec#116): the maps of the
+feed's givens to the rule's normal form's for which some feed of a writing
+that connects every feed is one with it (`Rule.correspondencesOf`, decided
+without listing the writings, `JinagaSpec/Membership.lean`). Generated from
+`JinagaSpec/MembershipCases.lean`; the generator checks each against every
+writing (`writingFeedsOf`) where they can be enumerated, and the Hamiltonian
+instances against `Digraph.hasHamPath`.
+
+```jsonc
+{
+  "name": "hamiltonian-two-cycle",
+  "description": "...",
+  "share": { ... }, "shareText": "...",  // the rule's share specification
+  "normalForm": { ... },                 // Specification.normalize of it
+  "feed": { ... }, "feedText": "...",    // the requested feed
+  "correspondences": [[["g", "g"]]]      // empty: the rule does not share the feed
+}
+```
+
+A port must find exactly `correspondences`, in that order, and the normal
+form `normalForm`. The vectors include the eight-negative rule
+(`rule-with-too-many-writings`), which is decided without its 1025 feeds, and
+the Hamiltonian construction, on which deciding membership is NP-hard. Four
+mutants of the definition are each caught by one named here (`check-feeds
+mutants`): a correspondence that need not be one to one
+(`hamiltonian-two-cycle`), one that ignores roles (`hamiltonian-converging`),
+only the writing the rule is written in (`hamiltonian-path-extra-edge`,
+`membership-arrives-other-writing`), and feeds with no restore branches
+(`restore-feed`). Five mutants of the fragment are each caught by one named
+here too: the search trusted on positive conditions
+(`membership-positive-one-match`), on equalities (`membership-equality`), on
+child specifications (`membership-child-specification`) and on a label
+declared twice (`membership-reused-label`), and the search's `unknown` not
+left to the definition ("fallback dropped", `membership-suffix-connects`).
+`ports/typescript/run-membership-vectors.ts` (`npm run membership`) runs them,
+the fragment mutants included.
+
 ## `feed-identity/<name>.json`
 
 A feed's identity on the wire (jinaga-spec#115, `JinagaSpec/FeedIdentity.lean`):

@@ -1035,6 +1035,39 @@ def checkStreamCases : IO Unit := do
     unless streamCases.any (·.catches.contains label) do
       throw <| IO.userError s!"no stream vector catches the mutant \"{label}\""
 
+/-- The correspondences a membership case pins: the definition's, over every
+writing (`Rule.writingCorrespondences`); for a Hamiltonian instance too large
+to enumerate, its one correspondence exactly when `Digraph.hasHamPath`
+(`MembershipCases.lean`: the reduction is checked on the small instances,
+not proved). -/
+def JinagaSpec.MembershipCase.expected (c : MembershipCase) : List (List (Name × Name)) :=
+  match c.graph with
+  | some G => if G.size ≤ 3 then c.rule.writingCorrespondences c.feed
+    else (injections c.feed.usedGiven c.rule.share.normalize.given).filter fun _ => G.hasHamPath
+  | none => c.rule.writingCorrespondences c.feed
+
+/-- A membership vector (jinaga-spec#116): a rule, a requested feed, the
+rule's normal form, and the correspondences of the feed's givens to it under
+which some feed of a connected writing is one with the feed: the
+definition's (`MembershipCase.expected`), which the search must find. -/
+def membershipVector (c : MembershipCase) : Json :=
+  let pairs (γ : List (Name × Name)) : Json := Json.arr (γ.map fun (a, b) => Json.arr #[Json.str a, Json.str b]).toArray
+  Json.mkObj [("name", c.name), ("description", c.description),
+    ("share", specificationToJson c.rule.share), ("shareText", describeSpecification c.rule.share),
+    ("normalForm", specificationToJson c.rule.share.normalize),
+    ("feed", specificationToJson c.feed), ("feedText", describeSpecification c.feed),
+    ("expectedBy", if c.graph.any (·.size > 3) then "hasHamPath" else "definition"),
+    ("correspondences", Json.arr (c.expected.map pairs).toArray)]
+
+/-- On each Hamiltonian instance too large to enumerate, the search finds a
+correspondence exactly when `Digraph.hasHamPath` (`MembershipCase.expected`):
+the reduction, which no theorem proves. That the search agrees with the
+definition elsewhere is proved (`Rule.correspondencesOf_eq`). -/
+def checkMembershipCases : IO Unit := do
+  for c in membershipCases.filter (·.graph.any (·.size > 3)) do
+    unless c.rule.correspondencesOf c.feed == c.expected do
+      throw <| IO.userError s!"membership case {c.name}: the search differs from the definition"
+
 /-! ## Feed identity vectors (jinaga-spec#115) -/
 
 /-- The identity of a feed: its text's SHA-512, URL-safe base64 with no padding. -/
@@ -1189,6 +1222,11 @@ def main (args : List String) : IO Unit := do
   checkFactReadCases
   for c in factReadCases do
     IO.FS.writeFile (factReadDir / s!"{c.name}.json") ((factReadVector c).pretty ++ "\n")
+  let membershipDir := root / "membership"
+  IO.FS.createDirAll membershipDir
+  checkMembershipCases
+  for c in membershipCases do
+    IO.FS.writeFile (membershipDir / s!"{c.name}.json") ((membershipVector c).pretty ++ "\n")
   let streamDir := root / "feed-stream"
   IO.FS.createDirAll streamDir
   checkStreamCases
@@ -1254,4 +1292,4 @@ def main (args : List String) : IO Unit := do
   for c in JinagaSpec.Cascade.cases do
     CascadeVectors.check c
     IO.FS.writeFile (cascadeDir / s!"{c.name}.json") ((CascadeVectors.vector c).pretty ++ "\n")
-  IO.println s!"wrote {cases.length} split vectors to {splitDir}, {wellFormedCases.length} well-formedness vectors to {wfDir}, {inverseAll.length} inverse vectors to {inverseDir}, {feedAll.length} feed vectors to {feedsDir}, {distinctLabelsCases.length} renaming vectors to {distinctDir}, {contentCases.length} content vectors to {contentDir}, {factReadCases.length} fact read vectors to {factReadDir}, and {streamCases.length} stream vectors to {streamDir}"
+  IO.println s!"wrote {cases.length} split vectors to {splitDir}, {wellFormedCases.length} well-formedness vectors to {wfDir}, {inverseAll.length} inverse vectors to {inverseDir}, {feedAll.length} feed vectors to {feedsDir}, {distinctLabelsCases.length} renaming vectors to {distinctDir}, {contentCases.length} content vectors to {contentDir}, {factReadCases.length} fact read vectors to {factReadDir}, {streamCases.length} stream vectors to {streamDir}, and {membershipCases.length} membership vectors to {membershipDir}"
