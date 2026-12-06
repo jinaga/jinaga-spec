@@ -365,8 +365,8 @@ pass `Specification.isKeyRunnable` alike, and each corresponds to the other
 as it does to itself (`Specification.correspondences`). That is what the
 content read compares, so a descendant of `s` binds what its pair binds
 (`Specification.binds_readsAs`). A writing of `s` in another order its
-scope allows always does, as `check-content` confirms; this checks it rather
-than proving it. -/
+scope allows always does, as `check-content` found on random rules before it
+was removed (jinaga-spec#106); no theorem proves it, so this checks it. -/
 def Specification.readsAs (s W : Specification) : Bool :=
   s.descendants.length == W.descendants.length &&
     (s.descendants.zip W.descendants).all fun (d, d') =>

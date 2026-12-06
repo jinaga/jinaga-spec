@@ -92,8 +92,8 @@ told nothing is stored, and an authorized, matching upload is stored.
 breaks the constraints is 413 whatever its hash, so a replicator may abort an
 oversized stream before the hash is known.
 
-`CheckContent.lean` tests each statement as written against mutants of the
-handlers, one per way of breaking it.
+Each statement has mutants of the handlers, one per way of breaking it
+(`ContentMutants.lean`), each caught by a content vector (`lake exe vectors`).
 -/
 namespace JinagaSpec
 

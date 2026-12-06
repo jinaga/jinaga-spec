@@ -5,11 +5,11 @@ import CheckGen
 # Mutants of the content store
 
 One read handler, one write handler and one save step, parameterized over the
-rule each mutant breaks. Shared by `check-content`, which checks that
-`read_returned` (T4), `admits_iff`, `admits_erase` (T5), `admits_local` (T6),
-`read_admitted`, SEC-2 to SEC-5, `read_badRequest`, `Replicator.save_fresh`,
-`Replicator.run_closed` and the hold's theorems rule out each one, and
-`lake exe vectors`, which checks that the content vectors catch each one. A
+rule each mutant breaks, for `lake exe vectors`, which checks that the
+content vectors catch each one. Each breaks one of `read_returned` (T4),
+`admits_iff`, `admits_erase` (T5), `admits_local` (T6), `read_admitted`,
+SEC-2 to SEC-5, `read_badRequest`, `Replicator.save_fresh`,
+`Replicator.run_closed` and the hold's theorems, all proved. A
 mutant labelled `admits_iff:` admits more than the rules do, but only what
 some rule's own specification returns, so `read_returned` does not tell it
 apart: it tries an assignment no correspondence fixes, or skips a check
@@ -44,7 +44,7 @@ mutants also share the `/load` record across readers, as jinaga-server's
 -/
 open JinagaSpec
 
--- To memoize per specification (`Prepared`, and `boundWith` in `check-content`).
+-- To memoize per specification (`Prepared`).
 deriving instance BEq for Condition, Match
 deriving instance BEq for Projection, Component
 deriving instance BEq for Specification
@@ -116,8 +116,8 @@ One comparison of canonical forms, parameterized over what it compares
 (`Compare`), and transforms of the specifications compared. With no field
 changed and no transform, `Compare.cmp` is `Specification.correspondences`
 (the same key comparison),
-which `check-content` confirms through `Policy.admits` and
-`Policy.distributes` on every read. -/
+which `lake exe vectors` confirms through `Policy.admits` and
+`Policy.distributes` on every content vector. -/
 
 def sublists {α : Type} : List α → List (List α)
   | [] => [[]]
@@ -188,12 +188,12 @@ specifications alone, once: each rule's feeds and descendants, the feeds of
 the proofs' specifications with their correspondences to each rule's feeds,
 the descendants of the proofs' specifications with their correspondences to
 each rule's descendants, and whether each user query and each rule
-descendant's `keySpec` is bound. `check-content` asks for the decision on
-every read of every mutant, and recomputing these dominated its time. With
+descendant's `keySpec` is bound. The vectors ask for the decision on
+every read of every mutant. With
 `specs`, `contents` and `bounds` empty, nothing is memoized but the rules:
 `Prepared.admits`, `Prepared.distributes` and `Prepared.reactive` are
 `Policy.admits`, `Policy.distributes` and `Policy.reactive`, which
-`check-content` confirms on every read. -/
+`lake exe vectors` confirms on every content vector. -/
 structure Prepared where
   policy : Policy
   /-- The comparison: `Specification.correspondences`, or a mutant's. -/
@@ -391,8 +391,8 @@ def relevantTo (P : Policy) (g : Graph) (u : Option User) : List FactId :=
 content read. -/
 
 /-- What a mutant of `Policy.distributes` changes. With no field changed,
-`Distribution.distributes` is `Policy.distributes`, which `check-content`
-confirms on every read. -/
+`Distribution.distributes` is `Policy.distributes`, which `lake exe vectors`
+confirms on every content vector. -/
 structure Distribution where
   /-- The rule's user query must name the reader. -/
   users : Bool := true
@@ -464,8 +464,8 @@ def keySpecWithGivens (d : Specification) : Specification :=
   { d.keySpec with projection := .composite cs }
 
 /-- What a mutant of `Policy.admits` changes. With no field changed,
-`Admission.admits` is `Policy.admits`, which `check-content` confirms on every
-read: it reads the key proof as `keyProof_sound` and `keyProof_complete`
+`Admission.admits` is `Policy.admits`, which `lake exe vectors` confirms on
+every content vector: it reads the key proof as `keyProof_sound` and `keyProof_complete`
 prove it equal to `Proof.confirms`. -/
 structure Admission where
   /-- The rule must name the reader. -/
@@ -552,8 +552,8 @@ def Prepared.wakes (k : Prepared) (g : Graph) (B : List Fact) (h : Held) : Bool 
   (k.keyProofs h.proof).any (·.mayChange g B h.key) || (k.userProofs h.proof).any fun q => h.user.any (q.mayChange g B)
 
 /-- What a mutant changes. With no field changed, `readWith`, `writeWith` and
-`stepWith` are `Replicator.read`, `Replicator.write` and `Replicator.step`, which `check-content` confirms on
-every request. The specification's own handlers stay unparameterized. -/
+`stepWith` are `Replicator.read`, `Replicator.write` and `Replicator.step`, which `lake exe
+vectors` confirms on every content vector. The specification's own handlers stay unparameterized. -/
 structure Mutant where
   /-- Which proofs a read accepts (RR-1); `none` is `Proof.bound`. -/
   bound : Option (Proof → Bool) := none
@@ -689,23 +689,6 @@ def corrMutants : List (String × Corr) := [
   ("read_admitted: take only the first correspondence", { cmp := fun s t => (({} : Compare).cmp s t).take 1 })
 ]
 
-/-- The mutants that differ from the handlers only on a policy the loader
-refuses (`Policy.check`, jinaga-spec#101): every descendant of a loaded rule
-is well formed, so its key specification is (`Specification.isKeyRunnable`),
-and its user query is bound (`Rule.userBound`). The content vectors catch
-them (`rule-declares-reserved-label`, `user-query-not-bound`);
-`check-content`, whose policies all load, does not try them. -/
-def refusedPolicyMutants : List String :=
-  ["admits_iff: run a rule's key specification without checking it is well formed",
-   "admits_iff: run a rule's user query without checking it is bound"]
-
-/-- The mutants `check-content` does not try: those of `refusedPolicyMutants`,
-and the save that does not check a batch's ids, which differs only on a
-batch giving one id to two facts, which the random histories never build (each
-fact has its own id). The content vectors catch it (`batch-ids-not-unique`). -/
-def vectorOnlyMutants : List String :=
-  refusedPolicyMutants ++ ["run_idsUnique: store a batch that gives one id to two facts"]
-
 def mutants : List (String × Mutant) :=
   admissionMutants.map (fun (label, a) => (label, { admits := a.admits, shaped := a.matches })) ++
   corrMutants.map (fun (label, c) => (label, { corr := some c })) ++ [
@@ -751,7 +734,7 @@ One fact read handler (`Replicator.readFacts`, `FactRead.lean`),
 parameterized over the distribution check (`Distribution`, and the
 correspondence mutants), and over the structural check on the projected
 labels. With no field changed, `readFactsWith` is `Replicator.readFacts`,
-which `check-content` and `lake exe vectors` confirm on every read. -/
+which `lake exe vectors` confirms on every fact read vector. -/
 
 /-- The labels whose facts a projection names as facts, ignoring fields and
 hashes. -/
@@ -877,8 +860,8 @@ def factMutants : List (String × FactMutant) := [
 
 One cached replicator, parameterized over how a save invalidates
 (`ContentCache.lean`). With no field changed, `cachedStepWith` is
-`Cached.step` and `candidatesWith` is `candidates`, which `check-content`
-confirms on every request, with `bound` a memo of `Proof.bound`. Each mutant
+`Cached.step` and `candidatesWith` is `candidates`, which `lake exe vectors`
+confirms on every content vector, with `bound` a memo of `Proof.bound`. Each mutant
 is a way to invalidate too little. -/
 
 /-- A batch's candidates (`candidates`, `Reorder.lean`), parameterized over the
@@ -967,7 +950,7 @@ One holding read endpoint, parameterized over how it holds, wakes, answers and
 times out (`ContentHold.lean`). Each held read keeps the object stored under
 its key when it was held, which only the mutant that answers with it reads.
 With no field changed, `holdStepWith` is `Holding.step`, which
-`check-content` confirms on every request, with `bound` a memo of
+`lake exe vectors` confirms on every content vector, with `bound` a memo of
 `Proof.bound`. -/
 
 /-- `Policy.holds`, with `bound` for `Proof.bound`. -/
@@ -1048,8 +1031,8 @@ def holdMutants : List (String × HoldMutant) := [
 
 One streaming endpoint, parameterized over which saved batches wake a stream
 and whether a woken page is checked (`Wake.lean`). With no field changed,
-`streamStepWith` is `Streams.step`, which `check-content` and `lake exe
-vectors` confirm on every request. A mutant labelled `stream_`
+`streamStepWith` is `Streams.step`, which `lake exe vectors` confirms on
+every stream vector. A mutant labelled `stream_`
 breaks the statement it names; the others wake too often, or trust what no
 theorem covers, and only a vector tells them apart. -/
 

@@ -8,9 +8,16 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or pull request cancels the run it replaces.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    # Runs take 4 to 8 minutes; one past 20 is stuck.
+    timeout-minutes: 20
     steps:
       - name: Check out jinaga-spec
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

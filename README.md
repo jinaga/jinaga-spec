@@ -78,7 +78,7 @@ and the libraries now port from it:
 | `JinagaSpec/Cases.lean`, `InverseCases.lean`, `Vectors.lean` | Named cases, and the program that writes the vectors from the definitions. |
 | `vectors/` | The generated conformance vectors: `split/`, `well-formed/`, `inverse/`, `cascade/` and `feeds/`. Any port can read them; `vectors/README.md` gives the format. |
 | `ports/typescript/` | Runs the vectors against `jinaga.js`, holds reference implementations of `isWellFormed`, of the inverse algorithm and of `buildFeeds`, and audits `jinaga.js`'s parser. |
-| `Check.lean`, `CheckInverse.lean`, `CheckFeeds.lean`, `CheckContent.lean` | Randomized tests of the theorems, with mutation checks: a screen before a proof exists, and a search for inputs that catch a mutant, which are then kept as named vectors. `scripts/audit.sh` runs them; each one's `mutants` mode, which `scripts/verify.sh` runs, checks that every mutant is caught by a named vector. |
+| `Check.lean`, `CheckInverse.lean`, `CheckFeeds.lean`, `ContentMutants.lean` | The mutants: deliberately wrong versions of each algorithm, one per way of breaking a theorem. Each one's `mutants` mode, which `scripts/verify.sh` runs, checks that every mutant is caught by a named vector (`lake exe vectors` does the same for the content, fact read, stream and established feed mutants). `check-feeds claims` is a short randomized check of the claims about rule feeds no theorem proves. |
 | `docs/findings.md` | What each step turned up, in order. Read it after the theorems. |
 | `docs/contracts.md` | What the split expects, who must provide it, and how to check a sequence of steps. |
 
@@ -93,20 +93,11 @@ standard axioms, confirms the vectors are current, checks that every mutant is
 caught by a named vector, runs a short randomized check of the claims no
 theorem proves yet, and runs the TypeScript ports if it finds `../jinaga.js`
 (or `JINAGA_JS`). With a warm build it takes two to three minutes, most of it
-writing the vectors. It does not run the randomized checks of proved
-statements: a random sample of the same definitions adds no evidence on each
-commit.
-
-```
-scripts/audit.sh
-```
-
-runs them all, every seed, with the mutant-kill counts, in about 17
-minutes. Run it on a change to `CheckGen.lean` or a check driver, or to a
-definition a mutant targets; a mutant it catches that no vector does needs a
-vector distilled from the input that catches it (jinaga-spec#106). CI
-runs everything but the TypeScript step, which depends on a `jinaga.js`
-checkout. It needs [`elan`](https://github.com/leanprover/elan); the
+writing the vectors. A proved statement is not checked at random: a random
+sample of the same definitions adds no evidence, so the randomized checks of
+proved statements were removed (jinaga-spec#106). A mutant needs a named
+vector that catches it. CI runs everything but the TypeScript step, which
+depends on a `jinaga.js` checkout. It needs [`elan`](https://github.com/leanprover/elan); the
 toolchain is pinned in `lean-toolchain`, and there is no other Lean dependency
 (no Mathlib). To run it in Claude Code cloud sessions, see
 [`docs/status.md`](docs/status.md#cloud-sessions).
@@ -482,7 +473,7 @@ See `docs/findings.md`.
 
 The proof covers the model in `JinagaSpec/`. The TypeScript is a separate
 artifact. What connects them is the conformance corpus and a reading of the two
-side by side. The randomized check and the mutation check make a divergence
+side by side. The vectors and the mutation check make a divergence
 harder to hide, but they are not a proof about the TypeScript.
 
 ## Next
