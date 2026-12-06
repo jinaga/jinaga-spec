@@ -17,9 +17,11 @@
 //   - refinement that ignores roles must give another normal form on
 //     `roles-chain`, and numbering in written order on `tied-unknowns-b-first`;
 //   - another target-cell rule must give another normal form or canonical
-//     identity: the first largest cell on `path-tree`, the first non-trivial
-//     cell (nauty's) on `lopsided-tree`, by its canonical identity alone. The
-//     rule is a choice every implementation must make alike;
+//     identity: the first largest cell another normal form on `path-tree`, the
+//     first non-trivial cell (nauty's) another canonical identity on
+//     `lopsided-tree`. The rule is a choice every implementation must make
+//     alike. With the spec's rule the family must give the port's normal form
+//     and identity on every vector, so that no kill is vacuous;
 //   - the leaf of least `leafKey` alone, with no trace before it (the order
 //     before invariant pruning), must give another normal form on
 //     `cycle-family-1`: the trace is part of the canonical key;
@@ -194,43 +196,55 @@ const mutantUnknowns = 20;
 const small = (v: { share: Specification; other?: Specification }) =>
     [v.share, ...(v.other ? [v.other] : [])].every(s => unknowns(s).length <= mutantUnknowns);
 
-/** The vectors on which a mutant gives another normal form, or with `g`, another canonical identity, and those
- * it is not run on: past `mutantUnknowns` unknowns, or where it gives up (`undefined`). */
-const differs = (f: (s: Specification) => Specification | undefined, g?: (s: Specification) => string | null) => {
+/** What a mutant's output is compared on: the normal form, as `normalize` gives it, or the canonical identity,
+ * as `canonIdentity` does; `undefined` where the mutant gives up. As Lean's `catches` and `catchesByKey`. */
+type Output = ["normal form", (s: Specification) => Specification | undefined] | ["identity", (s: Specification) => string | null];
+
+/** The vectors on which a mutant gives another output of its kind, and those it is not run on: past
+ * `mutantUnknowns` unknowns, or where it gives up (`undefined`). */
+const differs = ([kind, f]: Output) => {
     const skipped: string[] = vectors.filter(v => !small(v)).map(v => v.name);
     const found = vectors.filter(small).filter(v => {
-        const a = f(v.share), b = v.other === undefined ? undefined : f(v.other);
-        if (a === undefined || (v.other !== undefined && b === undefined)) skipped.push(v.name);
-        return (a !== undefined && !isDeepStrictEqual(asJson(a), v.normalForm)) ||
-            (b !== undefined && !isDeepStrictEqual(asJson(b), v.otherNormalForm)) ||
-            (g !== undefined && (g(v.share) !== v.canonicalIdentity ||
-                (v.other !== undefined && g(v.other) !== v.otherCanonicalIdentity)));
+        const pairs: [Specification, unknown][] = [[v.share, kind === "normal form" ? v.normalForm : v.canonicalIdentity],
+            ...(v.other === undefined ? [] : [[v.other, kind === "normal form" ? v.otherNormalForm : v.otherCanonicalIdentity]] as [Specification, unknown][])];
+        const outs = pairs.map(([s, expected]) => [f(s), expected] as const);
+        if (outs.some(([out]) => out === undefined)) skipped.push(v.name);
+        return outs.some(([out, expected]) => out !== undefined && !isDeepStrictEqual(asJson(out), expected));
     }).map(v => v.name);
     return { found, skipped };
 };
 
-/** Each mutant, with its canonical identity where it varies the target cell, and the vector that must catch it;
- * `undefined` for one that must give the same normal form on every vector it runs on. */
-const mutants: [string, (s: Specification) => Specification | undefined, ((s: Specification) => string | null) | undefined,
-    string | undefined][] = [
-    ["refinement that ignores roles", normalizeWith(ignoreRoles, ignoreRolesInv), undefined, "roles-chain"],
-    ["another target-cell rule (the first largest cell)", normalizeWith(cellOf(largestCell), specInv),
-        canonIdentityWith(largestCell), "path-tree"],
-    ["another target-cell rule (the first non-trivial cell)", normalizeWith(cellOf(firstNonTrivialCell), specInv),
-        canonIdentityWith(firstNonTrivialCell), "lopsided-tree"],
-    ["numbering in written order", writtenOrder, undefined, "tied-unknowns-b-first"],
-    ["least specKey only (no trace)", noTrace, undefined, "cycle-family-1"],
-    [`search without pruning (vectors of at most ${leafCap} leaves)`, unpruned, undefined, undefined],
+/** The mutant family with nothing varied is the port's procedure on every vector, so that a stale copy of it
+ * cannot make a mutant's kill vacuous: the counterpart of `Procedure.normalize_default` and
+ * `Procedure.canonKey_default` (`LabelMutants.lean`). */
+const stale = vectors.flatMap(v => [v.share, ...(v.other ? [v.other] : [])].map(s => [v.name, s] as const))
+    .filter(([, s]) => canonIdentityWith(targetCell)(s) !== canonIdentity(s) ||
+        !isDeepStrictEqual(asJson(normalizeWith(cellOf(targetCell), specInv)(s)), asJson(normalize(s))))
+    .map(([name]) => name);
+for (const name of stale) console.log(`FAIL ${name}: the mutant family with nothing varied is not the procedure`);
+
+/** Each mutant, what it is compared on, and the vector that must catch it; `undefined` for one that must give the
+ * same normal form on every vector it runs on. */
+const mutants: [string, Output, string | undefined][] = [
+    ["refinement that ignores roles", ["normal form", normalizeWith(ignoreRoles, ignoreRolesInv)], "roles-chain"],
+    ["another target-cell rule (the first largest cell)", ["normal form", normalizeWith(cellOf(largestCell), specInv)],
+        "path-tree"],
+    ["another target-cell rule (the first non-trivial cell)", ["identity", canonIdentityWith(firstNonTrivialCell)],
+        "lopsided-tree"],
+    ["numbering in written order", ["normal form", writtenOrder], "tied-unknowns-b-first"],
+    ["least specKey only (no trace)", ["normal form", noTrace], "cycle-family-1"],
+    [`search without pruning (vectors of at most ${leafCap} leaves)`, ["normal form", unpruned], undefined],
 ];
 let missed = 0;
-for (const [label, f, g, killer] of mutants) {
-    const { found, skipped } = differs(f, g);
+for (const [label, output, killer] of mutants) {
+    const { found, skipped } = differs(output);
     if (killer === undefined ? found.length > 0 : !found.includes(killer)) {
         missed++;
-        console.log(killer !== undefined ? `FAIL the normal form vector ${killer} does not catch the mutant "${label}"`
+        console.log(killer !== undefined ? `FAIL the normal form vector ${killer} does not catch the mutant "${label}" by its ${output[0]}`
             : `FAIL the mutant "${label}" changes the normal form of ${found.join(", ")}`);
-    } else console.log(killer !== undefined ? `  "${label}" caught by ${killer}${found.length > 1 ? ` and ${found.length - 1} more` : ""}`
+    } else console.log(killer !== undefined
+        ? `  "${label}" caught by ${killer}${found.length > 1 ? ` and ${found.length - 1} more` : ""}, by its ${output[0]}`
         : `  "${label}" gives the same normal form on every vector it runs on (not run on ${skipped.join(", ")})`);
 }
 console.log(`${mutants.length - missed} of ${mutants.length} normal form mutants behave as required`);
-process.exit(problems.length === 0 && missed === 0 ? 0 : 1);
+process.exit(problems.length === 0 && missed === 0 && stale.length === 0 ? 0 : 1);
