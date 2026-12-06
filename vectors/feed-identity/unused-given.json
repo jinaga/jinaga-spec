@@ -23,6 +23,7 @@
   "given":
   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
    {"label": {"type": "Group", "name": "h"}, "conditions": []}]},
+ "otherCanonGivens": ["g"],
  "name": "unused-given",
  "identity":
  "AfzxxQdNGYt4HTf74U545kmdjqA6SdDC5GZX4DH3OnjXjTGl5xYucYiWMrmWFpx9GQr6AAdi6-WVbstr6duVkQ",
@@ -39,4 +40,5 @@
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "description":
- "A group's documents, and the same with a second given `h` that no match uses, from either group: the form is taken inside the givens the matches use, so one feed, one identity. Numbering every given, used or not, gives two."}
+ "A group's documents, and the same with a second given `h` that no match uses, from either group: the form is taken inside the givens the matches use, so one feed, one identity. Numbering every given, used or not, gives two.",
+ "canonGivens": ["g"]}

@@ -25,6 +25,7 @@
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "otherCanonGivens": ["g"],
  "name": "different-start-facts",
  "identity":
  "8dy5HF7MIvKy1biBoi6zbuOAuxg0klKKktEZ25hqUE8nxWr8Jwwf3FSqxww004aAjeNyadt_m4H-Vuh-LHbXzw",
@@ -47,4 +48,5 @@
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "description":
- "A group's documents, from group A and from group B: one form, two identities. Ignoring the start facts gives one."}
+ "A group's documents, from group A and from group B: one form, two identities. Ignoring the start facts gives one.",
+ "canonGivens": ["g"]}

@@ -29,6 +29,7 @@
   "given":
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+ "otherCanonGivens": ["b", "a"],
  "name": "swapped-givens",
  "identity":
  "IRVyBcyJVBHM_Ie2CmSbRNixUE65lXLUyphUk28cQhlvN5fOX1y-H8ZtVD9GdTGD-uwtdfYhZss8zE4gdBQcag",
@@ -51,4 +52,5 @@
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
  "description":
- "Documents primary in `a` and secondary in `b`, from A and B, and from B and A: no symmetry exchanges the givens, so two feeds, two identities."}
+ "Documents primary in `a` and secondary in `b`, from A and B, and from B and A: no symmetry exchanges the givens, so two feeds, two identities.",
+ "canonGivens": ["a", "b"]}

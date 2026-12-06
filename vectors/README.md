@@ -777,9 +777,10 @@ from. Generated from `JinagaSpec/FeedIdentityCases.lean`.
   "start": { "a": { "type": "Group", "hash": "hashOfGroupA" }, ... },  // each given's start fact, by name
   "serialization": "[1,1,71,...]",             // Feed.text: the key as a JSON array; null if no identity
   "identity": "vZV4PmbA...",                    // SHA-512 of serialization's UTF-8, URL-safe base64, no padding
+  "canonGivens": ["a", "b"],                   // Feed.canonGivens: the used givens' names in canonical order; null if no identity
   // A pair only:
   "otherFeed": { ... }, "otherFeedText": "...", "otherStart": { ... },
-  "otherSerialization": "...", "otherIdentity": "...",
+  "otherSerialization": "...", "otherIdentity": "...", "otherCanonGivens": [ ... ],
   "same": true                                 // one feed: one identity
 }
 ```
@@ -820,8 +821,14 @@ symmetric givens that depends on the assignment picked, and the first sorted
 ordering rather than the least); that the givens written in the reverse order
 give every vector's key; and that the design before #129, the least over
 every ordering of the givens, decides every pair as the key does.
+`canonGivens` pins the numbering of the givens: on a pair that is one feed,
+zipping the two lists is a correspondence (`Feed.canonGivens_correspond`;
+`chain-reversed` pairs `a` with `c` and `b` with `b`). It is one
+correspondence of possibly several (#134 needs them all).
 `ports/typescript/run-feed-identity-vectors.ts` (`npm run feed-identity`)
-runs them.
+runs them: it checks each `canonGivens`, that zipping a same pair's lists is
+a correspondence, and that two numbering mutants (the givens in written
+order; numbered by the labelling with no colours) are caught by named pairs.
 
 ## `fact-read/<name>.json`
 

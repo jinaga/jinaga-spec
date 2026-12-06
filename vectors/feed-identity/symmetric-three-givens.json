@@ -36,6 +36,7 @@
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []},
    {"label": {"type": "Group", "name": "c"}, "conditions": []}]},
+ "otherCanonGivens": ["b", "c", "a"],
  "name": "symmetric-three-givens",
  "identity":
  "9q7FAuycWC7ysVhk0qkw_MVgh3jhZ5-b5-813hzrCzN81E_C5MID4sQBcfTbcOae5FMOmzfKi8nj2dD_Ho7WuA",
@@ -63,4 +64,5 @@
    {"label": {"type": "Group", "name": "b"}, "conditions": []},
    {"label": {"type": "Group", "name": "c"}, "conditions": []}]},
  "description":
- "The documents in each of three groups from A, B and C, and from C, A and B: every exchange of the givens is a symmetry of the feed, so one feed, one identity. Colouring the givens by type alone and listing their start facts in the order the labelling numbers them gives two."}
+ "The documents in each of three groups from A, B and C, and from C, A and B: every exchange of the givens is a symmetry of the feed, so one feed, one identity. Colouring the givens by type alone and listing their start facts in the order the labelling numbers them gives two.",
+ "canonGivens": ["a", "b", "c"]}

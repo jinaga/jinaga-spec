@@ -24,8 +24,9 @@ so `Canonical.lean`'s consumers can import it.
   makes them one form.
 * `CanonKeySound`: one key, then equivalent under the pairing of the givens.
 * `CanonKeyComplete`: equivalent under the pairing of the givens, then one
-  key. That a renaming or a reordering of a feed keeps its identity rests on
-  this half (`Feed.keyIn_transport`).
+  key. That a feed of corresponding givens has the same identity rests on
+  this half, for coloured forms (`Form.key_complete`, used by
+  `Feed.key_of_corresponds`).
 
 Both are stated for two canonical specifications and orders `o`, `o'` of their
 used givens, of the same types place by place, the forms inside the givens in

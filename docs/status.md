@@ -32,7 +32,7 @@ last checked; check the issue before acting on one.
   identity is `urlSafe(computeStringHash(serialization))`, not
   `computeObjectHash(key)`.
 - **Tied givens are coloured inside the labelling, not searched outside it**
-  (jinaga-spec#129, 2026-12-06, for the maintainer's review). The feed key
+  (jinaga-spec#129, decided 2026-12-06; implementation for review). The feed key
   no longer takes the least over the orderings of givens of one type and
   start fact (`sortedOrderings`, `k!` for `k` such givens: 7 givens took 7 s
   in Lean and 1.3 s in the port). Each given is a node of the form, coloured
@@ -42,8 +42,10 @@ last checked; check the issue before acting on one.
   writes each node's colour. `Specification.correspondences` is unchanged:
   it must list every correspondence, not one, which one coloured search does
   not give; it uses `noColour`. The canonical numbering of the givens
-  (`Feed.canonGivens`) recovers a correspondence of two feeds of one key
-  (`Feed.canonGivens_correspond`), which jinaga-spec#134 builds on.
+  (`Feed.canonGivens`) recovers one γ, a correspondence of two feeds of one
+  key (`Feed.canonGivens_correspond`). jinaga-spec#134 needs every γ up to
+  the automorphisms that fix the givens; that the others are this one
+  composed with a colour-keeping automorphism is not proved.
 - **Anonymous readers are modelled** (decided 2026-12-05, jinaga-spec#118;
   response codes revised the same day). A read with no user is admitted by
   rules with no user query, as jinaga-server serves public data today. Every

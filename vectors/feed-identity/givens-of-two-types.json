@@ -29,6 +29,7 @@
   "given":
   [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []},
    {"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "otherCanonGivens": ["g", "u"],
  "name": "givens-of-two-types",
  "identity":
  "O6faBDVRWLBdYT3YdW63395A3r_XWAsZOQQOWHwx5Hogb0Pfz6QFbt3zWN5BCRnyGB0HxVmwQm6d2oW1t7pdgA",
@@ -51,4 +52,5 @@
   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
    {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
  "description":
- "A user's memberships in a group, the givens declared user first and group first: one identity. The labelling distinguishes the givens by type and start fact, however they are written. jinaga.js gives two."}
+ "A user's memberships in a group, the givens declared user first and group first: one identity. The labelling distinguishes the givens by type and start fact, however they are written. jinaga.js gives two.",
+ "canonGivens": ["g", "u"]}

@@ -712,7 +712,7 @@ mutual
                 rcases List.mem_append.mp hxA with hxA' | hxA'
                 · rw [heq2] at hxA'; exact hun hxA'
                 · rw [heq2] at hxA'; exact hunHeadMs hxA'
-              rw [Env.bind, if_neg hxu]
+              rw [Env.bind, ite_eq_right hxu]
               exact hagUB x hxA
           obtain ⟨e3', he3', -⟩ :=
             evalMatches_agree g ms' (u :: (A ++ headMs.map (·.unknown.name)))
@@ -746,7 +746,7 @@ mutual
                 rcases List.mem_append.mp hxA with hxA' | hxA'
                 · rw [heq2] at hxA'; exact hun hxA'
                 · rw [heq2] at hxA'; exact hunHeadMs hxA'
-              rw [Env.bind, if_neg hxu]
+              rw [Env.bind, ite_eq_right hxu]
               exact hAgreeUB' x hxA
           obtain ⟨e3', he3', -⟩ :=
             evalMatches_agree g ms' (u :: (A ++ headMs.map (·.unknown.name)))
@@ -1050,7 +1050,7 @@ mutual
                 rcases hx with hx | hx
                 · exact hun hx
                 · exact hunHeadRest hx
-              rw [if_neg hxn]
+              rw [ite_eq_right hxn]
               exact hagUB x hx
           obtain ⟨e3', he3', hagE3⟩ :=
             evalMatches_agree g rest' (u.name :: (A ++ headRest.map (·.unknown.name)))

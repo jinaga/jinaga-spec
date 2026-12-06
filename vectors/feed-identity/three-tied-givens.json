@@ -36,6 +36,7 @@
   [{"label": {"type": "Group", "name": "c"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []},
    {"label": {"type": "Group", "name": "a"}, "conditions": []}]},
+ "otherCanonGivens": ["a", "b", "c"],
  "name": "three-tied-givens",
  "identity":
  "GS3rp7qqQCGy3QQ2aiEBAbp5NUfXFwol4gYTk63njTcIyWMXdwGEtFBBjfu7QJ9JnYjhYDawsIDeMoI3yz-nwA",
@@ -63,4 +64,5 @@
    {"label": {"type": "Group", "name": "b"}, "conditions": []},
    {"label": {"type": "Group", "name": "c"}, "conditions": []}]},
  "description":
- "Documents primary in `a`, secondary in `b` and tertiary in `c`, from A, A and B, and the same with the givens declared `c, b, a`, so their start facts written B, A, A: one feed, one identity. `a` and `b` tie; `c`, with another start fact, is told apart by its colour."}
+ "Documents primary in `a`, secondary in `b` and tertiary in `c`, from A, A and B, and the same with the givens declared `c, b, a`, so their start facts written B, A, A: one feed, one identity. `a` and `b` tie; `c`, with another start fact, is told apart by its colour.",
+ "canonGivens": ["a", "b", "c"]}

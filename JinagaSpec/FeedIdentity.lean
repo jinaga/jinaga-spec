@@ -38,9 +38,10 @@ assignment its symmetries allow, whichever was picked; givens of one type and
 one start fact that no symmetry exchanges are told apart by the form alone.
 
 The canonical order numbers the givens (`Feed.canonGivens`): for two feeds of
-one key, pairing their givens as their canonical orders number them is a
+one key, pairing their givens as their canonical orders number them is one
 correspondence (`Feed.canonGivens_correspond`), which a reader of both feeds
-can recover from the two numberings (jinaga-spec#134).
+can recover from the two numberings. jinaga-spec#134 needs every
+correspondence, which this does not give.
 
 **The identity** is the key written as a JSON array of decimal numbers with no
 spaces, `[1,1,103,...]` (the serialization: `Feed.text`, `keyText`); its UTF-8

@@ -3670,13 +3670,17 @@ givens of the same types place by place.
 - **Coloured nodes** (jinaga-spec#129). `Form.canon` takes a colouring of the
   top level's nodes, `col` (default `noColour`): the search colours, and a
   level's key writes, each node by its type and its colour (`nodeKey`).
-  Every theorem above holds for any colourings `col`, `col'` of the two
-  forms: `canon_sound` and `canon_nodeKeys` (one key gives one order of types
-  and colours) need nothing of them, `canon_complete` and
-  `Form.key_complete` need the bijection to keep colours (`hcol`), and
+  These take any colourings `col`, `col'` of the two forms: `canon_sound`,
+  `leaf_sound`, `leaf_types`, `canon_types` and `canon_nodeKeys` (one key
+  gives one order of types and colours) need nothing of them;
+  `canon_complete`, `Form.Corr.graph`, `Form.Corr.leafKey` and
+  `Form.key_complete` need the bijection to keep colours (`hcol`);
   `Form.autPrunes` derives that an automorphism the search prunes by keeps
-  them. The feed key colours givens by start fact (S3, below); every other
-  caller uses `noColour` on both sides, where `hcol` is `rfl`.
+  them, so `Form.canon_least` holds for any colouring. `canonKey_sound`, `canonKey_complete`,
+  `Form.key_sound`, `Form.key_iff`, `canonKey_iff` and `mem_correspondences`
+  are stated for `noColour` only, which is all `correspondences` uses. The
+  feed key colours givens by start fact (S3, below); every other caller uses
+  `noColour` on both sides, where `hcol` is `rfl`.
 - **The iff** (`canonKey_iff`, `Proofs/Correspond.lean`): for two canonical
   specifications and orders `o`, `o'` of their used givens of the same types,
   equal keys exactly when the forms are equivalent under `o.zip o'`
@@ -3881,14 +3885,26 @@ facts). `Feed.canonGivens_correspond` proves that, for two canonical feeds of
 one key, pairing their givens place by place in that numbering is a
 correspondence: the numberings are orders of the used givens with the same
 types and start facts place by place, under whose pairing the forms are one.
-So a party holding two feeds of one identity recovers γ by zipping their
-canonical numberings, with no search. What #134 still needs: to carry the
-numbering with the identity (the spec computes it beside the key, but the
-wire identity is a hash of the key alone, so a party that has only the
-identity and its own feed must recompute its own numbering, which is
-deterministic, and receive or recompute the other's), and a port of
-`canonGivens` in whichever implementation pairs feeds (`canonGivens` in
-`feed-identity.ts` is ported but no runner checks it against vectors yet).
+So a party holding two feeds of one identity recovers **one** γ by zipping
+their canonical numberings, with no search. The numbering is pinned by the
+vectors (`canonGivens`, the given names in canonical order, written by `lake
+exe vectors`): the port's runner checks each feed's list, and that zipping
+the two lists of a pair that is one feed is a correspondence
+(`chain-reversed` pairs `a` with `c` and `b` with `b`); a mutant that keys
+correctly but numbers the givens wrongly is caught by a named vector. What
+#134 still needs:
+
+- **Every γ, not one.** #134 needs every correspondence up to the
+  automorphisms of the form that fix the givens. Every other γ is this one
+  composed with an automorphism of the coloured form (one that keeps types
+  and start facts), which the search prunes by and does not enumerate. That
+  every correspondence arises so is **not proved**, and listing them would
+  need the search to return the automorphisms it prunes by, or a search per
+  γ as `correspondences` does.
+- **The numbering on the wire.** The wire identity is a hash of the key
+  alone; a party that has only an identity and its own feed recomputes its
+  own numbering (it is deterministic) and must receive or recompute the
+  other's.
 
 *The identity*: the key as a JSON array of decimal numbers with no spaces
 (the serialization, `Feed.text`, `keyText`), its UTF-8 bytes hashed with
@@ -3953,6 +3969,15 @@ ported (`canonical.ts`), enforced by `Feed.of`, with the negative vector
 | (old design) the first sorted ordering, not the least | `tied-givens`, `three-tied-givens` |
 | the givens written in the reverse order | none, as it must: it gives every vector's key |
 | (old design) the least over every ordering of the givens | none, as it must: it decides every pair as the key does, with keys of its own |
+
+The numbering of the givens (`canonGivens`, in every vector) has its own
+mutants in the port's runner, which key correctly but number the givens
+wrongly; each is caught where zipping a same pair's numberings is not a
+correspondence: the givens in written order (`chain-reversed`,
+`givens-in-another-order`, `givens-of-two-types`, `symmetric-givens`,
+`symmetric-three-givens`, `three-tied-givens`, `tied-givens`), and the givens
+numbered by the labelling with no colours (`chain-reversed`,
+`symmetric-givens`, `symmetric-three-givens`).
 
 *jinaga.js* (`probe.mts feedhash`, jinaga.js `computeFeedHash`): gives two
 identities where the spec gives one on `swapped-sibling-matches`,

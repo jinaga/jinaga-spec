@@ -54,7 +54,7 @@ export const refKey = (r: FactRef): Key => [...nameKey(r.type), ...nameKey(r.has
 export const typeAndStart = ([l, ref]: [Label, FactRef]): [string, FactRef] => [l.type, ref];
 
 /** The form with the labels `gs` as nodes too, ahead of its own (`Form.withNodes`). */
-export const withNodes = (gs: Label[], F: Form): Form => ({ ...F, nodes: [...gs, ...F.nodes] });
+const withNodes = (gs: Label[], F: Form): Form => ({ ...F, nodes: [...gs, ...F.nodes] });
 
 /** The feed's form with its used givens as nodes (`Feed.form`). */
 export const feedForm = (f: Feed): Form => withNodes(used(f).map(([l]) => l), form(feedSpec(f)));

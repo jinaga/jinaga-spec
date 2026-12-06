@@ -29,6 +29,7 @@
   "given":
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+ "otherCanonGivens": ["b", "a"],
  "name": "symmetric-givens",
  "identity":
  "4ocm7Irw8N4PpXLHUt_ZUjcHKCIpiTIQ0HwCZi6XdSiNeVXz4mYbcqinJGzpGb_4ZwZlOSoZ8vPI_7MqiPIwaQ",
@@ -51,4 +52,5 @@
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
  "description":
- "The documents in both of two groups, `d->group = a, d->group = b`, from A and B, and from B and A: exchanging the givens is a symmetry of the feed, so the two assignments are one feed, with one identity. Colouring the givens by type alone and listing their start facts in the order the labelling numbers them gives two, and so does ordering the givens by the first assignment that gives the least form. jinaga.js gives two."}
+ "The documents in both of two groups, `d->group = a, d->group = b`, from A and B, and from B and A: exchanging the givens is a symmetry of the feed, so the two assignments are one feed, with one identity. Colouring the givens by type alone and listing their start facts in the order the labelling numbers them gives two, and so does ordering the givens by the first assignment that gives the least form. jinaga.js gives two.",
+ "canonGivens": ["a", "b"]}

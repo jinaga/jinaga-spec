@@ -22,6 +22,7 @@
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
       "labelRight": "x"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "otherCanonGivens": ["g"],
  "name": "group-in-the-tuple",
  "identity":
  "AfzxxQdNGYt4HTf74U545kmdjqA6SdDC5GZX4DH3OnjXjTGl5xYucYiWMrmWFpx9GQr6AAdi6-WVbstr6duVkQ",
@@ -38,4 +39,5 @@
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "description":
- "A group's documents, and the same with the group in the tuple as `x`, `x = g`: the second feed delivers the group as well, so two identities. Merging `x` into the given, which ignores the tuple, gives one."}
+ "A group's documents, and the same with the group in the tuple as `x`, `x = g`: the second feed delivers the group as well, so two identities. Merging `x` into the given, which ignores the tuple, gives one.",
+ "canonGivens": ["g"]}

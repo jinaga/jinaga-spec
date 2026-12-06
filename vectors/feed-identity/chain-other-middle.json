@@ -42,6 +42,7 @@
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []},
    {"label": {"type": "Group", "name": "c"}, "conditions": []}]},
+ "otherCanonGivens": ["b", "a", "c"],
  "name": "chain-other-middle",
  "identity":
  "6EhcPzd9lTCzVk90jQt0JH8H3o-W33DhzIyXh5poVsy6Osa2cWOBsVDvpzhKPFgnLcNa0UFMuarBfBB0I6HnOw",
@@ -75,4 +76,5 @@
    {"label": {"type": "Group", "name": "b"}, "conditions": []},
    {"label": {"type": "Group", "name": "c"}, "conditions": []}]},
  "description":
- "The chain of three groups from A, B and C, and from B, A and C: no symmetry moves the middle, so two feeds, two identities."}
+ "The chain of three groups from A, B and C, and from B, A and C: no symmetry moves the middle, so two feeds, two identities.",
+ "canonGivens": ["a", "b", "c"]}

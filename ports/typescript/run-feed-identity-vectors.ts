@@ -23,6 +23,14 @@
 // And one that is right and must give every vector's key: the givens written
 // in the reverse order.
 //
+// Each vector also pins the used givens' names in canonical order
+// (`canonGivens`, jinaga-spec#129). The runner checks each list, and that on
+// a pair that is one feed, zipping the two lists is a correspondence: the
+// givens paired have one type and start fact, and the pairing is one of the
+// pairs' correspondences (`correspondences`, canonical.ts). Mutants of the
+// numbering, each of which some pair must catch: the givens in written order,
+// and the givens numbered by the labelling with no colours.
+//
 // With a jinaga.js checkout, it also checks every identity against jinaga.js's
 // own primitives: `urlSafe(computeStringHash(serialization))`
 // (src/util/encoding.ts). Not `computeObjectHash` of the key, whose canonical
@@ -34,10 +42,10 @@ import { isDeepStrictEqual } from "node:util";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { canon, form, noColour } from "./canonical.ts";
+import { canon, correspondences, form, noColour } from "./canonical.ts";
 import { compareKeys, listKey, minByKey, nameKey } from "./label.ts";
 import type { Key } from "./label.ts";
-import { feedForm, feedOf, feedSpec, identity, key, refKey, start, text, typeAndStart, used } from "./feed-identity.ts";
+import { canonGivens, feedForm, feedOf, feedSpec, identity, key, refKey, start, text, typeAndStart, used } from "./feed-identity.ts";
 import type { Feed } from "./feed-identity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -52,8 +60,9 @@ const computeStringHash: ((s: string) => string) | undefined =
 const urlSafe = (h: string) => h.replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 
 const problems: string[] = [];
-const check = (name: string, f: Feed | undefined, serialization: string | null, id: string | null) => {
+const check = (name: string, f: Feed | undefined, serialization: string | null, id: string | null, names: string[] | null) => {
     if ((f ? text(f) : null) !== serialization) problems.push(`${name}: another serialization`);
+    if (!isDeepStrictEqual(f ? canonGivens(f).map(([l]) => l.name) : null, names)) problems.push(`${name}: another canonGivens`);
     if ((f ? identity(f) : null) !== id) problems.push(`${name}: another identity`);
     if (computeStringHash && serialization !== null && urlSafe(computeStringHash(serialization)) !== id)
         problems.push(`${name}: jinaga.js's urlSafe(computeStringHash(serialization)) is not the identity`);
@@ -91,12 +100,28 @@ const mutants: [string, (f: Feed) => Key][] = [
 ];
 const caught = new Set<string>();
 
+/** Zipping the givens `xs` of `f` with `ys` of `g` is a correspondence of the two feeds. */
+const corresponds = (f: Feed, g: Feed, xs: string[], ys: string[]): boolean => {
+    if (xs.length !== ys.length) return false;
+    const ef = xs.map(x => start(f, x)), eg = ys.map(y => start(g, y));
+    if (ef.some((e, i) => !e || !eg[i] || !isDeepStrictEqual(typeAndStart(e), typeAndStart(eg[i]!)))) return false;
+    const pairs = xs.map((x, i) => `${x}\u0000${ys[i]}`).sort();
+    return correspondences(feedSpec(f), feedSpec(g)).some(gamma =>
+        isDeepStrictEqual(gamma.map(([a, b]) => `${a}\u0000${b}`).sort(), pairs));
+};
+const numberingMutants: [string, (f: Feed) => string[]][] = [
+    ["the givens in written order", f => used(f).map(([l]) => l.name)],
+    ["the givens numbered by the labelling with no colours", f =>
+        canon([], feedForm(f), noColour)[0].filter(x => start(f, x) !== undefined)],
+];
+const numberingCaught = new Map<string, string[]>();
+
 for (const v of vectors) {
     const f = feedOf(v.feed, v.start);
-    check(v.name, f, v.serialization, v.identity);
+    check(v.name, f, v.serialization, v.identity, v.canonGivens);
     if (v.otherFeed === undefined) continue;
     const g = feedOf(v.otherFeed, v.otherStart);
-    check(`${v.name} (other)`, g, v.otherSerialization, v.otherIdentity);
+    check(`${v.name} (other)`, g, v.otherSerialization, v.otherIdentity, v.otherCanonGivens);
     if ((v.identity === v.otherIdentity) !== v.same) problems.push(`${v.name}: same is ${v.same}, the identities say otherwise`);
     if (!f || !g) continue;
     const reversed = (h: Feed): Feed => ({ ...h, given: [...h.given].reverse() });
@@ -104,9 +129,20 @@ for (const v of vectors) {
         problems.push(`${v.name}: the givens written in the reverse order change the key`);
     for (const [label, m] of mutants)
         if (isDeepStrictEqual(m(f), m(g)) !== v.same) caught.add(label);
+    if (!v.same) continue;
+    if (!corresponds(f, g, v.canonGivens, v.otherCanonGivens))
+        problems.push(`${v.name}: zipping the givens in canonical order is not a correspondence`);
+    for (const [label, m] of numberingMutants)
+        if (!corresponds(f, g, m(f), m(g))) numberingCaught.set(label, [...numberingCaught.get(label) ?? [], v.name]);
 }
 for (const [label] of mutants)
     if (!caught.has(label)) problems.push(`no vector catches the mutant "${label}"`);
+for (const [label] of numberingMutants)
+    if (!numberingCaught.has(label)) problems.push(`no vector catches the numbering mutant "${label}"`);
+const chain = vectors.find(v => v.name === "chain-reversed");
+if (!chain || !isDeepStrictEqual(chain.canonGivens.map((x: string, i: number) => [x, chain.otherCanonGivens[i]]).sort(),
+    [["a", "c"], ["b", "b"], ["c", "a"]]))
+    problems.push("chain-reversed: the canonical numberings do not pair a with c and b with b");
 
 if (process.env.TIMING) {
     // A document with a path to each of n givens: of n types, or n of one type from one fact.
@@ -128,5 +164,6 @@ if (problems.length > 0) {
     for (const p of problems) console.log(`FAIL: ${p}`);
     process.exit(1);
 }
-console.log(`feed identity vectors pass: ${vectors.length}; feed identity mutants caught: ${mutants.length}` +
+for (const [label, names] of numberingCaught) console.log(`  numbering mutant "${label}" caught by ${names.join(", ")}`);
+console.log(`feed identity vectors pass: ${vectors.length}; feed identity mutants caught: ${mutants.length + numberingMutants.length}` +
     (computeStringHash ? `; identities agree with jinaga.js's computeStringHash at ${jinagaJs}` : ""));

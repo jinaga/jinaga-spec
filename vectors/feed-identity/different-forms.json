@@ -19,6 +19,7 @@
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "otherCanonGivens": ["g"],
  "name": "different-forms",
  "identity":
  "AfzxxQdNGYt4HTf74U545kmdjqA6SdDC5GZX4DH3OnjXjTGl5xYucYiWMrmWFpx9GQr6AAdi6-WVbstr6duVkQ",
@@ -35,4 +36,5 @@
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "description":
- "A group's documents, and its members: two forms, two identities, from the same group."}
+ "A group's documents, and its members: two forms, two identities, from the same group.",
+ "canonGivens": ["g"]}

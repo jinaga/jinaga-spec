@@ -26,6 +26,7 @@
   "given":
   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
    {"label": {"type": "Document", "name": "d"}, "conditions": []}]},
+ "otherCanonGivens": ["d", "g"],
  "name": "alias-in-either-order",
  "identity":
  "98cIPAjZNcL1SZn1G7khDW5R_qNrG5HApMM2fwJ2fITsO-NHsYEtNy47LonqaVqjSvS9S42eXKU0ksDkfBPTxw",
@@ -45,4 +46,5 @@
   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
    {"label": {"type": "Document", "name": "d"}, "conditions": []}]},
  "description":
- "The document `d`, if it is in `g`, as `x [x->group = g, x = d]` and as `x [x = d, x->group = g]`: one canonical form, in which `x` is merged with the given `d`, so one identity. jinaga.js gives two."}
+ "The document `d`, if it is in `g`, as `x [x->group = g, x = d]` and as `x [x = d, x->group = g]`: one canonical form, in which `x` is merged with the given `d`, so one identity. jinaga.js gives two.",
+ "canonGivens": ["d", "g"]}

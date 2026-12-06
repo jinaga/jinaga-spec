@@ -785,6 +785,37 @@ theorem Pointwise.flatMap_perm {α β γ : Type} {R : α → β → Prop} {f : �
   | _, _, .nil => .nil
   | _, _, .cons h t => by simpa using (hfg _ _ h).append (Pointwise.flatMap_perm hfg t)
 
+theorem pointwise_of_map_eq {α β γ : Type} {k : α → γ} {k' : β → γ} :
+    ∀ {l : List α} {l' : List β}, l.map k = l'.map k' → Pointwise (fun a b => k a = k' b) l l'
+  | [], [], _ => .nil
+  | _ :: _, [], h | [], _ :: _, h => by simp at h
+  | _ :: _, _ :: _, h => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    exact .cons h.1 (pointwise_of_map_eq h.2)
+
+theorem Pointwise.filterMap {α β γ δ : Type} {R : α → β → Prop} {S : γ → δ → Prop} {φ : α → Option γ}
+    {ψ : β → Option δ} (h : ∀ a b, R a b → Option.Rel S (φ a) (ψ b)) :
+    ∀ {l l'}, Pointwise R l l' → Pointwise S (l.filterMap φ) (l'.filterMap ψ)
+  | _, _, .nil => .nil
+  | _, _, .cons (a := a) (b := b) hab t => by
+    have hr := h a b hab
+    rcases hφ : φ a with _ | c <;> rcases hψ : ψ b with _ | d <;> rw [hφ, hψ] at hr <;> cases hr <;>
+      simp only [List.filterMap_cons, hφ, hψ]
+    · exact Pointwise.filterMap h t
+    · exact .cons ‹_› (Pointwise.filterMap h t)
+
+/-- Two lists related place by place, by a relation under which `P` and `Q`
+agree: their zip is the zip of their items with `P` and `Q` and the zip of the
+rest. -/
+theorem Pointwise.mem_zip_filter {α β : Type} {R : α → β → Prop} {P : α → Bool} {Q : β → Bool}
+    (hPQ : ∀ a b, R a b → P a = Q b) : ∀ {l l'}, Pointwise R l l' → ∀ z,
+      z ∈ l.zip l' ↔ z ∈ (l.filter P).zip (l'.filter Q) ∨ z ∈ (l.filter (!P ·)).zip (l'.filter (!Q ·))
+  | _, _, .nil, z => by simp
+  | _, _, .cons (a := a) (b := b) hab t, z => by
+    have ih := Pointwise.mem_zip_filter hPQ t z
+    cases hb : Q b <;> simp only [List.zip_cons_cons, List.filter_cons, hPQ a b hab, hb, List.mem_cons, ih] <;>
+      simp [or_assoc, or_left_comm]
+
 /-- Each solution of the one has a solution of the other that binds every
 label in scope as its new name is bound. -/
 def Alike (S : List Name) (ρ : Name → Name) (L L' : List Env) : Prop :=

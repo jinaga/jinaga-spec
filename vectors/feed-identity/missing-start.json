@@ -21,4 +21,5 @@
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "description":
- "A feed whose given has no start fact: no feed, so no identity (`Feed.of`)."}
+ "A feed whose given has no start fact: no feed, so no identity (`Feed.of`).",
+ "canonGivens": null}

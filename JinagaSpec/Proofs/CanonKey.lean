@@ -374,8 +374,8 @@ theorem nodeType_of_mem {ns : List Label} (hnd : (ns.map (·.name)).Nodup) {l : 
     have hn : l₀.name = l.name := by simpa using List.find?_some hf
     simp [inj_of_nodup_map hnd h₀ hl hn]
 
-theorem zip_map_eq {β : Type} {f g : Name → β} : ∀ {o o' : List Name}, o.map f = o'.map g →
-    ∀ {x y : Name}, (x, y) ∈ o.zip o' → f x = g y
+theorem zip_map_eq {α β : Type} {f g : α → β} : ∀ {o o' : List α}, o.map f = o'.map g →
+    ∀ {x y : α}, (x, y) ∈ o.zip o' → f x = g y
   | [], _, _, _, _, h | _ :: _, [], _, _, _, h => by simp at h
   | a :: as, b :: bs, h, x, y, hm => by
     simp only [List.map_cons, List.cons.injEq] at h

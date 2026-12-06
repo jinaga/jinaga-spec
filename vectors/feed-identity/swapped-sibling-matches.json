@@ -25,6 +25,7 @@
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "otherCanonGivens": ["g"],
  "name": "swapped-sibling-matches",
  "identity":
  "8dy5HF7MIvKy1biBoi6zbuOAuxg0klKKktEZ25hqUE8nxWr8Jwwf3FSqxww004aAjeNyadt_m4H-Vuh-LHbXzw",
@@ -47,4 +48,5 @@
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "description":
- "A group's documents and its members, two sibling matches, written in either order: one feed, so one identity. jinaga.js's `computeFeedHash` numbers the skeleton in written order and gives two."}
+ "A group's documents and its members, two sibling matches, written in either order: one feed, so one identity. jinaga.js's `computeFeedHash` numbers the skeleton in written order and gives two.",
+ "canonGivens": ["g"]}

@@ -29,6 +29,7 @@
   "given":
   [{"label": {"type": "Group", "name": "b"}, "conditions": []},
    {"label": {"type": "Group", "name": "a"}, "conditions": []}]},
+ "otherCanonGivens": ["a", "b"],
  "name": "givens-in-another-order",
  "identity":
  "IRVyBcyJVBHM_Ie2CmSbRNixUE65lXLUyphUk28cQhlvN5fOX1y-H8ZtVD9GdTGD-uwtdfYhZss8zE4gdBQcag",
@@ -51,4 +52,5 @@
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
  "description":
- "Documents primary in `a` and secondary in `b`, and the same with the givens declared `b` first, each given starting from the same group as before: one feed, one identity. Taking the start facts in the order the givens are written gives two, and so does jinaga.js."}
+ "Documents primary in `a` and secondary in `b`, and the same with the givens declared `b` first, each given starting from the same group as before: one feed, one identity. Taking the start facts in the order the givens are written gives two, and so does jinaga.js.",
+ "canonGivens": ["a", "b"]}

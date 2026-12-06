@@ -42,6 +42,7 @@
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []},
    {"label": {"type": "Group", "name": "c"}, "conditions": []}]},
+ "otherCanonGivens": ["c", "b", "a"],
  "name": "chain-reversed",
  "identity":
  "6EhcPzd9lTCzVk90jQt0JH8H3o-W33DhzIyXh5poVsy6Osa2cWOBsVDvpzhKPFgnLcNa0UFMuarBfBB0I6HnOw",
@@ -75,4 +76,5 @@
    {"label": {"type": "Group", "name": "b"}, "conditions": []},
    {"label": {"type": "Group", "name": "c"}, "conditions": []}]},
  "description":
- "A chain of three groups with a document in each two neighbours, from A, B and C, and from C, B and A: exchanging the ends is a symmetry of the feed, so one feed, one identity."}
+ "A chain of three groups with a document in each two neighbours, from A, B and C, and from C, B and A: exchanging the ends is a symmetry of the feed, so one feed, one identity.",
+ "canonGivens": ["a", "b", "c"]}

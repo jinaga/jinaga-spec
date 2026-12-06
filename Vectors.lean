@@ -1075,8 +1075,9 @@ def feedIdentity (f : Feed) : String := Sha512.base64Url (Sha512.digest f.text.t
 
 def factRefToJson (r : FactRef) : Json := Json.mkObj [("type", r.type), ("hash", r.hash)]
 
-/-- A feed vector's fields for one feed: the specification, its start, and
-the serialization (`Feed.text`) and identity of the feed it is (null if it is
+/-- A feed vector's fields for one feed: the specification, its start, the
+serialization (`Feed.text`) and identity of the feed it is, and the names of
+its used givens in canonical order (`Feed.canonGivens`; all null if it is
 none, `Feed.of`). -/
 def feedFields (pre : String) (s : Specification) (start : List (Name × FactRef)) : List (String × Json) :=
   let field (n : String) := if pre.isEmpty then n else pre ++ n.capitalize
@@ -1084,7 +1085,10 @@ def feedFields (pre : String) (s : Specification) (start : List (Name × FactRef
   [(field "feed", specificationToJson s), (field "feedText", describeSpecification s),
     (field "start", Json.mkObj (start.map fun (n, r) => (n, factRefToJson r))),
     (field "serialization", match f with | some f => Json.str f.text | none => Json.null),
-    (field "identity", match f with | some f => Json.str (feedIdentity f) | none => Json.null)]
+    (field "identity", match f with | some f => Json.str (feedIdentity f) | none => Json.null),
+    (field "canonGivens", match f with
+      | some f => Json.arr (f.canonGivens.map fun e => Json.str e.1.name).toArray
+      | none => Json.null)]
 
 def feedIdentityVector (c : FeedIdentityCase) : Json :=
   Json.mkObj ([("name", Json.str c.name), ("description", Json.str c.description)] ++ feedFields "" c.feed c.start ++

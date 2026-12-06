@@ -29,6 +29,7 @@
   "given":
   [{"label": {"type": "Group", "name": "b"}, "conditions": []},
    {"label": {"type": "Group", "name": "a"}, "conditions": []}]},
+ "otherCanonGivens": ["a", "b"],
  "name": "tied-givens",
  "identity":
  "jcYw0TpN6-W6KJ1MR2mEXB27V9xhr78L8Nsn-JjZnJ1siE8pNn5gfaF5EoB8u4JvGTcCScBhKnIsEqfpkOxgjA",
@@ -51,4 +52,5 @@
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
  "description":
- "Documents primary in `a` and secondary in `b`, both from group A, and the same with the givens declared `b` first: one feed, one identity. The two givens have one type and one start fact, so only the form tells them apart, which the canonical labelling does. Under the design before jinaga-spec#129, which keyed the form inside each ordering of the givens, taking the first ordering the givens' types and start facts allow, rather than the least key, gives two."}
+ "Documents primary in `a` and secondary in `b`, both from group A, and the same with the givens declared `b` first: one feed, one identity. The two givens have one type and one start fact, so only the form tells them apart, which the canonical labelling does. Under the design before jinaga-spec#129, which keyed the form inside each ordering of the givens, taking the first ordering the givens' types and start facts allow, rather than the least key, gives two.",
+ "canonGivens": ["a", "b"]}

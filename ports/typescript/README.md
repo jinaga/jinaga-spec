@@ -371,7 +371,11 @@ written given order, ignoring the start facts, the givens coloured by type
 only with their start facts listed in the order the labelling numbers them,
 and, from the design before #129 (defined in the runner, not the port), an
 ordering of symmetric givens that depends on the assignment picked and the
-first sorted ordering rather than the least. No ordering of the givens is
+first sorted ordering rather than the least. It checks each vector's
+`canonGivens` (the used givens in canonical order), that zipping the lists of
+a pair that is one feed is a correspondence (`correspondences`), and that two
+numbering mutants, which key correctly but number the givens wrongly (written
+order; the labelling with no colours), are caught. No ordering of the givens is
 tried outside the labelling; `TIMING=1` prints the key's time for 3 to 8
 givens of distinct types and of one type and start fact. With a
 jinaga.js checkout, it also checks each identity against jinaga.js's own

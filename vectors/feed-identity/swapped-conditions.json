@@ -37,6 +37,7 @@
           "labelRight": "d"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "otherCanonGivens": ["g"],
  "name": "swapped-conditions",
  "identity":
  "HjrNZyb8fBVvO-P7Zo8yaV2GDbsvBpUEVCN1tPjI3Lh6f5_BDkaA90hYA5HsA44pDPsd8kDfsLqoih5-ffBp3w",
@@ -71,4 +72,5 @@
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "description":
- "A group's documents neither deleted nor hidden, the two negative conditions in either order: one identity. jinaga.js gives two."}
+ "A group's documents neither deleted nor hidden, the two negative conditions in either order: one identity. jinaga.js gives two.",
+ "canonGivens": ["g"]}
