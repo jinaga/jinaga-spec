@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Everything that must hold on every commit, in one command. Exits non-zero on
-# the first failure. The randomized checks are scripts/audit.sh's.
+# the first failure. A statement is proved or it is not checked at random: the
+# only randomized checks are of the claims no theorem proves (below).
 #
 #   scripts/verify.sh                      # Lean, vectors, mutants, TypeScript port
 #   JINAGA_JS=/path/to/jinaga.js scripts/verify.sh
@@ -36,12 +37,11 @@ done
 echo "vectors match the oracle"
 
 echo "== Every mutant is caught by a named vector"
-# The randomized checks of proved statements are scripts/audit.sh's: a random
-# sample of the same definitions adds no evidence on each commit
-# (jinaga-spec#106). What stays here is that each mutant of the split, the
-# inverses, the feeds, the normal form and membership is caught by a named vector;
-# `lake exe vectors` above does the same for the content, fact read, stream,
-# canonical labelling, cascade and connectivity mutants.
+# Each mutant of the split, the inverses, the feeds, the normal form and
+# membership is caught by a named vector; `lake exe vectors` above does the
+# same for the content, fact read, stream, established feed, canonical
+# labelling, cascade and connectivity mutants. A randomized check of a proved
+# statement adds no evidence, and was removed (jinaga-spec#106).
 lake build check check-inverse check-feeds
 .lake/build/bin/check mutants | grep -E "^[0-9]+ of|FAIL"
 .lake/build/bin/check-inverse mutants | grep -E "^[0-9]+ of|FAIL"
@@ -50,7 +50,8 @@ lake build check check-inverse check-feeds
 echo "== Randomized check of claims no theorem proves"
 # A randomized check stays here only while its claim is checked and not
 # proved, at a size that keeps this run short; remove it when the claim is
-# proved. `check-feeds claims` writes each random specification of at most
+# proved. Every claim below is about `Rule.feeds`, writings or the flat search,
+# which jinaga-spec#134's second phase deletes; these checks go with them. `check-feeds claims` writes each random specification of at most
 # `maxWritten` matches as a rule and checks, of its feeds (jinaga-spec#104,
 # jinaga-spec#101; docs/findings.md, "Not proved"):
 #   - the cut orders lose no feed, and the deduplication none: every feed of

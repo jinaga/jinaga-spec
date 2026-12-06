@@ -3,8 +3,9 @@ import JinagaSpec
 /-!
 # Random specifications and graphs
 
-Shared by the randomized checks (`Check.lean`, `CheckInverse.lean`). Every
-specification `genSpec` makes is well scoped by construction.
+Shared by `check-feeds claims`, `check-inverse dump`, and the random vectors
+`lake exe vectors` draws. Every specification `genSpec` makes is well scoped
+by construction.
 -/
 open JinagaSpec Build
 
@@ -358,74 +359,6 @@ def replica (s : Specification) (g : Graph) (env : Env) (D : List FactId) (extra
   let held := closure g (D ++ givenIds s env ++ extra)
   g.filter (held.contains ·.id)
 
-/-! ## Writing a specification again -/
-
-/-- The labels a match names in its conditions, at any depth. -/
-partial def namedIn (m : Match) : List Name :=
-  m.conditions.flatMap fun
-    | .path pc => [pc.labelRight]
-    | .existential _ ms => ms.flatMap fun m' => m'.unknown.name :: namedIn m'
-
-/-- `ms` in a random order the scope allows: a match after every match whose
-unknown it names; each match's conditions, half the time, reversed; and the
-matches inside its conditions likewise. -/
-partial def reorderMatches (ms : List Match) : Gen (List Match) := do
-  let mut rest := []
-  for m in ms do
-    let mut cs := []
-    for c in m.conditions do
-      cs := cs ++ [← match c with
-        | .existential e ms' => do pure (Condition.existential e (← reorderMatches ms'))
-        | c => pure c]
-    rest := rest ++ [Match.mk m.unknown (if ← chance 1 2 then cs.reverse else cs)]
-  let mut out := []
-  for _ in [0:rest.length] do
-    let ready := rest.zipIdx.filter fun (m, _) =>
-      !rest.any fun m' => m'.unknown.name != m.unknown.name && (namedIn m).contains m'.unknown.name
-    if ready.isEmpty then return ms
-    let (m, i) := ready[← below ready.length]!
-    out := out ++ [m]
-    rest := rest.eraseIdx i
-  return out
-
-/-- The child specifications of the projection, at every depth, each with
-its matches in a random order (`reorderMatches`). -/
-partial def reorderProjection : Projection → Gen Projection
-  | .composite cs => do
-    let mut out := []
-    for c in cs do
-      out := out ++ [← match c with
-        | .specification n ms p => do pure (Component.specification n (← reorderMatches ms) (← reorderProjection p))
-        | c => pure c]
-    pure (.composite out)
-  | p => pure p
-
-/-- The specification in a random order the scope allows, at every level:
-its matches, the matches of each condition and of each child
-specification (`reorderMatches`, `reorderProjection`). -/
-def reorderSpecification (s : Specification) : Gen Specification := do
-  pure { s with matchList := ← reorderMatches s.matchList, projection := ← reorderProjection s.projection }
-
-/-- The specification with its unknowns renamed in a random one-to-one way, to
-names no given has: a legal renaming (`Specification.LegalRenaming`), every
-occurrence of a label renamed alike. -/
-def renameSpecification (s : Specification) : Gen Specification := do
-  let us := s.unknowns
-  let mut order : List Nat := []
-  for i in List.range us.length do
-    let k ← below (order.length + 1)
-    order := order.take k ++ i :: order.drop k
-  let start := unknownPrefix s.given ++ "r"
-  pure (s.relabel fun x => match indexIn x us with
-    | some i => start ++ toString order[i]!
-    | none => x)
-
-/-- The specification written again: renamed (`renameSpecification`), then
-reordered (`reorderSpecification`), so that `Specification.Rewrites` relates
-the two. -/
-def rewriteSpecification (s : Specification) : Gen Specification := do
-  reorderSpecification (← renameSpecification s)
-
 /-- The matches, at every depth of condition. -/
 partial def matchCount (ms : List Match) : Nat :=
   ms.foldl (fun n m => n + 1 + m.conditions.foldl (fun k c => match c with
@@ -443,15 +376,15 @@ partial def projectionMatchCount : Projection → Nat
 specifications' included. -/
 def writtenSize (s : Specification) : Nat := matchCount s.matchList + projectionMatchCount s.projection
 
-/-- The most matches, at every depth, of a specification the randomized checks
-take as a rule's share specification: a rule's feeds enumerate its writings
+/-- The most matches, at every depth, of a specification `check-feeds claims`
+takes as a rule's share specification: a rule's feeds enumerate its writings
 (`Rule.feeds`), which grow exponentially with them, and `check-feeds`
 compares them with every order, which grows factorially. -/
 def maxWritten : Nat := 5
 
 /-- For `lake exe check mutants`, `check-inverse mutants` and `check-feeds
 mutants`: print which named vectors catch each mutant, and fail if one is
-caught by none (`scripts/verify.sh`, jinaga-spec#106). -/
+caught by none (`scripts/verify.sh`). -/
 def reportMutants (what : String) (caught : List (String × List String)) : IO UInt32 := do
   let missed := caught.filter (·.2.isEmpty)
   for (label, by_) in caught do

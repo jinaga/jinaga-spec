@@ -498,16 +498,23 @@ snapshotted. Things that differ from a local session:
   warm build (`lake exe vectors` is most of it): the Lean build, the axioms,
   the vectors, every mutant caught by a named vector (`lake exe check
   mutants`, `check-inverse mutants`, `check-feeds mutants`, and `lake exe
-  vectors` for the content, fact read, stream, cascade and connectivity
-  mutants), a randomized check of the claims no theorem proves, and the
-  TypeScript runners. `scripts/audit.sh` runs the randomized checks, every
-  seed, in about 17 minutes; run it on a change to `CheckGen.lean`, a
-  check driver, or a definition a mutant targets (jinaga-spec#106). A
-  randomized check stays in `verify.sh` only while its claim is checked and
-  not proved, small and citing the claim. Today that is `check-feeds claims`,
-  for jinaga-spec#104's rule feeds (the cut orders and the deduplication lose
-  no feed; T7 for rule feeds) and jinaga-spec#101's `writingBound`; remove
-  each when it is proved.
+  vectors` for the content, fact read, stream, established feed, canonical
+  labelling, cascade and connectivity mutants), a randomized check of the claims no theorem proves, and the
+  TypeScript runners. There is no other randomized check: the drivers that
+  screened proved statements on random inputs (`check`, `check-inverse`,
+  `check-feeds` and `check-content` in full, and `scripts/audit.sh`, which
+  ran them) were removed (jinaga-spec#106), each mutant they searched for
+  being caught by a named vector. A new mutant needs a named vector; distill
+  one by hand, or with a throwaway search in the scratchpad. A randomized
+  check stays in `verify.sh` only while its claim is checked and not proved,
+  small and citing the claim. Today that is `check-feeds claims`, for
+  jinaga-spec#104's rule feeds (the cut orders and the deduplication lose no
+  feed; T7 for rule feeds; each rule feed joined, of the feeds' shape, and
+  paging alike on a replica), jinaga-spec#101's `writingBound` and
+  jinaga-spec#116's Hamiltonian reduction, and `check-feeds
+  membership-coverage`, a measurement. All of it is about `Rule.feeds`,
+  writings and the flat search, which jinaga-spec#134's second phase deletes;
+  remove each check with what it checks, or when its claim is proved.
 - `verify.sh`'s TypeScript and cascade steps, and the `jinaga-conformance`
   probes, need jinaga.js, jinaga-cascade-core and jinaga-server checkouts. A
   session reaches only the repositories attached to it, so attach them and set
