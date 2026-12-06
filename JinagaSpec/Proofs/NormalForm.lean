@@ -818,16 +818,6 @@ theorem canonicalName_congr {base : Name} {U U' : List Name} (h : ∀ x, x ∈ U
   funext x
   simp only [canonicalName, List.contains_iff_mem, h]
 
-theorem indexIn_map {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, ρ a = ρ b → a = b) {x : Name}
-    (hx : x ∈ D) : ∀ {o : List Name}, (∀ y ∈ o, y ∈ D) → indexIn (ρ x) (o.map ρ) = indexIn x o
-  | [], _ => rfl
-  | y :: ys, ho => by
-    have hyx : (ρ y == ρ x) = (y == x) := by
-      by_cases e : y = x
-      · subst e; simp
-      · rw [beq_false_of_ne e, beq_false_of_ne fun h => e (hinj _ (ho y (.head _)) _ hx h)]
-    simp only [List.map_cons, indexIn, hyx, indexIn_map hinj hx fun z hz => ho z (.tail _ hz)]
-
 /-- Under a legal renaming, the unknowns are the renamed unknowns. -/
 theorem Specification.unknowns_relabel {s : Specification} {ρ : Name → Name} (hρ : s.LegalRenaming ρ) (x : Name) :
     x ∈ (s.relabel ρ).unknowns ↔ ∃ y ∈ s.unknowns, ρ y = x := by
@@ -1072,8 +1062,7 @@ theorem Specification.unknowns_corr (x : Name) : x ∈ t.unknowns ↔ ∃ y ∈ 
 theorem Specification.named_corr {o : List Name} (ho : ∀ x ∈ o, x ∈ s.unknowns) : t.named (o.map ρ) = s.named o := by
   rw [← Specification.named_of_sorted h, Specification.named_relabel hρ ho]
 
-theorem Specification.graph_renamed {p : List Name} (hp : ∀ x ∈ p, x ∈ s.domain) :
-    (s.graph p).Renamed (t.graph (p.map ρ)) ρ s.domain := by
+theorem Specification.graph_renamed : s.graph.Renamed t.graph ρ s.domain := by
   obtain ⟨hg, hl, he⟩ := Specification.same_of_sorted h
   have hg' : t.given = s.given := hg.symm
   have hgiven : (s.given.map (·.name)).map ρ = s.given.map (·.name) := by
@@ -1098,14 +1087,13 @@ theorem Specification.graph_renamed {p : List Name} (hp : ∀ x ∈ p, x ∈ s.d
     have hgi : indexIn (ρ x) (s.given.map (·.name)) = indexIn x (s.given.map (·.name)) := by
       have := indexIn_map (o := s.given.map (·.name)) hρ.2 hxD fun y hy => List.mem_append_right _ hy
       rwa [hgiven] at this
-    simp only [Specification.graph, hg', indexIn_map hρ.2 hxD hp, hgi]
+    simp only [Specification.graph, hg', hgi]
   · exact ⟨List.mem_append_left _ (s.edges_ends e he).1, List.mem_append_left _ (s.edges_ends e he).2⟩
   · simp only [Specification.graph, ← he, Specification.edges_relabel, List.mem_map]
 
 theorem Specification.cell_corr : ∀ p r r', (∀ x ∈ p, x ∈ s.domain) → (∀ x ∈ r, x ∈ s.domain) → r.Nodup →
     r'.Nodup → (∀ y, y ∈ r' ↔ ∃ x ∈ r, ρ x = y) → ∀ u ∈ s.domain, (ρ u ∈ t.cell (p.map ρ) r' ↔ u ∈ s.cell p r) :=
-  fun _ _ _ hp hr hnd hnd' hr' _ hu =>
-    targetCell_map hρ.2 (fun _ hx => (Specification.graph_renamed hρ h hp).colours hx) hr hnd hnd' hr' hu
+  fun _ _ _ hp hr hnd hnd' hr' _ hu => (Specification.graph_renamed hρ h).cell hp hr hnd hnd' hr' hu
 
 /-- A leaf of `s`, renamed, has the key of the leaf in `t`: its trace and its
 named specification. -/
@@ -1114,7 +1102,7 @@ theorem Specification.fullKey_corr {o : List Name} (ho : ∀ x ∈ o, x ∈ s.un
   have hD : ∀ i, ∀ x ∈ o.take i, x ∈ s.domain := fun i x hx =>
     List.mem_append_left _ (mem_unknowns.1 (ho x (List.mem_of_mem_take hx))).1
   simp only [fullKey, Specification.leafKey, Specification.named_corr hρ h ho,
-    tracePre_map (inv := s.inv) (inv' := t.inv) fun i => (Specification.graph_renamed hρ h (hD i)).invariant]
+    tracePre_map (inv := s.inv) (inv' := t.inv) fun i => (Specification.graph_renamed hρ h).inv (hD i)]
 
 end Corresponds
 
@@ -1274,7 +1262,7 @@ theorem Specification.leastNamed_spec (s : Specification) :
       ∀ o', Chosen s.cell [] s.unknowns o' → fullKey s.inv s.leafKey o ≤ fullKey s.inv s.leafKey o' := by
   obtain ⟨o, h, hc, hle⟩ := canonicalLeaf_least s.cell_sub s.cell_ne
     (fun _ _ _ hI hu => inv_step hI s.unknowns_nodup (s.cell_sub _ _ _ hu)) s.autPrunes (U := s.unknowns) (List.Perm.refl _)
-  exact ⟨o, by rw [Specification.leastNamed, h], hc, hle⟩
+  exact ⟨o, by rw [Specification.leastNamed, show canonicalLeaf s.graph.cell s.graph.inv _ _ = _ from h], hc, hle⟩
 
 /-- **The least named specification reads no name**: a specification that
 sorts as `s` renamed legally has the least named specification of `s`. -/
@@ -1294,7 +1282,7 @@ theorem Specification.leastNamed_corr {s t : Specification} {ρ : Name → Name}
     s.unknowns_nodup t.unknowns_nodup hU)
   rw [Specification.fullKey_corr hρ h (sub hc), Specification.fullKey_corr hρ h (sub hcs)] at h2
   rw [Specification.named_corr hρ h (sub hc)]
-  exact specKey_inj (fullKey_key (fun a b => CGraph.invariant_delim (s.graph a) (s.graph b)) (List.le_antisymm h2 h1))
+  exact specKey_inj (fullKey_key (CGraph.inv_delim s.graph s.graph) (List.le_antisymm h2 h1))
 
 /-! ## The normal form -/
 

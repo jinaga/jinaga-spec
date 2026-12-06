@@ -133,7 +133,8 @@ port of `NormalForm.lean`) names the unknowns canonically by the procedure of
 `label.ts` (the port of `Label.lean`: colour refinement, the first smallest
 cell of two or more as the target cell, the leaf of least key with its trace
 first, `fullKey`, and invariant and automorphism pruning), run on the
-specification's graph (`specEdges`, `specGraph`), and sorts by a structural key whose
+specification's graph (`specEdges`, `specGraph`), built once and recoloured at each
+node of the search (`individualize`), and sorts by a structural key whose
 names are compared by code point (`Array.from`), not by UTF-16 code unit,
 as Lean's `String.toList` does. Each rule's `normalForm` in the content and
 fact read vectors must equal the port's `normalize` of its share

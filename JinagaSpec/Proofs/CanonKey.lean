@@ -130,11 +130,11 @@ theorem levelKey_split {O o O' o' : List Name} {col col' : Name → List Nat} {e
 /-- The target cell of a form's search inside the labels `O`, its nodes
 coloured by `col`. -/
 abbrev Form.cell (O : List Name) (F : Form) (col : Name → List Nat) (p r : List Name) : List Name :=
-  targetCell (formGraph O col F p).colours r
+  (formGraph O col F).cell p r
 
 /-- The invariant of a node of a form's search. -/
 abbrev Form.inv (O : List Name) (F : Form) (col : Name → List Nat) (p : List Name) : List Nat :=
-  (formGraph O col F p).invariant
+  (formGraph O col F).inv p
 
 /-- The key of a leaf of a form's search: its level's key, each condition's
 its canonical key inside `O` and the leaf. -/
@@ -173,7 +173,7 @@ theorem canon_leafKey {F G : Form} {O O' : List Name} {col col' : Name → List 
   obtain ⟨o, -, hF⟩ := Form.canon_eq O F col
   obtain ⟨o', -, hG⟩ := Form.canon_eq O' G col'
   rw [hF, hG] at h ⊢
-  simpa using fullKey_split (r := []) (r' := []) (fun a b r r' => CGraph.invariant_delim _ _ r r')
+  simpa using fullKey_split (r := []) (r' := []) (CGraph.inv_delim _ _)
     (by simpa using h)
 
 /-- **A canonical key ends itself**. -/
@@ -183,7 +183,7 @@ theorem canonKey_split : ∀ (F G : Form) (O O' : List Name) (col col' : Name �
     obtain ⟨o, -, hF⟩ := Form.canon_eq O (.mk e ns ts es cs) col
     obtain ⟨o', -, hG⟩ := Form.canon_eq O' (.mk e' ns' ts' es' cs') col'
     rw [hF, hG] at h
-    have h := fullKey_split (fun a b r r' => CGraph.invariant_delim _ _ r r') h
+    have h := fullKey_split (CGraph.inv_delim _ _) h
     refine (levelKey_split (fun a ha b hb r r' h => ?_) h).2.2.2.2.2
     obtain ⟨c, hc, rfl⟩ := List.mem_map.1 ha
     obtain ⟨c', -, rfl⟩ := List.mem_map.1 hb

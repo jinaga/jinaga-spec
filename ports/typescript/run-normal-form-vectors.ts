@@ -30,7 +30,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Specification } from "./well-formed.ts";
-import { canonicalLeaf, colours, compareKeys, firstLeaf, fullKey, invariant, lookup, minByKey, targetCell } from "./label.ts";
+import { canonicalLeaf, cell, colours, compareKeys, firstLeaf, fullKey, individualize, inv, lookup, minByKey, targetCell } from "./label.ts";
 import type { Cell, Key, Table } from "./label.ts";
 import type { LEdge } from "./writings.ts";
 import { eraseProjection, isLegalRenaming, leafKey, named, relabel, renamingOf, normalize, specCell, specEdges, specGraph, specInv, specKey, unknowns } from "./writings.ts";
@@ -128,14 +128,8 @@ const noTrace = (s0: Specification): Specification => {
 
 /** Each path edge's label without its roles: `1` or `2` alone. */
 const withoutRoles = (es: LEdge[]): LEdge[] => es.map(([x, l, y]) => [x, l[0] === 1 || l[0] === 2 ? [l[0]] : l, y]);
-const ignoreRoles = (s: Specification): Cell => {
-    const edges = withoutRoles(specEdges(s));
-    return (p, r) => targetCell(colours(specGraph(s, edges, p)), r);
-};
-const ignoreRolesInv = (s: Specification) => {
-    const edges = withoutRoles(specEdges(s));
-    return (p: string[]) => invariant(specGraph(s, edges, p));
-};
+const ignoreRoles = (s: Specification): Cell => cell(specGraph(s, withoutRoles(specEdges(s))));
+const ignoreRolesInv = (s: Specification) => inv(specGraph(s, withoutRoles(specEdges(s))));
 
 /** The first largest cell of two or more, in colour order; the target-cell mutant. */
 const largestCell = (c: Table, r: string[]): string[] => {
@@ -144,8 +138,8 @@ const largestCell = (c: Table, r: string[]): string[] => {
     return big.length > 0 ? big : targetCell(c, r);
 };
 const largestCellOf = (s: Specification): Cell => {
-    const edges = specEdges(s);
-    return (p, r) => largestCell(colours(specGraph(s, edges, p)), r);
+    const G = specGraph(s);
+    return (p, r) => largestCell(colours(individualize(G, p)), r);
 };
 
 /** The unknowns numbered in the order they are written. */
