@@ -5,23 +5,26 @@ import JinagaSpec.Proofs.DistinctLabels
 /-!
 # Repeated conditions (jinaga-spec#143)
 
-A read and a rule are built into feeds from the specification renamed apart
-and with its repeated conditions collapsed (`Specification.collapsed`,
-`Content.lean`). Proved here:
+A read's feeds are built from its specification renamed apart and with its
+repeated conditions collapsed (`Specification.collapsed`, `Content.lean`), and
+a rule's writings from its share specification collapsed
+(`Rule.connectedWritings`). Proved here:
 
 * `Specification.collapsed_readsOf`, `Specification.collapsed_reads`: **the
   collapse reads what the specification reads**, child specifications
   included, on every graph, for every well-formed specification.
-* `Specification.collapse_collapsed`: **a specification and its collapse are
-  built from one specification**, when it is well formed and declares each
-  label once; so are two specifications that differ only by repeated
-  conditions (`Specification.collapsed_congr`).
-* `Rule.established_collapse`, `Policy.shares_collapse`,
-  `Policy.distributes_collapse`, `Proof.feeds_collapse`: so a rule's
-  established feeds, the shape test and the fact read's decision are the same
-  for either, on the rule's side and on the read's.
+* `Specification.collapse_collapse`, `Specification.collapsed_collapsed`:
+  **collapsing again changes nothing**, so `Proof.feeds_collapsed`: a read
+  and its collapsed form have the same feeds. A specification that declares
+  each label once and its collapse are built from one specification
+  (`Specification.collapse_collapsed`), and so are two that differ only by
+  repeated conditions (`Specification.collapsed_congr`).
 * `Specification.collapsed_wellFormed`, `Specification.collapsed_rooted`:
   what the feed theorems ask of a specification, its collapse has.
+
+`Rule.established_collapse`, `Policy.shares_collapse` and
+`Policy.distributes_collapse` (`Proofs/Writings.lean`) carry these to the
+rule's side and the policy's decisions.
 
 That an existential condition's key decides its meaning
 (`repeatKey_existential`) is `Form.key_sound`'s: two conditions of one key
@@ -298,8 +301,6 @@ theorem Specification.collapsed_rooted {s : Specification} (h : ∀ d ∈ s.desc
 
 theorem Specification.collapse_given (s : Specification) : s.collapse.given = s.given := rfl
 
-theorem Specification.collapsed_given (s : Specification) : s.collapsed.given = s.given := rfl
-
 /-! ## One key, one meaning -/
 
 /-- A level has a solution exactly when its form has one, the labels around it
@@ -390,13 +391,7 @@ mutual
         evalMatches g σ (collapseMatches L ms) = evalMatches g σ ms
     | _, [], _, _, _ => by simp [collapseMatches]
     | L, .mk u cs :: rest, σ, hd, ⟨h1, h2⟩ => by
-      have hrest : Distinct ((u :: L).map (·.name)) rest := by
-        have hn : (u.name :: (declaredConditions cs ++ declaredMatches rest)).Nodup := by
-          have := hd.1; rwa [declaredMatches] at this
-        refine ⟨(List.nodup_append.1 (List.nodup_cons.1 hn).2).2.1, fun x hx hS => ?_⟩
-        rcases List.mem_cons.1 hS with rfl | hS
-        · exact (List.nodup_cons.1 hn).1 (by simp [hx])
-        · exact hd.2 x (by simp [declaredMatches, hx]) hS
+      have hrest : Distinct ((u :: L).map (·.name)) rest := Distinct.after (a := [.mk u cs]) hd
       have hok : ∀ c ∈ cs, CondOk (u :: L) c := fun c hc => by
         cases c with
         | path => trivial

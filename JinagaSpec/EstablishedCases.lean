@@ -298,7 +298,7 @@ def establishedCases : List EstablishedCase := [
     feed := some reasonOfDeletionBothEnds
     catches := ["request: deduplicate path conditions as written"] },
   { name := "repeated-condition-rule"
-    description := "The rule `undeletedTwice`, `undeletedDocuments` with its negative condition written twice under two labels (jinaga-spec#143). Its share specification is collapsed before its writings are taken (`Specification.collapsed`), so it has `undeletedDocuments`' 2 writing feeds and 2 established feeds. Built without the collapse, or collapsed only on the read's side, or with only conditions written alike collapsed (the two declare `x1` and `x2`), or with each feed collapsed after it is built, it has 3: the feed `d [!E {x1}], x2 [x2->document = d]` crosses the two copies, a feed `undeletedDocuments` does not have."
+    description := "The rule `undeletedTwice`, `undeletedDocuments` with its negative condition written twice under two labels (jinaga-spec#143). Its share specification is collapsed before its writings are taken (`Rule.connectedWritings`), so it has `undeletedDocuments`' 2 writing feeds and 2 established feeds. Built without the collapse, or collapsed only on the read's side, or with only conditions written alike collapsed (the two declare `x1` and `x2`), or with each feed collapsed after it is built, it has 3: the feed `d [!E {x1}], x2 [x2->document = d]` crosses the two copies, a feed `undeletedDocuments` does not have."
     rule := { share := undeletedTwice, user := none }
     catches := ["repeated: no collapse", "repeated: collapse the read only", "repeated: collapse conditions written alike",
       "repeated: collapse after building the feeds"] },
