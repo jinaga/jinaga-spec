@@ -87,22 +87,32 @@ theorem setKey_split {ks ks' : List (List Nat)} {r r' : List Nat}
 theorem nameKey_inj {a b : Name} (h : nameKey a = nameKey b) : a = b :=
   (nameKey_prefixFree a b [] [] (by simpa using h)).1
 
+/-- How a level's key writes a node ends itself, and says the node's type
+and colour. -/
+theorem nodeKey_split {col col' : Name → List Nat} {ns ns' : List Label} {x x' : Name} {r r' : List Nat}
+    (h : nodeKey col ns x ++ r = nodeKey col' ns' x' ++ r') :
+    (nodeType ns x = nodeType ns' x' ∧ col x = col' x') ∧ r = r' := by
+  simp only [nodeKey, List.append_assoc] at h
+  obtain ⟨h1, h⟩ := nameKey_prefixFree _ _ _ _ h
+  obtain ⟨h2, h⟩ := listKey_prefixFree (key := fun n : Nat => [n]) (fun a b r r' h => by simpa using h) _ _ _ _ h
+  exact ⟨⟨h1, h2⟩, h⟩
+
 /-- **A level's key parses**: two equal, the conditions' keys each ending
-itself, have one flag, the same node types in order, and the same typed
-facts', edges' and conditions' keys. -/
-theorem levelKey_split {O o O' o' : List Name} {e e' : Bool} {ns ns' ts ts' : List Label} {es es' : List Edge}
-    {ks ks' : List (List Nat)} {r r' : List Nat}
+itself, have one flag, the same node types and colours in order, and the same
+typed facts', edges' and conditions' keys. -/
+theorem levelKey_split {O o O' o' : List Name} {col col' : Name → List Nat} {e e' : Bool} {ns ns' ts ts' : List Label}
+    {es es' : List Edge} {ks ks' : List (List Nat)} {r r' : List Nat}
     (hks : ∀ a ∈ ks, ∀ b ∈ ks', ∀ r r', a ++ r = b ++ r' → a = b ∧ r = r')
-    (h : levelKey O o e ns ts es ks ++ r = levelKey O' o' e' ns' ts' es' ks' ++ r') :
-    e = e' ∧ o.map (nodeType ns) = o'.map (nodeType ns') ∧
+    (h : levelKey O col o e ns ts es ks ++ r = levelKey O' col' o' e' ns' ts' es' ks' ++ r') :
+    e = e' ∧ o.map (nodeKey col ns) = o'.map (nodeKey col' ns') ∧
       (∀ k, k ∈ ts.map (fun l => formNum O o l.name ++ nameKey l.type) ↔
         k ∈ ts'.map (fun l => formNum O' o' l.name ++ nameKey l.type)) ∧
       (∀ k, k ∈ es.map (formEdgeKey (formNum O o)) ↔ k ∈ es'.map (formEdgeKey (formNum O' o'))) ∧
       (∀ k, k ∈ ks ↔ k ∈ ks') ∧ r = r' := by
   simp only [levelKey, List.cons_append, List.append_assoc, List.cons.injEq] at h
   obtain ⟨he, h⟩ := h
-  obtain ⟨h1, h⟩ := listKey_split (k := fun x => nameKey (nodeType ns x)) (k' := fun x => nameKey (nodeType ns' x))
-    (fun a _ b _ r r' h => by obtain ⟨e, rfl⟩ := nameKey_prefixFree _ _ _ _ h; exact ⟨by rw [e], rfl⟩) h
+  obtain ⟨h1, h⟩ := listKey_split (k := nodeKey col ns) (k' := nodeKey col' ns')
+    (fun a _ b _ r r' h => by obtain ⟨⟨e1, e2⟩, rfl⟩ := nodeKey_split h; exact ⟨by simp only [nodeKey, e1, e2], rfl⟩) h
   obtain ⟨h2, h⟩ := setKey_split (fun a ha b hb r r' h => by
     obtain ⟨l, -, rfl⟩ := List.mem_map.1 ha
     obtain ⟨l', -, rfl⟩ := List.mem_map.1 hb
@@ -115,76 +125,80 @@ theorem levelKey_split {O o O' o' : List Name} {e e' : Bool} {ns ns' ts ts' : Li
     obtain ⟨d', -, rfl⟩ := List.mem_map.1 hb
     exact formEdgeKey_split h) h
   obtain ⟨h4, h⟩ := setKey_split hks h
-  refine ⟨by cases e <;> cases e' <;> simp_all, ?_, h2, h3, h4, h⟩
-  have : (o.map (nodeType ns)).map nameKey = (o'.map (nodeType ns')).map nameKey := by
-    simpa only [List.map_map, Function.comp_def] using h1
-  exact (List.map_inj_right fun _ _ => nameKey_inj).1 this
+  exact ⟨by cases e <;> cases e' <;> simp_all, h1, h2, h3, h4, h⟩
 
-/-- The target cell of a form's search inside the labels `O`. -/
-abbrev Form.cell (O : List Name) (F : Form) (p r : List Name) : List Name := targetCell (formGraph O F p).colours r
+/-- The target cell of a form's search inside the labels `O`, its nodes
+coloured by `col`. -/
+abbrev Form.cell (O : List Name) (F : Form) (col : Name → List Nat) (p r : List Name) : List Name :=
+  targetCell (formGraph O col F p).colours r
 
 /-- The invariant of a node of a form's search. -/
-abbrev Form.inv (O : List Name) (F : Form) (p : List Name) : List Nat := (formGraph O F p).invariant
+abbrev Form.inv (O : List Name) (F : Form) (col : Name → List Nat) (p : List Name) : List Nat :=
+  (formGraph O col F p).invariant
 
 /-- The key of a leaf of a form's search: its level's key, each condition's
 its canonical key inside `O` and the leaf. -/
-def Form.leafKey (O : List Name) : Form → List Name → List Nat
-  | .mk e ns ts es cs, o => levelKey O o e ns ts es (cs.map fun c => (c.canon (O ++ o)).2)
+def Form.leafKey (O : List Name) (col : Name → List Nat) : Form → List Name → List Nat
+  | .mk e ns ts es cs, o => levelKey O col o e ns ts es (cs.map fun c => (c.canon (O ++ o)).2)
 
-theorem formCell_sub (O : List Name) (F : Form) : ∀ p r u, u ∈ F.cell O p r → u ∈ r :=
+theorem formCell_sub (O : List Name) (F : Form) (col : Name → List Nat) : ∀ p r u, u ∈ F.cell O col p r → u ∈ r :=
   fun _ _ _ h => (mem_targetCell.1 h).1
 
-theorem formCell_ne (O : List Name) (F : Form) : ∀ p r, r ≠ [] → F.cell O p r ≠ [] :=
+theorem formCell_ne (O : List Name) (F : Form) (col : Name → List Nat) : ∀ p r, r ≠ [] → F.cell O col p r ≠ [] :=
   fun _ _ h => targetCell_ne_nil h
 
 /-- A form's canonical order and key are those of `canonicalLeaf` on its search. -/
-theorem Form.canon_search (O : List Name) (F : Form) :
-    F.canon O = (canonicalLeaf (F.cell O) (F.inv O) (F.leafKey O) (F.nodes.map (·.name))).getD
-      (F.nodes.map (·.name), F.leafKey O (F.nodes.map (·.name))) := by
+theorem Form.canon_search (O : List Name) (F : Form) (col : Name → List Nat) :
+    F.canon O col = (canonicalLeaf (F.cell O col) (F.inv O col) (F.leafKey O col) (F.nodes.map (·.name))).getD
+      (F.nodes.map (·.name), F.leafKey O col (F.nodes.map (·.name))) := by
   obtain ⟨e, ns, ts, es, cs⟩ := F
   rw [Form.canon]
   simp only [Form.nodes, List.map_attach_eq_pmap, List.pmap_eq_map]
-  split <;> rename_i h <;> rw [show canonicalLeaf (Form.cell O (.mk e ns ts es cs)) (Form.inv O (.mk e ns ts es cs))
-    (Form.leafKey O (.mk e ns ts es cs)) (ns.map (·.name)) = _ from h] <;> rfl
+  split <;> rename_i h <;> rw [show canonicalLeaf (Form.cell O (.mk e ns ts es cs) col) (Form.inv O (.mk e ns ts es cs) col)
+    (Form.leafKey O col (.mk e ns ts es cs)) (ns.map (·.name)) = _ from h] <;> rfl
 
 /-- **A form's canonical order and key**: its canonical order is a leaf of
 its search, and its key is that leaf's (`fullKey`). -/
-theorem Form.canon_eq (O : List Name) (F : Form) :
-    ∃ o, Chosen (F.cell O) [] (F.nodes.map (·.name)) o ∧ F.canon O = (o, fullKey (F.inv O) (F.leafKey O) o) := by
-  obtain ⟨o, h, ho⟩ := canonicalLeaf_found (inv := F.inv O) (key := F.leafKey O) (formCell_sub O F)
-    (formCell_ne O F) (F.nodes.map (·.name))
+theorem Form.canon_eq (O : List Name) (F : Form) (col : Name → List Nat) :
+    ∃ o, Chosen (F.cell O col) [] (F.nodes.map (·.name)) o ∧
+      F.canon O col = (o, fullKey (F.inv O col) (F.leafKey O col) o) := by
+  obtain ⟨o, h, ho⟩ := canonicalLeaf_found (inv := F.inv O col) (key := F.leafKey O col) (formCell_sub O F col)
+    (formCell_ne O F col) (F.nodes.map (·.name))
   exact ⟨o, ho, by rw [Form.canon_search, h]; rfl⟩
 
 /-- Two canonical keys alike: the canonical orders' leaf keys are alike. -/
-theorem canon_leafKey {F G : Form} {O O' : List Name} (h : (F.canon O).2 = (G.canon O').2) :
-    F.leafKey O (F.canon O).1 = G.leafKey O' (G.canon O').1 := by
-  obtain ⟨o, -, hF⟩ := Form.canon_eq O F
-  obtain ⟨o', -, hG⟩ := Form.canon_eq O' G
+theorem canon_leafKey {F G : Form} {O O' : List Name} {col col' : Name → List Nat}
+    (h : (F.canon O col).2 = (G.canon O' col').2) :
+    F.leafKey O col (F.canon O col).1 = G.leafKey O' col' (G.canon O' col').1 := by
+  obtain ⟨o, -, hF⟩ := Form.canon_eq O F col
+  obtain ⟨o', -, hG⟩ := Form.canon_eq O' G col'
   rw [hF, hG] at h ⊢
   simpa using fullKey_split (r := []) (r' := []) (fun a b r r' => CGraph.invariant_delim _ _ r r')
     (by simpa using h)
 
 /-- **A canonical key ends itself**. -/
-theorem canonKey_split : ∀ (F G : Form) (O O' : List Name) (r r' : List Nat),
-    (F.canon O).2 ++ r = (G.canon O').2 ++ r' → r = r'
-  | .mk e ns ts es cs, .mk e' ns' ts' es' cs', O, O', r, r', h => by
-    obtain ⟨o, -, hF⟩ := Form.canon_eq O (.mk e ns ts es cs)
-    obtain ⟨o', -, hG⟩ := Form.canon_eq O' (.mk e' ns' ts' es' cs')
+theorem canonKey_split : ∀ (F G : Form) (O O' : List Name) (col col' : Name → List Nat) (r r' : List Nat),
+    (F.canon O col).2 ++ r = (G.canon O' col').2 ++ r' → r = r'
+  | .mk e ns ts es cs, .mk e' ns' ts' es' cs', O, O', col, col', r, r', h => by
+    obtain ⟨o, -, hF⟩ := Form.canon_eq O (.mk e ns ts es cs) col
+    obtain ⟨o', -, hG⟩ := Form.canon_eq O' (.mk e' ns' ts' es' cs') col'
     rw [hF, hG] at h
     have h := fullKey_split (fun a b r r' => CGraph.invariant_delim _ _ r r') h
     refine (levelKey_split (fun a ha b hb r r' h => ?_) h).2.2.2.2.2
     obtain ⟨c, hc, rfl⟩ := List.mem_map.1 ha
     obtain ⟨c', -, rfl⟩ := List.mem_map.1 hb
-    have := canonKey_split c c' _ _ r r' h
+    have := canonKey_split c c' _ _ _ _ r r' h
     exact ⟨List.append_cancel_right (this ▸ h), this⟩
 termination_by F => sizeOf F
 decreasing_by have := List.sizeOf_lt_of_mem hc; simp; omega
 
 /-- **A leaf's key parses**: two leaves of one key have one flag, the same
-node types in order, and the same typed facts', edges' and conditions' keys. -/
+node types and colours in order, and the same typed facts', edges' and
+conditions' keys. -/
 theorem leaf_parse {e e' : Bool} {ns ns' ts ts' : List Label} {es es' : List Edge} {cs cs' : List Form}
-    {O O' o o' : List Name} (h : Form.leafKey O (.mk e ns ts es cs) o = Form.leafKey O' (.mk e' ns' ts' es' cs') o') :
-    e = e' ∧ o.map (nodeType ns) = o'.map (nodeType ns') ∧
+    {O O' o o' : List Name} {col col' : Name → List Nat}
+    (h : Form.leafKey O col (.mk e ns ts es cs) o = Form.leafKey O' col' (.mk e' ns' ts' es' cs') o') :
+    e = e' ∧ o.map (nodeKey col ns) = o'.map (nodeKey col' ns') ∧
       (∀ k, k ∈ ts.map (fun l => formNum O o l.name ++ nameKey l.type) ↔
         k ∈ ts'.map (fun l => formNum O' o' l.name ++ nameKey l.type)) ∧
       (∀ k, k ∈ es.map (formEdgeKey (formNum O o)) ↔ k ∈ es'.map (formEdgeKey (formNum O' o'))) ∧
@@ -194,7 +208,7 @@ theorem leaf_parse {e e' : Bool} {ns ns' ts ts' : List Label} {es es' : List Edg
       (fun a ha b hb r r' h => by
     obtain ⟨c, -, rfl⟩ := List.mem_map.1 ha
     obtain ⟨c', -, rfl⟩ := List.mem_map.1 hb
-    have := canonKey_split c c' _ _ r r' h
+    have := canonKey_split c c' _ _ _ _ r r' h
     exact ⟨List.append_cancel_right (this ▸ h), this⟩) (by simpa [Form.leafKey] using h)
   exact ⟨he, ht, hT, hE, hK⟩
 
@@ -224,7 +238,7 @@ theorem zip_of_indexIn {x x' : Name} : ∀ {o o' : List Name} {i : Nat},
       obtain rfl : k = j := by omega
       exact .tail _ (zip_of_indexIn hj hk)
 
-theorem mem_zip_swap {a b : Name} : ∀ {l l' : List Name}, (a, b) ∈ l.zip l' → (b, a) ∈ l'.zip l
+theorem mem_zip_swap {α β : Type} {a : α} {b : β} : ∀ {l : List α} {l' : List β}, (a, b) ∈ l.zip l' → (b, a) ∈ l'.zip l
   | [], _, h | _ :: _, [], h => by simp at h
   | x :: xs, y :: ys, h => by
     rcases List.mem_cons.1 h with h | h
@@ -360,7 +374,7 @@ theorem nodeType_of_mem {ns : List Label} (hnd : (ns.map (·.name)).Nodup) {l : 
     have hn : l₀.name = l.name := by simpa using List.find?_some hf
     simp [inj_of_nodup_map hnd h₀ hl hn]
 
-theorem zip_map_eq {f g : Name → Name} : ∀ {o o' : List Name}, o.map f = o'.map g →
+theorem zip_map_eq {β : Type} {f g : Name → β} : ∀ {o o' : List Name}, o.map f = o'.map g →
     ∀ {x y : Name}, (x, y) ∈ o.zip o' → f x = g y
   | [], _, _, _, _, h | _ :: _, [], _, _, _, h => by simp at h
   | a :: as, b :: bs, h, x, y, hm => by
@@ -413,17 +427,17 @@ is closed over its nodes and `O`: the forms a canonical key is taken of. -/
 def Form.Wf (O : List Name) (F : Form) : Prop :=
   (F.nodes.map (·.name)).Nodup ∧ (∀ l ∈ F.nodes, l.name ∉ O) ∧ F.Closed (F.nodes.map (·.name) ++ O)
 
-theorem Form.canon_perm (O : List Name) (F : Form) (hnd : (F.nodes.map (·.name)).Nodup) :
-    (F.canon O).1.Perm (F.nodes.map (·.name)) := by
-  obtain ⟨o, ho, h⟩ := Form.canon_eq O F
+theorem Form.canon_perm (O : List Name) (F : Form) (col : Name → List Nat) (hnd : (F.nodes.map (·.name)).Nodup) :
+    (F.canon O col).1.Perm (F.nodes.map (·.name)) := by
+  obtain ⟨o, ho, h⟩ := Form.canon_eq O F col
   rw [h]
-  exact ho.perm (formCell_sub _ _) (List.Perm.refl _) hnd
+  exact ho.perm (formCell_sub _ _ _) (List.Perm.refl _) hnd
 
 /-- Two leaves of one key pair each node of the first, by place, with a node
 of the second of its type. -/
-theorem leaf_types {F G : Form} {O O' o o' : List Name} (hnd : (F.nodes.map (·.name)).Nodup)
+theorem leaf_types {F G : Form} {O O' o o' : List Name} {col col' : Name → List Nat} (hnd : (F.nodes.map (·.name)).Nodup)
     (hnd' : (G.nodes.map (·.name)).Nodup) (hp : o.Perm (F.nodes.map (·.name))) (hp' : o'.Perm (G.nodes.map (·.name)))
-    (h : F.leafKey O o = G.leafKey O' o') :
+    (h : F.leafKey O col o = G.leafKey O' col' o') :
     o.length = o'.length ∧ ∀ l ∈ F.nodes, ∃ l' ∈ G.nodes, (l.name, l'.name) ∈ o.zip o' ∧ l.type = l'.type := by
   obtain ⟨e, ns, ts, es, cs⟩ := F
   obtain ⟨e', ns', ts', es', cs'⟩ := G
@@ -433,7 +447,8 @@ theorem leaf_types {F G : Form} {O O' o o' : List Name} (hnd : (F.nodes.map (·.
   have hz := (mem_zip_iff_align (hp.nodup_iff.2 hnd) hl _ _).2 ⟨hp.mem_iff.2 (List.mem_map_of_mem hlm), rfl⟩
   obtain ⟨l', hl', he⟩ := List.mem_map.1 (hp'.mem_iff.1 (List.of_mem_zip hz).2)
   refine ⟨l', hl', he ▸ hz, ?_⟩
-  exact (nodeType_of_mem hnd hlm).symm.trans ((zip_map_eq ht (he ▸ hz)).trans (nodeType_of_mem hnd' hl'))
+  exact (nodeType_of_mem hnd hlm).symm.trans (((nodeKey_split (ns := ns) (ns' := ns') (r := []) (r' := [])
+    (by simpa using zip_map_eq ht (he ▸ hz))).1.1).trans (nodeType_of_mem hnd' hl'))
 
 /-- An edge keyed alike under two numberings, its ends or the other's in
 scope, is related by the pairs the numberings give. -/
@@ -463,11 +478,20 @@ theorem labelRelated_iff {π : List (Name × Name)} {l l' : Label} :
   simp [labelRelated, related]
 
 /-- Two canonical orders of one key pair each node with one of its type. -/
-theorem canon_types {F G : Form} {O O' : List Name} (hnd : (F.nodes.map (·.name)).Nodup)
-    (hnd' : (G.nodes.map (·.name)).Nodup) (h : (F.canon O).2 = (G.canon O').2) :
-    (F.canon O).1.length = (G.canon O').1.length ∧
-      ∀ l ∈ F.nodes, ∃ l' ∈ G.nodes, (l.name, l'.name) ∈ (F.canon O).1.zip (G.canon O').1 ∧ l.type = l'.type :=
-  leaf_types hnd hnd' (F.canon_perm O hnd) (G.canon_perm O' hnd') (canon_leafKey h)
+theorem canon_types {F G : Form} {O O' : List Name} {col col' : Name → List Nat} (hnd : (F.nodes.map (·.name)).Nodup)
+    (hnd' : (G.nodes.map (·.name)).Nodup) (h : (F.canon O col).2 = (G.canon O' col').2) :
+    (F.canon O col).1.length = (G.canon O' col').1.length ∧
+      ∀ l ∈ F.nodes, ∃ l' ∈ G.nodes, (l.name, l'.name) ∈ (F.canon O col).1.zip (G.canon O' col').1 ∧ l.type = l'.type :=
+  leaf_types hnd hnd' (F.canon_perm O col hnd) (G.canon_perm O' col' hnd') (canon_leafKey h)
+
+/-- Two canonical orders of one key give the nodes at each place one type and
+one colour. -/
+theorem canon_nodeKeys {F G : Form} {O O' : List Name} {col col' : Name → List Nat}
+    (h : (F.canon O col).2 = (G.canon O' col').2) :
+    (F.canon O col).1.map (nodeKey col F.nodes) = (G.canon O' col').1.map (nodeKey col' G.nodes) := by
+  obtain ⟨e, ns, ts, es, cs⟩ := F
+  obtain ⟨e', ns', ts', es', cs'⟩ := G
+  exact (leaf_parse (canon_leafKey h)).2.1
 
 /-- A condition of a form well formed inside `O`, the form's nodes `N` in the
 order `o`, is well formed inside `O ++ o`. -/
@@ -481,19 +505,19 @@ theorem Form.wf_cond {O o N : List Name} {c : Form} (hp : ∀ x, x ∈ o ↔ x �
 /-- **The pairing by canonical places**: if the canonical orders, paired by
 place, relate two well-formed forms of one key, so do the nodes of the first
 paired with their places' nodes of the second, which is a bijection of the nodes, new to the labels around them. -/
-theorem aligned_of_equiv {F G : Form} {O O' : List Name} (hF : F.Wf O) (hG : G.Wf O')
-    (hk : (F.canon O).2 = (G.canon O').2)
-    (h : F.equiv ((F.canon O).1.zip (G.canon O').1 ++ O.zip O') G = true) :
-    let lam := F.nodes.map fun l => (l.name, alignWith (G.canon O').1 (F.canon O).1 l.name)
+theorem aligned_of_equiv {F G : Form} {O O' : List Name} {col col' : Name → List Nat} (hF : F.Wf O) (hG : G.Wf O')
+    (hk : (F.canon O col).2 = (G.canon O' col').2)
+    (h : F.equiv ((F.canon O col).1.zip (G.canon O' col').1 ++ O.zip O') G = true) :
+    let lam := F.nodes.map fun l => (l.name, alignWith (G.canon O' col').1 (F.canon O col).1 l.name)
     (lam.map (·.2)).Perm (G.nodes.map (·.name)) ∧ fresh lam (O.zip O') = true ∧
       F.equiv (lam ++ O.zip O') G = true := by
   intro lam
-  have hp := F.canon_perm O hF.1
-  have hp' := G.canon_perm O' hG.1
+  have hp := F.canon_perm O col hF.1
+  have hp' := G.canon_perm O' col' hG.1
   obtain ⟨hmem, hperm⟩ := aligned_pairs hp hp' hF.1 (canon_types hF.1 hG.1 hk).1
   refine ⟨hperm, fresh_iff.2 ⟨by simpa [lam, List.map_map, Function.comp_def] using hF.1,
     hperm.nodup_iff.2 hG.1, fun p hpl q hq => ?_⟩,
-    by rwa [Form.equiv_congr F G (π' := (F.canon O).1.zip (G.canon O').1 ++ O.zip O') fun p => by
+    by rwa [Form.equiv_congr F G (π' := (F.canon O col).1.zip (G.canon O' col').1 ++ O.zip O') fun p => by
       simp only [List.mem_append]; exact or_congr_left (hmem p)]⟩
   obtain ⟨h1, h2⟩ := List.of_mem_zip ((hmem p).1 hpl)
   obtain ⟨l, hl, e1⟩ := List.mem_map.1 (hp.mem_iff.1 h1)
@@ -502,12 +526,12 @@ theorem aligned_of_equiv {F G : Form} {O O' : List Name} (hF : F.Wf O) (hG : G.W
   exact ⟨fun e => hF.2.1 l hl (by rw [e1, e]; exact q1), fun e => hG.2.1 l' hl' (by rw [e2, e]; exact q2)⟩
 
 /-- The pairing by canonical places is one of the bijections of the nodes. -/
-theorem aligned_mem_bijections {F G : Form} {O O' : List Name} (hnd : (F.nodes.map (·.name)).Nodup)
-    (hnd' : (G.nodes.map (·.name)).Nodup) (hk : (F.canon O).2 = (G.canon O').2) :
-    F.nodes.map (fun l => (l.name, alignWith (G.canon O').1 (F.canon O).1 l.name)) ∈ bijections F.nodes G.nodes := by
-  have hp := F.canon_perm O hnd
+theorem aligned_mem_bijections {F G : Form} {O O' : List Name} {col col' : Name → List Nat} (hnd : (F.nodes.map (·.name)).Nodup)
+    (hnd' : (G.nodes.map (·.name)).Nodup) (hk : (F.canon O col).2 = (G.canon O' col').2) :
+    F.nodes.map (fun l => (l.name, alignWith (G.canon O' col').1 (F.canon O col).1 l.name)) ∈ bijections F.nodes G.nodes := by
+  have hp := F.canon_perm O col hnd
   obtain ⟨hl, hty⟩ := canon_types hnd hnd' hk
-  have hperm := (aligned_pairs hp (G.canon_perm O' hnd') hnd hl).2
+  have hperm := (aligned_pairs hp (G.canon_perm O' col' hnd') hnd hl).2
   simp only [List.map_map, Function.comp_def] at hperm
   refine map_mem_bijections _ hnd hnd' (by simpa using hperm.length_eq.symm)
     (fun a ha b hb hab => inj_of_nodup_map (hperm.nodup_iff.2 hnd') ha hb hab) fun x hx => ?_
@@ -517,10 +541,11 @@ theorem aligned_mem_bijections {F G : Form} {O O' : List Name} (hnd : (F.nodes.m
 /-- **One leaf key, one form**, for the forms around which `O` and `O'` are
 the labels, paired by place: two leaves of one key, paired by place too,
 relate them. -/
-theorem leaf_sound : ∀ (F G : Form) (O O' o o' : List Name), F.Wf O → G.Wf O' → O.length = O'.length →
-    o.Perm (F.nodes.map (·.name)) → o'.Perm (G.nodes.map (·.name)) → F.leafKey O o = G.leafKey O' o' →
+theorem leaf_sound : ∀ (F G : Form) (O O' o o' : List Name) (col col' : Name → List Nat), F.Wf O → G.Wf O' →
+    O.length = O'.length → o.Perm (F.nodes.map (·.name)) → o'.Perm (G.nodes.map (·.name)) →
+    F.leafKey O col o = G.leafKey O' col' o' →
     F.equiv (o.zip o' ++ O.zip O') G = true
-  | .mk e ns ts es cs, .mk e' ns' ts' es' cs', O, O', o, o', ⟨hnd, _, hcl⟩, ⟨hnd', _, hcl'⟩, hlO, hp, hp', h => by
+  | .mk e ns ts es cs, .mk e' ns' ts' es' cs', O, O', o, o', col, col', ⟨hnd, _, hcl⟩, ⟨hnd', _, hcl'⟩, hlO, hp, hp', h => by
     obtain ⟨hl, hty⟩ := leaf_types hnd hnd' hp hp' h
     obtain ⟨-, hty'⟩ := leaf_types hnd' hnd hp' hp h.symm
     obtain ⟨he, -, hT, hE, hK⟩ := leaf_parse h
@@ -545,8 +570,8 @@ theorem leaf_sound : ∀ (F G : Form) (O O' o o' : List Name), F.Wf O → G.Wf O
       have memb : ∀ p, p ∈ o.zip o' ++ O.zip O' ↔ p ∈ (O ++ o).zip (O' ++ o') := fun p => by
         rw [List.zip_append hlO, List.mem_append, List.mem_append, or_comm]
       obtain ⟨-, hf, hq⟩ := aligned_of_equiv wf wf' hk
-        (leaf_sound c c' (O ++ o) (O' ++ o') _ _ wf wf' (by simp [hlO, hl]) (c.canon_perm _ wf.1)
-          (c'.canon_perm _ wf'.1) (canon_leafKey hk))
+        (leaf_sound c c' (O ++ o) (O' ++ o') _ _ _ _ wf wf' (by simp [hlO, hl]) (c.canon_perm _ _ wf.1)
+          (c'.canon_perm _ _ wf'.1) (canon_leafKey hk))
       refine ⟨_, aligned_mem_bijections wf.1 wf'.1 hk, by rwa [fresh_congr memb], ?_⟩
       rwa [Form.equiv_congr c c' (π' := c.nodes.map (fun l => (l.name,
         alignWith (c'.canon (O' ++ o')).1 (c.canon (O ++ o)).1 l.name)) ++ (O ++ o).zip (O' ++ o')) fun p => by
@@ -582,9 +607,9 @@ decreasing_by have := List.sizeOf_lt_of_mem hc; simp; omega
 /-- **One key, one form**, for the forms around which `O` and `O'` are the
 labels, paired by place: the canonical orders, paired by place too, relate
 them. -/
-theorem canon_sound (F G : Form) (O O' : List Name) (hF : F.Wf O) (hG : G.Wf O') (hlO : O.length = O'.length)
-    (h : (F.canon O).2 = (G.canon O').2) : F.equiv ((F.canon O).1.zip (G.canon O').1 ++ O.zip O') G = true :=
-  leaf_sound F G O O' _ _ hF hG hlO (F.canon_perm O hF.1) (G.canon_perm O' hG.1) (canon_leafKey h)
+theorem canon_sound (F G : Form) (O O' : List Name) (col col' : Name → List Nat) (hF : F.Wf O) (hG : G.Wf O') (hlO : O.length = O'.length)
+    (h : (F.canon O col).2 = (G.canon O' col').2) : F.equiv ((F.canon O col).1.zip (G.canon O' col').1 ++ O.zip O') G = true :=
+  leaf_sound F G O O' _ _ col col' hF hG hlO (F.canon_perm O col hF.1) (G.canon_perm O' col' hG.1) (canon_leafKey h)
 
 /-- A canonical specification's form is well formed inside its used givens,
 in any order. -/

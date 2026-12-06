@@ -103,69 +103,33 @@ def Feed.used (f : Feed) : List (Label × FactRef) :=
 
 def refKey (r : FactRef) : List Nat := nameKey r.type ++ nameKey r.hash
 
-/-- A given's type and start fact. -/
-def entryKey (e : Name × FactRef) : List Nat := nameKey e.1 ++ refKey e.2
-
-/-- A given with its start fact as its key reads it: its type and start fact. -/
+/-- A given with its start fact as the key reads it: its type and start fact. -/
 def typeAndStart (e : Label × FactRef) : Name × FactRef := (e.1.type, e.2)
 
-/-- Every order of the items: each item first, followed by each order of the
-rest. -/
-def orderings {α : Type} [DecidableEq α] : List α → List (List α)
-  | [] => [[]]
-  | x :: xs => (x :: xs).attach.flatMap fun ⟨y, _⟩ => (orderings ((x :: xs).erase y)).map (y :: ·)
-termination_by l => l.length
-decreasing_by
-  rw [List.length_erase_of_mem ‹_›]
-  simp
+/-- The form with the labels `gs` as nodes too, ahead of its own. -/
+def Form.withNodes (gs : List Label) : Form → Form
+  | .mk e ns ts es cs => .mk e (gs ++ ns) ts es cs
 
-/-- The items come in the order of their keys. -/
-def sortedBy {α : Type} (key : α → List Nat) : List α → Bool
-  | a :: b :: rest => decide (key a ≤ key b) && sortedBy key (b :: rest)
-  | _ => true
+/-- **The feed's form with its used givens as nodes**, so that the search
+orders them with the form's own nodes, inside no outer labels. -/
+def Feed.form (f : Feed) : Form := f.spec.form.withNodes (f.used.map (·.1))
 
-theorem minByKey_mem {α : Type} (key : α → List Nat) : ∀ (x : α) (l : List α), minByKey key x l ∈ x :: l
-  | x, [] => .head _
-  | x, y :: ys => by
-    rw [minByKey]
-    rcases List.mem_cons.1 (minByKey_mem key (if key x ≤ key y then x else y) ys) with h | h
-    · rw [h]; split <;> simp
-    · exact .tail _ (.tail _ h)
+/-- The used given named `x`, with its start fact, if there is one. -/
+def Feed.start (f : Feed) (x : Name) : Option (Label × FactRef) := f.used.find? (·.1.name == x)
 
-/-- Leaving out the items of the least key leaves fewer. -/
-theorem length_rest_lt {α : Type} (key : α → List Nat) (x : α) (xs : List α) :
-    ((x :: xs).filter (key · != key (minByKey key x xs))).length < (x :: xs).length :=
-  List.length_filter_lt_length_iff_exists.2 ⟨minByKey key x xs, minByKey_mem key x xs, by simp⟩
+/-- **The colour of a node**: a used given's start fact; no colour for any
+other node. The search colours a node by its type and this (`nodeKey`), so a
+given by its type and start fact. -/
+def Feed.colour (f : Feed) (x : Name) : List Nat := ((f.start x).map (refKey ·.2)).getD []
 
-/-- The orderings of `l` that list it in the order of `key`, built directly:
-the items of the least key, in each order, followed by each such ordering of
-the rest. -/
-def sortedOrderings {α : Type} [DecidableEq α] (key : α → List Nat) : List α → List (List α)
-  | [] => [[]]
-  | x :: xs =>
-    let k := key (minByKey key x xs)
-    ((orderings ((x :: xs).filter (key · == k))).flatMap fun o =>
-      (sortedOrderings key ((x :: xs).filter (key · != k))).map (o ++ ·))
-termination_by l => l.length
-decreasing_by exact length_rest_lt key x xs
+/-- **The key of a feed**: the canonical key of its form with its givens as
+nodes, each coloured by its start fact. -/
+def Feed.key (f : Feed) : List Nat := (f.form.canon [] f.colour).2
 
-/-- The orderings of the used givens the key is the least over: those that
-list them in the order of their types and start facts. -/
-def Feed.candidates (f : Feed) : List (List (Label × FactRef)) :=
-  sortedOrderings (fun e => entryKey (typeAndStart e)) f.used
-
-/-- The key of the feed with its used givens in the order `o`: their types and
-start facts, then the canonical key of the form inside them. -/
-def Feed.keyIn (f : Feed) (o : List (Label × FactRef)) : List Nat :=
-  listKey entryKey (o.map typeAndStart) ++ (f.spec.form.canon (o.map (·.1.name))).2
-
-/-- The least of the keys; the first, if several. -/
-def leastKey : List (List Nat) → List Nat
-  | [] => []
-  | k :: ks => minByKey id k ks
-
-/-- **The key of a feed**: the least over the orderings of its used givens. -/
-def Feed.key (f : Feed) : List Nat := leastKey (f.candidates.map f.keyIn)
+/-- The used givens in the order the canonical labelling numbers them. Two
+feeds of one key correspond by pairing these place by place
+(`Feed.canonGivens_correspond`). -/
+def Feed.canonGivens (f : Feed) : List (Label × FactRef) := (f.form.canon [] f.colour).1.filterMap f.start
 
 /-- A key as a JSON array of decimal numbers, with no spaces: `[1,1,103]`. -/
 def keyText (k : List Nat) : String := "[" ++ ",".intercalate (k.map toString) ++ "]"

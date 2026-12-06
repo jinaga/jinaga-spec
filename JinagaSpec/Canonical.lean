@@ -242,45 +242,57 @@ def setKey (ks : List (List Nat)) : List Nat := listKey id (sortKeys ks).eraseDu
 /-- The type of the node `x`. -/
 def nodeType (ns : List Label) (x : Name) : Name := ((ns.find? (·.name == x)).map (·.type)).getD ""
 
+/-- No node has a colour of its own: each is coloured by its type alone. -/
+def noColour (_ : Name) : List Nat := []
+
+/-- How the search colours, and a level's key writes, the node `x`: its type,
+then the colour `col` gives it. Only a feed's givens have a colour of their
+own, their start facts (`Feed.colour`, `FeedIdentity.lean`); every other node
+has none (`noColour`). -/
+def nodeKey (col : Name → List Nat) (ns : List Label) (x : Name) : List Nat :=
+  nameKey (nodeType ns x) ++ listKey (fun n => [n]) (col x)
+
 /-- The key of a level under the order `o` of its nodes: its flag, its nodes'
-types in that order, and its typed facts, edges and conditions' keys, each a
-set. -/
-def levelKey (outer o : List Name) (e : Bool) (ns ts : List Label) (es : List Edge) (conds : List (List Nat)) :
-    List Nat :=
-  (if e then 1 else 0) :: listKey (fun x => nameKey (nodeType ns x)) o ++
+types and colours in that order (`nodeKey`), and its typed facts, edges and
+conditions' keys, each a set. -/
+def levelKey (outer : List Name) (col : Name → List Nat) (o : List Name) (e : Bool) (ns ts : List Label) (es : List Edge)
+    (conds : List (List Nat)) : List Nat :=
+  (if e then 1 else 0) :: listKey (nodeKey col ns) o ++
     setKey (ts.map fun l => formNum outer o l.name ++ nameKey l.type) ++ setKey (es.map (formEdgeKey (formNum outer o))) ++
     setKey conds
 
 /-- The graph refinement reads of a form inside the labels `outer`, the nodes
 `p` individualized: the outer labels coloured by their place, the other nodes
-by their type; an edge for each path condition from each end, labelled with
+by their type and the colour `col` gives them (`nodeKey`); an edge for each path condition from each end, labelled with
 the roles at that end and then at the other; and an edge from each outer label
 a node is merged into to itself, labelled with its type. -/
-def formGraph (outer : List Name) (F : Form) (p : List Name) : CGraph where
+def formGraph (outer : List Name) (col : Name → List Nat) (F : Form) (p : List Name) : CGraph where
   nodes := (outer ++ F.nodes.map (·.name)).eraseDups
   colour x := match indexIn x p with
     | some i => [0, i]
     | none => match indexIn x outer with
       | some i => [1, i]
-      | none => 2 :: nameKey (nodeType F.nodes x)
+      | none => 2 :: nodeKey col F.nodes x
   edges := F.typed.map (fun l => (l.name, 1 :: nameKey l.type, l.name)) ++
     F.edges.flatMap fun e =>
       [(e.1, 0 :: listKey roleKey e.2.rolesLeft ++ listKey roleKey e.2.rolesRight, e.2.labelRight),
         (e.2.labelRight, 0 :: listKey roleKey e.2.rolesRight ++ listKey roleKey e.2.rolesLeft, e.1)]
 
-/-- **The canonical order** of a form's nodes inside the labels `outer`, and
-its key: the canonical leaf of `canonicalLeaf` (`Label.lean`), each leaf's key
-its level's (`levelKey`), each condition's key its own canonical key inside
-the outer labels and the nodes in the leaf's order. -/
-def Form.canon (outer : List Name) : Form → List Name × List Nat
+/-- **The canonical order** of a form's nodes inside the labels `outer`, each
+node coloured by `col` as well as its type (by default, by its type alone),
+and its key: the canonical leaf of `canonicalLeaf` (`Label.lean`), each leaf's
+key its level's (`levelKey`), each condition's key its own canonical key
+inside the outer labels and the nodes in the leaf's order. -/
+def Form.canon (outer : List Name) (F : Form) (col : Name → List Nat := noColour) : List Name × List Nat :=
+  match F with
   | .mk e ns ts es cs =>
     let key (o : List Name) : List Nat :=
-      levelKey outer o e ns ts es (cs.attach.map fun c => (Form.canon (outer ++ o) c.1).2)
-    match canonicalLeaf (fun p r => targetCell (formGraph outer (.mk e ns ts es cs) p).colours r)
-        (fun p => (formGraph outer (.mk e ns ts es cs) p).invariant) key (ns.map (·.name)) with
+      levelKey outer col o e ns ts es (cs.attach.map fun c => (Form.canon (outer ++ o) c.1).2)
+    match canonicalLeaf (fun p r => targetCell (formGraph outer col (.mk e ns ts es cs) p).colours r)
+        (fun p => (formGraph outer col (.mk e ns ts es cs) p).invariant) key (ns.map (·.name)) with
     | some l => l
     | none => (ns.map (·.name), key (ns.map (·.name)))
-termination_by F => sizeOf F
+termination_by sizeOf F
 decreasing_by (have := List.sizeOf_lt_of_mem c.2; simp; omega)
 
 /-- Each correspondence of `s`'s used givens to `t`'s under which the two are

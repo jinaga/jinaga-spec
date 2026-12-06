@@ -35,14 +35,15 @@ namespace JinagaSpec
 /-! ## A form's search -/
 
 /-- **The canonical order has the least key**, when automorphisms prune. -/
-theorem Form.canon_least {O : List Name} {F : Form} (hnd : (F.nodes.map (·.name)).Nodup)
-    (haut : AutPrunes (F.cell O) (fullKey (F.inv O) (F.leafKey O)) (F.leafKey O)
+theorem Form.canon_least {O : List Name} {F : Form} {col : Name → List Nat} (hnd : (F.nodes.map (·.name)).Nodup)
+    (haut : AutPrunes (F.cell O col) (fullKey (F.inv O col) (F.leafKey O col)) (F.leafKey O col)
       fun p r => (p ++ r).Perm (F.nodes.map (·.name))) :
-    ∃ o, Chosen (F.cell O) [] (F.nodes.map (·.name)) o ∧ F.canon O = (o, fullKey (F.inv O) (F.leafKey O) o) ∧
-      ∀ o', Chosen (F.cell O) [] (F.nodes.map (·.name)) o' →
-        fullKey (F.inv O) (F.leafKey O) o ≤ fullKey (F.inv O) (F.leafKey O) o' := by
-  obtain ⟨o, h, hc, hle⟩ := canonicalLeaf_least (formCell_sub O F) (formCell_ne O F)
-    (fun _ _ _ hI hu => inv_step hI hnd (formCell_sub O F _ _ _ hu)) haut (List.Perm.refl _)
+    ∃ o, Chosen (F.cell O col) [] (F.nodes.map (·.name)) o ∧
+      F.canon O col = (o, fullKey (F.inv O col) (F.leafKey O col) o) ∧
+      ∀ o', Chosen (F.cell O col) [] (F.nodes.map (·.name)) o' →
+        fullKey (F.inv O col) (F.leafKey O col) o ≤ fullKey (F.inv O col) (F.leafKey O col) o' := by
+  obtain ⟨o, h, hc, hle⟩ := canonicalLeaf_least (formCell_sub O F col) (formCell_ne O F col)
+    (fun _ _ _ hI hu => inv_step hI hnd (formCell_sub O F col _ _ _ hu)) haut (List.Perm.refl _)
   exact ⟨o, hc, by rw [Form.canon_search, h]; rfl, hle⟩
 
 /-! ## Correspondences as renamings -/
@@ -205,7 +206,7 @@ theorem formNum_map {O o D : List Name} {ρ : Name → Name} (hinj : ∀ a ∈ D
 namespace Form.Corr
 
 variable {O : List Name} {ρ : Name → Name} {e e' : Bool} {ns ns' ts ts' : List Label} {es es' : List Edge}
-  {cs cs' : List Form}
+  {cs cs' : List Form} {col col' : Name → List Nat}
 
 theorem mem_dom {x : Name} : x ∈ Form.dom O (.mk e ns ts es cs) ↔ x ∈ ns.map (·.name) ∨ x ∈ O := List.mem_append
 
@@ -255,9 +256,10 @@ theorem nodeType {x : Name} (hx : x ∈ ns.map (·.name)) : nodeType ns' (ρ x) 
   rw [← e, nodeType_of_mem (ns := ns') h.wf'.1 hl', nodeType_of_mem (ns := ns) h.wf.1 hl, ht]
 
 /-- **The graph of `G` is the graph of `F`, renamed**, the same nodes
-individualized. -/
-theorem graph {p : List Name} (hp : ∀ x ∈ p, x ∈ Form.dom O (.mk e ns ts es cs)) :
-    (formGraph O (.mk e ns ts es cs) p).Renamed (formGraph (O.map ρ) (.mk e' ns' ts' es' cs') (p.map ρ)) ρ
+individualized, when the renaming keeps the nodes' colours. -/
+theorem graph (hcol : ∀ x ∈ ns.map (·.name), col' (ρ x) = col x) {p : List Name}
+    (hp : ∀ x ∈ p, x ∈ Form.dom O (.mk e ns ts es cs)) :
+    (formGraph O col (.mk e ns ts es cs) p).Renamed (formGraph (O.map ρ) col' (.mk e' ns' ts' es' cs') (p.map ρ)) ρ
       (Form.dom O (.mk e ns ts es cs)) := by
   obtain ⟨-, -, -, ht1, ht2, hd1, hd2, -⟩ := h.parts
   obtain ⟨hcl1, hcl2, -⟩ := Form.closed_mk.1 h.wf.2.2
@@ -283,7 +285,7 @@ theorem graph {p : List Name} (hp : ∀ x ∈ p, x ∈ Form.dom O (.mk e ns ts e
       · rename_i hO
         have hxn : x ∈ ns.map (·.name) := (mem_dom.1 hxD).resolve_right fun hxO => by
           obtain ⟨i, hi⟩ := mem_iff_indexIn.1 hxO; simp [hO] at hi
-        rw [h.nodeType hxn]
+        simp only [nodeKey, h.nodeType hxn, hcol x hxn]
   · simp only [formGraph, Form.typed, Form.edges, List.mem_append, List.mem_map, List.mem_flatMap] at hd
     rcases hd with ⟨l, hl, rfl⟩ | ⟨d₀, hd₀, hd⟩
     · exact ⟨hcl1 l (List.mem_append_right _ hl), hcl1 l (List.mem_append_right _ hl)⟩
@@ -351,13 +353,14 @@ def Form.KeyInv (c c' : Form) : Prop := ∀ O ρ, Form.Corr O ρ c c' → (c.can
 namespace Form.Corr
 
 variable {O : List Name} {ρ : Name → Name} {e e' : Bool} {ns ns' ts ts' : List Label} {es es' : List Edge}
-  {cs cs' : List Form} (h : Form.Corr O ρ (.mk e ns ts es cs) (.mk e' ns' ts' es' cs'))
-include h
+  {cs cs' : List Form} {col col' : Name → List Nat} (h : Form.Corr O ρ (.mk e ns ts es cs) (.mk e' ns' ts' es' cs'))
+  (hcol : ∀ x ∈ ns.map (·.name), col' (ρ x) = col x)
+include h hcol
 
 /-- **A leaf's key reads no name**: the leaf of `F` renamed has, in `G`, the
 key it has in `F`, when the conditions' canonical keys do. -/
 theorem leafKey (hIH : ∀ c ∈ cs, ∀ c' ∈ cs', Form.KeyInv c c') {o : List Name} (ho : o.Perm (ns.map (·.name))) :
-    Form.leafKey (O.map ρ) (.mk e' ns' ts' es' cs') (o.map ρ) = Form.leafKey O (.mk e ns ts es cs) o := by
+    Form.leafKey (O.map ρ) col' (.mk e' ns' ts' es' cs') (o.map ρ) = Form.leafKey O col (.mk e ns ts es cs) o := by
   obtain ⟨he, -, -, ht1, ht2, hd1, hd2, hc⟩ := h.parts
   have hoD : ∀ y ∈ o, y ∈ Form.dom O (.mk e ns ts es cs) := fun y hy => List.mem_append_left _ (ho.mem_iff.1 hy)
   have hOD : ∀ y ∈ O, y ∈ Form.dom O (.mk e ns ts es cs) := fun y hy => List.mem_append_right _ hy
@@ -384,7 +387,7 @@ theorem leafKey (hIH : ∀ c ∈ cs, ∀ c' ∈ cs', Form.KeyInv c c') {o : List
   congr 1
   congr 1
   congr 1
-  · exact listKey_map_congr fun x hx => by rw [h.nodeType (ho.mem_iff.1 hx)]
+  · exact listKey_map_congr fun x hx => by simp only [nodeKey, h.nodeType (ho.mem_iff.1 hx), hcol x (ho.mem_iff.1 hx)]
   all_goals refine setKey_congr fun k => ?_
   all_goals simp only [List.mem_map]
   all_goals constructor
@@ -411,15 +414,16 @@ theorem leafKey (hIH : ∀ c ∈ cs, ∀ c' ∈ cs', Form.KeyInv c c') {o : List
 target cell renamed. -/
 theorem cell : ∀ p r r', (∀ x ∈ p, x ∈ Form.dom O (.mk e ns ts es cs)) → (∀ x ∈ r, x ∈ Form.dom O (.mk e ns ts es cs)) →
     r.Nodup → r'.Nodup → (∀ y, y ∈ r' ↔ ∃ x ∈ r, ρ x = y) → ∀ u ∈ Form.dom O (.mk e ns ts es cs),
-      (ρ u ∈ Form.cell (O.map ρ) (.mk e' ns' ts' es' cs') (p.map ρ) r' ↔ u ∈ Form.cell O (.mk e ns ts es cs) p r) :=
-  fun _ _ _ hp hr hnd hnd' hr' _ hu => targetCell_map h.inj (fun _ hx => (h.graph hp).colours hx) hr hnd hnd' hr' hu
+      (ρ u ∈ Form.cell (O.map ρ) (.mk e' ns' ts' es' cs') col' (p.map ρ) r' ↔
+        u ∈ Form.cell O (.mk e ns ts es cs) col p r) :=
+  fun _ _ _ hp hr hnd hnd' hr' _ hu => targetCell_map h.inj (fun _ hx => (h.graph hcol hp).colours hx) hr hnd hnd' hr' hu
 
 /-- **A leaf's full key reads no name**: its trace and its own key. -/
 theorem fullKey (hIH : ∀ c ∈ cs, ∀ c' ∈ cs', Form.KeyInv c c') {o : List Name} (ho : o.Perm (ns.map (·.name))) :
-    JinagaSpec.fullKey (Form.inv (O.map ρ) (.mk e' ns' ts' es' cs')) (Form.leafKey (O.map ρ) (.mk e' ns' ts' es' cs'))
-      (o.map ρ) = JinagaSpec.fullKey (Form.inv O (.mk e ns ts es cs)) (Form.leafKey O (.mk e ns ts es cs)) o := by
-  rw [JinagaSpec.fullKey, JinagaSpec.fullKey, h.leafKey hIH ho, tracePre_map (inv := Form.inv O (.mk e ns ts es cs)) fun i =>
-    (h.graph (p := o.take i) fun x hx => List.mem_append_left _ (ho.mem_iff.1 (List.mem_of_mem_take hx))).invariant]
+    JinagaSpec.fullKey (Form.inv (O.map ρ) (.mk e' ns' ts' es' cs') col') (Form.leafKey (O.map ρ) col' (.mk e' ns' ts' es' cs'))
+      (o.map ρ) = JinagaSpec.fullKey (Form.inv O (.mk e ns ts es cs) col) (Form.leafKey O col (.mk e ns ts es cs)) o := by
+  rw [JinagaSpec.fullKey, JinagaSpec.fullKey, h.leafKey hcol hIH ho, tracePre_map (inv := Form.inv O (.mk e ns ts es cs) col)
+    fun i => (h.graph hcol (p := o.take i) fun x hx => List.mem_append_left _ (ho.mem_iff.1 (List.mem_of_mem_take hx))).invariant]
 
 end Form.Corr
 
@@ -476,27 +480,27 @@ names of a target cell differ by an automorphism of the form that keeps what is
 individualized (`leaf_sound`), so every key below the second is one below the
 first. It reads the conditions' canonical keys, so it needs them to read no
 name (`Form.KeyInv`). -/
-theorem Form.autPrunes {O : List Name} {F : Form} (hwf : F.Wf O)
+theorem Form.autPrunes {O : List Name} {F : Form} {col : Name → List Nat} (hwf : F.Wf O)
     (hIH : ∀ c ∈ F.conds, ∀ c' ∈ F.conds, Form.KeyInv c c') :
-    AutPrunes (F.cell O) (fullKey (F.inv O) (F.leafKey O)) (F.leafKey O)
+    AutPrunes (F.cell O col) (fullKey (F.inv O col) (F.leafKey O col)) (F.leafKey O col)
       fun p r => (p ++ r).Perm (F.nodes.map (·.name)) := by
   obtain ⟨e, ns, ts, es, cs⟩ := F
   intro p r u w o₁ o₂ hI hu hw h₁ h₂ hk o ho
   simp only [Form.nodes] at hI
   have hU : (ns.map (·.name)).Nodup := hwf.1
   have hpr := hI.nodup_iff.2 hU
-  have hur := formCell_sub _ _ _ _ _ hu
-  have hwr := formCell_sub _ _ _ _ _ hw
-  have hp₁ := h₁.perm (formCell_sub _ _) (inv_step hI hU hwr) hU
-  have hp₂ := h₂.perm (formCell_sub _ _) (inv_step hI hU hur) hU
-  have heq := leaf_sound _ _ O O o₂ o₁ hwf hwf rfl hp₂ hp₁ hk.symm
+  have hur := formCell_sub _ _ _ _ _ _ hu
+  have hwr := formCell_sub _ _ _ _ _ _ hw
+  have hp₁ := h₁.perm (formCell_sub _ _ _) (inv_step hI hU hwr) hU
+  have hp₂ := h₂.perm (formCell_sub _ _ _) (inv_step hI hU hur) hU
+  have heq := leaf_sound _ _ O O o₂ o₁ _ _ hwf hwf rfl hp₂ hp₁ hk.symm
   obtain ⟨hkeep, hzip, hsurj, hinj⟩ := alignWith_perm hU hp₁ hp₂
   have hmem : ∀ x, x ∈ r ↔ x ∈ ns.map (·.name) ∧ x ∉ p := fun x => by
     rw [← hI.mem_iff, List.mem_append]
     exact ⟨fun h => ⟨.inr h, fun h' => (List.nodup_append.1 hpr).2.2 x h' x h rfl⟩, fun ⟨h, h'⟩ => h.resolve_left h'⟩
   -- `σ` keeps what is individualized and the outer labels, and takes `u` to `w`.
-  obtain ⟨q₁, rfl, -⟩ := h₁.shape (formCell_sub _ _) ((List.nodup_append.1 hpr).2.1.filter _)
-  obtain ⟨q₂, rfl, -⟩ := h₂.shape (formCell_sub _ _) ((List.nodup_append.1 hpr).2.1.filter _)
+  obtain ⟨q₁, rfl, -⟩ := h₁.shape (formCell_sub _ _ _) ((List.nodup_append.1 hpr).2.1.filter _)
+  obtain ⟨q₂, rfl, -⟩ := h₂.shape (formCell_sub _ _ _) ((List.nodup_append.1 hpr).2.1.filter _)
   have hfix : ∀ x ∈ p, alignWith (p ++ [w] ++ q₁) (p ++ [u] ++ q₂) x = x := fun x hx => by
     simp only [List.append_assoc]; exact alignWith_append_of_mem hx
   have hσu : alignWith (p ++ [w] ++ q₁) (p ++ [u] ++ q₂) u = w := by
@@ -506,6 +510,8 @@ theorem Form.autPrunes {O : List Name} {F : Form} (hwf : F.Wf O)
     obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hxU
     exact hwf.2.1 l hl hx
   have hOσ : O.map σ = O := by rw [List.map_congr_left hOk, List.map_id']
+  have hcol : ∀ x ∈ ns.map (·.name), col (σ x) = col x := fun x hx =>
+    ((nodeKey_split (r := []) (r' := []) (by simpa using zip_map_eq (leaf_parse hk.symm).2.1 ((hzip x _).2 ⟨hx, rfl⟩))).1.2).symm
   have hc : Form.Corr O σ (.mk e ns ts es cs) (.mk e ns ts es cs) := by
     refine ⟨hwf, by rw [hOσ]; exact hwf, fun a _ b _ hab => hinj a b hab, ?_⟩
     rw [Form.equiv_congr _ _ (π' := (p ++ [u] ++ q₂).zip (p ++ [w] ++ q₁) ++ O.zip O)]
@@ -521,8 +527,8 @@ theorem Form.autPrunes {O : List Name} {F : Form} (hwf : F.Wf O)
     · rintro (⟨hx, rfl⟩ | ⟨hx, rfl⟩)
       · exact ⟨_, List.mem_append_left _ hx, rfl, rfl⟩
       · exact ⟨_, List.mem_append_right _ hx, rfl, hOk _ hx⟩
-  have hcell := hc.cell
-  have hfk := hc.fullKey hIH (ho.perm (formCell_sub _ _) (inv_step hI hU hur) hU)
+  have hcell := hc.cell hcol
+  have hfk := hc.fullKey hcol hIH (ho.perm (formCell_sub _ _ _) (inv_step hI hU hur) hU)
   rw [hOσ] at hcell hfk
   have hD : ∀ x ∈ ns.map (·.name), x ∈ Form.dom O (.mk e ns ts es cs) := fun x hx => List.mem_append_left _ hx
   have himg : ∀ y, y ∈ r.filter (· != w) ↔ ∃ x ∈ r.filter (· != u), σ x = y := by
@@ -536,7 +542,7 @@ theorem Form.autPrunes {O : List Name} {F : Form} (hwf : F.Wf O)
       refine ⟨⟨hp₁.mem_iff.1 (List.of_mem_zip ((hzip x _).2 ⟨hx, rfl⟩)).2, fun hp' => hxp ?_⟩,
         fun e => hxu (hinj x u (e.trans hσu.symm))⟩
       rw [hinj x (σ x) (hfix _ hp').symm]; exact hp'
-  have hmapped := ho.map (fun a _ b _ hab => hinj a b hab) hcell (formCell_sub _ _)
+  have hmapped := ho.map (fun a _ b _ hab => hinj a b hab) hcell (formCell_sub _ _ _)
     (fun x hx => (List.mem_append.1 hx).elim (fun h => hD x ((hI.mem_iff).1 (List.mem_append_left _ h)))
       fun h => List.mem_singleton.1 h ▸ hD u ((hmem u).1 hur).1)
     (fun x hx => hD x ((hmem x).1 (List.mem_filter.1 hx).1).1) ((List.nodup_append.1 hpr).2.1.filter _)
@@ -546,24 +552,25 @@ theorem Form.autPrunes {O : List Name} {F : Form} (hwf : F.Wf O)
 
 /-- **One form, one key**: a form renamed by a correspondence (`Form.Corr`)
 has the form's canonical key, inside the outer labels renamed. -/
-theorem canon_complete : ∀ (F G : Form) (O : List Name) (ρ : Name → Name), Form.Corr O ρ F G →
-    (F.canon O).2 = (G.canon (O.map ρ)).2
-  | .mk e ns ts es cs, .mk e' ns' ts' es' cs', O, ρ, h => by
+theorem canon_complete : ∀ (F G : Form) (O : List Name) (ρ : Name → Name) (col col' : Name → List Nat),
+    Form.Corr O ρ F G → (∀ x ∈ F.nodes.map (·.name), col' (ρ x) = col x) →
+    (F.canon O col).2 = (G.canon (O.map ρ) col').2
+  | .mk e ns ts es cs, .mk e' ns' ts' es' cs', O, ρ, col, col', h, hcol => by
     have hIH : ∀ c₁ ∈ cs ++ cs', ∀ c₂ ∈ cs ++ cs', Form.KeyInv c₁ c₂ :=
-      fun c₁ h₁ c₂ h₂ O ρ h => canon_complete c₁ c₂ O ρ h
+      fun c₁ h₁ c₂ h₂ O ρ h => canon_complete c₁ c₂ O ρ _ _ h fun _ _ => rfl
     have hndF : (ns.map (·.name)).Nodup := h.wf.1
     have hndG : (ns'.map (·.name)).Nodup := h.wf'.1
     obtain ⟨oF, hcF, hF, leF⟩ := Form.canon_least (F := .mk e ns ts es cs) hndF (Form.autPrunes h.wf fun c hc c' hc' =>
       hIH c (List.mem_append_left _ hc) c' (List.mem_append_left _ hc'))
     obtain ⟨oG, hcG, hG, leG⟩ := Form.canon_least (F := .mk e' ns' ts' es' cs') hndG (Form.autPrunes h.wf' fun c hc c' hc' =>
       hIH c (List.mem_append_right _ hc) c' (List.mem_append_right _ hc'))
-    have hfk : ∀ {o}, Chosen (Form.cell O (.mk e ns ts es cs)) [] (ns.map (·.name)) o → _ := fun hc =>
-      h.fullKey (fun c hc c' hc' => hIH c (List.mem_append_left _ hc) c' (List.mem_append_right _ hc'))
-        (hc.perm (formCell_sub _ _) (List.Perm.refl _) hndF)
+    have hfk : ∀ {o}, Chosen (Form.cell O (.mk e ns ts es cs) col) [] (ns.map (·.name)) o → _ := fun hc =>
+      h.fullKey hcol (fun c hc c' hc' => hIH c (List.mem_append_left _ hc) c' (List.mem_append_right _ hc'))
+        (hc.perm (formCell_sub _ _ _) (List.Perm.refl _) hndF)
     have hD : ∀ x ∈ ns.map (·.name), x ∈ Form.dom O (.mk e ns ts es cs) := fun x hx => List.mem_append_left _ hx
-    obtain ⟨o, rfl, hc⟩ := hcG.unmap h.inj h.cell (formCell_sub _ _) (p := []) rfl (fun _ h => nomatch h) hD hndF
+    obtain ⟨o, rfl, hc⟩ := hcG.unmap h.inj (h.cell hcol) (formCell_sub _ _ _) (p := []) rfl (fun _ h => nomatch h) hD hndF
       hndG h.nodes_iff
-    have h2 := leG _ (hcF.map h.inj h.cell (formCell_sub _ _) (fun _ h => nomatch h) hD hndF hndG h.nodes_iff)
+    have h2 := leG _ (hcF.map h.inj (h.cell hcol) (formCell_sub _ _ _) (fun _ h => nomatch h) hD hndF hndG h.nodes_iff)
     rw [hfk hc, hfk hcF] at h2
     rw [hF, hG]
     exact (hfk hc).symm ▸ List.le_antisymm (leF o hc) h2
