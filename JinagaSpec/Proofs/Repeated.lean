@@ -542,11 +542,19 @@ theorem Specification.collapsed_congr {s t : Specification} (hwf : ∀ d ∈ s.d
     (hd' : ∀ d ∈ t.descendants, DistinctLabels d) (h : s.collapse = t.collapse) : s.collapsed = t.collapsed := by
   rw [Specification.collapsed_eq hwf hd, Specification.collapsed_eq hwf' hd', h]
 
+/-- **Collapsing what is built from changes nothing**, for every well-formed
+specification, one that reuses a label included. -/
+theorem Specification.collapsed_collapsed {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) :
+    s.collapsed.collapsed = s.collapsed := by
+  rw [Specification.collapsed_eq (Specification.collapsed_wellFormed hwf)
+    (Specification.collapse_distinct (withDistinctLabels_distinct s)), Specification.collapsed,
+    Specification.collapse_collapse]
+
 /-- **The read side.** A proof's feeds are those of the proof with its
 specification collapsed. -/
-theorem Proof.feeds_collapse {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, WellFormed d)
-    (hd : ∀ d ∈ p.spec.descendants, DistinctLabels d) : ({ p with spec := p.spec.collapse } : Proof).feeds = p.feeds := by
-  simp only [Proof.feeds, Specification.collapse_collapsed hwf hd]
+theorem Proof.feeds_collapsed {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, WellFormed d) :
+    ({ p with spec := p.spec.collapsed } : Proof).feeds = p.feeds := by
+  simp only [Proof.feeds, Specification.collapsed_collapsed hwf]
   rfl
 
 end JinagaSpec

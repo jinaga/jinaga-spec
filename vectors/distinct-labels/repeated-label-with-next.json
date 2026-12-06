@@ -108,6 +108,7 @@
        "exists": false}]}],
    "given": [{"label": {"type": "Restaurant", "name": "r"}, "conditions": []}]},
   "connected": true},
+ "distinctLabels": false,
  "description":
  "jinaga.js's vector: a negative condition declares sr, and so does the child specification, whose own condition names it. The child's sr is renamed, with every reference to it.",
  "connected": true}

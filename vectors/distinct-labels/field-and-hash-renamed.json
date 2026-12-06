@@ -68,6 +68,7 @@
        "labelRight": "e"}]}],
    "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]},
   "connected": true},
+ "distinctLabels": false,
  "description":
  "As condition-and-later-match-share-a-name, with the renamed match projected as a field and a hash: both are renamed with it, and keep their names and the field's name.",
  "connected": true}

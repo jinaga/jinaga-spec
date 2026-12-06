@@ -64,5 +64,6 @@
        "exists": true}]}],
    "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]},
   "connected": true},
+ "distinctLabels": true,
  "description": "No descendant declares a label twice, so nothing is renamed.",
  "connected": true}

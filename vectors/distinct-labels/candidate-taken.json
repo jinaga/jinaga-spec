@@ -84,6 +84,7 @@
        "labelRight": "a"}]}],
    "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]},
   "connected": true},
+ "distinctLabels": false,
  "description":
  "Two conditions declare y, and a match declares y2, so the second y skips y2 and becomes y3.",
  "connected": true}

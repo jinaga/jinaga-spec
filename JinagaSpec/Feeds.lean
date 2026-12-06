@@ -303,6 +303,10 @@ end
 into one level would then bind it twice. -/
 def DistinctLabels (s : Specification) : Prop := (declaredMatches s.matchList).Nodup
 
+/-- Each descendant declares each label once: the check of
+`∀ d ∈ s.descendants, DistinctLabels d` (`isDistinctLabelsDeep_iff`). -/
+def isDistinctLabelsDeep (s : Specification) : Bool := s.descendants.all fun d => decide (declaredMatches d.matchList).Nodup
+
 mutual
   /-- Every match, at any depth, has a path condition. `jinaga.js` refuses a
   match that does not begin with one. -/

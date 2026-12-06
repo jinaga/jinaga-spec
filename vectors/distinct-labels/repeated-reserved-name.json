@@ -64,6 +64,7 @@
        "exists": true}]}],
    "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]},
   "connected": true},
+ "distinctLabels": false,
  "description":
  "Two conditions declare __x, a name reserved for the split, so the specification is not well formed. The second loses its leading underscores, so that a new name is never reserved.",
  "connected": true}

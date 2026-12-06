@@ -296,6 +296,7 @@ def distinctLabelsVector (c : DistinctLabelsCase) : Json :=
     ("text", describeSpecification c.spec),
     ("wellFormed", isWellFormedDeep c.spec),
     ("connected", isConnectedDeep c.spec),
+    ("distinctLabels", isDistinctLabelsDeep c.spec),
     ("expected", Json.mkObj [
       ("specification", specificationToJson s),
       ("text", describeSpecification s),
@@ -312,7 +313,7 @@ def distinctLabelsCoverage : List String := [
 def checkDistinctLabels (c : DistinctLabelsCase) : IO Unit := do
   let s := withDistinctLabels c.spec
   -- `withDistinctLabels_distinct`
-  unless s.descendants.all fun d => (declaredMatches d.matchList).eraseDups.length == (declaredMatches d.matchList).length do
+  unless isDistinctLabelsDeep s do
     throw <| IO.userError s!"distinct-labels case {c.name}: the renamed specification repeats a label"
   if isWellFormedDeep c.spec then
     -- `withDistinctLabels_descendants_wellFormed`

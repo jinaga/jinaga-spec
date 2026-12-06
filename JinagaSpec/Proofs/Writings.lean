@@ -220,21 +220,20 @@ theorem Rule.established_collapse {R R' : Rule} (h : R.share.collapse = R'.share
 
 /-- **The shape test does not see a repeated condition**, of the read or of
 a rule. -/
-theorem Policy.shares_collapse {P : Policy} {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, WellFormed d)
-    (hd : ∀ d ∈ p.spec.descendants, DistinctLabels d) :
-    P.shares { p with spec := p.spec.collapse } = P.shares p ∧
+theorem Policy.shares_collapse {P : Policy} {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, WellFormed d) :
+    P.shares { p with spec := p.spec.collapsed } = P.shares p ∧
       ({ P with rules := P.rules.map fun R => { R with share := R.share.collapse } } : Policy).shares p = P.shares p :=
-  ⟨by simp only [Policy.shares, Proof.feeds_collapse hwf hd],
+  ⟨by simp only [Policy.shares, Proof.feeds_collapsed hwf],
     Policy.shares_rewrite (f := fun R => { R with share := R.share.collapse })
       (fun R _ => congrArg Specification.normalize R.share.collapse_collapse) p⟩
 
 /-- **Nor does the fact read's decision.** -/
 theorem Policy.distributes_collapse {P : Policy} {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, WellFormed d)
-    (hd : ∀ d ∈ p.spec.descendants, DistinctLabels d) (u : Option User) (g : Graph) :
-    P.distributes u { p with spec := p.spec.collapse } g = P.distributes u p g ∧
+    (u : Option User) (g : Graph) :
+    P.distributes u { p with spec := p.spec.collapsed } g = P.distributes u p g ∧
       ({ P with rules := P.rules.map fun R => { R with share := R.share.collapse } } : Policy).distributes u p g =
         P.distributes u p g :=
-  ⟨by simp only [Policy.distributes, Proof.feeds_collapse hwf hd],
+  ⟨by simp only [Policy.distributes, Proof.feeds_collapsed hwf],
     Policy.distributes_rewrite (f := fun R => { R with share := R.share.collapse })
       (fun R _ => ⟨congrArg Specification.normalize R.share.collapse_collapse, rfl⟩) u p g⟩
 
