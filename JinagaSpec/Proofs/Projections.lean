@@ -232,8 +232,7 @@ def Rule.erase (R : Rule) : Rule := { R with share := R.share.erase }
 field and hash projections already. -/
 theorem Rule.writingFeeds_erase (R : Rule) : R.erase.writingFeeds = R.writingFeeds := by
   simp only [Rule.writingFeeds, Rule.connectedWritings, Specification.writings, Specification.normalize, Rule.erase,
-    Specification.collapse_erase]
-  simp only [Specification.erase, Projection.erase_erase]
+    Specification.erase, Projection.erase_erase]
 
 /-- A rule's established feeds are its erasure's. -/
 theorem Rule.established_erase (R : Rule) : R.erase.established = R.established := by

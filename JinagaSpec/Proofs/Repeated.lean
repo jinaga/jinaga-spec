@@ -17,8 +17,8 @@ a rule's writings from its share specification collapsed
   **collapsing again changes nothing**, so `Proof.feeds_collapsed`: a read
   and its collapsed form have the same feeds. A specification that declares
   each label once and its collapse are built from one specification
-  (`Specification.collapse_collapsed`), and so are two that differ only by
-  repeated conditions (`Specification.collapsed_congr`).
+  (`Specification.collapse_collapsed`), and so are two whose collapses are
+  equal (`Specification.collapsed_congr`).
 * `Specification.collapsed_wellFormed`, `Specification.collapsed_rooted`:
   what the feed theorems ask of a specification, its collapse has.
 
@@ -32,39 +32,6 @@ have equivalent forms inside the labels in scope, and a level has a solution
 exactly when its form has one (`level_ok`).
 -/
 namespace JinagaSpec
-
-/-! ## The first of each key -/
-
-section
-variable {α β : Type} [BEq β] {key : α → β}
-
-theorem firstOfKeys_sublist : ∀ {seen : List β} {fs : List α}, (firstOfKeys key seen fs).Sublist fs
-  | _, [] => by simp [firstOfKeys]
-  | seen, f :: fs => by
-    simp only [firstOfKeys]
-    split
-    · exact firstOfKeys_sublist.cons _
-    · exact firstOfKeys_sublist.cons_cons _
-
-/-- Keeping the first of each key keeps every item `P` holds of, when items
-of one key are alike for `P`. -/
-theorem all_firstOfKeys [LawfulBEq β] {P : α → Bool} {fs : List α} (h : ∀ a ∈ fs, ∀ b ∈ fs, key a = key b → P a = P b) :
-    (firstOfKeys key [] fs).all P = fs.all P := by
-  rw [Bool.eq_iff_iff, List.all_eq_true, List.all_eq_true]
-  refine ⟨fun hk f hf => ?_, fun hf f hk => hf f (mem_of_mem_firstOfKeys hk)⟩
-  obtain hs | ⟨e, he, hek⟩ := firstOfKeys_complete (key := key) (seen := []) hf
-  · simp at hs
-  · rw [← h e (mem_of_mem_firstOfKeys he) f hf hek]; exact hk e he
-
-theorem firstOfKeys_of_distinct [LawfulBEq β] :
-    ∀ {seen : List β} {fs : List α}, fs.Pairwise (key · ≠ key ·) → (∀ f ∈ fs, key f ∉ seen) → firstOfKeys key seen fs = fs
-  | _, [], _, _ => rfl
-  | seen, f :: fs, hp, hs => by
-    rw [List.pairwise_cons] at hp
-    simp only [firstOfKeys, List.contains_iff_mem, hs f List.mem_cons_self, ite_false]
-    exact congrArg _ (firstOfKeys_of_distinct hp.2 fun x hx hm => (List.mem_cons.1 hm).elim
-      (fun e => hp.1 x hx e.symm) (hs x (List.mem_cons_of_mem _ hx)))
-end
 
 /-! ## The collapse, structurally -/
 
@@ -177,75 +144,56 @@ theorem declaredConditions_sublist {l l' : List Condition} (h : l.Sublist l') :
   | @cons_cons l₁ l₂ c _ ih =>
     rw [declaredConditions_cons c l₁, declaredConditions_cons c l₂]; exact ih.append_left _
 
-mutual
-  theorem collapseMatches_scoped : ∀ (L : List Label) (S : List Name) (ms : List Match),
-      ScopedMatches S ms → ScopedMatches S (collapseMatches L ms)
-    | _, _, [], h => by simpa [collapseMatches] using h
-    | L, S, .mk u cs :: rest, ⟨h1, h2⟩ => by
-      rw [collapseMatches]
-      refine ⟨(scopedConditions_iff _).2 fun c hc => ?_, collapseMatches_scoped _ _ rest h2⟩
-      exact collapseEach_scoped _ _ _ cs ((scopedConditions_iff cs).1 h1) c (mem_of_mem_firstOfKeys hc)
+theorem collapseMatches_scoped : ∀ (L : List Label) (S : List Name) (ms : List Match),
+    ScopedMatches S ms → ScopedMatches S (collapseMatches L ms)
+  | _, _, [], h => by simpa [collapseMatches] using h
+  | L, S, .mk u cs :: rest, ⟨h1, h2⟩ => by
+    rw [collapseMatches_cons]
+    refine ⟨(scopedConditions_iff _).2 fun c hc => ?_, collapseMatches_scoped _ _ rest h2⟩
+    obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 (mem_of_mem_firstOfKeys hc)
+    have h0 := (scopedConditions_iff cs).1 h1 c0 hc0
+    cases c0 with
+    | path => exact h0
+    | existential _ ms => exact collapseMatches_scoped _ _ ms h0
+termination_by _ _ ms => sizeOf ms
+decreasing_by all_goals (try have := List.sizeOf_lt_of_mem hc0); simp_all; omega
 
-  theorem collapseEach_scoped : ∀ (L : List Label) (i o : List Name) (cs : List Condition),
-      (∀ c ∈ cs, ScopedCondition i o c) → ∀ c ∈ collapseEach L cs, ScopedCondition i o c
-    | _, _, _, [], _ => by simp [collapseEach]
-    | L, i, o, .path _ :: cs, h => by
-      simp only [collapseEach, List.forall_mem_cons] at h ⊢
-      exact ⟨h.1, collapseEach_scoped L i o cs h.2⟩
-    | L, i, o, .existential _ ms :: cs, h => by
-      simp only [collapseEach, List.forall_mem_cons] at h ⊢
-      exact ⟨collapseMatches_scoped L i ms h.1, collapseEach_scoped L i o cs h.2⟩
-end
+theorem collapseMatches_wellNamed : ∀ (L : List Label) (S : List Name) (ms : List Match),
+    WellNamedMatches S ms → WellNamedMatches S (collapseMatches L ms)
+  | _, _, [], h => by simpa [collapseMatches] using h
+  | L, S, .mk u cs :: rest, ⟨h0, h1, h2, h3⟩ => by
+    rw [collapseMatches_cons]
+    refine ⟨h0, h1, (wellNamedConditions_iff _).2 fun c hc => ?_, collapseMatches_wellNamed _ _ rest h3⟩
+    obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 (mem_of_mem_firstOfKeys hc)
+    have h := (wellNamedConditions_iff cs).1 h2 c0 hc0
+    cases c0 with
+    | path => exact h
+    | existential _ ms => exact collapseMatches_wellNamed _ _ ms h
+termination_by _ _ ms => sizeOf ms
+decreasing_by all_goals (try have := List.sizeOf_lt_of_mem hc0); simp_all; omega
 
-mutual
-  theorem collapseMatches_wellNamed : ∀ (L : List Label) (S : List Name) (ms : List Match),
-      WellNamedMatches S ms → WellNamedMatches S (collapseMatches L ms)
-    | _, _, [], h => by simpa [collapseMatches] using h
-    | L, S, .mk u cs :: rest, ⟨h0, h1, h2, h3⟩ => by
-      rw [collapseMatches]
-      refine ⟨h0, h1, (wellNamedConditions_iff _).2 fun c hc => ?_, collapseMatches_wellNamed _ _ rest h3⟩
-      exact collapseEach_wellNamed _ _ cs ((wellNamedConditions_iff cs).1 h2) c (mem_of_mem_firstOfKeys hc)
-
-  theorem collapseEach_wellNamed : ∀ (L : List Label) (i : List Name) (cs : List Condition),
-      (∀ c ∈ cs, WellNamedCondition i c) → ∀ c ∈ collapseEach L cs, WellNamedCondition i c
-    | _, _, [], _ => by simp [collapseEach]
-    | L, i, .path _ :: cs, h => by
-      simp only [collapseEach, List.forall_mem_cons] at h ⊢
-      exact ⟨h.1, collapseEach_wellNamed L i cs h.2⟩
-    | L, i, .existential _ ms :: cs, h => by
-      simp only [collapseEach, List.forall_mem_cons] at h ⊢
-      exact ⟨collapseMatches_wellNamed L i ms h.1, collapseEach_wellNamed L i cs h.2⟩
-end
-
-mutual
-  theorem collapseMatches_rooted : ∀ (L : List Label) (ms : List Match), RootedMatches ms → RootedMatches (collapseMatches L ms)
-    | _, [], h => by simpa [collapseMatches] using h
-    | L, .mk u cs :: rest, h => by
-      rw [RootedMatches] at h
-      obtain ⟨⟨c, hc, hp⟩, h1, h2⟩ := h
-      rw [collapseMatches, RootedMatches]
-      refine ⟨?_, (rootedConditions_iff _).2 fun c hc => ?_, collapseMatches_rooted _ rest h2⟩
-      · cases c with
-        | existential => simp [Condition.isPath] at hp
-        | path pc =>
-          have hm : Condition.path pc ∈ collapseEach (u :: L) cs := by
-            rw [collapseEach_eq]; exact List.mem_map.2 ⟨_, hc, rfl⟩
-          obtain hs | ⟨e, he, hk⟩ := firstOfKeys_complete (key := repeatKey (u :: L)) (seen := []) hm
-          · simp at hs
-          · refine ⟨e, he, ?_⟩
-            cases e <;> simp_all [repeatKey, Condition.isPath]
-      · exact collapseEach_rooted _ cs ((rootedConditions_iff cs).1 h1) c (mem_of_mem_firstOfKeys hc)
-
-  theorem collapseEach_rooted : ∀ (L : List Label) (cs : List Condition),
-      (∀ c ∈ cs, RootedCondition c) → ∀ c ∈ collapseEach L cs, RootedCondition c
-    | _, [], _ => by simp [collapseEach]
-    | L, .path _ :: cs, h => by
-      simp only [collapseEach, List.forall_mem_cons] at h ⊢
-      exact ⟨trivial, collapseEach_rooted L cs h.2⟩
-    | L, .existential _ ms :: cs, h => by
-      simp only [collapseEach, List.forall_mem_cons] at h ⊢
-      exact ⟨collapseMatches_rooted L ms h.1, collapseEach_rooted L cs h.2⟩
-end
+theorem collapseMatches_rooted : ∀ (L : List Label) (ms : List Match), RootedMatches ms → RootedMatches (collapseMatches L ms)
+  | _, [], h => by simpa [collapseMatches] using h
+  | L, .mk u cs :: rest, h => by
+    rw [RootedMatches] at h
+    obtain ⟨⟨c, hc, hp⟩, h1, h2⟩ := h
+    rw [collapseMatches_cons, RootedMatches]
+    refine ⟨?_, (rootedConditions_iff _).2 fun c' hc' => ?_, collapseMatches_rooted _ rest h2⟩
+    · cases c with
+      | existential => simp [Condition.isPath] at hp
+      | path pc =>
+        obtain hs | ⟨e, he, hk⟩ := firstOfKeys_complete (key := repeatKey (u :: L)) (seen := [])
+          (List.mem_map.2 ⟨_, hc, rfl⟩ : Condition.path pc ∈ cs.map (collapseCondition (u :: L)))
+        · simp at hs
+        · refine ⟨e, he, ?_⟩
+          cases e <;> simp_all [repeatKey, Condition.isPath]
+    · obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 (mem_of_mem_firstOfKeys hc')
+      have h := (rootedConditions_iff cs).1 h1 c0 hc0
+      cases c0 with
+      | path => trivial
+      | existential _ ms => exact collapseMatches_rooted _ ms h
+termination_by _ ms => sizeOf ms
+decreasing_by all_goals (try have := List.sizeOf_lt_of_mem hc0); simp_all; omega
 
 mutual
   theorem collapseMatches_declared : ∀ (L : List Label) (ms : List Match),
@@ -475,27 +423,20 @@ theorem Specification.collapsed_reads {s : Specification} (h : ∀ d ∈ s.desce
 
 /-! ## One specification, one set of feeds -/
 
-mutual
-  theorem collapseMatches_idem : ∀ (L : List Label) (ms : List Match),
-      collapseMatches L (collapseMatches L ms) = collapseMatches L ms
-    | _, [] => by simp [collapseMatches]
-    | L, .mk u cs :: rest => by
-      rw [collapseMatches_cons, collapseMatches_cons, collapseMatches_idem _ rest]
-      have hfix : ∀ c ∈ firstOfKeys (repeatKey (u :: L)) [] (cs.map (collapseCondition (u :: L))),
-          collapseCondition (u :: L) c = c := fun c hc =>
-        collapseEach_fixed _ cs c (by rw [collapseEach_eq]; exact mem_of_mem_firstOfKeys hc)
-      rw [List.map_congr_left hfix, List.map_id', firstOfKeys_of_distinct firstOfKeys_distinct.2 (by simp)]
-
-  theorem collapseEach_fixed : ∀ (L : List Label) (cs : List Condition),
-      ∀ c ∈ collapseEach L cs, collapseCondition L c = c
-    | _, [] => by simp [collapseEach]
-    | L, .path _ :: cs => by
-      simp only [collapseEach, List.forall_mem_cons]
-      exact ⟨rfl, collapseEach_fixed L cs⟩
-    | L, .existential _ ms :: cs => by
-      simp only [collapseEach, List.forall_mem_cons]
-      exact ⟨by rw [collapseCondition, collapseMatches_idem], collapseEach_fixed L cs⟩
-end
+theorem collapseMatches_idem : ∀ (L : List Label) (ms : List Match),
+    collapseMatches L (collapseMatches L ms) = collapseMatches L ms
+  | _, [] => by simp [collapseMatches]
+  | L, .mk u cs :: rest => by
+    rw [collapseMatches_cons, collapseMatches_cons, collapseMatches_idem _ rest]
+    have hfix : ∀ c ∈ firstOfKeys (repeatKey (u :: L)) [] (cs.map (collapseCondition (u :: L))),
+        collapseCondition (u :: L) c = c := fun c hc => by
+      obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 (mem_of_mem_firstOfKeys hc)
+      cases c0 with
+      | path => rfl
+      | existential _ ms => simp only [collapseCondition, collapseMatches_idem _ ms]
+    rw [List.map_congr_left hfix, List.map_id', firstOfKeys_of_distinct firstOfKeys_distinct.2 (by simp)]
+termination_by _ ms => sizeOf ms
+decreasing_by all_goals (try have := List.sizeOf_lt_of_mem hc0); simp_all; omega
 
 mutual
   theorem collapseProjection_idem (L : List Label) :
@@ -530,8 +471,10 @@ theorem Specification.collapse_collapsed {s : Specification} (hwf : ∀ d ∈ s.
   rw [Specification.collapsed_eq (Specification.collapse_wellFormed hwf) (Specification.collapse_distinct hd),
     Specification.collapse_collapse, Specification.collapsed_eq hwf hd]
 
-/-- **Two specifications that differ only by repeated conditions are built
-from one specification**: they have one collapse. -/
+/-- **Two specifications whose collapses are equal are built from one
+specification**, when each is well formed and declares each label once. Two
+that differ only by the labels of a repeat (`undeletedTwice` and
+`undeletedDocuments`) have different collapses, and are not covered. -/
 theorem Specification.collapsed_congr {s t : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hwf' : ∀ d ∈ t.descendants, WellFormed d)
     (hd' : ∀ d ∈ t.descendants, DistinctLabels d) (h : s.collapse = t.collapse) : s.collapsed = t.collapsed := by
