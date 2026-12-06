@@ -331,6 +331,7 @@
   0,
   1,
   0],
+ "otherCanonicalIdentity": null,
  "other":
  {"projection": {"type": "composite", "components": []},
   "matches":
@@ -661,4 +662,6 @@
   1,
   0],
  "description":
- "Two cycles of one type, of three and of four (`cycles`), written either way: refinement tells no unknown apart, and individualizing one of each gives different leaves. One normal form; taking the search's first leaf, not the least, finds two."}
+ "Two cycles of one type, of three and of four (`cycles`), written either way: refinement tells no unknown apart, and individualizing one of each gives different leaves. One normal form; taking the search's first leaf, not the least, finds two.",
+ "correspondences": [],
+ "canonicalIdentity": null}

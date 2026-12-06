@@ -362,6 +362,8 @@
   0,
   1,
   0],
+ "otherCanonicalIdentity":
+ "8XxpV66_1xQcAryI9OL7hlQrjP0q9PhMb7Sm6kjGwW3a9uiJvmUzHP893AO-MD4GOSp-Msvz8DqsPuDtCfMOyg",
  "other":
  {"projection": {"type": "fact", "label": "e"},
   "matches":
@@ -708,4 +710,7 @@
   1,
   0],
  "description":
- "Comments in `b` on documents primary in `a` and not flagged in `b`, and the same with the comment in a third given `c`: two normal forms."}
+ "Comments in `b` on documents primary in `a` and not flagged in `b`, and the same with the comment in a third given `c`: two normal forms.",
+ "correspondences": [],
+ "canonicalIdentity":
+ "YzaW4XeNgCbLqepTpKTcwE1e-ZTiGvGiAwsXR5DabLxEMi0yCwj93S_G45J5lU5xXLnbJROfCFAzvxHFgysMfQ"}
