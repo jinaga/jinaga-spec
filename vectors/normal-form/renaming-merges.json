@@ -326,6 +326,7 @@
   0,
   1,
   0],
+ "otherCanonicalIdentity": null,
  "other":
  {"projection": {"type": "fact", "label": "a"},
   "matches":
@@ -651,4 +652,7 @@
   1,
   0],
  "description":
- "The tree of `tiedUnknowns` with `d` renamed `c`: no legal renaming (two labels, one name), which `normalize_relabel` does not cover, and the normal forms differ."}
+ "The tree of `tiedUnknowns` with `d` renamed `c`: no legal renaming (two labels, one name), which `normalize_relabel` does not cover, and the normal forms differ.",
+ "correspondences": [],
+ "canonicalIdentity":
+ "3jBbovv_IkMxrXAb2zzzIlSEXvxwD6sE8uja_2AFU07Og1pywMQEvnQJ0fOJM0n1lmwASgRZVg7fYtCtrSIVCg"}

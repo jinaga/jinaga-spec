@@ -166,6 +166,8 @@
   0,
   1,
   0],
+ "otherCanonicalIdentity":
+ "nCK-RdxfzIx2EbGMG-jG0Z1TapiybXxqFrYHQIbuZxrw8v-m9W38w0jwuouvGtIrmz0ekTai4hdIqD2p1EVNNg",
  "other":
  {"projection": {"type": "fact", "label": "d"},
   "matches":
@@ -331,4 +333,7 @@
   1,
   0],
  "description":
- "Documents primary in `a` and secondary in `b`, and the same with the givens declared `b` first: the givens keep their places, so two normal forms. Which correspondences of givens two specifications have is the canonical form's (`Specification.correspondences`)."}
+ "Documents primary in `a` and secondary in `b`, and the same with the givens declared `b` first: the givens keep their places, so two normal forms. Which correspondences of givens two specifications have is the canonical form's (`Specification.correspondences`).",
+ "correspondences": [[["a", "a"], ["b", "b"]]],
+ "canonicalIdentity":
+ "7b6b2Z-c-HDVyTvlgBTH3rmLwrYqswisQUeXN5xVzmxj_RDR0CWJCT_ugqop14hlfEXkaBoXxvAUlVXgE-XXJg"}

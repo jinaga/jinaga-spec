@@ -4,32 +4,37 @@
 //   npm run --silent normal-form
 //
 // Each vector is a share specification. The port's normal form (`normalize`)
-// must equal `normalForm` byte for byte, and its key (`specKey`) `key`. A pair carries a second
-// specification, `other`, with its normal form and key, and `same`: whether
-// the two are one writing, so have one normal form; where the other is the
+// must equal `normalForm` byte for byte, its key (`specKey`) `key`, and the
+// identity of the canonical key of its form (`canon`) `canonicalIdentity`. A pair carries a second
+// specification, `other`, with its normal form and keys, `same`: whether
+// the two are one writing, so have one normal form, and the correspondences
+// of their givens (`correspondences`); where the other is the
 // specification renamed, `renaming` and whether it is legal
 // (`isLegalRenaming`), the hypothesis of `normalize_relabel`.
 //
 // The mutants of the procedure (Label.lean's three choices), here and not in
 // the spec:
-//   - refinement that ignores roles, and numbering in written order, must each
-//     give another normal form on some vector;
+//   - refinement that ignores roles must give another normal form on
+//     `roles-chain`, and numbering in written order on `tied-unknowns-b-first`;
 //   - another target-cell rule (the first largest cell) must give another
-//     canonical form on some vector: the rule is a choice every implementation
+//     normal form on `path-tree`: the rule is a choice every implementation
 //     must make alike;
 //   - the leaf of least `leafKey` alone, with no trace before it (the order
-//     before invariant pruning), must give another normal form on some
-//     vector: the trace is part of the canonical key;
+//     before invariant pruning), must give another normal form on
+//     `cycle-family-1`: the trace is part of the canonical key;
 // The mutants run on the vectors of at most `mutantUnknowns` unknowns.
 //   - search without pruning (every leaf, the least `fullKey`) must give the
 //     same normal form on every vector it runs on: pruning never changes the
 //     result (`canonicalLeaf_least`). It runs only on vectors of at most
 //     `leafCap` leaves.
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Specification } from "./well-formed.ts";
+import { canon, canonical, correspondences, form, usedGiven } from "./canonical.ts";
+import { keyText } from "./feed-identity.ts";
 import { canonicalLeaf, colours, compareKeys, firstLeaf, fullKey, invariant, lookup, minByKey, targetCell } from "./label.ts";
 import type { Cell, Key, Table } from "./label.ts";
 import type { LEdge } from "./writings.ts";
@@ -44,16 +49,24 @@ const vectors = readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort()
     .map(file => JSON.parse(readFileSync(join(vectorsDir, file), "utf8")));
 
 const problems: string[] = [];
-const check = (name: string, s: Specification, normalForm: unknown, key: Key) => {
+/** The identity of the canonical key of the specification's form inside its used givens, in the order declared:
+ * SHA-512 of its `keyText`, URL-safe base64; `null` unless it can be put in canonical form
+ * (`Specification.canonKey`, `Vectors.lean`). */
+const canonIdentity = (s: Specification): string | null => canonical(s)
+    ? createHash("sha512").update(keyText(canon(usedGiven(s).map(l => l.name), form(s))[1]), "utf8").digest("base64url")
+    : null;
+const check = (name: string, s: Specification, normalForm: unknown, key: Key, canonicalIdentity: string | null) => {
     const n = normalize(s);
     if (!isDeepStrictEqual(asJson(n), normalForm)) problems.push(`${name}: another normal form`);
     if (!isDeepStrictEqual(specKey(n), key)) problems.push(`${name}: another key`);
+    if (canonIdentity(s) !== canonicalIdentity) problems.push(`${name}: another canonical key`);
 };
 for (const v of vectors) {
-    check(v.name, v.share, v.normalForm, v.key);
+    check(v.name, v.share, v.normalForm, v.key, v.canonicalIdentity);
     if (v.other === undefined) continue;
-    check(`${v.name} (other)`, v.other, v.otherNormalForm, v.otherKey);
+    check(`${v.name} (other)`, v.other, v.otherNormalForm, v.otherKey, v.otherCanonicalIdentity);
     if (isDeepStrictEqual(v.key, v.otherKey) !== v.same) problems.push(`${v.name}: same is ${v.same}, the keys say otherwise`);
+    if (!isDeepStrictEqual(correspondences(v.share, v.other), v.correspondences)) problems.push(`${v.name}: other correspondences`);
     if (v.renaming === undefined) continue;
     // The other is the specification renamed; a legal renaming keeps the normal form.
     const rho = renamingOf(v.renaming);
@@ -173,21 +186,23 @@ const differs = (f: (s: Specification) => Specification | undefined) => {
     return { found, skipped };
 };
 
-const mutants: [string, (s: Specification) => Specification | undefined, boolean][] = [
-    ["refinement that ignores roles", normalizeWith(ignoreRoles, ignoreRolesInv), true],
-    ["another target-cell rule (the first largest cell)", normalizeWith(largestCellOf, specInv), true],
-    ["numbering in written order", writtenOrder, true],
-    ["least specKey only (no trace)", noTrace, true],
-    [`search without pruning (vectors of at most ${leafCap} leaves)`, unpruned, false],
+/** Each mutant, with the vector that must catch it; `undefined` for one that must give the same normal form on
+ * every vector it runs on. */
+const mutants: [string, (s: Specification) => Specification | undefined, string | undefined][] = [
+    ["refinement that ignores roles", normalizeWith(ignoreRoles, ignoreRolesInv), "roles-chain"],
+    ["another target-cell rule (the first largest cell)", normalizeWith(largestCellOf, specInv), "path-tree"],
+    ["numbering in written order", writtenOrder, "tied-unknowns-b-first"],
+    ["least specKey only (no trace)", noTrace, "cycle-family-1"],
+    [`search without pruning (vectors of at most ${leafCap} leaves)`, unpruned, undefined],
 ];
 let missed = 0;
-for (const [label, f, caught] of mutants) {
+for (const [label, f, killer] of mutants) {
     const { found, skipped } = differs(f);
-    if ((found.length > 0) !== caught) {
+    if (killer === undefined ? found.length > 0 : !found.includes(killer)) {
         missed++;
-        console.log(caught ? `FAIL no normal form vector catches the mutant "${label}"`
+        console.log(killer !== undefined ? `FAIL the normal form vector ${killer} does not catch the mutant "${label}"`
             : `FAIL the mutant "${label}" changes the normal form of ${found.join(", ")}`);
-    } else console.log(caught ? `  "${label}" caught by ${found.join(", ")}`
+    } else console.log(killer !== undefined ? `  "${label}" caught by ${killer}${found.length > 1 ? ` and ${found.length - 1} more` : ""}`
         : `  "${label}" gives the same normal form on every vector it runs on (not run on ${skipped.join(", ")})`);
 }
 console.log(`${mutants.length - missed} of ${mutants.length} normal form mutants behave as required`);

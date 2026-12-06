@@ -15,6 +15,9 @@ name = "CheckGen"
 [[lean_lib]]
 name = "ContentMutants"
 
+[[lean_lib]]
+name = "LabelMutants"
+
 [[lean_exe]]
 name = "check"
 root = "Check"

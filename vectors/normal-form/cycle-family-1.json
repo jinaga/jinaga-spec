@@ -772,4 +772,6 @@
   1,
   0],
  "description":
- "One cycle of three and one of four, nodes joined to the given and edges naming two nodes (`cycleFamily 1`). With invariant pruning, and first leaves that follow the invariant order, the family's search grows polynomially in the number of cycles; without them, exponentially."}
+ "One cycle of three and one of four, nodes joined to the given and edges naming two nodes (`cycleFamily 1`). With invariant pruning, and first leaves that follow the invariant order, the family's search grows polynomially in the number of cycles; without them, exponentially.",
+ "canonicalIdentity":
+ "JEkG_-V7mKrZvLEuFynOg5X1ZOKOhfWXlvdbSPw6xsmyrcyF31yxV4JxyWnfpUi8aa9jjw7HeRepTwZVhe-ToQ"}

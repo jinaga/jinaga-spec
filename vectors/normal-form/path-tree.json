@@ -358,4 +358,6 @@
   1,
   0],
  "description":
- "Three matches under the given, each with two joined to it by a path condition. Some exchanges are symmetries (two subtrees), some are not (a leaf and one under another parent)."}
+ "Three matches under the given, each with two joined to it by a path condition. Some exchanges are symmetries (two subtrees), some are not (a leaf and one under another parent).",
+ "canonicalIdentity":
+ "xT_Y5Z--SW_tEGx3UQtiifPT2M-7k16La3-IEQKFwiWOTNuGKK7LFq9-6YpPLBoNHVB7no5cD1354i7NkBC7KA"}

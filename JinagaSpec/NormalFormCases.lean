@@ -141,6 +141,10 @@ structure NormalFormCase where
   /-- For a pair whose other is the specification renamed: the renaming, as
   pairs (`renamingOf`). -/
   renamedBy : List (Name × Name) := []
+  /-- The mutants of the procedure this case catches, by label
+  (`labelMutants`, `LabelMutants.lean`): by another normal form or another
+  canonical key. -/
+  catches : List String := []
 
 def normalFormCases : List NormalFormCase := [
   { name := "tied-unknowns-a-first"
@@ -151,10 +155,10 @@ def normalFormCases : List NormalFormCase := [
     share := tiedUnknowns true },
   { name := "roles-decide-the-order"
     description := "Three unknowns of one type, told apart by their roles and how they join (`rolesDecide`). Refinement that ignores roles orders them otherwise, so finds another normal form."
-    share := rolesDecide },
+    share := rolesDecide, catches := ["refinement that ignores roles"] },
   { name := "roles-chain"
     description := "Two unknowns joined to the given by different roles, and one below each by the other role (`rolesChain`). Refinement that ignores roles ties them, and finds another normal form."
-    share := rolesChain },
+    share := rolesChain, catches := ["refinement that ignores roles"] },
   { name := "children-named-apart"
     description := "Two child specifications alike but for their names, one unknown of one type in each, and the same with their unknowns' names exchanged (`twoChildren`): a legal renaming, so one normal form (`normalize_relabel`). Only the component a child's unknown is in tells it from the other's."
     share := twoChildren false, other := some (twoChildren true) },
@@ -166,19 +170,19 @@ def normalFormCases : List NormalFormCase := [
     share := alikeNegatives 8 },
   { name := "path-tree"
     description := "Three matches under the given, each with two joined to it by a path condition. Some exchanges are symmetries (two subtrees), some are not (a leaf and one under another parent)."
-    share := pathTree 3 2 },
+    share := pathTree 3 2, catches := ["another target-cell rule (the first largest cell)"] },
   { name := "path-tree-4x3"
     description := "Four matches under the given, each with three joined to it: the fuelled search refused it."
-    share := pathTree 4 3 },
+    share := pathTree 4 3, catches := ["another target-cell rule (the first largest cell)"] },
   { name := "nest-4x3"
     description := "Four matches under the given, each with a condition that three matches joined to it must satisfy: the fuelled search refused it."
-    share := nestTree 4 3 },
+    share := nestTree 4 3, catches := ["another target-cell rule (the first largest cell)"] },
   { name := "lopsided-tree"
     description := "Four nodes under the given with one, two, three and four under them, all of one type: the leaves tie with no symmetry across parents. Refinement tells the parents apart by how many they have under them, so one leaf is reached. The fuelled search refused it."
-    share := lopsidedTree 4 },
+    share := lopsidedTree 4, catches := ["another target-cell rule (the first largest cell)"] },
   { name := "lopsided-tree-5"
     description := "Five nodes under the given with one to five under them: the fuelled search refused it."
-    share := lopsidedTree 5 },
+    share := lopsidedTree 5, catches := ["another target-cell rule (the first largest cell)"] },
   { name := "cycles-of-three-and-four"
     description := "Two cycles of one type, of three and of four (`cycles`), written either way: refinement tells no unknown apart, and individualizing one of each gives different leaves. One normal form; taking the search's first leaf, not the least, finds two."
     share := cycles true, other := some (cycles false) },

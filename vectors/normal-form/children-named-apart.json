@@ -149,6 +149,8 @@
   1,
   0,
   0],
+ "otherCanonicalIdentity":
+ "BbL_eU4IE5QQzKwEcESRr8BSY2bBLGbprEvreSA73j9RUMfwRpo1jQkNkLPvXmfUWnhcvBTbwl58ZAcuTiOZwA",
  "other":
  {"projection":
   {"type": "composite",
@@ -297,4 +299,7 @@
   0,
   0],
  "description":
- "Two child specifications alike but for their names, one unknown of one type in each, and the same with their unknowns' names exchanged (`twoChildren`): a legal renaming, so one normal form (`normalize_relabel`). Only the component a child's unknown is in tells it from the other's."}
+ "Two child specifications alike but for their names, one unknown of one type in each, and the same with their unknowns' names exchanged (`twoChildren`): a legal renaming, so one normal form (`normalize_relabel`). Only the component a child's unknown is in tells it from the other's.",
+ "correspondences": [[]],
+ "canonicalIdentity":
+ "BbL_eU4IE5QQzKwEcESRr8BSY2bBLGbprEvreSA73j9RUMfwRpo1jQkNkLPvXmfUWnhcvBTbwl58ZAcuTiOZwA"}

@@ -199,6 +199,8 @@
   0,
   1,
   0],
+ "otherCanonicalIdentity":
+ "AYnbYFGSPvtsRoSKLDRV4xApiGLshhsMf7Y3WV0WwFlWq6dvENAwAG-WVEot6BaP2SiEfoJh9w4yTNHNy4o8zA",
  "other":
  {"projection": {"type": "fact", "label": "e"},
   "matches":
@@ -406,4 +408,7 @@
   1,
   0],
  "description":
- "A group's documents in one of its archives, with and without `e = d`: two normal forms. The normal form merges no alias and drops no identity; that is the canonical form's (`Canonical.lean`), and these two are not one form either."}
+ "A group's documents in one of its archives, with and without `e = d`: two normal forms. The normal form merges no alias and drops no identity; that is the canonical form's (`Canonical.lean`), and these two are not one form either.",
+ "correspondences": [],
+ "canonicalIdentity":
+ "hJCIIhZgaTORzGpjTcsG7EuRuUudda6zVaFsXFf6fM4YntwWbLZdk3YR0nQJ3esOOSF_SVJl76p8H9-WgwtmeA"}

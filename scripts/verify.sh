@@ -39,7 +39,7 @@ echo "== Every mutant is caught by a named vector"
 # (jinaga-spec#106). What stays here is that each mutant of the split, the
 # inverses, the feeds, the normal form and membership is caught by a named vector;
 # `lake exe vectors` above does the same for the content, fact read, stream,
-# cascade and connectivity mutants.
+# canonical labelling, cascade and connectivity mutants.
 lake build check check-inverse check-feeds
 .lake/build/bin/check mutants | grep -E "^[0-9]+ of|FAIL"
 .lake/build/bin/check-inverse mutants | grep -E "^[0-9]+ of|FAIL"

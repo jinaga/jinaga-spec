@@ -170,4 +170,6 @@
   1,
   0],
  "description":
- "Two unknowns joined to the given by different roles, and one below each by the other role (`rolesChain`). Refinement that ignores roles ties them, and finds another normal form."}
+ "Two unknowns joined to the given by different roles, and one below each by the other role (`rolesChain`). Refinement that ignores roles ties them, and finds another normal form.",
+ "canonicalIdentity":
+ "GqZwlxruLTzftKcm-oTdSxgUokOuTrIJDOomuqQoAbElBl9eAsqv8N-miUfwKEaB6FIQj2hr7kLSSQZJ874U7A"}

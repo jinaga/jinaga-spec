@@ -2,6 +2,7 @@ import Lean.Data.Json
 import JinagaSpec
 import CheckGen
 import ContentMutants
+import LabelMutants
 
 /-!
 # Conformance vectors
@@ -743,17 +744,34 @@ def rulesToJson (rules : List Rule) : Json :=
       ("user", match r.user with | some q => specificationToJson q | none => Json.null),
       ("userText", match r.user with | some q => Json.str (describeSpecification q) | none => Json.null)]).toArray
 
+/-- The canonical key a normal form vector pins: of the specification's form
+inside its used givens, in the order declared (`Form.canon`'s key, no node
+coloured); `none` unless it can be put in canonical form
+(`Specification.canonical`). -/
+def JinagaSpec.Specification.canonKey (s : Specification) : Option (List Nat) :=
+  if s.canonical then some (s.form.canon (s.usedGiven.map (·.name))).2 else none
+
 /-- A normal form vector: a specification and its normal form, with the
-normal form's key (`specKey`), and for a pair, the other specification, its
-normal form and key, and whether the two are one writing. -/
+normal form's key (`specKey`) and the identity of the canonical key of its
+form (`Specification.canonKey`: SHA-512 of its `keyText`, URL-safe base64
+with no padding, as a feed's identity is of its key; the key holds the trace,
+and is too long to pin itself), and for a pair, the other specification, its
+normal form and keys, whether the two are one writing, and the
+correspondences of their givens (`Specification.correspondences`). -/
 def normalFormVector (c : NormalFormCase) : Json :=
-  let keyJson (s : Specification) : Json := Json.arr ((specKey s).map fun (n : Nat) => Json.num (n : Lean.JsonNumber)).toArray
+  let numsJson (k : List Nat) : Json := Json.arr (k.map fun (n : Nat) => Json.num (n : Lean.JsonNumber)).toArray
+  let canonJson (s : Specification) : Json := match s.canonKey with
+    | some k => Json.str (Sha512.base64Url (Sha512.digest (keyText k).toUTF8))
+    | none => Json.null
+  let pairs (γ : List (Name × Name)) : Json := Json.arr (γ.map fun (a, b) => Json.arr #[Json.str a, Json.str b]).toArray
   Json.mkObj ((([("name", c.name), ("description", c.description), ("share", specificationToJson c.share),
     ("shareText", describeSpecification c.share), ("normalForm", specificationToJson c.share.normalize),
-    ("key", keyJson c.share.normalize)] : List (String × Json)) ++
+    ("key", numsJson (specKey c.share.normalize)), ("canonicalIdentity", canonJson c.share)] : List (String × Json)) ++
     match c.other with
     | some o => [("other", specificationToJson o), ("otherText", describeSpecification o),
-        ("otherNormalForm", specificationToJson o.normalize), ("otherKey", keyJson o.normalize), ("same", Json.bool c.same)]
+        ("otherNormalForm", specificationToJson o.normalize), ("otherKey", numsJson (specKey o.normalize)),
+        ("otherCanonicalIdentity", canonJson o), ("same", Json.bool c.same),
+        ("correspondences", Json.arr ((c.share.correspondences o).map pairs).toArray)]
     | none => []) ++
     (if c.renamedBy.isEmpty then [] else
       [("renaming", Json.arr (c.renamedBy.map fun (x, y) => Json.arr #[Json.str x, Json.str y]).toArray),
@@ -966,6 +984,41 @@ def factReadVector (c : FactReadCase) : Json := Id.run do
     ("text", describeSpecification c.spec),
     ("rules", rulesToJson c.rules),
     ("steps", Json.arr steps)]
+
+/-- The mutants of canonical labelling on the normal form vectors
+(`LabelMutants.lean`): with nothing varied the family is the production
+procedure on every vector; each case catches the mutants it names, by another
+normal form or another canonical key; every mutant of `labelMutants` is
+caught by some case; and the search without automorphism pruning
+(`noAutPruning`) gives the same normal form and canonical key on every case
+it finishes. -/
+def checkLabelMutants : IO Unit := do
+  let specs (c : NormalFormCase) := c.share :: c.other.toList
+  let agrees (P : Procedure) (s : Specification) : Option Bool := do
+    let n ← P.normalize s
+    let k ← P.specCanonKey s
+    return n.beq s.normalize && k == s.canonKey
+  let (small, large) := normalFormCases.partition fun c => (specs c).all (·.unknowns.length ≤ mutantUnknowns)
+  for c in small do
+    unless (specs c).all (agrees {} · == some true) do
+      throw <| IO.userError s!"normal form case {c.name}: the mutant family with nothing varied differs from the procedure"
+  for c in normalFormCases do
+    for label in c.catches do
+      match labelMutants.find? (·.1 == label) with
+      | none => throw <| IO.userError s!"normal form case {c.name}: no mutant named {label}"
+      | some (_, P) =>
+        unless (specs c).any (agrees P · == some false) do
+          throw <| IO.userError s!"normal form case {c.name} does not catch the mutant \"{label}\""
+  for (label, _) in labelMutants do
+    let by_ := normalFormCases.filter (·.catches.contains label)
+    if by_.isEmpty then throw <| IO.userError s!"no normal form vector catches the mutant \"{label}\""
+    IO.println s!"  normal form mutant \"{label}\": caught by {by_.map (·.name)}"
+  let (label, P) := noAutPruning
+  let results := small.map fun c => (c.name, (specs c).mapM (agrees P))
+  if let some (name, _) := results.find? (·.2.any (·.any (!·))) then
+    throw <| IO.userError s!"the normal form mutant \"{label}\" changes the result on {name}"
+  IO.println (s!"  normal form mutant \"{label}\": the same on every vector it finishes (gives up past {nodeCap} nodes " ++
+    s!"on {(results.filter (·.2.isNone)).map (·.1)}; not run past {mutantUnknowns} unknowns, on {large.map (·.name)})")
 
 /-- The fact read mutant family with no rule changed answers as
 `Replicator.readFacts`; each case catches the mutants it names; every mutant
@@ -1256,6 +1309,7 @@ def main (args : List String) : IO Unit := do
   IO.FS.createDirAll normalFormDir
   unless (tiedUnknowns false).normalize.beq (tiedUnknowns true).normalize do
     throw <| IO.userError "tiedUnknowns has two normal forms"
+  checkLabelMutants
   for c in normalFormCases do
     if let some o := c.other then
       unless c.share.normalize.beq o.normalize == c.same do

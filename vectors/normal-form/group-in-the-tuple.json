@@ -127,6 +127,8 @@
   0,
   1,
   0],
+ "otherCanonicalIdentity":
+ "u8102ioKob4ikPr0V2Seh_jYJxlyYM9ZjhSNFs93_567ue8NOfWYKBwkh4JJbk7QydH7cxSVUOInNtwKho4o1A",
  "other":
  {"projection": {"type": "fact", "label": "d"},
   "matches":
@@ -226,4 +228,7 @@
   1,
   0],
  "description":
- "A group's documents, and the same with the group in the tuple as `x`, `x = g`: two normal forms."}
+ "A group's documents, and the same with the group in the tuple as `x`, `x = g`: two normal forms.",
+ "correspondences": [],
+ "canonicalIdentity":
+ "t955v86deY2lASE66HI4P2dCopMCpFxZFaYlZi51_ZjFVFMeAXwmoEftT8AQTodR_NCRXjbaWsxrKFwMYSHu0A"}
