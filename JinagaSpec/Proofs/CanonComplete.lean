@@ -255,11 +255,10 @@ theorem nodeType {x : Name} (hx : x ∈ ns.map (·.name)) : nodeType ns' (ρ x) 
   obtain ⟨l', hl', e, ht⟩ := h1 l hl
   rw [← e, nodeType_of_mem (ns := ns') h.wf'.1 hl', nodeType_of_mem (ns := ns) h.wf.1 hl, ht]
 
-/-- **The graph of `G` is the graph of `F`, renamed**, the same nodes
-individualized, when the renaming keeps the nodes' colours. -/
-theorem graph (hcol : ∀ x ∈ ns.map (·.name), col' (ρ x) = col x) {p : List Name}
-    (hp : ∀ x ∈ p, x ∈ Form.dom O (.mk e ns ts es cs)) :
-    (formGraph O col (.mk e ns ts es cs) p).Renamed (formGraph (O.map ρ) col' (.mk e' ns' ts' es' cs') (p.map ρ)) ρ
+/-- **The graph of `G` is the graph of `F`, renamed**, when the renaming
+keeps the nodes' colours. -/
+theorem graph (hcol : ∀ x ∈ ns.map (·.name), col' (ρ x) = col x) :
+    (formGraph O col (.mk e ns ts es cs)).Renamed (formGraph (O.map ρ) col' (.mk e' ns' ts' es' cs')) ρ
       (Form.dom O (.mk e ns ts es cs)) := by
   obtain ⟨-, -, -, ht1, ht2, hd1, hd2, -⟩ := h.parts
   obtain ⟨hcl1, hcl2, -⟩ := Form.closed_mk.1 h.wf.2.2
@@ -277,15 +276,13 @@ theorem graph (hcol : ∀ x ∈ ns.map (·.name), col' (ρ x) = col x) {p : List
       · exact .inl ⟨x, hx, rfl⟩
   · have hxD := (hD x).1 hx
     simp only [formGraph, Form.nodes]
-    rw [indexIn_map h.inj hxD hp, indexIn_map h.inj hxD fun y hy => List.mem_append_right _ hy]
+    rw [indexIn_map h.inj hxD fun y hy => List.mem_append_right _ hy]
     split
     · rfl
-    · split
-      · rfl
-      · rename_i hO
-        have hxn : x ∈ ns.map (·.name) := (mem_dom.1 hxD).resolve_right fun hxO => by
-          obtain ⟨i, hi⟩ := mem_iff_indexIn.1 hxO; simp [hO] at hi
-        simp only [nodeKey, h.nodeType hxn, hcol x hxn]
+    · rename_i hO
+      have hxn : x ∈ ns.map (·.name) := (mem_dom.1 hxD).resolve_right fun hxO => by
+        obtain ⟨i, hi⟩ := mem_iff_indexIn.1 hxO; simp [hO] at hi
+      simp only [nodeKey, h.nodeType hxn, hcol x hxn]
   · simp only [formGraph, Form.typed, Form.edges, List.mem_append, List.mem_map, List.mem_flatMap] at hd
     rcases hd with ⟨l, hl, rfl⟩ | ⟨d₀, hd₀, hd⟩
     · exact ⟨hcl1 l (List.mem_append_right _ hl), hcl1 l (List.mem_append_right _ hl)⟩
@@ -416,14 +413,15 @@ theorem cell : ∀ p r r', (∀ x ∈ p, x ∈ Form.dom O (.mk e ns ts es cs)) �
     r.Nodup → r'.Nodup → (∀ y, y ∈ r' ↔ ∃ x ∈ r, ρ x = y) → ∀ u ∈ Form.dom O (.mk e ns ts es cs),
       (ρ u ∈ Form.cell (O.map ρ) (.mk e' ns' ts' es' cs') col' (p.map ρ) r' ↔
         u ∈ Form.cell O (.mk e ns ts es cs) col p r) :=
-  fun _ _ _ hp hr hnd hnd' hr' _ hu => targetCell_map h.inj (fun _ hx => (h.graph hcol hp).colours hx) hr hnd hnd' hr' hu
+  fun _ _ _ hp hr hnd hnd' hr' _ hu => targetCell_map h.inj (fun _ hx => ((h.graph hcol).individualize hp).colours hx) hr hnd hnd' hr' hu
 
 /-- **A leaf's full key reads no name**: its trace and its own key. -/
 theorem fullKey (hIH : ∀ c ∈ cs, ∀ c' ∈ cs', Form.KeyInv c c') {o : List Name} (ho : o.Perm (ns.map (·.name))) :
     JinagaSpec.fullKey (Form.inv (O.map ρ) (.mk e' ns' ts' es' cs') col') (Form.leafKey (O.map ρ) col' (.mk e' ns' ts' es' cs'))
       (o.map ρ) = JinagaSpec.fullKey (Form.inv O (.mk e ns ts es cs) col) (Form.leafKey O col (.mk e ns ts es cs)) o := by
   rw [JinagaSpec.fullKey, JinagaSpec.fullKey, h.leafKey hcol hIH ho, tracePre_map (inv := Form.inv O (.mk e ns ts es cs) col)
-    fun i => (h.graph hcol (p := o.take i) fun x hx => List.mem_append_left _ (ho.mem_iff.1 (List.mem_of_mem_take hx))).invariant]
+    fun i => ((h.graph hcol).individualize (p := o.take i) fun x hx =>
+      List.mem_append_left _ (ho.mem_iff.1 (List.mem_of_mem_take hx))).invariant]
 
 end Form.Corr
 

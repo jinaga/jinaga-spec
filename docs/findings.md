@@ -3554,7 +3554,7 @@ canonical form byte for byte:
    (`CGraph.invariant`): `listKey (listKey fun n => [n])` of the sorted
    signatures of the refined graph's names, which hold the cells' sizes in
    colour order and the quotient. Each invariant ends itself
-   (`CGraph.invariant_delim`), so two equal full keys have equal `specKey`s
+   (`CGraph.inv_delim`), so two equal full keys have equal `specKey`s
    (`fullKey_key`).
 
    **The search** (`search`, `searchStep`) keeps the best leaf so far and,

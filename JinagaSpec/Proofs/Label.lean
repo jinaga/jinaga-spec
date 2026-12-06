@@ -134,6 +134,16 @@ theorem rankBy_tableOf (xs : List Name) (k : Name → List Nat) :
   simp only [rankBy, List.map_map, List.countP_map]
   rfl
 
+theorem indexIn_map {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, ρ a = ρ b → a = b) {x : Name}
+    (hx : x ∈ D) : ∀ {o : List Name}, (∀ y ∈ o, y ∈ D) → indexIn (ρ x) (o.map ρ) = indexIn x o
+  | [], _ => rfl
+  | y :: ys, ho => by
+    have hyx : (ρ y == ρ x) = (y == x) := by
+      by_cases e : y = x
+      · subst e; simp
+      · rw [beq_false_of_ne e, beq_false_of_ne fun h => e (hinj _ (ho y (.head _)) _ hx h)]
+    simp only [List.map_cons, indexIn, hyx, indexIn_map hinj hx fun z hz => ho z (.tail _ hz)]
+
 /-! ## Refinement reads no name -/
 
 /-- `G'` is `G` with its names renamed by `ρ`, injective on `D`, which holds
@@ -240,6 +250,12 @@ theorem invariant : G'.invariant = G.invariant := by
   rw [sortKeys_perm ((h.perm.map _).trans (by rw [List.map_map]))]
   congr 2
   exact List.map_congr_left fun x hx => h.signature hg (h.nodes_sub x hx)
+
+/-- **Individualizing reads no name**: the renamed graph with the renamed
+names individualized is the graph with the names individualized, renamed. -/
+theorem individualize {p : List Name} (hp : ∀ x ∈ p, x ∈ D) :
+    (G.individualize p).Renamed (G'.individualize (p.map ρ)) ρ D :=
+  { h with colour := fun x hx => by simp only [CGraph.individualize, indexIn_map h.inj (h.nodes_sub x hx) hp, h.colour x hx] }
 
 end CGraph.Renamed
 
@@ -406,7 +422,7 @@ theorem tracePre_map {inv inv' : List Name → List Nat} {ρ : Name → Name} {o
   simp only [tracePre, List.length_map, List.flatMap_map, ← List.map_take, h]
 
 /-- An invariant ends itself: whatever follows two invariants, they agree on it. -/
-theorem CGraph.invariant_delim (G G' : CGraph) (r r' : List Nat) (h : G.invariant ++ r = G'.invariant ++ r') :
+theorem CGraph.inv_delim (G G' : CGraph) (p p' : List Name) (r r' : List Nat) (h : G.inv p ++ r = G'.inv p' ++ r') :
     r = r' :=
   (listKey_prefixFree (listKey_prefixFree fun a b r r' h => by simpa using h) _ _ _ _ h).2
 
