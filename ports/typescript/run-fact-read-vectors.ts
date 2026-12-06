@@ -152,8 +152,8 @@ const withRefusal = (refuse: (user: number | null) => any) => class extends Refe
         return answer.status === 401 || answer.status === 403 ? refuse(user) : answer;
     }
 };
-const unauthenticated = { status: 401, code: "unauthenticated", wwwAuthenticate: "Bearer" };
-const forbidden = { status: 403, code: "forbidden" };
+const unauthenticated = { status: 401, code: "unauthenticated", wwwAuthenticate: "Bearer" } as const;
+const forbidden = { status: 403, code: "forbidden" } as const;
 
 /** `names` (`Rule.names`), with an anonymous reader read otherwise (jinaga-spec#118). */
 const namesAnonymous = (names: (rule: Rule, named: boolean) => boolean, as: number | null = null) => class extends Reference {

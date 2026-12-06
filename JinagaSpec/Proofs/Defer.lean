@@ -204,10 +204,6 @@ theorem level_ne_nil (m : Match) : level [m] ≠ [] := by
   obtain ⟨u, cs⟩ := m
   simp [level, flatten, flattenMatches_cons]
 
-/-- Restricting an agreement to fewer labels. -/
-theorem Agree.sub {S T : List Name} {e1 e2 : Env} (h : Agree T e1 e2) (hs : ∀ x ∈ S, x ∈ T) : Agree S e1 e2 :=
-  fun x hx => h x (hs x hx)
-
 /-! ## Hygiene along the walk -/
 
 theorem nodup_within {a b : List Name} (h : Within a b) (hb : b.Nodup) : a.Nodup := nodup_of_count_le h hb

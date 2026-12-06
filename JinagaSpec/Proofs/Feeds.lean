@@ -20,9 +20,6 @@ theorem pathsOnly_paths (ms : List Match) : PathsOnly (ms.map Match.paths) := by
   obtain ⟨⟨u, cs⟩, -, rfl⟩ := List.mem_map.mp hm
   exact (List.mem_filter.mp hc).2
 
-theorem PathsOnly.append {a b : List Match} (ha : PathsOnly a) (hb : PathsOnly b) : PathsOnly (a ++ b) :=
-  fun m hm => (List.mem_append.mp hm).elim (ha m) (hb m)
-
 /-- Every condition is a path condition, or a negative condition over matches
 with only path conditions: the one level of negative condition that paging by
 bookmark allows. -/

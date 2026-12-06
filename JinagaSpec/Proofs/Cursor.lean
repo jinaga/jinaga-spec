@@ -89,9 +89,6 @@ theorem caught_sync {T : List (List FactId)} {b : List Nat} {D : List FactId} (h
 /-- The bookmark names only facts of `g`. -/
 def Graph.Bounds (g : Graph) (b : List Nat) : Prop := ∀ id ∈ b, ∃ x ∈ g, x.id = id
 
-theorem Graph.Bounds.append {g : Graph} {b : List Nat} (h : g.Bounds b) (B : List Fact) : (g ++ B).Bounds b :=
-  fun id hid => let ⟨x, hx, he⟩ := h id hid; ⟨x, List.mem_append_left _ hx, he⟩
-
 theorem caught_grow {g : Graph} {B : List Fact} {T T' : List (List FactId)} {b : List Nat} {D : List FactId}
     (hc : Caught T b D) (hb : g.Bounds b) (hinc : IdsIncrease g B)
     (hold : ∀ t ∈ T', (∀ id ∈ t, Outside B id) → t ∈ T) : Caught T' b D := by

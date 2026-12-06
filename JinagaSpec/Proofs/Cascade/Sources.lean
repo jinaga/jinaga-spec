@@ -62,10 +62,6 @@ theorem liftD_wf {D : Source → Tree → Tree} (hD : ∀ s, Denotation (D s)) {
     (liftD D F).WF :=
   fun s => (hD s).wf _ (hF s)
 
-theorem liftD_equiv {D : Source → Tree → Tree} (hD : ∀ s, Denotation (D s)) {F H : Forest}
-    (hF : F.WF) (hH : H.WF) (h : F.Equiv H) : (liftD D F).Equiv (liftD D H) :=
-  fun s => (hD s).equiv _ _ (hF s) (hH s) (h s)
-
 /-- **`lift_correct`.** Each source's correct step, on its own tree, takes the
 sources' outputs to their outputs after the event. -/
 theorem lift_correct {P : Source → Step} {D : Source → Tree → Tree} (hP : ∀ s, Correct (P s) (D s)) :
@@ -114,11 +110,6 @@ theorem Forest.applyAll_wf {F F' : Forest} {es : List SEvent} (hF : F.WF) (h : F
     simp only [Forest.applyAll, Option.bind_eq_some_iff] at h
     obtain ⟨F1, h1, h2⟩ := h
     exact ih (Forest.apply_wf hF h1) h2
-
-theorem JDenotation.after {D : Source → Tree → Tree} (hD : ∀ s, Denotation (D s)) (hG : JDenotation G) :
-    JDenotation (G ∘ liftD D) :=
-  ⟨fun _ hF => hG.wf _ (liftD_wf hD hF),
-   fun _ _ hF hH h => hG.equiv _ _ (liftD_wf hD hF) (liftD_wf hD hH) (liftD_equiv hD hF hH h)⟩
 
 /-- **`Join.after_correct`.** Each source's pipeline, then a correct join. -/
 theorem Join.after_correct {P : Source → Step} {D : Source → Tree → Tree}

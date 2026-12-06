@@ -289,8 +289,8 @@ Proved correct: `dropProperty` (`dropProperty_correct`, a denotation by
 `dropProperty_denotation`), `defineProperty` (when its function reads only
 the properties the caller lists), the aggregates (`aggregate_correct`, for any
 function of the contributing children's values, and a denotation when that
-function ignores their order: `sum` and `count`, `min`, `max` and `average`,
-`min_correct`, `max_correct`, `average_correct`), `groupBy` at the root (`groupBy_correct`, where a
+function ignores their order: `sum` and `count`, and `min`, `max` and
+`average`, `min_denotation`, `max_denotation`, `average_denotation`), `groupBy` at the root (`groupBy_correct`, where a
 regroup is one `placed` event), and `filter` at the root (`filter_correct`,
 which adds or removes a whole subtree when a row's visibility changes, and never
 forwards the change that caused it).

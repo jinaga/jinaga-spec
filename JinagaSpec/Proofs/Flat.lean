@@ -7,13 +7,11 @@ import JinagaSpec.Proofs.Derivation
 What every feed algorithm here relies on: a level with every positive condition
 joined into it (`flatten`), its scoping and its labels; and a feed that walks
 only to predecessors delivering only what the replica holds
-(`dropped_settled`).
+(`dropped_settled`). `Proofs/Cover.lean` builds on them.
 
-`flatFeeds_cover`: a replica that holds every fact the feeds deliver on the
-replicator's graph, with their predecessors, finds the solutions the replicator
-finds. The replica is `g`, and what of the replicator's graph it does
-not hold is `B`: a fresh batch to it, because it holds every fact's
-predecessors (`Fresh`, as for the stream).
+The replica is `g`, and what of the replicator's graph it does not hold is
+`B`: a fresh batch to it, because it holds every fact's predecessors
+(`Fresh`, as for the stream).
 -/
 namespace JinagaSpec
 

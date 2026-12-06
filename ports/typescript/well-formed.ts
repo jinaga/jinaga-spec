@@ -29,14 +29,14 @@ export interface ExistentialCondition { type: "existential"; exists: boolean; ma
 export type Condition = PathCondition | ExistentialCondition;
 export interface Match { unknown: Label; conditions: Condition[] }
 export type Component =
-    | { type: "specification"; matches: Match[]; projection: Projection }
-    | { type: "fact" | "field" | "hash" | "time"; label: string };
+    | { type: "specification"; name: string; matches: Match[]; projection: Projection }
+    | { type: "fact" | "field" | "hash" | "time"; name: string; label: string };
 export type Projection =
     | { type: "composite"; components: Component[] }
     | { type: "fact" | "field" | "hash" | "time"; label: string };
 export interface Specification {
     /** jinaga.js's givens carry conditions; Lean's `Specification` has none (see `bound`, ./content-store.ts). */
-    given: { label: Label; conditions?: unknown[] }[];
+    given: { label: Label; conditions?: ExistentialCondition[] }[];
     matches: Match[];
     projection: Projection;
 }

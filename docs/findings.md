@@ -1184,8 +1184,7 @@ proved consistent. It had one feed per level, positive conditions joined, path
 conditions only, and no filter at all. It was six lines against the machine's
 22. It met consistency and append-only, but it sends every deleted entity's
 details to every new client, so it fails deferral. Its flattening lemmas
-survive in `Proofs/Flat.lean`; its agreement lemma, `flat_agree`, which nothing
-else used, was deleted (jinaga-spec#128). Its measurements on `check-feeds`' seed 1 are
+survive in `Proofs/Flat.lean`. Its measurements on `check-feeds`' seed 1 are
 kept for comparison, from before the check generated child specifications.
 Levels made 1,641 feeds and delivered 8,934 facts. The corrected filtered
 machine made 2,377 feeds and delivered 9,865. The present algorithm made 2,373

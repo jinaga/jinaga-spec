@@ -21,7 +21,7 @@ type PathCondition = { type: "path", rolesLeft: Role[], labelRight: string, role
 type ExistentialCondition = { type: "existential", exists: boolean, matches: Match[] };
 type Condition = PathCondition | ExistentialCondition;
 type Match = { unknown: Label, conditions: Condition[] };
-type Given = { label: Label, conditions: ExistentialCondition[] };
+type Given = { label: Label, conditions?: ExistentialCondition[] };
 type Specification = { given: Given[], matches: Match[], projection: any };
 
 /** The label an inverse gives the new fact. Reserved, so no specification declares it. */
@@ -293,9 +293,9 @@ function labelsIn(matches: Match[]): string[] {
  * (`read_reduceGivenConditions`).
  */
 export function reduceGivenConditions(specification: Specification): Specification {
-    const first = specification.given.find(g => g.conditions.length > 0);
+    const first = specification.given.find(g => (g.conditions ?? []).length > 0);
     if (!first) return specification;
-    const conditions = specification.given.flatMap(g => g.conditions);
+    const conditions = specification.given.flatMap(g => g.conditions ?? []);
     const used = new Set([
         ...specification.given.map(g => g.label.name),
         ...labelsIn(conditions.flatMap(c => c.matches)),
