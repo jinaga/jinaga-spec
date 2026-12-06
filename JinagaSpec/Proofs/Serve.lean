@@ -3,6 +3,7 @@ import JinagaSpec.Proofs.Correspond
 import JinagaSpec.Proofs.FactRead
 import JinagaSpec.Proofs.DistinctLabels
 import JinagaSpec.Proofs.Locality
+import JinagaSpec.Proofs.Repeated
 
 /-!
 # What a replica receives (jinaga-spec#88, T1, T2, T3, T7)
@@ -263,7 +264,7 @@ theorem feeds_given {s f : Specification} (hf : f ∈ s.feeds) : ∀ l ∈ f.giv
 
 /-- A feed of a bound proof, run with the facts the proof gives its givens,
 reads what it reads with the proof's own givens. -/
-theorem tuples_feedProof {p : Proof} (hb : p.bound = true) {f : Specification} (hf : f ∈ p.spec.feeds)
+theorem tuples_feedProof {p : Proof} (hb : p.bound = true) {f : Specification} (hf : f ∈ p.spec.collapsed.feeds)
     (hc : f.canonical = true) {t : List FactId} (ht : t ∈ f.tuples g (p.spec.bindGivens p.givens)) :
     t ∈ f.tuples g (f.bindGivens (p.feedGivens f)) := by
   obtain ⟨-, -, hsc⟩ := canonical_spec hc
@@ -288,7 +289,10 @@ theorem reads_relevant {P : Policy} {p : Proof} {u : Option User} {H B : Graph} 
     (hgiv : ∀ l ∈ p.spec.given, H.has (p.spec.bindGivens p.givens) l = true)
     (hrel : ∀ x, P.Tupled (H ++ B) u x → Outside B x) :
     ∀ r, p.spec.Reads H (p.spec.bindGivens p.givens) r ↔ p.spec.Reads (H ++ B) (p.spec.bindGivens p.givens) r := by
-  refine feeds_cover_renamed (p.bound_iff.mp hb).2.1 (p.bound_iff.mp hb).2.2.2 hf henv hgiv fun id hid => hrel id ?_
+  intro r
+  rw [← Specification.collapsed_reads (p.bound_iff.mp hb).2.1, ← Specification.collapsed_reads (p.bound_iff.mp hb).2.1]
+  refine feeds_cover_renamed (Specification.collapsed_wellFormed (p.bound_iff.mp hb).2.1)
+    (Specification.collapsed_rooted (p.bound_iff.mp hb).2.2.2) hf henv hgiv (fun id hid => hrel id ?_) r
   obtain ⟨f, hf', hid⟩ := List.mem_flatMap.mp hid
   obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
   simp only [Policy.distributes, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, Proof.feeds, List.mem_map,

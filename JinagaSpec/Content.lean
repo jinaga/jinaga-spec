@@ -139,8 +139,17 @@ def Proof.feedGivens (p : Proof) (f : Specification) : List FactId :=
 /-- The feed `f`, run with the facts the proof binds to its givens. -/
 def Proof.feedProof (p : Proof) (f : Specification) : Proof := { spec := f, givens := p.feedGivens f }
 
-/-- The proof's feeds, each run with the facts the proof binds to its givens. -/
-def Proof.feeds (p : Proof) : List Proof := p.spec.feeds.map p.feedProof
+/-- The specification a read or a rule is built from: renamed apart
+(`withDistinctLabels`), then with its repeated conditions collapsed
+(`Specification.collapse`, jinaga-spec#143). It reads what the specification
+reads (`Specification.collapsed_readsOf`), and a specification and its
+collapse, or two that differ only by repeated conditions, give the same one
+(`Specification.collapsed_collapse`). -/
+def Specification.collapsed (s : Specification) : Specification := (withDistinctLabels s).collapse
+
+/-- The proof's feeds, each run with the facts the proof binds to its givens:
+the feeds of its specification collapsed (`Specification.collapsed`). -/
+def Proof.feeds (p : Proof) : List Proof := p.spec.collapsed.feeds.map p.feedProof
 
 /-- Every given is bound, the specification and each of its child
 specifications are well formed, the specification is connected
@@ -250,13 +259,15 @@ def Specification.isFeedable (W : Specification) : Bool := isRootedDeep W && W.f
 /-- The writings of the rule's share specification whose feeds the replicator
 serves (jinaga-spec#104): the orders the scope allows, at every level, of its
 matches and of each match's existential conditions
-(`Specification.writings`), that connect every feed. Two writings of a rule
+(`Specification.writings`), that connect every feed, of the share
+specification collapsed (`Specification.collapsed`), so that a rule and the
+rule with a condition repeated have one set of writings. Two writings of a rule
 have the same ones (`Specification.writings_normalize`). A rule some of whose
 matches have no path condition has none: jinaga.js asks every match to begin
 with one before it builds feeds, and policy validation (jinaga-spec#101)
 will refuse such a rule. -/
 def Rule.connectedWritings (R : Rule) : List Specification :=
-  R.share.writings.filter Specification.isFeedable
+  R.share.collapsed.writings.filter Specification.isFeedable
 
 /-- Every feed of every writing of the rule's share specification that
 connects every feed (jinaga-spec#104): what Tupled(u, G) reads

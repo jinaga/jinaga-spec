@@ -619,17 +619,19 @@ theorem canon_sound (F G : Form) (O O' : List Name) (col col' : Name → List Na
     (h : (F.canon O col).2 = (G.canon O' col').2) : F.equiv ((F.canon O col).1.zip (G.canon O' col').1 ++ O.zip O') G = true :=
   leaf_sound F G O O' _ _ col col' hF hG hlO (F.canon_perm O col hF.1) (G.canon_perm O' col' hG.1) (canon_leafKey h)
 
+/-- A level's form is well formed inside the labels around it. -/
+theorem levelForm_wf {e : Bool} {L : List Label} {ms : List Match} (hd : Distinct (L.map (·.name)) ms)
+    (hsc : ScopedMatches (L.map (·.name)) ms) : (levelForm e id L ms).Wf (L.map (·.name)) := by
+  have hnodes : (levelForm e id L ms).nodes = levelFacts id L ms true := by rw [levelForm]; rfl
+  refine ⟨by simpa [hnodes] using levelNodes_nodup (rep := id) hd, fun l hl hl' => hd.2 l.name
+    ((names_sublist _).subset (levelNodes_names (List.mem_map_of_mem (hnodes ▸ hl)))) hl', ?_⟩
+  rw [hnodes]
+  exact levelForm_closed ms e id L _ hd hsc (fun z hz => hz) fun z hz => hz
+
 /-- A canonical specification's form is well formed inside its used givens,
 in any order. -/
 theorem Specification.form_wf {s : Specification} (hc : s.canonical = true) {O : List Name}
-    (hO : O.Perm (s.usedGiven.map (·.name))) : s.form.Wf O := by
-  obtain ⟨-, hd, hsc⟩ := canonical_spec hc
-  have hnodes : s.form.nodes = levelFacts id s.usedGiven s.matchList true := by
-    simp only [Specification.form]; rw [levelForm]; rfl
-  refine ⟨by simpa [hnodes] using levelNodes_nodup (rep := id) hd, fun l hl hl' => hd.2 l.name
-    ((names_sublist _).subset (levelNodes_names (List.mem_map_of_mem (hnodes ▸ hl)))) (hO.mem_iff.1 hl'), ?_⟩
-  rw [hnodes]
-  exact Form.closed_congr _ (fun x => by simp only [List.mem_append, hO.mem_iff])
-    (levelForm_closed s.matchList true id s.usedGiven _ hd hsc (fun z hz => hz) fun z hz => hz)
+    (hO : O.Perm (s.usedGiven.map (·.name))) : s.form.Wf O :=
+  (levelForm_wf (canonical_spec hc).2.1 (canonical_spec hc).2.2).congr fun _ => hO.mem_iff.symm
 
 end JinagaSpec
