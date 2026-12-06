@@ -223,20 +223,31 @@ const setKey = (ks: Key[]): Key =>
 /** The type of the node `x` (`nodeType`). */
 const nodeType = (ns: Label[], x: string): string => ns.find(l => l.name === x)?.type ?? "";
 
+/** No colour for any node (`noColour`). */
+export const noColour = (_: string): number[] => [];
+
+/** A node's type and colour (`nodeKey`). */
+const nodeKey = (col: (x: string) => number[], ns: Label[], x: string): Key =>
+    [...nameKey(nodeType(ns, x)), ...listKey(n => [n], col(x))];
+
 /** The key of a level under the order `o` of its nodes (`levelKey`). */
-const levelKey = (outer: string[], o: string[], e: boolean, ns: Label[], ts: Label[], es: Edge[], conds: Key[]): Key => [
-    e ? 1 : 0, ...listKey(x => nameKey(nodeType(ns, x)), o),
+const levelKey = (outer: string[], col: (x: string) => number[], o: string[], e: boolean, ns: Label[], ts: Label[], es: Edge[],
+    conds: Key[]): Key => [
+    e ? 1 : 0, ...listKey(x => nodeKey(col, ns, x), o),
     ...setKey(ts.map(l => [...formNum(outer, o)(l.name), ...nameKey(l.type)])), ...setKey(es.map(formEdgeKey(formNum(outer, o)))),
     ...setKey(conds)];
 
-/** The graph refinement reads of a form inside the labels `outer`, the nodes `p` individualized (`formGraph`). */
-const formGraph = (outer: string[], F: Form, p: string[]): CGraph => ({
+/**
+ * The graph refinement reads of a form inside the labels `outer`, each node coloured by `col` as well as its type,
+ * the nodes `p` individualized (`formGraph`).
+ */
+const formGraph = (outer: string[], col: (x: string) => number[], F: Form, p: string[]): CGraph => ({
     nodes: [...new Set([...outer, ...F.nodes.map(l => l.name)])],
     colour: x => {
         const i = indexIn(x, p);
         if (i !== undefined) return [0, i];
         const j = indexIn(x, outer);
-        return j !== undefined ? [1, j] : [2, ...nameKey(nodeType(F.nodes, x))];
+        return j !== undefined ? [1, j] : [2, ...nodeKey(col, F.nodes, x)];
     },
     edges: [...F.typed.map(l => [l.name, [1, ...nameKey(l.type)], l.name] as [string, Key, string]),
         ...F.edges.flatMap(e => [
@@ -244,13 +255,16 @@ const formGraph = (outer: string[], F: Form, p: string[]): CGraph => ({
             [e[1].labelRight, [0, ...listKey(roleKey, e[1].rolesRight), ...listKey(roleKey, e[1].rolesLeft)], e[0]]] as [string, Key, string][])],
 });
 
-/** The canonical order of a form's nodes inside the labels `outer`, and its key (`Form.canon`). */
-export function canon(outer: string[], F: Form): [string[], Key] {
+/**
+ * The canonical order of a form's nodes inside the labels `outer`, each node coloured by `col` as well as its type
+ * (by default, by its type alone), and its key (`Form.canon`).
+ */
+export function canon(outer: string[], F: Form, col: (x: string) => number[] = noColour): [string[], Key] {
     const key = (o: string[]): Key =>
-        levelKey(outer, o, F.exists, F.nodes, F.typed, F.edges, F.conds.map(c => canon([...outer, ...o], c)[1]));
+        levelKey(outer, col, o, F.exists, F.nodes, F.typed, F.edges, F.conds.map(c => canon([...outer, ...o], c)[1]));
     const names = F.nodes.map(l => l.name);
-    return canonicalLeaf((p, r) => targetCell(colours(formGraph(outer, F, p)), r), p => invariant(formGraph(outer, F, p)), key, names) ??
-        [names, key(names)];
+    return canonicalLeaf((p, r) => targetCell(colours(formGraph(outer, col, F, p)), r),
+        p => invariant(formGraph(outer, col, F, p)), key, names) ?? [names, key(names)];
 }
 
 /**
