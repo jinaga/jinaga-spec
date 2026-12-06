@@ -28,11 +28,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Policy, Proof, Rule } from "./content-store.ts";
-import { checkPolicy, checkRule, connectedWritings, isConnectable, isFeedable, ruleFeeds, shares } from "./content-store.ts";
+import { checkPolicy, checkRule, connectedWritings, established, isConnectable, isFeedable, shares, writingFeeds } from "./content-store.ts";
 import { bindGivens, feeds, specificationFeeds } from "./content-proof.ts";
 import { FactReader as Reference, reaches } from "./fact-read.ts";
 import type { Result } from "./fact-read.ts";
-import { assignment, bijections, correspondences, equivalent, isInput, usedGiven } from "./canonical.ts";
+import { assignment, bijections, canonical, correspondences, equivalent, isInput, usedGiven } from "./canonical.ts";
 import type { Pairs } from "./canonical.ts";
 import { descendants, projectedLabels } from "./well-formed.ts";
 import type { Match, Projection, Specification } from "./well-formed.ts";
@@ -116,7 +116,7 @@ const withOutputs = (check: (s: Specification) => boolean) =>
 
 /** `covers` (`Rule.covers`), with the correspondences of a feed to a rule feed, or the rule's feeds, changed. */
 const coversWith = (corr: (s: Specification, t: Specification) => Pairs[],
-    feedsOfRule: (rule: Rule) => Specification[] = ruleFeeds) => class extends Reference {
+    feedsOfRule: (rule: Rule) => Specification[] = established) => class extends Reference {
     covers(rule: Rule, user: number | null, feed: Proof) {
         return feedsOfRule(rule).some(f => corr(feed.specification, f).some(gamma =>
             this.names(rule, user, assignment(gamma, bindGivens(feed.specification, feed.givens)))));
@@ -191,12 +191,16 @@ const mutants: [string, any][] = [
     ["try every type-matching assignment of the givens", coversWith(everyAssignment)],
     ["drop a zero-role path condition on a known unknown",
         coversWith((s, t) => correspondences(withoutAliases(s), withoutAliases(t)),
-            rule => ruleFeeds({ ...rule, share: withoutAliases(rule.share) }))],
+            rule => established({ ...rule, share: withoutAliases(rule.share) }))],
     ["build a rule's feeds in the order it is written", feedsOfWritings(rule => [rule.share])],
     ["build a rule's feeds in the order it is written if that connects them, else in the first connected order",
         feedsOfWritings(rule => isFeedable(erased(rule.share)) ? [erased(rule.share)] : connectedWritings(rule).slice(0, 1))],
     ["build a rule's feeds in one connected order, the first of its normal form",
         feedsOfWritings(rule => connectedWritings(rule).slice(0, 1))],
+    ["keep one rule feed of each isomorphism class, ignoring which of the rule's givens each given is",
+        coversWith(correspondences, rule => writingFeeds(rule).filter(canonical)
+            .reduce((kept: Specification[], f) => kept.some(e => equivalent(e, f)) ? kept : [...kept, f], []))],
+    ["take only the first correspondence", coversWith((s, t) => correspondences(s, t).slice(0, 1))],
     ["a rule with a user query names an anonymous reader", namesAnonymous(() => true)],
     ["read an anonymous reader as Alice", namesAnonymous((_, named) => named, 100)],
     ["refuse every anonymous read 401", class extends withRefusal(u => u === null ? unauthenticated : forbidden) {

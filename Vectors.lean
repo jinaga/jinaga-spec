@@ -1068,6 +1068,48 @@ def checkMembershipCases : IO Unit := do
     unless c.rule.correspondencesOf c.feed == c.expected do
       throw <| IO.userError s!"membership case {c.name}: the search differs from the definition"
 
+/-! ## Established feed vectors (jinaga-spec#134) -/
+
+/-- An established feed vector, as the mutant `m` answers it (with no field
+changed, `Rule.established`, `Rule.candidates` and
+`Specification.correspondences`): the rule, how many writing feeds it has
+and how many established feeds they make, each one, with its text, when
+there are at most 16; and for a request, the requested feed, the places of the
+established feeds the counts check leaves (`candidates`), and each that
+corresponds with every correspondence (`correspondences`). -/
+def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json :=
+  let pairs (γ : List (Name × Name)) : Json := Json.arr (γ.map fun (a, b) => Json.arr #[Json.str a, Json.str b]).toArray
+  let ws := c.rule.writingFeeds
+  let est := m.establish ws
+  let request : List (String × Json) := match c.feed with
+    | none => []
+    | some f =>
+      let (candidates, found) := m.request est f
+      [("feed", specificationToJson f), ("feedText", Json.str (describeSpecification f)),
+        ("candidates", Json.arr (candidates.map Lean.toJson).toArray),
+        ("correspondences", Json.arr (found.map fun ((i : Nat), (γs : List (List (Name × Name)))) =>
+          Json.mkObj [("established", Lean.toJson i), ("correspondences", Json.arr (γs.map pairs).toArray)]).toArray)]
+  let texts : List (String × Json) := if est.length ≤ 16 then
+      [("establishedFeeds", Json.arr (est.map specificationToJson).toArray),
+        ("establishedFeedsText", Json.arr (est.map fun e => Json.str (describeSpecification e)).toArray)] else []
+  Json.mkObj ([("name", Json.str c.name), ("description", Json.str c.description), ("source", Json.str "jinaga-spec#134"),
+    ("share", specificationToJson c.rule.share), ("shareText", Json.str (describeSpecification c.rule.share)),
+    ("writingFeeds", Lean.toJson ws.length), ("established", Lean.toJson est.length)] ++ texts ++ request)
+
+/-- Each case catches the mutants it names, and every mutant is caught by some
+case. -/
+def checkEstablishedCases : IO Unit := do
+  for c in establishedCases do
+    for label in c.catches do
+      match establishedMutants.find? (·.1 == label) with
+      | none => throw <| IO.userError s!"established case {c.name}: no mutant named {label}"
+      | some (_, m) =>
+        unless establishedVector c m != establishedVector c do
+          throw <| IO.userError s!"established case {c.name} does not catch the mutant \"{label}\""
+  for (label, _) in establishedMutants do
+    unless establishedCases.any (·.catches.contains label) do
+      throw <| IO.userError s!"no established vector catches the mutant \"{label}\""
+
 /-! ## Feed identity vectors (jinaga-spec#115) -/
 
 /-- The identity of a feed: its text's SHA-512, URL-safe base64 with no padding. -/
@@ -1279,6 +1321,11 @@ def main (args : List String) : IO Unit := do
   checkMembershipCases
   for c in membershipCases do
     IO.FS.writeFile (membershipDir / s!"{c.name}.json") ((membershipVector c).pretty ++ "\n")
+  let establishedDir := root / "established"
+  IO.FS.createDirAll establishedDir
+  checkEstablishedCases
+  for c in establishedCases do
+    IO.FS.writeFile (establishedDir / s!"{c.name}.json") ((establishedVector c).pretty ++ "\n")
   let streamDir := root / "feed-stream"
   IO.FS.createDirAll streamDir
   checkStreamCases
@@ -1344,4 +1391,4 @@ def main (args : List String) : IO Unit := do
   for c in JinagaSpec.Cascade.cases do
     CascadeVectors.check c
     IO.FS.writeFile (cascadeDir / s!"{c.name}.json") ((CascadeVectors.vector c).pretty ++ "\n")
-  IO.println s!"wrote {cases.length} split vectors to {splitDir}, {wellFormedCases.length} well-formedness vectors to {wfDir}, {inverseAll.length} inverse vectors to {inverseDir}, {feedAll.length} feed vectors to {feedsDir}, {distinctLabelsCases.length} renaming vectors to {distinctDir}, {contentCases.length} content vectors to {contentDir}, {factReadCases.length} fact read vectors to {factReadDir}, {streamCases.length} stream vectors to {streamDir}, and {membershipCases.length} membership vectors to {membershipDir}"
+  IO.println s!"wrote {cases.length} split vectors to {splitDir}, {wellFormedCases.length} well-formedness vectors to {wfDir}, {inverseAll.length} inverse vectors to {inverseDir}, {feedAll.length} feed vectors to {feedsDir}, {distinctLabelsCases.length} renaming vectors to {distinctDir}, {contentCases.length} content vectors to {contentDir}, {factReadCases.length} fact read vectors to {factReadDir}, {streamCases.length} stream vectors to {streamDir}, {membershipCases.length} membership vectors to {membershipDir}, and {establishedCases.length} established feed vectors to {establishedDir}"

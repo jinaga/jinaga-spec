@@ -358,6 +358,13 @@ rule and its connected writings (jinaga-spec#104). -/
 def ruleFeedsOf (writings : Rule → List Specification → List Specification) : Corr :=
   { (default : Corr) with ruleFeeds := fun R ws => (writings R ws).flatMap (·.feeds) }
 
+/-- One feed of each class of plain isomorphism (jinaga-spec#134's mutant):
+two feeds are one class when some bijection of their givens, whichever of
+the rule's givens each is, makes them equivalent (`Specification.equivalent`),
+not only the one that pairs each given with itself. -/
+def plainIsomorphism (fs : List Specification) : List Specification :=
+  (fs.filter (·.canonical)).foldl (fun kept f => if kept.any (·.equivalent f) then kept else kept ++ [f]) []
+
 /-- The order a rule is written in, if it connects every feed; otherwise the
 first connected writing. -/
 def writtenOrFirst (R : Rule) (ws : List Specification) : List Specification :=
@@ -846,6 +853,10 @@ def factMutants : List (String × FactMutant) := [
     { corr := some (ruleFeedsOf writtenOrFirst) }),
   ("readFacts_bound: build a rule's feeds in one connected order, the first of its normal form",
     { corr := some (ruleFeedsOf fun _ ws => ws.take 1) }),
+  ("readFacts_bound: keep one rule feed of each isomorphism class, ignoring which of the rule's givens each given is",
+    { corr := some { (default : Corr) with ruleFeeds := fun _ ws => plainIsomorphism (ws.flatMap (·.feeds)) } }),
+  ("readFacts_authorized: take only the first correspondence",
+    { corr := some { cmp := fun s t => (({} : Compare).cmp s t).take 1 } }),
   ("readFacts_authorized: a rule with a user query names an anonymous reader", { anonymous := .everyRule }),
   ("readFacts_authorized: read an anonymous reader as Alice", { anonymous := .asUser 100 }),
   ("readFacts_bound: refuse every anonymous read 401", { anonymous := .refused }),
@@ -1150,4 +1161,52 @@ def streamMutants : List (String × StreamMutant) := [
   ("feed_unauthenticated: refuse an anonymous subscriber 403", { refusal := .forbidden }),
   ("feed_forbidden: refuse a user 401", { refusal := .unauthenticated }),
   ("feed_forbidden: refuse an anonymous subscriber 401 a feed no rule has", { shape := .byReader })
+]
+
+/-! ## Mutants of the established feeds (jinaga-spec#134)
+
+One load and one request, parameterized over how the established feeds are
+kept, the counts check, the correspondences, and whether the request stops at
+the first established feed that corresponds. With no field changed they are
+`Rule.established` (`establishHashed_eq`), `Rule.candidates` and
+`Specification.correspondences`. -/
+
+/-- `establish`, comparing a hash of each feed's key before the key: the same
+feeds (`establishHashed_eq`), in time the generator can afford on the 6930
+writing feeds of `load-eight-negatives`, where comparing whole keys, which
+share long prefixes, is quadratic in them. -/
+def establishHashed (fs : List Specification) : List Specification :=
+  firstOfKeys (fun f => (hash f.feedKey.2, f.feedKey)) [] (fs.filter (·.canonical))
+
+theorem establishHashed_eq : establishHashed = establish := funext fun _ =>
+  firstOfKeys_congr (fun _ _ => ⟨fun h => (Prod.mk.inj h).2, fun h => by rw [h]⟩) [] _
+
+structure EstablishedMutant where
+  establish : List Specification → List Specification := establishHashed
+  counts : Specification → Specification → Bool := Specification.countsAgree
+  correspondences : Specification → Specification → List (List (Name × Name)) := Specification.correspondences
+  firstFeed : Bool := false
+
+/-- What a request answers: the places of the established feeds the counts
+check leaves, and each with its correspondences, those with none left out;
+only the first, if the mutant stops there. -/
+def EstablishedMutant.request (m : EstablishedMutant) (est : List Specification) (f : Specification) :
+    List Nat × List (Nat × List (List (Name × Name))) :=
+  let candidates := ((List.range est.length).zip est).filter fun (_, e) => m.counts f e
+  let found := (candidates.map fun (i, e) => (i, m.correspondences f e)).filter (!·.2.isEmpty)
+  (candidates.map (·.1), if m.firstFeed then found.take 1 else found)
+
+def establishedMutants : List (String × EstablishedMutant) := [
+  ("established: one feed of each isomorphism class, ignoring which given is which",
+    { establish := plainIsomorphism }),
+  ("established: drop a writing feed only when it is written alike",
+    { establish := fun fs => firstOfKeys (describeSpecification ·) [] (fs.filter (·.canonical)) }),
+  ("established: keep only the first correspondence",
+    { correspondences := fun f e => (f.correspondences e).take 1 }),
+  ("established: stop at the first established feed that corresponds", { firstFeed := true }),
+  ("established: compute a correspondence to every established feed", { counts := fun _ _ => true }),
+  ("established: count the facts only",
+    { counts := fun f e => f.form.nodes.length == e.form.nodes.length }),
+  ("established: count the conditions",
+    { counts := fun f e => f.countsAgree e && f.form.conds.length == e.form.conds.length })
 ]

@@ -1,5 +1,6 @@
 import JinagaSpec.ContentCases
 import JinagaSpec.FactRead
+import JinagaSpec.EstablishedCases
 
 /-!
 # Named cases for the fact read
@@ -137,6 +138,12 @@ def anonymous (givens : List FactId) : FactReadStep := .read none givens
 /-- A rule with no user query sharing a group's documents with everyone. -/
 def publicDocuments : List Rule := [{ share := documentsInGroup, user := none }]
 def save (f : Fact) : FactReadStep := .save [f]
+
+/-- A pair of groups A and B, a document of group A in it, and its deletion
+(jinaga-spec#134). -/
+def pairAB : Fact := { id := 60, type := "Pair", predecessors := [("group", 1), ("group", 2)] }
+def pairedDoc : Fact := { id := 61, type := "Document", predecessors := [("pair", 60), ("group", 1)] }
+def pairedDocDeleted : Fact := { id := 62, type := "Deleted", predecessors := [("document", 61)] }
 
 def make (name description : String) (spec : Specification) (steps : List FactReadStep)
     (catches : List String := []) (rules : List Rule := defaultRules) : FactReadCase :=
@@ -290,6 +297,16 @@ def factReadCases : List FactReadCase := [
     documentsInGroup [save plan, anonymous [1], .load none [10, 1], .load (some alice) [10, 1]]
     ["load_served: let every user load a page served to an anonymous reader"] publicDocuments
     with source := "jinaga-spec#118" },
+  { make "tied-givens-second-correspondence"
+    "The rule `groupPair`, `(a: Group, b: Group) { p: Pair [p->group: Group = a, p->group: Group = b] } => p`, shared with the members of `a`. A pair of groups A and B is saved, and Alice, a member of A, reads the same feed with its givens named otherwise, `g1` as B and `g2` as A. Two correspondences relate the feed to the rule's, in this order: `g1` as `a`, which reads the members of B, and `g1` as `b`, which reads those of A. Only the second names Alice, so she is served, and only because every correspondence is tried, not the first (jinaga-spec#134); Eve is refused."
+    groupPairRequested [save pairAB, read alice [2, 1], read eve [2, 1]]
+    ["readFacts_authorized: take only the first correspondence"]
+    [{ share := groupPair, user := some firstGroupMembers }] with source := "jinaga-spec#134" },
+  { make "swapped-rule-givens"
+    "The rule `pairedDocuments`: a pair of groups `a` and `b`, a document of each, each not deleted, shared with the members of `a`. Its feed that stops at `x`'s deletion and the one that stops at `y`'s are one feed only with `a` and `b` swapped, so both are established feeds (jinaga-spec#134). A document of group A in the pair, and its deletion, are saved, and Alice, a member of A, and Mallory, a member of B, read the deletion, `g1` as A and `g2` as B. Under the first feed `g1` is `a`, A, which names Alice; under the second `g1` is `b`, so `a` is B, which names Mallory. Both are served; Eve is refused. A replicator that keeps one rule feed of each class of isomorphism, ignoring which of the rule's givens each given is, keeps one of the two and refuses Alice or Mallory."
+    pairedDeletions [save pairAB, save pairedDoc, save pairedDocDeleted, read alice [1, 2], read mallory [1, 2], read eve [1, 2]]
+    ["readFacts_bound: keep one rule feed of each isomorphism class, ignoring which of the rule's givens each given is"]
+    [{ share := pairedDocuments, user := some firstGroupMembers }] with source := "jinaga-spec#134" },
   { make "load-named-record"
     "Under the rules sharing a group's documents with its members, Alice is served the plan's feed and loads the plan and its group. An anonymous reader loads none of it: a page served to a user is never loadable without one (`Replicator.load`)."
     documentsInGroup [save plan, read alice [1], .load (some alice) [10, 1], .load none [10, 1]]

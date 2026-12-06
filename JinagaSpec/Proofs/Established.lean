@@ -80,6 +80,21 @@ theorem firstOfKeys_distinct : ∀ {seen : List β} {fs : List Specification},
       · exact fun h => hx (List.contains_iff_mem.2 h)
       · exact fun h => hn e he (List.mem_cons_of_mem _ h)
 
+/-- Two keys that tell the same specifications apart keep the same ones. An
+implementation may so compare a hash of the key before the key. -/
+theorem firstOfKeys_congr {γ : Type} [BEq γ] [LawfulBEq γ] {key' : Specification → γ}
+    (h : ∀ f g, key' f = key' g ↔ key f = key g) :
+    ∀ (ss fs : List Specification), firstOfKeys key' (ss.map key') fs = firstOfKeys key (ss.map key) fs
+  | _, [] => rfl
+  | ss, f :: fs => by
+    have hc : (ss.map key').contains (key' f) = (ss.map key).contains (key f) := by
+      rw [Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, List.mem_map, List.mem_map]
+      exact exists_congr fun g => and_congr_right fun _ => h g f
+    simp only [firstOfKeys, hc]
+    split
+    · exact firstOfKeys_congr h ss fs
+    · exact congrArg (f :: ·) (firstOfKeys_congr h (f :: ss) fs)
+
 end
 
 /-! ## One established feed -/

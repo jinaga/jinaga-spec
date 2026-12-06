@@ -1,0 +1,65 @@
+{"writingFeeds": 1,
+ "source": "jinaga-spec#134",
+ "shareText":
+ "(a: Group, b: Group) {\n    p: Pair [\n        p->group: Group = a\n        p->group: Group = b\n    ]\n} => p\n",
+ "share":
+ {"projection": {"type": "fact", "label": "p"},
+  "matches":
+  [{"unknown": {"type": "Pair", "name": "p"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "a"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "b"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "a"}, "conditions": []},
+   {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+ "name": "tied-givens-second-correspondence",
+ "feedText":
+ "(g1: Group, g2: Group) {\n    q: Pair [\n        q->group: Group = g1\n        q->group: Group = g2\n    ]\n} => q\n",
+ "feed":
+ {"projection": {"type": "fact", "label": "q"},
+  "matches":
+  [{"unknown": {"type": "Pair", "name": "q"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g1"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g2"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g1"}, "conditions": []},
+   {"label": {"type": "Group", "name": "g2"}, "conditions": []}]},
+ "establishedFeedsText":
+ ["(a: Group, b: Group) {\n    u0: Pair [\n        u0->group: Group = a\n        u0->group: Group = b\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Pair", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "a"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "b"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
+    {"label": {"type": "Group", "name": "b"}, "conditions": []}]}],
+ "established": 1,
+ "description":
+ "The rule `groupPair`, symmetric in its two givens of one type, and the same feed requested with its givens named otherwise. Both bijections of the givens are correspondences, in this order: `g1` as `a`, then `g1` as `b`. A rule whose user query reads `a` names a reader under only one of them (the fact read case of the same name), so every correspondence is kept, not the first.",
+ "correspondences":
+ [{"established": 0,
+   "correspondences":
+   [[["g1", "a"], ["g2", "b"]], [["g1", "b"], ["g2", "a"]]]}],
+ "candidates": [0]}
