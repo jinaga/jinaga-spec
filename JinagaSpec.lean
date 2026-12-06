@@ -115,5 +115,6 @@ import JinagaSpec.Proofs.StoreOrder
 import JinagaSpec.NormalFormCases
 import JinagaSpec.FeedIdentity
 import JinagaSpec.Proofs.FeedIdentity
+import JinagaSpec.Proofs.FormRewrites
 import JinagaSpec.FeedIdentityCases
 import JinagaSpec.Sha512

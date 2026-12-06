@@ -237,36 +237,63 @@ theorem foldl_inv {α β : Type} {P : α → Prop} {step : α → β → α} (h 
 theorem mem_closure_self (eqs : List (Name × Name)) (x : Name) : x ∈ closure eqs x :=
   foldl_inv (P := (x ∈ ·)) (fun _ _ h => List.mem_append_left _ h) _ _ (List.mem_singleton_self x)
 
+/-- `Z` holds of both ends of each equality or of neither: a union of classes. -/
+def Joined (eqs : List (Name × Name)) (Z : Name → Prop) : Prop := ∀ p ∈ eqs, Z p.1 ↔ Z p.2
+
+theorem mem_linked {eqs : List (Name × Name)} {xs : List Name} {y : Name} :
+    y ∈ linked eqs xs ↔ y ∈ xs ∨ ∃ p ∈ eqs, (p.1 ∈ xs ∧ p.2 = y) ∨ (p.2 ∈ xs ∧ p.1 = y) := by
+  simp only [linked, List.mem_append, List.mem_filterMap]
+  constructor
+  · rintro (h | ⟨⟨a, b⟩, hp, h⟩)
+    · exact .inl h
+    · by_cases ha : a ∈ xs
+      · simp only [List.contains_iff_mem.2 ha, ite_true, Option.some.injEq] at h
+        exact .inr ⟨_, hp, .inl ⟨ha, h⟩⟩
+      · simp only [show xs.contains a = false by simpa using ha, Bool.false_eq_true, ite_false] at h
+        by_cases hb : b ∈ xs
+        · simp only [List.contains_iff_mem.2 hb, ite_true, Option.some.injEq] at h
+          exact .inr ⟨_, hp, .inr ⟨hb, h⟩⟩
+        · simp [hb] at h
+  · rintro (h | ⟨⟨a, b⟩, hp, ⟨ha, rfl⟩ | ⟨hb, rfl⟩⟩)
+    · exact .inl h
+    · exact .inr ⟨_, hp, by simp [ha]⟩
+    · by_cases ha : a ∈ xs
+      · exact .inl ha
+      · exact .inr ⟨_, hp, by simp [ha, hb]⟩
+
+/-- The closure lies in every union of classes that holds `x`. -/
+theorem closure_least {eqs : List (Name × Name)} {Z : Name → Prop} (hZ : Joined eqs Z) {x : Name} (hx : Z x) :
+    ∀ y ∈ closure eqs x, Z y := by
+  refine foldl_inv (P := fun xs => ∀ y ∈ xs, Z y) (fun xs _ hxs y hy => ?_) _ _ (by simpa using hx)
+  rcases mem_linked.1 hy with hy | ⟨p, hp, ⟨h, rfl⟩ | ⟨h, rfl⟩⟩
+  · exact hxs y hy
+  · exact (hZ p hp).1 (hxs _ h)
+  · exact (hZ p hp).2 (hxs _ h)
+
 /-- Every label the closure joins to `x` has `x`'s fact, if every equality
 holds. -/
 theorem closure_respects {f : Name → Option FactId} {eqs : List (Name × Name)} (h : ∀ p ∈ eqs, f p.1 = f p.2)
-    (x : Name) : ∀ y ∈ closure eqs x, f y = f x := by
-  refine foldl_inv (P := fun xs => ∀ y ∈ xs, f y = f x) (fun xs _ hxs y hy => ?_) _ _ (by simp)
-  rcases List.mem_append.mp hy with hy | hy
-  · exact hxs y hy
-  · obtain ⟨⟨a, b⟩, hp, hy⟩ := List.mem_filterMap.mp hy
-    simp only [List.contains_iff_mem] at hy
-    by_cases ha : a ∈ xs
-    · simp only [ha, ite_true, Option.some.injEq] at hy; subst hy
-      rw [← h _ hp]; exact hxs a ha
-    · by_cases hb : b ∈ xs
-      · simp only [ha, hb, ite_true, Option.some.injEq, ite_false] at hy; subst hy
-        rw [h _ hp]; exact hxs b hb
-      · simp [ha, hb] at hy
+    (x : Name) : ∀ y ∈ closure eqs x, f y = f x :=
+  closure_least (Z := (f · = f x)) (fun p hp => by simp only [h p hp]) rfl
 
-theorem levelTarget_mem (outer : List Label) (ms : List Match) (x : Name) :
-    levelTarget outer ms x ∈ closure (equalities ms) x := by
-  unfold levelTarget mergeTarget
+/-- The label `mergeTarget` merges `x` into is in its class. -/
+theorem mergeTarget_mem (outer locals : List Label) (eqs : List (Name × Name)) (x : Name) :
+    mergeTarget outer locals eqs x ∈ closure eqs x := by
+  unfold mergeTarget
   dsimp only
   split
   · exact mem_closure_self _ x
   · rename_i l hl
     have hl := (List.mem_filter.mp (List.mem_of_mem_head? hl)).2
     split
-    · cases ho : (outer.filter fun o => (closure (equalities ms) x).contains o.name).head? with
+    · cases ho : (outer.filter fun o => (closure eqs x).contains o.name).head? with
       | none => exact List.contains_iff_mem.mp hl
       | some o => exact List.contains_iff_mem.mp (List.mem_filter.mp (List.mem_of_mem_head? ho)).2
     · exact mem_closure_self _ x
+
+theorem levelTarget_mem (outer : List Label) (ms : List Match) (x : Name) :
+    levelTarget outer ms x ∈ closure (equalities ms) x :=
+  mergeTarget_mem _ _ _ _
 
 /-- An unknown merged into a label that is not an unknown is merged into an
 outer label. -/
@@ -429,6 +456,16 @@ variable {rep : Name → Name} {outer : List Label} {ms : List Match}
 theorem levelRep_outer {z : Name} (hz : z ∉ names ms) : levelRep rep outer ms z = rep z := by
   simp [levelRep, show isLocalIn ms z = false from by cases h : isLocalIn ms z; rfl; exact absurd (isLocalIn_iff.mp h) hz]
 
+/-- An unknown merged into an unknown stands for it. -/
+theorem levelRep_local_target {z : Name} (hz : z ∈ names ms) (h : levelTarget outer ms z ∈ names ms) :
+    levelRep rep outer ms z = levelTarget outer ms z := by
+  simp [levelRep, isLocalIn_iff.2 hz, isLocalIn_iff.2 h]
+
+/-- An unknown merged into an outer label stands for what that label does. -/
+theorem levelRep_outer_target {z : Name} (hz : z ∈ names ms) (h : levelTarget outer ms z ∉ names ms) :
+    levelRep rep outer ms z = rep (levelTarget outer ms z) := by
+  simp [levelRep, isLocalIn_iff.2 hz, isLocalIn_iff, h]
+
 /-- The level's nodes are among its unknowns. -/
 theorem levelNodes_names {z : Name} (hz : z ∈ (levelFacts rep outer ms true).map (·.name)) : z ∈ names ms := by
   obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hz
@@ -465,6 +502,15 @@ theorem path_scope {S : List Name} (hsc : ScopedMatches S ms) {m : Match} (hm : 
   obtain ⟨T, hT, -, hcs⟩ := scoped_mem hsc m hm
   exact List.mem_append.mpr (hT _ (scopedConditions_mem hcs hc))
 
+/-- A condition's level names only labels in scope around its match's level. -/
+theorem scoped_cond {S : List Name} (hsc : ScopedMatches S ms) {m : Match} (hm : m ∈ ms) {e : Bool}
+    {ms' : List Match} (hc : Condition.existential e ms' ∈ m.conditions) : ScopedMatches (S ++ names ms) ms' := by
+  obtain ⟨T, hT, hmn, hcs⟩ := scoped_mem hsc m hm
+  refine scopedMatches_mono _ _ _ (fun x hx => ?_) (scopedConditions_mem hcs hc)
+  rcases List.mem_cons.mp hx with rfl | hx
+  · exact List.mem_append_right _ hmn
+  · exact List.mem_append.mpr (hT x hx)
+
 /-- What a condition's level inherits: its labels are new, it names only labels
 in scope, and the facts its outer labels stand for are its parent's nodes or
 what the parent's outer labels stand for. -/
@@ -473,13 +519,8 @@ theorem cond_level {S R : List Name} (hS : outer.map (·.name) = S) (hd : Distin
     (hc : Condition.existential e ms' ∈ m.conditions) :
     (outer ++ ms.map (·.unknown)).map (·.name) = S ++ names ms ∧ Distinct (S ++ names ms) ms' ∧
       ScopedMatches (S ++ names ms) ms' ∧
-      ∀ z ∈ S ++ names ms, levelRep rep outer ms z ∈ (levelFacts rep outer ms true).map (·.name) ++ R := by
-  refine ⟨by simp [hS, names], distinct_cond hd hm hc, ?_, levelRep_mem hS hd hrep⟩
-  · obtain ⟨T, hT, hmn, hcs⟩ := scoped_mem hsc m hm
-    refine scopedMatches_mono _ _ _ (fun x hx => ?_) (scopedConditions_mem hcs hc)
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact List.mem_append_right _ hmn
-    · exact List.mem_append.mpr (hT x hx)
+      ∀ z ∈ S ++ names ms, levelRep rep outer ms z ∈ (levelFacts rep outer ms true).map (·.name) ++ R :=
+  ⟨by simp [hS, names], distinct_cond hd hm hc, scoped_cond hsc hm hc, levelRep_mem hS hd hrep⟩
 
 /-- **A level's solutions are its form's.** Read with `σ` around it, each
 solution of the matches satisfies the form, each label bound to the fact of
@@ -487,6 +528,21 @@ the node it stands for (`τ'`); and each environment that satisfies the form,
 changing `τ` only at its nodes, gives a solution that binds each unknown to
 its node's fact. `rep` says which fact each outer label stands for, and `τ`
 binds those facts as `σ` binds the outer labels. -/
+theorem mem_equalities {ms : List Match} {p : Name × Name} : p ∈ equalities ms ↔
+    ∃ m ∈ ms, ∃ pc, Condition.path pc ∈ m.conditions ∧ pc.rolesLeft = [] ∧ pc.rolesRight = [] ∧
+      p = (m.unknown.name, pc.labelRight) := by
+  simp only [equalities, List.mem_flatMap, List.mem_filterMap]
+  refine exists_congr fun m => and_congr_right fun _ => ⟨fun ⟨c, hc, h⟩ => ?_, fun ⟨pc, hc, h1, h2, h⟩ => ⟨_, hc, ?_⟩⟩
+  · cases c with
+    | path pc =>
+      by_cases hr : pc.rolesLeft.isEmpty && pc.rolesRight.isEmpty
+      · simp only [hr, ite_true, Option.some.injEq] at h
+        simp only [Bool.and_eq_true, List.isEmpty_iff] at hr
+        exact ⟨pc, hc, hr.1, hr.2, h.symm⟩
+      · simp [hr] at h
+    | existential => simp at h
+  · simp [h1, h2, h]
+
 theorem level_ok : ∀ (ms : List Match) (e : Bool) (rep : Name → Name) (outer : List Label) (σ τ : Env),
     Distinct (outer.map (·.name)) ms → ScopedMatches (outer.map (·.name)) ms →
     (∀ z ∈ outer.map (·.name), rep z ∈ outer.map (·.name)) →
@@ -537,22 +593,10 @@ theorem level_ok : ∀ (ms : List Match) (e : Bool) (rep : Name → Name) (outer
     refine ⟨fun σ' hσ' => ?_, fun τ' hs hag => ?_⟩
     · -- Soundness: the solution satisfies the form.
       have hsat' := (evalMatches_iff ms S σ σ' hsc hnd hdis).mp hσ'
-      have heqs : ∀ p ∈ equalities ms, σ' p.1 = σ' p.2 := by
-        intro p hp
-        obtain ⟨m, hm, hp⟩ := List.mem_flatMap.mp hp
-        obtain ⟨c, hc, hp⟩ := List.mem_filterMap.mp hp
-        cases c with
-        | existential => simp at hp
-        | path pc =>
-          simp only at hp
-          split at hp
-          · rename_i hn
-            simp only [Bool.and_eq_true, List.isEmpty_iff] at hn
-            cases hp
-            have := (allHold_iff _).mp (hsat'.hold m hm) _ hc
-            obtain ⟨a, h1, h2⟩ := (PathCondition.holds_nil hn.1 hn.2).mp this
-            exact h1.trans h2.symm
-          · simp at hp
+      have heqs : ∀ p ∈ equalities ms, σ' p.1 = σ' p.2 := fun p hp => by
+        obtain ⟨m, hm, pc, hc, h1, h2, rfl⟩ := mem_equalities.1 hp
+        obtain ⟨a, h1, h2⟩ := (PathCondition.holds_nil h1 h2).mp ((allHold_iff _).mp (hsat'.hold m hm) _ hc)
+        exact h1.trans h2.symm
       have hcl := closure_respects heqs
       generalize hτ' : (fun z => if z ∈ F.nodes.map (·.name) then σ' z else τ z) = τ'
       have hS1 : ∀ z ∈ S, σ' z = τ' (rep z) := fun z hz => by
