@@ -1136,7 +1136,8 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
         ("establishedFeedsText", Json.arr (est.map fun e => Json.str (describeSpecification e)).toArray)] else []
   Json.mkObj ([("name", Json.str c.name), ("description", Json.str c.description), ("source", Json.str "jinaga-spec#134"),
     ("share", specificationToJson c.rule.share), ("shareText", Json.str (describeSpecification c.rule.share)),
-    ("writingFeeds", Lean.toJson ws.length), ("established", Lean.toJson est.length)] ++ texts ++ request ++ read ++ rewritten)
+    ("writingFeeds", Lean.toJson ws.length), ("established", Lean.toJson est.length)] ++
+    (if c.connectable then [("connectable", Json.bool (m.connectable c.rule))] else []) ++ texts ++ request ++ read ++ rewritten)
 
 /-- Each case catches the mutants it names, and every mutant is caught by some
 case. -/

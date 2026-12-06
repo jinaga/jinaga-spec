@@ -400,10 +400,9 @@ last checked; check the issue before acting on one.
   collapsed before any feed is built: a rule's share specification's normal
   form before its writings are taken, and a read after it is renamed apart
   (`docs/findings.md`, "A repeated condition is one condition"). Not
-  proved: a read's decisions under a legal renaming of its labels, and a
-  rule's established feed keys when a repeat is written differently (both
-  checked by vectors). A rule whose share reuses a label and repeats a
-  condition is refused at load as not connectable.
+  proved, both checked by vectors: a rule's established feed keys when a
+  repeat is written differently (jinaga-spec#148), and a read's decisions
+  under a legal renaming of its labels (jinaga-spec#149).
 
 - jinaga-spec#134 (2026-12-06). Phase 1 is merged (#140): established
   feeds and the counts check, read by `Rule.covers`, `shares` and

@@ -30,10 +30,11 @@ import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { bijections, canon, canonical, eraseDups, equivalent, form, formEdgeKey, formNum, keyEq, labelEq, usedGiven } from "./canonical.ts";
+import { bijections, canon, canonical, correspondences, eraseDups, equivalent, form, formEdgeKey, formNum, keyEq, labelEq, usedGiven } from "./canonical.ts";
+import { descendants } from "./well-formed.ts";
 import type { Form, Pairs } from "./canonical.ts";
 import { collapsed, specificationFeeds } from "./content-proof.ts";
-import { isFeedable, writingFeeds } from "./content-store.ts";
+import { connectedWritings, isConnectable, isFeedable, isKeyRunnable, writingFeeds } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { collapseSpecification, countsAgree, establish, feedKey, firstOfKeys, formCountsAgree, histogram, repeatKey, request, size }
@@ -53,6 +54,8 @@ interface Mutant {
     writingFeeds: (rule: Rule) => Specification[];
     /** A read's feeds, each a requested feed. */
     readFeeds: (s: Specification) => Specification[];
+    /** Whether the loader finds the rule connectable. */
+    connectable: (rule: Rule) => boolean;
 }
 
 /** The correspondences of `f` to `e`, labelling `r` in place of `f`'s request (`labelWith`). */
@@ -70,6 +73,15 @@ const reference: Mutant = {
     firstFeed: false,
     writingFeeds,
     readFeeds: s => specificationFeeds(collapsed(s)),
+    connectable: isConnectable,
+};
+
+/** `readsAs` comparing every pair of descendants, canonical or not: what it was before jinaga-spec#143 (`readsAsEvery`). */
+const readsAsEvery = (s: Specification, w: Specification): boolean => {
+    const ds = descendants(s), ws = descendants(w);
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    return ds.length === ws.length && ds.every((d, i) => isKeyRunnable(d) === isKeyRunnable(ws[i]) &&
+        same(correspondences(d, d), correspondences(d, ws[i])) && same(correspondences(ws[i], ws[i]), correspondences(ws[i], d)));
 };
 
 /** `collapseMatches`, a match keeping the first of its conditions of each key under `key`, an existential condition's matches collapsed only if `deep` (`collapseMatchesWith`). */
@@ -139,6 +151,8 @@ const mutants: [string, Partial<Mutant>][] = [
     ["request: no size check", { size: false }],
     ["repeated: no collapse", { writingFeeds: writingFeedsWith(ident), readFeeds: readFeedsWith(ident) }],
     ["repeated: collapse the read only", { writingFeeds: writingFeedsWith(ident) }],
+    ["repeated: compare a writing with the share at every descendant, canonical or not",
+        { connectable: rule => connectedWritings(rule).some(w => readsAsEvery(rule.share, w)) }],
     ["repeated: collapse the share as written",
         { writingFeeds: rule => writings(collapseSpecification(rule.share)).filter(isFeedable).flatMap(specificationFeeds) }],
     ["repeated: collapse the rule only", { readFeeds: readFeedsWith(ident) }],
@@ -186,6 +200,7 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
         out.writingFeeds = ws.length;
         out.established = est.length;
         if (v.establishedFeeds !== undefined) out.establishedFeeds = asJson(est);
+        if (v.connectable !== undefined) out.connectable = m.connectable({ share: v.share, user: null } as any);
         if (v.rewritten !== undefined) {
             const est2 = establish(m.writingFeeds({ share: v.rewritten, user: null } as any));
             const keys = (es: Specification[]) => JSON.stringify(es.map(feedKey));
@@ -227,7 +242,7 @@ console.log(`${vectors.length - new Set(problems.map(p => p.split(":")[0])).size
 let missed = 0;
 for (const [label, change] of mutants) {
     const m = { ...reference, ...change };
-    const reloads = "writingFeeds" in change;
+    const reloads = "writingFeeds" in change || "connectable" in change;
     if (loads.every(([v, est, out]) => (reloads && v.established > 64) ||
             isDeepStrictEqual(run(m, v, reloads ? undefined : est).out, reloads ? out : withoutLoad(out)))) {
         missed++;
@@ -239,7 +254,7 @@ process.exit(problems.length === 0 && missed === 0 ? 0 : 1);
 
 /** The answer but the load's fields. */
 function withoutLoad(out: any) {
-    const { writingFeeds: _, established: __, establishedFeeds: ___, rewrittenEstablishedFeeds: _a, rewrittenSameFeeds: _b,
+    const { writingFeeds: _, established: __, establishedFeeds: ___, connectable: _e, rewrittenEstablishedFeeds: _a, rewrittenSameFeeds: _b,
         rewrittenSameKeys: _c, rewrittenReadAdmitted: _d, ...rest } = out;
     return rest;
 }

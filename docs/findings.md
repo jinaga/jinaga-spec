@@ -4501,8 +4501,8 @@ end of `Proofs/Writings.lean`; all in `scripts/verify.sh`'s axioms list):
     labels of a repeat (`undeletedTwice` and `undeletedDocuments`, `x1` and
     `x`) have different collapses and are not covered. That a read's
     decisions do not change under a legal renaming of its labels, which
-    would cover them, is not proved; the vectors check the pair
-    (`repeated-condition-read`).
+    would cover them, is not proved (jinaga-spec#149); the vectors check
+    the pair (`repeated-condition-read`).
   - *The rule side.* `Rule.writingFeeds_collapse` and
     `Rule.established_collapse` (no hypothesis): two rules whose normal
     forms collapse to one normal form have the same writing feeds and
@@ -4519,7 +4519,7 @@ end of `Proofs/Writings.lean`; all in `scripts/verify.sh`'s axioms list):
     feeds of the same feed keys, and so the same decisions (`Rule.shares_iff`
     and `Rule.covers_iff` read the writing feeds only through
     correspondences, which one feed key fixes, `SameFeed.correspondences`),
-    is not proved.
+    is not proved (jinaga-spec#148).
 
 *Hypotheses and their checks.* `∀ d ∈ s.descendants, WellFormed d` is
 `isWellFormedDeep` (`isWellFormedDeep_iff`), which `Proof.bound` and the
@@ -4534,18 +4534,24 @@ algorithm needs it of its input: the read side renames apart before
 collapsing, so the theorems about what the server decides (`collapsed_*`,
 `Proof.feeds_collapsed`, the policy theorems) take only `WellFormed`.
 
-*Open.*
+*Open.* The two unproved claims of (b): a rule's established feed keys when
+a repeat is written differently (jinaga-spec#148), and a read's decisions
+under a legal renaming of its labels (jinaga-spec#149).
 
-- The two unproved claims of (b): a read's decisions under a legal renaming
-  of its labels, and a rule's established feed keys when a repeat is
-  written differently.
-- **A rule whose share reuses a label and repeats a condition is refused at
-  load** (`notConnectable`). With `linkedFromA` and the same condition written
-  from `B` under the same labels `a` and `b`, the share binds a label twice and
-  is not canonical. The collapsed writing binds each once and is canonical,
-  so `Specification.readsAs` finds their correspondences different. Before
-  #143 its writings bound the labels twice too, and it was connectable. The
-  same rule with the copy's labels renamed (`a2`, `b2`) is connectable.
+*A rule that reuses a label stays connectable.* Requirement: a legal rule
+that loaded before #143 must still load. A share that reuses labels and
+repeats a condition (`linkedFromA` and the same condition written from `B`
+under the same labels `a` and `b`, `repeated-condition-reused-labels`) binds
+a label twice, so it is not canonical: it corresponds to nothing, and the
+content read never reads it. Its collapsed writings bind each label once and
+are canonical. `Specification.readsAs` compared the share and a writing at
+every pair of descendants, and so found their correspondences different and
+refused the rule as not connectable, where before #143 its writings bound
+the labels twice too and it loaded. `readsAs` now compares only the pairs
+whose descendant of the share is canonical. That is all
+`Specification.binds_readsAs`, and through it T6 (`binds_local`), reads: it
+is stated for canonical descendants only. The mutant that compares every
+pair refuses the rule.
 
 *Mutants* (`ContentMutants.lean`, `establishedMutants`, each with a field for
 the rule's writing feeds and the read's feeds). The port's established
@@ -4556,6 +4562,7 @@ feeds:
 |---|---|
 | no collapse | `repeated-condition-rule` (3 established feeds, not 2), `repeated-condition-read` (3 feeds, one not shared) |
 | collapse the read only | `repeated-condition-rule` |
+| compare a writing with the share at every descendant, canonical or not | `repeated-condition-reused-labels` (refused as not connectable) |
 | collapse the share as written, not its normal form | `repeated-condition-reordered` (the reordered rule's established feeds differ) |
 | collapse the rule only | `repeated-condition-read` |
 | collapse the top level only | `repeated-condition-nested-rule` (4 writing feeds, not 3), `repeated-condition-nested-read` (4 feeds, not 3) |
@@ -4583,7 +4590,12 @@ feeds, which of them are shared, and whether it is admitted:
   `linkedFromB` then `linkedFromA` as `rewritten`): established feeds that
   differ as written, of the same feed keys, the read admitted under both.
 
-A vector with `rewritten` gives that rule's established feeds, whether they
+- `repeated-condition-reused-labels` (`linkedFromA` and `linkedFromBReused`,
+  the labels `a` and `b` reused): connectable, the read with `linkedFromA`
+  once admitted.
+
+A vector with `connectable` gives whether the loader finds the rule
+connectable (`Rule.isConnectable`). A vector with `rewritten` gives that rule's established feeds, whether they
 are the rule's (`rewrittenSameFeeds`), whether their feed keys are
 (`rewrittenSameKeys`), and whether the read is admitted under it
 (`rewrittenReadAdmitted`).

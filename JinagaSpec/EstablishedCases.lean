@@ -177,6 +177,12 @@ a2: A [ a2->doc = d, a2 = b2->a ] }`. Its `repeatKey` is `linkedFromA`'s. -/
 def linkedFromB : Condition := notExists [unknown "b2" "B" [path [role "doc" "Document"] "d"],
   unknown "a2" "A" [path [role "doc" "Document"] "d", path [] "b2" [role "a" "A"]]]
 
+/-- `linkedFromB` under `linkedFromA`'s labels, `b` and `a`: written beside
+`linkedFromA`, the share binds each label twice (the reviewer's original
+counterexample on jinaga-spec#147). -/
+def linkedFromBReused : Condition := notExists [unknown "b" "B" [path [role "doc" "Document"] "d"],
+  unknown "a" "A" [path [role "doc" "Document"] "d", path [] "b" [role "a" "A"]]]
+
 /-- The documents of a group with the conditions `cs`. -/
 def unlinkedDocuments (cs : List Condition) : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" ([path [role "group" "Group"] "g"] ++ cs)] (fact "d")
@@ -239,6 +245,9 @@ structure EstablishedCase where
   user query: its established feeds, their feed keys and the read's
   admission are compared with the rule's (jinaga-spec#143). -/
   rewritten : Option Specification := none
+  /-- Whether the vector gives whether the loader finds the rule connectable
+  (`Rule.isConnectable`). -/
+  connectable : Bool := false
   /-- The established feed mutants (`establishedMutants`) it must catch. -/
   catches : List String := []
 
@@ -351,7 +360,13 @@ def establishedCases : List EstablishedCase := [
     description := "The rule with `linkedFromA` once, and the rule with `linkedFromB` and then `linkedFromA` (`rewritten`): the same rule with the condition written again from the other end. Their normal forms collapse to different normal forms, the second keeping the copy from `B`, so their established feeds differ as written; their feed keys are the same, and the read with `linkedFromA` once is admitted under both. That rules such as these always have established feeds of the same feed keys is not proved (`docs/findings.md`, \"A repeated condition is one condition\")."
     rule := { share := unlinkedDocuments [linkedFromA], user := none }
     rewritten := some (unlinkedDocuments [linkedFromB, linkedFromA])
-    read := some (unlinkedDocuments [linkedFromA]) }
+    read := some (unlinkedDocuments [linkedFromA]) },
+  { name := "repeated-condition-reused-labels"
+    description := "The rule with `linkedFromA` and then the same condition written from `B` under the same labels `a` and `b` (`linkedFromBReused`), which well-formedness allows. The share binds each label twice, so it is not canonical, and the content read never reads it; the writings of its normal form collapsed bind each once and are canonical. The loader compares a writing with the share only at the share's canonical descendants (`Specification.readsAs`), so it finds the rule connectable, as it did before the collapse, and the read with `linkedFromA` once is admitted. Compared at every descendant, the share's correspondences (none) differ from the writing's, and the rule would be refused as not connectable."
+    rule := { share := unlinkedDocuments [linkedFromA, linkedFromBReused], user := none }
+    read := some (unlinkedDocuments [linkedFromA])
+    connectable := true
+    catches := ["repeated: compare a writing with the share at every descendant, canonical or not"] }
 ]
 
 end JinagaSpec

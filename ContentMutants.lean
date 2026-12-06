@@ -1229,6 +1229,14 @@ changed by `K`: with `Specification.collapse`, `Specification.collapsed`'s. -/
 def readFeedsWith (K : Specification → Specification) (s : Specification) : List Specification :=
   (K (withDistinctLabels s)).feeds
 
+/-- `Specification.readsAs` comparing every pair of descendants, canonical or
+not: what it was before jinaga-spec#143. -/
+def readsAsEvery (s W : Specification) : Bool :=
+  s.descendants.length == W.descendants.length &&
+    (s.descendants.zip W.descendants).all fun (d, d') =>
+      d.isKeyRunnable == d'.isKeyRunnable && d.correspondences d == d.correspondences d' &&
+        d'.correspondences d' == d'.correspondences d
+
 /-- A rule's writing feeds, its writings those of its share specification's
 normal form changed by `K`: with `Specification.collapse`, `Rule.writingFeeds`. -/
 def writingFeedsWith (K : Specification → Specification) (R : Rule) : List Specification :=
@@ -1256,6 +1264,8 @@ structure EstablishedMutant where
   writingFeeds : Rule → List Specification := Rule.writingFeeds
   /-- A read's feeds, each a requested feed. -/
   readFeeds : Specification → List Specification := fun s => s.collapsed.feeds
+  /-- Whether the loader finds the rule connectable. -/
+  connectable : Rule → Bool := Rule.isConnectable
 
 /-- What a request answers: the request's size; the places of the
 established feeds the counts check leaves, of those the size check leaves,
@@ -1302,6 +1312,8 @@ def establishedMutants : List (String × EstablishedMutant) := [
   ("request: no size check", { size := false }),
   ("repeated: no collapse", { writingFeeds := writingFeedsWith id, readFeeds := readFeedsWith id }),
   ("repeated: collapse the read only", { writingFeeds := writingFeedsWith id }),
+  ("repeated: compare a writing with the share at every descendant, canonical or not",
+    { connectable := fun R => R.connectedWritings.any (readsAsEvery R.share) }),
   ("repeated: collapse the share as written",
     { writingFeeds := fun R => (R.share.collapse.writings.filter Specification.isFeedable).flatMap Specification.feeds }),
   ("repeated: collapse the rule only", { readFeeds := readFeedsWith id }),

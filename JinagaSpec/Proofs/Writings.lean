@@ -66,16 +66,19 @@ theorem Rule.mem_writingFeeds {R : Rule} {f : Specification} :
 /-- **What `Rule.isConnectable` decides.** Some writing of the rule's share
 specification in an order its scope allows has every match, at any depth,
 with a path condition and every feed joined, and reads as the rule: its
-descendants, paired in order with the rule's, pass `isKeyRunnable` alike and
-correspond to them as each does to itself. -/
+descendants, paired in order with the rule's, at each canonical descendant of
+the rule pass `isKeyRunnable` alike and correspond to it as each does to
+itself. -/
 def Rule.Connectable (R : Rule) : Prop :=
   ∃ W ∈ R.share.normalize.collapse.writings, (∀ d ∈ W.descendants, RootedMatches d.matchList) ∧ (∀ f ∈ W.feeds, isJoined f = true) ∧
     R.share.descendants.length = W.descendants.length ∧
-    ∀ p ∈ R.share.descendants.zip W.descendants, p.1.isKeyRunnable = p.2.isKeyRunnable ∧
+    ∀ p ∈ R.share.descendants.zip W.descendants, p.1.canonical = true → p.1.isKeyRunnable = p.2.isKeyRunnable ∧
       p.1.correspondences p.1 = p.1.correspondences p.2 ∧ p.2.correspondences p.2 = p.2.correspondences p.1
 
+theorem not_or_eq_true_iff {a b : Bool} : (!a || b) = true ↔ (a = true → b = true) := by cases a <;> simp
+
 theorem Rule.isConnectable_iff {R : Rule} : R.isConnectable = true ↔ R.Connectable := by
-  simp only [Rule.isConnectable, Rule.connectedWritings, Specification.isFeedable, Specification.readsAs,
+  simp only [Rule.isConnectable, Rule.connectedWritings, Specification.isFeedable, Specification.readsAs, not_or_eq_true_iff,
     List.any_eq_true, List.mem_filter, Bool.and_eq_true, List.all_eq_true, isRootedDeep_iff, beq_iff_eq,
     Rule.Connectable, Prod.forall, and_assoc]
 
@@ -97,9 +100,9 @@ graph and under every assignment. -/
 theorem Specification.binds_readsAs {s W : Specification} (h : s.readsAs W = true) {d : Specification}
     (hd : d ∈ s.descendants) (hc : d.canonical = true) :
     ∃ dW ∈ W.descendants, ∀ (g : Graph) (a : Env) (key : FactId), d.Binds g a key ↔ dW.Binds g a key := by
-  simp only [Specification.readsAs, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
+  simp only [Specification.readsAs, not_or_eq_true_iff, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
   obtain ⟨dW, hp⟩ := exists_mem_zip h.1 hd
-  obtain ⟨⟨hk, h1⟩, h2⟩ := h.2 _ hp
+  obtain ⟨⟨hk, h1⟩, h2⟩ := h.2 _ hp hc
   refine ⟨dW, (List.of_mem_zip hp).2, fun g a key => ?_⟩
   cases hkb : d.isKeyRunnable
   · simp [Specification.Binds, hkb, ← hk]

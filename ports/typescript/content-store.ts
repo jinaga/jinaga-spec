@@ -57,7 +57,7 @@
 
 import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
-import { assignment, correspondences, usedGiven } from "./canonical.ts";
+import { assignment, canonical, correspondences, usedGiven } from "./canonical.ts";
 import { candidates, collapseSpecification, establish, lazyRequest, requestCorrespondences } from "./established.ts";
 import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
 import { isRootedDeep, normalize, writings } from "./writings.ts";
@@ -242,15 +242,16 @@ const sameCorrespondences = (a: [string, string][][], b: [string, string][][]): 
     JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * The writing `w` reads as `s` does: their descendants, paired in order, pass
- * `isKeyRunnable` alike, and each corresponds to the other as it does to
+ * The writing `w` reads as `s` does: their descendants, paired in order, and
+ * of each pair whose descendant of `s` is canonical, the two pass
+ * `isKeyRunnable` alike and each corresponds to the other as it does to
  * itself (`Specification.readsAs`).
  */
 export function readsAs(s: Specification, w: Specification): boolean {
     const ds = descendants(s), ws = descendants(w);
     return ds.length === ws.length && ds.every((d, i) => {
         const d2 = ws[i];
-        return isKeyRunnable(d) === isKeyRunnable(d2) &&
+        return !canonical(d) || isKeyRunnable(d) === isKeyRunnable(d2) &&
             sameCorrespondences(correspondences(d, d), correspondences(d, d2)) &&
             sameCorrespondences(correspondences(d2, d2), correspondences(d2, d));
     });

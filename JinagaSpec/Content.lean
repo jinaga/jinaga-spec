@@ -366,17 +366,21 @@ still checks it, since it runs on any policy. -/
 def Specification.isKeyRunnable (d : Specification) : Bool := isWellFormedDeep d.keySpec
 
 /-- The writing `W` reads as `s` does: their descendants, paired in order,
-pass `Specification.isKeyRunnable` alike, and each corresponds to the other
-as it does to itself (`Specification.correspondences`). That is what the
-content read compares, so a descendant of `s` binds what its pair binds
-(`Specification.binds_readsAs`). A writing of `s` in another order its
+and of each pair whose descendant of `s` is canonical, the two pass
+`Specification.isKeyRunnable` alike and each corresponds to the other as it
+does to itself (`Specification.correspondences`). That is what the content
+read compares, so a canonical descendant of `s` binds what its pair binds
+(`Specification.binds_readsAs`). A descendant of `s` that is not canonical,
+one that binds a label twice, corresponds to nothing, so the content read
+never reads it, and its pair is not compared: a writing collapsed from it
+(jinaga-spec#143) can bind each label once. A writing of `s` in another order its
 scope allows always does, as `check-content` found on random rules before it
 was removed (jinaga-spec#106); no theorem proves it, so this checks it. -/
 def Specification.readsAs (s W : Specification) : Bool :=
   s.descendants.length == W.descendants.length &&
     (s.descendants.zip W.descendants).all fun (d, d') =>
-      d.isKeyRunnable == d'.isKeyRunnable && d.correspondences d == d.correspondences d' &&
-        d'.correspondences d' == d'.correspondences d
+      !d.canonical || (d.isKeyRunnable == d'.isKeyRunnable && d.correspondences d == d.correspondences d' &&
+        d'.correspondences d' == d'.correspondences d)
 
 /-- **The rule can be served as feeds** (jinaga-spec#104): some writing of its
 share specification in an order the scope allows connects every feed
