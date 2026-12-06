@@ -11,7 +11,7 @@ the order of each match's conditions (jinaga-spec#94). Its feeds do: a feed is
 cut at a negative condition, and holds the matches written before it
 (`Feeds.lean`). So a rule's feeds are not those of the order it happens to be
 written in, but those of every order it could be written in
-(`Rule.feeds`, `Content.lean`), and two writings of a rule have the same
+(`Rule.writingFeeds`, `Content.lean`), and two writings of a rule have the same
 feeds by construction.
 
 **A writing** of a specification (`Specification.writings`) is the

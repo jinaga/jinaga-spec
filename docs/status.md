@@ -46,6 +46,16 @@ last checked; check the issue before acting on one.
   key (`Feed.canonGivens_correspond`). jinaga-spec#134 needs every γ up to
   the automorphisms that fix the givens; that the others are this one
   composed with a colour-keeping automorphism is not proved.
+- **A rule's feeds are its established feeds** (jinaga-spec#134 phase 1,
+  2026-12-06, for review). At load, every writing feed is enumerated and one
+  of each class is kept (`Rule.established`). A class is the same used
+  givens, equivalent with each given paired with itself, so a rule's givens
+  are coloured by identity. A request runs the counts check, then every
+  correspondence to every candidate, not the first: two established feeds can
+  both correspond to one feed with tied givens. Admission equals `Rule.covers`
+  over every writing feed and every γ (`Rule.covers_iff`). `Rule.feeds`,
+  `tooManyWritings` and S4's `flatSearch` remain until phase 2
+  (`docs/findings.md`, "Established feeds").
 - **Anonymous readers are modelled** (decided 2026-12-05, jinaga-spec#118;
   response codes revised the same day). A read with no user is admitted by
   rules with no user query, as jinaga-server serves public data today. Every
@@ -354,6 +364,16 @@ last checked; check the issue before acting on one.
     T7. A port must derive Reactive from the same matcher its admission uses.
 
 ## Open work (checked 2026-12-04)
+
+- jinaga-spec#134 (2026-12-06). Phase 1 is on branch
+  `claude/busy-knuth-o90u1a-established-feeds`: established feeds and the
+  counts check, read by `Rule.covers`, `shares` and `distributes` and by the
+  port's handlers, with vectors in `vectors/established/`. Phase 2 removes
+  `tooManyWritings`/`writingLimit`, `Rule.feeds` (`firstOfNormalForms`,
+  `firstOfSorted`, `Rule.writingFeeds_of_feeds`, the port's `ruleFeeds`) and
+  `flatSearch`/`Membership.lean`, and states the cost theorem. This
+  supersedes the S4 entry below on one point: `Rule.covers` now reads every
+  writing feed.
 
 - jinaga-spec#116 (S4) and #113 (S1) (2026-12-05). A rule's
   feeds have no polynomial characterization: one writing has `2^(n+1) − 1`

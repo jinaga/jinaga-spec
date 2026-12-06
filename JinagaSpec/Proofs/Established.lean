@@ -228,19 +228,31 @@ theorem Rule.candidates_larger {R : Rule} {f : Specification}
 
 /-! ## Admission -/
 
+/-- **The correspondences a request finds**, to the established feeds the
+counts check leaves, are exactly those to every writing feed of the rule. -/
+theorem Rule.correspondences_candidates {R : Rule} {f : Specification} {γ : List (Name × Name)} :
+    (∃ e ∈ R.candidates f, γ ∈ f.correspondences e) ↔ ∃ f' ∈ R.writingFeeds, γ ∈ f.correspondences f' := by
+  constructor
+  · rintro ⟨e, he, hγ⟩
+    exact ⟨e, ((Rule.established_spec R).1 e (List.mem_filter.1 he).1).1, hγ⟩
+  · rintro ⟨f', hf', hγ⟩
+    obtain ⟨e, he, hs⟩ := (Rule.established_spec R).2.1 f' hf' (mem_correspondences.1 hγ).2.1
+    have hγ' := hs.correspondences hγ
+    exact ⟨e, List.mem_filter.2 ⟨he, countsAgree_of_correspondence hγ'⟩, hγ'⟩
+
 /-- **The assignments a request tries** are exactly those of every
 correspondence, every `γ`, of the feed to every writing feed of the rule. -/
 theorem Rule.mem_assignments {R : Rule} {f : Proof} {a : Env} :
     a ∈ R.assignments f ↔
       ∃ f' ∈ R.writingFeeds, ∃ γ ∈ f.spec.correspondences f', a = assignment γ (f.spec.bindGivens f.givens) := by
-  simp only [Rule.assignments, Rule.candidates, List.mem_flatMap, List.mem_filter, List.mem_map]
+  simp only [Rule.assignments, List.mem_flatMap, List.mem_map]
   constructor
-  · rintro ⟨e, ⟨he, -⟩, γ, hγ, rfl⟩
-    exact ⟨e, ((Rule.established_spec R).1 e he).1, γ, hγ, rfl⟩
+  · rintro ⟨e, he, γ, hγ, rfl⟩
+    obtain ⟨f', hf', hγ⟩ := Rule.correspondences_candidates.1 ⟨e, he, hγ⟩
+    exact ⟨f', hf', γ, hγ, rfl⟩
   · rintro ⟨f', hf', γ, hγ, rfl⟩
-    obtain ⟨e, he, hs⟩ := (Rule.established_spec R).2.1 f' hf' (mem_correspondences.1 hγ).2.1
-    have hγ' := hs.correspondences hγ
-    exact ⟨e, ⟨he, countsAgree_of_correspondence hγ'⟩, γ, hγ', rfl⟩
+    obtain ⟨e, he, hγ⟩ := Rule.correspondences_candidates.2 ⟨f', hf', hγ⟩
+    exact ⟨e, he, γ, hγ, rfl⟩
 
 /-- **Admission** (jinaga-spec#134): the rule covers the feed for `u` on `g`
 exactly when some writing feed of the rule corresponds to it, under some
@@ -269,15 +281,15 @@ theorem Rule.covers_iff_equiv {R : Rule} {u : Option User} {f : Proof} {g : Grap
 /-- The shape test: some writing feed of the rule is one with `f`. -/
 theorem Rule.shares_iff {R : Rule} {f : Specification} :
     R.shares f = true ↔ ∃ f' ∈ R.writingFeeds, f.equivalent f' = true := by
-  simp only [Rule.shares, Rule.candidates, List.any_eq_true, List.mem_filter, Specification.equivalent,
-    Bool.not_eq_eq_eq_not, Bool.not_true, List.isEmpty_eq_false_iff_exists_mem]
+  simp only [Rule.shares, List.any_eq_true, Specification.equivalent, Bool.not_eq_eq_eq_not, Bool.not_true,
+    List.isEmpty_eq_false_iff_exists_mem]
   constructor
-  · rintro ⟨e, ⟨he, -⟩, γ, hγ⟩
-    exact ⟨e, ((Rule.established_spec R).1 e he).1, γ, hγ⟩
+  · rintro ⟨e, he, γ, hγ⟩
+    obtain ⟨f', hf', hγ⟩ := Rule.correspondences_candidates.1 ⟨e, he, hγ⟩
+    exact ⟨f', hf', γ, hγ⟩
   · rintro ⟨f', hf', γ, hγ⟩
-    obtain ⟨e, he, hs⟩ := (Rule.established_spec R).2.1 f' hf' (mem_correspondences.1 hγ).2.1
-    have hγ' := hs.correspondences hγ
-    exact ⟨e, ⟨he, countsAgree_of_correspondence hγ'⟩, γ, hγ'⟩
+    obtain ⟨e, he, hγ⟩ := Rule.correspondences_candidates.2 ⟨f', hf', hγ⟩
+    exact ⟨e, he, γ, hγ⟩
 
 /-- **The distribution check over the established feeds**
 (`Policy.distributes`, the fact read and the feed endpoint): the proof has a

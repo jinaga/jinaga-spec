@@ -45,9 +45,9 @@ variable {g : Graph}
 
 /-- `x` is in a tuple of a feed of a writing of a rule's share specification
 that connects every feed (`Rule.writingFeeds`), run with givens under which
-the rule names `u`. Every such feed, not only the one of each normal form
-`Rule.feeds` keeps: their tuples hold the same facts, but no theorem says
-so, and T6 (`binds_local`) reads the feeds of one writing. -/
+the rule names `u`. Every such feed, not only the one of each class
+`Rule.established` keeps: their tuples hold the same facts, but no theorem
+says so, and T6 (`binds_local`) reads the feeds of one writing. -/
 def Policy.Tupled (P : Policy) (g : Graph) (u : Option User) (x : FactId) : Prop :=
   ∃ R ∈ P.rules, ∃ a, R.Names g u a ∧ ∃ f' ∈ R.writingFeeds, ∃ t ∈ f'.tuples g a, x ∈ t
 

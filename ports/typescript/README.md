@@ -249,7 +249,7 @@ answers the same user (`feed`, the port of `Replicator.feed`,
 the same refusal), and each answer must equal the step's `feeds` entry, tuples
 compared as a set. Each feed of a read is then served (`serve`, the port of
 `Session.serve`), and a `load` step's ids must equal what `load(user, ids)`
-returns (`Replicator.load`). Then twenty-two mutants (admit with
+returns (`Replicator.load`). Then twenty-four mutants (admit with
 no feeds, skip the reach test, decide inputs by label name, admit when any
 projected label is an output, ignore fields and hashes, check the top-level
 specification only, admit a read, and serve its every feed, when some feed is
@@ -264,8 +264,10 @@ anonymous reader 403, refuse a user 401, refuse an anonymous reader 401 a
 proof `projectsOutputs` or `shares` refuses, refuse one 401 a proof `shares`
 alone refuses, refuse an anonymous reader the rules do not let read 401
 before checking the proof, let every user load an anonymous record, and let
-an anonymous reader load every record, jinaga-spec#118) must
-each fail some vector. Needs no jinaga.js checkout.
+an anonymous reader load every record, jinaga-spec#118; keep one rule feed
+of each isomorphism class, ignoring which of the rule's givens each given is,
+and take only the first correspondence, jinaga-spec#134) must each fail some
+vector. Needs no jinaga.js checkout.
 
 ## Stream vectors
 
@@ -324,13 +326,28 @@ outside the fragment (positive conditions, equalities, child
 specifications, repeated labels), must each fail a vector that names it.
 
 `content-store.ts`'s `assignments` and `shares`, and so `covers`, the fact
-read and the stream's wake-ups, read `ruleFeeds` (`Rule.feeds`, one feed of
-each normal form), as Lean's `Rule.covers` and T7 do, not the search: the
-search is proved equal to the definition over every writing feed
-(`Rule.writingFeeds`), and whether that gives the same correspondences as
-`Rule.feeds` is not proved. The store computes every writing feed once per
-rule (cached for `writingFeeds` and `ruleFeeds`). Needs no
-jinaga.js checkout.
+read and the stream's wake-ups, read the rule's established feeds
+(`established`, below), as Lean's `Rule.covers` and T7 do, not the search.
+Needs no jinaga.js checkout.
+
+## Established feed vectors
+
+```
+npm run established
+```
+
+`established.ts` is the port of `JinagaSpec/Established.lean`
+(jinaga-spec#134). When a policy is loaded, `establish` keeps one of the
+rule's writing feeds (`writingFeeds`) of each class, keyed by `feedKey`: the
+used givens and the canonical key with each given its own colour. A request
+filters the established feeds by `countsAgree` (`candidates`) and takes every
+correspondence to each (`content-store.ts`, `assignments`); Lean proves that
+admits what every writing feed does under every correspondence
+(`Rule.covers_iff`). `content-store.ts` caches the established feeds per rule
+(`established`). `ruleFeeds` (`Rule.feeds`) is kept unread until phase 2
+removes it. Each `vectors/established/` vector's counts, established feeds,
+candidates and correspondences must match; the runner prints the load and
+request time of each.
 
 ## Content-hash vectors
 
