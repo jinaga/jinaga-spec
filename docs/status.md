@@ -397,12 +397,13 @@ last checked; check the issue before acting on one.
 
 - jinaga-spec#143 (2026-12-06), for review on branch
   `claude/busy-knuth-o90u1a-repeated-conditions`. A repeated condition is
-  collapsed before any feed is built: a rule's share specification before
-  its writings are taken, and a read after it is renamed apart
-  (`docs/findings.md`, "A repeated condition is one condition"). Open:
-  whether collapsing commutes with the rewritings of #104 (L1).
-  `Rule.established_rewrites` requires repeat-free rules until that is
-  proved.
+  collapsed before any feed is built: a rule's share specification's normal
+  form before its writings are taken, and a read after it is renamed apart
+  (`docs/findings.md`, "A repeated condition is one condition"). Not
+  proved: a read's decisions under a legal renaming of its labels, and a
+  rule's established feed keys when a repeat is written differently (both
+  checked by vectors). A rule whose share reuses a label and repeats a
+  condition is refused at load as not connectable.
 
 - jinaga-spec#134 (2026-12-06). Phase 1 is merged (#140): established
   feeds and the counts check, read by `Rule.covers`, `shares` and

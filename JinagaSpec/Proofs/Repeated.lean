@@ -7,7 +7,7 @@ import JinagaSpec.Proofs.DistinctLabels
 
 A read's feeds are built from its specification renamed apart and with its
 repeated conditions collapsed (`Specification.collapsed`, `Content.lean`), and
-a rule's writings from its share specification collapsed
+a rule's writings from its share specification's normal form collapsed
 (`Rule.connectedWritings`). Proved here:
 
 * `Specification.collapsed_readsOf`, `Specification.collapsed_reads`: **the
@@ -22,9 +22,10 @@ a rule's writings from its share specification collapsed
 * `Specification.collapsed_wellFormed`, `Specification.collapsed_rooted`:
   what the feed theorems ask of a specification, its collapse has.
 
-`Rule.established_collapse`, `Policy.shares_collapse` and
-`Policy.distributes_collapse` (`Proofs/Writings.lean`) carry these to the
-rule's side and the policy's decisions.
+`Policy.shares_collapse` and `Policy.distributes_collapse`
+(`Proofs/Writings.lean`) carry these to the policy's decisions, and
+`Rule.established_collapse` states the rule's side: two rules whose normal
+forms collapse to one normal form have the same established feeds.
 
 That an existential condition's key decides its meaning
 (`repeatKey_existential`) is `Form.key_sound`'s: two conditions of one key
