@@ -26,6 +26,7 @@ import { descendants, projectedLabels } from "./well-formed.ts";
 import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
 import { feedsOf } from "./feed-builder.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
+import { collapseSpecification } from "./established.ts";
 import type { Fact, FactId, Proof } from "./content-store.ts";
 
 export type Graph = Fact[];
@@ -136,8 +137,14 @@ export function feedGivens(proof: Proof, feed: Specification): FactId[] {
 export const specificationFeeds = (s: Specification): Specification[] => feedsOf(withDistinctLabels(s) as any) as any;
 
 /**
+ * The specification a read or a rule is built from: renamed apart, then its repeated conditions collapsed
+ * (`Specification.collapsed`, jinaga-spec#143).
+ */
+export const collapsed = (s: Specification): Specification => collapseSpecification(withDistinctLabels(s) as any);
+
+/**
  * The proof's feeds: `buildFeeds` of its specification, renamed first, each
  * run with the facts the proof binds to its givens (`Proof.feeds`).
  */
 export const feeds = (proof: Proof): Proof[] =>
-    specificationFeeds(proof.specification).map(f => ({ specification: f, givens: feedGivens(proof, f) }));
+    specificationFeeds(collapsed(proof.specification)).map(f => ({ specification: f, givens: feedGivens(proof, f) }));

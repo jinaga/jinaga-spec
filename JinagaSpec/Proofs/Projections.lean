@@ -132,9 +132,11 @@ mutual
       simp only [Component.eraseList, collapseComponents, collapseComponents_erase L cs]
 end
 
-theorem Specification.collapsed_erase (s : Specification) : s.erase.collapsed = s.collapsed.erase := by
-  rw [Specification.collapsed, Specification.collapsed, withDistinctLabels_erase]
+theorem Specification.collapse_erase (s : Specification) : s.erase.collapse = s.collapse.erase := by
   simp only [Specification.collapse, Specification.erase, collapseProjection_erase]
+
+theorem Specification.collapsed_erase (s : Specification) : s.erase.collapsed = s.collapsed.erase := by
+  rw [Specification.collapsed, Specification.collapsed, withDistinctLabels_erase, Specification.collapse_erase]
 
 theorem Specification.feeds_erase (s : Specification) : s.erase.feeds = s.feeds := by
   rw [Specification.feeds, Specification.feeds, withDistinctLabels_erase, buildFeeds, buildFeeds]
@@ -230,7 +232,7 @@ def Rule.erase (R : Rule) : Rule := { R with share := R.share.erase }
 field and hash projections already. -/
 theorem Rule.writingFeeds_erase (R : Rule) : R.erase.writingFeeds = R.writingFeeds := by
   simp only [Rule.writingFeeds, Rule.connectedWritings, Specification.writings, Specification.normalize, Rule.erase,
-    Specification.collapsed_erase]
+    Specification.collapse_erase]
   simp only [Specification.erase, Projection.erase_erase]
 
 /-- A rule's established feeds are its erasure's. -/

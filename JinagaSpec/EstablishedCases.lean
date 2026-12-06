@@ -217,6 +217,9 @@ structure EstablishedCase where
   rule : Rule
   /-- The requested feed of a request case; none for a load case. -/
   feed : Option Specification := none
+  /-- A read whose feeds (`Specification.collapsed`, `Proof.feeds`) are each
+  requested of the rule (jinaga-spec#143). -/
+  read : Option Specification := none
   /-- The established feed mutants (`establishedMutants`) it must catch. -/
   catches : List String := []
 
@@ -293,7 +296,32 @@ def establishedCases : List EstablishedCase := [
     description := "The rule `reasonOfDeletion`, the reasons for a group's documents' deletions, and its feed with the reason's path condition written again from the deletion's end, at the top level (`reasonOfDeletionBothEnds`). The request keeps one of the two, size 7, and corresponds; deduplicating path conditions as written keeps both, size 8, and the size check refuses it."
     rule := { share := reasonOfDeletion, user := none }
     feed := some reasonOfDeletionBothEnds
-    catches := ["request: deduplicate path conditions as written"] }
+    catches := ["request: deduplicate path conditions as written"] },
+  { name := "repeated-condition-rule"
+    description := "The rule `undeletedTwice`, `undeletedDocuments` with its negative condition written twice under two labels (jinaga-spec#143). Its share specification is collapsed before its writings are taken (`Specification.collapsed`), so it has `undeletedDocuments`' 2 writing feeds and 2 established feeds. Built without the collapse, or collapsed only on the read's side, or with only conditions written alike collapsed (the two declare `x1` and `x2`), or with each feed collapsed after it is built, it has 3: the feed `d [!E {x1}], x2 [x2->document = d]` crosses the two copies, a feed `undeletedDocuments` does not have."
+    rule := { share := undeletedTwice, user := none }
+    catches := ["repeated: no collapse", "repeated: collapse the read only", "repeated: collapse conditions written alike",
+      "repeated: collapse after building the feeds"] },
+  { name := "repeated-condition-read"
+    description := "The rule `undeletedDocuments` and the read `undeletedTwice`, which means what the rule's share specification means (jinaga-spec#143). The read is collapsed before its feeds are built, so its 2 feeds are the rule's, each shared, and the read is admitted. Built without the collapse, or collapsed only on the rule's side, or with only conditions written alike collapsed, or with each feed collapsed after it is built, the read has 3 feeds, the second of them `d [!E {x1}], x2 [x2->document = d]`, which no established feed of the rule corresponds to, so the read is refused under one writing of the rule and admitted under the other."
+    rule := { share := undeletedDocuments, user := none }
+    read := some undeletedTwice
+    catches := ["repeated: no collapse", "repeated: collapse the rule only", "repeated: collapse conditions written alike",
+      "repeated: collapse after building the feeds"] },
+  { name := "repeated-condition-nested-rule"
+    description := "The rule `restorableTwice`, the restoration written twice inside the deletion. The collapse is innermost first: the repeat inside the condition is dropped, and the rule has `restorableDocuments`' 3 writing feeds and 3 established feeds. Collapsed at the top level only, the two restorations are kept, and the rule has a writing feed more."
+    rule := { share := restorableTwice, user := none }
+    catches := ["repeated: collapse the top level only"] },
+  { name := "repeated-condition-nested-read"
+    description := "The rule `restorableDocuments` and the read `restorableTwice`. Collapsed innermost first, the read has the rule's 3 feeds, each shared. Collapsed at the top level only it has 4, two of them one feed (the restoration `r1` and the restoration `r2`): the requester chooses how many requests one read makes."
+    rule := { share := restorableDocuments, user := none }
+    read := some restorableTwice
+    catches := ["repeated: collapse the top level only"] },
+  { name := "repeated-conditions-that-differ"
+    description := "The rule `flaggedPair` and the read `flaggedPairBoth`, whose two negative conditions have agreeing counts but flag different documents. They are not one condition, so the read keeps both: of its 3 feeds the first is shared, the two that read the second document's flag are not, and the read is refused. A collapse that dropped a condition whose counts agree with one before it would read `flaggedPair` instead, a read that means something else, and admit it."
+    rule := { share := flaggedPair, user := none }
+    read := some flaggedPairBoth
+    catches := ["repeated: collapse conditions whose counts agree"] }
 ]
 
 end JinagaSpec

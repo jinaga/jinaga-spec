@@ -15,19 +15,31 @@
 // vector takes is printed: the load is paid once per policy, the request once
 // per feed.
 //
+// A read vector (jinaga-spec#143) adds a read: its feeds (`feeds`,
+// ./content-proof.ts: renamed apart, its repeated conditions collapsed, built)
+// must be `readFeeds`, and each is requested as above: whether some
+// established feed corresponds to it must be `readShared`, and whether every
+// one does `readAdmitted`.
+//
 // The request also runs with each mutant below in place of one of its steps
-// (`establishedMutants`, ContentMutants.lean, but for the two that change the
-// load), and each mutant must fail some vector: the vectors' `catches` in Lean
-// (EstablishedCases.lean), here.
+// (`establishedMutants`, ContentMutants.lean, but for the two that change
+// which writing feed is kept), and each mutant must fail some vector: the
+// vectors' `catches` in Lean (EstablishedCases.lean), here. A mutant that
+// changes the rule's writing feeds loads the rule again.
 import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bijections, canon, canonical, eraseDups, equivalent, form, formEdgeKey, formNum, keyEq, labelEq, usedGiven } from "./canonical.ts";
 import type { Form, Pairs } from "./canonical.ts";
-import { writingFeeds } from "./content-store.ts";
-import { countsAgree, establish, firstOfKeys, formCountsAgree, histogram, request, size } from "./established.ts";
-import type { Specification } from "./well-formed.ts";
+import { collapsed, specificationFeeds } from "./content-proof.ts";
+import { isFeedable, writingFeeds } from "./content-store.ts";
+import type { Rule } from "./content-store.ts";
+import { withDistinctLabels } from "./distinct-labels.ts";
+import { collapseSpecification, countsAgree, establish, firstOfKeys, formCountsAgree, histogram, repeatKey, request, size }
+    from "./established.ts";
+import type { Condition, Label, Match, Specification } from "./well-formed.ts";
+import { writings } from "./writings.ts";
 
 /** The request's steps, each one a mutant may change (`EstablishedMutant`, ContentMutants.lean). */
 interface Mutant {
@@ -37,6 +49,10 @@ interface Mutant {
     histogram: (f: Specification, r: Form, e: Specification) => boolean;
     correspondences: (f: Specification, r: Form, e: Specification) => Pairs[];
     firstFeed: boolean;
+    /** The rule's writing feeds, the load reads. */
+    writingFeeds: (rule: Rule) => Specification[];
+    /** A read's feeds, each a requested feed. */
+    readFeeds: (s: Specification) => Specification[];
 }
 
 /** The correspondences of `f` to `e`, labelling `r` in place of `f`'s request (`labelWith`). */
@@ -52,7 +68,33 @@ const reference: Mutant = {
         keyEq(histogram(gamma.map(p => p[0]), r), histogram(gamma.map(p => p[1]), form(e)))),
     correspondences: labelWith,
     firstFeed: false,
+    writingFeeds,
+    readFeeds: s => specificationFeeds(collapsed(s)),
 };
+
+/** `collapseMatches`, a match keeping the first of its conditions of each key under `key`, an existential condition's matches collapsed only if `deep` (`collapseMatchesWith`). */
+const collapseMatchesWith = (key: (L: Label[], c: Condition) => string, deep: boolean) => function go(L: Label[], ms: Match[]): Match[] {
+    return ms.map(m => {
+        L = [m.unknown, ...L];
+        const scope = L;
+        const cs = m.conditions.map((c): Condition => c.type === "path" || !deep ? c : { ...c, matches: go(scope, c.matches) });
+        return { unknown: m.unknown, conditions: firstBy((a, b) => key(scope, a) === key(scope, b), cs) };
+    });
+};
+/** A specification's matches collapsed as `collapseMatchesWith` does (`collapseSpecWith`). */
+const collapseSpecWith = (key: (L: Label[], c: Condition) => string, deep: boolean) => (s: Specification): Specification =>
+    ({ ...s, matches: collapseMatchesWith(key, deep)(s.given.map(g => g.label), s.matches) });
+/** A read's feeds, its specification renamed apart and changed by `K` (`readFeedsWith`). */
+const readFeedsWith = (K: (s: Specification) => Specification) => (s: Specification) =>
+    specificationFeeds(K(withDistinctLabels(s) as any));
+/** A rule's writing feeds, its share specification changed by `K` (`writingFeedsWith`). */
+const writingFeedsWith = (K: (s: Specification) => Specification) => (rule: Rule) =>
+    writings(K(rule.share)).filter(isFeedable).flatMap(specificationFeeds);
+const ident = (s: Specification) => s;
+const byRepeatKey = (L: Label[], c: Condition) => JSON.stringify(repeatKey(L, c));
+/** An existential condition by its flag and its unknowns' types (`countsKey`). */
+const byCounts = (_: Label[], c: Condition) =>
+    c.type === "path" ? JSON.stringify(c) : JSON.stringify([c.exists, c.matches.map(m => m.unknown.type)]);
 
 /** The first of each class under `same`, in order (`firstBy`). */
 const firstBy = <T>(same: (a: T, b: T) => boolean, xs: T[]): T[] =>
@@ -95,6 +137,19 @@ const mutants: [string, Partial<Mutant>][] = [
     ["request: deduplicate path conditions as written",
         { request: f => collapseWith((_, __, es) => eraseDups(es, (a, b) => isDeepStrictEqual(a, b)), sameKey, true)(givenNames(f), form(f)) }],
     ["request: no size check", { size: false }],
+    ["repeated: no collapse", { writingFeeds: writingFeedsWith(ident), readFeeds: readFeedsWith(ident) }],
+    ["repeated: collapse the read only", { writingFeeds: writingFeedsWith(ident) }],
+    ["repeated: collapse the rule only", { readFeeds: readFeedsWith(ident) }],
+    ["repeated: collapse the top level only",
+        { writingFeeds: writingFeedsWith(collapseSpecWith(byRepeatKey, false)), readFeeds: readFeedsWith(collapseSpecWith(byRepeatKey, false)) }],
+    ["repeated: collapse conditions written alike",
+        { writingFeeds: writingFeedsWith(collapseSpecWith((_, c) => JSON.stringify(c), true)),
+          readFeeds: readFeedsWith(collapseSpecWith((_, c) => JSON.stringify(c), true)) }],
+    ["repeated: collapse conditions whose counts agree",
+        { writingFeeds: writingFeedsWith(collapseSpecWith(byCounts, true)), readFeeds: readFeedsWith(collapseSpecWith(byCounts, true)) }],
+    ["repeated: collapse after building the feeds",
+        { writingFeeds: rule => writingFeedsWith(ident)(rule).map(collapseSpecification),
+          readFeeds: s => readFeedsWith(ident)(s).map(collapseSpecification) }],
     ["request: no histogram check", { histogram: () => true }],
     ["request: histogram with the givens in the order they are written",
         { histogram: (f, r, e) => keyEq(histogram(givenNames(f), r), histogram(givenNames(e), form(e))) }],
@@ -119,37 +174,54 @@ const vectorsDir = resolve(here, "../../vectors/established");
 const vectors = readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort()
     .map(file => JSON.parse(readFileSync(join(vectorsDir, file), "utf8")));
 
+/** What a vector answers, as the mutant `m` takes its steps; `est` the established feeds, when `m` loads as the reference does. */
+function run(m: Mutant, v: any, loaded?: Specification[]) {
+    const out: any = {};
+    let est = loaded;
+    if (est === undefined) {
+        const ws = m.writingFeeds({ share: v.share, user: null } as any);
+        est = establish(ws);
+        out.writingFeeds = ws.length;
+        out.established = est.length;
+        if (v.establishedFeeds !== undefined) out.establishedFeeds = asJson(est);
+    }
+    if (v.feed !== undefined) Object.assign(out, asJson(answer(m, est, v.feed)));
+    if (v.read !== undefined) {
+        const fs = m.readFeeds(v.read);
+        const shared = fs.map(f => answer(m, est!, f).correspondences.length > 0);
+        Object.assign(out, { readFeeds: asJson(fs), readShared: shared, readAdmitted: fs.length > 0 && shared.every(b => b) });
+    }
+    return { out, est };
+}
+
 const problems: string[] = [];
-const requests: [Specification, Specification[], unknown][] = [];
+const loads: [any, Specification[], any][] = [];
 for (const v of vectors) {
     const t0 = performance.now();
-    const ws = writingFeeds({ share: v.share, user: null } as any);
-    const est = establish(ws);
-    const t1 = performance.now();
-    if (ws.length !== v.writingFeeds) problems.push(`${v.name}: ${ws.length} writing feeds, expected ${v.writingFeeds}`);
-    if (est.length !== v.established) problems.push(`${v.name}: ${est.length} established feeds, expected ${v.established}`);
-    if (v.establishedFeeds !== undefined && !isDeepStrictEqual(asJson(est), v.establishedFeeds))
-        problems.push(`${v.name}: other established feeds`);
-    let timing = "";
-    if (v.feed !== undefined) {
-        const got = asJson(answer(reference, est, v.feed));
-        for (const field of ["requestSize", "counted", "sized", "candidates", "correspondences"])
-            if (!isDeepStrictEqual(got[field], v[field]))
-                problems.push(`${v.name}: ${field} ${JSON.stringify(got[field])}, expected ${JSON.stringify(v[field])}`);
-        requests.push([v.feed, est, got]);
-        timing = `, request ${(performance.now() - t1).toFixed(0)} ms`;
-    }
-    console.log(`  ${v.name}: load ${(t1 - t0).toFixed(0)} ms${timing}`);
+    const { out, est } = run(reference, v);
+    for (const [field, value] of Object.entries(out))
+        if (!isDeepStrictEqual(value, v[field]))
+            problems.push(`${v.name}: ${field} ${JSON.stringify(value)}, expected ${JSON.stringify(v[field])}`);
+    loads.push([v, est, out]);
+    console.log(`  ${v.name}: ${(performance.now() - t0).toFixed(0)} ms`);
 }
 for (const p of problems) console.log(`FAIL ${p}`);
 console.log(`${vectors.length - new Set(problems.map(p => p.split(":")[0])).size} of ${vectors.length} established feed vectors pass`);
 let missed = 0;
 for (const [label, change] of mutants) {
     const m = { ...reference, ...change };
-    if (requests.every(([f, est, got]) => isDeepStrictEqual(asJson(answer(m, est, f)), got))) {
+    const reloads = "writingFeeds" in change;
+    if (loads.every(([v, est, out]) => (reloads && v.established > 64) ||
+            isDeepStrictEqual(run(m, v, reloads ? undefined : est).out, reloads ? out : withoutLoad(out)))) {
         missed++;
         console.log(`FAIL no established feed vector catches the mutant "${label}"`);
     }
 }
 console.log(`${mutants.length - missed} of ${mutants.length} established feed request mutants caught`);
 process.exit(problems.length === 0 && missed === 0 ? 0 : 1);
+
+/** The answer but the load's fields. */
+function withoutLoad(out: any) {
+    const { writingFeeds: _, established: __, establishedFeeds: ___, ...rest } = out;
+    return rest;
+}

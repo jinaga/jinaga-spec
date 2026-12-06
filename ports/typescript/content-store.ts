@@ -58,7 +58,7 @@
 import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, usedGiven } from "./canonical.ts";
-import { candidates, establish, lazyRequest, requestCorrespondences } from "./established.ts";
+import { candidates, collapseSpecification, establish, lazyRequest, requestCorrespondences } from "./established.ts";
 import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
 import { isRootedDeep, writings } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
@@ -176,8 +176,8 @@ export function userProof(rule: Rule, a: Env): Proof | undefined {
 export const isFeedable = (w: Specification): boolean =>
     isRootedDeep(w) && specificationFeeds(w).every(f => isJoined(f));
 
-/** The writings of the rule's share specification that connect every feed (`Rule.connectedWritings`). */
-export const connectedWritings = (rule: Rule): Specification[] => writings(rule.share).filter(isFeedable);
+/** The writings of the rule's share specification, collapsed, that connect every feed (`Rule.connectedWritings`). */
+export const connectedWritings = (rule: Rule): Specification[] => writings(collapseSpecification(rule.share)).filter(isFeedable);
 
 /** Each rule's writing feeds and established feeds, computed once per rule object: a constant of the policy. */
 const writingFeedsCache = new WeakMap<Rule, Specification[]>(), establishedOf = new WeakMap<Rule, Specification[]>();

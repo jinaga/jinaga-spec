@@ -296,6 +296,8 @@ theorem Specification.collapsed_rooted {s : Specification} (h : ∀ d ∈ s.desc
     ∀ d ∈ s.collapsed.descendants, RootedMatches d.matchList :=
   Specification.collapse_rooted (withDistinctLabels_rooted h)
 
+theorem Specification.collapse_given (s : Specification) : s.collapse.given = s.given := rfl
+
 theorem Specification.collapsed_given (s : Specification) : s.collapsed.given = s.given := rfl
 
 /-! ## One key, one meaning -/
