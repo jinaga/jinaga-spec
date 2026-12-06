@@ -263,9 +263,10 @@ def levelKey (outer : List Name) (col : Name → List Nat) (o : List Name) (e : 
 
 /-- The graph refinement reads of a form inside the labels `outer`, the nodes
 `p` individualized: the outer labels coloured by their place, the other nodes
-by their type and the colour `col` gives them (`nodeKey`); an edge for each path condition from each end, labelled with
-the roles at that end and then at the other; and an edge from each outer label
-a node is merged into to itself, labelled with its type. -/
+by their type and the colour `col` gives them (`nodeKey`); an edge for each
+path condition from each end, labelled with the roles at that end and then at
+the other; and an edge from each outer label a node is merged into to itself,
+labelled with its type. -/
 def formGraph (outer : List Name) (col : Name → List Nat) (F : Form) (p : List Name) : CGraph where
   nodes := (outer ++ F.nodes.map (·.name)).eraseDups
   colour x := match indexIn x p with

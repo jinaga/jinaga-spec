@@ -41,6 +41,11 @@ theorem pointwise_of_map_eq {α β γ : Type} {k : α → γ} {k' : β → γ} :
     simp only [List.map_cons, List.cons.injEq] at h
     exact .cons h.1 (pointwise_of_map_eq h.2)
 
+theorem Pointwise.mem_zip {α β : Type} {R : α → β → Prop} :
+    ∀ {l l'}, Pointwise R l l' → ∀ z ∈ l.zip l', R z.1 z.2
+  | _, _, .nil, _, hz => by simp at hz
+  | _, _, .cons hab t, z, hz => (List.mem_cons.1 hz).elim (· ▸ hab) (t.mem_zip z)
+
 theorem Pointwise.filterMap {α β γ δ : Type} {R : α → β → Prop} {S : γ → δ → Prop} {φ : α → Option γ}
     {ψ : β → Option δ} (h : ∀ a b, R a b → Option.Rel S (φ a) (ψ b)) :
     ∀ {l l'}, Pointwise R l l' → Pointwise S (l.filterMap φ) (l'.filterMap ψ)
@@ -160,6 +165,10 @@ theorem Feed.start_some {x : Name} {e : Label × FactRef} (h : f.start x = some 
 theorem Feed.start_isSome {x : Name} : (f.start x).isSome ↔ x ∈ f.used.map (·.1.name) := by
   simp [Feed.start, List.find?_isSome]
 
+theorem Feed.form_names (f : Feed) :
+    f.form.nodes.map (·.name) = f.used.map (·.1.name) ++ f.spec.form.nodes.map (·.name) := by
+  rw [Feed.form, Form.withNodes_nodes, List.map_append, List.map_map]; rfl
+
 theorem Feed.start_of_mem (hf : f.spec.canonical = true) {e : Label × FactRef} (he : e ∈ f.used) :
     f.start e.1.name = some e := by
   have hnd : (f.used.map fun e : Label × FactRef => e.1.name).Nodup := f.names_used ▸ (canonical_spec hf).1
@@ -177,6 +186,11 @@ theorem Feed.form_wf (hf : f.spec.canonical = true) : f.form.Wf [] :=
 /-- The form's own nodes are no givens. -/
 theorem Feed.not_given (hf : f.spec.canonical = true) : ∀ l ∈ f.spec.form.nodes, l.name ∉ f.used.map (·.1.name) :=
   fun l hl h => (Specification.form_wf hf (.refl _)).2.1 l hl (f.names_used ▸ h)
+
+theorem Feed.start_node (hf : f.spec.canonical = true) {x : Name} (hx : x ∈ f.spec.form.nodes.map (·.name)) :
+    f.start x = none := by
+  obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hx
+  exact Option.not_isSome_iff_eq_none.1 fun h => f.not_given hf l hl (Feed.start_isSome.1 h)
 
 /-- Two nodes keyed alike: both givens, of one type and start fact, or
 neither. -/
@@ -221,18 +235,15 @@ theorem Feed.canonGivens_correspond (hf : f.spec.canonical = true) (hg : g.spec.
   have perm : ∀ {f : Feed}, f.spec.canonical = true → ∀ {o : List Name}, o.Perm (f.form.nodes.map (·.name)) →
       (o.filterMap f.start).Perm f.used ∧ (o.filter fun x => !(f.start x).isSome).Perm (f.spec.form.nodes.map (·.name)) := by
     intro f hf o ho
-    rw [Feed.form, Form.withNodes_nodes, List.map_append, List.map_map] at ho
-    have hu : ∀ x ∈ f.spec.form.nodes.map (·.name), f.start x = none := fun x hx => by
-      obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hx
-      exact Option.not_isSome_iff_eq_none.1 fun h => f.not_given hf l hl (Feed.start_isSome.1 h)
+    rw [f.form_names] at ho
     constructor
     · refine (ho.filterMap _).trans ?_
-      rw [List.filterMap_append, List.filterMap_eq_nil_iff.2 hu, List.append_nil, List.filterMap_map]
+      rw [List.filterMap_append, List.filterMap_eq_nil_iff.2 fun x => f.start_node hf, List.append_nil, List.filterMap_map]
       conv => rhs; rw [← List.filterMap_some (l := f.used)]
       exact .of_eq (filterMap_congr_mem fun e he => f.start_of_mem hf he)
     · refine (ho.filter _).trans ?_
       rw [List.filter_append, List.filter_eq_nil_iff.2 fun x hx => by simp [Feed.start_isSome.2 (by simpa using hx)],
-        List.filter_eq_self.2 fun x hx => by simp [hu x hx]]
+        List.filter_eq_self.2 fun x hx => by simp [f.start_node hf hx]]
       rfl
   have hnames := fun {f : Feed} => filterMap_map_eq_filter (φ := f.start) (g := (·.1.name)) fun _ _ h => (Feed.start_some h).2
   have heq := canon_sound f.form g.form [] [] f.colour g.colour hF hG rfl h
@@ -263,25 +274,8 @@ theorem Feed.canonGivens_correspond (hf : f.spec.canonical = true) (hg : g.spec.
   · rw [Form.equiv_congr _ _ (π' := o.zip o' ++ [].zip []) fun z => by
       simp only [List.mem_append, hpw.mem_zip_filter hiff, List.zip_nil_left, List.not_mem_nil, or_false]; exact or_comm]
     exact heq
+
 /-! ## One correspondence, one key -/
-
-/-- Two lists of givens with the same types and start facts place by place
-pair givens of the same type and start fact. -/
-theorem typeAndStart_halves : ∀ {p q : List (Label × FactRef)}, p.map typeAndStart = q.map typeAndStart →
-    ∀ z ∈ p.zip q, typeAndStart z.1 = typeAndStart z.2
-  | [], _, _, _, hz => by simp at hz
-  | _ :: _, [], h, _, _ => by simp at h
-  | _ :: _, _ :: _, h, z, hz => by
-    simp only [List.map_cons, List.cons.injEq] at h
-    rcases List.mem_cons.1 hz with rfl | hz
-    · exact h.1
-    · exact typeAndStart_halves h.2 z hz
-
-/-- A node of the form's own has no colour. -/
-theorem Feed.colour_node (hf : f.spec.canonical = true) {x : Name} (hx : x ∈ f.spec.form.nodes.map (·.name)) :
-    f.colour x = [] := by
-  obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hx
-  simp [Feed.colour, Option.not_isSome_iff_eq_none.1 fun h => f.not_given hf l hl (Feed.start_isSome.1 h)]
 
 /-- **One correspondence, one key**: the correspondence's bijection of the
 nodes, with its pairing of the givens, relates the forms with their givens as
@@ -290,17 +284,13 @@ theorem Feed.key_of_corresponds (hf : f.spec.canonical = true) (hg : g.spec.cano
     f.Corresponds g → f.key = g.key := by
   rintro ⟨p, q, hp, hq, ht, lam, h1, h2, -, heq⟩
   have hlen : p.length = q.length := by simpa using congrArg List.length ht
-  have hz := typeAndStart_halves ht
-  have hγ1 : ((p.map (·.1.name)).zip (q.map (·.1.name))).map (·.1) = p.map (·.1.name) :=
-    List.map_fst_zip (by simp [hlen])
-  have hγ2 : ((p.map (·.1.name)).zip (q.map (·.1.name))).map (·.2) = q.map (·.1.name) :=
-    List.map_snd_zip (by simp [hlen])
-  have hn : ∀ {f : Feed}, f.form.nodes.map (·.name) = f.used.map (·.1.name) ++ f.spec.form.nodes.map (·.name) := by
-    intro f; rw [Feed.form, Form.withNodes_nodes, List.map_append, List.map_map]; rfl
+  have hz := (pointwise_of_map_eq ht).mem_zip
   have k1 : ((lam ++ (p.map (·.1.name)).zip (q.map (·.1.name))).map (·.1)).Perm (f.form.nodes.map (·.name)) := by
-    rw [List.map_append, hγ1, hn]; exact (h1.append (hp.map _)).trans List.perm_append_comm
+    rw [List.map_append, List.map_fst_zip (by simp [hlen]), f.form_names]
+    exact (h1.append (hp.map _)).trans List.perm_append_comm
   have k2 : ((lam ++ (p.map (·.1.name)).zip (q.map (·.1.name))).map (·.2)).Perm (g.form.nodes.map (·.name)) := by
-    rw [List.map_append, hγ2, hn]; exact (h2.append (hq.map _)).trans List.perm_append_comm
+    rw [List.map_append, List.map_snd_zip (by simp [hlen]), g.form_names]
+    exact (h2.append (hq.map _)).trans List.perm_append_comm
   have hγ : ∀ c ∈ (p.map (·.1.name)).zip (q.map (·.1.name)), ∃ z ∈ p.zip q, c = (z.1.1.name, z.2.1.name) :=
     fun c hc => by rw [List.zip_map] at hc; obtain ⟨z, hz, rfl⟩ := List.mem_map.1 hc; exact ⟨z, hz, rfl⟩
   have hgs : sameUnder (labelRelated (lam ++ (p.map (·.1.name)).zip (q.map (·.1.name)))) (f.used.map (·.1))
@@ -319,7 +309,8 @@ theorem Feed.key_of_corresponds (hf : f.spec.canonical = true) (hg : g.spec.cano
     (fresh_iff.2 ⟨k1.nodup_iff.2 (f.form_wf hf).1, k2.nodup_iff.2 (g.form_wf hg).1, by simp⟩)
     (by rw [List.zip_nil_left, List.append_nil]; exact Form.withNodes_equiv hgs heq) fun c hc => ?_
   rcases List.mem_append.1 hc with hc | hc
-  · rw [f.colour_node hf (h1.mem_iff.1 (List.mem_map_of_mem hc)), g.colour_node hg (h2.mem_iff.1 (List.mem_map_of_mem hc))]
+  · simp [Feed.colour, f.start_node hf (h1.mem_iff.1 (List.mem_map_of_mem hc)),
+      g.start_node hg (h2.mem_iff.1 (List.mem_map_of_mem hc))]
   · obtain ⟨z, hz', rfl⟩ := hγ c hc
     obtain ⟨m1, m2⟩ := List.of_mem_zip hz'
     rw [f.colour_of_mem hf (hp.mem_iff.1 m1), g.colour_of_mem hg (hq.mem_iff.1 m2)]

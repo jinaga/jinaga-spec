@@ -1,7 +1,7 @@
 import JinagaSpec.CanonKey
 
 /-!
-# A feed's identity (jinaga-spec#115)
+# A feed's identity (jinaga-spec#115, #129)
 
 A replicator gives each feed a client subscribes to an identity, which the
 client sends back to read it (`GET /feeds/{hash}`), and by which a replicator
@@ -23,27 +23,24 @@ A feed (`Feed`) is a list of matches and its givens, each with the fact it
 starts from (`FactRef`, the fact's type and hash, as the wire names it). Only
 the givens its matches use count (`Feed.used`), as only they are in its form
 (`Specification.usedGiven`). Its identity is a hash of its **key**
-(`Feed.key`), a list of numbers:
+(`Feed.key`), a list of numbers: the canonical key (`Form.canon`,
+`Label.lean`) of the feed's form **with its used givens as nodes** too
+(`Feed.form`, `Form.withNodes`), inside no outer labels, **each given coloured
+by its start fact** (`Feed.colour`). The search colours every node by its type
+and that colour (`nodeKey`), so it tells givens apart by type and start fact
+as refinement tells any nodes apart, and orders the givens and the form's own
+nodes in one canonical labelling: no ordering of the givens is tried outside
+it. The key is the canonical key and never the order itself, since which of
+several leaves of one key the search ends on depends on how it explores. Two
+givens a symmetry of the form exchanges, of one type and start fact, are one
+orbit to the search, so a symmetric feed has the same identity under every
+assignment its symmetries allow, whichever was picked; givens of one type and
+one start fact that no symmetry exchanges are told apart by the form alone.
 
-1. **Order the givens.** For an ordering `o` of the used givens with their
-   start facts (`orderings`), write each given's type and start fact, in that
-   order (`entryKey`).
-2. **Key the form with its givens in that order**: the key of the canonical
-   order of the form's nodes inside the givens in the order `o`
-   (`Form.canon`, `Label.lean`), the canonical key and never the order itself,
-   since which of several leaves of one key the search ends on depends on how
-   it explores (`Feed.keyIn`).
-3. **Take the least key** over the orderings. The givens' types and start
-   facts come first, so only orderings that list them in the order of their
-   keys need be tried (`Feed.candidates`, `sortedBy`); among those, which
-   differ only on givens of one type with one start fact, the least key of
-   the form. They are built directly (`sortedOrderings`): the givens of the
-   least key in each order, followed by each such ordering of the rest, so
-   the cost is the product of the factorials of the sizes of the groups of
-   givens with one type and one start fact, not the factorial of their
-   number. Two orderings of givens a symmetry of the form exchanges give
-   the same key, so a symmetric feed has the same identity under every
-   assignment its symmetries allow, whichever was picked.
+The canonical order numbers the givens (`Feed.canonGivens`): for two feeds of
+one key, pairing their givens as their canonical orders number them is a
+correspondence (`Feed.canonGivens_correspond`), which a reader of both feeds
+can recover from the two numberings (jinaga-spec#134).
 
 **The identity** is the key written as a JSON array of decimal numbers with no
 spaces, `[1,1,103,...]` (the serialization: `Feed.text`, `keyText`); its UTF-8
@@ -52,16 +49,19 @@ bytes hashed with SHA-512; the digest in URL-safe base64 (RFC 4648 §5: `-` and
 `urlSafe(computeStringHash(text))` (`src/util/encoding.ts`, and `urlSafe` of
 `src/specification/feed-cache.ts`). It is **not** `computeObjectHash(key)`:
 jinaga.js's `canonicalize` writes a top-level array as an object,
-`{"0":...,"1":...}`, with its keys sorted as strings. The Lean model has no concrete hash: `lake exe vectors` computes it
-with the reference SHA-512 of `JinagaSpec/Sha512.lean`, and the port with
+`{"0":...,"1":...}`, with its keys sorted as strings. The Lean model has no
+concrete hash: `lake exe vectors` computes it with the reference SHA-512 of `JinagaSpec/Sha512.lean`, and the port with
 Node's. A feed that cannot be put in canonical form
 (`Specification.canonical`), or one of whose givens has no start fact, has no
 identity (`Feed.of`).
 
-**What is proved** (`Proofs/FeedIdentity.lean`, from the canonical key's
-iff, `canonKey_iff`): two canonical
-feeds have one key exactly when they are one form with the same start facts
-under a correspondence of their givens (`Feed.key_eq_iff`); and the text
+**What is proved** (`Proofs/FeedIdentity.lean`, from what the canonical key
+decides of a form whose nodes are coloured, `canon_sound`,
+`Form.key_complete`): two canonical feeds have one key exactly when they are
+one form with the same start facts under a correspondence of their givens
+(`Feed.key_eq_iff`), with no hypothesis beyond the feeds' Bool checks; the
+pairing of their givens in canonical order is such a correspondence
+(`Feed.canonGivens_correspond`); and the text
 determines the key (`keyText_inj`), so the same holds of the bytes hashed
 (`Feed.text_eq_iff`). The hash is taken to be collision resistant; that is not
 stated.
