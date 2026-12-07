@@ -29,6 +29,8 @@ import type { Form, Pairs } from "./canonical.ts";
 import { compareKeys, invariant } from "./label.ts";
 import type { Key } from "./label.ts";
 import type { Component, Condition, Label, Match, Projection, Specification } from "./well-formed.ts";
+import { isWellFormed } from "./well-formed.ts";
+import { isDistinctLabelsDeep } from "./distinct-labels.ts";
 
 type Edge = Form["edges"][number];
 
@@ -37,6 +39,25 @@ export const feedKey = (f: Specification): [Label[], Key] => {
     const gs = usedGiven(f);
     return [gs, canon(gs.map(l => l.name), form(f))[1]];
 };
+
+/**
+ * What a read's decisions read of one of its feeds (`Specification.readKey`,
+ * jinaga-spec#149): nothing of a feed that is not canonical; of a canonical
+ * one, its givens and its feed key. A legal renaming of a read apart keeps
+ * the keys of its feeds (`Specification.readKeys_relabel`).
+ */
+export const readKey = (f: Specification): string =>
+    canonical(f) ? JSON.stringify([f.given.map(g => labelPair(g.label)), feedKeyPairs(feedKey(f))]) : "none";
+
+/** A label as `[name, type]`, so a key's text does not depend on property order. */
+const labelPair = (l: Label): [string, string] => [l.name, l.type];
+
+/** A feed key with its givens as `[name, type]` pairs, ready to serialize. */
+export const feedKeyPairs = ([gs, k]: [Label[], Key]): [[string, string][], Key] => [gs.map(labelPair), k];
+
+/** It and each child specification are well formed and declare each label once, and its givens are named once (`Specification.isApart`). */
+export const isApart = (s: Specification): boolean =>
+    isWellFormed(s) && isDistinctLabelsDeep(s as any) && new Set(s.given.map(g => g.label.name)).size === s.given.length;
 
 const sameKey = ([gs, k]: [Label[], Key], [hs, l]: [Label[], Key]) =>
     gs.length === hs.length && gs.every((g, i) => g.name === hs[i].name && g.type === hs[i].type) && compareKeys(k, l) === 0;

@@ -4516,10 +4516,11 @@ end of `Proofs/Writings.lean`; all in `scripts/verify.sh`'s axioms list):
     and `Specification.collapsed_congr` says the same of two whose collapses
     are equal. These are idempotence facts: two reads that differ by the
     labels of a repeat (`undeletedTwice` and `undeletedDocuments`, `x1` and
-    `x`) have different collapses and are not covered. That a read's
-    decisions do not change under a legal renaming of its labels, which
-    would cover them, is not proved (jinaga-spec#149); the vectors check
-    the pair (`repeated-condition-read`).
+    `x`) have different collapses. They are covered since jinaga-spec#149
+    (below, "One read, written several ways"): `undeletedTwice_sameRead`
+    makes them one read, and `Policy.shares_undeletedTwice` and
+    `Policy.distributes_undeletedTwice` decide them alike under every
+    policy; the vectors check the pair too (`repeated-condition-read`).
   - *The rule side.* `Rule.writingFeeds_collapse` and
     `Rule.established_collapse` (no hypothesis): two rules whose normal
     forms collapse to one normal form have the same writing feeds and
@@ -4551,9 +4552,10 @@ algorithm needs it of its input: both sides rename apart before
 collapsing, so the theorems about what the server decides (`collapsed_*`,
 `Proof.feeds_collapsed`, the policy theorems) take only `WellFormed`.
 
-*Open.* The two unproved claims of (b): a rule's established feed keys when
-a repeat is written differently (jinaga-spec#148), and a read's decisions
-under a legal renaming of its labels (jinaga-spec#149).
+*Open.* The unproved claim of (b): a rule's established feed keys when a
+repeat is written differently (jinaga-spec#148). A read's decisions under a
+legal renaming of its labels (jinaga-spec#149) are proved for reads apart
+(below).
 
 *A rule that reuses a label stays connectable.* Requirement: a legal rule
 that loaded before #143 must still load. A share that reuses labels and
@@ -4627,6 +4629,150 @@ builds 2 and 3. It behaves as the "no collapse" mutant does. jinaga.js
 decides a read by `buildFeeds` on the read and on each rule
 (`DistributionEngine`), so it inherits #143: a rule and the rule with a
 condition repeated can share different reads.
+
+### One read, written several ways (jinaga-spec#149, 2026-12-07)
+
+A read's feed operations are to be functions of its class: two writings of
+one read are decided alike. This is the first slice: the equivalence, with
+two generators, and the two decisions.
+
+*Proved* (`JinagaSpec/Proofs/ReadClass.lean`, `JinagaSpec/Proofs/Relabel.lean`;
+all in `scripts/verify.sh`'s axioms list):
+
+- **The decisions read only the keys of a read's feeds.**
+  `Policy.shares_readKeys` and `Policy.distributes_readKeys`: two reads
+  whose feeds have the same keys, as a set, have the same answer from the
+  shape test, and, their givens bound to the same facts, from the fact
+  read's decision. A feed's key is `Specification.readKey` (`Content.lean`):
+  nothing of a feed that is not canonical, else its givens and its feed key
+  (`Rule.shares_readKey`, `Rule.covers_readKey`, through
+  `Specification.correspondences_readKey`). It is proved once and reused by
+  every generator.
+- **The class.** `SameRead` is the equivalence `ReadStep` generates, one
+  constructor per generator. `SameRead.lift` carries any equivalence each
+  step keeps to the whole class, so `SameRead.readKeys` and `SameRead.given`
+  are one line each, and `Policy.shares_sameRead` and
+  `Policy.distributes_sameRead` hold for every writing of a read. A later
+  generator is a new constructor of `ReadStep` with two proofs: that it
+  keeps the keys of the read's feeds (`ReadStep.readKeys`), and that it
+  keeps the givens, as a list, literally (`ReadStep.given`), since the
+  decisions bind the read's facts to its givens by position. Both present
+  generators keep the givens as written, so the second is `rfl`; a
+  generator that reorders or drops givens is not just a constructor, and
+  needs the decisions restated for facts bound by name. No statement names
+  renaming.
+- **Generator: collapsing a repeat** (`ReadStep.collapse`, every descendant
+  well formed): a read and its collapsed form have the same feeds
+  (`Specification.collapsed_collapsed`, #143).
+- **Generator: a legal renaming of a read apart** (`ReadStep.rename`, the
+  renamed read well formed): `Specification.readKeys_relabel`, the feeds of
+  the renamed read are the read's feeds renamed, the same list of keys. The
+  renamed read is then apart too (`Specification.Apart.relabel`). Its steps:
+  `Specification.collapse_relabel` (collapsing commutes with a legal
+  renaming: two conditions have one `repeatKey` after it exactly when they
+  had one before, `repeatKey_relabel`, from `levelForm_rewrites` and
+  `Form.key_complete`), `buildFeeds_legal` (building feeds commutes with
+  it), and `Specification.LegalRenaming.readKey` (each feed, renamed
+  legally, keeps its key, from `canon_rewrites`).
+- **The motivating pair.** `undeletedTwice_collapse`: `undeletedTwice`
+  collapses to `undeletedDocuments` with `x` named `x1`, the key of its
+  second negative condition being the first's by `repeatKey_relabel`. So
+  `undeletedTwice_sameRead`, and `Policy.shares_undeletedTwice` and
+  `Policy.distributes_undeletedTwice`.
+- **A read and the read renamed apart are one read.**
+  `SameRead.withDistinctLabels`: for a read whose descendants are well
+  formed, `s` and `withDistinctLabels s` collapse to the same read, so two
+  collapse steps relate them.
+
+*Decisions*, each from the requirements stated for the work:
+
+- **A feed's identity in the class is `readKey`, compared as a set (R2).**
+  The decisions read a feed only through its correspondences, and those
+  read only whether it is canonical, its givens and its feed key
+  (`Specification.correspondences_eq_feedKey`). `readKey` reads the givens
+  by name and holds no facts; `Feed.key` pairs the givens by start fact. On
+  their own the two are incomparable; with the same facts bound to the
+  givens, equal `readKey`s should give equal `Feed.key`s (argued, not
+  proved). Every present generator keeps the givens' names, so `readKey`
+  is the identity to prove equal: equal `readKey`s give equal decisions
+  with no graph facts in the statement. A set, not a multiset: `Policy.shares` and `Policy.distributes`
+  read the feeds through `List.all` and `isEmpty`, which see only
+  membership, and the walk can yield one identity many times
+  (jinaga-spec#151), so a multiset would tell apart writings the decisions
+  do not.
+- **A renaming is a step only from a read apart to a well-formed read
+  (R1).** `Specification.Apart`: every descendant well formed and
+  declaring each label once, the givens named once. On such reads renaming
+  apart (`withDistinctLabels`) changes nothing, so the collapse is the
+  collapsed form on both sides, and `levelForm_rewrites` needs the labels
+  in scope named once. The renamed read must be well formed, which a legal
+  renaming does not ensure: it may give an unknown a reserved name
+  (`renaming-to-a-reserved-name`). The rest of its being apart follows
+  (`Specification.Apart.relabel`), so the step asks only that.
+  The checks are `Specification.isApart` (`Specification.isApart_iff`),
+  ported as `isApart` (`ports/typescript/established.ts`), with the
+  negative vector `renaming-a-read-not-apart` (`readApart` false); and
+  `isWellFormedDeep` (`isWellFormedDeep_iff`), ported as `isWellFormed`,
+  with the negative vector `renaming-to-a-reserved-name`
+  (`renamedWellFormed` false).
+  A read that is not apart is related to the read renamed apart, by
+  collapsing (`SameRead.withDistinctLabels`). What is missing to rename it
+  is one lemma: that a legal renaming commutes with `collapsed` up to a
+  legal renaming between reads apart, that is, for `s` and `s.relabel f`
+  well formed and `f` legal for `s`, `(s.relabel f).collapsed` is
+  `s.collapsed.relabel g` for some `g` legal for `s.collapsed`. With it,
+  `ReadStep.rename` would need only well-formedness on both sides. It is
+  not short: `withDistinctLabels` picks fresh names from the names already
+  taken, so it does not commute with a renaming on the nose. The vector
+  `renaming-a-read-not-apart` is one such pair, in one class by collapse,
+  rename, collapse: evaluated, its renamed read collapses to its collapsed
+  read renamed, the collapsed read is apart and the renaming legal for it.
+  Proving that for the concrete pair needs a hand proof like
+  `undeletedTwice_collapse` (kernel evaluation does not reduce `collapsed`),
+  and is not done.
+- **Collapsing is a generator now, not later (R1, R4).** It is one line
+  (`collapsed_collapsed`), and without it the motivating pair, whose two
+  writings differ by a repeat and by a label, is in no class.
+- **`SameReadFeed` stays in `Policy.shared_count` and `checked_count`.**
+  It counts distinct feeds of one read, bound to the read's facts;
+  `readKey` holds no facts, so two feeds of one `readKey` bound to
+  different facts are two feeds the bound must count, and `readKey` cannot
+  replace it. Replacing it with `Feed.key` needs the feeds' start facts as
+  `FactRef`s, where the model has `FactId`s, and the implication
+  `SameReadFeed → Feed.key` equal, which is argued in its docstring, not
+  proved. Neither is cheap.
+
+*Mutants* (`establishedMutants`, `ContentMutants.lean`, and the port's
+runner), each pinned by a named vector (`vectors/established/`), and which
+part of the statement it breaks:
+
+| Mutant | Vector | Breaks |
+|---|---|---|
+| key a read's feeds by their text | `renamed-read` | `ReadStep.readKeys`: the renamed read's feeds have other texts, so `renamedSameKeys` is false |
+| relabel skips child specifications | `renamed-read-child` | `Specification.relabel` at every depth: the child names `d`, no longer in scope, and the renamed read is not well formed |
+| legality ignores the givens' names | `renaming-onto-a-given` | `LegalRenaming`'s injectivity on the givens: `d` named as the unused given `h` |
+| legality without injectivity | `renaming-merges-labels` | `LegalRenaming`'s injectivity: `x` named `d` |
+| legality lets a given be renamed | `renaming-moves-a-given` | `LegalRenaming`'s fixed givens: `g` named `h` in the matches only |
+
+Two more vectors break one hypothesis each on well-formed reads:
+`renaming-moves-onto-another-given` (`documentsOfFirstGroup` with `g` named
+`h`: both reads apart, the renaming not legal, and the keys of their feeds
+differ, `renamedSameKeys` false), so legality is needed and not only
+well-formedness; and `renaming-to-a-reserved-name` (above).
+
+A vector with `renaming` (`EstablishedCase.relabelBy`) gives the read
+renamed (`renamed`), whether the renaming is legal (`renamingLegal`),
+whether the read is apart (`readApart`), whether the renamed read is well
+formed (`renamedWellFormed`), and, when both are well formed, whether their
+feeds have the same keys (`renamedSameKeys`) and whether the renamed read is
+admitted (`renamedReadAdmitted`). Only when both are well formed, since the
+port builds no feeds of a read that is not. No existing vector changed.
+
+*Not proved.* Other generators: reordering matches and conditions, and
+replacing a condition by a Form-equivalent one (jinaga-spec#148). Renaming
+a read that is not apart, which waits on the lemma above: a legal renaming
+commutes with `collapsed` up to a legal renaming between reads apart. Not checked against jinaga.js: the
+`jinaga-conformance` runners were not run on the renamed reads.
 
 ### A read's feeds, checked lazily (jinaga-spec#144, 2026-12-07)
 

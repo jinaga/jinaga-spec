@@ -193,6 +193,11 @@ theorem flatMap_congr {l : List α} {g h : α → List β} (he : ∀ x ∈ l, g 
   congr 1
   exact List.map_congr_left he
 
+/-- A `flatMap` over a list's `attach` that reads only the values is the
+`flatMap` over the list. -/
+theorem flatMap_attach_val {α β : Type} {l : List α} (F : α → List β) : l.attach.flatMap (fun a => F a.1) = l.flatMap F := by
+  simp [List.flatMap_def]
+
 /-- Appending to a graph keeps every lookup the graph already answers. -/
 theorem Graph.factOf_append {g : Graph} (h : g.factOf k = some f) (g' : Graph) :
     (g ++ g').factOf k = some f := by

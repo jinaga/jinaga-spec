@@ -1,0 +1,112 @@
+{"writingFeeds": 2,
+ "source": "jinaga-spec#134",
+ "shareText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
+ "share":
+ {"projection": {"type": "fact", "label": "d"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "renamingLegal": false,
+ "renaming": [["d", "h"]],
+ "renamedWellFormed": false,
+ "renamedText":
+ "(g: Group, h: Group) {\n    h: Document [\n        h->group: Group = g\n    ]\n} => h\n",
+ "renamed":
+ {"projection": {"type": "fact", "label": "h"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "h"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "Group", "name": "h"}, "conditions": []}]},
+ "readText":
+ "(g: Group, h: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n} => d\n",
+ "readShared": [false],
+ "readFeedsText":
+ ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n"],
+ "readFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "readFeedCount": 1,
+ "readChecked": 1,
+ "readApart": true,
+ "readAdmitted": false,
+ "read":
+ {"projection": {"type": "fact", "label": "d"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "Group", "name": "h"}, "conditions": []}]},
+ "name": "renaming-onto-a-given",
+ "establishedFeedsText":
+ ["(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Deleted [\n        u1->document: Document = u0\n    ]\n}\n",
+  "(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n        !E {\n            u1: Deleted [\n                u1->document: Document = u0\n            ]\n        }\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Deleted", "name": "u1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "u0"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Deleted", "name": "u1"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "u0"}]}],
+       "exists": false}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "established": 2,
+ "description":
+ "The read `documentsOfFirstGroup`, which declares the given `h` and does not use it, with `d` named `h` (jinaga-spec#149). The renaming names an unknown as a given, so it is not legal (`Specification.LegalRenaming`), and the renamed read is not well formed. A legality check that tells apart the labels of the matches and projection but not the givens' names finds it legal."}

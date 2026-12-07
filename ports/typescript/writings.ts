@@ -171,7 +171,7 @@ const allLabels = (p: Projection): string[] => p.type !== "composite" ? [p.label
         [...declaredInMatches(c.matches), ...usedInMatches(c.matches), ...allLabels(c.projection)]);
 
 /** Each label `x` of the matches named `f(x)`, at every depth (`relabelMatches`). */
-const relabelMatches = (f: (x: string) => string, ms: Match[]): Match[] =>
+export const relabelMatches = (f: (x: string) => string, ms: Match[]): Match[] =>
     ms.map(m => ({ unknown: { ...m.unknown, name: f(m.unknown.name) }, conditions: relabelConditions(f, m.conditions) }));
 const relabelConditions = (f: (x: string) => string, cs: Condition[]): Condition[] =>
     cs.map(c => c.type === "path" ? { ...c, labelRight: f(c.labelRight) } : { ...c, matches: relabelMatches(f, c.matches) });
@@ -234,7 +234,7 @@ const edgesProjection = (ctx: Key[], p: Projection): LEdge[] => p.type !== "comp
 export const specEdges = (s: Specification): LEdge[] => [...edgesMatches([], s.matches), ...edgesProjection([], s.projection)];
 
 /** The labels of the matches and projection, at every depth (`Specification.labelsIn`). */
-const labelsIn = (s: Specification): string[] =>
+export const labelsIn = (s: Specification): string[] =>
     [...declaredInMatches(s.matches), ...usedInMatches(s.matches), ...allLabels(s.projection)];
 
 /** The specification with each label `x` of its matches and projection named `f(x)` (`Specification.relabel`). */

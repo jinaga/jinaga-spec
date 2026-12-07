@@ -152,6 +152,24 @@ def Specification.collapsed (s : Specification) : Specification := (withDistinct
 the feeds of its specification collapsed (`Specification.collapsed`). -/
 def Proof.feeds (p : Proof) : List Proof := p.spec.collapsed.feeds.map p.feedProof
 
+/-! ### A read's class (jinaga-spec#149) -/
+
+/-- **What a read's decisions read of one of its feeds**: nothing of a feed
+that is not canonical, which corresponds to no feed; of a canonical one, its
+givens and its feed key (`Specification.feedKey`). -/
+def Specification.readKey (f : Specification) : Option (List Label × List Label × List Nat) :=
+  if f.canonical then some (f.given, f.feedKey) else none
+
+/-- The keys of a read's feeds: what its decisions read of them. -/
+def Specification.readKeys (s : Specification) : List (Option (List Label × List Label × List Nat)) :=
+  s.collapsed.feeds.map Specification.readKey
+
+/-- Whether a read is apart (`Specification.Apart`, `Specification.isApart_iff`): it and
+each child specification are well formed and declare each label once, and its
+givens are named once. -/
+def Specification.isApart (s : Specification) : Bool :=
+  isWellFormedDeep s && isDistinctLabelsDeep s && decide (s.given.map (·.name)).Nodup
+
 /-- Every given is bound, the specification and each of its child
 specifications are well formed, the specification is connected
 (`isConnectedDeep`), and every match at any depth has a path condition
