@@ -55,15 +55,19 @@ export function firstOrder<T>(needs: (x: T, y: T) => boolean, n: number, xs: T[]
  * accepts there. `reach`: for each set, an order of it placed so, the first
  * item by position that can be placed last; `steps`: for each set `reach`
  * orders and each item that can be placed after it, the item's writings `ok`
- * accepts there, computed once; `tail`: for each set `reach` orders, an order
- * of the rest placed so after it, the first item by position that can be
- * placed next. The orders: the whole sequence (`tail` of the empty set), and
- * for each set `reach` orders and each item outside it that `cuts`, the set's
- * order, then each writing of the item `ok` accepts there, then the rest
- * (`tail`). Each order once. With no item that cuts, the sets are not
- * enumerated: the first order, each item in its first writing (no feed is cut
- * there, so `ok` accepts every writing). Cost: `2ⁿ` sets of `n` items, `n`
- * calls of `writes` and `ok` each, in a sequence with a cut.
+ * accepts there, computed once; `tail`: for each set `reach` orders, the
+ * positions of the rest in an order they can be placed in after it, the first
+ * item by position that can be placed next. The orders: the whole sequence
+ * (`tail` of the empty set), and for each set `reach` orders and each item
+ * outside it that `cuts`, the set's order, then each writing of the item `ok`
+ * accepts there, then the rest in `tail`'s order, each written after the
+ * prefix the order actually has, in its first writing `ok` accepts there, an
+ * order dropped if one has none (`complete`): every order returned is placed
+ * so. Each order once. With no item that cuts, the sets are not enumerated:
+ * the first order, each item in its first writing (no feed is cut there, so
+ * `ok` accepts every writing). Cost: `2ⁿ` sets of `n` items, `n` calls of
+ * `writes` and `ok` each, then `n` for each order returned, in a sequence
+ * with a cut.
  */
 export function prefixOrders<A, B>(items: B[], needs: (x: B, y: B) => boolean, cuts: (x: B) => boolean,
     writes: (o: A[], x: B) => A[], ok: (o: A[], x: A) => boolean, key: (o: A[]) => string): A[][] {
@@ -78,6 +82,7 @@ export function prefixOrders<A, B>(items: B[], needs: (x: B, y: B) => boolean, c
     const has = (T: number, i: number) => Math.floor(T / 2 ** i) % 2 === 1;
     const range = [...Array(n).keys()];
     const fits = (T: number, i: number) => !has(T, i) && range.every(j => j === i || has(T, j) || !needs(items[i], items[j]));
+    const accepted = (o: A[], i: number) => writes(o, items[i]).filter(x => ok(o, x));
     const reach: (A[] | undefined)[] = [], steps: A[][][] = [];
     for (let T = 0; T < N; T++) {
         let r: A[] | undefined = T === 0 ? [] : undefined;
@@ -87,24 +92,30 @@ export function prefixOrders<A, B>(items: B[], needs: (x: B, y: B) => boolean, c
             if (o !== undefined && x !== undefined) { r = [...o, x]; break; }
         }
         reach.push(r);
-        steps.push(range.map(i => r !== undefined && fits(T, i) ? writes(r, items[i]).filter(x => ok(r, x)) : []));
+        steps.push(range.map(i => r !== undefined && fits(T, i) ? accepted(r, i) : []));
     }
-    const tail: (A[] | undefined)[] = Array(N).fill(undefined);
+    const tail: (number[] | undefined)[] = Array(N).fill(undefined);
     for (let T = N - 1; T >= 0; T--) {
         if (T + 1 === N) { tail[T] = []; continue; }
         for (const i of range) {
-            const t = tail[T + 2 ** i], x = steps[T][i][0];
-            if (t !== undefined && x !== undefined) { tail[T] = [x, ...t]; break; }
+            const t = tail[T + 2 ** i];
+            if (t !== undefined && steps[T][i].length > 0) { tail[T] = [i, ...t]; break; }
         }
     }
-    const orders: A[][] = tail[0] !== undefined ? [tail[0]] : [];
+    const complete = (o: A[], is: number[]): A[] | undefined => {
+        for (const i of is) { const x = accepted(o, i)[0]; if (x === undefined) return undefined; o = [...o, x]; }
+        return o;
+    };
+    const orders: A[][] = [];
+    const push = (o: A[] | undefined) => { if (o !== undefined) orders.push(o); };
+    if (tail[0] !== undefined) push(complete([], tail[0]));
     for (let T = 0; T < N; T++) {
         const o = reach[T];
         if (o === undefined) continue;
         for (const i of range) {
             if (!cuts(items[i])) continue;
             const t = tail[T + 2 ** i];
-            if (t !== undefined) for (const x of steps[T][i]) orders.push([...o, x, ...t]);
+            if (t !== undefined) for (const x of steps[T][i]) push(complete([...o, x], t));
         }
     }
     const seen = new Set<string>();

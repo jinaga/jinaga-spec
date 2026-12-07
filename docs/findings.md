@@ -4399,10 +4399,18 @@ hypothesis. No new hypothesis on the input.
 ### Open claims
 
 - **The writings lose no feed** (`Rule.LosesNoFeed`, `Content.lean`,
-  jinaga-spec#145 item 1). Stated, not proved. Checked on the nine
+  jinaga-spec#145 item 1). Stated, not proved. Checked on the ten
   established vectors with `claims` (`losesNoFeedWith`, every order of
-  every walked sequence, `allOrders`). See "Cut orders by reachable prefix
-  sets" below.
+  every walked sequence, `allOrders`, each writing also renamed legally, as
+  that a legal renaming keeps a feed's key is proved only of a canonical
+  feed, `Specification.LegalRenaming.readKey`). See "Cut orders by
+  reachable prefix sets" below.
+- **What a step accepts after a set does not depend on the set's order.**
+  `prefixOrders` reads one order of each set and finds the rest after it;
+  that it finds every set some order reaches rests on this. Not proved;
+  checked on the same ten vectors (`setOnlyOrders`): every order of every
+  set placed, at every walked sequence, accepts the same writings of each
+  item after it.
 - **T7 for a rule as written** (`Rule.KeepsItsFeeds`, item 2). Stated, not
   proved, checked on the same vectors (`keepsItsFeedsWith`). It follows from
   item 1 once the rule's share collapsed is shown to be a writing of its
@@ -4433,6 +4441,13 @@ writings keep:
   (`tail`);
 - for each set and each item that cuts and fits after it, the set's order,
   each writing of the item accepted there, then the rest.
+
+Every order returned is placed so along its own prefix: the rest after the
+cut is written again after the prefix the order has, each item in its first
+writing accepted there, and an order is dropped if one has none
+(`complete`). So the writings' soundness, that each joins every feed it is
+kept for, does not rest on the unproved claim that acceptance reads only the
+set; only their completeness does.
 
 The sequences are a level's matches, a match's walked conditions, and a
 positive condition's lifted matches. Each nested sequence is ordered in the

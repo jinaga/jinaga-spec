@@ -1223,6 +1223,30 @@ def placeAll : Place := fun items needs writes _ o is =>
 /-- Every order of a sequence (`placeAll`). -/
 def allOrders : Orders := fun items needs _ writes ok => placeAll items needs writes ok [] (List.range items.length)
 
+/-- `prefixOrders`, if what `writes` and `ok` accept after a placed set does
+not depend on the set's order; else none (jinaga-spec#145). For every order
+of every set of the items placed so (each item after the items it needs, in
+a writing `ok` accepts there), the writings of each item `ok` accepts after
+it are compared with those after every other order of the same set.
+`prefixOrders` reads one order of each set (`reach`) and finds the rest after
+it (`tail`); its orders are placed so whatever the prefix (`complete`), but
+that it finds them all rests on this. -/
+def setOnlyOrders : Orders := fun items needs cuts writes ok =>
+  let n := items.length
+  let fitsU (used : List Nat) (i : Nat) : Bool :=
+    !used.contains i && (List.range n).all fun j => j == i || used.contains j || !needsAt items needs i j
+  let sig (p : List _) (used : List Nat) := (List.range n).map fun i =>
+    if fitsU used i then (items[i]?).toList.flatMap fun x => (writes p x).filter (ok p) else []
+  let rec go : Nat → List _ → List Nat → List (Nat × List (List _))
+    | 0, _, _ => []
+    | f + 1, p, used =>
+      let s := sig p used
+      ((used.map (2 ^ ·)).sum, s) :: ((List.range n).filter (fitsU used)).flatMap fun i =>
+        (s[i]?.getD []).flatMap fun w => go f (p ++ [w]) (used ++ [i])
+  let sorted := (go (n + 1) [] []).mergeSort fun a b => a.1 ≤ b.1
+  if (sorted.zip sorted.tail).all fun (a, b) => a.1 != b.1 || a.2 == b.2 then prefixOrders items needs cuts writes ok
+  else []
+
 mutual
   def levelWritingsWith (O : Orders) (nest : Bool → List (List Match) → List (List Match)) (given : List Label)
       (ctx : List (List Match)) (ms : List Match) : List (List Match) :=
@@ -1303,13 +1327,23 @@ def writingsWith (O : Orders) (nest : Bool → List (List Match) → List (List 
 def writingFeedsBy (O : Orders) (nest : Bool → List (List Match) → List (List Match)) (R : Rule) : List Specification :=
   ((writingsWith O nest R.share.normalize.collapsed).filter Specification.isFeedable).flatMap Specification.feeds
 
+/-- Each label of `s` but its givens, with `_r` after it: a legal renaming
+of the writings `losesNoFeedWith` reads, their labels being canonical. -/
+def renamedApart (s : Specification) : Name → Name := fun x => if s.given.any (·.name == x) then x else x ++ "_r"
+
 /-- The keys of the writing feeds `ws` include the key of every feed of every
-writing of the rule (`allOrders`) that joins every feed: `Rule.LosesNoFeed`,
-checked. -/
+writing of the rule (`allOrders`) that joins every feed, and of the same
+writing renamed legally (`renamedApart`): `Rule.LosesNoFeed`, checked. Its
+`w` ranges over the collapsed normal form renamed legally and reordered; the
+check reads every order of every walked sequence (`allOrders`, a negative
+condition's own matches, a set to its feeds, in one order) and one renaming
+of each, as that a legal renaming keeps a feed's key is proved only of a
+canonical feed (`Specification.LegalRenaming.readKey`). -/
 def losesNoFeedWith (ws : List Specification) (R : Rule) : Bool :=
   let keys := ws.map Specification.feedKey
   ((writingsWith allOrders (fun _ ctx => ctx) R.share.normalize.collapsed).filter Specification.isFeedable).all fun w =>
-    w.feeds.all fun f => keys.contains f.feedKey
+    w.isLegalRenaming (renamedApart w) && [w, w.relabel (renamedApart w)].all fun v =>
+      !v.isFeedable || v.feeds.all fun f => keys.contains f.feedKey
 
 /-- The keys of the writing feeds `ws` include the key of every feed of the
 rule's share specification, collapsed, if it is well formed and joins every

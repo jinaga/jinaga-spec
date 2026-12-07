@@ -26,8 +26,10 @@ conditions come before each cut, as a set, not their order. So the writings
 take, of the orders of a sequence the feeds walk in order, one for each set
 that some order can put before a cut with every feed cut so far joined, then
 the cut, then the rest in an order that joins every feed after it
-(`prefixOrders`): at most `1 + c · 2ⁿ⁻¹` orders of `n` items, `c` of them
-cuts, not `n!`, found in time exponential in `n` (`prefixOrders`, "Cost").
+(`prefixOrders`): at most `1 + c · 2ⁿ⁻¹` set and cut pairs of `n` items,
+`c` of them cuts, not `n!` orders, each giving one order for each writing of
+the cut accepted there; found in time exponential in `n` (`prefixOrders`,
+"Cost").
 
 **Which orders.** A set's order is not the first its scope allows
 (jinaga-spec#145). That order can put a match whose cut is a product (an
@@ -102,14 +104,18 @@ every item it `needs` is in the set; it is placed in one of its writings, as
   item, by position, that can be placed last, after the order of the rest.
 * `steps`: for each set `reach` orders and each item that can be placed
   after it, the item's writings `ok` accepts there, computed once.
-* `tail`: for each set `reach` orders, an order of the items outside it
-  placed so after it, if there is one: the first item, by position, that can
-  be placed next, then the order of the rest after it.
+* `tail`: for each set `reach` orders, the positions of the items outside it
+  in an order they can be placed in after it, if there is one: the first
+  item, by position, that can be placed next, then the rest after it.
 
 The orders: the whole sequence (`tail` of the empty set), and for each set
 `reach` orders and each item outside it that `cuts`, the set's order, then
-each writing of the item `ok` accepts there, then the rest (`tail`). Each
-order once.
+each writing of the item `ok` accepts there, then the rest in `tail`'s order.
+The rest is written after the prefix the order actually has (`complete`):
+each item in its first writing `ok` accepts after it, an order dropped if one
+has none. So every order returned is placed so, whatever `writes` and `ok`
+read of the prefix; that they read only its set is what makes `tail` find
+the rest (`Rule.LosesNoFeed`, not proved). Each order once.
 
 **With no item that cuts**, the sets are not enumerated: the sequence in its
 first order (`firstOrder`), each item in its first writing. No feed is cut
@@ -118,9 +124,10 @@ cut there, and with no negative condition there are none), and the sets'
 orders are this one: the same orders.
 
 **Cost.** In a sequence of `n` items some of which cut, `2ⁿ` sets, and for
-each set `reach` orders, `writes` and `ok` once for each of the `n` items:
-exponential in the items of one sequence with a cut, paid once per rule, when
-its policy is loaded (`Rule.writingFeeds`). -/
+each set `reach` orders, `writes` and `ok` once for each of the `n` items;
+then, for each order returned, `writes` and `ok` once for each item after
+the cut: exponential in the items of one sequence with a cut, paid once per
+rule, when its policy is loaded (`Rule.writingFeeds`). -/
 def prefixOrders {α β : Type} [BEq α] (items : List β) (needs : β → β → Bool) (cuts : β → Bool)
     (writes : List α → β → List α) (ok : List α → α → Bool) : List (List α) :=
   if !items.any cuts then
@@ -132,21 +139,24 @@ def prefixOrders {α β : Type} [BEq α] (items : List β) (needs : β → β �
   let fits (T i : Nat) : Bool := match items[i]? with
     | none => false
     | some x => !T.testBit i && (List.range n).all fun j => j == i || T.testBit j || !(items[j]?.any (needs x))
+  let accepted (o : List α) (i : Nat) : List α := (items[i]?).toList.flatMap fun x => (writes o x).filter (ok o)
   let stepsOf (steps : Array (Array (List α))) (T i : Nat) : List α := ((steps[T]?).bind (·[i]?)).getD []
   let (reach, steps) := (List.range N).foldl (fun ((reach, steps) : Array (Option (List α)) × Array (Array (List α))) T =>
     let r := if T == 0 then some [] else (List.range n).findSome? fun i =>
       if T.testBit i then (reach[T - 2 ^ i]?).join.bind fun o => (stepsOf steps (T - 2 ^ i) i).head?.map (o ++ [·])
       else none
-    (reach.push r, steps.push ((List.range n).map fun i => match r, items[i]? with
-      | some o, some x => if fits T i then (writes o x).filter (ok o) else []
-      | _, _ => []).toArray)) (#[], #[])
-  let tail : Array (Option (List α)) := (List.range N).reverse.foldl (fun acc T => acc.set! T
+    (reach.push r, steps.push ((List.range n).map fun i => match r with
+      | some o => if fits T i then accepted o i else []
+      | none => []).toArray)) (#[], #[])
+  let tail : Array (Option (List Nat)) := (List.range N).reverse.foldl (fun acc T => acc.set! T
     (if T + 1 == N then some [] else (List.range n).findSome? fun i =>
-      (acc[T + 2 ^ i]?).join.bind fun t => (stepsOf steps T i).head?.map (· :: t)))
+      (acc[T + 2 ^ i]?).join.bind fun t => if (stepsOf steps T i).isEmpty then none else some (i :: t)))
     (Array.replicate N none)
-  ((tail[0]?).join.toList ++ (List.range N).flatMap fun T => (reach[T]?).join.toList.flatMap fun o =>
+  let complete (o : List α) (is : List Nat) : Option (List α) :=
+    is.foldlM (fun o i => (accepted o i).head?.map (o ++ [·])) o
+  ((tail[0]?).join.toList.filterMap (complete []) ++ (List.range N).flatMap fun T => (reach[T]?).join.toList.flatMap fun o =>
     (List.range n).flatMap fun i => if items[i]?.any cuts then
-      (tail[T + 2 ^ i]?).join.toList.flatMap fun t => (stepsOf steps T i).map fun x => o ++ x :: t
+      (tail[T + 2 ^ i]?).join.toList.flatMap fun t => (stepsOf steps T i).filterMap fun x => complete (o ++ [x]) t
     else []).eraseDups
 
 /-- The match has a negative condition, at any depth of positive condition:

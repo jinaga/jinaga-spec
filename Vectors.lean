@@ -1225,6 +1225,8 @@ def checkEstablishedCases : IO Unit := do
     let holds (ws : List Specification) := losesNoFeedWith ws c.rule && keepsItsFeedsWith ws c.rule
     unless holds c.rule.writingFeeds do
       throw <| IO.userError s!"established case {c.name}: Rule.LosesNoFeed or Rule.KeepsItsFeeds fails"
+    unless writingFeedsBy setOnlyOrders (fun _ ctx => ctx) c.rule == c.rule.writingFeeds do
+      throw <| IO.userError s!"established case {c.name}: what a step accepts after a set depends on the set's order"
     for label in c.catches.filter fun l => l.startsWith "writings:" && l != "writings: keep each joined feed of every writing" do
       if let some (_, m) := establishedMutants.find? (·.1 == label) then
         if holds (m.writingFeeds c.rule) then
