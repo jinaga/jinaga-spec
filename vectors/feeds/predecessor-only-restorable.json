@@ -124,6 +124,7 @@
          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
          "labelRight": "d"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
-  "delivered": [3, 5]},
+  "delivered": [3, 5],
+  "built": 2},
  "description":
- "A group's document, reached as a predecessor, not deleted, and not flagged by any of 4 flags, each flag with an unflag, all of them predecessors. Only the deletion walks a successor edge, so the read has one feed. buildFeeds builds 2^6 − 1 partial feeds, 2^(n+2) − 1 for n flags, and drops all but that one; the walk (walkFeeds) builds only that one."}
+ "A group's document, reached as a predecessor, not deleted, and not flagged by any of 4 flags, each flag with an unflag, all of them predecessors. Only the deletion walks a successor edge, so the read has one feed. buildFeeds builds 2^6 − 1 partial feeds, 2^(n+2) − 1 for n flags, and drops all but that one; the walk (walkFeeds) builds 2 (`built`): the document's level, and the deletion's excluding feed, which is the feed."}

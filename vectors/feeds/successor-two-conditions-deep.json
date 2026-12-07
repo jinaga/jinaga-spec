@@ -80,6 +80,7 @@
          "rolesLeft": [{"predecessorType": "Hide", "name": "hide"}],
          "labelRight": "h"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
-  "delivered": [0, 1, 2, 4]},
+  "delivered": [0, 1, 2, 4],
+  "built": 4},
  "description":
  "A group's document, reached as a predecessor, unless flagged, where a hidden flag does not count unless unhidden. The flag and the hide are predecessors; only the unhide, two negative conditions inside the flag, walks a successor edge, so only the feed restored through the hide is kept. A walk that reads a branch's level but not its negative conditions drops it."}

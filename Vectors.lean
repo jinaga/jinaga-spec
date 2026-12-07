@@ -214,6 +214,39 @@ partial def resultsToJson (rs : List Result) : Json :=
   Json.arr (unique.map fun (_, .mk row cs) =>
     Json.mkObj [("row", rowToJson row), ("children", Json.arr (cs.map resultsToJson).toArray)]).toArray
 
+/-! ## How many partial feeds the walk builds
+
+The walk (`levelWalk`, `negWalk`, `projectionWalk`, `Walk.lean`) counted: one
+for each partial feed it builds, `P ++ level [m]` at each match of a level, the
+excluding feed `Q ++ level ns` at each negative condition it visits, and the
+filtered feed `addLast …` at each filtered branch it enters. A port counts the
+same (`built`, `ports/typescript/feed-builder.ts`), so a walk that builds
+every partial feed and then filters (`buildFeeds`) fails the vector. -/
+
+mutual
+  partial def levelBuilt (k : List Match → Nat) (kg : Bool) (P : List Match) : List Match → Nat
+    | [] => k P
+    | m :: rest => 1 + negBuilt (fun Q => levelBuilt k kg Q rest) (kg || deepWalks rest) (P ++ level [m]) (negativesOf [m])
+
+  partial def negBuilt (k : List Match → Nat) (kg : Bool) (Q : List Match) : List (List Match) → Nat
+    | [] => k Q
+    | ns :: rest =>
+      let after := kg || rest.any deepWalks
+      let E := Q ++ level ns
+      1 + (if walksSuccessor Q || after then 1 + negBuilt k kg (addLast (.existential false (level ns)) Q) rest else 0) +
+        ((negativesOf ns).map fun ns' =>
+          if walksSuccessor E || after || deepWalks ns' then levelBuilt (fun Q' => negBuilt k kg Q' rest) after E ns' else 0).sum
+end
+
+partial def projectionBuilt (p : Projection) (P : List Match) : Nat :=
+  (p.children.map fun (ms, q) =>
+    if walksSuccessor P || deepWalks ms || projectionGrows q then levelBuilt (projectionBuilt q) (projectionGrows q) P ms
+    else 0).sum
+
+/-- How many partial feeds the walk of `s` builds. -/
+def walkBuilt (s : Specification) : Nat :=
+  levelBuilt (projectionBuilt s.projection) (projectionGrows s.projection) [] s.matchList
+
 def feedVector (c : FeedCase) : Json :=
   let env := c.env
   -- A port renames reused labels before it builds feeds (jinaga/jinaga-spec#71).
@@ -233,6 +266,7 @@ def feedVector (c : FeedCase) : Json :=
     ("graph", Json.arr (c.graph.map factToJson).toArray),
     ("expected", Json.mkObj (renamed ++ [
       ("feeds", Json.arr ((buildFeeds s).map inverseToJson).toArray),
+      ("built", Lean.toJson (walkBuilt s)),
       ("delivered", Json.arr (((delivered s c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
       ("results", rowsToJson (c.spec.read c.graph env))] ++ nested))]
 
@@ -1121,7 +1155,8 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
             ("readFeeds", Json.arr (fs.map specificationToJson).toArray),
             ("readShared", Json.arr (fs.map fun f => Json.bool (shared est f)).toArray)] else []
       [("read", specificationToJson s), ("readText", Json.str (describeSpecification s))] ++ listed ++
-        [("readFeedCount", Lean.toJson fs.length), ("readChecked", Lean.toJson checked), ("readAdmitted", Json.bool admitted)]
+        [("readFeedCount", Lean.toJson fs.length), ("readChecked", Lean.toJson checked), ("readAdmitted", Json.bool admitted)] ++
+        (if c.countDistinct then [("readDistinct", Lean.toJson (fs.map Specification.feedKey).eraseDups.length)] else [])
   let readAdmitted (est : List Specification) : List Bool := c.read.toList.map fun s =>
     (m.admitRead est (shared est) (m.readFeeds s)).1
   let rewritten : List (String × Json) := match c.rewritten with

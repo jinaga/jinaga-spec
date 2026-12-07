@@ -133,10 +133,6 @@ export const respond = (code: Code, bytes?: string): Response =>
     : bytes === undefined ? { status: status[code], code } : { status: status[code], code, bytes };
 
 /**
- * Some given carries conditions. A child specification has its parent's givens
- * (`descendants`, ./well-formed.ts), so this covers every depth.
- */
-/**
  * The proof has a feed, and `check` admits each one (`Policy.shares`,
  * `Policy.distributes`), read lazily: the feeds are built and checked in
  * turn, and the first one refused refuses the proof, before any feed after
@@ -151,6 +147,10 @@ export function everyFeed(proof: Proof, check: (feed: Proof) => boolean): boolea
     return some;
 }
 
+/**
+ * Some given carries conditions. A child specification has its parent's givens
+ * (`descendants`, ./well-formed.ts), so this covers every depth.
+ */
 export const hasGivenConditions = (specification: Specification): boolean =>
     specification.given.some(g => (g.conditions ?? []).length > 0);
 

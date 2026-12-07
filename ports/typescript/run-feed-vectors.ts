@@ -17,12 +17,15 @@
 //       every depth (`feeds_cover`), and
 //    c. they deliver no fact the vector's feeds do not: a new client is not
 //       sent what the specification defers (`feeds_defer`).
-//    With PORT all must pass. Against jinaga.js, 2b must pass except on the
+//    With PORT all must pass, and a port that exports `walk` and `counter`
+//    must build as many partial feeds as `built`, walking the specification
+//    renamed apart. Against jinaga.js, 2b must pass except on the
 //    vectors named in `jinagaMisses`, and 2a and 2c are reported.
 import { deepStrictEqual } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { withDistinctLabels } from "./distinct-labels.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const jinagaJs = resolve(process.env.JINAGA_JS ?? join(here, "../../../jinaga.js"));
@@ -151,6 +154,16 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
     catch (e: any) { refused = e.message; }
     let same = true;
     try { deepStrictEqual(feeds, normalize(expectedFeeds)); } catch { same = false; }
+    // The port's walk builds as many partial feeds as the vector says
+    // (`built`): a walk that builds every one and then filters does not.
+    if (strict && implementation.counter !== undefined) {
+        implementation.counter.built = 0;
+        for (const _ of implementation.walk(withDistinctLabels(structuredClone(v.specification)))) { /* count */ }
+        if (implementation.counter.built !== v.expected.built) {
+            failures++;
+            console.log(`FAIL ${v.name}: the walk builds ${implementation.counter.built} partial feeds, expected ${v.expected.built}`);
+        }
+    }
     if (same) structural++;
     // Deferral: a new client is sent nothing the vector's feeds do not send.
     const sent = await deliver(v, feeds).catch(() => [] as number[]);

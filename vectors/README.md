@@ -211,7 +211,10 @@ does not (jinaga-spec#55), and a named case that does not is an error. An
 unused given passes (jinaga-spec#60), so `random-2` has one.
 
 The feeds are also what the walk makes (`walkFeeds`, `JinagaSpec/Walk.lean`,
-jinaga-spec#144). The walk builds no partial feed that `buildFeeds` drops.
+jinaga-spec#144). The walk enters no branch that yields nothing. `built` is
+how many partial feeds it builds: one at each match of a level, one at each
+negative condition it visits (the excluding feed), and one at each filtered
+branch it enters. A port's walk must build as many.
 Five vectors pin which branches it must enter, each named for the mutant of
 the walk it catches (`lake exe check-feeds mutants`):
 

@@ -57,7 +57,9 @@ the vector's feeds withhold, which is deferral. `feed-builder.ts` is the
 reference implementation, and must pass all three. It builds the feeds with
 the walk (`walkFeeds`, a generator, jinaga-spec#144). The walk yields
 `buildFeeds`' feeds in order, enters only a branch that yields a feed, and
-builds no more of them than the caller reads. It renames a specification
+builds them only as the caller reads them. It counts the partial feeds it
+builds (`counter`), and the runner holds the count to each vector's
+`built`. It renames a specification
 that repeats a label first (`distinct-labels.ts`, `withDistinctLabels`), and
 refuses one whose renaming `well-formed.ts`'s `isConnectedDeep` refuses, and `npm run vectors` holds
 that check to each well-formedness vector's `expected.connected`. Against jinaga.js's own

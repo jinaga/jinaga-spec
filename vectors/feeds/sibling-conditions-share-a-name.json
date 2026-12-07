@@ -125,6 +125,7 @@
          "exists": false}]}],
      "given":
      [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]}}],
-  "delivered": [1, 2, 3, 4, 5]},
+  "delivered": [1, 2, 3, 4, 5],
+  "built": 3},
  "description":
  "An account with no freeze and with a mirror, each condition declaring y. The feeds are those of the renamed specification (withDistinctLabels), whose second y is y2."}

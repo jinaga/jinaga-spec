@@ -251,12 +251,15 @@ mutual
   decreasing_by neg_decreasing
 end
 
-/-- A feed walks at least one successor edge: some path condition of its
-matches walks from the unknown. -/
-def traversesSuccessors (feed : Specification) : Bool :=
-  feed.matchList.any fun m => m.conditions.any fun
+/-- Some match walks a successor edge: some path condition of it walks from
+the unknown. -/
+def walksSuccessor (ms : List Match) : Bool :=
+  ms.any fun m => m.conditions.any fun
     | .path pc => !pc.rolesLeft.isEmpty
     | .existential .. => false
+
+/-- A feed walks at least one successor edge. -/
+def traversesSuccessors (feed : Specification) : Bool := walksSuccessor feed.matchList
 
 /-- The feeds a positive feed `P`, one that completes its level, goes on to:
 itself, and then the feeds of each child specification of the projection,

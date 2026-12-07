@@ -71,6 +71,7 @@
          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
          "labelRight": "d"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
-  "delivered": [3, 5]},
+  "delivered": [3, 5],
+  "built": 4},
  "description":
  "A group's document, reached as a predecessor, unless flagged or deleted. Only the deletion, the condition after the flag, walks a successor edge: the walk goes on past the flag because a condition still to walk walks one."}

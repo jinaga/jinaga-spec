@@ -120,6 +120,7 @@
          "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
          "labelRight": "e"}]}],
      "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}}],
-  "delivered": [1, 2, 3, 4]},
+  "delivered": [1, 2, 3, 4],
+  "built": 4},
  "description":
  "An event with no delete, and its names, the condition and the match both declaring n. The feeds are those of the renamed specification, whose match is n2."}

@@ -348,6 +348,7 @@
          "exists": false}]}],
      "given":
      [{"label": {"type": "Restaurant", "name": "r"}, "conditions": []}]}}],
-  "delivered": [1, 2, 3, 4, 5, 6, 7]},
+  "delivered": [1, 2, 3, 4, 5, 6, 7],
+  "built": 10},
  "description":
  "jinaga.js's vector: servers not terminated unless rehired, and their current rates. The negative condition and the child specification both declare sr; the child's is sr2 in the renamed specification."}

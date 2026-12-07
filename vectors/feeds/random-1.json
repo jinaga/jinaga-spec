@@ -295,6 +295,7 @@
          "rolesLeft": [{"predecessorType": "C", "name": "c"}],
          "labelRight": "u1"}]}],
      "given": [{"label": {"type": "R", "name": "p1"}, "conditions": []}]}}],
-  "delivered": [1, 2, 4, 5, 6, 7]},
+  "delivered": [1, 2, 4, 5, 6, 7],
+  "built": 6},
  "description":
  "A random specification shaped like an application's, and a graph on which each of its levels delivers a fact."}

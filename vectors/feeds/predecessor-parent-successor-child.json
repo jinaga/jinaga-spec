@@ -77,6 +77,7 @@
          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
          "labelRight": "d"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
-  "delivered": [3, 6]},
+  "delivered": [3, 6],
+  "built": 4},
  "description":
  "A group's document, reached as a predecessor, unless flagged, with a child specification of its comments. Only the child walks a successor edge: the walk goes on past the flag because the projection that follows adds a feed that walks one."}

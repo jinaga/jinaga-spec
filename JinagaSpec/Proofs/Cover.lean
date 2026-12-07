@@ -1135,7 +1135,7 @@ theorem feeds_settled {s : Specification} (hwf : WellFormed s) (hd : DistinctLab
     | path pc =>
       refine ⟨pc, ?_, ?_⟩
       · obtain ⟨u, cs⟩ := m0; exact List.mem_filter.mpr ⟨hc, rfl⟩
-      · simp only [traversesSuccessors, List.any_eq_true, not_exists, not_and, Bool.not_eq_true] at ht
+      · simp only [traversesSuccessors, walksSuccessor, List.any_eq_true, not_exists, not_and, Bool.not_eq_true] at ht
         simpa using ht m0 hm0 (.path pc) hc
     | existential => simp [Condition.isPath] at hp
 

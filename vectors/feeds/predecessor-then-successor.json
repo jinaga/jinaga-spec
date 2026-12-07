@@ -69,6 +69,7 @@
          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
          "labelRight": "d"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
-  "delivered": [3, 6]},
+  "delivered": [3, 6],
+  "built": 4},
  "description":
  "A group's document, reached as a predecessor, unless flagged, and its comments. The flag's excluding feed walks no successor edge and is dropped; the filtered branch goes on to the comments, a successor. A walk that enters a branch only when its partial feed already walks a successor edge loses the comments' feed."}

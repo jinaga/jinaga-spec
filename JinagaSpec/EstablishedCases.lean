@@ -253,6 +253,21 @@ def projectTags (ps : List Name) : Specification :=
       .specification s!"tags{p}" [unknown s!"t{p}" "Tag" [path [role "document" "Document"] "d", path [role "project" "Project"] p]]
         (fact s!"t{p}")))
 
+/-- A group's documents, not deleted unless restored, under `n` deletion
+conditions that share `K` restorations (`R0 … R{K-1}`) and each have one of
+their own (`S{i}`): `(g: Group) { d: Document [ d->group: Group = g,
+!E { x1: Deleted [ x1->document: Document = d, !E { a1_0: R0 [ a1_0->deleted: Deleted = x1 ] }, …,
+!E { s1: S1 [ s1->deleted: Deleted = x1 ] } ] }, … ] } => d`. The conditions
+differ, so none is collapsed; their levels are one, and so are the shared
+restorations. So the walk yields one feed along several paths: a filter
+taken twice, and two conditions restored through the same restoration in
+either order (jinaga-spec#144, the reviewer's family). -/
+def sharedRestorations (n K : Nat) : Specification :=
+  spec [("g", "Group")] [unknown "d" "Document" (path [role "group" "Group"] "g" :: (List.range' 1 n).map fun i =>
+    notExists [unknown s!"x{i}" "Deleted" ([path [role "document" "Document"] "d"] ++
+      (List.range K).map (fun j => notExists [unknown s!"a{i}_{j}" s!"R{j}" [path [role "deleted" "Deleted"] s!"x{i}"]]) ++
+      [notExists [unknown s!"s{i}" s!"S{i}" [path [role "deleted" "Deleted"] s!"x{i}"]]])])] (fact "d")
+
 structure EstablishedCase where
   name : String
   description : String
@@ -269,6 +284,9 @@ structure EstablishedCase where
   /-- Whether the vector gives whether the loader finds the rule connectable
   (`Rule.isConnectable`). -/
   connectable : Bool := false
+  /-- Whether the vector gives how many of the read's feeds are distinct
+  (`readDistinct`, by `Specification.feedKey`). -/
+  countDistinct : Bool := false
   /-- The established feed mutants (`establishedMutants`) it must catch. -/
   catches : List String := []
 
@@ -398,7 +416,12 @@ def establishedCases : List EstablishedCase := [
     description := "The rule `projectTags [q]`, a group's documents and their tags in a project, with 2 established feeds, and the read `projectTags [p1, p2, p3, p4]`, the tags in each of 4 projects (jinaga-spec#144). Its 5 feeds are distinct, each shared, the 4 tag feeds by one established feed at different givens, and the read is admitted. So a read has more distinct feeds than its policy has established feeds: a limit of a read's feeds to the rule's established feeds refuses a read the policy admits (docs/findings.md)."
     rule := { share := projectTags ["q"], user := none }
     read := some (projectTags ["p1", "p2", "p3", "p4"])
-    catches := ["read: refuse a read with more feeds than the rule has established feeds"] }
+    catches := ["read: refuse a read with more feeds than the rule has established feeds"] },
+  { name := "read-shared-restorations"
+    description := "The rule and the read `sharedRestorations 3 1`: three deletion conditions sharing one restoration, each with one of its own (jinaga-spec#144). The read has 40 feeds, of which 31 are distinct (`readDistinct`): the walk yields some feeds along more than one path. The read is admitted, and all 40 are checked. With n conditions and K shared restorations the feeds grow as (K + 2)^n and the distinct ones as about 2^n · C(n + K, K) (121 and 75 at n = 4, K = 1, measured with the port; the rule's load takes too long for a vector there). Whether the walk can yield each distinct feed once is open (docs/findings.md)."
+    rule := { share := sharedRestorations 3 1, user := none }
+    read := some (sharedRestorations 3 1)
+    countDistinct := true }
 ]
 
 end JinagaSpec

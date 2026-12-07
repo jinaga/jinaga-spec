@@ -227,6 +227,7 @@
          "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
          "labelRight": "e"}]}],
      "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}}],
-  "delivered": [1, 2, 3, 4, 5, 6, 7, 8]},
+  "delivered": [1, 2, 3, 4, 5, 6, 7, 8],
+  "built": 10},
  "description":
  "restore-revoked-and-unrevoked with the other revocation undone too. The restore stands, the delete is cancelled, and the name is a result, delivered through the restoring feed. Its tuple binds an unrevoke. A tuple that binds no unrevoke would have been there before the last one arrived, while the event was deleted, so withholding the name in restore-revoked-and-unrevoked would take a tuple binding every unrevoke (exact_deferral_impossible)."}

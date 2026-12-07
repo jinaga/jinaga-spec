@@ -4696,9 +4696,13 @@ the requester's form, and the policy does not bound that form.
   or when something the branch can add does (`deepWalks`,
   `projectionGrows`, read from the specification alone).
   - `walkFeeds_eq`: the walk makes `buildFeeds`' feeds, in the same order.
-  - `levelWalk_ne_nil`, `negWalk_ne_nil`: every branch the walk enters
-    yields a feed. So it builds no more partial feeds than it yields, times
-    the depth of its recursion.
+  - `levelWalk_ne_nil`, `negWalk_ne_nil`: the walk enters no branch that
+    yields nothing (proved). It still builds a partial feed it may not keep
+    at each node it visits: the excluding feed, to test it, and the filtered
+    one when it goes on filtered. So the work between two feeds it yields is
+    polynomial in the specification: an argument, not a theorem. The feed
+    vectors pin how many partial feeds it builds (`built`), and the port's
+    walk must build as many (`npm run feeds`, with `PORT`).
   - The port yields the feeds from a generator (`walkFeeds`,
     `ports/typescript/feed-builder.ts`). Admission stops at the first
     refused feed (`everyFeed`, `content-store.ts`).
@@ -4741,6 +4745,12 @@ named vector.
 | read: admit at the first shared feed | `repeated-conditions-that-differ` |
 | read: refuse a read with more feeds than the rule has established feeds (the count bound per rule) | `read-many-children` |
 
+The port is held to the same laziness. The established runner decides each
+read with the production `everyFeed` (`content-store.ts`) and a check that
+counts, so an admission that checks every feed fails `readChecked`. The
+feed runner counts the partial feeds the port's walk builds against
+`built`, so a walk that builds every partial feed and then filters fails.
+
 The other mutants first proposed are not mutants of this design:
 
 - "No dedup" is the design (D3).
@@ -4761,6 +4771,10 @@ The other mutants first proposed are not mutants of this design:
   - `read-many-children`: 5 feeds against 2 established, all shared,
     admitted.
 
+  - `read-shared-restorations`: the reviewer's family below at n = 3,
+    K = 1: 40 feeds, 31 distinct (`readDistinct`), all 40 checked,
+    admitted.
+
   A read vector now gives `readFeedCount` and `readChecked`. It lists the
   feeds (`readFeeds`, `readFeedsText`, `readShared`) only when there are 16
   or fewer.
@@ -4772,8 +4786,15 @@ walk can yield exponentially more feeds than are distinct.
 - Take conditions `c_1 … c_n` that share restoration options `r_1 … r_K`,
   each with a distinct `s_i` of its own. The walk yields about `(K + 2)^n`
   feeds, against about `2^n · C(n + K, K)` distinct ones.
-- The repeats arise because a filter written at a different place gives the
-  same feed, and so does a different given bound to the same start fact.
+- The repeats arise because the conditions' levels are one: a filter taken
+  twice is the filter taken once, and two conditions restored through the
+  same restoration in either order give one feed
+  (`read-shared-restorations`). A different given bound to the same start
+  fact is another source.
+- Measured with the port (the reviewer's scripts): 121 feeds against 75
+  distinct at n = 4, K = 1. With K near n, a permitted read's cost, its
+  feeds times the policy's established feeds, grows faster than any
+  polynomial in the policy.
 - For every one of them to be admitted, the policy must share each distinct
   feed, so it needs that many established feeds. So the cost of a permitted
   read is polynomial in its distinct feeds, which the policy bounds, but the

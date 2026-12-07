@@ -37,7 +37,7 @@ import { bijections, canon, canonical, correspondences, eraseDups, equivalent, f
 import { descendants } from "./well-formed.ts";
 import type { Form, Pairs } from "./canonical.ts";
 import { collapsed, specificationFeeds } from "./content-proof.ts";
-import { connectedWritings, isConnectable, isFeedable, isKeyRunnable, writingFeeds } from "./content-store.ts";
+import { connectedWritings, everyFeed, isConnectable, isFeedable, isKeyRunnable, writingFeeds } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { collapseSpecification, countsAgree, establish, feedKey, firstOfKeys, formCountsAgree, histogram, repeatKey, request, size }
@@ -235,11 +235,23 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
     if (v.read !== undefined) {
         const fs = m.readFeeds(v.read);
         const shared = (f: Specification) => answer(m, est!, f).correspondences.length > 0;
-        const [readAdmitted, readChecked] = m.admitRead(est, shared, fs);
+        // The reference decides the read with the production store's own
+        // lazy admission (`everyFeed`), counting the feeds it checks, so an
+        // admission that builds or checks every feed fails `readChecked`.
+        const [readAdmitted, readChecked] = m === reference ? decideLazily(v.read, shared) : m.admitRead(est, shared, fs);
         if (fs.length <= 16) Object.assign(out, { readFeeds: asJson(fs), readShared: fs.map(shared) });
         Object.assign(out, { readFeedCount: fs.length, readChecked, readAdmitted });
+        if (v.readDistinct !== undefined) out.readDistinct = new Set(fs.map(f => JSON.stringify(feedKey(f)))).size;
     }
     return { out, est };
+}
+
+/** The read decided by `everyFeed` (content-store.ts), and how many of its feeds it checked. */
+function decideLazily(read: Specification, shared: (f: Specification) => boolean): [boolean, number] {
+    let checked = 0;
+    const givens = read.given.map((_, i) => i + 1);
+    const admitted = everyFeed({ specification: read, givens } as any, f => { checked++; return shared(f.specification); });
+    return [admitted, checked];
 }
 
 /** Whether the read of feeds `fs` is admitted, as the mutant decides it. */

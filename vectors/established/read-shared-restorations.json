@@ -1,0 +1,196 @@
+{"writingFeeds": 1920,
+ "source": "jinaga-spec#134",
+ "shareText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x1: Deleted [\n                x1->document: Document = d\n                !E {\n                    a1_0: R0 [\n                        a1_0->deleted: Deleted = x1\n                    ]\n                }\n                !E {\n                    s1: S1 [\n                        s1->deleted: Deleted = x1\n                    ]\n                }\n            ]\n        }\n        !E {\n            x2: Deleted [\n                x2->document: Document = d\n                !E {\n                    a2_0: R0 [\n                        a2_0->deleted: Deleted = x2\n                    ]\n                }\n                !E {\n                    s2: S2 [\n                        s2->deleted: Deleted = x2\n                    ]\n                }\n            ]\n        }\n        !E {\n            x3: Deleted [\n                x3->document: Document = d\n                !E {\n                    a3_0: R0 [\n                        a3_0->deleted: Deleted = x3\n                    ]\n                }\n                !E {\n                    s3: S3 [\n                        s3->deleted: Deleted = x3\n                    ]\n                }\n            ]\n        }\n    ]\n} => d\n",
+ "share":
+ {"projection": {"type": "fact", "label": "d"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x1"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "R0", "name": "a1_0"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+              "labelRight": "x1"}]}],
+          "exists": false},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "S1", "name": "s1"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+              "labelRight": "x1"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "R0", "name": "a2_0"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+              "labelRight": "x2"}]}],
+          "exists": false},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "S2", "name": "s2"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+              "labelRight": "x2"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x3"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "R0", "name": "a3_0"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+              "labelRight": "x3"}]}],
+          "exists": false},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "S3", "name": "s3"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+              "labelRight": "x3"}]}],
+          "exists": false}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "readText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x1: Deleted [\n                x1->document: Document = d\n                !E {\n                    a1_0: R0 [\n                        a1_0->deleted: Deleted = x1\n                    ]\n                }\n                !E {\n                    s1: S1 [\n                        s1->deleted: Deleted = x1\n                    ]\n                }\n            ]\n        }\n        !E {\n            x2: Deleted [\n                x2->document: Document = d\n                !E {\n                    a2_0: R0 [\n                        a2_0->deleted: Deleted = x2\n                    ]\n                }\n                !E {\n                    s2: S2 [\n                        s2->deleted: Deleted = x2\n                    ]\n                }\n            ]\n        }\n        !E {\n            x3: Deleted [\n                x3->document: Document = d\n                !E {\n                    a3_0: R0 [\n                        a3_0->deleted: Deleted = x3\n                    ]\n                }\n                !E {\n                    s3: S3 [\n                        s3->deleted: Deleted = x3\n                    ]\n                }\n            ]\n        }\n    ]\n} => d\n",
+ "readFeedCount": 40,
+ "readDistinct": 31,
+ "readChecked": 40,
+ "readAdmitted": true,
+ "read":
+ {"projection": {"type": "fact", "label": "d"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x1"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "R0", "name": "a1_0"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+              "labelRight": "x1"}]}],
+          "exists": false},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "S1", "name": "s1"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+              "labelRight": "x1"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "R0", "name": "a2_0"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+              "labelRight": "x2"}]}],
+          "exists": false},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "S2", "name": "s2"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+              "labelRight": "x2"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x3"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "R0", "name": "a3_0"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+              "labelRight": "x3"}]}],
+          "exists": false},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "S3", "name": "s3"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
+              "labelRight": "x3"}]}],
+          "exists": false}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "name": "read-shared-restorations",
+ "established": 37,
+ "description":
+ "The rule and the read `sharedRestorations 3 1`: three deletion conditions sharing one restoration, each with one of its own (jinaga-spec#144). The read has 40 feeds, of which 31 are distinct (`readDistinct`): the walk yields some feeds along more than one path. The read is admitted, and all 40 are checked. With n conditions and K shared restorations the feeds grow as (K + 2)^n and the distinct ones as about 2^n · C(n + K, K) (121 and 75 at n = 4, K = 1, measured with the port; the rule's load takes too long for a vector there). Whether the walk can yield each distinct feed once is open (docs/findings.md)."}

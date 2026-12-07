@@ -115,9 +115,17 @@ const projectionGrows = (projection: Projection): boolean =>
  */
 type Walk = (feed: Match[]) => Generator<Match[]>;
 
+/**
+ * How many partial feeds the walk has built: one at each match of a level,
+ * at each negative condition it visits (the excluding feed), and at each
+ * filtered branch it enters. The feed vectors pin it (`built`).
+ */
+export const counter = { built: 0 };
+
 function* levelWalk(k: Walk, kg: boolean, P: Match[], matches: Match[]): Generator<Match[]> {
     if (matches.length === 0) { yield* k(P); return; }
     const [m, ...rest] = matches;
+    counter.built++;
     yield* negWalk(Q => levelWalk(k, kg, Q, rest), kg || deepWalks(rest), [...P, ...level([m])], negativesOf([m]));
 }
 
@@ -127,9 +135,12 @@ function* negWalk(k: Walk, kg: boolean, Q: Match[], negs: Match[][]): Generator<
     const after = kg || rest.some(deepWalks);
     const lvl = level(ns);
     const E = [...Q, ...lvl];
+    counter.built++;
     if (walksSuccessor(E)) yield E;
-    if (walksSuccessor(Q) || after)
+    if (walksSuccessor(Q) || after) {
+        counter.built++;
         yield* negWalk(k, kg, addLast({ type: "existential", exists: false, matches: lvl }, Q), rest);
+    }
     for (const canceller of negativesOf(ns))
         if (walksSuccessor(E) || after || deepWalks(canceller))
             yield* levelWalk(Q2 => negWalk(k, kg, Q2, rest), after, E, canceller);

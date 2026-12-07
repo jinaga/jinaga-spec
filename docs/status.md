@@ -399,8 +399,9 @@ last checked; check the issue before acting on one.
 
 - jinaga-spec#144 (2026-12-07), for review on branch
   `claude/busy-knuth-o90u1a-read-feed-count`. A read's feeds are walked
-  (`walkFeeds`, equal to `buildFeeds`: `walkFeeds_eq`) without building a
-  partial feed that is dropped, and checked in that order; the read is
+  (`walkFeeds`, equal to `buildFeeds`: `walkFeeds_eq`), entering no branch
+  that yields nothing (`levelWalk_ne_nil`; polynomial delay between feeds is
+  an argument, not a theorem), and checked in that order; the read is
   refused at the first no rule shares or covers (`Policy.shares_lazily`,
   `Policy.distributes_lazily`). The distinct feeds a policy shares of one
   read are at most `Σ (k(m+1))^k` over its established feeds

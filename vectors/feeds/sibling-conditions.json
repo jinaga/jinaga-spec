@@ -228,6 +228,7 @@
          "exists": false}]}],
      "given":
      [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]}}],
-  "delivered": [1, 2, 3, 4]},
+  "delivered": [1, 2, 3, 4],
+  "built": 8},
  "description":
  "An account with no unthawed freeze and a mirror that is not retired. The mirror joins the account; the restoring feed for a thawed freeze goes on to the mirror's condition."}

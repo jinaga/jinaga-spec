@@ -1,6 +1,7 @@
 import JinagaSpec.Admit
 import JinagaSpec.Proofs.Walk
 import JinagaSpec.Proofs.Established
+import JinagaSpec.Proofs.Content
 
 /-!
 # Admitting a read lazily: the same answer, and what it checks
@@ -98,25 +99,20 @@ theorem length_le_of_labels {α β : Type} [DecidableEq β] {r : α → α → P
 /-- The facts a read binds lie among its givens'. -/
 theorem bindGivens_mem (s : Specification) (facts : List FactId) (n : Name) :
     s.bindGivens facts n ∈ none :: facts.map some := by
-  rw [Specification.bindGivens]
-  generalize s.given.map (·.name) = names
-  induction names generalizing facts with
-  | nil => simp
-  | cons a names ih =>
-    cases facts with
-    | nil => simp
-    | cons b facts =>
-      simp only [List.zip_cons_cons, List.lookup_cons]
-      split
-      · simp
-      · rcases List.mem_cons.1 (ih facts) with h | h
-        · exact h ▸ .head _
-        · exact .tail _ (.tail _ h)
+  cases h : s.bindGivens facts n with
+  | none => exact .head _
+  | some id => exact .tail _ (List.mem_map_of_mem (mem_of_lookup_zip h))
 
-/-- **Two feeds of a read are one feed**, taking their used givens in the
-order declared: of the same types, bound by the read (`env`) to the same
-facts, and with one canonical key inside them: for canonical feeds, one
-form under the pairing of the givens in that order (`canonKey_iff`). -/
+/-- **A sufficient condition for two feeds of a read to be one feed**,
+finer than one identity (`Feed.key`): their used givens, taken in the order
+declared, have the same types and are bound by the read (`env`) to the same
+facts, and the feeds have one canonical key inside them; for canonical
+feeds, one form under the pairing of the givens in that order
+(`canonKey_iff`). One identity allows any pairing of the givens that keeps
+their types and start facts; this fixes the declared order. For canonical
+feeds it implies one identity, by `canonKey_iff` and `Feed.key_eq_iff` (an
+argument, not a theorem here). So a list of feeds of distinct identities is
+pairwise not `SameReadFeed`, and `Policy.shared_count` bounds it. -/
 def SameReadFeed (env : Env) (f f' : Specification) : Prop :=
   f.usedGiven.map (·.type) = f'.usedGiven.map (·.type) ∧
     f.usedGiven.map (env ·.name) = f'.usedGiven.map (env ·.name) ∧
