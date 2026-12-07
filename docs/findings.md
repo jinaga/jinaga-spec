@@ -4644,6 +4644,24 @@ has one identity. R3: no arbitrary limits. R4: the policy's complexity
 bounds the cost of a permitted request, and a refused request costs no
 more than that bound plus a polynomial in the request's length.
 
+What is proved, and what is not (R4):
+
+- The decisions are unchanged: lazy admission decides what `Policy.shares`
+  and `Policy.distributes` decide (`Policy.shares_lazily`,
+  `Policy.distributes_lazily`).
+- A refused read stops at the first feed no rule shares or covers
+  (`checkedUntil`); every feed checked before it is shared
+  (`checked_shared`).
+- The shared feeds of one read, no two of them `SameReadFeed`, number at
+  most `Σ (k(m + 1))^k` over the policy's established feeds
+  (`Policy.shared_count`, `Policy.checked_count`): polynomial in the read's
+  givens `m`, of a degree `k` the policy bounds.
+- R4 is not met for permitted reads with shared restorations. The walk can
+  yield one feed identity superpolynomially many times: 121 feeds against
+  75 distinct at n = 4, K = 1 (measured with the port), and 40 against 31 at
+  n = 3, K = 1 (`read-shared-restorations`). A permitted read checks every
+  one. This is open as jinaga-spec#151.
+
 **Measured** (the TypeScript port before and after, on one machine):
 
 | Family | Feeds | Before | After |
@@ -4676,12 +4694,16 @@ the requester's form, and the policy does not bound that form.
   `Policy.shared_count`: `Σ (k(m + 1))^k` over the policy's established
   feeds, where `k` is an established feed's used givens and `m` the read's
   givens. It is polynomial in the read's givens, of a degree the policy
-  bounds, and does not depend on how many conditions the read has.
+  bounds, and does not depend on how many conditions the read has. It
+  counts distinct feeds (no two `SameReadFeed`), not the feeds the walk
+  yields (see D6).
 - **D2. No count check** (R3, R4). Refusing at the first feed that is not
-  shared already implies the bound. Every feed checked before it is shared
-  (`checked_shared`), so its distinct feeds are within
-  `Policy.shared_count` (`Policy.checked_count`). A count check as well
-  would refuse nothing more.
+  shared already implies the bound on distinct feeds. Every feed checked
+  before it is shared (`checked_shared`), so its distinct feeds are within
+  `Policy.shared_count` (`Policy.checked_count`). A count check on distinct
+  feeds as well would refuse nothing more. A count check on the feeds the
+  walk yields, repeats included, would refuse permitted reads (R3), so it is
+  no answer to D6 either.
 - **D3. No deduplication by identity before the check** (R4, measured).
   Computing a read feed's key labels the requester's form. The checks that
   `Rule.request_cost` bounds (counts, then size, then histogram) run before
@@ -4710,6 +4732,20 @@ the requester's form, and the policy does not bound that form.
   `Policy.shares` and `Policy.distributes` decide (`Policy.shares_lazily`,
   `Policy.distributes_lazily`, through `walkFeeds_eq`). No rule or read
   changes meaning, and every existing vector passes unchanged.
+- **D6. R4 for permitted reads with shared restorations is left open, as
+  jinaga-spec#151** (R4, decided 2026-12-07). The walk yields one identity
+  along several paths, superpolynomially many in the reviewer's family
+  below, and a permitted read checks every one. Two options were taken:
+  (a) record R4 as not met there, in this change; and (b) enumerate each
+  identity once, as its own issue (#151). That needs a canonical multiset
+  enumeration of the restorations of interchangeable conditions, each
+  going on into its own walk, and a proof that two canonical choices never
+  give one identity. Not taken: (c) pruning, after a level is filtered,
+  every later condition of the same level (by `repeatKey`, no labelling).
+  It removes the repeats of a filter taken twice, but leaves the `K^n`
+  orders in which conditions take shared restorations, so it does not meet
+  R4. It changes `buildFeeds`, and so every proof about feeds, for a
+  partial gain.
 
 **Theorems** (`Proofs/Walk.lean`, `Proofs/Admit.lean`):
 
@@ -4779,9 +4815,10 @@ The other mutants first proposed are not mutants of this design:
   feeds (`readFeeds`, `readFeedsText`, `readShared`) only when there are 16
   or fewer.
 
-**Open: repeats.** `Policy.shared_count` counts distinct feeds. Lazy
-admission checks feeds as the walk yields them, repeats included, and the
-walk can yield exponentially more feeds than are distinct.
+**Open: repeats (jinaga-spec#151; R4 not met for permitted reads).**
+`Policy.shared_count` counts distinct feeds. Lazy admission checks feeds as
+the walk yields them, repeats included, and the walk can yield exponentially
+more feeds than are distinct.
 
 - Take conditions `c_1 … c_n` that share restoration options `r_1 … r_K`,
   each with a distinct `s_i` of its own. The walk yields about `(K + 2)^n`
@@ -4795,14 +4832,8 @@ walk can yield exponentially more feeds than are distinct.
   distinct at n = 4, K = 1. With K near n, a permitted read's cost, its
   feeds times the policy's established feeds, grows faster than any
   polynomial in the policy.
-- For every one of them to be admitted, the policy must share each distinct
-  feed, so it needs that many established feeds. So the cost of a permitted
-  read is polynomial in its distinct feeds, which the policy bounds, but the
-  degree grows with `K`.
-- That a walk can yield each distinct feed once, with a delay polynomial in
-  the policy, is not proved. It would need partial feeds deduplicated by a
-  key fixed on the labels in scope, and a congruence of `levelForm` under
-  extension.
+- That a walk can yield each distinct feed once is not proved, and is
+  jinaga-spec#151 (D6). Deduplicating by key is ruled out by D3.
 - A refused read costs, by D4, the feeds up to and including the first one
   refused. By D2 and `Policy.checked_count` the distinct feeds among them
   are bounded; how many they are with repeats is not.

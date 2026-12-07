@@ -8,11 +8,14 @@ import JinagaSpec.Proofs.Content
 
 `Proof.walkFeeds_eq` and `all_take_checked`: checking a read's feeds in the
 order the walk yields them, up to the first refused, decides what
-`Policy.shares` and `Policy.distributes` decide. `Policy.shared_count`: the
-distinct feeds a policy shares, of one read, are at most a sum over the
-policy's established feeds, polynomial in the read's givens, of degree at
-most an established feed's used givens. So are those checked before a read
-is decided, each of them shared (`checked_shared`).
+`Policy.shares` and `Policy.distributes` decide. `Policy.shared_count`: a
+read's shared feeds, no two of them `SameReadFeed`, are at most a sum over
+the policy's established feeds, polynomial in the read's givens, of degree
+at most an established feed's used givens. So are those checked before a
+read is decided, each of them shared (`checked_shared`,
+`Policy.checked_count`). These count distinct feeds. How many feeds a
+permitted read checks, repeats included, is not bounded here: the walk can
+yield one identity superpolynomially many times (jinaga-spec#151).
 -/
 namespace JinagaSpec
 
@@ -118,15 +121,17 @@ def SameReadFeed (env : Env) (f f' : Specification) : Prop :=
     f.usedGiven.map (env ·.name) = f'.usedGiven.map (env ·.name) ∧
     (f.form.canon (f.usedGiven.map (·.name))).2 = (f'.form.canon (f'.usedGiven.map (·.name))).2
 
-/-- **A read's distinct shared feeds are bounded by the policy**
-(jinaga-spec#144): of feeds of a read `p` that some rule of `P` shares, no
-two one feed, there are at most `Σ (k · (m + 1))^k` over the policy's
-established feeds, `k` an established feed's used givens and `m` the read's
-givens. Each such feed corresponds to an established feed `e`, and is
-determined by `e`, the order of `e`'s givens it pairs with its own, and the
-facts the read binds to them. So the distinct feeds a requester can have
-admitted grow polynomially in its givens, to a degree the policy bounds, and
-not at all in the number of its conditions. -/
+/-- **A read's distinct shared feeds are polynomial in its givens, of a
+degree the policy bounds** (jinaga-spec#144): of feeds of a read `p` that
+some rule of `P` shares, no two of them `SameReadFeed`, there are at most
+`Σ (k · (m + 1))^k` over the policy's established feeds, `k` an established
+feed's used givens and `m` the read's givens. Each such feed corresponds to
+an established feed `e`, and is determined by `e`, the order of `e`'s givens
+it pairs with its own, and the facts the read binds to them. The bound does
+not depend on how many conditions the read has. It counts distinct feeds,
+not the feeds the walk yields: those can repeat one identity
+superpolynomially many times, so it does not bound what admitting a
+permitted read checks (jinaga-spec#151). -/
 theorem Policy.shared_count (P : Policy) (p : Proof) {fs : List Specification}
     (hs : ∀ f ∈ fs, P.rules.any (·.shares f) = true)
     (hd : fs.Pairwise fun f f' => ¬SameReadFeed (p.spec.bindGivens p.givens) f f') :
@@ -177,9 +182,11 @@ theorem Policy.shared_count (P : Policy) (p : Proof) {fs : List Specification}
         exact congrArg (·, _) (beq_iff_eq.1 hk).symm
     · simp at hγ
 
-/-- **What lazy admission checks is bounded by the policy, counted by
-distinct feed**: the feeds of a read checked before it is decided are each
-shared, so no more of them are distinct than `Policy.shared_count` allows. -/
+/-- **The distinct feeds lazy admission checks are within
+`Policy.shared_count`**: the feeds of a read checked before it is decided
+are each shared, so no more of them are distinct (no two `SameReadFeed`)
+than `Policy.shared_count` allows. Their number with repeats is not bounded
+here (jinaga-spec#151). -/
 theorem Policy.checked_count (P : Policy) (p : Proof) {fs : List Specification}
     (hfs : ∀ f ∈ fs, ∃ q ∈ p.walkFeeds.take (checkedUntil (fun q => P.rules.any (·.shares q.spec)) p.walkFeeds - 1),
       q.spec = f)

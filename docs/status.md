@@ -403,11 +403,15 @@ last checked; check the issue before acting on one.
   that yields nothing (`levelWalk_ne_nil`; polynomial delay between feeds is
   an argument, not a theorem), and checked in that order; the read is
   refused at the first no rule shares or covers (`Policy.shares_lazily`,
-  `Policy.distributes_lazily`). The distinct feeds a policy shares of one
-  read are at most `Σ (k(m+1))^k` over its established feeds
-  (`Policy.shared_count`), polynomial in the read's givens. Open: whether
-  the feeds checked, counted with their repeats, are polynomial in the
-  policy (`docs/findings.md`, "A read's feeds, checked lazily").
+  `Policy.distributes_lazily`); decisions are unchanged. A read's shared
+  feeds, no two `SameReadFeed`, are at most `Σ (k(m+1))^k` over the
+  policy's established feeds (`Policy.shared_count`): polynomial in the
+  read's givens, of a degree the policy bounds. R4 is not met for permitted
+  reads with shared restorations: the walk can yield one identity
+  superpolynomially many times (121 against 75 distinct at n = 4, K = 1;
+  40 against 31 in `read-shared-restorations`), and a permitted read checks
+  every one. Open as jinaga-spec#151 (`docs/findings.md`, "A read's feeds,
+  checked lazily", D6).
 
 - jinaga-spec#143 (2026-12-06), merged in #147. A repeated condition is
   collapsed before any feed is built, after renaming apart: a rule's share
