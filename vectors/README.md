@@ -844,8 +844,9 @@ Three mutants of the decision are caught:
 A read vector with `renaming` (jinaga-spec#149, `Proofs/ReadClass.lean`)
 gives the read with its labels renamed (`renamed`, `renamingOf` of the
 pairs), whether the renaming is legal (`renamingLegal`,
-`Specification.isLegalRenaming`), whether the read and the renamed read are
-apart (`readApart`, `renamedApart`, `Specification.isApart`), and, when both
+`Specification.isLegalRenaming`), whether the read is apart (`readApart`,
+`Specification.isApart`), whether the renamed read is well formed
+(`renamedWellFormed`, `isWellFormedDeep`), and, when both
 are well formed, whether their feeds have the same keys as a set
 (`renamedSameKeys`, `Specification.readKey`) and whether the renamed read is
 admitted (`renamedReadAdmitted`). Five mutants are caught: key a read's

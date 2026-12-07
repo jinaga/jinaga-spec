@@ -23,11 +23,11 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "renamingLegal": true,
  "renaming": [["x", "x1"], ["d", "doc"]],
+ "renamedWellFormed": true,
  "renamedText":
  "(g: Group) {\n    doc: Document [\n        doc->group: Group = g\n        !E {\n            x1: Deleted [\n                x1->document: Document = doc\n            ]\n        }\n    ]\n} => doc\n",
  "renamedSameKeys": true,
  "renamedReadAdmitted": true,
- "renamedApart": true,
  "renamed":
  {"projection": {"type": "fact", "label": "doc"},
   "matches":
@@ -150,4 +150,4 @@
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
  "established": 2,
  "description":
- "The rule `undeletedDocuments` and the read `undeletedDocuments` with `x` named `x1` and `d` named `doc` (jinaga-spec#149). The renaming is legal and both reads are apart, so the renamed read's feeds are the read's feeds renamed and have the same keys (`Specification.readKeys_relabel`), and it is admitted as the read is (`Policy.shares_sameRead`). Keyed by their text, the two reads' feeds differ."}
+ "The rule `undeletedDocuments` and the read `undeletedDocuments` with `x` named `x1` and `d` named `doc` (jinaga-spec#149). The renaming is legal, the read is apart and the renamed read well formed, so the renamed read's feeds are the read's feeds renamed and have the same keys (`Specification.readKeys_relabel`), and it is admitted as the read is (`Policy.shares_sameRead`). Keyed by their text, the two reads' feeds differ."}

@@ -288,7 +288,8 @@ structure EstablishedCase where
   (`readDistinct`, by `Specification.feedKey`). -/
   countDistinct : Bool := false
   /-- A renaming of the read's labels, as pairs (`renamingOf`): the read
-  renamed, whether the renaming is legal, whether both reads are apart, and,
+  renamed, whether the renaming is legal, whether the read is apart and the
+  renamed read well formed, and,
   when both are well formed, whether their feeds have the same keys and the
   renamed read's admission (jinaga-spec#149). -/
   relabelBy : List (Name × Name) := []
@@ -418,13 +419,13 @@ def establishedCases : List EstablishedCase := [
     connectable := true
     catches := ["repeated: compare a writing with the share at every descendant, canonical or not"] },
   { name := "renamed-read"
-    description := "The rule `undeletedDocuments` and the read `undeletedDocuments` with `x` named `x1` and `d` named `doc` (jinaga-spec#149). The renaming is legal and both reads are apart, so the renamed read's feeds are the read's feeds renamed and have the same keys (`Specification.readKeys_relabel`), and it is admitted as the read is (`Policy.shares_sameRead`). Keyed by their text, the two reads' feeds differ."
+    description := "The rule `undeletedDocuments` and the read `undeletedDocuments` with `x` named `x1` and `d` named `doc` (jinaga-spec#149). The renaming is legal, the read is apart and the renamed read well formed, so the renamed read's feeds are the read's feeds renamed and have the same keys (`Specification.readKeys_relabel`), and it is admitted as the read is (`Policy.shares_sameRead`). Keyed by their text, the two reads' feeds differ."
     rule := { share := undeletedDocuments, user := none }
     read := some undeletedDocuments
     relabelBy := [("x", "x1"), ("d", "doc")]
     catches := ["renaming: key a read's feeds by their text"] },
   { name := "renamed-read-child"
-    description := "The rule `documentsWithComments` and the same specification as the read, whose comments are a child specification, with `d` named `e` and `c` named `k` (jinaga-spec#149). The renaming reaches into the child specification, so the renamed read is apart, its feeds have the read's keys, and both are admitted. Renamed at the top level only, the child still names `d`, which is no longer in scope, and declares `c`, which its projection no longer names: the renamed read is not well formed."
+    description := "The rule `documentsWithComments` and the same specification as the read, whose comments are a child specification, with `d` named `e` and `c` named `k` (jinaga-spec#149). The renaming reaches into the child specification, so the renamed read is well formed, its feeds have the read's keys, and both are admitted. Renamed at the top level only, the child still names `d`, which is no longer in scope, and declares `c`, which its projection no longer names: the renamed read is not well formed."
     rule := { share := documentsWithComments, user := none }
     read := some documentsWithComments
     relabelBy := [("d", "e"), ("c", "k")]
@@ -448,10 +449,20 @@ def establishedCases : List EstablishedCase := [
     relabelBy := [("g", "h")]
     catches := ["renaming: legality lets a given be renamed"] },
   { name := "renaming-a-read-not-apart"
-    description := "The read with `linkedFromA` and then the same condition from `B` under the same labels (`linkedFromBReused`), with `d` named `e` (jinaga-spec#149). It declares `a` and `b` twice, so it is not apart, and a renaming is a generator of `SameRead` only between reads apart (`ReadStep.rename`): no theorem says the renamed read is decided alike. On this read it is."
+    description := "The read with `linkedFromA` and then the same condition from `B` under the same labels (`linkedFromBReused`), with `d` named `e` (jinaga-spec#149). It declares `a` and `b` twice, so it is not apart, and a renaming is a generator of `SameRead` only from a read apart (`ReadStep.rename`): no theorem says the renamed read is decided alike. On this read it is. The two are one read by collapsing, renaming the collapsed read, and collapsing back, if the renamed read collapses to the collapsed read renamed; that holds here when evaluated, but is not proved, for this read or in general (`docs/findings.md`, \"One read, written several ways\")."
     rule := { share := unlinkedDocuments [linkedFromA], user := none }
     read := some (unlinkedDocuments [linkedFromA, linkedFromBReused])
     relabelBy := [("d", "e")] },
+  { name := "renaming-moves-onto-another-given"
+    description := "The read `documentsOfFirstGroup`, a document of the first of two groups, with the first given `g` named `h` where its matches name it (jinaga-spec#149). Both reads are well formed and apart, but the renamed read reads the documents of the second group: the renaming is not legal, as it does not keep the givens, and the keys of the two reads' feeds differ. A renaming that moves a given is not one writing of a read."
+    rule := { share := undeletedDocuments, user := none }
+    read := some documentsOfFirstGroup
+    relabelBy := [("g", "h")] },
+  { name := "renaming-to-a-reserved-name"
+    description := "The read `undeletedDocuments` with `x` named `__x` (jinaga-spec#149). The renaming is legal, as it keeps the givens and tells the labels apart, but the renamed read is not well formed: `__` begins the names the spec reserves for itself. So `ReadStep.rename` asks, besides legality, that the renamed read be well formed."
+    rule := { share := undeletedDocuments, user := none }
+    read := some undeletedDocuments
+    relabelBy := [("x", "__x")] },
   { name := "read-restorable-twelve"
     description := "The rule `restorableBy [1]`, a group's documents not deleted unless restored, and the read `restorableBy [1, …, 12]` with 12 such conditions, each of other types (jinaga-spec#144). The read has 2^13 − 1 = 8191 feeds, chosen by the requester and bounded by nothing in the policy. They are checked in the order the walk yields them, and the read is refused at the second, the first that reads `Deleted2`: 2 checked. Checking every feed before deciding checks 8191."
     rule := { share := restorableBy [1], user := none }

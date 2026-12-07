@@ -23,9 +23,9 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "renamingLegal": false,
  "renaming": [["x", "d"]],
+ "renamedWellFormed": false,
  "renamedText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            d: Deleted [\n                d->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
- "renamedApart": false,
  "renamed":
  {"projection": {"type": "fact", "label": "d"},
   "matches":

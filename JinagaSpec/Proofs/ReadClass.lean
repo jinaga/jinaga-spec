@@ -20,8 +20,10 @@ decided alike. Proved here:
   class, so a later generator (reordering conditions, a Form-equivalent
   condition, jinaga-spec#148) is a new case and its proof, and nothing else
   changes. The generators now: collapsing repeated conditions
-  (`ReadStep.collapse`) and a legal renaming between reads apart
-  (`ReadStep.rename`, from `Specification.readKeys_relabel`).
+  (`ReadStep.collapse`) and a legal renaming of a read apart to a
+  well-formed read (`ReadStep.rename`, from `Specification.readKeys_relabel`).
+* `SameRead.withDistinctLabels`: a read and the read renamed apart are one
+  read.
 * `Policy.shares_sameRead`, `Policy.distributes_sameRead`: **every writing
   of one read is decided alike**.
 * `undeletedTwice_sameRead`: `undeletedTwice` and `undeletedDocuments` are
@@ -134,7 +136,7 @@ theorem Specification.LegalRenaming.readKey {s : Specification} {f : Name → Na
 
 /-- **A read apart**: it and each child specification are well formed and
 declare each label once, and its givens are named once. A legal renaming is
-one writing of the same read only between reads apart: there renaming apart
+one writing of the same read only from a read apart: there renaming apart
 (`withDistinctLabels`) changes nothing, and a level's key reads the labels in
 scope as distinct. -/
 def Specification.Apart (s : Specification) : Prop :=
@@ -143,6 +145,18 @@ def Specification.Apart (s : Specification) : Prop :=
 theorem Specification.isApart_iff (s : Specification) : s.isApart = true ↔ s.Apart := by
   simp [Specification.isApart, Specification.Apart, isWellFormedDeep_iff, isDistinctLabelsDeep_iff, and_assoc]
 
+/-- **A legal renaming of a read apart is apart once it is well formed**: it
+keeps the givens, and tells apart the labels each descendant declares. -/
+theorem Specification.Apart.relabel {s : Specification} {f : Name → Name} (hs : s.Apart) (h : s.LegalRenaming f)
+    (hwf : ∀ d ∈ (s.relabel f).descendants, WellFormed d) : (s.relabel f).Apart := by
+  refine ⟨hwf, fun d hd => ?_, hs.2.2⟩
+  rw [Specification.descendants_relabel] at hd
+  obtain ⟨d, hd', rfl⟩ := List.mem_map.1 hd
+  have hD : ∀ x ∈ declaredMatches d.matchList, x ∈ s.labelsIn ++ s.given.map (·.name) :=
+    fun x hx => labels_descendant hd' (List.mem_append_left _ (by rw [declaredInMatches_eq]; exact hx))
+  rw [DistinctLabels, Specification.relabel, relabelMatches_eq, declaredMatches_relabel]
+  exact nodup_map_of_inj (hs.2.1 d hd') fun a ha b hb => h.2 a (hD a ha) b (hD b hb)
+
 /-- **One step between two writings of one read.** Each generator of the
 equivalence is one case, with its own proof that the step keeps the keys
 of the read's feeds (`ReadStep.readKeys`) and its givens
@@ -150,9 +164,10 @@ of the read's feeds (`ReadStep.readKeys`) and its givens
 inductive ReadStep : Specification → Specification → Prop
   /-- Its repeated conditions collapsed (jinaga-spec#143). -/
   | collapse {s : Specification} : (∀ d ∈ s.descendants, WellFormed d) → ReadStep s s.collapsed
-  /-- Its labels renamed legally, between reads apart (jinaga-spec#149). -/
-  | rename {s : Specification} {f : Name → Name} : s.Apart → (s.relabel f).Apart → s.LegalRenaming f →
-      ReadStep s (s.relabel f)
+  /-- Its labels renamed legally, from a read apart to a well-formed read
+  (jinaga-spec#149). -/
+  | rename {s : Specification} {f : Name → Name} : s.Apart → s.LegalRenaming f →
+      (∀ d ∈ (s.relabel f).descendants, WellFormed d) → ReadStep s (s.relabel f)
 
 /-- **Two writings of one read**: the equivalence `ReadStep` generates. -/
 inductive SameRead : Specification → Specification → Prop
@@ -172,8 +187,9 @@ theorem SameRead.lift {R : Specification → Specification → Prop} (refl : ∀
   | .trans h h' => trans (h.lift refl symm trans step) (h'.lift refl symm trans step)
 
 /-- **A legal renaming of a read apart renames its feeds**, so keeps their keys. -/
-theorem Specification.readKeys_relabel {s : Specification} {f : Name → Name} (hs : s.Apart) (ht : (s.relabel f).Apart)
-    (h : s.LegalRenaming f) : (s.relabel f).readKeys = s.readKeys := by
+theorem Specification.readKeys_relabel {s : Specification} {f : Name → Name} (hs : s.Apart) (h : s.LegalRenaming f)
+    (hwf : ∀ d ∈ (s.relabel f).descendants, WellFormed d) : (s.relabel f).readKeys = s.readKeys := by
+  have ht := hs.relabel h hwf
   have hfeeds : ∀ {t : Specification}, t.Apart → t.collapsed.feeds = buildFeeds t.collapse := fun ⟨hwf, hd, _⟩ => by
     rw [Specification.collapsed_eq hwf hd, Specification.feeds,
       withDistinctLabels_eq_self_of_wellFormed (Specification.collapse_wellFormed hwf) (Specification.collapse_distinct hd)]
@@ -185,10 +201,20 @@ theorem Specification.readKeys_relabel {s : Specification} {f : Name → Name} (
 theorem ReadStep.readKeys {s t : Specification} : ReadStep s t → ∀ k, k ∈ s.readKeys ↔ k ∈ t.readKeys
   | .collapse hwf, _ => by
     rw [Specification.readKeys, Specification.readKeys, Specification.collapsed_collapsed hwf]
-  | .rename hs ht h, _ => by rw [Specification.readKeys_relabel hs ht h]
+  | .rename hs h hwf, _ => by rw [Specification.readKeys_relabel hs h hwf]
 
 theorem ReadStep.given {s t : Specification} : ReadStep s t → s.given = t.given
   | .collapse _ | .rename .. => rfl
+
+/-- **A read and the read renamed apart are one read**: both collapse to the
+same read. -/
+theorem SameRead.withDistinctLabels {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) :
+    SameRead s (JinagaSpec.withDistinctLabels s) := by
+  have hwf' := withDistinctLabels_descendants_wellFormed hwf
+  have e : (JinagaSpec.withDistinctLabels s).collapsed = s.collapsed := by
+    rw [Specification.collapsed, Specification.collapsed,
+      withDistinctLabels_eq_self_of_wellFormed hwf' (withDistinctLabels_distinct s)]
+  exact .trans (.step (.collapse hwf)) (e ▸ .symm (.step (.collapse hwf')))
 
 theorem SameRead.readKeys {s t : Specification} (h : SameRead s t) : ∀ k, k ∈ s.readKeys ↔ k ∈ t.readKeys :=
   h.lift (fun _ _ => .rfl) (fun h k => (h k).symm) (fun h h' k => (h k).trans (h' k)) ReadStep.readKeys
@@ -241,13 +267,13 @@ the first is the second with `x` named `x1`. -/
 theorem undeletedTwice_sameRead : SameRead undeletedTwice undeletedDocuments := by
   have ha : undeletedTwice.isApart = true := by decide +kernel
   have hs : undeletedDocuments.isApart = true := by decide +kernel
-  have ht : (undeletedDocuments.relabel (renamingOf [("x", "x1")])).isApart = true := by decide +kernel
+  have ht : isWellFormedDeep (undeletedDocuments.relabel (renamingOf [("x", "x1")])) = true := by decide +kernel
   have hl : undeletedDocuments.isLegalRenaming (renamingOf [("x", "x1")]) = true := by decide +kernel
   obtain ⟨hwf, hd, -⟩ := (Specification.isApart_iff _).1 ha
   refine .trans (.step (.collapse hwf)) ?_
   rw [Specification.collapsed_eq hwf hd, undeletedTwice_collapse]
-  exact .symm (.step (.rename ((Specification.isApart_iff _).1 hs) ((Specification.isApart_iff _).1 ht)
-    (Specification.isLegalRenaming_iff.1 hl)))
+  exact .symm (.step (.rename ((Specification.isApart_iff _).1 hs) (Specification.isLegalRenaming_iff.1 hl)
+    ((isWellFormedDeep_iff _).1 ht)))
 
 /-- Hence the shape test and the fact read's decision give the two the same
 answer, under every policy. -/

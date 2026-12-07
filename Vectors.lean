@@ -1151,7 +1151,7 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
     let keys (s : Specification) := (m.readFeeds s).map m.readKey
     [("renaming", pairs c.relabelBy), ("renamed", specificationToJson t), ("renamedText", Json.str (describeSpecification t)),
       ("renamingLegal", Json.bool (m.legal s (renamingOf c.relabelBy))), ("readApart", Json.bool s.isApart),
-      ("renamedApart", Json.bool t.isApart)] ++
+      ("renamedWellFormed", Json.bool (isWellFormedDeep t))] ++
     if isWellFormedDeep s && isWellFormedDeep t then
       [("renamedSameKeys", Json.bool ((keys s).all (keys t).contains && (keys t).all (keys s).contains)),
         ("renamedReadAdmitted", Json.bool (m.admitRead est (shared est) (m.readFeeds t)).1)]

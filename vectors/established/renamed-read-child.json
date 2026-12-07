@@ -27,11 +27,11 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "renamingLegal": true,
  "renaming": [["d", "e"], ["c", "k"]],
+ "renamedWellFormed": true,
  "renamedText":
  "(g: Group) {\n    e: Document [\n        e->group: Group = g\n    ]\n} => {\n    comments = {\n        k: Comment [\n            k->doc: Document = e\n        ]\n    } => k\n    doc = e\n}\n",
  "renamedSameKeys": true,
  "renamedReadAdmitted": true,
- "renamedApart": true,
  "renamed":
  {"projection":
   {"type": "composite",
@@ -144,4 +144,4 @@
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
  "established": 2,
  "description":
- "The rule `documentsWithComments` and the same specification as the read, whose comments are a child specification, with `d` named `e` and `c` named `k` (jinaga-spec#149). The renaming reaches into the child specification, so the renamed read is apart, its feeds have the read's keys, and both are admitted. Renamed at the top level only, the child still names `d`, which is no longer in scope, and declares `c`, which its projection no longer names: the renamed read is not well formed."}
+ "The rule `documentsWithComments` and the same specification as the read, whose comments are a child specification, with `d` named `e` and `c` named `k` (jinaga-spec#149). The renaming reaches into the child specification, so the renamed read is well formed, its feeds have the read's keys, and both are admitted. Renamed at the top level only, the child still names `d`, which is no longer in scope, and declares `c`, which its projection no longer names: the renamed read is not well formed."}

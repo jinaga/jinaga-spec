@@ -416,14 +416,16 @@ last checked; check the issue before acting on one.
 - jinaga-spec#149 (2026-12-07), for review on branch
   `claude/busy-knuth-o90u1a-renaming-congruence`. A read's decisions are
   functions of its class: `SameRead`, the equivalence `ReadStep` generates
-  (collapsing a repeat; a legal renaming between reads apart), keeps
+  (collapsing a repeat; a legal renaming of a read apart), keeps
   `Policy.shares` and `Policy.distributes` (`Policy.shares_sameRead`,
   `Policy.distributes_sameRead`), through the keys of the read's feeds
   (`Specification.readKey`, compared as a set). `undeletedTwice` and
-  `undeletedDocuments` are one read (`undeletedTwice_sameRead`). Open:
-  further generators (reordering, Form-equivalent conditions, #148) and
-  reads that are not apart (`docs/findings.md`, "One read, written several
-  ways").
+  `undeletedDocuments` are one read (`undeletedTwice_sameRead`), and so are
+  a read and the read renamed apart (`SameRead.withDistinctLabels`). Open:
+  further generators (reordering, Form-equivalent conditions, #148), and
+  renaming a read that is not apart, which waits on one lemma: a legal
+  renaming commutes with `collapsed` up to a legal renaming between reads
+  apart (`docs/findings.md`, "One read, written several ways").
 
 - jinaga-spec#143 (2026-12-06), merged in #147. A repeated condition is
   collapsed before any feed is built, after renaming apart: a rule's share

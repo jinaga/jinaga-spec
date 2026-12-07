@@ -275,13 +275,13 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
 
 /**
  * The read renamed (jinaga-spec#149): whether the renaming is legal, whether
- * both reads are apart, and, when both are well formed, whether their feeds
+ * the read is apart and the renamed read well formed, and, when both are well formed, whether their feeds
  * have the same keys, as a set, and whether the renamed read is admitted.
  */
 function renamed(m: Mutant, est: Specification[], shared: (f: Specification) => boolean, s: Specification, pairs: [string, string][]) {
     const rho = renamingOf(pairs);
     const t = m.relabel(rho, s);
-    const out: any = { renaming: pairs, renamed: asJson(t), renamingLegal: m.legal(s, rho), readApart: isApart(s), renamedApart: isApart(t) };
+    const out: any = { renaming: pairs, renamed: asJson(t), renamingLegal: m.legal(s, rho), readApart: isApart(s), renamedWellFormed: isWellFormed(t) };
     if (isWellFormed(s) && isWellFormed(t)) {
         const ks = new Set(m.readFeeds(s).map(m.readKey)), kt = new Set(m.readFeeds(t).map(m.readKey));
         out.renamedSameKeys = ks.size === kt.size && [...ks].every(k => kt.has(k));

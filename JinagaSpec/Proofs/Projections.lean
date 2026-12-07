@@ -54,10 +54,6 @@ theorem Projection.children_erase (p : Projection) : p.erase.children = p.childr
   | fact => rfl
   | composite cs => rw [Projection.erase]; exact children_eraseList cs
 
-theorem flatMap_attach_val {α β : Type} {l : List α} (F : α → List β) : l.attach.flatMap (fun a => F a.1) = l.flatMap F := by
-  conv => rhs; rw [← List.attach_map_subtype_val l]
-  rw [List.flatMap_map]
-
 theorem Projection.paths_erase : ∀ p : Projection, p.erase.paths.map (·.1) = p.paths.map (·.1)
   | p => by
     rw [Projection.paths, Projection.paths]

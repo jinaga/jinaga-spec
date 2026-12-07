@@ -33,11 +33,11 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "renamingLegal": true,
  "renaming": [["d", "e"]],
+ "renamedWellFormed": true,
  "renamedText":
  "(g: Group) {\n    e: Document [\n        e->group: Group = g\n        !E {\n            a: A [\n                a->doc: Document = e\n            ]\n            b: B [\n                b->doc: Document = e\n                b->a: A = a\n            ]\n        }\n        !E {\n            b: B [\n                b->doc: Document = e\n            ]\n            a: A [\n                a->doc: Document = e\n                a = b->a: A\n            ]\n        }\n    ]\n} => e\n",
  "renamedSameKeys": true,
  "renamedReadAdmitted": true,
- "renamedApart": false,
  "renamed":
  {"projection": {"type": "fact", "label": "e"},
   "matches":
@@ -258,4 +258,4 @@
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
  "established": 2,
  "description":
- "The read with `linkedFromA` and then the same condition from `B` under the same labels (`linkedFromBReused`), with `d` named `e` (jinaga-spec#149). It declares `a` and `b` twice, so it is not apart, and a renaming is a generator of `SameRead` only between reads apart (`ReadStep.rename`): no theorem says the renamed read is decided alike. On this read it is."}
+ "The read with `linkedFromA` and then the same condition from `B` under the same labels (`linkedFromBReused`), with `d` named `e` (jinaga-spec#149). It declares `a` and `b` twice, so it is not apart, and a renaming is a generator of `SameRead` only from a read apart (`ReadStep.rename`): no theorem says the renamed read is decided alike. On this read it is. The two are one read by collapsing, renaming the collapsed read, and collapsing back, if the renamed read collapses to the collapsed read renamed; that holds here when evaluated, but is not proved, for this read or in general (`docs/findings.md`, \"One read, written several ways\")."}

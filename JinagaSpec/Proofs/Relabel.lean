@@ -103,9 +103,6 @@ theorem addLast_relabel (c : Condition) :
       relabelMatch f m :: addLast (relabelCondition f c) (relabelMatch f m' :: List.map (relabelMatch f) rest) from rfl, ih]
     rfl
 
-theorem flatMap_attach {α β : Type} (l : List α) (F : α → List β) : (l.attach.flatMap fun x => F x.1) = l.flatMap F := by
-  simp [List.flatMap_def]
-
 mutual
   /-- **A level's feeds, renamed**, given that the continuation renames. -/
   theorem levelFeeds_relabel (k k' : List Match → List (List Match))
@@ -134,8 +131,8 @@ mutual
       rw [List.map_cons, negFeeds, negFeeds, level_relabel, ← List.map_append,
         show Condition.existential false ((level ns).map (relabelMatch f)) =
           relabelCondition f (.existential false (level ns)) by simp [relabelCondition, relabelMatches_eq],
-        addLast_relabel, ihr, flatMap_attach (F := fun ns' => levelFeeds _ _ ns'),
-        flatMap_attach (F := fun ns' => levelFeeds _ _ ns'), negativesOf_relabel, List.flatMap_map, List.map_cons,
+        addLast_relabel, ihr, flatMap_attach_val (F := fun ns' => levelFeeds _ _ ns'),
+        flatMap_attach_val (F := fun ns' => levelFeeds _ _ ns'), negativesOf_relabel, List.flatMap_map, List.map_cons,
         List.map_append (l₁ := negFeeds _ _ _), List.map_flatMap]
       exact congrArg (_ :: _ ++ ·) (flatMap_congr ihl)
   termination_by _ negs => (maxSize negs, negs.length)
@@ -154,7 +151,7 @@ theorem relabelProjection_children : ∀ p : Projection,
 
 theorem projectionFeeds_eq (p : Projection) (P : List Match) :
     projectionFeeds p P = P :: p.children.flatMap fun c => levelFeeds (projectionFeeds c.2) P c.1 := by
-  rw [projectionFeeds]; exact congrArg _ (flatMap_attach _ fun (c : List Match × Projection) => levelFeeds (projectionFeeds c.2) P c.1)
+  rw [projectionFeeds]; exact congrArg _ (flatMap_attach_val fun (c : List Match × Projection) => levelFeeds (projectionFeeds c.2) P c.1)
 
 theorem projectionFeeds_relabel : ∀ (p : Projection) (P : List Match),
     projectionFeeds (relabelProjection f p) (P.map (relabelMatch f)) = (projectionFeeds p P).map (List.map (relabelMatch f))
@@ -666,7 +663,7 @@ end
 theorem paths_eq (p : Projection) :
     p.paths = ([], p) :: p.children.flatMap fun c => c.2.paths.map fun x => (c.1 ++ x.1, x.2) := by
   rw [Projection.paths]
-  exact congrArg _ (flatMap_attach _ fun (c : List Match × Projection) => c.2.paths.map fun x => (c.1 ++ x.1, x.2))
+  exact congrArg _ (flatMap_attach_val fun (c : List Match × Projection) => c.2.paths.map fun x => (c.1 ++ x.1, x.2))
 
 theorem paths_relabel : ∀ p : Projection,
     (relabelProjection f p).paths = p.paths.map fun x => (x.1.map (relabelMatch f), relabelProjection f x.2)
