@@ -5,8 +5,10 @@ import JinagaSpec.Proofs.Reorder
 /-!
 # Feeds
 
-* `flatFeeds_feedShape`: a feed has path conditions, and negative conditions
-  over matches with only path conditions.
+* `levelFeeds_written`, `negFeeds_written`: cut as written, the walk reads
+  neither the level's context, nor the matches before the unit, nor the cut.
+* `buildFeedsBy_feedShape`: a feed, cut either way, has path conditions, and
+  negative conditions over matches with only path conditions.
 * `feed_antitone`: so a tuple that is new to a feed binds a new fact, which is
   what paging by bookmark needs (`Proofs/Cursor.lean`).
 -/
@@ -186,6 +188,26 @@ theorem flatFeeds_feedShape (dep : Bool) (s : Specification) : ∀ f ∈ flatFee
   obtain ⟨hf, -⟩ := List.mem_filter.mp hf
   obtain ⟨F, hF, rfl⟩ := List.mem_map.mp hf
   exact levelFeeds_shape dep _ (fun Q hQ F hF => by simp at hF; exact hF ▸ hQ) [] [] [] s.matchList
+    (by simp [FeedShape]) (by simp [FeedShape]) F hF
+
+theorem projectionFeeds_shape (dep : Bool) :
+    ∀ (p : Projection) (P : List Match), FeedShape P → ∀ F ∈ projectionFeeds dep p P, FeedShape F
+  | p, P, hP, F, hF => by
+    rw [projectionFeeds] at hF
+    simp only [List.mem_cons, List.mem_flatMap, List.mem_attach, true_and, Subtype.exists] at hF
+    rcases hF with rfl | ⟨c, hc, hF⟩
+    · exact hP
+    · exact levelFeeds_shape dep _ (projectionFeeds_shape dep c.2) P P [] c.1 hP hP F hF
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children ‹_›
+
+/-- **Append-only.** Every feed, cut either way, has one level of negative
+condition, over matches with only path conditions. -/
+theorem buildFeedsBy_feedShape (dep : Bool) (s : Specification) : ∀ f ∈ buildFeedsBy dep s, FeedShape f.matchList := by
+  intro f hf
+  obtain ⟨hf, -⟩ := List.mem_filter.mp hf
+  obtain ⟨F, hF, rfl⟩ := List.mem_map.mp hf
+  exact levelFeeds_shape dep _ (projectionFeeds_shape dep _) [] [] [] s.matchList
     (by simp [FeedShape]) (by simp [FeedShape]) F hF
 
 /-! ## A new tuple binds a new fact -/

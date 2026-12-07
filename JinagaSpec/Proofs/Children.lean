@@ -131,9 +131,8 @@ theorem mem_buildFeeds {s : Specification} {f : Specification} :
 
 /-- **Append-only.** Every feed has one level of negative condition, over
 matches with only path conditions. -/
-theorem buildFeeds_feedShape (s : Specification) : ∀ f ∈ buildFeeds s, FeedShape f.matchList := fun f hf => by
-  obtain ⟨d, -, hf⟩ := mem_buildFeeds.mp hf
-  exact flatFeeds_feedShape false d f hf
+theorem buildFeeds_feedShape (s : Specification) : ∀ f ∈ buildFeeds s, FeedShape f.matchList :=
+  buildFeedsBy_feedShape false s
 
 /-- Every feed binds each of its labels once, none of them a given: what
 `feed_grow` needs, with `buildFeeds_feedShape`, to page it by bookmark. -/

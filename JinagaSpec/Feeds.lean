@@ -61,6 +61,19 @@ restores, and a positive condition inside a negative one joins its level
 (consistency); `jinaga.js` does neither (`docs/findings.md`). And an excluding
 feed is not itself filtered, since what a filter would remove from it a
 restoring feed delivers anyway.
+
+## Where an excluding feed is cut (jinaga-spec#156)
+
+Cut as written, an excluding feed holds the whole feed so far, so a read's
+feeds depend on the order of its matches and conditions (`buildFeeds`,
+`writtenFeeds`). Cut at what its condition depends on (`dependentFeeds`), it
+holds the level's context, the matches before the unit that the unit needs
+with the states of their conditions, the unit, and the states of the
+conditions on the matches that enclose the condition's (`Cut`); filtered,
+restored and complete feeds are the same either way. A rule's feeds are cut
+as written, of each of its writings (`Rule.writingFeeds`). A read's feeds
+are cut as written until `dependentFeeds` has the theorems `buildFeeds` has
+(`docs/findings.md`, "Excluding feeds cut at what each condition depends on").
 -/
 namespace JinagaSpec
 

@@ -397,6 +397,19 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
+- jinaga-spec#156 option 2 (2026-12-07), for review on branch
+  `claude/busy-knuth-o90u1a-dependency-cuts`. The feed walk is generic in
+  where an excluding feed is cut (`buildFeedsBy dep`). `dependentFeeds` cuts
+  at what each condition depends on (`Cut`); `buildFeeds` and `writtenFeeds`
+  still cut as written. Proved for both cuts: `walkFeeds_eq`, the walk's
+  pruning, and the feed shape (`buildFeedsBy_feedShape`). Checked on every
+  feed vector, but not proved for `dependentFeeds`: cover, deferral, page,
+  nodup, renaming, the reordering generator (#155), and that each dependent
+  feed has a writing feed's key. Five mutants are each caught by a named
+  vector. `buildFeeds` switches to `dependentFeeds` once those are proved.
+  See `docs/findings.md`, "Excluding feeds cut at what each condition depends
+  on".
+
 - jinaga-spec#144 (2026-12-07), for review on branch
   `claude/busy-knuth-o90u1a-read-feed-count`. A read's feeds are walked
   (`walkFeeds`, equal to `buildFeeds`: `walkFeeds_eq`), entering no branch
