@@ -54,12 +54,6 @@ theorem ite_filter {c : Bool} {X Y : List (List Match)} (hX : c = true → X = Y
     exact (List.filter_eq_nil_iff.2 fun F hF h => by simp_all [List.any_eq_false]).symm
   · exact hX rfl
 
-/-- What a list of branches adds, each tested with `c`, when `c` is already
-known to hold of what the walk has. -/
-theorem any_or_absorb {α : Type} (l : List α) (c : Bool) (g : α → Bool) :
-    (c || l.any fun x => c || g x) = (c || l.any g) := by
-  cases c <;> simp
-
 mutual
   /-- **The walk of a level** yields the feeds of `levelFeeds` that walk a
   successor edge, given that its continuation `k'` yields those of `k`, and

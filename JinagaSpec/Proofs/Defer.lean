@@ -415,13 +415,7 @@ mutual
           omega
       · exact Or.inr ⟨hloc.trans hwu, eU.trans hext fun x hx => by rw [names_append]; exact List.mem_append_left _ hx⟩
   termination_by _ ms => (sizeOf ms, 0)
-  decreasing_by
-    all_goals simp_wf
-    all_goals first
-      | (apply Prod.Lex.left
-         have := maxSize_lt (b := sizeOf (m :: rest)) (by simp; omega) fun p hp => sizeOf_negativesOf_unit p hp
-         simpa using this)
-      | (apply Prod.Lex.left; omega)
+  decreasing_by level_decreasing
 
   theorem negFeeds_split (G0 : List Name) (k : List Match → List (List Match)) :
       ∀ (Q : List Match) (negs : List (List Match)), Q ≠ [] → Hygiene G0 Q negs → ∀ F ∈ negFeeds k Q negs,
@@ -507,11 +501,7 @@ mutual
             simp only [names_append, List.flatMap_cons, List.count_append] at *; omega
         · exact Or.inr ⟨hloc.trans hwr, eL.trans hext hQQL⟩
   termination_by _ negs => (maxSize negs, negs.length)
-  decreasing_by
-    all_goals simp_wf
-    all_goals first
-      | exact maxSize_lex _ _
-      | exact Prod.Lex.left _ _ (Nat.lt_of_lt_of_le (sizeOf_negativesOf _ ‹_›) (le_maxSize (List.mem_cons_self ..)))
+  decreasing_by neg_decreasing
 end
 
 /-! ## Deferral -/

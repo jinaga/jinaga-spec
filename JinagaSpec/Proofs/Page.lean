@@ -58,13 +58,7 @@ mutual
       exact negFeeds_local hf henv _ (fun Q hQ hH' F hF => levelFeeds_local hf henv k hk Q rest hQ hH' F hF) _ _
         (local_level hf henv hP (pathsOnly_paths _)) hH F hF
   termination_by _ ms => (sizeOf ms, 0)
-  decreasing_by
-    all_goals simp_wf
-    all_goals first
-      | (apply Prod.Lex.left
-         have := maxSize_lt (b := sizeOf (m :: rest)) (by simp; omega) fun p hp => sizeOf_negativesOf_unit p hp
-         simpa using this)
-      | (apply Prod.Lex.left; omega)
+  decreasing_by level_decreasing
 
   theorem negFeeds_local (hf : Fresh g B) (henv : Settled B env) (k : List Match → List (List Match))
       (hk : ∀ Q, Local g B env Q → (∀ F ∈ k Q, Kept g B env F) → ∀ F ∈ k Q, Local g B env F) :
@@ -84,11 +78,7 @@ mutual
           hlevel (fun F hF => hH F (List.mem_cons_of_mem _ (List.mem_append_right _
             (List.mem_flatMap.mpr ⟨⟨ns', hns'⟩, hmem, hF⟩)))) F hF
   termination_by _ negs => (maxSize negs, negs.length)
-  decreasing_by
-    all_goals simp_wf
-    all_goals first
-      | exact maxSize_lex _ _
-      | exact Prod.Lex.left _ _ (Nat.lt_of_lt_of_le (sizeOf_negativesOf _ ‹_›) (le_maxSize (List.mem_cons_self ..)))
+  decreasing_by neg_decreasing
 end
 
 /-- **A flat feed reads only what the flat feeds deliver.** Under

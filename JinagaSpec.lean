@@ -63,9 +63,11 @@ import JinagaSpec.Proofs.Page
 import JinagaSpec.Proofs.Noninterference
 import JinagaSpec.Established
 import JinagaSpec.Content
+import JinagaSpec.Admit
 import JinagaSpec.Proofs.Collapse
 import JinagaSpec.Proofs.Repeated
 import JinagaSpec.Proofs.Established
+import JinagaSpec.Proofs.Admit
 import JinagaSpec.Proofs.Content
 import JinagaSpec.ContentCases
 import JinagaSpec.EstablishedCases

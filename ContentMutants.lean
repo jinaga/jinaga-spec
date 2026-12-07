@@ -1251,12 +1251,11 @@ def countsKey (_ : List Label) : Condition → List Nat
 
 /-- How a read is admitted, given its feeds `fs` in the order the walk yields
 them and whether some established feed of `est` shares each (`Policy.shares`,
-read lazily, jinaga-spec#144): check them in order, and refuse at the first
-none shares. The decision, and how many feeds were checked. -/
+read lazily, jinaga-spec#144, `Policy.shares_lazily`): check them in order,
+and refuse at the first none shares. The decision, and how many feeds were
+checked (`checkedUntil`). -/
 def admitLazily (_est : List Specification) (shared : Specification → Bool) (fs : List Specification) : Bool × Nat :=
-  match fs.findIdx? (!shared ·) with
-  | some i => (false, i + 1)
-  | none => (!fs.isEmpty, fs.length)
+  (!fs.isEmpty && (fs.take (checkedUntil shared fs)).all shared, checkedUntil shared fs)
 
 structure EstablishedMutant where
   establish : List Specification → List Specification := establishHashed
