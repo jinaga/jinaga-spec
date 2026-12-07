@@ -1191,10 +1191,12 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
     ("writingFeeds", Lean.toJson ws.length), ("established", Lean.toJson est.length)] ++
     (if c.connectable then [("connectable", Json.bool (m.connectable c.rule))] else []) ++ texts ++ request ++ read ++ rewritten)
 
-/-- Each case catches the mutants it names, and every mutant is caught by some
-case. -/
+/-- The writings mutant family with no change is `Rule.writingFeeds`; each
+case catches the mutants it names, and every mutant is caught by some case. -/
 def checkEstablishedCases : IO Unit := do
   for c in establishedCases do
+    unless writingFeedsBy prefixOrders id c.rule == c.rule.writingFeeds do
+      throw <| IO.userError s!"established case {c.name}: the writings mutant family differs from Specification.writings"
     for label in c.catches do
       match establishedMutants.find? (·.1 == label) with
       | none => throw <| IO.userError s!"established case {c.name}: no mutant named {label}"

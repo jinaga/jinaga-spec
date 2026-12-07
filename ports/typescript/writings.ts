@@ -8,21 +8,22 @@
 // in an order that puts each match after every match of its level whose
 // unknown it names, and each match's path conditions followed by its
 // existential conditions in each order; it is well formed. Not every such
-// order: of a level's orders, for each set of its matches and each match
-// outside it with a negative condition, the set in its first order, then that
-// match, then the rest (`cutOrders`): sets, not orders. A plain positive
-// existential condition is written in one place (`Condition.isPlain`). The
+// order: of each sequence the feeds walk in order, one order for each set of
+// its items some order puts before a cut with every feed cut so far joined,
+// then the cut, then the rest in an order that joins every feed after it
+// (`prefixOrders`), each sequence entered with the partial feeds that enter
+// it (`levelThrough`, `negThrough`): sets, not orders (jinaga-spec#145). The
 // writings are enumerated from the specification's normal form (a port of
 // NormalForm.lean), which drops the fact, field, hash and time projections (a
 // feed has none), names the unknowns canonically, and sorts the matches of
 // every level and the conditions of every match by their key, so two
 // writings of a specification, renamed or reordered, have the same writings.
 
-import { negativesOf } from "./feed-builder.ts";
+import { addLast, asFeed, level, negativesOf, walksSuccessor } from "./feed-builder.ts";
 import { canonicalLeaf, cell, compareKeys, indexIn, inv, keyOf, listKeyOn as listKey, nameKeyOn as nameKey,
     roleKeyOn as roleKey } from "./label.ts";
 import type { Cell, CGraph, Key, Out } from "./label.ts";
-import { descendants, freeIn, isWellFormed } from "./well-formed.ts";
+import { descendants, freeIn, isJoined, isWellFormed } from "./well-formed.ts";
 import type { Component, Condition, Label, Match, Projection, Role, Specification } from "./well-formed.ts";
 
 /* ---------------- Orders ---------------- */
@@ -46,33 +47,59 @@ export function firstOrder<T>(needs: (x: T, y: T) => boolean, n: number, xs: T[]
     return rest === undefined ? undefined : [pick[0], ...rest];
 }
 
-/** Each way of putting each item of `xs` in one list or the other, both in the order of `xs` (`splits`). */
-export const splits = <T>(xs: T[]): [T[], T[]][] =>
-    xs.length === 0 ? [[[], []]] :
-        splits(xs.slice(1)).flatMap(([s, r]) => [[s, [xs[0], ...r]], [[xs[0], ...s], r]] as [T[], T[]][]);
-
 /**
- * The orders of the items `0 … n-1` whose cuts a level's feeds need: all in
- * their first order, and for each set of them and each item outside it that
- * `cuts`, the set in its first order, then that item, then the rest; each
- * once, the first time (`cutOrders`). With no item that cuts, the first order
- * alone, the sets not enumerated.
+ * The orders of a sequence whose cuts its feeds need, by prefix sets (bit
+ * sets of the positions of `items`) (`prefixOrders`). An item is placed after
+ * a set when every item it `needs` is in the set; it is placed in one of its
+ * writings, as `writes` gives them after the order placed so far, that `ok`
+ * accepts there. `reach`: for each set, an order of it placed so, the first
+ * item by position that can be placed last; `tail`: for each set `reach`
+ * orders, an order of the rest placed so after it, the first item by position
+ * that can be placed next. The orders: the whole sequence (`tail` of the empty
+ * set), and for each set `reach` orders and each item outside it that `cuts`,
+ * the set's order, then each writing of the item `ok` accepts there, then the
+ * rest (`tail`). Each order once.
  */
-export function cutOrders(needs: (i: number, j: number) => boolean, cuts: (i: number) => boolean, n: number): number[][] {
-    const first = (xs: number[]) => firstOrder(needs, xs.length, xs);
-    const all = [...Array(n).keys()];
-    const orders: number[][] = [];
-    const whole = first(all);
-    if (whole !== undefined) orders.push(whole);
-    if (!all.some(cuts)) return orders;
-    for (const [s, r] of splits(all))
-        for (const [c, rest] of picks(r)) {
-            if (!cuts(c)) continue;
-            const a = first(s), b = first(rest);
-            if (a !== undefined && b !== undefined) orders.push([...a, c, ...b]);
+export function prefixOrders<A, B>(items: B[], needs: (x: B, y: B) => boolean, cuts: (x: B) => boolean,
+    writes: (o: A[], x: B) => A[], ok: (o: A[], x: A) => boolean, key: (o: A[]) => string): A[][] {
+    const n = items.length, N = 2 ** n;
+    const has = (T: number, i: number) => Math.floor(T / 2 ** i) % 2 === 1;
+    const range = [...Array(n).keys()];
+    const fits = (T: number, i: number) => !has(T, i) && range.every(j => j === i || has(T, j) || !needs(items[i], items[j]));
+    const step = (o: A[], i: number) => writes(o, items[i]).filter(x => ok(o, x));
+    const reach: (A[] | undefined)[] = [];
+    for (let T = 0; T < N; T++) {
+        let r: A[] | undefined = T === 0 ? [] : undefined;
+        for (const i of range) {
+            if (T === 0 || !has(T, i) || !fits(T - 2 ** i, i)) continue;
+            const o = reach[T - 2 ** i], x = o && step(o, i)[0];
+            if (o !== undefined && x !== undefined) { r = [...o, x]; break; }
         }
+        reach.push(r);
+    }
+    const tail: (A[] | undefined)[] = Array(N).fill(undefined);
+    for (let T = N - 1; T >= 0; T--) {
+        if (T + 1 === N) { tail[T] = []; continue; }
+        const o = reach[T];
+        if (o === undefined) continue;
+        for (const i of range) {
+            if (!fits(T, i)) continue;
+            const t = tail[T + 2 ** i], x = t && step(o, i)[0];
+            if (t !== undefined && x !== undefined) { tail[T] = [x, ...t]; break; }
+        }
+    }
+    const orders: A[][] = tail[0] !== undefined ? [tail[0]] : [];
+    for (let T = 0; T < N; T++) {
+        const o = reach[T];
+        if (o === undefined) continue;
+        for (const i of range) {
+            if (!cuts(items[i]) || !fits(T, i)) continue;
+            const t = tail[T + 2 ** i];
+            if (t !== undefined) for (const x of step(o, i)) orders.push([...o, x, ...t]);
+        }
+    }
     const seen = new Set<string>();
-    return orders.filter(o => { const k = o.join(","); if (seen.has(k)) return false; seen.add(k); return true; });
+    return orders.filter(o => { const k = key(o); if (seen.has(k)) return false; seen.add(k); return true; });
 }
 
 /** Every way of taking one item of each list, in order (`choices`). */
@@ -93,6 +120,42 @@ export const cuts = (m: Match): boolean => negativesOf([m]).length > 0;
 /** A positive existential condition with no negative condition at any depth (`Condition.isPlain`). */
 export const isPlainCondition = (c: Condition): boolean =>
     c.type === "existential" && c.exists && negativesOf(c.matches).length === 0;
+
+/** A condition the feeds walk in order: a negative one, or a positive one that holds one (`Condition.isWalked`). */
+export const isWalked = (c: Condition): boolean => c.type === "existential" && !isPlainCondition(c);
+
+/* ---------------- The feeds a sequence is entered with ---------------- */
+
+type K = (Q: Match[]) => Match[][];
+/** The partial feeds `levelFeeds` hands `k`, but not the excluding feeds, which stop (`levelThrough`). */
+export const levelThrough = (k: K, P: Match[], ms: Match[]): Match[][] =>
+    ms.length === 0 ? k(P) : negThrough(Q => levelThrough(k, Q, ms.slice(1)), [...P, ...level([ms[0]])], negativesOf([ms[0]]));
+/** The partial feeds `negFeeds` hands `k` (`negThrough`). */
+export function negThrough(k: K, Q: Match[], negs: Match[][]): Match[][] {
+    if (negs.length === 0) return k(Q);
+    const [ns, ...rest] = negs;
+    return [...negThrough(k, addLast({ type: "existential", exists: false, matches: level(ns) }, Q), rest),
+        ...negativesOf(ns).flatMap(ns2 => levelThrough(Q2 => negThrough(k, Q2, rest), [...Q, ...level(ns)], ns2))];
+}
+/** `levelFeeds`, the feeds handed `k` included (Feeds.lean). */
+export const levelFeeds = (k: K, P: Match[], ms: Match[]): Match[][] =>
+    ms.length === 0 ? k(P) : negFeeds(Q => levelFeeds(k, Q, ms.slice(1)), [...P, ...level([ms[0]])], negativesOf([ms[0]]));
+/** `negFeeds`: the excluding feed, the filtered walk, and each restored walk (Feeds.lean). */
+export function negFeeds(k: K, Q: Match[], negs: Match[][]): Match[][] {
+    if (negs.length === 0) return k(Q);
+    const [ns, ...rest] = negs;
+    return [[...Q, ...level(ns)], ...negFeeds(k, addLast({ type: "existential", exists: false, matches: level(ns) }, Q), rest),
+        ...negativesOf(ns).flatMap(ns2 => levelFeeds(Q2 => negFeeds(k, Q2, rest), [...Q, ...level(ns)], ns2))];
+}
+const stop: K = () => [];
+const enter: K = Q => [Q];
+
+/** Every feed of `fs` that walks a successor edge, as a feed of `given`, is joined (`joinedAll`). */
+export const joinedAll = (given: { label: Label }[], fs: Match[][]): boolean =>
+    fs.every(f => !walksSuccessor(f) || isJoined(asFeed(given, f)));
+
+/** The partial feeds after walking `ms` from each of `ctx` (`through`). */
+export const through = (ctx: Match[][], ms: Match[]): Match[][] => ctx.flatMap(P => levelThrough(enter, P, ms));
 
 /* ---------------- Projections ---------------- */
 
@@ -303,47 +366,79 @@ export const normalize = (s: Specification): Specification =>
 
 /* ---------------- Writings ---------------- */
 
+type Given = { label: Label }[];
+const matchesKey = (ms: Match[]): string => JSON.stringify(ms);
+const conditionsKey = (cs: Condition[]): string => JSON.stringify(cs);
+
 /**
- * The writings of the level `ms`: its matches in the orders whose cuts its
- * feeds need (`cutOrders`), each match written each way (`levelWritings`).
+ * The writings of the level `ms`, entered with the partial feeds `ctx`: its
+ * matches in the orders whose cuts its feeds need (`prefixOrders`), a match
+ * placed when every feed cut so far is joined, each written as its
+ * conditions allow in the context it is placed in (`levelWritings`).
  */
-export function levelWritings(ms: Match[]): Match[][] {
-    const ws = matchWritings(ms);
-    return cutOrders((i, j) => needs(ws[i][0], ws[j][0]), i => cuts(ws[i][0]), ws.length)
-        .flatMap(o => choices(o.map(i => ws[i][1])));
+export const levelWritings = (given: Given, ctx: Match[][], ms: Match[]): Match[][] =>
+    prefixOrders<Match, Match>(ms, needs, cuts,
+        (o, m) => conditionWritings(given, through(ctx, o).map(P => [...P, ...level([m])]), m.unknown, m.conditions),
+        (o, x) => joinedAll(given, ctx.flatMap(P => levelFeeds(stop, P, [...o, x]))), matchesKey);
+
+/**
+ * The writings of the match `u` with conditions `cs`, its negative conditions
+ * entered with the partial feeds `ctx`: its path and plain conditions in
+ * their order, then its negative conditions, then its positive conditions
+ * that hold one, in the orders whose cuts its feeds need (`conditionWritings`).
+ */
+function conditionWritings(given: Given, ctx: Match[][], u: Label, cs: Condition[]): Match[] {
+    return choices(cs.filter(c => !isWalked(c)).map(c => c.type === "path" ? [c] :
+        insideWritings(given, [], c.matches).map(ms => ({ ...c, matches: ms }) as Condition))).flatMap(fixed => {
+        const negs = (o: Condition[]) => negativesOf([{ unknown: u, conditions: [...fixed, ...o] }]);
+        const ctxN = (o: Condition[]) => ctx.flatMap(Q => negThrough(enter, Q, negs(o)));
+        return prefixOrders<Condition, Condition>(cs.filter(isWalked),
+            (a, b) => isPositive(a) && !isPositive(b), () => true,
+            (o, c) => c.type === "path" ? [c] : c.exists
+                ? liftedWritings(given, ctxN(o), c.matches).map(ms => ({ ...c, matches: ms }))
+                : insideWritings(given, ctxN(o).map(Q => [...Q, ...level(c.matches)]), c.matches).map(ms => ({ ...c, matches: ms })),
+            (o, x) => joinedAll(given, ctx.flatMap(Q => negFeeds(stop, Q, negs([...o, x])))), conditionsKey)
+            .map(o => ({ unknown: u, conditions: [...fixed, ...o] }));
+    });
+}
+const isPositive = (c: Condition): boolean => c.type === "existential" && c.exists;
+
+/**
+ * The writings of a positive condition's matches, which are in the level
+ * already: their negative conditions walked in their order, entered with the
+ * partial feeds `ctx` (`liftedWritings`).
+ */
+const liftedWritings = (given: Given, ctx: Match[][], ms: Match[]): Match[][] =>
+    prefixOrders<Match, Match>(ms, needs, cuts,
+        (o, m) => conditionWritings(given, ctx.flatMap(Q => negThrough(enter, Q, negativesOf(o))), m.unknown, m.conditions),
+        (o, x) => joinedAll(given, ctx.flatMap(Q => negFeeds(stop, Q, negativesOf([...o, x])))), matchesKey);
+
+/**
+ * The writings of a negative condition's matches, a set to its feeds, in
+ * their first order: each negative condition inside them, at any depth of
+ * positive condition, walked from the partial feeds `ctx` (`insideWritings`).
+ */
+function insideWritings(given: Given, ctx: Match[][], ms: Match[]): Match[][] {
+    const o = firstOrder(needs, ms.length, ms);
+    return o === undefined ? [] : choices(o.map(m => choices(m.conditions.map(c => c.type === "path" ? [c] :
+        (c.exists ? insideWritings(given, ctx, c.matches) : levelWritings(given, ctx, c.matches))
+            .map(ns => ({ ...c, matches: ns }) as Condition))).map(cs => ({ unknown: m.unknown, conditions: cs }))));
 }
 
-/** Each match, with every writing of it (`matchWritings`). */
-const matchWritings = (ms: Match[]): [Match, Match[]][] =>
-    ms.map(m => [m, conditionWritings(m.conditions).map(cs => ({ unknown: m.unknown, conditions: cs }))]);
+const projectionWritings = (given: Given, ctx: Match[][], p: Projection): Projection[] =>
+    p.type !== "composite" ? [p] : componentWritings(given, ctx, p.components).map(components => ({ type: "composite", components }));
 
 /**
- * The writings of a match's conditions: its path conditions, then its plain
- * existential conditions in their order, then the others in the orders whose
- * cuts its feeds need (`cutOrders`); each written each way (`conditionWritings`).
+ * Every writing of the components: each child specification's matches
+ * written as a level, entered with the partial feeds `ctx` that complete its
+ * parent, and its projection after them (`componentWritings`).
  */
-const conditionWritings = (cs: Condition[]): Condition[][] => {
-    const ws = existentialWritings(cs);
-    const plain = ws.filter(w => isPlainCondition(w[0])), others = ws.filter(w => !isPlainCondition(w[0]));
-    return cutOrders(() => false, () => true, others.length)
-        .flatMap(o => choices([...plain, ...o.map(i => others[i])].map(w => w[1])).map(es => [...cs.filter(c => c.type === "path"), ...es]));
-};
-
-/** Each existential condition, with every writing of it (`existentialWritings`). */
-const existentialWritings = (cs: Condition[]): [Condition, Condition[]][] =>
-    cs.flatMap(c => c.type === "path" ? [] :
-        [[c, levelWritings(c.matches).map(ms => ({ ...c, matches: ms }) as Condition)] as [Condition, Condition[]]]);
-
-const projectionWritings = (p: Projection): Projection[] =>
-    p.type !== "composite" ? [p] : componentWritings(p.components).map(components => ({ type: "composite", components }));
-
-/** Every writing of the components: each child specification's matches written as a level, and its projection likewise (`componentWritings`). */
-function componentWritings(cs: Component[]): Component[][] {
+function componentWritings(given: Given, ctx: Match[][], cs: Component[]): Component[][] {
     if (cs.length === 0) return [[]];
     const [c, ...rest] = cs;
-    if (c.type !== "specification") return componentWritings(rest).map(r => [c, ...r]);
-    return levelWritings(c.matches).flatMap(ms => projectionWritings(c.projection).flatMap(p =>
-        componentWritings(rest).map(r => [{ ...c, matches: ms, projection: p } as Component, ...r])));
+    if (c.type !== "specification") return componentWritings(given, ctx, rest).map(r => [c, ...r]);
+    return levelWritings(given, ctx, c.matches).flatMap(ms => projectionWritings(given, through(ctx, ms), c.projection).flatMap(p =>
+        componentWritings(given, ctx, rest).map(r => [{ ...c, matches: ms, projection: p } as Component, ...r])));
 }
 
 /**
@@ -355,7 +450,8 @@ export const writings = (s: Specification): Specification[] => writingsOf(normal
 
 /** The writings of the normal form `n` (`writingsOf`). */
 export function writingsOf(n: Specification): Specification[] {
-    return levelWritings(n.matches).flatMap(ms => projectionWritings(n.projection).map(p => ({ ...n, matches: ms, projection: p })))
+    return levelWritings(n.given, [[]], n.matches).flatMap(ms =>
+        projectionWritings(n.given, through([[]], ms), n.projection).map(p => ({ ...n, matches: ms, projection: p })))
         .filter(w => isWellFormed(w));
 }
 

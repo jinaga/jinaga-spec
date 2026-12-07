@@ -1,0 +1,404 @@
+{"writingFeeds": 12,
+ "source": "jinaga-spec#134",
+ "shareText":
+ "(g: Group, u: Jinaga.User) {\n    k: Key [\n        k->group: Group = g\n        k->user: Jinaga.User = u\n    ]\n} => {\n    albums = {\n        d: Album [\n            d->group: Group = g\n        ]\n        r: Author [\n            r->user: Jinaga.User = u\n            !E {\n                x: Ban [\n                    x->author: Author = r\n                ]\n            }\n        ]\n        q: Banner [\n            q->group: Group = g\n        ]\n    }\n}\n",
+ "share":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "specification",
+     "projection": {"type": "composite", "components": []},
+     "name": "albums",
+     "matches":
+     [{"unknown": {"type": "Album", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Author", "name": "r"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+         "labelRight": "u"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Ban", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+             "labelRight": "r"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Banner", "name": "q"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Key", "name": "k"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+      "labelRight": "u"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+ "readText":
+ "(g: Group, u: Jinaga.User) {\n    k: Key [\n        k->group: Group = g\n        k->user: Jinaga.User = u\n    ]\n} => {\n    albums = {\n        d: Album [\n            d->group: Group = g\n        ]\n        r: Author [\n            r->user: Jinaga.User = u\n            !E {\n                x: Ban [\n                    x->author: Author = r\n                ]\n            }\n        ]\n        q: Banner [\n            q->group: Group = g\n        ]\n    }\n}\n",
+ "readShared": [true, true, true],
+ "readFeedsText":
+ ["(g: Group, u: Jinaga.User) {\n    k: Key [\n        k->group: Group = g\n        k->user: Jinaga.User = u\n    ]\n}\n",
+  "(g: Group, u: Jinaga.User) {\n    k: Key [\n        k->group: Group = g\n        k->user: Jinaga.User = u\n    ]\n    d: Album [\n        d->group: Group = g\n    ]\n    r: Author [\n        r->user: Jinaga.User = u\n    ]\n    x: Ban [\n        x->author: Author = r\n    ]\n}\n",
+  "(g: Group, u: Jinaga.User) {\n    k: Key [\n        k->group: Group = g\n        k->user: Jinaga.User = u\n    ]\n    d: Album [\n        d->group: Group = g\n    ]\n    r: Author [\n        r->user: Jinaga.User = u\n        !E {\n            x: Ban [\n                x->author: Author = r\n            ]\n        }\n    ]\n    q: Banner [\n        q->group: Group = g\n    ]\n}\n"],
+ "readFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Key", "name": "k"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Key", "name": "k"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]},
+    {"unknown": {"type": "Album", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Author", "name": "r"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]},
+    {"unknown": {"type": "Ban", "name": "x"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+       "labelRight": "r"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Key", "name": "k"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]},
+    {"unknown": {"type": "Album", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Author", "name": "r"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Ban", "name": "x"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+           "labelRight": "r"}]}],
+       "exists": false}]},
+    {"unknown": {"type": "Banner", "name": "q"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]}],
+ "readFeedCount": 3,
+ "readChecked": 3,
+ "readAdmitted": true,
+ "read":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "specification",
+     "projection": {"type": "composite", "components": []},
+     "name": "albums",
+     "matches":
+     [{"unknown": {"type": "Album", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Author", "name": "r"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+         "labelRight": "u"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Ban", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+             "labelRight": "r"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Banner", "name": "q"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Key", "name": "k"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+      "labelRight": "u"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+ "name": "child-context",
+ "establishedFeedsText":
+ ["(g: Group, u: Jinaga.User) {\n    u_0: Key [\n        u_0->group: Group = g\n        u_0->user: Jinaga.User = u\n    ]\n}\n",
+  "(g: Group, u: Jinaga.User) {\n    u_0: Key [\n        u_0->group: Group = g\n        u_0->user: Jinaga.User = u\n    ]\n    u_1: Album [\n        u_1->group: Group = g\n    ]\n    u_2: Author [\n        u_2->user: Jinaga.User = u\n    ]\n    u_4: Ban [\n        u_4->author: Author = u_2\n    ]\n}\n",
+  "(g: Group, u: Jinaga.User) {\n    u_0: Key [\n        u_0->group: Group = g\n        u_0->user: Jinaga.User = u\n    ]\n    u_1: Album [\n        u_1->group: Group = g\n    ]\n    u_2: Author [\n        u_2->user: Jinaga.User = u\n        !E {\n            u_4: Ban [\n                u_4->author: Author = u_2\n            ]\n        }\n    ]\n    u_3: Banner [\n        u_3->group: Group = g\n    ]\n}\n",
+  "(g: Group, u: Jinaga.User) {\n    u_0: Key [\n        u_0->group: Group = g\n        u_0->user: Jinaga.User = u\n    ]\n    u_2: Author [\n        u_2->user: Jinaga.User = u\n    ]\n    u_4: Ban [\n        u_4->author: Author = u_2\n    ]\n}\n",
+  "(g: Group, u: Jinaga.User) {\n    u_0: Key [\n        u_0->group: Group = g\n        u_0->user: Jinaga.User = u\n    ]\n    u_3: Banner [\n        u_3->group: Group = g\n    ]\n    u_2: Author [\n        u_2->user: Jinaga.User = u\n    ]\n    u_4: Ban [\n        u_4->author: Author = u_2\n    ]\n}\n",
+  "(g: Group, u: Jinaga.User) {\n    u_0: Key [\n        u_0->group: Group = g\n        u_0->user: Jinaga.User = u\n    ]\n    u_3: Banner [\n        u_3->group: Group = g\n    ]\n    u_1: Album [\n        u_1->group: Group = g\n    ]\n    u_2: Author [\n        u_2->user: Jinaga.User = u\n    ]\n    u_4: Ban [\n        u_4->author: Author = u_2\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Key", "name": "u_0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Key", "name": "u_0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]},
+    {"unknown": {"type": "Album", "name": "u_1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Author", "name": "u_2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]},
+    {"unknown": {"type": "Ban", "name": "u_4"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+       "labelRight": "u_2"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Key", "name": "u_0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]},
+    {"unknown": {"type": "Album", "name": "u_1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Author", "name": "u_2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Ban", "name": "u_4"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+           "labelRight": "u_2"}]}],
+       "exists": false}]},
+    {"unknown": {"type": "Banner", "name": "u_3"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Key", "name": "u_0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]},
+    {"unknown": {"type": "Author", "name": "u_2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]},
+    {"unknown": {"type": "Ban", "name": "u_4"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+       "labelRight": "u_2"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Key", "name": "u_0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]},
+    {"unknown": {"type": "Banner", "name": "u_3"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Author", "name": "u_2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]},
+    {"unknown": {"type": "Ban", "name": "u_4"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+       "labelRight": "u_2"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Key", "name": "u_0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]},
+    {"unknown": {"type": "Banner", "name": "u_3"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Album", "name": "u_1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Author", "name": "u_2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "user"}],
+       "labelRight": "u"}]},
+    {"unknown": {"type": "Ban", "name": "u_4"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+       "labelRight": "u_2"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]}],
+ "established": 6,
+ "description":
+ "The rule and the read `keyedAlbums`: the user's keys to a group and, as a child specification, the group's albums, the user's authors not banned, and the group's banners (jinaga-spec#145). The child's feed that stops at the ban with the album placed before the author holds the parent's key, which joins the album to the author; the child's orders are chosen in the context of the partial feeds that enter it (`levelThrough`), so the rule has the feed and the read is admitted. Chosen with no enclosing context, the album and the author are a product, the order is dropped, and the read is refused."}

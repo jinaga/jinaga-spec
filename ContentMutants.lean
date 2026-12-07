@@ -1152,6 +1152,142 @@ def streamMutants : List (String × StreamMutant) := [
   ("feed_forbidden: refuse an anonymous subscriber 401 a feed no rule has", { shape := .byReader })
 ]
 
+/-! ## Mutants of the writings (jinaga-spec#145)
+
+The writings (`Specification.writings`, `Writings.lean`), parameterized over
+how a sequence's orders are chosen (`Orders`, `prefixOrders`' arguments) and
+the partial feeds a nested sequence is entered with. With `prefixOrders` and
+the context kept, they are `writingsOf`. -/
+
+/-- How a sequence's orders are chosen, from `prefixOrders`' arguments. -/
+abbrev Orders := ∀ {α β : Type} [BEq α], List β → (β → β → Bool) → (β → Bool) →
+  (List α → β → List α) → (List α → α → Bool) → List (List α)
+
+/-- Each way of putting each item of `xs` in one list or the other, both in
+the order of `xs`. -/
+def splits {α : Type} : List α → List (List α × List α)
+  | [] => [([], [])]
+  | x :: xs => (splits xs).flatMap fun (s, r) => [(s, x :: r), (x :: s, r)]
+
+/-- How the items at the positions `is` are placed after the order `o`: the
+orders that extend it. -/
+abbrev Place := ∀ {α β : Type}, List β → (β → β → Bool) → (List α → β → List α) → (List α → α → Bool) →
+  List α → List Nat → List (List α)
+
+/-- Orders by sets, not by prefix sets: all the items placed by `place`, and
+for each set of them and each item outside it that cuts, the set placed by
+`place`, then each writing of the item, then the rest placed by `place`. -/
+def setOrders (place : Place) : Orders := fun items needs cuts writes ok =>
+  let pl := place items needs writes ok
+  (pl [] (List.range items.length) ++ (splits (List.range items.length)).flatMap fun (s, r) =>
+    (picks r).flatMap fun (c, rest) => match items[c]? with
+      | some x => if cuts x then (pl [] s).flatMap fun o => (writes o x).flatMap fun w => pl (o ++ [w]) rest else []
+      | none => []).eraseDups
+
+/-- Whether the item at `i` needs the one at `j`. -/
+def needsAt {β : Type} (items : List β) (needs : β → β → Bool) (i j : Nat) : Bool :=
+  (items[i]?).any fun x => (items[j]?).any (needs x)
+
+/-- The items in their first order (`firstOrder`), each in every writing:
+the writings as they stood before jinaga-spec#145. -/
+def placeFirst : Place := fun items needs writes _ o is =>
+  match firstOrder (needsAt items needs) is.length is with
+  | none => []
+  | some js => js.foldl (fun os j => os.flatMap fun o' => ((items[j]?).toList.flatMap (writes o')).map (o' ++ [·])) [o]
+
+/-- The items placed greedily: each time, the first item whose items it needs
+are placed and that has a writing `ok` accepts, in the first such writing;
+else the first item whose items it needs are placed, in its first writing. -/
+def placeGreedy : Place := fun items needs writes ok o is =>
+  let rec go : Nat → List _ → List Nat → Option (List _)
+    | _, o, [] => some o
+    | 0, _, _ :: _ => none
+    | n + 1, o, is =>
+      let free := is.filter fun i => !is.any fun j => j != i && needsAt items needs i j
+      let step (i : Nat) := ((items[i]?).toList.flatMap (writes o)).map ((i, ·))
+      let good := free.flatMap fun i => (step i).filter (ok o ·.2)
+      ((good ++ free.flatMap step).head?).bind fun (i, w) => go n (o ++ [w]) (is.erase i)
+  (go is.length o is).toList
+
+mutual
+  def levelWritingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (given : List Label)
+      (ctx : List (List Match)) (ms : List Match) : List (List Match) :=
+    O ms.attach (fun a b => a.1.needs b.1) (fun a => a.1.cuts)
+      (fun o a => conditionWritingsWith O nest given ((through ctx o).map (· ++ level [a.1])) a.1.unknown a.1.conditions)
+      (fun o x => joinedAll given (ctx.flatMap fun P => levelFeeds (fun _ => []) P (o ++ [x])))
+  termination_by sizeOf ms
+  decreasing_by exact sizeOf_conditions_lt a.2
+
+  def conditionWritingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (given : List Label)
+      (ctx : List (List Match)) (u : Label) (cs : List Condition) : List Match :=
+    (choices (cs.attach.filter (!·.1.isWalked) |>.map fun c => match c with
+      | ⟨.existential e ms, _h⟩ => (insideWritingsWith O nest given [] ms).map (.existential e ·)
+      | ⟨.path p, _⟩ => [.path p])).flatMap fun fixed =>
+    let negs (o : List Condition) := negativesOf [.mk u (fixed ++ o)]
+    (O (cs.attach.filter (·.1.isWalked)) (fun a b => a.1.isPositive && !b.1.isPositive) (fun _ => true)
+      (fun o c => match c with
+        | ⟨.existential true ms, _h⟩ =>
+          (liftedWritingsWith O nest given (nest (ctx.flatMap fun Q => negThrough (fun Q => [Q]) Q (negs o))) ms).map
+            (.existential true ·)
+        | ⟨.existential false ms, _h⟩ =>
+          (insideWritingsWith O nest given
+            (nest ((ctx.flatMap fun Q => negThrough (fun Q => [Q]) Q (negs o)).map (· ++ level ms))) ms).map
+            (.existential false ·)
+        | ⟨.path p, _⟩ => [.path p])
+      (fun o x => joinedAll given (ctx.flatMap fun Q => negFeeds (fun _ => []) Q (negs (o ++ [x]))))).map
+      fun o => .mk u (fixed ++ o)
+  termination_by sizeOf cs
+  decreasing_by all_goals first | exact sizeOf_existential_lt _h | (simp_wf; have := sizeOf_existential_lt _h; omega)
+
+  def liftedWritingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (given : List Label)
+      (ctx : List (List Match)) (ms : List Match) : List (List Match) :=
+    O ms.attach (fun a b => a.1.needs b.1) (fun a => a.1.cuts)
+      (fun o a => conditionWritingsWith O nest given (ctx.flatMap fun Q => negThrough (fun Q => [Q]) Q (negativesOf o))
+        a.1.unknown a.1.conditions)
+      (fun o x => joinedAll given (ctx.flatMap fun Q => negFeeds (fun _ => []) Q (negativesOf (o ++ [x]))))
+  termination_by sizeOf ms
+  decreasing_by exact sizeOf_conditions_lt a.2
+
+  def insideWritingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (given : List Label)
+      (ctx : List (List Match)) (ms : List Match) : List (List Match) :=
+    match firstOrder (fun a b => a.1.needs b.1) ms.length ms.attach with
+    | none => []
+    | some o => choices (o.map fun a => (choices (a.1.conditions.attach.map fun c => match c with
+        | ⟨.existential true ns, _h⟩ => (insideWritingsWith O nest given ctx ns).map (.existential true ·)
+        | ⟨.existential false ns, _h⟩ => (levelWritingsWith O nest given ctx ns).map (.existential false ·)
+        | ⟨.path p, _⟩ => [.path p])).map (.mk a.1.unknown ·))
+  termination_by sizeOf ms
+  decreasing_by all_goals exact Nat.lt_trans (sizeOf_existential_lt _h) (sizeOf_conditions_lt a.2)
+end
+
+mutual
+  def projectionWritingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (given : List Label)
+      (ctx : List (List Match)) : Projection → List Projection
+    | .fact l => [.fact l]
+    | .composite cs => (componentWritingsWith O nest given ctx cs).map .composite
+
+  def componentWritingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (given : List Label)
+      (ctx : List (List Match)) : List Component → List (List Component)
+    | [] => [[]]
+    | .specification n ms p :: cs => (levelWritingsWith O nest given (nest ctx) ms).flatMap fun ms' =>
+      (projectionWritingsWith O nest given (through ctx ms') p).flatMap fun p' =>
+        (componentWritingsWith O nest given ctx cs).map (.specification n ms' p' :: ·)
+    | c :: cs => (componentWritingsWith O nest given ctx cs).map (c :: ·)
+end
+
+/-- The writings of `s`, their orders chosen by `O`, each nested sequence
+entered with the partial feeds `nest` makes of those that enter it. -/
+def writingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (s : Specification) :
+    List Specification :=
+  let n := s.normalize
+  ((levelWritingsWith O nest n.given [[]] n.matchList).flatMap fun ms =>
+    (projectionWritingsWith O nest n.given (through [[]] ms) n.projection).map fun p =>
+      { n with matchList := ms, projection := p }).filter isWellFormedDeep
+
+/-- A rule's writing feeds, its writings `writingsWith O nest`. -/
+def writingFeedsBy (O : Orders) (nest : List (List Match) → List (List Match)) (R : Rule) : List Specification :=
+  ((writingsWith O nest R.share.normalize.collapsed).filter Specification.isFeedable).flatMap Specification.feeds
+
 /-! ## Mutants of the established feeds (jinaga-spec#134)
 
 One load and one request, parameterized over how the established feeds are
@@ -1314,6 +1450,12 @@ def relabelSkippingChildren (f : Name → Name) (s : Specification) : Specificat
 def tellsApart (ρ : Name → Name) (D : List Name) : Bool := D.all fun x => D.all fun y => ρ x != ρ y || x == y
 
 def establishedMutants : List (String × EstablishedMutant) := [
+  ("writings: each cut set in its first order", { writingFeeds := writingFeedsBy (setOrders placeFirst) id }),
+  ("writings: each cut set placed greedily", { writingFeeds := writingFeedsBy (setOrders placeGreedy) id }),
+  ("writings: prefix sets with no enclosing context", { writingFeeds := writingFeedsBy prefixOrders fun _ => [[]] }),
+  ("writings: keep each joined feed of every writing",
+    { writingFeeds := fun R => (((writingsWith (setOrders placeFirst) id R.share.normalize.collapsed).filter
+        isRootedDeep).flatMap Specification.feeds).filter isJoined }),
   ("established: one feed of each isomorphism class, ignoring which given is which",
     { establish := plainIsomorphism }),
   ("established: drop a writing feed only when it is written alike",

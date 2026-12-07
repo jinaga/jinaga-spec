@@ -268,6 +268,94 @@ def sharedRestorations (n K : Nat) : Specification :=
       (List.range K).map (fun j => notExists [unknown s!"a{i}_{j}" s!"R{j}" [path [role "deleted" "Deleted"] s!"x{i}"]]) ++
       [notExists [unknown s!"s{i}" s!"S{i}" [path [role "deleted" "Deleted"] s!"x{i}"]]])])] (fact "d")
 
+/-- An author of the user's, not banned: `r: Author [ r->user: Jinaga.User = u, !E { x: Ban [ x->author: Author = r ] } ]`. -/
+def unbannedAuthor : Match :=
+  unknown "r" "Author" [path [role "user" "Jinaga.User"] "u", notExists [unknown "x" "Ban" [path [role "author" "Author"] "r"]]]
+
+/-- A group's albums, the user's memberships in them, the user's authors not
+banned, the memberships' photos not hidden, and the group's banners, the
+matches in the order `order` of `[d, a, r, p, b]` (jinaga-spec#145):
+`(g: Group, u: Jinaga.User) { d: Album [ d->group: Group = g ]
+a: Membership [ a->album: Album = d, a->user: Jinaga.User = u ]
+r: Author [ r->user: Jinaga.User = u, !E { x: Ban [ x->author: Author = r ] } ]
+p: Photo [ p->membership: Membership = a, !E { h: Hidden [ h->photo: Photo = p ] } ]
+b: Banner [ b->group: Group = g ] }`. The feed that stops at a photo's hiding
+with the album, the membership and the author before the photo is joined
+only by the membership, so the author's ban is cut after it. -/
+def albumIn (order : List Nat) : Specification :=
+  let ms := [unknown "d" "Album" [path [role "group" "Group"] "g"],
+    unknown "a" "Membership" [path [role "album" "Album"] "d", path [role "user" "Jinaga.User"] "u"],
+    unbannedAuthor,
+    unknown "p" "Photo" [path [role "membership" "Membership"] "a",
+      notExists [unknown "h" "Hidden" [path [role "photo" "Photo"] "p"]]],
+    unknown "b" "Banner" [path [role "group" "Group"] "g"]]
+  spec [("g", "Group"), ("u", "Jinaga.User")] (order.filterMap (ms[·]?)) (.composite [])
+
+/-- Matches of three givens, in the order `order` of
+`[r, a, e, b, k, l, c]` (jinaga-spec#145): the user's authors not banned,
+the group's albums and banners, the venue's badges not banned to the author,
+the keys of an author and a badge, the links of an album and a badge, and the
+links' comments not hidden:
+`(g: Group, u: Jinaga.User, v: Venue) { r: Author [ r->user = u, !E { x: Ban [ x->author = r ] } ]
+a: Album [ a->group = g ] e: Banner [ e->group = g ]
+b: Badge [ b->venue = v, !E { y: BadgeBan [ y->badge = b, y->author = r ] } ]
+k: Key [ k->author = r, k->badge = b ] l: Link [ l->album = a, l->badge = b ]
+c: Comment [ c->link = l, !E { h: Hidden [ h->comment = c ] } ] }`.
+The badge's ban is joined to the author only once the badge is placed, by
+the key or by the ban itself; placing the album or the link first, which a
+greedy order prefers, cuts the author's ban as a product. -/
+def jumpIn (order : List Nat) : Specification :=
+  let ms := [unbannedAuthor,
+    unknown "a" "Album" [path [role "group" "Group"] "g"],
+    unknown "e" "Banner" [path [role "group" "Group"] "g"],
+    unknown "b" "Badge" [path [role "venue" "Venue"] "v",
+      notExists [unknown "y" "BadgeBan" [path [role "badge" "Badge"] "b", path [role "author" "Author"] "r"]]],
+    unknown "k" "Key" [path [role "author" "Author"] "r", path [role "badge" "Badge"] "b"],
+    unknown "l" "Link" [path [role "album" "Album"] "a", path [role "badge" "Badge"] "b"],
+    unknown "c" "Comment" [path [role "link" "Link"] "l",
+      notExists [unknown "h" "Hidden" [path [role "comment" "Comment"] "c"]]]]
+  spec [("g", "Group"), ("u", "Jinaga.User"), ("v", "Venue")] (order.filterMap (ms[·]?)) (.composite [])
+
+/-- The user's keys to a group and, as a child specification, the group's
+albums, the user's authors not banned, and the group's banners
+(jinaga-spec#145): `(g: Group, u: Jinaga.User) { k: Key [ k->group = g, k->user = u ] } =>
+{ albums = { d: Album [ d->group = g ] r: Author [ r->user = u, !E { x: Ban [ x->author = r ] } ]
+q: Banner [ q->group = g ] } }`. The child's feed that stops at the ban with
+the album before the author is joined only through the parent's key. -/
+def keyedAlbums : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "k" "Key" [path [role "group" "Group"] "g", path [role "user" "Jinaga.User"] "u"]]
+    (.composite [.specification "albums" [unknown "d" "Album" [path [role "group" "Group"] "g"], unbannedAuthor,
+      unknown "q" "Banner" [path [role "group" "Group"] "g"]] (.composite [])])
+
+/-- A group's albums, the user's keys to them, the user's authors not banned
+unless the ban is lifted for the album, and the album's memberships of the
+author not hidden (jinaga-spec#145):
+`(g: Group, u: Jinaga.User) { d: Album [ d->group = g ] k: Key [ k->album = d, k->user = u ]
+r: Author [ r->user = u, !E { x: Ban [ x->author = r, !E { z: Unban [ z->ban = x, z->album = d ] } ] } ]
+a: Membership [ a->album = d, a->author = r, !E { h: Hidden [ h->membership = a ] } ] }`. Every
+feed of a writing that joins every feed holds the key. -/
+def keyedMemberships : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "d" "Album" [path [role "group" "Group"] "g"],
+      unknown "k" "Key" [path [role "album" "Album"] "d", path [role "user" "Jinaga.User"] "u"],
+      unknown "r" "Author" [path [role "user" "Jinaga.User"] "u",
+        notExists [unknown "x" "Ban" [path [role "author" "Author"] "r",
+          notExists [unknown "z" "Unban" [path [role "ban" "Ban"] "x", path [role "album" "Album"] "d"]]]]],
+      unknown "a" "Membership" [path [role "album" "Album"] "d", path [role "author" "Author"] "r",
+        notExists [unknown "h" "Hidden" [path [role "membership" "Membership"] "a"]]]] (.composite [])
+
+/-- `keyedMemberships`' feed with no key: `(g: Group, u: Jinaga.User) { d: Album [ d->group = g ]
+r: Author [ r->user = u, !E { x: Ban [ x->author = r ] } ] a: Membership [ a->album = d, a->author = r ]
+h: Hidden [ h->membership = a ] }`. Joined, but no writing of the rule that
+joins every feed has it: the writing it is cut from cuts a product, the ban
+without the key's join (`docs/findings.md`). -/
+def keylessHiding : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "d" "Album" [path [role "group" "Group"] "g"], unbannedAuthor,
+      unknown "a" "Membership" [path [role "album" "Album"] "d", path [role "author" "Author"] "r"],
+      unknown "h" "Hidden" [path [role "membership" "Membership"] "a"]] (fact "h")
+
 structure EstablishedCase where
   name : String
   description : String
@@ -463,6 +551,27 @@ def establishedCases : List EstablishedCase := [
     rule := { share := undeletedDocuments, user := none }
     read := some undeletedDocuments
     relabelBy := [("x", "__x")] },
+  { name := "cut-order-product-elsewhere"
+    description := "The rule and the read `albumIn [0, 1, 2, 3, 4]`: an album, the user's membership in it, the user's author not banned, a photo of the membership not hidden, and a banner (jinaga-spec#145). The read's feed that stops at the photo's hiding holds the album, the membership and the author before the photo. The rule's writings take that set in an order whose every cut so far is joined, the membership before the author (`prefixOrders`), so every writing of the rule (`rewritten`, the banner first and the author last) has that feed, and the read is admitted. Taken in its first order, the album, the author, the membership, the set cuts the author's ban with the album and the author alone, a product: the writing does not join every feed and is dropped, and with it the feed, so the read is refused under every writing of the rule."
+    rule := { share := albumIn [0, 1, 2, 3, 4], user := none }
+    read := some (albumIn [0, 1, 2, 3, 4])
+    rewritten := some (albumIn [4, 0, 1, 3, 2])
+    catches := ["writings: each cut set in its first order"] },
+  { name := "jump"
+    description := "The rule `jumpIn [0, 1, 2, 3, 4, 5, 6]` and the read `jumpIn [0, 3, 4, 1, 5, 6, 2]`: the author, the badge, the key, the album, the link, the comment, the banner (jinaga-spec#145). Its feed that stops at the comment's hiding holds every match but the banner. An order of that set with every cut so far joined places the badge before the album and the link: the album placed first joins nothing, and the link placed before the badge's ban is cut leaves the ban joined to the author only through the badge. The rule's writings find one (`prefixOrders`), and the read is admitted. Placed in its first order, or greedily, each step taking the first match whose cut is joined there, the set's order cuts the author's ban or the badge's as a product, and the read is refused."
+    rule := { share := jumpIn [0, 1, 2, 3, 4, 5, 6], user := none }
+    read := some (jumpIn [0, 3, 4, 1, 5, 6, 2])
+    catches := ["writings: each cut set in its first order", "writings: each cut set placed greedily"] },
+  { name := "child-context"
+    description := "The rule and the read `keyedAlbums`: the user's keys to a group and, as a child specification, the group's albums, the user's authors not banned, and the group's banners (jinaga-spec#145). The child's feed that stops at the ban with the album placed before the author holds the parent's key, which joins the album to the author; the child's orders are chosen in the context of the partial feeds that enter it (`levelThrough`), so the rule has the feed and the read is admitted. Chosen with no enclosing context, the album and the author are a product, the order is dropped, and the read is refused."
+    rule := { share := keyedAlbums, user := none }
+    read := some keyedAlbums
+    catches := ["writings: prefix sets with no enclosing context"] },
+  { name := "keyless-hiding"
+    description := "The rule `keyedMemberships` and the requested feed `keylessHiding`: the album, the author not banned, the membership and its hiding, with no key (jinaga-spec#145). The rule's only order that joins every feed places the key before the author: placed after, the feed that stops at the author's ban, unless lifted for the album, is a product. So no established feed is keyless, and the request is refused. Keeping each joined feed of every writing, whether or not the writing joins every feed, establishes the keyless feed, which a ban the user cannot see changes: an author's active ban, with no key, filters the feed (`admits_local`, T6)."
+    rule := { share := keyedMemberships, user := none }
+    feed := some keylessHiding
+    catches := ["writings: keep each joined feed of every writing"] },
   { name := "read-restorable-twelve"
     description := "The rule `restorableBy [1]`, a group's documents not deleted unless restored, and the read `restorableBy [1, …, 12]` with 12 such conditions, each of other types (jinaga-spec#144). The read has 2^13 − 1 = 8191 feeds, chosen by the requester and bounded by nothing in the policy. They are checked in the order the walk yields them, and the read is refused at the second, the first that reads `Deleted2`: 2 checked. Checking every feed before deciding checks 8191."
     rule := { share := restorableBy [1], user := none }

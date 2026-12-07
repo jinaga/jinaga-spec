@@ -70,7 +70,7 @@ function flatten(matches: Match[]): Match[] {
 export const paths = (m: Match): Match => ({ unknown: m.unknown, conditions: m.conditions.filter(isPath) });
 
 /** A negative condition's level: its matches, positives joined, path conditions only. */
-const level = (matches: Match[]): Match[] => flatten(matches).map(paths);
+export const level = (matches: Match[]): Match[] => flatten(matches).map(paths);
 
 /** The negative conditions of a level, with its positive conditions joined. */
 export const negativesOf = (matches: Match[]): Match[][] => flatten(matches).flatMap(negatives);
@@ -79,12 +79,12 @@ export const negativesOf = (matches: Match[]): Match[][] => flatten(matches).fla
  * Add a condition to the last match of the feed. Every label a filter names is
  * bound by then.
  */
-function addLast(condition: Condition, feed: Match[]): Match[] {
+export function addLast(condition: Condition, feed: Match[]): Match[] {
     return feed.map((m, i) => i === feed.length - 1 ? { ...m, conditions: [...m.conditions, condition] } : m);
 }
 
 /** Some match of the partial feed walks a successor edge (`walksSuccessor`). */
-const walksSuccessor = (ms: Match[]): boolean =>
+export const walksSuccessor = (ms: Match[]): boolean =>
     ms.some(m => m.conditions.some(c => isPath(c) && c.rolesLeft.length > 0));
 
 /**
