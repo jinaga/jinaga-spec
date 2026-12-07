@@ -70,6 +70,37 @@ def contested : Specification :=
      unknown "n" "Name" [path [r "event" "Event"] "e"]]
     (fact "n")
 
+/-- `d`'s flag of type `Flag{i}`, a predecessor, unless unflagged by an
+`Unflag{i}`, another predecessor. -/
+private def predecessorFlag (i : Nat) : Condition :=
+  notExists [unknown s!"f{i}" s!"Flag{i}" [path [] "d" [r s!"flag{i}" s!"Flag{i}"],
+    notExists [unknown s!"u{i}" s!"Unflag{i}" [path [] s!"f{i}" [r "unflag" s!"Unflag{i}"]]]]]
+
+/-- A group's document, reached as a predecessor, not deleted, and not
+flagged by any of `n` flags, each with an unflag, all of them predecessors.
+Only the deletion walks a successor edge: of the `2^(n+2) − 1` partial feeds
+`buildFeeds` builds, it keeps one. -/
+def predecessorOnlyRestorable (n : Nat) : Specification :=
+  spec [("g", "Group")]
+    [unknown "d" "Document" ([path [] "g" [r "document" "Document"],
+      notExists [unknown "x" "Deleted" [path [r "document" "Document"] "d"]]] ++
+      (List.range n).map fun i => predecessorFlag (i + 1))]
+    (fact "d")
+
+/-- A predecessor flag on the document. -/
+private def predecessorFlagged : Condition :=
+  notExists [unknown "f" "Flag" [path [] "d" [r "flag" "Flag"]]]
+
+/-- A group's document, reached as a predecessor, under the conditions `cs`,
+then the matches `ms` and the projection `p`. -/
+private def predecessorDocument (cs : List Condition) (ms : List Match) (p : Projection) : Specification :=
+  spec [("g", "Group")] (unknown "d" "Document" (path [] "g" [r "document" "Document"] :: cs) :: ms) p
+
+/-- A flagged document under group 2, and an unflagged one under group 4. -/
+private def flaggedGraph : Graph :=
+  [⟨0, "Flag", []⟩, ⟨1, "Document", [("flag", 0)]⟩, ⟨2, "Group", [("document", 1)]⟩,
+   ⟨3, "Document", []⟩, ⟨4, "Group", [("document", 3)]⟩]
+
 def feedCases : List FeedCase := [
   { name := "sibling-conditions-share-a-name"
     description := "An account with no freeze and with a mirror, each condition declaring y. The feeds are those of the renamed specification (withDistinctLabels), whose second y is y2."
@@ -255,7 +286,42 @@ def feedCases : List FeedCase := [
        unknown "o" "Comment" [path [r "post" "Post"] "p"]]
       (fact "o")
     givens := [("c", 1)]
-    graph := [⟨0, "Post", []⟩, ⟨1, "Comment", [("post", 0)]⟩, ⟨2, "Comment", [("post", 0)]⟩] }]
+    graph := [⟨0, "Post", []⟩, ⟨1, "Comment", [("post", 0)]⟩, ⟨2, "Comment", [("post", 0)]⟩] },
+  { name := "predecessor-only-restorable"
+    description := "A group's document, reached as a predecessor, not deleted, and not flagged by any of 4 flags, each flag with an unflag, all of them predecessors. Only the deletion walks a successor edge, so the read has one feed. buildFeeds builds 2^6 − 1 partial feeds, 2^(n+2) − 1 for n flags, and drops all but that one; the walk (walkFeeds) builds only that one."
+    source := "jinaga/jinaga-spec#144"
+    spec := predecessorOnlyRestorable 4
+    givens := [("g", 4)]
+    graph := [⟨0, "Unflag1", []⟩, ⟨1, "Flag1", [("unflag", 0)]⟩, ⟨2, "Document", [("flag1", 1)]⟩, ⟨3, "Document", []⟩,
+      ⟨4, "Group", [("document", 3)]⟩, ⟨5, "Deleted", [("document", 3)]⟩, ⟨6, "Group", [("document", 2)]⟩] },
+  { name := "predecessor-then-successor"
+    description := "A group's document, reached as a predecessor, unless flagged, and its comments. The flag's excluding feed walks no successor edge and is dropped; the filtered branch goes on to the comments, a successor. A walk that enters a branch only when its partial feed already walks a successor edge loses the comments' feed."
+    source := "jinaga/jinaga-spec#144"
+    spec := predecessorDocument [predecessorFlagged] [unknown "c" "Comment" [path [r "document" "Document"] "d"]] (fact "c")
+    givens := [("g", 4)]
+    graph := flaggedGraph ++ [⟨5, "Comment", [("document", 1)]⟩, ⟨6, "Comment", [("document", 3)]⟩] },
+  { name := "predecessor-then-deleted"
+    description := "A group's document, reached as a predecessor, unless flagged or deleted. Only the deletion, the condition after the flag, walks a successor edge: the walk goes on past the flag because a condition still to walk walks one."
+    source := "jinaga/jinaga-spec#144"
+    spec := predecessorDocument [predecessorFlagged, notExists [unknown "x" "Deleted" [path [r "document" "Document"] "d"]]] [] (fact "d")
+    givens := [("g", 4)]
+    graph := flaggedGraph ++ [⟨5, "Deleted", [("document", 3)]⟩] },
+  { name := "successor-two-conditions-deep"
+    description := "A group's document, reached as a predecessor, unless flagged, where a hidden flag does not count unless unhidden. The flag and the hide are predecessors; only the unhide, two negative conditions inside the flag, walks a successor edge, so only the feed restored through the hide is kept. A walk that reads a branch's level but not its negative conditions drops it."
+    source := "jinaga/jinaga-spec#144"
+    spec := predecessorDocument [notExists [unknown "f" "Flag" [path [] "d" [r "flag" "Flag"],
+        notExists [unknown "h" "Hide" [path [] "f" [r "hide" "Hide"],
+          notExists [unknown "u" "Unhide" [path [r "hide" "Hide"] "h"]]]]]]] [] (fact "d")
+    givens := [("g", 3)]
+    graph := [⟨0, "Hide", []⟩, ⟨1, "Flag", [("hide", 0)]⟩, ⟨2, "Document", [("flag", 1)]⟩, ⟨3, "Group", [("document", 2)]⟩,
+      ⟨4, "Unhide", [("hide", 0)]⟩] },
+  { name := "predecessor-parent-successor-child"
+    description := "A group's document, reached as a predecessor, unless flagged, with a child specification of its comments. Only the child walks a successor edge: the walk goes on past the flag because the projection that follows adds a feed that walks one."
+    source := "jinaga/jinaga-spec#144"
+    spec := predecessorDocument [predecessorFlagged] []
+      (.composite [.fact "document" "d", .specification "comments" [unknown "c" "Comment" [path [r "document" "Document"] "d"]] (fact "c")])
+    givens := [("g", 4)]
+    graph := flaggedGraph ++ [⟨5, "Comment", [("document", 1)]⟩, ⟨6, "Comment", [("document", 3)]⟩] }]
 
 def FeedCase.env (c : FeedCase) : Env := c.spec.bindGivens (c.spec.given.map fun l => (c.givens.lookup l.name).getD 0)
 

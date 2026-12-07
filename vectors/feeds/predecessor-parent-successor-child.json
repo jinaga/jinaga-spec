@@ -1,0 +1,82 @@
+{"text":
+ "(g: Group) {\n    d: Document [\n        d = g->document: Document\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n    ]\n} => {\n    comments = {\n        c: Comment [\n            c->document: Document = d\n        ]\n    } => c\n    document = d\n}\n",
+ "specification":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "document", "label": "d"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "comments",
+     "matches":
+     [{"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [{"predecessorType": "Document", "name": "document"}],
+      "rolesLeft": [],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Flag", "name": "f"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [{"predecessorType": "Flag", "name": "flag"}],
+          "rolesLeft": [],
+          "labelRight": "d"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "source": "jinaga/jinaga-spec#144",
+ "rowLabels": ["d"],
+ "name": "predecessor-parent-successor-child",
+ "graph":
+ [{"type": "Flag", "predecessors": [], "id": 0},
+  {"type": "Document", "predecessors": [{"role": "flag", "id": 0}], "id": 1},
+  {"type": "Group", "predecessors": [{"role": "document", "id": 1}], "id": 2},
+  {"type": "Document", "predecessors": [], "id": 3},
+  {"type": "Group", "predecessors": [{"role": "document", "id": 3}], "id": 4},
+  {"type": "Comment", "predecessors": [{"role": "document", "id": 1}], "id": 5},
+  {"type": "Comment",
+   "predecessors": [{"role": "document", "id": 3}],
+   "id": 6}],
+ "givens": {"g": 4},
+ "expected":
+ {"results": [[3]],
+  "nestedResults": [{"row": [3], "children": [[{"row": [6], "children": []}]]}],
+  "feeds":
+  [{"text":
+    "(g: Group) {\n    d: Document [\n        d = g->document: Document\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n    ]\n    c: Comment [\n        c->document: Document = d\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Document", "name": "document"}],
+         "rolesLeft": [],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Flag", "name": "f"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [{"predecessorType": "Flag", "name": "flag"}],
+             "rolesLeft": [],
+             "labelRight": "d"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "delivered": [3, 6]},
+ "description":
+ "A group's document, reached as a predecessor, unless flagged, with a child specification of its comments. Only the child walks a successor edge: the walk goes on past the flag because the projection that follows adds a feed that walks one."}
