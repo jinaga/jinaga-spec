@@ -132,9 +132,10 @@ def Specification.feeds (s : Specification) : List Specification := buildFeeds (
 
 /-- The feeds of a writing of a rule: `writtenFeeds`, each excluding feed cut
 at the feed so far as the writing is written, renamed first. A rule's feeds
-are these, of each of its writings (`Rule.writingFeeds`): every order a read
-can be written in is a writing, so each of a read's feeds, cut at what its
-condition depends on, is cut as some writing writes it (jinaga-spec#156). -/
+are these, of each of its writings (`Rule.writingFeeds`). That each of a
+read's feeds cut at what its condition depends on (`dependentFeeds`) is cut
+as some writing writes it is meant to hold (jinaga-spec#156, theorem 5,
+open; checked on every feed vector). -/
 def Specification.writtenFeeds (s : Specification) : List Specification := JinagaSpec.writtenFeeds (withDistinctLabels s)
 
 /-- The facts the proof binds to the feed's givens. A feed keeps the givens it

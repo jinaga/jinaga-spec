@@ -183,13 +183,15 @@ const cutNext = (c: Cut, ns: Match[], restored: Match[] | undefined): Cut =>
  * says whether it can add a feed that walks one. It makes the feeds in the
  * same order (`walkFeeds_eq`).
  *
- * `dependent` says where an excluding feed is cut (jinaga-spec#156). A read's
- * feeds (`buildFeeds`) cut it at what its condition depends on: the level's
+ * `dependent` says where an excluding feed is cut (jinaga-spec#156). With
+ * `dependent` (`dependentFeeds`, not yet used by reads), it is cut at what its
+ * condition depends on: the level's
  * context `X` (a child specification's parent feed whole, or the excluding
  * feed a restoration goes on from), the matches before the unit that it needs
  * (`needed`) with every condition's state, the unit's matches, and the states
  * of the unit's conditions written on a match the condition's depends on (`priorMatches`).
- * A writing's feeds (`writtenFeeds`, a rule's) cut it at the feed so far, as
+ * Without it, at the feed so far, as written: reads (`buildFeeds`, until
+ * jinaga-spec#156 moves them) and writings (`writtenFeeds`, a rule's), as
  * jinaga.js does.
  */
 type Walk = (feed: Match[]) => Generator<Match[]>;
