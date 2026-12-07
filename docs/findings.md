@@ -4628,6 +4628,171 @@ decides a read by `buildFeeds` on the read and on each rule
 (`DistributionEngine`), so it inherits #143: a rule and the rule with a
 condition repeated can share different reads.
 
+### A read's feeds, checked lazily (jinaga-spec#144, 2026-12-07)
+
+A read's feeds are chosen by its requester. `n` restorable conditions of
+different types give `2^(n+1) − 1` feeds (`buildFeeds`), and nothing in the
+policy bounds `n`. Before this change a read was admitted by building every
+feed of it, then asking of each whether some rule shares or covers it. So a
+read the policy refuses at its second feed still made `2^(n+1) − 1`
+requests. A read whose matches reach only predecessors cost as much,
+because `buildFeeds` builds every partial feed before it drops those that
+walk no successor edge.
+
+**Requirements.** R1: every writing of a rule means the same. R2: one feed
+has one identity. R3: no arbitrary limits. R4: the policy's complexity
+bounds the cost of a permitted request, and a refused request costs no
+more than that bound plus a polynomial in the request's length.
+
+**Measured** (the TypeScript port before and after, on one machine):
+
+| Family | Feeds | Before | After |
+|---|---|---|---|
+| `restorableBy [1..n]`, refused by the rule `restorableBy [1]`, n = 12 | 8191 | 99 ms | 9 ms |
+| the same, n = 16 | 131071 | 1405 ms | 10 ms |
+| `predecessorOnlyRestorable n`, admitted, n = 12 | 1 | 86 ms | 7 ms |
+| the same, n = 16 | 1 | 1360 ms | 7 ms |
+
+**What #147's collapse already removes.** The issue's example repeats one
+condition `n` times. Collapsed, it has 3 feeds, not 8191, so #147 alone
+fixes it. Conditions of different types are not collapsed, and still have
+`2^(n+1) − 1` feeds: 8191 at n = 12, built in 82 ms. Computing each read
+feed's key, as a deduplication would, took 412 s at n = 12. The key labels
+the requester's form, and the policy does not bound that form.
+
+**Decisions.**
+
+- **D1. The bound on distinct feeds is a theorem, not a check** (R3). The
+  idea to settle was a check: refuse a read with more distinct feeds than
+  the policy has established feeds. It assumes read feeds map one to one
+  onto established feeds, and they do not. The rule
+  `(g: Group, q: Project) { d: Document [d->group = g] } => { tags = { x: Tag
+  [x->document = d, x->project = q] } }` has 2 established feeds. The read
+  with givens `p1 … pn`, and one such child for each, has `n + 1` distinct
+  feeds. Each is shared, and the read is admitted (`read-many-children`,
+  n = 4): each tag feed corresponds to the one established tag feed, under
+  different start facts. A limit at the number of established feeds would
+  refuse this read, which the policy permits. The true bound is
+  `Policy.shared_count`: `Σ (k(m + 1))^k` over the policy's established
+  feeds, where `k` is an established feed's used givens and `m` the read's
+  givens. It is polynomial in the read's givens, of a degree the policy
+  bounds, and does not depend on how many conditions the read has.
+- **D2. No count check** (R3, R4). Refusing at the first feed that is not
+  shared already implies the bound. Every feed checked before it is shared
+  (`checked_shared`), so its distinct feeds are within
+  `Policy.shared_count` (`Policy.checked_count`). A count check as well
+  would refuse nothing more.
+- **D3. No deduplication by identity before the check** (R4, measured).
+  Computing a read feed's key labels the requester's form. The checks that
+  `Rule.request_cost` bounds (counts, then size, then histogram) run before
+  any labelling, and refuse a feed no established feed could match. A
+  deduplication run first would bring back the unbounded labelling: 412 s
+  at n = 12, against 9 ms. Deduplicating by text would give one feed two
+  identities (R2), and is not part of the design.
+- **D4. The walk is lazy, in `buildFeeds`' order, and enters only a branch
+  that yields a feed** (R4). `walkFeeds` (`Walk.lean`) follows
+  `levelFeeds`, `negFeeds` and `projectionFeeds` step for step. It enters a
+  branch only when the partial feed it starts from walks a successor edge,
+  or when something the branch can add does (`deepWalks`,
+  `projectionGrows`, read from the specification alone).
+  - `walkFeeds_eq`: the walk makes `buildFeeds`' feeds, in the same order.
+  - `levelWalk_ne_nil`, `negWalk_ne_nil`: every branch the walk enters
+    yields a feed. So it builds no more partial feeds than it yields, times
+    the depth of its recursion.
+  - The port yields the feeds from a generator (`walkFeeds`,
+    `ports/typescript/feed-builder.ts`). Admission stops at the first
+    refused feed (`everyFeed`, `content-store.ts`).
+- **D5. The same answers** (R1). Lazy admission decides what
+  `Policy.shares` and `Policy.distributes` decide (`Policy.shares_lazily`,
+  `Policy.distributes_lazily`, through `walkFeeds_eq`). No rule or read
+  changes meaning, and every existing vector passes unchanged.
+
+**Theorems** (`Proofs/Walk.lean`, `Proofs/Admit.lean`):
+
+- `walkFeeds_eq (s) : walkFeeds s = buildFeeds s`. No hypotheses.
+- `levelWalk_eq`, `negWalk_eq`, `projectionWalk_eq`: the walk is the
+  filter of `buildFeeds`' partial feeds. Some feed of a branch walks a
+  successor edge exactly when the walk's test holds. The only hypotheses
+  are on the continuation: it yields the filter of its `buildFeeds`
+  counterpart, and `kg` says whether that counterpart adds a feed that walks
+  a successor edge.
+- `levelWalk_ne_nil`, `negWalk_ne_nil`: the walk yields a feed exactly when
+  its test holds. The hypotheses are the same.
+- `Policy.shares_lazily`, `Policy.distributes_lazily`, `all_take_checked`,
+  `checked_shared`: no hypotheses.
+- `Policy.shared_count (P p) {fs}` has two hypotheses: some rule of `P`
+  shares each of `fs`, and no two of `fs` are one feed (`SameReadFeed`,
+  under the read's binding of its givens). Both say what is counted. They
+  are not conditions on the input, so neither needs a check.
+- `Policy.checked_count`: the same count, for the feeds lazy admission
+  checks before the last one it checks.
+
+**Mutants.** Each was written before its theorem, and each is caught by a
+named vector.
+
+| Mutant | Caught by |
+|---|---|
+| walk: build every partial feed, and drop afterwards (eager) | `predecessor-only-restorable`, `predecessors-only` and 4 more (`lake exe check-feeds mutants`) |
+| walk: enter a branch only when its partial feed already walks a successor edge | `predecessor-then-successor`, `predecessor-then-deleted`, `successor-two-conditions-deep`, `predecessor-parent-successor-child` |
+| walk: a level adds only what its own matches walk, not its negative conditions | `successor-two-conditions-deep` |
+| walk: a branch adds nothing of the conditions after it | `predecessor-then-deleted` |
+| walk: a branch adds nothing of what follows the level | `predecessor-then-successor`, `predecessor-parent-successor-child` |
+| read: check every feed before deciding (eager) | `read-restorable-twelve` (`readChecked` 8191, not 2), `repeated-conditions-that-differ` |
+| read: admit at the first shared feed | `repeated-conditions-that-differ` |
+| read: refuse a read with more feeds than the rule has established feeds (the count bound per rule) | `read-many-children` |
+
+The other mutants first proposed are not mutants of this design:
+
+- "No dedup" is the design (D3).
+- "Dedup by text, not key" changes a step the design does not have.
+- "Count bound per policy" is D1's rejected check. `read-many-children`
+  refuses it per policy as well as per rule, because its one rule is the
+  whole policy.
+
+**Vectors.**
+
+- `vectors/feeds/`: `predecessor-only-restorable`, `predecessor-then-successor`,
+  `predecessor-then-deleted`, `successor-two-conditions-deep` and
+  `predecessor-parent-successor-child`. In `predecessor-only-restorable`,
+  n = 4: 1 feed out of 63 partial feeds. jinaga.js's `buildFeeds` makes the
+  vector's feeds on each of the five, structurally (`npm run feeds`).
+- `vectors/established/`:
+  - `read-restorable-twelve`: 8191 feeds, 2 checked, refused.
+  - `read-many-children`: 5 feeds against 2 established, all shared,
+    admitted.
+
+  A read vector now gives `readFeedCount` and `readChecked`. It lists the
+  feeds (`readFeeds`, `readFeedsText`, `readShared`) only when there are 16
+  or fewer.
+
+**Open: repeats.** `Policy.shared_count` counts distinct feeds. Lazy
+admission checks feeds as the walk yields them, repeats included, and the
+walk can yield exponentially more feeds than are distinct.
+
+- Take conditions `c_1 … c_n` that share restoration options `r_1 … r_K`,
+  each with a distinct `s_i` of its own. The walk yields about `(K + 2)^n`
+  feeds, against about `2^n · C(n + K, K)` distinct ones.
+- The repeats arise because a filter written at a different place gives the
+  same feed, and so does a different given bound to the same start fact.
+- For every one of them to be admitted, the policy must share each distinct
+  feed, so it needs that many established feeds. So the cost of a permitted
+  read is polynomial in its distinct feeds, which the policy bounds, but the
+  degree grows with `K`.
+- That a walk can yield each distinct feed once, with a delay polynomial in
+  the policy, is not proved. It would need partial feeds deduplicated by a
+  key fixed on the labels in scope, and a congruence of `levelForm` under
+  extension.
+- A refused read costs, by D4, the feeds up to and including the first one
+  refused. By D2 and `Policy.checked_count` the distinct feeds among them
+  are bounded; how many they are with repeats is not.
+
+*jinaga.js.* jinaga.js decides a read with `buildFeeds` on the read
+(`DistributionEngine`), which builds every partial feed. The new feed
+vectors pass against jinaga.js (`npm run feeds`: 30 of 30 covered, and the
+five new ones structurally equal). How long jinaga.js takes to admit
+`read-restorable-twelve` was not measured with a conformance runner.
+Nothing is recorded as a divergence and nothing is filed.
+
 ### A writing keeps the form (jinaga-spec#130, 2026-12-06)
 
 `Proofs/FormRewrites.lean`. S2 and S3 left three facts unproved. Two are now

@@ -210,6 +210,17 @@ Every one passes `isConnectedDeep`: the random seeds skip a specification that
 does not (jinaga-spec#55), and a named case that does not is an error. An
 unused given passes (jinaga-spec#60), so `random-2` has one.
 
+The feeds are also what the walk makes (`walkFeeds`, `JinagaSpec/Walk.lean`,
+jinaga-spec#144). The walk builds no partial feed that `buildFeeds` drops.
+Five vectors pin which branches it must enter, each named for the mutant of
+the walk it catches (`lake exe check-feeds mutants`):
+
+- `predecessor-only-restorable`: 1 feed of 63 partial feeds;
+- `predecessor-then-successor`;
+- `predecessor-then-deleted`;
+- `successor-two-conditions-deep`;
+- `predecessor-parent-successor-child`.
+
 A specification that declares a label twice in one descendant, as `WellFormed`
 allows when neither declaration is in scope of the other, is renamed first
 (`withDistinctLabels`, `distinct-labels/` below, jinaga-spec#71). Its
@@ -811,6 +822,21 @@ order (`swapped-rule-givens`). `load-eight-negatives` (6930 writing feeds,
 the two that change the load, each of which must fail some vector. The two fact-read vectors
 `tied-givens-second-correspondence` and `swapped-rule-givens` show the same
 cases through a read.
+
+A read vector (`read`, jinaga-spec#143) gives the read's feeds, as many as
+`readFeedCount`, and whether the read is admitted (`readAdmitted`). A read is
+decided lazily (jinaga-spec#144, `Policy.shares_lazily`): its feeds are
+checked in the order the walk yields them, and it is refused at the first
+that no established feed shares. `readChecked` is how many feeds were
+checked. Where there are at most 16 feeds, the vector also lists them
+(`readFeeds`, `readFeedsText`) and whether each is shared (`readShared`).
+Three mutants of the decision are caught:
+
+- check every feed before deciding: `read-restorable-twelve`, 8191 feeds,
+  2 checked; and `repeated-conditions-that-differ`;
+- admit at the first shared feed: `repeated-conditions-that-differ`;
+- refuse a read with more feeds than the rule has established feeds:
+  `read-many-children`, 5 distinct feeds, all shared, against 2 established.
 
 ## `feed-identity/<name>.json`
 

@@ -48,7 +48,7 @@ last checked; check the issue before acting on one.
   the automorphisms that fix the givens; that the others are this one
   composed with a colour-keeping automorphism is not proved.
 - **A rule's feeds are its established feeds** (jinaga-spec#134 phase 1,
-  2026-12-06; phase 2 for review). At load, every writing feed is enumerated and one
+  2026-12-06, merged in #140; phase 2 merged in #142). At load, every writing feed is enumerated and one
   of each class is kept (`Rule.established`). A class is the same used
   givens, equivalent with each given paired with itself, so a rule's givens
   are coloured by identity. A request runs the counts check, then every
@@ -68,8 +68,10 @@ last checked; check the issue before acting on one.
   request's form and the counts check, polynomial in its length; and
   collapsing it, which runs only after some established feed passes the
   counts check, polynomial in its length times a function of the policy (an
-  argument, not a theorem); and a read's number of feeds, exponential in its
-  restorable conditions (jinaga-spec#144). No limit on a request's length. `Rule.feeds`,
+  argument, not a theorem). No limit on a request's length. A read's
+  feeds, exponential in its restorable conditions, are walked lazily and
+  checked in order, and the read is refused at the first no rule shares
+  (jinaga-spec#144, below). `Rule.feeds`,
   `tooManyWritings`, `writingLimit`, `flatSearch` and `Membership.lean` are
   deleted. What follows is phase 1's account.
   **Phase 1: cost is not yet bounded by the policy alone.** The request labels the
@@ -395,8 +397,18 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
-- jinaga-spec#143 (2026-12-06), for review on branch
-  `claude/busy-knuth-o90u1a-repeated-conditions`. A repeated condition is
+- jinaga-spec#144 (2026-12-07), for review on branch
+  `claude/busy-knuth-o90u1a-read-feed-count`. A read's feeds are walked
+  (`walkFeeds`, equal to `buildFeeds`: `walkFeeds_eq`) without building a
+  partial feed that is dropped, and checked in that order; the read is
+  refused at the first no rule shares or covers (`Policy.shares_lazily`,
+  `Policy.distributes_lazily`). The distinct feeds a policy shares of one
+  read are at most `Σ (k(m+1))^k` over its established feeds
+  (`Policy.shared_count`), polynomial in the read's givens. Open: whether
+  the feeds checked, counted with their repeats, are polynomial in the
+  policy (`docs/findings.md`, "A read's feeds, checked lazily").
+
+- jinaga-spec#143 (2026-12-06), merged in #147. A repeated condition is
   collapsed before any feed is built, after renaming apart: a rule's share
   specification's normal form before its writings are taken, and a read
   (`docs/findings.md`, "A repeated condition is one condition"). Not
@@ -407,8 +419,7 @@ last checked; check the issue before acting on one.
 - jinaga-spec#134 (2026-12-06). Phase 1 is merged (#140): established
   feeds and the counts check, read by `Rule.covers`, `shares` and
   `distributes` and by the port's handlers, with vectors in
-  `vectors/established/`. Phase 2 is on branch
-  `claude/busy-knuth-o90u1a-established-phase2`, for review: the collapsed
+  `vectors/established/`. Phase 2 is merged (#142): the collapsed
   request, the size and histogram checks, the cost theorem
   (`Rule.request_cost`), and the deletion of `tooManyWritings`/`writingLimit`,
   `Rule.feeds` and `flatSearch`/`Membership.lean`. Its unproved claims are

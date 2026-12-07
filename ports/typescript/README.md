@@ -54,7 +54,10 @@ checks a `buildFeeds` three ways: its feeds equal the vector's; a replica
 holding what they deliver reads the vector's results, child specifications'
 at every depth; and they deliver no fact
 the vector's feeds withhold, which is deferral. `feed-builder.ts` is the
-reference implementation, and must pass all three. It renames a specification
+reference implementation, and must pass all three. It builds the feeds with
+the walk (`walkFeeds`, a generator, jinaga-spec#144). The walk yields
+`buildFeeds`' feeds in order, enters only a branch that yields a feed, and
+builds no more of them than the caller reads. It renames a specification
 that repeats a label first (`distinct-labels.ts`, `withDistinctLabels`), and
 refuses one whose renaming `well-formed.ts`'s `isConnectedDeep` refuses, and `npm run vectors` holds
 that check to each well-formedness vector's `expected.connected`. Against jinaga.js's own
@@ -119,7 +122,10 @@ each class (`establish`). This reference port computes them once per rule
 object (`WeakMap`); an implementation computes them once per rule when it
 loads the policy and keeps them for its life. No rule is refused for its
 size (jinaga-spec#134): what a request costs is bounded by the established
-feeds (`Rule.request_cost`). The normal form vectors (`npm run --silent normal-form`) pin the
+feeds (`Rule.request_cost`). A read is admitted lazily (`everyFeed`,
+jinaga-spec#144): its feeds are walked (`lazyFeeds`, `content-proof.ts`) and
+checked in order, and the read is refused at the first one no rule shares
+or covers. The normal form vectors (`npm run --silent normal-form`) pin the
 canonical forms and their keys, and pairs that are one writing or not, and
 check five mutants of the procedure, among them the least `specKey` alone
 with no trace, on the vectors of at most 20 unknowns, the search without
@@ -307,12 +313,15 @@ caches the established feeds per rule (`established`). Each
 `vectors/established/` vector's counts, established feeds, request size,
 the places each pre-check leaves and correspondences must match; the runner
 prints the load and request time of each. It also runs the request with
-each of twenty-four mutants (`establishedMutants`, `ContentMutants.lean`, but
+each of twenty-seven mutants (`establishedMutants`, `ContentMutants.lean`, but
 the two that change the load): skip the collapse, collapse the top level
 only, collapse conditions whose counts agree, deduplicate path conditions
 as written, no size check, no histogram
-check, the histogram with the givens in written order, and the phase-1
-counts and correspondence mutants; each must fail some vector.
+check, the histogram with the givens in written order, the phase-1
+counts and correspondence mutants, and three of how a read is decided
+(check every feed, admit at the first shared feed, refuse more feeds than
+the rule has established feeds: jinaga-spec#144); each must fail some
+vector. A read vector's `readFeedCount` and `readChecked` must match too.
 
 A rule's writing feeds are those of its share specification's normal form
 renamed apart and collapsed (`collapsed`, `content-proof.ts`; `connectedWritings`,
