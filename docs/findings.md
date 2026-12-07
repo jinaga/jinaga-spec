@@ -4620,7 +4620,7 @@ are the rule's (`rewrittenSameFeeds`), whether their feed keys are
 No existing vector changed.
 
 *jinaga.js diverges* (the `jinaga-conformance` probe, `feeds`, on the two
-rules' share specifications; not filed). jinaga.js's `buildFeeds` does not
+rules' share specifications; filed as jinaga/jinaga.js#484). jinaga.js's `buildFeeds` does not
 collapse a repeated condition. It builds 3 feeds for `undeletedTwice`, one
 of them the crossing feed above, and 4 for `restorableTwice`, where the spec
 builds 2 and 3. It behaves as the "no collapse" mutant does. jinaga.js
