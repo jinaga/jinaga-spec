@@ -153,6 +153,7 @@
          "labelRight": "a"}]}],
      "given":
      [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]}}],
-  "delivered": [1, 2, 3, 4, 5, 6]},
+  "delivered": [1, 2, 3, 4, 5, 6],
+  "built": 4},
  "description":
  "Two conditions declare y and a match declares y2, so the renamed specification's second y is y3."}

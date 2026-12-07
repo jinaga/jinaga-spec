@@ -86,6 +86,7 @@
      "given":
      [{"label": {"type": "Blog", "name": "b"}, "conditions": []},
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
-  "delivered": [3, 4, 6]},
+  "delivered": [3, 4, 6],
+  "built": 2},
  "description":
  "Chapter 12's comments for a user: every post of a blog, and the user's own comments on each. The post feed takes only the blog; the comment feed, a child specification's, takes the blog and the user."}

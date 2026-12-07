@@ -55,7 +55,7 @@
 // batch (`isClosed`), so the store holds every predecessor of each fact it
 // holds (`Replicator.run_closed`).
 
-import { bindGivens, collapsed, confirms, evalMatches, feeds, specificationFeeds } from "./content-proof.ts";
+import { bindGivens, collapsed, confirms, evalMatches, feeds, lazyFeeds, specificationFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
 import { assignment, canonical, correspondences, usedGiven } from "./canonical.ts";
 import { candidates, establish, lazyRequest, requestCorrespondences } from "./established.ts";
@@ -131,6 +131,21 @@ const status: Record<Code, number> = {
 export const respond = (code: Code, bytes?: string): Response =>
     code === "unauthenticated" ? { status: 401, code, wwwAuthenticate: "Bearer" }
     : bytes === undefined ? { status: status[code], code } : { status: status[code], code, bytes };
+
+/**
+ * The proof has a feed, and `check` admits each one (`Policy.shares`,
+ * `Policy.distributes`), read lazily: the feeds are built and checked in
+ * turn, and the first one refused refuses the proof, before any feed after
+ * it is built (jinaga-spec#144).
+ */
+export function everyFeed(proof: Proof, check: (feed: Proof) => boolean): boolean {
+    let some = false;
+    for (const f of lazyFeeds(proof)) {
+        if (!check(f)) return false;
+        some = true;
+    }
+    return some;
+}
 
 /**
  * Some given carries conditions. A child specification has its parent's givens
@@ -463,14 +478,12 @@ export class ContentStore {
 
     /** The proof has a feed, and each is one with some rule's feed (`Policy.shares`): the shape test, which reads no store. */
     shares(proof: Proof): boolean {
-        const fs = feeds(proof);
-        return fs.length > 0 && fs.every(f => this.policy.rules.some(r => shares(r, f.specification)));
+        return everyFeed(proof, f => this.policy.rules.some(r => shares(r, f.specification)));
     }
 
     /** The proof has a feed, and some rule covers each one (`Policy.distributes`): the fact read's check. */
     distributes(user: Reader, proof: Proof): boolean {
-        const fs = feeds(proof);
-        return fs.length > 0 && fs.every(f => this.policy.rules.some(r => this.covers(r, user, f)));
+        return everyFeed(proof, f => this.policy.rules.some(r => this.covers(r, user, f)));
     }
 
     /**

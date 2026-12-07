@@ -166,6 +166,7 @@
          "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
          "labelRight": "e"}]}],
      "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}}],
-  "delivered": [1, 2, 3, 4, 5]},
+  "delivered": [1, 2, 3, 4, 5],
+  "built": 8},
  "description":
  "A delete that is both restored and undone. A restoring feed drops the other negative conditions of the delete it restores. jinaga.js's restoring feed for the restore also asks the delete to have no undo, and the one for the undo no restore, so neither delivers the name."}

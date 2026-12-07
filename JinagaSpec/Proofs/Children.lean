@@ -41,13 +41,7 @@ mutual
       exact negFeeds_mem_iff I hI _ (fun i Q => levelFeeds (k' i) Q rest)
         (fun Q F => levelFeeds_mem_iff I hI k k' hk Q rest F) _ _ F
   termination_by _ _ _ _ ms => (sizeOf ms, 0)
-  decreasing_by
-    all_goals simp_wf
-    all_goals first
-      | (apply Prod.Lex.left
-         have := maxSize_lt (b := sizeOf (m :: rest)) (by simp; omega) fun p hp => sizeOf_negativesOf_unit p hp
-         simpa using this)
-      | (apply Prod.Lex.left; omega)
+  decreasing_by level_decreasing
 
   theorem negFeeds_mem_iff {ι : Type} (I : List ι) (hI : I ≠ []) :
       ∀ (k : List Match → List (List Match)) (k' : ι → List Match → List (List Match)),
@@ -74,11 +68,7 @@ mutual
         · exact Or.inr (Or.inl ⟨i, hi, h⟩)
         · exact Or.inr (Or.inr ⟨ns', hns', (hl ns' hns').mpr ⟨i, hi, h⟩⟩)
   termination_by _ _ _ _ negs => (maxSize negs, negs.length)
-  decreasing_by
-    all_goals simp_wf
-    all_goals first
-      | exact maxSize_lex _ _
-      | exact Prod.Lex.left _ _ (Nat.lt_of_lt_of_le (sizeOf_negativesOf _ ‹_›) (le_maxSize (List.mem_cons_self ..)))
+  decreasing_by neg_decreasing
 end
 
 theorem mem_paths {p : Projection} {x : List Match × Projection} :

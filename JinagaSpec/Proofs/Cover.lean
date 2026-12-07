@@ -538,13 +538,7 @@ mutual
         · exact c2.grows x (c1.grows x (hmid x hx))
         · exact gr2 x hx
   termination_by _ ms => (sizeOf ms, 0)
-  decreasing_by
-    all_goals simp_wf
-    all_goals first
-      | (apply Prod.Lex.left
-         have := maxSize_lt (b := sizeOf (m :: rest)) (by simp; omega) fun p hp => sizeOf_negativesOf_unit p hp
-         simpa using this)
-      | (apply Prod.Lex.left; omega)
+  decreasing_by level_decreasing
 
   /-- Passing the first pending negative condition, which can be passed. -/
   theorem walk_step (G0 : List Name) {k : List Match → List (List Match)} {Q N : List Match}
@@ -721,13 +715,7 @@ mutual
         exact evd_agree N' _ y1 y (fun n hn => scoped_negativesOf hsc' hn) (fun z hz => (ay z hz).symm)
           (hev N' hN' y1 hy1)
   termination_by _ ms => (sizeOf ms, 0)
-  decreasing_by
-    all_goals simp_wf
-    all_goals first
-      | (apply Prod.Lex.left
-         have := maxSize_lt (b := sizeOf (m :: rest)) (by simp; omega) fun p hp => sizeOf_negativesOf_unit p hp
-         simpa using this)
-      | (apply Prod.Lex.left; omega)
+  decreasing_by level_decreasing
 
   theorem evd_neg (G0 : List Name) (H : ∀ F ∈ Out, ∀ τ ∈ evalMatches G env F, Settled B τ)
       (k : List Match → List (List Match)) :
@@ -910,13 +898,7 @@ mutual
           hσ' (validL_agree ag' hscRN hvR)
         exact pdn_agree N _ σ' σ (hscRN N hN) (fun z hz => (ag' z hz).symm) (pd_iff.mp hpd N hN)
   termination_by _ ms => (sizeOf ms, 0)
-  decreasing_by
-    all_goals simp_wf
-    all_goals first
-      | (apply Prod.Lex.left
-         have := maxSize_lt (b := sizeOf (m :: rest)) (by simp; omega) fun p hp => sizeOf_negativesOf_unit p hp
-         simpa using this)
-      | (apply Prod.Lex.left; omega)
+  decreasing_by level_decreasing
 
   theorem pd_neg (G0 T : List Name) (hT : T.Nodup) (hTo : ∀ x ∈ T, x ∉ G0)
       (H : ∀ F ∈ Out, ∀ τ ∈ evalMatches G env F, Settled B τ) (henv : Settled B env)
@@ -958,11 +940,7 @@ mutual
           (fun n hn => empty_agree ag (hscRest n hn) (hholds n (List.mem_cons_of_mem _ hn))) N₀ hN₀
         exact pdn_agree N₀ (G0 ++ names Q) τ' τ (hscRest N₀ hN₀) ag.symm this
   termination_by _ negs => (maxSize negs, negs.length)
-  decreasing_by
-    all_goals simp_wf
-    all_goals first
-      | exact maxSize_lex _ _
-      | exact Prod.Lex.left _ _ (Nat.lt_of_lt_of_le (sizeOf_negativesOf _ ‹_›) (le_maxSize (List.mem_cons_self ..)))
+  decreasing_by neg_decreasing
 end
 
 end Positive
@@ -1097,11 +1075,7 @@ mutual
             · exact List.mem_append_right _ (hgQ x hx), (hrest n h).2⟩)
           (fun Q'' hQ'' hg'' => hk Q'' hQ'' fun x hx => hg'' x (hgQ x hx)) F hF
   termination_by _ negs => (maxSize negs, negs.length)
-  decreasing_by
-    all_goals simp_wf
-    all_goals first
-      | exact maxSize_lex _ _
-      | exact Prod.Lex.left _ _ (Nat.lt_of_lt_of_le (sizeOf_negativesOf _ ‹_›) (le_maxSize (List.mem_cons_self ..)))
+  decreasing_by neg_decreasing
 end
 
 /-! ## The feeds cover the specification -/
@@ -1161,7 +1135,7 @@ theorem feeds_settled {s : Specification} (hwf : WellFormed s) (hd : DistinctLab
     | path pc =>
       refine ⟨pc, ?_, ?_⟩
       · obtain ⟨u, cs⟩ := m0; exact List.mem_filter.mpr ⟨hc, rfl⟩
-      · simp only [traversesSuccessors, List.any_eq_true, not_exists, not_and, Bool.not_eq_true] at ht
+      · simp only [traversesSuccessors, walksSuccessor, List.any_eq_true, not_exists, not_and, Bool.not_eq_true] at ht
         simpa using ht m0 hm0 (.path pc) hc
     | existential => simp [Condition.isPath] at hp
 

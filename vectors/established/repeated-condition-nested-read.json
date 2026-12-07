@@ -92,6 +92,8 @@
        "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
        "labelRight": "x"}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "readFeedCount": 3,
+ "readChecked": 3,
  "readAdmitted": true,
  "read":
  {"projection": {"type": "fact", "label": "d"},

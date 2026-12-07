@@ -46,6 +46,7 @@
          "labelRight": "p"}]}],
      "given":
      [{"label": {"type": "Comment", "name": "c"}, "conditions": []}]}}],
-  "delivered": [0, 1, 2]},
+  "delivered": [0, 1, 2],
+  "built": 2},
  "description":
  "The other comments on a comment's post. The feed walks from the given comment to its post, a predecessor, and then to the post's comments, its successors. A replica that holds the given and its predecessors still lacks the other comments, so the feed cannot be dropped."}

@@ -24,7 +24,7 @@
 import { pinLabel, reorderInverse } from "./inverse-candidates.ts";
 import { descendants, projectedLabels } from "./well-formed.ts";
 import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
-import { feedsOf } from "./feed-builder.ts";
+import { feedsOf, walkFeeds } from "./feed-builder.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { collapseSpecification } from "./established.ts";
 import type { Fact, FactId, Proof } from "./content-store.ts";
@@ -146,5 +146,15 @@ export const collapsed = (s: Specification): Specification => collapseSpecificat
  * The proof's feeds: `buildFeeds` of its specification, renamed first, each
  * run with the facts the proof binds to its givens (`Proof.feeds`).
  */
-export const feeds = (proof: Proof): Proof[] =>
-    specificationFeeds(collapsed(proof.specification)).map(f => ({ specification: f, givens: feedGivens(proof, f) }));
+export const feeds = (proof: Proof): Proof[] => [...lazyFeeds(proof)];
+
+/**
+ * The proof's feeds, lazily, in the order of `feeds`: the walk yields each
+ * one as it is built (`walkFeeds`, JinagaSpec/Walk.lean), so a check that
+ * stops at the first feed it refuses builds no feed after it
+ * (jinaga-spec#144).
+ */
+export function* lazyFeeds(proof: Proof): Generator<Proof> {
+    for (const f of walkFeeds(withDistinctLabels(collapsed(proof.specification)) as any) as Generator<any>)
+        yield { specification: f, givens: feedGivens(proof, f) };
+}

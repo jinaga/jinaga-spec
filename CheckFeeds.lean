@@ -221,14 +221,96 @@ def caseCatches (mu : Mutant) (c : FeedCase) : Bool :=
     (List.range c.graph.length).any fun k =>
       (buildFeedsWith mu c.spec).any fun f => !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env
 
-/-- `lake exe check-feeds mutants`: each mutant is caught by some feed vector,
-and the mutant family with no rule changed is `buildFeeds`. -/
+/-! ## The walk
+
+The walk (`walkFeeds`, `Walk.lean`) makes `buildFeeds`' feeds in the same
+order (`walkFeeds_eq`) and enters only a branch that yields one
+(`levelWalk_ne_nil`, `negWalk_ne_nil`). Its mutants are one walk,
+`levelWalkWith`, parameterized over the test that decides whether to enter a
+branch. Each is caught by a feed vector whose `feeds` are not the partial
+feeds it builds: it builds one it drops, or misses one. -/
+
+/-- Which part of the walk's test a mutant changes. -/
+structure WalkMutant where
+  /-- Enter only a branch that yields a feed; otherwise build every partial
+  feed, as `buildFeeds` does, and drop afterwards. -/
+  prunes : Bool := true
+  /-- The test reads what a branch adds, not only the partial feed it starts from. -/
+  adds : Bool := true
+  /-- What a level adds includes its negative conditions, at any depth. -/
+  deep : Bool := true
+  /-- What a branch adds includes the conditions after it. -/
+  later : Bool := true
+  /-- What a branch adds includes what follows the level: the continuation. -/
+  follows : Bool := true
+
+def WalkMutant.grows (mu : WalkMutant) (ms : List Match) : Bool :=
+  if mu.deep then deepWalks ms else walksSuccessor (level ms)
+
+/-- Whether to enter a branch: the partial feed it starts from walks a
+successor edge (`base`), or what it adds does (`extra`). -/
+def WalkMutant.enters (mu : WalkMutant) (base extra : Bool) : Bool :=
+  !mu.prunes || base || (mu.adds && extra)
+
+partial def projectionGrowsWith (mu : WalkMutant) (p : Projection) : Bool :=
+  mu.follows && p.children.any fun (ms, q) => mu.grows ms || projectionGrowsWith mu q
+
+mutual
+  partial def levelWalkWith (mu : WalkMutant) (k : List Match → List (List Match)) (kg : Bool) (P : List Match) :
+      List Match → List (List Match)
+    | [] => k P
+    | m :: rest => negWalkWith mu (fun Q => levelWalkWith mu k kg Q rest) (kg || mu.grows rest) (P ++ level [m]) (negativesOf [m])
+
+  partial def negWalkWith (mu : WalkMutant) (k : List Match → List (List Match)) (kg : Bool) (Q : List Match) :
+      List (List Match) → List (List Match)
+    | [] => k Q
+    | ns :: rest =>
+      let after := (mu.follows && kg) || (mu.later && rest.any mu.grows)
+      let E := Q ++ level ns
+      (if mu.enters (walksSuccessor E) false then [E] else []) ++
+        ((if mu.enters (walksSuccessor Q) after then negWalkWith mu k kg (addLast (.existential false (level ns)) Q) rest
+          else []) ++
+          (negativesOf ns).flatMap fun ns' =>
+            if mu.enters (walksSuccessor E) (after || mu.grows ns') then levelWalkWith mu (fun Q' => negWalkWith mu k kg Q' rest) after E ns'
+            else [])
+end
+
+partial def projectionWalkWith (mu : WalkMutant) (p : Projection) (P : List Match) : List (List Match) :=
+  (if mu.enters (walksSuccessor P) false then [P] else []) ++ p.children.flatMap fun (ms, q) =>
+    if mu.enters (walksSuccessor P) (mu.grows ms || projectionGrowsWith mu q) then
+      levelWalkWith mu (projectionWalkWith mu q) (projectionGrowsWith mu q) P ms
+    else []
+
+/-- The partial feeds a mutant walk builds. -/
+def walkWith (mu : WalkMutant) (s : Specification) : List (List Match) :=
+  levelWalkWith mu (projectionWalkWith mu s.projection) (projectionGrowsWith mu s.projection) [] s.matchList
+
+def walkMutants : List (String × WalkMutant) := [
+  ("build every partial feed, and drop afterwards", { prunes := false }),
+  ("enter a branch only when the partial feed it starts from walks a successor edge", { adds := false }),
+  ("a level adds what its matches walk, not its negative conditions'", { deep := false }),
+  ("a branch adds nothing of the conditions after it", { later := false }),
+  ("a branch adds nothing of what follows the level", { follows := false })]
+
+/-- A feed case catches a walk mutant when the partial feeds the mutant
+builds are not the vector's `feeds`: it builds one it drops, or misses one. -/
+def walkCaseCatches (mu : WalkMutant) (c : FeedCase) : Bool :=
+  ((walkWith mu c.spec).map (asFeed c.spec.given)).map (·.matchList) != (buildFeeds c.spec).map (·.matchList)
+
+/-- `lake exe check-feeds mutants`: each mutant of `buildFeeds` and of the
+walk is caught by some feed vector, and each mutant family with no rule
+changed is `buildFeeds`, or the walk. -/
 def mutantsOnCases : IO UInt32 := do
   let cases := feedCases.map fun c => { c with spec := withDistinctLabels c.spec }
   for c in cases do
     unless sameSet ((buildFeeds c.spec).map (·.matchList)) ((buildFeedsWith {} c.spec).map (·.matchList)) do
       throw <| IO.userError s!"buildFeeds differs from the mutant family on {c.name}"
-  reportMutants "feed" <| mutants.map fun (label, mu) => (label, (cases.filter (caseCatches mu)).map (·.name))
+  let feed ← reportMutants "feed" <| mutants.map fun (label, mu) => (label, (cases.filter (caseCatches mu)).map (·.name))
+  for c in cases do
+    unless walkWith {} c.spec == walk c.spec do
+      throw <| IO.userError s!"the walk differs from the walk mutant family on {c.name}"
+  let walk ← reportMutants "walk" <| walkMutants.map fun (label, mu) => (label, (cases.filter (walkCaseCatches mu)).map (·.name))
+  return max feed walk
 
 /-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
 rule and the rule written again (`writtenTwice`) get different ones. -/

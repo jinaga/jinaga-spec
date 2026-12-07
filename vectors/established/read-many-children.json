@@ -1,0 +1,251 @@
+{"writingFeeds": 2,
+ "source": "jinaga-spec#134",
+ "shareText":
+ "(g: Group, q: Project) {\n    d: Document [\n        d->group: Group = g\n    ]\n} => {\n    document = d\n    tagsq = {\n        tq: Tag [\n            tq->document: Document = d\n            tq->project: Project = q\n        ]\n    } => tq\n}\n",
+ "share":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "document", "label": "d"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "tq"},
+     "name": "tagsq",
+     "matches":
+     [{"unknown": {"type": "Tag", "name": "tq"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "q"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "Project", "name": "q"}, "conditions": []}]},
+ "readText":
+ "(g: Group, p1: Project, p2: Project, p3: Project, p4: Project) {\n    d: Document [\n        d->group: Group = g\n    ]\n} => {\n    document = d\n    tagsp1 = {\n        tp1: Tag [\n            tp1->document: Document = d\n            tp1->project: Project = p1\n        ]\n    } => tp1\n    tagsp2 = {\n        tp2: Tag [\n            tp2->document: Document = d\n            tp2->project: Project = p2\n        ]\n    } => tp2\n    tagsp3 = {\n        tp3: Tag [\n            tp3->document: Document = d\n            tp3->project: Project = p3\n        ]\n    } => tp3\n    tagsp4 = {\n        tp4: Tag [\n            tp4->document: Document = d\n            tp4->project: Project = p4\n        ]\n    } => tp4\n}\n",
+ "readShared": [true, true, true, true, true],
+ "readFeedsText":
+ ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+  "(g: Group, p1: Project) {\n    d: Document [\n        d->group: Group = g\n    ]\n    tp1: Tag [\n        tp1->document: Document = d\n        tp1->project: Project = p1\n    ]\n}\n",
+  "(g: Group, p2: Project) {\n    d: Document [\n        d->group: Group = g\n    ]\n    tp2: Tag [\n        tp2->document: Document = d\n        tp2->project: Project = p2\n    ]\n}\n",
+  "(g: Group, p3: Project) {\n    d: Document [\n        d->group: Group = g\n    ]\n    tp3: Tag [\n        tp3->document: Document = d\n        tp3->project: Project = p3\n    ]\n}\n",
+  "(g: Group, p4: Project) {\n    d: Document [\n        d->group: Group = g\n    ]\n    tp4: Tag [\n        tp4->document: Document = d\n        tp4->project: Project = p4\n    ]\n}\n"],
+ "readFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Tag", "name": "tp1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "d"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+       "labelRight": "p1"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Project", "name": "p1"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Tag", "name": "tp2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "d"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+       "labelRight": "p2"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Project", "name": "p2"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Tag", "name": "tp3"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "d"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+       "labelRight": "p3"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Project", "name": "p3"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Tag", "name": "tp4"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "d"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+       "labelRight": "p4"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Project", "name": "p4"}, "conditions": []}]}],
+ "readFeedCount": 5,
+ "readChecked": 5,
+ "readAdmitted": true,
+ "read":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "document", "label": "d"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "tp1"},
+     "name": "tagsp1",
+     "matches":
+     [{"unknown": {"type": "Tag", "name": "tp1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p1"}]}]},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "tp2"},
+     "name": "tagsp2",
+     "matches":
+     [{"unknown": {"type": "Tag", "name": "tp2"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p2"}]}]},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "tp3"},
+     "name": "tagsp3",
+     "matches":
+     [{"unknown": {"type": "Tag", "name": "tp3"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p3"}]}]},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "tp4"},
+     "name": "tagsp4",
+     "matches":
+     [{"unknown": {"type": "Tag", "name": "tp4"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p4"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "Project", "name": "p1"}, "conditions": []},
+   {"label": {"type": "Project", "name": "p2"}, "conditions": []},
+   {"label": {"type": "Project", "name": "p3"}, "conditions": []},
+   {"label": {"type": "Project", "name": "p4"}, "conditions": []}]},
+ "name": "read-many-children",
+ "establishedFeedsText":
+ ["(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n}\n",
+  "(g: Group, q: Project) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Tag [\n        u1->document: Document = u0\n        u1->project: Project = q\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Tag", "name": "u1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "u0"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+       "labelRight": "q"}]}],
+   "given":
+   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+    {"label": {"type": "Project", "name": "q"}, "conditions": []}]}],
+ "established": 2,
+ "description":
+ "The rule `projectTags [q]`, a group's documents and their tags in a project, with 2 established feeds, and the read `projectTags [p1, p2, p3, p4]`, the tags in each of 4 projects (jinaga-spec#144). Its 5 feeds are distinct, each shared, the 4 tag feeds by one established feed at different givens, and the read is admitted. So a read has more distinct feeds than its policy has established feeds: a limit of a read's feeds to the rule's established feeds refuses a read the policy admits (docs/findings.md)."}

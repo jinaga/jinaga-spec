@@ -93,6 +93,7 @@
              "labelRight": "d"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}}],
-  "delivered": [1, 3, 4, 5]},
+  "delivered": [1, 3, 4, 5],
+  "built": 3},
  "description":
  "notExists { exists }: an event with no approved delete. The filter is the delete's level, with the approval joined in. jinaga.js replaces the condition with its positive one, which names a label it does not bind."}

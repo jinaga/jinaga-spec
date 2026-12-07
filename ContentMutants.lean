@@ -1249,6 +1249,14 @@ def countsKey (_ : List Label) : Condition → List Nat
   | .path pc => 0 :: pathKey pc
   | .existential e ms => 1 :: (if e then 1 else 0) :: ms.flatMap fun m => nameKey m.unknown.type
 
+/-- How a read is admitted, given its feeds `fs` in the order the walk yields
+them and whether some established feed of `est` shares each (`Policy.shares`,
+read lazily, jinaga-spec#144, `Policy.shares_lazily`): check them in order,
+and refuse at the first none shares. The decision, and how many feeds were
+checked (`checkedUntil`). -/
+def admitLazily (_est : List Specification) (shared : Specification → Bool) (fs : List Specification) : Bool × Nat :=
+  (!fs.isEmpty && (fs.take (checkedUntil shared fs)).all shared, checkedUntil shared fs)
+
 structure EstablishedMutant where
   establish : List Specification → List Specification := establishHashed
   counts : Specification → Specification → Bool := Specification.countsAgree
@@ -1265,6 +1273,8 @@ structure EstablishedMutant where
   writingFeeds : Rule → List Specification := Rule.writingFeeds
   /-- A read's feeds, each a requested feed. -/
   readFeeds : Specification → List Specification := fun s => s.collapsed.feeds
+  /-- How a read is admitted, and how many of its feeds are checked. -/
+  admitRead : List Specification → (Specification → Bool) → List Specification → Bool × Nat := admitLazily
   /-- Whether the loader finds the rule connectable. -/
   connectable : Rule → Bool := Rule.isConnectable
 
@@ -1330,6 +1340,11 @@ def establishedMutants : List (String × EstablishedMutant) := [
   ("repeated: collapse after building the feeds",
     { writingFeeds := fun R => (writingFeedsWith id R).map Specification.collapse,
       readFeeds := fun s => s.feeds.map Specification.collapse }),
+  ("read: check every feed before deciding", { admitRead := fun _ sh fs => (!fs.isEmpty && fs.all sh, fs.length) }),
+  ("read: admit at the first shared feed",
+    { admitRead := fun _ sh fs => match fs.findIdx? sh with | some i => (true, i + 1) | none => (false, fs.length) }),
+  ("read: refuse a read with more feeds than the rule has established feeds",
+    { admitRead := fun est sh fs => if fs.length > est.length then (false, 0) else admitLazily est sh fs }),
   ("request: no histogram check", { histogram := fun _ _ _ => true }),
   ("request: histogram with the givens in the order they are written",
     { histogram := fun f r e => r.histogram (f.usedGiven.map (·.name)) == e.form.histogram (e.usedGiven.map (·.name)) })

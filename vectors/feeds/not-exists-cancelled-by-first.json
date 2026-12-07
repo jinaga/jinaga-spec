@@ -215,6 +215,7 @@
          "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
          "labelRight": "e"}]}],
      "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}}],
-  "delivered": [1, 2, 3, 4, 5, 6]},
+  "delivered": [1, 2, 3, 4, 5, 6],
+  "built": 10},
  "description":
  "A delete restored, whose undo was revoked. The restoring feed for the restore delivers the name; a feed through the undo, its revocation, and a feed for the undo's restoring delivers nothing more."}

@@ -19,7 +19,10 @@
 // ./content-proof.ts: renamed apart, its repeated conditions collapsed, built)
 // must be `readFeeds`, and each is requested as above: whether some
 // established feed corresponds to it must be `readShared`, and whether every
-// one does `readAdmitted`.
+// one does `readAdmitted`. A read is decided lazily (jinaga-spec#144): its
+// feeds are checked in order and it is refused at the first none shares, so
+// how many it has must be `readFeedCount`, and how many were checked
+// `readChecked`. A read with more than 16 feeds lists none of them.
 //
 // The request also runs with each mutant below in place of one of its steps
 // (`establishedMutants`, ContentMutants.lean, but for the two that change
@@ -34,7 +37,7 @@ import { bijections, canon, canonical, correspondences, eraseDups, equivalent, f
 import { descendants } from "./well-formed.ts";
 import type { Form, Pairs } from "./canonical.ts";
 import { collapsed, specificationFeeds } from "./content-proof.ts";
-import { connectedWritings, isConnectable, isFeedable, isKeyRunnable, writingFeeds } from "./content-store.ts";
+import { connectedWritings, everyFeed, isConnectable, isFeedable, isKeyRunnable, writingFeeds } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { collapseSpecification, countsAgree, establish, feedKey, firstOfKeys, formCountsAgree, histogram, repeatKey, request, size }
@@ -56,7 +59,15 @@ interface Mutant {
     readFeeds: (s: Specification) => Specification[];
     /** Whether the loader finds the rule connectable. */
     connectable: (rule: Rule) => boolean;
+    /** How a read is admitted, and how many of its feeds are checked (`admitRead`). */
+    admitRead: (est: Specification[], shared: (f: Specification) => boolean, fs: Specification[]) => [boolean, number];
 }
+
+/** Check a read's feeds in order, and refuse at the first none shares (`admitLazily`, jinaga-spec#144). */
+const admitLazily = (_est: Specification[], shared: (f: Specification) => boolean, fs: Specification[]): [boolean, number] => {
+    const i = fs.findIndex(f => !shared(f));
+    return i >= 0 ? [false, i + 1] : [fs.length > 0, fs.length];
+};
 
 /** The correspondences of `f` to `e`, labelling `r` in place of `f`'s request (`labelWith`). */
 const labelWith = (f: Specification, r: Form, e: Specification): Pairs[] =>
@@ -74,6 +85,7 @@ const reference: Mutant = {
     writingFeeds,
     readFeeds: s => specificationFeeds(collapsed(s)),
     connectable: isConnectable,
+    admitRead: admitLazily,
 };
 
 /** `readsAs` comparing every pair of descendants, canonical or not: what it was before jinaga-spec#143 (`readsAsEvery`). */
@@ -166,6 +178,13 @@ const mutants: [string, Partial<Mutant>][] = [
     ["repeated: collapse after building the feeds",
         { writingFeeds: rule => writingFeedsWith(ident)(rule).map(collapseSpecification),
           readFeeds: s => readFeedsWith(ident)(s).map(collapseSpecification) }],
+    ["read: check every feed before deciding", { admitRead: (_, shared, fs) => [fs.length > 0 && fs.every(shared), fs.length] }],
+    ["read: admit at the first shared feed", { admitRead: (_, shared, fs) => {
+        const i = fs.findIndex(shared);
+        return i >= 0 ? [true, i + 1] : [false, fs.length];
+    } }],
+    ["read: refuse a read with more feeds than the rule has established feeds",
+        { admitRead: (est, shared, fs) => fs.length > est.length ? [false, 0] : admitLazily(est, shared, fs) }],
     ["request: no histogram check", { histogram: () => true }],
     ["request: histogram with the givens in the order they are written",
         { histogram: (f, r, e) => keyEq(histogram(givenNames(f), r), histogram(givenNames(e), form(e))) }],
@@ -215,15 +234,29 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
     if (v.feed !== undefined) Object.assign(out, asJson(answer(m, est, v.feed)));
     if (v.read !== undefined) {
         const fs = m.readFeeds(v.read);
-        const shared = fs.map(f => answer(m, est!, f).correspondences.length > 0);
-        Object.assign(out, { readFeeds: asJson(fs), readShared: shared, readAdmitted: fs.length > 0 && shared.every(b => b) });
+        const shared = (f: Specification) => answer(m, est!, f).correspondences.length > 0;
+        // The reference decides the read with the production store's own
+        // lazy admission (`everyFeed`), counting the feeds it checks, so an
+        // admission that builds or checks every feed fails `readChecked`.
+        const [readAdmitted, readChecked] = m === reference ? decideLazily(v.read, shared) : m.admitRead(est, shared, fs);
+        if (fs.length <= 16) Object.assign(out, { readFeeds: asJson(fs), readShared: fs.map(shared) });
+        Object.assign(out, { readFeedCount: fs.length, readChecked, readAdmitted });
+        if (v.readDistinct !== undefined) out.readDistinct = new Set(fs.map(f => JSON.stringify(feedKey(f)))).size;
     }
     return { out, est };
 }
 
-/** Whether every feed of a read is shared by some established feed, and it has one. */
+/** The read decided by `everyFeed` (content-store.ts), and how many of its feeds it checked. */
+function decideLazily(read: Specification, shared: (f: Specification) => boolean): [boolean, number] {
+    let checked = 0;
+    const givens = read.given.map((_, i) => i + 1);
+    const admitted = everyFeed({ specification: read, givens } as any, f => { checked++; return shared(f.specification); });
+    return [admitted, checked];
+}
+
+/** Whether the read of feeds `fs` is admitted, as the mutant decides it. */
 function admitted(m: Mutant, est: Specification[], fs: Specification[]): boolean {
-    return fs.length > 0 && fs.every(f => answer(m, est, f).correspondences.length > 0);
+    return m.admitRead(est, f => answer(m, est, f).correspondences.length > 0, fs)[0];
 }
 
 const problems: string[] = [];

@@ -1,0 +1,329 @@
+{"writingFeeds": 3,
+ "source": "jinaga-spec#134",
+ "shareText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x1: Deleted1 [\n                x1->document: Document = d\n                !E {\n                    r1: Restored1 [\n                        r1->deleted: Deleted1 = x1\n                    ]\n                }\n            ]\n        }\n    ]\n} => d\n",
+ "share":
+ {"projection": {"type": "fact", "label": "d"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted1", "name": "x1"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Restored1", "name": "r1"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted1", "name": "deleted"}],
+              "labelRight": "x1"}]}],
+          "exists": false}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "readText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x1: Deleted1 [\n                x1->document: Document = d\n                !E {\n                    r1: Restored1 [\n                        r1->deleted: Deleted1 = x1\n                    ]\n                }\n            ]\n        }\n        !E {\n            x2: Deleted2 [\n                x2->document: Document = d\n                !E {\n                    r2: Restored2 [\n                        r2->deleted: Deleted2 = x2\n                    ]\n                }\n            ]\n        }\n        !E {\n            x3: Deleted3 [\n                x3->document: Document = d\n                !E {\n                    r3: Restored3 [\n                        r3->deleted: Deleted3 = x3\n                    ]\n                }\n            ]\n        }\n        !E {\n            x4: Deleted4 [\n                x4->document: Document = d\n                !E {\n                    r4: Restored4 [\n                        r4->deleted: Deleted4 = x4\n                    ]\n                }\n            ]\n        }\n        !E {\n            x5: Deleted5 [\n                x5->document: Document = d\n                !E {\n                    r5: Restored5 [\n                        r5->deleted: Deleted5 = x5\n                    ]\n                }\n            ]\n        }\n        !E {\n            x6: Deleted6 [\n                x6->document: Document = d\n                !E {\n                    r6: Restored6 [\n                        r6->deleted: Deleted6 = x6\n                    ]\n                }\n            ]\n        }\n        !E {\n            x7: Deleted7 [\n                x7->document: Document = d\n                !E {\n                    r7: Restored7 [\n                        r7->deleted: Deleted7 = x7\n                    ]\n                }\n            ]\n        }\n        !E {\n            x8: Deleted8 [\n                x8->document: Document = d\n                !E {\n                    r8: Restored8 [\n                        r8->deleted: Deleted8 = x8\n                    ]\n                }\n            ]\n        }\n        !E {\n            x9: Deleted9 [\n                x9->document: Document = d\n                !E {\n                    r9: Restored9 [\n                        r9->deleted: Deleted9 = x9\n                    ]\n                }\n            ]\n        }\n        !E {\n            x10: Deleted10 [\n                x10->document: Document = d\n                !E {\n                    r10: Restored10 [\n                        r10->deleted: Deleted10 = x10\n                    ]\n                }\n            ]\n        }\n        !E {\n            x11: Deleted11 [\n                x11->document: Document = d\n                !E {\n                    r11: Restored11 [\n                        r11->deleted: Deleted11 = x11\n                    ]\n                }\n            ]\n        }\n        !E {\n            x12: Deleted12 [\n                x12->document: Document = d\n                !E {\n                    r12: Restored12 [\n                        r12->deleted: Deleted12 = x12\n                    ]\n                }\n            ]\n        }\n    ]\n} => d\n",
+ "readFeedCount": 8191,
+ "readChecked": 2,
+ "readAdmitted": false,
+ "read":
+ {"projection": {"type": "fact", "label": "d"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted1", "name": "x1"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Restored1", "name": "r1"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted1", "name": "deleted"}],
+              "labelRight": "x1"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted2", "name": "x2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Restored2", "name": "r2"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted2", "name": "deleted"}],
+              "labelRight": "x2"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted3", "name": "x3"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Restored3", "name": "r3"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted3", "name": "deleted"}],
+              "labelRight": "x3"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted4", "name": "x4"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Restored4", "name": "r4"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted4", "name": "deleted"}],
+              "labelRight": "x4"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted5", "name": "x5"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Restored5", "name": "r5"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted5", "name": "deleted"}],
+              "labelRight": "x5"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted6", "name": "x6"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Restored6", "name": "r6"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted6", "name": "deleted"}],
+              "labelRight": "x6"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted7", "name": "x7"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Restored7", "name": "r7"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted7", "name": "deleted"}],
+              "labelRight": "x7"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted8", "name": "x8"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Restored8", "name": "r8"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted8", "name": "deleted"}],
+              "labelRight": "x8"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted9", "name": "x9"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Restored9", "name": "r9"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Deleted9", "name": "deleted"}],
+              "labelRight": "x9"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted10", "name": "x10"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Restored10", "name": "r10"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft":
+              [{"predecessorType": "Deleted10", "name": "deleted"}],
+              "labelRight": "x10"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted11", "name": "x11"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Restored11", "name": "r11"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft":
+              [{"predecessorType": "Deleted11", "name": "deleted"}],
+              "labelRight": "x11"}]}],
+          "exists": false}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted12", "name": "x12"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Restored12", "name": "r12"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft":
+              [{"predecessorType": "Deleted12", "name": "deleted"}],
+              "labelRight": "x12"}]}],
+          "exists": false}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "name": "read-restorable-twelve",
+ "establishedFeedsText":
+ ["(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Deleted1 [\n        u1->document: Document = u0\n    ]\n}\n",
+  "(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n        !E {\n            u1: Deleted1 [\n                u1->document: Document = u0\n            ]\n        }\n    ]\n}\n",
+  "(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Deleted1 [\n        u1->document: Document = u0\n    ]\n    u2: Restored1 [\n        u2->deleted: Deleted1 = u1\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Deleted1", "name": "u1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "u0"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Deleted1", "name": "u1"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "u0"}]}],
+       "exists": false}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Deleted1", "name": "u1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "u0"}]},
+    {"unknown": {"type": "Restored1", "name": "u2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Deleted1", "name": "deleted"}],
+       "labelRight": "u1"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "established": 3,
+ "description":
+ "The rule `restorableBy [1]`, a group's documents not deleted unless restored, and the read `restorableBy [1, …, 12]` with 12 such conditions, each of other types (jinaga-spec#144). The read has 2^13 − 1 = 8191 feeds, chosen by the requester and bounded by nothing in the policy. They are checked in the order the walk yields them, and the read is refused at the second, the first that reads `Deleted2`: 2 checked. Checking every feed before deciding checks 8191."}

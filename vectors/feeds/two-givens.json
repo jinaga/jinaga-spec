@@ -91,6 +91,7 @@
      "given":
      [{"label": {"type": "User", "name": "p1"}, "conditions": []},
       {"label": {"type": "Channel", "name": "p2"}, "conditions": []}]}}],
-  "delivered": [2, 3, 4]},
+  "delivered": [2, 3, 4],
+  "built": 3},
  "description":
  "Messages in a channel that a user has not read. The excluding feed takes both givens."}

@@ -126,6 +126,7 @@
          "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
          "labelRight": "e"}]}],
      "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}}],
-  "delivered": [1, 2, 3, 4]},
+  "delivered": [1, 2, 3, 4],
+  "built": 6},
  "description":
  "notExists { notExists }: an event with a delete that has been restored. The ordinary feed withholds the event; the restoring feed, through the delete and the restore, delivers it and its name."}

@@ -15,12 +15,14 @@ import JinagaSpec.Candidates
 import JinagaSpec.Reorder
 import JinagaSpec.Exact
 import JinagaSpec.Feeds
+import JinagaSpec.Walk
 import JinagaSpec.FeedCases
 import JinagaSpec.Cursor
 import JinagaSpec.Proofs.Feeds
 import JinagaSpec.Proofs.Cursor
 import JinagaSpec.Proofs.Flat
 import JinagaSpec.Proofs.Defer
+import JinagaSpec.Proofs.Walk
 import JinagaSpec.Proofs.Cover
 import JinagaSpec.Proofs.Children
 import JinagaSpec.Connected
@@ -61,9 +63,11 @@ import JinagaSpec.Proofs.Page
 import JinagaSpec.Proofs.Noninterference
 import JinagaSpec.Established
 import JinagaSpec.Content
+import JinagaSpec.Admit
 import JinagaSpec.Proofs.Collapse
 import JinagaSpec.Proofs.Repeated
 import JinagaSpec.Proofs.Established
+import JinagaSpec.Proofs.Admit
 import JinagaSpec.Proofs.Content
 import JinagaSpec.ContentCases
 import JinagaSpec.EstablishedCases

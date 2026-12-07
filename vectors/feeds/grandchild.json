@@ -161,6 +161,7 @@
              "labelRight": "x"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}}],
-  "delivered": [1, 2, 3, 4, 5, 6, 7]},
+  "delivered": [1, 2, 3, 4, 5, 6, 7],
+  "built": 5},
  "description":
  "A child specification with a child specification of its own: each event's names, and each name's notes that are not retracted. The grandchild's feeds go on from the child's positive feeds, and its negative condition makes an excluding feed of its own."}
