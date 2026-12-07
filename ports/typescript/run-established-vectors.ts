@@ -40,6 +40,7 @@ import { collapsed, specificationFeeds, writtenFeeds } from "./content-proof.ts"
 import { connectedWritings, everyFeed, isConnectable, isFeedable, isKeyRunnable, writingFeeds } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
+import { dependentFeedsOf } from "./feed-builder.ts";
 import { collapseSpecification, countsAgree, establish, feedKey, feedKeyPairs, firstOfKeys, formCountsAgree, histogram, isApart, readKey, repeatKey, request,
     size }
     from "./established.ts";
@@ -269,6 +270,9 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
         Object.assign(out, { readFeedCount: fs.length, readChecked, readAdmitted });
         if (v.readDistinct !== undefined) out.readDistinct = new Set(fs.map(f => JSON.stringify(feedKeyPairs(feedKey(f))))).size;
         if (v.renaming !== undefined) Object.assign(out, renamed(m, est, shared, v.read, v.renaming));
+        // Cut at what each condition depends on (jinaga-spec#156).
+        if (v.dependentReadAdmitted !== undefined)
+            out.dependentReadAdmitted = m.admitRead(est, shared, dependentFeedsOf(withDistinctLabels(collapsed(v.read))))[0];
     }
     return { out, est };
 }

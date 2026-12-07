@@ -141,7 +141,12 @@ labels, that carries no such details of the descendant's entities. Over the
 descendant's top level, joined: for each prefix `p` through a match `m`, and
 each negative condition of `m` that is witnessed at `p` and none of whose
 witnesses has a fact of any of its own negative conditions, no tuple of the
-feed binds `p` and goes on to a match after `m`. -/
+feed binds `p` and goes on to a match after `m`.
+
+Cut at what each condition depends on (`dependentFeeds`, jinaga-spec#156), an
+entity is `m` with the matches it needs (`needed`), and its details are the
+matches after it that need it, directly or through others: a feed may join
+`m` to a match that does not need it, as the read itself does. -/
 
 def keyOn (names : List Name) (e : Env) : List (Option FactId) := names.map e
 
@@ -149,13 +154,17 @@ def keyOn (names : List Name) (e : Env) : List (Option FactId) := names.map e
 past their match. A prefix binds the top-level matches through `m`, each with
 its positive conditions joined: those are part of the entity. Its details are
 the top-level matches after `m`, a child specification's included. -/
-def violationsOn (d : Specification) (G : Graph) (env : Env) (f : Specification) : Nat := Id.run do
+def violationsOn (dep : Bool) (d : Specification) (G : Graph) (env : Env) (f : Specification) : Nat := Id.run do
   let ts := evalMatches G env f.matchList
   let fn := names f.matchList
+  let ms := d.matchList
   let mut n := 0
-  for i in [0:d.matchList.length] do
-    let pre := flatten (d.matchList.take (i + 1))
-    let later := names (flatten (d.matchList.drop (i + 1)))
+  for i in [0:ms.length] do
+    let m := ms[i]!
+    let pre := flatten (if dep then needed m (ms.take i) ++ [m] else ms.take (i + 1))
+    let after := (List.range ms.length).filter fun j =>
+      i < j && (!dep || (needed ms[j]! (ms.take j)).any (·.unknown.name == m.unknown.name))
+    let later := names (flatten (after.map (ms[·]!)))
     if later.any fn.contains then
       for p in evalMatches G env (pre.map Match.paths) do
         for ns in negativesOf ((d.matchList.drop i).take 1) do
@@ -169,9 +178,9 @@ def violationsOn (d : Specification) (G : Graph) (env : Env) (f : Specification)
 
 /-- How many feeds are not a feed of a descendant of `s`, binding only its
 labels, that carries none of its excluded, uncancelled entities' details. -/
-def deferViolations (s : Specification) (G : Graph) (env : Env) (feeds : List Specification) : Nat :=
+def deferViolations (dep : Bool) (s : Specification) (G : Graph) (env : Env) (feeds : List Specification) : Nat :=
   (feeds.filter fun f => !s.descendants.any fun d =>
-    (names f.matchList).all (declaredMatches d.matchList).contains && violationsOn d G env f == 0).length
+    (names f.matchList).all (declaredMatches d.matchList).contains && violationsOn dep d G env f == 0).length
 
 /-! ## The checks -/
 
@@ -210,7 +219,7 @@ def caughtOn (mu : Mutant) (s : Specification) (G : Graph) (env : Env) (B : List
   !coverHolds s G env (deliveredWith mu s G env) extra ||
     (buildFeedsWith mu s).any (fun f => !antitoneHolds f G B env) ||
     !pageHolds (buildFeedsWith mu s) s G env (deliveredWith mu s G env) extra ||
-    deferViolations s G env (buildFeedsWith mu s) > 0
+    deferViolations false s G env (buildFeedsWith mu s) > 0
 
 /-- A feed case catches a mutant when, with no extra facts or with all of them,
 a replica of its feeds breaks a statement, or when, as the case's facts arrive
@@ -297,6 +306,106 @@ builds are not the vector's `feeds`: it builds one it drops, or misses one. -/
 def walkCaseCatches (mu : WalkMutant) (c : FeedCase) : Bool :=
   ((walkWith mu c.spec).map (asFeed c.spec.given)).map (·.matchList) != (buildFeeds c.spec).map (·.matchList)
 
+/-! ## The dependent cut (jinaga-spec#156)
+
+Cut at what each condition depends on (`dependentFeeds`), an excluding feed
+holds the closure of its unit within the feed so far, then the condition's
+level (`Cut`). Its mutants are one builder, `dependentWith`, parameterized
+over the rule of the cut that varies; `dependentFeeds` stays as the
+specification reads, and is checked to make the same feeds as the family with
+no rule changed. Each mutant is caught by a named feed vector on which one of
+the statements below fails: a replica of the feeds reads something else
+(`feeds_cover`), a tuple appears behind a bookmark (`feed_antitone`), a page
+differs on the replica (`feeds_local`), a new client gets the details of an
+excluded entity, details being what needs it (`violationsOn`), the vector's
+other order has feeds of other keys, or a feed has a key no writing of the
+read has (`writtenKeys`). -/
+
+/-- Which rule of the dependent cut a mutant changes. -/
+structure DepMutant where
+  /-- An excluding feed is cut at what its condition depends on, not at the
+  whole feed so far. -/
+  dependent : Bool := true
+  /-- The matches a unit needs through others of them count, not only those
+  it names. -/
+  transitive : Bool := true
+  /-- A needed match keeps the states of its conditions: filtered, or the
+  restoration's chain. -/
+  keepsStates : Bool := true
+  /-- The unit's matches are all kept, not only the condition's match and
+  those that enclose it. -/
+  keepsUnit : Bool := true
+  /-- A child specification's cut holds the whole parent feed. -/
+  pinsParent : Bool := true
+
+def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) : Cut :=
+  let ns := if mu.transitive then needed m before else before.filter m.needs
+  let kept := if mu.keepsStates then (P.filter fun x => (declaredMatches ns).contains x.unknown.name)
+    else (P.filter fun x => (names (flatten ns)).contains x.unknown.name).map Match.paths
+  ⟨X ++ kept ++ level [m], holdersOf [m], []⟩
+
+/-- What the excluding feed at the cut's next condition holds before its
+level; `um` names the unit's matches. -/
+def DepMutant.feed (mu : DepMutant) (c : Cut) (um : List Name) : List Match :=
+  let (h, around) := c.holders.headD ("", [])
+  if mu.keepsUnit then c.feed
+  else { c with base := c.base.filter fun x =>
+    !um.contains x.unknown.name || x.unknown.name == h || around.contains x.unknown.name }.feed
+
+mutual
+  partial def depLevel (mu : DepMutant) (k : List Match → List (List Match)) (X P before : List Match) :
+      List Match → List (List Match)
+    | [] => k P
+    | m :: rest =>
+      depNeg mu (fun Q => depLevel mu k X Q (before ++ [m]) rest) (mu.unit X P before m) (names (level [m]))
+        (P ++ level [m]) (negativesOf [m])
+
+  partial def depNeg (mu : DepMutant) (k : List Match → List (List Match)) (c : Cut) (um : List Name)
+      (Q : List Match) : List (List Match) → List (List Match)
+    | [] => k Q
+    | ns :: rest =>
+      let E := (if mu.dependent then mu.feed c um else Q) ++ level ns
+      E :: (depNeg mu k (c.next ns none) um (addLast (.existential false (level ns)) Q) rest ++
+        (negativesOf ns).flatMap fun ns' =>
+          depLevel mu (fun Q' => depNeg mu k (c.next ns (some (Q'.drop Q.length))) um Q' rest) E (Q ++ level ns) [] ns')
+end
+
+partial def depProjection (mu : DepMutant) (p : Projection) (P : List Match) : List (List Match) :=
+  P :: p.children.flatMap fun (ms, q) =>
+    if mu.pinsParent then depLevel mu (depProjection mu q) P P [] ms else depLevel mu (depProjection mu q) [] P P ms
+
+def dependentWith (mu : DepMutant) (s : Specification) : List Specification :=
+  feedsOf s (depLevel mu (depProjection mu s.projection) [] [] [] s.matchList)
+
+def depMutants : List (String × DepMutant) := [
+  ("dependent: cut at the whole feed so far, as written", { dependent := false }),
+  ("dependent: only the matches the unit names, not those they need", { transitive := false }),
+  ("dependent: a needed match without the states of its conditions", { keepsStates := false }),
+  ("dependent: only the condition's match of the unit, and those that enclose it", { keepsUnit := false }),
+  ("dependent: a child specification's cut holds only what its unit needs of the parent feed", { pinsParent := false })]
+
+/-- The feed keys of every writing of `s` (`Specification.writings`), each cut
+as written (`writtenFeeds`): a rule that shares `s` has these. -/
+def writtenKeys (s : Specification) : List (List Label × List Nat) :=
+  s.writings.flatMap fun w => (Specification.writtenFeeds w).map Specification.feedKey
+
+/-- A feed case catches a dependent mutant when one of the statements fails on
+it (`caseCatches`'s, with the dependent details), when it and its other order
+(`reordered`) have feeds of different keys, or when one of its feeds has the
+key of no feed of a writing of the read. -/
+def depCaseCatches (mu : DepMutant) (c : FeedCase) : Bool :=
+  let fs := dependentWith mu c.spec
+  let delivered := fun G => fs.flatMap fun f => (f.tuples G c.env).flatten
+  let all := c.graph.map (·.id)
+  let keys := fun s => (dependentWith mu (withDistinctLabels s)).map Specification.feedKey
+  [[], all].any (fun extra =>
+    !coverHolds c.spec c.graph c.env (delivered c.graph) extra ||
+      !pageHolds fs c.spec c.graph c.env (delivered c.graph) extra) ||
+    deferViolations true c.spec c.graph c.env fs > 0 ||
+    (List.range c.graph.length).any (fun k => fs.any fun f => !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env) ||
+    (c.reordered.any fun t => !sameSet (keys c.spec) (keys t)) ||
+    fs.any fun f => !(writtenKeys c.spec).contains f.feedKey
+
 /-- `lake exe check-feeds mutants`: each mutant of `buildFeeds` and of the
 walk is caught by some feed vector, and each mutant family with no rule
 changed is `buildFeeds`, or the walk. -/
@@ -307,10 +416,17 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"buildFeeds differs from the mutant family on {c.name}"
   let feed ← reportMutants "feed" <| mutants.map fun (label, mu) => (label, (cases.filter (caseCatches mu)).map (·.name))
   for c in cases do
-    unless walkWith {} c.spec == walk c.spec do
+    unless walkWith {} c.spec == walk false c.spec do
       throw <| IO.userError s!"the walk differs from the walk mutant family on {c.name}"
   let walk ← reportMutants "walk" <| walkMutants.map fun (label, mu) => (label, (cases.filter (walkCaseCatches mu)).map (·.name))
-  return max feed walk
+  for c in cases do
+    unless (dependentWith {} c.spec).map (·.matchList) == (dependentFeeds c.spec).map (·.matchList) do
+      throw <| IO.userError s!"dependentFeeds differs from the dependent mutant family on {c.name}"
+    if depCaseCatches {} c then
+      throw <| IO.userError s!"a statement fails of dependentFeeds on {c.name}"
+  let dep ← reportMutants "dependent" <| depMutants.map fun (label, mu) =>
+    (label, (cases.filter (depCaseCatches mu)).map (·.name))
+  return max (max feed walk) dep
 
 /-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
 rule and the rule written again (`writtenTwice`) get different ones. -/
