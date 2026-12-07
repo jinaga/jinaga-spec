@@ -337,12 +337,31 @@ structure DepMutant where
   keepsUnit : Bool := true
   /-- A child specification's cut holds the whole parent feed. -/
   pinsParent : Bool := true
+  /-- Within the unit, the states of the matches the condition's match needs
+  are kept (`priorMatches`), not only those of the matches that enclose it. -/
+  keepsNeededInUnit : Bool := true
+
+mutual
+  /-- For each match `flatten` joins into the level, the labels of the
+  matches that enclose it: `priorMatches` without the matches it needs. -/
+  def enclosingMatches (outer : List Name) : List Match → List (List Name)
+    | [] => []
+    | .mk u cs :: rest => outer :: (enclosingConditions (outer ++ [u.name]) cs ++ enclosingMatches outer rest)
+
+  def enclosingConditions (outer : List Name) : List Condition → List (List Name)
+    | [] => []
+    | .path _ :: cs => enclosingConditions outer cs
+    | .existential false _ :: cs => enclosingConditions outer cs
+    | .existential true ms :: cs => enclosingMatches outer ms ++ enclosingConditions outer cs
+end
 
 def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) : Cut :=
   let ns := if mu.transitive then needed m before else before.filter m.needs
   let kept := if mu.keepsStates then (P.filter fun x => (declaredMatches ns).contains x.unknown.name)
     else (P.filter fun x => (names (flatten ns)).contains x.unknown.name).map Match.paths
-  ⟨X ++ kept ++ level [m], holdersOf [m], []⟩
+  let holders := if mu.keepsNeededInUnit then holdersOf [m] else
+    ((flatten [m]).zip (enclosingMatches [] [m])).flatMap fun (x, e) => x.negatives.map fun _ => (x.unknown.name, e)
+  ⟨X ++ kept ++ level [m], holders, []⟩
 
 /-- What the excluding feed at the cut's next condition holds before its
 level; `um` names the unit's matches. -/
@@ -382,7 +401,8 @@ def depMutants : List (String × DepMutant) := [
   ("dependent: only the matches the unit names, not those they need", { transitive := false }),
   ("dependent: a needed match without the states of its conditions", { keepsStates := false }),
   ("dependent: only the condition's match of the unit, and those that enclose it", { keepsUnit := false }),
-  ("dependent: a child specification's cut holds only what its unit needs of the parent feed", { pinsParent := false })]
+  ("dependent: a child specification's cut holds only what its unit needs of the parent feed", { pinsParent := false }),
+  ("dependent: within a unit, keep only the enclosing matches' states", { keepsNeededInUnit := false })]
 
 /-- The feed keys of every writing of `s` (`Specification.writings`), each cut
 as written (`writtenFeeds`): a rule that shares `s` has these. -/

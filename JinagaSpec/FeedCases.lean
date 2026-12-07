@@ -159,6 +159,20 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Deleted", [("document", 1)]⟩,
       ⟨3, "Comment", [("document", 1)]⟩, ⟨4, "Hidden", [("comment", 3)]⟩, ⟨5, "Document", [("group", 0)]⟩,
       ⟨6, "Comment", [("document", 5)]⟩, ⟨7, "Hidden", [("comment", 6)]⟩] },
+  { name := "needed-sibling-in-a-unit"
+    description := "A group's folders that have a document, unhidden, in a section, unarchived, of the folder (jinaga-spec#156). The hiding is written on the document, and the document names the section, so every writing walks the archive before the hiding: cut at what the hiding depends on, its excluding feed holds the section filtered by its archive, {a, c !z, b, y}. A cut that keeps only the states of the matches that enclose the document's makes {a, c, b, y}, a feed no writing of the read has."
+    source := "jinaga/jinaga-spec#156"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Folder" [path [r "group" "Group"] "g",
+        exists' [unknown "c" "Section" [path [r "folder" "Folder"] "a",
+                   notExists [unknown "z" "Archived" [path [r "section" "Section"] "c"]]],
+                 unknown "b" "Document" [path [r "section" "Section"] "c",
+                   notExists [unknown "y" "Hidden" [path [r "document" "Document"] "b"]]]]]]
+      (fact "a")
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Section", [("folder", 1)]⟩,
+      ⟨3, "Archived", [("section", 2)]⟩, ⟨4, "Document", [("section", 2)]⟩, ⟨5, "Hidden", [("document", 4)]⟩,
+      ⟨6, "Section", [("folder", 1)]⟩, ⟨7, "Document", [("section", 6)]⟩, ⟨8, "Hidden", [("document", 7)]⟩] },
   { name := "tagged-documents"
     description := "A group's documents, each unless deleted, and the group's tags (jinaga-spec#156, counterexample 1). Cut at what each condition depends on, the deletion's excluding feed is {d, x}, in this order and with the tag written first (`reordered`), so the two orders have feeds of the same keys. Cut as written, the tag written first joins the excluding feed, {t, d, x}, which no writing of the rule that shares documents and their tags has."
     source := "jinaga/jinaga-spec#156"

@@ -69,7 +69,8 @@ feeds depend on the order of its matches and conditions (`buildFeeds`,
 `writtenFeeds`). Cut at what its condition depends on (`dependentFeeds`), it
 holds the level's context, the matches before the unit that the unit needs
 with the states of their conditions, the unit, and the states of the
-conditions on the matches that enclose the condition's (`Cut`); filtered,
+conditions on the matches of the unit that the condition's match depends on:
+those that enclose it and those it needs, at each level (`Cut`); filtered,
 restored and complete feeds are the same either way. A rule's feeds are cut
 as written, of each of its writings (`Rule.writingFeeds`). A read's feeds
 are cut as written until `dependentFeeds` has the theorems `buildFeeds` has
@@ -263,30 +264,35 @@ def needed (m : Match) (before : List Match) : List Match :=
 
 mutual
   /-- For each match `flatten` joins into the level, in its order, the labels
-  of the matches whose positive conditions hold it, outermost first, after
-  `outer`. -/
-  def enclosingMatches (outer : List Name) : List Match → List (List Name)
+  of the matches whose conditions every writing walks before its own: after
+  `outer`, the matches of its level before it (`before`) that it needs, with
+  every label they declare, and at each enclosing level, the match that holds
+  it and what that one's are (jinaga-spec#156, `needed-sibling-in-a-unit`). -/
+  def priorMatches (outer : List Name) (before : List Match) : List Match → List (List Name)
     | [] => []
-    | .mk u cs :: rest => outer :: (enclosingConditions (outer ++ [u.name]) cs ++ enclosingMatches outer rest)
+    | .mk u cs :: rest =>
+      let p := outer ++ declaredMatches (needed (.mk u cs) before)
+      p :: (priorConditions (p ++ [u.name]) cs ++ priorMatches outer (before ++ [.mk u cs]) rest)
 
-  def enclosingConditions (outer : List Name) : List Condition → List (List Name)
+  def priorConditions (outer : List Name) : List Condition → List (List Name)
     | [] => []
-    | .path _ :: cs => enclosingConditions outer cs
-    | .existential false _ :: cs => enclosingConditions outer cs
-    | .existential true ms :: cs => enclosingMatches outer ms ++ enclosingConditions outer cs
+    | .path _ :: cs => priorConditions outer cs
+    | .existential false _ :: cs => priorConditions outer cs
+    | .existential true ms :: cs => priorMatches outer [] ms ++ priorConditions outer cs
 end
 
 /-- Each negative condition of the level, in the order of `negativesOf`, with
-the label of the match it is written on and the labels of the matches that
-enclose that one. -/
+the label of the match it is written on and the labels of the matches whose
+conditions every writing walks before it (`priorMatches`). -/
 def holdersOf (ms : List Match) : List (Name × List Name) :=
-  ((flatten ms).zip (enclosingMatches [] ms)).flatMap fun (x, e) => x.negatives.map fun _ => (x.unknown.name, e)
+  ((flatten ms).zip (priorMatches [] [] ms)).flatMap fun (x, e) => x.negatives.map fun _ => (x.unknown.name, e)
 
 /-- What an excluding feed at a negative condition of a unit holds before the
 condition's level (jinaga-spec#156). `base`: the level's context, the matches
 before the unit that it needs, with the states of their conditions, and the
 unit's matches. `holders`: for each condition of the unit still to walk, the
-match it is written on and the matches that enclose that one. `states`: each
+match it is written on and the matches of the unit it depends on
+(`priorMatches`). `states`: each
 condition of the unit walked so far, with the match it is written on, its
 level, and its state: filtered (`none`) or restored, with what the
 restoration added. -/
@@ -309,7 +315,7 @@ def Cut.state (L : List Match) : Name × List Match × Option (List Match) → L
 
 /-- What the excluding feed at the next condition holds before its level:
 the base, then the state of each condition walked so far that is written on
-a match enclosing the condition's. -/
+a match the condition's depends on (`priorMatches`). -/
 def Cut.feed (c : Cut) : List Match :=
   let around := (c.holders.headD ("", [])).2
   (c.states.filter fun s => around.contains s.1).foldl Cut.state c.base

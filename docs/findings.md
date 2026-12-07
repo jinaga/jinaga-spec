@@ -6248,7 +6248,8 @@ blocks a reordering generator of `SameRead` (#155).
 option 2, STRICT variant). Filtered, restored and complete feeds are
 unchanged. The excluding feed of negative condition `c` on flattened match
 `x` of unit `m` is the cut's base, then the state of each condition walked so
-far on a match enclosing `x`, then `level c`. The base is:
+far on a match `x` depends on within the unit (`priorMatches`, below), then
+`level c`. The base is:
 
 * the level's context `X`: `[]` at the top; inside a child specification, the
   whole parent feed (pinned); in a restoration, the excluding feed it
@@ -6260,9 +6261,38 @@ far on a match enclosing `x`, then `level c`. The base is:
   (`declaredMatches`);
 * `level [m]`, all of the unit's matches, without states.
 
-`m`'s own other negative conditions are dropped; a condition on a match
+`m`'s own other negative conditions are dropped. A condition on a match `x`
 nested in a positive existential condition of `m` keeps the states of the
-conditions on the matches that enclose it (`holdersOf`, `enclosingMatches`).
+conditions on the matches whose conditions every writing walks before `x`'s
+(`holdersOf`, `priorMatches`): those that enclose `x` and, at each enclosing
+level, the earlier matches of that level the path to `x` needs (`needed`),
+with everything they declare, the rule the cut already applies between
+units.
+
+**Corrected 2026-12-07: a needed sibling inside a unit keeps its states.**
+The first version kept only the states of the matches enclosing `x`. That is
+false of statement 5 on a well-formed read (vector
+`needed-sibling-in-a-unit`):
+
+```
+(g: Group) {
+  a: Folder [ a->group = g,
+    E { c: Section [ c->folder = a, !E { z: Archived [ z->section = c ] } ]
+        b: Document [ b->section = c, !E { y: Hidden [ y->document = b ] } ] } ]
+} => a
+```
+
+The hiding's excluding feed was `{a, c, b, y}`, `c` unfiltered. `b` names
+`c`, so every writing puts `c` first and walks `z` before `y`: every
+writing's feed there is `{a, c !z, b, y}`. A rule sharing the read would not
+establish the dependent feed, so the read would be refused where cut as
+written it is admitted: the change would not be monotone. Decided from R1
+(only feeds some writing has may be admitted): keep the needed siblings'
+states (`priorMatches`), not restate the theorem. Cover, page, antitone and
+deferral held of the first version on that vector; only statement 5 failed.
+The correction changes no other vector's feeds, the five fixed-seed random
+ones included. The first version is the mutant "within a unit, keep only the
+enclosing matches' states", caught by `needed-sibling-in-a-unit` alone.
 
 **Where it lives.** `buildFeedsBy dep` is generic. `writtenFeeds` (rules:
 `Rule.writingFeeds`, `isFeedable`) and `buildFeeds` (reads, for now) are
@@ -6279,7 +6309,7 @@ For `dep = false` every other feed theorem keeps its statement;
 `levelFeeds_written` and `negFeeds_written` show that the new arguments are
 not read.
 
-**Open: checked on every feed vector (36, the random ones included), not
+**Open: checked on every feed vector (37, the random ones included), not
 proved for `dependentFeeds`.**
 
 1. `feeds_cover`, same statement. It needs a restriction lemma: every
@@ -6319,10 +6349,11 @@ proved for `dependentFeeds`.**
 | cut at the whole feed so far, as written | `tagged-documents`, `tagged-documents-tag-first`, `deleted-or-archived`, `archived-or-deleted` | the two orders' keys (4) |
 | only the matches the unit names | `hidden-comment-in-a-folder` | writing keys (5) |
 | a needed match without its conditions' states | `hidden-comment-on-a-deleted-document` | deferral (2), writing keys (5) |
-| only the condition's match of its unit (not STRICT) | `sibling-conditions`, `sibling-conditions-share-a-name`, `candidate-taken` | writing keys (5) |
+| only the condition's match of its unit (not STRICT) | `sibling-conditions`, `sibling-conditions-share-a-name`, `candidate-taken`, `needed-sibling-in-a-unit` | writing keys (5) |
 | a child's cut without the whole parent feed | `child-of-excluded`, `repeated-label-with-next` | writing keys (5) |
+| within a unit, only the enclosing matches' states | `needed-sibling-in-a-unit` | writing keys (5) |
 
-Three of the five are caught only by statement 5: cover, page and antitone
+Four of the six are caught only by statement 5: cover, page and antitone
 hold of them. So statement 5 is what pins the cut down, and the one to prove
 first.
 
@@ -6354,7 +6385,7 @@ counterexamples) with 20 random legal reorderings each:
 `run-feed-vectors.ts`, run against jinaga.js, names the four counterexample
 vectors in `jinagaCutsAsWritten`. On them, jinaga.js's two orders give feeds
 of different keys: they agree with `reorderedSameKeysAsWritten`, not with
-`reorderedSameKeys`. Its feeds still cover all 36 vectors. Once reads move to
+`reorderedSameKeys`. Its feeds still cover all 37 vectors. Once reads move to
 the dependent cut, a jinaga.js client and its replicator need the same cut.
 Otherwise a read written in one order asks for feeds the other side does not
 know.

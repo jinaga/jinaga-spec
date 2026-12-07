@@ -124,20 +124,24 @@ export const needed = (m: Match, before: Match[]): Match[] =>
 
 /**
  * For each match `flatten` joins into the level, in its order, the labels of
- * the matches whose positive conditions hold it, outermost first
- * (`enclosingMatches`).
+ * the matches whose conditions every writing walks before its own: after
+ * `outer`, the matches of its level before it that it needs, with every label
+ * they declare, and at each enclosing level, the match that holds it and what
+ * that one's are (`priorMatches`).
  */
-const enclosing = (outer: string[], matches: Match[]): string[][] =>
-    matches.flatMap(m => [outer, ...enclosing([...outer, m.unknown.name],
-        m.conditions.flatMap(c => c.type === "existential" && c.exists ? c.matches : []))]);
+const prior = (outer: string[], before: Match[], matches: Match[]): string[][] =>
+    matches.flatMap((m, i) => {
+        const p = [...outer, ...needed(m, [...before, ...matches.slice(0, i)]).flatMap(h => declaredMatches([h]))];
+        return [p, ...m.conditions.flatMap(c => c.type === "existential" && c.exists ? prior([...p, m.unknown.name], [], c.matches) : [])];
+    });
 
 /**
  * Each negative condition of the level, in the order of `negativesOf`, with
- * the label of the match it is written on and the labels of the matches that
- * enclose that one (`holdersOf`).
+ * the label of the match it is written on and the labels of the matches whose
+ * conditions every writing walks before it (`holdersOf`).
  */
 const holdersOf = (matches: Match[]): [string, string[]][] => {
-    const fl = flatten(matches), es = enclosing([], matches);
+    const fl = flatten(matches), es = prior([], [], matches);
     return fl.flatMap((x, i) => negatives(x).map(() => [x.unknown.name, es[i]] as [string, string[]]));
 };
 
@@ -145,8 +149,8 @@ const holdersOf = (matches: Match[]): [string, string[]][] => {
  * What an excluding feed at a unit's negative condition holds before the
  * condition's level (`Cut`): `base`, the level's context, the matches the
  * unit needs with their conditions' states, and the unit's matches; the
- * matches the conditions still to walk are written on, with those enclosing
- * them; and the unit's conditions walked so far, each with the match it is
+ * matches the conditions still to walk are written on, with the matches
+ * they depend on; and the unit's conditions walked so far, each with the match it is
  * written on and its state: filtered (`undefined`) or restored, with what the
  * restoration added.
  */
@@ -159,8 +163,8 @@ const cutState = (feed: Match[], [, ns, restored]: State): Match[] =>
 
 /**
  * An excluding feed at the next condition holds the base, then the state of
- * each condition walked so far that is written on a match enclosing this
- * condition's (`Cut.feed`).
+ * each condition walked so far that is written on a match this
+ * condition's depends on (`Cut.feed`).
  */
 const cutFeed = (c: Cut): Match[] => {
     const around = (c.holders[0] ?? ["", []])[1];
@@ -184,7 +188,7 @@ const cutNext = (c: Cut, ns: Match[], restored: Match[] | undefined): Cut =>
  * context `X` (a child specification's parent feed whole, or the excluding
  * feed a restoration goes on from), the matches before the unit that it needs
  * (`needed`) with every condition's state, the unit's matches, and the states
- * of the unit's conditions written on a match that encloses the condition's.
+ * of the unit's conditions written on a match the condition's depends on (`priorMatches`).
  * A writing's feeds (`writtenFeeds`, a rule's) cut it at the feed so far, as
  * jinaga.js does.
  */
