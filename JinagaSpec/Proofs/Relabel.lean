@@ -561,7 +561,7 @@ theorem repeatKey_relabel {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, f a 
   have hπ : (L.map (·.name)).zip ((L.map (relabelLabel f)).map (·.name)) = (L.map (·.name)).map fun x => (x, f x) := by
     rw [names_relabelLabel, zip_map_self]
   obtain ⟨lam, hb, hf, he⟩ := levelForm_rewrites hinj ms (relabelMatches f ms) e id id L (L.map (relabelLabel f))
-    ((L.map (·.name)).map fun x => (x, f x)) (MatchesRel.both ⟨_, reordersMatches_refl _, .refl _⟩) hd hd' hsc hnd hnd'
+    ((L.map (·.name)).map fun x => (x, f x)) (MatchesRel.level ⟨_, reordersMatches_refl _, .refl _⟩) hd hd' hsc hnd hnd'
     (fun a' => by simp [relabelLabel, eq_comm]) hD (fun z hz => List.mem_map_of_mem hz)
     (by simpa [List.map_map, Function.comp_def] using hnd)
     (by simpa [List.map_map, Function.comp_def, relabelLabel] using hnd')
