@@ -148,9 +148,8 @@ def Condition.isPlain : Condition → Bool
 /-- A condition the feeds walk in order: a negative condition, or a positive
 one that holds one (`Condition.isPlain`). -/
 def Condition.isWalked : Condition → Bool
-  | .existential true ms => !(negativesOf ms).isEmpty
-  | .existential false _ => true
   | .path _ => false
+  | c => !c.isPlain
 
 /-- A positive condition, which a match's negative conditions come before in
 its feeds (`negativesOf`). -/
