@@ -156,7 +156,13 @@ more check, `isConnectedDeep` (`Connected.lean`, `isConnectedDeep_iff`): no
 feed and no descendant is a product of two chains, and no feed is joined only
 through a negative condition. A given no match uses is allowed
 (jinaga-spec#60). `feed-builder.ts` runs
-it after the other two. The content store's read admits a reader only if
+it after the other two. A read's feeds are those of its specification renamed apart
+(`withDistinctLabels`) and its repeated conditions collapsed
+(`Specification.collapsed`, jinaga-spec#143). The collapse's own theorems
+that start from a specification as written (`collapse_readsOf`,
+`collapsed_eq`) also take that each descendant declares each label once,
+which `isDistinctLabelsDeep` checks (`isDistinctLabelsDeep_iff`); the
+server's path never needs it, since the renaming establishes it. The content store's read admits a reader only if
 some rule returns the key (`Policy.admits`, jinaga-spec#88): some descendant
 of the presented specification has the canonical form (`Canonical.lean`) of
 some descendant of the rule's share specification; under the assignment that

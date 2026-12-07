@@ -139,8 +139,18 @@ def Proof.feedGivens (p : Proof) (f : Specification) : List FactId :=
 /-- The feed `f`, run with the facts the proof binds to its givens. -/
 def Proof.feedProof (p : Proof) (f : Specification) : Proof := { spec := f, givens := p.feedGivens f }
 
-/-- The proof's feeds, each run with the facts the proof binds to its givens. -/
-def Proof.feeds (p : Proof) : List Proof := p.spec.feeds.map p.feedProof
+/-- The specification a read or a rule is built from: renamed apart
+(`withDistinctLabels`), then with its repeated conditions collapsed
+(`Specification.collapse`, jinaga-spec#143). It reads what the specification
+reads (`Specification.collapsed_readsOf`). A specification that declares
+each label once and its collapse give the same one
+(`Specification.collapse_collapsed`), and so do two such specifications whose
+collapses are equal (`Specification.collapsed_congr`). -/
+def Specification.collapsed (s : Specification) : Specification := (withDistinctLabels s).collapse
+
+/-- The proof's feeds, each run with the facts the proof binds to its givens:
+the feeds of its specification collapsed (`Specification.collapsed`). -/
+def Proof.feeds (p : Proof) : List Proof := p.spec.collapsed.feeds.map p.feedProof
 
 /-- Every given is bound, the specification and each of its child
 specifications are well formed, the specification is connected
@@ -250,13 +260,23 @@ def Specification.isFeedable (W : Specification) : Bool := isRootedDeep W && W.f
 /-- The writings of the rule's share specification whose feeds the replicator
 serves (jinaga-spec#104): the orders the scope allows, at every level, of its
 matches and of each match's existential conditions
-(`Specification.writings`), that connect every feed. Two writings of a rule
-have the same ones (`Specification.writings_normalize`). A rule some of whose
+(`Specification.writings`), that connect every feed, of the share
+specification's normal form renamed apart and collapsed
+(`Specification.normalize`, `Specification.collapsed`, jinaga-spec#143). Two
+writings of a rule have the same ones (`Rule.writingFeeds_normalize`), and so
+do two rules whose normal forms collapse to one normal form
+(`Rule.writingFeeds_collapse`), such as a rule and the rule with a condition
+written again. Collapsing the normal form, not the share as written, keeps
+the first of two repeated conditions the same in every writing of the rule.
+Renaming apart first puts the collapse under `Specification.collapsed_readsOf`:
+what the writings are taken from reads what the normal form reads, a share
+that reuses a label included, whose non-canonical descendants
+`Rule.isConnectable` does not compare (`Specification.readsAs`). A rule some of whose
 matches have no path condition has none: jinaga.js asks every match to begin
 with one before it builds feeds, and policy validation (jinaga-spec#101)
 will refuse such a rule. -/
 def Rule.connectedWritings (R : Rule) : List Specification :=
-  R.share.writings.filter Specification.isFeedable
+  R.share.normalize.collapsed.writings.filter Specification.isFeedable
 
 /-- Every feed of every writing of the rule's share specification that
 connects every feed (jinaga-spec#104): what Tupled(u, G) reads
@@ -348,17 +368,21 @@ still checks it, since it runs on any policy. -/
 def Specification.isKeyRunnable (d : Specification) : Bool := isWellFormedDeep d.keySpec
 
 /-- The writing `W` reads as `s` does: their descendants, paired in order,
-pass `Specification.isKeyRunnable` alike, and each corresponds to the other
-as it does to itself (`Specification.correspondences`). That is what the
-content read compares, so a descendant of `s` binds what its pair binds
-(`Specification.binds_readsAs`). A writing of `s` in another order its
+and of each pair whose descendant of `s` is canonical, the two pass
+`Specification.isKeyRunnable` alike and each corresponds to the other as it
+does to itself (`Specification.correspondences`). That is what the content
+read compares, so a canonical descendant of `s` binds what its pair binds
+(`Specification.binds_readsAs`). A descendant of `s` that is not canonical
+(it binds a label twice, or repeats a used given's name), corresponds to nothing, so the content read
+never reads it, and its pair is not compared: a writing collapsed from it
+(jinaga-spec#143) can bind each label once. A writing of `s` in another order its
 scope allows always does, as `check-content` found on random rules before it
 was removed (jinaga-spec#106); no theorem proves it, so this checks it. -/
 def Specification.readsAs (s W : Specification) : Bool :=
   s.descendants.length == W.descendants.length &&
     (s.descendants.zip W.descendants).all fun (d, d') =>
-      d.isKeyRunnable == d'.isKeyRunnable && d.correspondences d == d.correspondences d' &&
-        d'.correspondences d' == d'.correspondences d
+      !d.canonical || (d.isKeyRunnable == d'.isKeyRunnable && d.correspondences d == d.correspondences d' &&
+        d'.correspondences d' == d'.correspondences d)
 
 /-- **The rule can be served as feeds** (jinaga-spec#104): some writing of its
 share specification in an order the scope allows connects every feed

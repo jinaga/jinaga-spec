@@ -1199,6 +1199,56 @@ def labelWith (f : Specification) (r : Form) (e : Specification) : List (List (N
     (bijections f.usedGiven e.usedGiven).filter fun γ => (r.canon (γ.map (·.1))).2 == (e.form.canon (γ.map (·.2))).2
   else []
 
+/-! ### Repeated conditions (jinaga-spec#143) -/
+
+mutual
+  /-- `collapseMatches`, each match keeping the first of its conditions of
+  each key under `key`, an existential condition's matches collapsed only if
+  `deep`. With `repeatKey` and `deep`, `collapseMatches`. -/
+  def collapseMatchesWith {β : Type} [BEq β] (key : List Label → Condition → β) (deep : Bool) (L : List Label) :
+      List Match → List Match
+    | [] => []
+    | .mk u cs :: rest =>
+      .mk u (firstOfKeys (key (u :: L)) [] (collapseEachWith key deep (u :: L) cs)) :: collapseMatchesWith key deep (u :: L) rest
+
+  def collapseEachWith {β : Type} [BEq β] (key : List Label → Condition → β) (deep : Bool) (L : List Label) :
+      List Condition → List Condition
+    | [] => []
+    | .path pc :: cs => .path pc :: collapseEachWith key deep L cs
+    | .existential e ms :: cs =>
+      .existential e (if deep then collapseMatchesWith key deep L ms else ms) :: collapseEachWith key deep L cs
+end
+
+/-- A specification's matches collapsed as `collapseMatchesWith` does. -/
+def collapseSpecWith {β : Type} [BEq β] (key : List Label → Condition → β) (deep : Bool) (s : Specification) :
+    Specification :=
+  { s with matchList := collapseMatchesWith key deep s.given s.matchList }
+
+/-- A read's feeds, built from its specification renamed apart and then
+changed by `K`: with `Specification.collapse`, `Specification.collapsed`'s. -/
+def readFeedsWith (K : Specification → Specification) (s : Specification) : List Specification :=
+  (K (withDistinctLabels s)).feeds
+
+/-- `Specification.readsAs` comparing every pair of descendants, canonical or
+not: what it was before jinaga-spec#143. -/
+def readsAsEvery (s W : Specification) : Bool :=
+  s.descendants.length == W.descendants.length &&
+    (s.descendants.zip W.descendants).all fun (d, d') =>
+      d.isKeyRunnable == d'.isKeyRunnable && d.correspondences d == d.correspondences d' &&
+        d'.correspondences d' == d'.correspondences d
+
+/-- A rule's writing feeds, its writings those of its share specification's
+normal form renamed apart and changed by `K`: with `Specification.collapse`,
+`Rule.writingFeeds`. -/
+def writingFeedsWith (K : Specification → Specification) (R : Rule) : List Specification :=
+  ((K (withDistinctLabels R.share.normalize)).writings.filter Specification.isFeedable).flatMap Specification.feeds
+
+/-- The key of a condition by what its counts read: a path condition as
+written, an existential condition by its flag and its unknowns' types. -/
+def countsKey (_ : List Label) : Condition → List Nat
+  | .path pc => 0 :: pathKey pc
+  | .existential e ms => 1 :: (if e then 1 else 0) :: ms.flatMap fun m => nameKey m.unknown.type
+
 structure EstablishedMutant where
   establish : List Specification → List Specification := establishHashed
   counts : Specification → Specification → Bool := Specification.countsAgree
@@ -1211,6 +1261,12 @@ structure EstablishedMutant where
   /-- The correspondences of `f`, its request `r`, to `e`. -/
   correspondences : Specification → Form → Specification → List (List (Name × Name)) := labelWith
   firstFeed : Bool := false
+  /-- The rule's writing feeds, the load reads. -/
+  writingFeeds : Rule → List Specification := Rule.writingFeeds
+  /-- A read's feeds, each a requested feed. -/
+  readFeeds : Specification → List Specification := fun s => s.collapsed.feeds
+  /-- Whether the loader finds the rule connectable. -/
+  connectable : Rule → Bool := Rule.isConnectable
 
 /-- What a request answers: the request's size; the places of the
 established feeds the counts check leaves, of those the size check leaves,
@@ -1255,6 +1311,25 @@ def establishedMutants : List (String × EstablishedMutant) := [
     { request := fun f => collapseWith (fun _ _ es => es.eraseDups) (fun N c c' => (c.canon N).2 == (c'.canon N).2) true
         (f.usedGiven.map (·.name)) f.form }),
   ("request: no size check", { size := false }),
+  ("repeated: no collapse", { writingFeeds := writingFeedsWith id, readFeeds := readFeedsWith id }),
+  ("repeated: collapse the read only", { writingFeeds := writingFeedsWith id }),
+  ("repeated: compare a writing with the share at every descendant, canonical or not",
+    { connectable := fun R => R.connectedWritings.any (readsAsEvery R.share) }),
+  ("repeated: collapse the share as written",
+    { writingFeeds := fun R => (R.share.collapse.writings.filter Specification.isFeedable).flatMap Specification.feeds }),
+  ("repeated: collapse the rule only", { readFeeds := readFeedsWith id }),
+  ("repeated: collapse the top level only",
+    { writingFeeds := writingFeedsWith (collapseSpecWith repeatKey false),
+      readFeeds := readFeedsWith (collapseSpecWith repeatKey false) }),
+  ("repeated: collapse conditions written alike",
+    { writingFeeds := writingFeedsWith (collapseSpecWith (fun _ c => conditionKey c) true),
+      readFeeds := readFeedsWith (collapseSpecWith (fun _ c => conditionKey c) true) }),
+  ("repeated: collapse conditions whose counts agree",
+    { writingFeeds := writingFeedsWith (collapseSpecWith countsKey true),
+      readFeeds := readFeedsWith (collapseSpecWith countsKey true) }),
+  ("repeated: collapse after building the feeds",
+    { writingFeeds := fun R => (writingFeedsWith id R).map Specification.collapse,
+      readFeeds := fun s => s.feeds.map Specification.collapse }),
   ("request: no histogram check", { histogram := fun _ _ _ => true }),
   ("request: histogram with the givens in the order they are written",
     { histogram := fun f r e => r.histogram (f.usedGiven.map (·.name)) == e.form.histogram (e.usedGiven.map (·.name)) })

@@ -10,7 +10,7 @@ import { deepStrictEqual } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { withDistinctLabels } from "./distinct-labels.ts";
+import { isDistinctLabelsDeep, withDistinctLabels } from "./distinct-labels.ts";
 import { buildFeeds } from "./feed-builder.ts";
 import { isConnectedDeep, isWellFormed } from "./well-formed.ts";
 
@@ -171,6 +171,8 @@ for (const file of distinctLabelsFiles) {
     try { deepStrictEqual(normalize(port), vector.expected.specification); } catch { wrong.push("reference structure"); }
     if (describeSpecification(structuredClone(port), 0) !== vector.expected.text) wrong.push("reference text");
     if (isConnectedDeep(port as any) !== vector.expected.connected) wrong.push("reference isConnectedDeep");
+    if (isDistinctLabelsDeep(vector.specification) !== vector.distinctLabels) wrong.push("reference isDistinctLabelsDeep");
+    if (!isDistinctLabelsDeep(port)) wrong.push("reference renamed isDistinctLabelsDeep");
     if (jinagaWithDistinctLabels === undefined) {
         wrong.push("jinaga.js has no withDistinctLabels");
     } else if (describeSpecification(jinagaWithDistinctLabels(structuredClone(vector.specification)), 0) !== vector.expected.text) {

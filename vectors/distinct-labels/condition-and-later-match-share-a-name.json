@@ -66,6 +66,7 @@
        "labelRight": "e"}]}],
    "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]},
   "connected": true},
+ "distinctLabels": false,
  "description":
  "A negative condition declares n, and so does the match after it. The match is renamed, and so is the projection's reference to it; the component keeps its name.",
  "connected": true}

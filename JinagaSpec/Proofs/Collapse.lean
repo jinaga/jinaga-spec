@@ -27,16 +27,16 @@ namespace JinagaSpec
 section
 variable {α β : Type} [BEq β] {key : α → β}
 
-theorem mem_of_mem_firstOfKeys : ∀ {seen : List β} {fs : List α} {f : α},
-    f ∈ firstOfKeys key seen fs → f ∈ fs
-  | _, [], _, h => by simp [firstOfKeys] at h
-  | _, _ :: _, _, h => by
-    simp only [firstOfKeys] at h
-    split at h
-    · exact List.mem_cons_of_mem _ (mem_of_mem_firstOfKeys h)
-    · rcases List.mem_cons.1 h with rfl | h
-      · exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ (mem_of_mem_firstOfKeys h)
+theorem firstOfKeys_sublist : ∀ {seen : List β} {fs : List α}, (firstOfKeys key seen fs).Sublist fs
+  | _, [] => by simp [firstOfKeys]
+  | seen, f :: fs => by
+    simp only [firstOfKeys]
+    split
+    · exact firstOfKeys_sublist.cons _
+    · exact firstOfKeys_sublist.cons_cons _
+
+theorem mem_of_mem_firstOfKeys {seen : List β} {fs : List α} {f : α} (h : f ∈ firstOfKeys key seen fs) : f ∈ fs :=
+  firstOfKeys_sublist.subset h
 
 variable [LawfulBEq β]
 
@@ -72,6 +72,26 @@ theorem firstOfKeys_distinct : ∀ {seen : List β} {fs : List α},
       rcases List.mem_cons.1 he with rfl | he
       · exact fun h => hx (List.contains_iff_mem.2 h)
       · exact fun h => hn e he (List.mem_cons_of_mem _ h)
+
+/-- Keeping the first of each key keeps every item `P` holds of, when items
+of one key are alike for `P`. -/
+theorem all_firstOfKeys {P : α → Bool} {fs : List α} (h : ∀ a ∈ fs, ∀ b ∈ fs, key a = key b → P a = P b) :
+    (firstOfKeys key [] fs).all P = fs.all P := by
+  rw [Bool.eq_iff_iff, List.all_eq_true, List.all_eq_true]
+  refine ⟨fun hk f hf => ?_, fun hf f hk => hf f (mem_of_mem_firstOfKeys hk)⟩
+  obtain hs | ⟨e, he, hek⟩ := firstOfKeys_complete (key := key) (seen := []) hf
+  · simp at hs
+  · rw [← h e (mem_of_mem_firstOfKeys he) f hf hek]; exact hk e he
+
+/-- With no two keys alike, and none of `seen`, every item is kept. -/
+theorem firstOfKeys_of_distinct :
+    ∀ {seen : List β} {fs : List α}, fs.Pairwise (key · ≠ key ·) → (∀ f ∈ fs, key f ∉ seen) → firstOfKeys key seen fs = fs
+  | _, [], _, _ => rfl
+  | seen, f :: fs, hp, hs => by
+    rw [List.pairwise_cons] at hp
+    simp only [firstOfKeys, List.contains_iff_mem, hs f List.mem_cons_self, ite_false]
+    exact congrArg _ (firstOfKeys_of_distinct hp.2 fun x hx hm => (List.mem_cons.1 hm).elim
+      (fun e => hp.1 x hx e.symm) (hs x (List.mem_cons_of_mem _ hx)))
 
 /-- Two keys that tell the same items apart keep the same ones. An
 implementation may so compare a hash of the key before the key. -/

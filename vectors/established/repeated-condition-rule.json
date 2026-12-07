@@ -1,0 +1,73 @@
+{"writingFeeds": 2,
+ "source": "jinaga-spec#134",
+ "shareText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x1: Deleted [\n                x1->document: Document = d\n            ]\n        }\n        !E {\n            x2: Deleted [\n                x2->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
+ "share":
+ {"projection": {"type": "fact", "label": "d"},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x1"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "name": "repeated-condition-rule",
+ "establishedFeedsText":
+ ["(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Deleted [\n        u1->document: Document = u0\n    ]\n}\n",
+  "(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n        !E {\n            u1: Deleted [\n                u1->document: Document = u0\n            ]\n        }\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Deleted", "name": "u1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "u0"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Deleted", "name": "u1"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "u0"}]}],
+       "exists": false}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "established": 2,
+ "description":
+ "The rule `undeletedTwice`, `undeletedDocuments` with its negative condition written twice under two labels (jinaga-spec#143). Its share specification is collapsed before its writings are taken (`Rule.connectedWritings`), so it has `undeletedDocuments`' 2 writing feeds and 2 established feeds. Built without the collapse, or collapsed only on the read's side, or with only conditions written alike collapsed (the two declare `x1` and `x2`), or with each feed collapsed after it is built, it has 3: the feed `d [!E {x1}], x2 [x2->document = d]` crosses the two copies, a feed `undeletedDocuments` does not have."}

@@ -64,6 +64,7 @@
        "exists": true}]}],
    "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]},
   "connected": true},
+ "distinctLabels": false,
  "description":
  "Two existential conditions of one match both declare y. Neither is in scope of the other, so the specification is well formed, but a feed joins the positive one's level with the negative one's matches. The second y is renamed.",
  "connected": true}

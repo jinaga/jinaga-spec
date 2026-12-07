@@ -3290,14 +3290,17 @@ legal renaming and reordering:
 | `Rule.feeds_erase` | a rule's projections play no part (T5's `distributes_erase` is unchanged) |
 
 No hypothesis beyond the same normal form: well-formedness and rootedness of
-the feeds come from the writings filter, not from the rule.
+the feeds come from the writings filter, not from the rule. (Since
+jinaga-spec#143 the writings are those of the normal form renamed apart and
+collapsed, and the
+same normal form is still the only hypothesis: `Rule.established_rewrites`.)
 
 **T6 reworked.** `binds_local` read the rule's own feeds in written order,
 which no longer are the rule's feeds. It now goes through a connected
 writing `W` of the rule that reads as the rule does (`Specification.readsAs`:
 descendants paired in order, `isKeyRunnable` alike, each corresponding to
-the other as to itself), so a canonical descendant of the rule binds what its
-pair binds (`Specification.binds_readsAs`, from the new
+the other as to itself, at each canonical descendant of the rule), so a
+canonical descendant of the rule binds what its pair binds (`Specification.binds_readsAs`, from the new
 `Specification.Binds.of_refl`, of which `Binds.of_indistinguishable` is now
 a corollary). `admits_local` and `read_local` assume `R.Connectable` of every
 rule (`Proofs/Writings.lean`) in place of "every descendant well formed and
@@ -4248,8 +4251,9 @@ in `scripts/verify.sh`'s axioms list):
   `Specification.request_sat`: it has the same solutions on every graph.
   `Form.collapse_key`: it has the same canonical key inside any order of the
   labels around it. This covers one requested feed and its collapse, not a
-  rule: a rule that repeats a condition can admit different reads than the
-  same rule written once (jinaga-spec#143, open).
+  rule: a rule that repeats a condition admitted different reads than the
+  same rule written once until jinaga-spec#143 (below, "A repeated
+  condition is one condition").
 - **The collapsed form is what is labelled and mapped, and finds the same
   correspondences**: `requestCorrespondences_eq`
   (`f.requestCorrespondences e = f.correspondences e`). `Rule.mem_assignments`,
@@ -4407,6 +4411,222 @@ jinaga-spec#145.
 - **T7 for a rule rooted and joined as written**: each of the rule's own
   feeds is equivalent to some writing feed. Checked by the same step; not
   proved.
+
+### A repeated condition is one condition (jinaga-spec#143, 2026-12-06)
+
+`undeletedTwice`, `undeletedDocuments` with its negative condition written
+twice (`!E { x1: Deleted … }`, `!E { x2: Deleted … }`), had 3 established
+feeds where `undeletedDocuments` has 2. The third,
+`d [!E {x1}], x2 [x2->document = d]`, crosses the two copies: `buildFeeds`
+splits the specification at each negative condition, and with two copies
+one feed reads the deletion under one label while the other label's
+condition filters it. So the same rule, written two ways, shared different
+reads (`Policy.shares`), and a read written with the repeat requested a feed
+for which the rule written once has no established feed.
+
+Each decision below follows from a requirement the maintainer stated for
+#143.
+
+- **Every writing of a rule means the same, and repeating a condition is a
+  writing (R1).** So the collapse is of the specification, before any feed
+  is built, on both sides: a rule's writings are those of its share
+  specification's normal form renamed apart and collapsed
+  (`Rule.connectedWritings`), and a read's feeds those of its specification renamed apart and collapsed
+  (`Specification.collapsed`, `Proof.feeds`). Collapsing only one side
+  leaves the other's extra feed. Collapsing each feed after it is built is
+  too late, since the crossing feed is already one of them.
+- **One feed has one identity.** Two conditions are one when they have one
+  `repeatKey`: a path condition as written, an existential condition by its
+  flag and the canonical key of its level (`levelForm`, `Form.canon`) inside
+  the labels in scope. It is the key `Form.collapse` (#142) and `establish`
+  already use. So two conditions written in different orientations or
+  orders are one (checked: two rules with Form-equal conditions written in
+  opposite orientations, in different orders, have established feeds of
+  equal `feedKey`s), and two conditions whose counts agree but which read
+  different facts are not (`repeated-conditions-that-differ`).
+- **No arbitrary limits.** The collapse runs at every depth, innermost
+  first, in child specifications too (`collapseMatches`,
+  `collapseProjection`), not at the top level only.
+- **The policy bounds the cost of a request.** A rule's writings are taken
+  from the collapsed share specification, so it has no more established
+  feeds than the rule written once. A read collapsed before its feeds are
+  built requests no feed more than it would written once. Collapsed at the
+  top level only, a requester could make one read request one more feed per
+  repeat (`repeated-condition-nested-read`).
+- **The rule side collapses the normal form, not the share as written.** One
+  rule written in two orders must have the same established feeds
+  (`Rule.established_rewrites`, #104, #134). Collapsing the share as written
+  keeps whichever copy of a repeated condition is written first, so two
+  orders of a rule that writes one condition from either end keep different
+  copies and have different established feeds (the reviewer's counterexample
+  on #147, `repeated-condition-reordered`). The normal form orders the
+  conditions first, so every order keeps the same copy.
+- **Both sides rename apart before collapsing.** The collapse must keep
+  what it reads, and the proof of that (`collapseMatches_eval`) needs each
+  label declared once: under shadowing, two conditions of one key can name
+  different facts. Renaming (`withDistinctLabels`) first establishes it for
+  every well-formed specification. The read side collapses
+  `withDistinctLabels s` (`Specification.collapsed`); the rule side takes
+  its writings from `withDistinctLabels R.share.normalize` collapsed
+  (`Rule.connectedWritings`), so what they are taken from reads what the
+  normal form reads (`Rule.writingSource_readsOf`, from
+  `collapsed_readsOf`, every descendant of the normal form well formed). A
+  rule that reuses a label stays connectable (`rule-reuses-a-label`,
+  `repeated-condition-reused-labels`): its writings are compared with the
+  share only at the share's canonical descendants (`Specification.readsAs`,
+  below). That the normal form reads what the share reads, and that the
+  writings read what they are taken from, are still unproved; `readsAs`
+  checks the second at the canonical descendants.
+  The mutant that collapses the normal form without renaming it apart is
+  not in the table: no vector catches it, and on a well-formed share none
+  can. Well-formedness forbids declaring a label already in scope, so a
+  share reuses a label only across sibling existential conditions, and at
+  every condition the labels in scope are distinct. Renaming apart is then
+  a bijection on them, under which `repeatKey` (a path condition as
+  written, an existential condition's Form key, both read through the
+  labels in scope) keeps the same conditions equal. The two collapses drop
+  the same conditions, and their writing feeds were equal on every
+  established case, `repeated-condition-reused-labels` included.
+
+*Proved* (`JinagaSpec/Proofs/Repeated.lean`, and the policy theorems at the
+end of `Proofs/Writings.lean`; all in `scripts/verify.sh`'s axioms list):
+
+- **(a) The collapse keeps the meaning.** `Specification.collapsed_reads`
+  and `collapsed_readsOf`: for every specification whose descendants are
+  well formed, its collapsed form reads what it reads, on every graph and
+  every givens. The step is `Specification.collapse_readsOf` (well formed,
+  each label declared once), from `collapseMatches_eval`. A dropped
+  condition has the key of one kept before it, and two conditions of one key
+  hold together (`repeatKey_sound`, from `Form.key_sound` and
+  `Form.equiv_sat` through `repeatKey_existential`). The collapsed form is
+  well formed and rooted (`collapsed_wellFormed`, `collapsed_rooted`), so
+  every feed theorem applies to it: `reads_relevant` and the rest of
+  `Proofs/Serve.lean` now read the collapsed form's feeds.
+- **(b) The decision does not see a repeat, where proved.**
+  - *The read side.* `Specification.collapse_collapse` (collapsing twice is
+    collapsing once, with no hypothesis) and
+    `Specification.collapsed_collapsed` (well formed): what a read's feeds
+    are built from does not change when it is collapsed again. Hence
+    `Proof.feeds_collapsed`, `Policy.shares_collapse` and
+    `Policy.distributes_collapse`: the shape test and the fact read's
+    decision are the same for a read and its collapsed form (well formed).
+    For a read that declares each label once, `Specification.collapsed_eq`
+    makes the collapsed form its collapse, `Specification.collapse_collapsed`
+    says a specification and its collapse are built from one specification,
+    and `Specification.collapsed_congr` says the same of two whose collapses
+    are equal. These are idempotence facts: two reads that differ by the
+    labels of a repeat (`undeletedTwice` and `undeletedDocuments`, `x1` and
+    `x`) have different collapses and are not covered. That a read's
+    decisions do not change under a legal renaming of its labels, which
+    would cover them, is not proved (jinaga-spec#149); the vectors check
+    the pair (`repeated-condition-read`).
+  - *The rule side.* `Rule.writingFeeds_collapse` and
+    `Rule.established_collapse` (no hypothesis): two rules whose normal
+    forms collapse to one normal form have the same writing feeds and
+    established feeds, so every decision built on them is the same. That
+    covers a rule and the rule with a condition written again under other
+    labels (`undeletedTwice` and `undeletedDocuments`), and every reordering
+    of a rule that repeats a condition (`repeated-condition-reordered`). It
+    does not cover a rule and the same rule with the condition written again
+    differently, so that the normal form sorts the new copy first: the rule
+    with `linkedFromA` once and the rule with `linkedFromB` then
+    `linkedFromA` (`repeated-condition-written-differently`). Their
+    established feeds differ as written but have the same feed keys, and the
+    read is admitted under both. That such rules always have established
+    feeds of the same feed keys, and so the same decisions (`Rule.shares_iff`
+    and `Rule.covers_iff` read the writing feeds only through
+    correspondences, which one feed key fixes, `SameFeed.correspondences`),
+    is not proved (jinaga-spec#148).
+
+*Hypotheses and their checks.* `∀ d ∈ s.descendants, WellFormed d` is
+`isWellFormedDeep` (`isWellFormedDeep_iff`), which `Proof.bound` and the
+loader already run. `∀ d ∈ s.descendants, DistinctLabels d` is taken by
+`collapse_readsOf`, `collapsed_eq`, `collapse_collapsed` and
+`collapsed_congr`. Its check is new: `isDistinctLabelsDeep`
+(`JinagaSpec/Feeds.lean`, `isDistinctLabelsDeep_iff`), ported in
+`distinct-labels.ts` and recorded on each `vectors/distinct-labels/` vector
+(`distinctLabels`; nine of the eleven break it). `withDistinctLabels`
+establishes it for every specification (`withDistinctLabels_distinct`). No
+algorithm needs it of its input: both sides rename apart before
+collapsing, so the theorems about what the server decides (`collapsed_*`,
+`Proof.feeds_collapsed`, the policy theorems) take only `WellFormed`.
+
+*Open.* The two unproved claims of (b): a rule's established feed keys when
+a repeat is written differently (jinaga-spec#148), and a read's decisions
+under a legal renaming of its labels (jinaga-spec#149).
+
+*A rule that reuses a label stays connectable.* Requirement: a legal rule
+that loaded before #143 must still load. A share that reuses labels and
+repeats a condition (`linkedFromA` and the same condition written from `B`
+under the same labels `a` and `b`, `repeated-condition-reused-labels`) is
+not canonical (it binds a label twice, or repeats a used given's name): it corresponds to nothing, and the
+content read never reads it. Its collapsed writings bind each label once and
+are canonical. `Specification.readsAs` compared the share and a writing at
+every pair of descendants, and so found their correspondences different and
+refused the rule as not connectable, where before #143 its writings bound
+the labels twice too and it loaded. `readsAs` now compares only the pairs
+whose descendant of the share is canonical. That is all
+`Specification.binds_readsAs`, and through it T6 (`binds_local`), reads: it
+is stated for canonical descendants only. The mutant that compares every
+pair refuses the rule.
+
+*Mutants* (`ContentMutants.lean`, `establishedMutants`, each with a field for
+the rule's writing feeds and the read's feeds). The port's established
+runner mirrors them, and reloads the rule for those that change its writing
+feeds:
+
+| Mutant | Killed by |
+|---|---|
+| no collapse | `repeated-condition-rule` (3 established feeds, not 2), `repeated-condition-read` (3 feeds, one not shared) |
+| collapse the read only | `repeated-condition-rule` |
+| compare a writing with the share at every descendant, canonical or not | `repeated-condition-reused-labels` (refused as not connectable) |
+| collapse the share as written, not its normal form | `repeated-condition-reordered` (the reordered rule's established feeds differ) |
+| collapse the rule only | `repeated-condition-read` |
+| collapse the top level only | `repeated-condition-nested-rule` (4 writing feeds, not 3), `repeated-condition-nested-read` (4 feeds, not 3) |
+| collapse conditions written alike (the two declare `x1` and `x2`) | `repeated-condition-rule`, `repeated-condition-read` |
+| collapse conditions whose counts agree | `repeated-conditions-that-differ` (admitted, not refused) |
+| collapse after building the feeds | `repeated-condition-rule`, `repeated-condition-read` |
+
+*Vectors* (`vectors/established/`). A vector may now carry a read, with its
+feeds, which of them are shared, and whether it is admitted:
+
+- `repeated-condition-rule` (`undeletedTwice`): 2 writing feeds, 2
+  established.
+- `repeated-condition-read` (`undeletedDocuments` and the read
+  `undeletedTwice`): 2 feeds, both shared, admitted.
+- `repeated-condition-nested-rule` (`restorableTwice`): 3 writing feeds, 3
+  established.
+- `repeated-condition-nested-read` (`restorableDocuments` and the read
+  `restorableTwice`): 3 feeds, all shared, admitted.
+- `repeated-conditions-that-differ` (`flaggedPair` and the read
+  `flaggedPairBoth`): 3 feeds, the first shared, refused.
+- `repeated-condition-reordered` (`linkedFromA` then `linkedFromB`, and the
+  other order as `rewritten`): the same established feeds in both orders,
+  the read with `linkedFromA` once admitted under both.
+- `repeated-condition-written-differently` (`linkedFromA` once, and
+  `linkedFromB` then `linkedFromA` as `rewritten`): established feeds that
+  differ as written, of the same feed keys, the read admitted under both.
+
+- `repeated-condition-reused-labels` (`linkedFromA` and `linkedFromBReused`,
+  the labels `a` and `b` reused): connectable, the read with `linkedFromA`
+  once admitted.
+
+A vector with `connectable` gives whether the loader finds the rule
+connectable (`Rule.isConnectable`). A vector with `rewritten` gives that rule's established feeds, whether they
+are the rule's (`rewrittenSameFeeds`), whether their feed keys are
+(`rewrittenSameKeys`), and whether the read is admitted under it
+(`rewrittenReadAdmitted`).
+
+No existing vector changed.
+
+*jinaga.js diverges* (the `jinaga-conformance` probe, `feeds`, on the two
+rules' share specifications; filed as jinaga/jinaga.js#484). jinaga.js's `buildFeeds` does not
+collapse a repeated condition. It builds 3 feeds for `undeletedTwice`, one
+of them the crossing feed above, and 4 for `restorableTwice`, where the spec
+builds 2 and 3. It behaves as the "no collapse" mutant does. jinaga.js
+decides a read by `buildFeeds` on the read and on each rule
+(`DistributionEngine`), so it inherits #143: a rule and the rule with a
+condition repeated can share different reads.
 
 ### A writing keeps the form (jinaga-spec#130, 2026-12-06)
 

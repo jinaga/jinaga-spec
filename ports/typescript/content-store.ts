@@ -55,12 +55,12 @@
 // batch (`isClosed`), so the store holds every predecessor of each fact it
 // holds (`Replicator.run_closed`).
 
-import { bindGivens, confirms, evalMatches, feeds, specificationFeeds } from "./content-proof.ts";
+import { bindGivens, collapsed, confirms, evalMatches, feeds, specificationFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
-import { assignment, correspondences, usedGiven } from "./canonical.ts";
+import { assignment, canonical, correspondences, usedGiven } from "./canonical.ts";
 import { candidates, establish, lazyRequest, requestCorrespondences } from "./established.ts";
 import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
-import { isRootedDeep, writings } from "./writings.ts";
+import { isRootedDeep, normalize, writings } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
 
 export type FactId = number;
@@ -176,8 +176,9 @@ export function userProof(rule: Rule, a: Env): Proof | undefined {
 export const isFeedable = (w: Specification): boolean =>
     isRootedDeep(w) && specificationFeeds(w).every(f => isJoined(f));
 
-/** The writings of the rule's share specification that connect every feed (`Rule.connectedWritings`). */
-export const connectedWritings = (rule: Rule): Specification[] => writings(rule.share).filter(isFeedable);
+/** The writings of the rule's share specification's normal form, renamed apart and collapsed, that connect every feed (`Rule.connectedWritings`). */
+export const connectedWritings = (rule: Rule): Specification[] =>
+    writings(collapsed(normalize(rule.share))).filter(isFeedable);
 
 /** Each rule's writing feeds and established feeds, computed once per rule object: a constant of the policy. */
 const writingFeedsCache = new WeakMap<Rule, Specification[]>(), establishedOf = new WeakMap<Rule, Specification[]>();
@@ -241,15 +242,16 @@ const sameCorrespondences = (a: [string, string][][], b: [string, string][][]): 
     JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * The writing `w` reads as `s` does: their descendants, paired in order, pass
- * `isKeyRunnable` alike, and each corresponds to the other as it does to
+ * The writing `w` reads as `s` does: their descendants, paired in order, and
+ * of each pair whose descendant of `s` is canonical, the two pass
+ * `isKeyRunnable` alike and each corresponds to the other as it does to
  * itself (`Specification.readsAs`).
  */
 export function readsAs(s: Specification, w: Specification): boolean {
     const ds = descendants(s), ws = descendants(w);
     return ds.length === ws.length && ds.every((d, i) => {
         const d2 = ws[i];
-        return isKeyRunnable(d) === isKeyRunnable(d2) &&
+        return !canonical(d) || isKeyRunnable(d) === isKeyRunnable(d2) &&
             sameCorrespondences(correspondences(d, d), correspondences(d, d2)) &&
             sameCorrespondences(correspondences(d2, d2), correspondences(d2, d));
     });

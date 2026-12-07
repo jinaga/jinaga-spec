@@ -23,12 +23,12 @@
 // to refuse a correspondence (`Rule.mem_candidates`), and the request's cost
 // to be bounded by the established feeds (`Rule.request_cost`).
 
-import { bijections, canon, canonical, eraseDups, form, formEdgeKey, formGraph, formNum, keyEq, labelEq, noColour, rolesEq,
-    sameUnder, usedGiven } from "./canonical.ts";
+import { bijections, canon, canonical, eraseDups, form, formEdgeKey, formGraph, formNum, keyEq, labelEq, levelForm, noColour,
+    rolesEq, sameUnder, usedGiven } from "./canonical.ts";
 import type { Form, Pairs } from "./canonical.ts";
 import { compareKeys, invariant } from "./label.ts";
 import type { Key } from "./label.ts";
-import type { Label, Specification } from "./well-formed.ts";
+import type { Component, Condition, Label, Match, Projection, Specification } from "./well-formed.ts";
 
 type Edge = Form["edges"][number];
 
@@ -138,3 +138,52 @@ export function requestCorrespondences(f: Specification, e: Specification, r: Fo
     return bijections(usedGiven(f), usedGiven(e)).filter(gamma =>
         keyEq(canon(gamma.map(p => p[0]), r)[1], canon(gamma.map(p => p[1]), G)[1]));
 }
+
+/* ---------------- Repeated conditions (jinaga-spec#143) ---------------- */
+
+/**
+ * The key of a condition of a match, inside the labels `L` in scope there, the match's unknown first (`repeatKey`):
+ * a path condition is its own key; an existential condition, the canonical key of its form inside `L`.
+ */
+type RepeatKey = { path: string } | { existential: Key };
+export const repeatKey = (L: Label[], c: Condition): RepeatKey =>
+    c.type === "path"
+        ? { path: JSON.stringify([c.rolesLeft.map(r => [r.name, r.predecessorType]), c.labelRight,
+            c.rolesRight.map(r => [r.name, r.predecessorType])]) }
+        : { existential: canon(L.map(l => l.name), levelForm(c.exists, n => n, L, c.matches))[1] };
+const repeatKeyEq = (a: RepeatKey, b: RepeatKey): boolean =>
+    "path" in a ? "path" in b && a.path === b.path : "existential" in b && keyEq(a.existential, b.existential);
+
+/** The matches `ms`, inside the labels `L`, each keeping the first of its conditions of each key (`collapseMatches`). */
+export function collapseMatches(L: Label[], ms: Match[]): Match[] {
+    const out: Match[] = [];
+    for (const m of ms) {
+        L = [m.unknown, ...L];
+        const kept: [RepeatKey, Condition][] = [];
+        for (const c of collapseEach(L, m.conditions)) {
+            const k = repeatKey(L, c);
+            if (!kept.some(([seen]) => repeatKeyEq(seen, k))) kept.push([k, c]);
+        }
+        out.push({ unknown: m.unknown, conditions: kept.map(([, c]) => c) });
+    }
+    return out;
+}
+
+/** Each condition, an existential condition's matches collapsed (`collapseEach`). */
+const collapseEach = (L: Label[], cs: Condition[]): Condition[] =>
+    cs.map(c => c.type === "path" ? c : { type: "existential", exists: c.exists, matches: collapseMatches(L, c.matches) });
+
+/** The labels in scope after the matches `ms`: the unknown of each, last first, before `L` (`scopeLabels`). */
+const scopeLabels = (L: Label[], ms: Match[]): Label[] => ms.reduce((l, m) => [m.unknown, ...l], L);
+
+/** The projection inside the labels `L`, each child specification's matches collapsed (`collapseProjection`). */
+const collapseProjection = (L: Label[], p: Projection): Projection =>
+    p.type !== "composite" ? p : { type: "composite", components: p.components.map((c: Component): Component =>
+        c.type !== "specification" ? c
+            : { ...c, matches: collapseMatches(L, c.matches), projection: collapseProjection(scopeLabels(L, c.matches), c.projection) }) };
+
+/** The specification with its repeated conditions collapsed, at every depth and in every child specification (`Specification.collapse`). */
+export const collapseSpecification = (s: Specification): Specification => {
+    const L = s.given.map(g => g.label);
+    return { ...s, matches: collapseMatches(L, s.matches), projection: collapseProjection(scopeLabels(L, s.matches), s.projection) };
+};

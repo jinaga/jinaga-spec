@@ -15,11 +15,6 @@ reduction (`stream_correct_given`).
 -/
 namespace JinagaSpec
 
-theorem allHold_eq_all {g : Graph} {env : Env} {u : Name} :
-    ∀ cs : List Condition, allHold g env u cs = cs.all (holds g env u)
-  | [] => rfl
-  | c :: cs => by simp [allHold, allHold_eq_all cs]
-
 /-- The conditions on the givens hold, as conditions of any match. -/
 theorem allHold_conditions (c : ConditionedSpecification) (g : Graph) (env : Env) (u : Name) :
     allHold g env u c.conditions = c.conditionsHold g env := by

@@ -9,7 +9,7 @@ import JinagaSpec.Proofs.NormalForm
 A rule's feeds are the feeds of the writings of its share specification, in
 the orders the scope allows whose cuts its feeds need, that connect every
 feed (`Rule.writingFeeds`, `Specification.writings`), one of each class kept
-as its established feeds (`Rule.established`, jinaga-spec#134). The writings are enumerated from the specification's normal form, so two
+as its established feeds (`Rule.established`, jinaga-spec#134). The writings are enumerated from the specification's normal form, its repeated conditions collapsed (jinaga-spec#143, `Rule.writingFeeds_collapse`), so two
 writings of a rule have the same feeds by construction, and so the same
 answer from every decision built on them:
 
@@ -66,16 +66,19 @@ theorem Rule.mem_writingFeeds {R : Rule} {f : Specification} :
 /-- **What `Rule.isConnectable` decides.** Some writing of the rule's share
 specification in an order its scope allows has every match, at any depth,
 with a path condition and every feed joined, and reads as the rule: its
-descendants, paired in order with the rule's, pass `isKeyRunnable` alike and
-correspond to them as each does to itself. -/
+descendants, paired in order with the rule's, at each canonical descendant of
+the rule pass `isKeyRunnable` alike and correspond to it as each does to
+itself. -/
 def Rule.Connectable (R : Rule) : Prop :=
-  ∃ W ∈ R.share.writings, (∀ d ∈ W.descendants, RootedMatches d.matchList) ∧ (∀ f ∈ W.feeds, isJoined f = true) ∧
+  ∃ W ∈ R.share.normalize.collapsed.writings, (∀ d ∈ W.descendants, RootedMatches d.matchList) ∧ (∀ f ∈ W.feeds, isJoined f = true) ∧
     R.share.descendants.length = W.descendants.length ∧
-    ∀ p ∈ R.share.descendants.zip W.descendants, p.1.isKeyRunnable = p.2.isKeyRunnable ∧
+    ∀ p ∈ R.share.descendants.zip W.descendants, p.1.canonical = true → p.1.isKeyRunnable = p.2.isKeyRunnable ∧
       p.1.correspondences p.1 = p.1.correspondences p.2 ∧ p.2.correspondences p.2 = p.2.correspondences p.1
 
+theorem not_or_eq_true_iff {a b : Bool} : (!a || b) = true ↔ (a = true → b = true) := by cases a <;> simp
+
 theorem Rule.isConnectable_iff {R : Rule} : R.isConnectable = true ↔ R.Connectable := by
-  simp only [Rule.isConnectable, Rule.connectedWritings, Specification.isFeedable, Specification.readsAs,
+  simp only [Rule.isConnectable, Rule.connectedWritings, Specification.isFeedable, Specification.readsAs, not_or_eq_true_iff,
     List.any_eq_true, List.mem_filter, Bool.and_eq_true, List.all_eq_true, isRootedDeep_iff, beq_iff_eq,
     Rule.Connectable, Prod.forall, and_assoc]
 
@@ -97,9 +100,9 @@ graph and under every assignment. -/
 theorem Specification.binds_readsAs {s W : Specification} (h : s.readsAs W = true) {d : Specification}
     (hd : d ∈ s.descendants) (hc : d.canonical = true) :
     ∃ dW ∈ W.descendants, ∀ (g : Graph) (a : Env) (key : FactId), d.Binds g a key ↔ dW.Binds g a key := by
-  simp only [Specification.readsAs, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
+  simp only [Specification.readsAs, not_or_eq_true_iff, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
   obtain ⟨dW, hp⟩ := exists_mem_zip h.1 hd
-  obtain ⟨⟨hk, h1⟩, h2⟩ := h.2 _ hp
+  obtain ⟨⟨hk, h1⟩, h2⟩ := h.2 _ hp hc
   refine ⟨dW, (List.of_mem_zip hp).2, fun g a key => ?_⟩
   cases hkb : d.isKeyRunnable
   · simp [Specification.Binds, hkb, ← hk]
@@ -116,9 +119,16 @@ theorem Specification.writings_normalize {s t : Specification} (h : s.normalize 
 
 variable {R R' : Rule}
 
-theorem Rule.writingFeeds_normalize (hs : R.share.normalize = R'.share.normalize) :
+/-- **Two rules whose normal forms collapse to one normal form have the same
+writing feeds**: a rule and the rule with a condition written again, in any
+order (jinaga-spec#143). -/
+theorem Rule.writingFeeds_collapse (hs : R.share.normalize.collapsed.normalize = R'.share.normalize.collapsed.normalize) :
     R.writingFeeds = R'.writingFeeds := by
   simp only [Rule.writingFeeds, Rule.connectedWritings, Specification.writings_normalize hs]
+
+theorem Rule.writingFeeds_normalize (hs : R.share.normalize = R'.share.normalize) :
+    R.writingFeeds = R'.writingFeeds :=
+  Rule.writingFeeds_collapse (by rw [hs])
 
 /-- **Two writings of a rule have the same established feeds**, and so the
 same answer to every request (jinaga-spec#134). -/
@@ -198,5 +208,42 @@ theorem Policy.shares_rewrite (hf : ∀ R ∈ P.rules, (f R).share.normalize = R
   simp only [Policy.shares, List.any_map, Function.comp_def]
   exact congrArg (!p.feeds.isEmpty && ·) (all_congr_mem fun q _ => any_congr_mem fun R hR => by
     rw [Rule.shares_normalize (hf R hR)])
+
+/-! ## A repeated condition (jinaga-spec#143)
+
+A rule's writings are those of its share specification's normal form
+collapsed (`Rule.connectedWritings`), and a read's feeds those of its
+specification renamed apart and collapsed (`Specification.collapsed`,
+`Proofs/Repeated.lean`). -/
+
+/-- **What a rule's writings are taken from reads what its normal form
+reads** (`Rule.connectedWritings`): its normal form renamed apart and
+collapsed, every descendant well formed. -/
+theorem Rule.writingSource_readsOf (R : Rule) (h : ∀ d ∈ R.share.normalize.descendants, WellFormed d)
+    (g : Graph) (env : Env) : R.share.normalize.collapsed.readsOf g env = R.share.normalize.readsOf g env :=
+  Specification.collapsed_readsOf h g env
+
+/-- **The rule side.** Two rules whose normal forms collapse to one normal
+form have the same established feeds: among them a rule and the rule with a
+condition written again under other labels (`undeletedTwice` and
+`undeletedDocuments`), and two rules that repeat a condition in different
+orders. Two rules whose repeats are written differently, one of them keeping
+a copy the other does not have, are not covered: their established feeds
+have the same feed keys on the vectors, which is not proved
+(`docs/findings.md`, "A repeated condition is one condition"). -/
+theorem Rule.established_collapse (hs : R.share.normalize.collapsed.normalize = R'.share.normalize.collapsed.normalize) :
+    R.established = R'.established := by
+  simp only [Rule.established, Rule.writingFeeds_collapse hs]
+
+/-- **The shape test does not see the read's repeated conditions**: a read and
+its collapsed form are decided alike. -/
+theorem Policy.shares_collapse {P : Policy} {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, WellFormed d) :
+    P.shares { p with spec := p.spec.collapsed } = P.shares p := by
+  simp only [Policy.shares, Proof.feeds_collapsed hwf]
+
+/-- **Nor does the fact read's decision.** -/
+theorem Policy.distributes_collapse {P : Policy} {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, WellFormed d)
+    (u : Option User) (g : Graph) : P.distributes u { p with spec := p.spec.collapsed } g = P.distributes u p g := by
+  simp only [Policy.distributes, Proof.feeds_collapsed hwf]
 
 end JinagaSpec

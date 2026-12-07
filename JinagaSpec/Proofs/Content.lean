@@ -399,8 +399,8 @@ of some rule (`Rule.writingFeeds`), and under the assignment that correspondence
 rule names `u`. The fact read (`Policy.FactReadAuthorized`,
 `Proofs/FactRead.lean`) asks it. -/
 def Policy.Consistent (P : Policy) (g : Graph) (u : Option User) (p : Proof) : Prop :=
-  p.spec.feeds ≠ [] ∧
-    ∀ f ∈ p.spec.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.writingFeeds, ∃ γ ∈ f.correspondences f',
+  p.spec.collapsed.feeds ≠ [] ∧
+    ∀ f ∈ p.spec.collapsed.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.writingFeeds, ∃ γ ∈ f.correspondences f',
       R.Names g u (assignment γ (f.bindGivens (p.feedGivens f)))
 
 /-- What `Policy.distributes` says: `Policy.Consistent`. -/

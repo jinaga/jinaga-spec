@@ -692,6 +692,10 @@ theorem withDistinctLabels_descendants_wellFormed {s : Specification} (h : ∀ d
   refine ⟨h1, s2, s3, hsa ▸ renameProjection_wellFormed _ _ _ _ _ (renameMatches_inv (inv_labelsOf s) _)
     (renameMatches_hygienic _ _ _ _ (hygienic_givens s)) h4⟩
 
+theorem isDistinctLabelsDeep_iff (s : Specification) :
+    isDistinctLabelsDeep s = true ↔ ∀ d ∈ s.descendants, DistinctLabels d := by
+  simp [isDistinctLabelsDeep, DistinctLabels]
+
 /-- **Renaming establishes `DistinctLabels`** of every descendant, whatever the
 specification. -/
 theorem withDistinctLabels_distinct (s : Specification) :

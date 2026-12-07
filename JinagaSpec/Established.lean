@@ -147,4 +147,64 @@ def Specification.requestCorrespondences (f e : Specification) : List (List (Nam
       (f.request.canon (γ.map (·.1))).2 == (e.form.canon (γ.map (·.2))).2
   else []
 
+/-! ## Repeated conditions (jinaga-spec#143)
+
+A condition written twice in one match means what it means written once, so
+a specification is built into feeds with its repeated conditions collapsed,
+innermost first: of the conditions of each match, the first of each key
+(`repeatKey`). A path condition is its own key. An existential condition
+is keyed as `Form.collapse` keys a form's conditions: by the canonical key of
+its form inside the labels in scope (`Form.canon`), which tells two
+conditions apart only when they differ up to renaming their own labels and
+reordering. So `undeletedTwice`, whose second negative condition repeats the
+first under another label, collapses to `undeletedDocuments`. -/
+
+/-- The key of a condition of a match, inside the labels `L` in scope there,
+the match's unknown first. -/
+def repeatKey (L : List Label) : Condition → Option PathCondition × List Nat
+  | .path pc => (some pc, [])
+  | .existential e ms => (none, ((levelForm e id L ms).canon (L.map (·.name))).2)
+
+mutual
+  /-- The matches `ms`, inside the labels `L`, with their repeated conditions
+  collapsed: each match keeps the first condition of each key. -/
+  def collapseMatches (L : List Label) : List Match → List Match
+    | [] => []
+    | .mk u cs :: rest =>
+      .mk u (firstOfKeys (repeatKey (u :: L)) [] (collapseEach (u :: L) cs)) :: collapseMatches (u :: L) rest
+
+  /-- Each condition with the matches of an existential condition collapsed. -/
+  def collapseEach (L : List Label) : List Condition → List Condition
+    | [] => []
+    | .path pc :: cs => .path pc :: collapseEach L cs
+    | .existential e ms :: cs => .existential e (collapseMatches L ms) :: collapseEach L cs
+end
+
+/-- The labels in scope after the matches `ms`: the unknown of each, last
+first, before `L`. -/
+def scopeLabels : List Label → List Match → List Label
+  | L, [] => L
+  | L, m :: ms => scopeLabels (m.unknown :: L) ms
+
+mutual
+  /-- The projection inside the labels `L`, each child specification's matches
+  collapsed. -/
+  def collapseProjection (L : List Label) : Projection → Projection
+    | .fact label => .fact label
+    | .composite cs => .composite (collapseComponents L cs)
+
+  def collapseComponents (L : List Label) : List Component → List Component
+    | [] => []
+    | .specification name ms p :: cs =>
+      .specification name (collapseMatches L ms) (collapseProjection (scopeLabels L ms) p) :: collapseComponents L cs
+    | c :: cs => c :: collapseComponents L cs
+end
+
+/-- **The specification with its repeated conditions collapsed**, at every
+depth and in every child specification. It reads what the specification reads
+(`Specification.collapse_readsOf`) when its labels are distinct. -/
+def Specification.collapse (s : Specification) : Specification :=
+  { s with matchList := collapseMatches s.given s.matchList,
+           projection := collapseProjection (scopeLabels s.given s.matchList) s.projection }
+
 end JinagaSpec

@@ -307,12 +307,30 @@ caches the established feeds per rule (`established`). Each
 `vectors/established/` vector's counts, established feeds, request size,
 the places each pre-check leaves and correspondences must match; the runner
 prints the load and request time of each. It also runs the request with
-each of fifteen mutants (`establishedMutants`, `ContentMutants.lean`, but
+each of twenty-four mutants (`establishedMutants`, `ContentMutants.lean`, but
 the two that change the load): skip the collapse, collapse the top level
 only, collapse conditions whose counts agree, deduplicate path conditions
 as written, no size check, no histogram
 check, the histogram with the givens in written order, and the phase-1
 counts and correspondence mutants; each must fail some vector.
+
+A rule's writing feeds are those of its share specification's normal form
+renamed apart and collapsed (`collapsed`, `content-proof.ts`; `connectedWritings`,
+`content-store.ts`), as `Rule.connectedWritings` takes them. A read's feeds are those of its specification renamed
+apart and collapsed (`collapsed`, `content-proof.ts`). A repeated
+condition, at any depth, is one condition (jinaga-spec#143). A vector with a
+`read` gives the read's feeds, which of them some established feed
+corresponds to, and whether the read is admitted. A vector with `rewritten`
+gives that rule's established feeds and whether they, and their feed keys,
+are the rule's. A vector with `connectable` gives whether the loader finds the rule
+connectable; `readsAs` compares a writing with the share only at the share's
+canonical descendants, so a share that reuses a label and repeats a
+condition still loads. Nine more mutants change where the collapse runs, or
+compare at every descendant: none, the
+read only, the rule only, the share as written rather than its normal form,
+the top level only, conditions written alike, conditions whose counts agree,
+after building the feeds, and `readsAs` at every descendant. Those that change the rule's writing feeds or how the loader finds it
+connectable reload it (`reloads`, `run-established-vectors.ts`).
 
 ## Content-hash vectors
 

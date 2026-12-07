@@ -74,6 +74,7 @@
        "labelRight": "r"}]}],
    "given": [{"label": {"type": "Restaurant", "name": "r"}, "conditions": []}]},
   "connected": true},
+ "distinctLabels": true,
  "description":
  "Two child specifications declare n. They are separate descendants, and no feed binds both, so neither is renamed.",
  "connected": true}

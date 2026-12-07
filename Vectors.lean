@@ -296,6 +296,7 @@ def distinctLabelsVector (c : DistinctLabelsCase) : Json :=
     ("text", describeSpecification c.spec),
     ("wellFormed", isWellFormedDeep c.spec),
     ("connected", isConnectedDeep c.spec),
+    ("distinctLabels", isDistinctLabelsDeep c.spec),
     ("expected", Json.mkObj [
       ("specification", specificationToJson s),
       ("text", describeSpecification s),
@@ -312,7 +313,7 @@ def distinctLabelsCoverage : List String := [
 def checkDistinctLabels (c : DistinctLabelsCase) : IO Unit := do
   let s := withDistinctLabels c.spec
   -- `withDistinctLabels_distinct`
-  unless s.descendants.all fun d => (declaredMatches d.matchList).eraseDups.length == (declaredMatches d.matchList).length do
+  unless isDistinctLabelsDeep s do
     throw <| IO.userError s!"distinct-labels case {c.name}: the renamed specification repeats a label"
   if isWellFormedDeep c.spec then
     -- `withDistinctLabels_descendants_wellFormed`
@@ -1084,7 +1085,10 @@ def checkStreamCases : IO Unit := do
 changed, `Rule.established`, `Rule.candidates` and
 `Specification.requestCorrespondences`): the rule, how many writing feeds it
 has and how many established feeds they make, each one, with its text, when
-there are at most 16; and for a request, the requested feed, the size of its
+there are at most 16; for a read, its feeds (`Specification.collapsed`), each
+requested as below, whether some established feed corresponds to each
+(`readShared`) and whether to all of them (`readAdmitted`, `Policy.shares`);
+and for a request, the requested feed, the size of its
 request (`Specification.request`, collapsed; `Form.size`), the places of the
 established feeds the counts check leaves (`counted`), of those the size
 check leaves (`sized`), of those the histogram check leaves (`candidates`),
@@ -1092,7 +1096,7 @@ and each candidate that corresponds with every correspondence
 (`correspondences`). -/
 def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json :=
   let pairs (γ : List (Name × Name)) : Json := Json.arr (γ.map fun (a, b) => Json.arr #[Json.str a, Json.str b]).toArray
-  let ws := c.rule.writingFeeds
+  let ws := m.writingFeeds c.rule
   let est := m.establish ws
   let request : List (String × Json) := match c.feed with
     | none => []
@@ -1104,12 +1108,36 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
         ("candidates", Json.arr (candidates.map Lean.toJson).toArray),
         ("correspondences", Json.arr (found.map fun ((i : Nat), (γs : List (List (Name × Name)))) =>
           Json.mkObj [("established", Lean.toJson i), ("correspondences", Json.arr (γs.map pairs).toArray)]).toArray)]
+  let read : List (String × Json) := match c.read with
+    | none => []
+    | some s =>
+      let fs := m.readFeeds s
+      let shared := fs.map fun f => !(m.answer est f).2.2.2.2.isEmpty
+      [("read", specificationToJson s), ("readText", Json.str (describeSpecification s)),
+        ("readFeedsText", Json.arr (fs.map fun f => Json.str (describeSpecification f)).toArray),
+        ("readFeeds", Json.arr (fs.map specificationToJson).toArray),
+        ("readShared", Json.arr (shared.map Json.bool).toArray),
+        ("readAdmitted", Json.bool (!fs.isEmpty && shared.all id))]
+  let readAdmitted (est : List Specification) : List Bool := c.read.toList.map fun s =>
+    let fs := m.readFeeds s
+    !fs.isEmpty && fs.all fun f => !(m.answer est f).2.2.2.2.isEmpty
+  let rewritten : List (String × Json) := match c.rewritten with
+    | none => []
+    | some s =>
+      let est' := m.establish (m.writingFeeds { c.rule with share := s })
+      [("rewritten", specificationToJson s), ("rewrittenText", Json.str (describeSpecification s)),
+        ("rewrittenEstablishedFeeds", Json.arr (est'.map specificationToJson).toArray),
+        ("rewrittenEstablishedFeedsText", Json.arr (est'.map fun e => Json.str (describeSpecification e)).toArray),
+        ("rewrittenSameFeeds", Json.bool (est'.map describeSpecification == est.map describeSpecification)),
+        ("rewrittenSameKeys", Json.bool (est'.map Specification.feedKey == est.map Specification.feedKey))] ++
+      (readAdmitted est').map fun b => ("rewrittenReadAdmitted", Json.bool b)
   let texts : List (String × Json) := if est.length ≤ 16 then
       [("establishedFeeds", Json.arr (est.map specificationToJson).toArray),
         ("establishedFeedsText", Json.arr (est.map fun e => Json.str (describeSpecification e)).toArray)] else []
   Json.mkObj ([("name", Json.str c.name), ("description", Json.str c.description), ("source", Json.str "jinaga-spec#134"),
     ("share", specificationToJson c.rule.share), ("shareText", Json.str (describeSpecification c.rule.share)),
-    ("writingFeeds", Lean.toJson ws.length), ("established", Lean.toJson est.length)] ++ texts ++ request)
+    ("writingFeeds", Lean.toJson ws.length), ("established", Lean.toJson est.length)] ++
+    (if c.connectable then [("connectable", Json.bool (m.connectable c.rule))] else []) ++ texts ++ request ++ read ++ rewritten)
 
 /-- Each case catches the mutants it names, and every mutant is caught by some
 case. -/

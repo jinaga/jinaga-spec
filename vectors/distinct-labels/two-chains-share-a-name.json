@@ -90,6 +90,7 @@
    [{"label": {"type": "Project", "name": "p"}, "conditions": []},
     {"label": {"type": "Queue", "name": "q"}, "conditions": []}]},
   "connected": false},
+ "distinctLabels": false,
  "description":
  "Two chains, from p and from q, whose conditions both declare y. The connectivity check reads a label by name, so before renaming it counts the two ys as one and joins the chains; the feed is a product, and binds y twice. After renaming it refuses the specification.",
  "connected": true}

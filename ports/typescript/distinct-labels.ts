@@ -24,6 +24,7 @@
 // reduced to a match (`reduceGivenConditions`): their matches then join the
 // first level of every descendant.
 
+import { descendants } from "./well-formed.ts";
 type Label = { name: string; type: string };
 type Role = { name: string; predecessorType: string };
 type PathCondition = { type: "path"; rolesLeft: Role[]; labelRight: string; rolesRight: Role[] };
@@ -48,6 +49,10 @@ const declared = (matches: Match[]): string[] => matches.flatMap(m => [
 const declaredInProjection = (projection: Projection): string[] => projection.type !== "composite" ? [] :
     projection.components.flatMap(c => c.type === "specification"
         ? [...declared(c.matches), ...declaredInProjection(c.projection)] : []);
+
+/** Each descendant declares each label once (`isDistinctLabelsDeep`, JinagaSpec/Feeds.lean). */
+export const isDistinctLabelsDeep = (specification: Specification): boolean =>
+    descendants(specification as any).every(d => new Set(declared(d.matches as any)).size === declared(d.matches as any).length);
 
 export function withDistinctLabels(specification: Specification): Specification {
     const givens = specification.given.map(g => g.label.name);

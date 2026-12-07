@@ -38,6 +38,11 @@ theorem mem_evalMatches_append {g : Graph} {env : Env} {ms1 ms2 : List Match} {e
     · rintro ⟨e, ⟨f, hf, ht, hc, he⟩, h⟩
       exact ⟨f, hf, ht, hc, e, he, h⟩
 
+theorem allHold_eq_all {g : Graph} {env : Env} {u : Name} :
+    ∀ cs : List Condition, allHold g env u cs = cs.all (holds g env u)
+  | [] => rfl
+  | c :: cs => by simp [allHold, allHold_eq_all cs]
+
 theorem allHold_append {g : Graph} {env : Env} {u : Name} {a b : List Condition} :
     allHold g env u (a ++ b) = (allHold g env u a && allHold g env u b) := by
   induction a with

@@ -114,12 +114,33 @@ theorem Specification.labelsOf_erase (s : Specification) : s.erase.labelsOf = s.
   simp only [Specification.labelsOf, h]
   rfl
 
+theorem withDistinctLabels_erase (s : Specification) : withDistinctLabels s.erase = (withDistinctLabels s).erase := by
+  simp only [withDistinctLabels, Specification.labelsOf_erase]
+  simp only [Specification.erase, renameProjection_erase]
+
+mutual
+  theorem collapseProjection_erase (L : List Label) :
+      ∀ p : Projection, collapseProjection L p.erase = (collapseProjection L p).erase
+    | .fact _ => rfl
+    | .composite cs => by simp only [Projection.erase, collapseProjection, collapseComponents_erase L cs]
+  theorem collapseComponents_erase (L : List Label) :
+      ∀ cs : List Component, collapseComponents L (Component.eraseList cs) = Component.eraseList (collapseComponents L cs)
+    | [] => rfl
+    | .specification n ms p :: cs => by
+      simp only [Component.eraseList, collapseComponents, collapseProjection_erase, collapseComponents_erase L cs]
+    | .fact .. :: cs | .field .. :: cs | .hash .. :: cs => by
+      simp only [Component.eraseList, collapseComponents, collapseComponents_erase L cs]
+end
+
+theorem Specification.collapse_erase (s : Specification) : s.erase.collapse = s.collapse.erase := by
+  simp only [Specification.collapse, Specification.erase, collapseProjection_erase]
+
+theorem Specification.collapsed_erase (s : Specification) : s.erase.collapsed = s.collapsed.erase := by
+  rw [Specification.collapsed, Specification.collapsed, withDistinctLabels_erase, Specification.collapse_erase]
+
 theorem Specification.feeds_erase (s : Specification) : s.erase.feeds = s.feeds := by
-  have hw : withDistinctLabels s.erase = { withDistinctLabels s with projection := (withDistinctLabels s).projection.erase } := by
-    simp only [withDistinctLabels, Specification.labelsOf_erase]
-    simp only [Specification.erase, renameProjection_erase]
-  rw [Specification.feeds, Specification.feeds, hw, buildFeeds, buildFeeds]
-  dsimp only
+  rw [Specification.feeds, Specification.feeds, withDistinctLabels_erase, buildFeeds, buildFeeds]
+  simp only [Specification.erase]
   rw [funext (Projection.projectionFeeds_erase (withDistinctLabels s).projection)]
   rfl
 
@@ -274,7 +295,7 @@ theorem distributes_erase {P : Policy} (u : Option User) (p : Proof) (g : Graph)
       ({ P with rules := P.rules.map Rule.erase } : Policy).distributes u p g = P.distributes u p g := by
   refine ⟨?_, ?_⟩
   · have hf : ({ p with spec := p.spec.erase } : Proof).feeds = p.feeds := by
-      simp only [Proof.feeds, p.spec.feeds_erase]; rfl
+      simp only [Proof.feeds, Specification.collapsed_erase, Specification.feeds_erase]; rfl
     simp only [Policy.distributes, hf]
   · simp only [Policy.distributes, List.any_map, Function.comp_def, Rule.covers, Rule.assignments, Rule.candidates,
       Rule.established_erase]
