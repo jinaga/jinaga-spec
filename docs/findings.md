@@ -6339,8 +6339,57 @@ proved for `dependentFeeds`.**
      last step).
 5. Every dependent feed has the key of a feed of some writing of the read, so
    a rule that shares the read already establishes it. Checked by
-   `lake exe vectors` on every feed vector, and by `check-feeds`.
+   `lake exe vectors` on every feed vector, and by `check-feeds`. Its last
+   step is proved: `Specification.sameFeed_of_levelRel` (a form reads a
+   level's existential conditions as one set, `LevelRel`, so a filter
+   written on another match, or matches in another order, change no key).
+   The rest is a simulation, planned below.
 6. (Optional) each dependent excluding feed restricts today's.
+
+**Theorem 5: the plan of its proof** (2026-12-07; not started beyond its
+last step). The statement: for `s` with every descendant well formed and
+declaring each label once, every `f ∈ dependentFeeds s` has a writing `w`
+(`s.Reorders w`, every descendant of `w` well formed) and an
+`f' ∈ writtenFeeds w` with `f.feedKey = f'.feedKey`. Over `s.Reorders`, not
+`Specification.writings`: that `cutOrders` loses no feed up to equivalence
+is the open claim of jinaga-spec#104, so the link to the enumerated writings
+rests on it, and on the vectors' check. The writing depends on the feed: at
+the condition's level, the unit's needed matches first, then the unit, the
+rest after; inside the unit, the path to the condition's match first at each
+level, after the siblings it needs; on the match, the condition first among
+its own negative ones; and likewise at each enclosing restoration's level.
+Each choice keeps scope, since a match moves only after what it needs. The
+pieces:
+
+* **Completions** (`levelDone`, `negDone`): the feeds a walk hands its
+  continuation, which depend on neither the cut, `X` nor `before`, and on
+  the prefix only as a prefix (`levelDone P ms = (levelDone [] ms).map (P ++ ·)`,
+  since `addLast` on a nonempty suffix stays in it). Every completion reaches
+  the continuation, for either cut.
+* **The cut as a restriction**: in `negFeeds dep k c Q`, `Q` is
+  `c.states.foldl Cut.state (P ++ level [m])` and `c.base` is
+  `X ++ P|needed ++ level [m]`; `P` is the level's start followed by one
+  completion segment per unit before, and `P|needed` keeps exactly the needed
+  units' segments (labels declared once).
+* **The order inside a unit**: for the tree order above, `negativesOf [m']`
+  is the conditions written on `priorMatches` (in their order), then the
+  condition, then the rest; so walking `m'` written reaches the condition
+  with the prior states only.
+* **A simulation** by induction on the walk, with an oracle per level: for
+  every legal order of the level, some writing whose written walk reaches it
+  from a start of the same form (`LevelRel id`) as the dependent `X`. Top
+  level: the writing is `s` with that order. A restoration's level: derived
+  from its unit's oracle, walking the prior conditions with the dependent
+  walk's choices (completions transfer by the prefix lemma). A child's level:
+  the parent's completion, unchanged.
+* **The last step**: `foldl Cut.state` and `level` commute with `LevelRel id`
+  up to the order of matches and the match a filter is on;
+  `sameFeed_of_levelRel` and `feedKey_eq_iff` give the key.
+
+Status: only the last step is proved. The rest is estimated as large as
+`Proofs/Cover.lean` or larger; the same restriction lemma and completions are
+what `feeds_cover`, `feeds_defer` and `buildFeeds_nodup` need for the
+dependent cut.
 
 **Mutants** (`DepMutant`, `CheckFeeds.lean`), each caught by a named vector:
 
