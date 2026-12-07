@@ -203,6 +203,28 @@ theorem sizeOf_negativesOf_unit {m : Match} {rest : List Match} :
     simp only [List.cons.sizeOf_spec, List.nil.sizeOf_spec]; cases rest <;> simp <;> omega
   exact Nat.lt_of_lt_of_le h1 h2
 
+set_option hygiene false in
+/-- The termination argument of a recursion that walks a level's matches as
+`levelFeeds` does, measured by `(sizeOf ms, 0)`, its match named `m` and the
+matches after it `rest`: the match's negative conditions, and the rest, are
+smaller. Shared by every such recursion. -/
+macro "level_decreasing" : tactic => `(tactic| (
+  all_goals simp_wf
+  all_goals first
+    | (apply Prod.Lex.left
+       have := maxSize_lt (b := sizeOf (m :: rest)) (by simp; omega) fun p hp => sizeOf_negativesOf_unit p hp
+       simpa using this)
+    | (apply Prod.Lex.left; omega)))
+
+/-- The termination argument of a recursion that walks negative conditions as
+`negFeeds` does, measured by `(maxSize negs, negs.length)`: the rest of the
+conditions, and the level of a negative condition of the first. -/
+macro "neg_decreasing" : tactic => `(tactic| (
+  all_goals simp_wf
+  all_goals first
+    | exact maxSize_lex _ _
+    | exact Prod.Lex.left _ _ (Nat.lt_of_lt_of_le (sizeOf_negativesOf _ ‹_›) (le_maxSize (List.mem_cons_self ..)))))
+
 mutual
   /-- The feeds of the level `ms`, after the partial feed `P`. Each match joins
   the feed with its positive conditions; then each of its negative conditions
@@ -212,13 +234,7 @@ mutual
     | [] => k P
     | m :: rest => negFeeds (fun Q => levelFeeds k Q rest) (P ++ level [m]) (negativesOf [m])
   termination_by ms => (sizeOf ms, 0)
-  decreasing_by
-    all_goals simp_wf
-    all_goals first
-      | (apply Prod.Lex.left
-         have := maxSize_lt (b := sizeOf (m :: rest)) (by simp; omega) fun p hp => sizeOf_negativesOf_unit p hp
-         simpa using this)
-      | (apply Prod.Lex.left; omega)
+  decreasing_by level_decreasing
 
   /-- The feeds of the partial feed `Q` with the negative conditions `negs` still
   to walk. At each, the feed so far emits an excluding feed, which goes on to
@@ -232,11 +248,7 @@ mutual
         (negativesOf ns).attach.flatMap fun ⟨ns', _h⟩ =>
           levelFeeds (fun Q' => negFeeds k Q' rest) (Q ++ level ns) ns')
   termination_by negs => (maxSize negs, negs.length)
-  decreasing_by
-    all_goals simp_wf
-    all_goals first
-      | exact maxSize_lex _ _
-      | exact Prod.Lex.left _ _ (Nat.lt_of_lt_of_le (sizeOf_negativesOf _ ‹_›) (le_maxSize (List.mem_cons_self ..)))
+  decreasing_by neg_decreasing
 end
 
 /-- A feed walks at least one successor edge: some path condition of its
