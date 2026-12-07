@@ -12,6 +12,70 @@ import JinagaSpec.Proofs.Reorder
 -/
 namespace JinagaSpec
 
+theorem flatten_append : ∀ (a b : List Match), flatten (a ++ b) = flatten a ++ flatten b
+  | [], _ => by simp [flatten, flattenMatches]
+  | .mk u cs :: a, b => by
+    simp only [flatten, List.cons_append, flattenMatches_cons, List.append_assoc]
+    rw [show flattenMatches (fun _ => true) (a ++ b) = flatten (a ++ b) from rfl, flatten_append a b]
+
+theorem level_append (a b : List Match) : level (a ++ b) = level a ++ level b := by
+  simp [level, flatten_append]
+
+theorem negativesOf_append (a b : List Match) : negativesOf (a ++ b) = negativesOf a ++ negativesOf b := by
+  simp [negativesOf, flatten_append]
+
+/-- Cut as written, an excluding feed is the feed so far, then the condition's
+level. -/
+theorem negFeeds_false (k : List Match → List (List Match)) (c : Cut) (Q ns : List Match)
+    (rest : List (List Match)) :
+    negFeeds false k c Q (ns :: rest) =
+      (Q ++ level ns) :: (negFeeds false k (c.next ns none) (addLast (.existential false (level ns)) Q) rest ++
+        (negativesOf ns).attach.flatMap fun ⟨ns', _⟩ =>
+          levelFeeds false (fun Q' => negFeeds false k (c.next ns (some (Q'.drop Q.length))) Q' rest)
+            (Q ++ level ns) (Q ++ level ns) [] ns') := by
+  rw [negFeeds]; rfl
+
+theorem levelFeeds_append (dep : Bool) (k : List Match → List (List Match)) (X : List Match) :
+    ∀ (P before a b : List Match), levelFeeds dep k X P before (a ++ b) =
+      levelFeeds dep (fun Q => levelFeeds dep k X Q (before ++ a) b) X P before a
+  | P, before, [], b => by simp [levelFeeds]
+  | P, before, m :: a, b => by
+    rw [List.cons_append, levelFeeds, levelFeeds]
+    congr 1
+    funext Q
+    rw [levelFeeds_append dep k X Q (before ++ [m]) a b]
+    simp
+
+mutual
+  /-- Cut as written, a walk reads neither the level's context, nor the
+  matches before it, nor the cut. -/
+  theorem levelFeeds_written :
+      ∀ (k : List Match → List (List Match)) (X X' P before before' ms : List Match),
+        levelFeeds false k X P before ms = levelFeeds false k X' P before' ms
+    | k, X, X', P, before, before', [] => by simp [levelFeeds]
+    | k, X, X', P, before, before', m :: rest => by
+      rw [levelFeeds, levelFeeds, negFeeds_written _ _ (Cut.unit X' P before' m)]
+      exact congrArg (negFeeds false · _ _ _) (funext fun Q => levelFeeds_written k X X' Q _ _ rest)
+  termination_by _ _ _ _ _ _ ms => (sizeOf ms, 0)
+  decreasing_by level_decreasing
+
+  theorem negFeeds_written :
+      ∀ (k : List Match → List (List Match)) (c c' : Cut) (Q : List Match) (negs : List (List Match)),
+        negFeeds false k c Q negs = negFeeds false k c' Q negs
+    | k, c, c', Q, [] => by simp [negFeeds]
+    | k, c, c', Q, ns :: rest => by
+      rw [negFeeds_false, negFeeds_false, negFeeds_written k _ (c'.next ns none)]
+      refine congrArg (_ :: ·) (congrArg (_ ++ ·) (congrArg (List.flatMap · _) (funext fun ⟨ns', _⟩ => ?_)))
+      exact congrArg (levelFeeds false · _ _ _ ns') (funext fun Q' => negFeeds_written k _ _ Q' rest)
+  termination_by _ _ _ _ negs => (maxSize negs, negs.length)
+  decreasing_by neg_decreasing
+end
+
+/-- Cut as written, a walk of a level as one with no context and nothing before it. -/
+theorem levelFeeds_written_nil (k : List Match → List (List Match)) (X P before ms : List Match) :
+    levelFeeds false k X P before ms = levelFeeds false k [] P [] ms :=
+  levelFeeds_written k X [] P before [] ms
+
 /-- Every condition of the matches is a path condition. -/
 def PathsOnly (ms : List Match) : Prop := ∀ m ∈ ms, ∀ c ∈ m.conditions, c.isPath = true
 
@@ -48,49 +112,81 @@ theorem addLast_shape {ns : List Match} (hns : PathsOnly ns) :
     exact FeedShape.append (a := [m]) (fun x hx => h x (by simp_all))
       (addLast_shape hns fun x hx => h x (List.mem_cons_of_mem _ hx))
 
+/-- Each match of the cut's base, and of what each restored condition added,
+has one level of negative condition, over matches with only path
+conditions. -/
+def Cut.Shaped (c : Cut) : Prop := FeedShape c.base ∧ ∀ s ∈ c.states, ∀ ms, s.2.2 = some ms → FeedShape ms
+
+theorem foldl_state_shape : ∀ (sts : List (Name × List Match × Option (List Match))) {L : List Match},
+    FeedShape L → (∀ s ∈ sts, ∀ ms, s.2.2 = some ms → FeedShape ms) → FeedShape (sts.foldl Cut.state L)
+  | [], _, hL, _ => hL
+  | (x, ns, st) :: sts, L, hL, h => foldl_state_shape sts
+    (by
+      cases st with
+      | none => exact addLast_shape (pathsOnly_paths _) hL
+      | some ms => exact hL.append (h _ List.mem_cons_self ms rfl))
+    fun s hs => h s (List.mem_cons_of_mem _ hs)
+
+theorem Cut.Shaped.feed {c : Cut} (h : c.Shaped) : FeedShape c.feed :=
+  foldl_state_shape _ h.1 fun s hs => h.2 s (List.mem_filter.mp hs).1
+
+theorem Cut.Shaped.next {c : Cut} (h : c.Shaped) (ns : List Match) {st : Option (List Match)}
+    (hst : ∀ ms, st = some ms → FeedShape ms) : (c.next ns st).Shaped :=
+  ⟨h.1, fun s hs ms he => by
+    rcases List.mem_append.mp hs with hs | hs
+    · exact h.2 s hs ms he
+    · simp at hs; subst hs; exact hst ms he⟩
+
+theorem FeedShape.drop {Q : List Match} (h : FeedShape Q) (n : Nat) : FeedShape (Q.drop n) :=
+  fun m hm => h m (List.mem_of_mem_drop hm)
+
 mutual
-  theorem levelFeeds_shape (k : List Match → List (List Match))
+  theorem levelFeeds_shape (dep : Bool) (k : List Match → List (List Match))
       (hk : ∀ Q, FeedShape Q → ∀ F ∈ k Q, FeedShape F) :
-      ∀ (P ms : List Match), FeedShape P → ∀ F ∈ levelFeeds k P ms, FeedShape F
-    | P, [], hP, F, hF => by rw [levelFeeds] at hF; exact hk P hP F hF
-    | P, m :: rest, hP, F, hF => by
+      ∀ (X P before ms : List Match), FeedShape X → FeedShape P → ∀ F ∈ levelFeeds dep k X P before ms, FeedShape F
+    | X, P, before, [], _, hP, F, hF => by rw [levelFeeds] at hF; exact hk P hP F hF
+    | X, P, before, m :: rest, hX, hP, F, hF => by
       rw [levelFeeds] at hF
-      exact negFeeds_shape _ (fun Q hQ F hF => levelFeeds_shape k hk Q rest hQ F hF) _ _
+      exact negFeeds_shape dep _ (fun Q hQ F hF => levelFeeds_shape dep k hk X Q _ rest hX hQ F hF) _ _ _
+        ⟨(hX.append fun x hx => hP x (List.mem_filter.mp hx).1).append (pathsOnly_paths _).shape, by simp [Cut.unit]⟩
         (hP.append (pathsOnly_paths _).shape) F hF
-  termination_by _ ms => (sizeOf ms, 0)
+  termination_by _ _ _ ms => (sizeOf ms, 0)
   decreasing_by level_decreasing
 
-  theorem negFeeds_shape (k : List Match → List (List Match))
+  theorem negFeeds_shape (dep : Bool) (k : List Match → List (List Match))
       (hk : ∀ Q, FeedShape Q → ∀ F ∈ k Q, FeedShape F) :
-      ∀ (Q : List Match) (negs : List (List Match)), FeedShape Q → ∀ F ∈ negFeeds k Q negs, FeedShape F
-    | Q, [], hQ, F, hF => by rw [negFeeds] at hF; exact hk Q hQ F hF
-    | Q, ns :: rest, hQ, F, hF => by
+      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)), c.Shaped → FeedShape Q →
+        ∀ F ∈ negFeeds dep k c Q negs, FeedShape F
+    | c, Q, [], _, hQ, F, hF => by rw [negFeeds] at hF; exact hk Q hQ F hF
+    | c, Q, ns :: rest, hc, hQ, F, hF => by
       rw [negFeeds] at hF
-      have hlevel : FeedShape (Q ++ level ns) := hQ.append (pathsOnly_paths _).shape
+      have hE : FeedShape ((if dep then c.feed else Q) ++ level ns) :=
+        FeedShape.append (by cases dep <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> first | exact hQ | exact hc.feed) (pathsOnly_paths _).shape
       rcases List.mem_cons.mp hF with rfl | hF
-      · exact hlevel
+      · exact hE
       rcases List.mem_append.mp hF with hF | hF
-      · exact negFeeds_shape k hk _ rest (addLast_shape (pathsOnly_paths _) hQ) F hF
+      · exact negFeeds_shape dep k hk _ _ rest (hc.next ns (by simp)) (addLast_shape (pathsOnly_paths _) hQ) F hF
       · obtain ⟨⟨ns', hns'⟩, -, hF⟩ := List.mem_flatMap.mp hF
-        exact levelFeeds_shape _ (fun Q' hQ' F hF => negFeeds_shape k hk Q' rest hQ' F hF) _ ns' hlevel F hF
-  termination_by _ negs => (maxSize negs, negs.length)
+        exact levelFeeds_shape dep _ (fun Q' hQ' F hF => negFeeds_shape dep k hk _ Q' rest
+          (hc.next ns fun ms he => by cases he; exact hQ'.drop _) hQ' F hF) _ _ [] ns' hE
+          (hQ.append (pathsOnly_paths _).shape) F hF
+  termination_by _ _ negs => (maxSize negs, negs.length)
   decreasing_by neg_decreasing
 end
 
 /-- The feeds of a specification whose projection holds no child
-specification: what `buildFeeds` makes of each of a specification's
-descendants (`mem_buildFeeds`, `Proofs/Children.lean`). -/
-def flatFeeds (s : Specification) : List Specification :=
-  feedsOf s (levelFeeds (fun P => [P]) [] s.matchList)
+specification, cut either way. -/
+def flatFeeds (dep : Bool) (s : Specification) : List Specification :=
+  feedsOf s (levelFeeds dep (fun P => [P]) [] [] [] s.matchList)
 
 /-- Every flat feed has one level of negative condition, over matches with only
 path conditions. -/
-theorem flatFeeds_feedShape (s : Specification) : ∀ f ∈ flatFeeds s, FeedShape f.matchList := by
+theorem flatFeeds_feedShape (dep : Bool) (s : Specification) : ∀ f ∈ flatFeeds dep s, FeedShape f.matchList := by
   intro f hf
   obtain ⟨hf, -⟩ := List.mem_filter.mp hf
   obtain ⟨F, hF, rfl⟩ := List.mem_map.mp hf
-  exact levelFeeds_shape _ (fun Q hQ F hF => by simp at hF; exact hF ▸ hQ) [] s.matchList
-    (by simp [FeedShape]) F hF
+  exact levelFeeds_shape dep _ (fun Q hQ F hF => by simp at hF; exact hF ▸ hQ) [] [] [] s.matchList
+    (by simp [FeedShape]) (by simp [FeedShape]) F hF
 
 /-! ## A new tuple binds a new fact -/
 

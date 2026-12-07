@@ -104,38 +104,42 @@ theorem addLast_relabel (c : Condition) :
     rfl
 
 mutual
-  /-- **A level's feeds, renamed**, given that the continuation renames. -/
+  /-- **A level's feeds, renamed**, given that the continuation renames. Cut
+  as written, neither the context, nor the matches before the level, nor the
+  cut, is read (`levelFeeds_written`), so each side has its own. -/
   theorem levelFeeds_relabel (k k' : List Match → List (List Match))
       (hk : ∀ Q, k' (Q.map (relabelMatch f)) = (k Q).map (List.map (relabelMatch f))) :
-      ∀ P ms, levelFeeds k' (P.map (relabelMatch f)) (ms.map (relabelMatch f)) =
-        (levelFeeds k P ms).map (List.map (relabelMatch f))
-    | P, [] => by simp [levelFeeds, hk]
-    | P, m :: rest => by
-      have ih := fun Q => levelFeeds_relabel k k' hk Q rest
+      ∀ X X' P before before' ms, levelFeeds false k' X' (P.map (relabelMatch f)) before' (ms.map (relabelMatch f)) =
+        (levelFeeds false k X P before ms).map (List.map (relabelMatch f))
+    | X, X', P, before, before', [] => by simp [levelFeeds, hk]
+    | X, X', P, before, before', m :: rest => by
+      have ih := fun Q => levelFeeds_relabel k k' hk X X' Q (before ++ [m]) (before' ++ [relabelMatch f m]) rest
       rw [List.map_cons, levelFeeds, levelFeeds, ← List.map_singleton, level_relabel, ← List.map_append,
         negativesOf_relabel]
-      exact negFeeds_relabel _ _ ih _ _
-  termination_by _ ms => (sizeOf ms, 0)
+      exact negFeeds_relabel _ _ ih _ _ _ _
+  termination_by _ _ _ _ _ ms => (sizeOf ms, 0)
   decreasing_by level_decreasing
 
   theorem negFeeds_relabel (k k' : List Match → List (List Match))
       (hk : ∀ Q, k' (Q.map (relabelMatch f)) = (k Q).map (List.map (relabelMatch f))) :
-      ∀ Q negs, negFeeds k' (Q.map (relabelMatch f)) (negs.map (List.map (relabelMatch f))) =
-        (negFeeds k Q negs).map (List.map (relabelMatch f))
-    | Q, [] => by simp [negFeeds, hk]
-    | Q, ns :: rest => by
-      have ihr := fun Q => negFeeds_relabel k k' hk Q rest
+      ∀ c c' Q negs, negFeeds false k' c' (Q.map (relabelMatch f)) (negs.map (List.map (relabelMatch f))) =
+        (negFeeds false k c Q negs).map (List.map (relabelMatch f))
+    | c, c', Q, [] => by simp [negFeeds, hk]
+    | c, c', Q, ns :: rest => by
+      have ihr := fun c c' Q => negFeeds_relabel k k' hk c c' Q rest
       have ihl := fun ns' (_ : ns' ∈ negativesOf ns) =>
-        levelFeeds_relabel (fun Q' => negFeeds k Q' rest) (fun Q' => negFeeds k' Q' (rest.map (List.map (relabelMatch f))))
-          ihr (Q ++ level ns) ns'
-      rw [List.map_cons, negFeeds, negFeeds, level_relabel, ← List.map_append,
+        levelFeeds_relabel (fun Q' => negFeeds false k (c.next ns (some (Q'.drop Q.length))) Q' rest)
+          (fun Q' => negFeeds false k' (c'.next (ns.map (relabelMatch f)) (some (Q'.drop (Q.map (relabelMatch f)).length)))
+            Q' (rest.map (List.map (relabelMatch f))))
+          (fun Q' => ihr _ _ Q') (Q ++ level ns) ((Q ++ level ns).map (relabelMatch f)) (Q ++ level ns) [] [] ns'
+      rw [List.map_cons, negFeeds_false, negFeeds_false, level_relabel, ← List.map_append,
         show Condition.existential false ((level ns).map (relabelMatch f)) =
           relabelCondition f (.existential false (level ns)) by simp [relabelCondition, relabelMatches_eq],
-        addLast_relabel, ihr, flatMap_attach_val (F := fun ns' => levelFeeds _ _ ns'),
-        flatMap_attach_val (F := fun ns' => levelFeeds _ _ ns'), negativesOf_relabel, List.flatMap_map, List.map_cons,
-        List.map_append (l₁ := negFeeds _ _ _), List.map_flatMap]
-      exact congrArg (_ :: _ ++ ·) (flatMap_congr ihl)
-  termination_by _ negs => (maxSize negs, negs.length)
+        addLast_relabel, ihr, flatMap_attach_val (F := fun ns' => levelFeeds false _ _ _ _ ns'),
+        flatMap_attach_val (F := fun ns' => levelFeeds false _ _ _ _ ns'), negativesOf_relabel, List.flatMap_map,
+        List.map_cons, List.map_append (l₁ := negFeeds _ _ _ _ _), List.map_flatMap]
+      exact congrArg (_ :: _ ++ ·) (flatMap_congr fun ns' h => by rw [← ihl ns' h, List.map_append])
+  termination_by _ _ _ negs => (maxSize negs, negs.length)
   decreasing_by neg_decreasing
 end
 
@@ -149,31 +153,33 @@ theorem relabelProjection_children : ∀ p : Projection,
       simp only [relabelProjection, Projection.children] at ih ⊢
       cases c <;> simp [relabelComponents, ih, relabelMatches_eq]
 
-theorem projectionFeeds_eq (p : Projection) (P : List Match) :
-    projectionFeeds p P = P :: p.children.flatMap fun c => levelFeeds (projectionFeeds c.2) P c.1 := by
-  rw [projectionFeeds]; exact congrArg _ (flatMap_attach_val fun (c : List Match × Projection) => levelFeeds (projectionFeeds c.2) P c.1)
+theorem projectionFeeds_eq (dep : Bool) (p : Projection) (P : List Match) :
+    projectionFeeds dep p P = P :: p.children.flatMap fun c => levelFeeds dep (projectionFeeds dep c.2) P P [] c.1 := by
+  rw [projectionFeeds]
+  exact congrArg _ (flatMap_attach_val fun (c : List Match × Projection) => levelFeeds dep (projectionFeeds dep c.2) P P [] c.1)
 
 theorem projectionFeeds_relabel : ∀ (p : Projection) (P : List Match),
-    projectionFeeds (relabelProjection f p) (P.map (relabelMatch f)) = (projectionFeeds p P).map (List.map (relabelMatch f))
+    projectionFeeds false (relabelProjection f p) (P.map (relabelMatch f)) =
+      (projectionFeeds false p P).map (List.map (relabelMatch f))
   | p, P => by
     rw [projectionFeeds_eq, projectionFeeds_eq, relabelProjection_children, List.flatMap_map,
       List.map_cons, List.map_flatMap]
     exact congrArg (_ :: ·) (flatMap_congr fun c hc =>
-      levelFeeds_relabel f _ _ (projectionFeeds_relabel c.2) P c.1)
+      levelFeeds_relabel f _ _ (projectionFeeds_relabel c.2) P _ P [] [] c.1)
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
 
 /-- The partial feeds `buildFeeds` builds of a specification, before it keeps
 those that walk a successor edge. -/
-def partialFeeds (s : Specification) : List (List Match) := levelFeeds (projectionFeeds s.projection) [] s.matchList
+def partialFeeds (s : Specification) : List (List Match) :=
+  levelFeeds false (projectionFeeds false s.projection) [] [] [] s.matchList
 
 /-- **The partial feeds of a renamed specification are its partial feeds
 renamed**, under any renaming. -/
 theorem partialFeeds_relabel (s : Specification) :
     partialFeeds (s.relabel f) = (partialFeeds s).map (List.map (relabelMatch f)) := by
   simpa [partialFeeds, Specification.relabel, relabelMatches_eq] using
-    levelFeeds_relabel f _ _ (projectionFeeds_relabel f s.projection) [] s.matchList
-
+    levelFeeds_relabel f _ _ (projectionFeeds_relabel f s.projection) [] [] [] [] [] s.matchList
 theorem walksSuccessor_relabel (ms : List Match) : walksSuccessor (ms.map (relabelMatch f)) = walksSuccessor ms := by
   simp only [walksSuccessor, List.any_map]
   congr 1; funext m
@@ -188,7 +194,7 @@ theorem buildFeeds_relabel (s : Specification)
     buildFeeds (s.relabel f) = (buildFeeds s).map (Specification.relabel f) := by
   have h : ∀ F ∈ partialFeeds s, asFeed s.given (F.map (relabelMatch f)) = (asFeed s.given F).relabel f := fun F hF => by
     simp [asFeed, hu F hF, Specification.relabel, relabelMatches_eq, relabelProjection, relabelComponents]
-  rw [buildFeeds, buildFeeds, ← partialFeeds, ← partialFeeds, partialFeeds_relabel, feedsOf, feedsOf, List.map_map,
+  rw [buildFeeds, buildFeedsBy, buildFeedsBy, ← partialFeeds, ← partialFeeds, partialFeeds_relabel, feedsOf, feedsOf, List.map_map,
     List.filter_map, List.filter_map, List.map_map]
   have hf : traversesSuccessors ∘ asFeed s.given ∘ List.map (relabelMatch f) = traversesSuccessors ∘ asFeed s.given :=
     funext (walksSuccessor_relabel f)

@@ -95,11 +95,6 @@ def choices {α : Type} : List (List α) → List (List α)
   | [] => [[]]
   | xs :: xss => xs.flatMap fun x => (choices xss).map (x :: ·)
 
-/-- The match names the other's unknown, so it is written after it: in a path
-condition, or from inside an existential condition. -/
-def Match.needs (m m' : Match) : Bool :=
-  m.conditions.any fun c => c.freeLabels.contains m'.unknown.name
-
 /-- The match has a negative condition, at any depth of positive condition:
 the level's feeds are cut at it (`negativesOf`, `Feeds.lean`). -/
 def Match.cuts (m : Match) : Bool := !(negativesOf [m]).isEmpty

@@ -55,7 +55,7 @@
 // batch (`isClosed`), so the store holds every predecessor of each fact it
 // holds (`Replicator.run_closed`).
 
-import { bindGivens, collapsed, confirms, evalMatches, feeds, lazyFeeds, specificationFeeds } from "./content-proof.ts";
+import { bindGivens, collapsed, confirms, evalMatches, feeds, lazyFeeds, writtenFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
 import { assignment, canonical, correspondences, usedGiven } from "./canonical.ts";
 import { candidates, establish, lazyRequest, requestCorrespondences } from "./established.ts";
@@ -189,7 +189,7 @@ export function userProof(rule: Rule, a: Env): Proof | undefined {
  * (`Specification.isFeedable`).
  */
 export const isFeedable = (w: Specification): boolean =>
-    isRootedDeep(w) && specificationFeeds(w).every(f => isJoined(f));
+    isRootedDeep(w) && writtenFeeds(w).every(f => isJoined(f));
 
 /** The writings of the rule's share specification's normal form, renamed apart and collapsed, that connect every feed (`Rule.connectedWritings`). */
 export const connectedWritings = (rule: Rule): Specification[] =>
@@ -201,7 +201,7 @@ const writingFeedsCache = new WeakMap<Rule, Specification[]>(), establishedOf = 
 /** Every feed of every writing that connects them (`Rule.writingFeeds`): what `tupled` reads. */
 export const writingFeeds = (rule: Rule): Specification[] => {
     let fs = writingFeedsCache.get(rule);
-    if (!fs) writingFeedsCache.set(rule, fs = connectedWritings(rule).flatMap(specificationFeeds));
+    if (!fs) writingFeedsCache.set(rule, fs = connectedWritings(rule).flatMap(writtenFeeds));
     return fs;
 };
 

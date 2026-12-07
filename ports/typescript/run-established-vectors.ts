@@ -36,7 +36,7 @@ import { fileURLToPath } from "node:url";
 import { bijections, canon, canonical, correspondences, eraseDups, equivalent, form, formEdgeKey, formNum, keyEq, labelEq, usedGiven } from "./canonical.ts";
 import { descendants, isWellFormed } from "./well-formed.ts";
 import type { Form, Pairs } from "./canonical.ts";
-import { collapsed, specificationFeeds } from "./content-proof.ts";
+import { collapsed, specificationFeeds, writtenFeeds } from "./content-proof.ts";
 import { connectedWritings, everyFeed, isConnectable, isFeedable, isKeyRunnable, writingFeeds } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
@@ -123,7 +123,7 @@ const readFeedsWith = (K: (s: Specification) => Specification) => (s: Specificat
     specificationFeeds(K(withDistinctLabels(s) as any));
 /** A rule's writing feeds, its share specification's normal form renamed apart and changed by `K` (`writingFeedsWith`). */
 const writingFeedsWith = (K: (s: Specification) => Specification) => (rule: Rule) =>
-    writings(K(withDistinctLabels(normalize(rule.share as any) as any) as any)).filter(isFeedable).flatMap(specificationFeeds);
+    writings(K(withDistinctLabels(normalize(rule.share as any) as any) as any)).filter(isFeedable).flatMap(writtenFeeds);
 const ident = (s: Specification) => s;
 const byRepeatKey = (L: Label[], c: Condition) => JSON.stringify(repeatKey(L, c));
 /** An existential condition by its flag and its unknowns' types (`countsKey`). */
@@ -192,7 +192,7 @@ const mutants: [string, Partial<Mutant>][] = [
     ["repeated: compare a writing with the share at every descendant, canonical or not",
         { connectable: rule => connectedWritings(rule).some(w => readsAsEvery(rule.share, w)) }],
     ["repeated: collapse the share as written",
-        { writingFeeds: rule => writings(collapseSpecification(rule.share)).filter(isFeedable).flatMap(specificationFeeds) }],
+        { writingFeeds: rule => writings(collapseSpecification(rule.share)).filter(isFeedable).flatMap(writtenFeeds) }],
     ["repeated: collapse the rule only", { readFeeds: readFeedsWith(ident) }],
     ["repeated: collapse the top level only",
         { writingFeeds: writingFeedsWith(collapseSpecWith(byRepeatKey, false)), readFeeds: readFeedsWith(collapseSpecWith(byRepeatKey, false)) }],

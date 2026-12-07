@@ -14,28 +14,7 @@ namespace JinagaSpec
 
 /-! ## Structure -/
 
-theorem flatten_append : ∀ (a b : List Match), flatten (a ++ b) = flatten a ++ flatten b
-  | [], _ => by simp [flatten, flattenMatches]
-  | .mk u cs :: a, b => by
-    simp only [flatten, List.cons_append, flattenMatches_cons, List.append_assoc]
-    rw [show flattenMatches (fun _ => true) (a ++ b) = flatten (a ++ b) from rfl, flatten_append a b]
-
-theorem level_append (a b : List Match) : level (a ++ b) = level a ++ level b := by
-  simp [level, flatten_append]
-
-theorem negativesOf_append (a b : List Match) : negativesOf (a ++ b) = negativesOf a ++ negativesOf b := by
-  simp [negativesOf, flatten_append]
-
 theorem names_level (ms : List Match) : names (level ms) = names (flatten ms) := names_paths _
-
-theorem levelFeeds_append (k : List Match → List (List Match)) :
-    ∀ (P a b : List Match), levelFeeds k P (a ++ b) = levelFeeds (fun Q => levelFeeds k Q b) P a
-  | P, [], b => by simp [levelFeeds]
-  | P, m :: a, b => by
-    rw [List.cons_append, levelFeeds, levelFeeds]
-    congr 1
-    funext Q
-    exact levelFeeds_append k Q a b
 
 theorem names_addLast (c : Condition) : ∀ Q : List Match, names (addLast c Q) = names Q
   | [] => rfl
@@ -316,15 +295,15 @@ theorem disjoint_of_nodup {A X : List Name} {B : List Name} (hw : Within (A ++ X
 
 mutual
   theorem levelFeeds_split (G0 : List Name) (k : List Match → List (List Match)) :
-      ∀ (P ms : List Match), Hygiene G0 P [ms] → ∀ F ∈ levelFeeds k P ms,
+      ∀ (X P before ms : List Match), Hygiene G0 P [ms] → ∀ F ∈ levelFeeds false k X P before ms,
         (∃ Q', HandedL G env P ms Q' ∧ F ∈ k Q') ∨
           (Within (names F) (names P ++ declaredMatches ms) ∧ Ext G env P F)
-    | P, [], _, F, hF => by
+    | X, P, before, [], _, F, hF => by
       rw [levelFeeds] at hF
       refine Or.inl ⟨P, ⟨fun x hx => by simpa [level, flatten, flattenMatches] using hx,
         fun x => by simp, by simpa [level, flatten, flattenMatches] using Ext.refl (G := G) (env := env) P,
         fun τ _ a m b hab => by cases a <;> simp at hab⟩, hF⟩
-    | P, m :: rest, h, F, hF => by
+    | X, P, before, m :: rest, h, F, hF => by
       rw [levelFeeds] at hF
       have h1 := hygiene_unit h
       have hwu : Within (names (P ++ level [m]) ++ (negativesOf [m]).flatMap declaredMatches)
@@ -337,10 +316,10 @@ mutual
           intro x; simp only [names_append, List.count_append]; omega
         exact disjoint_of_nodup (this.trans hwu) (by simpa using h.nodup)
       have eU : Ext G env P (P ++ level [m]) := Ext.append hdisU
-      rcases negFeeds_split G0 _ _ _ (by simp [level_ne_nil]) h1 F hF with ⟨Q1, hQ1, hF⟩ | ⟨hloc, hext⟩
+      rcases negFeeds_split G0 _ _ _ _ (by simp [level_ne_nil]) h1 F hF with ⟨Q1, hQ1, hF⟩ | ⟨hloc, hext⟩
       · have h2 := hygiene_rest h hQ1.within hQ1.grows
         have eQ1 : Ext G env P Q1 := eU.trans hQ1.ext fun x hx => by rw [names_append]; exact List.mem_append_left _ hx
-        rcases levelFeeds_split G0 k Q1 rest h2 F hF with ⟨Q', hQ', hF⟩ | ⟨hloc, hext⟩
+        rcases levelFeeds_split G0 k X Q1 (before ++ [m]) rest h2 F hF with ⟨Q', hQ', hF⟩ | ⟨hloc, hext⟩
         · refine Or.inl ⟨Q', ?_, hF⟩
           -- The level's later units name only the givens and what comes before.
           have hsc : ScopedMatches (G0 ++ names (P ++ level [m])) (level rest) := by
@@ -414,18 +393,19 @@ mutual
           simp only [names_append, List.count_append] at *
           omega
       · exact Or.inr ⟨hloc.trans hwu, eU.trans hext fun x hx => by rw [names_append]; exact List.mem_append_left _ hx⟩
-  termination_by _ ms => (sizeOf ms, 0)
+  termination_by _ _ _ ms => (sizeOf ms, 0)
   decreasing_by level_decreasing
 
   theorem negFeeds_split (G0 : List Name) (k : List Match → List (List Match)) :
-      ∀ (Q : List Match) (negs : List (List Match)), Q ≠ [] → Hygiene G0 Q negs → ∀ F ∈ negFeeds k Q negs,
+      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)), Q ≠ [] → Hygiene G0 Q negs →
+        ∀ F ∈ negFeeds false k c Q negs,
         (∃ Q', Handed G env Q Q negs (negs.flatMap declaredMatches) Q' ∧ F ∈ k Q') ∨
           (Within (names F) (names Q ++ negs.flatMap declaredMatches) ∧ Ext G env Q F)
-    | Q, [], _, _, F, hF => by
+    | c, Q, [], _, _, F, hF => by
       rw [negFeeds] at hF
       exact Or.inl ⟨Q, ⟨fun _ hx => hx, fun x => by simp, Ext.refl Q, fun _ _ ns hns => by simp at hns⟩, hF⟩
-    | Q, ns :: rest, hQ, h, F, hF => by
-      rw [negFeeds] at hF
+    | c, Q, ns :: rest, hQ, h, F, hF => by
+      rw [negFeeds_false] at hF
       have hwl : Within (names (Q ++ level ns)) (names Q ++ (ns :: rest).flatMap declaredMatches) := by
         intro x; have := within_level ns x
         simp only [names_append, List.flatMap_cons, List.count_append] at *; omega
@@ -439,7 +419,7 @@ mutual
         have hQf : addLast (.existential false (level ns)) Q ≠ [] := fun he =>
           names_ne_nil hQ (by rw [← names_addLast (.existential false (level ns)) Q, he]; rfl)
         have eF : Ext G env Q (addLast (.existential false (level ns)) Q) := Ext.addLast hQ (level ns)
-        rcases negFeeds_split G0 k _ rest hQf (hygiene_filter h) F hF with ⟨Q', hQ', hF⟩ | ⟨hloc, hext⟩
+        rcases negFeeds_split G0 k _ _ rest hQf (hygiene_filter h) F hF with ⟨Q', hQ', hF⟩ | ⟨hloc, hext⟩
         · refine Or.inl ⟨Q', ⟨fun x hx => hQ'.grows x (by rwa [names_addLast]), fun x => ?_,
             eF.trans hQ'.ext (fun x hx => by rwa [names_addLast]), ?_⟩, hF⟩
           · have := hQ'.within x; rw [names_addLast] at this
@@ -464,7 +444,7 @@ mutual
         have eL : Ext G env Q (Q ++ level ns) := Ext.append hdisL
         have hQQL : ∀ x ∈ names Q, x ∈ names (Q ++ level ns) := fun x hx => by
           rw [names_append]; exact List.mem_append_left _ hx
-        rcases levelFeeds_split G0 _ _ ns' hr F hF with ⟨Q'', hQ'', hF⟩ | ⟨hloc, hext⟩
+        rcases levelFeeds_split G0 _ _ _ [] ns' hr F hF with ⟨Q'', hQ'', hF⟩ | ⟨hloc, hext⟩
         · have hgQ : ∀ x ∈ names Q, x ∈ names Q'' := fun x hx =>
             hQ''.grows x (by rw [names_append]; exact List.mem_append_left _ (hQQL x hx))
           have hne : Q'' ≠ [] := ne_nil_of_names hQ hgQ
@@ -476,7 +456,7 @@ mutual
           have e0 : Ext G env Q ((Q ++ level ns) ++ level ns') := eL.trans (Ext.append hdisL') hQQL
           have eQ'' : Ext G env Q Q'' := e0.trans hQ''.ext fun x hx => by
             rw [names_append]; exact List.mem_append_left _ (hQQL x hx)
-          rcases negFeeds_split G0 k Q'' rest hne (hygiene_after_restore h hns' hQ''.within hgQ) F hF with
+          rcases negFeeds_split G0 k _ Q'' rest hne (hygiene_after_restore h hns' hQ''.within hgQ) F hF with
             ⟨Q', hQ', hF⟩ | ⟨hloc, hext⟩
           · refine Or.inl ⟨Q', ⟨fun x hx => hQ'.grows x (hgQ x hx), fun x => ?_, eQ''.trans hQ'.ext hgQ, ?_⟩, hF⟩
             · have := hQ'.within x; have := hQ''.within x; have := within_level ns x
@@ -500,7 +480,7 @@ mutual
             have := hloc x; have := hQ''.within x; have := within_level ns x; have := within_negative hns' x
             simp only [names_append, List.flatMap_cons, List.count_append] at *; omega
         · exact Or.inr ⟨hloc.trans hwr, eL.trans hext hQQL⟩
-  termination_by _ negs => (maxSize negs, negs.length)
+  termination_by _ _ negs => (maxSize negs, negs.length)
   decreasing_by neg_decreasing
 end
 
@@ -533,7 +513,7 @@ has a witness with a fact of one of its own negative conditions
 (`feeds_defer`). -/
 theorem flatFeeds_defer {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
     {a b : List Match} {m : Match} (hs : s.matchList = a ++ m :: b) (G : Graph) (env : Env) :
-    ∀ f ∈ flatFeeds s, (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
+    ∀ f ∈ flatFeeds false s, (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
       ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns := by
   intro f hf ⟨y, hyb, hyf⟩ τ hτ ns hns
   obtain ⟨hf, -⟩ := List.mem_filter.mp hf
@@ -554,7 +534,7 @@ theorem flatFeeds_defer {s : Specification} (hwf : WellFormed s) (hd : DistinctL
     ⟨by simpa [names] using (List.nodup_append.mp hdecl).1,
      fun x hx => hord x (List.mem_append_left _ (by simpa [names] using hx)),
      fun n hn => by simp at hn; subst hn; simpa [names] using hscA⟩
-  rcases levelFeeds_split (G := G) (env := env) G0 _ [] A hyg F hF with ⟨Q', hQ', hF⟩ | ⟨hloc, -⟩
+  rcases levelFeeds_split (G := G) (env := env) G0 _ [] [] [] A hyg F hF with ⟨Q', hQ', hF⟩ | ⟨hloc, -⟩
   · -- The feed goes on from a partial that walked `m`'s negative conditions.
     have hwQ : Within (names Q' ++ declaredMatches b) (declaredMatches A ++ declaredMatches b) := by
       intro x; have := hQ'.within x; simp only [names, List.map_nil, List.nil_append, List.count_append] at *; omega
@@ -572,7 +552,7 @@ theorem flatFeeds_defer {s : Specification} (hwf : WellFormed s) (hd : DistinctL
     have hFQ : Ext G env Q' F ∧ ∀ x ∈ names F, x ∉ G0 := by
       have hordF : Within (names F) (names Q' ++ declaredMatches b) → ∀ x ∈ names F, x ∉ G0 := fun hw x hx =>
         hyg2.ordinary x (by simpa using mem_within hw hx)
-      rcases levelFeeds_split (G := G) (env := env) G0 _ Q' b hyg2 F hF with ⟨Q'', hQ'', hF⟩ | ⟨hw, hext⟩
+      rcases levelFeeds_split (G := G) (env := env) G0 _ [] Q' ([] ++ A) b hyg2 F hF with ⟨Q'', hQ'', hF⟩ | ⟨hw, hext⟩
       · simp at hF; subst hF
         have hdisB : ∀ x ∈ names (level b), x ∉ names Q' := by
           have : Within (names Q' ++ names (level b)) (names Q' ++ declaredMatches b) := by

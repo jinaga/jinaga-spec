@@ -21,7 +21,7 @@ namespace JinagaSpec
 
 /-- **The walk yields a read's feeds** (`walkFeeds_eq`). -/
 theorem Proof.walkFeeds_eq (p : Proof) : p.walkFeeds = p.feeds := by
-  rw [Proof.walkFeeds, Proof.feeds, Specification.feeds, JinagaSpec.walkFeeds_eq]
+  rw [Proof.walkFeeds, Proof.feeds, Specification.feeds, JinagaSpec.walkFeeds, JinagaSpec.walkFeeds_eq]
 
 /-- **Checking up to the first refused feed decides** whether every feed
 passes: `Policy.shares` and `Policy.distributes`, checked lazily, answer as

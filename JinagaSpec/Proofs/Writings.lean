@@ -54,13 +54,13 @@ variable {g : Graph}
 and give every match a path condition, and every feed of it is joined. -/
 theorem Rule.mem_connectedWritings {R : Rule} {W : Specification} (h : W ∈ R.connectedWritings) :
     (∀ d ∈ W.descendants, WellFormed d) ∧ (∀ d ∈ W.descendants, RootedMatches d.matchList) ∧
-      ∀ f ∈ W.feeds, isJoined f = true := by
+      ∀ f ∈ W.writtenFeeds, isJoined f = true := by
   simp only [Rule.connectedWritings, Specification.writings, writingsOf, List.mem_filter, Specification.isFeedable,
     Bool.and_eq_true, List.all_eq_true, isRootedDeep_iff] at h
   exact ⟨(isWellFormedDeep_iff W).1 h.1.2, h.2.1, h.2.2⟩
 
 theorem Rule.mem_writingFeeds {R : Rule} {f : Specification} :
-    f ∈ R.writingFeeds ↔ ∃ W ∈ R.connectedWritings, f ∈ W.feeds :=
+    f ∈ R.writingFeeds ↔ ∃ W ∈ R.connectedWritings, f ∈ W.writtenFeeds :=
   List.mem_flatMap
 
 /-- **What `Rule.isConnectable` decides.** Some writing of the rule's share
@@ -70,7 +70,7 @@ descendants, paired in order with the rule's, at each canonical descendant of
 the rule pass `isKeyRunnable` alike and correspond to it as each does to
 itself. -/
 def Rule.Connectable (R : Rule) : Prop :=
-  ∃ W ∈ R.share.normalize.collapsed.writings, (∀ d ∈ W.descendants, RootedMatches d.matchList) ∧ (∀ f ∈ W.feeds, isJoined f = true) ∧
+  ∃ W ∈ R.share.normalize.collapsed.writings, (∀ d ∈ W.descendants, RootedMatches d.matchList) ∧ (∀ f ∈ W.writtenFeeds, isJoined f = true) ∧
     R.share.descendants.length = W.descendants.length ∧
     ∀ p ∈ R.share.descendants.zip W.descendants, p.1.canonical = true → p.1.isKeyRunnable = p.2.isKeyRunnable ∧
       p.1.correspondences p.1 = p.1.correspondences p.2 ∧ p.2.correspondences p.2 = p.2.correspondences p.1

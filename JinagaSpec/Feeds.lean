@@ -226,27 +226,120 @@ macro "neg_decreasing" : tactic => `(tactic| (
     | exact Prod.Lex.left _ _ (Nat.lt_of_lt_of_le (sizeOf_negativesOf _ ‹_›) (le_maxSize (List.mem_cons_self ..)))))
 
 mutual
+  /-- Every label the matches declare, at any depth. -/
+  def declaredMatches : List Match → List Name
+    | [] => []
+    | .mk u cs :: rest => u.name :: (declaredConditions cs ++ declaredMatches rest)
+
+  def declaredConditions : List Condition → List Name
+    | [] => []
+    | .path _ :: cs => declaredConditions cs
+    | .existential _ ms :: cs => declaredMatches ms ++ declaredConditions cs
+end
+
+/-- The match names the other's unknown, so it is written after it: in a path
+condition, or from inside an existential condition, at any depth. -/
+def Match.needs (m m' : Match) : Bool :=
+  m.conditions.any fun c => c.freeLabels.contains m'.unknown.name
+
+/-- The matches of `before` that `m` needs, directly or through others of
+them, in their order. A match needs only matches before it, so one pass from
+the last decides each. -/
+def needed (m : Match) (before : List Match) : List Match :=
+  before.foldr (fun h acc => if (m :: acc).any (·.needs h) then h :: acc else acc) []
+
+mutual
+  /-- For each match `flatten` joins into the level, in its order, the labels
+  of the matches whose positive conditions hold it, outermost first, after
+  `outer`. -/
+  def enclosingMatches (outer : List Name) : List Match → List (List Name)
+    | [] => []
+    | .mk u cs :: rest => outer :: (enclosingConditions (outer ++ [u.name]) cs ++ enclosingMatches outer rest)
+
+  def enclosingConditions (outer : List Name) : List Condition → List (List Name)
+    | [] => []
+    | .path _ :: cs => enclosingConditions outer cs
+    | .existential false _ :: cs => enclosingConditions outer cs
+    | .existential true ms :: cs => enclosingMatches outer ms ++ enclosingConditions outer cs
+end
+
+/-- Each negative condition of the level, in the order of `negativesOf`, with
+the label of the match it is written on and the labels of the matches that
+enclose that one. -/
+def holdersOf (ms : List Match) : List (Name × List Name) :=
+  ((flatten ms).zip (enclosingMatches [] ms)).flatMap fun (x, e) => x.negatives.map fun _ => (x.unknown.name, e)
+
+/-- What an excluding feed at a negative condition of a unit holds before the
+condition's level (jinaga-spec#156). `base`: the level's context, the matches
+before the unit that it needs, with the states of their conditions, and the
+unit's matches. `holders`: for each condition of the unit still to walk, the
+match it is written on and the matches that enclose that one. `states`: each
+condition of the unit walked so far, with the match it is written on, its
+level, and its state: filtered (`none`) or restored, with what the
+restoration added. -/
+structure Cut where
+  base : List Match
+  holders : List (Name × List Name)
+  states : List (Name × List Match × Option (List Match))
+
+/-- The cut of a unit `m` of a level, after the partial feed `P`, with the
+level's context `X` and its matches before the unit `before`: the context,
+the matches of `P` that the unit needs declare, and the unit's own. -/
+def Cut.unit (X P before : List Match) (m : Match) : Cut :=
+  ⟨X ++ P.filter (fun x => (declaredMatches (needed m before)).contains x.unknown.name) ++ level [m],
+    holdersOf [m], []⟩
+
+/-- A condition's state, on a feed. -/
+def Cut.state (L : List Match) : Name × List Match × Option (List Match) → List Match
+  | (_, ns, none) => addLast (.existential false (level ns)) L
+  | (_, _, some ms) => L ++ ms
+
+/-- What the excluding feed at the next condition holds before its level:
+the base, then the state of each condition walked so far that is written on
+a match enclosing the condition's. -/
+def Cut.feed (c : Cut) : List Match :=
+  let around := (c.holders.headD ("", [])).2
+  (c.states.filter fun s => around.contains s.1).foldl Cut.state c.base
+
+/-- The cut after the next condition, in the state `st`. -/
+def Cut.next (c : Cut) (ns : List Match) (st : Option (List Match)) : Cut :=
+  { c with holders := c.holders.tail, states := c.states ++ [((c.holders.headD ("", [])).1, ns, st)] }
+
+mutual
   /-- The feeds of the level `ms`, after the partial feed `P`. Each match joins
   the feed with its positive conditions; then each of its negative conditions
   is walked (`negFeeds`). Each feed that completes the level is handed to `k`,
-  which goes on with whatever encloses the level. -/
-  def levelFeeds (k : List Match → List (List Match)) (P : List Match) : List Match → List (List Match)
+  which goes on with whatever encloses the level.
+
+  `dep` says where an excluding feed is cut. With `dep`, at what its
+  condition depends on (`Cut`): the level's context `X`, the matches of the
+  level before the unit (`before`) that the unit needs, and the unit. Without
+  it, at the whole feed so far, as the specification is written. -/
+  def levelFeeds (dep : Bool) (k : List Match → List (List Match)) (X P before : List Match) :
+      List Match → List (List Match)
     | [] => k P
-    | m :: rest => negFeeds (fun Q => levelFeeds k Q rest) (P ++ level [m]) (negativesOf [m])
+    | m :: rest =>
+      negFeeds dep (fun Q => levelFeeds dep k X Q (before ++ [m]) rest)
+        (Cut.unit X P before m)
+        (P ++ level [m]) (negativesOf [m])
   termination_by ms => (sizeOf ms, 0)
   decreasing_by level_decreasing
 
   /-- The feeds of the partial feed `Q` with the negative conditions `negs` still
-  to walk. At each, the feed so far emits an excluding feed, which goes on to
-  the condition's level and stops; and it goes on both filtered by the
+  to walk, `c` the cut of the first. At each, an excluding feed goes on to the
+  condition's level and stops; and the feed goes on both filtered by the
   condition's level and restored, through the condition's level and the level
-  of one of its own negative conditions. -/
-  def negFeeds (k : List Match → List (List Match)) (Q : List Match) : List (List Match) → List (List Match)
+  of one of its own negative conditions, the excluding feed the context of
+  that level. -/
+  def negFeeds (dep : Bool) (k : List Match → List (List Match)) (c : Cut) (Q : List Match) :
+      List (List Match) → List (List Match)
     | [] => k Q
     | ns :: rest =>
-      (Q ++ level ns) :: (negFeeds k (addLast (.existential false (level ns)) Q) rest ++
+      let E := (if dep then c.feed else Q) ++ level ns
+      E :: (negFeeds dep k (c.next ns none) (addLast (.existential false (level ns)) Q) rest ++
         (negativesOf ns).attach.flatMap fun ⟨ns', _h⟩ =>
-          levelFeeds (fun Q' => negFeeds k Q' rest) (Q ++ level ns) ns')
+          levelFeeds dep (fun Q' => negFeeds dep k (c.next ns (some (Q'.drop Q.length))) Q' rest)
+            E (Q ++ level ns) [] ns')
   termination_by negs => (maxSize negs, negs.length)
   decreasing_by neg_decreasing
 end
@@ -265,8 +358,8 @@ def traversesSuccessors (feed : Specification) : Bool := walksSuccessor feed.mat
 itself, and then the feeds of each child specification of the projection,
 walked after it, each going on in turn to the child's own projection. An
 excluding feed never reaches here, so it carries no child's facts. -/
-def projectionFeeds : Projection → List Match → List (List Match)
-  | p, P => P :: p.children.attach.flatMap fun ⟨c, _⟩ => levelFeeds (projectionFeeds c.2) P c.1
+def projectionFeeds (dep : Bool) : Projection → List Match → List (List Match)
+  | p, P => P :: p.children.attach.flatMap fun ⟨c, _⟩ => levelFeeds dep (projectionFeeds dep c.2) P P [] c.1
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
 
@@ -286,8 +379,25 @@ declared once, so that a feed binds each of its labels once. A port renames a
 specification that repeats one first (`withDistinctLabels`,
 `DistinctLabels.lean`), which keeps what it reads and establishes the
 hypothesis (`feeds_cover_renamed`, `Proofs/DistinctLabels.lean`). -/
-def buildFeeds (s : Specification) : List Specification :=
-  feedsOf s (levelFeeds (projectionFeeds s.projection) [] s.matchList)
+def buildFeedsBy (dep : Bool) (s : Specification) : List Specification :=
+  feedsOf s (levelFeeds dep (projectionFeeds dep s.projection) [] [] [] s.matchList)
+
+/-- The feeds of a writing, each excluding feed cut at the feed so far, as it
+is written: a rule's feeds are these, of each of its writings
+(`Rule.writingFeeds`). -/
+abbrev writtenFeeds : Specification → List Specification := buildFeedsBy false
+
+/-- The feeds of a read. Each excluding feed is still cut at the feed so far,
+as the read is written (`writtenFeeds`), until the read side's theorems are
+proved of `dependentFeeds` (jinaga-spec#156). -/
+abbrev buildFeeds : Specification → List Specification := buildFeedsBy false
+
+/-- The feeds of a read, each excluding feed cut at what its condition depends
+on (`Cut`), so that a match or a condition the condition does not depend on,
+wherever it is written, changes no feed (jinaga-spec#156). What
+`buildFeeds` becomes once its theorems are proved of it; the walk and the
+feed shape are already (`walkFeeds_eq`, `levelFeeds_shape`). -/
+abbrev dependentFeeds : Specification → List Specification := buildFeedsBy true
 
 /-- A feed's tuples on `g`: for each solution, the facts it binds to the feed's
 unknowns, in order. These are what a page of the feed names. -/
@@ -300,18 +410,6 @@ def deliver (Fs : List Specification) (g : Graph) (env : Env) : List FactId :=
 
 /-- Every fact the feeds of `s` deliver on `g`. -/
 def delivered (s : Specification) (g : Graph) (env : Env) : List FactId := deliver (buildFeeds s) g env
-
-mutual
-  /-- Every label the matches declare, at any depth. -/
-  def declaredMatches : List Match → List Name
-    | [] => []
-    | .mk u cs :: rest => u.name :: (declaredConditions cs ++ declaredMatches rest)
-
-  def declaredConditions : List Condition → List Name
-    | [] => []
-    | .path _ :: cs => declaredConditions cs
-    | .existential _ ms :: cs => declaredMatches ms ++ declaredConditions cs
-end
 
 /-- No two matches of the specification, at any depth, declare the same label.
 `WellFormed` lets sibling existential conditions reuse a name; joining them

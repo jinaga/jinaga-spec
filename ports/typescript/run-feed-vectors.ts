@@ -158,7 +158,7 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
     // (`built`): a walk that builds every one and then filters does not.
     if (strict && implementation.counter !== undefined) {
         implementation.counter.built = 0;
-        for (const _ of implementation.walk(withDistinctLabels(structuredClone(v.specification)))) { /* count */ }
+        for (const _ of implementation.walk(false, withDistinctLabels(structuredClone(v.specification)))) { /* count */ }
         if (implementation.counter.built !== v.expected.built) {
             failures++;
             console.log(`FAIL ${v.name}: the walk builds ${implementation.counter.built} partial feeds, expected ${v.expected.built}`);

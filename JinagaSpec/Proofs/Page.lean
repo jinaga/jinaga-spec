@@ -50,34 +50,35 @@ theorem local_filter (hf : Fresh g B) (henv : Settled B env) {Q ns : List Match}
 mutual
   theorem levelFeeds_local (hf : Fresh g B) (henv : Settled B env) (k : List Match → List (List Match))
       (hk : ∀ Q, Local g B env Q → (∀ F ∈ k Q, Kept g B env F) → ∀ F ∈ k Q, Local g B env F) :
-      ∀ (P ms : List Match), Local g B env P → (∀ F ∈ levelFeeds k P ms, Kept g B env F) →
-        ∀ F ∈ levelFeeds k P ms, Local g B env F
-    | P, [], hP, hH, F, hF => by rw [levelFeeds] at hF hH; exact hk P hP hH F hF
-    | P, m :: rest, hP, hH, F, hF => by
+      ∀ (X P before ms : List Match), Local g B env P → (∀ F ∈ levelFeeds false k X P before ms, Kept g B env F) →
+        ∀ F ∈ levelFeeds false k X P before ms, Local g B env F
+    | X, P, before, [], hP, hH, F, hF => by rw [levelFeeds] at hF hH; exact hk P hP hH F hF
+    | X, P, before, m :: rest, hP, hH, F, hF => by
       rw [levelFeeds] at hF hH
-      exact negFeeds_local hf henv _ (fun Q hQ hH' F hF => levelFeeds_local hf henv k hk Q rest hQ hH' F hF) _ _
+      exact negFeeds_local hf henv _ (fun Q hQ hH' F hF => levelFeeds_local hf henv k hk X Q _ rest hQ hH' F hF) _ _ _
         (local_level hf henv hP (pathsOnly_paths _)) hH F hF
-  termination_by _ ms => (sizeOf ms, 0)
+  termination_by _ _ _ ms => (sizeOf ms, 0)
   decreasing_by level_decreasing
 
   theorem negFeeds_local (hf : Fresh g B) (henv : Settled B env) (k : List Match → List (List Match))
       (hk : ∀ Q, Local g B env Q → (∀ F ∈ k Q, Kept g B env F) → ∀ F ∈ k Q, Local g B env F) :
-      ∀ (Q : List Match) (negs : List (List Match)), Local g B env Q → (∀ F ∈ negFeeds k Q negs, Kept g B env F) →
-        ∀ F ∈ negFeeds k Q negs, Local g B env F
-    | Q, [], hQ, hH, F, hF => by rw [negFeeds] at hF hH; exact hk Q hQ hH F hF
-    | Q, ns :: rest, hQ, hH, F, hF => by
-      rw [negFeeds] at hF hH
+      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)), Local g B env Q →
+        (∀ F ∈ negFeeds false k c Q negs, Kept g B env F) → ∀ F ∈ negFeeds false k c Q negs, Local g B env F
+    | c, Q, [], hQ, hH, F, hF => by rw [negFeeds] at hF hH; exact hk Q hQ hH F hF
+    | c, Q, ns :: rest, hQ, hH, F, hF => by
+      rw [negFeeds_false] at hF hH
       have hlevel : Local g B env (Q ++ level ns) := local_level hf henv hQ (pathsOnly_paths _)
       rcases List.mem_cons.mp hF with rfl | hF
       · exact hlevel
       rcases List.mem_append.mp hF with hF | hF
-      · exact negFeeds_local hf henv k hk _ rest (local_filter hf henv hQ (hH _ List.mem_cons_self))
+      · exact negFeeds_local hf henv k hk _ _ rest (local_filter hf henv hQ (hH _ List.mem_cons_self))
           (fun F hF => hH F (List.mem_cons_of_mem _ (List.mem_append_left _ hF))) F hF
       · obtain ⟨⟨ns', hns'⟩, hmem, hF⟩ := List.mem_flatMap.mp hF
-        exact levelFeeds_local hf henv _ (fun Q' hQ' hH' F hF => negFeeds_local hf henv k hk Q' rest hQ' hH' F hF) _ ns'
+        exact levelFeeds_local hf henv _ (fun Q' hQ' hH' F hF => negFeeds_local hf henv k hk _ Q' rest hQ' hH' F hF)
+          _ _ [] ns'
           hlevel (fun F hF => hH F (List.mem_cons_of_mem _ (List.mem_append_right _
             (List.mem_flatMap.mpr ⟨⟨ns', hns'⟩, hmem, hF⟩)))) F hF
-  termination_by _ negs => (maxSize negs, negs.length)
+  termination_by _ _ negs => (maxSize negs, negs.length)
   decreasing_by neg_decreasing
 end
 
@@ -86,16 +87,17 @@ end
 same solutions on the replica as on the replicator. -/
 theorem flatFeeds_local {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
     (hr : RootedMatches s.matchList) (hf : Fresh g B) (henv : Settled B env)
-    (hdel : ∀ f ∈ flatFeeds s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
-    ∀ F ∈ levelFeeds (fun P => [P]) [] s.matchList, ∀ σ,
+    (hdel : ∀ f ∈ flatFeeds false s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
+    ∀ F ∈ levelFeeds false (fun P => [P]) [] [] [] s.matchList, ∀ σ,
       σ ∈ evalMatches g env F ↔ σ ∈ evalMatches (g ++ B) env F := by
   have hall := feeds_settled hwf hd hr hf henv hdel
   have hnd := fun F hF => nodup_within (levelFeeds_within hwf hd F hF) hd
   intro F hF σ
-  refine ⟨levelFeeds_local hf henv _ (fun Q hQ _ F hF => by simp at hF; exact hF ▸ hQ) [] _
+  refine ⟨levelFeeds_local hf henv _ (fun Q hQ _ F hF => by simp at hF; exact hF ▸ hQ) [] [] [] _
     (fun σ hσ => by simpa [evalMatches] using hσ) (fun F hF => ⟨hnd F hF, hall F hF⟩) F hF σ, fun h => ?_⟩
   exact evalMatches_paths_antitone hf
-    (levelFeeds_shape _ (fun Q hQ F hF => by simp at hF; exact hF ▸ hQ) [] _ (by simp [FeedShape]) F hF)
+    (levelFeeds_shape false _ (fun Q hQ F hF => by simp at hF; exact hF ▸ hQ) [] [] [] _ (by simp [FeedShape])
+      (by simp [FeedShape]) F hF)
     (hnd F hF) henv h (hall F hF σ h)
 
 /-- **A feed reads only what the feeds deliver.** A replica `g` that holds
