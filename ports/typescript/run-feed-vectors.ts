@@ -177,7 +177,7 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
     try { deepStrictEqual(feeds, normalize(expectedFeeds)); } catch { same = false; }
     // The port's walk builds as many partial feeds as the vector says
     // (`built`): a walk that builds every one and then filters does not.
-    if (strict && implementation.counter !== undefined) {
+    if (strict) {
         implementation.counter.built = 0;
         for (const _ of implementation.walk(false, withDistinctLabels(structuredClone(v.specification)))) { /* count */ }
         if (implementation.counter.built !== v.expected.built) {
@@ -187,7 +187,7 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
     }
     if (same) structural++;
     // 3. Cut at what each condition depends on.
-    if (strict && implementation.dependentFeedsOf !== undefined) {
+    if (strict) {
         const dependent = (s: any) => normalize(implementation.dependentFeedsOf(withDistinctLabels(structuredClone(s))));
         try { deepStrictEqual(dependent(v.specification), normalize(v.expected.dependentFeeds.map((f: any) => f.specification))); }
         catch { failures++; console.log(`FAIL ${v.name}: dependent feeds differ from the vector's`); }
