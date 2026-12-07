@@ -23,6 +23,10 @@ structure FeedCase where
   spec : Specification
   givens : List (Name × FactId)
   graph : Graph
+  /-- The same read written in another order its scope allows (jinaga-spec#156):
+  the vector gives whether the two have feeds of the same keys, cut at what each
+  condition depends on (`dependentFeeds`) and cut as written (`buildFeeds`). -/
+  reordered : Option Specification := none
 
 private def r (n t : Name) : Role := role n t
 
@@ -101,7 +105,102 @@ private def flaggedGraph : Graph :=
   [⟨0, "Flag", []⟩, ⟨1, "Document", [("flag", 0)]⟩, ⟨2, "Group", [("document", 1)]⟩,
    ⟨3, "Document", []⟩, ⟨4, "Group", [("document", 3)]⟩]
 
+/-- A group's documents, each unless deleted, and the group's tags
+(jinaga-spec#156, counterexample 1); `tagFirst` writes the tag first, which its
+scope allows: each of the two names only the group. Cut as written, the
+deletion's excluding feed holds the tag when it comes first, though the
+condition does not depend on it. -/
+def taggedDocuments (tagFirst : Bool) : Specification :=
+  let d := unknown "d" "Document" [path [r "group" "Group"] "g",
+    notExists [unknown "x" "Deleted" [path [r "document" "Document"] "d"]]]
+  let t := unknown "t" "Tag" [path [r "group" "Group"] "g"]
+  spec [("g", "Group")] (if tagFirst then [t, d] else [d, t]) (.composite [.fact "document" "d", .fact "tag" "t"])
+
+/-- A group's documents, unless deleted or archived (jinaga-spec#156,
+counterexample 2); `archivedFirst` writes the archive's condition first. Cut as
+written, the second condition's excluding feed holds the first's filter. -/
+def deletedOrArchived (archivedFirst : Bool) : Specification :=
+  let x := notExists [unknown "x" "Deleted" [path [r "document" "Document"] "d"]]
+  let y := notExists [unknown "y" "Archived" [path [r "document" "Document"] "d"]]
+  spec [("g", "Group")] [unknown "d" "Document" ([path [r "group" "Group"] "g"] ++ if archivedFirst then [y, x] else [x, y])]
+    (fact "d")
+
+private def taggedGraph : Graph :=
+  [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
+    ⟨3, "Deleted", [("document", 1)]⟩, ⟨4, "Tag", [("group", 0)]⟩]
+
+private def archivedGraph : Graph :=
+  [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩, ⟨3, "Document", [("group", 0)]⟩,
+    ⟨4, "Deleted", [("document", 1)]⟩, ⟨5, "Archived", [("document", 2)]⟩]
+
 def feedCases : List FeedCase := [
+  { name := "hidden-comment-in-a-folder"
+    description := "A group's folders, their documents, and each document's comments unless hidden (jinaga-spec#156). The comment names only its document, and the document its folder: cut at what the hiding depends on, its excluding feed holds the folder too, through the document. A cut that keeps only the matches the comment names leaves the document's folder unbound, a feed no writing of the read has."
+    source := "jinaga/jinaga-spec#156"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Folder" [path [r "group" "Group"] "g"],
+       unknown "b" "Document" [path [r "folder" "Folder"] "a"],
+       unknown "m" "Comment" [path [r "document" "Document"] "b",
+         notExists [unknown "h" "Hidden" [path [r "comment" "Comment"] "m"]]]]
+      (fact "m")
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Document", [("folder", 1)]⟩,
+      ⟨3, "Comment", [("document", 2)]⟩, ⟨4, "Hidden", [("comment", 3)]⟩, ⟨5, "Comment", [("document", 2)]⟩] },
+  { name := "hidden-comment-on-a-deleted-document"
+    description := "A group's documents unless deleted, and each one's comments unless hidden (jinaga-spec#156). The hiding depends on the comment, and the comment on its document: cut there, the hiding's excluding feed holds the document filtered by its deletion, {d !x, c, h}. Without the document's filter, it would send a new client the comments of a deleted document, which the read withholds: their hidings."
+    source := "jinaga/jinaga-spec#156"
+    spec := spec [("g", "Group")]
+      [unknown "d" "Document" [path [r "group" "Group"] "g",
+         notExists [unknown "x" "Deleted" [path [r "document" "Document"] "d"]]],
+       unknown "c" "Comment" [path [r "document" "Document"] "d",
+         notExists [unknown "h" "Hidden" [path [r "comment" "Comment"] "c"]]]]
+      (fact "c")
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Deleted", [("document", 1)]⟩,
+      ⟨3, "Comment", [("document", 1)]⟩, ⟨4, "Hidden", [("comment", 3)]⟩, ⟨5, "Document", [("group", 0)]⟩,
+      ⟨6, "Comment", [("document", 5)]⟩, ⟨7, "Hidden", [("comment", 6)]⟩] },
+  { name := "needed-sibling-in-a-unit"
+    description := "A group's folders that have a document, unhidden, in a section, unarchived, of the folder (jinaga-spec#156). The hiding is written on the document, and the document names the section, so every writing walks the archive before the hiding: cut at what the hiding depends on, its excluding feed holds the section filtered by its archive, {a, c !z, b, y}. A cut that keeps only the states of the matches that enclose the document's makes {a, c, b, y}, a feed no writing of the read has."
+    source := "jinaga/jinaga-spec#156"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Folder" [path [r "group" "Group"] "g",
+        exists' [unknown "c" "Section" [path [r "folder" "Folder"] "a",
+                   notExists [unknown "z" "Archived" [path [r "section" "Section"] "c"]]],
+                 unknown "b" "Document" [path [r "section" "Section"] "c",
+                   notExists [unknown "y" "Hidden" [path [r "document" "Document"] "b"]]]]]]
+      (fact "a")
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Section", [("folder", 1)]⟩,
+      ⟨3, "Archived", [("section", 2)]⟩, ⟨4, "Document", [("section", 2)]⟩, ⟨5, "Hidden", [("document", 4)]⟩,
+      ⟨6, "Section", [("folder", 1)]⟩, ⟨7, "Document", [("section", 6)]⟩, ⟨8, "Hidden", [("document", 7)]⟩] },
+  { name := "tagged-documents"
+    description := "A group's documents, each unless deleted, and the group's tags (jinaga-spec#156, counterexample 1). Cut at what each condition depends on, the deletion's excluding feed is {d, x}, in this order and with the tag written first (`reordered`), so the two orders have feeds of the same keys. Cut as written, the tag written first joins the excluding feed, {t, d, x}, which no writing of the rule that shares documents and their tags has."
+    source := "jinaga/jinaga-spec#156"
+    spec := taggedDocuments false
+    givens := [("g", 0)]
+    graph := taggedGraph
+    reordered := some (taggedDocuments true) },
+  { name := "tagged-documents-tag-first"
+    description := "Counterexample 1 written with the tag first (jinaga-spec#156). Cut at what the deletion depends on, its excluding feed holds the document and the deletion, not the tag: the feeds have the keys of the order with the document first (`reordered`). Cut as written, the excluding feed is {t, d, x}."
+    source := "jinaga/jinaga-spec#156"
+    spec := taggedDocuments true
+    givens := [("g", 0)]
+    graph := taggedGraph
+    reordered := some (taggedDocuments false) },
+  { name := "deleted-or-archived"
+    description := "A group's documents, unless deleted or archived (jinaga-spec#156, counterexample 2). Cut at what each condition depends on, each condition's excluding feed holds the document and the condition's level, not the other condition's filter, so the two orders of the conditions have feeds of the same keys (`reordered`). Cut as written, the archive's excluding feed is {d !x, y} in this order and the deletion's {d !y, x} in the other."
+    source := "jinaga/jinaga-spec#156"
+    spec := deletedOrArchived false
+    givens := [("g", 0)]
+    graph := archivedGraph
+    reordered := some (deletedOrArchived true) },
+  { name := "archived-or-deleted"
+    description := "Counterexample 2 with the archive's condition written first (jinaga-spec#156): the feeds cut at what each condition depends on have the keys of the other order's (`reordered`), and those cut as written do not."
+    source := "jinaga/jinaga-spec#156"
+    spec := deletedOrArchived true
+    givens := [("g", 0)]
+    graph := archivedGraph
+    reordered := some (deletedOrArchived false) },
   { name := "sibling-conditions-share-a-name"
     description := "An account with no freeze and with a mirror, each condition declaring y. The feeds are those of the renamed specification (withDistinctLabels), whose second y is y2."
     source := "jinaga/jinaga-spec#71"

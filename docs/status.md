@@ -397,6 +397,24 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
+- jinaga-spec#156 option 2 (2026-12-07), for review on branch
+  `claude/busy-knuth-o90u1a-dependency-cuts`. The feed walk is generic in
+  where an excluding feed is cut (`buildFeedsBy dep`). `dependentFeeds` cuts
+  at what each condition depends on (`Cut`, `priorMatches`); `buildFeeds` and
+  `writtenFeeds` still cut as written. Proved for both cuts: `walkFeeds_eq`,
+  the walk's pruning, and the feed shape (`buildFeedsBy_feedShape`); and that
+  two canonical feeds differing only in match order and in which match each
+  negative condition is written on are one established feed
+  (`Specification.sameFeed_of_levelRel`), the last step of theorem 5. Checked
+  on every feed vector, but not proved for `dependentFeeds`: theorem 5 (each
+  dependent feed has a writing feed's key), cover, deferral, page, nodup,
+  renaming, and the reordering generator (#155). Six mutants are each caught
+  by a named vector. `buildFeeds` switches to `dependentFeeds` once those are
+  proved. The first version of the cut was false of theorem 5
+  (`needed-sibling-in-a-unit`) and was corrected; the plan for theorem 5's
+  proof is in `docs/findings.md`, "Excluding feeds cut at what each condition
+  depends on".
+
 - jinaga-spec#144 (2026-12-07), for review on branch
   `claude/busy-knuth-o90u1a-read-feed-count`. A read's feeds are walked
   (`walkFeeds`, equal to `buildFeeds`: `walkFeeds_eq`), entering no branch

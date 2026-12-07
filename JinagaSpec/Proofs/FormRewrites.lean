@@ -20,6 +20,13 @@ import JinagaSpec.Proofs.DistinctLabels
   canonical too, it has the same canonical key
   (`Specification.canon_rewrites`), and a feed written again has the same
   identity (`Feed.key_rewrites`).
+* **A form reads a level's existential conditions as one set**
+  (`LevelRel`, `Specification.RenamedAs.form`): which match each is written
+  on changes nothing. So two canonical feeds whose matches are one another's
+  in another order, each negative condition on any match of its level, are
+  one established feed (`Specification.sameFeed_of_levelRel`), as an
+  excluding feed cut at what its condition depends on is a writing's
+  (jinaga-spec#156).
 
 A writing changes a form only in the names of its nodes: the merging of
 aliases (`mergeTarget`) merges a class of labels joined by equalities into
@@ -438,8 +445,54 @@ theorem matchRel_of_reorders (ρ : Name → Name) :
 theorem MatchesRel.both {ρ : Name → Name} {ms ms' : List Match} (h : MatchesRel ρ ms ms') : Both (MatchRel ρ) ms ms' :=
   let ⟨l, hl, hp⟩ := h; (matchRel_of_reorders ρ ms l hl).perm hp
 
+/-- A match and its renaming, as far as its path conditions go. -/
+def PathRel (ρ : Name → Name) (m m' : Match) : Prop :=
+  m'.unknown = { m.unknown with name := ρ m.unknown.name } ∧
+    (∀ pc, Condition.path pc ∈ m.conditions → Condition.path { pc with labelRight := ρ pc.labelRight } ∈ m'.conditions) ∧
+    ∀ pc', Condition.path pc' ∈ m'.conditions → ∃ pc, Condition.path pc ∈ m.conditions ∧ pc' = { pc with labelRight := ρ pc.labelRight }
+
+/-- The level `ms'` is the level `ms` renamed by `ρ` and reordered, as a form
+reads a level: each match's unknown and path conditions, and the level's
+existential conditions, whichever of its matches each is written on. -/
+structure LevelRel (ρ : Name → Name) (ms ms' : List Match) : Prop where
+  paths : Both (PathRel ρ) ms ms'
+  conds : ∀ m ∈ ms, ∀ c ∈ m.conditions, c.isPath = false → ∃ m' ∈ ms', ∃ c' ∈ m'.conditions, CondRel ρ c c'
+  conds' : ∀ m' ∈ ms', ∀ c' ∈ m'.conditions, c'.isPath = false → ∃ m ∈ ms, ∃ c ∈ m.conditions, CondRel ρ c c'
+
+/-- A match related to another relates their unknowns and path conditions. -/
+theorem MatchRel.path {ρ : Name → Name} {m m' : Match} (hr : MatchRel ρ m m') : PathRel ρ m m' :=
+  ⟨hr.1, fun _ hc => let ⟨_, hc', e⟩ := hr.2.1 _ hc; e ▸ hc', fun _ hc' => by
+    obtain ⟨c, hc, e⟩ := hr.2.2 _ hc'
+    cases c with
+    | path pc => cases e; exact ⟨pc, hc, rfl⟩
+    | existential => obtain ⟨_, h, _⟩ := e; cases h⟩
+
+theorem Both.renamedAs {ρ : Name → Name} {ms ms' : List Match} (hb : Both (MatchRel ρ) ms ms') : LevelRel ρ ms ms' where
+  paths := ⟨fun m hm => let ⟨m', hm', hr⟩ := hb.1 m hm; ⟨m', hm', hr.path⟩,
+    fun m' hm' => let ⟨m, hm, hr⟩ := hb.2 m' hm'; ⟨m, hm, hr.path⟩⟩
+  conds m hm c hc _ := let ⟨m', hm', hr⟩ := hb.1 m hm; let ⟨c', hc', e⟩ := hr.2.1 c hc; ⟨m', hm', c', hc', e⟩
+  conds' m' hm' c' hc' _ := let ⟨m, hm, hr⟩ := hb.2 m' hm'; let ⟨c, hc, e⟩ := hr.2.2 c' hc'; ⟨m, hm, c, hc, e⟩
+
+theorem MatchesRel.level {ρ : Name → Name} {ms ms' : List Match} (h : MatchesRel ρ ms ms') : LevelRel ρ ms ms' :=
+  h.both.renamedAs
+
+/-- An existential condition of a level, and its partner in the other. -/
+theorem LevelRel.cond {ρ : Name → Name} {ms ms' : List Match} (h : LevelRel ρ ms ms') {m : Match} (hm : m ∈ ms)
+    {e : Bool} {ns : List Match} (hc : Condition.existential e ns ∈ m.conditions) :
+    ∃ m' ∈ ms', ∃ ns', Condition.existential e ns' ∈ m'.conditions ∧ MatchesRel ρ ns ns' := by
+  obtain ⟨m', hm', c', hc', ns', rfl, hr⟩ := h.conds m hm _ hc rfl
+  exact ⟨m', hm', ns', hc', hr⟩
+
+theorem LevelRel.cond' {ρ : Name → Name} {ms ms' : List Match} (h : LevelRel ρ ms ms') {m' : Match} (hm' : m' ∈ ms')
+    {e : Bool} {ns' : List Match} (hc' : Condition.existential e ns' ∈ m'.conditions) :
+    ∃ m ∈ ms, ∃ ns, Condition.existential e ns ∈ m.conditions ∧ MatchesRel ρ ns ns' := by
+  obtain ⟨m, hm, c, hc, hr⟩ := h.conds' m' hm' _ hc' rfl
+  cases c with
+  | path => cases hr
+  | existential e₀ ns => obtain ⟨_, h, hr⟩ := hr; cases h; exact ⟨m, hm, ns, hc, hr⟩
+
 /-- A writing's unknowns are the renamed unknowns. -/
-theorem Both.unknowns {ρ : Name → Name} {ms ms' : List Match} (hb : Both (MatchRel ρ) ms ms') (a' : Label) :
+theorem Both.unknowns {ρ : Name → Name} {ms ms' : List Match} (hb : Both (PathRel ρ) ms ms') (a' : Label) :
     a' ∈ ms'.map (·.unknown) ↔ ∃ a ∈ ms.map (·.unknown), a' = { a with name := ρ a.name } := by
   simp only [List.mem_map]
   constructor
@@ -450,7 +503,7 @@ theorem Both.unknowns {ρ : Name → Name} {ms ms' : List Match} (hb : Both (Mat
     obtain ⟨m', hm', hr⟩ := hb.1 m hm
     exact ⟨m', hm', hr.1⟩
 
-theorem Both.names {ρ : Name → Name} {ms ms' : List Match} (hb : Both (MatchRel ρ) ms ms') (x : Name) :
+theorem Both.names {ρ : Name → Name} {ms ms' : List Match} (hb : Both (PathRel ρ) ms ms') (x : Name) :
     x ∈ names ms' ↔ ∃ y ∈ names ms, x = ρ y := by
   rw [mem_names_iff]
   constructor
@@ -484,7 +537,7 @@ theorem declared_cond_sub {ms : List Match} {m : Match} (hm : m ∈ ms) {e : Boo
 
 /-- **A writing names the same free labels**, renamed. -/
 theorem freeIn_rel {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, ρ a = ρ b → a = b) :
-    ∀ (ms ms' : List Match) (S inner inner' : List Name), Both (MatchRel ρ) ms ms' → ScopedMatches S ms →
+    ∀ (ms ms' : List Match) (S inner inner' : List Name), LevelRel ρ ms ms' → ScopedMatches S ms →
       (∀ x ∈ S ++ declaredMatches ms, x ∈ D) → (∀ x, x ∈ inner' ↔ ∃ y ∈ inner, y ∈ D ∧ x = ρ y) →
       ∀ x ∈ D, (x ∈ freeInMatches inner ms ↔ ρ x ∈ freeInMatches inner' ms')
   | ms, ms', S, inner, inner', hb, hsc, hD, hin, x, hx => by
@@ -495,9 +548,9 @@ theorem freeIn_rel {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀
       · exact hD _ (List.mem_append_left _ h)
       · exact hD _ (List.mem_append_right _ ((names_sublist ms).subset h))
     -- A condition's level, and its partner's.
-    have hrec : ∀ {m m'}, m ∈ ms → MatchRel ρ m m' → ∀ {e ns ns'}, Condition.existential e ns ∈ m.conditions →
+    have hrec : ∀ {m}, m ∈ ms → ∀ {e ns ns'}, Condition.existential e ns ∈ m.conditions →
         MatchesRel ρ ns ns' → (x ∈ freeInMatches (inner ++ names ns) ns ↔ ρ x ∈ freeInMatches (inner' ++ names ns') ns') :=
-      fun {_ _} hm _ {_ ns _} hc hr => freeIn_rel hinj ns _ (S ++ names ms) _ _ hr.both (scoped_cond hsc hm hc)
+      fun {_} hm {_ ns _} hc hr => freeIn_rel hinj ns _ (S ++ names ms) _ _ hr.level (scoped_cond hsc hm hc)
         (fun y hy => by
           rcases List.mem_append.1 hy with hy | hy
           · rcases List.mem_append.1 hy with hy | hy
@@ -507,7 +560,7 @@ theorem freeIn_rel {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀
         (fun z => by
           have hns : ∀ y ∈ names ns, y ∈ D := fun y hy =>
             hD _ (List.mem_append_right _ (declared_cond_sub hm hc ((names_sublist ns).subset hy)))
-          rw [List.mem_append, hin, hr.both.names]
+          rw [List.mem_append, hin, hr.level.paths.names]
           constructor
           · rintro (⟨y, hy, hyD, rfl⟩ | ⟨y, hy, rfl⟩)
             · exact ⟨y, List.mem_append_left _ hy, hyD, rfl⟩
@@ -519,27 +572,16 @@ theorem freeIn_rel {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀
     simp only [mem_freeInConditions]
     constructor
     · rintro ⟨m, hm, ⟨pc, hc, rfl, hn⟩ | ⟨e, ns, hc, hf⟩⟩
-      · obtain ⟨m', hm', -, hcb⟩ := hb.1 m hm
-        obtain ⟨c', hc', hr⟩ := hcb.1 _ hc
-        exact ⟨m', hm', .inl ⟨_, hr ▸ hc', rfl, (not_congr (hρin _ hx)).2 hn⟩⟩
-      · obtain ⟨m', hm', hmr⟩ := hb.1 m hm
-        obtain ⟨c', hc', ns', rfl, hr⟩ := hmr.2.1 _ hc
-        exact ⟨m', hm', .inr ⟨e, ns', hc', (hrec hm hmr hc hr).1 hf⟩⟩
+      · obtain ⟨m', hm', -, hp, -⟩ := hb.paths.1 m hm
+        exact ⟨m', hm', .inl ⟨_, hp _ hc, rfl, (not_congr (hρin _ hx)).2 hn⟩⟩
+      · obtain ⟨m', hm', ns', hc', hr⟩ := hb.cond hm hc
+        exact ⟨m', hm', .inr ⟨e, ns', hc', (hrec hm hc hr).1 hf⟩⟩
     · rintro ⟨m', hm', ⟨pc', hc', e, hn⟩ | ⟨e, ns', hc', hf⟩⟩
-      · obtain ⟨m, hm, -, hcb⟩ := hb.2 m' hm'
-        obtain ⟨c, hc, hr⟩ := hcb.2 _ hc'
-        cases c with
-        | path pc =>
-          cases hr
-          exact ⟨m, hm, .inl ⟨pc, hc, hinj _ hx _ (hpD hm hc) e, (not_congr (hρin _ hx)).1 hn⟩⟩
-        | existential => obtain ⟨_, h, _⟩ := hr; cases h
-      · obtain ⟨m, hm, hmr⟩ := hb.2 m' hm'
-        obtain ⟨c, hc, hr⟩ := hmr.2.2 _ hc'
-        cases c with
-        | path => cases hr
-        | existential e₀ ns =>
-          obtain ⟨_, h, hr⟩ := hr; cases h
-          exact ⟨m, hm, .inr ⟨_, ns, hc, (hrec hm hmr hc hr).2 hf⟩⟩
+      · obtain ⟨m, hm, -, -, hp⟩ := hb.paths.2 m' hm'
+        obtain ⟨pc, hc, rfl⟩ := hp _ hc'
+        exact ⟨m, hm, .inl ⟨pc, hc, hinj _ hx _ (hpD hm hc) e, (not_congr (hρin _ hx)).1 hn⟩⟩
+      · obtain ⟨m, hm, ns, hc, hr⟩ := hb.cond' hm' hc'
+        exact ⟨m, hm, .inr ⟨_, ns, hc, (hrec hm hc hr).2 hf⟩⟩
 termination_by ms => sizeOf ms
 decreasing_by exact sizeOf_cond_lt hm hc
 
@@ -561,7 +603,7 @@ outer labels renamed likewise, which `π` pairs with what they stand for. Each
 node is paired with the node its unknown's renaming stands for. -/
 theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, ρ a = ρ b → a = b) :
     ∀ (ms ms' : List Match) (e : Bool) (rep rep' : Name → Name) (outer outer' : List Label) (π : List (Name × Name)),
-      Both (MatchRel ρ) ms ms' → Distinct (outer.map (·.name)) ms → Distinct (outer'.map (·.name)) ms' →
+      LevelRel ρ ms ms' → Distinct (outer.map (·.name)) ms → Distinct (outer'.map (·.name)) ms' →
       ScopedMatches (outer.map (·.name)) ms → (outer.map (·.name)).Nodup → (outer'.map (·.name)).Nodup →
       (∀ a', a' ∈ outer' ↔ ∃ a ∈ outer, a' = { a with name := ρ a.name }) →
       (∀ x ∈ outer.map (·.name) ++ declaredMatches ms, x ∈ D) →
@@ -573,16 +615,11 @@ theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a �
     have hnD : ∀ x ∈ names ms, x ∈ D := fun x hx => hD x (List.mem_append_right _ ((names_sublist ms).subset hx))
     have hsD : ∀ x ∈ outer.map (·.name) ++ names ms, x ∈ D := fun x hx =>
       (List.mem_append.1 hx).elim (fun h => hD x (List.mem_append_left _ h)) (hnD x)
-    have hρn : ∀ {m m'}, MatchRel ρ m m' → m'.unknown.name = ρ m.unknown.name := fun h => by rw [h.1]
-    have hpath : ∀ {m m'}, MatchRel ρ m m' → ∀ {pc}, Condition.path pc ∈ m.conditions →
-        Condition.path { pc with labelRight := ρ pc.labelRight } ∈ m'.conditions := fun h _ hc => by
-      obtain ⟨c', hc', hr⟩ := h.2.1 _ hc; exact hr ▸ hc'
-    have hpath' : ∀ {m m'}, MatchRel ρ m m' → ∀ {pc'}, Condition.path pc' ∈ m'.conditions →
-        ∃ pc, Condition.path pc ∈ m.conditions ∧ pc' = { pc with labelRight := ρ pc.labelRight } := fun h _ hc' => by
-      obtain ⟨c, hc, hr⟩ := h.2.2 _ hc'
-      cases c with
-      | path pc => cases hr; exact ⟨pc, hc, rfl⟩
-      | existential => obtain ⟨_, h, _⟩ := hr; cases h
+    have hρn : ∀ {m m'}, PathRel ρ m m' → m'.unknown.name = ρ m.unknown.name := fun h => by rw [h.1]
+    have hpath : ∀ {m m'}, PathRel ρ m m' → ∀ {pc}, Condition.path pc ∈ m.conditions →
+        Condition.path { pc with labelRight := ρ pc.labelRight } ∈ m'.conditions := fun h _ hc => h.2.1 _ hc
+    have hpath' : ∀ {m m'}, PathRel ρ m m' → ∀ {pc'}, Condition.path pc' ∈ m'.conditions →
+        ∃ pc, Condition.path pc ∈ m.conditions ∧ pc' = { pc with labelRight := ρ pc.labelRight } := fun h _ hc' => h.2.2 _ hc'
     have hlc : LevelCorr ρ D outer outer' ms ms' := {
       inj := hinj
       dom := fun a ha => by
@@ -594,21 +631,21 @@ theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a �
         exact ⟨hnD _ (List.mem_map_of_mem hm), hsD _ (path_scope hsc hm hc)⟩
       eqs := fun p hp => by
         obtain ⟨m, hm, pc, hc, h1, h2, rfl⟩ := mem_equalities.1 hp
-        obtain ⟨m', hm', hr⟩ := hb.1 m hm
+        obtain ⟨m', hm', hr⟩ := hb.paths.1 m hm
         exact mem_equalities.2 ⟨m', hm', _, hpath hr hc, h1, h2, by rw [hρn hr]⟩
       eqs' := fun p hp => by
         obtain ⟨m', hm', pc', hc', h1, h2, rfl⟩ := mem_equalities.1 hp
-        obtain ⟨m, hm, hr⟩ := hb.2 m' hm'
+        obtain ⟨m, hm, hr⟩ := hb.paths.2 m' hm'
         obtain ⟨pc, hc, rfl⟩ := hpath' hr hc'
         exact ⟨_, mem_equalities.2 ⟨m, hm, pc, hc, h1, h2, rfl⟩, by rw [hρn hr]⟩
       nodup := nodup_of_names hnd
       nodup' := nodup_of_names hnd'
       outers := ho
-      locals := hb.unknowns
+      locals := hb.paths.unknowns
       disj := fun a ha hn => hd.2 _ ((names_sublist ms).subset hn) (List.mem_map_of_mem ha)
       disj' := fun a ha hn => hd'.2 _ ((names_sublist ms').subset hn) (List.mem_map_of_mem ha) }
     have ht := fun {x} (hx : x ∈ names ms) => hlc.target hx
-    have hρm : ∀ {z}, z ∈ names ms → ρ z ∈ names ms' := fun hz => (hb.names _).2 ⟨_, hz, rfl⟩
+    have hρm : ∀ {z}, z ∈ names ms → ρ z ∈ names ms' := fun hz => (hb.paths.names _).2 ⟨_, hz, rfl⟩
     have hidem : ∀ x, levelTarget outer ms (levelTarget outer ms x) = levelTarget outer ms x := mergeTarget_idem
     have hr_out : ∀ z ∈ outer.map (·.name), levelRep rep outer ms z = rep z := fun z hz =>
       levelRep_outer fun h => hd.2 z ((names_sublist ms).subset h) hz
@@ -638,14 +675,14 @@ theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a �
       intro l hl
       obtain ⟨m, hm, hloc, rfl⟩ := mem_levelFacts.1 hl
       have hx : m.unknown.name ∈ names ms := List.mem_map_of_mem hm
-      obtain ⟨m', hm', hr⟩ := hb.1 m hm
+      obtain ⟨m', hm', hr⟩ := hb.paths.1 m hm
       refine ⟨_, mem_levelFacts.2 ⟨m', hm', ?_, rfl⟩, by simp only [hρn hr, hfr hx (isLocalIn_iff.1 hloc)], by rw [hr.1]⟩
       rw [hρn hr]; exact isLocalIn_iff.2 ((ht hx).2.1.1 (isLocalIn_iff.1 hloc))
     have NG : ∀ y ∈ levelFacts rep' outer' ms' true, ∃ l ∈ levelFacts rep outer ms true,
         y.name = levelRep rep' outer' ms' (ρ l.name) ∧ y.type = l.type := by
       intro y hy
       obtain ⟨m', hm', hloc, rfl⟩ := mem_levelFacts.1 hy
-      obtain ⟨m, hm, hr⟩ := hb.2 m' hm'
+      obtain ⟨m, hm, hr⟩ := hb.paths.2 m' hm'
       have hx : m.unknown.name ∈ names ms := List.mem_map_of_mem hm
       rw [hρn hr] at hloc ⊢
       have h := (ht hx).2.1.2 (isLocalIn_iff.1 hloc)
@@ -711,7 +748,7 @@ theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a �
       intro m m' hm hm' e' ns ns' hc hc' hr
       have hdn := distinct_cond hd hm hc
       have hdn' := distinct_cond hd' hm' hc'
-      obtain ⟨lam', hb', hf', hq'⟩ := levelForm_rewrites hinj ns ns' e' _ _ _ _ (lam ++ π) hr.both
+      obtain ⟨lam', hb', hf', hq'⟩ := levelForm_rewrites hinj ns ns' e' _ _ _ _ (lam ++ π) hr.level
         (by rw [hON]; exact hdn) (by rw [hON']; exact hdn') (by rw [hON]; exact scoped_cond hsc hm hc)
         (by rw [hON]; exact nodup_scope hnd hd) (by rw [hON']; exact nodup_scope hnd' hd')
         (fun a' => by simp only [List.mem_append, ho, hlc.locals, or_and_right, exists_or])
@@ -730,7 +767,7 @@ theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a �
           · exact ⟨fun h => (hπd p hp).1 (declared_cond_sub hm hc h), fun h => (hπd p hp).2 (declared_cond_sub hm' hc' h)⟩)
       exact List.any_eq_true.2 ⟨lam', hb', by rw [hf', hq']; rfl⟩
     -- A path condition and its partner's give related edges, trivial alike.
-    have hedge : ∀ {m m'}, MatchRel ρ m m' → m ∈ ms → ∀ {pc}, Condition.path pc ∈ m.conditions →
+    have hedge : ∀ {m m'}, PathRel ρ m m' → m ∈ ms → ∀ {pc}, Condition.path pc ∈ m.conditions →
         Edge.trivial (levelRep rep outer ms m.unknown.name, { pc with labelRight := levelRep rep outer ms pc.labelRight }) =
           Edge.trivial (levelRep rep' outer' ms' m'.unknown.name,
             { pc with labelRight := levelRep rep' outer' ms' (ρ pc.labelRight) }) ∧
@@ -757,7 +794,7 @@ theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a �
       exact ⟨l, hl, labelRelated_iff.2 ⟨by rw [e1]; exact hlam l hl, e2.symm⟩⟩
     · obtain ⟨m, hm, hloc, rfl⟩ := mem_levelFacts.1 hl
       have hx : m.unknown.name ∈ names ms := List.mem_map_of_mem hm
-      obtain ⟨m', hm', hr⟩ := hb.1 m hm
+      obtain ⟨m', hm', hr⟩ := hb.paths.1 m hm
       refine ⟨_, mem_levelFacts.2 ⟨m', hm', ?_, rfl⟩,
         labelRelated_iff.2 ⟨by rw [hρn hr]; exact KC _ (List.mem_append_right _ hx), by rw [hr.1]⟩⟩
       rw [hρn hr]
@@ -765,7 +802,7 @@ theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a �
       · rfl
       · simp [isLocalIn_iff.2 ((ht hx).2.1.2 (isLocalIn_iff.1 h'))] at hloc
     · obtain ⟨m', hm', hloc, rfl⟩ := mem_levelFacts.1 hy
-      obtain ⟨m, hm, hr⟩ := hb.2 m' hm'
+      obtain ⟨m, hm, hr⟩ := hb.paths.2 m' hm'
       have hx : m.unknown.name ∈ names ms := List.mem_map_of_mem hm
       refine ⟨_, mem_levelFacts.2 ⟨m, hm, ?_, rfl⟩,
         labelRelated_iff.2 ⟨by rw [hρn hr]; exact KC _ (List.mem_append_right _ hx), by rw [hr.1]⟩⟩
@@ -774,27 +811,20 @@ theorem levelForm_rewrites {ρ : Name → Name} {D : List Name} (hinj : ∀ a �
       · rfl
       · simp [isLocalIn_iff.2 ((ht hx).2.1.1 (isLocalIn_iff.1 h'))] at hloc
     · obtain ⟨htr, m, hm, pc, hc, rfl⟩ := mem_levelEdges.1 hd0
-      obtain ⟨m', hm', hr⟩ := hb.1 m hm
+      obtain ⟨m', hm', hr⟩ := hb.paths.1 m hm
       obtain ⟨h1, h2⟩ := hedge hr hm hc
       exact ⟨_, mem_levelEdges.2 ⟨h1 ▸ htr, m', hm', _, hpath hr hc, rfl⟩, h2⟩
     · obtain ⟨htr, m', hm', pc', hc', rfl⟩ := mem_levelEdges.1 hd0'
-      obtain ⟨m, hm, hr⟩ := hb.2 m' hm'
+      obtain ⟨m, hm, hr⟩ := hb.paths.2 m' hm'
       obtain ⟨pc, hc, rfl⟩ := hpath' hr hc'
       obtain ⟨h1, h2⟩ := hedge hr hm hc
       exact ⟨_, mem_levelEdges.2 ⟨h1.trans htr, m, hm, pc, hc, rfl⟩, h2⟩
     · obtain ⟨m, hm, e', ns, hc, rfl⟩ := mem_condForms.1 hc0
-      obtain ⟨m', hm', hr⟩ := hb.1 m hm
-      obtain ⟨c', hc', ns', rfl, hmr⟩ := hr.2.1 _ hc
+      obtain ⟨m', hm', ns', hc', hmr⟩ := hb.cond hm hc
       exact ⟨_, mem_condForms.2 ⟨m', hm', e', ns', hc', rfl⟩, hrec hm hm' hc hc' hmr⟩
     · obtain ⟨m', hm', e', ns', hc', rfl⟩ := mem_condForms.1 hc0'
-      obtain ⟨m, hm, hr⟩ := hb.2 m' hm'
-      obtain ⟨c, hc, hcr⟩ := hr.2.2 _ hc'
-      cases c with
-      | path => cases hcr
-      | existential e0 ns =>
-        obtain ⟨_, h, hmr⟩ := hcr
-        cases h
-        exact ⟨_, mem_condForms.2 ⟨m, hm, _, ns, hc, rfl⟩, hrec hm hm' hc hc' hmr⟩
+      obtain ⟨m, hm, ns, hc, hmr⟩ := hb.cond' hm' hc'
+      exact ⟨_, mem_condForms.2 ⟨m, hm, _, ns, hc, rfl⟩, hrec hm hm' hc hc' hmr⟩
 termination_by ms => sizeOf ms
 decreasing_by exact sizeOf_cond_lt hm hc
 
@@ -811,18 +841,38 @@ theorem Specification.scope_domain : ∀ x ∈ s.usedGiven.map (·.name) ++ decl
     exact List.mem_append_right _ (List.mem_map_of_mem (List.mem_filter.1 hl).1)
   · simp [Specification.labelsIn, declaredInMatches_eq, hx]
 
-/-- A writing of a canonical specification uses the same givens. -/
-theorem Specification.freeIn_rewrites (hs : s.canonical = true) (h : s.Rewrites t) {l : Label} (hl : l ∈ s.given) :
+/-- `t`'s matches are `s`'s renamed by `ρ`, which keeps the givens and tells
+apart `s`'s labels, and reordered, as a form reads them (`LevelRel`). -/
+def Specification.RenamedAs (s t : Specification) (ρ : Name → Name) : Prop :=
+  (∀ l ∈ s.given, ρ l.name = l.name) ∧ (∀ a ∈ s.domain, ∀ b ∈ s.domain, ρ a = ρ b → a = b) ∧ s.given = t.given ∧
+    LevelRel ρ s.matchList t.matchList
+
+theorem Specification.Rewrites.renamedAs (h : s.Rewrites t) : ∃ ρ, s.RenamedAs t ρ :=
+  let ⟨ρ, ⟨hfix, hinj⟩, hg, hm, _⟩ := h; ⟨ρ, hfix, hinj, hg, MatchesRel.level (ms := s.matchList) hm⟩
+
+/-- A canonical specification's matches, renamed and reordered, name the
+same givens. -/
+theorem Specification.RenamedAs.freeIn {ρ : Name → Name} (hs : s.canonical = true) (h : s.RenamedAs t ρ)
+    {l : Label} (hl : l ∈ s.given) :
     l.name ∈ freeInMatches [] s.matchList ↔ l.name ∈ freeInMatches [] t.matchList := by
-  obtain ⟨ρ, ⟨hfix, hinj⟩, -, hm, -⟩ := h
-  have := freeIn_rel hinj s.matchList t.matchList _ [] [] (MatchesRel.both hm) (canonical_spec hs).2.2
+  obtain ⟨hfix, hinj, -, hm⟩ := h
+  have := freeIn_rel hinj s.matchList t.matchList _ [] [] hm (canonical_spec hs).2.2
     Specification.scope_domain (by simp) l.name (List.mem_append_right _ (List.mem_map_of_mem hl))
   rwa [hfix l hl] at this
 
-theorem Specification.usedGiven_rewrites (hs : s.canonical = true) (h : s.Rewrites t) : t.usedGiven = s.usedGiven := by
-  have hg : s.given = t.given := let ⟨_, _, hg, _⟩ := h; hg
-  rw [Specification.usedGiven, Specification.usedGiven, usedGivens, usedGivens, ← hg]
-  exact (List.filter_congr fun l hl => by simp [s.freeIn_rewrites hs h hl]).symm
+theorem Specification.freeIn_rewrites (hs : s.canonical = true) (h : s.Rewrites t) {l : Label} (hl : l ∈ s.given) :
+    l.name ∈ freeInMatches [] s.matchList ↔ l.name ∈ freeInMatches [] t.matchList :=
+  let ⟨_, h⟩ := h.renamedAs; h.freeIn hs hl
+
+/-- A canonical specification's matches, renamed and reordered, use the same
+givens. -/
+theorem Specification.RenamedAs.usedGiven {ρ : Name → Name} (hs : s.canonical = true) (h : s.RenamedAs t ρ) :
+    t.usedGiven = s.usedGiven := by
+  rw [Specification.usedGiven, Specification.usedGiven, usedGivens, usedGivens, ← h.2.2.1]
+  exact (List.filter_congr fun l hl => by simp [h.freeIn hs hl]).symm
+
+theorem Specification.usedGiven_rewrites (hs : s.canonical = true) (h : s.Rewrites t) : t.usedGiven = s.usedGiven :=
+  let ⟨_, hl⟩ := h.renamedAs; hl.usedGiven hs
 
 /-- A writing of a canonical specification declares each label once, and
 none of the givens its matches use. -/
@@ -846,18 +896,18 @@ theorem Specification.distinct_rewrites (hs : s.canonical = true) (h : s.Rewrite
 canonical specification uses the same givens, and its form is equivalent to
 the specification's under the pairing of each given with itself. The writing
 need not be canonical. -/
-theorem Specification.form_rewrites (hs : s.canonical = true) (h : s.Rewrites t) :
+theorem Specification.RenamedAs.form {ρ : Name → Name} (hs : s.canonical = true) (h : s.RenamedAs t ρ)
+    (hd' : Distinct (s.usedGiven.map (·.name)) t.matchList) :
     t.usedGiven = s.usedGiven ∧
       Form.EquivUnder ((s.usedGiven.map (·.name)).zip (t.usedGiven.map (·.name))) s.form t.form := by
-  have hu := s.usedGiven_rewrites hs h
-  have hd' := s.distinct_rewrites hs h
-  obtain ⟨ρ, ⟨hfix, hinj⟩, -, hm, -⟩ := h
+  have hu := h.usedGiven hs
+  obtain ⟨hfix, hinj, -, hm⟩ := h
   obtain ⟨hnd, hd, hsc⟩ := canonical_spec hs
   have hρ : ∀ l ∈ s.usedGiven, ρ l.name = l.name := fun l hl => hfix l (List.mem_filter.1 hl).1
   rw [hu]
   obtain ⟨lam, hb, hf, he⟩ := levelForm_rewrites hinj s.matchList t.matchList true id id s.usedGiven s.usedGiven
     ((s.usedGiven.map (·.name)).zip (s.usedGiven.map (·.name)))
-    (MatchesRel.both hm) hd hd' hsc hnd hnd
+    hm hd hd' hsc hnd hnd
     (fun a' => ⟨fun h => ⟨a', h, by rw [hρ a' h]⟩, fun ⟨a, ha, e⟩ => by rw [e, hρ a ha]; exact ha⟩)
     Specification.scope_domain
     (fun z hz => by obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hz; simp [hρ l hl, mem_zip_self, hz])
@@ -867,6 +917,28 @@ theorem Specification.form_rewrites (hs : s.canonical = true) (h : s.Rewrites t)
       exact ⟨fun h => hd.2 _ h h1, fun h => hd'.2 _ h (h2 ▸ h1)⟩)
   obtain ⟨h1, h2⟩ := mem_bijections hb
   refine ⟨rfl, lam, h1 ▸ .refl _, ?_, hf, ?_⟩ <;> unfold Specification.form <;> rwa [hu]
+
+/-- **A writing has an equivalent form** (jinaga-spec#130): a writing of a
+canonical specification uses the same givens, and its form is equivalent to
+the specification's under the pairing of each given with itself. The writing
+need not be canonical. -/
+theorem Specification.form_rewrites (hs : s.canonical = true) (h : s.Rewrites t) :
+    t.usedGiven = s.usedGiven ∧
+      Form.EquivUnder ((s.usedGiven.map (·.name)).zip (t.usedGiven.map (·.name))) s.form t.form :=
+  let ⟨_, hl⟩ := h.renamedAs; hl.form hs (s.distinct_rewrites hs h)
+
+/-- **Two feeds, one established feed**, when one's matches are the other's
+in another order, each negative condition written on any match of its level
+(`LevelRel`), as an excluding feed cut at what its condition depends on is a
+writing's (jinaga-spec#156). -/
+theorem Specification.sameFeed_of_levelRel {e f : Specification} (he : e.canonical = true) (hf : f.canonical = true)
+    (hg : e.given = f.given) (h : LevelRel id e.matchList f.matchList) : e.SameFeed f := by
+  have hl : e.RenamedAs f id := ⟨fun _ _ => rfl, fun _ _ _ _ => id, hg, h⟩
+  have hu := hl.usedGiven he
+  obtain ⟨-, hd', -⟩ := canonical_spec hf
+  refine ⟨he, hf, hu.symm, ?_⟩
+  have := (hl.form he (hu ▸ hd')).2
+  rwa [hu] at this
 
 /-- **A writing has the same key** (jinaga-spec#130): the canonical key of
 the form of a writing of a canonical specification, if it is canonical too,

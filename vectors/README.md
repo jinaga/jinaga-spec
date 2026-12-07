@@ -210,6 +210,15 @@ Every one passes `isConnectedDeep`: the random seeds skip a specification that
 does not (jinaga-spec#55), and a named case that does not is an error. An
 unused given passes (jinaga-spec#60), so `random-2` has one.
 
+`expected.dependentFeeds` are the feeds cut at what each condition depends
+on (`dependentFeeds`, jinaga-spec#156), which reads do not use yet. A vector
+with another order of the same read (`reordered`, the counterexamples of
+jinaga-spec#156) says whether the two orders' feeds have the same keys
+(`Specification.feedKey`), cut that way (`reorderedSameKeys`) and cut as
+written (`reorderedSameKeysAsWritten`). `lake exe vectors` checks that a
+replica of the dependent feeds reads the vector's results, and that each
+dependent feed has the key of a feed of some writing of the read.
+
 The feeds are also what the walk makes (`walkFeeds`, `JinagaSpec/Walk.lean`,
 jinaga-spec#144). The walk enters no branch that yields nothing. `built` is
 how many partial feeds it builds: one at each match of a level, one at each

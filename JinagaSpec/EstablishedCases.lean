@@ -1,4 +1,5 @@
 import JinagaSpec.ContentCases
+import JinagaSpec.FeedCases
 
 /-!
 # Established feed vectors (jinaga-spec#134)
@@ -293,6 +294,9 @@ structure EstablishedCase where
   when both are well formed, whether their feeds have the same keys and the
   renamed read's admission (jinaga-spec#149). -/
   relabelBy : List (Name × Name) := []
+  /-- Whether the vector gives the read's feeds cut at what each condition
+  depends on (`dependentFeeds`, jinaga-spec#156), and its admission with them. -/
+  dependentRead : Bool := false
   /-- The established feed mutants (`establishedMutants`) it must catch. -/
   catches : List String := []
 
@@ -301,7 +305,26 @@ structure EstablishedCase where
 def documentsOfFirstGroup : Specification :=
   spec [("g", "Group"), ("h", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]] (fact "d")
 
+/-- The rule of jinaga-spec#156: a group's documents, each unless deleted,
+with the group's tags as a child specification:
+`(g: Group) { d: Document [ d->group: Group = g, !E { x: Deleted [ x->document: Document = d ] } ] } => { document = d, tags = { t: Tag [ t->group: Group = g ] } => t }`. -/
+def documentsWithTags : Specification :=
+  spec [("g", "Group")]
+    [unknown "d" "Document" [path [role "group" "Group"] "g",
+      notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"]]]]
+    (.composite [.fact "document" "d", .specification "tags" [unknown "t" "Tag" [path [role "group" "Group"] "g"]] (fact "t")])
+
 def establishedCases : List EstablishedCase := [
+  { name := "tagged-documents-read"
+    description := "The rule `documentsWithTags` and the read `taggedDocuments`, the document written before the tag (jinaga-spec#156, counterexample 1). Its feeds, {d, x} and {d !x, t}, are each shared, so it is admitted, cut as written or at what each condition depends on (`dependentReadAdmitted`)."
+    rule := { share := documentsWithTags, user := none }
+    read := some (taggedDocuments false)
+    dependentRead := true },
+  { name := "tagged-documents-tag-first-read"
+    description := "The rule `documentsWithTags` and the same read with the tag written first, which its scope allows (jinaga-spec#156, counterexample 1). Cut as written, the deletion's excluding feed is {t, d, x}, which no feed of the rule corresponds to: the read is refused, though it reads nothing the rule does not share. Cut at what the deletion depends on, it is {d, x}, and the read is admitted (`dependentReadAdmitted`), as it is written the other way."
+    rule := { share := documentsWithTags, user := none }
+    read := some (taggedDocuments true)
+    dependentRead := true },
   { name := "load-swapped-givens"
     description := "The rule `pairedDocuments`: a pair of groups and a document of each, each not deleted, symmetric in its givens. Its 6 writing feeds make 5 established feeds. The feed that stops at `x`'s deletion and the one that stops at `y`'s are one feed only with the givens `a` and `b` swapped, so they are two established feeds: the rule's user query reads `a`, and under the one a reader's given is `a`, under the other `b`. A loader that keeps one feed of each class of isomorphism, ignoring which of the rule's givens each given is, keeps 3."
     rule := { share := pairedDocuments, user := some firstGroupMembers }

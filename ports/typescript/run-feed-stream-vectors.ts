@@ -20,7 +20,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { bound, refused, shares, userProof } from "./content-store.ts";
 import type { Fact, FeedResponse, Policy, Proof, Reader, Rule } from "./content-store.ts";
-import { bindGivens, specificationFeeds } from "./content-proof.ts";
+import { bindGivens, writtenFeeds } from "./content-proof.ts";
 import { assignment, correspondences } from "./canonical.ts";
 import type { Env, Graph } from "./content-proof.ts";
 import { evaluate, pinEnv, read } from "./content-cache.ts";
@@ -75,7 +75,7 @@ function candidatesWith(inverses: (s: Specification) => Specification[], s: Spec
 
 /** `feedUserProofs` from the feeds of each rule in the order it is written, as before jinaga-spec#104. */
 const writtenOrderUserProofs = (rules: Rule[], feed: Proof): Proof[] =>
-    rules.flatMap(r => specificationFeeds(r.share).flatMap(f => correspondences(feed.specification, f)
+    rules.flatMap(r => writtenFeeds(r.share).flatMap(f => correspondences(feed.specification, f)
         .map(gamma => assignment(gamma, bindGivens(feed.specification, feed.givens))))
         .flatMap(a => { const q = userProof(r, a); return q ? [q] : []; }));
 

@@ -86,16 +86,17 @@ mutual
       simp only [Component.eraseList, renameComponents, renameComponent, renameComponents_erase]
 end
 
-theorem Projection.projectionFeeds_erase : ∀ (p : Projection) (P : List Match), projectionFeeds p.erase P = projectionFeeds p P
+theorem Projection.projectionFeeds_erase (dep : Bool) :
+    ∀ (p : Projection) (P : List Match), projectionFeeds dep p.erase P = projectionFeeds dep p P
   | p, P => by
     rw [projectionFeeds, projectionFeeds]
     congr 1
-    let G : List Match × Projection → List (List Match) := fun c => levelFeeds (projectionFeeds c.2) P c.1
-    refine (flatMap_attach_val (fun c : List Match × Projection => levelFeeds (projectionFeeds c.2) P c.1)).trans
+    let G : List Match × Projection → List (List Match) := fun c => levelFeeds dep (projectionFeeds dep c.2) P P [] c.1
+    refine (flatMap_attach_val (fun c : List Match × Projection => levelFeeds dep (projectionFeeds dep c.2) P P [] c.1)).trans
       (Eq.trans ?_ (flatMap_attach_val G).symm)
     rw [Projection.children_erase, List.flatMap_map]
     refine flatMap_congr fun c hc => ?_
-    exact congrArg (levelFeeds · P c.1) (funext (Projection.projectionFeeds_erase c.2))
+    exact congrArg (levelFeeds dep · P P [] c.1) (funext (Projection.projectionFeeds_erase dep c.2))
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children hc
 
@@ -135,9 +136,9 @@ theorem Specification.collapsed_erase (s : Specification) : s.erase.collapsed = 
   rw [Specification.collapsed, Specification.collapsed, withDistinctLabels_erase, Specification.collapse_erase]
 
 theorem Specification.feeds_erase (s : Specification) : s.erase.feeds = s.feeds := by
-  rw [Specification.feeds, Specification.feeds, withDistinctLabels_erase, buildFeeds, buildFeeds]
+  rw [Specification.feeds, Specification.feeds, withDistinctLabels_erase, buildFeeds, buildFeedsBy, buildFeedsBy]
   simp only [Specification.erase]
-  rw [funext (Projection.projectionFeeds_erase (withDistinctLabels s).projection)]
+  rw [funext (Projection.projectionFeeds_erase _ (withDistinctLabels s).projection)]
   rfl
 
 

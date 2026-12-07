@@ -257,7 +257,7 @@ theorem filterMap_congr_mem {α β : Type} {f h : α → Option β} : ∀ {L : L
 
 /-- A feed's givens are some of its specification's. -/
 theorem feeds_given {s f : Specification} (hf : f ∈ s.feeds) : ∀ l ∈ f.given, l ∈ s.given := by
-  simp only [Specification.feeds, buildFeeds, feedsOf, List.mem_filter, List.mem_map] at hf
+  simp only [Specification.feeds, buildFeeds, buildFeedsBy, feedsOf, List.mem_filter, List.mem_map] at hf
   obtain ⟨⟨F, -, rfl⟩, -⟩ := hf
   intro l hl
   exact (List.mem_filter.mp hl).1

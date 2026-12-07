@@ -29,7 +29,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Policy, Proof, Rule } from "./content-store.ts";
 import { checkPolicy, checkRule, connectedWritings, established, isConnectable, isFeedable, shares, writingFeeds } from "./content-store.ts";
-import { bindGivens, feeds, specificationFeeds } from "./content-proof.ts";
+import { bindGivens, feeds, writtenFeeds } from "./content-proof.ts";
 import { FactReader as Reference, reaches } from "./fact-read.ts";
 import type { Result } from "./fact-read.ts";
 import { assignment, bijections, canonical, correspondences, equivalent, isInput, usedGiven } from "./canonical.ts";
@@ -138,7 +138,7 @@ const withoutAliases = (s: Specification): Specification => ({ ...s, matches: dr
 
 /** A rule's feeds from some of its writings (jinaga-spec#104). */
 const feedsOfWritings = (ws: (rule: Rule) => Specification[]) => coversWith(correspondences,
-    rule => ws(rule).flatMap(specificationFeeds));
+    rule => ws(rule).flatMap(writtenFeeds));
 const erased = (s: Specification): Specification => ({ ...s, projection: { type: "composite", components: [] } });
 
 /** Each refusal of the fact read and the feed endpoint answered as `refuse` answers the reader. */

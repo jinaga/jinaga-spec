@@ -68,6 +68,14 @@ the vectors the runner names in `jinagaMisses`, of which there are none now. A
 `buildFeeds` that throws covers nothing. Its feeds
 differ from the vector's, so the other two are reported.
 
+`feed-builder.ts` also cuts excluding feeds at what each condition depends on
+(`dependentFeedsOf`, jinaga-spec#156): the runner holds it to each vector's
+`dependentFeeds`, and the two orders of a `reordered` vector to
+`reorderedSameKeys` and `reorderedSameKeysAsWritten`. jinaga.js cuts as
+written. The runner names the vectors on which that makes its two orders
+differ in feed keys (`jinagaCutsAsWritten`), and reports each as expected.
+Rules' feeds are cut as written (`writtenFeedsOf`).
+
 ## Content vectors
 
 ```

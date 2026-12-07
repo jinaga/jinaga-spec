@@ -31,29 +31,33 @@ mutual
   /-- A walk whose continuation hands each partial to any of the continuations
   `k' i` makes the feeds of any of the walks with `k' i`. Excluding feeds do not
   depend on the continuation, so `I` must not be empty. -/
-  theorem levelFeeds_mem_iff {ι : Type} (I : List ι) (hI : I ≠ []) :
+  theorem levelFeeds_mem_iff {ι : Type} (dep : Bool) (I : List ι) (hI : I ≠ []) :
       ∀ (k : List Match → List (List Match)) (k' : ι → List Match → List (List Match)),
         (∀ Q F, F ∈ k Q ↔ ∃ i ∈ I, F ∈ k' i Q) →
-        ∀ (P ms F : List Match), F ∈ levelFeeds k P ms ↔ ∃ i ∈ I, F ∈ levelFeeds (k' i) P ms
-    | k, k', hk, P, [], F => by simp only [levelFeeds]; exact hk P F
-    | k, k', hk, P, m :: rest, F => by
+        ∀ (X P before ms F : List Match), F ∈ levelFeeds dep k X P before ms ↔
+          ∃ i ∈ I, F ∈ levelFeeds dep (k' i) X P before ms
+    | k, k', hk, X, P, before, [], F => by simp only [levelFeeds]; exact hk P F
+    | k, k', hk, X, P, before, m :: rest, F => by
       simp only [levelFeeds]
-      exact negFeeds_mem_iff I hI _ (fun i Q => levelFeeds (k' i) Q rest)
-        (fun Q F => levelFeeds_mem_iff I hI k k' hk Q rest F) _ _ F
-  termination_by _ _ _ _ ms => (sizeOf ms, 0)
+      exact negFeeds_mem_iff dep I hI _ (fun i Q => levelFeeds dep (k' i) X Q (before ++ [m]) rest)
+        (fun Q F => levelFeeds_mem_iff dep I hI k k' hk X Q _ rest F) _ _ _ F
+  termination_by _ _ _ _ _ _ ms => (sizeOf ms, 0)
   decreasing_by level_decreasing
 
-  theorem negFeeds_mem_iff {ι : Type} (I : List ι) (hI : I ≠ []) :
+  theorem negFeeds_mem_iff {ι : Type} (dep : Bool) (I : List ι) (hI : I ≠ []) :
       ∀ (k : List Match → List (List Match)) (k' : ι → List Match → List (List Match)),
         (∀ Q F, F ∈ k Q ↔ ∃ i ∈ I, F ∈ k' i Q) →
-        ∀ (Q : List Match) (negs : List (List Match)) (F : List Match),
-          F ∈ negFeeds k Q negs ↔ ∃ i ∈ I, F ∈ negFeeds (k' i) Q negs
-    | k, k', hk, Q, [], F => by simp only [negFeeds]; exact hk Q F
-    | k, k', hk, Q, ns :: rest, F => by
-      have hl : ∀ ns' ∈ negativesOf ns, (F ∈ levelFeeds (fun Q' => negFeeds k Q' rest) (Q ++ level ns) ns' ↔
-          ∃ i ∈ I, F ∈ levelFeeds (fun Q' => negFeeds (k' i) Q' rest) (Q ++ level ns) ns') := fun ns' _ =>
-        levelFeeds_mem_iff I hI _ _ (fun Q' F => negFeeds_mem_iff I hI k k' hk Q' rest F) _ ns' F
-      have hn := negFeeds_mem_iff I hI k k' hk (addLast (.existential false (level ns)) Q) rest F
+        ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (F : List Match),
+          F ∈ negFeeds dep k c Q negs ↔ ∃ i ∈ I, F ∈ negFeeds dep (k' i) c Q negs
+    | k, k', hk, c, Q, [], F => by simp only [negFeeds]; exact hk Q F
+    | k, k', hk, c, Q, ns :: rest, F => by
+      have hl : ∀ ns' ∈ negativesOf ns,
+          (F ∈ levelFeeds dep (fun Q' => negFeeds dep k (c.next ns (some (Q'.drop Q.length))) Q' rest)
+              ((if dep then c.feed else Q) ++ level ns) (Q ++ level ns) [] ns' ↔
+            ∃ i ∈ I, F ∈ levelFeeds dep (fun Q' => negFeeds dep (k' i) (c.next ns (some (Q'.drop Q.length))) Q' rest)
+              ((if dep then c.feed else Q) ++ level ns) (Q ++ level ns) [] ns') := fun ns' _ =>
+        levelFeeds_mem_iff dep I hI _ _ (fun Q' F => negFeeds_mem_iff dep I hI k k' hk _ Q' rest F) _ _ _ ns' F
+      have hn := negFeeds_mem_iff dep I hI k k' hk (c.next ns none) (addLast (.existential false (level ns)) Q) rest F
       obtain ⟨i0, hi0⟩ := List.exists_mem_of_ne_nil I hI
       simp only [negFeeds, List.mem_cons, List.mem_append, List.mem_flatMap, List.mem_attach, true_and,
         Subtype.exists, hn]
@@ -67,7 +71,7 @@ mutual
         · exact Or.inl h
         · exact Or.inr (Or.inl ⟨i, hi, h⟩)
         · exact Or.inr (Or.inr ⟨ns', hns', (hl ns' hns').mpr ⟨i, hi, h⟩⟩)
-  termination_by _ _ _ _ negs => (maxSize negs, negs.length)
+  termination_by _ _ _ _ _ negs => (maxSize negs, negs.length)
   decreasing_by neg_decreasing
 end
 
@@ -81,13 +85,13 @@ theorem paths_ne_nil (p : Projection) : p.paths ≠ [] := by
 /-- Going on to a projection's feeds is going on through the matches of any of
 its paths. -/
 theorem mem_projectionFeeds : ∀ (p : Projection) (Q F : List Match),
-    F ∈ projectionFeeds p Q ↔ ∃ x ∈ p.paths, F ∈ levelFeeds (fun P => [P]) Q x.1
+    F ∈ projectionFeeds false p Q ↔ ∃ x ∈ p.paths, F ∈ levelFeeds false (fun P => [P]) [] Q [] x.1
   | p, Q, F => by
-    have hc : ∀ c ∈ p.children, (F ∈ levelFeeds (projectionFeeds c.2) Q c.1 ↔
-        ∃ y ∈ c.2.paths, F ∈ levelFeeds (fun P => [P]) Q (c.1 ++ y.1)) := fun c _ => by
-      rw [levelFeeds_mem_iff c.2.paths (paths_ne_nil _) _ (fun y Q' => levelFeeds (fun P => [P]) Q' y.1)
+    have hc : ∀ c ∈ p.children, (F ∈ levelFeeds false (projectionFeeds false c.2) Q Q [] c.1 ↔
+        ∃ y ∈ c.2.paths, F ∈ levelFeeds false (fun P => [P]) [] Q [] (c.1 ++ y.1)) := fun c _ => by
+      rw [levelFeeds_mem_iff false c.2.paths (paths_ne_nil _) _ (fun y Q' => levelFeeds false (fun P => [P]) [] Q' [] y.1)
         (fun Q' F => mem_projectionFeeds c.2 Q' F)]
-      simp only [levelFeeds_append]
+      simp only [levelFeeds_append, levelFeeds_written_nil]
     rw [projectionFeeds]
     simp only [List.mem_cons, List.mem_flatMap, List.mem_attach, true_and, Subtype.exists]
     constructor
@@ -112,12 +116,12 @@ theorem mem_feedsOf {s : Specification} {Fs : List (List Match)} {α : Type} {X 
 
 /-- **The feeds of a specification are the flat feeds of its descendants.** -/
 theorem mem_buildFeeds {s : Specification} {f : Specification} :
-    f ∈ buildFeeds s ↔ ∃ d ∈ s.descendants, f ∈ flatFeeds d := by
-  have hF : ∀ F, F ∈ levelFeeds (projectionFeeds s.projection) [] s.matchList ↔
-      ∃ x ∈ s.projection.paths, F ∈ levelFeeds (fun P => [P]) [] (s.matchList ++ x.1) := fun F => by
-    rw [levelFeeds_mem_iff _ (paths_ne_nil _) _ _ (mem_projectionFeeds _) [] s.matchList F]
-    simp only [levelFeeds_append]
-  rw [buildFeeds, mem_feedsOf hF]
+    f ∈ buildFeeds s ↔ ∃ d ∈ s.descendants, f ∈ flatFeeds false d := by
+  have hF : ∀ F, F ∈ levelFeeds false (projectionFeeds false s.projection) [] [] [] s.matchList ↔
+      ∃ x ∈ s.projection.paths, F ∈ levelFeeds false (fun P => [P]) [] [] [] (s.matchList ++ x.1) := fun F => by
+    rw [levelFeeds_mem_iff false _ (paths_ne_nil _) _ _ (mem_projectionFeeds _) [] [] [] s.matchList F]
+    simp only [levelFeeds_append, levelFeeds_written_nil]
+  rw [buildFeeds, buildFeedsBy, mem_feedsOf hF]
   simp only [Specification.descendants, List.mem_map]
   constructor
   · rintro ⟨x, hx, h⟩; exact ⟨_, ⟨x, hx, rfl⟩, h⟩
@@ -127,9 +131,8 @@ theorem mem_buildFeeds {s : Specification} {f : Specification} :
 
 /-- **Append-only.** Every feed has one level of negative condition, over
 matches with only path conditions. -/
-theorem buildFeeds_feedShape (s : Specification) : ∀ f ∈ buildFeeds s, FeedShape f.matchList := fun f hf => by
-  obtain ⟨d, -, hf⟩ := mem_buildFeeds.mp hf
-  exact flatFeeds_feedShape d f hf
+theorem buildFeeds_feedShape (s : Specification) : ∀ f ∈ buildFeeds s, FeedShape f.matchList :=
+  buildFeedsBy_feedShape false s
 
 /-- Every feed binds each of its labels once, none of them a given: what
 `feed_grow` needs, with `buildFeeds_feedShape`, to page it by bookmark. -/

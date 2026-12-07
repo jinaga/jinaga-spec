@@ -24,7 +24,7 @@
 import { pinLabel, reorderInverse } from "./inverse-candidates.ts";
 import { descendants, projectedLabels } from "./well-formed.ts";
 import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
-import { feedsOf, walkFeeds } from "./feed-builder.ts";
+import { feedsOf, walkFeeds, writtenFeedsOf } from "./feed-builder.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { collapseSpecification } from "./established.ts";
 import type { Fact, FactId, Proof } from "./content-store.ts";
@@ -135,6 +135,13 @@ export function feedGivens(proof: Proof, feed: Specification): FactId[] {
 
 /** A specification's feeds: `buildFeeds` of it renamed first (`Specification.feeds`). */
 export const specificationFeeds = (s: Specification): Specification[] => feedsOf(withDistinctLabels(s) as any) as any;
+
+/**
+ * A writing's feeds, cut in the order it is written, renamed first
+ * (`Specification.writtenFeeds`): a rule's feeds are these, of each of its
+ * writings (jinaga-spec#156).
+ */
+export const writtenFeeds = (s: Specification): Specification[] => writtenFeedsOf(withDistinctLabels(s) as any) as any;
 
 /**
  * The specification a read or a rule is built from: renamed apart, then its repeated conditions collapsed

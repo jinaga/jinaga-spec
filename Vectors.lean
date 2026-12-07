@@ -255,6 +255,15 @@ def feedVector (c : FeedCase) : Json :=
     else [("renamed", inverseToJson s)]
   let nested := if c.spec.projection.children.isEmpty then []
     else [("nestedResults", resultsToJson (c.spec.readsOf c.graph env))]
+  -- The other order (jinaga-spec#156): whether its feeds have the same keys,
+  -- cut at what each condition depends on and cut as written.
+  let keys (build : Specification → List Specification) (s : Specification) :=
+    (build (withDistinctLabels s)).map Specification.feedKey
+  let reordered := match c.reordered with
+    | none => []
+    | some t => [("reordered", specificationToJson t), ("reorderedText", Json.str (describeSpecification t)),
+      ("reorderedSameKeys", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t))),
+      ("reorderedSameKeysAsWritten", Json.bool (sameSet (keys buildFeeds c.spec) (keys buildFeeds t)))]
   Json.mkObj [
     ("name", c.name),
     ("description", c.description),
@@ -266,9 +275,10 @@ def feedVector (c : FeedCase) : Json :=
     ("graph", Json.arr (c.graph.map factToJson).toArray),
     ("expected", Json.mkObj (renamed ++ [
       ("feeds", Json.arr ((buildFeeds s).map inverseToJson).toArray),
+      ("dependentFeeds", Json.arr ((dependentFeeds s).map inverseToJson).toArray),
       ("built", Lean.toJson (walkBuilt s)),
       ("delivered", Json.arr (((delivered s c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
-      ("results", rowsToJson (c.spec.read c.graph env))] ++ nested))]
+      ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered))]
 
 /-- Random specifications shaped like an application's, each with a graph on
 which every one of at least three levels delivers a fact, from a fixed seed. -/
@@ -1170,6 +1180,11 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
       [("read", specificationToJson s), ("readText", Json.str (describeSpecification s))] ++ listed ++
         [("readFeedCount", Lean.toJson fs.length), ("readChecked", Lean.toJson checked), ("readAdmitted", Json.bool admitted)] ++
         (if c.countDistinct then [("readDistinct", Lean.toJson (fs.map Specification.feedKey).eraseDups.length)] else []) ++
+        -- Cut at what each condition depends on (jinaga-spec#156).
+        (if c.dependentRead then
+          let ds := dependentFeeds (withDistinctLabels s.collapsed)
+          [("dependentReadFeedsText", Json.arr (ds.map fun f => Json.str (describeSpecification f)).toArray),
+            ("dependentReadAdmitted", Json.bool (m.admitRead est (shared est) ds).1)] else []) ++
         renamed s
   let readAdmitted (est : List Specification) : List Bool := c.read.toList.map fun s =>
     (m.admitRead est (shared est) (m.readFeeds s)).1
@@ -1477,6 +1492,14 @@ def main (args : List String) : IO Unit := do
     unless sameResults (c.spec.readsOf (replica c.spec c.graph c.env (delivered s c.graph c.env) []) c.env)
         (c.spec.readsOf c.graph c.env) do
       throw <| IO.userError s!"feed case {c.name}: a replica holding what the feeds deliver reads something else"
+    -- Likewise cut at what each condition depends on (jinaga-spec#156), and
+    -- each of those feeds has the key of a feed of some writing of the read.
+    unless sameResults (c.spec.readsOf (replica c.spec c.graph c.env (deliver (dependentFeeds s) c.graph c.env) []) c.env)
+        (c.spec.readsOf c.graph c.env) do
+      throw <| IO.userError s!"feed case {c.name}: a replica holding what the dependent feeds deliver reads something else"
+    let written := c.spec.writings.flatMap fun w => (Specification.writtenFeeds w).map Specification.feedKey
+    unless (dependentFeeds s).all (written.contains ·.feedKey) do
+      throw <| IO.userError s!"feed case {c.name}: a dependent feed has the key of no feed of a writing"
     IO.FS.writeFile (feedsDir / s!"{c.name}.json") ((feedVector c).pretty ++ "\n")
   CascadeVectors.checkMutants
   for c in JinagaSpec.Cascade.cases do

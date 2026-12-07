@@ -126,10 +126,17 @@ structure Policy where
 
 /-! ## Feeds -/
 
-/-- The feeds of a specification, as the feeds endpoint builds them:
-`buildFeeds`, renamed first (`withDistinctLabels`, jinaga/jinaga-spec#71).
-A read's feeds and a rule's are built the same way. -/
+/-- The feeds of a read, as the feeds endpoint builds them: `buildFeeds`,
+renamed first (`withDistinctLabels`, jinaga/jinaga-spec#71). -/
 def Specification.feeds (s : Specification) : List Specification := buildFeeds (withDistinctLabels s)
+
+/-- The feeds of a writing of a rule: `writtenFeeds`, each excluding feed cut
+at the feed so far as the writing is written, renamed first. A rule's feeds
+are these, of each of its writings (`Rule.writingFeeds`). That each of a
+read's feeds cut at what its condition depends on (`dependentFeeds`) is cut
+as some writing writes it is meant to hold (jinaga-spec#156, theorem 5,
+open; checked on every feed vector). -/
+def Specification.writtenFeeds (s : Specification) : List Specification := JinagaSpec.writtenFeeds (withDistinctLabels s)
 
 /-- The facts the proof binds to the feed's givens. A feed keeps the givens it
 uses, under their names (`asFeed`; `withDistinctLabels` keeps givens). -/
@@ -273,7 +280,7 @@ def Rule.names (R : Rule) (g : Graph) (u : Option User) (a : Env) : Bool :=
 one of `Specification.writings`), every match at any depth has a path
 condition (`isRootedMatches`, as jinaga.js asks before it builds feeds), and
 every feed is joined (`isJoined`), so that none is a product. -/
-def Specification.isFeedable (W : Specification) : Bool := isRootedDeep W && W.feeds.all isJoined
+def Specification.isFeedable (W : Specification) : Bool := isRootedDeep W && W.writtenFeeds.all isJoined
 
 /-- The writings of the rule's share specification whose feeds the replicator
 serves (jinaga-spec#104): the orders the scope allows, at every level, of its
@@ -299,7 +306,7 @@ def Rule.connectedWritings (R : Rule) : List Specification :=
 /-- Every feed of every writing of the rule's share specification that
 connects every feed (jinaga-spec#104): what Tupled(u, G) reads
 (`Policy.Tupled`). -/
-def Rule.writingFeeds (R : Rule) : List Specification := R.connectedWritings.flatMap Specification.feeds
+def Rule.writingFeeds (R : Rule) : List Specification := R.connectedWritings.flatMap Specification.writtenFeeds
 
 /-- The rule's **established feeds** (jinaga-spec#134): one feed of each
 class of its writing feeds (`Rule.writingFeeds`), two being one class when

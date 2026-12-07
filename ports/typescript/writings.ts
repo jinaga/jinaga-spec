@@ -18,11 +18,11 @@
 // every level and the conditions of every match by their key, so two
 // writings of a specification, renamed or reordered, have the same writings.
 
-import { negativesOf } from "./feed-builder.ts";
+import { needs, negativesOf } from "./feed-builder.ts";
 import { canonicalLeaf, cell, compareKeys, indexIn, inv, keyOf, listKeyOn as listKey, nameKeyOn as nameKey,
     roleKeyOn as roleKey } from "./label.ts";
 import type { Cell, CGraph, Key, Out } from "./label.ts";
-import { descendants, freeIn, isWellFormed } from "./well-formed.ts";
+import { descendants, isWellFormed } from "./well-formed.ts";
 import type { Component, Condition, Label, Match, Projection, Role, Specification } from "./well-formed.ts";
 
 /* ---------------- Orders ---------------- */
@@ -78,14 +78,6 @@ export function cutOrders(needs: (i: number, j: number) => boolean, cuts: (i: nu
 /** Every way of taking one item of each list, in order (`choices`). */
 export const choices = <T>(xss: T[][]): T[][] =>
     xss.length === 0 ? [[]] : xss[0].flatMap(x => choices(xss.slice(1)).map(rest => [x, ...rest]));
-
-/** Every label a condition names from outside itself (`Condition.freeLabels`). */
-const freeLabels = (c: Condition): string[] =>
-    c.type === "path" ? [c.labelRight] : freeIn(c.matches.map(m => m.unknown.name), c.matches);
-
-/** The match names the other's unknown, so it is written after it (`Match.needs`). */
-export const needs = (m: Match, m2: Match): boolean =>
-    m.conditions.some(c => freeLabels(c).includes(m2.unknown.name));
 
 /** The match has a negative condition, at any depth of positive condition: the level's feeds are cut at it (`Match.cuts`). */
 export const cuts = (m: Match): boolean => negativesOf([m]).length > 0;
