@@ -40,7 +40,7 @@ import { collapsed, specificationFeeds } from "./content-proof.ts";
 import { connectedWritings, everyFeed, isConnectable, isFeedable, isKeyRunnable, writingFeeds } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
-import { collapseSpecification, countsAgree, establish, feedKey, firstOfKeys, formCountsAgree, histogram, isApart, readKey, repeatKey, request,
+import { collapseSpecification, countsAgree, establish, feedKey, feedKeyPairs, firstOfKeys, formCountsAgree, histogram, isApart, readKey, repeatKey, request,
     size }
     from "./established.ts";
 import type { Condition, Label, Match, Specification } from "./well-formed.ts";
@@ -248,7 +248,7 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
         if (v.connectable !== undefined) out.connectable = m.connectable({ share: v.share, user: null } as any);
         if (v.rewritten !== undefined) {
             const est2 = establish(m.writingFeeds({ share: v.rewritten, user: null } as any));
-            const keys = (es: Specification[]) => JSON.stringify(es.map(feedKey));
+            const keys = (es: Specification[]) => JSON.stringify(es.map(f => feedKeyPairs(feedKey(f))));
             Object.assign(out, {
                 rewrittenEstablishedFeeds: asJson(est2),
                 rewrittenSameFeeds: isDeepStrictEqual(asJson(est2), asJson(est)),
@@ -267,7 +267,7 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
         const [readAdmitted, readChecked] = m === reference ? decideLazily(v.read, shared) : m.admitRead(est, shared, fs);
         if (fs.length <= 16) Object.assign(out, { readFeeds: asJson(fs), readShared: fs.map(shared) });
         Object.assign(out, { readFeedCount: fs.length, readChecked, readAdmitted });
-        if (v.readDistinct !== undefined) out.readDistinct = new Set(fs.map(f => JSON.stringify(feedKey(f)))).size;
+        if (v.readDistinct !== undefined) out.readDistinct = new Set(fs.map(f => JSON.stringify(feedKeyPairs(feedKey(f))))).size;
         if (v.renaming !== undefined) Object.assign(out, renamed(m, est, shared, v.read, v.renaming));
     }
     return { out, est };

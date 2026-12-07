@@ -47,7 +47,13 @@ export const feedKey = (f: Specification): [Label[], Key] => {
  * the keys of its feeds (`Specification.readKeys_relabel`).
  */
 export const readKey = (f: Specification): string =>
-    canonical(f) ? JSON.stringify([f.given.map(g => g.label), feedKey(f)]) : "none";
+    canonical(f) ? JSON.stringify([f.given.map(g => labelPair(g.label)), feedKeyPairs(feedKey(f))]) : "none";
+
+/** A label as `[name, type]`, so a key's text does not depend on property order. */
+const labelPair = (l: Label): [string, string] => [l.name, l.type];
+
+/** A feed key with its givens as `[name, type]` pairs, ready to serialize. */
+export const feedKeyPairs = ([gs, k]: [Label[], Key]): [[string, string][], Key] => [gs.map(labelPair), k];
 
 /** It and each child specification are well formed and declare each label once, and its givens are named once (`Specification.isApart`). */
 export const isApart = (s: Specification): boolean =>
