@@ -61,6 +61,8 @@
            "labelRight": "d"}]}],
        "exists": false}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "readFeedCount": 2,
+ "readChecked": 2,
  "readAdmitted": true,
  "read":
  {"projection": {"type": "fact", "label": "d"},

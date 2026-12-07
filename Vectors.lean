@@ -1098,6 +1098,7 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
   let pairs (γ : List (Name × Name)) : Json := Json.arr (γ.map fun (a, b) => Json.arr #[Json.str a, Json.str b]).toArray
   let ws := m.writingFeeds c.rule
   let est := m.establish ws
+  let shared (est : List Specification) (f : Specification) : Bool := !(m.answer est f).2.2.2.2.isEmpty
   let request : List (String × Json) := match c.feed with
     | none => []
     | some f =>
@@ -1112,15 +1113,17 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
     | none => []
     | some s =>
       let fs := m.readFeeds s
-      let shared := fs.map fun f => !(m.answer est f).2.2.2.2.isEmpty
-      [("read", specificationToJson s), ("readText", Json.str (describeSpecification s)),
-        ("readFeedsText", Json.arr (fs.map fun f => Json.str (describeSpecification f)).toArray),
-        ("readFeeds", Json.arr (fs.map specificationToJson).toArray),
-        ("readShared", Json.arr (shared.map Json.bool).toArray),
-        ("readAdmitted", Json.bool (!fs.isEmpty && shared.all id))]
+      let (admitted, checked) := m.admitRead est (shared est) fs
+      -- A read with many feeds lists none of them: their count, and how many
+      -- were checked before the read was decided (jinaga-spec#144).
+      let listed := if fs.length ≤ 16 then
+          [("readFeedsText", Json.arr (fs.map fun f => Json.str (describeSpecification f)).toArray),
+            ("readFeeds", Json.arr (fs.map specificationToJson).toArray),
+            ("readShared", Json.arr (fs.map fun f => Json.bool (shared est f)).toArray)] else []
+      [("read", specificationToJson s), ("readText", Json.str (describeSpecification s))] ++ listed ++
+        [("readFeedCount", Lean.toJson fs.length), ("readChecked", Lean.toJson checked), ("readAdmitted", Json.bool admitted)]
   let readAdmitted (est : List Specification) : List Bool := c.read.toList.map fun s =>
-    let fs := m.readFeeds s
-    !fs.isEmpty && fs.all fun f => !(m.answer est f).2.2.2.2.isEmpty
+    (m.admitRead est (shared est) (m.readFeeds s)).1
   let rewritten : List (String × Json) := match c.rewritten with
     | none => []
     | some s =>
