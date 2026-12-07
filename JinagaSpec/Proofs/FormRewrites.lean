@@ -459,19 +459,17 @@ structure LevelRel (ρ : Name → Name) (ms ms' : List Match) : Prop where
   conds : ∀ m ∈ ms, ∀ c ∈ m.conditions, c.isPath = false → ∃ m' ∈ ms', ∃ c' ∈ m'.conditions, CondRel ρ c c'
   conds' : ∀ m' ∈ ms', ∀ c' ∈ m'.conditions, c'.isPath = false → ∃ m ∈ ms, ∃ c ∈ m.conditions, CondRel ρ c c'
 
+/-- A match related to another relates their unknowns and path conditions. -/
+theorem MatchRel.path {ρ : Name → Name} {m m' : Match} (hr : MatchRel ρ m m') : PathRel ρ m m' :=
+  ⟨hr.1, fun _ hc => let ⟨_, hc', e⟩ := hr.2.1 _ hc; e ▸ hc', fun _ hc' => by
+    obtain ⟨c, hc, e⟩ := hr.2.2 _ hc'
+    cases c with
+    | path pc => cases e; exact ⟨pc, hc, rfl⟩
+    | existential => obtain ⟨_, h, _⟩ := e; cases h⟩
+
 theorem Both.renamedAs {ρ : Name → Name} {ms ms' : List Match} (hb : Both (MatchRel ρ) ms ms') : LevelRel ρ ms ms' where
-  paths := ⟨fun m hm => let ⟨m', hm', hr⟩ := hb.1 m hm; ⟨m', hm', hr.1, fun _ hc => let ⟨_, hc', e⟩ := hr.2.1 _ hc; e ▸ hc',
-      fun _ hc' => by
-        obtain ⟨c, hc, e⟩ := hr.2.2 _ hc'
-        cases c with
-        | path pc => cases e; exact ⟨pc, hc, rfl⟩
-        | existential => obtain ⟨_, h, _⟩ := e; cases h⟩,
-    fun m' hm' => let ⟨m, hm, hr⟩ := hb.2 m' hm'; ⟨m, hm, hr.1, fun _ hc => let ⟨_, hc', e⟩ := hr.2.1 _ hc; e ▸ hc',
-      fun _ hc' => by
-        obtain ⟨c, hc, e⟩ := hr.2.2 _ hc'
-        cases c with
-        | path pc => cases e; exact ⟨pc, hc, rfl⟩
-        | existential => obtain ⟨_, h, _⟩ := e; cases h⟩⟩
+  paths := ⟨fun m hm => let ⟨m', hm', hr⟩ := hb.1 m hm; ⟨m', hm', hr.path⟩,
+    fun m' hm' => let ⟨m, hm, hr⟩ := hb.2 m' hm'; ⟨m, hm, hr.path⟩⟩
   conds m hm c hc _ := let ⟨m', hm', hr⟩ := hb.1 m hm; let ⟨c', hc', e⟩ := hr.2.1 c hc; ⟨m', hm', c', hc', e⟩
   conds' m' hm' c' hc' _ := let ⟨m, hm, hr⟩ := hb.2 m' hm'; let ⟨c, hc, e⟩ := hr.2.2 c' hc'; ⟨m, hm, c, hc, e⟩
 

@@ -26,7 +26,8 @@ conditions come before each cut, as a set, not their order. So the writings
 take, of the orders of a sequence the feeds walk in order, one for each set
 that some order can put before a cut with every feed cut so far joined, then
 the cut, then the rest in an order that joins every feed after it
-(`prefixOrders`): at most `2ⁿ · n` orders of `n` items, not `n!`.
+(`prefixOrders`): at most `1 + c · 2ⁿ⁻¹` orders of `n` items, `c` of them
+cuts, not `n!`, found in time exponential in `n` (`prefixOrders`, "Cost").
 
 **Which orders.** A set's order is not the first its scope allows
 (jinaga-spec#145). That order can put a match whose cut is a product (an
@@ -37,15 +38,16 @@ chosen greedily: placing a match that joins what is placed before one whose
 negative condition joins it otherwise can make that one's cut a product
 (`jump`). A set is kept when some order of it has every cut so far joined
 (`reach`), and a set after a cut when some order of the rest from there does
-(`tail`): whether a cut is joined reads the set before it, not its order. So
-every set some order connects is kept: a feed of an order that connects every
-feed is a feed of a kept order (jinaga-spec#145, item 1).
+(`tail`): whether a cut is joined reads the set before it, not its order.
+That every feed of an order that connects every feed is so a feed of a kept
+order is the claim `Rule.LosesNoFeed` (jinaga-spec#145, item 1), not proved:
+it is checked on the established vectors that set `claims`.
 
 **In context.** Whether a cut inside a nested sequence is joined depends on
 what the feed holds when it enters the sequence: a child specification's cut
 can be joined only through a match of its parent (`child-context`), a
 condition's cut inside a restoring feed only through the feed it restores
-(`restored-cut-order`). So each sequence is ordered in the context of the
+(`restored-album`). So each sequence is ordered in the context of the
 partial feeds that enter it (`levelThrough`, `negThrough`).
 
 The sequences the feeds walk in order, and so the ones ordered here:
@@ -98,6 +100,8 @@ every item it `needs` is in the set; it is placed in one of its writings, as
 
 * `reach`: for each set, an order of it placed so, if there is one: the first
   item, by position, that can be placed last, after the order of the rest.
+* `steps`: for each set `reach` orders and each item that can be placed
+  after it, the item's writings `ok` accepts there, computed once.
 * `tail`: for each set `reach` orders, an order of the items outside it
   placed so after it, if there is one: the first item, by position, that can
   be placed next, then the order of the rest after it.
@@ -105,34 +109,45 @@ every item it `needs` is in the set; it is placed in one of its writings, as
 The orders: the whole sequence (`tail` of the empty set), and for each set
 `reach` orders and each item outside it that `cuts`, the set's order, then
 each writing of the item `ok` accepts there, then the rest (`tail`). Each
-order once. -/
+order once.
+
+**With no item that cuts**, the sets are not enumerated: the sequence in its
+first order (`firstOrder`), each item in its first writing. No feed is cut
+in it, so `ok` accepts every writing (its callers' `ok` reads only the feeds
+cut there, and with no negative condition there are none), and the sets'
+orders are this one: the same orders.
+
+**Cost.** In a sequence of `n` items some of which cut, `2ⁿ` sets, and for
+each set `reach` orders, `writes` and `ok` once for each of the `n` items:
+exponential in the items of one sequence with a cut, paid once per rule, when
+its policy is loaded (`Rule.writingFeeds`). -/
 def prefixOrders {α β : Type} [BEq α] (items : List β) (needs : β → β → Bool) (cuts : β → Bool)
     (writes : List α → β → List α) (ok : List α → α → Bool) : List (List α) :=
+  if !items.any cuts then
+    ((firstOrder needs items.length items).bind fun xs =>
+      xs.foldlM (fun o x => (writes o x).head?.map (o ++ [·])) []).toList
+  else
   let n := items.length
   let N := 2 ^ n
   let fits (T i : Nat) : Bool := match items[i]? with
     | none => false
     | some x => !T.testBit i && (List.range n).all fun j => j == i || T.testBit j || !(items[j]?.any (needs x))
-  let step (o : List α) (i : Nat) : List α := match items[i]? with
-    | none => []
-    | some x => (writes o x).filter (ok o)
-  let reach : Array (Option (List α)) := (List.range N).foldl (fun acc T => acc.push
-    (if T == 0 then some [] else (List.range n).findSome? fun i =>
-      if T.testBit i && fits (T - 2 ^ i) i then (acc[T - 2 ^ i]?).join.bind fun o => (step o i).head?.map (o ++ [·])
-      else none)) #[]
+  let stepsOf (steps : Array (Array (List α))) (T i : Nat) : List α := ((steps[T]?).bind (·[i]?)).getD []
+  let (reach, steps) := (List.range N).foldl (fun ((reach, steps) : Array (Option (List α)) × Array (Array (List α))) T =>
+    let r := if T == 0 then some [] else (List.range n).findSome? fun i =>
+      if T.testBit i then (reach[T - 2 ^ i]?).join.bind fun o => (stepsOf steps (T - 2 ^ i) i).head?.map (o ++ [·])
+      else none
+    (reach.push r, steps.push ((List.range n).map fun i => match r, items[i]? with
+      | some o, some x => if fits T i then (writes o x).filter (ok o) else []
+      | _, _ => []).toArray)) (#[], #[])
   let tail : Array (Option (List α)) := (List.range N).reverse.foldl (fun acc T => acc.set! T
-    (if T + 1 == N then some [] else (reach[T]?).join.bind fun o => (List.range n).findSome? fun i =>
-      if fits T i then (acc[T + 2 ^ i]?).join.bind fun t => (step o i).head?.map (· :: t) else none))
+    (if T + 1 == N then some [] else (List.range n).findSome? fun i =>
+      (acc[T + 2 ^ i]?).join.bind fun t => (stepsOf steps T i).head?.map (· :: t)))
     (Array.replicate N none)
   ((tail[0]?).join.toList ++ (List.range N).flatMap fun T => (reach[T]?).join.toList.flatMap fun o =>
-    (List.range n).flatMap fun i => if (items[i]?.any cuts) && fits T i then
-      (tail[T + 2 ^ i]?).join.toList.flatMap fun t => (step o i).map fun x => o ++ x :: t
+    (List.range n).flatMap fun i => if items[i]?.any cuts then
+      (tail[T + 2 ^ i]?).join.toList.flatMap fun t => (stepsOf steps T i).map fun x => o ++ x :: t
     else []).eraseDups
-
-/-- The match names the other's unknown, so it is written after it: in a path
-condition, or from inside an existential condition. -/
-def Match.needs (m m' : Match) : Bool :=
-  m.conditions.any fun c => c.freeLabels.contains m'.unknown.name
 
 /-- The match has a negative condition, at any depth of positive condition:
 the level's feeds are cut at it (`negativesOf`, `Feeds.lean`). -/
@@ -162,7 +177,9 @@ def Condition.isPositive : Condition → Bool
 mutual
   /-- The partial feeds `levelFeeds` hands `k`: those that walk through the
   level `ms` after `P`, each match filtered or restored at each negative
-  condition, but not the excluding feeds, which stop. -/
+  condition, but not the excluding feeds, which stop. A copy of
+  `levelFeeds` with its excluding feeds left out, rather than a parameter of
+  it: every proof about `levelFeeds` unfolds it. -/
   def levelThrough (k : List Match → List (List Match)) (P : List Match) : List Match → List (List Match)
     | [] => k P
     | m :: rest => negThrough (fun Q => levelThrough k Q rest) (P ++ level [m]) (negativesOf [m])
@@ -179,6 +196,15 @@ mutual
   termination_by negs => (maxSize negs, negs.length)
   decreasing_by neg_decreasing
 end
+
+/-- The excluding feeds of the level `ms` after `P`, each cut at the feed so
+far, as a rule's writing cuts them (`writtenFeeds`). -/
+def levelStops (P ms : List Match) : List (List Match) := levelFeeds false (fun _ => []) [] P [] ms
+
+/-- The excluding feeds of the negative conditions `negs` after `Q`, each cut
+at the feed so far. -/
+def negStops (Q : List Match) (negs : List (List Match)) : List (List Match) :=
+  negFeeds false (fun _ => []) ⟨[], [], []⟩ Q negs
 
 /-- Every feed of `fs` that walks a successor edge, as a feed of `given`, is
 joined (`isJoined`): none is a product. -/
@@ -208,7 +234,7 @@ mutual
   def levelWritings (given : List Label) (ctx : List (List Match)) (ms : List Match) : List (List Match) :=
     prefixOrders ms.attach (fun a b => a.1.needs b.1) (fun a => a.1.cuts)
       (fun o a => conditionWritings given ((through ctx o).map (· ++ level [a.1])) a.1.unknown a.1.conditions)
-      (fun o x => joinedAll given (ctx.flatMap fun P => levelFeeds (fun _ => []) P (o ++ [x])))
+      (fun o x => joinedAll given (ctx.flatMap fun P => levelStops P (o ++ [x])))
   termination_by sizeOf ms
   decreasing_by exact sizeOf_conditions_lt a.2
 
@@ -232,7 +258,7 @@ mutual
           (insideWritings given ((ctx.flatMap fun Q => negThrough (fun Q => [Q]) Q (negs o)).map (· ++ level ms)) ms).map
             (.existential false ·)
         | ⟨.path p, _⟩ => [.path p])
-      (fun o x => joinedAll given (ctx.flatMap fun Q => negFeeds (fun _ => []) Q (negs (o ++ [x]))))).map
+      (fun o x => joinedAll given (ctx.flatMap fun Q => negStops Q (negs (o ++ [x]))))).map
       fun o => .mk u (fixed ++ o)
   termination_by sizeOf cs
   decreasing_by all_goals first | exact sizeOf_existential_lt _h | (simp_wf; have := sizeOf_existential_lt _h; omega)
@@ -244,7 +270,7 @@ mutual
     prefixOrders ms.attach (fun a b => a.1.needs b.1) (fun a => a.1.cuts)
       (fun o a => conditionWritings given (ctx.flatMap fun Q => negThrough (fun Q => [Q]) Q (negativesOf o))
         a.1.unknown a.1.conditions)
-      (fun o x => joinedAll given (ctx.flatMap fun Q => negFeeds (fun _ => []) Q (negativesOf (o ++ [x]))))
+      (fun o x => joinedAll given (ctx.flatMap fun Q => negStops Q (negativesOf (o ++ [x]))))
   termination_by sizeOf ms
   decreasing_by exact sizeOf_conditions_lt a.2
 

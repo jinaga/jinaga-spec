@@ -1,4 +1,5 @@
 import JinagaSpec.ContentCases
+import JinagaSpec.FeedCases
 
 /-!
 # Established feed vectors (jinaga-spec#134)
@@ -291,6 +292,25 @@ def albumIn (order : List Nat) : Specification :=
     unknown "b" "Banner" [path [role "group" "Group"] "g"]]
   spec [("g", "Group"), ("u", "Jinaga.User")] (order.filterMap (ms[·]?)) (.composite [])
 
+/-- A group's sites, not quarantined unless `albumIn`'s matches are found for
+the quarantine (jinaga-spec#145): `(g: Group, u: Jinaga.User) { s: Site [ s->group = g,
+!E { q: Quarantine [ q->site = s, !E { d: Album [ d->group = g ] a: Membership [ … ]
+r: Author [ … ] p: Photo [ … ] b: Banner [ … ] } ] } ] } => s`. The restored level is
+`albumIn`'s, entered after the site and its quarantine: whether its cuts are
+joined reads the feed that enters it, through the match's conditions. -/
+def restoredAlbum : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "s" "Site" [path [role "group" "Group"] "g",
+      notExists [unknown "q" "Quarantine" [path [role "site" "Site"] "s", notExists (albumIn [0, 1, 2, 3, 4]).matchList]]]]
+    (fact "s")
+
+/-- A group's facts of `n` types, none with a negative condition:
+`(g: Group) { t0: T0 [ t0->group = g ] … } => t0`. Nothing cuts its level, so it
+has one writing, found without enumerating the level's `2ⁿ` sets
+(`prefixOrders`, jinaga-spec#145). -/
+def plainMatches (n : Nat) : Specification :=
+  spec [("g", "Group")] ((List.range n).map fun i => unknown s!"t{i}" s!"T{i}" [path [role "group" "Group"] "g"]) (fact "t0")
+
 /-- Matches of three givens, in the order `order` of
 `[r, a, e, b, k, l, c]` (jinaga-spec#145): the user's authors not banned,
 the group's albums and banners, the venue's badges not banned to the author,
@@ -381,6 +401,9 @@ structure EstablishedCase where
   when both are well formed, whether their feeds have the same keys and the
   renamed read's admission (jinaga-spec#149). -/
   relabelBy : List (Name × Name) := []
+  /-- Whether the vector gives the read's feeds cut at what each condition
+  depends on (`dependentFeeds`, jinaga-spec#156), and its admission with them. -/
+  dependentRead : Bool := false
   /-- The established feed mutants (`establishedMutants`) it must catch. -/
   catches : List String := []
   /-- Whether the generator checks `Rule.LosesNoFeed` and `Rule.KeepsItsFeeds`
@@ -394,7 +417,26 @@ structure EstablishedCase where
 def documentsOfFirstGroup : Specification :=
   spec [("g", "Group"), ("h", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]] (fact "d")
 
+/-- The rule of jinaga-spec#156: a group's documents, each unless deleted,
+with the group's tags as a child specification:
+`(g: Group) { d: Document [ d->group: Group = g, !E { x: Deleted [ x->document: Document = d ] } ] } => { document = d, tags = { t: Tag [ t->group: Group = g ] } => t }`. -/
+def documentsWithTags : Specification :=
+  spec [("g", "Group")]
+    [unknown "d" "Document" [path [role "group" "Group"] "g",
+      notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"]]]]
+    (.composite [.fact "document" "d", .specification "tags" [unknown "t" "Tag" [path [role "group" "Group"] "g"]] (fact "t")])
+
 def establishedCases : List EstablishedCase := [
+  { name := "tagged-documents-read"
+    description := "The rule `documentsWithTags` and the read `taggedDocuments`, the document written before the tag (jinaga-spec#156, counterexample 1). Its feeds, {d, x} and {d !x, t}, are each shared, so it is admitted, cut as written or at what each condition depends on (`dependentReadAdmitted`)."
+    rule := { share := documentsWithTags, user := none }
+    read := some (taggedDocuments false)
+    dependentRead := true },
+  { name := "tagged-documents-tag-first-read"
+    description := "The rule `documentsWithTags` and the same read with the tag written first, which its scope allows (jinaga-spec#156, counterexample 1). Cut as written, the deletion's excluding feed is {t, d, x}, which no feed of the rule corresponds to: the read is refused, though it reads nothing the rule does not share. Cut at what the deletion depends on, it is {d, x}, and the read is admitted (`dependentReadAdmitted`), as it is written the other way."
+    rule := { share := documentsWithTags, user := none }
+    read := some (taggedDocuments true)
+    dependentRead := true },
   { name := "load-swapped-givens"
     description := "The rule `pairedDocuments`: a pair of groups and a document of each, each not deleted, symmetric in its givens. Its 6 writing feeds make 5 established feeds. The feed that stops at `x`'s deletion and the one that stops at `y`'s are one feed only with the givens `a` and `b` swapped, so they are two established feeds: the rule's user query reads `a`, and under the one a reader's given is `a`, under the other `b`. A loader that keeps one feed of each class of isomorphism, ignoring which of the rule's givens each given is, keeps 3."
     rule := { share := pairedDocuments, user := some firstGroupMembers }
@@ -579,6 +621,15 @@ def establishedCases : List EstablishedCase := [
     read := some keyedAlbums
     catches := ["writings: prefix sets with no enclosing context"]
     claims := true },
+  { name := "restored-album"
+    description := "The rule and the read `restoredAlbum`: a group's sites, not quarantined unless `albumIn`'s matches are found for the quarantine (jinaga-spec#145). The restored level, `albumIn`'s matches, is a sequence of a match's conditions: its orders are chosen in the context of the feed that enters it, the site and its quarantine, so that the album, under the group, and the author, under the user, are joined through the site (`levelThrough`, `negThrough`). The rule has 35 writing feeds, 11 established, and the read is admitted. Chosen with no context entering a match's conditions, the restored level's every cut is a product, no writing joins every feed, the rule has no writing feed, and the read is refused."
+    rule := { share := restoredAlbum, user := none }
+    read := some restoredAlbum
+    catches := ["writings: prefix sets with no context entering a match's conditions"]
+    claims := true },
+  { name := "load-many-plain-matches"
+    description := "The rule `plainMatches 33`: 33 matches under the group, none with a negative condition (jinaga-spec#145). Nothing cuts its level, so its one writing is its first order, each match in its only writing, and the level's 2^33 sets are not enumerated (`prefixOrders`): 1 writing feed, 1 established feed. A port that fills the prefix sets of every sequence cannot load it: 2^33 sets, more than an array holds."
+    rule := { share := plainMatches 33, user := none } },
   { name := "keyless-hiding"
     description := "The rule `keyedMemberships` and the requested feed `keylessHiding`: the album, the author not banned, the membership and its hiding, with no key (jinaga-spec#145). The rule's only order that joins every feed places the key before the author: placed after, the feed that stops at the author's ban, unless lifted for the album, is a product. So no established feed is keyless, and the request is refused. Keeping each joined feed of every writing, whether or not the writing joins every feed, establishes the keyless feed, which a ban the user cannot see changes: an author's active ban, with no key, filters the feed (`admits_local`, T6)."
     rule := { share := keyedMemberships, user := none }

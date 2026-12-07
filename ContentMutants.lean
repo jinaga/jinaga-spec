@@ -1224,15 +1224,15 @@ def placeAll : Place := fun items needs writes _ o is =>
 def allOrders : Orders := fun items needs _ writes ok => placeAll items needs writes ok [] (List.range items.length)
 
 mutual
-  def levelWritingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (given : List Label)
+  def levelWritingsWith (O : Orders) (nest : Bool → List (List Match) → List (List Match)) (given : List Label)
       (ctx : List (List Match)) (ms : List Match) : List (List Match) :=
     O ms.attach (fun a b => a.1.needs b.1) (fun a => a.1.cuts)
       (fun o a => conditionWritingsWith O nest given ((through ctx o).map (· ++ level [a.1])) a.1.unknown a.1.conditions)
-      (fun o x => joinedAll given (ctx.flatMap fun P => levelFeeds (fun _ => []) P (o ++ [x])))
+      (fun o x => joinedAll given (ctx.flatMap fun P => levelStops P (o ++ [x])))
   termination_by sizeOf ms
   decreasing_by exact sizeOf_conditions_lt a.2
 
-  def conditionWritingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (given : List Label)
+  def conditionWritingsWith (O : Orders) (nest : Bool → List (List Match) → List (List Match)) (given : List Label)
       (ctx : List (List Match)) (u : Label) (cs : List Condition) : List Match :=
     (choices (cs.attach.filter (!·.1.isWalked) |>.map fun c => match c with
       | ⟨.existential e ms, _h⟩ => (insideWritingsWith O nest given [] ms).map (.existential e ·)
@@ -1241,28 +1241,28 @@ mutual
     (O (cs.attach.filter (·.1.isWalked)) (fun a b => a.1.isPositive && !b.1.isPositive) (fun _ => true)
       (fun o c => match c with
         | ⟨.existential true ms, _h⟩ =>
-          (liftedWritingsWith O nest given (nest (ctx.flatMap fun Q => negThrough (fun Q => [Q]) Q (negs o))) ms).map
+          (liftedWritingsWith O nest given (nest true (ctx.flatMap fun Q => negThrough (fun Q => [Q]) Q (negs o))) ms).map
             (.existential true ·)
         | ⟨.existential false ms, _h⟩ =>
           (insideWritingsWith O nest given
-            (nest ((ctx.flatMap fun Q => negThrough (fun Q => [Q]) Q (negs o)).map (· ++ level ms))) ms).map
+            ((nest true (ctx.flatMap fun Q => negThrough (fun Q => [Q]) Q (negs o))).map (· ++ level ms)) ms).map
             (.existential false ·)
         | ⟨.path p, _⟩ => [.path p])
-      (fun o x => joinedAll given (ctx.flatMap fun Q => negFeeds (fun _ => []) Q (negs (o ++ [x]))))).map
+      (fun o x => joinedAll given (ctx.flatMap fun Q => negStops Q (negs (o ++ [x]))))).map
       fun o => .mk u (fixed ++ o)
   termination_by sizeOf cs
   decreasing_by all_goals first | exact sizeOf_existential_lt _h | (simp_wf; have := sizeOf_existential_lt _h; omega)
 
-  def liftedWritingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (given : List Label)
+  def liftedWritingsWith (O : Orders) (nest : Bool → List (List Match) → List (List Match)) (given : List Label)
       (ctx : List (List Match)) (ms : List Match) : List (List Match) :=
     O ms.attach (fun a b => a.1.needs b.1) (fun a => a.1.cuts)
       (fun o a => conditionWritingsWith O nest given (ctx.flatMap fun Q => negThrough (fun Q => [Q]) Q (negativesOf o))
         a.1.unknown a.1.conditions)
-      (fun o x => joinedAll given (ctx.flatMap fun Q => negFeeds (fun _ => []) Q (negativesOf (o ++ [x]))))
+      (fun o x => joinedAll given (ctx.flatMap fun Q => negStops Q (negativesOf (o ++ [x]))))
   termination_by sizeOf ms
   decreasing_by exact sizeOf_conditions_lt a.2
 
-  def insideWritingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (given : List Label)
+  def insideWritingsWith (O : Orders) (nest : Bool → List (List Match) → List (List Match)) (given : List Label)
       (ctx : List (List Match)) (ms : List Match) : List (List Match) :=
     match firstOrder (fun a b => a.1.needs b.1) ms.length ms.attach with
     | none => []
@@ -1275,23 +1275,24 @@ mutual
 end
 
 mutual
-  def projectionWritingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (given : List Label)
+  def projectionWritingsWith (O : Orders) (nest : Bool → List (List Match) → List (List Match)) (given : List Label)
       (ctx : List (List Match)) : Projection → List Projection
     | .fact l => [.fact l]
     | .composite cs => (componentWritingsWith O nest given ctx cs).map .composite
 
-  def componentWritingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (given : List Label)
+  def componentWritingsWith (O : Orders) (nest : Bool → List (List Match) → List (List Match)) (given : List Label)
       (ctx : List (List Match)) : List Component → List (List Component)
     | [] => [[]]
-    | .specification n ms p :: cs => (levelWritingsWith O nest given (nest ctx) ms).flatMap fun ms' =>
+    | .specification n ms p :: cs => (levelWritingsWith O nest given (nest false ctx) ms).flatMap fun ms' =>
       (projectionWritingsWith O nest given (through ctx ms') p).flatMap fun p' =>
         (componentWritingsWith O nest given ctx cs).map (.specification n ms' p' :: ·)
     | c :: cs => (componentWritingsWith O nest given ctx cs).map (c :: ·)
 end
 
 /-- The writings of `s`, their orders chosen by `O`, each nested sequence
-entered with the partial feeds `nest` makes of those that enter it. -/
-def writingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (s : Specification) :
+entered with the partial feeds `nest` makes of those that enter it: `nest
+true` for a match's condition, `nest false` for a child specification. -/
+def writingsWith (O : Orders) (nest : Bool → List (List Match) → List (List Match)) (s : Specification) :
     List Specification :=
   let n := s.normalize
   ((levelWritingsWith O nest n.given [[]] n.matchList).flatMap fun ms =>
@@ -1299,7 +1300,7 @@ def writingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (
       { n with matchList := ms, projection := p }).filter isWellFormedDeep
 
 /-- A rule's writing feeds, its writings `writingsWith O nest`. -/
-def writingFeedsBy (O : Orders) (nest : List (List Match) → List (List Match)) (R : Rule) : List Specification :=
+def writingFeedsBy (O : Orders) (nest : Bool → List (List Match) → List (List Match)) (R : Rule) : List Specification :=
   ((writingsWith O nest R.share.normalize.collapsed).filter Specification.isFeedable).flatMap Specification.feeds
 
 /-- The keys of the writing feeds `ws` include the key of every feed of every
@@ -1307,7 +1308,7 @@ writing of the rule (`allOrders`) that joins every feed: `Rule.LosesNoFeed`,
 checked. -/
 def losesNoFeedWith (ws : List Specification) (R : Rule) : Bool :=
   let keys := ws.map Specification.feedKey
-  ((writingsWith allOrders id R.share.normalize.collapsed).filter Specification.isFeedable).all fun w =>
+  ((writingsWith allOrders (fun _ ctx => ctx) R.share.normalize.collapsed).filter Specification.isFeedable).all fun w =>
     w.feeds.all fun f => keys.contains f.feedKey
 
 /-- The keys of the writing feeds `ws` include the key of every feed of the
@@ -1479,11 +1480,13 @@ def relabelSkippingChildren (f : Name → Name) (s : Specification) : Specificat
 def tellsApart (ρ : Name → Name) (D : List Name) : Bool := D.all fun x => D.all fun y => ρ x != ρ y || x == y
 
 def establishedMutants : List (String × EstablishedMutant) := [
-  ("writings: each cut set in its first order", { writingFeeds := writingFeedsBy (setOrders placeFirst) id }),
-  ("writings: each cut set placed greedily", { writingFeeds := writingFeedsBy (setOrders placeGreedy) id }),
-  ("writings: prefix sets with no enclosing context", { writingFeeds := writingFeedsBy prefixOrders fun _ => [[]] }),
+  ("writings: each cut set in its first order", { writingFeeds := writingFeedsBy (setOrders placeFirst) fun _ ctx => ctx }),
+  ("writings: each cut set placed greedily", { writingFeeds := writingFeedsBy (setOrders placeGreedy) fun _ ctx => ctx }),
+  ("writings: prefix sets with no enclosing context", { writingFeeds := writingFeedsBy prefixOrders fun _ _ => [[]] }),
+  ("writings: prefix sets with no context entering a match's conditions",
+    { writingFeeds := writingFeedsBy prefixOrders fun cond ctx => if cond then [[]] else ctx }),
   ("writings: keep each joined feed of every writing",
-    { writingFeeds := fun R => (((writingsWith (setOrders placeFirst) id R.share.normalize.collapsed).filter
+    { writingFeeds := fun R => (((writingsWith (setOrders placeFirst) (fun _ ctx => ctx) R.share.normalize.collapsed).filter
         isRootedDeep).flatMap Specification.feeds).filter isJoined }),
   ("established: one feed of each isomorphism class, ignoring which given is which",
     { establish := plainIsomorphism }),

@@ -21,11 +21,20 @@
 //    must build as many partial feeds as `built`, walking the specification
 //    renamed apart. Against jinaga.js, 2b must pass except on the
 //    vectors named in `jinagaMisses`, and 2a and 2c are reported.
+// 3. Cut at what each condition depends on (jinaga-spec#156): with PORT, its
+//    `dependentFeedsOf` makes the vector's `dependentFeeds`, and, for a vector
+//    with another order (`reordered`), the two orders' feeds have the same keys
+//    (`reorderedSameKeys`) cut that way and as written
+//    (`reorderedSameKeysAsWritten`). Against jinaga.js, whose `buildFeeds` cuts
+//    as written, the two orders' keys must agree with
+//    `reorderedSameKeysAsWritten`, and differ from `reorderedSameKeys` only on
+//    the vectors named in `jinagaCutsAsWritten`.
 import { deepStrictEqual } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { withDistinctLabels } from "./distinct-labels.ts";
+import { feedKey, feedKeyPairs } from "./established.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const jinagaJs = resolve(process.env.JINAGA_JS ?? join(here, "../../../jinaga.js"));
@@ -47,6 +56,18 @@ const implementation = strict
  * uses, by jinaga/jinaga.js#442 and #443.
  */
 const jinagaMisses = new Set<string>();
+
+/**
+ * The vectors whose two orders jinaga.js's `buildFeeds` gives feeds of
+ * different keys, where cut at what each condition depends on they have the
+ * same (jinaga-spec#156; recorded in docs/findings.md, not filed): jinaga.js
+ * cuts an excluding feed at the whole feed so far, as written
+ * (src/specification/feeds.ts, `addExclusion` and `addConditions`).
+ */
+const jinagaCutsAsWritten = new Set<string>(["archived-or-deleted", "deleted-or-archived", "tagged-documents", "tagged-documents-tag-first"]);
+
+/** Whether two lists of feeds have the same keys (`Specification.feedKey`). */
+const sameKeys = (a: any[], b: any[]) => sameSet(a.map(f => feedKeyPairs(feedKey(f))), b.map(f => feedKeyPairs(feedKey(f))));
 
 const normalize = (value: unknown) => JSON.parse(JSON.stringify(value ?? null));
 const key = (row: unknown) => JSON.stringify(row);
@@ -156,15 +177,38 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
     try { deepStrictEqual(feeds, normalize(expectedFeeds)); } catch { same = false; }
     // The port's walk builds as many partial feeds as the vector says
     // (`built`): a walk that builds every one and then filters does not.
-    if (strict && implementation.counter !== undefined) {
+    if (strict) {
         implementation.counter.built = 0;
-        for (const _ of implementation.walk(withDistinctLabels(structuredClone(v.specification)))) { /* count */ }
+        for (const _ of implementation.walk(false, withDistinctLabels(structuredClone(v.specification)))) { /* count */ }
         if (implementation.counter.built !== v.expected.built) {
             failures++;
             console.log(`FAIL ${v.name}: the walk builds ${implementation.counter.built} partial feeds, expected ${v.expected.built}`);
         }
     }
     if (same) structural++;
+    // 3. Cut at what each condition depends on.
+    if (strict) {
+        const dependent = (s: any) => normalize(implementation.dependentFeedsOf(withDistinctLabels(structuredClone(s))));
+        try { deepStrictEqual(dependent(v.specification), normalize(v.expected.dependentFeeds.map((f: any) => f.specification))); }
+        catch { failures++; console.log(`FAIL ${v.name}: dependent feeds differ from the vector's`); }
+        if (v.expected.reordered !== undefined) {
+            const written = (s: any) => normalize(implementation.buildFeeds(structuredClone(s)));
+            if (sameKeys(dependent(v.specification), dependent(v.expected.reordered)) !== v.expected.reorderedSameKeys ||
+                sameKeys(written(v.specification), written(v.expected.reordered)) !== v.expected.reorderedSameKeysAsWritten) {
+                failures++; console.log(`FAIL ${v.name}: the other order's feed keys do not agree as the vector says`);
+            }
+        }
+    } else if (!strict && v.expected.reordered !== undefined) {
+        const keysAgree = sameKeys(feeds, normalize(implementation.buildFeeds(structuredClone(v.expected.reordered))));
+        if (keysAgree !== v.expected.reorderedSameKeysAsWritten) {
+            failures++; report.push(`FAIL ${v.name}: jinaga.js's two orders ${keysAgree ? "agree" : "differ"} in feed keys, which the spec's cut as written does not`);
+        } else if (keysAgree !== v.expected.reorderedSameKeys) {
+            if (!jinagaCutsAsWritten.has(v.name)) failures++;
+            report.push(`${jinagaCutsAsWritten.has(v.name) ? "expected" : "FAIL"} ${v.name}: jinaga.js cuts as written, so its two orders differ in feed keys (jinaga-spec#156)`);
+        } else if (jinagaCutsAsWritten.has(v.name)) {
+            report.push(`${v.name}: jinaga.js's two orders now agree in feed keys; remove it from jinagaCutsAsWritten`);
+        }
+    }
     // Deferral: a new client is sent nothing the vector's feeds do not send.
     const sent = await deliver(v, feeds).catch(() => [] as number[]);
     const extra = sent.filter(id => !givenIds.has(id) && !v.expected.delivered.includes(id));

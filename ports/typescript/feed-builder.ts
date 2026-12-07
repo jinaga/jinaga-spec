@@ -37,7 +37,8 @@
 // so the feeds are those of the renamed specification.
 
 import { withDistinctLabels } from "./distinct-labels.ts";
-import { isConnectedDeep, isWellFormed, usedGivens } from "./well-formed.ts";
+import { declaredMatches } from "./canonical.ts";
+import { freeIn, isConnectedDeep, isWellFormed, usedGivens } from "./well-formed.ts";
 
 type Label = { name: string; type: string };
 type Role = { name: string; predecessorType: string };
@@ -105,13 +106,93 @@ const children = (projection: Projection): { matches: Match[]; projection: Proje
 const projectionGrows = (projection: Projection): boolean =>
     children(projection).some(c => deepWalks(c.matches) || projectionGrows(c.projection));
 
+/** Every label a condition names from outside itself (`Condition.freeLabels`). */
+const freeLabels = (c: Condition): string[] =>
+    c.type === "path" ? [c.labelRight] : freeIn(c.matches.map(m => m.unknown.name), c.matches);
+
+/** The match names the other's unknown, so it is written after it (`Match.needs`). */
+export const needs = (m: Match, m2: Match): boolean =>
+    m.conditions.some(c => freeLabels(c).includes(m2.unknown.name));
+
+/**
+ * The matches of `before` that `m` needs, directly or through others of them,
+ * in their order (`needed`). Each names only matches before it, so one pass
+ * from the last decides each.
+ */
+export const needed = (m: Match, before: Match[]): Match[] =>
+    before.reduceRight<Match[]>((acc, h) => [m, ...acc].some(x => needs(x, h)) ? [h, ...acc] : acc, []);
+
+/**
+ * For each match `flatten` joins into the level, in its order, the labels of
+ * the matches whose conditions every writing walks before its own: after
+ * `outer`, the matches of its level before it that it needs, with every label
+ * they declare, and at each enclosing level, the match that holds it and what
+ * that one's are (`priorMatches`).
+ */
+const prior = (outer: string[], before: Match[], matches: Match[]): string[][] =>
+    matches.flatMap((m, i) => {
+        const p = [...outer, ...needed(m, [...before, ...matches.slice(0, i)]).flatMap(h => declaredMatches([h]))];
+        return [p, ...m.conditions.flatMap(c => c.type === "existential" && c.exists ? prior([...p, m.unknown.name], [], c.matches) : [])];
+    });
+
+/**
+ * Each negative condition of the level, in the order of `negativesOf`, with
+ * the label of the match it is written on and the labels of the matches whose
+ * conditions every writing walks before it (`holdersOf`).
+ */
+const holdersOf = (matches: Match[]): [string, string[]][] => {
+    const fl = flatten(matches), es = prior([], [], matches);
+    return fl.flatMap((x, i) => negatives(x).map(() => [x.unknown.name, es[i]] as [string, string[]]));
+};
+
+/**
+ * What an excluding feed at a unit's negative condition holds before the
+ * condition's level (`Cut`): `base`, the level's context, the matches the
+ * unit needs with their conditions' states, and the unit's matches; the
+ * matches the conditions still to walk are written on, with the matches
+ * they depend on; and the unit's conditions walked so far, each with the match it is
+ * written on and its state: filtered (`undefined`) or restored, with what the
+ * restoration added.
+ */
+type State = [string, Match[], Match[] | undefined];
+type Cut = { base: Match[]; holders: [string, string[]][]; states: State[] };
+
+/** A condition's state, on what an excluding feed holds so far (`Cut.state`). */
+const cutState = (feed: Match[], [, ns, restored]: State): Match[] =>
+    restored === undefined ? addLast({ type: "existential", exists: false, matches: level(ns) }, feed) : [...feed, ...restored];
+
+/**
+ * An excluding feed at the next condition holds the base, then the state of
+ * each condition walked so far that is written on a match this
+ * condition's depends on (`Cut.feed`).
+ */
+const cutFeed = (c: Cut): Match[] => {
+    const around = (c.holders[0] ?? ["", []])[1];
+    return c.states.filter(([h]) => around.includes(h)).reduce(cutState, c.base);
+};
+
+/** The cut after the next condition, in the state `restored` (`Cut.next`). */
+const cutNext = (c: Cut, ns: Match[], restored: Match[] | undefined): Cut =>
+    ({ base: c.base, holders: c.holders.slice(1), states: [...c.states, [(c.holders[0] ?? ["", []])[0], ns, restored]] });
+
 /*
  * The walk (`levelWalk`, `negWalk`, `projectionWalk`, JinagaSpec/Walk.lean):
  * `levelFeeds`, `negFeeds` and `projectionFeeds`, yielding only the feeds that
  * walk a successor edge, lazily, and entering a branch only when it yields one
  * (`levelWalk_ne_nil`, `negWalk_ne_nil`). `k` walks what follows, and `kg`
- * says whether it can add a feed that walks a successor edge. It makes
- * `buildFeeds`' feeds in the same order (`walkFeeds_eq`).
+ * says whether it can add a feed that walks one. It makes the feeds in the
+ * same order (`walkFeeds_eq`).
+ *
+ * `dependent` says where an excluding feed is cut (jinaga-spec#156). With
+ * `dependent` (`dependentFeeds`, not yet used by reads), it is cut at what its
+ * condition depends on: the level's
+ * context `X` (a child specification's parent feed whole, or the excluding
+ * feed a restoration goes on from), the matches before the unit that it needs
+ * (`needed`) with every condition's state, the unit's matches, and the states
+ * of the unit's conditions written on a match the condition's depends on (`priorMatches`).
+ * Without it, at the feed so far, as written: reads (`buildFeeds`, until
+ * jinaga-spec#156 moves them) and writings (`writtenFeeds`, a rule's), as
+ * jinaga.js does.
  */
 type Walk = (feed: Match[]) => Generator<Match[]>;
 
@@ -122,46 +203,50 @@ type Walk = (feed: Match[]) => Generator<Match[]>;
  */
 export const counter = { built: 0 };
 
-function* levelWalk(k: Walk, kg: boolean, P: Match[], matches: Match[]): Generator<Match[]> {
+export function* levelWalk(dependent: boolean, k: Walk, kg: boolean, X: Match[], P: Match[], before: Match[], matches: Match[]): Generator<Match[]> {
     if (matches.length === 0) { yield* k(P); return; }
     const [m, ...rest] = matches;
     counter.built++;
-    yield* negWalk(Q => levelWalk(k, kg, Q, rest), kg || deepWalks(rest), [...P, ...level([m])], negativesOf([m]));
+    const keep = needed(m, before).flatMap(h => declaredMatches([h]));
+    const cut: Cut = { base: [...X, ...P.filter(x => keep.includes(x.unknown.name)), ...level([m])], holders: holdersOf([m]), states: [] };
+    yield* negWalk(dependent, Q => levelWalk(dependent, k, kg, X, Q, [...before, m], rest), kg || deepWalks(rest), cut, [...P, ...level([m])], negativesOf([m]));
 }
 
-function* negWalk(k: Walk, kg: boolean, Q: Match[], negs: Match[][]): Generator<Match[]> {
+export function* negWalk(dependent: boolean, k: Walk, kg: boolean, c: Cut, Q: Match[], negs: Match[][]): Generator<Match[]> {
     if (negs.length === 0) { yield* k(Q); return; }
     const [ns, ...rest] = negs;
     const after = kg || rest.some(deepWalks);
     const lvl = level(ns);
-    const E = [...Q, ...lvl];
+    const E = [...(dependent ? cutFeed(c) : Q), ...lvl];
+    const R = [...Q, ...lvl];
     counter.built++;
     if (walksSuccessor(E)) yield E;
     if (walksSuccessor(Q) || after) {
         counter.built++;
-        yield* negWalk(k, kg, addLast({ type: "existential", exists: false, matches: lvl }, Q), rest);
+        yield* negWalk(dependent, k, kg, cutNext(c, ns, undefined), addLast({ type: "existential", exists: false, matches: lvl }, Q), rest);
     }
     for (const canceller of negativesOf(ns))
-        if (walksSuccessor(E) || after || deepWalks(canceller))
-            yield* levelWalk(Q2 => negWalk(k, kg, Q2, rest), after, E, canceller);
+        if (walksSuccessor(R) || after || deepWalks(canceller))
+            yield* levelWalk(dependent, Q2 => negWalk(dependent, k, kg, cutNext(c, ns, Q2.slice(Q.length)), Q2, rest), after, E, R, [], canceller);
 }
 
 /**
  * A positive feed, if it walks a successor edge, then the walk of each child
  * specification after it that yields a feed, each going on to the child's own
  * projection. An excluding feed never reaches here, so it carries no child's
- * facts.
+ * facts. A child's excluding feeds hold the parent feed whole.
  */
-const projectionWalk = (projection: Projection): Walk => function* (P) {
+const projectionWalk = (dependent: boolean, projection: Projection): Walk => function* (P) {
     if (walksSuccessor(P)) yield P;
     for (const c of children(projection))
         if (walksSuccessor(P) || deepWalks(c.matches) || projectionGrows(c.projection))
-            yield* levelWalk(projectionWalk(c.projection), projectionGrows(c.projection), P, c.matches);
+            yield* levelWalk(dependent, projectionWalk(dependent, c.projection), projectionGrows(c.projection), P, P, [], c.matches);
 };
 
-/** The partial feeds of a specification the walk builds: each one a feed (`walkFeeds`). */
-export const walk = (specification: Specification): Generator<Match[]> =>
-    levelWalk(projectionWalk(specification.projection), projectionGrows(specification.projection), [], specification.matches);
+/** The partial feeds of a specification the walk builds: each one a feed (`walk`). */
+export const walk = (dependent: boolean, specification: Specification): Generator<Match[]> =>
+    levelWalk(dependent, projectionWalk(dependent, specification.projection), projectionGrows(specification.projection),
+        [], [], [], specification.matches);
 
 /** Matches as a feed of `given`: with the givens they use, and no projection. */
 export const asFeed = (given: { label: Label }[], matches: Match[]): Specification => ({
@@ -170,13 +255,31 @@ export const asFeed = (given: { label: Label }[], matches: Match[]): Specificati
     projection: { type: "composite", components: [] }
 });
 
-/** The feeds of a specification, with no check of its input, lazily, as the walk yields them (`walkFeeds`). */
-export function* walkFeeds(specification: Specification): Generator<Specification> {
-    for (const matches of walk(specification)) yield asFeed(specification.given, matches);
+/**
+ * The feeds of a specification, with no check of its input, lazily, as the
+ * walk yields them, cut either way (`walkFeedsBy`).
+ */
+export function* walkFeedsBy(dependent: boolean, specification: Specification): Generator<Specification> {
+    for (const matches of walk(dependent, specification)) yield asFeed(specification.given, matches);
 }
 
-/** The feeds of a specification, with no check of its input (`walkFeeds`, `buildFeeds`). */
+/** A read's feeds, lazily (`walkFeeds`): cut as written until jinaga-spec#156 moves reads to `dependentFeedsOf`. */
+export const walkFeeds = (specification: Specification): Generator<Specification> => walkFeedsBy(false, specification);
+
+/** A read's feeds, with no check of its input (`walkFeeds`, `buildFeeds`). */
 export const feedsOf = (specification: Specification): Specification[] => [...walkFeeds(specification)];
+
+/**
+ * The feeds of a writing, cut in the order it is written (`writtenFeeds`): a
+ * rule's feeds are these, of each of its writings (`Rule.writingFeeds`).
+ */
+export const writtenFeedsOf = (specification: Specification): Specification[] => [...walkFeedsBy(false, specification)];
+
+/**
+ * A read's feeds cut at what each condition depends on (`dependentFeeds`,
+ * jinaga-spec#156), with no check of its input.
+ */
+export const dependentFeedsOf = (specification: Specification): Specification[] => [...walkFeedsBy(true, specification)];
 
 export function buildFeeds(specification: Specification): Specification[] {
     // The theorems assume every descendant is well formed (`isWellFormedDeep`).

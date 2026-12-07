@@ -62,7 +62,7 @@ and the libraries now port from it:
 | `JinagaSpec/Store.lean` | The graph a rule runs on while its fact is under authorization, and the boundary `tailReadsGiven` decides. |
 | `JinagaSpec/Candidates.lean`, `Reorder.lean` | `candidates`: the inverses of a specification, each reordered to start at the new fact. |
 | `JinagaSpec/Exact.lean` | `changes`: the exact inverses, which report adds and removes from one read each, and a stream that applies them. |
-| `JinagaSpec/Feeds.lean`, `Cursor.lean` | `buildFeeds`: the ordinary, excluding and restoring feeds of a specification, and what they deliver; paging a feed by bookmark, as jinaga-server does. |
+| `JinagaSpec/Feeds.lean`, `Cursor.lean` | `buildFeeds`: the ordinary, excluding and restoring feeds of a specification, and what they deliver; `dependentFeeds`: the same with each excluding feed cut at what its condition depends on (jinaga-spec#156, not yet used by reads); paging a feed by bookmark, as jinaga-server does. |
 | `JinagaSpec/Connected.lean` | `isConnectedDeep`: the check that no feed is a product of two chains, which `buildFeeds` needs (`isConnectedDeep_iff`). |
 | `JinagaSpec/Maintain.lean` | A stream that re-checks candidates after each batch. |
 | `JinagaSpec/GivenConditions.lean` | Conditions on a given, and their reduction to a match. |

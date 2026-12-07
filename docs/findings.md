@@ -4438,8 +4438,10 @@ The sequences are a level's matches, a match's walked conditions, and a
 positive condition's lifted matches. Each nested sequence is ordered in the
 context of the partial feeds that enter it (`levelThrough`, `negThrough`):
 a child specification after its parent's feeds, a restored level after the
-feed it restores. This is exact: a prototype matched every order of every
-sequence on the vectors' shares and 300 random nested specifications (scratchpad only, not a check).
+feed it restores. That this loses no feed is the claim `Rule.LosesNoFeed`,
+not proved: it is checked on the established vectors that set `claims`
+(and a scratchpad prototype matched every order of every sequence on the
+vectors' shares and 300 random nested specifications, not a check).
 `isFeedable`, `Tupled` and T6 are untouched.
 
 **Decisions, with the requirement each follows from:**
@@ -4453,11 +4455,24 @@ sequence on the vectors' shares and 300 random nested specifications (scratchpad
   at the top level. A top-level-only version was rejected: it proves less
   and leaves the nested loss. Without the context, `child-context` (the
   child's album and author joined only through the parent's key) loses
-  three feeds, and a restored copy of `album` loses one.
-- **The policy bounds the cost (R4).** At most `2ⁿ · n` steps per sequence
-  of `n` items, paid once, at policy load. The writings are no more than
-  `cutOrders`' were: one order per set and cut, the other items in one
-  writing. So `Specification.writingBound` still bounds them.
+  three feeds; without the context entering a match's conditions,
+  `restored-album` (`albumIn`'s matches restored under a site's quarantine)
+  loses all 35 writing feeds.
+- **The cost is paid at policy load (R4), and it is exponential.** A
+  sequence none of whose items cuts is not enumerated: its first order, each
+  item in its only writing (`load-many-plain-matches`, 33 plain matches, one
+  writing). A sequence of `n` items some of which cut fills `2ⁿ` sets, and
+  for each set it reaches, calls `writes` and `ok` once per item
+  (memoized): exponential in the number of items of one walked sequence
+  that has a cut. Nothing bounds `n`: since jinaga-spec#134 phase 2 no rule
+  is refused for its size, so a rule with one cut and many matches on one
+  level makes policy load slow, and in the port, past about 31 items, fail
+  (an array of `2ⁿ` sets). The writings are no more than `cutOrders`' were:
+  one order per set and cut, the other items in one writing. Restricting
+  the sets to the items that cut is not exact: a match with no negative
+  condition, placed before a cut, can join the cut's feed or make it a
+  product (the banner of `album` does, under the user's author), so where
+  it goes matters.
 
 **Rejected designs:**
 - **Keep each joined feed of every writing** (per-feed filtering). It keeps
@@ -6331,6 +6346,237 @@ histories 338 s, so about 8,400 s per seed of 1000; `check-inverse 1` 186 s;
 `Rule.feeds` recomputed on each read most of the rest; of `check-feeds`,
 `caughtOn` (the mutant scores) about 80%, and the writing bound and the flat
 search almost none.
+
+### Excluding feeds cut at what each condition depends on (jinaga-spec#156, option 2, 2026-12-07)
+
+**The problem.** Cut as written, an excluding feed holds everything written
+before its negative condition. So a read's feeds depend on the order of its
+matches and conditions beyond feed identity, and for matches its admission
+does too (#156, counterexamples 1 and 2). That breaks R1 for reads, and
+blocks a reordering generator of `SameRead` (#155).
+
+**The cut** (`Cut`, `Cut.unit`, `Cut.feed`, `Cut.next`, `Feeds.lean`;
+`levelFeeds dep`/`negFeeds dep` with `dep = true`; the maintainer approved
+option 2, STRICT variant). Filtered, restored and complete feeds are
+unchanged. The excluding feed of negative condition `c` on flattened match
+`x` of unit `m` is the cut's base, then the state of each condition walked so
+far on a match `x` depends on within the unit (`priorMatches`, below), then
+`level c`. The base is:
+
+* the level's context `X`: `[]` at the top; inside a child specification, the
+  whole parent feed (pinned); in a restoration, the excluding feed it
+  restores;
+* the matches before `m` that `m` needs, directly or through others of them
+  (`needed`, by `Match.needs` over every condition, negative ones included),
+  each with the states of its conditions: filters, and a restoration's
+  chain, since a needed match's labels declared at any depth are kept
+  (`declaredMatches`);
+* `level [m]`, all of the unit's matches, without states.
+
+`m`'s own other negative conditions are dropped. A condition on a match `x`
+nested in a positive existential condition of `m` keeps the states of the
+conditions on the matches whose conditions every writing walks before `x`'s
+(`holdersOf`, `priorMatches`): those that enclose `x` and, at each enclosing
+level, the earlier matches of that level the path to `x` needs (`needed`),
+with everything they declare, the rule the cut already applies between
+units.
+
+**Corrected 2026-12-07: a needed sibling inside a unit keeps its states.**
+The first version kept only the states of the matches enclosing `x`. That is
+false of statement 5 on a well-formed read (vector
+`needed-sibling-in-a-unit`):
+
+```
+(g: Group) {
+  a: Folder [ a->group = g,
+    E { c: Section [ c->folder = a, !E { z: Archived [ z->section = c ] } ]
+        b: Document [ b->section = c, !E { y: Hidden [ y->document = b ] } ] } ]
+} => a
+```
+
+The hiding's excluding feed was `{a, c, b, y}`, `c` unfiltered. `b` names
+`c`, so every writing puts `c` first and walks `z` before `y`: every
+writing's feed there is `{a, c !z, b, y}`. A rule sharing the read would not
+establish the dependent feed, so the read would be refused where cut as
+written it is admitted: the change would not be monotone. Decided from R1
+(only feeds some writing has may be admitted): keep the needed siblings'
+states (`priorMatches`), not restate the theorem. Cover, page, antitone and
+deferral held of the first version on that vector; only statement 5 failed.
+The correction changes no other vector's feeds, the five fixed-seed random
+ones included. The first version is the mutant "within a unit, keep only the
+enclosing matches' states", caught by `needed-sibling-in-a-unit` alone.
+
+**Where it lives.** `buildFeedsBy dep` is generic. `writtenFeeds` (rules:
+`Rule.writingFeeds`, `isFeedable`) and `buildFeeds` (reads, for now) are
+`buildFeedsBy false`; `dependentFeeds` is `buildFeedsBy true`. The walk is
+generic too (`walkFeedsBy dep`). The rule side is unchanged by design: its
+writings already cover every order. `buildFeeds` is **not yet** switched to
+`dependentFeeds`; the switch waits on the statements listed open below.
+
+**Proved, for both cuts.** `walkFeeds_eq`, `levelWalk_ne_nil` and
+`negWalk_ne_nil` (the walk makes the same feeds and enters no barren
+branch); `levelFeeds_shape`, `negFeeds_shape`, `projectionFeeds_shape` and
+`buildFeedsBy_feedShape` (append-only shape, which `feed_antitone` takes).
+For `dep = false` every other feed theorem keeps its statement;
+`levelFeeds_written` and `negFeeds_written` show that the new arguments are
+not read.
+
+**Open: checked on every feed vector (37, the random ones included), not
+proved for `dependentFeeds`.**
+
+1. `feeds_cover`, same statement. It needs a restriction lemma: every
+   solution of the feed so far restricts to a solution of `Cut.feed`, and the
+   condition's level is scoped in the givens and the cut's labels. It also
+   needs a chain-based `mem_buildFeeds`: with the parent pinned, a child's
+   feeds are not the flat feeds of a descendant (`Projection.paths`
+   concatenates).
+2. `feeds_defer`. The design study expected the positional statement to be
+   false under option 2. No vector refutes it. On every feed vector the
+   positional check finds no violation in the dependent feeds. The argument:
+   a feed that does not bind `m` passes `m`'s conditions vacuously, and one
+   that binds it holds `m`'s state. The dependency statement the check also
+   tests holds on every vector (`violationsOn true`: binding `m` with what it
+   needs, and going on to a match that needs it). Neither is proved, so the
+   statement was not restated.
+3. `feeds_local`, `buildFeeds_nodup`, `buildFeeds_relabel` and
+   `buildFeeds_legal`, and so the `_renamed` corollaries. The renaming ones
+   need `needed` and `holdersOf` to commute with renaming.
+4. `buildFeeds_reorders`, with `ReadStep.reorder` (#155): the two orders of a
+   legal reordering have dependent feeds of the same keys. It needs three
+   things:
+   * a reordering relation;
+   * that the dependent feeds of the two orders are equal up to the order of
+     their matches;
+   * that the key is invariant under that (`canonKey_complete` gives this
+     last step).
+5. Every dependent feed has the key of a feed of some writing of the read, so
+   a rule that shares the read already establishes it. Checked by
+   `lake exe vectors` on every feed vector, and by `check-feeds`. Its last
+   step is proved: `Specification.sameFeed_of_levelRel` (a form reads a
+   level's existential conditions as one set, `LevelRel`, so a filter
+   written on another match, or matches in another order, change no key).
+   The rest is a simulation, planned below.
+6. (Optional) each dependent excluding feed restricts today's.
+
+**Theorem 5: the plan of its proof** (2026-12-07; not started beyond its
+last step). The statement: for `s` with every descendant well formed and
+declaring each label once, every `f ∈ dependentFeeds s` has a writing `w`
+(`s.Reorders w`, every descendant of `w` well formed) and an
+`f' ∈ writtenFeeds w` with `f.feedKey = f'.feedKey`. Over `s.Reorders`, not
+`Specification.writings`: that `cutOrders` loses no feed up to equivalence
+is the open claim of jinaga-spec#104, so the link to the enumerated writings
+rests on it, and on the vectors' check. The writing depends on the feed: at
+the condition's level, the unit's needed matches first, then the unit, the
+rest after; inside the unit, the path to the condition's match first at each
+level, after the siblings it needs; on the match, the condition first among
+its own negative ones; and likewise at each enclosing restoration's level.
+Each choice keeps scope, since a match moves only after what it needs. The
+pieces:
+
+* **Completions** (`levelDone`, `negDone`): the feeds a walk hands its
+  continuation, which depend on neither the cut, `X` nor `before`, and on
+  the prefix only as a prefix (`levelDone P ms = (levelDone [] ms).map (P ++ ·)`,
+  since `addLast` on a nonempty suffix stays in it). Every completion reaches
+  the continuation, for either cut.
+* **The cut as a restriction**: in `negFeeds dep k c Q`, `Q` is
+  `c.states.foldl Cut.state (P ++ level [m])` and `c.base` is
+  `X ++ P|needed ++ level [m]`; `P` is the level's start followed by one
+  completion segment per unit before, and `P|needed` keeps exactly the needed
+  units' segments (labels declared once).
+* **The order inside a unit**: for the tree order above, `negativesOf [m']`
+  is the conditions written on `priorMatches` (in their order), then the
+  condition, then the rest; so walking `m'` written reaches the condition
+  with the prior states only.
+* **A simulation** by induction on the walk, with an oracle per level: for
+  every legal order of the level, some writing whose written walk reaches it
+  from a start of the same form (`LevelRel id`) as the dependent `X`. Top
+  level: the writing is `s` with that order. A restoration's level: derived
+  from its unit's oracle, walking the prior conditions with the dependent
+  walk's choices (completions transfer by the prefix lemma). A child's level:
+  the parent's completion, unchanged.
+* **The last step**: `foldl Cut.state` and `level` commute with `LevelRel id`
+  up to the order of matches and the match a filter is on;
+  `sameFeed_of_levelRel` and `feedKey_eq_iff` give the key.
+
+Status: only the last step is proved. The rest is estimated as large as
+`Proofs/Cover.lean` or larger; the same restriction lemma and completions are
+what `feeds_cover`, `feeds_defer` and `buildFeeds_nodup` need for the
+dependent cut.
+
+**Mutants** (`DepMutant`, `CheckFeeds.lean`), each caught by a named vector:
+
+| Mutant | Vector | Statement it breaks |
+|---|---|---|
+| cut at the whole feed so far, as written | `tagged-documents`, `tagged-documents-tag-first`, `deleted-or-archived`, `archived-or-deleted` | the two orders' keys (4) |
+| only the matches the unit names | `hidden-comment-in-a-folder` | writing keys (5) |
+| a needed match without its conditions' states | `hidden-comment-on-a-deleted-document` | deferral (2), writing keys (5) |
+| only the condition's match of its unit (not STRICT) | `sibling-conditions`, `sibling-conditions-share-a-name`, `candidate-taken`, `needed-sibling-in-a-unit` | writing keys (5) |
+| a child's cut without the whole parent feed | `child-of-excluded`, `repeated-label-with-next` | writing keys (5) |
+| within a unit, only the enclosing matches' states | `needed-sibling-in-a-unit` | writing keys (5) |
+
+Four of the six are caught only by statement 5: cover, page and antitone
+hold of them. So statement 5 is what pins the cut down, and the one to prove
+first.
+
+**Vectors.** The feed vectors gain `dependentFeeds`. The four counterexample
+vectors also gain `reordered`, `reorderedSameKeys` (true) and
+`reorderedSameKeysAsWritten` (false). Two established vectors decide
+counterexample 1 under its rule (`documentsWithTags`). With the tag written
+first, the read is refused as written (`readAdmitted: false`) and admitted cut
+at dependencies (`dependentReadAdmitted: true`). The existing `feeds` and
+`built` are unchanged, since `buildFeeds` is not switched. After the switch,
+`predecessor-then-deleted`'s excluding feed shrinks from 3 matches to 2.
+
+**Measured** before the proofs, on 67 specifications (the vectors and the
+counterexamples) with 20 random legal reorderings each:
+
+* Cut as written, feed keys varied with the order on 9 specifications. Cut at
+  dependencies, they varied on none.
+* Every dependent feed was shared by its own rule.
+* 56 of 67 specifications had identical feeds either way.
+* There were 233 feeds either way. As written they had 223 distinct keys and
+  a total size of 856; at dependencies, 208 and 766.
+
+**jinaga.js** (recorded, not filed). jinaga.js 6.18.0 cuts as written:
+
+* `addExclusion` (`src/specification/feeds.ts:235-257`) builds the excluding
+  feed from the whole specification so far;
+* `addConditions` (`:158-215`) adds each earlier condition as a filter.
+
+`run-feed-vectors.ts`, run against jinaga.js, names the four counterexample
+vectors in `jinagaCutsAsWritten`. On them, jinaga.js's two orders give feeds
+of different keys: they agree with `reorderedSameKeysAsWritten`, not with
+`reorderedSameKeys`. Its feeds still cover all 37 vectors. Once reads move to
+the dependent cut, a jinaga.js client and its replicator need the same cut.
+Otherwise a read written in one order asks for feeds the other side does not
+know.
+
+**Wire consequence.** Feed hashes change once, for reads whose excluding
+feeds shrink. jinaga-server builds no feeds of its own: it runs jinaga.js's
+`buildFeeds` and returns their hashes. So it needs only a dependency bump and
+a re-sync of stored bookmarks.
+
+**Decisions**, made from the requirements:
+
+* R1 (every writing of a read means the same): the cut is at dependencies,
+  not at position, so a legal reordering cannot change which facts a
+  condition's feed carries. This is statement 4: checked, and measured on 0
+  of 67.
+* R2 (one feed, one identity): option 2 rather than option 3 (hoisting on the
+  rule side), which fixes the decision but not the feed identity.
+* R3 (no arbitrary limits): no bound on depth or on the number of conditions;
+  the closure is computed, not truncated.
+* R4 (the policy bounds cost; label only after a size check): option 2 rather
+  than option 1 (feeds from the normal form), which labels the whole read
+  before any size check. The dependent feeds are computed in the written
+  order, with no labelling.
+* The states of a needed match are kept whole, filters and restoration
+  chains. Dropping them is the mutant `hidden-comment-on-a-deleted-document`
+  catches, a deferral bug.
+* A child specification keeps the whole parent feed. Cutting it to what the
+  child's unit needs gives feeds that no writing of the rule has.
+* `buildFeeds` is not switched until statements 1 to 5 are proved. A switch
+  changes feed hashes on the wire, so it should happen once, with the proofs.
 
 ## Where the proof effort went
 

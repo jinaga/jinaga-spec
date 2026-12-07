@@ -58,24 +58,34 @@ mutual
   /-- `levelFeeds`, yielding only the feeds that walk a successor edge. `k`
   is the walk of what follows the level, and `kg` whether it can add a feed
   that walks one. -/
-  def levelWalk (k : List Match → List (List Match)) (kg : Bool) (P : List Match) : List Match → List (List Match)
+  def levelWalk (dep : Bool) (k : List Match → List (List Match)) (kg : Bool) (X P before : List Match) :
+      List Match → List (List Match)
     | [] => k P
-    | m :: rest => negWalk (fun Q => levelWalk k kg Q rest) (kg || deepWalks rest) (P ++ level [m]) (negativesOf [m])
+    | m :: rest =>
+      negWalk dep (fun Q => levelWalk dep k kg X Q (before ++ [m]) rest) (kg || deepWalks rest)
+        (Cut.unit X P before m)
+        (P ++ level [m]) (negativesOf [m])
   termination_by ms => (sizeOf ms, 0)
   decreasing_by level_decreasing
 
   /-- `negFeeds`, yielding only the feeds that walk a successor edge: the
   excluding feed if it walks one, and each branch, filtered or restored, only
-  if it yields a feed. -/
-  def negWalk (k : List Match → List (List Match)) (kg : Bool) (Q : List Match) : List (List Match) → List (List Match)
+  if it yields a feed. A restored branch goes on from the feed so far
+  restored (`R`), so it yields one when that feed walks a successor edge, or
+  what the branch adds does. -/
+  def negWalk (dep : Bool) (k : List Match → List (List Match)) (kg : Bool) (c : Cut) (Q : List Match) :
+      List (List Match) → List (List Match)
     | [] => k Q
     | ns :: rest =>
       let after := kg || rest.any deepWalks
-      let E := Q ++ level ns
+      let E := (if dep then c.feed else Q) ++ level ns
+      let R := Q ++ level ns
       (if walksSuccessor E then [E] else []) ++
-        ((if walksSuccessor Q || after then negWalk k kg (addLast (.existential false (level ns)) Q) rest else []) ++
+        ((if walksSuccessor Q || after then negWalk dep k kg (c.next ns none) (addLast (.existential false (level ns)) Q) rest
+          else []) ++
           (negativesOf ns).attach.flatMap fun ⟨ns', _h⟩ =>
-            if walksSuccessor E || after || deepWalks ns' then levelWalk (fun Q' => negWalk k kg Q' rest) after E ns'
+            if walksSuccessor R || after || deepWalks ns' then
+              levelWalk dep (fun Q' => negWalk dep k kg (c.next ns (some (Q'.drop Q.length))) Q' rest) after E R [] ns'
             else [])
   termination_by negs => (maxSize negs, negs.length)
   decreasing_by neg_decreasing
@@ -84,20 +94,24 @@ end
 /-- `projectionFeeds`, yielding only the feeds that walk a successor edge:
 the positive feed if it walks one, and each child specification's walk only
 if it yields a feed. -/
-def projectionWalk : Projection → List Match → List (List Match)
+def projectionWalk (dep : Bool) : Projection → List Match → List (List Match)
   | p, P => (if walksSuccessor P then [P] else []) ++ p.children.attach.flatMap fun ⟨c, _⟩ =>
-      if walksSuccessor P || deepWalks c.1 || projectionGrows c.2 then levelWalk (projectionWalk c.2) (projectionGrows c.2) P c.1
+      if walksSuccessor P || deepWalks c.1 || projectionGrows c.2 then
+        levelWalk dep (projectionWalk dep c.2) (projectionGrows c.2) P P [] c.1
       else []
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
 
 /-- **The walk**: the partial feeds of a specification it builds, each one a
-feed (`walkFeeds`). -/
-def walk (s : Specification) : List (List Match) :=
-  levelWalk (projectionWalk s.projection) (projectionGrows s.projection) [] s.matchList
+feed (`walkFeedsBy`). -/
+def walk (dep : Bool) (s : Specification) : List (List Match) :=
+  levelWalk dep (projectionWalk dep s.projection) (projectionGrows s.projection) [] [] [] s.matchList
 
-/-- The feeds of a specification, as `buildFeeds` makes them (`walkFeeds_eq`),
+/-- The feeds of a specification, as `buildFeedsBy` makes them (`walkFeeds_eq`),
 entering no branch that yields none. -/
-def walkFeeds (s : Specification) : List Specification := (walk s).map (asFeed s.given)
+def walkFeedsBy (dep : Bool) (s : Specification) : List Specification := (walk dep s).map (asFeed s.given)
+
+/-- A read's feeds, as `buildFeeds` makes them (`walkFeeds_eq`). -/
+abbrev walkFeeds : Specification → List Specification := walkFeedsBy false
 
 end JinagaSpec
