@@ -135,7 +135,7 @@ decreasing_by all_goals exact Projection.sizeOf_children ‹_›
 /-- **The walk makes `buildFeeds`' feeds**, in the same order: those of the
 partial feeds `buildFeeds` builds that it keeps. -/
 theorem walkFeeds_eq (s : Specification) : walkFeeds s = buildFeeds s := by
-  rw [walkFeeds, buildFeeds, feedsOf, List.filter_map, (levelWalk_eq _ _ _ (fun Q => (projectionWalk_eq _ Q).1)
+  rw [walkFeeds, walk, buildFeeds, feedsOf, List.filter_map, (levelWalk_eq _ _ _ (fun Q => (projectionWalk_eq _ Q).1)
     (fun Q => (projectionWalk_eq _ Q).2) [] s.matchList).1]
   rfl
 

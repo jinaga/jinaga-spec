@@ -93,9 +93,13 @@ def projectionWalk : Projection → List Match → List (List Match)
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
 
-/-- **The walk**: the feeds of a specification, as `buildFeeds` makes them
-(`walkFeeds_eq`), built without a partial feed `buildFeeds` drops. -/
-def walkFeeds (s : Specification) : List Specification :=
-  (levelWalk (projectionWalk s.projection) (projectionGrows s.projection) [] s.matchList).map (asFeed s.given)
+/-- **The walk**: the partial feeds of a specification it builds, each one a
+feed (`walkFeeds`). -/
+def walk (s : Specification) : List (List Match) :=
+  levelWalk (projectionWalk s.projection) (projectionGrows s.projection) [] s.matchList
+
+/-- The feeds of a specification, as `buildFeeds` makes them (`walkFeeds_eq`),
+built without a partial feed `buildFeeds` drops. -/
+def walkFeeds (s : Specification) : List Specification := (walk s).map (asFeed s.given)
 
 end JinagaSpec

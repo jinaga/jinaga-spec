@@ -50,7 +50,6 @@ type Component = { type: "specification"; name: string; matches: Match[]; projec
     { type: "fact" | "field" | "hash" | "time"; name: string; label: string };
 type Projection = { type: "composite"; components: Component[] } | { type: "fact" | "field" | "hash" | "time"; label: string };
 type Specification = { given: Given[]; matches: Match[]; projection: Projection };
-type Continuation = (feed: Match[]) => Match[][];
 
 const isPath = (c: Condition): c is PathCondition => c.type === "path";
 export const negatives = (m: Match): Match[][] =>
@@ -84,30 +83,17 @@ function addLast(condition: Condition, feed: Match[]): Match[] {
     return feed.map((m, i) => i === feed.length - 1 ? { ...m, conditions: [...m.conditions, condition] } : m);
 }
 
-/** The feeds of a level after the partial feed `P`; completed feeds go to `k`. */
-function levelFeeds(k: Continuation, P: Match[], matches: Match[]): Match[][] {
-    if (matches.length === 0) return k(P);
-    const [m, ...rest] = matches;
-    return negFeeds(Q => levelFeeds(k, Q, rest), [...P, ...level([m])], negativesOf([m]));
-}
+/** Some match of the partial feed walks a successor edge (`walksSuccessor`). */
+const walksSuccessor = (ms: Match[]): boolean =>
+    ms.some(m => m.conditions.some(c => isPath(c) && c.rolesLeft.length > 0));
 
-/** The feeds of the partial feed `Q` with the negative conditions `negs` to walk. */
-function negFeeds(k: Continuation, Q: Match[], negs: Match[][]): Match[][] {
-    if (negs.length === 0) return k(Q);
-    const [ns, ...rest] = negs;
-    const lvl = level(ns);
-    const filter: Condition = { type: "existential", exists: false, matches: lvl };
-    return [
-        [...Q, ...lvl],
-        ...negFeeds(k, addLast(filter, Q), rest),
-        ...negativesOf(ns).flatMap(canceller =>
-            levelFeeds(Q2 => negFeeds(k, Q2, rest), [...Q, ...lvl], canceller))
-    ];
-}
-
-/** A feed that walks no successor edge delivers only what a replica already holds. */
-const traversesSuccessors = (feed: Specification) =>
-    feed.matches.some(m => m.conditions.some(c => isPath(c) && c.rolesLeft.length > 0));
+/**
+ * Some match of the level, or of one of its negative conditions at any depth,
+ * walks a successor edge (`deepWalks`): whether a walk through it can add a
+ * feed that walks one.
+ */
+const deepWalks = (matches: Match[]): boolean =>
+    walksSuccessor(level(matches)) || negativesOf(matches).some(deepWalks);
 
 /** A projection's child specifications. */
 const children = (projection: Projection): { matches: Match[]; projection: Projection }[] =>
@@ -115,13 +101,56 @@ const children = (projection: Projection): { matches: Match[]; projection: Proje
         ? projection.components.flatMap(c => c.type === "specification" ? [{ matches: c.matches, projection: c.projection }] : [])
         : [];
 
-/**
- * A positive feed, one that completes its level, then the feeds of each child
- * specification walked after it, each going on to the child's own projection.
- * An excluding feed never reaches here, so it carries no child's facts.
+/** Some child specification, at any depth, can add a feed that walks a successor edge (`projectionGrows`). */
+const projectionGrows = (projection: Projection): boolean =>
+    children(projection).some(c => deepWalks(c.matches) || projectionGrows(c.projection));
+
+/*
+ * The walk (`levelWalk`, `negWalk`, `projectionWalk`, JinagaSpec/Walk.lean):
+ * `levelFeeds`, `negFeeds` and `projectionFeeds`, yielding only the feeds that
+ * walk a successor edge, lazily, and entering a branch only when it yields one
+ * (`levelWalk_ne_nil`, `negWalk_ne_nil`). `k` walks what follows, and `kg`
+ * says whether it can add a feed that walks a successor edge. It makes
+ * `buildFeeds`' feeds in the same order (`walkFeeds_eq`).
  */
-const projectionFeeds = (projection: Projection): Continuation => P =>
-    [P, ...children(projection).flatMap(c => levelFeeds(projectionFeeds(c.projection), P, c.matches))];
+type Walk = (feed: Match[]) => Generator<Match[]>;
+
+function* levelWalk(k: Walk, kg: boolean, P: Match[], matches: Match[]): Generator<Match[]> {
+    if (matches.length === 0) { yield* k(P); return; }
+    const [m, ...rest] = matches;
+    yield* negWalk(Q => levelWalk(k, kg, Q, rest), kg || deepWalks(rest), [...P, ...level([m])], negativesOf([m]));
+}
+
+function* negWalk(k: Walk, kg: boolean, Q: Match[], negs: Match[][]): Generator<Match[]> {
+    if (negs.length === 0) { yield* k(Q); return; }
+    const [ns, ...rest] = negs;
+    const after = kg || rest.some(deepWalks);
+    const lvl = level(ns);
+    const E = [...Q, ...lvl];
+    if (walksSuccessor(E)) yield E;
+    if (walksSuccessor(Q) || after)
+        yield* negWalk(k, kg, addLast({ type: "existential", exists: false, matches: lvl }, Q), rest);
+    for (const canceller of negativesOf(ns))
+        if (walksSuccessor(E) || after || deepWalks(canceller))
+            yield* levelWalk(Q2 => negWalk(k, kg, Q2, rest), after, E, canceller);
+}
+
+/**
+ * A positive feed, if it walks a successor edge, then the walk of each child
+ * specification after it that yields a feed, each going on to the child's own
+ * projection. An excluding feed never reaches here, so it carries no child's
+ * facts.
+ */
+const projectionWalk = (projection: Projection): Walk => function* (P) {
+    if (walksSuccessor(P)) yield P;
+    for (const c of children(projection))
+        if (walksSuccessor(P) || deepWalks(c.matches) || projectionGrows(c.projection))
+            yield* levelWalk(projectionWalk(c.projection), projectionGrows(c.projection), P, c.matches);
+};
+
+/** The partial feeds of a specification the walk builds: each one a feed (`walkFeeds`). */
+export const walk = (specification: Specification): Generator<Match[]> =>
+    levelWalk(projectionWalk(specification.projection), projectionGrows(specification.projection), [], specification.matches);
 
 /** Matches as a feed of `given`: with the givens they use, and no projection. */
 export const asFeed = (given: { label: Label }[], matches: Match[]): Specification => ({
@@ -130,12 +159,13 @@ export const asFeed = (given: { label: Label }[], matches: Match[]): Specificati
     projection: { type: "composite", components: [] }
 });
 
-/** The feeds of a specification, with no check of its input. */
-export function feedsOf(specification: Specification): Specification[] {
-    return levelFeeds(projectionFeeds(specification.projection), [], specification.matches)
-        .map(matches => asFeed(specification.given, matches))
-        .filter(traversesSuccessors);
+/** The feeds of a specification, with no check of its input, lazily, as the walk yields them (`walkFeeds`). */
+export function* walkFeeds(specification: Specification): Generator<Specification> {
+    for (const matches of walk(specification)) yield asFeed(specification.given, matches);
 }
+
+/** The feeds of a specification, with no check of its input (`walkFeeds`, `buildFeeds`). */
+export const feedsOf = (specification: Specification): Specification[] => [...walkFeeds(specification)];
 
 export function buildFeeds(specification: Specification): Specification[] {
     // The theorems assume every descendant is well formed (`isWellFormedDeep`).
