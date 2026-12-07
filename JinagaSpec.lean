@@ -121,5 +121,7 @@ import JinagaSpec.NormalFormCases
 import JinagaSpec.FeedIdentity
 import JinagaSpec.Proofs.FeedIdentity
 import JinagaSpec.Proofs.FormRewrites
+import JinagaSpec.Proofs.Relabel
+import JinagaSpec.Proofs.ReadClass
 import JinagaSpec.FeedIdentityCases
 import JinagaSpec.Sha512
