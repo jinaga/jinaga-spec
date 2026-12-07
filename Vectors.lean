@@ -1192,7 +1192,10 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
     (if c.connectable then [("connectable", Json.bool (m.connectable c.rule))] else []) ++ texts ++ request ++ read ++ rewritten)
 
 /-- The writings mutant family with no change is `Rule.writingFeeds`; each
-case catches the mutants it names, and every mutant is caught by some case. -/
+case catches the mutants it names; on the cases that ask, `Rule.LosesNoFeed`
+and `Rule.KeepsItsFeeds` hold, and each writings mutant they catch breaks one
+(but the one that keeps each joined feed of every writing, which T6 rules
+out); and every mutant is caught by some case. -/
 def checkEstablishedCases : IO Unit := do
   for c in establishedCases do
     unless writingFeedsBy prefixOrders id c.rule == c.rule.writingFeeds do
@@ -1203,6 +1206,14 @@ def checkEstablishedCases : IO Unit := do
       | some (_, m) =>
         unless establishedVector c m != establishedVector c do
           throw <| IO.userError s!"established case {c.name} does not catch the mutant \"{label}\""
+  for c in establishedCases.filter (·.claims) do
+    let holds (ws : List Specification) := losesNoFeedWith ws c.rule && keepsItsFeedsWith ws c.rule
+    unless holds c.rule.writingFeeds do
+      throw <| IO.userError s!"established case {c.name}: Rule.LosesNoFeed or Rule.KeepsItsFeeds fails"
+    for label in c.catches.filter fun l => l.startsWith "writings:" && l != "writings: keep each joined feed of every writing" do
+      if let some (_, m) := establishedMutants.find? (·.1 == label) then
+        if holds (m.writingFeeds c.rule) then
+          throw <| IO.userError s!"established case {c.name}: the mutant \"{label}\" keeps Rule.LosesNoFeed and Rule.KeepsItsFeeds"
   for (label, _) in establishedMutants do
     unless establishedCases.any (·.catches.contains label) do
       throw <| IO.userError s!"no established vector catches the mutant \"{label}\""

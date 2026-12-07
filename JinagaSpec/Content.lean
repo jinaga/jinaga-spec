@@ -301,6 +301,25 @@ connects every feed (jinaga-spec#104): what Tupled(u, G) reads
 (`Policy.Tupled`). -/
 def Rule.writingFeeds (R : Rule) : List Specification := R.connectedWritings.flatMap Specification.feeds
 
+/-- **The writings lose no feed** (jinaga-spec#145, item 1): every feed of a
+writing of the rule's collapsed normal form, renamed legally and reordered at
+any level, well formed and joining every feed, has the key of a writing feed.
+The writings take only some orders of each sequence (`prefixOrders`); this
+says the orders not taken add no feed. Stated, not proved: it is checked on
+the established vectors (`losesNoFeedWith`, `ContentMutants.lean`). -/
+def Rule.LosesNoFeed (R : Rule) : Prop :=
+  ∀ w, R.share.normalize.collapsed.Rewrites w → isWellFormedDeep w = true → w.isFeedable = true →
+    ∀ f ∈ w.feeds, ∃ f' ∈ R.writingFeeds, f'.feedKey = f.feedKey
+
+/-- **A rule keeps its own feeds** (jinaga-spec#145, item 2, T7 for a rule
+as written): if the rule's share specification, collapsed, is well formed and
+joins every feed, each of its feeds has the key of a writing feed. Stated,
+not proved: it is checked on the established vectors (`keepsItsFeedsWith`,
+`ContentMutants.lean`). -/
+def Rule.KeepsItsFeeds (R : Rule) : Prop :=
+  isWellFormedDeep R.share = true → R.share.collapsed.isFeedable = true →
+    ∀ f ∈ R.share.collapsed.feeds, ∃ f' ∈ R.writingFeeds, f'.feedKey = f.feedKey
+
 /-- The rule's **established feeds** (jinaga-spec#134): one feed of each
 class of its writing feeds (`Rule.writingFeeds`), two being one class when
 they use the same givens and are equivalent with each given paired with

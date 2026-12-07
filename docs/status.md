@@ -247,8 +247,10 @@ last checked; check the issue before acting on one.
   `m` = 4. It needs no fuel, so the fuel and its refusal
   (`normalizationTooCostly`) are removed. A legal renaming is a function of
   names; one that names two sibling scopes' labels of one name apart is not
-  covered. That the cut orders and the deduplication lose no feed is
-  checked, not proved. Chosen without the user (the session could not ask);
+  covered. The cut orders lost feeds (jinaga-spec#145): a set's first
+  order can cut a product. They are now taken by reachable prefix sets, in
+  context (`prefixOrders`). That they lose no feed (`Rule.LosesNoFeed`) is
+  stated and checked on vectors, not proved. Chosen without the user (the session could not ask);
   to be confirmed.
 - **A policy is validated when it is loaded** (jinaga-spec#101, decided
   2026-12-04). `Policy.check` (`Content.lean`) names the first rule that
@@ -494,8 +496,9 @@ last checked; check the issue before acting on one.
   apart); canonical keys replaced `Form.equiv` (jinaga-spec#114); that a writing reads as
   the rule does is checked (`Specification.readsAs`), not proved (its forms
   are equivalent, `Specification.form_rewrites`, jinaga-spec#130); that the
-  cut orders and the deduplication lose no feed is checked (`check-feeds`),
-  not proved. jinaga/jinaga.js#480 waits on the decision.
+  writings lose no feed (`Rule.LosesNoFeed`) and T7 for a rule as written
+  (`Rule.KeepsItsFeeds`) are stated and checked on the established vectors
+  that set `claims`, not proved (jinaga-spec#145). jinaga/jinaga.js#480 waits on the decision.
 - jinaga-spec#45: superseded by jinaga-spec#60 (2026-11-24). Unused givens
   are allowed: `ConnectedDescendants` (`Connected.lean`) no longer asks that
   every given be used, and `isConnected` counts only the givens the matches
@@ -561,8 +564,10 @@ snapshotted. Things that differ from a local session:
   removed (jinaga-spec#106), each mutant they searched for being caught by a
   named vector, and `check-feeds claims` and `membership-coverage` were
   removed with `Rule.feeds` and the flat search (jinaga-spec#134 phase 2):
-  the claims that still apply are open (`docs/findings.md`, "Open claims",
-  jinaga-spec#145). A new mutant needs a named vector; distill one by hand,
+  the claims that still apply are stated (`Rule.LosesNoFeed`,
+  `Rule.KeepsItsFeeds`) and checked by `lake exe vectors` on the
+  established vectors that set `claims`, not proved (`docs/findings.md`,
+  "Open claims", jinaga-spec#145). A new mutant needs a named vector; distill one by hand,
   or with a throwaway search in the scratchpad.
 - `verify.sh`'s TypeScript and cascade steps, and the `jinaga-conformance`
   probes, need jinaga.js, jinaga-cascade-core and jinaga-server checkouts. A

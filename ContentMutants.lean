@@ -1209,6 +1209,20 @@ def placeGreedy : Place := fun items needs writes ok o is =>
       ((good ++ free.flatMap step).head?).bind fun (i, w) => go n (o ++ [w]) (is.erase i)
   (go is.length o is).toList
 
+/-- Every order of the items that places each after every item it needs, each
+item in every writing: every writing, up to the order of a negative
+condition's matches, which its feeds read as a set (`level`). -/
+def placeAll : Place := fun items needs writes _ o is =>
+  let rec go : Nat → List _ → List Nat → List (List _)
+    | _, o, [] => [o]
+    | 0, _, _ :: _ => []
+    | n + 1, o, is => (is.filter fun i => !is.any fun j => j != i && needsAt items needs i j).flatMap fun i =>
+        ((items[i]?).toList.flatMap (writes o)).flatMap fun w => go n (o ++ [w]) (is.erase i)
+  go is.length o is
+
+/-- Every order of a sequence (`placeAll`). -/
+def allOrders : Orders := fun items needs _ writes ok => placeAll items needs writes ok [] (List.range items.length)
+
 mutual
   def levelWritingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (given : List Label)
       (ctx : List (List Match)) (ms : List Match) : List (List Match) :=
@@ -1287,6 +1301,21 @@ def writingsWith (O : Orders) (nest : List (List Match) → List (List Match)) (
 /-- A rule's writing feeds, its writings `writingsWith O nest`. -/
 def writingFeedsBy (O : Orders) (nest : List (List Match) → List (List Match)) (R : Rule) : List Specification :=
   ((writingsWith O nest R.share.normalize.collapsed).filter Specification.isFeedable).flatMap Specification.feeds
+
+/-- The keys of the writing feeds `ws` include the key of every feed of every
+writing of the rule (`allOrders`) that joins every feed: `Rule.LosesNoFeed`,
+checked. -/
+def losesNoFeedWith (ws : List Specification) (R : Rule) : Bool :=
+  let keys := ws.map Specification.feedKey
+  ((writingsWith allOrders id R.share.normalize.collapsed).filter Specification.isFeedable).all fun w =>
+    w.feeds.all fun f => keys.contains f.feedKey
+
+/-- The keys of the writing feeds `ws` include the key of every feed of the
+rule's share specification, collapsed, if it is well formed and joins every
+feed: `Rule.KeepsItsFeeds`, checked. -/
+def keepsItsFeedsWith (ws : List Specification) (R : Rule) : Bool :=
+  !(isWellFormedDeep R.share && R.share.collapsed.isFeedable) ||
+    R.share.collapsed.feeds.all fun f => (ws.map Specification.feedKey).contains f.feedKey
 
 /-! ## Mutants of the established feeds (jinaga-spec#134)
 

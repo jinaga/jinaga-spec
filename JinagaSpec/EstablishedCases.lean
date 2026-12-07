@@ -383,6 +383,11 @@ structure EstablishedCase where
   relabelBy : List (Name × Name) := []
   /-- The established feed mutants (`establishedMutants`) it must catch. -/
   catches : List String := []
+  /-- Whether the generator checks `Rule.LosesNoFeed` and `Rule.KeepsItsFeeds`
+  on the rule (`losesNoFeedWith`, `keepsItsFeedsWith`): they hold, and each
+  writings mutant it catches but the one that keeps each joined feed of every
+  writing breaks one of them (jinaga-spec#145). -/
+  claims : Bool := false
 
 /-- A group's documents, with a second group given and not used:
 `(g: Group, h: Group) { d: Document [ d->group: Group = g ] } => d`. -/
@@ -393,7 +398,8 @@ def establishedCases : List EstablishedCase := [
   { name := "load-swapped-givens"
     description := "The rule `pairedDocuments`: a pair of groups and a document of each, each not deleted, symmetric in its givens. Its 6 writing feeds make 5 established feeds. The feed that stops at `x`'s deletion and the one that stops at `y`'s are one feed only with the givens `a` and `b` swapped, so they are two established feeds: the rule's user query reads `a`, and under the one a reader's given is `a`, under the other `b`. A loader that keeps one feed of each class of isomorphism, ignoring which of the rule's givens each given is, keeps 3."
     rule := { share := pairedDocuments, user := some firstGroupMembers }
-    catches := ["established: one feed of each isomorphism class, ignoring which given is which"] },
+    catches := ["established: one feed of each isomorphism class, ignoring which given is which"]
+    claims := true },
   { name := "load-three-tags"
     description := "The rule `threeTags`: three alike tags on a document, each not removed. Its connected writings order the tags every way, and many of their feeds differ only in which tag is which: its 24 writing feeds make 4 established feeds. A loader that drops a writing feed only when it is written alike keeps 21."
     rule := { share := threeTags, user := none }
@@ -467,7 +473,8 @@ def establishedCases : List EstablishedCase := [
     description := "The rule `undeletedTwice`, `undeletedDocuments` with its negative condition written twice under two labels (jinaga-spec#143). Its share specification is collapsed before its writings are taken (`Rule.connectedWritings`), so it has `undeletedDocuments`' 2 writing feeds and 2 established feeds. Built without the collapse, or collapsed only on the read's side, or with only conditions written alike collapsed (the two declare `x1` and `x2`), or with each feed collapsed after it is built, it has 3: the feed `d [!E {x1}], x2 [x2->document = d]` crosses the two copies, a feed `undeletedDocuments` does not have."
     rule := { share := undeletedTwice, user := none }
     catches := ["repeated: no collapse", "repeated: collapse the read only", "repeated: collapse conditions written alike",
-      "repeated: collapse after building the feeds"] },
+      "repeated: collapse after building the feeds"]
+    claims := true },
   { name := "repeated-condition-read"
     description := "The rule `undeletedDocuments` and the read `undeletedTwice`, which means what the rule's share specification means (jinaga-spec#143). The read is collapsed before its feeds are built, so its 2 feeds are the rule's, each shared, and the read is admitted. Built without the collapse, or collapsed only on the rule's side, or with only conditions written alike collapsed, or with each feed collapsed after it is built, the read has 3 feeds, the second of them `d [!E {x1}], x2 [x2->document = d]`, which no established feed of the rule corresponds to, so the read is refused under one writing of the rule and admitted under the other."
     rule := { share := undeletedDocuments, user := none }
@@ -494,7 +501,8 @@ def establishedCases : List EstablishedCase := [
     rule := { share := unlinkedDocuments [linkedFromA, linkedFromB], user := none }
     rewritten := some (unlinkedDocuments [linkedFromB, linkedFromA])
     read := some (unlinkedDocuments [linkedFromA])
-    catches := ["repeated: collapse the share as written"] },
+    catches := ["repeated: collapse the share as written"]
+    claims := true },
   { name := "repeated-condition-written-differently"
     description := "The rule with `linkedFromA` once, and the rule with `linkedFromB` and then `linkedFromA` (`rewritten`): the same rule with the condition written again from the other end. Their normal forms collapse to different normal forms, the second keeping the copy from `B`, so their established feeds differ as written; their feed keys are the same, and the read with `linkedFromA` once is admitted under both. That rules such as these always have established feeds of the same feed keys is not proved (`docs/findings.md`, \"A repeated condition is one condition\")."
     rule := { share := unlinkedDocuments [linkedFromA], user := none }
@@ -517,7 +525,8 @@ def establishedCases : List EstablishedCase := [
     rule := { share := documentsWithComments, user := none }
     read := some documentsWithComments
     relabelBy := [("d", "e"), ("c", "k")]
-    catches := ["renaming: relabel skips child specifications"] },
+    catches := ["renaming: relabel skips child specifications"]
+    claims := true },
   { name := "renaming-onto-a-given"
     description := "The read `documentsOfFirstGroup`, which declares the given `h` and does not use it, with `d` named `h` (jinaga-spec#149). The renaming names an unknown as a given, so it is not legal (`Specification.LegalRenaming`), and the renamed read is not well formed. A legality check that tells apart the labels of the matches and projection but not the givens' names finds it legal."
     rule := { share := undeletedDocuments, user := none }
@@ -556,22 +565,26 @@ def establishedCases : List EstablishedCase := [
     rule := { share := albumIn [0, 1, 2, 3, 4], user := none }
     read := some (albumIn [0, 1, 2, 3, 4])
     rewritten := some (albumIn [4, 0, 1, 3, 2])
-    catches := ["writings: each cut set in its first order"] },
+    catches := ["writings: each cut set in its first order"]
+    claims := true },
   { name := "jump"
     description := "The rule `jumpIn [0, 1, 2, 3, 4, 5, 6]` and the read `jumpIn [0, 3, 4, 1, 5, 6, 2]`: the author, the badge, the key, the album, the link, the comment, the banner (jinaga-spec#145). Its feed that stops at the comment's hiding holds every match but the banner. An order of that set with every cut so far joined places the badge before the album and the link: the album placed first joins nothing, and the link placed before the badge's ban is cut leaves the ban joined to the author only through the badge. The rule's writings find one (`prefixOrders`), and the read is admitted. Placed in its first order, or greedily, each step taking the first match whose cut is joined there, the set's order cuts the author's ban or the badge's as a product, and the read is refused."
     rule := { share := jumpIn [0, 1, 2, 3, 4, 5, 6], user := none }
     read := some (jumpIn [0, 3, 4, 1, 5, 6, 2])
-    catches := ["writings: each cut set in its first order", "writings: each cut set placed greedily"] },
+    catches := ["writings: each cut set in its first order", "writings: each cut set placed greedily"]
+    claims := true },
   { name := "child-context"
     description := "The rule and the read `keyedAlbums`: the user's keys to a group and, as a child specification, the group's albums, the user's authors not banned, and the group's banners (jinaga-spec#145). The child's feed that stops at the ban with the album placed before the author holds the parent's key, which joins the album to the author; the child's orders are chosen in the context of the partial feeds that enter it (`levelThrough`), so the rule has the feed and the read is admitted. Chosen with no enclosing context, the album and the author are a product, the order is dropped, and the read is refused."
     rule := { share := keyedAlbums, user := none }
     read := some keyedAlbums
-    catches := ["writings: prefix sets with no enclosing context"] },
+    catches := ["writings: prefix sets with no enclosing context"]
+    claims := true },
   { name := "keyless-hiding"
     description := "The rule `keyedMemberships` and the requested feed `keylessHiding`: the album, the author not banned, the membership and its hiding, with no key (jinaga-spec#145). The rule's only order that joins every feed places the key before the author: placed after, the feed that stops at the author's ban, unless lifted for the album, is a product. So no established feed is keyless, and the request is refused. Keeping each joined feed of every writing, whether or not the writing joins every feed, establishes the keyless feed, which a ban the user cannot see changes: an author's active ban, with no key, filters the feed (`admits_local`, T6)."
     rule := { share := keyedMemberships, user := none }
     feed := some keylessHiding
-    catches := ["writings: keep each joined feed of every writing"] },
+    catches := ["writings: keep each joined feed of every writing"]
+    claims := true },
   { name := "read-restorable-twelve"
     description := "The rule `restorableBy [1]`, a group's documents not deleted unless restored, and the read `restorableBy [1, …, 12]` with 12 such conditions, each of other types (jinaga-spec#144). The read has 2^13 − 1 = 8191 feeds, chosen by the requester and bounded by nothing in the policy. They are checked in the order the walk yields them, and the read is refused at the second, the first that reads `Deleted2`: 2 checked. Checking every feed before deciding checks 8191."
     rule := { share := restorableBy [1], user := none }
@@ -581,7 +594,8 @@ def establishedCases : List EstablishedCase := [
     description := "The rule `projectTags [q]`, a group's documents and their tags in a project, with 2 established feeds, and the read `projectTags [p1, p2, p3, p4]`, the tags in each of 4 projects (jinaga-spec#144). Its 5 feeds are distinct, each shared, the 4 tag feeds by one established feed at different givens, and the read is admitted. So a read has more distinct feeds than its policy has established feeds: a limit of a read's feeds to the rule's established feeds refuses a read the policy admits (docs/findings.md)."
     rule := { share := projectTags ["q"], user := none }
     read := some (projectTags ["p1", "p2", "p3", "p4"])
-    catches := ["read: refuse a read with more feeds than the rule has established feeds"] },
+    catches := ["read: refuse a read with more feeds than the rule has established feeds"]
+    claims := true },
   { name := "read-shared-restorations"
     description := "The rule and the read `sharedRestorations 3 1`: three deletion conditions sharing one restoration, each with one of its own (jinaga-spec#144). The read has 40 feeds, of which 31 are distinct (`readDistinct`): the walk yields some feeds along more than one path. The read is admitted, and all 40 are checked. With n conditions and K shared restorations the feeds grow as (K + 2)^n and the distinct ones as about 2^n · C(n + K, K) (121 and 75 at n = 4, K = 1, measured with the port; the rule's load takes too long for a vector there). Whether the walk can yield each distinct feed once is open, jinaga-spec#151 (docs/findings.md, D6)."
     rule := { share := sharedRestorations 3 1, user := none }

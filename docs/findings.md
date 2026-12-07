@@ -3117,7 +3117,7 @@ each normal form:
   projection); each well formed.
 * **Sets, not orders.** A feed is cut at a negative condition and holds the
   matches written before it: which matches come before each cut matters,
-  not their order. So a level's orders are, for each set `S` of its matches
+  not their order. So a level's orders were, for each set `S` of its matches
   and each match `c` outside it with a negative condition at any depth of
   positive condition (`Match.cuts`), `S` in its first order the scope allows,
   then `c`, then the rest in theirs, and the whole level in its first order
@@ -3126,7 +3126,9 @@ each normal form:
   match's existential conditions likewise, all of them cuts, except a
   positive one with no negative condition at any depth
   (`Condition.isPlain`), which is written in one place: its matches join
-  the level, and where it is written changes no feed.
+  the level, and where it is written changes no feed. *Superseded by
+  `prefixOrders` (jinaga-spec#145, "Cut orders by reachable prefix sets"
+  below): a set's first order can drop the set's feed.*
 * The writings are enumerated from the specification's normal form
   (`Specification.normalize`, `NormalForm.lean`), which names the unknowns
   canonically and sorts the matches of every level and the conditions of
@@ -3456,7 +3458,7 @@ and `writingLimit`, `Writings.lean`; enforced by `Rule.check` as
   on the families above, not proved; the two are separate checks.
 * *A renaming that is not a function of names*: one that gives two sibling
   scopes' labels of one name different names (above).
-* *That the cut orders lose no feed.* Not attempted in the renaming round: it
+* *That the cut orders lose no feed.* False of `cutOrders` (jinaga-spec#145, "Cut orders by reachable prefix sets"); for `prefixOrders` see "Open claims". Not attempted in the renaming round: it
   needs feeds of two writings in different orders related through the cuts,
   a proof about `buildFeeds` this change does not otherwise need. `check-feeds` compares, for every
   specification with at most five matches, every feed of every connected
@@ -4396,21 +4398,116 @@ hypothesis. No new hypothesis on the input.
 
 ### Open claims
 
-Claims checked by randomized checks deleted in #134 phase 2 that still apply
-to the established feeds and are not proved. None is checked now: the
-repository is moving to proof only. Both are completeness questions (does a
-writing feed miss a feed the rule has), not soundness; they are
-jinaga-spec#145.
+- **The writings lose no feed** (`Rule.LosesNoFeed`, `Content.lean`,
+  jinaga-spec#145 item 1). Stated, not proved. Checked on the nine
+  established vectors with `claims` (`losesNoFeedWith`, every order of
+  every walked sequence, `allOrders`). See "Cut orders by reachable prefix
+  sets" below.
+- **T7 for a rule as written** (`Rule.KeepsItsFeeds`, item 2). Stated, not
+  proved, checked on the same vectors (`keepsItsFeedsWith`). It follows from
+  item 1 once the rule's share collapsed is shown to be a writing of its
+  collapsed normal form, which is itself open for a repeated condition
+  written differently ("A repeated condition is one condition").
 
-- **Cut orders lose no feed, up to equivalence.** Of a level's orders the
-  writings take only those that differ in which matches come before each cut
-  (`cutOrders`, `Writings.lean`). The feeds of the orders not taken differ
-  from one taken only in the order of their matches and in which match a
-  filter is written on. That each is equivalent to some feed of a taken order
-  was checked by `check-feeds claims`; it is not proved.
-- **T7 for a rule rooted and joined as written**: each of the rule's own
-  feeds is equivalent to some writing feed. Checked by the same step; not
-  proved.
+### Cut orders by reachable prefix sets (jinaga-spec#145, 2026-12-07)
+
+**The old open claim was false.** "Cut orders lose no feed" did not hold of
+`cutOrders`, and so neither did T7 for a rule as written. The rule
+`albumIn [0, 1, 2, 3, 4]` (`EstablishedCases.lean`) has an album `d`, a
+membership `a` of the album and the user, an author `r` of the user not
+banned, a photo `p` of the membership not hidden, and a banner. Its feed
+that stops at the hiding holds `{d, a, r}` before `p`. `cutOrders` took that
+set in its first order over the normal form: `d, r, a`. That order cuts the
+author's ban with `d` and `r` alone, a product, so the writing is not
+feedable and is dropped, and the feed with it. The rule as written is
+feedable and has the feed. So the read written as the rule is refused under
+every writing of the rule. Vector `cut-order-product-elsewhere`.
+
+**What the writings are now** (`prefixOrders`, `Writings.lean`;
+`writings.ts`). Whether a cut is joined reads the set of what is placed
+before it, not its order. So, for each sequence the feeds walk in order, the
+writings keep:
+- one order of each set that some order reaches with every cut so far
+  joined (`reach`);
+- for each such set, one order of the rest that joins every cut after it
+  (`tail`);
+- for each set and each item that cuts and fits after it, the set's order,
+  each writing of the item accepted there, then the rest.
+
+The sequences are a level's matches, a match's walked conditions, and a
+positive condition's lifted matches. Each nested sequence is ordered in the
+context of the partial feeds that enter it (`levelThrough`, `negThrough`):
+a child specification after its parent's feeds, a restored level after the
+feed it restores. This is exact: a prototype matched every order of every
+sequence on the vectors' shares and 300 random nested specifications (scratchpad only, not a check).
+`isFeedable`, `Tupled` and T6 are untouched.
+
+**Decisions, with the requirement each follows from:**
+- **Every writing means the same (R1).** The orders are taken over the
+  normal form, by position, so a rule's feeds do not depend on how it is
+  written or on its type names.
+- **One feed, one identity (R2).** The writing feeds are still keyed by
+  `feedKey`. They are fewer: `read-shared-restorations` has 240 writing
+  feeds where it had 1920, with the same 31 established feeds.
+- **No arbitrary limits (R3).** The context is kept at every depth, not only
+  at the top level. A top-level-only version was rejected: it proves less
+  and leaves the nested loss. Without the context, `child-context` (the
+  child's album and author joined only through the parent's key) loses
+  three feeds, and a restored copy of `album` loses one.
+- **The policy bounds the cost (R4).** At most `2ⁿ · n` steps per sequence
+  of `n` items, paid once, at policy load. The writings are no more than
+  `cutOrders`' were: one order per set and cut, the other items in one
+  writing. So `Specification.writingBound` still bounds them.
+
+**Rejected designs:**
+- **Keep each joined feed of every writing** (per-feed filtering). It keeps
+  every feed but breaks T6, which asks that every feed of the served feed's
+  writing be tupled (`feeds_local`). Under `keyedMemberships` it would
+  establish `keylessHiding`, which has the album, the author, the membership
+  and its hiding, and no key. That feed is joined, but the writing it comes
+  from cuts the author's ban, unless lifted for the album, without the key:
+  a product. A ban the user cannot see would change the page. Vector
+  `keyless-hiding`.
+- **A greedy order**: each step takes the first match whose cut is joined.
+  `jumpIn` defeats it. Placing the album or the link first leaves the
+  badge's ban joined to the author only through the key, so the feed that
+  stops at the comment's hiding is lost. Vector `jump`.
+- **A weaker safety guarantee for completeness** (option D). Rejected.
+
+**Mutants** (`establishedMutants`, `ContentMutants.lean`), each over one
+parameterized copy of the writings (`writingsWith`, `Orders`):
+
+| Mutant | Vector that catches it | What it breaks |
+|---|---|---|
+| each cut set in its first order (`cutOrders`) | `cut-order-product-elsewhere`, `jump` | `Rule.LosesNoFeed`, and on `album` `Rule.KeepsItsFeeds` |
+| each cut set placed greedily | `jump` | `Rule.LosesNoFeed` |
+| prefix sets with no enclosing context | `child-context` | both |
+| keep each joined feed of every writing | `keyless-hiding` | T6 (a writing feed is a feed of a feedable writing), not the two claims |
+
+The generator checks that each of the first three breaks a claim on the
+vector that catches it, and that the writings with `prefixOrders` and the
+context kept are `Rule.writingFeeds` on every established vector.
+
+**jinaga.js on `album`** (probe `canonical`, `jinaga-conformance`; not
+filed). jinaga.js builds a rule's feeds from its share specification as
+written (`buildFeeds`) and compares skeletons by position. The read
+`albumIn [0, 1, 2, 3, 4]` has a skeleton-equal rule feed for each of its 3
+feeds under the rule written the same way, so jinaga.js admits it. Under
+the rule written `albumIn [4, 0, 1, 3, 2]` (banner first, author last) none
+of the read's feeds has a skeleton-equal rule feed, so jinaga.js refuses it.
+The read's full feed and that rule's full feed are equivalent forms whose
+skeletons differ only in order. This is the known dependence of jinaga.js's
+decision on how a rule is written (R1), not a new divergence.
+
+**Not proved.** Items 1 and 2 are stated (`Rule.LosesNoFeed`,
+`Rule.KeepsItsFeeds`) and checked on vectors, not proved. A proof needs:
+1. `prefixOrders` reaches every set some valid order reaches, given that
+   whether an item is accepted depends only on the set placed before it;
+2. that this holds of `joinedAll` on the feeds `levelFeeds` and `negFeeds`
+   cut after two orders of one set;
+3. that the feed of the order the writings keep is the feed of the
+   reordering, up to `LevelRel` (`Specification.sameFeed_of_levelRel`),
+   through every nested sequence and its context.
 
 ### A repeated condition is one condition (jinaga-spec#143, 2026-12-06)
 
