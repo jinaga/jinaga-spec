@@ -334,6 +334,18 @@ theorem Distinct.after {S : List Name} {a b : List Match} (h : Distinct S (a ++ 
   · exact (List.nodup_append.1 h.1).2.2 x ((names_sublist a).subset hS) x hx rfl
   · exact h.2 x (List.mem_append_right _ hx) hS
 
+/-- What a match's existential conditions' keys read, they have. -/
+theorem condOk_cons {L : List Label} {u : Label} {cs : List Condition} {rest : List Match}
+    (hd : Distinct (L.map (·.name)) (.mk u cs :: rest))
+    (h1 : ScopedConditions (u.name :: L.map (·.name)) (L.map (·.name)) cs) : ∀ c ∈ cs, CondOk (u :: L) c
+  | .path _, _ => trivial
+  | .existential _ _, hc =>
+    ⟨(distinct_cond hd List.mem_cons_self hc).mono fun x hx => by
+        rcases List.mem_cons.1 hx with rfl | hx
+        · exact List.mem_append_right _ (by simp [names])
+        · exact List.mem_append_left _ hx,
+      (scopedConditions_iff cs).1 h1 _ hc⟩
+
 mutual
   /-- **The collapsed matches have the matches' solutions**, in their order. -/
   theorem collapseMatches_eval (g : Graph) : ∀ (L : List Label) (ms : List Match) (σ : Env),
@@ -342,15 +354,7 @@ mutual
     | _, [], _, _, _ => by simp [collapseMatches]
     | L, .mk u cs :: rest, σ, hd, ⟨h1, h2⟩ => by
       have hrest : Distinct ((u :: L).map (·.name)) rest := Distinct.after (a := [.mk u cs]) hd
-      have hok : ∀ c ∈ cs, CondOk (u :: L) c := fun c hc => by
-        cases c with
-        | path => trivial
-        | existential e ms' =>
-          exact ⟨(distinct_cond hd List.mem_cons_self hc).mono fun x hx => by
-              rcases List.mem_cons.1 hx with rfl | hx
-              · exact List.mem_append_right _ (by simp [names])
-              · exact List.mem_append_left _ hx,
-            (scopedConditions_iff cs).1 h1 _ hc⟩
+      have hok := condOk_cons hd h1
       rw [collapseMatches, evalMatches, evalMatches]
       refine flatMap_congr fun f _ => ?_
       dsimp only

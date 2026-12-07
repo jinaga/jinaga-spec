@@ -189,18 +189,28 @@ def labelsOf (ms : List Match) : List Name := declaredInMatches ms ++ usedInMatc
 theorem labelsOf_relabel (ms : List Match) : labelsOf (ms.map (relabelMatch f)) = (labelsOf ms).map f := by
   rw [labelsOf, labelsOf, ← relabelMatches_eq, declaredInMatches_relabel, usedInMatches_relabel, List.map_append]
 
+/-- **What every renaming of a specification renames with it names only its
+labels**: a list of labels that each legal renaming fixing the specification
+fixes holds only its labels and its givens' names. -/
+theorem mem_labels_of_natural {s : Specification} {l : List Name}
+    (h : ∀ φ, s.LegalRenaming φ → s.relabel φ = s → l.map φ = l) {x : Name} (hx : x ∈ l) :
+    x ∈ s.labelsIn ++ s.given.map (·.name) := by
+  let φ : Name → Name := fun y => if y ∈ s.labelsIn ++ s.given.map (·.name) then y else x ++ "_"
+  have hφ : ∀ y ∈ s.labelsIn ++ s.given.map (·.name), φ y = y := fun y hy => by simp only [φ, hy, if_true]
+  have hl := eq_of_map_eq_self (h φ ⟨fun l hl => hφ _ (List.mem_append_right _ (List.mem_map_of_mem hl)),
+    fun a ha b hb e => by rwa [hφ a ha, hφ b hb] at e⟩
+    (Specification.relabel_of_id fun y hy => hφ y (List.mem_append_left _ hy))) x hx
+  by_cases hy : x ∈ s.labelsIn ++ s.given.map (·.name)
+  · exact hy
+  · have := congrArg String.length (hl.symm.trans (show φ x = x ++ "_" by simp only [φ, hy, if_false]))
+    simp at this
+
 /-- **A partial feed names only the specification's labels.** -/
 theorem partialFeeds_labels {s : Specification} {F : List Match} (hF : F ∈ partialFeeds s) {x : Name}
-    (hx : x ∈ labelsOf F) : x ∈ s.labelsIn := by
-  let φ : Name → Name := fun y => if y ∈ s.labelsIn then y else x ++ "_"
-  have hs : s.relabel φ = s := Specification.relabel_of_id fun y hy => by simp [φ, hy]
-  have hF' := eq_of_map_eq_self ((partialFeeds_relabel φ s).symm.trans (congrArg partialFeeds hs)) F hF
-  rw [← hF', labelsOf_relabel] at hx
-  obtain ⟨y, -, e⟩ := List.mem_map.1 hx
-  by_cases hy : y ∈ s.labelsIn
-  · rwa [← e, show φ y = y by simp [φ, hy]]
-  · have := congrArg String.length (e.symm.trans (show φ y = x ++ "_" by simp [φ, hy]))
-    simp at this
+    (hx : x ∈ labelsOf F) : x ∈ s.labelsIn ++ s.given.map (·.name) :=
+  mem_labels_of_natural (fun φ _ hs => by
+    rw [← labelsOf_relabel, eq_of_map_eq_self ((partialFeeds_relabel φ s).symm.trans (congrArg partialFeeds hs)) F hF])
+    hx
 
 mutual
   theorem freeInMatches_used {inner : List Name} {x : Name} :
@@ -296,7 +306,7 @@ theorem Specification.LegalRenaming.givens {s : Specification} (h : s.LegalRenam
 theorem buildFeeds_legal {s : Specification} (h : s.LegalRenaming f) :
     buildFeeds (s.relabel f) = (buildFeeds s).map (Specification.relabel f) :=
   buildFeeds_relabel f s fun _ hF =>
-    usedGivens_relabel h.inj h.givens fun _ hx => List.mem_append_left _ (partialFeeds_labels hF hx)
+    usedGivens_relabel h.inj h.givens fun _ hx => partialFeeds_labels hF hx
 
 /-- Each feed of a specification is renamed legally by a legal renaming of it. -/
 theorem legal_of_mem_buildFeeds {s e : Specification} (h : s.LegalRenaming f) (he : e ∈ buildFeeds s) :
@@ -307,7 +317,7 @@ theorem legal_of_mem_buildFeeds {s e : Specification} (h : s.LegalRenaming f) (h
     simp only [asFeed, Specification.labelsIn, Projection.allLabels, Component.allLabelsList, List.append_nil,
       List.mem_append, List.mem_map, usedGivens, List.mem_filter] at hx
     rcases hx with hx | ⟨l, ⟨hl, -⟩, rfl⟩
-    · exact List.mem_append_left _ (partialFeeds_labels hF (List.mem_append.2 hx))
+    · exact partialFeeds_labels hF (List.mem_append.2 hx)
     · exact List.mem_append_right _ (List.mem_map_of_mem hl)
   exact ⟨fun l hl => h.1 l (List.mem_filter.1 hl).1, fun a ha b hb => h.2 a (hl a ha) b (hl b hb)⟩
 
@@ -408,5 +418,309 @@ theorem Specification.LegalRenaming.canonical {s : Specification} (h : s.LegalRe
     Bool.not_eq_eq_eq_not, Bool.not_true, hu]
   refine ⟨(canonical_spec hc).1, ⟨hnd, fun x hx => ?_⟩, hsc⟩
   simpa using hd x hx
+
+/-! ## Collapsing commutes with a legal renaming -/
+
+/-- A label renamed by `f`. -/
+def relabelLabel (f : Name → Name) (l : Label) : Label := { l with name := f l.name }
+
+theorem names_relabelLabel (f : Name → Name) (L : List Label) :
+    (L.map (relabelLabel f)).map (·.name) = (L.map (·.name)).map f := by
+  simp [List.map_map, Function.comp_def, relabelLabel]
+
+theorem declaredMatches_relabel (f : Name → Name) (ms : List Match) :
+    declaredMatches (ms.map (relabelMatch f)) = (declaredMatches ms).map f := by
+  rw [← declaredInMatches_eq, ← declaredInMatches_eq, ← relabelMatches_eq, declaredInMatches_relabel]
+
+/-- The first of each key, of items renamed, is the first of each key
+renamed, when the renaming keeps which keys are equal. -/
+theorem firstOfKeys_map {α α' β β' : Type} [BEq β] [LawfulBEq β] [BEq β'] [LawfulBEq β'] {key : α → β}
+    {key' : α' → β'} {φ : α → α'} :
+    ∀ (S l : List α), (∀ a ∈ l, ∀ b ∈ S ++ l, key' (φ a) = key' (φ b) ↔ key a = key b) →
+      firstOfKeys key' (S.map (key' ∘ φ)) (l.map φ) = (firstOfKeys key (S.map key) l).map φ
+  | _, [], _ => rfl
+  | S, a :: l, h => by
+    have hc : (S.map (key' ∘ φ)).contains (key' (φ a)) = (S.map key).contains (key a) := by
+      rw [Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, List.mem_map, List.mem_map]
+      exact exists_congr fun b => and_congr_right fun hb =>
+        ⟨fun e => ((h a (.head _) b (by simp [hb])).1 e.symm).symm,
+          fun e => ((h a (.head _) b (by simp [hb])).2 e.symm).symm⟩
+    simp only [List.map_cons, firstOfKeys, hc]
+    split
+    · exact firstOfKeys_map S l fun x hx y hy => h x (.tail _ hx) y (by simp at hy ⊢; grind)
+    · have := firstOfKeys_map (a :: S) l fun x hx y hy => h x (.tail _ hx) y (by simp at hy ⊢; grind)
+      simp only [List.map_cons, Function.comp_apply] at this
+      rw [this]; rfl
+
+mutual
+  theorem isScopedMatches_complete : ∀ (scope : List Name) (ms : List Match),
+      ScopedMatches scope ms → isScopedMatches scope ms = true
+    | _, [], _ => rfl
+    | scope, .mk u cs :: rest, h => by
+      rw [ScopedMatches] at h
+      simp only [isScopedMatches, Bool.and_eq_true]
+      exact ⟨isScopedConditions_complete _ _ cs h.1, isScopedMatches_complete _ rest h.2⟩
+
+  theorem isScopedConditions_complete : ∀ (inner outer : List Name) (cs : List Condition),
+      ScopedConditions inner outer cs → isScopedConditions inner outer cs = true
+    | _, _, [], _ => rfl
+    | inner, outer, c :: cs, h => by
+      rw [ScopedConditions] at h
+      simp only [isScopedConditions, Bool.and_eq_true]
+      exact ⟨isScopedCondition_complete _ _ c h.1, isScopedConditions_complete _ _ cs h.2⟩
+
+  theorem isScopedCondition_complete : ∀ (inner outer : List Name) (c : Condition),
+      ScopedCondition inner outer c → isScopedCondition inner outer c = true
+    | _, _, .path _, h => by simpa [isScopedCondition, ScopedCondition] using h
+    | inner, _, .existential _ ms, h => isScopedMatches_complete inner ms h
+end
+
+theorem scopedMatches_relabel {S : List Name} {ms : List Match} (h : ScopedMatches S ms) :
+    ScopedMatches (S.map f) (relabelMatches f ms) := by
+  rw [relabelMatches_eq]
+  exact isScopedMatches_spec _ _ (isScopedMatches_relabel _ _ (isScopedMatches_complete _ _ h))
+
+theorem Distinct.relabel {S D : List Name} {ms : List Match} (hinj : ∀ a ∈ D, ∀ b ∈ D, f a = f b → a = b)
+    (hD : ∀ x ∈ S ++ declaredMatches ms, x ∈ D) (h : Distinct S ms) : Distinct (S.map f) (relabelMatches f ms) := by
+  rw [relabelMatches_eq, Distinct, declaredMatches_relabel]
+  refine ⟨nodup_map_of_inj h.1 fun a ha b hb => hinj a (hD a (by simp [ha])) b (hD b (by simp [hb])), fun x hx hS => ?_⟩
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx
+  obtain ⟨z, hz, e⟩ := List.mem_map.1 hS
+  exact h.2 y hy (hinj z (hD z (by simp [hz])) y (hD y (by simp [hy])) e ▸ hz)
+
+theorem zip_map_self (f : Name → Name) : ∀ l : List Name, l.zip (l.map f) = l.map fun x => (x, f x)
+  | [] => rfl
+  | a :: l => by simp [zip_map_self f l]
+
+/-- **A renaming keeps an existential condition's key**, when it tells apart
+the labels in scope and those the condition declares. -/
+theorem repeatKey_relabel {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, f a = f b → a = b) {L : List Label} {e : Bool}
+    {ms : List Match} (hd : Distinct (L.map (·.name)) ms) (hsc : ScopedMatches (L.map (·.name)) ms)
+    (hnd : (L.map (·.name)).Nodup) (hD : ∀ x ∈ L.map (·.name) ++ declaredMatches ms, x ∈ D) :
+    repeatKey (L.map (relabelLabel f)) (.existential e (relabelMatches f ms)) = repeatKey L (.existential e ms) := by
+  have hLD : ∀ x ∈ L.map (·.name), x ∈ D := fun x hx => hD x (List.mem_append_left _ hx)
+  have hnd' := nodup_map_of_inj hnd fun a ha b hb => hinj a (hLD a ha) b (hLD b hb)
+  have hd' := hd.relabel hinj hD
+  have hsc' := scopedMatches_relabel (f := f) hsc
+  rw [← names_relabelLabel] at hnd' hd' hsc'
+  have hπ : (L.map (·.name)).zip ((L.map (relabelLabel f)).map (·.name)) = (L.map (·.name)).map fun x => (x, f x) := by
+    rw [names_relabelLabel, zip_map_self]
+  obtain ⟨lam, hb, hf, he⟩ := levelForm_rewrites hinj ms (relabelMatches f ms) e id id L (L.map (relabelLabel f))
+    ((L.map (·.name)).map fun x => (x, f x)) (MatchesRel.both ⟨_, reordersMatches_refl _, .refl _⟩) hd hd' hsc hnd hnd'
+    (fun a' => by simp [relabelLabel, eq_comm]) hD (fun z hz => List.mem_map_of_mem hz)
+    (by simpa [List.map_map, Function.comp_def] using hnd)
+    (by simpa [List.map_map, Function.comp_def, relabelLabel] using hnd')
+    (fun p hp => by
+      obtain ⟨z, hz, rfl⟩ := List.mem_map.1 hp
+      exact ⟨fun h => hd.2 _ h hz, fun h => hd'.2 _ h (by rw [names_relabelLabel]; exact List.mem_map_of_mem hz)⟩)
+  rw [← hπ] at hf he
+  simp only [repeatKey, Prod.mk.injEq, true_and]
+  exact (Form.key_complete hnd hnd' (by simp) (levelForm_wf hd hsc) (levelForm_wf hd' hsc')
+    ((mem_bijections hb).1 ▸ .refl _) hf he fun _ _ => rfl).symm
+
+/-- **Collapsing commutes with a renaming** that tells apart the labels in
+scope and those the matches declare. -/
+theorem collapseMatches_relabel {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, f a = f b → a = b) :
+    ∀ (L : List Label) (ms : List Match), Distinct (L.map (·.name)) ms → ScopedMatches (L.map (·.name)) ms →
+      (L.map (·.name)).Nodup → (∀ x ∈ L.map (·.name) ++ declaredMatches ms, x ∈ D) →
+      collapseMatches (L.map (relabelLabel f)) (relabelMatches f ms) = relabelMatches f (collapseMatches L ms)
+  | _, [], _, _, _, _ => by simp [collapseMatches, relabelMatches]
+  | L, .mk u cs :: rest, hd, hsc, hnd, hD => by
+    rw [ScopedMatches] at hsc
+    have hu : u.name ∉ L.map (·.name) := hd.2 _ (by simp [declaredMatches])
+    have hnd' : ((u :: L).map (·.name)).Nodup := List.nodup_cons.2 ⟨hu, hnd⟩
+    have hok := condOk_cons hd hsc.1
+    have hDc : ∀ {e ns}, Condition.existential e ns ∈ cs → ∀ x ∈ (u :: L).map (·.name) ++ declaredMatches ns, x ∈ D :=
+      fun hc x hx => by
+        simp only [List.map_cons, List.cons_append, List.mem_cons, List.mem_append] at hx
+        rcases hx with rfl | hx | hx
+        · exact hD _ (List.mem_append_right _ (by simp [declaredMatches]))
+        · exact hD x (List.mem_append_left _ hx)
+        · exact hD x (List.mem_append_right _ (declared_cond_sub List.mem_cons_self hc hx))
+    have hL : (u :: L).map (relabelLabel f) = { u with name := f u.name } :: L.map (relabelLabel f) := rfl
+    have hstep : ∀ c ∈ cs, collapseCondition ((u :: L).map (relabelLabel f)) (relabelCondition f c) =
+        relabelCondition f (collapseCondition (u :: L) c)
+      | .path _, _ => rfl
+      | .existential e ns, hc => by
+        simp only [relabelCondition, collapseCondition]
+        rw [collapseMatches_relabel hinj (u :: L) ns (hok _ hc).1 (hok _ hc).2 hnd' (hDc hc)]
+    have hkey : ∀ a ∈ cs.map (collapseCondition (u :: L)), ∀ b ∈ [] ++ cs.map (collapseCondition (u :: L)),
+        repeatKey ((u :: L).map (relabelLabel f)) (relabelCondition f a) =
+          repeatKey ((u :: L).map (relabelLabel f)) (relabelCondition f b) ↔
+        repeatKey (u :: L) a = repeatKey (u :: L) b := by
+      intro a ha b hb
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.1 ha
+      obtain ⟨c', hc', rfl⟩ := List.mem_map.1 (by simpa using hb)
+      have hcol : ∀ {c}, c ∈ cs → ∀ {e ns}, collapseCondition (u :: L) c = .existential e ns →
+          repeatKey ((u :: L).map (relabelLabel f)) (relabelCondition f (.existential e ns)) =
+            repeatKey (u :: L) (.existential e ns) := fun {c} hc {e ns} h => by
+        have hk := condOk_collapse (hok c hc)
+        cases c with
+        | path => cases h
+        | existential e0 ns0 =>
+          simp only [collapseCondition, Condition.existential.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          exact repeatKey_relabel hinj hk.1 hk.2 hnd' fun x hx => hDc hc x (by
+            simp only [List.mem_append] at hx ⊢
+            exact hx.imp_right fun h => (collapseMatches_declared _ _).subset h)
+      have hlab : ∀ {pc}, Condition.path pc ∈ cs → pc.labelRight ∈ D := fun hc =>
+        hD _ (List.mem_append_left _ (scopedConditions_mem hsc.1 hc))
+      cases c with
+      | path pc => cases c' with
+        | path pc' =>
+          simp only [collapseCondition, relabelCondition, repeatKey, Prod.mk.injEq, Option.some.injEq, and_true]
+          refine ⟨fun h => ?_, fun h => by rw [h]⟩
+          cases pc; cases pc'
+          simp only [PathCondition.mk.injEq] at h ⊢
+          exact ⟨h.1, hinj _ (hlab hc) _ (hlab hc') h.2.1, h.2.2⟩
+        | existential => simp [collapseCondition, relabelCondition, repeatKey]
+      | existential e ns => cases c' with
+        | path => simp [collapseCondition, relabelCondition, repeatKey]
+        | existential e' ns' => simp only [collapseCondition]; rw [hcol hc rfl, hcol hc' rfl]
+    have hf := firstOfKeys_map [] _ hkey
+    simp only [List.map_nil] at hf
+    simp only [relabelMatches, collapseMatches_cons, ← hL, relabelConditions_eq, List.map_map]
+    rw [List.map_congr_left (f := collapseCondition _ ∘ relabelCondition f) (g := relabelCondition f ∘ collapseCondition _)
+      hstep, ← List.map_map, hf, collapseMatches_relabel hinj (u :: L) rest (Distinct.after (a := [.mk u cs]) hd) hsc.2 hnd'
+        fun x hx => ?_]
+    simp only [List.map_cons, List.cons_append, List.mem_cons, List.mem_append] at hx
+    rcases hx with rfl | hx | hx
+    · exact hD _ (List.mem_append_right _ (by simp [declaredMatches]))
+    · exact hD x (List.mem_append_left _ hx)
+    · exact hD x (List.mem_append_right _ (by simp [declaredMatches, hx]))
+termination_by _ ms => sizeOf ms
+decreasing_by all_goals (try have := List.sizeOf_lt_of_mem hc); simp_all; omega
+
+/-- What collapsing the matches `ms` inside the labels `L` asks of a renaming
+to commute with it: the labels in scope are named once, the matches declare
+labels new to them, once each, and name only labels in scope, and the
+renaming tells apart all of these (`D`). -/
+def RelabelOk (D : List Name) (L : List Label) (ms : List Match) : Prop :=
+  (L.map (·.name)).Nodup ∧ Distinct (L.map (·.name)) ms ∧ ScopedMatches (L.map (·.name)) ms ∧
+    ∀ x ∈ L.map (·.name) ++ declaredMatches ms, x ∈ D
+
+theorem RelabelOk.after {D : List Name} {L : List Label} {a b : List Match} (h : RelabelOk D L (a ++ b)) :
+    RelabelOk D (scopeLabels L a) b := by
+  obtain ⟨hnd, hd, hsc, hD⟩ := h
+  rw [RelabelOk, scopeLabels_names]
+  have hnd' := nodup_scope hnd hd
+  simp only [names, List.map_append, ← List.append_assoc] at hnd'
+  refine ⟨?_, hd.after, (scopedMatches_append.1 hsc).2, fun x hx => hD x ?_⟩
+  · rw [scopeAfter_eq]
+    exact (List.perm_append_comm.trans (List.Perm.append_right _ (List.reverse_perm _).symm)).nodup_iff.1
+      (List.nodup_append.1 hnd').1
+  · rw [scopeAfter_eq, List.mem_append, List.mem_append, List.mem_reverse] at hx
+    rw [declared_append, ← List.append_assoc, List.mem_append, List.mem_append]
+    exact hx.elim (·.elim (fun h => .inl (.inr ((names_sublist a).subset h))) (.inl ∘ .inl)) .inr
+
+theorem scopeLabels_relabel : ∀ (L : List Label) (ms : List Match),
+    scopeLabels (L.map (relabelLabel f)) (relabelMatches f ms) = (scopeLabels L ms).map (relabelLabel f)
+  | _, [] => by simp [scopeLabels, relabelMatches]
+  | L, .mk u _ :: ms => by
+    simp only [relabelMatches, scopeLabels]
+    exact scopeLabels_relabel (u :: L) ms
+
+theorem mem_children {n : String} {ms : List Match} {q : Projection} {cs : List Component}
+    (h : Component.specification n ms q ∈ cs) : (ms, q) ∈ (Projection.composite cs).children := by
+  simp only [Projection.children, List.mem_filterMap]
+  exact ⟨_, h, rfl⟩
+
+section
+variable {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, f a = f b → a = b)
+include hinj
+
+mutual
+  /-- **Collapsing a projection commutes with a renaming** that tells apart
+  the labels of each of its paths. -/
+  theorem collapseProjection_relabel : ∀ (L : List Label) (p : Projection), (∀ x ∈ p.paths, RelabelOk D L x.1) →
+      collapseProjection (L.map (relabelLabel f)) (relabelProjection f p) = relabelProjection f (collapseProjection L p)
+    | _, .fact _, _ => rfl
+    | L, .composite cs, h => by
+      simp only [collapseProjection, relabelProjection]
+      rw [collapseComponents_relabel L cs fun _ _ _ hc y hy =>
+        h _ (mem_paths.2 (.inr ⟨_, mem_children hc, y, hy, rfl⟩))]
+
+  theorem collapseComponents_relabel : ∀ (L : List Label) (cs : List Component),
+      (∀ n ms q, Component.specification n ms q ∈ cs → ∀ y ∈ q.paths, RelabelOk D L (ms ++ y.1)) →
+      collapseComponents (L.map (relabelLabel f)) (relabelComponents f cs) =
+        relabelComponents f (collapseComponents L cs)
+    | _, [], _ => rfl
+    | L, .specification n ms q :: cs, h => by
+      have h0 := h n ms q (.head _) _ (mem_paths.2 (.inl rfl))
+      rw [List.append_nil] at h0
+      simp only [relabelComponents, collapseComponents]
+      rw [collapseMatches_relabel hinj L ms h0.2.1 h0.2.2.1 h0.1 h0.2.2.2, scopeLabels_relabel,
+        collapseProjection_relabel _ q fun y hy => (h n ms q (.head _) y hy).after,
+        collapseComponents_relabel L cs fun n ms q hc => h n ms q (.tail _ hc)]
+    | L, .fact .. :: cs, h | L, .field .. :: cs, h | L, .hash .. :: cs, h => by
+      simp only [relabelComponents, collapseComponents]
+      rw [collapseComponents_relabel L cs fun n ms q hc => h n ms q (.tail _ hc)]
+end
+
+end
+
+theorem paths_eq (p : Projection) :
+    p.paths = ([], p) :: p.children.flatMap fun c => c.2.paths.map fun x => (c.1 ++ x.1, x.2) := by
+  rw [Projection.paths]
+  exact congrArg _ (flatMap_attach _ fun (c : List Match × Projection) => c.2.paths.map fun x => (c.1 ++ x.1, x.2))
+
+theorem paths_relabel : ∀ p : Projection,
+    (relabelProjection f p).paths = p.paths.map fun x => (x.1.map (relabelMatch f), relabelProjection f x.2)
+  | p => by
+    rw [paths_eq, paths_eq, relabelProjection_children, List.flatMap_map, List.map_cons, List.map_flatMap]
+    exact congrArg (_ :: ·) (flatMap_congr fun c hc => by
+      rw [paths_relabel c.2, List.map_map, List.map_map]
+      exact List.map_congr_left fun x _ => by simp)
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children ‹_›
+
+theorem Specification.descendants_relabel (s : Specification) :
+    (s.relabel f).descendants = s.descendants.map (Specification.relabel f) := by
+  simp only [Specification.descendants, Specification.relabel, paths_relabel, List.map_map]
+  exact List.map_congr_left fun x _ => by simp [Specification.relabel, relabelMatches_eq]
+
+/-- **A descendant's matches declare and name only the specification's labels.** -/
+theorem labels_descendant {s d : Specification} (hd : d ∈ s.descendants) {x : Name}
+    (hx : x ∈ labelsOf d.matchList) : x ∈ s.labelsIn ++ s.given.map (·.name) :=
+  mem_labels_of_natural (fun φ _ hs => by
+    have := eq_of_map_eq_self ((s.descendants_relabel (f := φ)).symm.trans (congrArg _ hs)) d hd
+    rw [← labelsOf_relabel, ← relabelMatches_eq]
+    exact congrArg (fun t => labelsOf t.matchList) this) hx
+
+/-- What collapsing a specification asks of a renaming to commute with it:
+it is legal, and the specification is apart (`Specification.Apart`). -/
+theorem Specification.collapse_relabel {s : Specification} (h : s.LegalRenaming f)
+    (hwf : ∀ d ∈ s.descendants, WellFormed d) (hd : ∀ d ∈ s.descendants, DistinctLabels d)
+    (hg : (s.given.map (·.name)).Nodup) : (s.relabel f).collapse = s.collapse.relabel f := by
+  have hG : s.given.map (relabelLabel f) = s.given :=
+    (List.map_congr_left (g := id) fun l hl => by simp [relabelLabel, h.1 l hl]).trans (List.map_id _)
+  have hok : ∀ x ∈ s.projection.paths, RelabelOk (s.labelsIn ++ s.given.map (·.name)) s.given (s.matchList ++ x.1) :=
+    fun x hx => by
+      have hm : ({ given := s.given, matchList := s.matchList ++ x.1, projection := x.2 } : Specification) ∈
+          s.descendants := List.mem_map_of_mem hx
+      refine ⟨hg, ⟨hd _ hm, wellNamed_declared _ _ (hwf _ hm).wellNamed⟩, (hwf _ hm).inScope, fun y hy => ?_⟩
+      rcases List.mem_append.1 hy with hy | hy
+      · exact List.mem_append_right _ hy
+      · exact labels_descendant hm (List.mem_append_left _ (by rw [declaredInMatches_eq]; exact hy))
+  have h0 := hok _ (mem_paths.2 (.inl rfl))
+  rw [List.append_nil] at h0
+  have hm := collapseMatches_relabel h.2 s.given s.matchList h0.2.1 h0.2.2.1 h0.1 h0.2.2.2
+  have hp := collapseProjection_relabel h.2 _ s.projection fun x hx => (hok x hx).after
+  have hsl := scopeLabels_relabel (f := f) s.given s.matchList
+  rw [hG] at hm hsl
+  rw [← hsl] at hp
+  simp only [Specification.collapse, Specification.relabel, hm, hp]
+
+/-- A legal renaming of a specification renames its collapse legally. -/
+theorem Specification.LegalRenaming.collapse {s : Specification} (h : s.LegalRenaming f)
+    (hwf : ∀ d ∈ s.descendants, WellFormed d) (hd : ∀ d ∈ s.descendants, DistinctLabels d)
+    (hg : (s.given.map (·.name)).Nodup) : s.collapse.LegalRenaming f := by
+  have hl : ∀ x ∈ s.collapse.labelsIn ++ s.given.map (·.name), x ∈ s.labelsIn ++ s.given.map (·.name) :=
+    fun _ => mem_labels_of_natural fun φ hφ hs => by
+      have e := Specification.collapse_relabel hφ hwf hd hg
+      rw [hs] at e
+      rw [List.map_append, ← Specification.labelsIn_relabel, ← e, List.map_map]
+      exact congrArg _ (List.map_congr_left fun l hl => hφ.1 l hl)
+  exact ⟨h.1, fun a ha b hb => h.2 a (hl a ha) b (hl b hb)⟩
 
 end JinagaSpec

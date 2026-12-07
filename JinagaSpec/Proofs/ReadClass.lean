@@ -1,6 +1,7 @@
 import JinagaSpec.Proofs.Established
 import JinagaSpec.Proofs.Repeated
 import JinagaSpec.Proofs.Relabel
+import JinagaSpec.EstablishedCases
 
 namespace JinagaSpec
 
@@ -112,5 +113,138 @@ theorem Specification.LegalRenaming.readKey {s : Specification} {f : Name → Na
     rw [Specification.feedKey, Specification.feedKey, s.usedGiven_rewrites hsc h.rewrites, ← hk]
     rfl
   · rfl
+
+/-! ## Two writings of one read -/
+
+/-- **A read apart**: it and each child specification are well formed and
+declare each label once, and its givens are named once. A legal renaming is
+one writing of the same read only between reads apart: there renaming apart
+(`withDistinctLabels`) changes nothing, and a level's key reads the labels in
+scope as distinct. -/
+def Specification.Apart (s : Specification) : Prop :=
+  (∀ d ∈ s.descendants, WellFormed d) ∧ (∀ d ∈ s.descendants, DistinctLabels d) ∧ (s.given.map (·.name)).Nodup
+
+/-- `Specification.Apart`, decided (`Specification.isApart_iff`). -/
+def Specification.isApart (s : Specification) : Bool :=
+  isWellFormedDeep s && isDistinctLabelsDeep s && decide (s.given.map (·.name)).Nodup
+
+theorem Specification.isApart_iff (s : Specification) : s.isApart = true ↔ s.Apart := by
+  simp [Specification.isApart, Specification.Apart, isWellFormedDeep_iff, isDistinctLabelsDeep_iff, and_assoc]
+
+/-- **One step between two writings of one read.** Each generator of the
+equivalence is one case, with its own proof that the step keeps the keys
+of the read's feeds (`ReadStep.readKeys`) and its givens
+(`ReadStep.given`). -/
+inductive ReadStep : Specification → Specification → Prop
+  /-- Its repeated conditions collapsed (jinaga-spec#143). -/
+  | collapse {s : Specification} : (∀ d ∈ s.descendants, WellFormed d) → ReadStep s s.collapsed
+  /-- Its labels renamed legally, between reads apart (jinaga-spec#149). -/
+  | rename {s : Specification} {f : Name → Name} : s.Apart → (s.relabel f).Apart → s.LegalRenaming f →
+      ReadStep s (s.relabel f)
+
+/-- **Two writings of one read**: the equivalence `ReadStep` generates. -/
+inductive SameRead : Specification → Specification → Prop
+  | step {s t : Specification} : ReadStep s t → SameRead s t
+  | refl (s : Specification) : SameRead s s
+  | symm {s t : Specification} : SameRead s t → SameRead t s
+  | trans {s t u : Specification} : SameRead s t → SameRead t u → SameRead s u
+
+/-- What each step keeps, every writing of one read keeps, when it is an
+equivalence. -/
+theorem SameRead.lift {R : Specification → Specification → Prop} (refl : ∀ s, R s s)
+    (symm : ∀ {s t}, R s t → R t s) (trans : ∀ {s t u}, R s t → R t u → R s u)
+    (step : ∀ {s t}, ReadStep s t → R s t) {s t : Specification} : SameRead s t → R s t
+  | .step h => step h
+  | .refl s => refl s
+  | .symm h => symm (h.lift refl symm trans step)
+  | .trans h h' => trans (h.lift refl symm trans step) (h'.lift refl symm trans step)
+
+/-- **A legal renaming of a read apart renames its feeds**, so keeps their keys. -/
+theorem Specification.readKeys_relabel {s : Specification} {f : Name → Name} (hs : s.Apart) (ht : (s.relabel f).Apart)
+    (h : s.LegalRenaming f) : (s.relabel f).readKeys = s.readKeys := by
+  have hfeeds : ∀ {t : Specification}, t.Apart → t.collapsed.feeds = buildFeeds t.collapse := fun ⟨hwf, hd, _⟩ => by
+    rw [Specification.collapsed_eq hwf hd, Specification.feeds,
+      withDistinctLabels_eq_self_of_wellFormed (Specification.collapse_wellFormed hwf) (Specification.collapse_distinct hd)]
+  have hc := h.collapse hs.1 hs.2.1 hs.2.2
+  rw [Specification.readKeys, Specification.readKeys, hfeeds ht, hfeeds hs,
+    Specification.collapse_relabel h hs.1 hs.2.1 hs.2.2, buildFeeds_legal hc, List.map_map]
+  exact List.map_congr_left fun e he => (legal_of_mem_buildFeeds hc he).readKey
+
+theorem ReadStep.readKeys {s t : Specification} : ReadStep s t → ∀ k, k ∈ s.readKeys ↔ k ∈ t.readKeys
+  | .collapse hwf, _ => by
+    rw [Specification.readKeys, Specification.readKeys, Specification.collapsed_collapsed hwf]
+  | .rename hs ht h, _ => by rw [Specification.readKeys_relabel hs ht h]
+
+theorem ReadStep.given {s t : Specification} : ReadStep s t → s.given = t.given
+  | .collapse _ | .rename .. => rfl
+
+theorem SameRead.readKeys {s t : Specification} (h : SameRead s t) : ∀ k, k ∈ s.readKeys ↔ k ∈ t.readKeys :=
+  h.lift (fun _ _ => .rfl) (fun h k => (h k).symm) (fun h h' k => (h k).trans (h' k)) ReadStep.readKeys
+
+theorem SameRead.given {s t : Specification} (h : SameRead s t) : s.given = t.given :=
+  h.lift (R := fun s t => s.given = t.given) (fun _ => rfl) Eq.symm Eq.trans ReadStep.given
+
+/-- **The shape test gives every writing of one read the same answer.** -/
+theorem Policy.shares_sameRead (P : Policy) {p : Proof} {t : Specification} (h : SameRead p.spec t) :
+    P.shares { p with spec := t } = P.shares p :=
+  (P.shares_readKeys h.readKeys).symm
+
+/-- **The fact read's decision gives every writing of one read the same
+answer**, its givens bound to the same facts. -/
+theorem Policy.distributes_sameRead (P : Policy) {p : Proof} {t : Specification} (h : SameRead p.spec t)
+    (u : Option User) (g : Graph) : P.distributes u { p with spec := t } g = P.distributes u p g := by
+  refine (P.distributes_readKeys u g ?_ h.readKeys).symm
+  funext n
+  simp [Specification.bindGivens, h.given]
+
+/-! ## The motivating pair (jinaga-spec#143) -/
+
+open Build in
+/-- **`undeletedTwice` collapses to `undeletedDocuments` with `x` named
+`x1`**: its two negative conditions have one key, since the second is the
+first with `x1` named `x2` (`repeatKey_relabel`). -/
+theorem undeletedTwice_collapse : undeletedTwice.collapse = undeletedDocuments.relabel (renamingOf [("x", "x1")]) := by
+  let L : List Label := [⟨"d", "Document"⟩, ⟨"g", "Group"⟩]
+  let del (x : Name) : Condition := notExists [unknown x "Deleted" [path [role "document" "Document"] "d"]]
+  have hk : repeatKey L (del "x2") = repeatKey L (del "x1") := by
+    have hL : L.map (relabelLabel (renamingOf [("x1", "x2")])) = L := by decide +kernel
+    have hm : Match.beqList (relabelMatches (renamingOf [("x1", "x2")])
+        [unknown "x1" "Deleted" [path [role "document" "Document"] "d"]])
+        [unknown "x2" "Deleted" [path [role "document" "Document"] "d"]] = true := by decide +kernel
+    simp only [del, notExists]
+    rw [← Match.eq_of_beqList hm, ← hL]
+    exact repeatKey_relabel (D := ["x1", "d", "g"]) (by decide +kernel) (by unfold Distinct; decide +kernel)
+      (isScopedMatches_spec _ _ (by decide +kernel)) (by decide +kernel) (by decide +kernel)
+  have hp : ∀ pc, (repeatKey L (del "x1") == repeatKey L (.path pc)) = false := fun _ => by
+    simp [repeatKey, del, notExists]
+  simp only [notExists, del, unknown, path, role, L] at hk hp
+  simp only [Specification.collapse, undeletedTwice, undeletedDocuments, spec, unknown, notExists, path, role, givens,
+    fact, collapseMatches_cons, List.map, collapseCondition, firstOfKeys, List.contains_nil, collapseMatches,
+    Bool.false_eq_true, ite_false, hk, hp, List.contains_cons, beq_self_eq_true, Bool.or_false, ite_true,
+    collapseProjection, Specification.relabel, relabelMatches, relabelConditions, relabelProjection]
+  rfl
+
+/-- **`undeletedTwice` and `undeletedDocuments` are one read**: collapsed,
+the first is the second with `x` named `x1`. -/
+theorem undeletedTwice_sameRead : SameRead undeletedTwice undeletedDocuments := by
+  have ha : undeletedTwice.isApart = true := by decide +kernel
+  have hs : undeletedDocuments.isApart = true := by decide +kernel
+  have ht : (undeletedDocuments.relabel (renamingOf [("x", "x1")])).isApart = true := by decide +kernel
+  have hl : undeletedDocuments.isLegalRenaming (renamingOf [("x", "x1")]) = true := by decide +kernel
+  obtain ⟨hwf, hd, -⟩ := (Specification.isApart_iff _).1 ha
+  refine .trans (.step (.collapse hwf)) ?_
+  rw [Specification.collapsed_eq hwf hd, undeletedTwice_collapse]
+  exact .symm (.step (.rename ((Specification.isApart_iff _).1 hs) ((Specification.isApart_iff _).1 ht)
+    (Specification.isLegalRenaming_iff.1 hl)))
+
+/-- Hence the shape test and the fact read's decision give the two the same
+answer, under every policy. -/
+theorem Policy.shares_undeletedTwice (P : Policy) (givens : List FactId) :
+    P.shares ⟨undeletedTwice, givens⟩ = P.shares ⟨undeletedDocuments, givens⟩ :=
+  P.shares_sameRead (p := ⟨undeletedDocuments, givens⟩) (.symm undeletedTwice_sameRead)
+
+theorem Policy.distributes_undeletedTwice (P : Policy) (givens : List FactId) (u : Option User) (g : Graph) :
+    P.distributes u ⟨undeletedTwice, givens⟩ g = P.distributes u ⟨undeletedDocuments, givens⟩ g :=
+  P.distributes_sameRead (p := ⟨undeletedDocuments, givens⟩) (.symm undeletedTwice_sameRead) u g
 
 end JinagaSpec
