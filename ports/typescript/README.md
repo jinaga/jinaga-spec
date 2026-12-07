@@ -315,8 +315,11 @@ caches the established feeds per rule (`established`). Each
 `vectors/established/` vector's counts, established feeds, request size,
 the places each pre-check leaves and correspondences must match; the runner
 prints the load and request time of each. It also runs the request with
-each of twenty-seven mutants (`establishedMutants`, `ContentMutants.lean`, but
-the two that change the load): skip the collapse, collapse the top level
+each of thirty-two mutants (`establishedMutants`, `ContentMutants.lean`, but
+the two that change the load): five of a renamed read (jinaga-spec#149:
+keys by text, relabel skipping child specifications, three legality checks,
+against `readKey`, `isApart` and `writings.ts`'s `relabel` and
+`isLegalRenaming`), skip the collapse, collapse the top level
 only, collapse conditions whose counts agree, deduplicate path conditions
 as written, no size check, no histogram
 check, the histogram with the givens in written order, the phase-1

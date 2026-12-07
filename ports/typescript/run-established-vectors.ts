@@ -34,16 +34,17 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bijections, canon, canonical, correspondences, eraseDups, equivalent, form, formEdgeKey, formNum, keyEq, labelEq, usedGiven } from "./canonical.ts";
-import { descendants } from "./well-formed.ts";
+import { descendants, isWellFormed } from "./well-formed.ts";
 import type { Form, Pairs } from "./canonical.ts";
 import { collapsed, specificationFeeds } from "./content-proof.ts";
 import { connectedWritings, everyFeed, isConnectable, isFeedable, isKeyRunnable, writingFeeds } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
-import { collapseSpecification, countsAgree, establish, feedKey, firstOfKeys, formCountsAgree, histogram, repeatKey, request, size }
+import { collapseSpecification, countsAgree, establish, feedKey, firstOfKeys, formCountsAgree, histogram, isApart, readKey, repeatKey, request,
+    size }
     from "./established.ts";
 import type { Condition, Label, Match, Specification } from "./well-formed.ts";
-import { normalize, writings } from "./writings.ts";
+import { isLegalRenaming, labelsIn, normalize, relabel, relabelMatches, renamingOf, writings } from "./writings.ts";
 
 /** The request's steps, each one a mutant may change (`EstablishedMutant`, ContentMutants.lean). */
 interface Mutant {
@@ -61,6 +62,12 @@ interface Mutant {
     connectable: (rule: Rule) => boolean;
     /** How a read is admitted, and how many of its feeds are checked (`admitRead`). */
     admitRead: (est: Specification[], shared: (f: Specification) => boolean, fs: Specification[]) => [boolean, number];
+    /** A read with its labels renamed (jinaga-spec#149). */
+    relabel: (f: (x: string) => string, s: Specification) => Specification;
+    /** Whether a renaming of a read is legal. */
+    legal: (s: Specification, rho: (x: string) => string) => boolean;
+    /** What a read's decisions read of one of its feeds. */
+    readKey: (f: Specification) => string;
 }
 
 /** Check a read's feeds in order, and refuse at the first none shares (`admitLazily`, jinaga-spec#144). */
@@ -86,6 +93,9 @@ const reference: Mutant = {
     readFeeds: s => specificationFeeds(collapsed(s)),
     connectable: isConnectable,
     admitRead: admitLazily,
+    relabel,
+    legal: isLegalRenaming,
+    readKey,
 };
 
 /** `readsAs` comparing every pair of descendants, canonical or not: what it was before jinaga-spec#143 (`readsAsEvery`). */
@@ -141,7 +151,23 @@ const collapseWith = (edges: Edges, same: (N: string[], c: Form, d: Form) => boo
 const sameKey = (N: string[], c: Form, d: Form) => keyEq(canon(N, c)[1], canon(N, d)[1]);
 const givenNames = (f: Specification) => usedGiven(f).map(l => l.name);
 
+/** A read with its labels renamed, its child specifications left as written (`relabelSkippingChildren`). */
+const relabelSkippingChildren = (f: (x: string) => string, s: Specification): Specification => ({
+    ...s, matches: relabelMatches(f, s.matches),
+    projection: s.projection.type !== "composite" ? { ...s.projection, label: f(s.projection.label) } :
+        { type: "composite", components: s.projection.components.map(c => c.type === "specification" ? c : { ...c, label: f(c.label) }) },
+});
+/** Whether `rho` tells apart the labels `D` (`tellsApart`). */
+const tellsApart = (rho: (x: string) => string, D: string[]) => D.every(x => D.every(y => rho(x) !== rho(y) || x === y));
+const keepsGivens = (s: Specification, rho: (x: string) => string) => s.given.every(g => rho(g.label.name) === g.label.name);
+
 const mutants: [string, Partial<Mutant>][] = [
+    ["renaming: key a read's feeds by their text", { readKey: f => JSON.stringify(f) }],
+    ["renaming: relabel skips child specifications", { relabel: relabelSkippingChildren }],
+    ["renaming: legality ignores the givens' names", { legal: (s, rho) => keepsGivens(s, rho) && tellsApart(rho, labelsIn(s)) }],
+    ["renaming: legality without injectivity", { legal: keepsGivens }],
+    ["renaming: legality lets a given be renamed",
+        { legal: (s, rho) => tellsApart(rho, [...labelsIn(s), ...s.given.map(g => g.label.name)]) }],
     ["established: keep only the first correspondence", { correspondences: (f, r, e) => labelWith(f, r, e).slice(0, 1) }],
     ["established: stop at the first established feed that corresponds", { firstFeed: true }],
     ["established: compute a correspondence to every established feed", { counts: () => true }],
@@ -242,8 +268,26 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
         if (fs.length <= 16) Object.assign(out, { readFeeds: asJson(fs), readShared: fs.map(shared) });
         Object.assign(out, { readFeedCount: fs.length, readChecked, readAdmitted });
         if (v.readDistinct !== undefined) out.readDistinct = new Set(fs.map(f => JSON.stringify(feedKey(f)))).size;
+        if (v.renaming !== undefined) Object.assign(out, renamed(m, est, shared, v.read, v.renaming));
     }
     return { out, est };
+}
+
+/**
+ * The read renamed (jinaga-spec#149): whether the renaming is legal, whether
+ * both reads are apart, and, when both are well formed, whether their feeds
+ * have the same keys, as a set, and whether the renamed read is admitted.
+ */
+function renamed(m: Mutant, est: Specification[], shared: (f: Specification) => boolean, s: Specification, pairs: [string, string][]) {
+    const rho = renamingOf(pairs);
+    const t = m.relabel(rho, s);
+    const out: any = { renaming: pairs, renamed: asJson(t), renamingLegal: m.legal(s, rho), readApart: isApart(s), renamedApart: isApart(t) };
+    if (isWellFormed(s) && isWellFormed(t)) {
+        const ks = new Set(m.readFeeds(s).map(m.readKey)), kt = new Set(m.readFeeds(t).map(m.readKey));
+        out.renamedSameKeys = ks.size === kt.size && [...ks].every(k => kt.has(k));
+        out.renamedReadAdmitted = m.admitRead(est, shared, m.readFeeds(t))[0];
+    }
+    return out;
 }
 
 /** The read decided by `everyFeed` (content-store.ts), and how many of its feeds it checked. */

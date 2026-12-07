@@ -841,6 +841,21 @@ Three mutants of the decision are caught:
 - refuse a read with more feeds than the rule has established feeds:
   `read-many-children`, 5 distinct feeds, all shared, against 2 established.
 
+A read vector with `renaming` (jinaga-spec#149, `Proofs/ReadClass.lean`)
+gives the read with its labels renamed (`renamed`, `renamingOf` of the
+pairs), whether the renaming is legal (`renamingLegal`,
+`Specification.isLegalRenaming`), whether the read and the renamed read are
+apart (`readApart`, `renamedApart`, `Specification.isApart`), and, when both
+are well formed, whether their feeds have the same keys as a set
+(`renamedSameKeys`, `Specification.readKey`) and whether the renamed read is
+admitted (`renamedReadAdmitted`). Five mutants are caught: key a read's
+feeds by their text (`renamed-read`); relabel skipping child specifications
+(`renamed-read-child`); a legality check that ignores the givens' names
+(`renaming-onto-a-given`), that does not ask for injectivity
+(`renaming-merges-labels`), or that lets a given be renamed
+(`renaming-moves-a-given`). `renaming-a-read-not-apart` breaks
+`Specification.Apart`.
+
 ## `feed-identity/<name>.json`
 
 A feed's identity on the wire (jinaga-spec#115, `JinagaSpec/FeedIdentity.lean`):

@@ -1143,6 +1143,19 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
         ("candidates", Json.arr (candidates.map Lean.toJson).toArray),
         ("correspondences", Json.arr (found.map fun ((i : Nat), (γs : List (List (Name × Name)))) =>
           Json.mkObj [("established", Lean.toJson i), ("correspondences", Json.arr (γs.map pairs).toArray)]).toArray)]
+  -- The read renamed (jinaga-spec#149): the keys of its feeds and its
+  -- admission only when both are well formed, as the port builds no feeds of
+  -- a read that is not.
+  let renamed (s : Specification) : List (String × Json) := if c.relabelBy.isEmpty then [] else
+    let t := m.relabel (renamingOf c.relabelBy) s
+    let keys (s : Specification) := (m.readFeeds s).map m.readKey
+    [("renaming", pairs c.relabelBy), ("renamed", specificationToJson t), ("renamedText", Json.str (describeSpecification t)),
+      ("renamingLegal", Json.bool (m.legal s (renamingOf c.relabelBy))), ("readApart", Json.bool s.isApart),
+      ("renamedApart", Json.bool t.isApart)] ++
+    if isWellFormedDeep s && isWellFormedDeep t then
+      [("renamedSameKeys", Json.bool ((keys s).all (keys t).contains && (keys t).all (keys s).contains)),
+        ("renamedReadAdmitted", Json.bool (m.admitRead est (shared est) (m.readFeeds t)).1)]
+    else []
   let read : List (String × Json) := match c.read with
     | none => []
     | some s =>
@@ -1156,7 +1169,8 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
             ("readShared", Json.arr (fs.map fun f => Json.bool (shared est f)).toArray)] else []
       [("read", specificationToJson s), ("readText", Json.str (describeSpecification s))] ++ listed ++
         [("readFeedCount", Lean.toJson fs.length), ("readChecked", Lean.toJson checked), ("readAdmitted", Json.bool admitted)] ++
-        (if c.countDistinct then [("readDistinct", Lean.toJson (fs.map Specification.feedKey).eraseDups.length)] else [])
+        (if c.countDistinct then [("readDistinct", Lean.toJson (fs.map Specification.feedKey).eraseDups.length)] else []) ++
+        renamed s
   let readAdmitted (est : List Specification) : List Bool := c.read.toList.map fun s =>
     (m.admitRead est (shared est) (m.readFeeds s)).1
   let rewritten : List (String × Json) := match c.rewritten with

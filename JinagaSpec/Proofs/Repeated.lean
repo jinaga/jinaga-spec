@@ -480,7 +480,10 @@ theorem Specification.collapse_collapsed {s : Specification} (hwf : ∀ d ∈ s.
 /-- **Two specifications whose collapses are equal are built from one
 specification**, when each is well formed and declares each label once. Two
 that differ only by the labels of a repeat (`undeletedTwice` and
-`undeletedDocuments`) have different collapses, and are not covered. -/
+`undeletedDocuments`) have different collapses, one the other with `x` named
+`x1`: they are one read under `SameRead` (`undeletedTwice_sameRead`,
+`Proofs/ReadClass.lean`), which a legal renaming generates, and so decided
+alike (`Policy.shares_sameRead`, `Policy.distributes_sameRead`). -/
 theorem Specification.collapsed_congr {s t : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hwf' : ∀ d ∈ t.descendants, WellFormed d)
     (hd' : ∀ d ∈ t.descendants, DistinctLabels d) (h : s.collapse = t.collapse) : s.collapsed = t.collapsed := by

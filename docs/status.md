@@ -413,13 +413,25 @@ last checked; check the issue before acting on one.
   every one. Open as jinaga-spec#151 (`docs/findings.md`, "A read's feeds,
   checked lazily", D6).
 
+- jinaga-spec#149 (2026-12-07), for review on branch
+  `claude/busy-knuth-o90u1a-renaming-congruence`. A read's decisions are
+  functions of its class: `SameRead`, the equivalence `ReadStep` generates
+  (collapsing a repeat; a legal renaming between reads apart), keeps
+  `Policy.shares` and `Policy.distributes` (`Policy.shares_sameRead`,
+  `Policy.distributes_sameRead`), through the keys of the read's feeds
+  (`Specification.readKey`, compared as a set). `undeletedTwice` and
+  `undeletedDocuments` are one read (`undeletedTwice_sameRead`). Open:
+  further generators (reordering, Form-equivalent conditions, #148) and
+  reads that are not apart (`docs/findings.md`, "One read, written several
+  ways").
+
 - jinaga-spec#143 (2026-12-06), merged in #147. A repeated condition is
   collapsed before any feed is built, after renaming apart: a rule's share
   specification's normal form before its writings are taken, and a read
   (`docs/findings.md`, "A repeated condition is one condition"). Not
-  proved, both checked by vectors: a rule's established feed keys when a
-  repeat is written differently (jinaga-spec#148), and a read's decisions
-  under a legal renaming of its labels (jinaga-spec#149).
+  proved, checked by vectors: a rule's established feed keys when a
+  repeat is written differently (jinaga-spec#148). A read's decisions under
+  a legal renaming of its labels are proved for reads apart (#149, above).
 
 - jinaga-spec#134 (2026-12-06). Phase 1 is merged (#140): established
   feeds and the counts check, read by `Rule.covers`, `shares` and

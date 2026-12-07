@@ -1,0 +1,147 @@
+{"writingFeeds": 2,
+ "source": "jinaga-spec#134",
+ "shareText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n} => {\n    comments = {\n        c: Comment [\n            c->doc: Document = d\n        ]\n    } => c\n    doc = d\n}\n",
+ "share":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "doc", "label": "d"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "comments",
+     "matches":
+     [{"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+         "labelRight": "d"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "renamingLegal": true,
+ "renaming": [["d", "e"], ["c", "k"]],
+ "renamedText":
+ "(g: Group) {\n    e: Document [\n        e->group: Group = g\n    ]\n} => {\n    comments = {\n        k: Comment [\n            k->doc: Document = e\n        ]\n    } => k\n    doc = e\n}\n",
+ "renamedSameKeys": true,
+ "renamedReadAdmitted": true,
+ "renamedApart": true,
+ "renamed":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "doc", "label": "e"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "k"},
+     "name": "comments",
+     "matches":
+     [{"unknown": {"type": "Comment", "name": "k"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+         "labelRight": "e"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "e"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "readText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n} => {\n    comments = {\n        c: Comment [\n            c->doc: Document = d\n        ]\n    } => c\n    doc = d\n}\n",
+ "readShared": [true, true],
+ "readFeedsText":
+ ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    c: Comment [\n        c->doc: Document = d\n    ]\n}\n"],
+ "readFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Comment", "name": "c"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "readFeedCount": 2,
+ "readChecked": 2,
+ "readApart": true,
+ "readAdmitted": true,
+ "read":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "doc", "label": "d"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "comments",
+     "matches":
+     [{"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+         "labelRight": "d"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "name": "renamed-read-child",
+ "establishedFeedsText":
+ ["(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n}\n",
+  "(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Comment [\n        u1->doc: Document = u0\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Comment", "name": "u1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
+       "labelRight": "u0"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "established": 2,
+ "description":
+ "The rule `documentsWithComments` and the same specification as the read, whose comments are a child specification, with `d` named `e` and `c` named `k` (jinaga-spec#149). The renaming reaches into the child specification, so the renamed read is apart, its feeds have the read's keys, and both are admitted. Renamed at the top level only, the child still names `d`, which is no longer in scope, and declares `c`, which its projection no longer names: the renamed read is not well formed."}

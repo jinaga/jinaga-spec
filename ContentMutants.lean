@@ -1277,6 +1277,12 @@ structure EstablishedMutant where
   admitRead : List Specification → (Specification → Bool) → List Specification → Bool × Nat := admitLazily
   /-- Whether the loader finds the rule connectable. -/
   connectable : Rule → Bool := Rule.isConnectable
+  /-- A read with its labels renamed (jinaga-spec#149). -/
+  relabel : (Name → Name) → Specification → Specification := Specification.relabel
+  /-- Whether a renaming of a read is legal. -/
+  legal : Specification → (Name → Name) → Bool := Specification.isLegalRenaming
+  /-- What a read's decisions read of one of its feeds. -/
+  readKey : Specification → String := fun f => toString (repr f.readKey)
 
 /-- What a request answers: the request's size; the places of the
 established feeds the counts check leaves, of those the size check leaves,
@@ -1292,6 +1298,20 @@ def EstablishedMutant.answer (m : EstablishedMutant) (est : List Specification) 
   let candidates := sized.filter fun (_, e) => m.histogram f r e
   let found := (candidates.map fun (i, e) => (i, m.correspondences f r e)).filter (!·.2.isEmpty)
   (r.size, counted.map (·.1), sized.map (·.1), candidates.map (·.1), if m.firstFeed then found.take 1 else found)
+
+/-- A read with its labels renamed, its child specifications left as written. -/
+def relabelSkippingChildren (f : Name → Name) (s : Specification) : Specification :=
+  { s with matchList := relabelMatches f s.matchList,
+           projection := match s.projection with
+             | .fact l => .fact (f l)
+             | .composite cs => .composite (cs.map fun
+                 | .fact n l => .fact n (f l)
+                 | .field n l x => .field n (f l) x
+                 | .hash n l => .hash n (f l)
+                 | c => c) }
+
+/-- Whether `ρ` tells apart the labels `D`. -/
+def tellsApart (ρ : Name → Name) (D : List Name) : Bool := D.all fun x => D.all fun y => ρ x != ρ y || x == y
 
 def establishedMutants : List (String × EstablishedMutant) := [
   ("established: one feed of each isomorphism class, ignoring which given is which",
@@ -1345,6 +1365,12 @@ def establishedMutants : List (String × EstablishedMutant) := [
     { admitRead := fun _ sh fs => match fs.findIdx? sh with | some i => (true, i + 1) | none => (false, fs.length) }),
   ("read: refuse a read with more feeds than the rule has established feeds",
     { admitRead := fun est sh fs => if fs.length > est.length then (false, 0) else admitLazily est sh fs }),
+  ("renaming: key a read's feeds by their text", { readKey := describeSpecification }),
+  ("renaming: relabel skips child specifications", { relabel := relabelSkippingChildren }),
+  ("renaming: legality ignores the givens' names",
+    { legal := fun s ρ => s.given.all (fun l => ρ l.name == l.name) && tellsApart ρ s.labelsIn }),
+  ("renaming: legality without injectivity", { legal := fun s ρ => s.given.all fun l => ρ l.name == l.name }),
+  ("renaming: legality lets a given be renamed", { legal := fun s ρ => tellsApart ρ (s.labelsIn ++ s.given.map (·.name)) }),
   ("request: no histogram check", { histogram := fun _ _ _ => true }),
   ("request: histogram with the givens in the order they are written",
     { histogram := fun f r e => r.histogram (f.usedGiven.map (·.name)) == e.form.histogram (e.usedGiven.map (·.name)) })

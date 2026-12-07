@@ -287,8 +287,18 @@ structure EstablishedCase where
   /-- Whether the vector gives how many of the read's feeds are distinct
   (`readDistinct`, by `Specification.feedKey`). -/
   countDistinct : Bool := false
+  /-- A renaming of the read's labels, as pairs (`renamingOf`): the read
+  renamed, whether the renaming is legal, whether both reads are apart, and,
+  when both are well formed, whether their feeds have the same keys and the
+  renamed read's admission (jinaga-spec#149). -/
+  relabelBy : List (Name × Name) := []
   /-- The established feed mutants (`establishedMutants`) it must catch. -/
   catches : List String := []
+
+/-- A group's documents, with a second group given and not used:
+`(g: Group, h: Group) { d: Document [ d->group: Group = g ] } => d`. -/
+def documentsOfFirstGroup : Specification :=
+  spec [("g", "Group"), ("h", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]] (fact "d")
 
 def establishedCases : List EstablishedCase := [
   { name := "load-swapped-givens"
@@ -407,6 +417,41 @@ def establishedCases : List EstablishedCase := [
     read := some (unlinkedDocuments [linkedFromA])
     connectable := true
     catches := ["repeated: compare a writing with the share at every descendant, canonical or not"] },
+  { name := "renamed-read"
+    description := "The rule `undeletedDocuments` and the read `undeletedDocuments` with `x` named `x1` and `d` named `doc` (jinaga-spec#149). The renaming is legal and both reads are apart, so the renamed read's feeds are the read's feeds renamed and have the same keys (`Specification.readKeys_relabel`), and it is admitted as the read is (`Policy.shares_sameRead`). Keyed by their text, the two reads' feeds differ."
+    rule := { share := undeletedDocuments, user := none }
+    read := some undeletedDocuments
+    relabelBy := [("x", "x1"), ("d", "doc")]
+    catches := ["renaming: key a read's feeds by their text"] },
+  { name := "renamed-read-child"
+    description := "The rule `documentsWithComments` and the same specification as the read, whose comments are a child specification, with `d` named `e` and `c` named `k` (jinaga-spec#149). The renaming reaches into the child specification, so the renamed read is apart, its feeds have the read's keys, and both are admitted. Renamed at the top level only, the child still names `d`, which is no longer in scope, and declares `c`, which its projection no longer names: the renamed read is not well formed."
+    rule := { share := documentsWithComments, user := none }
+    read := some documentsWithComments
+    relabelBy := [("d", "e"), ("c", "k")]
+    catches := ["renaming: relabel skips child specifications"] },
+  { name := "renaming-onto-a-given"
+    description := "The read `documentsOfFirstGroup`, which declares the given `h` and does not use it, with `d` named `h` (jinaga-spec#149). The renaming names an unknown as a given, so it is not legal (`Specification.LegalRenaming`), and the renamed read is not well formed. A legality check that tells apart the labels of the matches and projection but not the givens' names finds it legal."
+    rule := { share := undeletedDocuments, user := none }
+    read := some documentsOfFirstGroup
+    relabelBy := [("d", "h")]
+    catches := ["renaming: legality ignores the givens' names"] },
+  { name := "renaming-merges-labels"
+    description := "The read `undeletedDocuments` with `x` named `d` (jinaga-spec#149): two labels made one, so the renaming is not legal, and the renamed read is not well formed. A legality check that only keeps the givens finds it legal."
+    rule := { share := undeletedDocuments, user := none }
+    read := some undeletedDocuments
+    relabelBy := [("x", "d")]
+    catches := ["renaming: legality without injectivity"] },
+  { name := "renaming-moves-a-given"
+    description := "The read `undeletedDocuments` with its given `g` named `h` where its matches name it (jinaga-spec#149). A renaming keeps the givens, as the read's facts are bound to them by name, so it is not legal, and the renamed read names `h`, which is not in scope. A legality check that only tells labels apart finds it legal."
+    rule := { share := undeletedDocuments, user := none }
+    read := some undeletedDocuments
+    relabelBy := [("g", "h")]
+    catches := ["renaming: legality lets a given be renamed"] },
+  { name := "renaming-a-read-not-apart"
+    description := "The read with `linkedFromA` and then the same condition from `B` under the same labels (`linkedFromBReused`), with `d` named `e` (jinaga-spec#149). It declares `a` and `b` twice, so it is not apart, and a renaming is a generator of `SameRead` only between reads apart (`ReadStep.rename`): no theorem says the renamed read is decided alike. On this read it is."
+    rule := { share := unlinkedDocuments [linkedFromA], user := none }
+    read := some (unlinkedDocuments [linkedFromA, linkedFromBReused])
+    relabelBy := [("d", "e")] },
   { name := "read-restorable-twelve"
     description := "The rule `restorableBy [1]`, a group's documents not deleted unless restored, and the read `restorableBy [1, …, 12]` with 12 such conditions, each of other types (jinaga-spec#144). The read has 2^13 − 1 = 8191 feeds, chosen by the requester and bounded by nothing in the policy. They are checked in the order the walk yields them, and the read is refused at the second, the first that reads `Deleted2`: 2 checked. Checking every feed before deciding checks 8191."
     rule := { share := restorableBy [1], user := none }
