@@ -9,8 +9,8 @@ import JinagaSpec.Proofs.Chain
 * `ctx_freeLabels`: clause 2 follows from clauses 1 and 3. An existential
   condition of a context chain names, from outside itself, only the match it
   is written on and the context of its level.
-* `Specification.Chain.contextChain`, `Specification.Chain.sortPaths`: a chain
-  is a context chain, and sorted already.
+* `Specification.Chain.contextChain`: a chain is a context chain (and sorted
+  already, `Specification.Chain.sortPaths`, `Proofs/ContextChainFeeds.lean`).
 -/
 namespace JinagaSpec
 
