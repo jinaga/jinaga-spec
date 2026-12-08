@@ -1,5 +1,4 @@
-import JinagaSpec.Proofs.CutScope
-import JinagaSpec.Proofs.Cursor
+import JinagaSpec.Proofs.CutInv
 
 /-!
 # The flat feeds cover the specification
@@ -240,25 +239,6 @@ theorem Reached.restore {k : List Match → List (List Match)} {c : Cut} {Q N N'
     exact List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_flatMap.mpr ⟨⟨N', hN'⟩, List.mem_attach .., hF⟩)))
 
 end Walk
-
-/-- A filter on the last match keeps each solution at which it holds. -/
-theorem mem_addLast_of {G : Graph} {ns : List Match} :
-    ∀ {Q : List Match} {e σ : Env}, σ ∈ evalMatches G e Q → evalMatches G σ ns = [] →
-      σ ∈ evalMatches G e (addLast (.existential false ns) Q)
-  | [], _, _, h, _ => by simpa [addLast] using h
-  | [.mk u cs], e, σ, h, hn => by
-    simp only [addLast, Match.addCondition]
-    obtain ⟨f, hf, ht, hc, hr⟩ := mem_evalMatches_cons.mp h
-    simp only [evalMatches, List.mem_singleton] at hr
-    subst hr
-    refine mem_evalMatches_cons.mpr ⟨f, hf, ht, ?_, by simp [evalMatches]⟩
-    rw [allHold_append]
-    simp [hc, allHold, holds, hn]
-  | m :: m' :: ms, e, σ, h, hn => by
-    rw [show addLast (.existential false ns) (m :: m' :: ms) = m :: addLast (.existential false ns) (m' :: ms) from rfl]
-    obtain ⟨u, cs⟩ := m
-    obtain ⟨f, hf, ht, hc, hr⟩ := mem_evalMatches_cons.mp h
-    exact mem_evalMatches_cons.mpr ⟨f, hf, ht, hc, mem_addLast_of hr hn⟩
 
 /-- The walk can pass a negative condition at `τ`: it has no witness, and the
 feed is filtered by it, or a witness has a valid canceller, and the feed is
@@ -867,67 +847,6 @@ end
 
 end Positive
 
-/-! ## Every feed is scoped and rooted -/
-
-/-- A feed's path conditions name only givens and labels bound before them, and
-each of its matches has one. -/
-def Rooted (G0 : List Name) (Q : List Match) : Prop :=
-  ScopedMatches G0 (Q.map Match.paths) ∧ ∀ m ∈ Q, HasPath m
-
-theorem paths_paths (m : Match) : m.paths.paths = m.paths := by
-  cases m; simp [Match.paths, List.filter_filter]
-
-theorem negativesOf_rooted {N : List Match} (hr : RootedMatches N) : ∀ ns ∈ negativesOf N, RootedMatches ns := by
-  intro ns hns
-  obtain ⟨m, hm, hn⟩ := List.mem_flatMap.mp hns
-  exact (flatten_rooted N hr).2 m hm ns hn
-
-theorem Rooted.append {G0 : List Name} {Q N : List Match} (h : Rooted G0 Q) (hsc : ScopedMatches (G0 ++ names Q) N)
-    (hr : RootedMatches N) : Rooted G0 (Q ++ level N) := by
-  refine ⟨?_, fun m hm => ?_⟩
-  · rw [List.map_append, scopedMatches_append]
-    refine ⟨h.1, ?_⟩
-    rw [show (level N).map Match.paths = level N by simp [level, List.map_map, Function.comp_def, paths_paths]]
-    refine scopedMatches_mono _ _ _ (fun x hx => ?_) (scoped_level hsc)
-    rw [mem_scopeAfter]
-    rcases List.mem_append.mp hx with hx | hx
-    · exact Or.inr hx
-    · exact Or.inl (by rw [← names, names_paths]; exact hx)
-  · rcases List.mem_append.mp hm with hm | hm
-    · exact h.2 m hm
-    · obtain ⟨m0, hm0, rfl⟩ := List.mem_map.mp hm
-      obtain ⟨c, hc, hp⟩ := (flatten_rooted N hr).1 m0 hm0
-      obtain ⟨u, cs⟩ := m0
-      exact ⟨c, List.mem_filter.mpr ⟨hc, hp⟩, hp⟩
-
-theorem paths_addLast {c : Condition} (hc : c.isPath = false) :
-    ∀ Q : List Match, (addLast c Q).map Match.paths = Q.map Match.paths
-  | [] => rfl
-  | [.mk u cs] => by simp [addLast, Match.addCondition, Match.paths, List.filter_append, hc]
-  | m :: m' :: ms => by
-    rw [show addLast c (m :: m' :: ms) = m :: addLast c (m' :: ms) from rfl, List.map_cons, paths_addLast hc (m' :: ms)]
-    rfl
-
-theorem hasPath_addLast (c : Condition) : ∀ Q : List Match, (∀ m ∈ Q, HasPath m) → ∀ m ∈ addLast c Q, HasPath m
-  | [], _ => by simp [addLast]
-  | [.mk u cs], h => by
-    intro m hm
-    simp [addLast, Match.addCondition] at hm; subst hm
-    obtain ⟨c', hc', hp⟩ := h _ (List.mem_singleton_self _)
-    exact ⟨c', List.mem_append_left _ hc', hp⟩
-  | m :: m' :: ms, h => by
-    rw [show addLast c (m :: m' :: ms) = m :: addLast c (m' :: ms) from rfl]
-    intro x hx
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact h x (List.mem_cons_self ..)
-    · exact hasPath_addLast c (m' :: ms) (fun y hy => h y (List.mem_cons_of_mem _ hy)) x hx
-
-theorem Rooted.addLast {G0 : List Name} {Q ns : List Match} (h : Rooted G0 Q) :
-    Rooted G0 (JinagaSpec.addLast (.existential false ns) Q) :=
-  ⟨by rw [paths_addLast rfl]; exact h.1, hasPath_addLast _ Q h.2⟩
-
-theorem scoped_sub {S S' : List Name} {ms : List Match} (h : ScopedMatches S ms) (hs : ∀ x ∈ S, x ∈ S') :
-    ScopedMatches S' ms := scopedMatches_mono _ _ _ hs h
 
 mutual
   theorem levelFeeds_rooted (G0 : List Name) (k : List Match → List (List Match)) :

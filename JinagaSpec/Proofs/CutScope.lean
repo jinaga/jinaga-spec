@@ -493,36 +493,45 @@ theorem addLast_append (c : Condition) {S : List Match} (hS : S ≠ []) :
 
 /-- What the walk of pending negative conditions hands on: the partial before
 a nonempty stretch `S` stays, and the stretch grows to `S'`, scoped where `S`
-and the conditions are. -/
+and the conditions are, binding only what `S` and the conditions declare. -/
 def NOut (Q : List Match) (negs : List (List Match)) (Q' : List Match) : Prop :=
   ∀ P S T, Q = P ++ S → S ≠ [] → ScopedMatches T S → (∀ N ∈ negs, ScopedMatches (T ++ names S) N) →
-    ∃ S', Q' = P ++ S' ∧ ScopedMatches T S' ∧ ∀ x ∈ names S, x ∈ names S'
+    ∃ S', Q' = P ++ S' ∧ ScopedMatches T S' ∧ (∀ x ∈ names S, x ∈ names S') ∧
+      ∀ x ∈ names S', x ∈ names S ∨ x ∈ negs.flatMap declaredMatches
 
 /-- What the walk of a level hands on: the partial before `R` stays, and `R`
-grows to `R'`, scoped where `R` and the level are. -/
+grows to `R'`, scoped where `R` and the level are, binding only what `R` and
+the level declare. -/
 def LOut (P ms Q' : List Match) : Prop :=
   ∀ P0 R T, P = P0 ++ R → ScopedMatches T R → ScopedMatches (T ++ names R) ms →
-    ∃ R', Q' = P0 ++ R' ∧ ScopedMatches T R' ∧ ∀ x ∈ names R, x ∈ names R'
+    ∃ R', Q' = P0 ++ R' ∧ ScopedMatches T R' ∧ (∀ x ∈ names R, x ∈ names R') ∧
+      ∀ x ∈ names R', x ∈ names R ∨ x ∈ declaredMatches ms
 
-theorem NOut.refl (Q : List Match) : NOut Q [] Q := fun _ S _ he _ hT _ => ⟨S, he, hT, fun _ h => h⟩
+theorem NOut.refl (Q : List Match) : NOut Q [] Q := fun _ S _ he _ hT _ => ⟨S, he, hT, fun _ h => h, fun _ h => .inl h⟩
 
-theorem LOut.refl (P : List Match) : LOut P [] P := fun _ R _ he hT _ => ⟨R, he, hT, fun _ h => h⟩
+theorem LOut.refl (P : List Match) : LOut P [] P := fun _ R _ he hT _ => ⟨R, he, hT, fun _ h => h, fun _ h => .inl h⟩
 
 theorem NOut.trans {Q Q1 Q' : List Match} {N : List Match} {rest : List (List Match)} (h1 : NOut Q [N] Q1)
     (h2 : NOut Q1 rest Q') : NOut Q (N :: rest) Q' := by
   intro P S T he hS hT hN
-  obtain ⟨S1, he1, hT1, g1⟩ := h1 P S T he hS hT fun n hn => hN n (by simp at hn; simp [hn])
-  obtain ⟨S', he', hT', g'⟩ := h2 P S1 T he1 (ne_nil_of_names hS g1) hT1 fun n hn =>
+  obtain ⟨S1, he1, hT1, g1, b1⟩ := h1 P S T he hS hT fun n hn => hN n (by simp at hn; simp [hn])
+  obtain ⟨S', he', hT', g', b'⟩ := h2 P S1 T he1 (ne_nil_of_names hS g1) hT1 fun n hn =>
     scopedMatches_mono _ _ _ (fun x hx => (List.mem_append.mp hx).elim (List.mem_append_left _)
       fun hx => List.mem_append_right _ (g1 x hx)) (hN n (List.mem_cons_of_mem _ hn))
-  exact ⟨S', he', hT', fun x hx => g' x (g1 x hx)⟩
+  refine ⟨S', he', hT', fun x hx => g' x (g1 x hx), fun x hx => ?_⟩
+  rcases b' x hx with hx | hx
+  · rcases b1 x hx with hx | hx
+    · exact .inl hx
+    · exact .inr (by simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hx ⊢
+                     exact List.mem_append_left _ hx)
+  · exact .inr (by rw [List.flatMap_cons]; exact List.mem_append_right _ hx)
 
 /-- Filtering keeps the stretch, with the filter on its last match. -/
 theorem NOut.filter {Q N : List Match} : NOut Q [N] (addLast (.existential false (level N)) Q) := by
   intro P S T he hS hT hN
   subst he
   exact ⟨_, addLast_append _ hS P, scoped_addLast hT (scoped_level (hN N (List.mem_singleton_self _))),
-    fun x hx => by rwa [names_addLast]⟩
+    fun x hx => by rwa [names_addLast], fun x hx => .inl (by rwa [names_addLast] at hx)⟩
 
 /-- Restoring hands on what the level of a negative condition of the condition
 hands on, from the stretch and the condition's level. -/
@@ -531,36 +540,55 @@ theorem NOut.restore {Q N N' Q'' : List Match} (hN' : N' ∈ negativesOf N) (h :
   intro P S T he hS hT hN
   subst he
   have hsc := hN N (List.mem_singleton_self _)
-  obtain ⟨R', he', hT', g'⟩ := h P (S ++ level N) T (List.append_assoc ..)
+  obtain ⟨R', he', hT', g', b'⟩ := h P (S ++ level N) T (List.append_assoc ..)
     (scopedMatches_append.mpr ⟨hT, scopedMatches_mono _ _ _ (fun x hx => by
       rw [mem_scopeAfter]; rcases List.mem_append.mp hx with hx | hx
       · exact Or.inr hx
       · exact Or.inl hx) (scoped_level hsc)⟩)
     (scopedMatches_mono _ _ _ (fun x hx => by
       rw [names_append, ← List.append_assoc]; exact hx) (scoped_negativesOf hsc hN'))
-  exact ⟨R', he', hT', fun x hx => g' x (by rw [names_append]; exact List.mem_append_left _ hx)⟩
+  refine ⟨R', he', hT', fun x hx => g' x (by rw [names_append]; exact List.mem_append_left _ hx), fun x hx => ?_⟩
+  have hw := within_level N
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
+  rcases b' x hx with hx | hx
+  · rw [names_append] at hx
+    rcases List.mem_append.mp hx with hx | hx
+    · exact .inl hx
+    · exact .inr (mem_within hw (List.mem_append_left _ hx))
+  · exact .inr (mem_within hw (List.mem_append_right _ (mem_within (within_negative hN') hx)))
 
 /-- A level's first unit, then the rest. -/
 theorem LOut.unit {P Q1 Q' : List Match} {m : Match} {rest : List Match}
     (h1 : NOut (P ++ level [m]) (negativesOf [m]) Q1) (h2 : LOut Q1 rest Q') : LOut P (m :: rest) Q' := by
   intro P0 R T he hT hms
   subst he
+  have hdc := declared_cons m rest
+  have hwl := within_level [m]
   obtain ⟨u, cs⟩ := m
   obtain ⟨hcs, hrest⟩ := hms
   have hm : ScopedMatches (T ++ names R) [.mk u cs] := ⟨hcs, trivial⟩
-  obtain ⟨S1, he1, hT1, g1⟩ := h1 P0 (R ++ level [.mk u cs]) T (List.append_assoc ..) (by simp [level_ne_nil])
+  obtain ⟨S1, he1, hT1, g1, b1⟩ := h1 P0 (R ++ level [.mk u cs]) T (List.append_assoc ..) (by simp [level_ne_nil])
     (scopedMatches_append.mpr ⟨hT, scopedMatches_mono _ _ _ (fun x hx => by
       rw [mem_scopeAfter]; rcases List.mem_append.mp hx with hx | hx
       · exact Or.inr hx
       · exact Or.inl hx) (scoped_level hm)⟩)
     fun N hN => scopedMatches_mono _ _ _ (fun x hx => by
       rw [names_append, ← List.append_assoc]; exact hx) (scoped_negativesOf hm hN)
-  obtain ⟨R', he', hT', g'⟩ := h2 P0 S1 T he1 hT1 (scopedMatches_mono _ _ _ (fun x hx => by
+  obtain ⟨R', he', hT', g', b'⟩ := h2 P0 S1 T he1 hT1 (scopedMatches_mono _ _ _ (fun x hx => by
     rcases List.mem_cons.mp hx with rfl | hx
     · exact List.mem_append_right _ (g1 _ (by rw [names_append]; exact List.mem_append_right _ (mem_names_level u cs)))
     · rcases List.mem_append.mp hx with hx | hx
       · exact List.mem_append_left _ hx
       · exact List.mem_append_right _ (g1 _ (by rw [names_append]; exact List.mem_append_left _ hx))) hrest)
-  exact ⟨R', he', hT', fun x hx => g' x (g1 x (by rw [names_append]; exact List.mem_append_left _ hx))⟩
+  refine ⟨R', he', hT', fun x hx => g' x (g1 x (by rw [names_append]; exact List.mem_append_left _ hx)),
+    fun x hx => ?_⟩
+  rcases b' x hx with hx | hx
+  · rcases b1 x hx with hx | hx
+    · rw [names_append] at hx
+      rcases List.mem_append.mp hx with hx | hx
+      · exact .inl hx
+      · exact .inr (mem_within hdc (List.mem_append_left _ (mem_within hwl (List.mem_append_left _ hx))))
+    · exact .inr (mem_within hdc (List.mem_append_left _ (mem_within hwl (List.mem_append_right _ hx))))
+  · exact .inr (mem_within hdc (List.mem_append_right _ hx))
 
 end JinagaSpec
