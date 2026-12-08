@@ -69,7 +69,7 @@ const jinagaMisses = new Set<string>();
  * cuts an excluding feed at the whole feed so far, as written
  * (src/specification/feeds.ts, `addExclusion` and `addConditions`).
  */
-const jinagaCutsAsWritten = new Set<string>(["archived-or-deleted", "deleted-or-archived", "tagged-documents", "tagged-documents-tag-first"]);
+const jinagaCutsAsWritten = new Set<string>(["archived-or-deleted", "deleted-and-archived-documents", "deleted-or-archived", "tagged-documents", "tagged-documents-tag-first", "tagged-documents-typed"]);
 
 /** Whether two lists of feeds have the same keys (`Specification.feedKey`). */
 const sameKeys = (a: any[], b: any[]) => sameSet(a.map(f => feedKeyPairs(feedKey(f))), b.map(f => feedKeyPairs(feedKey(f))));
