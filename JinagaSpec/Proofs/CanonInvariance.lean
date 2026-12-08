@@ -925,10 +925,6 @@ theorem KeepsPaths.isPath {g : Condition → Condition} (hg : KeepsPaths g) : �
   | .path pc => by rw [hg.1]
   | .existential e ns => hg.2 e ns
 
-/-- The path conditions among the conditions. -/
-def pathsOf (cs : List Condition) : List PathCondition :=
-  cs.filterMap fun | .path pc => some pc | .existential .. => none
-
 theorem pathsOf_map {g : Condition → Condition} (hg : KeepsPaths g) (cs : List Condition) :
     pathsOf (cs.map g) = pathsOf cs := by
   simp only [pathsOf, List.filterMap_map]

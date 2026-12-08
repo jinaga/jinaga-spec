@@ -450,6 +450,119 @@ def checkDistinctLabels (c : DistinctLabelsCase) : IO Unit := do
     if feedReady c.spec != (describeSpecification s == describeSpecification c.spec) then
       throw <| IO.userError s!"distinct-labels case {c.name}: renamed exactly when it repeats no label, or not"
 
+/-! ## Chain vectors (jinaga-spec#165, T1) -/
+
+/-- What a mutant of the chain rule changes. Each is a plausible wrong
+rule; some case of `chainCases` must decide it otherwise (`checkChainCases`).
+Dropping the requirement that an existential condition name only its host
+(clause 2), keeping that it have a match, is not among them: it changes
+nothing (`chain_freeLabels`). -/
+structure ChainMutant where
+  childMayJoinGiven : Bool := false
+  joinAnyEarlier : Bool := false
+  pathAnywhere : Bool := false
+  noClause3 : Bool := false
+  negativesOnly : Bool := false
+  emptyExistential : Bool := false
+  lastEnclosing : Bool := false
+  beforeReduction : Bool := false
+
+/-- The chain rule with a mutant's change, on a level whose first match may
+join `targets`, after the matches `earlier` of the level. -/
+partial def mutantMatches (mu : ChainMutant) (targets earlier : List Name) : List Match → Bool
+  | [] => true
+  | .mk u cs :: rest =>
+    let ps := pathsOf cs
+    let allowed := if mu.joinAnyEarlier then targets ++ earlier else targets
+    let c1 := if mu.pathAnywhere then ps.length == 1 && ps.all (allowed.contains ·.labelRight)
+      else match cs with
+        | .path pc :: tl => allowed.contains pc.labelRight && (pathsOf tl).isEmpty
+        | _ => false
+    let es := cs.filterMap fun | .existential e ms => some (e, ms) | .path _ => none
+    let c3 := mu.noClause3 || (if mu.negativesOnly then (es.filter (!·.1)).length ≤ 1 else es.length ≤ 1)
+    let c2 := es.all fun (e, ms) => (mu.emptyExistential || !ms.isEmpty) &&
+      (Condition.existential e ms).freeLabels.all (· == u.name) && mutantMatches mu [u.name] [] ms
+    c1 && c2 && c3 && mutantMatches mu [u.name] (earlier ++ [u.name]) rest
+
+partial def mutantProjection (mu : ChainMutant) (givens enc last : List Name) (p : Projection) : Bool :=
+  p.children.all fun (ms, q) =>
+    let t := if mu.lastEnclosing then last else childTargets givens enc
+    let t := if mu.childMayJoinGiven then t ++ givens else t
+    let names := ms.map (·.unknown.name)
+    mutantMatches mu t [] ms && mutantProjection mu givens (enc ++ names) (if names.isEmpty then last else [names.getLast!]) q
+
+def mutantIsChain (mu : ChainMutant) (c : ConditionedSpecification) : Bool :=
+  let s := if mu.beforeReduction then c.spec else reduceGivenConditions (givenConditionsLabel c) c
+  let gs := s.given.map (·.name)
+  let names := s.matchList.map (·.unknown.name)
+  mutantMatches mu gs [] s.matchList && mutantProjection mu gs names (if names.isEmpty then gs else [names.getLast!]) s.projection
+
+def chainMutants : List (String × ChainMutant) := [
+  ("a child's first match may join a given", { childMayJoinGiven := true }),
+  ("a match may join any earlier match of its level", { joinAnyEarlier := true }),
+  ("the path condition may be written after an existential condition", { pathAnywhere := true }),
+  ("no limit on a match's existential conditions", { noClause3 := true }),
+  ("clause 3 counts negative conditions only (the issue's text)", { negativesOnly := true }),
+  ("an existential condition may have no match", { emptyExistential := true }),
+  ("a child joins the last match of the level enclosing it (variant B)", { lastEnclosing := true }),
+  ("checked before the givens' conditions are reduced", { beforeReduction := true })]
+
+def chainErrorToJson (e : ChainError) : Json :=
+  Json.mkObj [
+    ("clause", match e.clause with
+      | .joinsBefore => "joinsBefore" | .namesOnlyHost => "namesOnlyHost" | .oneExistential => "oneExistential"),
+    ("label", e.label), ("names", Json.arr (e.names.map Json.str).toArray)]
+
+def chainVector (c : ChainCase) : Json :=
+  let s := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
+  Json.mkObj [
+    ("name", c.name), ("description", c.description), ("source", c.source),
+    ("specification", conditionedToJson c.spec), ("text", describeConditioned c.spec),
+    ("reduced", specificationToJson s),
+    ("chain", isChain s), ("apart", s.isApart),
+    ("writtenEqualsCanonical", !c.differs),
+    ("renamed", specificationToJson (withDistinctLabels s)),
+    ("errors", Json.arr (c.errors.map chainErrorToJson).toArray)]
+
+/-- The theorems of `Proofs/Chain.lean` and `Proofs/ChainFeeds.lean` on each
+case, and each mutant of the rule caught by some case. -/
+def checkChainCases : IO Unit := do
+  for cl in [ChainClause.joinsBefore, .namesOnlyHost, .oneExistential] do
+    unless chainCases.any (·.errors.any (·.clause == cl)) do
+      throw <| IO.userError s!"no chain vector breaks {repr cl}"
+  unless chainCases.any fun c => c.spec.given.any (!·.2.isEmpty) do
+    throw <| IO.userError "no chain vector has a condition on a given"
+  for c in chainCases do
+    let s := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
+    unless c.spec.chainErrors == c.errors do
+      throw <| IO.userError s!"chain case {c.name}: the refusals are not the case's"
+    unless mutantIsChain {} c.spec == isChain s do
+      throw <| IO.userError s!"chain case {c.name}: the unmutated rule decides it otherwise"
+    let keys := fun (fs : List Specification) => fs.map Specification.readKey
+    if (keys (buildFeeds s) != keys (canonFeeds s)) != c.differs then
+      throw <| IO.userError s!"chain case {c.name}: the feeds cut as written are canonical: {!c.differs}, not as the case says"
+    if isChain s && !s.isApart then
+      -- `chain_tier_renamed`: renamed apart, it is a chain apart.
+      let t := withDistinctLabels s
+      unless isChain t && t.isApart && keys (buildFeeds t) == keys (canonFeeds s) do
+        throw <| IO.userError s!"chain case {c.name}: renamed apart, it is not a chain apart with the canonical keys"
+    if isChain s && s.isApart then
+      -- `chain_canonFeeds` and `chain_bridged`.
+      unless (buildFeeds s).map describeSpecification == (canonFeeds s).map describeSpecification do
+        throw <| IO.userError s!"chain case {c.name}: the feeds cut as written are not canonical"
+      unless isBridged s do
+        throw <| IO.userError s!"chain case {c.name} has a product feed"
+      -- Argued, not proved (docs/findings.md): on a chain, cutting each
+      -- excluding feed at what its condition depends on cuts it as written.
+      unless (dependentFeeds s).map describeSpecification == (buildFeeds s).map describeSpecification do
+        throw <| IO.userError s!"chain case {c.name}: the dependent feeds differ from the feeds as written"
+  for (label, mu) in chainMutants do
+    let catches := chainCases.filter fun c =>
+      mutantIsChain mu c.spec != isChain (reduceGivenConditions (givenConditionsLabel c.spec) c.spec)
+    if catches.isEmpty then
+      throw <| IO.userError s!"no chain vector catches the mutant \"{label}\""
+    IO.println s!"  chain mutant \"{label}\": caught by {catches.map (·.name)}"
+
 /-! ## Cascade vectors -/
 
 namespace CascadeVectors
@@ -1482,6 +1595,11 @@ def main (args : List String) : IO Unit := do
   for c in distinctLabelsCases do
     checkDistinctLabels c
     IO.FS.writeFile (distinctDir / s!"{c.name}.json") ((distinctLabelsVector c).pretty ++ "\n")
+  let chainDir := root / "chain"
+  IO.FS.createDirAll chainDir
+  checkChainCases
+  for c in chainCases do
+    IO.FS.writeFile (chainDir / s!"{c.name}.json") ((chainVector c).pretty ++ "\n")
   let contentDir := root / "content"
   IO.FS.createDirAll contentDir
   checkContentCases

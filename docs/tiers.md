@@ -1,0 +1,259 @@
+# Tiers of specifications (jinaga-spec#165)
+
+A specification's feeds can be computed in more than one way: cut as written
+(`buildFeeds`, which jinaga.js and Jinaga.NET implement), or in canonical
+order (`canonFeeds`, which the replicator defines, jinaga-spec#156). The two
+agree on some specifications and not on others, and on some of them a feed
+is a product. The tiers sort specifications by how much it costs to be sure
+the two agree and that no feed is a product. Each tier is a syntactic check
+a client can run without the feed builder, with a located refusal, and a
+theorem about every specification it accepts.
+
+This page holds the stage plan, the decisions taken for the first tier and
+their reasons, and the expression record: how much of what people write each
+tier accepts.
+
+## Stages
+
+| Stage | Tier | What it accepts | State |
+|---|---|---|---|
+| T1 | **Chain** (`isChain`, `JinagaSpec/Chain.lean`) | Each match joins the one before it, by its first and only path condition; an existential condition names only the match it is written on; at most one existential condition per match. | Proved (below). |
+| T2 | Positive conditions | Any number of positive existential conditions on a match, at most one negative. | Open. |
+| T3 | Conditions on a given | A condition on a given, reduced onto a gate match (`reduceGivenConditions`), whose moved conditions name the given and not the gate. | Open. |
+| T4 | Extra joins | A match that also joins a given or an enclosing unknown, beyond the match before it. | Open. |
+| T5 | Several negative conditions | More than one negative condition on a match, in an order the canonical order fixes. | Open. |
+| T6 | Forks | A match that joins any earlier match of its level, not only the one before it. | Open. |
+
+Each later stage widens the one before; the expression record below says how
+many specifications each would accept, measured with the phase-0
+classifier's relaxations (`scripts/measure-tiers/measure.mts`, `tiers`).
+
+## T1: chains
+
+A specification is a **chain** when, after `reduceGivenConditions`, each of
+its levels is a chain of matches, each joined to the one before it:
+
+1. **Each match joins the one before it.** A match's first condition is a path
+   condition, and it is its only path condition. It joins the match
+   immediately before it in its level; the first match of a level joins a
+   given (the specification's own matches), an unknown of any enclosing level
+   (a child specification's; a given if no enclosing level has a match), or
+   the match the condition is written on (an existential condition's).
+2. **An existential condition names, from outside itself, the match it is
+   written on, and no other**, and has a match.
+3. **A match has at most one existential condition**, of either polarity.
+
+`chainErrors` gives each refusal located at a match, with its clause
+(`ChainClause`) and the labels at fault; `chainErrors_nil_iff` proves it
+decides `Specification.Chain`, and `isChain_iff` the Bool. The port is
+`ports/typescript/chain.ts`; the vectors are `vectors/chain/`.
+
+**The tier is `isApart ∧ isChain`**, on the specification after
+`reduceGivenConditions` and renaming apart. A client renames apart
+(`withDistinctLabels`, as jinaga.js does before it builds feeds), which makes
+a read apart when its descendants are well formed and its givens are named
+once (`withDistinctLabels_apart`, a three-line lemma from
+`withDistinctLabels_ready` and `withDistinctLabels_distinct`), and then
+checks `isChain` (`chain_tier_renamed`). `isChain` alone is not enough: `g ←
+a [!E {d ← a}] ← b [!E {d ← b}]`, whose sibling conditions both declare `d`, is
+a chain and not apart, and its feeds cut as written have other keys than the
+canonical ones (`reused-label`). Renamed apart, it is a chain apart.
+
+**Proved** (`JinagaSpec/Proofs/Chain.lean`, `JinagaSpec/Proofs/ChainFeeds.lean`),
+of every chain whose descendants are well formed and declare each label once
+and whose givens are named once (`Specification.Apart`, decided by
+`isApart`):
+
+- `chain_tier`: `Bridged s` and `(buildFeeds s).map readKey = (canonFeeds
+  s).map readKey`, from `isApart s` and `isChain s`.
+- `chain_tier_renamed`: the same as a client checks it. If `s`'s descendants
+  are well formed, its givens are named once, and `isChain (withDistinctLabels
+  s)`, then `Bridged s` and the renamed read's feeds cut as written have the
+  keys of `canonFeeds s`.
+- `chain_canonFeeds`: `canonFeeds s = buildFeeds s`, the same list. This is
+  stronger than the permutation of keys the issue asked for: a chain is
+  already in canonical order (`Specification.inCanonOrder_chain`), whatever
+  the labelling, with nothing to collapse.
+- `chain_hookedFeeds`: every match of a feed in canonical order but the first
+  has a path condition joining a match before it. So `chain_bridged`: no
+  feed is a product.
+- `chain_freeLabels`: clause 2 follows from clauses 1 and 3, but for the
+  requirement that the condition have a match.
+
+**Argued, not proved** (`docs/findings.md`, "The first tier: chains"):
+
+- The cost of a feed: its tuples on a graph are at most the product, over its
+  matches, of the most facts one fact joins along the path condition that
+  hangs the match from an earlier one.
+- Need-based deferral is positional deferral on a chain; checked as
+  `dependentFeeds s = buildFeeds s` on every chain vector and on 2,000
+  random chains apart (`scripts/measure-tiers/random-chains.mts`, seed 7).
+
+**Not every feed is a chain.** The specification's levels are chains; its
+feeds need not be. An excluding feed holds the feed so far and the
+condition's level, which forks at the condition's host, and a child's level
+forks at the unknown it joins: `g ← a ← b [!d]` with a child `c → a` has the
+feed `{a, b, c}`, which forks at `a` (`child-joins-earlier`). What T1 buys is
+that each feed hangs every match from an earlier one.
+
+### Decisions, with their reasons
+
+1. **The name.** `isChain` and `Specification.Chain`, in `JinagaSpec/Chain.lean`,
+   ported to `ports/typescript/chain.ts`. The predicate is
+   `Specification.Chain` because `JinagaSpec.Chain` already names a
+   relation of `Proofs/CanonOrder.lean`. The name does not claim that feeds
+   are chains (above).
+2. **A child's first match may join any unknown of any enclosing level**
+   (variant A), not only the last match of the level it hangs from
+   (variant B). The rewrite of a fork as one child specification per branch
+   hangs two children off two different matches of their parent (jinaga.net
+   `MultiProjectionTest.cs:134`; also jinaga.js
+   `parserProjectionLabelSpec.ts`, "Parser projection labels should
+   accept"). Every enclosing unknown is in the context of the child's level,
+   so its order is still forced. The mutant "a child joins the last match of
+   the level enclosing it" is caught by `child-joins-earlier`.
+3. **Clause 3 counts existential conditions of either polarity.** Two of them
+   on one match need an order among themselves, which is T5's question. The
+   issue's text says "at most one negative condition", which is inconsistent
+   with its own table; this follows the table. The mutant that counts only
+   negative conditions is caught by `negative-and-positive`.
+4. **The predicate states clauses 1 and 3** and that each existential
+   condition has a match; clause 2 is the lemma `chain_freeLabels`. The
+   check keeps clause 2 (`ChainClause.namesOnlyHost`) so that a refusal is
+   located at the condition, not at the first match inside it. Dropping
+   clause 2's naming requirement from the check changes nothing, so it is not
+   among the mutants.
+5. **The check reads the specification after `reduceGivenConditions`**, so a
+   condition on a given is never in T1: the match the reduction adds still
+   carries the moved conditions, which name the given `g` and not the gate
+   `given` they are now written on (clause 2), and the first match still
+   joins `g`, not the gate (clause 1). `given-condition` and
+   `given-condition-alone` pin this; the mutant checked before the reduction
+   accepts both. That the moved conditions name `g` and not the gate is for
+   T3 to deal with; T1 does not fix it.
+
+Two requirements were added to the clauses as the issue states them, and
+are reported as additions to the decisions:
+
+- **The path condition comes first** (clause 1). **A proof-only clause**:
+  it is needed by the proof that a chain is in canonical order
+  (`inCanonOrder_chain`, which reads each match as `arrange` writes it, path
+  conditions first). No input is known on which the feeds differ without
+  it: on `path-not-first`, and on a path-last variant with positive and
+  negative conditions and a child, the feeds cut as written have the
+  canonical keys. It is kept because the proof uses it and it costs nothing
+  in jinaga.js, whose parser already requires it (`matchStructureError`);
+  CLAUDE.md lets a narrower statement stand while it is genuinely simpler to
+  prove. Because the expression record counts every refusal, a later stage
+  should try to remove it. Caught: `path-not-first`.
+- **An existential condition has a match** (clause 2). An empty one on a
+  match after the first is hosted, in canonical order, at the first match of
+  the level, not where it is written, and the feeds differ
+  (`empty-existential`, `writtenEqualsCanonical: false`).
+
+### The hypothesis and its check
+
+| Hypothesis | Check | Proof | Port | Negative vector |
+|---|---|---|---|---|
+| `s.Chain` | `isChain`, `chainErrors` | `isChain_iff`, `chainErrors_nil_iff` | `chain.ts` | `vectors/chain/`: one per clause (`names-earlier`, `child-joins-given`, `two-paths`, `path-not-first`; `names-second-outside`, `empty-existential`; `two-negatives`, `negative-and-positive`), and `given-condition` |
+| `s.Apart` | `Specification.isApart`; established by renaming apart (`withDistinctLabels_apart`) from well-formed descendants and givens named once | `Specification.isApart_iff` | `isApart` (`established.ts`), `withDistinctLabels` (`distinct-labels.ts`) | `reused-label`: a chain, not apart, feeds cut as written not canonical; renamed apart, a chain apart |
+
+## The expression record
+
+How many specifications each tier accepts, of those `buildFeeds` accepts
+after `reduceGivenConditions`, measured by `scripts/measure-tiers/run.sh` on
+2026-12-08 (jinaga.js `df939e5`, jinaga.net `7f2d1cd`). "Docs" is the
+documentation of jinaga.js, jinaga.net (its `Documentation` and the skills
+under `.claude`) and jinaga-server.
+
+| Corpus | Distinct | `buildFeeds` accepts | T1 accepts | T1 written ≠ canonical | T1 products | Timeouts (all / T1) |
+|---|---|---|---|---|---|---|
+| jinaga.js test suite | 365 | 362 | 273 | 0 | 0 | 0 / 0 |
+| jinaga.net tests | 81 | 75 | 57 | 0 | 0 | 0 / 0 |
+| Docs | 29 | 29 | 22 | 0 | 0 | 0 / 0 |
+| This repository's vectors, before `vectors/chain/` | 723 | 492 | 195 | 0 | 0 | 2 / 0 |
+| This repository's vectors, with `vectors/chain/` | 741 | 510 | 201 | 0 | 0 | 2 / 0 |
+
+The final `isChain` accepts exactly the specifications the phase-0
+classifier's strict tier (variant A, at most one existential condition per
+match) accepted on jinaga.js, jinaga.net's tests, the docs and the vectors
+before `vectors/chain/`: adding the path-first and non-empty requirements
+moved no number. On `vectors/chain/` the two differ only on
+`path-not-first` and `empty-existential`, which the phase-0 classifier
+accepts and `isChain` refuses.
+
+Whether `buildFeeds` accepts a specification is decided outside the
+per-specification time budget, so the accepted counts no longer depend on
+the machine's speed: a specification whose feed facts (product-free,
+bridged, written against canonical keys) run out of time still counts as
+accepted, and is listed under timeouts, its agreement and products unknown.
+The phase-0 run, and the first version of this record, dropped the timed-out
+ones: hence 489 accepted vectors there against 492 here (the issue's 491 was
+another run). The two timeouts are `established/read-restorable-twelve` and
+`normal-form/cycle-family-4`; neither is a chain. The port's `buildFeeds`
+renames apart before it builds, which is the client's path, so on
+`reused-label` the measurement finds the feeds agree.
+
+**Why T1 refuses**, by clause, over the specifications `buildFeeds` accepts
+(a specification can break more than one):
+
+| Corpus | Clause 1 (joins before) | Clause 2 (names only host) | Clause 3 (one existential) |
+|---|---|---|---|
+| jinaga.js | 75 | 31 | 21 |
+| jinaga.net tests | 18 | 7 | 2 |
+| Docs | 7 | 2 | 1 |
+| Vectors (with `chain/`) | 265 | 62 | 66 |
+
+**The phase-0 refusal reasons**, finer than the clauses (from the phase-0
+classifier, the strict tier, variant A; counts are specifications):
+
+| Reason | jinaga.js | jinaga.net tests | Docs |
+|---|---|---|---|
+| C2: a negative condition names a given or an enclosing unknown | 20 | 5 | 1 |
+| C1: the first match also joins a given or the context | 19 | 1 | 4 |
+| C1: an existential condition's first match joins a given | 17 | 1 | 1 |
+| C1: an existential condition's first match also joins a given or the context | 12 | 4 | 2 |
+| C3: several negative conditions | 11 | 2 | 0 |
+| C2: a positive condition names a given or an enclosing unknown | 11 | 0 | 1 |
+| C1: a later match also joins a given or the context | 10 | 4 | 0 |
+| C3: a positive and a negative condition | 8 | 0 | 1 |
+| C1: a child's first match joins a given | 6 | 1 | 1 |
+| C1: a match joins an earlier match, not the one before it | 6 | 7 | 0 |
+| C1: a top-level match joins a given, not the one before it | 5 | 2 | 0 |
+| C1: a child's first match also joins a given or the context | 3 | 0 | 0 |
+| C1: a child's later match also joins a given or the context | 2 | 0 | 0 |
+| C2: a negative condition names an earlier match | 2 | 2 | 0 |
+| C1: an existential condition's first match has a second path condition within its level | 2 | 2 | 0 |
+| C3: several negative conditions and a positive one | 2 | 0 | 0 |
+| C1: an existential condition's first match joins the context | 2 | 0 | 0 |
+| C1: an existential condition's later match also joins a given or the context | 1 | 1 | 0 |
+
+**Which later stage alone accepts what T1 refuses** (phase-0 relaxations;
+"none" means no single relaxation does, "all" that only all of them
+together do):
+
+| Corpus | Extra joins (T4) | Several negatives (T5) | Forks (T6) | Gate (T3) | Positives (T2) or several negatives (T5) | All | None |
+|---|---|---|---|---|---|---|---|
+| jinaga.js | 37 | 9 | 6 | 0 | 5 | 2 | 30 |
+| jinaga.net tests | 7 | 0 | 3 | 0 | 0 | 2 | 6 |
+| Docs | 4 | 0 | 0 | 0 | 0 | 1 | 2 |
+
+The gate relaxation exempts only the top-level match right after the gate,
+as the issue's stage 3 defines it. An earlier version of the classifier
+also exempted every nested level that sees the gate among its enclosing
+unknowns, and so accepted 8 jinaga.js specifications whose child or
+existential condition joins the given directly (all 8 of them products to
+`isProductFree`); with the exemption scoped, the gate alone admits none of
+the jinaga.js specifications T1 refuses: those 8, and 2 that only all the
+relaxations together accepted, move to "none". Whether a nested level may join `g` when `g`
+aliases the gate is stage 3's decision, not the classifier's.
+
+The tooling is committed under `scripts/measure-tiers/`. It reads the
+checkouts from `JINAGA_JS`, `JINAGA_NET` and `JINAGA_SERVER` (siblings of
+this repository by default), runs jinaga.js's test suite once with a hook
+that records every specification it builds, extracts the specifications
+written in the other repositories' tests and documentation with jinaga.js's
+parser, and measures each with the TypeScript port. It is not part of
+`scripts/verify.sh`. `vectors/established/read-restorable-twelve.json`
+exceeds the per-specification time budget for `readKey`, so its agreement
+is not measured (one of the two timeouts on the vectors).

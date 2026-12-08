@@ -92,6 +92,10 @@ def unitEdges (ms : List Match) : List Edge :=
     | .path pc => some (m.unknown.name, pc)
     | .existential .. => none
 
+/-- The path conditions among the conditions. -/
+def pathsOf (cs : List Condition) : List PathCondition :=
+  cs.filterMap fun | .path pc => some pc | .existential .. => none
+
 /-- The existential conditions of a level's matches, in order. -/
 def existentials (ms : List Match) : List Condition := ms.flatMap fun m => m.conditions.filter (!·.isPath)
 

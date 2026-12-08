@@ -14,18 +14,6 @@ namespace JinagaSpec
 
 /-! ## Structure -/
 
-theorem names_level (ms : List Match) : names (level ms) = names (flatten ms) := names_paths _
-
-theorem names_addLast (c : Condition) : ∀ Q : List Match, names (addLast c Q) = names Q
-  | [] => rfl
-  | [.mk u cs] => rfl
-  | m :: m' :: ms => by
-    rw [show addLast c (m :: m' :: ms) = m :: addLast c (m' :: ms) from rfl]
-    simp only [names, List.map_cons] at *
-    have := names_addLast c (m' :: ms)
-    simp only [names] at this
-    rw [this]; simp
-
 /-- A filter on the last match keeps the solutions at which it holds. -/
 theorem mem_addLast {G : Graph} {ns : List Match} :
     ∀ {Q : List Match} {e σ : Env}, Q ≠ [] → σ ∈ evalMatches G e (addLast (.existential false ns) Q) →

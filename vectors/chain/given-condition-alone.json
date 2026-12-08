@@ -1,0 +1,59 @@
+{"writtenEqualsCanonical": true,
+ "text":
+ "(g: Group [\n    !E {\n        d: Close [\n            d->group: Group = g\n        ]\n    }\n]) {\n} => g\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "g"},
+  "matches": [],
+  "given":
+  [{"label": {"type": "Group", "name": "g"},
+    "conditions":
+    [{"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "g"}]}],
+      "exists": false}]}]},
+ "source": "jinaga-spec#165",
+ "renamed":
+ {"projection": {"type": "fact", "label": "g"},
+  "matches":
+  [{"unknown": {"type": "Group", "name": "given"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "g"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "reduced":
+ {"projection": {"type": "fact", "label": "g"},
+  "matches":
+  [{"unknown": {"type": "Group", "name": "given"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "g"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "name": "given-condition-alone",
+ "errors":
+ [{"names": ["g"], "label": "given", "clause": "namesOnlyHost"},
+  {"names": ["g"], "label": "d", "clause": "joinsBefore"}],
+ "description":
+ "A condition on the given and no match: refused all the same, since the moved condition names `g`, not the gate.",
+ "chain": false,
+ "apart": true}

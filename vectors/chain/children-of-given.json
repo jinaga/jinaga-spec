@@ -1,0 +1,97 @@
+{"writtenEqualsCanonical": true,
+ "text":
+ "(g: Group) {\n} => {\n    items = {\n        a: Item [\n            a->group: Group = g\n        ]\n    } => {\n        a = a\n        entries = {\n            b: Entry [\n                b->item: Item = a\n            ]\n        } => b\n    }\n}\n",
+ "specification":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "specification",
+     "projection":
+     {"type": "composite",
+      "components":
+      [{"type": "fact", "name": "a", "label": "a"},
+       {"type": "specification",
+        "projection": {"type": "fact", "label": "b"},
+        "name": "entries",
+        "matches":
+        [{"unknown": {"type": "Entry", "name": "b"},
+          "conditions":
+          [{"type": "path",
+            "rolesRight": [],
+            "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+            "labelRight": "a"}]}]}]},
+     "name": "items",
+     "matches":
+     [{"unknown": {"type": "Item", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}]}]},
+  "matches": [],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "source": "jinaga-spec#165",
+ "renamed":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "specification",
+     "projection":
+     {"type": "composite",
+      "components":
+      [{"type": "fact", "name": "a", "label": "a"},
+       {"type": "specification",
+        "projection": {"type": "fact", "label": "b"},
+        "name": "entries",
+        "matches":
+        [{"unknown": {"type": "Entry", "name": "b"},
+          "conditions":
+          [{"type": "path",
+            "rolesRight": [],
+            "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+            "labelRight": "a"}]}]}]},
+     "name": "items",
+     "matches":
+     [{"unknown": {"type": "Item", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}]}]},
+  "matches": [],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "reduced":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "specification",
+     "projection":
+     {"type": "composite",
+      "components":
+      [{"type": "fact", "name": "a", "label": "a"},
+       {"type": "specification",
+        "projection": {"type": "fact", "label": "b"},
+        "name": "entries",
+        "matches":
+        [{"unknown": {"type": "Entry", "name": "b"},
+          "conditions":
+          [{"type": "path",
+            "rolesRight": [],
+            "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+            "labelRight": "a"}]}]}]},
+     "name": "items",
+     "matches":
+     [{"unknown": {"type": "Item", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}]}]},
+  "matches": [],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "name": "children-of-given",
+ "errors": [],
+ "description":
+ "No match: a child joins the given, and its child joins the child.",
+ "chain": true,
+ "apart": true}

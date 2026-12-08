@@ -115,6 +115,12 @@ theorem mem_unitEdges {L : List Match} {a : Name} {pc : PathCondition} :
     | existential => simp at e
   · rintro ⟨m, hm, rfl, hc⟩; exact ⟨m, hm, _, hc, rfl⟩
 
+/-- A level whose unknowns are told apart: two positions with one name are one. -/
+theorem names_getElem_inj {L : List Match} (hnd : (names L).Nodup) {i j : Nat} (hi : i < L.length) (hj : j < L.length)
+    (h : L[i].unknown.name = L[j].unknown.name) : i = j :=
+  (List.Nodup.getElem_inj hnd (hi := by simpa [names] using hi) (hj := by simpa [names] using hj)).mp
+    (by simpa [names] using h)
+
 theorem indexIn_names {L : List Match} (hnd : (names L).Nodup) {k : Nat} (hk : k < L.length) :
     indexIn L[k].unknown.name (L.map (·.unknown.name)) = some k :=
   indexIn_of_getElem? hnd (by simp [hk])
@@ -328,8 +334,7 @@ theorem arrange_scoped {L Q : List Match} {S : List Name} (hp : Q.Perm L) (hs : 
       rcases mem_outer.mp hsc with h | ⟨k, hk, hkj, e⟩
       · exact ⟨fun e => wellNamed_names_notin hw _ (List.mem_map_of_mem (List.getElem_mem hj)) (e ▸ h), .inl h⟩
       · refine ⟨fun e' => ?_, .inr (e ▸ List.mem_map_of_mem (List.getElem_mem hk))⟩
-        have := (List.Nodup.getElem_inj hw.nodup (hi := by simpa [names] using hk) (hj := by simpa [names] using hj)).mp
-          (by simpa [names] using e.trans e')
+        have := names_getElem_inj hw.nodup hk hj (e.trans e')
         omega
     · subst he
       have hwb : WellNamedMatches _ b := (wellNamedConditions_iff _).mp (hwi j hj).2.2 _ hc
@@ -379,8 +384,7 @@ theorem arrange_scoped {L Q : List Match} {S : List Name} (hp : Q.Perm L) (hs : 
       (wellNamedConditions_iff _).mpr fun c hc => ?_⟩
     · rcases mem_outer.mp h with h | ⟨k, hk, hki, e⟩
       · exact wellNamed_names_notin hw _ ((hnQ _).mp (List.mem_map_of_mem (List.getElem_mem hi'))) h
-      · have := (List.Nodup.getElem_inj hndQ (hi := by simpa [names] using hk) (hj := by simpa [names] using hi')).mp
-          (by simpa [names] using e)
+      · have := names_getElem_inj hndQ hk hi' e
         omega
     · rcases (mem_arrange hi).mp hc with ⟨pc', -, rfl⟩ | ⟨hmem, -⟩
       · trivial
@@ -715,15 +719,12 @@ theorem levelStep_rooted {ms L : List Match} {S ctx : List Name} (hs : ScopedMat
   have hnd : (names ms).Nodup := hw.nodup
   have hname : ∀ i (h : i < ms.length), (ms.map (·.unknown.name)).getD i "" = ms[i].unknown.name := fun i h => by
     simp [h]
-  have hinj : ∀ i j (hi : i < ms.length) (hj : j < ms.length), ms[i].unknown.name = ms[j].unknown.name → i = j :=
-    fun i j hi hj e => (List.Nodup.getElem_inj hnd (hi := by simpa [names] using hi) (hj := by simpa [names] using hj)).mp
-      (by simpa [names] using e)
   -- An edge of the level, by the positions of its ends.
   have hedge : ∀ i (hi : i < ms.length) pc, (ms[i].unknown.name, pc) ∈ unitEdges ms → Condition.path pc ∈ ms[i].conditions :=
     fun i hi pc he => by
       obtain ⟨m, hm, e, hc⟩ := mem_unitEdges.mp he
       obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hm
-      exact hinj j i hj hi e ▸ hc
+      exact names_getElem_inj hnd hj hi e ▸ hc
   have hsi := allAt_iff.mp (scopedMatches_allAt.mp hs)
   -- Whatever is placed, a match left is joined to it or to the context: the first left, as written.
   have ho : ∀ k (hk : k < (levelOrder rank ctx ms).length),
@@ -808,14 +809,14 @@ theorem levelStep_rooted {ms L : List Match} {S ctx : List Name} (hs : ScopedMat
     · have hc := (hpk pc).mpr (hedge _ ho' pc he)
       rcases homed_complete hndQ hkQ hc with ⟨ib, hib, e', hlt, -⟩ | ⟨hmem, -⟩
       · obtain ⟨_, hoib, e''⟩ := hQname ib hib
-        have := hinj _ _ hoib hoj (e''.symm.trans (e'.trans e))
+        have := names_getElem_inj hnd hoib hoj (e''.symm.trans (e'.trans e))
         have := (List.Nodup.getElem_inj ((levelOrder_perm rank ctx ms).nodup_iff.mpr List.nodup_range)).mp this
         omega
       · exact ⟨pc, hmem⟩
     · have hc := (hpj pc).mpr (hedge _ hoj pc he)
       rcases homed_complete hndQ hjQ hc with ⟨ib, hib, e', -, hmem⟩ | ⟨-, hle⟩
       · obtain ⟨_, hoib, e''⟩ := hQname ib hib
-        have := hinj _ _ hoib ho' (e''.symm.trans (e'.trans e))
+        have := names_getElem_inj hnd hoib ho' (e''.symm.trans (e'.trans e))
         have := (List.Nodup.getElem_inj ((levelOrder_perm rank ctx ms).nodup_iff.mpr List.nodup_range)).mp this
         subst this
         exact ⟨_, hmem⟩
