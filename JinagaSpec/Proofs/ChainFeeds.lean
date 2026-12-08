@@ -158,7 +158,7 @@ theorem ChainTail.hostOf {L : List Match} (hd : (declaredMatches L).Nodup) {k : 
         simp only [Condition.freeLabels, freeInMatches, freeInConditions, List.mem_singleton.1 hpc,
           List.contains_iff_mem, List.mem_append]
         refine .inl (.inl ?_)
-        rw [if_neg (by simpa [names, List.contains_iff_mem] using hout)]
+        rw [ite_eq_right (by simpa [names, List.contains_iff_mem] using hout)]
         exact List.mem_singleton_self _
 
 /-- **`arrange` keeps a chain level as it is**: each match's path condition
@@ -213,9 +213,9 @@ theorem arrange_chain (rank : Name → Nat) (C : List Name) {ts : List Name} {L 
     have hh := ht'.hostOf hd hk' fun c hc => by rw [e']; exact .tail _ hc
     rw [e', hk ht']
     by_cases hki : k = i
-    · subst hki; rw [if_pos rfl]
+    · subst hki; rw [ite_eq_left rfl]
       exact List.filter_eq_self.2 fun c hc => by simp [hh c hc]
-    · rw [if_neg fun en => hki (names_getElem_inj hnd hk' hi en)]
+    · rw [ite_eq_right fun en => hki (names_getElem_inj hnd hk' hi en)]
       exact List.filter_eq_nil_iff.2 fun c hc => by simp [hh c hc, hki]
   have hsort : tl.mergeSort (fun a b => condSortKey rank C a ≤ condSortKey rank C b) = tl := by cases ht <;> simp
   simp only [arrange, List.getElem_map, List.getElem_zipIdx, Nat.zero_add, hhomed, hhost, hsort,
@@ -417,7 +417,7 @@ theorem hooked_append : ∀ (A : List Name) (B C : List Match), Hooked A (B ++ C
   | A, [], C => by simp [Hooked, names]
   | A, m :: B, C => by
     simp only [List.cons_append, Hooked, hooked_append _ B C, names, List.map_cons, List.append_assoc,
-      List.singleton_append, List.nil_append, and_assoc]
+      List.nil_append, and_assoc]
 
 /-- **A hooked feed is joined** (`Linked`): every unknown is joined, through
 the ones before it, to the first. -/
@@ -467,7 +467,7 @@ theorem hooked_addLast {A : List Name} {c : Condition} (hc : c.isPath = false) :
     ∀ {Q : List Match}, Hooked A (addLast c Q) ↔ Hooked A Q
   | [] => .rfl
   | [.mk u cs] => by
-    simp only [addLast, Match.addCondition, Hooked, Match.conditions_mk, Match.unknown_mk, List.mem_append,
+    simp only [addLast, Match.addCondition, Hooked, Match.conditions_mk, List.mem_append,
       List.mem_singleton]
     refine and_congr_left fun _ => or_congr_right (exists_congr fun pc => and_congr_left fun _ => ?_)
     exact or_iff_left fun e => by rw [← e] at hc; simp [Condition.isPath] at hc
@@ -514,7 +514,7 @@ mutual
       have h1 := ht.hooked (A := A ++ [u.name]) (u := u) (pc := pc) rfl (List.mem_append_right _ (List.mem_singleton_self _))
       have hm : Hooked A (level [Match.mk u (.path pc :: tl)]) ∧ u.name ∈ names (level [Match.mk u (.path pc :: tl)]) := by
         rw [h1.2]
-        refine ⟨⟨hA.imp_right fun h => ⟨pc, by simp [Match.paths, Condition.isPath], h _ hpc⟩, h1.1⟩, by simp [names]⟩
+        refine ⟨⟨hA.imp_right fun h => ⟨pc, by simp, h _ hpc⟩, h1.1⟩, by simp [names]⟩
       have h2 := hr.hooked (A := A ++ names (level [Match.mk u (.path pc :: tl)])) (.inr fun t ht => by
         rw [List.mem_singleton.1 ht]; exact List.mem_append_right _ hm.2)
       refine ⟨(hooked_append _ _ _).2 ⟨hm.1, h2.1⟩, fun x hx => ?_⟩
@@ -544,10 +544,9 @@ mutual
       ∀ ns ∈ negativesOf ms, ∃ h ∈ names (flatten ms), ChainMatches [h] ns
     | _, .nil, ns, hns => by simp [negativesOf, flatten, flattenMatches] at hns
     | _, .cons (u := u) (pc := pc) (rest := tl) (ms := rest) _ ht hr, ns, hns => by
-      rw [show Match.mk u (.path pc :: tl) :: rest = [Match.mk u (.path pc :: tl)] ++ rest from rfl,
-        negativesOf_append] at hns
-      rw [show Match.mk u (.path pc :: tl) :: rest = [Match.mk u (.path pc :: tl)] ++ rest from rfl,
-        flatten_append, names_append]
+      rw [show Match.mk u (.path pc :: tl) :: rest = [Match.mk u (.path pc :: tl)] ++ rest from rfl] at hns ⊢
+      rw [negativesOf_append] at hns
+      rw [flatten_append, names_append]
       rcases List.mem_append.1 hns with hns | hns
       · obtain ⟨h, hh, hc⟩ := ht.negatives (u := u) (pc := pc) rfl ns hns
         exact ⟨h, List.mem_append_left _ hh, hc⟩
@@ -667,18 +666,14 @@ theorem projectionFeeds_hooked (gs : List Name) :
 termination_by p => sizeOf p
 decreasing_by all_goals exact Projection.sizeOf_children ‹_ ∈ _›
 
-/-- **Every feed of a chain cut as written is hooked.** -/
+/-- **Every feed of a chain cut as written is hooked**: its matches are the
+one child specification of a projection with no feed before it. -/
 theorem chain_hooked {s : Specification} (hc : s.Chain) :
-    ∀ F ∈ levelFeeds false (projectionFeeds false s.projection) [] [] [] s.matchList, Hooked [] F := by
-  intro F hF
-  by_cases h0 : s.matchList = []
-  · rw [h0, levelFeeds] at hF
-    have h2 := hc.2
-    rw [h0] at h2
-    exact projectionFeeds_hooked _ _ [] [] h2 trivial (by simp) (fun _ => rfl) F hF
-  · exact levelFeeds_hooked (names s.matchList) _ (fun Q hQ hR F hF => projectionFeeds_hooked _ _ _ Q hc.2 hQ hR
-        (fun h => absurd (List.map_eq_nil_iff.1 h) h0) F hF)
-      [] [] [] s.matchList _ hc.1 trivial (.inl rfl) (fun r hr => .inr hr) F hF
+    ∀ F ∈ levelFeeds false (projectionFeeds false s.projection) [] [] [] s.matchList, Hooked [] F := fun F hF =>
+  projectionFeeds_hooked _ (.composite [.specification "" s.matchList s.projection]) [] []
+    (.mk (fun c hc' => by simp [Projection.children] at hc'; subst hc'; exact hc.1)
+      (fun c hc' => by simp [Projection.children] at hc'; subst hc'; simpa using hc.2))
+    trivial (by simp) (fun _ => rfl) F (by rw [projectionFeeds]; simp [Projection.children, hF])
 
 /-- **No feed of a chain is a product** (jinaga-spec#165, T1): every feed
 of an apart chain, in canonical order, is joined (`Bridged`). -/
