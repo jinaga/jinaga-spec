@@ -7036,7 +7036,7 @@ apart (`Specification.Apart`):
   is written (`arrange_chain`: each match's path condition is homed on it,
   its existential condition hosted on it, `ChainTail.hostOf`). It has nothing
   to collapse (`Specification.collapse_chain`). So
-  `Specification.inCanonOrder_chain`: renamed apart, ordered, collapsed and
+  `Specification.inCanonOrder_chain` (since T2, `inCanonOrder_chainBy`): renamed apart, ordered, collapsed and
   ordered again, a chain is as written. The issue asked for the feeds' keys
   equal up to permutation; the lists are equal, with no normalization.
 * `chain_hookedFeeds`: every match of a feed but the first has a path
@@ -7094,7 +7094,7 @@ apart (`Specification.Apart`):
 
 **Additions to the clauses as the issue states them.** The path condition
 comes first: needed by the proof that a chain is in canonical order
-(`inCanonOrder_chain`); no input is known on which feeds differ without it
+(`inCanonOrder_chainBy`); no input is known on which feeds differ without it
 (the first draft claimed otherwise; review found the feeds agree on
 `path-not-first` and on a path-last variant with positives, negatives and a
 child). It is kept as a proof-only clause, free in jinaga.js, whose parser

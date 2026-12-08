@@ -72,7 +72,7 @@ and whose givens are named once (`Specification.Apart`, decided by
   keys of `canonFeeds s`.
 - `chain_canonFeeds`: `canonFeeds s = buildFeeds s`, the same list. This is
   stronger than the permutation of keys the issue asked for: a chain is
-  already in canonical order (`Specification.inCanonOrder_chain`), whatever
+  already in canonical order (`Specification.inCanonOrder_chainBy`, since T2), whatever
   the labelling, with nothing to collapse.
 - `chain_hookedFeeds`: every match of a feed in canonical order but the first
   has a path condition joining a match before it. So `chain_bridged`: no
@@ -137,7 +137,7 @@ are reported as additions to the decisions:
 
 - **The path condition comes first** (clause 1). **A proof-only clause**:
   it is needed by the proof that a chain is in canonical order
-  (`inCanonOrder_chain`, which reads each match as `arrange` writes it, path
+  (`inCanonOrder_chainBy`, which reads each match as `arrange` writes it, path
   conditions first). No input is known on which the feeds differ without
   it: on `path-not-first`, and on a path-last variant with positive and
   negative conditions and a child, the feeds cut as written have the
