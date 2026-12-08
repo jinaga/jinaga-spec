@@ -14,7 +14,8 @@
 // of Proofs/ContextChainFeeds.lean against the port's feed builder: sorted and
 // cut as written, the feeds are the feeds in canonical order
 // (`contextChain_canonFeeds`), and none is a product (`contextChain_bridged`).
-// On a chain, sorting changes nothing (`Specification.Chain.sortPaths`).
+// On a chain of the first tier, sorting changes nothing
+// (`Specification.ChainBy.sortPaths`, `Specification.Chain.positivesLast_eq`).
 //
 // Mutants of the rule, here and not in the port, each of which some vector
 // must catch (the Lean generator checks the same, `contextChainMutants`,
@@ -40,7 +41,7 @@ const vectors = readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort()
 
 type Mutant = {
     laterJoinsContext?: boolean; keyGate?: boolean; repeatedPath?: boolean; pathFirst?: boolean;
-    onePath?: boolean; hostOnly?: boolean; childNoContext?: boolean; noClause3?: boolean;
+    onePath?: boolean; hostOnly?: boolean; childNoContext?: boolean; noClause3?: boolean; oneExistential?: boolean;
 };
 
 const pathsOf = (cs: Condition[]): PathCondition[] => cs.flatMap(c => c.type === "path" ? [c] : []);
@@ -56,7 +57,8 @@ function mutantMatches(mu: Mutant, ctx: string[], extra: string[], targets: stri
         (mu.repeatedPath || nodup(ps)) && (!mu.onePath || ps.length === 1) &&
         (!mu.pathFirst || firstNonPath < 0 || cs.slice(firstNonPath).every(c => c.type !== "path"));
     const es = cs.flatMap(c => c.type === "path" ? [] : [c]);
-    const c3 = mu.noClause3 || es.length <= 1;
+    const c3 = mu.noClause3 || (mu.oneExistential ? es.length <= 1
+        : es.filter(e => e.exists).length <= 1 && es.filter(e => !e.exists).length <= 1);
     const inner = [...(mu.hostOnly ? [] : ctx), ...(mu.keyGate ? earlier : []), u.name];
     const c2 = es.every(e => e.matches.length > 0 && freeLabels(e).every(l => inner.includes(l)) &&
         mutantMatches(mu, inner, inner, [u.name], [], e.matches));
@@ -86,7 +88,8 @@ const mutants: [string, Mutant][] = [
     ["a match has one path condition (T1)", { onePath: true }],
     ["an existential condition joins its host only (T1)", { hostOnly: true }],
     ["a child joins only what it may join first", { childNoContext: true }],
-    ["no limit on a match's existential conditions", { noClause3: true }]
+    ["no limit on a match's existential conditions", { noClause3: true }],
+    ["at most one existential condition on a match (T1)", { oneExistential: true }]
 ];
 
 let failures = 0;

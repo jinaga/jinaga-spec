@@ -23,7 +23,8 @@ level is a chain of matches:
    may be written in any order, before or after the existential condition.
 2. **An existential condition names, from outside itself, the match it is
    written on and the context of its level, and no other**, and has a match.
-3. **A match has at most one existential condition**, of either polarity.
+3. **A match has at most one positive and at most one negative existential
+   condition**, in either order (T2's clause 3').
 
 So `u: Employee [u->office = p1  u->user = p2]` (two givens) and
 `!E { r: Read [r->message = m  r->user = u] }` (on `m`, `u` a given) are
@@ -36,7 +37,8 @@ apart has one order: the first match of each level is the only one joined to
 the context, and each later one joins only the match before it, so the order
 is as written. What the canonical order changes is the order of a match's path
 conditions: it writes them first, sorted by their other end's place in the
-context, then by their roles (`pathSortKey`). `Specification.sortPaths` does
+context, then by their roles (`pathSortKey`), and then the negative
+existential condition before the positive one. `Specification.sortPaths` does
 the same without the canonical labelling, and the feeds of a context chain cut
 as written, once sorted, are its feeds in canonical order
 (`contextChain_canonFeeds`, `Proofs/ContextChainFeeds.lean`). A client sorts
@@ -62,8 +64,10 @@ written, and the role names: no labelling, no costs.
   sort writes it where the canonical order puts it, after the joins to the
   context.
 
-`isChain s → isContextChain s` (`Specification.Chain.contextChain`), and a
-chain is sorted already (`Specification.Chain.sortPaths`).
+A polar chain (T2) is a context chain (`Specification.ChainBy.contextChain`),
+so `isPolarChain s → isContextChain s`, and sorted it is its positive
+conditions moved last (`Specification.ChainBy.sortPaths`), a chain of the
+first tier as written.
 -/
 namespace JinagaSpec
 
@@ -81,7 +85,7 @@ mutual
     | [] => []
     | .mk u cs :: rest =>
       (if joinsContext targets extra cs then [] else [⟨.joinsBefore, u.name, (pathsOf cs).map (·.labelRight)⟩]) ++
-      (if existentialCount cs ≤ 1 then [] else [⟨.oneExistential, u.name, []⟩]) ++
+      (if oneExistential true cs then [] else [⟨.onePerPolarity, u.name, []⟩]) ++
       ctxConditionsErrors ctx u.name cs ++ ctxMatchesErrors ctx [] [u.name] rest
 
   /-- The refusals of the existential conditions written on the match `host`
@@ -134,12 +138,16 @@ mutual
         CtxTail ctx u.name (cs.filter (!·.isPath)) → CtxMatches ctx [] [u.name] ms →
         CtxMatches ctx extra ts (.mk u cs :: ms)
 
-  /-- A match's existential conditions: none, or one whose level has a match
-  and is a context chain from the match `h`, its context `ctx` and `h`. -/
+  /-- A match's existential conditions: none, one, or two of opposite
+  polarities in either order, each with a level that has a match and is a
+  context chain from the match `h`, its context `ctx` and `h`. -/
   inductive CtxTail : List Name → Name → List Condition → Prop
     | nil {ctx h} : CtxTail ctx h []
     | existential {ctx h e n ns} : CtxMatches (ctx ++ [h]) (ctx ++ [h]) [h] (n :: ns) →
         CtxTail ctx h [.existential e (n :: ns)]
+    | pair {ctx h e n ns n' ns'} : CtxMatches (ctx ++ [h]) (ctx ++ [h]) [h] (n :: ns) →
+        CtxMatches (ctx ++ [h]) (ctx ++ [h]) [h] (n' :: ns') →
+        CtxTail ctx h [.existential e (n :: ns), .existential (!e) (n' :: ns')]
 end
 
 /-- Each child specification is a context chain from what it may join, its
@@ -165,11 +173,12 @@ def sortedPaths (C : List Name) (cs : List Condition) : List Condition :=
 
 mutual
   /-- Each match of a level, `C` the level's context followed by its unknowns:
-  its path conditions sorted and written first, then its existential
-  conditions, their levels sorted in turn. -/
+  its path conditions sorted and written first, then its negative
+  existential conditions, then its positive ones, their levels sorted in
+  turn. -/
   def sortIn (C : List Name) : List Match → List Match
     | [] => []
-    | .mk u cs :: rest => .mk u (sortedPaths C cs ++ sortExistentials C cs) :: sortIn C rest
+    | .mk u cs :: rest => .mk u (sortedPaths C cs ++ positivesLast (sortExistentials C cs)) :: sortIn C rest
 
   /-- The existential conditions, each level sorted, its context `C`. -/
   def sortExistentials (C : List Name) : List Condition → List Condition

@@ -617,6 +617,7 @@ structure ContextMutant where
   hostOnly : Bool := false
   childNoContext : Bool := false
   noClause3 : Bool := false
+  oneExistential : Bool := false
 
 /-- The context-chain rule with a mutant's change, on a level whose context
 is `ctx`, whose next match joins one of `targets` and may join `extra`, after
@@ -630,7 +631,8 @@ partial def ctxMutantMatches (mu : ContextMutant) (ctx extra targets earlier : L
       (mu.repeatedPath || decide ps.Nodup) && (!mu.onePath || ps.length == 1) &&
       (!mu.pathFirst || (cs.dropWhile (·.isPath)).all (!·.isPath))
     let es := cs.filterMap fun | .existential e ms => some (e, ms) | .path _ => none
-    let c3 := mu.noClause3 || es.length ≤ 1
+    let c3 := mu.noClause3 || (if mu.oneExistential then es.length ≤ 1
+      else (es.filter (·.1)).length ≤ 1 && (es.filter (!·.1)).length ≤ 1)
     let inner := (if mu.hostOnly then [] else ctx) ++ (if mu.keyGate then earlier else []) ++ [u.name]
     let c2 := es.all fun (e, ms) => !ms.isEmpty && (Condition.existential e ms).freeLabels.all inner.contains &&
       ctxMutantMatches mu inner inner [u.name] [] ms
@@ -655,7 +657,8 @@ def contextChainMutants : List (String × ContextMutant) := [
   ("a match has one path condition (T1)", { onePath := true }),
   ("an existential condition joins its host only (T1)", { hostOnly := true }),
   ("a child joins only what it may join first", { childNoContext := true }),
-  ("no limit on a match's existential conditions", { noClause3 := true })]
+  ("no limit on a match's existential conditions", { noClause3 := true }),
+  ("at most one existential condition on a match (T1)", { oneExistential := true })]
 
 def contextChainVector (c : ContextChainCase) : Json :=
   let s := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
@@ -673,7 +676,7 @@ def contextChainVector (c : ContextChainCase) : Json :=
 `Proofs/ContextChainFeeds.lean` on each case, and each mutant of the rule
 caught by some case. -/
 def checkContextChainCases : IO Unit := do
-  for cl in [ChainClause.joinsBefore, .namesOnlyHost, .oneExistential] do
+  for cl in [ChainClause.joinsBefore, .namesOnlyHost, .onePerPolarity] do
     unless contextChainCases.any (·.errors.any (·.clause == cl)) do
       throw <| IO.userError s!"no context-chain vector breaks {repr cl}"
   unless contextChainCases.any (fun c => !c.written && c.sorted) do
@@ -693,10 +696,10 @@ def checkContextChainCases : IO Unit := do
     -- `Specification.sortPaths_idem`
     unless describeSpecification s.sortPaths.sortPaths == describeSpecification s.sortPaths do
       throw <| IO.userError s!"context-chain case {c.name}: sorting twice is not sorting once"
-    if isChain s then
-      -- `Specification.Chain.contextChain`, `Specification.Chain.sortPaths`
-      unless isContextChain s && describeSpecification s.sortPaths == describeSpecification s do
-        throw <| IO.userError s!"context-chain case {c.name}: a chain that is not a context chain sorted already"
+    if isPolarChain s then
+      -- `Specification.ChainBy.contextChain`, `Specification.ChainBy.sortPaths`
+      unless isContextChain s && describeSpecification s.sortPaths == describeSpecification s.positivesLast do
+        throw <| IO.userError s!"context-chain case {c.name}: a chain that is not a context chain, sorted its positive conditions last"
     if isContextChain s && s.isApart then
       -- `contextChain_canonFeeds`, `contextChain_bridged`
       unless c.sorted && isBridged s do

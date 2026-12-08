@@ -77,6 +77,16 @@ def ctxKeyGate : Specification :=
      unknown "m" "Mark" [path [r "record" "Record"] "rc"]]
     (fact "m")
 
+/-- A topic's messages that have a reaction and that a user has not read:
+the positive condition written before the negative one, whose match joins the
+message and the user, a given. -/
+def ctxPolar : Specification :=
+  spec [("u", "User"), ("t", "Topic")]
+    [unknown "m" "Message" [path [r "topic" "Topic"] "t",
+      exists' [unknown "rx" "Reaction" [path [r "message" "Message"] "m"]],
+      notExists [unknown "rd" "Read" [path [r "user" "User"] "u", path [r "message" "Message"] "m"]]]]
+    (fact "m")
+
 def contextChainCases : List ContextChainCase := [
   { name := "walk", description := "A chain: sorted already.",
     source := "jinaga-spec#165", spec := .ofSpecification chainWalk, errors := [] },
@@ -116,7 +126,10 @@ def contextChainCases : List ContextChainCase := [
       [unknown "a" "Item" [path [r "group" "Group"] "g",
         notExists [unknown "d" "Close" [path [r "item" "Item"] "a"]],
         notExists [unknown "x" "Lock" [path [r "item" "Item"] "a"]]]] (fact "a")),
-    errors := [⟨.oneExistential, "a", []⟩] }]
+    errors := [⟨.onePerPolarity, "a", []⟩] },
+  { name := "unread-and-reacted",
+    description := "A positive and a negative condition on one match (T2's clause 3'), the positive written first, the negative's match joining a given: sorted, the negative comes first.",
+    source := "jinaga-spec#165", spec := plain ctxPolar, errors := [] }]
 
 -- Every case's refusals are the ones it states.
 #guard contextChainCases.all fun c => c.spec.contextChainErrors == c.errors

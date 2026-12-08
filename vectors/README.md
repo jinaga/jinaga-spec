@@ -457,11 +457,13 @@ its refusals `errors`, in order, with the clauses of `chain/`. Both
 `writtenEqualsCanonical` and `sortedEqualsCanonical` compare whole feeds, not
 only their keys. On a vector with `contextChain` and `apart`, the feeds of the
 sorted specification cut as written must be the feeds in canonical order and
-none a product (`contextChain_tier`). On a chain, the sort changes nothing
-(`Specification.Chain.sortPaths`).
-`ports/typescript/run-context-chain-vectors.ts` (`npm run context-chain`)
-checks these, and that each of eight mutants of the rule is caught by some
-vector.
+none a product (`contextChain_tier`). On a chain or polar chain, the sort only
+moves each match's positive condition after its negative one
+(`Specification.ChainBy.sortPaths`), so on a chain of the first tier it changes
+nothing. Clause 3 is T2's: at most one existential condition of each polarity
+(`onePerPolarity`). `ports/typescript/run-context-chain-vectors.ts`
+(`npm run context-chain`) checks these, and that each of nine mutants of the
+rule is caught by some vector.
 
 ## `cascade/<name>.json`
 

@@ -131,6 +131,9 @@ def Condition.isPositive : Condition → Bool
 @[simp] theorem Condition.isPositive_existential (e : Bool) (ms : List Match) :
     (Condition.existential e ms).isPositive = e := rfl
 
+/-- The conditions with the positive ones moved last, each part in its order. -/
+def positivesLast (cs : List Condition) : List Condition := cs.filter (!·.isPositive) ++ cs.filter (·.isPositive)
+
 /-- The number of existential conditions of the polarity `e` among the
 conditions: positive if `e`, negative if not. -/
 def polarCount (e : Bool) (cs : List Condition) : Nat :=

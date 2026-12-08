@@ -15,11 +15,12 @@
 //      and they may be written in any order.
 //   2. An existential condition has a match, and names, from outside itself,
 //      the match it is written on and the context, and nothing else.
-//   3. A match has at most one existential condition, of either polarity.
+//   3. A match has at most one existential condition of each polarity
+//      (T2's clause 3').
 //
 // A context chain's feeds cut as written, once each match's path conditions
-// are sorted as the canonical order sorts them (`sortPaths`), are its feeds in
-// canonical order.
+// are sorted as the canonical order sorts them and its positive condition
+// moved after its negative one (`sortPaths`), are its feeds in canonical order.
 
 import { freeLabels } from "./feed-builder.ts";
 import { reduceGivenConditions } from "./inverse-candidates.ts";
@@ -46,8 +47,11 @@ const joinsContext = (targets: string[], extra: string[], cs: Condition[]): bool
         ps.every(p => targets.includes(p.labelRight) || extra.includes(p.labelRight)) && pathsNodup(ps);
 };
 
-/** The number of existential conditions among the conditions (`existentialCount`). */
-const existentialCount = (cs: Condition[]): number => cs.filter(c => c.type !== "path").length;
+/** The number of existential conditions of the polarity `e` among the conditions (`polarCount`). */
+const polarCount = (e: boolean, cs: Condition[]): number => cs.filter(c => c.type !== "path" && c.exists === e).length;
+
+/** Clause 3 on a match's conditions (`oneExistential true`): at most one existential condition of each polarity. */
+const onePerPolarity = (cs: Condition[]): boolean => polarCount(true, cs) <= 1 && polarCount(false, cs) <= 1;
 
 /**
  * The refusals of a level whose context is `ctx`, whose next match joins one of
@@ -58,7 +62,7 @@ function matchesErrors(ctx: string[], extra: string[], targets: string[], ms: Ma
     const [{ unknown: u, conditions: cs }, ...rest] = ms;
     return [
         ...(joinsContext(targets, extra, cs) ? [] : [{ clause: "joinsBefore" as const, label: u.name, names: pathsOf(cs).map(p => p.labelRight) }]),
-        ...(existentialCount(cs) <= 1 ? [] : [{ clause: "oneExistential" as const, label: u.name, names: [] }]),
+        ...(onePerPolarity(cs) ? [] : [{ clause: "onePerPolarity" as const, label: u.name, names: [] }]),
         ...conditionsErrors(ctx, u.name, cs),
         ...matchesErrors(ctx, [], [u.name], rest)
     ];
@@ -118,16 +122,23 @@ const sortBy = <T>(key: (x: T) => Key, xs: T[]): T[] =>
 
 const names = (ms: Match[]): string[] => ms.map(m => m.unknown.name);
 
+const isPositive = (c: Condition): boolean => c.type !== "path" && c.exists;
+
+/** The conditions, the positive ones moved last, keeping their order (`positivesLast`, Chain.lean). */
+const positivesLast = (cs: Condition[]): Condition[] => [...cs.filter(c => !isPositive(c)), ...cs.filter(isPositive)];
+
 /**
  * Each match of a level, `C` its context followed by the level's unknowns:
- * its path conditions sorted and written first, then its existential
- * conditions, their levels sorted in turn (`sortIn`, `sortExistentials`).
+ * its path conditions sorted and written first, then its negative existential
+ * conditions, then its positive ones, their levels sorted in turn (`sortIn`,
+ * `sortExistentials`).
  */
 const sortIn = (C: string[], ms: Match[]): Match[] =>
     ms.map(m => ({
         unknown: m.unknown,
         conditions: [...sortBy(pc => pathSortKey(C, pc), pathsOf(m.conditions)),
-            ...m.conditions.flatMap(c => c.type === "path" ? [] : [{ ...c, matches: sortIn([...C, ...names(c.matches)], c.matches) }])]
+            ...positivesLast(m.conditions.flatMap(c => c.type === "path" ? [] :
+                [{ ...c, matches: sortIn([...C, ...names(c.matches)], c.matches) }]))]
     }));
 
 /** The child specifications of a projection sorted, `ctx` the givens and the enclosing unknowns (`sortProjection`). */
@@ -142,7 +153,8 @@ const sortProjection = (ctx: string[], p: Projection): Projection =>
  * **The path conditions sorted** (`Specification.sortPaths`): each match's
  * path conditions written first, in the order the canonical order puts them
  * (their other end's place in the context, the givens then the unknowns of
- * each enclosing level as written, then their roles), at every depth.
+ * each enclosing level as written, then their roles), then its negative
+ * condition, then its positive one, at every depth.
  */
 export const sortPaths = (s: Specification): Specification => {
     const gs = s.given.map(g => g.label.name);

@@ -13,9 +13,6 @@ either order, although the canonical order puts the negative one first.
 -/
 namespace JinagaSpec
 
-/-- The conditions with the positive ones moved last, each part in its order. -/
-def positivesLast (cs : List Condition) : List Condition := cs.filter (!·.isPositive) ++ cs.filter (·.isPositive)
-
 mutual
   /-- Each match's positive conditions moved last, at every depth. -/
   def posLastIn : List Match → List Match

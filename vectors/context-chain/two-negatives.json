@@ -116,7 +116,7 @@
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "name": "two-negatives",
- "errors": [{"names": [], "label": "a", "clause": "oneExistential"}],
+ "errors": [{"names": [], "label": "a", "clause": "onePerPolarity"}],
  "description": "Clause 3: two negative conditions on one match.",
  "contextChain": false,
  "apart": true}
