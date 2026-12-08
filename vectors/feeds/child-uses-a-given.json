@@ -159,6 +159,42 @@
      [{"label": {"type": "Blog", "name": "b"}, "conditions": []},
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "delivered": [3, 4, 6],
+  "canonFeeds":
+  [{"text": "(b: Blog) {\n    p: Post [\n        p->blog: Blog = b\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Post", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Blog", "name": "blog"}],
+         "labelRight": "b"}]}],
+     "given": [{"label": {"type": "Blog", "name": "b"}, "conditions": []}]}},
+   {"text":
+    "(b: Blog, u: User) {\n    p: Post [\n        p->blog: Blog = b\n    ]\n    c: Comment [\n        c->author: User = u\n        c->post: Post = p\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Post", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Blog", "name": "blog"}],
+         "labelRight": "b"}]},
+      {"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "author"}],
+         "labelRight": "u"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Post", "name": "post"}],
+         "labelRight": "p"}]}],
+     "given":
+     [{"label": {"type": "Blog", "name": "b"}, "conditions": []},
+      {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "built": 2},
  "description":
  "Chapter 12's comments for a user: every post of a blog, and the user's own comments on each. The post feed takes only the blog; the comment feed, a child specification's, takes the blog and the user."}

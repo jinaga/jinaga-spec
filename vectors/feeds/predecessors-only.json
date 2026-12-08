@@ -23,6 +23,7 @@
   "feeds": [],
   "dependentFeeds": [],
   "delivered": [],
+  "canonFeeds": [],
   "built": 1},
  "description":
  "Every match walks to predecessors. The feed is dropped: a replica holding the given holds the results."}

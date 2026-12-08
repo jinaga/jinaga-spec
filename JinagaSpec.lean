@@ -18,6 +18,7 @@ import JinagaSpec.Feeds
 import JinagaSpec.Walk
 import JinagaSpec.ProductFree
 import JinagaSpec.Place
+import JinagaSpec.CanonOrder
 import JinagaSpec.ProductFreeCases
 import JinagaSpec.Proofs.ProductFree
 import JinagaSpec.Proofs.Place
