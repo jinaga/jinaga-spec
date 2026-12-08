@@ -39,6 +39,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { feedKey, feedKeyPairs } from "./established.ts";
+import { canonFeedsOf } from "./canon-order.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const jinagaJs = resolve(process.env.JINAGA_JS ?? join(here, "../../../jinaga.js"));
@@ -68,7 +69,7 @@ const jinagaMisses = new Set<string>();
  * cuts an excluding feed at the whole feed so far, as written
  * (src/specification/feeds.ts, `addExclusion` and `addConditions`).
  */
-const jinagaCutsAsWritten = new Set<string>(["archived-or-deleted", "deleted-or-archived", "tagged-documents", "tagged-documents-tag-first"]);
+const jinagaCutsAsWritten = new Set<string>(["archived-or-deleted", "deleted-and-archived-documents", "deleted-or-archived", "tagged-documents", "tagged-documents-tag-first", "tagged-documents-typed"]);
 
 /** Whether two lists of feeds have the same keys (`Specification.feedKey`). */
 const sameKeys = (a: any[], b: any[]) => sameSet(a.map(f => feedKeyPairs(feedKey(f))), b.map(f => feedKeyPairs(feedKey(f))));
@@ -211,6 +212,14 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
              sameKeys(dependent(v.specification), dependent(v.expected.moved)) !== v.expected.movedSameKeysUnplaced)) {
             failures++; console.log(`FAIL ${v.name}: the moved writing's feed keys do not agree as the vector says`);
         }
+        // In canonical order, then cut as written (./canon-order.ts).
+        const canon = (s: any) => normalize(canonFeedsOf(structuredClone(s)));
+        try { deepStrictEqual(canon(v.specification), normalize(v.expected.canonFeeds.map((f: any) => f.specification))); }
+        catch { failures++; console.log(`FAIL ${v.name}: feeds in canonical order differ from the vector's`); }
+        for (const [other, same] of [[v.expected.reordered, v.expected.reorderedSameKeysCanon], [v.expected.moved, v.expected.movedSameKeysCanon], [v.expected.rewritten, v.expected.rewrittenSameKeysCanon]])
+            if (other !== undefined && sameKeys(canon(v.specification), canon(other)) !== same) {
+                failures++; console.log(`FAIL ${v.name}: another writing's feed keys in canonical order do not agree as the vector says`);
+            }
     } else if (!strict && v.expected.reordered !== undefined) {
         const keysAgree = sameKeys(feeds, normalize(implementation.buildFeeds(structuredClone(v.expected.reordered))));
         if (keysAgree !== v.expected.reorderedSameKeysAsWritten) {

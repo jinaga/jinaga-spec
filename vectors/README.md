@@ -66,18 +66,34 @@ filters dropped, join its matches and the givens they use. A port of
 is allowed (jinaga-spec#60): `unused-given`, `no-matches` and
 `no-matches-two-givens` are connected.
 
-`productFree` and `bridged` are option B's checks (`isProductFree`,
+`productFree` and `bridged` are the product checks (`isProductFree`,
 `isBridged`, `JinagaSpec/ProductFree.lean`, jinaga-spec#156), stated for
-every vector, each read of the specification renamed apart
-(`withDistinctLabels`): every unknown of each level is joined to the others by path
-conditions, not only through a given; and each negative condition is joined
-to the matches it does not depend on. By inspection, not proved, neither
-reads the order of the matches or which match a condition is written on. A
-connected case that violates one says so in `violates`
-(`tagged-documents-product`, `child-joined-only-through-a-given`,
-`rule-feed-not-joined`, `sibling-notes-share-a-name`,
-`noted-comments-share-a-name`, `documents-unless-the-group-is-closed`); a
-disconnected one need not. jinaga.js makes neither check.
+every vector: every unknown of each level is joined to the others by path
+conditions, not only through a given; and no feed in canonical order is a
+product. `productFree` reads the specification renamed apart
+(`withDistinctLabels`), its path conditions as undirected edges, so it reads
+neither the order of the matches nor which match a condition is written on.
+`bridged` (fix F, 2026-12-08) reads the feeds of the specification in
+canonical order (`canonFeeds`: renamed apart, ordered, collapsed, ordered
+again, and cut as written), each joined by its path conditions, its positive
+conditions' matches joined in, a given joining nothing. That every writing
+of a read has feeds of the same keys is proved for reads whose givens are
+named once (`canonFeeds_writing`, on the invariance branch). A connected
+case that violates one says so in `violates` (`tagged-documents-product`,
+`child-joined-only-through-a-given`, `sibling-notes-share-a-name`,
+`documents-unless-the-group-is-closed`,
+`bridged-product-through-a-positive-condition`,
+`product-through-a-positive-condition-hub-first`); a disconnected one need
+not. `bridged-product-through-a-positive-condition` is product-free, and its
+deletion's excluding feed in canonical order is a product: the positive
+condition joining its author to its board is placed after the deletion. The
+check `bridged` replaced read the whole level, counted that join, and
+accepted it; it refused `deletion-joined-through-a-label`, whose feeds are
+all joined. On every connected vector `bridged` refuses what `productFree`
+refuses, so each product mutant is held to the check it mutates.
+`rule-feed-not-joined`, `keyless-hiding` and `noted-comments-share-a-name`
+are bridged; `noted-comments-share-a-name` and `keyless-hiding` are refused
+only as not connected. jinaga.js makes neither check.
 
 ```jsonc
 {
@@ -239,6 +255,34 @@ cut at what each condition depends on. Reads do not use them yet. A vector
 with the same read's conditions written on other matches (`moved`) says
 whether the two writings' feeds have the same keys placed (`movedSameKeys`)
 and unplaced (`movedSameKeysUnplaced`).
+
+`expected.canonFeeds` are the feeds of the specification in canonical order,
+cut as written (`canonFeeds s = writtenFeeds s.inCanonOrder`,
+`JinagaSpec/CanonOrder.lean`, jinaga-spec#156), the cut the maintainer chose
+over option B; reads and rules do not use them yet. `inCanonOrder` renames
+the specification apart (`withDistinctLabels`), orders it
+(`Specification.canonOrder`), collapses it (`Specification.collapse`: a
+condition written twice on a match is kept once), and orders it again. The
+first order brings each condition's copies to one match, so the collapse
+keeps one; the second orders the specification with each condition once, so
+that copies do not count in the order's key.
+`reorderedSameKeysCanon`, `movedSameKeysCanon` and `rewrittenSameKeysCanon`
+say whether the `reordered`, `moved` and `rewritten` writings' canonical
+feeds have the same keys. Eleven vectors carry one, and it is true on each:
+`reordered` on `deleted-or-archived`, `archived-or-deleted`,
+`tagged-documents`, `tagged-documents-tag-first`, `tagged-documents-typed`
+and `deleted-and-archived-documents`; `moved` on
+`hidden-comment-on-a-deleted-document`, `candidate-taken`,
+`repeated-condition-on-two-matches` and `repeated-condition-counted-twice`;
+`rewritten` (the read with a condition written once, not twice) on
+`repeated-negative-condition` and `repeated-condition-counted-twice`. A port
+computes them with `ports/typescript/canon-order.ts` (`run-feed-vectors.ts`
+with `PORT`). `deleted-and-archived-documents` and `tagged-documents-typed`
+pin two rules of the order: ties decided by the canonical labelling, not
+names; and the conditions naming a match before its structure.
+`repeated-negative-condition` pins the collapse;
+`repeated-condition-on-two-matches` the collapse after the first order, not
+only before it; and `repeated-condition-counted-twice` the second order.
 
 The feeds are also what the walk makes (`walkFeeds`, `JinagaSpec/Walk.lean`,
 jinaga-spec#144). The walk enters no branch that yields nothing. `built` is

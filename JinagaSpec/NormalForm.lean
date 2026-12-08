@@ -396,16 +396,20 @@ def Specification.inv (s : Specification) : List Name → List Nat := s.graph.in
 numbering, sorted. -/
 def Specification.leafKey (s : Specification) (o : List Name) : List Nat := specKey (s.named o)
 
-/-- `s` under the numbering of its unknowns the search finds canonical
-(`canonicalLeaf`, `Label.lean`): of the leaves it finds, the one of least
-key, its trace first (`fullKey`). The search always finds one
-(`canonicalLeaf_found`), so the second case is never taken. The graph is
-built once (`G`): from node to node only its colouring changes. -/
-def Specification.leastNamed (s : Specification) : Specification :=
+/-- The unknowns in the order the search finds canonical (`canonicalLeaf`,
+`Label.lean`): of the leaves it finds, the one of least key, its trace first
+(`fullKey`). The search always finds one (`canonicalLeaf_found`), so the
+second case is never taken. The graph is built once (`G`): from node to node
+only its colouring changes. -/
+def Specification.leafOrder (s : Specification) : List Name :=
   let G := s.graph
   match canonicalLeaf G.cell G.inv s.leafKey s.unknowns with
-  | some (o, _) => s.named o
-  | none => s.sorted
+  | some (o, _) => o
+  | none => s.unknowns
+
+/-- `s` under the numbering of its unknowns the search finds canonical
+(`Specification.leafOrder`). -/
+def Specification.leastNamed (s : Specification) : Specification := s.named s.leafOrder
 
 /-- **The normal form**: the specification with its fact, field and hash
 projections dropped, its unknowns named canonically, and the matches of

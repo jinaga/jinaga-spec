@@ -186,7 +186,7 @@ theorem binds_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) (hcon 
   obtain ⟨dW, hdW, hb⟩ := Specification.binds_readsAs hrs hd hc
   obtain ⟨hwf, hr, -⟩ := Rule.mem_connectedWritings hW
   obtain ⟨d', hd', hiff⟩ := withDistinctLabels_descendant hwf hdW
-  have hcov := flatFeeds_cover (withDistinctLabels_descendants_wellFormed hwf d' hd') (withDistinctLabels_distinct _ d' hd')
+  have hcov := flatFeeds_cover (withDistinctLabels_ready hwf d' hd').1 (withDistinctLabels_ready hwf d' hd').2
     (withDistinctLabels_rooted hr d' hd') hB.fresh ha fun f hf id hid => by
       obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
       exact hB.tupled id

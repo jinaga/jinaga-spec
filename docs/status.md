@@ -395,19 +395,54 @@ last checked; check the issue before acting on one.
     test, not principles, and a later test may admit them if it proves T1 to
     T7. A port must derive Reactive from the same matcher its admission uses.
 
-## Open work (checked 2026-12-04)
+## Open work (checked 2026-12-08)
+
+- jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
+  maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.
+  `Specification.canonOrder` (`CanonOrder.lean`) puts every level in one
+  order that reads only its structure; `canonFeeds` renames apart, orders,
+  collapses (`Specification.collapse`), orders again and cuts as written
+  (`Specification.inCanonOrder`; collapsing first broke invariance,
+  `repeated-condition-on-two-matches`, `repeated-condition-counted-twice`).
+  Ported (`ports/typescript/canon-order.ts`); every feed vector carries
+  `canonFeeds`; nine mutants of the order, each caught by a named vector.
+  Proved (`Proofs/CanonOrder.lean`): `canonOrder_reads`, `canonLevel_rooted`,
+  `canonOrder_descendants`, and so `canonFeeds_nodup`, `canonFeeds_defer` (in
+  canonical order), and, for walkable descendants and a fresh, settled batch,
+  `canonFeeds_cover` and `canonFeed_converges`. Not proved: invariance under
+  reordering and condition moves (`Specification.Rewrites` plus moves)
+  together with each `ReadStep` (checked only on the eleven feed vectors and two
+  established rules that carry another writing), need-based
+  deferral, T6/K2 and `Rule.LosesNoFeed`. **Fix F** (decided 2026-12-08):
+  `Bridged s` is now "every feed of `canonFeeds s` is joined" (`isBridged`,
+  `isBridged_iff`), so no feed of a bridged specification is a product, by
+  definition; the check on each condition's level it replaces accepted a
+  product (`bridged-product-through-a-positive-condition`: a join through a
+  positive condition placed after the condition). The developer's rule:
+  every unknown is joined to the others, not only through a given; and no
+  excluding feed in canonical order is a product. See `docs/findings.md`,
+  "Fix F", with the comparison of the candidate fixes. Not switched: reads and rules still
+  cut as written and refuse nothing new; #159's established cases are not
+  brought over. Option B's code (`Place.lean`, `placedFeeds`) stays until the
+  switch; its second branch, `claude/busy-knuth-o90u1a-whole-level-2`, is the
+  unmerged fallback. See `docs/findings.md`, "Canonical order + written cut".
 
 - jinaga-spec#156 option B (2026-12-08), first of two branches, on
   `claude/busy-knuth-o90u1a-whole-level`: the checks and the placement, not
   the switch. `isProductFree` and `isBridged` (`ProductFree.lean`, decided by
   `isProductFree_iff`, `isBridged_iff`) refuse a specification any of whose
   levels is a product, or with a negative condition joined to the matches it
-  does not depend on only through matches that do. The developer's rule:
-  every unknown is joined to the others, not only through a given; and each
-  negative condition is joined to the matches it does not depend on.
+  does not depend on only through matches that do. The developer's rule
+  then: every unknown is joined to the others, not only through a given; and
+  each negative condition is joined to the matches it does not depend on
+  (since fix F, on the canonical-order branch: no excluding feed in
+  canonical order is a product).
   ("Documents unless the group is closed" is refused: join the closure
-  through a match, or read it separately.) Both checks read the
-  specification renamed apart. `Specification.place` (`Place.lean`) moves each existential condition to
+  through a match, or read it separately.) `isProductFree` reads the
+  specification renamed apart; `isBridged`, since 2026-12-08, the
+  specification in canonical order (`Specification.inCanonOrder`): read as
+  written, it turned on which end a path condition is written on
+  (`bridged-reads-the-canonical-order`). `Specification.place` (`Place.lean`) moves each existential condition to
   the last match of its level it names; `placedFeeds` cuts the placed
   specification at what each condition depends on. Checked on the feed
   vectors, with three placement mutants and two cut mutants (options 3 and

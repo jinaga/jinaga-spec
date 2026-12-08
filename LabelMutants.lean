@@ -88,7 +88,7 @@ def Procedure.normalize (P : Procedure) (s : Specification) : Option Specificati
   let s := s.erase
   (P.leaf [1, 2] s.graph s.leafKey s.unknowns).map fun
     | some (o, _) => s.named o
-    | none => s.sorted
+    | none => s.named s.unknowns
 
 /-- A condition of a form is smaller than the form: the measure of
 `Procedure.canonKey` and of `Procedure.canonKey_default`. -/
@@ -113,7 +113,10 @@ termination_by sizeOf F
 decreasing_by exact sizeOf_cond c.2
 
 /-- With nothing varied, the family's normal form is the spec's. -/
-theorem Procedure.normalize_default (s : Specification) : ({} : Procedure).normalize s = some s.normalize := rfl
+theorem Procedure.normalize_default (s : Specification) : ({} : Procedure).normalize s = some s.normalize := by
+  simp only [Procedure.normalize, Procedure.leaf, Specification.normalize, Specification.leastNamed,
+    Specification.leafOrder, if_true, Option.map_some]
+  split <;> rename_i h <;> simp [h]
 
 /-- With nothing varied, the family's canonical key is `Form.canon`'s. -/
 theorem Procedure.canonKey_default (outer : List Name) (F : Form) :

@@ -6494,10 +6494,13 @@ feeds no writing of a rule joins.
   !E { x: Closed [ x->group = g ] } ]`): join the closure through a match, or
   read it separately.
 * `isBridged`: each negative condition, the units it names, and the units
-  that do not reach one of those by path conditions, are joined. Refuses
-  `rule-feed-not-joined` written author first, which is connected as
-  written, and `keyless-hiding`. By inspection, not proved, neither check
-  reads the order or the host.
+  that do not reach one of those by path conditions, are joined. As first
+  written it refused `rule-feed-not-joined` written author first, which is
+  connected as written, and `keyless-hiding`. It was said, by inspection,
+  that neither check reads the order or the host; that was wrong of
+  `isBridged`, which then read the canonical order (below, "`Bridged` reads
+  the canonical order"), and since fix F reads the feeds in canonical order
+  themselves (below, "Fix F").
 * `Specification.place` (`Place.lean`): each existential condition, negative
   or positive, at every level, moves to the last match of its level that it
   names, in the order written, or the first if it names none. On a scoped
@@ -6544,8 +6547,14 @@ order of each; 25 had more than one under `dependentFeeds` unplaced.
 * Option 5, every condition walked before in the unit kept as a filter:
   `deleted-or-archived`, `archived-or-deleted` (the two orders' keys differ).
 * A given joining the level (`productFree` mutant): `tagged-documents-product`,
-  `child-joined-only-through-a-given`, `rule-feed-not-joined`.
-* No `isBridged`, or bridging to the whole level: `rule-feed-not-joined`.
+  `child-joined-only-through-a-given`, `sibling-notes-share-a-name`,
+  `documents-unless-the-group-is-closed`. Since fix F each product mutant is
+  held to the check it mutates (below, "Fix F").
+* No `isBridged`, or bridging to the whole level: caught by
+  `deletion-joined-through-a-label` until fix F, which accepts it; "no
+  bridged check" is now caught by `bridged-product-through-a-positive-condition`
+  and five more, and bridging to the whole level is no longer a mutant: it is
+  the check fix F replaced.
 * Option 4 (the path closure of what a condition names, without states) is
   the existing mutant "a needed match without the states of its conditions",
   caught by `hidden-comment-on-a-deleted-document`.
@@ -6557,11 +6566,321 @@ feed keys of a read are invariant under each `ReadStep` and under placement.
 
 **jinaga.js.** jinaga.js makes neither check: `run-vectors.ts` requires it to
 build and register the feeds of every well-formed, connected vector, and it
-does for `tagged-documents-product`, `child-joined-only-through-a-given` and
-`rule-feed-not-joined`. Its distribution rules intersect a product's feeds
+does for `tagged-documents-product` and `child-joined-only-through-a-given`.
+Its distribution rules intersect a product's feeds
 with the rule's (`intersectSpecificationWithDistributionRule`,
 `src/specification/specification-intersection.ts`), which option B would
 refuse instead. Recorded only; not filed.
+
+### Canonical order + written cut (jinaga-spec#156, 2026-12-08)
+
+**The decision.** Of the cuts weighed in #156, the maintainer chose the
+canonical order with the written cut: every level is put in one order that
+reads only the level's structure (`Specification.canonOrder`,
+`JinagaSpec/CanonOrder.lean`), and the feeds are then cut as written. The
+specification is renamed apart, ordered, collapsed, and ordered again
+(`canonFeeds s = writtenFeeds s.inCanonOrder`, `Specification.inCanonOrder s
+= (withDistinctLabels s).canonOrder.collapse.canonOrder`): without the
+collapse, a condition written twice is a sibling the written cut keeps, so
+`(g: Group) { d: Document [ d->group: Group = g  !E { x: Deleted [ x->document: Document = d ] }  !E { y: Deleted [ y->document: Document = d ] } ] } => d`
+(well formed, distinct labels, product-free and bridged) had an excluding
+feed {d !x, y} that the read written once does not have (found in review;
+`repeated-negative-condition`).
+
+**Where the collapse goes (2026-12-08, from the attempt to prove
+invariance).** The collapse (`Specification.collapse`) is per match: it keeps
+the first of each key among one match's conditions. As first committed,
+`canonFeeds` collapsed before the order, and the order then moves each
+existential condition to its host. So a condition written twice on two
+matches survived the collapse and landed twice on one match:
+`(g: Group) { d: Document [ d->group: Group = g  !E { x: Deleted [ x->document: Document = d ] } ]  e: Extra [ e->document: Document = d  !E { y: Deleted [ y->document: Document = d ] } ] }`
+had the excluding feed {d !x, y}, and the same read with both conditions
+written on `d` did not (`repeated-condition-on-two-matches`; well formed,
+apart, product-free and bridged). Collapsing again after the order fixes that
+pair but not the order itself: the order counts the conditions naming a
+match (criterion b), and a condition kept twice by the first collapse counts
+twice, so `repeated-condition-counted-twice` (two documents, the deleted one
+with its deletion written on it and on its note, the other archived or
+hidden) put a different document first in each writing. Decided from R1
+(every writing of a read means the same): the order is computed, the
+specification collapsed, and the order computed again, from the
+specification with each condition once. The first order only brings each
+condition's copies to one match; no collapse before it is needed, and one
+would count copies differently in different writings. It replaces
+option B's dependency cut. Option B stays, unmerged, as the fallback on
+branch `claude/busy-knuth-o90u1a-whole-level-2` (its first branch,
+`claude/busy-knuth-o90u1a-whole-level`, is the base of this one).
+
+**The order.** Greedy, at each level (the specification's matches, a child
+specification's in the context of its parent's, an existential condition's
+in the context of the labels around it). Of the matches not placed, the
+candidates are those joined by a path condition to a placed match of the
+level; else those joined to a placed match or to the context; else all.
+The candidate of least key goes next. The key: the cheapest join from the
+context (fan-out steps, then the roles walked); more negative, then more
+positive, conditions naming the match; its structure (type and path
+condition keys, no names); and, for ties only, its place in the canonical
+labelling of the specification with every condition spread over the matches
+it names (`spreadSpec`). Path conditions go on their later end; existential
+conditions on the last match of their level they name (`arrange`).
+
+**Changes from canonW2, the order measured in the #156 comment.** canonW2
+ordered each level by fan-out steps from the givens, path length and a
+structural key, greedily, preferring after the first match a match joined
+by a path to a placed one. The committed order differs:
+
+* Criterion (b), the counts of negative and then positive conditions naming
+  a match, comes before its structure. Pinned by `tagged-documents-typed`
+  (the mutant "structure before the conditions naming a match").
+* The candidates have a middle tier of their own: when no match is joined to
+  a placed match, those joined to a placed match or to the context.
+* A third tier, "a match joined to itself", was tried and removed: it never
+  fires on a well-formed level whose matches each have a path condition,
+  since the first match not placed, as written, is joined to the context or
+  to a match before it.
+* Ties were decided by type name in canonW2. Here they are decided by the
+  canonical labelling, which reads neither names nor the order written:
+  `deleted-and-archived-documents` pins it (the mutant "ties decided by the
+  labels' names" gives its two writings feeds of different keys).
+* The specification is ordered, collapsed, and ordered again (above).
+
+**canonW2's numbers (from the
+[#156 comment](https://github.com/jinaga/jinaga-spec/issues/156#issuecomment-7505454296),
+scratch, not reproducible from this repository, and not rerun on the
+committed order).** On the product-free, bridged specifications (207 of
+ours, 336 of jinaga.js's), canonW2 gave one set of feeds over every writing,
+no product excluding feed, no cover or deferral violation on random graphs,
+K2/T6 refused, and loaded every rule option B loads, plus jump,
+keyless-hiding and restored-album. One regression: `swapped-rule-givens`'
+feed is no longer shared. 29 of 32 request mutants caught (option B: 32).
+Its excluding feeds are a superset of option B's, equal on 179 of 207 and
+324 of 336. Without the joined-to-placed preference (canonW) the order
+builds product excluding feeds.
+
+**Proved** (`JinagaSpec/Proofs/CanonOrder.lean`).
+
+* `canonOrder_reads`: when every descendant is well formed and declares each
+  label once, the canonical order reads what the specification reads. Only
+  two facts of the order are used: it is a permutation (`levelOrder_perm`),
+  and conditions placed by `arrange` stay in scope (`arrange_scoped`,
+  `arrange_mem`).
+* `canonLevel_rooted`: a level in canonical order is walkable when the level
+  as written is (`greedy_joined`, `levelStep_rooted`).
+* `canonOrder_descendants`: every descendant of the canonical order is well
+  formed, declares each label once, and is walkable when the descendant it
+  comes from is (`Chain`, `paths_canon`, `chain_fit`).
+* The collapse keeps every descendant well formed, distinct and walkable
+  (`Specification.collapse_wellFormed`, `Specification.collapse_distinct`,
+  `Specification.collapse_rooted`) and reads what the specification reads
+  (`Specification.collapse_readsOf`); so the specification in canonical
+  order, ordered, collapsed and ordered again, does too
+  (`inCanonOrder_descendants`, `inCanonOrder_rooted`, `inCanonOrder_reads`).
+* So the theorems of the written cut, which hold for any order, hold of
+  `canonFeeds`. `canonFeeds_nodup` and `canonFeeds_defer` (deferral in
+  canonical order) ask only that every descendant be well formed.
+  `canonFeeds_cover` and `canonFeed_converges` ask also that every
+  descendant be walkable (`RootedMatches`), that the facts `B` the replica
+  lacks be fresh (`Fresh g B`) and settled (`Settled B env`), and that the
+  givens be on the replica; cover asks that every fact `canonFeeds` delivers
+  be outside `B`, convergence that the replica be caught up on every feed.
+* `readsAt_map` (`Proofs/Children.lean`): a projection rewritten level by
+  level, each level keeping its solutions, reads what it reads. Shared by
+  `place_correct` and `canonOrder_reads`.
+
+**Not proved.**
+
+* Invariance: that two writings of a read have feeds of the same keys, the
+  writings being those `Specification.Rewrites` relates (the matches of a
+  level and the conditions of a match reordered), with conditions moved to
+  another match of their level, together with each `ReadStep` (collapse and
+  legal renaming, `Proofs/ReadClass.lean`). Checked only on the vectors that
+  carry another writing: eleven feed vectors (`reordered`: `deleted-or-archived`,
+  `archived-or-deleted`, `tagged-documents`, `tagged-documents-tag-first`,
+  `tagged-documents-typed`, `deleted-and-archived-documents`; `moved`:
+  `hidden-comment-on-a-deleted-document`, `candidate-taken`,
+  `repeated-condition-on-two-matches`, `repeated-condition-counted-twice`;
+  `rewritten`: `repeated-negative-condition`,
+  `repeated-condition-counted-twice`) and the two established rules with a
+  `rewritten` writing (`repeated-condition-reordered`,
+  `repeated-condition-written-differently`).
+* `excluding_joined`: that no feed of a product-free, bridged specification is
+  a product. False of the check on each condition's level
+  (`bridged-product-through-a-positive-condition`); since fix F, `Bridged`
+  says it of every feed (below, "Fix F").
+* That positional deferral in canonical order implies need-based deferral
+  (the comment's argument: the units that need a match come after it).
+* T6 monotonicity with K2 refused, and `Rule.LosesNoFeed`.
+
+**Not switched.** Reads (`Specification.feeds`) and rules
+(`Rule.writingFeeds`) still cut as written, and do not yet refuse what fails
+`isProductFree` or `isBridged`; #159's established cases are not yet brought
+over. The feed vectors carry `canonFeeds`, and the port computes it
+(`ports/typescript/canon-order.ts`).
+
+**Mutants, each caught by a named vector** (`lake exe check-feeds mutants`).
+
+* No canonical order, cut as written: `hidden-comment-on-a-deleted-document`,
+  `tagged-documents`, `tagged-documents-tag-first` and 6 more.
+* Matches in canonical order, conditions where written:
+  `hidden-comment-on-a-deleted-document`, `deleted-or-archived`,
+  `archived-or-deleted` and 2 more.
+* No preference for the matches joined to what is placed:
+  `load-swapped-givens`, `swapped-rule-givens` (a product feed), and
+  `bridged-product-through-a-positive-condition`.
+* Structure before the conditions naming a match: `tagged-documents-typed`.
+* Ties decided by the labels' names: `deleted-and-archived-documents`.
+* No collapse, a condition written twice kept twice:
+  `repeated-negative-condition`, `repeated-condition-on-two-matches`,
+  `repeated-condition-counted-twice`.
+* Collapse only before the order (as first committed):
+  `repeated-condition-on-two-matches`, `repeated-condition-counted-twice`.
+* Collapse before and after the order, ordered once:
+  `repeated-condition-counted-twice`.
+* Collapse after the order, not ordered again:
+  `repeated-condition-counted-twice` (its `rewritten` writing).
+
+**`Bridged` reads the canonical order (2026-12-08; superseded the same day by fix F, below).** A unit depends on
+what a negative condition names when a path condition written on it reaches
+one of those (`dependents`). Read as written, that turns on which end a path
+condition is written on: `bridged-reads-the-canonical-order`,
+`(g: Group) { x: X [ x->group: Group = g  !E { n: N [ n->x: X = x ] } ]  w: W [ w->group: Group = g ]  y: Y [ y->x: X = x  y->w: W = w ] }`,
+was not bridged (`w` writes no condition, so does not depend on `x`, and is
+joined to the condition only through `y`, which does), and the same read
+with `y` before `w` and `w = y->w` written on `w` was. Both are well formed
+and product-free. Decided from R1: `isBridged` reads the specification in
+canonical order (`Specification.inCanonOrder`), where each path condition is
+on its later end, so a unit depends on what a condition names when it is
+placed after and reaches it: what the developer's rule ("each negative
+condition is joined to the matches it does not depend on") says of the
+excluding feed the canonical cut holds. Read undirected, every unit of a
+product-free level would depend on what any condition names, and the check
+would say nothing. `ProductFree` reads path conditions as undirected edges
+and the whole level, so it needs no change. Three vectors change verdict,
+now bridged: `rule-feed-not-joined` and `keyless-hiding` (the author, with
+its ban, comes first in canonical order, and what is found from it depends
+on it) and `noted-comments-share-a-name`; each excluding feed the canonical
+cut makes of them holds what the condition is joined through. The two not
+connected still fail `isConnectedDeep`, which reads the cut as written.
+`negative-condition-before-the-join` is bridged too, and still not
+connected. The mutant "dependents read as written, not in canonical order"
+is caught by `rule-feed-not-joined` and `bridged-reads-the-canonical-order`;
+`deletion-joined-through-a-label` (a document unless deleted and a tag
+joined to it only through a positive condition's label) keeps "no bridged
+check" caught. This changes option B's check too; option B is the unmerged
+fallback, and `placedFeeds` still makes no product on a product-free,
+bridged feed vector.
+
+**Fix F: `Bridged` reads the feeds (jinaga-spec#156, decided 2026-12-08).**
+The check above is false of what it is for. `bridged-product-through-a-positive-condition`
+(a feed vector and a well-formedness vector),
+`(g: Group) { a: Author [ a->group: Group = g  E { p: Profile [ p->author: Author = a ] } ]  b: Board [ b->group: Group = g ]  m: Message [ m->board: Board = b  !E { d: Deleted [ d->message: Message = m ] } ]  h: Hub [ h->group: Group = g  E { y: Link [ y->author: Author = a  y->board: Board = b  y->hub: Hub = h ] } ] } => m`,
+is well formed, connected, product-free (the link joins the author to the
+board) and was bridged (the deletion names `m`; nothing depends on `m`, so
+the bridge is every unit and the deletion, joined through the link). Its
+canonical order is `a, b, m, h`: `a` first, named by two positive conditions
+(criterion b); no match is joined to `a` by a path condition, so the board
+and the hub are candidates through the given, and the board goes first; then
+the message, joined to the board; then the hub. The link names `a`, `b` and
+`h`, so it is placed on `h`, after the message. The deletion's excluding
+feed is `{a, p, b, m, d}`: the group's authors times its boards' messages'
+deletions, joined only through the given. Two parts of the design meet there
+and neither sees what the other does: the connectivity preference reads only
+the path conditions between a level's matches, not a join through a positive
+condition's matches; and the check read the whole level, so a unit placed
+after the condition's host (the link) counted as joining what the excluding
+feed holds. Found while trying to prove `excluding_joined` (branch
+`claude/busy-knuth-o90u1a-excluding-joined`).
+
+The maintainer chose fix F of the candidates below: `Bridged s` is
+`∀ f ∈ canonFeeds s, Linked (level f.matchList)`, decided by
+`(canonFeeds s).all (isLinked ∘ level ∘ matchList)` (`isBridged_iff`, by
+`isLinked_iff` over the feeds). It reads the product the read would deliver,
+not a proxy for it, so it refuses exactly the reads with a product feed, and
+it changes no feed: `canonFeeds` and so `canonFeeds_writing` are untouched.
+`ProductFree` is unchanged. The developer's rule: every unknown is joined to
+the others, not only through a given; and no excluding feed in canonical
+order is a product. `bridge`, `dependents` and the `Bridged` read on
+`Specification.levels` in canonical order are deleted.
+
+The candidates, from the experiment's report (scratch, not reproducible from
+this repository; the prototype is gone). "Products" counts the specifications
+a candidate accepts with a product feed, on the named vectors and then on
+20,000 random seeds. "Refused / accepted" is the change against today's check
+among the random product-free specifications. "Cost" is the change in the
+matches the feeds hold. "Invariance" is the number of writings (of 9,500)
+whose `readKey` differs from the read's.
+
+| fix | what changes | products, vectors | products, random | refused / accepted | cost | invariance |
+|---|---|---|---|---|---|---|
+| today | the check on each condition's level, in canonical order | 1 | 6 | | | 0 |
+| A | `Bridged` on the prefix up to each negative condition's host | 0 | 0 | 6 / 597 | +0 | |
+| B1 | a positive condition is a hyperedge of the order; a unit counts as joined once the condition names a placed unit | 0 | 3 | 45 / 10 | | |
+| B2 | the same hyperedge; a unit counts as joined only once every other unit it names is placed | 0 | 0 (refuted by a hand-built read whose hub is reached through a region) | 40 / 8 | | |
+| C | a unit that would complete a negative condition is left out of the candidates while the prefix with it would be a product, unless every remaining unit is | 0 | 1 (seed 16487) | 0 / 15 | | 0 |
+| D | an excluding feed also takes later matches, with what they need, while each lowers its number of parts | 0 | 0 | 0 / 0 | breaks `feeds_defer` on the vector itself | 0 |
+| E | prefer the units whose placement leaves the prefix joined | 0 | 0 (no guarantee) | 2 / 13 | | 0 |
+| **F** | **`Bridged`: every feed of `canonFeeds` is joined** | **0** | **0** | **6 / 1,171** | **+0** | |
+| C+F | C's order, F's check | 0 | 0 | 1 / 1,624 | 78,114 → 80,168 matches (+2.6%, 512 specifications larger) | 0 |
+
+F refuses only the six specifications with a real product feed, accepts
+1,171 that the old check refused although none of their feeds is a product,
+makes no product by construction, and changes no feed, so it costs nothing
+and leaves `canonFeeds_writing` as it is. A also costs nothing and makes no
+product, but refuses reads whose feeds are all joined (it accepts 574
+fewer). B1 still makes products, and B2 is refuted by a hand-built read. C
+and E change the order, so they reopen R1 (`canonFeeds_writing`), though no
+writing differed in the measurement; C still makes a product, and E's zero
+is not a guarantee. D breaks deferral on the vector itself. C+F, C's order
+with F's check, newly accepts 453 more than F, at 2.6% more matches, and is an
+optional follow-up: it changes the order and so the feeds, and would need
+`canonFeeds_writing` proved again.
+
+Vectors. `deletion-joined-through-a-label` is now bridged: its deletion's
+excluding feed is `{d, x}`, and the tag comes after it, joined through the
+label. `bridged-product-through-a-positive-condition` and
+`product-through-a-positive-condition-hub-first` (the same read with the hub
+before the message, whose feeds cut as written are joined) are refused.
+`sibling-notes-share-a-name` and `child-joined-only-through-a-given` are now
+refused by both checks (their product is a feed). `bridged` changed on seven
+well-formedness vectors in all: to true on `deletion-joined-through-a-label`
+and `negative-condition-joined-only-inside-its-own` (not connected); to false
+on `sibling-notes-share-a-name`, `child-joined-only-through-a-given`,
+`negative-condition-joins-two-chains`, `child-joins-two-chains-only-in-a-grandchild`
+and `child-joins-an-undefined-label` (the last three not connected or not
+well formed). On every connected vector `isBridged` refuses everything
+`isProductFree` refuses (not proved), so each product mutant is held to the
+check it mutates, not their conjunction:
+
+* `productFree`, a given joins the matches it is joined to:
+  `sibling-notes-share-a-name`, `documents-unless-the-group-is-closed`,
+  `tagged-documents-product`, `child-joined-only-through-a-given`.
+* `productFree`, read by name, not renamed apart: `sibling-notes-share-a-name`.
+* No bridged check, and `bridged`, a given joins the matches it is joined
+  to: those four and `bridged-product-through-a-positive-condition`,
+  `product-through-a-positive-condition-hub-first`.
+* `bridged` read on the feeds cut as written, not in canonical order:
+  `product-through-a-positive-condition-hub-first`.
+
+Dropped: "a negative condition need only be joined to the whole level" and
+"dependents read as written, not in canonical order", mutants of the check F
+replaced; and "a feed's matches read without their positive conditions",
+which is not a mutant (a feed's positive conditions are already flattened
+into its matches, so `level` changes nothing there).
+
+**Where option B and the canonical order differ.** On the product-free,
+bridged feed vectors, `placedFeeds` and `canonFeeds` give different keys on
+`deleted-or-archived`, `archived-or-deleted`,
+`sibling-conditions-share-a-name`, `condition-and-later-match-share-a-name`,
+`repeated-label-with-next`, `repeated-label-without-next` and
+`candidate-taken`: the written cut keeps the siblings placed before a
+condition, the dependency cut does not. These are differences of cost, not
+failures: both pass every check on them.
+
+**jinaga.js.** jinaga.js cuts as written, so the two writings of
+`deleted-or-archived`, `tagged-documents`, `deleted-and-archived-documents`
+and `tagged-documents-typed` (and their mirrors) give it feeds of different
+keys (`run-feed-vectors.ts`, `jinagaCutsAsWritten`). Recorded only; not
+filed.
 
 ## Where the proof effort went
 
@@ -6581,6 +6900,7 @@ refuse instead. Recorded only; not filed.
 | `Proofs/Candidates.lean` | Every result a fresh batch changes is a result of one of the inverses, given one of the batch's facts. |
 | `Proofs/Reorder.lean` | Matches are a conjunction, so a checked arrangement has the same solutions; flattening an `exists` keeps them; the arrangement `orderFromPin` makes is navigable from the new fact and the givens. |
 | `Proofs/Exact.lean` | Two match lists over the same unknowns read as one are a conjunction; the exact inverses are sound on the new graph and complete, so a stream that applies their changes is exact. |
+| `Proofs/CanonOrder.lean` | The canonical order reads what the specification reads, keeps every descendant well formed, distinct and walkable, so cover, convergence, deferral and distinct labels hold of `canonFeeds`. |
 | `Proofs/DistinctLabels.lean` | Renaming reused labels keeps well-formedness, rootedness and results, at every depth, establishes `DistinctLabels`, and changes a specification that repeats nothing, its givens' names included, not at all; the inverses, the split and reducing conditions on a given keep `DistinctLabels`. |
 | `Proofs/Stream.lean` | The candidates cover every change a replica reads, a replica that notifies each fact of a batch is exact, and a re-checking stream is exact. |
 | `Proofs/GivenConditions.lean` | Reducing conditions on a given to a match keeps what a replica reads, so the stream of a conditioned specification is exact. |

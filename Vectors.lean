@@ -72,28 +72,35 @@ def checkIntent (c : WellFormedCase) : IO Unit := do
       (isProductFree c.spec == c.violates.contains "productFree" || isBridged c.spec == c.violates.contains "bridged") then
     throw <| IO.userError s!"{c.name}: the oracle says productFree={isProductFree c.spec}, bridged={isBridged c.spec}, but the case violates {c.violates}"
 
-/-- Mutants of option B's checks (jinaga-spec#156), each a check of whether a
-specification is product-free and bridged. -/
-def productMutants : List (String × (Specification → Bool)) := [
-  ("a given joins the matches it is joined to",
-    fun s => s.levels.all fun x => match (x.1 ++ level x.2).map (·.unknown.name) with
-      | [] => true
-      | y :: rest => (y :: rest).all (closure (pathEdges (x.1 ++ level x.2)) y).contains),
-  ("no bridged check", isProductFree),
-  ("a negative condition need only be joined to the whole level", fun s => isProductFree s &&
-    s.levels.all fun x => (negativesOf x.2).all fun ns => isLinked (x.1 ++ level x.2 ++ level ns)),
-  ("read by name, not renamed apart", fun s =>
-    s.levels.all (fun x => isLinked (x.1 ++ level x.2)) &&
-      s.levels.all fun x => (negativesOf x.2).all fun ns => isLinked (bridge x.1 x.2 ns))]
+/-- A feed's matches, a given joining what it is joined to. -/
+private def joinedThroughGivens (ms : List Match) : Bool :=
+  match ms.map (·.unknown.name) with
+  | [] => true
+  | y :: rest => (y :: rest).all (closure (pathEdges ms) y).contains
 
-/-- Each mutant of option B's checks disagrees with them on some well-formed,
-connected vector. -/
+/-- Mutants of the product checks (jinaga-spec#156), each with the check it
+changes one rule of: `isProductFree` or `isBridged`. On every connected
+vector `isBridged` refuses what `isProductFree` does, so a mutant is held to
+the check it mutates, not to their conjunction. -/
+def productMutants : List (String × (Specification → Bool) × (Specification → Bool)) := [
+  ("product-free: a given joins the matches it is joined to", isProductFree,
+    fun s => (withDistinctLabels s).levels.all fun x => joinedThroughGivens (x.1 ++ level x.2)),
+  ("product-free: read by name, not renamed apart", isProductFree,
+    fun s => s.levels.all fun x => isLinked (x.1 ++ level x.2)),
+  ("no bridged check", isBridged, fun _ => true),
+  ("bridged: a given joins the matches it is joined to", isBridged,
+    fun s => (canonFeeds s).all fun f => joinedThroughGivens (level f.matchList)),
+  ("bridged: read on the feeds cut as written, not in canonical order", isBridged,
+    fun s => (writtenFeeds (withDistinctLabels s)).all fun f => isLinked (level f.matchList))]
+
+/-- Each mutant of a product check disagrees with that check on some
+well-formed, connected vector. -/
 def checkProductMutants (cases : List WellFormedCase) : IO Unit := do
-  for (label, mu) in productMutants do
-    unless cases.any (fun c => isWellFormedDeep c.spec && isConnectedDeep c.spec &&
-        mu c.spec != (isProductFree c.spec && isBridged c.spec)) do
+  for (label, check, mu) in productMutants do
+    let catches := cases.filter fun c => isWellFormedDeep c.spec && isConnectedDeep c.spec && mu c.spec != check c.spec
+    if catches.isEmpty then
       throw <| IO.userError s!"no well-formedness vector catches the product mutant \"{label}\""
-    IO.println s!"  mutant \"{label}\": caught by {(cases.filter fun c => isWellFormedDeep c.spec && isConnectedDeep c.spec && mu c.spec != (isProductFree c.spec && isBridged c.spec)).map (·.name)}"
+    IO.println s!"  mutant \"{label}\": caught by {catches.map (·.name)}"
 
 /-- Each mutant of the connectivity check disagrees with `isConnectedDeep` on
 some well-formed vector, and `connectedWith {}` is `isConnectedDeep` on all of
@@ -292,7 +299,8 @@ def feedVector (c : FeedCase) : Json :=
     | none => []
     | some t => [("reordered", specificationToJson t), ("reorderedText", Json.str (describeSpecification t)),
       ("reorderedSameKeys", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t))),
-      ("reorderedSameKeysAsWritten", Json.bool (sameSet (keys buildFeeds c.spec) (keys buildFeeds t)))]
+      ("reorderedSameKeysAsWritten", Json.bool (sameSet (keys buildFeeds c.spec) (keys buildFeeds t))),
+      ("reorderedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t)))]
   -- The same read with its conditions on other matches (option B): whether
   -- its feeds have the same keys, placed and cut at what each condition
   -- depends on, and cut there unplaced.
@@ -300,7 +308,12 @@ def feedVector (c : FeedCase) : Json :=
     | none => []
     | some t => [("moved", specificationToJson t), ("movedText", Json.str (describeSpecification t)),
       ("movedSameKeys", Json.bool (sameSet (keys placedFeeds c.spec) (keys placedFeeds t))),
-      ("movedSameKeysUnplaced", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t)))]
+      ("movedSameKeysUnplaced", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t))),
+      ("movedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t)))]
+  let rewritten := match c.rewritten with
+    | none => []
+    | some t => [("rewritten", specificationToJson t), ("rewrittenText", Json.str (describeSpecification t)),
+      ("rewrittenSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t)))]
   Json.mkObj [
     ("name", c.name),
     ("description", c.description),
@@ -314,9 +327,10 @@ def feedVector (c : FeedCase) : Json :=
       ("feeds", Json.arr ((buildFeeds s).map inverseToJson).toArray),
       ("dependentFeeds", Json.arr ((dependentFeeds s).map inverseToJson).toArray),
       ("placedFeeds", Json.arr ((placedFeeds s).map inverseToJson).toArray),
+      ("canonFeeds", Json.arr ((canonFeeds s).map inverseToJson).toArray),
       ("built", Lean.toJson (walkBuilt s)),
       ("delivered", Json.arr (((delivered s c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
-      ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered ++ moved))]
+      ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered ++ moved ++ rewritten))]
 
 /-- Random specifications shaped like an application's, each with a graph on
 which every one of at least three levels delivers a fact, from a fixed seed. -/

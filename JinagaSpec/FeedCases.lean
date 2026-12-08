@@ -31,6 +31,10 @@ structure FeedCase where
   option B): the vector gives whether the two have feeds of the same keys,
   placed and then cut at what each condition depends on (`placedFeeds`). -/
   moved : Option Specification := none
+  /-- The same read written with a condition repeated, or not (jinaga-spec#156):
+  the vector gives whether the two have feeds of the same keys in canonical
+  order (`canonFeeds`, which orders, collapses, then orders again). -/
+  rewritten : Option Specification := none
 
 private def r (n t : Name) : Role := role n t
 
@@ -139,6 +143,55 @@ def hiddenComments (onComment : Bool) : Specification :=
      unknown "c" "Comment" ([path [r "document" "Document"] "d"] ++ if onComment then [x, h] else [h])]
     (fact "c")
 
+/-- `taggedDocuments` with its types renamed so that the tag's sorts first:
+`E1` the tag, `E2` the document, `E3` the deletion (jinaga-spec#156). -/
+def taggedTyped (tagFirst : Bool) : Specification :=
+  let d := unknown "d" "E2" [path [r "group" "Group"] "g",
+    notExists [unknown "x" "E3" [path [r "e2" "E2"] "d"]]]
+  let t := unknown "t" "E1" [path [r "group" "Group"] "g"]
+  spec [("g", "Group")] (if tagFirst then [t, d] else [d, t]) (.composite [.fact "document" "d", .fact "tag" "t"])
+
+/-- A group's documents twice, one unless deleted and one unless archived
+(jinaga-spec#156); `swapped` writes the archived one first, under the first
+one's names. The two matches have one type and the same path condition. -/
+def deletedAndArchived (swapped : Bool) : Specification :=
+  let doc (n x t : Name) := unknown n "Document" [path [r "group" "Group"] "g",
+    notExists [unknown x t [path [r "document" "Document"] n]]]
+  spec [("g", "Group")]
+    (if swapped then [doc "d1" "y" "Archived", doc "d2" "x" "Deleted"] else [doc "d1" "x" "Deleted", doc "d2" "y" "Archived"])
+    (.composite [.fact "first" "d1", .fact "second" "d2"])
+
+/-- A group's documents unless deleted, the condition written `twice` or once
+(jinaga-spec#156, from the review of the canonical order). -/
+def repeatedNegative (twice : Bool) : Specification :=
+  let deleted (x : Name) := notExists [unknown x "Deleted" [path [r "document" "Document"] "d"]]
+  spec [("g", "Group")]
+    [unknown "d" "Document" ([path [r "group" "Group"] "g", deleted "x"] ++ if twice then [deleted "y"] else [])]
+    (.fact "d")
+
+/-- A group's documents unless deleted, with their extras, the deletion
+written twice: on the document and on the extra (`together`: both on the
+document). -/
+def repeatedOnTwo (together : Bool) : Specification :=
+  let deleted (x : Name) := notExists [unknown x "Deleted" [path [r "document" "Document"] "d"]]
+  spec [("g", "Group")]
+    [unknown "d" "Document" ([path [r "group" "Group"] "g", deleted "x"] ++ if together then [deleted "y"] else []),
+     unknown "e" "Extra" ([path [r "document" "Document"] "d"] ++ if together then [] else [deleted "y"])]
+    (.composite [.fact "document" "d", .fact "extra" "e"])
+
+/-- A group's documents `d` unless deleted, with their notes, and its
+documents `f` unless archived or hidden: the deletion written twice, on the
+document and on the note (`k = 0`), both on the document (`k = 1`), or once
+(`k = 2`). -/
+def countedTwice (k : Nat) : Specification :=
+  let neg (x t : Name) (on : Name) := notExists [unknown x t [path [r "document" "Document"] on]]
+  spec [("g", "Group")]
+    [unknown "d" "Document" ([path [r "group" "Group"] "g", neg "x" "Deleted" "d"] ++
+       if k == 1 then [neg "y" "Deleted" "d"] else []),
+     unknown "f" "Document" [path [r "group" "Group"] "g", neg "z" "Archived" "f", neg "w" "Hidden" "f"],
+     unknown "e" "Note" ([path [r "document" "Document"] "d"] ++ if k == 0 then [neg "y" "Deleted" "d"] else [])]
+    (.composite [.fact "document" "d", .fact "other" "f", .fact "note" "e"])
+
 /-- `candidateTaken` with the mirror's condition written on the owner. -/
 def candidateTakenMoved : Specification :=
   spec [("p1", "Tenant")]
@@ -155,6 +208,20 @@ private def taggedGraph : Graph :=
 private def archivedGraph : Graph :=
   [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩, ⟨3, "Document", [("group", 0)]⟩,
     ⟨4, "Deleted", [("document", 1)]⟩, ⟨5, "Archived", [("document", 2)]⟩]
+
+/-- A group's authors with a profile, its boards' messages unless deleted,
+and its hubs with a link of an author and a board (jinaga-spec#156): not
+bridged. The author and the board are joined only through the link, a
+positive condition written on the hub, written after the message, or before
+it (`hubFirst`). -/
+def linkedAuthorsAndBoards (hubFirst : Bool := false) : Specification :=
+  let m := unknown "m" "Message" [path [r "board" "Board"] "b", notExists [unknown "d" "Deleted" [path [r "message" "Message"] "m"]]]
+  let h := unknown "h" "Hub" [path [r "group" "Group"] "g",
+    exists' [unknown "y" "Link" [path [r "author" "Author"] "a", path [r "board" "Board"] "b", path [r "hub" "Hub"] "h"]]]
+  spec [("g", "Group")]
+    ([unknown "a" "Author" [path [r "group" "Group"] "g", exists' [unknown "p" "Profile" [path [r "author" "Author"] "a"]]],
+      unknown "b" "Board" [path [r "group" "Group"] "g"]] ++ if hubFirst then [h, m] else [m, h])
+    (fact "m")
 
 def feedCases : List FeedCase := [
   { name := "hidden-comment-in-a-folder"
@@ -206,6 +273,47 @@ def feedCases : List FeedCase := [
     givens := [("g", 0)]
     graph := taggedGraph
     reordered := some (taggedDocuments false) },
+  { name := "tagged-documents-typed"
+    description := "Counterexample 1 with its types renamed so that the tag's sorts before the document's: `E1` the tag, `E2` the document, `E3` the deletion (jinaga-spec#156). The canonical order puts the document first, as the match a negative condition names, whatever the types are called: the deletion's excluding feed is {d, x}, the cut at what it depends on (`dependentFeeds`). An order that compares structure before conditions puts the tag first, by its type, and the excluding feed is {t, d, x}."
+    source := "jinaga/jinaga-spec#156"
+    spec := taggedTyped false
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "E2", [("group", 0)]⟩, ⟨2, "E2", [("group", 0)]⟩,
+      ⟨3, "E3", [("e2", 1)]⟩, ⟨4, "E1", [("group", 0)]⟩]
+    reordered := some (taggedTyped true) },
+  { name := "deleted-and-archived-documents"
+    description := "A group's documents twice, one unless deleted and one unless archived (jinaga-spec#156). The two matches have one type and the same path condition, and one negative condition each: only the canonical labelling of the specification, which reads the conditions' types, tells which is placed first. Written the other way under the same names (`reordered`), the canonical order is the same, and so are the feeds' keys. An order that decides the tie by the labels' names, or by where the matches are written, puts the deleted document first in one writing and the archived one in the other."
+    source := "jinaga/jinaga-spec#156"
+    spec := deletedAndArchived false
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
+      ⟨3, "Deleted", [("document", 1)]⟩, ⟨4, "Archived", [("document", 2)]⟩]
+    reordered := some (deletedAndArchived true) },
+  { name := "repeated-negative-condition"
+    description := "A group's documents unless deleted, the condition written twice (jinaga-spec#156, from the review of the canonical order). Cut as written, the second condition's excluding feed holds the first as a filter, {d !x, y}, a feed the read written once (`rewritten`) does not have. The canonical feeds collapse a condition written twice once the order has put both on one match (`Specification.collapse`), so the two writings have feeds of the same keys."
+    source := "jinaga/jinaga-spec#156"
+    spec := repeatedNegative true
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
+      ⟨3, "Deleted", [("document", 1)]⟩]
+    rewritten := some (repeatedNegative false) },
+  { name := "repeated-condition-on-two-matches"
+    description := "A group's documents unless deleted, with their extras, the deletion written twice: on the document and on the extra (jinaga-spec#156, from the attempt to prove invariance). The collapse is per match, so collapsed before the order both copies stay, the order puts both on the document, and the written cut keeps the second's excluding feed {d !x, y}. Written with both on the document (`moved`), the collapse keeps one. Collapsed after the order, the two writings have feeds of the same keys."
+    source := "jinaga/jinaga-spec#156"
+    spec := repeatedOnTwo false
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
+      ⟨3, "Deleted", [("document", 1)]⟩, ⟨4, "Extra", [("document", 2)]⟩]
+    moved := some (repeatedOnTwo true) },
+  { name := "repeated-condition-counted-twice"
+    description := "A group's documents unless deleted, with their notes, and its documents unless archived or hidden, the deletion written twice, on the document and on the note (jinaga-spec#156). The order counts the conditions naming a match (criterion b): collapsed before the order, the copy on the note stays and the deleted document counts two conditions, as many as the other; written with both on the document (`moved`), it counts one. Collapsed after the order and not ordered again, the copies count twice, and the read written once (`rewritten`) counts one. Each changes which document goes first, so the feeds' keys. Ordered, collapsed and ordered again, all three have feeds of the same keys."
+    source := "jinaga/jinaga-spec#156"
+    spec := countedTwice 0
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
+      ⟨3, "Deleted", [("document", 1)]⟩, ⟨4, "Archived", [("document", 2)]⟩, ⟨5, "Note", [("document", 1)]⟩]
+    moved := some (countedTwice 1)
+    rewritten := some (countedTwice 2) },
   { name := "deleted-or-archived"
     description := "A group's documents, unless deleted or archived (jinaga-spec#156, counterexample 2). Cut at what each condition depends on, each condition's excluding feed holds the document and the condition's level, not the other condition's filter, so the two orders of the conditions have feeds of the same keys (`reordered`). Cut as written, the archive's excluding feed is {d !x, y} in this order and the deletion's {d !y, x} in the other."
     source := "jinaga/jinaga-spec#156"
@@ -440,7 +548,15 @@ def feedCases : List FeedCase := [
     spec := predecessorDocument [predecessorFlagged] []
       (.composite [.fact "document" "d", .specification "comments" [unknown "c" "Comment" [path [r "document" "Document"] "d"]] (fact "c")])
     givens := [("g", 4)]
-    graph := flaggedGraph ++ [⟨5, "Comment", [("document", 1)]⟩, ⟨6, "Comment", [("document", 3)]⟩] }]
+    graph := flaggedGraph ++ [⟨5, "Comment", [("document", 1)]⟩, ⟨6, "Comment", [("document", 3)]⟩] },
+  { name := "bridged-product-through-a-positive-condition"
+    description := "A group's authors with a profile, its boards' messages unless deleted, and its hubs with a link of an author and a board (jinaga-spec#156): well formed and product-free (the link joins the author to the board), but not bridged, so a read refuses it. In canonical order the author comes first (it is named by two positive conditions), then the board, the message (joined to the board) and the hub; the link is on the hub, the last match it names, so it comes after the message. The deletion's excluding feed, {a, p, b, m, d}, joins the author to the board only through the given: a product of the group's authors and its boards' messages' deletions. The connectivity preference reads only the path conditions between a level's matches, not a join through a positive condition's matches. `Bridged` reads the feeds, so it refuses the read (fix F); the check on the whole level it replaced counted the link, placed after the condition, and accepted it. Option B's `placedFeeds` cuts {b, m, d}, which is joined."
+    source := "jinaga/jinaga-spec#156"
+    spec := linkedAuthorsAndBoards
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Author", [("group", 0)]⟩, ⟨2, "Profile", [("author", 1)]⟩, ⟨3, "Board", [("group", 0)]⟩,
+      ⟨4, "Message", [("board", 3)]⟩, ⟨5, "Deleted", [("message", 4)]⟩, ⟨6, "Message", [("board", 3)]⟩,
+      ⟨7, "Hub", [("group", 0)]⟩, ⟨8, "Link", [("author", 1), ("board", 3), ("hub", 7)]⟩] }]
 
 def FeedCase.env (c : FeedCase) : Env := c.spec.bindGivens (c.spec.given.map fun l => (c.givens.lookup l.name).getD 0)
 

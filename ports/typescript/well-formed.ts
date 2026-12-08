@@ -20,8 +20,9 @@
 // given no match uses is allowed (jinaga/jinaga-spec#60). It reads the feeds from
 // ./feed-builder.ts, which is the one dependency of this file.
 
-import { asFeed, children, feedsOf, freeLabels, level, negativesOf, paths } from "./feed-builder.ts";
+import { asFeed, children, feedsOf, level, negativesOf, paths } from "./feed-builder.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
+import { canonFeedsOf } from "./canon-order.ts";
 
 export interface Label { name: string; type: string }
 export interface Role { name: string; predecessorType: string }
@@ -185,8 +186,8 @@ export function isConnectedDeep(specification: Specification): boolean {
  * specification's in the context of its parent's units, or a negative
  * condition's in the context of the units around it. `isProductFree`: at every
  * level, its units and its context's are joined by their path conditions, a
- * given joining nothing. `isBridged`: each negative condition, the units it
- * names, and the units that depend on none of those, are joined.
+ * given joining nothing. `isBridged`: every feed in canonical order is
+ * joined (fix F).
  */
 
 /** The path conditions among the matches' own labels: a given joins nothing (`edgesAmong`). */
@@ -222,24 +223,10 @@ export const levels = (s: Specification): Level[] =>
 export const isProductFree = (s: Specification): boolean =>
     levels(withDistinctLabels(structuredClone(s)) as Specification).every(([X, ms]) => isLinked([...X, ...level(ms as any) as Match[]]));
 
-/** The labels of the matches that reach one of `named` by path conditions, through others of them (`dependents`). */
-const dependents = (ms: Match[], named: string[]): string[] => {
-    const xs: string[] = [];
-    for (let i = 0; i < ms.length; i++)
-        xs.push(...ms.filter(m => !xs.includes(m.unknown.name) && m.conditions.some(c =>
-            c.type === "path" && (named.includes(c.labelRight) || xs.includes(c.labelRight)))).map(m => m.unknown.name));
-    return xs;
-};
-
-/** What a negative condition must be joined to (`bridge`). */
-export const bridge = (X: Match[], ms: Match[], ns: Match[]): Match[] => {
-    const U = [...X, ...level(ms as any) as Match[]];
-    const own = U.map(u => u.unknown.name);
-    const named = freeLabels({ type: "existential", exists: false, matches: ns as any }).filter(x => own.includes(x));
-    const deps = dependents(U, named);
-    return [...U.filter(u => named.includes(u.unknown.name) || !deps.includes(u.unknown.name)), ...level(ns as any) as Match[]];
-};
-
-/** Each negative condition is joined to what it does not depend on (`isBridged`). */
+/**
+ * No feed in canonical order is a product (`isBridged`): every feed of the
+ * specification in canonical order (`canonFeedsOf`) is joined by its path
+ * conditions, its positive conditions' matches joined in.
+ */
 export const isBridged = (s: Specification): boolean =>
-    levels(withDistinctLabels(structuredClone(s)) as Specification).every(([X, ms]) => negativesOf(ms as any).every(ns => isLinked(bridge(X, ms, ns as Match[]))));
+    canonFeedsOf(structuredClone(s)).every(f => isLinked(level(f.matches as any) as Match[]));

@@ -163,6 +163,25 @@
          "labelRight": "d"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "delivered": [3, 5],
+  "canonFeeds":
+  [{"text":
+    "(g: Group) {\n    d: Document [\n        d = g->document: Document\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Document", "name": "document"}],
+         "rolesLeft": [],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Deleted", "name": "x"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "built": 2},
  "description":
  "A group's document, reached as a predecessor, not deleted, and not flagged by any of 4 flags, each flag with an unflag, all of them predecessors. Only the deletion walks a successor edge, so the read has one feed. buildFeeds builds 2^6 − 1 partial feeds, 2^(n+2) − 1 for n flags, and drops all but that one; the walk (walkFeeds) builds 2 (`built`): the document's level, and the deletion's excluding feed, which is the feed."}
