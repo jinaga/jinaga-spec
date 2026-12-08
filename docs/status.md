@@ -422,6 +422,22 @@ last checked; check the issue before acting on one.
   jinaga.js 273/362, jinaga.net tests 57/75, docs 22/29, vectors 195/492
   (`scripts/measure-tiers/run.sh`). T2 to T6 are open.
 
+- jinaga-spec#165, T4 (2026-12-08), on
+  `claude/zealous-rubin-dxp9dk-t4-joins`. `isContextChain`
+  (`ContextChain.lean`, ported to `ports/typescript/context-chain.ts`,
+  vectors `vectors/context-chain/`): a chain whose first match of each level
+  may also join the level's context, path conditions in any order, none
+  twice. Normalized by `Specification.sortPaths`, which a client computes from
+  label places and role names. Proved: `contextChain_canonFeeds`
+  (`canonFeeds s = buildFeeds s.sortPaths`), `contextChain_bridged`,
+  `contextChain_tier`, `contextChain_tier_renamed`, and a chain is a context
+  chain, sorted already. Argued only: an extra join adds no fan-out. Rejected:
+  any match may join the context (V2; feeds differ on jinaga.js's "J! ordered
+  to reach c through x" and `documents-of-one-author`). Out of scope: the key
+  gate. Measured: jinaga.js 301/362, jinaga.net tests 61/75, docs 26/29,
+  vectors 252/522. Once T1 and T4 land, T1's hooked walk and
+  `canonBy_chain` can be replaced by T4's.
+
 - jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
   maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.
   `Specification.canonOrder` (`CanonOrder.lean`) puts every level in one
