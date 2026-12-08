@@ -16,7 +16,18 @@ condition goes on its later end, an existential condition on the last match
 it names. So only two facts of the order are used: it is a permutation
 (`levelOrder_perm`), and the labels are declared once (`Distinct`), so that
 an existential condition moved after a match does not see its own labels
-declared again.
+declared again (`canonOrder_reads`).
+
+Every level in canonical order is walkable when every level as written is
+(`canonLevel_rooted`): the order places a match joined to one placed, or to
+the context, while there is one (`greedy_joined`). Every descendant of the
+canonical order is then well formed, declares each label once and is walkable
+(`canonOrder_descendants`), so each feed theorem of `buildFeeds` holds of
+`canonFeeds`: cover, convergence, deferral in canonical order, and distinct
+labels (`canonFeeds_cover`, `canonFeed_converges`, `canonFeeds_defer`,
+`canonFeeds_nodup`). Not proved here: that two writings of a specification
+have feeds of the same keys (the order's invariance), and that no feed of a
+product-free, bridged specification is a product.
 -/
 namespace JinagaSpec
 
@@ -970,5 +981,162 @@ theorem canonLevel_rooted {ms : List Match} {A : List Name} (hs : ScopedMatches 
   canonLevel_rooted_of hs hw hA hctx hr (canonIn_rooted rank _ ms A hs hw hd
     (fun x hx => List.mem_append_left _ (hA x hx))
     (fun _ hx => List.mem_append_right _ ((orderedNames_perm rank ctx ms).mem_iff.mpr hx)) (inner_ctx hd hctx) hr)
+
+
+/-! ## Every descendant in canonical order -/
+
+theorem map_permuteBy {α β : Type} (f : α → β) (o : List Nat) (L : List α) :
+    (permuteBy o L).map f = permuteBy o (L.map f) := by
+  induction o with
+  | nil => rfl
+  | cons i o ih => cases h : L[i]? <;> simp_all [permuteBy]
+
+theorem names_canonLevel (rank : Name → Nat) (ctx : List Name) (ms : List Match) :
+    names (canonLevel rank ctx ms) = orderedNames rank ctx ms := by
+  generalize hc : ctx ++ orderedNames rank ctx ms = c
+  obtain ⟨h1, h2⟩ := canonIn_paths rank c ms
+  have hu : names (canonIn rank c ms) = names ms :=
+    List.ext_getElem (by simp [names, h1]) fun i ha hb => by
+      simp [names, (h2 i (by simpa [names] using hb) (by simpa [names] using ha)).1]
+  rw [canonLevel, levelStep, hc, names_arrange, names, map_permuteBy, ← names, hu, orderedNames, map_permuteBy, names]
+
+/-- The match list of a descendant in canonical order: each level of the
+descendant's, in canonical order in the context of those before it. -/
+inductive Chain (rank : Name → Nat) : List Name → List Match → List Match → Prop
+  | nil (ctx : List Name) : Chain rank ctx [] []
+  | cons {ctx : List Name} (ms : List Match) {a b : List Match} :
+      Chain rank (ctx ++ orderedNames rank ctx ms) a b → Chain rank ctx (ms ++ a) (canonLevel rank ctx ms ++ b)
+
+theorem paths_canon (rank : Name → Nat) : ∀ (p : Projection) (ctx : List Name) {y : List Match × Projection},
+    y ∈ (canonProjection rank ctx p).paths → ∃ x ∈ p.paths, Chain rank ctx x.1 y.1 ∧ y.2.labels = x.2.labels
+  | p, ctx, y, hy => by
+    rcases mem_paths.mp hy with rfl | ⟨c, hc, z, hz, rfl⟩
+    · exact ⟨([], p), mem_paths.mpr (.inl rfl), .nil ctx, labels_canon ..⟩
+    · rw [children_canon] at hc
+      obtain ⟨c, hc', rfl⟩ := List.mem_map.mp hc
+      have : sizeOf c.2 < sizeOf p := Projection.sizeOf_children hc'
+      obtain ⟨x, hx, hch, hl⟩ := paths_canon rank c.2 _ hz
+      exact ⟨(c.1 ++ x.1, x.2), mem_paths.mpr (.inr ⟨c, hc', x, hx, rfl⟩), .cons c.1 hch, hl⟩
+termination_by p => sizeOf p
+
+/-- What a descendant's matches must be for the feed theorems. -/
+def Fit (A : List Name) (ms : List Match) : Prop :=
+  ScopedMatches A ms ∧ WellNamedMatches A ms ∧ (declaredMatches ms).Nodup
+
+theorem chain_fit {rank : Name → Nat} : ∀ {ctx : List Name} {a b : List Match}, Chain rank ctx a b →
+    ∀ {A : List Name}, Fit A a → (∀ x ∈ A, x ∈ ctx) → (∀ x ∈ declaredMatches a, x ∉ ctx) →
+      Fit A b ∧ (RootedMatches a → RootedMatches b) ∧ (names b).Perm (names a) ∧
+        (declaredMatches b).Perm (declaredMatches a)
+  | _, _, _, .nil _, _, h, _, _ => ⟨h, id, .refl _, .refl _⟩
+  | ctx, _, _, .cons ms (a := a) (b := b) hc, A, ⟨hs, hw, hd⟩, hA, hctx => by
+    rw [scopedMatches_append] at hs
+    rw [wellNamedMatches_append] at hw
+    rw [declared_append] at hd hctx
+    have hdm := hd.sublist (List.sublist_append_left _ _)
+    obtain ⟨s1, w1, p1, -⟩ := canonLevel_spec (G := []) hs.1 hw.1 hdm rank ctx
+    have r1 := fun hr => canonLevel_rooted hs.1 hw.1 hdm hr rank hA fun x hx => hctx x (List.mem_append_left _ hx)
+    have hon : ∀ {x}, x ∈ orderedNames rank ctx ms ↔ x ∈ names ms := (orderedNames_perm rank ctx ms).mem_iff
+    obtain ⟨⟨s2, w2, -⟩, r2, n2, p2⟩ := chain_fit hc ⟨hs.2, hw.2, hd.sublist (List.sublist_append_right _ _)⟩
+      (fun x hx => by
+        rcases mem_scopeAfter.mp hx with h | h
+        · exact List.mem_append_right _ (hon.mpr h)
+        · exact List.mem_append_left _ (hA x h))
+      (fun x hx h => by
+        rcases List.mem_append.mp h with h | h
+        · exact hctx x (List.mem_append_right _ hx) h
+        · exact (List.nodup_append.mp hd).2.2 _ (names_sub_declared (hon.mp h)) _ hx rfl)
+    have hn : (names (canonLevel rank ctx ms)).Perm (names ms) := names_canonLevel rank ctx ms ▸ orderedNames_perm rank ctx ms
+    have hsc : ∀ {x}, x ∈ scopeAfter A (canonLevel rank ctx ms) ↔ x ∈ scopeAfter A ms := by
+      intro x; simp only [mem_scopeAfter]; exact or_congr_left hn.mem_iff
+    have hdp : (declaredMatches (canonLevel rank ctx ms ++ b)).Perm (declaredMatches (ms ++ a)) := by
+      rw [declared_append, declared_append]; exact p1.append p2
+    refine ⟨⟨scopedMatches_append.mpr ⟨s1, scopedMatches_mono b _ _ (fun x hx => hsc.mpr hx) s2⟩,
+      wellNamedMatches_append.mpr ⟨w1, wellNamedMatches_antitone b _ _ (fun x hx => hsc.mp hx) w2⟩,
+      hdp.nodup_iff.mpr (by rw [declared_append]; exact hd)⟩,
+      fun hr => rootedMatches_append.mpr ⟨r1 (rootedMatches_append.mp hr).1, r2 (rootedMatches_append.mp hr).2⟩, ?_, hdp⟩
+    rw [names_append, names_append]; exact hn.append n2
+
+/-- Every descendant of the canonical order is well formed, declares each
+label once and is walkable, when every descendant of the specification is. -/
+theorem canonOrder_descendants {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d ∧ DistinctLabels d) :
+    ∀ d' ∈ s.canonOrder.descendants, WellFormed d' ∧ DistinctLabels d' ∧
+      ∃ d ∈ s.descendants, RootedMatches d.matchList → RootedMatches d'.matchList := by
+  intro d' hd'
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hd'
+  obtain ⟨x, hx, hc, hl⟩ := paths_canon s.rank s.projection _ hy
+  have hdx := List.mem_map_of_mem (f := fun x => ({ given := s.given, matchList := s.matchList ++ x.1, projection := x.2 } : Specification)) hx
+  obtain ⟨hwf, hdl⟩ := h _ hdx
+  obtain ⟨⟨s1, w1, d1⟩, r1, n1, -⟩ := chain_fit (.cons s.matchList hc) ⟨hwf.inScope, hwf.wellNamed, hdl⟩ (fun _ h => h)
+    (wellNamed_declared _ _ hwf.wellNamed)
+  refine ⟨⟨hwf.givensOrdinary, s1, w1, fun l hl' => ?_⟩, d1, _, hdx, r1⟩
+  rcases hwf.projected l (hl ▸ hl') with h | h
+  · exact .inl h
+  · exact .inr (n1.mem_iff.mpr h)
+
+
+/-! ## The feed theorems of `canonFeeds`
+
+Each feed theorem of `buildFeeds`, for the canonical order of the
+specification renamed apart, which reads what the specification reads
+(`withDistinctLabels_reads`, `canonOrder_reads`). -/
+
+section Feeds
+variable {g : Graph} {B : List Fact}
+
+theorem canonOrder_renamed {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) :
+    ∀ d ∈ (withDistinctLabels s).canonOrder.descendants, WellFormed d ∧ DistinctLabels d ∧
+      ∃ d₀ ∈ (withDistinctLabels s).descendants, RootedMatches d₀.matchList → RootedMatches d.matchList :=
+  canonOrder_descendants fun d hd => ⟨withDistinctLabels_descendants_wellFormed hwf d hd, withDistinctLabels_distinct s d hd⟩
+
+theorem canonFeeds_nodup {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) :
+    ∀ f ∈ canonFeeds s, (names f.matchList).Nodup :=
+  buildFeeds_nodup (fun d hd => (canonOrder_renamed hwf d hd).1) (fun d hd => (canonOrder_renamed hwf d hd).2.1)
+
+/-- **Deferral**, in canonical order: an excluding feed is withheld until the
+negative conditions of the matches its labels follow pass. -/
+theorem canonFeeds_defer {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) (G : Graph) (env : Env) :
+    ∀ f ∈ canonFeeds s, ∃ d ∈ (withDistinctLabels s).canonOrder.descendants,
+      (∀ x ∈ names f.matchList, x ∈ declaredMatches d.matchList) ∧
+      ∀ a m b, d.matchList = a ++ m :: b → (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
+        ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns :=
+  feeds_defer (fun d hd => (canonOrder_renamed hwf d hd).1) (fun d hd => (canonOrder_renamed hwf d hd).2.1) G env
+
+theorem canonOrder_rooted {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList) :
+    ∀ d ∈ (withDistinctLabels s).canonOrder.descendants, RootedMatches d.matchList := fun d hd => by
+  obtain ⟨d₀, hd₀, h⟩ := (canonOrder_renamed hwf d hd).2.2
+  exact h (withDistinctLabels_rooted hr d₀ hd₀)
+
+theorem canonOrder_reads_renamed {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) (G : Graph)
+    (env : Env) (r : Result) : (withDistinctLabels s).canonOrder.Reads G env r ↔ s.Reads G env r := by
+  rw [canonOrder_reads fun d hd => ⟨withDistinctLabels_descendants_wellFormed hwf d hd, withDistinctLabels_distinct s d hd⟩,
+    withDistinctLabels_reads hwf]
+
+/-- **Cover**: a replica that has every fact `canonFeeds` delivers reads what
+it would read with every fact. -/
+theorem canonFeeds_cover {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList) (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    (hgiv : ∀ l ∈ s.given, g.has env l = true)
+    (hdel : ∀ id ∈ deliver (canonFeeds s) (g ++ B) env, Outside B id) :
+    ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := fun r => by
+  rw [← canonOrder_reads_renamed hwf, ← canonOrder_reads_renamed hwf]
+  exact feeds_cover (fun d hd => (canonOrder_renamed hwf d hd).1) (fun d hd => (canonOrder_renamed hwf d hd).2.1)
+    (canonOrder_rooted hwf hr) hf henv hgiv hdel r
+
+/-- **Convergence**: a replica caught up on every feed of `canonFeeds` reads
+what it would read with every fact. -/
+theorem canonFeed_converges {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList) (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    (hgiv : ∀ l ∈ s.given, g.has env l = true)
+    (bookmark : Specification → List Nat) (D : List FactId)
+    (hcaught : ∀ f ∈ canonFeeds s, Caught (f.tuples (g ++ B) env) (bookmark f) D)
+    (hsync : ∀ f ∈ canonFeeds s, IsPage (f.tuples (g ++ B) env) [] (bookmark f))
+    (hheld : ∀ id ∈ D, Outside B id) :
+    ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := fun r => by
+  rw [← canonOrder_reads_renamed hwf, ← canonOrder_reads_renamed hwf]
+  exact feed_converges (fun d hd => (canonOrder_renamed hwf d hd).1) (fun d hd => (canonOrder_renamed hwf d hd).2.1)
+    (canonOrder_rooted hwf hr) hf henv hgiv bookmark D hcaught hsync hheld r
+
+end Feeds
 
 end JinagaSpec
