@@ -520,6 +520,8 @@ def chainVector (c : ChainCase) : Json :=
     ("specification", conditionedToJson c.spec), ("text", describeConditioned c.spec),
     ("reduced", specificationToJson s),
     ("chain", isChain s), ("apart", s.isApart),
+    ("writtenEqualsCanonical", !c.differs),
+    ("renamed", specificationToJson (withDistinctLabels s)),
     ("errors", Json.arr (c.errors.map chainErrorToJson).toArray)]
 
 /-- The theorems of `Proofs/Chain.lean` and `Proofs/ChainFeeds.lean` on each
@@ -536,9 +538,15 @@ def checkChainCases : IO Unit := do
       throw <| IO.userError s!"chain case {c.name}: the refusals are not the case's"
     unless mutantIsChain {} c.spec == isChain s do
       throw <| IO.userError s!"chain case {c.name}: the unmutated rule decides it otherwise"
-    if isChain s then
-      unless s.isApart do
-        throw <| IO.userError s!"chain case {c.name} is not apart"
+    let keys := fun (fs : List Specification) => fs.map Specification.readKey
+    if (keys (buildFeeds s) != keys (canonFeeds s)) != c.differs then
+      throw <| IO.userError s!"chain case {c.name}: the feeds cut as written are canonical: {!c.differs}, not as the case says"
+    if isChain s && !s.isApart then
+      -- `chain_tier_renamed`: renamed apart, it is a chain apart.
+      let t := withDistinctLabels s
+      unless isChain t && t.isApart && keys (buildFeeds t) == keys (canonFeeds s) do
+        throw <| IO.userError s!"chain case {c.name}: renamed apart, it is not a chain apart with the canonical keys"
+    if isChain s && s.isApart then
       -- `chain_canonFeeds` and `chain_bridged`.
       unless (buildFeeds s).map describeSpecification == (canonFeeds s).map describeSpecification do
         throw <| IO.userError s!"chain case {c.name}: the feeds cut as written are not canonical"

@@ -1,0 +1,112 @@
+{"writtenEqualsCanonical": false,
+ "text":
+ "(g: Group) {\n    a: Item [\n        a->group: Group = g\n        !E {\n            d: Close [\n                d->item: Item = a\n            ]\n        }\n    ]\n    b: Entry [\n        b->item: Item = a\n        !E {\n            d: Close [\n                d->entry: Entry = b\n            ]\n        }\n    ]\n} => b\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "b"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "a"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Entry", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "a"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+          "labelRight": "b"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "source": "jinaga-spec#165, review",
+ "renamed":
+ {"projection": {"type": "fact", "label": "b"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "a"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Entry", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "a"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+          "labelRight": "b"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "reduced":
+ {"projection": {"type": "fact", "label": "b"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "a"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Entry", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "a"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+          "labelRight": "b"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "name": "reused-label",
+ "errors": [],
+ "description":
+ "A chain whose sibling negative conditions both declare `d`: not apart, and its feeds cut as written differ from the canonical ones; renamed apart, it is a chain apart.",
+ "chain": true,
+ "apart": false}

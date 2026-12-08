@@ -20,6 +20,9 @@ structure ChainCase where
   source : String
   spec : ConditionedSpecification
   errors : List ChainError
+  /-- The feeds cut as written have other keys (`readKey`) than the feeds in
+  canonical order. -/
+  differs : Bool := false
 
 private def r (n t : Name) : Role := role n t
 private def plain (s : Specification) : ConditionedSpecification := .ofSpecification s
@@ -99,10 +102,22 @@ def chainCases : List ChainCase := [
          notExists [unknown "d" "Close" [path [r "entry" "Entry"] "b"], unknown "e" "Lock" [path [r "item" "Item"] "a"]]]]
       (fact "b")),
     errors := [⟨.namesOnlyHost, "b", ["a"]⟩, ⟨.joinsBefore, "e", ["a"]⟩] },
-  { name := "empty-existential", description := "Clause 2: an existential condition with no match.",
+  { name := "empty-existential",
+    description := "Clause 2: an existential condition with no match, on the second match: in canonical order it is hosted at the first, and the feeds differ.",
     source := "jinaga-spec#165",
-    spec := plain (spec [("g", "Group")] [unknown "a" "Item" [path [r "group" "Group"] "g", notExists []]] (fact "a")),
-    errors := [⟨.namesOnlyHost, "a", []⟩] },
+    spec := plain (spec [("g", "Group")]
+      [unknown "a" "Item" [path [r "group" "Group"] "g"],
+       unknown "b" "Entry" [path [r "item" "Item"] "a", notExists []]] (fact "b")),
+    errors := [⟨.namesOnlyHost, "b", []⟩], differs := true },
+  { name := "reused-label",
+    description := "A chain whose sibling negative conditions both declare `d`: not apart, and its feeds cut as written differ from the canonical ones; renamed apart, it is a chain apart.",
+    source := "jinaga-spec#165, review",
+    spec := plain (spec [("g", "Group")]
+      [unknown "a" "Item" [path [r "group" "Group"] "g",
+        notExists [unknown "d" "Close" [path [r "item" "Item"] "a"]]],
+       unknown "b" "Entry" [path [r "item" "Item"] "a",
+        notExists [unknown "d" "Close" [path [r "entry" "Entry"] "b"]]]] (fact "b")),
+    errors := [], differs := true },
   { name := "two-negatives", description := "Clause 3: two negative conditions on one match.",
     source := "jinaga-spec#165",
     spec := plain (spec [("g", "Group")]

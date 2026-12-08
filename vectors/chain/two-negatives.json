@@ -1,4 +1,5 @@
-{"text":
+{"writtenEqualsCanonical": true,
+ "text":
  "(g: Group) {\n    a: Item [\n        a->group: Group = g\n        !E {\n            d: Close [\n                d->item: Item = a\n            ]\n        }\n        !E {\n            x: Lock [\n                x->item: Item = a\n            ]\n        }\n    ]\n} => a\n",
  "specification":
  {"projection": {"type": "fact", "label": "a"},
@@ -29,6 +30,34 @@
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "source": "jinaga-spec#165",
+ "renamed":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "a"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Lock", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "a"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "reduced":
  {"projection": {"type": "fact", "label": "a"},
   "matches":

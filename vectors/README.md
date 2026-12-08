@@ -395,6 +395,8 @@ the cases in `JinagaSpec/ChainCases.lean`.
   "reduced": { ... },             // reduceGivenConditions of the specification
   "chain": false,                 // isChain of the reduced specification
   "apart": true,                  // Specification.isApart of the reduced specification
+  "writtenEqualsCanonical": true, // the feeds cut as written have the canonical keys (readKey)
+  "renamed": { ... },             // withDistinctLabels of the reduced specification
   "errors": [                     // chainErrors, in order
     { "clause": "joinsBefore", "label": "c", "names": ["a"] }
   ]
@@ -406,7 +408,10 @@ A port passes a vector when its reduction is `reduced` and its refusals are
 path conditions join), `namesOnlyHost` (clause 2: what the condition names
 besides its host, located at the host) or `oneExistential` (clause 3).
 On a vector with `chain` and `apart`, the feeds cut as written must be the
-feeds in canonical order and none a product (`chain_tier`).
+feeds in canonical order and none a product (`chain_tier`). On one with
+`chain` and not `apart` (`reused-label`) the feeds cut as written may differ;
+renamed apart it must be a chain apart whose feeds cut as written have the
+canonical keys (`chain_tier_renamed`).
 `ports/typescript/run-chain-vectors.ts` (`npm run chain`) checks both, and
 that each mutant of the rule is caught by some vector.
 

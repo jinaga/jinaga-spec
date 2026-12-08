@@ -4,11 +4,15 @@
 //
 // Each vector is a specification, its givens' conditions included, and the
 // refusals of the chain rule on it after `reduceGivenConditions`. The port's
-// reduction must give the vector's `reduced`, and its refusals the vector's
-// `errors`, in order. On each chain, it checks the theorems of
+// reduction must give the vector's `reduced`, its renaming the vector's
+// `renamed`, and its refusals the vector's `errors`, in order. Whether the
+// feeds cut as written have the canonical keys must be
+// `writtenEqualsCanonical`. On each chain apart, it checks the theorems of
 // Proofs/ChainFeeds.lean against the port's feed builder: the feeds cut as
 // written are the feeds in canonical order (`chain_canonFeeds`), and none is
-// a product (`chain_bridged`).
+// a product (`chain_bridged`). On a chain not apart (`reused-label`), the
+// feeds may differ, and renamed apart it is a chain apart whose feeds are the
+// canonical ones (`chain_tier_renamed`).
 //
 // Mutants of the rule, here and not in the port, each of which some vector
 // must catch (the Lean generator checks the same, `chainMutants`,
@@ -18,7 +22,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { canonFeedsOf } from "./canon-order.ts";
-import { isApart } from "./established.ts";
+import { isApart, readKey } from "./established.ts";
+import { withDistinctLabels } from "./distinct-labels.ts";
 import { chainErrors, conditionedChainErrors, isChain } from "./chain.ts";
 import { freeLabels, writtenFeedsOf } from "./feed-builder.ts";
 import { reduceGivenConditions } from "./inverse-candidates.ts";
@@ -94,9 +99,20 @@ for (const v of vectors) {
     if (isChain(reduced) !== v.chain || isDeepStrictEqual(chainErrors(reduced), []) !== v.chain) fail(`${v.name}: chain is not ${v.chain}`);
     if (isApart(reduced) !== v.apart) fail(`${v.name}: apart is not ${v.apart}`);
     if (mutantIsChain({}, v.specification) !== v.chain) fail(`${v.name}: the unmutated rule decides it otherwise`);
-    if (v.chain) {
+    const keys = (fs: Specification[]) => JSON.stringify(fs.map(f => readKey(f)));
+    if ((keys(writtenFeedsOf(reduced as any)) === keys(canonFeedsOf(structuredClone(reduced)))) !== v.writtenEqualsCanonical)
+        fail(`${v.name}: the feeds cut as written are canonical: ${!v.writtenEqualsCanonical}`);
+    const renamed = withDistinctLabels(structuredClone(reduced) as any) as Specification;
+    if (!isDeepStrictEqual(strip(renamed), strip(v.renamed))) fail(`${v.name}: the renaming differs`);
+    if (v.chain && v.apart) {
+        // chain_canonFeeds and chain_bridged.
         if (!isDeepStrictEqual(writtenFeedsOf(reduced as any), canonFeedsOf(reduced))) fail(`${v.name}: the feeds cut as written are not canonical`);
         if (!isBridged(reduced)) fail(`${v.name}: a feed is a product`);
+    }
+    if (v.chain && !v.apart) {
+        // chain_tier_renamed: renamed apart, a chain apart whose feeds are the canonical ones.
+        if (!isChain(renamed) || !isApart(renamed) || keys(writtenFeedsOf(renamed as any)) !== keys(canonFeedsOf(structuredClone(reduced))))
+            fail(`${v.name}: renamed apart, not a chain apart with the canonical feeds`);
     }
 }
 for (const [label, mu] of mutants) {
