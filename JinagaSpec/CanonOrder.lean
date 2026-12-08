@@ -1,6 +1,7 @@
 import JinagaSpec.Place
 import JinagaSpec.NormalForm
 import JinagaSpec.DistinctLabels
+import JinagaSpec.Established
 
 /-!
 # The canonical order (jinaga-spec#156, "canonical order + written cut")
@@ -11,7 +12,8 @@ condition is written. The canonical order fixes both before the feeds are
 cut: every level's matches are put in one order that reads only the level's
 structure, each path condition is written on the later of its two ends, and
 each existential condition on the last match of its level it names. The
-feeds are then cut as written (`canonFeeds`). The developer's rule:
+specification is renamed apart and collapsed first, and the feeds are then
+cut as written (`canonFeeds`). The developer's rule:
 
 > Matches are put in a canonical order: the cheapest join from the givens
 > first, then matches with more conditions, then structure. A condition's
@@ -43,7 +45,7 @@ c. the structure (`structKey`): the match's type, and the sorted keys of its
    position in the context) and the other end's roles. No label's name, and
    not where a condition is written;
 d. the match's place in the canonical labelling of the specification
-   (`Specification.leafOrder`, `Label.lean`), with each path condition
+   (`Specification.leafOrder`, `NormalForm.lean`), with each path condition
    written on both ends and each existential condition on every match it
    names (`spreadSpec`), so that it reads neither the order, nor the
    names, nor where a condition is written. It decides only ties: matches
@@ -315,31 +317,34 @@ hash projections dropped. -/
 def spreadSpec (s : Specification) : Specification :=
   { s.erase with matchList := spreadStep (spreadIn s.matchList), projection := spreadProjection s.erase.projection }
 
-/-- The unknowns in the order of the canonical leaf of the labelling
-(`canonicalLeaf`, `Label.lean`), as the normal form numbers them. -/
-def Specification.leafOrder (s : Specification) : List Name :=
-  let G := s.graph
-  match canonicalLeaf G.cell G.inv s.leafKey s.unknowns with
-  | some (o, _) => o
-  | none => s.unknowns
-
-/-- Each label's place in the labelling of the specification spread. -/
-def Specification.rank (s : Specification) : Name → Nat :=
-  let o := (spreadSpec s).leafOrder
-  fun x => (indexIn x o).getD o.length
+/-- Each label's place in the order `o`, a label not in it after every one. -/
+def rankIn (o : List Name) (x : Name) : Nat := (indexIn x o).getD o.length
 
 /-! ## The specification in canonical order -/
 
 /-- **The specification in canonical order**: every level, at every depth, in
-canonical order, its conditions placed (`canonLevel`). -/
+canonical order, its conditions placed (`canonLevel`), with ties decided by
+each label's place in the labelling of the specification spread
+(`spreadSpec`, `Specification.leafOrder`), computed once.
+
+It asks that no two matches, at any depth, declare the same label: apply it
+to the specification renamed apart (`withDistinctLabels`), as `canonFeeds`
+does (`canonOrder_reads` assumes `DistinctLabels` of every descendant).
+Otherwise the order can put a match before a condition that declares its
+label again: `(g: G) { d: D [ d->group: G = g, !E { x: X [ x->d: D = d ] } ] x: X [ x = g->owner: X ] }`
+in canonical order places `x` first, and the condition on `d` then declares
+`x` in its scope, so the result is not well formed. -/
 def Specification.canonOrder (s : Specification) : Specification :=
-  let rank := s.rank
+  let rank := rankIn (spreadSpec s).leafOrder
   let ctx := s.given.map (·.name)
   { s with matchList := canonLevel rank ctx s.matchList,
            projection := canonProjection rank (ctx ++ orderedNames rank ctx s.matchList) s.projection }
 
 /-- **The feeds of a read or a rule** (jinaga-spec#156): the specification
-renamed apart, in canonical order, cut as written. -/
-def canonFeeds (s : Specification) : List Specification := writtenFeeds (withDistinctLabels s).canonOrder
+renamed apart and collapsed (`Specification.collapse`: a condition written
+twice is kept once, as `Specification.collapsed` does), in canonical order,
+cut as written. Without the collapse, a condition written twice is a
+sibling the written cut keeps (`repeated-negative-condition`). -/
+def canonFeeds (s : Specification) : List Specification := writtenFeeds (withDistinctLabels s).collapse.canonOrder
 
 end JinagaSpec

@@ -329,34 +329,6 @@ theorem labels_place (p : Projection) : (placeProjection p).labels = p.labels :=
     | nil => simp [placeComponents]
     | cons c cs ih => cases c <;> simp [placeComponents, ih, Component.labels]
 
-/-- The results read through a projection placed are those read through the
-projection, when every path's matches, after `ms`, are in scope of `A` and
-well named. -/
-theorem readsAt_place {A : List Name} : ∀ (p : Projection) (ms : List Match) (σ : Env) (r : Result),
-    (∀ x ∈ p.paths, ScopedMatches A (ms ++ x.1) ∧ WellNamedMatches A (ms ++ x.1)) →
-      ((placeProjection p).ReadsAt G σ r ↔ p.ReadsAt G σ r)
-  | p, ms, σ, .mk row cs, h => by
-    rw [Projection.ReadsAt, Projection.ReadsAt, labels_place, children_place, List.length_map]
-    refine and_congr_right fun _ => and_congr_right fun _ => ?_
-    let P := fun (c : List Match × Projection) (rs : List Result) =>
-      (∀ r ∈ rs, ∃ τ ∈ evalMatches G σ c.1, c.2.ReadsAt G τ r) ∧ ∀ τ ∈ evalMatches G σ c.1, ∃ r ∈ rs, c.2.ReadsAt G τ r
-    refine (forall_attach_zip (P := P)).trans (Iff.trans ?_ (forall_attach_zip (P := P)).symm)
-    rw [List.zip_map_left, List.forall_mem_map]
-    refine forall_congr' fun y => imp_congr_right fun hy => ?_
-    have hc := (List.of_mem_zip hy).1
-    have hcp : ∀ x ∈ y.1.2.paths, (y.1.1 ++ x.1, x.2) ∈ p.paths := fun x hx =>
-      mem_paths.mpr (Or.inr ⟨y.1, hc, x, hx, rfl⟩)
-    have hsw := h _ (hcp _ (mem_paths.mpr (Or.inl rfl)))
-    rw [List.append_nil] at hsw
-    have hs := (scopedMatches_append.mp hsw.1).2
-    have hw := (wellNamedMatches_append.mp hsw.2).2
-    have ih := fun τ r => readsAt_place (A := A) y.1.2 (ms ++ y.1.1) τ r fun x hx => by
-      simpa [List.append_assoc] using h _ (hcp x hx)
-    dsimp only at hs hw
-    simp only [P, Prod.map, id, placeLevel_mem hs hw, ih]
-termination_by p => sizeOf p
-decreasing_by exact Projection.sizeOf_children hc
-
 /-- **The specification placed reads what it reads** (`Specification.place`),
 when it and each child specification are well formed. -/
 theorem place_correct {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d) (env : Env) (r : Result) :
@@ -368,6 +340,10 @@ theorem place_correct {s : Specification} (h : ∀ d ∈ s.descendants, WellForm
   have h0 := hp _ (mem_paths.mpr (Or.inl rfl))
   rw [List.append_nil] at h0
   simp only [Specification.Reads, Specification.place, Projection.Reads, placeLevel_mem h0.1 h0.2,
-    readsAt_place _ _ _ _ hp]
+    readsAt_map (Q := fun l => ScopedMatches (s.given.map (·.name)) l ∧ WellNamedMatches (s.given.map (·.name)) l)
+      (fun (_ : Unit) => placeProjection) (fun _ => placeLevel) (fun _ _ => ()) (fun _ => labels_place)
+      (fun _ => children_place)
+      (fun _ ms ms' _ _ h => placeLevel_mem (scopedMatches_append.mp h.1).2 (wellNamedMatches_append.mp h.2).2 _ _)
+      _ () _ _ _ hp]
 
 end JinagaSpec

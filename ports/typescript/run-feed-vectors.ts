@@ -216,7 +216,7 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
         const canon = (s: any) => normalize(canonFeedsOf(structuredClone(s)));
         try { deepStrictEqual(canon(v.specification), normalize(v.expected.canonFeeds.map((f: any) => f.specification))); }
         catch { failures++; console.log(`FAIL ${v.name}: feeds in canonical order differ from the vector's`); }
-        for (const [other, same] of [[v.expected.reordered, v.expected.reorderedSameKeysCanon], [v.expected.moved, v.expected.movedSameKeysCanon]])
+        for (const [other, same] of [[v.expected.reordered, v.expected.reorderedSameKeysCanon], [v.expected.moved, v.expected.movedSameKeysCanon], [v.expected.rewritten, v.expected.rewrittenSameKeysCanon]])
             if (other !== undefined && sameKeys(canon(v.specification), canon(other)) !== same) {
                 failures++; console.log(`FAIL ${v.name}: another writing's feed keys in canonical order do not agree as the vector says`);
             }

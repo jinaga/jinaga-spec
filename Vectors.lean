@@ -303,6 +303,10 @@ def feedVector (c : FeedCase) : Json :=
       ("movedSameKeys", Json.bool (sameSet (keys placedFeeds c.spec) (keys placedFeeds t))),
       ("movedSameKeysUnplaced", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t))),
       ("movedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t)))]
+  let rewritten := match c.rewritten with
+    | none => []
+    | some t => [("rewritten", specificationToJson t), ("rewrittenText", Json.str (describeSpecification t)),
+      ("rewrittenSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t)))]
   Json.mkObj [
     ("name", c.name),
     ("description", c.description),
@@ -319,7 +323,7 @@ def feedVector (c : FeedCase) : Json :=
       ("canonFeeds", Json.arr ((canonFeeds s).map inverseToJson).toArray),
       ("built", Lean.toJson (walkBuilt s)),
       ("delivered", Json.arr (((delivered s c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
-      ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered ++ moved))]
+      ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered ++ moved ++ rewritten))]
 
 /-- Random specifications shaped like an application's, each with a graph on
 which every one of at least three levels delivers a fact, from a fixed seed. -/

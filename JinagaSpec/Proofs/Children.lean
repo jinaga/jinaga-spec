@@ -307,6 +307,37 @@ theorem forall_attach_zip {α β : Type} {l : List α} {cs : List β} {P : α �
   exact ⟨fun h y hy => by rw [e] at hy; obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy; exact h x hx,
     fun h x hx => h (x.1.1, x.2) (e ▸ List.mem_map_of_mem hx)⟩
 
+/-- **A projection rewritten level by level reads what it reads**: when `tr`
+keeps the labels, maps each child to its level under `lev` and its projection
+under `tr` again (in the context `next` gives), and each level, after matches
+`ms` with `Q`, keeps its solutions. Used by `Specification.place`
+(`place_correct`) and `Specification.canonOrder` (`canonOrder_reads`). -/
+theorem readsAt_map {G : Graph} {α : Type} {Q : List Match → Prop} (tr : α → Projection → Projection)
+    (lev : α → List Match → List Match) (next : α → List Match → α)
+    (hl : ∀ a p, (tr a p).labels = p.labels)
+    (hc : ∀ a p, (tr a p).children = p.children.map fun c => (lev a c.1, tr (next a c.1) c.2))
+    (hlev : ∀ a ms ms' σ τ, Q (ms ++ ms') → (τ ∈ evalMatches G σ (lev a ms') ↔ τ ∈ evalMatches G σ ms')) :
+    ∀ (p : Projection) (a : α) (ms : List Match) (σ : Env) (r : Result),
+      (∀ x ∈ p.paths, Q (ms ++ x.1)) → ((tr a p).ReadsAt G σ r ↔ p.ReadsAt G σ r)
+  | p, a, ms, σ, .mk row cs, h => by
+    rw [Projection.ReadsAt, Projection.ReadsAt, hl, hc, List.length_map]
+    refine and_congr_right fun _ => and_congr_right fun _ => ?_
+    let P := fun (c : List Match × Projection) (rs : List Result) =>
+      (∀ r ∈ rs, ∃ τ ∈ evalMatches G σ c.1, c.2.ReadsAt G τ r) ∧ ∀ τ ∈ evalMatches G σ c.1, ∃ r ∈ rs, c.2.ReadsAt G τ r
+    refine (forall_attach_zip (P := P)).trans (Iff.trans ?_ (forall_attach_zip (P := P)).symm)
+    rw [List.zip_map_left, List.forall_mem_map]
+    refine forall_congr' fun y => imp_congr_right fun hy => ?_
+    have hc' := (List.of_mem_zip hy).1
+    have hcp : ∀ x ∈ y.1.2.paths, (y.1.1 ++ x.1, x.2) ∈ p.paths := fun x hx =>
+      mem_paths.mpr (Or.inr ⟨y.1, hc', x, hx, rfl⟩)
+    have hq := h _ (hcp _ (mem_paths.mpr (Or.inl rfl)))
+    rw [List.append_nil] at hq
+    have ih := fun τ r => readsAt_map tr lev next hl hc hlev y.1.2 (next a y.1.1) (ms ++ y.1.1) τ r
+      fun x hx => by simpa [List.append_assoc] using h _ (hcp x hx)
+    simp only [P, Prod.map, id, hlev a ms y.1.1 σ _ hq, ih]
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children hc'
+
 /-- The result `resultsAt` builds from a solution is read from it. -/
 theorem readsAt_resultsAt (g : Graph) : ∀ (p : Projection) (σ : Env), p.ReadsAt g σ (p.resultsAt g σ)
   | p, σ => by

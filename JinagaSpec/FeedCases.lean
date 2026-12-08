@@ -31,6 +31,10 @@ structure FeedCase where
   option B): the vector gives whether the two have feeds of the same keys,
   placed and then cut at what each condition depends on (`placedFeeds`). -/
   moved : Option Specification := none
+  /-- The same read written with a condition repeated, or not (jinaga-spec#156):
+  the vector gives whether the two have feeds of the same keys in canonical
+  order (`canonFeeds`, which collapses first). -/
+  rewritten : Option Specification := none
 
 private def r (n t : Name) : Role := role n t
 
@@ -157,6 +161,14 @@ def deletedAndArchived (swapped : Bool) : Specification :=
     (if swapped then [doc "d1" "y" "Archived", doc "d2" "x" "Deleted"] else [doc "d1" "x" "Deleted", doc "d2" "y" "Archived"])
     (.composite [.fact "first" "d1", .fact "second" "d2"])
 
+/-- A group's documents unless deleted, the condition written `twice` or once
+(jinaga-spec#156, from the review of the canonical order). -/
+def repeatedNegative (twice : Bool) : Specification :=
+  let deleted (x : Name) := notExists [unknown x "Deleted" [path [r "document" "Document"] "d"]]
+  spec [("g", "Group")]
+    [unknown "d" "Document" ([path [r "group" "Group"] "g", deleted "x"] ++ if twice then [deleted "y"] else [])]
+    (.fact "d")
+
 /-- `candidateTaken` with the mirror's condition written on the owner. -/
 def candidateTakenMoved : Specification :=
   spec [("p1", "Tenant")]
@@ -240,6 +252,14 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
       ⟨3, "Deleted", [("document", 1)]⟩, ⟨4, "Archived", [("document", 2)]⟩]
     reordered := some (deletedAndArchived true) },
+  { name := "repeated-negative-condition"
+    description := "A group's documents unless deleted, the condition written twice (jinaga-spec#156, from the review of the canonical order). Cut as written, the second condition's excluding feed holds the first as a filter, {d !x, y}, a feed the read written once (`rewritten`) does not have. The canonical feeds collapse first (`Specification.collapse`), so the two writings have feeds of the same keys."
+    source := "jinaga/jinaga-spec#156"
+    spec := repeatedNegative true
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
+      ⟨3, "Deleted", [("document", 1)]⟩]
+    rewritten := some (repeatedNegative false) },
   { name := "deleted-or-archived"
     description := "A group's documents, unless deleted or archived (jinaga-spec#156, counterexample 2). Cut at what each condition depends on, each condition's excluding feed holds the document and the condition's level, not the other condition's filter, so the two orders of the conditions have feeds of the same keys (`reordered`). Cut as written, the archive's excluding feed is {d !x, y} in this order and the deletion's {d !y, x} in the other."
     source := "jinaga/jinaga-spec#156"
