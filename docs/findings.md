@@ -7220,8 +7220,8 @@ every context chain apart:
 * `contextChain_bridged`, through `contextChain_hookedFeeds`: no feed is a
   product. The walk is proved once for `Hangs`, a level each of whose matches
   has a path condition, among those written first, joining the match before
-  it, then no existential condition, one, or a negative and then a positive
-  one, which a sorted context chain is (`CtxMatches.hangs`).
+  it, then no existential condition, one, or one of each polarity in either
+  order, which a sorted context chain is (`CtxMatches.hangs`).
 * `contextChain_tier`, `contextChain_tier_renamed`: both, from the Bool checks.
 * `Specification.ChainBy.contextChain`, `Specification.ChainBy.sortPaths`: a
   chain or polar chain is a context chain, and sorted it is as written with
@@ -7260,7 +7260,9 @@ three more), and existential conditions joined to their host only (`unread`,
 `path-after-existential`); a child joins only its targets
 (`child-joins-context`); no limit on existential conditions
 (`two-negatives`); T1's clause 3, at most one existential condition
-(`unread-and-reacted`).
+(`unread-and-reacted`, `polar-reused-label`). `polar-reused-label`, a context
+chain not apart, is the negative vector for `Specification.Apart`: its feeds
+are not the canonical ones until renamed apart.
 
 **Found: phase-0's classifier mislabels `inverse/random-5.json`.** Its last
 match `u3` has two path conditions, both to the match before it `u2`

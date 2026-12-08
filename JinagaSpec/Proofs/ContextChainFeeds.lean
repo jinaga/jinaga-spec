@@ -884,7 +884,7 @@ theorem flatten_shape : ∀ {F : List Match}, FeedShape F → flatten F = F
 mutual
   /-- **Each match hangs from one before it**: a level whose next match has
   path conditions `ps`, written first, one of them joining one of `ts`, then
-  no existential condition, or one, or a negative and then a positive one,
+  no existential condition, or one, or one of each polarity in either order,
   each with a level that hangs from the match; each later match hangs from
   the match before it. A sorted context chain is one (`CtxMatches.hangs`). -/
   inductive Hangs : List Name → List Match → Prop

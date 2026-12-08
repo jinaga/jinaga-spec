@@ -404,7 +404,7 @@ replicator is involved.
 | Hypothesis | Check | Proof | Port | Negative vector |
 |---|---|---|---|---|
 | `s.ContextChain` | `isContextChain`, `contextChainErrors` | `isContextChain_iff`, `contextChainErrors_nil_iff` | `context-chain.ts` | `vectors/context-chain/`: `later-match-joins-the-context`, `documents-of-one-author`, `repeated-path` (clause 1), `key-gate` (clauses 1 and 2), `two-negatives` (clause 3') |
-| `s.Apart` | as for T1 | `Specification.isApart_iff`, `withDistinctLabels_apart` | as for T1 | `chain/reused-label` |
+| `s.Apart` | as for T1 | `Specification.isApart_iff`, `withDistinctLabels_apart` | as for T1 | `chain/reused-label`; for T4, `context-chain/polar-reused-label` (a context chain not apart, whose feeds are canonical only renamed apart) |
 
 ## The expression record
 
@@ -480,9 +480,12 @@ Rerun after the classifier's gate exemption was scoped to the top level and
 its worker responses correlated by sequence number: the T4 counts are
 unchanged (301, 61, 26, 252), and `established/read-restorable-twelve` is
 recorded as a timeout, its products unknown, not with another
-specification's result. Every T4 gain in jinaga.js, jinaga.net's tests and
-the docs is one the phase-0 "extra" relaxation also accepts. One vector is
-not: `inverse/random-5.json` is a T4 gain that phase-0 "extra" refuses as a
+specification's result. With clause 3' folded in (the measurement above),
+phase-0 "extra" refuses 6 of T4's 34 gains over T1 in jinaga.js, none of its
+4 in jinaga.net's tests, 1 of its 5 in the docs and 17 of its 67 in the
+vectors; all but one of them only by clause 3, because "extra" keeps T1's
+one existential condition per match and T4 takes T2's one of each polarity.
+The one other is a vector: `inverse/random-5.json` is a T4 gain that phase-0 "extra" refuses as a
 second join within the level (`C1:second-join-in-level/key-gate(top)`). The
 classifier mislabels it: its last match has two path conditions, both to the
 match before it (`u3 = u2->y->x` and `u3 = u2`), and the classifier counts

@@ -80,12 +80,14 @@ def ctxKeyGate : Specification :=
 /-- A topic's messages that have a reaction and that a user has not read:
 the positive condition written before the negative one, whose match joins the
 message and the user, a given. -/
-def ctxPolar : Specification :=
+def ctxPolarBy (rx rd : Name) : Specification :=
   spec [("u", "User"), ("t", "Topic")]
     [unknown "m" "Message" [path [r "topic" "Topic"] "t",
-      exists' [unknown "rx" "Reaction" [path [r "message" "Message"] "m"]],
-      notExists [unknown "rd" "Read" [path [r "user" "User"] "u", path [r "message" "Message"] "m"]]]]
+      exists' [unknown rx "Reaction" [path [r "message" "Message"] "m"]],
+      notExists [unknown rd "Read" [path [r "user" "User"] "u", path [r "message" "Message"] "m"]]]]
     (fact "m")
+
+def ctxPolar : Specification := ctxPolarBy "rx" "rd"
 
 def contextChainCases : List ContextChainCase := [
   { name := "walk", description := "A chain: sorted already.",
@@ -129,7 +131,10 @@ def contextChainCases : List ContextChainCase := [
     errors := [⟨.onePerPolarity, "a", []⟩] },
   { name := "unread-and-reacted",
     description := "A positive and a negative condition on one match (T2's clause 3'), the positive written first, the negative's match joining a given: sorted, the negative comes first.",
-    source := "jinaga-spec#165", spec := plain ctxPolar, errors := [] }]
+    source := "jinaga-spec#165", spec := plain ctxPolar, errors := [] },
+  { name := "polar-reused-label",
+    description := "The same, both existential conditions' unknowns named x: a context chain, not apart. Cut as written, sorted or not, its feeds are not the canonical ones; renamed apart, they are (`contextChain_tier_renamed`).",
+    source := "jinaga-spec#165", spec := plain (ctxPolarBy "x" "x"), errors := [], written := false, sorted := false }]
 
 -- Every case's refusals are the ones it states.
 #guard contextChainCases.all fun c => c.spec.contextChainErrors == c.errors

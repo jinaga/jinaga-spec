@@ -14,8 +14,10 @@
 // of Proofs/ContextChainFeeds.lean against the port's feed builder: sorted and
 // cut as written, the feeds are the feeds in canonical order
 // (`contextChain_canonFeeds`), and none is a product (`contextChain_bridged`).
-// On a chain of the first tier, sorting changes nothing
-// (`Specification.ChainBy.sortPaths`, `Specification.Chain.positivesLast_eq`).
+// On a chain or polar chain, sorting only moves each match's positive
+// condition after its negative one, at every depth
+// (`Specification.ChainBy.sortPaths`; on a chain of the first tier that
+// changes nothing, `Specification.Chain.positivesLast_eq`).
 //
 // Mutants of the rule, here and not in the port, each of which some vector
 // must catch (the Lean generator checks the same, `contextChainMutants`,
@@ -27,12 +29,27 @@ import { fileURLToPath } from "node:url";
 import { canonFeedsOf } from "./canon-order.ts";
 import { isApart, readKey } from "./established.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
-import { isChain } from "./chain.ts";
+import { isPolarChain } from "./chain.ts";
 import { conditionedContextChainErrors, contextChainErrors, isContextChain, sortPaths } from "./context-chain.ts";
 import { freeLabels, writtenFeedsOf } from "./feed-builder.ts";
 import { reduceGivenConditions } from "./inverse-candidates.ts";
 import { isBridged } from "./well-formed.ts";
-import type { Condition, Match, PathCondition, Projection, Specification } from "./well-formed.ts";
+import type { Component, Condition, Match, PathCondition, Projection, Specification } from "./well-formed.ts";
+
+// `Specification.positivesLast` (Proofs/PositivesLast.lean): each match's
+// positive condition moved after the rest, at every depth.
+const isPositive = (c: Condition): boolean => c.type !== "path" && c.exists;
+const posLastIn = (ms: Match[]): Match[] => ms.map(m => {
+    const cs = m.conditions.map(c => c.type === "path" ? c : { ...c, matches: posLastIn(c.matches) });
+    return { ...m, conditions: [...cs.filter(c => !isPositive(c)), ...cs.filter(isPositive)] };
+});
+const posLastProjection = (p: Projection): Projection => p.type !== "composite" ? p : {
+    ...p,
+    components: p.components.map((c: Component) => c.type !== "specification" ? c :
+        { ...c, matches: posLastIn(c.matches), projection: posLastProjection(c.projection) })
+};
+const positivesLast = (s: Specification): Specification =>
+    ({ ...s, matches: posLastIn(s.matches), projection: posLastProjection(s.projection) });
 
 const here = dirname(fileURLToPath(import.meta.url));
 const vectorsDir = resolve(here, "../../vectors/context-chain");
@@ -114,7 +131,8 @@ for (const v of vectors) {
     if (canonical(reduced, sorted) !== v.sortedEqualsCanonical) fail(`${v.name}: the feeds sorted are canonical: ${!v.sortedEqualsCanonical}`);
     const renamed = withDistinctLabels(structuredClone(reduced) as any) as Specification;
     if (!isDeepStrictEqual(strip(renamed), strip(v.renamed))) fail(`${v.name}: the renaming differs`);
-    if (isChain(reduced) && (!v.contextChain || !isDeepStrictEqual(sorted, reduced))) fail(`${v.name}: a chain not a context chain sorted already`);
+    if (isPolarChain(reduced) && (!v.contextChain || !isDeepStrictEqual(strip(sorted), strip(positivesLast(reduced)))))
+        fail(`${v.name}: a chain not a context chain whose sort only moves positive conditions last`);
     if (v.contextChain && v.apart) {
         // contextChain_canonFeeds and contextChain_bridged.
         if (!canonical(reduced, sorted)) fail(`${v.name}: sorted, the feeds cut as written are not canonical`);
