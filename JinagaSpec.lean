@@ -30,6 +30,7 @@ import JinagaSpec.Proofs.Defer
 import JinagaSpec.Proofs.Walk
 import JinagaSpec.Proofs.Cover
 import JinagaSpec.Proofs.Children
+import JinagaSpec.Proofs.CutCover
 import JinagaSpec.Connected
 import JinagaSpec.Proofs.Connected
 import JinagaSpec.Proofs.Rename

@@ -964,31 +964,31 @@ theorem flatFeeds_nodup {s : Specification} (hwf : WellFormed s) (hd : DistinctL
   obtain ⟨F, hF, rfl⟩ := List.mem_map.mp hf
   exact nodup_within (levelFeeds_within hwf hd F hF) hd
 
-/-- Every tuple of every feed of the walk binds facts the replica holds: a feed
-that is kept delivered them, and one that is dropped walks only to
-predecessors of what it starts from. -/
-theorem feeds_settled {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
-    (hr : RootedMatches s.matchList) (hf : Fresh g B) {env : Env} (henv : Settled B env)
-    (hdel : ∀ f ∈ flatFeeds false s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
-    ∀ F ∈ levelFeeds false (fun P => [P]) [] [] [] s.matchList, ∀ τ ∈ evalMatches (g ++ B) env F, Settled B τ := by
-  intro F hF τ hτ
-  let G0 := s.given.map (·.name)
-  by_cases ht : traversesSuccessors (asFeed s.given F) = true
-  · have hkept : asFeed s.given F ∈ flatFeeds false s := List.mem_filter.mpr ⟨List.mem_map.mpr ⟨F, hF, rfl⟩, ht⟩
-    intro n id hn
+/-- A feed's path conditions name only givens and labels bound before them,
+each of its matches has one, and it binds each of its labels once, none of
+them a given. -/
+def Good (G0 : List Name) (F : List Match) : Prop := Rooted G0 F ∧ (names F).Nodup ∧ ∀ x ∈ names F, x ∉ G0
+
+/-- Every tuple of a good feed binds facts the replica holds: if the feed is
+kept, it delivered them, and if it is dropped, it walks only to predecessors
+of what it starts from. -/
+theorem good_settled {given : List Label} {F : List Match} (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    (hF : Good (given.map (·.name)) F)
+    (hdel : traversesSuccessors (asFeed given F) = true →
+      ∀ id ∈ ((asFeed given F).tuples (g ++ B) env).flatten, Outside B id) :
+    ∀ τ ∈ evalMatches (g ++ B) env F, Settled B τ := by
+  intro τ hτ
+  by_cases ht : traversesSuccessors (asFeed given F) = true
+  · intro n id hn
     by_cases hm : n ∈ names F
-    · exact hdel _ hkept id (List.mem_flatten.mpr
+    · exact hdel ht id (List.mem_flatten.mpr
         ⟨_, List.mem_map.mpr ⟨τ, hτ, rfl⟩, List.mem_filterMap.mpr ⟨n, hm, hn⟩⟩)
     · exact henv n id (by rw [← evalMatches_frame hτ n hm]; exact hn)
-  · have hroot := levelFeeds_rooted G0 _ [] [] [] s.matchList ⟨trivial, by simp⟩ (by simpa [names] using hwf.inScope) hr
-      (fun Q hQ _ F hF => by simp at hF; exact hF ▸ hQ) F hF
-    have hw := levelFeeds_within hwf hd F hF
-    have hnd := nodup_within hw hd
-    refine dropped_settled hf (F.map Match.paths) G0 env
-      ⟨hroot.1, by rw [names_paths]; exact hnd, fun x hx => wellNamed_declared _ _ hwf.wellNamed x
-        (mem_within hw (by rwa [names_paths] at hx))⟩ (fun m hm => ?_) henv τ (evalMatches_paths hτ)
+  · refine dropped_settled hf (F.map Match.paths) _ env
+      ⟨hF.1.1, by rw [names_paths]; exact hF.2.1, fun x hx => hF.2.2 x (by rwa [names_paths] at hx)⟩
+      (fun m hm => ?_) henv τ (evalMatches_paths hτ)
     obtain ⟨m0, hm0, rfl⟩ := List.mem_map.mp hm
-    obtain ⟨c, hc, hp⟩ := hroot.2 m0 hm0
+    obtain ⟨c, hc, hp⟩ := hF.1.2 m0 hm0
     cases c with
     | path pc =>
       refine ⟨pc, ?_, ?_⟩
@@ -996,6 +996,18 @@ theorem feeds_settled {s : Specification} (hwf : WellFormed s) (hd : DistinctLab
       · simp only [traversesSuccessors, walksSuccessor, List.any_eq_true, not_exists, not_and, Bool.not_eq_true] at ht
         simpa using ht m0 hm0 (.path pc) hc
     | existential => simp [Condition.isPath] at hp
+
+/-- Every tuple of every feed of the walk binds facts the replica holds. -/
+theorem feeds_settled {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
+    (hr : RootedMatches s.matchList) (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    (hdel : ∀ f ∈ flatFeeds false s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
+    ∀ F ∈ levelFeeds false (fun P => [P]) [] [] [] s.matchList, ∀ τ ∈ evalMatches (g ++ B) env F, Settled B τ := by
+  intro F hF
+  have hw := levelFeeds_within hwf hd F hF
+  refine good_settled hf henv ⟨levelFeeds_rooted _ _ [] [] [] s.matchList ⟨trivial, by simp⟩
+      (by simpa [names] using hwf.inScope) hr (fun Q hQ _ F hF => by simp at hF; exact hF ▸ hQ) F hF,
+    nodup_within hw hd, fun x hx => wellNamed_declared _ _ hwf.wellNamed x (mem_within hw hx)⟩
+    fun ht => hdel _ (List.mem_filter.mpr ⟨List.mem_map.mpr ⟨F, hF, rfl⟩, ht⟩)
 
 /-- Two solutions from the same environment that agree on the matches' labels
 are the same. -/
@@ -1005,6 +1017,53 @@ theorem eq_of_agree {G1 G2 : Graph} {env σ1 σ2 : Env} {ms : List Match}
   by_cases hx : x ∈ names ms
   · exact ag x hx
   · rw [evalMatches_frame h1 x hx, evalMatches_frame h2 x hx]
+
+/-- **A level's solutions from a delivered partial.** A walk of the level `ms`
+after the partial `P` that delivers every tuple of each of its feeds, and
+hands each partial it completes on as a feed (`hk`), gives the replica `g`
+the solutions the replicator `g ++ B` finds of the level, from each tuple of
+`P` it holds. Cut at what each condition depends on (`dep`), the walk keeps
+the invariants of `Proofs/CutInv.lean` from its context `X`. -/
+theorem level_cover {dep : Bool} {G0 : List Name} {Out : List (List Match)} {k : List Match → List (List Match)}
+    {X P ms : List Match} (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    (hall : ∀ F ∈ Out, ∀ τ ∈ evalMatches (g ++ B) env F, Settled B τ) (hk : ∀ Q, Q ∈ k Q)
+    (hR : ReachedL Out dep k X P [] ms) (hyg : Hygiene G0 P [ms])
+    (hI : dep = true → ∃ T, LevelOK G0 T X P [] ms ∧ LevelRestricts (g ++ B) env G0 X P [])
+    {τP : Env} (hτP : τP ∈ evalMatches (g ++ B) env P) (hτS : Settled B τP) :
+    ∀ σ, σ ∈ evalMatches g τP ms ↔ σ ∈ evalMatches (g ++ B) τP ms := by
+  have hsc : ScopedMatches (G0 ++ names P) ms := hyg.inScope _ (List.mem_singleton_self _)
+  have hdist : Distinct (G0 ++ names P) ms := distinct_of_hygieneN hyg (List.mem_singleton_self _)
+  have hnd : (names P ++ declaredMatches ms).Nodup := by simpa using hyg.nodup
+  -- A valid solution of the level's path conditions on the replicator is delivered.
+  have hset : ∀ σ' ∈ evalMatches (g ++ B) τP (level ms), ValidL (g ++ B) σ' ms → Settled B σ' := by
+    intro σ' hσ' hv
+    obtain ⟨Q', τ', c, ag, -, -⟩ := walk_level (G := g ++ B) (env := env) G0 _ X P [] ms τP σ' hR hyg hτP hσ'
+      fun N hN => choosable_of_holds (scoped_negativesOf hsc hN)
+        (by simpa [List.append_assoc] using distinct_of_hygiene hyg hN) (hv N hN)
+    have hτ' := hall Q' (c.reached Q' (hk Q')) τ' c.mem
+    exact settled_of_on hτS hσ' fun x hx id h => hτ' x id (by rw [← ag x hx]; exact h)
+  have hpd : ∀ σ' ∈ evalMatches (g ++ B) τP (level ms), ValidL (g ++ B) σ' ms → PD (g ++ B) B σ' ms :=
+    fun σ' hσ' hv => pd_level G0 _ hnd (fun x hx => hyg.ordinary x (by simpa using hx)) hall henv k [] env []
+      (fun Q' τ' hR' hτ' _ _ _ => hall Q' (hR' Q' (hk Q')) τ' hτ')
+      X P [] ms τP σ' hR hyg (fun x => by simp) hτP
+      (fun _ h => absurd h List.not_mem_nil) (fun _ h => absurd h List.not_mem_nil) hσ' hv
+  intro σ
+  constructor
+  · intro hσ
+    obtain ⟨σ', hσ', hv, ag⟩ := (nf (G := g) hsc hdist τP).1 σ hσ
+    have hS := settled_eval hf hτS hσ'
+    have hσ'G := evalMatches_paths_mono hf (pathsOnly_paths _) hτS hσ'
+    have hvG : ValidL (g ++ B) σ' ms := Classical.byContradiction fun hn =>
+      semB hf ms _ σ' hsc hdist hS hn (evd_level G0 hall k X P [] ms τP σ' hR hyg hI hτP hσ'G) hv
+    obtain ⟨σ0, hσ0, ag0⟩ := (nf (G := g ++ B) hsc hdist τP).2 σ' hσ'G hvG
+    exact eq_of_agree hσ hσ0 (fun x hx => (ag x hx).trans (ag0 x hx).symm) ▸ hσ0
+  · intro hσ
+    obtain ⟨σ', hσ', hv, ag⟩ := (nf (G := g ++ B) hsc hdist τP).1 σ hσ
+    have hS := hset σ' hσ' hv
+    have hσ'g := evalMatches_paths_antitone hf (pathsOnly_paths _).shape (nodup_level hdist) hτS hσ' hS
+    have hvg := semA hf ms _ σ' hsc hdist hS hv (hpd σ' hσ' hv)
+    obtain ⟨σ0, hσ0, ag0⟩ := (nf (G := g) hsc hdist τP).2 σ' hσ'g hvg
+    exact eq_of_agree hσ0 hσ (fun x hx => (ag0 x hx).trans (ag x hx).symm) ▸ hσ0
 
 /-- **The flat feeds cover the specification.** A replica `g` that holds every
 fact the flat feeds deliver on the replicator's graph `g ++ B`, where `B` is
@@ -1019,46 +1078,9 @@ reaches nothing the replica does not hold. -/
 theorem flatFeeds_cover {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
     (hr : RootedMatches s.matchList) (hf : Fresh g B) {env : Env} (henv : Settled B env)
     (hdel : ∀ f ∈ flatFeeds false s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
-    ∀ σ, σ ∈ evalMatches g env s.matchList ↔ σ ∈ evalMatches (g ++ B) env s.matchList := by
-  let G0 := s.given.map (·.name)
-  let ms := s.matchList
-  have hall := feeds_settled hwf hd hr hf henv hdel
-  have hsc : ScopedMatches G0 ms := hwf.inScope
-  have hdis : ∀ x ∈ declaredMatches ms, x ∉ G0 := wellNamed_declared _ _ hwf.wellNamed
-  have hdist : Distinct G0 ms := ⟨hd, hdis⟩
-  have hyg := hygiene_top hwf hd
-  have hR : ReachedL (levelFeeds false (fun P => [P]) [] [] [] ms) false (fun P => [P]) [] [] [] ms := fun _ h => h
-  have hε : env ∈ evalMatches (g ++ B) env [] := by simp [evalMatches]
-  -- A valid solution of the level's path conditions on the replicator is delivered.
-  have hset : ∀ σ' ∈ evalMatches (g ++ B) env (level ms), ValidL (g ++ B) σ' ms → Settled B σ' := by
-    intro σ' hσ' hv
-    obtain ⟨Q', τ', c, ag, -, -⟩ := walk_level (G := g ++ B) (env := env) G0 _ [] [] [] ms env σ' hR hyg hε hσ'
-      fun N hN => choosable_of_holds (scoped_negativesOf hsc hN)
-        (by simpa [names] using distinct_of_hygiene hyg hN) (hv N hN)
-    have hτ' := hall Q' (c.reached Q' (List.mem_singleton_self _)) τ' c.mem
-    exact settled_of_on henv hσ' fun x hx id h => hτ' x id (by rw [← ag x hx]; exact h)
-  have hpd : ∀ σ' ∈ evalMatches (g ++ B) env (level ms), ValidL (g ++ B) σ' ms → PD (g ++ B) B σ' ms :=
-    fun σ' hσ' hv => pd_level G0 (declaredMatches ms) hd hdis hall henv (fun P => [P]) [] env []
-      (fun Q' τ' hR' hτ' _ _ _ => hall Q' (hR' Q' (List.mem_singleton_self _)) τ' hτ')
-      [] [] [] ms env σ' hR hyg (by simpa [names] using Within.refl (declaredMatches ms)) hε
-      (fun _ h => absurd h List.not_mem_nil) (fun _ h => absurd h List.not_mem_nil) hσ' hv
-  intro σ
-  constructor
-  · intro hσ
-    obtain ⟨σ', hσ', hv, ag⟩ := (nf (G := g) hsc hdist env).1 σ hσ
-    have hS := settled_eval hf henv hσ'
-    have hσ'G := evalMatches_paths_mono hf (pathsOnly_paths _) henv hσ'
-    have hvG : ValidL (g ++ B) σ' ms := Classical.byContradiction fun hn =>
-      semB hf ms G0 σ' hsc hdist hS hn (evd_level G0 hall _ [] [] [] ms env σ' hR hyg (fun h => absurd h Bool.false_ne_true) hε hσ'G) hv
-    obtain ⟨σ0, hσ0, ag0⟩ := (nf (G := g ++ B) hsc hdist env).2 σ' hσ'G hvG
-    exact eq_of_agree hσ hσ0 (fun x hx => (ag x hx).trans (ag0 x hx).symm) ▸ hσ0
-  · intro hσ
-    obtain ⟨σ', hσ', hv, ag⟩ := (nf (G := g ++ B) hsc hdist env).1 σ hσ
-    have hS := hset σ' hσ' hv
-    have hσ'g := evalMatches_paths_antitone hf (pathsOnly_paths _).shape (nodup_level hdist) henv hσ' hS
-    have hvg := semA hf ms G0 σ' hsc hdist hS hv (hpd σ' hσ' hv)
-    obtain ⟨σ0, hσ0, ag0⟩ := (nf (G := g) hsc hdist env).2 σ' hσ'g hvg
-    exact eq_of_agree hσ0 hσ (fun x hx => (ag0 x hx).trans (ag x hx).symm) ▸ hσ0
+    ∀ σ, σ ∈ evalMatches g env s.matchList ↔ σ ∈ evalMatches (g ++ B) env s.matchList :=
+  level_cover hf henv (feeds_settled hwf hd hr hf henv hdel) List.mem_singleton_self (fun _ h => h)
+    (hygiene_top hwf hd) (fun h => absurd h Bool.false_ne_true) (by simp [evalMatches]) henv
 
 end Top
 

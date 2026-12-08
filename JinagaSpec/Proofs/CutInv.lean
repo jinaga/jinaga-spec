@@ -39,23 +39,24 @@ theorem negativesOf_rooted {N : List Match} (hr : RootedMatches N) : ∀ ns ∈ 
   obtain ⟨m, hm, hn⟩ := List.mem_flatMap.mp hns
   exact (flatten_rooted N hr).2 m hm ns hn
 
+/-- Matches scoped after a rooted feed, each with a path condition, keep it
+rooted. -/
+theorem Rooted.app {G0 : List Name} {Q ms : List Match} (h : Rooted G0 Q) (hsc : ScopedMatches (G0 ++ names Q) ms)
+    (hp : ∀ m ∈ ms, HasPath m) : Rooted G0 (Q ++ ms) := by
+  refine ⟨?_, fun m hm => (List.mem_append.mp hm).elim (h.2 m) (hp m)⟩
+  rw [List.map_append, scopedMatches_append]
+  refine ⟨h.1, scopedMatches_mono _ _ _ (fun x hx => ?_) (scoped_paths hsc)⟩
+  rw [mem_scopeAfter]
+  rcases List.mem_append.mp hx with hx | hx
+  · exact Or.inr hx
+  · exact Or.inl (by rw [← names, names_paths]; exact hx)
+
 theorem Rooted.append {G0 : List Name} {Q N : List Match} (h : Rooted G0 Q) (hsc : ScopedMatches (G0 ++ names Q) N)
-    (hr : RootedMatches N) : Rooted G0 (Q ++ level N) := by
-  refine ⟨?_, fun m hm => ?_⟩
-  · rw [List.map_append, scopedMatches_append]
-    refine ⟨h.1, ?_⟩
-    rw [show (level N).map Match.paths = level N by simp [level, List.map_map, Function.comp_def, paths_paths]]
-    refine scopedMatches_mono _ _ _ (fun x hx => ?_) (scoped_level hsc)
-    rw [mem_scopeAfter]
-    rcases List.mem_append.mp hx with hx | hx
-    · exact Or.inr hx
-    · exact Or.inl (by rw [← names, names_paths]; exact hx)
-  · rcases List.mem_append.mp hm with hm | hm
-    · exact h.2 m hm
-    · obtain ⟨m0, hm0, rfl⟩ := List.mem_map.mp hm
-      obtain ⟨c, hc, hp⟩ := (flatten_rooted N hr).1 m0 hm0
-      obtain ⟨u, cs⟩ := m0
-      exact ⟨c, List.mem_filter.mpr ⟨hc, hp⟩, hp⟩
+    (hr : RootedMatches N) : Rooted G0 (Q ++ level N) := h.app (scoped_level hsc) fun m hm => by
+  obtain ⟨m0, hm0, rfl⟩ := List.mem_map.mp hm
+  obtain ⟨c, hc, hp⟩ := (flatten_rooted N hr).1 m0 hm0
+  obtain ⟨u, cs⟩ := m0
+  exact ⟨c, List.mem_filter.mpr ⟨hc, hp⟩, hp⟩
 
 theorem paths_addLast {c : Condition} (hc : c.isPath = false) :
     ∀ Q : List Match, (addLast c Q).map Match.paths = Q.map Match.paths
@@ -312,6 +313,9 @@ end Neg
 /-- The matches of a feed whose labels the matches `D` declare. -/
 def declFilter (D : List Match) (x : Match) : Bool := (declaredMatches D).contains x.unknown.name
 
+theorem filter_declFilter_nil (L : List Match) : L.filter (declFilter []) = [] := by
+  simp [declFilter, declaredMatches]
+
 theorem mem_declared_iff {x : Name} : ∀ {L : List Match}, x ∈ declaredMatches L ↔ ∃ h ∈ L, x ∈ declaredMatches [h]
   | [] => by simp [declaredMatches]
   | a :: L => by
@@ -429,10 +433,25 @@ theorem LevelOK.next (hl : LevelOK G0 T X P before (m :: rest)) {Q1 : List Match
       rw [List.mem_singleton.mp hh]
       exact List.mem_append_right _ (hg _ (mem_names_level u cs))
 
-theorem LevelRestricts.next {G : Graph} {env : Env} (hl : LevelOK G0 T X P before (m :: rest))
-    (hy : Hygiene G0 P [m :: rest]) (hr : LevelRestricts G env G0 X P before) {Q1 : List Match}
-    (ho : NOut (P ++ level [m]) (negativesOf [m]) Q1) : LevelRestricts G env G0 X Q1 (before ++ [m]) := by
-  obtain ⟨S', rfl, hs, -, hb⟩ := hl.out ho
+theorem LevelOK.sub_filter {ms : List Match} (hl : LevelOK G0 T X P before ms) (D : List Match) :
+    ∀ x ∈ names (X ++ P.filter (declFilter D)), x ∈ names P := fun x hx => by
+  rw [names_append] at hx
+  exact (List.mem_append.mp hx).elim (hl.xsub x) fun hx => (List.filter_sublist.map _).subset hx
+
+/-- **A set of the matches up to the unit, closed under needing, split at the
+unit.** The partial after the unit, `P ++ S'`, filtered by it, is the partial
+before it filtered by its part before the unit, `D1`; and, when the set holds
+the unit, what the walk of the unit added, which is scoped in what `D1`'s part
+of the partial and the context bind. -/
+theorem LevelOK.split (hl : LevelOK G0 T X P before (m :: rest)) (hy : Hygiene G0 P [m :: rest]) {S' : List Match}
+    (hs : ScopedMatches (T ++ names (P.filter (declFilter (needed m before)))) S')
+    (hb : ∀ x ∈ names S', x ∈ declaredMatches [m]) {D' : List Match} (hD' : List.Sublist D' (before ++ [m]))
+    (hcl : NeedClosed D' (before ++ [m])) :
+    ∃ D1, List.Sublist D1 before ∧ NeedClosed D1 before ∧
+      (((P ++ S').filter (declFilter D') = P.filter (declFilter D1) ∧
+          ∀ x ∈ names S', x ∉ G0 ++ names (X ++ P.filter (declFilter D1))) ∨
+        ((P ++ S').filter (declFilter D') = P.filter (declFilter D1) ++ S' ∧
+          ScopedMatches (G0 ++ names (X ++ P.filter (declFilter D1))) S')) := by
   have hm := hl.not_mem
   have hnd : (names P ++ declaredMatches (m :: rest)).Nodup := by simpa using hy.nodup
   have hdm : ∀ x ∈ declaredMatches [m], x ∈ declaredMatches (m :: rest) := fun x hx =>
@@ -442,7 +461,6 @@ theorem LevelRestricts.next {G : Graph} {env : Env} (hl : LevelOK G0 T X P befor
     exact (List.nodup_append.mp this).2.2 x hx x (hdm x hx') rfl
   have hPm : ∀ x ∈ names P, x ∉ declaredMatches [m] := fun x hx hx' =>
     (List.nodup_append.mp hnd).2.2 x hx x (hdm x hx') rfl
-  intro D' hD' hcl
   obtain ⟨D1, D2, rfl, h1, h2⟩ := List.sublist_append_iff.mp hD'
   have hD1 : ∀ x ∈ declaredMatches D1, x ∈ declaredMatches before := fun x hx => by
     obtain ⟨h, hh, hx⟩ := mem_declared_iff.mp hx
@@ -456,15 +474,12 @@ theorem LevelRestricts.next {G : Graph} {env : Env} (hl : LevelOK G0 T X P befor
     simp only [declFilter, List.contains_iff_mem] at h
     exact hBm _ (hD1 _ h) (hb _ (List.mem_map_of_mem hx))
   rcases D2 with _ | ⟨a, t⟩
-  · rw [List.append_nil, List.filter_append, hS1, List.append_nil]
-    refine (hr D1 h1 hcl1).extend fun x hx hx' => ?_
+  · refine ⟨D1, h1, hcl1, .inl ⟨by rw [List.append_nil, List.filter_append, hS1, List.append_nil],
+      fun x hx hx' => ?_⟩⟩
     have hxm := hb x hx
     rcases List.mem_append.mp hx' with hg | hx'
     · exact hy.ordinary x (by simp [hdm x hxm]) hg
-    · rw [names_append] at hx'
-      rcases List.mem_append.mp hx' with hx' | hx'
-      · exact hPm x (hl.xsub x hx') hxm
-      · exact hPm x ((List.filter_sublist.map _).subset hx') hxm
+    · exact hPm x (hl.sub_filter D1 x hx') hxm
   · have ht : t = [] := List.eq_nil_of_length_eq_zero (by have := h2.length_le; simp only [List.length_cons, List.length_nil] at this; omega)
     subst ht
     have ha := List.mem_singleton.mp (h2.subset (List.mem_singleton_self a))
@@ -486,8 +501,7 @@ theorem LevelRestricts.next {G : Graph} {env : Env} (hl : LevelOK G0 T X P befor
       · by_cases he : y = h
         · exact he ▸ hy
         · exact hcl1 y hy h hh he hn
-    rw [List.filter_append, hP, hS, ← List.append_assoc]
-    refine (hr D1 h1 hcl1).append_both (scopedMatches_mono _ _ _ (fun x hx => ?_) hs)
+    refine ⟨D1, h1, hcl1, .inr ⟨by rw [List.filter_append, hP, hS], scopedMatches_mono _ _ _ (fun x hx => ?_) hs⟩⟩
     rw [names_append, ← List.append_assoc]
     rcases List.mem_append.mp hx with hx | hx
     · exact (hl.scope x hx).elim (fun h => List.mem_append_left _ (List.mem_append_left _ h))
@@ -499,36 +513,173 @@ theorem LevelRestricts.next {G : Graph} {env : Env} (hl : LevelOK G0 T X P befor
       obtain ⟨h, hh, hx⟩ := mem_declared_iff.mp hpf
       exact mem_declared_iff.mpr ⟨h, hN h hh, hx⟩
 
+theorem LevelRestricts.next {G : Graph} {env : Env} (hl : LevelOK G0 T X P before (m :: rest))
+    (hy : Hygiene G0 P [m :: rest]) (hr : LevelRestricts G env G0 X P before) {Q1 : List Match}
+    (ho : NOut (P ++ level [m]) (negativesOf [m]) Q1) : LevelRestricts G env G0 X Q1 (before ++ [m]) := by
+  obtain ⟨S', rfl, hs, -, hb⟩ := hl.out ho
+  intro D' hD' hcl
+  obtain ⟨D1, h1, hcl1, ⟨he, hf⟩ | ⟨he, hsc⟩⟩ := hl.split hy hs hb hD' hcl
+  · rw [he]; exact (hr D1 h1 hcl1).extend hf
+  · rw [he, ← List.append_assoc]; exact (hr D1 h1 hcl1).append_both hsc
+
 /-- At the level of a restoration through `N'`, a negative condition of the
 pending `N`, from the unit's cut. -/
+theorem CutOK.restore_level {Tc : List Name} {c : Cut} {Q N N' : List Match} {rest' : List (List Match)}
+    (ok : CutOK G0 Tc c Q (N :: rest')) (hy : Hygiene G0 Q (N :: rest')) (hN' : N' ∈ negativesOf N) :
+    LevelOK G0 (Tc ++ names (level N)) (c.feed ++ level N) (Q ++ level N) [] N' := by
+  have hr := hygiene_restore hy hN'
+  have hnd : (names Q ++ names (level N) ++ declaredMatches N').Nodup := by simpa [names_append] using hr.nodup
+  refine ⟨fun x hx => ?_, fun x hx => ?_, by simpa using scoped_negativesOf (ok.negs N (List.mem_cons_self ..)) hN',
+    ⟨(List.nodup_append.mp hnd).2.1, fun x hx hT => ?_⟩, fun _ h => absurd h List.not_mem_nil⟩
+  · rw [names_append] at hx ⊢
+    exact List.mem_append.mpr ((List.mem_append.mp hx).imp (ok.sub _ x) id)
+  · rw [names_append]
+    rcases List.mem_append.mp hx with hx | hx
+    · exact (ok.scope x hx).imp id fun hb => List.mem_append_left _ (c.base_sub_part _ x hb)
+    · exact .inr (List.mem_append_right _ hx)
+  · simp only [List.nil_append] at hx
+    rcases List.mem_append.mp hT with hT | hT
+    · rcases ok.scope x hT with hg | hb
+      · exact hr.ordinary x (by simp [hx]) hg
+      · exact (List.nodup_append.mp hnd).2.2 x (List.mem_append_left _ (ok.sub _ x (c.base_sub_part
+          (fun s => (c.holders.headD ("", [])).2.contains s.1) x hb))) x hx rfl
+    · exact (List.nodup_append.mp hnd).2.2 x (List.mem_append_right _ hT) x hx rfl
+
 theorem NegInv.restore_level {G : Graph} {env : Env} {Tc : List Name} {c : Cut} {Q N N' : List Match}
     {rest' : List (List Match)} (h : NegInv G env G0 Tc c Q (N :: rest')) (hy : Hygiene G0 Q (N :: rest'))
     (hN' : N' ∈ negativesOf N) :
     LevelOK G0 (Tc ++ names (level N)) (c.feed ++ level N) (Q ++ level N) [] N' ∧
       LevelRestricts G env G0 (c.feed ++ level N) (Q ++ level N) [] := by
-  have hscN := h.ok.negs N (List.mem_cons_self ..)
-  have hr := hygiene_restore hy hN'
-  have hnd : (names Q ++ names (level N) ++ declaredMatches N').Nodup := by simpa [names_append] using hr.nodup
-  refine ⟨⟨fun x hx => ?_, fun x hx => ?_, by simpa using scoped_negativesOf hscN hN',
-    ⟨(List.nodup_append.mp hnd).2.1, fun x hx hT => ?_⟩, fun _ h => absurd h List.not_mem_nil⟩, fun D hD _ => ?_⟩
-  · rw [names_append] at hx ⊢
-    exact List.mem_append.mpr ((List.mem_append.mp hx).imp (h.ok.sub _ x) id)
-  · rw [names_append]
-    rcases List.mem_append.mp hx with hx | hx
-    · exact (h.ok.scope x hx).imp id fun hb => List.mem_append_left _ (c.base_sub_part _ x hb)
-    · exact .inr (List.mem_append_right _ hx)
-  · simp only [List.nil_append] at hx
-    rcases List.mem_append.mp hT with hT | hT
-    · rcases h.ok.scope x hT with hg | hb
-      · exact hr.ordinary x (by simp [hx]) hg
-      · exact (List.nodup_append.mp hnd).2.2 x (List.mem_append_left _ (h.ok.sub _ x (c.base_sub_part
-          (fun s => (c.holders.headD ("", [])).2.contains s.1) x hb))) x hx rfl
-    · exact (List.nodup_append.mp hnd).2.2 x (List.mem_append_right _ hT) x hx rfl
-  · rw [List.sublist_nil.mp hD]
-    have : (Q ++ level N).filter (declFilter []) = [] := by simp [declFilter, declaredMatches]
-    rw [this, List.append_nil]
-    exact (h.res _).append_both (scopedMatches_mono _ _ _ (h.ok.scope_part _) (scoped_level hscN))
+  refine ⟨h.ok.restore_level hy hN', fun D hD _ => ?_⟩
+  rw [List.sublist_nil.mp hD, filter_declFilter_nil, List.append_nil]
+  exact (h.res _).append_both (scopedMatches_mono _ _ _ (h.ok.scope_part _)
+    (scoped_level (h.ok.negs N (List.mem_cons_self ..))))
 
 end Level
+
+
+/-! ## Every part of the cut is rooted -/
+
+theorem rootedMatches_append {a b : List Match} : RootedMatches (a ++ b) ↔ RootedMatches a ∧ RootedMatches b := by
+  induction a with
+  | nil => simp [RootedMatches]
+  | cons m a ih => obtain ⟨u, cs⟩ := m; simp only [List.cons_append, RootedMatches, ih, and_assoc]
+
+theorem Hygiene.names_nodup {G0 : List Name} {Q : List Match} {negs : List (List Match)} (h : Hygiene G0 Q negs) :
+    (names Q).Nodup := (List.nodup_append.mp h.nodup).1
+
+/-- What the walk keeps of a unit's cut for its feeds to be rooted and bind
+each label once: the feed so far is rooted, so are the pending conditions,
+and every part of the cut is rooted and binds each label once. -/
+structure CutGood (G0 : List Name) (c : Cut) (Q : List Match) (negs : List (List Match)) : Prop where
+  root : Rooted G0 Q
+  negs : ∀ N ∈ negs, RootedMatches N
+  part : ∀ p, Rooted G0 (c.part p) ∧ (names (c.part p)).Nodup
+
+section Good
+variable {G0 Tc : List Name} {c : Cut} {Q N : List Match} {rest : List (List Match)}
+
+/-- A part of the cut, followed by the pending condition's level, is rooted
+and binds each label once, none of them a given. -/
+theorem CutGood.emit (h : CutGood G0 c Q (N :: rest)) (ok : CutOK G0 Tc c Q (N :: rest)) (hy : Hygiene G0 Q (N :: rest))
+    (p : Name × List Match × Option (List Match) → Bool) :
+    Rooted G0 (c.part p ++ level N) ∧ (names (c.part p ++ level N)).Nodup ∧ ∀ x ∈ names (c.part p ++ level N), x ∉ G0 := by
+  have hlev : ∀ x ∈ names (level N), x ∉ G0 ∧ x ∉ names Q := fun x hx =>
+    fresh_of_hygiene hy (mem_within (within_level N) (List.mem_append_left _ hx))
+  have hnd : (names (level N)).Nodup := nodup_within (fun x => by
+    have := within_level N x; simp only [List.flatMap_cons, List.count_append] at *; omega) hy.nodup
+  refine ⟨(h.part p).1.append (scopedMatches_mono _ _ _ (ok.scope_part p) (ok.negs N (List.mem_cons_self ..)))
+    (h.negs N (List.mem_cons_self ..)), ?_, fun x hx => ?_⟩
+  · rw [names_append]
+    exact List.nodup_append.mpr ⟨(h.part p).2, hnd, fun a ha b hb hab => (hlev b hb).2 (hab ▸ ok.sub p a ha)⟩
+  · rw [names_append] at hx
+    exact (List.mem_append.mp hx).elim (fun hx => hy.ordinary x (List.mem_append_left _ (ok.sub p x hx)))
+      fun hx => (hlev x hx).1
+
+theorem CutGood.filter (h : CutGood G0 c Q (N :: rest)) :
+    CutGood G0 (c.next N none) (addLast (.existential false (level N)) Q) rest where
+  root := h.root.addLast
+  negs N' hN' := h.negs N' (List.mem_cons_of_mem _ hN')
+  part p := by
+    rw [Cut.part_next]; split
+    · exact ⟨(h.part p).1.addLast, by rw [Cut.state, names_addLast]; exact (h.part p).2⟩
+    · exact h.part p
+
+theorem CutGood.restore (h : CutGood G0 c Q (N :: rest)) (ok : CutOK G0 Tc c Q (N :: rest)) {R' : List Match}
+    (hsc : ScopedMatches Tc R') (hr : Rooted G0 (Q ++ R')) (hnd : (names (Q ++ R')).Nodup) :
+    CutGood G0 (c.next N (some ((Q ++ R').drop Q.length))) (Q ++ R') rest where
+  root := hr
+  negs N' hN' := h.negs N' (List.mem_cons_of_mem _ hN')
+  part p := by
+    rw [List.drop_left, Cut.part_next]; split
+    · refine ⟨(h.part p).1.app (scopedMatches_mono _ _ _ (ok.scope_part p) hsc)
+        fun m hm => hr.2 m (List.mem_append_right _ hm), ?_⟩
+      rw [names_append] at hnd
+      rw [Cut.state, names_append]
+      exact List.nodup_append.mpr ⟨(h.part p).2, (List.nodup_append.mp hnd).2.1,
+        fun a ha b hb => (List.nodup_append.mp hnd).2.2 a (ok.sub p a ha) b hb⟩
+    · exact h.part p
+
+end Good
+
+/-- What the walk keeps at a level for its feeds to be rooted and bind each
+label once: the partial is rooted, so is the level, and the context with the
+matches of the partial that any set of the matches before closed under
+needing declares is rooted and binds each label once. -/
+structure LevelGood (G0 : List Name) (X P before ms : List Match) : Prop where
+  root : Rooted G0 P
+  rooted : RootedMatches ms
+  part : ∀ D, List.Sublist D before → NeedClosed D before →
+    Rooted G0 (X ++ P.filter (declFilter D)) ∧ (names (X ++ P.filter (declFilter D))).Nodup
+
+section LevelGood
+variable {G0 T : List Name} {X P before : List Match} {m : Match} {rest : List Match}
+
+theorem LevelGood.unit (hg : LevelGood G0 X P before (m :: rest)) (hl : LevelOK G0 T X P before (m :: rest))
+    (hy : Hygiene G0 P [m :: rest]) : CutGood G0 (Cut.unit X P before m) (P ++ level [m]) (negativesOf [m]) := by
+  have hr1 := (rootedMatches_append (a := [m]) (b := rest)).mp hg.rooted |>.1
+  have hsc1 : ScopedMatches (G0 ++ names P) [m] := by
+    have := hy.inScope _ (List.mem_singleton_self _)
+    obtain ⟨u, cs⟩ := m; exact ⟨this.1, trivial⟩
+  have hu := (hygiene_unit hy).names_nodup
+  rw [names_append] at hu
+  refine ⟨hg.root.append hsc1 hr1, negativesOf_rooted hr1, fun _ => ?_⟩
+  obtain ⟨hR, hn⟩ := hg.part _ (needed_sublist m before) (needed_closed' m hl.no_later)
+  refine ⟨hR.append (scopedMatches_mono _ _ _ (fun x hx => ?_) hl.unit_scoped) hr1, ?_⟩
+  · rw [names_append, ← List.append_assoc]
+    rcases List.mem_append.mp hx with hx | hx
+    · exact (hl.scope x hx).elim (fun h => List.mem_append_left _ (List.mem_append_left _ h))
+        fun h => List.mem_append_left _ (List.mem_append_right _ h)
+    · exact List.mem_append_right _ hx
+  · show (names (X ++ P.filter _ ++ level [m])).Nodup
+    rw [names_append]
+    exact List.nodup_append.mpr ⟨hn, (List.nodup_append.mp hu).2.1,
+      fun a ha b hb => (List.nodup_append.mp hu).2.2 a (hl.sub_filter _ a ha) b hb⟩
+
+theorem LevelGood.next (hg : LevelGood G0 X P before (m :: rest)) (hl : LevelOK G0 T X P before (m :: rest))
+    (hy : Hygiene G0 P [m :: rest]) {Q1 : List Match} (ho : NOut (P ++ level [m]) (negativesOf [m]) Q1)
+    (hr : Rooted G0 Q1) (hnd : (names Q1).Nodup) : LevelGood G0 X Q1 (before ++ [m]) rest := by
+  obtain ⟨S', rfl, hs, -, hb⟩ := hl.out ho
+  refine ⟨hr, ((rootedMatches_append (a := [m]) (b := rest)).mp hg.rooted).2, fun D' hD' hcl => ?_⟩
+  obtain ⟨D1, h1, hcl1, ⟨he, -⟩ | ⟨he, hsc⟩⟩ := hl.split hy hs hb hD' hcl
+  · rw [he]; exact hg.part D1 h1 hcl1
+  · rw [he, ← List.append_assoc]
+    obtain ⟨hR, hn⟩ := hg.part D1 h1 hcl1
+    refine ⟨hR.app hsc fun m hm => hr.2 m (List.mem_append_right _ hm), ?_⟩
+    rw [names_append] at hnd ⊢
+    exact List.nodup_append.mpr ⟨hn, (List.nodup_append.mp hnd).2.1,
+      fun a ha b hb => (List.nodup_append.mp hnd).2.2 a (hl.sub_filter D1 a ha) b hb⟩
+
+end LevelGood
+
+theorem CutGood.restore_level {G0 Tc : List Name} {c : Cut} {Q N N' : List Match} {rest : List (List Match)}
+    (h : CutGood G0 c Q (N :: rest)) (ok : CutOK G0 Tc c Q (N :: rest)) (hy : Hygiene G0 Q (N :: rest))
+    (hN' : N' ∈ negativesOf N) : LevelGood G0 (c.feed ++ level N) (Q ++ level N) [] N' where
+  root := h.root.append (hy.inScope N (List.mem_cons_self ..)) (h.negs N (List.mem_cons_self ..))
+  rooted := negativesOf_rooted (h.negs N (List.mem_cons_self ..)) N' hN'
+  part D hD _ := by
+    rw [List.sublist_nil.mp hD, filter_declFilter_nil, List.append_nil]
+    obtain ⟨hR, hn, -⟩ := h.emit ok hy _
+    exact ⟨hR, hn⟩
 
 end JinagaSpec
