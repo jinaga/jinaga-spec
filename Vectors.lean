@@ -563,6 +563,110 @@ def checkChainCases : IO Unit := do
       throw <| IO.userError s!"no chain vector catches the mutant \"{label}\""
     IO.println s!"  chain mutant \"{label}\": caught by {catches.map (·.name)}"
 
+/-! ## Gate vectors (jinaga-spec#165, T3) -/
+
+/-- The gate with the given named by the gate in a part of the
+specification only: the moved conditions (`conds`), the matches (`body`),
+the projection (`proj`). All three is `gateGivenConditions`. -/
+def gatePartly (conds body proj : Bool) (c : ConditionedSpecification) : Specification :=
+  let x := givenConditionsLabel c
+  match c.given.find? (!·.2.isEmpty) with
+  | some (g0, _) =>
+    let σ := substLabel g0.name x
+    { c.spec with
+      matchList := .mk { name := x, type := g0.type }
+        (.path { rolesLeft := [], labelRight := g0.name, rolesRight := [] } ::
+          (if conds then relabelConditions σ c.conditions else c.conditions)) ::
+          (if body then relabelMatches σ c.matchList else c.matchList)
+      projection := if proj then relabelProjection σ c.projection else c.projection }
+  | none => c.spec
+
+/-- The gated specification with the match after the gate, if it joins any
+given, read as joining the gate. -/
+def afterGateJoinsAnyGiven (c : ConditionedSpecification) : Specification :=
+  let s := c.gated
+  match s.matchList with
+  | gate :: .mk u (.path pc :: cs) :: ms =>
+    if (s.given.map (·.name)).contains pc.labelRight then
+      { s with matchList := gate :: .mk u (.path { pc with labelRight := gate.unknown.name } :: cs) :: ms }
+    else s
+  | _ => s
+
+/-- A mutant of the third tier: the specification its feeds are built from,
+and what it accepts. A case catches it when it decides the case otherwise, or
+accepts it while its feeds are a product or, renamed apart and cut as
+written, not the canonical ones (`gate_tier`'s conclusion). -/
+structure GateMutant where
+  normalize : ConditionedSpecification → Specification
+  accepts : ConditionedSpecification → Bool
+
+def gateConclusion (s : Specification) : Bool :=
+  isBridged s && (buildFeeds (withDistinctLabels s)).map Specification.readKey == (canonFeeds s).map Specification.readKey
+
+def gateMutants : List (String × GateMutant) := [
+  ("the checker reads the given as the gate; feeds from the reduction (teach the checkers)",
+    { normalize := fun c => reduceGivenConditions (givenConditionsLabel c) c, accepts := (·.isGateChain) }),
+  ("the moved conditions name the gate, the matches still the given (the issue's exemption)",
+    { normalize := gatePartly true false false, accepts := (·.isGateChain) }),
+  ("child specifications still name the given",
+    { normalize := gatePartly true true false, accepts := fun c => isChain (gatePartly true true false c) }),
+  ("the match after the gate may join any given",
+    { normalize := (·.gated), accepts := fun c => isChain (afterGateJoinsAnyGiven c) }),
+  ("checked on the reduction (the first tier)",
+    { normalize := fun c => reduceGivenConditions (givenConditionsLabel c) c,
+      accepts := fun c => isChain (reduceGivenConditions (givenConditionsLabel c) c) })]
+
+def gateVector (c : GateCase) : Json :=
+  let s := c.spec.gated
+  let reduced := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
+  let keys := fun (fs : List Specification) => fs.map Specification.readKey
+  Json.mkObj [
+    ("name", c.name), ("description", c.description), ("source", c.source),
+    ("specification", conditionedToJson c.spec), ("text", describeConditioned c.spec),
+    ("gated", specificationToJson s),
+    ("gateChain", c.spec.isGateChain), ("apart", s.isApart),
+    ("writtenEqualsCanonical", !c.differs),
+    ("bridged", isBridged s), ("reducedBridged", isBridged reduced),
+    ("keysAsReduced", keys (canonFeeds s) == keys (canonFeeds reduced)),
+    ("renamed", specificationToJson (withDistinctLabels s)),
+    ("errors", Json.arr (c.errors.map chainErrorToJson).toArray)]
+
+/-- The theorems of `Proofs/Gate.lean` on each case, the first tier's cases
+read through the gate, and each mutant of the tier caught by some case. -/
+def checkGateCases : IO Unit := do
+  for cl in [ChainClause.joinsBefore, .namesOnlyHost, .oneExistential] do
+    unless gateCases.any (·.errors.any (·.clause == cl)) do
+      throw <| IO.userError s!"no gate vector breaks {repr cl}"
+  let keys := fun (fs : List Specification) => fs.map Specification.readKey
+  for c in gateCases do
+    let s := c.spec.gated
+    unless c.spec.gateChainErrors == c.errors do
+      throw <| IO.userError s!"gate case {c.name}: the refusals are not the case's"
+    unless c.spec.given.any (!·.2.isEmpty) do
+      throw <| IO.userError s!"gate case {c.name} has no condition on a given"
+    if (keys (buildFeeds s) != keys (canonFeeds s)) != c.differs then
+      throw <| IO.userError s!"gate case {c.name}: the feeds cut as written are canonical: {!c.differs}, not as the case says"
+    -- Checked, not proved: the gate keeps the reduction's feed keys.
+    let reduced := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
+    unless keys (canonFeeds s) == keys (canonFeeds reduced) do
+      throw <| IO.userError s!"gate case {c.name}: the gate changes the feeds' keys"
+    -- `gate_tier`, on the renamed read.
+    if isChain (withDistinctLabels s) && !gateConclusion s then
+      throw <| IO.userError s!"gate case {c.name}: renamed apart, a chain whose feeds are a product or not canonical"
+    if c.spec.isGateChain && s.isApart then
+      unless (buildFeeds s).map describeSpecification == (canonFeeds s).map describeSpecification do
+        throw <| IO.userError s!"gate case {c.name}: the feeds cut as written are not canonical"
+  -- `gateChain_of_chain`: without conditions on the givens, the third tier is the first.
+  for c in chainCases do
+    if c.spec.given.all (·.2.isEmpty) && c.spec.isGateChain != isChain c.spec.spec then
+      throw <| IO.userError s!"chain case {c.name}: through the gate, decided otherwise"
+  for (label, mu) in gateMutants do
+    let catches := gateCases.filter fun c =>
+      mu.accepts c.spec != c.spec.isGateChain || (mu.accepts c.spec && !gateConclusion (mu.normalize c.spec))
+    if catches.isEmpty then
+      throw <| IO.userError s!"no gate vector catches the mutant \"{label}\""
+    IO.println s!"  gate mutant \"{label}\": caught by {catches.map (·.name)}"
+
 /-! ## Cascade vectors -/
 
 namespace CascadeVectors
@@ -1600,6 +1704,11 @@ def main (args : List String) : IO Unit := do
   checkChainCases
   for c in chainCases do
     IO.FS.writeFile (chainDir / s!"{c.name}.json") ((chainVector c).pretty ++ "\n")
+  let gateDir := root / "gate"
+  IO.FS.createDirAll gateDir
+  checkGateCases
+  for c in gateCases do
+    IO.FS.writeFile (gateDir / s!"{c.name}.json") ((gateVector c).pretty ++ "\n")
   let contentDir := root / "content"
   IO.FS.createDirAll contentDir
   checkContentCases
