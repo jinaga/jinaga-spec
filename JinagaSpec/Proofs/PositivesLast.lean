@@ -52,6 +52,9 @@ every depth and in every child specification. -/
 def Specification.positivesLast (s : Specification) : Specification :=
   { s with matchList := posLastIn s.matchList, projection := posLastProjection s.projection }
 
+/-- One match with its positive conditions moved last. -/
+def Match.positivesLast (m : Match) : Match := .mk m.unknown (JinagaSpec.positivesLast m.conditions)
+
 /-- One match with its positive conditions moved last, at every depth. -/
 def posLastMatch (m : Match) : Match := .mk m.unknown (positivesLast (posLastEach m.conditions))
 
@@ -177,6 +180,45 @@ theorem level_posLastIn (ms : List Match) : level (posLastIn ms) = level ms := b
 theorem negativesOf_posLastIn (ms : List Match) : negativesOf (posLastIn ms) = (negativesOf ms).map posLastIn := by
   rw [negativesOf, negativesOf, flatten, flatten_posLastIn, posLastIn_eq_map, List.flatMap_map, List.map_flatMap]
   exact flatMap_congr fun m _ => negatives_posLastMatch m
+
+/-! ## Moved once is moved -/
+
+theorem positivesLast_positivesLast (cs : List Condition) : positivesLast (positivesLast cs) = positivesLast cs := by
+  have h : cs.filter (fun _ => false) = [] := List.filter_eq_nil_iff.2 (by simp)
+  simp [positivesLast, List.filter_append, List.filter_filter, h]
+
+theorem posLastEach_positivesLast (cs : List Condition) : posLastEach (positivesLast cs) = positivesLast (posLastEach cs) := by
+  simp only [positivesLast, posLastEach_eq_map, List.map_append, List.filter_map, Function.comp_def,
+    isPositive_posLastCond]
+
+mutual
+  theorem posLastIn_posLastIn : ∀ ms : List Match, posLastIn (posLastIn ms) = posLastIn ms
+    | [] => by simp [posLastIn]
+    | .mk u cs :: rest => by
+      simp only [posLastIn]
+      rw [posLastEach_positivesLast, posLastEach_posLastEach cs, positivesLast_positivesLast, posLastIn_posLastIn rest]
+
+  theorem posLastEach_posLastEach : ∀ cs : List Condition, posLastEach (posLastEach cs) = posLastEach cs
+    | [] => by simp [posLastEach]
+    | .path _ :: cs => by simp only [posLastEach]; rw [posLastEach_posLastEach cs]
+    | .existential _ ms :: cs => by simp only [posLastEach]; rw [posLastIn_posLastIn ms, posLastEach_posLastEach cs]
+end
+
+mutual
+  theorem posLastProjection_posLast : ∀ p : Projection, posLastProjection (posLastProjection p) = posLastProjection p
+    | .fact _ => by simp [posLastProjection]
+    | .composite cs => by simp only [posLastProjection]; rw [posLastComponents_posLast cs]
+
+  theorem posLastComponents_posLast : ∀ cs : List Component, posLastComponents (posLastComponents cs) = posLastComponents cs
+    | [] => by simp [posLastComponents]
+    | .specification n ms p :: cs => by
+      simp only [posLastComponents]; rw [posLastIn_posLastIn, posLastProjection_posLast p, posLastComponents_posLast cs]
+    | .fact .. :: cs | .field .. :: cs | .hash .. :: cs => by
+      simp only [posLastComponents]; rw [posLastComponents_posLast cs]
+end
+
+theorem Specification.positivesLast_positivesLast (s : Specification) : s.positivesLast.positivesLast = s.positivesLast := by
+  simp [Specification.positivesLast, posLastIn_posLastIn, posLastProjection_posLast]
 
 /-! ## The walk -/
 

@@ -2,7 +2,7 @@ import JinagaSpec.ProductFree
 import JinagaSpec.GivenConditions
 
 /-!
-# Chain specifications: the first tier (jinaga-spec#165, T1)
+# Chain specifications: the first two tiers (jinaga-spec#165, T1 and T2)
 
 A specification is a **chain** when, after `reduceGivenConditions`, each of
 its levels is a chain of matches, each joined to the one before it:
@@ -16,6 +16,24 @@ its levels is a chain of matches, each joined to the one before it:
 2. **An existential condition names, from outside itself, the match it is
    written on, and no other.**
 3. **A match has at most one existential condition**, of either polarity.
+
+A **polar chain** (the second tier, T2, `isPolarChain`) relaxes clause 3 only:
+
+3'. **A match has at most one positive and at most one negative existential
+   condition**, in either order. Each is a chain from the match, at every
+   depth, by the same clause 3'.
+
+Every chain is a polar chain (`Specification.Chain.polar`, `isChain_polar`).
+An apart polar chain's feeds cut as written are its feeds in canonical order
+with no normalization, and none is a product (`polarChain_tier`): canonical
+order moves a match's positive condition after its negative one
+(`Specification.inCanonOrder_chainBy`), and the written cut reads a positive
+condition only by lifting it into its host's level, wherever it is written
+(`buildFeeds_positivesLast`). Two positive conditions on a match are refused:
+canonical order sorts them by structure and, on a tie, by labelling, and the
+feeds cut as written follow their written order, so a client cannot always
+know the replicator's order (`two-positives-tied`, `PolarCases.lean`); none
+of the measured corpora writes two (`docs/tiers.md`).
 
 **The tier is `isApart ∧ isChain`**, read after `reduceGivenConditions`.
 A client renames apart first (`withDistinctLabels`, as jinaga.js does before
@@ -36,8 +54,8 @@ client can run without the feed builder.
 **Why each clause.**
 
 * Clause 1 asks that the path condition be written first. That is needed by
-  the proof that a chain is in canonical order (`inCanonOrder_chain`, which
-  reads the match as `arrange` writes it, path conditions first); no input is
+  the proof that a chain is in canonical order (`inCanonOrder_chainBy`,
+  which reads the match as `arrange` writes it, path conditions first); no input is
   known on which the feeds differ without it (`path-not-first`). It costs
   nothing in jinaga.js, whose parser already requires it
   (`matchStructureError`). A later stage should try to remove it.
@@ -221,10 +239,10 @@ def Specification.ChainBy (polar : Bool) (s : Specification) : Prop :=
 /-- **A chain specification**: its matches are a chain from its givens, and
 each child specification a chain from the unknowns of the levels enclosing
 it (clauses 1 and 3; clause 2 follows, `chain_freeLabels`). -/
-def Specification.Chain : Specification → Prop := Specification.ChainBy false
+abbrev Specification.Chain : Specification → Prop := Specification.ChainBy false
 
 /-- **A polar chain specification** (the second tier): a chain but that a
 match may carry one positive and one negative existential condition. -/
-def Specification.PolarChain : Specification → Prop := Specification.ChainBy true
+abbrev Specification.PolarChain : Specification → Prop := Specification.ChainBy true
 
 end JinagaSpec
