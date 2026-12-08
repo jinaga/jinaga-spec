@@ -1173,4 +1173,46 @@ theorem Specification.canonOrder_writing {s t : Specification} (hs : s.Apart) (h
     rw [e _ (by rw [Specification.relabel_erase, ee]), e _ (ee t)]
     exact canonBy_congr (hg ▸ rfl) hu hv hview
 
+theorem Specification.erase_idem (s : Specification) : s.erase.erase = s.erase := by
+  simp only [Specification.erase, Projection.erase_erase]
+
+theorem Specification.Apart.canonOrder {s : Specification} (hs : s.Apart) : s.canonOrder.Apart :=
+  have h := canonOrder_descendants fun d hd => ⟨hs.1 d hd, hs.2.1 d hd⟩
+  ⟨fun d hd => (h d hd).1, fun d hd => (h d hd).2.1, hs.2.2⟩
+
+theorem Specification.Apart.collapse {s : Specification} (hs : s.Apart) : s.collapse.Apart :=
+  ⟨Specification.collapse_wellFormed hs.1, Specification.collapse_distinct hs.2.1, hs.2.2⟩
+
+/-- **Collapsing keeps a writing**: a specification apart renamed legally,
+its fact, field and hash projections aside, collapses to its collapse
+renamed, which is a writing of it. -/
+theorem Specification.Apart.collapse_writing {s t : Specification} (hs : s.Apart) {σ : Name → Name}
+    (hσ : s.erase.LegalRenaming σ) (h : s.erase.relabel σ = t.erase) :
+    s.collapse.erase.LegalRenaming σ ∧ s.collapse.erase.relabel σ = t.collapse.erase := by
+  have he := hs.erase
+  rw [← Specification.collapse_erase, ← Specification.collapse_erase,
+    ← Specification.collapse_relabel hσ he.1 he.2.1 he.2.2, h]
+  exact ⟨hσ.collapse he.1 he.2.1 he.2.2, rfl⟩
+
+/-- **Every writing of a read apart has feeds of the same keys** (jinaga-spec#156):
+its feeds in canonical order (`canonFeeds`), each read as its key
+(`Specification.readKey`: whether it is canonical, its givens and its feed
+key), are the same, feed for feed. -/
+theorem canonFeeds_writing {s t : Specification} (hs : s.Apart) (ht : t.Apart) (h : s.WritingOf t) :
+    (canonFeeds s).map Specification.readKey = (canonFeeds t).map Specification.readKey := by
+  obtain ⟨σ, hσ, e⟩ := Specification.canonOrder_writing hs ht h
+  obtain ⟨hσ2, e2⟩ := hs.canonOrder.collapse_writing hσ e
+  have hw : s.canonOrder.collapse.WritingOf t.canonOrder.collapse := by
+    obtain ⟨ρ, hρ, hr⟩ := Specification.writingOf_relabel (t := t.canonOrder.collapse) hσ2
+      (by rw [Specification.relabel_erase, Specification.erase_idem, e2])
+    simp only [spreadSpec_of_erase] at hρ hr
+    exact ⟨ρ, hρ, hr⟩
+  obtain ⟨τ, hτ, e3⟩ := Specification.canonOrder_writing hs.canonOrder.collapse ht.canonOrder.collapse hw
+  simp only [canonFeeds, Specification.inCanonOrder, withDistinctLabels_eq_self_of_wellFormed hs.1 hs.2.1,
+    withDistinctLabels_eq_self_of_wellFormed ht.1 ht.2.1]
+  show List.map _ (buildFeeds _) = List.map _ (buildFeeds _)
+  rw [← buildFeeds_erase, ← buildFeeds_erase (t.canonOrder.collapse.canonOrder), ← e3, buildFeeds_legal hτ,
+    List.map_map]
+  exact List.map_congr_left fun f hf => (legal_of_mem_buildFeeds hτ hf).readKey.symm
+
 end JinagaSpec
