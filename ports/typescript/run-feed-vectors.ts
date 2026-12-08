@@ -29,6 +29,10 @@
 //    as written, the two orders' keys must agree with
 //    `reorderedSameKeysAsWritten`, and differ from `reorderedSameKeys` only on
 //    the vectors named in `jinagaCutsAsWritten`.
+//    With PORT, its `placedFeedsOf` also makes the vector's `placedFeeds`
+//    (option B: placed, then cut so), and, for a vector with its conditions
+//    written on other matches (`moved`), the two writings' feeds have the same
+//    keys placed (`movedSameKeys`) and unplaced (`movedSameKeysUnplaced`).
 import { deepStrictEqual } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -197,6 +201,15 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
                 sameKeys(written(v.specification), written(v.expected.reordered)) !== v.expected.reorderedSameKeysAsWritten) {
                 failures++; console.log(`FAIL ${v.name}: the other order's feed keys do not agree as the vector says`);
             }
+        }
+        // Placed, then cut at what each condition depends on (option B).
+        const placed = (s: any) => normalize(implementation.placedFeedsOf(withDistinctLabels(structuredClone(s))));
+        try { deepStrictEqual(placed(v.specification), normalize(v.expected.placedFeeds.map((f: any) => f.specification))); }
+        catch { failures++; console.log(`FAIL ${v.name}: placed feeds differ from the vector's`); }
+        if (v.expected.moved !== undefined &&
+            (sameKeys(placed(v.specification), placed(v.expected.moved)) !== v.expected.movedSameKeys ||
+             sameKeys(dependent(v.specification), dependent(v.expected.moved)) !== v.expected.movedSameKeysUnplaced)) {
+            failures++; console.log(`FAIL ${v.name}: the moved writing's feed keys do not agree as the vector says`);
         }
     } else if (!strict && v.expected.reordered !== undefined) {
         const keysAgree = sameKeys(feeds, normalize(implementation.buildFeeds(structuredClone(v.expected.reordered))));

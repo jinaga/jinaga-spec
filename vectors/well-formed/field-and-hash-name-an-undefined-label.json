@@ -18,6 +18,7 @@
   "given": [{"label": {"type": "Employee", "name": "p1"}, "conditions": []}]},
  "source": "jinaga/jinaga-spec#83: field and hash components",
  "name": "field-and-hash-name-an-undefined-label",
- "expected": {"wellFormed": false, "connected": true},
+ "expected":
+ {"wellFormed": false, "productFree": true, "connected": true, "bridged": true},
  "description":
  "A field and a hash in a composite projection each name a label nothing declares. A field or a hash is read from the fact its label names, so it must name one in scope, as a fact component must."}

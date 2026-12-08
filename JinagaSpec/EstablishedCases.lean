@@ -300,6 +300,24 @@ structure EstablishedCase where
   /-- The established feed mutants (`establishedMutants`) it must catch. -/
   catches : List String := []
 
+/-- An author of the user's, not banned: `r: Author [ r->user: Jinaga.User = u, !E { x: Ban [ x->author: Author = r ] } ]`. -/
+def unbannedAuthor : Match :=
+  unknown "r" "Author" [path [role "user" "Jinaga.User"] "u", notExists [unknown "x" "Ban" [path [role "author" "Author"] "r"]]]
+
+/-- A group's albums, the user's authors not banned, the albums' memberships
+of the authors, and the memberships' hidings (jinaga-spec#145):
+`(g: Group, u: Jinaga.User) { d: Album [ d->group = g ]
+r: Author [ r->user = u, !E { x: Ban [ x->author = r ] } ] a: Membership [ a->album = d, a->author = r ]
+h: Hidden [ h->membership = a ] } => h`. The ban is joined to the album only
+through the membership, which depends on the author it names: cut at what
+the ban depends on, its excluding feed is a product of the album and the
+author, so the specification is not bridged (`isBridged`). -/
+def keylessHiding : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "d" "Album" [path [role "group" "Group"] "g"], unbannedAuthor,
+      unknown "a" "Membership" [path [role "album" "Album"] "d", path [role "author" "Author"] "r"],
+      unknown "h" "Hidden" [path [role "membership" "Membership"] "a"]] (fact "h")
+
 /-- A group's documents, with a second group given and not used:
 `(g: Group, h: Group) { d: Document [ d->group: Group = g ] } => d`. -/
 def documentsOfFirstGroup : Specification :=

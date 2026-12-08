@@ -340,6 +340,12 @@ structure DepMutant where
   /-- Within the unit, the states of the matches the condition's match needs
   are kept (`priorMatches`), not only those of the matches that enclose it. -/
   keepsNeededInUnit : Bool := true
+  /-- An excluding feed holds the context and the unit's whole level, with no
+  filter (#156, option 3), not what its condition depends on. -/
+  wholeLevel : Bool := false
+  /-- An excluding feed holds the states of every condition of the unit walked
+  before it, not only those of the matches it depends on (#156, option 5). -/
+  keepsAllStates : Bool := false
 
 mutual
   /-- For each match `flatten` joins into the level, the labels of the
@@ -355,7 +361,8 @@ mutual
     | .existential true ms :: cs => enclosingMatches outer ms ++ enclosingConditions outer cs
 end
 
-def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) : Cut :=
+def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) (after : List Match) : Cut :=
+  if mu.wholeLevel then ⟨X ++ level (before ++ m :: after), (holdersOf [m]).map fun (h, _) => (h, []), []⟩ else
   let ns := if mu.transitive then needed m before else before.filter m.needs
   let kept := if mu.keepsStates then (P.filter fun x => (declaredMatches ns).contains x.unknown.name)
     else (P.filter fun x => (names (flatten ns)).contains x.unknown.name).map Match.paths
@@ -367,7 +374,8 @@ def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) : Cut 
 level; `um` names the unit's matches. -/
 def DepMutant.feed (mu : DepMutant) (c : Cut) (um : List Name) : List Match :=
   let (h, around) := c.holders.headD ("", [])
-  if mu.keepsUnit then c.feed
+  if mu.keepsAllStates then c.states.foldl Cut.state c.base
+  else if mu.keepsUnit then c.feed
   else { c with base := c.base.filter fun x =>
     !um.contains x.unknown.name || x.unknown.name == h || around.contains x.unknown.name }.feed
 
@@ -376,7 +384,7 @@ mutual
       List Match → List (List Match)
     | [] => k P
     | m :: rest =>
-      depNeg mu (fun Q => depLevel mu k X Q (before ++ [m]) rest) (mu.unit X P before m) (names (level [m]))
+      depNeg mu (fun Q => depLevel mu k X Q (before ++ [m]) rest) (mu.unit X P before m rest) (names (level [m]))
         (P ++ level [m]) (negativesOf [m])
 
   partial def depNeg (mu : DepMutant) (k : List Match → List (List Match)) (c : Cut) (um : List Name)
@@ -402,7 +410,59 @@ def depMutants : List (String × DepMutant) := [
   ("dependent: a needed match without the states of its conditions", { keepsStates := false }),
   ("dependent: only the condition's match of the unit, and those that enclose it", { keepsUnit := false }),
   ("dependent: a child specification's cut holds only what its unit needs of the parent feed", { pinsParent := false }),
-  ("dependent: within a unit, keep only the enclosing matches' states", { keepsNeededInUnit := false })]
+  ("dependent: within a unit, keep only the enclosing matches' states", { keepsNeededInUnit := false }),
+  ("dependent: cut at the context and the unit's whole level, unfiltered (#156, option 3)", { wholeLevel := true }),
+  ("dependent: keep the states of every condition of the unit walked before (#156, option 5)", { keepsAllStates := true })]
+
+/-! ## Canonical placement (jinaga-spec#156, option B)
+
+The dependency cut reads which match a condition is written on, so option B
+cuts the specification placed (`placedFeeds`, `Specification.place`). Its
+mutants are one placement, `placeWith`, parameterized over the rule that
+varies, each cut at what each condition depends on (`dependentFeeds`); each is
+caught by a feed vector whose `moved` writing, the same read with its
+conditions on other matches, gets feeds of other keys. -/
+
+/-- Which rule of the canonical placement a mutant changes. -/
+structure PlaceMutant where
+  /-- Conditions are moved at all. -/
+  places : Bool := true
+  /-- Positive existential conditions move too, not only negative ones. -/
+  movesPositive : Bool := true
+  /-- The match a condition is written on counts as one it names. -/
+  countsHost : Bool := false
+
+/-- `placeLevel` with the rule `pm` changes. -/
+partial def placeLevelWith (pm : PlaceMutant) (ms : List Match) : List Match :=
+  let ms := ms.map fun m => .mk m.unknown (m.conditions.map fun
+    | .existential e b => .existential e (placeLevelWith pm b)
+    | c => c)
+  let cs := ms.zipIdx.flatMap fun (m, j) => (m.conditions.filter (!·.isPath)).map (·, j)
+  let host := fun (c : Condition) (j : Nat) =>
+    if !pm.places || !(pm.movesPositive || c matches .existential false _) then j
+    else if pm.countsHost then max (hostOf ms c) j else hostOf ms c
+  ms.zipIdx.map fun (m, i) =>
+    .mk m.unknown (m.conditions.filter (·.isPath) ++ (cs.filter fun (c, j) => host c j == i).map (·.1))
+
+partial def placeProjectionWith (pm : PlaceMutant) : Projection → Projection
+  | .composite cs => .composite (cs.map fun
+    | .specification n ms p => .specification n (placeLevelWith pm ms) (placeProjectionWith pm p)
+    | c => c)
+  | p => p
+
+def placedWith (pm : PlaceMutant) (s : Specification) : List Specification :=
+  dependentFeeds { s with matchList := placeLevelWith pm s.matchList, projection := placeProjectionWith pm s.projection }
+
+def placeMutants : List (String × PlaceMutant) := [
+  ("placed: no placement, each condition cut where it is written", { places := false }),
+  ("placed: only negative conditions move", { movesPositive := false }),
+  ("placed: the match a condition is written on counts as one it names", { countsHost := true })]
+
+/-- A feed case catches a placement mutant when its feeds differ in keys from
+those of its `moved` writing, or of its other order (`reordered`). -/
+def placeCaseCatches (pm : PlaceMutant) (c : FeedCase) : Bool :=
+  let keys := fun s => (placedWith pm (withDistinctLabels s)).map Specification.feedKey
+  [c.reordered, c.moved].any fun o => o.any fun t => !sameSet (keys c.spec) (keys t)
 
 /-- The feed keys of every writing of `s` (`Specification.writings`), each cut
 as written (`writtenFeeds`): a rule that shares `s` has these. -/
@@ -446,7 +506,15 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"a statement fails of dependentFeeds on {c.name}"
   let dep ← reportMutants "dependent" <| depMutants.map fun (label, mu) =>
     (label, (cases.filter (depCaseCatches mu)).map (·.name))
-  return max (max feed walk) dep
+  for c in cases do
+    unless (placedWith {} c.spec).map (·.matchList) == (placedFeeds c.spec).map (·.matchList) do
+      throw <| IO.userError s!"placedFeeds differs from the placement mutant family on {c.name}"
+    if isProductFree c.spec && isBridged c.spec then
+      if depCaseCatches {} { c with spec := c.spec.place } || placeCaseCatches {} c then
+        throw <| IO.userError s!"a statement fails of placedFeeds on {c.name}"
+  let placed ← reportMutants "placement" <| placeMutants.map fun (label, pm) =>
+    (label, (cases.filter (placeCaseCatches pm)).map (·.name))
+  return max (max (max feed walk) dep) placed
 
 /-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
 rule and the rule written again (`writtenTwice`) get different ones. -/

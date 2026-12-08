@@ -105,6 +105,25 @@
  "givens": {"g": 4},
  "expected":
  {"results": [],
+  "placedFeeds":
+  [{"text":
+    "(g: Group) {\n    d: Document [\n        d = g->document: Document\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Document", "name": "document"}],
+         "rolesLeft": [],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Deleted", "name": "x"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(g: Group) {\n    d: Document [\n        d = g->document: Document\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",

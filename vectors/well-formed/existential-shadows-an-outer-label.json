@@ -23,6 +23,7 @@
  "source":
  "SpecificationParser.parseExistentialCondition passes the outer labels down",
  "name": "existential-shadows-an-outer-label",
- "expected": {"wellFormed": false, "connected": true},
+ "expected":
+ {"wellFormed": false, "productFree": true, "connected": true, "bridged": true},
  "description":
  "A match inside an existential condition declares a label that is already in scope."}

@@ -47,6 +47,42 @@
  "givens": {"u": 1, "b": 0},
  "expected":
  {"results": [[3], [6]],
+  "placedFeeds":
+  [{"text": "(b: Blog) {\n    p: Post [\n        p->blog: Blog = b\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Post", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Blog", "name": "blog"}],
+         "labelRight": "b"}]}],
+     "given": [{"label": {"type": "Blog", "name": "b"}, "conditions": []}]}},
+   {"text":
+    "(b: Blog, u: User) {\n    p: Post [\n        p->blog: Blog = b\n    ]\n    c: Comment [\n        c->post: Post = p\n        c->author: User = u\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Post", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Blog", "name": "blog"}],
+         "labelRight": "b"}]},
+      {"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Post", "name": "post"}],
+         "labelRight": "p"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "author"}],
+         "labelRight": "u"}]}],
+     "given":
+     [{"label": {"type": "Blog", "name": "b"}, "conditions": []},
+      {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "nestedResults":
   [{"row": [3], "children": [[{"row": [4], "children": []}]]},
    {"row": [6], "children": [[]]}],

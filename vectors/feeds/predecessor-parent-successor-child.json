@@ -48,6 +48,34 @@
  "givens": {"g": 4},
  "expected":
  {"results": [[3]],
+  "placedFeeds":
+  [{"text":
+    "(g: Group) {\n    d: Document [\n        d = g->document: Document\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n    ]\n    c: Comment [\n        c->document: Document = d\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Document", "name": "document"}],
+         "rolesLeft": [],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Flag", "name": "f"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [{"predecessorType": "Flag", "name": "flag"}],
+             "rolesLeft": [],
+             "labelRight": "d"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "nestedResults": [{"row": [3], "children": [[{"row": [6], "children": []}]]}],
   "feeds":
   [{"text":

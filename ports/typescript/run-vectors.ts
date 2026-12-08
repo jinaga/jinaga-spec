@@ -12,7 +12,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDistinctLabelsDeep, withDistinctLabels } from "./distinct-labels.ts";
 import { buildFeeds } from "./feed-builder.ts";
-import { isConnectedDeep, isWellFormed } from "./well-formed.ts";
+import { isBridged, isConnectedDeep, isProductFree, isWellFormed } from "./well-formed.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const jinagaJs = resolve(process.env.JINAGA_JS ?? join(here, "../../../jinaga.js"));
@@ -130,6 +130,10 @@ for (const file of wellFormedFiles) {
     const wrong = checkers.filter(([, check]) => check(vector.specification) !== vector.expected.wellFormed).map(([name]) => name);
     // The connectivity check `buildFeeds` needs (`isConnectedDeep`).
     if (isConnectedDeep(vector.specification) !== vector.expected.connected) wrong.push("reference isConnectedDeep");
+    // Option B's checks (jinaga-spec#156), which jinaga.js does not make: it
+    // registers a product's feeds.
+    if (isProductFree(vector.specification) !== vector.expected.productFree) wrong.push("reference isProductFree");
+    if (isBridged(vector.specification) !== vector.expected.bridged) wrong.push("reference isBridged");
     const connects = vector.expected.wellFormed ? jinagaConnects(vector.specification) : vector.expected.connected;
     if (connects !== vector.expected.connected) {
         if (jinagaRefusesUnusedGiven.has(vector.name) && !connects) {

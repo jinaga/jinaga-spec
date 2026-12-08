@@ -27,6 +27,10 @@ structure FeedCase where
   the vector gives whether the two have feeds of the same keys, cut at what each
   condition depends on (`dependentFeeds`) and cut as written (`buildFeeds`). -/
   reordered : Option Specification := none
+  /-- The same read with its conditions written on other matches (jinaga-spec#156,
+  option B): the vector gives whether the two have feeds of the same keys,
+  placed and then cut at what each condition depends on (`placedFeeds`). -/
+  moved : Option Specification := none
 
 private def r (n t : Name) : Role := role n t
 
@@ -125,6 +129,25 @@ def deletedOrArchived (archivedFirst : Bool) : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" ([path [r "group" "Group"] "g"] ++ if archivedFirst then [y, x] else [x, y])]
     (fact "d")
 
+/-- A group's documents unless deleted, and each one's comments unless hidden;
+`onComment` writes the deletion on the comment, which its scope allows. -/
+def hiddenComments (onComment : Bool) : Specification :=
+  let x := notExists [unknown "x" "Deleted" [path [r "document" "Document"] "d"]]
+  let h := notExists [unknown "h" "Hidden" [path [r "comment" "Comment"] "c"]]
+  spec [("g", "Group")]
+    [unknown "d" "Document" ([path [r "group" "Group"] "g"] ++ if onComment then [] else [x]),
+     unknown "c" "Comment" ([path [r "document" "Document"] "d"] ++ if onComment then [x, h] else [h])]
+    (fact "c")
+
+/-- `candidateTaken` with the mirror's condition written on the owner. -/
+def candidateTakenMoved : Specification :=
+  spec [("p1", "Tenant")]
+    [unknown "a" "Account" [path [r "tenant" "Tenant"] "p1",
+      notExists [unknown "y" "Freeze" [path [r "account" "Account"] "a"]]],
+     unknown "y2" "Owner" [path [r "account" "Account"] "a",
+      exists' [unknown "y" "Mirror" [path [r "account" "Account"] "a"]]]]
+    (.composite [.fact "account" "a", .fact "owner" "y2"])
+
 private def taggedGraph : Graph :=
   [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
     ⟨3, "Deleted", [("document", 1)]⟩, ⟨4, "Tag", [("group", 0)]⟩]
@@ -147,18 +170,14 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Document", [("folder", 1)]⟩,
       ⟨3, "Comment", [("document", 2)]⟩, ⟨4, "Hidden", [("comment", 3)]⟩, ⟨5, "Comment", [("document", 2)]⟩] },
   { name := "hidden-comment-on-a-deleted-document"
-    description := "A group's documents unless deleted, and each one's comments unless hidden (jinaga-spec#156). The hiding depends on the comment, and the comment on its document: cut there, the hiding's excluding feed holds the document filtered by its deletion, {d !x, c, h}. Without the document's filter, it would send a new client the comments of a deleted document, which the read withholds: their hidings."
+    description := "A group's documents unless deleted, and each one's comments unless hidden (jinaga-spec#156). The hiding depends on the comment, and the comment on its document: cut there, the hiding's excluding feed holds the document filtered by its deletion, {d !x, c, h}. Without the document's filter, it would send a new client the comments of a deleted document, which the read withholds: their hidings. The deletion may be written on the comment too (`moved`): cut there, the hiding's feed would hold {d, c !x, h}, so option B places it first, on the last match it names, the document (`placedFeeds`), and the two writings have feeds of the same keys."
     source := "jinaga/jinaga-spec#156"
-    spec := spec [("g", "Group")]
-      [unknown "d" "Document" [path [r "group" "Group"] "g",
-         notExists [unknown "x" "Deleted" [path [r "document" "Document"] "d"]]],
-       unknown "c" "Comment" [path [r "document" "Document"] "d",
-         notExists [unknown "h" "Hidden" [path [r "comment" "Comment"] "c"]]]]
-      (fact "c")
+    spec := hiddenComments false
     givens := [("g", 0)]
     graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Deleted", [("document", 1)]⟩,
       ⟨3, "Comment", [("document", 1)]⟩, ⟨4, "Hidden", [("comment", 3)]⟩, ⟨5, "Document", [("group", 0)]⟩,
-      ⟨6, "Comment", [("document", 5)]⟩, ⟨7, "Hidden", [("comment", 6)]⟩] },
+      ⟨6, "Comment", [("document", 5)]⟩, ⟨7, "Hidden", [("comment", 6)]⟩]
+    moved := some (hiddenComments true) },
   { name := "needed-sibling-in-a-unit"
     description := "A group's folders that have a document, unhidden, in a section, unarchived, of the folder (jinaga-spec#156). The hiding is written on the document, and the document names the section, so every writing walks the archive before the hiding: cut at what the hiding depends on, its excluding feed holds the section filtered by its archive, {a, c !z, b, y}. A cut that keeps only the states of the matches that enclose the document's makes {a, c, b, y}, a feed no writing of the read has."
     source := "jinaga/jinaga-spec#156"
@@ -232,9 +251,10 @@ def feedCases : List FeedCase := [
       ⟨3, "Rehired", [("terminated", 2)]⟩, ⟨4, "Rate", [("server", 1)]⟩,
       ⟨6, "Server", [("restaurant", 0)]⟩, ⟨7, "Terminated", [("server", 6)]⟩, ⟨8, "Rate", [("server", 6)]⟩] },
   { name := "candidate-taken"
-    description := "Two conditions declare y and a match declares y2, so the renamed specification's second y is y3."
+    description := "Two conditions declare y and a match declares y2, so the renamed specification's second y is y3. The mirror's condition may be written on the owner too (`moved`): placed, positive conditions move as negative ones do, to the account, the last match it names, and the two writings have feeds of the same keys."
     source := "jinaga/jinaga-spec#71"
     spec := candidateTaken
+    moved := some candidateTakenMoved
     givens := [("p1", 0)]
     graph := [⟨0, "Tenant", []⟩, ⟨1, "Account", [("tenant", 0)]⟩, ⟨2, "Mirror", [("account", 1)]⟩,
       ⟨3, "Owner", [("account", 1)]⟩, ⟨4, "Account", [("tenant", 0)]⟩, ⟨5, "Freeze", [("account", 4)]⟩,
