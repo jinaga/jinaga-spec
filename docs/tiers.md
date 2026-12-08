@@ -374,9 +374,19 @@ together do):
 
 | Corpus | Extra joins (T4) | Several negatives (T5) | Forks (T6) | Gate (T3) | Positives (T2) or several negatives (T5) | All | None |
 |---|---|---|---|---|---|---|---|
-| jinaga.js | 37 | 9 | 6 | 8 | 5 | 4 | 20 |
+| jinaga.js | 37 | 9 | 6 | 0 | 5 | 2 | 30 |
 | jinaga.net tests | 7 | 0 | 3 | 0 | 0 | 2 | 6 |
 | Docs | 4 | 0 | 0 | 0 | 0 | 1 | 2 |
+
+The gate relaxation exempts only the top-level match right after the gate,
+as the issue's stage 3 defines it. An earlier version of the classifier
+also exempted every nested level that sees the gate among its enclosing
+unknowns, and so accepted 8 jinaga.js specifications whose child or
+existential condition joins the given directly (all 8 of them products to
+`isProductFree`); with the exemption scoped, the gate alone admits none of
+the jinaga.js specifications T1 refuses: those 8, and 2 that only all the
+relaxations together accepted, move to "none". Whether a nested level may join `g` when `g`
+aliases the gate is stage 3's decision, not the classifier's.
 
 The tooling is committed under `scripts/measure-tiers/`. It reads the
 checkouts from `JINAGA_JS`, `JINAGA_NET` and `JINAGA_SERVER` (siblings of
