@@ -26,8 +26,9 @@ yet placed, the candidates are
 1. those joined by a path condition to a placed match of the level, if there
    is one; else
 2. those joined to a placed match or to the context; else
-3. those joined to themselves (a path condition from a match to itself); else
-4. all of them.
+3. all of them (never, for a well-formed level whose matches each have a
+   path condition: the first match not placed, as written, is joined to the
+   context or to a match written before it, which is placed).
 
 Of the candidates, the one of least key (`unitKey`) is placed next. The key
 compares, in order:
@@ -45,12 +46,9 @@ d. the match's place in the canonical labelling of the specification
    (`Specification.leafOrder`, `Label.lean`), with each path condition
    written on both ends and each existential condition on every match it
    names (`spreadSpec`), so that it reads neither the order, nor the
-   names, nor where a condition is written. It decides only ties, which
-   are rare (two on the feed vectors, neither changing a feed).
-
-Rule 3 is not in the scratch prototype (#156): without it a match joined to
-nothing placed could lose its only path conditions to the matches after it,
-and so be scanned instead of reached.
+   names, nor where a condition is written. It decides only ties: matches
+   of one type, with the same path conditions and as many conditions naming
+   them (`deleted-and-archived-documents`).
 
 **Where conditions go** (`arrange`). A path condition is written on its later
 end, reversed if that is the other one; an existential condition, negative
@@ -159,25 +157,24 @@ def unitKey (rank : Name → Nat) (ctx : List Name) (ms : List Match) (d : Name 
 
 /-- The next unit to place, of the units `rest` (indices), after `placed`:
 of the candidates (joined to a placed unit; else joined to a placed unit or
-the context; else joined to itself; else any), the one of least key. -/
-def pickNext (joined : Nat → Nat → Bool) (toCtx self : Nat → Bool) (key : Nat → List Nat)
+the context; else any), the one of least key. -/
+def pickNext (joined : Nat → Nat → Bool) (toCtx : Nat → Bool) (key : Nat → List Nat)
     (placed rest : List Nat) : Nat :=
   let c1 := rest.filter fun u => placed.any (joined u)
   let c2 := rest.filter fun u => toCtx u || placed.any (joined u)
-  let c3 := rest.filter self
-  let cands := if !c1.isEmpty then c1 else if !c2.isEmpty then c2 else if !c3.isEmpty then c3 else rest
+  let cands := if !c1.isEmpty then c1 else if !c2.isEmpty then c2 else rest
   match cands with
   | [] => 0
   | c :: cs => minByKey key c cs
 
 /-- The units placed one at a time (`pickNext`), at most `n` times. -/
-def greedy (joined : Nat → Nat → Bool) (toCtx self : Nat → Bool) (key : Nat → List Nat) :
+def greedy (joined : Nat → Nat → Bool) (toCtx : Nat → Bool) (key : Nat → List Nat) :
     Nat → List Nat → List Nat → List Nat
   | 0, placed, rest => placed ++ rest
   | _ + 1, placed, [] => placed
   | n + 1, placed, rest@(_ :: _) =>
-    let x := pickNext joined toCtx self key placed rest
-    greedy joined toCtx self key n (placed ++ [x]) (rest.erase x)
+    let x := pickNext joined toCtx key placed rest
+    greedy joined toCtx key n (placed ++ [x]) (rest.erase x)
 
 /-- **The canonical order of a level**, as indices into it. -/
 def levelOrder (rank : Name → Nat) (ctx : List Name) (ms : List Match) : List Nat :=
@@ -186,7 +183,6 @@ def levelOrder (rank : Name → Nat) (ctx : List Name) (ms : List Match) : List 
   let d := costOf (ctx ++ units) (dists ctx units es)
   let name := fun i => (units.getD i "")
   greedy (fun i j => joins es (name i) (name j)) (fun i => es.any fun (a, pc) => a == name i && ctx.contains pc.labelRight)
-    (fun i => es.any fun (a, pc) => a == name i && pc.labelRight == name i)
     (fun i => match ms[i]? with
       | some m => unitKey rank ctx ms d m
       | none => [])
