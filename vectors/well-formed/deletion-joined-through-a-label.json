@@ -1,4 +1,4 @@
-{"violates": ["bridged"],
+{"violates": [],
  "text":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n    t: Tag [\n        t->group: Group = g\n        E {\n            l: Label [\n                l->document: Document = d\n                l->tag: Tag = t\n            ]\n        }\n    ]\n} => {\n    document = d\n    tag = t\n}\n",
  "specification":
@@ -46,6 +46,6 @@
  "source": "jinaga/jinaga-spec#156",
  "name": "deletion-joined-through-a-label",
  "expected":
- {"wellFormed": true, "productFree": true, "connected": true, "bridged": false},
+ {"wellFormed": true, "productFree": true, "connected": true, "bridged": true},
  "description":
- "A group's documents unless deleted, and its tags with a label of the document (jinaga-spec#156). The level is joined through the label, so it is product-free; but the tag does not depend on the document, and is joined to the deletion only through the label, which does: not bridged. In canonical order the document, with its deletion, comes first, and the tag is joined to it only through the given, so a deletion's excluding feed placed after the tag would be a product."}
+ "A group's documents unless deleted, and its tags with a label of the document (jinaga-spec#156). The level is joined through the label, so it is product-free. In canonical order the document, with its deletion, comes first, and its deletion's excluding feed, {d, x}, holds no tag; the tag comes after, joined to the document through the label. No feed is a product, so it is bridged. The check on the whole level, which `Bridged` replaced, refused it: the tag does not depend on the document, and was joined to the deletion only through the label, which does."}

@@ -311,8 +311,9 @@ r: Author [ r->user = u, !E { x: Ban [ x->author = r ] } ] a: Membership [ a->al
 h: Hidden [ h->membership = a ] } => h`. The ban is joined to the album only
 through the membership, which depends on the author it names: cut at what
 the ban depends on, as written, its excluding feed is a product of the album
-and the author. In canonical order the author comes first, and the membership
-and album depend on it, so the specification is bridged (`isBridged`). -/
+and the author. In canonical order the author comes first, so the ban's
+excluding feed holds only the author: no feed is a product, and the
+specification is bridged (`isBridged`). -/
 def keylessHiding : Specification :=
   spec [("g", "Group"), ("u", "Jinaga.User")]
     [unknown "d" "Album" [path [role "group" "Group"] "g"], unbannedAuthor,

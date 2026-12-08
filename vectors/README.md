@@ -66,29 +66,34 @@ filters dropped, join its matches and the givens they use. A port of
 is allowed (jinaga-spec#60): `unused-given`, `no-matches` and
 `no-matches-two-givens` are connected.
 
-`productFree` and `bridged` are option B's checks (`isProductFree`,
+`productFree` and `bridged` are the product checks (`isProductFree`,
 `isBridged`, `JinagaSpec/ProductFree.lean`, jinaga-spec#156), stated for
 every vector: every unknown of each level is joined to the others by path
-conditions, not only through a given; and each negative condition is joined
-to the matches it does not depend on. `productFree` reads the specification
-renamed apart (`withDistinctLabels`), its path conditions as undirected
-edges, so it reads neither the order of the matches nor which match a
-condition is written on. `bridged` reads which matches depend on what a
-condition names, which turns on which end a path condition is written on, so
-it reads the specification in canonical order
-(`Specification.inCanonOrder`: renamed apart, ordered, collapsed, and
-ordered again), where each path condition is on its later end
-(`bridged-reads-the-canonical-order`). That every writing of a read has the
-same canonical order is checked, not proved (`docs/findings.md`). A
-connected case that violates one says so in `violates`
-(`tagged-documents-product`, `child-joined-only-through-a-given`,
-`sibling-notes-share-a-name`, `documents-unless-the-group-is-closed`,
-`deletion-joined-through-a-label`); a disconnected one need not.
+conditions, not only through a given; and no feed in canonical order is a
+product. `productFree` reads the specification renamed apart
+(`withDistinctLabels`), its path conditions as undirected edges, so it reads
+neither the order of the matches nor which match a condition is written on.
+`bridged` (fix F, 2026-12-08) reads the feeds of the specification in
+canonical order (`canonFeeds`: renamed apart, ordered, collapsed, ordered
+again, and cut as written), each joined by its path conditions, its positive
+conditions' matches joined in, a given joining nothing. That every writing
+of a read has feeds of the same keys is proved for reads whose givens are
+named once (`canonFeeds_writing`, on the invariance branch). A connected
+case that violates one says so in `violates` (`tagged-documents-product`,
+`child-joined-only-through-a-given`, `sibling-notes-share-a-name`,
+`documents-unless-the-group-is-closed`,
+`bridged-product-through-a-positive-condition`,
+`product-through-a-positive-condition-hub-first`); a disconnected one need
+not. `bridged-product-through-a-positive-condition` is product-free, and its
+deletion's excluding feed in canonical order is a product: the positive
+condition joining its author to its board is placed after the deletion. The
+check `bridged` replaced read the whole level, counted that join, and
+accepted it; it refused `deletion-joined-through-a-label`, whose feeds are
+all joined. On every connected vector `bridged` refuses what `productFree`
+refuses, so each product mutant is held to the check it mutates.
 `rule-feed-not-joined`, `keyless-hiding` and `noted-comments-share-a-name`
-are bridged: in canonical order the author, with its ban, comes first, and
-what is found from it depends on it. `noted-comments-share-a-name` and
-`keyless-hiding` are refused only as not connected. jinaga.js makes neither
-check.
+are bridged; `noted-comments-share-a-name` and `keyless-hiding` are refused
+only as not connected. jinaga.js makes neither check.
 
 ```jsonc
 {

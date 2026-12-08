@@ -72,30 +72,35 @@ def checkIntent (c : WellFormedCase) : IO Unit := do
       (isProductFree c.spec == c.violates.contains "productFree" || isBridged c.spec == c.violates.contains "bridged") then
     throw <| IO.userError s!"{c.name}: the oracle says productFree={isProductFree c.spec}, bridged={isBridged c.spec}, but the case violates {c.violates}"
 
-/-- Mutants of option B's checks (jinaga-spec#156), each a check of whether a
-specification is product-free and bridged. -/
-def productMutants : List (String × (Specification → Bool)) := [
-  ("a given joins the matches it is joined to",
-    fun s => s.levels.all fun x => match (x.1 ++ level x.2).map (·.unknown.name) with
-      | [] => true
-      | y :: rest => (y :: rest).all (closure (pathEdges (x.1 ++ level x.2)) y).contains),
-  ("no bridged check", isProductFree),
-  ("a negative condition need only be joined to the whole level", fun s => isProductFree s &&
-    s.levels.all fun x => (negativesOf x.2).all fun ns => isLinked (x.1 ++ level x.2 ++ level ns)),
-  ("dependents read as written, not in canonical order", fun s => isProductFree s &&
-    (withDistinctLabels s).levels.all fun x => (negativesOf x.2).all fun ns => isLinked (bridge x.1 x.2 ns)),
-  ("read by name, not renamed apart", fun s =>
-    s.levels.all (fun x => isLinked (x.1 ++ level x.2)) &&
-      s.levels.all fun x => (negativesOf x.2).all fun ns => isLinked (bridge x.1 x.2 ns))]
+/-- A feed's matches, a given joining what it is joined to. -/
+private def joinedThroughGivens (ms : List Match) : Bool :=
+  match ms.map (·.unknown.name) with
+  | [] => true
+  | y :: rest => (y :: rest).all (closure (pathEdges ms) y).contains
 
-/-- Each mutant of option B's checks disagrees with them on some well-formed,
-connected vector. -/
+/-- Mutants of the product checks (jinaga-spec#156), each with the check it
+changes one rule of: `isProductFree` or `isBridged`. On every connected
+vector `isBridged` refuses what `isProductFree` does, so a mutant is held to
+the check it mutates, not to their conjunction. -/
+def productMutants : List (String × (Specification → Bool) × (Specification → Bool)) := [
+  ("product-free: a given joins the matches it is joined to", isProductFree,
+    fun s => (withDistinctLabels s).levels.all fun x => joinedThroughGivens (x.1 ++ level x.2)),
+  ("product-free: read by name, not renamed apart", isProductFree,
+    fun s => s.levels.all fun x => isLinked (x.1 ++ level x.2)),
+  ("no bridged check", isBridged, fun _ => true),
+  ("bridged: a given joins the matches it is joined to", isBridged,
+    fun s => (canonFeeds s).all fun f => joinedThroughGivens (level f.matchList)),
+  ("bridged: read on the feeds cut as written, not in canonical order", isBridged,
+    fun s => (writtenFeeds (withDistinctLabels s)).all fun f => isLinked (level f.matchList))]
+
+/-- Each mutant of a product check disagrees with that check on some
+well-formed, connected vector. -/
 def checkProductMutants (cases : List WellFormedCase) : IO Unit := do
-  for (label, mu) in productMutants do
-    unless cases.any (fun c => isWellFormedDeep c.spec && isConnectedDeep c.spec &&
-        mu c.spec != (isProductFree c.spec && isBridged c.spec)) do
+  for (label, check, mu) in productMutants do
+    let catches := cases.filter fun c => isWellFormedDeep c.spec && isConnectedDeep c.spec && mu c.spec != check c.spec
+    if catches.isEmpty then
       throw <| IO.userError s!"no well-formedness vector catches the product mutant \"{label}\""
-    IO.println s!"  mutant \"{label}\": caught by {(cases.filter fun c => isWellFormedDeep c.spec && isConnectedDeep c.spec && mu c.spec != (isProductFree c.spec && isBridged c.spec)).map (·.name)}"
+    IO.println s!"  mutant \"{label}\": caught by {catches.map (·.name)}"
 
 /-- Each mutant of the connectivity check disagrees with `isConnectedDeep` on
 some well-formed vector, and `connectedWith {}` is `isConnectedDeep` on all of

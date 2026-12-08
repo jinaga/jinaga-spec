@@ -30,8 +30,8 @@ deferral in canonical order, and distinct labels (`canonFeeds_cover`,
 `canonFeed_converges`, `canonFeeds_defer`, `canonFeeds_nodup`). Not proved
 here: that two writings of a specification (reordered and with conditions
 moved, `Specification.Rewrites`, and each `ReadStep`) have feeds of the same
-keys, and that no feed of a product-free, bridged specification is a
-product.
+keys. That no feed of a bridged specification is a product is what `Bridged`
+says (fix F, `ProductFree.lean`).
 -/
 namespace JinagaSpec
 
