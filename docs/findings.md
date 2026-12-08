@@ -7127,7 +7127,7 @@ conditions are reduced (`given-condition`, `given-condition-alone`).
 **Measured** (`scripts/measure-tiers/run.sh`, `docs/tiers.md`): T1 accepts
 273 of the 362 specifications jinaga.js's test suite builds that `buildFeeds`
 accepts, 57 of 75 in jinaga.net's tests, 22 of 29 in the docs, and 195 of
-489 in this repository's vectors before `vectors/chain/`; on none of them do
+492 in this repository's vectors before `vectors/chain/`; on none of them do
 the feeds cut as written differ from the canonical ones, and none has a
 product feed.
 

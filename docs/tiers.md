@@ -166,13 +166,13 @@ after `reduceGivenConditions`, measured by `scripts/measure-tiers/run.sh` on
 documentation of jinaga.js, jinaga.net (its `Documentation` and the skills
 under `.claude`) and jinaga-server.
 
-| Corpus | Distinct | `buildFeeds` accepts | T1 accepts | T1 written ≠ canonical | T1 products |
-|---|---|---|---|---|---|
-| jinaga.js test suite | 365 | 362 | 273 | 0 | 0 |
-| jinaga.net tests | 81 | 75 | 57 | 0 | 0 |
-| Docs | 29 | 29 | 22 | 0 | 0 |
-| This repository's vectors, before `vectors/chain/` | 723 | 489 | 195 | 0 | 0 |
-| This repository's vectors, with `vectors/chain/` | 739 | 505 | 199 | 0 | 0 |
+| Corpus | Distinct | `buildFeeds` accepts | T1 accepts | T1 written ≠ canonical | T1 products | Timeouts (all / T1) |
+|---|---|---|---|---|---|---|
+| jinaga.js test suite | 365 | 362 | 273 | 0 | 0 | 0 / 0 |
+| jinaga.net tests | 81 | 75 | 57 | 0 | 0 | 0 / 0 |
+| Docs | 29 | 29 | 22 | 0 | 0 | 0 / 0 |
+| This repository's vectors, before `vectors/chain/` | 723 | 492 | 195 | 0 | 0 | 2 / 0 |
+| This repository's vectors, with `vectors/chain/` | 741 | 510 | 201 | 0 | 0 | 2 / 0 |
 
 The final `isChain` accepts exactly the specifications the phase-0
 classifier's strict tier (variant A, at most one existential condition per
@@ -180,8 +180,19 @@ match) accepted on jinaga.js, jinaga.net's tests, the docs and the vectors
 before `vectors/chain/`: adding the path-first and non-empty requirements
 moved no number. On `vectors/chain/` the two differ only on
 `path-not-first` and `empty-existential`, which the phase-0 classifier
-accepts and `isChain` refuses. (The issue's figure for the vectors, 195/491, counted 491 accepted;
-this run and phase 0 both count 489.)
+accepts and `isChain` refuses.
+
+Whether `buildFeeds` accepts a specification is decided outside the
+per-specification time budget, so the accepted counts no longer depend on
+the machine's speed: a specification whose feed facts (product-free,
+bridged, written against canonical keys) run out of time still counts as
+accepted, and is listed under timeouts, its agreement and products unknown.
+The phase-0 run, and the first version of this record, dropped the timed-out
+ones: hence 489 accepted vectors there against 492 here (the issue's 491 was
+another run). The two timeouts are `established/read-restorable-twelve` and
+`normal-form/cycle-family-4`; neither is a chain. The port's `buildFeeds`
+renames apart before it builds, which is the client's path, so on
+`reused-label` the measurement finds the feeds agree.
 
 **Why T1 refuses**, by clause, over the specifications `buildFeeds` accepts
 (a specification can break more than one):
@@ -191,7 +202,7 @@ this run and phase 0 both count 489.)
 | jinaga.js | 75 | 31 | 21 |
 | jinaga.net tests | 18 | 7 | 2 |
 | Docs | 7 | 2 | 1 |
-| Vectors (with `chain/`) | 263 | 62 | 65 |
+| Vectors (with `chain/`) | 265 | 62 | 66 |
 
 **The phase-0 refusal reasons**, finer than the clauses (from the phase-0
 classifier, the strict tier, variant A; counts are specifications):
@@ -235,4 +246,4 @@ written in the other repositories' tests and documentation with jinaga.js's
 parser, and measures each with the TypeScript port. It is not part of
 `scripts/verify.sh`. `vectors/established/read-restorable-twelve.json`
 exceeds the per-specification time budget for `readKey`, so its agreement
-is not measured (one of the three timeouts on the vectors).
+is not measured (one of the two timeouts on the vectors).

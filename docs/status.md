@@ -419,7 +419,7 @@ last checked; check the issue before acting on one.
   path condition first (proof-only: no input is known on which feeds differ
   without it; a later stage should try to remove it), and no empty
   existential condition. Measured:
-  jinaga.js 273/362, jinaga.net tests 57/75, docs 22/29, vectors 195/489
+  jinaga.js 273/362, jinaga.net tests 57/75, docs 22/29, vectors 195/492
   (`scripts/measure-tiers/run.sh`). T2 to T6 are open.
 
 - jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
