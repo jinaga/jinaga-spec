@@ -208,6 +208,18 @@ theorem names_paths (L : List Match) : names (L.map Match.paths) = names L := by
   simp only [names, List.map_map]
   congr 1; funext m; cases m; rfl
 
+theorem names_level (ms : List Match) : names (level ms) = names (flatten ms) := names_paths _
+
+theorem names_addLast (c : Condition) : ∀ Q : List Match, names (addLast c Q) = names Q
+  | [] => rfl
+  | [.mk u cs] => rfl
+  | m :: m' :: ms => by
+    rw [show addLast c (m :: m' :: ms) = m :: addLast c (m' :: ms) from rfl]
+    simp only [names, List.map_cons] at *
+    have := names_addLast c (m' :: ms)
+    simp only [names] at this
+    rw [this]; simp
+
 theorem scopedConditions_mem {inner outer : List Name} :
     ∀ {cs : List Condition} {c : Condition}, ScopedConditions inner outer cs → c ∈ cs → ScopedCondition inner outer c
   | _ :: _, _, ⟨h, _⟩, .head _ => h

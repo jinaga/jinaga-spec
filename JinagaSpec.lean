@@ -135,3 +135,6 @@ import JinagaSpec.Proofs.Relabel
 import JinagaSpec.Proofs.ReadClass
 import JinagaSpec.FeedIdentityCases
 import JinagaSpec.Sha512
+import JinagaSpec.Chain
+import JinagaSpec.Proofs.Chain
+import JinagaSpec.Proofs.ChainFeeds
