@@ -246,4 +246,182 @@ theorem hostOf_congr {c c' : Condition} (h : ∀ x, c.freeLabels.contains x = c'
   | [] => rfl
   | _ :: L => by simp only [hostOf, h, hostOf_congr h L]
 
+theorem homed_mapConds {g : Condition → Condition} (hg : KeepsPaths g) (L : List Match) (i : Nat) :
+    homed (mapConds g L) i = homed L i := by
+  simp only [homed, unitEdges_mapConds hg, names_mapConds]; rfl
+
+/-- **`arrange` sorts a context-chain level's path conditions and keeps the
+rest**, its existential conditions' levels sorted already: each path
+condition stays on the match it is written on, sorted, and each existential
+condition is hosted where it is written. -/
+theorem arrange_ctx (rank : Name → Nat) (C : List Name) {X A ts : List Name} {L : List Match}
+    (h : CtxMatches X A ts L) (hd : (declaredMatches L).Nodup) (hX : ∀ x ∈ X, x ∉ names L)
+    (hout : ∀ t, t ∈ ts ∨ t ∈ A → t ∉ names L) :
+    arrange rank C (mapConds (sortCond C) L) = sortIn C L := by
+  have hnd : (names L).Nodup := (names_sublist L).nodup hd
+  have hg := keeps_sortCond C
+  rw [sortIn_eq]
+  refine List.ext_getElem (by simp [length_arrange]) fun i h1 h2 => ?_
+  have hi : i < L.length := by simpa using h2
+  obtain ⟨-, ht, -, -⟩ := h.get i hi
+  have hhomed : homed L i = pathsOf L[i].conditions := by
+    refine homed_backward hnd hi fun ⟨a, pc⟩ he ia ib hia hib => ?_
+    obtain ⟨k, hk, rfl, -, h0, hs⟩ := h.edge he
+    obtain rfl := Option.some.inj ((indexIn_names hnd hk).symm.trans hia)
+    cases k with
+    | zero => exact absurd (mem_iff_indexIn.2 ⟨ib, hib⟩) (hout _ (h0 rfl))
+    | succ j =>
+      have := (indexIn_names hnd (show j < L.length by omega)).symm.trans (hs j rfl ▸ hib)
+      simp at this; omega
+  have hhost : (existentials L).filter (JinagaSpec.hostOf L · == i) = L[i].conditions.filter (!·.isPath) := by
+    rw [existentials, List.filter_flatMap]
+    rw [flatMap_congr (h := fun m' => if m'.unknown.name = L[i].unknown.name then m'.conditions.filter (!·.isPath) else [])
+      fun m hm => ?_, flatMap_at _ hnd (List.getElem_mem hi)]
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm
+    have hh := (h.get k hk).2.1.hostOf hd hX hk
+    by_cases hki : k = i
+    · subst hki; rw [ite_eq_left rfl]
+      exact List.filter_eq_self.2 fun c hc => by simp [hh c hc]
+    · rw [ite_eq_right fun en => hki (names_getElem_inj hnd hk hi en)]
+      exact List.filter_eq_nil_iff.2 fun c hc => by simp [hh c hc, hki]
+  have hhost' : (existentials (mapConds (sortCond C) L)).filter (JinagaSpec.hostOf (mapConds (sortCond C) L) · == i) =
+      (L[i].conditions.filter (!·.isPath)).map (sortCond C) := by
+    rw [existentials_mapConds hg, List.filter_map, ← hhost]
+    congr 1
+    exact List.filter_congr fun c _ => by
+      simp only [Function.comp, hostOf_names (names_mapConds _ L), hostOf_congr (freeLabels_sortCond C c)]
+  have hsort : ∀ {l : List Condition}, CtxTail X L[i].unknown.name l → ∀ {r : Condition → Condition → Bool},
+      (l.map (sortCond C)).mergeSort r = l.map (sortCond C) := fun ht => by cases ht <;> simp
+  simp only [arrange, List.getElem_map, List.getElem_zipIdx, Nat.zero_add, homed_mapConds hg, hhomed, hhost',
+    hsort ht, sortedPaths, sortExistentials_eq, Match.unknown_mk]
+
+/-! ## A context chain in canonical order is its path conditions sorted -/
+
+/-- **A context-chain level in canonical order is its path conditions
+sorted**, at every depth, whatever the labelling: in a context that holds its
+targets, extra joins and context, and none of its labels. -/
+theorem canonLevel_ctx (rank : Name → Nat) : ∀ {ctx X A ts : List Name} {ms : List Match}, CtxMatches X A ts ms →
+    (∀ t, t ∈ ts ∨ t ∈ A → t ∈ ctx) → (∀ x ∈ X, x ∈ ctx) → (declaredMatches ms).Nodup →
+    (∀ x ∈ declaredMatches ms, x ∉ ctx) → canonLevel rank ctx ms = sortIn (ctx ++ names ms) ms
+  | ctx, X, A, ts, ms, h, hin, hX, hd, hdc => by
+    have hnd := (names_sublist ms).nodup hd
+    have hctx : ∀ x ∈ names ms, x ∉ ctx := fun x hx => hdc x ((names_sublist ms).subset hx)
+    have hord := levelOrder_ctx rank h hnd (fun t ht => hin t (.inl ht)) (fun t ht => hin t (.inr ht)) hctx
+    have hO : orderedNames rank ctx ms = names ms := by
+      rw [orderedNames, hord, permuteBy, filterMap_range_getElem?]; rfl
+    have hinner : canonIn rank (ctx ++ orderedNames rank ctx ms) ms = mapConds (sortCond (ctx ++ names ms)) ms := by
+      rw [canonIn_eq, hO]
+      refine List.map_congr_left fun m hm => congrArg _ (List.map_congr_left fun c hc => ?_)
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm
+      obtain ⟨-, ht, -, -⟩ := (h.get k hk)
+      cases c with
+      | path => rfl
+      | existential e ns =>
+        have hf : Condition.existential e ns ∈ ms[k].conditions.filter (!·.isPath) := List.mem_filter.2 ⟨hc, rfl⟩
+        have hmem : Condition.existential e ns ∈ existentials ms := mem_existentials.2 ⟨_, hm, hc, rfl⟩
+        generalize ms[k].conditions.filter (!·.isPath) = fl at ht hf
+        cases ht with
+        | nil => simp at hf
+        | existential hm' =>
+          obtain ⟨rfl, rfl⟩ := Condition.existential.inj (List.mem_singleton.1 hf)
+          have hdn := declared_existential ▸ nodup_flatMap_of_mem (declared_existentials_nodup hd) hmem
+          have hcn : ∀ x ∈ declaredMatches _, x ∉ ctx ++ names ms := fun x hx => hO ▸ inner_ctx hd hdc _ hm x (by
+            rw [declaredConditions_eq_flatMap]
+            exact List.mem_flatMap.2 ⟨_, hc, by rwa [declared_existential]⟩)
+          have hkn : ms[k].unknown.name ∈ ctx ++ names ms :=
+            List.mem_append_right _ (List.mem_map_of_mem (List.getElem_mem hk))
+          have hXk : ∀ x ∈ X ++ [ms[k].unknown.name], x ∈ ctx ++ names ms := fun x hx =>
+            (List.mem_append.1 hx).elim (fun hx => List.mem_append_left _ (hX x hx)) fun hx => List.mem_singleton.1 hx ▸ hkn
+          have := canonLevel_ctx rank hm' (fun t ht => ht.elim (fun ht => List.mem_singleton.1 ht ▸ hkn) (hXk t))
+            hXk hdn hcn
+          simp only [canonCond, sortCond]
+          exact congrArg _ this
+    unfold canonLevel levelStep
+    rw [hinner, hord, hO, show ms.length = (mapConds (sortCond (ctx ++ names ms)) ms).length by simp, permuteBy,
+      filterMap_range_getElem?]
+    exact arrange_ctx rank _ h hd (fun x hx hn => hctx x hn (hX x hx)) fun t ht hn => hctx t hn (hin t ht)
+termination_by _ _ _ _ ms => sizeOf ms
+decreasing_by exact sizeOf_existential hmem
+
+theorem orderedNames_ctx (rank : Name → Nat) {ctx X A ts : List Name} {L : List Match} (h : CtxMatches X A ts L)
+    (hnd : (names L).Nodup) (hin : ∀ t, t ∈ ts ∨ t ∈ A → t ∈ ctx) (hctx : ∀ x ∈ names L, x ∉ ctx) :
+    orderedNames rank ctx L = names L := by
+  rw [orderedNames, levelOrder_ctx rank h hnd (fun t ht => hin t (.inl ht)) (fun t ht => hin t (.inr ht)) hctx,
+    permuteBy, filterMap_range_getElem?]; rfl
+
+theorem CtxProjection.tail {gs enc : List Name} {c : Component} {cs : List Component}
+    (h : CtxProjection gs enc (.composite (c :: cs))) : CtxProjection gs enc (.composite cs) := by
+  have hsub : ∀ d ∈ (Projection.composite cs).children, d ∈ (Projection.composite (c :: cs)).children := fun d hd => by
+    cases c <;> simp_all [Projection.children]
+  let .mk h1 h2 := h
+  exact .mk (fun d hd => h1 d (hsub d hd)) (fun d hd => h2 d (hsub d hd))
+
+mutual
+  /-- **A context chain's child specifications in canonical order are their
+  path conditions sorted**, in a context that holds the givens and the
+  enclosing unknowns, and none of their labels. -/
+  theorem canonProjection_ctx (rank : Name → Nat) (gs : List Name) :
+      ∀ (p : Projection) {ctx enc : List Name}, CtxProjection gs enc p → (∀ t ∈ gs, t ∈ ctx) → (∀ t ∈ enc, t ∈ ctx) →
+        (∀ c ∈ p.children, ∀ y ∈ c.2.paths, ApartFrom ctx (c.1 ++ y.1)) →
+        canonProjection rank ctx p = sortProjection ctx p
+    | .fact _, _, _, _, _, _, _ => rfl
+    | .composite cs, _, _, h, hg, he, hf => congrArg _ (canonComponents_ctx rank gs cs h hg he hf)
+
+  theorem canonComponents_ctx (rank : Name → Nat) (gs : List Name) :
+      ∀ (cs : List Component) {ctx enc : List Name}, CtxProjection gs enc (.composite cs) → (∀ t ∈ gs, t ∈ ctx) →
+        (∀ t ∈ enc, t ∈ ctx) → (∀ c ∈ (Projection.composite cs).children, ∀ y ∈ c.2.paths, ApartFrom ctx (c.1 ++ y.1)) →
+        canonComponents rank ctx cs = sortComponents ctx cs
+    | [], _, _, _, _, _, _ => rfl
+    | .specification n ms q :: cs, ctx, enc, h, hg, he, hf => by
+      have hc : (ms, q) ∈ (Projection.composite (.specification n ms q :: cs)).children := by
+        simp [Projection.children]
+      have hrest : ∀ c ∈ (Projection.composite cs).children, c ∈ (Projection.composite (.specification n ms q :: cs)).children :=
+        fun c hc => by simp_all [Projection.children]
+      let .mk h1 h2 := h
+      have hms : ApartFrom ctx ms := by simpa using hf _ hc _ (mem_paths.2 (.inl rfl))
+      have hge : ∀ t ∈ gs ++ enc, t ∈ ctx := fun t ht => (List.mem_append.1 ht).elim (hg t) (he t)
+      have hin : ∀ t, t ∈ childTargets gs enc ∨ t ∈ gs ++ enc → t ∈ ctx := fun t ht => by
+        refine ht.elim (fun ht => ?_) (hge t)
+        unfold childTargets at ht; split at ht
+        · exact hg t ht
+        · exact he t ht
+      have hlev := canonLevel_ctx rank (h1 _ hc) hin hge hms.1 hms.2
+      have hO := orderedNames_ctx rank (h1 _ hc) ((names_sublist ms).nodup hms.1) hin
+        fun x hx => hms.2 x ((names_sublist ms).subset hx)
+      simp only [canonComponents, sortComponents, hlev, hO]
+      rw [canonProjection_ctx rank gs q (h2 _ hc) (fun t ht => List.mem_append_left _ (hg t ht))
+          (fun t ht => by
+            rcases List.mem_append.1 ht with ht | ht
+            · exact List.mem_append_left _ (he t ht)
+            · exact List.mem_append_right _ ht)
+          fun d hd y hy => (show ApartFrom ctx (ms ++ (d.1 ++ y.1)) from
+            hf _ hc _ (mem_paths.2 (.inr ⟨d, hd, y, hy, rfl⟩))).append.2,
+        canonComponents_ctx rank gs cs h.tail hg he fun c hc y hy => hf c (hrest c hc) y hy]
+      rfl
+    | .fact n l :: cs, _, _, h, hg, he, hf | .field n l f :: cs, _, _, h, hg, he, hf
+    | .hash n l :: cs, _, _, h, hg, he, hf => by
+      simp only [canonComponents, sortComponents]
+      exact congrArg _ (canonComponents_ctx rank gs cs h.tail hg he fun c hc y hy => hf c (by
+        simpa [Projection.children] using hc) y hy)
+end
+
+/-- **A context chain apart in canonical order is its path conditions
+sorted** (`Specification.sortPaths`), whatever the labelling. -/
+theorem canonBy_contextChain (rank : Name → Nat) {s : Specification} (hs : s.Apart) (hc : s.ContextChain) :
+    canonBy rank s = s.sortPaths := by
+  have hf : ∀ x ∈ s.projection.paths, ApartFrom (s.given.map (·.name)) (s.matchList ++ x.1) := fun x hx => by
+    have hd : ({ given := s.given, matchList := s.matchList ++ x.1, projection := x.2 } : Specification) ∈ s.descendants :=
+      List.mem_map_of_mem hx
+    exact ⟨hs.2.1 _ hd, wellNamed_declared _ _ (hs.1 _ hd).wellNamed⟩
+  have h0 : ApartFrom (s.given.map (·.name)) s.matchList := by simpa using hf _ (mem_paths.2 (.inl rfl))
+  have hin : ∀ t, t ∈ s.given.map (·.name) ∨ t ∈ s.given.map (·.name) → t ∈ s.given.map (·.name) := fun t ht => ht.elim id id
+  have hO := orderedNames_ctx rank hc.1 ((names_sublist _).nodup h0.1) hin fun x hx => h0.2 x ((names_sublist _).subset hx)
+  have hp : canonProjection rank (s.given.map (·.name) ++ names s.matchList) s.projection =
+      sortProjection (s.given.map (·.name) ++ names s.matchList) s.projection :=
+    canonProjection_ctx rank _ s.projection hc.2 (fun t ht => List.mem_append_left _ ht)
+      (fun t ht => List.mem_append_right _ ht) fun c hc y hy =>
+        (hf _ (mem_paths.2 (.inr ⟨c, hc, y, hy, rfl⟩))).append.2
+  rw [canonBy, canonLevel_ctx rank hc.1 hin (fun t ht => ht) h0.1 h0.2, hO, hp]
+  rfl
+
 end JinagaSpec
