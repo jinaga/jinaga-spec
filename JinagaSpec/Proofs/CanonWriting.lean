@@ -1218,15 +1218,14 @@ theorem canonOrder_collapse_feeds_writing {s t : Specification} (hs : s.Apart) (
 theorem Specification.givensNamedOnce_iff (s : Specification) :
     s.givensNamedOnce = true ↔ (s.given.map (·.name)).Nodup := decide_eq_true_iff
 
-/-- **Every writing of a read has feeds of the same keys** (jinaga-spec#156):
+/-- **Every writing of a read has its feeds in canonical order, renamed**:
 for two reads whose descendants are well formed and whose givens are named
-once, one a writing of the other, their feeds in canonical order
-(`canonFeeds`), each read as its key (`Specification.readKey`: whether it is
-canonical, its givens and its feed key), are the same, feed for feed. -/
-theorem canonFeeds_writing {s t : Specification} (hs : ∀ d ∈ s.descendants, WellFormed d)
+once, one a writing of the other, one renaming, legal on every feed of the
+one, takes its feeds in canonical order to the other's, feed for feed. -/
+theorem canonFeeds_writing_relabel {s t : Specification} (hs : ∀ d ∈ s.descendants, WellFormed d)
     (ht : ∀ d ∈ t.descendants, WellFormed d) (hsg : (s.given.map (·.name)).Nodup)
     (htg : (t.given.map (·.name)).Nodup) (h : s.WritingOf t) :
-    (canonFeeds s).map Specification.readKey = (canonFeeds t).map Specification.readKey := by
+    ∃ τ, (∀ e ∈ canonFeeds s, e.LegalRenaming τ) ∧ canonFeeds t = (canonFeeds s).map (Specification.relabel τ) := by
   have apart : ∀ {u : Specification}, (∀ d ∈ u.descendants, WellFormed d) → (u.given.map (·.name)).Nodup →
       (withDistinctLabels u).Apart := fun hu hg =>
     ⟨withDistinctLabels_descendants_wellFormed hu, withDistinctLabels_distinct _, by rw [withDistinctLabels_eq]; exact hg⟩
@@ -1236,8 +1235,23 @@ theorem canonFeeds_writing {s t : Specification} (hs : ∀ d ∈ s.descendants, 
   obtain ⟨hσ2, e2⟩ := hA.canonOrder.collapse_writing hσ e
   obtain ⟨τ, hτ, e3⟩ := Specification.canonOrder_writing hA.canonOrder.collapse hB.canonOrder.collapse
     (spreadWriting_relabel hσ2 e2)
-  show List.map _ (buildFeeds _) = List.map _ (buildFeeds _)
-  rw [← buildFeeds_erase, ← buildFeeds_erase (Specification.inCanonOrder t), Specification.inCanonOrder,
-    Specification.inCanonOrder, ← e3, buildFeeds_readKeys_legal hτ]
+  have hs' : canonFeeds s = buildFeeds (Specification.inCanonOrder s).erase := (buildFeeds_erase _).symm
+  refine ⟨τ, fun f hf => legal_of_mem_buildFeeds hτ (hs' ▸ hf), ?_⟩
+  calc canonFeeds t = buildFeeds (Specification.inCanonOrder t).erase := (buildFeeds_erase _).symm
+    _ = buildFeeds ((Specification.inCanonOrder s).erase.relabel τ) := congrArg buildFeeds e3.symm
+    _ = _ := (buildFeeds_legal hτ).trans (congrArg _ hs'.symm)
+
+/-- **Every writing of a read has feeds of the same keys** (jinaga-spec#156):
+for two reads whose descendants are well formed and whose givens are named
+once, one a writing of the other, their feeds in canonical order
+(`canonFeeds`), each read as its key (`Specification.readKey`: whether it is
+canonical, its givens and its feed key), are the same, feed for feed. -/
+theorem canonFeeds_writing {s t : Specification} (hs : ∀ d ∈ s.descendants, WellFormed d)
+    (ht : ∀ d ∈ t.descendants, WellFormed d) (hsg : (s.given.map (·.name)).Nodup)
+    (htg : (t.given.map (·.name)).Nodup) (h : s.WritingOf t) :
+    (canonFeeds s).map Specification.readKey = (canonFeeds t).map Specification.readKey := by
+  obtain ⟨τ, hl, e⟩ := canonFeeds_writing_relabel hs ht hsg htg h
+  rw [e, List.map_map]
+  exact (List.map_congr_left fun f hf => (hl f hf).readKey).symm
 
 end JinagaSpec

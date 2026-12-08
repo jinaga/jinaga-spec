@@ -6956,10 +6956,38 @@ is joined to" on `bridged-product-through-a-positive-condition`,
 vectors and others; "read on the feeds cut as written" on
 `product-through-a-positive-condition-hub-first`. The check on each
 condition's level, which F replaced, fails it on
-`bridged-product-through-a-positive-condition`. Not proved: that `Bridged`
-is the same for every writing of a read (it would follow from
-`canonFeeds_writing` if `Linked` were a function of a feed's key), and that
-`Bridged` implies `ProductFree` for a connected specification.
+`bridged-product-through-a-positive-condition`.
+
+**Proved: every writing of a read is bridged alike** (`bridged_writing`,
+`isBridged_writing`, `Proofs/BridgedWriting.lean`). Under
+`canonFeeds_writing`'s hypotheses (every descendant of both reads well
+formed, the givens of each named once, one a writing of the other,
+`Specification.WritingOf`), `Bridged s ↔ Bridged t`, and so `isBridged s =
+isBridged t`. The proof restates `canonFeeds_writing`'s argument as
+`canonFeeds_writing_relabel`: one renaming, legal on every feed, takes the
+feeds of `s` in canonical order to those of `t`, feed for feed;
+`canonFeeds_writing` is now its corollary, unchanged. Then `linked_relabel`:
+matches renamed by a renaming that tells their labels apart are joined
+exactly when they are, since `Linked` reads only their unknowns and the path
+conditions among them; and `labelsOf_level`: a level names no label its
+matches do not, so a feed's legal renaming tells the labels of its level
+apart. Before the proof, the statement was checked against the mutants of
+`isBridged` (`lake exe vectors`): "read on the feeds cut as written" breaks
+it on `bridged-product-through-a-positive-condition` and
+`product-through-a-positive-condition-hub-first`, two writings of one read;
+"no bridged check" and "a given joins" read no order, so they keep it.
+
+**`ProductFree` beside `Bridged`.** On every connected well-formed vector
+`isBridged` refuses everything `isProductFree` refuses (the vectors where
+`ProductFree` fails and `Bridged` holds, `negative-condition-joined-only-inside-its-own`
+and `two-chains-of-predecessors`, are not connected). Not proved: it would
+need, for each level `ProductFree` reads (the level renamed apart, each
+child's in its parent's context, each negative condition's in the context of
+its whole level), a feed in canonical order whose level holds a joined
+superset, through the order's permutation, the rehosting, the collapse, and
+the filter `traversesSuccessors` that drops some feeds; no such lemma exists
+yet, so it is not short. Whether `ProductFree` can be dropped as a separate
+check is left to the maintainer, a protocol decision; it is kept.
 
 Dropped: "a negative condition need only be joined to the whole level" and
 "dependents read as written, not in canonical order", mutants of the check F

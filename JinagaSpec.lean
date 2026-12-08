@@ -25,6 +25,7 @@ import JinagaSpec.Proofs.Place
 import JinagaSpec.Proofs.CanonOrder
 import JinagaSpec.Proofs.CanonInvariance
 import JinagaSpec.Proofs.CanonWriting
+import JinagaSpec.Proofs.BridgedWriting
 import JinagaSpec.FeedCases
 import JinagaSpec.Cursor
 import JinagaSpec.Proofs.Feeds

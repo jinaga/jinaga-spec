@@ -115,6 +115,20 @@ def checkProductMutants (cases : List WellFormedCase) : IO Unit := do
     if fails.isEmpty then
       throw <| IO.userError s!"canonFeeds_joined holds of the bridged mutant \"{label}\" on every vector"
     IO.println s!"  canonFeeds_joined fails of the mutant \"{label}\" on {fails.map (·.name)}"
+  -- `bridged_writing` with each mutant of `isBridged` in its place: two
+  -- product vectors, one a writing of the other, that the mutant decides
+  -- differently. `isBridged` decides every such pair alike.
+  let writings := productCases.flatMap fun a => (productCases.filter fun b =>
+    a.name != b.name && isWellFormedDeep a.spec && isWellFormedDeep b.spec && a.spec.givensNamedOnce &&
+      b.spec.givensNamedOnce && a.spec.isWritingOf b.spec).map (a, ·)
+  if writings.any fun (a, b) => isBridged a.spec != isBridged b.spec then
+    throw <| IO.userError "bridged_writing fails of isBridged on a vector"
+  for (label, mu) in bridgedMutants do
+    let fails := writings.filter fun (a, b) => mu a.spec != mu b.spec
+    IO.println s!"  bridged_writing fails of the mutant \"{label}\" on {fails.map fun (a, b) => (a.name, b.name)}"
+    -- The one mutant that reads the order written must break it.
+    if label.endsWith "not in canonical order" && fails.isEmpty then
+      throw <| IO.userError s!"bridged_writing holds of the mutant \"{label}\" on every pair"
 
 /-- Each mutant of the connectivity check disagrees with `isConnectedDeep` on
 some well-formed vector, and `connectedWith {}` is `isConnectedDeep` on all of
