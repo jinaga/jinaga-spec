@@ -6494,10 +6494,12 @@ feeds no writing of a rule joins.
   !E { x: Closed [ x->group = g ] } ]`): join the closure through a match, or
   read it separately.
 * `isBridged`: each negative condition, the units it names, and the units
-  that do not reach one of those by path conditions, are joined. Refuses
-  `rule-feed-not-joined` written author first, which is connected as
-  written, and `keyless-hiding`. By inspection, not proved, neither check
-  reads the order or the host.
+  that do not reach one of those by path conditions, are joined. As first
+  written it refused `rule-feed-not-joined` written author first, which is
+  connected as written, and `keyless-hiding`. It was said, by inspection,
+  that neither check reads the order or the host; that was wrong of
+  `isBridged`, which now reads the canonical order (below, "`Bridged` reads
+  the canonical order").
 * `Specification.place` (`Place.lean`): each existential condition, negative
   or positive, at every level, moves to the last match of its level that it
   names, in the order written, or the first if it names none. On a scoped
@@ -6545,7 +6547,9 @@ order of each; 25 had more than one under `dependentFeeds` unplaced.
   `deleted-or-archived`, `archived-or-deleted` (the two orders' keys differ).
 * A given joining the level (`productFree` mutant): `tagged-documents-product`,
   `child-joined-only-through-a-given`, `rule-feed-not-joined`.
-* No `isBridged`, or bridging to the whole level: `rule-feed-not-joined`.
+* No `isBridged`, or bridging to the whole level: `rule-feed-not-joined`
+  (since `isBridged` reads the canonical order:
+  `deletion-joined-through-a-label`).
 * Option 4 (the path closure of what a condition names, without states) is
   the existing mutant "a needed match without the states of its conditions",
   caught by `hidden-comment-on-a-deleted-document`.
@@ -6726,6 +6730,37 @@ over. The feed vectors carry `canonFeeds`, and the port computes it
   `repeated-condition-counted-twice`.
 * Collapse after the order, not ordered again:
   `repeated-condition-counted-twice` (its `rewritten` writing).
+
+**`Bridged` reads the canonical order (2026-12-08).** A unit depends on
+what a negative condition names when a path condition written on it reaches
+one of those (`dependents`). Read as written, that turns on which end a path
+condition is written on: `bridged-reads-the-canonical-order`,
+`(g: Group) { x: X [ x->group: Group = g  !E { n: N [ n->x: X = x ] } ]  w: W [ w->group: Group = g ]  y: Y [ y->x: X = x  y->w: W = w ] }`,
+was not bridged (`w` writes no condition, so does not depend on `x`, and is
+joined to the condition only through `y`, which does), and the same read
+with `y` before `w` and `w = y->w` written on `w` was. Both are well formed
+and product-free. Decided from R1: `isBridged` reads the specification in
+canonical order (`Specification.inCanonOrder`), where each path condition is
+on its later end, so a unit depends on what a condition names when it is
+placed after and reaches it: what the developer's rule ("each negative
+condition is joined to the matches it does not depend on") says of the
+excluding feed the canonical cut holds. Read undirected, every unit of a
+product-free level would depend on what any condition names, and the check
+would say nothing. `ProductFree` reads path conditions as undirected edges
+and the whole level, so it needs no change. Three vectors change verdict,
+now bridged: `rule-feed-not-joined` and `keyless-hiding` (the author, with
+its ban, comes first in canonical order, and what is found from it depends
+on it) and `noted-comments-share-a-name`; each excluding feed the canonical
+cut makes of them holds what the condition is joined through. The two not
+connected still fail `isConnectedDeep`, which reads the cut as written.
+`negative-condition-before-the-join` is bridged too, and still not
+connected. The mutant "dependents read as written, not in canonical order"
+is caught by `rule-feed-not-joined` and `bridged-reads-the-canonical-order`;
+`deletion-joined-through-a-label` (a document unless deleted and a tag
+joined to it only through a positive condition's label) keeps "no bridged
+check" caught. This changes option B's check too; option B is the unmerged
+fallback, and `placedFeeds` still makes no product on a product-free,
+bridged feed vector.
 
 **Where option B and the canonical order differ.** On the product-free,
 bridged feed vectors, `placedFeeds` and `canonFeeds` give different keys on

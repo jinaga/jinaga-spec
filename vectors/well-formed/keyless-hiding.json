@@ -1,4 +1,4 @@
-{"violates": ["connected", "bridged"],
+{"violates": ["connected"],
  "text":
  "(g: Group, u: Jinaga.User) {\n    d: Album [\n        d->group: Group = g\n    ]\n    r: Author [\n        r->user: Jinaga.User = u\n        !E {\n            x: Ban [\n                x->author: Author = r\n            ]\n        }\n    ]\n    a: Membership [\n        a->album: Album = d\n        a->author: Author = r\n    ]\n    h: Hidden [\n        h->membership: Membership = a\n    ]\n} => h\n",
  "specification":
@@ -47,9 +47,6 @@
  "source": "jinaga/jinaga-spec#145",
  "name": "keyless-hiding",
  "expected":
- {"wellFormed": true,
-  "productFree": true,
-  "connected": false,
-  "bridged": false},
+ {"wellFormed": true, "productFree": true, "connected": false, "bridged": true},
  "description":
- "A group's albums, the user's authors not banned, their memberships and the memberships' hidings (`keylessHiding`, jinaga-spec#145). The ban names the author; the album does not depend on it, and is joined to it only through the membership, which does: not bridged. As written, the album comes before the author, and the feed that stops at the ban is not connected either."}
+ "A group's albums, the user's authors not banned, their memberships and the memberships' hidings (`keylessHiding`, jinaga-spec#145). As written, the album comes before the author, and the feed that stops at the ban is not connected. Read as written, the ban names the author, and the album, which does not depend on it, is joined to it only through the membership, which does: not bridged. In canonical order, as `isBridged` reads it, the author, with its ban, comes first, and the membership and then the album, found from it, depend on it: bridged."}

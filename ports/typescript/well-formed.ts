@@ -22,6 +22,7 @@
 
 import { asFeed, children, feedsOf, freeLabels, level, negativesOf, paths } from "./feed-builder.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
+import { inCanonOrder } from "./canon-order.ts";
 
 export interface Label { name: string; type: string }
 export interface Role { name: string; predecessorType: string }
@@ -186,7 +187,8 @@ export function isConnectedDeep(specification: Specification): boolean {
  * condition's in the context of the units around it. `isProductFree`: at every
  * level, its units and its context's are joined by their path conditions, a
  * given joining nothing. `isBridged`: each negative condition, the units it
- * names, and the units that depend on none of those, are joined.
+ * names, and the units that depend on none of those, are joined, in
+ * canonical order.
  */
 
 /** The path conditions among the matches' own labels: a given joins nothing (`edgesAmong`). */
@@ -240,6 +242,11 @@ export const bridge = (X: Match[], ms: Match[], ns: Match[]): Match[] => {
     return [...U.filter(u => named.includes(u.unknown.name) || !deps.includes(u.unknown.name)), ...level(ns as any) as Match[]];
 };
 
-/** Each negative condition is joined to what it does not depend on (`isBridged`). */
+/**
+ * Each negative condition is joined to what it does not depend on (`isBridged`),
+ * read on the specification in canonical order, where each path condition is
+ * on its later end: read as written, which units depend on what a condition
+ * names turns on where its path conditions are written.
+ */
 export const isBridged = (s: Specification): boolean =>
-    levels(withDistinctLabels(structuredClone(s)) as Specification).every(([X, ms]) => negativesOf(ms as any).every(ns => isLinked(bridge(X, ms, ns as Match[]))));
+    levels(inCanonOrder(structuredClone(s))).every(([X, ms]) => negativesOf(ms as any).every(ns => isLinked(bridge(X, ms, ns as Match[]))));
