@@ -7030,23 +7030,27 @@ apart (`Specification.Apart`):
 
 * `chain_canonFeeds`: `canonFeeds s = buildFeeds s`. A chain is in
   canonical order whatever the labelling (`canonBy_chain`): its levels'
-  orders are forced (`levelOrder_chain`, through `greedy_chain`: only the
-  first unit joins the context, and each later unit joins an earlier one
-  exactly when it is the next), and `arrange` puts each condition where it
-  is written (`arrange_chain`: each match's path condition is homed on it,
-  its existential condition hosted on it, `ChainTail.hostOf`). It has nothing
-  to collapse (`Specification.collapse_chain`). So
-  `Specification.inCanonOrder_chain` (since T2, through `inCanonOrder_chainBy`): renamed apart, ordered, collapsed and
-  ordered again, a chain is as written. The issue asked for the feeds' keys
-  equal up to permutation; the lists are equal, with no normalization.
+  orders are forced (through `greedy_chain`: only the first unit joins the
+  context, and each later unit joins an earlier one exactly when it is the
+  next), `arrange` puts each condition where it is written, and nothing
+  collapses. So `Specification.inCanonOrder_chain` (since T2, through
+  `inCanonOrder_chainBy`): renamed apart, ordered, collapsed and ordered
+  again, a chain is as written. The issue asked for the feeds' keys equal up
+  to permutation; the lists are equal, with no normalization.
 * `chain_hookedFeeds`: every match of a feed but the first has a path
-  condition joining a match before it (`Hooked`), by an invariant of the walk
-  (`levelFeeds_hooked`, `negFeeds_hooked`, `projectionFeeds_hooked`): an
-  excluding feed adds a negative condition's level, a chain from an unknown
-  of the feed so far; a restoring feed adds a level whose negative
-  conditions are chains from its own unknowns (`ChainMatches.negatives`); a
-  child's level hangs from an enclosing unknown. So `chain_bridged`: no feed
-  is a product (`Hooked.linked`).
+  condition joining a match before it (`Hooked`), by an invariant of the walk:
+  an excluding feed adds a negative condition's level, a chain from an
+  unknown of the feed so far; a restoring feed adds a level whose negative
+  conditions are chains from its own unknowns; a child's level hangs from an
+  enclosing unknown. So `chain_bridged`: no feed is a product
+  (`Hooked.linked`).
+* Since T4 these are corollaries of T4's theorems, not proved apart: a chain
+  is a context chain (`Specification.ChainBy.contextChain`) whose
+  `sortPaths` is itself with its positive conditions last
+  (`Specification.ChainBy.sortPaths`), so `canonBy_contextChain`,
+  `contextChain_canonFeeds` and `contextChain_hookedFeeds` give them. The
+  argument above is T4's (`levelOrder_ctx`, `arrange_ctx`, `CtxTail.hostOf`,
+  `Specification.collapse_sortPaths`, and the walk over `Hangs`).
 * `withDistinctLabels_apart`, `chain_tier_renamed`: the tier is `isApart ∧
   isChain` after reducing and renaming apart. Renaming apart makes a read
   apart when its descendants are well formed and its givens named once, so
@@ -7192,10 +7196,12 @@ child the enclosing unknowns, for an existential condition its host and the
 context of the host's level. Its path conditions may be written in any order,
 none twice. `contextChainErrors` locates each refusal, with the clauses of
 `ChainClause`; `contextChainErrors_nil_iff` proves it decides the predicate.
-The normalization is `Specification.sortPaths`: each match's path conditions
-written first, sorted by `pathSortKey` (the other end's place in the context,
-then the roles), its existential condition after them. The decisions and the
-expression record are in `docs/tiers.md`.
+A match may carry one existential condition of each polarity, T2's clause 3'
+(T4 contains T2). The normalization is `Specification.sortPaths`: each
+match's path conditions written first, sorted by `pathSortKey` (the other
+end's place in the context, then the roles), then its negative existential
+condition, then its positive one. The decisions and the expression record are
+in `docs/tiers.md`.
 
 **Proved** (`Proofs/ContextChain.lean`, `Proofs/ContextChainFeeds.lean`), of
 every context chain apart:
@@ -7206,17 +7212,22 @@ every context chain apart:
   joined to the context), no path condition reaches a later match, so each is
   homed where it is written (`homed_backward`), `arrange` sorts it there
   (`arrange_ctx`), and each existential condition is hosted where it is
-  written (`CtxTail.hostOf`).
+  written (`CtxTail.hostOf`), the negative one first.
 * `contextChain_canonFeeds`: `canonFeeds s = buildFeeds s.sortPaths`, through
   `Specification.inCanonOrder_contextChain`; the sort is idempotent and
-  leaves nothing to collapse.
+  leaves nothing to collapse (a positive and a negative condition never
+  share a repeat key, `repeatKey_flag`).
 * `contextChain_bridged`, through `contextChain_hookedFeeds`: no feed is a
   product. The walk is proved once for `Hangs`, a level each of whose matches
   has a path condition, among those written first, joining the match before
-  it, which a sorted context chain is (`CtxMatches.hangs`).
+  it, then no existential condition, one, or a negative and then a positive
+  one, which a sorted context chain is (`CtxMatches.hangs`).
 * `contextChain_tier`, `contextChain_tier_renamed`: both, from the Bool checks.
-* `Specification.Chain.contextChain`, `Specification.Chain.sortPaths`: a chain
-  is a context chain, sorted already.
+* `Specification.ChainBy.contextChain`, `Specification.ChainBy.sortPaths`: a
+  chain or polar chain is a context chain, and sorted it is as written with
+  its positive conditions last. The first and second tiers' theorems
+  (`Proofs/ChainFeeds.lean`) are corollaries of these: one canonical-order
+  argument and one walk serve all three tiers.
 
 **Argued, not proved.** An extra join adds no fan-out: every match is hung
 from an earlier one, and a join to the context is a further conjunct between
@@ -7248,14 +7259,27 @@ first (`path-after-existential`), one path condition (`two-givens` and
 three more), and existential conditions joined to their host only (`unread`,
 `path-after-existential`); a child joins only its targets
 (`child-joins-context`); no limit on existential conditions
-(`two-negatives`).
+(`two-negatives`); T1's clause 3, at most one existential condition
+(`unread-and-reacted`).
+
+**Found: phase-0's classifier mislabels `inverse/random-5.json`.** Its last
+match `u3` has two path conditions, both to the match before it `u2`
+(`u3 = u2->y->x` and `u3 = u2`). Phase-0 "extra" flags every path condition
+after a match's first that does not reach the context as a "second join
+within the level / key gate", including one to the same match. Clause 1 of
+`isContextChain` allows it: the second path condition joins only the match
+before, so the level is still a chain, and the extra join only filters. It is
+not a key-gate shape (it has no existential condition), and the theorems
+cover it: sorted and cut as written, its feeds are the canonical ones, with no
+product feed.
 
 **Measured** (`scripts/measure-tiers/run.sh`, jinaga.js `df939e5`, jinaga.net
-`7f2d1cd`): T4 accepts 301 of the 362 specifications jinaga.js's test suite
-builds that `buildFeeds` accepts (T1: 273), 61 of 75 in jinaga.net's tests
-(57), 26 of 29 in the docs (22), and 252 of 522 in this repository's vectors
-(201). On every one, the sorted specification's feeds cut as written are the
-canonical ones, and none has a product feed.
+`7f2d1cd`), T4 containing T2: T4 accepts 307 of the 362 specifications
+jinaga.js's test suite builds that `buildFeeds` accepts (T2: 278, T1: 273),
+61 of 75 in jinaga.net's tests (57), 27 of 29 in the docs (22), and 268 of
+536 in this repository's vectors (T2: 215). Every specification T2 accepts,
+T4 accepts. On every one, the sorted specification's feeds cut as written are
+the canonical ones, and none has a product feed.
 
 ## Where the proof effort went
 
