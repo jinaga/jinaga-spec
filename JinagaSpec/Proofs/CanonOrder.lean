@@ -606,4 +606,369 @@ theorem canonOrder_reads {s : Specification} (h : ∀ d ∈ s.descendants, WellF
   simp only [Specification.Reads, Specification.canonOrder, Projection.Reads,
     (canonLevel_spec h0.1 h0.2.1 h0.2.2 _ _).2.2.2, readsAt_canon _ _ _ _ _ _ hp]
 
+
+/-! ## Each match is joined to what is placed before it -/
+
+/-- A match joined to a placed one, or to the context, is placed next if
+there is one: `pickNext` takes its candidates among them. -/
+theorem pickNext_joined {joined : Nat → Nat → Bool} {toCtx : Nat → Bool} {key : Nat → List Nat}
+    {placed rest : List Nat} (h : ∃ u ∈ rest, (toCtx u || placed.any (joined u)) = true) :
+    (toCtx (pickNext joined toCtx key placed rest) || placed.any (joined (pickNext joined toCtx key placed rest))) = true := by
+  have hmin : ∀ c : List Nat, c ≠ [] → ∀ P : Nat → Prop, (∀ x ∈ c, P x) →
+      P (match c with | [] => 0 | c :: cs => minByKey key c cs)
+    | c :: cs, _, _, hP => hP _ (minByKey_spec key c cs).1
+  obtain ⟨u, hu, hatt⟩ := h
+  have hne : rest ≠ [] := List.ne_nil_of_mem hu
+  unfold pickNext
+  refine hmin _ ?_ (fun x => (toCtx x || placed.any (joined x)) = true) ?_ <;> split <;> (try split)
+  all_goals first
+    | (intro e; simp [e] at *)
+    | exact hne
+    | (intro x hx; simp [(List.mem_filter.mp hx).2])
+    | exact fun x hx => (List.mem_filter.mp hx).2
+    | skip
+  rename_i h2
+  simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff, ne_eq, Classical.not_not] at h2
+  exact (List.ne_nil_of_mem (List.mem_filter.mpr ⟨hu, hatt⟩) h2).elim
+
+theorem greedy_prefix {joined : Nat → Nat → Bool} {toCtx : Nat → Bool} {key : Nat → List Nat} :
+    ∀ (n : Nat) (placed rest : List Nat), ∃ t, greedy joined toCtx key n placed rest = placed ++ t
+  | 0, _, rest => ⟨rest, by rw [greedy]⟩
+  | _ + 1, _, [] => ⟨[], by rw [greedy, List.append_nil]⟩
+  | n + 1, placed, r :: rs => by
+    rw [greedy]
+    obtain ⟨t, ht⟩ := greedy_prefix n (placed ++ [pickNext joined toCtx key placed (r :: rs)]) _
+    exact ⟨pickNext joined toCtx key placed (r :: rs) :: t, by rw [ht]; simp⟩
+
+/-- **Each unit `greedy` places is joined to one placed before it, or to the
+context**, if, whatever is placed, some unit left is. -/
+theorem greedy_joined {joined : Nat → Nat → Bool} {toCtx : Nat → Bool} {key : Nat → List Nat} {T : List Nat}
+    (hgood : ∀ P R : List Nat, (P ++ R).Perm T → R ≠ [] → ∃ u ∈ R, (toCtx u || P.any (joined u)) = true) :
+    ∀ (n : Nat) (placed rest : List Nat), rest.length ≤ n → (placed ++ rest).Perm T →
+      ∀ k (hk : k < (greedy joined toCtx key n placed rest).length), placed.length ≤ k →
+        (toCtx (greedy joined toCtx key n placed rest)[k] ||
+          ((greedy joined toCtx key n placed rest).take k).any (joined (greedy joined toCtx key n placed rest)[k])) = true
+  | 0, placed, rest, hl, _, k, hk, hpk => by
+    rw [List.length_eq_zero_iff.mp (Nat.le_zero.mp hl)] at hk
+    simp only [greedy, List.append_nil] at hk
+    omega
+  | _ + 1, placed, [], _, _, k, hk, hpk => by simp only [greedy] at hk; omega
+  | n + 1, placed, r :: rs, hl, hp, k, hk, hpk => by
+    have hx := pickNext_mem (joined := joined) (toCtx := toCtx) (key := key) (placed := placed) (List.cons_ne_nil r rs)
+    have hp' : (placed ++ [pickNext joined toCtx key placed (r :: rs)] ++ (r :: rs).erase (pickNext joined toCtx key placed (r :: rs))).Perm T := by
+      rw [List.append_assoc]; exact ((List.perm_cons_erase hx).symm.append_left _).trans hp
+    simp only [greedy] at hk ⊢
+    rcases Nat.eq_or_lt_of_le hpk with rfl | hlt
+    · obtain ⟨t, ht⟩ := greedy_prefix (joined := joined) (toCtx := toCtx) (key := key) n
+        (placed ++ [pickNext joined toCtx key placed (r :: rs)]) ((r :: rs).erase (pickNext joined toCtx key placed (r :: rs)))
+      simp only [ht, List.append_assoc, List.singleton_append, List.getElem_append_right (Nat.le_refl _), Nat.sub_self,
+        List.getElem_cons_zero, List.take_left']
+      exact pickNext_joined (hgood placed (r :: rs) hp (List.cons_ne_nil r rs))
+    · exact greedy_joined hgood n _ _ (by rw [List.length_erase_of_mem hx]; simp at hl ⊢; omega) hp' k hk (by simp; omega)
+
+theorem length_permuteBy {α : Type} {L : List α} : ∀ {o : List Nat}, (∀ i ∈ o, i < L.length) → (permuteBy o L).length = o.length
+  | [], _ => rfl
+  | i :: o, h => by
+    have := length_permuteBy (o := o) fun j hj => h j (.tail _ hj)
+    simp only [permuteBy] at this ⊢
+    rw [List.filterMap_cons, List.getElem?_eq_getElem (h i (.head _))]
+    simp [this]
+
+theorem getElem_permuteBy {α : Type} {L : List α} : ∀ {o : List Nat} (ho : ∀ i ∈ o, i < L.length) {k : Nat}
+    (hk : k < (permuteBy o L).length),
+    (permuteBy o L)[k] = L[o[k]'(length_permuteBy ho ▸ hk)]'(ho _ (List.getElem_mem _))
+  | i :: o, ho, k, hk => by
+    have hi := ho i (.head _)
+    have ho' : ∀ j ∈ o, j < L.length := fun j hj => ho j (.tail _ hj)
+    simp only [permuteBy, List.filterMap_cons, List.getElem?_eq_getElem hi] at hk ⊢
+    cases k with
+    | zero => simp
+    | succ k => simpa [permuteBy] using getElem_permuteBy ho' (k := k) (by simpa [permuteBy] using hk)
+
+/-- A nonempty list of numbers has a least. -/
+theorem exists_min : ∀ {R : List Nat}, R ≠ [] → ∃ u ∈ R, ∀ v ∈ R, u ≤ v
+  | [a], _ => ⟨a, .head _, fun v hv => by simp at hv; omega⟩
+  | a :: b :: R, _ => by
+    obtain ⟨u, hu, hle⟩ := exists_min (R := b :: R) (List.cons_ne_nil _ _)
+    by_cases h : a ≤ u
+    · exact ⟨a, .head _, fun v hv => by
+        rcases List.mem_cons.mp hv with rfl | hv
+        · exact Nat.le_refl _
+        · exact Nat.le_trans h (hle v hv)⟩
+    · exact ⟨u, .tail _ hu, fun v hv => by
+        rcases List.mem_cons.mp hv with rfl | hv
+        · omega
+        · exact hle v hv⟩
+
+/-- **Walkability of a level**: in canonical order, each match of a level
+whose matches each have a path condition has one: the match placed is joined
+to one placed before it or to the context, and that path condition is written
+on its later end. -/
+theorem levelStep_rooted {ms L : List Match} {S ctx : List Name} (hs : ScopedMatches S ms)
+    (hw : WellNamedMatches S ms) (hr : ∀ m ∈ ms, ∃ c ∈ m.conditions, c.isPath = true)
+    (hS : ∀ x ∈ S, x ∈ ctx) (hctx : ∀ x ∈ names ms, x ∉ ctx) (hlen : L.length = ms.length)
+    (hL : ∀ i (h : i < ms.length), L[i].unknown = ms[i].unknown ∧
+      ∀ pc, Condition.path pc ∈ L[i].conditions ↔ Condition.path pc ∈ ms[i].conditions)
+    (rank : Name → Nat) : ∀ m ∈ levelStep rank ctx ms L, ∃ c ∈ m.conditions, c.isPath = true := by
+  have hnd : (names ms).Nodup := hw.nodup
+  have hname : ∀ i (h : i < ms.length), (ms.map (·.unknown.name)).getD i "" = ms[i].unknown.name := fun i h => by
+    simp [h]
+  have hinj : ∀ i j (hi : i < ms.length) (hj : j < ms.length), ms[i].unknown.name = ms[j].unknown.name → i = j :=
+    fun i j hi hj e => (List.Nodup.getElem_inj hnd (hi := by simpa [names] using hi) (hj := by simpa [names] using hj)).mp
+      (by simpa [names] using e)
+  -- An edge of the level, by the positions of its ends.
+  have hedge : ∀ i (hi : i < ms.length) pc, (ms[i].unknown.name, pc) ∈ unitEdges ms → Condition.path pc ∈ ms[i].conditions :=
+    fun i hi pc he => by
+      obtain ⟨m, hm, e, hc⟩ := mem_unitEdges.mp he
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hm
+      exact hinj j i hj hi e ▸ hc
+  have hsi := allAt_iff.mp (scopedMatches_allAt.mp hs)
+  -- Whatever is placed, a match left is joined to it or to the context: the first left, as written.
+  have ho : ∀ k (hk : k < (levelOrder rank ctx ms).length),
+      ((unitEdges ms).any (fun (a, pc) => a == (ms.map (·.unknown.name)).getD (levelOrder rank ctx ms)[k] "" &&
+          ctx.contains pc.labelRight) ||
+        ((levelOrder rank ctx ms).take k).any fun j => joins (unitEdges ms)
+          ((ms.map (·.unknown.name)).getD (levelOrder rank ctx ms)[k] "") ((ms.map (·.unknown.name)).getD j "")) = true := by
+    unfold levelOrder
+    dsimp only
+    intro k hk
+    refine greedy_joined (T := List.range ms.length) (fun P R hp hR => ?_) ms.length [] (List.range ms.length)
+      (by simp) (by simp) k hk (Nat.zero_le _)
+    obtain ⟨u, hu, hmin⟩ := exists_min hR
+    have hun : u < ms.length := List.mem_range.mp (hp.mem_iff.mp (List.mem_append_right _ hu))
+    obtain ⟨c, hc, hpc⟩ := hr _ (List.getElem_mem hun)
+    cases c with
+    | existential => simp [Condition.isPath] at hpc
+    | path pc =>
+      have he : (ms[u].unknown.name, pc) ∈ unitEdges ms := mem_unitEdges.mpr ⟨_, List.getElem_mem hun, rfl, hc⟩
+      refine ⟨u, hu, ?_⟩
+      rcases mem_outer.mp ((scopedConditions_iff _).mp (hsi u hun) _ hc) with h | ⟨k, hk, hku, e⟩
+      · simp only [Bool.or_eq_true, List.any_eq_true]
+        exact .inl ⟨_, he, by simp [List.getElem?_eq_getElem hun, hS _ h]⟩
+      · have hkP : k ∈ P := by
+          rcases List.mem_append.mp (hp.mem_iff.mpr (List.mem_range.mpr hk)) with h | h
+          · exact h
+          · exact absurd (hmin k h) (by omega)
+        simp only [Bool.or_eq_true, List.any_eq_true]
+        refine .inr ⟨k, hkP, List.any_eq_true.mpr ⟨_, he, ?_⟩⟩
+        simp [List.getElem?_eq_getElem hun, List.getElem?_eq_getElem hk, e]
+  -- The order, and the level in it.
+  have hop := levelOrder_perm rank ctx ms
+  have hoL : ∀ i ∈ levelOrder rank ctx ms, i < L.length := fun i hi => hlen ▸ List.mem_range.mp (hop.mem_iff.mp hi)
+  have hQ := permuteBy_perm (L := L) (hlen ▸ hop)
+  have hndQ : (names (permuteBy (levelOrder rank ctx ms) L)).Nodup := by
+    refine (hQ.map _).nodup_iff.mpr ?_
+    have : names L = names ms := List.ext_getElem (by simp [names, hlen]) fun i h1 h2 => by
+      simp [names, (hL i (by simpa [names] using h2)).1]
+    change (names L).Nodup
+    rw [this]; exact hnd
+  have hget : ∀ k (hk : k < (permuteBy (levelOrder rank ctx ms) L).length),
+      ∃ hk' : k < (levelOrder rank ctx ms).length, ∃ ho' : (levelOrder rank ctx ms)[k] < ms.length,
+        (permuteBy (levelOrder rank ctx ms) L)[k].unknown = ms[(levelOrder rank ctx ms)[k]].unknown ∧
+        ∀ pc, Condition.path pc ∈ (permuteBy (levelOrder rank ctx ms) L)[k].conditions ↔
+          Condition.path pc ∈ ms[(levelOrder rank ctx ms)[k]].conditions := fun k hk => by
+    have hk' : k < (levelOrder rank ctx ms).length := length_permuteBy hoL ▸ hk
+    have ho' := hlen ▸ hoL _ (List.getElem_mem hk')
+    exact ⟨hk', ho', by rw [getElem_permuteBy hoL]; exact hL _ ho'⟩
+  intro m hm
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm
+  have hkQ : k < (permuteBy (levelOrder rank ctx ms) L).length := by
+    simpa [levelStep, length_arrange] using hk
+  -- A path condition homed on the `k`th match.
+  suffices ∃ pc, pc ∈ homed (permuteBy (levelOrder rank ctx ms) L) k by
+    obtain ⟨pc, hpc⟩ := this
+    exact ⟨.path pc, (mem_arrange hk).mpr (.inl ⟨pc, hpc, rfl⟩), rfl⟩
+  obtain ⟨hk', ho', hu, hpk⟩ := hget k hkQ
+  -- `Q`'s names are the level's at the order's positions.
+  have hQname : ∀ j (hj : j < (permuteBy (levelOrder rank ctx ms) L).length),
+      ∃ hj' : j < (levelOrder rank ctx ms).length, ∃ hoj : (levelOrder rank ctx ms)[j] < ms.length,
+        (permuteBy (levelOrder rank ctx ms) L)[j].unknown.name = ms[(levelOrder rank ctx ms)[j]].unknown.name :=
+    fun j hj => by obtain ⟨a, b, c, -⟩ := hget j hj; exact ⟨a, b, by rw [c]⟩
+  rcases Bool.or_eq_true_iff.mp (ho k hk') with h | h
+  · obtain ⟨⟨a, pc⟩, he, hpe⟩ := List.any_eq_true.mp h
+    simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem, hname _ ho'] at hpe
+    obtain ⟨rfl, hctxpc⟩ := hpe
+    have hc := (hpk pc).mpr (hedge _ ho' pc he)
+    rcases homed_complete hndQ hkQ hc with ⟨ib, hib, e, -, -⟩ | ⟨hmem, -⟩
+    · obtain ⟨_, hoib, e'⟩ := hQname ib hib
+      exact absurd hctxpc (e ▸ e' ▸ hctx _ (List.mem_map_of_mem (List.getElem_mem hoib)))
+    · exact ⟨pc, hmem⟩
+  · obtain ⟨p, hp, hj⟩ := List.any_eq_true.mp h
+    obtain ⟨j, hjk, rfl⟩ := List.mem_take_iff_getElem.mp hp
+    have hjk' : j < k := by omega
+    have hjQ : j < (permuteBy (levelOrder rank ctx ms) L).length := by omega
+    obtain ⟨_, hoj, -, hpj⟩ := hget j hjQ
+    obtain ⟨⟨a, pc⟩, he, hpe⟩ := List.any_eq_true.mp hj
+    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, hname _ ho', hname _ hoj] at hpe
+    have hQk := (hQname k hkQ).2.2
+    have hQj := (hQname j hjQ).2.2
+    rcases hpe with ⟨rfl, e⟩ | ⟨rfl, e⟩
+    · have hc := (hpk pc).mpr (hedge _ ho' pc he)
+      rcases homed_complete hndQ hkQ hc with ⟨ib, hib, e', hlt, -⟩ | ⟨hmem, -⟩
+      · obtain ⟨_, hoib, e''⟩ := hQname ib hib
+        have := hinj _ _ hoib hoj (e''.symm.trans (e'.trans e))
+        have := (List.Nodup.getElem_inj ((levelOrder_perm rank ctx ms).nodup_iff.mpr List.nodup_range)).mp this
+        omega
+      · exact ⟨pc, hmem⟩
+    · have hc := (hpj pc).mpr (hedge _ hoj pc he)
+      rcases homed_complete hndQ hjQ hc with ⟨ib, hib, e', -, hmem⟩ | ⟨-, hle⟩
+      · obtain ⟨_, hoib, e''⟩ := hQname ib hib
+        have := hinj _ _ hoib ho' (e''.symm.trans (e'.trans e))
+        have := (List.Nodup.getElem_inj ((levelOrder_perm rank ctx ms).nodup_iff.mpr List.nodup_range)).mp this
+        subst this
+        exact ⟨_, hmem⟩
+      · have := hle k hkQ (hQk.trans e.symm)
+        omega
+
+/-! ## Every level walkable -/
+
+theorem mem_canonConds_path (rank : Name → Nat) (ctx : List Name) (pc : PathCondition) :
+    ∀ cs : List Condition, Condition.path pc ∈ canonConds rank ctx cs ↔ Condition.path pc ∈ cs
+  | [] => by simp [canonConds]
+  | .path _ :: cs => by simp [canonConds, mem_canonConds_path rank ctx pc cs]
+  | .existential _ _ :: cs => by simp [canonConds, mem_canonConds_path rank ctx pc cs]
+
+theorem canonIn_paths (rank : Name → Nat) (ctx : List Name) : ∀ ms : List Match,
+    (canonIn rank ctx ms).length = ms.length ∧ ∀ i (h : i < ms.length) (h' : i < (canonIn rank ctx ms).length),
+      (canonIn rank ctx ms)[i].unknown = ms[i].unknown ∧
+      ∀ pc, Condition.path pc ∈ (canonIn rank ctx ms)[i].conditions ↔ Condition.path pc ∈ ms[i].conditions
+  | [] => by simp [canonIn]
+  | .mk u cs :: rest => by
+    obtain ⟨h1, h2⟩ := canonIn_paths rank ctx rest
+    refine ⟨by simp [canonIn, h1], fun i h h' => ?_⟩
+    cases i with
+    | zero => simp [canonIn, mem_canonConds_path]
+    | succ i => simpa [canonIn] using h2 i (by simpa using h) (by simpa [canonIn] using h')
+
+theorem rootedConditions_existentials : ∀ cs : List Condition,
+    RootedConditions cs ↔ ∀ e b, Condition.existential e b ∈ cs → RootedMatches b
+  | [] => by simp [RootedConditions]
+  | .path _ :: cs => by simp [RootedConditions, rootedConditions_existentials cs]
+  | .existential _ _ :: cs => by
+    simp only [RootedConditions, rootedConditions_existentials cs, List.mem_cons, Condition.existential.injEq]
+    constructor
+    · rintro ⟨h1, h2⟩ e b (⟨rfl, rfl⟩ | h)
+      · exact h1
+      · exact h2 e b h
+    · intro h; exact ⟨h _ _ (.inl ⟨rfl, rfl⟩), fun e b hb => h e b (.inr hb)⟩
+
+theorem rootedMatches_iff : ∀ ms : List Match,
+    RootedMatches ms ↔ ∀ m ∈ ms, (∃ c ∈ m.conditions, c.isPath = true) ∧ RootedConditions m.conditions
+  | [] => by simp [RootedMatches]
+  | .mk _ _ :: ms => by simp [RootedMatches, rootedMatches_iff ms, and_assoc]
+
+theorem declaredMatches_eq_flatMap' : ∀ ms : List Match,
+    declaredMatches ms = ms.flatMap fun m => m.unknown.name :: declaredConditions m.conditions
+  | [] => by simp [declaredMatches]
+  | .mk _ _ :: ms => by simp [declaredMatches, declaredMatches_eq_flatMap' ms]
+
+theorem orderedNames_perm (rank : Name → Nat) (ctx : List Name) (ms : List Match) :
+    (orderedNames rank ctx ms).Perm (names ms) :=
+  (permuteBy_perm (levelOrder_perm rank ctx ms)).map _
+
+/-- What a match's conditions declare is no label of its level. -/
+theorem declaredConditions_not_names {ms : List Match} (hd : (declaredMatches ms).Nodup) {m : Match} (hm : m ∈ ms)
+    {x : Name} (hx : x ∈ declaredConditions m.conditions) : x ∉ names ms := fun hn => by
+  have hnd := (declaredMatches_perm ms).nodup_iff.mp hd
+  refine (List.nodup_append.mp hnd).2.2 x hn x ?_ rfl
+  rw [declaredConditions_eq_flatMap] at hx
+  obtain ⟨c, hc, hx⟩ := List.mem_flatMap.mp hx
+  exact List.mem_flatMap.mpr ⟨c, List.mem_flatMap.mpr ⟨m, hm, hc⟩, hx⟩
+
+/-- What a level's matches' conditions declare is not in the context of
+those conditions: the level's context and its own names. -/
+theorem inner_ctx {rank : Name → Nat} {ctx : List Name} {ms : List Match} (hdm : (declaredMatches ms).Nodup)
+    (hctxms : ∀ x ∈ declaredMatches ms, x ∉ ctx) :
+    ∀ m ∈ ms, ∀ x ∈ declaredConditions m.conditions, x ∉ ctx ++ orderedNames rank ctx ms := fun m hm x hx h => by
+  rcases List.mem_append.mp h with h | h
+  · exact hctxms x (by rw [declaredMatches_eq_flatMap']; exact List.mem_flatMap.mpr ⟨m, hm, .tail _ hx⟩) h
+  · exact declaredConditions_not_names hdm hm hx ((orderedNames_perm rank ctx ms).mem_iff.mp h)
+
+/-- A level in canonical order is walkable once the levels inside it are. -/
+theorem canonLevel_rooted_of {rank : Name → Nat} {ctx : List Name} {ms : List Match} {A : List Name}
+    (h1 : ScopedMatches A ms) (h3 : WellNamedMatches A ms)
+    (hA : ∀ x ∈ A, x ∈ ctx) (hctxms : ∀ x ∈ declaredMatches ms, x ∉ ctx) (hr1 : RootedMatches ms)
+    (hin : RootedMatches (canonIn rank (ctx ++ orderedNames rank ctx ms) ms)) :
+    RootedMatches (canonLevel rank ctx ms) := by
+  obtain ⟨p1, p2⟩ := canonIn_paths rank (ctx ++ orderedNames rank ctx ms) ms
+  have hpath := levelStep_rooted (L := canonIn rank (ctx ++ orderedNames rank ctx ms) ms) h1 h3
+    (fun m hm => ((rootedMatches_iff ms).mp hr1 m hm).1) hA
+    (fun x hx => hctxms x ((names_sublist ms).subset hx)) p1 (fun i h => p2 i h (p1 ▸ h)) rank
+  refine (rootedMatches_iff _).mpr fun m hm => ⟨hpath m hm, (rootedConditions_existentials _).mpr fun e' b hb => ?_⟩
+  -- An existential condition of the level, moved from a match of the level inside.
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm
+  rcases (mem_arrange hk).mp hb with ⟨_, -, h⟩ | ⟨hmem, -⟩
+  · cases h
+  · obtain ⟨m', hm', hc'⟩ := List.mem_flatMap.mp hmem
+    have hm'' := (permuteBy_perm (p1 ▸ levelOrder_perm rank ctx ms)).mem_iff.mp hm'
+    exact (rootedConditions_existentials _).mp ((rootedMatches_iff _).mp hin m' hm'').2 e' b (List.mem_filter.mp hc').1
+
+mutual
+  /-- **Every level inside a level, put in canonical order, is walkable**:
+  each of its matches has a path condition, if each had one. `ctx` is the
+  context of the level's conditions: it holds their scope, and nothing they
+  declare. -/
+  theorem canonIn_rooted (rank : Name → Nat) : ∀ (ctx : List Name) (ms : List Match) (A : List Name),
+      ScopedMatches A ms → WellNamedMatches A ms → (declaredMatches ms).Nodup →
+      (∀ x ∈ A, x ∈ ctx) → (∀ x ∈ names ms, x ∈ ctx) →
+      (∀ m ∈ ms, ∀ x ∈ declaredConditions m.conditions, x ∉ ctx) →
+      RootedMatches ms → RootedMatches (canonIn rank ctx ms)
+    | _, [], _, _, _, _, _, _, _, _ => by rw [canonIn]; trivial
+    | ctx, .mk u cs :: rest, A, ⟨hs1, hs2⟩, ⟨_, _, hw2, hw3⟩, hd, hA, hn, hc, hr => by
+      simp only [RootedMatches] at hr
+      obtain ⟨hr0, hr1, hr2⟩ := hr
+      rw [canonIn]
+      simp only [RootedMatches]
+      rw [declaredMatches, List.nodup_cons] at hd
+      obtain ⟨hdc, hdr, -⟩ := List.nodup_append.mp hd.2
+      have hu : u.name ∈ ctx := hn _ (by simp [names])
+      refine ⟨?_, canonConds_rooted rank ctx cs u.name A hs1 hw2 hdc (fun x hx => ?_) (hc _ (.head _)) hr1,
+        canonIn_rooted rank ctx rest (u.name :: A) hs2 hw3 hdr (fun x hx => ?_) (fun x hx => hn x (by simp [names] at hx ⊢; exact .inr hx))
+          (fun m hm => hc m (.tail _ hm)) hr2⟩
+      · obtain ⟨c, hc, hp⟩ := hr0
+        cases c with
+        | path pc => exact ⟨.path pc, (mem_canonConds_path rank ctx pc cs).mpr hc, rfl⟩
+        | existential => simp [Condition.isPath] at hp
+      · rcases List.mem_cons.mp hx with rfl | hx
+        · exact hu
+        · exact hA x hx
+      · rcases List.mem_cons.mp hx with rfl | hx
+        · exact hu
+        · exact hA x hx
+
+  theorem canonConds_rooted (rank : Name → Nat) : ∀ (ctx : List Name) (cs : List Condition) (u : Name) (A : List Name),
+      ScopedConditions (u :: A) A cs → WellNamedConditions (u :: A) cs → (declaredConditions cs).Nodup →
+      (∀ x ∈ u :: A, x ∈ ctx) → (∀ x ∈ declaredConditions cs, x ∉ ctx) →
+      RootedConditions cs → RootedConditions (canonConds rank ctx cs)
+    | _, [], _, _, _, _, _, _, _, _ => by rw [canonConds]; trivial
+    | ctx, .path pc :: cs, u, A, ⟨_, h2⟩, ⟨_, h3⟩, hd, hA, hc, hr => by
+      rw [canonConds]
+      simp only [RootedConditions]
+      exact canonConds_rooted rank ctx cs u A h2 h3 (by simpa [declaredConditions] using hd) hA
+        (by simpa [declaredConditions] using hc) (by simpa [RootedConditions] using hr)
+    | ctx, .existential e ms :: cs, u, A, ⟨h1, h2⟩, ⟨h3, h4⟩, hd, hA, hc, hr => by
+      simp only [RootedConditions] at hr
+      obtain ⟨hr1, hr2⟩ := hr
+      rw [declaredConditions] at hd hc
+      obtain ⟨hdm, hdc, -⟩ := List.nodup_append.mp hd
+      rw [canonConds]
+      simp only [RootedConditions]
+      refine ⟨?_, canonConds_rooted rank ctx cs u A h2 h4 hdc hA (fun x hx => hc x (List.mem_append_right _ hx)) hr2⟩
+      have hctxms : ∀ x ∈ declaredMatches ms, x ∉ ctx := fun x hx => hc x (List.mem_append_left _ hx)
+      exact canonLevel_rooted_of h1 h3 hA hctxms hr1 (canonIn_rooted rank (ctx ++ orderedNames rank ctx ms) ms (u :: A)
+        h1 h3 hdm (fun x hx => List.mem_append_left _ (hA x hx))
+        (fun _ hx => List.mem_append_right _ ((orderedNames_perm rank ctx ms).mem_iff.mpr hx))
+        (inner_ctx hdm hctxms) hr1)
+end
+
+/-- **Walkability** (jinaga-spec#156): a level in canonical order, at every
+depth, has a path condition on each match, if it had, when its context holds
+its scope and nothing it declares. -/
+theorem canonLevel_rooted {ms : List Match} {A : List Name} (hs : ScopedMatches A ms) (hw : WellNamedMatches A ms)
+    (hd : (declaredMatches ms).Nodup) (hr : RootedMatches ms) (rank : Name → Nat) {ctx : List Name}
+    (hA : ∀ x ∈ A, x ∈ ctx) (hctx : ∀ x ∈ declaredMatches ms, x ∉ ctx) : RootedMatches (canonLevel rank ctx ms) :=
+  canonLevel_rooted_of hs hw hA hctx hr (canonIn_rooted rank _ ms A hs hw hd
+    (fun x hx => List.mem_append_left _ (hA x hx))
+    (fun _ hx => List.mem_append_right _ ((orderedNames_perm rank ctx ms).mem_iff.mpr hx)) (inner_ctx hd hctx) hr)
+
 end JinagaSpec
