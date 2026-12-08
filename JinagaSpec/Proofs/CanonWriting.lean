@@ -970,4 +970,207 @@ theorem canonComponents_congr {rank : Name → Nat} : ∀ (ctx : List Name) (cs 
 termination_by _ cs cs' => sizeOf cs + sizeOf cs'
 decreasing_by all_goals (simp_wf; (try subst_vars); (try simp only [Projection.composite.sizeOf_spec]); omega)
 
+/-- A projection's components: none for a fact projection. -/
+def Projection.comps : Projection → List Component
+  | .fact _ => []
+  | .composite cs => cs
+
+theorem Projection.erase_comps : ∀ p : Projection, p.erase = .composite (Component.eraseList p.comps)
+  | .fact _ | .composite _ => rfl
+
+theorem ChildrenOk.comps {rank : Name → Nat} {ctx : List Name} : ∀ {p : Projection}, ChildrenOk rank ctx p →
+    ChildrenOk rank ctx (.composite p.comps)
+  | .fact _, _ => fun c hc => by simp [Projection.children, Projection.comps] at hc
+  | .composite _, h => h
+
+/-- **Child specifications of one view have one canonical order**, their
+fact, field and hash projections aside. -/
+theorem canonProjection_congr {rank : Name → Nat} {ctx : List Name} {p p' : Projection}
+    (hv : normalizeProjection (spreadProjection p.erase) = normalizeProjection (spreadProjection p'.erase))
+    (h : ChildrenOk rank ctx p) (h' : ChildrenOk rank ctx p') :
+    (canonProjection rank ctx p).erase = (canonProjection rank ctx p').erase := by
+  rw [← canonProjection_erase, ← canonProjection_erase, Projection.erase_comps, Projection.erase_comps]
+  rw [Projection.erase_comps, Projection.erase_comps] at hv
+  exact congrArg Projection.composite (canonComponents_congr ctx _ _ (Projection.composite.inj hv) h.comps h'.comps)
+
+/-! ## The labelling's ranks -/
+
+theorem rankIn_inj {o : List Name} {x y : Name} (hx : x ∈ o) (hy : y ∈ o) (h : rankIn o x = rankIn o y) : x = y := by
+  obtain ⟨i, hi⟩ := mem_iff_indexIn.1 hx
+  obtain ⟨j, hj⟩ := mem_iff_indexIn.1 hy
+  simp only [rankIn, hi, hj, Option.getD_some] at h
+  subst h
+  exact Option.some.inj ((getElem?_indexIn hi).symm.trans (getElem?_indexIn hj))
+
+/-- Each descendant of a specification apart is read by the canonical order,
+under a labelling that holds its unknowns. -/
+theorem Specification.Apart.levelOk {s : Specification} (hs : s.Apart) {o : List Name}
+    (ho : ∀ x ∈ s.labelsIn, x ∉ s.given.map (·.name) → x ∈ o) :
+    ∀ d ∈ s.descendants, LevelOk (rankIn o) (s.given.map (·.name)) d.matchList := fun d hd => by
+  have w := hs.1 d hd
+  have hg : d.given = s.given := by obtain ⟨y, -, rfl⟩ := List.mem_map.1 hd; rfl
+  have hn := wellNamed_declared _ _ (hg ▸ w.wellNamed)
+  have hmem : ∀ x ∈ declaredMatches d.matchList, x ∈ o := fun x hx => by
+    have := labels_descendant hd (x := x) (List.mem_append_left _ (by rwa [declaredInMatches_eq]))
+    exact ho x ((List.mem_append.1 this).resolve_right (hn x hx)) (hn x hx)
+  exact ⟨hg ▸ w.inScope, hs.2.1 d hd, hn, fun x hx y hy => rankIn_inj (hmem x hx) (hmem y hy)⟩
+
+theorem LevelOk.relabel {σ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b)
+    {rank rank' : Name → Nat} {ctx : List Name} {ms : List Match} (hD : ∀ x ∈ ctx ++ labelsOf ms, x ∈ D)
+    (hr : ∀ x ∈ declaredMatches ms, rank' (σ x) = rank x) (h : LevelOk rank ctx ms) :
+    LevelOk rank' (ctx.map σ) (ms.map (relabelMatch σ)) := by
+  obtain ⟨hs, hd, hc, hk⟩ := h
+  have hdD : ∀ x ∈ declaredMatches ms, x ∈ D := fun x hx =>
+    hD x (List.mem_append_right _ (List.mem_append_left _ (by rwa [declaredInMatches_eq])))
+  unfold LevelOk
+  rw [declaredMatches_relabel]
+  refine ⟨relabelMatches_eq σ ms ▸ scopedMatches_relabel hs,
+    nodup_map_of_inj hd fun a ha b hb => hinj a (hdD a ha) b (hdD b hb), fun x hx hx' => ?_, fun x hx y hy e => ?_⟩
+  · obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
+    obtain ⟨c, hc', e⟩ := List.mem_map.1 hx'
+    exact hc a ha (hinj c (hD c (List.mem_append_left _ hc')) a (hdD a ha) e ▸ hc')
+  · obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hy
+    rw [hr a ha, hr b hb] at e
+    rw [hk a ha b hb e]
+
+/-- The canonical order reads the matches and each child specification of a
+specification whose descendants it reads. -/
+theorem levelOk_top {rank : Name → Nat} {s : Specification}
+    (h : ∀ d ∈ s.descendants, LevelOk rank (s.given.map (·.name)) d.matchList) :
+    LevelOk rank (s.given.map (·.name)) s.matchList ∧
+      ChildrenOk rank (s.given.map (·.name) ++ orderedNames rank (s.given.map (·.name)) s.matchList) s.projection := by
+  have hp : ∀ x ∈ s.projection.paths, LevelOk rank (s.given.map (·.name)) (s.matchList ++ x.1) := fun x hx =>
+    h _ (List.mem_map_of_mem (f := fun x => ({ given := s.given, matchList := s.matchList ++ x.1, projection := x.2 } :
+      Specification)) hx)
+  exact ⟨by simpa using hp _ (mem_paths.2 (.inl rfl)),
+    fun c hc y hy => (hp _ (mem_paths.2 (.inr ⟨c, hc, y, hy, rfl⟩))).append.2⟩
+
+/-! ## A specification in canonical order, renamed -/
+
+/-- The specification in canonical order under the labelling `rank`. -/
+abbrev canonBy (rank : Name → Nat) (s : Specification) : Specification :=
+  { s with matchList := canonLevel rank (s.given.map (·.name)) s.matchList,
+           projection := canonProjection rank (s.given.map (·.name) ++
+             orderedNames rank (s.given.map (·.name)) s.matchList) s.projection }
+
+theorem canonOrder_eq (s : Specification) : s.canonOrder = canonBy (rankIn (spreadSpec s).leafOrder) s := rfl
+
+theorem canonBy_erase (rank : Name → Nat) (s : Specification) : (canonBy rank s).erase = canonBy rank s.erase := by
+  simp only [canonBy, Specification.erase, canonProjection_erase]
+
+/-- **A specification in canonical order reads no name**: renamed, under a
+labelling that ranks each label as the first ranks its original, it is the
+specification in canonical order renamed. -/
+theorem canonBy_relabel {σ : Name → Name} {D : List Name} {rank rank' : Name → Nat} {s : Specification}
+    (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b) (hD : ∀ x ∈ s.domain, x ∈ D)
+    (hr : ∀ x ∈ D, rank' (σ x) = rank x) (hg : ∀ l ∈ s.given, σ l.name = l.name) :
+    canonBy rank' (s.relabel σ) = (canonBy rank s).relabel σ := by
+  have hG : (s.given.map (·.name)).map σ = s.given.map (·.name) := by
+    rw [List.map_map]; exact List.map_congr_left fun l hl => hg l hl
+  have hms : ∀ x ∈ s.given.map (·.name) ++ labelsOf s.matchList, x ∈ D := fun x hx =>
+    hD x ((List.mem_append.1 hx).elim (fun h => List.mem_append_right _ h)
+      fun h => List.mem_append_left _ (List.mem_append_left _ h))
+  have hrn : ∀ m ∈ s.matchList, rank' (σ m.unknown.name) = rank m.unknown.name := fun m hm =>
+    hr _ ((level_dom hms).2.1 m hm)
+  have hp : ∀ x ∈ s.given.map (·.name) ++ orderedNames rank (s.given.map (·.name)) s.matchList ++
+      s.projection.allLabels, x ∈ D := fun x hx => by
+    rcases List.mem_append.1 hx with hx | hx
+    · rcases List.mem_append.1 hx with hx | hx
+      · exact hms x (List.mem_append_left _ hx)
+      · obtain ⟨m, hm, rfl⟩ := List.mem_map.1 ((orderedNames_perm _ _ _).subset hx)
+        exact (level_dom hms).2.1 m hm
+    · exact hD x (List.mem_append_left _ (List.mem_append_right _ hx))
+  have h1 := canonLevel_relabel (rank' := rank') hinj hms fun x hx =>
+    hr x (hms x (List.mem_append_right _ (List.mem_append_left _ (by rwa [declaredInMatches_eq]))))
+  have h2 := orderedNames_relabel (rank' := rank') hinj hms hrn
+  have h3 := canonProjection_relabel hinj hr _ s.projection hp
+  rw [hG] at h1 h2
+  rw [List.map_append, hG] at h3
+  simp only [canonBy, Specification.relabel, relabelMatches_eq, h1, h2, h3]
+
+/-- The labels of a specification in canonical order are its own. -/
+theorem labels_canonBy (rank : Name → Nat) (s : Specification) :
+    ∀ x ∈ (canonBy rank s).labelsIn, x ∈ s.domain :=
+  mem_of_fixed fun φ hφ => by
+    have h := canonBy_relabel (σ := φ) (rank := rank) (rank' := rank)
+      (fun a ha b hb e => by rwa [hφ a ha, hφ b hb] at e) (fun _ h => h) (fun x hx => by rw [hφ x hx])
+      fun l hl => hφ _ (List.mem_append_right _ (List.mem_map_of_mem hl))
+    rw [Specification.relabel_of_id fun x hx => hφ x (List.mem_append_left _ hx)] at h
+    rw [← Specification.labelsIn_relabel, ← h]
+
+/-- **Two specifications of one view, read by the canonical order, have one
+canonical order**, their fact, field and hash projections aside. -/
+theorem canonBy_congr {rank : Name → Nat} {u v : Specification} (hg : u.given = v.given)
+    (hu : ∀ d ∈ u.descendants, LevelOk rank (u.given.map (·.name)) d.matchList)
+    (hv : ∀ d ∈ v.descendants, LevelOk rank (v.given.map (·.name)) d.matchList)
+    (h : (spreadSpec u).sorted = (spreadSpec v).sorted) : (canonBy rank u).erase = (canonBy rank v).erase := by
+  obtain ⟨g, mu, pu⟩ := u
+  obtain ⟨g', mv, pv⟩ := v
+  obtain rfl : g = g' := hg
+  obtain ⟨l1, c1⟩ := levelOk_top hu
+  obtain ⟨l2, c2⟩ := levelOk_top hv
+  have hl := canonLevel_congr l1 l2 (congrArg Specification.matchList h)
+  have hO := (names_canonLevel rank _ mu).symm.trans ((congrArg names hl).trans (names_canonLevel rank _ mv))
+  rw [← hO] at c2
+  have hp := canonProjection_congr (congrArg Specification.projection h) c1 c2
+  simp only [canonBy, Specification.erase] at hp ⊢
+  rw [hl, ← hO, hp]
+
+/-! ## Every writing has one canonical order -/
+
+/-- The labels of a specification apart, its fact, field and hash
+projections aside, are unknowns of its spread or givens. -/
+theorem Specification.erase_domain (s : Specification) : ∀ x ∈ s.erase.domain, x ∈ (spreadSpec s).domain :=
+  fun x hx => (List.mem_append.1 hx).elim (fun h => List.mem_append_left _ (s.labels_sub_spread x h))
+    (fun h => List.mem_append_right _ h)
+
+theorem Specification.erase_leafOrder (s : Specification) :
+    ∀ x ∈ s.erase.labelsIn, x ∉ s.erase.given.map (·.name) → x ∈ (spreadSpec s).leafOrder := fun x hx hg =>
+  (spreadSpec s).leafOrder_perm.mem_iff.2 (mem_unknowns.2 ⟨s.labels_sub_spread x hx,
+    fun l hl e => hg (e ▸ List.mem_map_of_mem hl)⟩)
+
+/-- **A writing of a specification has its canonical order, renamed**:
+legally, its fact, field and hash projections aside. -/
+theorem Specification.canonOrder_writing {s t : Specification} (hs : s.Apart) (ht : t.Apart) (h : s.WritingOf t) :
+    ∃ σ, s.canonOrder.erase.LegalRenaming σ ∧ s.canonOrder.erase.relabel σ = t.canonOrder.erase := by
+  obtain ⟨ρ, hρ, hsort⟩ := h
+  obtain ⟨σ, hσ, hsort, hrank⟩ := Specification.ranked_writing hρ hsort
+  have hg : t.given = s.given := by
+    simpa [Specification.sorted, Specification.relabel, spreadSpec, Specification.erase] using
+      (congrArg Specification.given hsort).symm
+  have hσs : s.erase.LegalRenaming σ :=
+    ⟨hσ.1, fun x hx y hy => hσ.2 x (s.erase_domain x hx) y (s.erase_domain y hy)⟩
+  have hu : ∀ d ∈ (s.erase.relabel σ).descendants,
+      LevelOk (rankIn (spreadSpec t).leafOrder) ((s.erase.relabel σ).given.map (·.name)) d.matchList := by
+    intro d hd
+    rw [Specification.descendants_relabel] at hd
+    obtain ⟨d0, hd0, rfl⟩ := List.mem_map.1 hd
+    have hG : (s.given.map (·.name)).map σ = s.given.map (·.name) := by
+      rw [List.map_map]; exact List.map_congr_left fun l hl => hσ.1 l hl
+    have := (hs.erase.levelOk s.erase_leafOrder d0 hd0).relabel hσ.inj
+      (fun x hx => s.erase_domain x ((List.mem_append.1 hx).elim (fun h => List.mem_append_right _ h)
+        fun h => labels_descendant hd0 h)) fun x hx => hrank x (s.erase_domain x (labels_descendant hd0
+          (List.mem_append_left _ (by rwa [declaredInMatches_eq]))))
+    rw [show s.erase.given = s.given from rfl, hG, ← relabelMatches_eq] at this
+    exact this
+  have hv : ∀ d ∈ t.erase.descendants,
+      LevelOk (rankIn (spreadSpec t).leafOrder) (t.erase.given.map (·.name)) d.matchList :=
+    ht.erase.levelOk t.erase_leafOrder
+  have hview : (spreadSpec (s.erase.relabel σ)).sorted = (spreadSpec t.erase).sorted := by
+    rw [spreadSpec_relabel hσs, spreadSpec_of_erase, spreadSpec_of_erase, hsort]
+  refine ⟨σ, ?_, ?_⟩
+  · rw [← Specification.canonOrder_erase, canonOrder_eq, spreadSpec_of_erase]
+    have hl : ∀ x ∈ (canonBy (rankIn (spreadSpec s).leafOrder) s.erase).domain, x ∈ s.erase.domain := fun x hx =>
+      (List.mem_append.1 hx).elim (labels_canonBy _ _ x) (List.mem_append_right _)
+    exact ⟨hσs.1, fun x hx y hy => hσs.2 x (hl x hx) y (hl y hy)⟩
+  · rw [← Specification.canonOrder_erase, ← Specification.canonOrder_erase, canonOrder_eq, canonOrder_eq,
+      spreadSpec_of_erase, spreadSpec_of_erase, ← canonBy_relabel hσ.inj s.erase_domain hrank hσs.1]
+    have e : ∀ u : Specification, u.erase = u → canonBy (rankIn (spreadSpec t).leafOrder) u =
+        (canonBy (rankIn (spreadSpec t).leafOrder) u).erase := fun u hu => by rw [canonBy_erase, hu]
+    have ee : ∀ u : Specification, u.erase.erase = u.erase := fun u => by
+      simp only [Specification.erase, Projection.erase_erase]
+    rw [e _ (by rw [Specification.relabel_erase, ee]), e _ (ee t)]
+    exact canonBy_congr (hg ▸ rfl) hu hv hview
+
 end JinagaSpec
