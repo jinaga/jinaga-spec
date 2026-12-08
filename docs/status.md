@@ -412,7 +412,10 @@ last checked; check the issue before acting on one.
   `canonFeeds_cover` and `canonFeed_converges`. Not proved: invariance under
   reordering and condition moves (`Specification.Rewrites` plus moves)
   together with each `ReadStep` (checked only on the eleven feed vectors and two
-  established rules that carry another writing), that no feed of a
+  established rules that carry another writing; toward it,
+  `Proofs/CanonInvariance.lean` proves a level's order the same for levels
+  alike in their path conditions from each unit's side and in what their
+  existential conditions name, `orderedNames_congr`), that no feed of a
   product-free, bridged specification is a product (checked), need-based
   deferral, T6/K2 and `Rule.LosesNoFeed`. Not switched: reads and rules still
   cut as written and refuse nothing new; #159's established cases are not

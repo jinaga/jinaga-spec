@@ -6697,7 +6697,15 @@ builds product excluding feeds.
   `rewritten`: `repeated-negative-condition`,
   `repeated-condition-counted-twice`) and the two established rules with a
   `rewritten` writing (`repeated-condition-reordered`,
-  `repeated-condition-written-differently`).
+  `repeated-condition-written-differently`). Toward it
+  (`Proofs/CanonInvariance.lean`): a level's order reads its path
+  conditions only from each unit's side, as a multiset (`pathsAt`), and its
+  existential conditions only by how often they name each unit
+  (`orderedNames_congr`, from `dists_congr` for the cheapest joins and
+  `greedy_congr` for the greedy order, given a labelling that tells the
+  level's units apart). Not yet: that `arrange` places the conditions alike,
+  the recursion through existential conditions and child specifications,
+  that the labelling is alike up to the spread's symmetries, and the feeds.
 * `excluding_joined`: that no feed of a product-free, bridged specification is
   a product. Checked on every product-free, bridged feed vector.
 * That positional deferral in canonical order implies need-based deferral

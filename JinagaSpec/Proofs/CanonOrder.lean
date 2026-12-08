@@ -39,28 +39,44 @@ variable {G : Graph}
 
 /-! ## The order is a permutation -/
 
+/-- The candidates `pickNext` picks from. -/
+abbrev pickCands (J : Nat → Nat → Bool) (T : Nat → Bool) (placed rest : List Nat) : List Nat :=
+  let c1 := rest.filter fun u => placed.any (J u)
+  let c2 := rest.filter fun u => T u || placed.any (J u)
+  if !c1.isEmpty then c1 else if !c2.isEmpty then c2 else rest
+
+theorem pickCands_sub (J : Nat → Nat → Bool) (T : Nat → Bool) (placed rest : List Nat) :
+    pickCands J T placed rest ⊆ rest := by
+  dsimp only [pickCands]
+  split
+  · exact fun _ h => (List.mem_filter.1 h).1
+  · split
+    · exact fun _ h => (List.mem_filter.1 h).1
+    · exact List.Subset.refl _
+
+/-- `pickNext` picks the candidate of least key. -/
+theorem pickNext_least {J : Nat → Nat → Bool} {T : Nat → Bool} {K : Nat → List Nat} {placed rest : List Nat}
+    (hne : rest ≠ []) : pickNext J T K placed rest ∈ pickCands J T placed rest ∧
+      ∀ y ∈ pickCands J T placed rest, K (pickNext J T K placed rest) ≤ K y := by
+  have e : pickNext J T K placed rest = match pickCands J T placed rest with
+    | [] => 0
+    | c :: cs => minByKey K c cs := rfl
+  rw [e]
+  generalize hC : pickCands J T placed rest = C
+  dsimp only [pickCands] at hC
+  cases C with
+  | nil => split at hC <;> (try split at hC) <;> simp_all
+  | cons c cs => exact minByKey_spec K c cs
+
 /-- What holds of every candidate holds of the one `pickNext` picks. -/
 theorem pickNext_cands {joined : Nat → Nat → Bool} {toCtx : Nat → Bool} {key : Nat → List Nat}
     {placed rest : List Nat} (h : rest ≠ []) {P : Nat → Prop}
-    (hP : ∀ x ∈ (let c1 := rest.filter fun u => placed.any (joined u)
-      let c2 := rest.filter fun u => toCtx u || placed.any (joined u)
-      if !c1.isEmpty then c1 else if !c2.isEmpty then c2 else rest), P x) :
-    P (pickNext joined toCtx key placed rest) := by
-  unfold pickNext
-  dsimp only at hP ⊢
-  revert hP
-  generalize hc : (if (!(rest.filter fun u => placed.any (joined u)).isEmpty) = true then
-    rest.filter fun u => placed.any (joined u) else
-    if (!(rest.filter fun u => toCtx u || placed.any (joined u)).isEmpty) = true then
-    rest.filter fun u => toCtx u || placed.any (joined u) else rest) = c
-  cases c with
-  | nil => split at hc <;> (try split at hc) <;> simp_all
-  | cons c cs => exact fun hP => hP _ (minByKey_spec key c cs).1
+    (hP : ∀ x ∈ pickCands joined toCtx placed rest, P x) : P (pickNext joined toCtx key placed rest) :=
+  hP _ (pickNext_least h).1
 
 theorem pickNext_mem {joined : Nat → Nat → Bool} {toCtx : Nat → Bool} {key : Nat → List Nat}
     {placed rest : List Nat} (h : rest ≠ []) : pickNext joined toCtx key placed rest ∈ rest :=
-  pickNext_cands h fun x hx => by
-    dsimp only at hx; split at hx <;> (try split at hx) <;> first | exact hx | exact (List.mem_filter.mp hx).1
+  pickCands_sub _ _ _ _ (pickNext_least h).1
 
 theorem greedy_perm {joined : Nat → Nat → Bool} {toCtx : Nat → Bool} {key : Nat → List Nat} :
     ∀ (n : Nat) (placed rest : List Nat), (greedy joined toCtx key n placed rest).Perm (placed ++ rest)
@@ -618,7 +634,7 @@ theorem pickNext_joined {joined : Nat → Nat → Bool} {toCtx : Nat → Bool} {
     (toCtx (pickNext joined toCtx key placed rest) || placed.any (joined (pickNext joined toCtx key placed rest))) = true := by
   obtain ⟨u, hu, hatt⟩ := h
   refine pickNext_cands (P := fun x => (toCtx x || placed.any (joined x)) = true) (List.ne_nil_of_mem hu) fun x hx => ?_
-  dsimp only at hx
+  dsimp only [pickCands] at hx
   split at hx
   · simp [(List.mem_filter.mp hx).2]
   · split at hx
