@@ -1,0 +1,124 @@
+import JinagaSpec.ChainCases
+import JinagaSpec.ContextChain
+import JinagaSpec.FeedCases
+
+/-!
+# Named cases for the context-chain rule (jinaga-spec#165, T4)
+
+Each is a specification, its givens' conditions included, and the refusals
+`ConditionedSpecification.contextChainErrors` gives it: none for a context
+chain, else each located at the clause it breaks. `lake exe vectors` writes one
+vector per case (`vectors/context-chain/`), and checks that each mutant of the
+rule (`contextChainMutants`, `Vectors.lean`) decides some case otherwise.
+-/
+namespace JinagaSpec
+
+open Build
+
+structure ContextChainCase where
+  name : String
+  description : String
+  source : String
+  spec : ConditionedSpecification
+  errors : List ChainError
+  /-- The feeds cut as written are the feeds in canonical order. -/
+  written : Bool := true
+  /-- The feeds of its path conditions sorted (`Specification.sortPaths`), cut
+  as written, are the feeds in canonical order. -/
+  sorted : Bool := true
+
+private def r (n t : Name) : Role := role n t
+private def plain (s : Specification) : ConditionedSpecification := .ofSpecification s
+
+/-- An office's employees who are a user, the two givens joined in the other
+order than they are given, and their open tasks. -/
+def ctxTwoGivens : Specification :=
+  spec [("p1", "Office"), ("p2", "User")]
+    [unknown "u" "Employee" [path [r "user" "User"] "p2", path [r "office" "Office"] "p1"],
+     unknown "t" "Task" [path [r "employee" "Employee"] "u", notExists [unknown "d" "Done" [path [r "task" "Task"] "t"]]]]
+    (fact "t")
+
+/-- A topic's messages a user has not read: the negative condition joins the
+message and the user, a given. -/
+def ctxUnread (swapped : Bool) : Specification :=
+  let read := unknown "rd" "Read" (if swapped then [path [r "user" "User"] "u", path [r "message" "Message"] "m"]
+    else [path [r "message" "Message"] "m", path [r "user" "User"] "u"])
+  spec [("u", "User"), ("t", "Topic")]
+    [unknown "m" "Message" (if swapped then [notExists [read], path [r "topic" "Topic"] "t"]
+      else [path [r "topic" "Topic"] "t", notExists [read]])]
+    (fact "m")
+
+/-- A group's items and their entries, with the notes on each entry that an
+author wrote on its item: the child's match joins the entry, the item and the
+author, a given. -/
+def ctxChild : Specification :=
+  spec [("g", "Group"), ("w", "User")]
+    [unknown "a" "Item" [path [r "group" "Group"] "g"],
+     unknown "b" "Entry" [path [r "item" "Item"] "a"]]
+    (.composite [.fact "b" "b", .specification "notes"
+      [unknown "c" "Note" [path [r "entry" "Entry"] "b", path [r "item" "Item"] "a", path [r "author" "User"] "w"]] (fact "c")])
+
+/-- jinaga.js `connectedDescendantsSpec.ts`, "J! ordered to reach c through x". -/
+def ctxLaterJoin : Specification :=
+  spec [("p1", "R"), ("p2", "A")]
+    [unknown "u" "A" [path [r "a" "A"] "p2"],
+     unknown "x" "B" [path [r "u" "A"] "u"],
+     unknown "c" "A" [path [] "x" [r "c" "A"], path [r "r" "R"] "p1", notExists [unknown "e" "E" [path [r "c" "A"] "c"]]]]
+    (fact "x")
+
+/-- The key gate: a location's records not updated there, and their marks.
+The negative condition's match joins the location, another match of the level
+holding the record, besides the record. -/
+def ctxKeyGate : Specification :=
+  spec [("g", "Group")]
+    [unknown "l" "Location" [path [r "group" "Group"] "g"],
+     unknown "rc" "Record" [path [r "location" "Location"] "l",
+       notExists [unknown "up" "Update" [path [r "record" "Record"] "rc", path [r "location" "Location"] "l"]]],
+     unknown "m" "Mark" [path [r "record" "Record"] "rc"]]
+    (fact "m")
+
+def contextChainCases : List ContextChainCase := [
+  { name := "walk", description := "A chain: sorted already.",
+    source := "jinaga-spec#165", spec := .ofSpecification chainWalk, errors := [] },
+  { name := "two-givens",
+    description := "The first match joins both givens, the second written first: cut as written, the feeds differ from the canonical ones in their text, not their keys; sorted, they are the same.",
+    source := "jinaga-spec#165", spec := plain ctxTwoGivens, errors := [], written := false },
+  { name := "unread", description := "A negative condition's match joins the match it is written on and a given; the canonical order joins the given first.",
+    source := "jinaga-spec#165", spec := plain (ctxUnread false), errors := [], written := false },
+  { name := "path-after-existential",
+    description := "The same, the path condition written after the negative condition, and the given joined first in it: sorted already.",
+    source := "jinaga-spec#165", spec := plain (ctxUnread true), errors := [] },
+  { name := "child-joins-context",
+    description := "A child's match joins the last enclosing unknown, an earlier one, and a given.",
+    source := "jinaga-spec#165", spec := plain ctxChild, errors := [], written := false },
+  { name := "later-match-joins-the-context",
+    description := "Clause 1: a later match joins a given besides the match before it; the canonical order starts elsewhere, and the feeds, sorted, still differ.",
+    source := "jinaga.js connectedDescendantsSpec.ts, \"J! ordered to reach c through x\"; jinaga.net FeedBuilderTest.cs:336",
+    spec := plain ctxLaterJoin, errors := [⟨.joinsBefore, "c", ["x", "p1"]⟩], written := false, sorted := false },
+  { name := "documents-of-one-author",
+    description := "Clause 1: the second document joins the group, a given, and the first document; sorted, the feeds differ from the canonical ones.",
+    source := "jinaga/jinaga-spec#156", spec := plain (sharedAuthor false),
+    errors := [⟨.joinsBefore, "d2", ["g", "d1"]⟩], written := false, sorted := false },
+  { name := "key-gate",
+    description := "Clauses 1 and 2: a negative condition's match joins an earlier match of the enclosing level besides its host (the key gate, a later stage). Here, sorted, the feeds are the canonical ones; the rule refuses it as out of scope.",
+    source := "jinaga-spec#165", spec := plain ctxKeyGate,
+    errors := [⟨.namesOnlyHost, "rc", ["l"]⟩, ⟨.joinsBefore, "up", ["rc", "l"]⟩], written := false },
+  { name := "repeated-path",
+    description := "Clause 1: a path condition written twice on one match; the canonical order keeps it once.",
+    source := "jinaga-spec#165",
+    spec := plain (spec [("g", "Group")]
+      [unknown "a" "Item" [path [r "group" "Group"] "g", path [r "group" "Group"] "g",
+        notExists [unknown "d" "Close" [path [r "item" "Item"] "a"]]]] (fact "a")),
+    errors := [⟨.joinsBefore, "a", ["g", "g"]⟩], written := false, sorted := false },
+  { name := "two-negatives", description := "Clause 3: two negative conditions on one match.",
+    source := "jinaga-spec#165",
+    spec := plain (spec [("g", "Group")]
+      [unknown "a" "Item" [path [r "group" "Group"] "g",
+        notExists [unknown "d" "Close" [path [r "item" "Item"] "a"]],
+        notExists [unknown "x" "Lock" [path [r "item" "Item"] "a"]]]] (fact "a")),
+    errors := [⟨.oneExistential, "a", []⟩] }]
+
+-- Every case's refusals are the ones it states.
+#guard contextChainCases.all fun c => c.spec.contextChainErrors == c.errors
+
+end JinagaSpec

@@ -142,3 +142,4 @@ import JinagaSpec.ChainCases
 import JinagaSpec.ContextChain
 import JinagaSpec.Proofs.ContextChain
 import JinagaSpec.Proofs.ContextChainFeeds
+import JinagaSpec.ContextChainCases

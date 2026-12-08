@@ -415,6 +415,41 @@ canonical keys (`chain_tier_renamed`).
 `ports/typescript/run-chain-vectors.ts` (`npm run chain`) checks both, and
 that each mutant of the rule is caught by some vector.
 
+## `context-chain/<name>.json`
+
+A specification, its givens' conditions included, and the refusals of the
+context-chain rule (`ConditionedSpecification.contextChainErrors`,
+`JinagaSpec/ContextChain.lean`, jinaga-spec#165 T4, `docs/tiers.md`) on it
+after `reduceGivenConditions`, from the cases in
+`JinagaSpec/ContextChainCases.lean`.
+
+```jsonc
+{
+  "name": "two-givens",
+  "description": "...", "source": "...",
+  "specification": { ... }, "text": "...",   // givens may carry conditions
+  "reduced": { ... },             // reduceGivenConditions of the specification
+  "contextChain": true,           // isContextChain of the reduced specification
+  "apart": true,                  // Specification.isApart of the reduced specification
+  "sorted": { ... },              // Specification.sortPaths of the reduced specification
+  "writtenEqualsCanonical": false, // the feeds cut as written are the feeds in canonical order
+  "sortedEqualsCanonical": true,  // the feeds of `sorted` cut as written are
+  "renamed": { ... },             // withDistinctLabels of the reduced specification
+  "errors": []                    // contextChainErrors, in order, located as for chains
+}
+```
+
+A port passes a vector when its reduction is `reduced`, its sort `sorted` and
+its refusals `errors`, in order, with the clauses of `chain/`. Both
+`writtenEqualsCanonical` and `sortedEqualsCanonical` compare whole feeds, not
+only their keys. On a vector with `contextChain` and `apart`, the feeds of the
+sorted specification cut as written must be the feeds in canonical order and
+none a product (`contextChain_tier`). On a chain, the sort changes nothing
+(`Specification.Chain.sortPaths`).
+`ports/typescript/run-context-chain-vectors.ts` (`npm run context-chain`)
+checks these, and that each of eight mutants of the rule is caught by some
+vector.
+
 ## `cascade/<name>.json`
 
 A pipeline of `@jinaga/cascade-core`, the operations a caller performs, orders
