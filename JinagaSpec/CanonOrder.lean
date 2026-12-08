@@ -12,8 +12,9 @@ condition is written. The canonical order fixes both before the feeds are
 cut: every level's matches are put in one order that reads only the level's
 structure, each path condition is written on the later of its two ends, and
 each existential condition on the last match of its level it names. The
-specification is renamed apart and collapsed first, and the feeds are then
-cut as written (`canonFeeds`). The developer's rule:
+specification is renamed apart and put in canonical order, a condition
+written twice is then kept once (`Specification.collapse`), the order is
+computed again, and the feeds are cut as written (`canonFeeds`). The developer's rule:
 
 > Matches are put in a canonical order: the cheapest join from the givens
 > first, then matches with more conditions, then structure. A condition's
@@ -340,11 +341,24 @@ def Specification.canonOrder (s : Specification) : Specification :=
   { s with matchList := canonLevel rank ctx s.matchList,
            projection := canonProjection rank (ctx ++ orderedNames rank ctx s.matchList) s.projection }
 
-/-- **The feeds of a read or a rule** (jinaga-spec#156): the specification
-renamed apart and collapsed (`Specification.collapse`: a condition written
-twice is kept once, as `Specification.collapsed` does), in canonical order,
-cut as written. Without the collapse, a condition written twice is a
-sibling the written cut keeps (`repeated-negative-condition`). -/
-def canonFeeds (s : Specification) : List Specification := writtenFeeds (withDistinctLabels s).collapse.canonOrder
+/-- **A read or a rule in canonical order** (jinaga-spec#156): the specification
+renamed apart, in canonical order, collapsed (`Specification.collapse`: a
+condition written twice on a match is kept once), in canonical order again,
+and cut as written. Without the collapse, a condition written twice is a
+sibling the written cut keeps (`repeated-negative-condition`). The collapse
+is per match, so it comes after the order: the order puts each existential
+condition on its host, so a condition written twice, on any two matches, is
+then written twice on one (`repeated-condition-on-two-matches`). Collapsed
+before the order instead, a condition written twice on two matches is kept
+twice and counts twice in the order's key (criterion b), and written twice
+on one match counts once: two writings get different orders
+(`repeated-condition-counted-twice`). So the order is computed again, from
+the specification with each condition once. -/
+def Specification.inCanonOrder (s : Specification) : Specification :=
+  (withDistinctLabels s).canonOrder.collapse.canonOrder
+
+/-- **The feeds of a read or a rule**: the specification in canonical order
+(`Specification.inCanonOrder`), cut as written. -/
+def canonFeeds (s : Specification) : List Specification := writtenFeeds s.inCanonOrder
 
 end JinagaSpec

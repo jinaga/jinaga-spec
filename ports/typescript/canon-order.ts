@@ -1,8 +1,9 @@
 // A port of JinagaSpec/CanonOrder.lean (jinaga-spec#156, "canonical order +
 // written cut"): every level's matches put in one order that reads only the
 // level's structure, each path condition written on its later end, each
-// existential condition on the last match of its level it names, and then the
-// feeds cut as written (`canonFeedsOf`).
+// existential condition on the last match of its level it names; a condition
+// written twice then kept once, the order computed again, and the feeds cut as
+// written (`canonFeedsOf`).
 //
 // The developer's rule: matches are put in a canonical order, the cheapest
 // join from the givens first, then matches with more conditions, then
@@ -256,6 +257,16 @@ export const canonOrder = (s: Specification): Specification => {
     return { ...s, matches: canonLevel(rank, ctx, s.matches), projection: canonProjection(rank, [...ctx, ...orderedNames(rank, ctx, s.matches)], s.projection) };
 };
 
-/** The feeds of a read or a rule: renamed apart, collapsed, in canonical order, cut as written (`canonFeeds`). */
+/**
+ * A read or a rule in canonical order (`Specification.inCanonOrder`): renamed
+ * apart, in canonical order, collapsed, and in canonical order again. The
+ * collapse is per match, so it follows the order, which puts a condition
+ * written twice on one match; the order is then computed again, from the
+ * specification with each condition once.
+ */
+export const inCanonOrder = (s: Specification): Specification =>
+    canonOrder(collapseSpecification(canonOrder(withDistinctLabels(s as any) as Specification)));
+
+/** The feeds of a read or a rule: in canonical order, cut as written (`canonFeeds`). */
 export const canonFeedsOf = (s: Specification): Specification[] =>
-    writtenFeedsOf(canonOrder(collapseSpecification(withDistinctLabels(s as any) as Specification)) as any) as Specification[];
+    writtenFeedsOf(inCanonOrder(s) as any) as Specification[];
