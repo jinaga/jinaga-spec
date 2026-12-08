@@ -1,4 +1,6 @@
 import JinagaSpec.Proofs.CanonInvariance
+import JinagaSpec.Proofs.Projections
+import JinagaSpec.Proofs.ReadClass
 
 /-!
 # Every writing of a read has feeds of the same keys (jinaga-spec#156)
@@ -597,5 +599,214 @@ mutual
 end
 
 end Children
+
+/-! ## The spread, renamed -/
+
+/-- **What every renaming that fixes `E` fixes holds only `E`'s names.** -/
+theorem mem_of_fixed {E L : List Name} (h : ∀ φ : Name → Name, (∀ y ∈ E, φ y = y) → L.map φ = L) :
+    ∀ x ∈ L, x ∈ E := fun x hx => by
+  let φ : Name → Name := fun y => if y ∈ E then y else y ++ "_"
+  have hfix := eq_of_map_eq_self (h φ fun y hy => by simp only [φ, hy, ite_true]) x hx
+  refine Classical.byContradiction fun hn => ?_
+  have := congrArg String.length (hfix.symm.trans (show φ x = x ++ "_" by simp only [φ, hn, ite_false]))
+  simp at this
+
+section Spread
+
+variable {σ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b)
+include hinj
+
+theorem spreadStep_relabel {L : List Match} (hD : ∀ x ∈ labelsOf L, x ∈ D) :
+    spreadStep (L.map (relabelMatch σ)) = (spreadStep L).map (relabelMatch σ) := by
+  obtain ⟨-, hn, hes, hcs⟩ := level_dom (ctx := []) fun x hx => hD x (by simpa using hx)
+  have hu := names_relabel (σ := σ) L
+  simp only [names] at hu
+  simp only [spreadStep, List.map_map, unitEdges_relabel, existentials_relabel, hu]
+  refine List.map_congr_left fun m hm => ?_
+  cases m with
+  | mk u cs =>
+  have hx := hn _ hm
+  simp only [Function.comp, relabelMatch, Match.unknown, Match.conditions, relabelConditions_eq, List.map_append,
+    List.filter_map, List.map_map] at hx ⊢
+  congr 1
+  congr 1
+  · congr 1
+    · exact congrArg _ (List.filter_congr fun c _ => by simp [isPath_relabel])
+    · rw [List.filter_congr (p := (fun e : Edge => e.2.labelRight == σ u.name) ∘ relabelEdge σ)
+        (q := fun e => e.2.labelRight == u.name) fun e he =>
+          beq_relabel hinj (hes e he).2 hx]
+      exact List.map_congr_left fun ⟨_, _⟩ _ => rfl
+  · refine congrArg _ (List.filter_congr fun c hc => ?_)
+    have hcD := hcs c hc
+    have hfD : ∀ y ∈ c.freeLabels, y ∈ D := fun y hy => hcD y (freeLabels_sub y hy)
+    simp only [Function.comp, freeLabels_relabel hinj hcD, contains_relabel hinj hfD hx, List.any_map]
+    congr 2
+    exact any_congr_mem fun m' hm' => contains_relabel hinj hfD (hn m' hm')
+
+end Spread
+
+mutual
+  theorem spreadIn_relabel {σ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b) :
+      ∀ (ms : List Match), (∀ x ∈ labelsOf ms, x ∈ D) → spreadIn (ms.map (relabelMatch σ)) = (spreadIn ms).map (relabelMatch σ)
+    | [], _ => by simp [spreadIn]
+    | .mk u cs :: rest, hD => by
+      have hm := labelsOf_of_mem (List.mem_cons_self (a := Match.mk u cs) (l := rest))
+      simp only [List.map_cons, relabelMatch, spreadIn, relabelConditions_eq]
+      rw [spreadConds_relabel hinj cs fun c hc x hx => hD x (hm.2 c hc x hx),
+        spreadIn_relabel hinj rest fun x hx => hD x (by
+          simp only [labelsOf, declaredInMatches, usedInMatches, List.mem_append] at hx ⊢
+          rcases hx with h | h
+          · exact .inl (.inr h)
+          · exact .inr (.inr h))]
+  theorem spreadConds_relabel {σ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b) :
+      ∀ (cs : List Condition), (∀ c ∈ cs, ∀ x ∈ condLabels c, x ∈ D) →
+        spreadConds (cs.map (relabelCondition σ)) = (spreadConds cs).map (relabelCondition σ)
+    | [], _ => by simp [spreadConds]
+    | .path pc :: cs, hD => by
+      simp only [List.map_cons, relabelCondition, spreadConds,
+        spreadConds_relabel hinj cs fun c hc => hD c (List.mem_cons_of_mem _ hc)]
+    | .existential e ns :: cs, hD => by
+      have hns : ∀ x ∈ labelsOf ns, x ∈ D := hD _ (List.mem_cons_self ..)
+      have hsub : ∀ x ∈ labelsOf (spreadIn ns), x ∈ labelsOf ns := mem_of_fixed fun φ hφ => by
+        have h := spreadIn_relabel (σ := φ) (D := labelsOf ns) (fun a ha b hb e => by rwa [hφ a ha, hφ b hb] at e) ns
+          fun _ h => h
+        rw [relabelMatches_fix hφ] at h
+        rw [← labelsOf_relabel, ← h]
+      simp only [List.map_cons, relabelCondition, spreadConds, relabelMatches_eq,
+        spreadConds_relabel hinj cs fun c hc => hD c (List.mem_cons_of_mem _ hc), spreadIn_relabel hinj ns hns,
+        spreadStep_relabel hinj fun x hx => hns x (hsub x hx)]
+end
+
+/-- The spread names only the level's labels. -/
+theorem labels_spread (ms : List Match) : ∀ x ∈ labelsOf (spreadStep (spreadIn ms)), x ∈ labelsOf ms :=
+  mem_of_fixed fun φ hφ => by
+    have hinj : ∀ a ∈ labelsOf ms, ∀ b ∈ labelsOf ms, φ a = φ b → a = b := fun a ha b hb e => by
+      rwa [hφ a ha, hφ b hb] at e
+    have hsub : ∀ x ∈ labelsOf (spreadIn ms), x ∈ labelsOf ms := mem_of_fixed fun ψ hψ => by
+      have h := spreadIn_relabel (σ := ψ) (D := labelsOf ms) (fun a ha b hb e => by rwa [hψ a ha, hψ b hb] at e) ms
+        fun _ h => h
+      rw [relabelMatches_fix hψ] at h
+      rw [← labelsOf_relabel, ← h]
+    have h := spreadIn_relabel hinj ms fun _ h => h
+    rw [relabelMatches_fix hφ] at h
+    rw [← labelsOf_relabel, ← spreadStep_relabel hinj fun x hx => hsub x hx, ← h]
+
+/-- **Spreading reads no name**, a level renamed: the spread renamed. -/
+theorem spread_relabel {σ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b)
+    {ms : List Match} (hD : ∀ x ∈ labelsOf ms, x ∈ D) :
+    spreadStep (spreadIn (ms.map (relabelMatch σ))) = (spreadStep (spreadIn ms)).map (relabelMatch σ) := by
+  rw [spreadIn_relabel hinj ms hD]
+  refine spreadStep_relabel hinj fun x hx => hD x (mem_of_fixed (fun φ hφ => ?_) x hx)
+  have h := spreadIn_relabel (σ := φ) (D := labelsOf ms) (fun a ha b hb e => by rwa [hφ a ha, hφ b hb] at e) ms
+    fun _ h => h
+  rw [relabelMatches_fix hφ] at h
+  rw [← labelsOf_relabel, ← h]
+
+mutual
+  theorem spreadProjection_relabel {σ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b) :
+      ∀ (p : Projection), (∀ x ∈ p.allLabels, x ∈ D) →
+        spreadProjection (relabelProjection σ p) = relabelProjection σ (spreadProjection p)
+    | .fact _, _ => rfl
+    | .composite cs, hD => by
+      simp only [spreadProjection, relabelProjection, spreadComponents_relabel hinj cs hD]
+  theorem spreadComponents_relabel {σ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b) :
+      ∀ (cs : List Component), (∀ x ∈ Component.allLabelsList cs, x ∈ D) →
+        spreadComponents (relabelComponents σ cs) = relabelComponents σ (spreadComponents cs)
+    | [], _ => rfl
+    | .specification n ms p :: cs, hD => by
+      simp only [Component.allLabelsList, Component.allLabels, List.mem_append] at hD
+      simp only [relabelComponents, spreadComponents, relabelMatches_eq,
+        spread_relabel hinj (ms := ms) fun x hx => hD x (.inl (.inl (by simpa [labelsOf] using hx))),
+        spreadProjection_relabel hinj p fun x hx => hD x (.inl (.inr hx)),
+        spreadComponents_relabel hinj cs fun x hx => hD x (.inr hx)]
+    | .fact n l :: cs, hD | .field n l _ :: cs, hD | .hash n l :: cs, hD => by
+      simp only [Component.allLabelsList, List.mem_append] at hD
+      simp only [relabelComponents, spreadComponents, spreadComponents_relabel hinj cs fun x hx => hD x (.inr hx)]
+end
+
+/-- **The spread of a specification renamed is its spread renamed**, by a
+renaming that tells its labels apart. -/
+theorem spreadSpec_relabel {σ : Name → Name} {s : Specification} (h : s.LegalRenaming σ) :
+    spreadSpec (s.relabel σ) = (spreadSpec s).relabel σ := by
+  have hm : ∀ x ∈ labelsOf s.matchList, x ∈ s.labelsIn ++ s.given.map (·.name) := fun x hx =>
+    List.mem_append_left _ (List.mem_append_left _ hx)
+  have hp : ∀ x ∈ s.projection.allLabels, x ∈ s.labelsIn ++ s.given.map (·.name) := fun x hx =>
+    List.mem_append_left _ (List.mem_append_right _ hx)
+  simp only [spreadSpec, Specification.relabel, Specification.erase, relabelMatches_eq, spread_relabel h.inj hm,
+    ← relabelProjection_erase, spreadProjection_relabel h.inj _ fun x hx => hp x (allLabels_erase _ x hx)]
+
+/-! ## What the canonical order reads of the projection: its child specifications -/
+
+theorem spreadSpec_of_erase (s : Specification) : spreadSpec s.erase = spreadSpec s := by
+  simp only [spreadSpec, Specification.erase, Projection.erase_erase]
+
+/-- **A specification renamed legally, its fact, field and hash projections
+aside, is a writing of it.** -/
+theorem Specification.writingOf_relabel {s t : Specification} {σ : Name → Name} (h : s.LegalRenaming σ)
+    (he : (s.relabel σ).erase = t.erase) : s.WritingOf t := by
+  refine ⟨σ, ⟨h.1, fun x hx y hy => h.2 x (?_) y (?_)⟩, ?_⟩
+  rotate_left 2
+  · rw [← spreadSpec_relabel h, ← spreadSpec_of_erase, he, spreadSpec_of_erase]
+  all_goals
+    refine mem_labels_of_natural (fun φ hφ hs => ?_) ‹_›
+    rw [List.map_append, ← Specification.labelsIn_relabel, ← spreadSpec_relabel hφ, hs, List.map_map]
+    exact congrArg _ (List.map_congr_left fun l hl => hφ.1 l hl)
+
+mutual
+  theorem canonProjection_erase (rank : Name → Nat) : ∀ (ctx : List Name) (p : Projection),
+      canonProjection rank ctx p.erase = (canonProjection rank ctx p).erase
+    | _, .fact _ => rfl
+    | ctx, .composite cs => by
+      simp only [Projection.erase, canonProjection, canonComponents_erase rank ctx cs]
+  theorem canonComponents_erase (rank : Name → Nat) : ∀ (ctx : List Name) (cs : List Component),
+      canonComponents rank ctx (Component.eraseList cs) = Component.eraseList (canonComponents rank ctx cs)
+    | _, [] => rfl
+    | ctx, .specification n ms p :: cs => by
+      simp only [Component.eraseList, canonComponents, canonProjection_erase rank _ p, canonComponents_erase rank ctx cs]
+    | ctx, .fact .. :: cs | ctx, .field .. :: cs | ctx, .hash .. :: cs => by
+      simp only [Component.eraseList, canonComponents, canonComponents_erase rank ctx cs]
+end
+
+theorem Specification.canonOrder_erase (s : Specification) : s.erase.canonOrder = s.canonOrder.erase := by
+  unfold Specification.canonOrder
+  rw [spreadSpec_of_erase]
+  simp only [Specification.erase, canonProjection_erase]
+
+theorem buildFeeds_erase (s : Specification) : buildFeeds s.erase = buildFeeds s := by
+  have h := funext (Projection.projectionFeeds_erase false s.projection)
+  simp only [buildFeeds, buildFeedsBy, Specification.erase, h]; rfl
+
+theorem Projection.labels_erase : ∀ p : Projection, p.erase.labels = []
+  | .fact _ => rfl
+  | .composite cs => by
+    rw [Projection.erase]
+    induction cs with
+    | nil => rfl
+    | cons c cs ih =>
+      cases c <;> simp_all [Component.eraseList, Projection.labels, Component.labels]
+
+theorem Projection.labels_erase_paths : ∀ (p : Projection), ∀ y ∈ p.erase.paths, y.2.labels = []
+  | p, y, hy => by
+    rcases mem_paths.1 hy with rfl | ⟨c, hc, z, hz, rfl⟩
+    · exact Projection.labels_erase p
+    · rw [Projection.children_erase] at hc
+      obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 hc
+      exact Projection.labels_erase_paths c0.2 z hz
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children hc0
+
+theorem Specification.Apart.erase {s : Specification} (hs : s.Apart) : s.erase.Apart := by
+  have hd : ∀ d ∈ s.erase.descendants, ∃ d0 ∈ s.descendants, d.given = d0.given ∧ d.matchList = d0.matchList ∧
+      d.projection.labels = [] := fun d hd => by
+    obtain ⟨d0, hd0, e⟩ := List.mem_map.1 (s.descendants_erase ▸ List.mem_map_of_mem (f := fun d : Specification => (d.given, d.matchList)) hd)
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hd
+    exact ⟨d0, hd0, (Prod.mk.inj e).1.symm, (Prod.mk.inj e).2.symm, Projection.labels_erase_paths _ y hy⟩
+  refine ⟨fun d hd' => ?_, fun d hd' => ?_, hs.2.2⟩
+  · obtain ⟨d0, hd0, hg, hm, hl⟩ := hd d hd'
+    have w := hs.1 d0 hd0
+    exact ⟨hg ▸ w.givensOrdinary, hg ▸ hm ▸ w.inScope, hg ▸ hm ▸ w.wellNamed, fun x hx => by simp [hl] at hx⟩
+  · obtain ⟨d0, hd0, -, hm, -⟩ := hd d hd'
+    show (declaredMatches d.matchList).Nodup
+    rw [hm]; exact hs.2.1 d0 hd0
 
 end JinagaSpec
