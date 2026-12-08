@@ -422,6 +422,19 @@ last checked; check the issue before acting on one.
   jinaga.js 273/362, jinaga.net tests 57/75, docs 22/29, vectors 195/492
   (`scripts/measure-tiers/run.sh`). T2 to T6 are open.
 
+- jinaga-spec#165, T3 (2026-12-08), on `claude/zealous-rubin-dxp9dk-t3-gate`
+  (from T1's branch). `gateGivenConditions` (`Gate.lean`, ported to
+  `ports/typescript/gate.ts`, vectors `vectors/gate/`) reduces the givens'
+  conditions onto a gate and names the gate wherever the given was named;
+  the tier is the chain rule through it (`isGateChain_iff`). Proved:
+  `read_gateGivenConditions` (the hypotheses of the reduction's theorem),
+  `gate_tier` (T1's theorem through the gate), `gateChain_of_chain`,
+  `gate_binds_given`. Checked only: the gate keeps the reduction's feed
+  keys. Decided (`docs/tiers.md`): name the gate (fix a) rather than teach
+  the checkers that `x = g` joins (fix b), as a step after the reduction,
+  not inside it (the inverse vectors would change). Measured: jinaga.js
+  281/362 (T1 273), nothing more elsewhere.
+
 - jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
   maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.
   `Specification.canonOrder` (`CanonOrder.lean`) puts every level in one
