@@ -19,6 +19,7 @@
  "givens": {"p": 1},
  "expected":
  {"results": [[0]],
+  "placedFeeds": [],
   "feeds": [],
   "dependentFeeds": [],
   "delivered": [],

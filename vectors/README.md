@@ -66,6 +66,19 @@ filters dropped, join its matches and the givens they use. A port of
 is allowed (jinaga-spec#60): `unused-given`, `no-matches` and
 `no-matches-two-givens` are connected.
 
+`productFree` and `bridged` are option B's checks (`isProductFree`,
+`isBridged`, `JinagaSpec/ProductFree.lean`, jinaga-spec#156), stated for
+every vector, each read of the specification renamed apart
+(`withDistinctLabels`): every unknown of each level is joined to the others by path
+conditions, not only through a given; and each negative condition is joined
+to the matches it does not depend on. By inspection, not proved, neither
+reads the order of the matches or which match a condition is written on. A
+connected case that violates one says so in `violates`
+(`tagged-documents-product`, `child-joined-only-through-a-given`,
+`rule-feed-not-joined`, `sibling-notes-share-a-name`,
+`noted-comments-share-a-name`, `documents-unless-the-group-is-closed`); a
+disconnected one need not. jinaga.js makes neither check.
+
 ```jsonc
 {
   "name": "negative-condition-joins-another-given",
@@ -219,6 +232,14 @@ written (`reorderedSameKeysAsWritten`). `lake exe vectors` checks that a
 replica of the dependent feeds reads the vector's results, and that each
 dependent feed has the key of a feed of some writing of the read.
 
+`expected.placedFeeds` are option B's feeds (`placedFeeds`,
+`JinagaSpec/Place.lean`): the specification placed (`Specification.place`,
+each existential condition on the last match of its level it names), then
+cut at what each condition depends on. Reads do not use them yet. A vector
+with the same read's conditions written on other matches (`moved`) says
+whether the two writings' feeds have the same keys placed (`movedSameKeys`)
+and unplaced (`movedSameKeysUnplaced`).
+
 The feeds are also what the walk makes (`walkFeeds`, `JinagaSpec/Walk.lean`,
 jinaga-spec#144). The walk enters no branch that yields nothing. `built` is
 how many partial feeds it builds: one at each match of a level, one at each
@@ -296,7 +317,7 @@ conditions on its givens is reduced before it is renamed.
   "description": "...", "source": "...",
   "specification": { ... }, "text": "...",
   "wellFormed": true,             // isWellFormedDeep of the specification
-  "connected": true,              // isConnectedDeep of the specification
+  "connected": true,              // isConnectedDeep of the specification (which renames it apart first)
   "expected": {
     "specification": { ... },     // the renamed specification
     "text": "...",

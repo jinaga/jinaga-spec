@@ -118,16 +118,6 @@ theorem Specification.mem_descendants_collapse {s d' : Specification} (h : d' �
 
 /-! ## What the collapse keeps -/
 
-theorem scopedConditions_iff {i o : List Name} :
-    ∀ cs : List Condition, ScopedConditions i o cs ↔ ∀ c ∈ cs, ScopedCondition i o c
-  | [] => by simp [ScopedConditions]
-  | c :: cs => by simp [ScopedConditions, scopedConditions_iff cs]
-
-theorem wellNamedConditions_iff {i : List Name} :
-    ∀ cs : List Condition, WellNamedConditions i cs ↔ ∀ c ∈ cs, WellNamedCondition i c
-  | [] => by simp [WellNamedConditions]
-  | c :: cs => by simp [WellNamedConditions, wellNamedConditions_iff cs]
-
 /-- An existential condition's matches each have a path condition. -/
 def RootedCondition : Condition → Prop
   | .path _ => True

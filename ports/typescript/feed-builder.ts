@@ -71,7 +71,7 @@ function flatten(matches: Match[]): Match[] {
 export const paths = (m: Match): Match => ({ unknown: m.unknown, conditions: m.conditions.filter(isPath) });
 
 /** A negative condition's level: its matches, positives joined, path conditions only. */
-const level = (matches: Match[]): Match[] => flatten(matches).map(paths);
+export const level = (matches: Match[]): Match[] => flatten(matches).map(paths);
 
 /** The negative conditions of a level, with its positive conditions joined. */
 export const negativesOf = (matches: Match[]): Match[][] => flatten(matches).flatMap(negatives);
@@ -97,7 +97,7 @@ const deepWalks = (matches: Match[]): boolean =>
     walksSuccessor(level(matches)) || negativesOf(matches).some(deepWalks);
 
 /** A projection's child specifications. */
-const children = (projection: Projection): { matches: Match[]; projection: Projection }[] =>
+export const children = (projection: Projection): { matches: Match[]; projection: Projection }[] =>
     projection.type === "composite"
         ? projection.components.flatMap(c => c.type === "specification" ? [{ matches: c.matches, projection: c.projection }] : [])
         : [];
@@ -107,7 +107,7 @@ const projectionGrows = (projection: Projection): boolean =>
     children(projection).some(c => deepWalks(c.matches) || projectionGrows(c.projection));
 
 /** Every label a condition names from outside itself (`Condition.freeLabels`). */
-const freeLabels = (c: Condition): string[] =>
+export const freeLabels = (c: Condition): string[] =>
     c.type === "path" ? [c.labelRight] : freeIn(c.matches.map(m => m.unknown.name), c.matches);
 
 /** The match names the other's unknown, so it is written after it (`Match.needs`). */
@@ -280,6 +280,51 @@ export const writtenFeedsOf = (specification: Specification): Specification[] =>
  * jinaga-spec#156), with no check of its input.
  */
 export const dependentFeedsOf = (specification: Specification): Specification[] => [...walkFeedsBy(true, specification)];
+
+/*
+ * Canonical placement (`Specification.place`, JinagaSpec/Place.lean,
+ * jinaga-spec#156 option B). Every existential condition, negative or
+ * positive, at every level, moves to the last match of its level that it
+ * names, in the order written, or to the first if it names none. Which match
+ * it was written on is never read, so every placement of a level's conditions
+ * is placed alike up to the order of the conditions on a match; the same feed
+ * keys, as sets, on the vectors (not proved).
+ */
+
+/** Where a condition goes among the matches of its level (`hostOf`). */
+const hostOf = (ms: Match[], c: Condition): number => {
+    const named = freeLabels(c);
+    return ms.reduce((h, m, i) => named.includes(m.unknown.name) ? i : h, 0);
+};
+
+/** Each existential condition of the level moved to its host (`rehost`). */
+const rehost = (ms: Match[]): Match[] => {
+    const cs = ms.flatMap(m => m.conditions.filter(c => !isPath(c)));
+    return ms.map((m, i) => ({ unknown: m.unknown, conditions: [...m.conditions.filter(isPath), ...cs.filter(c => hostOf(ms, c) === i)] }));
+};
+
+/** Each match with the matches of its existential conditions placed (`placeIn`). */
+const placeIn = (ms: Match[]): Match[] =>
+    ms.map(m => ({ unknown: m.unknown, conditions: m.conditions.map(c => isPath(c) ? c : { ...c, matches: placeLevel(c.matches) }) }));
+
+/** A level placed, at every depth (`placeLevel`). */
+export const placeLevel = (ms: Match[]): Match[] => rehost(placeIn(ms));
+
+const placeProjection = (p: Projection): Projection => p.type !== "composite" ? p : {
+    type: "composite",
+    components: p.components.map(c => c.type === "specification" ? { ...c, matches: placeLevel(c.matches), projection: placeProjection(c.projection) } : c)
+};
+
+/** The specification placed (`Specification.place`). */
+export const place = (s: Specification): Specification =>
+    ({ given: s.given, matches: placeLevel(s.matches), projection: placeProjection(s.projection) });
+
+/**
+ * The feeds of option B (`placedFeeds`, jinaga-spec#156): placed, then cut at
+ * what each condition depends on. Checked on the feed vectors; not yet a
+ * read's or a rule's feeds.
+ */
+export const placedFeedsOf = (specification: Specification): Specification[] => dependentFeedsOf(place(specification));
 
 export function buildFeeds(specification: Specification): Specification[] {
     // The theorems assume every descendant is well formed (`isWellFormedDeep`).

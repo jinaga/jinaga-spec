@@ -72,6 +72,59 @@
             "labelRight": "a"}]}],
         "exists": true}]}],
     "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]}},
+  "placedFeeds":
+  [{"text":
+    "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n    ]\n    y2: Mirror [\n        y2->account: Account = a\n    ]\n    y: Freeze [\n        y->account: Account = a\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Account", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
+         "labelRight": "p1"}]},
+      {"unknown": {"type": "Mirror", "name": "y2"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Freeze", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
+         "labelRight": "a"}]}],
+     "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]}},
+   {"text":
+    "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n    ]\n    y2: Mirror [\n        y2->account: Account = a\n        !E {\n            y: Freeze [\n                y->account: Account = a\n            ]\n        }\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Account", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
+         "labelRight": "p1"}]},
+      {"unknown": {"type": "Mirror", "name": "y2"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
+         "labelRight": "a"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Freeze", "name": "y"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
+             "labelRight": "a"}]}],
+         "exists": false}]}],
+     "given":
+     [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n    ]\n    y2: Mirror [\n        y2->account: Account = a\n    ]\n    y: Freeze [\n        y->account: Account = a\n    ]\n}\n",

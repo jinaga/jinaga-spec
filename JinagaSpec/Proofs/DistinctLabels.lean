@@ -35,8 +35,9 @@ solutions in correspondence (`Corresponds.bind`).
   the transformations after the renaming keep each label declared once, so
   renaming once, on entry, suffices.
 
-Renaming does not keep `ConnectedDescendants`, which reads labels by name
-(`vectors/distinct-labels/two-chains-share-a-name.json`, `docs/findings.md`).
+`ConnectedDescendants` reads the specification renamed apart: read by name,
+renaming would not keep it (`vectors/distinct-labels/two-chains-share-a-name.json`,
+`docs/findings.md`).
 -/
 namespace JinagaSpec
 

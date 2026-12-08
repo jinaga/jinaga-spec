@@ -1767,7 +1767,10 @@ condition that declares `y`. `isConnectedDeep` counts the two `y`s as one
 label and accepts it; its one feed is the product of the two chains, and
 binds `y` twice. Renamed, the `y`s are `y` and `y2`, and `isConnectedDeep`
 refuses it, as it should. So a port checks connectivity after renaming
-(`feed-builder.ts`). jinaga.js refuses the vector: the clause of its
+(`feed-builder.ts`), and, since the review of jinaga-spec#156 option B
+(`noted-comments-share-a-name`, connected by name and not renamed),
+`isConnectedDeep` itself reads the specification renamed apart; the
+renaming now keeps it trivially. jinaga.js refuses the vector: the clause of its
 `detectDisconnectedSpecification` that reads each feed reads the feeds
 `feedsOf` builds, which `feedsOf` renames first. Its clause over descendants
 runs before renaming, as `isConnectedDeep`'s does here.
@@ -6465,6 +6468,100 @@ a re-sync of stored bookmarks.
   child's unit needs gives feeds that no writing of the rule has.
 * `buildFeeds` is not switched until statements 1 to 5 are proved. A switch
   changes feed hashes on the wire, so it should happen once, with the proofs.
+
+### Option B: refuse products, place, then cut at dependencies (jinaga-spec#156, 2026-12-08)
+
+**The problem left by option 2.** Cut at what each condition depends on, an
+excluding feed still depends on which match its condition is written on: the
+cut keeps what the host's unit needs. `hidden-comment-on-a-deleted-document`
+written with the deletion on the comment (`moved`) has the hiding's feed
+{d, c !x, h}, written on the document {d !x, c, h}
+(`movedSameKeysUnplaced: false`). And a read whose level is a product has
+feeds no writing of a rule joins.
+
+**Option B.** Two checks, then a placement, then the cut.
+
+* Both checks read the specification renamed apart (`withDistinctLabels`):
+  sibling conditions may reuse a label, and `level` would join their units by
+  it (`sibling-notes-share-a-name`, `noted-comments-share-a-name`, from the
+  review).
+* `isProductFree` (`ProductFree.lean`): at every level (the specification's
+  matches, a child's in the context of its parent's units, a negative
+  condition's in the context of the units around it), the units are joined
+  by path conditions among them, a given joining nothing. Refuses
+  `tagged-documents-product`, `child-joined-only-through-a-given` and
+  `documents-unless-the-group-is-closed` (`d: Doc [ d->group = g,
+  !E { x: Closed [ x->group = g ] } ]`): join the closure through a match, or
+  read it separately.
+* `isBridged`: each negative condition, the units it names, and the units
+  that do not reach one of those by path conditions, are joined. Refuses
+  `rule-feed-not-joined` written author first, which is connected as
+  written, and `keyless-hiding`. By inspection, not proved, neither check
+  reads the order or the host.
+* `Specification.place` (`Place.lean`): each existential condition, negative
+  or positive, at every level, moves to the last match of its level that it
+  names, in the order written, or the first if it names none. On a scoped
+  specification the last named match is the deepest one named, when there is
+  one, since a match is written after every match it names. Placements are
+  alike up to the order of the conditions on a match: `rehost` keeps the
+  order written, so their feed keys are equal as sets, on the vectors (not
+  proved).
+* `placedFeeds = dependentFeeds ∘ place`.
+
+**Proved.** `isLinked_iff`, `isProductFree_iff`, `isBridged_iff`; and
+`place_correct` (`Proofs/Place.lean`): when the specification and each child
+specification are well formed, the placed specification reads what the
+specification reads. A level is a conjunction (`evalMatches_iff`), an
+existential condition's truth does not read its host (`holds_host`), and a
+moved condition stays in scope, since every label it names is bound at its new
+host (`hostOf_ge`, `scopedMatches_restrict`); it moves only earlier, never past
+the match it was written on (`named_le`, `hostOf_le`), so it stays well named
+(`rehost_scoped`). So `rehost` keeps a level's solutions (`rehost_mem`), and
+`placeLevel` every level's (`placeLevel_mem`).
+
+**Checked.**
+`placedFeeds` passes every statement `check-feeds` checks of a dependent cut
+(cover, page, deferral, antitone, reordered and moved keys, writing keys) on
+every product-free, bridged feed vector, and no feed of `placedFeeds` there is
+a product (`isLinked`), which is what the checks are for; that is not proved.
+In [the #156 experiment](https://github.com/jinaga/jinaga-spec/issues/156#issuecomment-7499518783), not reproducible from this repository, a corpus of 290
+specifications, 211 product-free and bridged, 206 small enough to enumerate,
+gave one class of feed keys under `placedFeeds` over every placement and
+order of each; 25 had more than one under `dependentFeeds` unplaced.
+
+**Rejected, each a mutant caught by a named vector.**
+
+* No placement (option 2 as is): `hidden-comment-on-a-deleted-document`,
+  `candidate-taken` (`moved` keys differ).
+* Only negative conditions move: `candidate-taken`, whose mirror condition is
+  positive. A positive condition left on its host joins the level there.
+* The host counts as a named match: `hidden-comment-on-a-deleted-document`.
+  Then a condition written on a later match stays there, and its placement
+  depends on how it was written.
+* Option 3, the excluding feed at the context and the whole level,
+  unfiltered: `hidden-comment-on-a-deleted-document` and 11 more (deferral:
+  a new client gets the hidings of a deleted document's comments).
+* Option 5, every condition walked before in the unit kept as a filter:
+  `deleted-or-archived`, `archived-or-deleted` (the two orders' keys differ).
+* A given joining the level (`productFree` mutant): `tagged-documents-product`,
+  `child-joined-only-through-a-given`, `rule-feed-not-joined`.
+* No `isBridged`, or bridging to the whole level: `rule-feed-not-joined`.
+* Option 4 (the path closure of what a condition names, without states) is
+  the existing mutant "a needed match without the states of its conditions",
+  caught by `hidden-comment-on-a-deleted-document`.
+
+**Not proved.** The statements the switch needs were never
+proved for `dependentFeeds` (option 2's open items), so none transfers to
+`placedFeeds` yet: cover, deferral, locality, nodup, renaming, and that the
+feed keys of a read are invariant under each `ReadStep` and under placement.
+
+**jinaga.js.** jinaga.js makes neither check: `run-vectors.ts` requires it to
+build and register the feeds of every well-formed, connected vector, and it
+does for `tagged-documents-product`, `child-joined-only-through-a-given` and
+`rule-feed-not-joined`. Its distribution rules intersect a product's feeds
+with the rule's (`intersectSpecificationWithDistributionRule`,
+`src/specification/specification-intersection.ts`), which option B would
+refuse instead. Recorded only; not filed.
 
 ## Where the proof effort went
 

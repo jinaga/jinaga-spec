@@ -51,7 +51,8 @@ def wellFormedCaseToJson (c : WellFormedCase) : Json :=
     ("specification", specificationToJson c.spec),
     ("text", describeSpecification c.spec),
     ("violates", Json.arr (c.violates.map Json.str).toArray),
-    ("expected", Json.mkObj [("wellFormed", isWellFormedDeep c.spec), ("connected", isConnectedDeep c.spec)])]
+    ("expected", Json.mkObj [("wellFormed", isWellFormedDeep c.spec), ("connected", isConnectedDeep c.spec),
+      ("productFree", isProductFree c.spec), ("bridged", isBridged c.spec)])]
 
 /-- The vector's verdict comes from the oracle, but each case states which rules
 a reader expects it to violate, and a disagreement is an error, not a vector.
@@ -60,11 +61,39 @@ on every vector. A case's intent is checked against it only when the case is
 well formed, since one that is not may be disconnected too, and its `violates`
 need not say so. -/
 def checkIntent (c : WellFormedCase) : IO Unit := do
-  let wellFormed := c.violates.all (· == "connected")
+  let wellFormed := c.violates.all (["connected", "productFree", "bridged"].contains ·)
   if isWellFormedDeep c.spec != wellFormed then
     throw <| IO.userError s!"{c.name}: the oracle says wellFormed={isWellFormedDeep c.spec}, but the case violates {c.violates}"
   if wellFormed && isConnectedDeep c.spec == c.violates.contains "connected" then
     throw <| IO.userError s!"{c.name}: the oracle says connected={isConnectedDeep c.spec}, but the case violates {c.violates}"
+  -- Option B's checks (jinaga-spec#156) are stated of connected cases only: a
+  -- disconnected one is a product too, and its `violates` need not say so.
+  if wellFormed && isConnectedDeep c.spec &&
+      (isProductFree c.spec == c.violates.contains "productFree" || isBridged c.spec == c.violates.contains "bridged") then
+    throw <| IO.userError s!"{c.name}: the oracle says productFree={isProductFree c.spec}, bridged={isBridged c.spec}, but the case violates {c.violates}"
+
+/-- Mutants of option B's checks (jinaga-spec#156), each a check of whether a
+specification is product-free and bridged. -/
+def productMutants : List (String × (Specification → Bool)) := [
+  ("a given joins the matches it is joined to",
+    fun s => s.levels.all fun x => match (x.1 ++ level x.2).map (·.unknown.name) with
+      | [] => true
+      | y :: rest => (y :: rest).all (closure (pathEdges (x.1 ++ level x.2)) y).contains),
+  ("no bridged check", isProductFree),
+  ("a negative condition need only be joined to the whole level", fun s => isProductFree s &&
+    s.levels.all fun x => (negativesOf x.2).all fun ns => isLinked (x.1 ++ level x.2 ++ level ns)),
+  ("read by name, not renamed apart", fun s =>
+    s.levels.all (fun x => isLinked (x.1 ++ level x.2)) &&
+      s.levels.all fun x => (negativesOf x.2).all fun ns => isLinked (bridge x.1 x.2 ns))]
+
+/-- Each mutant of option B's checks disagrees with them on some well-formed,
+connected vector. -/
+def checkProductMutants (cases : List WellFormedCase) : IO Unit := do
+  for (label, mu) in productMutants do
+    unless cases.any (fun c => isWellFormedDeep c.spec && isConnectedDeep c.spec &&
+        mu c.spec != (isProductFree c.spec && isBridged c.spec)) do
+      throw <| IO.userError s!"no well-formedness vector catches the product mutant \"{label}\""
+    IO.println s!"  mutant \"{label}\": caught by {(cases.filter fun c => isWellFormedDeep c.spec && isConnectedDeep c.spec && mu c.spec != (isProductFree c.spec && isBridged c.spec)).map (·.name)}"
 
 /-- Each mutant of the connectivity check disagrees with `isConnectedDeep` on
 some well-formed vector, and `connectedWith {}` is `isConnectedDeep` on all of
@@ -264,6 +293,14 @@ def feedVector (c : FeedCase) : Json :=
     | some t => [("reordered", specificationToJson t), ("reorderedText", Json.str (describeSpecification t)),
       ("reorderedSameKeys", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t))),
       ("reorderedSameKeysAsWritten", Json.bool (sameSet (keys buildFeeds c.spec) (keys buildFeeds t)))]
+  -- The same read with its conditions on other matches (option B): whether
+  -- its feeds have the same keys, placed and cut at what each condition
+  -- depends on, and cut there unplaced.
+  let moved := match c.moved with
+    | none => []
+    | some t => [("moved", specificationToJson t), ("movedText", Json.str (describeSpecification t)),
+      ("movedSameKeys", Json.bool (sameSet (keys placedFeeds c.spec) (keys placedFeeds t))),
+      ("movedSameKeysUnplaced", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t)))]
   Json.mkObj [
     ("name", c.name),
     ("description", c.description),
@@ -276,9 +313,10 @@ def feedVector (c : FeedCase) : Json :=
     ("expected", Json.mkObj (renamed ++ [
       ("feeds", Json.arr ((buildFeeds s).map inverseToJson).toArray),
       ("dependentFeeds", Json.arr ((dependentFeeds s).map inverseToJson).toArray),
+      ("placedFeeds", Json.arr ((placedFeeds s).map inverseToJson).toArray),
       ("built", Lean.toJson (walkBuilt s)),
       ("delivered", Json.arr (((delivered s c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
-      ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered))]
+      ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered ++ moved))]
 
 /-- Random specifications shaped like an application's, each with a graph on
 which every one of at least three levels delivers a fact, from a fixed seed. -/
@@ -1467,7 +1505,8 @@ def main (args : List String) : IO Unit := do
       throw <| IO.userError s!"split case {c.name} is not well-formed"
     IO.FS.writeFile (splitDir / s!"{c.name}.json") ((caseToJson c).pretty ++ "\n")
   checkConnectedMutants
-  for c in wellFormedCases do
+  checkProductMutants (wellFormedCases ++ productCases)
+  for c in wellFormedCases ++ productCases do
     checkIntent c
     IO.FS.writeFile (wfDir / s!"{c.name}.json") ((wellFormedCaseToJson c).pretty ++ "\n")
   let feedAll := feedCases ++ randomFeedCases 6 ++ randomFeedCases 3 genChildSpec 12 "random-children"

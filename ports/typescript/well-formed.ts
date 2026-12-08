@@ -20,7 +20,8 @@
 // given no match uses is allowed (jinaga/jinaga-spec#60). It reads the feeds from
 // ./feed-builder.ts, which is the one dependency of this file.
 
-import { asFeed, feedsOf, paths } from "./feed-builder.ts";
+import { asFeed, children, feedsOf, freeLabels, level, negativesOf, paths } from "./feed-builder.ts";
+import { withDistinctLabels } from "./distinct-labels.ts";
 
 export interface Label { name: string; type: string }
 export interface Role { name: string; predecessorType: string }
@@ -171,6 +172,74 @@ export const isJoined = (f: Specification): boolean =>
  * emits is joined (`ConnectedDescendants`).
  */
 export function isConnectedDeep(specification: Specification): boolean {
-    return descendants(specification).every(d => isConnected(asFeed(d.given, d.matches))) &&
-        feedsOf(specification as any).every(isJoined);
+    // Renamed apart first (`withDistinctLabels`): a reused label joins nothing.
+    const renamed = withDistinctLabels(structuredClone(specification)) as Specification;
+    return descendants(renamed).every(d => isConnected(asFeed(d.given, d.matches))) &&
+        feedsOf(renamed as any).every(isJoined);
 }
+
+/*
+ * Product-free specifications (JinagaSpec/ProductFree.lean, jinaga-spec#156
+ * option B), each over the specification renamed apart (`withDistinctLabels`):
+ * sibling conditions may reuse a label, which `level` would join by. A level is the specification's matches, a child
+ * specification's in the context of its parent's units, or a negative
+ * condition's in the context of the units around it. `isProductFree`: at every
+ * level, its units and its context's are joined by their path conditions, a
+ * given joining nothing. `isBridged`: each negative condition, the units it
+ * names, and the units that depend on none of those, are joined.
+ */
+
+/** The path conditions among the matches' own labels: a given joins nothing (`edgesAmong`). */
+const edgesAmong = (ms: Match[]): [string, string][] => {
+    const own = ms.map(m => m.unknown.name);
+    return ms.flatMap(m => m.conditions.flatMap(c => c.type === "path" && own.includes(c.labelRight)
+        ? [[m.unknown.name, c.labelRight] as [string, string]] : []));
+};
+
+/** Every unknown is in the first one's class of the path conditions among them (`isLinked`). */
+export function isLinked(ms: Match[]): boolean {
+    const own = ms.map(m => m.unknown.name);
+    if (own.length === 0) return true;
+    const eqs = edgesAmong(ms);
+    const reached = new Set([own[0]]);
+    for (let i = 0; i <= eqs.length; i++)
+        for (const [a, b] of eqs) { if (reached.has(a)) reached.add(b); else if (reached.has(b)) reached.add(a); }
+    return own.every(x => reached.has(x));
+}
+
+type Level = [Match[], Match[]];
+const levelsOf = (X: Match[], ms: Match[]): Level[] =>
+    [[X, ms], ...negativesOf(ms as any).flatMap(ns => levelsOf([...X, ...level(ms as any) as Match[]], ns as Match[]))];
+const projectionLevels = (X: Match[], p: Projection): Level[] =>
+    children(p as any).flatMap(c => [...levelsOf(X, c.matches as Match[]),
+        ...projectionLevels([...X, ...level(c.matches as any) as Match[]], c.projection as Projection)]);
+
+/** Every level of the specification, with its context (`Specification.levels`). */
+export const levels = (s: Specification): Level[] =>
+    [...levelsOf([], s.matches), ...projectionLevels(level(s.matches as any) as Match[], s.projection)];
+
+/** No level is a product (`isProductFree`). */
+export const isProductFree = (s: Specification): boolean =>
+    levels(withDistinctLabels(structuredClone(s)) as Specification).every(([X, ms]) => isLinked([...X, ...level(ms as any) as Match[]]));
+
+/** The labels of the matches that reach one of `named` by path conditions, through others of them (`dependents`). */
+const dependents = (ms: Match[], named: string[]): string[] => {
+    const xs: string[] = [];
+    for (let i = 0; i < ms.length; i++)
+        xs.push(...ms.filter(m => !xs.includes(m.unknown.name) && m.conditions.some(c =>
+            c.type === "path" && (named.includes(c.labelRight) || xs.includes(c.labelRight)))).map(m => m.unknown.name));
+    return xs;
+};
+
+/** What a negative condition must be joined to (`bridge`). */
+export const bridge = (X: Match[], ms: Match[], ns: Match[]): Match[] => {
+    const U = [...X, ...level(ms as any) as Match[]];
+    const own = U.map(u => u.unknown.name);
+    const named = freeLabels({ type: "existential", exists: false, matches: ns as any }).filter(x => own.includes(x));
+    const deps = dependents(U, named);
+    return [...U.filter(u => named.includes(u.unknown.name) || !deps.includes(u.unknown.name)), ...level(ns as any) as Match[]];
+};
+
+/** Each negative condition is joined to what it does not depend on (`isBridged`). */
+export const isBridged = (s: Specification): boolean =>
+    levels(withDistinctLabels(structuredClone(s)) as Specification).every(([X, ms]) => negativesOf(ms as any).every(ns => isLinked(bridge(X, ms, ns as Match[]))));

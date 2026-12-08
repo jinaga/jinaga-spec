@@ -1,5 +1,6 @@
 import JinagaSpec.Feeds
 import JinagaSpec.Inverse
+import JinagaSpec.DistinctLabels
 
 /-!
 # Connected descendants
@@ -57,14 +58,16 @@ def isJoined (f : Specification) : Bool :=
   isConnected f && isConnected (asFeed f.given (f.matchList.map Match.paths))
 
 /-- Every descendant is connected over the givens it uses, and every feed is
-joined. -/
+joined, the specification renamed apart (`withDistinctLabels`), as a port
+renames it before it builds feeds: sibling conditions may reuse a label,
+which joins nothing (jinaga-spec#156, `noted-comments-share-a-name`). -/
 def ConnectedDescendants (s : Specification) : Prop :=
-  (∀ d ∈ s.descendants, isConnected (asFeed d.given d.matchList) = true) ∧
-  ∀ f ∈ buildFeeds s, isJoined f = true
+  (∀ d ∈ (withDistinctLabels s).descendants, isConnected (asFeed d.given d.matchList) = true) ∧
+  ∀ f ∈ buildFeeds (withDistinctLabels s), isJoined f = true
 
 /-- The check that decides `ConnectedDescendants` (`isConnectedDeep_iff`). -/
 def isConnectedDeep (s : Specification) : Bool :=
-  s.descendants.all (fun d => isConnected (asFeed d.given d.matchList)) &&
-  (buildFeeds s).all isJoined
+  (withDistinctLabels s).descendants.all (fun d => isConnected (asFeed d.given d.matchList)) &&
+  (buildFeeds (withDistinctLabels s)).all isJoined
 
 end JinagaSpec

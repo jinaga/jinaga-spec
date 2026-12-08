@@ -26,6 +26,26 @@
  "givens": {"c": 1},
  "expected":
  {"results": [[1], [2]],
+  "placedFeeds":
+  [{"text":
+    "(c: Comment) {\n    p: Post [\n        p = c->post: Post\n    ]\n    o: Comment [\n        o->post: Post = p\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Post", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Post", "name": "post"}],
+         "rolesLeft": [],
+         "labelRight": "c"}]},
+      {"unknown": {"type": "Comment", "name": "o"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Post", "name": "post"}],
+         "labelRight": "p"}]}],
+     "given":
+     [{"label": {"type": "Comment", "name": "c"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(c: Comment) {\n    p: Post [\n        p = c->post: Post\n    ]\n    o: Comment [\n        o->post: Post = p\n    ]\n}\n",
