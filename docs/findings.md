@@ -6880,31 +6880,38 @@ the others, not only through a given; and no excluding feed in canonical
 order is a product. `bridge`, `dependents` and the `Bridged` read on
 `Specification.levels` in canonical order are deleted.
 
-The candidates, on the same 20,000 random seeds (scratch, not reproducible
-from this repository). "Accepted" counts the specifications both checks
-accept; "products", those of them with a product feed; "refused" and
-"accepted" (new), the change against today's check; "feeds changed", the
-specifications whose feeds differ.
+The candidates, from the experiment's report (scratch, not reproducible from
+this repository; the prototype is gone). "Products" counts the specifications
+a candidate accepts with a product feed, on the named vectors and then on
+20,000 random seeds. "Refused / accepted" is the change against today's check
+among the random product-free specifications. "Cost" is the change in the
+matches the feeds hold. "Invariance" is the number of writings (of 9,500)
+whose `readKey` differs from the read's.
 
-| fix | what changes | accepted | products | newly refused | newly accepted | feeds changed |
+| fix | what changes | products, vectors | products, random | refused / accepted | cost | invariance |
 |---|---|---|---|---|---|---|
-| today | the check on each condition's level, in canonical order | 5,001 | 6 | | | |
-| A | `Bridged` reads only the units placed up to the condition's host | 5,592 | 0 | 6 | 597 | 0 |
-| B1, B2 | two variants of the experiment's B | 4,966; 4,969 | 3; 0 | 45; 40 | 10; 8 | 97; 88 |
-| C | the order's candidates include a match joined to a placed one through a positive condition's matches | 5,016 | 1 | 0 | 15 | 26 |
-| D | an excluding feed takes the positive conditions that join its parts | 5,001 | 0 | 0 | 0 | 12 |
-| E | the experiment's E | 5,012 | 0 | 2 | 13 | 33 |
-| **F** | **`Bridged`: every feed of `canonFeeds` is joined** | **6,166** | **0** | **6** | **1,171** | **0** |
-| C+F | C's order, F's check | | | | | |
+| today | the check on each condition's level, in canonical order | 1 | 6 | | | 0 |
+| A | `Bridged` on the prefix up to each negative condition's host | 0 | 0 | 6 / 597 | +0 | |
+| B1 | a positive condition is a hyperedge of the order; a unit counts as joined once the condition names a placed unit | 0 | 3 | 45 / 10 | | |
+| B2 | the same hyperedge; a unit counts as joined only once every other unit it names is placed | 0 | 0 (refuted by a hand-built read whose hub is reached through a region) | 40 / 8 | | |
+| C | a unit that would complete a negative condition is left out of the candidates while the prefix with it would be a product, unless every remaining unit is | 0 | 1 (seed 16487) | 0 / 15 | | 0 |
+| D | an excluding feed also takes later matches, with what they need, while each lowers its number of parts | 0 | 0 | 0 / 0 | breaks `feeds_defer` on the vector itself | 0 |
+| E | prefer the units whose placement leaves the prefix joined | 0 | 0 (no guarantee) | 2 / 13 | | 0 |
+| **F** | **`Bridged`: every feed of `canonFeeds` is joined** | **0** | **0** | **6 / 1,171** | **+0** | |
+| C+F | C's order, F's check | 0 | 0 | 1 / 1,624 | 78,114 → 80,168 matches (+2.6%, 512 specifications larger) | 0 |
 
 F refuses only the six specifications with a real product feed, accepts
 1,171 that the old check refused although none of their feeds is a product,
-makes no product, and changes no feed. A and the combinations with A also
-make none, but accept fewer; C, D and E change feeds, so they reopen R1
-(`canonFeeds_writing`); C alone still makes a product (it does not help this
-vector: the link still comes after the message). C+F, C's order with F's
-check, would accept the reads C joins and F would otherwise refuse; it is an
-optional follow-up, since it changes the order and so the feeds.
+makes no product by construction, and changes no feed, so it costs nothing
+and leaves `canonFeeds_writing` as it is. A also costs nothing and makes no
+product, but refuses reads whose feeds are all joined (it accepts 574
+fewer). B1 still makes products, and B2 is refuted by a hand-built read. C
+and E change the order, so they reopen R1 (`canonFeeds_writing`), though no
+writing differed in the measurement; C still makes a product, and E's zero
+is not a guarantee. D breaks deferral on the vector itself. C+F, C's order
+with F's check, newly accepts 453 more than F, at 2.6% more matches, and is an
+optional follow-up: it changes the order and so the feeds, and would need
+`canonFeeds_writing` proved again.
 
 Vectors. `deletion-joined-through-a-label` is now bridged: its deletion's
 excluding feed is `{d, x}`, and the tag comes after it, joined through the
