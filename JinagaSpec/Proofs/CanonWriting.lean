@@ -17,7 +17,7 @@ second's, so that the two labellings rank each label and its image alike. -/
 theorem Specification.ranked_writing {a b : Specification} {ρ : Name → Name} (hρ : a.LegalRenaming ρ)
     (h : (a.relabel ρ).sorted = b.sorted) :
     ∃ σ, a.LegalRenaming σ ∧ (a.relabel σ).sorted = b.sorted ∧
-      ∀ x ∈ a.unknowns, rankIn b.leafOrder (σ x) = rankIn a.leafOrder x := by
+      ∀ x ∈ a.domain, rankIn b.leafOrder (σ x) = rankIn a.leafOrder x := by
   obtain ⟨o, ho, hc⟩ := b.leafOrder_spec.1.unmap hρ.2 (Specification.cell_corr hρ h) b.cell_sub (p := []) rfl
     (fun _ h => nomatch h) (fun _ => Specification.unknowns_domain) a.unknowns_nodup b.unknowns_nodup
     (Specification.unknowns_corr hρ h)
@@ -30,9 +30,22 @@ theorem Specification.ranked_writing {a b : Specification} {ρ : Name → Name} 
     fun x hx y hy e => hβ.2 x hx y hy (hρ.2 _ (hD x hx) _ (hD y hy) e)⟩, ?_, fun x hx => ?_⟩
   · rw [← Specification.relabel_relabel (f := alignWith o a.leafOrder) (g := ρ) fun _ _ => rfl,
       Specification.sorted_relabel_congr hsort, h]
-  · have hnd := a.leafOrder_perm.nodup_iff.2 a.unknowns_nodup
-    have hndb := b.leafOrder_perm.nodup_iff.2 b.unknowns_nodup
-    obtain ⟨i, hi⟩ := mem_iff_indexIn.1 (a.leafOrder_perm.mem_iff.2 hx)
+  · have hndb := b.leafOrder_perm.nodup_iff.2 b.unknowns_nodup
+    by_cases hu : x ∉ a.unknowns
+    · -- A given: kept, and in neither leaf.
+      obtain ⟨l, hl, rfl⟩ : ∃ l ∈ a.given, l.name = x := by
+        rcases List.mem_append.1 hx with hx | hx
+        · exact Classical.byContradiction fun h => hu (mem_unknowns.2 ⟨hx, fun l hl e => h ⟨l, hl, e⟩⟩)
+        · exact List.mem_map.1 hx
+      have hgb : l ∈ b.given := (Specification.same_of_sorted h).1 ▸ hl
+      have hnone : ∀ {c : Specification} {y : Name}, (∃ l ∈ c.given, l.name = y) → indexIn y c.leafOrder = none :=
+        fun ⟨l, hl, e⟩ => Option.eq_none_iff_forall_ne_some.2 fun i hi =>
+          (mem_unknowns.1 (Specification.leafOrder_perm _ |>.mem_iff.1 (mem_iff_indexIn.2 ⟨i, hi⟩))).2 l hl e
+      simp only [rankIn, alignWith, hnone ⟨l, hl, rfl⟩, Option.bind_none, Option.getD_none, hρ.1 l hl,
+        hnone ⟨l, hgb, rfl⟩]
+      rw [ho, List.length_map, hpo.length_eq, a.leafOrder_perm.length_eq]
+    rw [Classical.not_not] at hu
+    obtain ⟨i, hi⟩ := mem_iff_indexIn.1 (a.leafOrder_perm.mem_iff.2 hu)
     have hlen : i < o.length := by
       rw [hpo.length_eq, ← a.leafOrder_perm.length_eq]; exact (List.getElem?_eq_some_iff.1 (getElem?_indexIn hi)).1
     have hb : b.leafOrder[i]? = some (ρ o[i]) := by rw [ho, List.getElem?_map, List.getElem?_eq_getElem hlen]; rfl
@@ -526,5 +539,63 @@ theorem canonLevel_relabel_lt : ∀ (n : Nat) {σ : Name → Name} {D : List Nam
       rw [names_canonLevel] at this
       exact hr _ (declared_of_existential hcn (declared_existential ▸
         (names_sublist ns).subset ((orderedNames_perm rank C ns).subset this)))
+
+theorem canonLevel_relabel {σ : Name → Name} {D : List Name} {rank rank' : Name → Nat} {ctx : List Name}
+    {ms : List Match} (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b) (hD : ∀ x ∈ ctx ++ labelsOf ms, x ∈ D)
+    (hr : ∀ x ∈ declaredMatches ms, rank' (σ x) = rank x) :
+    canonLevel rank' (ctx.map σ) (ms.map (relabelMatch σ)) = (canonLevel rank ctx ms).map (relabelMatch σ) :=
+  canonLevel_relabel_lt _ (Nat.lt_succ_self _) hinj hD hr
+
+/-! ## Child specifications -/
+
+section Children
+
+variable {σ : Name → Name} {D : List Name} {rank rank' : Name → Nat}
+  (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b) (hr : ∀ x ∈ D, rank' (σ x) = rank x)
+include hinj hr
+
+mutual
+  /-- **Each child specification in canonical order reads no name.** -/
+  theorem canonProjection_relabel : ∀ (ctx : List Name) (p : Projection), (∀ x ∈ ctx ++ p.allLabels, x ∈ D) →
+      canonProjection rank' (ctx.map σ) (relabelProjection σ p) = relabelProjection σ (canonProjection rank ctx p)
+    | _, .fact _, _ => rfl
+    | ctx, .composite cs, hD => by
+      simp only [canonProjection, relabelProjection, Projection.allLabels] at hD ⊢
+      rw [canonComponents_relabel ctx cs hD]
+
+  theorem canonComponents_relabel : ∀ (ctx : List Name) (cs : List Component), (∀ x ∈ ctx ++ Component.allLabelsList cs, x ∈ D) →
+      canonComponents rank' (ctx.map σ) (relabelComponents σ cs) = relabelComponents σ (canonComponents rank ctx cs)
+    | _, [], _ => rfl
+    | ctx, .specification n ms p :: cs, hD => by
+      simp only [Component.allLabelsList, Component.allLabels, List.mem_append] at hD
+      have hms : ∀ x ∈ ctx ++ labelsOf ms, x ∈ D := fun x hx => by
+        simp only [labelsOf, List.mem_append] at hx
+        rcases hx with h | h | h
+        · exact hD x (.inl h)
+        · exact hD x (.inr (.inl (.inl (.inl h))))
+        · exact hD x (.inr (.inl (.inl (.inr h))))
+      have hrn : ∀ m ∈ ms, rank' (σ m.unknown.name) = rank m.unknown.name := fun m hm =>
+        hr _ ((level_dom hms).2.1 m hm)
+      have hon : ∀ x ∈ ctx ++ orderedNames rank ctx ms ++ p.allLabels, x ∈ D := fun x hx => by
+        simp only [List.mem_append] at hx
+        rcases hx with (hx | hx) | hx
+        · exact hD x (.inl hx)
+        · obtain ⟨m, hm, rfl⟩ := List.mem_map.1 ((orderedNames_perm rank ctx ms).subset hx)
+          exact (level_dom hms).2.1 m hm
+        · exact hD x (.inr (.inl (.inr hx)))
+      simp only [relabelComponents, canonComponents, relabelMatches_eq]
+      rw [canonLevel_relabel hinj hms fun x hx => hr x (hms x (List.mem_append_right _ (by
+          rw [labelsOf, declaredInMatches_eq]; exact List.mem_append_left _ hx))),
+        orderedNames_relabel hinj hms hrn, ← List.map_append, canonProjection_relabel _ p hon,
+        canonComponents_relabel ctx cs fun x hx => (List.mem_append.1 hx).elim (fun h => hD x (.inl h))
+          fun h => hD x (.inr (.inr h))]
+    | ctx, .fact n l :: cs, hD | ctx, .field n l _ :: cs, hD | ctx, .hash n l :: cs, hD => by
+      simp only [Component.allLabelsList, List.mem_append] at hD
+      simp only [relabelComponents, canonComponents,
+        canonComponents_relabel ctx cs fun x hx => (List.mem_append.1 hx).elim (fun h => hD x (.inl h))
+          fun h => hD x (.inr (.inr h))]
+end
+
+end Children
 
 end JinagaSpec
