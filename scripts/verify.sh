@@ -32,7 +32,7 @@ if grep -q sorryAx "$tmp/out.txt"; then echo "one of the checked theorems depend
 echo "== Vectors are up to date"
 lake build vectors
 tmp="$(mktemp -d)"; lake exe vectors "$tmp" | grep "mutant"
-for kind in split well-formed inverse cascade feeds content distinct-labels fact-read normal-form feed-stream feed-identity established chain; do
+for kind in split well-formed inverse cascade feeds content distinct-labels fact-read normal-form feed-stream feed-identity established chain polar-chain; do
   diff -r "$tmp/$kind" "vectors/$kind" || { echo "vectors/$kind is out of date: run lake exe vectors"; exit 1; }
 done
 echo "vectors match the oracle"
@@ -63,7 +63,7 @@ echo "== Content, fact read and stream vectors against the TypeScript reference 
   npm run --silent feed-stream | grep -E "stream vectors pass|stream mutants|FAIL"
   npm run --silent normal-form | grep -E "normal form vectors pass|normal form mutants|FAIL"
   npm run --silent established | grep -E "established feed vectors pass|established feed request mutants|FAIL"
-  npm run --silent chain | grep -E "chain vectors pass|FAIL"
+  npm run --silent chain | grep -E "polar chain vectors pass|FAIL"
   JINAGA_JS="$jinaga" npm run --silent feed-identity | grep -E "feed identity vectors pass|FAIL"
   # Checked against jinaga.js's hashing primitives too, when $jinaga is a checkout.
   JINAGA_JS="$jinaga" npm run --silent content-hash | grep -E "content-hash vectors pass|FAIL"

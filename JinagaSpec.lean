@@ -139,3 +139,4 @@ import JinagaSpec.Chain
 import JinagaSpec.Proofs.Chain
 import JinagaSpec.Proofs.ChainFeeds
 import JinagaSpec.ChainCases
+import JinagaSpec.PolarCases
