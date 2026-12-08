@@ -203,40 +203,40 @@ section Walk
 variable {G : Graph} {env : Env} (Out : List (List Match))
 
 /-- Every feed the walk from `Q`, with `negs` to walk, produces is in `Out`. -/
-def Reached (k : List Match → List (List Match)) (c : Cut) (Q : List Match) (negs : List (List Match)) : Prop :=
-  ∀ F ∈ negFeeds false k c Q negs, F ∈ Out
+def Reached (dep : Bool) (k : List Match → List (List Match)) (c : Cut) (Q : List Match) (negs : List (List Match)) : Prop :=
+  ∀ F ∈ negFeeds dep k c Q negs, F ∈ Out
 
-def ReachedL (k : List Match → List (List Match)) (X P before ms : List Match) : Prop :=
-  ∀ F ∈ levelFeeds false k X P before ms, F ∈ Out
+def ReachedL (dep : Bool) (k : List Match → List (List Match)) (X P before ms : List Match) : Prop :=
+  ∀ F ∈ levelFeeds dep k X P before ms, F ∈ Out
 
-variable {Out}
+variable {Out} {dep : Bool}
 
 theorem ReachedL.unit {k : List Match → List (List Match)} {X P before : List Match} {m : Match} {rest : List Match}
-    (h : ReachedL Out k X P before (m :: rest)) :
-    Reached Out (fun Q => levelFeeds false k X Q (before ++ [m]) rest) (Cut.unit X P before m) (P ++ level [m])
+    (h : ReachedL Out dep k X P before (m :: rest)) :
+    Reached Out dep (fun Q => levelFeeds dep k X Q (before ++ [m]) rest) (Cut.unit X P before m) (P ++ level [m])
       (negativesOf [m]) := by
   intro F hF; exact h F (by rw [levelFeeds]; exact hF)
 
-theorem ReachedL.done {k : List Match → List (List Match)} {X P before : List Match} (h : ReachedL Out k X P before []) :
+theorem ReachedL.done {k : List Match → List (List Match)} {X P before : List Match} (h : ReachedL Out dep k X P before []) :
     ∀ F ∈ k P, F ∈ Out := fun F hF => h F (by rw [levelFeeds]; exact hF)
 
-theorem Reached.done {k : List Match → List (List Match)} {c : Cut} {Q : List Match} (h : Reached Out k c Q []) :
+theorem Reached.done {k : List Match → List (List Match)} {c : Cut} {Q : List Match} (h : Reached Out dep k c Q []) :
     ∀ F ∈ k Q, F ∈ Out := fun F hF => h F (by rw [negFeeds]; exact hF)
 
 theorem Reached.emit {k : List Match → List (List Match)} {c : Cut} {Q N : List Match} {rest : List (List Match)}
-    (h : Reached Out k c Q (N :: rest)) : Q ++ level N ∈ Out :=
-  h _ (by rw [negFeeds_false]; exact List.mem_cons_self ..)
+    (h : Reached Out dep k c Q (N :: rest)) : (if dep then c.feed else Q) ++ level N ∈ Out :=
+  h _ (by rw [negFeeds_cons]; exact List.mem_cons_self ..)
 
 theorem Reached.filter {k : List Match → List (List Match)} {c : Cut} {Q N : List Match} {rest : List (List Match)}
-    (h : Reached Out k c Q (N :: rest)) : Reached Out k (c.next N none) (addLast (.existential false (level N)) Q) rest :=
-  fun F hF => h F (by rw [negFeeds_false]; exact List.mem_cons_of_mem _ (List.mem_append_left _ hF))
+    (h : Reached Out dep k c Q (N :: rest)) : Reached Out dep k (c.next N none) (addLast (.existential false (level N)) Q) rest :=
+  fun F hF => h F (by rw [negFeeds_cons]; exact List.mem_cons_of_mem _ (List.mem_append_left _ hF))
 
 theorem Reached.restore {k : List Match → List (List Match)} {c : Cut} {Q N N' : List Match}
-    {rest : List (List Match)} (h : Reached Out k c Q (N :: rest)) (hN' : N' ∈ negativesOf N) :
-    ReachedL Out (fun Q' => negFeeds false k (c.next N (some (Q'.drop Q.length))) Q' rest) (Q ++ level N)
-      (Q ++ level N) [] N' :=
+    {rest : List (List Match)} (h : Reached Out dep k c Q (N :: rest)) (hN' : N' ∈ negativesOf N) :
+    ReachedL Out dep (fun Q' => negFeeds dep k (c.next N (some (Q'.drop Q.length))) Q' rest)
+      ((if dep then c.feed else Q) ++ level N) (Q ++ level N) [] N' :=
   fun F hF => h F (by
-    rw [negFeeds_false]
+    rw [negFeeds_cons]
     exact List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_flatMap.mpr ⟨⟨N', hN'⟩, List.mem_attach .., hF⟩)))
 
 end Walk
@@ -344,7 +344,7 @@ theorem restore_prep {G : Graph} {env : Env} {G0 : List Name} {Q N N' : List Mat
 /-! ## The walk completes a context it can pass -/
 
 section Complete
-variable {G : Graph} {env : Env} {Out : List (List Match)}
+variable {G : Graph} {env : Env} {Out : List (List Match)} {dep : Bool}
 
 /-- The rest of a level is scoped after its first unit. -/
 theorem scoped_rest {G0 : List Name} {P : List Match} {m : Match} {rest : List Match}
@@ -413,7 +413,7 @@ theorem after_unit {G : Graph} {env : Env} {Out : List (List Match)} {G0 : List 
 
 mutual
   theorem walk_level (G0 : List Name) (k : List Match → List (List Match)) :
-      ∀ (X P before ms : List Match) (τP σ : Env), ReachedL Out k X P before ms → Hygiene G0 P [ms] →
+      ∀ (X P before ms : List Match) (τP σ : Env), ReachedL Out dep k X P before ms → Hygiene G0 P [ms] →
         τP ∈ evalMatches G env P →
         σ ∈ evalMatches G τP (level ms) → (∀ N ∈ negativesOf ms, Choosable G σ N) →
         ∃ Q' τ', Completion G env Out k P (declaredMatches ms) τP Q' τ' ∧ Agree (names (level ms)) σ τ' ∧
@@ -458,9 +458,9 @@ mutual
 
   /-- Passing the first pending negative condition, which can be passed. -/
   theorem walk_step (G0 : List Name) {k : List Match → List (List Match)} {c : Cut} {Q N : List Match}
-      {rest : List (List Match)} {τ : Env} (hR : Reached Out k c Q (N :: rest)) (h : Hygiene G0 Q (N :: rest))
+      {rest : List (List Match)} {τ : Env} (hR : Reached Out dep k c Q (N :: rest)) (h : Hygiene G0 Q (N :: rest))
       (hQ : Q ≠ []) (hτ : τ ∈ evalMatches G env Q) (hch : Choosable G τ N) :
-      ∃ c' Q' τ', Reached Out k c' Q' rest ∧ Hygiene G0 Q' rest ∧ Q' ≠ [] ∧ τ' ∈ evalMatches G env Q' ∧
+      ∃ c' Q' τ', Reached Out dep k c' Q' rest ∧ Hygiene G0 Q' rest ∧ Q' ≠ [] ∧ τ' ∈ evalMatches G env Q' ∧
         Agree (G0 ++ names Q) τ τ' ∧ (∀ x ∈ names Q, x ∈ names Q') ∧
         Within (names Q' ++ rest.flatMap declaredMatches) (names Q ++ (N :: rest).flatMap declaredMatches) := by
     rcases hch with hn | ⟨x, hx, N', hN', y, hy, hvy⟩
@@ -487,7 +487,7 @@ mutual
     exact Prod.Lex.left _ _ (Nat.lt_of_lt_of_le (sizeOf_negativesOf _ ‹_›) (le_maxSize (List.mem_cons_self ..)))
 
   theorem walk_neg (G0 : List Name) (k : List Match → List (List Match)) :
-      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (τ : Env), Reached Out k c Q negs → Hygiene G0 Q negs →
+      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (τ : Env), Reached Out dep k c Q negs → Hygiene G0 Q negs →
         Q ≠ [] → τ ∈ evalMatches G env Q → (∀ N ∈ negs, Choosable G τ N) →
         ∃ Q' τ', Completion G env Out k Q (negs.flatMap declaredMatches) τ Q' τ'
     | c, Q, [], τ, hR, _, _, hτ, _ =>
@@ -588,7 +588,7 @@ theorem level_agree' {S : List Name} {e e' : Env} {N : List Match} (hag : Agree 
 mutual
   theorem evd_level (G0 : List Name) (H : ∀ F ∈ Out, ∀ τ ∈ evalMatches G env F, Settled B τ)
       (k : List Match → List (List Match)) :
-      ∀ (X P before ms : List Match) (τP σ : Env), ReachedL Out k X P before ms → Hygiene G0 P [ms] →
+      ∀ (X P before ms : List Match) (τP σ : Env), ReachedL Out false k X P before ms → Hygiene G0 P [ms] →
         τP ∈ evalMatches G env P → σ ∈ evalMatches G τP (level ms) → EvD G B σ ms
     | X, P, before, [], τP, σ, _, _, _, _ => by
       rw [EvD]; intro L1 N L2 hL; simp [negativesOf, flatten, flattenMatches] at hL
@@ -635,7 +635,7 @@ mutual
 
   theorem evd_neg (G0 : List Name) (H : ∀ F ∈ Out, ∀ τ ∈ evalMatches G env F, Settled B τ)
       (k : List Match → List (List Match)) :
-      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (τ : Env), Reached Out k c Q negs → Hygiene G0 Q negs →
+      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (τ : Env), Reached Out false k c Q negs → Hygiene G0 Q negs →
         Q ≠ [] → τ ∈ evalMatches G env Q → ∀ L1 N L2, negs = L1 ++ N :: L2 → (∀ N0 ∈ L1, evalMatches G τ N0 = []) →
         evalMatches G τ N ≠ [] → ∀ x ∈ evalMatches G τ (level N), ValidL G x N →
           SettledOn B (names (level N)) x ∧ ∀ N' ∈ negativesOf N, ∀ y ∈ evalMatches G x (level N'), EvD G B y N'
@@ -676,7 +676,7 @@ end Evidence
 /-! ## The walk delivers every valid canceller -/
 
 section Positive
-variable {G : Graph} {B : List Fact} {env : Env} {Out : List (List Match)}
+variable {G : Graph} {B : List Fact} {env : Env} {Out : List (List Match)} {dep : Bool}
 
 /-- A continuation that lands: every partial handed to it, with a tuple agreeing
 with `ρ` on `A`, and labels within the budget `T` together with `Dk`, the
@@ -731,7 +731,7 @@ theorem kdone_neg {G0 T : List Name} (hT : T.Nodup) (hTo : ∀ x ∈ T, x ∉ G0
     (hk : KDone G B env Out G0 T k A ρ Dk) {cf : List Match → Cut} {Q : List Match} {rest : List (List Match)} {τ : Env}
     (hQ : Q ≠ []) (hord : ∀ x ∈ names Q, x ∉ G0) (hsc : ∀ n ∈ rest, ScopedMatches (G0 ++ names Q) n)
     (hholds : ∀ n ∈ rest, evalMatches G τ n = []) (ag : Agree A ρ τ) (hA : ∀ x ∈ A, x ∈ G0 ∨ x ∈ names Q) :
-    KDone G B env Out G0 T (fun Q' => negFeeds false k (cf Q') Q' rest) (G0 ++ names Q) τ
+    KDone G B env Out G0 T (fun Q' => negFeeds dep k (cf Q') Q' rest) (G0 ++ names Q) τ
       (rest.flatMap declaredMatches ++ Dk) := by
   intro Q3 τ3 hR3 hτ3 ag3 hw3 hA3
   have h3 : Hygiene G0 Q3 rest := hygiene_of_budget (D := Dk) hT hTo (by simpa [List.append_assoc] using hw3)
@@ -752,7 +752,7 @@ theorem kdone_level {G0 T : List Name} (hT : T.Nodup) (hTo : ∀ x ∈ T, x ∉ 
     (hk : KDone G B env Out G0 T k A ρ Dk) {X before P1 rest : List Match} {σ1 σ : Env}
     (hsc : ScopedMatches (G0 ++ names P1) rest) (hσr : σ ∈ evalMatches G σ1 (level rest))
     (hv : ∀ N ∈ negativesOf rest, evalMatches G σ N = []) (ag : Agree A ρ σ1) (hA : ∀ x ∈ A, x ∈ G0 ∨ x ∈ names P1) :
-    KDone G B env Out G0 T (fun Q => levelFeeds false k X Q before rest) (G0 ++ names P1) σ1
+    KDone G B env Out G0 T (fun Q => levelFeeds dep k X Q before rest) (G0 ++ names P1) σ1
       (declaredMatches rest ++ Dk) := by
   intro Q3 τ3 hR3 hτ3 ag3 hw3 hA3
   have h3 : Hygiene G0 Q3 [rest] := hygiene_of_budget (D := Dk) hT hTo (by simpa [List.append_assoc] using hw3)
@@ -770,7 +770,7 @@ mutual
       (H : ∀ F ∈ Out, ∀ τ ∈ evalMatches G env F, Settled B τ) (henv : Settled B env)
       (k : List Match → List (List Match)) (A : List Name) (ρ : Env) (Dk : List Name)
       (hk : KDone G B env Out G0 T k A ρ Dk) :
-      ∀ (X P before ms : List Match) (τP σ : Env), ReachedL Out k X P before ms → Hygiene G0 P [ms] →
+      ∀ (X P before ms : List Match) (τP σ : Env), ReachedL Out dep k X P before ms → Hygiene G0 P [ms] →
         Within (names P ++ declaredMatches ms ++ Dk) T → τP ∈ evalMatches G env P → Agree A ρ τP →
         (∀ x ∈ A, x ∈ G0 ∨ x ∈ names P) → σ ∈ evalMatches G τP (level ms) → ValidL G σ ms → PD G B σ ms
     | X, P, before, [], _, σ, _, _, _, _, _, _, _, _ => by
@@ -822,7 +822,7 @@ mutual
       (H : ∀ F ∈ Out, ∀ τ ∈ evalMatches G env F, Settled B τ) (henv : Settled B env)
       (k : List Match → List (List Match)) (A : List Name) (ρ : Env) (Dk : List Name)
       (hk : KDone G B env Out G0 T k A ρ Dk) :
-      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (τ : Env), Reached Out k c Q negs → Hygiene G0 Q negs →
+      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (τ : Env), Reached Out dep k c Q negs → Hygiene G0 Q negs →
         Within (names Q ++ negs.flatMap declaredMatches ++ Dk) T → Q ≠ [] → τ ∈ evalMatches G env Q →
         Agree A ρ τ → (∀ x ∈ A, x ∈ G0 ∨ x ∈ names Q) → (∀ N ∈ negs, evalMatches G τ N = []) →
         ∀ N ∈ negs, PDN G B τ N
@@ -830,7 +830,7 @@ mutual
     | c, Q, N :: rest, τ, hR, h, hw, hQ, hτ, agτ, hAQ, hholds, N₀, hN₀ => by
       have hscRest : ∀ n ∈ rest, ScopedMatches (G0 ++ names Q) n := fun n hn => h.inScope n (List.mem_cons_of_mem _ hn)
       -- The continuation after this condition walks the rest, then hands on to `k`.
-      have kc := kdone_neg (cf := fun Q' => c.next N (some (Q'.drop Q.length))) hT hTo henv hk hQ
+      have kc := kdone_neg (dep := dep) (cf := fun Q' => c.next N (some (Q'.drop Q.length))) hT hTo henv hk hQ
         (fun x hx => h.ordinary x (List.mem_append_left _ hx)) hscRest
         (fun n hn => hholds n (List.mem_cons_of_mem _ hn)) agτ hAQ
       rcases List.mem_cons.mp hN₀ with h0 | hN₀
@@ -1089,7 +1089,7 @@ theorem flatFeeds_cover {s : Specification} (hwf : WellFormed s) (hd : DistinctL
   have hdis : ∀ x ∈ declaredMatches ms, x ∉ G0 := wellNamed_declared _ _ hwf.wellNamed
   have hdist : Distinct G0 ms := ⟨hd, hdis⟩
   have hyg := hygiene_top hwf hd
-  have hR : ReachedL (levelFeeds false (fun P => [P]) [] [] [] ms) (fun P => [P]) [] [] [] ms := fun _ h => h
+  have hR : ReachedL (levelFeeds false (fun P => [P]) [] [] [] ms) false (fun P => [P]) [] [] [] ms := fun _ h => h
   have hε : env ∈ evalMatches (g ++ B) env [] := by simp [evalMatches]
   -- A valid solution of the level's path conditions on the replicator is delivered.
   have hset : ∀ σ' ∈ evalMatches (g ++ B) env (level ms), ValidL (g ++ B) σ' ms → Settled B σ' := by

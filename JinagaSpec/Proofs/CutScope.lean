@@ -426,7 +426,7 @@ theorem needed_sublist (m : Match) : ∀ before : List Match, List.Sublist (need
 
 /-- A set of matches of `before` that holds every match of `before` one of
 them needs, besides itself. -/
-def Closed (D before : List Match) : Prop := ∀ y ∈ D, ∀ h ∈ before, y ≠ h → y.needs h = true → h ∈ D
+def NeedClosed (D before : List Match) : Prop := ∀ y ∈ D, ∀ h ∈ before, y ≠ h → y.needs h = true → h ∈ D
 
 /-- **`needed` holds what the unit needs, and is closed**, when no match of
 `before` needs a later one. -/
@@ -451,7 +451,7 @@ theorem needed_closed (m : Match) : ∀ {before : List Match},
       · exact absurd hn (by rw [hno [] _ bs rfl h hb]; simp)
 
 theorem needed_closed' (m : Match) {before : List Match}
-    (hno : ∀ a h b, before = a ++ h :: b → ∀ h' ∈ b, h.needs h' = false) : Closed (needed m before) before :=
+    (hno : ∀ a h b, before = a ++ h :: b → ∀ h' ∈ b, h.needs h' = false) : NeedClosed (needed m before) before :=
   fun y hy => needed_closed m hno y (List.mem_cons_of_mem _ hy)
 
 end JinagaSpec

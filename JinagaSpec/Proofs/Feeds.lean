@@ -37,6 +37,17 @@ theorem negFeeds_false (k : List Match → List (List Match)) (c : Cut) (Q ns : 
             (Q ++ level ns) (Q ++ level ns) [] ns') := by
   rw [negFeeds]; rfl
 
+/-- An excluding feed is its cut, then the condition's level: with `dep`, what
+the condition depends on (`Cut.feed`); without, the feed so far. -/
+theorem negFeeds_cons (dep : Bool) (k : List Match → List (List Match)) (c : Cut) (Q ns : List Match)
+    (rest : List (List Match)) :
+    negFeeds dep k c Q (ns :: rest) =
+      ((if dep then c.feed else Q) ++ level ns) :: (negFeeds dep k (c.next ns none) (addLast (.existential false (level ns)) Q) rest ++
+        (negativesOf ns).attach.flatMap fun ⟨ns', _⟩ =>
+          levelFeeds dep (fun Q' => negFeeds dep k (c.next ns (some (Q'.drop Q.length))) Q' rest)
+            ((if dep then c.feed else Q) ++ level ns) (Q ++ level ns) [] ns') := by
+  rw [negFeeds]
+
 theorem levelFeeds_append (dep : Bool) (k : List Match → List (List Match)) (X : List Match) :
     ∀ (P before a b : List Match), levelFeeds dep k X P before (a ++ b) =
       levelFeeds dep (fun Q => levelFeeds dep k X Q (before ++ a) b) X P before a
