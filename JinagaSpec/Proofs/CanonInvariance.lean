@@ -16,12 +16,17 @@ only what every writing of the level shares.
   units, alike in their path conditions from each unit's side and in how
   often their existential conditions name each unit, when the labelling
   tells their units apart: `orderedNames_congr`.
+* `arrange` places the conditions alike on two levels of the same matches in
+  the same order, alike in their path conditions from each match's side and
+  in their existential conditions (`arrange_congr`): a match's path
+  conditions are those at it whose other end is not placed after it
+  (`homed_perm`), sorted by a key that tells them apart when their ends are
+  in the context (`pathSortKey_inj`).
 
 The writings: `Specification.WritingOf`, decided by `isWritingOf`
 (`Specification.isWritingOf_iff`).
 
-Not yet proved: that the conditions are placed alike (`arrange`), that the
-order at every depth is alike (`canonLevel`), and that every writing of a
+Not yet proved: that the order at every depth is alike (`canonLevel`), and that every writing of a
 specification has feeds of the same keys.
 -/
 
@@ -593,5 +598,140 @@ theorem Specification.isWritingOf_iff {s t : Specification} : s.isWritingOf t = 
   · show g (σ l.name) = l.name
     rw [hσ.1 l hl]; exact hg.1 l (show l ∈ b.given from hgiv ▸ hl)
   · rw [← Specification.relabel_relabel (f := σ) (g := g) fun _ _ => rfl, Specification.sorted_relabel_congr hs g, hgτ]
+
+
+/-! ## `arrange` places the conditions alike -/
+
+/-- Whether a path condition's other end is a match of `L` placed after the
+`i`th. -/
+abbrev laterIn (L : List Match) (i : Nat) (pc : PathCondition) : Bool :=
+  (indexIn pc.labelRight (names L)).any (i < ·)
+
+theorem filter_map_eq_flatMap {α β : Type} (p : α → Bool) (f : α → β) (l : List α) :
+    (l.filter p).map f = l.flatMap fun a => if p a then [f a] else [] := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => cases h : p a <;> simp [h, ih]
+
+theorem filterMap_eq_flatMap {α β : Type} (f : α → Option β) (l : List α) :
+    l.filterMap f = l.flatMap fun a => (f a).toList := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => cases h : f a <;> simp [h, ih]
+
+theorem flatMap_congr_mem {α β : Type} {f g : α → List β} :
+    ∀ {l : List α}, (∀ a ∈ l, f a = g a) → l.flatMap f = l.flatMap g
+  | [], _ => rfl
+  | a :: l, h => by
+    rw [List.flatMap_cons, List.flatMap_cons, h a (.head _), flatMap_congr_mem fun b hb => h b (.tail _ hb)]
+
+/-- **The path conditions `homed` places on a match** are those at it, from
+its side, whose other end is not placed after it. -/
+theorem homed_perm {L : List Match} (hnd : (names L).Nodup)
+    (hself : ∀ e ∈ unitEdges L, e.2.labelRight ≠ e.1) {i : Nat} (hi : i < L.length) :
+    (homed L i).Perm ((pathsAt (unitEdges L) L[i].unknown.name).filter fun pc => !laterIn L i pc) := by
+  have hx : indexIn L[i].unknown.name (names L) = some i := indexIn_names hnd hi
+  simp only [pathsAt, List.filter_append, homed]
+  rw [filter_map_eq_flatMap, filter_map_eq_flatMap, List.filter_flatMap, List.filter_flatMap]
+  refine List.Perm.trans ?_ (flatMap_append_perm _ _ _)
+  rw [filterMap_eq_flatMap]
+  refine .of_eq (flatMap_congr_mem fun e he => ?_)
+  obtain ⟨a, pc⟩ := e
+  obtain ⟨m, hm, rfl, -⟩ := mem_unitEdges.1 he
+  have hne := hself _ he
+  obtain ⟨ia, hia⟩ := mem_iff_indexIn.1 (List.mem_map_of_mem (f := (·.unknown.name)) hm)
+  have hidx : ∀ {y : Name} {j : Nat}, indexIn y (names L) = some j → (y == L[i].unknown.name) = (j == i) :=
+    fun {y j} hy => by
+      rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq]
+      exact ⟨fun e => Option.some.inj (hy.symm.trans (e ▸ hx)), fun e => by
+        subst e; exact Option.some.inj ((getElem?_indexIn hy).symm.trans (getElem?_indexIn hx))⟩
+  simp only [names] at hia hidx
+  simp only [laterIn, names, Edge.reverse, hia, hidx hia]
+  cases hb : indexIn pc.labelRight (L.map (·.unknown.name)) with
+  | none =>
+    have : (pc.labelRight == L[i].unknown.name) = false := by
+      rw [Bool.eq_false_iff]; intro e; rw [beq_iff_eq] at e; rw [e] at hb; simp [names] at hx; rw [hx] at hb; cases hb
+    by_cases h1 : ia = i <;> simp [h1, this, hb]
+  | some ib =>
+    have hab : ia ≠ ib := fun e => hne (by
+      subst e; exact Option.some.inj ((getElem?_indexIn hb).symm.trans (getElem?_indexIn hia)))
+    simp only [hidx hb]
+    by_cases h1 : ia = i <;> by_cases h2 : ib = i <;> by_cases h3 : ia < ib <;> simp [h1, h2, h3, hb, hia, List.filter_cons]
+    all_goals first | omega | (by_cases h4 : i < ib <;> simp [h4] <;> omega) | (by_cases h4 : ia < i <;> simp [h4] <;> omega)
+
+
+/-- `pathSortKey` tells apart the path conditions whose other end is in the context. -/
+theorem pathSortKey_inj {ctx : List Name} {a b : PathCondition} (ha : a.labelRight ∈ ctx) (hb : b.labelRight ∈ ctx)
+    (h : pathSortKey ctx a = pathSortKey ctx b) : a = b := by
+  obtain ⟨i, hi⟩ := mem_iff_indexIn.1 ha
+  obtain ⟨j, hj⟩ := mem_iff_indexIn.1 hb
+  simp only [pathSortKey, hi, hj, Option.getD_some, List.cons_append, List.cons.injEq] at h
+  obtain ⟨rfl, h⟩ := h
+  have hr := Option.some.inj ((getElem?_indexIn hi).symm.trans (getElem?_indexIn hj))
+  have hk := listKey_prefixFree roleKey_prefixFree
+  obtain ⟨h1, h2⟩ := hk _ _ _ _ h
+  obtain ⟨h3, -⟩ := hk _ _ [] [] (by simpa using h2)
+  clear h h2
+  cases a; cases b
+  simp only [PathCondition.mk.injEq] at h1 h3 hr ⊢
+  exact ⟨h1, hr, h3⟩
+
+theorem hostOf_names : ∀ {L L' : List Match}, names L = names L' → ∀ c, hostOf L c = hostOf L' c
+  | [], [], _, _ => rfl
+  | [], _ :: _, h, _ | _ :: _, [], h, _ => by simp [names] at h
+  | m :: L, m' :: L', h, c => by
+    simp only [names, List.map_cons, List.cons.injEq] at h
+    have ih := hostOf_names (L := L) (L' := L') h.2 c
+    have hany : ∀ M : List Match, (M.any fun x => c.freeLabels.contains x.unknown.name) = (M.map (·.unknown.name)).any c.freeLabels.contains :=
+      fun M => by rw [List.any_map]; rfl
+    rw [hostOf, hostOf, hany L, hany L', h.2, ih]
+
+/-- **`arrange` places the conditions alike** on two levels of the same
+matches in the same order, alike in their path conditions from each match's
+side and in their existential conditions, when no path condition joins a
+match to itself, every path condition's other end and every match is in the
+context, and the conditions' sort key tells the existential conditions apart. -/
+theorem arrange_congr {rank : Name → Nat} {ctx : List Name} {L L' : List Match}
+    (hu : L.map (·.unknown) = L'.map (·.unknown)) (hnd : (names L).Nodup)
+    (hself : ∀ e ∈ unitEdges L ++ unitEdges L', e.2.labelRight ≠ e.1)
+    (hscope : ∀ e ∈ unitEdges L ++ unitEdges L', e.2.labelRight ∈ ctx)
+    (hnames : ∀ m ∈ L, m.unknown.name ∈ ctx)
+    (hP : ∀ x, (pathsAt (unitEdges L) x).Perm (pathsAt (unitEdges L') x))
+    (hE : (existentials L).Perm (existentials L'))
+    (hK : ∀ a ∈ existentials L, ∀ b ∈ existentials L, condSortKey rank ctx a = condSortKey rank ctx b → a = b) :
+    arrange rank ctx L = arrange rank ctx L' := by
+  have hn : names L = names L' := by
+    have := congrArg (List.map (·.name)) hu
+    simpa [names, Function.comp_def] using this
+  have hlen : L.length = L'.length := by simpa using congrArg List.length hu
+  have hnd' : (names L').Nodup := hn ▸ hnd
+  have hlater : laterIn L = laterIn L' := by funext i pc; simp only [laterIn, hn]
+  -- Every path condition at a match of `L`, from its side, ends in the context.
+  have hin : ∀ x, ∀ pc ∈ pathsAt (unitEdges L) x, pc.labelRight ∈ ctx := fun x pc h => by
+    simp only [pathsAt, List.mem_append, List.mem_map, List.mem_filter] at h
+    rcases h with ⟨e, ⟨he, -⟩, rfl⟩ | ⟨⟨a, q⟩, ⟨he, -⟩, rfl⟩
+    · exact hscope e (List.mem_append_left _ he)
+    · obtain ⟨m, hm, rfl, -⟩ := mem_unitEdges.1 he
+      exact hnames m hm
+  unfold arrange
+  refine List.ext_getElem (by simp [hlen]) fun i h1 h2 => ?_
+  have hi : i < L.length := by simpa using h1
+  have hi' : i < L'.length := hlen ▸ hi
+  have hui : L[i].unknown = L'[i].unknown := by
+    have := congrArg (·[i]?) hu; simpa [hi, hi'] using this
+  simp only [List.getElem_map, List.getElem_zipIdx, Nat.zero_add, hui]
+  congr 2
+  · congr 1
+    refine mergeSort_inj_on_perm (fun a ha b hb => pathSortKey_inj ?_ ?_) ?_
+    · exact hin _ a ((homed_perm hnd (fun e he => hself e (List.mem_append_left _ he)) hi).subset ha  |> fun h => (List.mem_filter.1 h).1)
+    · exact hin _ b ((homed_perm hnd (fun e he => hself e (List.mem_append_left _ he)) hi).subset hb  |> fun h => (List.mem_filter.1 h).1)
+    refine (homed_perm hnd (fun e he => hself e (List.mem_append_left _ he)) hi).trans ?_
+    refine List.Perm.trans ?_ (homed_perm hnd' (fun e he => hself e (List.mem_append_right _ he)) hi').symm
+    have hx : L'[i].unknown.name = L[i].unknown.name := by rw [hui]
+    rw [hx, ← hlater]
+    exact (hP _).filter _
+  · refine mergeSort_inj_on_perm (fun a ha b hb => hK a (List.mem_filter.1 ha).1 b (List.mem_filter.1 hb).1) ?_
+    rw [show (fun c => hostOf L c == i) = (fun c => hostOf L' c == i) from funext fun c => by rw [hostOf_names hn]]
+    exact hE.filter _
 
 end JinagaSpec

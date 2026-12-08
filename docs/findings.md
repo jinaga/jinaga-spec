@@ -6713,7 +6713,11 @@ builds product excluding feeds.
   spread twice, so the collapse is not a writing: `repeated-negative-condition`
   and the `rewritten` of `repeated-condition-counted-twice` are not, the
   negative vectors. Three mutants of the check (not spread; spread but not
-  renamed; every pair a writing) are caught by named vectors. Not yet: that `arrange` places the conditions alike,
+  renamed; every pair a writing) are caught by named vectors. `arrange` places the conditions alike on two
+  levels of the same matches in one order, alike in their path conditions
+  from each side and in their existential conditions (`arrange_congr`),
+  when no path condition joins a match to itself, every end is in the
+  context, and the conditions' sort key tells them apart. Not yet:
   the recursion through existential conditions and child specifications,
   that the labelling is alike up to the spread's symmetries, and the feeds.
 * `excluding_joined`: that no feed of a product-free, bridged specification is

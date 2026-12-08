@@ -91,12 +91,18 @@ theorem mergeSort_key_sorted {α : Type} (key : α → List Nat) (l : List α) :
 
 /-- Sorting by a key two items share only if equal gives one list for every
 order of the same items. -/
+theorem mergeSort_inj_on_perm {α : Type} {key : α → List Nat} {l₁ l₂ : List α}
+    (hk : ∀ a ∈ l₁, ∀ b ∈ l₁, key a = key b → a = b) (h : l₁.Perm l₂) :
+    l₁.mergeSort (fun a b => key a ≤ key b) = l₂.mergeSort (fun a b => key a ≤ key b) :=
+  List.Perm.eq_of_pairwise (fun a b ha hb h1 h2 => hk a ((List.mergeSort_perm _ _).subset ha) b
+      (h.symm.subset ((List.mergeSort_perm _ _).subset hb)) (List.le_antisymm h1 h2))
+    (mergeSort_key_sorted key _) (mergeSort_key_sorted key _)
+    ((List.mergeSort_perm _ _).trans (h.trans (List.mergeSort_perm _ _).symm))
+
 theorem mergeSort_inj_perm {α : Type} {key : α → List Nat} (hk : ∀ a b, key a = key b → a = b) {l₁ l₂ : List α}
     (h : l₁.Perm l₂) :
     l₁.mergeSort (fun a b => key a ≤ key b) = l₂.mergeSort (fun a b => key a ≤ key b) :=
-  List.Perm.eq_of_pairwise (fun a b _ _ h1 h2 => hk a b (List.le_antisymm h1 h2))
-    (mergeSort_key_sorted key _) (mergeSort_key_sorted key _)
-    ((List.mergeSort_perm _ _).trans (h.trans (List.mergeSort_perm _ _).symm))
+  mergeSort_inj_on_perm (fun a _ b _ => hk a b) h
 
 /-- Sorting keys gives one list for every order of them. -/
 theorem sortKeys_perm {l l' : List (List Nat)} (h : l.Perm l') : sortKeys l = sortKeys l' :=
