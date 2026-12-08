@@ -77,14 +77,22 @@ end
 def Specification.place (s : Specification) : Specification :=
   { s with matchList := placeLevel s.matchList, projection := placeProjection s.projection }
 
+/-- A feed's identity among option B's feeds: its feed key
+(`Specification.feedKey`), if it is canonical, and otherwise its matches. A
+feed key names one established feed only of a canonical feed
+(`Specification.feedKey_eq_iff`); two feeds of a specification with the same
+matches are the same feed. -/
+def Specification.placedKey (f : Specification) : Option (List Label × List Nat) × List Match :=
+  if f.canonical then (some f.feedKey, []) else (none, f.matchList)
+
 /-- **The feeds of option B** (jinaga-spec#156): the specification placed,
 then each excluding feed cut at what its condition depends on, the first of
-each feed key (`Specification.feedKey`). Cut at what a condition depends on,
-a unit that does not need an earlier unit has the same excluding feeds
+each identity (`Specification.placedKey`). Cut at what a condition depends
+on, a unit that does not need an earlier unit has the same excluding feeds
 whether that unit's condition was filtered or restored, so the walk makes
 them twice (`excluding-feed-twice`); a feed has one identity. Defined and
 checked on the feed vectors; not yet what a read or a rule is fed by. -/
 def placedFeeds (s : Specification) : List Specification :=
-  firstOfKeys Specification.feedKey [] (dependentFeeds s.place)
+  firstOfKeys Specification.placedKey [] (dependentFeeds s.place)
 
 end JinagaSpec

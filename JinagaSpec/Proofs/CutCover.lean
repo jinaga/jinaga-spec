@@ -275,13 +275,15 @@ decreasing_by exact Projection.sizeOf_children hc
 the givens and every fact the feeds cut at what each condition depends on
 (`dependentFeeds`) deliver on the replicator's graph `g ++ B` reads what the
 replicator reads, the results of its child specifications included, at every
-depth: `feeds_cover`, for `dependentFeeds`. -/
-theorem dependentFeeds_cover {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
-    (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList)
+depth: `feeds_cover`, for `dependentFeeds`. Every path through the
+specification is in scope, declares each label once and no given, and is
+rooted (`PathsOK`): so it is if each descendant is well formed, declares each
+label once and is rooted (`pathsOK_of`), and so is the specification placed
+(`pathsOK_place`, `placedFeeds_cover`). -/
+theorem dependentFeeds_cover {s : Specification} (hP : PathsOK (s.given.map (·.name)) s.matchList s.projection)
     (hf : Fresh g B) {env : Env} (henv : Settled B env) (hgiv : ∀ l ∈ s.given, g.has env l = true)
     (hdel : ∀ id ∈ deliver (dependentFeeds s) (g ++ B) env, Outside B id) :
     ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := by
-  have hP := pathsOK_of hwf hd hr
   have hall : ∀ F ∈ levelFeeds true (projectionFeeds true s.projection) [] [] [] s.matchList,
       ∀ τ ∈ evalMatches (g ++ B) env F, Settled B τ := fun F hF =>
     good_settled hf henv (dependentFeeds_good hP F hF) fun ht id hid =>

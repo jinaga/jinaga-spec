@@ -144,6 +144,25 @@ end
 theorem Condition.eq_of_beq' {a b : Condition} (h : (a == b) = true) : a = b := Condition.eq_of_beq h
 
 mutual
+  theorem Condition.beq_refl : ∀ c : Condition, Condition.beq c c = true
+    | .path _ => by simp [Condition.beq]
+    | .existential _ ms => by simp [Condition.beq, Match.beqList_refl ms]
+
+  theorem Match.beqList_refl : ∀ ms : List Match, Match.beqList ms ms = true
+    | [] => rfl
+    | .mk _ cs :: r => by simp [Match.beqList, Condition.beqList_refl cs, Match.beqList_refl r]
+
+  theorem Condition.beqList_refl : ∀ cs : List Condition, Condition.beqList cs cs = true
+    | [] => rfl
+    | c :: r => by simp [Condition.beqList, Condition.beq_refl c, Condition.beqList_refl r]
+end
+
+/-- `==` on matches is equality. -/
+instance : LawfulBEq Match where
+  eq_of_beq h := List.head_eq_of_cons_eq (Match.eq_of_beqList h)
+  rfl := Match.beqList_refl [_]
+
+mutual
   theorem Projection.eq_of_beq : ∀ {a b : Projection}, Projection.beq a b = true → a = b
     | .fact _, .fact _, h => by simp [Projection.beq] at h; rw [h]
     | .composite _, .composite _, h => by rw [Component.eq_of_beqList h]

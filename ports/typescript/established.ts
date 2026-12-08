@@ -30,6 +30,7 @@ import { compareKeys, invariant } from "./label.ts";
 import type { Key } from "./label.ts";
 import type { Component, Condition, Label, Match, Projection, Specification } from "./well-formed.ts";
 import { isWellFormed } from "./well-formed.ts";
+import { isDeepStrictEqual } from "node:util";
 import { isDistinctLabelsDeep } from "./distinct-labels.ts";
 
 type Edge = Form["edges"][number];
@@ -74,13 +75,15 @@ export function establish(fs: Specification[]): Specification[] {
     return out;
 }
 
-/** The first of each feed key (`firstOfKeys Specification.feedKey`), canonical or not. */
-export function firstOfFeedKeys(fs: Specification[]): Specification[] {
-    const seen: [Label[], Key][] = [], out: Specification[] = [];
+/**
+ * The first of each identity (`firstOfKeys Specification.placedKey`): a
+ * canonical feed's is its feed key, and any other feed's its matches.
+ */
+export function firstOfPlacedKeys(fs: Specification[]): Specification[] {
+    const out: Specification[] = [];
     for (const f of fs) {
-        const k = feedKey(f);
-        if (seen.some(s => sameKey(s, k))) continue;
-        seen.push(k);
+        const c = canonical(f), k = c ? feedKey(f) : undefined;
+        if (out.some(e => canonical(e) === c && (c ? sameKey(feedKey(e), k!) : isDeepStrictEqual(e.matches, f.matches)))) continue;
         out.push(f);
     }
     return out;

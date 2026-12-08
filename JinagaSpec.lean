@@ -31,6 +31,7 @@ import JinagaSpec.Proofs.Walk
 import JinagaSpec.Proofs.Cover
 import JinagaSpec.Proofs.Children
 import JinagaSpec.Proofs.CutCover
+import JinagaSpec.Proofs.PlacedCover
 import JinagaSpec.Connected
 import JinagaSpec.Proofs.Connected
 import JinagaSpec.Proofs.Rename

@@ -37,7 +37,7 @@
 // so the feeds are those of the renamed specification.
 
 import { withDistinctLabels } from "./distinct-labels.ts";
-import { firstOfFeedKeys } from "./established.ts";
+import { firstOfPlacedKeys } from "./established.ts";
 import { declaredMatches } from "./canonical.ts";
 import { freeIn, isConnectedDeep, isWellFormed, usedGivens } from "./well-formed.ts";
 
@@ -322,11 +322,11 @@ export const place = (s: Specification): Specification =>
 
 /**
  * The feeds of option B (`placedFeeds`, jinaga-spec#156): placed, then cut at
- * what each condition depends on, the first of each feed key. Checked on the feed vectors; not yet a
+ * what each condition depends on, the first of each identity (`placedKey`). Checked on the feed vectors; not yet a
  * read's or a rule's feeds.
  */
 export const placedFeedsOf = (specification: Specification): Specification[] =>
-    firstOfFeedKeys(dependentFeedsOf(place(specification)));
+    firstOfPlacedKeys(dependentFeedsOf(place(specification)));
 
 export function buildFeeds(specification: Specification): Specification[] {
     // The theorems assume every descendant is well formed (`isWellFormedDeep`).

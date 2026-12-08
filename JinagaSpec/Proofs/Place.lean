@@ -372,8 +372,8 @@ theorem place_correct {s : Specification} (h : ∀ d ∈ s.descendants, WellForm
     readsAt_place _ _ _ _ hp]
 
 /-- **No two feeds of option B have one identity**: `placedFeeds` keeps the
-first of each feed key (`excluding-feed-twice`). -/
-theorem placedFeeds_nodup (s : Specification) : ((placedFeeds s).map Specification.feedKey).Nodup :=
+first of each (`Specification.placedKey`, `excluding-feed-twice`). -/
+theorem placedFeeds_nodup (s : Specification) : ((placedFeeds s).map Specification.placedKey).Nodup :=
   List.pairwise_map.mpr firstOfKeys_distinct.2
 
 end JinagaSpec
