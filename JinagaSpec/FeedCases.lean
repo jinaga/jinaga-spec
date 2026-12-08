@@ -243,6 +243,19 @@ private def archivedGraph : Graph :=
   [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩, ⟨3, "Document", [("group", 0)]⟩,
     ⟨4, "Deleted", [("document", 1)]⟩, ⟨5, "Archived", [("document", 2)]⟩]
 
+/-- A group's authors with a profile, its boards' messages unless deleted,
+and its hubs with a link of an author and a board (jinaga-spec#156,
+`excluding_joined`). The author and the board are joined only through the
+link, a positive condition written on the hub. -/
+def linkedAuthorsAndBoards : Specification :=
+  spec [("g", "Group")]
+    [unknown "a" "Author" [path [r "group" "Group"] "g", exists' [unknown "p" "Profile" [path [r "author" "Author"] "a"]]],
+     unknown "b" "Board" [path [r "group" "Group"] "g"],
+     unknown "m" "Message" [path [r "board" "Board"] "b", notExists [unknown "d" "Deleted" [path [r "message" "Message"] "m"]]],
+     unknown "h" "Hub" [path [r "group" "Group"] "g",
+       exists' [unknown "y" "Link" [path [r "author" "Author"] "a", path [r "board" "Board"] "b", path [r "hub" "Hub"] "h"]]]]
+    (fact "m")
+
 def feedCases : List FeedCase := [
   { name := "hidden-comment-in-a-folder"
     description := "A group's folders, their documents, and each document's comments unless hidden (jinaga-spec#156). The comment names only its document, and the document its folder: cut at what the hiding depends on, its excluding feed holds the folder too, through the document. A cut that keeps only the matches the comment names leaves the document's folder unbound, a feed no writing of the read has."
@@ -593,7 +606,15 @@ def feedCases : List FeedCase := [
     spec := predecessorDocument [predecessorFlagged] []
       (.composite [.fact "document" "d", .specification "comments" [unknown "c" "Comment" [path [r "document" "Document"] "d"]] (fact "c")])
     givens := [("g", 4)]
-    graph := flaggedGraph ++ [⟨5, "Comment", [("document", 1)]⟩, ⟨6, "Comment", [("document", 3)]⟩] }]
+    graph := flaggedGraph ++ [⟨5, "Comment", [("document", 1)]⟩, ⟨6, "Comment", [("document", 3)]⟩] },
+  { name := "bridged-product-through-a-positive-condition"
+    description := "A group's authors with a profile, its boards' messages unless deleted, and its hubs with a link of an author and a board (jinaga-spec#156): well formed, product-free (the link joins the author to the board) and bridged (the deletion, the message it names and the units that do not depend on the message are joined, through the link). A counterexample to `excluding_joined`. In canonical order the author comes first (it is named by two positive conditions), then the board, the message (joined to the board) and the hub; the link is on the hub, the last match it names, so it comes after the message. The deletion's excluding feed, {a, p, b, m, d}, joins the author to the board only through the given: a product of the group's authors and its boards' messages' deletions. The connectivity preference reads only the path conditions between a level's matches, not a join through a positive condition's matches; and `Bridged` counts the link, placed after the condition, as joining what the condition's excluding feed holds. Option B's `placedFeeds` cuts {b, m, d}, which is joined."
+    source := "jinaga/jinaga-spec#156"
+    spec := linkedAuthorsAndBoards
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Author", [("group", 0)]⟩, ⟨2, "Profile", [("author", 1)]⟩, ⟨3, "Board", [("group", 0)]⟩,
+      ⟨4, "Message", [("board", 3)]⟩, ⟨5, "Deleted", [("message", 4)]⟩, ⟨6, "Message", [("board", 3)]⟩,
+      ⟨7, "Hub", [("group", 0)]⟩, ⟨8, "Link", [("author", 1), ("board", 3), ("hub", 7)]⟩] }]
 
 def FeedCase.env (c : FeedCase) : Env := c.spec.bindGivens (c.spec.given.map fun l => (c.givens.lookup l.name).getD 0)
 

@@ -106,6 +106,11 @@ def productCases : List WellFormedCase := [
     description := "A group's documents unless deleted, and its tags with a label of the document (jinaga-spec#156). The level is joined through the label, so it is product-free; but the tag does not depend on the document, and is joined to the deletion only through the label, which does: not bridged. In canonical order the document, with its deletion, comes first, and the tag is joined to it only through the given, so a deletion's excluding feed placed after the tag would be a product."
     source := "jinaga/jinaga-spec#156"
     spec := labelledTags
-    violates := ["bridged"] }]
+    violates := ["bridged"] },
+  { name := "bridged-product-through-a-positive-condition"
+    description := "A group's authors with a profile, its boards' messages unless deleted, and its hubs with a link of an author and a board (`linkedAuthorsAndBoards`, jinaga-spec#156). Product-free, since the link joins the author to the board, and bridged, since the deletion, its message and the units that do not depend on the message (the author, the board, the hub and the link) are joined through the link. Yet the deletion's excluding feed in canonical order, {a, p, b, m, d}, is a product: the link, a positive condition on the hub, comes after it (the feed vector of the same name)."
+    source := "jinaga/jinaga-spec#156"
+    spec := linkedAuthorsAndBoards
+    violates := [] }]
 
 end JinagaSpec

@@ -611,6 +611,11 @@ def canonMutants : List (String × CanonMutant) := [
 def cutsAProduct (s : Specification) (fs : List Specification) : Bool :=
   isProductFree s && isBridged s && fs.any fun f => !isLinked (level f.matchList)
 
+/-- The product-free, bridged feed vectors some feed of whose `canonFeeds` is
+a product: counterexamples to `excluding_joined` (`docs/findings.md`).
+`check-feeds` fails if one stops being one. -/
+def canonProducts : List String := ["bridged-product-through-a-positive-condition"]
+
 /-- The feeds' keys are all keys of the dependent cut's feeds (`dependentFeeds`). -/
 def isDependentCut (s : Specification) (fs : List Specification) : Bool :=
   let dep := (dependentFeeds (withDistinctLabels s)).map Specification.feedKey
@@ -625,7 +630,7 @@ def canonCaseCatches (mu : CanonMutant) (c : FeedCase) : Bool :=
   let keys := fun s => (canonFeedsWith mu s).map Specification.feedKey
   let delivered := fs.flatMap fun f => (f.tuples c.graph c.env).flatten
   ([c.reordered, c.moved, c.rewritten].any fun o => o.any fun t => !sameSet (keys c.spec) (keys t)) ||
-    cutsAProduct c.spec fs ||
+    (!canonProducts.contains c.name && cutsAProduct c.spec fs) ||
     [[], c.graph.map (·.id)].any (fun extra => !coverHolds c.spec c.graph c.env delivered extra) ||
     deferViolations false c.spec.inCanonOrder c.graph c.env fs > 0 ||
     (isDependentCut c.spec (canonFeeds c.spec) && !isDependentCut c.spec fs)
@@ -722,6 +727,8 @@ def mutantsOnCases : IO UInt32 := do
     unless (canonFeedsWith {} c.spec).map (·.matchList) == (canonFeeds c.spec).map (·.matchList) do
       throw <| IO.userError s!"canonFeeds differs from the canonical order mutant family on {c.name}"
     if canonCaseCatches {} c then throw <| IO.userError s!"a statement fails of canonFeeds on {c.name}"
+    if canonProducts.contains c.name != cutsAProduct c.spec (canonFeeds c.spec) then
+      throw <| IO.userError s!"{c.name}: canonProducts says {canonProducts.contains c.name}, but cutsAProduct says {cutsAProduct c.spec (canonFeeds c.spec)}"
     if canonWritingCatches {} c then throw <| IO.userError s!"canonFeeds_writing fails on {c.name}"
   for c in establishedCases do
     if canonRuleCatches {} c then throw <| IO.userError s!"a statement fails of canonFeeds on the rule of {c.name}"

@@ -418,7 +418,8 @@ last checked; check the issue before acting on one.
   and two more are proved to keep it. Not proved: invariance together with
   each `ReadStep` (a collapse is not a writing; checked only on the feed
   vectors and two established rules that carry another writing), that no feed of a
-  product-free, bridged specification is a product (checked), need-based
+  product-free, bridged specification is a product (false:
+  `bridged-product-through-a-positive-condition`, 2026-12-08), need-based
   deferral, T6/K2 and `Rule.LosesNoFeed`. Not switched: reads and rules still
   cut as written and refuse nothing new; #159's established cases are not
   brought over. Option B's code (`Place.lean`, `placedFeeds`) stays until the

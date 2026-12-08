@@ -6774,7 +6774,7 @@ builds product excluding feeds.
   document is a match the deletion depends on. `check-feeds` lists it in
   `placedMisses`, and fails if `placedFeeds` starts agreeing.
 * `excluding_joined`: that no feed of a product-free, bridged specification is
-  a product. Checked on every product-free, bridged feed vector.
+  a product. **False** (2026-12-08; below, "`excluding_joined` is false").
 * That positional deferral in canonical order implies need-based deferral
   (the comment's argument: the units that need a match come after it).
 * T6 monotonicity with K2 refused, and `Rule.LosesNoFeed`.
@@ -6793,7 +6793,8 @@ over. The feed vectors carry `canonFeeds`, and the port computes it
   `hidden-comment-on-a-deleted-document`, `deleted-or-archived`,
   `archived-or-deleted` and 2 more.
 * No preference for the matches joined to what is placed:
-  `load-swapped-givens`, `swapped-rule-givens` (a product feed).
+  `bridged-product-through-a-positive-condition`, `load-swapped-givens`,
+  `swapped-rule-givens` (a product feed).
 * Structure before the conditions naming a match: `tagged-documents-typed`.
 * Ties decided by the labels' names: `deleted-and-archived-documents`.
 * No collapse, a condition written twice kept twice:
@@ -6840,6 +6841,55 @@ joined to it only through a positive condition's label) keeps "no bridged
 check" caught. This changes option B's check too; option B is the unmerged
 fallback, and `placedFeeds` still makes no product on a product-free,
 bridged feed vector.
+
+**`excluding_joined` is false (2026-12-08).** The statement to prove was:
+for every `s` with `ProductFree s` and `Bridged s`, every feed of
+`canonFeeds s` is joined (`Linked (level f.matchList)`), with `WellFormed`
+of every descendant if needed. Attempting the proof found a counterexample
+instead, `bridged-product-through-a-positive-condition` (a feed vector and a
+well-formedness vector):
+`(g: Group) { a: Author [ a->group: Group = g  E { p: Profile [ p->author: Author = a ] } ]  b: Board [ b->group: Group = g ]  m: Message [ m->board: Board = b  !E { d: Deleted [ d->message: Message = m ] } ]  h: Hub [ h->group: Group = g  E { y: Link [ y->author: Author = a  y->board: Board = b  y->hub: Hub = h ] } ] } => m`.
+It is well formed, connected (`isConnectedDeep`, which lets a given join),
+its givens named once, product-free (the link joins the author to the board)
+and bridged (the deletion names `m`; nothing depends on `m`, so the bridge is
+every unit and the deletion, joined through the link). Its canonical order is
+`a, b, m, h`: `a` first, named by two positive conditions (criterion b);
+then no match is joined to `a` by a path condition, so the board and the hub
+are candidates through the given, and the board goes first; then the
+message, joined to the board; then the hub. The link names `a`, `b` and `h`,
+so it is placed on `h`, after the message. The deletion's excluding feed is
+`{a, p, b, m, d}`: the group's authors times its boards' messages'
+deletions, joined only through the given. Option B's `placedFeeds` cuts the
+same deletion at `{b, m, d}`, which is joined; the written cut as written,
+`buildFeeds`, makes the same product as `canonFeeds`.
+
+Two parts of the design meet here, and neither sees what the other does:
+
+* The connectivity preference reads only the path conditions between a
+  level's matches (`joins (unitEdges ms)`), so two matches joined through a
+  positive condition's matches are not joined for it. The proof the task
+  sketched needs, of a product-free level, that every prefix the cut makes
+  is joined. The greedy order gives that only for the path conditions among
+  the matches: when it starts a new part (no candidate joined to what is
+  placed), what is placed is closed under those path conditions, so the
+  parts it lists are whole. A join through a positive condition goes from a
+  later part to an earlier one, through the condition's matches, which come
+  with its host, the last match it names, possibly after the cut.
+* `Bridged` asks that the condition, what it names, and the units that do
+  not depend on it be joined, and it reads the whole level, so a unit placed
+  after the condition's host (here the link) can join what the excluding
+  feed holds. In the proof that fails, the units of the bridge outside the
+  excluding feed attach only to units that do not depend on what the
+  condition names, and, through the path conditions between matches, only
+  to the part the cut ends in; through a positive condition's matches they
+  attach to any part.
+
+Not decided here: which to change (a candidate joined to a placed match
+through a positive condition's matches, which does not help this vector,
+since the link still comes after the message; `Bridged` reading only the
+units placed up to the condition's host; refusing such a read; or option
+B's cut). `check-feeds` lists the vector in `canonProducts`, keeps it out of
+the product check, and fails if `canonFeeds` stops making a product of it.
 
 **Where option B and the canonical order differ.** On the product-free,
 bridged feed vectors, `placedFeeds` and `canonFeeds` give different keys on

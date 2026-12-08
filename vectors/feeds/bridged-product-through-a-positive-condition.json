@@ -1,0 +1,450 @@
+{"text":
+ "(g: Group) {\n    a: Author [\n        a->group: Group = g\n        E {\n            p: Profile [\n                p->author: Author = a\n            ]\n        }\n    ]\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n    ]\n    h: Hub [\n        h->group: Group = g\n        E {\n            y: Link [\n                y->author: Author = a\n                y->board: Board = b\n                y->hub: Hub = h\n            ]\n        }\n    ]\n} => m\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "Author", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Profile", "name": "p"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+          "labelRight": "a"}]}],
+      "exists": true}]},
+   {"unknown": {"type": "Board", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Message", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+      "labelRight": "b"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+          "labelRight": "m"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Hub", "name": "h"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Link", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+          "labelRight": "a"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+          "labelRight": "b"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Hub", "name": "hub"}],
+          "labelRight": "h"}]}],
+      "exists": true}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "source": "jinaga/jinaga-spec#156",
+ "rowLabels": ["m"],
+ "name": "bridged-product-through-a-positive-condition",
+ "graph":
+ [{"type": "Group", "predecessors": [], "id": 0},
+  {"type": "Author", "predecessors": [{"role": "group", "id": 0}], "id": 1},
+  {"type": "Profile", "predecessors": [{"role": "author", "id": 1}], "id": 2},
+  {"type": "Board", "predecessors": [{"role": "group", "id": 0}], "id": 3},
+  {"type": "Message", "predecessors": [{"role": "board", "id": 3}], "id": 4},
+  {"type": "Deleted", "predecessors": [{"role": "message", "id": 4}], "id": 5},
+  {"type": "Message", "predecessors": [{"role": "board", "id": 3}], "id": 6},
+  {"type": "Hub", "predecessors": [{"role": "group", "id": 0}], "id": 7},
+  {"type": "Link",
+   "predecessors":
+   [{"role": "author", "id": 1},
+    {"role": "board", "id": 3},
+    {"role": "hub", "id": 7}],
+   "id": 8}],
+ "givens": {"g": 0},
+ "expected":
+ {"results": [[6]],
+  "placedFeeds":
+  [{"text":
+    "(g: Group) {\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n    ]\n    d: Deleted [\n        d->message: Message = m\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Board", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"}]},
+      {"unknown": {"type": "Deleted", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+         "labelRight": "m"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    a: Author [\n        a->group: Group = g\n    ]\n    p: Profile [\n        p->author: Author = a\n    ]\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n    ]\n    h: Hub [\n        h->group: Group = g\n    ]\n    y: Link [\n        y->author: Author = a\n        y->board: Board = b\n        y->hub: Hub = h\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Author", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Profile", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Board", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+             "labelRight": "m"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Hub", "name": "h"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Link", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "a"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Hub", "name": "hub"}],
+         "labelRight": "h"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "feeds":
+  [{"text":
+    "(g: Group) {\n    a: Author [\n        a->group: Group = g\n    ]\n    p: Profile [\n        p->author: Author = a\n    ]\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n    ]\n    d: Deleted [\n        d->message: Message = m\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Author", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Profile", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Board", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"}]},
+      {"unknown": {"type": "Deleted", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+         "labelRight": "m"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    a: Author [\n        a->group: Group = g\n    ]\n    p: Profile [\n        p->author: Author = a\n    ]\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n    ]\n    h: Hub [\n        h->group: Group = g\n    ]\n    y: Link [\n        y->author: Author = a\n        y->board: Board = b\n        y->hub: Hub = h\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Author", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Profile", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Board", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+             "labelRight": "m"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Hub", "name": "h"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Link", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "a"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Hub", "name": "hub"}],
+         "labelRight": "h"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "dependentFeeds":
+  [{"text":
+    "(g: Group) {\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n    ]\n    d: Deleted [\n        d->message: Message = m\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Board", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"}]},
+      {"unknown": {"type": "Deleted", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+         "labelRight": "m"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    a: Author [\n        a->group: Group = g\n    ]\n    p: Profile [\n        p->author: Author = a\n    ]\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n    ]\n    h: Hub [\n        h->group: Group = g\n    ]\n    y: Link [\n        y->author: Author = a\n        y->board: Board = b\n        y->hub: Hub = h\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Author", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Profile", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Board", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+             "labelRight": "m"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Hub", "name": "h"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Link", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "a"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Hub", "name": "hub"}],
+         "labelRight": "h"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "delivered": [1, 2, 3, 4, 5, 6, 7, 8],
+  "canonFeeds":
+  [{"text":
+    "(g: Group) {\n    a: Author [\n        a->group: Group = g\n    ]\n    p: Profile [\n        p->author: Author = a\n    ]\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n    ]\n    d: Deleted [\n        d->message: Message = m\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Author", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Profile", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Board", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"}]},
+      {"unknown": {"type": "Deleted", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+         "labelRight": "m"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    a: Author [\n        a->group: Group = g\n    ]\n    p: Profile [\n        p->author: Author = a\n    ]\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n    ]\n    h: Hub [\n        h->group: Group = g\n    ]\n    y: Link [\n        y->author: Author = a\n        y->board: Board = b\n        y->hub: Hub = h\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Author", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Profile", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Board", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+             "labelRight": "m"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Hub", "name": "h"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Link", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "a"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Hub", "name": "hub"}],
+         "labelRight": "h"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "built": 6},
+ "description":
+ "A group's authors with a profile, its boards' messages unless deleted, and its hubs with a link of an author and a board (jinaga-spec#156): well formed, product-free (the link joins the author to the board) and bridged (the deletion, the message it names and the units that do not depend on the message are joined, through the link). A counterexample to `excluding_joined`. In canonical order the author comes first (it is named by two positive conditions), then the board, the message (joined to the board) and the hub; the link is on the hub, the last match it names, so it comes after the message. The deletion's excluding feed, {a, p, b, m, d}, joins the author to the board only through the given: a product of the group's authors and its boards' messages' deletions. The connectivity preference reads only the path conditions between a level's matches, not a join through a positive condition's matches; and `Bridged` counts the link, placed after the condition, as joining what the condition's excluding feed holds. Option B's `placedFeeds` cuts {b, m, d}, which is joined."}
