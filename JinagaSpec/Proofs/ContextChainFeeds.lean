@@ -496,4 +496,67 @@ decreasing_by
     | simp_wf; omega
     | exact sizeOf_existential (ms := _ :: _) (mem_existentials.2 ⟨_, List.mem_cons_self .., ‹_›, rfl⟩)
 
+theorem mem_children_sortProjection {ctx : List Name} {p : Projection} {c : List Match × Projection}
+    (h : c ∈ (sortProjection ctx p).children) : ∃ c0 ∈ p.children,
+      c = (JinagaSpec.sortIn (ctx ++ names c0.1) c0.1, sortProjection (ctx ++ names c0.1) c0.2) := by
+  cases p with
+  | fact => simp [sortProjection, Projection.children] at h
+  | composite cs =>
+    simp only [sortProjection] at h
+    induction cs with
+    | nil => simp [sortComponents, Projection.children] at h
+    | cons d cs ih =>
+      cases d with
+      | specification n ms q =>
+        simp only [sortComponents, Projection.children, List.filterMap_cons, List.mem_cons] at h
+        rcases h with rfl | h
+        · exact ⟨(ms, q), by simp [Projection.children], rfl⟩
+        · obtain ⟨c0, hc0, e⟩ := ih h
+          exact ⟨c0, by simp_all [Projection.children], e⟩
+      | _ =>
+        simp only [sortComponents, Projection.children, List.filterMap_cons] at h
+        obtain ⟨c0, hc0, e⟩ := ih h
+        exact ⟨c0, by simp_all [Projection.children], e⟩
+
+/-- Sorted, a context chain's child specifications are context chains still. -/
+theorem CtxProjection.sort {gs : List Name} :
+    ∀ {p : Projection} {enc : List Name}, CtxProjection gs enc p → ∀ ctx, CtxProjection gs enc (sortProjection ctx p)
+  | p, enc, .mk h1 h2, ctx => .mk (fun c hc => by
+      obtain ⟨c0, hc0, rfl⟩ := mem_children_sortProjection hc
+      exact (h1 c0 hc0).sortIn _)
+    (fun c hc => by
+      obtain ⟨c0, hc0, rfl⟩ := mem_children_sortProjection hc
+      have := Projection.sizeOf_children hc0
+      rw [show (JinagaSpec.sortIn (ctx ++ names c0.1) c0.1).map (·.unknown.name) = c0.1.map (·.unknown.name) from
+        names_sortIn _ _]
+      exact (h2 c0 hc0).sort _)
+termination_by p => sizeOf p
+
+mutual
+  theorem sortProjection_idem : ∀ (ctx : List Name) (p : Projection), sortProjection ctx (sortProjection ctx p) = sortProjection ctx p
+    | _, .fact _ => rfl
+    | ctx, .composite cs => by simp only [sortProjection, sortComponents_idem ctx cs]
+
+  theorem sortComponents_idem : ∀ (ctx : List Name) (cs : List Component), sortComponents ctx (sortComponents ctx cs) = sortComponents ctx cs
+    | _, [] => rfl
+    | ctx, .specification n ms p :: cs => by
+      simp only [sortComponents]
+      rw [show (JinagaSpec.sortIn (ctx ++ ms.map (·.unknown.name)) ms).map (·.unknown.name) = ms.map (·.unknown.name) from
+        names_sortIn _ _, sortIn_idem, sortProjection_idem, sortComponents_idem]
+    | ctx, .fact .. :: cs | ctx, .field .. :: cs | ctx, .hash .. :: cs => by
+      simp only [sortComponents, sortComponents_idem ctx cs]
+end
+
+theorem Specification.sortPaths_idem (s : Specification) : s.sortPaths.sortPaths = s.sortPaths := by
+  simp only [Specification.sortPaths]
+  rw [show (JinagaSpec.sortIn (s.given.map (·.name) ++ s.matchList.map (·.unknown.name)) s.matchList).map (·.unknown.name) =
+    s.matchList.map (·.unknown.name) from names_sortIn _ _, sortIn_idem, sortProjection_idem]
+
+theorem Specification.ContextChain.sortPaths {s : Specification} (hc : s.ContextChain) : s.sortPaths.ContextChain := by
+  refine ⟨hc.1.sortIn _, ?_⟩
+  simp only [Specification.sortPaths]
+  rw [show (JinagaSpec.sortIn (s.given.map (·.name) ++ s.matchList.map (·.unknown.name)) s.matchList).map (·.unknown.name) =
+    s.matchList.map (·.unknown.name) from names_sortIn _ _]
+  exact hc.2.sort _
+
 end JinagaSpec
