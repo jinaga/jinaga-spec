@@ -1,4 +1,4 @@
-import JinagaSpec.Proofs.Defer
+import JinagaSpec.Proofs.CutScope
 import JinagaSpec.Proofs.Cursor
 
 /-!
@@ -26,88 +26,6 @@ its predecessors (`Fresh`, as for the stream).
 `feed_converges` adds paging by bookmark (`Proofs/Cursor.lean`).
 -/
 namespace JinagaSpec
-
-/-! ## Negative conditions can be checked at the end of a flat level -/
-
-theorem allHold_flat_iff {G : Graph} {e : Env} {u : Name} :
-    ∀ {cs : List Condition}, FlatConditions cs →
-      (allHold G e u cs = true ↔ allHold G e u (cs.filter (·.isPath)) = true ∧
-        ∀ ns, Condition.existential false ns ∈ cs → evalMatches G e ns = [])
-  | [], _ => by simp [allHold]
-  | c :: cs, hfl => by
-    have ih := allHold_flat_iff (u := u) (e := e) (G := G) (cs := cs) fun d hd => hfl d (List.mem_cons_of_mem _ hd)
-    rcases hfl c (List.mem_cons_self ..) with hp | ⟨ns, rfl⟩
-    · cases c with
-      | path pc =>
-        simp only [allHold, List.filter_cons, Condition.isPath, ite_true, Bool.and_eq_true, ih, List.mem_cons,
-          reduceCtorEq, false_or]
-        constructor
-        · rintro ⟨h1, h2, h3⟩; exact ⟨⟨h1, h2⟩, h3⟩
-        · rintro ⟨⟨h1, h2⟩, h3⟩; exact ⟨h1, h2, h3⟩
-      | existential => simp [Condition.isPath] at hp
-    · simp only [allHold, List.filter_cons, Condition.isPath, Bool.false_eq_true, ite_false, Bool.and_eq_true, ih,
-        List.mem_cons, Condition.existential.injEq, true_and]
-      constructor
-      · rintro ⟨h1, h2, h3⟩
-        refine ⟨h2, fun n hn => ?_⟩
-        rcases hn with rfl | hn
-        · simp only [holds] at h1; cases h : evalMatches G e n <;> simp_all
-        · exact h3 n hn
-      · rintro ⟨h2, h3⟩
-        refine ⟨?_, h2, fun n hn => h3 n (Or.inr hn)⟩
-        have := h3 ns (Or.inl rfl)
-        simp [holds, this]
-
-theorem negatives_cons (m : Match) (L : List Match) :
-    (m :: L).flatMap Match.negatives = m.negatives ++ L.flatMap Match.negatives := rfl
-
-/-- In a flat level, scoped and binding each label once, a solution is a
-solution of the path conditions at which every negative condition has none. -/
-theorem flat_end {G : Graph} : ∀ (L : List Match) (S : List Name) (e σ : Env),
-    Flat L → ScopedMatches S L → (names L).Nodup → (∀ x ∈ names L, x ∉ S) →
-    (σ ∈ evalMatches G e L ↔ σ ∈ evalMatches G e (L.map Match.paths) ∧
-      ∀ ns ∈ L.flatMap Match.negatives, evalMatches G σ ns = [])
-  | [], _, _, _, _, _, _, _ => by simp [evalMatches]
-  | .mk u cs :: L, S, e, σ, hfl, ⟨hcs, hL⟩, hnd, hdis => by
-    have hnd' : u.name ∉ names L ∧ (names L).Nodup := by simpa [names] using hnd
-    have hdis' : ∀ x ∈ names L, x ∉ u.name :: S := by
-      intro x hx hxS
-      rcases List.mem_cons.mp hxS with rfl | hxS
-      · exact hnd'.1 hx
-      · exact hdis x (by simp [names] at hx ⊢; exact Or.inr hx) hxS
-    have hflc : FlatConditions cs := hfl _ (List.mem_cons_self ..)
-    have hflL : Flat L := fun m hm => hfl m (List.mem_cons_of_mem _ hm)
-    -- A negative condition of this match reads the same where it is checked as at the end.
-    have hneg : ∀ (f : Fact) (σ : Env), σ ∈ evalMatches G (e.bind u.name f.id) (L.map Match.paths) →
-        ∀ ns ∈ (Match.mk u cs).negatives,
-          (evalMatches G (e.bind u.name f.id) ns = [] ↔ evalMatches G σ ns = []) := by
-      intro f σ hσ ns hns
-      have hag : Agree (u.name :: S) (e.bind u.name f.id) σ := fun x hx =>
-        (evalMatches_frame hσ x (show x ∉ names (L.map Match.paths) by
-          rw [names_paths]; exact fun hm => hdis' x hm hx)).symm
-      have hsc := scopedConditions_mem hcs (Match.mem_negatives.mp hns)
-      have := holds_agree G (.existential false ns) u.name S _ σ hsc hag
-      simp only [holds] at this
-      cases h1 : evalMatches G (e.bind u.name f.id) ns <;> cases h2 : evalMatches G σ ns <;> simp_all
-    constructor
-    · intro h
-      obtain ⟨f, hf, ht, hc, hr⟩ := mem_evalMatches_cons.mp h
-      obtain ⟨hp, hn'⟩ := (allHold_flat_iff hflc).mp hc
-      have hn : ∀ ns ∈ (Match.mk u cs).negatives, evalMatches G (e.bind u.name f.id) ns = [] :=
-        fun ns hns => hn' ns (Match.mem_negatives.mp hns)
-      obtain ⟨hr1, hr2⟩ := (flat_end L _ _ σ hflL hL hnd'.2 hdis').mp hr
-      refine ⟨mem_evalMatches_cons.mpr ⟨f, hf, ht, hp, hr1⟩, fun ns hns => ?_⟩
-      rw [negatives_cons] at hns
-      rcases List.mem_append.mp hns with hns | hns
-      · exact (hneg f σ hr1 ns hns).mp (hn ns hns)
-      · exact hr2 ns hns
-    · rintro ⟨h, hn⟩
-      obtain ⟨f, hf, ht, hp, hr⟩ := mem_evalMatches_cons.mp h
-      refine mem_evalMatches_cons.mpr ⟨f, hf, ht, (allHold_flat_iff hflc).mpr ⟨hp, fun ns hns =>
-        (hneg f σ hr ns (Match.mem_negatives.mpr hns)).mpr
-          (hn ns (by rw [negatives_cons]; exact List.mem_append_left _ (Match.mem_negatives.mpr hns)))⟩, ?_⟩
-      exact (flat_end L _ _ σ hflL hL hnd'.2 hdis').mpr ⟨hr, fun ns hns =>
-        hn ns (by rw [negatives_cons]; exact List.mem_append_right _ hns)⟩
 
 /-! ## Normal form -/
 
@@ -366,12 +284,6 @@ theorem choosable_of_holds {G : Graph} {S : List Name} {N : List Match} (hsc : S
     exact Or.inr ⟨x, hxm, N', hN', y, hy, hvy⟩
 
 /-! ## Moving along agreeing environments -/
-
-theorem empty_agree {G : Graph} {S : List Name} {e e' : Env} {L : List Match} (hag : Agree S e e')
-    (hsc : ScopedMatches S L) (h : evalMatches G e L = []) : evalMatches G e' L = [] :=
-  List.eq_nil_iff_forall_not_mem.mpr fun x hx => by
-    obtain ⟨x', hx', -⟩ := evalMatches_agree G L S e' e hsc hag.symm x hx
-    simp [h] at hx'
 
 theorem validL_agree {G : Graph} {S : List Name} {e e' : Env} {ms : List Match} (hag : Agree S e e')
     (hsc : ∀ N ∈ negativesOf ms, ScopedMatches S N) (h : ValidL G e ms) : ValidL G e' ms :=

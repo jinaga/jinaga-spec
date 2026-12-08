@@ -131,6 +131,94 @@ theorem scoped_sublist : ∀ {L1 L2 : List Match}, List.Sublist L1 L2 → ∀ {S
       · exact absurd hn hnd'.1
       · exact h'
 
+/-! ## Negative conditions can be checked at the end of a flat level -/
+
+theorem allHold_flat_iff {G : Graph} {e : Env} {u : Name} :
+    ∀ {cs : List Condition}, FlatConditions cs →
+      (allHold G e u cs = true ↔ allHold G e u (cs.filter (·.isPath)) = true ∧
+        ∀ ns, Condition.existential false ns ∈ cs → evalMatches G e ns = [])
+  | [], _ => by simp [allHold]
+  | c :: cs, hfl => by
+    have ih := allHold_flat_iff (u := u) (e := e) (G := G) (cs := cs) fun d hd => hfl d (List.mem_cons_of_mem _ hd)
+    rcases hfl c (List.mem_cons_self ..) with hp | ⟨ns, rfl⟩
+    · cases c with
+      | path pc =>
+        simp only [allHold, List.filter_cons, Condition.isPath, ite_true, Bool.and_eq_true, ih, List.mem_cons,
+          reduceCtorEq, false_or]
+        constructor
+        · rintro ⟨h1, h2, h3⟩; exact ⟨⟨h1, h2⟩, h3⟩
+        · rintro ⟨⟨h1, h2⟩, h3⟩; exact ⟨h1, h2, h3⟩
+      | existential => simp [Condition.isPath] at hp
+    · simp only [allHold, List.filter_cons, Condition.isPath, Bool.false_eq_true, ite_false, Bool.and_eq_true, ih,
+        List.mem_cons, Condition.existential.injEq, true_and]
+      constructor
+      · rintro ⟨h1, h2, h3⟩
+        refine ⟨h2, fun n hn => ?_⟩
+        rcases hn with rfl | hn
+        · simp only [holds] at h1; cases h : evalMatches G e n <;> simp_all
+        · exact h3 n hn
+      · rintro ⟨h2, h3⟩
+        refine ⟨?_, h2, fun n hn => h3 n (Or.inr hn)⟩
+        have := h3 ns (Or.inl rfl)
+        simp [holds, this]
+
+theorem negatives_cons (m : Match) (L : List Match) :
+    (m :: L).flatMap Match.negatives = m.negatives ++ L.flatMap Match.negatives := rfl
+
+/-- In a flat level, scoped and binding each label once, a solution is a
+solution of the path conditions at which every negative condition has none. -/
+theorem flat_end {G : Graph} : ∀ (L : List Match) (S : List Name) (e σ : Env),
+    Flat L → ScopedMatches S L → (names L).Nodup → (∀ x ∈ names L, x ∉ S) →
+    (σ ∈ evalMatches G e L ↔ σ ∈ evalMatches G e (L.map Match.paths) ∧
+      ∀ ns ∈ L.flatMap Match.negatives, evalMatches G σ ns = [])
+  | [], _, _, _, _, _, _, _ => by simp [evalMatches]
+  | .mk u cs :: L, S, e, σ, hfl, ⟨hcs, hL⟩, hnd, hdis => by
+    have hnd' : u.name ∉ names L ∧ (names L).Nodup := by simpa [names] using hnd
+    have hdis' : ∀ x ∈ names L, x ∉ u.name :: S := by
+      intro x hx hxS
+      rcases List.mem_cons.mp hxS with rfl | hxS
+      · exact hnd'.1 hx
+      · exact hdis x (by simp [names] at hx ⊢; exact Or.inr hx) hxS
+    have hflc : FlatConditions cs := hfl _ (List.mem_cons_self ..)
+    have hflL : Flat L := fun m hm => hfl m (List.mem_cons_of_mem _ hm)
+    -- A negative condition of this match reads the same where it is checked as at the end.
+    have hneg : ∀ (f : Fact) (σ : Env), σ ∈ evalMatches G (e.bind u.name f.id) (L.map Match.paths) →
+        ∀ ns ∈ (Match.mk u cs).negatives,
+          (evalMatches G (e.bind u.name f.id) ns = [] ↔ evalMatches G σ ns = []) := by
+      intro f σ hσ ns hns
+      have hag : Agree (u.name :: S) (e.bind u.name f.id) σ := fun x hx =>
+        (evalMatches_frame hσ x (show x ∉ names (L.map Match.paths) by
+          rw [names_paths]; exact fun hm => hdis' x hm hx)).symm
+      have hsc := scopedConditions_mem hcs (Match.mem_negatives.mp hns)
+      have := holds_agree G (.existential false ns) u.name S _ σ hsc hag
+      simp only [holds] at this
+      cases h1 : evalMatches G (e.bind u.name f.id) ns <;> cases h2 : evalMatches G σ ns <;> simp_all
+    constructor
+    · intro h
+      obtain ⟨f, hf, ht, hc, hr⟩ := mem_evalMatches_cons.mp h
+      obtain ⟨hp, hn'⟩ := (allHold_flat_iff hflc).mp hc
+      have hn : ∀ ns ∈ (Match.mk u cs).negatives, evalMatches G (e.bind u.name f.id) ns = [] :=
+        fun ns hns => hn' ns (Match.mem_negatives.mp hns)
+      obtain ⟨hr1, hr2⟩ := (flat_end L _ _ σ hflL hL hnd'.2 hdis').mp hr
+      refine ⟨mem_evalMatches_cons.mpr ⟨f, hf, ht, hp, hr1⟩, fun ns hns => ?_⟩
+      rw [negatives_cons] at hns
+      rcases List.mem_append.mp hns with hns | hns
+      · exact (hneg f σ hr1 ns hns).mp (hn ns hns)
+      · exact hr2 ns hns
+    · rintro ⟨h, hn⟩
+      obtain ⟨f, hf, ht, hp, hr⟩ := mem_evalMatches_cons.mp h
+      refine mem_evalMatches_cons.mpr ⟨f, hf, ht, (allHold_flat_iff hflc).mpr ⟨hp, fun ns hns =>
+        (hneg f σ hr ns (Match.mem_negatives.mpr hns)).mpr
+          (hn ns (by rw [negatives_cons]; exact List.mem_append_left _ (Match.mem_negatives.mpr hns)))⟩, ?_⟩
+      exact (flat_end L _ _ σ hflL hL hnd'.2 hdis').mpr ⟨hr, fun ns hns =>
+        hn ns (by rw [negatives_cons]; exact List.mem_append_right _ hns)⟩
+
+theorem empty_agree {G : Graph} {S : List Name} {e e' : Env} {L : List Match} (hag : Agree S e e')
+    (hsc : ScopedMatches S L) (h : evalMatches G e L = []) : evalMatches G e' L = [] :=
+  List.eq_nil_iff_forall_not_mem.mpr fun x hx => by
+    obtain ⟨x', hx', -⟩ := evalMatches_agree G L S e' e hsc hag.symm x hx
+    simp [h] at hx'
+
 /-! ## A sublist's solutions -/
 
 /-- **Every solution of a list restricts to one of a scoped sublist**, from an
@@ -165,5 +253,40 @@ theorem eval_sublist {G : Graph} : ∀ {L1 L2 : List Match}, List.Sublist L1 L2 
       rw [evalMatches_frame hσ1 _ fun hm => h1 (hs.map _ |>.subset hm), evalMatches_frame hr _ h1]
       simp [Env.bind]
     · exact ag x hx
+
+theorem FeedShape.flat {L : List Match} (h : FeedShape L) : Flat L := fun m hm c hc =>
+  (h m hm c hc).imp id fun ⟨ns, he, _⟩ => ⟨ns, he⟩
+
+/-- The negative conditions written on a feed's matches. -/
+abbrev filtersOf (A : List Match) : List (List Match) := A.flatMap Match.negatives
+
+/-- **Every solution of a feed restricts to one of a scoped feed** whose path
+conditions are a sublist of its own and whose filters are among its own. -/
+theorem restrict_eval {G : Graph} {env : Env} {G0 : List Name} {A Q : List Match}
+    (hA : ScopedMatches G0 A) (hAf : FeedShape A) (hQ : ScopedMatches G0 Q) (hQf : FeedShape Q)
+    (hnd : (names Q).Nodup) (hdis : ∀ x ∈ names Q, x ∉ G0)
+    (hsub : List.Sublist (A.map Match.paths) (Q.map Match.paths)) (hneg : ∀ N ∈ filtersOf A, N ∈ filtersOf Q)
+    {τ : Env} (hτ : τ ∈ evalMatches G env Q) : ∃ τA ∈ evalMatches G env A, Agree (G0 ++ names A) τA τ := by
+  have hsubn : List.Sublist (names A) (names Q) := by
+    have : List.Sublist (names (A.map Match.paths)) (names (Q.map Match.paths)) := hsub.map _
+    rwa [names_paths, names_paths] at this
+  have hndA := hsubn.nodup hnd
+  have hdisA : ∀ x ∈ names A, x ∉ G0 := fun x hx => hdis x (hsubn.subset hx)
+  obtain ⟨hτp, hτn⟩ := (flat_end Q G0 env τ hQf.flat hQ hnd hdis).mp hτ
+  obtain ⟨τA, hτA, ag⟩ := eval_sublist hsub (scoped_paths hA) (by rw [names_paths]; exact hnd)
+    (by rw [names_paths]; exact hdis) (fun _ _ => rfl) hτp
+  rw [names_paths] at ag
+  have agG : Agree (G0 ++ names A) τA τ := fun x hx => by
+    rcases List.mem_append.mp hx with hx | hx
+    · rw [evalMatches_frame hτA x (show x ∉ names (A.map Match.paths) by rw [names_paths]; exact fun h => hdisA x h hx),
+        evalMatches_frame hτ x fun h => hdis x h hx]
+    · exact ag x hx
+  refine ⟨τA, (flat_end A G0 env τA hAf.flat hA hndA hdisA).mpr ⟨hτA, fun N hN => ?_⟩, agG⟩
+  obtain ⟨m, hm, hN'⟩ := List.mem_flatMap.mp hN
+  refine empty_agree agG.symm (scopedMatches_mono _ _ _ (fun x hx => ?_) (scoped_negatives hA m hm N hN'))
+    (hτn N (hneg N hN))
+  rcases mem_scopeAfter.mp hx with hx | hx
+  · exact List.mem_append_right _ hx
+  · exact List.mem_append_left _ hx
 
 end JinagaSpec
