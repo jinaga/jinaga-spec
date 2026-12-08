@@ -7131,6 +7131,80 @@ accepts, 57 of 75 in jinaga.net's tests, 22 of 29 in the docs, and 195 of
 the feeds cut as written differ from the canonical ones, and none has a
 product feed.
 
+### The fourth tier: context chains (jinaga-spec#165, T4, 2026-12-08)
+
+**What it is.** A context chain (`Specification.ContextChain`,
+`isContextChain`, `JinagaSpec/ContextChain.lean`) is a chain whose first
+match of each level may also join the level's context: the givens, for a
+child the enclosing unknowns, for an existential condition its host and the
+context of the host's level. Its path conditions may be written in any order,
+none twice. `contextChainErrors` locates each refusal, with the clauses of
+`ChainClause`; `contextChainErrors_nil_iff` proves it decides the predicate.
+The normalization is `Specification.sortPaths`: each match's path conditions
+written first, sorted by `pathSortKey` (the other end's place in the context,
+then the roles), its existential condition after them. The decisions and the
+expression record are in `docs/tiers.md`.
+
+**Proved** (`Proofs/ContextChain.lean`, `Proofs/ContextChainFeeds.lean`), of
+every context chain apart:
+
+* `canonBy_contextChain`: in canonical order, whatever the labelling, it is
+  its path conditions sorted. Each level's order is as written
+  (`levelOrder_ctx`, through T1's `greedy_chain`: only the first match is
+  joined to the context), no path condition reaches a later match, so each is
+  homed where it is written (`homed_backward`), `arrange` sorts it there
+  (`arrange_ctx`), and each existential condition is hosted where it is
+  written (`CtxTail.hostOf`).
+* `contextChain_canonFeeds`: `canonFeeds s = buildFeeds s.sortPaths`, through
+  `Specification.inCanonOrder_contextChain`; the sort is idempotent and
+  leaves nothing to collapse.
+* `contextChain_bridged`, through `contextChain_hookedFeeds`: no feed is a
+  product. The walk is proved once for `Hangs`, a level each of whose matches
+  has a path condition, among those written first, joining the match before
+  it, which a sorted context chain is (`CtxMatches.hangs`).
+* `contextChain_tier`, `contextChain_tier_renamed`: both, from the Bool checks.
+* `Specification.Chain.contextChain`, `Specification.Chain.sortPaths`: a chain
+  is a context chain, sorted already.
+
+**Argued, not proved.** An extra join adds no fan-out: every match is hung
+from an earlier one, and a join to the context is a further conjunct between
+labels already bound, so it only filters (`docs/tiers.md`).
+
+**Rejected: any match may join the context (V2).** It accepts 9 more
+specifications in jinaga.js's tests and 3 in jinaga.net's, and the feeds of
+the sorted specification are not the canonical ones on jinaga.js
+`connectedDescendantsSpec.ts`, "J! ordered to reach c through x" (the same
+specification as jinaga.net `FeedBuilderTest.cs:336`) and on the vector
+`documents-of-one-author`: a later match joined to the context is a second
+way into the level, and the canonical order may start from it.
+
+**Kept out of scope: the key gate.** An existential condition whose match
+joins another match of its host's level. On `key-gate` the sorted feeds are
+the canonical ones all the same, so the exclusion is a choice of scope.
+
+**Found: the keys do not read the order of path conditions.** Cut as written
+without the sort, the feeds of `two-givens`, `unread` and
+`child-joins-context` differ from the canonical ones in their text, and on no
+measured specification in their keys. The theorem states the stronger
+equality, which needs the sort.
+
+**Mutants**, each caught by a vector (`contextChainMutants`, `Vectors.lean`,
+and `run-context-chain-vectors.ts`): a later match may join the context
+(`later-match-joins-the-context`, `documents-of-one-author`); the key gate
+(`key-gate`); a path condition written twice (`repeated-path`); T1's path
+first (`path-after-existential`), one path condition (`two-givens` and
+three more), and existential conditions joined to their host only (`unread`,
+`path-after-existential`); a child joins only its targets
+(`child-joins-context`); no limit on existential conditions
+(`two-negatives`).
+
+**Measured** (`scripts/measure-tiers/run.sh`, jinaga.js `df939e5`, jinaga.net
+`7f2d1cd`): T4 accepts 301 of the 362 specifications jinaga.js's test suite
+builds that `buildFeeds` accepts (T1: 273), 61 of 75 in jinaga.net's tests
+(57), 26 of 29 in the docs (22), and 252 of 522 in this repository's vectors
+(201). On every one, the sorted specification's feeds cut as written are the
+canonical ones, and none has a product feed.
+
 ## Where the proof effort went
 
 | file | what it proves |

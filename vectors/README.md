@@ -433,7 +433,7 @@ after `reduceGivenConditions`, from the cases in
   "apart": true,                  // Specification.isApart of the reduced specification
   "sorted": { ... },              // Specification.sortPaths of the reduced specification
   "writtenEqualsCanonical": false, // the feeds cut as written are the feeds in canonical order
-  "sortedEqualsCanonical": true,  // the feeds of `sorted` cut as written are
+  "sortedEqualsCanonical": true,  // the feeds of `sorted` cut as written are the feeds in canonical order
   "renamed": { ... },             // withDistinctLabels of the reduced specification
   "errors": []                    // contextChainErrors, in order, located as for chains
 }

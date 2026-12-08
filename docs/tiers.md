@@ -20,7 +20,7 @@ tier accepts.
 | T1 | **Chain** (`isChain`, `JinagaSpec/Chain.lean`) | Each match joins the one before it, by its first and only path condition; an existential condition names only the match it is written on; at most one existential condition per match. | Proved (below). |
 | T2 | Positive conditions | Any number of positive existential conditions on a match, at most one negative. | Open. |
 | T3 | Conditions on a given | A condition on a given, reduced onto a gate match (`reduceGivenConditions`), whose moved conditions name the given and not the gate. | Open. |
-| T4 | Extra joins | A match that also joins a given or an enclosing unknown, beyond the match before it. | Open. |
+| T4 | **Context chain** (`isContextChain`, `JinagaSpec/ContextChain.lean`) | A chain whose first match of each level may also join the level's context (the givens, the enclosing unknowns, an existential condition's host and the context of its level), its path conditions in any order, none written twice. Normalized by sorting each match's path conditions (`Specification.sortPaths`). | Proved (below). |
 | T5 | Several negative conditions | More than one negative condition on a match, in an order the canonical order fixes. | Open. |
 | T6 | Forks | A match that joins any earlier match of its level, not only the one before it. | Open. |
 
@@ -158,6 +158,125 @@ are reported as additions to the decisions:
 | `s.Chain` | `isChain`, `chainErrors` | `isChain_iff`, `chainErrors_nil_iff` | `chain.ts` | `vectors/chain/`: one per clause (`names-earlier`, `child-joins-given`, `two-paths`, `path-not-first`; `names-second-outside`, `empty-existential`; `two-negatives`, `negative-and-positive`), and `given-condition` |
 | `s.Apart` | `Specification.isApart`; established by renaming apart (`withDistinctLabels_apart`) from well-formed descendants and givens named once | `Specification.isApart_iff` | `isApart` (`established.ts`), `withDistinctLabels` (`distinct-labels.ts`) | `reused-label`: a chain, not apart, feeds cut as written not canonical; renamed apart, a chain apart |
 
+## T4: context chains
+
+A specification is a **context chain** when, after `reduceGivenConditions`,
+each of its levels is a chain whose first match may also join the level's
+context:
+
+1. **Each match joins the one before it, and the first may also join the
+   context.** The first match of a level has a path condition joining one of
+   its targets (as for chains) and may have others joining its context; each
+   later match has path conditions joining the match before it, and no other.
+   No path condition is written twice on a match, and they may be written in
+   any order, before or after the existential condition.
+
+   | Level | Targets | Context |
+   |---|---|---|
+   | The specification's matches | its givens | its givens |
+   | A child specification | an unknown of an enclosing level, a given if none has a match | the givens and every enclosing unknown |
+   | An existential condition on `h` | `h` | the context of the level holding `h`, and `h` |
+2. **An existential condition names, from outside itself, the match it is
+   written on and the context of its level, and no other**, and has a match.
+3. **A match has at most one existential condition**, of either polarity.
+
+`contextChainErrors` gives each refusal located at a match, with the clauses
+of `ChainClause`; `contextChainErrors_nil_iff` proves it decides
+`Specification.ContextChain`, and `isContextChain_iff` the Bool. The port is
+`ports/typescript/context-chain.ts`; the vectors are
+`vectors/context-chain/`. A chain is a context chain
+(`Specification.Chain.contextChain`).
+
+**The normalization is `Specification.sortPaths`.** It writes each match's
+path conditions first, sorted by their other end's place in the context (the
+givens, then the unknowns of each enclosing level, as written) and then by
+their roles (`pathSortKey`), and its existential condition after them, at
+every depth. A client computes it from the labels' places and the role
+names: no labelling, no costs, no feed builder. It is idempotent
+(`Specification.sortPaths_idem`), keeps a context chain one
+(`Specification.ContextChain.sortPaths`), and changes nothing on a chain
+(`Specification.Chain.sortPaths`).
+
+**Proved** (`JinagaSpec/Proofs/ContextChain.lean`,
+`JinagaSpec/Proofs/ContextChainFeeds.lean`), of every context chain apart:
+
+- `contextChain_tier`: `Bridged s` and `(buildFeeds s.sortPaths).map readKey
+  = (canonFeeds s).map readKey`, from `isApart s` and `isContextChain s`;
+  `contextChain_tier_renamed`, the same from `isContextChain
+  (withDistinctLabels s)`, as a client checks it.
+- `contextChain_canonFeeds`: `canonFeeds s = buildFeeds s.sortPaths`, the same
+  list, from `Specification.inCanonOrder_contextChain`: in canonical order,
+  whatever the labelling, a context chain apart is its path conditions sorted
+  (`canonBy_contextChain`), with nothing to collapse
+  (`Specification.collapse_sortPaths`).
+- `contextChain_hookedFeeds`: every match of a feed in canonical order but the
+  first has a path condition joining a match before it, so
+  `contextChain_bridged`: no feed is a product.
+- `ctx_freeLabels`: clause 2 follows from clauses 1 and 3, but for the
+  requirement that the condition have a match.
+
+**Argued, not proved: an extra join adds no fan-out.** Every match of a feed
+is hung from an earlier one by a path condition (`contextChain_hookedFeeds`),
+so T1's bound applies to those path conditions: a feed's tuples on a graph are
+at most the product, over its matches, of the most facts one fact joins along
+the path condition that hangs it. A join to the context is a further path
+condition on a match already hung, between labels already bound: it can only
+remove tuples. So a context chain's feed costs at most what the same feed
+without its extra joins costs. This is the semantics of a conjunction, not a
+theorem of this repository.
+
+### Decisions, with their reasons
+
+1. **Only the first match of a level joins the context** (variant V1).
+   Letting any match join it (V2) accepts 9 more specifications of jinaga.js
+   and 3 more of jinaga.net's tests, but a later match that joins the context
+   is a second way into the level. The canonical order then starts from
+   whichever of the two the costs and the labelling prefer, and the feeds of
+   the sorted specification cut as written are not the canonical ones on
+   jinaga.js `connectedDescendantsSpec.ts`, "J! ordered to reach c through
+   x" (also jinaga.net `FeedBuilderTest.cs:336`) and on
+   `documents-of-one-author`. That is a fork; it belongs with T6. Caught:
+   `later-match-joins-the-context`, `documents-of-one-author`.
+2. **The key gate is not in T4**: an existential condition's context is its
+   host and the context of the host's level, not the other matches of that
+   level. A second join within a level is a later stage's. On `key-gate`, the
+   sorted feeds happen to be the canonical ones: the exclusion is a scope
+   decision, not a counterexample.
+3. **T1's "path condition first" is dropped.** The sort writes the path
+   conditions where the canonical order puts them, so the requirement is no
+   longer needed by the proof. The mutant that keeps it is caught by
+   `path-after-existential`.
+4. **No path condition written twice.** The canonical order keeps a repeated
+   condition once (`Specification.collapse`), so the feeds cut as written
+   would hold it twice (`repeated-path`, whose feeds' keys agree but whose
+   feeds do not).
+5. **The theorem states equal feeds of the sorted specification**, stronger
+   than equal keys. Cut as written without the sort, the feeds differ in their
+   text on `two-givens`, `unread` and `child-joins-context`, and their keys do
+   not differ on any measured specification: the keys (`readKey`) do not read
+   the order of a match's path conditions. A client that compares only keys
+   could skip the sort; one that compares feeds cannot.
+6. **The proof does not reuse T1's**, because T1's files were edited in
+   parallel. The walk that keeps feeds hooked is stated for `Hangs`, which a
+   sorted context chain and a chain both satisfy; T1's `ChainMatches` walk
+   (`levelFeeds_hooked`, `negFeeds_hooked`, `projectionFeeds_hooked`) and its
+   `canonBy_chain` could be replaced by T4's once both land.
+
+### What a client ports
+
+`contextChainErrors` (with `reduceGivenConditions` and `withDistinctLabels`,
+as for T1) and `sortPaths`: the place of a label in a list, the role-name key
+of `pathSortKey`, and a stable sort. Then it cuts the feeds of the sorted
+specification as written (`buildFeeds`). No canonical labelling and no
+replicator is involved.
+
+### The hypotheses and their checks
+
+| Hypothesis | Check | Proof | Port | Negative vector |
+|---|---|---|---|---|
+| `s.ContextChain` | `isContextChain`, `contextChainErrors` | `isContextChain_iff`, `contextChainErrors_nil_iff` | `context-chain.ts` | `vectors/context-chain/`: `later-match-joins-the-context`, `documents-of-one-author`, `repeated-path` (clause 1), `key-gate` (clauses 1 and 2), `two-negatives` (clause 3) |
+| `s.Apart` | as for T1 | `Specification.isApart_iff`, `withDistinctLabels_apart` | as for T1 | `chain/reused-label` |
+
 ## The expression record
 
 How many specifications each tier accepts, of those `buildFeeds` accepts
@@ -173,6 +292,27 @@ under `.claude`) and jinaga-server.
 | Docs | 29 | 29 | 22 | 0 | 0 | 0 / 0 |
 | This repository's vectors, before `vectors/chain/` | 723 | 492 | 195 | 0 | 0 | 2 / 0 |
 | This repository's vectors, with `vectors/chain/` | 741 | 510 | 201 | 0 | 0 | 2 / 0 |
+
+**T4**, measured on 2026-12-08 at the same jinaga.js and jinaga.net commits,
+on the specification renamed apart. "Sorted ≠ canonical" compares the feeds
+of `sortPaths` cut as written with `canonFeeds`, whole; "keys differ" their
+`readKey`s.
+
+| Corpus | `buildFeeds` accepts | T1 accepts | T4 accepts | Gain | T4 sorted ≠ canonical | T4 keys differ | T4 products |
+|---|---|---|---|---|---|---|---|
+| jinaga.js test suite | 362 | 273 | 301 | +28 | 0 | 0 | 0 |
+| jinaga.net tests | 75 | 57 | 61 | +4 | 0 | 0 | 0 |
+| Docs | 29 | 22 | 26 | +4 | 0 | 0 | 0 |
+| Vectors, with `vectors/context-chain/` (753 distinct) | 522 | 201 | 252 | +51 | 0 | 0 | 0 |
+
+Examples of what T4 adds: jinaga.js `givenSpec.ts`, "should parse multiple
+joins" (a match joining two givens); `feeds.md:348`, `:414` and `:702` in
+jinaga.js's documentation; jinaga.net `FeedBuilderTest.cs:356` and `:434`,
+`GraphSpecificationTest.cs:305`, `SplitSpecificationTest.cs:295`. Of the
+specifications T4 still refuses, by clause: jinaga.js 46 clause 1, 2 clause
+2, 21 clause 3; jinaga.net 14, 2, 2; docs 2, 0, 1. The phase-0 classifier's
+"extra joins" relaxation (variant V2, below) accepted 37 more in jinaga.js
+and 7 in jinaga.net; V1 accepts 28 and 4 of them.
 
 The final `isChain` accepts exactly the specifications the phase-0
 classifier's strict tier (variant A, at most one existential condition per
