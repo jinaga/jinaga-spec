@@ -6779,8 +6779,8 @@ builds product excluding feeds.
   `placedMisses`, and fails if `placedFeeds` starts agreeing.
 * `excluding_joined`: that no feed of a product-free, bridged specification is
   a product. False of the check on each condition's level
-  (`bridged-product-through-a-positive-condition`); since fix F, `Bridged`
-  says it of every feed (below, "Fix F").
+  (`bridged-product-through-a-positive-condition`); since fix F, proved as
+  `canonFeeds_joined` (below, "Fix F").
 * That positional deferral in canonical order implies need-based deferral
   (the comment's argument: the units that need a match come after it).
 * T6 monotonicity with K2 refused, and `Rule.LosesNoFeed`.
@@ -6931,6 +6931,28 @@ check it mutates, not their conjunction:
   `product-through-a-positive-condition-hub-first`.
 * `bridged` read on the feeds cut as written, not in canonical order:
   `product-through-a-positive-condition-hub-first`.
+
+**Proved:** `canonFeeds_joined` (`Proofs/ProductFree.lean`): `Bridged s →
+∀ f ∈ canonFeeds s, Linked (level f.matchList)`, every feed (complete,
+restoring and excluding) of a bridged specification in canonical order is
+joined. It is `Bridged` itself, by design: F was chosen so that the check is
+the property. The task asked for `ProductFree` as a hypothesis too, for the
+complete feeds; with `Bridged` covering every feed it is not needed, and
+the alternative (`Bridged` on excluding feeds only, `ProductFree` for the
+rest) would need `Linked` to survive the order, the rehosting, the collapse
+and the renaming, for a check no cheaper (both enumerate `canonFeeds`).
+Before proving it, the statement was checked against the mutants of
+`isBridged`: with each in `isBridged`'s place it fails on a named vector
+(`lake exe vectors`): "no bridged check" and "a given joins the matches it
+is joined to" on `bridged-product-through-a-positive-condition`,
+`product-through-a-positive-condition-hub-first`, the four product
+vectors and others; "read on the feeds cut as written" on
+`product-through-a-positive-condition-hub-first`. The check on each
+condition's level, which F replaced, fails it on
+`bridged-product-through-a-positive-condition`. Not proved: that `Bridged`
+is the same for every writing of a read (it would follow from
+`canonFeeds_writing` if `Linked` were a function of a feed's key), and that
+`Bridged` implies `ProductFree` for a connected specification.
 
 Dropped: "a negative condition need only be joined to the whole level" and
 "dependents read as written, not in canonical order", mutants of the check F

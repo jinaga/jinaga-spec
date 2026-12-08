@@ -85,16 +85,19 @@ private def joinedThroughGivens (ms : List Match) : Bool :=
 changes one rule of: `isProductFree` or `isBridged`. On every connected
 vector `isBridged` refuses what `isProductFree` does, so a mutant is held to
 the check it mutates, not to their conjunction. -/
+def bridgedMutants : List (String × (Specification → Bool)) := [
+  ("no bridged check", fun _ => true),
+  ("bridged: a given joins the matches it is joined to",
+    fun s => (canonFeeds s).all fun f => joinedThroughGivens (level f.matchList)),
+  ("bridged: read on the feeds cut as written, not in canonical order",
+    fun s => (writtenFeeds (withDistinctLabels s)).all fun f => isLinked (level f.matchList))]
+
 def productMutants : List (String × (Specification → Bool) × (Specification → Bool)) := [
   ("product-free: a given joins the matches it is joined to", isProductFree,
     fun s => (withDistinctLabels s).levels.all fun x => joinedThroughGivens (x.1 ++ level x.2)),
   ("product-free: read by name, not renamed apart", isProductFree,
-    fun s => s.levels.all fun x => isLinked (x.1 ++ level x.2)),
-  ("no bridged check", isBridged, fun _ => true),
-  ("bridged: a given joins the matches it is joined to", isBridged,
-    fun s => (canonFeeds s).all fun f => joinedThroughGivens (level f.matchList)),
-  ("bridged: read on the feeds cut as written, not in canonical order", isBridged,
-    fun s => (writtenFeeds (withDistinctLabels s)).all fun f => isLinked (level f.matchList))]
+    fun s => s.levels.all fun x => isLinked (x.1 ++ level x.2))] ++
+  bridgedMutants.map fun (label, mu) => (label, isBridged, mu)
 
 /-- Each mutant of a product check disagrees with that check on some
 well-formed, connected vector. -/
@@ -104,6 +107,14 @@ def checkProductMutants (cases : List WellFormedCase) : IO Unit := do
     if catches.isEmpty then
       throw <| IO.userError s!"no well-formedness vector catches the product mutant \"{label}\""
     IO.println s!"  mutant \"{label}\": caught by {catches.map (·.name)}"
+  -- `canonFeeds_joined` with each mutant of `isBridged` in its place: some
+  -- vector the mutant accepts has a product feed in canonical order.
+  let product := fun (c : WellFormedCase) => (canonFeeds c.spec).any fun f => !isLinked (level f.matchList)
+  for (label, mu) in bridgedMutants do
+    let fails := cases.filter fun c => mu c.spec && product c
+    if fails.isEmpty then
+      throw <| IO.userError s!"canonFeeds_joined holds of the bridged mutant \"{label}\" on every vector"
+    IO.println s!"  canonFeeds_joined fails of the mutant \"{label}\" on {fails.map (·.name)}"
 
 /-- Each mutant of the connectivity check disagrees with `isConnectedDeep` on
 some well-formed vector, and `connectedWith {}` is `isConnectedDeep` on all of

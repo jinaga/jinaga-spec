@@ -2,11 +2,15 @@ import JinagaSpec.ProductFree
 import JinagaSpec.Proofs.FormRewrites
 
 /-!
-# Option B's checks decide their conditions (jinaga-spec#156)
+# The product checks decide their conditions (jinaga-spec#156)
 
 `isLinked` decides `Linked`: every unknown is in the first one's class of the
 path conditions among them exactly when no union of classes separates two of
 them. So `isProductFree` decides `ProductFree`, and `isBridged` `Bridged`.
+
+`canonFeeds_joined` is the property the checks are for: no feed of a bridged
+specification, in canonical order, is a product. Since fix F it holds by
+`Bridged`'s definition and needs no `ProductFree`.
 -/
 namespace JinagaSpec
 
@@ -30,5 +34,15 @@ theorem isProductFree_iff {s : Specification} : isProductFree s = true ↔ Produ
 
 theorem isBridged_iff {s : Specification} : isBridged s = true ↔ Bridged s := by
   simp [isBridged, Bridged, isLinked_iff]
+
+/-- **No feed of a bridged specification is a product** (jinaga-spec#156,
+fix F): every feed of `canonFeeds s` is joined by its path conditions, a
+given joining nothing. Stated with only the hypothesis it reads: `Bridged`
+says it of every feed, complete, restoring and excluding, so `ProductFree`
+is not needed (on every connected vector `isBridged` refuses what
+`isProductFree` refuses). Each mutant of `isBridged` in the vectors breaks it
+on a named vector (`lake exe vectors`). -/
+theorem canonFeeds_joined {s : Specification} (hb : Bridged s) :
+    ∀ f ∈ canonFeeds s, Linked (level f.matchList) := hb
 
 end JinagaSpec

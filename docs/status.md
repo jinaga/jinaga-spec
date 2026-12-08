@@ -420,8 +420,8 @@ last checked; check the issue before acting on one.
   vectors and two established rules that carry another writing), need-based
   deferral, T6/K2 and `Rule.LosesNoFeed`. **Fix F** (decided 2026-12-08):
   `Bridged s` is now "every feed of `canonFeeds s` is joined" (`isBridged`,
-  `isBridged_iff`), so no feed of a bridged specification is a product, by
-  definition; the check on each condition's level it replaces accepted a
+  `isBridged_iff`), so no feed of a bridged specification is a product
+  (`canonFeeds_joined`, by definition); the check on each condition's level it replaces accepted a
   product (`bridged-product-through-a-positive-condition`: a join through a
   positive condition placed after the condition). The developer's rule:
   every unknown is joined to the others, not only through a given; and no
