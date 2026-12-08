@@ -48,11 +48,6 @@ theorem ChainMatches.edge {ts : List Name} {L : List Match} (h : ChainMatches ts
     · cases ht <;> simp_all
   exact ⟨i, hi, rfl, h0, hs⟩
 
-theorem names_getElem_inj {L : List Match} (hnd : (names L).Nodup) {i j : Nat} (hi : i < L.length) (hj : j < L.length)
-    (h : L[i].unknown.name = L[j].unknown.name) : i = j :=
-  (List.Nodup.getElem_inj hnd (hi := by simpa [names] using hi) (hj := by simpa [names] using hj)).mp
-    (by simpa [names] using h)
-
 /-! ## The order of a chain level is as written -/
 
 /-- `greedy` places `0, 1, …, n - 1` when only `0` is joined to the context
@@ -715,5 +710,29 @@ theorem chain_tier {s : Specification} (ha : s.isApart = true) (hc : isChain s =
   have hs := (Specification.isApart_iff s).1 ha
   have hc := (isChain_iff s).1 hc
   ⟨chain_bridged hs hc, chain_readKeys hs hc⟩
+
+/-- **Renaming apart makes a read apart**, if its descendants are well formed
+and its givens named once: `withDistinctLabels` keeps the givens, and every
+descendant of what it makes is well formed and declares each label once. -/
+theorem withDistinctLabels_apart {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hg : (s.given.map (·.name)).Nodup) : (withDistinctLabels s).Apart :=
+  ⟨fun d hd => (withDistinctLabels_ready hwf d hd).1, withDistinctLabels_distinct s, hg⟩
+
+/-- **The first tier, as a client checks it**: reduce the givens' conditions,
+rename apart (`withDistinctLabels`, as jinaga.js does before it builds
+feeds), then check `isChain`. A read whose descendants are well formed, whose
+givens are named once, and which renamed apart is a chain, has joined feeds
+(`Bridged`), and the renamed read's feeds cut as written are, key for key,
+the read's feeds in canonical order. Renaming is needed: a chain whose
+sibling conditions reuse a label is not apart, and its feeds cut as written
+can differ from the canonical ones (`reused-label`, `ChainCases.lean`). -/
+theorem chain_tier_renamed {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hg : (s.given.map (·.name)).Nodup) (hc : isChain (withDistinctLabels s) = true) :
+    Bridged s ∧ (buildFeeds (withDistinctLabels s)).map Specification.readKey = (canonFeeds s).map Specification.readKey := by
+  have ha := withDistinctLabels_apart hwf hg
+  have hc := (isChain_iff _).1 hc
+  have he : canonFeeds (withDistinctLabels s) = canonFeeds s := by
+    simp only [canonFeeds, Specification.inCanonOrder, withDistinctLabels_eq_self_of_wellFormed ha.1 ha.2.1]
+  refine ⟨fun f hf => chain_bridged ha hc f (he ▸ hf), he ▸ chain_readKeys ha hc⟩
 
 end JinagaSpec

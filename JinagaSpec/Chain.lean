@@ -17,20 +17,30 @@ its levels is a chain of matches, each joined to the one before it:
    written on, and no other.**
 3. **A match has at most one existential condition**, of either polarity.
 
-A chain has one writing: the order of each level's matches is forced, and
-every condition has one host and one place. So the feeds cut as written are
-the feeds in canonical order (`chain_canonFeeds`, `Proofs/ChainFeeds.lean`), and
-none is a product (`chain_bridged`). The check is a short syntactic pass,
-with a located refusal (`chainErrors`), that a client can run without the
-feed builder.
+**The tier is `isApart ∧ isChain`**, read after `reduceGivenConditions`.
+A client renames apart first (`withDistinctLabels`, as jinaga.js does before
+it builds feeds), which makes a read apart if its descendants are well formed
+and its givens named once (`withDistinctLabels_apart`), and then checks
+`isChain` of the result (`chain_tier_renamed`). Without the renaming a chain
+is not enough: a chain whose sibling conditions reuse a label
+(`g ← a [!E {d ← a}] ← b [!E {d ← b}]`) is not apart, and its feeds cut as
+written differ from the canonical ones (`reused-label`, `ChainCases.lean`).
+
+A chain apart has one writing: the order of each level's matches is forced,
+and every condition has one host and one place. So the feeds cut as written
+are the feeds in canonical order (`chain_canonFeeds`,
+`Proofs/ChainFeeds.lean`), and none is a product (`chain_bridged`). The check
+is a short syntactic pass, with a located refusal (`chainErrors`), that a
+client can run without the feed builder.
 
 **Why each clause.**
 
-* Clause 1 asks that the path condition be written first, as jinaga.js's
-  parser already does (`matchStructureError`). The canonical order writes a
-  match's path conditions before its existential conditions (`arrange`), so
-  without it a match written `[!E {…}, x->p = y]` would be one writing among
-  two.
+* Clause 1 asks that the path condition be written first. That is needed by
+  the proof that a chain is in canonical order (`inCanonOrder_chain`, which
+  reads the match as `arrange` writes it, path conditions first); no input is
+  known on which the feeds differ without it (`path-not-first`). It costs
+  nothing in jinaga.js, whose parser already requires it
+  (`matchStructureError`). A later stage should try to remove it.
 * A child's first match may join any unknown of any enclosing level, not only
   the last match of the level it hangs from: the rewrite of a fork as one
   child specification per branch hangs two children off two different
@@ -48,6 +58,9 @@ feed builder.
   match. It is checked on its own so that a refusal can be located at the
   condition (`ChainClause.namesOnlyHost`); the predicate `Specification.Chain`
   states clauses 1 and 3 and that each existential condition has a match.
+  The requirement that it have a match is not for the proof alone: an empty
+  condition on a match after the first is hosted, in canonical order, at the
+  first, and the feeds differ (`empty-existential`).
 
 **Not every feed is a chain.** The specification's levels are chains, its
 feeds need not be: an excluding feed holds the feed so far and the
@@ -130,8 +143,8 @@ def chainErrors (s : Specification) : List ChainError :=
   matchesErrors gs s.matchList ++ projectionErrors gs (s.matchList.map (·.unknown.name)) s.projection
 
 /-- The chain rule reads a specification after its givens' conditions are
-reduced: a condition on a given is refused (`givenConditionRefused`,
-`ChainCases.lean`). -/
+reduced: a condition on a given is refused (the cases `given-condition` and
+`given-condition-alone`, `ChainCases.lean`). -/
 def ConditionedSpecification.chainErrors (c : ConditionedSpecification) : List ChainError :=
   JinagaSpec.chainErrors (reduceGivenConditions (givenConditionsLabel c) c)
 
