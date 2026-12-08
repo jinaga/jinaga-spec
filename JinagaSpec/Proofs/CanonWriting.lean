@@ -5,7 +5,35 @@ import JinagaSpec.Proofs.ReadClass
 /-!
 # Every writing of a read has feeds of the same keys (jinaga-spec#156)
 
-Draft.
+**`canonFeeds_writing`**: for two reads apart (`Specification.Apart`: every
+descendant well formed and declaring each label once, the givens' names
+distinct), one a writing of the other (`Specification.WritingOf`), the feeds
+in canonical order (`canonFeeds`) have the same keys
+(`Specification.readKey`), feed for feed. The steps:
+
+* The labelling fits a renaming (`Specification.ranked_writing`): of the
+  legal renamings under which the spread specifications sort alike, one
+  ranks each label as the other labelling ranks its original.
+* The canonical order reads no name: renamed, under a labelling that ranks
+  each label as the first ranks its original, a level, its child
+  specifications and the specification in canonical order are those in
+  canonical order renamed (`canonLevel_relabel`, `canonProjection_relabel`,
+  `canonBy_relabel`). So is the spread (`spreadSpec_relabel`), which keeps
+  every label (`Specification.labels_sub_spread`).
+* Two specifications of one view (spread and sorted alike) that the
+  canonical order reads (`LevelOk` of every descendant) have one canonical
+  order, their fact, field and hash projections aside (`canonBy_congr`,
+  from `canonLevel_congr` and `canonProjection_congr`).
+* So a writing has the canonical order renamed legally
+  (`Specification.canonOrder_writing`); collapsing keeps it
+  (`Specification.Apart.collapse_writing`), and the collapse renamed is a
+  writing (`Specification.writingOf_relabel`), so the second order is the
+  first's renamed too. A legal renaming keeps each feed's key
+  (`buildFeeds_legal`, `Specification.LegalRenaming.readKey`), and the feeds
+  read no fact, field or hash projection (`buildFeeds_erase`).
+
+Not proved here: the same of a read that is well formed but not apart,
+whose `canonFeeds` renames it apart first (`withDistinctLabels`).
 -/
 
 namespace JinagaSpec

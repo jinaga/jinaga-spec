@@ -36,8 +36,8 @@ The writings: `Specification.WritingOf`, decided by `isWritingOf`
   levels inside are alike by induction, and the sort key of a level's
   existential conditions tells them apart (`condSortKey_inj`).
 
-Not yet proved: that the labelling is alike up to the spread's symmetries,
-and so that every writing of a specification has feeds of the same keys.
+That every writing of a read apart has feeds of the same keys, from these:
+`canonFeeds_writing` (`Proofs/CanonWriting.lean`).
 -/
 
 namespace JinagaSpec
