@@ -415,7 +415,9 @@ last checked; check the issue before acting on one.
   established rules that carry another writing; toward it,
   `Proofs/CanonInvariance.lean` proves a level's order the same for levels
   alike in their path conditions from each unit's side and in what their
-  existential conditions name, `orderedNames_congr`), that no feed of a
+  existential conditions name, `orderedNames_congr`, and states the
+  writings, `Specification.WritingOf`, decided by `isWritingOf`,
+  `isWritingOf_iff`), that no feed of a
   product-free, bridged specification is a product (checked), need-based
   deferral, T6/K2 and `Rule.LosesNoFeed`. Not switched: reads and rules still
   cut as written and refuse nothing new; #159's established cases are not

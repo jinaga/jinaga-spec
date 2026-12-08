@@ -80,6 +80,7 @@
  {"rewrittenText":
   "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n    f: Document [\n        f->group: Group = g\n        !E {\n            z: Archived [\n                z->document: Document = f\n            ]\n        }\n        !E {\n            w: Hidden [\n                w->document: Document = f\n            ]\n        }\n    ]\n    e: Note [\n        e->document: Document = d\n    ]\n} => {\n    document = d\n    note = e\n    other = f\n}\n",
   "rewrittenSameKeysCanon": true,
+  "rewrittenIsWriting": false,
   "rewritten":
   {"projection":
    {"type": "composite",
@@ -273,6 +274,7 @@
   "movedSameKeysUnplaced": false,
   "movedSameKeysCanon": true,
   "movedSameKeys": true,
+  "movedIsWriting": true,
   "moved":
   {"projection":
    {"type": "composite",

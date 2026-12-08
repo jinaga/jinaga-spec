@@ -1,3 +1,4 @@
+import JinagaSpec.Proofs.Relabel
 import JinagaSpec.Proofs.CanonOrder
 
 /-!
@@ -15,6 +16,9 @@ only what every writing of the level shares.
   units, alike in their path conditions from each unit's side and in how
   often their existential conditions name each unit, when the labelling
   tells their units apart: `orderedNames_congr`.
+
+The writings: `Specification.WritingOf`, decided by `isWritingOf`
+(`Specification.isWritingOf_iff`).
 
 Not yet proved: that the conditions are placed alike (`arrange`), that the
 order at every depth is alike (`canonLevel`), and that every writing of a
@@ -527,5 +531,67 @@ theorem orderedNames_congr {rank : Name → Nat} {ctx : List Name} {ms ms' : Lis
     exact hrank x hx y hy (last_eq_of_append_eq e)
   · rw [map_getD_range]; exact hnd
   · rw [map_getD_range, map_getD_range]; exact hU
+
+
+/-! ## Writings -/
+
+mutual
+  theorem spreadProjection_erase : ∀ p : Projection, (spreadProjection p.erase).erase = spreadProjection p.erase
+    | .fact _ => rfl
+    | .composite cs => by
+      simp only [Projection.erase, spreadProjection, spreadComponents_erase cs]
+  theorem spreadComponents_erase : ∀ cs : List Component,
+      Component.eraseList (spreadComponents (Component.eraseList cs)) = spreadComponents (Component.eraseList cs)
+    | [] => rfl
+    | .specification n ms p :: cs => by
+      simp only [Component.eraseList, spreadComponents, spreadProjection_erase p, spreadComponents_erase cs]
+    | .fact .. :: cs | .field .. :: cs | .hash .. :: cs => by
+      simp only [Component.eraseList, spreadComponents_erase cs]
+end
+
+/-- The spread drops what `erase` drops. -/
+theorem spreadSpec_erase (s : Specification) : (spreadSpec s).erase = spreadSpec s := by
+  simp only [spreadSpec, Specification.erase, spreadProjection_erase]
+
+/-- An erased specification is renamed legally and reordered to its least
+named one. -/
+theorem Specification.rewrites_leastNamed {a : Specification} (ha : a.erase = a) :
+    ∃ σ, a.LegalRenaming σ ∧ (a.relabel σ).Reorders a.leastNamed ∧ a.leastNamed.given = a.given := by
+  have h := a.rewrites_normalize
+  have hg := a.normalize_given
+  rw [Specification.normalize, ha] at h hg
+  obtain ⟨σ, hσ, hr⟩ := h
+  exact ⟨σ, hσ, hr, hg⟩
+
+/-- **`isWritingOf` decides `WritingOf`.** -/
+theorem Specification.isWritingOf_iff {s t : Specification} : s.isWritingOf t = true ↔ s.WritingOf t := by
+  have ha := spreadSpec_erase s
+  have hb := spreadSpec_erase t
+  rw [Specification.isWritingOf, Specification.WritingOf, beq_iff_eq, Specification.normalize, Specification.normalize, ha, hb]
+  refine ⟨fun h => ?_, fun ⟨ρ, hρ, h⟩ => congrArg specKey (Specification.leastNamed_corr hρ h).symm⟩
+  have hN := specKey_inj h
+  generalize spreadSpec s = a, spreadSpec t = b at ha hb hN ⊢
+  obtain ⟨σ, hσ, hra, hga⟩ := Specification.rewrites_leastNamed ha
+  obtain ⟨τ, hτ, hrb, hgb⟩ := Specification.rewrites_leastNamed hb
+  obtain ⟨g, hg, hgτ⟩ := Specification.LegalRenaming.inverse hτ
+  have hs : (a.relabel σ).sorted = (b.relabel τ).sorted := by
+    rw [Specification.sorted_reorders hra, Specification.sorted_reorders hrb, hN]
+  have hgiv : a.given = b.given := by rw [← hga, ← hgb, hN]
+  -- What `σ` takes a label or given of `a` to is one of `b` renamed by `τ`.
+  have hdom : ∀ x ∈ a.labelsIn ++ a.given.map (·.name),
+      σ x ∈ (b.relabel τ).labelsIn ++ (b.relabel τ).given.map (·.name) := fun x hx => by
+    rcases List.mem_append.1 hx with hx | hx
+    · have h1 : σ x ∈ (a.relabel σ).labelsIn := by
+        rw [Specification.labelsIn_relabel]; exact List.mem_map_of_mem hx
+      have h2 := (Specification.labelsIn_reorders hra _).1 h1
+      rw [hN] at h2
+      exact List.mem_append_left _ ((Specification.labelsIn_reorders hrb _).2 h2)
+    · obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hx
+      rw [hσ.1 l hl]
+      exact List.mem_append_right _ (List.mem_map_of_mem (f := (·.name)) (show l ∈ b.given from hgiv ▸ hl))
+  refine ⟨fun x => g (σ x), ⟨fun l hl => ?_, fun x hx y hy e => hσ.2 x hx y hy (hg.2 _ (hdom x hx) _ (hdom y hy) e)⟩, ?_⟩
+  · show g (σ l.name) = l.name
+    rw [hσ.1 l hl]; exact hg.1 l (show l ∈ b.given from hgiv ▸ hl)
+  · rw [← Specification.relabel_relabel (f := σ) (g := g) fun _ _ => rfl, Specification.sorted_relabel_congr hs g, hgτ]
 
 end JinagaSpec

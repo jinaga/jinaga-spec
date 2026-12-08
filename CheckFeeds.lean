@@ -621,6 +621,16 @@ def canonRuleCatches (mu : CanonMutant) (c : EstablishedCase) : Bool :=
   cutsAProduct c.rule.share (canonFeedsWith mu c.rule.share) ||
     c.rewritten.any fun t => !sameSet (keys c.rule.share) (keys t)
 
+/-- Wrong checks of `Specification.isWritingOf`, each caught when it says
+otherwise than `isWritingOf` of a feed case and one of its other writings. -/
+def writingMutants : List (String × (Specification → Specification → Bool)) := [
+  ("not spread: one normal form", fun s t => specKey s.normalize == specKey t.normalize),
+  ("spread, sorted, not renamed", fun s t => specKey (spreadSpec s).sorted == specKey (spreadSpec t).sorted),
+  ("every other writing is one", fun _ _ => true)]
+
+def writingCaseCatches (mu : Specification → Specification → Bool) (c : FeedCase) : Bool :=
+  [c.reordered, c.moved, c.rewritten].any fun o => o.any fun t => mu c.spec t != c.spec.isWritingOf t
+
 /-- `lake exe check-feeds mutants`: each mutant of `buildFeeds` and of the
 walk is caught by some feed vector, and each mutant family with no rule
 changed is `buildFeeds`, or the walk. -/
@@ -661,7 +671,9 @@ def mutantsOnCases : IO UInt32 := do
   let canon ← reportMutants "canonical order" <| canonMutants.map fun (label, mu) =>
     (label, (cases.filter (canonCaseCatches mu)).map (·.name) ++
       (establishedCases.filter (canonRuleCatches mu)).map (·.name))
-  return max (max (max (max feed walk) dep) placed) canon
+  let writing ← reportMutants "writing check" <| writingMutants.map fun (label, mu) =>
+    (label, (feedCases.filter (writingCaseCatches mu)).map (·.name))
+  return max (max (max (max (max feed walk) dep) placed) canon) writing
 
 /-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
 rule and the rule written again (`writtenTwice`) get different ones. -/

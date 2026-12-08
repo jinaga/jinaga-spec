@@ -19,7 +19,7 @@ import { compareKeys, indexIn, listKey, minByKey, nameKey, roleKey, sortKeys } f
 import type { Key } from "./label.ts";
 import { freeIn } from "./well-formed.ts";
 import type { Component, Condition, Match, Projection, Specification } from "./well-formed.ts";
-import { eraseProjection, leafOrder } from "./writings.ts";
+import { eraseProjection, leafOrder, normalize, specKey } from "./writings.ts";
 import { collapseSpecification } from "./established.ts";
 
 type PathCondition = Extract<Condition, { type: "path" }>;
@@ -241,6 +241,13 @@ const spreadSpec = (s: Specification): Specification => {
     const p = eraseProjection(s.projection);
     return { ...s, matches: spreadStep(spreadIn(s.matches)), projection: spreadProjection(p) };
 };
+
+/**
+ * `t` is a writing of `s` (`Specification.isWritingOf`): the two spread have one
+ * normal form, so spread, `s` renamed legally sorts as `t`.
+ */
+export const isWritingOf = (s: Specification, t: Specification): boolean =>
+    compareKeys(specKey(normalize(spreadSpec(structuredClone(s)))), specKey(normalize(spreadSpec(structuredClone(t))))) === 0;
 
 /** Each label's place in the order `o`, a label not in it after every one (`rankIn`). */
 const rankIn = (o: string[]) => (x: string): number => indexIn(x, o) ?? o.length;

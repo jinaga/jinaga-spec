@@ -39,7 +39,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { feedKey, feedKeyPairs } from "./established.ts";
-import { canonFeedsOf } from "./canon-order.ts";
+import { canonFeedsOf, isWritingOf } from "./canon-order.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const jinagaJs = resolve(process.env.JINAGA_JS ?? join(here, "../../../jinaga.js"));
@@ -219,6 +219,10 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
         for (const [other, same] of [[v.expected.reordered, v.expected.reorderedSameKeysCanon], [v.expected.moved, v.expected.movedSameKeysCanon], [v.expected.rewritten, v.expected.rewrittenSameKeysCanon]])
             if (other !== undefined && sameKeys(canon(v.specification), canon(other)) !== same) {
                 failures++; console.log(`FAIL ${v.name}: another writing's feed keys in canonical order do not agree as the vector says`);
+            }
+        for (const [other, writing] of [[v.expected.reordered, v.expected.reorderedIsWriting], [v.expected.moved, v.expected.movedIsWriting], [v.expected.rewritten, v.expected.rewrittenIsWriting]])
+            if (other !== undefined && isWritingOf(v.specification, other) !== writing) {
+                failures++; console.log(`FAIL ${v.name}: whether the other is a writing (isWritingOf) differs from the vector's`);
             }
     } else if (!strict && v.expected.reordered !== undefined) {
         const keysAgree = sameKeys(feeds, normalize(implementation.buildFeeds(structuredClone(v.expected.reordered))));

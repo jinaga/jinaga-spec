@@ -295,7 +295,8 @@ def feedVector (c : FeedCase) : Json :=
     | some t => [("reordered", specificationToJson t), ("reorderedText", Json.str (describeSpecification t)),
       ("reorderedSameKeys", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t))),
       ("reorderedSameKeysAsWritten", Json.bool (sameSet (keys buildFeeds c.spec) (keys buildFeeds t))),
-      ("reorderedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t)))]
+      ("reorderedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t))),
+      ("reorderedIsWriting", Json.bool (c.spec.isWritingOf t))]
   -- The same read with its conditions on other matches (option B): whether
   -- its feeds have the same keys, placed and cut at what each condition
   -- depends on, and cut there unplaced.
@@ -304,11 +305,13 @@ def feedVector (c : FeedCase) : Json :=
     | some t => [("moved", specificationToJson t), ("movedText", Json.str (describeSpecification t)),
       ("movedSameKeys", Json.bool (sameSet (keys placedFeeds c.spec) (keys placedFeeds t))),
       ("movedSameKeysUnplaced", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t))),
-      ("movedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t)))]
+      ("movedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t))),
+      ("movedIsWriting", Json.bool (c.spec.isWritingOf t))]
   let rewritten := match c.rewritten with
     | none => []
     | some t => [("rewritten", specificationToJson t), ("rewrittenText", Json.str (describeSpecification t)),
-      ("rewrittenSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t)))]
+      ("rewrittenSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t))),
+      ("rewrittenIsWriting", Json.bool (c.spec.isWritingOf t))]
   Json.mkObj [
     ("name", c.name),
     ("description", c.description),
