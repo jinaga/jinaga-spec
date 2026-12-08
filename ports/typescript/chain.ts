@@ -1,0 +1,86 @@
+// The chain rule (jinaga-spec#165, T1): a port of JinagaSpec/Chain.lean, line
+// for line. No mutants here: they are in run-chain-vectors.ts.
+//
+// A specification is a chain when, after `reduceGivenConditions`, each of its
+// levels is a chain of matches, each joined to the one before it:
+//   1. A match's first condition is a path condition, and its only one. It
+//      joins the match before it in its level; the first match of a level
+//      joins a given (the specification's own matches), an unknown of any
+//      enclosing level (a child's; a given if no enclosing level has a match),
+//      or the match the condition is written on (an existential condition's).
+//   2. An existential condition has a match, and names, from outside itself,
+//      the match it is written on and no other.
+//   3. A match has at most one existential condition, of either polarity.
+
+import { freeLabels } from "./feed-builder.ts";
+import { reduceGivenConditions } from "./inverse-candidates.ts";
+import type { Condition, Match, PathCondition, Projection, Specification } from "./well-formed.ts";
+
+/** The clause of the chain rule a refusal breaks (`ChainClause`). */
+export type ChainClause = "joinsBefore" | "namesOnlyHost" | "oneExistential";
+
+/** A refusal (`ChainError`): the clause, the label of the match it is located at, and the labels at fault. */
+export type ChainError = { clause: ChainClause; label: string; names: string[] };
+
+/** `pathsOf` (CanonOrder.lean). */
+const pathsOf = (cs: Condition[]): PathCondition[] => cs.flatMap(c => c.type === "path" ? [c] : []);
+
+/** Clause 1 on a match (`joinsFirst`): its first condition is a path condition that joins one of `targets`, and it has no other. */
+const joinsFirst = (targets: string[], cs: Condition[]): boolean =>
+    cs.length > 0 && cs[0].type === "path"
+        ? targets.includes(cs[0].labelRight) && pathsOf(cs.slice(1)).length === 0
+        : false;
+
+/** The number of existential conditions among the conditions (`existentialCount`). */
+const existentialCount = (cs: Condition[]): number => cs.filter(c => c.type !== "path").length;
+
+/** The refusals of a level whose first match may join `targets` (`matchesErrors`). */
+function matchesErrors(targets: string[], ms: Match[]): ChainError[] {
+    if (ms.length === 0) return [];
+    const [{ unknown: u, conditions: cs }, ...rest] = ms;
+    return [
+        ...(joinsFirst(targets, cs) ? [] : [{ clause: "joinsBefore" as const, label: u.name, names: pathsOf(cs).map(p => p.labelRight) }]),
+        ...(existentialCount(cs) <= 1 ? [] : [{ clause: "oneExistential" as const, label: u.name, names: [] }]),
+        ...conditionsErrors(u.name, cs),
+        ...matchesErrors([u.name], rest)
+    ];
+}
+
+/** The refusals of the existential conditions written on the match `host` (`conditionsErrors`). */
+function conditionsErrors(host: string, cs: Condition[]): ChainError[] {
+    if (cs.length === 0) return [];
+    const [c, ...rest] = cs;
+    if (c.type === "path") return conditionsErrors(host, rest);
+    const free = freeLabels(c);
+    return [
+        ...(c.matches.length > 0 && free.every(l => l === host) ? [] : [{ clause: "namesOnlyHost" as const, label: host, names: free.filter(l => l !== host) }]),
+        ...matchesErrors([host], c.matches),
+        ...conditionsErrors(host, rest)
+    ];
+}
+
+/** What a child specification's first match may join (`childTargets`). */
+const childTargets = (givens: string[], enclosing: string[]): string[] => enclosing.length === 0 ? givens : enclosing;
+
+/** The refusals of the child specifications of a projection (`projectionErrors`). */
+function projectionErrors(givens: string[], enclosing: string[], p: Projection): ChainError[] {
+    const children = p.type === "composite"
+        ? p.components.flatMap(c => c.type === "specification" ? [c] : [])
+        : [];
+    return children.flatMap(c => [
+        ...matchesErrors(childTargets(givens, enclosing), c.matches),
+        ...projectionErrors(givens, [...enclosing, ...c.matches.map(m => m.unknown.name)], c.projection)
+    ]);
+}
+
+/** The located refusals of the chain rule (`chainErrors`), of a specification whose givens carry no conditions. */
+export function chainErrors(s: Specification): ChainError[] {
+    const gs = s.given.map(g => g.label.name);
+    return [...matchesErrors(gs, s.matches), ...projectionErrors(gs, s.matches.map(m => m.unknown.name), s.projection)];
+}
+
+/** The chain rule on a specification whose givens may carry conditions: read after they are reduced (`ConditionedSpecification.chainErrors`). */
+export const conditionedChainErrors = (s: Specification): ChainError[] => chainErrors(reduceGivenConditions(s));
+
+/** A chain (`isChain`). */
+export const isChain = (s: Specification): boolean => chainErrors(s).length === 0;

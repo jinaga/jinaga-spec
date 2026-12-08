@@ -1,0 +1,85 @@
+{"text":
+ "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n    b: Entry [\n        b->item: Item = a\n        !E {\n            d: Close [\n                d->entry: Entry = b\n            ]\n        }\n    ]\n} => {\n    b = b\n    notes = {\n        c: Note [\n            c->entry: Entry = b\n        ]\n    } => c\n}\n",
+ "specification":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "b", "label": "b"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "notes",
+     "matches":
+     [{"unknown": {"type": "Note", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+         "labelRight": "b"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Entry", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "a"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+          "labelRight": "b"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "source": "jinaga-spec#165",
+ "reduced":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "b", "label": "b"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "notes",
+     "matches":
+     [{"unknown": {"type": "Note", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+         "labelRight": "b"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Entry", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "a"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+          "labelRight": "b"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "name": "walk",
+ "errors": [],
+ "description":
+ "Each match joins the one before it; one negative condition, and a child on the last match.",
+ "chain": true,
+ "apart": true}
