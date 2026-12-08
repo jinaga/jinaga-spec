@@ -104,20 +104,19 @@ const unitKey = (rank: (x: string) => number, ctx: string[], ms: Match[], d: (x:
 /* ---------------- The order of a level ---------------- */
 
 /** The next unit to place (`pickNext`). */
-const pickNext = (joined: (i: number, j: number) => boolean, toCtx: (i: number) => boolean, self: (i: number) => boolean,
+const pickNext = (joined: (i: number, j: number) => boolean, toCtx: (i: number) => boolean,
     key: (i: number) => Key, placed: number[], rest: number[]): number => {
     const c1 = rest.filter(u => placed.some(p => joined(u, p)));
     const c2 = rest.filter(u => toCtx(u) || placed.some(p => joined(u, p)));
-    const c3 = rest.filter(self);
-    const cands = c1.length > 0 ? c1 : c2.length > 0 ? c2 : c3.length > 0 ? c3 : rest;
+    const cands = c1.length > 0 ? c1 : c2.length > 0 ? c2 : rest;
     return cands.length === 0 ? 0 : minByKey(key, cands[0], cands.slice(1));
 };
 
 /** The units placed one at a time (`greedy`). */
-const greedy = (joined: (i: number, j: number) => boolean, toCtx: (i: number) => boolean, self: (i: number) => boolean,
+const greedy = (joined: (i: number, j: number) => boolean, toCtx: (i: number) => boolean,
     key: (i: number) => Key, n: number, placed: number[], rest: number[]): number[] => {
     for (; n > 0 && rest.length > 0; n--) {
-        const x = pickNext(joined, toCtx, self, key, placed, rest);
+        const x = pickNext(joined, toCtx, key, placed, rest);
         placed = [...placed, x];
         const i = rest.indexOf(x);
         if (i >= 0) rest = [...rest.slice(0, i), ...rest.slice(i + 1)];
@@ -136,7 +135,7 @@ export const levelOrder = (rank: (x: string) => number, ctx: string[], ms: Match
         return keys.get(i)!;
     };
     return greedy((i, j) => joins(es, name(i), name(j)), i => es.some(([a, pc]) => a === name(i) && ctx.includes(pc.labelRight)),
-        i => es.some(([a, pc]) => a === name(i) && pc.labelRight === name(i)), key, ms.length, [], ms.map((_, i) => i));
+        key, ms.length, [], ms.map((_, i) => i));
 };
 
 /** The items of `L` at the indices, in their order (`permuteBy`). */

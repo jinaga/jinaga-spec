@@ -139,6 +139,24 @@ def hiddenComments (onComment : Bool) : Specification :=
      unknown "c" "Comment" ([path [r "document" "Document"] "d"] ++ if onComment then [x, h] else [h])]
     (fact "c")
 
+/-- `taggedDocuments` with its types renamed so that the tag's sorts first:
+`E1` the tag, `E2` the document, `E3` the deletion (jinaga-spec#156). -/
+def taggedTyped (tagFirst : Bool) : Specification :=
+  let d := unknown "d" "E2" [path [r "group" "Group"] "g",
+    notExists [unknown "x" "E3" [path [r "e2" "E2"] "d"]]]
+  let t := unknown "t" "E1" [path [r "group" "Group"] "g"]
+  spec [("g", "Group")] (if tagFirst then [t, d] else [d, t]) (.composite [.fact "document" "d", .fact "tag" "t"])
+
+/-- A group's documents twice, one unless deleted and one unless archived
+(jinaga-spec#156); `swapped` writes the archived one first, under the first
+one's names. The two matches have one type and the same path condition. -/
+def deletedAndArchived (swapped : Bool) : Specification :=
+  let doc (n x t : Name) := unknown n "Document" [path [r "group" "Group"] "g",
+    notExists [unknown x t [path [r "document" "Document"] n]]]
+  spec [("g", "Group")]
+    (if swapped then [doc "d1" "y" "Archived", doc "d2" "x" "Deleted"] else [doc "d1" "x" "Deleted", doc "d2" "y" "Archived"])
+    (.composite [.fact "first" "d1", .fact "second" "d2"])
+
 /-- `candidateTaken` with the mirror's condition written on the owner. -/
 def candidateTakenMoved : Specification :=
   spec [("p1", "Tenant")]
@@ -206,6 +224,22 @@ def feedCases : List FeedCase := [
     givens := [("g", 0)]
     graph := taggedGraph
     reordered := some (taggedDocuments false) },
+  { name := "tagged-documents-typed"
+    description := "Counterexample 1 with its types renamed so that the tag's sorts before the document's: `E1` the tag, `E2` the document, `E3` the deletion (jinaga-spec#156). The canonical order puts the document first, as the match a negative condition names, whatever the types are called: the deletion's excluding feed is {d, x}, the cut at what it depends on (`dependentFeeds`). An order that compares structure before conditions puts the tag first, by its type, and the excluding feed is {t, d, x}."
+    source := "jinaga/jinaga-spec#156"
+    spec := taggedTyped false
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "E2", [("group", 0)]⟩, ⟨2, "E2", [("group", 0)]⟩,
+      ⟨3, "E3", [("e2", 1)]⟩, ⟨4, "E1", [("group", 0)]⟩]
+    reordered := some (taggedTyped true) },
+  { name := "deleted-and-archived-documents"
+    description := "A group's documents twice, one unless deleted and one unless archived (jinaga-spec#156). The two matches have one type and the same path condition, and one negative condition each: only the canonical labelling of the specification, which reads the conditions' types, tells which is placed first. Written the other way under the same names (`reordered`), the canonical order is the same, and so are the feeds' keys. An order that decides the tie by the labels' names, or by where the matches are written, puts the deleted document first in one writing and the archived one in the other."
+    source := "jinaga/jinaga-spec#156"
+    spec := deletedAndArchived false
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
+      ⟨3, "Deleted", [("document", 1)]⟩, ⟨4, "Archived", [("document", 2)]⟩]
+    reordered := some (deletedAndArchived true) },
   { name := "deleted-or-archived"
     description := "A group's documents, unless deleted or archived (jinaga-spec#156, counterexample 2). Cut at what each condition depends on, each condition's excluding feed holds the document and the condition's level, not the other condition's filter, so the two orders of the conditions have feeds of the same keys (`reordered`). Cut as written, the archive's excluding feed is {d !x, y} in this order and the deletion's {d !y, x} in the other."
     source := "jinaga/jinaga-spec#156"

@@ -486,6 +486,127 @@ def depCaseCatches (mu : DepMutant) (c : FeedCase) : Bool :=
     (c.reordered.any fun t => !sameSet (keys c.spec) (keys t)) ||
     fs.any fun f => !(writtenKeys c.spec).contains f.feedKey
 
+/-! ## The canonical order (jinaga-spec#156, canonical order + written cut)
+
+`canonFeeds` cuts the specification in canonical order as written
+(`Specification.canonOrder`). Its mutants are one order, `canonOrderWith`,
+parameterized over the rule that varies; each is caught by a named vector:
+its writings (`reordered`, `moved`, a rule's `rewritten`) get feeds of other
+keys, one of its feeds is a product though the specification is product free
+and bridged, a statement fails, or its feeds are the dependent cut's
+(`dependentFeeds`) and the mutant's are not. -/
+
+/-- Which rule of the canonical order a mutant changes. -/
+structure CanonMutant where
+  /-- Matches are put in canonical order at all. -/
+  orders : Bool := true
+  /-- Conditions are placed (`arrange`) at all. -/
+  places : Bool := true
+  /-- The candidates are the matches joined to what is placed. -/
+  connects : Bool := true
+  /-- The key counts the conditions naming the match before its structure. -/
+  condsFirst : Bool := true
+  /-- Ties are decided by the labels' names, not the labelling. -/
+  byName : Bool := false
+
+/-- `levelOrder` with the rule `mu` changes. -/
+def levelOrderWith (mu : CanonMutant) (rank : Name → Nat) (ctx : List Name) (ms : List Match) : List Nat :=
+  if !mu.orders then List.range ms.length else
+  let es := unitEdges ms
+  let units := ms.map (·.unknown.name)
+  let d := costOf (ctx ++ units) (dists ctx units es)
+  let name := fun i => units.getD i ""
+  greedy (fun i j => mu.connects && joins es (name i) (name j))
+    (fun i => mu.connects && es.any fun (a, pc) => a == name i && ctx.contains pc.labelRight)
+    (fun i => match ms[i]? with
+      | some m =>
+        let k := unitKey rank ctx ms d m
+        if mu.condsFirst then k else k.take 3 ++ k.drop 5
+      | none => [])
+    ms.length [] (List.range ms.length)
+
+def orderedNamesWith (mu : CanonMutant) (rank : Name → Nat) (ctx : List Name) (ms : List Match) : List Name :=
+  (permuteBy (levelOrderWith mu rank ctx ms) ms).map (·.unknown.name)
+
+def levelStepWith (mu : CanonMutant) (rank : Name → Nat) (ctx : List Name) (ms inner : List Match) : List Match :=
+  let L := permuteBy (levelOrderWith mu rank ctx ms) inner
+  if mu.places then arrange rank (ctx ++ orderedNamesWith mu rank ctx ms) L else L
+
+mutual
+  partial def canonInWith (mu : CanonMutant) (rank : Name → Nat) (ctx : List Name) : List Match → List Match
+    | [] => []
+    | .mk u cs :: rest => .mk u (canonCondsWith mu rank ctx cs) :: canonInWith mu rank ctx rest
+
+  partial def canonCondsWith (mu : CanonMutant) (rank : Name → Nat) (ctx : List Name) : List Condition → List Condition
+    | [] => []
+    | .path pc :: cs => .path pc :: canonCondsWith mu rank ctx cs
+    | .existential e ns :: cs =>
+      .existential e (levelStepWith mu rank ctx ns (canonInWith mu rank (ctx ++ orderedNamesWith mu rank ctx ns) ns)) ::
+        canonCondsWith mu rank ctx cs
+end
+
+def canonLevelWith (mu : CanonMutant) (rank : Name → Nat) (ctx : List Name) (ms : List Match) : List Match :=
+  levelStepWith mu rank ctx ms (canonInWith mu rank (ctx ++ orderedNamesWith mu rank ctx ms) ms)
+
+partial def canonProjectionWith (mu : CanonMutant) (rank : Name → Nat) (ctx : List Name) : Projection → Projection
+  | .composite cs => .composite (cs.map fun
+    | .specification n ms p => .specification n (canonLevelWith mu rank ctx ms)
+        (canonProjectionWith mu rank (ctx ++ orderedNamesWith mu rank ctx ms) p)
+    | c => c)
+  | p => p
+
+/-- `Specification.canonOrder` with the rule `mu` changes. -/
+def canonOrderWith (mu : CanonMutant) (s : Specification) : Specification :=
+  let rank := if mu.byName then
+      let o := s.unknowns.mergeSort fun a b => decide (a ≤ b)
+      fun x => (indexIn x o).getD o.length
+    else s.rank
+  let ctx := s.given.map (·.name)
+  { s with matchList := canonLevelWith mu rank ctx s.matchList,
+           projection := canonProjectionWith mu rank (ctx ++ orderedNamesWith mu rank ctx s.matchList) s.projection }
+
+/-- `canonFeeds` with the rule `mu` changes. -/
+def canonFeedsWith (mu : CanonMutant) (s : Specification) : List Specification :=
+  writtenFeeds (canonOrderWith mu (withDistinctLabels s))
+
+def canonMutants : List (String × CanonMutant) := [
+  ("canonical: no canonical order, cut as written", { orders := false, places := false }),
+  ("canonical: matches in canonical order, conditions where written", { places := false }),
+  ("canonical: no preference for the matches joined to what is placed", { connects := false }),
+  ("canonical: structure before the conditions naming a match", { condsFirst := false }),
+  ("canonical: ties decided by the labels' names", { byName := true })]
+
+/-- Some feed of a product free, bridged specification is a product. -/
+def cutsAProduct (s : Specification) (fs : List Specification) : Bool :=
+  isProductFree s && isBridged s && fs.any fun f => !isLinked (level f.matchList)
+
+/-- The feeds' keys are all keys of the dependent cut's feeds (`dependentFeeds`). -/
+def isDependentCut (s : Specification) (fs : List Specification) : Bool :=
+  let dep := (dependentFeeds (withDistinctLabels s)).map Specification.feedKey
+  fs.all fun f => dep.contains f.feedKey
+
+/-- A feed case catches a canonical order mutant when its writings get feeds
+of other keys, one of its feeds is a product, a statement fails of them
+(`feeds_cover`, `feeds_defer` on the specification in canonical order), or
+the canonical feeds are the dependent cut's and the mutant's are not. -/
+def canonCaseCatches (mu : CanonMutant) (c : FeedCase) : Bool :=
+  let fs := canonFeedsWith mu c.spec
+  let keys := fun s => (canonFeedsWith mu s).map Specification.feedKey
+  let delivered := fs.flatMap fun f => (f.tuples c.graph c.env).flatten
+  ([c.reordered, c.moved].any fun o => o.any fun t => !sameSet (keys c.spec) (keys t)) ||
+    cutsAProduct c.spec fs ||
+    [[], c.graph.map (·.id)].any (fun extra => !coverHolds c.spec c.graph c.env delivered extra) ||
+    deferViolations false (withDistinctLabels c.spec).canonOrder c.graph c.env fs > 0 ||
+    (isDependentCut c.spec (canonFeeds c.spec) && !isDependentCut c.spec fs)
+
+/-- A rule of an established vector catches a canonical order mutant when one
+of its share specification's feeds is a product, or the rule written again
+(`rewritten`) gets feeds of other keys. -/
+def canonRuleCatches (mu : CanonMutant) (c : EstablishedCase) : Bool :=
+  let keys := fun s => (canonFeedsWith mu (Specification.collapsed s)).map Specification.feedKey
+  cutsAProduct c.rule.share (canonFeedsWith mu c.rule.share) ||
+    c.rewritten.any fun t => !sameSet (keys c.rule.share) (keys t)
+
 /-- `lake exe check-feeds mutants`: each mutant of `buildFeeds` and of the
 walk is caught by some feed vector, and each mutant family with no rule
 changed is `buildFeeds`, or the walk. -/
@@ -517,7 +638,16 @@ def mutantsOnCases : IO UInt32 := do
         throw <| IO.userError s!"a feed of placedFeeds is a product on {c.name}"
   let placed ← reportMutants "placement" <| placeMutants.map fun (label, pm) =>
     (label, (cases.filter (placeCaseCatches pm)).map (·.name))
-  return max (max (max feed walk) dep) placed
+  for c in cases do
+    unless (canonFeedsWith {} c.spec).map (·.matchList) == (canonFeeds c.spec).map (·.matchList) do
+      throw <| IO.userError s!"canonFeeds differs from the canonical order mutant family on {c.name}"
+    if canonCaseCatches {} c then throw <| IO.userError s!"a statement fails of canonFeeds on {c.name}"
+  for c in establishedCases do
+    if canonRuleCatches {} c then throw <| IO.userError s!"a statement fails of canonFeeds on the rule of {c.name}"
+  let canon ← reportMutants "canonical order" <| canonMutants.map fun (label, mu) =>
+    (label, (cases.filter (canonCaseCatches mu)).map (·.name) ++
+      (establishedCases.filter (canonRuleCatches mu)).map (·.name))
+  return max (max (max (max feed walk) dep) placed) canon
 
 /-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
 rule and the rule written again (`writtenTwice`) get different ones. -/
