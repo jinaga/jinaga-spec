@@ -240,6 +240,17 @@ with the same read's conditions written on other matches (`moved`) says
 whether the two writings' feeds have the same keys placed (`movedSameKeys`)
 and unplaced (`movedSameKeysUnplaced`).
 
+`expected.canonFeeds` are the feeds of the canonical order cut as written
+(`canonFeeds`, `JinagaSpec/CanonOrder.lean`, jinaga-spec#156), the cut the
+maintainer chose over option B; reads and rules do not use them yet.
+`reorderedSameKeysCanon` and `movedSameKeysCanon` say whether the `reordered`
+and `moved` writings' canonical feeds have the same keys (true on every
+vector). A port computes them with `ports/typescript/canon-order.ts`
+(`run-feed-vectors.ts` with `PORT`). `deleted-and-archived-documents` and
+`tagged-documents-typed` pin two rules of the order: ties decided by the
+canonical labelling, not names, and the conditions naming a match before its
+structure.
+
 The feeds are also what the walk makes (`walkFeeds`, `JinagaSpec/Walk.lean`,
 jinaga-spec#144). The walk enters no branch that yields nothing. `built` is
 how many partial feeds it builds: one at each match of a level, one at each

@@ -6563,6 +6563,114 @@ with the rule's (`intersectSpecificationWithDistributionRule`,
 `src/specification/specification-intersection.ts`), which option B would
 refuse instead. Recorded only; not filed.
 
+### Canonical order + written cut (jinaga-spec#156, 2026-12-08)
+
+**The decision.** Of the cuts weighed in #156, the maintainer chose the
+canonical order with the written cut (canonW3): every level is put in one
+order that reads only the level's structure (`Specification.canonOrder`,
+`JinagaSpec/CanonOrder.lean`), and the feeds are then cut as written
+(`canonFeeds = writtenFeeds ∘ canonOrder ∘ withDistinctLabels`). It replaces
+option B's dependency cut. Option B stays, unmerged, as the fallback on
+branch `claude/busy-knuth-o90u1a-whole-level-2` (its first branch,
+`claude/busy-knuth-o90u1a-whole-level`, is the base of this one).
+
+**The order.** Greedy, at each level (the specification's matches, a child
+specification's in the context of its parent's, an existential condition's
+in the context of the labels around it). Of the matches not placed, the
+candidates are those joined by a path condition to a placed match of the
+level; else those joined to a placed match or to the context; else all.
+The candidate of least key goes next. The key: the cheapest join from the
+context (fan-out steps, then the roles walked); more negative, then more
+positive, conditions naming the match; its structure (type and path
+condition keys, no names); and, for ties only, its place in the canonical
+labelling of the specification with every condition spread over the matches
+it names (`spreadSpec`). Path conditions go on their later end; existential
+conditions on the last match of their level they name (`arrange`).
+
+**Changes from the prototype in the #156 comment.**
+
+* The prototype's third candidate rule, "a match joined to itself", never
+  fires on a well-formed level whose matches each have a path condition: the
+  first match not placed, as written, is joined to the context or to a match
+  before it. It was removed, with its mutant.
+* Ties were decided by type name in the prototype. Here they are decided by
+  the canonical labelling, which reads neither names nor the order written:
+  `deleted-and-archived-documents` pins it (the mutant "ties decided by the
+  labels' names" gives its two writings feeds of different keys).
+
+**Experiment numbers (from the
+[#156 comment](https://github.com/jinaga/jinaga-spec/issues/156#issuecomment-7505454296),
+scratch, not reproducible from this repository).** On the product-free,
+bridged specifications (207 of ours, 336 of jinaga.js's): one set of feeds
+over every writing, no product excluding feed, no cover or deferral
+violation on random graphs, K2/T6 refused, and every rule option B loads
+loads, plus jump, keyless-hiding and restored-album. One regression:
+`swapped-rule-givens`' feed is no longer shared. 29 of 32 request mutants
+caught (option B: 32). Excluding feeds are a superset of option B's, equal on
+179 of 207 and 324 of 336. Without the joined-to-placed preference (canonW)
+the order builds product excluding feeds.
+
+**Proved** (`JinagaSpec/Proofs/CanonOrder.lean`).
+
+* `canonOrder_reads`: when every descendant is well formed and declares each
+  label once, the canonical order reads what the specification reads. Only
+  two facts of the order are used: it is a permutation (`levelOrder_perm`),
+  and conditions placed by `arrange` stay in scope (`arrange_scoped`,
+  `arrange_mem`).
+* `canonLevel_rooted`: a level in canonical order is walkable when the level
+  as written is (`greedy_joined`, `levelStep_rooted`).
+* `canonOrder_descendants`: every descendant of the canonical order is well
+  formed, declares each label once, and is walkable when the descendant it
+  comes from is (`Chain`, `paths_canon`, `chain_fit`).
+* So the theorems of the written cut, which hold for any order, hold of
+  `canonFeeds` for every well-formed specification: `canonFeeds_cover`,
+  `canonFeed_converges`, `canonFeeds_defer` (deferral in canonical order) and
+  `canonFeeds_nodup`.
+
+**Not proved.**
+
+* Invariance: that the feeds of two writings of a read (each `ReadStep`,
+  including moving a condition to another match) have the same keys. Checked
+  on every feed vector (`reorderedSameKeysCanon`, `movedSameKeysCanon`).
+* `excluding_joined`: that no feed of a product-free, bridged specification is
+  a product. Checked on every product-free, bridged feed vector.
+* That positional deferral in canonical order implies need-based deferral
+  (the comment's argument: the units that need a match come after it).
+* T6 monotonicity with K2 refused, and `Rule.LosesNoFeed`.
+
+**Not switched.** Reads (`Specification.feeds`) and rules
+(`Rule.writingFeeds`) still cut as written, and do not yet refuse what fails
+`isProductFree` or `isBridged`; #159's established cases are not yet brought
+over. The feed vectors carry `canonFeeds`, and the port computes it
+(`ports/typescript/canon-order.ts`).
+
+**Mutants, each caught by a named vector** (`lake exe check-feeds mutants`).
+
+* No canonical order, cut as written: `hidden-comment-on-a-deleted-document`,
+  `tagged-documents`, `tagged-documents-tag-first` and 6 more.
+* Matches in canonical order, conditions where written:
+  `hidden-comment-on-a-deleted-document`, `deleted-or-archived`,
+  `archived-or-deleted` and 2 more.
+* No preference for the matches joined to what is placed:
+  `load-swapped-givens`, `swapped-rule-givens` (a product feed).
+* Structure before the conditions naming a match: `tagged-documents-typed`.
+* Ties decided by the labels' names: `deleted-and-archived-documents`.
+
+**Where option B and the canonical order differ.** On the product-free,
+bridged feed vectors, `placedFeeds` and `canonFeeds` give different keys on
+`deleted-or-archived`, `archived-or-deleted`,
+`sibling-conditions-share-a-name`, `condition-and-later-match-share-a-name`,
+`repeated-label-with-next`, `repeated-label-without-next` and
+`candidate-taken`: the written cut keeps the siblings placed before a
+condition, the dependency cut does not. These are differences of cost, not
+failures: both pass every check on them.
+
+**jinaga.js.** jinaga.js cuts as written, so the two writings of
+`deleted-or-archived`, `tagged-documents`, `deleted-and-archived-documents`
+and `tagged-documents-typed` (and their mirrors) give it feeds of different
+keys (`run-feed-vectors.ts`, `jinagaCutsAsWritten`). Recorded only; not
+filed.
+
 ## Where the proof effort went
 
 | file | what it proves |
@@ -6581,6 +6689,7 @@ refuse instead. Recorded only; not filed.
 | `Proofs/Candidates.lean` | Every result a fresh batch changes is a result of one of the inverses, given one of the batch's facts. |
 | `Proofs/Reorder.lean` | Matches are a conjunction, so a checked arrangement has the same solutions; flattening an `exists` keeps them; the arrangement `orderFromPin` makes is navigable from the new fact and the givens. |
 | `Proofs/Exact.lean` | Two match lists over the same unknowns read as one are a conjunction; the exact inverses are sound on the new graph and complete, so a stream that applies their changes is exact. |
+| `Proofs/CanonOrder.lean` | The canonical order reads what the specification reads, keeps every descendant well formed, distinct and walkable, so cover, convergence, deferral and distinct labels hold of `canonFeeds`. |
 | `Proofs/DistinctLabels.lean` | Renaming reused labels keeps well-formedness, rootedness and results, at every depth, establishes `DistinctLabels`, and changes a specification that repeats nothing, its givens' names included, not at all; the inverses, the split and reducing conditions on a given keep `DistinctLabels`. |
 | `Proofs/Stream.lean` | The candidates cover every change a replica reads, a replica that notifies each fact of a batch is exact, and a re-checking stream is exact. |
 | `Proofs/GivenConditions.lean` | Reducing conditions on a given to a match keeps what a replica reads, so the stream of a conditioned specification is exact. |

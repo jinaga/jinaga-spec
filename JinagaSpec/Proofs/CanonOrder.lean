@@ -35,18 +35,28 @@ variable {G : Graph}
 
 /-! ## The order is a permutation -/
 
-theorem pickNext_mem {joined : Nat → Nat → Bool} {toCtx : Nat → Bool} {key : Nat → List Nat}
-    {placed rest : List Nat} (h : rest ≠ []) : pickNext joined toCtx key placed rest ∈ rest := by
-  have hmin : ∀ c : List Nat, (∀ x ∈ c, x ∈ rest) → c ≠ [] →
-      (match c with | [] => 0 | c :: cs => minByKey key c cs) ∈ rest
-    | c :: cs, hc, _ => hc _ (minByKey_spec key c cs).1
+/-- What holds of every candidate holds of the one `pickNext` picks. -/
+theorem pickNext_cands {joined : Nat → Nat → Bool} {toCtx : Nat → Bool} {key : Nat → List Nat}
+    {placed rest : List Nat} (h : rest ≠ []) {P : Nat → Prop}
+    (hP : ∀ x ∈ (let c1 := rest.filter fun u => placed.any (joined u)
+      let c2 := rest.filter fun u => toCtx u || placed.any (joined u)
+      if !c1.isEmpty then c1 else if !c2.isEmpty then c2 else rest), P x) :
+    P (pickNext joined toCtx key placed rest) := by
   unfold pickNext
-  refine hmin _ ?_ ?_ <;> split <;> (try split) <;>
-    first
-    | exact fun x hx => (List.mem_filter.mp hx).1
-    | exact fun _ hx => hx
-    | exact h
-    | (intro e; simp [e] at *)
+  dsimp only at hP ⊢
+  revert hP
+  generalize hc : (if (!(rest.filter fun u => placed.any (joined u)).isEmpty) = true then
+    rest.filter fun u => placed.any (joined u) else
+    if (!(rest.filter fun u => toCtx u || placed.any (joined u)).isEmpty) = true then
+    rest.filter fun u => toCtx u || placed.any (joined u) else rest) = c
+  cases c with
+  | nil => split at hc <;> (try split at hc) <;> simp_all
+  | cons c cs => exact fun hP => hP _ (minByKey_spec key c cs).1
+
+theorem pickNext_mem {joined : Nat → Nat → Bool} {toCtx : Nat → Bool} {key : Nat → List Nat}
+    {placed rest : List Nat} (h : rest ≠ []) : pickNext joined toCtx key placed rest ∈ rest :=
+  pickNext_cands h fun x hx => by
+    dsimp only at hx; split at hx <;> (try split at hx) <;> first | exact hx | exact (List.mem_filter.mp hx).1
 
 theorem greedy_perm {joined : Nat → Nat → Bool} {toCtx : Nat → Bool} {key : Nat → List Nat} :
     ∀ (n : Nat) (placed rest : List Nat), (greedy joined toCtx key n placed rest).Perm (placed ++ rest)
@@ -625,22 +635,16 @@ there is one: `pickNext` takes its candidates among them. -/
 theorem pickNext_joined {joined : Nat → Nat → Bool} {toCtx : Nat → Bool} {key : Nat → List Nat}
     {placed rest : List Nat} (h : ∃ u ∈ rest, (toCtx u || placed.any (joined u)) = true) :
     (toCtx (pickNext joined toCtx key placed rest) || placed.any (joined (pickNext joined toCtx key placed rest))) = true := by
-  have hmin : ∀ c : List Nat, c ≠ [] → ∀ P : Nat → Prop, (∀ x ∈ c, P x) →
-      P (match c with | [] => 0 | c :: cs => minByKey key c cs)
-    | c :: cs, _, _, hP => hP _ (minByKey_spec key c cs).1
   obtain ⟨u, hu, hatt⟩ := h
-  have hne : rest ≠ [] := List.ne_nil_of_mem hu
-  unfold pickNext
-  refine hmin _ ?_ (fun x => (toCtx x || placed.any (joined x)) = true) ?_ <;> split <;> (try split)
-  all_goals first
-    | (intro e; simp [e] at *)
-    | exact hne
-    | (intro x hx; simp [(List.mem_filter.mp hx).2])
-    | exact fun x hx => (List.mem_filter.mp hx).2
-    | skip
-  rename_i h2
-  simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff, ne_eq, Classical.not_not] at h2
-  exact (List.ne_nil_of_mem (List.mem_filter.mpr ⟨hu, hatt⟩) h2).elim
+  refine pickNext_cands (P := fun x => (toCtx x || placed.any (joined x)) = true) (List.ne_nil_of_mem hu) fun x hx => ?_
+  dsimp only at hx
+  split at hx
+  · simp [(List.mem_filter.mp hx).2]
+  · split at hx
+    · exact (List.mem_filter.mp hx).2
+    · rename_i h2
+      simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff, ne_eq, Classical.not_not] at h2
+      exact (List.ne_nil_of_mem (List.mem_filter.mpr ⟨hu, hatt⟩) h2).elim
 
 theorem greedy_prefix {joined : Nat → Nat → Bool} {toCtx : Nat → Bool} {key : Nat → List Nat} :
     ∀ (n : Nat) (placed rest : List Nat), ∃ t, greedy joined toCtx key n placed rest = placed ++ t
@@ -697,19 +701,9 @@ theorem getElem_permuteBy {α : Type} {L : List α} : ∀ {o : List Nat} (ho : �
     | succ k => simpa [permuteBy] using getElem_permuteBy ho' (k := k) (by simpa [permuteBy] using hk)
 
 /-- A nonempty list of numbers has a least. -/
-theorem exists_min : ∀ {R : List Nat}, R ≠ [] → ∃ u ∈ R, ∀ v ∈ R, u ≤ v
-  | [a], _ => ⟨a, .head _, fun v hv => by simp at hv; omega⟩
-  | a :: b :: R, _ => by
-    obtain ⟨u, hu, hle⟩ := exists_min (R := b :: R) (List.cons_ne_nil _ _)
-    by_cases h : a ≤ u
-    · exact ⟨a, .head _, fun v hv => by
-        rcases List.mem_cons.mp hv with rfl | hv
-        · exact Nat.le_refl _
-        · exact Nat.le_trans h (hle v hv)⟩
-    · exact ⟨u, .tail _ hu, fun v hv => by
-        rcases List.mem_cons.mp hv with rfl | hv
-        · omega
-        · exact hle v hv⟩
+theorem exists_min {R : List Nat} (h : R ≠ []) : ∃ u ∈ R, ∀ v ∈ R, u ≤ v := by
+  obtain ⟨u, hu⟩ := Option.ne_none_iff_exists'.mp (mt List.min?_eq_none_iff.mp h)
+  exact ⟨u, List.min?_eq_some_iff.mp hu⟩
 
 /-- **Walkability of a level**: in canonical order, each match of a level
 whose matches each have a path condition has one: the match placed is joined
