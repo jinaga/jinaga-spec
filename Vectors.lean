@@ -52,7 +52,8 @@ def wellFormedCaseToJson (c : WellFormedCase) : Json :=
     ("text", describeSpecification c.spec),
     ("violates", Json.arr (c.violates.map Json.str).toArray),
     ("expected", Json.mkObj [("wellFormed", isWellFormedDeep c.spec), ("connected", isConnectedDeep c.spec),
-      ("productFree", isProductFree c.spec), ("bridged", isBridged c.spec)])]
+      ("productFree", isProductFree c.spec), ("bridged", isBridged c.spec),
+      ("givensNamedOnce", c.spec.givensNamedOnce)])]
 
 /-- The vector's verdict comes from the oracle, but each case states which rules
 a reader expects it to violate, and a disagreement is an error, not a vector.
@@ -61,7 +62,9 @@ on every vector. A case's intent is checked against it only when the case is
 well formed, since one that is not may be disconnected too, and its `violates`
 need not say so. -/
 def checkIntent (c : WellFormedCase) : IO Unit := do
-  let wellFormed := c.violates.all (["connected", "productFree", "bridged"].contains ·)
+  let wellFormed := c.violates.all (["connected", "productFree", "bridged", "givensNamedOnce"].contains ·)
+  if c.spec.givensNamedOnce == c.violates.contains "givensNamedOnce" then
+    throw <| IO.userError s!"{c.name}: the oracle says givensNamedOnce={c.spec.givensNamedOnce}, but the case violates {c.violates}"
   if isWellFormedDeep c.spec != wellFormed then
     throw <| IO.userError s!"{c.name}: the oracle says wellFormed={isWellFormedDeep c.spec}, but the case violates {c.violates}"
   if wellFormed && isConnectedDeep c.spec == c.violates.contains "connected" then

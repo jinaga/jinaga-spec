@@ -23,6 +23,10 @@
  "source": "the reserved-label rule",
  "name": "existential-uses-a-reserved-label",
  "expected":
- {"wellFormed": false, "productFree": true, "connected": true, "bridged": true},
+ {"wellFormed": false,
+  "productFree": true,
+  "givensNamedOnce": true,
+  "connected": true,
+  "bridged": true},
  "description":
  "A match inside an existential condition declares a label that begins with `__`."}

@@ -18,6 +18,10 @@
  "source": "docs/contracts.md: the gap",
  "name": "composite-projection-names-an-undefined-label",
  "expected":
- {"wellFormed": false, "productFree": true, "connected": true, "bridged": true},
+ {"wellFormed": false,
+  "productFree": true,
+  "givensNamedOnce": true,
+  "connected": true,
+  "bridged": true},
  "description":
  "One component of a composite projection names a label nothing declares."}

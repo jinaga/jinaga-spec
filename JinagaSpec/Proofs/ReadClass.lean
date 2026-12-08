@@ -186,6 +186,12 @@ theorem SameRead.lift {R : Specification → Specification → Prop} (refl : ∀
   | .symm h => symm (h.lift refl symm trans step)
   | .trans h h' => trans (h.lift refl symm trans step) (h'.lift refl symm trans step)
 
+/-- **A legal renaming keeps the keys of the feeds**, feed for feed. -/
+theorem buildFeeds_readKeys_legal {s : Specification} {f : Name → Name} (h : s.LegalRenaming f) :
+    (buildFeeds (s.relabel f)).map Specification.readKey = (buildFeeds s).map Specification.readKey := by
+  rw [buildFeeds_legal h, List.map_map]
+  exact List.map_congr_left fun e he => (legal_of_mem_buildFeeds h he).readKey
+
 /-- **A legal renaming of a read apart renames its feeds**, so keeps their keys. -/
 theorem Specification.readKeys_relabel {s : Specification} {f : Name → Name} (hs : s.Apart) (h : s.LegalRenaming f)
     (hwf : ∀ d ∈ (s.relabel f).descendants, WellFormed d) : (s.relabel f).readKeys = s.readKeys := by
@@ -193,10 +199,8 @@ theorem Specification.readKeys_relabel {s : Specification} {f : Name → Name} (
   have hfeeds : ∀ {t : Specification}, t.Apart → t.collapsed.feeds = buildFeeds t.collapse := fun ⟨hwf, hd, _⟩ => by
     rw [Specification.collapsed_eq hwf hd, Specification.feeds,
       withDistinctLabels_eq_self_of_wellFormed (Specification.collapse_wellFormed hwf) (Specification.collapse_distinct hd)]
-  have hc := h.collapse hs.1 hs.2.1 hs.2.2
   rw [Specification.readKeys, Specification.readKeys, hfeeds ht, hfeeds hs,
-    Specification.collapse_relabel h hs.1 hs.2.1 hs.2.2, buildFeeds_legal hc, List.map_map]
-  exact List.map_congr_left fun e he => (legal_of_mem_buildFeeds hc he).readKey
+    Specification.collapse_relabel h hs.1 hs.2.1 hs.2.2, buildFeeds_readKeys_legal (h.collapse hs.1 hs.2.1 hs.2.2)]
 
 theorem ReadStep.readKeys {s t : Specification} : ReadStep s t → ∀ k, k ∈ s.readKeys ↔ k ∈ t.readKeys
   | .collapse hwf, _ => by

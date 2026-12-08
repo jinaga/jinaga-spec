@@ -640,22 +640,28 @@ def canonRuleCatches (mu : CanonMutant) (c : EstablishedCase) : Bool :=
 
 /-- A feed case catches a canonical order mutant by the statement of
 `canonFeeds_writing` alone: one of its other writings, a writing of it
-(`Specification.isWritingOf`), with both apart (`Specification.isApart`), gets
-feeds of other keys, in order (`Specification.readKey`). -/
+(`Specification.isWritingOf`, which compares the two renamed apart), both
+well formed with each given named once (`isWellFormedDeep`,
+`Specification.givensNamedOnce`), gets feeds of other keys, in order
+(`Specification.readKey`). -/
 def canonWritingCatches (mu : CanonMutant) (c : FeedCase) : Bool :=
   let keys := fun s => (canonFeedsWith mu s).map Specification.readKey
+  let ok := fun s => isWellFormedDeep s && s.givensNamedOnce
   [c.reordered, c.moved, c.rewritten].any fun o => o.any fun t =>
-    c.spec.isApart && t.isApart && c.spec.isWritingOf t && keys c.spec != keys t
+    ok c.spec && ok t && c.spec.isWritingOf t && keys c.spec != keys t
 
 /-- The canonical order mutants that keep every writing's keys, so that
 `canonFeeds_writing` holds of them: each breaks another requirement, and is
-caught by it (`canonCaseCatches`, `canonRuleCatches`). The candidates and the
-order of the key's criteria change which feeds a read has, not whether two
-writings share them (a product, `load-swapped-givens`; a statement, or the
-dependent cut, `tagged-documents-typed`). A collapse missing, or not followed
-by the order again, shows only between a read and the read with a condition
-repeated, which is not a writing of it (`Specification.WritingOf` counts a
-condition written twice twice). -/
+caught by it (`canonCaseCatches`, `canonRuleCatches`). Two are proved to keep
+them, on reads apart: no collapse (`canonOrder_feeds_writing`), and collapse
+after the order, not ordered again (`canonOrder_collapse_feeds_writing`); a
+collapse missing, or not followed by the order again, shows only between a
+read and the read with a condition repeated, which is not a writing of it
+(`Specification.WritingOf` counts a condition written twice twice). Two are
+only checked: the candidates and the order of the key's criteria change which
+feeds a read has, not whether two writings share them (a product,
+`load-swapped-givens`; a statement, or the dependent cut,
+`tagged-documents-typed`). -/
 def keepsWritings : List String := [
   "canonical: no preference for the matches joined to what is placed",
   "canonical: structure before the conditions naming a match",
@@ -667,7 +673,8 @@ otherwise than `isWritingOf` of a feed case and one of its other writings. -/
 def writingMutants : List (String × (Specification → Specification → Bool)) := [
   ("not spread: one normal form", fun s t => specKey s.normalize == specKey t.normalize),
   ("spread, sorted, not renamed", fun s t => specKey (spreadSpec s).sorted == specKey (spreadSpec t).sorted),
-  ("every other writing is one", fun _ _ => true)]
+  ("every other writing is one", fun _ _ => true),
+  ("not renamed apart", fun s t => specKey (spreadSpec s).normalize == specKey (spreadSpec t).normalize)]
 
 def writingCaseCatches (mu : Specification → Specification → Bool) (c : FeedCase) : Bool :=
   [c.reordered, c.moved, c.rewritten].any fun o => o.any fun t => mu c.spec t != c.spec.isWritingOf t

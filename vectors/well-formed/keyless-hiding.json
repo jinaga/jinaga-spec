@@ -47,6 +47,10 @@
  "source": "jinaga/jinaga-spec#145",
  "name": "keyless-hiding",
  "expected":
- {"wellFormed": true, "productFree": true, "connected": false, "bridged": true},
+ {"wellFormed": true,
+  "productFree": true,
+  "givensNamedOnce": true,
+  "connected": false,
+  "bridged": true},
  "description":
  "A group's albums, the user's authors not banned, their memberships and the memberships' hidings (`keylessHiding`, jinaga-spec#145). As written, the album comes before the author, and the feed that stops at the ban is not connected. Read as written, the ban names the author, and the album, which does not depend on it, is joined to it only through the membership, which does: not bridged. In canonical order, as `isBridged` reads it, the author, with its ban, comes first, and the membership and then the album, found from it, depend on it: bridged."}

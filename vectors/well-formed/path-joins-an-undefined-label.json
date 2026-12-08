@@ -15,5 +15,9 @@
  "SpecificationParser.parsePathCondition: The label ... has not been defined",
  "name": "path-joins-an-undefined-label",
  "expected":
- {"wellFormed": false, "productFree": true, "connected": true, "bridged": true},
+ {"wellFormed": false,
+  "productFree": true,
+  "givensNamedOnce": true,
+  "connected": true,
+  "bridged": true},
  "description": "A path condition joins a label nothing declares."}

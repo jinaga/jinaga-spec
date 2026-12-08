@@ -243,11 +243,13 @@ const spreadSpec = (s: Specification): Specification => {
 };
 
 /**
- * `t` is a writing of `s` (`Specification.isWritingOf`): the two spread have one
- * normal form, so spread, `s` renamed legally sorts as `t`.
+ * `t` is a writing of `s` (`Specification.isWritingOf`): the two renamed apart
+ * and spread have one normal form, so renamed apart and spread, `s` renamed
+ * legally sorts as `t`.
  */
 export const isWritingOf = (s: Specification, t: Specification): boolean =>
-    compareKeys(specKey(normalize(spreadSpec(structuredClone(s)))), specKey(normalize(spreadSpec(structuredClone(t))))) === 0;
+    compareKeys(specKey(normalize(spreadSpec(withDistinctLabels(structuredClone(s) as any) as Specification))),
+        specKey(normalize(spreadSpec(withDistinctLabels(structuredClone(t) as any) as Specification)))) === 0;
 
 /** Each label's place in the order `o`, a label not in it after every one (`rankIn`). */
 const rankIn = (o: string[]) => (x: string): number => indexIn(x, o) ?? o.length;

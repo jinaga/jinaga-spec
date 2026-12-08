@@ -5,10 +5,11 @@ import JinagaSpec.Proofs.ReadClass
 /-!
 # Every writing of a read has feeds of the same keys (jinaga-spec#156)
 
-**`canonFeeds_writing`**: for two reads apart (`Specification.Apart`: every
-descendant well formed and declaring each label once, the givens' names
-distinct), one a writing of the other (`Specification.WritingOf`), the feeds
-in canonical order (`canonFeeds`) have the same keys
+**`canonFeeds_writing`**: for two reads whose every descendant is well
+formed and whose givens are each named once (`Specification.givensNamedOnce`),
+one a writing of the other (`Specification.WritingOf`, which compares them
+renamed apart, so each is apart, `Specification.Apart`), the feeds in
+canonical order (`canonFeeds`) have the same keys
 (`Specification.readKey`), feed for feed. The steps:
 
 * The labelling fits a renaming (`Specification.ranked_writing`): of the
@@ -29,11 +30,12 @@ in canonical order (`canonFeeds`) have the same keys
   (`Specification.Apart.collapse_writing`), and the collapse renamed is a
   writing (`Specification.writingOf_relabel`), so the second order is the
   first's renamed too. A legal renaming keeps each feed's key
-  (`buildFeeds_legal`, `Specification.LegalRenaming.readKey`), and the feeds
-  read no fact, field or hash projection (`buildFeeds_erase`).
+  (`buildFeeds_readKeys_legal`), and the feeds read no fact, field or hash
+  projection (`buildFeeds_erase`).
 
-Not proved here: the same of a read that is well formed but not apart,
-whose `canonFeeds` renames it apart first (`withDistinctLabels`).
+Two mutants of `canonFeeds` keep every writing's keys too: the order once,
+not collapsed (`canonOrder_feeds_writing`), and collapsed, not ordered again
+(`canonOrder_collapse_feeds_writing`).
 -/
 
 namespace JinagaSpec
@@ -164,8 +166,6 @@ theorem labelsOf_of_mem {m : Match} : ∀ {ms : List Match}, m ∈ ms →
       exact ⟨h1.elim (fun h => .inl (.inr h)) (fun h => .inr (.inr h)),
         fun c hc x hx => (h2 c hc x hx).elim (fun h => .inl (.inr h)) (fun h => .inr (.inr h))⟩
 
-theorem labelsOf_existential {e : Bool} {ns : List Match} : condLabels (.existential e ns) = labelsOf ns := rfl
-
 theorem edge_labels {ms : List Match} {e : Edge} (he : e ∈ unitEdges ms) : e.1 ∈ labelsOf ms ∧ e.2.labelRight ∈ labelsOf ms := by
   obtain ⟨a, pc⟩ := e
   obtain ⟨m, hm, rfl, hc⟩ := mem_unitEdges.1 he
@@ -207,14 +207,14 @@ theorem pathsOf_relabel (cs : List Condition) : pathsOf (cs.map (relabelConditio
 omit hinj in
 theorem unitEdges_relabel (ms : List Match) : unitEdges (ms.map (relabelMatch σ)) = (unitEdges ms).map (relabelEdge σ) := by
   simp only [unitEdges_eq, List.flatMap_map, List.map_flatMap, relabelMatch_conditions, pathsOf_relabel, List.map_map]
-  refine flatMap_congr_mem fun m _ => ?_
+  refine flatMap_congr fun m _ => ?_
   cases m; rfl
 
 omit hinj in
 theorem existentials_relabel (ms : List Match) :
     existentials (ms.map (relabelMatch σ)) = (existentials ms).map (relabelCondition σ) := by
   simp only [existentials, List.flatMap_map, List.map_flatMap, relabelMatch_conditions, List.filter_map]
-  refine flatMap_congr_mem fun m _ => ?_
+  refine flatMap_congr fun m _ => ?_
   congr 1
   exact List.filter_congr fun c _ => by simp [isPath_relabel]
 
@@ -326,7 +326,7 @@ theorem edgeKeys_relabel {ctx : List Name} {ms : List Match} (hD : ∀ x ∈ ctx
     (hx : x ∈ D) : edgeKeys (ctx.map σ) (ms.map (relabelMatch σ)) (σ x) = edgeKeys ctx ms x := by
   obtain ⟨hc, hn, hes, -⟩ := level_dom hD
   simp only [edgeKeys, unitEdges_relabel, List.flatMap_map]
-  refine flatMap_congr_mem fun ⟨a, pc⟩ he => ?_
+  refine flatMap_congr fun ⟨a, pc⟩ he => ?_
   simp only [beq_relabel hinj (hes _ he).1 hx, beq_relabel hinj (hes _ he).2 hx,
     endKey_relabel hinj hc hn (hes _ he).1, endKey_relabel hinj hc hn (hes _ he).2]
 
@@ -395,7 +395,7 @@ theorem homed_relabel {L : List Match} (hn : ∀ m ∈ L, m.unknown.name ∈ D)
     obtain ⟨m, hm, rfl⟩ := List.mem_map.1 hy; exact hn m hm
   have hu : (L.map (relabelMatch σ)).map (·.unknown.name) = (L.map (·.unknown.name)).map σ := names_relabel L
   simp only [homed, hu, unitEdges_relabel, filterMap_eq_flatMap, List.flatMap_map, List.map_flatMap]
-  refine flatMap_congr_mem fun ⟨a, pc⟩ he => ?_
+  refine flatMap_congr fun ⟨a, pc⟩ he => ?_
   simp only [indexIn_map hinj (hes _ he).1 hU, indexIn_map hinj (hes _ he).2 hU]
   split <;> (try split) <;> (try split) <;> rfl
 
@@ -484,15 +484,6 @@ theorem orderedNames_relabel {rank rank' : Name → Nat} {ctx : List Name} {ms :
   exact List.map_congr_left fun m _ => by cases m; rfl
 
 end Relabel
-
-/-- **What every renaming that fixes `E` fixes holds only `E`'s names.** -/
-theorem mem_of_fixed {E L : List Name} (h : ∀ φ : Name → Name, (∀ y ∈ E, φ y = y) → L.map φ = L) :
-    ∀ x ∈ L, x ∈ E := fun x hx => by
-  let φ : Name → Name := fun y => if y ∈ E then y else y ++ "_"
-  have hfix := eq_of_map_eq_self (h φ fun y hy => by simp only [φ, hy, ite_true]) x hx
-  refine Classical.byContradiction fun hn => ?_
-  have := congrArg String.length (hfix.symm.trans (show φ x = x ++ "_" by simp only [φ, hn, ite_false]))
-  simp at this
 
 theorem relabelMatches_fix {f : Name → Name} {ms : List Match} (h : ∀ x ∈ labelsOf ms, f x = x) :
     ms.map (relabelMatch f) = ms := by
@@ -664,6 +655,16 @@ theorem spreadStep_relabel {L : List Match} (hD : ∀ x ∈ labelsOf L, x ∈ D)
 
 end Spread
 
+/-- **What every renaming that tells a level's labels apart commutes with
+names only the level's labels.** -/
+theorem labels_of_natural {F : List Match → List Match} {ms : List Match}
+    (h : ∀ φ : Name → Name, (∀ a ∈ labelsOf ms, ∀ b ∈ labelsOf ms, φ a = φ b → a = b) →
+      F (ms.map (relabelMatch φ)) = (F ms).map (relabelMatch φ)) :
+    ∀ x ∈ labelsOf (F ms), x ∈ labelsOf ms := mem_of_fixed fun φ hφ => by
+  have e := h φ fun a ha b hb e => by rwa [hφ a ha, hφ b hb] at e
+  rw [relabelMatches_fix hφ] at e
+  rw [← labelsOf_relabel, ← e]
+
 mutual
   theorem spreadIn_relabel {σ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b) :
       ∀ (ms : List Match), (∀ x ∈ labelsOf ms, x ∈ D) → spreadIn (ms.map (relabelMatch σ)) = (spreadIn ms).map (relabelMatch σ)
@@ -686,11 +687,7 @@ mutual
         spreadConds_relabel hinj cs fun c hc => hD c (List.mem_cons_of_mem _ hc)]
     | .existential e ns :: cs, hD => by
       have hns : ∀ x ∈ labelsOf ns, x ∈ D := hD _ (List.mem_cons_self ..)
-      have hsub : ∀ x ∈ labelsOf (spreadIn ns), x ∈ labelsOf ns := mem_of_fixed fun φ hφ => by
-        have h := spreadIn_relabel (σ := φ) (D := labelsOf ns) (fun a ha b hb e => by rwa [hφ a ha, hφ b hb] at e) ns
-          fun _ h => h
-        rw [relabelMatches_fix hφ] at h
-        rw [← labelsOf_relabel, ← h]
+      have hsub := labels_of_natural fun φ hφ => spreadIn_relabel hφ ns fun _ h => h
       simp only [List.map_cons, relabelCondition, spreadConds, relabelMatches_eq,
         spreadConds_relabel hinj cs fun c hc => hD c (List.mem_cons_of_mem _ hc), spreadIn_relabel hinj ns hns,
         spreadStep_relabel hinj fun x hx => hns x (hsub x hx)]
@@ -701,11 +698,8 @@ theorem spread_relabel {σ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D,
     {ms : List Match} (hD : ∀ x ∈ labelsOf ms, x ∈ D) :
     spreadStep (spreadIn (ms.map (relabelMatch σ))) = (spreadStep (spreadIn ms)).map (relabelMatch σ) := by
   rw [spreadIn_relabel hinj ms hD]
-  refine spreadStep_relabel hinj fun x hx => hD x (mem_of_fixed (fun φ hφ => ?_) x hx)
-  have h := spreadIn_relabel (σ := φ) (D := labelsOf ms) (fun a ha b hb e => by rwa [hφ a ha, hφ b hb] at e) ms
-    fun _ h => h
-  rw [relabelMatches_fix hφ] at h
-  rw [← labelsOf_relabel, ← h]
+  exact spreadStep_relabel hinj fun x hx =>
+    hD x (labels_of_natural (fun φ hφ => spreadIn_relabel hφ ms fun _ h => h) x hx)
 
 mutual
   theorem spreadProjection_relabel {σ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b) :
@@ -748,13 +742,17 @@ theorem Specification.erase_idem (s : Specification) : s.erase.erase = s.erase :
 theorem spreadSpec_of_erase (s : Specification) : spreadSpec s.erase = spreadSpec s := by
   simp only [spreadSpec, Specification.erase, Projection.erase_erase]
 
+/-- `Specification.WritingOf` of two specifications already renamed apart:
+spread, `s` renamed legally sorts as `t`. -/
+abbrev SpreadWriting (s t : Specification) : Prop :=
+  ∃ ρ, (spreadSpec s).LegalRenaming ρ ∧ ((spreadSpec s).relabel ρ).sorted = (spreadSpec t).sorted
+
 /-- **A specification renamed legally, its fact, field and hash projections
 aside, is a writing of it.** -/
-theorem Specification.writingOf_relabel {s t : Specification} {σ : Name → Name} (h : s.LegalRenaming σ)
-    (he : (s.relabel σ).erase = t.erase) : s.WritingOf t := by
-  refine ⟨σ, ⟨h.1, fun x hx y hy => h.2 x (?_) y (?_)⟩, ?_⟩
-  rotate_left 2
-  · rw [← spreadSpec_relabel h, ← spreadSpec_of_erase, he, spreadSpec_of_erase]
+theorem spreadWriting_relabel {s t : Specification} {σ : Name → Name} (h : s.erase.LegalRenaming σ)
+    (he : s.erase.relabel σ = t.erase) : SpreadWriting s t := by
+  rw [SpreadWriting, ← spreadSpec_of_erase s, ← spreadSpec_of_erase t, ← he]
+  refine ⟨σ, ⟨h.1, fun x hx y hy => h.2 x (?_) y (?_)⟩, by rw [spreadSpec_relabel h]⟩
   all_goals
     refine mem_labels_of_natural (fun φ hφ hs => ?_) ‹_›
     rw [List.map_append, ← Specification.labelsIn_relabel, ← spreadSpec_relabel hφ, hs, List.map_map]
@@ -1140,7 +1138,7 @@ theorem Specification.erase_leafOrder (s : Specification) :
 
 /-- **A writing of a specification has its canonical order, renamed**:
 legally, its fact, field and hash projections aside. -/
-theorem Specification.canonOrder_writing {s t : Specification} (hs : s.Apart) (ht : t.Apart) (h : s.WritingOf t) :
+theorem Specification.canonOrder_writing {s t : Specification} (hs : s.Apart) (ht : t.Apart) (h : SpreadWriting s t) :
     ∃ σ, s.canonOrder.erase.LegalRenaming σ ∧ s.canonOrder.erase.relabel σ = t.canonOrder.erase := by
   obtain ⟨ρ, hρ, hsort⟩ := h
   obtain ⟨σ, hσ, hsort, hrank⟩ := Specification.ranked_writing hρ hsort
@@ -1198,25 +1196,48 @@ theorem Specification.Apart.collapse_writing {s t : Specification} (hs : s.Apart
     ← Specification.collapse_relabel hσ he.1 he.2.1 he.2.2, h]
   exact ⟨hσ.collapse he.1 he.2.1 he.2.2, rfl⟩
 
-/-- **Every writing of a read apart has feeds of the same keys** (jinaga-spec#156):
-its feeds in canonical order (`canonFeeds`), each read as its key
-(`Specification.readKey`: whether it is canonical, its givens and its feed
-key), are the same, feed for feed. -/
-theorem canonFeeds_writing {s t : Specification} (hs : s.Apart) (ht : t.Apart) (h : s.WritingOf t) :
-    (canonFeeds s).map Specification.readKey = (canonFeeds t).map Specification.readKey := by
+/-- Two mutants of `canonFeeds` that keep every writing's keys
+(`keepsWritings`, `CheckFeeds.lean`): no collapse, the order once. -/
+theorem canonOrder_feeds_writing {s t : Specification} (hs : s.Apart) (ht : t.Apart) (h : SpreadWriting s t) :
+    (writtenFeeds s.canonOrder).map Specification.readKey = (writtenFeeds t.canonOrder).map Specification.readKey := by
+  obtain ⟨σ, hσ, e⟩ := Specification.canonOrder_writing hs ht h
+  show List.map _ (buildFeeds _) = List.map _ (buildFeeds _)
+  rw [← buildFeeds_erase, ← buildFeeds_erase t.canonOrder, ← e, buildFeeds_readKeys_legal hσ]
+
+/-- And collapsed after the order, not ordered again. -/
+theorem canonOrder_collapse_feeds_writing {s t : Specification} (hs : s.Apart) (ht : t.Apart)
+    (h : SpreadWriting s t) :
+    (writtenFeeds s.canonOrder.collapse).map Specification.readKey =
+      (writtenFeeds t.canonOrder.collapse).map Specification.readKey := by
   obtain ⟨σ, hσ, e⟩ := Specification.canonOrder_writing hs ht h
   obtain ⟨hσ2, e2⟩ := hs.canonOrder.collapse_writing hσ e
-  have hw : s.canonOrder.collapse.WritingOf t.canonOrder.collapse := by
-    obtain ⟨ρ, hρ, hr⟩ := Specification.writingOf_relabel (t := t.canonOrder.collapse) hσ2
-      (by rw [Specification.relabel_erase, Specification.erase_idem, e2])
-    simp only [spreadSpec_of_erase] at hρ hr
-    exact ⟨ρ, hρ, hr⟩
-  obtain ⟨τ, hτ, e3⟩ := Specification.canonOrder_writing hs.canonOrder.collapse ht.canonOrder.collapse hw
-  simp only [canonFeeds, Specification.inCanonOrder, withDistinctLabels_eq_self_of_wellFormed hs.1 hs.2.1,
-    withDistinctLabels_eq_self_of_wellFormed ht.1 ht.2.1]
   show List.map _ (buildFeeds _) = List.map _ (buildFeeds _)
-  rw [← buildFeeds_erase, ← buildFeeds_erase (t.canonOrder.collapse.canonOrder), ← e3, buildFeeds_legal hτ,
-    List.map_map]
-  exact List.map_congr_left fun f hf => (legal_of_mem_buildFeeds hτ hf).readKey.symm
+  rw [← buildFeeds_erase, ← buildFeeds_erase t.canonOrder.collapse, ← e2, buildFeeds_readKeys_legal hσ2]
+
+/-- `Specification.givensNamedOnce` decides that no two givens share a name. -/
+theorem Specification.givensNamedOnce_iff (s : Specification) :
+    s.givensNamedOnce = true ↔ (s.given.map (·.name)).Nodup := decide_eq_true_iff
+
+/-- **Every writing of a read has feeds of the same keys** (jinaga-spec#156):
+for two reads whose descendants are well formed and whose givens are named
+once, one a writing of the other, their feeds in canonical order
+(`canonFeeds`), each read as its key (`Specification.readKey`: whether it is
+canonical, its givens and its feed key), are the same, feed for feed. -/
+theorem canonFeeds_writing {s t : Specification} (hs : ∀ d ∈ s.descendants, WellFormed d)
+    (ht : ∀ d ∈ t.descendants, WellFormed d) (hsg : (s.given.map (·.name)).Nodup)
+    (htg : (t.given.map (·.name)).Nodup) (h : s.WritingOf t) :
+    (canonFeeds s).map Specification.readKey = (canonFeeds t).map Specification.readKey := by
+  have apart : ∀ {u : Specification}, (∀ d ∈ u.descendants, WellFormed d) → (u.given.map (·.name)).Nodup →
+      (withDistinctLabels u).Apart := fun hu hg =>
+    ⟨withDistinctLabels_descendants_wellFormed hu, withDistinctLabels_distinct _, by rw [withDistinctLabels_eq]; exact hg⟩
+  have hA := apart hs hsg
+  have hB := apart ht htg
+  obtain ⟨σ, hσ, e⟩ := Specification.canonOrder_writing hA hB h
+  obtain ⟨hσ2, e2⟩ := hA.canonOrder.collapse_writing hσ e
+  obtain ⟨τ, hτ, e3⟩ := Specification.canonOrder_writing hA.canonOrder.collapse hB.canonOrder.collapse
+    (spreadWriting_relabel hσ2 e2)
+  show List.map _ (buildFeeds _) = List.map _ (buildFeeds _)
+  rw [← buildFeeds_erase, ← buildFeeds_erase (Specification.inCanonOrder t), Specification.inCanonOrder,
+    Specification.inCanonOrder, ← e3, buildFeeds_readKeys_legal hτ]
 
 end JinagaSpec

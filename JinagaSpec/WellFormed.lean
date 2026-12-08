@@ -55,4 +55,8 @@ well formed: each child as a specification whose matches go on from its
 parent's (`Specification.descendants`). The feeds theorems assume it. -/
 def isWellFormedDeep (s : Specification) : Bool := s.descendants.all isWellFormed
 
+/-- No two givens share a name. `WellFormed` does not ask it; `canonFeeds_writing`
+does (`givensNamedOnce_iff`). -/
+def Specification.givensNamedOnce (s : Specification) : Bool := decide (s.given.map (·.name)).Nodup
+
 end JinagaSpec

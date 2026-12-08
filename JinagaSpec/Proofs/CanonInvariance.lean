@@ -400,18 +400,6 @@ theorem toCtx_pathsAt {es : List Edge} {ctx : List Name} (hw : ∀ e ∈ es, e.1
     · exact ⟨a, pc, h, rfl, hc⟩
     · exact absurd hc (hw _ h)
 
-/-- Items of a list whose images under `g` are distinct are told apart by `g`. -/
-theorem eq_of_nodup_map {α β : Type} {g : α → β} :
-    ∀ {L : List α}, (L.map g).Nodup → ∀ {a b : α}, a ∈ L → b ∈ L → g a = g b → a = b
-  | [], _, _, _, ha, _, _ => absurd ha List.not_mem_nil
-  | c :: L, hnd, a, b, ha, hb, e => by
-    rw [List.map_cons, List.nodup_cons] at hnd
-    rcases List.mem_cons.1 ha with rfl | ha2 <;> rcases List.mem_cons.1 hb with rfl | hb2
-    · rfl
-    · exact absurd (e ▸ List.mem_map_of_mem hb2) hnd.1
-    · exact absurd (e.symm ▸ List.mem_map_of_mem ha2) hnd.1
-    · exact eq_of_nodup_map hnd.2 ha2 hb2 e
-
 /-- The type of the match of `ms` labelled `y`, as `endKey` reads it. -/
 abbrev typeIn (ms : List Match) (y : Name) : Name :=
   ((ms.find? (·.unknown.name == y)).map (·.unknown.type)).getD ""
@@ -421,7 +409,7 @@ theorem typeIn_mem {ms : List Match} (hnd : (ms.map (·.unknown.name)).Nodup) {m
   cases h : ms.find? (·.unknown.name == m.unknown.name) with
   | none => exact absurd (List.find?_eq_none.1 h m hm) (by simp)
   | some m' =>
-    have e := eq_of_nodup_map hnd (List.mem_of_find?_eq_some h) hm (by simpa using List.find?_some h)
+    have e := inj_of_nodup_map hnd (List.mem_of_find?_eq_some h) hm (by simpa using List.find?_some h)
     simp [typeIn, h, e]
 
 theorem typeIn_congr {ms ms' : List Match} (hu : (ms.map (·.unknown)).Perm (ms'.map (·.unknown)))
@@ -598,12 +586,12 @@ theorem Specification.rewrites_leastNamed {a : Specification} (ha : a.erase = a)
 
 /-- **`isWritingOf` decides `WritingOf`.** -/
 theorem Specification.isWritingOf_iff {s t : Specification} : s.isWritingOf t = true ↔ s.WritingOf t := by
-  have ha := spreadSpec_erase s
-  have hb := spreadSpec_erase t
+  have ha := spreadSpec_erase (withDistinctLabels s)
+  have hb := spreadSpec_erase (withDistinctLabels t)
   rw [Specification.isWritingOf, Specification.WritingOf, beq_iff_eq, Specification.normalize, Specification.normalize, ha, hb]
   refine ⟨fun h => ?_, fun ⟨ρ, hρ, h⟩ => congrArg specKey (Specification.leastNamed_corr hρ h).symm⟩
   have hN := specKey_inj h
-  generalize spreadSpec s = a, spreadSpec t = b at ha hb hN ⊢
+  generalize spreadSpec (withDistinctLabels s) = a, spreadSpec (withDistinctLabels t) = b at ha hb hN ⊢
   obtain ⟨σ, hσ, hra, hga⟩ := Specification.rewrites_leastNamed ha
   obtain ⟨τ, hτ, hrb, hgb⟩ := Specification.rewrites_leastNamed hb
   obtain ⟨g, hg, hgτ⟩ := Specification.LegalRenaming.inverse hτ
@@ -647,12 +635,6 @@ theorem filterMap_eq_flatMap {α β : Type} (f : α → Option β) (l : List α)
   | nil => rfl
   | cons a l ih => cases h : f a <;> simp [h, ih]
 
-theorem flatMap_congr_mem {α β : Type} {f g : α → List β} :
-    ∀ {l : List α}, (∀ a ∈ l, f a = g a) → l.flatMap f = l.flatMap g
-  | [], _ => rfl
-  | a :: l, h => by
-    rw [List.flatMap_cons, List.flatMap_cons, h a (.head _), flatMap_congr_mem fun b hb => h b (.tail _ hb)]
-
 /-- **The path conditions `homed` places on a match** are those at it, from
 its side, whose other end is not placed after it. -/
 theorem homed_perm {L : List Match} (hnd : (names L).Nodup)
@@ -663,7 +645,7 @@ theorem homed_perm {L : List Match} (hnd : (names L).Nodup)
   rw [filter_map_eq_flatMap, filter_map_eq_flatMap, List.filter_flatMap, List.filter_flatMap]
   refine List.Perm.trans ?_ (flatMap_append_perm _ _ _)
   rw [filterMap_eq_flatMap]
-  refine .of_eq (flatMap_congr_mem fun e he => ?_)
+  refine .of_eq (flatMap_congr fun e he => ?_)
   obtain ⟨a, pc⟩ := e
   obtain ⟨m, hm, rfl, -⟩ := mem_unitEdges.1 he
   have hne := hself _ he
@@ -961,7 +943,7 @@ theorem pathsOf_map {g : Condition → Condition} (hg : KeepsPaths g) (cs : List
 theorem unitEdges_eq (ms : List Match) :
     unitEdges ms = ms.flatMap fun m => (pathsOf m.conditions).map (m.unknown.name, ·) := by
   simp only [unitEdges, pathsOf]
-  refine flatMap_congr_mem fun m _ => ?_
+  refine flatMap_congr fun m _ => ?_
   induction m.conditions with
   | nil => rfl
   | cons c cs ih => cases c <;> simp [ih]
@@ -969,12 +951,12 @@ theorem unitEdges_eq (ms : List Match) :
 theorem unitEdges_mapConds {g : Condition → Condition} (hg : KeepsPaths g) (ms : List Match) :
     unitEdges (mapConds g ms) = unitEdges ms := by
   rw [unitEdges_eq, unitEdges_eq, List.flatMap_map]
-  exact flatMap_congr_mem fun m _ => by simp only [Match.conditions, Match.unknown, pathsOf_map hg]
+  exact flatMap_congr fun m _ => by simp only [Match.conditions, Match.unknown, pathsOf_map hg]
 
 theorem existentials_mapConds {g : Condition → Condition} (hg : KeepsPaths g) (ms : List Match) :
     existentials (mapConds g ms) = (existentials ms).map g := by
   simp only [existentials, List.flatMap_map, List.map_flatMap]
-  exact flatMap_congr_mem fun m _ => by
+  exact flatMap_congr fun m _ => by
     simp only [Match.conditions, List.filter_map]
     congr 1; exact List.filter_congr fun c _ => by simp [hg.isPath]
 
@@ -1068,7 +1050,7 @@ theorem view_match {ms ms' : List Match} (hv : levelView ms = levelView ms') (hn
   rw [normalizeEach_spread, normalizeEach_spread] at h
   have hnd : ((ms'.map fun m => Match.mk m.unknown (sortConditions (viewConds ms' m))).map (·.unknown.name)).Nodup := by
     simpa [names, Function.comp_def] using hnd'
-  have e := eq_of_nodup_map hnd (h.subset (List.mem_map_of_mem hm)) (List.mem_map_of_mem hm') hx
+  have e := inj_of_nodup_map hnd (h.subset (List.mem_map_of_mem hm)) (List.mem_map_of_mem hm') hx
   simp only [Match.mk.injEq] at e
   exact (sortConditions_perm_self _).symm.trans (by rw [e.2]; exact sortConditions_perm_self _)
 
@@ -1393,7 +1375,7 @@ theorem condSortKey_inj {rank : Name → Nat} {ctx C : List Name} {ms : List Mat
 theorem eq_of_perm_names {U U' : List Label} (hp : U.Perm U') (hn : U.map (·.name) = U'.map (·.name))
     (hnd : (U.map (·.name)).Nodup) : U = U' :=
   List.ext_getElem hp.length_eq fun i h1 h2 => by
-    refine eq_of_nodup_map (hn ▸ hnd) (hp.subset (List.getElem_mem h1)) (List.getElem_mem h2) ?_
+    refine inj_of_nodup_map (hn ▸ hnd) (hp.subset (List.getElem_mem h1)) (List.getElem_mem h2) ?_
     have := congrArg (·[i]?) hn; simpa [h1, h2] using this
 
 theorem unitEdges_perm {L Q : List Match} (h : L.Perm Q) : (unitEdges L).Perm (unitEdges Q) := h.flatMap_right _

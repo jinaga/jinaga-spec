@@ -250,3 +250,7 @@ export const bridge = (X: Match[], ms: Match[], ns: Match[]): Match[] => {
  */
 export const isBridged = (s: Specification): boolean =>
     levels(inCanonOrder(structuredClone(s))).every(([X, ms]) => negativesOf(ms as any).every(ns => isLinked(bridge(X, ms, ns as Match[]))));
+
+/** No two givens share a name (`Specification.givensNamedOnce`): `canonFeeds_writing` asks it. */
+export const givensNamedOnce = (s: Specification): boolean =>
+    new Set(s.given.map(g => g.label.name)).size === s.given.length;

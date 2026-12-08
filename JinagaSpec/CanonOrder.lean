@@ -321,21 +321,23 @@ hash projections dropped. -/
 def spreadSpec (s : Specification) : Specification :=
   { s.erase with matchList := spreadStep (spreadIn s.matchList), projection := spreadProjection s.erase.projection }
 
-/-- **`t` is a writing of `s`** (jinaga-spec#156): spread (`spreadSpec`),
-`s` with its labels renamed legally sorts as `t`. So `t` is `s` with the
-matches of each level and the conditions of each match in any order, each
-path condition between two matches on either end, each existential
-condition on any match of its level that it names (on any match, if it
-names none), and its unknowns renamed legally; its fact, field and hash
-projections aside. A condition written twice is spread twice: collapsing
-it is not a writing (`repeated-negative-condition`). -/
+/-- **`t` is a writing of `s`** (jinaga-spec#156): renamed apart
+(`withDistinctLabels`) and spread (`spreadSpec`), `s` with its labels renamed
+legally sorts as `t`. So `t` is `s` with the matches of each level and the
+conditions of each match in any order, each path condition between two
+matches on either end, each existential condition on any match at or after
+the last one it names (any match if it names none), and its unknowns renamed
+legally, a label declared again in another scope included; its fact, field
+and hash projections aside. A condition written twice is spread twice:
+collapsing it is not a writing (`repeated-negative-condition`). -/
 def Specification.WritingOf (s t : Specification) : Prop :=
-  ∃ ρ, (spreadSpec s).LegalRenaming ρ ∧ ((spreadSpec s).relabel ρ).sorted = (spreadSpec t).sorted
+  ∃ ρ, (spreadSpec (withDistinctLabels s)).LegalRenaming ρ ∧
+    ((spreadSpec (withDistinctLabels s)).relabel ρ).sorted = (spreadSpec (withDistinctLabels t)).sorted
 
 /-- `Specification.WritingOf`, decided (`Specification.isWritingOf_iff`): the
-two spread have one normal form. -/
+two renamed apart and spread have one normal form. -/
 def Specification.isWritingOf (s t : Specification) : Bool :=
-  specKey (spreadSpec s).normalize == specKey (spreadSpec t).normalize
+  specKey (spreadSpec (withDistinctLabels s)).normalize == specKey (spreadSpec (withDistinctLabels t)).normalize
 
 /-- Each label's place in the order `o`, a label not in it after every one. -/
 def rankIn (o : List Name) (x : Name) : Nat := (indexIn x o).getD o.length

@@ -225,6 +225,16 @@ def candidateTakenMoved : Specification :=
       exists' [unknown "y" "Mirror" [path [r "account" "Account"] "a"]]]]
     (.composite [.fact "account" "a", .fact "owner" "y2"])
 
+/-- `candidateTaken` with the Mirror condition's `y` named `w`: a label declared
+again in another scope, renamed in one of them. -/
+def candidateTakenRenamed : Specification :=
+  spec [("p1", "Tenant")]
+    [unknown "a" "Account" [path [r "tenant" "Tenant"] "p1",
+      notExists [unknown "y" "Freeze" [path [r "account" "Account"] "a"]],
+      exists' [unknown "w" "Mirror" [path [r "account" "Account"] "a"]]],
+     unknown "y2" "Owner" [path [r "account" "Account"] "a"]]
+    (.composite [.fact "account" "a", .fact "owner" "y2"])
+
 private def taggedGraph : Graph :=
   [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
     ⟨3, "Deleted", [("document", 1)]⟩, ⟨4, "Tag", [("group", 0)]⟩]
@@ -389,6 +399,15 @@ def feedCases : List FeedCase := [
     source := "jinaga/jinaga-spec#71"
     spec := candidateTaken
     moved := some candidateTakenMoved
+    givens := [("p1", 0)]
+    graph := [⟨0, "Tenant", []⟩, ⟨1, "Account", [("tenant", 0)]⟩, ⟨2, "Mirror", [("account", 1)]⟩,
+      ⟨3, "Owner", [("account", 1)]⟩, ⟨4, "Account", [("tenant", 0)]⟩, ⟨5, "Freeze", [("account", 4)]⟩,
+      ⟨6, "Mirror", [("account", 4)]⟩, ⟨7, "Owner", [("account", 4)]⟩] },
+  { name := "candidate-taken-renamed"
+    description := "candidate-taken, its other writing (`reordered`) with the Mirror condition's y named w: the label declared in two scopes, renamed in one. Renamed apart, the two are writings of each other, and have feeds of the same keys."
+    source := "review of canonFeeds_writing (jinaga-spec#156)"
+    spec := candidateTaken
+    reordered := some candidateTakenRenamed
     givens := [("p1", 0)]
     graph := [⟨0, "Tenant", []⟩, ⟨1, "Account", [("tenant", 0)]⟩, ⟨2, "Mirror", [("account", 1)]⟩,
       ⟨3, "Owner", [("account", 1)]⟩, ⟨4, "Account", [("tenant", 0)]⟩, ⟨5, "Freeze", [("account", 4)]⟩,

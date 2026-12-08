@@ -41,6 +41,10 @@
  "source": "RR-4, jinaga/jinaga-spec#94",
  "name": "rule-feed-not-joined",
  "expected":
- {"wellFormed": true, "productFree": true, "connected": true, "bridged": true},
+ {"wellFormed": true,
+  "productFree": true,
+  "givensNamedOnce": true,
+  "connected": true,
+  "bridged": true},
  "description":
  "The comments on a group's documents by a user's authors not banned, the author written first (`commentsByAuthor`, RR-4). Connected as written: the feed that stops at the ban holds only the author. But every unknown is joined to the others through the comment, which depends on the author the ban names: the ban's units and the document, which does not depend on the author, are joined only through it. Written with the document first, the same read is not connected. Read as written, it is not bridged; read in canonical order, as `isBridged` reads it, the author, with its ban, comes first, and the comment and then the document, found from it, depend on it, so the ban's excluding feed holds only the author and the ban: bridged."}

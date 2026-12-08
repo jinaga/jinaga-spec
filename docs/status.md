@@ -410,15 +410,14 @@ last checked; check the issue before acting on one.
   `canonOrder_descendants`, and so `canonFeeds_nodup`, `canonFeeds_defer` (in
   canonical order), and, for walkable descendants and a fresh, settled batch,
   `canonFeeds_cover` and `canonFeed_converges`. Proved
-  (`Proofs/CanonWriting.lean`, on `claude/busy-knuth-o90u1a-canon-invariance`):
-  `canonFeeds_writing`, every writing (`Specification.WritingOf`, decided by
-  `isWritingOf`) of a read apart (`Specification.Apart`, decided by
-  `isApart`) has `canonFeeds` of the same keys (`readKey`), feed for feed;
-  seven of the eleven order mutants break it on a named vector. Not proved:
-  the same for a read well formed but not apart (`canonFeeds` renames it
-  apart first), and invariance together with each `ReadStep` (a collapse is
-  not a writing; checked only on the feed vectors and two established rules
-  that carry another writing), that no feed of a
+  (`Proofs/CanonWriting.lean`): `canonFeeds_writing`, every writing
+  (`Specification.WritingOf`, renamed apart, decided by `isWritingOf`) of a
+  read whose descendants are well formed and whose givens are named once
+  (`givensNamedOnce`) has `canonFeeds` of the same keys (`readKey`), feed
+  for feed; seven of the eleven order mutants break it on a named vector,
+  and two more are proved to keep it. Not proved: invariance together with
+  each `ReadStep` (a collapse is not a writing; checked only on the feed
+  vectors and two established rules that carry another writing), that no feed of a
   product-free, bridged specification is a product (checked), need-based
   deferral, T6/K2 and `Rule.LosesNoFeed`. Not switched: reads and rules still
   cut as written and refuse nothing new; #159's established cases are not

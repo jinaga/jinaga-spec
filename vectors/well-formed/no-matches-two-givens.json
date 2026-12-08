@@ -9,6 +9,10 @@
  "source": "jinaga/jinaga-spec#60",
  "name": "no-matches-two-givens",
  "expected":
- {"wellFormed": true, "productFree": true, "connected": true, "bridged": true},
+ {"wellFormed": true,
+  "productFree": true,
+  "givensNamedOnce": true,
+  "connected": true,
+  "bridged": true},
  "description":
  "A specification with no matches and two givens, projecting the second. Neither given is used, and both are allowed."}

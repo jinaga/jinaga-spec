@@ -171,8 +171,9 @@ structure WellFormedCase where
   source : String
   spec : Specification
   /-- The rules the specification violates: `scoped`, `named` or `projected`,
-  which `isWellFormedDeep` checks, or `connected`, which `isConnectedDeep`
-  checks (`Connected.lean`). -/
+  which `isWellFormedDeep` checks, `connected`, which `isConnectedDeep`
+  checks (`Connected.lean`), or `givensNamedOnce`, which
+  `Specification.givensNamedOnce` checks. -/
   violates : List String
 
 def wellFormedCases : List WellFormedCase :=
@@ -185,6 +186,11 @@ def wellFormedCases : List WellFormedCase :=
     source := "the baseline"
     spec := spec [("p1", "Employee")] simple (fact "u1")
     violates := [] },
+  { name := "given-named-twice"
+    description := "Two givens share a name. Well formed, but canonFeeds_writing asks that each given be named once."
+    source := "review of canonFeeds_writing (jinaga-spec#156)"
+    spec := spec [("p1", "Employee"), ("p1", "Employee")] simple (fact "u1")
+    violates := ["givensNamedOnce"] },
   { name := "existential-uses-the-enclosing-unknown"
     description := "An existential condition joins the unknown of the match it belongs to. That unknown is in scope inside it, and only there."
     source := "splitSpecificationSpec: should split path when existential condition exists"

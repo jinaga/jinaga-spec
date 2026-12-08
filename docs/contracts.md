@@ -156,7 +156,10 @@ more check, `isConnectedDeep` (`Connected.lean`, `isConnectedDeep_iff`): no
 feed and no descendant is a product of two chains, and no feed is joined only
 through a negative condition. A given no match uses is allowed
 (jinaga-spec#60). `feed-builder.ts` runs
-it after the other two. A read's feeds are those of its specification renamed apart
+it after the other two. That every writing of a read has `canonFeeds` of the
+same keys (`canonFeeds_writing`) asks one more: `Specification.givensNamedOnce`
+(`givensNamedOnce_iff`, `givensNamedOnce` in `well-formed.ts`), no two givens
+of one name, which `isWellFormedDeep` does not check. A read's feeds are those of its specification renamed apart
 (`withDistinctLabels`) and its repeated conditions collapsed
 (`Specification.collapsed`, jinaga-spec#143). The collapse's own theorems
 that start from a specification as written (`collapse_readsOf`,
