@@ -20,6 +20,17 @@ computed again, and the feeds are cut as written (`canonFeeds`). The developer's
 > first, then matches with more conditions, then structure. A condition's
 > excluding feed is everything before it.
 
+A read is refused when one of its feeds in canonical order would be a
+product (`ProductFree`, `Bridged`, `ProductFree.lean`, fix F of
+jinaga-spec#156):
+
+> Every unknown is joined to the others, not only through a given; and no
+> excluding feed in canonical order is a product.
+
+A positive condition joins what it names only once it is placed, on the last
+match it names, so two matches joined only through it are not joined in an
+excluding feed cut before it (`bridged-product-through-a-positive-condition`).
+
 **A level.** The specification's matches, a child specification's (its
 context the givens and its parent's matches, in canonical order), or an
 existential condition's (its context the labels around it, in canonical
