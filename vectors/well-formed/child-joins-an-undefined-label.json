@@ -31,6 +31,6 @@
   "productFree": false,
   "givensNamedOnce": true,
   "connected": false,
-  "bridged": true},
+  "bridged": false},
  "description":
  "A child specification's path condition names a label nothing declares. jinaga.js's wellFormedErrors does not look inside a child specification; its parser rejects the text."}

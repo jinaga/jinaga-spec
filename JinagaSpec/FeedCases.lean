@@ -33,7 +33,7 @@ structure FeedCase where
   moved : Option Specification := none
   /-- The same read written with a condition repeated, or not (jinaga-spec#156):
   the vector gives whether the two have feeds of the same keys in canonical
-  order (`canonFeeds`, which collapses first). -/
+  order (`canonFeeds`, which orders, collapses, then orders again). -/
   rewritten : Option Specification := none
 
 private def r (n t : Name) : Role := role n t
@@ -244,16 +244,17 @@ private def archivedGraph : Graph :=
     ⟨4, "Deleted", [("document", 1)]⟩, ⟨5, "Archived", [("document", 2)]⟩]
 
 /-- A group's authors with a profile, its boards' messages unless deleted,
-and its hubs with a link of an author and a board (jinaga-spec#156,
-`excluding_joined`). The author and the board are joined only through the
-link, a positive condition written on the hub. -/
-def linkedAuthorsAndBoards : Specification :=
+and its hubs with a link of an author and a board (jinaga-spec#156): not
+bridged. The author and the board are joined only through the link, a
+positive condition written on the hub, written after the message, or before
+it (`hubFirst`). -/
+def linkedAuthorsAndBoards (hubFirst : Bool := false) : Specification :=
+  let m := unknown "m" "Message" [path [r "board" "Board"] "b", notExists [unknown "d" "Deleted" [path [r "message" "Message"] "m"]]]
+  let h := unknown "h" "Hub" [path [r "group" "Group"] "g",
+    exists' [unknown "y" "Link" [path [r "author" "Author"] "a", path [r "board" "Board"] "b", path [r "hub" "Hub"] "h"]]]
   spec [("g", "Group")]
-    [unknown "a" "Author" [path [r "group" "Group"] "g", exists' [unknown "p" "Profile" [path [r "author" "Author"] "a"]]],
-     unknown "b" "Board" [path [r "group" "Group"] "g"],
-     unknown "m" "Message" [path [r "board" "Board"] "b", notExists [unknown "d" "Deleted" [path [r "message" "Message"] "m"]]],
-     unknown "h" "Hub" [path [r "group" "Group"] "g",
-       exists' [unknown "y" "Link" [path [r "author" "Author"] "a", path [r "board" "Board"] "b", path [r "hub" "Hub"] "h"]]]]
+    ([unknown "a" "Author" [path [r "group" "Group"] "g", exists' [unknown "p" "Profile" [path [r "author" "Author"] "a"]]],
+      unknown "b" "Board" [path [r "group" "Group"] "g"]] ++ if hubFirst then [h, m] else [m, h])
     (fact "m")
 
 def feedCases : List FeedCase := [
@@ -608,7 +609,7 @@ def feedCases : List FeedCase := [
     givens := [("g", 4)]
     graph := flaggedGraph ++ [⟨5, "Comment", [("document", 1)]⟩, ⟨6, "Comment", [("document", 3)]⟩] },
   { name := "bridged-product-through-a-positive-condition"
-    description := "A group's authors with a profile, its boards' messages unless deleted, and its hubs with a link of an author and a board (jinaga-spec#156): well formed, product-free (the link joins the author to the board) and bridged (the deletion, the message it names and the units that do not depend on the message are joined, through the link). A counterexample to `excluding_joined`. In canonical order the author comes first (it is named by two positive conditions), then the board, the message (joined to the board) and the hub; the link is on the hub, the last match it names, so it comes after the message. The deletion's excluding feed, {a, p, b, m, d}, joins the author to the board only through the given: a product of the group's authors and its boards' messages' deletions. The connectivity preference reads only the path conditions between a level's matches, not a join through a positive condition's matches; and `Bridged` counts the link, placed after the condition, as joining what the condition's excluding feed holds. Option B's `placedFeeds` cuts {b, m, d}, which is joined."
+    description := "A group's authors with a profile, its boards' messages unless deleted, and its hubs with a link of an author and a board (jinaga-spec#156): well formed and product-free (the link joins the author to the board), but not bridged, so a read refuses it. In canonical order the author comes first (it is named by two positive conditions), then the board, the message (joined to the board) and the hub; the link is on the hub, the last match it names, so it comes after the message. The deletion's excluding feed, {a, p, b, m, d}, joins the author to the board only through the given: a product of the group's authors and its boards' messages' deletions. The connectivity preference reads only the path conditions between a level's matches, not a join through a positive condition's matches. `Bridged` reads the feeds, so it refuses the read (fix F); the check on the whole level it replaced counted the link, placed after the condition, and accepted it. Option B's `placedFeeds` cuts {b, m, d}, which is joined."
     source := "jinaga/jinaga-spec#156"
     spec := linkedAuthorsAndBoards
     givens := [("g", 0)]

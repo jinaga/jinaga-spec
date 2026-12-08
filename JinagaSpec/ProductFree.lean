@@ -2,49 +2,41 @@ import JinagaSpec.Canonical
 import JinagaSpec.CanonOrder
 
 /-!
-# Product-free specifications (jinaga-spec#156, option B)
+# Product-free specifications (jinaga-spec#156)
 
 A feed whose matches fall into parts that no path condition joins, except
 through a given, is a product of those parts: the replicator answers it as a
-cross product, and what it delivers grows with the product. Option B of
-jinaga-spec#156 refuses a specification whose levels are products, so that
-no feed cut at what its condition depends on (`dependentFeeds`, after
-`Specification.place`) is one: checked on the feed vectors
-(`lake exe check-feeds mutants`), not proved. Two checks, each over every
-level of the specification renamed apart (`withDistinctLabels`; for
-`Bridged`, in canonical order too, below): sibling conditions may reuse a
-label, and `level` would join their units by it.
+cross product, and what it delivers grows with the product. jinaga-spec#156
+refuses a specification some of whose feeds would be products. Two checks:
 
-* **`ProductFree`**: at every level, the level's units (its matches with
-  every positive condition joined in, `level`) and the units of its context
-  are joined by their path conditions, a given joining nothing (`Linked`).
-  The levels are the specification's matches; each child specification's,
-  in the context of its parent's units; and each negative condition's, in
-  the context of the units around it (`Specification.levels`).
-* **`Bridged`**: for each negative condition of a level, the units it names,
-  the units of the level and its context that do not reach one of those by
-  their path conditions, and the condition's own units, are joined
-  (`bridge`). A negative condition joined to the level only through units
-  that depend on what it names is cut, at what it depends on, as a product.
+* **`ProductFree`**: at every level of the specification renamed apart
+  (`withDistinctLabels`: sibling conditions may reuse a label, and `level`
+  would join their units by it), the level's units (its matches with every
+  positive condition joined in, `level`) and the units of its context are
+  joined by their path conditions, a given joining nothing (`Linked`). The
+  levels are the specification's matches; each child specification's, in the
+  context of its parent's units; and each negative condition's, in the
+  context of the units around it (`Specification.levels`).
+* **`Bridged`** (fix F, decided 2026-12-08): every feed of the specification
+  in canonical order (`canonFeeds`) is joined (`Linked`). An excluding feed
+  holds the matches placed before its condition, so a level that is joined as
+  a whole can still cut a product: a positive condition that joins two parts
+  is placed on the last match it names, possibly after the condition
+  (`bridged-product-through-a-positive-condition`). `Bridged` reads the feeds
+  themselves, so it refuses exactly the reads with a product feed.
 
-`ProductFree` reads the level's units and their path conditions as
-undirected edges, never a condition's host or the order of the matches.
-`Bridged` reads which units depend on what a condition names, and a unit
-depends on another when a path condition written on it reaches the other:
-read as written, that turns on which end a path condition is written on, so
-two writings of one read could be decided differently
-(`bridged-reads-the-canonical-order`: `x [x->group = g, !E{n [n->x = x]}]
-w [w->group = g] y [y->x = x, y->w = w]` was not bridged, the same read with
-`y` before `w` and `w = y->w` written on `w` was). So `Bridged` is read on
-the specification in canonical order (`Specification.inCanonOrder`), where
-each path condition is on its later end: a unit depends on what a condition
-names when it is placed after and reaches it, as the excluding feed the
-condition is cut at holds it. Every writing has that order, up to the proof
-of invariance (`docs/findings.md`).
+`Linked` reads the units and their path conditions as undirected edges,
+never a condition's host or the order of the matches. `Bridged` reads the
+canonical order, which every writing of a read has (`canonFeeds_writing`,
+for reads whose givens are named once), so two writings of one read are
+decided alike. It replaced a check on each negative condition's level, the
+units it names and those that do not depend on them (`bridge`), which read
+the whole level and so counted units placed after the condition: it accepted
+the product above (`docs/findings.md`, "Fix F").
 
 The developer's rule: every unknown is joined to the others, not only
-through a given; and each negative condition is joined to the matches it
-does not depend on. "Documents unless the group is closed",
+through a given; and no excluding feed in canonical order is a product.
+"Documents unless the group is closed",
 `d: Document [ d->group = g, !E { x: Closed [ x->group = g ] } ]`, is refused:
 the closure is joined to the document only through the given. Join it
 through a match, or read the closure separately.
@@ -103,31 +95,12 @@ def ProductFree (s : Specification) : Prop := ∀ x ∈ (withDistinctLabels s).l
 def isProductFree (s : Specification) : Bool :=
   (withDistinctLabels s).levels.all fun x => isLinked (x.1 ++ level x.2)
 
-/-- The labels of the matches that reach one of `named` by their path
-conditions, through others of them: those that depend on what `named` names. -/
-def dependents (ms : List Match) (named : List Name) : List Name :=
-  (List.range ms.length).foldl (fun xs _ =>
-    xs ++ (ms.filter fun m => !xs.contains m.unknown.name &&
-      (pathEdges [m]).any fun p => named.contains p.2 || xs.contains p.2).map (·.unknown.name)) []
-
-/-- What a negative condition `ns` of the level `ms`, in the context `X`, must
-be joined to: the units it names, the units of the level and the context that
-depend on none of those, and its own units. -/
-def bridge (X ms ns : List Match) : List Match :=
-  let U := X ++ level ms
-  let named := (Condition.existential false ns).freeLabels.filter (U.map (·.unknown.name)).contains
-  let deps := dependents U named
-  U.filter (fun u => named.contains u.unknown.name || !deps.contains u.unknown.name) ++ level ns
-
-/-- **Each negative condition is joined to what it does not depend on**: at
-every level of the specification in canonical order (renamed apart, ordered,
-collapsed and ordered again), each negative condition, the units it names and
-the units that depend on none of those are joined (`bridge`). -/
-def Bridged (s : Specification) : Prop :=
-  ∀ x ∈ s.inCanonOrder.levels, ∀ ns ∈ negativesOf x.2, Linked (bridge x.1 x.2 ns)
+/-- **No feed in canonical order is a product**: every feed of the
+specification in canonical order (`canonFeeds`) is joined by its path
+conditions, a given joining nothing. -/
+def Bridged (s : Specification) : Prop := ∀ f ∈ canonFeeds s, Linked (level f.matchList)
 
 /-- `Bridged`, decided (`isBridged_iff`). -/
-def isBridged (s : Specification) : Bool :=
-  s.inCanonOrder.levels.all fun x => (negativesOf x.2).all fun ns => isLinked (bridge x.1 x.2 ns)
+def isBridged (s : Specification) : Bool := (canonFeeds s).all fun f => isLinked (level f.matchList)
 
 end JinagaSpec

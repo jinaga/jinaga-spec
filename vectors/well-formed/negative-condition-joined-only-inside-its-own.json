@@ -42,6 +42,6 @@
   "productFree": false,
   "givensNamedOnce": true,
   "connected": false,
-  "bridged": false},
+  "bridged": true},
  "description":
  "The negative condition on u has a match e that only its own negative condition joins to u. The filtered feed keeps e without that condition, so the filter { e } is joined to nothing, and isConnected refuses the feed. Its path conditions alone join it, and the excluding feed walks no successor, so the feed is the only one that shows it."}

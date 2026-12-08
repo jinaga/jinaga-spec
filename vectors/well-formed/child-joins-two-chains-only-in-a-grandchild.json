@@ -48,6 +48,6 @@
   "productFree": false,
   "givensNamedOnce": true,
   "connected": false,
-  "bridged": true},
+  "bridged": false},
  "description":
  "P of jinaga/jinaga-server#233. The child joins only p1 and its parent only p2; a grandchild joins the two. The child's own feed is a product of the two chains."}

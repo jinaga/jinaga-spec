@@ -1,4 +1,4 @@
-{"violates": ["productFree"],
+{"violates": ["productFree", "bridged"],
  "text":
  "(g: Group) {\n    d: Doc [\n        d->group: Group = g\n        E {\n            x: Note [\n                x->doc: Doc = d\n            ]\n        }\n    ]\n    t: Tag [\n        t->group: Group = g\n        E {\n            x: Note2 [\n                x->tag: Tag = t\n            ]\n        }\n    ]\n} => {\n    d = d\n    t = t\n}\n",
  "specification":
@@ -46,6 +46,6 @@
   "productFree": false,
   "givensNamedOnce": true,
   "connected": true,
-  "bridged": true},
+  "bridged": false},
  "description":
- "A group's documents with a note and its tags with a note, the two sibling conditions each declaring x, which well-formedness allows. Read by name, the notes would join the document to the tag; renamed apart (`withDistinctLabels`), as the checks read it, the document and the tag are joined only through the given, a product."}
+ "A group's documents with a note and its tags with a note, the two sibling conditions each declaring x, which well-formedness allows. Read by name, the notes would join the document to the tag; renamed apart (`withDistinctLabels`), as the checks read it, the document and the tag are joined only through the given, a product. Its feed in canonical order is that product, so it is not bridged either."}
