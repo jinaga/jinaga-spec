@@ -1262,7 +1262,7 @@ theorem Specification.leastNamed_spec (s : Specification) :
       ∀ o', Chosen s.cell [] s.unknowns o' → fullKey s.inv s.leafKey o ≤ fullKey s.inv s.leafKey o' := by
   obtain ⟨o, h, hc, hle⟩ := canonicalLeaf_least s.cell_sub s.cell_ne
     (fun _ _ _ hI hu => inv_step hI s.unknowns_nodup (s.cell_sub _ _ _ hu)) s.autPrunes (U := s.unknowns) (List.Perm.refl _)
-  exact ⟨o, by rw [Specification.leastNamed, show canonicalLeaf s.graph.cell s.graph.inv _ _ = _ from h], hc, hle⟩
+  exact ⟨o, by rw [Specification.leastNamed, Specification.leafOrder, show canonicalLeaf s.graph.cell s.graph.inv _ _ = _ from h], hc, hle⟩
 
 /-- **The least named specification reads no name**: a specification that
 sorts as `s` renamed legally has the least named specification of `s`. -/

@@ -14,11 +14,12 @@
 
 import { writtenFeedsOf } from "./feed-builder.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
-import { canonicalLeaf, cell, compareKeys, indexIn, inv, listKey, minByKey, nameKey, roleKey, sortKeys } from "./label.ts";
+import { compareKeys, indexIn, listKey, minByKey, nameKey, roleKey, sortKeys } from "./label.ts";
 import type { Key } from "./label.ts";
 import { freeIn } from "./well-formed.ts";
 import type { Component, Condition, Match, Projection, Specification } from "./well-formed.ts";
-import { eraseProjection, leafKey, specGraph, unknowns } from "./writings.ts";
+import { eraseProjection, leafOrder } from "./writings.ts";
+import { collapseSpecification } from "./established.ts";
 
 type PathCondition = Extract<Condition, { type: "path" }>;
 type Edge = [string, PathCondition];
@@ -240,34 +241,21 @@ const spreadSpec = (s: Specification): Specification => {
     return { ...s, matches: spreadStep(spreadIn(s.matches)), projection: spreadProjection(p) };
 };
 
-/** The unknowns in the order of the canonical leaf of the labelling (`Specification.leafOrder`). */
-const leafOrder = (s: Specification): string[] => {
-    const G = specGraph(s);
-    const leaf = canonicalLeaf(cell(G), inv(G), leafKey(s), unknowns(s));
-    return leaf ? leaf[0] : unknowns(s);
-};
-
-/**
- * Each label's place in the labelling of the specification spread
- * (`Specification.rank`), computed when first asked: only a tie on every
- * other key asks.
- */
-const rankOf = (s: Specification): ((x: string) => number) => {
-    let o: string[] | undefined;
-    return x => {
-        o ??= leafOrder(spreadSpec(s));
-        return indexIn(x, o) ?? o.length;
-    };
-};
+/** Each label's place in the order `o`, a label not in it after every one (`rankIn`). */
+const rankIn = (o: string[]) => (x: string): number => indexIn(x, o) ?? o.length;
 
 /* ---------------- The specification in canonical order ---------------- */
 
-/** The specification in canonical order (`Specification.canonOrder`). */
+/**
+ * The specification in canonical order (`Specification.canonOrder`), the
+ * labelling of the specification spread computed once. It asks that no two
+ * matches declare the same label: apply it to the specification renamed apart.
+ */
 export const canonOrder = (s: Specification): Specification => {
-    const rank = rankOf(s), ctx = s.given.map(g => g.label.name);
+    const rank = rankIn(leafOrder(spreadSpec(s))), ctx = s.given.map(g => g.label.name);
     return { ...s, matches: canonLevel(rank, ctx, s.matches), projection: canonProjection(rank, [...ctx, ...orderedNames(rank, ctx, s.matches)], s.projection) };
 };
 
-/** The feeds of a read or a rule: renamed apart, in canonical order, cut as written (`canonFeeds`). */
+/** The feeds of a read or a rule: renamed apart, collapsed, in canonical order, cut as written (`canonFeeds`). */
 export const canonFeedsOf = (s: Specification): Specification[] =>
-    writtenFeedsOf(canonOrder(withDistinctLabels(s as any) as Specification) as any) as Specification[];
+    writtenFeedsOf(canonOrder(collapseSpecification(withDistinctLabels(s as any) as Specification)) as any) as Specification[];

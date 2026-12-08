@@ -3,6 +3,7 @@ import JinagaSpec.Proofs.Place
 import JinagaSpec.Proofs.Canonical
 import JinagaSpec.Proofs.NormalForm
 import JinagaSpec.Proofs.DistinctLabels
+import JinagaSpec.Proofs.Repeated
 
 /-!
 # The canonical order reads what the specification reads (jinaga-spec#156)
@@ -23,11 +24,13 @@ Every level in canonical order is walkable when every level as written is
 the context, while there is one (`greedy_joined`). Every descendant of the
 canonical order is then well formed, declares each label once and is walkable
 (`canonOrder_descendants`), so each feed theorem of `buildFeeds` holds of
-`canonFeeds`: cover, convergence, deferral in canonical order, and distinct
-labels (`canonFeeds_cover`, `canonFeed_converges`, `canonFeeds_defer`,
-`canonFeeds_nodup`). Not proved here: that two writings of a specification
-have feeds of the same keys (the order's invariance), and that no feed of a
-product-free, bridged specification is a product.
+`canonFeeds`, which orders the specification collapsed: cover, convergence,
+deferral in canonical order, and distinct labels (`canonFeeds_cover`,
+`canonFeed_converges`, `canonFeeds_defer`, `canonFeeds_nodup`). Not proved
+here: that two writings of a specification (reordered and with conditions
+moved, `Specification.Rewrites`, and each `ReadStep`) have feeds of the same
+keys, and that no feed of a product-free, bridged specification is a
+product.
 -/
 namespace JinagaSpec
 
@@ -582,36 +585,6 @@ theorem labels_canon (rank : Name → Nat) (ctx : List Name) (p : Projection) :
     | nil => simp [canonComponents]
     | cons c cs ih => cases c <;> simp [canonComponents, ih, Component.labels]
 
-/-- The results read through a projection in canonical order are those read
-through the projection, when every path's matches, after `ms`, are in scope
-of `A`, well named, and declare each label once. -/
-theorem readsAt_canon {A : List Name} (rank : Name → Nat) : ∀ (p : Projection) (ctx : List Name) (ms : List Match)
-    (σ : Env) (r : Result),
-    (∀ x ∈ p.paths, ScopedMatches A (ms ++ x.1) ∧ WellNamedMatches A (ms ++ x.1) ∧ (declaredMatches (ms ++ x.1)).Nodup) →
-      ((canonProjection rank ctx p).ReadsAt G σ r ↔ p.ReadsAt G σ r)
-  | p, ctx, ms, σ, .mk row cs, h => by
-    rw [Projection.ReadsAt, Projection.ReadsAt, labels_canon, children_canon, List.length_map]
-    refine and_congr_right fun _ => and_congr_right fun _ => ?_
-    let P := fun (c : List Match × Projection) (rs : List Result) =>
-      (∀ r ∈ rs, ∃ τ ∈ evalMatches G σ c.1, c.2.ReadsAt G τ r) ∧ ∀ τ ∈ evalMatches G σ c.1, ∃ r ∈ rs, c.2.ReadsAt G τ r
-    refine (forall_attach_zip (P := P)).trans (Iff.trans ?_ (forall_attach_zip (P := P)).symm)
-    rw [List.zip_map_left, List.forall_mem_map]
-    refine forall_congr' fun y => imp_congr_right fun hy => ?_
-    have hc := (List.of_mem_zip hy).1
-    have hcp : ∀ x ∈ y.1.2.paths, (y.1.1 ++ x.1, x.2) ∈ p.paths := fun x hx =>
-      mem_paths.mpr (Or.inr ⟨y.1, hc, x, hx, rfl⟩)
-    have hsw := h _ (hcp _ (mem_paths.mpr (Or.inl rfl)))
-    rw [List.append_nil] at hsw
-    have hs := (scopedMatches_append.mp hsw.1).2
-    have hw := (wellNamedMatches_append.mp hsw.2.1).2
-    have hd := (List.nodup_append.mp (declared_append ms _ ▸ hsw.2.2)).2.1
-    have ih := fun τ r => readsAt_canon (A := A) rank y.1.2 (ctx ++ orderedNames rank ctx y.1.1) (ms ++ y.1.1) τ r
-      fun x hx => by simpa [List.append_assoc] using h _ (hcp x hx)
-    dsimp only at hs hw hd
-    simp only [P, Prod.map, id, (canonLevel_spec hs hw hd rank ctx).2.2.2, ih]
-termination_by p => sizeOf p
-decreasing_by exact Projection.sizeOf_children hc
-
 /-- **The specification in canonical order reads what it reads**
 (`Specification.canonOrder`), when it and each child specification are well
 formed and declare each label once. -/
@@ -625,7 +598,14 @@ theorem canonOrder_reads {s : Specification} (h : ∀ d ∈ s.descendants, WellF
   have h0 := hp _ (mem_paths.mpr (Or.inl rfl))
   rw [List.append_nil] at h0
   simp only [Specification.Reads, Specification.canonOrder, Projection.Reads,
-    (canonLevel_spec h0.1 h0.2.1 h0.2.2 _ _).2.2.2, readsAt_canon _ _ _ _ _ _ hp]
+    (canonLevel_spec h0.1 h0.2.1 h0.2.2 _ _).2.2.2,
+    readsAt_map (Q := fun l => ScopedMatches (s.given.map (·.name)) l ∧ WellNamedMatches (s.given.map (·.name)) l ∧
+        (declaredMatches l).Nodup)
+      (canonProjection (rankIn (spreadSpec s).leafOrder)) (canonLevel (rankIn (spreadSpec s).leafOrder)) (fun ctx ms => ctx ++ orderedNames (rankIn (spreadSpec s).leafOrder) ctx ms)
+      (fun _ => labels_canon _ _) (fun _ => children_canon _ _)
+      (fun _ ms ms' _ _ h => (canonLevel_spec (scopedMatches_append.mp h.1).2 (wellNamedMatches_append.mp h.2.1).2
+        (List.nodup_append.mp (declared_append ms _ ▸ h.2.2)).2.1 _ _).2.2.2 _ _)
+      _ _ _ _ _ hp]
 
 
 /-! ## Each match is joined to what is placed before it -/
@@ -1057,7 +1037,7 @@ theorem canonOrder_descendants {s : Specification} (h : ∀ d ∈ s.descendants,
       ∃ d ∈ s.descendants, RootedMatches d.matchList → RootedMatches d'.matchList := by
   intro d' hd'
   obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hd'
-  obtain ⟨x, hx, hc, hl⟩ := paths_canon s.rank s.projection _ hy
+  obtain ⟨x, hx, hc, hl⟩ := paths_canon _ s.projection _ hy
   have hdx := List.mem_map_of_mem (f := fun x => ({ given := s.given, matchList := s.matchList ++ x.1, projection := x.2 } : Specification)) hx
   obtain ⟨hwf, hdl⟩ := h _ hdx
   obtain ⟨⟨s1, w1, d1⟩, r1, n1, -⟩ := chain_fit (.cons s.matchList hc) ⟨hwf.inScope, hwf.wellNamed, hdl⟩ (fun _ h => h)
@@ -1071,54 +1051,60 @@ theorem canonOrder_descendants {s : Specification} (h : ∀ d ∈ s.descendants,
 /-! ## The feed theorems of `canonFeeds`
 
 Each feed theorem of `buildFeeds`, for the canonical order of the
-specification renamed apart, which reads what the specification reads
-(`withDistinctLabels_reads`, `canonOrder_reads`). -/
+specification renamed apart and collapsed (`Specification.collapsed`), which
+reads what the specification reads (`Specification.collapsed_reads`,
+`canonOrder_reads`). The collapse keeps every descendant well formed,
+declaring each label once and walkable (`Specification.collapsed_wellFormed`,
+`Specification.collapse_distinct`, `Specification.collapsed_rooted`). -/
 
 section Feeds
 variable {g : Graph} {B : List Fact}
 
-theorem canonOrder_renamed {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) :
-    ∀ d ∈ (withDistinctLabels s).canonOrder.descendants, WellFormed d ∧ DistinctLabels d ∧
-      ∃ d₀ ∈ (withDistinctLabels s).descendants, RootedMatches d₀.matchList → RootedMatches d.matchList :=
-  canonOrder_descendants fun d hd => ⟨withDistinctLabels_descendants_wellFormed hwf d hd, withDistinctLabels_distinct s d hd⟩
+theorem canonOrder_collapsed {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) :
+    ∀ d ∈ s.collapsed.canonOrder.descendants, WellFormed d ∧ DistinctLabels d ∧
+      ∃ d₀ ∈ s.collapsed.descendants, RootedMatches d₀.matchList → RootedMatches d.matchList :=
+  canonOrder_descendants fun d hd =>
+    ⟨Specification.collapsed_wellFormed hwf d hd, Specification.collapse_distinct (withDistinctLabels_distinct s) d hd⟩
 
 theorem canonFeeds_nodup {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) :
     ∀ f ∈ canonFeeds s, (names f.matchList).Nodup :=
-  buildFeeds_nodup (fun d hd => (canonOrder_renamed hwf d hd).1) (fun d hd => (canonOrder_renamed hwf d hd).2.1)
+  buildFeeds_nodup (fun d hd => (canonOrder_collapsed hwf d hd).1) (fun d hd => (canonOrder_collapsed hwf d hd).2.1)
 
 /-- **Deferral**, in canonical order: an excluding feed is withheld until the
 negative conditions of the matches its labels follow pass. -/
 theorem canonFeeds_defer {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) (G : Graph) (env : Env) :
-    ∀ f ∈ canonFeeds s, ∃ d ∈ (withDistinctLabels s).canonOrder.descendants,
+    ∀ f ∈ canonFeeds s, ∃ d ∈ s.collapsed.canonOrder.descendants,
       (∀ x ∈ names f.matchList, x ∈ declaredMatches d.matchList) ∧
       ∀ a m b, d.matchList = a ++ m :: b → (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
         ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns :=
-  feeds_defer (fun d hd => (canonOrder_renamed hwf d hd).1) (fun d hd => (canonOrder_renamed hwf d hd).2.1) G env
+  feeds_defer (fun d hd => (canonOrder_collapsed hwf d hd).1) (fun d hd => (canonOrder_collapsed hwf d hd).2.1) G env
 
 theorem canonOrder_rooted {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList) :
-    ∀ d ∈ (withDistinctLabels s).canonOrder.descendants, RootedMatches d.matchList := fun d hd => by
-  obtain ⟨d₀, hd₀, h⟩ := (canonOrder_renamed hwf d hd).2.2
-  exact h (withDistinctLabels_rooted hr d₀ hd₀)
+    ∀ d ∈ s.collapsed.canonOrder.descendants, RootedMatches d.matchList := fun d hd => by
+  obtain ⟨d₀, hd₀, h⟩ := (canonOrder_collapsed hwf d hd).2.2
+  exact h (Specification.collapsed_rooted hr d₀ hd₀)
 
-theorem canonOrder_reads_renamed {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) (G : Graph)
-    (env : Env) (r : Result) : (withDistinctLabels s).canonOrder.Reads G env r ↔ s.Reads G env r := by
-  rw [canonOrder_reads fun d hd => ⟨withDistinctLabels_descendants_wellFormed hwf d hd, withDistinctLabels_distinct s d hd⟩,
-    withDistinctLabels_reads hwf]
+theorem canonOrder_reads_collapsed {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) (G : Graph)
+    (env : Env) (r : Result) : s.collapsed.canonOrder.Reads G env r ↔ s.Reads G env r := by
+  rw [canonOrder_reads fun d hd => ⟨Specification.collapsed_wellFormed hwf d hd,
+    Specification.collapse_distinct (withDistinctLabels_distinct s) d hd⟩, Specification.collapsed_reads hwf]
 
-/-- **Cover**: a replica that has every fact `canonFeeds` delivers reads what
-it would read with every fact. -/
+/-- **Cover**: when every descendant is well formed and walkable, a replica
+whose facts `B` are fresh and settled, with the givens, that holds every
+fact `canonFeeds` delivers outside `B`, reads what it would read with `B`. -/
 theorem canonFeeds_cover {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList) (hf : Fresh g B) {env : Env} (henv : Settled B env)
     (hgiv : ∀ l ∈ s.given, g.has env l = true)
     (hdel : ∀ id ∈ deliver (canonFeeds s) (g ++ B) env, Outside B id) :
     ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := fun r => by
-  rw [← canonOrder_reads_renamed hwf, ← canonOrder_reads_renamed hwf]
-  exact feeds_cover (fun d hd => (canonOrder_renamed hwf d hd).1) (fun d hd => (canonOrder_renamed hwf d hd).2.1)
+  rw [← canonOrder_reads_collapsed hwf, ← canonOrder_reads_collapsed hwf]
+  exact feeds_cover (fun d hd => (canonOrder_collapsed hwf d hd).1) (fun d hd => (canonOrder_collapsed hwf d hd).2.1)
     (canonOrder_rooted hwf hr) hf henv hgiv hdel r
 
-/-- **Convergence**: a replica caught up on every feed of `canonFeeds` reads
-what it would read with every fact. -/
+/-- **Convergence**: under the same hypotheses as cover, a replica caught up
+on every feed of `canonFeeds`, holding nothing of `B`, reads what it would
+read with `B`. -/
 theorem canonFeed_converges {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList) (hf : Fresh g B) {env : Env} (henv : Settled B env)
     (hgiv : ∀ l ∈ s.given, g.has env l = true)
@@ -1127,8 +1113,8 @@ theorem canonFeed_converges {s : Specification} (hwf : ∀ d ∈ s.descendants, 
     (hsync : ∀ f ∈ canonFeeds s, IsPage (f.tuples (g ++ B) env) [] (bookmark f))
     (hheld : ∀ id ∈ D, Outside B id) :
     ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := fun r => by
-  rw [← canonOrder_reads_renamed hwf, ← canonOrder_reads_renamed hwf]
-  exact feed_converges (fun d hd => (canonOrder_renamed hwf d hd).1) (fun d hd => (canonOrder_renamed hwf d hd).2.1)
+  rw [← canonOrder_reads_collapsed hwf, ← canonOrder_reads_collapsed hwf]
+  exact feed_converges (fun d hd => (canonOrder_collapsed hwf d hd).1) (fun d hd => (canonOrder_collapsed hwf d hd).2.1)
     (canonOrder_rooted hwf hr) hf henv hgiv bookmark D hcaught hsync hheld r
 
 end Feeds

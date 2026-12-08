@@ -274,14 +274,17 @@ export const specInv = (s: Specification): ((p: string[]) => Key) => inv(specGra
 export const leafKey = (s: Specification) => (o: string[]): Key => specKey(named(s, o));
 
 /**
- * `s` under the numbering of its unknowns the search finds canonical
- * (`Specification.leastNamed`, `canonicalLeaf`).
+ * The unknowns in the order the search finds canonical (`Specification.leafOrder`,
+ * `canonicalLeaf`). The search always finds one, so the fallback is never taken.
  */
-const leastNamed = (s: Specification): Specification => {
+export const leafOrder = (s: Specification): string[] => {
     const G = specGraph(s);
     const leaf = canonicalLeaf(cell(G), inv(G), leafKey(s), unknowns(s));
-    return leaf ? named(s, leaf[0]) : sorted(s);
+    return leaf ? leaf[0] : unknowns(s);
 };
+
+/** `s` under the numbering of its unknowns the search finds canonical (`Specification.leastNamed`). */
+const leastNamed = (s: Specification): Specification => named(s, leafOrder(s));
 
 /**
  * The normal form: the specification with its fact, field, hash and time
