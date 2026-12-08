@@ -26,8 +26,18 @@ only what every writing of the level shares.
 The writings: `Specification.WritingOf`, decided by `isWritingOf`
 (`Specification.isWritingOf_iff`).
 
-Not yet proved: that the order at every depth is alike (`canonLevel`), and that every writing of a
-specification has feeds of the same keys.
+* **A level in canonical order at every depth** (`canonLevel`) is the same
+  for two levels of one view (`levelView`: spread at every depth and
+  sorted, as `WritingOf` reads them), in one context, when each is in scope
+  of the context, declares each label once and none of the context, and the
+  labelling tells its labels apart (`LevelOk`): `canonLevel_congr`. The
+  view gives each label's path conditions from its side (`view_paths`) and
+  the existential conditions spread and sorted (`view_existentials`); the
+  levels inside are alike by induction, and the sort key of a level's
+  existential conditions tells them apart (`condSortKey_inj`).
+
+Not yet proved: that the labelling is alike up to the spread's symmetries,
+and so that every writing of a specification has feeds of the same keys.
 -/
 
 namespace JinagaSpec
@@ -69,25 +79,25 @@ theorem perm_filter_map {α α' β : Type} {φ : α → β} {φ' : α' → β} {
   exact (perm_map_of_perm_map h fun a ha b hb e => by rw [hp a ha b hb e, e]).filterMap id
 
 /-- **Counted through filters**: two lists whose items under `φ`, filtered by
-each `R i`, are alike, and each of whose items some `R i` keeps, are alike
+each `R i` of `I`, are alike, and each of whose items some `R i` of `I` keeps, are alike
 under `φ`. -/
-theorem perm_map_of_filters {α β ι : Type} {φ : α → β} {R : ι → β → Bool} {C C' : List α}
-    (hcover : ∀ c ∈ C ++ C', ∃ i, R i (φ c) = true)
-    (h : ∀ i, ((C.filter fun c => R i (φ c)).map φ).Perm ((C'.filter fun c => R i (φ c)).map φ)) :
+theorem perm_map_of_filters {α β ι : Type} {φ : α → β} {R : ι → β → Bool} {I : List ι} {C C' : List α}
+    (hcover : ∀ c ∈ C ++ C', ∃ i ∈ I, R i (φ c) = true)
+    (h : ∀ i ∈ I, ((C.filter fun c => R i (φ c)).map φ).Perm ((C'.filter fun c => R i (φ c)).map φ)) :
     (C.map φ).Perm (C'.map φ) := by
   classical
   rw [List.perm_iff_count]
   intro b
   by_cases hb : ∃ c ∈ C ++ C', φ c = b
   · obtain ⟨c, hc, rfl⟩ := hb
-    obtain ⟨i, hi⟩ := hcover c hc
+    obtain ⟨i, hiI, hi⟩ := hcover c hc
     have key : ∀ l : List α, (l.map φ).count (φ c) = ((l.filter fun c => R i (φ c)).map φ).count (φ c) := fun l => by
       simp only [List.count, List.countP_map, List.countP_filter]
       exact List.countP_congr fun a _ => by
         simp only [Function.comp, beq_iff_eq, Bool.and_eq_true]
         exact ⟨fun e => ⟨e, e ▸ hi⟩, fun ⟨e, _⟩ => e⟩
     rw [key C, key C']
-    exact List.perm_iff_count.1 (h i) _
+    exact List.perm_iff_count.1 (h i hiI) _
   · have hn : ∀ l : List α, l ⊆ C ++ C' → (l.map φ).count b = 0 := fun l hl =>
       List.count_eq_zero.2 fun hm => by
         obtain ⟨c, hc, e⟩ := List.mem_map.1 hm
@@ -256,23 +266,25 @@ theorem least_unique {α : Type} {K : α → List Nat} {S : List α} {a b : α}
 the same units, read the same through the names, pick the same unit. -/
 theorem pickNext_congr {J J' : Nat → Nat → Bool} {T T' : Nat → Bool} {K K' : Nat → List Nat}
     {f f' : Nat → Name} {JN : Name → Name → Bool} {TN : Name → Bool} {KN : Name → List Nat}
-    (hJ : ∀ i j, J i j = JN (f i) (f j)) (hJ' : ∀ i j, J' i j = JN (f' i) (f' j))
-    (hT : ∀ i, T i = TN (f i)) (hT' : ∀ i, T' i = TN (f' i))
     {placed placed' rest rest' : List Nat}
+    (hJ : ∀ i ∈ rest, ∀ j ∈ placed, J i j = JN (f i) (f j)) (hJ' : ∀ i ∈ rest', ∀ j ∈ placed', J' i j = JN (f' i) (f' j))
+    (hT : ∀ i ∈ rest, T i = TN (f i)) (hT' : ∀ i ∈ rest', T' i = TN (f' i))
     (hK : ∀ i ∈ rest, K i = KN (f i)) (hK' : ∀ i ∈ rest', K' i = KN (f' i))
     (hinj : ∀ x ∈ rest.map f, ∀ y ∈ rest.map f, KN x = KN y → x = y)
     (hp : placed.map f = placed'.map f') (hr : (rest.map f).Perm (rest'.map f')) (hne : rest ≠ []) :
     f (pickNext J T K placed rest) = f' (pickNext J' T' K' placed' rest') := by
   have hne' : rest' ≠ [] := fun h => hne (by simpa [h] using hr.length_eq)
-  have hany : ∀ u u', f u = f' u' → placed.any (J u) = placed'.any (J' u') := fun u u' e => by
-    have : ∀ (P : List Nat) (g : Nat → Name) (J : Nat → Nat → Bool), (∀ i j, J i j = JN (g i) (g j)) →
-        ∀ u, P.any (J u) = (P.map g).any (JN (g u)) := fun P g J h u => by
-      simp only [List.any_map]; exact congrArg _ (funext fun j => h u j)
-    rw [this placed f J hJ, this placed' f' J' hJ', hp, e]
+  have hany : ∀ u ∈ rest, ∀ u' ∈ rest', f u = f' u' → placed.any (J u) = placed'.any (J' u') := fun u hu u' hu' e => by
+    have : ∀ (P R : List Nat) (g : Nat → Name) (J : Nat → Nat → Bool), (∀ i ∈ R, ∀ j ∈ P, J i j = JN (g i) (g j)) →
+        ∀ u ∈ R, P.any (J u) = (P.map g).any (JN (g u)) := fun P R g J h u hu => by
+      rw [List.any_map, Bool.eq_iff_iff, List.any_eq_true, List.any_eq_true]
+      exact ⟨fun ⟨j, hj, e⟩ => ⟨j, hj, by rw [Function.comp_apply, ← h u hu j hj]; exact e⟩,
+        fun ⟨j, hj, e⟩ => ⟨j, hj, by rw [h u hu j hj]; exact e⟩⟩
+    rw [this placed rest f J hJ u hu, this placed' rest' f' J' hJ' u' hu', hp, e]
   have hc1 := perm_filter_map (p := fun u => placed.any (J u)) (p' := fun u => placed'.any (J' u)) hr
-    fun a _ b _ e => hany a b e
+    fun a ha b hb e => hany a ha b hb e
   have hc2 := perm_filter_map (p := fun u => T u || placed.any (J u)) (p' := fun u => T' u || placed'.any (J' u)) hr
-    fun a _ b _ e => by simp only [hT, hT', e, hany a b e]
+    fun a ha b hb e => by simp only [hT a ha, hT' b hb, e, hany a ha b hb e]
   have hemp : ∀ {l l' : List Nat}, (l.map f).Perm (l'.map f') → l.isEmpty = l'.isEmpty := by
     intro l l' h
     have := h.length_eq; simp only [List.length_map] at this
@@ -306,31 +318,33 @@ theorem greedy_nil {J : Nat → Nat → Bool} {T : Nat → Bool} {K : Nat → Li
 
 /-- **The greedy order reads the units by name** (`pickNext_congr`). -/
 theorem greedy_congr {J J' : Nat → Nat → Bool} {T T' : Nat → Bool} {K K' : Nat → List Nat}
-    {f f' : Nat → Name} {JN : Name → Name → Bool} {TN : Name → Bool} {KN : Name → List Nat}
-    (hJ : ∀ i j, J i j = JN (f i) (f j)) (hJ' : ∀ i j, J' i j = JN (f' i) (f' j))
-    (hT : ∀ i, T i = TN (f i)) (hT' : ∀ i, T' i = TN (f' i)) :
+    {f f' : Nat → Name} {JN : Name → Name → Bool} {TN : Name → Bool} {KN : Name → List Nat} :
     ∀ (n n' : Nat) (placed placed' rest rest' : List Nat), rest.length ≤ n → rest'.length ≤ n' →
+      (∀ i ∈ rest, ∀ j ∈ placed ++ rest, J i j = JN (f i) (f j)) →
+      (∀ i ∈ rest', ∀ j ∈ placed' ++ rest', J' i j = JN (f' i) (f' j)) →
+      (∀ i ∈ rest, T i = TN (f i)) → (∀ i ∈ rest', T' i = TN (f' i)) →
       (∀ i ∈ rest, K i = KN (f i)) → (∀ i ∈ rest', K' i = KN (f' i)) →
       (∀ x ∈ rest.map f, ∀ y ∈ rest.map f, KN x = KN y → x = y) → (rest.map f).Nodup →
       placed.map f = placed'.map f' → (rest.map f).Perm (rest'.map f') →
       (greedy J T K n placed rest).map f = (greedy J' T' K' n' placed' rest').map f'
-  | n, n', placed, placed', [], rest', _, _, _, _, _, _, hp, hr => by
+  | n, n', placed, placed', [], rest', _, _, _, _, _, _, _, _, _, _, hp, hr => by
     have : rest' = [] := by simpa using hr.length_eq.symm
     subst this
     rw [greedy_nil, greedy_nil, hp]
-  | 0, _, _, _, _ :: _, _, hn, _, _, _, _, _, _, _ => absurd hn (by simp)
-  | _, 0, _, _, _ :: _, rest', _, hn', _, _, _, _, _, hr => by
+  | 0, _, _, _, _ :: _, _, hn, _, _, _, _, _, _, _, _, _, _, _ => absurd hn (by simp)
+  | _, 0, _, _, _ :: _, rest', _, hn', _, _, _, _, _, _, _, _, _, hr => by
     cases rest' with
     | nil => simp at hr
     | cons => exact absurd hn' (by simp)
-  | n + 1, n' + 1, placed, placed', r :: rs, rest', hn, hn', hK, hK', hinj, hnd, hp, hr => by
+  | n + 1, n' + 1, placed, placed', r :: rs, rest', hn, hn', hJ, hJ', hT, hT', hK, hK', hinj, hnd, hp, hr => by
     obtain ⟨r', rs', rfl⟩ : ∃ r' rs', rest' = r' :: rs' := by
       cases rest' with
       | nil => simp at hr
       | cons r' rs' => exact ⟨r', rs', rfl⟩
     rw [greedy, greedy]
-    have hx := pickNext_congr (K := K) (K' := K') (placed := placed) (placed' := placed') hJ hJ' hT hT' hK hK'
-      hinj hp hr (List.cons_ne_nil r rs)
+    have hx := pickNext_congr (K := K) (K' := K') (placed := placed) (placed' := placed')
+      (fun i hi j hj => hJ i hi j (List.mem_append_left _ hj)) (fun i hi j hj => hJ' i hi j (List.mem_append_left _ hj))
+      hT hT' hK hK' hinj hp hr (List.cons_ne_nil r rs)
     have hm := pickNext_mem (joined := J) (toCtx := T) (key := K) (placed := placed) (List.cons_ne_nil r rs)
     have hm' := pickNext_mem (joined := J') (toCtx := T') (key := K') (placed := placed') (List.cons_ne_nil r' rs')
     generalize pickNext J T K placed (r :: rs) = x at hx hm ⊢
@@ -341,7 +355,15 @@ theorem greedy_congr {J J' : Nat → Nat → Bool} {T T' : Nat → Bool} {K K' :
       (List.perm_cons_erase hm').map f'
     have hs : ((r :: rs).erase x) ⊆ r :: rs := List.erase_subset
     have hs' : ((r' :: rs').erase x') ⊆ r' :: rs' := List.erase_subset
-    refine greedy_congr hJ hJ' hT hT' n n' _ _ _ _ ?_ ?_ (fun i hi => hK i (hs hi)) (fun i hi => hK' i (hs' hi))
+    have hpr : ∀ (P R : List Nat) (y : Nat), y ∈ R → P ++ [y] ++ R.erase y ⊆ P ++ R := fun P R y hy z hz => by
+      simp only [List.mem_append, List.mem_singleton] at hz ⊢
+      rcases hz with (h | rfl) | h
+      · exact .inl h
+      · exact .inr hy
+      · exact .inr (List.erase_subset h)
+    refine greedy_congr n n' _ _ _ _ ?_ ?_ (fun i hi j hj => hJ i (hs hi) j (hpr _ _ _ hm hj))
+      (fun i hi j hj => hJ' i (hs' hi) j (hpr _ _ _ hm' hj)) (fun i hi => hT i (hs hi)) (fun i hi => hT' i (hs' hi))
+      (fun i hi => hK i (hs hi)) (fun i hi => hK' i (hs' hi))
       (fun a ha b hb => hinj a (List.map_subset _ hs ha) b (List.map_subset _ hs hb)) (he.nodup_iff.1 hnd).of_cons
       (by rw [List.map_append, List.map_append, hp, List.map_singleton, List.map_singleton, hx]) ?_
     · rw [List.length_erase_of_mem hm]; simpa using hn
@@ -484,7 +506,7 @@ tells their units apart. -/
 theorem orderedNames_congr {rank : Name → Nat} {ctx : List Name} {ms ms' : List Match}
     (hu : (ms.map (·.unknown)).Perm (ms'.map (·.unknown))) (hnd : (ms.map (·.unknown.name)).Nodup)
     (hctx : ∀ m ∈ ms, m.unknown.name ∉ ctx)
-    (hP : ∀ x, (pathsAt (unitEdges ms) x).Perm (pathsAt (unitEdges ms') x))
+    (hP : ∀ x ∈ ms.map (·.unknown.name), (pathsAt (unitEdges ms) x).Perm (pathsAt (unitEdges ms') x))
     (hN : ∀ e x, naming (existentials ms) e x = naming (existentials ms') e x)
     (hl : (existentials ms).length = (existentials ms').length)
     (hrank : ∀ x ∈ ms.map (·.unknown.name), ∀ y ∈ ms.map (·.unknown.name), rank x = rank y → x = y) :
@@ -500,14 +522,19 @@ theorem orderedNames_congr {rank : Name → Nat} {ctx : List Name} {ms ms' : Lis
   have hctx' : ∀ m ∈ ms', m.unknown.name ∉ ctx := fun m hm =>
     have ⟨m₀, hm₀, e⟩ := List.mem_map.1 (hU.symm.subset (List.mem_map_of_mem hm))
     e ▸ hctx m₀ hm₀
-  have hd := dists_congr (ctx := ctx) (fun x => hU.mem_iff) hU.length_eq fun x _ => hP x
-  have hE : ∀ x, sortKeys (edgeKeys ctx ms x) = sortKeys (edgeKeys ctx ms' x) := fun x => by
+  have hd := dists_congr (ctx := ctx) (fun x => hU.mem_iff) hU.length_eq hP
+  have hE : ∀ x ∈ ms.map (·.unknown.name), sortKeys (edgeKeys ctx ms x) = sortKeys (edgeKeys ctx ms' x) := fun x hx => by
     have he : endKey ctx ms = endKey ctx ms' := funext fun y => by
       unfold endKey; split; · rfl
       · exact congrArg (1 :: nameKey ·) (typeIn_congr hu hnd y)
     refine sortKeys_perm ((edgeKeys_perm ctx ms x).trans ?_ |>.trans (edgeKeys_perm ctx ms' x).symm)
     rw [show sideKey ctx ms = sideKey ctx ms' from funext fun pc => by unfold sideKey; rw [he]]
-    exact (hP x).map _
+    exact (hP x hx).map _
+  have hf : ∀ (L : List Match), ∀ i ∈ List.range L.length, (L.map (·.unknown.name)).getD i "" ∈ L.map (·.unknown.name) :=
+    fun L i hi => by
+      have hi' : i < (L.map (·.unknown.name)).length := by simpa using List.mem_range.1 hi
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi', Option.getD_some]
+      exact List.getElem_mem _
   rw [orderedNames_eq, orderedNames_eq]
   unfold levelOrder
   dsimp only
@@ -515,10 +542,10 @@ theorem orderedNames_congr {rank : Name → Nat} {ctx : List Name} {ms ms' : Lis
     (TN := fun x => (pathsAt (unitEdges ms) x).any (ctx.contains ·.labelRight))
     (KN := fun y => unitKey rank ctx ms (costOf (ctx ++ ms.map (·.unknown.name))
       (dists ctx (ms.map (·.unknown.name)) (unitEdges ms))) (.mk ⟨y, typeIn ms y⟩ []))
-    (fun _ _ => rfl) ?_ ?_ ?_ _ _ _ _ _ _ (Nat.le_of_eq List.length_range) (Nat.le_of_eq List.length_range) ?_ ?_ ?_ ?_ rfl ?_
-  · intro i j; rw [joins_pathsAt, joins_pathsAt, (hP _).any_eq]
-  · intro i; exact toCtx_pathsAt (hw ms hctx) _
-  · intro i; rw [toCtx_pathsAt (hw ms' hctx'), (hP _).any_eq]
+    _ _ _ _ _ _ (Nat.le_of_eq List.length_range) (Nat.le_of_eq List.length_range) (fun _ _ _ _ => rfl) ?_
+    (fun _ _ => toCtx_pathsAt (hw ms hctx) _) ?_ ?_ ?_ ?_ ?_ rfl ?_
+  · intro i hi j _; rw [joins_pathsAt, joins_pathsAt, (hP _ (hU.mem_iff.2 (hf _ i hi))).any_eq]
+  · intro i hi; rw [toCtx_pathsAt (hw ms' hctx'), (hP _ (hU.mem_iff.2 (hf _ i hi))).any_eq]
   · intro i hi
     have hi := List.mem_range.1 hi
     simp only [List.getElem?_eq_getElem hi, List.getD_eq_getElem?_getD, List.getElem?_map, Option.map_some,
@@ -530,7 +557,8 @@ theorem orderedNames_congr {rank : Name → Nat} {ctx : List Name} {ms ms' : Lis
       Option.getD_some]
     rw [unitKey_unknown (m' := .mk ⟨ms'[i].unknown.name, typeIn ms ms'[i].unknown.name⟩ [])
       (by rw [typeIn_congr hu hnd, typeIn_mem hnd' (List.getElem_mem hi)]; rfl)]
-    exact (unitKey_congr _ (congrFun hd _).symm (fun e => (hN e _).symm) hl.symm (hE _).symm)
+    exact (unitKey_congr _ (congrFun hd _).symm (fun e => (hN e _).symm) hl.symm
+      (hE _ (hU.mem_iff.2 (List.mem_map_of_mem (List.getElem_mem hi)))).symm)
   · rw [map_getD_range]
     intro x hx y hy e
     exact hrank x hx y hy (last_eq_of_append_eq e)
@@ -696,7 +724,7 @@ theorem arrange_congr {rank : Name → Nat} {ctx : List Name} {L L' : List Match
     (hself : ∀ e ∈ unitEdges L ++ unitEdges L', e.2.labelRight ≠ e.1)
     (hscope : ∀ e ∈ unitEdges L ++ unitEdges L', e.2.labelRight ∈ ctx)
     (hnames : ∀ m ∈ L, m.unknown.name ∈ ctx)
-    (hP : ∀ x, (pathsAt (unitEdges L) x).Perm (pathsAt (unitEdges L') x))
+    (hP : ∀ x ∈ names L, (pathsAt (unitEdges L) x).Perm (pathsAt (unitEdges L') x))
     (hE : (existentials L).Perm (existentials L'))
     (hK : ∀ a ∈ existentials L, ∀ b ∈ existentials L, condSortKey rank ctx a = condSortKey rank ctx b → a = b) :
     arrange rank ctx L = arrange rank ctx L' := by
@@ -729,9 +757,743 @@ theorem arrange_congr {rank : Name → Nat} {ctx : List Name} {L L' : List Match
     refine List.Perm.trans ?_ (homed_perm hnd' (fun e he => hself e (List.mem_append_right _ he)) hi').symm
     have hx : L'[i].unknown.name = L[i].unknown.name := by rw [hui]
     rw [hx, ← hlater]
-    exact (hP _).filter _
+    exact (hP _ (List.mem_map_of_mem (List.getElem_mem hi))).filter _
   · refine mergeSort_inj_on_perm (fun a ha b hb => hK a (List.mem_filter.1 ha).1 b (List.mem_filter.1 hb).1) ?_
     rw [show (fun c => hostOf L c == i) = (fun c => hostOf L' c == i) from funext fun c => by rw [hostOf_names hn]]
     exact hE.filter _
+
+
+/-! ## What a condition names is the same spread and sorted -/
+
+mutual
+  theorem freeInMatches_inner {inner inner' : List Name} (h : ∀ y, y ∈ inner ↔ y ∈ inner') :
+      ∀ ms : List Match, freeInMatches inner ms = freeInMatches inner' ms
+    | [] => by simp [freeInMatches]
+    | .mk _ cs :: rest => by
+      simp only [freeInMatches, freeInConditions_inner h cs, freeInMatches_inner h rest]
+  theorem freeInConditions_inner {inner inner' : List Name} (h : ∀ y, y ∈ inner ↔ y ∈ inner') :
+      ∀ cs : List Condition, freeInConditions inner cs = freeInConditions inner' cs
+    | [] => by simp [freeInConditions]
+    | .path pc :: cs => by
+      have : inner.contains pc.labelRight = inner'.contains pc.labelRight := by
+        rw [Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem]; exact h _
+      simp only [freeInConditions, this, freeInConditions_inner h cs]
+    | .existential _ ns :: cs => by
+      simp only [freeInConditions, freeInConditions_inner h cs,
+        freeInMatches_inner (inner := inner ++ ns.map (·.unknown.name)) (inner' := inner' ++ ns.map (·.unknown.name))
+          (fun y => by simp only [List.mem_append, h y]) ns]
+end
+
+theorem freeInMatches_perm {inner : List Name} {ms ms' : List Match} (h : ms.Perm ms') (x : Name) :
+    x ∈ freeInMatches inner ms ↔ x ∈ freeInMatches inner ms' := by
+  simp only [mem_freeInMatches]; exact ⟨fun ⟨m, hm, hx⟩ => ⟨m, h.subset hm, hx⟩, fun ⟨m, hm, hx⟩ => ⟨m, h.symm.subset hm, hx⟩⟩
+
+theorem freeInConditions_perm {inner : List Name} {cs cs' : List Condition} (h : cs.Perm cs') (x : Name) :
+    x ∈ freeInConditions inner cs ↔ x ∈ freeInConditions inner cs' := by
+  simp only [mem_freeInConditions]
+  constructor <;> rintro (⟨pc, hc, h1⟩ | ⟨e, ns, hc, h1⟩)
+  · exact .inl ⟨pc, h.subset hc, h1⟩
+  · exact .inr ⟨e, ns, h.subset hc, h1⟩
+  · exact .inl ⟨pc, h.symm.subset hc, h1⟩
+  · exact .inr ⟨e, ns, h.symm.subset hc, h1⟩
+
+
+theorem sortMatches_perm_self (l : List Match) : (sortMatches l).Perm l := List.mergeSort_perm _ _
+theorem sortConditions_perm_self (l : List Condition) : (sortConditions l).Perm l := List.mergeSort_perm _ _
+
+theorem unknowns_normalizeEach : ∀ ms : List Match, (normalizeEach ms).map (·.unknown) = ms.map (·.unknown)
+  | [] => by simp [normalizeEach]
+  | .mk _ _ :: rest => by simp [normalizeEach, unknowns_normalizeEach rest]
+
+theorem names_view (ms : List Match) :
+    ∀ y, y ∈ (sortMatches (normalizeEach ms)).map (·.unknown.name) ↔ y ∈ ms.map (·.unknown.name) := fun y => by
+  have h := congrArg (List.map (·.name)) (unknowns_normalizeEach ms)
+  simp only [List.map_map, Function.comp_def] at h
+  rw [((sortMatches_perm_self _).map _).mem_iff, h]
+
+mutual
+  theorem freeIn_normalizeEach : ∀ (inner : List Name) (ms : List Match) (x : Name),
+      x ∈ freeInMatches inner (normalizeEach ms) ↔ x ∈ freeInMatches inner ms
+    | _, [], _ => by simp [normalizeEach]
+    | inner, .mk u cs :: rest, x => by
+      simp only [normalizeEach, freeInMatches, List.mem_append]
+      rw [freeInConditions_perm (sortConditions_perm_self _) x, freeIn_normalizeConditions inner cs x,
+        freeIn_normalizeEach inner rest x]
+  theorem freeIn_normalizeConditions : ∀ (inner : List Name) (cs : List Condition) (x : Name),
+      x ∈ freeInConditions inner (normalizeConditions cs) ↔ x ∈ freeInConditions inner cs
+    | _, [], _ => by simp [normalizeConditions]
+    | inner, .path pc :: cs, x => by
+      simp only [normalizeConditions, freeInConditions, List.mem_append, freeIn_normalizeConditions inner cs x]
+    | inner, .existential e ns :: cs, x => by
+      simp only [normalizeConditions, freeInConditions, List.mem_append, freeIn_normalizeConditions inner cs x]
+      rw [freeInMatches_inner (inner' := inner ++ ns.map (·.unknown.name)) (fun y => by
+          simp only [List.mem_append, names_view ns y]),
+        freeInMatches_perm (sortMatches_perm_self _) x, freeIn_normalizeEach _ ns x]
+end
+
+
+theorem mem_existentials {L : List Match} {c : Condition} : c ∈ existentials L ↔ ∃ m ∈ L, c ∈ m.conditions ∧ c.isPath = false := by
+  simp [existentials]
+
+theorem mem_spreadStep {L : List Match} {m' : Match} :
+    m' ∈ spreadStep L ↔ ∃ m ∈ L, m' = .mk m.unknown (m.conditions.filter (·.isPath) ++
+      ((unitEdges L).filter fun (_, pc) => pc.labelRight == m.unknown.name).map (fun (a, pc) => .path ⟨pc.rolesRight, a, pc.rolesLeft⟩) ++
+      (existentials L).filter fun c => c.freeLabels.contains m.unknown.name || !(L.map (·.unknown.name)).any c.freeLabels.contains) := by
+  simp only [spreadStep, List.mem_map]
+  exact ⟨fun ⟨m, hm, e⟩ => ⟨m, hm, e.symm⟩, fun ⟨m, hm, e⟩ => ⟨m, hm, e.symm⟩⟩
+
+/-- **The spread names what the level names**: a path condition it adds
+ends at a match of the level, and each existential condition is kept, on
+some match. -/
+theorem freeIn_spreadStep {inner : List Name} {L : List Match} (hL : ∀ m ∈ L, m.unknown.name ∈ inner) (x : Name) :
+    x ∈ freeInMatches inner (spreadStep L) ↔ x ∈ freeInMatches inner L := by
+  rw [mem_freeInMatches, mem_freeInMatches]
+  simp only [mem_freeInConditions]
+  constructor
+  · rintro ⟨m', hm', h⟩
+    obtain ⟨m, hm, rfl⟩ := mem_spreadStep.1 hm'
+    simp only [Match.conditions, List.mem_append, List.mem_filter, List.mem_map] at h
+    rcases h with ⟨pc, hpc, rfl, hx⟩ | ⟨e, ns, hc, hx⟩
+    · rcases hpc with (⟨hc, -⟩ | ⟨⟨a, q⟩, ⟨he, -⟩, hq⟩) | ⟨hc, -⟩
+      · exact ⟨m, hm, .inl ⟨pc, hc, rfl, hx⟩⟩
+      · obtain ⟨m0, hm0, rfl, -⟩ := mem_unitEdges.1 he
+        cases hq
+        exact absurd (hL m0 hm0) hx
+      · obtain ⟨_, -, -, hp⟩ := mem_existentials.1 hc
+        cases hp
+    · rcases hc with (⟨hc, hp⟩ | ⟨_, -, hq⟩) | ⟨hc, -⟩
+      · simp [Condition.isPath] at hp
+      · cases hq
+      · obtain ⟨m0, hm0, hc0, -⟩ := mem_existentials.1 hc
+        exact ⟨m0, hm0, .inr ⟨e, ns, hc0, hx⟩⟩
+  · rintro ⟨m, hm, h⟩
+    rcases h with ⟨pc, hc, rfl, hx⟩ | ⟨e, ns, hc, hx⟩
+    · refine ⟨_, mem_spreadStep.2 ⟨m, hm, rfl⟩, .inl ⟨pc, ?_, rfl, hx⟩⟩
+      simp only [Match.conditions, List.mem_append, List.mem_filter]
+      exact .inl (.inl ⟨hc, rfl⟩)
+    · have hex : Condition.existential e ns ∈ existentials L := mem_existentials.2 ⟨m, hm, hc, rfl⟩
+      by_cases hy : ∃ y ∈ L, (Condition.existential e ns).freeLabels.contains y.unknown.name = true
+      · obtain ⟨y, hy, hn⟩ := hy
+        refine ⟨_, mem_spreadStep.2 ⟨y, hy, rfl⟩, .inr ⟨e, ns, ?_, hx⟩⟩
+        simp only [Match.conditions, List.mem_append, List.mem_filter]
+        exact .inr ⟨hex, by rw [hn, Bool.true_or]⟩
+      · refine ⟨_, mem_spreadStep.2 ⟨m, hm, rfl⟩, .inr ⟨e, ns, ?_, hx⟩⟩
+        simp only [Match.conditions, List.mem_append, List.mem_filter]
+        refine .inr ⟨hex, ?_⟩
+        simp only [List.any_map, Bool.or_eq_true, Bool.not_eq_true', List.any_eq_false]
+        exact .inr fun y hyL h => hy ⟨y, hyL, h⟩
+
+/-- An existential condition spread at every depth. -/
+def spreadCond : Condition → Condition
+  | .path pc => .path pc
+  | .existential e ns => .existential e (spreadStep (spreadIn ns))
+
+theorem spreadConds_eq : ∀ cs : List Condition, spreadConds cs = cs.map spreadCond
+  | [] => by simp [spreadConds]
+  | .path _ :: cs => by simp [spreadConds, spreadCond, spreadConds_eq cs]
+  | .existential .. :: cs => by simp [spreadConds, spreadCond, spreadConds_eq cs]
+
+theorem spreadIn_eq : ∀ ms : List Match, spreadIn ms = ms.map fun m => .mk m.unknown (m.conditions.map spreadCond)
+  | [] => by simp [spreadIn]
+  | .mk _ cs :: rest => by simp [spreadIn, spreadConds_eq, spreadIn_eq rest, Match.unknown, Match.conditions]
+
+theorem unknowns_spreadStep (L : List Match) : (spreadStep L).map (·.unknown) = L.map (·.unknown) := by
+  simp [spreadStep, Function.comp_def, Match.unknown]
+
+theorem unknowns_spreadIn (ms : List Match) : (spreadIn ms).map (·.unknown) = ms.map (·.unknown) := by
+  simp [spreadIn_eq, Function.comp_def, Match.unknown]
+
+theorem names_spread (ms : List Match) :
+    (spreadStep (spreadIn ms)).map (·.unknown.name) = ms.map (·.unknown.name) := by
+  have h := congrArg (List.map (·.name)) ((unknowns_spreadStep _).trans (unknowns_spreadIn ms))
+  simpa only [List.map_map, Function.comp_def] using h
+
+mutual
+  theorem freeIn_spreadIn : ∀ (inner : List Name) (ms : List Match) (x : Name),
+      x ∈ freeInMatches inner (spreadIn ms) ↔ x ∈ freeInMatches inner ms
+    | _, [], _ => by simp [spreadIn]
+    | inner, .mk u cs :: rest, x => by
+      simp only [spreadIn, freeInMatches, List.mem_append, freeIn_spreadConds inner cs x, freeIn_spreadIn inner rest x]
+  theorem freeIn_spreadConds : ∀ (inner : List Name) (cs : List Condition) (x : Name),
+      x ∈ freeInConditions inner (spreadConds cs) ↔ x ∈ freeInConditions inner cs
+    | _, [], _ => by simp [spreadConds]
+    | inner, .path pc :: cs, x => by
+      simp only [spreadConds, freeInConditions, List.mem_append, freeIn_spreadConds inner cs x]
+    | inner, .existential e ns :: cs, x => by
+      simp only [spreadConds, freeInConditions, List.mem_append, freeIn_spreadConds inner cs x, names_spread]
+      have hn : (spreadIn ns).map (·.unknown.name) = ns.map (·.unknown.name) := by
+        have := congrArg (List.map (·.name)) (unknowns_spreadIn ns)
+        simpa only [List.map_map, Function.comp_def] using this
+      rw [freeIn_spreadStep (fun m hm => List.mem_append_right _ (hn ▸ List.mem_map_of_mem hm)), freeIn_spreadIn _ ns x]
+end
+
+
+/-! ## A level's conditions, mapped -/
+
+/-- The matches, each with its conditions mapped by `g`. -/
+abbrev mapConds (g : Condition → Condition) (ms : List Match) : List Match :=
+  ms.map fun m => .mk m.unknown (m.conditions.map g)
+
+/-- A map of conditions that keeps each path condition and each existential
+condition existential. -/
+def KeepsPaths (g : Condition → Condition) : Prop :=
+  (∀ pc, g (.path pc) = .path pc) ∧ ∀ e ns, (g (.existential e ns)).isPath = false
+
+theorem KeepsPaths.isPath {g : Condition → Condition} (hg : KeepsPaths g) : ∀ c, (g c).isPath = c.isPath
+  | .path pc => by rw [hg.1]
+  | .existential e ns => hg.2 e ns
+
+/-- The path conditions among the conditions. -/
+def pathsOf (cs : List Condition) : List PathCondition :=
+  cs.filterMap fun | .path pc => some pc | .existential .. => none
+
+theorem pathsOf_map {g : Condition → Condition} (hg : KeepsPaths g) (cs : List Condition) :
+    pathsOf (cs.map g) = pathsOf cs := by
+  simp only [pathsOf, List.filterMap_map]
+  congr 1; funext c
+  cases c with
+  | path pc => simp [hg.1]
+  | existential e ns =>
+    have := hg.2 e ns
+    simp only [Function.comp]
+    revert this; cases g (.existential e ns) <;> simp [Condition.isPath]
+
+theorem unitEdges_eq (ms : List Match) :
+    unitEdges ms = ms.flatMap fun m => (pathsOf m.conditions).map (m.unknown.name, ·) := by
+  simp only [unitEdges, pathsOf]
+  refine flatMap_congr_mem fun m _ => ?_
+  induction m.conditions with
+  | nil => rfl
+  | cons c cs ih => cases c <;> simp [ih]
+
+theorem unitEdges_mapConds {g : Condition → Condition} (hg : KeepsPaths g) (ms : List Match) :
+    unitEdges (mapConds g ms) = unitEdges ms := by
+  rw [unitEdges_eq, unitEdges_eq, List.flatMap_map]
+  exact flatMap_congr_mem fun m _ => by simp only [Match.conditions, Match.unknown, pathsOf_map hg]
+
+theorem existentials_mapConds {g : Condition → Condition} (hg : KeepsPaths g) (ms : List Match) :
+    existentials (mapConds g ms) = (existentials ms).map g := by
+  simp only [existentials, List.flatMap_map, List.map_flatMap]
+  exact flatMap_congr_mem fun m _ => by
+    simp only [Match.conditions, List.filter_map]
+    congr 1; exact List.filter_congr fun c _ => by simp [hg.isPath]
+
+theorem names_mapConds (g : Condition → Condition) (ms : List Match) :
+    (mapConds g ms).map (·.unknown.name) = names ms := by
+  simp [names, Function.comp_def]
+
+theorem unknowns_mapConds (g : Condition → Condition) (ms : List Match) :
+    (mapConds g ms).map (·.unknown) = ms.map (·.unknown) := by
+  simp [Function.comp_def]
+
+/-! ## Sorting, spreading and the canonical order, as maps of conditions -/
+
+/-- An existential condition's matches in normal form, sorted. -/
+def normCond : Condition → Condition
+  | .path pc => .path pc
+  | .existential e ns => .existential e (sortMatches (normalizeEach ns))
+
+theorem normalizeConditions_eq : ∀ cs : List Condition, normalizeConditions cs = cs.map normCond
+  | [] => by simp [normalizeConditions]
+  | .path _ :: cs => by simp [normalizeConditions, normCond, normalizeConditions_eq cs]
+  | .existential .. :: cs => by simp [normalizeConditions, normCond, normalizeConditions_eq cs]
+
+theorem normalizeEach_eq : ∀ ms : List Match,
+    normalizeEach ms = ms.map fun m => .mk m.unknown (sortConditions (m.conditions.map normCond))
+  | [] => by simp [normalizeEach]
+  | .mk _ cs :: rest => by simp [normalizeEach, normalizeConditions_eq, normalizeEach_eq rest]
+
+/-- An existential condition's level in canonical order. -/
+def canonCond (rank : Name → Nat) (ctx : List Name) : Condition → Condition
+  | .path pc => .path pc
+  | .existential e ns => .existential e (canonLevel rank ctx ns)
+
+theorem canonConds_eq (rank : Name → Nat) (ctx : List Name) :
+    ∀ cs : List Condition, canonConds rank ctx cs = cs.map (canonCond rank ctx)
+  | [] => by simp [canonConds]
+  | .path _ :: cs => by simp [canonConds, canonCond, canonConds_eq rank ctx cs]
+  | .existential .. :: cs => by simp [canonConds, canonCond, canonLevel, canonConds_eq rank ctx cs]
+
+theorem canonIn_eq (rank : Name → Nat) (ctx : List Name) :
+    ∀ ms : List Match, canonIn rank ctx ms = mapConds (canonCond rank ctx) ms
+  | [] => by simp [canonIn]
+  | .mk _ cs :: rest => by simp [canonIn, canonConds_eq, canonIn_eq rank ctx rest]
+
+theorem keeps_normCond : KeepsPaths normCond := ⟨fun _ => rfl, fun _ _ => rfl⟩
+theorem keeps_spreadCond : KeepsPaths spreadCond := ⟨fun _ => rfl, fun _ _ => rfl⟩
+theorem keeps_canonCond (rank : Name → Nat) (ctx : List Name) : KeepsPaths (canonCond rank ctx) :=
+  ⟨fun _ => rfl, fun _ _ => rfl⟩
+
+/-! ## What every writing of a level shares -/
+
+/-- **What every writing of a level shares**: its matches spread at every
+depth (`spreadStep`) and sorted, as `Specification.WritingOf` reads them. -/
+def levelView (ms : List Match) : List Match := sortMatches (normalizeEach (spreadStep (spreadIn ms)))
+
+/-- A condition spread and sorted at every depth: an existential condition
+becomes its level's `levelView`. -/
+abbrev viewCond (c : Condition) : Condition := normCond (spreadCond c)
+
+/-- A match of a level spread (`spreadStep`). -/
+abbrev stepAt (L : List Match) (m : Match) : Match :=
+  .mk m.unknown (m.conditions.filter (·.isPath) ++
+    ((unitEdges L).filter fun (_, pc) => pc.labelRight == m.unknown.name).map (fun (a, pc) => .path ⟨pc.rolesRight, a, pc.rolesLeft⟩) ++
+    (existentials L).filter fun c => c.freeLabels.contains m.unknown.name || !(L.map (·.unknown.name)).any c.freeLabels.contains)
+
+/-- A level's match, spread and sorted: its conditions, before sorting. -/
+abbrev viewConds (ms : List Match) (m : Match) : List Condition :=
+  (stepAt (mapConds spreadCond ms) (.mk m.unknown (m.conditions.map spreadCond))).conditions.map normCond
+
+theorem normalizeEach_spread (ms : List Match) :
+    normalizeEach (spreadStep (spreadIn ms)) = ms.map fun m => .mk m.unknown (sortConditions (viewConds ms m)) := by
+  rw [normalizeEach_eq, spreadStep, spreadIn_eq, List.map_map, List.map_map]
+  rfl
+
+theorem view_perm {ms ms' : List Match} (hv : levelView ms = levelView ms') :
+    (normalizeEach (spreadStep (spreadIn ms))).Perm (normalizeEach (spreadStep (spreadIn ms'))) := by
+  refine (sortMatches_perm_self _).symm.trans ?_
+  unfold levelView at hv; rw [hv]; exact sortMatches_perm_self _
+
+theorem view_unknowns {ms ms' : List Match} (hv : levelView ms = levelView ms') :
+    (ms.map (·.unknown)).Perm (ms'.map (·.unknown)) := by
+  have h := (view_perm hv).map (·.unknown)
+  rw [normalizeEach_spread, normalizeEach_spread, List.map_map, List.map_map] at h
+  exact h
+
+/-- **The match of a label is spread and sorted alike** in two levels of one view. -/
+theorem view_match {ms ms' : List Match} (hv : levelView ms = levelView ms') (hnd' : (names ms').Nodup)
+    {m m' : Match} (hm : m ∈ ms) (hm' : m' ∈ ms') (hx : m.unknown.name = m'.unknown.name) :
+    (viewConds ms m).Perm (viewConds ms' m') := by
+  have h := view_perm hv
+  rw [normalizeEach_spread, normalizeEach_spread] at h
+  have hnd : ((ms'.map fun m => Match.mk m.unknown (sortConditions (viewConds ms' m))).map (·.unknown.name)).Nodup := by
+    simpa [names, Function.comp_def] using hnd'
+  have e := eq_of_nodup_map hnd (h.subset (List.mem_map_of_mem hm)) (List.mem_map_of_mem hm') hx
+  simp only [Match.mk.injEq] at e
+  exact (sortConditions_perm_self _).symm.trans (by rw [e.2]; exact sortConditions_perm_self _)
+
+
+/-! ## What a level's view says of it -/
+
+theorem contains_iff {l : List Name} {l' : List Name} (h : ∀ y, y ∈ l ↔ y ∈ l') (y : Name) :
+    l.contains y = l'.contains y := by
+  rw [Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem]; exact h y
+
+/-- A condition names the same labels sorted (`normCond`). -/
+theorem freeLabels_normCond : ∀ (c : Condition) (y : Name), y ∈ (normCond c).freeLabels ↔ y ∈ c.freeLabels
+  | .path _, _ => .rfl
+  | .existential _ ns, y => by
+    simp only [normCond, Condition.freeLabels]
+    rw [freeInMatches_inner (inner' := ns.map (·.unknown.name)) (names_view ns),
+      freeInMatches_perm (sortMatches_perm_self _) y, freeIn_normalizeEach]
+
+/-- A condition names the same labels spread (`spreadCond`). -/
+theorem freeLabels_spreadCond : ∀ (c : Condition) (y : Name), y ∈ (spreadCond c).freeLabels ↔ y ∈ c.freeLabels
+  | .path _, _ => .rfl
+  | .existential _ ns, y => by
+    have hn : (spreadIn ns).map (·.unknown.name) = ns.map (·.unknown.name) := by
+      have := congrArg (List.map (·.name)) (unknowns_spreadIn ns)
+      simpa only [List.map_map, Function.comp_def] using this
+    simp only [spreadCond, Condition.freeLabels, names_spread]
+    rw [freeIn_spreadStep (fun m hm => by rw [← hn]; exact List.mem_map_of_mem hm), freeIn_spreadIn]
+
+theorem contains_viewCond (c : Condition) (y : Name) :
+    (viewCond c).freeLabels.contains y = c.freeLabels.contains y :=
+  contains_iff (fun y => (freeLabels_normCond _ y).trans (freeLabels_spreadCond c y)) y
+
+theorem contains_spreadCond (c : Condition) :
+    (spreadCond c).freeLabels.contains = (viewCond c).freeLabels.contains := funext fun y => by
+  rw [contains_viewCond]; exact contains_iff (freeLabels_spreadCond c) y
+
+/-- Two lists of conditions alike under `viewCond` name each label as often. -/
+theorem naming_view {C C' : List Condition} (h : (C.map viewCond).Perm (C'.map viewCond)) (e : Bool) (x : Name) :
+    naming C e x = naming C' e x := by
+  have hp : ∀ C : List Condition, naming C e x = naming (C.map viewCond) e x := fun C => by
+    unfold naming; rw [List.countP_map]
+    refine List.countP_congr fun c _ => ?_
+    cases c with
+    | path => exact .rfl
+    | existential e' ns =>
+      show (e' == e && (Condition.existential e' ns).freeLabels.contains x) = true ↔
+        (e' == e && (viewCond (.existential e' ns)).freeLabels.contains x) = true
+      rw [contains_viewCond]
+  rw [hp C, hp C']; exact h.countP_eq _
+
+theorem pathsOf_map_path {α : Type} (k : α → PathCondition) (l : List α) :
+    pathsOf (l.map fun a => .path (k a)) = l.map k := by
+  induction l <;> simp_all [pathsOf]
+
+theorem pathsOf_append (a b : List Condition) : pathsOf (a ++ b) = pathsOf a ++ pathsOf b := List.filterMap_append
+
+theorem pathsOf_filter (cs : List Condition) : pathsOf (cs.filter (·.isPath)) = pathsOf cs := by
+  induction cs with
+  | nil => rfl
+  | cons c cs ih => cases c <;> simp_all [pathsOf, Condition.isPath]
+
+theorem pathsOf_nil_of {cs : List Condition} (h : ∀ c ∈ cs, c.isPath = false) : pathsOf cs = [] := by
+  induction cs with
+  | nil => rfl
+  | cons c cs ih =>
+    cases c with
+    | path => simp [Condition.isPath] at h
+    | existential => simp [pathsOf] at ih ⊢; exact ih fun c hc => h c (.tail _ hc)
+
+/-- What a level writes on a match is what it writes from it. -/
+theorem own_paths : ∀ {ms : List Match}, (names ms).Nodup → ∀ {m : Match}, m ∈ ms →
+    ((unitEdges ms).filter (·.1 == m.unknown.name)).map (·.2) = pathsOf m.conditions
+  | [], _, _, h => absurd h List.not_mem_nil
+  | m0 :: rest, hnd, m, hm => by
+    rw [names, List.map_cons, List.nodup_cons] at hnd
+    rw [unitEdges_eq, List.flatMap_cons, ← unitEdges_eq, List.filter_append, List.map_append]
+    rcases List.mem_cons.1 hm with rfl | hm
+    · have h2 : (unitEdges rest).filter (·.1 == m.unknown.name) = [] := List.filter_eq_nil_iff.2 fun ⟨a, pc⟩ he => by
+        obtain ⟨m1, hm1, rfl, -⟩ := mem_unitEdges.1 he
+        simp only [beq_iff_eq]; intro e; exact hnd.1 (e ▸ List.mem_map_of_mem hm1)
+      rw [h2, List.filter_eq_self.2 (by simp)]; simp [Function.comp_def]
+    · have hne : m0.unknown.name ≠ m.unknown.name := fun e => hnd.1 (e ▸ List.mem_map_of_mem hm)
+      rw [List.filter_eq_nil_iff.2 (by simp [hne]), own_paths hnd.2 hm]; simp
+
+theorem existentials_isPath {L : List Match} : ∀ c ∈ existentials L, c.isPath = false := fun _ h => by
+  obtain ⟨_, -, -, h⟩ := mem_existentials.1 h; exact h
+
+/-- **A level's path conditions at a label**, from its side, are its view's. -/
+theorem pathsAt_view {ms : List Match} (hnd : (names ms).Nodup) {m : Match} (hm : m ∈ ms) :
+    pathsAt (unitEdges ms) m.unknown.name = pathsOf (viewConds ms m) := by
+  rw [viewConds, pathsOf_map keeps_normCond]
+  simp only [Match.conditions_mk, Match.unknown_mk]
+  rw [pathsOf_append, pathsOf_append, pathsOf_filter,
+    pathsOf_map keeps_spreadCond, pathsOf_nil_of fun c hc => existentials_isPath c (List.mem_filter.1 hc).1,
+    List.append_nil, unitEdges_mapConds keeps_spreadCond, pathsAt, own_paths hnd hm, pathsOf_map_path]
+  rfl
+
+theorem names_perm_view {ms ms' : List Match} (hv : levelView ms = levelView ms') : (names ms).Perm (names ms') := by
+  simpa [names, List.map_map, Function.comp_def] using (view_unknowns hv).map (·.name)
+
+/-- **Two levels of one view have alike path conditions at each label.** -/
+theorem view_paths {ms ms' : List Match} (hv : levelView ms = levelView ms') (hnd : (names ms).Nodup)
+    (hnd' : (names ms').Nodup) : ∀ x ∈ names ms, (pathsAt (unitEdges ms) x).Perm (pathsAt (unitEdges ms') x) := by
+  intro x hx
+  obtain ⟨m, hm, rfl⟩ := List.mem_map.1 hx
+  obtain ⟨m', hm', e⟩ := List.mem_map.1 ((names_perm_view hv).subset hx)
+  rw [pathsAt_view hnd hm, ← e, pathsAt_view hnd' hm']
+  exact (view_match hv hnd' hm hm' e.symm).filterMap _
+
+/-- The existential conditions spread on a match (`spreadStep`): those that
+name it or name no match of the level. -/
+abbrev spreadsTo (U : List Name) (x : Name) (b : Condition) : Bool :=
+  b.freeLabels.contains x || !U.any b.freeLabels.contains
+
+theorem existentials_view (ms : List Match) (m : Match) :
+    (viewConds ms m).filter (!·.isPath) =
+      ((existentials ms).filter fun c => spreadsTo (names ms) m.unknown.name (viewCond c)).map viewCond := by
+  rw [viewConds, List.filter_map]
+  have hk : ((fun c : Condition => !c.isPath) ∘ normCond) = fun c => !c.isPath := funext fun c => by
+    simp [keeps_normCond.isPath]
+  simp only [Match.conditions_mk, Match.unknown_mk]
+  rw [hk, List.filter_append, List.filter_append, List.filter_eq_nil_iff.2 (fun c hc => by simp [(List.mem_filter.1 hc).2]),
+    List.filter_eq_nil_iff.2 (fun c hc => by obtain ⟨_, -, rfl⟩ := List.mem_map.1 hc; simp [Condition.isPath]),
+    List.filter_eq_self.2 (fun c hc => by simp [existentials_isPath c (List.mem_filter.1 hc).1]),
+    List.nil_append, List.nil_append, existentials_mapConds keeps_spreadCond, List.filter_map, List.map_map, List.map_map]
+  congr 1
+  refine List.filter_congr fun c _ => ?_
+  simp only [Function.comp, spreadsTo, contains_spreadCond, congrFun (contains_spreadCond c), names]
+  rfl
+
+
+/-- **Two levels of one view have alike existential conditions**, spread and
+sorted: each is spread on the matches it names, so each match's view counts
+them. -/
+theorem view_existentials {ms ms' : List Match} (hv : levelView ms = levelView ms') (hnd' : (names ms').Nodup) :
+    ((existentials ms).map viewCond).Perm ((existentials ms').map viewCond) := by
+  have hU := names_perm_view hv
+  have hR : spreadsTo (names ms') = spreadsTo (names ms) := funext fun x => funext fun b => by
+    simp only [spreadsTo, hU.any_eq]
+  refine perm_map_of_filters (R := spreadsTo (names ms)) (I := names ms) (fun c hc => ?_) fun x hx => ?_
+  · obtain ⟨x0, hx0⟩ : ∃ x0, x0 ∈ names ms := by
+      rcases List.mem_append.1 hc with h | h
+      · obtain ⟨m, hm, -⟩ := mem_existentials.1 h
+        exact ⟨_, List.mem_map_of_mem hm⟩
+      · obtain ⟨m, hm, -⟩ := mem_existentials.1 h
+        exact ⟨_, hU.symm.subset (List.mem_map_of_mem hm)⟩
+    by_cases h : (names ms).any (viewCond c).freeLabels.contains
+    · obtain ⟨x, hx, hcx⟩ := List.any_eq_true.1 h
+      exact ⟨x, hx, by simp only [spreadsTo, hcx, Bool.true_or]⟩
+    · exact ⟨x0, hx0, by simp [spreadsTo, h]⟩
+  · obtain ⟨m, hm, rfl⟩ := List.mem_map.1 hx
+    obtain ⟨m', hm', e⟩ := List.mem_map.1 (hU.subset hx)
+    have h2 := existentials_view ms' m'
+    rw [e, hR] at h2
+    rw [← existentials_view, ← h2]
+    exact (view_match hv hnd' hm hm' e.symm).filter _
+
+/-! ## Scope -/
+
+/-- A level in scope joins each match only to its context and to another match. -/
+theorem unitEdges_scoped : ∀ {A : List Name} {ms : List Match}, ScopedMatches A ms → (names ms).Nodup →
+    (∀ x ∈ names ms, x ∉ A) → ∀ e ∈ unitEdges ms, e.2.labelRight ∈ A ++ names ms ∧ e.2.labelRight ≠ e.1
+  | _, [], _, _, _, e, he => by simp [unitEdges] at he
+  | A, .mk u cs :: rest, hs, hnd, hA, ⟨a, pc⟩, he => by
+    obtain ⟨h1, h2⟩ : ScopedConditions (u.name :: A) A cs ∧ ScopedMatches (u.name :: A) rest := hs
+    simp only [names, List.map_cons, List.nodup_cons, List.mem_cons, forall_eq_or_imp] at hnd hA
+    obtain ⟨m, hm, rfl, hc⟩ := mem_unitEdges.1 he
+    rcases List.mem_cons.1 hm with rfl | hm
+    · have h : pc.labelRight ∈ A := scopedConditions_mem h1 hc
+      refine ⟨List.mem_append_left _ h, fun e => hA.1 ?_⟩
+      simp only [Match.unknown_mk] at e ⊢; rw [← e]; exact h
+    · have ih := unitEdges_scoped h2 hnd.2 (fun x hx h => by
+          rcases List.mem_cons.1 h with rfl | h
+          · exact hnd.1 hx
+          · exact hA.2 x hx h) (m.unknown.name, pc) (mem_unitEdges.2 ⟨m, hm, rfl, hc⟩)
+      refine ⟨?_, ih.2⟩
+      simp only [names, List.map_cons, List.mem_append, List.mem_cons] at ih ⊢
+      rcases ih.1 with (h | h) | h
+      · exact .inr (.inl h)
+      · exact .inl h
+      · exact .inr (.inr h)
+
+/-- An existential condition of a level in scope is in scope of the level's
+context and matches. -/
+theorem existentials_scoped : ∀ {A : List Name} {ms : List Match}, ScopedMatches A ms →
+    ∀ {e : Bool} {ns : List Match}, Condition.existential e ns ∈ existentials ms → ScopedMatches (A ++ names ms) ns
+  | _, [], _, _, _, h => by simp [existentials] at h
+  | A, .mk u cs :: rest, hs, e, ns, h => by
+    obtain ⟨h1, h2⟩ : ScopedConditions (u.name :: A) A cs ∧ ScopedMatches (u.name :: A) rest := hs
+    obtain ⟨m, hm, hc, -⟩ := mem_existentials.1 h
+    rcases List.mem_cons.1 hm with rfl | hm
+    · refine scopedMatches_mono ns _ _ (fun x hx => ?_) (scopedConditions_mem h1 hc)
+      simp only [names, List.map_cons, List.mem_append, List.mem_cons] at hx ⊢
+      rcases hx with h | h
+      · exact .inr (.inl h)
+      · exact .inl h
+    · refine scopedMatches_mono ns _ _ (fun x hx => ?_) (existentials_scoped h2 (mem_existentials.2 ⟨m, hm, hc, rfl⟩))
+      simp only [names, List.map_cons, List.mem_append, List.mem_cons] at hx ⊢
+      rcases hx with (h | h) | h
+      · exact .inr (.inl h)
+      · exact .inl h
+      · exact .inr (.inr h)
+
+/-! ## Labels declared once -/
+
+theorem nodup_flatMap_of_mem {α β : Type} {f : α → List β} : ∀ {l : List α}, (l.flatMap f).Nodup →
+    ∀ {a : α}, a ∈ l → (f a).Nodup
+  | [], _, _, h => absurd h List.not_mem_nil
+  | _ :: _, h, _, ha => by
+    rw [List.flatMap_cons] at h
+    rcases List.mem_cons.1 ha with rfl | ha
+    · exact (List.nodup_append.1 h).1
+    · exact nodup_flatMap_of_mem (List.nodup_append.1 h).2.1 ha
+
+theorem flatMap_apart {α β : Type} {f : α → List β} : ∀ {l : List α}, (l.flatMap f).Nodup →
+    ∀ {a b : α}, a ∈ l → b ∈ l → a ≠ b → ∀ y ∈ f a, y ∉ f b
+  | [], _, _, _, h, _, _, _, _, _ => absurd h List.not_mem_nil
+  | _ :: _, h, a, b, ha, hb, hne, y, hya, hyb => by
+    rw [List.flatMap_cons] at h
+    obtain ⟨-, h2, h3⟩ := List.nodup_append.1 h
+    rcases List.mem_cons.1 ha with rfl | ha' <;> rcases List.mem_cons.1 hb with rfl | hb'
+    · exact hne rfl
+    · exact h3 y hya y (List.mem_flatMap.2 ⟨b, hb', hyb⟩) rfl
+    · exact h3 y hyb y (List.mem_flatMap.2 ⟨a, ha', hya⟩) rfl
+    · exact flatMap_apart h2 ha' hb' hne y hya hyb
+
+theorem declared_existential {e : Bool} {ns : List Match} :
+    declaredConditions [.existential e ns] = declaredMatches ns := by
+  simp [declaredConditions]
+
+/-- What the existential conditions of a level declare, each declared once. -/
+theorem declared_existentials_nodup {ms : List Match} (hd : (declaredMatches ms).Nodup) :
+    ((existentials ms).flatMap fun c => declaredConditions [c]).Nodup :=
+  (List.nodup_append.1 ((declaredMatches_perm' ms).nodup_iff.1 hd)).2.1
+
+theorem declared_of_existential {ms : List Match} {c : Condition} (hc : c ∈ existentials ms) {x : Name}
+    (hx : x ∈ declaredConditions [c]) : x ∈ declaredMatches ms :=
+  (declaredMatches_perm' ms).symm.subset (List.mem_append_right _ (List.mem_flatMap.2 ⟨c, hc, hx⟩))
+
+/-! ## The levels `canonLevel` reads alike -/
+
+/-- **A level as the canonical order reads it**: in scope of its context
+(`ctx`), declaring each label once and none of the context, its labels told
+apart by `rank`. Every level of a specification that is well formed and
+declares each label once is, at every depth, with the givens as context and
+`rank` the labelling. -/
+def LevelOk (rank : Name → Nat) (ctx : List Name) (ms : List Match) : Prop :=
+  ScopedMatches ctx ms ∧ (declaredMatches ms).Nodup ∧ (∀ x ∈ declaredMatches ms, x ∉ ctx) ∧
+    ∀ x ∈ declaredMatches ms, ∀ y ∈ declaredMatches ms, rank x = rank y → x = y
+
+/-- The level of an existential condition of a level as `canonLevel` reads
+it is, in its context. -/
+theorem LevelOk.inner {rank : Name → Nat} {ctx : List Name} {ms : List Match} (h : LevelOk rank ctx ms)
+    {e : Bool} {ns : List Match} (hc : Condition.existential e ns ∈ existentials ms) :
+    LevelOk rank (ctx ++ orderedNames rank ctx ms) ns := by
+  obtain ⟨hs, hd, hctx, hr⟩ := h
+  have hsub : ∀ x ∈ declaredMatches ns, x ∈ declaredMatches ms := fun x hx =>
+    declared_of_existential hc (declared_existential ▸ hx)
+  obtain ⟨m, hm, hcm, -⟩ := mem_existentials.1 hc
+  refine ⟨scopedMatches_mono ns _ _ (fun x hx => ?_) (existentials_scoped hs hc),
+    declared_existential ▸ nodup_flatMap_of_mem (declared_existentials_nodup hd) hc,
+    fun x hx => inner_ctx hd hctx m hm x ?_, fun x hx y hy => hr x (hsub x hx) y (hsub y hy)⟩
+  · rcases List.mem_append.1 hx with h | h
+    · exact List.mem_append_left _ h
+    · exact List.mem_append_right _ ((orderedNames_perm rank ctx ms).mem_iff.2 h)
+  · rw [declaredConditions_eq_flatMap]
+    exact List.mem_flatMap.2 ⟨_, hcm, declared_existential ▸ hx⟩
+
+theorem sizeOf_existential {ms : List Match} {e : Bool} {ns : List Match}
+    (h : Condition.existential e ns ∈ existentials ms) : sizeOf ns < sizeOf ms := by
+  obtain ⟨m, hm, hc, -⟩ := mem_existentials.1 h
+  have h1 := List.sizeOf_lt_of_mem hm
+  have h2 := List.sizeOf_lt_of_mem hc
+  cases m with
+  | mk u cs =>
+    simp only [Match.conditions_mk] at h2
+    simp only [Match.mk.sizeOf_spec, Condition.existential.sizeOf_spec] at h1 h2
+    omega
+
+/-- **The sort key of a level's existential conditions, in canonical order,
+tells them apart**: two of them of one key are one, since the first match of
+each is a label only it declares. -/
+theorem condSortKey_inj {rank : Name → Nat} {ctx C : List Name} {ms : List Match} (hd : (declaredMatches ms).Nodup)
+    (hr : ∀ x ∈ declaredMatches ms, ∀ y ∈ declaredMatches ms, rank x = rank y → x = y) :
+    ∀ a ∈ (existentials ms).map (canonCond rank C), ∀ b ∈ (existentials ms).map (canonCond rank C),
+      condSortKey rank ctx a = condSortKey rank ctx b → a = b := by
+  have hhead : ∀ (e : Bool) (ns : List Match), Condition.existential e ns ∈ existentials ms → ∀ (k : Match) (ks : List Match),
+      canonLevel rank C ns = k :: ks → k.unknown.name ∈ declaredConditions [.existential e ns] := fun e ns hc k ks hk => by
+    have : k.unknown.name ∈ names (canonLevel rank C ns) := by rw [hk]; exact List.mem_cons_self ..
+    rw [names_canonLevel] at this
+    exact declared_existential ▸ (names_sublist _).subset ((orderedNames_perm rank C _).subset this)
+  intro a ha b hb h
+  obtain ⟨c1, hc1, rfl⟩ := List.mem_map.1 ha
+  obtain ⟨c2, hc2, rfl⟩ := List.mem_map.1 hb
+  cases c1 with
+  | path => exact absurd (existentials_isPath _ hc1) (by simp [Condition.isPath])
+  | existential e1 ns1 =>
+  cases c2 with
+  | path => exact absurd (existentials_isPath _ hc2) (by simp [Condition.isPath])
+  | existential e2 ns2 =>
+  simp only [canonCond, condSortKey] at h ⊢
+  cases hK1 : canonLevel rank C ns1 with
+  | nil =>
+    cases hK2 : canonLevel rank C ns2 with
+    | nil => rw [hK1, hK2] at h; cases e1 <;> cases e2 <;> simp_all
+    | cons => rw [hK1, hK2] at h; simp [listKey] at h
+  | cons k1 ks1 =>
+    cases hK2 : canonLevel rank C ns2 with
+    | nil => rw [hK1, hK2] at h; simp [listKey] at h
+    | cons k2 ks2 =>
+      rw [hK1, hK2] at h
+      have hk := last_eq_of_append_eq h
+      simp only [List.head?, Option.map_some, Option.getD_some] at hk
+      have d1 := hhead _ _ hc1 _ _ hK1
+      have d2 := hhead _ _ hc2 _ _ hK2
+      have e := hr _ (declared_of_existential hc1 d1) _ (declared_of_existential hc2 d2) hk
+      by_cases hc : Condition.existential e1 ns1 = .existential e2 ns2
+      · obtain ⟨rfl, rfl⟩ := Condition.existential.inj hc
+        rw [← hK1, ← hK2]
+      · exact absurd (e ▸ d2) (flatMap_apart (declared_existentials_nodup hd) hc1 hc2 hc _ d1)
+
+theorem eq_of_perm_names {U U' : List Label} (hp : U.Perm U') (hn : U.map (·.name) = U'.map (·.name))
+    (hnd : (U.map (·.name)).Nodup) : U = U' :=
+  List.ext_getElem hp.length_eq fun i h1 h2 => by
+    refine eq_of_nodup_map (hn ▸ hnd) (hp.subset (List.getElem_mem h1)) (List.getElem_mem h2) ?_
+    have := congrArg (·[i]?) hn; simpa [h1, h2] using this
+
+theorem unitEdges_perm {L Q : List Match} (h : L.Perm Q) : (unitEdges L).Perm (unitEdges Q) := h.flatMap_right _
+theorem existentials_perm {L Q : List Match} (h : L.Perm Q) : (existentials L).Perm (existentials Q) := h.flatMap_right _
+
+theorem pathsAt_perm {es es' : List Edge} (h : es.Perm es') (x : Name) : (pathsAt es x).Perm (pathsAt es' x) :=
+  ((h.filter _).map _).append ((h.filter _).map _)
+
+theorem names_permuted (rank : Name → Nat) (ctx : List Name) (g : Condition → Condition) (ms : List Match) :
+    names (permuteBy (levelOrder rank ctx ms) (mapConds g ms)) = orderedNames rank ctx ms := by
+  rw [names, map_permuteBy, names_mapConds, orderedNames, map_permuteBy]; rfl
+
+theorem canonLevel_congr_lt {rank : Name → Nat} : ∀ (n : Nat) {ctx : List Name} {ms ms' : List Match},
+    sizeOf ms < n → LevelOk rank ctx ms → LevelOk rank ctx ms' → levelView ms = levelView ms' →
+    canonLevel rank ctx ms = canonLevel rank ctx ms'
+  | 0, _, _, _, h, _, _, _ => absurd h (Nat.not_lt_zero _)
+  | n + 1, ctx, ms, ms', hn, hok, hok', hv => by
+    have ⟨hs, hd, hc, hr⟩ := hok
+    have ⟨hs', hd', hc', hr'⟩ := hok'
+    have hnd : (names ms).Nodup := (names_sublist ms).nodup hd
+    have hnd' : (names ms').Nodup := (names_sublist ms').nodup hd'
+    have hsub : ∀ {ms : List Match}, ∀ x ∈ names ms, x ∈ declaredMatches ms := fun x hx => (names_sublist _).subset hx
+    have hE := view_existentials hv hnd'
+    have hO : orderedNames rank ctx ms = orderedNames rank ctx ms' :=
+      orderedNames_congr (view_unknowns hv) hnd (fun m hm h => hc _ (hsub _ (List.mem_map_of_mem hm)) h)
+        (view_paths hv hnd hnd') (naming_view hE) (by simpa using hE.length_eq)
+        (fun x hx y hy => hr x (hsub x hx) y (hsub y hy))
+    unfold canonLevel levelStep
+    rw [← hO, canonIn_eq, canonIn_eq]
+    have hin : ∀ {ms : List Match}, ∀ x ∈ names ms, x ∈ ctx ++ orderedNames rank ctx ms := fun x hx =>
+      List.mem_append_right _ ((orderedNames_perm rank ctx _).mem_iff.2 hx)
+    have hscope : ∀ {ms : List Match}, ScopedMatches ctx ms → (declaredMatches ms).Nodup → (∀ x ∈ declaredMatches ms, x ∉ ctx) →
+        ∀ e ∈ unitEdges ms, e.2.labelRight ∈ ctx ++ orderedNames rank ctx ms ∧ e.2.labelRight ≠ e.1 :=
+      fun hs hd hc e he => by
+        have := unitEdges_scoped hs ((names_sublist _).nodup hd) (fun x hx => hc x (hsub x hx)) e he
+        refine ⟨?_, this.2⟩
+        rcases List.mem_append.1 this.1 with h | h
+        · exact List.mem_append_left _ h
+        · exact hin _ h
+    have hsc := hscope hs hd hc
+    have hsc' := hscope hs' hd' hc'
+    rw [← hO] at hsc'
+    generalize hC : ctx ++ orderedNames rank ctx ms = C at hsc hsc' ⊢
+    have hL : ∀ {ms : List Match}, (permuteBy (levelOrder rank ctx ms) (mapConds (canonCond rank C) ms)).Perm
+        (mapConds (canonCond rank C) ms) := permuteBy_perm (by simpa using levelOrder_perm rank ctx _)
+    have hEL : ∀ {ms : List Match}, (existentials (permuteBy (levelOrder rank ctx ms) (mapConds (canonCond rank C) ms))).Perm
+        ((existentials ms).map (canonCond rank C)) := by
+      intro ms; rw [← existentials_mapConds (keeps_canonCond rank C)]; exact existentials_perm hL
+    have hUE : ∀ {ms : List Match}, ∀ e ∈ unitEdges (permuteBy (levelOrder rank ctx ms) (mapConds (canonCond rank C) ms)),
+        e ∈ unitEdges ms := fun e he => by
+      rw [← unitEdges_mapConds (keeps_canonCond rank C)]; exact (unitEdges_perm hL).subset he
+    have hon : ∀ x ∈ orderedNames rank ctx ms, x ∈ C := fun x hx => hC ▸ List.mem_append_right _ hx
+    refine arrange_congr ?_ ?_ (fun e he => ?_) (fun e he => ?_) (fun m hm => ?_) (fun x hx => ?_) ?_ ?_
+    · refine eq_of_perm_names ?_ ?_ ?_
+      · have h1 := (hL (ms := ms)).map (·.unknown)
+        have h2 := (hL (ms := ms')).map (·.unknown)
+        rw [unknowns_mapConds] at h1 h2
+        exact h1.trans ((view_unknowns hv).trans h2.symm)
+      · rw [List.map_map, List.map_map]
+        exact (names_permuted rank ctx _ ms).trans (hO.trans (names_permuted rank ctx _ ms').symm)
+      · rw [List.map_map]
+        exact (names_permuted rank ctx _ ms ▸ (orderedNames_perm rank ctx ms).nodup_iff.2 hnd :)
+    · rw [names_permuted]; exact (orderedNames_perm rank ctx ms).nodup_iff.2 hnd
+    · rcases List.mem_append.1 he with he | he
+      · exact (hsc e (hUE e he)).2
+      · exact (hsc' e (hUE e he)).2
+    · rcases List.mem_append.1 he with he | he
+      · exact (hsc e (hUE e he)).1
+      · exact (hsc' e (hUE e he)).1
+    · rw [← names_permuted rank ctx (canonCond rank C) ms] at hon
+      exact hon _ (List.mem_map_of_mem hm)
+    · rw [names_permuted] at hx
+      refine (pathsAt_perm ?_ x).trans ((view_paths hv hnd hnd' x ((orderedNames_perm rank ctx ms).subset hx)).trans
+        (pathsAt_perm ?_ x).symm)
+      · rw [← unitEdges_mapConds (keeps_canonCond rank C) ms]; exact unitEdges_perm hL
+      · rw [← unitEdges_mapConds (keeps_canonCond rank C) ms']; exact unitEdges_perm hL
+    · refine hEL.trans ((perm_map_of_perm_map hE fun a ha b hb hab => ?_).trans hEL.symm)
+      cases a with
+      | path => exact absurd (existentials_isPath _ ha) (by simp [Condition.isPath])
+      | existential e ns =>
+      cases b with
+      | path => exact absurd (existentials_isPath _ hb) (by simp [Condition.isPath])
+      | existential e' ns' =>
+      obtain ⟨rfl, hvn⟩ : e = e' ∧ levelView ns = levelView ns' := by
+        simpa [viewCond, normCond, spreadCond, levelView] using hab
+      have h1 := LevelOk.inner hok ha
+      have h2 := LevelOk.inner hok' hb
+      rw [← hO, hC] at h2
+      rw [hC] at h1
+      simp only [canonCond, canonLevel_congr_lt n (Nat.lt_of_lt_of_le (sizeOf_existential ha) (Nat.le_of_lt_succ hn)) h1 h2 hvn]
+    · exact fun a ha b hb => condSortKey_inj hd hr a (hEL.subset ha) b (hEL.subset hb)
+
+/-- **Two writings of a level have one canonical order** (jinaga-spec#156),
+at every depth, conditions placed: two levels of one view (`levelView`: the
+matches of each level in any order, each path condition on either end, each
+existential condition on any match it names), as the canonical order reads
+them (`LevelOk`), in one context, put in canonical order are one. -/
+theorem canonLevel_congr {rank : Name → Nat} {ctx : List Name} {ms ms' : List Match}
+    (hok : LevelOk rank ctx ms) (hok' : LevelOk rank ctx ms') (hv : levelView ms = levelView ms') :
+    canonLevel rank ctx ms = canonLevel rank ctx ms' :=
+  canonLevel_congr_lt _ (Nat.lt_succ_self _) hok hok' hv
 
 end JinagaSpec

@@ -161,6 +161,30 @@ def deletedAndArchived (swapped : Bool) : Specification :=
     (if swapped then [doc "d1" "y" "Archived", doc "d2" "x" "Deleted"] else [doc "d1" "x" "Deleted", doc "d2" "y" "Archived"])
     (.composite [.fact "first" "d1", .fact "second" "d2"])
 
+/-- A group's two documents of one author, one unless deleted and one unless
+archived (jinaga-spec#156): the join through the author written on the second
+document, or written first and joined on the first (`onFirst`). -/
+def sharedAuthor (onFirst : Bool) : Specification :=
+  let doc (n x t : Name) (join : List Condition) := unknown n "Document" ([path [r "group" "Group"] "g"] ++ join ++
+    [notExists [unknown x t [path [r "document" "Document"] n]]])
+  let join (other : Name) := [path [r "author" "Author"] other [r "author" "Author"]]
+  spec [("g", "Group")]
+    (if onFirst then [doc "d2" "y" "Archived" [], doc "d1" "x" "Deleted" (join "d2")]
+     else [doc "d1" "x" "Deleted" [], doc "d2" "y" "Archived" (join "d1")])
+    (.composite [.fact "first" "d1", .fact "second" "d2"])
+
+/-- A group's two documents, one unless deleted and one unless archived, both
+unless linked (jinaga-spec#156): the link written on the second document, or
+written first and the link on the first (`onFirst`). -/
+def linkedDocuments (onFirst : Bool) : Specification :=
+  let neg (x t on : Name) := notExists [unknown x t [path [r "document" "Document"] on]]
+  let link := notExists [unknown "z" "Link" [path [r "from" "Document"] "d1", path [r "to" "Document"] "d2"]]
+  let doc (n : Name) (conds : List Condition) := unknown n "Document" ([path [r "group" "Group"] "g"] ++ conds)
+  spec [("g", "Group")]
+    (if onFirst then [doc "d2" [neg "y" "Archived" "d2"], doc "d1" [neg "x" "Deleted" "d1", link]]
+     else [doc "d1" [neg "x" "Deleted" "d1"], doc "d2" [neg "y" "Archived" "d2", link]])
+    (.composite [.fact "first" "d1", .fact "second" "d2"])
+
 /-- A group's documents unless deleted, the condition written `twice` or once
 (jinaga-spec#156, from the review of the canonical order). -/
 def repeatedNegative (twice : Bool) : Specification :=
@@ -275,6 +299,22 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
       ⟨3, "Deleted", [("document", 1)]⟩, ⟨4, "Archived", [("document", 2)]⟩]
     reordered := some (deletedAndArchived true) },
+  { name := "documents-of-one-author"
+    description := "A group's two documents of one author, one unless deleted and one unless archived, the join through the author written on the second (jinaga-spec#156). The two documents tie on their cost, the conditions naming them and their path conditions read from both ends, so the labelling decides. Written the other way, the archived document first and the join on the deleted one (`moved`), the canonical order is the same, and so are the feeds' keys. A structure that reads only the path conditions written on a match puts the document without the join first: the deleted one in one writing and the archived one in the other."
+    source := "jinaga/jinaga-spec#156"
+    spec := sharedAuthor false
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Author", []⟩, ⟨2, "Document", [("group", 0), ("author", 1)]⟩,
+      ⟨3, "Document", [("group", 0), ("author", 1)]⟩, ⟨4, "Deleted", [("document", 2)]⟩, ⟨5, "Archived", [("document", 3)]⟩]
+    moved := some (sharedAuthor true) },
+  { name := "documents-unless-linked"
+    description := "A group's two documents, one unless deleted and one unless archived, both unless linked, the link written on the second (jinaga-spec#156). Each document is named by two negative conditions, so the two tie and the labelling decides. Written the other way, the archived document first and the link on the deleted one (`moved`), the canonical order is the same, and so are the feeds' keys. A key that counts the conditions written on a match, not those naming it, puts the document holding the link first: the archived one in one writing and the deleted one in the other."
+    source := "jinaga/jinaga-spec#156"
+    spec := linkedDocuments false
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
+      ⟨3, "Link", [("from", 1), ("to", 2)]⟩, ⟨4, "Deleted", [("document", 1)]⟩]
+    moved := some (linkedDocuments true) },
   { name := "repeated-negative-condition"
     description := "A group's documents unless deleted, the condition written twice (jinaga-spec#156, from the review of the canonical order). Cut as written, the second condition's excluding feed holds the first as a filter, {d !x, y}, a feed the read written once (`rewritten`) does not have. The canonical feeds collapse a condition written twice once the order has put both on one match (`Specification.collapse`), so the two writings have feeds of the same keys."
     source := "jinaga/jinaga-spec#156"

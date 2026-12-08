@@ -6689,10 +6689,11 @@ builds product excluding feeds.
   level and the conditions of a match reordered), with conditions moved to
   another match of their level, together with each `ReadStep` (collapse and
   legal renaming, `Proofs/ReadClass.lean`). Checked only on the vectors that
-  carry another writing: eleven feed vectors (`reordered`: `deleted-or-archived`,
+  carry another writing: thirteen feed vectors (`reordered`: `deleted-or-archived`,
   `archived-or-deleted`, `tagged-documents`, `tagged-documents-tag-first`,
   `tagged-documents-typed`, `deleted-and-archived-documents`; `moved`:
   `hidden-comment-on-a-deleted-document`, `candidate-taken`,
+  `documents-of-one-author`, `documents-unless-linked`,
   `repeated-condition-on-two-matches`, `repeated-condition-counted-twice`;
   `rewritten`: `repeated-negative-condition`,
   `repeated-condition-counted-twice`) and the two established rules with a
@@ -6717,9 +6718,28 @@ builds product excluding feeds.
   levels of the same matches in one order, alike in their path conditions
   from each side and in their existential conditions (`arrange_congr`),
   when no path condition joins a match to itself, every end is in the
-  context, and the conditions' sort key tells them apart. Not yet:
-  the recursion through existential conditions and child specifications,
-  that the labelling is alike up to the spread's symmetries, and the feeds.
+  context, and the conditions' sort key tells them apart. A level in
+  canonical order at every depth is the same for two levels of one view
+  (`levelView`: spread at every depth and sorted, the level's part of
+  `WritingOf` with no renaming), in one context, when each is in scope of
+  the context, declares each label once and none of the context, and the
+  labelling tells its labels apart (`canonLevel_congr`, by induction through
+  the existential conditions' levels; `condSortKey_inj`: the first match of
+  each existential condition in canonical order is a label only it
+  declares). Two mutants it rules out, each caught by a named vector: a
+  structure that reads only the path conditions written on a match
+  (`documents-of-one-author`), and a key that counts the existential
+  conditions written on a match rather than those naming it
+  (`documents-unless-linked`). Not yet: child specifications, that the
+  labelling is alike up to the spread's symmetries (`canonLevel_congr` takes
+  one `rank` for both levels), and the feeds.
+* Option B's `placedFeeds` is not invariant under writing a path condition
+  on its other end: `documents-of-one-author` is product free and bridged,
+  its `moved` writing is a writing (`movedIsWriting`), and the two get
+  `canonFeeds` of the same keys but `placedFeeds` (and `dependentFeeds`) of
+  different ones: written on the deleted document, the join to the other
+  document is a match the deletion depends on. `check-feeds` lists it in
+  `placedMisses`, and fails if `placedFeeds` starts agreeing.
 * `excluding_joined`: that no feed of a product-free, bridged specification is
   a product. Checked on every product-free, bridged feed vector.
 * That positional deferral in canonical order implies need-based deferral
@@ -6752,6 +6772,10 @@ over. The feed vectors carry `canonFeeds`, and the port computes it
   `repeated-condition-counted-twice`.
 * Collapse after the order, not ordered again:
   `repeated-condition-counted-twice` (its `rewritten` writing).
+* A match's structure reads only the path conditions written on it:
+  `documents-of-one-author` (ruled out by `canonLevel_congr`).
+* The key counts the existential conditions written on a match, not those
+  naming it: `documents-unless-linked` (ruled out by `canonLevel_congr`).
 
 **`Bridged` reads the canonical order (2026-12-08).** A unit depends on
 what a negative condition names when a path condition written on it reaches

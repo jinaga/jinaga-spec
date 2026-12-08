@@ -515,6 +515,12 @@ structure CanonMutant where
   collapsesAfter : Bool := true
   /-- The order is computed again after the collapse. -/
   reorders : Bool := true
+  /-- The structure reads a match's path conditions from both ends, not
+  only those written on it. -/
+  spreadsPaths : Bool := true
+  /-- The key counts the existential conditions naming the match, not those
+  written on it. -/
+  countsNaming : Bool := true
 
 /-- `levelOrder` with the rule `mu` changes. -/
 def levelOrderWith (mu : CanonMutant) (rank : Name → Nat) (ctx : List Name) (ms : List Match) : List Nat :=
@@ -527,7 +533,16 @@ def levelOrderWith (mu : CanonMutant) (rank : Name → Nat) (ctx : List Name) (m
     (fun i => mu.connects && es.any fun (a, pc) => a == name i && ctx.contains pc.labelRight)
     (fun i => match ms[i]? with
       | some m =>
+        let x := m.unknown.name
+        let cs := existentials ms
+        let written := m.conditions.filter (!·.isPath)
         let k := unitKey rank ctx ms d m
+        let k := if mu.countsNaming then k else
+          k.take 3 ++ [cs.length - naming written false x, cs.length - naming written true x] ++ k.drop 5
+        let k := if mu.spreadsPaths then k else
+          k.take 5 ++ nameKey m.unknown.type ++ listKey id (sortKeys ((unitEdges ms).filterMap fun (a, pc) =>
+            if a == x then some (listKey roleKey pc.rolesLeft ++ endKey ctx ms pc.labelRight ++ listKey roleKey pc.rolesRight)
+            else none)) ++ [rank x]
         if mu.condsFirst then k else k.take 3 ++ k.drop 5
       | none => [])
     ms.length [] (List.range ms.length)
@@ -588,7 +603,9 @@ def canonMutants : List (String × CanonMutant) := [
   ("canonical: no collapse, a condition written twice kept twice", { collapsesAfter := false, reorders := false }),
   ("canonical: collapse only before the order", { collapsesFirst := true, collapsesAfter := false, reorders := false }),
   ("canonical: collapse before and after the order, ordered once", { collapsesFirst := true, reorders := false }),
-  ("canonical: collapse after the order, not ordered again", { reorders := false })]
+  ("canonical: collapse after the order, not ordered again", { reorders := false }),
+  ("canonical: a match's structure reads only the path conditions written on it", { spreadsPaths := false }),
+  ("canonical: the key counts the existential conditions written on a match, not those naming it", { countsNaming := false })]
 
 /-- Some feed of a product free, bridged specification is a product. -/
 def cutsAProduct (s : Specification) (fs : List Specification) : Bool :=
@@ -631,6 +648,11 @@ def writingMutants : List (String × (Specification → Specification → Bool))
 def writingCaseCatches (mu : Specification → Specification → Bool) (c : FeedCase) : Bool :=
   [c.reordered, c.moved, c.rewritten].any fun o => o.any fun t => mu c.spec t != c.spec.isWritingOf t
 
+/-- The product-free, bridged feed vectors whose other writing gets
+`placedFeeds` of other keys: option B's dependent cut reads which end a path
+condition is written on (`documents-of-one-author`, `docs/findings.md`). -/
+def placedMisses : List String := ["documents-of-one-author"]
+
 /-- `lake exe check-feeds mutants`: each mutant of `buildFeeds` and of the
 walk is caught by some feed vector, and each mutant family with no rule
 changed is `buildFeeds`, or the walk. -/
@@ -655,13 +677,16 @@ def mutantsOnCases : IO UInt32 := do
     unless (placedWith {} c.spec).map (·.matchList) == (placedFeeds c.spec).map (·.matchList) do
       throw <| IO.userError s!"placedFeeds differs from the placement mutant family on {c.name}"
     if isProductFree c.spec && isBridged c.spec then
-      if depCaseCatches {} { c with spec := c.spec.place } || placeCaseCatches {} c then
+      let fails := depCaseCatches {} { c with spec := c.spec.place } || placeCaseCatches {} c
+      if fails && !placedMisses.contains c.name then
         throw <| IO.userError s!"a statement fails of placedFeeds on {c.name}"
+      if !fails && placedMisses.contains c.name then
+        throw <| IO.userError s!"placedFeeds now agrees on {c.name}: drop it from placedMisses"
       -- What option B's checks are for (`ProductFree.lean`): no feed is a product.
       if (placedFeeds c.spec).any fun f => !isLinked (level f.matchList) then
         throw <| IO.userError s!"a feed of placedFeeds is a product on {c.name}"
   let placed ← reportMutants "placement" <| placeMutants.map fun (label, pm) =>
-    (label, (cases.filter (placeCaseCatches pm)).map (·.name))
+    (label, (cases.filter fun c => !placedMisses.contains c.name && placeCaseCatches pm c).map (·.name))
   for c in cases do
     unless (canonFeedsWith {} c.spec).map (·.matchList) == (canonFeeds c.spec).map (·.matchList) do
       throw <| IO.userError s!"canonFeeds differs from the canonical order mutant family on {c.name}"
