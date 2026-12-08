@@ -7180,7 +7180,7 @@ conditions; the negative condition must come first; the positive must come
 first; counting the negative conditions a positive one lifts into the level.
 
 **Measured**: T2 accepts 278 of 362 in jinaga.js (T1 273), 57 of 75 in
-jinaga.net's tests and 22 of 29 in the docs (both as T1), 213 of 519 in the
+jinaga.net's tests and 22 of 29 in the docs (both as T1), 215 of 522 in the
 vectors; no feed differs and none is a product.
 
 ## Where the proof effort went

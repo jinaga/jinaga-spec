@@ -263,7 +263,7 @@ of 5.
 | Hypothesis | Check | Proof | Port | Negative vector |
 |---|---|---|---|---|
 | `s.PolarChain` | `isPolarChain`, `polarChainErrors` | `isPolarChain_iff`, `polarChainErrors_nil_iff` | `chain.ts` (`chainErrorsBy`, `isPolarChain`) | `vectors/polar-chain/`: clause 3' (`two-positives-repeated`, `two-positives-repeated-inner`, `two-positives-sorted`, `two-positives-distinct`, `two-negatives`, `two-positives-and-negative`, `two-negatives-inside-positive`); clauses 1 and 2 are T1's check, whose vectors are `vectors/chain/` |
-| `s.Apart` | as T1 | `Specification.isApart_iff` | as T1 | `reused-label` |
+| `s.Apart` | as T1 | `Specification.isApart_iff` | as T1 | `reused-label`; `polar-reused-label`, the reuse T2 newly allows (a positive and a negative condition on one match both declaring `b`): a polar chain, not apart, feeds cut as written not canonical; renamed apart, they agree |
 
 ## The expression record
 
@@ -281,15 +281,16 @@ under `.claude`) and jinaga-server.
 | This repository's vectors, before `vectors/chain/` | 723 | 492 | 195 | 0 | 0 | 2 / 0 |
 | This repository's vectors, with `vectors/chain/` | 741 | 510 | 201 | 0 | 0 | 2 / 0 |
 
-**T2**, measured on 2026-12-08 with the final `isPolarChain` (jinaga.js
+**T2**, measured on 2026-12-08 with the final `isPolarChain`, after merging T1's
+measurement fixes (jinaga.js
 `df939e5`, jinaga.net `7f2d1cd`; the T1 counts are unchanged):
 
-| Corpus | `buildFeeds` accepts | T1 accepts | T2 accepts | T2 adds | T2 written ≠ canonical | T2 products | Refused by clause 3 (T1 / T2) |
-|---|---|---|---|---|---|---|---|
-| jinaga.js test suite | 362 | 273 | 278 | 5 | 0 | 0 | 21 / 13 |
-| jinaga.net tests | 75 | 57 | 57 | 0 | 0 | 0 | 2 / 2 |
-| Docs | 29 | 22 | 22 | 0 | 0 | 0 | 1 / 0 |
-| This repository's vectors, with `vectors/chain/` and `vectors/polar-chain/` | 519 | 201 | 213 | 12 | 0 | 0 | 75 / 62 |
+| Corpus | `buildFeeds` accepts | T1 accepts | T2 accepts | T2 adds | T2 written ≠ canonical | T2 products | Timeouts (all / T2) | Refused by clause 3 (T1 / T2) |
+|---|---|---|---|---|---|---|---|---|
+| jinaga.js test suite | 362 | 273 | 278 | 5 | 0 | 0 | 0 / 0 | 21 / 13 |
+| jinaga.net tests | 75 | 57 | 57 | 0 | 0 | 0 | 0 / 0 | 2 / 2 |
+| Docs | 29 | 22 | 22 | 0 | 0 | 0 | 0 / 0 | 1 / 0 |
+| This repository's vectors, with `vectors/chain/` and `vectors/polar-chain/` | 522 | 201 | 215 | 14 | 0 | 0 | 2 / 0 | 78 / 63 |
 
 What T2 adds in jinaga.js are five reads in `feedBuilderSpec.ts`: three
 built with the model (J158, J159, J160: an `Account` whose `Mirror` has no
@@ -300,7 +301,7 @@ adds eight over T1 outside the T2 vectors (`feeds/candidate-taken-renamed`,
 three; `feeds/sibling-conditions-share-a-name`, two;
 `feeds/sibling-conditions`; `distinct-labels/nothing-repeated`; and
 `chain/negative-and-positive`, T1's own negative vector for clause 3), and
-four of the ten `polar-chain/` vectors. jinaga.net's tests and the docs gain
+six specifications from five of the twelve `polar-chain/` vectors (`polar-reused-label` counts twice: written, and renamed apart). jinaga.net's tests and the docs gain
 nothing: their clause 3 refusals (two in jinaga.net's tests, one in the
 docs) are two negative conditions on one match, or are also refused by
 clause 1 or 2. On every specification T2 accepts, the feeds cut as written
