@@ -451,7 +451,8 @@ partial def placeProjectionWith (pm : PlaceMutant) : Projection → Projection
   | p => p
 
 def placedWith (pm : PlaceMutant) (s : Specification) : List Specification :=
-  dependentFeeds { s with matchList := placeLevelWith pm s.matchList, projection := placeProjectionWith pm s.projection }
+  firstOfKeys Specification.feedKey []
+    (dependentFeeds { s with matchList := placeLevelWith pm s.matchList, projection := placeProjectionWith pm s.projection })
 
 def placeMutants : List (String × PlaceMutant) := [
   ("placed: no placement, each condition cut where it is written", { places := false }),

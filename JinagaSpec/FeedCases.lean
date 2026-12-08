@@ -440,7 +440,22 @@ def feedCases : List FeedCase := [
     spec := predecessorDocument [predecessorFlagged] []
       (.composite [.fact "document" "d", .specification "comments" [unknown "c" "Comment" [path [r "document" "Document"] "d"]] (fact "c")])
     givens := [("g", 4)]
-    graph := flaggedGraph ++ [⟨5, "Comment", [("document", 1)]⟩, ⟨6, "Comment", [("document", 3)]⟩] }]
+    graph := flaggedGraph ++ [⟨5, "Comment", [("document", 1)]⟩, ⟨6, "Comment", [("document", 3)]⟩] },
+  { name := "excluding-feed-twice"
+    description := "A folder's documents unless flagged and not cleared, and the folder's notes unless archived (jinaga-spec#156). The note needs only the folder, not the document: cut at what the archive depends on, its excluding feed is {f, n, a} whether the document's flag was filtered or restored, so the walk makes it twice, and `placedFeeds` keeps the first of each feed key. The flag names the folder, so the note's feed has a tuple at which the document's flag is witnessed and not cleared: the note is not a detail of the document, which it does not need."
+    source := "jinaga/jinaga-spec#156"
+    spec := spec [("g", "Group")]
+      [unknown "f" "Folder" [path [r "group" "Group"] "g"],
+       unknown "d" "Document" [path [r "folder" "Folder"] "f",
+         notExists [unknown "x" "Flag" [path [r "folder" "Folder"] "f",
+           notExists [unknown "c" "Clear" [path [r "document" "Document"] "d", path [r "flag" "Flag"] "x"]]]]],
+       unknown "n" "Note" [path [r "folder" "Folder"] "f",
+         notExists [unknown "a" "Archived" [path [r "note" "Note"] "n"]]]]
+      (fact "n")
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Document", [("folder", 1)]⟩,
+      ⟨3, "Flag", [("folder", 1)]⟩, ⟨4, "Note", [("folder", 1)]⟩, ⟨5, "Archived", [("note", 4)]⟩,
+      ⟨6, "Note", [("folder", 1)]⟩] }]
 
 def FeedCase.env (c : FeedCase) : Env := c.spec.bindGivens (c.spec.given.map fun l => (c.givens.lookup l.name).getD 0)
 

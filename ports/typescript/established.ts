@@ -74,6 +74,18 @@ export function establish(fs: Specification[]): Specification[] {
     return out;
 }
 
+/** The first of each feed key (`firstOfKeys Specification.feedKey`), canonical or not. */
+export function firstOfFeedKeys(fs: Specification[]): Specification[] {
+    const seen: [Label[], Key][] = [], out: Specification[] = [];
+    for (const f of fs) {
+        const k = feedKey(f);
+        if (seen.some(s => sameKey(s, k))) continue;
+        seen.push(k);
+        out.push(f);
+    }
+    return out;
+}
+
 /** Two path conditions have the same roles, as written or from the other end (`rolesRelated`). */
 const rolesRelated = (e: Edge, f: Edge) =>
     (rolesEq(e[1].rolesLeft, f[1].rolesLeft) && rolesEq(e[1].rolesRight, f[1].rolesRight)) ||

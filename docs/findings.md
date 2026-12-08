@@ -6506,7 +6506,12 @@ feeds no writing of a rule joins.
   alike up to the order of the conditions on a match: `rehost` keeps the
   order written, so their feed keys are equal as sets, on the vectors (not
   proved).
-* `placedFeeds = dependentFeeds ∘ place`.
+* `placedFeeds`: `dependentFeeds ∘ place`, the first of each feed key
+  (`Specification.feedKey`). Cut at what each condition depends on, a unit
+  that does not need an earlier unit has the same excluding feed whether that
+  unit's condition was filtered or restored, so `dependentFeeds` makes it
+  twice (`excluding-feed-twice`); a feed has one identity, so `placedFeeds`
+  keeps the first.
 
 **Proved.** `isLinked_iff`, `isProductFree_iff`, `isBridged_iff`; and
 `place_correct` (`Proofs/Place.lean`): when the specification and each child
@@ -6549,6 +6554,18 @@ order of each; 25 had more than one under `dependentFeeds` unplaced.
 * Option 4 (the path closure of what a condition names, without states) is
   the existing mutant "a needed match without the states of its conditions",
   caught by `hidden-comment-on-a-deleted-document`.
+
+**Deferral as stated positionally fails for the dependent cut.**
+`flatFeeds_defer` says a flat feed binding any label of the matches after a
+match `m` does so only at tuples where each of `m`'s negative conditions
+passes. Of `excluding-feed-twice`'s placed, product-free, bridged, well-formed
+specification, the note's excluding feed `{f, n, a}` binds the note, after the
+document, and on its graph, with only the given bound, its tuple has the
+document's flag witnessed (`x->f`) and not cleared (`c->d` is unbound). The
+note does not need the document, so it is not one of the document's details:
+`check-feeds`' deferral (`violationsOn`) reads the tuples that bind the
+document, and passes. The restatement over the matches that need `m`
+(`needed`) is with the maintainer, not proved.
 
 **Not proved.** The statements the switch needs were never
 proved for `dependentFeeds` (option 2's open items), so none transfers to

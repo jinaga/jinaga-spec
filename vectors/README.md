@@ -235,7 +235,9 @@ dependent feed has the key of a feed of some writing of the read.
 `expected.placedFeeds` are option B's feeds (`placedFeeds`,
 `JinagaSpec/Place.lean`): the specification placed (`Specification.place`,
 each existential condition on the last match of its level it names), then
-cut at what each condition depends on. Reads do not use them yet. A vector
+cut at what each condition depends on, the first of each feed key
+(`excluding-feed-twice` has a feed the dependent cut makes twice). Reads do
+not use them yet. A vector
 with the same read's conditions written on other matches (`moved`) says
 whether the two writings' feeds have the same keys placed (`movedSameKeys`)
 and unplaced (`movedSameKeysUnplaced`).

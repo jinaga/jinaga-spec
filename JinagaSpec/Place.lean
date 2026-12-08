@@ -1,4 +1,5 @@
 import JinagaSpec.Feeds
+import JinagaSpec.Established
 
 /-!
 # Canonical placement (jinaga-spec#156, option B)
@@ -77,8 +78,13 @@ def Specification.place (s : Specification) : Specification :=
   { s with matchList := placeLevel s.matchList, projection := placeProjection s.projection }
 
 /-- **The feeds of option B** (jinaga-spec#156): the specification placed,
-then each excluding feed cut at what its condition depends on. Defined and
+then each excluding feed cut at what its condition depends on, the first of
+each feed key (`Specification.feedKey`). Cut at what a condition depends on,
+a unit that does not need an earlier unit has the same excluding feeds
+whether that unit's condition was filtered or restored, so the walk makes
+them twice (`excluding-feed-twice`); a feed has one identity. Defined and
 checked on the feed vectors; not yet what a read or a rule is fed by. -/
-def placedFeeds (s : Specification) : List Specification := dependentFeeds s.place
+def placedFeeds (s : Specification) : List Specification :=
+  firstOfKeys Specification.feedKey [] (dependentFeeds s.place)
 
 end JinagaSpec
