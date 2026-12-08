@@ -397,6 +397,28 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
+- jinaga-spec#156 option B (2026-12-08), first of two branches, on
+  `claude/busy-knuth-o90u1a-whole-level`: the checks and the placement, not
+  the switch. `isProductFree` and `isBridged` (`ProductFree.lean`, decided by
+  `isProductFree_iff`, `isBridged_iff`) refuse a specification any of whose
+  levels is a product, or with a negative condition joined to the matches it
+  does not depend on only through matches that do. The developer's rule:
+  every unknown is joined to the others, not only through a given; and each
+  negative condition is joined to the matches it does not depend on.
+  `Specification.place` (`Place.lean`) moves each existential condition to
+  the last match of its level it names; `placedFeeds` cuts the placed
+  specification at what each condition depends on. Checked on the feed
+  vectors, with three placement mutants and two cut mutants (options 3 and
+  5) each caught by a named vector, and on the placement corpus of the
+  #156 discussion (one key class over every placement and order of each of
+  206 product-free, bridged specifications, against 25 with more than one
+  for the cut unplaced). Not proved: that `place` reads what the
+  specification reads (`place_correct`), and none of cover, deferral, page,
+  nodup or renaming for `dependentFeeds`, so none transfers to
+  `placedFeeds`. Reads and rules still cut as written. The switch (reads and
+  rules fed by `placedFeeds`, refusing what fails the checks) is the second
+  branch, after those proofs.
+
 - jinaga-spec#156 option 2 (2026-12-07), for review on branch
   `claude/busy-knuth-o90u1a-dependency-cuts`. The feed walk is generic in
   where an excluding feed is cut (`buildFeedsBy dep`). `dependentFeeds` cuts

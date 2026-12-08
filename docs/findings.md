@@ -6466,6 +6466,80 @@ a re-sync of stored bookmarks.
 * `buildFeeds` is not switched until statements 1 to 5 are proved. A switch
   changes feed hashes on the wire, so it should happen once, with the proofs.
 
+### Option B: refuse products, place, then cut at dependencies (jinaga-spec#156, 2026-12-08)
+
+**The problem left by option 2.** Cut at what each condition depends on, an
+excluding feed still depends on which match its condition is written on: the
+cut keeps what the host's unit needs. `hidden-comment-on-a-deleted-document`
+written with the deletion on the comment (`moved`) has the hiding's feed
+{d, c !x, h}, written on the document {d !x, c, h}
+(`movedSameKeysUnplaced: false`). And a read whose level is a product has
+feeds no writing of a rule joins.
+
+**Option B.** Two checks, then a placement, then the cut.
+
+* `isProductFree` (`ProductFree.lean`): at every level (the specification's
+  matches, a child's in the context of its parent's units, a negative
+  condition's in the context of the units around it), the units are joined
+  by path conditions among them, a given joining nothing. Refuses
+  `tagged-documents-product` and `child-joined-only-through-a-given`.
+* `isBridged`: each negative condition, the units it names, and the units
+  that do not reach one of those by path conditions, are joined. Refuses
+  `rule-feed-not-joined` written author first, which is connected as
+  written, and `keyless-hiding`. Neither check reads the order or the host.
+* `Specification.place` (`Place.lean`): each existential condition, negative
+  or positive, at every level, moves to the last match of its level that it
+  names, in the order written, or the first if it names none. On a scoped
+  specification the last named match is the deepest one named, since a match
+  is written after every match it names.
+* `placedFeeds = dependentFeeds ∘ place`.
+
+**Checked.** `isLinked_iff`, `isProductFree_iff`, `isBridged_iff` are proved.
+`placedFeeds` passes every statement `check-feeds` checks of a dependent cut
+(cover, page, deferral, antitone, reordered and moved keys, writing keys) on
+every product-free, bridged feed vector. On the #156 placement corpus (290
+specifications, 211 product-free and bridged, 206 small enough to enumerate),
+every placement and order of each gives one class of feed keys under
+`placedFeeds`; 25 have more than one under `dependentFeeds` unplaced.
+
+**Rejected, each a mutant caught by a named vector.**
+
+* No placement (option 2 as is): `hidden-comment-on-a-deleted-document`,
+  `candidate-taken` (`moved` keys differ).
+* Only negative conditions move: `candidate-taken`, whose mirror condition is
+  positive. A positive condition left on its host joins the level there.
+* The host counts as a named match: `hidden-comment-on-a-deleted-document`.
+  Then a condition written on a later match stays there, and its placement
+  depends on how it was written.
+* Option 3, the excluding feed at the context and the whole level,
+  unfiltered: `hidden-comment-on-a-deleted-document` and 11 more (deferral:
+  a new client gets the hidings of a deleted document's comments).
+* Option 5, every condition walked before in the unit kept as a filter:
+  `deleted-or-archived`, `archived-or-deleted` (the two orders' keys differ).
+* A given joining the level (`productFree` mutant): `tagged-documents-product`,
+  `child-joined-only-through-a-given`, `rule-feed-not-joined`.
+* No `isBridged`, or bridging to the whole level: `rule-feed-not-joined`.
+* Option 4 (the path closure of what a condition names, without states) is
+  the existing mutant "a needed match without the states of its conditions",
+  caught by `hidden-comment-on-a-deleted-document`.
+
+**Not proved.** `place_correct` (the placed specification reads what the
+specification reads) is open; the argument is `evalMatches_iff`: a level is a
+conjunction, an existential condition's truth does not read its host, and a
+moved condition stays scoped because every label it names is bound at its new
+host (`scopedMatches_restrict`). The statements the switch needs were never
+proved for `dependentFeeds` (option 2's open items), so none transfers to
+`placedFeeds` yet: cover, deferral, locality, nodup, renaming, and that the
+feed keys of a read are invariant under each `ReadStep` and under placement.
+
+**jinaga.js.** jinaga.js makes neither check: `run-vectors.ts` requires it to
+build and register the feeds of every well-formed, connected vector, and it
+does for `tagged-documents-product`, `child-joined-only-through-a-given` and
+`rule-feed-not-joined`. Its distribution rules intersect a product's feeds
+with the rule's (`intersectSpecificationWithDistributionRule`,
+`src/specification/specification-intersection.ts`), which option B would
+refuse instead. Recorded only; not filed.
+
 ## Where the proof effort went
 
 | file | what it proves |

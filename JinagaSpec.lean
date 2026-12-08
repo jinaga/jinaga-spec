@@ -19,6 +19,7 @@ import JinagaSpec.Walk
 import JinagaSpec.ProductFree
 import JinagaSpec.Place
 import JinagaSpec.ProductFreeCases
+import JinagaSpec.Proofs.ProductFree
 import JinagaSpec.FeedCases
 import JinagaSpec.Cursor
 import JinagaSpec.Proofs.Feeds
