@@ -809,4 +809,165 @@ theorem Specification.Apart.erase {s : Specification} (hs : s.Apart) : s.erase.A
     show (declaredMatches d.matchList).Nodup
     rw [hm]; exact hs.2.1 d0 hd0
 
+/-! ## The spread keeps every label -/
+
+theorem mem_labelsOf {x : Name} : ∀ {ms : List Match}, x ∈ labelsOf ms →
+    ∃ m ∈ ms, x = m.unknown.name ∨ ∃ c ∈ m.conditions, x ∈ condLabels c
+  | .mk u cs :: rest, hx => by
+    simp only [labelsOf, declaredInMatches, usedInMatches, declaredInConditions_flatMap, usedInConditions_flatMap,
+      List.mem_append, List.mem_cons, List.mem_flatMap] at hx
+    have hr : x ∈ labelsOf rest → ∃ m ∈ Match.mk u cs :: rest, x = m.unknown.name ∨ ∃ c ∈ m.conditions, x ∈ condLabels c :=
+      fun h => (mem_labelsOf h).elim fun m ⟨hm, h⟩ => ⟨m, List.mem_cons_of_mem _ hm, h⟩
+    rcases hx with ((rfl | ⟨c, hc, h⟩) | h) | ⟨c, hc, h⟩ | h
+    · exact ⟨_, List.mem_cons_self .., .inl rfl⟩
+    · exact ⟨_, List.mem_cons_self .., .inr ⟨c, hc, List.mem_append_left _ h⟩⟩
+    · exact hr (List.mem_append_left _ h)
+    · exact ⟨_, List.mem_cons_self .., .inr ⟨c, hc, List.mem_append_right _ h⟩⟩
+    · exact hr (List.mem_append_right _ h)
+
+/-- Each existential condition of a level is on some match of its spread. -/
+theorem existential_spreadStep {L : List Match} {c : Condition} (hc : c ∈ existentials L) :
+    ∃ m' ∈ spreadStep L, c ∈ m'.conditions := by
+  obtain ⟨m, hm, -, -⟩ := mem_existentials.1 hc
+  have hon : ∀ y ∈ L, (c.freeLabels.contains y.unknown.name || !(L.map (·.unknown.name)).any c.freeLabels.contains) →
+      ∃ m' ∈ spreadStep L, c ∈ m'.conditions := fun y hy h =>
+    ⟨_, mem_spreadStep.2 ⟨y, hy, rfl⟩, by simp only [Match.conditions, List.mem_append, List.mem_filter]; exact .inr ⟨hc, h⟩⟩
+  by_cases hy : ∃ y ∈ L, c.freeLabels.contains y.unknown.name = true
+  · obtain ⟨y, hy, hn⟩ := hy
+    exact hon y hy (by rw [hn, Bool.true_or])
+  · refine hon m hm ?_
+    simp only [List.any_map, Bool.or_eq_true, Bool.not_eq_true', List.any_eq_false]
+    exact .inr fun y hyL h => hy ⟨y, hyL, h⟩
+
+/-- **The spread names every label the level names.** -/
+theorem labels_sub_spread : ∀ (ms : List Match), ∀ x ∈ labelsOf ms, x ∈ labelsOf (spreadStep (spreadIn ms))
+  | ms, x, hx => by
+    obtain ⟨m, hm, h⟩ := mem_labelsOf hx
+    have hm1 : Match.mk m.unknown (m.conditions.map spreadCond) ∈ spreadIn ms := by
+      rw [spreadIn_eq]; exact List.mem_map_of_mem hm
+    have hM := mem_spreadStep.2 ⟨_, hm1, rfl⟩
+    rcases h with rfl | ⟨c, hc, hx⟩
+    · exact (labelsOf_of_mem hM).1
+    · cases c with
+      | path pc =>
+        refine (labelsOf_of_mem hM).2 (.path pc) ?_ x hx
+        simp only [Match.conditions, List.mem_append, List.mem_filter, List.mem_map]
+        exact .inl (.inl ⟨⟨_, hc, rfl⟩, rfl⟩)
+      | existential e ns =>
+        have hex : spreadCond (.existential e ns) ∈ existentials (spreadIn ms) :=
+          mem_existentials.2 ⟨_, hm1, List.mem_map_of_mem hc, rfl⟩
+        have := sizeOf_existential (mem_existentials.2 ⟨m, hm, hc, rfl⟩)
+        obtain ⟨m', hm', hcm⟩ := existential_spreadStep hex
+        exact (labelsOf_of_mem hm').2 _ hcm x (labels_sub_spread ns x hx)
+termination_by ms => sizeOf ms
+
+mutual
+  theorem labels_sub_spreadProjection : ∀ (p : Projection), ∀ x ∈ p.allLabels, x ∈ (spreadProjection p).allLabels
+    | .fact _, _, hx => hx
+    | .composite cs, x, hx => labels_sub_spreadComponents cs x hx
+  theorem labels_sub_spreadComponents : ∀ (cs : List Component), ∀ x ∈ Component.allLabelsList cs,
+      x ∈ Component.allLabelsList (spreadComponents cs)
+    | [], _, hx => hx
+    | .specification n ms p :: cs, x, hx => by
+      simp only [Component.allLabelsList, Component.allLabels, spreadComponents, List.mem_append] at hx ⊢
+      rcases hx with (h | h) | h
+      · exact .inl (.inl (List.mem_append.1 (labels_sub_spread ms x (List.mem_append.2 h))))
+      · exact .inl (.inr (labels_sub_spreadProjection p x h))
+      · exact .inr (labels_sub_spreadComponents cs x h)
+    | .fact n l :: cs, x, hx | .field n l _ :: cs, x, hx | .hash n l :: cs, x, hx => by
+      simp only [Component.allLabelsList, spreadComponents, List.mem_append] at hx ⊢
+      exact hx.imp_right (labels_sub_spreadComponents cs x)
+end
+
+/-- **The spread names every label of the specification**, its fact, field
+and hash projections aside. -/
+theorem Specification.labels_sub_spread (s : Specification) : ∀ x ∈ s.erase.labelsIn, x ∈ (spreadSpec s).labelsIn :=
+  fun x hx => by
+    simp only [Specification.labelsIn, Specification.erase, spreadSpec, List.mem_append] at hx ⊢
+    rcases hx with (h | h) | h
+    · exact .inl (List.mem_append.1 (JinagaSpec.labels_sub_spread s.matchList x (List.mem_append_left _ h)))
+    · exact .inl (List.mem_append.1 (JinagaSpec.labels_sub_spread s.matchList x (List.mem_append_right _ h)))
+    · exact .inr (labels_sub_spreadProjection _ x h)
+
+/-! ## Child specifications of one view -/
+
+/-- A level followed by another is read in its context, the second in the
+context after the first. -/
+theorem LevelOk.append {rank : Name → Nat} {ctx : List Name} {ms a : List Match} (h : LevelOk rank ctx (ms ++ a)) :
+    LevelOk rank ctx ms ∧ LevelOk rank (ctx ++ orderedNames rank ctx ms) a := by
+  obtain ⟨hs, hd, hc, hr⟩ := h
+  rw [declared_append] at hd hc hr
+  obtain ⟨hs1, hs2⟩ := scopedMatches_append.1 hs
+  have hd' := List.nodup_append.1 hd
+  refine ⟨⟨hs1, hd'.1, fun x hx => hc x (List.mem_append_left _ hx),
+    fun x hx y hy => hr x (List.mem_append_left _ hx) y (List.mem_append_left _ hy)⟩,
+    ⟨scopedMatches_mono a _ _ (fun x hx => ?_) hs2, hd'.2.1, fun x hx h => ?_,
+    fun x hx y hy => hr x (List.mem_append_right _ hx) y (List.mem_append_right _ hy)⟩⟩
+  · rw [scopeAfter_eq, List.mem_append, List.mem_reverse] at hx
+    rcases hx with hx | hx
+    · exact List.mem_append_right _ ((orderedNames_perm rank ctx ms).mem_iff.2 hx)
+    · exact List.mem_append_left _ hx
+  · rcases List.mem_append.1 h with h | h
+    · exact hc x (List.mem_append_right _ hx) h
+    · exact hd'.2.2 _ ((names_sublist ms).subset ((orderedNames_perm rank ctx ms).subset h)) _ hx rfl
+
+/-- Each level a projection's child specifications go on to, from the
+context, as the canonical order reads it. -/
+abbrev ChildrenOk (rank : Name → Nat) (ctx : List Name) (p : Projection) : Prop :=
+  ∀ c ∈ p.children, ∀ y ∈ c.2.paths, LevelOk rank ctx (c.1 ++ y.1)
+
+theorem ChildrenOk.child {rank : Name → Nat} {ctx : List Name} {p : Projection} (h : ChildrenOk rank ctx p)
+    {c : List Match × Projection} (hc : c ∈ p.children) :
+    LevelOk rank ctx c.1 ∧ ChildrenOk rank (ctx ++ orderedNames rank ctx c.1) c.2 := by
+  refine ⟨by simpa using h c hc _ (mem_paths.2 (.inl rfl)), fun d hd y hy => ?_⟩
+  exact (h c hc _ (mem_paths.2 (.inr ⟨d, hd, y, hy, rfl⟩))).append.2
+
+theorem ChildrenOk.tail {rank : Name → Nat} {ctx : List Name} {c : Component} {cs : List Component}
+    (h : ChildrenOk rank ctx (.composite (c :: cs))) : ChildrenOk rank ctx (.composite cs) :=
+  fun d hd => h d (by cases c <;> simp_all [Projection.children])
+
+/-- The child specifications of a projection as `WritingOf` reads them. -/
+abbrev componentsView (cs : List Component) : List Component := normalizeComponents (spreadComponents (Component.eraseList cs))
+
+/-- **The child specifications in canonical order are the same for two
+lists of one view**, as the canonical order reads them, their fact, field
+and hash projections aside. -/
+theorem canonComponents_congr {rank : Name → Nat} : ∀ (ctx : List Name) (cs cs' : List Component),
+    componentsView cs = componentsView cs' → ChildrenOk rank ctx (.composite cs) → ChildrenOk rank ctx (.composite cs') →
+      canonComponents rank ctx (Component.eraseList cs) = canonComponents rank ctx (Component.eraseList cs')
+  | _, [], [], _, _, _ => rfl
+  | ctx, .fact .. :: cs, cs', hv, h, h' | ctx, .field .. :: cs, cs', hv, h, h' | ctx, .hash .. :: cs, cs', hv, h, h' => by
+    exact canonComponents_congr ctx cs cs' hv h.tail h'
+  | ctx, .specification n ms q :: cs, .fact .. :: cs', hv, h, h'
+  | ctx, .specification n ms q :: cs, .field .. :: cs', hv, h, h'
+  | ctx, .specification n ms q :: cs, .hash .. :: cs', hv, h, h'
+  | ctx, [], .fact .. :: cs', hv, h, h' | ctx, [], .field .. :: cs', hv, h, h' | ctx, [], .hash .. :: cs', hv, h, h' => by
+    exact canonComponents_congr ctx _ cs' hv h h'.tail
+  | _, [], .specification .. :: _, hv, _, _ | _, .specification .. :: _, [], hv, _, _ => by
+    simp [componentsView, Component.eraseList, spreadComponents, normalizeComponents] at hv
+  | ctx, .specification n ms q :: cs, .specification n' ms' q' :: cs', hv, h, h' => by
+    simp only [componentsView, Component.eraseList, spreadComponents, normalizeComponents, Component.specification.injEq,
+      List.cons.injEq] at hv
+    obtain ⟨⟨rfl, hl, hq⟩, hv⟩ := hv
+    have hc := h.child (c := (ms, q)) (by simp [Projection.children])
+    have hc' := h'.child (c := (ms', q')) (by simp [Projection.children])
+    have hlev := canonLevel_congr hc.1 hc'.1 hl
+    have hO : orderedNames rank ctx ms = orderedNames rank ctx ms' := by
+      rw [← names_canonLevel, ← names_canonLevel, hlev]
+    simp only [Component.eraseList, canonComponents, hlev, hO, canonComponents_congr ctx cs cs' hv h.tail h'.tail]
+    congr 1
+    rw [hO] at hc
+    have hn : ChildrenOk rank (ctx ++ orderedNames rank ctx ms') (.composite []) := fun c hc => by
+      simp [Projection.children] at hc
+    rcases e : q with l | qs <;> rcases e' : q' with l' | qs' <;> rw [e] at hq hc <;> rw [e'] at hq hc'
+    case fact.fact => rfl
+    case fact.composite =>
+      exact congrArg _ (congrArg Projection.composite (canonComponents_congr _ [] qs' (Projection.composite.inj hq) hn hc'.2))
+    case composite.fact =>
+      exact congrArg _ (congrArg Projection.composite (canonComponents_congr _ qs [] (Projection.composite.inj hq) hc.2 hn))
+    case composite.composite =>
+      exact congrArg _ (congrArg Projection.composite (canonComponents_congr _ qs qs' (Projection.composite.inj hq) hc.2 hc'.2))
+termination_by _ cs cs' => sizeOf cs + sizeOf cs'
+decreasing_by all_goals (simp_wf; (try subst_vars); (try simp only [Projection.composite.sizeOf_spec]); omega)
+
 end JinagaSpec
