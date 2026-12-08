@@ -141,37 +141,39 @@ end
 
 /-! ## What the walk reads of a level -/
 
+/-- What reads no positive condition reads `positivesLast` as written. -/
+theorem filterMap_positivesLast {α} (f : Condition → Option α) (hf : ∀ c, c.isPositive → f c = none)
+    (X : List Condition) : (positivesLast X).filterMap f = X.filterMap f := by
+  induction X with
+  | nil => rfl
+  | cons c X ih =>
+    rw [positivesLast] at ih ⊢
+    cases h : c.isPositive
+    · cases hfc : f c <;> simp [h, hfc, ← ih]
+    · simp [h, hf c h, ← ih]
+
 theorem paths_posLastMatch (m : Match) : (posLastMatch m).paths = m.paths := by
   obtain ⟨u, cs⟩ := m
-  have h1 : ∀ X : List Condition, (positivesLast X).filter (·.isPath) = X.filter (·.isPath) := fun X => by
-    induction X with
-    | nil => rfl
-    | cons c X ih =>
-      rw [positivesLast] at ih ⊢
-      rcases c with _ | ⟨_ | _, _⟩ <;> simp_all [List.filter_cons, Condition.isPath]
-  have h2 : ∀ cs : List Condition, (posLastEach cs).filter (·.isPath) = cs.filter (·.isPath) := fun cs => by
-    rw [posLastEach_eq_map, List.filter_map]
-    induction cs with
-    | nil => rfl
-    | cons c cs ih => cases c <;> simp_all [posLastCond, List.filter_cons, Condition.isPath]
-  simp only [posLastMatch, Match.paths, Match.unknown_mk, Match.conditions_mk, h1, h2]
+  have h := filterMap_positivesLast (Option.guard (·.isPath)) (fun c h => by cases c <;> simp_all [Condition.isPath])
+    (posLastEach cs)
+  simp only [List.filterMap_eq_filter] at h
+  simp only [posLastMatch, Match.paths, Match.unknown_mk, Match.conditions_mk]
+  rw [h, posLastEach_eq_map, List.filter_map]
+  clear h
+  induction cs with
+  | nil => rfl
+  | cons c cs ih => cases c <;> simp_all [posLastCond, List.filter_cons, Condition.isPath]
 
 theorem negatives_posLastMatch (m : Match) : (posLastMatch m).negatives = m.negatives.map posLastIn := by
   obtain ⟨u, cs⟩ := m
   let neg : Condition → Option (List Match) := fun | .existential false ms => some ms | _ => none
-  have h1 : ∀ X : List Condition, (positivesLast X).filterMap neg = X.filterMap neg := fun X => by
-    induction X with
-    | nil => rfl
-    | cons c X ih =>
-      rw [positivesLast] at ih ⊢
-      rcases c with _ | ⟨_ | _, _⟩ <;> simp_all [List.filter_cons, neg]
   have h2 : ∀ cs : List Condition, (posLastEach cs).filterMap neg = (cs.filterMap neg).map posLastIn := fun cs => by
     rw [posLastEach_eq_map]
     induction cs with
     | nil => rfl
     | cons c cs ih => rcases c with _ | ⟨_ | _, _⟩ <;> simp_all [posLastCond, neg]
   simp only [posLastMatch, Match.negatives, Match.unknown_mk, Match.conditions_mk]
-  exact (h1 _).trans (h2 cs)
+  exact (filterMap_positivesLast neg (fun c h => by rcases c with _ | ⟨_ | _, _⟩ <;> simp_all [neg]) _).trans (h2 cs)
 
 theorem level_posLastIn (ms : List Match) : level (posLastIn ms) = level ms := by
   rw [level, level, flatten, flatten_posLastIn, posLastIn_eq_map, List.map_map]
