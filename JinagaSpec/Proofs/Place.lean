@@ -4,6 +4,7 @@ import JinagaSpec.Proofs.Derivation
 import JinagaSpec.Proofs.Exact
 import JinagaSpec.Proofs.Maintain
 import JinagaSpec.Proofs.Children
+import JinagaSpec.Proofs.Collapse
 
 /-!
 # Placement reads what the specification reads (jinaga-spec#156, option B)
@@ -369,5 +370,10 @@ theorem place_correct {s : Specification} (h : ∀ d ∈ s.descendants, WellForm
   rw [List.append_nil] at h0
   simp only [Specification.Reads, Specification.place, Projection.Reads, placeLevel_mem h0.1 h0.2,
     readsAt_place _ _ _ _ hp]
+
+/-- **No two feeds of option B have one identity**: `placedFeeds` keeps the
+first of each feed key (`excluding-feed-twice`). -/
+theorem placedFeeds_nodup (s : Specification) : ((placedFeeds s).map Specification.feedKey).Nodup :=
+  List.pairwise_map.mpr firstOfKeys_distinct.2
 
 end JinagaSpec
