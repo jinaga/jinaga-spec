@@ -24,7 +24,7 @@ every level and the conditions of every match in any order
   (`Specification.symmetry_of_named`), so `Specification.autPrunes` holds and
   `canonicalLeaf_least` applies; the least leaf, by trace and then key
   (`fullKey`), is the least of every chosen leaf
-  (`Specification.leastNamed_spec`). Corresponding specifications have
+  (`Specification.leafOrder_spec`). Corresponding specifications have
   corresponding traces (`Specification.fullKey_corr`, from
   `CGraph.Renamed.invariant`), so the same leaf for both
   (`Specification.leastNamed_corr`).
@@ -1255,28 +1255,35 @@ theorem Specification.autPrunes (s : Specification) :
 
 /-! ## The least named specification -/
 
-/-- `s` named by the canonical leaf, which has the least key of every leaf
-the search without pruning reaches. -/
-theorem Specification.leastNamed_spec (s : Specification) :
-    ∃ o, s.leastNamed = s.named o ∧ Chosen s.cell [] s.unknowns o ∧
-      ∀ o', Chosen s.cell [] s.unknowns o' → fullKey s.inv s.leafKey o ≤ fullKey s.inv s.leafKey o' := by
+/-- The canonical leaf (`Specification.leafOrder`, which names `s` least) is
+a leaf the search without pruning reaches, of the least key of every such
+leaf. -/
+theorem Specification.leafOrder_spec (s : Specification) :
+    Chosen s.cell [] s.unknowns s.leafOrder ∧
+      ∀ o', Chosen s.cell [] s.unknowns o' → fullKey s.inv s.leafKey s.leafOrder ≤ fullKey s.inv s.leafKey o' := by
   obtain ⟨o, h, hc, hle⟩ := canonicalLeaf_least s.cell_sub s.cell_ne
     (fun _ _ _ hI hu => inv_step hI s.unknowns_nodup (s.cell_sub _ _ _ hu)) s.autPrunes (U := s.unknowns) (List.Perm.refl _)
-  exact ⟨o, by rw [Specification.leastNamed, Specification.leafOrder, show canonicalLeaf s.graph.cell s.graph.inv _ _ = _ from h], hc, hle⟩
+  rw [Specification.leafOrder, show canonicalLeaf s.graph.cell s.graph.inv _ _ = _ from h]
+  exact ⟨hc, hle⟩
+
+/-- The canonical leaf orders the unknowns. -/
+theorem Specification.leafOrder_perm (s : Specification) : s.leafOrder.Perm s.unknowns :=
+  s.leafOrder_spec.1.perm s.cell_sub (List.Perm.refl _) s.unknowns_nodup
 
 /-- **The least named specification reads no name**: a specification that
 sorts as `s` renamed legally has the least named specification of `s`. -/
 theorem Specification.leastNamed_corr {s t : Specification} {ρ : Name → Name} (hρ : s.LegalRenaming ρ)
     (h : (s.relabel ρ).sorted = t.sorted) : t.leastNamed = s.leastNamed := by
-  obtain ⟨os, hs, hcs, hles⟩ := s.leastNamed_spec
-  obtain ⟨ot, ht, hct, hlet⟩ := t.leastNamed_spec
+  obtain ⟨hcs, hles⟩ := s.leafOrder_spec
+  obtain ⟨hct, hlet⟩ := t.leafOrder_spec
   have hU := Specification.unknowns_corr hρ h
   have hUD : ∀ x ∈ s.unknowns, x ∈ s.domain := fun _ => Specification.unknowns_domain
   have sub : ∀ {o}, Chosen s.cell [] s.unknowns o → ∀ x ∈ o, x ∈ s.unknowns := fun hc _ hx =>
     (hc.perm s.cell_sub (List.Perm.refl _) s.unknowns_nodup).mem_iff.1 hx
-  rw [hs, ht]
-  obtain ⟨o, rfl, hc⟩ := hct.unmap hρ.2 (Specification.cell_corr hρ h) t.cell_sub (p := []) rfl
+  rw [Specification.leastNamed, Specification.leastNamed]
+  obtain ⟨o, ho, hc⟩ := hct.unmap hρ.2 (Specification.cell_corr hρ h) t.cell_sub (p := []) rfl
     (fun _ h => nomatch h) hUD s.unknowns_nodup t.unknowns_nodup hU
+  rw [ho] at hlet ⊢
   have h1 := hles o hc
   have h2 := hlet _ (hcs.map hρ.2 (Specification.cell_corr hρ h) s.cell_sub (fun _ h => nomatch h) hUD
     s.unknowns_nodup t.unknowns_nodup hU)
@@ -1332,9 +1339,7 @@ legally and reordered (`Specification.Rewrites`). `Reorders` allows orders
 the scope does not, so the normal form need not be well formed: it is a
 representative, not a writing. -/
 theorem Specification.rewrites_normalize (s : Specification) : s.erase.Rewrites s.normalize := by
-  obtain ⟨o, ho, hc, -⟩ := s.erase.leastNamed_spec
-  have hp := hc.perm s.erase.cell_sub (List.Perm.refl _) s.erase.unknowns_nodup
-  rw [Specification.normalize, ho]
+  have hp := s.erase.leafOrder_perm
   exact ⟨_, Specification.canonicalName_legal (fun x hx => hp.mem_iff.2 hx) (fun x hx => hp.mem_iff.1 hx),
     Specification.reorders_sorted _⟩
 
@@ -1366,8 +1371,6 @@ theorem Specification.normalize_eq_iff {s t : Specification} :
   simpa only [Specification.normalize, Specification.erase, Projection.erase_erase] using h
 
 theorem Specification.normalize_given (s : Specification) : s.normalize.given = s.given := by
-  obtain ⟨o, ho, -⟩ := s.erase.leastNamed_spec
-  rw [Specification.normalize, ho]
   rfl
 
 

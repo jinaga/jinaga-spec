@@ -3655,7 +3655,7 @@ against feeds established at load) removes.
 `canonicalLeaf_least`, `firstLeaf_chosen`, `CGraph.Renamed.invariant`
 (`Proofs/Label.lean`); `Specification.cell_corr`, `named_corr`,
 `fullKey_corr` (corresponding leaves have one trace), `autPrunes`,
-`leastNamed_spec`, `leastNamed_corr`, then
+`leafOrder_spec` (formerly `leastNamed_spec`), `leastNamed_corr`, then
 `normalize_relabel`, `normalize_reorders`, `normalize_rewrites` as before
 (`Proofs/NormalForm.lean`). Same canonical form iff one writing:
 `Specification.normalize_eq_iff`, two specifications have one normal form

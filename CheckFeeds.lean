@@ -638,6 +638,30 @@ def canonRuleCatches (mu : CanonMutant) (c : EstablishedCase) : Bool :=
   cutsAProduct c.rule.share (canonFeedsWith mu c.rule.share) ||
     c.rewritten.any fun t => !sameSet (keys c.rule.share) (keys t)
 
+/-- A feed case catches a canonical order mutant by the statement of
+`canonFeeds_writing` alone: one of its other writings, a writing of it
+(`Specification.isWritingOf`), with both apart (`Specification.isApart`), gets
+feeds of other keys, in order (`Specification.readKey`). -/
+def canonWritingCatches (mu : CanonMutant) (c : FeedCase) : Bool :=
+  let keys := fun s => (canonFeedsWith mu s).map Specification.readKey
+  [c.reordered, c.moved, c.rewritten].any fun o => o.any fun t =>
+    c.spec.isApart && t.isApart && c.spec.isWritingOf t && keys c.spec != keys t
+
+/-- The canonical order mutants that keep every writing's keys, so that
+`canonFeeds_writing` holds of them: each breaks another requirement, and is
+caught by it (`canonCaseCatches`, `canonRuleCatches`). The candidates and the
+order of the key's criteria change which feeds a read has, not whether two
+writings share them (a product, `load-swapped-givens`; a statement, or the
+dependent cut, `tagged-documents-typed`). A collapse missing, or not followed
+by the order again, shows only between a read and the read with a condition
+repeated, which is not a writing of it (`Specification.WritingOf` counts a
+condition written twice twice). -/
+def keepsWritings : List String := [
+  "canonical: no preference for the matches joined to what is placed",
+  "canonical: structure before the conditions naming a match",
+  "canonical: no collapse, a condition written twice kept twice",
+  "canonical: collapse after the order, not ordered again"]
+
 /-- Wrong checks of `Specification.isWritingOf`, each caught when it says
 otherwise than `isWritingOf` of a feed case and one of its other writings. -/
 def writingMutants : List (String × (Specification → Specification → Bool)) := [
@@ -691,14 +715,21 @@ def mutantsOnCases : IO UInt32 := do
     unless (canonFeedsWith {} c.spec).map (·.matchList) == (canonFeeds c.spec).map (·.matchList) do
       throw <| IO.userError s!"canonFeeds differs from the canonical order mutant family on {c.name}"
     if canonCaseCatches {} c then throw <| IO.userError s!"a statement fails of canonFeeds on {c.name}"
+    if canonWritingCatches {} c then throw <| IO.userError s!"canonFeeds_writing fails on {c.name}"
   for c in establishedCases do
     if canonRuleCatches {} c then throw <| IO.userError s!"a statement fails of canonFeeds on the rule of {c.name}"
   let canon ← reportMutants "canonical order" <| canonMutants.map fun (label, mu) =>
     (label, (cases.filter (canonCaseCatches mu)).map (·.name) ++
       (establishedCases.filter (canonRuleCatches mu)).map (·.name))
+  for (label, mu) in canonMutants do
+    if keepsWritings.contains label && cases.any (canonWritingCatches mu) then
+      throw <| IO.userError s!"canonFeeds_writing now catches \"{label}\": drop it from keepsWritings"
+  let canonWriting ← reportMutants "canonical order, by canonFeeds_writing" <|
+    (canonMutants.filter fun (label, _) => !keepsWritings.contains label).map fun (label, mu) =>
+      (label, (cases.filter (canonWritingCatches mu)).map (·.name))
   let writing ← reportMutants "writing check" <| writingMutants.map fun (label, mu) =>
     (label, (feedCases.filter (writingCaseCatches mu)).map (·.name))
-  return max (max (max (max (max feed walk) dep) placed) canon) writing
+  return max (max (max (max (max (max feed walk) dep) placed) canon) canonWriting) writing
 
 /-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
 rule and the rule written again (`writtenTwice`) get different ones. -/

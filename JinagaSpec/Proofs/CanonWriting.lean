@@ -1,0 +1,530 @@
+import JinagaSpec.Proofs.CanonInvariance
+
+/-!
+# Every writing of a read has feeds of the same keys (jinaga-spec#156)
+
+Draft.
+-/
+
+namespace JinagaSpec
+
+/-! ## A renaming that fits the labelling -/
+
+/-- **A writing has a renaming that fits the labelling**: of two
+specifications that sort alike under a legal renaming, some legal renaming
+takes the `i`th label of the first's canonical leaf to the `i`th of the
+second's, so that the two labellings rank each label and its image alike. -/
+theorem Specification.ranked_writing {a b : Specification} {ρ : Name → Name} (hρ : a.LegalRenaming ρ)
+    (h : (a.relabel ρ).sorted = b.sorted) :
+    ∃ σ, a.LegalRenaming σ ∧ (a.relabel σ).sorted = b.sorted ∧
+      ∀ x ∈ a.unknowns, rankIn b.leafOrder (σ x) = rankIn a.leafOrder x := by
+  obtain ⟨o, ho, hc⟩ := b.leafOrder_spec.1.unmap hρ.2 (Specification.cell_corr hρ h) b.cell_sub (p := []) rfl
+    (fun _ h => nomatch h) (fun _ => Specification.unknowns_domain) a.unknowns_nodup b.unknowns_nodup
+    (Specification.unknowns_corr hρ h)
+  have hpo : o.Perm a.unknowns := hc.perm a.cell_sub (List.Perm.refl _) a.unknowns_nodup
+  have hn : a.named o = a.named a.leafOrder := by
+    rw [← Specification.named_corr hρ h fun x hx => hpo.mem_iff.1 hx, ← ho]
+    exact Specification.leastNamed_corr hρ h
+  obtain ⟨hβ, hsort, -, hD, -, -⟩ := Specification.symmetry_of_named hpo a.leafOrder_perm hn
+  refine ⟨fun x => ρ (alignWith o a.leafOrder x), ⟨fun l hl => by show ρ _ = _; rw [hβ.1 l hl, hρ.1 l hl],
+    fun x hx y hy e => hβ.2 x hx y hy (hρ.2 _ (hD x hx) _ (hD y hy) e)⟩, ?_, fun x hx => ?_⟩
+  · rw [← Specification.relabel_relabel (f := alignWith o a.leafOrder) (g := ρ) fun _ _ => rfl,
+      Specification.sorted_relabel_congr hsort, h]
+  · have hnd := a.leafOrder_perm.nodup_iff.2 a.unknowns_nodup
+    have hndb := b.leafOrder_perm.nodup_iff.2 b.unknowns_nodup
+    obtain ⟨i, hi⟩ := mem_iff_indexIn.1 (a.leafOrder_perm.mem_iff.2 hx)
+    have hlen : i < o.length := by
+      rw [hpo.length_eq, ← a.leafOrder_perm.length_eq]; exact (List.getElem?_eq_some_iff.1 (getElem?_indexIn hi)).1
+    have hb : b.leafOrder[i]? = some (ρ o[i]) := by rw [ho, List.getElem?_map, List.getElem?_eq_getElem hlen]; rfl
+    simp only [rankIn, alignWith, hi, Option.bind_some, List.getElem?_eq_getElem hlen, Option.getD_some,
+      indexIn_of_getElem? hndb hb]
+
+/-! ## The greedy order reads its keys only at the units -/
+
+theorem minByKey_congr {α : Type} {key key' : α → List Nat} :
+    ∀ (x : α) (l : List α), (∀ a ∈ x :: l, key a = key' a) → minByKey key x l = minByKey key' x l
+  | _, [], _ => rfl
+  | x, y :: ys, h => by
+    simp only [minByKey]
+    rw [h x (by simp), h y (by simp)]
+    exact minByKey_congr _ ys fun a ha => h a (by
+      rcases List.mem_cons.1 ha with rfl | ha
+      · split <;> simp
+      · simp [ha])
+
+theorem pickNext_ext {J J' : Nat → Nat → Bool} {T T' : Nat → Bool} {K K' : Nat → List Nat} {placed rest : List Nat}
+    (hJ : ∀ i ∈ rest, ∀ j ∈ placed, J i j = J' i j) (hT : ∀ i ∈ rest, T i = T' i) (hK : ∀ i ∈ rest, K i = K' i) :
+    pickNext J T K placed rest = pickNext J' T' K' placed rest := by
+  have hany : ∀ i ∈ rest, placed.any (J i) = placed.any (J' i) := fun i hi => by
+    rw [Bool.eq_iff_iff, List.any_eq_true, List.any_eq_true]
+    exact ⟨fun ⟨j, hj, e⟩ => ⟨j, hj, hJ i hi j hj ▸ e⟩, fun ⟨j, hj, e⟩ => ⟨j, hj, (hJ i hi j hj).symm ▸ e⟩⟩
+  have hc : pickCands J T placed rest = pickCands J' T' placed rest := by
+    simp only [pickCands, List.filter_congr (l := rest) fun i hi => hany i hi,
+      List.filter_congr (l := rest) (p := fun u => T u || placed.any (J u)) fun i hi => by rw [hT i hi, hany i hi]]
+  have hsub := pickCands_sub J T placed rest
+  show (match pickCands J T placed rest with | [] => 0 | c :: cs => minByKey K c cs) =
+    (match pickCands J' T' placed rest with | [] => 0 | c :: cs => minByKey K' c cs)
+  rw [← hc]
+  split
+  · rfl
+  · rename_i c cs h
+    exact minByKey_congr _ _ fun a ha => hK a (hsub (h ▸ ha))
+
+/-- **The greedy order reads its keys only at the units**: two systems of keys
+that agree on the units order them alike. -/
+theorem greedy_ext {J J' : Nat → Nat → Bool} {T T' : Nat → Bool} {K K' : Nat → List Nat} :
+    ∀ (n : Nat) (placed rest : List Nat), (∀ i ∈ rest, ∀ j ∈ placed ++ rest, J i j = J' i j) →
+      (∀ i ∈ rest, T i = T' i) → (∀ i ∈ rest, K i = K' i) → greedy J T K n placed rest = greedy J' T' K' n placed rest
+  | 0, _, _, _, _, _ => rfl
+  | _ + 1, _, [], _, _, _ => rfl
+  | n + 1, placed, r :: rs, hJ, hT, hK => by
+    have hp := pickNext_ext (placed := placed) (rest := r :: rs) (fun i hi j hj => hJ i hi j (List.mem_append_left _ hj)) hT hK
+    have hm := pickNext_mem (joined := J) (toCtx := T) (key := K) (placed := placed) (List.cons_ne_nil r rs)
+    simp only [greedy, ← hp]
+    refine greedy_ext n _ _ (fun i hi j hj => hJ i (List.erase_subset hi) j ?_) (fun i hi => hT i (List.erase_subset hi))
+      fun i hi => hK i (List.erase_subset hi)
+    rcases List.mem_append.1 hj with hj | hj
+    · rcases List.mem_append.1 hj with hj | hj
+      · exact List.mem_append_left _ hj
+      · exact List.mem_append_right _ (List.mem_singleton.1 hj ▸ hm)
+    · exact List.mem_append_right _ (List.erase_subset hj)
+
+/-! ## A level renamed
+
+`σ` renames a level's labels, telling apart those in `D`. -/
+
+/-- A path condition with its other end renamed. -/
+abbrev relabelPC (σ : Name → Name) (pc : PathCondition) : PathCondition := { pc with labelRight := σ pc.labelRight }
+
+/-- An edge with both ends renamed. -/
+abbrev relabelEdge (σ : Name → Name) (e : Edge) : Edge := (σ e.1, relabelPC σ e.2)
+
+/-- The labels a condition declares or names, at every depth. -/
+abbrev condLabels (c : Condition) : List Name := declaredInCondition c ++ usedInCondition c
+
+
+theorem usedInConditions_flatMap : ∀ cs : List Condition, usedInConditions cs = cs.flatMap usedInCondition
+  | [] => rfl
+  | _ :: cs => by simp [usedInConditions, usedInConditions_flatMap cs]
+
+/-- A level's labels hold its matches' names and their conditions' labels. -/
+theorem labelsOf_of_mem {m : Match} : ∀ {ms : List Match}, m ∈ ms →
+    m.unknown.name ∈ labelsOf ms ∧ ∀ c ∈ m.conditions, ∀ x ∈ condLabels c, x ∈ labelsOf ms
+  | .mk u cs :: rest, hm => by
+    simp only [labelsOf, declaredInMatches, usedInMatches, declaredInConditions_flatMap, usedInConditions_flatMap,
+      List.mem_append, List.mem_cons, List.mem_flatMap] at hm ⊢
+    rcases hm with rfl | hm
+    · exact ⟨.inl (.inl (.inl rfl)), fun c hc x hx => hx.elim
+        (fun h => .inl (.inl (.inr ⟨c, hc, h⟩))) fun h => .inr (.inl ⟨c, hc, h⟩)⟩
+    · obtain ⟨h1, h2⟩ := labelsOf_of_mem hm
+      simp only [labelsOf, List.mem_append] at h1 h2
+      exact ⟨h1.elim (fun h => .inl (.inr h)) (fun h => .inr (.inr h)),
+        fun c hc x hx => (h2 c hc x hx).elim (fun h => .inl (.inr h)) (fun h => .inr (.inr h))⟩
+
+theorem labelsOf_existential {e : Bool} {ns : List Match} : condLabels (.existential e ns) = labelsOf ns := rfl
+
+theorem edge_labels {ms : List Match} {e : Edge} (he : e ∈ unitEdges ms) : e.1 ∈ labelsOf ms ∧ e.2.labelRight ∈ labelsOf ms := by
+  obtain ⟨a, pc⟩ := e
+  obtain ⟨m, hm, rfl, hc⟩ := mem_unitEdges.1 he
+  exact ⟨(labelsOf_of_mem hm).1, (labelsOf_of_mem hm).2 _ hc _ (by simp [usedInCondition, declaredInCondition])⟩
+
+theorem existential_labels {ms : List Match} {c : Condition} (hc : c ∈ existentials ms) :
+    ∀ x ∈ condLabels c, x ∈ labelsOf ms := by
+  obtain ⟨m, hm, hcm, -⟩ := mem_existentials.1 hc
+  exact (labelsOf_of_mem hm).2 c hcm
+
+theorem find?_congr_mem {α : Type} {p q : α → Bool} : ∀ {l : List α}, (∀ a ∈ l, p a = q a) → l.find? p = l.find? q
+  | [], _ => rfl
+  | a :: l, h => by
+    simp only [List.find?_cons, h a (List.mem_cons_self ..), find?_congr_mem fun b hb => h b (List.mem_cons_of_mem _ hb)]
+
+section Relabel
+
+variable {σ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b)
+include hinj
+
+theorem beq_relabel {x y : Name} (hx : x ∈ D) (hy : y ∈ D) : (σ x == σ y) = (x == y) := by
+  by_cases e : x = y
+  · subst e; simp
+  · rw [beq_false_of_ne e, beq_false_of_ne fun h => e (hinj _ hx _ hy h)]
+
+theorem mem_map_relabel {l : List Name} {x : Name} (hl : ∀ y ∈ l, y ∈ D) (hx : x ∈ D) : σ x ∈ l.map σ ↔ x ∈ l :=
+  ⟨fun h => by obtain ⟨y, hy, e⟩ := List.mem_map.1 h; exact hinj _ (hl y hy) _ hx e ▸ hy, List.mem_map_of_mem⟩
+
+theorem contains_relabel {l : List Name} {x : Name} (hl : ∀ y ∈ l, y ∈ D) (hx : x ∈ D) :
+    (l.map σ).contains (σ x) = l.contains x := by
+  rw [Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem]; exact mem_map_relabel hinj hl hx
+
+omit hinj in
+theorem pathsOf_relabel (cs : List Condition) : pathsOf (cs.map (relabelCondition σ)) = (pathsOf cs).map (relabelPC σ) := by
+  induction cs with
+  | nil => rfl
+  | cons c cs ih => cases c <;> simp_all [pathsOf, relabelCondition]
+
+omit hinj in
+theorem unitEdges_relabel (ms : List Match) : unitEdges (ms.map (relabelMatch σ)) = (unitEdges ms).map (relabelEdge σ) := by
+  simp only [unitEdges_eq, List.flatMap_map, List.map_flatMap, relabelMatch_conditions, pathsOf_relabel, List.map_map]
+  refine flatMap_congr_mem fun m _ => ?_
+  cases m; rfl
+
+omit hinj in
+theorem existentials_relabel (ms : List Match) :
+    existentials (ms.map (relabelMatch σ)) = (existentials ms).map (relabelCondition σ) := by
+  simp only [existentials, List.flatMap_map, List.map_flatMap, relabelMatch_conditions, List.filter_map]
+  refine flatMap_congr_mem fun m _ => ?_
+  congr 1
+  exact List.filter_congr fun c _ => by simp [isPath_relabel]
+
+omit hinj in
+theorem names_relabel (ms : List Match) : names (ms.map (relabelMatch σ)) = (names ms).map σ := by
+  simp only [names, List.map_map]; congr 1; funext m; cases m; rfl
+
+/-- A condition's free labels, renamed. -/
+theorem freeLabels_relabel {c : Condition} (hc : ∀ x ∈ condLabels c, x ∈ D) :
+    (relabelCondition σ c).freeLabels = c.freeLabels.map σ := by
+  cases c with
+  | path pc => rfl
+  | existential e ns =>
+    have hn := names_relabel (σ := σ) ns
+    simp only [names] at hn
+    simp only [relabelCondition, Condition.freeLabels, relabelMatches_eq, hn]
+    exact freeInMatches_relabel hinj _ ns fun x hx => (List.mem_append.1 hx).elim
+      (fun h => hc x (List.mem_append_left _ (by
+        rw [declaredInCondition, declaredInMatches_eq]; exact (names_sublist ns).subset h))) (hc x)
+
+omit hinj in
+theorem freeLabels_sub {c : Condition} : ∀ x ∈ c.freeLabels, x ∈ condLabels c := by
+  cases c with
+  | path pc => simp [Condition.freeLabels, usedInCondition]
+  | existential e ns => exact fun x hx => List.mem_append_right _ (freeInMatches_used hx)
+
+/-! ### The cheapest joins, renamed -/
+
+omit hinj in
+theorem pathsAt_ends {es : List Edge} {x : Name} {pc : PathCondition} (h : pc ∈ pathsAt es x) :
+    ∃ e ∈ es, pc.labelRight = e.2.labelRight ∨ pc.labelRight = e.1 := by
+  simp only [pathsAt, List.mem_append, List.mem_map, List.mem_filter] at h
+  rcases h with ⟨e, ⟨he, -⟩, rfl⟩ | ⟨⟨a, pc'⟩, ⟨he, -⟩, rfl⟩
+  · exact ⟨e, he, .inl rfl⟩
+  · exact ⟨_, he, .inr rfl⟩
+
+theorem pathsAt_relabel {es : List Edge} (hes : ∀ e ∈ es, e.1 ∈ D ∧ e.2.labelRight ∈ D) {x : Name} (hx : x ∈ D) :
+    pathsAt (es.map (relabelEdge σ)) (σ x) = (pathsAt es x).map (relabelPC σ) := by
+  simp only [pathsAt, List.filter_map, List.map_map, List.map_append]
+  congr 1
+  · rw [List.filter_congr (p := (fun e : Edge => e.1 == σ x) ∘ relabelEdge σ) (q := fun e => e.1 == x)
+      fun e he => beq_relabel hinj (hes e he).1 hx]; rfl
+  · rw [List.filter_congr (p := (fun e : Edge => e.2.labelRight == σ x) ∘ relabelEdge σ) (q := fun e => e.2.labelRight == x)
+      fun e he => beq_relabel hinj (hes e he).2 hx]
+    exact List.map_congr_left fun ⟨_, _⟩ _ => rfl
+
+theorem costIter_relabel {ctx U : List Name} {es : List Edge} (hc : ∀ y ∈ ctx ++ U, y ∈ D)
+    (hes : ∀ e ∈ es, e.1 ∈ D ∧ e.2.labelRight ∈ D) :
+    ∀ k, ∀ x ∈ D, costIter (ctx.map σ) (U.map σ) (es.map (relabelEdge σ)) k (σ x) = costIter ctx U es k x
+  | 0, x, hx => by
+    simp only [costIter, ← List.map_append, mem_map_relabel hinj hc hx,
+      contains_relabel hinj (fun y hy => hc y (List.mem_append_left _ hy)) hx]
+  | k + 1, x, hx => by
+    simp only [costIter, ← List.map_append, mem_map_relabel hinj hc hx]
+    split
+    · rw [relaxCost_eq, relaxCost_eq, pathsAt_relabel hinj hes hx, List.map_map, costIter_relabel hc hes k x hx]
+      congr 1
+      refine List.map_congr_left fun pc hpc => ?_
+      obtain ⟨e, he, h | h⟩ := pathsAt_ends hpc
+      all_goals
+        simp only [Function.comp, stepCost, relabelPC]
+        rw [costIter_relabel hc hes k _ (h ▸ (by first | exact (hes e he).2 | exact (hes e he).1))]
+    · rfl
+
+/-! ### A level's keys, renamed -/
+
+omit hinj in
+/-- What a level renamed reads: its context, its matches' names, the ends of
+its path conditions and its existential conditions' labels are all in `D`. -/
+theorem level_dom {ctx : List Name} {ms : List Match} (hD : ∀ x ∈ ctx ++ labelsOf ms, x ∈ D) :
+    (∀ y ∈ ctx, y ∈ D) ∧ (∀ m ∈ ms, m.unknown.name ∈ D) ∧ (∀ e ∈ unitEdges ms, e.1 ∈ D ∧ e.2.labelRight ∈ D) ∧
+      ∀ c ∈ existentials ms, ∀ y ∈ condLabels c, y ∈ D :=
+  have hl : ∀ y ∈ labelsOf ms, y ∈ D := fun y hy => hD y (List.mem_append_right _ hy)
+  ⟨fun y hy => hD y (List.mem_append_left _ hy), fun m hm => hl _ (labelsOf_of_mem hm).1,
+    fun e he => ⟨hl _ (edge_labels he).1, hl _ (edge_labels he).2⟩, fun c hc y hy => hl y (existential_labels hc y hy)⟩
+
+theorem joins_relabel {es : List Edge} (hes : ∀ e ∈ es, e.1 ∈ D ∧ e.2.labelRight ∈ D) {x y : Name} (hx : x ∈ D)
+    (hy : y ∈ D) : joins (es.map (relabelEdge σ)) (σ x) (σ y) = joins es x y := by
+  simp only [joins, List.any_map]
+  exact any_congr_mem fun ⟨a, pc⟩ he => by
+    simp only [Function.comp, relabelEdge, relabelPC, beq_relabel hinj (hes _ he).1 hx, beq_relabel hinj (hes _ he).2 hy,
+      beq_relabel hinj (hes _ he).1 hy, beq_relabel hinj (hes _ he).2 hx]
+
+theorem naming_relabel {cs : List Condition} (hcs : ∀ c ∈ cs, ∀ y ∈ condLabels c, y ∈ D) {x : Name} (hx : x ∈ D)
+    (e : Bool) : naming (cs.map (relabelCondition σ)) e (σ x) = naming cs e x := by
+  simp only [naming, List.countP_map]
+  refine List.countP_congr fun c hc => ?_
+  cases c with
+  | path => simp [relabelCondition]
+  | existential e' ns =>
+    have h := freeLabels_relabel hinj (hcs _ hc)
+    simp only [relabelCondition] at h
+    simp only [Function.comp, relabelCondition, h, contains_relabel hinj (fun y hy => hcs _ hc y (freeLabels_sub y hy)) hx]
+
+theorem typeIn_relabel {ms : List Match} (hn : ∀ m ∈ ms, m.unknown.name ∈ D) {x : Name} (hx : x ∈ D) :
+    typeIn (ms.map (relabelMatch σ)) (σ x) = typeIn ms x := by
+  simp only [typeIn, List.find?_map, Option.map_map]
+  rw [find?_congr_mem (p := (fun m : Match => m.unknown.name == σ x) ∘ relabelMatch σ) (q := (·.unknown.name == x))
+      fun m hm => by cases m; exact beq_relabel hinj (hn _ hm) hx,
+    show ((fun m : Match => m.unknown.type) ∘ relabelMatch σ) = (·.unknown.type) from funext fun m => by cases m; rfl]
+
+theorem endKey_relabel {ctx : List Name} {ms : List Match} (hc : ∀ y ∈ ctx, y ∈ D) (hn : ∀ m ∈ ms, m.unknown.name ∈ D)
+    {x : Name} (hx : x ∈ D) : endKey (ctx.map σ) (ms.map (relabelMatch σ)) (σ x) = endKey ctx ms x := by
+  have h := typeIn_relabel hinj hn hx
+  simp only [typeIn] at h
+  simp only [endKey, indexIn_map hinj hx hc, h]
+
+theorem edgeKeys_relabel {ctx : List Name} {ms : List Match} (hD : ∀ x ∈ ctx ++ labelsOf ms, x ∈ D) {x : Name}
+    (hx : x ∈ D) : edgeKeys (ctx.map σ) (ms.map (relabelMatch σ)) (σ x) = edgeKeys ctx ms x := by
+  obtain ⟨hc, hn, hes, -⟩ := level_dom hD
+  simp only [edgeKeys, unitEdges_relabel, List.flatMap_map]
+  refine flatMap_congr_mem fun ⟨a, pc⟩ he => ?_
+  simp only [relabelEdge, relabelPC, beq_relabel hinj (hes _ he).1 hx, beq_relabel hinj (hes _ he).2 hx,
+    endKey_relabel hinj hc hn (hes _ he).1, endKey_relabel hinj hc hn (hes _ he).2]
+
+theorem structKey_relabel {ctx : List Name} {ms : List Match} (hD : ∀ x ∈ ctx ++ labelsOf ms, x ∈ D) {m : Match}
+    (hm : m.unknown.name ∈ D) : structKey (ctx.map σ) (ms.map (relabelMatch σ)) (relabelMatch σ m) = structKey ctx ms m := by
+  cases m with
+  | mk u cs =>
+    simp only [Match.unknown] at hm
+    simp only [structKey, relabelMatch, Match.unknown, edgeKeys_relabel hinj hD hm]
+
+theorem unitKey_relabel {rank rank' : Name → Nat} {ctx : List Name} {ms : List Match} {d d' : Name → Option Cost}
+    (hD : ∀ x ∈ ctx ++ labelsOf ms, x ∈ D) {m : Match} (hm : m.unknown.name ∈ D)
+    (hr : rank' (σ m.unknown.name) = rank m.unknown.name) (hd : d' (σ m.unknown.name) = d m.unknown.name) :
+    unitKey rank' (ctx.map σ) (ms.map (relabelMatch σ)) d' (relabelMatch σ m) = unitKey rank ctx ms d m := by
+  have hcs := (level_dom hD).2.2.2
+  have hk := structKey_relabel hinj hD hm
+  cases m with
+  | mk u cs =>
+    simp only [Match.unknown] at hm hr hd hk
+    simp only [unitKey, relabelMatch, Match.unknown, existentials_relabel, List.length_map, hr, hd,
+      naming_relabel hinj hcs hm] at hk ⊢
+    rw [← hk]
+
+/-- **A level's order reads no name**: a level renamed, in its context
+renamed, under a labelling that ranks each label as the first ranks its
+original, has the same order. -/
+theorem levelOrder_relabel {rank rank' : Name → Nat} {ctx : List Name} {ms : List Match}
+    (hD : ∀ x ∈ ctx ++ labelsOf ms, x ∈ D) (hr : ∀ m ∈ ms, rank' (σ m.unknown.name) = rank m.unknown.name) :
+    levelOrder rank' (ctx.map σ) (ms.map (relabelMatch σ)) = levelOrder rank ctx ms := by
+  obtain ⟨hc, hn, hes, -⟩ := level_dom hD
+  have hU : (ms.map (relabelMatch σ)).map (·.unknown.name) = (ms.map (·.unknown.name)).map σ := names_relabel ms
+  have hcU : ∀ y ∈ ctx ++ ms.map (·.unknown.name), y ∈ D := fun y hy => (List.mem_append.1 hy).elim (hc y)
+    fun h => by obtain ⟨m, hm, rfl⟩ := List.mem_map.1 h; exact hn m hm
+  have hd : ∀ x ∈ D, costOf (ctx.map σ ++ (ms.map (·.unknown.name)).map σ)
+      (dists (ctx.map σ) ((ms.map (·.unknown.name)).map σ) ((unitEdges ms).map (relabelEdge σ))) (σ x) =
+      costOf (ctx ++ ms.map (·.unknown.name)) (dists ctx (ms.map (·.unknown.name)) (unitEdges ms)) x := fun x hx => by
+    rw [costOf_dists, costOf_dists, List.length_map]; exact costIter_relabel hinj hcU hes _ x hx
+  have hname : ∀ i ∈ List.range ms.length, ((ms.map (·.unknown.name)).map σ).getD i "" =
+      σ ((ms.map (·.unknown.name)).getD i "") := fun i hi => by
+    have hi := List.mem_range.1 hi
+    simp [List.getD_eq_getElem?_getD, hi]
+  have hmem : ∀ i ∈ List.range ms.length, (ms.map (·.unknown.name)).getD i "" ∈ D := fun i hi => by
+    have hi := List.mem_range.1 hi
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi, Option.map_some, Option.getD_some]
+    exact hn _ (List.getElem_mem hi)
+  unfold levelOrder
+  simp only [List.length_map, hU, unitEdges_relabel]
+  refine greedy_ext _ _ _ (fun i hi j hj => ?_) (fun i hi => ?_) (fun i hi => ?_)
+  · rw [List.nil_append] at hj
+    rw [hname i hi, hname j hj, joins_relabel hinj hes (hmem i hi) (hmem j hj)]
+  · rw [hname i hi, List.any_map]
+    exact any_congr_mem fun ⟨a, pc⟩ he => by
+      simp only [Function.comp, relabelEdge, relabelPC, beq_relabel hinj (hes _ he).1 (hmem i hi),
+        contains_relabel hinj hc (hes _ he).2]
+  · have hi' := List.mem_range.1 hi
+    simp only [List.getElem?_map, List.getElem?_eq_getElem hi', Option.map_some]
+    exact unitKey_relabel hinj hD (hn _ (List.getElem_mem hi')) (hr _ (List.getElem_mem hi'))
+      (hd _ (hn _ (List.getElem_mem hi')))
+
+/-! ### Where the conditions go, renamed -/
+
+theorem homed_relabel {L : List Match} (hn : ∀ m ∈ L, m.unknown.name ∈ D)
+    (hes : ∀ e ∈ unitEdges L, e.1 ∈ D ∧ e.2.labelRight ∈ D) (i : Nat) :
+    homed (L.map (relabelMatch σ)) i = (homed L i).map (relabelPC σ) := by
+  have hU : ∀ y ∈ L.map (·.unknown.name), y ∈ D := fun y hy => by
+    obtain ⟨m, hm, rfl⟩ := List.mem_map.1 hy; exact hn m hm
+  have hu : (L.map (relabelMatch σ)).map (·.unknown.name) = (L.map (·.unknown.name)).map σ := names_relabel L
+  simp only [homed, hu, unitEdges_relabel, filterMap_eq_flatMap, List.flatMap_map, List.map_flatMap]
+  refine flatMap_congr_mem fun ⟨a, pc⟩ he => ?_
+  simp only [relabelEdge, relabelPC, indexIn_map hinj (hes _ he).1 hU, indexIn_map hinj (hes _ he).2 hU]
+  split <;> (try split) <;> (try split) <;> rfl
+
+theorem pathSortKey_relabel {C : List Name} (hC : ∀ y ∈ C, y ∈ D) {pc : PathCondition} (h : pc.labelRight ∈ D) :
+    pathSortKey (C.map σ) (relabelPC σ pc) = pathSortKey C pc := by
+  simp only [pathSortKey, relabelPC, indexIn_map hinj h hC, List.length_map]
+
+theorem hostOf_relabel {c : Condition} (hc : ∀ y ∈ condLabels c, y ∈ D) :
+    ∀ {L : List Match}, (∀ m ∈ L, m.unknown.name ∈ D) → hostOf (L.map (relabelMatch σ)) (relabelCondition σ c) = hostOf L c
+  | [], _ => rfl
+  | m :: L, hn => by
+    have ih := hostOf_relabel hc (L := L) fun m hm => hn m (List.mem_cons_of_mem _ hm)
+    have hany : (L.map (relabelMatch σ)).any (fun x => (relabelCondition σ c).freeLabels.contains x.unknown.name) =
+        L.any fun x => c.freeLabels.contains x.unknown.name := by
+      rw [List.any_map]
+      exact any_congr_mem fun m' hm' => by
+        cases m'
+        simp only [Function.comp, relabelMatch, freeLabels_relabel hinj hc]
+        exact contains_relabel hinj (fun y hy => hc y (freeLabels_sub y hy)) (hn _ (List.mem_cons_of_mem _ hm'))
+    simp only [List.map_cons, hostOf, hany, ih]
+
+theorem condSortKey_relabel {rank rank' : Name → Nat} {C : List Name} (hC : ∀ y ∈ C, y ∈ D) {c : Condition}
+    (hc : ∀ y ∈ condLabels c, y ∈ D)
+    (hr : ∀ e ns, c = .existential e ns → ∀ n ∈ ns, rank' (σ n.unknown.name) = rank n.unknown.name) :
+    condSortKey rank' (C.map σ) (relabelCondition σ c) = condSortKey rank C c := by
+  cases c with
+  | path => rfl
+  | existential e ns =>
+    have hD : ∀ x ∈ C ++ labelsOf ns, x ∈ D := fun x hx => (List.mem_append.1 hx).elim (hC x) (hc x)
+    have hnD := (level_dom hD).2.1
+    simp only [relabelCondition, condSortKey, relabelMatches_eq, List.map_map]
+    congr 2
+    · congr 1
+      exact List.map_congr_left fun n hn => structKey_relabel hinj hD (hnD n hn)
+    · cases ns with
+      | nil => rfl
+      | cons n _ =>
+        simp only [List.map_cons, List.head?_cons, Option.map_some, Option.getD_some]
+        have := hr e _ rfl n (List.mem_cons_self ..)
+        cases n; exact this
+
+/-- **Placing the conditions reads no name.** -/
+theorem arrange_relabel {rank rank' : Name → Nat} {C : List Name} {L : List Match} (hC : ∀ y ∈ C, y ∈ D)
+    (hn : ∀ m ∈ L, m.unknown.name ∈ D) (hes : ∀ e ∈ unitEdges L, e.1 ∈ D ∧ e.2.labelRight ∈ D)
+    (hcs : ∀ c ∈ existentials L, ∀ y ∈ condLabels c, y ∈ D)
+    (hr : ∀ c ∈ existentials L, ∀ e ns, c = .existential e ns → ∀ n ∈ ns, rank' (σ n.unknown.name) = rank n.unknown.name) :
+    arrange rank' (C.map σ) (L.map (relabelMatch σ)) = (arrange rank C L).map (relabelMatch σ) := by
+  simp only [arrange, existentials_relabel, List.zipIdx_map, List.map_map]
+  refine List.map_congr_left fun ⟨m, i⟩ _ => ?_
+  have hpaths : ((homed L i).mergeSort fun a b => pathSortKey C a ≤ pathSortKey C b).map (relabelPC σ) =
+      ((homed L i).map (relabelPC σ)).mergeSort fun a b => pathSortKey (C.map σ) a ≤ pathSortKey (C.map σ) b := by
+    have hend : ∀ a ∈ homed L i, a.labelRight ∈ D := fun a ha => by
+      obtain ⟨⟨x, pc⟩, he, h⟩ := List.mem_filterMap.1 ha
+      simp only at h
+      split at h
+      · split at h
+        · split at h <;> simp only [Option.some.injEq, reduceCtorEq] at h; exact h ▸ (hes _ he).1
+        · split at h <;> simp only [Option.some.injEq, reduceCtorEq] at h; exact h ▸ (hes _ he).2
+      · split at h <;> simp only [Option.some.injEq, reduceCtorEq] at h; exact h ▸ (hes _ he).2
+      · simp at h
+    refine List.map_mergeSort fun a ha b hb => ?_
+    rw [pathSortKey_relabel hinj hC (hend a ha), pathSortKey_relabel hinj hC (hend b hb)]
+  have hconds : ((existentials L).filter (hostOf L · == i)).map (relabelCondition σ) =
+      ((existentials L).map (relabelCondition σ)).filter (hostOf (L.map (relabelMatch σ)) · == i) := by
+    rw [List.filter_map]
+    congr 1
+    exact List.filter_congr fun c hc => by simp only [Function.comp, hostOf_relabel hinj (hcs c hc) hn]
+  have hsort : (((existentials L).filter (hostOf L · == i)).mergeSort fun a b =>
+      condSortKey rank C a ≤ condSortKey rank C b).map (relabelCondition σ) =
+      (((existentials L).filter (hostOf L · == i)).map (relabelCondition σ)).mergeSort fun a b =>
+        condSortKey rank' (C.map σ) a ≤ condSortKey rank' (C.map σ) b :=
+    List.map_mergeSort fun a ha b hb => by
+      have ha := (List.mem_filter.1 ha).1
+      have hb := (List.mem_filter.1 hb).1
+      rw [condSortKey_relabel hinj hC (hcs a ha) (hr a ha), condSortKey_relabel hinj hC (hcs b hb) (hr b hb)]
+  cases m
+  simp only [Function.comp, Prod.map, id, relabelMatch, Match.unknown, relabelConditions_eq, List.map_append,
+    homed_relabel hinj hn hes]
+  rw [← hpaths, ← hconds, ← hsort, List.map_map, List.map_map]
+  rfl
+
+theorem orderedNames_relabel {rank rank' : Name → Nat} {ctx : List Name} {ms : List Match}
+    (hD : ∀ x ∈ ctx ++ labelsOf ms, x ∈ D) (hr : ∀ m ∈ ms, rank' (σ m.unknown.name) = rank m.unknown.name) :
+    orderedNames rank' (ctx.map σ) (ms.map (relabelMatch σ)) = (orderedNames rank ctx ms).map σ := by
+  rw [orderedNames, orderedNames, levelOrder_relabel hinj hD hr, ← map_permuteBy, List.map_map, List.map_map]
+  exact List.map_congr_left fun m _ => by cases m; rfl
+
+end Relabel
+
+theorem relabelMatches_fix {f : Name → Name} {ms : List Match} (h : ∀ x ∈ labelsOf ms, f x = x) :
+    ms.map (relabelMatch f) = ms := by
+  rw [← relabelMatches_eq]
+  calc relabelMatches f ms = relabelMatches f (relabelMatches id ms) := by rw [relabelMatches_id]
+    _ = relabelMatches id ms := relabelMatches_relabel ms fun x hx => h x hx
+    _ = ms := relabelMatches_id ms
+
+/-- **A level in canonical order reads no name**, at every depth: renamed,
+in its context renamed, under a labelling that ranks each label as the first
+ranks its original, it is the level in canonical order renamed. The labels
+of an inner level in canonical order are its own and its context's, by the
+same induction: renamed by a renaming that fixes exactly those, it is itself. -/
+theorem canonLevel_relabel_lt : ∀ (n : Nat) {σ : Name → Name} {D : List Name} {rank rank' : Name → Nat}
+    {ctx : List Name} {ms : List Match}, sizeOf ms < n → (∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b) →
+    (∀ x ∈ ctx ++ labelsOf ms, x ∈ D) → (∀ x ∈ declaredMatches ms, rank' (σ x) = rank x) →
+    canonLevel rank' (ctx.map σ) (ms.map (relabelMatch σ)) = (canonLevel rank ctx ms).map (relabelMatch σ)
+  | 0, _, _, _, _, _, _, h, _, _, _ => absurd h (Nat.not_lt_zero _)
+  | n + 1, σ, D, rank, rank', ctx, ms, hsz, hinj, hD, hr => by
+    obtain ⟨hc, hn, hes, hcs⟩ := level_dom hD
+    have hrn : ∀ m ∈ ms, rank' (σ m.unknown.name) = rank m.unknown.name := fun m hm =>
+      hr _ ((names_sublist ms).subset (List.mem_map_of_mem hm))
+    have hsize : ∀ {e ns}, Condition.existential e ns ∈ existentials ms → sizeOf ns < n := fun h =>
+      Nat.lt_of_lt_of_le (sizeOf_existential h) (Nat.le_of_lt_succ hsz)
+    have hlabels : ∀ {e ns} (C : List Name), Condition.existential e ns ∈ existentials ms →
+        ∀ x ∈ labelsOf (canonLevel rank C ns), x ∈ C ++ labelsOf ns := by
+      intro e ns C hcn x hx
+      let φ : Name → Name := fun y => if y ∈ C ++ labelsOf ns then y else y ++ "_"
+      have hφ : ∀ y ∈ C ++ labelsOf ns, φ y = y := fun y hy => by simp only [φ, hy, ite_true]
+      have h := canonLevel_relabel_lt n (σ := φ) (D := C ++ labelsOf ns) (rank' := rank) (hsize hcn)
+        (fun a ha b hb e => by rwa [hφ a ha, hφ b hb] at e) (fun _ h => h) fun y hy => by
+          rw [hφ y (List.mem_append_right _ (List.mem_append_left _ (by rwa [declaredInMatches_eq])))]
+      rw [List.map_congr_left (fun y hy => hφ y (List.mem_append_left _ hy)), List.map_id',
+        relabelMatches_fix fun y hy => hφ y (List.mem_append_right _ hy)] at h
+      have hfix := eq_of_map_eq_self ((labelsOf_relabel φ _).symm.trans (congrArg labelsOf h.symm)) x hx
+      refine Classical.byContradiction fun hn => ?_
+      have := congrArg String.length (hfix.symm.trans (show φ x = x ++ "_" by simp only [φ, hn, ite_false]))
+      simp at this
+    have hCD : ∀ y ∈ ctx ++ orderedNames rank ctx ms, y ∈ D := fun y hy => (List.mem_append.1 hy).elim (hc y) fun hy => by
+      obtain ⟨m, hm, rfl⟩ := List.mem_map.1 ((orderedNames_perm rank ctx ms).subset hy); exact hn m hm
+    have hinner : ∀ {e ns}, Condition.existential e ns ∈ existentials ms →
+        canonLevel rank' ((ctx ++ orderedNames rank ctx ms).map σ) (ns.map (relabelMatch σ)) =
+          (canonLevel rank (ctx ++ orderedNames rank ctx ms) ns).map (relabelMatch σ) := fun hcn =>
+      canonLevel_relabel_lt n (hsize hcn) hinj (fun x hx => (List.mem_append.1 hx).elim (hCD x) (hcs _ hcn x))
+        fun x hx => hr x (declared_of_existential hcn (declared_existential ▸ hx))
+    unfold canonLevel levelStep
+    rw [orderedNames_relabel hinj hD hrn, ← List.map_append, levelOrder_relabel hinj hD hrn, canonIn_eq, canonIn_eq]
+    generalize hC : ctx ++ orderedNames rank ctx ms = C at hCD hinner hlabels ⊢
+    have hmc : mapConds (canonCond rank' (C.map σ)) (ms.map (relabelMatch σ)) =
+        (mapConds (canonCond rank C) ms).map (relabelMatch σ) := by
+      simp only [mapConds, List.map_map]
+      refine List.map_congr_left fun m hm => ?_
+      cases m with
+      | mk u cs =>
+      simp only [Function.comp, relabelMatch, Match.unknown, Match.conditions, relabelConditions_eq, List.map_map]
+      congr 1
+      refine List.map_congr_left fun c hc => ?_
+      cases c with
+      | path => rfl
+      | existential e ns =>
+        simp only [Function.comp, relabelCondition, canonCond, relabelMatches_eq]
+        rw [hinner (mem_existentials.2 ⟨_, hm, hc, rfl⟩)]
+    rw [hmc, ← map_permuteBy]
+    have hL := permuteBy_perm (L := mapConds (canonCond rank C) ms) (by simpa using levelOrder_perm rank ctx ms)
+    have hE : ∀ c ∈ existentials (permuteBy (levelOrder rank ctx ms) (mapConds (canonCond rank C) ms)),
+        ∃ e ns, Condition.existential e ns ∈ existentials ms ∧ c = .existential e (canonLevel rank C ns) := fun c hc => by
+      rw [(existentials_perm hL).mem_iff, existentials_mapConds (keeps_canonCond rank C)] at hc
+      obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 hc
+      cases c0 with
+      | path => exact absurd (existentials_isPath _ hc0) (by simp [Condition.isPath])
+      | existential e ns => exact ⟨e, ns, hc0, rfl⟩
+    refine arrange_relabel hinj hCD (fun m hm => ?_) (fun e he => ?_) (fun c hc => ?_) (fun c hc => ?_)
+    · obtain ⟨m0, hm0, rfl⟩ := List.mem_map.1 (hL.subset hm)
+      exact hn m0 hm0
+    · rw [(unitEdges_perm hL).mem_iff, unitEdges_mapConds (keeps_canonCond rank C)] at he
+      exact hes e he
+    · obtain ⟨e, ns, hcn, rfl⟩ := hE c hc
+      exact fun y hy => (List.mem_append.1 (hlabels C hcn y hy)).elim (hCD y) (hcs _ hcn y)
+    · obtain ⟨e, ns, hcn, rfl⟩ := hE c hc
+      rintro e' ns' heq m hm
+      obtain ⟨-, rfl⟩ := Condition.existential.inj heq
+      have : m.unknown.name ∈ names (canonLevel rank C ns) := List.mem_map_of_mem hm
+      rw [names_canonLevel] at this
+      exact hr _ (declared_of_existential hcn (declared_existential ▸
+        (names_sublist ns).subset ((orderedNames_perm rank C ns).subset this)))
+
+end JinagaSpec
