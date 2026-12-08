@@ -32,7 +32,12 @@ import type { Component, Condition, Match, PathCondition, Projection, Specificat
 /** `pathsOf` (CanonOrder.lean). */
 const pathsOf = (cs: Condition[]): PathCondition[] => cs.flatMap(c => c.type === "path" ? [c] : []);
 
-const samePath = (p: PathCondition, q: PathCondition): boolean => JSON.stringify(p) === JSON.stringify(q);
+type Role = PathCondition["rolesLeft"][number];
+const sameRoles = (a: Role[], b: Role[]): boolean =>
+    a.length === b.length && a.every((r, i) => r.name === b[i].name && r.predecessorType === b[i].predecessorType);
+/** Structural equality of path conditions, field by field, as Lean's `DecidableEq` compares them. */
+const samePath = (p: PathCondition, q: PathCondition): boolean =>
+    p.labelRight === q.labelRight && sameRoles(p.rolesLeft, q.rolesLeft) && sameRoles(p.rolesRight, q.rolesRight);
 
 /** No path condition written twice. */
 const pathsNodup = (ps: PathCondition[]): boolean => ps.every((p, i) => ps.findIndex(q => samePath(p, q)) === i);

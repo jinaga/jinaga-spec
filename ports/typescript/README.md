@@ -396,7 +396,7 @@ which writes each match's path conditions first, sorted by their other end's
 place in the context and then their roles. `run-context-chain-vectors.ts`
 compares its refusals and its sort with each vector's, checks on each context
 chain apart that `writtenFeedsOf` of the sorted specification equals
-`canonFeedsOf` and that `isBridged` holds, and runs eight mutants of the rule,
+`canonFeedsOf` and that `isBridged` holds, and runs nine mutants of the rule,
 each of which some vector must catch.
 
 ## Feed identity vectors
