@@ -314,6 +314,18 @@ specifications T4 still refuses, by clause: jinaga.js 46 clause 1, 2 clause
 "extra joins" relaxation (variant V2, below) accepted 37 more in jinaga.js
 and 7 in jinaga.net; V1 accepts 28 and 4 of them.
 
+Rerun after the classifier's gate exemption was scoped to the top level and
+its worker responses correlated by sequence number: the T4 counts are
+unchanged (301, 61, 26, 252), and `established/read-restorable-twelve` is
+recorded as a timeout, its products unknown, not with another
+specification's result. Every T4 gain in jinaga.js, jinaga.net's tests and
+the docs is one the phase-0 "extra" relaxation also accepts. One vector is
+not: `inverse/random-5.json` is a T4 gain that phase-0 "extra" refuses as a
+second join within the level (`C1:second-join-in-level/key-gate(top)`); the
+classifier is coarser than `isContextChain` there, and T4's theorems cover it
+(its feeds, sorted and cut as written, are the canonical ones, and it has no
+product feed).
+
 The final `isChain` accepts exactly the specifications the phase-0
 classifier's strict tier (variant A, at most one existential condition per
 match) accepted on jinaga.js, jinaga.net's tests, the docs and the vectors
