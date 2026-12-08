@@ -395,7 +395,7 @@ last checked; check the issue before acting on one.
     test, not principles, and a later test may admit them if it proves T1 to
     T7. A port must derive Reactive from the same matcher its admission uses.
 
-## Open work (checked 2026-12-04)
+## Open work (checked 2026-12-08)
 
 - jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
   maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.
@@ -417,9 +417,16 @@ last checked; check the issue before acting on one.
   for feed; seven of the eleven order mutants break it on a named vector,
   and two more are proved to keep it. Not proved: invariance together with
   each `ReadStep` (a collapse is not a writing; checked only on the feed
-  vectors and two established rules that carry another writing), that no feed of a
-  product-free, bridged specification is a product (checked), need-based
-  deferral, T6/K2 and `Rule.LosesNoFeed`. Not switched: reads and rules still
+  vectors and two established rules that carry another writing), need-based
+  deferral, T6/K2 and `Rule.LosesNoFeed`. **Fix F** (decided 2026-12-08):
+  `Bridged s` is now "every feed of `canonFeeds s` is joined" (`isBridged`,
+  `isBridged_iff`), so no feed of a bridged specification is a product, by
+  definition; the check on each condition's level it replaces accepted a
+  product (`bridged-product-through-a-positive-condition`: a join through a
+  positive condition placed after the condition). The developer's rule:
+  every unknown is joined to the others, not only through a given; and no
+  excluding feed in canonical order is a product. See `docs/findings.md`,
+  "Fix F", with the comparison of the candidate fixes. Not switched: reads and rules still
   cut as written and refuse nothing new; #159's established cases are not
   brought over. Option B's code (`Place.lean`, `placedFeeds`) stays until the
   switch; its second branch, `claude/busy-knuth-o90u1a-whole-level-2`, is the
@@ -430,9 +437,11 @@ last checked; check the issue before acting on one.
   the switch. `isProductFree` and `isBridged` (`ProductFree.lean`, decided by
   `isProductFree_iff`, `isBridged_iff`) refuse a specification any of whose
   levels is a product, or with a negative condition joined to the matches it
-  does not depend on only through matches that do. The developer's rule:
-  every unknown is joined to the others, not only through a given; and each
-  negative condition is joined to the matches it does not depend on.
+  does not depend on only through matches that do. The developer's rule
+  then: every unknown is joined to the others, not only through a given; and
+  each negative condition is joined to the matches it does not depend on
+  (since fix F, on the canonical-order branch: no excluding feed in
+  canonical order is a product).
   ("Documents unless the group is closed" is refused: join the closure
   through a match, or read it separately.) `isProductFree` reads the
   specification renamed apart; `isBridged`, since 2026-12-08, the

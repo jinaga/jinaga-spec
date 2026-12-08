@@ -1,4 +1,4 @@
-{"violates": ["productFree"],
+{"violates": ["productFree", "bridged"],
  "text":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => {\n    document = d\n    tags = {\n        t: Tag [\n            t->group: Group = g\n        ]\n    } => t\n}\n",
  "specification":
@@ -38,8 +38,7 @@
  "expected":
  {"wellFormed": true,
   "productFree": false,
-  "givensNamedOnce": true,
   "connected": true,
-  "bridged": true},
+  "bridged": false},
  "description":
- "A group's documents unless deleted, with the group's tags as a child specification (`documentsWithTags`, jinaga-spec#156). The child's tag is joined to the parent's document only through the given, so the child's level, in the context of its parent's, is a product."}
+ "A group's documents unless deleted, with the group's tags as a child specification (`documentsWithTags`, jinaga-spec#156). The child's tag is joined to the parent's document only through the given, so the child's level, in the context of its parent's, is a product, and so is the child's feed, {d, t}: not bridged either."}

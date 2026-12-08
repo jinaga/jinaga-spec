@@ -579,10 +579,9 @@ partial def canonProjectionWith (mu : CanonMutant) (rank : Name → Nat) (ctx : 
 
 /-- `Specification.canonOrder` with the rule `mu` changes. -/
 def canonOrderWith (mu : CanonMutant) (s : Specification) : Specification :=
-  let rank := if mu.byName then
-      let o := s.unknowns.mergeSort fun a b => decide (a ≤ b)
-      fun x => (indexIn x o).getD o.length
-    else rankIn (spreadSpec s).leafOrder
+  -- The order is computed once, not at every lookup of the rank.
+  let o := if mu.byName then s.unknowns.mergeSort fun a b => decide (a ≤ b) else (spreadSpec s).leafOrder
+  let rank := rankIn o
   let ctx := s.given.map (·.name)
   { s with matchList := canonLevelWith mu rank ctx s.matchList,
            projection := canonProjectionWith mu rank (ctx ++ orderedNamesWith mu rank ctx s.matchList) s.projection }
