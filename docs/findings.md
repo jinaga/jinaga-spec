@@ -3655,7 +3655,7 @@ against feeds established at load) removes.
 `canonicalLeaf_least`, `firstLeaf_chosen`, `CGraph.Renamed.invariant`
 (`Proofs/Label.lean`); `Specification.cell_corr`, `named_corr`,
 `fullKey_corr` (corresponding leaves have one trace), `autPrunes`,
-`leastNamed_spec`, `leastNamed_corr`, then
+`leafOrder_spec` (formerly `leastNamed_spec`), `leastNamed_corr`, then
 `normalize_relabel`, `normalize_reorders`, `normalize_rewrites` as before
 (`Proofs/NormalForm.lean`). Same canonical form iff one writing:
 `Specification.normalize_eq_iff`, two specifications have one normal form
@@ -6686,27 +6686,101 @@ builds product excluding feeds.
 * `readsAt_map` (`Proofs/Children.lean`): a projection rewritten level by
   level, each level keeping its solutions, reads what it reads. Shared by
   `place_correct` and `canonOrder_reads`.
+* **The writings** (`Specification.WritingOf`): renamed apart
+  (`withDistinctLabels`) and spread (`spreadSpec`), `s` with its labels
+  renamed legally sorts as `t`. Renamed apart first, so that a label declared
+  in two scopes and renamed in one is a writing (`candidate-taken-renamed`,
+  the Mirror condition's `y` named `w`). `Specification.isWritingOf` decides
+  it (`Specification.isWritingOf_iff`: the two renamed apart and spread have
+  one normal form); the port has it (`isWritingOf`, `canon-order.ts`), and
+  each feed vector with another writing says whether it is one
+  (`reorderedIsWriting`, `movedIsWriting`, `rewrittenIsWriting`). A condition
+  written twice is spread twice, so the collapse is not a writing:
+  `repeated-negative-condition` and the `rewritten` of
+  `repeated-condition-counted-twice` are not, the negative vectors. Four
+  mutants of the check (not spread; spread but not renamed; every pair a
+  writing; not renamed apart, caught by `candidate-taken-renamed`) are
+  caught by named vectors.
+* **A level's order reads what every writing shares**
+  (`Proofs/CanonInvariance.lean`): a level's order reads its path conditions
+  only from each unit's side, as a multiset (`pathsAt`), and its existential
+  conditions only by how often they name each unit (`orderedNames_congr`,
+  from `dists_congr` for the cheapest joins and `greedy_congr` for the
+  greedy order, given a labelling that tells the level's units apart).
+  `arrange` places the conditions alike on two levels of the same matches in
+  one order, alike in their path conditions from each side and in their
+  existential conditions (`arrange_congr`), when no path condition joins a
+  match to itself, every end is in the context, and the conditions' sort key
+  tells them apart. A level in canonical order at every depth is the same for
+  two levels of one view (`levelView`: spread at every depth and sorted), in
+  one context, when each is in scope of the context, declares each label once
+  and none of the context, and the labelling tells its labels apart
+  (`canonLevel_congr`, by induction through the existential conditions'
+  levels; `condSortKey_inj`: the first match of each existential condition in
+  canonical order is a label only it declares).
+* **Every writing of a read has feeds of the same keys**
+  (`canonFeeds_writing`, `Proofs/CanonWriting.lean`, 2026-12-08): for `s`
+  and `t` whose every descendant is well formed (`isWellFormedDeep`) and
+  whose givens are each named once (`Specification.givensNamedOnce`,
+  `givensNamedOnce_iff`), with `s.WritingOf t`,
+  `(canonFeeds s).map readKey = (canonFeeds t).map readKey`. Stated on
+  `readKey` (whether the feed is canonical, its givens and its feed key),
+  not `feedKey` alone, because a feed's key names its labels and only a
+  legal renaming of a canonical feed keeps it. The givens named once: the
+  collapse commutes with a renaming only then (`collapse_relabel`), and
+  `WellFormed` accepts two givens of one name
+  (`given-named-twice`, a well-formedness vector that violates
+  `givensNamedOnce`; the port checks it, `givensNamedOnce` in
+  `well-formed.ts`). Refusing it in `WellFormed` itself would add a field
+  that every proof building a `WellFormed` value must now prove, so the
+  hypothesis stays, with its check. The proof: both renamed apart are apart
+  (`Specification.Apart`); a legal renaming under which the spread
+  specifications sort alike can be chosen to fit the labelling
+  (`Specification.ranked_writing`); the canonical order, the spread and the
+  collapse commute with it (`canonBy_relabel`, `spreadSpec_relabel`,
+  `Specification.collapse_relabel`); two specifications of one view have one
+  canonical order, child specifications included (`canonBy_congr`,
+  `canonProjection_congr`); so each of the two orders in `inCanonOrder` gives
+  the other writing's renamed legally (`Specification.canonOrder_writing`,
+  `Specification.Apart.collapse_writing`), and a legal renaming keeps every
+  feed's key (`buildFeeds_readKeys_legal`). Its mutants (`check-feeds
+  mutants`, "canonical order, by canonFeeds_writing"): seven of the eleven
+  mutants of the order break it on a named vector that is a writing (no
+  canonical order; conditions where written; ties by names; collapse only
+  before; collapse before and after, ordered once; a structure that reads
+  only written paths, `documents-of-one-author`; a key that counts written
+  conditions, `documents-unless-linked`). The other four keep every
+  writing's keys (`keepsWritings`). Two are proved to, on reads apart: no
+  collapse (`canonOrder_feeds_writing`) and collapse not followed by the
+  order again (`canonOrder_collapse_feeds_writing`); they show only between
+  a read and the read with a condition repeated, which is not a writing of
+  it. Two are only checked: they change which feeds a read has, not whether
+  two writings share them (no preference for the matches joined to what is
+  placed, a product, `load-swapped-givens`; structure before the conditions
+  naming a match, `tagged-documents-typed`). Each is caught by the
+  requirement it breaks; `check-feeds` fails if one starts breaking
+  `canonFeeds_writing`.
 
 **Not proved.**
 
-* Invariance: that two writings of a read have feeds of the same keys, the
-  writings being those `Specification.Rewrites` relates (the matches of a
-  level and the conditions of a match reordered), with conditions moved to
-  another match of their level, together with each `ReadStep` (collapse and
-  legal renaming, `Proofs/ReadClass.lean`). Checked only on the vectors that
-  carry another writing: eleven feed vectors (`reordered`: `deleted-or-archived`,
-  `archived-or-deleted`, `tagged-documents`, `tagged-documents-tag-first`,
-  `tagged-documents-typed`, `deleted-and-archived-documents`; `moved`:
-  `hidden-comment-on-a-deleted-document`, `candidate-taken`,
-  `repeated-condition-on-two-matches`, `repeated-condition-counted-twice`;
-  `rewritten`: `repeated-negative-condition`,
-  `repeated-condition-counted-twice`) and the two established rules with a
-  `rewritten` writing (`repeated-condition-reordered`,
+* Invariance with each `ReadStep` as well: that two reads related by
+  writings together with collapse and legal renaming (`Proofs/ReadClass.lean`)
+  have feeds of the same keys. A collapse is not a writing. Checked only on
+  the vectors that carry another writing: the feed vectors with a
+  `reordered`, `moved` or `rewritten` writing and the two established rules
+  with a `rewritten` writing (`repeated-condition-reordered`,
   `repeated-condition-written-differently`).
+* Option B's `placedFeeds` is not invariant under writing a path condition
+  on its other end: `documents-of-one-author` is product free and bridged,
+  its `moved` writing is a writing (`movedIsWriting`), and the two get
+  `canonFeeds` of the same keys but `placedFeeds` (and `dependentFeeds`) of
+  different ones: written on the deleted document, the join to the other
+  document is a match the deletion depends on. `check-feeds` lists it in
+  `placedMisses`, and fails if `placedFeeds` starts agreeing.
 * `excluding_joined`: that no feed of a product-free, bridged specification is
   a product. False of the check on each condition's level
-  (`bridged-product-through-a-positive-condition`); since fix F, `Bridged`
-  says it of every feed (below, "Fix F").
+  (`bridged-product-through-a-positive-condition`); since fix F, proved as
+  `canonFeeds_joined` (below, "Fix F").
 * That positional deferral in canonical order implies need-based deferral
   (the comment's argument: the units that need a match come after it).
 * T6 monotonicity with K2 refused, and `Rule.LosesNoFeed`.
@@ -6738,6 +6812,10 @@ over. The feed vectors carry `canonFeeds`, and the port computes it
   `repeated-condition-counted-twice`.
 * Collapse after the order, not ordered again:
   `repeated-condition-counted-twice` (its `rewritten` writing).
+* A match's structure reads only the path conditions written on it:
+  `documents-of-one-author` (ruled out by `canonLevel_congr`).
+* The key counts the existential conditions written on a match, not those
+  naming it: `documents-unless-linked` (ruled out by `canonLevel_congr`).
 
 **`Bridged` reads the canonical order (2026-12-08; superseded the same day by fix F, below).** A unit depends on
 what a negative condition names when a path condition written on it reaches
@@ -6861,6 +6939,56 @@ check it mutates, not their conjunction:
 * `bridged` read on the feeds cut as written, not in canonical order:
   `product-through-a-positive-condition-hub-first`.
 
+**Proved:** `canonFeeds_joined` (`Proofs/ProductFree.lean`): `Bridged s →
+∀ f ∈ canonFeeds s, Linked (level f.matchList)`, every feed (complete,
+restoring and excluding) of a bridged specification in canonical order is
+joined. It is `Bridged` itself, by design: F was chosen so that the check is
+the property. The task asked for `ProductFree` as a hypothesis too, for the
+complete feeds; with `Bridged` covering every feed it is not needed, and
+the alternative (`Bridged` on excluding feeds only, `ProductFree` for the
+rest) would need `Linked` to survive the order, the rehosting, the collapse
+and the renaming, for a check no cheaper (both enumerate `canonFeeds`).
+Before proving it, the statement was checked against the mutants of
+`isBridged`: with each in `isBridged`'s place it fails on a named vector
+(`lake exe vectors`): "no bridged check" and "a given joins the matches it
+is joined to" on `bridged-product-through-a-positive-condition`,
+`product-through-a-positive-condition-hub-first`, the four product
+vectors and others; "read on the feeds cut as written" on
+`product-through-a-positive-condition-hub-first`. The check on each
+condition's level, which F replaced, fails it on
+`bridged-product-through-a-positive-condition`.
+
+**Proved: every writing of a read is bridged alike** (`bridged_writing`,
+`isBridged_writing`, `Proofs/BridgedWriting.lean`). Under
+`canonFeeds_writing`'s hypotheses (every descendant of both reads well
+formed, the givens of each named once, one a writing of the other,
+`Specification.WritingOf`), `Bridged s ↔ Bridged t`, and so `isBridged s =
+isBridged t`. The proof restates `canonFeeds_writing`'s argument as
+`canonFeeds_writing_relabel`: one renaming, legal on every feed, takes the
+feeds of `s` in canonical order to those of `t`, feed for feed;
+`canonFeeds_writing` is now its corollary, unchanged. Then `linked_relabel`:
+matches renamed by a renaming that tells their labels apart are joined
+exactly when they are, since `Linked` reads only their unknowns and the path
+conditions among them; and `labelsOf_level`: a level names no label its
+matches do not, so a feed's legal renaming tells the labels of its level
+apart. Before the proof, the statement was checked against the mutants of
+`isBridged` (`lake exe vectors`): "read on the feeds cut as written" breaks
+it on `bridged-product-through-a-positive-condition` and
+`product-through-a-positive-condition-hub-first`, two writings of one read;
+"no bridged check" and "a given joins" read no order, so they keep it.
+
+**`ProductFree` beside `Bridged`.** On every connected well-formed vector
+`isBridged` refuses everything `isProductFree` refuses (the vectors where
+`ProductFree` fails and `Bridged` holds, `negative-condition-joined-only-inside-its-own`
+and `two-chains-of-predecessors`, are not connected). Not proved: it would
+need, for each level `ProductFree` reads (the level renamed apart, each
+child's in its parent's context, each negative condition's in the context of
+its whole level), a feed in canonical order whose level holds a joined
+superset, through the order's permutation, the rehosting, the collapse, and
+the filter `traversesSuccessors` that drops some feeds; no such lemma exists
+yet, so it is not short. Whether `ProductFree` can be dropped as a separate
+check is left to the maintainer, a protocol decision; it is kept.
+
 Dropped: "a negative condition need only be joined to the whole level" and
 "dependents read as written, not in canonical order", mutants of the check F
 replaced; and "a feed's matches read without their positive conditions",
@@ -6901,6 +7029,7 @@ filed.
 | `Proofs/Reorder.lean` | Matches are a conjunction, so a checked arrangement has the same solutions; flattening an `exists` keeps them; the arrangement `orderFromPin` makes is navigable from the new fact and the givens. |
 | `Proofs/Exact.lean` | Two match lists over the same unknowns read as one are a conjunction; the exact inverses are sound on the new graph and complete, so a stream that applies their changes is exact. |
 | `Proofs/CanonOrder.lean` | The canonical order reads what the specification reads, keeps every descendant well formed, distinct and walkable, so cover, convergence, deferral and distinct labels hold of `canonFeeds`. |
+| `Proofs/CanonWriting.lean` | Every writing of a well-formed read, its givens named once, has feeds in canonical order of the same keys (`canonFeeds_writing`): the canonical order, the spread and the collapse commute with a legal renaming that fits the labelling, and two specifications of one view have one canonical order. |
 | `Proofs/DistinctLabels.lean` | Renaming reused labels keeps well-formedness, rootedness and results, at every depth, establishes `DistinctLabels`, and changes a specification that repeats nothing, its givens' names included, not at all; the inverses, the split and reducing conditions on a given keep `DistinctLabels`. |
 | `Proofs/Stream.lean` | The candidates cover every change a replica reads, a replica that notifies each fact of a batch is exact, and a re-checking stream is exact. |
 | `Proofs/GivenConditions.lean` | Reducing conditions on a given to a match keeps what a replica reads, so the stream of a conditioned specification is exact. |

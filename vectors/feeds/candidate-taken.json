@@ -158,6 +158,7 @@
   "movedSameKeysUnplaced": false,
   "movedSameKeysCanon": true,
   "movedSameKeys": true,
+  "movedIsWriting": true,
   "moved":
   {"projection":
    {"type": "composite",

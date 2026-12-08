@@ -57,6 +57,7 @@
   "reorderedSameKeysCanon": true,
   "reorderedSameKeysAsWritten": false,
   "reorderedSameKeys": true,
+  "reorderedIsWriting": true,
   "reordered":
   {"projection":
    {"type": "composite",

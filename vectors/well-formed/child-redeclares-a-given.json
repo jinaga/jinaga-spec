@@ -26,6 +26,10 @@
  "source": "jinaga-spec review of child specifications",
  "name": "child-redeclares-a-given",
  "expected":
- {"wellFormed": false, "productFree": true, "connected": true, "bridged": true},
+ {"wellFormed": false,
+  "productFree": true,
+  "givensNamedOnce": true,
+  "connected": true,
+  "bridged": true},
  "description":
  "A child specification declares a label its parent's given already names. jinaga.js's wellFormedErrors does not look inside a child specification."}

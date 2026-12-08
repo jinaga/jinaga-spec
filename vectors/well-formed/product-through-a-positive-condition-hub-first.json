@@ -67,6 +67,10 @@
  "source": "jinaga/jinaga-spec#156",
  "name": "product-through-a-positive-condition-hub-first",
  "expected":
- {"wellFormed": true, "productFree": true, "connected": true, "bridged": false},
+ {"wellFormed": true,
+  "productFree": true,
+  "givensNamedOnce": true,
+  "connected": true,
+  "bridged": false},
  "description":
  "`bridged-product-through-a-positive-condition` written with the hub before the message (`linkedAuthorsAndBoards true`, jinaga-spec#156). Cut as written, the deletion's excluding feed would hold the hub and its link, which join the author to the board. In canonical order it is the same read, the hub after the message, and the deletion's excluding feed, {a, p, b, m, d}, is the same product: not bridged. `Bridged` reads the canonical order, so two writings of one read are decided alike."}

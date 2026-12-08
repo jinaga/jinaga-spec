@@ -230,3 +230,7 @@ export const isProductFree = (s: Specification): boolean =>
  */
 export const isBridged = (s: Specification): boolean =>
     canonFeedsOf(structuredClone(s)).every(f => isLinked(level(f.matches as any) as Match[]));
+
+/** No two givens share a name (`Specification.givensNamedOnce`): `canonFeeds_writing` asks it. */
+export const givensNamedOnce = (s: Specification): boolean =>
+    new Set(s.given.map(g => g.label.name)).size === s.given.length;

@@ -52,7 +52,8 @@ def wellFormedCaseToJson (c : WellFormedCase) : Json :=
     ("text", describeSpecification c.spec),
     ("violates", Json.arr (c.violates.map Json.str).toArray),
     ("expected", Json.mkObj [("wellFormed", isWellFormedDeep c.spec), ("connected", isConnectedDeep c.spec),
-      ("productFree", isProductFree c.spec), ("bridged", isBridged c.spec)])]
+      ("productFree", isProductFree c.spec), ("bridged", isBridged c.spec),
+      ("givensNamedOnce", c.spec.givensNamedOnce)])]
 
 /-- The vector's verdict comes from the oracle, but each case states which rules
 a reader expects it to violate, and a disagreement is an error, not a vector.
@@ -61,7 +62,9 @@ on every vector. A case's intent is checked against it only when the case is
 well formed, since one that is not may be disconnected too, and its `violates`
 need not say so. -/
 def checkIntent (c : WellFormedCase) : IO Unit := do
-  let wellFormed := c.violates.all (["connected", "productFree", "bridged"].contains ·)
+  let wellFormed := c.violates.all (["connected", "productFree", "bridged", "givensNamedOnce"].contains ·)
+  if c.spec.givensNamedOnce == c.violates.contains "givensNamedOnce" then
+    throw <| IO.userError s!"{c.name}: the oracle says givensNamedOnce={c.spec.givensNamedOnce}, but the case violates {c.violates}"
   if isWellFormedDeep c.spec != wellFormed then
     throw <| IO.userError s!"{c.name}: the oracle says wellFormed={isWellFormedDeep c.spec}, but the case violates {c.violates}"
   if wellFormed && isConnectedDeep c.spec == c.violates.contains "connected" then
@@ -82,16 +85,19 @@ private def joinedThroughGivens (ms : List Match) : Bool :=
 changes one rule of: `isProductFree` or `isBridged`. On every connected
 vector `isBridged` refuses what `isProductFree` does, so a mutant is held to
 the check it mutates, not to their conjunction. -/
+def bridgedMutants : List (String × (Specification → Bool)) := [
+  ("no bridged check", fun _ => true),
+  ("bridged: a given joins the matches it is joined to",
+    fun s => (canonFeeds s).all fun f => joinedThroughGivens (level f.matchList)),
+  ("bridged: read on the feeds cut as written, not in canonical order",
+    fun s => (writtenFeeds (withDistinctLabels s)).all fun f => isLinked (level f.matchList))]
+
 def productMutants : List (String × (Specification → Bool) × (Specification → Bool)) := [
   ("product-free: a given joins the matches it is joined to", isProductFree,
     fun s => (withDistinctLabels s).levels.all fun x => joinedThroughGivens (x.1 ++ level x.2)),
   ("product-free: read by name, not renamed apart", isProductFree,
-    fun s => s.levels.all fun x => isLinked (x.1 ++ level x.2)),
-  ("no bridged check", isBridged, fun _ => true),
-  ("bridged: a given joins the matches it is joined to", isBridged,
-    fun s => (canonFeeds s).all fun f => joinedThroughGivens (level f.matchList)),
-  ("bridged: read on the feeds cut as written, not in canonical order", isBridged,
-    fun s => (writtenFeeds (withDistinctLabels s)).all fun f => isLinked (level f.matchList))]
+    fun s => s.levels.all fun x => isLinked (x.1 ++ level x.2))] ++
+  bridgedMutants.map fun (label, mu) => (label, isBridged, mu)
 
 /-- Each mutant of a product check disagrees with that check on some
 well-formed, connected vector. -/
@@ -101,6 +107,28 @@ def checkProductMutants (cases : List WellFormedCase) : IO Unit := do
     if catches.isEmpty then
       throw <| IO.userError s!"no well-formedness vector catches the product mutant \"{label}\""
     IO.println s!"  mutant \"{label}\": caught by {catches.map (·.name)}"
+  -- `canonFeeds_joined` with each mutant of `isBridged` in its place: some
+  -- vector the mutant accepts has a product feed in canonical order.
+  let product := fun (c : WellFormedCase) => (canonFeeds c.spec).any fun f => !isLinked (level f.matchList)
+  for (label, mu) in bridgedMutants do
+    let fails := cases.filter fun c => mu c.spec && product c
+    if fails.isEmpty then
+      throw <| IO.userError s!"canonFeeds_joined holds of the bridged mutant \"{label}\" on every vector"
+    IO.println s!"  canonFeeds_joined fails of the mutant \"{label}\" on {fails.map (·.name)}"
+  -- `bridged_writing` with each mutant of `isBridged` in its place: two
+  -- product vectors, one a writing of the other, that the mutant decides
+  -- differently. `isBridged` decides every such pair alike.
+  let writings := productCases.flatMap fun a => (productCases.filter fun b =>
+    a.name != b.name && isWellFormedDeep a.spec && isWellFormedDeep b.spec && a.spec.givensNamedOnce &&
+      b.spec.givensNamedOnce && a.spec.isWritingOf b.spec).map (a, ·)
+  if writings.any fun (a, b) => isBridged a.spec != isBridged b.spec then
+    throw <| IO.userError "bridged_writing fails of isBridged on a vector"
+  for (label, mu) in bridgedMutants do
+    let fails := writings.filter fun (a, b) => mu a.spec != mu b.spec
+    IO.println s!"  bridged_writing fails of the mutant \"{label}\" on {fails.map fun (a, b) => (a.name, b.name)}"
+    -- The one mutant that reads the order written must break it.
+    if label.endsWith "not in canonical order" && fails.isEmpty then
+      throw <| IO.userError s!"bridged_writing holds of the mutant \"{label}\" on every pair"
 
 /-- Each mutant of the connectivity check disagrees with `isConnectedDeep` on
 some well-formed vector, and `connectedWith {}` is `isConnectedDeep` on all of
@@ -300,7 +328,8 @@ def feedVector (c : FeedCase) : Json :=
     | some t => [("reordered", specificationToJson t), ("reorderedText", Json.str (describeSpecification t)),
       ("reorderedSameKeys", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t))),
       ("reorderedSameKeysAsWritten", Json.bool (sameSet (keys buildFeeds c.spec) (keys buildFeeds t))),
-      ("reorderedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t)))]
+      ("reorderedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t))),
+      ("reorderedIsWriting", Json.bool (c.spec.isWritingOf t))]
   -- The same read with its conditions on other matches (option B): whether
   -- its feeds have the same keys, placed and cut at what each condition
   -- depends on, and cut there unplaced.
@@ -309,11 +338,13 @@ def feedVector (c : FeedCase) : Json :=
     | some t => [("moved", specificationToJson t), ("movedText", Json.str (describeSpecification t)),
       ("movedSameKeys", Json.bool (sameSet (keys placedFeeds c.spec) (keys placedFeeds t))),
       ("movedSameKeysUnplaced", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t))),
-      ("movedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t)))]
+      ("movedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t))),
+      ("movedIsWriting", Json.bool (c.spec.isWritingOf t))]
   let rewritten := match c.rewritten with
     | none => []
     | some t => [("rewritten", specificationToJson t), ("rewrittenText", Json.str (describeSpecification t)),
-      ("rewrittenSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t)))]
+      ("rewrittenSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t))),
+      ("rewrittenIsWriting", Json.bool (c.spec.isWritingOf t))]
   Json.mkObj [
     ("name", c.name),
     ("description", c.description),

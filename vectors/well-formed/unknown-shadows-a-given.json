@@ -14,5 +14,9 @@
  "source": "SpecificationParser.parseMatch: The name ... has already been used",
  "name": "unknown-shadows-a-given",
  "expected":
- {"wellFormed": false, "productFree": true, "connected": true, "bridged": true},
+ {"wellFormed": false,
+  "productFree": true,
+  "givensNamedOnce": true,
+  "connected": true,
+  "bridged": true},
  "description": "A match declares a label that is already a given."}

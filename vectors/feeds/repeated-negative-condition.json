@@ -43,6 +43,7 @@
  {"rewrittenText":
   "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
   "rewrittenSameKeysCanon": true,
+  "rewrittenIsWriting": false,
   "rewritten":
   {"projection": {"type": "fact", "label": "d"},
    "matches":

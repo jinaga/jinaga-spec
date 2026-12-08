@@ -14,5 +14,9 @@
  "source": "the reserved-label rule",
  "name": "given-uses-a-reserved-label",
  "expected":
- {"wellFormed": false, "productFree": true, "connected": true, "bridged": true},
+ {"wellFormed": false,
+  "productFree": true,
+  "givensNamedOnce": true,
+  "connected": true,
+  "bridged": true},
  "description": "A given begins with `__`."}

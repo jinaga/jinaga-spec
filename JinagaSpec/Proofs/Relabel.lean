@@ -209,21 +209,24 @@ def labelsOf (ms : List Match) : List Name := declaredInMatches ms ++ usedInMatc
 theorem labelsOf_relabel (ms : List Match) : labelsOf (ms.map (relabelMatch f)) = (labelsOf ms).map f := by
   rw [labelsOf, labelsOf, ← relabelMatches_eq, declaredInMatches_relabel, usedInMatches_relabel, List.map_append]
 
+/-- **What every renaming that fixes `E` fixes holds only `E`'s names.** -/
+theorem mem_of_fixed {E L : List Name} (h : ∀ φ : Name → Name, (∀ y ∈ E, φ y = y) → L.map φ = L) :
+    ∀ x ∈ L, x ∈ E := fun x hx => by
+  let φ : Name → Name := fun y => if y ∈ E then y else y ++ "_"
+  have hfix := eq_of_map_eq_self (h φ fun y hy => by simp only [φ, hy, ite_true]) x hx
+  refine Classical.byContradiction fun hn => ?_
+  have := congrArg String.length (hfix.symm.trans (show φ x = x ++ "_" by simp only [φ, hn, ite_false]))
+  simp at this
+
 /-- **What every renaming of a specification renames with it names only its
 labels**: a list of labels that each legal renaming fixing the specification
 fixes holds only its labels and its givens' names. -/
 theorem mem_labels_of_natural {s : Specification} {l : List Name}
     (h : ∀ φ, s.LegalRenaming φ → s.relabel φ = s → l.map φ = l) {x : Name} (hx : x ∈ l) :
-    x ∈ s.labelsIn ++ s.given.map (·.name) := by
-  let φ : Name → Name := fun y => if y ∈ s.labelsIn ++ s.given.map (·.name) then y else x ++ "_"
-  have hφ : ∀ y ∈ s.labelsIn ++ s.given.map (·.name), φ y = y := fun y hy => by simp only [φ, hy, ite_true]
-  have hl := eq_of_map_eq_self (h φ ⟨fun l hl => hφ _ (List.mem_append_right _ (List.mem_map_of_mem hl)),
+    x ∈ s.labelsIn ++ s.given.map (·.name) :=
+  mem_of_fixed (fun φ hφ => h φ ⟨fun l hl => hφ _ (List.mem_append_right _ (List.mem_map_of_mem hl)),
     fun a ha b hb e => by rwa [hφ a ha, hφ b hb] at e⟩
     (Specification.relabel_of_id fun y hy => hφ y (List.mem_append_left _ hy))) x hx
-  by_cases hy : x ∈ s.labelsIn ++ s.given.map (·.name)
-  · exact hy
-  · have := congrArg String.length (hl.symm.trans (show φ x = x ++ "_" by simp only [φ, hy, ite_false]))
-    simp at this
 
 /-- **A partial feed names only the specification's labels.** -/
 theorem partialFeeds_labels {s : Specification} {F : List Match} (hF : F ∈ partialFeeds s) {x : Name}

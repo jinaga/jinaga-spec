@@ -24,6 +24,10 @@
  "splitSpecificationSpec: should split path when existential condition exists",
  "name": "existential-uses-the-enclosing-unknown",
  "expected":
- {"wellFormed": true, "productFree": true, "connected": true, "bridged": true},
+ {"wellFormed": true,
+  "productFree": true,
+  "givensNamedOnce": true,
+  "connected": true,
+  "bridged": true},
  "description":
  "An existential condition joins the unknown of the match it belongs to. That unknown is in scope inside it, and only there."}

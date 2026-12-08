@@ -18,5 +18,9 @@
  "source": "the baseline",
  "name": "composite-projection",
  "expected":
- {"wellFormed": true, "productFree": true, "connected": true, "bridged": true},
+ {"wellFormed": true,
+  "productFree": true,
+  "givensNamedOnce": true,
+  "connected": true,
+  "bridged": true},
  "description": "A composite projection names a given and a top-level unknown."}

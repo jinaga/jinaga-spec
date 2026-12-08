@@ -28,6 +28,7 @@
  "expected":
  {"wellFormed": true,
   "productFree": false,
+  "givensNamedOnce": true,
   "connected": false,
   "bridged": true},
  "description":

@@ -78,7 +78,7 @@ canonical order (`canonFeeds`: renamed apart, ordered, collapsed, ordered
 again, and cut as written), each joined by its path conditions, its positive
 conditions' matches joined in, a given joining nothing. That every writing
 of a read has feeds of the same keys is proved for reads whose givens are
-named once (`canonFeeds_writing`, on the invariance branch). A connected
+named once (`canonFeeds_writing`). A connected
 case that violates one says so in `violates` (`tagged-documents-product`,
 `child-joined-only-through-a-given`, `sibling-notes-share-a-name`,
 `documents-unless-the-group-is-closed`,

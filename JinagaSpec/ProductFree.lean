@@ -29,7 +29,7 @@ refuses a specification some of whose feeds would be products. Two checks:
 never a condition's host or the order of the matches. `Bridged` reads the
 canonical order, which every writing of a read has (`canonFeeds_writing`,
 for reads whose givens are named once), so two writings of one read are
-decided alike. It replaced a check on each negative condition's level, the
+decided alike (`bridged_writing`). It replaced a check on each negative condition's level, the
 units it names and those that do not depend on them (`bridge`), which read
 the whole level and so counted units placed after the condition: it accepted
 the product above (`docs/findings.md`, "Fix F").

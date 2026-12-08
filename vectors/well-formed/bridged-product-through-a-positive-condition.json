@@ -67,6 +67,10 @@
  "source": "jinaga/jinaga-spec#156",
  "name": "bridged-product-through-a-positive-condition",
  "expected":
- {"wellFormed": true, "productFree": true, "connected": true, "bridged": false},
+ {"wellFormed": true,
+  "productFree": true,
+  "givensNamedOnce": true,
+  "connected": true,
+  "bridged": false},
  "description":
  "A group's authors with a profile, its boards' messages unless deleted, and its hubs with a link of an author and a board (`linkedAuthorsAndBoards`, jinaga-spec#156). Product-free, since the link joins the author to the board. Not bridged: in canonical order the author comes first (it is named by two positive conditions), then the board, the message and the hub, and the link, a positive condition on the hub, the last match it names, comes after the deletion. The deletion's excluding feed, {a, p, b, m, d}, joins the author to the board only through the given: a product of the group's authors and its boards' messages' deletions. The check on the whole level, which `Bridged` replaced, counted the link and accepted it (`docs/findings.md`, \"Fix F\")."}

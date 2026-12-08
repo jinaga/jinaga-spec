@@ -12,7 +12,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDistinctLabelsDeep, withDistinctLabels } from "./distinct-labels.ts";
 import { buildFeeds } from "./feed-builder.ts";
-import { isBridged, isConnectedDeep, isProductFree, isWellFormed } from "./well-formed.ts";
+import { givensNamedOnce, isBridged, isConnectedDeep, isProductFree, isWellFormed } from "./well-formed.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const jinagaJs = resolve(process.env.JINAGA_JS ?? join(here, "../../../jinaga.js"));
@@ -134,6 +134,7 @@ for (const file of wellFormedFiles) {
     // registers a product's feeds.
     if (isProductFree(vector.specification) !== vector.expected.productFree) wrong.push("reference isProductFree");
     if (isBridged(vector.specification) !== vector.expected.bridged) wrong.push("reference isBridged");
+    if (givensNamedOnce(vector.specification) !== vector.expected.givensNamedOnce) wrong.push("reference givensNamedOnce");
     const connects = vector.expected.wellFormed ? jinagaConnects(vector.specification) : vector.expected.connected;
     if (connects !== vector.expected.connected) {
         if (jinagaRefusesUnusedGiven.has(vector.name) && !connects) {

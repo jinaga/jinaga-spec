@@ -405,18 +405,24 @@ last checked; check the issue before acting on one.
   (`Specification.inCanonOrder`; collapsing first broke invariance,
   `repeated-condition-on-two-matches`, `repeated-condition-counted-twice`).
   Ported (`ports/typescript/canon-order.ts`); every feed vector carries
-  `canonFeeds`; nine mutants of the order, each caught by a named vector.
+  `canonFeeds`; eleven mutants of the order, each caught by a named vector.
   Proved (`Proofs/CanonOrder.lean`): `canonOrder_reads`, `canonLevel_rooted`,
   `canonOrder_descendants`, and so `canonFeeds_nodup`, `canonFeeds_defer` (in
   canonical order), and, for walkable descendants and a fresh, settled batch,
-  `canonFeeds_cover` and `canonFeed_converges`. Not proved: invariance under
-  reordering and condition moves (`Specification.Rewrites` plus moves)
-  together with each `ReadStep` (checked only on the eleven feed vectors and two
-  established rules that carry another writing), need-based
+  `canonFeeds_cover` and `canonFeed_converges`. Proved
+  (`Proofs/CanonWriting.lean`): `canonFeeds_writing`, every writing
+  (`Specification.WritingOf`, renamed apart, decided by `isWritingOf`) of a
+  read whose descendants are well formed and whose givens are named once
+  (`givensNamedOnce`) has `canonFeeds` of the same keys (`readKey`), feed
+  for feed; seven of the eleven order mutants break it on a named vector,
+  and two more are proved to keep it. Not proved: invariance together with
+  each `ReadStep` (a collapse is not a writing; checked only on the feed
+  vectors and two established rules that carry another writing), need-based
   deferral, T6/K2 and `Rule.LosesNoFeed`. **Fix F** (decided 2026-12-08):
   `Bridged s` is now "every feed of `canonFeeds s` is joined" (`isBridged`,
-  `isBridged_iff`), so no feed of a bridged specification is a product, by
-  definition; the check on each condition's level it replaces accepted a
+  `isBridged_iff`), so no feed of a bridged specification is a product
+  (`canonFeeds_joined`, by definition), and every writing of a read is
+  bridged alike (`bridged_writing`); the check on each condition's level it replaces accepted a
   product (`bridged-product-through-a-positive-condition`: a join through a
   positive condition placed after the condition). The developer's rule:
   every unknown is joined to the others, not only through a given; and no
