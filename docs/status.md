@@ -429,8 +429,11 @@ last checked; check the issue before acting on one.
   every unknown is joined to the others, not only through a given; and each
   negative condition is joined to the matches it does not depend on.
   ("Documents unless the group is closed" is refused: join the closure
-  through a match, or read it separately.) Both checks read the
-  specification renamed apart. `Specification.place` (`Place.lean`) moves each existential condition to
+  through a match, or read it separately.) `isProductFree` reads the
+  specification renamed apart; `isBridged`, since 2026-12-08, the
+  specification in canonical order (`Specification.inCanonOrder`): read as
+  written, it turned on which end a path condition is written on
+  (`bridged-reads-the-canonical-order`). `Specification.place` (`Place.lean`) moves each existential condition to
   the last match of its level it names; `placedFeeds` cuts the placed
   specification at what each condition depends on. Checked on the feed
   vectors, with three placement mutants and two cut mutants (options 3 and

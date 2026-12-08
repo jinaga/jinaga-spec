@@ -82,6 +82,8 @@ def productMutants : List (String × (Specification → Bool)) := [
   ("no bridged check", isProductFree),
   ("a negative condition need only be joined to the whole level", fun s => isProductFree s &&
     s.levels.all fun x => (negativesOf x.2).all fun ns => isLinked (x.1 ++ level x.2 ++ level ns)),
+  ("dependents read as written, not in canonical order", fun s => isProductFree s &&
+    (withDistinctLabels s).levels.all fun x => (negativesOf x.2).all fun ns => isLinked (bridge x.1 x.2 ns)),
   ("read by name, not renamed apart", fun s =>
     s.levels.all (fun x => isLinked (x.1 ++ level x.2)) &&
       s.levels.all fun x => (negativesOf x.2).all fun ns => isLinked (bridge x.1 x.2 ns))]

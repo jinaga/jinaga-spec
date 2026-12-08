@@ -1,4 +1,4 @@
-{"violates": ["bridged"],
+{"violates": [],
  "text":
  "(g: Group, u: Jinaga.User) {\n    a: Author [\n        a->user: Jinaga.User = u\n        !E {\n            x: Ban [\n                x->author: Author = a\n            ]\n        }\n    ]\n    d: Document [\n        d->group: Group = g\n    ]\n    c: Comment [\n        c->doc: Document = d\n        c->author: Author = a\n    ]\n} => c\n",
  "specification":
@@ -41,6 +41,6 @@
  "source": "RR-4, jinaga/jinaga-spec#94",
  "name": "rule-feed-not-joined",
  "expected":
- {"wellFormed": true, "productFree": true, "connected": true, "bridged": false},
+ {"wellFormed": true, "productFree": true, "connected": true, "bridged": true},
  "description":
- "The comments on a group's documents by a user's authors not banned, the author written first (`commentsByAuthor`, RR-4). Connected as written: the feed that stops at the ban holds only the author. But every unknown is joined to the others through the comment, which depends on the author the ban names: the ban's units and the document, which does not depend on the author, are joined only through it. Written with the document first, the same read is not connected, so it is not bridged, whichever order it is written in."}
+ "The comments on a group's documents by a user's authors not banned, the author written first (`commentsByAuthor`, RR-4). Connected as written: the feed that stops at the ban holds only the author. But every unknown is joined to the others through the comment, which depends on the author the ban names: the ban's units and the document, which does not depend on the author, are joined only through it. Written with the document first, the same read is not connected. Read as written, it is not bridged; read in canonical order, as `isBridged` reads it, the document and the comment come first and the author, found from the comment, depends on it, so the ban's excluding feed holds the document, the comment and the author, joined: bridged."}
