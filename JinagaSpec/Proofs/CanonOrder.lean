@@ -1087,8 +1087,7 @@ theorem canonOrder_collapse {s : Specification} (h : ∀ d ∈ s.descendants, We
 
 theorem inCanonOrder_descendants {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) :
     ∀ d ∈ s.inCanonOrder.descendants, WellFormed d ∧ DistinctLabels d := fun d hd =>
-  have h := canonOrder_descendants (canonOrder_collapse fun d hd =>
-    ⟨withDistinctLabels_descendants_wellFormed hwf d hd, withDistinctLabels_distinct s d hd⟩) d hd
+  have h := canonOrder_descendants (canonOrder_collapse (withDistinctLabels_ready hwf)) d hd
   ⟨h.1, h.2.1⟩
 
 theorem canonFeeds_nodup {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) :
@@ -1114,14 +1113,14 @@ theorem canonOrder_rooted {s : Specification} (h : ∀ d ∈ s.descendants, Well
 theorem inCanonOrder_rooted {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList) :
     ∀ d ∈ s.inCanonOrder.descendants, RootedMatches d.matchList :=
-  have h := fun d hd => And.intro (withDistinctLabels_descendants_wellFormed hwf d hd) (withDistinctLabels_distinct s d hd)
+  have h := withDistinctLabels_ready hwf
   canonOrder_rooted (canonOrder_collapse h)
     (Specification.collapse_rooted (canonOrder_rooted h (withDistinctLabels_rooted hr)))
 
 /-- The specification in canonical order reads what it reads. -/
 theorem inCanonOrder_reads {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) (G : Graph)
     (env : Env) (r : Result) : s.inCanonOrder.Reads G env r ↔ s.Reads G env r := by
-  have h := fun d hd => And.intro (withDistinctLabels_descendants_wellFormed hwf d hd) (withDistinctLabels_distinct s d hd)
+  have h := withDistinctLabels_ready hwf
   have hc := fun d hd => canonOrder_descendants h d hd
   rw [Specification.inCanonOrder, canonOrder_reads (canonOrder_collapse h), reads_iff_readsOf,
     Specification.collapse_readsOf (fun d hd => (hc d hd).1) (fun d hd => (hc d hd).2.1), ← reads_iff_readsOf,

@@ -61,10 +61,13 @@ conditions are sorted by their other end's place in the context, then roles;
 its existential conditions negative first, then by the structure of their
 matches, then by the labelling.
 
-What the canonical order reads of a specification is the same for every
-writing of it, but the labelling, which decides the ties, is canonical only
-up to the specification's symmetries: that every writing has feeds of the
-same keys is not yet proved. Written in the same portable subset as
+`canonOrder` alone does not read the same of every writing: criterion (b)
+counts a condition written twice as two (`repeated-condition-counted-twice`).
+What `Specification.inCanonOrder` reads, the specification ordered,
+collapsed and ordered again, is meant to be the same for every writing, but
+the labelling, which decides the ties, is canonical only up to the
+specification's symmetries: that every writing has feeds of the same keys is
+checked on the vectors, not proved. Written in the same portable subset as
 `Split.lean`.
 -/
 namespace JinagaSpec

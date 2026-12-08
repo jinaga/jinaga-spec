@@ -6546,10 +6546,11 @@ order of each; 25 had more than one under `dependentFeeds` unplaced.
 * Option 5, every condition walked before in the unit kept as a filter:
   `deleted-or-archived`, `archived-or-deleted` (the two orders' keys differ).
 * A given joining the level (`productFree` mutant): `tagged-documents-product`,
-  `child-joined-only-through-a-given`, `rule-feed-not-joined`.
-* No `isBridged`, or bridging to the whole level: `rule-feed-not-joined`
-  (since `isBridged` reads the canonical order:
-  `deletion-joined-through-a-label`).
+  `child-joined-only-through-a-given`, `sibling-notes-share-a-name`,
+  `documents-unless-the-group-is-closed`, `deletion-joined-through-a-label`.
+* No `isBridged`, or bridging to the whole level:
+  `deletion-joined-through-a-label` (`rule-feed-not-joined` caught both
+  until `isBridged` read the canonical order, which bridges it).
 * Option 4 (the path closure of what a condition names, without states) is
   the existing mutant "a needed match without the states of its conditions",
   caught by `hidden-comment-on-a-deleted-document`.
@@ -6561,8 +6562,8 @@ feed keys of a read are invariant under each `ReadStep` and under placement.
 
 **jinaga.js.** jinaga.js makes neither check: `run-vectors.ts` requires it to
 build and register the feeds of every well-formed, connected vector, and it
-does for `tagged-documents-product`, `child-joined-only-through-a-given` and
-`rule-feed-not-joined`. Its distribution rules intersect a product's feeds
+does for `tagged-documents-product` and `child-joined-only-through-a-given`.
+Its distribution rules intersect a product's feeds
 with the rule's (`intersectSpecificationWithDistributionRule`,
 `src/specification/specification-intersection.ts`), which option B would
 refuse instead. Recorded only; not filed.

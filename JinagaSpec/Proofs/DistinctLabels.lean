@@ -18,7 +18,8 @@ so it is the new name of nothing else in scope, and binding it keeps two
 solutions in correspondence (`Corresponds.bind`).
 
 * `withDistinctLabels_distinct`: every descendant declares each label once,
-  whatever the specification.
+  whatever the specification; with `withDistinctLabels_descendants_wellFormed`,
+  `withDistinctLabels_ready`.
 * `withDistinctLabels_wellFormed`, `withDistinctLabels_descendants_wellFormed`,
   `withDistinctLabels_rooted`: the other hypotheses of the feed theorems are
   kept.
@@ -708,6 +709,13 @@ theorem withDistinctLabels_distinct (s : Specification) :
   have hst := (renameMatches_state id { taken := s.labelsOf, declared := s.given.map (·.name) } s.matchList).1
   exact renameProjection_distinct _ _ _ _ _ (renameMatches_inv hi _) hn fun z hz => by
     rw [hst]; exact List.mem_append_left _ (List.mem_reverse.mpr hz)
+
+/-- Renamed apart, every descendant of a specification whose descendants are
+well formed is well formed and declares each label once: the two hypotheses
+of the feed theorems. -/
+theorem withDistinctLabels_ready {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) :
+    ∀ d ∈ (withDistinctLabels s).descendants, WellFormed d ∧ DistinctLabels d := fun d hd =>
+  ⟨withDistinctLabels_descendants_wellFormed hwf d hd, withDistinctLabels_distinct s d hd⟩
 
 /-- **Renaming keeps results** of the projection's rows. -/
 theorem withDistinctLabels_evaluate {s : Specification} (h : WellFormed s) (g : Graph) (env : Env) :

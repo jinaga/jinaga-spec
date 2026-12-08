@@ -113,7 +113,8 @@ theorem feeds_local {s : Specification} (hwf : ∀ d ∈ s.descendants, WellForm
   obtain ⟨d, hd, hfd⟩ := mem_buildFeeds.mp hfm
   obtain ⟨hfd', -⟩ := List.mem_filter.mp hfd
   obtain ⟨F, hF, rfl⟩ := List.mem_map.mp hfd'
-  exact flatFeeds_local (withDistinctLabels_descendants_wellFormed hwf d hd) (withDistinctLabels_distinct s d hd)
+  obtain ⟨hw, hdl⟩ := withDistinctLabels_ready hwf d hd
+  exact flatFeeds_local hw hdl
     (withDistinctLabels_rooted hr d hd) hf henv
     (fun f1 hf1 id hid => hdel id (List.mem_flatMap.mpr ⟨f1, mem_buildFeeds.mpr ⟨d, hd, hf1⟩, hid⟩)) F hF σ
 
