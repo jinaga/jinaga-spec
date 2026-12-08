@@ -6,11 +6,12 @@
 // `buildFeeds` accepts it, whether its feeds are product-free and bridged and
 // cut as written agree with the canonical order (by `readKey`, in a worker
 // with a time budget), the refusals of the chain rule (`chain`, the first
-// tier, ../../ports/typescript/chain.ts), the refusals of the context-chain
-// rule on the specification renamed apart (`contextChain`, the fourth tier,
+// tier, ../../ports/typescript/chain.ts) and of the polar chain rule
+// (`polarChain`, the second), the refusals of the context-chain rule on the
+// specification renamed apart (`contextChain`, the fourth tier,
 // context-chain.ts) and, where it accepts, whether the renamed specification's
 // path conditions sorted (`sortPaths`) and cut as written give the canonical
-// feeds (`ctxSorted`) and their keys (`ctxKeys`), and, for the stages after it, the
+// feeds (`ctxSorted`) and their keys (`ctxKeys`), and, for the stages after them, the
 // reasons the phase-0 classifier (`walkReasons`) refuses it under each
 // relaxation (`tiers`). The classifier reads the specification renamed apart.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -25,7 +26,7 @@ const { canonFeedsOf } = await imp("canon-order.ts");
 const { readKey } = await imp("established.ts");
 const { reduceGivenConditions } = await imp("inverse-candidates.ts");
 const { withDistinctLabels } = await imp("distinct-labels.ts");
-const { conditionedChainErrors } = await imp("chain.ts");
+const { conditionedChainErrors, conditionedPolarChainErrors } = await imp("chain.ts");
 const { contextChainErrors, sortPaths } = await imp("context-chain.ts");
 const { writtenFeedsOf } = await imp("feed-builder.ts");
 const { isDeepStrictEqual } = await import("node:util");
@@ -183,6 +184,7 @@ for (const line of readFileSync(corpusPath, "utf8").split("\n")) {
     catch (e: any) { r.accepted = false; r.refusal = String(e.message).slice(0, 80); }
     if (r.accepted) Object.assign(r, await feedFacts(reduced));
     r.chain = conditionedChainErrors(structuredClone(spec)).map((e: any) => e.clause);
+    r.polarChain = conditionedPolarChainErrors(structuredClone(spec)).map((e: any) => e.clause);
     const renamed = withDistinctLabels(structuredClone(reduced));
     r.contextChain = contextChainErrors(structuredClone(renamed)).map((e: any) => e.clause);
     if (r.accepted && r.contextChain.length === 0 && !r.timeout) {

@@ -450,19 +450,25 @@ def checkDistinctLabels (c : DistinctLabelsCase) : IO Unit := do
     if feedReady c.spec != (describeSpecification s == describeSpecification c.spec) then
       throw <| IO.userError s!"distinct-labels case {c.name}: renamed exactly when it repeats no label, or not"
 
-/-! ## Chain vectors (jinaga-spec#165, T1) -/
+/-! ## Chain vectors (jinaga-spec#165, T1 and T2) -/
 
 /-- What a mutant of the chain rule changes. Each is a plausible wrong
-rule; some case of `chainCases` must decide it otherwise (`checkChainCases`).
-Dropping the requirement that an existential condition name only its host
-(clause 2), keeping that it have a match, is not among them: it changes
-nothing (`chain_freeLabels`). -/
+rule; some case of `chainCases` (`polar` false) or `polarCases` (`polar`
+true) must decide it otherwise (`checkChainCases`). Dropping the requirement
+that an existential condition name only its host (clause 2), keeping that it
+have a match, is not among them: it changes nothing (`chain_freeLabels`). -/
 structure ChainMutant where
+  /-- The rule is the polar chain's (clause 3'), not the chain's. -/
+  polar : Bool := false
   childMayJoinGiven : Bool := false
   joinAnyEarlier : Bool := false
   pathAnywhere : Bool := false
   noClause3 : Bool := false
   negativesOnly : Bool := false
+  positivesOnly : Bool := false
+  negativeFirst : Bool := false
+  positiveFirst : Bool := false
+  flattenedNegatives : Bool := false
   emptyExistential : Bool := false
   lastEnclosing : Bool := false
   beforeReduction : Bool := false
@@ -479,7 +485,19 @@ partial def mutantMatches (mu : ChainMutant) (targets earlier : List Name) : Lis
         | .path pc :: tl => allowed.contains pc.labelRight && (pathsOf tl).isEmpty
         | _ => false
     let es := cs.filterMap fun | .existential e ms => some (e, ms) | .path _ => none
-    let c3 := mu.noClause3 || (if mu.negativesOnly then (es.filter (!·.1)).length ≤ 1 else es.length ≤ 1)
+    let pos := (es.filter (·.1)).length
+    -- The negative conditions of the match, and, `flattenedNegatives`, of the
+    -- matches its positive conditions lift into its level.
+    let neg := (es.filter (!·.1)).length + if mu.flattenedNegatives then
+      ((es.filter (·.1)).flatMap fun (_, ms) => ms.flatMap fun m => m.conditions.filter fun
+        | .existential false _ => true | _ => false).length else 0
+    let order := es.map (·.1)
+    let c3 := mu.noClause3 ||
+      if mu.negativesOnly then neg ≤ 1
+      else if mu.positivesOnly then pos ≤ 1
+      else if mu.polar then pos ≤ 1 && neg ≤ 1 &&
+        (!mu.negativeFirst || order != [true, false]) && (!mu.positiveFirst || order != [false, true])
+      else es.length ≤ 1
     let c2 := es.all fun (e, ms) => (mu.emptyExistential || !ms.isEmpty) &&
       (Condition.existential e ms).freeLabels.all (· == u.name) && mutantMatches mu [u.name] [] ms
     c1 && c2 && c3 && mutantMatches mu [u.name] (earlier ++ [u.name]) rest
@@ -507,61 +525,83 @@ def chainMutants : List (String × ChainMutant) := [
   ("a child joins the last match of the level enclosing it (variant B)", { lastEnclosing := true }),
   ("checked before the givens' conditions are reduced", { beforeReduction := true })]
 
+/-- The mutants of clause 3', the polar chain's. -/
+def polarMutants : List (String × ChainMutant) := [
+  ("the first tier's clause 3: one existential condition", {}),
+  ("no limit on a match's existential conditions", { polar := true, noClause3 := true }),
+  ("any number of positive conditions (the issue's T2)", { polar := true, negativesOnly := true }),
+  ("any number of negative conditions", { polar := true, positivesOnly := true }),
+  ("the negative condition must be written first", { polar := true, negativeFirst := true }),
+  ("the positive condition must be written first", { polar := true, positiveFirst := true }),
+  ("count the negative conditions a positive one lifts into the level", { polar := true, flattenedNegatives := true })]
+
 def chainErrorToJson (e : ChainError) : Json :=
   Json.mkObj [
     ("clause", match e.clause with
-      | .joinsBefore => "joinsBefore" | .namesOnlyHost => "namesOnlyHost" | .oneExistential => "oneExistential"),
+      | .joinsBefore => "joinsBefore" | .namesOnlyHost => "namesOnlyHost" | .oneExistential => "oneExistential"
+      | .onePerPolarity => "onePerPolarity"),
     ("label", e.label), ("names", Json.arr (e.names.map Json.str).toArray)]
 
-def chainVector (c : ChainCase) : Json :=
+/-- `chainErrors`, or `polarChainErrors` if `polar`. -/
+def chainErrorsOf (polar : Bool) (c : ConditionedSpecification) : List ChainError :=
+  if polar then c.polarChainErrors else c.chainErrors
+
+def chainVector (polar : Bool) (c : ChainCase) : Json :=
   let s := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
   Json.mkObj [
     ("name", c.name), ("description", c.description), ("source", c.source),
     ("specification", conditionedToJson c.spec), ("text", describeConditioned c.spec),
     ("reduced", specificationToJson s),
-    ("chain", isChain s), ("apart", s.isApart),
+    (if polar then "polarChain" else "chain", (chainErrorsBy polar s).isEmpty), ("apart", s.isApart),
     ("writtenEqualsCanonical", !c.differs),
     ("renamed", specificationToJson (withDistinctLabels s)),
     ("errors", Json.arr (c.errors.map chainErrorToJson).toArray)]
 
 /-- The theorems of `Proofs/Chain.lean` and `Proofs/ChainFeeds.lean` on each
-case, and each mutant of the rule caught by some case. -/
-def checkChainCases : IO Unit := do
-  for cl in [ChainClause.joinsBefore, .namesOnlyHost, .oneExistential] do
-    unless chainCases.any (·.errors.any (·.clause == cl)) do
+case, and each mutant of the rule caught by some case: the chain's
+(`polar` false) or the polar chain's. -/
+def checkChainCases (polar : Bool) (cases : List ChainCase) (mutants : List (String × ChainMutant))
+    (clauses : List ChainClause) : IO Unit := do
+  for cl in clauses do
+    unless cases.any (·.errors.any (·.clause == cl)) do
       throw <| IO.userError s!"no chain vector breaks {repr cl}"
-  unless chainCases.any fun c => c.spec.given.any (!·.2.isEmpty) do
-    throw <| IO.userError "no chain vector has a condition on a given"
-  for c in chainCases do
+  for c in cases do
     let s := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
-    unless c.spec.chainErrors == c.errors do
+    let tier := fun t => (chainErrorsBy polar t).isEmpty
+    unless chainErrorsOf polar c.spec == c.errors do
       throw <| IO.userError s!"chain case {c.name}: the refusals are not the case's"
-    unless mutantIsChain {} c.spec == isChain s do
+    unless mutantIsChain { polar } c.spec == tier s do
       throw <| IO.userError s!"chain case {c.name}: the unmutated rule decides it otherwise"
     let keys := fun (fs : List Specification) => fs.map Specification.readKey
     if (keys (buildFeeds s) != keys (canonFeeds s)) != c.differs then
       throw <| IO.userError s!"chain case {c.name}: the feeds cut as written are canonical: {!c.differs}, not as the case says"
-    if isChain s && !s.isApart then
-      -- `chain_tier_renamed`: renamed apart, it is a chain apart.
+    if tier s && !s.isApart then
+      -- `polarChain_tier_renamed`: renamed apart, it is in the tier, apart.
       let t := withDistinctLabels s
-      unless isChain t && t.isApart && keys (buildFeeds t) == keys (canonFeeds s) do
-        throw <| IO.userError s!"chain case {c.name}: renamed apart, it is not a chain apart with the canonical keys"
-    if isChain s && s.isApart then
+      unless tier t && t.isApart && keys (buildFeeds t) == keys (canonFeeds s) do
+        throw <| IO.userError s!"chain case {c.name}: renamed apart, it is not in the tier apart with the canonical keys"
+    if tier s && s.isApart then
       -- `chain_canonFeeds` and `chain_bridged`.
       unless (buildFeeds s).map describeSpecification == (canonFeeds s).map describeSpecification do
         throw <| IO.userError s!"chain case {c.name}: the feeds cut as written are not canonical"
       unless isBridged s do
         throw <| IO.userError s!"chain case {c.name} has a product feed"
+      -- `Specification.inCanonOrder_chainBy`.
+      unless describeSpecification s.inCanonOrder == describeSpecification s.positivesLast do
+        throw <| IO.userError s!"chain case {c.name}: in canonical order it is not as written, positives last"
       -- Argued, not proved (docs/findings.md): on a chain, cutting each
       -- excluding feed at what its condition depends on cuts it as written.
       unless (dependentFeeds s).map describeSpecification == (buildFeeds s).map describeSpecification do
         throw <| IO.userError s!"chain case {c.name}: the dependent feeds differ from the feeds as written"
-  for (label, mu) in chainMutants do
-    let catches := chainCases.filter fun c =>
-      mutantIsChain mu c.spec != isChain (reduceGivenConditions (givenConditionsLabel c.spec) c.spec)
+    -- `isChain_polar`.
+    if isChain s && !isPolarChain s then
+      throw <| IO.userError s!"chain case {c.name} is a chain and not a polar chain"
+  for (label, mu) in mutants do
+    let catches := cases.filter fun c =>
+      mutantIsChain mu c.spec != (chainErrorsBy polar (reduceGivenConditions (givenConditionsLabel c.spec) c.spec)).isEmpty
     if catches.isEmpty then
       throw <| IO.userError s!"no chain vector catches the mutant \"{label}\""
-    IO.println s!"  chain mutant \"{label}\": caught by {catches.map (·.name)}"
+    IO.println s!"  {if polar then "polar chain" else "chain"} mutant \"{label}\": caught by {catches.map (·.name)}"
 
 /-! ## Context-chain vectors (jinaga-spec#165, T4) -/
 
@@ -1707,9 +1747,16 @@ def main (args : List String) : IO Unit := do
     IO.FS.writeFile (distinctDir / s!"{c.name}.json") ((distinctLabelsVector c).pretty ++ "\n")
   let chainDir := root / "chain"
   IO.FS.createDirAll chainDir
-  checkChainCases
+  checkChainCases false chainCases chainMutants [.joinsBefore, .namesOnlyHost, .oneExistential]
+  unless chainCases.any fun c => c.spec.given.any (!·.2.isEmpty) do
+    throw <| IO.userError "no chain vector has a condition on a given"
   for c in chainCases do
-    IO.FS.writeFile (chainDir / s!"{c.name}.json") ((chainVector c).pretty ++ "\n")
+    IO.FS.writeFile (chainDir / s!"{c.name}.json") ((chainVector false c).pretty ++ "\n")
+  let polarDir := root / "polar-chain"
+  IO.FS.createDirAll polarDir
+  checkChainCases true (polarCases ++ chainCases.filter (·.errors.isEmpty)) polarMutants [.onePerPolarity]
+  for c in polarCases do
+    IO.FS.writeFile (polarDir / s!"{c.name}.json") ((chainVector true c).pretty ++ "\n")
   let contextChainDir := root / "context-chain"
   IO.FS.createDirAll contextChainDir
   checkContextChainCases

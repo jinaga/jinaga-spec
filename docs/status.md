@@ -420,7 +420,14 @@ last checked; check the issue before acting on one.
   without it; a later stage should try to remove it), and no empty
   existential condition. Measured:
   jinaga.js 273/362, jinaga.net tests 57/75, docs 22/29, vectors 195/492
-  (`scripts/measure-tiers/run.sh`). T2 to T6 are open.
+  (`scripts/measure-tiers/run.sh`). T2 (polar chains, `isPolarChain`: one
+  positive and one negative existential condition per match, either order)
+  is proved on `claude/zealous-rubin-dxp9dk-t2-positives`:
+  `polarChain_tier`, with `canonFeeds s = buildFeeds s` and no
+  normalization (`inCanonOrder_chainBy`, `buildFeeds_positivesLast`); any
+  number of positive conditions, as the issue asked, was rejected (two tied
+  positive conditions order by labelling). Measured: jinaga.js 278/362,
+  others as T1. T3 to T6 are open.
 
 - jinaga-spec#165, T4 (2026-12-08), on
   `claude/zealous-rubin-dxp9dk-t4-joins`. `isContextChain`

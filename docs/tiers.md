@@ -18,7 +18,7 @@ tier accepts.
 | Stage | Tier | What it accepts | State |
 |---|---|---|---|
 | T1 | **Chain** (`isChain`, `JinagaSpec/Chain.lean`) | Each match joins the one before it, by its first and only path condition; an existential condition names only the match it is written on; at most one existential condition per match. | Proved (below). |
-| T2 | Positive conditions | Any number of positive existential conditions on a match, at most one negative. | Open. |
+| T2 | **Polar chain** (`isPolarChain`, `JinagaSpec/Chain.lean`) | T1 with clause 3 relaxed: at most one positive and at most one negative existential condition on a match, in either order. The issue asked for any number of positive conditions; see below. | Proved (below). |
 | T3 | Conditions on a given | A condition on a given, reduced onto a gate match (`reduceGivenConditions`), whose moved conditions name the given and not the gate. | Open. |
 | T4 | **Context chain** (`isContextChain`, `JinagaSpec/ContextChain.lean`) | A chain whose first match of each level may also join the level's context (the givens, the enclosing unknowns, an existential condition's host and the context of its level), its path conditions in any order, none written twice. Normalized by sorting each match's path conditions (`Specification.sortPaths`). | Proved (below). |
 | T5 | Several negative conditions | More than one negative condition on a match, in an order the canonical order fixes. | Open. |
@@ -158,6 +158,113 @@ are reported as additions to the decisions:
 | `s.Chain` | `isChain`, `chainErrors` | `isChain_iff`, `chainErrors_nil_iff` | `chain.ts` | `vectors/chain/`: one per clause (`names-earlier`, `child-joins-given`, `two-paths`, `path-not-first`; `names-second-outside`, `empty-existential`; `two-negatives`, `negative-and-positive`), and `given-condition` |
 | `s.Apart` | `Specification.isApart`; established by renaming apart (`withDistinctLabels_apart`) from well-formed descendants and givens named once | `Specification.isApart_iff` | `isApart` (`established.ts`), `withDistinctLabels` (`distinct-labels.ts`) | `reused-label`: a chain, not apart, feeds cut as written not canonical; renamed apart, a chain apart |
 
+## T2: polar chains
+
+A **polar chain** (`Specification.PolarChain`, `isPolarChain`) is a chain
+whose clause 3 is relaxed to:
+
+3'. **A match has at most one positive and at most one negative existential
+   condition**, in either order, each a polar chain from the match.
+
+Clauses 1 and 2 are T1's. The check is T1's, with clause 3 a parameter
+(`chainErrorsBy polar`; `chainErrors` is `chainErrorsBy false`,
+`polarChainErrors` is `chainErrorsBy true`), and its refusal names
+`onePerPolarity`. `polarChainErrors_nil_iff` and `isPolarChain_iff` prove it
+decides the predicate. The port is `ports/typescript/chain.ts`
+(`chainErrorsBy`); the vectors are `vectors/polar-chain/`.
+
+**Proved** (`Proofs/Chain.lean`, `Proofs/ChainFeeds.lean`,
+`Proofs/PositivesLast.lean`), of every polar chain apart:
+
+- `polarChain_tier`: `Bridged s` and `(buildFeeds s).map readKey =
+  (canonFeeds s).map readKey`, from `isApart s` and `isPolarChain s`;
+  `polarChain_tier_renamed`, the same as a client checks it, after renaming
+  apart.
+- `chain_canonFeeds` (now over `ChainBy polar`): `canonFeeds s = buildFeeds
+  s`, the same list. **No normalization is needed**, and nothing the client
+  cannot compute: the canonical order of a polar chain is the chain as
+  written with each match's positive condition moved after its negative one
+  (`Specification.inCanonOrder_chainBy`: `s.inCanonOrder =
+  s.positivesLast`), and the written cut reads a positive condition only
+  by lifting it into its host's level, wherever on the match it is written
+  (`buildFeeds_positivesLast`: `buildFeeds s.positivesLast = buildFeeds
+  s`, for every specification, not only chains). Nothing collapses: a
+  positive and a negative condition never share a repeat key
+  (`repeatKey_flag`).
+- `chain_hookedFeeds`, `chain_bridged` (over `ChainBy polar`): every match
+  of a feed but the first joins a match before it. A positive condition's
+  level is lifted into its host's level, hung from the host.
+- `Specification.Chain.polar`, `isChain_polar`: every chain is a polar
+  chain, so T1 is inside T2; `chain_tier` is now a corollary of
+  `polarChain_tier`.
+
+T1's `Specification.inCanonOrder_chain` (`s.inCanonOrder = s`) still holds,
+now a corollary of `inCanonOrder_chainBy` and
+`Specification.Chain.positivesLast_eq`: a T1 chain, with at most one
+existential condition on a match, has its positive conditions last already.
+
+**Argued, not proved: the cost of a positive condition.** A positive
+condition is a filter in the specification (`∃`), but a feed carries its
+level as joins: `flatten` lifts its matches into the host's level, so every
+feed holding the host also holds the positive condition's matches, hung
+from the host (`chain_hookedFeeds`). With T1's bound, a feed's tuples
+multiply by the number of witnesses one host fact has along the positive
+condition's path (one tuple per witness, where the read needs one), and
+a feed holding the host forks there (the next match and the positive
+condition's first both join the host). The positive condition adds no feed
+of its own; each negative condition inside it adds its excluding and
+restoring feeds. Measured with the port's written cut, with the positive
+conditions dropped for comparison: `item [E {tag}, !E {del}]` (jinaga.js
+`feedBuilderSpec.ts`, J169) has 2 feeds of 5 matches in all, against 2 of
+3; the Account/Mirror/Freeze read (J158, a positive condition whose match
+has a negative condition, beside a negative one) has 4 feeds of 12 matches,
+against 2 of 3; J160, its variant with a second level, 6 of 20 against 3
+of 5.
+
+### Decisions, with their reasons
+
+1. **At most one positive condition per match, not any number** (the
+   issue's T2 row). Two positive conditions on one match need an order
+   between them that a client can compute. The canonical order sorts them by
+   their structure under the canonical labelling (`arrange`, `condSortKey`),
+   and collapses a repeat; the written cut keeps their written order, which
+   matters as soon as either has a negative condition inside (its excluding
+   feed comes first). So `two-positives-sorted` (`E {c: Tag [!E {Untag}]},
+   E {b: Tag [!E {Del}]}`: canonical order puts the `Del` one first, and
+   exchanging the labels `b` and `c` does not change that, so the order comes
+   from the canonical labelling, not the names) has feeds cut as written that
+   differ from the canonical ones; written the other way round they agree.
+   `two-positives-repeated` and `two-positives-repeated-inner` differ too:
+   canonical order collapses the repeat, the written cut does not. A client
+   would have to compute the canonical labelling to know the order: T5's
+   question, not T2's. And no
+   specification in any corpus writes two: every one T2 adds over T1 writes
+   one positive condition beside one negative. The mutant that allows any
+   number of positive conditions (the issue's T2) is caught by
+   `two-positives-repeated`, `two-positives-repeated-inner`,
+   `two-positives-sorted`, `two-positives-distinct` and
+   `two-positives-and-negative`. `two-positives-distinct` (different
+   shapes, no inner negatives) has feeds that agree; it is refused all the
+   same, to keep clause 3' a count.
+2. **Either order.** jinaga.js writes `item [E {tag}, !E {del}]`, positive
+   first, and canonical order puts the negative first; the feeds agree
+   (`buildFeeds_positivesLast`). The mutants requiring the negative first
+   or the positive first are caught by `positive-then-negative` and
+   `negative-then-positive`.
+3. **Clause 3' counts the conditions written on the match**, not the
+   negative conditions a positive one lifts into the level: in
+   `positive-with-negative-beside-negative` (J158's shape) the flattened
+   level has two negative conditions, on different matches, and the feeds
+   agree. The mutant counting the lifted ones is caught by it and by
+   `polar-inside-negative`.
+
+### The hypothesis and its check
+
+| Hypothesis | Check | Proof | Port | Negative vector |
+|---|---|---|---|---|
+| `s.PolarChain` | `isPolarChain`, `polarChainErrors` | `isPolarChain_iff`, `polarChainErrors_nil_iff` | `chain.ts` (`chainErrorsBy`, `isPolarChain`) | `vectors/polar-chain/`: clause 3' (`two-positives-repeated`, `two-positives-repeated-inner`, `two-positives-sorted`, `two-positives-distinct`, `two-negatives`, `two-positives-and-negative`, `two-negatives-inside-positive`); clauses 1 and 2 are T1's check, whose vectors are `vectors/chain/` |
+| `s.Apart` | as T1 | `Specification.isApart_iff` | as T1 | `reused-label`; `polar-reused-label`, the reuse T2 newly allows (a positive and a negative condition on one match both declaring `b`): a polar chain, not apart, feeds cut as written not canonical; renamed apart, they agree |
+
 ## T4: context chains
 
 A specification is a **context chain** when, after `reduceGivenConditions`,
@@ -292,6 +399,32 @@ under `.claude`) and jinaga-server.
 | Docs | 29 | 29 | 22 | 0 | 0 | 0 / 0 |
 | This repository's vectors, before `vectors/chain/` | 723 | 492 | 195 | 0 | 0 | 2 / 0 |
 | This repository's vectors, with `vectors/chain/` | 741 | 510 | 201 | 0 | 0 | 2 / 0 |
+
+**T2**, measured on 2026-12-08 with the final `isPolarChain`, after merging T1's
+measurement fixes (jinaga.js
+`df939e5`, jinaga.net `7f2d1cd`; the T1 counts are unchanged):
+
+| Corpus | `buildFeeds` accepts | T1 accepts | T2 accepts | T2 adds | T2 written ≠ canonical | T2 products | Timeouts (all / T2) | Refused by clause 3 (T1 / T2) |
+|---|---|---|---|---|---|---|---|---|
+| jinaga.js test suite | 362 | 273 | 278 | 5 | 0 | 0 | 0 / 0 | 21 / 13 |
+| jinaga.net tests | 75 | 57 | 57 | 0 | 0 | 0 | 0 / 0 | 2 / 2 |
+| Docs | 29 | 22 | 22 | 0 | 0 | 0 | 0 / 0 | 1 / 0 |
+| This repository's vectors, with `vectors/chain/` and `vectors/polar-chain/` | 522 | 201 | 215 | 14 | 0 | 0 | 2 / 0 | 78 / 63 |
+
+What T2 adds in jinaga.js are five reads in `feedBuilderSpec.ts`: three
+built with the model (J158, J159, J160: an `Account` whose `Mirror` has no
+`Freeze`, beside a negative condition on the account; the cost above), and
+two parsed: `item [E {tag}, !E {del}]` (J169) and `e [!E {d [E {y [!E {z}]},
+!E {u}]}]` (J182, clause 3' inside a negative condition). In the vectors it
+adds eight over T1 outside the T2 vectors (`feeds/candidate-taken-renamed`,
+three; `feeds/sibling-conditions-share-a-name`, two;
+`feeds/sibling-conditions`; `distinct-labels/nothing-repeated`; and
+`chain/negative-and-positive`, T1's own negative vector for clause 3), and
+six specifications from five of the twelve `polar-chain/` vectors (`polar-reused-label` counts twice: written, and renamed apart). jinaga.net's tests and the docs gain
+nothing: their clause 3 refusals (two in jinaga.net's tests, one in the
+docs) are two negative conditions on one match, or are also refused by
+clause 1 or 2. On every specification T2 accepts, the feeds cut as written
+are the canonical ones and none is a product.
 
 **T4**, measured on 2026-12-08 at the same jinaga.js and jinaga.net commits,
 on the specification renamed apart. "Sorted ≠ canonical" compares the feeds

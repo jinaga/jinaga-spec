@@ -1,5 +1,6 @@
-// The chain rule (jinaga-spec#165, T1): a port of JinagaSpec/Chain.lean, line
-// for line. No mutants here: they are in run-chain-vectors.ts.
+// The chain rule (jinaga-spec#165, T1) and the polar chain rule (T2): a port
+// of JinagaSpec/Chain.lean, line for line. No mutants here: they are in
+// run-chain-vectors.ts.
 //
 // A specification is a chain when, after `reduceGivenConditions`, each of its
 // levels is a chain of matches, each joined to the one before it:
@@ -13,13 +14,16 @@
 //   2. An existential condition has a match, and names, from outside itself,
 //      the match it is written on and no other.
 //   3. A match has at most one existential condition, of either polarity.
+// A polar chain (T2) relaxes clause 3 only:
+//   3'. A match has at most one positive and at most one negative existential
+//       condition, in either order.
 
 import { freeLabels } from "./feed-builder.ts";
 import { reduceGivenConditions } from "./inverse-candidates.ts";
 import type { Condition, Match, PathCondition, Projection, Specification } from "./well-formed.ts";
 
 /** The clause of the chain rule a refusal breaks (`ChainClause`). */
-export type ChainClause = "joinsBefore" | "namesOnlyHost" | "oneExistential";
+export type ChainClause = "joinsBefore" | "namesOnlyHost" | "oneExistential" | "onePerPolarity";
 
 /** A refusal (`ChainError`): the clause, the label of the match it is located at, and the labels at fault. */
 export type ChainError = { clause: ChainClause; label: string; names: string[] };
@@ -36,28 +40,38 @@ const joinsFirst = (targets: string[], cs: Condition[]): boolean =>
 /** The number of existential conditions among the conditions (`existentialCount`). */
 const existentialCount = (cs: Condition[]): number => cs.filter(c => c.type !== "path").length;
 
+/** The number of existential conditions of the polarity `e` among the conditions (`polarCount`). */
+const polarCount = (e: boolean, cs: Condition[]): number => cs.filter(c => c.type !== "path" && c.exists === e).length;
+
+/** Clause 3 on a match's conditions (`oneExistential`): at most one existential condition, or, `polar`, at most one of each polarity. */
+const oneExistential = (polar: boolean, cs: Condition[]): boolean =>
+    polar ? polarCount(true, cs) <= 1 && polarCount(false, cs) <= 1 : existentialCount(cs) <= 1;
+
+/** The clause 3 a refusal names (`clause3`). */
+const clause3 = (polar: boolean): ChainClause => polar ? "onePerPolarity" : "oneExistential";
+
 /** The refusals of a level whose first match may join `targets` (`matchesErrors`). */
-function matchesErrors(targets: string[], ms: Match[]): ChainError[] {
+function matchesErrors(polar: boolean, targets: string[], ms: Match[]): ChainError[] {
     if (ms.length === 0) return [];
     const [{ unknown: u, conditions: cs }, ...rest] = ms;
     return [
         ...(joinsFirst(targets, cs) ? [] : [{ clause: "joinsBefore" as const, label: u.name, names: pathsOf(cs).map(p => p.labelRight) }]),
-        ...(existentialCount(cs) <= 1 ? [] : [{ clause: "oneExistential" as const, label: u.name, names: [] }]),
-        ...conditionsErrors(u.name, cs),
-        ...matchesErrors([u.name], rest)
+        ...(oneExistential(polar, cs) ? [] : [{ clause: clause3(polar), label: u.name, names: [] }]),
+        ...conditionsErrors(polar, u.name, cs),
+        ...matchesErrors(polar, [u.name], rest)
     ];
 }
 
 /** The refusals of the existential conditions written on the match `host` (`conditionsErrors`). */
-function conditionsErrors(host: string, cs: Condition[]): ChainError[] {
+function conditionsErrors(polar: boolean, host: string, cs: Condition[]): ChainError[] {
     if (cs.length === 0) return [];
     const [c, ...rest] = cs;
-    if (c.type === "path") return conditionsErrors(host, rest);
+    if (c.type === "path") return conditionsErrors(polar, host, rest);
     const free = freeLabels(c);
     return [
         ...(c.matches.length > 0 && free.every(l => l === host) ? [] : [{ clause: "namesOnlyHost" as const, label: host, names: free.filter(l => l !== host) }]),
-        ...matchesErrors([host], c.matches),
-        ...conditionsErrors(host, rest)
+        ...matchesErrors(polar, [host], c.matches),
+        ...conditionsErrors(polar, host, rest)
     ];
 }
 
@@ -65,24 +79,33 @@ function conditionsErrors(host: string, cs: Condition[]): ChainError[] {
 const childTargets = (givens: string[], enclosing: string[]): string[] => enclosing.length === 0 ? givens : enclosing;
 
 /** The refusals of the child specifications of a projection (`projectionErrors`). */
-function projectionErrors(givens: string[], enclosing: string[], p: Projection): ChainError[] {
+function projectionErrors(polar: boolean, givens: string[], enclosing: string[], p: Projection): ChainError[] {
     const children = p.type === "composite"
         ? p.components.flatMap(c => c.type === "specification" ? [c] : [])
         : [];
     return children.flatMap(c => [
-        ...matchesErrors(childTargets(givens, enclosing), c.matches),
-        ...projectionErrors(givens, [...enclosing, ...c.matches.map(m => m.unknown.name)], c.projection)
+        ...matchesErrors(polar, childTargets(givens, enclosing), c.matches),
+        ...projectionErrors(polar, givens, [...enclosing, ...c.matches.map(m => m.unknown.name)], c.projection)
     ]);
 }
 
-/** The located refusals of the chain rule (`chainErrors`), of a specification whose givens carry no conditions. */
-export function chainErrors(s: Specification): ChainError[] {
+/** The located refusals of the chain rule, or, `polar`, the polar chain rule (`chainErrorsBy`), of a specification whose givens carry no conditions. */
+export function chainErrorsBy(polar: boolean, s: Specification): ChainError[] {
     const gs = s.given.map(g => g.label.name);
-    return [...matchesErrors(gs, s.matches), ...projectionErrors(gs, s.matches.map(m => m.unknown.name), s.projection)];
+    return [...matchesErrors(polar, gs, s.matches), ...projectionErrors(polar, gs, s.matches.map(m => m.unknown.name), s.projection)];
 }
+
+/** `chainErrors`. */
+export const chainErrors = (s: Specification): ChainError[] => chainErrorsBy(false, s);
+
+/** `polarChainErrors`. */
+export const polarChainErrors = (s: Specification): ChainError[] => chainErrorsBy(true, s);
 
 /** The chain rule on a specification whose givens may carry conditions: read after they are reduced (`ConditionedSpecification.chainErrors`). */
 export const conditionedChainErrors = (s: Specification): ChainError[] => chainErrors(reduceGivenConditions(s));
+
+/** `ConditionedSpecification.polarChainErrors`. */
+export const conditionedPolarChainErrors = (s: Specification): ChainError[] => polarChainErrors(reduceGivenConditions(s));
 
 /**
  * A chain (`isChain`). The tier is `isApart && isChain`, on the specification
@@ -93,3 +116,6 @@ export const conditionedChainErrors = (s: Specification): ChainError[] => chainE
  * (`chain_tier_renamed`, vector `reused-label`).
  */
 export const isChain = (s: Specification): boolean => chainErrors(s).length === 0;
+
+/** A polar chain (`isPolarChain`): the second tier is `isApart && isPolarChain`, read as the first (`polarChain_tier_renamed`). */
+export const isPolarChain = (s: Specification): boolean => polarChainErrors(s).length === 0;

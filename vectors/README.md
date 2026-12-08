@@ -415,6 +415,19 @@ canonical keys (`chain_tier_renamed`).
 `ports/typescript/run-chain-vectors.ts` (`npm run chain`) checks both, and
 that each mutant of the rule is caught by some vector.
 
+## `polar-chain/<name>.json`
+
+The same shape as `chain/`, for the polar chain rule (jinaga-spec#165, T2,
+`ConditionedSpecification.polarChainErrors`), from the cases in
+`JinagaSpec/PolarCases.lean`: `polarChain` in place of `chain`, and the
+clause 3 a refusal names is `onePerPolarity` (clause 3': at most one
+positive and one negative existential condition on a match). On a vector
+with `polarChain` and `apart`, the feeds cut as written must be the feeds in
+canonical order and none a product (`polarChain_tier`). `npm run chain` runs
+these too, with every chain vector that is a chain as a polar chain with no
+refusals (`isChain_polar`), and checks that each mutant of clause 3' is
+caught.
+
 ## `context-chain/<name>.json`
 
 A specification, its givens' conditions included, and the refusals of the

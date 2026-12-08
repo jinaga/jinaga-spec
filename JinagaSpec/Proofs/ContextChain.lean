@@ -153,7 +153,7 @@ theorem isContextChain_iff (s : Specification) : isContextChain s = true ↔ s.C
 /-! ## A chain is a context chain, sorted already -/
 
 mutual
-  theorem ChainMatches.ctx {ts : List Name} : ∀ {ms : List Match}, ChainMatches ts ms →
+  theorem ChainMatches.ctx {ts : List Name} : ∀ {ms : List Match}, ChainMatches false ts ms →
       ∀ (ctx extra : List Name), CtxMatches ctx extra ts ms
     | _, .nil, _, _ => .nil
     | _, .cons (pc := pc) (rest := tl) hpc ht hr, ctx, extra => by
@@ -163,14 +163,15 @@ mutual
         ?_ (hr.ctx ctx [])
       simpa [Condition.isPath] using ht.ctx ctx
 
-  theorem ChainTail.ctx {h : Name} : ∀ {tl : List Condition}, ChainTail h tl →
+  theorem ChainTail.ctx {h : Name} : ∀ {tl : List Condition}, ChainTail false h tl →
       ∀ ctx : List Name, CtxTail ctx h (tl.filter (!·.isPath))
     | _, .nil, _ => .nil
     | _, .existential hm, ctx => by simpa [Condition.isPath] using CtxTail.existential (hm.ctx _ _)
+    | _, .pair h .., _ => absurd h (by decide)
 end
 
 theorem ChainProjection.ctx {gs : List Name} :
-    ∀ {p : Projection} {enc : List Name}, ChainProjection gs enc p → CtxProjection gs enc p
+    ∀ {p : Projection} {enc : List Name}, ChainProjection false gs enc p → CtxProjection gs enc p
   | p, enc, .mk h1 h2 => .mk (fun c hc => (h1 c hc).ctx _ _) (fun c hc => (h2 c hc).ctx)
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_ ∈ _›

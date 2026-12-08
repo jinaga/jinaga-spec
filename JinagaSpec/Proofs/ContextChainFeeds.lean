@@ -625,7 +625,7 @@ theorem Specification.collapse_sortPaths {s : Specification} (hc : s.ContextChai
 /-! ## A chain is sorted already -/
 
 mutual
-  theorem ChainMatches.sorted {ts : List Name} : ∀ {ms : List Match}, ChainMatches ts ms → ∀ C, sortIn C ms = ms
+  theorem ChainMatches.sorted {ts : List Name} : ∀ {ms : List Match}, ChainMatches false ts ms → ∀ C, sortIn C ms = ms
     | _, .nil, _ => by rw [sortIn]
     | _, .cons (pc := pc) (rest := tl) _ ht hr, C => by
       rw [sortIn, hr.sorted, show sortExistentials C (.path pc :: tl) = sortExistentials C tl from by
@@ -634,19 +634,20 @@ mutual
         rw [show (Condition.path pc :: tl) = [.path pc] ++ tl from rfl, pathsOf_append, ht.paths.1]; rfl
       simp [sortedPaths, hp]
 
-  theorem ChainTail.sorted {h : Name} : ∀ {tl : List Condition}, ChainTail h tl → ∀ C, sortExistentials C tl = tl
+  theorem ChainTail.sorted {h : Name} : ∀ {tl : List Condition}, ChainTail false h tl → ∀ C, sortExistentials C tl = tl
     | _, .nil, _ => by simp [sortExistentials]
     | _, .existential hm, C => by simp [sortExistentials, hm.sorted]
+    | _, .pair h .., _ => absurd h (by decide)
 end
 
 mutual
   theorem sortProjection_chain (gs : List Name) :
-      ∀ (p : Projection) {enc : List Name}, ChainProjection gs enc p → ∀ ctx, sortProjection ctx p = p
+      ∀ (p : Projection) {enc : List Name}, ChainProjection false gs enc p → ∀ ctx, sortProjection ctx p = p
     | .fact _, _, _, _ => rfl
     | .composite cs, _, h, ctx => congrArg _ (sortComponents_chain gs cs h ctx)
 
   theorem sortComponents_chain (gs : List Name) :
-      ∀ (cs : List Component) {enc : List Name}, ChainProjection gs enc (.composite cs) → ∀ ctx,
+      ∀ (cs : List Component) {enc : List Name}, ChainProjection false gs enc (.composite cs) → ∀ ctx,
         sortComponents ctx cs = cs
     | [], _, _, _ => rfl
     | .specification n ms q :: cs, enc, h, ctx => by
