@@ -64,6 +64,7 @@ echo "== Content, fact read and stream vectors against the TypeScript reference 
   npm run --silent normal-form | grep -E "normal form vectors pass|normal form mutants|FAIL"
   npm run --silent established | grep -E "established feed vectors pass|established feed request mutants|FAIL"
   npm run --silent chain | grep -E "chain vectors pass|FAIL"
+  npm run --silent gate | grep -E "gate vectors pass|FAIL"
   JINAGA_JS="$jinaga" npm run --silent feed-identity | grep -E "feed identity vectors pass|FAIL"
   # Checked against jinaga.js's hashing primitives too, when $jinaga is a checkout.
   JINAGA_JS="$jinaga" npm run --silent content-hash | grep -E "content-hash vectors pass|FAIL"
