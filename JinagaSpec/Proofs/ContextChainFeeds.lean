@@ -424,4 +424,76 @@ theorem canonBy_contextChain (rank : Name → Nat) {s : Specification} (hs : s.A
   rw [canonBy, canonLevel_ctx rank hc.1 hin (fun t ht => ht) h0.1 h0.2, hO, hp]
   rfl
 
+/-! ## Sorted, a context chain stays one, and sorting again changes nothing -/
+
+theorem filter_sorted (C : List Name) (cs : List Condition) :
+    (sortedPaths C cs ++ sortExistentials C cs).filter (!·.isPath) = (cs.filter (!·.isPath)).map (sortCond C) := by
+  rw [List.filter_append, List.filter_eq_nil_iff.2 (fun c hc => by
+      obtain ⟨_, -, rfl⟩ := List.mem_map.1 hc; simp [Condition.isPath]),
+    List.filter_eq_self.2 (fun d hd => by
+      rw [sortExistentials_eq] at hd
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hd
+      simpa [(keeps_sortCond C).isPath] using (List.mem_filter.1 hc).2), sortExistentials_eq, List.nil_append]
+
+theorem pathsOf_sorted_perm (C : List Name) (cs : List Condition) :
+    (pathsOf (sortedPaths C cs ++ sortExistentials C cs)).Perm (pathsOf cs) := by
+  rw [pathsOf_append, pathsOf_sortedPaths, pathsOf_sortExistentials, List.append_nil]
+  exact List.mergeSort_perm _ _
+
+theorem sortIn_cons (C : List Name) (n : Match) (ns : List Match) : ∃ n' ns', sortIn C (n :: ns) = n' :: ns' := by
+  cases n; exact ⟨_, _, by rw [JinagaSpec.sortIn]⟩
+
+mutual
+  /-- **Sorted, a context-chain level is one still.** -/
+  theorem CtxMatches.sortIn {X A ts : List Name} : ∀ {ms : List Match}, CtxMatches X A ts ms →
+      ∀ C, CtxMatches X A ts (JinagaSpec.sortIn C ms)
+    | _, .nil, _ => by rw [JinagaSpec.sortIn]; exact .nil
+    | _, .cons (cs := cs) hany hall hnd ht hr, C => by
+      have hp := pathsOf_sorted_perm C cs
+      rw [JinagaSpec.sortIn]
+      refine .cons ?_ (fun pc h => hall pc (hp.mem_iff.1 h)) (hp.nodup_iff.2 hnd) ?_ (hr.sortIn C)
+      · obtain ⟨pc, h1, h2⟩ := hany; exact ⟨pc, hp.mem_iff.2 h1, h2⟩
+      · rw [filter_sorted]; exact ht.sortIn C
+
+  theorem CtxTail.sortIn {X : List Name} {h : Name} : ∀ {fl : List Condition}, CtxTail X h fl →
+      ∀ C, CtxTail X h (fl.map (sortCond C))
+    | _, .nil, _ => .nil
+    | _, .existential (e := b) (n := n) (ns := ns) hm, C => by
+      obtain ⟨n', ns', e⟩ := sortIn_cons (C ++ (n :: ns).map (·.unknown.name)) n ns
+      have := hm.sortIn (C ++ (n :: ns).map (·.unknown.name))
+      rw [e] at this
+      show CtxTail X h [Condition.existential b (JinagaSpec.sortIn (C ++ (n :: ns).map (·.unknown.name)) (n :: ns))]
+      rw [e]; exact .existential this
+end
+
+theorem mergeSort_pathSortKey_idem (C : List Name) (l : List PathCondition) :
+    (l.mergeSort fun a b => pathSortKey C a ≤ pathSortKey C b).mergeSort (fun a b => pathSortKey C a ≤ pathSortKey C b) =
+      l.mergeSort fun a b => pathSortKey C a ≤ pathSortKey C b :=
+  List.mergeSort_of_pairwise ((mergeSort_key_sorted (pathSortKey C) l).imp decide_eq_true)
+
+/-- **Sorting twice is sorting once.** -/
+theorem sortIn_idem (C : List Name) : ∀ ms : List Match, JinagaSpec.sortIn C (JinagaSpec.sortIn C ms) = JinagaSpec.sortIn C ms
+  | [] => by simp [sortIn]
+  | .mk u cs :: rest => by
+    have hrest := sortIn_idem C rest
+    simp only [JinagaSpec.sortIn, hrest, Match.mk.injEq, List.cons.injEq, and_true, true_and]
+    have hp : sortedPaths C (sortedPaths C cs ++ sortExistentials C cs) = sortedPaths C cs := by
+      rw [sortedPaths, pathsOf_append, pathsOf_sortedPaths, pathsOf_sortExistentials, List.append_nil,
+        mergeSort_pathSortKey_idem]; rfl
+    rw [hp, sortExistentials_eq, filter_sorted, List.map_map, sortExistentials_eq]
+    refine congrArg _ (List.map_congr_left fun c hc => ?_)
+    cases c with
+    | path => rfl
+    | existential e ns =>
+      have hc' := (List.mem_filter.1 hc).1
+      simp only [Function.comp, sortCond, names_sortIn, Condition.existential.injEq, true_and]
+      rw [show (JinagaSpec.sortIn (C ++ ns.map (·.unknown.name)) ns).map (·.unknown.name) = ns.map (·.unknown.name)
+        from names_sortIn _ ns]
+      exact sortIn_idem _ ns
+termination_by ms => sizeOf ms
+decreasing_by
+  all_goals first
+    | simp_wf; omega
+    | exact sizeOf_existential (ms := _ :: _) (mem_existentials.2 ⟨_, List.mem_cons_self .., ‹_›, rfl⟩)
+
 end JinagaSpec
