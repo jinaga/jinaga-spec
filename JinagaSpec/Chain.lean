@@ -30,10 +30,12 @@ order moves a match's positive condition after its negative one
 (`Specification.inCanonOrder_chainBy`), and the written cut reads a positive
 condition only by lifting it into its host's level, wherever it is written
 (`buildFeeds_positivesLast`). Two positive conditions on a match are refused:
-canonical order sorts them by structure and, on a tie, by labelling, and the
-feeds cut as written follow their written order, so a client cannot always
-know the replicator's order (`two-positives-tied`, `PolarCases.lean`); none
-of the measured corpora writes two (`docs/tiers.md`).
+canonical order sorts them by their structure under the canonical labelling
+and collapses a repeat, and the feeds cut as written follow their written
+order, so a client would need the canonical labelling to know the
+replicator's order (`two-positives-sorted`, `two-positives-repeated`,
+`PolarCases.lean`); none of the measured corpora writes two
+(`docs/tiers.md`).
 
 **The tier is `isApart ∧ isChain`**, read after `reduceGivenConditions`.
 A client renames apart first (`withDistinctLabels`, as jinaga.js does before
@@ -54,7 +56,7 @@ client can run without the feed builder.
 **Why each clause.**
 
 * Clause 1 asks that the path condition be written first. That is needed by
-  the proof that a chain is in canonical order (`inCanonOrder_chainBy`,
+  the proof that a chain is in canonical order (`inCanonOrder_chain`,
   which reads the match as `arrange` writes it, path conditions first); no input is
   known on which the feeds differ without it (`path-not-first`). It costs
   nothing in jinaga.js, whose parser already requires it
@@ -120,10 +122,19 @@ def joinsFirst (targets : List Name) : List Condition → Bool
 /-- The number of existential conditions among the conditions. -/
 def existentialCount (cs : List Condition) : Nat := (cs.filter (!·.isPath)).length
 
+/-- A positive existential condition. -/
+def Condition.isPositive : Condition → Bool
+  | .existential e _ => e
+  | .path _ => false
+
+@[simp] theorem Condition.isPositive_path (pc : PathCondition) : (Condition.path pc).isPositive = false := rfl
+@[simp] theorem Condition.isPositive_existential (e : Bool) (ms : List Match) :
+    (Condition.existential e ms).isPositive = e := rfl
+
 /-- The number of existential conditions of the polarity `e` among the
 conditions: positive if `e`, negative if not. -/
 def polarCount (e : Bool) (cs : List Condition) : Nat :=
-  (cs.filter fun | .existential e' _ => e' == e | .path _ => false).length
+  (cs.filter fun c => !c.isPath && c.isPositive == e).length
 
 /-- **Clause 3** on a match's conditions: at most one existential condition
 (the first tier, a chain), or, `polar`, at most one of each polarity (the

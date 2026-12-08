@@ -1,4 +1,5 @@
 import JinagaSpec.Proofs.Relabel
+import JinagaSpec.Chain
 
 /-!
 # The written cut reads positive conditions only in their own order (jinaga-spec#165, T2)
@@ -11,15 +12,6 @@ This is what lets a polar chain write its positive and negative condition in
 either order, although the canonical order puts the negative one first.
 -/
 namespace JinagaSpec
-
-/-- A positive existential condition. -/
-def Condition.isPositive : Condition → Bool
-  | .existential e _ => e
-  | .path _ => false
-
-@[simp] theorem Condition.isPositive_path (pc : PathCondition) : (Condition.path pc).isPositive = false := rfl
-@[simp] theorem Condition.isPositive_existential (e : Bool) (ms : List Match) :
-    (Condition.existential e ms).isPositive = e := rfl
 
 /-- The conditions with the positive ones moved last, each part in its order. -/
 def positivesLast (cs : List Condition) : List Condition := cs.filter (!·.isPositive) ++ cs.filter (·.isPositive)
@@ -55,19 +47,6 @@ def Specification.positivesLast (s : Specification) : Specification :=
 /-- One match with its positive conditions moved last. -/
 def Match.positivesLast (m : Match) : Match := .mk m.unknown (JinagaSpec.positivesLast m.conditions)
 
-/-- One match with its positive conditions moved last, at every depth. -/
-def posLastMatch (m : Match) : Match := .mk m.unknown (positivesLast (posLastEach m.conditions))
-
-theorem posLastIn_cons (m : Match) (rest : List Match) : posLastIn (m :: rest) = posLastMatch m :: posLastIn rest := by
-  cases m; rw [posLastIn]; rfl
-
-theorem posLastIn_eq_map : ∀ ms : List Match, posLastIn ms = ms.map posLastMatch
-  | [] => by rw [posLastIn]; rfl
-  | m :: rest => by rw [posLastIn_cons, posLastIn_eq_map rest]; rfl
-
-theorem posLastIn_append (a b : List Match) : posLastIn (a ++ b) = posLastIn a ++ posLastIn b := by
-  simp [posLastIn_eq_map]
-
 /-- One condition with the matches of its level, if it has one, made so. -/
 def posLastCond : Condition → Condition
   | .path pc => .path pc
@@ -77,6 +56,19 @@ theorem posLastEach_eq_map : ∀ cs : List Condition, posLastEach cs = cs.map po
   | [] => by rw [posLastEach]; rfl
   | .path pc :: cs => by rw [posLastEach, posLastEach_eq_map cs]; rfl
   | .existential e ms :: cs => by rw [posLastEach, posLastEach_eq_map cs]; rfl
+
+/-- A match's conditions' levels made so, then its positive conditions moved last. -/
+abbrev posLastMatch (m : Match) : Match := Match.positivesLast (.mk m.unknown (m.conditions.map posLastCond))
+
+theorem posLastIn_cons (m : Match) (rest : List Match) : posLastIn (m :: rest) = posLastMatch m :: posLastIn rest := by
+  cases m; rw [posLastIn, posLastEach_eq_map]; rfl
+
+theorem posLastIn_eq_map : ∀ ms : List Match, posLastIn ms = ms.map posLastMatch
+  | [] => by rw [posLastIn]; rfl
+  | m :: rest => by rw [posLastIn_cons, posLastIn_eq_map rest]; rfl
+
+theorem posLastIn_append (a b : List Match) : posLastIn (a ++ b) = posLastIn a ++ posLastIn b := by
+  simp [posLastIn_eq_map]
 
 theorem isPositive_posLastCond (c : Condition) : (posLastCond c).isPositive = c.isPositive := by cases c <;> rfl
 
@@ -155,10 +147,10 @@ theorem filterMap_positivesLast {α} (f : Condition → Option α) (hf : ∀ c, 
 theorem paths_posLastMatch (m : Match) : (posLastMatch m).paths = m.paths := by
   obtain ⟨u, cs⟩ := m
   have h := filterMap_positivesLast (Option.guard (·.isPath)) (fun c h => by cases c <;> simp_all [Condition.isPath])
-    (posLastEach cs)
+    (cs.map posLastCond)
   simp only [List.filterMap_eq_filter] at h
-  simp only [posLastMatch, Match.paths, Match.unknown_mk, Match.conditions_mk]
-  rw [h, posLastEach_eq_map, List.filter_map]
+  simp only [posLastMatch, Match.positivesLast, Match.paths, Match.unknown_mk, Match.conditions_mk]
+  rw [h, List.filter_map]
   clear h
   induction cs with
   | nil => rfl
@@ -167,12 +159,11 @@ theorem paths_posLastMatch (m : Match) : (posLastMatch m).paths = m.paths := by
 theorem negatives_posLastMatch (m : Match) : (posLastMatch m).negatives = m.negatives.map posLastIn := by
   obtain ⟨u, cs⟩ := m
   let neg : Condition → Option (List Match) := fun | .existential false ms => some ms | _ => none
-  have h2 : ∀ cs : List Condition, (posLastEach cs).filterMap neg = (cs.filterMap neg).map posLastIn := fun cs => by
-    rw [posLastEach_eq_map]
+  have h2 : ∀ cs : List Condition, (cs.map posLastCond).filterMap neg = (cs.filterMap neg).map posLastIn := fun cs => by
     induction cs with
     | nil => rfl
     | cons c cs ih => rcases c with _ | ⟨_ | _, _⟩ <;> simp_all [posLastCond, neg]
-  simp only [posLastMatch, Match.negatives, Match.unknown_mk, Match.conditions_mk]
+  simp only [posLastMatch, Match.positivesLast, Match.negatives, Match.unknown_mk, Match.conditions_mk]
   exact (filterMap_positivesLast neg (fun c h => by rcases c with _ | ⟨_ | _, _⟩ <;> simp_all [neg]) _).trans (h2 cs)
 
 theorem level_posLastIn (ms : List Match) : level (posLastIn ms) = level ms := by

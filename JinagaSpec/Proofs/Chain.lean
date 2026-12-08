@@ -63,7 +63,7 @@ theorem ChainTail.paths {polar : Bool} {h : Name} {cs : List Condition} (ht : Ch
   cases ht with
   | nil => cases polar <;> simp [pathsOf, oneExistential, existentialCount, polarCount]
   | @existential _ e _ _ _ => cases polar <;> cases e <;> simp [pathsOf, oneExistential, existentialCount, polarCount, Condition.isPath]
-  | @pair _ e _ _ _ _ hp _ _ => subst hp; cases e <;> simp [pathsOf, oneExistential, polarCount]
+  | @pair _ e _ _ _ _ hp _ _ => subst hp; cases e <;> simp [pathsOf, oneExistential, polarCount, Condition.isPath]
 
 mutual
   theorem matchesErrors_nil_iff (polar : Bool) (ts : List Name) :

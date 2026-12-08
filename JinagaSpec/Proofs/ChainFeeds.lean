@@ -8,7 +8,8 @@ import JinagaSpec.Proofs.PositivesLast
 Of a chain or polar chain apart (`Specification.Apart`,
 `Specification.ChainBy`):
 
-* `Specification.inCanonOrder_chainBy`: in canonical order it is as written
+* `Specification.inCanonOrder_chain`: a chain of the first tier is in
+  canonical order; `Specification.inCanonOrder_chainBy`: in canonical order it is as written
   with each match's positive condition moved after its negative one
   (`Specification.positivesLast`), whatever the labelling: each level's
   order is forced (`levelOrder_chain`), each condition is where `arrange`
@@ -346,7 +347,7 @@ theorem declared_mapConds_posLast (ms : List Match) :
   exact perm_flatMap_left fun m _ => .cons _ (by rw [← posLastEach_eq_map]; exact declared_posLastEach _)
 
 theorem names_posLastIn (ms : List Match) : names (posLastIn ms) = names ms := by
-  simp [names, posLastIn_eq_map, posLastMatch]
+  simp [names, posLastIn_eq_map, Match.positivesLast]
 
 /-! ## A chain is in canonical order -/
 
@@ -393,7 +394,7 @@ theorem canonLevel_chain (rank : Name → Nat) {polar : Bool} : ∀ {ctx ts : Li
       arrange_chain rank _ h.posLast.2 ((declared_mapConds_posLast ms).nodup_iff.2 hd)
         (fun t ht hn => hctx t (by rwa [names, names_mapConds] at hn) (hts t ht)),
       posLastIn_eq_map, List.map_map]
-    exact List.map_congr_left fun m _ => by simp [posLastMatch, Match.positivesLast, posLastEach_eq_map]
+    rfl
 termination_by _ _ ms => sizeOf ms
 decreasing_by exact sizeOf_existential hmem
 
@@ -598,15 +599,54 @@ theorem Specification.collapse_chain {polar : Bool} {s : Specification} (hc : s.
 /-- **A chain apart is in canonical order** (`Specification.inCanonOrder`),
 but that each match's negative condition comes before its positive one:
 renamed apart, ordered, collapsed and ordered again, it is as written with
-its positive conditions moved last. A chain of the first tier has at most
-one existential condition on a match, so moving positives last leaves it
-as written. -/
+its positive conditions moved last. A chain of the first tier is as written
+(`Specification.inCanonOrder_chain`). -/
 theorem Specification.inCanonOrder_chainBy {polar : Bool} {s : Specification} (hs : s.Apart) (hc : s.ChainBy polar) :
     s.inCanonOrder = s.positivesLast := by
   rw [Specification.inCanonOrder, withDistinctLabels_eq_self_of_wellFormed hs.1 hs.2.1, canonOrder_eq s,
     canonBy_chain _ hs.levels hc, Specification.collapse_chain hc.positivesLast, canonOrder_eq,
     canonBy_chain _ hs.levels.positivesLast hc.positivesLast, Specification.positivesLast_positivesLast]
 
+/-! ### A chain of the first tier is as written -/
+
+mutual
+  theorem ChainMatches.posLast_eq {ts : List Name} : ∀ {ms : List Match}, ChainMatches false ts ms → posLastIn ms = ms
+    | _, .nil => by rw [posLastIn]
+    | _, .cons (pc := pc) _ ht hr => by
+      rw [posLastIn, posLastEach, ht.posLast_eq, hr.posLast_eq]
+  theorem ChainTail.posLast_eq {h : Name} : ∀ {tl : List Condition}, ChainTail false h tl →
+      positivesLast (.path pc :: posLastEach tl) = .path pc :: tl
+    | _, .nil => by simp [posLastEach, positivesLast]
+    | _, .existential (e := e) hm => by
+      rw [posLastEach, posLastEach, hm.posLast_eq]; cases e <;> simp [positivesLast]
+end
+
+mutual
+  theorem ChainProjection.posLast_eq {gs : List Name} : ∀ (p : Projection) {enc : List Name},
+      ChainProjection false gs enc p → posLastProjection p = p
+    | .fact _, _, _ => by rw [posLastProjection]
+    | .composite cs, _, h => by rw [posLastProjection, posLastComponents_chain cs h]
+
+  theorem posLastComponents_chain {gs : List Name} : ∀ (cs : List Component) {enc : List Name},
+      ChainProjection false gs enc (.composite cs) → posLastComponents cs = cs
+    | [], _, _ => by rw [posLastComponents]
+    | .specification n ms q :: cs, _, h => by
+      let .mk h1 h2 := h
+      have hc : (ms, q) ∈ (Projection.composite (.specification n ms q :: cs)).children := by simp [Projection.children]
+      rw [posLastComponents, (h1 _ hc).posLast_eq, ChainProjection.posLast_eq q (h2 _ hc), posLastComponents_chain cs h.tail]
+    | .fact .. :: cs, _, h | .field .. :: cs, _, h | .hash .. :: cs, _, h => by
+      simp only [posLastComponents]; rw [posLastComponents_chain cs h.tail]
+end
+
+/-- A chain of the first tier has its positive conditions last already. -/
+theorem Specification.Chain.positivesLast_eq {s : Specification} (hc : s.Chain) : s.positivesLast = s := by
+  rw [Specification.positivesLast, hc.1.posLast_eq, ChainProjection.posLast_eq _ hc.2]
+
+/-- **A chain of the first tier apart is in canonical order**, whatever the
+labelling: with at most one existential condition on a match, moving
+positive conditions last leaves it as written. -/
+theorem Specification.inCanonOrder_chain {s : Specification} (hs : s.Apart) (hc : s.Chain) : s.inCanonOrder = s := by
+  rw [Specification.inCanonOrder_chainBy hs hc, hc.positivesLast_eq]
 /-- **The feeds of a chain cut as written are its feeds in canonical order**
 (jinaga-spec#165, T1 and T2): `buildFeeds`, which jinaga.js and Jinaga.NET
 implement, and `canonFeeds`, which the replicator defines, are the same
@@ -756,13 +796,10 @@ mutual
         simp only [level] at this
         simp [level, flatten, flattenMatches, flattenConditions, Match.paths, Condition.isPath, this]
     | _, .pair (e := e) _ hm hm', A, u, pc, hu, hA => by
-      cases e
-      · have := (hm'.hooked (A := A) (.inr fun t ht => List.mem_singleton.1 ht ▸ hA)).1
-        simp only [level] at this
-        simp [level, flatten, flattenMatches, flattenConditions, Match.paths, Condition.isPath, this]
-      · have := (hm.hooked (A := A) (.inr fun t ht => List.mem_singleton.1 ht ▸ hA)).1
-        simp only [level] at this
-        simp [level, flatten, flattenMatches, flattenConditions, Match.paths, Condition.isPath, this]
+      have h1 := (hm.hooked (A := A) (.inr fun t ht => List.mem_singleton.1 ht ▸ hA)).1
+      have h2 := (hm'.hooked (A := A) (.inr fun t ht => List.mem_singleton.1 ht ▸ hA)).1
+      simp only [level] at h1 h2
+      cases e <;> simp [level, flatten, flattenMatches, flattenConditions, Match.paths, Condition.isPath, h1, h2]
 end
 
 mutual
@@ -796,32 +833,24 @@ mutual
         rw [e]
         obtain ⟨x, hx, hc⟩ := hm.negatives ns (by simpa [negativesOf, Match.negatives] using hns)
         exact ⟨x, List.mem_cons_of_mem _ hx, hc⟩
-    | _, .pair (e := e) (n := n) (ns := A) (n' := n') (ns' := B) _ hm hm', u, pc, hu, ns, hns => by
+    | _, .pair (e := e) _ hm hm', u, pc, hu, ns, hns => by
+      -- Either order flattens to the negative condition on `u`, then the positive one's level.
+      have key : ∀ F N P, ChainMatches polar [u.name] N →
+          (∀ ns ∈ negativesOf P, ∃ x ∈ names (flatten P), ChainMatches polar [x] ns) →
+          flatten F = .mk u [.path pc, .existential false N] :: flatten P →
+          ∀ ns ∈ negativesOf F, ∃ x ∈ names (flatten F), ChainMatches polar [x] ns := by
+        intro F N P hN hP hF ns hns
+        rw [negativesOf, hF] at hns
+        rw [hF]
+        simp only [List.flatMap_cons, Match.negatives, List.filterMap_cons, List.filterMap_nil, List.mem_append,
+          List.mem_singleton] at hns
+        rcases hns with rfl | hns
+        · exact ⟨u.name, by simp [names], hN⟩
+        · obtain ⟨x, hx, hc⟩ := hP ns hns
+          exact ⟨x, by simp only [names, List.map_cons, List.mem_cons]; exact .inr hx, hc⟩
       cases e
-      · have e : flatten [Match.mk u [.path pc, .existential false (n :: A), .existential true (n' :: B)]] =
-            .mk u [.path pc, .existential false (n :: A)] :: flatten (n' :: B) := by
-          rw [flatten, flattenMatches_cons]; simp [flattenConditions, flattenMatches]
-        simp only [Bool.not_false] at hns ⊢
-        rw [negativesOf, e] at hns
-        rw [e]
-        simp only [List.flatMap_cons, Match.negatives, List.filterMap_cons, List.filterMap_nil, List.mem_append,
-          List.mem_singleton] at hns
-        rcases hns with rfl | hns
-        · exact ⟨u.name, by simp [names], hu ▸ hm⟩
-        · obtain ⟨x, hx, hc⟩ := hm'.negatives ns hns
-          exact ⟨x, by simp only [names, List.map_cons, List.mem_cons]; exact .inr hx, hc⟩
-      · have e : flatten [Match.mk u [.path pc, .existential true (n :: A), .existential false (n' :: B)]] =
-            .mk u [.path pc, .existential false (n' :: B)] :: flatten (n :: A) := by
-          rw [flatten, flattenMatches_cons]; simp [flattenConditions, flattenMatches]
-        simp only [Bool.not_true] at hns ⊢
-        rw [negativesOf, e] at hns
-        rw [e]
-        simp only [List.flatMap_cons, Match.negatives, List.filterMap_cons, List.filterMap_nil, List.mem_append,
-          List.mem_singleton] at hns
-        rcases hns with rfl | hns
-        · exact ⟨u.name, by simp [names], hu ▸ hm'⟩
-        · obtain ⟨x, hx, hc⟩ := hm.negatives ns hns
-          exact ⟨x, by simp only [names, List.map_cons, List.mem_cons]; exact .inr hx, hc⟩
+      · exact key _ _ _ (hu ▸ hm) hm'.negatives (by rw [flatten, flattenMatches_cons]; simp [flattenConditions, flattenMatches]) ns hns
+      · exact key _ _ _ (hu ▸ hm') hm.negatives (by rw [flatten, flattenMatches_cons]; simp [flattenConditions, flattenMatches]) ns hns
 end
 
 /-! ### The walk keeps every feed hooked -/

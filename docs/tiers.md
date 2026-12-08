@@ -72,7 +72,7 @@ and whose givens are named once (`Specification.Apart`, decided by
   keys of `canonFeeds s`.
 - `chain_canonFeeds`: `canonFeeds s = buildFeeds s`, the same list. This is
   stronger than the permutation of keys the issue asked for: a chain is
-  already in canonical order (`Specification.inCanonOrder_chainBy`, since T2), whatever
+  already in canonical order (`Specification.inCanonOrder_chain`), whatever
   the labelling, with nothing to collapse.
 - `chain_hookedFeeds`: every match of a feed in canonical order but the first
   has a path condition joining a match before it. So `chain_bridged`: no
@@ -137,7 +137,7 @@ are reported as additions to the decisions:
 
 - **The path condition comes first** (clause 1). **A proof-only clause**:
   it is needed by the proof that a chain is in canonical order
-  (`inCanonOrder_chainBy`, which reads each match as `arrange` writes it, path
+  (`inCanonOrder_chain`, which reads each match as `arrange` writes it, path
   conditions first). No input is known on which the feeds differ without
   it: on `path-not-first`, and on a path-last variant with positive and
   negative conditions and a child, the feeds cut as written have the
@@ -198,11 +198,10 @@ decides the predicate. The port is `ports/typescript/chain.ts`
   chain, so T1 is inside T2; `chain_tier` is now a corollary of
   `polarChain_tier`.
 
-T1's `Specification.inCanonOrder_chain` (`s.inCanonOrder = s`) is replaced
-by `inCanonOrder_chainBy`. That a T1 chain is fixed by `positivesLast`
-(at most one existential condition on a match) is immediate and not stated
-as a theorem; every T1 theorem that used it still holds, now through the
-polar one.
+T1's `Specification.inCanonOrder_chain` (`s.inCanonOrder = s`) still holds,
+now a corollary of `inCanonOrder_chainBy` and
+`Specification.Chain.positivesLast_eq`: a T1 chain, with at most one
+existential condition on a match, has its positive conditions last already.
 
 **Argued, not proved: the cost of a positive condition.** A positive
 condition is a filter in the specification (`∃`), but a feed carries its
@@ -227,20 +226,24 @@ of 5.
 1. **At most one positive condition per match, not any number** (the
    issue's T2 row). Two positive conditions on one match need an order
    between them that a client can compute. The canonical order sorts them by
-   structure and, on a tie, by the labelling (`arrange`, `condSortKey`); the
-   written cut keeps their written order, which matters as soon as either
-   has a negative condition inside (its excluding feed comes first). So
-   `two-positives-tied` (two `Tag` conditions, each with an inner negative,
-   written in the order the labelling does not sort them in) has feeds cut
-   as written that differ from the canonical ones, and so does
-   `two-positives-repeated` (canonical order collapses the repeat; the
-   written cut does not). A client would have to compute the canonical
-   labelling to know the order: T5's question, not T2's. And no
+   their structure under the canonical labelling (`arrange`, `condSortKey`),
+   and collapses a repeat; the written cut keeps their written order, which
+   matters as soon as either has a negative condition inside (its excluding
+   feed comes first). So `two-positives-sorted` (`E {c: Tag [!E {Untag}]},
+   E {b: Tag [!E {Del}]}`: canonical order puts the `Del` one first, and
+   exchanging the labels `b` and `c` does not change that, so the order comes
+   from the canonical labelling, not the names) has feeds cut as written that
+   differ from the canonical ones; written the other way round they agree.
+   `two-positives-repeated` and `two-positives-repeated-inner` differ too:
+   canonical order collapses the repeat, the written cut does not. A client
+   would have to compute the canonical labelling to know the order: T5's
+   question, not T2's. And no
    specification in any corpus writes two: every one T2 adds over T1 writes
    one positive condition beside one negative. The mutant that allows any
    number of positive conditions (the issue's T2) is caught by
-   `two-positives-repeated`, `two-positives-tied`, `two-positives-distinct`
-   and `two-positives-and-negative`. `two-positives-distinct` (different
+   `two-positives-repeated`, `two-positives-repeated-inner`,
+   `two-positives-sorted`, `two-positives-distinct` and
+   `two-positives-and-negative`. `two-positives-distinct` (different
    shapes, no inner negatives) has feeds that agree; it is refused all the
    same, to keep clause 3' a count.
 2. **Either order.** jinaga.js writes `item [E {tag}, !E {del}]`, positive
@@ -259,7 +262,7 @@ of 5.
 
 | Hypothesis | Check | Proof | Port | Negative vector |
 |---|---|---|---|---|
-| `s.PolarChain` | `isPolarChain`, `polarChainErrors` | `isPolarChain_iff`, `polarChainErrors_nil_iff` | `chain.ts` (`chainErrorsBy`, `isPolarChain`) | `vectors/polar-chain/`: clause 3' (`two-positives-repeated`, `two-positives-tied`, `two-positives-distinct`, `two-negatives`, `two-positives-and-negative`, `two-negatives-inside-positive`); clauses 1 and 2 are T1's check, whose vectors are `vectors/chain/` |
+| `s.PolarChain` | `isPolarChain`, `polarChainErrors` | `isPolarChain_iff`, `polarChainErrors_nil_iff` | `chain.ts` (`chainErrorsBy`, `isPolarChain`) | `vectors/polar-chain/`: clause 3' (`two-positives-repeated`, `two-positives-repeated-inner`, `two-positives-sorted`, `two-positives-distinct`, `two-negatives`, `two-positives-and-negative`, `two-negatives-inside-positive`); clauses 1 and 2 are T1's check, whose vectors are `vectors/chain/` |
 | `s.Apart` | as T1 | `Specification.isApart_iff` | as T1 | `reused-label` |
 
 ## The expression record

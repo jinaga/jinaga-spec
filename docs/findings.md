@@ -7036,7 +7036,7 @@ apart (`Specification.Apart`):
   is written (`arrange_chain`: each match's path condition is homed on it,
   its existential condition hosted on it, `ChainTail.hostOf`). It has nothing
   to collapse (`Specification.collapse_chain`). So
-  `Specification.inCanonOrder_chain` (since T2, `inCanonOrder_chainBy`): renamed apart, ordered, collapsed and
+  `Specification.inCanonOrder_chain` (since T2, through `inCanonOrder_chainBy`): renamed apart, ordered, collapsed and
   ordered again, a chain is as written. The issue asked for the feeds' keys
   equal up to permutation; the lists are equal, with no normalization.
 * `chain_hookedFeeds`: every match of a feed but the first has a path
@@ -7094,7 +7094,7 @@ apart (`Specification.Apart`):
 
 **Additions to the clauses as the issue states them.** The path condition
 comes first: needed by the proof that a chain is in canonical order
-(`inCanonOrder_chainBy`); no input is known on which feeds differ without it
+(`inCanonOrder_chain`); no input is known on which feeds differ without it
 (the first draft claimed otherwise; review found the feeds agree on
 `path-not-first` and on a path-last variant with positives, negatives and a
 child). It is kept as a proof-only clause, free in jinaga.js, whose parser
@@ -7154,10 +7154,13 @@ now a corollary.
 
 **Rejected: any number of positive conditions** (the issue's T2 row). With
 two positive conditions on a match the written cut follows their written
-order and canonical order sorts them by structure, then by labelling; when
-either holds a negative condition the feeds differ (`two-positives-tied`),
-and a repeated one collapses in canonical order only
-(`two-positives-repeated`). Making that client-computable needs T5's
+order and canonical order sorts them by their structure under the
+canonical labelling; when either holds a negative condition the feeds
+differ (`two-positives-sorted`: inner negatives `Untag` and `Del`, written
+`Untag` first), and a repeated one collapses in canonical order only
+(`two-positives-repeated`, `two-positives-repeated-inner`). An earlier draft
+offered a repeat as the tie-break evidence; review found it was a collapse,
+and supplied the distinct-type case. Making that client-computable needs T5's
 ordering. No corpus writes two positive conditions on one match: all that
 T2 adds (five reads in jinaga.js, none in jinaga.net or the docs) have one
 positive beside one negative.

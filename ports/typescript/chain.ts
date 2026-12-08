@@ -5,7 +5,7 @@
 // A specification is a chain when, after `reduceGivenConditions`, each of its
 // levels is a chain of matches, each joined to the one before it:
 //   1. A match's first condition is a path condition, and its only one. (First
-//      is for the proof that a chain is in canonical order, `inCanonOrder_chainBy`;
+//      is for the proof that a chain is in canonical order, `inCanonOrder_chain`;
 //      no input is known on which the feeds differ without it.) It
 //      joins the match before it in its level; the first match of a level
 //      joins a given (the specification's own matches), an unknown of any
