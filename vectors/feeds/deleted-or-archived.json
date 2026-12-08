@@ -45,6 +45,7 @@
  {"results": [[3]],
   "reorderedText":
   "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            y: Archived [\n                y->document: Document = d\n            ]\n        }\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
+  "reorderedSameKeysCanon": true,
   "reorderedSameKeysAsWritten": false,
   "reorderedSameKeys": true,
   "reordered":
@@ -286,6 +287,82 @@
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "delivered": [1, 2, 3, 4, 5],
+  "canonFeeds":
+  [{"text":
+    "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    y: Archived [\n        y->document: Document = d\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Archived", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            y: Archived [\n                y->document: Document = d\n            ]\n        }\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Archived", "name": "y"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Deleted", "name": "x"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            y: Archived [\n                y->document: Document = d\n            ]\n        }\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Archived", "name": "y"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d"}]}],
+         "exists": false},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "built": 5},
  "description":
  "A group's documents, unless deleted or archived (jinaga-spec#156, counterexample 2). Cut at what each condition depends on, each condition's excluding feed holds the document and the condition's level, not the other condition's filter, so the two orders of the conditions have feeds of the same keys (`reordered`). Cut as written, the archive's excluding feed is {d !x, y} in this order and the deletion's {d !y, x} in the other."}

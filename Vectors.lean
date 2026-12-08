@@ -292,7 +292,8 @@ def feedVector (c : FeedCase) : Json :=
     | none => []
     | some t => [("reordered", specificationToJson t), ("reorderedText", Json.str (describeSpecification t)),
       ("reorderedSameKeys", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t))),
-      ("reorderedSameKeysAsWritten", Json.bool (sameSet (keys buildFeeds c.spec) (keys buildFeeds t)))]
+      ("reorderedSameKeysAsWritten", Json.bool (sameSet (keys buildFeeds c.spec) (keys buildFeeds t))),
+      ("reorderedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t)))]
   -- The same read with its conditions on other matches (option B): whether
   -- its feeds have the same keys, placed and cut at what each condition
   -- depends on, and cut there unplaced.
@@ -300,7 +301,8 @@ def feedVector (c : FeedCase) : Json :=
     | none => []
     | some t => [("moved", specificationToJson t), ("movedText", Json.str (describeSpecification t)),
       ("movedSameKeys", Json.bool (sameSet (keys placedFeeds c.spec) (keys placedFeeds t))),
-      ("movedSameKeysUnplaced", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t)))]
+      ("movedSameKeysUnplaced", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t))),
+      ("movedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t)))]
   Json.mkObj [
     ("name", c.name),
     ("description", c.description),
@@ -314,6 +316,7 @@ def feedVector (c : FeedCase) : Json :=
       ("feeds", Json.arr ((buildFeeds s).map inverseToJson).toArray),
       ("dependentFeeds", Json.arr ((dependentFeeds s).map inverseToJson).toArray),
       ("placedFeeds", Json.arr ((placedFeeds s).map inverseToJson).toArray),
+      ("canonFeeds", Json.arr ((canonFeeds s).map inverseToJson).toArray),
       ("built", Lean.toJson (walkBuilt s)),
       ("delivered", Json.arr (((delivered s c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
       ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered ++ moved))]

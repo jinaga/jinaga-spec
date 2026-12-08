@@ -110,6 +110,25 @@
          "labelRight": "d"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "delivered": [3, 5],
+  "canonFeeds":
+  [{"text":
+    "(g: Group) {\n    d: Document [\n        d = g->document: Document\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Document", "name": "document"}],
+         "rolesLeft": [],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Deleted", "name": "x"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "built": 4},
  "description":
  "A group's document, reached as a predecessor, unless flagged or deleted. Only the deletion, the condition after the flag, walks a successor edge: the walk goes on past the flag because a condition still to walk walks one."}
