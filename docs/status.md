@@ -400,16 +400,18 @@ last checked; check the issue before acting on one.
 - jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
   maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.
   `Specification.canonOrder` (`CanonOrder.lean`) puts every level in one
-  order that reads only its structure; `canonFeeds` renames apart, collapses
-  (`Specification.collapsed`), orders and cuts as written.
+  order that reads only its structure; `canonFeeds` renames apart, orders,
+  collapses (`Specification.collapse`), orders again and cuts as written
+  (`Specification.inCanonOrder`; collapsing first broke invariance,
+  `repeated-condition-on-two-matches`, `repeated-condition-counted-twice`).
   Ported (`ports/typescript/canon-order.ts`); every feed vector carries
-  `canonFeeds`; six mutants of the order, each caught by a named vector.
+  `canonFeeds`; nine mutants of the order, each caught by a named vector.
   Proved (`Proofs/CanonOrder.lean`): `canonOrder_reads`, `canonLevel_rooted`,
   `canonOrder_descendants`, and so `canonFeeds_nodup`, `canonFeeds_defer` (in
   canonical order), and, for walkable descendants and a fresh, settled batch,
   `canonFeeds_cover` and `canonFeed_converges`. Not proved: invariance under
   reordering and condition moves (`Specification.Rewrites` plus moves)
-  together with each `ReadStep` (checked only on the nine feed vectors and two
+  together with each `ReadStep` (checked only on the eleven feed vectors and two
   established rules that carry another writing), that no feed of a
   product-free, bridged specification is a product (checked), need-based
   deferral, T6/K2 and `Rule.LosesNoFeed`. Not switched: reads and rules still

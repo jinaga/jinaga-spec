@@ -6569,13 +6569,35 @@ refuse instead. Recorded only; not filed.
 canonical order with the written cut: every level is put in one order that
 reads only the level's structure (`Specification.canonOrder`,
 `JinagaSpec/CanonOrder.lean`), and the feeds are then cut as written. The
-specification is renamed apart and collapsed first (`canonFeeds s =
-writtenFeeds s.collapsed.canonOrder`): without the collapse, a condition
-written twice is a sibling the written cut keeps, so
+specification is renamed apart, ordered, collapsed, and ordered again
+(`canonFeeds s = writtenFeeds s.inCanonOrder`, `Specification.inCanonOrder s
+= (withDistinctLabels s).canonOrder.collapse.canonOrder`): without the
+collapse, a condition written twice is a sibling the written cut keeps, so
 `(g: Group) { d: Document [ d->group: Group = g  !E { x: Deleted [ x->document: Document = d ] }  !E { y: Deleted [ y->document: Document = d ] } ] } => d`
 (well formed, distinct labels, product-free and bridged) had an excluding
 feed {d !x, y} that the read written once does not have (found in review;
-`repeated-negative-condition`). It replaces
+`repeated-negative-condition`).
+
+**Where the collapse goes (2026-12-08, from the attempt to prove
+invariance).** The collapse (`Specification.collapse`) is per match: it keeps
+the first of each key among one match's conditions. As first committed,
+`canonFeeds` collapsed before the order, and the order then moves each
+existential condition to its host. So a condition written twice on two
+matches survived the collapse and landed twice on one match:
+`(g: Group) { d: Document [ d->group: Group = g  !E { x: Deleted [ x->document: Document = d ] } ]  e: Extra [ e->document: Document = d  !E { y: Deleted [ y->document: Document = d ] } ] }`
+had the excluding feed {d !x, y}, and the same read with both conditions
+written on `d` did not (`repeated-condition-on-two-matches`; well formed,
+apart, product-free and bridged). Collapsing again after the order fixes that
+pair but not the order itself: the order counts the conditions naming a
+match (criterion b), and a condition kept twice by the first collapse counts
+twice, so `repeated-condition-counted-twice` (two documents, the deleted one
+with its deletion written on it and on its note, the other archived or
+hidden) put a different document first in each writing. Decided from R1
+(every writing of a read means the same): the order is computed, the
+specification collapsed, and the order computed again, from the
+specification with each condition once. The first order only brings each
+condition's copies to one match; no collapse before it is needed, and one
+would count copies differently in different writings. It replaces
 option B's dependency cut. Option B stays, unmerged, as the fallback on
 branch `claude/busy-knuth-o90u1a-whole-level-2` (its first branch,
 `claude/busy-knuth-o90u1a-whole-level`, is the base of this one).
@@ -6611,7 +6633,7 @@ by a path to a placed one. The committed order differs:
   canonical labelling, which reads neither names nor the order written:
   `deleted-and-archived-documents` pins it (the mutant "ties decided by the
   labels' names" gives its two writings feeds of different keys).
-* The specification is collapsed before it is ordered (above).
+* The specification is ordered, collapsed, and ordered again (above).
 
 **canonW2's numbers (from the
 [#156 comment](https://github.com/jinaga/jinaga-spec/issues/156#issuecomment-7505454296),
@@ -6639,9 +6661,11 @@ builds product excluding feeds.
   formed, declares each label once, and is walkable when the descendant it
   comes from is (`Chain`, `paths_canon`, `chain_fit`).
 * The collapse keeps every descendant well formed, distinct and walkable
-  (`Specification.collapsed_wellFormed`, `Specification.collapse_distinct`,
-  `Specification.collapsed_rooted`) and reads what the specification reads
-  (`Specification.collapsed_reads`); so `canonOrder_reads_collapsed`.
+  (`Specification.collapse_wellFormed`, `Specification.collapse_distinct`,
+  `Specification.collapse_rooted`) and reads what the specification reads
+  (`Specification.collapse_readsOf`); so the specification in canonical
+  order, ordered, collapsed and ordered again, does too
+  (`inCanonOrder_descendants`, `inCanonOrder_rooted`, `inCanonOrder_reads`).
 * So the theorems of the written cut, which hold for any order, hold of
   `canonFeeds`. `canonFeeds_nodup` and `canonFeeds_defer` (deferral in
   canonical order) ask only that every descendant be well formed.
@@ -6661,11 +6685,13 @@ builds product excluding feeds.
   level and the conditions of a match reordered), with conditions moved to
   another match of their level, together with each `ReadStep` (collapse and
   legal renaming, `Proofs/ReadClass.lean`). Checked only on the vectors that
-  carry another writing: nine feed vectors (`reordered`: `deleted-or-archived`,
+  carry another writing: eleven feed vectors (`reordered`: `deleted-or-archived`,
   `archived-or-deleted`, `tagged-documents`, `tagged-documents-tag-first`,
   `tagged-documents-typed`, `deleted-and-archived-documents`; `moved`:
-  `hidden-comment-on-a-deleted-document`, `candidate-taken`; `rewritten`:
-  `repeated-negative-condition`) and the two established rules with a
+  `hidden-comment-on-a-deleted-document`, `candidate-taken`,
+  `repeated-condition-on-two-matches`, `repeated-condition-counted-twice`;
+  `rewritten`: `repeated-negative-condition`,
+  `repeated-condition-counted-twice`) and the two established rules with a
   `rewritten` writing (`repeated-condition-reordered`,
   `repeated-condition-written-differently`).
 * `excluding_joined`: that no feed of a product-free, bridged specification is
@@ -6692,7 +6718,14 @@ over. The feed vectors carry `canonFeeds`, and the port computes it
 * Structure before the conditions naming a match: `tagged-documents-typed`.
 * Ties decided by the labels' names: `deleted-and-archived-documents`.
 * No collapse, a condition written twice kept twice:
-  `repeated-negative-condition`.
+  `repeated-negative-condition`, `repeated-condition-on-two-matches`,
+  `repeated-condition-counted-twice`.
+* Collapse only before the order (as first committed):
+  `repeated-condition-on-two-matches`, `repeated-condition-counted-twice`.
+* Collapse before and after the order, ordered once:
+  `repeated-condition-counted-twice`.
+* Collapse after the order, not ordered again:
+  `repeated-condition-counted-twice` (its `rewritten` writing).
 
 **Where option B and the canonical order differ.** On the product-free,
 bridged feed vectors, `placedFeeds` and `canonFeeds` give different keys on

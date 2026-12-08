@@ -316,4 +316,4 @@
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "built": 5},
  "description":
- "A group's documents unless deleted, the condition written twice (jinaga-spec#156, from the review of the canonical order). Cut as written, the second condition's excluding feed holds the first as a filter, {d !x, y}, a feed the read written once (`rewritten`) does not have. The canonical feeds collapse first (`Specification.collapse`), so the two writings have feeds of the same keys."}
+ "A group's documents unless deleted, the condition written twice (jinaga-spec#156, from the review of the canonical order). Cut as written, the second condition's excluding feed holds the first as a filter, {d !x, y}, a feed the read written once (`rewritten`) does not have. The canonical feeds collapse a condition written twice once the order has put both on one match (`Specification.collapse`), so the two writings have feeds of the same keys."}

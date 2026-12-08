@@ -508,8 +508,13 @@ structure CanonMutant where
   condsFirst : Bool := true
   /-- Ties are decided by the labels' names, not the labelling. -/
   byName : Bool := false
-  /-- A condition written twice is kept once (`Specification.collapse`). -/
-  collapses : Bool := true
+  /-- A condition written twice is kept once before the order
+  (`Specification.collapse`). -/
+  collapsesFirst : Bool := false
+  /-- A condition written twice is kept once after the order. -/
+  collapsesAfter : Bool := true
+  /-- The order is computed again after the collapse. -/
+  reorders : Bool := true
 
 /-- `levelOrder` with the rule `mu` changes. -/
 def levelOrderWith (mu : CanonMutant) (rank : Name → Nat) (ctx : List Name) (ms : List Match) : List Nat :=
@@ -569,7 +574,10 @@ def canonOrderWith (mu : CanonMutant) (s : Specification) : Specification :=
 
 /-- `canonFeeds` with the rule `mu` changes. -/
 def canonFeedsWith (mu : CanonMutant) (s : Specification) : List Specification :=
-  writtenFeeds (canonOrderWith mu (if mu.collapses then (withDistinctLabels s).collapse else withDistinctLabels s))
+  let t := withDistinctLabels s
+  let o := canonOrderWith mu (if mu.collapsesFirst then t.collapse else t)
+  let o := if mu.collapsesAfter then o.collapse else o
+  writtenFeeds (if mu.reorders then canonOrderWith mu o else o)
 
 def canonMutants : List (String × CanonMutant) := [
   ("canonical: no canonical order, cut as written", { orders := false, places := false }),
@@ -577,7 +585,10 @@ def canonMutants : List (String × CanonMutant) := [
   ("canonical: no preference for the matches joined to what is placed", { connects := false }),
   ("canonical: structure before the conditions naming a match", { condsFirst := false }),
   ("canonical: ties decided by the labels' names", { byName := true }),
-  ("canonical: no collapse, a condition written twice kept twice", { collapses := false })]
+  ("canonical: no collapse, a condition written twice kept twice", { collapsesAfter := false, reorders := false }),
+  ("canonical: collapse only before the order", { collapsesFirst := true, collapsesAfter := false, reorders := false }),
+  ("canonical: collapse before and after the order, ordered once", { collapsesFirst := true, reorders := false }),
+  ("canonical: collapse after the order, not ordered again", { reorders := false })]
 
 /-- Some feed of a product free, bridged specification is a product. -/
 def cutsAProduct (s : Specification) (fs : List Specification) : Bool :=
@@ -599,7 +610,7 @@ def canonCaseCatches (mu : CanonMutant) (c : FeedCase) : Bool :=
   ([c.reordered, c.moved, c.rewritten].any fun o => o.any fun t => !sameSet (keys c.spec) (keys t)) ||
     cutsAProduct c.spec fs ||
     [[], c.graph.map (·.id)].any (fun extra => !coverHolds c.spec c.graph c.env delivered extra) ||
-    deferViolations false (withDistinctLabels c.spec).collapse.canonOrder c.graph c.env fs > 0 ||
+    deferViolations false c.spec.inCanonOrder c.graph c.env fs > 0 ||
     (isDependentCut c.spec (canonFeeds c.spec) && !isDependentCut c.spec fs)
 
 /-- A rule of an established vector catches a canonical order mutant when one

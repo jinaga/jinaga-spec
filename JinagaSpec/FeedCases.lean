@@ -169,6 +169,29 @@ def repeatedNegative (twice : Bool) : Specification :=
     [unknown "d" "Document" ([path [r "group" "Group"] "g", deleted "x"] ++ if twice then [deleted "y"] else [])]
     (.fact "d")
 
+/-- A group's documents unless deleted, with their extras, the deletion
+written twice: on the document and on the extra (`together`: both on the
+document). -/
+def repeatedOnTwo (together : Bool) : Specification :=
+  let deleted (x : Name) := notExists [unknown x "Deleted" [path [r "document" "Document"] "d"]]
+  spec [("g", "Group")]
+    [unknown "d" "Document" ([path [r "group" "Group"] "g", deleted "x"] ++ if together then [deleted "y"] else []),
+     unknown "e" "Extra" ([path [r "document" "Document"] "d"] ++ if together then [] else [deleted "y"])]
+    (.composite [.fact "document" "d", .fact "extra" "e"])
+
+/-- A group's documents `d` unless deleted, with their notes, and its
+documents `f` unless archived or hidden: the deletion written twice, on the
+document and on the note (`k = 0`), both on the document (`k = 1`), or once
+(`k = 2`). -/
+def countedTwice (k : Nat) : Specification :=
+  let neg (x t : Name) (on : Name) := notExists [unknown x t [path [r "document" "Document"] on]]
+  spec [("g", "Group")]
+    [unknown "d" "Document" ([path [r "group" "Group"] "g", neg "x" "Deleted" "d"] ++
+       if k == 1 then [neg "y" "Deleted" "d"] else []),
+     unknown "f" "Document" [path [r "group" "Group"] "g", neg "z" "Archived" "f", neg "w" "Hidden" "f"],
+     unknown "e" "Note" ([path [r "document" "Document"] "d"] ++ if k == 0 then [neg "y" "Deleted" "d"] else [])]
+    (.composite [.fact "document" "d", .fact "other" "f", .fact "note" "e"])
+
 /-- `candidateTaken` with the mirror's condition written on the owner. -/
 def candidateTakenMoved : Specification :=
   spec [("p1", "Tenant")]
@@ -253,13 +276,30 @@ def feedCases : List FeedCase := [
       ⟨3, "Deleted", [("document", 1)]⟩, ⟨4, "Archived", [("document", 2)]⟩]
     reordered := some (deletedAndArchived true) },
   { name := "repeated-negative-condition"
-    description := "A group's documents unless deleted, the condition written twice (jinaga-spec#156, from the review of the canonical order). Cut as written, the second condition's excluding feed holds the first as a filter, {d !x, y}, a feed the read written once (`rewritten`) does not have. The canonical feeds collapse first (`Specification.collapse`), so the two writings have feeds of the same keys."
+    description := "A group's documents unless deleted, the condition written twice (jinaga-spec#156, from the review of the canonical order). Cut as written, the second condition's excluding feed holds the first as a filter, {d !x, y}, a feed the read written once (`rewritten`) does not have. The canonical feeds collapse a condition written twice once the order has put both on one match (`Specification.collapse`), so the two writings have feeds of the same keys."
     source := "jinaga/jinaga-spec#156"
     spec := repeatedNegative true
     givens := [("g", 0)]
     graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
       ⟨3, "Deleted", [("document", 1)]⟩]
     rewritten := some (repeatedNegative false) },
+  { name := "repeated-condition-on-two-matches"
+    description := "A group's documents unless deleted, with their extras, the deletion written twice: on the document and on the extra (jinaga-spec#156, from the attempt to prove invariance). The collapse is per match, so collapsed before the order both copies stay, the order puts both on the document, and the written cut keeps the second's excluding feed {d !x, y}. Written with both on the document (`moved`), the collapse keeps one. Collapsed after the order, the two writings have feeds of the same keys."
+    source := "jinaga/jinaga-spec#156"
+    spec := repeatedOnTwo false
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
+      ⟨3, "Deleted", [("document", 1)]⟩, ⟨4, "Extra", [("document", 2)]⟩]
+    moved := some (repeatedOnTwo true) },
+  { name := "repeated-condition-counted-twice"
+    description := "A group's documents unless deleted, with their notes, and its documents unless archived or hidden, the deletion written twice, on the document and on the note (jinaga-spec#156). The order counts the conditions naming a match (criterion b): collapsed before the order, the copy on the note stays and the deleted document counts two conditions, as many as the other; written with both on the document (`moved`), it counts one. Collapsed after the order and not ordered again, the copies count twice, and the read written once (`rewritten`) counts one. Each changes which document goes first, so the feeds' keys. Ordered, collapsed and ordered again, all three have feeds of the same keys."
+    source := "jinaga/jinaga-spec#156"
+    spec := countedTwice 0
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Document", [("group", 0)]⟩, ⟨2, "Document", [("group", 0)]⟩,
+      ⟨3, "Deleted", [("document", 1)]⟩, ⟨4, "Archived", [("document", 2)]⟩, ⟨5, "Note", [("document", 1)]⟩]
+    moved := some (countedTwice 1)
+    rewritten := some (countedTwice 2) },
   { name := "deleted-or-archived"
     description := "A group's documents, unless deleted or archived (jinaga-spec#156, counterexample 2). Cut at what each condition depends on, each condition's excluding feed holds the document and the condition's level, not the other condition's filter, so the two orders of the conditions have feeds of the same keys (`reordered`). Cut as written, the archive's excluding feed is {d !x, y} in this order and the deletion's {d !y, x} in the other."
     source := "jinaga/jinaga-spec#156"
