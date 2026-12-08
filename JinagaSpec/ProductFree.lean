@@ -32,8 +32,7 @@ for reads whose givens are named once), so two writings of one read are
 decided alike. It replaced a check on each negative condition's level, the
 units it names and those that do not depend on them (`bridge`), which read
 the whole level and so counted units placed after the condition: it accepted
-the product above (`docs/findings.md`, "`excluding_joined` is false", and
-"Fix F").
+the product above (`docs/findings.md`, "Fix F").
 
 The developer's rule: every unknown is joined to the others, not only
 through a given; and no excluding feed in canonical order is a product.
