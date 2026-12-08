@@ -20,7 +20,9 @@ or positive, at every level, is moved to one match fixed by what it names:
 * **the first match of its level**, if it names none.
 
 Which match it was written on is never read (`hostOf`), so every placement of
-a level's conditions is placed alike. A level here is a list of matches as
+a level's conditions is placed alike up to the order of the conditions on a
+match: `rehost` keeps the order written. The placements have the same feed
+keys, as sets, on the vectors; that is not proved. A level here is a list of matches as
 written: the specification's, a child specification's, or an existential
 condition's. A positive condition moves with its matches; a condition inside
 it that names none of its matches stays inside it, on its first match.

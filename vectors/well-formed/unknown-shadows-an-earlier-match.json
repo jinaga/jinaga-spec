@@ -20,5 +20,8 @@
  "source": "SpecificationParser.parseMatch: The name ... has already been used",
  "name": "unknown-shadows-an-earlier-match",
  "expected":
- {"wellFormed": false, "productFree": true, "connected": true, "bridged": true},
+ {"wellFormed": false,
+  "productFree": false,
+  "connected": true,
+  "bridged": true},
  "description": "Two matches declare the same label."}

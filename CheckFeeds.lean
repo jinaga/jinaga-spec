@@ -512,6 +512,9 @@ def mutantsOnCases : IO UInt32 := do
     if isProductFree c.spec && isBridged c.spec then
       if depCaseCatches {} { c with spec := c.spec.place } || placeCaseCatches {} c then
         throw <| IO.userError s!"a statement fails of placedFeeds on {c.name}"
+      -- What option B's checks are for (`ProductFree.lean`): no feed is a product.
+      if (placedFeeds c.spec).any fun f => !isLinked (level f.matchList) then
+        throw <| IO.userError s!"a feed of placedFeeds is a product on {c.name}"
   let placed ← reportMutants "placement" <| placeMutants.map fun (label, pm) =>
     (label, (cases.filter (placeCaseCatches pm)).map (·.name))
   return max (max (max feed walk) dep) placed

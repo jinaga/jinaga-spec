@@ -81,7 +81,10 @@ def productMutants : List (String × (Specification → Bool)) := [
       | y :: rest => (y :: rest).all (closure (pathEdges (x.1 ++ level x.2)) y).contains),
   ("no bridged check", isProductFree),
   ("a negative condition need only be joined to the whole level", fun s => isProductFree s &&
-    s.levels.all fun x => (negativesOf x.2).all fun ns => isLinked (x.1 ++ level x.2 ++ level ns))]
+    s.levels.all fun x => (negativesOf x.2).all fun ns => isLinked (x.1 ++ level x.2 ++ level ns)),
+  ("read by name, not renamed apart", fun s =>
+    s.levels.all (fun x => isLinked (x.1 ++ level x.2)) &&
+      s.levels.all fun x => (negativesOf x.2).all fun ns => isLinked (bridge x.1 x.2 ns))]
 
 /-- Each mutant of option B's checks disagrees with them on some well-formed,
 connected vector. -/

@@ -405,14 +405,17 @@ last checked; check the issue before acting on one.
   does not depend on only through matches that do. The developer's rule:
   every unknown is joined to the others, not only through a given; and each
   negative condition is joined to the matches it does not depend on.
-  `Specification.place` (`Place.lean`) moves each existential condition to
+  ("Documents unless the group is closed" is refused: join the closure
+  through a match, or read it separately.) Both checks read the
+  specification renamed apart. `Specification.place` (`Place.lean`) moves each existential condition to
   the last match of its level it names; `placedFeeds` cuts the placed
   specification at what each condition depends on. Checked on the feed
   vectors, with three placement mutants and two cut mutants (options 3 and
-  5) each caught by a named vector, and on the placement corpus of the
-  #156 discussion (one key class over every placement and order of each of
-  206 product-free, bridged specifications, against 25 with more than one
-  for the cut unplaced). Proved: `place_correct`, the placed specification
+  5) each caught by a named vector; no feed of `placedFeeds` on a
+  product-free, bridged vector is a product. In [the #156 experiment](https://github.com/jinaga/jinaga-spec/issues/156#issuecomment-7499518783), not
+  reproducible from the repository, one key class over every placement and
+  order of each of 206 product-free, bridged specifications, against 25 with
+  more than one for the cut unplaced. Proved: `place_correct`, the placed specification
   reads what it reads, when it and each child are well formed. Not proved:
   any of cover, deferral, page, nodup or renaming for `dependentFeeds`, so
   none transfers to `placedFeeds`. Reads and rules still cut as written. The switch (reads and

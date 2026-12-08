@@ -21,6 +21,7 @@
 // ./feed-builder.ts, which is the one dependency of this file.
 
 import { asFeed, children, feedsOf, freeLabels, level, negativesOf, paths } from "./feed-builder.ts";
+import { withDistinctLabels } from "./distinct-labels.ts";
 
 export interface Label { name: string; type: string }
 export interface Role { name: string; predecessorType: string }
@@ -171,13 +172,16 @@ export const isJoined = (f: Specification): boolean =>
  * emits is joined (`ConnectedDescendants`).
  */
 export function isConnectedDeep(specification: Specification): boolean {
-    return descendants(specification).every(d => isConnected(asFeed(d.given, d.matches))) &&
-        feedsOf(specification as any).every(isJoined);
+    // Renamed apart first (`withDistinctLabels`): a reused label joins nothing.
+    const renamed = withDistinctLabels(structuredClone(specification)) as Specification;
+    return descendants(renamed).every(d => isConnected(asFeed(d.given, d.matches))) &&
+        feedsOf(renamed as any).every(isJoined);
 }
 
 /*
  * Product-free specifications (JinagaSpec/ProductFree.lean, jinaga-spec#156
- * option B). A level is the specification's matches, a child
+ * option B), each over the specification renamed apart (`withDistinctLabels`):
+ * sibling conditions may reuse a label, which `level` would join by. A level is the specification's matches, a child
  * specification's in the context of its parent's units, or a negative
  * condition's in the context of the units around it. `isProductFree`: at every
  * level, its units and its context's are joined by their path conditions, a
@@ -216,7 +220,7 @@ export const levels = (s: Specification): Level[] =>
 
 /** No level is a product (`isProductFree`). */
 export const isProductFree = (s: Specification): boolean =>
-    levels(s).every(([X, ms]) => isLinked([...X, ...level(ms as any) as Match[]]));
+    levels(withDistinctLabels(structuredClone(s)) as Specification).every(([X, ms]) => isLinked([...X, ...level(ms as any) as Match[]]));
 
 /** The labels of the matches that reach one of `named` by path conditions, through others of them (`dependents`). */
 const dependents = (ms: Match[], named: string[]): string[] => {
@@ -238,4 +242,4 @@ export const bridge = (X: Match[], ms: Match[], ns: Match[]): Match[] => {
 
 /** Each negative condition is joined to what it does not depend on (`isBridged`). */
 export const isBridged = (s: Specification): boolean =>
-    levels(s).every(([X, ms]) => negativesOf(ms as any).every(ns => isLinked(bridge(X, ms, ns as Match[]))));
+    levels(withDistinctLabels(structuredClone(s)) as Specification).every(([X, ms]) => negativesOf(ms as any).every(ns => isLinked(bridge(X, ms, ns as Match[]))));

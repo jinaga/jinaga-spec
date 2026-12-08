@@ -12,7 +12,51 @@ vectors, which state `productFree` and `bridged` for every specification.
 -/
 namespace JinagaSpec
 
+open Build in
+/-- A group's documents with a note and its tags with a note, each note's
+condition declaring `x` (jinaga-spec#156, review): the two conditions are
+siblings, so the reuse is well formed. Joined by name, `level` would join the
+two notes; renamed apart, the document and the tag are joined only through
+the given. -/
+def notedDocumentsAndTags : Specification :=
+  spec [("g", "Group")]
+    [unknown "d" "Doc" [path [role "group" "Group"] "g", exists' [unknown "x" "Note" [path [role "doc" "Doc"] "d"]]],
+     unknown "t" "Tag" [path [role "group" "Group"] "g", exists' [unknown "x" "Note2" [path [role "tag" "Tag"] "t"]]]]
+    (.composite [.fact "d" "d", .fact "t" "t"])
+
+open Build in
+/-- The comments on a group's noted documents by a user's authors not banned,
+the note's condition and the ban's both declaring `x` (jinaga-spec#156,
+review). -/
+def notedComments : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "d" "Document" [path [role "group" "Group"] "g", exists' [unknown "x" "Note" [path [role "doc" "Document"] "d"]]],
+     unknown "a" "Author" [path [role "user" "Jinaga.User"] "u", notExists [unknown "x" "Ban" [path [role "author" "Author"] "a"]]],
+     unknown "c" "Comment" [path [role "doc" "Document"] "d", path [role "author" "Author"] "a"]] (fact "c")
+
+open Build in
+/-- A group's documents unless the group is closed (jinaga-spec#156, review). -/
+def documentsUnlessClosed : Specification :=
+  spec [("g", "Group")]
+    [unknown "d" "Doc" [path [role "group" "Group"] "g", notExists [unknown "x" "Closed" [path [role "group" "Group"] "g"]]]]
+    (fact "d")
+
 def productCases : List WellFormedCase := [
+  { name := "sibling-notes-share-a-name"
+    description := "A group's documents with a note and its tags with a note, the two sibling conditions each declaring x, which well-formedness allows. Read by name, the notes would join the document to the tag; renamed apart (`withDistinctLabels`), as the checks read it, the document and the tag are joined only through the given, a product."
+    source := "jinaga/jinaga-spec#156, review"
+    spec := notedDocumentsAndTags
+    violates := ["productFree"] },
+  { name := "noted-comments-share-a-name"
+    description := "The comments on a group's noted documents by a user's authors not banned, the note's and the ban's conditions both declaring x. Read by name, the note would join the ban to the document; renamed apart, the ban and the document, which does not depend on the author, are joined only through the comment, which does: not bridged. Renamed apart, the feed that stops at the ban, written after the document, is not joined either (`isConnectedDeep`, which read labels by name before this review and found it connected)."
+    source := "jinaga/jinaga-spec#156, review"
+    spec := notedComments
+    violates := ["connected", "bridged"] },
+  { name := "documents-unless-the-group-is-closed"
+    description := "A group's documents unless the group is closed. The closure is joined to the document only through the given: the condition's level is a product, and the condition is not joined to the document it does not depend on. Join it through a match, or read the closure separately."
+    source := "jinaga/jinaga-spec#156, review"
+    spec := documentsUnlessClosed
+    violates := ["productFree", "bridged"] },
   { name := "tagged-documents-product"
     description := "A group's documents, each unless deleted, and the group's tags (jinaga-spec#156, counterexample 1). The document and the tag are joined only through the given: the read is their product, so it is not product-free; and the deletion, which names only the document, is joined to the tag only through the given, so it is not bridged either."
     source := "jinaga/jinaga-spec#156"

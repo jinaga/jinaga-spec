@@ -24,6 +24,9 @@
  "SpecificationParser.parseExistentialCondition adds the unknown to the scope",
  "name": "existential-shadows-the-enclosing-unknown",
  "expected":
- {"wellFormed": false, "productFree": true, "connected": true, "bridged": true},
+ {"wellFormed": false,
+  "productFree": false,
+  "connected": true,
+  "bridged": false},
  "description":
  "A match inside an existential condition declares the enclosing match's unknown."}

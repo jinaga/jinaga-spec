@@ -287,7 +287,8 @@ export const dependentFeedsOf = (specification: Specification): Specification[] 
  * positive, at every level, moves to the last match of its level that it
  * names, in the order written, or to the first if it names none. Which match
  * it was written on is never read, so every placement of a level's conditions
- * is placed alike.
+ * is placed alike up to the order of the conditions on a match; the same feed
+ * keys, as sets, on the vectors (not proved).
  */
 
 /** Where a condition goes among the matches of its level (`hostOf`). */

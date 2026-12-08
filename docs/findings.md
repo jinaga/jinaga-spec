@@ -1767,7 +1767,10 @@ condition that declares `y`. `isConnectedDeep` counts the two `y`s as one
 label and accepts it; its one feed is the product of the two chains, and
 binds `y` twice. Renamed, the `y`s are `y` and `y2`, and `isConnectedDeep`
 refuses it, as it should. So a port checks connectivity after renaming
-(`feed-builder.ts`). jinaga.js refuses the vector: the clause of its
+(`feed-builder.ts`), and, since the review of jinaga-spec#156 option B
+(`noted-comments-share-a-name`, connected by name and not renamed),
+`isConnectedDeep` itself reads the specification renamed apart; the
+renaming now keeps it trivially. jinaga.js refuses the vector: the clause of its
 `detectDisconnectedSpecification` that reads each feed reads the feeds
 `feedsOf` builds, which `feedsOf` renames first. Its clause over descendants
 runs before renaming, as `isConnectedDeep`'s does here.
@@ -6478,20 +6481,31 @@ feeds no writing of a rule joins.
 
 **Option B.** Two checks, then a placement, then the cut.
 
+* Both checks read the specification renamed apart (`withDistinctLabels`):
+  sibling conditions may reuse a label, and `level` would join their units by
+  it (`sibling-notes-share-a-name`, `noted-comments-share-a-name`, from the
+  review).
 * `isProductFree` (`ProductFree.lean`): at every level (the specification's
   matches, a child's in the context of its parent's units, a negative
   condition's in the context of the units around it), the units are joined
   by path conditions among them, a given joining nothing. Refuses
-  `tagged-documents-product` and `child-joined-only-through-a-given`.
+  `tagged-documents-product`, `child-joined-only-through-a-given` and
+  `documents-unless-the-group-is-closed` (`d: Doc [ d->group = g,
+  !E { x: Closed [ x->group = g ] } ]`): join the closure through a match, or
+  read it separately.
 * `isBridged`: each negative condition, the units it names, and the units
   that do not reach one of those by path conditions, are joined. Refuses
   `rule-feed-not-joined` written author first, which is connected as
-  written, and `keyless-hiding`. Neither check reads the order or the host.
+  written, and `keyless-hiding`. By inspection, not proved, neither check
+  reads the order or the host.
 * `Specification.place` (`Place.lean`): each existential condition, negative
   or positive, at every level, moves to the last match of its level that it
   names, in the order written, or the first if it names none. On a scoped
-  specification the last named match is the deepest one named, since a match
-  is written after every match it names.
+  specification the last named match is the deepest one named, when there is
+  one, since a match is written after every match it names. Placements are
+  alike up to the order of the conditions on a match: `rehost` keeps the
+  order written, so their feed keys are equal as sets, on the vectors (not
+  proved).
 * `placedFeeds = dependentFeeds ∘ place`.
 
 **Proved.** `isLinked_iff`, `isProductFree_iff`, `isBridged_iff`; and
@@ -6508,10 +6522,12 @@ the match it was written on (`named_le`, `hostOf_le`), so it stays well named
 **Checked.**
 `placedFeeds` passes every statement `check-feeds` checks of a dependent cut
 (cover, page, deferral, antitone, reordered and moved keys, writing keys) on
-every product-free, bridged feed vector. On the #156 placement corpus (290
-specifications, 211 product-free and bridged, 206 small enough to enumerate),
-every placement and order of each gives one class of feed keys under
-`placedFeeds`; 25 have more than one under `dependentFeeds` unplaced.
+every product-free, bridged feed vector, and no feed of `placedFeeds` there is
+a product (`isLinked`), which is what the checks are for; that is not proved.
+In [the #156 experiment](https://github.com/jinaga/jinaga-spec/issues/156#issuecomment-7499518783), not reproducible from this repository, a corpus of 290
+specifications, 211 product-free and bridged, 206 small enough to enumerate,
+gave one class of feed keys under `placedFeeds` over every placement and
+order of each; 25 had more than one under `dependentFeeds` unplaced.
 
 **Rejected, each a mutant caught by a named vector.**
 
