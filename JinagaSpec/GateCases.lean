@@ -25,42 +25,53 @@ structure GateCase where
   /-- Through the gate, the feeds cut as written have other keys than the
   feeds in canonical order. -/
   differs : Bool := false
+  /-- A graph on which, at every prefix, the gated specification's results,
+  child specifications' included, are checked against the reduction's (the
+  given bound to fact 0). -/
+  graph : List Fact := []
 
 private def r (n t : Name) : Role := role n t
 private def g : Label := { name := "g", type := "Group" }
 private def h : Label := { name := "h", type := "Channel" }
 private def closed (l : Name) : List Match := [unknown "d" "Close" [path [r "group" "Group"] l]]
 private def item : Match := unknown "a" "Item" [path [r "group" "Group"] "g"]
+/-- A group, an item of it, and its closing. -/
+private def groupGraph : List Fact := [⟨0, "Group", []⟩, ⟨1, "Item", [("group", 0)]⟩, ⟨2, "Close", [("group", 0)]⟩]
 
 def gateCases : List GateCase := [
   { name := "given-condition",
     description := "A negative condition on the given, and a match that joins it: through the gate, a chain `given ← a`.",
     source := "jinaga-spec#165",
     spec := { given := [(g, [(false, closed "g")])], matchList := [item], projection := fact "a" },
-    errors := [] },
+    errors := []
+    graph := groupGraph },
   { name := "given-condition-alone",
     description := "A condition on the given, no match, the given projected: the projection names the gate.",
     source := "jinaga.js storageConformanceInterleavingSpec.ts",
     spec := { given := [(g, [(false, closed "g")])], matchList := [], projection := fact "g" },
-    errors := [] },
+    errors := []
+    graph := groupGraph },
   { name := "given-condition-positive",
     description := "A positive condition on the given.",
     source := "jinaga.js storageConformanceInterleavingSpec.ts",
     spec := { given := [(g, [(true, closed "g")])], matchList := [item], projection := fact "a" },
-    errors := [] },
+    errors := []
+    graph := groupGraph },
   { name := "given-condition-nested",
     description := "A positive condition on the given whose level has a negative condition of its own: a closure not reopened.",
     source := "jinaga.js storageConformanceInterleavingSpec.ts",
     spec := { given := [(g, [(true, [unknown "d" "Close" [path [r "group" "Group"] "g",
                 notExists [unknown "o" "Reopen" [path [r "close" "Close"] "d"]]]])])],
               matchList := [item], projection := fact "a" },
-    errors := [] },
+    errors := []
+    graph := groupGraph ++ [⟨3, "Reopen", [("close", 2)]⟩] },
   { name := "given-condition-child",
     description := "A condition on the given, no match, and a child specification that joins the given: through the gate, the child joins the gate.",
     source := "jinaga-spec#165",
     spec := { given := [(g, [(false, closed "g")])], matchList := [],
               projection := .composite [.specification "items" [item] (fact "a")] },
-    errors := [] },
+    errors := []
+    graph := groupGraph },
   { name := "given-condition-shares-a-name",
     description := "The condition and the match both declare `a`: through the gate, not apart; renamed apart, a chain apart.",
     source := "jinaga-spec#165",

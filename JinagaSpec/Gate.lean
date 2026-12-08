@@ -1,4 +1,5 @@
 import JinagaSpec.Chain
+import JinagaSpec.WellFormed
 
 /-!
 # Conditions on a given, through a gate: the third tier (jinaga-spec#165, T3)
@@ -19,9 +20,11 @@ the first match are each joined only to the given, so the reduction's feed
 `x`, wherever the specification named the given it is bound to, `g`, after the
 gate's own path condition: in the moved conditions, in the matches, and in the
 projection, its child specifications included. Only the gate's `x = g` still
-names `g`. It reads what the reduction reads (`read_gateGivenConditions`), and
-its feeds have the reduction's keys on every vector (checked, not proved:
-`Vectors.lean`, `checkGateCases`).
+names `g`. Its rows, the facts its projection names, are the reduction's
+(`read_gateGivenConditions`, proved); its child specifications' results are
+the reduction's on the vectors' graphs (checked, not proved); and its feeds
+have the reduction's keys on every vector (checked, not proved). Both checks
+are `checkGateCases`, `Vectors.lean`.
 
 **The third tier** is the chain rule after the gate: a specification whose one
 given carries one condition is in it when `gateGivenConditions` makes it a
@@ -68,5 +71,11 @@ def ConditionedSpecification.gateChainErrors (c : ConditionedSpecification) : Li
 def ConditionedSpecification.GateChain (c : ConditionedSpecification) : Prop := c.gated.Chain
 
 def ConditionedSpecification.isGateChain (c : ConditionedSpecification) : Bool := c.gateChainErrors.isEmpty
+
+/-- **The third tier, as a client checks it**, everything `gate_tier` assumes:
+through its gate, every descendant is well formed, the givens are named once,
+and, renamed apart (`withDistinctLabels`), it is a chain. -/
+def ConditionedSpecification.inGateTier (c : ConditionedSpecification) : Bool :=
+  isWellFormedDeep c.gated && (c.given.map (·.1.name)).Nodup && isChain (withDistinctLabels c.gated)
 
 end JinagaSpec

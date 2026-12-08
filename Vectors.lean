@@ -581,16 +581,24 @@ def gatePartly (conds body proj : Bool) (c : ConditionedSpecification) : Specifi
       projection := if proj then relabelProjection σ c.projection else c.projection }
   | none => c.spec
 
-/-- The gated specification with the match after the gate, if it joins any
-given, read as joining the gate. -/
-def afterGateJoinsAnyGiven (c : ConditionedSpecification) : Specification :=
-  let s := c.gated
+/-- The specification with the match after its first, if that match's first
+condition joins a given (`anyGiven`) or the given the first match is bound to
+(`x = g`), read as joining the first match: the clause 1 exemption, checked
+on the reduction or the gate. -/
+def afterGateJoins (anyGiven : Bool) (s : Specification) : Specification :=
   match s.matchList with
   | gate :: .mk u (.path pc :: cs) :: ms =>
-    if (s.given.map (·.name)).contains pc.labelRight then
+    let gs := match gate.conditions with
+      | .path q :: _ => if anyGiven then s.given.map Label.name else [q.labelRight]
+      | _ => []
+    if gs.contains pc.labelRight then
       { s with matchList := gate :: .mk u (.path { pc with labelRight := gate.unknown.name } :: cs) :: ms }
     else s
   | _ => s
+
+/-- A result as text, child specifications' included, to compare two. -/
+partial def resultText : Result → String
+  | .mk row cs => s!"{row}" ++ "[" ++ ", ".intercalate (cs.map fun rs => "{" ++ ", ".intercalate (rs.map resultText) ++ "}") ++ "]"
 
 /-- A mutant of the third tier: the specification its feeds are built from,
 and what it accepts. A case catches it when it decides the case otherwise, or
@@ -606,12 +614,15 @@ def gateConclusion (s : Specification) : Bool :=
 def gateMutants : List (String × GateMutant) := [
   ("the checker reads the given as the gate; feeds from the reduction (teach the checkers)",
     { normalize := fun c => reduceGivenConditions (givenConditionsLabel c) c, accepts := (·.isGateChain) }),
-  ("the moved conditions name the gate, the matches still the given (the issue's exemption)",
+  ("the issue's exemption, literally: the reduction, the match after the gate may join its given",
+    { normalize := fun c => reduceGivenConditions (givenConditionsLabel c) c,
+      accepts := fun c => isChain (afterGateJoins false (reduceGivenConditions (givenConditionsLabel c) c)) }),
+  ("the moved conditions name the gate, the matches and projection still the given; the checker reads the given as the gate",
     { normalize := gatePartly true false false, accepts := (·.isGateChain) }),
   ("child specifications still name the given",
     { normalize := gatePartly true true false, accepts := fun c => isChain (gatePartly true true false c) }),
   ("the match after the gate may join any given",
-    { normalize := (·.gated), accepts := fun c => isChain (afterGateJoinsAnyGiven c) }),
+    { normalize := (·.gated), accepts := fun c => isChain (afterGateJoins true c.gated) }),
   ("checked on the reduction (the first tier)",
     { normalize := fun c => reduceGivenConditions (givenConditionsLabel c) c,
       accepts := fun c => isChain (reduceGivenConditions (givenConditionsLabel c) c) })]
@@ -640,6 +651,17 @@ def checkGateCases : IO Unit := do
   let keys := fun (fs : List Specification) => fs.map Specification.readKey
   for c in gateCases do
     let s := c.spec.gated
+    -- The mutants' restatement of the gate is the gate.
+    unless describeSpecification (gatePartly true true true c.spec) == describeSpecification s do
+      throw <| IO.userError s!"gate case {c.name}: gatePartly true true true is not gateGivenConditions"
+    -- Checked, not proved: the gate keeps the reduction's results, child
+    -- specifications' included, at every prefix of the case's graph.
+    let reducedSpec := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
+    for k in List.range (c.graph.length + 1) do
+      let gr := c.graph.take k
+      let env := s.bindGivens (List.range s.given.length)
+      unless (s.readsOf gr env).map resultText == (reducedSpec.readsOf gr env).map resultText do
+        throw <| IO.userError s!"gate case {c.name}: through the gate, other results on the first {k} facts"
     unless c.spec.gateChainErrors == c.errors do
       throw <| IO.userError s!"gate case {c.name}: the refusals are not the case's"
     unless c.spec.given.any (!·.2.isEmpty) do
@@ -650,8 +672,8 @@ def checkGateCases : IO Unit := do
     let reduced := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
     unless keys (canonFeeds s) == keys (canonFeeds reduced) do
       throw <| IO.userError s!"gate case {c.name}: the gate changes the feeds' keys"
-    -- `gate_tier`, on the renamed read.
-    if isChain (withDistinctLabels s) && !gateConclusion s then
+    -- `gate_tier`, from the client's one check.
+    if c.spec.inGateTier && !gateConclusion s then
       throw <| IO.userError s!"gate case {c.name}: renamed apart, a chain whose feeds are a product or not canonical"
     if c.spec.isGateChain && s.isApart then
       unless (buildFeeds s).map describeSpecification == (canonFeeds s).map describeSpecification do

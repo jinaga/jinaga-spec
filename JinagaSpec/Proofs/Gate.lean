@@ -6,11 +6,14 @@ import JinagaSpec.Proofs.GivenConditions
 # Conditions on a given, through a gate (jinaga-spec#165, T3)
 
 * `read_gateGivenConditions`: naming the gate where the specification named
-  its given keeps what a replica reads, with the hypotheses of
-  `read_reduceGivenConditions` and no other.
+  its given keeps the rows a replica reads (`Specification.read`, the facts
+  the projection names), with the hypotheses of `read_reduceGivenConditions`
+  and no other. Child specifications' results are checked on the vectors,
+  not proved.
 * `gateChainErrors_nil_iff`, `isGateChain_iff`: the third tier's refusals are
   none exactly when the specification is, through its gate, a chain.
-* `gate_tier`: the first tier's theorem on the gated specification.
+* `gate_tier`: the first tier's theorem on the gated specification, from
+  the client's one check, `inGateTier`.
 * `gateGivenConditions_plain`, `gateChain_of_chain`: a specification with no
   condition on a given is its own gate, so every chain is in the third tier.
 * `gate_binds_given`: the gate has no fan-out. Every solution binds it to the
@@ -71,7 +74,7 @@ theorem labels_relabelProjection (σ : Name → Name) : ∀ p, (relabelProjectio
     | cons c cs ih =>
       cases c <;> simp [relabelComponents, Component.labels, ih]
 
-/-! ## The gate reads what the reduction reads -/
+/-! ## The gate reads the reduction's rows -/
 
 /-- A path condition that walks no role holds only of the fact it names. -/
 theorem holds_identity {gr : Graph} {e : Env} {u l : Name}
@@ -81,8 +84,8 @@ theorem holds_identity {gr : Graph} {e : Env} {u l : Name}
   · simp_all [Graph.walk]
   · simp at h
 
-/-- **Naming the gate where the specification named its given keeps what a
-replica reads**: what the reduction reads (`read_reduceGivenConditions`). -/
+/-- **Naming the gate where the specification named its given keeps the rows
+a replica reads**: the reduction's (`read_reduceGivenConditions`). -/
 theorem read_gate_eq_reduce (c : ConditionedSpecification) (x : Name)
     (hwf : WellFormed (reduceGivenConditions x c)) (gr : Graph) (env : Env) :
     (gateGivenConditions x c).read gr env = (reduceGivenConditions x c).read gr env := by
@@ -124,9 +127,10 @@ theorem read_gate_eq_reduce (c : ConditionedSpecification) (x : Name)
     · rfl
   · rfl
 
-/-- **Naming the gate where the specification named its given keeps what a
-replica reads**, with the hypotheses of `read_reduceGivenConditions` and no
-other. -/
+/-- **Naming the gate where the specification named its given keeps the rows
+a replica reads**, with the hypotheses of `read_reduceGivenConditions` and no
+other. Rows only: `Specification.read` reads the facts the projection names,
+not its child specifications' results. -/
 theorem read_gateGivenConditions (c : ConditionedSpecification) (x : Name)
     (hwf : WellFormed (reduceGivenConditions x c))
     (hx : x ∉ usedInConditions c.conditions ++ usedInMatches c.matchList ++ c.projection.labels)
@@ -158,18 +162,19 @@ theorem gateGivenConditions_plain (x : Name) (s : Specification) :
 theorem gateChain_of_chain {s : Specification} (h : s.Chain) : (ConditionedSpecification.ofSpecification s).GateChain := by
   rw [ConditionedSpecification.GateChain, ConditionedSpecification.gated, gateGivenConditions_plain]; exact h
 
-/-- **The third tier** (jinaga-spec#165, T3), as a client checks it: reduce
-the givens' conditions onto a gate and name the gate where the given was
-named (`gateGivenConditions`), rename apart (`withDistinctLabels`), then check
-`isChain`. A read whose gated descendants are well formed, whose givens are
-named once, and which is then a chain, has joined feeds (`Bridged`), and the
-renamed read's feeds cut as written are, key for key, its feeds in canonical
-order. -/
-theorem gate_tier {c : ConditionedSpecification} (hwf : ∀ d ∈ c.gated.descendants, WellFormed d)
-    (hg : (c.given.map (·.1.name)).Nodup) (hc : isChain (withDistinctLabels c.gated) = true) :
+/-- **The third tier** (jinaga-spec#165, T3), from the client's one check
+(`inGateTier`): reduce the givens' conditions onto a gate and name the gate
+where the given was named (`gateGivenConditions`); every descendant well
+formed, the givens named once, and renamed apart (`withDistinctLabels`) a
+chain. Then its feeds are joined (`Bridged`), and the renamed read's feeds cut
+as written are, key for key, its feeds in canonical order. -/
+theorem gate_tier {c : ConditionedSpecification} (h : c.inGateTier = true) :
     Bridged c.gated ∧
-      (buildFeeds (withDistinctLabels c.gated)).map Specification.readKey = (canonFeeds c.gated).map Specification.readKey :=
-  chain_tier_renamed hwf (by rw [ConditionedSpecification.gated, gateGivenConditions_given, List.map_map]; exact hg) hc
+      (buildFeeds (withDistinctLabels c.gated)).map Specification.readKey = (canonFeeds c.gated).map Specification.readKey := by
+  simp only [ConditionedSpecification.inGateTier, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨hwf, hg⟩, hc⟩ := h
+  exact chain_tier_renamed ((isWellFormedDeep_iff _).1 hwf)
+    (by rw [ConditionedSpecification.gated, gateGivenConditions_given, List.map_map]; exact hg) hc
 
 /-- **The gate has no fan-out**: each solution of the gate binds it to the
 given's own fact, whatever its conditions. -/
