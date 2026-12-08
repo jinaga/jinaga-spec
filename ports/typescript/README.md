@@ -369,6 +369,20 @@ resolved from `src/util/encoding.ts`), and checks that `computeStringHash` of
 `not-utf8`'s lossily decoded text gives a different hash: decoding the bytes
 to text is not the content hash. Without a checkout, both checks are skipped.
 
+## Chain vectors
+
+```
+npm run chain
+```
+
+`chain.ts` ports the chain rule (`JinagaSpec/Chain.lean`, jinaga-spec#165,
+`docs/tiers.md`) line for line: `chainErrors` on a specification whose givens
+carry no conditions, and `conditionedChainErrors`, which reduces them first.
+`run-chain-vectors.ts` compares its refusals with each vector's, checks on
+each chain that `writtenFeedsOf` equals `canonFeedsOf` and that `isBridged`
+holds, and runs eight mutants of the rule, each of which some vector must
+catch.
+
 ## Feed identity vectors
 
 ```

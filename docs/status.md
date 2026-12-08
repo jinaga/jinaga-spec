@@ -397,6 +397,26 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-08)
 
+- jinaga-spec#165, the tiers of specifications, T1 (2026-12-08), on
+  `claude/zealous-rubin-dxp9dk-t1-chain`. `isChain` (`Chain.lean`, ported to
+  `ports/typescript/chain.ts`, vectors `vectors/chain/`) decides
+  `Specification.Chain` (`isChain_iff`, `chainErrors_nil_iff`), each refusal
+  located at a match with its clause. Proved, of an apart chain:
+  `chain_canonFeeds` (`canonFeeds s = buildFeeds s`, the same list),
+  `chain_hookedFeeds` and `chain_bridged` (no feed is a product), together
+  `chain_tier`. Argued only: the per-feed tuple bound, and need-based
+  deferral equal to positional on a chain (checked as `dependentFeeds s =
+  buildFeeds s` on the vectors and 2,000 random chains). Decisions taken
+  (`docs/tiers.md`): variant A for a child's first match; clause 3 counts
+  existential conditions of either polarity (the issue's text says
+  negative, its table either); clause 2 a lemma, kept in the check to locate
+  refusals; the check reads the specification after
+  `reduceGivenConditions`, so a condition on a given is refused, its moved
+  conditions still naming the given and not the gate (for T3). Added: the
+  path condition first, and no empty existential condition. Measured:
+  jinaga.js 273/362, jinaga.net tests 57/75, docs 22/29, vectors 195/489
+  (`scripts/measure-tiers/run.sh`). T2 to T6 are open.
+
 - jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
   maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.
   `Specification.canonOrder` (`CanonOrder.lean`) puts every level in one

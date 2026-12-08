@@ -2,7 +2,19 @@ import JinagaSpec.Proofs.Chain
 import JinagaSpec.Proofs.BridgedWriting
 
 /-!
-# A chain's feeds are its feeds in canonical order (jinaga-spec#165, T1)
+# The feeds of a chain (jinaga-spec#165, T1)
+
+Of a chain apart (`Specification.Apart`, `Specification.Chain`):
+
+* `Specification.inCanonOrder_chain`: it is in canonical order, whatever the
+  labelling: each level's order is forced (`levelOrder_chain`), each
+  condition is where `arrange` puts it (`arrange_chain`), and nothing
+  collapses (`Specification.collapse_chain`).
+* `chain_canonFeeds`: so its feeds cut as written are its feeds in canonical
+  order, the same list.
+* `chain_hookedFeeds`, `chain_bridged`: every match of a feed but the first
+  joins a match before it, so no feed is a product.
+* `chain_tier`: both, from the Bool checks.
 -/
 namespace JinagaSpec
 
@@ -675,16 +687,26 @@ theorem chain_hooked {s : Specification} (hc : s.Chain) :
       (fun c hc' => by simp [Projection.children] at hc'; subst hc'; simpa using hc.2))
     trivial (by simp) (fun _ => rfl) F (by rw [projectionFeeds]; simp [Projection.children, hF])
 
-/-- **No feed of a chain is a product** (jinaga-spec#165, T1): every feed
-of an apart chain, in canonical order, is joined (`Bridged`). -/
-theorem chain_bridged {s : Specification} (hs : s.Apart) (hc : s.Chain) : Bridged s := by
+/-- **Each feed of a chain hangs each match from an earlier one** (the cost
+of a chain's feed, jinaga-spec#165, T1): every match of a feed in canonical
+order but the first has a path condition joining a match before it. So the
+matches with those joins are a tree, and a feed's tuples on a graph are at
+most the product, over its matches, of the most facts one fact joins along
+that path condition (argued in `docs/findings.md`, not proved). -/
+theorem chain_hookedFeeds {s : Specification} (hs : s.Apart) (hc : s.Chain) :
+    ∀ f ∈ canonFeeds s, Hooked [] f.matchList := by
   intro f hf
   rw [chain_canonFeeds hs hc] at hf
-  have hshape := buildFeedsBy_feedShape false s f hf
   obtain ⟨F, hF, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hf).1
+  exact chain_hooked hc F hF
+
+/-- **No feed of a chain is a product** (jinaga-spec#165, T1): every feed
+of an apart chain, in canonical order, is joined (`Bridged`). -/
+theorem chain_bridged {s : Specification} (hs : s.Apart) (hc : s.Chain) : Bridged s := fun f hf => by
+  have hshape := buildFeedsBy_feedShape false s f ((chain_canonFeeds hs hc).subst (motive := (f ∈ ·)) hf)
   refine Hooked.linked ?_
   rw [level, flatten_shape hshape, hooked_paths]
-  exact chain_hooked hc F hF
+  exact chain_hookedFeeds hs hc f hf
 
 /-- **The first tier** (jinaga-spec#165, T1): an apart chain's feeds are
 joined, and cut as written they are, key for key, the replicator's. -/

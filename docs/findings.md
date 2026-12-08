@@ -6782,7 +6782,9 @@ builds product excluding feeds.
   (`bridged-product-through-a-positive-condition`); since fix F, proved as
   `canonFeeds_joined` (below, "Fix F").
 * That positional deferral in canonical order implies need-based deferral
-  (the comment's argument: the units that need a match come after it).
+  (the comment's argument: the units that need a match come after it). On a
+  chain, argued and checked on every chain vector and 2,000 random chains,
+  not proved ("The first tier: chains", below).
 * T6 monotonicity with K2 refused, and `Rule.LosesNoFeed`.
 
 **Not switched.** Reads (`Specification.feeds`) and rules
@@ -7009,6 +7011,113 @@ failures: both pass every check on them.
 and `tagged-documents-typed` (and their mirrors) give it feeds of different
 keys (`run-feed-vectors.ts`, `jinagaCutsAsWritten`). Recorded only; not
 filed.
+
+### The first tier: chains (jinaga-spec#165, T1, 2026-12-08)
+
+**What it is.** A chain (`Specification.Chain`, `isChain`,
+`JinagaSpec/Chain.lean`) is a specification each of whose levels, after
+`reduceGivenConditions`, is a chain of matches: each match's first condition
+is its only path condition, joining the match before it (the first: a given,
+an unknown of any enclosing level, or the match an existential condition is
+written on); an existential condition has a match and names, from outside
+itself, only the match it is written on; and a match has at most one
+existential condition. `chainErrors` locates each refusal at a match, with its
+clause; `chainErrors_nil_iff` proves it decides the predicate. The stage plan,
+the decisions and the expression record are in `docs/tiers.md`.
+
+**Proved** (`Proofs/Chain.lean`, `Proofs/ChainFeeds.lean`), of every chain
+apart (`Specification.Apart`):
+
+* `chain_canonFeeds`: `canonFeeds s = buildFeeds s`. A chain is in
+  canonical order whatever the labelling (`canonBy_chain`): its levels'
+  orders are forced (`levelOrder_chain`, through `greedy_chain`: only the
+  first unit joins the context, and each later unit joins an earlier one
+  exactly when it is the next), and `arrange` puts each condition where it
+  is written (`arrange_chain`: each match's path condition is homed on it,
+  its existential condition hosted on it, `ChainTail.hostOf`). It has nothing
+  to collapse (`Specification.collapse_chain`). So
+  `Specification.inCanonOrder_chain`: renamed apart, ordered, collapsed and
+  ordered again, a chain is as written. The issue asked for the feeds' keys
+  equal up to permutation; the lists are equal, with no normalization.
+* `chain_hookedFeeds`: every match of a feed but the first has a path
+  condition joining a match before it (`Hooked`), by an invariant of the walk
+  (`levelFeeds_hooked`, `negFeeds_hooked`, `projectionFeeds_hooked`): an
+  excluding feed adds a negative condition's level, a chain from an unknown
+  of the feed so far; a restoring feed adds a level whose negative
+  conditions are chains from its own unknowns (`ChainMatches.negatives`); a
+  child's level hangs from an enclosing unknown. So `chain_bridged`: no feed
+  is a product (`Hooked.linked`).
+* `chain_tier`: from `isApart s` and `isChain s`, `Bridged s` and the feeds'
+  keys equal.
+* `chain_freeLabels`: clause 2 follows from clauses 1 and 3 at every depth,
+  but for the requirement that the condition have a match. The check keeps it
+  so that a refusal is located at the condition.
+
+**Argued, not proved.**
+
+* *The cost of a feed.* Each match of a feed but the first is joined, by a
+  path condition, to a match before it (`chain_hookedFeeds`). Pick one such
+  condition per match: those joins are a tree over the feed's matches, rooted
+  at the first, which joins a given. A tuple of the feed is a solution of the
+  feed, so it binds the root to a fact the givens' path reaches, and each
+  other match to a fact its tree condition reaches from the fact bound to
+  its parent; the other conditions only filter. So a feed's tuples on a graph
+  number at most the product, over its matches, of the most facts one fact
+  reaches along that match's tree condition: for a predecessor walk, one;
+  for a successor walk, the fan-out of that role. No product of two
+  independent fan-outs from the givens multiplies in. Not proved: the
+  semantic bound needs a counting lemma over `evalMatches` that the project
+  does not have, and the issue asked for it only if it is straightforward.
+* *Need-based deferral is positional deferral on a chain* (the #156 claim,
+  "positional deferral in canonical order implies need-based deferral"). On a
+  chain, the matches of a level that a unit needs (`needed`) are exactly the
+  matches before it, since each joins the one before it, and the units that
+  need a match are exactly the ones after it; an existential condition names
+  only its host, so what it depends on is its host and what the host needs.
+  So the cut at what a condition depends on (`Cut`) holds the same matches
+  as the feed so far, and `dependentFeeds` cuts every excluding feed where
+  `buildFeeds` does. Checked, not proved: `dependentFeeds s = buildFeeds s`
+  on every chain vector (`checkChainCases`, `Vectors.lean`), and on 2,000
+  random chains apart (12,833 feeds) through the port, with
+  `canonFeedsOf` equal to `writtenFeedsOf` and every one bridged. A proof
+  needs `Cut.feed` on a chain to be the feed so far, through the states of
+  earlier conditions of one unit (`priorMatches`, `holdersOf`); that is over
+  the 150 lines budgeted.
+
+**Additions to the clauses as the issue states them.** The path condition
+comes first (the canonical order writes path conditions first, so without it a
+match written `[!E {…}, x->p = y]` would be one writing among two; jinaga.js's
+parser already requires it), and an existential condition has a match (an
+empty one would be hosted at the first match of the level). Each is caught by
+a named vector (`path-not-first`, `empty-existential`).
+
+**Not every feed is a chain.** An excluding feed forks at its condition's
+host, and a child's level at the unknown it joins (`child-joins-earlier`:
+`g ← a ← b [!d]` with a child `c → a` has the feed `{a, b, c}`).
+
+**A condition on a given is never in T1.** The check reads the specification
+after `reduceGivenConditions`: the moved conditions still name the given, not
+the gate they are written on, and the first match still joins the given.
+Stage T3 must deal with that; T1 refuses it (`given-condition`,
+`given-condition-alone`).
+
+**Mutants, each caught by a named vector** (`chainMutants`, `Vectors.lean`,
+and again in `run-chain-vectors.ts`): a child's first match may join a given
+(`child-joins-given`); a match may join any earlier match of its level
+(`names-earlier`); the path condition may come after an existential condition
+(`path-not-first`); no limit on existential conditions (`two-negatives`,
+`negative-and-positive`); clause 3 counts only negative conditions, as the
+issue's text says (`negative-and-positive`); an existential condition may be
+empty (`empty-existential`); a child joins the last match of the level
+enclosing it, variant B (`child-joins-earlier`); checked before the givens'
+conditions are reduced (`given-condition`, `given-condition-alone`).
+
+**Measured** (`scripts/measure-tiers/run.sh`, `docs/tiers.md`): T1 accepts
+273 of the 362 specifications jinaga.js's test suite builds that `buildFeeds`
+accepts, 57 of 75 in jinaga.net's tests, 22 of 29 in the docs, and 195 of
+489 in this repository's vectors before `vectors/chain/`; on none of them do
+the feeds cut as written differ from the canonical ones, and none has a
+product feed.
 
 ## Where the proof effort went
 

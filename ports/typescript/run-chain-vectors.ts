@@ -18,6 +18,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { canonFeedsOf } from "./canon-order.ts";
+import { isApart } from "./established.ts";
 import { chainErrors, conditionedChainErrors, isChain } from "./chain.ts";
 import { freeLabels, writtenFeedsOf } from "./feed-builder.ts";
 import { reduceGivenConditions } from "./inverse-candidates.ts";
@@ -91,6 +92,7 @@ for (const v of vectors) {
     const errors = conditionedChainErrors(v.specification);
     if (!isDeepStrictEqual(errors, v.errors)) fail(`${v.name}: refusals ${JSON.stringify(errors)}, expected ${JSON.stringify(v.errors)}`);
     if (isChain(reduced) !== v.chain || isDeepStrictEqual(chainErrors(reduced), []) !== v.chain) fail(`${v.name}: chain is not ${v.chain}`);
+    if (isApart(reduced) !== v.apart) fail(`${v.name}: apart is not ${v.apart}`);
     if (mutantIsChain({}, v.specification) !== v.chain) fail(`${v.name}: the unmutated rule decides it otherwise`);
     if (v.chain) {
         if (!isDeepStrictEqual(writtenFeedsOf(reduced as any), canonFeedsOf(reduced))) fail(`${v.name}: the feeds cut as written are not canonical`);

@@ -380,6 +380,36 @@ declarations of `y` as one label, which is why a port checks connectivity
 after renaming. `given-condition-shares-a-name` is a reduction
 (`reduceGivenConditions`), renamed after it.
 
+## `chain/<name>.json`
+
+A specification, its givens' conditions included, and the refusals of the
+chain rule (`ConditionedSpecification.chainErrors`, `JinagaSpec/Chain.lean`,
+jinaga-spec#165, `docs/tiers.md`) on it after `reduceGivenConditions`, from
+the cases in `JinagaSpec/ChainCases.lean`.
+
+```jsonc
+{
+  "name": "names-earlier",
+  "description": "...", "source": "...",
+  "specification": { ... }, "text": "...",   // givens may carry conditions
+  "reduced": { ... },             // reduceGivenConditions of the specification
+  "chain": false,                 // isChain of the reduced specification
+  "apart": true,                  // Specification.isApart of the reduced specification
+  "errors": [                     // chainErrors, in order
+    { "clause": "joinsBefore", "label": "c", "names": ["a"] }
+  ]
+}
+```
+
+A port passes a vector when its reduction is `reduced` and its refusals are
+`errors`, in order: `clause` is `joinsBefore` (clause 1: what the match's
+path conditions join), `namesOnlyHost` (clause 2: what the condition names
+besides its host, located at the host) or `oneExistential` (clause 3).
+On a vector with `chain` and `apart`, the feeds cut as written must be the
+feeds in canonical order and none a product (`chain_tier`).
+`ports/typescript/run-chain-vectors.ts` (`npm run chain`) checks both, and
+that each mutant of the rule is caught by some vector.
+
 ## `cascade/<name>.json`
 
 A pipeline of `@jinaga/cascade-core`, the operations a caller performs, orders

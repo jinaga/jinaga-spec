@@ -1,0 +1,63 @@
+# Usage: python3 summarize.py out-*.json
+# Prints, per corpus, the first tier (the chain rule, `chain`) and the phase-0
+# relaxations: how many specifications each accepts, of those buildFeeds
+# accepts, and among them how many have feeds cut as written that differ from
+# the canonical order, or a product feed; and the reasons each refuses.
+# Writes all.csv beside the first input.
+import json, sys, collections, csv, os
+rows = [r for p in sys.argv[1:] for r in json.load(open(p))]
+tiers = ["strict", "pos", "gate", "extra", "neg", "fork", "many", "all"]
+labels = {"strict": "Strict walk", "pos": "Any number of positive conditions, at most one negative",
+  "gate": "One condition on one given (gate match)", "extra": "Extra joins to givens or context",
+  "neg": "Several negative conditions on a match", "fork": "Forks at unknowns (join any earlier match)",
+  "many": "Many conditions per match", "all": "All of the above"}
+def corpus_of(r):
+    if r["corpus"] == "N": return "jinaga.net tests"
+    if r["corpus"] == "D": return "docs/examples/skills"
+    return r["corpus"]
+by = collections.defaultdict(list)
+for r in rows: by[corpus_of(r)].append(r)
+for c, rs in by.items():
+    acc = [r for r in rs if r.get("accepted")]
+    gc = [r for r in rs if r.get("givenConditions")]
+    to = [r for r in rs if r.get("timeout")]
+    print(f"\n### {c}: {len(rs)} distinct, {len(acc)} accepted by buildFeeds (after reduceGivenConditions); "
+          f"{len(gc)} with given conditions ({sum(1 for r in gc if r.get('accepted'))} accepted); timeouts {len(to)}")
+    print(f"  over accepted: agree {sum(1 for r in acc if r.get('agree'))}, PF&Bridged {sum(1 for r in acc if r.get('productFree') and r.get('bridged'))}, "
+          f"PF {sum(1 for r in acc if r.get('productFree'))}, Bridged {sum(1 for r in acc if r.get('bridged'))}")
+    ch = [r for r in acc if not r.get("chain")]
+    print(f"  T1 (isChain): accepted {len(ch)}/{len(acc)}; written != canonical {sum(1 for r in ch if r.get('agree') is False)}; "
+          f"products {sum(1 for r in ch if not (r.get('productFree') and r.get('bridged')))}; timeouts {sum(1 for r in ch if r.get('agree') is None)}")
+    cc = collections.Counter(x for r in acc for x in set(r.get("chain") or []))
+    print("  T1 refusals by clause (specifications):", cc.most_common())
+    print("| Rule | Accepted (A) | Accepted (B) | Written != canonical (A) | Products (A) |")
+    for t in tiers:
+        a = [r for r in acc if not r["tiers"][t + "A"]]
+        b = [r for r in acc if not r["tiers"][t + "B"]]
+        wc = [r for r in a if r.get("agree") is False]
+        pr = [r for r in a if not (r.get("productFree") and r.get("bridged"))]
+        print(f"| {labels[t]} | {len(a)} | {len(b)} | {len(wc)} | {len(pr)} |")
+        if t != "strict" and (wc or pr):
+            print("    w!=c:", [r["source"][:70] for r in wc][:8]); print("    prod:", [r["source"][:70] for r in pr][:8])
+    # reasons strict refuses (accepted specs)
+    rc = collections.Counter(x for r in acc for x in r["tiers"]["strictA"])
+    print("  strict refusal reasons (specs):", rc.most_common())
+    # single-reason refusals: which relaxation alone fixes
+    fix = collections.Counter()
+    for r in acc:
+        if not r["tiers"]["strictA"]: continue
+        f = [t for t in tiers[1:-1] if not r["tiers"][t + "A"]]
+        fix[",".join(f) if f else ("all" if not r["tiers"]["allA"] else "none")] += 1
+    print("  refused by strict; first tier that alone accepts:", fix.most_common())
+    diff = [r for r in acc if any(bool(r["tiers"][t + "A"]) != bool(r["tiers"][t + "B"]) for t in tiers)]
+    print(f"  A/B differ on {len(diff)}:")
+    for r in diff:
+        print("   ", r["source"][:90], {t: ("A" if not r["tiers"][t+"A"] else "") + ("B" if not r["tiers"][t+"B"] else "") for t in tiers if bool(r["tiers"][t+"A"]) != bool(r["tiers"][t+"B"])}, r["tiers"]["strictB"])
+with open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "all.csv"), "w", newline="") as f:
+    w = csv.writer(f)
+    w.writerow(["id", "corpus", "source", "givenConditions", "wellFormed", "accepted", "productFree", "bridged", "writtenEqualsCanonical", "timeout", "chainRefusals"]
+               + [t + v for t in tiers for v in "AB"] + ["strictReasonsA", "allReasonsA"])
+    for r in rows:
+        w.writerow([r["id"], corpus_of(r), r["source"], r.get("givenConditions"), r.get("wellFormed"), r.get("accepted"), r.get("productFree"), r.get("bridged"), r.get("agree"), r.get("timeout", False), ";".join(r.get("chain") or [])]
+                   + [not r.get("tiers", {}).get(t + v, ["x"]) for t in tiers for v in "AB"]
+                   + [";".join(r.get("tiers", {}).get("strictA", [])), ";".join(r.get("tiers", {}).get("allA", []))])
