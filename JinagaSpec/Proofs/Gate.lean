@@ -95,10 +95,9 @@ theorem read_gate_eq_reduce (c : ConditionedSpecification) (x : Name)
   have hmem := List.mem_of_find?_eq_some hfind
   have hg0 : g0.name ∈ x :: c.spec.given.map (·.name) := .tail _ (List.mem_map.2 ⟨g0, List.mem_map.2 ⟨_, hmem, rfl⟩, rfl⟩)
   have hm : MovesIn (substLabel g0.name x) (x :: c.spec.given.map (·.name)) := fun l hl => by
-    by_cases h : l = g0.name
-    · subst h
-      exact ⟨hg0, by simp [substLabel]⟩
-    · simp [substLabel, h] at hl
+    unfold substLabel at hl ⊢; split at hl
+    · subst_vars; exact ⟨hg0, by simp⟩
+    · exact absurd rfl hl
   simp only [Specification.read, Specification.evaluate]
   congr 1
   simp only [evalMatches, List.map_flatMap]
@@ -118,8 +117,7 @@ theorem read_gate_eq_reduce (c : ConditionedSpecification) (x : Name)
     simp only [Function.comp_apply]
     unfold substLabel
     split
-    · rename_i h
-      subst h
+    · subst_vars
       have hn : ∀ y ∈ x :: c.spec.given.map (·.name), y ∉ c.matchList.map (·.unknown.name) := fun y hy hy' =>
         wellNamed_declared _ _ hwm y ((names_sublist _).subset hy') hy
       rw [evalMatches_frame he' _ (hn _ (.head _)), evalMatches_frame he' _ (hn _ hg0), hx]
