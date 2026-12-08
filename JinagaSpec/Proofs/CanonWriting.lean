@@ -247,7 +247,7 @@ theorem costIter_relabel {ctx U : List Name} {es : List Edge} (hc : ∀ y ∈ ct
       refine List.map_congr_left fun pc hpc => ?_
       obtain ⟨e, he, h | h⟩ := pathsAt_ends hpc
       all_goals
-        simp only [Function.comp, stepCost, relabelPC]
+        simp only [Function.comp, stepCost]
         rw [costIter_relabel hc hes k _ (h ▸ (by first | exact (hes e he).2 | exact (hes e he).1))]
     · rfl
 
@@ -260,14 +260,14 @@ theorem level_dom {ctx : List Name} {ms : List Match} (hD : ∀ x ∈ ctx ++ lab
     (∀ y ∈ ctx, y ∈ D) ∧ (∀ m ∈ ms, m.unknown.name ∈ D) ∧ (∀ e ∈ unitEdges ms, e.1 ∈ D ∧ e.2.labelRight ∈ D) ∧
       ∀ c ∈ existentials ms, ∀ y ∈ condLabels c, y ∈ D :=
   have hl : ∀ y ∈ labelsOf ms, y ∈ D := fun y hy => hD y (List.mem_append_right _ hy)
-  ⟨fun y hy => hD y (List.mem_append_left _ hy), fun m hm => hl _ (labelsOf_of_mem hm).1,
-    fun e he => ⟨hl _ (edge_labels he).1, hl _ (edge_labels he).2⟩, fun c hc y hy => hl y (existential_labels hc y hy)⟩
+  ⟨fun y hy => hD y (List.mem_append_left _ hy), fun _ hm => hl _ (labelsOf_of_mem hm).1,
+    fun _ he => ⟨hl _ (edge_labels he).1, hl _ (edge_labels he).2⟩, fun _ hc y hy => hl y (existential_labels hc y hy)⟩
 
 theorem joins_relabel {es : List Edge} (hes : ∀ e ∈ es, e.1 ∈ D ∧ e.2.labelRight ∈ D) {x y : Name} (hx : x ∈ D)
     (hy : y ∈ D) : joins (es.map (relabelEdge σ)) (σ x) (σ y) = joins es x y := by
   simp only [joins, List.any_map]
   exact any_congr_mem fun ⟨a, pc⟩ he => by
-    simp only [Function.comp, relabelEdge, relabelPC, beq_relabel hinj (hes _ he).1 hx, beq_relabel hinj (hes _ he).2 hy,
+    simp only [Function.comp, beq_relabel hinj (hes _ he).1 hx, beq_relabel hinj (hes _ he).2 hy,
       beq_relabel hinj (hes _ he).1 hy, beq_relabel hinj (hes _ he).2 hx]
 
 theorem naming_relabel {cs : List Condition} (hcs : ∀ c ∈ cs, ∀ y ∈ condLabels c, y ∈ D) {x : Name} (hx : x ∈ D)
@@ -299,7 +299,7 @@ theorem edgeKeys_relabel {ctx : List Name} {ms : List Match} (hD : ∀ x ∈ ctx
   obtain ⟨hc, hn, hes, -⟩ := level_dom hD
   simp only [edgeKeys, unitEdges_relabel, List.flatMap_map]
   refine flatMap_congr_mem fun ⟨a, pc⟩ he => ?_
-  simp only [relabelEdge, relabelPC, beq_relabel hinj (hes _ he).1 hx, beq_relabel hinj (hes _ he).2 hx,
+  simp only [beq_relabel hinj (hes _ he).1 hx, beq_relabel hinj (hes _ he).2 hx,
     endKey_relabel hinj hc hn (hes _ he).1, endKey_relabel hinj hc hn (hes _ he).2]
 
 theorem structKey_relabel {ctx : List Name} {ms : List Match} (hD : ∀ x ∈ ctx ++ labelsOf ms, x ∈ D) {m : Match}
@@ -351,7 +351,7 @@ theorem levelOrder_relabel {rank rank' : Name → Nat} {ctx : List Name} {ms : L
     rw [hname i hi, hname j hj, joins_relabel hinj hes (hmem i hi) (hmem j hj)]
   · rw [hname i hi, List.any_map]
     exact any_congr_mem fun ⟨a, pc⟩ he => by
-      simp only [Function.comp, relabelEdge, relabelPC, beq_relabel hinj (hes _ he).1 (hmem i hi),
+      simp only [Function.comp, beq_relabel hinj (hes _ he).1 (hmem i hi),
         contains_relabel hinj hc (hes _ he).2]
   · have hi' := List.mem_range.1 hi
     simp only [List.getElem?_map, List.getElem?_eq_getElem hi', Option.map_some]
@@ -368,12 +368,12 @@ theorem homed_relabel {L : List Match} (hn : ∀ m ∈ L, m.unknown.name ∈ D)
   have hu : (L.map (relabelMatch σ)).map (·.unknown.name) = (L.map (·.unknown.name)).map σ := names_relabel L
   simp only [homed, hu, unitEdges_relabel, filterMap_eq_flatMap, List.flatMap_map, List.map_flatMap]
   refine flatMap_congr_mem fun ⟨a, pc⟩ he => ?_
-  simp only [relabelEdge, relabelPC, indexIn_map hinj (hes _ he).1 hU, indexIn_map hinj (hes _ he).2 hU]
+  simp only [indexIn_map hinj (hes _ he).1 hU, indexIn_map hinj (hes _ he).2 hU]
   split <;> (try split) <;> (try split) <;> rfl
 
 theorem pathSortKey_relabel {C : List Name} (hC : ∀ y ∈ C, y ∈ D) {pc : PathCondition} (h : pc.labelRight ∈ D) :
     pathSortKey (C.map σ) (relabelPC σ pc) = pathSortKey C pc := by
-  simp only [pathSortKey, relabelPC, indexIn_map hinj h hC, List.length_map]
+  simp only [pathSortKey, indexIn_map hinj h hC, List.length_map]
 
 theorem hostOf_relabel {c : Condition} (hc : ∀ y ∈ condLabels c, y ∈ D) :
     ∀ {L : List Match}, (∀ m ∈ L, m.unknown.name ∈ D) → hostOf (L.map (relabelMatch σ)) (relabelCondition σ c) = hostOf L c
@@ -457,6 +457,15 @@ theorem orderedNames_relabel {rank rank' : Name → Nat} {ctx : List Name} {ms :
 
 end Relabel
 
+/-- **What every renaming that fixes `E` fixes holds only `E`'s names.** -/
+theorem mem_of_fixed {E L : List Name} (h : ∀ φ : Name → Name, (∀ y ∈ E, φ y = y) → L.map φ = L) :
+    ∀ x ∈ L, x ∈ E := fun x hx => by
+  let φ : Name → Name := fun y => if y ∈ E then y else y ++ "_"
+  have hfix := eq_of_map_eq_self (h φ fun y hy => by simp only [φ, hy, ite_true]) x hx
+  refine Classical.byContradiction fun hn => ?_
+  have := congrArg String.length (hfix.symm.trans (show φ x = x ++ "_" by simp only [φ, hn, ite_false]))
+  simp at this
+
 theorem relabelMatches_fix {f : Name → Name} {ms : List Match} (h : ∀ x ∈ labelsOf ms, f x = x) :
     ms.map (relabelMatch f) = ms := by
   rw [← relabelMatches_eq]
@@ -482,18 +491,14 @@ theorem canonLevel_relabel_lt : ∀ (n : Nat) {σ : Name → Name} {D : List Nam
       Nat.lt_of_lt_of_le (sizeOf_existential h) (Nat.le_of_lt_succ hsz)
     have hlabels : ∀ {e ns} (C : List Name), Condition.existential e ns ∈ existentials ms →
         ∀ x ∈ labelsOf (canonLevel rank C ns), x ∈ C ++ labelsOf ns := by
-      intro e ns C hcn x hx
-      let φ : Name → Name := fun y => if y ∈ C ++ labelsOf ns then y else y ++ "_"
-      have hφ : ∀ y ∈ C ++ labelsOf ns, φ y = y := fun y hy => by simp only [φ, hy, ite_true]
+      intro e ns C hcn
+      refine mem_of_fixed fun φ hφ => ?_
       have h := canonLevel_relabel_lt n (σ := φ) (D := C ++ labelsOf ns) (rank' := rank) (hsize hcn)
         (fun a ha b hb e => by rwa [hφ a ha, hφ b hb] at e) (fun _ h => h) fun y hy => by
           rw [hφ y (List.mem_append_right _ (List.mem_append_left _ (by rwa [declaredInMatches_eq])))]
       rw [List.map_congr_left (fun y hy => hφ y (List.mem_append_left _ hy)), List.map_id',
         relabelMatches_fix fun y hy => hφ y (List.mem_append_right _ hy)] at h
-      have hfix := eq_of_map_eq_self ((labelsOf_relabel φ _).symm.trans (congrArg labelsOf h.symm)) x hx
-      refine Classical.byContradiction fun hn => ?_
-      have := congrArg String.length (hfix.symm.trans (show φ x = x ++ "_" by simp only [φ, hn, ite_false]))
-      simp at this
+      rw [← labelsOf_relabel, ← h]
     have hCD : ∀ y ∈ ctx ++ orderedNames rank ctx ms, y ∈ D := fun y hy => (List.mem_append.1 hy).elim (hc y) fun hy => by
       obtain ⟨m, hm, rfl⟩ := List.mem_map.1 ((orderedNames_perm rank ctx ms).subset hy); exact hn m hm
     have hinner : ∀ {e ns}, Condition.existential e ns ∈ existentials ms →
@@ -550,22 +555,18 @@ theorem canonLevel_relabel {σ : Name → Name} {D : List Name} {rank rank' : Na
 
 /-! ## Child specifications -/
 
-section Children
-
-variable {σ : Name → Name} {D : List Name} {rank rank' : Name → Nat}
-  (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b) (hr : ∀ x ∈ D, rank' (σ x) = rank x)
-include hinj hr
-
 mutual
   /-- **Each child specification in canonical order reads no name.** -/
-  theorem canonProjection_relabel : ∀ (ctx : List Name) (p : Projection), (∀ x ∈ ctx ++ p.allLabels, x ∈ D) →
+  theorem canonProjection_relabel {σ : Name → Name} {D : List Name} {rank rank' : Name → Nat}
+      (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b) (hr : ∀ x ∈ D, rank' (σ x) = rank x) : ∀ (ctx : List Name) (p : Projection), (∀ x ∈ ctx ++ p.allLabels, x ∈ D) →
       canonProjection rank' (ctx.map σ) (relabelProjection σ p) = relabelProjection σ (canonProjection rank ctx p)
     | _, .fact _, _ => rfl
     | ctx, .composite cs, hD => by
       simp only [canonProjection, relabelProjection, Projection.allLabels] at hD ⊢
-      rw [canonComponents_relabel ctx cs hD]
+      rw [canonComponents_relabel hinj hr ctx cs hD]
 
-  theorem canonComponents_relabel : ∀ (ctx : List Name) (cs : List Component), (∀ x ∈ ctx ++ Component.allLabelsList cs, x ∈ D) →
+  theorem canonComponents_relabel {σ : Name → Name} {D : List Name} {rank rank' : Name → Nat}
+      (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b) (hr : ∀ x ∈ D, rank' (σ x) = rank x) : ∀ (ctx : List Name) (cs : List Component), (∀ x ∈ ctx ++ Component.allLabelsList cs, x ∈ D) →
       canonComponents rank' (ctx.map σ) (relabelComponents σ cs) = relabelComponents σ (canonComponents rank ctx cs)
     | _, [], _ => rfl
     | ctx, .specification n ms p :: cs, hD => by
@@ -588,28 +589,18 @@ mutual
       simp only [relabelComponents, canonComponents, relabelMatches_eq]
       rw [canonLevel_relabel hinj hms fun x hx => hr x (hms x (List.mem_append_right _ (by
           rw [labelsOf, declaredInMatches_eq]; exact List.mem_append_left _ hx))),
-        orderedNames_relabel hinj hms hrn, ← List.map_append, canonProjection_relabel _ p hon,
-        canonComponents_relabel ctx cs fun x hx => (List.mem_append.1 hx).elim (fun h => hD x (.inl h))
+        orderedNames_relabel hinj hms hrn, ← List.map_append, canonProjection_relabel hinj hr _ p hon,
+        canonComponents_relabel hinj hr ctx cs fun x hx => (List.mem_append.1 hx).elim (fun h => hD x (.inl h))
           fun h => hD x (.inr (.inr h))]
     | ctx, .fact n l :: cs, hD | ctx, .field n l _ :: cs, hD | ctx, .hash n l :: cs, hD => by
       simp only [Component.allLabelsList, List.mem_append] at hD
       simp only [relabelComponents, canonComponents,
-        canonComponents_relabel ctx cs fun x hx => (List.mem_append.1 hx).elim (fun h => hD x (.inl h))
+        canonComponents_relabel hinj hr ctx cs fun x hx => (List.mem_append.1 hx).elim (fun h => hD x (.inl h))
           fun h => hD x (.inr (.inr h))]
 end
 
-end Children
 
 /-! ## The spread, renamed -/
-
-/-- **What every renaming that fixes `E` fixes holds only `E`'s names.** -/
-theorem mem_of_fixed {E L : List Name} (h : ∀ φ : Name → Name, (∀ y ∈ E, φ y = y) → L.map φ = L) :
-    ∀ x ∈ L, x ∈ E := fun x hx => by
-  let φ : Name → Name := fun y => if y ∈ E then y else y ++ "_"
-  have hfix := eq_of_map_eq_self (h φ fun y hy => by simp only [φ, hy, ite_true]) x hx
-  refine Classical.byContradiction fun hn => ?_
-  have := congrArg String.length (hfix.symm.trans (show φ x = x ++ "_" by simp only [φ, hn, ite_false]))
-  simp at this
 
 section Spread
 
@@ -677,20 +668,6 @@ mutual
         spreadStep_relabel hinj fun x hx => hns x (hsub x hx)]
 end
 
-/-- The spread names only the level's labels. -/
-theorem labels_spread (ms : List Match) : ∀ x ∈ labelsOf (spreadStep (spreadIn ms)), x ∈ labelsOf ms :=
-  mem_of_fixed fun φ hφ => by
-    have hinj : ∀ a ∈ labelsOf ms, ∀ b ∈ labelsOf ms, φ a = φ b → a = b := fun a ha b hb e => by
-      rwa [hφ a ha, hφ b hb] at e
-    have hsub : ∀ x ∈ labelsOf (spreadIn ms), x ∈ labelsOf ms := mem_of_fixed fun ψ hψ => by
-      have h := spreadIn_relabel (σ := ψ) (D := labelsOf ms) (fun a ha b hb e => by rwa [hψ a ha, hψ b hb] at e) ms
-        fun _ h => h
-      rw [relabelMatches_fix hψ] at h
-      rw [← labelsOf_relabel, ← h]
-    have h := spreadIn_relabel hinj ms fun _ h => h
-    rw [relabelMatches_fix hφ] at h
-    rw [← labelsOf_relabel, ← spreadStep_relabel hinj fun x hx => hsub x hx, ← h]
-
 /-- **Spreading reads no name**, a level renamed: the spread renamed. -/
 theorem spread_relabel {σ : Name → Name} {D : List Name} (hinj : ∀ a ∈ D, ∀ b ∈ D, σ a = σ b → a = b)
     {ms : List Match} (hD : ∀ x ∈ labelsOf ms, x ∈ D) :
@@ -736,6 +713,9 @@ theorem spreadSpec_relabel {σ : Name → Name} {s : Specification} (h : s.Legal
     ← relabelProjection_erase, spreadProjection_relabel h.inj _ fun x hx => hp x (allLabels_erase _ x hx)]
 
 /-! ## What the canonical order reads of the projection: its child specifications -/
+
+theorem Specification.erase_idem (s : Specification) : s.erase.erase = s.erase := by
+  simp only [Specification.erase, Projection.erase_erase]
 
 theorem spreadSpec_of_erase (s : Specification) : spreadSpec s.erase = spreadSpec s := by
   simp only [spreadSpec, Specification.erase, Projection.erase_erase]
@@ -1114,7 +1094,7 @@ theorem canonBy_congr {rank : Name → Nat} {u v : Specification} (hg : u.given 
   have hO := (names_canonLevel rank _ mu).symm.trans ((congrArg names hl).trans (names_canonLevel rank _ mv))
   rw [← hO] at c2
   have hp := canonProjection_congr (congrArg Specification.projection h) c1 c2
-  simp only [canonBy, Specification.erase] at hp ⊢
+  simp only [Specification.erase] at hp ⊢
   rw [hl, ← hO, hp]
 
 /-! ## Every writing has one canonical order -/
@@ -1128,7 +1108,7 @@ theorem Specification.erase_domain (s : Specification) : ∀ x ∈ s.erase.domai
 theorem Specification.erase_leafOrder (s : Specification) :
     ∀ x ∈ s.erase.labelsIn, x ∉ s.erase.given.map (·.name) → x ∈ (spreadSpec s).leafOrder := fun x hx hg =>
   (spreadSpec s).leafOrder_perm.mem_iff.2 (mem_unknowns.2 ⟨s.labels_sub_spread x hx,
-    fun l hl e => hg (e ▸ List.mem_map_of_mem hl)⟩)
+    fun _ hl e => hg (e ▸ List.mem_map_of_mem hl)⟩)
 
 /-- **A writing of a specification has its canonical order, renamed**:
 legally, its fact, field and hash projections aside. -/
@@ -1168,13 +1148,9 @@ theorem Specification.canonOrder_writing {s t : Specification} (hs : s.Apart) (h
       spreadSpec_of_erase, spreadSpec_of_erase, ← canonBy_relabel hσ.inj s.erase_domain hrank hσs.1]
     have e : ∀ u : Specification, u.erase = u → canonBy (rankIn (spreadSpec t).leafOrder) u =
         (canonBy (rankIn (spreadSpec t).leafOrder) u).erase := fun u hu => by rw [canonBy_erase, hu]
-    have ee : ∀ u : Specification, u.erase.erase = u.erase := fun u => by
-      simp only [Specification.erase, Projection.erase_erase]
-    rw [e _ (by rw [Specification.relabel_erase, ee]), e _ (ee t)]
+    rw [e _ (by rw [Specification.relabel_erase, Specification.erase_idem]), e _ t.erase_idem]
     exact canonBy_congr (hg ▸ rfl) hu hv hview
 
-theorem Specification.erase_idem (s : Specification) : s.erase.erase = s.erase := by
-  simp only [Specification.erase, Projection.erase_erase]
 
 theorem Specification.Apart.canonOrder {s : Specification} (hs : s.Apart) : s.canonOrder.Apart :=
   have h := canonOrder_descendants fun d hd => ⟨hs.1 d hd, hs.2.1 d hd⟩
