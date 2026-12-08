@@ -48,6 +48,17 @@ its levels is a chain of matches, each joined to the one before it:
 decides `Specification.Chain`, and `isChain_iff` the Bool. The port is
 `ports/typescript/chain.ts`; the vectors are `vectors/chain/`.
 
+**The tier is `isApart ∧ isChain`**, on the specification after
+`reduceGivenConditions` and renaming apart. A client renames apart
+(`withDistinctLabels`, as jinaga.js does before it builds feeds), which makes
+a read apart when its descendants are well formed and its givens are named
+once (`withDistinctLabels_apart`, a three-line lemma from
+`withDistinctLabels_ready` and `withDistinctLabels_distinct`), and then
+checks `isChain` (`chain_tier_renamed`). `isChain` alone is not enough: `g ←
+a [!E {d ← a}] ← b [!E {d ← b}]`, whose sibling conditions both declare `d`, is
+a chain and not apart, and its feeds cut as written have other keys than the
+canonical ones (`reused-label`). Renamed apart, it is a chain apart.
+
 **Proved** (`JinagaSpec/Proofs/Chain.lean`, `JinagaSpec/Proofs/ChainFeeds.lean`),
 of every chain whose descendants are well formed and declare each label once
 and whose givens are named once (`Specification.Apart`, decided by
@@ -55,6 +66,10 @@ and whose givens are named once (`Specification.Apart`, decided by
 
 - `chain_tier`: `Bridged s` and `(buildFeeds s).map readKey = (canonFeeds
   s).map readKey`, from `isApart s` and `isChain s`.
+- `chain_tier_renamed`: the same as a client checks it. If `s`'s descendants
+  are well formed, its givens are named once, and `isChain (withDistinctLabels
+  s)`, then `Bridged s` and the renamed read's feeds cut as written have the
+  keys of `canonFeeds s`.
 - `chain_canonFeeds`: `canonFeeds s = buildFeeds s`, the same list. This is
   stronger than the permutation of keys the issue asked for: a chain is
   already in canonical order (`Specification.inCanonOrder_chain`), whatever
@@ -71,8 +86,8 @@ and whose givens are named once (`Specification.Apart`, decided by
   matches, of the most facts one fact joins along the path condition that
   hangs the match from an earlier one.
 - Need-based deferral is positional deferral on a chain; checked as
-  `dependentFeeds s = buildFeeds s` on every chain vector and 2,000 random
-  chains.
+  `dependentFeeds s = buildFeeds s` on every chain vector and on 2,000
+  random chains apart (`scripts/measure-tiers/random-chains.mts`, seed 7).
 
 **Not every feed is a chain.** The specification's levels are chains; its
 feeds need not be. An excluding feed holds the feed so far and the
@@ -120,21 +135,28 @@ that each feed hangs every match from an earlier one.
 Two requirements were added to the clauses as the issue states them, and
 are reported as additions to the decisions:
 
-- **The path condition comes first** (clause 1). The canonical order writes a
-  match's path conditions before its existential conditions (`arrange`), so
-  without it `[!E {…}, x->p = y]` would be one writing among two and
-  `canonFeeds` would differ from `buildFeeds`. jinaga.js's parser already
-  requires it (`matchStructureError`). Caught: `path-not-first`.
-- **An existential condition has a match** (clause 2). An empty one would be
-  hosted at the first match of the level, not where it is written. Caught:
-  `empty-existential`.
+- **The path condition comes first** (clause 1). **A proof-only clause**:
+  it is needed by the proof that a chain is in canonical order
+  (`inCanonOrder_chain`, which reads each match as `arrange` writes it, path
+  conditions first). No input is known on which the feeds differ without
+  it: on `path-not-first`, and on a path-last variant with positive and
+  negative conditions and a child, the feeds cut as written have the
+  canonical keys. It is kept because the proof uses it and it costs nothing
+  in jinaga.js, whose parser already requires it (`matchStructureError`);
+  CLAUDE.md lets a narrower statement stand while it is genuinely simpler to
+  prove. Because the expression record counts every refusal, a later stage
+  should try to remove it. Caught: `path-not-first`.
+- **An existential condition has a match** (clause 2). An empty one on a
+  match after the first is hosted, in canonical order, at the first match of
+  the level, not where it is written, and the feeds differ
+  (`empty-existential`, `writtenEqualsCanonical: false`).
 
 ### The hypothesis and its check
 
 | Hypothesis | Check | Proof | Port | Negative vector |
 |---|---|---|---|---|
 | `s.Chain` | `isChain`, `chainErrors` | `isChain_iff`, `chainErrors_nil_iff` | `chain.ts` | `vectors/chain/`: one per clause (`names-earlier`, `child-joins-given`, `two-paths`, `path-not-first`; `names-second-outside`, `empty-existential`; `two-negatives`, `negative-and-positive`), and `given-condition` |
-| `s.Apart` | `Specification.isApart` | `Specification.isApart_iff` | `isApart` (`established.ts`) | the well-formedness and distinct-labels vectors (an existing hypothesis, not new here) |
+| `s.Apart` | `Specification.isApart`; established by renaming apart (`withDistinctLabels_apart`) from well-formed descendants and givens named once | `Specification.isApart_iff` | `isApart` (`established.ts`), `withDistinctLabels` (`distinct-labels.ts`) | `reused-label`: a chain, not apart, feeds cut as written not canonical; renamed apart, a chain apart |
 
 ## The expression record
 

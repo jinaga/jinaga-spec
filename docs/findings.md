@@ -7047,6 +7047,13 @@ apart (`Specification.Apart`):
   conditions are chains from its own unknowns (`ChainMatches.negatives`); a
   child's level hangs from an enclosing unknown. So `chain_bridged`: no feed
   is a product (`Hooked.linked`).
+* `withDistinctLabels_apart`, `chain_tier_renamed`: the tier is `isApart ∧
+  isChain` after reducing and renaming apart. Renaming apart makes a read
+  apart when its descendants are well formed and its givens named once, so
+  a client renames (as jinaga.js does) and checks `isChain`. `isChain` alone
+  is not enough (found in review): `g ← a [!E {d ← a}] ← b [!E {d ← b}]` is a
+  chain and not apart, and its feeds cut as written have other keys than the
+  canonical ones (`reused-label`).
 * `chain_tier`: from `isApart s` and `isChain s`, `Bridged s` and the feeds'
   keys equal.
 * `chain_freeLabels`: clause 2 follows from clauses 1 and 3 at every depth,
@@ -7079,17 +7086,22 @@ apart (`Specification.Apart`):
   `buildFeeds` does. Checked, not proved: `dependentFeeds s = buildFeeds s`
   on every chain vector (`checkChainCases`, `Vectors.lean`), and on 2,000
   random chains apart (12,833 feeds) through the port, with
-  `canonFeedsOf` equal to `writtenFeedsOf` and every one bridged. A proof
+  `canonFeedsOf` equal to `writtenFeedsOf` and every one bridged:
+  `cd ports/typescript && npx tsx ../../scripts/measure-tiers/random-chains.mts 2000 7`. A proof
   needs `Cut.feed` on a chain to be the feed so far, through the states of
   earlier conditions of one unit (`priorMatches`, `holdersOf`); that is over
   the 150 lines budgeted.
 
 **Additions to the clauses as the issue states them.** The path condition
-comes first (the canonical order writes path conditions first, so without it a
-match written `[!E {…}, x->p = y]` would be one writing among two; jinaga.js's
-parser already requires it), and an existential condition has a match (an
-empty one would be hosted at the first match of the level). Each is caught by
-a named vector (`path-not-first`, `empty-existential`).
+comes first: needed by the proof that a chain is in canonical order
+(`inCanonOrder_chain`); no input is known on which feeds differ without it
+(the first draft claimed otherwise; review found the feeds agree on
+`path-not-first` and on a path-last variant with positives, negatives and a
+child). It is kept as a proof-only clause, free in jinaga.js, whose parser
+requires it, for a later stage to try to remove. And an existential condition
+has a match: an empty one on a match after the first is hosted, in canonical
+order, at the first, and the feeds differ (`empty-existential`). Each is
+caught by a named vector.
 
 **Not every feed is a chain.** An excluding feed forks at its condition's
 host, and a child's level at the unknown it joins (`child-joins-earlier`:

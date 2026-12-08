@@ -2,7 +2,10 @@
 # Prints, per corpus, the first tier (the chain rule, `chain`) and the phase-0
 # relaxations: how many specifications each accepts, of those buildFeeds
 # accepts, and among them how many have feeds cut as written that differ from
-# the canonical order, or a product feed; and the reasons each refuses.
+# the canonical order, or a product feed, and how many the per-specification
+# time budget cut short (their agreement and products unknown; they still
+# count as accepted, which buildFeeds decides outside the budget); and the
+# reasons each refuses.
 # Writes all.csv beside the first input.
 import json, sys, collections, csv, os
 rows = [r for p in sys.argv[1:] for r in json.load(open(p))]
@@ -13,7 +16,7 @@ labels = {"strict": "Strict walk", "pos": "Any number of positive conditions, at
   "many": "Many conditions per match", "all": "All of the above"}
 def corpus_of(r):
     if r["corpus"] == "N": return "jinaga.net tests"
-    if r["corpus"] == "D": return "docs/examples/skills"
+    if r["corpus"] == "D": return "Docs"
     return r["corpus"]
 by = collections.defaultdict(list)
 for r in rows: by[corpus_of(r)].append(r)
@@ -27,16 +30,17 @@ for c, rs in by.items():
           f"PF {sum(1 for r in acc if r.get('productFree'))}, Bridged {sum(1 for r in acc if r.get('bridged'))}")
     ch = [r for r in acc if not r.get("chain")]
     print(f"  T1 (isChain): accepted {len(ch)}/{len(acc)}; written != canonical {sum(1 for r in ch if r.get('agree') is False)}; "
-          f"products {sum(1 for r in ch if not (r.get('productFree') and r.get('bridged')))}; timeouts {sum(1 for r in ch if r.get('agree') is None)}")
+          f"products {sum(1 for r in ch if r.get('productFree') is False or r.get('bridged') is False)}; timeouts {sum(1 for r in ch if r.get('timeout'))}")
     cc = collections.Counter(x for r in acc for x in set(r.get("chain") or []))
     print("  T1 refusals by clause (specifications):", cc.most_common())
-    print("| Rule | Accepted (A) | Accepted (B) | Written != canonical (A) | Products (A) |")
+    print("| Rule | Accepted (A) | Accepted (B) | Written != canonical (A) | Products (A) | Timeouts (A) |")
     for t in tiers:
         a = [r for r in acc if not r["tiers"][t + "A"]]
         b = [r for r in acc if not r["tiers"][t + "B"]]
         wc = [r for r in a if r.get("agree") is False]
-        pr = [r for r in a if not (r.get("productFree") and r.get("bridged"))]
-        print(f"| {labels[t]} | {len(a)} | {len(b)} | {len(wc)} | {len(pr)} |")
+        pr = [r for r in a if r.get("productFree") is False or r.get("bridged") is False]
+        to_ = [r for r in a if r.get("timeout")]
+        print(f"| {labels[t]} | {len(a)} | {len(b)} | {len(wc)} | {len(pr)} | {len(to_)} |")
         if t != "strict" and (wc or pr):
             print("    w!=c:", [r["source"][:70] for r in wc][:8]); print("    prod:", [r["source"][:70] for r in pr][:8])
     # reasons strict refuses (accepted specs)

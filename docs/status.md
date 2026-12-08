@@ -401,7 +401,10 @@ last checked; check the issue before acting on one.
   `claude/zealous-rubin-dxp9dk-t1-chain`. `isChain` (`Chain.lean`, ported to
   `ports/typescript/chain.ts`, vectors `vectors/chain/`) decides
   `Specification.Chain` (`isChain_iff`, `chainErrors_nil_iff`), each refusal
-  located at a match with its clause. Proved, of an apart chain:
+  located at a match with its clause. The tier is `isApart ∧ isChain` after
+  reducing and renaming apart (`withDistinctLabels_apart`,
+  `chain_tier_renamed`; `reused-label` is a chain not apart whose feeds
+  differ). Proved, of an apart chain:
   `chain_canonFeeds` (`canonFeeds s = buildFeeds s`, the same list),
   `chain_hookedFeeds` and `chain_bridged` (no feed is a product), together
   `chain_tier`. Argued only: the per-feed tuple bound, and need-based
@@ -413,7 +416,9 @@ last checked; check the issue before acting on one.
   refusals; the check reads the specification after
   `reduceGivenConditions`, so a condition on a given is refused, its moved
   conditions still naming the given and not the gate (for T3). Added: the
-  path condition first, and no empty existential condition. Measured:
+  path condition first (proof-only: no input is known on which feeds differ
+  without it; a later stage should try to remove it), and no empty
+  existential condition. Measured:
   jinaga.js 273/362, jinaga.net tests 57/75, docs 22/29, vectors 195/489
   (`scripts/measure-tiers/run.sh`). T2 to T6 are open.
 

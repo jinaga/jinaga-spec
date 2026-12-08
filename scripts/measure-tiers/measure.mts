@@ -140,7 +140,7 @@ async function startWorker() {
 async function feedFacts(reduced: any): Promise<any> {
     if (!worker) await startWorker();
     return await new Promise(res => {
-        const t = setTimeout(() => { worker!.terminate(); worker = undefined; res({ timeout: true }); }, budget);
+        const t = setTimeout(() => { worker!.terminate(); worker = undefined; res({ timeout: true, productFree: null, bridged: null, agree: null }); }, budget);
         pending = (r) => { clearTimeout(t); res(r); };
         worker!.postMessage({ i: 0, reduced });
     });
@@ -154,7 +154,10 @@ for (const line of readFileSync(corpusPath, "utf8").split("\n")) {
     r.givenConditions = hadGivenConds;
     let reduced: any;
     try { reduced = reduceGivenConditions(structuredClone(spec)); } catch (e: any) { r.error = "reduce: " + e.message; rows.push(r); continue; }
-    Object.assign(r, await feedFacts(reduced));
+    try { r.wellFormed = isWellFormed(reduced); } catch { r.wellFormed = false; }
+    try { buildFeeds(structuredClone(reduced)); r.accepted = true; }
+    catch (e: any) { r.accepted = false; r.refusal = String(e.message).slice(0, 80); }
+    if (r.accepted) Object.assign(r, await feedFacts(reduced));
     r.chain = conditionedChainErrors(structuredClone(spec)).map((e: any) => e.clause);
     const renamed = withDistinctLabels(structuredClone(reduced));
     const gate = hadGivenConds ? { label: renamed.matches[0].unknown.name, given: renamed.matches[0].conditions[0].labelRight } : undefined;
