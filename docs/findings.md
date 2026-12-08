@@ -7153,38 +7153,49 @@ specification, which is `Bridged`. A checker of the reduction refuses what
 the gate accepts, for a redundancy and not a product.
 
 **Proved** (`Proofs/Gate.lean`): `read_gateGivenConditions` (the gate reads
-what the conditioned specification reads, with the hypotheses of
-`read_reduceGivenConditions` and no other; through `read_gate_eq_reduce` and
-`evalMatches_subst`), `gate_tier` (T1's `chain_tier_renamed` on the gated
-specification: no hypothesis beyond T1's), `gateChain_of_chain` (`Chain ⊆
-T3`), `gate_binds_given` (the gate has no fan-out: each solution binds it to
-the given's fact).
+the rows the conditioned specification reads, `Specification.read`, with the
+hypotheses of `read_reduceGivenConditions` and no other; through
+`read_gate_eq_reduce` and `evalMatches_subst`), `gate_tier` (T1's
+`chain_tier_renamed` on the gated specification, from one Bool check a
+client runs, `inGateTier`: every descendant well formed, givens named once,
+renamed apart a chain), `gateChain_of_chain` (`Chain ⊆ T3`),
+`gate_binds_given` (the gate has no fan-out: each solution binds it to the
+given's fact).
 
-**Checked, not proved**: the gate keeps the reduction's feed keys (every gate
-vector, `keysAsReduced`, and all 17 specifications with a condition on a
-given that `buildFeeds` accepts in jinaga.js's suite and the vectors).
+**Checked, not proved**: child specifications' results through the gate are
+the reduction's (`readsOf`, at every prefix of each case's graph); the gate
+keeps the reduction's feed keys (every gate vector, `keysAsReduced`, and all
+17 specifications with a condition on a given that `buildFeeds` accepts in
+jinaga.js's suite and the vectors).
 
 **Rejected**: teaching `isLinked`/`Bridged` that `x = g` is a join (the
 statement is false with today's `Bridged` on the simplest case, and holds
 only after redefining `Linked`, a core definition); the issue's exemption of
-the gate from clause 1 for the match after it (still refused by clause 2;
-once accepted, its feeds are a product); and, for now, folding the
+the gate from clause 1 for the match after it (taken literally it admits
+nothing, since clause 2 still sees the moved conditions name the given;
+with the moved conditions substituted, its feeds are a product to today's
+`Linked`, which cannot see the alias); and, for now, folding the
 substitution into `reduceGivenConditions` (it would change the inverse
 vectors jinaga.js and Jinaga.NET pin, for no change in any read or feed key).
 Each rejected design is a mutant caught by a named vector (`gateMutants`).
 
 **jinaga.js.** Its `buildFeeds` drops a given's conditions, so no feed
-carries the facts they read (jinaga/jinaga.js#449, open). On the gated
+carries the facts they read (jinaga/jinaga.js#449, open). The gate closes
+that only when the matches hang from the conditioned given: on the gated
 `given-condition` the same `buildFeeds` gives a second feed that carries the
-`Close` facts (checked with the conformance probe's `feeds`). Applying the
-gate before building feeds is one way to close #449 with what jinaga.js has.
-Recorded only; not filed, since #449 exists. jinaga/jinaga.js#478 (a
+`Close` facts (checked with the conformance probe's `feeds`). On #449's own
+example and `inverse/given-condition-gained`, the condition is on a given no
+match uses; through the gate the specification is disconnected, jinaga.js's
+`buildFeeds` throws, and `gateChainErrors` refuses it (`joinsBefore`),
+consistent with refusing a disconnected feed (jinaga-spec#55). Recorded
+only; not filed, since #449 exists. jinaga/jinaga.js#478 (a
 zero-role path condition dropped from a skeleton) may bear on the gate's
 `x = g` once jinaga.js builds feeds through it; not checked.
 
 **Measured** (`docs/tiers.md`): T3 accepts 281 of the 362 jinaga.js
-specifications `buildFeeds` accepts (T1: 273), 8 of the 10 with a condition
-on a given; nothing more in jinaga.net's tests or the docs, which have no
+specifications `buildFeeds` accepts (T1: 273): +8, all one-match existence
+checks on the given (`given [cond] {} => given`), of the 10 with a condition
+on a given; a chain after the gate appears only in this repository's vectors; nothing more in jinaga.net's tests or the docs, which have no
 condition on a given; no feed difference, no product.
 
 ## Where the proof effort went

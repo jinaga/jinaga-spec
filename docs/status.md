@@ -426,14 +426,17 @@ last checked; check the issue before acting on one.
   (from T1's branch). `gateGivenConditions` (`Gate.lean`, ported to
   `ports/typescript/gate.ts`, vectors `vectors/gate/`) reduces the givens'
   conditions onto a gate and names the gate wherever the given was named;
-  the tier is the chain rule through it (`isGateChain_iff`). Proved:
-  `read_gateGivenConditions` (the hypotheses of the reduction's theorem),
-  `gate_tier` (T1's theorem through the gate), `gateChain_of_chain`,
-  `gate_binds_given`. Checked only: the gate keeps the reduction's feed
-  keys. Decided (`docs/tiers.md`): name the gate (fix a) rather than teach
+  the tier is the chain rule through it (`isGateChain_iff`), checked by a
+  client as `inGateTier`. Proved: `read_gateGivenConditions` (rows; the
+  hypotheses of the reduction's theorem), `gate_tier` (T1's theorem through
+  the gate, from `inGateTier`), `gateChain_of_chain`, `gate_binds_given`.
+  Checked only: child specifications' results, and the reduction's feed
+  keys. Does not fix jinaga/jinaga.js#449's own example (disconnected
+  through the gate, refused). Decided (`docs/tiers.md`): name the gate (fix a) rather than teach
   the checkers that `x = g` joins (fix b), as a step after the reduction,
   not inside it (the inverse vectors would change). Measured: jinaga.js
-  281/362 (T1 273), nothing more elsewhere.
+  281/362 (T1 273; +8 one-match existence checks on the given), nothing
+  more elsewhere.
 
 - jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
   maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.

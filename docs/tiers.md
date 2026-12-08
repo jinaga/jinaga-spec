@@ -186,25 +186,38 @@ question; a condition that names another given is refused by clause 2.
 
 **Proved** (`JinagaSpec/Proofs/Gate.lean`):
 
-- `read_gateGivenConditions`: the gated specification reads what the
-  conditioned one reads, with exactly the hypotheses of
-  `read_reduceGivenConditions` (the reduction well formed, its label
-  unused). Through `read_gate_eq_reduce`: it reads what the reduction reads,
-  from `evalMatches_subst` (naming a label by another bound alike changes no
-  solution of matches that declare neither).
-- `gate_tier`: the first tier's theorem on the client's pipeline, reduce and
-  gate (`gateGivenConditions`), rename apart (`withDistinctLabels`), check
-  `isChain`. If the gated specification's descendants are well formed, its
-  givens are named once, and renamed apart it is a chain, then `Bridged
-  c.gated`, and the renamed read's feeds cut as written are, key for key, the
-  gated read's feeds in canonical order. No hypothesis beyond T1's.
+- `read_gateGivenConditions`: the gated specification reads the rows the
+  conditioned one reads (`Specification.read`: the facts the projection
+  names), with exactly the hypotheses of `read_reduceGivenConditions` (the
+  reduction well formed, its label unused). Through `read_gate_eq_reduce`:
+  the reduction's rows, from `evalMatches_subst` (naming a label by another
+  bound alike changes no solution of matches that declare neither). Rows
+  only: the gate also rewrites child specifications, and that their results
+  are the reduction's is checked, not proved (below).
+- `gate_tier`: the first tier's theorem from the client's one check,
+  `inGateTier`: reduce and gate (`gateGivenConditions`); every descendant of
+  the result well formed (`isWellFormedDeep`), the givens named once, and,
+  renamed apart (`withDistinctLabels`), a chain. Then `Bridged c.gated`, and
+  the renamed read's feeds cut as written are, key for key, the gated read's
+  feeds in canonical order. Its hypotheses are T1's (`chain_tier_renamed`),
+  all in the one Bool check: a client computes it with no replicator, and the
+  port is `inGateTier` (`gate.ts`). `isGateChain` alone does not rename, as
+  `isChain` does not.
 - `gateChain_of_chain`, `gateGivenConditions_plain`: with no condition on a
   given the gate changes nothing, so `Chain ⊆ T3`.
 - `gate_binds_given` (the cost of the gate): every solution of the gate binds
   it to the given's own fact. It adds no fan-out: in T1's argued bound on a
   feed's tuples, the gate's factor is one.
 
-**Checked, not proved.** The gate keeps the reduction's feed keys:
+**Checked, not proved.** Through the gate, child specifications' results,
+not only rows, are the reduction's: `readsOf` of the gated and the reduced
+specification agree at every prefix of each case's graph (`checkGateCases`,
+`Vectors.lean`; `given-condition-child`'s child joins the given). A proof
+needs `evalMatches_subst` carried through `Projection.resultsAt`, with
+well-formedness of every descendant to keep the gate's and the given's
+labels undeclared at every depth; not attempted.
+
+The gate keeps the reduction's feed keys:
 `canonFeeds` of the gated and the reduced specification have the same
 `readKey`s on every gate vector (`checkGateCases`, `Vectors.lean`;
 `keysAsReduced`), and on all 17 specifications with a condition on a given
@@ -246,11 +259,19 @@ criteria, in order:
    builds feeds: a label substitution after `reduceGivenConditions`, which
    jinaga.js (`inverse-candidates.ts`) and Jinaga.NET
    (`Pipelines/InverseCandidates.cs`) already implement, though neither
-   applies it before building feeds. jinaga.js's `buildFeeds` on the gated
-   `given-condition` gives two feeds, one of them carrying the `Close` facts
-   (the conformance probe's `feeds`); on the conditioned specification it gives
-   one, without them (jinaga/jinaga.js#449, already open). So applying the
-   gate is also a way to fix #449 with the feed builder jinaga.js has.
+   applies it before building feeds. jinaga.js's `buildFeeds` drops a
+   given's conditions, so no feed carries the facts they read
+   (jinaga/jinaga.js#449, already open). The gate closes that only when the
+   matches hang from the conditioned given: on `given-condition`, jinaga.js's
+   `buildFeeds` on the gated specification gives a second feed that carries
+   the `Close` facts (the conformance probe's `feeds`). On #449's own
+   example, and its acceptance item 2 (`inverse/given-condition-gained`),
+   the condition sits on a given no match uses: through the gate the gate and
+   the match hang from two different givens, jinaga.js's `buildFeeds` throws
+   "Disconnected specification detected", and `gateChainErrors` refuses it
+   (`joinsBefore` at the match). That is the standing decision that a
+   disconnected feed is refused, not reordered (jinaga-spec#55); the gate
+   does not fix #449 there, and whether a later stage does is not checked.
 4. **Proof cost.** (a) as a separate step cost one file
    (`Proofs/Gate.lean`, 186 lines, 1.3 s to check) and re-proves
    nothing: `reduceGivenConditions` and its theorems
@@ -264,28 +285,32 @@ criteria, in order:
    choice, recorded here.
 
 **Mutants**, each caught by a named vector (`gateMutants`, `Vectors.lean`,
-and again in `run-gate-vectors.ts`); a case catches a mutant that decides it
+and again in `run-gate-vectors.ts`). A case catches a mutant that decides it
 otherwise, or that accepts it while its feeds are a product or not canonical
-(`gate_tier`'s conclusion):
+(`gate_tier`'s conclusion, with today's `Bridged`). Both checks restate the
+gate with flags (`gatePartly`), and check on every case that all flags on is
+`gateGivenConditions`.
 
-| Mutant | Caught by |
-|---|---|
-| (b): the checker reads `g` as the gate; feeds from the reduction | `given-condition` and 5 others: the reduction's feeds are a product |
-| The moved conditions name the gate, the matches still `g` (the issue's exemption) | `given-condition` and 4 others: a product |
-| Child specifications still name `g` | `given-condition-child`: refused |
-| The match after the gate may join any given | `given-condition-other-given`: a product |
-| Checked on the reduction (T1) | `given-condition` and 5 others: refused |
+| Mutant | Caught by | Why it is wrong |
+|---|---|---|
+| (b): the checker reads `g` as the gate; feeds built from the reduction | `given-condition` and 5 others: `Bridged` false on the reduction | Criteria 1 and 2: it needs `Linked` redefined to see the alias, and keeps the redundant name. The "product" is the alias, which today's `Linked` cannot see; that is why the vector catches it, not a real fan-out. |
+| The issue's exemption, literally: the reduction, the match after the gate may join `g` | `given-condition` and 5 others: refused (clause 2 still sees the moved conditions name `g`) | Exempting clause 1 alone admits nothing: the moved conditions always name the given. |
+| The moved conditions name the gate, the matches and projection still `g`; the checker reads `g` as the gate | `given-condition` and 4 others: `Bridged` false on what it builds feeds from | As (b), for the matches: half the redundancy kept, and `Linked` cannot see the alias. |
+| Child specifications still name `g` | `given-condition-child`: refused | Too strict: a child of the gated level must join an enclosing unknown, and `g` is a given. |
+| The match after the gate may join any given | `given-condition-other-given`: a product | A real product: the gate and the match hang from two different givens. |
+| Checked on the reduction (T1) | `given-condition` and 5 others: refused | T1 itself, the redundancy refused. |
 
 The mutant that lets the match after the gate join any given accepts only
 specifications whose feed `{x, t}` joins the gate and `t` through two
-different givens, a product: no specification of that shape in the corpora
-is accepted by `buildFeeds` (jinaga.js's `disconnectedSpec.ts` and
+different givens: no specification of that shape in the corpora is accepted
+by `buildFeeds` (jinaga.js's `disconnectedSpec.ts`, and
 `inverse/given-condition-gained`).
 
 ### The hypotheses and their checks
 
 | Hypothesis | Check | Proof | Port | Negative vector |
 |---|---|---|---|---|
+| `gate_tier`'s hypotheses, together | `inGateTier` (`isWellFormedDeep`, givens named once, `isChain` renamed apart, all on the gated specification) | `gate_tier` takes `inGateTier c = true` | `inGateTier` (`gate.ts`) | the rows below |
 | `c.GateChain` | `isGateChain`, `gateChainErrors` | `isGateChain_iff`, `gateChainErrors_nil_iff` | `gate.ts` | `vectors/gate/`: `given-condition-other-given` (clause 1), `given-condition-names-other-given` (clause 2), `given-condition-two` (clause 3), `given-conditions-on-two-givens` (clauses 1 to 3) |
 | `isChain (withDistinctLabels c.gated)`, descendants well formed, givens named once | as T1 (`isChain`, `isWellFormedDeep`, distinct givens), on `c.gated` | `isChain_iff`, `withDistinctLabels_apart` | `chain.ts`, `distinct-labels.ts` | `given-condition-shares-a-name`: through the gate, a chain not apart whose feeds differ; renamed apart, a chain apart |
 | `read_gateGivenConditions`: the reduction well formed, its label unused | as `read_reduceGivenConditions` (`isWellFormed` on the reduction; `givenConditionsLabel_fresh`) | `isWellFormed_iff`, `givenConditionsLabel_fresh` | `well-formed.ts`, `inverse-candidates.ts` | the well-formedness vectors |
@@ -396,12 +421,14 @@ accepts after the reduction.
 | Docs | 29 | 22 | 22 | 0 | 0 | 0 | 0 |
 | This repository's vectors, with `vectors/gate/` | 525 | 208 | 215 | 0 | 0 | 9 | 7 |
 
-What T3 buys is a condition on a given, alone or with a chain after it,
-products and feed differences none. In jinaga.js's suite these are the
-gates of `storageConformanceInterleavingSpec.ts` (an office not closed, or
-closed; closed and not reopened, a condition nested inside a condition),
-`givenSpec.ts`, `givenConditionsSpec.ts` and `specificationSpec.ts`: every
-one projects the given, with no match. No application corpus here writes a
+What T3 buys in jinaga.js's suite is +8, all one-match existence checks on
+the given (`given [cond] {} => given`): no match, the given projected,
+products and feed differences none. A chain after the gate appears only in
+this repository's vectors. They are the gates of
+`storageConformanceInterleavingSpec.ts` (an office not closed, or closed;
+closed and not reopened, a condition nested inside the condition's one
+match), `givenSpec.ts`, `givenConditionsSpec.ts` and `specificationSpec.ts`.
+No application corpus here writes a
 condition on a given (jinaga.net's tests and the docs have none), so T3 adds
 nothing there. The phase-0 classifier's gate exemption, scoped to the match
 after the gate, accepts none of the 8: their conditions' first matches join
