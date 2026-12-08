@@ -9,7 +9,10 @@ and the contexts of the levels restorations walk, differ. So the evidence the
 excluding feeds deliver is all that needs a new argument (`evd_level`, with
 the cut's invariants, `Proofs/CutInv.lean`), and here, that every feed of the
 walk is rooted and binds each of its labels once (`levelFeeds_good`), so that
-a feed dropped for walking no successor walks only to predecessors.
+a feed dropped for walking no successor walks only to predecessors. Then
+each child level is walked from each partial the walk hands on, its context
+that partial (`child_cover`), so the dependent cut covers the specification
+(`dependentFeeds_cover`).
 -/
 namespace JinagaSpec
 

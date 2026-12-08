@@ -416,9 +416,12 @@ last checked; check the issue before acting on one.
   reproducible from the repository, one key class over every placement and
   order of each of 206 product-free, bridged specifications, against 25 with
   more than one for the cut unplaced. Proved: `place_correct`, the placed specification
-  reads what it reads, when it and each child are well formed. Not proved:
-  any of cover, deferral, page, nodup or renaming for `dependentFeeds`, so
-  none transfers to `placedFeeds`. Reads and rules still cut as written. The switch (reads and
+  reads what it reads, when it and each child are well formed; cover of
+  `dependentFeeds` (`dependentFeeds_cover`) and of `placedFeeds`
+  (`placedFeeds_cover`), which dedupes by `placedKey` (a canonical feed's
+  feed key, any other feed's matches). Deferral restated over the matches
+  that need a match (approved by the maintainer), not yet proved; nor page,
+  locality or renaming. Reads and rules still cut as written. The switch (reads and
   rules fed by `placedFeeds`, refusing what fails the checks) is the second
   branch, after those proofs.
 

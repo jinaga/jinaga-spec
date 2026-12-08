@@ -6506,12 +6506,20 @@ feeds no writing of a rule joins.
   alike up to the order of the conditions on a match: `rehost` keeps the
   order written, so their feed keys are equal as sets, on the vectors (not
   proved).
-* `placedFeeds`: `dependentFeeds ∘ place`, the first of each feed key
-  (`Specification.feedKey`). Cut at what each condition depends on, a unit
-  that does not need an earlier unit has the same excluding feed whether that
-  unit's condition was filtered or restored, so `dependentFeeds` makes it
-  twice (`excluding-feed-twice`); a feed has one identity, so `placedFeeds`
-  keeps the first.
+* `placedFeeds`: `dependentFeeds ∘ place`, the first of each identity
+  (`Specification.placedKey`): a canonical feed's feed key
+  (`Specification.feedKey`), any other feed's matches. Cut at what each
+  condition depends on, a unit that does not need an earlier unit has the
+  same excluding feed whether that unit's condition was filtered or restored,
+  so `dependentFeeds` makes it twice (`excluding-feed-twice`); a feed has one
+  identity, so `placedFeeds` keeps the first. A feed key names one
+  established feed only of a canonical feed (`feedKey_eq_iff`): deduped by
+  feed key alone, two feeds that are not canonical and deliver different
+  facts could share a key, and the dropped one's facts would not be
+  delivered. Every feed of `placedFeeds` on the vectors is canonical, so the
+  identity changes no vector; that every dependent feed is canonical is not
+  proved (it needs each label declared once at every depth of a feed, and
+  its used givens named once).
 
 **Proved.** `isLinked_iff`, `isProductFree_iff`, `isBridged_iff`; and
 `place_correct` (`Proofs/Place.lean`): when the specification and each child
@@ -6523,6 +6531,23 @@ host (`hostOf_ge`, `scopedMatches_restrict`); it moves only earlier, never past
 the match it was written on (`named_le`, `hostOf_le`), so it stays well named
 (`rehost_scoped`). So `rehost` keeps a level's solutions (`rehost_mem`), and
 `placeLevel` every level's (`placeLevel_mem`).
+
+**Cover** (`placedFeeds_cover`, `Proofs/PlacedCover.lean`): a replica holding
+the givens and every fact `placedFeeds` delivers on the replicator's graph
+reads what the replicator reads, child specifications included, when each
+descendant is well formed, declares each label once and is rooted. From
+`dependentFeeds_cover` (`Proofs/CutCover.lean`), which takes those three as
+`PathsOK` of every path through the specification: every feed of the
+dependent cut is rooted and binds each label once (`dependentFeeds_good`),
+so a dropped one walks only to predecessors (`good_settled`), and each child
+level is walked from each partial the walk hands on (`child_cover`). Placing
+keeps `PathsOK` (`pathsOK_place`: `rehost` permutes a level's conditions,
+`rehost_conditions`, so it keeps every label declared once and every match
+rooted), and the placed specification reads what the specification reads
+(`place_correct`). The dedupe drops only feeds whose facts a kept one
+delivers (`deliver_placed`): of one canonical key, through the
+correspondence of one to the other (`deliver_of_feedKey`,
+`correspondences_sound`), or of the same matches.
 
 **Checked.**
 `placedFeeds` passes every statement `check-feeds` checks of a dependent cut
@@ -6565,12 +6590,18 @@ document's flag witnessed (`x->f`) and not cleared (`c->d` is unbound). The
 note does not need the document, so it is not one of the document's details:
 `check-feeds`' deferral (`violationsOn`) reads the tuples that bind the
 document, and passes. The restatement over the matches that need `m`
-(`needed`) is with the maintainer, not proved.
+(`needed`) was approved by the maintainer: a feed that carries a detail of a
+match that needs `m`, directly or transitively, carries it only at tuples
+where each of `m`'s negative conditions passes, for flat feeds and for child
+specifications. It replaces the positional statement for `placedFeeds`;
+`check-feeds` checks it (`violationsOn` with `dep`) on every vector. Not yet
+proved.
 
-**Not proved.** The statements the switch needs were never
-proved for `dependentFeeds` (option 2's open items), so none transfers to
-`placedFeeds` yet: cover, deferral, locality, nodup, renaming, and that the
-feed keys of a read are invariant under each `ReadStep` and under placement.
+**Not proved.** Of the statements the switch needs, cover is proved of
+`placedFeeds` (`placedFeeds_cover`) and nodup of its identities
+(`placedFeeds_nodup`); not yet deferral (need-based, above), locality,
+renaming, and that the feed keys of a read are invariant under each
+`ReadStep` and under placement.
 
 **jinaga.js.** jinaga.js makes neither check: `run-vectors.ts` requires it to
 build and register the feeds of every well-formed, connected vector, and it
@@ -6623,6 +6654,8 @@ refuse instead. Recorded only; not filed.
 | `Proofs/ContentCache.lean` | A cache of read decisions that drops an entry on every fresh batch whose inverse candidates name its key or user never changes an answer, so SEC-1 holds at every read (SEC-7, pointwise). |
 | `Proofs/ContentHold.lean` | A read held while Reactive and woken on invalidation is answered with the object only when admitted, never 403 while Reactive, with the object as soon as a save admits it, and the same way whatever objects are stored; waking on invalidation is waking on every save. |
 | `Proofs/Children.lean` | The feeds of a specification are the flat feeds of its descendants; so each requirement holds with child specifications, the replica reads their results at every depth, and a replica that has paged every feed converges. |
+| `Proofs/CutInv.lean`, `Proofs/CutCover.lean` | What the dependent walk keeps of each part of a cut; every feed of the dependent cut is rooted and binds each label once, and the dependent cut covers the specification (`dependentFeeds_cover`). |
+| `Proofs/PlacedCover.lean` | Placing keeps every path in scope, declaring each label once and rooted; a dropped feed's facts are a kept one's; option B covers the specification (`placedFeeds_cover`). |
 
 The redesign changed the proofs less than it changed the definitions. The
 derivation of the tail's givens fell from 386 lines to 344, and no longer needs
