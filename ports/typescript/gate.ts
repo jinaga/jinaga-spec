@@ -12,7 +12,9 @@
 import { chainErrors, type ChainError } from "./chain.ts";
 import { reduceGivenConditions } from "./inverse-candidates.ts";
 import { relabel, relabelMatches } from "./writings.ts";
-import type { Specification } from "./well-formed.ts";
+import { givensNamedOnce, isWellFormed, type Specification } from "./well-formed.ts";
+import { isChain } from "./chain.ts";
+import { withDistinctLabels } from "./distinct-labels.ts";
 
 /** The label `y` in place of `g`, and every other label as it is (`substLabel`). */
 const substLabel = (g: string, y: string) => (l: string): string => l === g ? y : l;
@@ -49,7 +51,20 @@ export function gateGivenConditions(s: Specification): Specification {
 export const gateChainErrors = (s: Specification): ChainError[] => chainErrors(gateGivenConditions(s));
 
 /**
- * Through its gate, a chain (`isGateChain`). The tier, as a client checks it
- * (`gate_tier`): through the gate, renamed apart (`withDistinctLabels`), a chain.
+ * Through its gate, a chain (`isGateChain`). It does not rename apart: as for
+ * `isChain`, a chain through its gate whose sibling conditions reuse a label
+ * is not apart, and its feeds cut as written can differ from the canonical
+ * ones (`given-condition-shares-a-name`). The caller renames, or uses
+ * `inGateTier`.
  */
 export const isGateChain = (s: Specification): boolean => gateChainErrors(s).length === 0;
+
+/**
+ * The third tier, as a client checks it (`inGateTier`), everything `gate_tier`
+ * assumes: through the gate, every descendant well formed (`isWellFormed` is
+ * deep), the givens named once, and, renamed apart (`withDistinctLabels`), a chain.
+ */
+export function inGateTier(s: Specification): boolean {
+    const gated = gateGivenConditions(s);
+    return isWellFormed(gated) && givensNamedOnce(gated) && isChain(withDistinctLabels(structuredClone(gated) as any) as Specification);
+}

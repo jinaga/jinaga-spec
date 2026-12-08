@@ -22,7 +22,7 @@ import { canonFeedsOf } from "./canon-order.ts";
 import { isApart, readKey } from "./established.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { isChain } from "./chain.ts";
-import { gateChainErrors, gateGivenConditions, isGateChain } from "./gate.ts";
+import { gateChainErrors, gateGivenConditions, inGateTier, isGateChain } from "./gate.ts";
 import { writtenFeedsOf } from "./feed-builder.ts";
 import { reduceGivenConditions } from "./inverse-candidates.ts";
 import { relabel, relabelMatches } from "./writings.ts";
@@ -63,13 +63,14 @@ function gatePartly(conds: boolean, body: boolean, proj: boolean, s: Specificati
     };
 }
 
-/** Through the gate, the match after it read as joining the gate if it joins any given (`afterGateJoinsAnyGiven`). */
-function afterGateJoinsAnyGiven(s0: Specification): Specification {
-    const s = gateGivenConditions(s0);
+/** The match after the first read as joining the first if it joins any given, or the first's given (`afterGateJoins`). */
+function afterGateJoins(anyGiven: boolean, s: Specification): Specification {
     const [gate, next, ...rest] = s.matches;
-    if (!next || next.conditions.length === 0 || next.conditions[0].type !== "path") return s;
+    if (!gate || !next || next.conditions.length === 0 || next.conditions[0].type !== "path") return s;
     const pc = next.conditions[0];
-    if (!s.given.some(g => g.label.name === pc.labelRight)) return s;
+    const q = gate.conditions[0];
+    const gs = q?.type !== "path" ? [] : anyGiven ? s.given.map(g => g.label.name) : [q.labelRight];
+    if (!gs.includes(pc.labelRight)) return s;
     return { ...s, matches: [gate, { ...next, conditions: [{ ...pc, labelRight: gate.unknown.name }, ...next.conditions.slice(1)] }, ...rest] };
 }
 
@@ -77,12 +78,14 @@ type Mutant = { normalize: (s: Specification) => Specification; accepts: (s: Spe
 const mutants: [string, Mutant][] = [
     ["the checker reads the given as the gate; feeds from the reduction (teach the checkers)",
         { normalize: reduceGivenConditions, accepts: isGateChain }],
-    ["the moved conditions name the gate, the matches still the given (the issue's exemption)",
+    ["the issue's exemption, literally: the reduction, the match after the gate may join its given",
+        { normalize: reduceGivenConditions, accepts: s => isChain(afterGateJoins(false, reduceGivenConditions(s))) }],
+    ["the moved conditions name the gate, the matches and projection still the given; the checker reads the given as the gate",
         { normalize: s => gatePartly(true, false, false, s), accepts: isGateChain }],
     ["child specifications still name the given",
         { normalize: s => gatePartly(true, true, false, s), accepts: s => isChain(gatePartly(true, true, false, s)) }],
     ["the match after the gate may join any given",
-        { normalize: gateGivenConditions, accepts: s => isChain(afterGateJoinsAnyGiven(s)) }],
+        { normalize: gateGivenConditions, accepts: s => isChain(afterGateJoins(true, gateGivenConditions(s))) }],
     ["checked on the reduction (the first tier)",
         { normalize: reduceGivenConditions, accepts: s => isChain(reduceGivenConditions(s)) }]
 ];
@@ -94,6 +97,7 @@ const strip = (s: Specification) => ({ ...s, given: s.given.map(g => ({ label: g
 for (const v of vectors) {
     const gated = gateGivenConditions(v.specification);
     if (!isDeepStrictEqual(strip(gated), strip(v.gated))) fail(`${v.name}: the gate differs`);
+    if (!isDeepStrictEqual(strip(gatePartly(true, true, true, v.specification)), strip(gated))) fail(`${v.name}: gatePartly(true, true, true) is not the gate`);
     const errors = gateChainErrors(v.specification);
     if (!isDeepStrictEqual(errors, v.errors)) fail(`${v.name}: refusals ${JSON.stringify(errors)}, expected ${JSON.stringify(v.errors)}`);
     if (isGateChain(v.specification) !== v.gateChain) fail(`${v.name}: gateChain is not ${v.gateChain}`);
@@ -107,8 +111,9 @@ for (const v of vectors) {
         fail(`${v.name}: the gate keeps the reduction's keys: ${!v.keysAsReduced}`);
     const renamed = renamedOf(gated);
     if (!isDeepStrictEqual(strip(renamed), strip(v.renamed))) fail(`${v.name}: the renaming differs`);
-    // gate_tier.
-    if (isChain(renamed) && !conclusion(gated)) fail(`${v.name}: renamed apart a chain, its feeds a product or not canonical`);
+    if (inGateTier(v.specification) !== isChain(renamed)) fail(`${v.name}: inGateTier is not the chain rule renamed apart`);
+    // gate_tier, from the client's one check.
+    if (inGateTier(v.specification) && !conclusion(gated)) fail(`${v.name}: renamed apart a chain, its feeds a product or not canonical`);
 }
 // gateChain_of_chain: without conditions on a given, the third tier is the first.
 for (const v of chainVectors)
