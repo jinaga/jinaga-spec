@@ -61,8 +61,11 @@ function checkLevel(ms: any[], ctx: Ctx, o: Opts, reasons: string[], projection?
             else if (ctx.kind === "exist") allowed = [ctx.host!];
             else allowed = o.child === "A" ? (ctx.enclosing.length ? ctx.enclosing : ctx.givens) : ctx.anchor;
         } else allowed = o.fork ? [...names] : [names[i - 1]];
-        // Gate: the match after the gate may join the gate's given (alias of the gate).
-        if (o.gate && ctx.gate && allowed.includes(ctx.gate.label)) allowed = [...allowed, ctx.gate.given];
+        // Gate: the top-level match after the gate may join the gate's given (alias
+        // of the gate). The issue's stage 3 exempts only that match, so nested
+        // levels, which also see the gate among their enclosing unknowns, do not.
+        if (o.gate && ctx.gate && ctx.kind === "top" && i === 1 && names[0] === ctx.gate.label)
+            allowed = [...allowed, ctx.gate.given];
         const main = paths.findIndex((p: any) => allowed.includes(p.labelRight));
         const tag = `${ctx.kind}${i === 0 ? "-first" : ""}`;
         if (paths.length === 0) reasons.push(`C1:no-path(${tag})`);
@@ -132,17 +135,31 @@ const budget = Number(process.argv[5] ?? 30000);
 import { Worker } from "node:worker_threads";
 const here = new URL(".", import.meta.url).pathname;
 let worker: Worker | undefined;
-let pending: ((v: any) => void) | undefined;
+// Each request carries a sequence number, and only the response that echoes
+// the current one is accepted: a worker terminated on a timeout can still
+// deliver a late result, which must not be read as the next row's.
+let seq = 0;
+let pending: { seq: number; resolve: (v: any) => void } | undefined;
 async function startWorker() {
-    worker = new Worker(join(here, "feedwork.mts"), { workerData: { portDir } });
-    await new Promise<void>(res => { worker!.on("message", (m: any) => { if (m.ready) res(); else pending?.(m.r); }); });
+    const w = new Worker(join(here, "feedwork.mts"), { workerData: { portDir } });
+    worker = w;
+    await new Promise<void>(res => {
+        w.on("message", (m: any) => {
+            if (m.ready) { res(); return; }
+            if (worker === w && pending && m.i === pending.seq) pending.resolve(m.r);
+        });
+    });
 }
 async function feedFacts(reduced: any): Promise<any> {
     if (!worker) await startWorker();
+    const mine = ++seq;
     return await new Promise(res => {
-        const t = setTimeout(() => { worker!.terminate(); worker = undefined; res({ timeout: true, productFree: null, bridged: null, agree: null }); }, budget);
-        pending = (r) => { clearTimeout(t); res(r); };
-        worker!.postMessage({ i: 0, reduced });
+        const t = setTimeout(() => {
+            pending = undefined; worker!.terminate(); worker = undefined;
+            res({ timeout: true, productFree: null, bridged: null, agree: null });
+        }, budget);
+        pending = { seq: mine, resolve: (r) => { clearTimeout(t); pending = undefined; res(r); } };
+        worker!.postMessage({ i: mine, reduced });
     });
 }
 const rows: any[] = [];
