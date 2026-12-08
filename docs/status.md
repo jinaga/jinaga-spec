@@ -397,6 +397,23 @@ last checked; check the issue before acting on one.
 
 ## Open work (checked 2026-12-04)
 
+- jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
+  maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.
+  `Specification.canonOrder` (`CanonOrder.lean`) puts every level in one
+  order that reads only its structure; `canonFeeds` cuts it as written.
+  Ported (`ports/typescript/canon-order.ts`); every feed vector carries
+  `canonFeeds`; five mutants of the order, each caught by a named vector.
+  Proved (`Proofs/CanonOrder.lean`): `canonOrder_reads`, `canonLevel_rooted`,
+  `canonOrder_descendants`, and so `canonFeeds_cover`, `canonFeed_converges`,
+  `canonFeeds_defer` (in canonical order) and `canonFeeds_nodup`. Not proved:
+  invariance under each `ReadStep` (checked on the vectors), that no feed of
+  a product-free, bridged specification is a product (checked), need-based
+  deferral, T6/K2 and `Rule.LosesNoFeed`. Not switched: reads and rules still
+  cut as written and refuse nothing new; #159's established cases are not
+  brought over. Option B's code (`Place.lean`, `placedFeeds`) stays until the
+  switch; its second branch, `claude/busy-knuth-o90u1a-whole-level-2`, is the
+  unmerged fallback. See `docs/findings.md`, "Canonical order + written cut".
+
 - jinaga-spec#156 option B (2026-12-08), first of two branches, on
   `claude/busy-knuth-o90u1a-whole-level`: the checks and the placement, not
   the switch. `isProductFree` and `isBridged` (`ProductFree.lean`, decided by
