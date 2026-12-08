@@ -559,4 +559,67 @@ theorem Specification.ContextChain.sortPaths {s : Specification} (hc : s.Context
     s.matchList.map (·.unknown.name) from names_sortIn _ _]
   exact hc.2.sort _
 
+/-! ## A context chain, sorted, has no condition to collapse -/
+
+mutual
+  /-- A sorted context-chain level repeats no condition on a match: its path
+  conditions are told apart, and it has at most one existential condition. -/
+  theorem CtxMatches.collapse {X A ts : List Name} : ∀ {ms : List Match}, CtxMatches X A ts ms →
+      ∀ C L, collapseMatches L (JinagaSpec.sortIn C ms) = JinagaSpec.sortIn C ms
+    | _, .nil, _, _ => by rw [JinagaSpec.sortIn, collapseMatches]
+    | _, .cons (u := u) (cs := cs) _ _ hnd ht hr, C, L => by
+      rw [JinagaSpec.sortIn, collapseMatches_cons, hr.collapse]
+      have hSE : sortExistentials C cs = (cs.filter (!·.isPath)).map (sortCond C) := sortExistentials_eq C cs
+      have hmap : (sortedPaths C cs ++ sortExistentials C cs).map (collapseCondition (u :: L)) =
+          sortedPaths C cs ++ sortExistentials C cs := by
+        rw [List.map_append, hSE, ht.collapse C (u :: L)]
+        congr 1
+        rw [sortedPaths, List.map_map]; rfl
+      rw [hmap, firstOfKeys_of_distinct _ (by simp)]
+      rw [List.pairwise_append]
+      refine ⟨?_, ?_, ?_⟩
+      · rw [sortedPaths, List.pairwise_map]
+        exact ((List.mergeSort_perm _ _).nodup_iff.2 hnd).imp fun hne e => hne (by simpa [repeatKey] using e)
+      · rw [hSE, List.pairwise_map]
+        generalize cs.filter (!·.isPath) = fl at ht
+        cases ht <;> simp
+      · intro a ha b hb e
+        obtain ⟨_, -, rfl⟩ := List.mem_map.1 ha
+        rw [hSE] at hb
+        obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hb
+        cases c with
+        | path => simp [Condition.isPath] at hc
+        | existential => simp [repeatKey, sortCond] at e
+
+  theorem CtxTail.collapse {X : List Name} {h : Name} : ∀ {fl : List Condition}, CtxTail X h fl →
+      ∀ C L, (fl.map (sortCond C)).map (collapseCondition L) = fl.map (sortCond C)
+    | _, .nil, _, _ => rfl
+    | _, .existential hm, C, L => by
+      simp only [List.map_cons, List.map_nil, sortCond, collapseCondition, hm.collapse]
+end
+
+mutual
+  theorem collapseProjection_ctx (gs : List Name) :
+      ∀ (p : Projection) (L : List Label) {enc : List Name}, CtxProjection gs enc p → ∀ ctx,
+        collapseProjection L (sortProjection ctx p) = sortProjection ctx p
+    | .fact _, _, _, _, _ => rfl
+    | .composite cs, L, _, h, ctx => congrArg _ (collapseComponents_ctx gs cs L h ctx)
+
+  theorem collapseComponents_ctx (gs : List Name) :
+      ∀ (cs : List Component) (L : List Label) {enc : List Name}, CtxProjection gs enc (.composite cs) → ∀ ctx,
+        collapseComponents L (sortComponents ctx cs) = sortComponents ctx cs
+    | [], _, _, _, _ => rfl
+    | .specification n ms q :: cs, L, enc, h, ctx => by
+      have hc : (ms, q) ∈ (Projection.composite (.specification n ms q :: cs)).children := by
+        simp [Projection.children]
+      let .mk h1 h2 := h
+      rw [sortComponents, collapseComponents, (h1 _ hc).collapse, collapseProjection_ctx gs q _ (h2 _ hc),
+        collapseComponents_ctx gs cs L h.tail]
+    | .fact .. :: cs, L, _, h, ctx | .field .. :: cs, L, _, h, ctx | .hash .. :: cs, L, _, h, ctx => by
+      simp [sortComponents, collapseComponents, collapseComponents_ctx gs cs L h.tail]
+end
+
+theorem Specification.collapse_sortPaths {s : Specification} (hc : s.ContextChain) : s.sortPaths.collapse = s.sortPaths := by
+  simp only [Specification.collapse, Specification.sortPaths, hc.1.collapse, collapseProjection_ctx _ _ _ hc.2]
+
 end JinagaSpec
