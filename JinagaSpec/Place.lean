@@ -32,8 +32,9 @@ namespace JinagaSpec
 
 /-- Where a condition goes among the matches of its level: the last match it
 names, in the order written, or the first if it names none. -/
-def hostOf (ms : List Match) (c : Condition) : Nat :=
-  ((ms.zipIdx.filter fun (m, _) => c.freeLabels.contains m.unknown.name).getLast?.map (·.2)).getD 0
+def hostOf : List Match → Condition → Nat
+  | [], _ => 0
+  | _ :: ms, c => if ms.any (c.freeLabels.contains ·.unknown.name) then hostOf ms c + 1 else 0
 
 /-- The level with each existential condition of its matches moved to its
 host (`hostOf`): each match keeps its path conditions, then holds the

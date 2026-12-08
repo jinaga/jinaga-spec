@@ -6494,7 +6494,18 @@ feeds no writing of a rule joins.
   is written after every match it names.
 * `placedFeeds = dependentFeeds ∘ place`.
 
-**Checked.** `isLinked_iff`, `isProductFree_iff`, `isBridged_iff` are proved.
+**Proved.** `isLinked_iff`, `isProductFree_iff`, `isBridged_iff`; and
+`place_correct` (`Proofs/Place.lean`): when the specification and each child
+specification are well formed, the placed specification reads what the
+specification reads. A level is a conjunction (`evalMatches_iff`), an
+existential condition's truth does not read its host (`holds_host`), and a
+moved condition stays in scope, since every label it names is bound at its new
+host (`hostOf_ge`, `scopedMatches_restrict`); it moves only earlier, never past
+the match it was written on (`named_le`, `hostOf_le`), so it stays well named
+(`rehost_scoped`). So `rehost` keeps a level's solutions (`rehost_mem`), and
+`placeLevel` every level's (`placeLevel_mem`).
+
+**Checked.**
 `placedFeeds` passes every statement `check-feeds` checks of a dependent cut
 (cover, page, deferral, antitone, reordered and moved keys, writing keys) on
 every product-free, bridged feed vector. On the #156 placement corpus (290
@@ -6523,11 +6534,7 @@ every placement and order of each gives one class of feed keys under
   the existing mutant "a needed match without the states of its conditions",
   caught by `hidden-comment-on-a-deleted-document`.
 
-**Not proved.** `place_correct` (the placed specification reads what the
-specification reads) is open; the argument is `evalMatches_iff`: a level is a
-conjunction, an existential condition's truth does not read its host, and a
-moved condition stays scoped because every label it names is bound at its new
-host (`scopedMatches_restrict`). The statements the switch needs were never
+**Not proved.** The statements the switch needs were never
 proved for `dependentFeeds` (option 2's open items), so none transfers to
 `placedFeeds` yet: cover, deferral, locality, nodup, renaming, and that the
 feed keys of a read are invariant under each `ReadStep` and under placement.

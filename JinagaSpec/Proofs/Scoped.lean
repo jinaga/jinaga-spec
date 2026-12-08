@@ -113,6 +113,16 @@ structure WellFormed (s : Specification) : Prop where
   projected : ∀ x ∈ s.projection.labels,
     x ∈ s.given.map (·.name) ∨ x ∈ s.matchList.map (·.unknown.name)
 
+theorem scopedConditions_iff {i o : List Name} :
+    ∀ cs : List Condition, ScopedConditions i o cs ↔ ∀ c ∈ cs, ScopedCondition i o c
+  | [] => by simp [ScopedConditions]
+  | c :: cs => by simp [ScopedConditions, scopedConditions_iff cs]
+
+theorem wellNamedConditions_iff {i : List Name} :
+    ∀ cs : List Condition, WellNamedConditions i cs ↔ ∀ c ∈ cs, WellNamedCondition i c
+  | [] => by simp [WellNamedConditions]
+  | c :: cs => by simp [WellNamedConditions, wellNamedConditions_iff cs]
+
 /-! ## Scope is monotone in the allowed names -/
 
 mutual

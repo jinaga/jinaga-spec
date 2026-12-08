@@ -412,10 +412,10 @@ last checked; check the issue before acting on one.
   5) each caught by a named vector, and on the placement corpus of the
   #156 discussion (one key class over every placement and order of each of
   206 product-free, bridged specifications, against 25 with more than one
-  for the cut unplaced). Not proved: that `place` reads what the
-  specification reads (`place_correct`), and none of cover, deferral, page,
-  nodup or renaming for `dependentFeeds`, so none transfers to
-  `placedFeeds`. Reads and rules still cut as written. The switch (reads and
+  for the cut unplaced). Proved: `place_correct`, the placed specification
+  reads what it reads, when it and each child are well formed. Not proved:
+  any of cover, deferral, page, nodup or renaming for `dependentFeeds`, so
+  none transfers to `placedFeeds`. Reads and rules still cut as written. The switch (reads and
   rules fed by `placedFeeds`, refusing what fails the checks) is the second
   branch, after those proofs.
 
