@@ -289,4 +289,169 @@ theorem restrict_eval {G : Graph} {env : Env} {G0 : List Name} {A Q : List Match
   · exact List.mem_append_right _ hx
   · exact List.mem_append_left _ hx
 
+/-! ## What a level's matches name of each other -/
+
+theorem mem_declared_of_names : ∀ {ms : List Match} {x : Name}, x ∈ names ms → x ∈ declaredMatches ms
+  | .mk u cs :: rest, x, h => by
+    rcases List.mem_cons.mp (show x ∈ u.name :: names rest from h) with rfl | h
+    · simp [declaredMatches]
+    · simp [declaredMatches, mem_declared_of_names h]
+
+mutual
+  /-- A label used and not declared inside is free. -/
+  theorem free_of_used : ∀ {I : List Name} {x : Name} {ms : List Match}, x ∉ I → x ∈ usedInMatches ms →
+      x ∉ declaredMatches ms → x ∈ freeInMatches I ms
+    | _, _, [], _, h, _ => by simp [usedInMatches] at h
+    | I, x, .mk u cs :: rest, hI, h, hd => by
+      simp only [usedInMatches, declaredMatches, freeInMatches, List.mem_append, List.mem_cons, not_or] at h hd ⊢
+      exact h.imp (freeConditions_of_used hI · hd.2.1) (free_of_used hI · hd.2.2)
+
+  theorem freeConditions_of_used : ∀ {I : List Name} {x : Name} {cs : List Condition}, x ∉ I →
+      x ∈ usedInConditions cs → x ∉ declaredConditions cs → x ∈ freeInConditions I cs
+    | _, _, [], _, h, _ => by simp [usedInConditions] at h
+    | I, x, .path pc :: cs, hI, h, hd => by
+      simp only [usedInConditions, usedInCondition, declaredConditions, freeInConditions, List.mem_append,
+        List.mem_singleton] at h hd ⊢
+      rcases h with rfl | h
+      · exact .inl (by simp [hI])
+      · exact .inr (freeConditions_of_used hI h hd)
+    | I, x, .existential _ ms :: cs, hI, h, hd => by
+      simp only [usedInConditions, usedInCondition, declaredConditions, freeInConditions, List.mem_append,
+        not_or] at h hd ⊢
+      refine h.imp (fun h => free_of_used ?_ h hd.1) (freeConditions_of_used hI · hd.2)
+      simp only [List.mem_append, not_or]
+      exact ⟨hI, fun hn => hd.1 (mem_declared_of_names hn)⟩
+end
+
+mutual
+  /-- A free label is used. -/
+  theorem used_of_free : ∀ {I : List Name} {x : Name} {ms : List Match}, x ∈ freeInMatches I ms → x ∈ usedInMatches ms
+    | _, _, [], h => by simp [freeInMatches] at h
+    | _, _, .mk _ cs :: rest, h => by
+      simp only [freeInMatches, usedInMatches, List.mem_append] at h ⊢
+      exact h.imp usedConditions_of_free used_of_free
+
+  theorem usedConditions_of_free : ∀ {I : List Name} {x : Name} {cs : List Condition},
+      x ∈ freeInConditions I cs → x ∈ usedInConditions cs
+    | _, _, [], h => by simp [freeInConditions] at h
+    | _, _, .path pc :: cs, h => by
+      simp only [freeInConditions, usedInConditions, usedInCondition, List.mem_append] at h ⊢
+      refine h.imp (fun h => ?_) usedConditions_of_free
+      split at h <;> simp_all
+    | _, _, .existential _ ms :: cs, h => by
+      simp only [freeInConditions, usedInConditions, usedInCondition, List.mem_append] at h ⊢
+      exact h.imp used_of_free usedConditions_of_free
+end
+
+theorem freeLabels_iff {x : Name} : ∀ {cs : List Condition},
+    (∃ c ∈ cs, x ∈ c.freeLabels) ↔ x ∈ freeInConditions [] cs
+  | [] => by simp [freeInConditions]
+  | .path pc :: cs => by simp [freeInConditions, Condition.freeLabels, ← freeLabels_iff (cs := cs)]
+  | .existential e ms :: cs => by simp [freeInConditions, Condition.freeLabels, ← freeLabels_iff (cs := cs)]
+
+/-- A match needs a match whose unknown it uses and does not declare. -/
+theorem needs_of_used {h h' : Match} (hx : h'.unknown.name ∈ usedInConditions h.conditions)
+    (hd : h'.unknown.name ∉ declaredConditions h.conditions) : h.needs h' = true := by
+  obtain ⟨c, hc, hf⟩ := freeLabels_iff.mpr (freeConditions_of_used (I := []) (by simp) hx hd)
+  exact List.any_eq_true.mpr ⟨c, hc, List.elem_iff.mpr hf⟩
+
+theorem used_of_needs {h h' : Match} (hn : h.needs h' = true) : h'.unknown.name ∈ usedInConditions h.conditions := by
+  obtain ⟨c, hc, hf⟩ := List.any_eq_true.mp hn
+  exact usedConditions_of_free (freeLabels_iff.mp ⟨c, hc, List.elem_iff.mp hf⟩)
+
+theorem declared_mk (u : Label) (cs : List Condition) (rest : List Match) :
+    declaredMatches (.mk u cs :: rest) = u.name :: (declaredConditions cs ++ declaredMatches rest) := by
+  simp [declaredMatches]
+
+/-- **A match names of the other matches of its level only the unknowns of
+earlier ones, which it needs.** -/
+theorem refs_level {S : List Name} {a b : List Match} {h : Match} (hsc : ScopedMatches S (a ++ h :: b))
+    (hd : Distinct S (a ++ h :: b)) {x : Name} (hx : x ∈ usedInConditions h.conditions)
+    (hab : x ∈ declaredMatches a ∨ x ∈ declaredMatches b) :
+    ∃ h' ∈ a, x = h'.unknown.name ∧ h.needs h' = true := by
+  obtain ⟨u, cs⟩ := h
+  have hsc' := (scopedMatches_append.mp hsc).2.1
+  have hnd := hd.1
+  rw [declared_append, declared_mk] at hnd
+  have hnd' := List.nodup_append.mp hnd
+  have hnd2 := List.nodup_cons.mp hnd'.2.1
+  have hnd3 := List.nodup_append.mp hnd2.2
+  have hxu : x ≠ u.name ∧ x ∉ declaredConditions cs := by
+    rcases hab with hab | hab
+    · exact ⟨fun he => hnd'.2.2 x hab u.name (by simp) he,
+        fun hc => hnd'.2.2 x hab x (by simp [hc]) rfl⟩
+    · exact ⟨fun he => hnd2.1 (by simp [← he, hab]), fun hc => hnd3.2.2 x hc x hab rfl⟩
+  have hxS : x ∉ S := hd.2 x (by
+    rw [declared_append, declared_mk]; rcases hab with hab | hab <;> simp [hab])
+  rcases usedConditions_scoped hsc' x hx with h | h | h
+  · rcases List.mem_cons.mp h with h | h
+    · exact absurd h hxu.1
+    · rcases mem_scopeAfter.mp h with h | h
+      · obtain ⟨h', hh', rfl⟩ := List.mem_map.mp h
+        exact ⟨h', hh', rfl, needs_of_used hx hxu.2⟩
+      · exact absurd h hxS
+  · rcases mem_scopeAfter.mp h with h | h
+    · obtain ⟨h', hh', rfl⟩ := List.mem_map.mp h
+      exact ⟨h', hh', rfl, needs_of_used hx hxu.2⟩
+    · exact absurd h hxS
+  · exact absurd h hxu.2
+
+/-- No match of a level needs a later one. -/
+theorem needs_later {S : List Name} {a b : List Match} {h : Match} (hsc : ScopedMatches S (a ++ h :: b))
+    (hd : Distinct S (a ++ h :: b)) {h' : Match} (hh' : h' ∈ b) : h.needs h' = false := by
+  cases hn : h.needs h' with
+  | false => rfl
+  | true =>
+    have hb : h'.unknown.name ∈ declaredMatches b := by
+      obtain ⟨b1, b2, rfl⟩ := List.append_of_mem hh'
+      obtain ⟨u', cs'⟩ := h'
+      rw [declared_append, declared_mk]; simp
+    obtain ⟨h'', hh'', he, -⟩ := refs_level hsc hd (used_of_needs hn) (.inr hb)
+    have hnd := hd.1
+    rw [declared_append] at hnd
+    exact absurd rfl ((List.nodup_append.mp hnd).2.2 _ (he ▸ mem_declared_of_names (List.mem_map_of_mem hh''))
+      _ (by obtain ⟨u, cs⟩ := h; rw [declared_mk]; simp [hb]))
+
+/-! ## The matches a unit needs -/
+
+theorem needed_cons (m b : Match) (bs : List Match) :
+    needed m (b :: bs) = if (m :: needed m bs).any (·.needs b) then b :: needed m bs else needed m bs := rfl
+
+theorem needed_sublist (m : Match) : ∀ before : List Match, List.Sublist (needed m before) before
+  | [] => .slnil
+  | b :: bs => by
+    rw [needed_cons]; split
+    · exact (needed_sublist m bs).cons_cons b
+    · exact (needed_sublist m bs).cons b
+
+/-- A set of matches of `before` that holds every match of `before` one of
+them needs, besides itself. -/
+def Closed (D before : List Match) : Prop := ∀ y ∈ D, ∀ h ∈ before, y ≠ h → y.needs h = true → h ∈ D
+
+/-- **`needed` holds what the unit needs, and is closed**, when no match of
+`before` needs a later one. -/
+theorem needed_closed (m : Match) : ∀ {before : List Match},
+    (∀ a h b, before = a ++ h :: b → ∀ h' ∈ b, h.needs h' = false) →
+    ∀ y ∈ m :: needed m before, ∀ h ∈ before, y ≠ h → y.needs h = true → h ∈ needed m before
+  | [], _, _, _, _, hh, _, _ => by simp at hh
+  | b :: bs, hno, y, hy, h, hh, hne, hn => by
+    have ih := needed_closed m (before := bs) fun a h c he => hno (b :: a) h c (by simp [he])
+    have hy' : y ∈ m :: needed m bs ∨ y = b := by
+      rw [needed_cons] at hy; split at hy
+      · simp only [List.mem_cons] at hy ⊢; rcases hy with h | h | h <;> simp [h]
+      · exact .inl hy
+    rw [needed_cons]
+    rcases List.mem_cons.mp hh with rfl | hb
+    · split
+      · exact List.mem_cons_self ..
+      · exact absurd (List.any_eq_true.mpr ⟨y, hy'.resolve_right hne, hn⟩) ‹_›
+    · rcases hy' with hy' | rfl
+      · have := ih y hy' h hb hne hn
+        split <;> simp [this]
+      · exact absurd hn (by rw [hno [] _ bs rfl h hb]; simp)
+
+theorem needed_closed' (m : Match) {before : List Match}
+    (hno : ∀ a h b, before = a ++ h :: b → ∀ h' ∈ b, h.needs h' = false) : Closed (needed m before) before :=
+  fun y hy => needed_closed m hno y (List.mem_cons_of_mem _ hy)
+
 end JinagaSpec
