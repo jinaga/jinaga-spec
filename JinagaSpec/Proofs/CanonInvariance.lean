@@ -1261,18 +1261,6 @@ theorem nodup_flatMap_of_mem {α β : Type} {f : α → List β} : ∀ {l : List
     · exact (List.nodup_append.1 h).1
     · exact nodup_flatMap_of_mem (List.nodup_append.1 h).2.1 ha
 
-theorem flatMap_apart {α β : Type} {f : α → List β} : ∀ {l : List α}, (l.flatMap f).Nodup →
-    ∀ {a b : α}, a ∈ l → b ∈ l → a ≠ b → ∀ y ∈ f a, y ∉ f b
-  | [], _, _, _, h, _, _, _, _, _ => absurd h List.not_mem_nil
-  | _ :: _, h, a, b, ha, hb, hne, y, hya, hyb => by
-    rw [List.flatMap_cons] at h
-    obtain ⟨-, h2, h3⟩ := List.nodup_append.1 h
-    rcases List.mem_cons.1 ha with rfl | ha' <;> rcases List.mem_cons.1 hb with rfl | hb'
-    · exact hne rfl
-    · exact h3 y hya y (List.mem_flatMap.2 ⟨b, hb', hyb⟩) rfl
-    · exact h3 y hyb y (List.mem_flatMap.2 ⟨a, ha', hya⟩) rfl
-    · exact flatMap_apart h2 ha' hb' hne y hya hyb
-
 theorem declared_existential {e : Bool} {ns : List Match} :
     declaredConditions [.existential e ns] = declaredMatches ns := by
   simp [declaredConditions]

@@ -521,6 +521,19 @@ last checked; check the issue before acting on one.
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
 
+- jinaga-spec#165 T7, the dependent cut (2026-12-09), on
+  `claude/zealous-rubin-dxp9dk-t7-dependent`, merged with T6. Proved: every
+  writing apart that reorders a read apart (`Specification.Reorders`,
+  decided by `isReorderOf`) has related `dependentFeeds`
+  (`dependentFeeds_reorders`) and, when all are canonical
+  (`dependentCanonical`), the same keys (`dependentReadKeys_reorders`).
+  `place` is not needed for reorderings; moving a condition to another match
+  still changes the keys. Not proved: cover, joins and canonicity of the
+  dependent feeds (screened by `check-feeds dependent`, no counterexample;
+  cover and joins are what adoption waits on), and its K against the
+  written cut (measured, never higher). Neither cut delivers a superset of
+  the other's facts (`deliver.mts`). Reads still cut as written. See `docs/tiers.md`, T7.
+
 - jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
   maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.
   `Specification.canonOrder` (`CanonOrder.lean`) puts every level in one

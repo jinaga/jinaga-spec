@@ -104,6 +104,85 @@
  "givens": {"r": 0},
  "expected":
  {"results": [[1], [8]],
+  "reorderings":
+  [{"text":
+    "(r: Restaurant) {\n    s: Server [\n        !E {\n            st: Terminated [\n                !E {\n                    sr: Rehired [\n                        sr->terminated: Terminated = st\n                    ]\n                }\n                st->server: Server = s\n            ]\n        }\n        s->restaurant: Restaurant = r\n    ]\n} => {\n    names = {\n        sn: Name [\n            sn->server: Server = s\n            !E {\n                next: Name [\n                    next->prior: Name = sn\n                ]\n            }\n        ]\n    } => sn\n    rates = {\n        rt: Rate [\n            rt->server: Server = s\n            !E {\n                next: Rate [\n                    next->prior: Rate = rt\n                ]\n            }\n        ]\n    } => rt\n    server = s\n}\n",
+    "specification":
+    {"projection":
+     {"type": "composite",
+      "components":
+      [{"type": "fact", "name": "server", "label": "s"},
+       {"type": "specification",
+        "projection": {"type": "fact", "label": "sn"},
+        "name": "names",
+        "matches":
+        [{"unknown": {"type": "Name", "name": "sn"},
+          "conditions":
+          [{"type": "path",
+            "rolesRight": [],
+            "rolesLeft": [{"predecessorType": "Server", "name": "server"}],
+            "labelRight": "s"},
+           {"type": "existential",
+            "matches":
+            [{"unknown": {"type": "Name", "name": "next"},
+              "conditions":
+              [{"type": "path",
+                "rolesRight": [],
+                "rolesLeft": [{"predecessorType": "Name", "name": "prior"}],
+                "labelRight": "sn"}]}],
+            "exists": false}]}]},
+       {"type": "specification",
+        "projection": {"type": "fact", "label": "rt"},
+        "name": "rates",
+        "matches":
+        [{"unknown": {"type": "Rate", "name": "rt"},
+          "conditions":
+          [{"type": "path",
+            "rolesRight": [],
+            "rolesLeft": [{"predecessorType": "Server", "name": "server"}],
+            "labelRight": "s"},
+           {"type": "existential",
+            "matches":
+            [{"unknown": {"type": "Rate", "name": "next"},
+              "conditions":
+              [{"type": "path",
+                "rolesRight": [],
+                "rolesLeft": [{"predecessorType": "Rate", "name": "prior"}],
+                "labelRight": "rt"}]}],
+            "exists": false}]}]}]},
+     "matches":
+     [{"unknown": {"type": "Server", "name": "s"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Terminated", "name": "st"},
+           "conditions":
+           [{"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Rehired", "name": "sr"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft":
+                 [{"predecessorType": "Terminated", "name": "terminated"}],
+                 "labelRight": "st"}]}],
+             "exists": false},
+            {"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Server", "name": "server"}],
+             "labelRight": "s"}]}],
+         "exists": false},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Restaurant", "name": "restaurant"}],
+         "labelRight": "r"}]}],
+     "given":
+     [{"label": {"type": "Restaurant", "name": "r"}, "conditions": []}]},
+    "sameReadKeysAsWritten": true,
+    "sameReadKeys": true,
+    "reorderOf": true,
+    "dependentCanonical": true,
+    "apart": true}],
   "placedFeeds":
   [{"text":
     "(r: Restaurant) {\n    s: Server [\n        s->restaurant: Restaurant = r\n    ]\n    st: Terminated [\n        st->server: Server = s\n    ]\n}\n",

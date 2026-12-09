@@ -41,6 +41,42 @@
  "givens": {"t": 0},
  "expected":
  {"results": [[1]],
+  "reorderings":
+  [{"text":
+    "(t: Tenant) {\n    e: Event [\n        !E {\n            d: Delete [\n                E {\n                    a: Approval [\n                        a->delete: Delete = d\n                    ]\n                }\n                d->event: Event = e\n            ]\n        }\n        e->tenant: Tenant = t\n    ]\n} => e\n",
+    "specification":
+    {"projection": {"type": "fact", "label": "e"},
+     "matches":
+     [{"unknown": {"type": "Event", "name": "e"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Delete", "name": "d"},
+           "conditions":
+           [{"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Approval", "name": "a"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft": [{"predecessorType": "Delete", "name": "delete"}],
+                 "labelRight": "d"}]}],
+             "exists": true},
+            {"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
+             "labelRight": "e"}]}],
+         "exists": false},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
+         "labelRight": "t"}]}],
+     "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]},
+    "sameReadKeysAsWritten": true,
+    "sameReadKeys": true,
+    "reorderOf": true,
+    "dependentCanonical": true,
+    "apart": true}],
   "placedFeeds":
   [{"text":
     "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n    d: Delete [\n        d->event: Event = e\n    ]\n    a: Approval [\n        a->delete: Delete = d\n    ]\n}\n",

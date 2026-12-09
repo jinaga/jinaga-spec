@@ -48,6 +48,46 @@
  "givens": {"g": 4},
  "expected":
  {"results": [[3]],
+  "reorderings":
+  [{"text":
+    "(g: Group) {\n    d: Document [\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n        d = g->document: Document\n    ]\n} => {\n    comments = {\n        c: Comment [\n            c->document: Document = d\n        ]\n    } => c\n    document = d\n}\n",
+    "specification":
+    {"projection":
+     {"type": "composite",
+      "components":
+      [{"type": "fact", "name": "document", "label": "d"},
+       {"type": "specification",
+        "projection": {"type": "fact", "label": "c"},
+        "name": "comments",
+        "matches":
+        [{"unknown": {"type": "Comment", "name": "c"},
+          "conditions":
+          [{"type": "path",
+            "rolesRight": [],
+            "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+            "labelRight": "d"}]}]}]},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Flag", "name": "f"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [{"predecessorType": "Flag", "name": "flag"}],
+             "rolesLeft": [],
+             "labelRight": "d"}]}],
+         "exists": false},
+        {"type": "path",
+         "rolesRight": [{"predecessorType": "Document", "name": "document"}],
+         "rolesLeft": [],
+         "labelRight": "g"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "sameReadKeysAsWritten": true,
+    "sameReadKeys": true,
+    "reorderOf": true,
+    "dependentCanonical": true,
+    "apart": true}],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    d: Document [\n        d = g->document: Document\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n    ]\n    c: Comment [\n        c->document: Document = d\n    ]\n}\n",

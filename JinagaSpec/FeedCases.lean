@@ -1,6 +1,7 @@
 import JinagaSpec.Build
 import JinagaSpec.Semantics
 import JinagaSpec.DistinctLabelsCases
+import JinagaSpec.Content
 
 /-!
 # Named cases for feeds
@@ -35,6 +36,75 @@ structure FeedCase where
   the vector gives whether the two have feeds of the same keys in canonical
   order (`canonFeeds`, which orders, collapses, then orders again). -/
   rewritten : Option Specification := none
+
+/-- The orders of a list. -/
+def orders {α : Type} : List α → List (List α)
+  | [] => [[]]
+  | a :: l => (orders l).flatMap fun o => (List.range (o.length + 1)).map fun i => o.take i ++ a :: o.drop i
+
+mutual
+  /-- Each match's conditions, at every depth, in the reverse order. -/
+  def reverseConditions : List Match → List Match
+    | [] => []
+    | .mk u cs :: rest => .mk u (reverseEach cs).reverse :: reverseConditions rest
+
+  def reverseEach : List Condition → List Condition
+    | [] => []
+    | .existential e ms :: cs => .existential e (reverseConditions ms) :: reverseEach cs
+    | c :: cs => c :: reverseEach cs
+end
+
+mutual
+  /-- The level `ms` with one nested existential level, at any depth below
+  it, in another order. -/
+  partial def innerVariants : List Match → List (List Match)
+    | [] => []
+    | .mk u cs :: rest => (condVariants cs).map (.mk u · :: rest) ++ (innerVariants rest).map (.mk u cs :: ·)
+
+  partial def condVariants : List Condition → List (List Condition)
+    | [] => []
+    | c :: cs => (condVariant c).map (· :: cs) ++ (condVariants cs).map (c :: ·)
+
+  partial def condVariant : Condition → List Condition
+    | .existential e ms => (levelVariants ms).map (.existential e ·)
+    | _ => []
+
+  /-- The level `ms` in another order, or with one level nested in it in
+  another order. -/
+  partial def levelVariants (ms : List Match) : List (List Match) :=
+    (orders ms).filter (· != ms) ++ innerVariants ms
+end
+
+mutual
+  /-- The projection with one child specification's level, at any depth, in
+  another order (or one level nested in it). -/
+  partial def projectionVariants : Projection → List Projection
+    | .composite cs => (componentVariants cs).map .composite
+    | _ => []
+
+  partial def componentVariants : List Component → List (List Component)
+    | [] => []
+    | c :: cs => (componentVariant c).map (· :: cs) ++ (componentVariants cs).map (c :: ·)
+
+  partial def componentVariant : Component → List Component
+    | .specification n ms p => (levelVariants ms).map (.specification n · p) ++ (projectionVariants p).map (.specification n ms ·)
+    | _ => []
+end
+
+/-- Writings of `s` in another order (`Specification.Reorders`), at most
+`n`: its top-level matches in each order, each with its conditions as
+written and reversed; and, of the writings that reorder one level nested in
+an existential condition or one level of a child specification, at any
+depth, those that stay apart, up to half of `n`. A vector gives, for each,
+whether it is apart, and whether its dependent feeds have the read's keys
+(jinaga-spec#156, `dependentReadKeys_reorders`). -/
+def Specification.reorderings (s : Specification) (n : Nat := 8) : List Specification :=
+  let top := (((orders s.matchList).flatMap fun ms => [ms, reverseConditions ms]).filter (· != s.matchList)).eraseDups
+    |>.map fun ms => { s with matchList := ms }
+  let deep := ((innerVariants s.matchList).map (fun ms => { s with matchList := ms }) ++
+      (projectionVariants s.projection).map fun p => { s with projection := p }).filter fun (t : Specification) => t.isApart
+  let k := min deep.length (n / 2)
+  top.take (n - k) ++ deep.take k
 
 private def r (n t : Name) : Role := role n t
 
@@ -123,6 +193,19 @@ def taggedDocuments (tagFirst : Bool) : Specification :=
     notExists [unknown "x" "Deleted" [path [r "document" "Document"] "d"]]]
   let t := unknown "t" "Tag" [path [r "group" "Group"] "g"]
   spec [("g", "Group")] (if tagFirst then [t, d] else [d, t]) (.composite [.fact "document" "d", .fact "tag" "t"])
+
+/-- A group's items unless assigned, and unless closed by a closure that no
+review restores, itself unless retracted (jinaga-spec#156, from the review of
+T7); `closedFirst` writes the closure's condition first. A restoration's
+inner levels are cut from the excluding feed at the condition they restore,
+`E`, not from the whole feed so far. -/
+def restoredInCut (closedFirst : Bool) : Specification :=
+  let x := notExists [unknown "x" "Assigned" [path [r "item" "Item"] "a"]]
+  let y := notExists [unknown "y" "Closed" [path [r "item" "Item"] "a",
+    notExists [unknown "z" "Review" [path [r "closed" "Closed"] "y",
+      notExists [unknown "w" "Retracted" [path [r "review" "Review"] "z"]]]]]]
+  spec [("g", "Group")] [unknown "a" "Item" ([path [r "group" "Group"] "g"] ++ if closedFirst then [y, x] else [x, y])]
+    (fact "a")
 
 /-- A group's documents, unless deleted or archived (jinaga-spec#156,
 counterexample 2); `archivedFirst` writes the archive's condition first. Cut as
@@ -293,6 +376,42 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Section", [("folder", 1)]⟩,
       ⟨3, "Archived", [("section", 2)]⟩, ⟨4, "Document", [("section", 2)]⟩, ⟨5, "Hidden", [("document", 4)]⟩,
       ⟨6, "Section", [("folder", 1)]⟩, ⟨7, "Document", [("section", 6)]⟩, ⟨8, "Hidden", [("document", 7)]⟩] },
+  { name := "nested-level-reordered"
+    description := "A group's items unless reviewed by a review that has a comment and an unretracted note, the two written in either order (jinaga-spec#156, from the review of T7: a reordering below the top level). The restoration's level holds two matches that do not name each other. Cut at what the retraction depends on, its excluding feed holds the note, not the comment, in either order of the level, so the reorderings that reverse that level keep the dependent keys. Cut as written, it holds the comment only when the comment is written first."
+    source := "jinaga/jinaga-spec#156"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Item" [path [r "group" "Group"] "g",
+        notExists [unknown "y" "Review" [path [r "item" "Item"] "a",
+          notExists [unknown "z1" "Comment" [path [r "review" "Review"] "y"],
+                     unknown "z2" "Note" [path [r "review" "Review"] "y",
+                       notExists [unknown "w" "Retracted" [path [r "note" "Note"] "z2"]]]]]]]]
+      (fact "a")
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Item", [("group", 0)]⟩, ⟨2, "Review", [("item", 1)]⟩,
+      ⟨3, "Comment", [("review", 2)]⟩, ⟨4, "Note", [("review", 2)]⟩, ⟨5, "Retracted", [("note", 4)]⟩,
+      ⟨6, "Item", [("group", 0)]⟩, ⟨7, "Review", [("item", 6)]⟩, ⟨8, "Note", [("review", 7)]⟩] },
+  { name := "child-level-reordered"
+    description := "A group's items, each with a child specification of its tags and its undeleted documents, the two written in either order (jinaga-spec#156, from the review of T7: a reordering of a child specification's level). Cut at what the deletion depends on, its excluding feed holds the item and the document, not the tag, in either order of the child's level. Cut as written, it holds the tag only when the tag is written first."
+    source := "jinaga/jinaga-spec#156"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Item" [path [r "group" "Group"] "g"]]
+      (.composite [.fact "item" "a", .specification "parts"
+        [unknown "t" "Tag" [path [r "item" "Item"] "a"],
+         unknown "d" "Document" [path [r "item" "Item"] "a",
+           notExists [unknown "x" "Deleted" [path [r "document" "Document"] "d"]]]]
+        (.composite [.fact "tag" "t", .fact "document" "d"])])
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Item", [("group", 0)]⟩, ⟨2, "Tag", [("item", 1)]⟩,
+      ⟨3, "Document", [("item", 1)]⟩, ⟨4, "Deleted", [("document", 3)]⟩, ⟨5, "Document", [("item", 1)]⟩] },
+  { name := "restoration-cut-from-its-condition"
+    description := "A group's items unless assigned, and unless closed by a closure that no review restores, the review itself unless retracted (jinaga-spec#156, from the review of T7). Cut at what each condition depends on, the restoration's inner level is cut from the closure's excluding feed, {a, y, z, w}, in this order and with the closure written first (`reordered`). A restoration cut from the whole feed so far holds the assignment's filter in one order only, {a !x, y, z, w}."
+    source := "jinaga/jinaga-spec#156"
+    spec := restoredInCut false
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Item", [("group", 0)]⟩, ⟨2, "Assigned", [("item", 1)]⟩,
+      ⟨3, "Closed", [("item", 1)]⟩, ⟨4, "Review", [("closed", 3)]⟩, ⟨5, "Retracted", [("review", 4)]⟩,
+      ⟨6, "Item", [("group", 0)]⟩, ⟨7, "Closed", [("item", 6)]⟩, ⟨8, "Review", [("closed", 7)]⟩]
+    reordered := some (restoredInCut true) },
   { name := "tagged-documents"
     description := "A group's documents, each unless deleted, and the group's tags (jinaga-spec#156, counterexample 1). Cut at what each condition depends on, the deletion's excluding feed is {d, x}, in this order and with the tag written first (`reordered`), so the two orders have feeds of the same keys. Cut as written, the tag written first joins the excluding feed, {t, d, x}, which no writing of the rule that shares documents and their tags has."
     source := "jinaga/jinaga-spec#156"

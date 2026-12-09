@@ -38,7 +38,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { withDistinctLabels } from "./distinct-labels.ts";
-import { feedKey, feedKeyPairs } from "./established.ts";
+import { feedKey, feedKeyPairs, isApart, readKey } from "./established.ts";
+import { isReorderOf } from "./writings.ts";
 import { canonFeedsOf, isWritingOf } from "./canon-order.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -69,7 +70,7 @@ const jinagaMisses = new Set<string>();
  * cuts an excluding feed at the whole feed so far, as written
  * (src/specification/feeds.ts, `addExclusion` and `addConditions`).
  */
-const jinagaCutsAsWritten = new Set<string>(["archived-or-deleted", "deleted-and-archived-documents", "deleted-or-archived", "tagged-documents", "tagged-documents-tag-first", "tagged-documents-typed"]);
+const jinagaCutsAsWritten = new Set<string>(["archived-or-deleted", "deleted-and-archived-documents", "deleted-or-archived", "restoration-cut-from-its-condition", "tagged-documents", "tagged-documents-tag-first", "tagged-documents-typed"]);
 
 /** Whether two lists of feeds have the same keys (`Specification.feedKey`). */
 const sameKeys = (a: any[], b: any[]) => sameSet(a.map(f => feedKeyPairs(feedKey(f))), b.map(f => feedKeyPairs(feedKey(f))));
@@ -203,13 +204,28 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
                 failures++; console.log(`FAIL ${v.name}: the other order's feed keys do not agree as the vector says`);
             }
         }
+        // Other orders of a read apart (`dependentReadKeys_reorders`): each
+        // apart, a reordering and canonical as the vector says, and with the
+        // read's dependent feed keys exactly when the vector says so.
+        const readKeysOf = (s: any) => implementation.dependentFeedsOf(structuredClone(s)).map(readKey);
+        const writtenReadKeysOf = (s: any) => implementation.writtenFeedsOf(structuredClone(s)).map(readKey);
+        for (const w of v.expected.reorderings ?? []) {
+            const t = w.specification;
+            if (isApart(t) !== w.apart || isReorderOf(v.specification, t) !== w.reorderOf ||
+                (implementation.dependentCanonical(v.specification) && implementation.dependentCanonical(t)) !== w.dependentCanonical ||
+                sameSet(readKeysOf(v.specification), readKeysOf(t)) !== w.sameReadKeys ||
+                sameSet(writtenReadKeysOf(v.specification), writtenReadKeysOf(t)) !== w.sameReadKeysAsWritten) {
+                failures++; console.log(`FAIL ${v.name}: the order ${w.text} does not agree with the vector`);
+            }
+        }
         // Placed, then cut at what each condition depends on (option B).
         const placed = (s: any) => normalize(implementation.placedFeedsOf(withDistinctLabels(structuredClone(s))));
         try { deepStrictEqual(placed(v.specification), normalize(v.expected.placedFeeds.map((f: any) => f.specification))); }
         catch { failures++; console.log(`FAIL ${v.name}: placed feeds differ from the vector's`); }
         if (v.expected.moved !== undefined &&
             (sameKeys(placed(v.specification), placed(v.expected.moved)) !== v.expected.movedSameKeys ||
-             sameKeys(dependent(v.specification), dependent(v.expected.moved)) !== v.expected.movedSameKeysUnplaced)) {
+             sameKeys(dependent(v.specification), dependent(v.expected.moved)) !== v.expected.movedSameKeysUnplaced ||
+             isReorderOf(v.specification, v.expected.moved) !== v.expected.movedIsReorder)) {
             failures++; console.log(`FAIL ${v.name}: the moved writing's feed keys do not agree as the vector says`);
         }
         // In canonical order, then cut as written (./canon-order.ts).

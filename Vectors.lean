@@ -339,7 +339,17 @@ def feedVector (c : FeedCase) : Json :=
       ("movedSameKeys", Json.bool (sameSet (keys placedFeeds c.spec) (keys placedFeeds t))),
       ("movedSameKeysUnplaced", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t))),
       ("movedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t))),
-      ("movedIsWriting", Json.bool (c.spec.isWritingOf t))]
+      ("movedIsWriting", Json.bool (c.spec.isWritingOf t)),
+      ("movedIsReorder", Json.bool (c.spec.isReorderOf t))]
+  -- Other orders of the read apart (jinaga-spec#156, `dependentReadKeys_reorders`).
+  let readKeys := fun s => (dependentFeeds s).map Specification.readKey
+  let reorderings := if !c.spec.isApart then [] else [("reorderings", Json.arr (c.spec.reorderings.map fun t =>
+    Json.mkObj [("specification", specificationToJson t), ("text", Json.str (describeSpecification t)),
+      ("apart", Json.bool t.isApart), ("reorderOf", Json.bool (c.spec.isReorderOf t)),
+      ("dependentCanonical", Json.bool (dependentCanonical c.spec && dependentCanonical t)),
+      ("sameReadKeys", Json.bool (sameSet (readKeys c.spec) (readKeys t))),
+      ("sameReadKeysAsWritten", Json.bool (sameSet ((buildFeeds c.spec).map Specification.readKey)
+        ((buildFeeds t).map Specification.readKey)))]).toArray)]
   let rewritten := match c.rewritten with
     | none => []
     | some t => [("rewritten", specificationToJson t), ("rewrittenText", Json.str (describeSpecification t)),
@@ -361,7 +371,7 @@ def feedVector (c : FeedCase) : Json :=
       ("canonFeeds", Json.arr ((canonFeeds s).map inverseToJson).toArray),
       ("built", Lean.toJson (walkBuilt s)),
       ("delivered", Json.arr (((delivered s c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
-      ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered ++ moved ++ rewritten))]
+      ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered ++ moved ++ rewritten ++ reorderings))]
 
 /-- Random specifications shaped like an application's, each with a graph on
 which every one of at least three levels delivers a fact, from a fixed seed. -/
@@ -2145,6 +2155,15 @@ def main (args : List String) : IO Unit := do
     let written := c.spec.writings.flatMap fun w => (Specification.writtenFeeds w).map Specification.feedKey
     unless (dependentFeeds s).all (written.contains ·.feedKey) do
       throw <| IO.userError s!"feed case {c.name}: a dependent feed has the key of no feed of a writing"
+    -- Each other order of a read apart that is apart has the read's dependent
+    -- feed keys, when every dependent feed is canonical (`dependentReadKeys_reorders`).
+    if c.spec.isApart then
+      for t in c.spec.reorderings do
+        unless c.spec.isReorderOf t do
+          throw <| IO.userError s!"feed case {c.name}: a reordering is not a reorder of the read"
+        if t.isApart && c.spec.isReorderOf t && dependentCanonical c.spec && dependentCanonical t &&
+            !sameSet ((dependentFeeds c.spec).map Specification.readKey) ((dependentFeeds t).map Specification.readKey) then
+          throw <| IO.userError s!"feed case {c.name}: an order apart has other dependent feed keys"
     IO.FS.writeFile (feedsDir / s!"{c.name}.json") ((feedVector c).pretty ++ "\n")
   CascadeVectors.checkMutants
   for c in JinagaSpec.Cascade.cases do

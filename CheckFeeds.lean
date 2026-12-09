@@ -346,6 +346,18 @@ structure DepMutant where
   /-- An excluding feed holds the states of every condition of the unit walked
   before it, not only those of the matches it depends on (#156, option 5). -/
   keepsAllStates : Bool := false
+  /-- A unit keeps every match of the level written before it, not only those
+  it needs: the cut follows the order the level is written in. -/
+  keepsBefore : Bool := false
+  /-- A restoration's inner levels are cut from the whole feed so far, not
+  from the excluding feed at the condition they restore. -/
+  restoresFromWhole : Bool := false
+  /-- Only the top level is cut at what each condition depends on: a
+  restoration's levels and a child specification's are cut as written. -/
+  topOnly : Bool := false
+
+/-- The mutant a level below the top is cut with. -/
+def DepMutant.below (mu : DepMutant) : DepMutant := if mu.topOnly then { mu with dependent := false } else mu
 
 mutual
   /-- For each match `flatten` joins into the level, the labels of the
@@ -363,7 +375,7 @@ end
 
 def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) (after : List Match) : Cut :=
   if mu.wholeLevel then ⟨X ++ level (before ++ m :: after), (holdersOf [m]).map fun (h, _) => (h, []), []⟩ else
-  let ns := if mu.transitive then needed m before else before.filter m.needs
+  let ns := if mu.keepsBefore then before else if mu.transitive then needed m before else before.filter m.needs
   let kept := if mu.keepsStates then (P.filter fun x => (declaredMatches ns).contains x.unknown.name)
     else (P.filter fun x => (names (flatten ns)).contains x.unknown.name).map Match.paths
   let holders := if mu.keepsNeededInUnit then holdersOf [m] else
@@ -394,12 +406,13 @@ mutual
       let E := (if mu.dependent then mu.feed c um else Q) ++ level ns
       E :: (depNeg mu k (c.next ns none) um (addLast (.existential false (level ns)) Q) rest ++
         (negativesOf ns).flatMap fun ns' =>
-          depLevel mu (fun Q' => depNeg mu k (c.next ns (some (Q'.drop Q.length))) um Q' rest) E (Q ++ level ns) [] ns')
+          depLevel mu.below (fun Q' => depNeg mu k (c.next ns (some (Q'.drop Q.length))) um Q' rest)
+            (if mu.restoresFromWhole then Q ++ level ns else E) (Q ++ level ns) [] ns')
 end
 
 partial def depProjection (mu : DepMutant) (p : Projection) (P : List Match) : List (List Match) :=
   P :: p.children.flatMap fun (ms, q) =>
-    if mu.pinsParent then depLevel mu (depProjection mu q) P P [] ms else depLevel mu (depProjection mu q) [] P P ms
+    if mu.pinsParent then depLevel mu.below (depProjection mu q) P P [] ms else depLevel mu.below (depProjection mu q) [] P P ms
 
 def dependentWith (mu : DepMutant) (s : Specification) : List Specification :=
   feedsOf s (depLevel mu (depProjection mu s.projection) [] [] [] s.matchList)
@@ -412,7 +425,10 @@ def depMutants : List (String × DepMutant) := [
   ("dependent: a child specification's cut holds only what its unit needs of the parent feed", { pinsParent := false }),
   ("dependent: within a unit, keep only the enclosing matches' states", { keepsNeededInUnit := false }),
   ("dependent: cut at the context and the unit's whole level, unfiltered (#156, option 3)", { wholeLevel := true }),
-  ("dependent: keep the states of every condition of the unit walked before (#156, option 5)", { keepsAllStates := true })]
+  ("dependent: keep the states of every condition of the unit walked before (#156, option 5)", { keepsAllStates := true }),
+  ("dependent: keep every match of the level written before the unit", { keepsBefore := true }),
+  ("dependent: a restoration's inner levels cut from the whole feed so far", { restoresFromWhole := true }),
+  ("dependent: only the top level cut at what each condition depends on, the levels below cut as written", { topOnly := true })]
 
 /-! ## Canonical placement (jinaga-spec#156, option B)
 
@@ -484,6 +500,8 @@ def depCaseCatches (mu : DepMutant) (c : FeedCase) : Bool :=
     deferViolations true c.spec c.graph c.env fs > 0 ||
     (List.range c.graph.length).any (fun k => fs.any fun f => !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env) ||
     (c.reordered.any fun t => !sameSet (keys c.spec) (keys t)) ||
+    (c.spec.isApart && c.spec.reorderings.any fun t => t.isApart && dependentCanonical c.spec && dependentCanonical t &&
+      !sameSet ((dependentWith mu c.spec).map Specification.readKey) ((dependentWith mu t).map Specification.readKey)) ||
     fs.any fun f => !(writtenKeys c.spec).contains f.feedKey
 
 /-! ## The canonical order (jinaga-spec#156, canonical order + written cut)
@@ -765,6 +783,46 @@ def writtenTwice : List (String × Specification × Specification) := [
   ("documentsAndTags, the names exchanged", documentsAndTags "d" "t", documentsAndTags "t" "d"),
   ("cycles, of three first and of four first", cycles true, cycles false)]
 
+/-! ## The dependent cut's open claims, screened
+
+Not proved (`docs/tiers.md`, T7): that a replica holding what the dependent
+feeds deliver reads the read (`feeds_cover`'s conclusion), that every
+dependent feed of a read apart is canonical (the hypothesis of
+`dependentReadKeys_reorders`), and that every dependent feed of a forked read
+is joined (`tierBy_linked`'s conclusion). `check-feeds dependent` screens
+them on random specifications apart and their apart reorderings, each on
+random graphs, and fails on any counterexample. Dropping one dependent feed
+breaks cover on hundreds of them. -/
+
+def dependentScreen (seed n : Nat) : IO (Nat × Nat × Nat) := do
+  let mut st : StdGen × Nat := (mkStdGen seed, 0)
+  let mut writings := 0; let mut forked := 0; let mut failures := 0
+  for i in [0:n] do
+    let (s, st') := (if i % 2 == 0 then genChildSpec else genFeedSpec).run st
+    st := st'
+    for w in (s :: s.reorderings).filter (·.isApart) do
+      writings := writings + 1
+      let fs : List Specification := dependentFeeds w
+      if !dependentCanonical w then
+        failures := failures + 1; IO.println s!"FAIL a dependent feed is not canonical\n{describeSpecification w}"
+      if isForked w then
+        forked := forked + 1
+        if fs.any fun f => !isLinked (level f.matchList) then
+          failures := failures + 1; IO.println s!"FAIL a dependent feed is not joined\n{describeSpecification w}"
+      for _ in [0:4] do
+        let gen : Gen (Graph × Env × List FactId) := do
+          let g ← genFeedGraph w (8 + (← below 8))
+          let env ← genEnv w g
+          let extra ← g.filterM fun (_ : Fact) => chance 1 4
+          return (g, env, extra.map (·.id))
+        let ((g, env, extra), st'') := gen.run st
+        st := st''
+        let D := fs.flatMap fun (f : Specification) => (f.tuples g env).flatten
+        for ex in [[], extra] do
+          if !coverHolds w g env D ex then
+            failures := failures + 1; IO.println (report w g env "FAIL the dependent feeds do not cover")
+  return (writings, forked, failures)
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | "mutants" :: _ =>
@@ -773,4 +831,12 @@ def main (args : List String) : IO UInt32 := do
     let normal ← reportMutants "normal form" <| normalFormMutants.map fun (label, mu) =>
       (label, (writtenTwice.filter fun (_, a, b) => !(mu a).beq (mu b)).map (·.1))
     return max normal (← mutantsOnCases)
-  | _ => IO.println "usage: check-feeds mutants"; return 2
+  | "dependent" :: rest =>
+    let seeds := (rest.headD "2").toNat!; let n := (rest.getD 1 "100").toNat!
+    let mut total := 0
+    for seed in [1:seeds + 1] do
+      let (w, f, k) ← dependentScreen seed n
+      IO.println s!"dependent cut, seed {seed}: {w} writings apart ({f} forked), {k} failures"
+      total := total + k
+    return if total == 0 then 0 else 1
+  | _ => IO.println "usage: check-feeds mutants | check-feeds dependent [seeds] [specifications]"; return 2

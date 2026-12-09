@@ -47,6 +47,7 @@
  "givens": {"u": 1, "b": 0},
  "expected":
  {"results": [[3], [6]],
+  "reorderings": [],
   "placedFeeds":
   [{"text": "(b: Blog) {\n    p: Post [\n        p->blog: Blog = b\n    ]\n}\n",
     "specification":

@@ -26,6 +26,30 @@
  "givens": {"c": 1},
  "expected":
  {"results": [[1], [2]],
+  "reorderings":
+  [{"text":
+    "(c: Comment) {\n    o: Comment [\n        o->post: Post = p\n    ]\n    p: Post [\n        p = c->post: Post\n    ]\n} => o\n",
+    "specification":
+    {"projection": {"type": "fact", "label": "o"},
+     "matches":
+     [{"unknown": {"type": "Comment", "name": "o"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Post", "name": "post"}],
+         "labelRight": "p"}]},
+      {"unknown": {"type": "Post", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Post", "name": "post"}],
+         "rolesLeft": [],
+         "labelRight": "c"}]}],
+     "given": [{"label": {"type": "Comment", "name": "c"}, "conditions": []}]},
+    "sameReadKeysAsWritten": false,
+    "sameReadKeys": false,
+    "reorderOf": true,
+    "dependentCanonical": false,
+    "apart": false}],
   "placedFeeds":
   [{"text":
     "(c: Comment) {\n    p: Post [\n        p = c->post: Post\n    ]\n    o: Comment [\n        o->post: Post = p\n    ]\n}\n",

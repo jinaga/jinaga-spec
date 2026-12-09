@@ -61,6 +61,154 @@
  "givens": {"g": 0},
  "expected":
  {"results": [[3, 2]],
+  "reorderings":
+  [{"text":
+    "(g: Group) {\n    d1: Document [\n        !E {\n            x: Deleted [\n                x->document: Document = d1\n            ]\n        }\n        d1->group: Group = g\n    ]\n    d2: Document [\n        !E {\n            y: Archived [\n                y->document: Document = d2\n            ]\n        }\n        d2->author: Author = d1->author: Author\n        d2->group: Group = g\n    ]\n} => {\n    first = d1\n    second = d2\n}\n",
+    "specification":
+    {"projection":
+     {"type": "composite",
+      "components":
+      [{"type": "fact", "name": "first", "label": "d1"},
+       {"type": "fact", "name": "second", "label": "d2"}]},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d1"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d1"}]}],
+         "exists": false},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Document", "name": "d2"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Archived", "name": "y"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d2"}]}],
+         "exists": false},
+        {"type": "path",
+         "rolesRight": [{"predecessorType": "Author", "name": "author"}],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "d1"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "sameReadKeysAsWritten": true,
+    "sameReadKeys": true,
+    "reorderOf": true,
+    "dependentCanonical": true,
+    "apart": true},
+   {"text":
+    "(g: Group) {\n    d2: Document [\n        d2->group: Group = g\n        d2->author: Author = d1->author: Author\n        !E {\n            y: Archived [\n                y->document: Document = d2\n            ]\n        }\n    ]\n    d1: Document [\n        d1->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d1\n            ]\n        }\n    ]\n} => {\n    first = d1\n    second = d2\n}\n",
+    "specification":
+    {"projection":
+     {"type": "composite",
+      "components":
+      [{"type": "fact", "name": "first", "label": "d1"},
+       {"type": "fact", "name": "second", "label": "d2"}]},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d2"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "path",
+         "rolesRight": [{"predecessorType": "Author", "name": "author"}],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "d1"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Archived", "name": "y"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d2"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Document", "name": "d1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d1"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "sameReadKeysAsWritten": false,
+    "sameReadKeys": false,
+    "reorderOf": true,
+    "dependentCanonical": false,
+    "apart": false},
+   {"text":
+    "(g: Group) {\n    d2: Document [\n        !E {\n            y: Archived [\n                y->document: Document = d2\n            ]\n        }\n        d2->author: Author = d1->author: Author\n        d2->group: Group = g\n    ]\n    d1: Document [\n        !E {\n            x: Deleted [\n                x->document: Document = d1\n            ]\n        }\n        d1->group: Group = g\n    ]\n} => {\n    first = d1\n    second = d2\n}\n",
+    "specification":
+    {"projection":
+     {"type": "composite",
+      "components":
+      [{"type": "fact", "name": "first", "label": "d1"},
+       {"type": "fact", "name": "second", "label": "d2"}]},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d2"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Archived", "name": "y"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d2"}]}],
+         "exists": false},
+        {"type": "path",
+         "rolesRight": [{"predecessorType": "Author", "name": "author"}],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "d1"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Document", "name": "d1"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d1"}]}],
+         "exists": false},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "sameReadKeysAsWritten": false,
+    "sameReadKeys": false,
+    "reorderOf": true,
+    "dependentCanonical": false,
+    "apart": false}],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    d1: Document [\n        d1->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d1\n    ]\n}\n",
@@ -163,6 +311,7 @@
   "movedSameKeysCanon": true,
   "movedSameKeys": false,
   "movedIsWriting": true,
+  "movedIsReorder": false,
   "moved":
   {"projection":
    {"type": "composite",

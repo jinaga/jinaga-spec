@@ -60,6 +60,169 @@
  "givens": {"t": 0},
  "expected":
  {"results": [[1, 5]],
+  "reorderings":
+  [{"text":
+    "(t: Tenant) {\n    e: Event [\n        !E {\n            d: Delete [\n                !E {\n                    u: Undo [\n                        u->delete: Delete = d\n                    ]\n                }\n                !E {\n                    x: Restore [\n                        x->delete: Delete = d\n                    ]\n                }\n                d->event: Event = e\n            ]\n        }\n        e->tenant: Tenant = t\n    ]\n    n: Name [\n        n->event: Event = e\n    ]\n} => {\n    event = e\n    name = n\n}\n",
+    "specification":
+    {"projection":
+     {"type": "composite",
+      "components":
+      [{"type": "fact", "name": "event", "label": "e"},
+       {"type": "fact", "name": "name", "label": "n"}]},
+     "matches":
+     [{"unknown": {"type": "Event", "name": "e"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Delete", "name": "d"},
+           "conditions":
+           [{"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Undo", "name": "u"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft": [{"predecessorType": "Delete", "name": "delete"}],
+                 "labelRight": "d"}]}],
+             "exists": false},
+            {"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Restore", "name": "x"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft": [{"predecessorType": "Delete", "name": "delete"}],
+                 "labelRight": "d"}]}],
+             "exists": false},
+            {"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
+             "labelRight": "e"}]}],
+         "exists": false},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
+         "labelRight": "t"}]},
+      {"unknown": {"type": "Name", "name": "n"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
+         "labelRight": "e"}]}],
+     "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]},
+    "sameReadKeysAsWritten": true,
+    "sameReadKeys": true,
+    "reorderOf": true,
+    "dependentCanonical": true,
+    "apart": true},
+   {"text":
+    "(t: Tenant) {\n    n: Name [\n        n->event: Event = e\n    ]\n    e: Event [\n        e->tenant: Tenant = t\n        !E {\n            d: Delete [\n                d->event: Event = e\n                !E {\n                    x: Restore [\n                        x->delete: Delete = d\n                    ]\n                }\n                !E {\n                    u: Undo [\n                        u->delete: Delete = d\n                    ]\n                }\n            ]\n        }\n    ]\n} => {\n    event = e\n    name = n\n}\n",
+    "specification":
+    {"projection":
+     {"type": "composite",
+      "components":
+      [{"type": "fact", "name": "event", "label": "e"},
+       {"type": "fact", "name": "name", "label": "n"}]},
+     "matches":
+     [{"unknown": {"type": "Name", "name": "n"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
+         "labelRight": "e"}]},
+      {"unknown": {"type": "Event", "name": "e"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
+         "labelRight": "t"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Delete", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
+             "labelRight": "e"},
+            {"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Restore", "name": "x"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft": [{"predecessorType": "Delete", "name": "delete"}],
+                 "labelRight": "d"}]}],
+             "exists": false},
+            {"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Undo", "name": "u"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft": [{"predecessorType": "Delete", "name": "delete"}],
+                 "labelRight": "d"}]}],
+             "exists": false}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]},
+    "sameReadKeysAsWritten": false,
+    "sameReadKeys": false,
+    "reorderOf": true,
+    "dependentCanonical": false,
+    "apart": false},
+   {"text":
+    "(t: Tenant) {\n    n: Name [\n        n->event: Event = e\n    ]\n    e: Event [\n        !E {\n            d: Delete [\n                !E {\n                    u: Undo [\n                        u->delete: Delete = d\n                    ]\n                }\n                !E {\n                    x: Restore [\n                        x->delete: Delete = d\n                    ]\n                }\n                d->event: Event = e\n            ]\n        }\n        e->tenant: Tenant = t\n    ]\n} => {\n    event = e\n    name = n\n}\n",
+    "specification":
+    {"projection":
+     {"type": "composite",
+      "components":
+      [{"type": "fact", "name": "event", "label": "e"},
+       {"type": "fact", "name": "name", "label": "n"}]},
+     "matches":
+     [{"unknown": {"type": "Name", "name": "n"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
+         "labelRight": "e"}]},
+      {"unknown": {"type": "Event", "name": "e"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Delete", "name": "d"},
+           "conditions":
+           [{"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Undo", "name": "u"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft": [{"predecessorType": "Delete", "name": "delete"}],
+                 "labelRight": "d"}]}],
+             "exists": false},
+            {"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Restore", "name": "x"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft": [{"predecessorType": "Delete", "name": "delete"}],
+                 "labelRight": "d"}]}],
+             "exists": false},
+            {"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
+             "labelRight": "e"}]}],
+         "exists": false},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
+         "labelRight": "t"}]}],
+     "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]},
+    "sameReadKeysAsWritten": false,
+    "sameReadKeys": false,
+    "reorderOf": true,
+    "dependentCanonical": false,
+    "apart": false}],
   "placedFeeds":
   [{"text":
     "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n    d: Delete [\n        d->event: Event = e\n    ]\n}\n",

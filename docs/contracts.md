@@ -167,6 +167,7 @@ order:
 | T4, context chains | the same three checks, with `isContextChain (withDistinctLabels s)`; the client cuts the feeds of `(withDistinctLabels s).sortPaths` as written | `contextChain_tier_renamed` (and `contextChain_tier`, from `isApart s ∧ isContextChain s`) | `contextChainErrors`, `isContextChain`, `sortPaths` in `context-chain.ts`; the caller renames |
 | T5, several conditions | the same three checks, with `isContextChainBy true (withDistinctLabels s)`; the feeds are cut as written | `contextChains_tier_renamed`: every feed joined, `ProductFree s`, the matches rooted, but not the canonical keys (see below) | `contextChainErrorsBy(true, ·)`, `isContextChainBy(true, ·)` in `context-chain.ts`; the caller renames |
 | T6, forks | the same three checks, with `isForked (withDistinctLabels s)`; the feeds are cut as written | `forked_tier_renamed`: every feed joined, `ProductFree s`, the matches rooted, but not the canonical keys (see below) | `forkErrors`, `isForked` (`tierErrorsBy`) in `context-chain.ts`; the caller renames |
+| T7, the dependent cut | `isApart s` and, for the order statement, `isApart t` and `s.isReorderOf t`; for the keys, `dependentCanonical` of both; the feeds are `dependentFeeds` | `dependentFeeds_reorders`: related feeds (`LevelRel id`) in every writing apart that reorders; `dependentReadKeys_reorders`: the same keys | `dependentFeedsOf`, `dependentCanonical` in `feed-builder.ts`, `isReorderOf` in `writings.ts`, `isApart` in `established.ts` |
 
 `isChain` alone is not enough: a chain that is not apart can have written
 feeds whose keys differ from the canonical ones (`vectors/chain/reused-label`).
@@ -204,6 +205,20 @@ A client that wants to warn its author can compare the feeds of
 `buildFeeds` with those of `dependentFeedsOf` (`ports/typescript/feed-builder.ts`)
 by `excessOf` (`scripts/measure-tiers/cost.mts`); nothing in the tier
 requires it.
+
+T7 is not a new check. It is the cut. Cutting each excluding feed at what its
+condition depends on (`dependentFeeds`) makes the feeds of a read apart
+independent of the order of its matches and conditions at every depth.
+Every writing apart that only reorders has related feeds
+(`dependentFeeds_reorders`), and, when every dependent feed of both is
+canonical (`dependentCanonical`), the same keys (`dependentReadKeys_reorders`).
+So T5's and T6's caveat does not apply to the dependent cut, within
+`Specification.Reorders`. A writing that moves a condition to another match
+is not a reordering, and it can change the keys; `placedFeeds` addresses
+that. What the client cannot yet rely on: that the dependent feeds cover the
+read and that each is joined. Both are checked on the feed vectors, and
+proved only for the written cut. Reads still use `buildFeeds` until they are
+proved (`docs/tiers.md`, T7).
 
 ## What is not covered
 

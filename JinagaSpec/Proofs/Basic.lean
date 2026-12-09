@@ -203,4 +203,22 @@ theorem Graph.factOf_append {g : Graph} (h : g.factOf k = some f) (g' : Graph) :
     (g ++ g').factOf k = some f := by
   simp [Graph.factOf, List.find?_append] at h ⊢; simp [h]
 
+/-- Two members of a list whose `flatMap` is nodup share no element. -/
+theorem flatMap_apart {α β : Type} {f : α → List β} : ∀ {l : List α}, (l.flatMap f).Nodup →
+    ∀ {a b : α}, a ∈ l → b ∈ l → a ≠ b → ∀ y ∈ f a, y ∉ f b
+  | [], _, _, _, h, _, _, _, _, _ => absurd h List.not_mem_nil
+  | _ :: _, h, a, b, ha, hb, hne, y, hya, hyb => by
+    rw [List.flatMap_cons] at h
+    obtain ⟨-, h2, h3⟩ := List.nodup_append.1 h
+    rcases List.mem_cons.1 ha with rfl | ha' <;> rcases List.mem_cons.1 hb with rfl | hb'
+    · exact hne rfl
+    · exact h3 y hya y (List.mem_flatMap.2 ⟨b, hb', hyb⟩) rfl
+    · exact h3 y hyb y (List.mem_flatMap.2 ⟨a, ha', hya⟩) rfl
+    · exact flatMap_apart h2 ha' hb' hne y hya hyb
+
+/-- A value two members of a list hold, under a nodup `flatMap`, makes them one. -/
+theorem eq_of_nodup_flatMap {α β : Type} {f : α → List β} {y : β} {L : List α} {a b : α} (h : (L.flatMap f).Nodup)
+    (ha : a ∈ L) (hb : b ∈ L) (hya : y ∈ f a) (hyb : y ∈ f b) : a = b :=
+  Classical.byContradiction fun hne => flatMap_apart h ha hb hne y hya hyb
+
 end JinagaSpec

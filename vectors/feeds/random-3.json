@@ -49,6 +49,42 @@
  "givens": {"p1": 0},
  "expected":
  {"results": [[1], [7]],
+  "reorderings":
+  [{"text":
+    "(p1: R) {\n    u1: B [\n        !E {\n            e8764: B [\n                !E {\n                    e8765: C [\n                        e8765->r: R = p1\n                    ]\n                }\n                e8764->b: B = u1\n            ]\n        }\n        u1->r: R = p1\n    ]\n} => u1\n",
+    "specification":
+    {"projection": {"type": "fact", "label": "u1"},
+     "matches":
+     [{"unknown": {"type": "B", "name": "u1"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "B", "name": "e8764"},
+           "conditions":
+           [{"type": "existential",
+             "matches":
+             [{"unknown": {"type": "C", "name": "e8765"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+                 "labelRight": "p1"}]}],
+             "exists": false},
+            {"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "B", "name": "b"}],
+             "labelRight": "u1"}]}],
+         "exists": false},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+         "labelRight": "p1"}]}],
+     "given": [{"label": {"type": "R", "name": "p1"}, "conditions": []}]},
+    "sameReadKeysAsWritten": true,
+    "sameReadKeys": true,
+    "reorderOf": true,
+    "dependentCanonical": true,
+    "apart": true}],
   "placedFeeds":
   [{"text":
     "(p1: R) {\n    u1: B [\n        u1->r: R = p1\n    ]\n    e8764: B [\n        e8764->b: B = u1\n    ]\n}\n",

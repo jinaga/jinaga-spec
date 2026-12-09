@@ -60,6 +60,59 @@
  "givens": {"g": 0},
  "expected":
  {"results": [],
+  "reorderings":
+  [{"text":
+    "(g: Group) {\n    a: Folder [\n        E {\n            c: Section [\n                !E {\n                    z: Archived [\n                        z->section: Section = c\n                    ]\n                }\n                c->folder: Folder = a\n            ]\n            b: Document [\n                !E {\n                    y: Hidden [\n                        y->document: Document = b\n                    ]\n                }\n                b->section: Section = c\n            ]\n        }\n        a->group: Group = g\n    ]\n} => a\n",
+    "specification":
+    {"projection": {"type": "fact", "label": "a"},
+     "matches":
+     [{"unknown": {"type": "Folder", "name": "a"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Section", "name": "c"},
+           "conditions":
+           [{"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Archived", "name": "z"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft":
+                 [{"predecessorType": "Section", "name": "section"}],
+                 "labelRight": "c"}]}],
+             "exists": false},
+            {"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Folder", "name": "folder"}],
+             "labelRight": "a"}]},
+          {"unknown": {"type": "Document", "name": "b"},
+           "conditions":
+           [{"type": "existential",
+             "matches":
+             [{"unknown": {"type": "Hidden", "name": "y"},
+               "conditions":
+               [{"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft":
+                 [{"predecessorType": "Document", "name": "document"}],
+                 "labelRight": "b"}]}],
+             "exists": false},
+            {"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Section", "name": "section"}],
+             "labelRight": "c"}]}],
+         "exists": true},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+    "sameReadKeysAsWritten": true,
+    "sameReadKeys": true,
+    "reorderOf": true,
+    "dependentCanonical": true,
+    "apart": true}],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    c: Section [\n        c->folder: Folder = a\n    ]\n    b: Document [\n        b->section: Section = c\n    ]\n    z: Archived [\n        z->section: Section = c\n    ]\n}\n",

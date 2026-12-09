@@ -7555,6 +7555,65 @@ context (`fork-condition-names-earlier`, `key-gate`,
 targets (`fork-later-joins-context`, `later-match-joins-the-context`,
 `documents-of-one-author`).
 
+### The dependent cut does not depend on the writing (jinaga-spec#156, T7, 2026-12-09)
+
+**Proved.** For a read apart and any writing of it apart that reorders the
+matches of every level and the conditions of every match, at every depth
+(`Specification.Reorders`), each feed of `dependentFeeds` has a partner in
+the other writing's: same givens, matches with the same unknowns and path
+conditions, and the same existential conditions, each written again
+(`dependentFeeds_reorders`). When every dependent feed of both is canonical,
+the two reads' dependent feeds have the same keys, as a set
+(`dependentReadKeys_reorders`). The relation is decided
+(`Specification.isReorderOf_iff`), symmetric and transitive.
+
+**What the statement does not say.** The feed lists are not equal, and not
+claimed equal up to order or renaming: a writing walks its units in its own
+order. Cover and linkage of the dependent cut are not proved: `Cover.lean`
+and `tierBy_linked` are stated for `dep = false`. Cover is checked on every
+feed vector. That the dependent cut's K is at most the written cut's, feed
+by feed, is measured on every corpus, not proved. Neither cover, canonicity of every
+dependent feed, nor joins of the dependent feeds of a forked read is proved;
+`check-feeds dependent` screens all three on 34,329 random writings apart
+with no counterexample, and `docs/tiers.md` (T7, decisions) names the two
+invariants of the walk a proof of cover needs. Neither cut delivers a
+superset of the other's facts (`scripts/measure-tiers/deliver.mts`;
+`docs/tiers.md`, "What each cut costs and delivers"): the written cut
+carries an earlier condition into a later feed and so sends fewer facts
+more often, but its feed for a condition after a restoration carries the
+restored matches along and can send a fact the dependent cut withholds
+(`a:Item[g=g][!E{y:A[item=a][!E{z:A[a=y]}]}][!E{x:A[item=a]}]`, where
+written's `a y z x` sends a `z` that the dependent `a y z[!E x]` holds
+back). A snapshot overstates the written cut's saving. That every dependent feed of a read apart is
+canonical held on every apart writing in the vectors (55 of 55), and is a
+hypothesis of the key statement, decided by `dependentCanonical`.
+
+**The narrowest true statement, and why `place` is not needed.** The
+statement allows reorderings only. Moving a condition to another match of
+its level changes the dependent keys: `!E{x [x->h1, x->h2]}` written on `h1`
+or on `h2`, where both join `a`, is cut at `h1`'s closure in one writing and
+`h2`'s in the other (the feed vectors' `moved` writings,
+`movedSameKeysUnplaced: false`). Under `Reorders` a condition keeps its
+match, so the cut reads the same host in every writing and needs no
+placement. Dropping apartness also breaks it: of 91 other orders the
+vectors list, the 36 that put a match before one it names have other
+dependent keys (`documents-of-one-author`, `documents-unless-linked`,
+`hidden-comment-in-a-folder` and others). The 55 apart ones all keep them,
+while 23 of those change keys cut as written; they include reorders of a
+restoration's level and of a child specification's level.
+
+**How it was proved.** No transitivity of `LevelRel` was needed. Each
+writing's walk is written out: a level's feeds come from one unit after the
+completions of the units before it (`mem_levelFeeds_dep`), and a unit's
+excluding feed is its cut's base and the states of the conditions it
+depends on (`mem_negFeeds_dep`, `unit_feed`). A writing again is
+`Corr RM`: elements related one to one, then permuted. `Corr.transport`
+moves a choice of states across, and `trips_prec` shows every condition a
+condition depends on is walked before it. The base keeps exactly the blocks
+of the units the unit needs (`keep_blocks`), and those are the same in
+every writing (`needed_corr_imp`). `DependentRel` reuses `PositivesLast`'s
+`flattenConditions_eq` instead of restating it. 2,125 lines over six files.
+
 ## Where the proof effort went
 
 | file | what it proves |

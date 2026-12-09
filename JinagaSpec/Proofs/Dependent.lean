@@ -1,0 +1,564 @@
+import JinagaSpec.Proofs.DependentUnit
+
+/-!
+# The dependent cut does not depend on the writing (jinaga-spec#156)
+
+A level and any writing of it (`Corr RM`: its matches, and at every depth
+their conditions and the matches of those, each in any order) hand on related
+partial feeds (`levelComp_corr`), and emit, cut at what each condition depends
+on, related excluding feeds (`exclusions_corr`): each feed of one has a
+partner in the other with the same unknowns and path conditions, and the same
+existential conditions, each with its matches written again (`LevelRel id`).
+-/
+namespace JinagaSpec
+
+/-- Carry data attached to each element of `xs` across to `ys`. -/
+theorem Corr.transport {α β γ δ : Type} {r : α → β → Prop} {V : α → γ → Prop} {W : β → δ → Prop}
+    {T : γ → δ → Prop} {xs : List α} {ys : List β} (h : Corr r xs ys) :
+    ∀ (hs : List (α × γ)), hs.map (·.1) = xs → (∀ p ∈ hs, V p.1 p.2) →
+      (∀ x ∈ xs, ∀ y ∈ ys, r x y → ∀ a, V x a → ∃ b, W y b ∧ T a b) →
+      ∃ hs' : List (β × δ), hs'.map (·.1) = ys ∧ (∀ p ∈ hs', W p.1 p.2) ∧
+        Corr (fun p q => r p.1 q.1 ∧ T p.2 q.2) hs hs' := by
+  obtain ⟨zs, rfl, h2, h3⟩ := h
+  suffices ∀ (zs : List (α × β)) (hs : List (α × γ)), hs.map (·.1) = zs.map (·.1) → (∀ p ∈ hs, V p.1 p.2) →
+      (∀ p ∈ zs, r p.1 p.2) → (∀ p ∈ zs, ∀ a, V p.1 a → ∃ b, W p.2 b ∧ T a b) →
+      ∃ hs' : List (β × δ), hs'.map (·.1) = zs.map (·.2) ∧ (∀ p ∈ hs', W p.1 p.2) ∧
+        Corr (fun p q => r p.1 q.1 ∧ T p.2 q.2) hs hs' by
+    intro hs e hV ht
+    obtain ⟨hs', e', hW, hc⟩ := this zs hs e hV h3 fun p hp a hv =>
+      ht p.1 (List.mem_map_of_mem hp) p.2 (h2.subset (List.mem_map_of_mem hp)) (h3 p hp) a hv
+    obtain ⟨ws, hp, hw⟩ := perm_lift (·.1) h2 hs' e'
+    exact ⟨ws, hw, fun p hp' => hW p (hp.subset hp'), hc.perm hp.symm⟩
+  intro zs
+  induction zs with
+  | nil => intro hs e; cases hs with
+    | nil => exact fun _ _ _ => ⟨[], rfl, nofun, .nil⟩
+    | cons => simp at e
+  | cons z zs ih =>
+    rintro (_ | ⟨p, hs⟩) e hV hr ht
+    · simp at e
+    simp only [List.map_cons, List.cons.injEq] at e
+    obtain ⟨b, hb, hT⟩ := ht z (.head _) p.2 (e.1 ▸ hV p (.head _))
+    obtain ⟨hs', e', hW, hc⟩ := ih hs e.2 (fun q hq => hV q (.tail _ hq)) (fun q hq => hr q (.tail _ hq))
+      fun q hq => ht q (.tail _ hq)
+    refine ⟨(z.2, b) :: hs', by simp [e'], fun q hq => ?_, .cons ⟨e.1 ▸ hr z (.head _), hT⟩ hc⟩
+    rcases List.mem_cons.1 hq with rfl | hq
+    · exact hb
+    · exact hW q hq
+
+/-- Pick an element for each of a list. -/
+theorem choose_list {α β : Type} {R : α → β → Prop} : ∀ {L : List α}, (∀ a ∈ L, ∃ b, R a b) →
+    ∃ Bs : List (α × β), Bs.map (·.1) = L ∧ ∀ p ∈ Bs, R p.1 p.2
+  | [], _ => ⟨[], rfl, nofun⟩
+  | a :: L, h => by
+    obtain ⟨b, hb⟩ := h a (.head _)
+    obtain ⟨Bs, e, hB⟩ := choose_list fun a' ha' => h a' (.tail _ ha')
+    exact ⟨(a, b) :: Bs, by simp [e], fun p hp => (List.mem_cons.1 hp).elim (fun e => e ▸ hb) (hB p)⟩
+
+/-- Feeds made of related blocks are related. -/
+theorem levelRel_blocks {F F' : List Match} {Bl Bl' : List (List Match)} (hF : ∀ x, x ∈ F ↔ ∃ b ∈ Bl, x ∈ b)
+    (hF' : ∀ x, x ∈ F' ↔ ∃ b ∈ Bl', x ∈ b) (h : Both (LevelRel id) Bl Bl') : LevelRel id F F' := by
+  have hp : ∀ {F : List Match} {Bl : List (List Match)}, (∀ x, x ∈ F ↔ ∃ b ∈ Bl, x ∈ b) →
+      ∀ y, y ∈ F.map Match.paths ↔ y ∈ Bl.flatMap (·.map Match.paths) := fun {F Bl} hF y => by
+    simp only [List.mem_map, List.mem_flatMap, hF]
+    exact ⟨fun ⟨x, ⟨b, hb, hx⟩, e⟩ => ⟨b, hb, x, hx, e⟩, fun ⟨b, hb, x, hx, e⟩ => ⟨x, ⟨b, hb, hx⟩, e⟩⟩
+  have hc : ∀ {F : List Match} {Bl : List (List Match)}, (∀ x, x ∈ F ↔ ∃ b ∈ Bl, x ∈ b) →
+      ∀ c, c ∈ ncs F ↔ c ∈ Bl.flatMap ncs := fun {F Bl} hF c => by
+    simp only [ncs, List.mem_flatMap, hF]
+    exact ⟨fun ⟨x, ⟨b, hb, hx⟩, e⟩ => ⟨b, hb, x, hx, e⟩, fun ⟨b, hb, x, hx, e⟩ => ⟨x, ⟨b, hb, hx⟩, e⟩⟩
+  rw [levelRel_iff]
+  exact ⟨(h.flatMap fun _ _ hr => (levelRel_iff.1 hr).1).congr (hp hF) (hp hF'),
+    (h.flatMap fun _ _ hr => (levelRel_iff.1 hr).2).congr (hc hF) (hc hF')⟩
+
+theorem levelRel_flatten {Bl Bl' : List (List Match)} (h : Both (LevelRel id) Bl Bl') :
+    LevelRel id Bl.flatten Bl'.flatten :=
+  levelRel_blocks (fun _ => List.mem_flatten) (fun _ => List.mem_flatten) h
+
+/-! ## What a level hands on -/
+
+theorem sizeOf_unit_le : ∀ {ms : List Match} {m : Match}, m ∈ ms → sizeOf [m] ≤ sizeOf ms
+  | m' :: rest, m, h => by
+    rcases List.mem_cons.1 h with rfl | h
+    · simp only [List.cons.sizeOf_spec, List.nil.sizeOf_spec]; cases rest <;> simp <;> omega
+    · have := sizeOf_unit_le h; simp at this ⊢; omega
+
+/-- A state of a condition, and its partner's. -/
+theorem negatives_corr {ms ms' : List Match} (h : Corr RM ms ms') : Corr (Corr RM) (negativesOf ms) (negativesOf ms') :=
+  (corr_flatten h).flatMap fun _ _ hr => hr.negatives
+
+mutual
+  /-- **A level written again hands on related partial feeds.** -/
+  theorem levelComp_corr : ∀ (ms ms' : List Match), Corr RM ms ms' → ∀ B ∈ levelComp ms, ∃ B' ∈ levelComp ms', LevelRel id B B'
+    | ms, ms', h, B, hB => by
+      obtain ⟨Bs, e, hu, rfl⟩ := (mem_levelComp ms B).1 hB
+      obtain ⟨Bs', e', hu', hc⟩ := h.transport (W := fun m' B' => B' ∈ unitComp m') (T := LevelRel id) Bs e.symm hu
+        fun m hm m' _ hr B hB => have : sizeOf [m] < sizeOf ms + 1 := Nat.lt_succ_of_le (sizeOf_unit_le hm)
+          unitComp_corr m m' hr B hB
+      exact ⟨_, (mem_levelComp ms' _).2 ⟨Bs', e'.symm, hu', rfl⟩,
+        levelRel_flatten ((hc.map (s := LevelRel id) fun _ _ h => h.2).both)⟩
+  termination_by ms => (sizeOf ms, 1)
+  decreasing_by exact Prod.Lex.right' _ (sizeOf_unit_le hm) (by omega)
+
+  theorem unitComp_corr : ∀ (m m' : Match), RM m m' → ∀ B ∈ unitComp m, ∃ B' ∈ unitComp m', LevelRel id B B'
+    | m, m', h, B, hB => by
+      obtain ⟨hist, e, hw, rfl⟩ := (mem_negComp _ _ _).1 hB
+      obtain ⟨hist', e', hw', hc⟩ := (negatives_corr (Corr.cons h .nil)).transport (W := StateOf) (T := StT)
+        hist e.symm hw fun ns hns ns' _ hr st hst =>
+          have : sizeOf ns < sizeOf [m] := sizeOf_negativesOf _ hns
+          state_corr ns ns' hr st hst
+      exact ⟨walkQ (level [m']) hist', (mem_negComp _ _ _).2 ⟨hist', e'.symm, hw', rfl⟩,
+        walkQ_rel (level_ne_nil m) (level_ne_nil m') (levelRel_of_corr (corr_level (.cons h .nil)))
+          (hc.both.mono fun _ _ h => h)⟩
+  termination_by m => (sizeOf [m], 0)
+  decreasing_by exact Prod.Lex.left _ _ this
+
+  /-- A condition written again can be walked in a related state. -/
+  theorem state_corr : ∀ (ns ns' : List Match), Corr RM ns ns' → ∀ st, StateOf ns st → ∃ st', StateOf ns' st' ∧ StT st st'
+    | ns, ns', hr, st, hst => by
+      rcases hst with rfl | ⟨n, hn', B, hB, rfl⟩
+      · exact ⟨none, .inl rfl, .inl ⟨rfl, rfl⟩⟩
+      · obtain ⟨n', hn'', hrn⟩ := (negatives_corr hr).both.1 n hn'
+        have : sizeOf n < sizeOf ns := sizeOf_negativesOf _ hn'
+        obtain ⟨B', hB', hrB⟩ := levelComp_corr n n' hrn B hB
+        exact ⟨some (level ns' ++ B'), .inr ⟨n', hn'', B', hB', rfl⟩,
+          .inr ⟨_, _, rfl, rfl, (levelRel_of_corr (corr_level hr)).append hrB⟩⟩
+  termination_by ns => (sizeOf ns, 2)
+  decreasing_by exact Prod.Lex.left _ _ this
+end
+
+/-! ## What a walk hands on keeps the walk's hygiene -/
+
+theorem Within.flatMap {α : Type} {f g : α → List Name} : ∀ {L : List α}, (∀ a ∈ L, Within (f a) (g a)) →
+    Within (L.flatMap f) (L.flatMap g)
+  | [], _ => Within.refl _
+  | a :: L, h => by simpa using (h a (.head _)).append (Within.flatMap fun b hb => h b (.tail _ hb))
+
+/-- What a state adds names only labels its condition declares. -/
+def StateWithin (p : List Match × Option (List Match)) : Prop :=
+  ∀ f, p.2 = some f → Within (names f) (declaredMatches p.1)
+
+theorem walkQ_within : ∀ (Q : List Match) (hist : List (List Match × Option (List Match))), (∀ p ∈ hist, StateWithin p) →
+    Within (names (walkQ Q hist)) (names Q ++ hist.flatMap (declaredMatches ·.1)) ∧ ∀ x ∈ names Q, x ∈ names (walkQ Q hist)
+  | Q, [], _ => ⟨by simpa [walkQ] using Within.refl _, fun _ h => by simpa [walkQ] using h⟩
+  | Q, (ns, none) :: hist, hw => by
+    obtain ⟨h1, h2⟩ := walkQ_within (addLast (.existential false (level ns)) Q) hist fun p hp => hw p (.tail _ hp)
+    simp only [walkQ, List.foldl_cons, Cut.applyState, names_addLast] at h1 h2 ⊢
+    refine ⟨h1.trans fun x => ?_, h2⟩
+    simp only [List.flatMap_cons, List.count_append]; omega
+  | Q, (ns, some f) :: hist, hw => by
+    obtain ⟨h1, h2⟩ := walkQ_within (Q ++ f) hist fun p hp => hw p (.tail _ hp)
+    have hf := hw _ (.head _) f rfl
+    simp only [walkQ, List.foldl_cons, Cut.applyState, names_append] at h1 h2 ⊢
+    refine ⟨h1.trans fun x => ?_, fun x hx => h2 x (List.mem_append_left _ hx)⟩
+    have := hf x
+    simp only [List.flatMap_cons, List.count_append] at this ⊢; omega
+
+theorem state_within {ns n B : List Match} (hn : n ∈ negativesOf ns) (hB : Within (names B) (declaredMatches n)) :
+    Within (names (level ns ++ B)) (declaredMatches ns) := by
+  rw [names_append]
+  exact (Within.append_left _ (hB.trans (within_negative hn))).trans (within_level ns)
+
+theorem declared_flatMap : ∀ ms : List Match, declaredMatches ms = ms.flatMap fun m => declaredMatches [m]
+  | [] => by simp [declaredMatches]
+  | m :: ms => by rw [show m :: ms = [m] ++ ms from rfl, declared_append, declared_flatMap ms]; simp
+
+theorem names_flatten_units (Bs : List (Match × List Match)) :
+    names (Bs.map (·.2)).flatten = Bs.flatMap fun p => names p.2 := by
+  induction Bs with
+  | nil => rfl
+  | cons p Bs ih => simp [names_append, ih]
+
+mutual
+  /-- What a level hands on names only labels it declares. -/
+  theorem levelComp_within : ∀ (ms B : List Match), B ∈ levelComp ms → Within (names B) (declaredMatches ms)
+    | ms, B, hB => by
+      obtain ⟨Bs, e, hu, rfl⟩ := (mem_levelComp _ B).1 hB
+      rw [e, declared_flatMap, List.flatMap_map, names_flatten_units]
+      exact Within.flatMap fun p hp =>
+        have : sizeOf [p.1] ≤ sizeOf ms := sizeOf_unit_le (e ▸ List.mem_map_of_mem hp)
+        (unitComp_within p.1 p.2 (hu p hp)).1.trans (within_level _)
+  termination_by ms => (sizeOf ms, 1)
+  decreasing_by exact Prod.Lex.right' _ this (by omega)
+
+  /-- What a unit hands on names its level's labels, and labels its negative
+  conditions declare. -/
+  theorem unitComp_within : ∀ (m : Match) (B : List Match), B ∈ unitComp m →
+      Within (names B) (names (level [m]) ++ (negativesOf [m]).flatMap declaredMatches) ∧
+        ∀ x ∈ names (level [m]), x ∈ names B
+    | m, B, hB => by
+      obtain ⟨hist, e, hw, rfl⟩ := (mem_negComp _ _ _).1 hB
+      have := walkQ_within (level [m]) hist fun p hp f hf => by
+        rcases hw p hp with h | ⟨n, hn, B', hB', h⟩
+        · rw [h] at hf; cases hf
+        · rw [h] at hf; cases hf
+          have : sizeOf n < sizeOf [m] := Nat.lt_trans (sizeOf_negativesOf _ hn)
+            (sizeOf_negativesOf _ (e ▸ List.mem_map_of_mem hp))
+          exact state_within hn (levelComp_within n B' hB')
+      rw [e, List.flatMap_map]; exact this
+  termination_by m => (sizeOf [m], 0)
+  decreasing_by exact Prod.Lex.left _ _ this
+end
+
+/-- The units before `m` handed on keep the walk's hygiene. -/
+theorem hygiene_units {G0 : List Name} {rest : List Match} :
+    ∀ (P : List Match) (Bs : List (Match × List Match)), (∀ p ∈ Bs, p.2 ∈ unitComp p.1) →
+      Hygiene G0 P [Bs.map (·.1) ++ rest] → Hygiene G0 (P ++ (Bs.map (·.2)).flatten) [rest]
+  | P, [], _, h => by simpa using h
+  | P, (u, B) :: Bs, hu, h => by
+    obtain ⟨hw, hg⟩ := unitComp_within u B (hu _ (.head _))
+    have h' := hygiene_rest (Q1 := P ++ B) h (by rw [names_append, names_append, List.append_assoc]; exact Within.append_left _ hw)
+      (fun x hx => by
+        rw [names_append] at hx ⊢
+        exact (List.mem_append.1 hx).elim (List.mem_append_left _) fun hx => List.mem_append_right _ (hg x hx))
+    simpa [List.append_assoc] using hygiene_units (P ++ B) Bs (fun p hp => hu p (.tail _ hp)) h'
+
+/-- The conditions walked keep the walk's hygiene. -/
+theorem hygiene_hist {G0 : List Name} {rest : List (List Match)} :
+    ∀ (Q : List Match) (hist : List (List Match × Option (List Match))), Walked hist →
+      Hygiene G0 Q (hist.map (·.1) ++ rest) → Hygiene G0 (walkQ Q hist) rest
+  | Q, [], _, h => by simpa [walkQ] using h
+  | Q, (ns, st) :: hist, hw, h => by
+    have h' : Hygiene G0 (Cut.applyState Q (ns, st)) (hist.map (·.1) ++ rest) := by
+      have h0 : StateOf ns st := hw _ (.head _)
+      rcases h0 with rfl | ⟨n, hn, B, hB, rfl⟩
+      · exact hygiene_filter h
+      · refine hygiene_after_restore h hn ?_ fun x hx => ?_
+        · simp only [Cut.applyState, names_append, List.append_assoc]
+          exact Within.append_left _ (Within.append_left _ (levelComp_within n B hB))
+        · simp only [Cut.applyState, names_append, List.mem_append]; exact .inl hx
+    exact hygiene_hist _ hist (fun p hp => hw p (.tail _ hp)) h'
+
+/-! ## The cut of a unit's condition -/
+
+theorem unitComp_nonempty (m : Match) : ∃ B, B ∈ unitComp m :=
+  ⟨_, (mem_negComp _ _ _).2 ⟨(negativesOf [m]).map (·, none), by simp [Function.comp_def], fun p hp => by
+    obtain ⟨_, _, rfl⟩ := List.mem_map.1 hp; exact .inl rfl, rfl⟩⟩
+
+theorem walkCut_eq : ∀ (c : Cut) (hist : List (List Match × Option (List Match))), hist.length ≤ c.holders.length →
+    walkCut c hist = ⟨c.base, c.holders.drop hist.length,
+      c.states ++ (c.holders.zip hist).map fun z => (z.1.1, z.2.1, z.2.2)⟩
+  | c, [], _ => by simp [walkCut]
+  | ⟨base, [], states⟩, _ :: _, hl => by simp at hl
+  | ⟨base, h :: H, states⟩, p :: hist, hl => by
+    have ih := walkCut_eq ⟨base, H, states ++ [(h.1, p.1, p.2)]⟩ hist (by simpa using hl)
+    simp only [walkCut, List.foldl_cons, Cut.next, List.headD_cons, List.tail_cons] at ih ⊢
+    rw [ih]; simp
+
+theorem fold_state : ∀ (b : List Match) (L : List (Name × List Match × Option (List Match))),
+    L.foldl Cut.state b = walkQ b (L.map fun s => (s.2.1, s.2.2))
+  | _, [] => rfl
+  | _, (_, _, none) :: L => fold_state _ L
+  | _, (_, _, some _) :: L => fold_state _ L
+
+/-- Pair the conditions walked with their entries. -/
+theorem pair_up : ∀ (T1 : List ((Name × List Name) × List Match)) (hist : List (List Match × Option (List Match))),
+    T1.map (·.2) = hist.map (·.1) → ∃ hs1 : List (((Name × List Name) × List Match) × Option (List Match)),
+      hs1.map (·.1) = T1 ∧ hs1.map (fun q => (q.1.2, q.2)) = hist
+  | [], [], _ => ⟨[], rfl, rfl⟩
+  | t :: T1, p :: hist, e => by
+    simp only [List.map_cons, List.cons.injEq] at e
+    obtain ⟨hs1, h1, h2⟩ := pair_up T1 hist e.2
+    exact ⟨(t, p.2) :: hs1, by simp [h1], by simp [h2, e.1]⟩
+  | [], _ :: _, e | _ :: _, [], e => by simp at e
+
+/-- **The excluding feed at a unit's condition**: the cut's base, then the
+state of each condition walked before it on a match it depends on. -/
+theorem unit_feed {X P before : List Match} {m : Match} {T1 T2 : List ((Name × List Name) × List Match)}
+    {t : (Name × List Name) × List Match} (ht : unitTrips [m] = T1 ++ t :: T2)
+    (hs1 : List (((Name × List Name) × List Match) × Option (List Match))) (h1 : hs1.map (·.1) = T1) :
+    (walkCut (Cut.unit X P before m) (hs1.map fun q => (q.1.2, q.2))).feed =
+      walkQ (Cut.unit X P before m).base ((hs1.filter fun q => t.1.2.contains q.1.1.1).map fun q => (q.1.2, q.2)) := by
+  have hh : (Cut.unit X P before m).holders = (T1 ++ t :: T2).map (·.1) := by rw [Cut.unit, holdersOf_eq, ht]
+  have hs : (Cut.unit X P before m).states = [] := rfl
+  generalize Cut.unit X P before m = c at hh hs ⊢
+  rw [walkCut_eq _ _ (by rw [hh]; simp [← h1])]
+  have hz : ∀ (hs1 : List (((Name × List Name) × List Match) × Option (List Match))) (R : List (Name × List Name)),
+      ((hs1.map (·.1.1)) ++ R).zip (hs1.map fun q => (q.1.2, q.2)) = hs1.map fun q => (q.1.1, (q.1.2, q.2)) := by
+    intro hs1 R; induction hs1 with
+    | nil => simp
+    | cons q hs1 ih => simp [ih]
+  simp only [Cut.feed, hh, hs, List.nil_append, ← h1, List.length_map, List.map_append, List.map_map]
+  rw [List.drop_left' (by simp)]
+  simp only [List.map_cons, List.headD_cons]
+  rw [show (Prod.fst ∘ Prod.fst : _ → Name × List Name) = (·.1.1) from rfl, hz, fold_state]
+  simp [List.filter_map, Function.comp_def]
+
+/-! ## The excluding feeds of a level written again -/
+
+theorem distinct_of_hyg {G0 : List Name} {P ms : List Match} (h : Hygiene G0 P [ms]) : Distinct (G0 ++ names P) ms := by
+  have hn := h.nodup; have ho := h.ordinary
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hn ho
+  refine ⟨(List.nodup_append.1 hn).2.1, fun x hx hS => ?_⟩
+  rcases List.mem_append.1 hS with hS | hS
+  · exact ho x (List.mem_append_right _ hx) hS
+  · exact (List.nodup_append.1 hn).2.2 x hS x hx rfl
+
+theorem head_of_hyg {G0 : List Name} {P : List Match} {m : Match} {post : List Match} (h : Hygiene G0 P [m :: post]) :
+    ScopedMatches (G0 ++ names P) [m] ∧ Distinct (G0 ++ names P) [m] := by
+  have hd := distinct_of_hyg h
+  have hsc := h.inScope _ (.head _)
+  obtain ⟨u, cs⟩ := m
+  rw [Distinct, show Match.mk u cs :: post = [.mk u cs] ++ post from rfl, declared_append] at hd
+  exact ⟨⟨hsc.1, trivial⟩, (List.nodup_append.1 hd.1).1, fun x hx => hd.2 x (List.mem_append_left _ hx)⟩
+
+theorem name_declared (u : Match) : u.unknown.name ∈ declaredMatches [u] := by
+  obtain ⟨u, cs⟩ := u; simp [declaredMatches]
+
+/-- A match before `m` is needed exactly when `m`'s needed matches declare its label. -/
+theorem keep_iff {m u : Match} {pre : List Match} (hnd : (declaredMatches pre).Nodup) (hu : u ∈ pre) :
+    (declaredMatches (needed m pre)).contains u.unknown.name ↔ u ∈ needed m pre := by
+  rw [List.contains_iff_mem, mem_declared]
+  refine ⟨fun ⟨v, hv, hx⟩ => ?_, fun h => ⟨u, h, name_declared u⟩⟩
+  exact (eq_of_nodup_flatMap (declared_flatMap pre ▸ hnd) hu (needed_sub hv) (name_declared u) hx) ▸ hv
+
+/-- **What a unit's cut keeps of the partial feed before it**: the blocks the
+units it needs handed on. -/
+theorem keep_blocks {G0 : List Name} {P : List Match} {Bs : List (Match × List Match)} {m : Match} {post : List Match}
+    (h : Hygiene G0 P [Bs.map (·.1) ++ m :: post]) (hu : ∀ p ∈ Bs, p.2 ∈ unitComp p.1) (x : Match) :
+    x ∈ (P ++ (Bs.map (·.2)).flatten).filter (fun x => (declaredMatches (needed m (Bs.map (·.1)))).contains x.unknown.name) ↔
+      ∃ b ∈ (Bs.filter fun p => (declaredMatches (needed m (Bs.map (·.1)))).contains p.1.unknown.name).map (·.2), x ∈ b := by
+  have hn := h.nodup
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, declared_append] at hn
+  have hpre := (List.nodup_append.1 (List.nodup_append.1 hn).2.1).1
+  have hblk : ∀ p ∈ Bs, x ∈ p.2 → x.unknown.name ∈ declaredMatches [p.1] := fun p hp hx =>
+    mem_of_count_le ((unitComp_within _ _ (hu p hp)).1.trans (within_level _)) (List.mem_map_of_mem hx)
+  have hD : ∀ p ∈ Bs, x ∈ p.2 → ((declaredMatches (needed m (Bs.map (·.1)))).contains x.unknown.name ↔
+      p.1 ∈ needed m (Bs.map (·.1))) := fun p hp hx => by
+    have hp1 := List.mem_map_of_mem (f := (·.1)) hp
+    rw [List.contains_iff_mem, mem_declared]
+    exact ⟨fun ⟨v, hv, hxv⟩ => (eq_of_nodup_flatMap (declared_flatMap _ ▸ hpre) hp1 (needed_sub hv) (hblk p hp hx) hxv) ▸ hv,
+      fun h => ⟨_, h, hblk p hp hx⟩⟩
+  simp only [List.mem_filter, List.mem_append, List.mem_flatten, List.mem_map]
+  constructor
+  · rintro ⟨hx | ⟨_, ⟨p, hp, rfl⟩, hx⟩, hc⟩
+    · rw [List.contains_iff_mem] at hc
+      obtain ⟨v, hv, hxv⟩ := mem_declared.1 hc
+      exact ((List.nodup_append.1 hn).2.2 _ (List.mem_map_of_mem hx) _
+        (List.mem_append_left _ (mem_declared.2 ⟨v, needed_sub hv, hxv⟩)) rfl).elim
+    · exact ⟨p.2, ⟨p, ⟨hp, (keep_iff hpre (List.mem_map_of_mem hp)).2 ((hD p hp hx).1 hc)⟩, rfl⟩, hx⟩
+  · rintro ⟨_, ⟨p, ⟨hp, hc⟩, rfl⟩, hx⟩
+    exact ⟨.inr ⟨_, ⟨p, hp, rfl⟩, hx⟩, (hD p hp hx).2 ((keep_iff hpre (List.mem_map_of_mem hp)).1 hc)⟩
+
+/-- **A level written again emits related excluding feeds**, cut at what each
+condition depends on: each feed of one has a partner in the other. -/
+theorem exclusions_corr : ∀ (ms ms' X X' P P' : List Match) (G0 G0' : List Name), Corr RM ms ms' →
+    Hygiene G0 P [ms] → Hygiene G0' P' [ms'] → LevelRel id X X' → ∀ F ∈ levelFeeds true (fun _ => []) X P [] ms,
+      ∃ F' ∈ levelFeeds true (fun _ => []) X' P' [] ms', LevelRel id F F'
+  | ms, ms', X, X', P, P', G0, G0', h, hy, hy', hX, F, hF => by
+    obtain ⟨Bs, m, post, e, hu, hF⟩ := (mem_levelFeeds_dep _ _ _ _ _).1 hF
+    simp only [List.nil_append] at hF
+    have hm : m ∈ ms := e ▸ List.mem_append_right _ (.head _)
+    obtain ⟨m', hm', hr⟩ := h.both.1 m hm
+    obtain ⟨pre', post', e'⟩ := List.append_of_mem hm'
+    have hd := distinct_of_hyg hy; have hd' := distinct_of_hyg hy'
+    have hsc := hy.inScope _ (.head _); have hsc' := hy'.inScope _ (.head _)
+    have hf := noForward_of_distinct hsc hd; have hf' := noForward_of_distinct hsc' hd'
+    have hn := (names_sublist ms).nodup hd.1; have hn' := (names_sublist ms').nodup hd'.1
+    -- what the units before `m'` hand on: a partner for each block before `m`
+    have hBn : (Bs.map fun p => p.1.unknown.name).Nodup := by
+      rw [e, names, List.map_append] at hn; simpa [List.map_map, Function.comp_def] using (List.nodup_append.1 hn).1
+    obtain ⟨Bs', eB', hR⟩ := choose_list (R := fun u' B' => B' ∈ unitComp u' ∧ ∀ p ∈ Bs, RM p.1 u' → LevelRel id p.2 B')
+      (L := pre') fun u' _ => by
+        by_cases hx : ∃ p ∈ Bs, RM p.1 u'
+        · obtain ⟨p, hp, hpu⟩ := hx
+          obtain ⟨B', hB', hrB⟩ := unitComp_corr _ _ hpu _ (hu p hp)
+          refine ⟨B', hB', fun q hq hqu => ?_⟩
+          rw [inj_of_nodup_map hBn hq hp ((hqu.unknown).trans hpu.unknown.symm ▸ rfl)]
+          exact hrB
+        · obtain ⟨B', hB'⟩ := unitComp_nonempty u'
+          exact ⟨B', hB', fun p hp hpu => (hx ⟨p, hp, hpu⟩).elim⟩
+    have e'' : ms' = Bs'.map (·.1) ++ m' :: post' := eB' ▸ e'
+    have hyB := hygiene_units P Bs hu (e ▸ hy)
+    have hyB' := hygiene_units P' Bs' (fun p hp => (hR p hp).1) (e'' ▸ hy')
+    -- the walk of `m`'s conditions, and its partner's
+    have hQ : P ++ (Bs.map (·.2)).flatten ++ level [m] ≠ [] := by simp [level_ne_nil]
+    obtain ⟨hist, ns, npost, en, hw, hF⟩ := (mem_negFeeds_dep _ _ _ hQ F).1 hF
+    rw [negativesOf_eq, List.map_eq_append_iff] at en
+    obtain ⟨T1, T2', ht, eT1, eT2⟩ := en
+    obtain ⟨t, T2, rfl, rfl, -⟩ := List.map_eq_cons_iff.1 eT2
+    obtain ⟨hs1, h1, rfl⟩ := pair_up T1 hist eT1
+    have hS := head_of_hyg hyB; have hS' := head_of_hyg hyB'
+    have hpre : (declaredMatches (Bs.map (·.1))).Nodup := by
+      have := hd.1; rw [e, declared_append] at this; exact (List.nodup_append.1 this).1
+    have hpre' : (declaredMatches (Bs'.map (·.1))).Nodup := by
+      have := hd'.1; rw [e'', declared_append] at this; exact (List.nodup_append.1 this).1
+    obtain ⟨hs', ehs', hW', hc⟩ := (trips_corr (.cons hr .nil) hS.1 hS.2 hS'.1 hS'.2).transport
+      (W := fun t' st' => StateOf t'.2 st') (T := StT) (hs1 ++ (t, none) :: T2.map (·, none))
+      (by simp [ht, h1, Function.comp_def])
+      (fun p hp => by
+        rcases List.mem_append.1 hp with hp | hp
+        · exact hw _ (List.mem_map_of_mem hp)
+        · rcases List.mem_cons.1 hp with rfl | hp
+          · exact .inl rfl
+          · obtain ⟨_, -, rfl⟩ := List.mem_map.1 hp; exact .inl rfl)
+      fun _ _ _ _ htr st hst => state_corr _ _ htr.2.2 st hst
+    obtain ⟨q, hq, htq, hst⟩ := hc.both.1 (t, none) (by simp)
+    have hq2 : q.2 = none := by rcases hst with ⟨-, h⟩ | ⟨_, _, h, -⟩ <;> simp_all
+    obtain ⟨H1, H2, rfl⟩ := List.append_of_mem hq
+    have ht' : unitTrips [m'] = H1.map (·.1) ++ q.1 :: H2.map (·.1) := by rw [← ehs']; simp
+    have en' : negativesOf [m'] = (H1.map fun q => (q.1.2, q.2)).map (·.1) ++ q.1.2 :: (H2.map (·.1)).map (·.2) := by
+      rw [negativesOf_eq, ht']; simp [Function.comp_def]
+    have hw' : Walked (H1.map fun q => (q.1.2, q.2)) := fun p hp => by
+      obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hp; exact hW' r (List.mem_append_left _ hr)
+    -- the cuts' feeds at `t` and at its partner
+    have hcut : LevelRel id ((walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m)
+          (hs1.map fun q => (q.1.2, q.2))).feed ++ level t.2)
+        ((walkCut (Cut.unit X' (P' ++ (Bs'.map (·.2)).flatten) (Bs'.map (·.1)) m') (H1.map fun q => (q.1.2, q.2))).feed
+          ++ level q.1.2) := by
+      refine LevelRel.append ?_ (levelRel_of_corr (corr_level htq.2.2))
+      rw [unit_feed ht hs1 h1, unit_feed ht' H1 rfl]
+      have hnd := hS.2.1
+      have hnd' := hS'.2.1
+      have hpr := trips_prec hnd; have hpr' := trips_prec hnd'
+      rw [ht] at hpr; rw [ht'] at hpr'
+      -- the conditions `t` depends on are all walked before it
+      have hf1 : hs1.filter (fun r => t.1.2.contains r.1.1.1) =
+          (hs1 ++ (t, none) :: T2.map (·, none)).filter (fun r => t.1.2.contains r.1.1.1) := by
+        rw [List.filter_append, (List.filter_eq_nil_iff (l := (t, none) :: T2.map (·, none))).2 fun r hr => ?_,
+          List.append_nil]
+        rcases List.mem_cons.1 hr with rfl | hr
+        · simpa [List.contains_iff_mem] using hpr.2 _ (by simp)
+        · obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hr
+          have := List.pairwise_append.1 hpr.1
+          simpa [List.contains_iff_mem] using (List.pairwise_cons.1 this.2.1).1 b hb
+      have hf1' : H1.filter (fun r => q.1.1.2.contains r.1.1.1) =
+          (H1 ++ q :: H2).filter (fun r => q.1.1.2.contains r.1.1.1) := by
+        rw [List.filter_append, (List.filter_eq_nil_iff (l := q :: H2)).2 fun r hr => ?_, List.append_nil]
+        rcases List.mem_cons.1 hr with rfl | hr
+        · simpa [List.contains_iff_mem] using hpr'.2 _ (by simp)
+        · have := List.pairwise_append.1 hpr'.1
+          simpa [List.contains_iff_mem] using (List.pairwise_cons.1 this.2.1).1 r.1 (List.mem_map_of_mem hr)
+      rw [hf1, hf1']
+      refine walkQ_rel (by simp [Cut.unit, level_ne_nil]) (by simp [Cut.unit, level_ne_nil]) ?_
+        ((hc.filter fun r r' hrr => by
+          rw [Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, hrr.1.1, htq.2.1]).map (s := StRel)
+            fun r r' hrr => ⟨hrr.1.2.2, hrr.2⟩).both
+      refine (hX.append (levelRel_blocks (keep_blocks (e ▸ hy) hu) (keep_blocks (e'' ▸ hy') fun p hp => (hR p hp).1)
+        ⟨fun b hb => ?_, fun b' hb' => ?_⟩)).append (levelRel_of_corr (corr_level (.cons hr .nil)))
+      · obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hb
+        obtain ⟨hp, hk⟩ := List.mem_filter.1 hp
+        have hneed := (keep_iff hpre (List.mem_map_of_mem hp)).1 hk
+        obtain ⟨u', hu', hru⟩ := h.both.1 p.1 (e ▸ List.mem_append_left _ (List.mem_map_of_mem hp))
+        have hneed' := needed_corr_imp h hr e e'' hf hf' hn hneed hu' hru
+        obtain ⟨p', hp', rfl⟩ := List.mem_map.1 (needed_sub hneed')
+        exact ⟨p'.2, List.mem_map_of_mem (List.mem_filter.2 ⟨hp', (keep_iff hpre' (List.mem_map_of_mem hp')).2 hneed'⟩),
+          (hR p' hp').2 p hp hru⟩
+      · obtain ⟨p', hp', rfl⟩ := List.mem_map.1 hb'
+        obtain ⟨hp', hk'⟩ := List.mem_filter.1 hp'
+        have hneed' := (keep_iff hpre' (List.mem_map_of_mem hp')).1 hk'
+        obtain ⟨u, hu, hru⟩ := h.both.2 p'.1 (e'' ▸ List.mem_append_left _ (List.mem_map_of_mem hp'))
+        have hneed := needed_corr_imp h.rmSymm (rm_symm _ _ hr) e'' e hf' hf hn' hneed' hu (rm_symm _ _ hru)
+        obtain ⟨p, hp, rfl⟩ := List.mem_map.1 (needed_sub hneed)
+        exact ⟨p.2, List.mem_map_of_mem (List.mem_filter.2 ⟨hp, (keep_iff hpre (List.mem_map_of_mem hp)).2 hneed⟩),
+          (hR p' hp').2 p hp hru⟩
+    rcases hF with rfl | ⟨n, hn, hF⟩
+    · exact ⟨_, (mem_levelFeeds_dep _ _ _ _ _).2 ⟨Bs', m', post', e'', fun p hp => (hR p hp).1,
+        (mem_negFeeds_dep _ _ _ (by simp [level_ne_nil]) _).2 ⟨_, _, _, by simpa using en', hw', .inl rfl⟩⟩, hcut⟩
+    · obtain ⟨n', hn'', hrn⟩ := (negatives_corr htq.2.2).both.1 n hn
+      have enm : negativesOf [m] = (hs1.map fun q => (q.1.2, q.2)).map (·.1) ++ t.2 :: T2.map (·.2) := by
+        rw [negativesOf_eq, ht, List.map_append, eT1]; rfl
+      have hyN := hygiene_restore (hygiene_hist _ _ hw (enm ▸ hygiene_unit hyB)) hn
+      have hyN' := hygiene_restore (hygiene_hist _ _ hw' (en' ▸ hygiene_unit hyB')) hn''
+      have : sizeOf n < sizeOf ms := Nat.lt_of_lt_of_le (Nat.lt_trans (sizeOf_negativesOf _ hn)
+        (sizeOf_negativesOf _ (by rw [enm]; simp))) (sizeOf_unit_le hm)
+      obtain ⟨F', hF', hrF⟩ := exclusions_corr n n' _ _ _ _ G0 G0' hrn hyN hyN' hcut F hF
+      exact ⟨F', (mem_levelFeeds_dep _ _ _ _ _).2 ⟨Bs', m', post', e'', fun p hp => (hR p hp).1,
+        (mem_negFeeds_dep _ _ _ (by simp [level_ne_nil]) _).2 ⟨_, _, _, by simpa using en', hw', .inr ⟨n', hn'', hF'⟩⟩⟩, hrF⟩
+termination_by ms => sizeOf ms
+
+/-! ## The dependent feeds of a specification written again -/
+
+theorem reorders_corr {ms ms' : List Match} : (∃ l, ReordersMatches ms l ∧ l.Perm ms') ↔ Corr RM ms ms' :=
+  (corr_iff_reorders reordersMatches_iff).symm
+
+mutual
+  theorem reordersProjection_symm : ∀ p p', ReordersProjection p p' → ReordersProjection p' p
+    | .fact _, .fact _, h => by simp only [ReordersProjection] at h ⊢; exact h.symm
+    | .composite cs, .composite cs', h => by
+      simp only [ReordersProjection] at h ⊢; exact reordersComponents_symm cs cs' h
+    | .fact _, .composite _, h | .composite _, .fact _, h => by simp [ReordersProjection] at h
+
+  theorem reordersComponents_symm : ∀ cs cs', ReordersComponents cs cs' → ReordersComponents cs' cs
+    | [], [], _ => by simp [ReordersComponents]
+    | [], c :: _, h | c :: _, [], h => by cases c <;> simp [ReordersComponents] at h
+    | c :: cs, c' :: cs', h => by
+      cases c <;> cases c' <;> simp only [ReordersComponents] at h ⊢ <;>
+        first
+        | exact h.elim
+        | exact ⟨h.1.symm, reordersComponents_symm cs cs' h.2⟩
+        | exact ⟨h.1.symm, reorders_corr.2 (reorders_corr.1 h.2.1).rmSymm,
+            reordersProjection_symm _ _ h.2.2.1, reordersComponents_symm cs cs' h.2.2.2⟩
+end
+
+/-- A child specification of a projection written again, and its partner. -/
+theorem children_rel : ∀ (cs cs' : List Component), ReordersComponents cs cs' →
+    ∀ c ∈ (Projection.composite cs).children, ∃ c' ∈ (Projection.composite cs').children,
+      Corr RM c.1 c'.1 ∧ ReordersProjection c.2 c'.2
+  | [], [], _, c, hc => by simp [Projection.children] at hc
+  | [], c :: _, h, _, _ | c :: _, [], h, _, _ => by cases c <;> simp [ReordersComponents] at h
+  | a :: cs, a' :: cs', h, c, hc => by
+    have ih : ∀ c ∈ (Projection.composite cs).children, ∃ c' ∈ (Projection.composite (a' :: cs')).children,
+        Corr RM c.1 c'.1 ∧ ReordersProjection c.2 c'.2 := fun c hc => by
+      have h' : ReordersComponents cs cs' := by
+        cases a <;> cases a' <;> simp only [ReordersComponents] at h <;> first | exact h.elim | exact h.2 | exact h.2.2.2
+      obtain ⟨c', hc', hr⟩ := children_rel cs cs' h' c hc
+      refine ⟨c', ?_, hr⟩
+      simp only [Projection.children, List.filterMap_cons] at hc' ⊢; split <;> simp_all
+    cases a with
+    | specification n ms p =>
+      cases a' with
+      | specification n' ms' p' =>
+        simp only [ReordersComponents] at h
+        simp only [Projection.children, List.filterMap_cons, List.mem_cons] at hc
+        rcases hc with rfl | hc
+        · exact ⟨(ms', p'), by simp [Projection.children], reorders_corr.1 h.2.1, h.2.2.1⟩
+        · exact ih c hc
+      | _ => simp [ReordersComponents] at h
+    | _ => exact ih c hc
+
+/-- A level's feeds, and its partner's, related when the continuations are. -/
+theorem levelFeeds_corr {k k' : List Match → List (List Match)} {ms ms' X X' P P' : List Match} {G0 G0' : List Name}
+    (h : Corr RM ms ms') (hy : Hygiene G0 P [ms]) (hy' : Hygiene G0' P' [ms']) (hX : LevelRel id X X')
+    (hk : ∀ B ∈ levelComp ms, ∀ B' ∈ levelComp ms', LevelRel id B B' →
+      ∀ F ∈ k (P ++ B), ∃ F' ∈ k' (P' ++ B'), LevelRel id F F') :
+    ∀ F ∈ levelFeeds true k X P [] ms, ∃ F' ∈ levelFeeds true k' X' P' [] ms', LevelRel id F F' := fun F hF => by
+  rcases (levelFeeds_mem true k X P [] ms F).1 hF with hF | ⟨B, hB, hF⟩
+  · obtain ⟨F', hF', hr⟩ := exclusions_corr ms ms' X X' P P' G0 G0' h hy hy' hX F hF
+    exact ⟨F', (levelFeeds_mem true k' X' P' [] ms' F').2 (.inl hF'), hr⟩
+  · obtain ⟨B', hB', hrB⟩ := levelComp_corr ms ms' h B hB
+    obtain ⟨F', hF', hr⟩ := hk B hB B' hB' hrB F hF
+    exact ⟨F', (levelFeeds_mem true k' X' P' [] ms' F').2 (.inr ⟨B', hB', hF'⟩), hr⟩
+
+theorem hygiene_comp {G0 : List Name} {P ms rest B : List Match} (h : Hygiene G0 P [ms ++ rest]) (hB : B ∈ levelComp ms) :
+    Hygiene G0 (P ++ B) [rest] := by
+  obtain ⟨Bs, rfl, hu, rfl⟩ := (mem_levelComp ms B).1 hB
+  exact hygiene_units P Bs hu h
+
+/-- **A projection written again has related feeds**, after related partial feeds. -/
+theorem projectionFeeds_corr : ∀ (p p' : Projection) (P P' : List Match) (G0 G0' : List Name), ReordersProjection p p' →
+    LevelRel id P P' → (∀ x ∈ p.paths, Hygiene G0 P [x.1]) → (∀ x ∈ p'.paths, Hygiene G0' P' [x.1]) →
+    ∀ F ∈ projectionFeeds true p P, ∃ F' ∈ projectionFeeds true p' P', LevelRel id F F'
+  | p, p', P, P', G0, G0', hr, hP, hy, hy', F, hF => by
+    rw [projectionFeeds] at hF
+    simp only [List.mem_cons, List.mem_flatMap, List.mem_attach, true_and, Subtype.exists] at hF
+    rcases hF with rfl | ⟨c, hc, hF⟩
+    · exact ⟨P', by rw [projectionFeeds]; exact .head _, hP⟩
+    obtain ⟨c', hc', hrc, hrp⟩ : ∃ c' ∈ p'.children, Corr RM c.1 c'.1 ∧ ReordersProjection c.2 c'.2 := by
+      cases p <;> cases p' <;> simp only [ReordersProjection] at hr
+      · simp [Projection.children] at hc
+      all_goals first | exact hr.elim | exact children_rel _ _ hr c hc
+    have := Projection.sizeOf_children hc
+    have hyc : ∀ y ∈ c.2.paths, Hygiene G0 P [c.1 ++ y.1] := fun y hy0 =>
+      hy _ (mem_paths.2 (.inr ⟨c, hc, y, hy0, rfl⟩))
+    have hyc' : ∀ y ∈ c'.2.paths, Hygiene G0' P' [c'.1 ++ y.1] := fun y hy0 =>
+      hy' _ (mem_paths.2 (.inr ⟨c', hc', y, hy0, rfl⟩))
+    obtain ⟨F', hF', hrF⟩ := levelFeeds_corr (k := projectionFeeds true c.2) (k' := projectionFeeds true c'.2) hrc
+      (by simpa using hyc _ (mem_paths.2 (.inl rfl))) (by simpa using hyc' _ (mem_paths.2 (.inl rfl))) hP
+      (fun B hB B' _ hrB => projectionFeeds_corr c.2 c'.2 (P ++ B) (P' ++ B') G0 G0' hrp (hP.append hrB)
+        (fun y hy0 => hygiene_comp (hyc y hy0) hB) (fun y hy0 => hygiene_comp (hyc' y hy0) ‹_›)) F hF
+    exact ⟨F', by
+      rw [projectionFeeds]
+      exact List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨⟨c', hc'⟩, List.mem_attach _ _, hF'⟩), hrF⟩
+termination_by p => sizeOf p
+
+end JinagaSpec
