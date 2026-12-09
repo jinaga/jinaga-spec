@@ -38,17 +38,7 @@ theorem Hangs.rooted {ts : List Name} {ms : List Match} (h : Hangs ts ms) : Root
   | nil => simp [RootedMatches]
   | @cons ts u cs rest hpc _ _ ihe ihr =>
     obtain ⟨pc, hpc, -⟩ := hpc
-    have hcs : ∀ cs' : List Condition, (∀ e ns, .existential e ns ∈ cs' → RootedMatches ns) → RootedConditions cs' := by
-      intro cs'
-      induction cs' with
-      | nil => intro; simp [RootedConditions]
-      | cons c cs' ih =>
-        intro hr
-        cases c with
-        | path => rw [RootedConditions]; exact ih fun e ns h => hr e ns (.tail _ h)
-        | existential e ns => rw [RootedConditions]; exact ⟨hr e ns (.head _), ih fun e ns h => hr e ns (.tail _ h)⟩
-    rw [RootedMatches]
-    exact ⟨⟨_, hpc, rfl⟩, hcs cs ihe, ihr⟩
+    rw [RootedMatches]; exact ⟨⟨_, hpc, rfl⟩, (rootedConditions_existentials cs).2 ihe, ihr⟩
 
 /-- Every path of a projection each of whose child specifications is rooted is
 rooted. -/
@@ -93,11 +83,7 @@ theorem projectionLevels_hooked (gs : List Name) : ∀ (p : Projection) (enc : L
   | p, enc, X, .mk h1 h2, hX, he, h0, x, hx => by
     rw [projectionLevels] at hx
     obtain ⟨⟨c, hc⟩, -, hx⟩ := List.mem_flatMap.1 hx
-    have hts : X = [] ∨ ∀ t ∈ childTargets gs enc, t ∈ names X := by
-      unfold childTargets
-      split
-      · exact .inl (h0 (List.isEmpty_iff.1 ‹_›))
-      · exact .inr he
+    have hts := childTargets_named (gs := gs) he h0
     have hE : Hooked [] (X ++ level c.1) :=
       (hooked_append _ _ _).2 ⟨hX, (h1 c hc).hooked (hts.imp (fun e => by rw [e]; rfl) id)⟩
     have := Projection.sizeOf_children hc

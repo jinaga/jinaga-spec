@@ -898,34 +898,9 @@ theorem Hangs.split {ts : List Name} {m : Match} {rest : List Match} (h : Hangs 
   | cons hpc ht hr => exact ⟨.cons hpc ht .nil, hr⟩
 
 /-- Flattening keeps a match's conditions but its positive ones. -/
-theorem mem_flattenConditions_keep {c : Condition} : ∀ {cs : List Condition},
-    c ∈ (flattenConditions (fun _ => true) cs).1 ↔ c ∈ cs ∧ c.isPositive = false
-  | [] => by simp [flattenConditions]
-  | c' :: cs => by
-    rw [flattenConditions_cons]
-    have ih := @mem_flattenConditions_keep c cs
-    -- A condition kept stays; a positive one is dropped.
-    have kept : c'.isPositive = false → (c ∈ c' :: (flattenConditions (fun _ => true) cs).1 ↔
-        c ∈ c' :: cs ∧ c.isPositive = false) := fun hp => by
-      simp only [List.mem_cons, ih]
-      constructor
-      · rintro (rfl | ⟨h1, h2⟩)
-        · exact ⟨.inl rfl, hp⟩
-        · exact ⟨.inr h1, h2⟩
-      · rintro ⟨rfl | h1, h2⟩
-        · exact .inl rfl
-        · exact .inr ⟨h1, h2⟩
-    cases c' with
-    | path => exact kept rfl
-    | existential e ms =>
-      cases e
-      · exact kept rfl
-      · simp only [List.mem_cons, ih]
-        constructor
-        · exact fun ⟨h1, h2⟩ => ⟨.inr h1, h2⟩
-        · rintro ⟨rfl | h1, h2⟩
-          · simp [Condition.isPositive] at h2
-          · exact ⟨h1, h2⟩
+theorem mem_flattenConditions_keep {c : Condition} {cs : List Condition} :
+    c ∈ (flattenConditions (fun _ => true) cs).1 ↔ c ∈ cs ∧ c.isPositive = false := by
+  simp [flattenConditions_eq]
 
 /-- What a match's positive conditions lift into its level, each condition's
 level hung from the match: hooked after any labels holding the match. -/
@@ -1087,6 +1062,15 @@ mutual
   decreasing_by neg_decreasing
 end
 
+/-- A child specification's targets are named by its context: the enclosing
+unknowns, or, at the top, the givens, where the context is empty. -/
+theorem childTargets_named {gs enc : List Name} {X : List Match} (he : ∀ e ∈ enc, e ∈ names X)
+    (h0 : enc = [] → X = []) : X = [] ∨ ∀ t ∈ childTargets gs enc, t ∈ names X := by
+  unfold childTargets
+  split
+  · exact .inl (h0 (List.isEmpty_iff.1 ‹_›))
+  · exact .inr he
+
 theorem projectionFeeds_hangs (gs : List Name) :
     ∀ (p : Projection) (enc : List Name) (P : List Match), EachChild (fun enc ms => Hangs (childTargets gs enc) ms) enc p → Hooked [] P →
       (∀ e ∈ enc, e ∈ names P) → (enc = [] → P = []) → ∀ F ∈ projectionFeeds false p P, Hooked [] F
@@ -1103,11 +1087,7 @@ theorem projectionFeeds_hangs (gs : List Name) :
       exact projectionFeeds_hangs gs c.2 enc P h2 hP he h0 F hF
     · refine levelFeeds_hangs (enc ++ names c.1) _ (fun Q hQ hR F hF => projectionFeeds_hangs gs c.2 _ Q
           (h2 c hc) hQ hR (fun h => absurd (List.map_eq_nil_iff.1 (List.append_eq_nil_iff.1 h).2) hc1) F hF)
-        P P [] c.1 _ (h1 c hc) hP ?_ (fun r hr => (List.mem_append.1 hr).imp_left (he r)) F hF
-      unfold childTargets
-      split
-      · exact .inl (h0 (List.isEmpty_iff.1 ‹_›))
-      · exact .inr he
+        P P [] c.1 _ (h1 c hc) hP (childTargets_named he h0) (fun r hr => (List.mem_append.1 hr).imp_left (he r)) F hF
 termination_by p => sizeOf p
 decreasing_by all_goals exact Projection.sizeOf_children ‹_ ∈ _›
 
