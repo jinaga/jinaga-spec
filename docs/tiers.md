@@ -1345,12 +1345,14 @@ joined. Reads still cut as written.
   label's match (`needs_of_used`), and `needed` is closed under needing
   (`mem_needed`). `keep_eq` states what the cut keeps of the partial feed
   as a list: the blocks of the units the unit needs, in order.
-* `excluding_rootedOnce` and `walk_rootedOnce`: every dependent feed is
-  rooted and binds each label once, none a given, which `feedsBy_cover`
-  needs of every feed it reads.
-* Joins (`excluding_partner`, `walk_partner`): each dependent feed keeps
-  some of a feed cut as written (`Sub`), and is scoped. A hooked feed keeps
-  hooked under that (`hooked_sublist`, `hooked_of_sub`): a kept match's path
+* `dependent_partner` (from `excluding_partner`, `walk_partner`): each
+  dependent feed keeps some of a feed cut as written (`Sub`), and is scoped.
+  Both theorems below rest on it.
+* Rootedness (`RootedOnce.of_sub`): every dependent feed is rooted and
+  binds each label once, none a given, which `feedsBy_cover` needs of every
+  feed it reads, because the written feed it keeps some of is
+  (`levelFeeds_rootedOnce`).
+* Joins: a hooked feed keeps hooked under that (`hooked_sublist`, `hooked_of_sub`): a kept match's path
   condition names a match before it in the written feed, that label is in
   the kept feed's scope, and it is not a given, so it is a kept match before
   it. `tierBy_walk_hooked` gives the written feed hooked.
