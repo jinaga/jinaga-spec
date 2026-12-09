@@ -467,12 +467,13 @@ last checked; check the issue before acting on one.
   `contextChainBy_cover`; collected by `contextChains_tier` and
   `contextChains_tier_renamed`; deferral is `feeds_defer`, which needs no
   tier. Measured: jinaga.js 316/362 (+9 over T4), jinaga.net tests 61/75,
-  docs 27/29, vectors 320/550; the written readKey set varies with the
-  writing on 5 of jinaga.js's 9 gains and on 85 of 228 random alias-free
-  T5-only reads (`docs/tiers.md`, T5). Not modelled: jinaga.js's
-  skeleton comparison in `DistributionEngine`; under the jinaga.js-like
-  model (rule feeds as written) every varying read has a refused writing,
-  under `Rule.established` none alias-free does (measured).
+  docs 27/29, vectors 329/559; the written readKey set varies with the
+  writing on 5 of jinaga.js's 9 gains and on 109 of 263 random alias-free
+  T5-only reads (`scripts/measure-tiers/order.mts`, `docs/tiers.md`, T5).
+  Not modelled: jinaga.js's skeleton comparison in `DistributionEngine`;
+  under the jinaga.js-like model (rule feeds as written) every read whose
+  readKeys vary has a refused writing, under `Rule.established` none does
+  but two with an ill-typed roleless join (measured).
 
 - jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
   maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.

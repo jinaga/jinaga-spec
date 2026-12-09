@@ -264,9 +264,10 @@ order of its negative existential conditions (`docs/tiers.md`, T5). A
 replicator that admits a request by comparing its feeds with a rule's must
 therefore accept every writing's feeds, or it may refuse one writing of a
 read it accepts in another. `Rule.established`, which establishes a rule's
-feeds over every writing of the rule, accepted every writing on the
-randomized corpus once its ill-typed joins were retyped; that is measured,
-not proved (`docs/tiers.md`, T5, distribution).
+feeds over every writing of the rule, accepted every writing measured but
+those of two reads with an ill-typed roleless join, which accept them once
+retyped; that is measured (`scripts/measure-tiers/order.mts`), not proved
+(`docs/tiers.md`, T5, distribution).
 
 ## Remaining work
 

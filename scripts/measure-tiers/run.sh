@@ -60,3 +60,16 @@ for c in "${corpora[@]}"; do
   (cd "$port" && "$tsx" "$here/measure.mts" "$port" "$out/corpus-$c.jsonl" "$out/out-$c.json")
 done
 python3 "$here/summarize.py" $(for c in "${corpora[@]}"; do echo "$out/out-$c.json"; done) | tee "$out/summary.txt"
+
+# The fifth tier's order dependence (docs/tiers.md, T5): each specification's
+# writings, the dependent cut and the distribution model, on the corpora, the
+# hand-built T5 specifications beside this script, and 300 random ones from
+# each seed in ORDER_SEEDS (each seed takes several minutes; set it empty to
+# skip them).
+echo "== order dependence (order.mts)"
+(cd "$port" && "$tsx" "$here/order.mts" "$port" 0 1 $(for c in "${corpora[@]}"; do echo "$out/corpus-$c.jsonl"; done) \
+  "$here/t5-hand.jsonl") | tee "$out/order-corpora.txt"
+for seed in ${ORDER_SEEDS-31 32 33 34}; do
+  (cd "$port" && "$tsx" "$here/order.mts" "$port" 300 "$seed") > "$out/order-random-$seed.txt"
+  echo "   random, seed $seed: $out/order-random-$seed.txt"
+done

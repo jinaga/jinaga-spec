@@ -421,9 +421,10 @@ parameter (`contextChainErrorsBy several`; `contextChainErrors` is
 
 **What changed in scope.** The first plan for T5 (the issue's row) was an
 order the canonical order fixes, computed by the client, so that the feeds
-cut as written are the canonical ones. Measured, a structural sort of a
-match's conditions makes them so on every alias-free specification, and
-fails with a roleless join inside a condition (`alias-in-condition`, below).
+cut as written are the canonical ones. A probe of a structural sort of a
+match's conditions (not committed: `docs/findings.md`) found it to make them
+so on every alias-free specification it tried, and to fail with a roleless
+join inside a condition (`alias-in-condition`, below, a vector).
 The user widened the scope instead: **T5 accepts that the order in which
 existential conditions are written changes the set of feeds**, and proves
 what holds for every order. The sort is kept as a measurement in
@@ -485,32 +486,39 @@ have the same feeds. Both fail:
 - Cut as written, the feeds are not canonical on `two-positives-and-negative`,
   `nested-negatives` and `alias-in-condition` (`writtenEqualsCanonical`).
 
-**The cost of order dependence**, measured with the port
-(`buildFeeds` of the specification renamed apart, its readKeys as a set, over
-every writing that reorders each match's existential conditions at every
-depth: every such writing for the corpora, up to 5,000, and for the random
-specifications the writing, its conditions reversed, its path conditions
-last, and six random reorderings):
+**The cost of order dependence**, measured with the port by
+`scripts/measure-tiers/order.mts` (run by `scripts/measure-tiers/run.sh`, or
+on its own: `cd ports/typescript && npx tsx ../../scripts/measure-tiers/order.mts
+"$PWD" <n-random> <seed> [corpus.jsonl ...]`). For each specification T5
+accepts, renamed apart: `buildFeeds` of each writing, its readKeys as a set,
+over every writing that reorders each match's existential conditions at
+every depth, up to 5,000, and otherwise the writing, its conditions
+reversed, its path conditions last and eight random orders. A specification
+with more than 10 existential conditions is not measured (skipped). Measured
+on 2026-12-09, on the corpora of the expression record below, the 33
+hand-built specifications in `scripts/measure-tiers/t5-hand.jsonl`, and 300
+random specifications from each of the seeds 31 to 34
+(`scripts/measure-tiers/random.mts`):
 
-| Corpus | T5 only (not T4) | readKey set varies | Most distinct sets | A writing with more feeds than canonical | A writing with fewer |
+| Corpus | T5 only (not T4), measured | readKey set varies | Most distinct sets | A writing with more keys than canonical | A writing with fewer |
 |---|---|---|---|---|---|
 | jinaga.js test suite | 9 | 5 | 2 | 1 | 0 |
-| jinaga.net tests | 0 | 0 | | | |
-| Docs | 0 | 0 | | | |
-| This repository's vectors | 41 | 22 | 120 | 12 | 0 |
-| Hand-built T5 specifications (isomorphic siblings, nested conditions; not committed) | 29 | 27 | 2 | 3 | 5 |
-| Random T5 specifications, alias-free (4 seeds of 300) | 228 | 85 | 7 | 60 | 41 |
-| Random T5 specifications, with roleless joins in conditions | 589 | 288 | 8 | 207 | 66 |
+| jinaga.net tests | 0 | | | | |
+| Docs | 0 | | | | |
+| This repository's vectors | 57 (1 skipped) | 30 | 120 | 14 | 2 |
+| Hand-built (`t5-hand.jsonl`) | 33 | 27 | 2 | 3 | 5 |
+| Random, alias-free | 263 (4 skipped) | 109 | 18 | 51 | 30 |
+| Random, with roleless joins in conditions | 500 (54 skipped) | 236 | 24 | 122 | 76 |
 
-No writing of any of them had a product feed or level: each of the 896 T5
-specifications, in each writing measured, met `contextChains_tier`. On every
-T4 specification measured (1,046, random and corpus), no writing changed the
-readKey set: T4's
-order dependence is in the text of the feeds, which `sortPaths` removes.
-Cutting each excluding feed at what its condition depends on instead
-(`dependentFeeds`, jinaga-spec#156) made the readKey set the same for every
-writing of every jinaga.js and hand-built T5 specification measured (max 1
-set): the dependence comes from the written cut.
+No writing of any of them had a feed or level that is a product: each of the
+862 T5 specifications measured, in each writing, met `contextChains_tier`.
+On every T4 specification measured (1,045: jinaga.js 307, jinaga.net's
+tests 61, docs 27, vectors 271, random 379), no writing changed the readKey
+set: T4's order dependence is in the text of the feeds, which `sortPaths`
+removes. Cutting each excluding feed at what its condition depends on
+instead (`dependentFeedsOf`, jinaga-spec#156) made the readKey set the same
+for every writing of every specification measured, random ones included:
+the dependence comes from the written cut.
 
 **Distribution.** The repository models the replicator's decision as
 `Policy.shares`/`Policy.distributes` over the request's feeds cut as written
@@ -518,17 +526,22 @@ set): the dependence comes from the written cut.
 which are those of every writing of the rule's share specification
 (`Rule.writingFeeds`, `Rule.established`); there is no model of
 DistributionEngine's skeleton matching. A decision depends on the request
-only through its readKeys (`Policy.shares_readKeys`), so two writings whose
-readKey sets differ can be decided differently. Measured: against a rule
-written as one writing whose feeds are only that writing's (jinaga.js's
-DistributionEngine builds the rule's feeds as written), every T5
-specification whose readKey set varies has a writing the rule's feeds do not
-cover (all 282 random ones, 68 of them alias-free, from 3 seeds of 300). Against `Rule.established`,
-whose writings put a match's conditions in every order its cuts need, no
-alias-free writing was refused; two random specifications with an ill-typed
-roleless join (a match of type `A` joined to one of type `T` by no role)
-were. Reordering conditions is therefore not a generator of `SameRead`
-(`ReadClass.lean`, jinaga-spec#148) under the written cut.
+only through its readKeys (`Policy.shares_readKeys`), which read it collapsed
+and renamed apart, so two writings whose readKeys differ can be decided
+differently. Measured by the same script, reading each writing as the
+replicator does: the readKeys vary between writings of 345 random
+specifications (109 alias-free), 5 of jinaga.js's, 30 vectors and 29
+hand-built ones. Against a rule taken as one writing whose feeds are only
+that writing's (jinaga.js's DistributionEngine builds a rule's feeds as
+written), every one of them has a writing the rule's feeds do not cover.
+Against `Rule.established`, no writing of any of them was refused, but two
+hand-built specifications whose positive conditions hold an ill-typed
+roleless join (a match of type `A` joined to one of type `T` by no role;
+in `t5-hand.jsonl`, with both retyped after them, whose writings all ask
+for the same keys); the rule's writings were not
+enumerated for 153 random specifications and 4 vectors with more than 6
+existential conditions. Reordering conditions is therefore not a generator
+of `SameRead` (`ReadClass.lean`, jinaga-spec#148) under the written cut.
 
 ### Decisions, with their reasons
 
@@ -665,7 +678,7 @@ ones, and it has no product feed).
 
 **T5**, measured on 2026-12-09 on the corpora T4 was measured on (the same
 captures of jinaga.js `df939e5`, jinaga.net `7f2d1cd` and the docs) and on
-this repository's vectors at T5's branch, which add six `context-chain/`
+this repository's vectors at T5's branch, which add ten `context-chain/`
 vectors. Renamed apart, as the client checks it. "Keys ≠ canonical" counts
 the specifications whose feeds cut as written ask for a different `readKey`
 set than `canonFeeds`; "feed products" and "level products" count a written
@@ -677,7 +690,7 @@ accepts.
 | jinaga.js test suite | 362 | 307 | 316 | +9 | 4 | 0 | 0 | 0 |
 | jinaga.net tests | 75 | 61 | 61 | 0 | 0 | 0 | 0 | 0 |
 | Docs | 29 | 27 | 27 | 0 | 0 | 0 | 0 | 0 |
-| Vectors, with T5's `context-chain/` | 550 | 271 | 320 | +49 | 26 | 0 | 0 | 1 |
+| Vectors, with T5's `context-chain/` | 559 | 271 | 329 | +58 | 31 | 0 | 0 | 1 |
 
 T5 refuses, by clause: jinaga.js 46 clause 1, 2 clause 2; jinaga.net 14, 2;
 docs 2, 0; vectors 229, 30. The jinaga.js gains are J112 (`specificationValidationSpec.ts`, "lets

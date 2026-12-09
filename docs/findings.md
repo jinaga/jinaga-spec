@@ -7089,7 +7089,7 @@ apart (`Specification.Apart`):
   as the feed so far, and `dependentFeeds` cuts every excluding feed where
   `buildFeeds` does. Checked, not proved: `dependentFeeds s = buildFeeds s`
   on every chain vector (`checkChainCases`, `Vectors.lean`), and on 2,000
-  random chains apart (12,833 feeds) through the port, with
+  random chains apart (13,908 feeds) through the port, with
   `canonFeedsOf` equal to `writtenFeedsOf` and every one bridged:
   `cd ports/typescript && npx tsx ../../scripts/measure-tiers/random-chains.mts 2000 7`. A proof
   needs `Cut.feed` on a chain to be the feed so far, through the states of
@@ -7322,8 +7322,12 @@ order merges the alias `y` into `x2` (`repeatKey`, `mergeTarget`) and then
 sees two conditions of one shape, while the client's sort sees two of
 different shapes. The user then widened the scope: T5 accepts that the order
 of conditions changes the feeds, and proves what holds for every order.
-`condSortKey` was not changed; the sort is kept as this measurement only
-(`alias-in-condition` is a vector).
+`condSortKey` was not changed, so the probe that changed it is not
+committed: its counts come from a scratch patch of the port's key and from
+the random generator before `scripts/measure-tiers/random.mts` (whose
+seeds converged), and are an indication, not a reproducible figure. What
+stands on its own is the counterexample, kept as the vector
+`alias-in-condition`.
 
 **Found: the written cut makes the feeds depend on the order of a match's
 negative conditions.** Each excluding feed is cut at the feed so far, which
@@ -7331,17 +7335,19 @@ carries the negative conditions written before it as filters: `two-negatives`
 (`a [!E {Close}, !E {Lock}]`) has `{a, Close}` and `{a [!Close], Lock}`
 written one way, `{a, Lock}` and `{a [!Lock], Close}` the other. Of jinaga.js's
 test suite, 5 of the 9 specifications T5 adds have readKey sets that change
-with the order (at most 2 sets); 22 of 41 in the vectors (at most 120). No T4
+with the order (at most 2 sets); 30 of 57 in the vectors (at most 120); 109
+of 263 random alias-free ones and 236 of 500 with roleless joins (at most 18
+and 24; `scripts/measure-tiers/order.mts`, seeds 31 to 34). No T4
 specification's set changes. jinaga.js's `buildFeeds` does the same:
 the jinaga-conformance probe (`probe.mts feeds`, jinaga.js `df939e5`) on
 `two-negatives` written both ways gives `{a, Close}`, `{a [!Close], Lock}`
 and the read itself, against `{a, Lock}`, `{a [!Lock], Close}` and the read.
 Cutting each excluding feed at what its
-condition depends on (`dependentFeeds`) gave one set for every writing of the
-jinaga.js and hand-built T5 specifications measured. Some writing has more
-distinct feeds than the canonical one on 1 jinaga.js specification and 12
-vectors, and some has fewer on random ones: the canonical order is not the
-cheapest.
+condition depends on (`dependentFeeds`) gave one set for every writing of
+every specification measured. Some writing asks for more distinct keys than
+the canonical feeds on 1 jinaga.js specification, 14 vectors and 173 random
+ones, and some for fewer on 2 vectors, 5 hand-built and 106 random ones: the
+canonical order is not the cheapest.
 
 **Found: distribution can decide two writings of one read differently.**
 `Policy.shares` and `Policy.distributes` read a request only through its
@@ -7349,22 +7355,26 @@ readKeys (`Policy.shares_readKeys`), which are those of its feeds cut as
 written, so two writings with different readKey sets can be decided
 differently; reordering conditions is not a generator of `SameRead`, and
 cannot be under the written cut. Against a rule's established feeds (every
-writing of its share specification, `Rule.established`) no alias-free writing
-was refused, measured. Against a rule's feeds as it is written, as jinaga.js's
-DistributionEngine builds them, every T5 specification whose readKey set
-varies has a writing that is refused (282 random). JinagaSpec has no model
+writing of its share specification, `Rule.established`) no writing was
+refused but those of the two ill-typed joins below, measured (192 random
+specifications with varying readKeys checked, 153 with more than 6
+existential conditions not). Against a rule's feeds as it is written, as
+jinaga.js's DistributionEngine builds them, every T5 specification whose
+readKeys vary has a writing that is refused (345 random, 5 jinaga.js, 30
+vectors, 29 hand-built). JinagaSpec has no model
 of DistributionEngine's skeleton matching; this is measured with the port's
 readKeys, not with jinaga.js. That jinaga.js's feeds differ between the
 writings is confirmed (above); that its `DistributionEngine` refuses one of
 them is not, since its skeleton comparison may match the feeds of another
 writing.
 
-**Found, not pursued: an ill-typed roleless join.** Two random
-specifications whose plain positive conditions hold a roleless join between
-matches of different types (`x3: A` joined to `t0: T`) have a writing that
-`Rule.established` does not cover: `Rule.writings` writes plain conditions in
-one place, and collapsing such a read depends on their order. Retyped, every
-writing is covered. Such a join matches no fact.
+**Found, not pursued: an ill-typed roleless join.** Two specifications,
+found at random and kept in `scripts/measure-tiers/t5-hand.jsonl`, whose plain positive conditions hold
+a roleless join between matches of different types (`x3: A` joined to
+`t0: T`) have a writing that `Rule.established` does not cover: `Rule.writings` writes plain conditions in
+one place, and collapsing such a read depends on their order. Retyped (the
+last two lines of that file), every writing asks for the same keys, and is
+covered. Such a join matches no fact.
 
 **Mutants** (`severalMutants`, `Vectors.lean`, and
 `run-context-chain-vectors.ts`), each caught by a vector, the three that
