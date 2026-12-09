@@ -1,0 +1,160 @@
+{"writtenEqualsCanonical": false,
+ "text":
+ "(p1: R, p2: A) {\n    u: A [\n        u->a: A = p2\n    ]\n    x: B [\n        x->u: A = u\n    ]\n    c: A [\n        c = x->c: A\n        c->r: R = p1\n        !E {\n            e: E [\n                e->c: A = c\n            ]\n        }\n    ]\n} => x\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "x"},
+  "matches":
+  [{"unknown": {"type": "A", "name": "u"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "p2"}]},
+   {"unknown": {"type": "B", "name": "x"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "u"}],
+      "labelRight": "u"}]},
+   {"unknown": {"type": "A", "name": "c"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [{"predecessorType": "A", "name": "c"}],
+      "rolesLeft": [],
+      "labelRight": "x"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "p1"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "E", "name": "e"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "c"}],
+          "labelRight": "c"}]}],
+      "exists": false}]}],
+  "given":
+  [{"label": {"type": "R", "name": "p1"}, "conditions": []},
+   {"label": {"type": "A", "name": "p2"}, "conditions": []}]},
+ "source":
+ "jinaga.js connectedDescendantsSpec.ts, \"J! ordered to reach c through x\"; jinaga.net FeedBuilderTest.cs:336",
+ "sortedEqualsCanonical": false,
+ "sorted":
+ {"projection": {"type": "fact", "label": "x"},
+  "matches":
+  [{"unknown": {"type": "A", "name": "u"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "p2"}]},
+   {"unknown": {"type": "B", "name": "x"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "u"}],
+      "labelRight": "u"}]},
+   {"unknown": {"type": "A", "name": "c"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "p1"},
+     {"type": "path",
+      "rolesRight": [{"predecessorType": "A", "name": "c"}],
+      "rolesLeft": [],
+      "labelRight": "x"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "E", "name": "e"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "c"}],
+          "labelRight": "c"}]}],
+      "exists": false}]}],
+  "given":
+  [{"label": {"type": "R", "name": "p1"}, "conditions": []},
+   {"label": {"type": "A", "name": "p2"}, "conditions": []}]},
+ "renamed":
+ {"projection": {"type": "fact", "label": "x"},
+  "matches":
+  [{"unknown": {"type": "A", "name": "u"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "p2"}]},
+   {"unknown": {"type": "B", "name": "x"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "u"}],
+      "labelRight": "u"}]},
+   {"unknown": {"type": "A", "name": "c"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [{"predecessorType": "A", "name": "c"}],
+      "rolesLeft": [],
+      "labelRight": "x"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "p1"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "E", "name": "e"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "c"}],
+          "labelRight": "c"}]}],
+      "exists": false}]}],
+  "given":
+  [{"label": {"type": "R", "name": "p1"}, "conditions": []},
+   {"label": {"type": "A", "name": "p2"}, "conditions": []}]},
+ "reduced":
+ {"projection": {"type": "fact", "label": "x"},
+  "matches":
+  [{"unknown": {"type": "A", "name": "u"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "p2"}]},
+   {"unknown": {"type": "B", "name": "x"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "u"}],
+      "labelRight": "u"}]},
+   {"unknown": {"type": "A", "name": "c"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [{"predecessorType": "A", "name": "c"}],
+      "rolesLeft": [],
+      "labelRight": "x"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "p1"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "E", "name": "e"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "c"}],
+          "labelRight": "c"}]}],
+      "exists": false}]}],
+  "given":
+  [{"label": {"type": "R", "name": "p1"}, "conditions": []},
+   {"label": {"type": "A", "name": "p2"}, "conditions": []}]},
+ "name": "later-match-joins-the-context",
+ "errors": [{"names": ["x", "p1"], "label": "c", "clause": "joinsBefore"}],
+ "description":
+ "Clause 1: a later match joins a given besides the match before it; the canonical order starts elsewhere, and the feeds, sorted, still differ.",
+ "contextChain": false,
+ "apart": true}

@@ -1,6 +1,7 @@
 # Usage: python3 summarize.py out-*.json
 # Prints, per corpus, the first two tiers (the chain rule, `chain`, and the
-# polar chain rule, `polarChain`, with the specifications it adds) and the phase-0
+# polar chain rule, `polarChain`, with the specifications it adds), the fourth
+# (the context-chain rule, `contextChain`), and the phase-0
 # relaxations: how many specifications each accepts, of those buildFeeds
 # accepts, and among them how many have feeds cut as written that differ from
 # the canonical order, or a product feed, and how many the per-specification
@@ -32,8 +33,16 @@ for c, rs in by.items():
     ch = [r for r in acc if not r.get("chain")]
     print(f"  T1 (isChain): accepted {len(ch)}/{len(acc)}; written != canonical {sum(1 for r in ch if r.get('agree') is False)}; "
           f"products {sum(1 for r in ch if r.get('productFree') is False or r.get('bridged') is False)}; timeouts {sum(1 for r in ch if r.get('timeout'))}")
+    t4 = [r for r in acc if not r.get("contextChain")]
+    print(f"  T4 (isContextChain, renamed apart): accepted {len(t4)}/{len(acc)} (+{len([r for r in t4 if r.get('chain')])} over T1, "
+          f"+{len([r for r in t4 if r.get('polarChain')])} over T2; T2 inside T4: {all(not r.get('contextChain') for r in acc if not r.get('polarChain'))}); "
+          f"sorted feeds != canonical {sum(1 for r in t4 if r.get('ctxSorted') is False)}; keys differ {sum(1 for r in t4 if r.get('ctxKeys') is False)}; "
+          f"products {sum(1 for r in t4 if r.get('productFree') is False or r.get('bridged') is False)}; timeouts {sum(1 for r in t4 if r.get('timeout'))}")
+    print("    T4 gains over T2:", [r["source"][:70] for r in t4 if r.get("polarChain")])
     cc = collections.Counter(x for r in acc for x in set(r.get("chain") or []))
     print("  T1 refusals by clause (specifications):", cc.most_common())
+    cc = collections.Counter(x for r in acc for x in set(r.get("contextChain") or []))
+    print("  T4 refusals by clause (specifications):", cc.most_common())
     pc = [r for r in acc if not r.get("polarChain")]
     print(f"  T2 (isPolarChain): accepted {len(pc)}/{len(acc)}; written != canonical {sum(1 for r in pc if r.get('agree') is False)}; "
           f"products {sum(1 for r in pc if r.get('productFree') is False or r.get('bridged') is False)}; timeouts {sum(1 for r in pc if r.get('timeout'))}")
@@ -78,9 +87,9 @@ for c, rs in by.items():
         print("   ", r["source"][:90], {t: ("A" if not r["tiers"][t+"A"] else "") + ("B" if not r["tiers"][t+"B"] else "") for t in tiers if bool(r["tiers"][t+"A"]) != bool(r["tiers"][t+"B"])}, r["tiers"]["strictB"])
 with open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "all.csv"), "w", newline="") as f:
     w = csv.writer(f)
-    w.writerow(["id", "corpus", "source", "givenConditions", "wellFormed", "accepted", "productFree", "bridged", "writtenEqualsCanonical", "timeout", "chainRefusals", "polarChainRefusals"]
+    w.writerow(["id", "corpus", "source", "givenConditions", "wellFormed", "accepted", "productFree", "bridged", "writtenEqualsCanonical", "timeout", "chainRefusals", "polarChainRefusals", "contextChainRefusals"]
                + [t + v for t in tiers for v in "AB"] + ["strictReasonsA", "allReasonsA"])
     for r in rows:
-        w.writerow([r["id"], corpus_of(r), r["source"], r.get("givenConditions"), r.get("wellFormed"), r.get("accepted"), r.get("productFree"), r.get("bridged"), r.get("agree"), r.get("timeout", False), ";".join(r.get("chain") or []), ";".join(r.get("polarChain") or [])]
+        w.writerow([r["id"], corpus_of(r), r["source"], r.get("givenConditions"), r.get("wellFormed"), r.get("accepted"), r.get("productFree"), r.get("bridged"), r.get("agree"), r.get("timeout", False), ";".join(r.get("chain") or []), ";".join(r.get("polarChain") or []), ";".join(r.get("contextChain") or [])]
                    + [not r.get("tiers", {}).get(t + v, ["x"]) for t in tiers for v in "AB"]
                    + [";".join(r.get("tiers", {}).get("strictA", [])), ";".join(r.get("tiers", {}).get("allA", []))])

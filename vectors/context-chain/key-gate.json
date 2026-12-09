@@ -1,0 +1,153 @@
+{"writtenEqualsCanonical": false,
+ "text":
+ "(g: Group) {\n    l: Location [\n        l->group: Group = g\n    ]\n    rc: Record [\n        rc->location: Location = l\n        !E {\n            up: Update [\n                up->record: Record = rc\n                up->location: Location = l\n            ]\n        }\n    ]\n    m: Mark [\n        m->record: Record = rc\n    ]\n} => m\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "Location", "name": "l"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Record", "name": "rc"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Location", "name": "location"}],
+      "labelRight": "l"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Update", "name": "up"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Record", "name": "record"}],
+          "labelRight": "rc"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Location", "name": "location"}],
+          "labelRight": "l"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Mark", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Record", "name": "record"}],
+      "labelRight": "rc"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "source": "jinaga-spec#165",
+ "sortedEqualsCanonical": true,
+ "sorted":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "Location", "name": "l"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Record", "name": "rc"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Location", "name": "location"}],
+      "labelRight": "l"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Update", "name": "up"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Location", "name": "location"}],
+          "labelRight": "l"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Record", "name": "record"}],
+          "labelRight": "rc"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Mark", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Record", "name": "record"}],
+      "labelRight": "rc"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "renamed":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "Location", "name": "l"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Record", "name": "rc"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Location", "name": "location"}],
+      "labelRight": "l"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Update", "name": "up"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Record", "name": "record"}],
+          "labelRight": "rc"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Location", "name": "location"}],
+          "labelRight": "l"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Mark", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Record", "name": "record"}],
+      "labelRight": "rc"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "reduced":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "Location", "name": "l"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Record", "name": "rc"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Location", "name": "location"}],
+      "labelRight": "l"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Update", "name": "up"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Record", "name": "record"}],
+          "labelRight": "rc"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Location", "name": "location"}],
+          "labelRight": "l"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Mark", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Record", "name": "record"}],
+      "labelRight": "rc"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "name": "key-gate",
+ "errors":
+ [{"names": ["l"], "label": "rc", "clause": "namesOnlyHost"},
+  {"names": ["rc", "l"], "label": "up", "clause": "joinsBefore"}],
+ "description":
+ "Clauses 1 and 2: a negative condition's match joins an earlier match of the enclosing level besides its host (the key gate, a later stage). Here, sorted, the feeds are the canonical ones; the rule refuses it as out of scope.",
+ "contextChain": false,
+ "apart": true}

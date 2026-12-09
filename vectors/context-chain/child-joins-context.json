@@ -1,0 +1,167 @@
+{"writtenEqualsCanonical": false,
+ "text":
+ "(g: Group, w: User) {\n    a: Item [\n        a->group: Group = g\n    ]\n    b: Entry [\n        b->item: Item = a\n    ]\n} => {\n    b = b\n    notes = {\n        c: Note [\n            c->entry: Entry = b\n            c->item: Item = a\n            c->author: User = w\n        ]\n    } => c\n}\n",
+ "specification":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "b", "label": "b"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "notes",
+     "matches":
+     [{"unknown": {"type": "Note", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+         "labelRight": "b"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "author"}],
+         "labelRight": "w"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Entry", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "a"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "User", "name": "w"}, "conditions": []}]},
+ "source": "jinaga-spec#165",
+ "sortedEqualsCanonical": true,
+ "sorted":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "b", "label": "b"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "notes",
+     "matches":
+     [{"unknown": {"type": "Note", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "author"}],
+         "labelRight": "w"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+         "labelRight": "b"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Entry", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "a"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "User", "name": "w"}, "conditions": []}]},
+ "renamed":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "b", "label": "b"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "notes",
+     "matches":
+     [{"unknown": {"type": "Note", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+         "labelRight": "b"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "author"}],
+         "labelRight": "w"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Entry", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "a"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "User", "name": "w"}, "conditions": []}]},
+ "reduced":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "b", "label": "b"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "notes",
+     "matches":
+     [{"unknown": {"type": "Note", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+         "labelRight": "b"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "author"}],
+         "labelRight": "w"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Entry", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "a"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "User", "name": "w"}, "conditions": []}]},
+ "name": "child-joins-context",
+ "errors": [],
+ "description":
+ "A child's match joins the last enclosing unknown, an earlier one, and a given.",
+ "contextChain": true,
+ "apart": true}

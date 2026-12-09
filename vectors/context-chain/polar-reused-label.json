@@ -1,0 +1,147 @@
+{"writtenEqualsCanonical": false,
+ "text":
+ "(u: User, t: Topic) {\n    m: Message [\n        m->topic: Topic = t\n        E {\n            x: Reaction [\n                x->message: Message = m\n            ]\n        }\n        !E {\n            x: Read [\n                x->user: User = u\n                x->message: Message = m\n            ]\n        }\n    ]\n} => m\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "Message", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Topic", "name": "topic"}],
+      "labelRight": "t"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Reaction", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+          "labelRight": "m"}]}],
+      "exists": true},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Read", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+          "labelRight": "u"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+          "labelRight": "m"}]}],
+      "exists": false}]}],
+  "given":
+  [{"label": {"type": "User", "name": "u"}, "conditions": []},
+   {"label": {"type": "Topic", "name": "t"}, "conditions": []}]},
+ "source": "jinaga-spec#165",
+ "sortedEqualsCanonical": false,
+ "sorted":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "Message", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Topic", "name": "topic"}],
+      "labelRight": "t"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Read", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+          "labelRight": "u"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+          "labelRight": "m"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Reaction", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+          "labelRight": "m"}]}],
+      "exists": true}]}],
+  "given":
+  [{"label": {"type": "User", "name": "u"}, "conditions": []},
+   {"label": {"type": "Topic", "name": "t"}, "conditions": []}]},
+ "renamed":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "Message", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Topic", "name": "topic"}],
+      "labelRight": "t"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Reaction", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+          "labelRight": "m"}]}],
+      "exists": true},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Read", "name": "x2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+          "labelRight": "u"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+          "labelRight": "m"}]}],
+      "exists": false}]}],
+  "given":
+  [{"label": {"type": "User", "name": "u"}, "conditions": []},
+   {"label": {"type": "Topic", "name": "t"}, "conditions": []}]},
+ "reduced":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "Message", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Topic", "name": "topic"}],
+      "labelRight": "t"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Reaction", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+          "labelRight": "m"}]}],
+      "exists": true},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Read", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+          "labelRight": "u"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+          "labelRight": "m"}]}],
+      "exists": false}]}],
+  "given":
+  [{"label": {"type": "User", "name": "u"}, "conditions": []},
+   {"label": {"type": "Topic", "name": "t"}, "conditions": []}]},
+ "name": "polar-reused-label",
+ "errors": [],
+ "description":
+ "The same, both existential conditions' unknowns named x: a context chain, not apart. Cut as written, sorted or not, its feeds are not the canonical ones; renamed apart, they are (`contextChain_tier_renamed`).",
+ "contextChain": true,
+ "apart": false}

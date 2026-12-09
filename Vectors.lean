@@ -729,6 +729,119 @@ def checkGateCases : IO Unit := do
       throw <| IO.userError s!"no gate vector catches the mutant \"{label}\""
     IO.println s!"  gate mutant \"{label}\": caught by {catches.map (·.name)}"
 
+/-! ## Context-chain vectors (jinaga-spec#165, T4) -/
+
+/-- What a mutant of the context-chain rule changes. Each is a plausible
+wrong rule; some case of `contextChainCases` must decide it otherwise
+(`checkContextChainCases`). -/
+structure ContextMutant where
+  laterJoinsContext : Bool := false
+  keyGate : Bool := false
+  repeatedPath : Bool := false
+  pathFirst : Bool := false
+  onePath : Bool := false
+  hostOnly : Bool := false
+  childNoContext : Bool := false
+  noClause3 : Bool := false
+  oneExistential : Bool := false
+
+/-- The context-chain rule with a mutant's change, on a level whose context
+is `ctx`, whose next match joins one of `targets` and may join `extra`, after
+the matches `earlier` of the level. -/
+partial def ctxMutantMatches (mu : ContextMutant) (ctx extra targets earlier : List Name) : List Match → Bool
+  | [] => true
+  | .mk u cs :: rest =>
+    let ps := pathsOf cs
+    let c1 := ps.any (targets.contains ·.labelRight) &&
+      ps.all (fun pc => targets.contains pc.labelRight || extra.contains pc.labelRight) &&
+      (mu.repeatedPath || decide ps.Nodup) && (!mu.onePath || ps.length == 1) &&
+      (!mu.pathFirst || (cs.dropWhile (·.isPath)).all (!·.isPath))
+    let es := cs.filterMap fun | .existential e ms => some (e, ms) | .path _ => none
+    let c3 := mu.noClause3 || (if mu.oneExistential then es.length ≤ 1
+      else (es.filter (·.1)).length ≤ 1 && (es.filter (!·.1)).length ≤ 1)
+    let inner := (if mu.hostOnly then [] else ctx) ++ (if mu.keyGate then earlier else []) ++ [u.name]
+    let c2 := es.all fun (e, ms) => !ms.isEmpty && (Condition.existential e ms).freeLabels.all inner.contains &&
+      ctxMutantMatches mu inner inner [u.name] [] ms
+    c1 && c2 && c3 && ctxMutantMatches mu ctx (if mu.laterJoinsContext then ctx else []) [u.name] (earlier ++ [u.name]) rest
+
+partial def ctxMutantProjection (mu : ContextMutant) (givens enc : List Name) (p : Projection) : Bool :=
+  p.children.all fun (ms, q) =>
+    let ctx := givens ++ enc
+    ctxMutantMatches mu ctx (if mu.childNoContext then [] else ctx) (childTargets givens enc) [] ms &&
+      ctxMutantProjection mu givens (enc ++ ms.map (·.unknown.name)) q
+
+def ctxMutantIsContextChain (mu : ContextMutant) (c : ConditionedSpecification) : Bool :=
+  let s := reduceGivenConditions (givenConditionsLabel c) c
+  let gs := s.given.map (·.name)
+  ctxMutantMatches mu gs gs gs [] s.matchList && ctxMutantProjection mu gs (s.matchList.map (·.unknown.name)) s.projection
+
+def contextChainMutants : List (String × ContextMutant) := [
+  ("a later match may join the context", { laterJoinsContext := true }),
+  ("an existential condition may join an earlier match of its host's level (the key gate)", { keyGate := true }),
+  ("a path condition may be written twice", { repeatedPath := true }),
+  ("the path conditions must be written first (T1)", { pathFirst := true }),
+  ("a match has one path condition (T1)", { onePath := true }),
+  ("an existential condition joins its host only (T1)", { hostOnly := true }),
+  ("a child joins only what it may join first", { childNoContext := true }),
+  ("no limit on a match's existential conditions", { noClause3 := true }),
+  ("at most one existential condition on a match (T1)", { oneExistential := true })]
+
+def contextChainVector (c : ContextChainCase) : Json :=
+  let s := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
+  Json.mkObj [
+    ("name", c.name), ("description", c.description), ("source", c.source),
+    ("specification", conditionedToJson c.spec), ("text", describeConditioned c.spec),
+    ("reduced", specificationToJson s),
+    ("contextChain", isContextChain s), ("apart", s.isApart),
+    ("sorted", specificationToJson s.sortPaths),
+    ("writtenEqualsCanonical", c.written), ("sortedEqualsCanonical", c.sorted),
+    ("renamed", specificationToJson (withDistinctLabels s)),
+    ("errors", Json.arr (c.errors.map chainErrorToJson).toArray)]
+
+/-- The theorems of `Proofs/ContextChain.lean` and
+`Proofs/ContextChainFeeds.lean` on each case, and each mutant of the rule
+caught by some case. -/
+def checkContextChainCases : IO Unit := do
+  for cl in [ChainClause.joinsBefore, .namesOnlyHost, .onePerPolarity] do
+    unless contextChainCases.any (·.errors.any (·.clause == cl)) do
+      throw <| IO.userError s!"no context-chain vector breaks {repr cl}"
+  unless contextChainCases.any (fun c => !c.written && c.sorted) do
+    throw <| IO.userError "no context-chain vector needs its path conditions sorted"
+  for c in contextChainCases do
+    let s := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
+    let feeds := fun (fs : List Specification) => fs.map describeSpecification
+    let keys := fun (fs : List Specification) => fs.map Specification.readKey
+    unless c.spec.contextChainErrors == c.errors do
+      throw <| IO.userError s!"context-chain case {c.name}: the refusals are not the case's"
+    unless ctxMutantIsContextChain {} c.spec == isContextChain s do
+      throw <| IO.userError s!"context-chain case {c.name}: the unmutated rule decides it otherwise"
+    unless (feeds (buildFeeds s) == feeds (canonFeeds s)) == c.written do
+      throw <| IO.userError s!"context-chain case {c.name}: the feeds cut as written are canonical: {!c.written}"
+    unless (feeds (buildFeeds s.sortPaths) == feeds (canonFeeds s)) == c.sorted do
+      throw <| IO.userError s!"context-chain case {c.name}: the feeds sorted are canonical: {!c.sorted}"
+    -- `Specification.sortPaths_idem`
+    unless describeSpecification s.sortPaths.sortPaths == describeSpecification s.sortPaths do
+      throw <| IO.userError s!"context-chain case {c.name}: sorting twice is not sorting once"
+    if isPolarChain s then
+      -- `Specification.ChainBy.contextChain`, `Specification.ChainBy.sortPaths`
+      unless isContextChain s && describeSpecification s.sortPaths == describeSpecification s.positivesLast do
+        throw <| IO.userError s!"context-chain case {c.name}: a chain that is not a context chain, sorted its positive conditions last"
+    if isContextChain s && s.isApart then
+      -- `contextChain_canonFeeds`, `contextChain_bridged`
+      unless c.sorted && isBridged s do
+        throw <| IO.userError s!"context-chain case {c.name}: sorted, the feeds are not canonical, or one is a product"
+    if isContextChain s && !s.isApart then
+      -- `contextChain_tier_renamed`
+      let t := withDistinctLabels s
+      unless isContextChain t && t.isApart && keys (buildFeeds t.sortPaths) == keys (canonFeeds s) do
+        throw <| IO.userError s!"context-chain case {c.name}: renamed apart, not a context chain apart with the canonical keys"
+  for (label, mu) in contextChainMutants do
+    let catches := contextChainCases.filter fun c =>
+      ctxMutantIsContextChain mu c.spec != isContextChain (reduceGivenConditions (givenConditionsLabel c.spec) c.spec)
+    if catches.isEmpty then
+      throw <| IO.userError s!"no context-chain vector catches the mutant \"{label}\""
+    IO.println s!"  context-chain mutant \"{label}\": caught by {catches.map (·.name)}"
+
 /-! ## Cascade vectors -/
 
 namespace CascadeVectors
@@ -1778,6 +1891,11 @@ def main (args : List String) : IO Unit := do
   checkGateCases
   for c in gateCases do
     IO.FS.writeFile (gateDir / s!"{c.name}.json") ((gateVector c).pretty ++ "\n")
+  let contextChainDir := root / "context-chain"
+  IO.FS.createDirAll contextChainDir
+  checkContextChainCases
+  for c in contextChainCases do
+    IO.FS.writeFile (contextChainDir / s!"{c.name}.json") ((contextChainVector c).pretty ++ "\n")
   let contentDir := root / "content"
   IO.FS.createDirAll contentDir
   checkContentCases

@@ -445,6 +445,27 @@ last checked; check the issue before acting on one.
   281/362 (T1 273; +8 one-match existence checks on the given), nothing
   more elsewhere.
 
+- jinaga-spec#165, T4 (2026-12-08), on
+  `claude/zealous-rubin-dxp9dk-t4-joins`, based on T2's branch.
+  `isContextChain` (`ContextChain.lean`, ported to
+  `ports/typescript/context-chain.ts`, vectors `vectors/context-chain/`): a
+  chain whose first match of each level may also join the level's context,
+  path conditions in any order, none twice, and at most one existential
+  condition of each polarity on a match (T4 contains T2). Normalized by
+  `Specification.sortPaths` (path conditions sorted, the positive condition
+  last), which a client computes from label places and role names. Proved:
+  `contextChain_canonFeeds` (`canonFeeds s = buildFeeds s.sortPaths`),
+  `contextChain_bridged`, `contextChain_tier`, `contextChain_tier_renamed`,
+  and a chain or polar chain is a context chain whose sort only moves its
+  positive conditions last. The canonical-order argument and the hooked walk
+  are proved once (`Proofs/ContextChainFeeds.lean`); T1's and T2's theorems
+  are corollaries (`Proofs/ChainFeeds.lean`). Argued only: an extra join adds
+  no fan-out. Rejected: any match may join the context (V2; feeds differ on
+  jinaga.js's "J! ordered to reach c through x" and
+  `documents-of-one-author`). Out of scope: the key gate. Measured:
+  jinaga.js 307/362, jinaga.net tests 61/75, docs 27/29, vectors 268/536
+  (T2: 278, 57, 22, 215; every T2 acceptance is a T4 one).
+
 - jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
   maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.
   `Specification.canonOrder` (`CanonOrder.lean`) puts every level in one
