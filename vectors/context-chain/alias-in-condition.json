@@ -182,6 +182,6 @@
  "linked": true,
  "errors": [{"names": [], "label": "a", "clause": "onePerPolarity"}],
  "description":
- "T5: two negative conditions of one type, the second holding a roleless join, an alias of its first match. Cut as written, it has other feeds than the canonical ones, in either order, and its two writings have other feeds than each other.",
+ "T5: two negative conditions of one type, the second holding a roleless join, an alias of its first match. Cut as written, it has other feeds than the canonical ones, in either order; its two writings ask for the same keys.",
  "contextChain": false,
  "apart": true}

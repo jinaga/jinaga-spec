@@ -1,0 +1,222 @@
+{"writtenEqualsCanonical": true,
+ "text":
+ "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n} => {\n    a = a\n    entries = {\n        b: Entry [\n            b->item: Item = a\n            !E {\n                d: Close [\n                    d->entry: Entry = b\n                ]\n            }\n            !E {\n                x: Lock [\n                    x->entry: Entry = b\n                ]\n            }\n        ]\n    } => b\n}\n",
+ "specification":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "b"},
+     "name": "entries",
+     "matches":
+     [{"unknown": {"type": "Entry", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Close", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+             "labelRight": "b"}]}],
+         "exists": false},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Lock", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+             "labelRight": "b"}]}],
+         "exists": false}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "source": "jinaga-spec#165",
+ "sortedEqualsCanonical": true,
+ "sorted":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "b"},
+     "name": "entries",
+     "matches":
+     [{"unknown": {"type": "Entry", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Close", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+             "labelRight": "b"}]}],
+         "exists": false},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Lock", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+             "labelRight": "b"}]}],
+         "exists": false}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "severalErrors": [],
+ "several": true,
+ "reversedLinked": true,
+ "reversedKeysEqual": false,
+ "reversed":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "b"},
+     "name": "entries",
+     "matches":
+     [{"unknown": {"type": "Entry", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Lock", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+             "labelRight": "b"}]}],
+         "exists": false},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Close", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+             "labelRight": "b"}]}],
+         "exists": false}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "renamed":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "b"},
+     "name": "entries",
+     "matches":
+     [{"unknown": {"type": "Entry", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Close", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+             "labelRight": "b"}]}],
+         "exists": false},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Lock", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+             "labelRight": "b"}]}],
+         "exists": false}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "reduced":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "b"},
+     "name": "entries",
+     "matches":
+     [{"unknown": {"type": "Entry", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Close", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+             "labelRight": "b"}]}],
+         "exists": false},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Lock", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+             "labelRight": "b"}]}],
+         "exists": false}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "productFree": true,
+ "name": "child-negatives",
+ "linked": true,
+ "errors": [{"names": [], "label": "b", "clause": "onePerPolarity"}],
+ "description":
+ "T5: two negative conditions on a child specification's match; the order dependence reaches child specifications.",
+ "contextChain": false,
+ "apart": true}

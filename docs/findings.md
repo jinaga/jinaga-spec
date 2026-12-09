@@ -7049,7 +7049,7 @@ apart (`Specification.Apart`):
   `sortPaths` is itself with its positive conditions last
   (`Specification.ChainBy.sortPaths`), so `canonBy_contextChain`,
   `contextChain_canonFeeds` and `contextChain_hookedFeeds` give them. The
-  argument above is T4's (`levelOrder_ctx`, `arrange_ctx`, `CtxTail.hostOf`,
+  argument above is T4's (`levelOrder_ctx`, `arrange_ctx`, `ctx_hostOf`,
   `Specification.collapse_sortPaths`, and the walk over `Hangs`).
 * `withDistinctLabels_apart`, `chain_tier_renamed`: the tier is `isApart ∧
   isChain` after reducing and renaming apart. Renaming apart makes a read
@@ -7212,17 +7212,17 @@ every context chain apart:
   joined to the context), no path condition reaches a later match, so each is
   homed where it is written (`homed_backward`), `arrange` sorts it there
   (`arrange_ctx`), and each existential condition is hosted where it is
-  written (`CtxTail.hostOf`), the negative one first.
+  written (`ctx_hostOf`), the negative one first.
 * `contextChain_canonFeeds`: `canonFeeds s = buildFeeds s.sortPaths`, through
   `Specification.inCanonOrder_contextChain`; the sort is idempotent and
   leaves nothing to collapse (a positive and a negative condition never
   share a repeat key, `repeatKey_flag`).
-* `contextChain_bridged`, through `contextChain_hookedFeeds`: no feed is a
-  product. The walk is proved once for `Hangs`, a level each of whose matches
-  has a path condition joining the match before it, each of its existential
-  conditions with a level that hangs from it, which every context chain is
-  (`CtxLevel.hangs`; since T5 this is `contextChainBy_linked` of
-  `s.sortPaths`).
+* `contextChain_bridged`: no feed is a product. The walk is proved once for
+  `Hangs`, a level each of whose matches has a path condition joining the
+  match before it, each of its existential conditions with a level that hangs
+  from it, which every context chain is (`CtxLevel.hangs`). Since T5,
+  `contextChain_bridged` is `contextChainBy_linked` of `s.sortPaths`, and
+  `contextChain_hookedFeeds` is `contextChainBy_hooked` of it.
 * `contextChain_tier`, `contextChain_tier_renamed`: both, from the Bool checks.
 * `Specification.ChainBy.contextChain`, `Specification.ChainBy.sortPaths`: a
   chain or polar chain is a context chain, and sorted it is as written with
@@ -7293,8 +7293,9 @@ Decisions, measurements and the hypothesis table are in `docs/tiers.md`.
 
 **Proved** (`Proofs/ContextChain.lean`, `Proofs/ContextChainFeeds.lean`,
 `Proofs/SeveralConditions.lean`): the check decides the predicate
-(`contextChainErrorsBy_nil_iff`, for either tier; T4's is a corollary through
-`Specification.contextChain_iff`); T4 is inside T5
+(`contextChainErrorsBy_nil_iff`, for either tier; T4's is its `false` case,
+since `Specification.ContextChain` is now defined as `ContextChainBy false`);
+T4 is inside T5
 (`Specification.ContextChain.several`); no feed cut as written is a product,
 in any writing (`contextChainBy_linked`); no level is a product
 (`contextChainBy_productFree`); every match at every depth is rooted
@@ -7368,7 +7369,7 @@ writing is covered. Such a join matches no fact.
 **Mutants** (`severalMutants`, `Vectors.lean`, and
 `run-context-chain-vectors.ts`), each caught by a vector, the three that
 widen the tier where what they accept is a product: T4's clause 3 kept
-(`two-negatives` and three more); a condition's first match may join the
+(`two-negatives` and seven more); a condition's first match may join the
 context instead of its host (`condition-joins-context`); a later match may
 join the context instead of the match before it
 (`later-match-joins-only-the-context`, `condition-level-product`); a

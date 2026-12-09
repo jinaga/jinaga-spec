@@ -459,8 +459,9 @@ last checked; check the issue before acting on one.
   match, in any order. The scope was widened to accept that the order of
   negative conditions changes which feeds are asked for, so the feeds are
   cut as written and nothing is claimed of `canonFeeds`. The check and the
-  walk are general (`CtxLevel several`, `Hangs`); T4's predicate is the
-  `several = false` case (`Specification.contextChain_iff`). Proved, in
+  walk are general (`CtxLevel several`, `Hangs`); T4's predicate is
+  defined as the `several = false` case (`Specification.ContextChain`), so
+  the canonical-order argument reads `CtxLevel false` too. Proved, in
   every writing of an apart T5 read: `contextChainBy_linked`,
   `contextChainBy_productFree`, `contextChainBy_rooted`,
   `contextChainBy_cover`; collected by `contextChains_tier` and

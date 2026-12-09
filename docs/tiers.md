@@ -371,7 +371,7 @@ theorem of this repository.
    could skip the sort; one that compares feeds cannot.
 6. **One argument for all three tiers.** The canonical-order argument
    (`canonBy_contextChain`, through `levelOrder_ctx`, `arrange_ctx`,
-   `CtxTail.hostOf` and `Specification.collapse_sortPaths`) and the walk that
+   `ctx_hostOf` and `Specification.collapse_sortPaths`) and the walk that
    keeps feeds hooked (over `Hangs`) are proved once, in
    `Proofs/ContextChainFeeds.lean`, covering both relaxations: a level's first
    match may join its context (T4), and a match may carry a negative and a
@@ -387,7 +387,7 @@ theorem of this repository.
 7. **T4 contains T2** (stages accumulate). The general argument gives it for
    free: a polar pair is hosted on its match, sorted negative first by
    `arrange` as by `sortPaths`, never collapses (`repeatKey_flag`), and hangs
-   (`HangsTail.pair`). So clause 3 is T2's clause 3' and `sortPaths` moves the
+   (`CtxLevel.hangs`). So clause 3 is T2's clause 3' and `sortPaths` moves the
    positive condition last. The mutant that keeps T1's clause 3 is caught by
    `unread-and-reacted`.
 
@@ -435,9 +435,8 @@ what holds for every order. The sort is kept as a measurement in
 
 - `contextChainErrorsBy_nil_iff`, `isContextChainBy_iff`: the check decides
   `Specification.ContextChainBy several`, for either tier; T4's
-  `contextChainErrors_nil_iff` and `isContextChain_iff` are now corollaries,
-  through `Specification.contextChain_iff` (`s.ContextChain ↔
-  s.ContextChainBy false`).
+  `contextChainErrors_nil_iff` and `isContextChain_iff` are their `false`
+  case, `Specification.ContextChain` being defined as `ContextChainBy false`.
 - `Specification.ContextChain.several`: T4 is inside T5.
 - `contextChainBy_linked`: **no feed cut as written is a product**,
   `∀ f ∈ buildFeeds s, Linked (level f.matchList)`, for every specification
@@ -463,9 +462,11 @@ The walk that keeps feeds hooked (`Hangs`, `Hangs.hooked`,
 `Hangs` now reads a match's existential conditions as a set, any number in
 any order, path conditions anywhere, where it read a list of at most one of
 each polarity written after the path conditions (`HangsTail`, deleted). T4's
-`contextChain_bridged` and `contextChain_hookedFeeds` are corollaries
-(`contextChainBy_linked` of `s.sortPaths`), and `CtxMatches.hangs`,
-`CtxTail.hangs`, `HangsTail.posLast` and `HangsProjection` were deleted.
+`contextChain_hookedFeeds` is a corollary of `contextChainBy_hooked` of
+`s.sortPaths`, and `contextChain_bridged` of `contextChainBy_linked`; and
+`CtxMatches.hangs`, `CtxTail.hangs`, `HangsTail.posLast` and
+`HangsProjection` were deleted, and later `CtxMatches`, `CtxTail` and
+`CtxProjection` themselves (decision 2).
 
 **Not claimed.** That the feeds are the canonical ones, or that two writings
 have the same feeds. Both fail:
@@ -474,8 +475,13 @@ have the same feeds. Both fail:
   excluding feeds `{a, Close}` and `{a [!E {Close}], Lock}`, or `{a, Lock}`
   and `{a [!E {Lock}], Close}`: each excluding feed is cut at the feed so
   far, which carries the conditions written before it. `reversedKeysEqual`
-  is false on it, `two-positives-and-negative`, `nested-negatives` and
-  `alias-in-condition`.
+  is false on it and on `three-negatives`, `negatives-reuse-label` (the same
+  read, its unknowns both named `x`), `negative-beside-nested-negative` (whose
+  two writings ask for 5 and 4 feeds) and `child-negatives` (two negative
+  conditions in a child specification). It is true on
+  `two-positives-and-negative`, `nested-negatives` and `alias-in-condition`:
+  reversing their conditions keeps the keys, though their feeds cut as
+  written are not the canonical ones.
 - Cut as written, the feeds are not canonical on `two-positives-and-negative`,
   `nested-negatives` and `alias-in-condition` (`writtenEqualsCanonical`).
 
@@ -534,9 +540,16 @@ were. Reordering conditions is therefore not a generator of `SameRead`
    of them, and the measurement found no product.
 2. **One predicate for T4 and T5**: `CtxLevel several` reads a match's
    existential conditions as a set and checks clause 3 only unless
-   `several`; T4's `CtxMatches`/`CtxTail` are kept for the canonical-order
-   argument, which reads the tail's shape, and are equivalent to
-   `CtxLevel false` (`Specification.contextChain_iff`).
+   `several`, and `Specification.ContextChain` is `ContextChainBy false`.
+   T4 first had its own family (`CtxMatches`, `CtxTail`, `CtxProjection`),
+   whose tail spelled out the shape the canonical-order argument reads, and
+   about 100 lines of bridges to `CtxLevel false`. Deleting it, the argument
+   reads that shape from one lemma (`tail_shape`: no existential condition,
+   one, or two of opposite polarities), and the lemmas that do not need it
+   (`CtxLevel.get`, `levelOrder_ctx`, `ctx_hostOf`, `CtxLevel.sortIn`,
+   `EachChild.sort`) hold for either tier. `ContextChain.lean` and its three
+   proof files went from 1,882 lines to 1,787, and no T4 theorem's statement
+   changed.
 3. **Clauses 1 and 2 are kept.** The bridged theorem needs less (`Hangs`:
    each match joins the one before it or a target, each condition's level
    joins its host, extra joins anywhere), but T5 is T4 without clause 3, as
@@ -556,7 +569,7 @@ accept has a product feed or level:
 
 | Mutant | Caught by |
 |---|---|
-| T4's clause 3 kept | `two-negatives`, `two-positives-and-negative`, `nested-negatives`, `alias-in-condition` |
+| T4's clause 3 kept | `two-negatives`, `three-negatives`, `negatives-reuse-label`, `negative-beside-nested-negative`, `child-negatives`, `two-positives-and-negative`, `nested-negatives`, `alias-in-condition` |
 | An existential condition's first match may join the context instead of its host | `condition-joins-context` |
 | A later match may join the context instead of the match before it | `later-match-joins-only-the-context`, `condition-level-product` (and T4's two later-join vectors) |
 | An existential condition's level is not checked | `condition-joins-context`, `condition-level-product` |
