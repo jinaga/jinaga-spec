@@ -300,6 +300,11 @@ theorem dropped_settled (hf : Fresh g B) : ∀ (F : List Match) (S : List Name) 
     · simp at hholds
 
 /-- A match with a path condition. -/
+theorem rootedMatches_append {a b : List Match} : RootedMatches (a ++ b) ↔ RootedMatches a ∧ RootedMatches b := by
+  induction a with
+  | nil => simp [RootedMatches]
+  | cons m a ih => obtain ⟨u, cs⟩ := m; simp only [List.cons_append, RootedMatches, ih, and_assoc]
+
 def HasPath (m : Match) : Prop := ∃ c ∈ m.conditions, c.isPath = true
 
 mutual

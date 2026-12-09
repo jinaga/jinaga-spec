@@ -893,11 +893,6 @@ theorem withDistinctLabels_descendant {s : Specification} (h : ∀ d ∈ s.desce
 
 /-! ## Rooted matches -/
 
-theorem rootedMatches_append {a b : List Match} : RootedMatches (a ++ b) ↔ RootedMatches a ∧ RootedMatches b := by
-  induction a with
-  | nil => simp [RootedMatches]
-  | cons m a ih => obtain ⟨u, cs⟩ := m; simp only [List.cons_append, RootedMatches, ih, and_assoc]
-
 mutual
   theorem renameMatches_rooted : ∀ (ρ : Name → Name) (st : RenameState) (ms : List Match),
       RootedMatches ms → RootedMatches (renameMatches ρ st ms).2.1

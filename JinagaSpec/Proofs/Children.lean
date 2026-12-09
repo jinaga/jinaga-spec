@@ -299,7 +299,8 @@ variable {g : Graph} {B : List Fact}
 cut at which each excluding feed covers its condition (`CutInv`), and each
 feed of whose walk is rooted and binds each of its labels once. -/
 theorem feedsBy_cover {s : Specification} {dep : Bool} (hwf : ∀ d ∈ s.descendants, WellFormed d)
-    (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList)
+    (hf : Fresh g B) {env : Env} (henv : Settled B env)
     {Ctx : List Match → List Match → List Match → List Match → Prop}
     (I : CutInv dep (s.given.map (·.name)) (g ++ B) env Ctx) (hC : Ctx [] [] [] s.matchList)
     (hroot : ∀ F ∈ levelFeeds dep (projectionFeeds dep s.projection) [] [] [] s.matchList,
@@ -317,7 +318,7 @@ theorem feedsBy_cover {s : Specification} {dep : Bool} (hwf : ∀ d ∈ s.descen
   rw [paths_segments] at hx
   obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
   have hdy := hpath _ (by rw [paths_segments]; exact List.mem_map_of_mem hy)
-  exact walk_cover (hwf _ hdy).inScope ⟨hd _ hdy, wellNamed_declared _ _ (hwf _ hdy).wellNamed⟩ hf henv I hC
+  exact walk_cover (hwf _ hdy).inScope ⟨hd _ hdy, wellNamed_declared _ _ (hwf _ hdy).wellNamed⟩ (hr _ hdy) hf henv I hC
     (fun F hF => (mem_walk dep s F).2 ⟨y, hy, hF⟩) hall
 
 /-- **The feeds cover the specification.** A replica `g` that holds the givens
@@ -335,7 +336,7 @@ theorem feeds_cover {s : Specification} (hwf : ∀ d ∈ s.descendants, WellForm
     (hf : Fresh g B) {env : Env} (henv : Settled B env)
     (hgiv : ∀ l ∈ s.given, g.has env l = true) (hdel : ∀ id ∈ delivered s (g ++ B) env, Outside B id) :
     ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r :=
-  feedsBy_cover hwf hd hf henv (cutInv_false _ _ _) trivial (fun F hF => by
+  feedsBy_cover hwf hd hr hf henv (cutInv_false _ _ _) trivial (fun F hF => by
     obtain ⟨x, hx, hF⟩ := (mem_walk_false s F).1 hF
     have hdx : (⟨s.given, s.matchList ++ x.1, x.2⟩ : Specification) ∈ s.descendants := List.mem_map_of_mem hx
     exact levelFeeds_rootedOnce (hwf _ hdx) (hd _ hdx) (hr _ hdx) F hF) hgiv hdel
