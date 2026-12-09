@@ -58,6 +58,10 @@ for c, rs in by.items():
     print("  T6 refusals by clause (specifications):", cc.most_common())
     cc = collections.Counter(x for r in acc for x in set(r.get("forkKinds") or []))
     print("  T6 refusals by place (specifications):", cc.most_common())
+    cj = collections.Counter(x for r in acc if r.get("t6RefusedJoined") for x in set(r.get("forkKinds") or []))
+    print("  T6 refusals by place, of them with every written feed and level joined:", cj.most_common())
+    print("  T6 refused with every written feed and level joined:",
+          [f"{r['id']} {r['source'][:60]}" for r in acc if r.get("t6RefusedJoined")])
     print("    T4 gains over T2:", [r["source"][:70] for r in t4 if r.get("polarChain")])
     cc = collections.Counter(x for r in acc for x in set(r.get("chain") or []))
     print("  T1 refusals by clause (specifications):", cc.most_common())

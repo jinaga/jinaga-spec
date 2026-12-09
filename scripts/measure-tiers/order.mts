@@ -41,15 +41,21 @@
 // The sixth tier (T6, forks; docs/tiers.md): a specification the T6 check
 // accepts (`forkErrors`) and the T5 check refuses is tagged T6only. With
 // MATCHES=1, the writings also reorder each level's matches, at every depth,
-// every order that keeps the writing forked (a level of more than 6 matches
-// keeps its order), so that a fork's branches are written either way. For
+// every order that keeps the writing in its reading's own tier (T4's check for
+// a T4 reading, T5's for T5only, T6's for T6only; a level of more than 6
+// matches keeps its order), so that a fork's branches are written either way.
+// Past 5,000 writings the sample adds sixteen random match reorders (each with
+// its conditions shuffled), kept if they stay in the tier, and the reading is
+// counted as sampled; excessExhaustive and excessEveryWritingExhaustive count
+// only the readings whose writings were all enumerated. For
 // each writing it also measures the excess of the written cut (cost.mts):
 // excess (some writing has a feed cut as written whose K is larger than the
 // same feed cut at what its condition depends on), excessEveryWriting (every
 // writing has one: no order removes it), maxExcess, and
 // dependentLengthDiffers (the two cuts list different numbers of feeds).
 // With GEN=forks, the random specifications are forked ones: every match
-// hangs from a target or an earlier match of its level, some with an extra
+// hangs from a target or an earlier match of its level (in a condition or a
+// child, a later one sometimes from a match of its context), some with an extra
 // join to an earlier match or the context, some with existential conditions
 // that name an earlier match of their host's level.
 import { readFileSync } from "node:fs";
@@ -179,7 +185,11 @@ function genForkLevel(depth: number, targets: L[], ctx: L[], n: number): any[] {
   const out: any[] = [], names: L[] = [];
   for (let i = 0; i < n; i++) {
     const type = pick(FTYPES), name = `x${fresh++}`;
-    const on: L = i === 0 ? pick(targets) : (below(2) ? names[names.length - 1] : pick(names));
+    // A later match in a condition or a child may hang from its context's
+    // matches (the host, its level's earlier matches, the enclosing unknowns), never a given.
+    const inScope = ctx.filter(([l]) => l.startsWith("x"));
+    const on: L = i === 0 ? pick(targets) : depth > 0 && inScope.length && below(4) === 0 ? pick(inScope)
+      : (below(2) ? names[names.length - 1] : pick(names));
     const cs: any[] = [hang(on, type)];
     if (below(5) === 0) {
       const pool = i === 0 ? ctx : [...names, ...ctx];
@@ -232,7 +242,16 @@ function* perms<T>(xs: T[]): Generator<T[]> {
   if (xs.length <= 1) { yield xs; return; }
   for (let i = 0; i < xs.length; i++) for (const p of perms([...xs.slice(0, i), ...xs.slice(i + 1)])) yield [xs[i], ...p];
 }
-function allWritings(s: any, cap: number): any[] | null {
+// Each level's matches shuffled, at the top, in every existential condition and in every child.
+function matchReorder(s: any): any {
+  const t = clone(s);
+  const shuffle = (a: any[]) => { for (let i = a.length - 1; i > 0; i--) { const j = below(i + 1); [a[i], a[j]] = [a[j], a[i]]; } };
+  const visit = (ms: any[]) => { shuffle(ms); ms.forEach((m: any) => m.conditions.forEach((c: any) => { if (c.type !== "path") visit(c.matches); })); };
+  const proj = (p: any) => { if (p.type === "composite") p.components.forEach((c: any) => { if (c.type === "specification") { visit(c.matches); proj(c.projection); } }); };
+  visit(t.matches); proj(t.projection);
+  return t;
+}
+function allWritings(s: any, cap: number, keep: (t: any) => boolean): any[] | null {
   const levelW = (ms: any[]): any[][] | null => {
     if (MATCHES && ms.length > 1 && ms.length <= 6) {
       const out: any[][] = [];
@@ -276,10 +295,10 @@ function allWritings(s: any, cap: number): any[] | null {
   };
   const w = levelW(s.matches), ps = projW(s.projection);
   if (!w || !ps || w.length * ps.length > cap) return null;
-  // Only the writings that keep the reading's tier: a reordering that puts a
-  // match before the one it hangs from is not a writing of a forked read.
+  // Only the writings that keep the reading in its own tier: a reordering that
+  // puts a match before the one it hangs from is not a writing of that read.
   const all = w.flatMap(ms => ps.map(p => ({ ...s, matches: ms, projection: p })));
-  return MATCHES ? all.filter(t => forkErrors(clone(t)).length === 0) : all;
+  return MATCHES ? all.filter(t => keep(clone(t))) : all;
 }
 
 /* ---------------- The measurement ---------------- */
@@ -307,8 +326,15 @@ function check(spec: any, corpus: string, source: string) {
   if (existentialCount(ren.matches) > 10) { bump(`${tag}:skipped`); return; }
   if (!isProductFree(clone(ren))) bump(`${tag}:notProductFree`);
   const canon = keys(canonFeedsOf(clone(red)));
-  const ws = allWritings(ren, 5000) ?? [ren, writing(ren, "rev"), writing(ren, "pathsLast"),
-    ...Array.from({ length: 8 }, () => writing(ren, "rand"))];
+  // Each reading's writings are filtered by its own tier's check, not by T6's.
+  const keep = (t: any) => (tier === "T4" ? contextChainErrors(t) : tier === "T5only" ? contextChainErrorsBy(true, t) : forkErrors(t)).length === 0;
+  const exhaustive = allWritings(ren, 5000, keep);
+  if (!exhaustive) bump(`${tag}:sampled`);
+  // Past the cap, a sample: conditions reordered and, with MATCHES, matches
+  // reordered too, keeping only the reorders that stay in the reading's tier.
+  const ws = exhaustive ?? [ren, writing(ren, "rev"), writing(ren, "pathsLast"),
+    ...Array.from({ length: 8 }, () => writing(ren, "rand")),
+    ...(MATCHES ? Array.from({ length: 16 }, () => writing(matchReorder(ren), "rand")).filter(t => keep(clone(t))) : [])];
   const sets = new Set<string>(), dep = new Set<string>();
   let more = false, fewer = false, notLinked = false, excessAny = false, excessAll = true, maxExcess = 0, lenDiff = false;
   for (const w of ws) {
@@ -327,6 +353,8 @@ function check(spec: any, corpus: string, source: string) {
   maxS(`${tag}:writings`, ws.length);
   if (excessAny) bump(`${tag}:excess`);
   if (excessAny && excessAll) bump(`${tag}:excessEveryWriting`);
+  if (excessAny && excessAll && exhaustive) bump(`${tag}:excessEveryWritingExhaustive`);
+  if (excessAny && exhaustive) bump(`${tag}:excessExhaustive`);
   if (excessAny) maxS(`${tag}:maxExcess`, maxExcess);
   if (lenDiff) bump(`${tag}:dependentLengthDiffers`);
   if (excessAny && process.env.LIST) console.log("EXCESS", `${corpus}:${source}`, maxExcess, excessAll ? "every writing" : "");

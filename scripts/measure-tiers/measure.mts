@@ -19,10 +19,11 @@
 // where it accepts, whether every feed cut as written is joined (`t6Linked`),
 // whether its keys are the canonical ones as a set (`t6Keys`), and the excess
 // of the written cut over the cut at what each condition depends on
-// (`t6Excess`, cost.mts), and where each refusal is (`forkKinds`), and, for
-// the stages after them, the reasons the phase-0 classifier (`walkReasons`)
-// refuses it under each relaxation (`tiers`). The classifier reads the
-// specification renamed apart.
+// (`t6Excess`, cost.mts), and where each refusal is (`forkKinds`) and whether
+// a refused one's written feeds and levels are all joined (`t6RefusedJoined`),
+// and, for the stages after them, the reasons the phase-0 classifier
+// (`walkReasons`) refuses it under each relaxation (`tiers`). The classifier
+// reads the specification renamed apart.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -186,28 +187,35 @@ async function feedFacts(reduced: any): Promise<any> {
 const rows: any[] = [];
 // Where a sixth-tier refusal is (`forkKinds`): the kind of level its match is
 // in (top, child, condition), whether it is the level's first match, and, for
-// a later match, whether any of its path conditions joins an earlier match of
-// its level. Renamed apart, a label names one match.
+// a later match, whether any of its path conditions joins a match in scope:
+// an earlier match of its level or, in a condition or a child, a match of its
+// context (the host, the earlier matches of the host's level, the enclosing
+// unknowns). Renamed apart, a label names one match.
 function forkKind(spec: any, e: any): string {
-    const where = new Map<string, { kind: string; index: number; earlier: string[] }>();
-    const walk = (kind: string, ms: any[]) => ms.forEach((m: any, i: number) => {
-        where.set(m.unknown.name, { kind, index: i, earlier: ms.slice(0, i).map((x: any) => x.unknown.name) });
-        for (const c of m.conditions) if (c.type !== "path") walk("condition", c.matches);
+    const where = new Map<string, { kind: string; index: number; inScope: string[] }>();
+    const walk = (kind: string, ms: any[], context: string[]) => ms.forEach((m: any, i: number) => {
+        const earlier = ms.slice(0, i).map((x: any) => x.unknown.name);
+        where.set(m.unknown.name, { kind, index: i, inScope: [...context, ...earlier] });
+        for (const c of m.conditions)
+            if (c.type !== "path") walk("condition", c.matches, [...context, ...earlier, m.unknown.name]);
     });
-    const walkProjection = (p: any) => {
+    const walkProjection = (p: any, enc: string[]) => {
         if (p?.type !== "composite") return;
-        for (const c of p.components) if (c.type === "specification") { walk("child", c.matches); walkProjection(c.projection); }
+        for (const c of p.components) if (c.type === "specification") {
+            walk("child", c.matches, enc);
+            walkProjection(c.projection, [...enc, ...c.matches.map((m: any) => m.unknown.name)]);
+        }
     };
-    walk("top", spec.matches);
-    walkProjection(spec.projection);
+    walk("top", spec.matches, []);
+    walkProjection(spec.projection, spec.matches.map((m: any) => m.unknown.name));
     if (e.clause === "namesOnlyHost") return "condition names a label out of its scope";
     const w = where.get(e.label);
     if (!w) return e.clause;
     if (e.names.length === 0) return `${w.kind}: a match with no path condition`;
     if (w.index === 0) return `${w.kind}: first match joins none of its targets`;
-    return e.names.some((n: string) => w.earlier.includes(n))
+    return e.names.some((n: string) => w.inScope.includes(n))
         ? `${w.kind}: later match joins a label out of scope`
-        : `${w.kind}: later match joins no earlier match of its level`;
+        : `${w.kind}: later match joins no match in scope`;
 }
 
 for (const line of readFileSync(corpusPath, "utf8").split("\n")) {
@@ -242,6 +250,9 @@ for (const line of readFileSync(corpusPath, "utf8").split("\n")) {
     const forkErrs = forkErrors(structuredClone(renamed));
     r.forks = forkErrs.map((e: any) => e.clause);
     r.forkKinds = forkErrs.map((e: any) => forkKind(renamed, e));
+    if (r.accepted && r.forks.length > 0 && !r.timeout)
+        r.t6RefusedJoined = buildFeeds(structuredClone(renamed)).every((f: any) => isLinked(level(f.matches))) &&
+            isProductFree(structuredClone(renamed));
     if (r.accepted && r.forks.length === 0 && !r.timeout) {
         const written = buildFeeds(structuredClone(renamed));
         r.t6Linked = written.every((f: any) => isLinked(level(f.matches)));
