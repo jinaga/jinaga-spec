@@ -1,0 +1,60 @@
+{"writtenEqualsCanonical": true,
+ "text":
+ "(g: Group [\n    !E {\n        d: Close [\n            d->group: Group = g\n        ]\n    }\n]) {\n} => g\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "g"},
+  "matches": [],
+  "given":
+  [{"label": {"type": "Group", "name": "g"},
+    "conditions":
+    [{"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "g"}]}],
+      "exists": false}]}]},
+ "source": "jinaga.js storageConformanceInterleavingSpec.ts",
+ "renamed":
+ {"projection": {"type": "fact", "label": "given"},
+  "matches":
+  [{"unknown": {"type": "Group", "name": "given"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "given"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "reducedBridged": false,
+ "name": "given-condition-alone",
+ "keysAsReduced": true,
+ "gated":
+ {"projection": {"type": "fact", "label": "given"},
+  "matches":
+  [{"unknown": {"type": "Group", "name": "given"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "given"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "gateChain": true,
+ "errors": [],
+ "description":
+ "A condition on the given, no match, the given projected: the projection names the gate.",
+ "bridged": true,
+ "apart": true}

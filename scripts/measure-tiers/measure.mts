@@ -6,8 +6,10 @@
 // `buildFeeds` accepts it, whether its feeds are product-free and bridged and
 // cut as written agree with the canonical order (by `readKey`, in a worker
 // with a time budget), the refusals of the chain rule (`chain`, the first
-// tier, ../../ports/typescript/chain.ts) and of the polar chain rule
-// (`polarChain`, the second), and, for the stages after them, the
+// tier, ../../ports/typescript/chain.ts), of the polar chain rule
+// (`polarChain`, the second), the refusals of the third tier
+// (`gate`, gate.ts; with conditions on a given, the feed facts again on the
+// specification through its gate, `gated`), and, for the stages after them, the
 // reasons the phase-0 classifier (`walkReasons`) refuses it under each
 // relaxation (`tiers`). The classifier reads the specification renamed apart.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -23,6 +25,7 @@ const { readKey } = await imp("established.ts");
 const { reduceGivenConditions } = await imp("inverse-candidates.ts");
 const { withDistinctLabels } = await imp("distinct-labels.ts");
 const { conditionedChainErrors, conditionedPolarChainErrors } = await imp("chain.ts");
+const { gateChainErrors, gateGivenConditions } = await imp("gate.ts");
 
 type Opts = { pos: boolean; gate: boolean; extra: boolean; neg: boolean; fork: boolean; many: boolean; child: "A" | "B" };
 const none: Opts = { pos: false, gate: false, extra: false, neg: false, fork: false, many: false, child: "A" };
@@ -178,6 +181,10 @@ for (const line of readFileSync(corpusPath, "utf8").split("\n")) {
     if (r.accepted) Object.assign(r, await feedFacts(reduced));
     r.chain = conditionedChainErrors(structuredClone(spec)).map((e: any) => e.clause);
     r.polarChain = conditionedPolarChainErrors(structuredClone(spec)).map((e: any) => e.clause);
+    // The third tier: the chain rule through the gate (gate.ts). Where the
+    // gate changes the specification, its feed facts are measured on it.
+    r.gate = gateChainErrors(structuredClone(spec)).map((e: any) => e.clause);
+    if (r.accepted && hadGivenConds) r.gated = await feedFacts(gateGivenConditions(structuredClone(spec)));
     const renamed = withDistinctLabels(structuredClone(reduced));
     const gate = hadGivenConds ? { label: renamed.matches[0].unknown.name, given: renamed.matches[0].conditions[0].labelRight } : undefined;
     r.tiers = {};
