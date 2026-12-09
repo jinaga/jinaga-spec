@@ -1,5 +1,6 @@
 import JinagaSpec.Proofs.Dependent
 import JinagaSpec.Proofs.Children
+import JinagaSpec.Proofs.Forks
 
 /-!
 # The dependent cut covers the read
@@ -592,6 +593,12 @@ theorem walk_rootedOnce {G0 : List Name} : ∀ (segs : List (List Match)) (X P m
       exact walk_rootedOnce segs' _ _ ms' (hB'.next hyB (hrs ms' (.head _))) (fun n hn => hrs n (.tail _ hn)) hyB F hF
 termination_by segs => segs.length
 
+theorem segment_descendant {s : Specification} {y : List (List Match) × Projection} (hy : y ∈ s.projection.segments) :
+    (⟨s.given, s.matchList ++ y.1.flatten, y.2⟩ : Specification) ∈ s.descendants :=
+  List.mem_map_of_mem (f := fun x : List Match × Projection => (⟨s.given, s.matchList ++ x.1, x.2⟩ : Specification))
+    (show (y.1.flatten, y.2) ∈ s.projection.paths by
+      rw [paths_segments]; exact List.mem_map_of_mem (f := fun x => (x.1.flatten, x.2)) hy)
+
 variable {g : Graph} {B : List Fact}
 
 /-- **The dependent cut covers the read.** A replica `g` that holds the givens
@@ -605,17 +612,123 @@ theorem dependentFeeds_cover {s : Specification} (hwf : ∀ d ∈ s.descendants,
     (hf : Fresh g B) {env : Env} (henv : Settled B env)
     (hgiv : ∀ l ∈ s.given, g.has env l = true) (hdel : ∀ id ∈ deliver (dependentFeeds s) (g ++ B) env, Outside B id) :
     ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := by
-  have hdesc : ∀ y ∈ s.projection.segments,
-      (⟨s.given, s.matchList ++ y.1.flatten, y.2⟩ : Specification) ∈ s.descendants := fun y hy =>
-    List.mem_map_of_mem (f := fun x : List Match × Projection => (⟨s.given, s.matchList ++ x.1, x.2⟩ : Specification))
-      (show (y.1.flatten, y.2) ∈ s.projection.paths by
-        rw [paths_segments]; exact List.mem_map_of_mem (f := fun x => (x.1.flatten, x.2)) hy)
-  have hy0 := hdesc _ (by rw [Projection.segments]; exact List.mem_cons_self ..)
+  have hy0 := segment_descendant (s := s) (by rw [Projection.segments]; exact List.mem_cons_self ..)
   refine feedsBy_cover hwf hd hr hf henv (cutInv_dep _ _ _)
     (LevelCtx.top (hygiene_top (hwf _ hy0) (hd _ hy0)) (hr _ hy0)) (fun F hF => ?_) hgiv hdel
   obtain ⟨y, hy, hF⟩ := (mem_walk true s F).1 hF
-  have hdy := hdesc y hy
+  have hdy := segment_descendant hy
   exact walk_rootedOnce y.1 [] [] s.matchList (LevelCtx.top (hygiene_top (hwf _ hdy) (hd _ hdy)) (hr _ hdy))
     (rootedMatches_flatten (rootedMatches_append.1 (hr _ hdy)).2) (by simpa using hygiene_top (hwf _ hdy) (hd _ hdy)) F hF
+
+/-! ## Every dependent feed of a tier is joined -/
+
+/-- Keeping some of a hooked feed's matches, in order, each scoped after those
+kept before it, keeps it hooked. -/
+theorem hooked_sublist {F F' : List Match} (hs : F.Sublist F') :
+    ∀ {A A' T : List Name}, Hooked A' F' → ScopedMatches T F → (∀ y ∈ A' ++ names F', y ∈ T → y ∈ A) →
+      (A' = [] → A = []) → Hooked A F := by
+  induction hs with
+  | slnil => intros; trivial
+  | cons x _ ih =>
+    intro A A' T hH hsc hA h0
+    exact ih hH.2 hsc (fun y hy hyT => hA y (by simpa [names] using hy) hyT) fun h => absurd h (by simp)
+  | @cons_cons l₁ l₂ x _ ih =>
+    intro A A' T hH hsc hA h0
+    obtain ⟨u, cs⟩ := x
+    refine ⟨?_, ih hH.2 hsc.2 (fun y hy hyT => ?_) fun h => absurd h (by simp)⟩
+    · by_cases hA0 : A = []
+      · exact .inl hA0
+      obtain ⟨pc, hpc, hr⟩ := hH.1.resolve_left fun e => hA0 (h0 e)
+      exact .inr ⟨pc, hpc, hA _ (List.mem_append_left _ hr) ((scopedConditions_iff _).1 hsc.1 _ hpc)⟩
+    · rcases List.mem_cons.1 hyT with rfl | hyT
+      · exact List.mem_append_right _ (List.mem_singleton_self _)
+      · have hy' : y ∈ A' ++ names (.mk u cs :: l₂) := by
+          simp only [names, List.map_cons, Match.unknown_mk, List.mem_append, List.mem_cons] at hy ⊢; grind
+        exact List.mem_append_left _ (hA y hy' hyT)
+
+/-- A scoped feed that keeps some of a hooked feed's matches is hooked. -/
+theorem hooked_of_sub {G0 : List Name} {F F' : List Match} (h : Sub F F') (hs : ScopedMatches G0 F)
+    (hG : ∀ x ∈ names F', x ∉ G0) (hH : Hooked [] F') : Hooked [] F := by
+  rw [← hooked_paths] at hH ⊢
+  exact hooked_sublist h.1 hH (scoped_paths hs) (fun y hy hyT => (hG y (by simpa [names_paths] using hy) hyT).elim)
+    fun _ => rfl
+
+/-- Each excluding feed of a level, cut at what its condition depends on, keeps
+some of the one cut as written. -/
+theorem excluding_partner {G0 : List Name} : ∀ (X P ms : List Match), LevelCtx G0 X P [] ms →
+    ∀ X', ∀ F ∈ levelFeeds true (fun _ => []) X P [] ms,
+      ∃ F' ∈ levelFeeds false (fun _ => []) X' P [] ms, Sub F F' ∧ ScopedMatches G0 F
+  | X, P, ms, h, X', F, hF => by
+    obtain ⟨Bs, m, post, e, hu, hF⟩ := (mem_levelFeeds_dep _ _ _ _ _).1 hF
+    rw [e] at h
+    have hm := LevelCtx.steps Bs h hu
+    simp only [List.nil_append] at hF hm
+    have hne : P ++ (Bs.map (·.2)).flatten ++ level [m] ≠ [] := by simp [level_ne_nil]
+    obtain ⟨hist, N, post', en, hw, hF⟩ := (mem_negFeeds_dep _ _ _ hne F).1 hF
+    obtain ⟨hok, hE, hQ, hy, hr⟩ := hm.unit en hw
+    have hN : N ∈ negativesOf [m] := en ▸ List.mem_append_right _ (.head _)
+    have hin : ∀ F', (F' = cutAt false (walkCut (Cut.unit X' (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m) hist)
+        (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist) ++ level N ∨ ∃ ns' ∈ negativesOf N,
+          F' ∈ levelFeeds false (fun _ => []) (cutAt false (walkCut (Cut.unit X' (P ++ (Bs.map (·.2)).flatten)
+            (Bs.map (·.1)) m) hist) (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist) ++ level N)
+            (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist ++ level N) [] ns') →
+        F' ∈ levelFeeds false (fun _ => []) X' P [] ms := fun F' hF' =>
+      (mem_levelFeeds_dep _ _ _ _ _).2 ⟨Bs, m, post, e, hu, by
+        simpa using (mem_negFeeds_dep _ _ _ hne F').2 ⟨hist, N, post', en, hw, hF'⟩⟩
+    rcases hF with rfl | ⟨N', hN', hF⟩
+    · exact ⟨_, hin _ (.inl rfl), hok.sub.append (Sub.refl _), (hE.append (scopedRooted_level hok.cond hr)).1⟩
+    · have : sizeOf N' < sizeOf ms := Nat.lt_of_lt_of_le (Nat.lt_trans (sizeOf_negativesOf _ hN')
+        (sizeOf_negativesOf _ hN)) (sizeOf_unit_le (e ▸ List.mem_append_right _ (.head _)))
+      obtain ⟨F', hF', hs⟩ := excluding_partner _ _ N' (LevelCtx.restore hok hE hQ hy hr hN') _ F hF
+      exact ⟨F', hin _ (.inr ⟨N', hN', hF'⟩), hs⟩
+termination_by _ _ ms => sizeOf ms
+
+/-- Each feed of a level and the levels after it, cut at what each condition
+depends on, keeps some of one cut as written. -/
+theorem walk_partner {G0 : List Name} : ∀ (segs : List (List Match)) (X X' P ms : List Match), LevelCtx G0 X P [] ms →
+    (∀ n ∈ segs, RootedMatches n) → Hygiene G0 P [ms ++ segs.flatten] →
+    ∀ F ∈ levelFeeds true (segK true (fun P => [P]) segs) X P [] ms,
+      ∃ F' ∈ levelFeeds false (segK false (fun P => [P]) segs) X' P [] ms, Sub F F' ∧ ScopedMatches G0 F
+  | segs, X, X', P, ms, h, hrs, hy, F, hF => by
+    rcases (levelFeeds_mem true _ X P [] ms F).1 hF with hF | ⟨B, hB, hF⟩
+    · obtain ⟨F', hF', hs⟩ := excluding_partner X P ms h X' F hF
+      exact ⟨F', (levelFeeds_mem false _ X' P [] ms F').2 (.inl hF'), hs⟩
+    have hyB := hygiene_comp hy hB
+    have hin : ∀ F', F' ∈ segK false (fun P => [P]) segs (P ++ B) →
+        F' ∈ levelFeeds false (segK false (fun P => [P]) segs) X' P [] ms :=
+      fun F' hF' => (levelFeeds_mem false _ X' P [] ms F').2 (.inr ⟨B, hB, hF'⟩)
+    obtain ⟨Bs, e, hu, rfl⟩ := (mem_levelComp ms B).1 hB
+    have hB' := LevelCtx.steps (rest := []) Bs (by simpa [e] using h) hu
+    match segs, hF, hin with
+    | [], hF, hin =>
+      rw [segK, List.mem_singleton] at hF
+      exact ⟨F, hin F (by rw [hF, segK]; exact List.mem_singleton_self _), Sub.refl _, hF ▸ hB'.feed.1⟩
+    | ms' :: segs', hF, hin =>
+      rw [List.flatten_cons] at hyB
+      obtain ⟨F', hF', hs⟩ := walk_partner segs' _ _ _ ms' (hB'.next hyB (hrs ms' (.head _)))
+        (fun n hn => hrs n (.tail _ hn)) hyB F hF
+      exact ⟨F', hin F' hF', hs⟩
+termination_by segs => segs.length
+
+/-- **No feed of a tier, cut at what each condition depends on, is a
+product**: each keeps some of a feed cut as written, scoped, and so is hooked
+as that one is (`tierBy_linked`). -/
+theorem tierBy_dependent_linked {several forks : Bool} {s : Specification} (hc : s.TierBy several forks)
+    (hwf : ∀ d ∈ s.descendants, WellFormed d) (hd : ∀ d ∈ s.descendants, DistinctLabels d) :
+    ∀ f ∈ dependentFeeds s, Linked (level f.matchList) := fun f hf => by
+  have hr := tierBy_rooted hc
+  refine Hooked.linked ?_
+  rw [level, flatten_shape (buildFeedsBy_feedShape true s f hf), hooked_paths]
+  obtain ⟨F, hF, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hf).1
+  obtain ⟨y, hy, hF⟩ := (mem_walk true s F).1 hF
+  have hdy := segment_descendant hy
+  have hyg := hygiene_top (hwf _ hdy) (hd _ hdy)
+  obtain ⟨F', hF', hsub, hsc⟩ := walk_partner y.1 [] [] [] s.matchList (LevelCtx.top hyg (hr _ hdy))
+    (rootedMatches_flatten (rootedMatches_append.1 (hr _ hdy)).2) (by simpa using hyg) F hF
+  have hF'w := (mem_walk false s F').2 ⟨y, hy, hF'⟩
+  obtain ⟨x, hx, hF'x⟩ := (mem_walk_false s F').1 hF'w
+  have hdx : (⟨s.given, s.matchList ++ x.1, x.2⟩ : Specification) ∈ s.descendants := List.mem_map_of_mem hx
+  exact hooked_of_sub hsub hsc (levelFeeds_rootedOnce (hwf _ hdx) (hd _ hdx) (hr _ hdx) F' hF'x).2.2
+    (tierBy_walk_hooked hc F' hF'w)
 
 end JinagaSpec

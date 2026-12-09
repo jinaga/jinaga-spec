@@ -209,24 +209,25 @@ theorem mem_levelComp : ∀ (ms B : List Match),
 on**: at a condition `ns`, after those before it are walked in some state,
 the cut's feed then the condition's level; and the excluding feeds of the
 restoration through a negative condition of `ns`, whose context that is. -/
-theorem mem_negFeeds_dep : ∀ (c : Cut) (Q : List Match) (negs : List (List Match)), Q ≠ [] → ∀ F : List Match,
-    F ∈ negFeeds true (fun _ => []) c Q negs ↔ ∃ hist ns post, negs = hist.map (·.1) ++ ns :: post ∧ Walked hist ∧
-      (F = (walkCut c hist).feed ++ level ns ∨ ∃ ns' ∈ negativesOf ns,
-        F ∈ levelFeeds true (fun _ => []) ((walkCut c hist).feed ++ level ns) (walkQ Q hist ++ level ns) [] ns')
+theorem mem_negFeeds_dep {dep : Bool} : ∀ (c : Cut) (Q : List Match) (negs : List (List Match)), Q ≠ [] → ∀ F : List Match,
+    F ∈ negFeeds dep (fun _ => []) c Q negs ↔ ∃ hist ns post, negs = hist.map (·.1) ++ ns :: post ∧ Walked hist ∧
+      (F = cutAt dep (walkCut c hist) (walkQ Q hist) ++ level ns ∨ ∃ ns' ∈ negativesOf ns,
+        F ∈ levelFeeds dep (fun _ => []) (cutAt dep (walkCut c hist) (walkQ Q hist) ++ level ns) (walkQ Q hist ++ level ns) [] ns')
   | c, Q, [], _, F => by simp [negFeeds]
   | c, Q, ns :: rest, hQ, F => by
     have hl : ∀ ns' ∈ negativesOf ns,
-        (F ∈ levelFeeds true (fun Q' => negFeeds true (fun _ => []) (c.next ns (some (Q'.drop Q.length))) Q' rest)
-            (c.feed ++ level ns) (Q ++ level ns) [] ns' ↔
-          F ∈ levelFeeds true (fun _ => []) (c.feed ++ level ns) (Q ++ level ns) [] ns' ∨
-            ∃ B ∈ levelComp ns', F ∈ negFeeds true (fun _ => []) (c.next ns (some (level ns ++ B))) (Q ++ level ns ++ B) rest) :=
+        (F ∈ levelFeeds dep (fun Q' => negFeeds dep (fun _ => []) (c.next ns (some (Q'.drop Q.length))) Q' rest)
+            (cutAt dep c Q ++ level ns) (Q ++ level ns) [] ns' ↔
+          F ∈ levelFeeds dep (fun _ => []) (cutAt dep c Q ++ level ns) (Q ++ level ns) [] ns' ∨
+            ∃ B ∈ levelComp ns', F ∈ negFeeds dep (fun _ => []) (c.next ns (some (level ns ++ B))) (Q ++ level ns ++ B) rest) :=
       fun ns' _ => by
-        rw [levelFeeds_mem true _ _ _ _ ns' F]
+        rw [levelFeeds_mem dep _ _ _ _ ns' F]
         have hd : ∀ B, (Q ++ level ns ++ B).drop Q.length = level ns ++ B := fun B => by
           rw [List.append_assoc, List.drop_left]
         simp only [hd]
-    have ih := fun c' Q' (hQ' : Q' ≠ []) => mem_negFeeds_dep c' Q' rest hQ' F
-    simp only [negFeeds, ite_true, List.mem_cons, List.mem_append, List.mem_flatMap, List.mem_attach, true_and,
+    have ih := fun c' Q' (hQ' : Q' ≠ []) => mem_negFeeds_dep (dep := dep) c' Q' rest hQ' F
+    rw [negFeeds_cons]
+    simp only [List.mem_cons, List.mem_append, List.mem_flatMap, List.mem_attach, true_and,
       Subtype.exists]
     constructor
     · rintro (rfl | h | ⟨ns', hns', h⟩)
@@ -260,15 +261,15 @@ termination_by _ _ negs => negs.length
 those of each unit's conditions, after the units before it hand on what they
 do. -/
 theorem mem_levelFeeds_dep : ∀ (X P before ms F : List Match),
-    F ∈ levelFeeds true (fun _ => []) X P before ms ↔ ∃ (Bs : List (Match × List Match)) (m : Match) (post : List Match),
+    F ∈ levelFeeds dep (fun _ => []) X P before ms ↔ ∃ (Bs : List (Match × List Match)) (m : Match) (post : List Match),
       ms = Bs.map (·.1) ++ m :: post ∧ (∀ p ∈ Bs, p.2 ∈ unitComp p.1) ∧
-        F ∈ negFeeds true (fun _ => []) (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) m)
+        F ∈ negFeeds dep (fun _ => []) (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) m)
           (P ++ (Bs.map (·.2)).flatten ++ level [m]) (negativesOf [m])
   | X, P, before, [], F => by simp [levelFeeds]
   | X, P, before, m :: rest, F => by
     rw [levelFeeds, show P ++ level [m] = P ++ level [m] from rfl,
-      negFeeds_mem true _ _ P (level [m]) _ (level_ne_nil m) F]
-    simp only [mem_levelFeeds_dep X _ _ rest F]
+      negFeeds_mem dep _ _ P (level [m]) _ (level_ne_nil m) F]
+    simp only [mem_levelFeeds_dep (dep := dep) X _ _ rest F]
     constructor
     · rintro (h | ⟨B, hB, Bs, m0, post, rfl, hw, h⟩)
       · exact ⟨[], m, rest, rfl, nofun, by simpa using h⟩
