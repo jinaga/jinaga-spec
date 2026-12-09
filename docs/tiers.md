@@ -1119,7 +1119,7 @@ children follow (`projectionFeeds_corr`).
 * **Keys need canonicity.** A non-canonical feed has no key (`readKey` is
   `none`), and `LevelRel` does not count repetitions, so the key statement
   assumes it of both writings. On every vector, every dependent feed of an
-  apart writing is canonical (51 of 51 writings), and so on every random one
+  apart writing is canonical (55 of 55 writings), and so on every random one
   `check-feeds dependent` draws (below). That it always holds is not
   proved. The walk carries `Hygiene` (`hygiene_units`, `hygiene_hist`,
   `hygiene_comp`), whose conjuncts are those of `Specification.canonical`
@@ -1142,11 +1142,12 @@ children follow (`projectionFeeds_corr`).
   context, again by the closure. Neither is proved here.
   `check-feeds dependent` (run by `scripts/verify.sh`) screens all three
   claims on random specifications apart (`genFeedSpec`, `genChildSpec`) and
-  their apart reorderings: on seeds 1 to 30, 500 specifications each,
-  30,612 writings (2,243 forked), each on four random graphs with no extra
-  facts and with some, with no counterexample to cover, canonicity or
-  joins. Dropping one dependent feed breaks cover on 389 of 607 writings of
-  seed 1. On the measured corpora (`deliver.mts`), every dependent feed of
+  their apart reorderings, including those that reorder a level nested in
+  a condition or a child specification's: on seeds 1 to 30, 500
+  specifications each, 34,329 writings (2,487 forked), each on four random
+  graphs with no extra facts and with some, with no counterexample to
+  cover, canonicity or joins. Dropping one dependent feed breaks cover 315
+  times on the 720 writings of seed 1 (300 specifications). On the measured corpora (`deliver.mts`), every dependent feed of
   every writing is joined (`dependentNotLinked` is 0), random forks
   included. Cover is also checked on every feed vector (`Vectors.lean`).
 * **K and delivered facts are measured, not proved.** See below.
@@ -1270,13 +1271,20 @@ difference over a history is at most that.
 | `∀ f ∈ dependentFeeds s, f.canonical` (keys only) | `dependentCanonical` | `dependentCanonical_iff` | `dependentCanonical` (`feed-builder.ts`) | none that isolates it: on the vectors, only writings that are not apart have a non-canonical dependent feed, so a port whose `dependentCanonical` is `isApart` passes; no apart counterexample is known (`check-feeds dependent`) |
 
 Each feed vector of a read apart lists up to eight other orders of it
-(`Specification.reorderings`, `FeedCases.lean`), each with `apart`,
+(`Specification.reorderings`, `FeedCases.lean`): its top-level matches in
+other orders, each with its conditions as written and reversed, and, up to
+four, writings apart that reorder one level nested in a condition or one
+level of a child specification, at any depth. Each carries `apart`,
 `reorderOf`, `dependentCanonical`, `sameReadKeys` and
-`sameReadKeysAsWritten`. Of the 47 feed vectors, 41 are of a read apart and
-carry the list, 36 of them with at least one other order: 87 writings, 51
-of them apart. All 51 have the read's dependent keys, and 21 of them have
+`sameReadKeysAsWritten`. Of the 49 feed vectors, 43 are of a read apart and
+carry the list, 39 of them with at least one other order: 91 writings, 55
+of them apart. All 55 have the read's dependent keys, and 23 of them have
 other keys cut as written. The 36 that are not apart have other dependent
-keys. The generator throws if an apart, canonical reordering has other
+keys. `nested-level-reordered` reorders a restoration's level and
+`child-level-reordered` a child specification's; each keeps the dependent
+keys and changes the keys cut as written, and `random-children-2` reorders
+a child's level too. The generator throws if a reordering is not a reorder
+of the read (`isReorderOf`), or if an apart, canonical reordering has other
 dependent keys. The port checks every flag, and `movedIsReorder` on each
 `moved` writing.
 
@@ -1291,6 +1299,11 @@ vector, now also through the other orders:
 | Keep the states of every condition walked before (option 5) | `restoration-cut-from-its-condition`, `documents-unless-linked`, `repeated-condition-counted-twice` and 4 more |
 | Only the matches the unit names, not those they need | `hidden-comment-in-a-folder` |
 | Within a unit, keep only the enclosing matches' states | `needed-sibling-in-a-unit` |
+| Only the top level cut at what each condition depends on; the levels of restorations and child specifications cut as written (new) | `nested-level-reordered`, `child-level-reordered`, `restoration-cut-from-its-condition` |
+
+A port's `isReorderOf` that does not sort the matches of nested levels, or
+of child specifications' levels, fails `nested-level-reordered` and
+`child-level-reordered` (and `random-children-2`).
 
 The other four dependent mutants are unchanged (`docs/findings.md`).
 

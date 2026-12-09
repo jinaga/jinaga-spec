@@ -7574,7 +7574,7 @@ and `tierBy_linked` are stated for `dep = false`. Cover is checked on every
 feed vector. That the dependent cut's K is at most the written cut's, feed
 by feed, is measured on every corpus, not proved. Neither cover, canonicity of every
 dependent feed, nor joins of the dependent feeds of a forked read is proved;
-`check-feeds dependent` screens all three on 30,612 random writings apart
+`check-feeds dependent` screens all three on 34,329 random writings apart
 with no counterexample, and `docs/tiers.md` (T7, decisions) names the two
 invariants of the walk a proof of cover needs. Neither cut delivers a
 superset of the other's facts (`scripts/measure-tiers/deliver.mts`;
@@ -7585,7 +7585,7 @@ restored matches along and can send a fact the dependent cut withholds
 (`a:Item[g=g][!E{y:A[item=a][!E{z:A[a=y]}]}][!E{x:A[item=a]}]`, where
 written's `a y z x` sends a `z` that the dependent `a y z[!E x]` holds
 back). A snapshot overstates the written cut's saving. That every dependent feed of a read apart is
-canonical held on every apart writing in the vectors (51 of 51), and is a
+canonical held on every apart writing in the vectors (55 of 55), and is a
 hypothesis of the key statement, decided by `dependentCanonical`.
 
 **The narrowest true statement, and why `place` is not needed.** The
@@ -7595,11 +7595,12 @@ or on `h2`, where both join `a`, is cut at `h1`'s closure in one writing and
 `h2`'s in the other (the feed vectors' `moved` writings,
 `movedSameKeysUnplaced: false`). Under `Reorders` a condition keeps its
 match, so the cut reads the same host in every writing and needs no
-placement. Dropping apartness also breaks it: of 87 other orders the
+placement. Dropping apartness also breaks it: of 91 other orders the
 vectors list, the 36 that put a match before one it names have other
 dependent keys (`documents-of-one-author`, `documents-unless-linked`,
-`hidden-comment-in-a-folder` and others). The 51 apart ones all keep them,
-while 21 of those change keys cut as written.
+`hidden-comment-in-a-folder` and others). The 55 apart ones all keep them,
+while 23 of those change keys cut as written; they include reorders of a
+restoration's level and of a child specification's level.
 
 **How it was proved.** No transitivity of `LevelRel` was needed. Each
 writing's walk is written out: a level's feeds come from one unit after the

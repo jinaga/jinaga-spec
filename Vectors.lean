@@ -2159,6 +2159,8 @@ def main (args : List String) : IO Unit := do
     -- feed keys, when every dependent feed is canonical (`dependentReadKeys_reorders`).
     if c.spec.isApart then
       for t in c.spec.reorderings do
+        unless c.spec.isReorderOf t do
+          throw <| IO.userError s!"feed case {c.name}: a reordering is not a reorder of the read"
         if t.isApart && c.spec.isReorderOf t && dependentCanonical c.spec && dependentCanonical t &&
             !sameSet ((dependentFeeds c.spec).map Specification.readKey) ((dependentFeeds t).map Specification.readKey) then
           throw <| IO.userError s!"feed case {c.name}: an order apart has other dependent feed keys"

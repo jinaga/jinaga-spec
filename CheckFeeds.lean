@@ -352,6 +352,12 @@ structure DepMutant where
   /-- A restoration's inner levels are cut from the whole feed so far, not
   from the excluding feed at the condition they restore. -/
   restoresFromWhole : Bool := false
+  /-- Only the top level is cut at what each condition depends on: a
+  restoration's levels and a child specification's are cut as written. -/
+  topOnly : Bool := false
+
+/-- The mutant a level below the top is cut with. -/
+def DepMutant.below (mu : DepMutant) : DepMutant := if mu.topOnly then { mu with dependent := false } else mu
 
 mutual
   /-- For each match `flatten` joins into the level, the labels of the
@@ -400,13 +406,13 @@ mutual
       let E := (if mu.dependent then mu.feed c um else Q) ++ level ns
       E :: (depNeg mu k (c.next ns none) um (addLast (.existential false (level ns)) Q) rest ++
         (negativesOf ns).flatMap fun ns' =>
-          depLevel mu (fun Q' => depNeg mu k (c.next ns (some (Q'.drop Q.length))) um Q' rest)
+          depLevel mu.below (fun Q' => depNeg mu k (c.next ns (some (Q'.drop Q.length))) um Q' rest)
             (if mu.restoresFromWhole then Q ++ level ns else E) (Q ++ level ns) [] ns')
 end
 
 partial def depProjection (mu : DepMutant) (p : Projection) (P : List Match) : List (List Match) :=
   P :: p.children.flatMap fun (ms, q) =>
-    if mu.pinsParent then depLevel mu (depProjection mu q) P P [] ms else depLevel mu (depProjection mu q) [] P P ms
+    if mu.pinsParent then depLevel mu.below (depProjection mu q) P P [] ms else depLevel mu.below (depProjection mu q) [] P P ms
 
 def dependentWith (mu : DepMutant) (s : Specification) : List Specification :=
   feedsOf s (depLevel mu (depProjection mu s.projection) [] [] [] s.matchList)
@@ -421,7 +427,8 @@ def depMutants : List (String × DepMutant) := [
   ("dependent: cut at the context and the unit's whole level, unfiltered (#156, option 3)", { wholeLevel := true }),
   ("dependent: keep the states of every condition of the unit walked before (#156, option 5)", { keepsAllStates := true }),
   ("dependent: keep every match of the level written before the unit", { keepsBefore := true }),
-  ("dependent: a restoration's inner levels cut from the whole feed so far", { restoresFromWhole := true })]
+  ("dependent: a restoration's inner levels cut from the whole feed so far", { restoresFromWhole := true }),
+  ("dependent: only the top level cut at what each condition depends on, the levels below cut as written", { topOnly := true })]
 
 /-! ## Canonical placement (jinaga-spec#156, option B)
 
