@@ -1,0 +1,187 @@
+{"writtenEqualsCanonical": false,
+ "text":
+ "(g: G) {\n    a: A [\n        a->g: G = g\n        !E {\n            x: X [\n                x->a: A = a\n            ]\n        }\n        !E {\n            x2: X [\n                x2->a: A = a\n            ]\n            y: X [\n                y = x2\n            ]\n        }\n    ]\n} => a\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]},
+       {"unknown": {"type": "X", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [],
+          "labelRight": "x2"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "source": "jinaga-spec#165",
+ "sortedEqualsCanonical": false,
+ "sorted":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]},
+       {"unknown": {"type": "X", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [],
+          "labelRight": "x2"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "severalErrors": [],
+ "several": true,
+ "reversedLinked": true,
+ "reversedKeysEqual": true,
+ "reversed":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]},
+       {"unknown": {"type": "X", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [],
+          "labelRight": "x2"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "renamed":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]},
+       {"unknown": {"type": "X", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [],
+          "labelRight": "x2"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "reduced":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G", "name": "g"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "X", "name": "x2"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]},
+       {"unknown": {"type": "X", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [],
+          "labelRight": "x2"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
+ "productFree": true,
+ "name": "alias-in-condition",
+ "linked": true,
+ "errors": [{"names": [], "label": "a", "clause": "onePerPolarity"}],
+ "description":
+ "T5: two negative conditions of one type, the second holding a roleless join, an alias of its first match. Cut as written, it has other feeds than the canonical ones, in either order, and its two writings have other feeds than each other.",
+ "contextChain": false,
+ "apart": true}

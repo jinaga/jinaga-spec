@@ -71,6 +71,44 @@
   "given":
   [{"label": {"type": "User", "name": "u"}, "conditions": []},
    {"label": {"type": "Topic", "name": "t"}, "conditions": []}]},
+ "severalErrors": [],
+ "several": true,
+ "reversedLinked": true,
+ "reversedKeysEqual": true,
+ "reversed":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "Message", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Topic", "name": "topic"}],
+      "labelRight": "t"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Read", "name": "rd"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+          "labelRight": "u"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+          "labelRight": "m"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Reaction", "name": "rx"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+          "labelRight": "m"}]}],
+      "exists": true}]}],
+  "given":
+  [{"label": {"type": "User", "name": "u"}, "conditions": []},
+   {"label": {"type": "Topic", "name": "t"}, "conditions": []}]},
  "renamed":
  {"projection": {"type": "fact", "label": "m"},
   "matches":
@@ -139,7 +177,9 @@
   "given":
   [{"label": {"type": "User", "name": "u"}, "conditions": []},
    {"label": {"type": "Topic", "name": "t"}, "conditions": []}]},
+ "productFree": true,
  "name": "unread-and-reacted",
+ "linked": true,
  "errors": [],
  "description":
  "A positive and a negative condition on one match (T2's clause 3'), the positive written first, the negative's match joining a given: sorted, the negative comes first.",

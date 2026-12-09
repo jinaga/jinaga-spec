@@ -87,6 +87,53 @@
           "labelRight": "d2"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "severalErrors":
+ [{"names": ["g", "d1"], "label": "d2", "clause": "joinsBefore"}],
+ "several": false,
+ "reversedLinked": true,
+ "reversedKeysEqual": true,
+ "reversed":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "first", "label": "d1"},
+    {"type": "fact", "name": "second", "label": "d2"}]},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d1"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d1"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Document", "name": "d2"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "path",
+      "rolesRight": [{"predecessorType": "Author", "name": "author"}],
+      "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+      "labelRight": "d1"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Archived", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d2"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "renamed":
  {"projection":
   {"type": "composite",
@@ -171,7 +218,9 @@
           "labelRight": "d2"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "productFree": true,
  "name": "documents-of-one-author",
+ "linked": true,
  "errors": [{"names": ["g", "d1"], "label": "d2", "clause": "joinsBefore"}],
  "description":
  "Clause 1: the second document joins the group, a given, and the first document; sorted, the feeds differ from the canonical ones.",

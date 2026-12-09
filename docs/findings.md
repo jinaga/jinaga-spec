@@ -7219,9 +7219,10 @@ every context chain apart:
   share a repeat key, `repeatKey_flag`).
 * `contextChain_bridged`, through `contextChain_hookedFeeds`: no feed is a
   product. The walk is proved once for `Hangs`, a level each of whose matches
-  has a path condition, among those written first, joining the match before
-  it, then no existential condition, one, or one of each polarity in either
-  order, which a sorted context chain is (`CtxMatches.hangs`).
+  has a path condition joining the match before it, each of its existential
+  conditions with a level that hangs from it, which every context chain is
+  (`CtxLevel.hangs`; since T5 this is `contextChainBy_linked` of
+  `s.sortPaths`).
 * `contextChain_tier`, `contextChain_tier_renamed`: both, from the Bool checks.
 * `Specification.ChainBy.contextChain`, `Specification.ChainBy.sortPaths`: a
   chain or polar chain is a context chain, and sorted it is as written with
@@ -7282,6 +7283,90 @@ jinaga.js's test suite builds that `buildFeeds` accepts (T2: 278, T1: 273),
 536 in this repository's vectors (T2: 215). Every specification T2 accepts,
 T4 accepts. On every one, the sorted specification's feeds cut as written are
 the canonical ones, and none has a product feed.
+
+### The fifth tier: several conditions on a match (jinaga-spec#165, T5, 2026-12-09)
+
+**What it is.** T4 without clause 3 (`Specification.ContextChainBy true`,
+`isContextChainBy true`): any number of existential conditions on a match,
+either polarity, in any order. Feeds are cut as written, with no sort.
+Decisions, measurements and the hypothesis table are in `docs/tiers.md`.
+
+**Proved** (`Proofs/ContextChain.lean`, `Proofs/ContextChainFeeds.lean`,
+`Proofs/SeveralConditions.lean`): the check decides the predicate
+(`contextChainErrorsBy_nil_iff`, for either tier; T4's is a corollary through
+`Specification.contextChain_iff`); T4 is inside T5
+(`Specification.ContextChain.several`); no feed cut as written is a product,
+in any writing (`contextChainBy_linked`); no level is a product
+(`contextChainBy_productFree`); every match at every depth is rooted
+(`contextChainBy_rooted`), so the feeds cover the read
+(`contextChainBy_cover`, from `feeds_cover`), and they defer by `feeds_defer`,
+which needs no tier hypothesis; `contextChains_tier` and `contextChains_tier_renamed` collect
+them from the checks.
+
+**Rejected: a client-computable sort of the conditions, proved to give the
+canonical feeds.** The user's first decision for T5 was to change
+`condSortKey` to compare a recursive structural key before the rank, and
+prove that the written cut of the sorted specification is canonical. Measured
+with the port before proving (the sort as `sortPaths` would apply it, against
+canonical feeds computed with the same changed key): on alias-free random T5
+specifications (373) and on every corpus specification (T4 662, T5 79), the
+readKey sets agreed; with a roleless join inside a condition (850 random
+specifications) they differed on 217 (242 as lists). Rerun with the port's own
+`sortPaths` and `canonFeedsOf`, both with the changed key (4 seeds of 300):
+no difference alias-free (274), 140 of 533 with a roleless join in a
+condition, and none on the corpora. The smallest:
+`(g: G) { a: A [ a->g: G = g, !E { x: X [ x->a: A = a ] }, !E { x2: X [ x2->a: A = a ]  y: X [ y = x2 ] } ] } => a`
+has 2 feeds cut as written in sorted order against 3 canonical: the canonical
+order merges the alias `y` into `x2` (`repeatKey`, `mergeTarget`) and then
+sees two conditions of one shape, while the client's sort sees two of
+different shapes. The user then widened the scope: T5 accepts that the order
+of conditions changes the feeds, and proves what holds for every order.
+`condSortKey` was not changed; the sort is kept as this measurement only
+(`alias-in-condition` is a vector).
+
+**Found: the written cut makes the feeds depend on the order of a match's
+negative conditions.** Each excluding feed is cut at the feed so far, which
+carries the negative conditions written before it as filters: `two-negatives`
+(`a [!E {Close}, !E {Lock}]`) has `{a, Close}` and `{a [!Close], Lock}`
+written one way, `{a, Lock}` and `{a [!Lock], Close}` the other. Of jinaga.js's
+test suite, 5 of the 9 specifications T5 adds have readKey sets that change
+with the order (at most 2 sets); 22 of 41 in the vectors (at most 120). No T4
+specification's set changes. Cutting each excluding feed at what its
+condition depends on (`dependentFeeds`) gave one set for every writing of the
+jinaga.js and hand-built T5 specifications measured. Some writing has more
+distinct feeds than the canonical one on 1 jinaga.js specification and 12
+vectors, and some has fewer on random ones: the canonical order is not the
+cheapest.
+
+**Found: distribution can decide two writings of one read differently.**
+`Policy.shares` and `Policy.distributes` read a request only through its
+readKeys (`Policy.shares_readKeys`), which are those of its feeds cut as
+written, so two writings with different readKey sets can be decided
+differently; reordering conditions is not a generator of `SameRead`, and
+cannot be under the written cut. Against a rule's established feeds (every
+writing of its share specification, `Rule.established`) no alias-free writing
+was refused, measured. Against a rule's feeds as it is written, as jinaga.js's
+DistributionEngine builds them, every T5 specification whose readKey set
+varies has a writing that is refused (282 random). JinagaSpec has no model
+of DistributionEngine's skeleton matching; this is measured with the port's
+readKeys, not with jinaga.js, and is not confirmed against jinaga.js.
+
+**Found, not pursued: an ill-typed roleless join.** Two random
+specifications whose plain positive conditions hold a roleless join between
+matches of different types (`x3: A` joined to `t0: T`) have a writing that
+`Rule.established` does not cover: `Rule.writings` writes plain conditions in
+one place, and collapsing such a read depends on their order. Retyped, every
+writing is covered. Such a join matches no fact.
+
+**Mutants** (`severalMutants`, `Vectors.lean`, and
+`run-context-chain-vectors.ts`), each caught by a vector, the three that
+widen the tier where what they accept is a product: T4's clause 3 kept
+(`two-negatives` and three more); a condition's first match may join the
+context instead of its host (`condition-joins-context`); a later match may
+join the context instead of the match before it
+(`later-match-joins-only-the-context`, `condition-level-product`); a
+condition's level is not checked (`condition-joins-context`,
+`condition-level-product`).
 
 ## Where the proof effort went
 

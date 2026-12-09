@@ -202,7 +202,7 @@ theorem CtxTail.hostOf {X : List Name} {L : List Match} (hd : (declaredMatches L
   have hnd : (names L).Nodup := (names_sublist L).nodup hd
   intro c hc
   obtain ⟨e, n, ns, rfl, hm⟩ := ht.mem c hc
-  have hall := ctx_freeLabels (e := e) hm
+  have hall := ctx_freeLabels (e := e) hm.level
   refine Nat.le_antisymm (hostOf_le fun k' hk' hc' => ?_) (hostOf_ge hk ?_)
   · rcases List.mem_append.1 (hall _ (List.contains_iff_mem.1 hc')) with hx | hx
     · exact absurd (List.mem_map_of_mem (List.getElem_mem hk')) (hX _ hx)
@@ -881,193 +881,147 @@ theorem flatten_shape : ∀ {F : List Match}, FeedShape F → flatten F = F
     simp only [List.nil_append]
     rw [show flattenMatches (fun _ => true) F = flatten F from rfl, flatten_shape fun m hm => h m (.tail _ hm)]
 
-mutual
-  /-- **Each match hangs from one before it**: a level whose next match has
-  path conditions `ps`, written first, one of them joining one of `ts`, then
-  no existential condition, or one, or one of each polarity in either order,
-  each with a level that hangs from the match; each later match hangs from
-  the match before it. A sorted context chain is one (`CtxMatches.hangs`). -/
-  inductive Hangs : List Name → List Match → Prop
-    | nil {ts} : Hangs ts []
-    | cons {ts u tl ms} {ps : List PathCondition} : (∃ pc ∈ ps, pc.labelRight ∈ ts) → HangsTail u.name tl → Hangs [u.name] ms →
-        Hangs ts (.mk u (ps.map .path ++ tl) :: ms)
-
-  inductive HangsTail : Name → List Condition → Prop
-    | nil {h} : HangsTail h []
-    | existential {h e n ns} : Hangs [h] (n :: ns) → HangsTail h [.existential e (n :: ns)]
-    | pair {h e n ns n' ns'} : Hangs [h] (n :: ns) → Hangs [h] (n' :: ns') →
-        HangsTail h [.existential e (n :: ns), .existential (!e) (n' :: ns')]
-end
-
-theorem flattenConditions_paths (ps : List PathCondition) (tl : List Condition) :
-    flattenConditions (fun _ => true) (ps.map .path ++ tl) =
-      (ps.map .path ++ (flattenConditions (fun _ => true) tl).1, (flattenConditions (fun _ => true) tl).2) := by
-  induction ps with
-  | nil => rfl
-  | cons pc ps ih => rw [List.map_cons, List.cons_append, flattenConditions_cons, ih]; rfl
-
-theorem filter_paths (ps : List PathCondition) : (ps.map Condition.path).filter (·.isPath) = ps.map .path :=
-  List.filter_eq_self.2 fun c hc => by obtain ⟨_, -, rfl⟩ := List.mem_map.1 hc; rfl
+/-- **Each match hangs from one before it**: a level whose next match has a
+path condition joining one of `ts`, and any number of existential
+conditions, of either polarity, written anywhere among its conditions, each
+with a level that hangs from the match; each later match hangs from the
+match before it. A context chain is one (`CtxLevel.hangs`), of either tier,
+however its conditions are written. -/
+inductive Hangs : List Name → List Match → Prop
+  | nil {ts} : Hangs ts []
+  | cons {ts u cs ms} : (∃ pc, .path pc ∈ cs ∧ pc.labelRight ∈ ts) →
+      (∀ e ns, .existential e ns ∈ cs → Hangs [u.name] ns) → Hangs [u.name] ms → Hangs ts (.mk u cs :: ms)
 
 theorem Hangs.split {ts : List Name} {m : Match} {rest : List Match} (h : Hangs ts (m :: rest)) :
     Hangs ts [m] ∧ Hangs [m.unknown.name] rest := by
   cases h with
   | cons hpc ht hr => exact ⟨.cons hpc ht .nil, hr⟩
 
-mutual
-  theorem Hangs.hooked {ts : List Name} : ∀ {ms : List Match}, Hangs ts ms → ∀ {A : List Name},
-      (A = [] ∨ ∀ t ∈ ts, t ∈ A) → Hooked A (level ms) ∧ ∀ x ∈ names ms, x ∈ names (level ms)
-    | _, .nil, _, _ => by simp [level, flatten, flattenMatches, Hooked, names]
-    | _, .cons (u := u) (ps := ps) (tl := tl) (ms := rest) hpc ht hr, A, hA => by
-      rw [show Match.mk u (ps.map .path ++ tl) :: rest = [Match.mk u (ps.map .path ++ tl)] ++ rest from rfl, level_append]
-      have h1 := ht.hooked (A := A ++ [u.name]) (u := u) (ps := ps) rfl (List.mem_append_right _ (List.mem_singleton_self _))
-      have hm : Hooked A (level [Match.mk u (ps.map .path ++ tl)]) ∧ u.name ∈ names (level [Match.mk u (ps.map .path ++ tl)]) := by
-        rw [h1.2]
-        obtain ⟨pc, hpc, ht⟩ := hpc
-        refine ⟨⟨hA.imp_right fun h => ⟨pc, List.mem_map_of_mem hpc, h _ ht⟩, h1.1⟩, by simp [names]⟩
-      have h2 := hr.hooked (A := A ++ names (level [Match.mk u (ps.map .path ++ tl)])) (.inr fun t ht => by
-        rw [List.mem_singleton.1 ht]; exact List.mem_append_right _ hm.2)
-      refine ⟨(hooked_append _ _ _).2 ⟨hm.1, h2.1⟩, fun x hx => ?_⟩
-      rw [names_append] at hx ⊢
-      rcases List.mem_append.1 hx with hx | hx
-      · rw [show x = u.name by simpa [names] using hx]; exact List.mem_append_left _ hm.2
-      · exact List.mem_append_right _ (h2.2 x hx)
-
-  theorem HangsTail.hooked {h : Name} : ∀ {tl : List Condition}, HangsTail h tl → ∀ {A : List Name} {u : Label}
-      {ps : List PathCondition}, u.name = h → h ∈ A →
-      Hooked A ((flattenConditions (fun _ => true) tl).2.map Match.paths) ∧
-        level [Match.mk u (ps.map .path ++ tl)] = Match.mk u (ps.map .path) :: (flattenConditions (fun _ => true) tl).2.map Match.paths
-    | _, .nil, _, _, _, _, _ => by
-      rw [level, flatten, flattenMatches_cons, flattenConditions_paths]
-      simp [flattenConditions, flattenMatches, Match.paths, filter_paths, Hooked]
-    | _, .existential (e := e) hm, A, u, ps, hu, hA => by
-      rw [level, flatten, flattenMatches_cons, flattenConditions_paths]
+/-- Flattening keeps a match's conditions but its positive ones. -/
+theorem mem_flattenConditions_keep {c : Condition} : ∀ {cs : List Condition},
+    c ∈ (flattenConditions (fun _ => true) cs).1 ↔ c ∈ cs ∧ c.isPositive = false
+  | [] => by simp [flattenConditions]
+  | c' :: cs => by
+    rw [flattenConditions_cons]
+    have ih := @mem_flattenConditions_keep c cs
+    -- A condition kept stays; a positive one is dropped.
+    have kept : c'.isPositive = false → (c ∈ c' :: (flattenConditions (fun _ => true) cs).1 ↔
+        c ∈ c' :: cs ∧ c.isPositive = false) := fun hp => by
+      simp only [List.mem_cons, ih]
+      constructor
+      · rintro (rfl | ⟨h1, h2⟩)
+        · exact ⟨.inl rfl, hp⟩
+        · exact ⟨.inr h1, h2⟩
+      · rintro ⟨rfl | h1, h2⟩
+        · exact .inl rfl
+        · exact .inr ⟨h1, h2⟩
+    cases c' with
+    | path => exact kept rfl
+    | existential e ms =>
       cases e
-      · simp [flattenConditions, flattenMatches, Match.paths, Condition.isPath, Hooked]
-      · have := (hm.hooked (A := A) (.inr fun t ht => List.mem_singleton.1 ht ▸ hA)).1
-        simp only [level] at this
-        simp [flattenConditions, flattenMatches, Match.paths, Condition.isPath, this]
-    | _, .pair (e := e) hm hm', A, u, ps, hu, hA => by
-      have h1 := (hm.hooked (A := A) (.inr fun t ht => List.mem_singleton.1 ht ▸ hA)).1
-      have h2 := (hm'.hooked (A := A) (.inr fun t ht => List.mem_singleton.1 ht ▸ hA)).1
-      simp only [level] at h1 h2
-      rw [level, flatten, flattenMatches_cons, flattenConditions_paths]
-      cases e <;> simp [flattenConditions, flattenMatches, Match.paths, Condition.isPath, h1, h2]
-end
+      · exact kept rfl
+      · simp only [List.mem_cons, ih]
+        constructor
+        · exact fun ⟨h1, h2⟩ => ⟨.inr h1, h2⟩
+        · rintro ⟨rfl | h1, h2⟩
+          · simp [Condition.isPositive] at h2
+          · exact ⟨h1, h2⟩
 
-mutual
-  theorem Hangs.negatives {ts : List Name} : ∀ {ms : List Match}, Hangs ts ms →
-      ∀ ns ∈ negativesOf ms, ∃ h ∈ names (flatten ms), Hangs [h] ns
-    | _, .nil, ns, hns => by simp [negativesOf, flatten, flattenMatches] at hns
-    | _, .cons (u := u) (ps := ps) (tl := tl) (ms := rest) _ ht hr, ns, hns => by
-      rw [show Match.mk u (ps.map .path ++ tl) :: rest = [Match.mk u (ps.map .path ++ tl)] ++ rest from rfl] at hns ⊢
-      rw [negativesOf_append] at hns
-      rw [flatten_append, names_append]
-      rcases List.mem_append.1 hns with hns | hns
-      · obtain ⟨h, hh, hc⟩ := ht.negatives (u := u) (ps := ps) rfl ns hns
-        exact ⟨h, List.mem_append_left _ hh, hc⟩
-      · obtain ⟨h, hh, hc⟩ := hr.negatives ns hns
-        exact ⟨h, List.mem_append_right _ hh, hc⟩
-
-  theorem HangsTail.negatives {h : Name} : ∀ {tl : List Condition}, HangsTail h tl → ∀ {u : Label}
-      {ps : List PathCondition}, u.name = h → ∀ ns ∈ negativesOf [Match.mk u (ps.map .path ++ tl)],
-        ∃ x ∈ names (flatten [Match.mk u (ps.map .path ++ tl)]), Hangs [x] ns
-    | _, .nil, u, ps, _, ns, hns => by
-      rw [negativesOf, flatten, flattenMatches_cons, flattenConditions_paths] at hns
-      simp [flattenConditions, flattenMatches, Match.negatives] at hns
-    | _, .existential (e := e) (ns := ms') (n := n) hm, u, ps, hu, ns, hns => by
-      rw [negativesOf, flatten, flattenMatches_cons, flattenConditions_paths] at hns
-      rw [flatten, flattenMatches_cons, flattenConditions_paths]
+/-- What a match's positive conditions lift into its level, each condition's
+level hung from the match: hooked after any labels holding the match. -/
+theorem lifted_hooked {h : Name} : ∀ {cs : List Condition},
+    (∀ e ns, .existential e ns ∈ cs → ∀ A : List Name, h ∈ A → Hooked A (level ns)) →
+    ∀ A : List Name, h ∈ A → Hooked A ((flattenConditions (fun _ => true) cs).2.map Match.paths)
+  | [], _, _, _ => by simp [flattenConditions, Hooked]
+  | c :: cs, ih, A, hA => by
+    rw [flattenConditions_cons]
+    have ih' := lifted_hooked (cs := cs) fun e ns hm => ih e ns (.tail _ hm)
+    cases c with
+    | path => exact ih' A hA
+    | existential e ms =>
       cases e
-      · simp [flattenConditions, flattenMatches, Match.negatives] at hns
-        subst hns
-        exact ⟨u.name, by simp [names], hu ▸ hm⟩
-      · simp only [flattenConditions, flattenMatches, List.append_nil, ite_true] at hns ⊢
-        obtain ⟨x, hx, hc⟩ := hm.negatives ns (by simpa [negativesOf, Match.negatives] using hns)
-        exact ⟨x, by simp [names] at hx ⊢; exact .inr hx, hc⟩
-    | _, .pair (e := e) hm hm', u, ps, hu, ns, hns => by
-      -- Either order flattens to the negative condition on `u`, then the positive one's level.
-      have key : ∀ F N P, Hangs [u.name] N →
-          (∀ ns ∈ negativesOf P, ∃ x ∈ names (flatten P), Hangs [x] ns) →
-          flatten F = .mk u (ps.map .path ++ [.existential false N]) :: flatten P →
-          ∀ ns ∈ negativesOf F, ∃ x ∈ names (flatten F), Hangs [x] ns := by
-        intro F N P hN hP hF ns hns
-        rw [negativesOf, hF] at hns
-        rw [hF]
-        simp only [List.flatMap_cons, Match.negatives, List.filterMap_append, List.filterMap_cons, List.filterMap_nil,
-          List.mem_append, List.mem_singleton] at hns
-        rcases hns with (hns | rfl) | hns
-        · simp [List.filterMap_map] at hns
-        · exact ⟨u.name, by simp [names], hN⟩
-        · obtain ⟨x, hx, hc⟩ := hP ns hns
-          exact ⟨x, by simp only [names, List.map_cons, List.mem_cons]; exact .inr hx, hc⟩
-      have hf : ∀ (a : Bool) N P, flatten [Match.mk u (ps.map .path ++ [.existential a N, .existential (!a) P])] =
-          .mk u (ps.map .path ++ [.existential false (if a then P else N)]) :: flatten (if a then N else P) := by
-        intro a N P
-        rw [flatten, flattenMatches_cons, flattenConditions_paths]
-        cases a <;> simp [flattenConditions, flattenMatches]
-      cases e
-      · exact key _ _ _ (hu ▸ hm) hm'.negatives (hf false _ _) ns hns
-      · exact key _ _ _ (hu ▸ hm') hm.negatives (hf true _ _) ns hns
-end
+      · exact ih' A hA
+      · rw [List.map_append, hooked_append]
+        exact ⟨ih _ _ (.head _) A hA, ih' _ (List.mem_append_left _ hA)⟩
 
-/-- Moving a positive condition last keeps a tail hanging. -/
-theorem HangsTail.posLast {h : Name} {fl : List Condition} (ht : HangsTail h fl) : HangsTail h (positivesLast fl) := by
-  cases ht with
+/-- The negative conditions in what a match's positive conditions lift into its
+level are those of their levels, each hung from one of their matches. -/
+theorem lifted_negatives : ∀ {cs : List Condition},
+    (∀ e ns, .existential e ns ∈ cs → ∀ ns' ∈ negativesOf ns, ∃ x ∈ names (flatten ns), Hangs [x] ns') →
+    ∀ ns' ∈ (flattenConditions (fun _ => true) cs).2.flatMap Match.negatives,
+      ∃ x ∈ names (flattenConditions (fun _ => true) cs).2, Hangs [x] ns'
+  | [], _ => by simp [flattenConditions]
+  | c :: cs, ih => by
+    rw [flattenConditions_cons]
+    have ih' := lifted_negatives (cs := cs) fun e ns hm => ih e ns (.tail _ hm)
+    cases c with
+    | path => exact ih'
+    | existential e ms =>
+      cases e
+      · exact ih'
+      · intro ns' hns
+        rw [List.flatMap_append] at hns
+        rw [names_append]
+        rcases List.mem_append.1 hns with hns | hns
+        · obtain ⟨x, hx, hc⟩ := ih _ _ (.head _) ns' hns
+          exact ⟨x, List.mem_append_left _ hx, hc⟩
+        · obtain ⟨x, hx, hc⟩ := ih' ns' hns
+          exact ⟨x, List.mem_append_right _ hx, hc⟩
+
+theorem level_single (u : Label) (cs : List Condition) : level [.mk u cs] =
+    .mk u ((flattenConditions (fun _ => true) cs).1.filter (·.isPath)) ::
+      (flattenConditions (fun _ => true) cs).2.map Match.paths := by
+  simp [level, flatten, flattenMatches_cons, flattenMatches, Match.paths]
+
+/-- **A level that hangs is hooked** after any labels holding its targets. -/
+theorem Hangs.hooked {ts : List Name} {ms : List Match} (h : Hangs ts ms) :
+    ∀ {A : List Name}, (A = [] ∨ ∀ t ∈ ts, t ∈ A) → Hooked A (level ms) := by
+  induction h with
+  | nil => intro _ _; simp [level, flatten, flattenMatches, Hooked]
+  | @cons ts u cs rest hpc _ _ ihe ihr =>
+    intro A hA
+    rw [show Match.mk u cs :: rest = [Match.mk u cs] ++ rest from rfl, level_append, level_single,
+      List.cons_append, Hooked]
+    have hu : u.name ∈ A ++ [u.name] := List.mem_append_right _ (List.mem_singleton_self _)
+    refine ⟨hA.imp_right fun h => ?_, (hooked_append _ _ _).2 ⟨lifted_hooked
+      (fun e ns hm A hA => ihe e ns hm (.inr fun t ht => List.mem_singleton.1 ht ▸ hA)) _ hu, ihr (.inr fun t ht => ?_)⟩⟩
+    · obtain ⟨pc, hpc, ht⟩ := hpc
+      exact ⟨pc, List.mem_filter.2 ⟨mem_flattenConditions_keep.2 ⟨hpc, rfl⟩, rfl⟩, h _ ht⟩
+    · rw [List.mem_singleton.1 ht]; exact List.mem_append_left _ hu
+
+/-- **Each negative condition of a level that hangs hangs from one of its
+matches.** -/
+theorem Hangs.negatives {ts : List Name} {ms : List Match} (h : Hangs ts ms) :
+    ∀ ns ∈ negativesOf ms, ∃ x ∈ names (flatten ms), Hangs [x] ns := by
+  induction h with
+  | nil => simp [negativesOf, flatten, flattenMatches]
+  | @cons ts u cs rest _ he _ ihe ihr =>
+    intro ns hns
+    rw [show Match.mk u cs :: rest = [Match.mk u cs] ++ rest from rfl, flatten_append, names_append]
+    rw [show Match.mk u cs :: rest = [Match.mk u cs] ++ rest from rfl, negativesOf_append, negativesOf] at hns
+    simp only [flatten, flattenMatches_cons, flattenMatches, List.append_nil] at hns ⊢
+    rcases List.mem_append.1 hns with hns | hns
+    · rw [List.flatMap_cons, List.mem_append] at hns
+      rcases hns with hns | hns
+      · obtain ⟨c, hc, hns⟩ := List.mem_filterMap.1 hns
+        obtain ⟨hc, -⟩ := mem_flattenConditions_keep.1 hc
+        refine ⟨u.name, List.mem_append_left _ (List.mem_cons_self ..), ?_⟩
+        rcases c with _ | ⟨_ | _, ns'⟩ <;> simp at hns
+        exact hns ▸ he _ _ hc
+      · obtain ⟨x, hx, hc⟩ := lifted_negatives ihe ns hns
+        exact ⟨x, List.mem_append_left _ (List.mem_cons_of_mem _ hx), hc⟩
+    · obtain ⟨x, hx, hc⟩ := ihr ns hns
+      exact ⟨x, List.mem_append_right _ hx, hc⟩
+
+/-- **A context chain's level hangs**, of either tier, however its
+conditions are written. -/
+theorem CtxLevel.hangs {several : Bool} {X A ts : List Name} {ms : List Match} (h : CtxLevel several X A ts ms) :
+    Hangs ts ms := by
+  induction h with
   | nil => exact .nil
-  | @existential _ e _ _ hm => cases e <;> exact .existential hm
-  | @pair _ e _ _ _ _ hm hm' =>
-    cases e
-    · exact .pair hm hm'
-    · exact .pair (e := false) hm' hm
-
-/-- Each child specification hangs from what it may join, and so do its own. -/
-inductive HangsProjection (givens : List Name) : List Name → Projection → Prop
-  | mk {enc p} : (∀ c ∈ p.children, Hangs (childTargets givens enc) c.1) →
-      (∀ c ∈ p.children, HangsProjection givens (enc ++ names c.1) c.2) → HangsProjection givens enc p
-
-/-! ### A sorted context chain hangs -/
-
-mutual
-  theorem CtxMatches.hangs {X A ts : List Name} : ∀ {ms : List Match}, CtxMatches X A ts ms →
-      ∀ C, Hangs ts (JinagaSpec.sortIn C ms)
-    | _, .nil, _ => by rw [JinagaSpec.sortIn]; exact .nil
-    | _, .cons (cs := cs) hany _ _ ht hr, C => by
-      rw [JinagaSpec.sortIn, sortExistentials_eq]
-      obtain ⟨pc, h1, h2⟩ := hany
-      exact .cons ⟨pc, (List.mergeSort_perm _ _).mem_iff.2 h1, h2⟩ (ht.hangs C).posLast (hr.hangs C)
-
-  theorem CtxTail.hangs {X : List Name} {h : Name} : ∀ {fl : List Condition}, CtxTail X h fl →
-      ∀ C, HangsTail h (fl.map (sortCond C))
-    | _, .nil, _ => .nil
-    | _, .existential (e := b) (n := n) (ns := ns) hm, C => by
-      obtain ⟨n', ns', e⟩ := sortIn_cons (C ++ (n :: ns).map (·.unknown.name)) n ns
-      have := hm.hangs (C ++ (n :: ns).map (·.unknown.name))
-      rw [e] at this
-      show HangsTail h [Condition.existential b (JinagaSpec.sortIn (C ++ (n :: ns).map (·.unknown.name)) (n :: ns))]
-      rw [e]; exact .existential this
-    | _, .pair (e := b) (n := n) (ns := ns) (n' := n') (ns' := ns') hm hm', C => by
-      obtain ⟨m1, ms1, e1⟩ := sortIn_cons (C ++ (n :: ns).map (·.unknown.name)) n ns
-      obtain ⟨m2, ms2, e2⟩ := sortIn_cons (C ++ (n' :: ns').map (·.unknown.name)) n' ns'
-      have h1 := hm.hangs (C ++ (n :: ns).map (·.unknown.name))
-      have h2 := hm'.hangs (C ++ (n' :: ns').map (·.unknown.name))
-      rw [e1] at h1; rw [e2] at h2
-      show HangsTail h [Condition.existential b (JinagaSpec.sortIn (C ++ (n :: ns).map (·.unknown.name)) (n :: ns)),
-        .existential (!b) (JinagaSpec.sortIn (C ++ (n' :: ns').map (·.unknown.name)) (n' :: ns'))]
-      rw [e1, e2]; exact .pair h1 h2
-end
-
-theorem CtxProjection.hangs {gs : List Name} :
-    ∀ {p : Projection} {enc : List Name}, CtxProjection gs enc p → ∀ ctx, HangsProjection gs enc (sortProjection ctx p)
-  | p, enc, .mk h1 h2, ctx => .mk (fun c hc => by
-      obtain ⟨c0, hc0, rfl⟩ := mem_children_sortProjection hc
-      exact (h1 c0 hc0).hangs _)
-    (fun c hc => by
-      obtain ⟨c0, hc0, rfl⟩ := mem_children_sortProjection hc
-      have := Projection.sizeOf_children hc0
-      rw [names_sortIn]
-      exact (h2 c0 hc0).hangs _)
-termination_by p => sizeOf p
+  | cons hany _ _ _ _ _ _ ihe ihr =>
+    obtain ⟨pc, hpc, ht⟩ := hany
+    exact .cons ⟨pc, mem_pathsOf.1 hpc, ht⟩ ihe ihr
 
 /-! ### The walk keeps every feed hooked -/
 
@@ -1085,10 +1039,10 @@ mutual
       obtain ⟨h1, h2⟩ := hc.split
       have hl := h1.hooked (A := names P) (hts.imp (fun e => by simp [e, names]) id)
       have hm : m.unknown.name ∈ names (P ++ level [m]) := by
-        rw [names_append]; exact List.mem_append_right _ (hl.2 _ (by simp [names]))
+        rw [names_append, names_level]; exact List.mem_append_right _ (mem_names_flatten (by simp [names]))
       refine negFeeds_hangs (names (P ++ level [m])) _ (fun Q hQ hR' F hF => levelFeeds_hangs R k hk X Q _ rest
           [m.unknown.name] h2 hQ (.inr fun t ht => List.mem_singleton.1 ht ▸ hR' _ hm) (fun r hr => ?_) F hF)
-        _ _ _ ((hooked_append _ _ _).2 ⟨hP, by simpa using hl.1⟩) (fun _ hr => hr) (fun ns hns => ?_) F hF
+        _ _ _ ((hooked_append _ _ _).2 ⟨hP, by simpa using hl⟩) (fun _ hr => hr) (fun ns hns => ?_) F hF
       · rcases hR r hr with hr | hr
         · exact .inl (hR' r (by rw [names_append]; exact List.mem_append_left _ hr))
         · rcases (by simpa [names] using hr : r = m.unknown.name ∨ r ∈ names rest) with rfl | hr
@@ -1109,7 +1063,7 @@ mutual
       simp only [Bool.false_eq_true, ↓reduceIte] at hF
       obtain ⟨h, hh, hns⟩ := hn ns (List.mem_cons_self ..)
       have hE : Hooked [] (Q ++ level ns) :=
-        (hooked_append _ _ _).2 ⟨hQ, by simpa using (hns.hooked (.inr fun t ht => List.mem_singleton.1 ht ▸ hh)).1⟩
+        (hooked_append _ _ _).2 ⟨hQ, by simpa using hns.hooked (.inr fun t ht => List.mem_singleton.1 ht ▸ hh)⟩
       have hsub : ∀ x ∈ names Q, x ∈ names (Q ++ level ns) := fun x hx => by
         rw [names_append]; exact List.mem_append_left _ hx
       rcases List.mem_cons.mp hF with rfl | hF
@@ -1134,7 +1088,7 @@ mutual
 end
 
 theorem projectionFeeds_hangs (gs : List Name) :
-    ∀ (p : Projection) (enc : List Name) (P : List Match), HangsProjection gs enc p → Hooked [] P →
+    ∀ (p : Projection) (enc : List Name) (P : List Match), EachChild (fun enc ms => Hangs (childTargets gs enc) ms) enc p → Hooked [] P →
       (∀ e ∈ enc, e ∈ names P) → (enc = [] → P = []) → ∀ F ∈ projectionFeeds false p P, Hooked [] F
   | p, enc, P, hp, hP, he, h0, F, hF => by
     rw [projectionFeeds] at hF
@@ -1145,7 +1099,7 @@ theorem projectionFeeds_hangs (gs : List Name) :
     by_cases hc1 : c.1 = []
     · rw [hc1, levelFeeds] at hF
       have h2 := h2 c hc
-      rw [hc1, show names [] = [] from rfl, List.append_nil] at h2
+      rw [hc1, List.map_nil, List.append_nil] at h2
       exact projectionFeeds_hangs gs c.2 enc P h2 hP he h0 F hF
     · refine levelFeeds_hangs (enc ++ names c.1) _ (fun Q hQ hR F hF => projectionFeeds_hangs gs c.2 _ Q
           (h2 c hc) hQ hR (fun h => absurd (List.map_eq_nil_iff.1 (List.append_eq_nil_iff.1 h).2) hc1) F hF)
@@ -1157,34 +1111,40 @@ theorem projectionFeeds_hangs (gs : List Name) :
 termination_by p => sizeOf p
 decreasing_by all_goals exact Projection.sizeOf_children ‹_ ∈ _›
 
-/-- **Every feed of a context chain, sorted and cut as written, is hooked.** -/
-theorem contextChain_hooked {s : Specification} (hc : s.ContextChain) :
-    ∀ F ∈ levelFeeds false (projectionFeeds false s.sortPaths.projection) [] [] [] s.sortPaths.matchList,
-      Hooked [] F := fun F hF =>
-  projectionFeeds_hangs _ (.composite [.specification "" s.sortPaths.matchList s.sortPaths.projection]) [] []
-    (.mk (fun c hc' => by simp [Projection.children] at hc'; subst hc'; exact hc.1.hangs _)
+/-- **Every feed of a context chain, cut as written, hangs each match from an
+earlier one**, of either tier, however its conditions are written: every
+match but the first has a path condition joining a match before it. -/
+theorem contextChainBy_hooked {several : Bool} {s : Specification} (hc : s.ContextChainBy several) :
+    ∀ f ∈ buildFeeds s, Hooked [] f.matchList := fun f hf => by
+  obtain ⟨F, hF, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hf).1
+  exact projectionFeeds_hangs _ (.composite [.specification "" s.matchList s.projection]) [] []
+    (.mk (fun c hc' => by simp [Projection.children] at hc'; subst hc'; exact hc.1.hangs)
       (fun c hc' => by
         simp [Projection.children] at hc'; subst hc'
-        simp only [Specification.sortPaths, List.nil_append, names_sortIn]
-        exact hc.2.hangs _))
+        exact hc.2.imp fun _ _ h => h.hangs))
     trivial (by simp) (fun _ => rfl) F (by rw [projectionFeeds]; simp [Projection.children, hF])
+
+/-- **No feed of a context chain, cut as written, is a product** (jinaga-spec#165,
+T5): of either tier, with any number of existential conditions on a match,
+written in any order. -/
+theorem contextChainBy_linked {several : Bool} {s : Specification} (hc : s.ContextChainBy several) :
+    ∀ f ∈ buildFeeds s, Linked (level f.matchList) := fun f hf => by
+  refine Hooked.linked ?_
+  rw [level, flatten_shape (buildFeedsBy_feedShape false s f hf), hooked_paths]
+  exact contextChainBy_hooked hc f hf
 
 /-- **Each feed of a context chain hangs each match from an earlier one**:
 every match of a feed in canonical order but the first has a path condition
 joining a match before it. -/
 theorem contextChain_hookedFeeds {s : Specification} (hs : s.Apart) (hc : s.ContextChain) :
     ∀ f ∈ canonFeeds s, Hooked [] f.matchList := by
-  intro f hf
-  rw [contextChain_canonFeeds hs hc] at hf
-  obtain ⟨F, hF, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hf).1
-  exact contextChain_hooked hc F hF
+  rw [contextChain_canonFeeds hs hc]; exact contextChainBy_hooked hc.sortPaths.several
 
 /-- **No feed of a context chain is a product** (jinaga-spec#165, T4). -/
-theorem contextChain_bridged {s : Specification} (hs : s.Apart) (hc : s.ContextChain) : Bridged s := fun f hf => by
-  have hshape := buildFeedsBy_feedShape false s.sortPaths f ((contextChain_canonFeeds hs hc).subst (motive := (f ∈ ·)) hf)
-  refine Hooked.linked ?_
-  rw [level, flatten_shape hshape, hooked_paths]
-  exact contextChain_hookedFeeds hs hc f hf
+theorem contextChain_bridged {s : Specification} (hs : s.Apart) (hc : s.ContextChain) : Bridged s := by
+  intro f hf
+  rw [contextChain_canonFeeds hs hc] at hf
+  exact contextChainBy_linked hc.sortPaths.several f hf
 
 /-- **Renaming apart makes a read apart**, if its descendants are well formed
 and its givens named once: `withDistinctLabels` keeps the givens, and every

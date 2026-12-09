@@ -73,6 +73,47 @@
       "rolesLeft": [{"predecessorType": "Record", "name": "record"}],
       "labelRight": "rc"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "severalErrors":
+ [{"names": ["l"], "label": "rc", "clause": "namesOnlyHost"},
+  {"names": ["rc", "l"], "label": "up", "clause": "joinsBefore"}],
+ "several": false,
+ "reversedLinked": true,
+ "reversedKeysEqual": true,
+ "reversed":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "Location", "name": "l"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Record", "name": "rc"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Location", "name": "location"}],
+      "labelRight": "l"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Update", "name": "up"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Record", "name": "record"}],
+          "labelRight": "rc"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Location", "name": "location"}],
+          "labelRight": "l"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Mark", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Record", "name": "record"}],
+      "labelRight": "rc"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "renamed":
  {"projection": {"type": "fact", "label": "m"},
   "matches":
@@ -143,7 +184,9 @@
       "rolesLeft": [{"predecessorType": "Record", "name": "record"}],
       "labelRight": "rc"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "productFree": true,
  "name": "key-gate",
+ "linked": true,
  "errors":
  [{"names": ["l"], "label": "rc", "clause": "namesOnlyHost"},
   {"names": ["rc", "l"], "label": "up", "clause": "joinsBefore"}],

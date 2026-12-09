@@ -11,7 +11,11 @@
 // specification renamed apart (`contextChain`, the fourth tier,
 // context-chain.ts) and, where it accepts, whether the renamed specification's
 // path conditions sorted (`sortPaths`) and cut as written give the canonical
-// feeds (`ctxSorted`) and their keys (`ctxKeys`), and, for the stages after them, the
+// feeds (`ctxSorted`) and their keys (`ctxKeys`), the refusals of the fifth
+// tier (`several`, `contextChainErrorsBy(true, ·)`) and, where it accepts,
+// whether every feed of the renamed specification cut as written is joined
+// (`t5Linked`) and whether its keys are the canonical ones as a set
+// (`t5Keys`), and, for the stages after them, the
 // reasons the phase-0 classifier (`walkReasons`) refuses it under each
 // relaxation (`tiers`). The classifier reads the specification renamed apart.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -27,7 +31,9 @@ const { readKey } = await imp("established.ts");
 const { reduceGivenConditions } = await imp("inverse-candidates.ts");
 const { withDistinctLabels } = await imp("distinct-labels.ts");
 const { conditionedChainErrors, conditionedPolarChainErrors } = await imp("chain.ts");
-const { contextChainErrors, sortPaths } = await imp("context-chain.ts");
+const { contextChainErrors, contextChainErrorsBy, sortPaths } = await imp("context-chain.ts");
+const { level } = await imp("feed-builder.ts");
+const { isLinked } = await imp("well-formed.ts");
 const { writtenFeedsOf } = await imp("feed-builder.ts");
 const { isDeepStrictEqual } = await import("node:util");
 
@@ -192,6 +198,13 @@ for (const line of readFileSync(corpusPath, "utf8").split("\n")) {
         const sorted = writtenFeedsOf(sortPaths(structuredClone(renamed)));
         r.ctxSorted = isDeepStrictEqual(sorted, canon);
         r.ctxKeys = isDeepStrictEqual(sorted.map((f: any) => readKey(f)), canon.map((f: any) => readKey(f)));
+    }
+    r.several = contextChainErrorsBy(true, structuredClone(renamed)).map((e: any) => e.clause);
+    if (r.accepted && r.several.length === 0 && !r.timeout) {
+        const written = buildFeeds(structuredClone(renamed));
+        r.t5Linked = written.every((f: any) => isLinked(level(f.matches)));
+        const keySet = (fs: any[]) => JSON.stringify([...new Set(fs.map((f: any) => JSON.stringify(readKey(f))))].sort());
+        r.t5Keys = keySet(written) === keySet(canonFeedsOf(structuredClone(reduced)));
     }
     const gate = hadGivenConds ? { label: renamed.matches[0].unknown.name, given: renamed.matches[0].conditions[0].labelRight } : undefined;
     r.tiers = {};
