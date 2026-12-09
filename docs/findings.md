@@ -7610,7 +7610,7 @@ depends on (`mem_negFeeds_dep`, `unit_feed`). A writing again is
 `Corr RM`: elements related one to one, then permuted. `Corr.transport`
 moves a choice of states across, and `trips_prec` shows every condition a
 condition depends on is walked before it. The base keeps exactly the blocks
-of the units the unit needs (`keep_blocks`), and those are the same in
+of the units the unit needs (`keep_eq`), and those are the same in
 every writing (`needed_corr_imp`). `DependentRel` reuses `PositivesLast`'s
 `flattenConditions_eq` instead of restating it. 2,125 lines over six files.
 
@@ -7642,8 +7642,24 @@ screen's generator never produced one, so the cover screen had nothing left
 to check and was removed.
 
 **Rejected.** Deriving the dependent cut's cover from the written cut's.
-The dependent feeds deliver strictly less: an excluding feed that drops a
-match its condition does not need no longer delivers that match's facts.
+Neither cut delivers a superset of the other's facts: on seed 1's 150
+specifications the dependent feeds deliver a fact the written ones do not on
+44 of 1,041 graphs, and the reverse on 6, as `deliver.mts` found in T7. An
+excluding feed that drops a match its condition does not need no longer
+delivers that match's facts.
+
+**Not fit to switch yet.** Cover and joins are what a replica needs to
+read; the replicator also needs theorem 5 (each dependent feed has the key
+of a feed a rule's writing writes), canonicity, and deferral, page, nodup
+and renaming for the dependent cut. None is proved. Switching `buildFeeds`
+would change `Specification.feeds`, `Proof.feeds`, `readKeys` and so
+`Policy.shares`/`distributes`, not the rule side (`writtenFeeds` is its own
+definition). The full list is in `docs/tiers.md`, T8.
+
+**Mutants.** None of the eleven dependent mutants breaks cover on any feed
+vector or on the random screen; they are caught by the key, reordering and
+written-keys statements, as in T7. No mutant tests the cover theorem.
+
 ## Where the proof effort went
 
 | file | what it proves |
