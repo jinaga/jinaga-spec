@@ -346,6 +346,9 @@ structure DepMutant where
   /-- An excluding feed holds the states of every condition of the unit walked
   before it, not only those of the matches it depends on (#156, option 5). -/
   keepsAllStates : Bool := false
+  /-- A unit keeps every match of the level written before it, not only those
+  it needs: the cut follows the order the level is written in. -/
+  keepsBefore : Bool := false
 
 mutual
   /-- For each match `flatten` joins into the level, the labels of the
@@ -363,7 +366,7 @@ end
 
 def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) (after : List Match) : Cut :=
   if mu.wholeLevel then ⟨X ++ level (before ++ m :: after), (holdersOf [m]).map fun (h, _) => (h, []), []⟩ else
-  let ns := if mu.transitive then needed m before else before.filter m.needs
+  let ns := if mu.keepsBefore then before else if mu.transitive then needed m before else before.filter m.needs
   let kept := if mu.keepsStates then (P.filter fun x => (declaredMatches ns).contains x.unknown.name)
     else (P.filter fun x => (names (flatten ns)).contains x.unknown.name).map Match.paths
   let holders := if mu.keepsNeededInUnit then holdersOf [m] else
@@ -412,7 +415,8 @@ def depMutants : List (String × DepMutant) := [
   ("dependent: a child specification's cut holds only what its unit needs of the parent feed", { pinsParent := false }),
   ("dependent: within a unit, keep only the enclosing matches' states", { keepsNeededInUnit := false }),
   ("dependent: cut at the context and the unit's whole level, unfiltered (#156, option 3)", { wholeLevel := true }),
-  ("dependent: keep the states of every condition of the unit walked before (#156, option 5)", { keepsAllStates := true })]
+  ("dependent: keep the states of every condition of the unit walked before (#156, option 5)", { keepsAllStates := true }),
+  ("dependent: keep every match of the level written before the unit", { keepsBefore := true })]
 
 /-! ## Canonical placement (jinaga-spec#156, option B)
 
@@ -484,6 +488,8 @@ def depCaseCatches (mu : DepMutant) (c : FeedCase) : Bool :=
     deferViolations true c.spec c.graph c.env fs > 0 ||
     (List.range c.graph.length).any (fun k => fs.any fun f => !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env) ||
     (c.reordered.any fun t => !sameSet (keys c.spec) (keys t)) ||
+    (c.spec.isApart && c.spec.reorderings.any fun t => t.isApart && dependentCanonical c.spec && dependentCanonical t &&
+      !sameSet ((dependentWith mu c.spec).map Specification.readKey) ((dependentWith mu t).map Specification.readKey)) ||
     fs.any fun f => !(writtenKeys c.spec).contains f.feedKey
 
 /-! ## The canonical order (jinaga-spec#156, canonical order + written cut)

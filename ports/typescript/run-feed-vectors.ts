@@ -38,7 +38,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { withDistinctLabels } from "./distinct-labels.ts";
-import { feedKey, feedKeyPairs } from "./established.ts";
+import { feedKey, feedKeyPairs, isApart, readKey } from "./established.ts";
+import { isReorderOf } from "./writings.ts";
 import { canonFeedsOf, isWritingOf } from "./canon-order.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -201,6 +202,18 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
             if (sameKeys(dependent(v.specification), dependent(v.expected.reordered)) !== v.expected.reorderedSameKeys ||
                 sameKeys(written(v.specification), written(v.expected.reordered)) !== v.expected.reorderedSameKeysAsWritten) {
                 failures++; console.log(`FAIL ${v.name}: the other order's feed keys do not agree as the vector says`);
+            }
+        }
+        // Other orders of a read apart (`dependentReadKeys_reorders`): each
+        // apart, a reordering and canonical as the vector says, and with the
+        // read's dependent feed keys exactly when the vector says so.
+        const readKeysOf = (s: any) => implementation.dependentFeedsOf(structuredClone(s)).map(readKey);
+        for (const w of v.expected.reorderings ?? []) {
+            const t = w.specification;
+            if (isApart(t) !== w.apart || isReorderOf(v.specification, t) !== w.reorderOf ||
+                (implementation.dependentCanonical(v.specification) && implementation.dependentCanonical(t)) !== w.dependentCanonical ||
+                sameSet(readKeysOf(v.specification), readKeysOf(t)) !== w.sameReadKeys) {
+                failures++; console.log(`FAIL ${v.name}: the order ${w.text} does not agree with the vector`);
             }
         }
         // Placed, then cut at what each condition depends on (option B).

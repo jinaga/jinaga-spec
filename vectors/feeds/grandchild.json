@@ -61,6 +61,7 @@
  "givens": {"t": 0},
  "expected":
  {"results": [[1], [7]],
+  "reorderings": [],
   "placedFeeds":
   [{"text":
     "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n}\n",

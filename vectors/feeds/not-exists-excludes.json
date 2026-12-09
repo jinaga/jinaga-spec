@@ -30,6 +30,33 @@
  "givens": {"p1": 0},
  "expected":
  {"results": [[3]],
+  "reorderings":
+  [{"text":
+    "(p1: Root) {\n    t: Task [\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n        t->root: Root = p1\n    ]\n} => t\n",
+    "specification":
+    {"projection": {"type": "fact", "label": "t"},
+     "matches":
+     [{"unknown": {"type": "Task", "name": "t"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Done", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Task", "name": "task"}],
+             "labelRight": "t"}]}],
+         "exists": false},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Root", "name": "root"}],
+         "labelRight": "p1"}]}],
+     "given": [{"label": {"type": "Root", "name": "p1"}, "conditions": []}]},
+    "sameReadKeysAsWritten": true,
+    "sameReadKeys": true,
+    "reorderOf": true,
+    "dependentCanonical": true,
+    "apart": true}],
   "placedFeeds":
   [{"text":
     "(p1: Root) {\n    t: Task [\n        t->root: Root = p1\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",

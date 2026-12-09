@@ -78,6 +78,71 @@
  "givens": {"p2": 3, "p1": 0},
  "expected":
  {"results": [[2], [5]],
+  "reorderings":
+  [{"text":
+    "(p1: R, p2: A) {\n    u1: B [\n        !E {\n            e1715: A [\n                !E {\n                    e1718: A [\n                        E {\n                            e1719: A [\n                                e1719->r: R = p1\n                            ]\n                        }\n                        e1718->b: B = u1\n                    ]\n                }\n                E {\n                    e1716: A [\n                        !E {\n                            e1717: A [\n                                e1717->r: R = p1\n                            ]\n                        }\n                        e1716->b: B = u1\n                    ]\n                }\n                e1715->b: B = u1\n            ]\n        }\n        u1->r: R = p1\n    ]\n} => u1\n",
+    "specification":
+    {"projection": {"type": "fact", "label": "u1"},
+     "matches":
+     [{"unknown": {"type": "B", "name": "u1"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "A", "name": "e1715"},
+           "conditions":
+           [{"type": "existential",
+             "matches":
+             [{"unknown": {"type": "A", "name": "e1718"},
+               "conditions":
+               [{"type": "existential",
+                 "matches":
+                 [{"unknown": {"type": "A", "name": "e1719"},
+                   "conditions":
+                   [{"type": "path",
+                     "rolesRight": [],
+                     "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+                     "labelRight": "p1"}]}],
+                 "exists": true},
+                {"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft": [{"predecessorType": "B", "name": "b"}],
+                 "labelRight": "u1"}]}],
+             "exists": false},
+            {"type": "existential",
+             "matches":
+             [{"unknown": {"type": "A", "name": "e1716"},
+               "conditions":
+               [{"type": "existential",
+                 "matches":
+                 [{"unknown": {"type": "A", "name": "e1717"},
+                   "conditions":
+                   [{"type": "path",
+                     "rolesRight": [],
+                     "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+                     "labelRight": "p1"}]}],
+                 "exists": false},
+                {"type": "path",
+                 "rolesRight": [],
+                 "rolesLeft": [{"predecessorType": "B", "name": "b"}],
+                 "labelRight": "u1"}]}],
+             "exists": true},
+            {"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "B", "name": "b"}],
+             "labelRight": "u1"}]}],
+         "exists": false},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+         "labelRight": "p1"}]}],
+     "given":
+     [{"label": {"type": "R", "name": "p1"}, "conditions": []},
+      {"label": {"type": "A", "name": "p2"}, "conditions": []}]},
+    "sameReadKeysAsWritten": true,
+    "sameReadKeys": true,
+    "reorderOf": true,
+    "dependentCanonical": true,
+    "apart": true}],
   "placedFeeds":
   [{"text":
     "(p1: R) {\n    u1: B [\n        u1->r: R = p1\n    ]\n    e1715: A [\n        e1715->b: B = u1\n    ]\n    e1716: A [\n        e1716->b: B = u1\n    ]\n}\n",

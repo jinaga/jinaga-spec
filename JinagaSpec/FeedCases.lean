@@ -36,6 +36,32 @@ structure FeedCase where
   order (`canonFeeds`, which orders, collapses, then orders again). -/
   rewritten : Option Specification := none
 
+/-- The orders of a list. -/
+def orders {α : Type} : List α → List (List α)
+  | [] => [[]]
+  | a :: l => (orders l).flatMap fun o => (List.range (o.length + 1)).map fun i => o.take i ++ a :: o.drop i
+
+mutual
+  /-- Each match's conditions, at every depth, in the reverse order. -/
+  def reverseConditions : List Match → List Match
+    | [] => []
+    | .mk u cs :: rest => .mk u (reverseEach cs).reverse :: reverseConditions rest
+
+  def reverseEach : List Condition → List Condition
+    | [] => []
+    | .existential e ms :: cs => .existential e (reverseConditions ms) :: reverseEach cs
+    | c :: cs => c :: reverseEach cs
+end
+
+/-- Writings of `s` in another order (`Specification.Reorders`), at most
+`n`: its top-level matches in each order, each with its conditions as
+written and reversed. A vector gives, for each, whether it is apart, and
+whether its dependent feeds have the read's keys (jinaga-spec#156,
+`dependentReadKeys_reorders`). -/
+def Specification.reorderings (s : Specification) (n : Nat := 8) : List Specification :=
+  (((orders s.matchList).flatMap fun ms => [ms, reverseConditions ms]).filter (· != s.matchList)).eraseDups.take n
+    |>.map fun ms => { s with matchList := ms }
+
 private def r (n t : Name) : Role := role n t
 
 /-- An event, unless it has a delete that is not cancelled. `cancel` lists the

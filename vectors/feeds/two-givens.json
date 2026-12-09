@@ -39,6 +39,39 @@
  "givens": {"p2": 1, "p1": 0},
  "expected":
  {"results": [[3]],
+  "reorderings":
+  [{"text":
+    "(p1: User, p2: Channel) {\n    m: Message [\n        !E {\n            rd: Read [\n                rd->user: User = p1\n                rd->message: Message = m\n            ]\n        }\n        m->channel: Channel = p2\n    ]\n} => m\n",
+    "specification":
+    {"projection": {"type": "fact", "label": "m"},
+     "matches":
+     [{"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Read", "name": "rd"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+             "labelRight": "p1"},
+            {"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+             "labelRight": "m"}]}],
+         "exists": false},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Channel", "name": "channel"}],
+         "labelRight": "p2"}]}],
+     "given":
+     [{"label": {"type": "User", "name": "p1"}, "conditions": []},
+      {"label": {"type": "Channel", "name": "p2"}, "conditions": []}]},
+    "sameReadKeysAsWritten": true,
+    "sameReadKeys": true,
+    "reorderOf": true,
+    "dependentCanonical": true,
+    "apart": true}],
   "placedFeeds":
   [{"text":
     "(p1: User, p2: Channel) {\n    m: Message [\n        m->channel: Channel = p2\n    ]\n    rd: Read [\n        rd->message: Message = m\n        rd->user: User = p1\n    ]\n}\n",

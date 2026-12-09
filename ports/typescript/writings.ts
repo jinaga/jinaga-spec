@@ -151,6 +151,9 @@ const normalizeProjection = (p: Projection): Projection =>
 const sorted = (s: Specification): Specification =>
     ({ ...s, matches: sortMatches(normalizeEach(s.matches)), projection: normalizeProjection(s.projection) });
 
+/** Whether `t` is `s` with the matches of every level and the conditions of every match in another order (`Specification.isReorderOf`): the two sort alike. */
+export const isReorderOf = (s: Specification, t: Specification): boolean => compareKeys(specKey(sorted(s)), specKey(sorted(t))) === 0;
+
 /** Every unknown the matches declare, at any depth (`declaredInMatches`). */
 const declaredInMatches = (ms: Match[]): string[] =>
     ms.flatMap(m => [m.unknown.name, ...m.conditions.flatMap(c => c.type === "path" ? [] : declaredInMatches(c.matches))]);
