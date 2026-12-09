@@ -161,13 +161,14 @@ order:
 | Tier | Precondition (Bool) | Theorem | Port |
 |---|---|---|---|
 | T1, chains | every descendant well formed (`isWellFormedDeep`), givens named once, and `isChain (withDistinctLabels s)` | `chain_tier_renamed` (and `chain_tier`, from `isApart s ∧ isChain s`) | `chainErrors`, `isChain` in `chain.ts`; the caller renames |
+| T2, polar chains | the same three checks, with `isPolarChain (withDistinctLabels s)` | `polarChain_tier_renamed` (and `polarChain_tier`, from `isApart s ∧ isPolarChain s`) | `polarChainErrors`, `isPolarChain` (`chainErrorsBy`) in `chain.ts`; the caller renames |
 | T3, a condition on a given | `inGateTier c`: the same three checks, made on `c.gated` | `gate_tier` | `inGateTier`, `gateChainErrors` in `gate.ts` |
 
 `isChain` alone is not enough: a chain that is not apart can have written
 feeds whose keys differ from the canonical ones (`vectors/chain/reused-label`).
 Renaming establishes apartness (`withDistinctLabels_apart`), which is why the
-check reads the renamed specification. A refusal is located: `chainErrors`
-and `gateChainErrors` name the clause, the match and the labels at fault.
+check reads the renamed specification. A refusal is located: `chainErrors`,
+`polarChainErrors` and `gateChainErrors` name the clause, the match and the labels at fault.
 
 The rows the gated specification reads are proved equal to the conditioned
 specification's (`read_gateGivenConditions`). For child specifications this

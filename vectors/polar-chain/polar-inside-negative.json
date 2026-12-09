@@ -1,0 +1,151 @@
+{"writtenEqualsCanonical": true,
+ "text":
+ "(g: Group) {\n    a: Item [\n        a->group: Group = g\n        !E {\n            d: Close [\n                d->item: Item = a\n                E {\n                    y: Reopen [\n                        y->close: Close = d\n                        !E {\n                            z: Cancel [\n                                z->reopen: Reopen = y\n                            ]\n                        }\n                    ]\n                }\n                !E {\n                    u: Undo [\n                        u->close: Close = d\n                    ]\n                }\n            ]\n        }\n    ]\n} => a\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "a"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Reopen", "name": "y"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Close", "name": "close"}],
+              "labelRight": "d"},
+             {"type": "existential",
+              "matches":
+              [{"unknown": {"type": "Cancel", "name": "z"},
+                "conditions":
+                [{"type": "path",
+                  "rolesRight": [],
+                  "rolesLeft":
+                  [{"predecessorType": "Reopen", "name": "reopen"}],
+                  "labelRight": "y"}]}],
+              "exists": false}]}],
+          "exists": true},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Undo", "name": "u"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Close", "name": "close"}],
+              "labelRight": "d"}]}],
+          "exists": false}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "source": "jinaga.js test/specification/feedBuilderSpec.ts",
+ "renamed":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "a"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Reopen", "name": "y"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Close", "name": "close"}],
+              "labelRight": "d"},
+             {"type": "existential",
+              "matches":
+              [{"unknown": {"type": "Cancel", "name": "z"},
+                "conditions":
+                [{"type": "path",
+                  "rolesRight": [],
+                  "rolesLeft":
+                  [{"predecessorType": "Reopen", "name": "reopen"}],
+                  "labelRight": "y"}]}],
+              "exists": false}]}],
+          "exists": true},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Undo", "name": "u"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Close", "name": "close"}],
+              "labelRight": "d"}]}],
+          "exists": false}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "reduced":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "a"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Reopen", "name": "y"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Close", "name": "close"}],
+              "labelRight": "d"},
+             {"type": "existential",
+              "matches":
+              [{"unknown": {"type": "Cancel", "name": "z"},
+                "conditions":
+                [{"type": "path",
+                  "rolesRight": [],
+                  "rolesLeft":
+                  [{"predecessorType": "Reopen", "name": "reopen"}],
+                  "labelRight": "y"}]}],
+              "exists": false}]}],
+          "exists": true},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Undo", "name": "u"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Close", "name": "close"}],
+              "labelRight": "d"}]}],
+          "exists": false}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "polarChain": true,
+ "name": "polar-inside-negative",
+ "errors": [],
+ "description":
+ "A negative condition whose match carries a positive and a negative condition: clause 3' at depth.",
+ "apart": true}

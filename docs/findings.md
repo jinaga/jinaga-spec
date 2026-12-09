@@ -7036,7 +7036,7 @@ apart (`Specification.Apart`):
   is written (`arrange_chain`: each match's path condition is homed on it,
   its existential condition hosted on it, `ChainTail.hostOf`). It has nothing
   to collapse (`Specification.collapse_chain`). So
-  `Specification.inCanonOrder_chain`: renamed apart, ordered, collapsed and
+  `Specification.inCanonOrder_chain` (since T2, through `inCanonOrder_chainBy`): renamed apart, ordered, collapsed and
   ordered again, a chain is as written. The issue asked for the feeds' keys
   equal up to permutation; the lists are equal, with no normalization.
 * `chain_hookedFeeds`: every match of a feed but the first has a path
@@ -7130,6 +7130,58 @@ accepts, 57 of 75 in jinaga.net's tests, 22 of 29 in the docs, and 195 of
 492 in this repository's vectors before `vectors/chain/`; on none of them do
 the feeds cut as written differ from the canonical ones, and none has a
 product feed.
+
+### The second tier: polar chains (jinaga-spec#165, T2, 2026-12-08)
+
+**What it is.** A polar chain (`Specification.PolarChain`, `isPolarChain`)
+is a chain whose matches may each carry one positive and one negative
+existential condition, in either order (clause 3'). The check is T1's with
+clause 3 a parameter (`chainErrorsBy`), so T1 and T2 share one definition
+and one proof of `_iff`. Stage plan, decisions and numbers: `docs/tiers.md`.
+
+**Proved.** `polarChain_tier`, `polarChain_tier_renamed`: an apart polar
+chain has joined feeds and, cut as written, the replicator's feeds, key for
+key; in fact `canonFeeds s = buildFeeds s`, with no normalization. Two facts
+carry it. `Specification.inCanonOrder_chainBy`: in canonical order a polar
+chain is as written with each match's positive condition moved after its
+negative one (`arrange` sorts negative first; `repeatKey_flag`: a positive
+and a negative condition never collapse into one). And
+`buildFeeds_positivesLast`, for every specification: the written cut lifts
+each positive condition into its host's level wherever it is written, so
+moving positive conditions last, at every depth, keeps every feed. T1 is
+inside T2 (`Specification.Chain.polar`, `isChain_polar`); `chain_tier` is
+now a corollary.
+
+**Rejected: any number of positive conditions** (the issue's T2 row). With
+two positive conditions on a match the written cut follows their written
+order and canonical order sorts them by their structure under the
+canonical labelling; when either holds a negative condition the feeds
+differ (`two-positives-sorted`: inner negatives `Untag` and `Del`, written
+`Untag` first), and a repeated one collapses in canonical order only
+(`two-positives-repeated`, `two-positives-repeated-inner`). An earlier draft
+offered a repeat as the tie-break evidence; review found it was a collapse,
+and supplied the distinct-type case. Making that client-computable needs T5's
+ordering. No corpus writes two positive conditions on one match: all that
+T2 adds (five reads in jinaga.js, none in jinaga.net or the docs) have one
+positive beside one negative.
+
+**Argued, not proved: the cost of a positive condition.** It is a filter
+(`∃`) that a feed carries as joins: its level is lifted into every feed that
+holds its host, hung from the host, so a feed's tuples multiply by the
+witnesses one host fact has, and the feed forks at the host. It adds no feed
+of its own; each negative condition inside it adds two. Measured with the
+port: jinaga.js's Account/Mirror/Freeze read goes from 2 feeds of 3 matches
+to 4 feeds of 12 with its positive condition.
+
+**Mutants, each caught by a named vector** (`polarMutants`, `Vectors.lean`,
+and in `run-chain-vectors.ts`): T1's clause 3; no limit on existential
+conditions; any number of positive conditions; any number of negative
+conditions; the negative condition must come first; the positive must come
+first; counting the negative conditions a positive one lifts into the level.
+
+**Measured**: T2 accepts 278 of 362 in jinaga.js (T1 273), 57 of 75 in
+jinaga.net's tests and 22 of 29 in the docs (both as T1), 215 of 522 in the
+vectors; no feed differs and none is a product.
 
 ### The third tier: a condition on a given, through a gate (jinaga-spec#165, T3, 2026-12-08)
 

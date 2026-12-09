@@ -1,5 +1,6 @@
 # Usage: python3 summarize.py out-*.json
-# Prints, per corpus, the first tier (the chain rule, `chain`) and the phase-0
+# Prints, per corpus, the first two tiers (the chain rule, `chain`, and the
+# polar chain rule, `polarChain`, with the specifications it adds) and the phase-0
 # relaxations: how many specifications each accepts, of those buildFeeds
 # accepts, and among them how many have feeds cut as written that differ from
 # the canonical order, or a product feed, and how many the per-specification
@@ -31,6 +32,14 @@ for c, rs in by.items():
     ch = [r for r in acc if not r.get("chain")]
     print(f"  T1 (isChain): accepted {len(ch)}/{len(acc)}; written != canonical {sum(1 for r in ch if r.get('agree') is False)}; "
           f"products {sum(1 for r in ch if r.get('productFree') is False or r.get('bridged') is False)}; timeouts {sum(1 for r in ch if r.get('timeout'))}")
+    cc = collections.Counter(x for r in acc for x in set(r.get("chain") or []))
+    print("  T1 refusals by clause (specifications):", cc.most_common())
+    pc = [r for r in acc if not r.get("polarChain")]
+    print(f"  T2 (isPolarChain): accepted {len(pc)}/{len(acc)}; written != canonical {sum(1 for r in pc if r.get('agree') is False)}; "
+          f"products {sum(1 for r in pc if r.get('productFree') is False or r.get('bridged') is False)}; timeouts {sum(1 for r in pc if r.get('timeout'))}")
+    print("  T2 newly accepted:", [f"{r['id']} {r['source']}" for r in pc if r.get("chain")])
+    cc = collections.Counter(x for r in acc for x in set(r.get("polarChain") or []))
+    print("  T2 refusals by clause (specifications):", cc.most_common())
     # The third tier: through the gate, a chain. Its feed facts are the gated
     # specification's where the gate changes it.
     facts = lambda r: r.get("gated") or r
@@ -43,8 +52,6 @@ for c, rs in by.items():
     gacc = [r for r in acc if r.get("givenConditions")]
     print(f"    with given conditions: {len(gacc)} accepted by buildFeeds; reduction bridged {sum(1 for r in gacc if r.get('bridged'))}, gated bridged {sum(1 for r in gacc if facts(r).get('bridged'))}; "
           f"T3 refusals by clause: {collections.Counter(x for r in gacc for x in set(r.get('gate') or [])).most_common()}")
-    cc = collections.Counter(x for r in acc for x in set(r.get("chain") or []))
-    print("  T1 refusals by clause (specifications):", cc.most_common())
     print("| Rule | Accepted (A) | Accepted (B) | Written != canonical (A) | Products (A) | Timeouts (A) |")
     for t in tiers:
         a = [r for r in acc if not r["tiers"][t + "A"]]
@@ -71,9 +78,9 @@ for c, rs in by.items():
         print("   ", r["source"][:90], {t: ("A" if not r["tiers"][t+"A"] else "") + ("B" if not r["tiers"][t+"B"] else "") for t in tiers if bool(r["tiers"][t+"A"]) != bool(r["tiers"][t+"B"])}, r["tiers"]["strictB"])
 with open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "all.csv"), "w", newline="") as f:
     w = csv.writer(f)
-    w.writerow(["id", "corpus", "source", "givenConditions", "wellFormed", "accepted", "productFree", "bridged", "writtenEqualsCanonical", "timeout", "chainRefusals"]
+    w.writerow(["id", "corpus", "source", "givenConditions", "wellFormed", "accepted", "productFree", "bridged", "writtenEqualsCanonical", "timeout", "chainRefusals", "polarChainRefusals"]
                + [t + v for t in tiers for v in "AB"] + ["strictReasonsA", "allReasonsA"])
     for r in rows:
-        w.writerow([r["id"], corpus_of(r), r["source"], r.get("givenConditions"), r.get("wellFormed"), r.get("accepted"), r.get("productFree"), r.get("bridged"), r.get("agree"), r.get("timeout", False), ";".join(r.get("chain") or [])]
+        w.writerow([r["id"], corpus_of(r), r["source"], r.get("givenConditions"), r.get("wellFormed"), r.get("accepted"), r.get("productFree"), r.get("bridged"), r.get("agree"), r.get("timeout", False), ";".join(r.get("chain") or []), ";".join(r.get("polarChain") or [])]
                    + [not r.get("tiers", {}).get(t + v, ["x"]) for t in tiers for v in "AB"]
                    + [";".join(r.get("tiers", {}).get("strictA", [])), ";".join(r.get("tiers", {}).get("allA", []))])
