@@ -22,7 +22,7 @@ tier accepts.
 | T3 | Conditions on a given | A condition on a given, reduced onto a gate match (`reduceGivenConditions`), whose moved conditions name the given and not the gate. | Open. |
 | T4 | **Context chain** (`isContextChain`, `JinagaSpec/ContextChain.lean`) | A chain whose first match of each level may also join the level's context (the givens, the enclosing unknowns, an existential condition's host and the context of its level), its path conditions in any order, none written twice, and, as in T2, at most one existential condition of each polarity on a match (T4 contains T2). Normalized by sorting each match's path conditions and moving its positive condition last (`Specification.sortPaths`). | Proved (below). |
 | T5 | **Several conditions** (`isContextChainBy true`, `JinagaSpec/ContextChain.lean`) | T4 with clause 3 dropped: any number of existential conditions on a match, of either polarity, written in any order. Its feeds are cut as written, with no normalization; the order of a match's conditions can change them, and they are not claimed canonical. | Proved (below): no feed cut as written and no level is a product, in every writing; the feeds cover the read. |
-| T6 | Forks | A match that joins any earlier match of its level, not only the one before it. | Open. |
+| T6 | **Forks** (`isForked`, `JinagaSpec/ContextChain.lean`) | T5 with clause 1 widened: every later match of a level joins some earlier match of its level, and may also join anything in scope; an existential condition's first match joins its host, and the condition may name the earlier matches of its host's level (the key gate). Feeds cut as written; they can depend on the order of a level's matches too. No cost gate: the excess of the written cut is measured, not refused. | Proved (below): no feed cut as written and no level is a product, in every writing that keeps it forked; the feeds cover the read. |
 
 Each later stage widens the one before; the expression record below says how
 many specifications each would accept, measured with the phase-0
@@ -387,7 +387,7 @@ theorem of this repository.
 7. **T4 contains T2** (stages accumulate). The general argument gives it for
    free: a polar pair is hosted on its match, sorted negative first by
    `arrange` as by `sortPaths`, never collapses (`repeatKey_flag`), and hangs
-   (`CtxLevel.hangs`). So clause 3 is T2's clause 3' and `sortPaths` moves the
+   (`LevelBy.hangs`). So clause 3 is T2's clause 3' and `sortPaths` moves the
    positive condition last. The mutant that keeps T1's clause 3 is caught by
    `unread-and-reacted`.
 
@@ -559,14 +559,15 @@ of `SameRead` (`ReadClass.lean`, jinaga-spec#148) under the written cut.
    about 100 lines of bridges to `CtxLevel false`. Deleting it, the argument
    reads that shape from one lemma (`tail_shape`: no existential condition,
    one, or two of opposite polarities), and the lemmas that do not need it
-   (`CtxLevel.get`, `levelOrder_ctx`, `ctx_hostOf`, `CtxLevel.sortIn`,
+   (`LevelBy.get`, `levelOrder_ctx`, `ctx_hostOf`, `LevelBy.sortIn`,
    `EachChild.sort`) hold for either tier. `ContextChain.lean` and its three
    proof files went from 1,882 lines to 1,787, and no T4 theorem's statement
    changed.
 3. **Clauses 1 and 2 are kept.** The bridged theorem needs less (`Hangs`:
    each match joins the one before it or a target, each condition's level
    joins its host, extra joins anywhere), but T5 is T4 without clause 3, as
-   the stages accumulate. Widening to `Hangs` is for a later stage.
+   the stages accumulate. Widening to `Hangs` is for a later stage (T6
+   widened clause 1 and generalized `Hangs`; below).
 
 ### The hypotheses and their checks
 
@@ -586,6 +587,259 @@ accept has a product feed or level:
 | An existential condition's first match may join the context instead of its host | `condition-joins-context` |
 | A later match may join the context instead of the match before it | `later-match-joins-only-the-context`, `condition-level-product` (and T4's two later-join vectors) |
 | An existential condition's level is not checked | `condition-joins-context`, `condition-level-product` |
+
+## T6: forks
+
+A specification is **forked** (`Specification.Forked`, decided by
+`isForked`) when, after `reduceGivenConditions`, every match hangs from an
+earlier one:
+
+1. **Every match joins an earlier one of its level.** The first match of a
+   level joins one of its targets, as in T4. Every later match has a path
+   condition joining *some* earlier match of its level, not only the one
+   before it. Any further path condition may join anything in scope: the
+   level's context (the givens, the enclosing unknowns, an existential
+   condition's host and the scope of its level) and the level's earlier
+   matches. No path condition is written twice on a match.
+2. **An existential condition names, from outside itself, its host, the
+   context, and the earlier matches of its host's level**, and has a match.
+   Its first match joins its host.
+3. Any number of existential conditions on a match, of either polarity, in
+   any order (T5).
+
+The feeds are cut as written (`buildFeeds`), as T5's, and may depend on the
+order of a level's matches as well as of a match's conditions. So
+`a [b->a] [c->a [!E {d->c}]]` (a tree: `b` and `c` both join `a`), the
+diamond `item, tag->item, comment->item, link->tag, link->comment`, a later
+match that also joins a given (`assignment->task, assignment->user = u`),
+and the key gate (`!E { up: Update [up->record = r  up->location = l] }`,
+whose match joins `l`, an earlier match of the level holding `r`) are
+forked. `a->g, b = g` (the later match joins a given and no match of its
+level) is not: its feed `{a, b}` is a product (`fork-joins-given`, the T6
+probe's H3).
+
+The check is T5's with a second parameter (`tierErrorsBy several forks`;
+`forkErrors` is `tierErrorsBy true true`, `contextChainErrorsBy several` is
+`tierErrorsBy several false`), and its refusals are T5's. The port is
+`forkErrors`/`isForked` in `ports/typescript/context-chain.ts`; the vectors
+are T5's, in `vectors/context-chain/`, which now carry `forked`,
+`forkErrors`, `rooted`, `feedSizes` and `dependentFeedSizes`.
+
+**How the rule was generalized.** One predicate, `LevelBy several forks ctx
+extra ts`, holds all three tiers; `CtxLevel several` is `LevelBy several
+false`, and `Specification.ContextChainBy several` is
+`Specification.TierBy several false`. A level carries its context `ctx`, its
+scope `extra` and its targets `ts`. With `forks`, a match's scope grows by
+the match (`extra ++ [u]`), and the next match's targets are the level's
+matches so far, what that scope holds past the context (`(extra ++
+[u]).drop ctx.length`); an existential condition's scope is its host's
+`extra` and the host. Without `forks`, `extra` is the context at the first
+match and empty after it, and the targets are the match before: T4's and
+T5's rule, unchanged (`bif` reduces definitionally, so their proofs read
+the same terms). Every entry point starts a level with `extra = ctx`.
+
+**Proved** (`JinagaSpec/Proofs/ContextChain.lean`,
+`JinagaSpec/Proofs/ContextChainFeeds.lean`, `JinagaSpec/Proofs/Forks.lean`):
+
+- `tierErrorsBy_nil_iff`, `isTierBy_iff`, and their cases
+  `forkErrors_nil_iff`, `isForked_iff`: the check decides the tier, for
+  every `several` and `forks`. T5's `contextChainErrorsBy_nil_iff` and
+  `isContextChainBy_iff`, and so T4's, are their `forks = false` case.
+- `Specification.ContextChainBy.forks`: a context chain of either tier is
+  forked (T5 ⊆ T6), from `LevelBy.forks`.
+- `tierBy_linked`: **no feed cut as written is a product**, for every
+  specification of every tier from T4 to T6, every `several` and `forks`,
+  with no other hypothesis. The predicate reads a match's conditions as a
+  set, so it holds of every writing that reorders them, and of every
+  writing that reorders a level's matches and keeps it forked.
+- `tierBy_productFree`: no level of an apart specification is a product.
+- `tierBy_rooted`: every match at every depth has a path condition; so
+  `tierBy_cover`, through `feeds_cover`: a replica holding what the feeds
+  deliver, with predecessors, reads what the replicator reads, child
+  specifications included.
+- `forked_tier`, `forked_tier_renamed`: the first three from `isApart s`
+  and `isForked s`, and as a client checks them, after renaming apart.
+
+T5's theorems (`contextChainBy_linked`, `contextChainBy_productFree`,
+`contextChainBy_rooted`, `contextChainBy_cover`) are now one-line
+corollaries of these, with their statements unchanged, and so are T4's,
+T2's and T1's that rest on them. The walk generalized rather than copied:
+`Hangs ts ms` now reads as `Hooked` does, a level's first match free when
+`ts` is empty and joining `ts` otherwise, each later match joining `ts` or
+an earlier match of the level (`Hangs (ts ++ [u])`); `LevelBy.hangs` gives
+it from the tier, `childTargets_named` was deleted, `Hangs.rooted` became
+`LevelBy.rooted` (a level that hangs from nothing has a free first match,
+so rootedness is read from the tier), and
+`levelsOf_hooked`/`projectionLevels_hooked` moved from
+`SeveralConditions.lean` to `Forks.lean` and read `Hangs` too. The proof
+files of the tiers (`Proofs/ContextChain.lean`,
+`Proofs/ContextChainFeeds.lean`, `Proofs/SeveralConditions.lean`, and now
+`Proofs/Forks.lean`) went from 1,561 lines to 1,718; `ContextChain.lean`
+from 226 to 288.
+
+**Not claimed.** That two writings have the same feeds, or that the feeds
+cut as written are the canonical ones: as for T5. Nor that the written cut
+is the cheapest: see the excess, below.
+
+**The excess of the written cut.** An excluding feed is cut at the feed so
+far, which holds every match written before the condition's host, whether
+or not the condition depends on it. The dependent cut (`buildFeedsBy true`,
+`dependentFeedsOf` in the port, jinaga-spec#156) cuts it at the matches the
+condition reaches instead. The **excess** of a feed is its K, the least
+number of unknowns that with the givens determine all of its facts
+(`scripts/measure-tiers/cost.mts`), less the K of the same feed cut at what
+its condition depends on. On every T4 specification measured the two cuts
+agree. In a fork they need not:
+`fork-excess-written-before` (the probe's H1), `a->g, b->a, c->a [!E
+{d->c}]`, has the written feeds of 4 and 3 matches against the dependent
+3 and 3 (`feedSizes`, `dependentFeedSizes`): the excluding feed holds `b`,
+which `!E {d}` does not name, so a replica pays for every `b` of each `a`
+to learn of a `d`. Written with `c` before `b`
+(`fork-excess-written-after`, H2), the two cuts agree. The excess is not
+only a fork's: a negative condition written after another on the same
+match is cut with the first condition in its feed (T5's
+`two-negatives`), and K counts that condition's match too.
+
+**The cost, measured** by `scripts/measure-tiers/run.sh` on 2026-12-09
+(the same jinaga.js `df939e5` and jinaga.net `7f2d1cd`; jinaga-server
+`43f2ceb` for its docs; this branch's vectors, which add twelve
+`context-chain/` vectors to T5's). Renamed apart, as the client checks it.
+"Excess" counts the specifications with a feed cut as written costlier than
+the same feed cut at what its condition depends on.
+
+| Corpus | `buildFeeds` accepts | T5 accepts | T6 accepts | Gain over T5 | T6 keys ≠ canonical | T6 feed products | T6 level products | Excess (of them T6 gains) | Largest excess |
+|---|---|---|---|---|---|---|---|---|---|
+| jinaga.js test suite | 362 | 316 | 333 | +17 | 7 | 0 | 0 | 3 (1) | 1 |
+| jinaga.net tests | 75 | 61 | 71 | +10 | 5 | 0 | 0 | 1 (1) | 1 |
+| Docs | 29 | 27 | 27 | 0 | 0 | 0 | 0 | 0 | |
+| Vectors, with T6's `context-chain/` | 571 | 329 | 417 | +88 | 51 | 0 | 0 | 13 (11) | 2 |
+
+Every specification T5 accepts, T6 accepts. The jinaga.js gains are J92 and
+J93 (`connectedDescendantsSpec.ts`), J107, J126 and J129
+(`membershipSpecificationSpec.ts`), J135 (`querySpec.ts`), J181, J191 and
+J192 (`feedBuilderSpec.ts`), J201 (`splitSpecificationSpec.ts`), J226
+(`disconnectedSpec.ts`), J247 and J248
+(`restoringFeedSiblingConditionsSpec.ts`), J277 and J278
+(`nestedNotExistsFeedSpec.ts`), J307 (`joinedNotExistsRevisionSpec.ts`) and
+J313 (`distributionRuleSpec.ts`); jinaga.net's are `InverseTest.cs:234`,
+`DistributionRuleTest.cs:48`, `FeedBuilderTest.cs:316` and `:336`, four in
+`MultiJoinTest.cs`, and `SpecificationTest.cs:961` and `:1699`. The excess
+in jinaga.js is on J161 and J162 (T5 specifications: a negative condition
+written after another on one match) and J278; in jinaga.net on
+`SpecificationTest.cs:961`. (The J numbers are positions in one capture of
+jinaga.js's test suite; two runs can number neighbouring captures
+differently.)
+
+**What T6 refuses**, by where the refusal is (`forkKinds` in
+`measure.mts`; a specification can be refused in more than one place):
+
+| Where | jinaga.js | jinaga.net tests | Docs | Vectors |
+|---|---|---|---|---|
+| An existential condition's first match joins none of its targets (not its host) | 18 | 1 | 1 | 44 |
+| A child's first match joins none of its targets | 6 | 1 | 1 | 5 |
+| A top-level later match joins no earlier match of its level | 5 | 2 | 0 | 110 |
+| A top-level first match joins no given | 0 | 0 | 0 | 12 |
+| A condition's later match joins no earlier match of its level | 0 | 0 | 0 | 8 |
+| A top-level match with no path condition | 0 | 0 | 0 | 4 |
+| A child's later match joins no earlier match of its level | 0 | 0 | 0 | 2 |
+| A later match joins a label out of scope | 0 | 0 | 0 | 1 |
+| A condition names a label out of its scope | 0 | 0 | 0 | 1 |
+
+**Order dependence and excess over writings**, by
+`scripts/measure-tiers/order.mts` with `MATCHES=1`: each specification's
+writings reorder each match's existential conditions and each level's
+matches, at every depth, keeping only the writings that stay in the
+specification's tier (up to 5,000; otherwise a sample, as for T5). Run on
+the corpora, `t5-hand.jsonl` and `t6-hand.jsonl` (the probe's H1, H2, H3),
+and on 300 random forked specifications from each of the seeds 41 to 44
+(`GEN=forks`: every match hangs from a target or an earlier match, some
+with an extra join to an earlier match or the context, some with
+conditions that name an earlier match of their host's level). "Some
+writing" and "every writing" count the specifications with excess in some
+and in every writing:
+
+| Corpus | T6 only (not T5), measured | readKey set varies | Most distinct sets | Excess, some writing | Excess, every writing | Largest excess |
+|---|---|---|---|---|---|---|
+| jinaga.js test suite | 17 | 2 | 3 | 1 | 0 | 1 |
+| jinaga.net tests | 10 | 6 | 4 | 1 | 0 | 1 |
+| Docs | 0 | | | | | |
+| Vectors | 88 | 18 | 6 | 18 | 7 | 2 |
+| Hand-built (`t6-hand.jsonl`) | 2 | 2 | 2 | 2 | 0 | 1 |
+| Random forked | 744 (36 skipped) | 276 | 8 | 196 | 64 | 5 |
+
+On the T5-only specifications of the same runs the excess is in some
+writing of 2 jinaga.js specifications (in every writing of both), 3
+vectors (1), 21 of the 29 hand-built ones of `t5-hand.jsonl` (16) and 21
+of 62 random ones (2). On every T4 specification measured (jinaga.js 307,
+jinaga.net 61, docs 27, vectors 271, random 335) no writing had excess or
+changed the readKey set. No writing of any specification measured had a
+feed or level that is a product, and cutting each excluding feed at what
+its condition depends on gave one readKey set for every writing of every
+specification: the order dependence is the written cut's, as for T5. On
+one random specification the two cuts list different numbers of feeds,
+and its excess is not counted. Against `Rule.established`, no writing of a
+T6-only specification was refused (the rule's writings were not
+enumerated for 55 random ones with more than 6 existential conditions);
+against a rule's feeds as written, every one whose readKeys vary had a
+refused writing, as for T5.
+
+So excess is common in random forks (196 of 744), rare in what people
+write (2 of the 27 T6 gains in the tests, none in the docs), at most 5
+unknowns, and removed by some other writing in two thirds of the random
+specifications that have it (132 of 196), and in every T6 gain of the tests
+(the vectors hold 7 that no writing frees of it).
+
+### Decisions, with their reasons
+
+1. **No cost gate.** The rule refuses a specification for being a product,
+   never for being costly: a feed with excess is joined and covers the
+   read, so the replica that asks for it reads exactly, and refusing it
+   would take away a read its author can write and run on their own
+   replica. The excess is measured instead, as a cost the author should be
+   warned of: it is the number of extra unknowns a feed fans out over, and
+   it can be removed by writing a condition's host before the branches it
+   does not name (when some writing has none), or by the dependent cut
+   (jinaga-spec#156), which the replicator, not the client, would adopt.
+2. **One parameterized predicate, not a fourth copy.** `LevelBy several
+   forks` and `tierErrorsBy several forks` hold T4, T5 and T6, so every
+   theorem from the check to the cover is proved once, and T5's and T4's
+   statements are unchanged (`contextChainBy_linked` is `tierBy_linked`).
+3. **A later match must join an earlier match of its level.** Joining only
+   the context is a second way into the level that does not go through it:
+   `fork-joins-given` (H3) is then a product, its feed and its level both.
+4. **An existential condition may name the earlier matches of its host's
+   level** (the key gate, out of scope at T4). Its first match still joins
+   its host, so its level hangs from the host, and the further joins are
+   joins to the scope, which the walk carries (`fork-condition-names-earlier`,
+   jinaga.js `joinedNotExistsRevisionSpec.ts`, J307).
+5. **A child specification's later match must join an earlier match of its
+   level too**, though joining only an enclosing unknown is not a product
+   (`child-later-joins-enclosing`): the enclosing unknowns are bound before
+   the child's feed starts, so the feed is joined through them. The rule
+   asks more than the theorem needs there; widening it is beyond T6
+   (`docs/findings.md`).
+
+### The hypotheses and their checks
+
+| Hypothesis | Check | Proof | Port | Negative vector |
+|---|---|---|---|---|
+| `s.Forked` | `isForked`, `forkErrors` | `isForked_iff`, `forkErrors_nil_iff` | `context-chain.ts` (`forkErrors`, `isForked`, `conditionedForkErrors`) | `vectors/context-chain/`: `fork-joins-given` (H3, a product), `later-match-joins-only-the-context`, `condition-joins-context`, `condition-level-product` (each a product), `repeated-path`, `child-later-joins-enclosing` (refused, not a product) |
+| `s.Apart` | as for T1 | `Specification.isApart_iff`, `withDistinctLabels_apart` | as for T1 | `chain/reused-label`, `context-chain/polar-reused-label` |
+| `RootedMatches` of each descendant (for `tierBy_cover`) | none needed: it follows from the tier (`tierBy_rooted`) | | | |
+
+**Mutants** (`forkMutants`, `Vectors.lean`, and the runner), each caught
+by a named vector; the three that widen the tier are caught where what they
+accept has a product feed or level:
+
+| Mutant | Caught by |
+|---|---|
+| A later match joins the match before it only (T5) | `fork-tree`, `fork-later-joins-context`, `fork-condition-names-earlier`, `fork-diamond`, `fork-excess-written-before`, `fork-excess-written-after`, `fork-in-condition`, `fork-in-child`, `later-match-joins-the-context`, `documents-of-one-author`, `key-gate` |
+| A later match may join any earlier unknown, givens included, instead of an earlier match of its level | `fork-joins-given`, `later-match-joins-only-the-context`, `condition-level-product`, `child-later-joins-enclosing` |
+| An existential condition's first match may join anything in scope instead of its host | `condition-joins-context` |
+| An existential condition's level is not checked | `condition-joins-context`, `condition-level-product` |
+| An existential condition names only its host and the context (T5) | `fork-condition-names-earlier`, `key-gate` |
+| A later match joins earlier matches of its level only, no further join to the context | `fork-later-joins-context`, `later-match-joins-the-context`, `documents-of-one-author` |
+| A path condition may be written twice | `repeated-path` |
 
 ## The expression record
 
@@ -704,6 +958,9 @@ written. The vectors' timeout is `established/read-restorable-twelve`, a T5 gain
 whose feed facts ran out of the time budget: counted as accepted, its
 products unknown. jinaga.net's tests and the docs gain nothing: their clause 3
 refusals are also refused by clause 1 or 2.
+
+**T6**'s record (accepted, gains, keys, products, excess and refusals by
+place, on the same corpora) is in its section above.
 
 The final `isChain` accepts exactly the specifications the phase-0
 classifier's strict tier (variant A, at most one existential condition per

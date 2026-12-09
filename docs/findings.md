@@ -7220,7 +7220,7 @@ every context chain apart:
 * `contextChain_bridged`: no feed is a product. The walk is proved once for
   `Hangs`, a level each of whose matches has a path condition joining the
   match before it, each of its existential conditions with a level that hangs
-  from it, which every context chain is (`CtxLevel.hangs`). Since T5,
+  from it, which every context chain is (`LevelBy.hangs`). Since T5,
   `contextChain_bridged` is `contextChainBy_linked` of `s.sortPaths`, and
   `contextChain_hookedFeeds` is `contextChainBy_hooked` of it.
 * `contextChain_tier`, `contextChain_tier_renamed`: both, from the Bool checks.
@@ -7385,6 +7385,79 @@ join the context instead of the match before it
 (`later-match-joins-only-the-context`, `condition-level-product`); a
 condition's level is not checked (`condition-joins-context`,
 `condition-level-product`).
+
+### The sixth tier: forks (jinaga-spec#165, T6, 2026-12-09)
+
+**What it is.** T5 with clause 1 widened (`Specification.Forked`,
+`isForked`): every later match of a level joins some earlier match of its
+level, any further path condition joins anything in scope, an existential
+condition's first match joins its host and the condition may also name the
+earlier matches of its host's level. Feeds are cut as written. Decisions,
+measurements and the hypothesis table are in `docs/tiers.md`.
+
+**Proved** (`Proofs/ContextChain.lean`, `Proofs/ContextChainFeeds.lean`,
+`Proofs/Forks.lean`): the check decides the predicate for every `several`
+and `forks` (`tierErrorsBy_nil_iff`, `isTierBy_iff`; `forkErrors_nil_iff`,
+`isForked_iff`); a context chain is forked
+(`Specification.ContextChainBy.forks`); no feed cut as written is a product
+(`tierBy_linked`), no level is (`tierBy_productFree`), every match is rooted
+(`tierBy_rooted`), so the feeds cover the read (`tierBy_cover`, from
+`feeds_cover`); `forked_tier`, `forked_tier_renamed` collect them. T5's
+theorems are one-line corollaries, their statements unchanged. The general
+statement held: no case of R needed narrowing.
+
+**Found: the written cut can cost more than the dependent cut, and T6 does
+not refuse it.** An excluding feed cut as written holds every match written
+before its condition's host; on a fork, that includes branches the
+condition does not name. `fork-excess-written-before` (the T6 probe's H1)
+asks for an excluding feed of 4 matches where the cut at what the condition
+depends on asks for 3, K one higher; written with the condition's branch
+first (`fork-excess-written-after`, H2), the two agree. The user decided
+against a cost gate: the excess is measured and documented as a cost worth
+a warning. Measured (`docs/tiers.md`, T6): a written feed
+costlier than its dependent cut in 3 of jinaga.js's 333 T6 specifications,
+1 of jinaga.net's 71, none of the docs' and 13 of the vectors' 417; over
+writings, in some writing of 196 of 744 random forked specifications (at
+most 5 unknowns), in every writing of 64 of them. The excess is not only a
+fork's: T5's two negative conditions on one match have it too (21 of 29
+hand-built T5 specifications). On every T4 specification measured there is
+none.
+
+**Found: the rule asks more than the theorem needs in child
+specifications.** A child's later match that joins only an enclosing
+unknown, and no match of its level, is refused (clause 1) though no feed or
+level of it is a product (`child-later-joins-enclosing`): the enclosing
+unknowns are bound in the feed's prefix. At the top level and in a
+condition the same shape is a product (`fork-joins-given`, H3;
+`later-match-joins-only-the-context`, `condition-level-product`).
+
+**Beyond T6, by where the refusal is** (`forkKinds`,
+`scripts/measure-tiers/measure.mts`; a specification can be refused in more
+than one place): an existential condition's first match that does
+not join its host (jinaga.js 18, jinaga.net's tests 1, docs 1, vectors
+44); a child's first match that joins none of its targets (6, 1, 1, 5);
+a top-level later match that joins no earlier match of its level, only the
+context (5, 2, 0, 110: H3's shape, a product); and, in the vectors only, a
+top-level first match that joins no given (12), a condition's later match
+joining no earlier match (8), a match with no path condition (4), a child's
+later match joining only an enclosing unknown (2), and one each of a join
+and a name out of scope. Which of these are products is not measured, but
+for the shapes the vectors name: H3 and its condition form are, the
+child's later join is not.
+
+**Mutants** (`forkMutants`, `Vectors.lean` and
+`run-context-chain-vectors.ts`), each caught by a named vector, the three
+that widen the tier by a product: T5's rule (`fork-tree` and ten more); a
+later match may join any earlier unknown, givens included
+(`fork-joins-given`, `later-match-joins-only-the-context`,
+`condition-level-product`, `child-later-joins-enclosing`); a condition's
+first match may join anything in scope (`condition-joins-context`); a
+condition's level unchecked (`condition-joins-context`,
+`condition-level-product`); a condition names only its host and the context
+(`fork-condition-names-earlier`, `key-gate`); a later match joins earlier
+matches only, with no further join (`fork-later-joins-context`,
+`later-match-joins-the-context`, `documents-of-one-author`); a path
+condition written twice (`repeated-path`).
 
 ## Where the proof effort went
 

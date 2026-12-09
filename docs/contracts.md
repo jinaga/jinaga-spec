@@ -256,6 +256,7 @@ from well-formed descendants and givens named once).
 | T2 | `isPolarChain` | `buildFeeds s`, equal to `canonFeeds s` | `polarChain_tier`, `polarChain_tier_renamed` |
 | T4 | `isContextChain` | `buildFeeds s.sortPaths`, equal to `canonFeeds s` | `contextChain_tier`, `contextChain_tier_renamed` |
 | T5 | `isContextChainBy true` | `buildFeeds s`, as written | `contextChains_tier`, `contextChains_tier_renamed` |
+| T6 | `isForked` | `buildFeeds s`, as written | `forked_tier`, `forked_tier_renamed` |
 
 T1 to T4 give the canonical feeds, so two writings of one read ask for the
 same feeds. T5 does not: its feeds are joined, product-free and cover the
@@ -268,6 +269,19 @@ feeds over every writing of the rule, accepted every writing measured but
 those of two reads with an ill-typed roleless join, which accept them once
 retyped; that is measured (`scripts/measure-tiers/order.mts`), not proved
 (`docs/tiers.md`, T5, distribution).
+
+T6 adds forks: a later match joins any earlier match of its level. Its
+theorem is T5's, of every writing that keeps the specification forked, and
+the same caveat applies: which feeds a writing asks for can depend on the
+order of a level's matches too. It adds a cost no check refuses: an
+excluding feed cut as written holds every match written before the
+condition's host, so on a fork it can hold a branch the condition does not
+name, and cost more (K, the unknowns a feed fans out over) than the same
+feed cut at what the condition depends on (`docs/tiers.md`, T6, the excess).
+A client that wants to warn its author can compare the feeds of
+`buildFeeds` with those of `dependentFeedsOf` (`ports/typescript/feed-builder.ts`)
+by `excessOf` (`scripts/measure-tiers/cost.mts`); nothing in the tier
+requires it.
 
 ## Remaining work
 
