@@ -73,6 +73,18 @@ for c, rs in by.items():
     print("  T2 newly accepted:", [f"{r['id']} {r['source']}" for r in pc if r.get("chain")])
     cc = collections.Counter(x for r in acc for x in set(r.get("polarChain") or []))
     print("  T2 refusals by clause (specifications):", cc.most_common())
+    # The third tier: through the gate, a chain. Its feed facts are the gated
+    # specification's where the gate changes it.
+    facts = lambda r: r.get("gated") or r
+    t3 = [r for r in acc if not r.get("gate")]
+    t3new = [r for r in t3 if r.get("chain")]
+    print(f"  T3 (isGateChain): accepted {len(t3)}/{len(acc)} (T1 refuses {len(t3new)} of them; T1 accepted and T3 refuses {sum(1 for r in ch if r.get('gate'))}); "
+          f"written != canonical {sum(1 for r in t3 if facts(r).get('agree') is False)}; "
+          f"products {sum(1 for r in t3 if facts(r).get('productFree') is False or facts(r).get('bridged') is False)}; timeouts {sum(1 for r in t3 if facts(r).get('timeout'))}")
+    print("    T3 newly accepts:", [r["source"][:70] for r in t3new])
+    gacc = [r for r in acc if r.get("givenConditions")]
+    print(f"    with given conditions: {len(gacc)} accepted by buildFeeds; reduction bridged {sum(1 for r in gacc if r.get('bridged'))}, gated bridged {sum(1 for r in gacc if facts(r).get('bridged'))}; "
+          f"T3 refusals by clause: {collections.Counter(x for r in gacc for x in set(r.get('gate') or [])).most_common()}")
     print("| Rule | Accepted (A) | Accepted (B) | Written != canonical (A) | Products (A) | Timeouts (A) |")
     for t in tiers:
         a = [r for r in acc if not r["tiers"][t + "A"]]

@@ -383,6 +383,22 @@ each chain that `writtenFeedsOf` equals `canonFeedsOf` and that `isBridged`
 holds, and runs eight mutants of the rule, each of which some vector must
 catch.
 
+## Gate vectors
+
+```
+npm run gate
+```
+
+`gate.ts` ports the third tier (`JinagaSpec/Gate.lean`, jinaga-spec#165,
+`docs/tiers.md`) line for line: `gateGivenConditions`, which reduces the
+givens' conditions onto a gate and names the gate wherever the given it is
+bound to was named, `gateChainErrors`, the chain rule through the gate, and
+`inGateTier`, the client's whole check (well formed at every depth, givens
+named once, renamed apart a chain). `run-gate-vectors.ts` compares the gate,
+the renaming and the refusals with each vector's, checks `gate_tier` from
+`inGateTier` against the port's feed builder, and runs six mutants of the
+tier, each of which some vector must catch.
+
 ## Context-chain vectors
 
 ```
