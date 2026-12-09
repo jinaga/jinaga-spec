@@ -160,7 +160,7 @@ theorem isContextChainBy_iff (several : Bool) (s : Specification) :
     isContextChainBy several s = true ↔ s.ContextChainBy several := by
   rw [isContextChainBy, List.isEmpty_iff, contextChainErrorsBy_nil_iff]
 
-/-! ## The fourth tier's levels are those of `ContextChainBy false` -/
+/-! ## The fourth tier: clause 3 -/
 
 theorem oneExistential_filter (cs : List Condition) :
     oneExistential true (cs.filter (!·.isPath)) = oneExistential true cs := by
@@ -169,137 +169,69 @@ theorem oneExistential_filter (cs : List Condition) :
     rw [List.filter_filter]; congr 1; funext c; cases c.isPath <;> simp
   simp only [oneExistential, polarCount, ite_true, h]; rfl
 
-theorem mem_filter_existential {cs : List Condition} {e : Bool} {ns : List Match} :
-    .existential e ns ∈ cs.filter (!·.isPath) ↔ .existential e ns ∈ cs := by
-  simp [Condition.isPath]
-
-/-- A context-chain tail has at most one existential condition of each
-polarity. -/
-theorem CtxTail.one {ctx : List Name} {h : Name} {fl : List Condition} (ht : CtxTail ctx h fl) :
-    oneExistential true fl = true := by
-  cases ht with
-  | nil => rfl
-  | existential => rename_i e _ _ _; cases e <;> rfl
-  | pair => rename_i e _ _ _ _ _ _; cases e <;> rfl
-
-mutual
-  theorem CtxMatches.level {ctx extra ts : List Name} : ∀ {ms : List Match}, CtxMatches ctx extra ts ms →
-      CtxLevel false ctx extra ts ms
-    | _, .nil => .nil
-    | _, .cons (cs := cs) hany hall hnd ht hr =>
-      .cons hany hall hnd (.inr (oneExistential_filter cs ▸ ht.one))
-        (fun e ns hc => (ht.level e ns (mem_filter_existential.2 hc)).1)
-        (fun e ns hc => (ht.level e ns (mem_filter_existential.2 hc)).2) hr.level
-
-  theorem CtxTail.level {ctx : List Name} {h : Name} : ∀ {fl : List Condition}, CtxTail ctx h fl →
-      ∀ e ns, .existential e ns ∈ fl → ns ≠ [] ∧ CtxLevel false (ctx ++ [h]) (ctx ++ [h]) [h] ns
-    | _, .nil, _, _, hc => by simp at hc
-    | _, .existential hm, _, _, hc => by
-      obtain ⟨-, rfl⟩ := Condition.existential.inj (List.mem_singleton.1 hc)
-      exact ⟨List.cons_ne_nil _ _, hm.level⟩
-    | _, .pair hm hm', _, _, hc => by
-      rcases List.mem_cons.1 hc with hc | hc
-      · obtain ⟨-, rfl⟩ := Condition.existential.inj hc
-        exact ⟨List.cons_ne_nil _ _, hm.level⟩
-      · obtain ⟨-, rfl⟩ := Condition.existential.inj (List.mem_singleton.1 hc)
-        exact ⟨List.cons_ne_nil _ _, hm'.level⟩
-end
-
-/-- Each condition of a context-chain tail is existential, its level a
-context chain from the match it is on. -/
-theorem CtxTail.mem {ctx : List Name} {h : Name} {cs : List Condition} (ht : CtxTail ctx h cs) :
-    ∀ c ∈ cs, ∃ e n ns, c = .existential e (n :: ns) ∧ CtxMatches (ctx ++ [h]) (ctx ++ [h]) [h] (n :: ns) := by
-  cases ht with
-  | nil => simp
-  | existential hm => intro c hc; exact ⟨_, _, _, List.mem_singleton.1 hc, hm⟩
-  | pair hm hm' =>
-    intro c hc
-    rcases List.mem_cons.1 hc with rfl | hc
-    · exact ⟨_, _, _, rfl, hm⟩
-    · exact ⟨_, _, _, List.mem_singleton.1 hc, hm'⟩
-
-/-- Existential conditions, at most one of each polarity, each with a match
-and a fourth tier's level from `h`, are a context-chain tail. -/
-theorem ctxTail_of {ctx : List Name} {h : Name} : ∀ {fl : List Condition}, (∀ c ∈ fl, c.isPath = false) →
-    oneExistential true fl = true →
-    (∀ e ns, .existential e ns ∈ fl → ns ≠ [] ∧ CtxMatches (ctx ++ [h]) (ctx ++ [h]) [h] ns) → CtxTail ctx h fl
-  | [], _, _, _ => .nil
-  | .path _ :: _, hp, _, _ => by simp [Condition.isPath] at hp
-  | .existential _ _ :: .path _ :: _, hp, _, _ => by simp [Condition.isPath] at hp
-  | .existential _ _ :: .existential _ _ :: .path _ :: _, hp, _, _ => by simp [Condition.isPath] at hp
-  | .existential e _ :: .existential e' _ :: .existential e'' _ :: _, _, hc, _ => by
+/-- **The existential conditions of a match of the fourth tier**: none, one,
+or two of opposite polarities. -/
+theorem tail_shape {cs : List Condition} (h : false = true ∨ oneExistential true cs = true) :
+    let fl := cs.filter (!·.isPath)
+    fl = [] ∨ (∃ e ns, fl = [.existential e ns]) ∨ ∃ e ns ns', fl = [.existential e ns, .existential (!e) ns'] := by
+  have hc := (oneExistential_filter cs).trans (h.resolve_left Bool.false_ne_true)
+  have hp : ∀ c ∈ cs.filter (!·.isPath), c.isPath = false := fun c hc => by simpa using (List.mem_filter.1 hc).2
+  generalize cs.filter (!·.isPath) = fl at hc hp ⊢
+  match fl, hp, hc with
+  | [], _, _ => exact .inl rfl
+  | [.existential _ _], _, _ => exact .inr (.inl ⟨_, _, rfl⟩)
+  | [.existential e _, .existential e' _], _, hc => cases e <;> cases e' <;> simp [oneExistential, polarCount, Condition.isPath] at hc ⊢
+  | .path _ :: _, hp, _ | .existential _ _ :: .path _ :: _, hp, _
+  | .existential _ _ :: .existential _ _ :: .path _ :: _, hp, _ => simp [Condition.isPath] at hp
+  | .existential e _ :: .existential e' _ :: .existential e'' _ :: _, _, hc =>
     cases e <;> cases e' <;> cases e'' <;> simp [oneExistential, polarCount, Condition.isPath] at hc <;> omega
-  | [.existential e ms], _, _, hm => by
-    obtain ⟨hne, hm⟩ := hm e ms (by simp)
-    obtain ⟨n, ns, rfl⟩ := List.exists_cons_of_ne_nil hne
-    exact .existential hm
-  | [.existential e ms, .existential e' ms'], _, hc, hm => by
-    obtain ⟨hne, h1⟩ := hm e ms (by simp)
-    obtain ⟨hne', h2⟩ := hm e' ms' (by simp)
-    obtain ⟨n, ns, rfl⟩ := List.exists_cons_of_ne_nil hne
-    obtain ⟨n', ns', rfl⟩ := List.exists_cons_of_ne_nil hne'
-    cases e <;> cases e' <;> simp [oneExistential, polarCount, Condition.isPath] at hc
-    · exact .pair (e := false) h1 h2
-    · exact .pair (e := true) h1 h2
-
-theorem CtxLevel.ctx {ctx extra ts : List Name} {ms : List Match} (h : CtxLevel false ctx extra ts ms) :
-    CtxMatches ctx extra ts ms := by
-  induction h with
-  | nil => exact .nil
-  | @cons _ _ _ _ cs _ hany hall hnd hc he _ _ ihe ihr =>
-    refine .cons hany hall hnd (ctxTail_of (fun c hc => by simpa using (List.mem_filter.1 hc).2)
-      (by rw [oneExistential_filter]; simpa using hc) fun e ns hm =>
-        ⟨he e ns (mem_filter_existential.1 hm), ihe e ns (mem_filter_existential.1 hm)⟩) ihr
-
-theorem ctxProjection_iff {gs : List Name} : ∀ {p : Projection} {enc : List Name}, CtxProjection gs enc p ↔
-    EachChild (fun enc ms => CtxLevel false (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms) enc p
-  | p, enc => ⟨fun ⟨h1, h2⟩ => .mk (fun c hc => (h1 c hc).level) fun c hc =>
-      have := Projection.sizeOf_children hc
-      ctxProjection_iff.1 (h2 c hc),
-    fun ⟨h1, h2⟩ => .mk (fun c hc => (h1 c hc).ctx) fun c hc =>
-      have := Projection.sizeOf_children hc
-      ctxProjection_iff.2 (h2 c hc)⟩
-termination_by p => sizeOf p
-
-/-- **A context chain of the fourth tier is one with clause 3 checked.** -/
-theorem Specification.contextChain_iff (s : Specification) : s.ContextChain ↔ s.ContextChainBy false :=
-  and_congr ⟨CtxMatches.level, CtxLevel.ctx⟩ ctxProjection_iff
 
 /-- **The located refusals are none exactly when the specification is a
 context chain.** -/
-theorem contextChainErrors_nil_iff (s : Specification) : contextChainErrors s = [] ↔ s.ContextChain := by
-  rw [contextChainErrors, contextChainErrorsBy_nil_iff, Specification.contextChain_iff]
+theorem contextChainErrors_nil_iff (s : Specification) : contextChainErrors s = [] ↔ s.ContextChain :=
+  contextChainErrorsBy_nil_iff false s
 
-theorem isContextChain_iff (s : Specification) : isContextChain s = true ↔ s.ContextChain := by
-  rw [isContextChain, isContextChainBy_iff, Specification.contextChain_iff]
+theorem isContextChain_iff (s : Specification) : isContextChain s = true ↔ s.ContextChain :=
+  isContextChainBy_iff false s
 
 /-- **A context chain is one of the fifth tier** (jinaga-spec#165: T4 ⊆ T5). -/
-theorem Specification.ContextChain.several {s : Specification} (hc : s.ContextChain) : s.ContextChainBy true := by
-  obtain ⟨h1, h2⟩ := (Specification.contextChain_iff s).1 hc
-  exact ⟨h1.several true, h2.imp fun _ _ h => h.several true⟩
+theorem Specification.ContextChain.several {s : Specification} (hc : s.ContextChain) : s.ContextChainBy true :=
+  ⟨hc.1.several true, hc.2.imp fun _ _ h => h.several true⟩
 
 /-! ## A polar chain is a context chain -/
 
 mutual
   theorem ChainMatches.ctx {polar : Bool} {ts : List Name} : ∀ {ms : List Match}, ChainMatches polar ts ms →
-      ∀ (ctx extra : List Name), CtxMatches ctx extra ts ms
+      ∀ (ctx extra : List Name), CtxLevel false ctx extra ts ms
     | _, .nil, _, _ => .nil
     | _, .cons (pc := pc) (rest := tl) hpc ht hr, ctx, extra => by
       have hp : pathsOf (.path pc :: tl) = [pc] := by
         rw [show (Condition.path pc :: tl) = [.path pc] ++ tl from rfl, pathsOf_append, ht.paths.1]; rfl
+      have hl := ht.ctx ctx
       refine .cons ⟨pc, by simp [hp], hpc⟩ (fun q hq => .inl (by simp [hp] at hq; exact hq ▸ hpc)) (by simp [hp])
-        ?_ (hr.ctx ctx [])
-      simpa [Condition.isPath] using ht.ctx ctx
+        (.inr ?_) (fun e ns h => (hl e ns (List.mem_cons.1 h |>.resolve_left (by simp))).1)
+        (fun e ns h => (hl e ns (List.mem_cons.1 h |>.resolve_left (by simp))).2) (hr.ctx ctx [])
+      cases ht with
+      | nil => rfl
+      | @existential _ e => cases e <;> rfl
+      | @pair _ e => cases e <;> rfl
 
   theorem ChainTail.ctx {polar : Bool} {h : Name} : ∀ {tl : List Condition}, ChainTail polar h tl →
-      ∀ ctx : List Name, CtxTail ctx h (tl.filter (!·.isPath))
-    | _, .nil, _ => .nil
-    | _, .existential hm, ctx => by simpa [Condition.isPath] using CtxTail.existential (hm.ctx _ _)
-    | _, .pair _ hm hm', ctx => by simpa [Condition.isPath] using CtxTail.pair (hm.ctx _ _) (hm'.ctx _ _)
+      ∀ ctx : List Name, ∀ e ns, .existential e ns ∈ tl → ns ≠ [] ∧ CtxLevel false (ctx ++ [h]) (ctx ++ [h]) [h] ns
+    | _, .nil, _, _, _, hc => absurd hc List.not_mem_nil
+    | _, .existential hm, ctx, _, _, hc => by
+      obtain ⟨-, rfl⟩ := Condition.existential.inj (List.mem_singleton.1 hc)
+      exact ⟨List.cons_ne_nil _ _, hm.ctx _ _⟩
+    | _, .pair _ hm hm', ctx, _, _, hc => by
+      rcases List.mem_cons.1 hc with hc | hc
+      · obtain ⟨-, rfl⟩ := Condition.existential.inj hc
+        exact ⟨List.cons_ne_nil _ _, hm.ctx _ _⟩
+      · obtain ⟨-, rfl⟩ := Condition.existential.inj (List.mem_singleton.1 hc)
+        exact ⟨List.cons_ne_nil _ _, hm'.ctx _ _⟩
 end
 
-theorem ChainProjection.ctx {polar : Bool} {gs : List Name} :
-    ∀ {p : Projection} {enc : List Name}, ChainProjection polar gs enc p → CtxProjection gs enc p
+theorem ChainProjection.ctx {polar : Bool} {gs : List Name} : ∀ {p : Projection} {enc : List Name},
+    ChainProjection polar gs enc p → EachChild (fun enc ms => CtxLevel false (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms) enc p
   | p, enc, .mk h1 h2 => .mk (fun c hc => (h1 c hc).ctx _ _) (fun c hc => (h2 c hc).ctx)
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_ ∈ _›

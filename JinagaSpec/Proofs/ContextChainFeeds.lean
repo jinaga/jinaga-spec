@@ -21,13 +21,15 @@ Of a context chain apart (`Specification.Apart`, `Specification.ContextChain`):
   its negative one (`Specification.sortPaths`): each level's order is as
   written (`levelOrder_ctx`), each path condition stays on the match it is
   written on (`homed_backward`), sorted, and each existential condition is
-  hosted where it is written (`CtxTail.hostOf`), negative first.
+  hosted where it is written (`ctx_hostOf`), negative first.
 * `Specification.collapse_sortPaths`: sorted, nothing collapses (a positive
   and a negative condition never share a repeat key, `repeatKey_flag`).
 * `contextChain_canonFeeds`: so its feeds in canonical order are the feeds of
   it sorted, cut as written, the same list.
-* `contextChain_hookedFeeds`, `contextChain_bridged`: every match of a feed
-  but the first joins a match before it (`Hangs`), so no feed is a product.
+* `contextChainBy_hooked`, `contextChainBy_linked`: of either tier, in every
+  writing, every match of a feed cut as written but the first joins a match
+  before it (`Hangs`), so no feed is a product; `contextChain_hookedFeeds`
+  and `contextChain_bridged` are the fourth tier's, sorted.
 * `contextChain_tier`, `contextChain_tier_renamed`: both, from the Bool checks.
 -/
 namespace JinagaSpec
@@ -35,18 +37,22 @@ namespace JinagaSpec
 /-! ## A context-chain level, by index -/
 
 /-- The `i`th match of a context-chain level: its path conditions told
-apart, its existential conditions a tail; the first joins a target and
+apart, clause 3 if checked, and each existential condition's level one from
+it; the first joins a target and
 otherwise a target or an extra join, a later one the match before it and
 nothing else. -/
-theorem CtxMatches.get {X A ts : List Name} : ∀ {L : List Match}, CtxMatches X A ts L → ∀ i (hi : i < L.length),
-    (pathsOf L[i].conditions).Nodup ∧ CtxTail X L[i].unknown.name (L[i].conditions.filter (!·.isPath)) ∧
+theorem CtxLevel.get {several : Bool} {X A ts : List Name} : ∀ {L : List Match}, CtxLevel several X A ts L →
+    ∀ i (hi : i < L.length), (pathsOf L[i].conditions).Nodup ∧
+      ((several = true ∨ oneExistential true L[i].conditions = true) ∧ ∀ e ns, .existential e ns ∈ L[i].conditions →
+        ns ≠ [] ∧ CtxLevel several (X ++ [L[i].unknown.name]) (X ++ [L[i].unknown.name]) [L[i].unknown.name] ns) ∧
       (i = 0 → (∃ pc ∈ pathsOf L[i].conditions, pc.labelRight ∈ ts) ∧
         ∀ pc ∈ pathsOf L[i].conditions, pc.labelRight ∈ ts ∨ pc.labelRight ∈ A) ∧
       ∀ j (hj : j + 1 = i), (∃ pc ∈ pathsOf L[i].conditions, pc.labelRight = (L[j]'(by omega)).unknown.name) ∧
         ∀ pc ∈ pathsOf L[i].conditions, pc.labelRight = (L[j]'(by omega)).unknown.name
   | _, .nil, _, hi => absurd hi (Nat.not_lt_zero _)
-  | _, .cons hany hall hnd ht _, 0, _ => ⟨hnd, ht, fun _ => ⟨hany, hall⟩, fun _ hj => absurd hj (by omega)⟩
-  | _, .cons _ _ _ _ hr, i + 1, hi => by
+  | _, .cons hany hall hnd hc hne hl _, 0, _ =>
+    ⟨hnd, ⟨hc, fun e ns h => ⟨hne e ns h, hl e ns h⟩⟩, fun _ => ⟨hany, hall⟩, fun _ hj => absurd hj (by omega)⟩
+  | _, .cons _ _ _ _ _ _ hr, i + 1, hi => by
     obtain ⟨h1, h2, h3, h4⟩ := hr.get i (by simpa using hi)
     refine ⟨by simpa using h1, by simpa using h2, fun h => absurd h (by omega), fun j hj => ?_⟩
     cases j with
@@ -60,7 +66,7 @@ theorem CtxMatches.get {X A ts : List Name} : ∀ {L : List Match}, CtxMatches X
 /-- A path condition of a context-chain level is written on its `i`th match;
 it joins a target or an extra join if that is the first, else the match
 before it. -/
-theorem CtxMatches.edge {X A ts : List Name} {L : List Match} (h : CtxMatches X A ts L) {a : Name} {pc : PathCondition}
+theorem CtxLevel.edge {several : Bool} {X A ts : List Name} {L : List Match} (h : CtxLevel several X A ts L) {a : Name} {pc : PathCondition}
     (he : (a, pc) ∈ unitEdges L) : ∃ i, ∃ hi : i < L.length, a = L[i].unknown.name ∧ pc ∈ pathsOf L[i].conditions ∧
       (i = 0 → pc.labelRight ∈ ts ∨ pc.labelRight ∈ A) ∧
       ∀ j (hj : j + 1 = i), pc.labelRight = (L[j]'(by omega)).unknown.name := by
@@ -104,7 +110,8 @@ theorem greedy_chain {J : Nat → Nat → Bool} {T : Nat → Bool} {K : Nat → 
 /-- **A context-chain level's canonical order is as written**, whatever the
 labelling: in a context that holds its targets and extra joins and none of
 its labels. -/
-theorem levelOrder_ctx (rank : Name → Nat) {ctx X A ts : List Name} {L : List Match} (h : CtxMatches X A ts L)
+theorem levelOrder_ctx (rank : Name → Nat) {several : Bool} {ctx X A ts : List Name} {L : List Match}
+    (h : CtxLevel several X A ts L)
     (hnd : (names L).Nodup) (hts : ∀ t ∈ ts, t ∈ ctx) (hA : ∀ t ∈ A, t ∈ ctx) (hctx : ∀ x ∈ names L, x ∉ ctx) :
     levelOrder rank ctx L = List.range L.length := by
   have hname : ∀ i (hi : i < L.length), (L.map (·.unknown.name)).getD i "" = L[i].unknown.name := fun i hi => by
@@ -196,19 +203,26 @@ theorem homed_backward {L : List Match} (hnd : (names L).Nodup) {i : Nat} (hi : 
 /-- **An existential condition of a context chain is hosted where it is
 written**: on the `k`th match, the last it names, the rest it names being the
 context. -/
-theorem CtxTail.hostOf {X : List Name} {L : List Match} (hd : (declaredMatches L).Nodup) (hX : ∀ x ∈ X, x ∉ names L)
-    {k : Nat} (hk : k < L.length) (ht : CtxTail X L[k].unknown.name (L[k].conditions.filter (!·.isPath))) :
+theorem ctx_hostOf {several : Bool} {X : List Name} {L : List Match} (hd : (declaredMatches L).Nodup)
+    (hX : ∀ x ∈ X, x ∉ names L) {k : Nat} (hk : k < L.length)
+    (ht : ∀ e ns, .existential e ns ∈ L[k].conditions →
+      ns ≠ [] ∧ CtxLevel several (X ++ [L[k].unknown.name]) (X ++ [L[k].unknown.name]) [L[k].unknown.name] ns) :
     ∀ c ∈ L[k].conditions.filter (!·.isPath), JinagaSpec.hostOf L c = k := by
   have hnd : (names L).Nodup := (names_sublist L).nodup hd
   intro c hc
-  obtain ⟨e, n, ns, rfl, hm⟩ := ht.mem c hc
-  have hall := ctx_freeLabels (e := e) hm.level
+  obtain ⟨e, ns, rfl⟩ : ∃ e ns, c = .existential e ns := by
+    cases c with
+    | path => simp [Condition.isPath] at hc
+    | existential e ns => exact ⟨e, ns, rfl⟩
+  obtain ⟨hne, hm⟩ := ht e ns (List.mem_filter.1 hc).1
+  obtain ⟨n, ns', rfl⟩ := List.exists_cons_of_ne_nil hne
+  have hall := ctx_freeLabels (e := e) hm
   refine Nat.le_antisymm (hostOf_le fun k' hk' hc' => ?_) (hostOf_ge hk ?_)
   · rcases List.mem_append.1 (hall _ (List.contains_iff_mem.1 hc')) with hx | hx
     · exact absurd (List.mem_map_of_mem (List.getElem_mem hk')) (hX _ hx)
     · exact Nat.le_of_eq (names_getElem_inj hnd hk' hk (List.mem_singleton.1 hx))
   · -- The first match of the condition joins the host, which it does not declare.
-    have hout : L[k].unknown.name ∉ names (n :: ns) := fun hx =>
+    have hout : L[k].unknown.name ∉ names (n :: ns') := fun hx =>
       declaredConditions_not_names hd (List.getElem_mem hk) (x := L[k].unknown.name)
         (by
           rw [declaredConditions_eq_flatMap]
@@ -216,7 +230,7 @@ theorem CtxTail.hostOf {X : List Name} {L : List Match} (hd : (declaredMatches L
             rw [declared_existential]; exact (names_sublist _).subset hx⟩)
         (List.mem_map_of_mem (List.getElem_mem hk))
     cases hm with
-    | cons hany _ _ _ _ =>
+    | cons hany _ _ _ _ _ _ =>
       obtain ⟨pc, hpc, hh⟩ := hany
       refine List.contains_iff_mem.2 (mem_freeInMatches.2 ⟨_, List.mem_cons_self .., mem_freeInConditions.2
         (.inl ⟨pc, mem_pathsOf.1 hpc, (List.mem_singleton.1 hh).symm, ?_⟩)⟩)
@@ -324,7 +338,7 @@ rest**, its existential conditions' levels sorted already: each path
 condition stays on the match it is written on, sorted, and each existential
 condition is hosted where it is written. -/
 theorem arrange_ctx (rank : Name → Nat) (C : List Name) {X A ts : List Name} {L : List Match}
-    (h : CtxMatches X A ts L) (hd : (declaredMatches L).Nodup) (hX : ∀ x ∈ X, x ∉ names L)
+    (h : CtxLevel false X A ts L) (hd : (declaredMatches L).Nodup) (hX : ∀ x ∈ X, x ∉ names L)
     (hout : ∀ t, t ∈ ts ∨ t ∈ A → t ∉ names L) :
     arrange rank C (mapConds (sortCond C) L) = sortIn C L := by
   have hnd : (names L).Nodup := (names_sublist L).nodup hd
@@ -347,7 +361,7 @@ theorem arrange_ctx (rank : Name → Nat) (C : List Name) {X A ts : List Name} {
     rw [flatMap_congr (h := fun m' => if m'.unknown.name = L[i].unknown.name then m'.conditions.filter (!·.isPath) else [])
       fun m hm => ?_, flatMap_at _ hnd (List.getElem_mem hi)]
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm
-    have hh := (h.get k hk).2.1.hostOf hd hX hk
+    have hh := ctx_hostOf hd hX hk (h.get k hk).2.1.2
     by_cases hki : k = i
     · subst hki; rw [ite_eq_left rfl]
       exact List.filter_eq_self.2 fun c hc => by simp [hh c hc]
@@ -359,23 +373,22 @@ theorem arrange_ctx (rank : Name → Nat) (C : List Name) {X A ts : List Name} {
     congr 1
     exact List.filter_congr fun c _ => by
       simp only [Function.comp, hostOf_names (names_mapConds _ L), hostOf_congr (freeLabels_sortCond C c)]
-  have hsort : ∀ {l : List Condition}, CtxTail X L[i].unknown.name l →
-      (l.map (sortCond C)).mergeSort (fun a b => condSortKey rank C a ≤ condSortKey rank C b) =
-        positivesLast (l.map (sortCond C)) := fun ht => by
-    cases ht with
-    | nil => simp [positivesLast]
-    | @existential _ _ e => cases e <;> simp [positivesLast, List.filter_cons, sortCond]
-    | @pair _ _ e => cases e <;> simp [mergeSort_pair, condSortKey, positivesLast, List.filter_cons, sortCond,
-      List.cons_le_cons_iff]
+  have hsort : ((L[i].conditions.filter (!·.isPath)).map (sortCond C)).mergeSort
+      (fun a b => condSortKey rank C a ≤ condSortKey rank C b) = positivesLast ((L[i].conditions.filter (!·.isPath)).map (sortCond C)) := by
+    rcases tail_shape ht.1 with h | ⟨e, _, h⟩ | ⟨e, _, _, h⟩ <;>
+      rw [h]
+    · simp [positivesLast]
+    · cases e <;> simp [positivesLast, List.filter_cons, sortCond]
+    · cases e <;> simp [mergeSort_pair, condSortKey, positivesLast, List.filter_cons, sortCond, List.cons_le_cons_iff]
   simp only [arrange, List.getElem_map, List.getElem_zipIdx, Nat.zero_add, homed_mapConds hg, hhomed, hhost',
-    hsort ht, sortedPaths, sortExistentials_eq, Match.unknown_mk]
+    hsort, sortedPaths, sortExistentials_eq, Match.unknown_mk]
 
 /-! ## A context chain in canonical order is its path conditions sorted -/
 
 /-- **A context-chain level in canonical order is its path conditions
 sorted**, at every depth, whatever the labelling: in a context that holds its
 targets, extra joins and context, and none of its labels. -/
-theorem canonLevel_ctx (rank : Name → Nat) : ∀ {ctx X A ts : List Name} {ms : List Match}, CtxMatches X A ts ms →
+theorem canonLevel_ctx (rank : Name → Nat) : ∀ {ctx X A ts : List Name} {ms : List Match}, CtxLevel false X A ts ms →
     (∀ t, t ∈ ts ∨ t ∈ A → t ∈ ctx) → (∀ x ∈ X, x ∈ ctx) → (declaredMatches ms).Nodup →
     (∀ x ∈ declaredMatches ms, x ∉ ctx) → canonLevel rank ctx ms = sortIn (ctx ++ names ms) ms
   | ctx, X, A, ts, ms, h, hin, hX, hd, hdc => by
@@ -388,14 +401,12 @@ theorem canonLevel_ctx (rank : Name → Nat) : ∀ {ctx X A ts : List Name} {ms 
       rw [canonIn_eq, hO]
       refine List.map_congr_left fun m hm => congrArg _ (List.map_congr_left fun c hc => ?_)
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm
-      obtain ⟨-, ht, -, -⟩ := (h.get k hk)
+      obtain ⟨-, ⟨-, ht⟩, -, -⟩ := (h.get k hk)
       cases c with
       | path => rfl
       | existential e ns =>
-        have hf : Condition.existential e ns ∈ ms[k].conditions.filter (!·.isPath) := List.mem_filter.2 ⟨hc, rfl⟩
         have hmem : Condition.existential e ns ∈ existentials ms := mem_existentials.2 ⟨_, hm, hc, rfl⟩
-        obtain ⟨_, n, ns', he, hm'⟩ := ht.mem _ hf
-        obtain ⟨-, rfl⟩ := Condition.existential.inj he
+        have hm' := (ht e ns hc).2
         have hdn := declared_existential ▸ nodup_flatMap_of_mem (declared_existentials_nodup hd) hmem
         have hcn : ∀ x ∈ declaredMatches _, x ∉ ctx ++ names ms := fun x hx => hO ▸ inner_ctx hd hdc _ hm x (by
           rw [declaredConditions_eq_flatMap]
@@ -439,7 +450,8 @@ theorem Specification.Apart.levels {s : Specification} (hs : s.Apart) : s.ApartL
     List.mem_map_of_mem hx
   exact ⟨hs.2.1 _ hd, wellNamed_declared _ _ (hs.1 _ hd).wellNamed⟩
 
-theorem orderedNames_ctx (rank : Name → Nat) {ctx X A ts : List Name} {L : List Match} (h : CtxMatches X A ts L)
+theorem orderedNames_ctx (rank : Name → Nat) {several : Bool} {ctx X A ts : List Name} {L : List Match}
+    (h : CtxLevel several X A ts L)
     (hnd : (names L).Nodup) (hin : ∀ t, t ∈ ts ∨ t ∈ A → t ∈ ctx) (hctx : ∀ x ∈ names L, x ∉ ctx) :
     orderedNames rank ctx L = names L := by
   rw [orderedNames, levelOrder_ctx rank h hnd (fun t ht => hin t (.inl ht)) (fun t ht => hin t (.inr ht)) hctx,
@@ -449,8 +461,8 @@ theorem Projection.mem_children_tail {c : Component} {cs : List Component} {d : 
     (hd : d ∈ (Projection.composite cs).children) : d ∈ (Projection.composite (c :: cs)).children := by
   cases c <;> simp_all [Projection.children]
 
-theorem CtxProjection.tail {gs enc : List Name} {c : Component} {cs : List Component}
-    (h : CtxProjection gs enc (.composite (c :: cs))) : CtxProjection gs enc (.composite cs) := by
+theorem EachChild.tail {P : List Name → List Match → Prop} {enc : List Name} {c : Component} {cs : List Component}
+    (h : EachChild P enc (.composite (c :: cs))) : EachChild P enc (.composite cs) := by
   let .mk h1 h2 := h
   exact .mk (fun d hd => h1 d (Projection.mem_children_tail hd)) (fun d hd => h2 d (Projection.mem_children_tail hd))
 
@@ -459,14 +471,14 @@ mutual
   path conditions sorted**, in a context that holds the givens and the
   enclosing unknowns, and none of their labels. -/
   theorem canonProjection_ctx (rank : Name → Nat) (gs : List Name) :
-      ∀ (p : Projection) {ctx enc : List Name}, CtxProjection gs enc p → (∀ t ∈ gs, t ∈ ctx) → (∀ t ∈ enc, t ∈ ctx) →
+      ∀ (p : Projection) {ctx enc : List Name}, EachChild (fun enc ms => CtxLevel false (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms) enc p → (∀ t ∈ gs, t ∈ ctx) → (∀ t ∈ enc, t ∈ ctx) →
         (∀ c ∈ p.children, ∀ y ∈ c.2.paths, ApartFrom ctx (c.1 ++ y.1)) →
         canonProjection rank ctx p = sortProjection ctx p
     | .fact _, _, _, _, _, _, _ => rfl
     | .composite cs, _, _, h, hg, he, hf => congrArg _ (canonComponents_ctx rank gs cs h hg he hf)
 
   theorem canonComponents_ctx (rank : Name → Nat) (gs : List Name) :
-      ∀ (cs : List Component) {ctx enc : List Name}, CtxProjection gs enc (.composite cs) → (∀ t ∈ gs, t ∈ ctx) →
+      ∀ (cs : List Component) {ctx enc : List Name}, EachChild (fun enc ms => CtxLevel false (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms) enc (.composite cs) → (∀ t ∈ gs, t ∈ ctx) →
         (∀ t ∈ enc, t ∈ ctx) → (∀ c ∈ (Projection.composite cs).children, ∀ y ∈ c.2.paths, ApartFrom ctx (c.1 ++ y.1)) →
         canonComponents rank ctx cs = sortComponents ctx cs
     | [], _, _, _, _, _, _ => rfl
@@ -535,51 +547,52 @@ theorem pathsOf_sorted_perm (C : List Name) (cs : List Condition) :
   rw [pathsOf_append, pathsOf_sortedPaths, pathsOf_sortExistentials, List.append_nil]
   exact List.mergeSort_perm _ _
 
-/-- Moving a tail's positive condition last keeps it a tail. -/
-theorem CtxTail.posLast {X : List Name} {h : Name} {fl : List Condition} (ht : CtxTail X h fl) :
-    CtxTail X h (positivesLast fl) := by
-  cases ht with
-  | nil => exact .nil
-  | @existential _ _ e _ _ hm => cases e <;> exact .existential hm
-  | @pair _ _ e _ _ _ _ hm hm' =>
-    cases e
-    · exact .pair hm hm'
-    · exact .pair (e := false) hm' hm
+/-- Sorting a match's conditions keeps how many existential conditions of
+each polarity it has. -/
+theorem polarCount_sorted (C : List Name) (cs : List Condition) (e : Bool) :
+    polarCount e (sortedPaths C cs ++ positivesLast (sortExistentials C cs)) = polarCount e cs := by
+  have h0 : (sortedPaths C cs).filter (fun c => !c.isPath && c.isPositive == e) = [] :=
+    List.filter_eq_nil_iff.2 fun c hc => by obtain ⟨_, -, rfl⟩ := List.mem_map.1 hc; simp [Condition.isPath]
+  rw [polarCount, polarCount, List.filter_append, List.length_append, h0, ((positivesLast_perm _).filter _).length_eq,
+    sortExistentials_eq, List.filter_map, List.length_map, List.filter_filter, List.length_nil, Nat.zero_add]
+  congr 1
+  exact List.filter_congr fun c _ => by cases c <;> simp [sortCond, Condition.isPath, Condition.isPositive]
 
-theorem sortIn_cons (C : List Name) (n : Match) (ns : List Match) : ∃ n' ns', sortIn C (n :: ns) = n' :: ns' := by
-  cases n; exact ⟨_, _, by rw [JinagaSpec.sortIn]⟩
+/-- An existential condition of a match sorted is one of the match's, its
+level sorted. -/
+theorem mem_sorted_existential {C : List Name} {cs : List Condition} {e : Bool} {ns : List Match}
+    (h : .existential e ns ∈ sortedPaths C cs ++ positivesLast (sortExistentials C cs)) :
+    ∃ ns₀, .existential e ns₀ ∈ cs ∧ ns = sortIn (C ++ ns₀.map (·.unknown.name)) ns₀ := by
+  rcases List.mem_append.1 h with h | h
+  · obtain ⟨_, -, h⟩ := List.mem_map.1 h; cases h
+  · rw [(positivesLast_perm _).mem_iff, sortExistentials_eq] at h
+    obtain ⟨c, hc, he⟩ := List.mem_map.1 h
+    cases c with
+    | path => simp [Condition.isPath] at hc
+    | existential e' ns₀ =>
+      simp only [sortCond, Condition.existential.injEq] at he
+      obtain ⟨rfl, rfl⟩ := he
+      exact ⟨ns₀, (List.mem_filter.1 hc).1, rfl⟩
 
-mutual
-  /-- **Sorted, a context-chain level is one still.** -/
-  theorem CtxMatches.sortIn {X A ts : List Name} : ∀ {ms : List Match}, CtxMatches X A ts ms →
-      ∀ C, CtxMatches X A ts (JinagaSpec.sortIn C ms)
-    | _, .nil, _ => by rw [JinagaSpec.sortIn]; exact .nil
-    | _, .cons (cs := cs) hany hall hnd ht hr, C => by
-      have hp := pathsOf_sorted_perm C cs
-      rw [JinagaSpec.sortIn]
-      refine .cons ?_ (fun pc h => hall pc (hp.mem_iff.1 h)) (hp.nodup_iff.2 hnd) ?_ (hr.sortIn C)
-      · obtain ⟨pc, h1, h2⟩ := hany; exact ⟨pc, hp.mem_iff.2 h1, h2⟩
-      · rw [filter_sorted]; exact (ht.sortIn C).posLast
-
-  theorem CtxTail.sortIn {X : List Name} {h : Name} : ∀ {fl : List Condition}, CtxTail X h fl →
-      ∀ C, CtxTail X h (fl.map (sortCond C))
-    | _, .nil, _ => .nil
-    | _, .existential (e := b) (n := n) (ns := ns) hm, C => by
-      obtain ⟨n', ns', e⟩ := sortIn_cons (C ++ (n :: ns).map (·.unknown.name)) n ns
-      have := hm.sortIn (C ++ (n :: ns).map (·.unknown.name))
-      rw [e] at this
-      show CtxTail X h [Condition.existential b (JinagaSpec.sortIn (C ++ (n :: ns).map (·.unknown.name)) (n :: ns))]
-      rw [e]; exact .existential this
-    | _, .pair (e := b) (n := n) (ns := ns) (n' := n') (ns' := ns') hm hm', C => by
-      obtain ⟨m1, ms1, e1⟩ := sortIn_cons (C ++ (n :: ns).map (·.unknown.name)) n ns
-      obtain ⟨m2, ms2, e2⟩ := sortIn_cons (C ++ (n' :: ns').map (·.unknown.name)) n' ns'
-      have h1 := hm.sortIn (C ++ (n :: ns).map (·.unknown.name))
-      have h2 := hm'.sortIn (C ++ (n' :: ns').map (·.unknown.name))
-      rw [e1] at h1; rw [e2] at h2
-      show CtxTail X h [Condition.existential b (JinagaSpec.sortIn (C ++ (n :: ns).map (·.unknown.name)) (n :: ns)),
-        .existential (!b) (JinagaSpec.sortIn (C ++ (n' :: ns').map (·.unknown.name)) (n' :: ns'))]
-      rw [e1, e2]; exact .pair h1 h2
-end
+/-- **Sorted, a context-chain level is one still**, of either tier. -/
+theorem CtxLevel.sortIn {several : Bool} {X A ts : List Name} {ms : List Match} (h : CtxLevel several X A ts ms) :
+    ∀ C, CtxLevel several X A ts (JinagaSpec.sortIn C ms) := by
+  induction h with
+  | nil => intro C; rw [JinagaSpec.sortIn]; exact .nil
+  | @cons _ _ _ _ cs _ hany hall hnd hc hne _ _ ihe ihr =>
+    intro C
+    have hp := pathsOf_sorted_perm C cs
+    rw [JinagaSpec.sortIn]
+    refine .cons ?_ (fun pc h => hall pc (hp.mem_iff.1 h)) (hp.nodup_iff.2 hnd)
+      (by simpa only [oneExistential, ite_true, polarCount_sorted] using hc) (fun e ns h => ?_) (fun e ns h => ?_) (ihr C)
+    · obtain ⟨pc, h1, h2⟩ := hany; exact ⟨pc, hp.mem_iff.2 h1, h2⟩
+    · obtain ⟨ns₀, h0, rfl⟩ := mem_sorted_existential h
+      intro h'
+      have := names_sortIn (C ++ ns₀.map (·.unknown.name)) ns₀
+      rw [h'] at this
+      exact hne e ns₀ h0 (List.map_eq_nil_iff.1 this.symm)
+    · obtain ⟨ns₀, h0, rfl⟩ := mem_sorted_existential h
+      exact ihe e ns₀ h0 _
 
 theorem mergeSort_pathSortKey_idem (C : List Name) (l : List PathCondition) :
     (l.mergeSort fun a b => pathSortKey C a ≤ pathSortKey C b).mergeSort (fun a b => pathSortKey C a ≤ pathSortKey C b) =
@@ -635,8 +648,8 @@ theorem mem_children_sortProjection {ctx : List Name} {p : Projection} {c : List
         exact ⟨c0, by simp_all [Projection.children], e⟩
 
 /-- Sorted, a context chain's child specifications are context chains still. -/
-theorem CtxProjection.sort {gs : List Name} :
-    ∀ {p : Projection} {enc : List Name}, CtxProjection gs enc p → ∀ ctx, CtxProjection gs enc (sortProjection ctx p)
+theorem EachChild.sort {several : Bool} {gs : List Name} : ∀ {p : Projection} {enc : List Name},
+    EachChild (fun enc ms => CtxLevel several (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms) enc p → ∀ ctx, EachChild (fun enc ms => CtxLevel several (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms) enc (sortProjection ctx p)
   | p, enc, .mk h1 h2, ctx => .mk (fun c hc => by
       obtain ⟨c0, hc0, rfl⟩ := mem_children_sortProjection hc
       exact (h1 c0 hc0).sortIn _)
@@ -698,63 +711,56 @@ theorem repeatKey_flag (L : List Label) (e : Bool) (A B : List Match) :
   have := canon_flag h
   cases e <;> simp at this
 
-mutual
-  /-- A sorted context-chain level repeats no condition on a match: its path
-  conditions are told apart, and it has at most one existential condition. -/
-  theorem CtxMatches.collapse {X A ts : List Name} : ∀ {ms : List Match}, CtxMatches X A ts ms →
-      ∀ C L, collapseMatches L (JinagaSpec.sortIn C ms) = JinagaSpec.sortIn C ms
-    | _, .nil, _, _ => by rw [JinagaSpec.sortIn, collapseMatches]
-    | _, .cons (u := u) (cs := cs) _ _ hnd ht hr, C, L => by
-      rw [JinagaSpec.sortIn, collapseMatches_cons, hr.collapse]
-      have hSE : sortExistentials C cs = (cs.filter (!·.isPath)).map (sortCond C) := sortExistentials_eq C cs
-      have hmap : (sortedPaths C cs ++ positivesLast (sortExistentials C cs)).map (collapseCondition (u :: L)) =
-          sortedPaths C cs ++ positivesLast (sortExistentials C cs) := by
-        rw [List.map_append]
-        congr 1
-        · rw [sortedPaths, List.map_map]; rfl
-        · refine (List.map_congr_left fun c hc => ?_).trans (List.map_id _)
-          rw [(positivesLast_perm _).mem_iff, hSE] at hc
-          obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 hc
-          exact ht.collapse C (u :: L) c0 hc0
-      rw [hmap, firstOfKeys_of_distinct _ (by simp)]
-      rw [List.pairwise_append]
-      refine ⟨?_, ?_, ?_⟩
-      · rw [sortedPaths, List.pairwise_map]
-        exact ((List.mergeSort_perm _ _).nodup_iff.2 hnd).imp fun hne e => hne (by simpa [repeatKey] using e)
-      · rw [hSE]
-        generalize cs.filter (!·.isPath) = fl at ht
-        cases ht with
-        | nil => simp [positivesLast]
-        | @existential _ _ e => cases e <;> simp [positivesLast, List.filter_cons, sortCond]
-        | @pair _ _ e => cases e <;> simp [positivesLast, List.filter_cons, sortCond] <;> exact repeatKey_flag _ false _ _
-      · intro a ha b hb e
-        obtain ⟨_, -, rfl⟩ := List.mem_map.1 ha
-        rw [(positivesLast_perm _).mem_iff, hSE] at hb
-        obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hb
-        cases c with
-        | path => simp [Condition.isPath] at hc
-        | existential => simp [repeatKey, sortCond] at e
-
-  theorem CtxTail.collapse {X : List Name} {h : Name} : ∀ {fl : List Condition}, CtxTail X h fl →
-      ∀ C L, ∀ c ∈ fl, collapseCondition L (sortCond C c) = sortCond C c
-    | _, .nil, _, _, _, hc => absurd hc List.not_mem_nil
-    | _, .existential hm, C, L, _, hc => by
-      rw [List.mem_singleton.1 hc]; simp only [sortCond, collapseCondition, hm.collapse]
-    | _, .pair hm hm', C, L, _, hc => by
-      rcases List.mem_cons.1 hc with rfl | hc
-      · simp only [sortCond, collapseCondition, hm.collapse]
-      · rw [List.mem_singleton.1 hc]; simp only [sortCond, collapseCondition, hm'.collapse]
-end
+/-- A sorted context-chain level repeats no condition on a match: its path
+conditions are told apart, and it has at most one existential condition of
+each polarity. -/
+theorem CtxLevel.collapse {X A ts : List Name} {ms : List Match} (h : CtxLevel false X A ts ms) :
+    ∀ C L, collapseMatches L (JinagaSpec.sortIn C ms) = JinagaSpec.sortIn C ms := by
+  induction h with
+  | nil => intro C L; rw [JinagaSpec.sortIn, collapseMatches]
+  | @cons _ _ _ u cs _ _ _ hnd hc _ _ _ ihe ihr =>
+    intro C L
+    rw [JinagaSpec.sortIn, collapseMatches_cons, ihr]
+    have hSE : sortExistentials C cs = (cs.filter (!·.isPath)).map (sortCond C) := sortExistentials_eq C cs
+    have hmap : (sortedPaths C cs ++ positivesLast (sortExistentials C cs)).map (collapseCondition (u :: L)) =
+        sortedPaths C cs ++ positivesLast (sortExistentials C cs) := by
+      rw [List.map_append]
+      congr 1
+      · rw [sortedPaths, List.map_map]; rfl
+      · refine (List.map_congr_left fun c hc => ?_).trans (List.map_id _)
+        rw [(positivesLast_perm _).mem_iff, hSE] at hc
+        obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 hc
+        cases c0 with
+        | path => simp [Condition.isPath] at hc0
+        | existential e ns => simp only [sortCond, collapseCondition, ihe e ns (List.mem_filter.1 hc0).1, id]
+    rw [hmap, firstOfKeys_of_distinct _ (by simp)]
+    rw [List.pairwise_append]
+    refine ⟨?_, ?_, ?_⟩
+    · rw [sortedPaths, List.pairwise_map]
+      exact ((List.mergeSort_perm _ _).nodup_iff.2 hnd).imp fun hne e => hne (by simpa [repeatKey] using e)
+    · rw [hSE]
+      rcases tail_shape hc with h | ⟨e, _, h⟩ | ⟨e, _, _, h⟩ <;>
+        rw [h]
+      · simp [positivesLast]
+      · cases e <;> simp [positivesLast, List.filter_cons, sortCond]
+      · cases e <;> simp [positivesLast, List.filter_cons, sortCond] <;> exact repeatKey_flag _ false _ _
+    · intro a ha b hb e
+      obtain ⟨_, -, rfl⟩ := List.mem_map.1 ha
+      rw [(positivesLast_perm _).mem_iff, hSE] at hb
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hb
+      cases c with
+      | path => simp [Condition.isPath] at hc
+      | existential => simp [repeatKey, sortCond] at e
 
 mutual
   theorem collapseProjection_ctx (gs : List Name) :
-      ∀ (p : Projection) (L : List Label) {enc : List Name}, CtxProjection gs enc p → ∀ ctx,
+      ∀ (p : Projection) (L : List Label) {enc : List Name}, EachChild (fun enc ms => CtxLevel false (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms) enc p → ∀ ctx,
         collapseProjection L (sortProjection ctx p) = sortProjection ctx p
     | .fact _, _, _, _, _ => rfl
     | .composite cs, L, _, h, ctx => congrArg _ (collapseComponents_ctx gs cs L h ctx)
 
   theorem collapseComponents_ctx (gs : List Name) :
-      ∀ (cs : List Component) (L : List Label) {enc : List Name}, CtxProjection gs enc (.composite cs) → ∀ ctx,
+      ∀ (cs : List Component) (L : List Label) {enc : List Name}, EachChild (fun enc ms => CtxLevel false (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms) enc (.composite cs) → ∀ ctx,
         collapseComponents L (sortComponents ctx cs) = sortComponents ctx cs
     | [], _, _, _, _ => rfl
     | .specification n ms q :: cs, L, enc, h, ctx => by

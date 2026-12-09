@@ -138,44 +138,6 @@ def isContextChain (s : Specification) : Bool := isContextChainBy false s
 
 /-! ## The predicate -/
 
-mutual
-  /-- A level is a context chain, its context `ctx`: its next match has a path
-  condition joining one of `targets`, each joins one of `targets` or `extra`,
-  none is written twice, and its existential conditions are a context-chain
-  tail; each later match joins the match before it only. -/
-  inductive CtxMatches : List Name → List Name → List Name → List Match → Prop
-    | nil {ctx extra ts} : CtxMatches ctx extra ts []
-    | cons {ctx extra ts u cs ms} : (∃ pc ∈ pathsOf cs, pc.labelRight ∈ ts) →
-        (∀ pc ∈ pathsOf cs, pc.labelRight ∈ ts ∨ pc.labelRight ∈ extra) → (pathsOf cs).Nodup →
-        CtxTail ctx u.name (cs.filter (!·.isPath)) → CtxMatches ctx [] [u.name] ms →
-        CtxMatches ctx extra ts (.mk u cs :: ms)
-
-  /-- A match's existential conditions: none, one, or two of opposite
-  polarities in either order, each with a level that has a match and is a
-  context chain from the match `h`, its context `ctx` and `h`. -/
-  inductive CtxTail : List Name → Name → List Condition → Prop
-    | nil {ctx h} : CtxTail ctx h []
-    | existential {ctx h e n ns} : CtxMatches (ctx ++ [h]) (ctx ++ [h]) [h] (n :: ns) →
-        CtxTail ctx h [.existential e (n :: ns)]
-    | pair {ctx h e n ns n' ns'} : CtxMatches (ctx ++ [h]) (ctx ++ [h]) [h] (n :: ns) →
-        CtxMatches (ctx ++ [h]) (ctx ++ [h]) [h] (n' :: ns') →
-        CtxTail ctx h [.existential e (n :: ns), .existential (!e) (n' :: ns')]
-end
-
-/-- Each child specification is a context chain from what it may join, its
-context the givens and the enclosing unknowns, and so are its own children. -/
-inductive CtxProjection (givens : List Name) : List Name → Projection → Prop
-  | mk {enc p} : (∀ c ∈ p.children, CtxMatches (givens ++ enc) (givens ++ enc) (childTargets givens enc) c.1) →
-      (∀ c ∈ p.children, CtxProjection givens (enc ++ c.1.map (·.unknown.name)) c.2) →
-      CtxProjection givens enc p
-
-/-- **A context chain**: its matches are a context chain from its givens, and
-each child specification one from the unknowns of the levels enclosing it
-(clauses 1 and 3; clause 2 follows, `ctx_freeLabels`). -/
-def Specification.ContextChain (s : Specification) : Prop :=
-  CtxMatches (s.given.map (·.name)) (s.given.map (·.name)) (s.given.map (·.name)) s.matchList ∧
-    CtxProjection (s.given.map (·.name)) (s.matchList.map (·.unknown.name)) s.projection
-
 /-- **The levels of a context chain, clause 3 a parameter**: the next match
 of a level has a path condition joining one of `targets`, each joins one of
 `targets` or `extra`, none is written twice; unless `several`, it has at most
@@ -183,8 +145,7 @@ one existential condition of each polarity; each of its existential
 conditions has a match and a level that is one from the match, its context
 `ctx` and the match; each later match joins the match before it only. With
 `several`, the fifth tier's (jinaga-spec#165, T5): any number of existential
-conditions on a match, in any order, and of the fourth tier's levels
-(`CtxMatches.level`, `CtxLevel.ctx`) without. -/
+conditions on a match, in any order; without, the fourth tier's. -/
 inductive CtxLevel (several : Bool) : List Name → List Name → List Name → List Match → Prop
   | nil {ctx extra ts} : CtxLevel several ctx extra ts []
   | cons {ctx extra ts u cs ms} : (∃ pc ∈ pathsOf cs, pc.labelRight ∈ ts) →
@@ -208,6 +169,12 @@ def Specification.ContextChainBy (several : Bool) (s : Specification) : Prop :=
   CtxLevel several gs gs gs s.matchList ∧
     EachChild (fun enc ms => CtxLevel several (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms)
       (s.matchList.map (·.unknown.name)) s.projection
+
+/-- **A context chain** (the fourth tier): its matches are a context chain
+from its givens, and each child specification one from the unknowns of the
+levels enclosing it, with at most one existential condition of each polarity
+on a match (clauses 1 and 3; clause 2 follows, `ctx_freeLabels`). -/
+def Specification.ContextChain (s : Specification) : Prop := s.ContextChainBy false
 
 /-! ## The normalization: path conditions sorted -/
 
