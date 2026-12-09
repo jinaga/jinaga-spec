@@ -428,6 +428,39 @@ these too, with every chain vector that is a chain as a polar chain with no
 refusals (`isChain_polar`), and checks that each mutant of clause 3' is
 caught.
 
+## `gate/<name>.json`
+
+A specification with conditions on its givens, and the refusals of the third
+tier (`ConditionedSpecification.gateChainErrors`, `JinagaSpec/Gate.lean`,
+jinaga-spec#165, `docs/tiers.md`): the chain rule on the specification
+through its gate (`gateGivenConditions`), from the cases in
+`JinagaSpec/GateCases.lean`.
+
+```jsonc
+{
+  "name": "given-condition",
+  "description": "...", "source": "...",
+  "specification": { ... }, "text": "...",   // givens carry conditions
+  "gated": { ... },               // gateGivenConditions of the specification
+  "gateChain": true,              // isGateChain: through the gate, a chain
+  "apart": true,                  // Specification.isApart of the gated specification
+  "writtenEqualsCanonical": true, // through the gate, the feeds cut as written have the canonical keys
+  "bridged": true,                // isBridged of the gated specification
+  "reducedBridged": false,        // isBridged of the reduction, which still names the given
+  "keysAsReduced": true,          // the gated and the reduced feeds in canonical order have the same keys
+  "renamed": { ... },             // withDistinctLabels of the gated specification
+  "errors": [ ... ]               // gateChainErrors, in order, as in chain/
+}
+```
+
+A port passes a vector when its gate is `gated`, its renaming `renamed`, and
+its refusals `errors`, in order. Renamed apart and a chain, the gated
+specification's feeds must not be a product and, cut as written, must have
+the canonical keys (`gate_tier`). `ports/typescript/run-gate-vectors.ts`
+(`npm run gate`) checks this, that a chain vector without conditions on a
+given is decided as the first tier decides it (`gateChain_of_chain`), and
+that each mutant of the tier is caught by some vector.
+
 ## `context-chain/<name>.json`
 
 A specification, its givens' conditions included, and the refusals of the

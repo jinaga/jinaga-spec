@@ -143,6 +143,39 @@ into one the compiler tracks: the pipeline must end in `assertWellFormed`.
 | producer | Scoped, Well-named, Projected | proved / enforced in code / **unverified** |
 | `f1` | ... | ... |
 
+## The tiers' contracts (jinaga-spec#165)
+
+A tier is a syntactic check a client runs on a read before it builds feeds.
+When the check passes, the feeds the client cuts as written have the keys of
+the replicator's `canonFeeds`, and no feed is a product (`Bridged`). Each
+tier states its precondition as one Bool, so the client has no unstated
+obligation. The steps run in this order, and the theorem is stated on that
+order:
+
+1. `reduceGivenConditions`: a given's conditions move onto a gate match.
+2. For T3 only, `gateGivenConditions`: the gate's label replaces the given's
+   everywhere after the gate.
+3. `withDistinctLabels`: rename apart.
+4. The tier's check.
+
+| Tier | Precondition (Bool) | Theorem | Port |
+|---|---|---|---|
+| T1, chains | every descendant well formed (`isWellFormedDeep`), givens named once, and `isChain (withDistinctLabels s)` | `chain_tier_renamed` (and `chain_tier`, from `isApart s ∧ isChain s`) | `chainErrors`, `isChain` in `chain.ts`; the caller renames |
+| T2, polar chains | the same three checks, with `isPolarChain (withDistinctLabels s)` | `polarChain_tier_renamed` (and `polarChain_tier`, from `isApart s ∧ isPolarChain s`) | `polarChainErrors`, `isPolarChain` (`chainErrorsBy`) in `chain.ts`; the caller renames |
+| T3, a condition on a given | `inGateTier c`: the same three checks, made on `c.gated` | `gate_tier` | `inGateTier`, `gateChainErrors` in `gate.ts` |
+| T4, context chains | the same three checks, with `isContextChain (withDistinctLabels s)`; the client cuts the feeds of `(withDistinctLabels s).sortPaths` as written | `contextChain_tier_renamed` (and `contextChain_tier`, from `isApart s ∧ isContextChain s`) | `contextChainErrors`, `isContextChain`, `sortPaths` in `context-chain.ts`; the caller renames |
+
+`isChain` alone is not enough: a chain that is not apart can have written
+feeds whose keys differ from the canonical ones (`vectors/chain/reused-label`).
+Renaming establishes apartness (`withDistinctLabels_apart`), which is why the
+check reads the renamed specification. A refusal is located: `chainErrors`,
+`polarChainErrors`, `gateChainErrors` and `contextChainErrors` name the clause, the match and the labels at fault.
+
+The rows the gated specification reads are proved equal to the conditioned
+specification's (`read_gateGivenConditions`). For child specifications this
+is checked on vectors, not proved. `docs/tiers.md` holds each tier's
+decisions and what each one admits.
+
 ## What is not covered
 
 Conditions on givens are modelled only for the inverse algorithm
