@@ -78,13 +78,13 @@ type Mutant = {
     laterJoinsContext?: boolean; keyGate?: boolean; repeatedPath?: boolean; pathFirst?: boolean;
     onePath?: boolean; hostOnly?: boolean; childNoContext?: boolean; noClause3?: boolean; oneExistential?: boolean;
     conditionJoinsContext?: boolean; laterJoinsContextOnly?: boolean; shallow?: boolean;
-    forks?: boolean; conditionNoEarlier?: boolean; laterNoExtra?: boolean;
+    forks?: boolean; conditionNoEarlier?: boolean; laterNoExtra?: boolean; laterOwnLevel?: boolean;
 };
 
 const pathsOf = (cs: Condition[]): PathCondition[] => cs.flatMap(c => c.type === "path" ? [c] : []);
 const nodup = (ps: PathCondition[]) => ps.every((p, i) => ps.findIndex(q => isDeepStrictEqual(p, q)) === i);
 
-function mutantMatches(mu: Mutant, ctx: string[], extra: string[], targets: string[], earlier: string[], ms: Match[]): boolean {
+function mutantMatches(mu: Mutant, gs: string[], ctx: string[], extra: string[], targets: string[], earlier: string[], ms: Match[]): boolean {
     if (ms.length === 0) return true;
     const [{ unknown: u, conditions: cs }, ...rest] = ms;
     const ps = pathsOf(cs);
@@ -98,18 +98,19 @@ function mutantMatches(mu: Mutant, ctx: string[], extra: string[], targets: stri
         : es.filter(e => e.exists).length <= 1 && es.filter(e => !e.exists).length <= 1);
     const inner = [...(mu.hostOnly ? [] : ctx), ...(mu.keyGate || (mu.forks && !mu.conditionNoEarlier) ? earlier : []), u.name];
     const c2 = es.every(e => e.matches.length > 0 && freeLabels(e).every(l => inner.includes(l)) &&
-        (mu.shallow || mutantMatches(mu, inner, inner, mu.conditionJoinsContext ? inner : [u.name], [], e.matches)));
+        (mu.shallow || mutantMatches(mu, gs, inner, inner, mu.conditionJoinsContext ? inner : [u.name], [], e.matches)));
     const scope = [...earlier, u.name];
-    return c1 && c2 && c3 && mutantMatches(mu, ctx,
+    const ctxMatches = mu.laterOwnLevel ? [] : ctx.filter(l => !gs.includes(l));
+    return c1 && c2 && c3 && mutantMatches(mu, gs, ctx,
         mu.forks ? (mu.laterNoExtra ? [] : [...ctx, ...scope]) : mu.laterJoinsContext ? ctx : [],
-        [...(mu.laterJoinsContextOnly ? ctx : []), ...(mu.forks ? scope : [u.name])], scope, rest);
+        [...(mu.laterJoinsContextOnly ? ctx : []), ...(mu.forks ? [...ctxMatches, ...scope] : [u.name])], scope, rest);
 }
 
 function mutantProjection(mu: Mutant, givens: string[], enc: string[], p: Projection): boolean {
     const children = p.type === "composite" ? p.components.flatMap(c => c.type === "specification" ? [c] : []) : [];
     return children.every(c => {
         const ctx = [...givens, ...enc];
-        return mutantMatches(mu, ctx, mu.childNoContext ? [] : ctx, enc.length === 0 ? givens : enc, [], c.matches) &&
+        return mutantMatches(mu, givens, ctx, mu.childNoContext ? [] : ctx, enc.length === 0 ? givens : enc, [], c.matches) &&
             mutantProjection(mu, givens, [...enc, ...c.matches.map(m => m.unknown.name)], c.projection);
     });
 }
@@ -117,7 +118,7 @@ function mutantProjection(mu: Mutant, givens: string[], enc: string[], p: Projec
 function mutantIsContextChain(mu: Mutant, s0: Specification): boolean {
     const s = reduceGivenConditions(s0);
     const gs = s.given.map(g => g.label.name);
-    return mutantMatches(mu, gs, gs, gs, [], s.matches) && mutantProjection(mu, gs, s.matches.map(m => m.unknown.name), s.projection);
+    return mutantMatches(mu, gs, gs, gs, gs, [], s.matches) && mutantProjection(mu, gs, s.matches.map(m => m.unknown.name), s.projection);
 }
 
 const mutants: [string, Mutant][] = [
@@ -144,11 +145,12 @@ const severalMutants: [string, Mutant, boolean][] = [
 // The sixth tier's mutants (`forkMutants`, Vectors.lean).
 const forkMutants: [string, Mutant, boolean][] = [
     ["a later match joins the match before it only (T5)", { noClause3: true }, false],
-    ["a later match may join any earlier unknown, givens included, instead of an earlier match of its level", { noClause3: true, forks: true, laterJoinsContextOnly: true }, true],
+    ["a later match may join a given instead of a match in scope", { noClause3: true, forks: true, laterJoinsContextOnly: true }, true],
+    ["a later match joins an earlier match of its own level, not a match of its context", { noClause3: true, forks: true, laterOwnLevel: true }, false],
     ["an existential condition's first match may join anything in scope instead of its host", { noClause3: true, forks: true, conditionJoinsContext: true }, true],
     ["an existential condition's level is not checked", { noClause3: true, forks: true, shallow: true }, true],
     ["an existential condition names only its host and the context", { noClause3: true, forks: true, conditionNoEarlier: true }, false],
-    ["a later match joins earlier matches of its level only", { noClause3: true, forks: true, laterNoExtra: true }, false],
+    ["a later match makes no join beyond its targets", { noClause3: true, forks: true, laterNoExtra: true }, false],
     ["a path condition may be written twice", { noClause3: true, forks: true, repeatedPath: true }, false]
 ];
 

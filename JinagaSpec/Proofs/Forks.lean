@@ -69,10 +69,11 @@ theorem levelsOf_hooked : ∀ (X ms : List Match) (ts : List Name), Hangs ts ms 
     rcases List.mem_cons.1 hx with rfl | hx
     · exact hE
     obtain ⟨⟨ns, hns⟩, -, hx⟩ := List.mem_flatMap.1 hx
-    obtain ⟨y, hy, hc⟩ := h.negatives ns hns
+    obtain ⟨T, hT, hTm, hc⟩ := h.negatives ns hns
     have := sizeOf_negativesOf ns hns
-    exact levelsOf_hooked _ ns [y] hc hE (by simp) (fun t ht => by
-      rw [List.mem_singleton.1 ht, names_append, names_level]; exact List.mem_append_right _ hy) x hx
+    exact levelsOf_hooked _ ns T hc hE (fun e => absurd e hT) (fun t ht => by
+      rw [names_append, names_level]
+      exact (hTm t ht).elim (fun h => List.mem_append_left _ (hts t h)) (List.mem_append_right _)) x hx
 termination_by _ ms => sizeOf ms
 
 /-- Each level of the child specifications of a projection that hang is

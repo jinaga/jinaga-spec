@@ -264,6 +264,21 @@ def forkInChild (onTag : Bool) : Specification :=
        unknown "n" "Note" [path [r "tag" "Tag"] "b"],
        unknown "c" "Comment" [if onTag then path [r "tag" "Tag"] "b" else path [r "item" "Item"] "a"]] (fact "c")])
 
+/-- A negative condition whose later match joins a match of its context
+and no earlier match of its own level (the reviewer's counterexample to T6 as
+first stated): an item with no deletion together with a purge of the item
+(`onHost`, the purge joins the host), or of the tag the item joins (`!onHost`,
+an earlier match of the host's level). -/
+def forkConditionLaterJoinsContext (onHost : Bool) : Specification :=
+  let purge := unknown "x" "Purge" (if onHost then [path [r "item" "Item"] "a"] else [path [r "tag" "Tag"] "b"])
+  let neg := notExists [unknown "d" "Delete" [path [r "item" "Item"] "a"], purge]
+  if onHost then
+    spec [("g", "Group")] [unknown "a" "Item" [path [r "group" "Group"] "g", neg]] (fact "a")
+  else
+    spec [("g", "Group")]
+      [unknown "b" "Tag" [path [r "group" "Group"] "g"], unknown "a" "Item" [path [r "tag" "Tag"] "b", neg]]
+      (fact "a")
+
 def contextChainCases : List ContextChainCase := [
   { name := "walk", description := "A chain: sorted already.",
     source := "jinaga-spec#165", spec := .ofSpecification chainWalk, errors := [] },
@@ -378,9 +393,17 @@ def contextChainCases : List ContextChainCase := [
     source := "jinaga-spec#165", spec := plain (forkInChild true),
     errors := [⟨.joinsBefore, "c", ["b"]⟩], written := false, sorted := false },
   { name := "child-later-joins-enclosing",
-    description := "T6 refuses: a child's later match joins an enclosing unknown and no match of its level. Its feeds are not products: the rule asks more than the theorem needs.",
+    description := "T6: a child's later match joins an enclosing unknown, a match of its context, and no match of its level.",
     source := "jinaga-spec#165", spec := plain (forkInChild false),
-    errors := [⟨.joinsBefore, "c", ["a"]⟩], written := false, sorted := false, forked := false }]
+    errors := [⟨.joinsBefore, "c", ["a"]⟩], written := false, sorted := false },
+  { name := "condition-later-joins-host",
+    description := "T6: a negative condition's later match joins the condition's host, a match of its context, and no match of its own level.",
+    source := "jinaga-spec#165 (T6 review)", spec := plain (forkConditionLaterJoinsContext true),
+    errors := [⟨.joinsBefore, "x", ["a"]⟩] },
+  { name := "condition-later-joins-earlier",
+    description := "T6: a negative condition's later match joins an earlier match of its host's level, and no match of its own level.",
+    source := "jinaga-spec#165 (T6 review)", spec := plain (forkConditionLaterJoinsContext false),
+    errors := [⟨.namesOnlyHost, "a", ["b"]⟩, ⟨.joinsBefore, "x", ["b"]⟩] }]
 
 -- Every case's refusals are the ones it states.
 #guard contextChainCases.all fun c => c.spec.contextChainErrors == c.errors

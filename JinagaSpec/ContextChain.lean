@@ -97,36 +97,41 @@ mutual
   one of `targets` and may also join `extra`. Clause 3 is checked unless
   `several` (the fifth tier). Unless `forks`, a later match joins the one
   before it and nothing else, and an existential condition names its host and
-  `ctx`; with `forks` (the sixth tier), a later match joins the level's earlier
-  matches (what `extra` holds past `ctx`) and may join anything in scope
-  (`extra`), and an existential condition may name the scope too. -/
+  `ctx`; with `forks` (the sixth tier), `ctx` is the givens, a later match
+  joins a match in scope (what `extra` holds past the givens: the level's
+  earlier matches and, in a condition or a child, the matches its context
+  holds) and may join anything in scope (`extra`), and an existential
+  condition may name the scope too. -/
   def ctxMatchesErrors (several forks : Bool) (ctx extra targets : List Name) : List Match → List ChainError
     | [] => []
     | .mk u cs :: rest =>
       (if joinsContext targets extra cs then [] else [⟨.joinsBefore, u.name, (pathsOf cs).map (·.labelRight)⟩]) ++
       (if several || oneExistential true cs then [] else [⟨.onePerPolarity, u.name, []⟩]) ++
-      ctxConditionsErrors several forks (bif forks then extra else ctx) u.name cs ++
+      ctxConditionsErrors several forks ctx (bif forks then extra else ctx) u.name cs ++
       ctxMatchesErrors several forks ctx (bif forks then extra ++ [u.name] else [])
         (bif forks then (extra ++ [u.name]).drop ctx.length else [u.name]) rest
 
   /-- The refusals of the existential conditions written on the match `host`
-  of a level whose conditions may name `ctx`: each names, from outside
-  itself, `host` and `ctx` only, and its level is one from `host`, its context
-  `ctx` and `host`. -/
-  def ctxConditionsErrors (several forks : Bool) (ctx : List Name) (host : Name) : List Condition → List ChainError
+  of a level whose conditions may name `scope`: each names, from outside
+  itself, `host` and `scope` only, and its level is one from `host`, in scope
+  `scope` and `host`, its context `ctx ++ [host]` (with `forks`, the givens
+  `ctx`). -/
+  def ctxConditionsErrors (several forks : Bool) (ctx scope : List Name) (host : Name) : List Condition → List ChainError
     | [] => []
-    | .path _ :: cs => ctxConditionsErrors several forks ctx host cs
+    | .path _ :: cs => ctxConditionsErrors several forks ctx scope host cs
     | .existential e ms :: cs =>
-      (if !ms.isEmpty && (Condition.existential e ms).freeLabels.all (ctx ++ [host]).contains then []
-        else [⟨.namesOnlyHost, host, (Condition.existential e ms).freeLabels.filter (!(ctx ++ [host]).contains ·)⟩]) ++
-      ctxMatchesErrors several forks (ctx ++ [host]) (ctx ++ [host]) [host] ms ++ ctxConditionsErrors several forks ctx host cs
+      (if !ms.isEmpty && (Condition.existential e ms).freeLabels.all (scope ++ [host]).contains then []
+        else [⟨.namesOnlyHost, host, (Condition.existential e ms).freeLabels.filter (!(scope ++ [host]).contains ·)⟩]) ++
+      ctxMatchesErrors several forks (bif forks then ctx else ctx ++ [host]) (scope ++ [host]) [host] ms ++
+        ctxConditionsErrors several forks ctx scope host cs
 end
 
 /-- The refusals of the child specifications of a projection, `enclosing` the
 unknowns of the levels it hangs from. -/
 def ctxProjectionErrors (several forks : Bool) (givens enclosing : List Name) : Projection → List ChainError
   | p => p.children.attach.flatMap fun ⟨c, _⟩ =>
-      ctxMatchesErrors several forks (givens ++ enclosing) (givens ++ enclosing) (childTargets givens enclosing) c.1 ++
+      ctxMatchesErrors several forks (bif forks then givens else givens ++ enclosing) (givens ++ enclosing)
+          (childTargets givens enclosing) c.1 ++
         ctxProjectionErrors several forks givens (enclosing ++ c.1.map (·.unknown.name)) c.2
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
@@ -184,17 +189,18 @@ one existential condition of each polarity; each of its existential
 conditions has a match and a level that is one from the match, its context
 what the condition may name and the match. Unless `forks`, a later match
 joins the match before it only, and a condition may name `ctx`. With `forks`
-(the sixth tier), a later match joins one of the level's earlier matches
-(what `extra` holds past `ctx`, `extra` being `ctx` at the first match) and
-may join anything in scope (`extra` and the earlier matches), and a condition
-may name the scope. -/
+(the sixth tier), `ctx` is the givens, and a later match joins a match in
+scope (what `extra` holds past the givens: the level's earlier matches and,
+in a condition or a child, the matches of its context) and may join anything
+in scope (`extra` and the earlier matches), and a condition may name the
+scope. -/
 inductive LevelBy (several forks : Bool) : List Name → List Name → List Name → List Match → Prop
   | nil {ctx extra ts} : LevelBy several forks ctx extra ts []
   | cons {ctx extra ts u cs ms} : (∃ pc ∈ pathsOf cs, pc.labelRight ∈ ts) →
       (∀ pc ∈ pathsOf cs, pc.labelRight ∈ ts ∨ pc.labelRight ∈ extra) → (pathsOf cs).Nodup →
       (several = true ∨ oneExistential true cs = true) →
       (∀ e ns, .existential e ns ∈ cs → ns ≠ []) →
-      (∀ e ns, .existential e ns ∈ cs → LevelBy several forks ((bif forks then extra else ctx) ++ [u.name])
+      (∀ e ns, .existential e ns ∈ cs → LevelBy several forks (bif forks then ctx else ctx ++ [u.name])
         ((bif forks then extra else ctx) ++ [u.name]) [u.name] ns) →
       LevelBy several forks ctx (bif forks then extra ++ [u.name] else [])
         (bif forks then (extra ++ [u.name]).drop ctx.length else [u.name]) ms →
@@ -216,7 +222,7 @@ enclosing it. -/
 def Specification.TierBy (several forks : Bool) (s : Specification) : Prop :=
   let gs := s.given.map (·.name)
   LevelBy several forks gs gs gs s.matchList ∧
-    EachChild (fun enc ms => LevelBy several forks (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms)
+    EachChild (fun enc ms => LevelBy several forks (bif forks then gs else gs ++ enc) (gs ++ enc) (childTargets gs enc) ms)
       (s.matchList.map (·.unknown.name)) s.projection
 
 /-- **A context chain, clause 3 a parameter**: its matches are a context

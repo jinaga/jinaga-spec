@@ -628,13 +628,16 @@ structure ContextMutant where
   /-- With `forks`, an existential condition names only its host and the
   context, not the earlier matches of its host's level. -/
   conditionNoEarlier : Bool := false
-  /-- With `forks`, a later match joins earlier matches of its level only. -/
+  /-- With `forks`, a later match makes no join beyond its targets. -/
   laterNoExtra : Bool := false
+  /-- With `forks`, a later match joins an earlier match of its own level,
+  not a match of its context (T6 as first stated). -/
+  laterOwnLevel : Bool := false
 
 /-- The context-chain rule with a mutant's change, on a level whose context
 is `ctx`, whose next match joins one of `targets` and may join `extra`, after
-the matches `earlier` of the level. -/
-partial def ctxMutantMatches (mu : ContextMutant) (ctx extra targets earlier : List Name) : List Match → Bool
+the matches `earlier` of the level, the givens `gs`. -/
+partial def ctxMutantMatches (mu : ContextMutant) (gs ctx extra targets earlier : List Name) : List Match → Bool
   | [] => true
   | .mk u cs :: rest =>
     let ps := pathsOf cs
@@ -648,22 +651,23 @@ partial def ctxMutantMatches (mu : ContextMutant) (ctx extra targets earlier : L
     let inner := (if mu.hostOnly then [] else ctx) ++
       (if mu.keyGate || (mu.forks && !mu.conditionNoEarlier) then earlier else []) ++ [u.name]
     let c2 := es.all fun (e, ms) => !ms.isEmpty && (Condition.existential e ms).freeLabels.all inner.contains &&
-      (mu.shallow || ctxMutantMatches mu inner inner (if mu.conditionJoinsContext then inner else [u.name]) [] ms)
+      (mu.shallow || ctxMutantMatches mu gs inner inner (if mu.conditionJoinsContext then inner else [u.name]) [] ms)
     let scope := earlier ++ [u.name]
-    c1 && c2 && c3 && ctxMutantMatches mu ctx
+    let ctxMatches := if mu.laterOwnLevel then [] else ctx.filter (!gs.contains ·)
+    c1 && c2 && c3 && ctxMutantMatches mu gs ctx
       (if mu.forks then (if mu.laterNoExtra then [] else ctx ++ scope) else if mu.laterJoinsContext then ctx else [])
-      ((if mu.laterJoinsContextOnly then ctx else []) ++ (if mu.forks then scope else [u.name])) scope rest
+      ((if mu.laterJoinsContextOnly then ctx else []) ++ (if mu.forks then ctxMatches ++ scope else [u.name])) scope rest
 
 partial def ctxMutantProjection (mu : ContextMutant) (givens enc : List Name) (p : Projection) : Bool :=
   p.children.all fun (ms, q) =>
     let ctx := givens ++ enc
-    ctxMutantMatches mu ctx (if mu.childNoContext then [] else ctx) (childTargets givens enc) [] ms &&
+    ctxMutantMatches mu givens ctx (if mu.childNoContext then [] else ctx) (childTargets givens enc) [] ms &&
       ctxMutantProjection mu givens (enc ++ ms.map (·.unknown.name)) q
 
 def ctxMutantIsContextChain (mu : ContextMutant) (c : ConditionedSpecification) : Bool :=
   let s := reduceGivenConditions (givenConditionsLabel c) c
   let gs := s.given.map (·.name)
-  ctxMutantMatches mu gs gs gs [] s.matchList && ctxMutantProjection mu gs (s.matchList.map (·.unknown.name)) s.projection
+  ctxMutantMatches mu gs gs gs gs [] s.matchList && ctxMutantProjection mu gs (s.matchList.map (·.unknown.name)) s.projection
 
 def contextChainMutants : List (String × ContextMutant) := [
   ("a later match may join the context", { laterJoinsContext := true }),
@@ -690,14 +694,16 @@ def severalMutants : List (String × ContextMutant × Bool) := [
 whose feeds or levels are a product (`forked_tier` rules it out). -/
 def forkMutants : List (String × ContextMutant × Bool) := [
   ("a later match joins the match before it only (T5)", { noClause3 := true }, false),
-  ("a later match may join any earlier unknown, givens included, instead of an earlier match of its level",
+  ("a later match may join a given instead of a match in scope",
     { noClause3 := true, forks := true, laterJoinsContextOnly := true }, true),
+  ("a later match joins an earlier match of its own level, not a match of its context",
+    { noClause3 := true, forks := true, laterOwnLevel := true }, false),
   ("an existential condition's first match may join anything in scope instead of its host",
     { noClause3 := true, forks := true, conditionJoinsContext := true }, true),
   ("an existential condition's level is not checked", { noClause3 := true, forks := true, shallow := true }, true),
   ("an existential condition names only its host and the context",
     { noClause3 := true, forks := true, conditionNoEarlier := true }, false),
-  ("a later match joins earlier matches of its level only", { noClause3 := true, forks := true, laterNoExtra := true }, false),
+  ("a later match makes no join beyond its targets", { noClause3 := true, forks := true, laterNoExtra := true }, false),
   ("a path condition may be written twice", { noClause3 := true, forks := true, repeatedPath := true }, false)]
 
 /-- Each match's existential conditions written in the reverse order, at

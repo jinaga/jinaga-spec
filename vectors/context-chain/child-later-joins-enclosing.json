@@ -186,12 +186,12 @@
  "productFree": true,
  "name": "child-later-joins-enclosing",
  "linked": true,
- "forked": false,
- "forkErrors": [{"names": ["a"], "label": "c", "clause": "joinsBefore"}],
+ "forked": true,
+ "forkErrors": [],
  "feedSizes": [1, 4],
  "errors": [{"names": ["a"], "label": "c", "clause": "joinsBefore"}],
  "description":
- "T6 refuses: a child's later match joins an enclosing unknown and no match of its level. Its feeds are not products: the rule asks more than the theorem needs.",
+ "T6: a child's later match joins an enclosing unknown, a match of its context, and no match of its level.",
  "dependentFeedSizes": [1, 4],
  "contextChain": false,
  "apart": true}
