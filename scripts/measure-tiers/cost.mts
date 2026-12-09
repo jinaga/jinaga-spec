@@ -59,7 +59,11 @@ export function excessOf(written: any[], dependent: any[]): { n: number; max: nu
     if (written.length !== dependent.length) return null;
     let n = 0, max = 0;
     written.forEach((f: any, i: number) => {
-        const d = feedCost(f) - feedCost(dependent[i]);
+        // costOf gives -1 for a feed too large to measure: such a pair has no
+        // excess to compare, rather than a difference of a sentinel.
+        const w = feedCost(f), dep = feedCost(dependent[i]);
+        if (w < 0 || dep < 0) return;
+        const d = w - dep;
         if (d > 0) { n++; max = Math.max(max, d); }
     });
     return { n, max };
