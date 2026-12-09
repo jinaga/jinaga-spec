@@ -1384,11 +1384,15 @@ Not proved:
   feed are scoped, so each one's path condition names a kept match. That
   makes hookedness pass from the written feed to the dependent one, and the
   tier theorems' `Hangs` induction is not repeated for the new cut.
-* **Rootedness carried in the walk's invariant.** `CutInv.next`, which
-  enters the next child segment, now also receives that segment's
-  `RootedMatches`. One invariant (`LevelCtx`) then gives both the cut's
-  cover and every feed's rootedness. The extra hypothesis costs nothing:
-  `feeds_cover` already assumes every descendant rooted.
+* **Rootedness of the segment in the walk's invariant; of each feed from
+  its partner.** `CutInv.next`, which enters the next child segment, now
+  also receives that segment's `RootedMatches`, which the cut's scoping
+  needs (`LevelCtx.rooted`). This costs nothing: `feeds_cover` already
+  assumes every descendant rooted. That each dependent feed is rooted once
+  is not carried in the invariant: a first draft proved it by its own walk
+  (`walk_rootedOnce`, about 50 lines), and the simplification pass replaced
+  that by `RootedOnce.of_sub` from the partner feed the joins proof already
+  builds.
 * **`tierBy_dependent_linked` assumes the read well formed with distinct
   labels**, which `tierBy_linked` does not. The cut is computed from
   `needed`, which is the dependency closure only on scoped levels whose
