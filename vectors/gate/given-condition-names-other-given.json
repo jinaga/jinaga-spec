@@ -1,0 +1,78 @@
+{"writtenEqualsCanonical": true,
+ "text":
+ "(h: Channel, g: Group [\n    E {\n        o: Item [\n            o->group: Group = g\n            o->channel: Channel = h\n        ]\n    }\n]) {\n} => h\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "h"},
+  "matches": [],
+  "given":
+  [{"label": {"type": "Channel", "name": "h"}, "conditions": []},
+   {"label": {"type": "Group", "name": "g"},
+    "conditions":
+    [{"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Item", "name": "o"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "g"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Channel", "name": "channel"}],
+          "labelRight": "h"}]}],
+      "exists": true}]}]},
+ "source": "jinaga.js storageConformanceInterleavingSpec.ts",
+ "renamed":
+ {"projection": {"type": "fact", "label": "h"},
+  "matches":
+  [{"unknown": {"type": "Group", "name": "given"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Item", "name": "o"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "given"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Channel", "name": "channel"}],
+          "labelRight": "h"}]}],
+      "exists": true}]}],
+  "given":
+  [{"label": {"type": "Channel", "name": "h"}, "conditions": []},
+   {"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "reducedBridged": false,
+ "name": "given-condition-names-other-given",
+ "keysAsReduced": true,
+ "gated":
+ {"projection": {"type": "fact", "label": "h"},
+  "matches":
+  [{"unknown": {"type": "Group", "name": "given"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Item", "name": "o"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "given"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Channel", "name": "channel"}],
+          "labelRight": "h"}]}],
+      "exists": true}]}],
+  "given":
+  [{"label": {"type": "Channel", "name": "h"}, "conditions": []},
+   {"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "gateChain": false,
+ "errors":
+ [{"names": ["h"], "label": "given", "clause": "namesOnlyHost"},
+  {"names": ["given", "h"], "label": "o", "clause": "joinsBefore"}],
+ "description": "A condition on one given that names the other given too.",
+ "bridged": true,
+ "apart": true}
