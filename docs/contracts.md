@@ -146,8 +146,9 @@ into one the compiler tracks: the pipeline must end in `assertWellFormed`.
 ## The tiers' contracts (jinaga-spec#165)
 
 A tier is a syntactic check a client runs on a read before it builds feeds.
-When the check passes, the feeds the client cuts as written have the keys of
-the replicator's `canonFeeds`, and no feed is a product (`Bridged`). Each
+When the check passes, no feed the client cuts is a product, and the feeds
+cover the read. Through T4 they also have the keys of the replicator's
+`canonFeeds` (`Bridged`); from T5 on they are cut as written, and need not. Each
 tier states its precondition as one Bool, so the client has no unstated
 obligation. The steps run in this order, and the theorem is stated on that
 order:
@@ -164,8 +165,8 @@ order:
 | T2, polar chains | the same three checks, with `isPolarChain (withDistinctLabels s)` | `polarChain_tier_renamed` (and `polarChain_tier`, from `isApart s ∧ isPolarChain s`) | `polarChainErrors`, `isPolarChain` (`chainErrorsBy`) in `chain.ts`; the caller renames |
 | T3, a condition on a given | `inGateTier c`: the same three checks, made on `c.gated` | `gate_tier` | `inGateTier`, `gateChainErrors` in `gate.ts` |
 | T4, context chains | the same three checks, with `isContextChain (withDistinctLabels s)`; the client cuts the feeds of `(withDistinctLabels s).sortPaths` as written | `contextChain_tier_renamed` (and `contextChain_tier`, from `isApart s ∧ isContextChain s`) | `contextChainErrors`, `isContextChain`, `sortPaths` in `context-chain.ts`; the caller renames |
-| T5, several conditions | the same three checks, with `isContextChainBy true (withDistinctLabels s)`; the feeds are cut as written | `contextChains_tier_renamed`: every feed joined, `ProductFree s`, the matches rooted, but not the canonical keys (see Tiers, below) | `contextChainErrorsBy(true, ·)`, `isContextChainBy(true, ·)` in `context-chain.ts`; the caller renames |
-| T6, forks | the same three checks, with `isForked (withDistinctLabels s)`; the feeds are cut as written | `forked_tier_renamed`: every feed joined, `ProductFree s`, the matches rooted, but not the canonical keys (see Tiers, below) | `forkErrors`, `isForked` (`tierErrorsBy`) in `context-chain.ts`; the caller renames |
+| T5, several conditions | the same three checks, with `isContextChainBy true (withDistinctLabels s)`; the feeds are cut as written | `contextChains_tier_renamed`: every feed joined, `ProductFree s`, the matches rooted, but not the canonical keys (see below) | `contextChainErrorsBy(true, ·)`, `isContextChainBy(true, ·)` in `context-chain.ts`; the caller renames |
+| T6, forks | the same three checks, with `isForked (withDistinctLabels s)`; the feeds are cut as written | `forked_tier_renamed`: every feed joined, `ProductFree s`, the matches rooted, but not the canonical keys (see below) | `forkErrors`, `isForked` (`tierErrorsBy`) in `context-chain.ts`; the caller renames |
 
 `isChain` alone is not enough: a chain that is not apart can have written
 feeds whose keys differ from the canonical ones (`vectors/chain/reused-label`).
@@ -177,6 +178,32 @@ The rows the gated specification reads are proved equal to the conditioned
 specification's (`read_gateGivenConditions`). For child specifications this
 is checked on vectors, not proved. `docs/tiers.md` holds each tier's
 decisions and what each one admits.
+
+T1 to T4 give the canonical feeds, so two writings of one read ask for the
+same feeds. T5 does not: its feeds are joined, product-free and cover the
+read in every writing, but which feeds a writing asks for depends on the
+order of its negative existential conditions (`docs/tiers.md`, T5). A
+replicator that admits a request by comparing its feeds with a rule's must
+therefore accept every writing's feeds, or it may refuse one writing of a
+read it accepts in another. `Rule.established`, which establishes a rule's
+feeds over every writing of the rule, accepted every writing measured but
+those of two reads with an ill-typed roleless join, which accept them once
+retyped; that is measured (`scripts/measure-tiers/order.mts`), not proved
+(`docs/tiers.md`, T5, distribution).
+
+T6 adds forks: a later match joins any match in scope but a given, an
+earlier match of its level or, in a condition or a child, of its context. Its
+theorem is T5's, of every writing that keeps the specification forked, and
+the same caveat applies: which feeds a writing asks for can depend on the
+order of a level's matches too. It adds a cost no check refuses: an
+excluding feed cut as written holds every match written before the
+condition's host, so on a fork it can hold a branch the condition does not
+name, and cost more (K, the unknowns a feed fans out over) than the same
+feed cut at what the condition depends on (`docs/tiers.md`, T6, the excess).
+A client that wants to warn its author can compare the feeds of
+`buildFeeds` with those of `dependentFeedsOf` (`ports/typescript/feed-builder.ts`)
+by `excessOf` (`scripts/measure-tiers/cost.mts`); nothing in the tier
+requires it.
 
 ## What is not covered
 
@@ -276,49 +303,6 @@ output reached only through an unprojected label, or from another
 descendant's output. Deciding those would read the store, and a refusal would
 reveal whether the result is empty. A banned reader is admitted and reads no
 rows (`fact-read/ban-and-unban`).
-
-## Tiers (jinaga-spec#165)
-
-Each tier is a check a client runs on a read before it asks for feeds,
-and a cut of the feeds that the check's theorem is about. Each check reads
-the specification after `reduceGivenConditions` and `withDistinctLabels`,
-and each theorem also needs `isApart` (`withDistinctLabels_apart` gives it
-from well-formed descendants and givens named once).
-
-| Tier | Check | Feeds the theorem is about | Theorem |
-|---|---|---|---|
-| T1 | `isChain` | `buildFeeds s`, equal to `canonFeeds s` | `chain_tier`, `chain_tier_renamed` |
-| T2 | `isPolarChain` | `buildFeeds s`, equal to `canonFeeds s` | `polarChain_tier`, `polarChain_tier_renamed` |
-| T3 | `isGateChain`, on `c.gated` (`inGateTier`) | `buildFeeds (withDistinctLabels c.gated)`, with the keys of `canonFeeds c.gated` | `gate_tier` |
-| T4 | `isContextChain` | `buildFeeds s.sortPaths`, equal to `canonFeeds s` | `contextChain_tier`, `contextChain_tier_renamed` |
-| T5 | `isContextChainBy true` | `buildFeeds s`, as written | `contextChains_tier`, `contextChains_tier_renamed` |
-| T6 | `isForked` | `buildFeeds s`, as written | `forked_tier`, `forked_tier_renamed` |
-
-T1 to T4 give the canonical feeds, so two writings of one read ask for the
-same feeds. T5 does not: its feeds are joined, product-free and cover the
-read in every writing, but which feeds a writing asks for depends on the
-order of its negative existential conditions (`docs/tiers.md`, T5). A
-replicator that admits a request by comparing its feeds with a rule's must
-therefore accept every writing's feeds, or it may refuse one writing of a
-read it accepts in another. `Rule.established`, which establishes a rule's
-feeds over every writing of the rule, accepted every writing measured but
-those of two reads with an ill-typed roleless join, which accept them once
-retyped; that is measured (`scripts/measure-tiers/order.mts`), not proved
-(`docs/tiers.md`, T5, distribution).
-
-T6 adds forks: a later match joins any match in scope but a given, an
-earlier match of its level or, in a condition or a child, of its context. Its
-theorem is T5's, of every writing that keeps the specification forked, and
-the same caveat applies: which feeds a writing asks for can depend on the
-order of a level's matches too. It adds a cost no check refuses: an
-excluding feed cut as written holds every match written before the
-condition's host, so on a fork it can hold a branch the condition does not
-name, and cost more (K, the unknowns a feed fans out over) than the same
-feed cut at what the condition depends on (`docs/tiers.md`, T6, the excess).
-A client that wants to warn its author can compare the feeds of
-`buildFeeds` with those of `dependentFeedsOf` (`ports/typescript/feed-builder.ts`)
-by `excessOf` (`scripts/measure-tiers/cost.mts`); nothing in the tier
-requires it.
 
 ## Remaining work
 
