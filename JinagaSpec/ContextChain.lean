@@ -64,6 +64,20 @@ written, and the role names: no labelling, no costs.
   sort writes it where the canonical order puts it, after the joins to the
   context.
 
+**The fifth and sixth tiers** are the same rule with two parameters
+(`LevelBy several forks`, `tierErrorsBy several forks`). `several` drops
+clause 3 (T5, `ContextChainBy true`). `forks` (T6, `Specification.Forked`,
+decided by `isForked`) widens clause 1: a later match of a level joins *some*
+earlier match of its level, not only the one before it, and may also join
+anything in scope (the level's context and its earlier matches); an
+existential condition's first match joins its host, and the condition may
+name, besides its host and the context, the earlier matches of its host's
+level. Each level carries its scope `extra` (the context, then its matches
+so far) and its targets: the earlier matches, what `extra` holds past the
+context. A level is read with `extra = ctx` at every entry point, so with
+`forks = false` the rule is T4's and T5's, and a context chain is forked
+(`Specification.ContextChainBy.forks`).
+
 A polar chain (T2) is a context chain (`Specification.ChainBy.contextChain`),
 so `isPolarChain s → isContextChain s`, and sorted it is its positive
 conditions moved last (`Specification.ChainBy.sortPaths`), a chain of the

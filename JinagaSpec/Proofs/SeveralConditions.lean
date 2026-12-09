@@ -26,6 +26,9 @@ Each feed binds only the labels of one descendant and carries details only
 past its negative conditions by `feeds_defer` itself, which holds of every
 apart read with no tier hypothesis.
 
+Each is the case `forks = false` of the sixth tier's theorem
+(`Proofs/Forks.lean`), stated of `Specification.TierBy several forks`.
+
 `contextChains_tier` collects them from the checks, and
 `contextChains_tier_renamed` as a client checks them, after renaming apart.
 -/

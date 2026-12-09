@@ -50,19 +50,18 @@ theorem LevelBy.free {several forks : Bool} {ctx extra ts : List Name} {ms : Lis
       · exact ⟨(hall pc (mem_pathsOf.2 hpc)).imp_right .inl, hni⟩
       · obtain ⟨h1, h2⟩ := free_host hu (ihe e ns hc
           (fun _ hm => List.mem_append_right _ (List.mem_map_of_mem (f := (·.unknown.name)) hm)) l hl)
-        exact ⟨.inr (by cases forks <;> simp_all), h2⟩
+        exact ⟨.inr (by cases forks; exact .inr h1; exact .inl h1), h2⟩
     · obtain ⟨h1, h2⟩ := ihr (fun m hm => hin m (.tail _ hm)) l hl
-      have hne : l ≠ u.name := fun e => h2 (e ▸ hu)
-      cases forks
-      · rcases h1 with h1 | h1 | h1
-        · exact absurd (List.mem_singleton.1 h1) hne
-        · simp at h1
-        · exact ⟨.inr (.inr h1), h2⟩
-      · simp only [Bool.cond_true] at h1
-        rcases h1 with h1 | h1 | h1
-        · exact ⟨.inr (.inl (by simpa [hne] using List.mem_of_mem_drop h1)), h2⟩
-        · exact ⟨.inr (.inl (by simpa [hne] using h1)), h2⟩
-        · exact ⟨.inr (.inr h1), h2⟩
+      have hne : ∀ {A}, l ∈ A ++ [u.name] → l ∈ A := fun h =>
+        (List.mem_append.1 h).resolve_right fun e => h2 (List.mem_singleton.1 e ▸ hu)
+      refine ⟨.inr ?_, h2⟩
+      cases forks <;> rcases h1 with h1 | h1 | h1
+      · exact absurd (hne (A := []) h1) List.not_mem_nil
+      · exact absurd h1 List.not_mem_nil
+      · exact .inr h1
+      · exact .inl (hne (List.mem_of_mem_drop h1))
+      · exact .inl (hne h1)
+      · exact .inr h1
 
 /-- **Clause 2 follows from clause 1**: an existential condition on `h` whose
 level is one from `h` names, from outside itself, only `h` and what the
@@ -88,16 +87,6 @@ theorem LevelBy.several {forks : Bool} {ctx extra ts : List Name} {ms : List Mat
   induction h with
   | nil => exact .nil
   | cons h1 h2 h3 h4 h5 _ _ ihe ihr => exact .cons h1 h2 h3 (h4.imp (by simp) id) h5 ihe ihr
-
-/-- A level of a forked tier is one with more targets: they are read only at
-its first match. -/
-theorem LevelBy.targets {several : Bool} {ctx extra ts ts' : List Name} {ms : List Match}
-    (h : LevelBy several true ctx extra ts ms) (hts : ∀ t ∈ ts, t ∈ ts') : LevelBy several true ctx extra ts' ms := by
-  cases h with
-  | nil => exact .nil
-  | cons h1 h2 h3 h4 h5 h6 h7 =>
-    obtain ⟨pc, hpc, ht⟩ := h1
-    exact .cons ⟨pc, hpc, hts _ ht⟩ (fun pc hpc => (h2 pc hpc).imp_left (hts _)) h3 h4 h5 h6 h7
 
 /-- **A level of a context chain is one of the forked tier** (T5 ⊆ T6), in a
 context `C` holding its context, its extra joins within `C` and the earlier

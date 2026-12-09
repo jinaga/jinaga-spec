@@ -1012,14 +1012,14 @@ theorem LevelBy.hangs {several forks : Bool} {X A ts : List Name} {ms : List Mat
   | @cons X A ts u cs ms hany _ _ _ _ _ _ ihe ihr =>
     intro T hT hA
     obtain ⟨pc, hpc, ht⟩ := hany
+    have hd : ∀ x ∈ (A ++ [u.name]).drop X.length, x ∈ T ++ [u.name] := fun x hx =>
+      List.mem_append.2 ((mem_drop_append hx).imp_left (hA x))
     refine .cons (hT.imp_right fun hT => ⟨pc, mem_pathsOf.1 hpc, hT _ ht⟩)
-      (fun e ns hm => ihe e ns hm (.inr fun _ => id) (by simp)) (ihr (.inr fun t ht => ?_) fun x hx => ?_)
-    · cases forks
-      · exact List.mem_append_right _ ht
-      · exact List.mem_append.2 ((mem_drop_append ht).imp_left (hA t))
-    · cases forks
-      · simp at hx
-      · exact List.mem_append.2 ((mem_drop_append hx).imp_left (hA x))
+      (fun e ns hm => ihe e ns hm (.inr fun _ => id) (by simp)) (ihr (.inr ?_) ?_) <;> cases forks
+    · exact fun t ht => List.mem_append_right _ ht
+    · exact hd
+    · simp
+    · exact hd
 
 /-! ### The walk keeps every feed hooked -/
 

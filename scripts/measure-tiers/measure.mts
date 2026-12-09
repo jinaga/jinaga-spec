@@ -15,9 +15,14 @@
 // tier (`several`, `contextChainErrorsBy(true, ·)`) and, where it accepts,
 // whether every feed of the renamed specification cut as written is joined
 // (`t5Linked`) and whether its keys are the canonical ones as a set
-// (`t5Keys`), and, for the stages after them, the
-// reasons the phase-0 classifier (`walkReasons`) refuses it under each
-// relaxation (`tiers`). The classifier reads the specification renamed apart.
+// (`t5Keys`), the refusals of the sixth tier (`forks`, `forkErrors`) and,
+// where it accepts, whether every feed cut as written is joined (`t6Linked`),
+// whether its keys are the canonical ones as a set (`t6Keys`), and the excess
+// of the written cut over the cut at what each condition depends on
+// (`t6Excess`, cost.mts), and where each refusal is (`forkKinds`), and, for
+// the stages after them, the reasons the phase-0 classifier (`walkReasons`)
+// refuses it under each relaxation (`tiers`). The classifier reads the
+// specification renamed apart.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -31,7 +36,9 @@ const { readKey } = await imp("established.ts");
 const { reduceGivenConditions } = await imp("inverse-candidates.ts");
 const { withDistinctLabels } = await imp("distinct-labels.ts");
 const { conditionedChainErrors, conditionedPolarChainErrors } = await imp("chain.ts");
-const { contextChainErrors, contextChainErrorsBy, sortPaths } = await imp("context-chain.ts");
+const { contextChainErrors, contextChainErrorsBy, forkErrors, sortPaths } = await imp("context-chain.ts");
+const { dependentFeedsOf } = await imp("feed-builder.ts");
+const { excessOf } = await import("./cost.mts");
 const { level } = await imp("feed-builder.ts");
 const { isLinked } = await imp("well-formed.ts");
 const { writtenFeedsOf } = await imp("feed-builder.ts");
@@ -177,6 +184,32 @@ async function feedFacts(reduced: any): Promise<any> {
     });
 }
 const rows: any[] = [];
+// Where a sixth-tier refusal is (`forkKinds`): the kind of level its match is
+// in (top, child, condition), whether it is the level's first match, and, for
+// a later match, whether any of its path conditions joins an earlier match of
+// its level. Renamed apart, a label names one match.
+function forkKind(spec: any, e: any): string {
+    const where = new Map<string, { kind: string; index: number; earlier: string[] }>();
+    const walk = (kind: string, ms: any[]) => ms.forEach((m: any, i: number) => {
+        where.set(m.unknown.name, { kind, index: i, earlier: ms.slice(0, i).map((x: any) => x.unknown.name) });
+        for (const c of m.conditions) if (c.type !== "path") walk("condition", c.matches);
+    });
+    const walkProjection = (p: any) => {
+        if (p?.type !== "composite") return;
+        for (const c of p.components) if (c.type === "specification") { walk("child", c.matches); walkProjection(c.projection); }
+    };
+    walk("top", spec.matches);
+    walkProjection(spec.projection);
+    if (e.clause === "namesOnlyHost") return "condition names a label out of its scope";
+    const w = where.get(e.label);
+    if (!w) return e.clause;
+    if (e.names.length === 0) return `${w.kind}: a match with no path condition`;
+    if (w.index === 0) return `${w.kind}: first match joins none of its targets`;
+    return e.names.some((n: string) => w.earlier.includes(n))
+        ? `${w.kind}: later match joins a label out of scope`
+        : `${w.kind}: later match joins no earlier match of its level`;
+}
+
 for (const line of readFileSync(corpusPath, "utf8").split("\n")) {
     if (!line.trim()) continue;
     const { id, corpus, source, spec } = JSON.parse(line);
@@ -205,6 +238,16 @@ for (const line of readFileSync(corpusPath, "utf8").split("\n")) {
         r.t5Linked = written.every((f: any) => isLinked(level(f.matches)));
         const keySet = (fs: any[]) => JSON.stringify([...new Set(fs.map((f: any) => JSON.stringify(readKey(f))))].sort());
         r.t5Keys = keySet(written) === keySet(canonFeedsOf(structuredClone(reduced)));
+    }
+    const forkErrs = forkErrors(structuredClone(renamed));
+    r.forks = forkErrs.map((e: any) => e.clause);
+    r.forkKinds = forkErrs.map((e: any) => forkKind(renamed, e));
+    if (r.accepted && r.forks.length === 0 && !r.timeout) {
+        const written = buildFeeds(structuredClone(renamed));
+        r.t6Linked = written.every((f: any) => isLinked(level(f.matches)));
+        const keySet = (fs: any[]) => JSON.stringify([...new Set(fs.map((f: any) => JSON.stringify(readKey(f))))].sort());
+        r.t6Keys = keySet(written) === keySet(canonFeedsOf(structuredClone(reduced)));
+        r.t6Excess = excessOf(written, dependentFeedsOf(structuredClone(renamed)));
     }
     const gate = hadGivenConds ? { label: renamed.matches[0].unknown.name, given: renamed.matches[0].conditions[0].labelRight } : undefined;
     r.tiers = {};

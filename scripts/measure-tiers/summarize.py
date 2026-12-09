@@ -44,6 +44,20 @@ for c, rs in by.items():
           f"written feed products {sum(1 for r in t5 if r.get('t5Linked') is False)}; level products {sum(1 for r in t5 if r.get('productFree') is False)}; "
           f"timeouts {sum(1 for r in t5 if r.get('timeout'))}")
     print("    T5 gains over T4:", [r["source"][:70] for r in t5 if r.get("contextChain")])
+    t6 = [r for r in acc if not r.get("forks")]
+    ex = [r for r in t6 if (r.get("t6Excess") or {}).get("n")]
+    print(f"  T6 (isForked, renamed apart): accepted {len(t6)}/{len(acc)} (+{len([r for r in t6 if r.get('several')])} over T5; "
+          f"T5 inside T6: {all(not r.get('forks') for r in t5)}); written keys != canonical {sum(1 for r in t6 if r.get('t6Keys') is False)}; "
+          f"written feed products {sum(1 for r in t6 if r.get('t6Linked') is False)}; level products {sum(1 for r in t6 if r.get('productFree') is False)}; "
+          f"timeouts {sum(1 for r in t6 if r.get('timeout'))}; written cut costlier than the dependent cut {len(ex)} "
+          f"(of them T6 gains {len([r for r in ex if r.get('several')])}; largest excess {max([r['t6Excess']['max'] for r in ex], default=0)}; "
+          f"feed lists of other lengths {sum(1 for r in t6 if 't6Excess' in r and r['t6Excess'] is None)})")
+    print("    T6 gains over T5:", [f"{r['id']} {r['source'][:70]}" for r in t6 if r.get("several")])
+    print("    T6 excess:", [f"{r['id']} {r['source'][:70]} {r['t6Excess']}" for r in ex])
+    cc = collections.Counter(x for r in acc for x in set(r.get("forks") or []))
+    print("  T6 refusals by clause (specifications):", cc.most_common())
+    cc = collections.Counter(x for r in acc for x in set(r.get("forkKinds") or []))
+    print("  T6 refusals by place (specifications):", cc.most_common())
     print("    T4 gains over T2:", [r["source"][:70] for r in t4 if r.get("polarChain")])
     cc = collections.Counter(x for r in acc for x in set(r.get("chain") or []))
     print("  T1 refusals by clause (specifications):", cc.most_common())
