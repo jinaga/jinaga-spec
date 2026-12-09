@@ -1,0 +1,197 @@
+{"writtenEqualsCanonical": true,
+ "text":
+ "(g: R) {\n    a: A [\n        a->r: R = g\n    ]\n    c: C [\n        c->a: A = a\n        !E {\n            d: D [\n                d->c: C = c\n            ]\n        }\n    ]\n    b: B [\n        b->a: A = a\n    ]\n} => {\n    b = b\n    c = c\n}\n",
+ "specification":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "b", "label": "b"},
+    {"type": "fact", "name": "c", "label": "c"}]},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "C", "name": "c"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "D", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "C", "name": "c"}],
+          "labelRight": "c"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "B", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a"}]}],
+  "given": [{"label": {"type": "R", "name": "g"}, "conditions": []}]},
+ "source": "jinaga-spec#165 (the T6 probe's H2)",
+ "sortedEqualsCanonical": true,
+ "sorted":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "b", "label": "b"},
+    {"type": "fact", "name": "c", "label": "c"}]},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "C", "name": "c"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "D", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "C", "name": "c"}],
+          "labelRight": "c"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "B", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a"}]}],
+  "given": [{"label": {"type": "R", "name": "g"}, "conditions": []}]},
+ "severalErrors": [{"names": ["a"], "label": "b", "clause": "joinsBefore"}],
+ "several": false,
+ "rooted": true,
+ "reversedLinked": true,
+ "reversedKeysEqual": true,
+ "reversed":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "b", "label": "b"},
+    {"type": "fact", "name": "c", "label": "c"}]},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "C", "name": "c"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "D", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "C", "name": "c"}],
+          "labelRight": "c"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "B", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a"}]}],
+  "given": [{"label": {"type": "R", "name": "g"}, "conditions": []}]},
+ "renamed":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "b", "label": "b"},
+    {"type": "fact", "name": "c", "label": "c"}]},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "C", "name": "c"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "D", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "C", "name": "c"}],
+          "labelRight": "c"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "B", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a"}]}],
+  "given": [{"label": {"type": "R", "name": "g"}, "conditions": []}]},
+ "reduced":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "b", "label": "b"},
+    {"type": "fact", "name": "c", "label": "c"}]},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "C", "name": "c"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "D", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "C", "name": "c"}],
+          "labelRight": "c"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "B", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a"}]}],
+  "given": [{"label": {"type": "R", "name": "g"}, "conditions": []}]},
+ "productFree": true,
+ "name": "fork-excess-written-after",
+ "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [3, 3],
+ "errors": [{"names": ["a"], "label": "b", "clause": "joinsBefore"}],
+ "description":
+ "T6: the same read, c written first: the excluding feed holds a, c and d only, as the cut at what the condition depends on.",
+ "dependentFeedSizes": [3, 3],
+ "contextChain": false,
+ "apart": true}

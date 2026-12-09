@@ -41,7 +41,7 @@ apart, clause 3 if checked, and each existential condition's level one from
 it; the first joins a target and
 otherwise a target or an extra join, a later one the match before it and
 nothing else. -/
-theorem CtxLevel.get {several : Bool} {X A ts : List Name} : ∀ {L : List Match}, CtxLevel several X A ts L →
+theorem LevelBy.get {several : Bool} {X A ts : List Name} : ∀ {L : List Match}, CtxLevel several X A ts L →
     ∀ i (hi : i < L.length), (pathsOf L[i].conditions).Nodup ∧
       ((several = true ∨ oneExistential true L[i].conditions = true) ∧ ∀ e ns, .existential e ns ∈ L[i].conditions →
         ns ≠ [] ∧ CtxLevel several (X ++ [L[i].unknown.name]) (X ++ [L[i].unknown.name]) [L[i].unknown.name] ns) ∧
@@ -66,7 +66,7 @@ theorem CtxLevel.get {several : Bool} {X A ts : List Name} : ∀ {L : List Match
 /-- A path condition of a context-chain level is written on its `i`th match;
 it joins a target or an extra join if that is the first, else the match
 before it. -/
-theorem CtxLevel.edge {several : Bool} {X A ts : List Name} {L : List Match} (h : CtxLevel several X A ts L) {a : Name} {pc : PathCondition}
+theorem LevelBy.edge {several : Bool} {X A ts : List Name} {L : List Match} (h : CtxLevel several X A ts L) {a : Name} {pc : PathCondition}
     (he : (a, pc) ∈ unitEdges L) : ∃ i, ∃ hi : i < L.length, a = L[i].unknown.name ∧ pc ∈ pathsOf L[i].conditions ∧
       (i = 0 → pc.labelRight ∈ ts ∨ pc.labelRight ∈ A) ∧
       ∀ j (hj : j + 1 = i), pc.labelRight = (L[j]'(by omega)).unknown.name := by
@@ -575,7 +575,7 @@ theorem mem_sorted_existential {C : List Name} {cs : List Condition} {e : Bool} 
       exact ⟨ns₀, (List.mem_filter.1 hc).1, rfl⟩
 
 /-- **Sorted, a context-chain level is one still**, of either tier. -/
-theorem CtxLevel.sortIn {several : Bool} {X A ts : List Name} {ms : List Match} (h : CtxLevel several X A ts ms) :
+theorem LevelBy.sortIn {several : Bool} {X A ts : List Name} {ms : List Match} (h : CtxLevel several X A ts ms) :
     ∀ C, CtxLevel several X A ts (JinagaSpec.sortIn C ms) := by
   induction h with
   | nil => intro C; rw [JinagaSpec.sortIn]; exact .nil
@@ -714,7 +714,7 @@ theorem repeatKey_flag (L : List Label) (e : Bool) (A B : List Match) :
 /-- A sorted context-chain level repeats no condition on a match: its path
 conditions are told apart, and it has at most one existential condition of
 each polarity. -/
-theorem CtxLevel.collapse {X A ts : List Name} {ms : List Match} (h : CtxLevel false X A ts ms) :
+theorem LevelBy.collapse {X A ts : List Name} {ms : List Match} (h : CtxLevel false X A ts ms) :
     ∀ C L, collapseMatches L (JinagaSpec.sortIn C ms) = JinagaSpec.sortIn C ms := by
   induction h with
   | nil => intro C L; rw [JinagaSpec.sortIn, collapseMatches]
@@ -887,19 +887,19 @@ theorem flatten_shape : ∀ {F : List Match}, FeedShape F → flatten F = F
     simp only [List.nil_append]
     rw [show flattenMatches (fun _ => true) F = flatten F from rfl, flatten_shape fun m hm => h m (.tail _ hm)]
 
-/-- **Each match hangs from one before it**: a level whose next match has a
-path condition joining one of `ts`, and any number of existential
+/-- **Each match hangs from one before it**: as `Hooked`, each match of a
+level has a path condition joining one of `ts` or a match before it in the
+level, the first free when `ts` is empty; and any number of existential
 conditions, of either polarity, written anywhere among its conditions, each
-with a level that hangs from the match; each later match hangs from the
-match before it. A context chain is one (`CtxLevel.hangs`), of either tier,
-however its conditions are written. -/
+with a level that hangs from the match. Every level of a tier is one
+(`LevelBy.hangs`), however its conditions are written. -/
 inductive Hangs : List Name → List Match → Prop
   | nil {ts} : Hangs ts []
-  | cons {ts u cs ms} : (∃ pc, .path pc ∈ cs ∧ pc.labelRight ∈ ts) →
-      (∀ e ns, .existential e ns ∈ cs → Hangs [u.name] ns) → Hangs [u.name] ms → Hangs ts (.mk u cs :: ms)
+  | cons {ts u cs ms} : (ts = [] ∨ ∃ pc, .path pc ∈ cs ∧ pc.labelRight ∈ ts) →
+      (∀ e ns, .existential e ns ∈ cs → Hangs [u.name] ns) → Hangs (ts ++ [u.name]) ms → Hangs ts (.mk u cs :: ms)
 
 theorem Hangs.split {ts : List Name} {m : Match} {rest : List Match} (h : Hangs ts (m :: rest)) :
-    Hangs ts [m] ∧ Hangs [m.unknown.name] rest := by
+    Hangs ts [m] ∧ Hangs (ts ++ [m.unknown.name]) rest := by
   cases h with
   | cons hpc ht hr => exact ⟨.cons hpc ht .nil, hr⟩
 
@@ -954,21 +954,24 @@ theorem level_single (u : Label) (cs : List Condition) : level [.mk u cs] =
       (flattenConditions (fun _ => true) cs).2.map Match.paths := by
   simp [level, flatten, flattenMatches_cons, flattenMatches, Match.paths]
 
-/-- **A level that hangs is hooked** after any labels holding its targets. -/
+/-- **A level that hangs is hooked** after any labels holding its targets,
+none if it has none. -/
 theorem Hangs.hooked {ts : List Name} {ms : List Match} (h : Hangs ts ms) :
-    ∀ {A : List Name}, (A = [] ∨ ∀ t ∈ ts, t ∈ A) → Hooked A (level ms) := by
+    ∀ {A : List Name}, (ts = [] → A = []) → (∀ t ∈ ts, t ∈ A) → Hooked A (level ms) := by
   induction h with
-  | nil => intro _ _; simp [level, flatten, flattenMatches, Hooked]
+  | nil => intro _ _ _; simp [level, flatten, flattenMatches, Hooked]
   | @cons ts u cs rest hpc _ _ ihe ihr =>
-    intro A hA
+    intro A h0 hA
     rw [show Match.mk u cs :: rest = [Match.mk u cs] ++ rest from rfl, level_append, level_single,
       List.cons_append, Hooked]
     have hu : u.name ∈ A ++ [u.name] := List.mem_append_right _ (List.mem_singleton_self _)
-    refine ⟨hA.imp_right fun h => ?_, (hooked_append _ _ _).2 ⟨lifted_hooked
-      (fun e ns hm A hA => ihe e ns hm (.inr fun t ht => List.mem_singleton.1 ht ▸ hA)) _ hu, ihr (.inr fun t ht => ?_)⟩⟩
-    · obtain ⟨pc, hpc, ht⟩ := hpc
-      exact ⟨pc, List.mem_filter.2 ⟨mem_flattenConditions_keep.2 ⟨hpc, rfl⟩, rfl⟩, h _ ht⟩
-    · rw [List.mem_singleton.1 ht]; exact List.mem_append_left _ hu
+    refine ⟨hpc.imp h0 fun ⟨pc, hpc, ht⟩ => ?_, (hooked_append _ _ _).2 ⟨lifted_hooked
+      (fun e ns hm A hA => ihe e ns hm (by simp) fun t ht => List.mem_singleton.1 ht ▸ hA) _ hu,
+      ihr (by simp) fun t ht => List.mem_append_left _ ?_⟩⟩
+    · exact ⟨pc, List.mem_filter.2 ⟨mem_flattenConditions_keep.2 ⟨hpc, rfl⟩, rfl⟩, hA _ ht⟩
+    · rcases List.mem_append.1 ht with ht | ht
+      · exact List.mem_append_left _ (hA t ht)
+      · exact List.mem_singleton.1 ht ▸ hu
 
 /-- **Each negative condition of a level that hangs hangs from one of its
 matches.** -/
@@ -994,15 +997,29 @@ theorem Hangs.negatives {ts : List Name} {ms : List Match} (h : Hangs ts ms) :
     · obtain ⟨x, hx, hc⟩ := ihr ns hns
       exact ⟨x, List.mem_append_right _ hx, hc⟩
 
-/-- **A context chain's level hangs**, of either tier, however its
-conditions are written. -/
-theorem CtxLevel.hangs {several : Bool} {X A ts : List Name} {ms : List Match} (h : CtxLevel several X A ts ms) :
-    Hangs ts ms := by
+theorem mem_drop_append {A : List Name} {n : Nat} {u x : Name} (h : x ∈ (A ++ [u]).drop n) :
+    x ∈ A.drop n ∨ x ∈ [u] := by
+  rw [List.drop_append, List.mem_append] at h
+  exact h.imp_right List.mem_of_mem_drop
+
+/-- **A level of a tier hangs** from `T`, however its conditions are written,
+if `T` holds its targets, or is empty, and the earlier matches its extra
+joins hold past its context. -/
+theorem LevelBy.hangs {several forks : Bool} {X A ts : List Name} {ms : List Match} (h : LevelBy several forks X A ts ms) :
+    ∀ {T : List Name}, (T = [] ∨ ∀ t ∈ ts, t ∈ T) → (∀ x ∈ A.drop X.length, x ∈ T) → Hangs T ms := by
   induction h with
-  | nil => exact .nil
-  | cons hany _ _ _ _ _ _ ihe ihr =>
+  | nil => exact fun _ _ => .nil
+  | @cons X A ts u cs ms hany _ _ _ _ _ _ ihe ihr =>
+    intro T hT hA
     obtain ⟨pc, hpc, ht⟩ := hany
-    exact .cons ⟨pc, mem_pathsOf.1 hpc, ht⟩ ihe ihr
+    refine .cons (hT.imp_right fun hT => ⟨pc, mem_pathsOf.1 hpc, hT _ ht⟩)
+      (fun e ns hm => ihe e ns hm (.inr fun _ => id) (by simp)) (ihr (.inr fun t ht => ?_) fun x hx => ?_)
+    · cases forks
+      · exact List.mem_append_right _ ht
+      · exact List.mem_append.2 ((mem_drop_append ht).imp_left (hA t))
+    · cases forks
+      · simp at hx
+      · exact List.mem_append.2 ((mem_drop_append hx).imp_left (hA x))
 
 /-! ### The walk keeps every feed hooked -/
 
@@ -1010,20 +1027,23 @@ mutual
   theorem levelFeeds_hangs (R : List Name) (k : List Match → List (List Match))
       (hk : ∀ Q, Hooked [] Q → (∀ r ∈ R, r ∈ names Q) → ∀ F ∈ k Q, Hooked [] F) :
       ∀ (X P before ms : List Match) (ts : List Name), Hangs ts ms → Hooked [] P →
-        (P = [] ∨ ∀ t ∈ ts, t ∈ names P) → (∀ r ∈ R, r ∈ names P ∨ r ∈ names ms) →
+        (ts = [] → P = []) → (∀ t ∈ ts, t ∈ names P) → (∀ r ∈ R, r ∈ names P ∨ r ∈ names ms) →
         ∀ F ∈ levelFeeds false k X P before ms, Hooked [] F
-    | X, P, before, [], _, _, hP, _, hR, F, hF => by
+    | X, P, before, [], _, _, hP, _, _, hR, F, hF => by
       rw [levelFeeds] at hF
       exact hk P hP (fun r hr => (hR r hr).resolve_right (by simp [names])) F hF
-    | X, P, before, m :: rest, ts, hc, hP, hts, hR, F, hF => by
+    | X, P, before, m :: rest, ts, hc, hP, h0, hts, hR, F, hF => by
       rw [levelFeeds] at hF
       obtain ⟨h1, h2⟩ := hc.split
-      have hl := h1.hooked (A := names P) (hts.imp (fun e => by simp [e, names]) id)
+      have hl := h1.hooked (A := names P) (fun e => by simp [h0 e, names]) hts
       have hm : m.unknown.name ∈ names (P ++ level [m]) := by
         rw [names_append, names_level]; exact List.mem_append_right _ (mem_names_flatten (by simp [names]))
       refine negFeeds_hangs (names (P ++ level [m])) _ (fun Q hQ hR' F hF => levelFeeds_hangs R k hk X Q _ rest
-          [m.unknown.name] h2 hQ (.inr fun t ht => List.mem_singleton.1 ht ▸ hR' _ hm) (fun r hr => ?_) F hF)
+          _ h2 hQ (by simp) (fun t ht => ?_) (fun r hr => ?_) F hF)
         _ _ _ ((hooked_append _ _ _).2 ⟨hP, by simpa using hl⟩) (fun _ hr => hr) (fun ns hns => ?_) F hF
+      · rcases List.mem_append.1 ht with ht | ht
+        · exact hR' t (by rw [names_append]; exact List.mem_append_left _ (hts t ht))
+        · exact List.mem_singleton.1 ht ▸ hR' _ hm
       · rcases hR r hr with hr | hr
         · exact .inl (hR' r (by rw [names_append]; exact List.mem_append_left _ hr))
         · rcases (by simpa [names] using hr : r = m.unknown.name ∨ r ∈ names rest) with rfl | hr
@@ -1044,7 +1064,7 @@ mutual
       simp only [Bool.false_eq_true, ↓reduceIte] at hF
       obtain ⟨h, hh, hns⟩ := hn ns (List.mem_cons_self ..)
       have hE : Hooked [] (Q ++ level ns) :=
-        (hooked_append _ _ _).2 ⟨hQ, by simpa using hns.hooked (.inr fun t ht => List.mem_singleton.1 ht ▸ hh)⟩
+        (hooked_append _ _ _).2 ⟨hQ, by simpa using hns.hooked (by simp) fun t ht => List.mem_singleton.1 ht ▸ hh⟩
       have hsub : ∀ x ∈ names Q, x ∈ names (Q ++ level ns) := fun x hx => by
         rw [names_append]; exact List.mem_append_left _ hx
       rcases List.mem_cons.mp hF with rfl | hF
@@ -1057,8 +1077,7 @@ mutual
         exact levelFeeds_hangs (R ++ names Q) _ (fun Q' hQ' hR' F hF => negFeeds_hangs R k hk _ Q' rest hQ'
             (fun r hr => hR' r (List.mem_append_left _ hr))
             (fun ns'' h'' => let ⟨x, hx, hc⟩ := hn ns'' (.tail _ h''); ⟨x, hR' x (List.mem_append_right _ hx), hc⟩) F hF)
-          _ _ [] ns' [h'] hc' hE
-          (.inr fun t ht => by
+          _ _ [] ns' [h'] hc' hE (by simp) (fun t ht => by
             rw [List.mem_singleton.1 ht, names_append, names_level]; exact List.mem_append_right _ hh')
           (fun r hr => .inl (by
             rcases List.mem_append.1 hr with hr | hr
@@ -1068,17 +1087,8 @@ mutual
   decreasing_by neg_decreasing
 end
 
-/-- A child specification's targets are named by its context: the enclosing
-unknowns, or, at the top, the givens, where the context is empty. -/
-theorem childTargets_named {gs enc : List Name} {X : List Match} (he : ∀ e ∈ enc, e ∈ names X)
-    (h0 : enc = [] → X = []) : X = [] ∨ ∀ t ∈ childTargets gs enc, t ∈ names X := by
-  unfold childTargets
-  split
-  · exact .inl (h0 (List.isEmpty_iff.1 ‹_›))
-  · exact .inr he
-
-theorem projectionFeeds_hangs (gs : List Name) :
-    ∀ (p : Projection) (enc : List Name) (P : List Match), EachChild (fun enc ms => Hangs (childTargets gs enc) ms) enc p → Hooked [] P →
+theorem projectionFeeds_hangs :
+    ∀ (p : Projection) (enc : List Name) (P : List Match), EachChild Hangs enc p → Hooked [] P →
       (∀ e ∈ enc, e ∈ names P) → (enc = [] → P = []) → ∀ F ∈ projectionFeeds false p P, Hooked [] F
   | p, enc, P, hp, hP, he, h0, F, hF => by
     rw [projectionFeeds] at hF
@@ -1090,34 +1100,52 @@ theorem projectionFeeds_hangs (gs : List Name) :
     · rw [hc1, levelFeeds] at hF
       have h2 := h2 c hc
       rw [hc1, List.map_nil, List.append_nil] at h2
-      exact projectionFeeds_hangs gs c.2 enc P h2 hP he h0 F hF
-    · refine levelFeeds_hangs (enc ++ names c.1) _ (fun Q hQ hR F hF => projectionFeeds_hangs gs c.2 _ Q
+      exact projectionFeeds_hangs c.2 enc P h2 hP he h0 F hF
+    · refine levelFeeds_hangs (enc ++ names c.1) _ (fun Q hQ hR F hF => projectionFeeds_hangs c.2 _ Q
           (h2 c hc) hQ hR (fun h => absurd (List.map_eq_nil_iff.1 (List.append_eq_nil_iff.1 h).2) hc1) F hF)
-        P P [] c.1 _ (h1 c hc) hP (childTargets_named he h0) (fun r hr => (List.mem_append.1 hr).imp_left (he r)) F hF
+        P P [] c.1 _ (h1 c hc) hP h0 he (fun r hr => (List.mem_append.1 hr).imp_left (he r)) F hF
 termination_by p => sizeOf p
 decreasing_by all_goals exact Projection.sizeOf_children ‹_ ∈ _›
 
-/-- **Every feed of a context chain, cut as written, hangs each match from an
-earlier one**, of either tier, however its conditions are written: every
-match but the first has a path condition joining a match before it. -/
-theorem contextChainBy_hooked {several : Bool} {s : Specification} (hc : s.ContextChainBy several) :
+/-- **Every level of a tier hangs**: its matches from nothing (the first is
+free), and each child specification from the unknowns enclosing it. -/
+theorem Specification.TierBy.hangs {several forks : Bool} {s : Specification} (hc : s.TierBy several forks) :
+    Hangs [] s.matchList ∧ EachChild Hangs (s.matchList.map (·.unknown.name)) s.projection :=
+  ⟨hc.1.hangs (.inl rfl) (by simp [List.drop_eq_nil_of_le]), hc.2.imp fun enc _ h => h.hangs (by
+    unfold childTargets; split
+    · exact .inl (List.isEmpty_iff.1 ‹_›)
+    · exact .inr fun _ => id) (by simp [List.drop_eq_nil_of_le])⟩
+
+/-- **Every feed of a tier, cut as written, hangs each match from an earlier
+one**, however its conditions are written: every match but the first has a
+path condition joining a match before it. -/
+theorem tierBy_hooked {several forks : Bool} {s : Specification} (hc : s.TierBy several forks) :
     ∀ f ∈ buildFeeds s, Hooked [] f.matchList := fun f hf => by
   obtain ⟨F, hF, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hf).1
-  exact projectionFeeds_hangs _ (.composite [.specification "" s.matchList s.projection]) [] []
-    (.mk (fun c hc' => by simp [Projection.children] at hc'; subst hc'; exact hc.1.hangs)
-      (fun c hc' => by
-        simp [Projection.children] at hc'; subst hc'
-        exact hc.2.imp fun _ _ h => h.hangs))
+  exact projectionFeeds_hangs (.composite [.specification "" s.matchList s.projection]) [] []
+    (.mk (fun c hc' => by simp [Projection.children] at hc'; subst hc'; exact hc.hangs.1)
+      (fun c hc' => by simp [Projection.children] at hc'; subst hc'; exact hc.hangs.2))
     trivial (by simp) (fun _ => rfl) F (by rw [projectionFeeds]; simp [Projection.children, hF])
+
+/-- **No feed of a tier, cut as written, is a product** (jinaga-spec#165, T5
+and T6): with any number of existential conditions on a match, written in any
+order, and forks. -/
+theorem tierBy_linked {several forks : Bool} {s : Specification} (hc : s.TierBy several forks) :
+    ∀ f ∈ buildFeeds s, Linked (level f.matchList) := fun f hf => by
+  refine Hooked.linked ?_
+  rw [level, flatten_shape (buildFeedsBy_feedShape false s f hf), hooked_paths]
+  exact tierBy_hooked hc f hf
+
+/-- **Every feed of a context chain, cut as written, hangs each match from an
+earlier one**, of either tier, however its conditions are written. -/
+theorem contextChainBy_hooked {several : Bool} {s : Specification} (hc : s.ContextChainBy several) :
+    ∀ f ∈ buildFeeds s, Hooked [] f.matchList := tierBy_hooked hc
 
 /-- **No feed of a context chain, cut as written, is a product** (jinaga-spec#165,
 T5): of either tier, with any number of existential conditions on a match,
 written in any order. -/
 theorem contextChainBy_linked {several : Bool} {s : Specification} (hc : s.ContextChainBy several) :
-    ∀ f ∈ buildFeeds s, Linked (level f.matchList) := fun f hf => by
-  refine Hooked.linked ?_
-  rw [level, flatten_shape (buildFeedsBy_feedShape false s f hf), hooked_paths]
-  exact contextChainBy_hooked hc f hf
+    ∀ f ∈ buildFeeds s, Linked (level f.matchList) := tierBy_linked hc
 
 /-- **Each feed of a context chain hangs each match from an earlier one**:
 every match of a feed in canonical order but the first has a path condition

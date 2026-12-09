@@ -79,6 +79,7 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": true,
  "reversed":
@@ -195,8 +196,12 @@
  "productFree": true,
  "name": "two-positives-and-negative",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [4, 3],
  "errors": [{"names": [], "label": "a", "clause": "onePerPolarity"}],
  "description":
  "T5: two positive conditions and a negative one on one match, the negative written between them.",
+ "dependentFeedSizes": [4, 3],
  "contextChain": false,
  "apart": true}

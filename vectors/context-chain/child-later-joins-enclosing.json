@@ -1,0 +1,197 @@
+{"writtenEqualsCanonical": false,
+ "text":
+ "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n} => {\n    a = a\n    rest = {\n        b: Tag [\n            b->item: Item = a\n        ]\n        n: Note [\n            n->tag: Tag = b\n        ]\n        c: Comment [\n            c->item: Item = a\n        ]\n    } => c\n}\n",
+ "specification":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "rest",
+     "matches":
+     [{"unknown": {"type": "Tag", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Note", "name": "n"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tag", "name": "tag"}],
+         "labelRight": "b"}]},
+      {"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "source": "jinaga-spec#165",
+ "sortedEqualsCanonical": false,
+ "sorted":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "rest",
+     "matches":
+     [{"unknown": {"type": "Tag", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Note", "name": "n"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tag", "name": "tag"}],
+         "labelRight": "b"}]},
+      {"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "severalErrors": [{"names": ["a"], "label": "c", "clause": "joinsBefore"}],
+ "several": false,
+ "rooted": true,
+ "reversedLinked": true,
+ "reversedKeysEqual": true,
+ "reversed":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "rest",
+     "matches":
+     [{"unknown": {"type": "Tag", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Note", "name": "n"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tag", "name": "tag"}],
+         "labelRight": "b"}]},
+      {"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "renamed":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "rest",
+     "matches":
+     [{"unknown": {"type": "Tag", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Note", "name": "n"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tag", "name": "tag"}],
+         "labelRight": "b"}]},
+      {"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "reduced":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "rest",
+     "matches":
+     [{"unknown": {"type": "Tag", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Note", "name": "n"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tag", "name": "tag"}],
+         "labelRight": "b"}]},
+      {"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "productFree": true,
+ "name": "child-later-joins-enclosing",
+ "linked": true,
+ "forked": false,
+ "forkErrors": [{"names": ["a"], "label": "c", "clause": "joinsBefore"}],
+ "feedSizes": [1, 4],
+ "errors": [{"names": ["a"], "label": "c", "clause": "joinsBefore"}],
+ "description":
+ "T6 refuses: a child's later match joins an enclosing unknown and no match of its level. Its feeds are not products: the rule asks more than the theorem needs.",
+ "dependentFeedSizes": [1, 4],
+ "contextChain": false,
+ "apart": true}

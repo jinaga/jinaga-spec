@@ -37,6 +37,7 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "severalErrors": [{"names": ["g"], "label": "b", "clause": "joinsBefore"}],
  "several": false,
+ "rooted": true,
  "reversedLinked": false,
  "reversedKeysEqual": true,
  "reversed":
@@ -90,8 +91,12 @@
  "productFree": false,
  "name": "later-match-joins-only-the-context",
  "linked": false,
+ "forked": false,
+ "forkErrors": [{"names": ["g"], "label": "b", "clause": "joinsBefore"}],
+ "feedSizes": [2],
  "errors": [{"names": ["g"], "label": "b", "clause": "joinsBefore"}],
  "description":
  "Clause 1: a later match joins the context, a given, and not the match before it. Its feed is a product.",
+ "dependentFeedSizes": [2],
  "contextChain": false,
  "apart": true}

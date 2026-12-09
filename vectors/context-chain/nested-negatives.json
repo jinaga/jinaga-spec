@@ -79,6 +79,7 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": true,
  "reversed":
@@ -195,8 +196,12 @@
  "productFree": true,
  "name": "nested-negatives",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [2, 1, 3, 3],
  "errors": [{"names": [], "label": "d", "clause": "onePerPolarity"}],
  "description":
  "T5: a negative condition holding two negative conditions, the restore and the purge of the delete.",
+ "dependentFeedSizes": [2, 1, 3, 3],
  "contextChain": false,
  "apart": true}

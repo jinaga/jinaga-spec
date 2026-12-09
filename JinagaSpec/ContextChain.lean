@@ -81,46 +81,62 @@ def joinsContext (targets extra : List Name) (cs : List Condition) : Bool :=
 mutual
   /-- The refusals of a level whose context is `ctx`, whose next match joins
   one of `targets` and may also join `extra`. Clause 3 is checked unless
-  `several` (the fifth tier). -/
-  def ctxMatchesErrors (several : Bool) (ctx extra targets : List Name) : List Match → List ChainError
+  `several` (the fifth tier). Unless `forks`, a later match joins the one
+  before it and nothing else, and an existential condition names its host and
+  `ctx`; with `forks` (the sixth tier), a later match joins the level's earlier
+  matches (what `extra` holds past `ctx`) and may join anything in scope
+  (`extra`), and an existential condition may name the scope too. -/
+  def ctxMatchesErrors (several forks : Bool) (ctx extra targets : List Name) : List Match → List ChainError
     | [] => []
     | .mk u cs :: rest =>
       (if joinsContext targets extra cs then [] else [⟨.joinsBefore, u.name, (pathsOf cs).map (·.labelRight)⟩]) ++
       (if several || oneExistential true cs then [] else [⟨.onePerPolarity, u.name, []⟩]) ++
-      ctxConditionsErrors several ctx u.name cs ++ ctxMatchesErrors several ctx [] [u.name] rest
+      ctxConditionsErrors several forks (bif forks then extra else ctx) u.name cs ++
+      ctxMatchesErrors several forks ctx (bif forks then extra ++ [u.name] else [])
+        (bif forks then (extra ++ [u.name]).drop ctx.length else [u.name]) rest
 
   /-- The refusals of the existential conditions written on the match `host`
-  of a level whose context is `ctx`: each names, from outside itself, `host`
-  and `ctx` only, and its level is a context chain from `host`, its context
+  of a level whose conditions may name `ctx`: each names, from outside
+  itself, `host` and `ctx` only, and its level is one from `host`, its context
   `ctx` and `host`. -/
-  def ctxConditionsErrors (several : Bool) (ctx : List Name) (host : Name) : List Condition → List ChainError
+  def ctxConditionsErrors (several forks : Bool) (ctx : List Name) (host : Name) : List Condition → List ChainError
     | [] => []
-    | .path _ :: cs => ctxConditionsErrors several ctx host cs
+    | .path _ :: cs => ctxConditionsErrors several forks ctx host cs
     | .existential e ms :: cs =>
       (if !ms.isEmpty && (Condition.existential e ms).freeLabels.all (ctx ++ [host]).contains then []
         else [⟨.namesOnlyHost, host, (Condition.existential e ms).freeLabels.filter (!(ctx ++ [host]).contains ·)⟩]) ++
-      ctxMatchesErrors several (ctx ++ [host]) (ctx ++ [host]) [host] ms ++ ctxConditionsErrors several ctx host cs
+      ctxMatchesErrors several forks (ctx ++ [host]) (ctx ++ [host]) [host] ms ++ ctxConditionsErrors several forks ctx host cs
 end
 
 /-- The refusals of the child specifications of a projection, `enclosing` the
 unknowns of the levels it hangs from. -/
-def ctxProjectionErrors (several : Bool) (givens enclosing : List Name) : Projection → List ChainError
+def ctxProjectionErrors (several forks : Bool) (givens enclosing : List Name) : Projection → List ChainError
   | p => p.children.attach.flatMap fun ⟨c, _⟩ =>
-      ctxMatchesErrors several (givens ++ enclosing) (givens ++ enclosing) (childTargets givens enclosing) c.1 ++
-        ctxProjectionErrors several givens (enclosing ++ c.1.map (·.unknown.name)) c.2
+      ctxMatchesErrors several forks (givens ++ enclosing) (givens ++ enclosing) (childTargets givens enclosing) c.1 ++
+        ctxProjectionErrors several forks givens (enclosing ++ c.1.map (·.unknown.name)) c.2
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
+
+/-- **The located refusals of a tier from the fourth to the sixth**, of a
+specification whose givens carry no conditions: clause 3 checked unless
+`several`, forks refused unless `forks`. None exactly when it is one
+(`tierErrorsBy_nil_iff`). -/
+def tierErrorsBy (several forks : Bool) (s : Specification) : List ChainError :=
+  let gs := s.given.map (·.name)
+  ctxMatchesErrors several forks gs gs gs s.matchList ++
+    ctxProjectionErrors several forks gs (s.matchList.map (·.unknown.name)) s.projection
 
 /-- **The located refusals of the context-chain rule**, of a specification
 whose givens carry no conditions, clause 3 checked unless `several`: none
 exactly when it is a context chain (`contextChainErrorsBy_nil_iff`). -/
-def contextChainErrorsBy (several : Bool) (s : Specification) : List ChainError :=
-  let gs := s.given.map (·.name)
-  ctxMatchesErrors several gs gs gs s.matchList ++
-    ctxProjectionErrors several gs (s.matchList.map (·.unknown.name)) s.projection
+def contextChainErrorsBy (several : Bool) (s : Specification) : List ChainError := tierErrorsBy several false s
 
 /-- The fourth tier's refusals: clause 3 checked. -/
 def contextChainErrors (s : Specification) : List ChainError := contextChainErrorsBy false s
+
+/-- The sixth tier's refusals (jinaga-spec#165, T6): forks, and any number of
+existential conditions on a match. -/
+def forkErrors (s : Specification) : List ChainError := tierErrorsBy true true s
 
 /-- The rule read after the givens' conditions are reduced. -/
 def ConditionedSpecification.contextChainErrorsBy (several : Bool) (c : ConditionedSpecification) : List ChainError :=
@@ -129,31 +145,50 @@ def ConditionedSpecification.contextChainErrorsBy (several : Bool) (c : Conditio
 def ConditionedSpecification.contextChainErrors (c : ConditionedSpecification) : List ChainError :=
   c.contextChainErrorsBy false
 
+def ConditionedSpecification.forkErrors (c : ConditionedSpecification) : List ChainError :=
+  JinagaSpec.forkErrors (reduceGivenConditions (givenConditionsLabel c) c)
+
+/-- **A tier from the fourth to the sixth**, decided (`isTierBy_iff`). -/
+def isTierBy (several forks : Bool) (s : Specification) : Bool := (tierErrorsBy several forks s).isEmpty
+
 /-- **A context chain**, clause 3 checked unless `several`, decided
 (`isContextChainBy_iff`). The fifth tier is `isContextChainBy true`. -/
-def isContextChainBy (several : Bool) (s : Specification) : Bool := (contextChainErrorsBy several s).isEmpty
+def isContextChainBy (several : Bool) (s : Specification) : Bool := isTierBy several false s
 
 /-- **A context chain** of the fourth tier, decided (`isContextChain_iff`). -/
 def isContextChain (s : Specification) : Bool := isContextChainBy false s
 
+/-- **A forked specification**, the sixth tier, decided (`isForked_iff`). -/
+def isForked (s : Specification) : Bool := isTierBy true true s
+
 /-! ## The predicate -/
 
-/-- **The levels of a context chain, clause 3 a parameter**: the next match
+/-- **The levels of a tier, clause 3 and forks parameters**: the next match
 of a level has a path condition joining one of `targets`, each joins one of
 `targets` or `extra`, none is written twice; unless `several`, it has at most
 one existential condition of each polarity; each of its existential
 conditions has a match and a level that is one from the match, its context
-`ctx` and the match; each later match joins the match before it only. With
-`several`, the fifth tier's (jinaga-spec#165, T5): any number of existential
-conditions on a match, in any order; without, the fourth tier's. -/
-inductive CtxLevel (several : Bool) : List Name → List Name → List Name → List Match → Prop
-  | nil {ctx extra ts} : CtxLevel several ctx extra ts []
+what the condition may name and the match. Unless `forks`, a later match
+joins the match before it only, and a condition may name `ctx`. With `forks`
+(the sixth tier), a later match joins one of the level's earlier matches
+(what `extra` holds past `ctx`, `extra` being `ctx` at the first match) and
+may join anything in scope (`extra` and the earlier matches), and a condition
+may name the scope. -/
+inductive LevelBy (several forks : Bool) : List Name → List Name → List Name → List Match → Prop
+  | nil {ctx extra ts} : LevelBy several forks ctx extra ts []
   | cons {ctx extra ts u cs ms} : (∃ pc ∈ pathsOf cs, pc.labelRight ∈ ts) →
       (∀ pc ∈ pathsOf cs, pc.labelRight ∈ ts ∨ pc.labelRight ∈ extra) → (pathsOf cs).Nodup →
       (several = true ∨ oneExistential true cs = true) →
       (∀ e ns, .existential e ns ∈ cs → ns ≠ []) →
-      (∀ e ns, .existential e ns ∈ cs → CtxLevel several (ctx ++ [u.name]) (ctx ++ [u.name]) [u.name] ns) →
-      CtxLevel several ctx [] [u.name] ms → CtxLevel several ctx extra ts (.mk u cs :: ms)
+      (∀ e ns, .existential e ns ∈ cs → LevelBy several forks ((bif forks then extra else ctx) ++ [u.name])
+        ((bif forks then extra else ctx) ++ [u.name]) [u.name] ns) →
+      LevelBy several forks ctx (bif forks then extra ++ [u.name] else [])
+        (bif forks then (extra ++ [u.name]).drop ctx.length else [u.name]) ms →
+      LevelBy several forks ctx extra ts (.mk u cs :: ms)
+
+/-- **The levels of a context chain, clause 3 a parameter** (the fourth and
+fifth tiers): each later match joins the match before it only. -/
+abbrev CtxLevel (several : Bool) := LevelBy several false
 
 /-- What each child specification of a projection is, and each of its own,
 `enc` the unknowns of the levels it hangs from: `P enc` of its matches. -/
@@ -161,20 +196,33 @@ inductive EachChild (P : List Name → List Match → Prop) : List Name → Proj
   | mk {enc p} : (∀ c ∈ p.children, P enc c.1) → (∀ c ∈ p.children, EachChild P (enc ++ c.1.map (·.unknown.name)) c.2) →
       EachChild P enc p
 
+/-- **A tier from the fourth to the sixth**: its matches are a level from its
+givens, and each child specification one from the unknowns of the levels
+enclosing it. -/
+def Specification.TierBy (several forks : Bool) (s : Specification) : Prop :=
+  let gs := s.given.map (·.name)
+  LevelBy several forks gs gs gs s.matchList ∧
+    EachChild (fun enc ms => LevelBy several forks (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms)
+      (s.matchList.map (·.unknown.name)) s.projection
+
 /-- **A context chain, clause 3 a parameter**: its matches are a context
 chain from its givens, and each child specification one from the unknowns of
 the levels enclosing it. With `several`, the fifth tier. -/
-def Specification.ContextChainBy (several : Bool) (s : Specification) : Prop :=
-  let gs := s.given.map (·.name)
-  CtxLevel several gs gs gs s.matchList ∧
-    EachChild (fun enc ms => CtxLevel several (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms)
-      (s.matchList.map (·.unknown.name)) s.projection
+def Specification.ContextChainBy (several : Bool) (s : Specification) : Prop := s.TierBy several false
 
 /-- **A context chain** (the fourth tier): its matches are a context chain
 from its givens, and each child specification one from the unknowns of the
 levels enclosing it, with at most one existential condition of each polarity
 on a match (clauses 1 and 3; clause 2 follows, `ctx_freeLabels`). -/
 def Specification.ContextChain (s : Specification) : Prop := s.ContextChainBy false
+
+/-- **A forked specification** (the sixth tier, jinaga-spec#165, T6): every
+match hangs from an earlier one. Each later match of a level joins some
+earlier match of its level; any further path condition joins anything in
+scope; an existential condition's first match joins its host, and the
+condition may also name the earlier matches of its host's level; any number
+of existential conditions on a match. -/
+def Specification.Forked (s : Specification) : Prop := s.TierBy true true
 
 /-! ## The normalization: path conditions sorted -/
 

@@ -81,6 +81,7 @@
  "severalErrors":
  [{"names": ["x", "p1"], "label": "c", "clause": "joinsBefore"}],
  "several": false,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": true,
  "reversed":
@@ -197,8 +198,12 @@
  "productFree": true,
  "name": "later-match-joins-the-context",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [4, 3],
  "errors": [{"names": ["x", "p1"], "label": "c", "clause": "joinsBefore"}],
  "description":
  "Clause 1: a later match joins a given besides the match before it; the canonical order starts elsewhere, and the feeds, sorted, still differ.",
+ "dependentFeedSizes": [4, 3],
  "contextChain": false,
  "apart": true}

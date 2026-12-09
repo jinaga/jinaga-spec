@@ -55,6 +55,7 @@
    {"label": {"type": "Topic", "name": "t"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": true,
  "reversed":
@@ -135,8 +136,12 @@
  "productFree": true,
  "name": "path-after-existential",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [2, 1],
  "errors": [],
  "description":
  "The same, the path condition written after the negative condition, and the given joined first in it: sorted already.",
+ "dependentFeedSizes": [2, 1],
  "contextChain": true,
  "apart": true}

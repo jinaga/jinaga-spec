@@ -1,0 +1,217 @@
+{"writtenEqualsCanonical": false,
+ "text":
+ "(r: Root) {\n    i: Item [\n        i->root: Root = r\n    ]\n    v: Value [\n        v->item: Item = i\n        !E {\n            n: Value [\n                n->prior: Value = v\n            ]\n        }\n        !E {\n            y: Synced [\n                y->item: Item = i\n                y->value: Value = v\n            ]\n        }\n    ]\n} => v\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "v"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "i"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Root", "name": "root"}],
+      "labelRight": "r"}]},
+   {"unknown": {"type": "Value", "name": "v"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "i"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Value", "name": "n"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Value", "name": "prior"}],
+          "labelRight": "v"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Synced", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "i"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Value", "name": "value"}],
+          "labelRight": "v"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Root", "name": "r"}, "conditions": []}]},
+ "source": "jinaga.js joinedNotExistsRevisionSpec.ts (J307)",
+ "sortedEqualsCanonical": false,
+ "sorted":
+ {"projection": {"type": "fact", "label": "v"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "i"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Root", "name": "root"}],
+      "labelRight": "r"}]},
+   {"unknown": {"type": "Value", "name": "v"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "i"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Value", "name": "n"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Value", "name": "prior"}],
+          "labelRight": "v"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Synced", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "i"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Value", "name": "value"}],
+          "labelRight": "v"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Root", "name": "r"}, "conditions": []}]},
+ "severalErrors":
+ [{"names": ["i"], "label": "v", "clause": "namesOnlyHost"},
+  {"names": ["i", "v"], "label": "y", "clause": "joinsBefore"}],
+ "several": false,
+ "rooted": true,
+ "reversedLinked": true,
+ "reversedKeysEqual": false,
+ "reversed":
+ {"projection": {"type": "fact", "label": "v"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "i"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Root", "name": "root"}],
+      "labelRight": "r"}]},
+   {"unknown": {"type": "Value", "name": "v"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "i"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Synced", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "i"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Value", "name": "value"}],
+          "labelRight": "v"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Value", "name": "n"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Value", "name": "prior"}],
+          "labelRight": "v"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Root", "name": "r"}, "conditions": []}]},
+ "renamed":
+ {"projection": {"type": "fact", "label": "v"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "i"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Root", "name": "root"}],
+      "labelRight": "r"}]},
+   {"unknown": {"type": "Value", "name": "v"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "i"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Value", "name": "n"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Value", "name": "prior"}],
+          "labelRight": "v"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Synced", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "i"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Value", "name": "value"}],
+          "labelRight": "v"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Root", "name": "r"}, "conditions": []}]},
+ "reduced":
+ {"projection": {"type": "fact", "label": "v"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "i"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Root", "name": "root"}],
+      "labelRight": "r"}]},
+   {"unknown": {"type": "Value", "name": "v"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "i"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Value", "name": "n"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Value", "name": "prior"}],
+          "labelRight": "v"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Synced", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "i"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Value", "name": "value"}],
+          "labelRight": "v"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Root", "name": "r"}, "conditions": []}]},
+ "productFree": true,
+ "name": "fork-condition-names-earlier",
+ "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [3, 3, 2],
+ "errors":
+ [{"names": [], "label": "v", "clause": "onePerPolarity"},
+  {"names": ["i"], "label": "v", "clause": "namesOnlyHost"},
+  {"names": ["i", "v"], "label": "y", "clause": "joinsBefore"}],
+ "description":
+ "T6: a negative condition's match joins its host and an earlier match of the host's level, beside another negative condition.",
+ "dependentFeedSizes": [3, 3, 2],
+ "contextChain": false,
+ "apart": true}

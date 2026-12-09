@@ -73,6 +73,7 @@
    {"label": {"type": "Topic", "name": "t"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": true,
  "reversed":
@@ -180,8 +181,12 @@
  "productFree": true,
  "name": "unread-and-reacted",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [3, 2],
  "errors": [],
  "description":
  "A positive and a negative condition on one match (T2's clause 3'), the positive written first, the negative's match joining a given: sorted, the negative comes first.",
+ "dependentFeedSizes": [3, 2],
  "contextChain": true,
  "apart": true}

@@ -77,6 +77,7 @@
  [{"names": ["l"], "label": "rc", "clause": "namesOnlyHost"},
   {"names": ["rc", "l"], "label": "up", "clause": "joinsBefore"}],
  "several": false,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": true,
  "reversed":
@@ -187,10 +188,14 @@
  "productFree": true,
  "name": "key-gate",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [3, 3],
  "errors":
  [{"names": ["l"], "label": "rc", "clause": "namesOnlyHost"},
   {"names": ["rc", "l"], "label": "up", "clause": "joinsBefore"}],
  "description":
  "Clauses 1 and 2: a negative condition's match joins an earlier match of the enclosing level besides its host (the key gate, a later stage). Here, sorted, the feeds are the canonical ones; the rule refuses it as out of scope.",
+ "dependentFeedSizes": [3, 3],
  "contextChain": false,
  "apart": true}

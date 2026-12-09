@@ -34,10 +34,10 @@ theorem free_host {ctx inner ns : List Name} {h l : Name} (hh : h ∈ inner)
   simp only [List.mem_append, List.mem_singleton, hne, or_false, or_self, false_or] at h1
   exact ⟨h1, fun hi => h2 (List.mem_append_left _ hi)⟩
 
-/-- What a context-chain level names from outside the labels `inner` holding
-its own: one of its targets, its extra joins or its context, none of `inner`. -/
-theorem CtxLevel.free {several : Bool} {ctx extra ts : List Name} {ms : List Match}
-    (h : CtxLevel several ctx extra ts ms) : ∀ {inner : List Name}, (∀ m ∈ ms, m.unknown.name ∈ inner) →
+/-- What a level of a tier names from outside the labels `inner` holding its
+own: one of its targets, its extra joins or its context, none of `inner`. -/
+theorem LevelBy.free {several forks : Bool} {ctx extra ts : List Name} {ms : List Match}
+    (h : LevelBy several forks ctx extra ts ms) : ∀ {inner : List Name}, (∀ m ∈ ms, m.unknown.name ∈ inner) →
       ∀ l ∈ freeInMatches inner ms, (l ∈ ts ∨ l ∈ extra ∨ l ∈ ctx) ∧ l ∉ inner := by
   induction h with
   | nil => simp [freeInMatches]
@@ -50,18 +50,25 @@ theorem CtxLevel.free {several : Bool} {ctx extra ts : List Name} {ms : List Mat
       · exact ⟨(hall pc (mem_pathsOf.2 hpc)).imp_right .inl, hni⟩
       · obtain ⟨h1, h2⟩ := free_host hu (ihe e ns hc
           (fun _ hm => List.mem_append_right _ (List.mem_map_of_mem (f := (·.unknown.name)) hm)) l hl)
-        exact ⟨.inr (.inr h1), h2⟩
+        exact ⟨.inr (by cases forks <;> simp_all), h2⟩
     · obtain ⟨h1, h2⟩ := ihr (fun m hm => hin m (.tail _ hm)) l hl
-      rcases h1 with h1 | h1 | h1
-      · exact absurd (List.mem_singleton.1 h1 ▸ hu) h2
-      · simp at h1
-      · exact ⟨.inr (.inr h1), h2⟩
+      have hne : l ≠ u.name := fun e => h2 (e ▸ hu)
+      cases forks
+      · rcases h1 with h1 | h1 | h1
+        · exact absurd (List.mem_singleton.1 h1) hne
+        · simp at h1
+        · exact ⟨.inr (.inr h1), h2⟩
+      · simp only [Bool.cond_true] at h1
+        rcases h1 with h1 | h1 | h1
+        · exact ⟨.inr (.inl (by simpa [hne] using List.mem_of_mem_drop h1)), h2⟩
+        · exact ⟨.inr (.inl (by simpa [hne] using h1)), h2⟩
+        · exact ⟨.inr (.inr h1), h2⟩
 
 /-- **Clause 2 follows from clause 1**: an existential condition on `h` whose
-level is a context chain from `h` names, from outside itself, only `h` and
-the context `ctx` of the level holding `h`. -/
-theorem ctx_freeLabels {several : Bool} {ctx : List Name} {h : Name} {e : Bool} {ms : List Match}
-    (hm : CtxLevel several (ctx ++ [h]) (ctx ++ [h]) [h] ms) :
+level is one from `h` names, from outside itself, only `h` and what the
+condition may name, `ctx`. -/
+theorem ctx_freeLabels {several forks : Bool} {ctx : List Name} {h : Name} {e : Bool} {ms : List Match}
+    (hm : LevelBy several forks (ctx ++ [h]) (ctx ++ [h]) [h] ms) :
     ∀ l ∈ (Condition.existential e ms).freeLabels, l ∈ ctx ++ [h] := fun l hl => by
   obtain ⟨h1, -⟩ := hm.free (fun _ hm => List.mem_map_of_mem (f := (·.unknown.name)) hm) l hl
   rcases h1 with h1 | h1 | h1
@@ -74,31 +81,62 @@ theorem EachChild.imp {P Q : List Name → List Match → Prop} (hpq : ∀ enc m
   induction h with
   | mk h1 _ ih => exact .mk (fun c hc => hpq _ _ (h1 c hc)) ih
 
-/-- A fourth tier's level is one of the fifth: clause 3 only drops. -/
-theorem CtxLevel.several {ctx extra ts : List Name} {ms : List Match} (h : CtxLevel false ctx extra ts ms) :
-    ∀ several, CtxLevel several ctx extra ts ms := by
+/-- A level with clause 3 is one without: clause 3 only drops. -/
+theorem LevelBy.several {forks : Bool} {ctx extra ts : List Name} {ms : List Match}
+    (h : LevelBy false forks ctx extra ts ms) : ∀ several, LevelBy several forks ctx extra ts ms := by
   intro several
   induction h with
   | nil => exact .nil
   | cons h1 h2 h3 h4 h5 _ _ ihe ihr => exact .cons h1 h2 h3 (h4.imp (by simp) id) h5 ihe ihr
 
+/-- A level of a forked tier is one with more targets: they are read only at
+its first match. -/
+theorem LevelBy.targets {several : Bool} {ctx extra ts ts' : List Name} {ms : List Match}
+    (h : LevelBy several true ctx extra ts ms) (hts : ∀ t ∈ ts, t ∈ ts') : LevelBy several true ctx extra ts' ms := by
+  cases h with
+  | nil => exact .nil
+  | cons h1 h2 h3 h4 h5 h6 h7 =>
+    obtain ⟨pc, hpc, ht⟩ := h1
+    exact .cons ⟨pc, hpc, hts _ ht⟩ (fun pc hpc => (h2 pc hpc).imp_left (hts _)) h3 h4 h5 h6 h7
+
+/-- **A level of a context chain is one of the forked tier** (T5 ⊆ T6), in a
+context `C` holding its context, its extra joins within `C` and the earlier
+matches `E`, its targets within `ts'`. -/
+theorem LevelBy.forks {several : Bool} {ctx extra ts : List Name} {ms : List Match}
+    (h : LevelBy several false ctx extra ts ms) : ∀ {C E ts' : List Name}, (∀ x ∈ ctx, x ∈ C) →
+      (∀ x ∈ extra, x ∈ C ++ E) → (∀ t ∈ ts, t ∈ ts') → LevelBy several true C (C ++ E) ts' ms := by
+  induction h with
+  | nil => exact fun _ _ _ => .nil
+  | @cons ctx extra ts u cs ms h1 h2 h3 h4 h5 _ _ ihe ihr =>
+    intro C E ts' hC hA hts
+    obtain ⟨pc, hpc, ht⟩ := h1
+    refine .cons ⟨pc, hpc, hts _ ht⟩ (fun pc hpc => (h2 pc hpc).imp (hts _) (hA _)) h3 h4 h5
+      (fun e ns hm => ?_) ?_
+    · have := ihe e ns hm (C := C ++ E ++ [u.name]) (E := [])
+        (fun x hx => by rcases List.mem_append.1 hx with hx | hx <;> simp_all)
+        (fun x hx => by rcases List.mem_append.1 hx with hx | hx <;> simp_all) (fun _ => id)
+      simpa using this
+    · have := ihr (C := C) (E := E ++ [u.name]) hC (by simp) (ts' := E ++ [u.name]) (by simp)
+      simpa using this
+
 /-! ## The check decides the predicate -/
 
 /-- The existential conditions on `h` are checked exactly when each has a
-match and a level that is a context chain from `h`, if each level is checked
-exactly when it is one. -/
-theorem ctxConditionsErrors_nil_iff (several : Bool) (ctx : List Name) (h : Name) : ∀ cs : List Condition,
+match and a level that is one from `h`, if each level is checked exactly when
+it is one. -/
+theorem ctxConditionsErrors_nil_iff (several forks : Bool) (ctx : List Name) (h : Name) : ∀ cs : List Condition,
     (∀ e ms, .existential e ms ∈ cs →
-      (ctxMatchesErrors several (ctx ++ [h]) (ctx ++ [h]) [h] ms = [] ↔ CtxLevel several (ctx ++ [h]) (ctx ++ [h]) [h] ms)) →
-    (ctxConditionsErrors several ctx h cs = [] ↔ (∀ e ms, .existential e ms ∈ cs → ms ≠ []) ∧
-      ∀ e ms, .existential e ms ∈ cs → CtxLevel several (ctx ++ [h]) (ctx ++ [h]) [h] ms)
+      (ctxMatchesErrors several forks (ctx ++ [h]) (ctx ++ [h]) [h] ms = [] ↔
+        LevelBy several forks (ctx ++ [h]) (ctx ++ [h]) [h] ms)) →
+    (ctxConditionsErrors several forks ctx h cs = [] ↔ (∀ e ms, .existential e ms ∈ cs → ms ≠ []) ∧
+      ∀ e ms, .existential e ms ∈ cs → LevelBy several forks (ctx ++ [h]) (ctx ++ [h]) [h] ms)
   | [], _ => by simp [ctxConditionsErrors]
   | .path _ :: cs, ih => by
-    rw [ctxConditionsErrors, ctxConditionsErrors_nil_iff several ctx h cs fun e ms hm => ih e ms (.tail _ hm)]
+    rw [ctxConditionsErrors, ctxConditionsErrors_nil_iff several forks ctx h cs fun e ms hm => ih e ms (.tail _ hm)]
     simp
   | .existential e ms :: cs, ih => by
     rw [ctxConditionsErrors]
-    simp only [List.append_eq_nil_iff, ctxConditionsErrors_nil_iff several ctx h cs fun e ms hm => ih e ms (.tail _ hm), ite_eq_left_iff, reduceCtorEq, imp_false, Decidable.not_not, Bool.and_eq_true,
+    simp only [List.append_eq_nil_iff, ctxConditionsErrors_nil_iff several forks ctx h cs fun e ms hm => ih e ms (.tail _ hm), ite_eq_left_iff, reduceCtorEq, imp_false, Decidable.not_not, Bool.and_eq_true,
       Bool.not_eq_true', List.isEmpty_eq_false_iff, List.all_eq_true, List.contains_iff_mem,
       ih e ms (List.mem_cons_self ..), List.mem_cons, Condition.existential.injEq]
     constructor
@@ -110,21 +148,23 @@ theorem ctxConditionsErrors_nil_iff (several : Bool) (ctx : List Name) (h : Name
       exact ⟨⟨⟨h1 e ms (.inl ⟨rfl, rfl⟩), ctx_freeLabels hm⟩, hm⟩, fun e' ms' h => h1 e' ms' (.inr h),
         fun e' ms' h => h2 e' ms' (.inr h)⟩
 
-theorem ctxMatchesErrors_nil_iff (several : Bool) (ctx extra ts : List Name) :
-    ∀ ms, ctxMatchesErrors several ctx extra ts ms = [] ↔ CtxLevel several ctx extra ts ms
-  | [] => by simp [ctxMatchesErrors, CtxLevel.nil]
+theorem ctxMatchesErrors_nil_iff (several forks : Bool) (ctx extra ts : List Name) :
+    ∀ ms, ctxMatchesErrors several forks ctx extra ts ms = [] ↔ LevelBy several forks ctx extra ts ms
+  | [] => by simp [ctxMatchesErrors, LevelBy.nil]
   | .mk u cs :: rest => by
     have ih : ∀ e ms, Condition.existential e ms ∈ cs →
-        (ctxMatchesErrors several (ctx ++ [u.name]) (ctx ++ [u.name]) [u.name] ms = [] ↔
-          CtxLevel several (ctx ++ [u.name]) (ctx ++ [u.name]) [u.name] ms) := fun e ms hm =>
+        (ctxMatchesErrors several forks ((bif forks then extra else ctx) ++ [u.name])
+          ((bif forks then extra else ctx) ++ [u.name]) [u.name] ms = [] ↔
+          LevelBy several forks ((bif forks then extra else ctx) ++ [u.name])
+            ((bif forks then extra else ctx) ++ [u.name]) [u.name] ms) := fun e ms hm =>
       have : sizeOf ms < sizeOf (Match.mk u cs :: rest) :=
         sizeOf_existential (mem_existentials.2 ⟨_, List.mem_cons_self .., hm, rfl⟩)
-      ctxMatchesErrors_nil_iff several _ _ _ ms
+      ctxMatchesErrors_nil_iff several forks _ _ _ ms
     rw [ctxMatchesErrors]
     simp only [List.append_eq_nil_iff, ite_eq_left_iff, reduceCtorEq, imp_false, Decidable.not_not,
-      ctxMatchesErrors_nil_iff several ctx [] [u.name] rest, joinsContext, Bool.and_eq_true, List.any_eq_true,
+      ctxMatchesErrors_nil_iff several forks ctx _ _ rest, joinsContext, Bool.and_eq_true, List.any_eq_true,
       List.all_eq_true, Bool.or_eq_true, List.contains_iff_mem, decide_eq_true_eq,
-      ctxConditionsErrors_nil_iff several ctx u.name cs ih]
+      ctxConditionsErrors_nil_iff several forks _ u.name cs ih]
     constructor
     · rintro ⟨⟨⟨⟨⟨hany, hall⟩, hnd⟩, hc⟩, he, hl⟩, hr⟩
       exact .cons hany hall hnd hc he hl hr
@@ -133,32 +173,55 @@ theorem ctxMatchesErrors_nil_iff (several : Bool) (ctx extra ts : List Name) :
 termination_by ms => sizeOf ms
 decreasing_by all_goals first | (simp_wf; omega) | assumption
 
-theorem ctxProjectionErrors_nil_iff (several : Bool) (gs : List Name) :
-    ∀ (p : Projection) (enc : List Name), ctxProjectionErrors several gs enc p = [] ↔
-      EachChild (fun enc ms => CtxLevel several (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms) enc p
+theorem ctxProjectionErrors_nil_iff (several forks : Bool) (gs : List Name) :
+    ∀ (p : Projection) (enc : List Name), ctxProjectionErrors several forks gs enc p = [] ↔
+      EachChild (fun enc ms => LevelBy several forks (gs ++ enc) (gs ++ enc) (childTargets gs enc) ms) enc p
   | p, enc => by
     rw [ctxProjectionErrors]
     simp only [List.flatMap_eq_nil_iff, List.mem_attach, true_implies, Subtype.forall, List.append_eq_nil_iff,
       ctxMatchesErrors_nil_iff]
     constructor
     · intro h
-      exact .mk (fun c hc => (h c hc).1) (fun c hc => (ctxProjectionErrors_nil_iff several gs c.2 _).1 (h c hc).2)
+      exact .mk (fun c hc => (h c hc).1) (fun c hc => (ctxProjectionErrors_nil_iff several forks gs c.2 _).1 (h c hc).2)
     · intro hw c hc
       let .mk h1 h2 := hw
-      exact ⟨h1 c hc, (ctxProjectionErrors_nil_iff several gs c.2 _).2 (h2 c hc)⟩
+      exact ⟨h1 c hc, (ctxProjectionErrors_nil_iff several forks gs c.2 _).2 (h2 c hc)⟩
 termination_by p => sizeOf p
 decreasing_by all_goals exact Projection.sizeOf_children ‹_ ∈ _›
+
+/-- **The located refusals are none exactly when the specification is of the
+tier**, clause 3 checked unless `several`, forks refused unless `forks`. -/
+theorem tierErrorsBy_nil_iff (several forks : Bool) (s : Specification) :
+    tierErrorsBy several forks s = [] ↔ s.TierBy several forks := by
+  simp only [tierErrorsBy, Specification.TierBy, List.append_eq_nil_iff, ctxMatchesErrors_nil_iff,
+    ctxProjectionErrors_nil_iff]
+
+theorem isTierBy_iff (several forks : Bool) (s : Specification) :
+    isTierBy several forks s = true ↔ s.TierBy several forks := by
+  rw [isTierBy, List.isEmpty_iff, tierErrorsBy_nil_iff]
 
 /-- **The located refusals are none exactly when the specification is a
 context chain**, clause 3 checked unless `several`. -/
 theorem contextChainErrorsBy_nil_iff (several : Bool) (s : Specification) :
-    contextChainErrorsBy several s = [] ↔ s.ContextChainBy several := by
-  simp only [contextChainErrorsBy, Specification.ContextChainBy, List.append_eq_nil_iff, ctxMatchesErrors_nil_iff,
-    ctxProjectionErrors_nil_iff]
+    contextChainErrorsBy several s = [] ↔ s.ContextChainBy several :=
+  tierErrorsBy_nil_iff several false s
 
 theorem isContextChainBy_iff (several : Bool) (s : Specification) :
-    isContextChainBy several s = true ↔ s.ContextChainBy several := by
-  rw [isContextChainBy, List.isEmpty_iff, contextChainErrorsBy_nil_iff]
+    isContextChainBy several s = true ↔ s.ContextChainBy several :=
+  isTierBy_iff several false s
+
+/-- **The sixth tier's refusals are none exactly when the specification is
+forked.** -/
+theorem forkErrors_nil_iff (s : Specification) : forkErrors s = [] ↔ s.Forked := tierErrorsBy_nil_iff true true s
+
+theorem isForked_iff (s : Specification) : isForked s = true ↔ s.Forked := isTierBy_iff true true s
+
+/-- **A context chain is forked** (jinaga-spec#165: T5 ⊆ T6), of either tier
+of context chain. -/
+theorem Specification.ContextChainBy.forks {several : Bool} {s : Specification} (hc : s.ContextChainBy several) :
+    s.TierBy several true :=
+  ⟨by simpa using hc.1.forks (E := []) (fun _ => id) (by simp) (fun _ => id),
+    hc.2.imp fun _ _ h => by simpa using h.forks (E := []) (fun _ => id) (by simp) (fun _ => id)⟩
 
 /-! ## The fourth tier: clause 3 -/
 
@@ -196,7 +259,7 @@ theorem isContextChain_iff (s : Specification) : isContextChain s = true ↔ s.C
 
 /-- **A context chain is one of the fifth tier** (jinaga-spec#165: T4 ⊆ T5). -/
 theorem Specification.ContextChain.several {s : Specification} (hc : s.ContextChain) : s.ContextChainBy true :=
-  ⟨hc.1.several true, hc.2.imp fun _ _ h => h.several true⟩
+  ⟨LevelBy.several hc.1 true, hc.2.imp fun _ _ h => LevelBy.several h true⟩
 
 /-! ## A polar chain is a context chain -/
 

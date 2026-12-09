@@ -61,6 +61,7 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": false,
  "reversed":
@@ -150,8 +151,12 @@
  "productFree": true,
  "name": "negatives-reuse-label",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [2, 2, 1],
  "errors": [{"names": [], "label": "a", "clause": "onePerPolarity"}],
  "description":
  "T5: two negative conditions on one match, their unknowns both named x (after jinaga.js specificationValidationSpec.ts, \"lets sibling existential conditions reuse a name\", with two types): not apart; renamed apart, it is `two-negatives`.",
+ "dependentFeedSizes": [2, 2, 1],
  "contextChain": false,
  "apart": false}

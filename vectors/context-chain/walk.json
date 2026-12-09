@@ -81,6 +81,7 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": true,
  "reversed":
@@ -200,7 +201,11 @@
  "productFree": true,
  "name": "walk",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [3, 2, 3],
  "errors": [],
  "description": "A chain: sorted already.",
+ "dependentFeedSizes": [3, 2, 3],
  "contextChain": true,
  "apart": true}

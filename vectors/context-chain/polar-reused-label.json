@@ -73,6 +73,7 @@
    {"label": {"type": "Topic", "name": "t"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": true,
  "reversed":
@@ -180,8 +181,12 @@
  "productFree": true,
  "name": "polar-reused-label",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [3, 2],
  "errors": [],
  "description":
  "The same, both existential conditions' unknowns named x: a context chain, not apart. Cut as written, sorted or not, its feeds are not the canonical ones; renamed apart, they are (`contextChain_tier_renamed`).",
+ "dependentFeedSizes": [3, 2],
  "contextChain": true,
  "apart": false}
