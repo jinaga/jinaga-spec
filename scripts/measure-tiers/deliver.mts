@@ -113,12 +113,16 @@ export const PS = [0, 0.5, 1];
 export const FANOUTS = [1, 2, 3];
 
 /** Compare the two cuts of one writing on its graphs, counting into `bump` and `maxS` under `tag`. */
-export function compareCuts(port: { buildFeeds: any; dependentFeedsOf: any; evalMatches: any }, w: any, seed: number,
+export function compareCuts(port: { buildFeeds: any; dependentFeedsOf: any; evalMatches: any; isLinked: any; level: any }, w: any, seed: number,
     tag: string, bump: (k: string) => void, maxS: (k: string, n: number) => void) {
   const written = port.buildFeeds(structuredClone(w)), dependent = port.dependentFeedsOf(structuredClone(w));
   // K, feed by feed, where the two walks list the same number of feeds (then
   // in the same order); where they do not, counted as kLengthsDiffer.
   bump(`${tag}:writings`);
+  // Each dependent feed joined (`tierBy_linked`, for the written cut).
+  if (!dependent.every((f: any) => port.isLinked(port.level(f.matches)))) {
+    bump(`${tag}:dependentNotLinked`); if (process.env.LIST) console.log("NOT LINKED", tag, JSON.stringify(w));
+  }
   if (written.length !== dependent.length) bump(`${tag}:kLengthsDiffer`);
   else written.forEach((f: any, i: number) => {
     const kw = feedCost(f), kd = feedCost(dependent[i]);

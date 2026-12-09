@@ -343,7 +343,7 @@ function check(spec: any, corpus: string, source: string) {
   // DELIVER=1: only what each cut costs and delivers, on the first six writings
   // (deliver.mts); graph evaluation is exponential in a feed's length.
   if (process.env.DELIVER) {
-    ws.slice(0, 6).forEach((w, i) => compareCuts({ buildFeeds, dependentFeedsOf, evalMatches }, w, Number(seedS) * 1000 + i,
+    ws.slice(0, 6).forEach((w, i) => compareCuts({ buildFeeds, dependentFeedsOf, evalMatches, isLinked, level }, w, Number(seedS) * 1000 + i,
       tag.replace(/\+alias$/, ""), bump, maxS));
     return;
   }

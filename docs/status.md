@@ -528,10 +528,11 @@ last checked; check the issue before acting on one.
   (`dependentFeeds_reorders`) and, when all are canonical
   (`dependentCanonical`), the same keys (`dependentReadKeys_reorders`).
   `place` is not needed for reorderings; moving a condition to another match
-  still changes the keys. Not proved: cover and linkage of the dependent
-  cut, its K against the written cut (measured never higher), and that its
-  feeds are canonical. Neither cut delivers a superset of the other's facts
-  (`deliver.mts`). Reads still cut as written. See `docs/tiers.md`, T7.
+  still changes the keys. Not proved: cover, joins and canonicity of the
+  dependent feeds (screened by `check-feeds dependent`, no counterexample;
+  cover and joins are what adoption waits on), and its K against the
+  written cut (measured, never higher). Neither cut delivers a superset of
+  the other's facts (`deliver.mts`). Reads still cut as written. See `docs/tiers.md`, T7.
 
 - jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
   maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.

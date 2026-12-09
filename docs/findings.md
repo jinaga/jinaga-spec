@@ -7572,7 +7572,11 @@ claimed equal up to order or renaming: a writing walks its units in its own
 order. Cover and linkage of the dependent cut are not proved: `Cover.lean`
 and `tierBy_linked` are stated for `dep = false`. Cover is checked on every
 feed vector. That the dependent cut's K is at most the written cut's, feed
-by feed, is measured on every corpus, not proved. Neither cut delivers a
+by feed, is measured on every corpus, not proved. Neither cover, canonicity of every
+dependent feed, nor joins of the dependent feeds of a forked read is proved;
+`check-feeds dependent` screens all three on 30,612 random writings apart
+with no counterexample, and `docs/tiers.md` (T7, decisions) names the two
+invariants of the walk a proof of cover needs. Neither cut delivers a
 superset of the other's facts (`scripts/measure-tiers/deliver.mts`;
 `docs/tiers.md`, "What each cut costs and delivers"): the written cut
 carries an earlier condition into a later feed and so sends fewer facts

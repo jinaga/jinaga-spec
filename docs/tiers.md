@@ -1119,15 +1119,36 @@ children follow (`projectionFeeds_corr`).
 * **Keys need canonicity.** A non-canonical feed has no key (`readKey` is
   `none`), and `LevelRel` does not count repetitions, so the key statement
   assumes it of both writings. On every vector, every dependent feed of an
-  apart writing is canonical (51 of 51 writings). That it always holds is
-  not proved.
+  apart writing is canonical (51 of 51 writings), and so on every random one
+  `check-feeds dependent` draws (below). That it always holds is not
+  proved. The walk carries `Hygiene` (`hygiene_units`, `hygiene_hist`,
+  `hygiene_comp`), whose conjuncts are those of `Specification.canonical`
+  but two: labels declared inside a feed's carried conditions, and scope
+  against the givens the feed uses. The proof would carry those through
+  `levelFeeds`, and show that a cut keeps every match a kept match names
+  (`needed` is closed under free labels), so that dropping the others
+  leaves the feed scoped.
 * **Cover and linkage are not proved for the dependent cut.**
   `Proofs/Cover.lean` and `tierBy_linked` are stated for the written cut
-  (`dep = false`). That a replica holding the dependent feeds reads the
-  read is checked on every feed vector (`Vectors.lean`), not proved; that
-  each dependent feed is joined is not checked by a theorem either. The
-  likely route is a lemma that restricts the walk's E-feed to its cut where
-  `Cover.lean` uses it.
+  (`dep = false`). Cover uses the excluding feed in one place: `evd_neg`
+  takes a condition's witness from the row of `Q ++ level N` that extends
+  the excluded row (`Reached.emit`). For the dependent cut that feed is
+  `c.feed ++ level N`, so the proof needs two invariants of the walk at each
+  condition: every row of `Q` restricts to a row of `c.feed`, and `N` is
+  scoped in the givens and `c.feed`'s labels. The second is the closure
+  above. A restoration's context `X` is then that cut, and the invariants
+  pass into its levels. `tierBy_linked` needs the cut hooked
+  (`levelFeeds_hangs`): each kept match joins one kept before it or the
+  context, again by the closure. Neither is proved here.
+  `check-feeds dependent` (run by `scripts/verify.sh`) screens all three
+  claims on random specifications apart (`genFeedSpec`, `genChildSpec`) and
+  their apart reorderings: on seeds 1 to 30, 500 specifications each,
+  30,612 writings (2,243 forked), each on four random graphs with no extra
+  facts and with some, with no counterexample to cover, canonicity or
+  joins. Dropping one dependent feed breaks cover on 389 of 607 writings of
+  seed 1. On the measured corpora (`deliver.mts`), every dependent feed of
+  every writing is joined (`dependentNotLinked` is 0), random forks
+  included. Cover is also checked on every feed vector (`Vectors.lean`).
 * **K and delivered facts are measured, not proved.** See below.
 
 ### What each cut costs and delivers
@@ -1246,7 +1267,7 @@ difference over a history is at most that.
 |---|---|---|---|---|
 | `s.Apart`, `t.Apart` | `isApart` | `Specification.isApart_iff` | `isApart` (`established.ts`) | the `reorderings` of `documents-of-one-author`, `documents-unless-linked`, `hidden-comment-in-a-folder` with `apart: false`: their dependent keys differ |
 | `s.Reorders t` | `Specification.isReorderOf` | `Specification.isReorderOf_iff` | `isReorderOf` (`writings.ts`) | the `moved` writings (`movedIsReorder: false`, on `candidate-taken`, `documents-unless-linked`, `hidden-comment-on-a-deleted-document` and 3 more): a condition on another match, and on all six other dependent keys |
-| `∀ f ∈ dependentFeeds s, f.canonical` (keys only) | `dependentCanonical` | `dependentCanonical_iff` | `dependentCanonical` (`feed-builder.ts`) | none that isolates it: on the vectors, only writings that are not apart have a non-canonical dependent feed |
+| `∀ f ∈ dependentFeeds s, f.canonical` (keys only) | `dependentCanonical` | `dependentCanonical_iff` | `dependentCanonical` (`feed-builder.ts`) | none that isolates it: on the vectors, only writings that are not apart have a non-canonical dependent feed, so a port whose `dependentCanonical` is `isApart` passes; no apart counterexample is known (`check-feeds dependent`) |
 
 Each feed vector of a read apart lists up to eight other orders of it
 (`Specification.reorderings`, `FeedCases.lean`), each with `apart`,
