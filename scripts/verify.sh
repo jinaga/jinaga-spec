@@ -32,7 +32,7 @@ if grep -q sorryAx "$tmp/out.txt"; then echo "one of the checked theorems depend
 echo "== Vectors are up to date"
 lake build vectors
 tmp="$(mktemp -d)"; lake exe vectors "$tmp" | grep "mutant"
-for kind in split well-formed inverse cascade feeds content distinct-labels fact-read normal-form feed-stream feed-identity established chain polar-chain gate; do
+for kind in split well-formed inverse cascade feeds content distinct-labels fact-read normal-form feed-stream feed-identity established chain polar-chain gate context-chain; do
   diff -r "$tmp/$kind" "vectors/$kind" || { echo "vectors/$kind is out of date: run lake exe vectors"; exit 1; }
 done
 echo "vectors match the oracle"
