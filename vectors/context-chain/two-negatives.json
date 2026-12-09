@@ -61,6 +61,7 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": false,
  "reversed":
@@ -150,7 +151,11 @@
  "productFree": true,
  "name": "two-negatives",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [2, 2, 1],
  "errors": [{"names": [], "label": "a", "clause": "onePerPolarity"}],
  "description": "Clause 3: two negative conditions on one match.",
+ "dependentFeedSizes": [2, 2, 1],
  "contextChain": false,
  "apart": true}

@@ -1,0 +1,133 @@
+{"writtenEqualsCanonical": false,
+ "text":
+ "(p: Project, u: User) {\n    t: Task [\n        t->project: Project = p\n    ]\n    a: Assignment [\n        a->task: Task = t\n        a->user: User = u\n    ]\n} => a\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Task", "name": "t"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+      "labelRight": "p"}]},
+   {"unknown": {"type": "Assignment", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Task", "name": "task"}],
+      "labelRight": "t"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+      "labelRight": "u"}]}],
+  "given":
+  [{"label": {"type": "Project", "name": "p"}, "conditions": []},
+   {"label": {"type": "User", "name": "u"}, "conditions": []}]},
+ "source": "jinaga-spec#165",
+ "sortedEqualsCanonical": false,
+ "sorted":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Task", "name": "t"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+      "labelRight": "p"}]},
+   {"unknown": {"type": "Assignment", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+      "labelRight": "u"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Task", "name": "task"}],
+      "labelRight": "t"}]}],
+  "given":
+  [{"label": {"type": "Project", "name": "p"}, "conditions": []},
+   {"label": {"type": "User", "name": "u"}, "conditions": []}]},
+ "severalErrors":
+ [{"names": ["t", "u"], "label": "a", "clause": "joinsBefore"}],
+ "several": false,
+ "rooted": true,
+ "reversedLinked": true,
+ "reversedKeysEqual": true,
+ "reversed":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Task", "name": "t"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+      "labelRight": "p"}]},
+   {"unknown": {"type": "Assignment", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Task", "name": "task"}],
+      "labelRight": "t"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+      "labelRight": "u"}]}],
+  "given":
+  [{"label": {"type": "Project", "name": "p"}, "conditions": []},
+   {"label": {"type": "User", "name": "u"}, "conditions": []}]},
+ "renamed":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Task", "name": "t"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+      "labelRight": "p"}]},
+   {"unknown": {"type": "Assignment", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Task", "name": "task"}],
+      "labelRight": "t"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+      "labelRight": "u"}]}],
+  "given":
+  [{"label": {"type": "Project", "name": "p"}, "conditions": []},
+   {"label": {"type": "User", "name": "u"}, "conditions": []}]},
+ "reduced":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Task", "name": "t"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+      "labelRight": "p"}]},
+   {"unknown": {"type": "Assignment", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Task", "name": "task"}],
+      "labelRight": "t"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+      "labelRight": "u"}]}],
+  "given":
+  [{"label": {"type": "Project", "name": "p"}, "conditions": []},
+   {"label": {"type": "User", "name": "u"}, "conditions": []}]},
+ "productFree": true,
+ "name": "fork-later-joins-context",
+ "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [2],
+ "errors": [{"names": ["t", "u"], "label": "a", "clause": "joinsBefore"}],
+ "description":
+ "T6: a later match joins the match before it and a given (`a->user = u`).",
+ "dependentFeedSizes": [2],
+ "contextChain": false,
+ "apart": true}

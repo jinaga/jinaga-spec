@@ -90,6 +90,7 @@
  "severalErrors":
  [{"names": ["g", "d1"], "label": "d2", "clause": "joinsBefore"}],
  "several": false,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": true,
  "reversed":
@@ -221,8 +222,12 @@
  "productFree": true,
  "name": "documents-of-one-author",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [2, 3, 2],
  "errors": [{"names": ["g", "d1"], "label": "d2", "clause": "joinsBefore"}],
  "description":
  "Clause 1: the second document joins the group, a given, and the first document; sorted, the feeds differ from the canonical ones.",
+ "dependentFeedSizes": [2, 3, 2],
  "contextChain": false,
  "apart": true}

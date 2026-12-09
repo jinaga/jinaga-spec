@@ -79,6 +79,7 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": false,
  "reversed":
@@ -195,8 +196,12 @@
  "productFree": true,
  "name": "negative-beside-nested-negative",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [2, 2, 1, 4, 3],
  "errors": [{"names": [], "label": "a", "clause": "onePerPolarity"}],
  "description":
  "T5: a negative condition beside one that holds a negative condition; the two writings ask for a different number of feeds.",
+ "dependentFeedSizes": [2, 2, 1, 2, 3],
  "contextChain": false,
  "apart": true}

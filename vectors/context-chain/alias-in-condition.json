@@ -73,6 +73,7 @@
   "given": [{"label": {"type": "G", "name": "g"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": true,
  "reversed":
@@ -180,8 +181,12 @@
  "productFree": true,
  "name": "alias-in-condition",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [2, 3, 1],
  "errors": [{"names": [], "label": "a", "clause": "onePerPolarity"}],
  "description":
  "T5: two negative conditions of one type, the second holding a roleless join, an alias of its first match. Cut as written, it has other feeds than the canonical ones, in either order; its two writings ask for the same keys.",
+ "dependentFeedSizes": [2, 3, 1],
  "contextChain": false,
  "apart": true}

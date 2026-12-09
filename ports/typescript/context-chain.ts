@@ -21,6 +21,15 @@
 //      (`contextChainErrorsBy(true, ·)`). Its feeds are cut as written, not
 //      sorted, and are not claimed canonical.
 //
+// The sixth tier (T6, forks, `forkErrors`, `tierErrorsBy(true, true, ·)`)
+// widens clause 1: every later match of a level joins a match in scope, an
+// earlier match of its level or, in a condition or a child, a match of its
+// context (the host, the earlier matches of the host's level, the enclosing
+// unknowns), not a given; any further path condition joins anything in scope;
+// an existential condition's first match joins its host, and the condition may
+// also name the earlier matches of its host's level. With `forks`, a level's
+// `ctx` is the givens.
+//
 // A context chain's feeds cut as written, once each match's path conditions
 // are sorted as the canonical order sorts them and its positive condition
 // moved after its negative one (`sortPaths`), are its feeds in canonical order.
@@ -63,30 +72,39 @@ const onePerPolarity = (cs: Condition[]): boolean => polarCount(true, cs) <= 1 &
 
 /**
  * The refusals of a level whose context is `ctx`, whose next match joins one of
- * `targets` and may also join `extra` (`ctxMatchesErrors`).
+ * `targets` and may also join `extra` (`ctxMatchesErrors`). Unless `forks`, a
+ * later match joins the one before it and nothing else; with `forks`, `ctx`
+ * is the givens, and it joins a match in scope (what `extra` holds past the
+ * givens) and may join anything in scope (`extra`).
  */
-function matchesErrors(several: boolean, ctx: string[], extra: string[], targets: string[], ms: Match[]): ChainError[] {
+function matchesErrors(several: boolean, forks: boolean, ctx: string[], extra: string[], targets: string[], ms: Match[]): ChainError[] {
     if (ms.length === 0) return [];
     const [{ unknown: u, conditions: cs }, ...rest] = ms;
     return [
         ...(joinsContext(targets, extra, cs) ? [] : [{ clause: "joinsBefore" as const, label: u.name, names: pathsOf(cs).map(p => p.labelRight) }]),
         ...(several || onePerPolarity(cs) ? [] : [{ clause: "onePerPolarity" as const, label: u.name, names: [] }]),
-        ...conditionsErrors(several, ctx, u.name, cs),
-        ...matchesErrors(several, ctx, [], [u.name], rest)
+        ...conditionsErrors(several, forks, ctx, forks ? extra : ctx, u.name, cs),
+        ...matchesErrors(several, forks, ctx, forks ? [...extra, u.name] : [],
+            forks ? [...extra, u.name].slice(ctx.length) : [u.name], rest)
     ];
 }
 
-/** The refusals of the existential conditions written on the match `host` of a level whose context is `ctx` (`ctxConditionsErrors`). */
-function conditionsErrors(several: boolean, ctx: string[], host: string, cs: Condition[]): ChainError[] {
+/**
+ * The refusals of the existential conditions written on the match `host` of a
+ * level whose conditions may name `scope` (`ctxConditionsErrors`); each
+ * condition's level has the context `[...ctx, host]`, or with `forks` the
+ * givens `ctx`.
+ */
+function conditionsErrors(several: boolean, forks: boolean, ctx: string[], scope: string[], host: string, cs: Condition[]): ChainError[] {
     if (cs.length === 0) return [];
     const [c, ...rest] = cs;
-    if (c.type === "path") return conditionsErrors(several, ctx, host, rest);
-    const inner = [...ctx, host];
+    if (c.type === "path") return conditionsErrors(several, forks, ctx, scope, host, rest);
+    const inner = [...scope, host];
     const free = freeLabels(c);
     return [
         ...(c.matches.length > 0 && free.every(l => inner.includes(l)) ? [] : [{ clause: "namesOnlyHost" as const, label: host, names: free.filter(l => !inner.includes(l)) }]),
-        ...matchesErrors(several, inner, inner, [host], c.matches),
-        ...conditionsErrors(several, ctx, host, rest)
+        ...matchesErrors(several, forks, forks ? ctx : [...ctx, host], inner, [host], c.matches),
+        ...conditionsErrors(several, forks, ctx, scope, host, rest)
     ];
 }
 
@@ -99,11 +117,22 @@ const childrenOf = (p: Projection) => p.type === "composite"
     : [];
 
 /** The refusals of the child specifications of a projection (`ctxProjectionErrors`). */
-function projectionErrors(several: boolean, givens: string[], enclosing: string[], p: Projection): ChainError[] {
+function projectionErrors(several: boolean, forks: boolean, givens: string[], enclosing: string[], p: Projection): ChainError[] {
     return childrenOf(p).flatMap(c => [
-        ...matchesErrors(several, [...givens, ...enclosing], [...givens, ...enclosing], childTargets(givens, enclosing), c.matches),
-        ...projectionErrors(several, givens, [...enclosing, ...c.matches.map(m => m.unknown.name)], c.projection)
+        ...matchesErrors(several, forks, forks ? givens : [...givens, ...enclosing], [...givens, ...enclosing],
+            childTargets(givens, enclosing), c.matches),
+        ...projectionErrors(several, forks, givens, [...enclosing, ...c.matches.map(m => m.unknown.name)], c.projection)
     ]);
+}
+
+/**
+ * The located refusals of a tier from the fourth to the sixth
+ * (`tierErrorsBy`), of a specification whose givens carry no conditions:
+ * clause 3 checked unless `several`, forks refused unless `forks`.
+ */
+export function tierErrorsBy(several: boolean, forks: boolean, s: Specification): ChainError[] {
+    const gs = s.given.map(g => g.label.name);
+    return [...matchesErrors(several, forks, gs, gs, gs, s.matches), ...projectionErrors(several, forks, gs, s.matches.map(m => m.unknown.name), s.projection)];
 }
 
 /**
@@ -111,10 +140,10 @@ function projectionErrors(several: boolean, givens: string[], enclosing: string[
  * `several` (`contextChainErrorsBy`), of a specification whose givens carry
  * no conditions. With `several`, the fifth tier's.
  */
-export function contextChainErrorsBy(several: boolean, s: Specification): ChainError[] {
-    const gs = s.given.map(g => g.label.name);
-    return [...matchesErrors(several, gs, gs, gs, s.matches), ...projectionErrors(several, gs, s.matches.map(m => m.unknown.name), s.projection)];
-}
+export const contextChainErrorsBy = (several: boolean, s: Specification): ChainError[] => tierErrorsBy(several, false, s);
+
+/** The sixth tier's refusals (`forkErrors`): forks, and any number of existential conditions on a match. */
+export const forkErrors = (s: Specification): ChainError[] => tierErrorsBy(true, true, s);
 
 /** The fourth tier's refusals (`contextChainErrors`). */
 export const contextChainErrors = (s: Specification): ChainError[] => contextChainErrorsBy(false, s);
@@ -126,6 +155,12 @@ export const conditionedContextChainErrors = (s: Specification): ChainError[] =>
 
 /** A context chain, clause 3 checked unless `several` (`isContextChainBy`). The fifth tier is `isApart && isContextChainBy(true, ·)`, renamed apart first. */
 export const isContextChainBy = (several: boolean, s: Specification): boolean => contextChainErrorsBy(several, s).length === 0;
+
+/** A forked specification, the sixth tier (`isForked`). The tier is `isApart && isForked`, renamed apart first; its feeds are cut as written. */
+export const isForked = (s: Specification): boolean => forkErrors(s).length === 0;
+
+/** The sixth tier on a specification whose givens may carry conditions. */
+export const conditionedForkErrors = (s: Specification): ChainError[] => forkErrors(reduceGivenConditions(s));
 
 /** A context chain (`isContextChain`). The tier is `isApart && isContextChain`, renamed apart first, as for chains. */
 export const isContextChain = (s: Specification): boolean => isContextChainBy(false, s);

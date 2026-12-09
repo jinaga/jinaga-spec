@@ -87,6 +87,7 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": false,
  "reversed":
@@ -215,8 +216,12 @@
  "productFree": true,
  "name": "child-negatives",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [1, 3, 3, 2],
  "errors": [{"names": [], "label": "b", "clause": "onePerPolarity"}],
  "description":
  "T5: two negative conditions on a child specification's match; the order dependence reaches child specifications.",
+ "dependentFeedSizes": [1, 3, 3, 2],
  "contextChain": false,
  "apart": true}

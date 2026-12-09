@@ -37,6 +37,27 @@
 //   writings are not enumerated). A specification with more than 10
 //   existential conditions is counted (specs, skipped) and not measured.
 // Prints the counts as JSON, by tag; LIST=1 also prints each varying source.
+//
+// The sixth tier (T6, forks; docs/tiers.md): a specification the T6 check
+// accepts (`forkErrors`) and the T5 check refuses is tagged T6only. With
+// MATCHES=1, the writings also reorder each level's matches, at every depth,
+// every order that keeps the writing in its reading's own tier (T4's check for
+// a T4 reading, T5's for T5only, T6's for T6only; a level of more than 6
+// matches keeps its order), so that a fork's branches are written either way.
+// Past 5,000 writings the sample adds sixteen random match reorders (each with
+// its conditions shuffled), kept if they stay in the tier, and the reading is
+// counted as sampled; excessExhaustive and excessEveryWritingExhaustive count
+// only the readings whose writings were all enumerated. For
+// each writing it also measures the excess of the written cut (cost.mts):
+// excess (some writing has a feed cut as written whose K is larger than the
+// same feed cut at what its condition depends on), excessEveryWriting (every
+// writing has one: no order removes it), maxExcess, and
+// dependentLengthDiffers (the two cuts list different numbers of feeds).
+// With GEN=forks, the random specifications are forked ones: every match
+// hangs from a target or an earlier match of its level (in a condition or a
+// child, a later one sometimes from a match of its context), some with an extra
+// join to an earlier match or the context, some with existential conditions
+// that name an earlier match of their host's level.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -49,7 +70,8 @@ const { canonFeedsOf } = await imp("canon-order.ts");
 const { readKey, collapseSpecification } = await imp("established.ts");
 const { reduceGivenConditions } = await imp("inverse-candidates.ts");
 const { withDistinctLabels } = await imp("distinct-labels.ts");
-const { contextChainErrors, contextChainErrorsBy } = await imp("context-chain.ts");
+const { contextChainErrors, contextChainErrorsBy, forkErrors } = await imp("context-chain.ts");
+const { excessOf } = await import("./cost.mts");
 const { isProductFree, isLinked, isWellFormed } = await imp("well-formed.ts");
 const { writings } = await imp("writings.ts");
 const clone = (x: any) => structuredClone(x);
@@ -57,6 +79,7 @@ const clone = (x: any) => structuredClone(x);
 /* ---------------- Random context chains with several conditions on a match ---------------- */
 
 const { below, pick } = randomFrom(Number(seedS));
+const MATCHES = !!process.env.MATCHES;
 let fresh = 0, budget = 0;
 const TYPES = ["A", "B"];
 const alias = (p: string) => ({ type: "path", rolesLeft: [], labelRight: p, rolesRight: [] });
@@ -151,6 +174,52 @@ function genSpec(): any {
     projection: { type: "fact", label: top[top.length - 1].unknown.name } };
 }
 
+/* ---------------- Random forked specifications (GEN=forks) ---------------- */
+
+type L = [string, string];
+const FTYPES = ["A", "B", "C"];
+const succ = ([p, pt]: L) => path(p, pt);
+const pred = ([p]: L, t: string) => ({ type: "path", rolesLeft: [], labelRight: p, rolesRight: [{ name: t.toLowerCase(), predecessorType: t }] });
+const hang = (l: L, t: string) => below(10) < 7 ? succ(l) : pred(l, t);
+function genForkLevel(depth: number, targets: L[], ctx: L[], n: number): any[] {
+  const out: any[] = [], names: L[] = [];
+  for (let i = 0; i < n; i++) {
+    const type = pick(FTYPES), name = `x${fresh++}`;
+    // A later match in a condition or a child may hang from its context's
+    // matches (the host, its level's earlier matches, the enclosing unknowns), never a given.
+    const inScope = ctx.filter(([l]) => l.startsWith("x"));
+    const on: L = i === 0 ? pick(targets) : depth > 0 && inScope.length && below(4) === 0 ? pick(inScope)
+      : (below(2) ? names[names.length - 1] : pick(names));
+    const cs: any[] = [hang(on, type)];
+    if (below(5) === 0) {
+      const pool = i === 0 ? ctx : [...names, ...ctx];
+      const l = pool.length ? pick(pool) : undefined;
+      if (l && l[0] !== on[0]) cs.push(succ(l));
+    }
+    for (let k = depth < 3 ? below(3) : 0; k > 0; k--) if (below(2) === 0) {
+      const inner = genForkLevel(depth + 1, [[name, type]], [...ctx, ...names, [name, type]], below(2) + 1);
+      if (below(5) === 0 && names.length) inner[0].conditions.push(succ(pick(names)));
+      cs.push({ type: "existential", exists: below(3) === 0, matches: inner });
+    }
+    out.push({ unknown: { name, type }, conditions: cs }); names.push([name, type]);
+  }
+  return out;
+}
+function genForkSpec(): any {
+  fresh = 0;
+  const givens: L[] = below(3) === 0 ? [["p1", "R"], ["p2", "A"]] : [["p1", "R"]];
+  const ms = genForkLevel(0, givens, givens, below(4) + 1);
+  const enc: L[] = ms.map((m: any) => [m.unknown.name, m.unknown.type]);
+  const comps: any[] = enc.map(([l]) => ({ type: "fact", name: l, label: l }));
+  for (let c = below(3); c > 0; c--) {
+    const cm = genForkLevel(1, enc, [...givens, ...enc], below(3) + 1);
+    comps.push({ type: "specification", name: `k${fresh++}`, matches: cm,
+      projection: { type: "composite", components: cm.map((m: any) => ({ type: "fact", name: m.unknown.name, label: m.unknown.name })) } });
+  }
+  return { given: givens.map(([name, type]) => ({ label: { name, type }, conditions: [] })), matches: ms,
+    projection: { type: "composite", components: comps } };
+}
+
 /* ---------------- Writings: each match's existential conditions reordered ---------------- */
 
 function writing(s: any, mode: "rev" | "rand" | "pathsLast"): any {
@@ -173,8 +242,25 @@ function* perms<T>(xs: T[]): Generator<T[]> {
   if (xs.length <= 1) { yield xs; return; }
   for (let i = 0; i < xs.length; i++) for (const p of perms([...xs.slice(0, i), ...xs.slice(i + 1)])) yield [xs[i], ...p];
 }
-function allWritings(s: any, cap: number): any[] | null {
+// Each level's matches shuffled, at the top, in every existential condition and in every child.
+function matchReorder(s: any): any {
+  const t = clone(s);
+  const shuffle = (a: any[]) => { for (let i = a.length - 1; i > 0; i--) { const j = below(i + 1); [a[i], a[j]] = [a[j], a[i]]; } };
+  const visit = (ms: any[]) => { shuffle(ms); ms.forEach((m: any) => m.conditions.forEach((c: any) => { if (c.type !== "path") visit(c.matches); })); };
+  const proj = (p: any) => { if (p.type === "composite") p.components.forEach((c: any) => { if (c.type === "specification") { visit(c.matches); proj(c.projection); } }); };
+  visit(t.matches); proj(t.projection);
+  return t;
+}
+function allWritings(s: any, cap: number, keep: (t: any) => boolean): any[] | null {
   const levelW = (ms: any[]): any[][] | null => {
+    if (MATCHES && ms.length > 1 && ms.length <= 6) {
+      const out: any[][] = [];
+      for (const p of perms(ms)) { const w = levelW1(p); if (!w) return null; out.push(...w); if (out.length > cap) return null; }
+      return out;
+    }
+    return levelW1(ms);
+  };
+  const levelW1 = (ms: any[]): any[][] | null => {
     let acc: any[][] = [[]];
     for (const m of ms) {
       const ps = m.conditions.filter((c: any) => c.type === "path"), ex = m.conditions.filter((c: any) => c.type !== "path");
@@ -192,8 +278,27 @@ function allWritings(s: any, cap: number): any[] | null {
     }
     return acc;
   };
-  const w = levelW(s.matches);
-  return w ? w.map(ms => ({ ...s, matches: ms })) : null;
+  const projW = (p: any): any[] | null => {
+    if (!MATCHES || p.type !== "composite") return [p];
+    let acc: any[][] = [[]];
+    for (const c of p.components) {
+      let vs: any[] = [c];
+      if (c.type === "specification") {
+        const ms = levelW(c.matches), ps = projW(c.projection);
+        if (!ms || !ps) return null;
+        vs = ms.flatMap(m => ps.map(q => ({ ...c, matches: m, projection: q })));
+      }
+      acc = acc.flatMap(a => vs.map(v => [...a, v]));
+      if (acc.length > cap) return null;
+    }
+    return acc.map(cs => ({ ...p, components: cs }));
+  };
+  const w = levelW(s.matches), ps = projW(s.projection);
+  if (!w || !ps || w.length * ps.length > cap) return null;
+  // Only the writings that keep the reading in its own tier: a reordering that
+  // puts a match before the one it hangs from is not a writing of that read.
+  const all = w.flatMap(ms => ps.map(p => ({ ...s, matches: ms, projection: p })));
+  return MATCHES ? all.filter(t => keep(clone(t))) : all;
 }
 
 /* ---------------- The measurement ---------------- */
@@ -214,18 +319,31 @@ function check(spec: any, corpus: string, source: string) {
   let red: any;
   try { red = reduceGivenConditions(clone(spec)); if (!isWellFormed(red)) return; buildFeeds(clone(red)); } catch { return; }
   const ren = withDistinctLabels(clone(red));
-  if (contextChainErrorsBy(true, ren).length > 0) return;
-  const tag = `${corpus}/${contextChainErrors(ren).length === 0 ? "T4" : "T5only"}${aliasIn(ren.matches, 0) ? "+alias" : ""}`;
+  if (forkErrors(ren).length > 0) return;
+  const tier = contextChainErrors(ren).length === 0 ? "T4" : contextChainErrorsBy(true, ren).length === 0 ? "T5only" : "T6only";
+  const tag = `${corpus}/${tier}${aliasIn(ren.matches, 0) ? "+alias" : ""}`;
   bump(`${tag}:specs`);
   if (existentialCount(ren.matches) > 10) { bump(`${tag}:skipped`); return; }
   if (!isProductFree(clone(ren))) bump(`${tag}:notProductFree`);
   const canon = keys(canonFeedsOf(clone(red)));
-  const ws = allWritings(ren, 5000) ?? [ren, writing(ren, "rev"), writing(ren, "pathsLast"),
-    ...Array.from({ length: 8 }, () => writing(ren, "rand"))];
+  // Each reading's writings are filtered by its own tier's check, not by T6's.
+  const keep = (t: any) => (tier === "T4" ? contextChainErrors(t) : tier === "T5only" ? contextChainErrorsBy(true, t) : forkErrors(t)).length === 0;
+  const exhaustive = allWritings(ren, 5000, keep);
+  if (!exhaustive) bump(`${tag}:sampled`);
+  // Past the cap, a sample: conditions reordered and, with MATCHES, matches
+  // reordered too, keeping only the reorders that stay in the reading's tier.
+  const ws = exhaustive ?? [ren, writing(ren, "rev"), writing(ren, "pathsLast"),
+    ...Array.from({ length: 8 }, () => writing(ren, "rand")),
+    ...(MATCHES ? Array.from({ length: 16 }, () => writing(matchReorder(ren), "rand")).filter(t => keep(clone(t))) : [])];
   const sets = new Set<string>(), dep = new Set<string>();
-  let more = false, fewer = false, notLinked = false;
+  let more = false, fewer = false, notLinked = false, excessAny = false, excessAll = true, maxExcess = 0, lenDiff = false;
   for (const w of ws) {
     const fs = buildFeeds(clone(w));
+    const ex = excessOf(fs, dependentFeedsOf(clone(w)));
+    // A writing whose cuts differ in length has no excess to compare, so
+    // excess in every writing is not shown.
+    if (!ex) { lenDiff = true; excessAll = false; }
+    else { if (ex.n > 0) excessAny = true; else excessAll = false; maxExcess = Math.max(maxExcess, ex.max); }
     if (!fs.every((f: any) => isLinked(level(f.matches)))) notLinked = true;
     const k = keys(fs);
     sets.add(setKey(k));
@@ -234,6 +352,14 @@ function check(spec: any, corpus: string, source: string) {
     dep.add(setKey(keys(dependentFeedsOf(clone(w)))));
   }
   maxS(`${tag}:maxDistinctReadKeySets`, sets.size);
+  maxS(`${tag}:writings`, ws.length);
+  if (excessAny) bump(`${tag}:excess`);
+  if (excessAny && excessAll) bump(`${tag}:excessEveryWriting`);
+  if (excessAny && excessAll && exhaustive) bump(`${tag}:excessEveryWritingExhaustive`);
+  if (excessAny && exhaustive) bump(`${tag}:excessExhaustive`);
+  if (excessAny) maxS(`${tag}:maxExcess`, maxExcess);
+  if (lenDiff) bump(`${tag}:dependentLengthDiffers`);
+  if (excessAny && process.env.LIST) console.log("EXCESS", `${corpus}:${source}`, maxExcess, excessAll ? "every writing" : "");
   if (notLinked) bump(`${tag}:notLinked`);
   if (more) bump(`${tag}:moreKeysThanCanon`);
   if (fewer) bump(`${tag}:fewerKeysThanCanon`);
@@ -260,6 +386,6 @@ for (const f of corpora) for (const line of readFileSync(f, "utf8").split("\n"))
   try { check(o.spec, o.corpus, o.source); } catch (e: any) { bump("error"); console.error(o.source, e.message); }
 }
 for (let i = 0; i < Number(nRandomS); i++) {
-  try { check(genSpec(), "random", `${seedS}#${i}`); } catch (e: any) { bump("error"); console.error(`random#${i}`, e.message); }
+  try { check(process.env.GEN === "forks" ? genForkSpec() : genSpec(), "random", `${seedS}#${i}`); } catch (e: any) { bump("error"); console.error(`random#${i}`, e.message); }
 }
 console.log(JSON.stringify(Object.fromEntries(Object.entries(stats).sort()), null, 1));

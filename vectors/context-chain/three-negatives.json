@@ -79,6 +79,7 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": false,
  "reversed":
@@ -195,8 +196,12 @@
  "productFree": true,
  "name": "three-negatives",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [2, 2, 2, 1],
  "errors": [{"names": [], "label": "a", "clause": "onePerPolarity"}],
  "description":
  "T5: three negative conditions on one match. Each excluding feed is cut at the feed so far, so the reversed writing asks for other feeds.",
+ "dependentFeedSizes": [2, 2, 2, 1],
  "contextChain": false,
  "apart": true}

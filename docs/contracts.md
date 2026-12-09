@@ -166,12 +166,13 @@ order:
 | T3, a condition on a given | `inGateTier c`: the same three checks, made on `c.gated` | `gate_tier` | `inGateTier`, `gateChainErrors` in `gate.ts` |
 | T4, context chains | the same three checks, with `isContextChain (withDistinctLabels s)`; the client cuts the feeds of `(withDistinctLabels s).sortPaths` as written | `contextChain_tier_renamed` (and `contextChain_tier`, from `isApart s ∧ isContextChain s`) | `contextChainErrors`, `isContextChain`, `sortPaths` in `context-chain.ts`; the caller renames |
 | T5, several conditions | the same three checks, with `isContextChainBy true (withDistinctLabels s)`; the feeds are cut as written | `contextChains_tier_renamed`: every feed joined, `ProductFree s`, the matches rooted, but not the canonical keys (see below) | `contextChainErrorsBy(true, ·)`, `isContextChainBy(true, ·)` in `context-chain.ts`; the caller renames |
+| T6, forks | the same three checks, with `isForked (withDistinctLabels s)`; the feeds are cut as written | `forked_tier_renamed`: every feed joined, `ProductFree s`, the matches rooted, but not the canonical keys (see below) | `forkErrors`, `isForked` (`tierErrorsBy`) in `context-chain.ts`; the caller renames |
 
 `isChain` alone is not enough: a chain that is not apart can have written
 feeds whose keys differ from the canonical ones (`vectors/chain/reused-label`).
 Renaming establishes apartness (`withDistinctLabels_apart`), which is why the
 check reads the renamed specification. A refusal is located: `chainErrors`,
-`polarChainErrors`, `gateChainErrors` and `contextChainErrors` name the clause, the match and the labels at fault.
+`polarChainErrors`, `gateChainErrors`, `contextChainErrors` and `forkErrors` name the clause, the match and the labels at fault.
 
 The rows the gated specification reads are proved equal to the conditioned
 specification's (`read_gateGivenConditions`). For child specifications this
@@ -189,6 +190,20 @@ feeds over every writing of the rule, accepted every writing measured but
 those of two reads with an ill-typed roleless join, which accept them once
 retyped; that is measured (`scripts/measure-tiers/order.mts`), not proved
 (`docs/tiers.md`, T5, distribution).
+
+T6 adds forks: a later match joins any match in scope but a given, an
+earlier match of its level or, in a condition or a child, of its context. Its
+theorem is T5's, of every writing that keeps the specification forked, and
+the same caveat applies: which feeds a writing asks for can depend on the
+order of a level's matches too. It adds a cost no check refuses: an
+excluding feed cut as written holds every match written before the
+condition's host, so on a fork it can hold a branch the condition does not
+name, and cost more (K, the unknowns a feed fans out over) than the same
+feed cut at what the condition depends on (`docs/tiers.md`, T6, the excess).
+A client that wants to warn its author can compare the feeds of
+`buildFeeds` with those of `dependentFeedsOf` (`ports/typescript/feed-builder.ts`)
+by `excessOf` (`scripts/measure-tiers/cost.mts`); nothing in the tier
+requires it.
 
 ## What is not covered
 

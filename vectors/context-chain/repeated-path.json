@@ -52,6 +52,7 @@
  "severalErrors":
  [{"names": ["g", "g"], "label": "a", "clause": "joinsBefore"}],
  "several": false,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": true,
  "reversed":
@@ -126,8 +127,12 @@
  "productFree": true,
  "name": "repeated-path",
  "linked": true,
+ "forked": false,
+ "forkErrors": [{"names": ["g", "g"], "label": "a", "clause": "joinsBefore"}],
+ "feedSizes": [2, 1],
  "errors": [{"names": ["g", "g"], "label": "a", "clause": "joinsBefore"}],
  "description":
  "Clause 1: a path condition written twice on one match; the canonical order keeps it once.",
+ "dependentFeedSizes": [2, 1],
  "contextChain": false,
  "apart": true}

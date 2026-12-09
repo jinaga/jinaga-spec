@@ -83,6 +83,7 @@
    {"label": {"type": "User", "name": "w"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": true,
  "reversed":
@@ -205,8 +206,12 @@
  "productFree": true,
  "name": "child-joins-context",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [2, 3],
  "errors": [],
  "description":
  "A child's match joins the last enclosing unknown, an earlier one, and a given.",
+ "dependentFeedSizes": [2, 3],
  "contextChain": true,
  "apart": true}

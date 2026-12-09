@@ -1,0 +1,122 @@
+{"writtenEqualsCanonical": false,
+ "text":
+ "(g: R) {\n    a: A [\n        a->r: R = g\n    ]\n    b: B [\n        b = g->b: B\n    ]\n} => {\n    a = a\n    b = b\n}\n",
+ "specification":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "fact", "name": "b", "label": "b"}]},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "B", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [{"predecessorType": "B", "name": "b"}],
+      "rolesLeft": [],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "R", "name": "g"}, "conditions": []}]},
+ "source": "jinaga-spec#165 (the T6 probe's H3)",
+ "sortedEqualsCanonical": false,
+ "sorted":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "fact", "name": "b", "label": "b"}]},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "B", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [{"predecessorType": "B", "name": "b"}],
+      "rolesLeft": [],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "R", "name": "g"}, "conditions": []}]},
+ "severalErrors": [{"names": ["g"], "label": "b", "clause": "joinsBefore"}],
+ "several": false,
+ "rooted": true,
+ "reversedLinked": false,
+ "reversedKeysEqual": true,
+ "reversed":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "fact", "name": "b", "label": "b"}]},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "B", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [{"predecessorType": "B", "name": "b"}],
+      "rolesLeft": [],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "R", "name": "g"}, "conditions": []}]},
+ "renamed":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "fact", "name": "b", "label": "b"}]},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "B", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [{"predecessorType": "B", "name": "b"}],
+      "rolesLeft": [],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "R", "name": "g"}, "conditions": []}]},
+ "reduced":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "a", "label": "a"},
+    {"type": "fact", "name": "b", "label": "b"}]},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "R", "name": "r"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "B", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [{"predecessorType": "B", "name": "b"}],
+      "rolesLeft": [],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "R", "name": "g"}, "conditions": []}]},
+ "productFree": false,
+ "name": "fork-joins-given",
+ "linked": false,
+ "forked": false,
+ "forkErrors": [{"names": ["g"], "label": "b", "clause": "joinsBefore"}],
+ "feedSizes": [2],
+ "errors": [{"names": ["g"], "label": "b", "clause": "joinsBefore"}],
+ "description":
+ "T6 refuses: a later match joins a given and no match of its level. Its feed and its level are products.",
+ "dependentFeedSizes": [2],
+ "contextChain": false,
+ "apart": true}

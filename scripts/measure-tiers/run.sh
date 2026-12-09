@@ -73,3 +73,15 @@ for seed in ${ORDER_SEEDS-31 32 33 34}; do
   (cd "$port" && "$tsx" "$here/order.mts" "$port" 300 "$seed") > "$out/order-random-$seed.txt"
   echo "   random, seed $seed: $out/order-random-$seed.txt"
 done
+
+# The sixth tier (docs/tiers.md, T6): the same, with each level's matches
+# reordered too (MATCHES=1), on the corpora, both hand-built files and 300
+# random forked specifications from each seed in FORK_SEEDS (GEN=forks). Each
+# reports the excess of the written cut over the dependent cut (cost.mts).
+echo "== forks: order dependence and excess (order.mts, MATCHES=1)"
+(cd "$port" && MATCHES=1 "$tsx" "$here/order.mts" "$port" 0 1 $(for c in "${corpora[@]}"; do echo "$out/corpus-$c.jsonl"; done) \
+  "$here/t5-hand.jsonl" "$here/t6-hand.jsonl") | tee "$out/forks-corpora.txt"
+for seed in ${FORK_SEEDS-41 42 43 44}; do
+  (cd "$port" && GEN=forks MATCHES=1 "$tsx" "$here/order.mts" "$port" 300 "$seed") > "$out/forks-random-$seed.txt"
+  echo "   random forks, seed $seed: $out/forks-random-$seed.txt"
+done

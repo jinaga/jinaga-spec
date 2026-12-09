@@ -26,6 +26,9 @@ structure ContextChainCase where
   /-- The feeds of its path conditions sorted (`Specification.sortPaths`), cut
   as written, are the feeds in canonical order. -/
   sorted : Bool := true
+  /-- The sixth tier accepts it (`isForked`, read after the givens'
+  conditions are reduced). -/
+  forked : Bool := true
 
 private def r (n t : Name) : Role := role n t
 private def plain (s : Specification) : ConditionedSpecification := .ofSpecification s
@@ -180,6 +183,102 @@ def ctxChildNegatives : Specification :=
         notExists [unknown "d" "Close" [path [r "entry" "Entry"] "b"]],
         notExists [unknown "x" "Lock" [path [r "entry" "Entry"] "b"]]]] (fact "b")])
 
+/-- jinaga.js `restoringFeedSiblingConditionsSpec.ts` (J247): a tenant's
+events, each with a deletion that has a restore, and a name: the name joins
+the event, an earlier match, not the restore before it. A fork (T6). -/
+def forkTree : Specification :=
+  spec [("t", "Tenant")]
+    [unknown "e" "Event" [path [r "tenant" "Tenant"] "t"],
+     unknown "d" "Delete" [path [r "event" "Event"] "e"],
+     unknown "x" "Restore" [path [r "delete" "Delete"] "d"],
+     unknown "n" "Name" [path [r "event" "Event"] "e"]]
+    (fact "n")
+
+/-- A project's tasks and their assignments to a user, a given: a later match
+joins the match before it and the context. -/
+def forkLaterContext : Specification :=
+  spec [("p", "Project"), ("u", "User")]
+    [unknown "t" "Task" [path [r "project" "Project"] "p"],
+     unknown "a" "Assignment" [path [r "task" "Task"] "t", path [r "user" "User"] "u"]]
+    (fact "a")
+
+/-- jinaga.js `joinedNotExistsRevisionSpec.ts` (J307): an item's values with
+no later value and not synced, the synced condition naming the item, an
+earlier match of the value's level, besides the value. -/
+def forkConditionNamesEarlier : Specification :=
+  spec [("r", "Root")]
+    [unknown "i" "Item" [path [r "root" "Root"] "r"],
+     unknown "v" "Value" [path [r "item" "Item"] "i",
+       notExists [unknown "n" "Value" [path [r "prior" "Value"] "v"]],
+       notExists [unknown "y" "Synced" [path [r "item" "Item"] "i", path [r "value" "Value"] "v"]]]]
+    (fact "v")
+
+/-- A group's items, a tag and a comment on each, and a link between the two:
+the link joins two earlier matches, a diamond. -/
+def forkDiamond : Specification :=
+  spec [("g", "Group")]
+    [unknown "a" "Item" [path [r "group" "Group"] "g"],
+     unknown "b" "Tag" [path [r "item" "Item"] "a"],
+     unknown "c" "Comment" [path [r "item" "Item"] "a"],
+     unknown "d" "Link" [path [r "tag" "Tag"] "b", path [r "comment" "Comment"] "c"]]
+    (fact "d")
+
+/-- The fork the probe called H3: a later match joins a given, an earlier
+unknown that is not a match of its level, and no match: the feed holding both
+is a product. -/
+def forkJoinsGiven : Specification :=
+  spec [("g", "R")]
+    [unknown "a" "A" [path [r "r" "R"] "g"],
+     unknown "b" "B" [path [] "g" [r "b" "B"]]]
+    (.composite [.fact "a" "a", .fact "b" "b"])
+
+/-- The excess pair (the probe's H1 and H2): a fork from `a` to `b` and `c`,
+`c` carrying a negative condition. Written with `b` first, the excluding feed
+of `c`'s condition, cut at the feed so far, holds `b`, which the condition
+does not name; written with `c` first, it does not. -/
+def forkExcess (bFirst : Bool) : Specification :=
+  let b := unknown "b" "B" [path [r "a" "A"] "a"]
+  let c := unknown "c" "C" [path [r "a" "A"] "a", notExists [unknown "d" "D" [path [r "c" "C"] "c"]]]
+  spec [("g", "R")]
+    ([unknown "a" "A" [path [r "r" "R"] "g"]] ++ if bFirst then [b, c] else [c, b])
+    (.composite [.fact "b" "b", .fact "c" "c"])
+
+/-- A fork inside a negative condition: an item not deleted with both a
+restore and a purge of the deletion. -/
+def forkInCondition : Specification :=
+  spec [("g", "Group")]
+    [unknown "a" "Item" [path [r "group" "Group"] "g",
+      notExists [unknown "d" "Delete" [path [r "item" "Item"] "a"],
+        unknown "x" "Restore" [path [r "delete" "Delete"] "d"],
+        unknown "y" "Purge" [path [r "delete" "Delete"] "d"]]]]
+    (fact "a")
+
+/-- A child specification of each item: its tags, each tag's notes, and the
+comments on each tag (`onTag`), a fork from the tag; or the comments on the
+item (`!onTag`), a later match that joins only an enclosing unknown. -/
+def forkInChild (onTag : Bool) : Specification :=
+  spec [("g", "Group")]
+    [unknown "a" "Item" [path [r "group" "Group"] "g"]]
+    (.composite [.fact "a" "a", .specification "rest"
+      [unknown "b" "Tag" [path [r "item" "Item"] "a"],
+       unknown "n" "Note" [path [r "tag" "Tag"] "b"],
+       unknown "c" "Comment" [if onTag then path [r "tag" "Tag"] "b" else path [r "item" "Item"] "a"]] (fact "c")])
+
+/-- A negative condition whose later match joins a match of its context
+and no earlier match of its own level (the reviewer's counterexample to T6 as
+first stated): an item with no deletion together with a purge of the item
+(`onHost`, the purge joins the host), or of the tag the item joins (`!onHost`,
+an earlier match of the host's level). -/
+def forkConditionLaterJoinsContext (onHost : Bool) : Specification :=
+  let purge := unknown "x" "Purge" (if onHost then [path [r "item" "Item"] "a"] else [path [r "tag" "Tag"] "b"])
+  let neg := notExists [unknown "d" "Delete" [path [r "item" "Item"] "a"], purge]
+  if onHost then
+    spec [("g", "Group")] [unknown "a" "Item" [path [r "group" "Group"] "g", neg]] (fact "a")
+  else
+    spec [("g", "Group")]
+      [unknown "b" "Tag" [path [r "group" "Group"] "g"], unknown "a" "Item" [path [r "tag" "Tag"] "b", neg]]
+      (fact "a")
+
 def contextChainCases : List ContextChainCase := [
   { name := "walk", description := "A chain: sorted already.",
     source := "jinaga-spec#165", spec := .ofSpecification chainWalk, errors := [] },
@@ -212,7 +311,7 @@ def contextChainCases : List ContextChainCase := [
     spec := plain (spec [("g", "Group")]
       [unknown "a" "Item" [path [r "group" "Group"] "g", path [r "group" "Group"] "g",
         notExists [unknown "d" "Close" [path [r "item" "Item"] "a"]]]] (fact "a")),
-    errors := [⟨.joinsBefore, "a", ["g", "g"]⟩], written := false, sorted := false },
+    errors := [⟨.joinsBefore, "a", ["g", "g"]⟩], written := false, sorted := false, forked := false },
   { name := "two-negatives", description := "Clause 3: two negative conditions on one match.",
     source := "jinaga-spec#165",
     spec := plain (spec [("g", "Group")]
@@ -249,15 +348,66 @@ def contextChainCases : List ContextChainCase := [
     source := "jinaga-spec#165", spec := plain ctxChildNegatives, errors := [⟨.onePerPolarity, "b", []⟩] },
   { name := "condition-joins-context",
     description := "Clause 1: a negative condition's match joins the context, a given, and not the match it is written on. Its excluding feed is a product.",
-    source := "jinaga-spec#165", spec := plain ctxConditionJoinsContext, errors := [⟨.joinsBefore, "d", ["g"]⟩] },
+    source := "jinaga-spec#165", spec := plain ctxConditionJoinsContext, errors := [⟨.joinsBefore, "d", ["g"]⟩], forked := false },
   { name := "later-match-joins-only-the-context",
     description := "Clause 1: a later match joins the context, a given, and not the match before it. Its feed is a product.",
-    source := "jinaga-spec#165", spec := plain ctxLaterJoinsContextOnly, errors := [⟨.joinsBefore, "b", ["g"]⟩], written := false, sorted := false },
+    source := "jinaga-spec#165", spec := plain ctxLaterJoinsContextOnly, errors := [⟨.joinsBefore, "b", ["g"]⟩], written := false, sorted := false, forked := false },
   { name := "condition-level-product",
     description := "Clause 1, inside a condition: the condition's second match joins a given and not the first. Its excluding feed is a product.",
-    source := "jinaga-spec#165", spec := plain ctxInnerProduct, errors := [⟨.joinsBefore, "e", ["g"]⟩] }]
+    source := "jinaga-spec#165", spec := plain ctxInnerProduct, errors := [⟨.joinsBefore, "e", ["g"]⟩], forked := false },
+  { name := "fork-tree",
+    description := "T6: the name joins the event, an earlier match, not the restore before it (a tree).",
+    source := "jinaga.js restoringFeedSiblingConditionsSpec.ts (J247)", spec := plain forkTree,
+    errors := [⟨.joinsBefore, "n", ["e"]⟩], written := false, sorted := false },
+  { name := "fork-later-joins-context",
+    description := "T6: a later match joins the match before it and a given (`a->user = u`).",
+    source := "jinaga-spec#165", spec := plain forkLaterContext,
+    errors := [⟨.joinsBefore, "a", ["t", "u"]⟩], written := false, sorted := false },
+  { name := "fork-condition-names-earlier",
+    description := "T6: a negative condition's match joins its host and an earlier match of the host's level, beside another negative condition.",
+    source := "jinaga.js joinedNotExistsRevisionSpec.ts (J307)", spec := plain forkConditionNamesEarlier,
+    errors := [⟨.onePerPolarity, "v", []⟩, ⟨.namesOnlyHost, "v", ["i"]⟩, ⟨.joinsBefore, "y", ["i", "v"]⟩],
+    written := false, sorted := false },
+  { name := "fork-diamond",
+    description := "T6: the link joins two earlier matches, a tag and a comment of one item (a diamond).",
+    source := "jinaga-spec#165", spec := plain forkDiamond,
+    errors := [⟨.joinsBefore, "c", ["a"]⟩, ⟨.joinsBefore, "d", ["b", "c"]⟩], written := false, sorted := false },
+  { name := "fork-joins-given",
+    description := "T6 refuses: a later match joins a given and no match of its level. Its feed and its level are products.",
+    source := "jinaga-spec#165 (the T6 probe's H3)", spec := plain forkJoinsGiven,
+    errors := [⟨.joinsBefore, "b", ["g"]⟩], written := false, sorted := false, forked := false },
+  { name := "fork-excess-written-before",
+    description := "T6: a fork from a to b and c, c carrying a negative condition, b written first. The excluding feed, cut at the feed so far, holds b, which the condition does not name: one more unknown than the cut at what it depends on.",
+    source := "jinaga-spec#165 (the T6 probe's H1)", spec := plain (forkExcess true),
+    errors := [⟨.joinsBefore, "c", ["a"]⟩], written := false, sorted := false },
+  { name := "fork-excess-written-after",
+    description := "T6: the same read, c written first: the excluding feed holds a, c and d only, as the cut at what the condition depends on.",
+    source := "jinaga-spec#165 (the T6 probe's H2)", spec := plain (forkExcess false),
+    errors := [⟨.joinsBefore, "b", ["a"]⟩] },
+  { name := "fork-in-condition",
+    description := "T6: a negative condition's level forks: the restore and the purge both join the deletion.",
+    source := "jinaga-spec#165", spec := plain forkInCondition,
+    errors := [⟨.joinsBefore, "y", ["d"]⟩], written := false, sorted := false },
+  { name := "fork-in-child",
+    description := "T6: a child specification's level forks: the notes and the comments both join the tag.",
+    source := "jinaga-spec#165", spec := plain (forkInChild true),
+    errors := [⟨.joinsBefore, "c", ["b"]⟩], written := false, sorted := false },
+  { name := "child-later-joins-enclosing",
+    description := "T6: a child's later match joins an enclosing unknown, a match of its context, and no match of its level.",
+    source := "jinaga-spec#165", spec := plain (forkInChild false),
+    errors := [⟨.joinsBefore, "c", ["a"]⟩], written := false, sorted := false },
+  { name := "condition-later-joins-host",
+    description := "T6: a negative condition's later match joins the condition's host, a match of its context, and no match of its own level.",
+    source := "jinaga-spec#165 (T6 review)", spec := plain (forkConditionLaterJoinsContext true),
+    errors := [⟨.joinsBefore, "x", ["a"]⟩] },
+  { name := "condition-later-joins-earlier",
+    description := "T6: a negative condition's later match joins an earlier match of its host's level, and no match of its own level.",
+    source := "jinaga-spec#165 (T6 review)", spec := plain (forkConditionLaterJoinsContext false),
+    errors := [⟨.namesOnlyHost, "a", ["b"]⟩, ⟨.joinsBefore, "x", ["b"]⟩] }]
 
 -- Every case's refusals are the ones it states.
 #guard contextChainCases.all fun c => c.spec.contextChainErrors == c.errors
+-- And the sixth tier accepts exactly the cases marked forked.
+#guard contextChainCases.all fun c => c.spec.forkErrors.isEmpty == c.forked
 
 end JinagaSpec

@@ -43,6 +43,7 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "severalErrors": [{"names": ["g"], "label": "d", "clause": "joinsBefore"}],
  "several": false,
+ "rooted": true,
  "reversedLinked": false,
  "reversedKeysEqual": true,
  "reversed":
@@ -105,8 +106,12 @@
  "productFree": false,
  "name": "condition-joins-context",
  "linked": false,
+ "forked": false,
+ "forkErrors": [{"names": ["g"], "label": "d", "clause": "joinsBefore"}],
+ "feedSizes": [2, 1],
  "errors": [{"names": ["g"], "label": "d", "clause": "joinsBefore"}],
  "description":
  "Clause 1: a negative condition's match joins the context, a given, and not the match it is written on. Its excluding feed is a product.",
+ "dependentFeedSizes": [2, 1],
  "contextChain": false,
  "apart": true}

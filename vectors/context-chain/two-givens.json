@@ -67,6 +67,7 @@
    {"label": {"type": "User", "name": "p2"}, "conditions": []}]},
  "severalErrors": [],
  "several": true,
+ "rooted": true,
  "reversedLinked": true,
  "reversedKeysEqual": true,
  "reversed":
@@ -165,8 +166,12 @@
  "productFree": true,
  "name": "two-givens",
  "linked": true,
+ "forked": true,
+ "forkErrors": [],
+ "feedSizes": [3, 2],
  "errors": [],
  "description":
  "The first match joins both givens, the second written first: cut as written, the feeds differ from the canonical ones in their text, not their keys; sorted, they are the same.",
+ "dependentFeedSizes": [3, 2],
  "contextChain": true,
  "apart": true}
