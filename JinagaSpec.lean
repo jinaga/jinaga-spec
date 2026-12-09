@@ -146,4 +146,5 @@ import JinagaSpec.GateCases
 import JinagaSpec.ContextChain
 import JinagaSpec.Proofs.ContextChain
 import JinagaSpec.Proofs.ContextChainFeeds
+import JinagaSpec.Proofs.SeveralConditions
 import JinagaSpec.ContextChainCases

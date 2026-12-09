@@ -466,6 +466,31 @@ last checked; check the issue before acting on one.
   jinaga.js 307/362, jinaga.net tests 61/75, docs 27/29, vectors 268/536
   (T2: 278, 57, 22, 215; every T2 acceptance is a T4 one).
 
+- jinaga-spec#165, T5 (2026-12-09), on
+  `claude/zealous-rubin-dxp9dk-t5-several`, based on T4's branch.
+  `isContextChainBy true` (`ContextChain.lean`, ported as
+  `contextChainErrorsBy`/`isContextChainBy` in
+  `ports/typescript/context-chain.ts`, vectors `vectors/context-chain/`):
+  T4 with clause 3 dropped, any number of existential conditions on a
+  match, in any order. The scope was widened to accept that the order of
+  negative conditions changes which feeds are asked for, so the feeds are
+  cut as written and nothing is claimed of `canonFeeds`. The check and the
+  walk are general (`CtxLevel several`, `Hangs`); T4's predicate is
+  defined as the `several = false` case (`Specification.ContextChain`), so
+  the canonical-order argument reads `CtxLevel false` too. Proved, in
+  every writing of an apart T5 read: `contextChainBy_linked`,
+  `contextChainBy_productFree`, `contextChainBy_rooted`,
+  `contextChainBy_cover`; collected by `contextChains_tier` and
+  `contextChains_tier_renamed`; deferral is `feeds_defer`, which needs no
+  tier. Measured: jinaga.js 316/362 (+9 over T4), jinaga.net tests 61/75,
+  docs 27/29, vectors 329/559; the written readKey set varies with the
+  writing on 5 of jinaga.js's 9 gains and on 109 of 263 random alias-free
+  T5-only reads (`scripts/measure-tiers/order.mts`, `docs/tiers.md`, T5).
+  Not modelled: jinaga.js's skeleton comparison in `DistributionEngine`;
+  under the jinaga.js-like model (rule feeds as written) every read whose
+  readKeys vary has a refused writing, under `Rule.established` none does
+  but two with an ill-typed roleless join (measured).
+
 - jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
   maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.
   `Specification.canonOrder` (`CanonOrder.lean`) puts every level in one

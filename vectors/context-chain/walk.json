@@ -79,6 +79,48 @@
           "labelRight": "b"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "severalErrors": [],
+ "several": true,
+ "reversedLinked": true,
+ "reversedKeysEqual": true,
+ "reversed":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "b", "label": "b"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "c"},
+     "name": "notes",
+     "matches":
+     [{"unknown": {"type": "Note", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+         "labelRight": "b"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]},
+   {"unknown": {"type": "Entry", "name": "b"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+      "labelRight": "a"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Entry", "name": "entry"}],
+          "labelRight": "b"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "renamed":
  {"projection":
   {"type": "composite",
@@ -155,7 +197,9 @@
           "labelRight": "b"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "productFree": true,
  "name": "walk",
+ "linked": true,
  "errors": [],
  "description": "A chain: sorted already.",
  "contextChain": true,

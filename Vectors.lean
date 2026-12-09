@@ -744,6 +744,9 @@ structure ContextMutant where
   childNoContext : Bool := false
   noClause3 : Bool := false
   oneExistential : Bool := false
+  conditionJoinsContext : Bool := false
+  laterJoinsContextOnly : Bool := false
+  shallow : Bool := false
 
 /-- The context-chain rule with a mutant's change, on a level whose context
 is `ctx`, whose next match joins one of `targets` and may join `extra`, after
@@ -761,8 +764,9 @@ partial def ctxMutantMatches (mu : ContextMutant) (ctx extra targets earlier : L
       else (es.filter (·.1)).length ≤ 1 && (es.filter (!·.1)).length ≤ 1)
     let inner := (if mu.hostOnly then [] else ctx) ++ (if mu.keyGate then earlier else []) ++ [u.name]
     let c2 := es.all fun (e, ms) => !ms.isEmpty && (Condition.existential e ms).freeLabels.all inner.contains &&
-      ctxMutantMatches mu inner inner [u.name] [] ms
-    c1 && c2 && c3 && ctxMutantMatches mu ctx (if mu.laterJoinsContext then ctx else []) [u.name] (earlier ++ [u.name]) rest
+      (mu.shallow || ctxMutantMatches mu inner inner (if mu.conditionJoinsContext then inner else [u.name]) [] ms)
+    c1 && c2 && c3 && ctxMutantMatches mu ctx (if mu.laterJoinsContext then ctx else [])
+      ((if mu.laterJoinsContextOnly then ctx else []) ++ [u.name]) (earlier ++ [u.name]) rest
 
 partial def ctxMutantProjection (mu : ContextMutant) (givens enc : List Name) (p : Projection) : Bool :=
   p.children.all fun (ms, q) =>
@@ -786,8 +790,42 @@ def contextChainMutants : List (String × ContextMutant) := [
   ("no limit on a match's existential conditions", { noClause3 := true }),
   ("at most one existential condition on a match (T1)", { oneExistential := true })]
 
+/-- The fifth tier's mutants, each with whether it accepts a specification
+whose feeds or levels are a product (`contextChains_tier` rules it out). -/
+def severalMutants : List (String × ContextMutant × Bool) := [
+  ("at most one existential condition of each polarity on a match (T4)", {}, false),
+  ("an existential condition's first match may join the context instead of its host",
+    { noClause3 := true, conditionJoinsContext := true }, true),
+  ("a later match may join the context instead of the match before it",
+    { noClause3 := true, laterJoinsContextOnly := true }, true),
+  ("an existential condition's level is not checked", { noClause3 := true, shallow := true }, true)]
+
+/-- Each match's existential conditions written in the reverse order, at
+every depth: another writing of the same read. -/
+partial def reverseMatches (ms : List Match) : List Match :=
+  ms.map fun (.mk u cs) => .mk u ((cs.filter (·.isPath)) ++ (cs.filterMap fun
+    | .existential e ns => some (Condition.existential e (reverseMatches ns))
+    | .path _ => none).reverse)
+
+partial def reverseProjection : Projection → Projection
+  | .composite cs => .composite (cs.map fun
+    | .specification n ms p => .specification n (reverseMatches ms) (reverseProjection p)
+    | c => c)
+  | p => p
+
+def reversedSpec (s : Specification) : Specification :=
+  { s with matchList := reverseMatches s.matchList, projection := reverseProjection s.projection }
+
+/-- Every feed of a writing, renamed apart and cut as written, is joined. -/
+def linkedFeeds (s : Specification) : Bool := (buildFeeds (withDistinctLabels s)).all fun f => isLinked (level f.matchList)
+
+/-- The keys of a writing's feeds, renamed apart and cut as written, as a set. -/
+def writtenKeySet (s : Specification) : List (Option (List Label × List Label × List Nat)) :=
+  ((buildFeeds (withDistinctLabels s)).map Specification.readKey).eraseDups
+
 def contextChainVector (c : ContextChainCase) : Json :=
   let s := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
+  let sameKeys := fun (a b : List (Option (List Label × List Label × List Nat))) => a.all b.contains && b.all a.contains
   Json.mkObj [
     ("name", c.name), ("description", c.description), ("source", c.source),
     ("specification", conditionedToJson c.spec), ("text", describeConditioned c.spec),
@@ -796,7 +834,12 @@ def contextChainVector (c : ContextChainCase) : Json :=
     ("sorted", specificationToJson s.sortPaths),
     ("writtenEqualsCanonical", c.written), ("sortedEqualsCanonical", c.sorted),
     ("renamed", specificationToJson (withDistinctLabels s)),
-    ("errors", Json.arr (c.errors.map chainErrorToJson).toArray)]
+    ("errors", Json.arr (c.errors.map chainErrorToJson).toArray),
+    ("several", isContextChainBy true s),
+    ("severalErrors", Json.arr ((contextChainErrorsBy true s).map chainErrorToJson).toArray),
+    ("linked", linkedFeeds s), ("productFree", isProductFree s),
+    ("reversed", specificationToJson (reversedSpec s)), ("reversedLinked", linkedFeeds (reversedSpec s)),
+    ("reversedKeysEqual", sameKeys (writtenKeySet s) (writtenKeySet (reversedSpec s)))]
 
 /-- The theorems of `Proofs/ContextChain.lean` and
 `Proofs/ContextChainFeeds.lean` on each case, and each mutant of the rule
@@ -841,6 +884,40 @@ def checkContextChainCases : IO Unit := do
     if catches.isEmpty then
       throw <| IO.userError s!"no context-chain vector catches the mutant \"{label}\""
     IO.println s!"  context-chain mutant \"{label}\": caught by {catches.map (·.name)}"
+  -- The fifth tier (`contextChains_tier`, `contextChains_tier_renamed`): of a
+  -- context chain with several conditions apart, every feed cut as written is
+  -- joined, in this writing and in its conditions reversed, and no level is a
+  -- product. Its clause-3 refusals are the fourth tier's, and only they go.
+  unless contextChainCases.any (fun c =>
+      let s := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
+      isContextChainBy true s && !isContextChain s &&
+        !((writtenKeySet s).all (writtenKeySet (reversedSpec s)).contains && (writtenKeySet (reversedSpec s)).all (writtenKeySet s).contains)) do
+    throw <| IO.userError "no context-chain vector writes several conditions whose order changes the feeds"
+  for c in contextChainCases do
+    let s := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
+    unless contextChainErrorsBy true s == c.errors.filter (·.clause != .onePerPolarity) do
+      throw <| IO.userError s!"context-chain case {c.name}: the fifth tier's refusals are not the fourth's but clause 3"
+    unless ctxMutantIsContextChain { noClause3 := true } c.spec == isContextChainBy true s do
+      throw <| IO.userError s!"context-chain case {c.name}: the unmutated fifth tier decides it otherwise"
+    if isContextChainBy true s && s.isApart then
+      unless linkedFeeds s && linkedFeeds (reversedSpec s) && isProductFree s &&
+          isContextChainBy true (reversedSpec s) && (reversedSpec s).isApart do
+        throw <| IO.userError s!"context-chain case {c.name}: a feed or a level of the fifth tier is a product"
+    if isContextChainBy true s && !s.isApart then
+      let t := withDistinctLabels s
+      unless isContextChainBy true t && t.isApart && linkedFeeds s && isProductFree s do
+        throw <| IO.userError s!"context-chain case {c.name}: renamed apart, not of the fifth tier apart, or a product"
+  for (label, mu, breaks) in severalMutants do
+    let catches := contextChainCases.filter fun c =>
+      ctxMutantIsContextChain mu c.spec != isContextChainBy true (reduceGivenConditions (givenConditionsLabel c.spec) c.spec)
+    if catches.isEmpty then
+      throw <| IO.userError s!"no context-chain vector catches the fifth tier's mutant \"{label}\""
+    -- A mutant that widens the tier is caught where what it accepts is a product.
+    if breaks && !catches.any (fun c =>
+        let s := reduceGivenConditions (givenConditionsLabel c.spec) c.spec
+        !linkedFeeds s || !isProductFree s) then
+      throw <| IO.userError s!"the fifth tier's mutant \"{label}\" is caught by no product"
+    IO.println s!"  fifth-tier mutant \"{label}\": caught by {catches.map (·.name)}"
 
 /-! ## Cascade vectors -/
 

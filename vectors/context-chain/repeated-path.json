@@ -49,6 +49,34 @@
           "labelRight": "a"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "severalErrors":
+ [{"names": ["g", "g"], "label": "a", "clause": "joinsBefore"}],
+ "several": false,
+ "reversedLinked": true,
+ "reversedKeysEqual": true,
+ "reversed":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+          "labelRight": "a"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "renamed":
  {"projection": {"type": "fact", "label": "a"},
   "matches":
@@ -95,7 +123,9 @@
           "labelRight": "a"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "productFree": true,
  "name": "repeated-path",
+ "linked": true,
  "errors": [{"names": ["g", "g"], "label": "a", "clause": "joinsBefore"}],
  "description":
  "Clause 1: a path condition written twice on one match; the canonical order keeps it once.",

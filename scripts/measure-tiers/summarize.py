@@ -38,6 +38,12 @@ for c, rs in by.items():
           f"+{len([r for r in t4 if r.get('polarChain')])} over T2; T2 inside T4: {all(not r.get('contextChain') for r in acc if not r.get('polarChain'))}); "
           f"sorted feeds != canonical {sum(1 for r in t4 if r.get('ctxSorted') is False)}; keys differ {sum(1 for r in t4 if r.get('ctxKeys') is False)}; "
           f"products {sum(1 for r in t4 if r.get('productFree') is False or r.get('bridged') is False)}; timeouts {sum(1 for r in t4 if r.get('timeout'))}")
+    t5 = [r for r in acc if not r.get("several")]
+    print(f"  T5 (isContextChainBy true, renamed apart): accepted {len(t5)}/{len(acc)} (+{len([r for r in t5 if r.get('contextChain')])} over T4; "
+          f"T4 inside T5: {all(not r.get('several') for r in t4)}); written keys != canonical {sum(1 for r in t5 if r.get('t5Keys') is False)}; "
+          f"written feed products {sum(1 for r in t5 if r.get('t5Linked') is False)}; level products {sum(1 for r in t5 if r.get('productFree') is False)}; "
+          f"timeouts {sum(1 for r in t5 if r.get('timeout'))}")
+    print("    T5 gains over T4:", [r["source"][:70] for r in t5 if r.get("contextChain")])
     print("    T4 gains over T2:", [r["source"][:70] for r in t4 if r.get("polarChain")])
     cc = collections.Counter(x for r in acc for x in set(r.get("chain") or []))
     print("  T1 refusals by clause (specifications):", cc.most_common())

@@ -19,6 +19,14 @@
 // (`Specification.ChainBy.sortPaths`; on a chain of the first tier that
 // changes nothing, `Specification.Chain.positivesLast_eq`).
 //
+// The same vectors carry the fifth tier (T5, `contextChainErrorsBy(true, ·)`):
+// its refusals must be `severalErrors`; whether every feed cut as written,
+// renamed apart, is joined (`linked`, and `reversedLinked` for the writing
+// with each match's existential conditions reversed, `reversed`), whether no
+// level is a product (`productFree`), and whether the two writings have the
+// same keys (`reversedKeysEqual`) must be the vector's; on each accepted
+// vector none is a product (`contextChains_tier`).
+//
 // Mutants of the rule, here and not in the port, each of which some vector
 // must catch (the Lean generator checks the same, `contextChainMutants`,
 // Vectors.lean).
@@ -30,10 +38,10 @@ import { canonFeedsOf } from "./canon-order.ts";
 import { isApart, readKey } from "./established.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { isPolarChain } from "./chain.ts";
-import { conditionedContextChainErrors, contextChainErrors, isContextChain, sortPaths } from "./context-chain.ts";
-import { freeLabels, writtenFeedsOf } from "./feed-builder.ts";
+import { conditionedContextChainErrors, contextChainErrors, contextChainErrorsBy, isContextChain, isContextChainBy, sortPaths } from "./context-chain.ts";
+import { buildFeeds, freeLabels, level, writtenFeedsOf } from "./feed-builder.ts";
 import { reduceGivenConditions } from "./inverse-candidates.ts";
-import { isBridged } from "./well-formed.ts";
+import { isBridged, isLinked, isProductFree } from "./well-formed.ts";
 import type { Component, Condition, Match, PathCondition, Projection, Specification } from "./well-formed.ts";
 
 // `Specification.positivesLast` (Proofs/PositivesLast.lean): each match's
@@ -59,6 +67,7 @@ const vectors = readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort()
 type Mutant = {
     laterJoinsContext?: boolean; keyGate?: boolean; repeatedPath?: boolean; pathFirst?: boolean;
     onePath?: boolean; hostOnly?: boolean; childNoContext?: boolean; noClause3?: boolean; oneExistential?: boolean;
+    conditionJoinsContext?: boolean; laterJoinsContextOnly?: boolean; shallow?: boolean;
 };
 
 const pathsOf = (cs: Condition[]): PathCondition[] => cs.flatMap(c => c.type === "path" ? [c] : []);
@@ -78,8 +87,9 @@ function mutantMatches(mu: Mutant, ctx: string[], extra: string[], targets: stri
         : es.filter(e => e.exists).length <= 1 && es.filter(e => !e.exists).length <= 1);
     const inner = [...(mu.hostOnly ? [] : ctx), ...(mu.keyGate ? earlier : []), u.name];
     const c2 = es.every(e => e.matches.length > 0 && freeLabels(e).every(l => inner.includes(l)) &&
-        mutantMatches(mu, inner, inner, [u.name], [], e.matches));
-    return c1 && c2 && c3 && mutantMatches(mu, ctx, mu.laterJoinsContext ? ctx : [], [u.name], [...earlier, u.name], rest);
+        (mu.shallow || mutantMatches(mu, inner, inner, mu.conditionJoinsContext ? inner : [u.name], [], e.matches)));
+    return c1 && c2 && c3 && mutantMatches(mu, ctx, mu.laterJoinsContext ? ctx : [],
+        [...(mu.laterJoinsContextOnly ? ctx : []), u.name], [...earlier, u.name], rest);
 }
 
 function mutantProjection(mu: Mutant, givens: string[], enc: string[], p: Projection): boolean {
@@ -107,6 +117,15 @@ const mutants: [string, Mutant][] = [
     ["a child joins only what it may join first", { childNoContext: true }],
     ["no limit on a match's existential conditions", { noClause3: true }],
     ["at most one existential condition on a match (T1)", { oneExistential: true }]
+];
+
+// The fifth tier's mutants (`severalMutants`, Vectors.lean): whether each
+// widens the tier, and so must be caught where what it accepts is a product.
+const severalMutants: [string, Mutant, boolean][] = [
+    ["at most one existential condition of each polarity on a match (T4)", {}, false],
+    ["an existential condition's first match may join the context instead of its host", { noClause3: true, conditionJoinsContext: true }, true],
+    ["a later match may join the context instead of the match before it", { noClause3: true, laterJoinsContextOnly: true }, true],
+    ["an existential condition's level is not checked", { noClause3: true, shallow: true }, true]
 ];
 
 let failures = 0;
@@ -145,6 +164,32 @@ for (const v of vectors) {
             keys(writtenFeedsOf(sortPaths(renamed) as any)) !== keys(canonFeedsOf(structuredClone(reduced))))
             fail(`${v.name}: renamed apart, not a context chain apart with the canonical keys`);
     }
+}
+// The fifth tier (Proofs/SeveralConditions.lean, `contextChains_tier`): every
+// feed cut as written of a several-condition context chain apart, in this
+// writing and with its conditions reversed, is joined, and no level is a product.
+const linkedFeeds = (s: Specification) =>
+    buildFeeds(withDistinctLabels(structuredClone(s) as any)).every(f => isLinked(level(f.matches as any) as Match[]));
+const keySet = (s: Specification) =>
+    new Set(buildFeeds(withDistinctLabels(structuredClone(s) as any)).map(f => JSON.stringify(readKey(f))));
+for (const v of vectors) {
+    const reduced = reduceGivenConditions(v.specification);
+    const several = contextChainErrorsBy(true, reduced);
+    if (!isDeepStrictEqual(several, v.severalErrors)) fail(`${v.name}: fifth-tier refusals ${JSON.stringify(several)}, expected ${JSON.stringify(v.severalErrors)}`);
+    if (isContextChainBy(true, reduced) !== v.several) fail(`${v.name}: several is not ${v.several}`);
+    if (mutantIsContextChain({ noClause3: true }, v.specification) !== v.several) fail(`${v.name}: the unmutated fifth tier decides it otherwise`);
+    if (linkedFeeds(reduced) !== v.linked) fail(`${v.name}: linked is not ${v.linked}`);
+    if (isProductFree(reduced) !== v.productFree) fail(`${v.name}: product-free is not ${v.productFree}`);
+    if (linkedFeeds(v.reversed) !== v.reversedLinked) fail(`${v.name}: reversed linked is not ${v.reversedLinked}`);
+    const a = keySet(reduced), b = keySet(v.reversed);
+    if ((a.size === b.size && [...a].every(k => b.has(k))) !== v.reversedKeysEqual) fail(`${v.name}: reversed keys equal is not ${v.reversedKeysEqual}`);
+    if (v.several && (!v.linked || !v.reversedLinked || !v.productFree)) fail(`${v.name}: of the fifth tier, and a feed or level is a product`);
+}
+for (const [label, mu, breaks] of severalMutants) {
+    const catches = vectors.filter(v => mutantIsContextChain(mu, v.specification) !== v.several);
+    if (catches.length === 0) fail(`no vector catches the fifth tier's mutant "${label}"`);
+    else if (breaks && !catches.some(v => !v.linked || !v.productFree)) fail(`the fifth tier's mutant "${label}" is caught by no product`);
+    else console.log(`fifth-tier mutant "${label}": caught by ${catches.map(v => v.name).join(", ")}`);
 }
 for (const [label, mu] of mutants) {
     const catches = vectors.filter(v => mutantIsContextChain(mu, v.specification) !== v.contextChain).map(v => v.name);

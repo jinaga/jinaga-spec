@@ -89,6 +89,97 @@ def ctxPolarBy (rx rd : Name) : Specification :=
 
 def ctxPolar : Specification := ctxPolarBy "rx" "rd"
 
+/-- An item with a negative condition whose match joins the context (the
+group, a given) and not the item it is written on: its excluding feed holds
+the item and the close, joined by nothing but the given. -/
+def ctxConditionJoinsContext : Specification :=
+  spec [("g", "Group")]
+    [unknown "a" "Item" [path [r "group" "Group"] "g", notExists [unknown "d" "Close" [path [r "group" "Group"] "g"]]]]
+    (fact "a")
+
+/-- A group's items and entries, the entry joining the group and not the item:
+the feed holding both is a product. -/
+def ctxLaterJoinsContextOnly : Specification :=
+  spec [("g", "Group")]
+    [unknown "a" "Item" [path [r "group" "Group"] "g"],
+     unknown "b" "Entry" [path [r "group" "Group"] "g"]]
+    (fact "b")
+
+/-- An item's negative condition whose level is a product: its second match
+joins the group, a given, and not the first. -/
+def ctxInnerProduct : Specification :=
+  spec [("g", "Group")]
+    [unknown "a" "Item" [path [r "group" "Group"] "g",
+      notExists [unknown "d" "Delete" [path [r "item" "Item"] "a"], unknown "e" "Note" [path [r "group" "Group"] "g"]]]]
+    (fact "a")
+
+/-- A group's items, with a tag, with a comment, and not deleted: two positive
+conditions and a negative one on one match. -/
+def ctxTwoPositivesNegative : Specification :=
+  spec [("g", "Group")]
+    [unknown "a" "Item" [path [r "group" "Group"] "g",
+      exists' [unknown "t" "Tag" [path [r "item" "Item"] "a"]],
+      notExists [unknown "d" "Delete" [path [r "item" "Item"] "a"]],
+      exists' [unknown "c" "Comment" [path [r "item" "Item"] "a"]]]]
+    (fact "a")
+
+/-- A group's items not deleted unless restored, and not purged: a negative
+condition holding two negative conditions. -/
+def ctxNestedNegatives : Specification :=
+  spec [("g", "Group")]
+    [unknown "a" "Item" [path [r "group" "Group"] "g",
+      notExists [unknown "d" "Delete" [path [r "item" "Item"] "a",
+        notExists [unknown "rs" "Restore" [path [r "delete" "Delete"] "d"]],
+        notExists [unknown "pg" "Purge" [path [r "delete" "Delete"] "d"]]]]]]
+    (fact "a")
+
+/-- The alias counterexample: two negative conditions of one type, the second
+holding a roleless join, an alias of its first match. -/
+def ctxAliasInCondition : Specification :=
+  spec [("g", "G")]
+    [unknown "a" "A" [path [r "g" "G"] "g",
+      notExists [unknown "x" "X" [path [r "a" "A"] "a"]],
+      notExists [unknown "x2" "X" [path [r "a" "A"] "a"], unknown "y" "X" [path [] "x2"]]]]
+    (fact "a")
+
+/-- A group's items neither closed, locked nor archived: three negative
+conditions on one match. -/
+def ctxThreeNegatives : Specification :=
+  spec [("g", "Group")]
+    [unknown "a" "Item" [path [r "group" "Group"] "g",
+      notExists [unknown "d" "Close" [path [r "item" "Item"] "a"]],
+      notExists [unknown "x" "Lock" [path [r "item" "Item"] "a"]],
+      notExists [unknown "v" "Archive" [path [r "item" "Item"] "a"]]]]
+    (fact "a")
+
+/-- Two negative conditions on one match whose unknowns share the name `x`. -/
+def ctxNegativesReuseLabel : Specification :=
+  spec [("g", "Group")]
+    [unknown "a" "Item" [path [r "group" "Group"] "g",
+      notExists [unknown "x" "Close" [path [r "item" "Item"] "a"]],
+      notExists [unknown "x" "Lock" [path [r "item" "Item"] "a"]]]]
+    (fact "a")
+
+/-- A group's items not deleted unless restored, and not locked: a negative
+condition beside one that holds a negative condition. -/
+def ctxBesideNested : Specification :=
+  spec [("g", "Group")]
+    [unknown "a" "Item" [path [r "group" "Group"] "g",
+      notExists [unknown "d" "Delete" [path [r "item" "Item"] "a",
+        notExists [unknown "rs" "Restore" [path [r "delete" "Delete"] "d"]]]],
+      notExists [unknown "x" "Lock" [path [r "item" "Item"] "a"]]]]
+    (fact "a")
+
+/-- A group's items, each with its entries neither closed nor locked: two
+negative conditions in a child specification. -/
+def ctxChildNegatives : Specification :=
+  spec [("g", "Group")]
+    [unknown "a" "Item" [path [r "group" "Group"] "g"]]
+    (.composite [.fact "a" "a", .specification "entries"
+      [unknown "b" "Entry" [path [r "item" "Item"] "a",
+        notExists [unknown "d" "Close" [path [r "entry" "Entry"] "b"]],
+        notExists [unknown "x" "Lock" [path [r "entry" "Entry"] "b"]]]] (fact "b")])
+
 def contextChainCases : List ContextChainCase := [
   { name := "walk", description := "A chain: sorted already.",
     source := "jinaga-spec#165", spec := .ofSpecification chainWalk, errors := [] },
@@ -134,7 +225,37 @@ def contextChainCases : List ContextChainCase := [
     source := "jinaga-spec#165", spec := plain ctxPolar, errors := [] },
   { name := "polar-reused-label",
     description := "The same, both existential conditions' unknowns named x: a context chain, not apart. Cut as written, sorted or not, its feeds are not the canonical ones; renamed apart, they are (`contextChain_tier_renamed`).",
-    source := "jinaga-spec#165", spec := plain (ctxPolarBy "x" "x"), errors := [], written := false, sorted := false }]
+    source := "jinaga-spec#165", spec := plain (ctxPolarBy "x" "x"), errors := [], written := false, sorted := false },
+  { name := "two-positives-and-negative",
+    description := "T5: two positive conditions and a negative one on one match, the negative written between them.",
+    source := "jinaga-spec#165", spec := plain ctxTwoPositivesNegative, errors := [⟨.onePerPolarity, "a", []⟩], written := false, sorted := false },
+  { name := "nested-negatives",
+    description := "T5: a negative condition holding two negative conditions, the restore and the purge of the delete.",
+    source := "jinaga-spec#165", spec := plain ctxNestedNegatives, errors := [⟨.onePerPolarity, "d", []⟩], written := false, sorted := false },
+  { name := "alias-in-condition",
+    description := "T5: two negative conditions of one type, the second holding a roleless join, an alias of its first match. Cut as written, it has other feeds than the canonical ones, in either order; its two writings ask for the same keys.",
+    source := "jinaga-spec#165", spec := plain ctxAliasInCondition, errors := [⟨.onePerPolarity, "a", []⟩], written := false, sorted := false },
+  { name := "three-negatives",
+    description := "T5: three negative conditions on one match. Each excluding feed is cut at the feed so far, so the reversed writing asks for other feeds.",
+    source := "jinaga-spec#165", spec := plain ctxThreeNegatives, errors := [⟨.onePerPolarity, "a", []⟩], written := false, sorted := false },
+  { name := "negatives-reuse-label",
+    description := "T5: two negative conditions on one match, their unknowns both named x (after jinaga.js specificationValidationSpec.ts, \"lets sibling existential conditions reuse a name\", with two types): not apart; renamed apart, it is `two-negatives`.",
+    source := "jinaga.js specificationValidationSpec.ts; jinaga-spec#165", spec := plain ctxNegativesReuseLabel, errors := [⟨.onePerPolarity, "a", []⟩], written := false, sorted := false },
+  { name := "negative-beside-nested-negative",
+    description := "T5: a negative condition beside one that holds a negative condition; the two writings ask for a different number of feeds.",
+    source := "jinaga-spec#165", spec := plain ctxBesideNested, errors := [⟨.onePerPolarity, "a", []⟩] },
+  { name := "child-negatives",
+    description := "T5: two negative conditions on a child specification's match; the order dependence reaches child specifications.",
+    source := "jinaga-spec#165", spec := plain ctxChildNegatives, errors := [⟨.onePerPolarity, "b", []⟩] },
+  { name := "condition-joins-context",
+    description := "Clause 1: a negative condition's match joins the context, a given, and not the match it is written on. Its excluding feed is a product.",
+    source := "jinaga-spec#165", spec := plain ctxConditionJoinsContext, errors := [⟨.joinsBefore, "d", ["g"]⟩] },
+  { name := "later-match-joins-only-the-context",
+    description := "Clause 1: a later match joins the context, a given, and not the match before it. Its feed is a product.",
+    source := "jinaga-spec#165", spec := plain ctxLaterJoinsContextOnly, errors := [⟨.joinsBefore, "b", ["g"]⟩], written := false, sorted := false },
+  { name := "condition-level-product",
+    description := "Clause 1, inside a condition: the condition's second match joins a given and not the first. Its excluding feed is a product.",
+    source := "jinaga-spec#165", spec := plain ctxInnerProduct, errors := [⟨.joinsBefore, "e", ["g"]⟩] }]
 
 -- Every case's refusals are the ones it states.
 #guard contextChainCases.all fun c => c.spec.contextChainErrors == c.errors

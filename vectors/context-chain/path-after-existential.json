@@ -53,6 +53,35 @@
   "given":
   [{"label": {"type": "User", "name": "u"}, "conditions": []},
    {"label": {"type": "Topic", "name": "t"}, "conditions": []}]},
+ "severalErrors": [],
+ "several": true,
+ "reversedLinked": true,
+ "reversedKeysEqual": true,
+ "reversed":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "Message", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Topic", "name": "topic"}],
+      "labelRight": "t"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Read", "name": "rd"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+          "labelRight": "u"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+          "labelRight": "m"}]}],
+      "exists": false}]}],
+  "given":
+  [{"label": {"type": "User", "name": "u"}, "conditions": []},
+   {"label": {"type": "Topic", "name": "t"}, "conditions": []}]},
  "renamed":
  {"projection": {"type": "fact", "label": "m"},
   "matches":
@@ -103,7 +132,9 @@
   "given":
   [{"label": {"type": "User", "name": "u"}, "conditions": []},
    {"label": {"type": "Topic", "name": "t"}, "conditions": []}]},
+ "productFree": true,
  "name": "path-after-existential",
+ "linked": true,
  "errors": [],
  "description":
  "The same, the path condition written after the negative condition, and the given joined first in it: sorted already.",

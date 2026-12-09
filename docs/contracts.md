@@ -146,8 +146,9 @@ into one the compiler tracks: the pipeline must end in `assertWellFormed`.
 ## The tiers' contracts (jinaga-spec#165)
 
 A tier is a syntactic check a client runs on a read before it builds feeds.
-When the check passes, the feeds the client cuts as written have the keys of
-the replicator's `canonFeeds`, and no feed is a product (`Bridged`). Each
+When the check passes, no feed the client cuts is a product, and the feeds
+cover the read. Through T4 they also have the keys of the replicator's
+`canonFeeds` (`Bridged`); from T5 on they are cut as written, and need not. Each
 tier states its precondition as one Bool, so the client has no unstated
 obligation. The steps run in this order, and the theorem is stated on that
 order:
@@ -164,6 +165,7 @@ order:
 | T2, polar chains | the same three checks, with `isPolarChain (withDistinctLabels s)` | `polarChain_tier_renamed` (and `polarChain_tier`, from `isApart s ∧ isPolarChain s`) | `polarChainErrors`, `isPolarChain` (`chainErrorsBy`) in `chain.ts`; the caller renames |
 | T3, a condition on a given | `inGateTier c`: the same three checks, made on `c.gated` | `gate_tier` | `inGateTier`, `gateChainErrors` in `gate.ts` |
 | T4, context chains | the same three checks, with `isContextChain (withDistinctLabels s)`; the client cuts the feeds of `(withDistinctLabels s).sortPaths` as written | `contextChain_tier_renamed` (and `contextChain_tier`, from `isApart s ∧ isContextChain s`) | `contextChainErrors`, `isContextChain`, `sortPaths` in `context-chain.ts`; the caller renames |
+| T5, several conditions | the same three checks, with `isContextChainBy true (withDistinctLabels s)`; the feeds are cut as written | `contextChains_tier_renamed`: every feed joined, `ProductFree s`, the matches rooted, but not the canonical keys (see below) | `contextChainErrorsBy(true, ·)`, `isContextChainBy(true, ·)` in `context-chain.ts`; the caller renames |
 
 `isChain` alone is not enough: a chain that is not apart can have written
 feeds whose keys differ from the canonical ones (`vectors/chain/reused-label`).
@@ -175,6 +177,18 @@ The rows the gated specification reads are proved equal to the conditioned
 specification's (`read_gateGivenConditions`). For child specifications this
 is checked on vectors, not proved. `docs/tiers.md` holds each tier's
 decisions and what each one admits.
+
+T1 to T4 give the canonical feeds, so two writings of one read ask for the
+same feeds. T5 does not: its feeds are joined, product-free and cover the
+read in every writing, but which feeds a writing asks for depends on the
+order of its negative existential conditions (`docs/tiers.md`, T5). A
+replicator that admits a request by comparing its feeds with a rule's must
+therefore accept every writing's feeds, or it may refuse one writing of a
+read it accepts in another. `Rule.established`, which establishes a rule's
+feeds over every writing of the rule, accepted every writing measured but
+those of two reads with an ill-typed roleless join, which accept them once
+retyped; that is measured (`scripts/measure-tiers/order.mts`), not proved
+(`docs/tiers.md`, T5, distribution).
 
 ## What is not covered
 
