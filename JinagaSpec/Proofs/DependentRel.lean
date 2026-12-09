@@ -514,10 +514,12 @@ theorem mem_ncs_walkQ : ∀ {Q : List Match} (S : List (List Match × Option (Li
     simp only [walkQ, List.foldl_cons, Cut.applyState] at this ⊢
     rw [this, ncs_append]; simp [filtOf, or_assoc]
 
-/-- Two states of conditions written again: both filtered, or both restored
-by related feeds. -/
-def StRel (p p' : List Match × Option (List Match)) : Prop :=
-  Corr RM p.1 p'.1 ∧ (p.2 = none ∧ p'.2 = none ∨ ∃ f f', p.2 = some f ∧ p'.2 = some f' ∧ LevelRel id f f')
+/-- Two states: both filtered, or both restored by related feeds. -/
+def StT (st st' : Option (List Match)) : Prop :=
+  st = none ∧ st' = none ∨ ∃ f f', st = some f ∧ st' = some f' ∧ LevelRel id f f'
+
+/-- Two conditions written again, in related states. -/
+def StRel (p p' : List Match × Option (List Match)) : Prop := Corr RM p.1 p'.1 ∧ StT p.2 p'.2
 
 /-- **States related, feeds related.** -/
 theorem walkQ_rel {Q Q' : List Match} {S S' : List (List Match × Option (List Match))} (hQ : Q ≠ []) (hQ' : Q' ≠ [])
