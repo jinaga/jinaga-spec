@@ -48,7 +48,7 @@ lake build check check-inverse check-feeds
 .lake/build/bin/check mutants | grep -E "^[0-9]+ of|FAIL"
 .lake/build/bin/check-inverse mutants | grep -E "^[0-9]+ of|FAIL"
 .lake/build/bin/check-feeds mutants | grep -E "^[0-9]+ of|FAIL"
-# The dependent cut's cover, canonicity and joins are not proved (T7): screened.
+# That every dependent feed of a read apart is canonical is not proved (T8): screened.
 .lake/build/bin/check-feeds dependent 10 200 | grep -E "^dependent cut|FAIL"
 
 # Absolute, since the steps below run from ports/typescript.

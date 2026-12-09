@@ -783,45 +783,27 @@ def writtenTwice : List (String × Specification × Specification) := [
   ("documentsAndTags, the names exchanged", documentsAndTags "d" "t", documentsAndTags "t" "d"),
   ("cycles, of three first and of four first", cycles true, cycles false)]
 
-/-! ## The dependent cut's open claims, screened
+/-! ## The dependent cut's open claim, screened
 
-Not proved (`docs/tiers.md`, T7): that a replica holding what the dependent
-feeds deliver reads the read (`feeds_cover`'s conclusion), that every
-dependent feed of a read apart is canonical (the hypothesis of
-`dependentReadKeys_reorders`), and that every dependent feed of a forked read
-is joined (`tierBy_linked`'s conclusion). `check-feeds dependent` screens
-them on random specifications apart and their apart reorderings, each on
-random graphs, and fails on any counterexample. Dropping one dependent feed
-breaks cover on hundreds of them. -/
+Proved (`docs/tiers.md`, T8): a replica holding what the dependent feeds
+deliver reads the read (`dependentFeeds_cover`), and every dependent feed of a
+forked read apart is joined (`tierBy_dependent_linked`). Not proved: that every
+dependent feed of a read apart is canonical, the hypothesis of
+`dependentReadKeys_reorders`. `check-feeds dependent` screens it on random
+specifications apart and their apart reorderings, and fails on any
+counterexample. -/
 
-def dependentScreen (seed n : Nat) : IO (Nat × Nat × Nat) := do
+def dependentScreen (seed n : Nat) : IO (Nat × Nat) := do
   let mut st : StdGen × Nat := (mkStdGen seed, 0)
-  let mut writings := 0; let mut forked := 0; let mut failures := 0
+  let mut writings := 0; let mut failures := 0
   for i in [0:n] do
     let (s, st') := (if i % 2 == 0 then genChildSpec else genFeedSpec).run st
     st := st'
     for w in (s :: s.reorderings).filter (·.isApart) do
       writings := writings + 1
-      let fs : List Specification := dependentFeeds w
       if !dependentCanonical w then
         failures := failures + 1; IO.println s!"FAIL a dependent feed is not canonical\n{describeSpecification w}"
-      if isForked w then
-        forked := forked + 1
-        if fs.any fun f => !isLinked (level f.matchList) then
-          failures := failures + 1; IO.println s!"FAIL a dependent feed is not joined\n{describeSpecification w}"
-      for _ in [0:4] do
-        let gen : Gen (Graph × Env × List FactId) := do
-          let g ← genFeedGraph w (8 + (← below 8))
-          let env ← genEnv w g
-          let extra ← g.filterM fun (_ : Fact) => chance 1 4
-          return (g, env, extra.map (·.id))
-        let ((g, env, extra), st'') := gen.run st
-        st := st''
-        let D := fs.flatMap fun (f : Specification) => (f.tuples g env).flatten
-        for ex in [[], extra] do
-          if !coverHolds w g env D ex then
-            failures := failures + 1; IO.println (report w g env "FAIL the dependent feeds do not cover")
-  return (writings, forked, failures)
+  return (writings, failures)
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -835,8 +817,8 @@ def main (args : List String) : IO UInt32 := do
     let seeds := (rest.headD "2").toNat!; let n := (rest.getD 1 "100").toNat!
     let mut total := 0
     for seed in [1:seeds + 1] do
-      let (w, f, k) ← dependentScreen seed n
-      IO.println s!"dependent cut, seed {seed}: {w} writings apart ({f} forked), {k} failures"
+      let (w, k) ← dependentScreen seed n
+      IO.println s!"dependent cut, seed {seed}: {w} writings apart, {k} failures"
       total := total + k
     return if total == 0 then 0 else 1
   | _ => IO.println "usage: check-feeds mutants | check-feeds dependent [seeds] [specifications]"; return 2
