@@ -1,4 +1,11 @@
-# Tiers of specifications (jinaga-spec#165)
+The dependent cut sends more facts more often than the written cut, except
+on the hand-built specifications at p = 0 and 1 and jinaga.net's at p = 0.5
+and 1, and more rows more often wherever the two differ. The written cut
+sends more facts in at most 8% of a corpus's graphs at one p (22 of the 270
+hand-built at p = 0), the dependent cut in about 5% (109 of the vectors'
+2,100 at p = 1). On the vectors, jinaga.js and both random corpora, raising
+p makes the dependent cut's extra facts more frequent: the written cut's
+carried conditions remove more when sibling witnesses share a host. # Tiers of specifications (jinaga-spec#165)
 
 A specification's feeds can be computed in more than one way: cut as written
 (`buildFeeds`, which jinaga.js and Jinaga.NET implement), or in canonical
@@ -1128,9 +1135,103 @@ children follow (`projectionFeeds_corr`).
   each dependent feed is joined is not checked by a theorem either. The
   likely route is a lemma that restricts the walk's E-feed to its cut where
   `Cover.lean` uses it.
-* **K.** The dependent cut's K is at most the written cut's on every
-  measured specification (`scripts/measure-tiers/cost.mts`, `excessOf`);
-  that is measured, not proved.
+* **K and delivered facts are measured, not proved.** See below.
+
+### What each cut costs and delivers
+
+**K.** Feed by feed (the two walks list the same feeds in the same order), the
+dependent cut's K is never above the written cut's where both are measured.
+`deliver.mts` counts it on every writing it compares (below; random
+specifications from seeds 51 and 52, 100 of each generator):
+
+| Corpus | writings | feeds K W>D | feeds K W<D | cut lengths differ | K not measured |
+|---|---|---|---|---|---|
+| docs | 28 | 0 | 0 | 0 | 0 |
+| hand | 90 | 55 | 0 | 0 | 0 |
+| jinaga.js | 372 | 6 | 0 | 0 | 0 |
+| jinaga.net | 80 | 1 | 0 | 0 | 0 |
+| random | 699 | 182 | 0 | 0 | 0 |
+| random forks | 626 | 472 | 0 | 4 | 66 |
+| vectors | 700 | 119 | 0 | 0 | 0 |
+
+That is measured, not proved. K is not measured on a feed with more than 20
+undetermined unknowns (`costOf` returns -1), and a writing whose two cuts
+list a different number of feeds is not compared.
+
+**Delivered facts.** `scripts/measure-tiers/deliver.mts`, run by `run.sh`
+through `order.mts` with `DELIVER=1`, evaluates each cut on seeded graphs.
+For each specification and each of up to six writings (the ones `order.mts`
+enumerates or samples), it builds graphs typed to the specification
+(`mulberry32`, as in `random.mts`): two facts of each root type, then, for
+each fact, successors of each type whose first role points at its type. A
+fact gets successors of the first such type with probability 0.7, and of
+each later one with probability p if it has successors of an earlier one
+(else 1/2), so p sets how often sibling conditions' witnesses fall on one
+host. It gets 1 to `fanout` successors of each type it gets any of. p is 0,
+0.5 or 1 and the fan-out 1, 2 or 3. For each graph and each cut it counts
+the distinct facts the feeds' rows bind (the union over feeds, by the port's
+`evalMatches`) and the total rows. A count is one specification, writing and
+graph; W is the written cut, D the dependent one.
+
+| Corpus | p | graphs | facts W<D | facts W>D | rows W<D | rows W>D | max facts D/W | max facts W/D | max rows D/W | max rows W/D | W not ⊆ D |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| docs | 0 | 84 | 0 | 0 | 0 | 0 | - | - | - | - | 0 |
+| docs | 0.5 | 84 | 0 | 0 | 0 | 0 | - | - | - | - | 0 |
+| docs | 1 | 84 | 0 | 0 | 0 | 0 | - | - | - | - | 0 |
+| hand | 0 | 270 | 0 | 22 | 46 | 0 | - | 150% | 400% | - | 22 |
+| hand | 0.5 | 270 | 13 | 7 | 44 | 11 | 600% | 200% | 400% | 241% | 7 |
+| hand | 1 | 270 | 1 | 7 | 39 | 12 | 600% | 175% | 400% | 215% | 7 |
+| jinaga.js | 0 | 1116 | 0 | 0 | 0 | 0 | - | - | - | - | 0 |
+| jinaga.js | 0.5 | 1116 | 4 | 1 | 11 | 2 | 600% | 167% | 300% | 112% | 1 |
+| jinaga.js | 1 | 1116 | 14 | 1 | 21 | 3 | 600% | 109% | 300% | 133% | 1 |
+| jinaga.net | 0 | 240 | 0 | 0 | 0 | 0 | - | - | - | - | 0 |
+| jinaga.net | 0.5 | 240 | 0 | 2 | 0 | 0 | - | 133% | - | - | 2 |
+| jinaga.net | 1 | 240 | 1 | 2 | 1 | 0 | 300% | 133% | 100% | - | 2 |
+| random | 0 | 2097 | 38 | 3 | 159 | 2 | 800% | 150% | 1100% | 123% | 3 |
+| random | 0.5 | 2097 | 48 | 1 | 168 | 1 | 433% | 120% | 900% | 123% | 1 |
+| random | 1 | 2097 | 95 | 1 | 330 | 4 | 700% | 105% | 1000% | 131% | 2 |
+| random forks | 0 | 1878 | 8 | 0 | 8 | 0 | 1000% | - | 1200% | - | 0 |
+| random forks | 0.5 | 1878 | 12 | 0 | 12 | 0 | 700% | - | 800% | - | 0 |
+| random forks | 1 | 1878 | 14 | 1 | 14 | 2 | 800% | 131% | 1200% | 300% | 1 |
+| vectors | 0 | 2100 | 4 | 2 | 85 | 3 | 150% | 183% | 1300% | 153% | 2 |
+| vectors | 0.5 | 2100 | 62 | 13 | 156 | 3 | 1200% | 500% | 1600% | 200% | 13 |
+| vectors | 1 | 2100 | 109 | 19 | 216 | 19 | 600% | 500% | 1600% | 250% | 21 |
+
+The dependent cut sends more facts more often than the written cut, except
+on jinaga.net's and the hand-built specifications at p = 0 and 0.5, and
+more rows more often everywhere the two differ but jinaga.net's. The written
+cut sends more facts in at most 8% of a corpus's graphs at one p (22 of the
+270 hand-built at p = 0), the dependent cut in at most 5% (109 of the
+vectors' 2,100 at p = 1). Raising p makes the dependent cut's extra facts
+more frequent: the written cut's carried conditions remove more when
+sibling witnesses share a host. On every T4 specification measured the two cuts deliver the same facts and
+rows, and the docs corpus has none past T4. Where the types a specification walks
+form a cycle, the graph leaves off the role that closes it.
+
+**Neither cut delivers a superset of the other's facts.** The dependent cut
+delivers more where the written cut carries an earlier condition into a
+later feed: written, `a[!E y] x` sends `x` only for an `a` that no `y`
+excludes, while the dependent cut's `a x` sends every `x`. It delivers less
+where the written cut carries an earlier restoration along. The smallest
+case found (hand-built T5, p = 0): given `g:G`, read
+`a:Item[g=g][!E{y:A[item=a][!E{z:A[a=y]}]}][!E{x:A[item=a]}]`, on the
+graph `1:G 2:G 3:Item<g=1> 4:Item<g=2> 5:A<item=3> 6:A<item=4,a=5>`. The
+written cut's feed for `!E x` after `!E y`'s restoration is `a y z x`, whose
+row `a=3 y=5 z=6 x=5` sends 6. The dependent cut's is `a x`, and its
+restoring feed `a y z[!E x]` withholds 6 while `x=5` stands. The written
+cut delivers {3, 5, 6}, the dependent {3, 5}. Both replicas read no
+result, so 6 is not needed: the written cut sends it because its cut, not
+its condition, holds `z`. So `written ⊆ dependent` is false, and is not
+proved.
+
+**A snapshot overstates the written cut's saving.** The measurement
+evaluates each feed once, on the final graph. A feed's carried conditions
+(`[!E y]` in `a[!E y] x`) filter its rows only against the facts present
+then. Facts arrive in any order, and a fact a feed sent before its excluder
+arrived stays sent. So the snapshot is a lower bound on what each cut
+delivers over a history, and the bound is looser for the written cut, whose
+feeds carry more such conditions. Where the table says W < D, the
+difference over a history is at most that.
 
 ### The hypotheses and their checks
 

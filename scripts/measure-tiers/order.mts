@@ -36,6 +36,9 @@
 //   establishedSkipped (more than 6 existential conditions: the rule's
 //   writings are not enumerated). A specification with more than 10
 //   existential conditions is counted (specs, skipped) and not measured.
+// With DELIVER=1 it counts only what each cut costs (K) and delivers on
+// seeded graphs, on the first six writings (./deliver.mts), by tag and
+// co-occurrence p.
 // Prints the counts as JSON, by tag; LIST=1 also prints each varying source.
 //
 // The sixth tier (T6, forks; docs/tiers.md): a specification the T6 check
@@ -72,6 +75,8 @@ const { reduceGivenConditions } = await imp("inverse-candidates.ts");
 const { withDistinctLabels } = await imp("distinct-labels.ts");
 const { contextChainErrors, contextChainErrorsBy, forkErrors } = await imp("context-chain.ts");
 const { excessOf } = await import("./cost.mts");
+const { compareCuts } = await import("./deliver.mts");
+const { evalMatches } = await imp("content-proof.ts");
 const { isProductFree, isLinked, isWellFormed } = await imp("well-formed.ts");
 const { writings } = await imp("writings.ts");
 const clone = (x: any) => structuredClone(x);
@@ -335,6 +340,13 @@ function check(spec: any, corpus: string, source: string) {
   const ws = exhaustive ?? [ren, writing(ren, "rev"), writing(ren, "pathsLast"),
     ...Array.from({ length: 8 }, () => writing(ren, "rand")),
     ...(MATCHES ? Array.from({ length: 16 }, () => writing(matchReorder(ren), "rand")).filter(t => keep(clone(t))) : [])];
+  // DELIVER=1: only what each cut costs and delivers, on the first six writings
+  // (deliver.mts); graph evaluation is exponential in a feed's length.
+  if (process.env.DELIVER) {
+    ws.slice(0, 6).forEach((w, i) => compareCuts({ buildFeeds, dependentFeedsOf, evalMatches }, w, Number(seedS) * 1000 + i,
+      tag.replace(/\+alias$/, ""), bump, maxS));
+    return;
+  }
   const sets = new Set<string>(), dep = new Set<string>();
   let more = false, fewer = false, notLinked = false, excessAny = false, excessAll = true, maxExcess = 0, lenDiff = false;
   for (const w of ws) {

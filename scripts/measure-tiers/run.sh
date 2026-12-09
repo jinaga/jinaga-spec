@@ -85,3 +85,18 @@ for seed in ${FORK_SEEDS-41 42 43 44}; do
   (cd "$port" && GEN=forks MATCHES=1 "$tsx" "$here/order.mts" "$port" 300 "$seed") > "$out/forks-random-$seed.txt"
   echo "   random forks, seed $seed: $out/forks-random-$seed.txt"
 done
+
+# The dependent cut (docs/tiers.md, T7): what each cut costs (K, feed by
+# feed) and delivers, distinct facts and rows, on seeded graphs that vary the co-occurrence of sibling
+# conditions' witnesses (p = 0, 0.5, 1) and the fan-out (1 to 3), on the
+# corpora, both hand-built files and 100 random T5 and forked specifications
+# from each seed in DELIVER_SEEDS (deliver.mts).
+echo "== what each cut delivers (order.mts, DELIVER=1)"
+(cd "$port" && DELIVER=1 MATCHES=1 "$tsx" "$here/order.mts" "$port" 0 1 $(for c in "${corpora[@]}"; do echo "$out/corpus-$c.jsonl"; done) \
+  "$here/t5-hand.jsonl" "$here/t6-hand.jsonl") > "$out/deliver-corpora.txt"
+echo "   corpora: $out/deliver-corpora.txt"
+for seed in ${DELIVER_SEEDS-51 52}; do
+  (cd "$port" && DELIVER=1 MATCHES=1 "$tsx" "$here/order.mts" "$port" 100 "$seed") > "$out/deliver-random-$seed.txt"
+  (cd "$port" && GEN=forks DELIVER=1 MATCHES=1 "$tsx" "$here/order.mts" "$port" 100 "$seed") > "$out/deliver-forks-$seed.txt"
+  echo "   random, seed $seed: $out/deliver-random-$seed.txt, $out/deliver-forks-$seed.txt"
+done

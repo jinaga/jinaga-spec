@@ -7571,8 +7571,16 @@ the two reads' dependent feeds have the same keys, as a set
 claimed equal up to order or renaming: a writing walks its units in its own
 order. Cover and linkage of the dependent cut are not proved: `Cover.lean`
 and `tierBy_linked` are stated for `dep = false`. Cover is checked on every
-feed vector. That the dependent cut's K is at most the written cut's is
-measured, not proved. That every dependent feed of a read apart is
+feed vector. That the dependent cut's K is at most the written cut's, feed
+by feed, is measured on every corpus, not proved. Neither cut delivers a
+superset of the other's facts (`scripts/measure-tiers/deliver.mts`;
+`docs/tiers.md`, "What each cut costs and delivers"): the written cut
+carries an earlier condition into a later feed and so sends fewer facts
+more often, but its feed for a condition after a restoration carries the
+restored matches along and can send a fact the dependent cut withholds
+(`a:Item[g=g][!E{y:A[item=a][!E{z:A[a=y]}]}][!E{x:A[item=a]}]`, where
+written's `a y z x` sends a `z` that the dependent `a y z[!E x]` holds
+back). A snapshot overstates the written cut's saving. That every dependent feed of a read apart is
 canonical held on every apart writing in the vectors (50 of 50), and is a
 hypothesis of the key statement, decided by `dependentCanonical`.
 
