@@ -190,12 +190,15 @@ const rows: any[] = [];
 // a later match, whether any of its path conditions joins a match in scope:
 // an earlier match of its level or, in a condition or a child, a match of its
 // context (the host, the earlier matches of the host's level, the enclosing
-// unknowns). Renamed apart, a label names one match.
+// unknowns). Renamed apart, a label names one match within a descendant, but
+// sibling child specifications may share one, and an error names only its
+// label: a label at several places is classified at each, and reported as
+// ambiguous if the places disagree.
 function forkKind(spec: any, e: any): string {
-    const where = new Map<string, { kind: string; index: number; inScope: string[] }>();
+    const where = new Map<string, { kind: string; index: number; inScope: string[] }[]>();
     const walk = (kind: string, ms: any[], context: string[]) => ms.forEach((m: any, i: number) => {
         const earlier = ms.slice(0, i).map((x: any) => x.unknown.name);
-        where.set(m.unknown.name, { kind, index: i, inScope: [...context, ...earlier] });
+        where.set(m.unknown.name, [...(where.get(m.unknown.name) ?? []), { kind, index: i, inScope: [...context, ...earlier] }]);
         for (const c of m.conditions)
             if (c.type !== "path") walk("condition", c.matches, [...context, ...earlier, m.unknown.name]);
     });
@@ -209,13 +212,15 @@ function forkKind(spec: any, e: any): string {
     walk("top", spec.matches, []);
     walkProjection(spec.projection, spec.matches.map((m: any) => m.unknown.name));
     if (e.clause === "namesOnlyHost") return "condition names a label out of its scope";
-    const w = where.get(e.label);
-    if (!w) return e.clause;
-    if (e.names.length === 0) return `${w.kind}: a match with no path condition`;
-    if (w.index === 0) return `${w.kind}: first match joins none of its targets`;
-    return e.names.some((n: string) => w.inScope.includes(n))
-        ? `${w.kind}: later match joins a label out of scope`
-        : `${w.kind}: later match joins no match in scope`;
+    const ws = where.get(e.label);
+    if (!ws) return e.clause;
+    const kinds = new Set(ws.map(w =>
+        e.names.length === 0 ? `${w.kind}: a match with no path condition`
+        : w.index === 0 ? `${w.kind}: first match joins none of its targets`
+        : e.names.some((n: string) => w.inScope.includes(n))
+            ? `${w.kind}: later match joins a label out of scope`
+            : `${w.kind}: later match joins no match in scope`));
+    return kinds.size === 1 ? [...kinds][0] : "ambiguous: sibling children share the label";
 }
 
 for (const line of readFileSync(corpusPath, "utf8").split("\n")) {

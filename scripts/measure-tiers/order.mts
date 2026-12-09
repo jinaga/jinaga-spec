@@ -340,7 +340,9 @@ function check(spec: any, corpus: string, source: string) {
   for (const w of ws) {
     const fs = buildFeeds(clone(w));
     const ex = excessOf(fs, dependentFeedsOf(clone(w)));
-    if (!ex) lenDiff = true;
+    // A writing whose cuts differ in length has no excess to compare, so
+    // excess in every writing is not shown.
+    if (!ex) { lenDiff = true; excessAll = false; }
     else { if (ex.n > 0) excessAny = true; else excessAll = false; maxExcess = Math.max(maxExcess, ex.max); }
     if (!fs.every((f: any) => isLinked(level(f.matches)))) notLinked = true;
     const k = keys(fs);
