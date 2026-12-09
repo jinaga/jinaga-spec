@@ -42,22 +42,10 @@ def Sat (G : Graph) (σ : Env) (ms : List Match) : Prop :=
   ∀ m ∈ ms, (∃ f ∈ G, f.type = m.unknown.type ∧ σ m.unknown.name = some f.id) ∧
     ∀ c ∈ m.conditions, holds G σ m.unknown.name c = true
 
-theorem sat_of_eval {G : Graph} : ∀ {ms : List Match} {S : List Name} {e σ : Env}, ScopedMatches S ms →
-    (names ms).Nodup → (∀ x ∈ names ms, x ∉ S) → σ ∈ evalMatches G e ms → Sat G σ ms
-  | [], _, _, _, _, _, _, _ => nofun
-  | .mk u cs :: rest, S, e, σ, ⟨hcs, hrest⟩, hnd, hS, h => by
-    obtain ⟨f, hf, ht, hc, hr⟩ := mem_evalMatches_cons.mp h
-    simp only [names, List.map_cons, Match.unknown_mk, List.nodup_cons, List.mem_cons, forall_eq_or_imp] at hnd hS
-    have hag : Agree (u.name :: S) (e.bind u.name f.id) σ := fun x hx => (evalMatches_frame hr x fun hm =>
-      (List.mem_cons.1 hx).elim (fun e => hnd.1 (e ▸ hm)) (hS.2 x hm)).symm
-    intro m hm
-    rcases List.mem_cons.1 hm with rfl | hm
-    · simp only [Match.unknown_mk, Match.conditions]
-      refine ⟨⟨f, hf, ht, by rw [← hag _ (.head _)]; simp [Env.bind]⟩, fun c hc' => ?_⟩
-      rw [← holds_agree G c u.name S _ σ ((scopedConditions_iff cs).1 hcs c hc') hag]
-      exact (allHold_eq_all cs ▸ hc : cs.all _ = true) |> List.all_eq_true.1 |> (· c hc')
-    · exact sat_of_eval hrest hnd.2 (fun x hx => by
-        simp only [List.mem_cons, not_or]; exact ⟨fun e => hnd.1 (e ▸ hx), hS.2 x hx⟩) hr m hm
+theorem sat_of_eval {G : Graph} {ms : List Match} {S : List Name} {e σ : Env} (hs : ScopedMatches S ms)
+    (hnd : (names ms).Nodup) (hS : ∀ x ∈ names ms, x ∉ S) (h : σ ∈ evalMatches G e ms) : Sat G σ ms :=
+  have h' := (evalMatches_iff ms S e σ hs hnd hS).1 h
+  fun m hm => ⟨h'.typed m hm, (allHold_iff _).1 (h'.hold m hm)⟩
 
 theorem eval_of_sat {G : Graph} : ∀ {ms : List Match} {S : List Name} {e σ : Env}, ScopedMatches S ms →
     Sat G σ ms → Agree S e σ → ∃ ρ ∈ evalMatches G e ms, Agree (S ++ names ms) σ ρ
@@ -189,10 +177,7 @@ mutual
       obtain ⟨Bs, e, hu, rfl⟩ := (mem_levelComp _ B).1 hB
       refine blocks_scopedRooted Bs (fun p hp T' hT' => ?_) (e ▸ hs)
       have : sizeOf [p.1] ≤ sizeOf ms := sizeOf_unit_le (e ▸ List.mem_map_of_mem hp)
-      have hm : p.1 ∈ ms := e ▸ List.mem_map_of_mem hp
-      obtain ⟨pre, post, hpp⟩ := List.append_of_mem hm
-      rw [hpp] at hr
-      refine ⟨unitComp_scopedRooted p.1 p.2 T' hT' ((rootedMatches_append (a := [p.1])).1 (rootedMatches_append.1 hr).2).1 (hu p hp),
+      refine ⟨unitComp_scopedRooted p.1 p.2 T' hT' (rooted_of_mem hr (e ▸ List.mem_map_of_mem hp)) (hu p hp),
         (unitComp_within _ _ (hu p hp)).2 _ ?_⟩
       obtain ⟨u, cs⟩ := p.1; exact mem_names_level u cs
   termination_by ms => (sizeOf ms, 1)
@@ -341,10 +326,6 @@ theorem Sub.walkQ {R Q : List Match} (h : Sub R Q) (hR : R ≠ []) (hQ : Q ≠ [
   · rw [paths_walkQ, paths_walkQ]; exact h.1.append ((sublist_flatMap _ hS).map _)
   · rw [mem_ncs_walkQ _ hR] at hc; rw [mem_ncs_walkQ _ hQ]
     exact hc.imp (h.2 c) fun hc => (sublist_flatMap _ hS).subset hc
-
-theorem rooted_of_mem {L : List Match} {m : Match} (h : RootedMatches L) (hm : m ∈ L) : RootedMatches [m] := by
-  obtain ⟨a, b, rfl⟩ := List.append_of_mem hm
-  exact ((rootedMatches_append (a := [m])).1 (rootedMatches_append.1 h).2).1
 
 theorem scoped_head {S : List Name} {m : Match} {post : List Match} (h : ScopedMatches S (m :: post)) :
     ScopedMatches S [m] := (scopedMatches_append (ms1 := [m]) (ms2 := post)).1 h |>.1
@@ -529,12 +510,6 @@ theorem cutInv_dep (G0 : List Name) (G : Graph) (env : Env) : CutInv true G0 G e
     exact ⟨hok.covers hQ.1 (List.nodup_append.1 hy.nodup).1 fun x hx => hy.ordinary x (List.mem_append_left _ hx),
       fun N' hN' => LevelCtx.restore hok hE hQ hy hr hN'⟩
 
-theorem segment_descendant {s : Specification} {y : List (List Match) × Projection} (hy : y ∈ s.projection.segments) :
-    (⟨s.given, s.matchList ++ y.1.flatten, y.2⟩ : Specification) ∈ s.descendants :=
-  List.mem_map_of_mem (f := fun x : List Match × Projection => (⟨s.given, s.matchList ++ x.1, x.2⟩ : Specification))
-    (show (y.1.flatten, y.2) ∈ s.projection.paths by
-      rw [paths_segments]; exact List.mem_map_of_mem (f := fun x => (x.1.flatten, x.2)) hy)
-
 /-! ## Every dependent feed of a tier is joined -/
 
 /-- Keeping some of a hooked feed's matches, in order, each scoped after those
@@ -650,7 +625,7 @@ theorem dependent_partner {s : Specification} (hwf : ∀ d ∈ s.descendants, We
     (rootedMatches_flatten (rootedMatches_append.1 (hr _ hdy)).2) (by simpa using hyg) F hF
   have hF'w := (mem_walk false s F').2 ⟨y, hy, hF'⟩
   obtain ⟨x, hx, hF'x⟩ := (mem_walk_false s F').1 hF'w
-  have hdx : (⟨s.given, s.matchList ++ x.1, x.2⟩ : Specification) ∈ s.descendants := List.mem_map_of_mem hx
+  have hdx := mem_descendants hx
   exact ⟨F', hF'w, hsub, hsc, levelFeeds_rootedOnce (hwf _ hdx) (hd _ hdx) (hr _ hdx) F' hF'x⟩
 
 variable {g : Graph} {B : List Fact}

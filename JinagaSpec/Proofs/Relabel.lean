@@ -706,8 +706,7 @@ theorem Specification.collapse_relabel {s : Specification} (h : s.LegalRenaming 
     (List.map_congr_left (g := id) fun l hl => by simp [relabelLabel, h.1 l hl]).trans (List.map_id _)
   have hok : ∀ x ∈ s.projection.paths, RelabelOk (s.labelsIn ++ s.given.map (·.name)) s.given (s.matchList ++ x.1) :=
     fun x hx => by
-      have hm : ({ given := s.given, matchList := s.matchList ++ x.1, projection := x.2 } : Specification) ∈
-          s.descendants := List.mem_map_of_mem hx
+      have hm := mem_descendants hx
       refine ⟨hg, ⟨hd _ hm, wellNamed_declared _ _ (hwf _ hm).wellNamed⟩, (hwf _ hm).inScope, fun y hy => ?_⟩
       rcases List.mem_append.1 hy with hy | hy
       · exact List.mem_append_right _ hy

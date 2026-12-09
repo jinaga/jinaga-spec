@@ -84,13 +84,11 @@ theorem dependentCanonical_iff (s : Specification) : dependentCanonical s = true
 
 theorem hygiene_paths {s : Specification} (hs : s.Apart) {x : List Match × Projection} (hx : x ∈ s.projection.paths)
     {B : List Match} (hB : B ∈ levelComp s.matchList) : Hygiene (s.given.map (·.name)) B [x.1] := by
-  have hd : ({ given := s.given, matchList := s.matchList ++ x.1, projection := x.2 } : Specification) ∈ s.descendants :=
-    List.mem_map_of_mem hx
+  have hd := mem_descendants hx
   simpa using hygiene_comp (hygiene_top (hs.1 _ hd) (hs.2.1 _ hd)) hB
 
 theorem hygiene_level {s : Specification} (hs : s.Apart) : Hygiene (s.given.map (·.name)) [] [s.matchList] := by
-  have hd : ({ given := s.given, matchList := s.matchList ++ [], projection := s.projection } : Specification) ∈
-      s.descendants := List.mem_map_of_mem (mem_paths.2 (.inl rfl))
+  have hd := mem_descendants (s := s) (mem_paths.2 (.inl rfl))
   simpa using hygiene_top (hs.1 _ hd) (hs.2.1 _ hd)
 
 /-- **The dependent feeds do not depend on the writing** (jinaga-spec#156):

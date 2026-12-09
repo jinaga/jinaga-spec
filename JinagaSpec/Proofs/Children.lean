@@ -98,6 +98,14 @@ theorem paths_segments : ∀ p : Projection, p.paths = p.segments.map fun x => (
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children hc
 
+/-- The specification a path of the projection reads is a descendant. -/
+theorem mem_descendants {s : Specification} {x : List Match × Projection} (hx : x ∈ s.projection.paths) :
+    (⟨s.given, s.matchList ++ x.1, x.2⟩ : Specification) ∈ s.descendants := List.mem_map_of_mem hx
+
+theorem segment_descendant {s : Specification} {y : List (List Match) × Projection} (hy : y ∈ s.projection.segments) :
+    (⟨s.given, s.matchList ++ y.1.flatten, y.2⟩ : Specification) ∈ s.descendants :=
+  mem_descendants (by rw [paths_segments]; exact List.mem_map_of_mem (f := fun x => (x.1.flatten, x.2)) hy)
+
 theorem segments_ne_nil (p : Projection) : p.segments ≠ [] := by
   rw [Projection.segments]; exact List.cons_ne_nil _ _
 
@@ -307,17 +315,14 @@ theorem feedsBy_cover {s : Specification} {dep : Bool} (hwf : ∀ d ∈ s.descen
       RootedOnce (s.given.map (·.name)) F)
     (hgiv : ∀ l ∈ s.given, g.has env l = true) (hdel : ∀ id ∈ deliver (buildFeedsBy dep s) (g ++ B) env, Outside B id) :
     ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := by
-  have hpath : ∀ x ∈ s.projection.paths,
-      ({ given := s.given, matchList := s.matchList ++ x.1, projection := x.2 } : Specification) ∈ s.descendants :=
-    fun x hx => List.mem_map_of_mem hx
   have hgivG : ∀ l ∈ s.given, (g ++ B).has env l = true := fun l hl => (has_settled henv l).symm ▸ hgiv l hl
   have hall := feedsOf_settled hroot hf henv fun f hf id hid => hdel id (List.mem_flatMap.mpr ⟨f, hf, hid⟩)
   intro r
   simp only [Specification.Reads, List.all_eq_true.mpr hgiv, List.all_eq_true.mpr hgivG, true_and]
-  refine reads_congr _ _ _ (fun x hx => hd _ (hpath x hx)) (fun x hx => ?_) r
+  refine reads_congr _ _ _ (fun x hx => hd _ (mem_descendants hx)) (fun x hx => ?_) r
   rw [paths_segments] at hx
   obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
-  have hdy := hpath _ (by rw [paths_segments]; exact List.mem_map_of_mem hy)
+  have hdy := segment_descendant hy
   exact walk_cover (hwf _ hdy).inScope ⟨hd _ hdy, wellNamed_declared _ _ (hwf _ hdy).wellNamed⟩ (hr _ hdy) hf henv I hC
     (fun F hF => (mem_walk dep s F).2 ⟨y, hy, hF⟩) hall
 
@@ -338,7 +343,7 @@ theorem feeds_cover {s : Specification} (hwf : ∀ d ∈ s.descendants, WellForm
     ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r :=
   feedsBy_cover hwf hd hr hf henv (cutInv_false _ _ _) trivial (fun F hF => by
     obtain ⟨x, hx, hF⟩ := (mem_walk_false s F).1 hF
-    have hdx : (⟨s.given, s.matchList ++ x.1, x.2⟩ : Specification) ∈ s.descendants := List.mem_map_of_mem hx
+    have hdx := mem_descendants hx
     exact levelFeeds_rootedOnce (hwf _ hdx) (hd _ hdx) (hr _ hdx) F hF) hgiv hdel
 
 /-- **Eventual consistency.** A replica that has paged every feed of `s` until a

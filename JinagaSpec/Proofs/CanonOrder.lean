@@ -1056,7 +1056,7 @@ theorem canonOrder_descendants {s : Specification} (h : ∀ d ∈ s.descendants,
   intro d' hd'
   obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hd'
   obtain ⟨x, hx, hc, hl⟩ := paths_canon _ s.projection _ hy
-  have hdx := List.mem_map_of_mem (f := fun x => ({ given := s.given, matchList := s.matchList ++ x.1, projection := x.2 } : Specification)) hx
+  have hdx := mem_descendants hx
   obtain ⟨hwf, hdl⟩ := h _ hdx
   obtain ⟨⟨s1, w1, d1⟩, r1, n1, -⟩ := chain_fit (.cons s.matchList hc) ⟨hwf.inScope, hwf.wellNamed, hdl⟩ (fun _ h => h)
     (wellNamed_declared _ _ hwf.wellNamed)

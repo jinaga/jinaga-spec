@@ -446,8 +446,7 @@ def Specification.ApartLevels (s : Specification) : Prop :=
   ∀ x ∈ s.projection.paths, ApartFrom (s.given.map (·.name)) (s.matchList ++ x.1)
 
 theorem Specification.Apart.levels {s : Specification} (hs : s.Apart) : s.ApartLevels := fun x hx => by
-  have hd : ({ given := s.given, matchList := s.matchList ++ x.1, projection := x.2 } : Specification) ∈ s.descendants :=
-    List.mem_map_of_mem hx
+  have hd := mem_descendants hx
   exact ⟨hs.2.1 _ hd, wellNamed_declared _ _ (hs.1 _ hd).wellNamed⟩
 
 theorem orderedNames_ctx (rank : Name → Nat) {several : Bool} {ctx X A ts : List Name} {L : List Match}

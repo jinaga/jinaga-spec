@@ -1082,6 +1082,13 @@ theorem negativesOf_rooted {N : List Match} (hr : RootedMatches N) : ∀ ns ∈ 
   obtain ⟨m, hm, hn⟩ := List.mem_flatMap.mp hns
   exact (flatten_rooted N hr).2 m hm ns hn
 
+/-- Each match of a rooted level keeps a path condition. -/
+theorem hasPath_level {N : List Match} (hr : RootedMatches N) : ∀ m ∈ level N, HasPath m := fun m hm => by
+  obtain ⟨m0, hm0, rfl⟩ := List.mem_map.mp hm
+  obtain ⟨c, hc, hp⟩ := (flatten_rooted N hr).1 m0 hm0
+  obtain ⟨u, cs⟩ := m0
+  exact ⟨c, List.mem_filter.mpr ⟨hc, hp⟩, hp⟩
+
 theorem Rooted.append {G0 : List Name} {Q N : List Match} (h : Rooted G0 Q) (hsc : ScopedMatches (G0 ++ names Q) N)
     (hr : RootedMatches N) : Rooted G0 (Q ++ level N) := by
   refine ⟨?_, fun m hm => ?_⟩
@@ -1093,12 +1100,7 @@ theorem Rooted.append {G0 : List Name} {Q N : List Match} (h : Rooted G0 Q) (hsc
     rcases List.mem_append.mp hx with hx | hx
     · exact Or.inr hx
     · exact Or.inl (by rw [← names, names_paths]; exact hx)
-  · rcases List.mem_append.mp hm with hm | hm
-    · exact h.2 m hm
-    · obtain ⟨m0, hm0, rfl⟩ := List.mem_map.mp hm
-      obtain ⟨c, hc, hp⟩ := (flatten_rooted N hr).1 m0 hm0
-      obtain ⟨u, cs⟩ := m0
-      exact ⟨c, List.mem_filter.mpr ⟨hc, hp⟩, hp⟩
+  · exact (List.mem_append.mp hm).elim (h.2 m) (hasPath_level hr m)
 
 theorem paths_addLast {c : Condition} (hc : c.isPath = false) :
     ∀ Q : List Match, (addLast c Q).map Match.paths = Q.map Match.paths

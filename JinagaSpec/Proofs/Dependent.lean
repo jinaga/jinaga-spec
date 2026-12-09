@@ -345,12 +345,6 @@ theorem keep_eq {G0 : List Name} {P : List Match} {Bs : List (Match × List Matc
   exact ⟨fun ⟨v, hv, hxv⟩ => (eq_of_nodup_flatMap (declared_flatMap _ ▸ hpre) hp1 (needed_sub hv) hxp hxv) ▸ hv,
     fun h => ⟨_, h, hxp⟩⟩
 
-theorem keep_blocks {G0 : List Name} {P : List Match} {Bs : List (Match × List Match)} {m : Match} {post : List Match}
-    (h : Hygiene G0 P [Bs.map (·.1) ++ m :: post]) (hu : ∀ p ∈ Bs, p.2 ∈ unitComp p.1) (x : Match) :
-    x ∈ (P ++ (Bs.map (·.2)).flatten).filter (fun x => (declaredMatches (needed m (Bs.map (·.1)))).contains x.unknown.name) ↔
-      ∃ b ∈ (Bs.filter fun p => (declaredMatches (needed m (Bs.map (·.1)))).contains p.1.unknown.name).map (·.2), x ∈ b := by
-  rw [keep_eq h hu, List.mem_flatten]
-
 /-- **A level written again emits related excluding feeds**, cut at what each
 condition depends on: each feed of one has a partner in the other. -/
 theorem exclusions_corr : ∀ (ms ms' X X' P P' : List Match) (G0 G0' : List Name), Corr RM ms ms' →
@@ -445,7 +439,8 @@ theorem exclusions_corr : ∀ (ms ms' X X' P P' : List Match) (G0 G0' : List Nam
         ((hc.filter fun r r' hrr => by
           rw [Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, hrr.1.1, htq.2.1]).map (s := StRel)
             fun r r' hrr => ⟨hrr.1.2.2, hrr.2⟩).both
-      refine (hX.append (levelRel_blocks (keep_blocks (e ▸ hy) hu) (keep_blocks (e'' ▸ hy') fun p hp => (hR p hp).1)
+      refine (hX.append (levelRel_blocks (fun _ => by rw [keep_eq (e ▸ hy) hu, List.mem_flatten])
+        (fun _ => by rw [keep_eq (e'' ▸ hy') fun p hp => (hR p hp).1, List.mem_flatten])
         ⟨fun b hb => ?_, fun b' hb' => ?_⟩)).append (levelRel_of_corr (corr_level (.cons hr .nil)))
       · obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hb
         obtain ⟨hp, hk⟩ := List.mem_filter.1 hp
