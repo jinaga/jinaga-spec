@@ -1,0 +1,105 @@
+{"writtenEqualsCanonical": true,
+ "text":
+ "(g: Group [\n    E {\n        d: Close [\n            d->group: Group = g\n            !E {\n                o: Reopen [\n                    o->close: Close = d\n                ]\n            }\n        ]\n    }\n]) {\n    a: Item [\n        a->group: Group = g\n    ]\n} => a\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"},
+    "conditions":
+    [{"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "g"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Reopen", "name": "o"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Close", "name": "close"}],
+              "labelRight": "d"}]}],
+          "exists": false}]}],
+      "exists": true}]}]},
+ "source": "jinaga.js storageConformanceInterleavingSpec.ts",
+ "renamed":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Group", "name": "given"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "given"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Reopen", "name": "o"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Close", "name": "close"}],
+              "labelRight": "d"}]}],
+          "exists": false}]}],
+      "exists": true}]},
+   {"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "given"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "reducedBridged": false,
+ "name": "given-condition-nested",
+ "keysAsReduced": true,
+ "gated":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Group", "name": "given"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "given"},
+         {"type": "existential",
+          "matches":
+          [{"unknown": {"type": "Reopen", "name": "o"},
+            "conditions":
+            [{"type": "path",
+              "rolesRight": [],
+              "rolesLeft": [{"predecessorType": "Close", "name": "close"}],
+              "labelRight": "d"}]}],
+          "exists": false}]}],
+      "exists": true}]},
+   {"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "given"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "gateChain": true,
+ "errors": [],
+ "description":
+ "A positive condition on the given whose level has a negative condition of its own: a closure not reopened.",
+ "bridged": true,
+ "apart": true}
