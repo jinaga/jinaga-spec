@@ -1307,6 +1307,144 @@ of child specifications' levels, fails `nested-level-reordered` and
 
 The other four dependent mutants are unchanged (`docs/findings.md`).
 
+## T8: the dependent cut covers the read
+
+T7 proved that the dependent cut (`dependentFeeds = buildFeedsBy true`) does
+not depend on the writing, and left open whether it serves the read. This
+stage proves that it covers the read and that its feeds of a forked read are
+joined. Reads still cut as written.
+
+### What is proved (`Proofs/DependentCover.lean`)
+
+* `dependentFeeds_cover`: a replica `g` that holds the givens and every fact
+  the dependent feeds deliver on `g ++ B` reads what `g ++ B` reads, the
+  results of child specifications included. The hypotheses are exactly
+  `feeds_cover`'s: each descendant `WellFormed`, `DistinctLabels` and
+  `RootedMatches`, `B` fresh to `g`, `env` settled, the givens in `g`.
+* `tierBy_dependent_linked`: if `s.TierBy several forks` and every
+  descendant is `WellFormed` and `DistinctLabels` (both in `s.Apart`), every
+  feed of `dependentFeeds s` is `Linked` (`isLinked`). For the forked tier
+  that is `isForked`.
+* The cover proof is one proof for both cuts. `feedsBy_cover`
+  (`Proofs/Children.lean`) and `walk_cover` (`Proofs/Cover.lean`) take the cut
+  as `dep : Bool` and ask one thing of it, `CutInv`: each excluding feed
+  covers its condition where the cover argument reads it (`CutCovers`:
+  every witness of the condition at a tuple of the feed so far is a tuple of
+  the excluding feed). `cutInv_false` gives it for the written cut, where
+  the excluding feed is the feed so far, so `feeds_cover` is now
+  `feedsBy_cover` with `cutInv_false`, its statement unchanged.
+  `cutInv_dep` gives it for the dependent cut.
+* `cutInv_dep` rests on `LevelCtx.unit`. A unit's cut keeps some of the
+  feed so far, in order, each match with its path conditions, and some of
+  its existential conditions (`Sub`); it is scoped from the givens; and the
+  condition is scoped after it (`CutOK`). Then every tuple of the feed so
+  far restricts to a tuple of the cut (`restrict`), so the cut covers the
+  condition (`CutOK.covers`). The cut is scoped because a kept unit uses no
+  label of a unit dropped (`kept_scoped`): a label a match uses and does not
+  declare is one it names freely (`used_free`), so the match needs that
+  label's match (`needs_of_used`), and `needed` is closed under needing
+  (`mem_needed`). `keep_eq` states what the cut keeps of the partial feed
+  as a list: the blocks of the units the unit needs, in order.
+* `excluding_rootedOnce` and `walk_rootedOnce`: every dependent feed is
+  rooted and binds each label once, none a given, which `feedsBy_cover`
+  needs of every feed it reads.
+* Joins (`excluding_partner`, `walk_partner`): each dependent feed keeps
+  some of a feed cut as written (`Sub`), and is scoped. A hooked feed keeps
+  hooked under that (`hooked_sublist`, `hooked_of_sub`): a kept match's path
+  condition names a match before it in the written feed, that label is in
+  the kept feed's scope, and it is not a given, so it is a kept match before
+  it. `tierBy_walk_hooked` gives the written feed hooked.
+
+Not proved:
+
+* That every dependent feed of a read apart is canonical, the hypothesis of
+  `dependentReadKeys_reorders`. Still screened (`check-feeds dependent`, ten
+  seeds of 200 specifications, about 4,500 writings apart, no
+  counterexample). The canonical check reads labels declared at any depth
+  (`bindsOnceDeep`), and the cover proof tracks only a feed's own matches.
+* Cover of a read with a match that has no path condition. `feeds_cover`
+  does not claim it of the written cut either.
+* The dependent cut's K against the written cut (measured in T7, never
+  higher).
+
+### Decisions, with their reasons
+
+* **Cover proved for the cut, not reduced to the written cut.** The
+  dependent feeds deliver strictly less than the written ones: an excluding
+  feed that drops a match the condition does not need no longer delivers
+  that match's facts, and no other feed may. So cover of the dependent cut
+  does not follow from cover of the written cut's deliveries. The written
+  proof reads an excluding feed in one place, where the first failing
+  condition is checked; there it needs only that the feed covers the
+  condition. That one requirement became `CutInv`, and everything else in
+  `Proofs/Cover.lean` was generalized over `dep` without change of argument.
+* **Joins reduced to the written cut.** The kept matches of a dependent
+  feed are scoped, so each one's path condition names a kept match. That
+  makes hookedness pass from the written feed to the dependent one, and the
+  tier theorems' `Hangs` induction is not repeated for the new cut.
+* **Rootedness carried in the walk's invariant.** `CutInv.next`, which
+  enters the next child segment, now also receives that segment's
+  `RootedMatches`. One invariant (`LevelCtx`) then gives both the cut's
+  cover and every feed's rootedness. The extra hypothesis costs nothing:
+  `feeds_cover` already assumes every descendant rooted.
+* **`tierBy_dependent_linked` assumes the read well formed with distinct
+  labels**, which `tierBy_linked` does not. The cut is computed from
+  `needed`, which is the dependency closure only on scoped levels whose
+  labels are declared once. Every read the replicator serves is apart, and
+  `isApart` decides both.
+* **The screen.** Cover and joins left `check-feeds dependent`. A guard
+  that screened cover only on reads with an unrooted match ran on none of
+  ~4,500 writings across ten seeds: the generator never makes one. So the
+  screen now checks canonicity alone.
+
+### Is the dependent cut fit to replace `buildFeeds` for reads?
+
+For what a read needs of its feeds, yes. It covers the read under the
+hypotheses the written cut needs, and its feeds of a forked read are joined.
+It does not depend on the writing (T7). The open hypothesis is that its
+feeds are canonical, which keeps key equality across writings conditional.
+That is screened, with no counterexample, and `dependentCanonical` decides it
+per read.
+
+Switching would change:
+
+* **Feed identities.** An excluding feed that drops matches has another
+  `feedKey` and `readKey`, so every read with such a condition gets new feed
+  hashes. Bookmarks for those feeds start over in jinaga.js and
+  jinaga-server.
+* **`Rule.writingFeeds` and `Rule.established`** (`Content.lean`). Both are
+  built from `writtenFeeds`, which is `buildFeeds` of the read renamed
+  apart. Their classes would change, and with them what the content proofs
+  (`content_own`, `content_equivalent`, `feed_own`) are about. Whether
+  each still holds has not been checked.
+* **The tier theorems stated on `buildFeeds`.** These include
+  `tierBy_linked`, `tierBy_hooked`, `tierBy_productFree`, `tierBy_cover`,
+  `chain_tier`, `chain_canonFeeds`, `gate_tier`,
+  `buildFeeds_consistent`/`appendOnly` (`Contested.lean`),
+  `buildFeeds_relabel`/`legal`, `buildFeeds_positivesLast`,
+  `buildFeeds_nodup` and `mem_buildFeeds`. 22 files of `Proofs/` mention
+  `buildFeeds`. Each would need restating for `dependentFeeds`, or a proof
+  that it transfers. Cover and joins now transfer.
+* **The ports and vectors.** `walkFeeds` in `ports/typescript/feed-builder.ts`
+  would call `walkFeedsBy(true, …)` (`dependentFeedsOf` exists). Each feed
+  vector's expected feeds and keys would be regenerated, and jinaga.js's
+  `buildFeeds` changed to match before its conformance job could pass.
+
+### The hypotheses and their checks
+
+No new hypothesis. `dependentFeeds_cover` uses `feeds_cover`'s, and
+`tierBy_dependent_linked` uses `s.TierBy` and two of `s.Apart`'s three, all
+with checks, ports and negative vectors already listed (T6 and the table
+under T7).
+
+**Mutants.** The statement of `dependentFeeds_cover` rules out every cut
+that keeps less than its condition needs. The existing dependent mutants
+(`depMutants`, `CheckFeeds.lean`) that keep less are among them: only the
+matches the unit names; a needed match without its states; only the
+condition's match of the unit; a child's cut with only what its unit needs
+of the parent feed; within a unit, only the enclosing matches' states. All
+eleven are still caught by named vectors (`check-feeds mutants`).
+
 ## The expression record
 
 How many specifications each tier accepts, of those `buildFeeds` accepts

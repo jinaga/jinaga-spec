@@ -7614,6 +7614,36 @@ of the units the unit needs (`keep_blocks`), and those are the same in
 every writing (`needed_corr_imp`). `DependentRel` reuses `PositivesLast`'s
 `flattenConditions_eq` instead of restating it. 2,125 lines over six files.
 
+
+### The dependent cut covers the read (jinaga-spec#165, T8, 2026-12-09)
+
+**Proved.** A replica that holds what `dependentFeeds` delivers reads what
+the replicator reads, child specifications included, under exactly
+`feeds_cover`'s hypotheses (`dependentFeeds_cover`). Every dependent feed of
+a tier apart is joined (`tierBy_dependent_linked`).
+
+**How.** The cover proof was made one proof over the cut. It reads an
+excluding feed in one place only: where the first condition that fails is
+checked, and there it needs the feed to cover the condition (`CutCovers`).
+`CutInv` asks that of a cut. The written cut has it trivially
+(`cutInv_false`), so `feeds_cover` kept its statement. The dependent cut
+has it because each cut keeps some of the feed so far (`Sub`), is scoped
+from the givens, and has its condition scoped after it (`CutOK`). Scoping
+is the substance: a kept unit uses no label of a dropped one, because a
+label a match uses and does not declare is one it names freely, and
+`needed` is closed under naming. Joins follow from the written cut's: a
+scoped feed that keeps some of a hooked feed's matches is hooked.
+
+**What it does not say.** That every dependent feed of a read apart is
+canonical, which `dependentReadKeys_reorders` assumes. It is still screened
+(`check-feeds dependent`, now that alone). Nor cover of a read with an
+unrooted match, which the written cut's theorem does not claim either; the
+screen's generator never produced one, so the cover screen had nothing left
+to check and was removed.
+
+**Rejected.** Deriving the dependent cut's cover from the written cut's.
+The dependent feeds deliver strictly less: an excluding feed that drops a
+match its condition does not need no longer delivers that match's facts.
 ## Where the proof effort went
 
 | file | what it proves |

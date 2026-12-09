@@ -521,6 +521,18 @@ last checked; check the issue before acting on one.
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
 
+- jinaga-spec#165 T8, the dependent cut covers the read (2026-12-09), on
+  `claude/zealous-rubin-dxp9dk-t8-cover`, stacked on T7. Proved: a replica
+  holding what `dependentFeeds` delivers reads the read, under
+  `feeds_cover`'s hypotheses (`dependentFeeds_cover`); every dependent feed
+  of a tier apart is joined (`tierBy_dependent_linked`). The cover proof is
+  one proof over the cut (`feedsBy_cover`, `walk_cover`, `CutInv`);
+  `feeds_cover` is its written case, its statement unchanged. Not proved:
+  that every dependent feed of a read apart is canonical (still screened by
+  `check-feeds dependent`, now that alone). Reads still cut as written:
+  switching is the maintainer's decision, and what it would change is listed
+  in `docs/tiers.md`, T8.
+
 - jinaga-spec#165 T7, the dependent cut (2026-12-09), on
   `claude/zealous-rubin-dxp9dk-t7-dependent`, merged with T6. Proved: every
   writing apart that reorders a read apart (`Specification.Reorders`,
