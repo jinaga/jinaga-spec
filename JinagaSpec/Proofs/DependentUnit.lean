@@ -20,7 +20,7 @@ mutual
     | [] => []
     | .mk u cs :: rest =>
       let p := declaredMatches (needed (.mk u cs) before)
-      (.mk u (cs.filter (!isLift ·)), p) ::
+      (.mk u (cs.filter (!·.isPositive)), p) ::
         ((pairsC cs).map (fun q => (q.1, p ++ [u.name] ++ q.2)) ++ pairsM (before ++ [.mk u cs]) rest)
 
   def pairsC : List Condition → List (Match × List Name)
@@ -47,17 +47,17 @@ mutual
       simp [Function.comp_def, List.append_assoc]
 
   theorem zip_priorConditions : ∀ (outer : List Name) (cs : List Condition),
-      (priorConditions outer cs).length = (cs.flatMap liftOf).length ∧
-        (cs.flatMap liftOf).zip (priorConditions outer cs) = (pairsC cs).map (withOuter outer)
+      (priorConditions outer cs).length = (cs.flatMap liftedOf).length ∧
+        (cs.flatMap liftedOf).zip (priorConditions outer cs) = (pairsC cs).map (withOuter outer)
     | _, [] => by simp [priorConditions, pairsC]
     | outer, .path _ :: cs => by
-      simpa [priorConditions, pairsC, liftOf] using zip_priorConditions outer cs
+      simpa [priorConditions, pairsC, liftedOf] using zip_priorConditions outer cs
     | outer, .existential false _ :: cs => by
-      simpa [priorConditions, pairsC, liftOf] using zip_priorConditions outer cs
+      simpa [priorConditions, pairsC, liftedOf] using zip_priorConditions outer cs
     | outer, .existential true ms :: cs => by
       obtain ⟨hl1, hz1⟩ := zip_priorMatches outer [] ms
       obtain ⟨hl2, hz2⟩ := zip_priorConditions outer cs
-      simp only [priorConditions, pairsC, List.flatMap_cons, liftOf, List.length_append, hl1, hl2, true_and]
+      simp only [priorConditions, pairsC, List.flatMap_cons, liftedOf, List.length_append, hl1, hl2, true_and]
       rw [List.zip_append hl1.symm, hz1, hz2, List.map_append]
 end
 
@@ -90,7 +90,7 @@ theorem pairsC_eq : ∀ cs : List Condition, pairsC cs = cs.flatMap pairOf
 
 /-- A unit's entries, given the labels of what it needs. -/
 def unitPairs (D : List Name) : Match → List (Match × List Name)
-  | .mk u cs => (.mk u (cs.filter (!isLift ·)), D) :: (pairsC cs).map (fun q => (q.1, D ++ [u.name] ++ q.2))
+  | .mk u cs => (.mk u (cs.filter (!·.isPositive)), D) :: (pairsC cs).map (fun q => (q.1, D ++ [u.name] ++ q.2))
 
 /-- The matches before `m` in a level whose labels are told apart. -/
 abbrev before (ms : List Match) (m : Match) : List Match := ms.takeWhile (·.unknown.name != m.unknown.name)
@@ -144,7 +144,7 @@ theorem pairs_corr : ∀ (ms ms' : List Match) (S S' : List Name), Corr RM ms ms
         declared_needed_imp h.rmSymm (rm_symm _ _ hr) e' e hf' hf hn' x⟩
     obtain ⟨u, cs⟩ := m; obtain ⟨u', cs'⟩ := m'
     obtain ⟨rfl, hc⟩ := rm_iff.1 hr
-    refine .cons ⟨rm_iff.2 ⟨rfl, hc.filter fun _ _ h => by rw [h.isLift]⟩, hD⟩ ?_
+    refine .cons ⟨rm_iff.2 ⟨rfl, hc.filter fun _ _ h => by rw [h.isPositive]⟩, hD⟩ ?_
     refine Corr.map (r := PR) ?_ fun q q' ⟨h1, h2⟩ => ⟨h1, fun x => by simp only [List.mem_append, hD, h2]⟩
     rw [pairsC_eq, pairsC_eq]
     refine hc.flatMap' fun c hcm c' hc'm hrc => ?_

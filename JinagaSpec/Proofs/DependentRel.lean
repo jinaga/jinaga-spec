@@ -1,5 +1,6 @@
 import JinagaSpec.Proofs.DependentWalk
 import JinagaSpec.Proofs.FormRewrites
+import JinagaSpec.Proofs.PositivesLast
 
 /-!
 # Writings, related element by element and reordered
@@ -264,32 +265,13 @@ theorem Corr.rmSymm {ms ms' : List Match} (h : Corr RM ms ms') : Corr RM ms' ms 
 
 /-! ## What the walk reads of a level written again -/
 
-/-- A positive condition, which flattening joins into its level. -/
-def isLift : Condition → Bool
-  | .existential true _ => true
-  | _ => false
-
-/-- What flattening joins of a condition into the level. -/
-def liftOf : Condition → List Match
-  | .existential true ms => flatten ms
-  | _ => []
-
 /-- A negative condition, as a list of its level. -/
 def negOf : Condition → List (List Match)
   | .existential false ms => [ms]
   | _ => []
 
-theorem flattenConditions_eq : ∀ cs : List Condition,
-    flattenConditions (fun _ => true) cs = (cs.filter (!isLift ·), cs.flatMap liftOf)
-  | [] => by simp [flattenConditions]
-  | c :: cs => by
-    rw [flattenConditions_cons, flattenConditions_eq cs]
-    cases c with
-    | path => rfl
-    | existential e ms => cases e <;> rfl
-
 theorem flatten_cons_eq (u : Label) (cs : List Condition) (rest : List Match) :
-    flatten (.mk u cs :: rest) = .mk u (cs.filter (!isLift ·)) :: (cs.flatMap liftOf ++ flatten rest) := by
+    flatten (.mk u cs :: rest) = .mk u (cs.filter (!·.isPositive)) :: (cs.flatMap liftedOf ++ flatten rest) := by
   rw [flatten, flattenMatches_cons, flattenConditions_eq]
 
 theorem flatten_eq_flatMap : ∀ ms : List Match, flatten ms = ms.flatMap fun m => flatten [m]
@@ -305,7 +287,7 @@ theorem negatives_eq : ∀ m : Match, m.negatives = m.conditions.flatMap negOf
     | path => rfl
     | existential e ms => cases e <;> rfl
 
-theorem RC.isLift {c c' : Condition} (h : RC c c') : isLift c = isLift c' := by
+theorem RC.isPositive {c c' : Condition} (h : RC c c') : c.isPositive = c'.isPositive := by
   cases c with
   | path => rw [rc_path.1 h]
   | existential e => obtain ⟨_, rfl, -⟩ := rc_existential.1 h; cases e <;> rfl
@@ -315,7 +297,7 @@ theorem corr_flatten_one : ∀ (m m' : Match), RM m m' → Corr RM (flatten [m])
   | .mk u cs, .mk u' cs', h => by
     obtain ⟨rfl, hc⟩ := rm_iff.1 h
     rw [flatten_cons_eq, flatten_cons_eq]
-    refine .cons (rm_iff.2 ⟨rfl, hc.filter fun _ _ h => by rw [h.isLift]⟩) ?_
+    refine .cons (rm_iff.2 ⟨rfl, hc.filter fun _ _ h => by rw [h.isPositive]⟩) ?_
     simp only [flatten, flattenMatches, List.append_nil]
     refine hc.flatMap' fun c hcm c' _ h => ?_
     cases c with
@@ -325,7 +307,7 @@ theorem corr_flatten_one : ∀ (m m' : Match), RM m m' → Corr RM (flatten [m])
       cases e with
       | false => exact .nil
       | true =>
-        simp only [liftOf]
+        simp only [liftedOf]
         rw [flatten_eq_flatMap ms, flatten_eq_flatMap ms']
         exact hr.flatMap' fun x hx x' _ hxx => corr_flatten_one x x' hxx
 termination_by m => sizeOf m

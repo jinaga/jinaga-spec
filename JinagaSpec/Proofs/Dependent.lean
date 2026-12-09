@@ -200,9 +200,9 @@ mutual
 end
 
 /-- The units before `m` handed on keep the walk's hygiene. -/
-theorem hygiene_units {G0 : List Name} {m : Match} {post : List Match} :
+theorem hygiene_units {G0 : List Name} {rest : List Match} :
     ∀ (P : List Match) (Bs : List (Match × List Match)), (∀ p ∈ Bs, p.2 ∈ unitComp p.1) →
-      Hygiene G0 P [Bs.map (·.1) ++ m :: post] → Hygiene G0 (P ++ (Bs.map (·.2)).flatten) [m :: post]
+      Hygiene G0 P [Bs.map (·.1) ++ rest] → Hygiene G0 (P ++ (Bs.map (·.2)).flatten) [rest]
   | P, [], _, h => by simpa using h
   | P, (u, B) :: Bs, hu, h => by
     obtain ⟨hw, hg⟩ := unitComp_within u B (hu _ (.head _))
@@ -481,5 +481,100 @@ theorem exclusions_corr : ∀ (ms ms' X X' P P' : List Match) (G0 G0' : List Nam
       exact ⟨F', (mem_levelFeeds_dep _ _ _ _ _).2 ⟨Bs', m', post', e'', fun p hp => (hR p hp).1,
         (mem_negFeeds_dep _ _ _ (by simp [level_ne_nil]) _).2 ⟨_, _, _, by simpa using en', hw', .inr ⟨n', hn'', hF'⟩⟩⟩, hrF⟩
 termination_by ms => sizeOf ms
+
+/-! ## The dependent feeds of a specification written again -/
+
+theorem reorders_corr {ms ms' : List Match} : (∃ l, ReordersMatches ms l ∧ l.Perm ms') ↔ Corr RM ms ms' :=
+  (corr_iff_reorders reordersMatches_iff).symm
+
+mutual
+  theorem reordersProjection_symm : ∀ p p', ReordersProjection p p' → ReordersProjection p' p
+    | .fact _, .fact _, h => by simp only [ReordersProjection] at h ⊢; exact h.symm
+    | .composite cs, .composite cs', h => by
+      simp only [ReordersProjection] at h ⊢; exact reordersComponents_symm cs cs' h
+    | .fact _, .composite _, h | .composite _, .fact _, h => by simp [ReordersProjection] at h
+
+  theorem reordersComponents_symm : ∀ cs cs', ReordersComponents cs cs' → ReordersComponents cs' cs
+    | [], [], _ => by simp [ReordersComponents]
+    | [], c :: _, h | c :: _, [], h => by cases c <;> simp [ReordersComponents] at h
+    | c :: cs, c' :: cs', h => by
+      cases c <;> cases c' <;> simp only [ReordersComponents] at h ⊢ <;>
+        first
+        | exact h.elim
+        | exact ⟨h.1.symm, reordersComponents_symm cs cs' h.2⟩
+        | exact ⟨h.1.symm, reorders_corr.2 (reorders_corr.1 h.2.1).rmSymm,
+            reordersProjection_symm _ _ h.2.2.1, reordersComponents_symm cs cs' h.2.2.2⟩
+end
+
+/-- A child specification of a projection written again, and its partner. -/
+theorem children_rel : ∀ (cs cs' : List Component), ReordersComponents cs cs' →
+    ∀ c ∈ (Projection.composite cs).children, ∃ c' ∈ (Projection.composite cs').children,
+      Corr RM c.1 c'.1 ∧ ReordersProjection c.2 c'.2
+  | [], [], _, c, hc => by simp [Projection.children] at hc
+  | [], c :: _, h, _, _ | c :: _, [], h, _, _ => by cases c <;> simp [ReordersComponents] at h
+  | a :: cs, a' :: cs', h, c, hc => by
+    have ih : ∀ c ∈ (Projection.composite cs).children, ∃ c' ∈ (Projection.composite (a' :: cs')).children,
+        Corr RM c.1 c'.1 ∧ ReordersProjection c.2 c'.2 := fun c hc => by
+      have h' : ReordersComponents cs cs' := by
+        cases a <;> cases a' <;> simp only [ReordersComponents] at h <;> first | exact h.elim | exact h.2 | exact h.2.2.2
+      obtain ⟨c', hc', hr⟩ := children_rel cs cs' h' c hc
+      refine ⟨c', ?_, hr⟩
+      simp only [Projection.children, List.filterMap_cons] at hc' ⊢; split <;> simp_all
+    cases a with
+    | specification n ms p =>
+      cases a' with
+      | specification n' ms' p' =>
+        simp only [ReordersComponents] at h
+        simp only [Projection.children, List.filterMap_cons, List.mem_cons] at hc
+        rcases hc with rfl | hc
+        · exact ⟨(ms', p'), by simp [Projection.children], reorders_corr.1 h.2.1, h.2.2.1⟩
+        · exact ih c hc
+      | _ => simp [ReordersComponents] at h
+    | _ => exact ih c hc
+
+/-- A level's feeds, and its partner's, related when the continuations are. -/
+theorem levelFeeds_corr {k k' : List Match → List (List Match)} {ms ms' X X' P P' : List Match} {G0 G0' : List Name}
+    (h : Corr RM ms ms') (hy : Hygiene G0 P [ms]) (hy' : Hygiene G0' P' [ms']) (hX : LevelRel id X X')
+    (hk : ∀ B ∈ levelComp ms, ∀ B' ∈ levelComp ms', LevelRel id B B' →
+      ∀ F ∈ k (P ++ B), ∃ F' ∈ k' (P' ++ B'), LevelRel id F F') :
+    ∀ F ∈ levelFeeds true k X P [] ms, ∃ F' ∈ levelFeeds true k' X' P' [] ms', LevelRel id F F' := fun F hF => by
+  rcases (levelFeeds_mem true k X P [] ms F).1 hF with hF | ⟨B, hB, hF⟩
+  · obtain ⟨F', hF', hr⟩ := exclusions_corr ms ms' X X' P P' G0 G0' h hy hy' hX F hF
+    exact ⟨F', (levelFeeds_mem true k' X' P' [] ms' F').2 (.inl hF'), hr⟩
+  · obtain ⟨B', hB', hrB⟩ := levelComp_corr ms ms' h B hB
+    obtain ⟨F', hF', hr⟩ := hk B hB B' hB' hrB F hF
+    exact ⟨F', (levelFeeds_mem true k' X' P' [] ms' F').2 (.inr ⟨B', hB', hF'⟩), hr⟩
+
+theorem hygiene_comp {G0 : List Name} {P ms rest B : List Match} (h : Hygiene G0 P [ms ++ rest]) (hB : B ∈ levelComp ms) :
+    Hygiene G0 (P ++ B) [rest] := by
+  obtain ⟨Bs, rfl, hu, rfl⟩ := (mem_levelComp ms B).1 hB
+  exact hygiene_units P Bs hu h
+
+/-- **A projection written again has related feeds**, after related partial feeds. -/
+theorem projectionFeeds_corr : ∀ (p p' : Projection) (P P' : List Match) (G0 G0' : List Name), ReordersProjection p p' →
+    LevelRel id P P' → (∀ x ∈ p.paths, Hygiene G0 P [x.1]) → (∀ x ∈ p'.paths, Hygiene G0' P' [x.1]) →
+    ∀ F ∈ projectionFeeds true p P, ∃ F' ∈ projectionFeeds true p' P', LevelRel id F F'
+  | p, p', P, P', G0, G0', hr, hP, hy, hy', F, hF => by
+    rw [projectionFeeds] at hF
+    simp only [List.mem_cons, List.mem_flatMap, List.mem_attach, true_and, Subtype.exists] at hF
+    rcases hF with rfl | ⟨c, hc, hF⟩
+    · exact ⟨P', by rw [projectionFeeds]; exact .head _, hP⟩
+    obtain ⟨c', hc', hrc, hrp⟩ : ∃ c' ∈ p'.children, Corr RM c.1 c'.1 ∧ ReordersProjection c.2 c'.2 := by
+      cases p <;> cases p' <;> simp only [ReordersProjection] at hr
+      · simp [Projection.children] at hc
+      all_goals first | exact hr.elim | exact children_rel _ _ hr c hc
+    have := Projection.sizeOf_children hc
+    have hyc : ∀ y ∈ c.2.paths, Hygiene G0 P [c.1 ++ y.1] := fun y hy0 =>
+      hy _ (mem_paths.2 (.inr ⟨c, hc, y, hy0, rfl⟩))
+    have hyc' : ∀ y ∈ c'.2.paths, Hygiene G0' P' [c'.1 ++ y.1] := fun y hy0 =>
+      hy' _ (mem_paths.2 (.inr ⟨c', hc', y, hy0, rfl⟩))
+    obtain ⟨F', hF', hrF⟩ := levelFeeds_corr (k := projectionFeeds true c.2) (k' := projectionFeeds true c'.2) hrc
+      (by simpa using hyc _ (mem_paths.2 (.inl rfl))) (by simpa using hyc' _ (mem_paths.2 (.inl rfl))) hP
+      (fun B hB B' _ hrB => projectionFeeds_corr c.2 c'.2 (P ++ B) (P' ++ B') G0 G0' hrp (hP.append hrB)
+        (fun y hy0 => hygiene_comp (hyc y hy0) hB) (fun y hy0 => hygiene_comp (hyc' y hy0) ‹_›)) F hF
+    exact ⟨F', by
+      rw [projectionFeeds]
+      exact List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨⟨c', hc'⟩, List.mem_attach _ _, hF'⟩), hrF⟩
+termination_by p => sizeOf p
 
 end JinagaSpec
