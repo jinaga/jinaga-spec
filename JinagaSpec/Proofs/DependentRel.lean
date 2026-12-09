@@ -84,9 +84,6 @@ theorem symm {xs : List α} {ys : List β} (h : Corr r xs ys) : Corr (fun y x =>
     obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hp'
     exact h3 q (hp.subset hq)
 
-theorem perm_left {xs xs' : List α} {ys : List β} (h : Corr r xs ys) (hp : xs.Perm xs') : Corr r xs' ys :=
-  (h.symm.perm hp).symm
-
 theorem mono {s : α → β → Prop} {xs : List α} {ys : List β} (h : Corr r xs ys) (hrs : ∀ x y, r x y → s x y) :
     Corr s xs ys :=
   let ⟨zs, h1, h2, h3⟩ := h; ⟨zs, h1, h2, fun p hp => hrs _ _ (h3 p hp)⟩

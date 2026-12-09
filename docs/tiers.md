@@ -23,6 +23,7 @@ tier accepts.
 | T4 | **Context chain** (`isContextChain`, `JinagaSpec/ContextChain.lean`) | A chain whose first match of each level may also join the level's context (the givens, the enclosing unknowns, an existential condition's host and the context of its level), its path conditions in any order, none written twice, and, as in T2, at most one existential condition of each polarity on a match (T4 contains T2). Normalized by sorting each match's path conditions and moving its positive condition last (`Specification.sortPaths`). | Proved (below). |
 | T5 | **Several conditions** (`isContextChainBy true`, `JinagaSpec/ContextChain.lean`) | T4 with clause 3 dropped: any number of existential conditions on a match, of either polarity, written in any order. Its feeds are cut as written, with no normalization; the order of a match's conditions can change them, and they are not claimed canonical. | Proved (below): no feed cut as written and no level is a product, in every writing; the feeds cover the read. |
 | T6 | **Forks** (`isForked`, `JinagaSpec/ContextChain.lean`) | T5 with clause 1 widened: every later match of a level joins some match in scope, an earlier match of its level or, in a condition or a child, a match of its context, never only a given, and may also join anything in scope; an existential condition's first match joins its host, and the condition may name the earlier matches of its host's level (the key gate). Feeds cut as written; they can depend on the order of a level's matches too. No cost gate: the excess of the written cut is measured, not refused. | Proved (below): no feed cut as written and no level is a product, in every writing that keeps it forked; the feeds cover the read. |
+| T7 | **Dependent cut** (`dependentFeeds`, `JinagaSpec/Feeds.lean`) | Not a new check: every read apart, each excluding feed cut at what its condition depends on (`Cut`) instead of as written. | Proved (below): every writing apart that only reorders (`Specification.Reorders`) has related dependent feeds, and the same keys when they are canonical. Cover and linkage of the dependent cut are not proved. |
 
 Each later stage widens the one before; the expression record below says how
 many specifications each would accept, measured with the phase-0
@@ -1048,6 +1049,118 @@ written twice, by `repeated-path`, which is not a product:
 | An existential condition names only its host and the context (T5) | `condition-later-joins-earlier`, `fork-condition-names-earlier`, `key-gate` |
 | A later match makes no join beyond its targets | `documents-of-one-author`, `fork-later-joins-context`, `later-match-joins-the-context` |
 | A path condition may be written twice | `repeated-path` |
+
+## T7: the dependent cut
+
+T5 and T6 cut each excluding feed as written, so which feeds a writing asks
+for depends on the order of its conditions and matches. This stage proves
+that cutting each excluding feed at what its condition depends on
+(`dependentFeeds = buildFeedsBy true`, `Cut`) removes that dependence, for
+every read apart, with no tier check beyond `isApart`.
+
+### The writing relation
+
+`Specification.Reorders s t` (`JinagaSpec/NormalForm.lean`): the same
+givens, and at every depth (the top level, each existential condition, each
+child specification) the matches of each level in another order and the
+conditions of each match in another order. Each condition stays on its
+match. Both writings must be apart (`Specification.Apart`: every descendant
+well formed, labels declared once, givens named once). Well-formedness puts
+each match after the matches it names, so a writing that puts a match first
+is not apart and is not covered. The relation is decided by
+`Specification.isReorderOf` (the two sort alike, `Specification.sorted`;
+`Specification.isReorderOf_iff`). It is symmetric and transitive
+(`Specification.Reorders.symm`, `.trans`).
+
+### What is proved (`Proofs/Dependent*.lean`)
+
+* `dependentFeeds_reorders` (`Proofs/DependentFeeds.lean`): if
+  `s.Apart`, `t.Apart` and `s.Reorders t`, each feed of `dependentFeeds s`
+  is `asFeed s.given F` for some `F` with a partner `asFeed t.given F'` in
+  `dependentFeeds t`, where `LevelRel id F F'`. The two feeds have the same
+  matches, each with the same unknown and the same path conditions, and the
+  same existential conditions, each with its matches written again, though
+  possibly on another match of the feed. By symmetry this holds in both
+  directions.
+* `dependentReadKeys_reorders`: the two reads' dependent feeds have the same
+  keys (`Specification.readKey`), as sets, when every dependent feed of
+  both is canonical (`dependentCanonical`, decided by
+  `dependentCanonical_iff`). `readKey_levelRel` is the step: two canonical
+  feeds of one given list with related matches have one key
+  (`Specification.sameFeed_of_levelRel`).
+* Equality is as sets, not as lists. The statement says nothing of order or
+  multiplicity: a writing walks its units in its own order, so it can emit
+  its feeds, and each feed's matches, in another order. A renaming is not a
+  reordering, so renaming is not in the statement; `Feed.key_rewrites`
+  covers it for a feed's identity.
+
+The proof goes level by level. A level's walk hands on the same completions
+in every writing (`levelComp_corr`). A unit's excluding feed at a condition
+is its cut's base, then the states of the conditions it depends on
+(`unit_feed`). The base keeps exactly the blocks of the units the unit needs
+(`keep_blocks`), and those are the same units in every writing
+(`needed_corr_imp`, through the closure `ReachIn` under `NoForward`). Every
+condition a condition depends on is walked before it in every writing
+(`trips_prec`). So the related state of each such condition can be chosen
+in the other writing (`state_corr`, `Corr.transport`), and the restoring
+feeds follow by induction on size (`exclusions_corr`). Projections and
+children follow (`projectionFeeds_corr`).
+
+### Decisions, with their reasons
+
+* **`place` is not needed.** Under `Reorders` each condition stays on its
+  match, so the cut reads the same host in every writing. Moving a
+  condition to another match is not a reordering, and it does change the
+  dependent keys: the moved vectors (`movedSameKeysUnplaced`, false on
+  `documents-unless-linked`, `hidden-comment-on-a-deleted-document`,
+  `repeated-condition-on-two-matches`) are the counterexample, and
+  `placedFeeds` fixes them. The narrowest true statement for the dependent
+  cut alone is the reordering one proved here.
+* **Keys need canonicity.** A non-canonical feed has no key (`readKey` is
+  `none`), and `LevelRel` does not count repetitions, so the key statement
+  assumes it of both writings. On every vector, every dependent feed of an
+  apart writing is canonical (50 of 50 writings). That it always holds is
+  not proved.
+* **Cover and linkage are not proved for the dependent cut.**
+  `Proofs/Cover.lean` and `tierBy_linked` are stated for the written cut
+  (`dep = false`). That a replica holding the dependent feeds reads the
+  read is checked on every feed vector (`Vectors.lean`), not proved; that
+  each dependent feed is joined is not checked by a theorem either. The
+  likely route is a lemma that restricts the walk's E-feed to its cut where
+  `Cover.lean` uses it.
+* **K.** The dependent cut's K is at most the written cut's on every
+  measured specification (`scripts/measure-tiers/cost.mts`, `excessOf`);
+  that is measured, not proved.
+
+### The hypotheses and their checks
+
+| Hypothesis | Check | Proof | Port | Negative vector |
+|---|---|---|---|---|
+| `s.Apart`, `t.Apart` | `isApart` | `Specification.isApart_iff` | `isApart` (`established.ts`) | the `reorderings` of `documents-of-one-author`, `documents-unless-linked`, `hidden-comment-in-a-folder` with `apart: false`: their dependent keys differ |
+| `s.Reorders t` | `Specification.isReorderOf` | `Specification.isReorderOf_iff` | `isReorderOf` (`writings.ts`) | the `moved` writings above: a condition on another match, other dependent keys |
+| `∀ f ∈ dependentFeeds s, f.canonical` (keys only) | `dependentCanonical` | `dependentCanonical_iff` | `dependentCanonical` (`feed-builder.ts`) | none that isolates it: on the vectors, only writings that are not apart have a non-canonical dependent feed |
+
+Each feed vector of a read apart lists up to eight other orders of it
+(`Specification.reorderings`, `FeedCases.lean`), each with `apart`,
+`reorderOf`, `dependentCanonical`, `sameReadKeys` and
+`sameReadKeysAsWritten`. Of 86 such writings on 46 vectors, 50 are apart.
+All 50 have the read's dependent keys, and 20 of them have other keys cut as
+written. The 36 that are not apart have other dependent keys. The
+generator throws if an apart, canonical reordering has other dependent keys.
+The port checks every flag.
+
+**Mutants** (`depMutants`, `CheckFeeds.lean`). Each is caught by a named
+vector, now also through the other orders:
+
+| Mutant | Caught by (first named) |
+|---|---|
+| Cut at the whole feed so far, as written | `tagged-documents`, `tagged-documents-tag-first`, `tagged-documents-typed` and 8 more |
+| Keep every match of the level written before the unit (new) | `tagged-documents`, `tagged-documents-tag-first`, `tagged-documents-typed` and 3 more |
+| Keep the states of every condition walked before (option 5) | `documents-unless-linked`, `repeated-condition-counted-twice`, `deleted-or-archived` and 3 more |
+| Only the matches the unit names, not those they need | `hidden-comment-in-a-folder` |
+| Within a unit, keep only the enclosing matches' states | `needed-sibling-in-a-unit` |
+
+The other four dependent mutants are unchanged (`docs/findings.md`).
 
 ## The expression record
 
