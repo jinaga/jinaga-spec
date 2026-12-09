@@ -102,10 +102,6 @@ theorem before_eq {pre post : List Match} {m : Match} (h : (names (pre ++ m :: p
     exact this _ (List.mem_cons_self ..) e
   rw [before, List.takeWhile_append_of_pos (by simpa using hpre), List.takeWhile_cons_of_neg (by simp)]; simp
 
-theorem flatMap_congr_mem {α β : Type} {f g : α → List β} : ∀ {l : List α}, (∀ a ∈ l, f a = g a) → l.flatMap f = l.flatMap g
-  | [], _ => rfl
-  | a :: l, h => by simp [h a (.head _), flatMap_congr_mem fun b hb => h b (.tail _ hb)]
-
 theorem pairsM_eq : ∀ (pre ms : List Match), (names (pre ++ ms)).Nodup →
     pairsM pre ms = ms.flatMap fun m => unitPairs (declaredMatches (needed m (pre ++ before ms m))) m
   | _, [], _ => by simp [pairsM]
@@ -115,7 +111,7 @@ theorem pairsM_eq : ∀ (pre ms : List Match), (names (pre ++ ms)).Nodup →
     have hb : before (.mk u cs :: rest) (.mk u cs) = [] := by simp
     simp only [hb, List.append_nil, unitPairs, List.cons_append]
     congr 2
-    refine flatMap_congr_mem fun x hx => ?_
+    refine flatMap_congr fun x hx => ?_
     have hne : u.name ≠ x.unknown.name := fun e => by
       have := (List.nodup_append.1 (by simpa [names] using hnd)).2.1
       simp only [List.nodup_cons] at this

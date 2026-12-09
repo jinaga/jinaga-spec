@@ -265,6 +265,7 @@
   "movedSameKeysCanon": true,
   "movedSameKeys": true,
   "movedIsWriting": true,
+  "movedIsReorder": false,
   "moved":
   {"projection":
    {"type": "composite",

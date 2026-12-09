@@ -39,14 +39,6 @@ theorem perm_lift {α β : Type} (f : α → β) {l1 l2 : List β} (h : l1.Perm 
     obtain ⟨vs, hp', hv⟩ := ih2 ws hw
     exact ⟨vs, hp'.trans hp, hv⟩
 
-theorem perm_flatMap {α β : Type} (g : α → List β) {l1 l2 : List α} (h : l1.Perm l2) :
-    (l1.flatMap g).Perm (l2.flatMap g) := by
-  induction h with
-  | nil => exact .refl _
-  | cons a _ ih => simpa using ih.append_left (g a)
-  | swap a b l => simpa using List.perm_append_comm_assoc (g b) (g a) (l.flatMap g)
-  | trans _ _ ih1 ih2 => exact ih1.trans ih2
-
 theorem filter_eq_flatMap {α : Type} (p : α → Bool) (l : List α) : l.filter p = l.flatMap fun x => if p x then [x] else [] := by
   induction l with
   | nil => rfl
@@ -99,7 +91,7 @@ theorem both {xs : List α} {ys : List β} (h : Corr r xs ys) : Both r xs ys := 
 theorem flatMap {s : γ → δ → Prop} {f : α → List γ} {g : β → List δ} {xs : List α} {ys : List β}
     (h : Corr r xs ys) (hfg : ∀ x y, r x y → Corr s (f x) (g y)) : Corr s (xs.flatMap f) (ys.flatMap g) := by
   obtain ⟨zs, rfl, h2, h3⟩ := h
-  refine Corr.perm ?_ (perm_flatMap g h2)
+  refine Corr.perm ?_ (h2.flatMap_right g)
   clear h2
   induction zs with
   | nil => exact .nil

@@ -6,12 +6,12 @@ import JinagaSpec.Proofs.ReadClass
 
 A read apart and any writing of it apart (`Specification.Reorders`: the
 matches of every level and the conditions of every match, at every depth, in
-another order, each match still after those it names) have related dependent
+another order; apartness keeps each match after those it names) have related dependent
 feeds (`dependentFeeds_reorders`): each feed of one has a partner in the
 other, of the same givens, whose matches have the same unknowns and path
 conditions, and the same existential conditions, each written again. So the
 two are one established feed whenever both are canonical
-(`dependentFeeds_readKey`), and the reads' dependent feeds have the same
+(`readKey_levelRel`), and the reads' dependent feeds have the same
 keys (`dependentReadKeys_reorders`).
 -/
 namespace JinagaSpec

@@ -285,9 +285,6 @@ theorem unit_feed {X P before : List Match} {m : Match} {T1 T2 : List ((Name × 
 
 /-! ## The excluding feeds of a level written again -/
 
-theorem Within.mem {a b : List Name} (h : Within a b) {x : Name} (hx : x ∈ a) : x ∈ b :=
-  List.count_pos_iff.1 (Nat.lt_of_lt_of_le (List.count_pos_iff.2 hx) (h x))
-
 theorem distinct_of_hyg {G0 : List Name} {P ms : List Match} (h : Hygiene G0 P [ms]) : Distinct (G0 ++ names P) ms := by
   have hn := h.nodup; have ho := h.ordinary
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hn ho
@@ -303,19 +300,6 @@ theorem head_of_hyg {G0 : List Name} {P : List Match} {m : Match} {post : List M
   obtain ⟨u, cs⟩ := m
   rw [Distinct, show Match.mk u cs :: post = [.mk u cs] ++ post from rfl, declared_append] at hd
   exact ⟨⟨hsc.1, trivial⟩, (List.nodup_append.1 hd.1).1, fun x hx => hd.2 x (List.mem_append_left _ hx)⟩
-
-/-- A label two members of a list declare, under a nodup `flatMap`, makes them one. -/
-theorem eq_of_nodup_flatMap {α β : Type} {f : α → List β} {y : β} : ∀ {L : List α} {a b : α}, (L.flatMap f).Nodup →
-    a ∈ L → b ∈ L → y ∈ f a → y ∈ f b → a = b
-  | c :: L, a, b, h, ha, hb, hya, hyb => by
-    rw [List.flatMap_cons, List.nodup_append] at h
-    have hd : ∀ {d}, d ∈ L → y ∈ f c → y ∈ f d → False := fun hd hc hd' =>
-      h.2.2 y hc y (List.mem_flatMap.2 ⟨_, hd, hd'⟩) rfl
-    rcases List.mem_cons.1 ha with ha | ha <;> rcases List.mem_cons.1 hb with hb | hb
-    · exact ha.trans hb.symm
-    · exact (hd hb (ha ▸ hya) hyb).elim
-    · exact (hd ha (hb ▸ hyb) hya).elim
-    · exact eq_of_nodup_flatMap h.2.1 ha hb hya hyb
 
 theorem name_declared (u : Match) : u.unknown.name ∈ declaredMatches [u] := by
   obtain ⟨u, cs⟩ := u; simp [declaredMatches]
@@ -337,7 +321,7 @@ theorem keep_blocks {G0 : List Name} {P : List Match} {Bs : List (Match × List 
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, declared_append] at hn
   have hpre := (List.nodup_append.1 (List.nodup_append.1 hn).2.1).1
   have hblk : ∀ p ∈ Bs, x ∈ p.2 → x.unknown.name ∈ declaredMatches [p.1] := fun p hp hx =>
-    ((unitComp_within _ _ (hu p hp)).1.trans (within_level _)).mem (List.mem_map_of_mem hx)
+    mem_of_count_le ((unitComp_within _ _ (hu p hp)).1.trans (within_level _)) (List.mem_map_of_mem hx)
   have hD : ∀ p ∈ Bs, x ∈ p.2 → ((declaredMatches (needed m (Bs.map (·.1)))).contains x.unknown.name ↔
       p.1 ∈ needed m (Bs.map (·.1))) := fun p hp hx => by
     have hp1 := List.mem_map_of_mem (f := (·.1)) hp

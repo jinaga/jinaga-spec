@@ -44,7 +44,8 @@ function edgesOf(spec: any): { edges: Edge[]; types: Map<string, string> } {
 /**
  * A graph typed to the specification. Where its types form a cycle, the role
  * that closes it is left off: a fact never has a predecessor of a type
- * ordered after its own.
+ * ordered after its own. A role from a type to itself points, half the
+ * time, at an earlier fact of that type.
  */
 export function graphOf(spec: any, seed: number, p: number, fanout: number, cap = 80): Fact[] {
   const { rand, below } = randomFrom(seed);
@@ -78,6 +79,8 @@ export function graphOf(spec: any, seed: number, p: number, fanout: number, cap 
       for (let i = 0; i < n && facts.length < cap; i++) {
         const predecessors = [{ role: h.role, id: host.id }];
         for (const e of out(t)) if (e !== h && before(e.to, t)) { const c = ofType(e.to); if (c.length > 0) predecessors.push({ role: e.role, id: c[below(c.length)].id }); }
+        // A role from a type to itself: half the time, an earlier fact of the type.
+        for (const e of out(t)) if (e.to === t) { const c = ofType(t); if (c.length > 0 && rand() < 0.5) predecessors.push({ role: e.role, id: c[below(c.length)].id }); }
         facts.push({ id: facts.length + 1, type: t, predecessors });
       }
     }
@@ -89,7 +92,12 @@ export function graphOf(spec: any, seed: number, p: number, fanout: number, cap 
 export function delivered(evalMatches: any, spec: any, feeds: any[], g: Fact[]): { facts: Set<number>; rows: number } {
   const facts = new Set<number>(); let rows = 0;
   const givens = new Map<string, number>();
-  for (const gv of spec.given) { const f = g.find(x => x.type === gv.label.type); if (f) givens.set(gv.label.name, f.id); }
+  // Distinct givens of one type bind distinct facts, where the graph has them.
+  const used = new Set<number>();
+  for (const gv of spec.given) {
+    const f = g.find(x => x.type === gv.label.type && !used.has(x.id)) ?? g.find(x => x.type === gv.label.type);
+    if (f) { givens.set(gv.label.name, f.id); used.add(f.id); }
+  }
   for (const f of feeds) {
     const env = new Map<string, number>();
     for (const gv of f.given) { const id = givens.get(gv.label.name); if (id !== undefined) env.set(gv.label.name, id); }
@@ -108,7 +116,8 @@ export const FANOUTS = [1, 2, 3];
 export function compareCuts(port: { buildFeeds: any; dependentFeedsOf: any; evalMatches: any }, w: any, seed: number,
     tag: string, bump: (k: string) => void, maxS: (k: string, n: number) => void) {
   const written = port.buildFeeds(structuredClone(w)), dependent = port.dependentFeedsOf(structuredClone(w));
-  // K, feed by feed (the two walks list the same feeds in the same order).
+  // K, feed by feed, where the two walks list the same number of feeds (then
+  // in the same order); where they do not, counted as kLengthsDiffer.
   bump(`${tag}:writings`);
   if (written.length !== dependent.length) bump(`${tag}:kLengthsDiffer`);
   else written.forEach((f: any, i: number) => {
@@ -125,10 +134,13 @@ export function compareCuts(port: { buildFeeds: any; dependentFeedsOf: any; eval
     const k = `${tag}:p=${p}`;
     bump(`${k}:graphs`);
     const fa = a.facts.size, fb = b.facts.size;
-    if (fa < fb) { bump(`${k}:factsWrittenFewer`); maxS(`${k}:maxFactsDependentOverWritten%`, Math.round(100 * fb / Math.max(fa, 1))); }
-    if (fa > fb) { bump(`${k}:factsWrittenMore`); maxS(`${k}:maxFactsWrittenOverDependent%`, Math.round(100 * fa / Math.max(fb, 1))); }
-    if (a.rows < b.rows) { bump(`${k}:rowsWrittenFewer`); maxS(`${k}:maxRowsDependentOverWritten%`, Math.round(100 * b.rows / Math.max(a.rows, 1))); }
-    if (a.rows > b.rows) { bump(`${k}:rowsWrittenMore`); maxS(`${k}:maxRowsWrittenOverDependent%`, Math.round(100 * a.rows / Math.max(b.rows, 1))); }
+    // One cut sending nothing while the other sends something is counted on
+    // its own; ratios are taken only over a positive denominator.
+    const cmp = (what: string, w: number, d: number) => {
+      if (w < d) { bump(`${k}:${what}WrittenFewer`); if (w === 0) bump(`${k}:${what}WrittenNone`); else maxS(`${k}:max${what}DependentOverWritten%`, Math.round(100 * d / w)); }
+      if (w > d) { bump(`${k}:${what}WrittenMore`); if (d === 0) bump(`${k}:${what}DependentNone`); else maxS(`${k}:max${what}WrittenOverDependent%`, Math.round(100 * w / d)); }
+    };
+    cmp("facts", fa, fb); cmp("rows", a.rows, b.rows);
     if ([...a.facts].some(x => !b.facts.has(x))) { bump(`${k}:writtenNotSubsetOfDependent`); if (process.env.LIST) console.log("NOT SUBSET", tag, JSON.stringify(w), JSON.stringify(g)); }
     if ([...b.facts].some(x => !a.facts.has(x))) bump(`${k}:dependentNotSubsetOfWritten`);
   }

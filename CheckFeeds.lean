@@ -349,6 +349,9 @@ structure DepMutant where
   /-- A unit keeps every match of the level written before it, not only those
   it needs: the cut follows the order the level is written in. -/
   keepsBefore : Bool := false
+  /-- A restoration's inner levels are cut from the whole feed so far, not
+  from the excluding feed at the condition they restore. -/
+  restoresFromWhole : Bool := false
 
 mutual
   /-- For each match `flatten` joins into the level, the labels of the
@@ -397,7 +400,8 @@ mutual
       let E := (if mu.dependent then mu.feed c um else Q) ++ level ns
       E :: (depNeg mu k (c.next ns none) um (addLast (.existential false (level ns)) Q) rest ++
         (negativesOf ns).flatMap fun ns' =>
-          depLevel mu (fun Q' => depNeg mu k (c.next ns (some (Q'.drop Q.length))) um Q' rest) E (Q ++ level ns) [] ns')
+          depLevel mu (fun Q' => depNeg mu k (c.next ns (some (Q'.drop Q.length))) um Q' rest)
+            (if mu.restoresFromWhole then Q ++ level ns else E) (Q ++ level ns) [] ns')
 end
 
 partial def depProjection (mu : DepMutant) (p : Projection) (P : List Match) : List (List Match) :=
@@ -416,7 +420,8 @@ def depMutants : List (String × DepMutant) := [
   ("dependent: within a unit, keep only the enclosing matches' states", { keepsNeededInUnit := false }),
   ("dependent: cut at the context and the unit's whole level, unfiltered (#156, option 3)", { wholeLevel := true }),
   ("dependent: keep the states of every condition of the unit walked before (#156, option 5)", { keepsAllStates := true }),
-  ("dependent: keep every match of the level written before the unit", { keepsBefore := true })]
+  ("dependent: keep every match of the level written before the unit", { keepsBefore := true }),
+  ("dependent: a restoration's inner levels cut from the whole feed so far", { restoresFromWhole := true })]
 
 /-! ## Canonical placement (jinaga-spec#156, option B)
 

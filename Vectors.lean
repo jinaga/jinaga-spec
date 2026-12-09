@@ -339,7 +339,8 @@ def feedVector (c : FeedCase) : Json :=
       ("movedSameKeys", Json.bool (sameSet (keys placedFeeds c.spec) (keys placedFeeds t))),
       ("movedSameKeysUnplaced", Json.bool (sameSet (keys dependentFeeds c.spec) (keys dependentFeeds t))),
       ("movedSameKeysCanon", Json.bool (sameSet (keys canonFeeds c.spec) (keys canonFeeds t))),
-      ("movedIsWriting", Json.bool (c.spec.isWritingOf t))]
+      ("movedIsWriting", Json.bool (c.spec.isWritingOf t)),
+      ("movedIsReorder", Json.bool (c.spec.isReorderOf t))]
   -- Other orders of the read apart (jinaga-spec#156, `dependentReadKeys_reorders`).
   let readKeys := fun s => (dependentFeeds s).map Specification.readKey
   let reorderings := if !c.spec.isApart then [] else [("reorderings", Json.arr (c.spec.reorderings.map fun t =>

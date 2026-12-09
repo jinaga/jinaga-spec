@@ -7581,7 +7581,7 @@ restored matches along and can send a fact the dependent cut withholds
 (`a:Item[g=g][!E{y:A[item=a][!E{z:A[a=y]}]}][!E{x:A[item=a]}]`, where
 written's `a y z x` sends a `z` that the dependent `a y z[!E x]` holds
 back). A snapshot overstates the written cut's saving. That every dependent feed of a read apart is
-canonical held on every apart writing in the vectors (50 of 50), and is a
+canonical held on every apart writing in the vectors (51 of 51), and is a
 hypothesis of the key statement, decided by `dependentCanonical`.
 
 **The narrowest true statement, and why `place` is not needed.** The
@@ -7591,11 +7591,11 @@ or on `h2`, where both join `a`, is cut at `h1`'s closure in one writing and
 `h2`'s in the other (the feed vectors' `moved` writings,
 `movedSameKeysUnplaced: false`). Under `Reorders` a condition keeps its
 match, so the cut reads the same host in every writing and needs no
-placement. Dropping apartness also breaks it: of 86 other orders the
+placement. Dropping apartness also breaks it: of 87 other orders the
 vectors list, the 36 that put a match before one it names have other
 dependent keys (`documents-of-one-author`, `documents-unless-linked`,
-`hidden-comment-in-a-folder` and others). The 50 apart ones all keep them,
-while 20 of those change keys cut as written.
+`hidden-comment-in-a-folder` and others). The 51 apart ones all keep them,
+while 21 of those change keys cut as written.
 
 **How it was proved.** No transitivity of `LevelRel` was needed. Each
 writing's walk is written out: a level's feeds come from one unit after the
@@ -7607,7 +7607,7 @@ moves a choice of states across, and `trips_prec` shows every condition a
 condition depends on is walked before it. The base keeps exactly the blocks
 of the units the unit needs (`keep_blocks`), and those are the same in
 every writing (`needed_corr_imp`). `DependentRel` reuses `PositivesLast`'s
-`flattenConditions_eq` instead of restating it. 2,153 lines over six files.
+`flattenConditions_eq` instead of restating it. 2,125 lines over six files.
 
 ## Where the proof effort went
 
