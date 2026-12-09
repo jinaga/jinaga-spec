@@ -1,4 +1,5 @@
 import JinagaSpec.Proofs.Dependent
+import JinagaSpec.Proofs.Children
 
 /-!
 # The dependent cut covers the read
@@ -397,16 +398,27 @@ theorem LevelCtx.step {G0 : List Name} {X P before : List Match} {m : Match} {po
   · exact hu p hp
   · rw [List.mem_singleton.1 hp]; exact hB
 
+theorem hygiene_prefix {G0 : List Name} {P ms L : List Match} (h : Hygiene G0 P [ms ++ L]) : Hygiene G0 P [ms] :=
+  h.within (fun x => by simp [declared_append, List.count_append]) fun n hn => by
+    rw [List.mem_singleton.1 hn]; exact (scopedMatches_append.1 (h.inScope _ (.head _))).1
+
 theorem LevelCtx.next {G0 : List Name} {X P before ms L : List Match} (h : LevelCtx G0 X P before [])
-    (hy : Hygiene G0 P [ms ++ L]) (hr : RootedMatches ms) : LevelCtx G0 P P [] ms := by
-  have hn := hy.nodup; have ho := hy.ordinary
-  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, declared_append] at hn ho
-  have hsub : (names P ++ declaredMatches ms).Sublist (names P ++ (declaredMatches ms ++ declaredMatches L)) :=
-    (List.sublist_append_left _ _).append_left _
-  have hs : ScopedMatches (G0 ++ names P) ms := (scopedMatches_append.1 (hy.inScope _ (.head _))).1
-  exact ⟨⟨P, [], by simp, rfl, nofun, Sub.refl P,
-    ⟨by simpa using hsub.nodup hn, fun x hx => ho x (hsub.subset (by simpa using hx)), by simpa using hs⟩, h.feed⟩,
-    h.feed, hs, hr⟩
+    (hy : Hygiene G0 P [ms ++ L]) (hr : RootedMatches ms) : LevelCtx G0 P P [] ms :=
+  ⟨⟨P, [], by simp, rfl, nofun, Sub.refl P, hygiene_prefix hy, h.feed⟩, h.feed,
+    (hygiene_prefix hy).inScope _ (.head _), hr⟩
+
+/-- Where the walk of a specification's matches starts. -/
+theorem LevelCtx.top {G0 : List Name} {ms L : List Match} (hy : Hygiene G0 [] [ms ++ L]) (hr : RootedMatches (ms ++ L)) :
+    LevelCtx G0 [] [] [] ms :=
+  ⟨⟨[], [], rfl, rfl, nofun, Sub.refl _, hygiene_prefix hy, ⟨trivial, nofun⟩⟩, ⟨trivial, nofun⟩,
+    (hygiene_prefix hy).inScope _ (.head _), (rootedMatches_append.1 hr).1⟩
+
+theorem LevelCtx.steps {G0 : List Name} {X : List Match} {rest : List Match} :
+    ∀ {P before : List Match} (Bs : List (Match × List Match)), LevelCtx G0 X P before (Bs.map (·.1) ++ rest) →
+      (∀ p ∈ Bs, p.2 ∈ unitComp p.1) → LevelCtx G0 X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) rest
+  | _, _, [], h, _ => by simpa using h
+  | _, _, (u, B) :: Bs, h, hu => by
+    simpa [List.append_assoc] using LevelCtx.steps Bs (h.step (hu _ (.head _))) fun p hp => hu p (.tail _ hp)
 
 /-- **The cut of a unit's condition keeps what the condition names**: it keeps
 some of the feed so far, it is scoped and rooted, and the condition is scoped
@@ -521,5 +533,89 @@ theorem cutInv_dep (G0 : List Name) (G : Graph) (env : Env) : CutInv true G0 G e
     obtain ⟨hok, hE, hQ, hy, hr⟩ := h.unit en hw
     exact ⟨hok.covers hQ.1 (List.nodup_append.1 hy.nodup).1 fun x hx => hy.ordinary x (List.mem_append_left _ hx),
       fun N' hN' => LevelCtx.restore hok hE hQ hy hr hN'⟩
+
+/-! ## Every dependent feed is rooted and binds its labels once -/
+
+theorem rootedOnce_of {G0 : List Name} {F : List Match} {negs : List (List Match)} (hF : ScopedRooted G0 F)
+    (hy : Hygiene G0 F negs) : RootedOnce G0 F :=
+  ⟨⟨scoped_paths hF.1, hF.2⟩, (List.nodup_append.1 hy.nodup).1, fun x hx => hy.ordinary x (List.mem_append_left _ hx)⟩
+
+/-- An excluding feed cut where the condition is covered is rooted and binds
+its labels once. -/
+theorem CutOK.rootedOnce {G0 : List Name} {E Q N : List Match} {post' : List (List Match)} (h : CutOK G0 E Q N)
+    (hE : ScopedRooted G0 E) (hy : Hygiene G0 Q (N :: post')) (hr : RootedMatches N) : RootedOnce G0 (E ++ level N) := by
+  have hyN : Hygiene G0 (Q ++ level N) [] := hy.within (fun x => by
+    have := within_level N x
+    simp only [names_append, List.count_append, List.flatMap_cons, List.flatMap_nil, List.append_nil] at this ⊢
+    omega) nofun
+  have hsub : (names (E ++ level N)).Sublist (names (Q ++ level N)) := by
+    rw [names_append, names_append]; exact h.sub.names.append (.refl _)
+  have hF := hE.append (scopedRooted_level h.cond hr)
+  exact ⟨⟨scoped_paths hF.1, hF.2⟩, hsub.nodup (by simpa using hyN.nodup),
+    fun x hx => hyN.ordinary x (by simpa using hsub.subset hx)⟩
+
+/-- The excluding feeds of a level, cut at what each condition depends on. -/
+theorem excluding_rootedOnce {G0 : List Name} : ∀ (X P ms : List Match), LevelCtx G0 X P [] ms →
+    ∀ F ∈ levelFeeds true (fun _ => []) X P [] ms, RootedOnce G0 F
+  | X, P, ms, h, F, hF => by
+    obtain ⟨Bs, m, post, e, hu, hF⟩ := (mem_levelFeeds_dep _ _ _ _ _).1 hF
+    rw [e] at h
+    have hm := LevelCtx.steps Bs h hu
+    simp only [List.nil_append] at hF hm
+    obtain ⟨hist, N, post', en, hw, hF⟩ := (mem_negFeeds_dep _ _ _ (by simp [level_ne_nil]) F).1 hF
+    obtain ⟨hok, hE, hQ, hy, hr⟩ := hm.unit en hw
+    have hN : N ∈ negativesOf [m] := en ▸ List.mem_append_right _ (.head _)
+    rcases hF with rfl | ⟨N', hN', hF⟩
+    · exact hok.rootedOnce hE hy hr
+    · have : sizeOf N' < sizeOf ms := Nat.lt_of_lt_of_le (Nat.lt_trans (sizeOf_negativesOf _ hN')
+        (sizeOf_negativesOf _ hN)) (sizeOf_unit_le (e ▸ List.mem_append_right _ (.head _)))
+      exact excluding_rootedOnce _ _ N' (LevelCtx.restore hok hE hQ hy hr hN') F hF
+termination_by _ _ ms => sizeOf ms
+
+/-- The feeds of a level and of the levels after it, each walked with the feed
+it starts from as its context. -/
+theorem walk_rootedOnce {G0 : List Name} : ∀ (segs : List (List Match)) (X P ms : List Match), LevelCtx G0 X P [] ms →
+    (∀ n ∈ segs, RootedMatches n) → Hygiene G0 P [ms ++ segs.flatten] →
+    ∀ F ∈ levelFeeds true (segK true (fun P => [P]) segs) X P [] ms, RootedOnce G0 F
+  | segs, X, P, ms, h, hrs, hy, F, hF => by
+    rcases (levelFeeds_mem true _ X P [] ms F).1 hF with hF | ⟨B, hB, hF⟩
+    · exact excluding_rootedOnce X P ms h F hF
+    have hyB := hygiene_comp hy hB
+    obtain ⟨Bs, e, hu, rfl⟩ := (mem_levelComp ms B).1 hB
+    have hB' := LevelCtx.steps (rest := []) Bs (by simpa [e] using h) hu
+    match segs, hF with
+    | [], hF =>
+      rw [segK, List.mem_singleton] at hF
+      exact hF ▸ rootedOnce_of hB'.feed hyB
+    | ms' :: segs', hF =>
+      rw [List.flatten_cons] at hyB
+      exact walk_rootedOnce segs' _ _ ms' (hB'.next hyB (hrs ms' (.head _))) (fun n hn => hrs n (.tail _ hn)) hyB F hF
+termination_by segs => segs.length
+
+variable {g : Graph} {B : List Fact}
+
+/-- **The dependent cut covers the read.** A replica `g` that holds the givens
+and every fact the dependent feeds deliver on the replicator's graph `g ++ B`,
+where `B` is what of that graph the replica does not hold, reads what the
+replicator reads, the results of its child specifications included, at every
+depth: under `feeds_cover`'s hypotheses, for the feeds cut at what each
+condition depends on. -/
+theorem dependentFeeds_cover {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList)
+    (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    (hgiv : ∀ l ∈ s.given, g.has env l = true) (hdel : ∀ id ∈ deliver (dependentFeeds s) (g ++ B) env, Outside B id) :
+    ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := by
+  have hdesc : ∀ y ∈ s.projection.segments,
+      (⟨s.given, s.matchList ++ y.1.flatten, y.2⟩ : Specification) ∈ s.descendants := fun y hy =>
+    List.mem_map_of_mem (f := fun x : List Match × Projection => (⟨s.given, s.matchList ++ x.1, x.2⟩ : Specification))
+      (show (y.1.flatten, y.2) ∈ s.projection.paths by
+        rw [paths_segments]; exact List.mem_map_of_mem (f := fun x => (x.1.flatten, x.2)) hy)
+  have hy0 := hdesc _ (by rw [Projection.segments]; exact List.mem_cons_self ..)
+  refine feedsBy_cover hwf hd hr hf henv (cutInv_dep _ _ _)
+    (LevelCtx.top (hygiene_top (hwf _ hy0) (hd _ hy0)) (hr _ hy0)) (fun F hF => ?_) hgiv hdel
+  obtain ⟨y, hy, hF⟩ := (mem_walk true s F).1 hF
+  have hdy := hdesc y hy
+  exact walk_rootedOnce y.1 [] [] s.matchList (LevelCtx.top (hygiene_top (hwf _ hdy) (hd _ hdy)) (hr _ hdy))
+    (rootedMatches_flatten (rootedMatches_append.1 (hr _ hdy)).2) (by simpa using hygiene_top (hwf _ hdy) (hd _ hdy)) F hF
 
 end JinagaSpec

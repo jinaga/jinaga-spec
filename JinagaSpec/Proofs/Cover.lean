@@ -1331,9 +1331,8 @@ theorem walk_cover {G0 : List Name} {ms : List Match} {segs : List (List Match)}
      fun n hn => by simp at hn; subst hn; simpa [names] using hsc⟩
   have hε : env ∈ evalMatches (g ++ B) env [] := by simp [evalMatches]
   refine cover_of hsc hdist hf henv (fun σ' hσ' hv => ⟨?_, ?_⟩)
-    fun σ' hσ' => evd_level G0 I hall _ [] [] [] ms segs env σ' hR hC (fun n hn => by
-      obtain ⟨a, b, rfl⟩ := List.append_of_mem hn
-      exact (rootedMatches_append.1 (rootedMatches_append.1 (rootedMatches_append.1 (by simpa using hr)).2).2).1) hyg hε hσ'
+    fun σ' hσ' => evd_level G0 I hall _ [] [] [] ms segs env σ' hR hC
+      (rootedMatches_flatten (rootedMatches_append.1 hr).2) hyg hε hσ'
   · obtain ⟨Q', τ', c, ag, -⟩ := walk_level (G := g ++ B) (env := env) G0 _ [] [] [] ms segs env σ' hR hyg hε hσ'
       fun N hN => choosable_of_holds (scoped_negativesOf hsc hN)
         (by simpa [names] using distinct_of_hygiene hyg hN) (hv N hN)

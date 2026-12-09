@@ -305,6 +305,12 @@ theorem rootedMatches_append {a b : List Match} : RootedMatches (a ++ b) ↔ Roo
   | nil => simp [RootedMatches]
   | cons m a ih => obtain ⟨u, cs⟩ := m; simp only [List.cons_append, RootedMatches, ih, and_assoc]
 
+theorem rootedMatches_flatten {L : List (List Match)} (h : RootedMatches L.flatten) : ∀ n ∈ L, RootedMatches n :=
+  fun n hn => by
+    obtain ⟨a, b, rfl⟩ := List.append_of_mem hn
+    simp only [List.flatten_append, List.flatten_cons] at h
+    exact (rootedMatches_append.1 (rootedMatches_append.1 h).2).1
+
 def HasPath (m : Match) : Prop := ∃ c ∈ m.conditions, c.isPath = true
 
 mutual
