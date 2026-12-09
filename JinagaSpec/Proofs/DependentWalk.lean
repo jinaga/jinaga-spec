@@ -143,6 +143,14 @@ theorem walkQ_ne_nil : ∀ {Q : List Match} (hist : List (List Match × Option (
   | Q, (ns, none) :: hist, h => walkQ_ne_nil (Q := addLast _ Q) hist (addLast_ne_nil _ h)
   | Q, (ns, some f) :: hist, h => walkQ_ne_nil (Q := Q ++ f) hist (by simp [h])
 
+theorem walkQ_append (P : List Match) : ∀ {Q : List Match} (hist : List (List Match × Option (List Match))), Q ≠ [] →
+    walkQ (P ++ Q) hist = P ++ walkQ Q hist
+  | _, [], _ => rfl
+  | Q, (ns, none) :: hist, h => by
+    rw [walkQ, List.foldl_cons, Cut.applyState, addLast_append _ _ _ h]; exact walkQ_append P hist (addLast_ne_nil _ h)
+  | Q, (ns, some f) :: hist, h => by
+    rw [walkQ, List.foldl_cons, Cut.applyState, List.append_assoc]; exact walkQ_append P hist (by simp [h])
+
 /-- **What the walk of a unit's conditions hands on**: the partial feed after
 each condition is walked in some state. -/
 theorem mem_negComp : ∀ (Q : List Match) (negs : List (List Match)) (Q' : List Match),

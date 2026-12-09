@@ -1,5 +1,6 @@
 import JinagaSpec.Proofs.Defer
 import JinagaSpec.Proofs.Cursor
+import JinagaSpec.Proofs.DependentWalk
 
 /-!
 # The flat feeds cover the specification
@@ -282,43 +283,43 @@ end Semantic
 /-! ## Walking the feeds -/
 
 section Walk
-variable {G : Graph} {env : Env} (Out : List (List Match))
+variable {G : Graph} {env : Env} (Out : List (List Match)) (dep : Bool)
 
 /-- Every feed the walk from `Q`, with `negs` to walk, produces is in `Out`. -/
 def Reached (k : List Match → List (List Match)) (c : Cut) (Q : List Match) (negs : List (List Match)) : Prop :=
-  ∀ F ∈ negFeeds false k c Q negs, F ∈ Out
+  ∀ F ∈ negFeeds dep k c Q negs, F ∈ Out
 
 def ReachedL (k : List Match → List (List Match)) (X P before ms : List Match) : Prop :=
-  ∀ F ∈ levelFeeds false k X P before ms, F ∈ Out
+  ∀ F ∈ levelFeeds dep k X P before ms, F ∈ Out
 
-variable {Out}
+variable {Out dep}
 
 theorem ReachedL.unit {k : List Match → List (List Match)} {X P before : List Match} {m : Match} {rest : List Match}
-    (h : ReachedL Out k X P before (m :: rest)) :
-    Reached Out (fun Q => levelFeeds false k X Q (before ++ [m]) rest) (Cut.unit X P before m) (P ++ level [m])
+    (h : ReachedL Out dep k X P before (m :: rest)) :
+    Reached Out dep (fun Q => levelFeeds dep k X Q (before ++ [m]) rest) (Cut.unit X P before m) (P ++ level [m])
       (negativesOf [m]) := by
   intro F hF; exact h F (by rw [levelFeeds]; exact hF)
 
-theorem ReachedL.done {k : List Match → List (List Match)} {X P before : List Match} (h : ReachedL Out k X P before []) :
+theorem ReachedL.done {k : List Match → List (List Match)} {X P before : List Match} (h : ReachedL Out dep k X P before []) :
     ∀ F ∈ k P, F ∈ Out := fun F hF => h F (by rw [levelFeeds]; exact hF)
 
-theorem Reached.done {k : List Match → List (List Match)} {c : Cut} {Q : List Match} (h : Reached Out k c Q []) :
+theorem Reached.done {k : List Match → List (List Match)} {c : Cut} {Q : List Match} (h : Reached Out dep k c Q []) :
     ∀ F ∈ k Q, F ∈ Out := fun F hF => h F (by rw [negFeeds]; exact hF)
 
 theorem Reached.emit {k : List Match → List (List Match)} {c : Cut} {Q N : List Match} {rest : List (List Match)}
-    (h : Reached Out k c Q (N :: rest)) : Q ++ level N ∈ Out :=
-  h _ (by rw [negFeeds_false]; exact List.mem_cons_self ..)
+    (h : Reached Out dep k c Q (N :: rest)) : cutAt dep c Q ++ level N ∈ Out :=
+  h _ (by rw [negFeeds_cons]; exact List.mem_cons_self ..)
 
 theorem Reached.filter {k : List Match → List (List Match)} {c : Cut} {Q N : List Match} {rest : List (List Match)}
-    (h : Reached Out k c Q (N :: rest)) : Reached Out k (c.next N none) (addLast (.existential false (level N)) Q) rest :=
-  fun F hF => h F (by rw [negFeeds_false]; exact List.mem_cons_of_mem _ (List.mem_append_left _ hF))
+    (h : Reached Out dep k c Q (N :: rest)) : Reached Out dep k (c.next N none) (addLast (.existential false (level N)) Q) rest :=
+  fun F hF => h F (by rw [negFeeds_cons]; exact List.mem_cons_of_mem _ (List.mem_append_left _ hF))
 
 theorem Reached.restore {k : List Match → List (List Match)} {c : Cut} {Q N N' : List Match}
-    {rest : List (List Match)} (h : Reached Out k c Q (N :: rest)) (hN' : N' ∈ negativesOf N) :
-    ReachedL Out (fun Q' => negFeeds false k (c.next N (some (Q'.drop Q.length))) Q' rest) (Q ++ level N)
+    {rest : List (List Match)} (h : Reached Out dep k c Q (N :: rest)) (hN' : N' ∈ negativesOf N) :
+    ReachedL Out dep (fun Q' => negFeeds dep k (c.next N (some (Q'.drop Q.length))) Q' rest) (cutAt dep c Q ++ level N)
       (Q ++ level N) [] N' :=
   fun F hF => h F (by
-    rw [negFeeds_false]
+    rw [negFeeds_cons]
     exact List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_flatMap.mpr ⟨⟨N', hN'⟩, List.mem_attach .., hF⟩)))
 
 end Walk
@@ -432,7 +433,7 @@ theorem restore_prep {G : Graph} {env : Env} {G0 : List Name} {Q N N' : List Mat
 /-! ## The walk completes a context it can pass -/
 
 section Complete
-variable {G : Graph} {env : Env} {Out : List (List Match)}
+variable {G : Graph} {env : Env} {Out : List (List Match)} {dep : Bool}
 
 /-- The rest of a level is scoped after its first unit. -/
 theorem scoped_rest {G0 : List Name} {P : List Match} {m : Match} {rest : List Match}
@@ -501,32 +502,33 @@ theorem after_unit {G : Graph} {env : Env} {Out : List (List Match)} {G0 : List 
 
 mutual
   theorem walk_level (G0 : List Name) (k : List Match → List (List Match)) :
-      ∀ (X P before ms : List Match) (τP σ : Env), ReachedL Out k X P before ms → Hygiene G0 P [ms] →
+      ∀ (X P before ms : List Match) (τP σ : Env), ReachedL Out dep k X P before ms → Hygiene G0 P [ms] →
         τP ∈ evalMatches G env P →
         σ ∈ evalMatches G τP (level ms) → (∀ N ∈ negativesOf ms, Choosable G σ N) →
         ∃ Q' τ', Completion G env Out k P (declaredMatches ms) τP Q' τ' ∧ Agree (names (level ms)) σ τ' ∧
-          ∀ x ∈ names (level ms), x ∈ names Q'
+          (∀ x ∈ names (level ms), x ∈ names Q') ∧ ∃ B ∈ levelComp ms, Q' = P ++ B
     | X, P, before, [], τP, σ, hR, _, hτP, hσ, _ => by
       simp [level, flatten, flattenMatches, evalMatches] at hσ; subst σ
       exact ⟨P, τP, ⟨hR.done, hτP, fun _ _ => rfl, fun _ h => h, fun x => by simp⟩,
         fun x hx => by simp [level, flatten, flattenMatches, names] at hx, fun x hx => by
-          simp [level, flatten, flattenMatches, names] at hx⟩
+          simp [level, flatten, flattenMatches, names] at hx, [], by simp [levelComp]⟩
     | X, P, before, m :: rest, τP, σ, hR, h, hτP, hσ, hch => by
       have hu := hygiene_unit h
       obtain ⟨σ1, hσ1, hσ1P, hσr, hagU, hdisU, hdisR⟩ := unit_split h hτP hσ
       have hchU : ∀ N ∈ negativesOf [m], Choosable G σ1 N := fun N hN =>
         choosable_agree hagU (hu.inScope N hN) (hch N (by rw [negativesOf_cons]; exact List.mem_append_left _ hN))
-      obtain ⟨Q1, τ1, c1⟩ := walk_neg G0 _ _ _ _ _ hR.unit hu (by simp [level_ne_nil]) hσ1P hchU
+      obtain ⟨Q1, τ1, c1, hist, hh, hw, rfl⟩ := walk_neg G0 _ _ _ _ _ hR.unit hu (by simp [level_ne_nil]) hσ1P hchU
       obtain ⟨h2, -, σ', hσ', ag'⟩ := after_unit h hσ1P hσr c1
       have hchR : ∀ N ∈ negativesOf rest, Choosable G σ' N := fun N hN =>
         choosable_agree ag' (scoped_negativesOf (scoped_rest h) hN)
           (hch N (by rw [negativesOf_cons]; exact List.mem_append_right _ hN))
-      obtain ⟨Q', τ', c2, ag2, gr2⟩ := walk_level G0 k _ Q1 _ rest τ1 σ' c1.reached h2 c1.mem hσ' hchR
+      obtain ⟨Q', τ', c2, ag2, gr2, B2, hB2, rfl⟩ := walk_level G0 k _ _ _ rest τ1 σ' c1.reached h2 c1.mem hσ' hchR
       have hlev : ∀ {x}, x ∈ names (level (m :: rest)) → x ∈ names (level [m]) ∨ x ∈ names (level rest) := fun hx => by
         rwa [show m :: rest = [m] ++ rest from rfl, level_append, names_append, List.mem_append] at hx
       have hmid : ∀ x ∈ names (level [m]), x ∈ names (P ++ level [m]) := fun x hx => by
         rw [names_append]; exact List.mem_append_right _ hx
-      refine ⟨Q', τ', ⟨c2.reached, c2.mem, fun x hx => ?_, fun x hx => ?_, fun x => ?_⟩, fun x hx => ?_, fun x hx => ?_⟩
+      refine ⟨_, τ', ⟨c2.reached, c2.mem, fun x hx => ?_, fun x hx => ?_, fun x => ?_⟩, fun x hx => ?_, fun x hx => ?_,
+        walkQ (level [m]) hist ++ B2, ?_, by rw [walkQ_append _ _ (level_ne_nil m), List.append_assoc]⟩
       · have hx1 : x ∈ names (P ++ level [m]) := by rw [names_append]; exact List.mem_append_left _ hx
         exact (evalMatches_frame hσ1 x fun hm => hdisU x hm hx).symm.trans
           ((c1.agree x hx1).trans (c2.agree x (c1.grows x hx1)))
@@ -541,28 +543,33 @@ mutual
       · rcases hlev hx with hx | hx
         · exact c2.grows x (c1.grows x (hmid x hx))
         · exact gr2 x hx
+      · rw [levelComp]
+        exact List.mem_flatMap.2 ⟨_, (mem_negComp _ _ _).2 ⟨hist, hh, hw, rfl⟩, List.mem_map.2 ⟨B2, hB2, rfl⟩⟩
   termination_by _ _ _ ms => (sizeOf ms, 0)
   decreasing_by level_decreasing
 
   /-- Passing the first pending negative condition, which can be passed. -/
   theorem walk_step (G0 : List Name) {k : List Match → List (List Match)} {c : Cut} {Q N : List Match}
-      {rest : List (List Match)} {τ : Env} (hR : Reached Out k c Q (N :: rest)) (h : Hygiene G0 Q (N :: rest))
+      {rest : List (List Match)} {τ : Env} (hR : Reached Out dep k c Q (N :: rest)) (h : Hygiene G0 Q (N :: rest))
       (hQ : Q ≠ []) (hτ : τ ∈ evalMatches G env Q) (hch : Choosable G τ N) :
-      ∃ c' Q' τ', Reached Out k c' Q' rest ∧ Hygiene G0 Q' rest ∧ Q' ≠ [] ∧ τ' ∈ evalMatches G env Q' ∧
+      ∃ c' Q' τ', Reached Out dep k c' Q' rest ∧ Hygiene G0 Q' rest ∧ Q' ≠ [] ∧ τ' ∈ evalMatches G env Q' ∧
         Agree (G0 ++ names Q) τ τ' ∧ (∀ x ∈ names Q, x ∈ names Q') ∧
-        Within (names Q' ++ rest.flatMap declaredMatches) (names Q ++ (N :: rest).flatMap declaredMatches) := by
+        Within (names Q' ++ rest.flatMap declaredMatches) (names Q ++ (N :: rest).flatMap declaredMatches) ∧
+        ∃ st, StateOf N st ∧ c' = c.next N st ∧ Q' = Cut.applyState Q (N, st) := by
     rcases hch with hn | ⟨x, hx, N', hN', y, hy, hvy⟩
     · have hQf : addLast (.existential false (level N)) Q ≠ [] := fun he =>
         names_ne_nil hQ (by rw [← names_addLast (.existential false (level N)) Q, he]; rfl)
       refine ⟨_, _, τ, hR.filter, hygiene_filter h, hQf, mem_addLast_of hτ hn, fun _ _ => rfl,
-        fun x hx => by rwa [names_addLast], fun x => ?_⟩
+        fun x hx => by rwa [names_addLast], fun x => ?_, none, .inl rfl, rfl, rfl⟩
       rw [names_addLast]; simp only [List.flatMap_cons, List.count_append]; omega
     · obtain ⟨hr, hxQ, hchN', agx⟩ := restore_prep h hτ hx hN' hvy
-      obtain ⟨Q'', τ'', c1, -, -⟩ := walk_level G0 _ _ _ _ N' x y (hR.restore hN') hr hxQ hy hchN'
-      have hgQ : ∀ z ∈ names Q, z ∈ names Q'' := fun z hz =>
+      obtain ⟨Q'', τ'', c1, -, -, B, hB, rfl⟩ := walk_level G0 _ _ _ _ N' x y (hR.restore hN') hr hxQ hy hchN'
+      have hgQ : ∀ z ∈ names Q, z ∈ names (Q ++ level N ++ B) := fun z hz =>
         c1.grows z (by rw [names_append]; exact List.mem_append_left _ hz)
       have h2 := hygiene_after_restore h hN' c1.within hgQ
-      refine ⟨_, Q'', τ'', c1.reached, h2, ne_nil_of_names hQ hgQ, c1.mem, fun z hz => ?_, hgQ, fun z => ?_⟩
+      refine ⟨_, _, τ'', c1.reached, h2, ne_nil_of_names hQ hgQ, c1.mem, fun z hz => ?_, hgQ, fun z => ?_,
+        some (level N ++ B), .inr ⟨N', hN', B, hB, rfl⟩, by rw [List.append_assoc, List.drop_left],
+        by rw [Cut.applyState, List.append_assoc]⟩
       · rcases List.mem_append.mp hz with hz' | hz'
         · exact agree_outside hτ c1.mem (fun w hw => h.ordinary w (List.mem_append_left _ hw))
             (fun w hw => h2.ordinary w (List.mem_append_left _ hw)) z hz'
@@ -575,17 +582,20 @@ mutual
     exact Prod.Lex.left _ _ (Nat.lt_of_lt_of_le (sizeOf_negativesOf _ ‹_›) (le_maxSize (List.mem_cons_self ..)))
 
   theorem walk_neg (G0 : List Name) (k : List Match → List (List Match)) :
-      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (τ : Env), Reached Out k c Q negs → Hygiene G0 Q negs →
+      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (τ : Env), Reached Out dep k c Q negs → Hygiene G0 Q negs →
         Q ≠ [] → τ ∈ evalMatches G env Q → (∀ N ∈ negs, Choosable G τ N) →
-        ∃ Q' τ', Completion G env Out k Q (negs.flatMap declaredMatches) τ Q' τ'
+        ∃ Q' τ', Completion G env Out k Q (negs.flatMap declaredMatches) τ Q' τ' ∧
+          ∃ hist, negs = hist.map (·.1) ∧ Walked hist ∧ Q' = walkQ Q hist
     | c, Q, [], τ, hR, _, _, hτ, _ =>
-      ⟨Q, τ, ⟨hR.done, hτ, fun _ _ => rfl, fun _ h => h, fun x => by simp⟩⟩
+      ⟨Q, τ, ⟨hR.done, hτ, fun _ _ => rfl, fun _ h => h, fun x => by simp⟩, [], rfl, nofun, rfl⟩
     | c, Q, N :: rest, τ, hR, h, hQ, hτ, hch => by
-      obtain ⟨c1, Q1, τ1, hR1, h1, hQ1, hτ1, ag1, gr1, wi1⟩ := walk_step G0 hR h hQ hτ (hch N (List.mem_cons_self ..))
-      obtain ⟨Q', τ', c⟩ := walk_neg G0 k c1 Q1 rest τ1 hR1 h1 hQ1 hτ1 fun N2 hN2 =>
+      obtain ⟨c1, Q1, τ1, hR1, h1, hQ1, hτ1, ag1, gr1, wi1, st, hst, -, rfl⟩ :=
+        walk_step G0 hR h hQ hτ (hch N (List.mem_cons_self ..))
+      obtain ⟨Q', τ', c, hist, rfl, hw, rfl⟩ := walk_neg G0 k c1 _ rest τ1 hR1 h1 hQ1 hτ1 fun N2 hN2 =>
         choosable_agree ag1 (h.inScope N2 (List.mem_cons_of_mem _ hN2)) (hch N2 (List.mem_cons_of_mem _ hN2))
-      refine ⟨Q', τ', ⟨c.reached, c.mem, fun z hz => (ag1 z (List.mem_append_right _ hz)).trans (c.agree z (gr1 z hz)),
-        fun z hz => c.grows z (gr1 z hz), fun z => ?_⟩⟩
+      refine ⟨_, τ', ⟨c.reached, c.mem, fun z hz => (ag1 z (List.mem_append_right _ hz)).trans (c.agree z (gr1 z hz)),
+        fun z hz => c.grows z (gr1 z hz), fun z => ?_⟩, (N, st) :: hist, rfl,
+        fun p hp => (List.mem_cons.1 hp).elim (· ▸ hst) (hw p), rfl⟩
       have := c.within z; have := wi1 z; simp only [List.count_append] at *; omega
   termination_by _ _ negs => (maxSize negs, negs.length)
   decreasing_by
@@ -660,12 +670,52 @@ decreasing_by exact negativesOf_lt ‹_› ‹_›
 
 end Transfer
 
-/-! ## One step of the walk -/
+/-! ## Where an excluding feed is cut -/
+
+/-- The excluding feed `E` at the condition `N` of the partial feed `Q` holds,
+on the condition's labels, each witness of `N` at each tuple of `Q`. Cut as
+written, `E` is `Q`; cut at what the condition depends on, it holds less. -/
+def CutCovers (G : Graph) (env : Env) (E Q N : List Match) : Prop :=
+  ∀ τ ∈ evalMatches G env Q, ∀ x ∈ evalMatches G τ (level N),
+    ∃ x' ∈ evalMatches G env (E ++ level N), Agree (names (level N)) x x'
+
+/-- What the evidence walk needs of the excluding feeds of a unit's conditions
+`negs`, from the cut `c` and the partial feed `Q`, whatever states those before
+each are walked in: each covers its condition, and each restoration through
+the condition starts where `Ctx` holds. -/
+def Good (dep : Bool) (Ctx : List Match → List Match → List Match → List Match → Prop) (G : Graph) (env : Env)
+    (c : Cut) (Q : List Match) (negs : List (List Match)) : Prop :=
+  ∀ hist N post, negs = hist.map (·.1) ++ N :: post → Walked hist →
+    CutCovers G env (cutAt dep (walkCut c hist) (walkQ Q hist)) (walkQ Q hist) N ∧
+      ∀ N' ∈ negativesOf N, Ctx (cutAt dep (walkCut c hist) (walkQ Q hist) ++ level N) (walkQ Q hist ++ level N) [] N'
+
+theorem Good.step {dep : Bool} {Ctx : List Match → List Match → List Match → List Match → Prop} {G : Graph}
+    {env : Env} {c : Cut} {Q N : List Match} {rest : List (List Match)} {st : Option (List Match)}
+    (h : Good dep Ctx G env c Q (N :: rest)) (hst : StateOf N st) :
+    Good dep Ctx G env (c.next N st) (Cut.applyState Q (N, st)) rest :=
+  fun hist N' post he hw => h ((N, st) :: hist) N' post (by rw [he]; rfl)
+    fun p hp => (List.mem_cons.1 hp).elim (· ▸ hst) (hw p)
+
+/-- `Ctx` holds where the walk of each level the evidence walk enters starts,
+and the walk keeps it; and at each unit, it makes the unit's conditions
+`Good`. -/
+structure CutInv (dep : Bool) (G : Graph) (env : Env)
+    (Ctx : List Match → List Match → List Match → List Match → Prop) : Prop where
+  step : ∀ {X P before m post B}, Ctx X P before (m :: post) → B ∈ unitComp m → Ctx X (P ++ B) (before ++ [m]) post
+  unit : ∀ {X P before m post}, Ctx X P before (m :: post) →
+    Good dep Ctx G env (Cut.unit X P before m) (P ++ level [m]) (negativesOf [m])
+
+/-- Cut as written, each excluding feed is the feed so far, which covers its
+condition. -/
+theorem cutInv_false (G : Graph) (env : Env) : CutInv false G env fun _ _ _ _ => True :=
+  ⟨fun _ _ => trivial, fun _ _ _ _ _ _ => ⟨fun τ hτ x hx => ⟨x, mem_evalMatches_append.2 ⟨τ, hτ, hx⟩, fun _ _ => rfl⟩,
+    fun _ _ => trivial⟩⟩
 
 /-! ## The walk delivers the evidence -/
 
 section Evidence
-variable {G : Graph} {B : List Fact} {env : Env} {Out : List (List Match)}
+variable {G : Graph} {B : List Fact} {env : Env} {Out : List (List Match)} {dep : Bool}
+  {Ctx : List Match → List Match → List Match → List Match → Prop}
 
 /-- Moving an evaluation of a level to an environment agreeing on its scope. -/
 theorem level_agree' {S : List Name} {e e' : Env} {N : List Match} (hag : Agree S e e') (hsc : ScopedMatches S N)
@@ -674,13 +724,13 @@ theorem level_agree' {S : List Name} {e e' : Env} {N : List Match} (hag : Agree 
   evalMatches_agree G _ S e e' (scoped_level hsc) hag x hx
 
 mutual
-  theorem evd_level (G0 : List Name) (H : ∀ F ∈ Out, ∀ τ ∈ evalMatches G env F, Settled B τ)
+  theorem evd_level (G0 : List Name) (I : CutInv dep G env Ctx) (H : ∀ F ∈ Out, ∀ τ ∈ evalMatches G env F, Settled B τ)
       (k : List Match → List (List Match)) :
-      ∀ (X P before ms : List Match) (τP σ : Env), ReachedL Out k X P before ms → Hygiene G0 P [ms] →
-        τP ∈ evalMatches G env P → σ ∈ evalMatches G τP (level ms) → EvD G B σ ms
-    | X, P, before, [], τP, σ, _, _, _, _ => by
+      ∀ (X P before ms : List Match) (τP σ : Env), ReachedL Out dep k X P before ms → Ctx X P before ms →
+        Hygiene G0 P [ms] → τP ∈ evalMatches G env P → σ ∈ evalMatches G τP (level ms) → EvD G B σ ms
+    | X, P, before, [], τP, σ, _, _, _, _, _ => by
       rw [EvD]; intro L1 N L2 hL; simp [negativesOf, flatten, flattenMatches] at hL
-    | X, P, before, m :: rest, τP, σ, hR, h, hτP, hσ => by
+    | X, P, before, m :: rest, τP, σ, hR, hC, h, hτP, hσ => by
       have hu := hygiene_unit h
       obtain ⟨σ1, -, hσ1P, hσr, hagU, -, -⟩ := unit_split h hτP hσ
       rw [EvD]
@@ -693,11 +743,13 @@ mutual
         have hchU : ∀ N ∈ negativesOf [m], Choosable G σ1 N := fun n hn =>
           choosable_of_holds (hu.inScope n hn) (distinct_of_hygieneN hu hn)
             (empty_agree hagU (hu.inScope n hn) (h1 n (by rw [hL1]; exact List.mem_append_left _ hn)))
-        obtain ⟨Q1, τ1, c1⟩ := walk_neg (G := G) (env := env) (Out := Out) G0 _ _ _ _ _ hR.unit hu
+        obtain ⟨Q1, τ1, c1, hist, hh, hw, rfl⟩ := walk_neg (G := G) (env := env) (Out := Out) G0 _ _ _ _ _ hR.unit hu
           (by simp [level_ne_nil]) hσ1P hchU
         obtain ⟨h2, -, σ', hσ', ag'⟩ := after_unit h hσ1P hσr c1
+        have hC1 := I.step hC ((mem_negComp _ _ _).2 ⟨hist, hh, hw, rfl⟩)
+        rw [← walkQ_append _ _ (level_ne_nil m)] at hC1
         have hev := evd_agree rest _ σ' σ (fun n hn => scoped_negativesOf (scoped_rest h) hn)
-          (fun z hz => (ag' z hz).symm) (evd_level G0 H k _ Q1 _ rest τ1 σ' c1.reached h2 c1.mem hσ')
+          (fun z hz => (ag' z hz).symm) (evd_level G0 I H k _ _ _ rest τ1 σ' c1.reached hC1 h2 c1.mem hσ')
         rw [EvD] at hev
         exact hev a' N L2 hR' (fun n hn => h1 n (by rw [hL1]; exact List.mem_append_right _ hn)) hN x hx hvx
       rcases List.append_eq_append_iff.mp hL with ⟨a', hL1, hR'⟩ | ⟨c', hU, hc'⟩
@@ -709,7 +761,7 @@ mutual
         obtain ⟨rfl, -⟩ := hc'
         have hscN := hu.inScope N (by rw [hU]; simp)
         obtain ⟨x1, hx1, ax⟩ := level_agree' hagU hscN hx
-        obtain ⟨hon, hev⟩ := evd_neg G0 H _ _ _ _ σ1 hR.unit hu (by simp [level_ne_nil]) hσ1P L1 N c'' hU
+        obtain ⟨hon, hev⟩ := evd_neg G0 I H _ _ _ _ σ1 hR.unit (I.unit hC) hu (by simp [level_ne_nil]) hσ1P L1 N c'' hU
           (fun n hn => empty_agree hagU (hu.inScope n (by rw [hU]; simp [hn])) (h1 n hn))
           (fun he => hN (empty_agree hagU.symm hscN he)) x1 hx1
           (validL_agree ax (fun n hn => scoped_negativesOf hscN hn) hvx)
@@ -721,28 +773,31 @@ mutual
   termination_by _ _ _ ms => (sizeOf ms, 0)
   decreasing_by level_decreasing
 
-  theorem evd_neg (G0 : List Name) (H : ∀ F ∈ Out, ∀ τ ∈ evalMatches G env F, Settled B τ)
+  theorem evd_neg (G0 : List Name) (I : CutInv dep G env Ctx) (H : ∀ F ∈ Out, ∀ τ ∈ evalMatches G env F, Settled B τ)
       (k : List Match → List (List Match)) :
-      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (τ : Env), Reached Out k c Q negs → Hygiene G0 Q negs →
+      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (τ : Env), Reached Out dep k c Q negs →
+        Good dep Ctx G env c Q negs → Hygiene G0 Q negs →
         Q ≠ [] → τ ∈ evalMatches G env Q → ∀ L1 N L2, negs = L1 ++ N :: L2 → (∀ N0 ∈ L1, evalMatches G τ N0 = []) →
         evalMatches G τ N ≠ [] → ∀ x ∈ evalMatches G τ (level N), ValidL G x N →
           SettledOn B (names (level N)) x ∧ ∀ N' ∈ negativesOf N, ∀ y ∈ evalMatches G x (level N'), EvD G B y N'
-    | c, Q, negs, τ, hR, h, hQ, hτ, [], N, L2, hL, _, _, x, hx, _ => by
-      rw [hL] at hR h
-      have hxQ : x ∈ evalMatches G env (Q ++ level N) := mem_evalMatches_append.mpr ⟨τ, hτ, hx⟩
-      refine ⟨fun z _ id hz => H _ hR.emit x hxQ z id hz, fun N' hN' y hy => ?_⟩
-      exact evd_level G0 H _ _ _ _ N' x y (hR.restore hN') (hygiene_restore h hN') hxQ hy
-    | c, Q, negs, τ, hR, h, hQ, hτ, N0 :: L1, N, L2, hL, h1, hN, x, hx, hvx => by
-      rw [hL] at hR h
+    | c, Q, negs, τ, hR, hG, h, hQ, hτ, [], N, L2, hL, _, _, x, hx, _ => by
+      rw [hL] at hR hG h
+      obtain ⟨hcov, hC⟩ := hG [] N L2 rfl nofun
+      obtain ⟨x', hx', ax⟩ := hcov τ hτ x hx
+      refine ⟨fun z hz id hzid => H _ hR.emit x' hx' z id (by rw [← ax z hz]; exact hzid), fun N' hN' y hy => ?_⟩
+      exact evd_level G0 I H _ _ _ _ N' x y (hR.restore hN') (hC N' hN') (hygiene_restore h hN')
+        (mem_evalMatches_append.mpr ⟨τ, hτ, hx⟩) hy
+    | c, Q, negs, τ, hR, hG, h, hQ, hτ, N0 :: L1, N, L2, hL, h1, hN, x, hx, hvx => by
+      rw [hL] at hR hG h
       have hd0 := distinct_of_hygieneN h (List.mem_cons_self ..)
       have hch := choosable_of_holds (h.inScope N0 (List.mem_cons_self ..)) hd0 (h1 N0 (List.mem_cons_self ..))
-      obtain ⟨c', Q', τ', hR', h', hQ', hτ', ag, -, -⟩ := walk_step G0 hR h hQ hτ hch
+      obtain ⟨c', Q', τ', hR', h', hQ', hτ', ag, -, -, st, hst, rfl, rfl⟩ := walk_step G0 hR h hQ hτ hch
       have hscIn : ∀ n ∈ L1 ++ N :: L2, ScopedMatches (G0 ++ names Q) n := fun n hn =>
         h.inScope n (List.mem_cons_of_mem _ hn)
       have hscN := hscIn N (by simp)
       obtain ⟨x', hx', ax⟩ := level_agree' ag hscN hx
       have hvx' : ValidL G x' N := validL_agree ax (fun n hn => scoped_negativesOf hscN hn) hvx
-      obtain ⟨hon, hev⟩ := evd_neg G0 H k c' Q' (L1 ++ N :: L2) τ' hR' h' hQ' hτ' L1 N L2 rfl
+      obtain ⟨hon, hev⟩ := evd_neg G0 I H k _ _ (L1 ++ N :: L2) τ' hR' (hG.step hst) h' hQ' hτ' L1 N L2 rfl
         (fun n hn => empty_agree ag (hscIn n (by simp [hn])) (h1 n (List.mem_cons_of_mem _ hn)))
         (fun he => hN (empty_agree ag.symm hscN he)) x' hx' hvx'
       refine ⟨settledOn_agree (fun z hz => (ax z (List.mem_append_right _ hz)).symm) hon, fun N' hN' y hy => ?_⟩
@@ -764,7 +819,7 @@ end Evidence
 /-! ## The walk delivers every valid canceller -/
 
 section Positive
-variable {G : Graph} {B : List Fact} {env : Env} {Out : List (List Match)}
+variable {G : Graph} {B : List Fact} {env : Env} {Out : List (List Match)} {dep : Bool}
 
 /-- A continuation that lands: every partial handed to it, with a tuple agreeing
 with `ρ` on `A`, and labels within the budget `T` together with `Dk`, the
@@ -819,7 +874,7 @@ theorem kdone_neg {G0 T : List Name} (hT : T.Nodup) (hTo : ∀ x ∈ T, x ∉ G0
     (hk : KDone G B env Out G0 T k A ρ Dk) {cf : List Match → Cut} {Q : List Match} {rest : List (List Match)} {τ : Env}
     (hQ : Q ≠ []) (hord : ∀ x ∈ names Q, x ∉ G0) (hsc : ∀ n ∈ rest, ScopedMatches (G0 ++ names Q) n)
     (hholds : ∀ n ∈ rest, evalMatches G τ n = []) (ag : Agree A ρ τ) (hA : ∀ x ∈ A, x ∈ G0 ∨ x ∈ names Q) :
-    KDone G B env Out G0 T (fun Q' => negFeeds false k (cf Q') Q' rest) (G0 ++ names Q) τ
+    KDone G B env Out G0 T (fun Q' => negFeeds dep k (cf Q') Q' rest) (G0 ++ names Q) τ
       (rest.flatMap declaredMatches ++ Dk) := by
   intro Q3 τ3 hR3 hτ3 ag3 hw3 hA3
   have h3 : Hygiene G0 Q3 rest := hygiene_of_budget (D := Dk) hT hTo (by simpa [List.append_assoc] using hw3)
@@ -830,7 +885,7 @@ theorem kdone_neg {G0 T : List Name} (hT : T.Nodup) (hTo : ∀ x ∈ T, x ∉ G0
     rcases hA3 m0 (List.mem_append_right _ hm0) with hg | hm
     · exact hord m0 hm0 hg
     · simp [names] at hm
-  obtain ⟨Q4, τ4, c⟩ := walk_neg (G := G) (env := env) (Out := Out) G0 k _ Q3 rest τ3 hR3 h3 hQ3 hτ3 fun n hn =>
+  obtain ⟨Q4, τ4, c, -⟩ := walk_neg (G := G) (env := env) (Out := Out) G0 k _ Q3 rest τ3 hR3 h3 hQ3 hτ3 fun n hn =>
     choosable_of_holds (h3.inScope n hn) (distinct_of_hygieneN h3 hn) (empty_agree ag3 (hsc n hn) (hholds n hn))
   exact settled_of_partial henv hτ3 c.agree <| kdone_land hTo hk c hτ3 (by simpa [List.append_assoc] using hw3)
     (agree_A hA ag ag3) fun x hx => (hA x hx).elim Or.inl fun hq => hA3 x (List.mem_append_right _ hq)
@@ -840,7 +895,7 @@ theorem kdone_level {G0 T : List Name} (hT : T.Nodup) (hTo : ∀ x ∈ T, x ∉ 
     (hk : KDone G B env Out G0 T k A ρ Dk) {X before P1 rest : List Match} {σ1 σ : Env}
     (hsc : ScopedMatches (G0 ++ names P1) rest) (hσr : σ ∈ evalMatches G σ1 (level rest))
     (hv : ∀ N ∈ negativesOf rest, evalMatches G σ N = []) (ag : Agree A ρ σ1) (hA : ∀ x ∈ A, x ∈ G0 ∨ x ∈ names P1) :
-    KDone G B env Out G0 T (fun Q => levelFeeds false k X Q before rest) (G0 ++ names P1) σ1
+    KDone G B env Out G0 T (fun Q => levelFeeds dep k X Q before rest) (G0 ++ names P1) σ1
       (declaredMatches rest ++ Dk) := by
   intro Q3 τ3 hR3 hτ3 ag3 hw3 hA3
   have h3 : Hygiene G0 Q3 [rest] := hygiene_of_budget (D := Dk) hT hTo (by simpa [List.append_assoc] using hw3)
@@ -858,7 +913,7 @@ mutual
       (H : ∀ F ∈ Out, ∀ τ ∈ evalMatches G env F, Settled B τ) (henv : Settled B env)
       (k : List Match → List (List Match)) (A : List Name) (ρ : Env) (Dk : List Name)
       (hk : KDone G B env Out G0 T k A ρ Dk) :
-      ∀ (X P before ms : List Match) (τP σ : Env), ReachedL Out k X P before ms → Hygiene G0 P [ms] →
+      ∀ (X P before ms : List Match) (τP σ : Env), ReachedL Out dep k X P before ms → Hygiene G0 P [ms] →
         Within (names P ++ declaredMatches ms ++ Dk) T → τP ∈ evalMatches G env P → Agree A ρ τP →
         (∀ x ∈ A, x ∈ G0 ∨ x ∈ names P) → σ ∈ evalMatches G τP (level ms) → ValidL G σ ms → PD G B σ ms
     | X, P, before, [], _, σ, _, _, _, _, _, _, _, _ => by
@@ -891,7 +946,7 @@ mutual
           hvU N hN
         exact pdn_agree N _ σ1 σ (hu.inScope N hN) hagU.symm this
       · -- A condition after the unit: pass the unit, then it is one of the rest.
-        obtain ⟨Q1, τ1, c1⟩ := walk_neg (G := G) (env := env) (Out := Out) G0 _ _ _ _ _ hR.unit hu
+        obtain ⟨Q1, τ1, c1, -⟩ := walk_neg (G := G) (env := env) (Out := Out) G0 _ _ _ _ _ hR.unit hu
           (by simp [level_ne_nil]) hσ1P fun n hn =>
             choosable_of_holds (hu.inScope n hn) (distinct_of_hygieneN hu hn) (hvU n hn)
         obtain ⟨h2, hag1, σ', hσ', ag'⟩ := after_unit h hσ1P hσr c1
@@ -910,7 +965,7 @@ mutual
       (H : ∀ F ∈ Out, ∀ τ ∈ evalMatches G env F, Settled B τ) (henv : Settled B env)
       (k : List Match → List (List Match)) (A : List Name) (ρ : Env) (Dk : List Name)
       (hk : KDone G B env Out G0 T k A ρ Dk) :
-      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (τ : Env), Reached Out k c Q negs → Hygiene G0 Q negs →
+      ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (τ : Env), Reached Out dep k c Q negs → Hygiene G0 Q negs →
         Within (names Q ++ negs.flatMap declaredMatches ++ Dk) T → Q ≠ [] → τ ∈ evalMatches G env Q →
         Agree A ρ τ → (∀ x ∈ A, x ∈ G0 ∨ x ∈ names Q) → (∀ N ∈ negs, evalMatches G τ N = []) →
         ∀ N ∈ negs, PDN G B τ N
@@ -918,7 +973,7 @@ mutual
     | c, Q, N :: rest, τ, hR, h, hw, hQ, hτ, agτ, hAQ, hholds, N₀, hN₀ => by
       have hscRest : ∀ n ∈ rest, ScopedMatches (G0 ++ names Q) n := fun n hn => h.inScope n (List.mem_cons_of_mem _ hn)
       -- The continuation after this condition walks the rest, then hands on to `k`.
-      have kc := kdone_neg (cf := fun Q' => c.next N (some (Q'.drop Q.length))) hT hTo henv hk hQ
+      have kc := kdone_neg (dep := dep) (cf := fun Q' => c.next N (some (Q'.drop Q.length))) hT hTo henv hk hQ
         (fun x hx => h.ordinary x (List.mem_append_left _ hx)) hscRest
         (fun n hn => hholds n (List.mem_cons_of_mem _ hn)) agτ hAQ
       rcases List.mem_cons.mp hN₀ with h0 | hN₀
@@ -940,7 +995,7 @@ mutual
       · -- After it: pass it, then the condition is one of the rest.
         have hd0 := distinct_of_hygieneN h (List.mem_cons_self ..)
         have hch := choosable_of_holds (h.inScope N (List.mem_cons_self ..)) hd0 (hholds N (List.mem_cons_self ..))
-        obtain ⟨c', Q', τ', hR', h', hQ', hτ', ag, gr, wi⟩ := walk_step G0 hR h hQ hτ hch
+        obtain ⟨c', Q', τ', hR', h', hQ', hτ', ag, gr, wi, -⟩ := walk_step G0 hR h hQ hτ hch
         have := pd_neg G0 T hT hTo H henv k A ρ Dk hk c' Q' rest τ' hR' h'
           (fun z => by have := wi z; have := hw z; simp only [List.flatMap_cons, List.count_append] at *; omega)
           hQ' hτ' (agree_A hAQ agτ ag) (fun z hz => (hAQ z hz).imp id (gr z))
@@ -1114,29 +1169,28 @@ theorem flatFeeds_nodup {s : Specification} (hwf : WellFormed s) (hd : DistinctL
   obtain ⟨F, hF, rfl⟩ := List.mem_map.mp hf
   exact nodup_within (levelFeeds_within hwf hd F hF) hd
 
-/-- Every tuple of every feed of the walk binds facts the replica holds: a feed
-that is kept delivered them, and one that is dropped walks only to
-predecessors of what it starts from. -/
-theorem feeds_settled {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
-    (hr : RootedMatches s.matchList) (hf : Fresh g B) {env : Env} (henv : Settled B env)
-    (hdel : ∀ f ∈ flatFeeds false s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
-    ∀ F ∈ levelFeeds false (fun P => [P]) [] [] [] s.matchList, ∀ τ ∈ evalMatches (g ++ B) env F, Settled B τ := by
+/-- A feed is rooted and binds each of its labels once, none of them a given. -/
+def RootedOnce (G0 : List Name) (F : List Match) : Prop := Rooted G0 F ∧ (names F).Nodup ∧ ∀ x ∈ names F, x ∉ G0
+
+/-- Every tuple of every feed binds facts the replica holds: a feed that is
+kept delivered them, and one that is dropped walks only to predecessors of
+what it starts from. -/
+theorem feedsOf_settled {s : Specification} {Fs : List (List Match)}
+    (hroot : ∀ F ∈ Fs, RootedOnce (s.given.map (·.name)) F) (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    (hdel : ∀ f ∈ feedsOf s Fs, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
+    ∀ F ∈ Fs, ∀ τ ∈ evalMatches (g ++ B) env F, Settled B τ := by
   intro F hF τ hτ
-  let G0 := s.given.map (·.name)
   by_cases ht : traversesSuccessors (asFeed s.given F) = true
-  · have hkept : asFeed s.given F ∈ flatFeeds false s := List.mem_filter.mpr ⟨List.mem_map.mpr ⟨F, hF, rfl⟩, ht⟩
+  · have hkept : asFeed s.given F ∈ feedsOf s Fs := List.mem_filter.mpr ⟨List.mem_map.mpr ⟨F, hF, rfl⟩, ht⟩
     intro n id hn
     by_cases hm : n ∈ names F
     · exact hdel _ hkept id (List.mem_flatten.mpr
         ⟨_, List.mem_map.mpr ⟨τ, hτ, rfl⟩, List.mem_filterMap.mpr ⟨n, hm, hn⟩⟩)
     · exact henv n id (by rw [← evalMatches_frame hτ n hm]; exact hn)
-  · have hroot := levelFeeds_rooted G0 _ [] [] [] s.matchList ⟨trivial, by simp⟩ (by simpa [names] using hwf.inScope) hr
-      (fun Q hQ _ F hF => by simp at hF; exact hF ▸ hQ) F hF
-    have hw := levelFeeds_within hwf hd F hF
-    have hnd := nodup_within hw hd
-    refine dropped_settled hf (F.map Match.paths) G0 env
-      ⟨hroot.1, by rw [names_paths]; exact hnd, fun x hx => wellNamed_declared _ _ hwf.wellNamed x
-        (mem_within hw (by rwa [names_paths] at hx))⟩ (fun m hm => ?_) henv τ (evalMatches_paths hτ)
+  · obtain ⟨hroot, hnd, hord⟩ := hroot F hF
+    refine dropped_settled hf (F.map Match.paths) _ env
+      ⟨hroot.1, by rw [names_paths]; exact hnd, fun x hx => hord x (by rwa [names_paths] at hx)⟩
+      (fun m hm => ?_) henv τ (evalMatches_paths hτ)
     obtain ⟨m0, hm0, rfl⟩ := List.mem_map.mp hm
     obtain ⟨c, hc, hp⟩ := hroot.2 m0 hm0
     cases c with
@@ -1147,6 +1201,22 @@ theorem feeds_settled {s : Specification} (hwf : WellFormed s) (hd : DistinctLab
         simpa using ht m0 hm0 (.path pc) hc
     | existential => simp [Condition.isPath] at hp
 
+/-- Cut as written, every feed of the walk is rooted and binds each label once. -/
+theorem levelFeeds_rootedOnce {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
+    (hr : RootedMatches s.matchList) :
+    ∀ F ∈ levelFeeds false (fun P => [P]) [] [] [] s.matchList, RootedOnce (s.given.map (·.name)) F := fun F hF =>
+  have hw := levelFeeds_within hwf hd F hF
+  ⟨levelFeeds_rooted _ _ [] [] [] s.matchList ⟨trivial, by simp⟩ (by simpa [names] using hwf.inScope) hr
+      (fun Q hQ _ F hF => by simp at hF; exact hF ▸ hQ) F hF,
+    nodup_within hw hd, fun x hx => wellNamed_declared _ _ hwf.wellNamed x (mem_within hw hx)⟩
+
+/-- Every tuple of every feed of the walk binds facts the replica holds. -/
+theorem feeds_settled {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
+    (hr : RootedMatches s.matchList) (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    (hdel : ∀ f ∈ flatFeeds false s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
+    ∀ F ∈ levelFeeds false (fun P => [P]) [] [] [] s.matchList, ∀ τ ∈ evalMatches (g ++ B) env F, Settled B τ :=
+  feedsOf_settled (levelFeeds_rootedOnce hwf hd hr) hf henv hdel
+
 /-- Two solutions from the same environment that agree on the matches' labels
 are the same. -/
 theorem eq_of_agree {G1 G2 : Graph} {env σ1 σ2 : Env} {ms : List Match}
@@ -1155,6 +1225,60 @@ theorem eq_of_agree {G1 G2 : Graph} {env σ1 σ2 : Env} {ms : List Match}
   by_cases hx : x ∈ names ms
   · exact ag x hx
   · rw [evalMatches_frame h1 x hx, evalMatches_frame h2 x hx]
+
+/-- A replica finds the replicator's solutions of a level when, on the
+replicator, each valid solution of its path conditions is delivered with its
+cancellers, and the evidence of each invalid one is. -/
+theorem cover_of {G0 : List Name} {ms : List Match} (hsc : ScopedMatches G0 ms) (hdist : Distinct G0 ms)
+    (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    (hset : ∀ σ' ∈ evalMatches (g ++ B) env (level ms), ValidL (g ++ B) σ' ms → Settled B σ' ∧ PD (g ++ B) B σ' ms)
+    (hevd : ∀ σ' ∈ evalMatches (g ++ B) env (level ms), EvD (g ++ B) B σ' ms) :
+    ∀ σ, σ ∈ evalMatches g env ms ↔ σ ∈ evalMatches (g ++ B) env ms := by
+  intro σ
+  constructor
+  · intro hσ
+    obtain ⟨σ', hσ', hv, ag⟩ := (nf (G := g) hsc hdist env).1 σ hσ
+    have hS := settled_eval hf henv hσ'
+    have hσ'G := evalMatches_paths_mono hf (pathsOnly_paths _) henv hσ'
+    have hvG : ValidL (g ++ B) σ' ms := Classical.byContradiction fun hn =>
+      semB hf ms G0 σ' hsc hdist hS hn (hevd σ' hσ'G) hv
+    obtain ⟨σ0, hσ0, ag0⟩ := (nf (G := g ++ B) hsc hdist env).2 σ' hσ'G hvG
+    exact eq_of_agree hσ hσ0 (fun x hx => (ag x hx).trans (ag0 x hx).symm) ▸ hσ0
+  · intro hσ
+    obtain ⟨σ', hσ', hv, ag⟩ := (nf (G := g ++ B) hsc hdist env).1 σ hσ
+    obtain ⟨hS, hpd⟩ := hset σ' hσ' hv
+    have hσ'g := evalMatches_paths_antitone hf (pathsOnly_paths _).shape (nodup_level hdist) henv hσ' hS
+    have hvg := semA hf ms G0 σ' hsc hdist hS hv hpd
+    obtain ⟨σ0, hσ0, ag0⟩ := (nf (G := g) hsc hdist env).2 σ' hσ'g hvg
+    exact eq_of_agree hσ0 hσ (fun x hx => (ag0 x hx).trans (ag x hx).symm) ▸ hσ0
+
+/-- **The walk of a level covers it**, cut either way: a replica that holds
+every fact the walk's feeds `Out` deliver finds the replicator's solutions of
+the level, given that, where the excluding feeds are cut, each covers its
+condition (`CutInv`). -/
+theorem walk_cover {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s) (hf : Fresh g B) {env : Env}
+    (henv : Settled B env) {dep : Bool} {Out : List (List Match)}
+    {Ctx : List Match → List Match → List Match → List Match → Prop} (I : CutInv dep (g ++ B) env Ctx)
+    (hC : Ctx [] [] [] s.matchList) (hR : ReachedL Out dep (fun P => [P]) [] [] [] s.matchList)
+    (hall : ∀ F ∈ Out, ∀ τ ∈ evalMatches (g ++ B) env F, Settled B τ) :
+    ∀ σ, σ ∈ evalMatches g env s.matchList ↔ σ ∈ evalMatches (g ++ B) env s.matchList := by
+  let G0 := s.given.map (·.name)
+  let ms := s.matchList
+  have hsc : ScopedMatches G0 ms := hwf.inScope
+  have hdis : ∀ x ∈ declaredMatches ms, x ∉ G0 := wellNamed_declared _ _ hwf.wellNamed
+  have hyg := hygiene_top hwf hd
+  have hε : env ∈ evalMatches (g ++ B) env [] := by simp [evalMatches]
+  refine cover_of hsc ⟨hd, hdis⟩ hf henv (fun σ' hσ' hv => ⟨?_, ?_⟩)
+    fun σ' hσ' => evd_level G0 I hall _ [] [] [] ms env σ' hR hC hyg hε hσ'
+  · obtain ⟨Q', τ', c, ag, -⟩ := walk_level (G := g ++ B) (env := env) G0 _ [] [] [] ms env σ' hR hyg hε hσ'
+      fun N hN => choosable_of_holds (scoped_negativesOf hsc hN)
+        (by simpa [names] using distinct_of_hygiene hyg hN) (hv N hN)
+    have hτ' := hall Q' (c.reached Q' (List.mem_singleton_self _)) τ' c.mem
+    exact settled_of_on henv hσ' fun x hx id h => hτ' x id (by rw [← ag x hx]; exact h)
+  · exact pd_level G0 (declaredMatches ms) hd hdis hall henv (fun P => [P]) [] env []
+      (fun Q' τ' hR' hτ' _ _ _ => hall Q' (hR' Q' (List.mem_singleton_self _)) τ' hτ')
+      [] [] [] ms env σ' hR hyg (by simpa [names] using Within.refl (declaredMatches ms)) hε
+      (fun _ h => absurd h List.not_mem_nil) (fun _ h => absurd h List.not_mem_nil) hσ' hv
 
 /-- **The flat feeds cover the specification.** A replica `g` that holds every
 fact the flat feeds deliver on the replicator's graph `g ++ B`, where `B` is
@@ -1169,46 +1293,8 @@ reaches nothing the replica does not hold. -/
 theorem flatFeeds_cover {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
     (hr : RootedMatches s.matchList) (hf : Fresh g B) {env : Env} (henv : Settled B env)
     (hdel : ∀ f ∈ flatFeeds false s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
-    ∀ σ, σ ∈ evalMatches g env s.matchList ↔ σ ∈ evalMatches (g ++ B) env s.matchList := by
-  let G0 := s.given.map (·.name)
-  let ms := s.matchList
-  have hall := feeds_settled hwf hd hr hf henv hdel
-  have hsc : ScopedMatches G0 ms := hwf.inScope
-  have hdis : ∀ x ∈ declaredMatches ms, x ∉ G0 := wellNamed_declared _ _ hwf.wellNamed
-  have hdist : Distinct G0 ms := ⟨hd, hdis⟩
-  have hyg := hygiene_top hwf hd
-  have hR : ReachedL (levelFeeds false (fun P => [P]) [] [] [] ms) (fun P => [P]) [] [] [] ms := fun _ h => h
-  have hε : env ∈ evalMatches (g ++ B) env [] := by simp [evalMatches]
-  -- A valid solution of the level's path conditions on the replicator is delivered.
-  have hset : ∀ σ' ∈ evalMatches (g ++ B) env (level ms), ValidL (g ++ B) σ' ms → Settled B σ' := by
-    intro σ' hσ' hv
-    obtain ⟨Q', τ', c, ag, -⟩ := walk_level (G := g ++ B) (env := env) G0 _ [] [] [] ms env σ' hR hyg hε hσ'
-      fun N hN => choosable_of_holds (scoped_negativesOf hsc hN)
-        (by simpa [names] using distinct_of_hygiene hyg hN) (hv N hN)
-    have hτ' := hall Q' (c.reached Q' (List.mem_singleton_self _)) τ' c.mem
-    exact settled_of_on henv hσ' fun x hx id h => hτ' x id (by rw [← ag x hx]; exact h)
-  have hpd : ∀ σ' ∈ evalMatches (g ++ B) env (level ms), ValidL (g ++ B) σ' ms → PD (g ++ B) B σ' ms :=
-    fun σ' hσ' hv => pd_level G0 (declaredMatches ms) hd hdis hall henv (fun P => [P]) [] env []
-      (fun Q' τ' hR' hτ' _ _ _ => hall Q' (hR' Q' (List.mem_singleton_self _)) τ' hτ')
-      [] [] [] ms env σ' hR hyg (by simpa [names] using Within.refl (declaredMatches ms)) hε
-      (fun _ h => absurd h List.not_mem_nil) (fun _ h => absurd h List.not_mem_nil) hσ' hv
-  intro σ
-  constructor
-  · intro hσ
-    obtain ⟨σ', hσ', hv, ag⟩ := (nf (G := g) hsc hdist env).1 σ hσ
-    have hS := settled_eval hf henv hσ'
-    have hσ'G := evalMatches_paths_mono hf (pathsOnly_paths _) henv hσ'
-    have hvG : ValidL (g ++ B) σ' ms := Classical.byContradiction fun hn =>
-      semB hf ms G0 σ' hsc hdist hS hn (evd_level G0 hall _ [] [] [] ms env σ' hR hyg hε hσ'G) hv
-    obtain ⟨σ0, hσ0, ag0⟩ := (nf (G := g ++ B) hsc hdist env).2 σ' hσ'G hvG
-    exact eq_of_agree hσ hσ0 (fun x hx => (ag x hx).trans (ag0 x hx).symm) ▸ hσ0
-  · intro hσ
-    obtain ⟨σ', hσ', hv, ag⟩ := (nf (G := g ++ B) hsc hdist env).1 σ hσ
-    have hS := hset σ' hσ' hv
-    have hσ'g := evalMatches_paths_antitone hf (pathsOnly_paths _).shape (nodup_level hdist) henv hσ' hS
-    have hvg := semA hf ms G0 σ' hsc hdist hS hv (hpd σ' hσ' hv)
-    obtain ⟨σ0, hσ0, ag0⟩ := (nf (G := g) hsc hdist env).2 σ' hσ'g hvg
-    exact eq_of_agree hσ0 hσ (fun x hx => (ag0 x hx).trans (ag x hx).symm) ▸ hσ0
+    ∀ σ, σ ∈ evalMatches g env s.matchList ↔ σ ∈ evalMatches (g ++ B) env s.matchList :=
+  walk_cover hwf hd hf henv (cutInv_false _ _) trivial (fun _ h => h) (feeds_settled hwf hd hr hf henv hdel)
 
 end Top
 

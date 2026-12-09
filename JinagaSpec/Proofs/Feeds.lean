@@ -26,6 +26,19 @@ theorem level_append (a b : List Match) : level (a ++ b) = level a ++ level b :=
 theorem negativesOf_append (a b : List Match) : negativesOf (a ++ b) = negativesOf a ++ negativesOf b := by
   simp [negativesOf, flatten_append]
 
+/-- Where an excluding feed is cut: at the cut, or at the whole feed so far. -/
+def cutAt (dep : Bool) (c : Cut) (Q : List Match) : List Match := if dep then c.feed else Q
+
+/-- One step of the walk of a unit's negative conditions, either cut. -/
+theorem negFeeds_cons (dep : Bool) (k : List Match → List (List Match)) (c : Cut) (Q ns : List Match)
+    (rest : List (List Match)) :
+    negFeeds dep k c Q (ns :: rest) =
+      (cutAt dep c Q ++ level ns) :: (negFeeds dep k (c.next ns none) (addLast (.existential false (level ns)) Q) rest ++
+        (negativesOf ns).attach.flatMap fun ⟨ns', _⟩ =>
+          levelFeeds dep (fun Q' => negFeeds dep k (c.next ns (some (Q'.drop Q.length))) Q' rest)
+            (cutAt dep c Q ++ level ns) (Q ++ level ns) [] ns') := by
+  rw [negFeeds]; rfl
+
 /-- Cut as written, an excluding feed is the feed so far, then the condition's
 level. -/
 theorem negFeeds_false (k : List Match → List (List Match)) (c : Cut) (Q ns : List Match)
@@ -34,8 +47,8 @@ theorem negFeeds_false (k : List Match → List (List Match)) (c : Cut) (Q ns : 
       (Q ++ level ns) :: (negFeeds false k (c.next ns none) (addLast (.existential false (level ns)) Q) rest ++
         (negativesOf ns).attach.flatMap fun ⟨ns', _⟩ =>
           levelFeeds false (fun Q' => negFeeds false k (c.next ns (some (Q'.drop Q.length))) Q' rest)
-            (Q ++ level ns) (Q ++ level ns) [] ns') := by
-  rw [negFeeds]; rfl
+            (Q ++ level ns) (Q ++ level ns) [] ns') :=
+  negFeeds_cons false k c Q ns rest
 
 theorem levelFeeds_append (dep : Bool) (k : List Match → List (List Match)) (X : List Match) :
     ∀ (P before a b : List Match), levelFeeds dep k X P before (a ++ b) =
