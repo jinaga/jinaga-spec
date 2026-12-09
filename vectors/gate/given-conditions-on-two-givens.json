@@ -1,0 +1,114 @@
+{"writtenEqualsCanonical": true,
+ "text":
+ "(g: Group [\n    !E {\n        d: Close [\n            d->group: Group = g\n        ]\n    }\n], h: Channel [\n    !E {\n        m: Mute [\n            m->channel: Channel = h\n        ]\n    }\n]) {\n    a: Item [\n        a->group: Group = g\n    ]\n} => a\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"},
+    "conditions":
+    [{"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "g"}]}],
+      "exists": false}]},
+   {"label": {"type": "Channel", "name": "h"},
+    "conditions":
+    [{"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Mute", "name": "m"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Channel", "name": "channel"}],
+          "labelRight": "h"}]}],
+      "exists": false}]}]},
+ "source": "jinaga-spec#165",
+ "renamed":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Group", "name": "given"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "given"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Mute", "name": "m"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Channel", "name": "channel"}],
+          "labelRight": "h"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "given"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "Channel", "name": "h"}, "conditions": []}]},
+ "reducedBridged": false,
+ "name": "given-conditions-on-two-givens",
+ "keysAsReduced": true,
+ "gated":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Group", "name": "given"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Close", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+          "labelRight": "given"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Mute", "name": "m"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Channel", "name": "channel"}],
+          "labelRight": "h"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Item", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "given"}]}],
+  "given":
+  [{"label": {"type": "Group", "name": "g"}, "conditions": []},
+   {"label": {"type": "Channel", "name": "h"}, "conditions": []}]},
+ "gateChain": false,
+ "errors":
+ [{"names": [], "label": "given", "clause": "oneExistential"},
+  {"names": ["h"], "label": "given", "clause": "namesOnlyHost"},
+  {"names": ["h"], "label": "m", "clause": "joinsBefore"}],
+ "description":
+ "A condition on each of two givens: both land on the gate, and the second names its own given.",
+ "bridged": false,
+ "apart": true}

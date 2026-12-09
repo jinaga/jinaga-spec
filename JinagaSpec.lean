@@ -140,6 +140,9 @@ import JinagaSpec.Proofs.Chain
 import JinagaSpec.Proofs.ChainFeeds
 import JinagaSpec.ChainCases
 import JinagaSpec.PolarCases
+import JinagaSpec.Gate
+import JinagaSpec.Proofs.Gate
+import JinagaSpec.GateCases
 import JinagaSpec.ContextChain
 import JinagaSpec.Proofs.ContextChain
 import JinagaSpec.Proofs.ContextChainFeeds
