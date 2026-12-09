@@ -650,6 +650,35 @@ it is not a key-gate shape; `isContextChain` accepts it by clause 1, and T4's
 theorems cover it (its feeds, sorted and cut as written, are the canonical
 ones, and it has no product feed).
 
+**T5**, measured on 2026-12-09 on the corpora T4 was measured on (the same
+captures of jinaga.js `df939e5`, jinaga.net `7f2d1cd` and the docs) and on
+this repository's vectors at T5's branch, which add six `context-chain/`
+vectors. Renamed apart, as the client checks it. "Keys ≠ canonical" counts
+the specifications whose feeds cut as written ask for a different `readKey`
+set than `canonFeeds`; "feed products" and "level products" count a written
+feed or a level that is not joined. Every specification T4 accepts, T5
+accepts.
+
+| Corpus | `buildFeeds` accepts | T4 accepts | T5 accepts | Gain over T4 | T5 keys ≠ canonical | T5 feed products | T5 level products | Timeouts (T5) |
+|---|---|---|---|---|---|---|---|---|
+| jinaga.js test suite | 362 | 307 | 316 | +9 | 4 | 0 | 0 | 0 |
+| jinaga.net tests | 75 | 61 | 61 | 0 | 0 | 0 | 0 | 0 |
+| Docs | 29 | 27 | 27 | 0 | 0 | 0 | 0 | 0 |
+| Vectors, with T5's `context-chain/` | 550 | 271 | 320 | +49 | 26 | 0 | 0 | 1 |
+
+T5 refuses, by clause: jinaga.js 46 clause 1, 2 clause 2; jinaga.net 14, 2;
+docs 2, 0; vectors 229, 30. The jinaga.js gains are J112 (`specificationValidationSpec.ts`, "lets
+sibling existential conditions reuse a name"), six reads in
+`feedBuilderSpec.ts` (J161, J162, J170, J178 to J180), J193 (`feedBuilderSpec.ts`,
+"feed generator should produce re-parseable, invertible feeds when a match
+mixes positive and negative existentials") and J290 (`purgeConditionSpec.ts`,
+"should handle multiple purge conditions correctly"). Four of them, J112,
+J162, J170 and J193, ask for other keys than the canonical feeds when cut as
+written. The vectors' timeout is `established/read-restorable-twelve`, a T5 gain
+whose feed facts ran out of the time budget: counted as accepted, its
+products unknown. jinaga.net's tests and the docs gain nothing: their clause 3
+refusals are also refused by clause 1 or 2.
+
 The final `isChain` accepts exactly the specifications the phase-0
 classifier's strict tier (variant A, at most one existential condition per
 match) accepted on jinaga.js, jinaga.net's tests, the docs and the vectors

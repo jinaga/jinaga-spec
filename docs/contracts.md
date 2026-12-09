@@ -242,6 +242,32 @@ descendant's output. Deciding those would read the store, and a refusal would
 reveal whether the result is empty. A banned reader is admitted and reads no
 rows (`fact-read/ban-and-unban`).
 
+## Tiers (jinaga-spec#165)
+
+Each tier is a check a client runs on a read before it asks for feeds,
+and a cut of the feeds that the check's theorem is about. Each check reads
+the specification after `reduceGivenConditions` and `withDistinctLabels`,
+and each theorem also needs `isApart` (`withDistinctLabels_apart` gives it
+from well-formed descendants and givens named once).
+
+| Tier | Check | Feeds the theorem is about | Theorem |
+|---|---|---|---|
+| T1 | `isChain` | `buildFeeds s`, equal to `canonFeeds s` | `chain_tier`, `chain_tier_renamed` |
+| T2 | `isPolarChain` | `buildFeeds s`, equal to `canonFeeds s` | `polarChain_tier`, `polarChain_tier_renamed` |
+| T4 | `isContextChain` | `buildFeeds s.sortPaths`, equal to `canonFeeds s` | `contextChain_tier`, `contextChain_tier_renamed` |
+| T5 | `isContextChainBy true` | `buildFeeds s`, as written | `contextChains_tier`, `contextChains_tier_renamed` |
+
+T1 to T4 give the canonical feeds, so two writings of one read ask for the
+same feeds. T5 does not: its feeds are joined, product-free and cover the
+read in every writing, but which feeds a writing asks for depends on the
+order of its negative existential conditions (`docs/tiers.md`, T5). A
+replicator that admits a request by comparing its feeds with a rule's must
+therefore accept every writing's feeds, or it may refuse one writing of a
+read it accepts in another. `Rule.established`, which establishes a rule's
+feeds over every writing of the rule, accepted every writing on the
+randomized corpus once its ill-typed joins were retyped; that is measured,
+not proved (`docs/tiers.md`, T5, distribution).
+
 ## Remaining work
 
 1. **`jinaga.net`:** the same check at the same boundary, and the split

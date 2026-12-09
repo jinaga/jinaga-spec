@@ -7331,7 +7331,11 @@ carries the negative conditions written before it as filters: `two-negatives`
 written one way, `{a, Lock}` and `{a [!Lock], Close}` the other. Of jinaga.js's
 test suite, 5 of the 9 specifications T5 adds have readKey sets that change
 with the order (at most 2 sets); 22 of 41 in the vectors (at most 120). No T4
-specification's set changes. Cutting each excluding feed at what its
+specification's set changes. jinaga.js's `buildFeeds` does the same:
+the jinaga-conformance probe (`probe.mts feeds`, jinaga.js `df939e5`) on
+`two-negatives` written both ways gives `{a, Close}`, `{a [!Close], Lock}`
+and the read itself, against `{a, Lock}`, `{a [!Lock], Close}` and the read.
+Cutting each excluding feed at what its
 condition depends on (`dependentFeeds`) gave one set for every writing of the
 jinaga.js and hand-built T5 specifications measured. Some writing has more
 distinct feeds than the canonical one on 1 jinaga.js specification and 12
@@ -7349,7 +7353,10 @@ was refused, measured. Against a rule's feeds as it is written, as jinaga.js's
 DistributionEngine builds them, every T5 specification whose readKey set
 varies has a writing that is refused (282 random). JinagaSpec has no model
 of DistributionEngine's skeleton matching; this is measured with the port's
-readKeys, not with jinaga.js, and is not confirmed against jinaga.js.
+readKeys, not with jinaga.js. That jinaga.js's feeds differ between the
+writings is confirmed (above); that its `DistributionEngine` refuses one of
+them is not, since its skeleton comparison may match the feeds of another
+writing.
 
 **Found, not pursued: an ill-typed roleless join.** Two random
 specifications whose plain positive conditions hold a roleless join between

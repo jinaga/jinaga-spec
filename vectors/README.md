@@ -448,7 +448,14 @@ after `reduceGivenConditions`, from the cases in
   "writtenEqualsCanonical": false, // the feeds cut as written are the feeds in canonical order
   "sortedEqualsCanonical": true,  // the feeds of `sorted` cut as written are the feeds in canonical order
   "renamed": { ... },             // withDistinctLabels of the reduced specification
-  "errors": []                    // contextChainErrors, in order, located as for chains
+  "errors": [],                   // contextChainErrors, in order, located as for chains
+  "several": true,                // isContextChainBy true (T5) of the reduced specification
+  "severalErrors": [],            // contextChainErrorsBy true: errors without onePerPolarity
+  "linked": true,                 // every feed of `renamed` cut as written is joined
+  "productFree": true,            // isProductFree of the reduced specification
+  "reversed": { ... },            // the reduced specification, each match's existential conditions reversed
+  "reversedLinked": true,         // `linked` of `reversed`
+  "reversedKeysEqual": false      // the two writings' feeds have the same readKey set
 }
 ```
 
@@ -461,9 +468,14 @@ none a product (`contextChain_tier`). On a chain or polar chain, the sort only
 moves each match's positive condition after its negative one
 (`Specification.ChainBy.sortPaths`), so on a chain of the first tier it changes
 nothing. Clause 3 is T2's: at most one existential condition of each polarity
-(`onePerPolarity`). `ports/typescript/run-context-chain-vectors.ts`
-(`npm run context-chain`) checks these, and that each of nine mutants of the
-rule is caught by some vector.
+(`onePerPolarity`). The fifth tier (`several`) drops clause 3; its refusals
+`severalErrors` are `errors` without `onePerPolarity`. On a vector with
+`several` and `apart`, both writings' feeds must be joined and no level a
+product (`contextChains_tier`); `reversedKeysEqual` records whether the
+writing changed which feeds are asked for, and some vector (`two-negatives`)
+has it false. `ports/typescript/run-context-chain-vectors.ts`
+(`npm run context-chain`) checks these, and that each mutant of the rule,
+the four fifth-tier mutants included, is caught by some vector.
 
 ## `cascade/<name>.json`
 
