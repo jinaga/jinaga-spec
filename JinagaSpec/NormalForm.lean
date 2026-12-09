@@ -227,6 +227,10 @@ def Specification.Reorders (s t : Specification) : Prop :=
   s.given = t.given ∧ (∃ l, ReordersMatches s.matchList l ∧ l.Perm t.matchList) ∧
     ReordersProjection s.projection t.projection
 
+/-- `Specification.Reorders`, decided (`Specification.isReorderOf_iff`):
+the two have one normal form. -/
+def Specification.isReorderOf (s t : Specification) : Bool := specKey s.sorted == specKey t.sorted
+
 /-! ## Labels and renaming -/
 
 /-- Every label the specification's matches and projection declare or name,

@@ -38,8 +38,49 @@ theorem walksSuccessor_rel {F F' : List Match} (h : Both (PathRel id) F F') : wa
     · exact absurd (key hs hw') (by simp [hw])
   · exact (key h hw).symm
 
-theorem Specification.reorders_symm {s t : Specification} (h : s.Reorders t) : t.Reorders s :=
+theorem Specification.Reorders.symm {s t : Specification} (h : s.Reorders t) : t.Reorders s :=
   ⟨h.1.symm, reorders_corr.2 (reorders_corr.1 h.2.1).rmSymm, reordersProjection_symm _ _ h.2.2⟩
+
+mutual
+  theorem reordersProjection_trans : ∀ p p' p'', ReordersProjection p p' → ReordersProjection p' p'' →
+      ReordersProjection p p''
+    | .fact _, .fact _, .fact _, h, h' => by simp only [ReordersProjection] at h h' ⊢; exact h.trans h'
+    | .composite cs, .composite cs', .composite cs'', h, h' => by
+      simp only [ReordersProjection] at h h' ⊢; exact reordersComponents_trans cs cs' cs'' h h'
+    | .fact _, .composite _, _, h, _ | .composite _, .fact _, _, h, _ => by simp [ReordersProjection] at h
+    | .fact _, .fact _, .composite _, _, h | .composite _, .composite _, .fact _, _, h => by
+      simp [ReordersProjection] at h
+
+  theorem reordersComponents_trans : ∀ cs cs' cs'', ReordersComponents cs cs' → ReordersComponents cs' cs'' →
+      ReordersComponents cs cs''
+    | [], [], [], _, _ => by simp [ReordersComponents]
+    | [], c :: _, _, h, _ | c :: _, [], _, h, _ => by cases c <;> simp [ReordersComponents] at h
+    | _ :: _, c :: _, [], _, h => by cases c <;> simp [ReordersComponents] at h
+    | c :: cs, c' :: cs', c'' :: cs'', h, h' => by
+      cases c <;> cases c' <;> cases c'' <;> simp only [ReordersComponents] at h h' ⊢ <;>
+        first
+        | exact h.elim
+        | exact h'.elim
+        | exact ⟨h.1.trans h'.1, reordersComponents_trans cs cs' cs'' h.2 h'.2⟩
+        | exact ⟨h.1.trans h'.1, reorders_corr.2 ((reorders_corr.1 h.2.1).trans (reorders_corr.1 h'.2.1) |>.mono
+              fun _ _ ⟨y, h1, h2⟩ => rm_trans _ y _ h1 h2),
+            reordersProjection_trans _ _ _ h.2.2.1 h'.2.2.1, reordersComponents_trans cs cs' cs'' h.2.2.2 h'.2.2.2⟩
+end
+
+theorem Specification.Reorders.trans {s t u : Specification} (h : s.Reorders t) (h' : t.Reorders u) : s.Reorders u :=
+  ⟨h.1.trans h'.1, reorders_corr.2 ((reorders_corr.1 h.2.1).trans (reorders_corr.1 h'.2.1) |>.mono
+      fun _ _ ⟨y, h1, h2⟩ => rm_trans _ y _ h1 h2), reordersProjection_trans _ _ _ h.2.2 h'.2.2⟩
+
+theorem Specification.isReorderOf_iff {s t : Specification} : s.isReorderOf t = true ↔ s.Reorders t := by
+  rw [Specification.isReorderOf, beq_iff_eq]
+  refine ⟨fun h => ?_, fun h => by rw [Specification.sorted_reorders h]⟩
+  exact s.reorders_sorted.trans (specKey_inj h ▸ t.reorders_sorted.symm)
+
+/-- `∀ f ∈ dependentFeeds s, f.canonical`, decided. -/
+def dependentCanonical (s : Specification) : Bool := (dependentFeeds s).all (·.canonical)
+
+theorem dependentCanonical_iff (s : Specification) : dependentCanonical s = true ↔ ∀ f ∈ dependentFeeds s, f.canonical = true := by
+  simp [dependentCanonical]
 
 theorem hygiene_paths {s : Specification} (hs : s.Apart) {x : List Match × Projection} (hx : x ∈ s.projection.paths)
     {B : List Match} (hB : B ∈ levelComp s.matchList) : Hygiene (s.given.map (·.name)) B [x.1] := by
@@ -105,6 +146,6 @@ theorem dependentReadKeys_reorders {s t : Specification} (hs : s.Apart) (ht : t.
       refine List.mem_map.2 ⟨_, hF', ?_⟩
       rw [← h.1]
       exact (readKey_levelRel hr (hc _ hf) (by rw [h.1]; exact hc' _ hF')).symm
-  exact ⟨one hs ht h hc hc', one ht hs (Specification.reorders_symm h) hc' hc⟩
+  exact ⟨one hs ht h hc hc', one ht hs (h.symm) hc' hc⟩
 
 end JinagaSpec

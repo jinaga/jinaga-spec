@@ -261,6 +261,49 @@ mutual
   decreasing_by have := List.sizeOf_lt_of_mem hx; simp; omega
 end
 
+/-- Pair two lists whose middle components agree. -/
+theorem compose_pairs {α β γ : Type} : ∀ (p1 : List (α × β)) (ws : List (β × γ)), ws.map (·.1) = p1.map (·.2) →
+    ∃ zs : List (α × γ), zs.map (·.1) = p1.map (·.1) ∧ zs.map (·.2) = ws.map (·.2) ∧
+      ∀ q ∈ zs, ∃ a ∈ p1, ∃ b ∈ ws, q = (a.1, b.2) ∧ a.2 = b.1
+  | [], [], _ => ⟨[], rfl, rfl, nofun⟩
+  | a :: p1, b :: ws, e => by
+    simp only [List.map_cons, List.cons.injEq] at e
+    obtain ⟨zs, h1, h2, h3⟩ := compose_pairs p1 ws e.2
+    refine ⟨(a.1, b.2) :: zs, by simp [h1], by simp [h2], fun q hq => ?_⟩
+    rcases List.mem_cons.1 hq with rfl | hq
+    · exact ⟨a, .head _, b, .head _, rfl, e.1.symm⟩
+    · obtain ⟨a', ha', b', hb', h⟩ := h3 q hq; exact ⟨a', .tail _ ha', b', .tail _ hb', h⟩
+  | [], _ :: _, e | _ :: _, [], e => by simp at e
+
+theorem Corr.trans {α β γ : Type} {r : α → β → Prop} {s : β → γ → Prop} {xs : List α} {ys : List β} {zs : List γ}
+    (h : Corr r xs ys) (h' : Corr s ys zs) : Corr (fun x z => ∃ y, r x y ∧ s y z) xs zs := by
+  obtain ⟨p1, rfl, hp1, hr1⟩ := h
+  obtain ⟨p2, e2, hp2, hr2⟩ := h'
+  obtain ⟨ws, hw, ew⟩ := perm_lift (·.1) hp1.symm p2 e2
+  obtain ⟨q, h1, h2, h3⟩ := compose_pairs p1 ws ew
+  refine ⟨q, h1, h2 ▸ (hw.map _).trans hp2, fun x hx => ?_⟩
+  obtain ⟨a, ha, b, hb, rfl, e⟩ := h3 x hx
+  exact ⟨a.2, hr1 a ha, e ▸ hr2 b (hw.subset hb)⟩
+
+mutual
+  /-- Writing again is transitive. -/
+  theorem rm_trans : ∀ (m m' m'' : Match), RM m m' → RM m' m'' → RM m m''
+    | .mk u cs, .mk u' cs', .mk u'' cs'', h, h' =>
+      have hm := rm_iff.1 h; have hm' := rm_iff.1 h'
+      rm_iff.2 ⟨hm.1.trans hm'.1, (hm.2.trans hm'.2).mono' fun c _hc c'' _ ⟨c', h1, h2⟩ => rc_trans c c' c'' h1 h2⟩
+  termination_by m => sizeOf m
+  decreasing_by have := List.sizeOf_lt_of_mem _hc; simp; omega
+
+  theorem rc_trans : ∀ (c c' c'' : Condition), RC c c' → RC c' c'' → RC c c''
+    | .path pc, c', c'', h, h' => by rw [rc_path.1 h] at h'; exact h'
+    | .existential e ms, c', c'', h, h' => by
+      obtain ⟨ms', rfl, hc⟩ := rc_existential.1 h
+      obtain ⟨ms'', rfl, hc'⟩ := rc_existential.1 h'
+      exact rc_existential.2 ⟨ms'', rfl, (hc.trans hc').mono' fun x hx z _ ⟨y, h1, h2⟩ => rm_trans x y z h1 h2⟩
+  termination_by c => sizeOf c
+  decreasing_by have := List.sizeOf_lt_of_mem hx; simp; omega
+end
+
 theorem Corr.rmSymm {ms ms' : List Match} (h : Corr RM ms ms') : Corr RM ms' ms := h.symm.mono fun _ _ => rm_symm _ _
 
 /-! ## What the walk reads of a level written again -/
