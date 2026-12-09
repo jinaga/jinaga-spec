@@ -225,4 +225,59 @@ theorem hygiene_hist {G0 : List Name} {rest : List (List Match)} :
         · simp only [Cut.applyState, names_append, List.mem_append]; exact .inl hx
     exact hygiene_hist _ hist (fun p hp => hw p (.tail _ hp)) h'
 
+/-! ## The cut of a unit's condition -/
+
+theorem unitComp_nonempty (m : Match) : ∃ B, B ∈ unitComp m :=
+  ⟨_, (mem_negComp _ _ _).2 ⟨(negativesOf [m]).map (·, none), by simp [Function.comp_def], fun p hp => by
+    obtain ⟨_, _, rfl⟩ := List.mem_map.1 hp; exact .inl rfl, rfl⟩⟩
+
+theorem walkCut_eq : ∀ (c : Cut) (hist : List (List Match × Option (List Match))), hist.length ≤ c.holders.length →
+    walkCut c hist = ⟨c.base, c.holders.drop hist.length,
+      c.states ++ (c.holders.zip hist).map fun z => (z.1.1, z.2.1, z.2.2)⟩
+  | c, [], _ => by simp [walkCut]
+  | ⟨base, [], states⟩, _ :: _, hl => by simp at hl
+  | ⟨base, h :: H, states⟩, p :: hist, hl => by
+    have ih := walkCut_eq ⟨base, H, states ++ [(h.1, p.1, p.2)]⟩ hist (by simpa using hl)
+    simp only [walkCut, List.foldl_cons, Cut.next, List.headD_cons, List.tail_cons] at ih ⊢
+    rw [ih]; simp
+
+theorem fold_state : ∀ (b : List Match) (L : List (Name × List Match × Option (List Match))),
+    L.foldl Cut.state b = walkQ b (L.map fun s => (s.2.1, s.2.2))
+  | _, [] => rfl
+  | _, (_, _, none) :: L => fold_state _ L
+  | _, (_, _, some _) :: L => fold_state _ L
+
+/-- Pair the conditions walked with their entries. -/
+theorem pair_up : ∀ (T1 : List ((Name × List Name) × List Match)) (hist : List (List Match × Option (List Match))),
+    T1.map (·.2) = hist.map (·.1) → ∃ hs1 : List (((Name × List Name) × List Match) × Option (List Match)),
+      hs1.map (·.1) = T1 ∧ hs1.map (fun q => (q.1.2, q.2)) = hist
+  | [], [], _ => ⟨[], rfl, rfl⟩
+  | t :: T1, p :: hist, e => by
+    simp only [List.map_cons, List.cons.injEq] at e
+    obtain ⟨hs1, h1, h2⟩ := pair_up T1 hist e.2
+    exact ⟨(t, p.2) :: hs1, by simp [h1], by simp [h2, e.1]⟩
+  | [], _ :: _, e | _ :: _, [], e => by simp at e
+
+/-- **The excluding feed at a unit's condition**: the cut's base, then the
+state of each condition walked before it on a match it depends on. -/
+theorem unit_feed {X P before : List Match} {m : Match} {T1 T2 : List ((Name × List Name) × List Match)}
+    {t : (Name × List Name) × List Match} (ht : unitTrips [m] = T1 ++ t :: T2)
+    (hs1 : List (((Name × List Name) × List Match) × Option (List Match))) (h1 : hs1.map (·.1) = T1) :
+    (walkCut (Cut.unit X P before m) (hs1.map fun q => (q.1.2, q.2))).feed =
+      walkQ (Cut.unit X P before m).base ((hs1.filter fun q => t.1.2.contains q.1.1.1).map fun q => (q.1.2, q.2)) := by
+  have hh : (Cut.unit X P before m).holders = (T1 ++ t :: T2).map (·.1) := by rw [Cut.unit, holdersOf_eq, ht]
+  have hs : (Cut.unit X P before m).states = [] := rfl
+  generalize Cut.unit X P before m = c at hh hs ⊢
+  rw [walkCut_eq _ _ (by rw [hh]; simp [← h1])]
+  have hz : ∀ (hs1 : List (((Name × List Name) × List Match) × Option (List Match))) (R : List (Name × List Name)),
+      ((hs1.map (·.1.1)) ++ R).zip (hs1.map fun q => (q.1.2, q.2)) = hs1.map fun q => (q.1.1, (q.1.2, q.2)) := by
+    intro hs1 R; induction hs1 with
+    | nil => simp
+    | cons q hs1 ih => simp [ih]
+  simp only [Cut.feed, hh, hs, List.nil_append, ← h1, List.length_map, List.map_append, List.map_map]
+  rw [List.drop_left' (by simp)]
+  simp only [List.map_cons, List.headD_cons]
+  rw [show (Prod.fst ∘ Prod.fst : _ → Name × List Name) = (·.1.1) from rfl, hz, fold_state]
+  simp [List.filter_map, Function.comp_def]
+
 end JinagaSpec

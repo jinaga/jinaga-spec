@@ -233,6 +233,21 @@ theorem noForward_of_distinct {S : List Name} {ms : List Match} (hsc : ScopedMat
     NoForward ms :=
   noForward_of_scoped hsc ((names_sublist ms).nodup hd.1) fun x hx => hd.2 x ((names_sublist ms).subset hx)
 
+/-- **What a unit needs, its writing needs.** -/
+theorem needed_corr_imp {ms ms' pre post pre' post' : List Match} {m m' : Match} (hL : Corr RM ms ms')
+    (hm : RM m m') (e : ms = pre ++ m :: post) (e' : ms' = pre' ++ m' :: post') (hf : NoForward ms)
+    (hf' : NoForward ms') (hn : (names ms).Nodup) {h h' : Match} (hh : h ∈ needed m pre) (hh' : h' ∈ ms')
+    (hrh : RM h h') : h' ∈ needed m' pre' := by
+  subst e e'
+  obtain ⟨hpre, hr⟩ := (mem_needed pre [] (by simpa using hf) h).1 hh
+  have hr' := ReachIn.corr hL hm (by simpa using hr) h' (congrArg Label.name hrh.unknown)
+  have hne : h.unknown.name ≠ m.unknown.name := by
+    have := (List.nodup_append.1 (by simpa [names] using hn)).2.2 _ (List.mem_map_of_mem hpre)
+    exact fun e => this _ (List.mem_cons_self ..) e
+  rcases reach_before hf' hr' hh' with hp | rfl
+  · exact (mem_needed pre' [] (by simpa using hf') h').2 ⟨hp, by simpa using hr'⟩
+  · exact absurd (congrArg Label.name (hrh.unknown.trans hm.unknown.symm)) hne
+
 /-- **What a unit needs, as its labels, is the same in every writing.** -/
 theorem declared_needed_imp {ms ms' pre post pre' post' : List Match} {m m' : Match} (hL : Corr RM ms ms')
     (hm : RM m m') (e : ms = pre ++ m :: post) (e' : ms' = pre' ++ m' :: post') (hf : NoForward ms)
@@ -240,16 +255,8 @@ theorem declared_needed_imp {ms ms' pre post pre' post' : List Match} {m m' : Ma
     x ∈ declaredMatches (needed m pre) → x ∈ declaredMatches (needed m' pre') := by
   intro hx
   obtain ⟨h, hh, hx⟩ := mem_declared.1 hx
-  subst e e'
-  obtain ⟨hpre, hr⟩ := (mem_needed pre [] (by simpa using hf) h).1 hh
-  obtain ⟨h', hh', hrh⟩ := hL.both.1 h (by simp [hpre])
-  have hr' := ReachIn.corr hL hm (by simpa using hr) h' (congrArg Label.name hrh.unknown)
-  have hne : h.unknown.name ≠ m.unknown.name := by
-    have := (List.nodup_append.1 (by simpa [names] using hn)).2.2 _ (List.mem_map_of_mem hpre)
-    exact fun e => this _ (List.mem_cons_self ..) e
-  rcases reach_before hf' hr' hh' with hp | rfl
-  · exact mem_declared.2 ⟨h', (mem_needed pre' [] (by simpa using hf') h').2 ⟨hp, by simpa using hr'⟩,
-      (declared_corr (.cons hrh .nil) x).1 hx⟩
-  · exact absurd (congrArg Label.name (hrh.unknown.trans hm.unknown.symm)) hne
+  have hpre := (mem_needed pre [] (by simpa [e] using hf) h).1 hh |>.1
+  obtain ⟨h', hh', hrh⟩ := hL.both.1 h (by simp [e, hpre])
+  exact mem_declared.2 ⟨h', needed_corr_imp hL hm e e' hf hf' hn hh hh' hrh, (declared_corr (.cons hrh .nil) x).1 hx⟩
 
 end JinagaSpec
