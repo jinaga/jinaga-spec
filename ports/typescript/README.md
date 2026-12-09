@@ -403,16 +403,18 @@ The same file ports the fifth and sixth tiers (T5, T6): `tierErrorsBy(several,
 forks, ·)` is `tierErrorsBy` in Lean, `contextChainErrorsBy(several, ·)` its
 `forks = false` case, and `forkErrors`/`isForked`/`conditionedForkErrors` its
 `true, true` case, a forked specification: every later match of a level joins
-some earlier match of its level, and an existential condition may name the
+some match in scope that is not a given (an earlier match of its level or, in
+a condition or a child, a match of its context), and an existential condition may name the
 earlier matches of its host's level. The runner compares each vector's
 `severalErrors` and `forkErrors`, checks that every vector of the fifth tier is
 forked and that every forked vector's feeds, cut as written and reversed, are
 joined, its levels product-free and its matches rooted, compares the sizes of
 its feeds cut as written (`feedSizes`, `buildFeeds`) and at what each condition
 depends on (`dependentFeedSizes`, `dependentFeedsOf`), and runs the fifth
-tier's four mutants and the sixth tier's seven (`forkMutants`), each caught by
-a named vector, those that widen the tier by one whose feeds or levels are
-products.
+tier's four mutants and the sixth tier's eight (`forkMutants`), each caught by
+a named vector, three of the four that widen the tier by one whose feeds or
+levels are products, and the fourth, a path condition written twice, by
+`repeated-path`.
 
 ## Feed identity vectors
 

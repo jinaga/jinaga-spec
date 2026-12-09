@@ -270,7 +270,8 @@ those of two reads with an ill-typed roleless join, which accept them once
 retyped; that is measured (`scripts/measure-tiers/order.mts`), not proved
 (`docs/tiers.md`, T5, distribution).
 
-T6 adds forks: a later match joins any earlier match of its level. Its
+T6 adds forks: a later match joins any match in scope but a given, an
+earlier match of its level or, in a condition or a child, of its context. Its
 theorem is T5's, of every writing that keeps the specification forked, and
 the same caveat applies: which feeds a writing asks for can depend on the
 order of a level's matches too. It adds a cost no check refuses: an

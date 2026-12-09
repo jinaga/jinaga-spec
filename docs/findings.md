@@ -7389,8 +7389,10 @@ condition's level is not checked (`condition-joins-context`,
 ### The sixth tier: forks (jinaga-spec#165, T6, 2026-12-09)
 
 **What it is.** T5 with clause 1 widened (`Specification.Forked`,
-`isForked`): every later match of a level joins some earlier match of its
-level, any further path condition joins anything in scope, an existential
+`isForked`): every later match of a level joins some match in scope that is
+not a given (an earlier match of its level or, in an existential condition
+or a child, a match of its context: the host, the host level's earlier
+matches, the enclosing unknowns), any further path condition joins anything in scope, an existential
 condition's first match joins its host and the condition may also name the
 earlier matches of its host's level. Feeds are cut as written. Decisions,
 measurements and the hypothesis table are in `docs/tiers.md`.
@@ -7404,7 +7406,10 @@ and `forks` (`tierErrorsBy_nil_iff`, `isTierBy_iff`; `forkErrors_nil_iff`,
 (`tierBy_rooted`), so the feeds cover the read (`tierBy_cover`, from
 `feeds_cover`); `forked_tier`, `forked_tier_renamed` collect them. T5's
 theorems are one-line corollaries, their statements unchanged. The general
-statement held: no case of R needed narrowing.
+statement held: no case of R needed narrowing. A review then asked whether R
+itself could be relaxed in conditions and children, where an earlier draft
+asked every later match to join an earlier match of its own level; it could,
+with no new hypothesis on any final theorem (decision 5 in `docs/tiers.md`).
 
 **Found: the written cut can cost more than the dependent cut, and T6 does
 not refuse it.** An excluding feed cut as written holds every match written
@@ -7416,48 +7421,72 @@ first (`fork-excess-written-after`, H2), the two agree. The user decided
 against a cost gate: the excess is measured and documented as a cost worth
 a warning. Measured (`docs/tiers.md`, T6): a written feed
 costlier than its dependent cut in 3 of jinaga.js's 333 T6 specifications,
-1 of jinaga.net's 71, none of the docs' and 13 of the vectors' 417; over
-writings, in some writing of 196 of 744 random forked specifications (at
-most 5 unknowns), in every writing of 64 of them. The excess is not only a
-fork's: T5's two negative conditions on one match have it too (21 of 29
-hand-built T5 specifications). On every T4 specification measured there is
+1 of jinaga.net's 71, none of the docs' and 13 of the vectors' 422; over
+writings, in some writing of 234 of 826 random forked specifications (at
+most 5 unknowns), in every writing of 61 of them (35 whose writings were all
+enumerated, 26 sampled, the sample reordering matches too). The excess is not only a
+fork's: in T5, a condition written after a negative condition that has a
+nested negative is cut after the restoring feed, which carries the first
+condition's match (`negative-beside-nested-negative`, feed sizes 4 against
+2; `t5-hand.jsonl`'s `two-neg-inner-neg`; jinaga.js J161 and J162). Two
+negative conditions with no nested negative have none (`two-negatives`). On every T4 specification measured there is
 none.
 
-**Found: the rule asks more than the theorem needs in child
-specifications.** A child's later match that joins only an enclosing
-unknown, and no match of its level, is refused (clause 1) though no feed or
-level of it is a product (`child-later-joins-enclosing`): the enclosing
-unknowns are bound in the feed's prefix. At the top level and in a
-condition the same shape is a product (`fork-joins-given`, H3;
-`later-match-joins-only-the-context`, `condition-level-product`).
+**Decided: a later match in a condition or a child may join its context.**
+A later match that joins only a match of its context, the host, the host
+level's earlier matches or an enclosing unknown, and no match of its level,
+is forked (`condition-later-joins-host`, `condition-later-joins-earlier`,
+`child-later-joins-enclosing`): those matches are bound in the feed's
+prefix, so neither the feed nor the level is a product. A later match that
+joins only a given is refused at every depth: that is a product
+(`fork-joins-given`, H3; `later-match-joins-only-the-context`,
+`condition-level-product`). In fork mode a level's context is the givens and
+its scope every match bound so far, so a later match's targets are every
+match in scope and no given; `Hangs` lets a condition's level hang from
+everything accumulated. The changed hypotheses are on internal lemmas only
+(`ctxMatchesErrors_nil_iff`, `ctxConditionsErrors_nil_iff`,
+`ctx_freeLabels`, each that the context lies in the scope).
 
 **Beyond T6, by where the refusal is** (`forkKinds`,
 `scripts/measure-tiers/measure.mts`; a specification can be refused in more
-than one place): an existential condition's first match that does
-not join its host (jinaga.js 18, jinaga.net's tests 1, docs 1, vectors
-44); a child's first match that joins none of its targets (6, 1, 1, 5);
-a top-level later match that joins no earlier match of its level, only the
-context (5, 2, 0, 110: H3's shape, a product); and, in the vectors only, a
-top-level first match that joins no given (12), a condition's later match
-joining no earlier match (8), a match with no path condition (4), a child's
-later match joining only an enclosing unknown (2), and one each of a join
-and a name out of scope. Which of these are products is not measured, but
-for the shapes the vectors name: H3 and its condition form are, the
-child's later join is not.
+than one place): an existential condition's first match that does not join
+its host (jinaga.js 18, jinaga.net's tests 1, docs 1, vectors 44); a
+child's first match that joins none of its targets (6, 1, 1, 5); a
+top-level later match that joins no match in scope, only givens (5, 2, 0,
+110: H3's shape); and, in the vectors only, a top-level first match that
+joins no given (12), a match with no path condition (4), a condition's
+later match that joins no match in scope (2), and one each of a join and a
+name out of scope.
+
+**Found: not every refusal is a product.** Measured (`t6RefusedJoined` in
+`measure.mts`, printed by `summarize.py`): of the specifications T6
+refuses, 4 of jinaga.js's 29 (J92, J93, J98, J361), 1 of jinaga.net's 4
+(`FeedBuilderTest.cs:389`), none of the docs' 2 and 28 of the vectors' 151
+have every feed cut as written joined and no level a product. By place, in
+the vectors: a condition's first match 12, a top-level later match 7 of
+110 (V275 `feeds/documents-unless-linked`, a diamond closed by a later
+match in a condition; V421, V428, V448, V451, and V349 and V354), a
+top-level first match 5, a match with no path condition 4, a name out of
+scope 1. These need more than `Hooked`, which asks each match to join a
+label bound before it.
 
 **Mutants** (`forkMutants`, `Vectors.lean` and
-`run-context-chain-vectors.ts`), each caught by a named vector, the three
-that widen the tier by a product: T5's rule (`fork-tree` and ten more); a
-later match may join any earlier unknown, givens included
-(`fork-joins-given`, `later-match-joins-only-the-context`,
-`condition-level-product`, `child-later-joins-enclosing`); a condition's
-first match may join anything in scope (`condition-joins-context`); a
-condition's level unchecked (`condition-joins-context`,
-`condition-level-product`); a condition names only its host and the context
-(`fork-condition-names-earlier`, `key-gate`); a later match joins earlier
-matches only, with no further join (`fork-later-joins-context`,
-`later-match-joins-the-context`, `documents-of-one-author`); a path
-condition written twice (`repeated-path`).
+`run-context-chain-vectors.ts`), eight, each caught by a named vector. Four
+widen the tier, three of them caught by a product: a later match may join a
+given (`fork-joins-given`, `later-match-joins-only-the-context`,
+`condition-level-product`); a condition's first match may join anything in
+scope (`condition-joins-context`); a condition's level unchecked
+(`condition-joins-context`, `condition-level-product`). The fourth, a path
+condition written twice, is caught by `repeated-path`, which is not a
+product: the canonical order collapses the repeat, so the feeds cut as
+written would differ from it. The four that narrow it: T5's rule
+(`fork-tree` and thirteen more); a later match joins its own level only, not
+its context (`child-later-joins-enclosing`, `condition-later-joins-host`,
+`condition-later-joins-earlier`); a condition names only its host and the
+context (`fork-condition-names-earlier`, `key-gate`,
+`condition-later-joins-earlier`); a later match makes no join beyond its
+targets (`fork-later-joins-context`, `later-match-joins-the-context`,
+`documents-of-one-author`).
 
 ## Where the proof effort went
 

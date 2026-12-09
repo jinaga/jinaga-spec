@@ -68,15 +68,17 @@ written, and the role names: no labelling, no costs.
 (`LevelBy several forks`, `tierErrorsBy several forks`). `several` drops
 clause 3 (T5, `ContextChainBy true`). `forks` (T6, `Specification.Forked`,
 decided by `isForked`) widens clause 1: a later match of a level joins *some*
-earlier match of its level, not only the one before it, and may also join
-anything in scope (the level's context and its earlier matches); an
-existential condition's first match joins its host, and the condition may
-name, besides its host and the context, the earlier matches of its host's
-level. Each level carries its scope `extra` (the context, then its matches
-so far) and its targets: the earlier matches, what `extra` holds past the
-context. A level is read with `extra = ctx` at every entry point, so with
-`forks = false` the rule is T4's and T5's, and a context chain is forked
-(`Specification.ContextChainBy.forks`).
+match in scope, not only the one before it: an earlier match of its level or,
+in an existential condition or a child, a match of its context (the host, the
+host level's earlier matches, the enclosing unknowns), never only a given;
+it may also join anything in scope. An existential condition's first match
+joins its host, and the condition may name, besides its host and the
+context, the earlier matches of its host's level. Each level carries its
+context `ctx`, its scope `extra` and its targets: with `forks`, `ctx` is the
+givens, `extra` every match in scope so far, and a later match's targets
+what `extra` holds past the givens. With `forks = false`, `extra` is `ctx`
+at a level's first match, so the rule is T4's and T5's, and a context chain
+is forked (`Specification.ContextChainBy.forks`).
 
 A polar chain (T2) is a context chain (`Specification.ChainBy.contextChain`),
 so `isPolarChain s → isContextChain s`, and sorted it is its positive
@@ -238,7 +240,8 @@ def Specification.ContextChain (s : Specification) : Prop := s.ContextChainBy fa
 
 /-- **A forked specification** (the sixth tier, jinaga-spec#165, T6): every
 match hangs from an earlier one. Each later match of a level joins some
-earlier match of its level; any further path condition joins anything in
+match in scope that is not a given: an earlier match of its level or, in a
+condition or a child, a match of its context; any further path condition joins anything in
 scope; an existential condition's first match joins its host, and the
 condition may also name the earlier matches of its host's level; any number
 of existential conditions on a match. -/

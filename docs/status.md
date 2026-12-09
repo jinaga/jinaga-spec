@@ -479,7 +479,9 @@ last checked; check the issue before acting on one.
   `claude/zealous-rubin-dxp9dk-t6-forks`, based on T5's branch. `isForked`
   (`ContextChain.lean`, ported as `forkErrors`/`isForked` in
   `ports/typescript/context-chain.ts`, vectors `vectors/context-chain/`):
-  every later match of a level joins some earlier match of its level, any
+  every later match of a level joins some match in scope that is not a
+  given (an earlier match of its level or, in a condition or a child, a
+  match of its context), any
   further path condition joins anything in scope, and an existential
   condition's first match joins its host while the condition may also name
   the earlier matches of its host's level; T5's other clauses. One
@@ -492,13 +494,16 @@ last checked; check the issue before acting on one.
   gate (decided): the excess of the written cut over the dependent cut (K,
   `scripts/measure-tiers/cost.mts`) is measured and documented as a cost to
   warn of, not refused. Measured: jinaga.js 333/362 (+17 over T5),
-  jinaga.net tests 71/75 (+10), docs 27/29, vectors 417/571 (+88), no
+  jinaga.net tests 71/75 (+10), docs 27/29, vectors 422/573 (+93), no
   product; the written cut is costlier than the dependent cut on 3, 1, 0 and
-  13 of them, and in some writing of 196 of 744 random forked
-  specifications (at most 5 unknowns; `docs/tiers.md`, T6). Beyond T6: a later match that
-  joins only the context (a product at the top level, H3), a child's later
-  match that joins only an enclosing unknown (refused, not a product), and
-  a level's first match that joins none of its targets (`docs/findings.md`).
+  13 of them, and in some writing of 234 of 826 random forked
+  specifications (at most 5 unknowns; `docs/tiers.md`, T6). A later match in a
+  condition or a child may join a match of its context (the host, the host
+  level's earlier matches, the enclosing unknowns), never only a given.
+  Beyond T6: a later match that joins only givens (a product, H3) and a
+  level's first match that joins none of its targets; 4 of jinaga.js's 29
+  refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
+  products, and need more than `Hooked` (`docs/findings.md`).
 
 - jinaga-spec#156, canonical order + written cut (2026-12-08, chosen by the
   maintainer over option B), on `claude/busy-knuth-o90u1a-canonical-order`.
