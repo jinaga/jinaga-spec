@@ -209,8 +209,8 @@ theorem needs_closed {D A L post : List Match} {z : Match} (hnd : D.Nodup) (hf :
 /-- `F` keeps the block of each match that a match whose labels it binds
 needs: what `dependentFeeds_defer` asks of a feed of the matches `D`. -/
 def KeepsNeeded (D F : List Match) : Prop :=
-  ∀ a m b x c, D = a ++ m :: b ++ x :: c → m ∈ needed x (a ++ m :: b) → (∃ y ∈ names (flatten [x]), y ∈ names F) →
-    ∃ B ∈ unitComp m, Sub B F
+  ∀ a m b x c, D = a ++ m :: b ++ x :: c → (m ∈ needed x (a ++ m :: b) ∨ ∃ y ∈ names (flatten [m]), y ∈ names F) →
+    (∃ y ∈ names (flatten [x]), y ∈ names F) → ∃ B ∈ unitComp m, Sub B F
 
 theorem block_of_comp {A P : List Match} (hP : P ∈ levelComp A) {m : Match} (hm : m ∈ A) :
     ∃ B ∈ unitComp m, Sub B P := by
@@ -266,21 +266,37 @@ theorem walk_closed : ∀ (segs : List (List Match)) (A P ms : List Match), P �
       have hnd' : (A ++ ms ++ segs.flatten).Nodup :=
         ((names_sublist _).nodup hnd).of_map _ fun _ _ h e => h (e ▸ rfl)
       have hDx : A ++ ms ++ segs.flatten = (a ++ m :: b) ++ x :: c := by simpa using eD
-      have hyx : y ∈ declaredMatches [x] := mem_declared_level (by rwa [names_level])
-      have hx : x ∈ A ++ ms ++ segs.flatten := by rw [eD]; simp
-      have uniq : ∀ v ∈ A ++ ms ++ segs.flatten, y ∈ declaredMatches [v] → v = x := fun v hv hyv =>
-        eq_of_nodup_flatMap (declared_flatMap _ ▸ hnd) hv hx hyv hyx
+      have loc : ∀ w ∈ A ++ ms ++ segs.flatten, ∀ y ∈ names (P ++ K ++ R), y ∈ declaredMatches [w] →
+          w ∈ A ∨ w = z ∨ w ∈ needed z (Bs.map (·.1)) := fun w hw y hy hyw => by
+        have uniq : ∀ v ∈ A ++ ms ++ segs.flatten, y ∈ declaredMatches [v] → v = w := fun v hv hyv =>
+          eq_of_nodup_flatMap (declared_flatMap _ ▸ hnd) hv hw hyv hyw
+        rcases hyF y hy with hy | ⟨v, hv, hyv⟩
+        · obtain ⟨v, hv, hyv⟩ := mem_declared.1 hy
+          exact .inl (uniq v (by simp [hv]) hyv ▸ hv)
+        · exact .inr (uniq v (hmsD v (hzms v hv)) hyv ▸ hv)
+      have hxloc := loc x (by rw [eD]; simp) y hy (mem_declared_level (by rwa [names_level]))
+      have before : ∀ L L', A ++ ms ++ segs.flatten = L ++ L' → x ∈ L → m ∈ L := fun L L' eL hx => by
+        obtain ⟨L1, L2, rfl⟩ := List.append_of_mem hx
+        have := before_unique (hDx ▸ hnd') (hDx.symm.trans (eL.trans (by simp)) :
+          (a ++ m :: b) ++ x :: c = L1 ++ x :: (L2 ++ L'))
+        rw [← this]; simp
       have hFK : Sub K (P ++ K ++ R) := Sub.of_sublist ((List.sublist_append_right P K).trans (List.sublist_append_left _ R))
       have hFP : Sub P (P ++ K ++ R) := Sub.of_sublist ((List.sublist_append_left P K).trans (List.sublist_append_left _ R))
       have hmA : m ∈ A ∨ m ∈ needed z (Bs.map (·.1)) := by
-        rcases hyF y hy with hy | ⟨v, hv, hyv⟩
-        · obtain ⟨v, hv, hyv⟩ := mem_declared.1 hy
-          obtain rfl := uniq v (by simp [hv]) hyv
-          obtain ⟨A1, A2, rfl⟩ := List.append_of_mem hv
-          have := before_unique (hDx ▸ hnd') (hDx.symm.trans (by simp) : (a ++ m :: b) ++ v :: c = A1 ++ v :: (A2 ++ ms ++ segs.flatten))
-          exact .inl (by rw [← this]; simp)
-        · obtain rfl := uniq v (hmsD v (hzms v hv)) hyv
-          exact needs_closed hnd' hf (post := post ++ segs.flatten) (by simp [e]) (by simpa using eD) hm hv
+        rcases hm with hm | ⟨y', hy'm, hy'⟩
+        · rcases hxloc with hx | hx
+          · exact .inl (before A (ms ++ segs.flatten) (by simp) hx)
+          · exact needs_closed hnd' hf (post := post ++ segs.flatten) (by simp [e]) (by simpa using eD) hm hx
+        rcases loc m (by rw [eD]; simp) y' hy' (mem_declared_level (by rwa [names_level])) with h | rfl | h
+        · exact .inl h
+        · exfalso
+          have eZ : A ++ ms ++ segs.flatten = (A ++ Bs.map (·.1)) ++ m :: (post ++ segs.flatten) := by simp [e]
+          have hz := (List.nodup_append.1 (eZ ▸ hnd')).2.2
+          rcases hxloc with hx | rfl | hx
+          · exact hz m (before _ _ eZ (List.mem_append_left _ hx)) m (.head _) rfl
+          · exact (List.nodup_append.1 (hDx ▸ hnd')).2.2 x (by simp) x (.head _) rfl
+          · exact hz m (before _ _ eZ (List.mem_append_right _ (needed_sub hx))) m (.head _) rfl
+        · exact .inr h
       rcases hmA with hmA | hmA
       · obtain ⟨B, hB, hs⟩ := block_of_comp hP hmA
         exact ⟨B, hB, hs.trans hFP⟩
@@ -306,21 +322,15 @@ theorem walk_closed : ∀ (segs : List (List Match)) (A P ms : List Match), P �
         exact walk_closed segs' _ _ ms' hPB hnd hf F hF
 termination_by segs => segs.length
 
-/-- **The dependent cut defers what depends on an excluded entity.** Each
-dependent feed is a feed of some descendant, binding only labels it declares.
-And if it binds a label of a top-level match `x` (with its positive conditions
-joined) that needs `m`, directly or through others, each of its tuples passes
-each of `m`'s negative conditions, with its positive conditions joined: it is
-unwitnessed, or has a witness with a fact of one of its own negative
-conditions. So a new client is not sent what depends on an entity excluded by
-a fact that nothing has tried to cancel, a child specification's facts
-included. A feed may join `m` to a match that does not need it, as the read
-does: the positional `feeds_defer` does not hold of this cut
-(`docs/findings.md`, `dependent-positional-deferral`). -/
-theorem dependentFeeds_defer {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+/-- **Each dependent feed passes the negative conditions of each match whose
+block it keeps**: of `m`, if it binds a label of a later top-level match `x`
+(with its positive conditions joined), and either `x` needs `m`, directly or
+through others, or it binds a label of `m` itself. -/
+theorem dependentFeeds_keeps {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) (G : Graph) (env : Env) :
     ∀ f ∈ dependentFeeds s, ∃ d ∈ s.descendants, (∀ y ∈ names f.matchList, y ∈ declaredMatches d.matchList) ∧
-      ∀ a m b x c, d.matchList = a ++ m :: b ++ x :: c → m ∈ needed x (a ++ m :: b) →
+      ∀ a m b x c, d.matchList = a ++ m :: b ++ x :: c →
+        (m ∈ needed x (a ++ m :: b) ∨ ∃ y ∈ names (flatten [m]), y ∈ names f.matchList) →
         (∃ y ∈ names (flatten [x]), y ∈ names f.matchList) →
         ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns := by
   intro f hf
@@ -344,6 +354,177 @@ theorem dependentFeeds_defer {s : Specification} (hwf : ∀ d ∈ s.descendants,
     rw [show s.matchList ++ y.1.flatten = a ++ m :: (b ++ x :: c) by simpa using e] at h0
     exact (scopedMatches_append.1 h0).2
   exact passes_of_block (scoped_head hm) hB (hs.sub hsub)
+
+/-- **The dependent cut defers what depends on an excluded entity.** Each
+dependent feed is a feed of some descendant, binding only labels it declares.
+And if it binds a label of a top-level match `x` (with its positive conditions
+joined) that needs `m`, directly or through others, each of its tuples passes
+each of `m`'s negative conditions, with its positive conditions joined: it is
+unwitnessed, or has a witness with a fact of one of its own negative
+conditions. So a new client is not sent what depends on an entity excluded by
+a fact that nothing has tried to cancel, a child specification's facts
+included. A feed may join `m` to a match that does not need it, as the read
+does: the positional `feeds_defer` does not hold of this cut for every read
+(`docs/findings.md`, `dependent-positional-deferral`); it does of a tier's
+(`dependentFeeds_defer_tier`). -/
+theorem dependentFeeds_defer {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hd : ∀ d ∈ s.descendants, DistinctLabels d) (G : Graph) (env : Env) :
+    ∀ f ∈ dependentFeeds s, ∃ d ∈ s.descendants, (∀ y ∈ names f.matchList, y ∈ declaredMatches d.matchList) ∧
+      ∀ a m b x c, d.matchList = a ++ m :: b ++ x :: c → m ∈ needed x (a ++ m :: b) →
+        (∃ y ∈ names (flatten [x]), y ∈ names f.matchList) →
+        ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns := fun f hf =>
+  let ⟨d, hdd, h1, h2⟩ := dependentFeeds_keeps hwf hd G env f hf
+  ⟨d, hdd, h1, fun a m b x c e hm => h2 a m b x c e (.inl hm)⟩
+
+/-! ## In a tier, a feed that does not bind a match passes its conditions -/
+
+/-- Each existential condition, at every depth, has a match, and its first
+match has a path condition joining the match the condition is written on. -/
+inductive Hosted : List Match → Prop
+  | nil : Hosted []
+  | cons {u cs ms} : (∀ e ns, .existential e ns ∈ cs → Hosted ns) →
+      (∀ e ns, .existential e ns ∈ cs → ∃ n rest pc, ns = n :: rest ∧ .path pc ∈ n.conditions ∧ pc.labelRight = u.name) →
+      Hosted ms → Hosted (.mk u cs :: ms)
+
+theorem Hosted.append {a b : List Match} (ha : Hosted a) (hb : Hosted b) : Hosted (a ++ b) := by
+  induction ha with
+  | nil => exact hb
+  | cons hc hj _ _ ih => exact .cons hc hj ih
+
+theorem Hosted.of_mem {m : Match} : ∀ {ms : List Match}, Hosted ms → m ∈ ms → Hosted [m]
+  | _ :: _, .cons hc hj hr, hm => (List.mem_cons.1 hm).elim (fun e => e ▸ .cons hc hj .nil) (hr.of_mem)
+
+/-- **Every level of a tier is hosted**: a condition's first match joins its
+host. -/
+theorem LevelBy.hosted {several forks : Bool} {X A ts : List Name} {ms : List Match}
+    (h : LevelBy several forks X A ts ms) : Hosted ms := by
+  induction h with
+  | nil => exact .nil
+  | @cons _ _ _ u _ _ _ _ _ _ hne hl _ ihe ihr =>
+    refine .cons ihe (fun e ns hm => ?_) ihr
+    cases hl e ns hm with
+    | nil => exact absurd rfl (hne e _ hm)
+    | cons hany =>
+      obtain ⟨pc, hpc, ht⟩ := hany
+      exact ⟨_, _, pc, rfl, mem_pathsOf.1 hpc, List.mem_singleton.1 ht⟩
+
+/-- **Each negative condition of a hosted level has a first match joining a
+match of the level**, positive conditions joined. -/
+theorem Hosted.negatives {ms : List Match} (h : Hosted ms) : ∀ ns ∈ negativesOf ms, ∃ x ∈ names (flatten ms),
+    ∃ n rest pc, ns = n :: rest ∧ .path pc ∈ n.conditions ∧ pc.labelRight = x := by
+  induction h with
+  | nil => simp [negativesOf, flatten, flattenMatches]
+  | @cons u cs ms _ hj _ ihc ihr =>
+    intro ns hns
+    rw [negativesOf, flatten_cons_eq] at hns
+    rw [flatten_cons_eq]
+    simp only [List.flatMap_cons, List.flatMap_append, List.mem_append] at hns
+    rcases hns with hns | hns | hns
+    · obtain ⟨c, hc, hns⟩ := List.mem_filterMap.1 hns
+      rcases c with _ | ⟨_ | _, ns'⟩ <;> simp at hns
+      subst hns
+      exact ⟨u.name, by simp [names], hj _ _ (List.mem_filter.1 hc).1⟩
+    · obtain ⟨n, hn, hns⟩ := List.mem_flatMap.1 hns
+      obtain ⟨c, hc, hn⟩ := List.mem_flatMap.1 hn
+      rcases c with _ | ⟨_ | _, ns'⟩ <;> simp [liftedOf] at hn
+      obtain ⟨x, hx, hj⟩ := ihc true ns' hc ns (List.mem_flatMap.2 ⟨n, hn, hns⟩)
+      refine ⟨x, ?_, hj⟩
+      simp only [names, List.map_cons, List.map_append, List.mem_cons, List.mem_append, List.mem_map, List.mem_flatMap]
+      obtain ⟨w, hw, rfl⟩ := List.mem_map.1 hx
+      exact .inr (.inl ⟨w, ⟨_, hc, by simpa [liftedOf] using hw⟩, rfl⟩)
+    · obtain ⟨x, hx, hj⟩ := ihr ns hns
+      refine ⟨x, ?_, hj⟩
+      simp only [names, List.map_cons, List.map_append, List.mem_cons, List.mem_append]
+      exact .inr (.inr hx)
+
+/-- A label of the flattened matches is one of a match's, flattened. -/
+theorem mem_names_flatten_split {y : Name} {b : List Match} (h : y ∈ names (flatten b)) :
+    ∃ b1 x c, b = b1 ++ x :: c ∧ y ∈ names (flatten [x]) := by
+  rw [flatten_eq_flatMap, names, List.mem_map] at h
+  obtain ⟨w, hw, rfl⟩ := h
+  obtain ⟨x, hx, hwx⟩ := List.mem_flatMap.1 hw
+  obtain ⟨b1, c, rfl⟩ := List.append_of_mem hx
+  exact ⟨b1, x, c, rfl, List.mem_map_of_mem hwx⟩
+
+/-- A level whose first match joins a label the tuple leaves unbound has no
+solution. -/
+theorem evalMatches_level_unbound {τ : Env} {n : Match} {rest : List Match} {pc : PathCondition}
+    (hpc : .path pc ∈ n.conditions) (hn : τ pc.labelRight = none) (hne : pc.labelRight ≠ n.unknown.name) :
+    evalMatches G τ (level (n :: rest)) = [] := by
+  obtain ⟨u, cs⟩ := n
+  replace hne : pc.labelRight ≠ u.name := hne
+  rw [show Match.mk u cs :: rest = [Match.mk u cs] ++ rest from rfl, level_append, level_single, List.cons_append,
+    List.eq_nil_iff_forall_not_mem]
+  intro σ hσ
+  obtain ⟨f, -, -, hall, -⟩ := mem_evalMatches_cons.1 hσ
+  rw [allHold_eq_all, List.all_eq_true] at hall
+  have := hall (.path pc) (List.mem_filter.2 ⟨mem_flattenConditions_keep.2 ⟨hpc, rfl⟩, rfl⟩)
+  simp [holds, PathCondition.holds, Env.bind, hne, hn] at this
+
+/-- **The dependent cut defers, positionally, a tier's read.** For a read of a
+tier from the fourth to the sixth (`s.TierBy several forks`, decided by
+`isTierBy`), with an environment that binds no label but the givens, each
+dependent feed is a feed of some descendant, binding only labels it declares,
+and if it binds a label of a top-level match after `m` (with its positive
+conditions joined), each of its tuples passes each of `m`'s negative
+conditions: `feeds_defer`'s statement. A feed that binds a label of `m` keeps
+`m`'s block (`dependentFeeds_keeps`); one that does not leaves every match of
+`m`'s level unbound, and each condition's first match joins one of them. -/
+theorem dependentFeeds_defer_tier {several forks : Bool} {s : Specification}
+    (hwf : ∀ d ∈ s.descendants, WellFormed d) (hd : ∀ d ∈ s.descendants, DistinctLabels d)
+    (ht : s.TierBy several forks) (G : Graph) {env : Env} (henv : ∀ x, x ∉ s.given.map (·.name) → env x = none) :
+    ∀ f ∈ dependentFeeds s, ∃ d ∈ s.descendants, (∀ y ∈ names f.matchList, y ∈ declaredMatches d.matchList) ∧
+      ∀ a m b, d.matchList = a ++ m :: b → (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
+        ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns := by
+  intro f hf
+  obtain ⟨d, hdd, h1, h2⟩ := dependentFeeds_keeps hwf hd G env f hf
+  refine ⟨d, hdd, h1, fun a m b e ⟨y, hyb, hy⟩ τ hτ ns hns => ?_⟩
+  obtain ⟨b1, x, c, rfl, hyx⟩ := mem_names_flatten_split hyb
+  by_cases hb : ∃ y ∈ names (flatten [m]), y ∈ names f.matchList
+  · exact h2 a m b1 x c (by simp [e]) (.inr hb) ⟨y, hyx, hy⟩ τ hτ ns hns
+  have hm : m ∈ d.matchList := by simp [e]
+  obtain ⟨h, hh, n, rest, pc, rfl, hpc, rfl⟩ :=
+    ((tierBy_descendants .nil (fun _ _ => Hosted.append) LevelBy.hosted ht d hdd).of_mem hm).negatives ns hns
+  have hgiv : pc.labelRight ∉ s.given.map (·.name) := by
+    obtain ⟨p, -, rfl⟩ := List.mem_map.1 hdd
+    exact wellNamed_declared _ _ (hwf _ hdd).wellNamed _
+      (mem_declared.2 ⟨m, hm, mem_declared_level (by rwa [names_level])⟩)
+  have hnd : (declaredMatches [m]).Nodup := by
+    have := hd d hdd
+    rw [DistinctLabels, e, declared_append, show m :: (b1 ++ x :: c) = [m] ++ (b1 ++ x :: c) from rfl,
+      declared_append] at this
+    exact (List.nodup_append.1 (List.nodup_append.1 this).2.1).1
+  refine .inl (evalMatches_level_unbound hpc ((evalMatches_frame hτ _ fun hmem => hb ⟨_, hh, hmem⟩).trans
+    (henv _ hgiv)) ?_)
+  exact (List.nodup_append.1 (nodup_within (within_level [m]) hnd)).2.2 _ (by rwa [names_level]) _
+    (List.mem_flatMap.2 ⟨_, hns, by obtain ⟨_, _⟩ := n; simp [declaredMatches]⟩)
+
+/-- The environment a caller's facts give the givens binds no other label, as
+`dependentFeeds_defer_tier` asks. -/
+theorem bindGivens_none (s : Specification) (facts : List FactId) :
+    ∀ x, x ∉ s.given.map (·.name) → s.bindGivens facts x = none := fun x hx => by
+  rw [Specification.bindGivens]
+  generalize s.given.map (·.name) = gs at hx
+  induction gs generalizing facts with
+  | nil => rfl
+  | cons g gs ih =>
+    cases facts with
+    | nil => rfl
+    | cons f fs =>
+      have hxg : (x == g) = false := by simpa using fun (e : x = g) => hx (e ▸ .head _)
+      simp only [List.zip_cons_cons, List.lookup, hxg]
+      exact ih fs fun h => hx (.tail _ h)
+
+/-- `dependentFeeds_defer_tier` of the read renamed first, as a port builds its
+feeds, the tier checked of the renamed read (`isTierBy`). -/
+theorem dependentFeeds_defer_tier_renamed {several forks : Bool} {s : Specification}
+    (hwf : ∀ d ∈ s.descendants, WellFormed d) (ht : (withDistinctLabels s).TierBy several forks) (G : Graph)
+    {env : Env} (henv : ∀ x, x ∉ s.given.map (·.name) → env x = none) :
+    ∀ f ∈ dependentFeeds (withDistinctLabels s), ∃ d ∈ (withDistinctLabels s).descendants,
+      (∀ y ∈ names f.matchList, y ∈ declaredMatches d.matchList) ∧
+      ∀ a m b, d.matchList = a ++ m :: b → (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
+        ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns :=
+  dependentFeeds_defer_tier (withDistinctLabels_descendants_wellFormed hwf) (withDistinctLabels_distinct s) ht G henv
 
 /-- `dependentFeeds_defer` of the read renamed first, as a port builds its
 feeds: each descendant well formed is enough. -/
