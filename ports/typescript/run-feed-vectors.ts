@@ -194,10 +194,17 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
     if (same) structural++;
     // 3. Cut at what each condition depends on.
     if (strict) {
-        // The hypothesis of `dependentFeeds_defer_hosted`, checked as the port checks it.
+        // The hypothesis of `dependentFeeds_defer_hosted`, checked as the port
+        // checks it, on the read and on the read renamed apart, which is what
+        // `dependentFeeds_defer_hosted_renamed` assumes. That renaming keeps
+        // hosting is not proved, so each vector checks it.
         if (isHostedDeep(v.specification) !== v.expected.hosted) {
             failures++;
             console.log(`FAIL ${v.name}: isHostedDeep is not ${v.expected.hosted}`);
+        }
+        if (isHostedDeep(withDistinctLabels(structuredClone(v.specification))) !== v.expected.hosted) {
+            failures++;
+            console.log(`FAIL ${v.name}: renaming apart changes isHostedDeep`);
         }
         const dependent = (s: any) => normalize(implementation.dependentFeedsOf(withDistinctLabels(structuredClone(s))));
         try { deepStrictEqual(dependent(v.specification), normalize(v.expected.dependentFeeds.map((f: any) => f.specification))); }

@@ -1759,7 +1759,8 @@ the statement beyond that is not checked here.
 **Renaming.** The renamed form takes `Hosted` of the renamed read. That
 `withDistinctLabels` keeps a read hosted, or in its tier, is not proved.
 `check-feeds mutants` checks that `isHostedDeep` agrees before and after
-renaming on every feed case. The TypeScript T6 runner checks `isForked` of
+renaming on every feed case, and the TypeScript feed runner
+(`run-feed-vectors.ts`) checks the same on every feed vector. The TypeScript T6 runner checks `isForked` of
 the read before renaming (`run-context-chain-vectors.ts`). Once reads
 switch to the dependent cut, a port that checks hosting before renaming
 relies on that unproved preservation.
