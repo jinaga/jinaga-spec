@@ -526,19 +526,23 @@ last checked; check the issue before acting on one.
   #165, chosen over proving `cutOrders` complete (#145). A candidate rule
   side, `Rule.dependentFeeds`: the rule's collapsed share cut with
   `dependentFeeds`, each feed kept when `isJoined`. Proved: the rule whose
-  share collapses to the read's, or to the read's in another order, shares
+  share collapses to the read's, or to the read's in another order (the
+  forms collapsed, fact, field and hash projections dropped), shares
   each joined dependent feed of the read (`Rule.dependentShares_read`,
   `Rule.dependentShares_read_reorders`, `Policy.dependentShares_read`), no
   writing enumerated; joinedness does not depend on the writing
   (`isJoined_levelRel`, from `isConnected_iff`); nothing established is a
   product (`Rule.dependentEstablished_spec`); the candidate ignores fact,
-  field and hash projections (`Rule.dependentFeeds_erase`).
+  field and hash projections (`Specification.dependentCut_erase`).
   `dependent-unestablished-writing`'s {t, d} is established under it. Six
   rejected rule sides are mutants, each caught by a named vector.
   Nothing switched: `buildFeeds`, `Rule.writingFeeds` and `Policy.shares`
   keep their meaning. Not proved: renaming for the candidate (checked on
   every feed case). Of the relations normalize gives today's rule side, a
-  probe found the candidate losing none. What a switch would change,
+  probe found the candidate losing none; but a read whose written feeds are
+  joined and which has a product dependent feed goes from admitted to
+  refused (`dependent-product-only-when-cut-rule`), and what `Proof.bound`
+  should then check is the user's decision. What a switch would change,
   content storage included, is in `docs/tiers.md`, T13.
 
 - jinaga-spec#165 T12, theorem 5 for the dependent cut (2026-12-10), on

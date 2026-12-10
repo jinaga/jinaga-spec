@@ -403,7 +403,8 @@ cuts costs that feed only, not the rule's other feeds (vector
 `dependent-unestablished-writing`). No writing is enumerated: each joined
 dependent feed of a writing has a joined partner of the same key in the
 other's (`Specification.dependentCut_reorders`), so the rule establishes the
-joined dependent feeds of every read that reorders its share
+joined dependent feeds of every read whose form, fact, field and hash
+projections dropped and collapsed, reorders its share's so dropped and collapsed
 (`Rule.dependentShares_read_reorders`). -/
 def Rule.dependentFeeds (R : Rule) : List Specification :=
   R.share.collapsed.dependentCut.filter isJoined
