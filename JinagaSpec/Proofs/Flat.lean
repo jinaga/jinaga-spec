@@ -299,6 +299,21 @@ theorem dropped_settled (hf : Fresh g B) : ∀ (F : List Match) (S : List Name) 
       · exact hdis x (by simp [names] at hx ⊢; exact Or.inr hx) hxS
     · simp at hholds
 
+theorem rootedMatches_append {a b : List Match} : RootedMatches (a ++ b) ↔ RootedMatches a ∧ RootedMatches b := by
+  induction a with
+  | nil => simp [RootedMatches]
+  | cons m a ih => obtain ⟨u, cs⟩ := m; simp only [List.cons_append, RootedMatches, ih, and_assoc]
+
+theorem rootedMatches_flatten {L : List (List Match)} (h : RootedMatches L.flatten) : ∀ n ∈ L, RootedMatches n :=
+  fun n hn => by
+    obtain ⟨a, b, rfl⟩ := List.append_of_mem hn
+    simp only [List.flatten_append, List.flatten_cons] at h
+    exact (rootedMatches_append.1 (rootedMatches_append.1 h).2).1
+
+theorem rooted_of_mem {L : List Match} {m : Match} (h : RootedMatches L) (hm : m ∈ L) : RootedMatches [m] := by
+  obtain ⟨a, b, rfl⟩ := List.append_of_mem hm
+  exact ((rootedMatches_append (a := [m])).1 (rootedMatches_append.1 h).2).1
+
 /-- A match with a path condition. -/
 def HasPath (m : Match) : Prop := ∃ c ∈ m.conditions, c.isPath = true
 

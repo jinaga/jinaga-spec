@@ -521,6 +521,20 @@ last checked; check the issue before acting on one.
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
 
+- jinaga-spec#165 T8, the dependent cut covers the read (2026-12-09), on
+  `claude/zealous-rubin-dxp9dk-t8-cover`, stacked on T7. Proved: a replica
+  holding what `dependentFeeds` delivers reads the read, under
+  `feeds_cover`'s hypotheses (`dependentFeeds_cover`); every dependent feed
+  of a tier apart is joined (`tierBy_dependent_linked`). The cover proof is
+  one proof over the cut (`feedsBy_cover`, `walk_cover`, `CutInv`);
+  `feeds_cover` is its written case, its statement unchanged. Not proved:
+  that every dependent feed of a read apart is canonical (still screened by
+  `check-feeds dependent`, now that alone), theorem 5, and deferral, page,
+  nodup and renaming for the dependent cut, so it is not yet fit to replace
+  `buildFeeds`. Reads still cut as written: switching is the maintainer's
+  decision, and what it would change (a read's feeds, keys and
+  `Policy.shares`; not the rule side) is listed in `docs/tiers.md`, T8.
+
 - jinaga-spec#165 T7, the dependent cut (2026-12-09), on
   `claude/zealous-rubin-dxp9dk-t7-dependent`, merged with T6. Proved: every
   writing apart that reorders a read apart (`Specification.Reorders`,
@@ -528,9 +542,9 @@ last checked; check the issue before acting on one.
   (`dependentFeeds_reorders`) and, when all are canonical
   (`dependentCanonical`), the same keys (`dependentReadKeys_reorders`).
   `place` is not needed for reorderings; moving a condition to another match
-  still changes the keys. Not proved: cover, joins and canonicity of the
-  dependent feeds (screened by `check-feeds dependent`, no counterexample;
-  cover and joins are what adoption waits on), and its K against the
+  still changes the keys. Not proved here: cover, joins (both
+  since proved, T8) and canonicity of the dependent feeds (screened by
+  `check-feeds dependent`, no counterexample), and its K against the
   written cut (measured, never higher). Neither cut delivers a superset of
   the other's facts (`deliver.mts`). Reads still cut as written. See `docs/tiers.md`, T7.
 
@@ -610,8 +624,9 @@ last checked; check the issue before acting on one.
   negative condition is written on are one established feed
   (`Specification.sameFeed_of_levelRel`), the last step of theorem 5. Checked
   on every feed vector, but not proved for `dependentFeeds`: theorem 5 (each
-  dependent feed has a writing feed's key), cover, deferral, page, nodup,
-  renaming, and the reordering generator (#155). Six mutants are each caught
+  dependent feed has a writing feed's key), deferral, page, nodup,
+  renaming, and the reordering generator (#155). Cover is proved
+  (`dependentFeeds_cover`, #165 T8). Six mutants are each caught
   by a named vector. `buildFeeds` switches to `dependentFeeds` once those are
   proved. The first version of the cut was false of theorem 5
   (`needed-sibling-in-a-unit`) and was corrected; the plan for theorem 5's

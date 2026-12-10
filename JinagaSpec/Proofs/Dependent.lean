@@ -311,33 +311,39 @@ theorem keep_iff {m u : Match} {pre : List Match} (hnd : (declaredMatches pre).N
   refine ⟨fun ⟨v, hv, hx⟩ => ?_, fun h => ⟨u, h, name_declared u⟩⟩
   exact (eq_of_nodup_flatMap (declared_flatMap pre ▸ hnd) hu (needed_sub hv) (name_declared u) hx) ▸ hv
 
+/-- Filtering blocks by a test each block's matches share with its unit keeps
+the blocks of the units that pass. -/
+theorem filter_blocks (k : Match → Bool) : ∀ Bs : List (Match × List Match), (∀ p ∈ Bs, ∀ x ∈ p.2, k x = k p.1) →
+    (Bs.map (·.2)).flatten.filter k = ((Bs.filter (k ·.1)).map (·.2)).flatten
+  | [], _ => rfl
+  | (u, B) :: Bs, h => by
+    simp only [List.map_cons, List.flatten_cons, List.filter_append, List.filter_cons,
+      filter_blocks k Bs fun p hp => h p (.tail _ hp)]
+    by_cases hk : k u = true
+    · rw [List.filter_eq_self.2 fun x hx => (h _ (.head _) x hx).trans hk]; simp [hk]
+    · rw [List.filter_eq_nil_iff.2 fun x hx hx' => hk ((h _ (.head _) x hx).symm.trans hx')]; simp [hk]
+
 /-- **What a unit's cut keeps of the partial feed before it**: the blocks the
-units it needs handed on. -/
-theorem keep_blocks {G0 : List Name} {P : List Match} {Bs : List (Match × List Match)} {m : Match} {post : List Match}
-    (h : Hygiene G0 P [Bs.map (·.1) ++ m :: post]) (hu : ∀ p ∈ Bs, p.2 ∈ unitComp p.1) (x : Match) :
-    x ∈ (P ++ (Bs.map (·.2)).flatten).filter (fun x => (declaredMatches (needed m (Bs.map (·.1)))).contains x.unknown.name) ↔
-      ∃ b ∈ (Bs.filter fun p => (declaredMatches (needed m (Bs.map (·.1)))).contains p.1.unknown.name).map (·.2), x ∈ b := by
+units it needs handed on, in order. -/
+theorem keep_eq {G0 : List Name} {P : List Match} {Bs : List (Match × List Match)} {m : Match} {post : List Match}
+    (h : Hygiene G0 P [Bs.map (·.1) ++ m :: post]) (hu : ∀ p ∈ Bs, p.2 ∈ unitComp p.1) :
+    (P ++ (Bs.map (·.2)).flatten).filter (fun x => (declaredMatches (needed m (Bs.map (·.1)))).contains x.unknown.name) =
+      ((Bs.filter fun p => (declaredMatches (needed m (Bs.map (·.1)))).contains p.1.unknown.name).map (·.2)).flatten := by
   have hn := h.nodup
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, declared_append] at hn
   have hpre := (List.nodup_append.1 (List.nodup_append.1 hn).2.1).1
-  have hblk : ∀ p ∈ Bs, x ∈ p.2 → x.unknown.name ∈ declaredMatches [p.1] := fun p hp hx =>
+  rw [List.filter_append, List.filter_eq_nil_iff.2 fun x hx hc => by
+    rw [List.contains_iff_mem] at hc
+    obtain ⟨v, hv, hxv⟩ := mem_declared.1 hc
+    exact (List.nodup_append.1 hn).2.2 _ (List.mem_map_of_mem hx) _
+      (List.mem_append_left _ (mem_declared.2 ⟨v, needed_sub hv, hxv⟩)) rfl, List.nil_append]
+  refine filter_blocks _ Bs fun p hp x hx => Bool.eq_iff_iff.2 ?_
+  have hp1 := List.mem_map_of_mem (f := (·.1)) hp
+  have hxp : x.unknown.name ∈ declaredMatches [p.1] :=
     mem_of_count_le ((unitComp_within _ _ (hu p hp)).1.trans (within_level _)) (List.mem_map_of_mem hx)
-  have hD : ∀ p ∈ Bs, x ∈ p.2 → ((declaredMatches (needed m (Bs.map (·.1)))).contains x.unknown.name ↔
-      p.1 ∈ needed m (Bs.map (·.1))) := fun p hp hx => by
-    have hp1 := List.mem_map_of_mem (f := (·.1)) hp
-    rw [List.contains_iff_mem, mem_declared]
-    exact ⟨fun ⟨v, hv, hxv⟩ => (eq_of_nodup_flatMap (declared_flatMap _ ▸ hpre) hp1 (needed_sub hv) (hblk p hp hx) hxv) ▸ hv,
-      fun h => ⟨_, h, hblk p hp hx⟩⟩
-  simp only [List.mem_filter, List.mem_append, List.mem_flatten, List.mem_map]
-  constructor
-  · rintro ⟨hx | ⟨_, ⟨p, hp, rfl⟩, hx⟩, hc⟩
-    · rw [List.contains_iff_mem] at hc
-      obtain ⟨v, hv, hxv⟩ := mem_declared.1 hc
-      exact ((List.nodup_append.1 hn).2.2 _ (List.mem_map_of_mem hx) _
-        (List.mem_append_left _ (mem_declared.2 ⟨v, needed_sub hv, hxv⟩)) rfl).elim
-    · exact ⟨p.2, ⟨p, ⟨hp, (keep_iff hpre (List.mem_map_of_mem hp)).2 ((hD p hp hx).1 hc)⟩, rfl⟩, hx⟩
-  · rintro ⟨_, ⟨p, ⟨hp, hc⟩, rfl⟩, hx⟩
-    exact ⟨.inr ⟨_, ⟨p, hp, rfl⟩, hx⟩, (hD p hp hx).2 ((keep_iff hpre (List.mem_map_of_mem hp)).1 hc)⟩
+  rw [keep_iff hpre hp1, List.contains_iff_mem, mem_declared]
+  exact ⟨fun ⟨v, hv, hxv⟩ => (eq_of_nodup_flatMap (declared_flatMap _ ▸ hpre) hp1 (needed_sub hv) hxp hxv) ▸ hv,
+    fun h => ⟨_, h, hxp⟩⟩
 
 /-- **A level written again emits related excluding feeds**, cut at what each
 condition depends on: each feed of one has a partner in the other. -/
@@ -433,7 +439,8 @@ theorem exclusions_corr : ∀ (ms ms' X X' P P' : List Match) (G0 G0' : List Nam
         ((hc.filter fun r r' hrr => by
           rw [Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, hrr.1.1, htq.2.1]).map (s := StRel)
             fun r r' hrr => ⟨hrr.1.2.2, hrr.2⟩).both
-      refine (hX.append (levelRel_blocks (keep_blocks (e ▸ hy) hu) (keep_blocks (e'' ▸ hy') fun p hp => (hR p hp).1)
+      refine (hX.append (levelRel_blocks (fun _ => by rw [keep_eq (e ▸ hy) hu, List.mem_flatten])
+        (fun _ => by rw [keep_eq (e'' ▸ hy') fun p hp => (hR p hp).1, List.mem_flatten])
         ⟨fun b hb => ?_, fun b' hb' => ?_⟩)).append (levelRel_of_corr (corr_level (.cons hr .nil)))
       · obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hb
         obtain ⟨hp, hk⟩ := List.mem_filter.1 hp

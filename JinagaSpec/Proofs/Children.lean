@@ -82,29 +82,71 @@ theorem mem_paths {p : Projection} {x : List Match × Projection} :
 theorem paths_ne_nil (p : Projection) : p.paths ≠ [] := by
   rw [Projection.paths]; exact List.cons_ne_nil _ _
 
-/-- Going on to a projection's feeds is going on through the matches of any of
-its paths. -/
-theorem mem_projectionFeeds : ∀ (p : Projection) (Q F : List Match),
-    F ∈ projectionFeeds false p Q ↔ ∃ x ∈ p.paths, F ∈ levelFeeds false (fun P => [P]) [] Q [] x.1
-  | p, Q, F => by
-    have hc : ∀ c ∈ p.children, (F ∈ levelFeeds false (projectionFeeds false c.2) Q Q [] c.1 ↔
-        ∃ y ∈ c.2.paths, F ∈ levelFeeds false (fun P => [P]) [] Q [] (c.1 ++ y.1)) := fun c _ => by
-      rw [levelFeeds_mem_iff false c.2.paths (paths_ne_nil _) _ (fun y Q' => levelFeeds false (fun P => [P]) [] Q' [] y.1)
-        (fun Q' F => mem_projectionFeeds c.2 Q' F)]
-      simp only [levelFeeds_append, levelFeeds_written_nil]
-    rw [projectionFeeds]
-    simp only [List.mem_cons, List.mem_flatMap, List.mem_attach, true_and, Subtype.exists]
-    constructor
-    · rintro (rfl | ⟨c, hc', h⟩)
-      · exact ⟨_, mem_paths.mpr (Or.inl rfl), by simp [levelFeeds]⟩
-      · obtain ⟨y, hy, h⟩ := (hc c hc').mp h
-        exact ⟨_, mem_paths.mpr (Or.inr ⟨c, hc', y, hy, rfl⟩), h⟩
-    · rintro ⟨x, hx, h⟩
-      rcases mem_paths.mp hx with rfl | ⟨c, hc', y, hy, rfl⟩
-      · simp [levelFeeds] at h; exact Or.inl h
-      · exact Or.inr ⟨c, hc', (hc c hc').mpr ⟨y, hy, h⟩⟩
+/-- A projection's paths, each as the matches of each child specification it
+goes through, in order: `Projection.paths` joins them (`paths_segments`). -/
+def Projection.segments : Projection → List (List (List Match) × Projection)
+  | p => ([], p) :: p.children.attach.flatMap fun ⟨c, _⟩ => c.2.segments.map fun x => (c.1 :: x.1, x.2)
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
+
+theorem paths_segments : ∀ p : Projection, p.paths = p.segments.map fun x => (x.1.flatten, x.2)
+  | p => by
+    rw [Projection.paths, Projection.segments, List.map_cons, List.map_flatMap]
+    refine congrArg _ (congrArg (List.flatMap · _) (funext fun ⟨c, hc⟩ => ?_))
+    show List.map _ c.2.paths = List.map _ (List.map _ c.2.segments)
+    rw [paths_segments c.2, List.map_map, List.map_map]; rfl
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children hc
+
+/-- The specification a path of the projection reads is a descendant. -/
+theorem mem_descendants {s : Specification} {x : List Match × Projection} (hx : x ∈ s.projection.paths) :
+    (⟨s.given, s.matchList ++ x.1, x.2⟩ : Specification) ∈ s.descendants := List.mem_map_of_mem hx
+
+theorem segment_descendant {s : Specification} {y : List (List Match) × Projection} (hy : y ∈ s.projection.segments) :
+    (⟨s.given, s.matchList ++ y.1.flatten, y.2⟩ : Specification) ∈ s.descendants :=
+  mem_descendants (by rw [paths_segments]; exact List.mem_map_of_mem (f := fun x => (x.1.flatten, x.2)) hy)
+
+theorem segments_ne_nil (p : Projection) : p.segments ≠ [] := by
+  rw [Projection.segments]; exact List.cons_ne_nil _ _
+
+/-- **Going on to a projection's feeds is going on through the matches of each
+child specification of any of its paths**, either cut, each child's walk with
+the feed it starts from as its context. -/
+theorem mem_projectionFeedsBy (dep : Bool) : ∀ (p : Projection) (Q F : List Match),
+    F ∈ projectionFeeds dep p Q ↔ ∃ x ∈ p.segments, F ∈ segK dep (fun P => [P]) x.1 Q
+  | p, Q, F => by
+    have hc : ∀ c ∈ p.children, (F ∈ levelFeeds dep (projectionFeeds dep c.2) Q Q [] c.1 ↔
+        ∃ y ∈ c.2.segments, F ∈ segK dep (fun P => [P]) (c.1 :: y.1) Q) := fun c _ =>
+      levelFeeds_mem_iff dep c.2.segments (segments_ne_nil _) _ (fun y Q' => segK dep (fun P => [P]) y.1 Q')
+        (fun Q' F => mem_projectionFeedsBy dep c.2 Q' F) Q Q [] c.1 F
+    rw [projectionFeeds, Projection.segments]
+    simp only [List.mem_cons, List.mem_flatMap, List.mem_attach, true_and, Subtype.exists, List.mem_map]
+    constructor
+    · rintro (rfl | ⟨c, hc', h⟩)
+      · exact ⟨_, .inl rfl, by simp [segK]⟩
+      · obtain ⟨y, hy, h⟩ := (hc c hc').mp h
+        exact ⟨_, .inr ⟨c, hc', y, hy, rfl⟩, h⟩
+    · rintro ⟨x, rfl | ⟨c, hc', y, hy, rfl⟩, h⟩
+      · exact .inl (by simpa [segK] using h)
+      · exact .inr ⟨c, hc', (hc c hc').mpr ⟨y, hy, h⟩⟩
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children ‹_›
+
+/-- Cut as written, walking each child's matches in turn is walking them all. -/
+theorem segK_false : ∀ (segs : List (List Match)) (Q : List Match),
+    segK false (fun P => [P]) segs Q = levelFeeds false (fun P => [P]) [] Q [] segs.flatten
+  | [], Q => by simp [segK, levelFeeds]
+  | ms :: segs, Q => by
+    rw [segK, List.flatten_cons, levelFeeds_append]
+    simp only [levelFeeds_written_nil]
+    exact congrArg (levelFeeds false · [] Q [] ms) (funext (segK_false segs))
+
+/-- Going on to a projection's feeds is going on through the matches of any of
+its paths. -/
+theorem mem_projectionFeeds (p : Projection) (Q F : List Match) :
+    F ∈ projectionFeeds false p Q ↔ ∃ x ∈ p.paths, F ∈ levelFeeds false (fun P => [P]) [] Q [] x.1 := by
+  simp only [mem_projectionFeedsBy, paths_segments, segK_false, List.mem_map]
+  exact ⟨fun ⟨x, hx, h⟩ => ⟨_, ⟨x, hx, rfl⟩, h⟩, fun ⟨_, ⟨x, hx, e⟩, h⟩ => ⟨x, hx, by subst e; exact h⟩⟩
 
 theorem mem_feedsOf {s : Specification} {Fs : List (List Match)} {α : Type} {X : List α}
     {G : α → List (List Match)} (h : ∀ F, F ∈ Fs ↔ ∃ x ∈ X, F ∈ G x) (f : Specification) :
@@ -114,14 +156,26 @@ theorem mem_feedsOf {s : Specification} {Fs : List (List Match)} {α : Type} {X 
   · rintro ⟨⟨F, ⟨x, hx, hF⟩, rfl⟩, ht⟩; exact ⟨x, hx, ⟨F, hF, rfl⟩, ht⟩
   · rintro ⟨x, hx, ⟨F, hF, rfl⟩, ht⟩; exact ⟨⟨F, ⟨x, hx, hF⟩, rfl⟩, ht⟩
 
+/-- The walk of a specification, either cut, is the walk through its matches,
+then the matches of each child specification on a path of its projection,
+each walked with the feed it starts from as its context. -/
+theorem mem_walk (dep : Bool) (s : Specification) (F : List Match) :
+    F ∈ levelFeeds dep (projectionFeeds dep s.projection) [] [] [] s.matchList ↔
+      ∃ x ∈ s.projection.segments, F ∈ levelFeeds dep (segK dep (fun P => [P]) x.1) [] [] [] s.matchList :=
+  levelFeeds_mem_iff dep _ (segments_ne_nil _) _ _ (mem_projectionFeedsBy dep _) [] [] [] s.matchList F
+
+/-- Cut as written, the walk of a specification is the walks of the matches of
+its descendants. -/
+theorem mem_walk_false (s : Specification) (F : List Match) :
+    F ∈ levelFeeds false (projectionFeeds false s.projection) [] [] [] s.matchList ↔
+      ∃ x ∈ s.projection.paths, F ∈ levelFeeds false (fun P => [P]) [] [] [] (s.matchList ++ x.1) := by
+  rw [levelFeeds_mem_iff false _ (paths_ne_nil _) _ _ (mem_projectionFeeds _) [] [] [] s.matchList F]
+  simp only [levelFeeds_append, levelFeeds_written_nil]
+
 /-- **The feeds of a specification are the flat feeds of its descendants.** -/
 theorem mem_buildFeeds {s : Specification} {f : Specification} :
     f ∈ buildFeeds s ↔ ∃ d ∈ s.descendants, f ∈ flatFeeds false d := by
-  have hF : ∀ F, F ∈ levelFeeds false (projectionFeeds false s.projection) [] [] [] s.matchList ↔
-      ∃ x ∈ s.projection.paths, F ∈ levelFeeds false (fun P => [P]) [] [] [] (s.matchList ++ x.1) := fun F => by
-    rw [levelFeeds_mem_iff false _ (paths_ne_nil _) _ _ (mem_projectionFeeds _) [] [] [] s.matchList F]
-    simp only [levelFeeds_append, levelFeeds_written_nil]
-  rw [buildFeeds, buildFeedsBy, mem_feedsOf hF]
+  rw [buildFeeds, buildFeedsBy, mem_feedsOf (mem_walk_false s)]
   simp only [Specification.descendants, List.mem_map]
   constructor
   · rintro ⟨x, hx, h⟩; exact ⟨_, ⟨x, hx, rfl⟩, h⟩
@@ -249,6 +303,29 @@ theorem reads_congr {g g' : Graph} (p : Projection) (ms : List Match) (env : Env
 section Top
 variable {g : Graph} {B : List Fact}
 
+/-- **The feeds cover the specification, either cut**: as `feeds_cover`, for a
+cut at which each excluding feed covers its condition (`CutInv`), and each
+feed of whose walk is rooted and binds each of its labels once. -/
+theorem feedsBy_cover {s : Specification} {dep : Bool} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList)
+    (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    {Ctx : List Match → List Match → List Match → List Match → Prop}
+    (I : CutInv dep (s.given.map (·.name)) (g ++ B) env Ctx) (hC : Ctx [] [] [] s.matchList)
+    (hroot : ∀ F ∈ levelFeeds dep (projectionFeeds dep s.projection) [] [] [] s.matchList,
+      RootedOnce (s.given.map (·.name)) F)
+    (hgiv : ∀ l ∈ s.given, g.has env l = true) (hdel : ∀ id ∈ deliver (buildFeedsBy dep s) (g ++ B) env, Outside B id) :
+    ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := by
+  have hgivG : ∀ l ∈ s.given, (g ++ B).has env l = true := fun l hl => (has_settled henv l).symm ▸ hgiv l hl
+  have hall := feedsOf_settled hroot hf henv fun f hf id hid => hdel id (List.mem_flatMap.mpr ⟨f, hf, hid⟩)
+  intro r
+  simp only [Specification.Reads, List.all_eq_true.mpr hgiv, List.all_eq_true.mpr hgivG, true_and]
+  refine reads_congr _ _ _ (fun x hx => hd _ (mem_descendants hx)) (fun x hx => ?_) r
+  rw [paths_segments] at hx
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
+  have hdy := segment_descendant hy
+  exact walk_cover (hwf _ hdy).inScope ⟨hd _ hdy, wellNamed_declared _ _ (hwf _ hdy).wellNamed⟩ (hr _ hdy) hf henv I hC
+    (fun F hF => (mem_walk dep s F).2 ⟨y, hy, hF⟩) hall
+
 /-- **The feeds cover the specification.** A replica `g` that holds the givens
 and every fact the feeds deliver on the replicator's graph `g ++ B`, where `B`
 is what of that graph the replica does not hold, reads what the replicator
@@ -263,16 +340,11 @@ theorem feeds_cover {s : Specification} (hwf : ∀ d ∈ s.descendants, WellForm
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList)
     (hf : Fresh g B) {env : Env} (henv : Settled B env)
     (hgiv : ∀ l ∈ s.given, g.has env l = true) (hdel : ∀ id ∈ delivered s (g ++ B) env, Outside B id) :
-    ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := by
-  have hpath : ∀ x ∈ s.projection.paths,
-      ({ given := s.given, matchList := s.matchList ++ x.1, projection := x.2 } : Specification) ∈ s.descendants :=
-    fun x hx => List.mem_map_of_mem hx
-  have hgivG : ∀ l ∈ s.given, (g ++ B).has env l = true := fun l hl => (has_settled henv l).symm ▸ hgiv l hl
-  intro r
-  simp only [Specification.Reads, List.all_eq_true.mpr hgiv, List.all_eq_true.mpr hgivG, true_and]
-  exact reads_congr _ _ _ (fun x hx => hd _ (hpath x hx)) (fun x hx =>
-    flatFeeds_cover (hwf _ (hpath x hx)) (hd _ (hpath x hx)) (hr _ (hpath x hx)) hf henv fun f hf id hid =>
-      hdel id (List.mem_flatMap.mpr ⟨f, mem_buildFeeds.mpr ⟨_, hpath x hx, hf⟩, hid⟩)) r
+    ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r :=
+  feedsBy_cover hwf hd hr hf henv (cutInv_false _ _ _) trivial (fun F hF => by
+    obtain ⟨x, hx, hF⟩ := (mem_walk_false s F).1 hF
+    have hdx := mem_descendants hx
+    exact levelFeeds_rootedOnce (hwf _ hdx) (hd _ hdx) (hr _ hdx) F hF) hgiv hdel
 
 /-- **Eventual consistency.** A replica that has paged every feed of `s` until a
 page came back empty, and holds what the pages delivered with its

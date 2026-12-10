@@ -446,8 +446,7 @@ def Specification.ApartLevels (s : Specification) : Prop :=
   ∀ x ∈ s.projection.paths, ApartFrom (s.given.map (·.name)) (s.matchList ++ x.1)
 
 theorem Specification.Apart.levels {s : Specification} (hs : s.Apart) : s.ApartLevels := fun x hx => by
-  have hd : ({ given := s.given, matchList := s.matchList ++ x.1, projection := x.2 } : Specification) ∈ s.descendants :=
-    List.mem_map_of_mem hx
+  have hd := mem_descendants hx
   exact ⟨hs.2.1 _ hd, wellNamed_declared _ _ (hs.1 _ hd).wellNamed⟩
 
 theorem orderedNames_ctx (rank : Name → Nat) {several : Bool} {ctx X A ts : List Name} {L : List Match}
@@ -1127,13 +1126,17 @@ theorem Specification.TierBy.hangs {several forks : Bool} {s : Specification} (h
 /-- **Every feed of a tier, cut as written, hangs each match from an earlier
 one**, however its conditions are written: every match but the first has a
 path condition joining a match before it. -/
-theorem tierBy_hooked {several forks : Bool} {s : Specification} (hc : s.TierBy several forks) :
-    ∀ f ∈ buildFeeds s, Hooked [] f.matchList := fun f hf => by
-  obtain ⟨F, hF, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hf).1
-  exact projectionFeeds_hangs (.composite [.specification "" s.matchList s.projection]) [] []
+theorem tierBy_walk_hooked {several forks : Bool} {s : Specification} (hc : s.TierBy several forks) :
+    ∀ F ∈ levelFeeds false (projectionFeeds false s.projection) [] [] [] s.matchList, Hooked [] F := fun F hF =>
+  projectionFeeds_hangs (.composite [.specification "" s.matchList s.projection]) [] []
     (.mk (fun c hc' => by simp [Projection.children] at hc'; subst hc'; exact hc.hangs.1)
       (fun c hc' => by simp [Projection.children] at hc'; subst hc'; exact hc.hangs.2))
     trivial (by simp) (fun _ => rfl) F (by rw [projectionFeeds]; simp [Projection.children, hF])
+
+theorem tierBy_hooked {several forks : Bool} {s : Specification} (hc : s.TierBy several forks) :
+    ∀ f ∈ buildFeeds s, Hooked [] f.matchList := fun f hf => by
+  obtain ⟨F, hF, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hf).1
+  exact tierBy_walk_hooked hc F hF
 
 /-- **No feed of a tier, cut as written, is a product** (jinaga-spec#165, T5
 and T6): with any number of existential conditions on a match, written in any
