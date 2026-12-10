@@ -3,6 +3,14 @@ import JinagaSpec.Proofs.Page
 
 /-!
 # A dependent feed's page reads only what the dependent feeds deliver
+
+`feeds_local`, for the feeds cut at what each condition depends on
+(`dependentFeeds_local`, `docs/tiers.md` T11). A filter of a feed holds on the
+replica as on the replicator when the excluding feed at its condition keeps
+only what comes before the filter (`Backs`, `eval_backs`). Every dependent
+feed's filters are backed (`excluding_backs`, `walk_backs`), by two closures:
+a condition a cut keeps depends on nothing the cut drops (`around_closed`),
+and what a needed unit needs is needed (`needed_trans`).
 -/
 namespace JinagaSpec
 
@@ -244,6 +252,14 @@ abbrev Cut.kept (X P before : List Match) (m : Match) : List Match :=
 section Walk
 variable {Out : List (List Match)} {G0 : List Name}
 
+/-- At the start of a level, the context keeps some of the feed the level
+starts from. -/
+theorem LevelCtx.start {X P ms : List Match} (h : LevelCtx G0 X P [] ms) : Sub X P ∧ Hygiene G0 P [ms] := by
+  obtain ⟨P0, Bs0, hP, hb, -, hX, hy, -⟩ := h.blocks
+  obtain rfl : Bs0 = [] := List.map_eq_nil_iff.1 hb.symm
+  simp only [List.map_nil, List.flatten_nil, List.append_nil] at hP
+  exact hP ▸ ⟨hX, by simpa using hy⟩
+
 mutual
   /-- **Each filter of a unit's walk is backed after what its cut keeps**: of
   the states of the conditions on matches closed under depending (`keep`),
@@ -278,9 +294,8 @@ mutual
         walkQ_snoc]
       have en : negativesOf [m] = (hs.map fun q => (q.1.2, q.2)).map (·.1) ++ q.1.2 :: (hs2.map (·.1) ++ T2).map (·.2) := by
         rw [negativesOf_eq, ht']; simp
-      have hne : P ++ level [m] ≠ [] := by simp [level_ne_nil]
       obtain ⟨hok, hQ, hy⟩ := h.unit en hw'
-      have hE := fun F hF => hR F ((mem_negFeeds_dep _ _ _ hne F).2 ⟨_, q.1.2, _, en, hw', hF⟩)
+      have hE := fun F hF => hR F ((mem_negFeeds_dep _ _ _ (by simp [level_ne_nil]) F).2 ⟨_, q.1.2, _, en, hw', hF⟩)
       have hsub : Sub ((walkCut (Cut.unit X P before m) (hs.map fun q => (q.1.2, q.2))).feed)
           (Cut.kept X P before m ++ walkQ (level [m]) ((hs.filter (keep ·.1.1.1)).map fun q => (q.1.2, q.2))) := by
         rw [unit_feed ht' hs rfl, show (Cut.unit X P before m).base = Cut.kept X P before m ++ level [m] from rfl,
@@ -288,10 +303,9 @@ mutual
         refine (Sub.refl _).append (Sub.walkQ (Sub.refl _) (level_ne_nil m) (level_ne_nil m) ((List.Sublist.map _
           (filter_sublist_filter _ fun x hx hc => ?_))))
         exact hk q.1 (ht' ▸ by simp) hkq _ (by simpa using hc)
-      have hW := walkQ_ne_nil ((hs.filter (keep ·.1.1.1)).map fun q => (q.1.2, q.2)) (level_ne_nil m)
       rcases hw (q.1.2, q.2) (by simp) with hst | ⟨ns', hns', B', hB', hst⟩
       · rw [hst]
-        exact ih'.addFilter hW ⟨_, hE _ (.inl rfl), hsub⟩
+        exact ih'.addFilter (walkQ_ne_nil _ (level_ne_nil m)) ⟨_, hE _ (.inl rfl), hsub⟩
       · rw [hst]
         refine ih'.append ((backs_paths (pathsOnly_paths _)).append ?_)
         have hN : q.1.2 ∈ negativesOf [m] := en ▸ List.mem_append_right _ (.head _)
@@ -312,10 +326,7 @@ mutual
         (∀ Bs1 u B Bs2, Bs = Bs1 ++ (u, B) :: Bs2 → sel u = true → ∀ v ∈ needed u (Bs1.map (·.1)), sel v = true) →
         Backs Out X ((Bs.filter (sel ·.1)).map (·.2)).flatten := by
     intro X P ms h hR sel Bs rest e hu hcl
-    obtain ⟨P0, Bs0, hP, hb, -, -, hy, -⟩ := h.blocks
-    obtain rfl : Bs0 = [] := List.map_eq_nil_iff.1 hb.symm
-    simp only [List.map_nil, List.flatten_nil, List.append_nil, List.nil_append] at hP hy
-    subst hP
+    have hy := h.start.2
     suffices ∀ (Bs2 Bs1 : List (Match × List Match)), Bs = Bs1 ++ Bs2 →
         Backs Out X ((Bs1.filter (sel ·.1)).map (·.2)).flatten →
         Backs Out X (((Bs1 ++ Bs2).filter (sel ·.1)).map (·.2)).flatten from
@@ -353,14 +364,6 @@ mutual
   termination_by _ _ ms => 2 * sizeOf ms + 1
   decreasing_by have := sizeOf_unit_le (show u ∈ ms by simp [ems]); omega
 end
-
-/-- At the start of a level, the context keeps some of the feed the level
-starts from. -/
-theorem LevelCtx.start {X P ms : List Match} (h : LevelCtx G0 X P [] ms) : Sub X P ∧ Hygiene G0 P [ms] := by
-  obtain ⟨P0, Bs0, hP, hb, -, hX, hy, -⟩ := h.blocks
-  obtain rfl : Bs0 = [] := List.map_eq_nil_iff.1 hb.symm
-  simp only [List.map_nil, List.flatten_nil, List.append_nil] at hP
-  exact hP ▸ ⟨hX, by simpa using hy⟩
 
 /-- **Each filter of an excluding feed is backed**: its cut keeps the context,
 the blocks its unit needs, and of the unit's conditions before it those its
@@ -415,8 +418,7 @@ theorem excluding_backs : ∀ (X P ms : List Match), LevelCtx G0 X P [] ms →
           (by rw [ht, ← h1]) hw
     rcases hF' with rfl | ⟨N', hN', hF'⟩
     · exact hE
-    · have : sizeOf N' < sizeOf ms := Nat.lt_of_lt_of_le (Nat.lt_trans (sizeOf_negativesOf _ hN')
-        (sizeOf_negativesOf _ (en ▸ List.mem_append_right _ (.head _)))) (sizeOf_unit_le (e ▸ List.mem_append_right _ (.head _)))
+    · have := restore_lt (e ▸ List.mem_append_right _ (.head _)) (en ▸ List.mem_append_right _ (.head _)) hN'
       exact excluding_backs _ _ N' (LevelCtx.restore hok hQ hyQ hN') (fun F hF => hin F
         ((mem_negFeeds_dep _ _ _ hne F).2 ⟨hist, N, post', en, hw, .inr ⟨N', hN', hF⟩⟩)) hE F hF'
 termination_by _ _ ms => sizeOf ms
