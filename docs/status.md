@@ -535,9 +535,13 @@ last checked; check the issue before acting on one.
   Unproved: that renaming keeps a read hosted (checked on every feed case). `buildFeeds`' mutants are now
   gated on `feeds_defer`'s conclusion (`positionalHolds`), not the weaker
   `violationsOn false`. Deferral came off `check-feeds dependent`. Not
-  proved: theorem 5 and the page (still screened, no counterexample), relabel
-  and legal (not attempted). Reads still cut as written. See
-  `docs/tiers.md`, T10.
+  proved: theorem 5 and the page (still screened, no counterexample; the
+  screen now checks the page on drop-one replicas and theorem 5 on reads
+  with children, through `chainWrittenKeys`, checked equal to `writtenKeys`
+  but not proved; a targeted search of about 150,000 reads found none
+  either), relabel and legal (not attempted). The page needs closure (a):
+  vector `dependent-page-enclosing` fails a cut without it. Reads still cut
+  as written. See `docs/tiers.md`, T10.
 
 - jinaga-spec#165 T9, the dependent cut is canonical (2026-12-10), on
   `claude/zealous-rubin-dxp9dk-t9-rest`, after T8. Proved: every dependent

@@ -7819,6 +7819,36 @@ walk invariant assembling them (see `docs/tiers.md`, T10). Relabel and
 legal were not attempted. Theorem 5 and the page stay on `check-feeds
 dependent`; deferral came off it.
 
+**Closure (a) is needed.** A cut that keeps, for a condition, only the
+state of the match it is written in, not of every match enclosing it
+(dependent mutant `keepsEnclosing := false`), fails the page on a T4
+context chain (vector `dependent-page-enclosing`): with the X and without
+the Y, the X's excluding feed no longer filters on the A's zap. It fails
+only on a replica between the feeds' facts and the whole graph, and the
+screen checked only those two, so it had a blind spot. It now also checks
+each drop-one replica, the whole graph without a fact the feeds do not
+deliver and its successors (`pageExtras`), in the screen and on every
+vector. The vector's page assertion is in `check-feeds mutants` only: the
+TypeScript port checks cover, not the page.
+
+**Theorem 5 with children.** The screen now checks theorem 5 on reads with
+child specifications, through the writings of each chain of child
+specifications alone (`chainWrittenKeys`). Its equality with `writtenKeys`
+is checked (every feed vector; 94 reads with children of `dependent 8
+60`), not proved.
+
+**A targeted search, a screen and not a proof.** A search outside the
+repository (its scripts are not in it; the drop-one replicas, the mutant
+and `chainWrittenKeys` moved into `CheckFeeds.lean`), about 150,000 reads,
+measured: the page held over 39,854 graphs in T5, 190,894 in T6 and 34,052
+outside the tiers; theorem 5 held over 2,035 risky reads in T5, 11,415 in
+T6 and 9,569 outside the tiers (`chainWrittenKeys` matched `writtenKeys` on
+382 reads); in T4 the dependent cut never differed from the cut as written
+(15,335 reads). Its generators detect failures: the closure mutant failed 8
+times, the theorem-5 mutants 26, 144, 88, 163 and 2 times. Blind spots: the
+"top-only" mutant was not caught, and reads were capped at about 10 to 14
+declared matches.
+
 ## Where the proof effort went
 
 | file | what it proves |

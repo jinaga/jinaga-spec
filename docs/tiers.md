@@ -1781,6 +1781,8 @@ relies on that unproved preservation.
   too, which the walk scopes the same way. Open: a condition a cut keeps
   has the matches it depends on kept by the same cut (`priorMatches` closed
   under its entries), and the assembly of the two into a walk invariant.
+  A cut without the closure fails the page (`dependent-page-enclosing`,
+  below).
 * That `withDistinctLabels` preserves `Hosted` (above).
 * `buildFeeds_relabel` and `buildFeeds_legal` for the dependent cut: not
   attempted.
@@ -1788,10 +1790,70 @@ relies on that unproved preservation.
 ### The screen
 
 `check-feeds dependent` no longer checks deferral (jinaga-spec#106): it
-screens theorem 5 and the page. On seeds 1 to 4 (`dependent 4 60`): 4,896
-dependent feeds, no failure, about 17 seconds. Aimed at the eleven
-dependent mutants (`dependent-mutants 1 60`) it catches the same three as
-in T9, with 3, 6 and 6 failures; the vectors catch all eleven.
+screens theorem 5 and the page.
+
+* **The page on drop-one replicas.** The screen checked the page on two
+  replicas: the feeds' facts alone, and the whole graph. A cut that loses an
+  enclosing match's state fails only on a replica between the two, so it
+  now also checks, for each fact the feeds do not deliver, the whole graph
+  without that fact and its successors (`dropOnes`, `pageExtras`), in the
+  screen and on every feed vector (`depCaseCatches`).
+* **A mutant that breaks closure (a).** "Within a unit, keep only the state
+  of the match the condition is written in" (`keepsEnclosing := false`)
+  keeps, for a condition's holder, only its direct enclosing match, not the
+  chain `priorMatches` gives. Its minimal case is a T4 context chain,
+  vector `dependent-page-enclosing`: on the replica of the feeds' facts with
+  the X and without the Y, the X's excluding feed no longer filters on the
+  A's zap, and reads a tuple the whole graph does not have. The page holds
+  for it with no extra facts. `dependentFeeds` meets the page on every
+  replica checked, and `writtenFeeds` on the replica with the X;
+  `check-feeds mutants` asserts all of this. The
+  TypeScript port checks cover, not the page, so the vector's page
+  assertion is not ported; the port reads the vector's results (53 of 53).
+* **Theorem 5 on child specifications.** Theorem 5 enumerated the writings
+  of the whole read, too many with child specifications. A feed's matches
+  come from one chain of child specifications, so the screen now takes the
+  writings of each chain alone (`chainWrittenKeys`). That this equals
+  `writtenKeys` is checked, not proved: on every feed vector (`check-feeds
+  mutants`), and on 94 reads with children of `dependent 8 60` (a one-off
+  run). The screen checks theorem 5 on every other read without children
+  and on each read with children whose chains declare at most ten matches
+  at each depth.
+
+On seeds 1 to 4 (`dependent 4 60`): 4,896 dependent feeds, theorem 5 on
+113 reads (60 before), no failure; 19.2 seconds, against 17.1 before the
+drop-one replicas and the chains, measured on the same machine. Aimed at
+the twelve dependent mutants (`dependent-mutants 1 60`) it catches five:
+"a needed match without the states of its conditions" (4), "only the
+condition's match of the unit, and those that enclose it" (9), "a child
+specification's cut holds only what its unit needs of the parent feed" (1),
+the new one (2), and option 3 (9). It caught three before. The vectors
+catch all twelve.
+
+**A targeted search (2026-12-10).** Before these changes, a search outside
+the repository drew reads of the tiers and beyond with a generator aimed at
+the page's and theorem 5's risky shapes, about 150,000 reads in all. Its
+scripts are not in the repository; the drop-one replicas, the mutant and
+`chainWrittenKeys` are the parts that moved into `CheckFeeds.lean`. What it
+measured:
+
+* the page: no failure over 39,854 graphs in T5, 190,894 in T6, and 34,052
+  outside the tiers, each checked on the drop-one replicas and on random
+  replicas;
+* theorem 5: no failure over 2,035 risky reads in T5 (a dependent feed with
+  a key no feed cut as written has), 11,415 in T6 and 9,569 outside the
+  tiers, children included through `chainWrittenKeys`, which matched
+  `writtenKeys` on all 382 reads where both were affordable;
+* in T4 the dependent cut never differed from the cut as written, over
+  15,335 reads;
+* its generators find failures when there are some: the closure mutant
+  failed the page 8 times, and the theorem-5 mutants failed 26, 144, 88,
+  163 and 2 times;
+* blind spots: the "top-only" mutant (only the top level cut at what each
+  condition depends on) was not caught, and the reads were capped at about
+  10 to 14 declared matches.
+
+This is a screen, not a proof: theorem 5 and the page remain unproved.
 
 `buildFeeds`' mutants were gated on `violationsOn false`, weaker than
 `feeds_defer`: it required the tuple to bind `m`'s prefix. They are now
