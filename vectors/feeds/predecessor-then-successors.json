@@ -69,6 +69,7 @@
          "labelRight": "p"}]}],
      "given":
      [{"label": {"type": "Comment", "name": "c"}, "conditions": []}]}}],
+  "hosted": true,
   "feeds":
   [{"text":
     "(c: Comment) {\n    p: Post [\n        p = c->post: Post\n    ]\n    o: Comment [\n        o->post: Post = p\n    ]\n}\n",

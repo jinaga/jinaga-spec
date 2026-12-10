@@ -521,6 +521,28 @@ last checked; check the issue before acting on one.
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
 
+- jinaga-spec#165 T10, the dependent cut defers (2026-12-10), on
+  `claude/zealous-rubin-dxp9dk-t10-open`, after T9. Proved: deferral in its
+  dependency form (`dependentFeeds_defer`, renamed form
+  `dependentFeeds_defer_renamed`): a dependent feed binding a label of a
+  match that needs `m` passes `m`'s negative conditions. And the
+  positional `feeds_defer` for a hosted read (each condition's first match
+  joins the match it is written on; `isHostedDeep`; every tier's read is
+  one) with only the givens bound (`dependentFeeds_defer_hosted`,
+  `_renamed`; `dependentFeeds_defer_tier`). False: the positional form for a
+  read that is not hosted (vector `dependent-positional-deferral`), or with
+  a label but the givens bound (`dependent-positional-deferral-bound`).
+  Unproved: that renaming keeps a read hosted (checked on every feed case). `buildFeeds`' mutants are now
+  gated on `feeds_defer`'s conclusion (`positionalHolds`), not the weaker
+  `violationsOn false`. Deferral came off `check-feeds dependent`. Not
+  proved: theorem 5 and the page (still screened, no counterexample; the
+  screen now checks the page on drop-one replicas and theorem 5 on reads
+  with children, through `chainWrittenKeys`, checked equal to `writtenKeys`
+  but not proved; a targeted search of about 150,000 reads found none
+  either), relabel and legal (not attempted). The page needs closure (a):
+  vector `dependent-page-enclosing` fails a cut without it. Reads still cut
+  as written. See `docs/tiers.md`, T10.
+
 - jinaga-spec#165 T9, the dependent cut is canonical (2026-12-10), on
   `claude/zealous-rubin-dxp9dk-t9-rest`, after T8. Proved: every dependent
   feed of a read apart is canonical (`dependentFeeds_canonical`), so
@@ -642,11 +664,13 @@ last checked; check the issue before acting on one.
   negative condition is written on are one established feed
   (`Specification.sameFeed_of_levelRel`), the last step of theorem 5. Checked
   on every feed vector, but not proved for `dependentFeeds`: theorem 5 (each
-  dependent feed has a writing feed's key), deferral, page, relabel and
+  dependent feed has a writing feed's key), page, relabel and
   legal (`buildFeeds_relabel`/`_legal` for this cut), and the
   reordering generator (#155). Cover is proved
   (`dependentFeeds_cover`, #165 T8); nodup, canonicity and the renamed
-  forms of nodup, cover and canonicity (#165 T9). Six mutants are each caught
+  forms of nodup, cover and canonicity (#165 T9); deferral in its
+  dependency form, and positionally for a hosted read with the givens
+  bound (#165 T10). Six mutants are each caught
   by a named vector. `buildFeeds` switches to `dependentFeeds` once those are
   proved. The first version of the cut was false of theorem 5
   (`needed-sibling-in-a-unit`) and was corrected; the plan for theorem 5's
@@ -812,8 +836,8 @@ snapshotted. Things that differ from a local session:
   vectors` for the content, fact read, stream, established feed, canonical
   labelling, cascade and connectivity mutants), and the TypeScript runners.
   Two steps are randomized, both seeded: `check-feeds dependent`, which
-  screens statements not yet proved (the dependent cut's theorem 5,
-  deferral and page, #165 T9) and goes as each is proved, and the dump
+  screens statements not yet proved (the dependent cut's theorem 5 and
+  page; deferral came off when T10 proved it) and goes as each is proved, and the dump
   cross-checks of the TypeScript ports against jinaga.js. The drivers that screened proved statements
   on random inputs (`check`, `check-inverse`, `check-feeds` and
   `check-content` in full, and `scripts/audit.sh`, which ran them) were

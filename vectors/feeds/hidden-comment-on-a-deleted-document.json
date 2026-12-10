@@ -299,6 +299,7 @@
            "labelRight": "c"}]}],
        "exists": false}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  "hosted": true,
   "feeds":
   [{"text":
     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",

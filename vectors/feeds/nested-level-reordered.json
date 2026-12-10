@@ -267,6 +267,7 @@
              "labelRight": "z2"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "hosted": true,
   "feeds":
   [{"text":
     "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n    y: Review [\n        y->item: Item = a\n    ]\n}\n",

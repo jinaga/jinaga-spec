@@ -376,6 +376,58 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Section", [("folder", 1)]⟩,
       ⟨3, "Archived", [("section", 2)]⟩, ⟨4, "Document", [("section", 2)]⟩, ⟨5, "Hidden", [("document", 4)]⟩,
       ⟨6, "Section", [("folder", 1)]⟩, ⟨7, "Document", [("section", 6)]⟩, ⟨8, "Hidden", [("document", 7)]⟩] },
+  { name := "dependent-positional-deferral"
+    description := "A group's folders, each folder's documents unless the folder is archived, and the folder's tags unless removed (jinaga-spec#165, T10). The archive is written on the document but names only the folder. The tag needs the folder, not the document. Cut at what the removal depends on, its excluding feed holds {a, t, x}: it binds the tag, a match after the document, at a folder that is archived, uncancelled. So the positional deferral `feeds_defer` proves of `buildFeeds` (each feed that binds a match after the document passes the document's negative conditions) fails of `dependentFeeds`; what `dependentFeeds_defer` proves holds, since the tag does not need the document."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Folder" [path [r "group" "Group"] "g"],
+       unknown "d" "Document" [path [r "folder" "Folder"] "a",
+         notExists [unknown "z" "Archived" [path [r "folder" "Folder"] "a"]]],
+       unknown "t" "Tag" [path [r "folder" "Folder"] "a",
+         notExists [unknown "x" "Removed" [path [r "tag" "Tag"] "t"]]]]
+      (.composite [.fact "document" "d", .fact "tag" "t"])
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Archived", [("folder", 1)]⟩,
+      ⟨3, "Document", [("folder", 1)]⟩, ⟨4, "Tag", [("folder", 1)]⟩, ⟨5, "Removed", [("tag", 4)]⟩] },
+  { name := "dependent-positional-deferral-bound"
+    description := "A group's folders, each folder's documents unless archived, and the folder's tags unless removed (jinaga-spec#165, T10). Unlike `dependent-positional-deferral`, the archive names the document it is written on, so the read is forked (`isForked`). The tag does not need the document, so the dependent excluding feed at the removal holds {a, t, x} and does not bind `d`. With only the givens bound, every tuple leaves `d` unbound and passes the archive vacuously (`dependentFeeds_defer_tier`). Bound to the archived document as well, the environment makes that feed's tuple fail the archive: the positional statement needs the environment to bind only the givens."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Folder" [path [r "group" "Group"] "g"],
+       unknown "d" "Document" [path [r "folder" "Folder"] "a",
+         notExists [unknown "z" "Archived" [path [r "document" "Document"] "d"]]],
+       unknown "t" "Tag" [path [r "folder" "Folder"] "a",
+         notExists [unknown "x" "Removed" [path [r "tag" "Tag"] "t"]]]]
+      (.composite [.fact "document" "d", .fact "tag" "t"])
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Document", [("folder", 1)]⟩,
+      ⟨3, "Archived", [("document", 2)]⟩, ⟨4, "Tag", [("folder", 1)]⟩, ⟨5, "Removed", [("tag", 4)]⟩] },
+  { name := "dependent-positional-deferral-hosted"
+    description := "A group's folders unless archived, and the group's tags unless removed (jinaga-spec#165, T10). Each condition's first match joins the match it is written on, so the read is hosted (`isHostedDeep`), but the tag joins only the given, so it is in no tier (`isForked` is false). The tag does not need the folder, so the dependent excluding feed at the removal holds {g, b, x} and does not bind `a`. With only the givens bound, every tuple of a feed that binds the tag and not the folder leaves `a` unbound and passes the archive vacuously: the positional deferral holds (`dependentFeeds_defer_hosted`)."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Folder" [path [r "group" "Group"] "g",
+         notExists [unknown "z" "Archived" [path [r "folder" "Folder"] "a"]]],
+       unknown "b" "Tag" [path [r "group" "Group"] "g",
+         notExists [unknown "x" "Removed" [path [r "tag" "Tag"] "b"]]]]
+      (.composite [.fact "folder" "a", .fact "tag" "b"])
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Archived", [("folder", 1)]⟩,
+      ⟨3, "Tag", [("group", 0)]⟩, ⟨4, "Removed", [("tag", 3)]⟩] },
+  { name := "dependent-page-enclosing"
+    description := "A root's A unless zapped (Z), that has a B unless yanked (Y), that has a C unless x-ed (X) (jinaga-spec#165, T10, closure (a) of the page). A context chain (T4). The C's match is written in the B's existential condition, which is written in the A's, so the X's excluding feed holds the states of both enclosing matches: {u !z, e !y, i, x}. A cut that keeps only the state of the match the condition is written in holds {u, e !y, i, x}: on the replica of the feeds' facts with the X and without the Y (a drop-one replica, `dropOnes`), the Z the feeds deliver no longer excludes the X, and that feed reads a tuple the whole graph does not have. The page holds on the replica with no extra facts."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("p1", "R")]
+      [unknown "u" "A" [path [r "r" "R"] "p1",
+        notExists [unknown "z" "Z" [path [r "a" "A"] "u"]],
+        exists' [unknown "e" "B" [path [r "a" "A"] "u",
+          notExists [unknown "y" "Y" [path [r "b" "B"] "e"]],
+          exists' [unknown "i" "C" [path [r "b" "B"] "e",
+            notExists [unknown "x" "X" [path [r "c" "C"] "i"]]]]]]]]
+      (fact "u")
+    givens := [("p1", 0)]
+    graph := [⟨0, "R", []⟩, ⟨1, "A", [("r", 0)]⟩, ⟨2, "Z", [("a", 1)]⟩, ⟨3, "B", [("a", 1)]⟩,
+      ⟨4, "Y", [("b", 3)]⟩, ⟨5, "C", [("b", 3)]⟩, ⟨6, "X", [("c", 5)]⟩] },
   { name := "nested-level-reordered"
     description := "A group's items unless reviewed by a review that has a comment and an unretracted note, the two written in either order (jinaga-spec#156, from the review of T7: a reordering below the top level). The restoration's level holds two matches that do not name each other. Cut at what the retraction depends on, its excluding feed holds the note, not the comment, in either order of the level, so the reorderings that reverse that level keep the dependent keys. Cut as written, it holds the comment only when the comment is written first."
     source := "jinaga/jinaga-spec#156"

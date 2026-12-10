@@ -407,6 +407,7 @@
              "labelRight": "m"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "hosted": true,
   "feeds":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    b: Document [\n        b->folder: Folder = a\n    ]\n    m: Comment [\n        m->document: Document = b\n    ]\n    h: Hidden [\n        h->comment: Comment = m\n    ]\n}\n",

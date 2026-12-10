@@ -198,6 +198,7 @@
            "labelRight": "a"}]}],
        "exists": true}]}],
    "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]},
+  "hosted": true,
   "feeds":
   [{"text":
     "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n    ]\n    y3: Mirror [\n        y3->account: Account = a\n    ]\n    y: Freeze [\n        y->account: Account = a\n    ]\n}\n",

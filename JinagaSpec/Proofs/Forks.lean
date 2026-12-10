@@ -41,22 +41,31 @@ theorem LevelBy.rooted {several forks : Bool} {X A ts : List Name} {ms : List Ma
     obtain ⟨pc, hpc, -⟩ := hpc
     rw [RootedMatches]; exact ⟨⟨_, mem_pathsOf.1 hpc, rfl⟩, (rootedConditions_existentials cs).2 ihe, ihr⟩
 
-/-- Every path of a projection each of whose child specifications is rooted is
-rooted. -/
-theorem EachChild.rooted {P : List Name → List Match → Prop} (hP : ∀ enc ms, P enc ms → RootedMatches ms) :
-    ∀ {p : Projection} {enc : List Name}, EachChild P enc p → ∀ x ∈ p.paths, RootedMatches x.1
+/-- Every path of a projection has a property of match lists closed under
+appending if each of its child specifications has it. -/
+theorem EachChild.paths {P : List Name → List Match → Prop} {Q : List Match → Prop} (h0 : Q [])
+    (happ : ∀ a b, Q a → Q b → Q (a ++ b)) (hP : ∀ enc ms, P enc ms → Q ms) :
+    ∀ {p : Projection} {enc : List Name}, EachChild P enc p → ∀ x ∈ p.paths, Q x.1
   | p, enc, .mk h1 h2, x, hx => by
     rcases mem_paths.1 hx with rfl | ⟨c, hc, y, hy, rfl⟩
-    · simp [RootedMatches]
+    · exact h0
     · have := Projection.sizeOf_children hc
-      exact rootedMatches_append.2 ⟨hP _ _ (h1 c hc), EachChild.rooted hP (h2 c hc) y hy⟩
+      exact happ _ _ (hP _ _ (h1 c hc)) (EachChild.paths h0 happ hP (h2 c hc) y hy)
 termination_by p => sizeOf p
+
+/-- **Every descendant of a tier has a property of match lists** closed under
+appending that every level of a tier has. -/
+theorem tierBy_descendants {several forks : Bool} {s : Specification} {Q : List Match → Prop} (h0 : Q [])
+    (happ : ∀ a b, Q a → Q b → Q (a ++ b))
+    (hl : ∀ {X A ts : List Name} {ms : List Match}, LevelBy several forks X A ts ms → Q ms)
+    (hc : s.TierBy several forks) : ∀ d ∈ s.descendants, Q d.matchList := by
+  simp only [Specification.descendants, List.forall_mem_map]
+  exact fun x hx => happ _ _ (hl hc.1) (EachChild.paths h0 happ (fun _ _ h => hl h) hc.2 x hx)
 
 /-- **Every descendant of a tier is rooted.** -/
 theorem tierBy_rooted {several forks : Bool} {s : Specification} (hc : s.TierBy several forks) :
-    ∀ d ∈ s.descendants, RootedMatches d.matchList := by
-  simp only [Specification.descendants, List.forall_mem_map]
-  exact fun x hx => rootedMatches_append.2 ⟨hc.1.rooted, EachChild.rooted (fun _ _ h => LevelBy.rooted h) hc.2 x hx⟩
+    ∀ d ∈ s.descendants, RootedMatches d.matchList :=
+  tierBy_descendants (by simp [RootedMatches]) (fun _ _ ha hb => rootedMatches_append.2 ⟨ha, hb⟩) LevelBy.rooted hc
 
 /-- Each level of a level that hangs, in a hooked context holding its targets
 (none if it has none), is hooked after its context. -/

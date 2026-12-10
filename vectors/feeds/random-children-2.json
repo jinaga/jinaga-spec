@@ -348,6 +348,7 @@
       {"row": [2, 5], "children": []},
       {"row": [2, 7], "children": []}],
      [{"row": [1], "children": []}, {"row": [2], "children": []}]]}],
+  "hosted": false,
   "feeds":
   [{"text":
     "(p1: R) {\n    u1: C [\n        u1->r: R = p1\n        u1->r: R = p1\n    ]\n}\n",

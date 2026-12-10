@@ -309,6 +309,7 @@
              "labelRight": "z"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "hosted": true,
   "feeds":
   [{"text":
     "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n    x: Assigned [\n        x->item: Item = a\n    ]\n}\n",

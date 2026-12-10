@@ -135,35 +135,33 @@ def mutants : List (String × Mutant) := [
 /-! ## Deferral
 
 A new client must not receive the details of an entity that is excluded by a
-negative condition, none of whose witnesses has any cancelling fact
-(`feeds_defer`). Each feed must be a feed of some descendant, binding only its
-labels, that carries no such details of the descendant's entities. Over the
-descendant's top level, joined: for each prefix `p` through a match `m`, and
-each negative condition of `m` that is witnessed at `p` and none of whose
-witnesses has a fact of any of its own negative conditions, no tuple of the
-feed binds `p` and goes on to a match after `m`.
-
-Cut at what each condition depends on (`dependentFeeds`, jinaga-spec#156), an
-entity is `m` with the matches it needs (`needed`), and its details are the
-matches after it that need it, directly or through others: a feed may join
-`m` to a match that does not need it, as the read itself does. -/
+negative condition, none of whose witnesses has any cancelling fact.
+`positionalHolds` is `feeds_defer`'s conclusion, which `buildFeeds` meets
+(`feeds_defer`) and the dependent cut meets of a tier's read with only the
+givens bound (`dependentFeeds_defer_tier`). Cut at what each condition depends
+on (`dependentFeeds`, jinaga-spec#156), it fails of other reads
+(`positionalMisses`): an entity is `m` with the matches it needs (`needed`),
+and its details are the matches after it that need it, directly or through
+others, so a feed may join `m` to a match that does not need it, as the read
+itself does. `violationsOn` checks that dependency form
+(`dependentFeeds_defer`) of the dependent mutants. -/
 
 def keyOn (names : List Name) (e : Env) : List (Option FactId) := names.map e
 
-/-- How many excluded, uncancelled prefixes of `d`'s matches the feed `f` carries
-past their match. A prefix binds the top-level matches through `m`, each with
-its positive conditions joined: those are part of the entity. Its details are
-the top-level matches after `m`, a child specification's included. -/
-def violationsOn (dep : Bool) (d : Specification) (G : Graph) (env : Env) (f : Specification) : Nat := Id.run do
+/-- How many excluded, uncancelled entities of `d`'s top level the feed `f`
+carries the details of. An entity binds a match `m` with the matches it needs,
+each with its positive conditions joined; its details are the top-level
+matches after `m` that need it, a child specification's included. -/
+def violationsOn (d : Specification) (G : Graph) (env : Env) (f : Specification) : Nat := Id.run do
   let ts := evalMatches G env f.matchList
   let fn := names f.matchList
   let ms := d.matchList
   let mut n := 0
   for i in [0:ms.length] do
     let m := ms[i]!
-    let pre := flatten (if dep then needed m (ms.take i) ++ [m] else ms.take (i + 1))
+    let pre := flatten (needed m (ms.take i) ++ [m])
     let after := (List.range ms.length).filter fun j =>
-      i < j && (!dep || (needed ms[j]! (ms.take j)).any (·.unknown.name == m.unknown.name))
+      i < j && (needed ms[j]! (ms.take j)).any (·.unknown.name == m.unknown.name)
     let later := names (flatten (after.map (ms[·]!)))
     if later.any fn.contains then
       for p in evalMatches G env (pre.map Match.paths) do
@@ -178,9 +176,30 @@ def violationsOn (dep : Bool) (d : Specification) (G : Graph) (env : Env) (f : S
 
 /-- How many feeds are not a feed of a descendant of `s`, binding only its
 labels, that carries none of its excluded, uncancelled entities' details. -/
-def deferViolations (dep : Bool) (s : Specification) (G : Graph) (env : Env) (feeds : List Specification) : Nat :=
+def deferViolations (s : Specification) (G : Graph) (env : Env) (feeds : List Specification) : Nat :=
   (feeds.filter fun f => !s.descendants.any fun d =>
-    (names f.matchList).all (declaredMatches d.matchList).contains && violationsOn dep d G env f == 0).length
+    (names f.matchList).all (declaredMatches d.matchList).contains && violationsOn d G env f == 0).length
+
+/-- `feeds_defer`'s conclusion as the theorem states it: each feed binds only
+labels of some descendant and, wherever it binds a label of a top-level match
+after `m`, each of its tuples passes `m`'s negative conditions. Unlike
+`violationsOn`, a tuple need not bind `m`. -/
+def positionalHolds (s : Specification) (G : Graph) (env : Env) (feeds : List Specification) : Bool :=
+  let passes := fun (τ : Env) (ns : List Match) => (evalMatches G τ (level ns)).isEmpty ||
+    (evalMatches G τ (level ns)).any fun x => (negativesOf ns).any fun ns' => !(evalMatches G x (level ns')).isEmpty
+  feeds.all fun f => s.descendants.any fun d =>
+    (names f.matchList).all (declaredMatches d.matchList).contains &&
+      (List.range d.matchList.length).all fun i =>
+        !(names (flatten (d.matchList.drop (i + 1)))).any (names f.matchList).contains ||
+          (evalMatches G env f.matchList).all fun τ => (negativesOf (d.matchList.drop i |>.take 1)).all (passes τ)
+
+/-- The vectors on which the positional deferral `feeds_defer` proves of
+`buildFeeds` fails of `dependentFeeds` (`docs/findings.md`, T10), each with the
+labels other than the givens its environment binds. The first is not hosted
+(`isHostedDeep`: the archive joins the folder, not its host); the second is,
+and fails only with `d` bound, which `dependentFeeds_defer_hosted` rules out. -/
+def positionalMisses : List (String × List (Name × FactId)) :=
+  [("dependent-positional-deferral", []), ("dependent-positional-deferral-bound", [("d", 2)])]
 
 /-! ## The checks -/
 
@@ -211,6 +230,18 @@ of them has the tuples it has on the whole graph. -/
 def pageHolds (feeds : List Specification) (s : Specification) (G : Graph) (env : Env) (D extra : List FactId) : Bool :=
   feeds.all fun f => sameSet (f.tuples (replica s G env D extra) env) (f.tuples G env)
 
+/-- For each fact of `G` outside `held`, every fact of `G` but it and its
+successors: the largest replicas of `held` that lack it. -/
+def dropOnes (G : Graph) (held : List FactId) : List (List FactId) :=
+  (G.filter (!held.contains ·.id)).map fun w =>
+    let succ := G.foldl (fun S f => if f.predecessors.any (S.contains ·.2) then f.id :: S else S) [w.id]
+    (G.filter (!succ.contains ·.id)).map (·.id)
+
+/-- The extra facts the page is checked with: none, all, and each drop-one
+replica (`dropOnes`) of what `D` and the givens hold. -/
+def pageExtras (s : Specification) (G : Graph) (env : Env) (D : List FactId) : List (List FactId) :=
+  [[], G.map (·.id)] ++ dropOnes G (closure G (D ++ givenIds s env))
+
 /-- A mutant is caught on a graph when a replica of its feeds reads something
 else, a tuple of one of its feeds appears behind a bookmark, a page of one of
 its feeds differs on the replica, or it sends a new client the details of an
@@ -219,7 +250,7 @@ def caughtOn (mu : Mutant) (s : Specification) (G : Graph) (env : Env) (B : List
   !coverHolds s G env (deliveredWith mu s G env) extra ||
     (buildFeedsWith mu s).any (fun f => !antitoneHolds f G B env) ||
     !pageHolds (buildFeedsWith mu s) s G env (deliveredWith mu s G env) extra ||
-    deferViolations false s G env (buildFeedsWith mu s) > 0
+    !positionalHolds s G env (buildFeedsWith mu s)
 
 /-- A feed case catches a mutant when, with no extra facts or with all of them,
 a replica of its feeds breaks a statement, or when, as the case's facts arrive
@@ -340,6 +371,9 @@ structure DepMutant where
   /-- Within the unit, the states of the matches the condition's match needs
   are kept (`priorMatches`), not only those of the matches that enclose it. -/
   keepsNeededInUnit : Bool := true
+  /-- Without `keepsNeededInUnit`, the states of every match that encloses
+  the condition's match are kept, not only the one it is written in. -/
+  keepsEnclosing : Bool := true
   /-- An excluding feed holds the context and the unit's whole level, with no
   filter (#156, option 3), not what its condition depends on. -/
   wholeLevel : Bool := false
@@ -361,16 +395,19 @@ def DepMutant.below (mu : DepMutant) : DepMutant := if mu.topOnly then { mu with
 
 mutual
   /-- For each match `flatten` joins into the level, the labels of the
-  matches that enclose it: `priorMatches` without the matches it needs. -/
-  def enclosingMatches (outer : List Name) : List Match → List (List Name)
+  matches that enclose it: `priorMatches` without the matches it needs. With
+  `direct`, only the match it is written in. -/
+  def enclosingMatches (direct : Bool) (outer : List Name) : List Match → List (List Name)
     | [] => []
-    | .mk u cs :: rest => outer :: (enclosingConditions (outer ++ [u.name]) cs ++ enclosingMatches outer rest)
+    | .mk u cs :: rest =>
+      outer :: (enclosingConditions direct (if direct then [u.name] else outer ++ [u.name]) cs ++
+        enclosingMatches direct outer rest)
 
-  def enclosingConditions (outer : List Name) : List Condition → List (List Name)
+  def enclosingConditions (direct : Bool) (outer : List Name) : List Condition → List (List Name)
     | [] => []
-    | .path _ :: cs => enclosingConditions outer cs
-    | .existential false _ :: cs => enclosingConditions outer cs
-    | .existential true ms :: cs => enclosingMatches outer ms ++ enclosingConditions outer cs
+    | .path _ :: cs => enclosingConditions direct outer cs
+    | .existential false _ :: cs => enclosingConditions direct outer cs
+    | .existential true ms :: cs => enclosingMatches direct outer ms ++ enclosingConditions direct outer cs
 end
 
 def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) (after : List Match) : Cut :=
@@ -379,7 +416,7 @@ def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) (after
   let kept := if mu.keepsStates then (P.filter fun x => (declaredMatches ns).contains x.unknown.name)
     else (P.filter fun x => (names (flatten ns)).contains x.unknown.name).map Match.paths
   let holders := if mu.keepsNeededInUnit then holdersOf [m] else
-    ((flatten [m]).zip (enclosingMatches [] [m])).flatMap fun (x, e) => x.negatives.map fun _ => (x.unknown.name, e)
+    ((flatten [m]).zip (enclosingMatches (!mu.keepsEnclosing) [] [m])).flatMap fun (x, e) => x.negatives.map fun _ => (x.unknown.name, e)
   ⟨X ++ kept ++ level [m], holders, []⟩
 
 /-- What the excluding feed at the cut's next condition holds before its
@@ -424,6 +461,7 @@ def depMutants : List (String × DepMutant) := [
   ("dependent: only the condition's match of the unit, and those that enclose it", { keepsUnit := false }),
   ("dependent: a child specification's cut holds only what its unit needs of the parent feed", { pinsParent := false }),
   ("dependent: within a unit, keep only the enclosing matches' states", { keepsNeededInUnit := false }),
+  ("dependent: within a unit, keep only the state of the match the condition is written in", { keepsNeededInUnit := false, keepsEnclosing := false }),
   ("dependent: cut at the context and the unit's whole level, unfiltered (#156, option 3)", { wholeLevel := true }),
   ("dependent: keep the states of every condition of the unit walked before (#156, option 5)", { keepsAllStates := true }),
   ("dependent: keep every match of the level written before the unit", { keepsBefore := true }),
@@ -485,6 +523,17 @@ as written (`writtenFeeds`): a rule that shares `s` has these. -/
 def writtenKeys (s : Specification) : List (List Label × List Nat) :=
   s.writings.flatMap fun w => (Specification.writtenFeeds w).map Specification.feedKey
 
+/-- For each chain of child specifications, the projection holding only it. -/
+partial def chains (p : Projection) : List Projection :=
+  .composite [] :: p.children.flatMap fun (ms, q) => (chains q).map fun q' => .composite [.specification "k" ms q']
+
+/-- `writtenKeys`, taken over the writings of each chain of child
+specifications alone: far fewer writings than of the whole read when it has
+several children. Checked equal to `writtenKeys` on every feed case
+(`mutantsOnCases`) and on the reads of the screen it can afford, not proved. -/
+def chainWrittenKeys (s : Specification) : List (List Label × List Nat) :=
+  (chains s.projection).flatMap fun p => writtenKeys { s with projection := p }
+
 /-- A feed case catches a dependent mutant when one of the statements fails on
 it (`caseCatches`'s, with the dependent details), when it and its other order
 (`reordered`) have feeds of different keys, or when one of its feeds has the
@@ -494,10 +543,9 @@ def depCaseCatches (mu : DepMutant) (c : FeedCase) : Bool :=
   let delivered := fun G => fs.flatMap fun f => (f.tuples G c.env).flatten
   let all := c.graph.map (·.id)
   let keys := fun s => (dependentWith mu (withDistinctLabels s)).map Specification.feedKey
-  [[], all].any (fun extra =>
-    !coverHolds c.spec c.graph c.env (delivered c.graph) extra ||
-      !pageHolds fs c.spec c.graph c.env (delivered c.graph) extra) ||
-    deferViolations true c.spec c.graph c.env fs > 0 ||
+  [[], all].any (fun extra => !coverHolds c.spec c.graph c.env (delivered c.graph) extra) ||
+    (pageExtras c.spec c.graph c.env (delivered c.graph)).any (!pageHolds fs c.spec c.graph c.env (delivered c.graph) ·) ||
+    deferViolations c.spec c.graph c.env fs > 0 ||
     (List.range c.graph.length).any (fun k => fs.any fun f => !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env) ||
     (c.reordered.any fun t => !sameSet (keys c.spec) (keys t)) ||
     (c.spec.isApart && c.spec.reorderings.any fun t => t.isApart &&
@@ -644,7 +692,7 @@ def canonCaseCatches (mu : CanonMutant) (c : FeedCase) : Bool :=
   ([c.reordered, c.moved, c.rewritten].any fun o => o.any fun t => !sameSet (keys c.spec) (keys t)) ||
     cutsAProduct c.spec fs ||
     [[], c.graph.map (·.id)].any (fun extra => !coverHolds c.spec c.graph c.env delivered extra) ||
-    deferViolations false c.spec.inCanonOrder c.graph c.env fs > 0 ||
+    !positionalHolds c.spec.inCanonOrder c.graph c.env fs ||
     (isDependentCut c.spec (canonFeeds c.spec) && !isDependentCut c.spec fs)
 
 /-- A rule of an established vector catches a canonical order mutant when one
@@ -719,6 +767,32 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"dependentFeeds differs from the dependent mutant family on {c.name}"
     if depCaseCatches {} c then
       throw <| IO.userError s!"a statement fails of dependentFeeds on {c.name}"
+  for (name, bound) in positionalMisses do
+    let some c := cases.find? (·.name == name) | throw <| IO.userError s!"no feed case {name}"
+    let env : Env := fun n => (bound.lookup n).orElse fun _ => c.env n
+    unless positionalHolds c.spec c.graph env (buildFeeds c.spec) do
+      throw <| IO.userError s!"feeds_defer fails of buildFeeds on {c.name}"
+    if positionalHolds c.spec c.graph env (dependentFeeds c.spec) then
+      throw <| IO.userError s!"the positional deferral now holds of dependentFeeds on {c.name}"
+    if bound.isEmpty == isHostedDeep c.spec then
+      throw <| IO.userError s!"{c.name}: the positional deferral fails of a hosted read only with a label bound but the givens"
+  for c in cases.filter (·.name == "dependent-positional-deferral-hosted") do
+    unless isHostedDeep c.spec && !isForked c.spec && positionalHolds c.spec c.graph c.env (dependentFeeds c.spec) do
+      throw <| IO.userError s!"{c.name} is not a hosted read outside the tiers on which the positional deferral holds"
+  -- Closure (a) of the page: the mutant fails only on a drop-one replica.
+  for c in cases.filter (·.name == "dependent-page-enclosing") do
+    let D := fun (fs : List Specification) => fs.flatMap fun f => (f.tuples c.graph c.env).flatten
+    let pageOn := fun fs extra => pageHolds fs c.spec c.graph c.env (D fs) extra
+    let direct := dependentWith { keepsNeededInUnit := false, keepsEnclosing := false } c.spec
+    unless isContextChain c.spec && pageOn (dependentFeeds c.spec) [6] && pageOn (writtenFeeds c.spec) [6] &&
+        pageOn direct [] && !pageOn direct [6] && (pageExtras c.spec c.graph c.env (D direct)).any (!pageOn direct ·) do
+      throw <| IO.userError s!"{c.name} no longer separates the cut that keeps only the direct enclosing state on a drop-one replica"
+  for c in cases do
+    unless sameSet (chainWrittenKeys c.spec) (writtenKeys c.spec) do
+      throw <| IO.userError s!"the writings of each chain of child specifications have other keys than the writings of {c.name}"
+  for c in cases do
+    unless isHostedDeep c.spec == isHostedDeep (withDistinctLabels c.spec) do
+      throw <| IO.userError s!"renaming changes whether {c.name} is hosted"
   let dep ← reportMutants "dependent" <| depMutants.map fun (label, mu) =>
     (label, (cases.filter (depCaseCatches mu)).map (·.name))
   for c in cases do
@@ -785,24 +859,25 @@ def writtenTwice : List (String × Specification × Specification) := [
 
 /-! ## The dependent cut's open claims, screened
 
-Proved (`docs/tiers.md`, T8 and T9): a replica holding what the dependent
+Proved (`docs/tiers.md`, T8 to T10): a replica holding what the dependent
 feeds deliver reads the read (`dependentFeeds_cover`), each dependent feed of
-a read apart is canonical (`dependentFeeds_canonical`), and binds each label
-once (`dependentFeeds_nodup`). Not proved: theorem 5, that each dependent feed
-has the key of a feed of some writing of the read (`writtenKeys`); deferral,
-each entity's details carried only past its uncancelled negative conditions
-(`violationsOn true`); and the page, each dependent feed reading on a replica
-of what they deliver what it reads on the whole graph (`pageHolds`).
-`check-feeds dependent` screens the three on random specifications and
-graphs, each renamed first as a port does, and fails on any counterexample.
-It also counts, without failing, the feeds that the positional deferral
-check (`violationsOn false`) flags. -/
+a read apart is canonical (`dependentFeeds_canonical`), binds each label once
+(`dependentFeeds_nodup`), and carries what depends on an excluded entity only
+past its uncancelled negative conditions (`dependentFeeds_defer`). Not
+proved: theorem 5, that each dependent feed has the key of a feed of some
+writing of the read (`writtenKeys`); and the page, each dependent feed
+reading on a replica of what they deliver what it reads on the whole graph
+(`pageHolds`). `check-feeds dependent` screens the two on random
+specifications and graphs, each renamed first as a port does, and fails on
+any counterexample. The page is checked on the replicas with no extra
+facts, with all, and with all but one fact the feeds do not deliver and its
+successors (`pageExtras`). -/
 
 /-- The screen of `dependentWith mu`, `{}` being `dependentFeeds`. With
 `quiet`, it prints no counterexample. -/
 def dependentScreen (mu : DepMutant) (quiet : Bool) (seed n : Nat) : IO (Nat × Nat × Nat) := do
   let mut st : StdGen × Nat := (mkStdGen seed, 0)
-  let mut failures := 0; let mut positional := 0; let mut feeds := 0
+  let mut failures := 0; let mut feeds := 0; let mut checked := 0
   for i in [0:n] do
     let (s0, st') := (if i % 2 == 0 then genChildSpec else genFeedSpec).run st
     st := st'
@@ -812,16 +887,20 @@ def dependentScreen (mu : DepMutant) (quiet : Bool) (seed n : Nat) : IO (Nat × 
     let fs := dependentWith mu s
     feeds := feeds + fs.length
     let D := fs.flatMap fun f => (f.tuples g env).flatten
-    -- Theorem 5 enumerates the writings, too many for a projection of
-    -- child specifications: screened on specifications without them.
-    if i % 4 == 1 && (let written := writtenKeys s; fs.any fun f => !written.contains f.feedKey) then
-      failures := failures + 1; unless quiet do IO.println (report s g env "FAIL theorem 5: a dependent feed has the key of no written feed")
-    if deferViolations true s g env fs > 0 then
-      failures := failures + 1; unless quiet do IO.println (report s g env "FAIL deferral: a dependent feed carries an excluded entity's details")
-    if [[], g.map (·.id)].any fun extra => !pageHolds fs s g env D extra then
+    -- Theorem 5, against the writings of each chain of child specifications
+    -- (`chainWrittenKeys`). Enumerating them is exponential: on every other
+    -- `genFeedSpec` read, and on each `genChildSpec` read whose chains
+    -- declare at most 10 matches at each depth.
+    let small := (chains s.projection).all fun p =>
+      ({ s with projection := p } : Specification).descendants.all fun d => (declaredMatches d.matchList).length ≤ 10
+    if i % 4 == 1 || i % 2 == 0 && small then
+      checked := checked + 1
+      let written := chainWrittenKeys s
+      if fs.any fun f => !written.contains f.feedKey then
+        failures := failures + 1; unless quiet do IO.println (report s g env "FAIL theorem 5: a dependent feed has the key of no written feed")
+    if (pageExtras s g env D).any (!pageHolds fs s g env D ·) then
       failures := failures + 1; unless quiet do IO.println (report s g env "FAIL page: a dependent feed reads otherwise on a replica")
-    positional := positional + deferViolations false s g env fs
-  return (feeds, failures, positional)
+  return (feeds, checked, failures)
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -835,8 +914,8 @@ def main (args : List String) : IO UInt32 := do
     let seeds := (rest.headD "2").toNat!; let n := (rest.getD 1 "100").toNat!
     let mut total := 0
     for seed in [1:seeds + 1] do
-      let (f, k, p) ← dependentScreen {} false seed n
-      IO.println s!"dependent cut, seed {seed}: {f} feeds, {k} failures, {p} positional deferral flags"
+      let (f, t, k) ← dependentScreen {} false seed n
+      IO.println s!"dependent cut, seed {seed}: {f} feeds, theorem 5 on {t} reads, {k} failures"
       total := total + k
     return if total == 0 then 0 else 1
   | "dependent-mutants" :: rest =>
@@ -844,7 +923,7 @@ def main (args : List String) : IO UInt32 := do
     -- what the screen alone would catch. Informational; it never fails.
     let seed := (rest.headD "1").toNat!; let n := (rest.getD 1 "60").toNat!
     for (label, mu) in depMutants do
-      let (_, k, _) ← dependentScreen mu true seed n
+      let (_, _, k) ← dependentScreen mu true seed n
       IO.println s!"{label}: {k}"
     return 0
   | _ => IO.println "usage: check-feeds mutants | check-feeds dependent [seeds] [specifications] | check-feeds dependent-mutants [seed] [specifications]"; return 2
