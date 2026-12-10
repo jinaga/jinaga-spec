@@ -138,11 +138,6 @@ theorem Proof.eq_of_beq {p q : Proof} (h : p.beq q = true) : p = q := by
   simp only [Proof.beq, Bool.and_eq_true, beq_iff_eq] at h
   rw [h.1.1.1, Match.eq_of_beqList h.1.1.2, Projection.eq_of_beq h.1.2, h.2]
 
-theorem all_congr_mem {l : List α} {p q : α → Bool} (h : ∀ a ∈ l, p a = q a) : l.all p = l.all q := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => simp only [List.all_cons, h a (.head _), ih fun b hb => h b (.tail _ hb)]
-
 /-- **A fresh batch that `mayChange` does not flag leaves `yields` as it
 was**: whether a proof yields `k` depends only on which rows naming `k` it
 reads, and every such row that the batch adds or removes is a candidate. -/

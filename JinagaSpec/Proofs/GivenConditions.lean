@@ -125,26 +125,29 @@ theorem candidates_complete_given (c : ConditionedSpecification) (x : Name)
     Covers (c.read · env) g B (candidates (reduceGivenConditions x c) env g B) := fun r => by
   simpa only [read_reduceGivenConditions c x hwf hx] using candidates_complete _ hwf hf env r
 
+/-- The candidate labels for a new match, `given`, `given2`, `given3`, ..., are
+distinct. -/
+theorem givenCandidates_nodup (n : Nat) : ("given" :: (List.range n).map fun i => s!"given{i + 2}").Nodup := by
+  refine List.nodup_cons.2 ⟨fun h => ?_, List.pairwise_map.2 (List.nodup_range.imp fun hne h => hne ?_)⟩
+  · obtain ⟨i, -, hi⟩ := List.mem_map.1 h
+    have := (String.append_right_inj "given").mp (hi.trans (String.append_empty (s := "given")).symm)
+    simp only [Nat.toString_eq_repr] at this
+    exact Nat.repr_ne_empty this
+  · have := (String.append_right_inj _).mp h
+    simp only [Nat.toString_eq_repr] at this
+    exact Nat.add_right_cancel (Nat.repr_injective this)
+
 /-- **`givenConditionsLabel` is unused.** Its candidates are distinct, and
 there is one more of them than the specification has labels. -/
 theorem givenConditionsLabel_fresh (c : ConditionedSpecification) :
     givenConditionsLabel c ∉ c.labels := by
   let cs := "given" :: (List.range c.labels.length).map fun i => s!"given{i + 2}"
-  have hnd : cs.Nodup := by
-    refine List.nodup_cons.2 ⟨fun h => ?_, List.pairwise_map.2 (List.nodup_range.imp fun hne h => hne ?_)⟩
-    · obtain ⟨i, -, hi⟩ := List.mem_map.1 h
-      have := (String.append_right_inj "given").mp (hi.trans (String.append_empty (s := "given")).symm)
-      simp only [Nat.toString_eq_repr] at this
-      exact Nat.repr_ne_empty this
-    · have := (String.append_right_inj _).mp h
-      simp only [Nat.toString_eq_repr] at this
-      exact Nat.add_right_cancel (Nat.repr_injective this)
   show (cs.find? (!c.labels.contains ·)).getD "given" ∉ c.labels
   cases hf : cs.find? (!c.labels.contains ·) with
   | some x => simpa using List.find?_some hf
   | none =>
-    have := hnd.length_le_of_subset fun x hx => by simpa using List.find?_eq_none.mp hf x hx
-    simp [cs] at this; omega
+    have := (givenCandidates_nodup _).length_le_of_subset fun x hx => by simpa using List.find?_eq_none.mp hf x hx
+    simp at this; omega
 
 /-- `givenConditionsLabel` meets the hypothesis on the new label of
 `read_reduceGivenConditions`, `candidates_complete_given` and

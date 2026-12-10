@@ -186,6 +186,13 @@ theorem holds_notExists {G : Graph} {env : Env} {u : Name} {ms : List Match} :
   cases h : evalMatches G env ms <;> simp
   exact ⟨_, fun h => (h rfl).elim⟩
 
+/-- Predicates that agree on a list's members give the same `all`. -/
+theorem all_congr_mem {α : Type} {l : List α} {p q : α → Bool} (h : ∀ a ∈ l, p a = q a) :
+    l.all p = l.all q := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => simp only [List.all_cons, h a (.head _), ih fun b hb => h b (.tail _ hb)]
+
 /-- Functions that agree on a list's members give the same `flatMap`. -/
 theorem flatMap_congr {l : List α} {g h : α → List β} (he : ∀ x ∈ l, g x = h x) :
     l.flatMap g = l.flatMap h := by
