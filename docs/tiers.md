@@ -1536,7 +1536,7 @@ Reads still cut as written.
   the old `names` forms follow by `names_within_declared`. `Sub` keeps a
   feed's existential conditions in order as well as its matches' paths, so
   a kept feed declares no more than its partner (`Sub.declared`, through
-  `count_declared`). Scope is `walk_scoped`, the scoping half of T8's
+  `declaredMatches_perm'`). Scope is `walk_scoped`, the scoping half of T8's
   `LevelCtx`.
 
 ### Decisions, with their reasons
@@ -1599,6 +1599,7 @@ specifications, so it is screened on every fourth specification, all
 without children. On seeds 1 to 4: 4,896 dependent feeds, theorem 5 on 60
 specifications, no failure, and no positional deferral flag. About 17
 seconds. Aimed at the eleven dependent mutants on seed 1, it catches three
+(`check-feeds dependent-mutants 1 60`, which prints each mutant's count)
 ("a needed match without the states of its conditions", "only the
 condition's match of the unit, and those that enclose it", option 3); the
 vectors catch all eleven.

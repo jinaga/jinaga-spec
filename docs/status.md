@@ -532,7 +532,8 @@ last checked; check the issue before acting on one.
   `dependent_partner` no longer assume. The `dependentCanonical` check, port
   and vector field went. Not proved: theorem 5, deferral and the page,
   screened by `check-feeds dependent` (no counterexample) and checked on
-  every feed vector. The reordering generator (#155) is not added: `SameRead`
+  every feed vector; and relabel and legal (`buildFeeds_relabel`/`_legal`
+  for this cut). The reordering generator (#155) is not added: `SameRead`
   reads the written cut, which reorders change; it matters only after a
   switch. Reads still cut as written. See `docs/tiers.md`, T9.
 
@@ -641,7 +642,8 @@ last checked; check the issue before acting on one.
   negative condition is written on are one established feed
   (`Specification.sameFeed_of_levelRel`), the last step of theorem 5. Checked
   on every feed vector, but not proved for `dependentFeeds`: theorem 5 (each
-  dependent feed has a writing feed's key), deferral, page, and the
+  dependent feed has a writing feed's key), deferral, page, relabel and
+  legal (`buildFeeds_relabel`/`_legal` for this cut), and the
   reordering generator (#155). Cover is proved
   (`dependentFeeds_cover`, #165 T8); nodup, canonicity and the renamed
   forms of nodup, cover and canonicity (#165 T9). Six mutants are each caught
@@ -809,9 +811,10 @@ snapshotted. Things that differ from a local session:
   mutants`, `check-inverse mutants`, `check-feeds mutants`, and `lake exe
   vectors` for the content, fact read, stream, established feed, canonical
   labelling, cascade and connectivity mutants), and the TypeScript runners.
-  The one randomized check, `check-feeds dependent`, screens statements not
-  yet proved (the dependent cut's theorem 5, deferral and page, #165 T9),
-  and goes as each is proved. The drivers that screened proved statements
+  Two steps are randomized, both seeded: `check-feeds dependent`, which
+  screens statements not yet proved (the dependent cut's theorem 5,
+  deferral and page, #165 T9) and goes as each is proved, and the dump
+  cross-checks of the TypeScript ports against jinaga.js. The drivers that screened proved statements
   on random inputs (`check`, `check-inverse`, `check-feeds` and
   `check-content` in full, and `scripts/audit.sh`, which ran them) were
   removed (jinaga-spec#106), each mutant they searched for being caught by a

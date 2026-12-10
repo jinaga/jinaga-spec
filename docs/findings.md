@@ -6315,7 +6315,8 @@ not read.
 **Open: checked on every feed vector (37, the random ones included), not
 proved for `dependentFeeds`.**
 
-1. `feeds_cover`, same statement. It needs a restriction lemma: every
+1. `feeds_cover`, same statement. Proved in #165 T8 (`dependentFeeds_cover`;
+   renamed form T9, `dependentFeeds_cover_renamed`). It needed a restriction lemma: every
    solution of the feed so far restricts to a solution of `Cut.feed`, and the
    condition's level is scoped in the givens and the cut's labels. It also
    needs a chain-based `mem_buildFeeds`: with the parent pinned, a child's
@@ -7700,7 +7701,7 @@ screens those three on random specifications renamed apart and random
 graphs: seeds 1 to 4 of 60 specifications, 4,896 dependent feeds, theorem 5
 on 60 specifications without children, no failure, and no flag from the
 positional deferral check. The screen alone catches three of the eleven
-dependent mutants on seed 1. Deferral's proof needs the converse of
+dependent mutants on seed 1 (`check-feeds dependent-mutants 1 60`). Deferral's proof needs the converse of
 `CutCovers` (a tuple of the cut passes the conditions of each needed match
 whose states it keeps); the page needs the matches a cut keeps closed under
 the cuts of their own conditions. See `docs/tiers.md`, T9.

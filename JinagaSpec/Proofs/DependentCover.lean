@@ -43,28 +43,10 @@ theorem sublist_flatMap {α β : Type} (f : α → List β) {l₁ l₂ : List α
   | cons a _ ih => rw [List.flatMap_cons]; exact ih.trans (List.sublist_append_right _ _)
   | cons_cons a _ ih => rw [List.flatMap_cons, List.flatMap_cons]; exact ih.append_left _
 
-theorem declaredConditions_eq : ∀ cs : List Condition,
-    declaredConditions cs = (cs.filter (!·.isPath)).flatMap fun c => declaredConditions [c]
-  | [] => by simp [declaredConditions]
-  | .path _ :: cs => by rw [declaredConditions, declaredConditions_eq cs]; simp [Condition.isPath]
-  | .existential _ _ :: cs => by
-    rw [declaredConditions, declaredConditions_eq cs]; simp [Condition.isPath, declaredConditions]
-
-/-- A feed declares its matches' labels and its existential conditions' labels. -/
-theorem count_declared (x : Name) : ∀ F : List Match,
-    (declaredMatches F).count x = (names F).count x + ((ncs F).flatMap fun c => declaredConditions [c]).count x
-  | [] => by simp [declaredMatches, names, ncs]
-  | .mk u cs :: F => by
-    have := count_declared x F
-    rw [show ncs (.mk u cs :: F) = cs.filter (!·.isPath) ++ ncs F from rfl, List.flatMap_append,
-      ← declaredConditions_eq]
-    simp only [declaredMatches, names, List.map_cons, List.count_cons, List.count_append, Match.unknown_mk] at *
-    omega
-
 /-- A feed that keeps some of another declares only what that one does, as
 often. -/
 theorem Sub.declared {R Q : List Match} (h : Sub R Q) : Within (declaredMatches R) (declaredMatches Q) := fun x => by
-  rw [count_declared, count_declared]
+  rw [(declaredMatches_perm' R).count_eq, (declaredMatches_perm' Q).count_eq, List.count_append, List.count_append]
   exact Nat.add_le_add (h.names.count_le x) ((sublist_flatMap _ h.2).count_le x)
 
 /-- Each match is a fact of its type, at which each of its conditions holds. -/
