@@ -19,8 +19,9 @@ joined (`isJoined`). Proved here:
   read's, every joined, canonical feed of the read cut at what each
   condition depends on is shared.
 * `Rule.dependentShares_read_reorders`: the same for a rule whose share,
-  collapsed, is the read collapsed in another order (`Reorders`), both well
-  formed and the read's givens named once. No writing is enumerated: the
+  its fact, field and hash projections dropped and collapsed, is the read so
+  dropped and collapsed in another order (`Reorders`), both well formed and
+  the read's givens named once. No writing is enumerated: the
   rule's own dependent cut has a joined partner of each joined dependent feed
   of the read, of the same key (`Specification.dependentCut_reorders`, from
   `dependentFeeds_reorders`, `readKey_levelRel` and `isJoined_levelRel`).
@@ -101,25 +102,41 @@ theorem Specification.dependentCut_reorders {s t : Specification} (hs : ∀ d �
   exact ⟨_, hF', (isJoined_levelRel hr).symm,
     (readKey_levelRel hr (dependentFeeds_canonical as _ hf) (dependentFeeds_canonical at' _ (h.1 ▸ hF'))).symm⟩
 
+/-- The dependent cut ignores fact, field and hash projections. -/
+theorem Specification.dependentCut_erase (s : Specification) : s.erase.collapsed.dependentCut = s.collapsed.dependentCut := by
+  simp only [Specification.dependentCut, Specification.collapsed_erase, withDistinctLabels_erase, buildFeedsBy_erase]
+
+/-- **The candidate rule side ignores fact, field and hash projections**, as
+today's does by normalizing: a rule whose share has them dropped has the same
+dependent feeds. -/
+theorem Rule.dependentFeeds_erase (R : Rule) :
+    ({ R with share := R.share.erase } : Rule).dependentFeeds = R.dependentFeeds := by
+  simp only [Rule.dependentFeeds, Specification.dependentCut_erase]
+
 /-- **The rule that shares a read in another order establishes its
-dependent feeds**: for a rule whose share, collapsed, is a writing of the
-read collapsed (`Reorders`), both well formed and the read's givens named
+dependent feeds**: for a rule whose share, its fact, field and hash
+projections dropped and collapsed, is the read so dropped and collapsed in
+another order (`Reorders`), both well formed and the read's givens named
 once, every joined dependent feed of the read is shared. No writing is
 enumerated. -/
-theorem Rule.dependentShares_read_reorders {R : Rule} {s : Specification} (hR : s.collapsed.Reorders R.share.collapsed)
+theorem Rule.dependentShares_read_reorders {R : Rule} {s : Specification}
+    (hR : s.erase.collapsed.Reorders R.share.erase.collapsed)
     (hs : ∀ d ∈ s.descendants, WellFormed d) (ht : ∀ d ∈ R.share.descendants, WellFormed d)
     (hg : (s.given.map (·.name)).Nodup) :
     ∀ f ∈ s.collapsed.dependentCut, isJoined f = true → R.dependentShares f = true := fun f hf hj => by
-  obtain ⟨f', hf', hj', hk⟩ := Specification.dependentCut_reorders hs ht hg hR f hf
-  have hg' : (R.share.given.map (·.name)).Nodup := by
-    rwa [← R.share.collapsed_given, ← hR.1, Specification.collapsed_given]
+  rw [← s.dependentCut_erase] at hf
+  obtain ⟨f', hf', hj', hk⟩ :=
+    Specification.dependentCut_reorders (Specification.wellFormed_erase hs) (Specification.wellFormed_erase ht) hg hR f hf
+  rw [Specification.dependentCut_erase] at hf'
+  have hg' : (R.share.erase.given.map (·.name)).Nodup := by
+    rwa [← R.share.erase.collapsed_given, ← hR.1, Specification.collapsed_given]
   rw [R.dependentShares_readKey hk.symm]
   exact Rule.dependentShares_read rfl hf' (hj' ▸ hj) (Specification.dependentCut_canonical ht hg' f' hf')
 
 /-- **A policy admits a read that a rule shares in another order**, under
 the candidate pair, when every dependent feed of the read is joined. -/
 theorem Policy.dependentShares_read {P : Policy} {R : Rule} (hR : R ∈ P.rules) {p : Proof}
-    (hs : p.spec.collapsed.Reorders R.share.collapsed) (hwf : ∀ d ∈ p.spec.descendants, WellFormed d)
+    (hs : p.spec.erase.collapsed.Reorders R.share.erase.collapsed) (hwf : ∀ d ∈ p.spec.descendants, WellFormed d)
     (ht : ∀ d ∈ R.share.descendants, WellFormed d) (hg : (p.spec.given.map (·.name)).Nodup)
     (hne : p.dependentFeeds ≠ []) (hj : ∀ f ∈ p.dependentFeeds, isJoined f.spec = true) : P.dependentShares p = true := by
   simp only [Policy.dependentShares, Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff, List.all_eq_true,
@@ -127,13 +144,5 @@ theorem Policy.dependentShares_read {P : Policy} {R : Rule} (hR : R ∈ P.rules)
   refine ⟨hne, fun q hq => ⟨R, hR, ?_⟩⟩
   obtain ⟨f, hf, rfl⟩ := List.mem_map.1 hq
   exact Rule.dependentShares_read_reorders hs hwf ht hg f hf (hj _ hq)
-
-/-- **The candidate rule side ignores fact, field and hash projections**, as
-today's does by normalizing: a rule whose share has them dropped has the same
-dependent feeds. -/
-theorem Rule.dependentFeeds_erase (R : Rule) :
-    ({ R with share := R.share.erase } : Rule).dependentFeeds = R.dependentFeeds := by
-  simp only [Rule.dependentFeeds, Specification.dependentCut, Specification.collapsed_erase, withDistinctLabels_erase,
-    buildFeedsBy_erase]
 
 end JinagaSpec

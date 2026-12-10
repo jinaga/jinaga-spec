@@ -804,19 +804,27 @@ theorem Projection.labels_erase_paths : ∀ (p : Projection), ∀ y ∈ p.erase.
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children hc0
 
-theorem Specification.Apart.erase {s : Specification} (hs : s.Apart) : s.erase.Apart := by
-  have hd : ∀ d ∈ s.erase.descendants, ∃ d0 ∈ s.descendants, d.given = d0.given ∧ d.matchList = d0.matchList ∧
+/-- Each descendant of `s` with its projections erased is one of `s`'s, its
+given and matches unchanged and its projection naming no label. -/
+theorem Specification.descendants_erase' (s : Specification) :
+    ∀ d ∈ s.erase.descendants, ∃ d0 ∈ s.descendants, d.given = d0.given ∧ d.matchList = d0.matchList ∧
       d.projection.labels = [] := fun d hd => by
-    obtain ⟨d0, hd0, e⟩ := List.mem_map.1 (s.descendants_erase ▸ List.mem_map_of_mem (f := fun d : Specification => (d.given, d.matchList)) hd)
-    obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hd
-    exact ⟨d0, hd0, (Prod.mk.inj e).1.symm, (Prod.mk.inj e).2.symm, Projection.labels_erase_paths _ y hy⟩
-  refine ⟨fun d hd' => ?_, fun d hd' => ?_, hs.2.2⟩
-  · obtain ⟨d0, hd0, hg, hm, hl⟩ := hd d hd'
-    have w := hs.1 d0 hd0
-    exact ⟨hg ▸ w.givensOrdinary, hg ▸ hm ▸ w.inScope, hg ▸ hm ▸ w.wellNamed, fun x hx => by simp [hl] at hx⟩
-  · obtain ⟨d0, hd0, -, hm, -⟩ := hd d hd'
-    show (declaredMatches d.matchList).Nodup
-    rw [hm]; exact hs.2.1 d0 hd0
+  obtain ⟨d0, hd0, e⟩ := List.mem_map.1 (s.descendants_erase ▸ List.mem_map_of_mem (f := fun d : Specification => (d.given, d.matchList)) hd)
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hd
+  exact ⟨d0, hd0, (Prod.mk.inj e).1.symm, (Prod.mk.inj e).2.symm, Projection.labels_erase_paths _ y hy⟩
+
+/-- Erasing projections keeps every descendant well formed. -/
+theorem Specification.wellFormed_erase {s : Specification} (hs : ∀ d ∈ s.descendants, WellFormed d) :
+    ∀ d ∈ s.erase.descendants, WellFormed d := fun d hd' => by
+  obtain ⟨d0, hd0, hg, hm, hl⟩ := s.descendants_erase' d hd'
+  have w := hs d0 hd0
+  exact ⟨hg ▸ w.givensOrdinary, hg ▸ hm ▸ w.inScope, hg ▸ hm ▸ w.wellNamed, fun x hx => by simp [hl] at hx⟩
+
+theorem Specification.Apart.erase {s : Specification} (hs : s.Apart) : s.erase.Apart := by
+  refine ⟨Specification.wellFormed_erase hs.1, fun d hd' => ?_, hs.2.2⟩
+  obtain ⟨d0, hd0, -, hm, -⟩ := s.descendants_erase' d hd'
+  show (declaredMatches d.matchList).Nodup
+  rw [hm]; exact hs.2.1 d0 hd0
 
 /-! ## The spread keeps every label -/
 

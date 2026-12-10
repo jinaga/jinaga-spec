@@ -338,6 +338,33 @@ def documentsWithTags : Specification :=
       notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"]]]]
     (.composite [.fact "document" "d", .specification "tags" [unknown "t" "Tag" [path [role "group" "Group"] "g"]] (fact "t")])
 
+/-- A read whose written feeds are all joined but one of whose dependent feeds
+is a product (jinaga-spec#165 T13, from the review): `a` and `y` under two
+givens, `z` joining them, and `m` on `y` unless deleted with `a`, unless
+commented. Cut as written, every feed holds `z`, which joins `a` to `y`. Cut
+at what each condition depends on, the comment's excluding feed {a, y, m, c}
+does not need `z`, and nothing else joins `a` to the rest: a product. -/
+def productOnlyWhenCut : Specification :=
+  let r := fun (n t : Name) => role n t
+  spec [("g1", "G1"), ("g2", "G2")]
+    [unknown "a" "A" [path [r "g1" "G1"] "g1"],
+     unknown "y" "Y" [path [r "g2" "G2"] "g2"],
+     unknown "z" "Z" [path [r "y" "Y"] "y", path [r "a" "A"] "a"],
+     unknown "m" "M" [path [r "y" "Y"] "y",
+       notExists [unknown "d" "D" [path [r "m" "M"] "m", path [r "a" "A"] "a"]],
+       notExists [unknown "c" "C" [path [r "m" "M"] "m"]]]]
+    (fact "m")
+
+/-- `siblingConditionsShareName` with its two conditions swapped. Both
+declare `y`, so renamed apart they get different names in the two orders. -/
+def siblingConditionsSwapped : Specification :=
+  let r := fun (n t : Name) => role n t
+  spec [("p1", "Tenant")]
+    [unknown "a" "Account" [path [r "tenant" "Tenant"] "p1",
+      exists' [unknown "y" "Mirror" [path [r "account" "Account"] "a"]],
+      notExists [unknown "y" "Freeze" [path [r "account" "Account"] "a"]]]]
+    (fact "a")
+
 def establishedCases : List EstablishedCase := [
   { name := "tagged-documents-read"
     description := "The rule `documentsWithTags` and the read `taggedDocuments`, the document written before the tag (jinaga-spec#156, counterexample 1). Its feeds, {d, x} and {d !x, t}, are each shared, so it is admitted, cut as written or at what each condition depends on (`dependentReadAdmitted`)."
@@ -352,9 +379,21 @@ def establishedCases : List EstablishedCase := [
     dependentRead := true
     dependentRule := true },
   { name := "dependent-unestablished-writing-rule"
-    description := "The rule that shares the read of the feed vector `dependent-unestablished-writing` (jinaga-spec#165, T12, T13): a project's tasks, unless done, and unless the sprint is frozen, given a plan for the project in the sprint. Cut at what each condition depends on, the read's feeds include the joined {t, d}. Today's rule establishes the feeds of its feedable writings, and every writing that cuts {t, d} also cuts the product {t, f}, so none has that key: the read's dependent feeds are refused (`dependentReadAdmitted`). The rule's own dependent cut, each feed kept when joined (`Rule.dependentFeeds`), establishes {t, d} and not {t, f}, so the read is refused only for its product, which no rule may establish: the pair admits nothing more than the joined feeds (`dependentRuleReadAdmitted` is false, and {t, d} is among `dependentEstablishedFeeds`)."
+    description := "The rule that shares the read of the feed vector `dependent-unestablished-writing` (jinaga-spec#165, T12, T13): a project's tasks, unless done, and unless the sprint is frozen, given a plan for the project in the sprint. Cut at what each condition depends on, the read's feeds include the joined {t, d}. Today's pair admits the read: its feeds cut as written are all joined and established (`readAdmitted`). Today's rule establishes the feeds of its feedable writings, and every writing that cuts {t, d} also cuts the product {t, f}, so none has that key: the read's dependent feeds against today's rule are refused (`dependentReadAdmitted`). The rule's own dependent cut, each feed kept when joined (`Rule.dependentFeeds`), establishes {t, d} and not {t, f}, so under the candidate pair the read is refused for its product feed alone (`dependentRuleReadAdmitted` is false, and {t, d} is among `dependentEstablishedFeeds`): a read today's pair admits and the candidate pair refuses."
     rule := { share := unestablishedWriting, user := none }
     read := some unestablishedWriting
+    dependentRead := true
+    dependentRule := true },
+  { name := "dependent-product-only-when-cut-rule"
+    description := "The rule that shares `productOnlyWhenCut` (jinaga-spec#165 T13, from the review). Cut as written, every feed of the read holds `z`, which joins `a` to `y`, so every feed is joined and today's pair admits it (`readAdmitted`). Cut at what each condition depends on, the comment's excluding feed {a, y, m, c} does not need `z`: a product. The candidate pair establishes every joined dependent feed of the rule and refuses the read for that one (`dependentRuleReadAdmitted` is false). A read today's pair admits and the candidate pair refuses: the switch would lose it."
+    rule := { share := productOnlyWhenCut, user := none }
+    read := some productOnlyWhenCut
+    dependentRead := true
+    dependentRule := true },
+  { name := "sibling-conditions-swapped-rule"
+    description := "The rule shares `siblingConditionsShareName` with its two conditions swapped (jinaga-spec#165 T13, from the review). Written, the two are reorderings of each other (`isReorderOf`). Both conditions declare `y`, so renamed apart the two orders name the copies differently, and the collapsed forms are not reorderings of each other: `Rule.dependentShares_read_reorders` does not apply. The candidate pair admits the read all the same (`dependentRuleReadAdmitted`), through the renaming, which is checked, not proved."
+    rule := { share := siblingConditionsSwapped, user := none }
+    read := some siblingConditionsShareName
     dependentRead := true
     dependentRule := true },
   { name := "load-swapped-givens"

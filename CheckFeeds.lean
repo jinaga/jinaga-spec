@@ -817,6 +817,22 @@ def mutantsOnCases : IO UInt32 := do
     for r in rules do
       if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).dependentFeeds) c.spec r then
         throw <| IO.userError s!"the dependent rule side fails its statement on {c.name}"
+  -- T13: a read today's pair admits and the candidate refuses, for a product only the dependent
+  -- cut makes; and a reordering of the written forms that is not one of the collapsed forms.
+  let policyOf := fun (r : Specification) => ({
+    hash := id
+    contentHash := fun _ => none
+    fits := fun _ _ => true
+    mayCreate := fun _ _ _ => true
+    rules := [{ share := r, user := none }] } : Policy)
+  let cx : Proof := { spec := productOnlyWhenCut, givens := [0, 1] }
+  unless cx.bound && (policyOf productOnlyWhenCut).shares cx && !(policyOf productOnlyWhenCut).dependentShares cx do
+    throw <| IO.userError "productOnlyWhenCut is no longer admitted today and refused by the candidate pair"
+  let sib : Proof := { spec := siblingConditionsShareName, givens := [0] }
+  unless siblingConditionsShareName.isReorderOf siblingConditionsSwapped &&
+      !siblingConditionsShareName.collapsed.isReorderOf siblingConditionsSwapped.collapsed &&
+      (policyOf siblingConditionsSwapped).dependentShares sib do
+    throw <| IO.userError "siblingConditionsSwapped no longer reorders the read only as written, or is refused"
   let ruleSide ← reportMutants "rule side" <| ruleSideMutants.map fun (label, mu) =>
     (label, (cases.filter fun c => ruleSideCatches mu c.spec c.spec).map (·.name))
   for c in cases do

@@ -1,6 +1,7 @@
 import JinagaSpec.Connected
 import JinagaSpec.Proofs.DependentRel
 import JinagaSpec.Proofs.Label
+import JinagaSpec.Proofs.Canonical
 
 /-!
 # Joinedness does not depend on the writing (jinaga-spec#165 T13)
@@ -44,9 +45,9 @@ theorem Joins.mono {E E' : List (Name × Name)} (hE : ∀ e ∈ E, Joins E' e.1 
 
 /-! ## The search -/
 
-/-- One round of `isConnected`'s search. -/
-def reachStep (E : List (Name × Name)) (r : List Name) : List Name :=
-  (r ++ E.filterMap fun (a, b) => if r.contains a then some b else if r.contains b then some a else none).eraseDups
+/-- One round of `isConnected`'s search: what is reached, and what an edge
+links to it (`linked`, as `closure` steps). -/
+def reachStep (E : List (Name × Name)) (r : List Name) : List Name := (linked E r).eraseDups
 
 /-- `isConnected` on its labels and edges. -/
 def connectedOn (L : List Name) (E : List (Name × Name)) : Bool :=
@@ -60,21 +61,16 @@ theorem isConnected_eq (s : Specification) :
 
 theorem mem_reachStep {E : List (Name × Name)} {r : List Name} {x : Name} :
     x ∈ reachStep E r ↔ x ∈ r ∨ ∃ y ∈ r, (y, x) ∈ E ∨ (x, y) ∈ E := by
-  simp only [reachStep, List.mem_eraseDups, List.mem_append, List.mem_filterMap, List.contains_iff_mem]
+  rw [reachStep, List.mem_eraseDups, mem_linked]
   constructor
-  · rintro (h | ⟨⟨a, b⟩, he, h⟩)
+  · rintro (h | ⟨⟨a, b⟩, hp, ⟨h, rfl⟩ | ⟨h, rfl⟩⟩)
     · exact .inl h
-    · by_cases ha : a ∈ r
-      · simp only [ha, ite_true, Option.some.injEq] at h; subst h; exact .inr ⟨a, ha, .inl he⟩
-      · by_cases hb : b ∈ r
-        · simp only [ha, hb, ite_true, ite_false, Option.some.injEq] at h; subst h; exact .inr ⟨b, hb, .inr he⟩
-        · simp [ha, hb] at h
+    · exact .inr ⟨a, h, .inl hp⟩
+    · exact .inr ⟨b, h, .inr hp⟩
   · rintro (h | ⟨y, hy, he | he⟩)
     · exact .inl h
-    · exact .inr ⟨(y, x), he, by simp [hy]⟩
-    · by_cases hx : x ∈ r
-      · exact .inl hx
-      · exact .inr ⟨(x, y), he, by simp [hx, hy]⟩
+    · exact .inr ⟨_, he, .inl ⟨hy, rfl⟩⟩
+    · exact .inr ⟨_, he, .inr ⟨hy, rfl⟩⟩
 
 /-- The search after `k` rounds. -/
 def reached (E : List (Name × Name)) (first : Name) (k : Nat) : List Name :=
@@ -84,32 +80,23 @@ theorem reached_succ (E : List (Name × Name)) (first : Name) (k : Nat) :
     reached E first (k + 1) = reachStep E (reached E first k) := by
   simp [reached, List.range_succ, List.foldl_append]
 
-theorem reached_joins {E : List (Name × Name)} {first : Name} :
-    ∀ k, ∀ x ∈ reached E first k, Joins E first x
-  | 0, x, hx => by simp [reached] at hx; exact hx ▸ .refl _
-  | k + 1, x, hx => by
-    rw [reached_succ, mem_reachStep] at hx
-    rcases hx with hx | ⟨y, hy, he⟩
-    · exact reached_joins k x hx
-    · exact .edge (reached_joins k y hy) he
+/-- What the search reaches is joined to where it starts. -/
+theorem reached_joins {E : List (Name × Name)} {first : Name} (k : Nat) : ∀ x ∈ reached E first k, Joins E first x :=
+  foldl_inv (P := fun r => ∀ x ∈ r, Joins E first x)
+    (fun _ _ h x hx => (mem_reachStep.1 hx).elim (h x) fun ⟨y, hy, he⟩ => .edge (h y hy) he) _ _
+    fun _ hx => List.mem_singleton.1 hx ▸ .refl _
 
 theorem reached_sub {E : List (Name × Name)} {L : List Name} {first : Name} (hf : first ∈ L)
-    (hE : ∀ e ∈ E, e.1 ∈ L ∧ e.2 ∈ L) : ∀ k, ∀ x ∈ reached E first k, x ∈ L
-  | 0, x, hx => by simp [reached] at hx; exact hx ▸ hf
-  | k + 1, x, hx => by
-    rw [reached_succ, mem_reachStep] at hx
-    rcases hx with hx | ⟨y, -, he | he⟩
-    · exact reached_sub hf hE k x hx
-    · exact (hE _ he).2
-    · exact (hE _ he).1
+    (hE : ∀ e ∈ E, e.1 ∈ L ∧ e.2 ∈ L) (k : Nat) : ∀ x ∈ reached E first k, x ∈ L :=
+  foldl_inv (P := fun r => ∀ x ∈ r, x ∈ L)
+    (fun _ _ h x hx => (mem_reachStep.1 hx).elim (h x) fun ⟨_, _, he⟩ => he.elim (fun he => (hE _ he).2) fun he => (hE _ he).1)
+    _ _ fun _ hx => List.mem_singleton.1 hx ▸ hf
 
-theorem reached_nodup (E : List (Name × Name)) (first : Name) : ∀ k, (reached E first k).Nodup
-  | 0 => by simp [reached]
-  | k + 1 => by rw [reached_succ]; exact List.nodup_eraseDups' _
+theorem reached_nodup (E : List (Name × Name)) (first : Name) (k : Nat) : (reached E first k).Nodup :=
+  foldl_inv (P := List.Nodup) (fun _ _ _ => List.nodup_eraseDups' _) _ _ (by simp)
 
-theorem reached_first {E : List (Name × Name)} {first : Name} : ∀ k, first ∈ reached E first k
-  | 0 => by simp [reached]
-  | k + 1 => by rw [reached_succ, mem_reachStep]; exact .inl (reached_first k)
+theorem reached_first {E : List (Name × Name)} {first : Name} (k : Nat) : first ∈ reached E first k :=
+  foldl_inv (P := (first ∈ ·)) (fun _ _ h => mem_reachStep.2 (.inl h)) _ _ (List.mem_singleton_self _)
 
 /-- Nothing joins what has been reached to anything else. -/
 def SearchClosed (E : List (Name × Name)) (r : List Name) : Prop :=
