@@ -859,19 +859,16 @@ def writtenTwice : List (String × Specification × Specification) := [
 
 /-! ## The dependent cut's open claims, screened
 
-Proved (`docs/tiers.md`, T8 to T10): a replica holding what the dependent
-feeds deliver reads the read (`dependentFeeds_cover`), each dependent feed of
-a read apart is canonical (`dependentFeeds_canonical`), binds each label once
+Proved (`docs/tiers.md`, T8 to T11): a replica holding what the dependent
+feeds deliver reads the read (`dependentFeeds_cover`), and each dependent
+feed's page (`dependentFeeds_local`); each dependent feed of a read apart is
+canonical (`dependentFeeds_canonical`), binds each label once
 (`dependentFeeds_nodup`), and carries what depends on an excluded entity only
 past its uncancelled negative conditions (`dependentFeeds_defer`). Not
 proved: theorem 5, that each dependent feed has the key of a feed of some
-writing of the read (`writtenKeys`); and the page, each dependent feed
-reading on a replica of what they deliver what it reads on the whole graph
-(`pageHolds`). `check-feeds dependent` screens the two on random
-specifications and graphs, each renamed first as a port does, and fails on
-any counterexample. The page is checked on the replicas with no extra
-facts, with all, and with all but one fact the feeds do not deliver and its
-successors (`pageExtras`). -/
+writing of the read (`writtenKeys`). `check-feeds dependent` screens it on
+random specifications and graphs, each renamed first as a port does, and
+fails on any counterexample. -/
 
 /-- The screen of `dependentWith mu`, `{}` being `dependentFeeds`. With
 `quiet`, it prints no counterexample. -/
@@ -886,7 +883,6 @@ def dependentScreen (mu : DepMutant) (quiet : Bool) (seed n : Nat) : IO (Nat × 
     st := st'
     let fs := dependentWith mu s
     feeds := feeds + fs.length
-    let D := fs.flatMap fun f => (f.tuples g env).flatten
     -- Theorem 5, against the writings of each chain of child specifications
     -- (`chainWrittenKeys`). Enumerating them is exponential: on every other
     -- `genFeedSpec` read, and on each `genChildSpec` read whose chains
@@ -898,8 +894,6 @@ def dependentScreen (mu : DepMutant) (quiet : Bool) (seed n : Nat) : IO (Nat × 
       let written := chainWrittenKeys s
       if fs.any fun f => !written.contains f.feedKey then
         failures := failures + 1; unless quiet do IO.println (report s g env "FAIL theorem 5: a dependent feed has the key of no written feed")
-    if (pageExtras s g env D).any (!pageHolds fs s g env D ·) then
-      failures := failures + 1; unless quiet do IO.println (report s g env "FAIL page: a dependent feed reads otherwise on a replica")
   return (feeds, checked, failures)
 
 def main (args : List String) : IO UInt32 := do

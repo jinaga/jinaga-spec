@@ -6343,8 +6343,10 @@ proved for `dependentFeeds`.**
    need `needed` and `holdersOf` to commute with renaming. Since #165 T9,
    nodup is proved (`dependentFeeds_nodup`), with the renamed forms of nodup,
    cover and canonicity, which need no commuting: they rename first and
-   apply the theorem to the renamed read. `feeds_local`, relabel and legal
-   are still open after #165 T10.
+   apply the theorem to the renamed read. `feeds_local` is proved in #165
+   T11 (`dependentFeeds_local`, `Proofs/DependentPage.lean`), with
+   `feeds_local`'s hypotheses and no other. Relabel and legal are still
+   open.
 4. `buildFeeds_reorders`, with `ReadStep.reorder` (#155): the two orders of a
    legal reordering have dependent feeds of the same keys. Proved for reads
    apart (`dependentReadKeys_reorders`, #165 T7, its canonicity hypothesis
@@ -6361,7 +6363,7 @@ proved for `dependentFeeds`.**
    step is proved: `Specification.sameFeed_of_levelRel` (a form reads a
    level's existential conditions as one set, `LevelRel`, so a filter
    written on another match, or matches in another order, change no key).
-   The rest is a simulation, planned below. Still open after #165 T10, and
+   The rest is a simulation, planned below. Still open after #165 T11, and
    screened by `check-feeds dependent`.
 6. (Optional) each dependent excluding feed restricts today's.
 

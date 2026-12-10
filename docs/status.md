@@ -521,6 +521,21 @@ last checked; check the issue before acting on one.
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
 
+- jinaga-spec#165 T11, the dependent cut's page (2026-12-10), on
+  `claude/zealous-rubin-dxp9dk-t11-page`, after T10. Proved: a replica
+  holding what the dependent feeds deliver finds, for each dependent feed,
+  the solutions the replicator finds (`dependentFeeds_local`, of the read
+  renamed first; `dependentFeeds_local_distinct` for a read whose
+  descendants declare each label once), under `feeds_local`'s hypotheses
+  and no other. The proof shows each filter of a dependent feed backed by
+  the excluding feed at its condition, whose cut is inside what comes
+  before the filter (`Backs`, `excluding_backs`): closure (a) is
+  `around_closed`, closure (b) `needed_trans`. The page came off
+  `check-feeds dependent`, which now screens theorem 5 only; the vector
+  `dependent-page-enclosing` and its mutant stay in `check-feeds mutants`.
+  Not proved: theorem 5, relabel and legal, that renaming keeps a read
+  hosted, and #155. Reads still cut as written. See `docs/tiers.md`, T11.
+
 - jinaga-spec#165 T10, the dependent cut defers (2026-12-10), on
   `claude/zealous-rubin-dxp9dk-t10-open`, after T9. Proved: deferral in its
   dependency form (`dependentFeeds_defer`, renamed form
