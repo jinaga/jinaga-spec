@@ -47,8 +47,7 @@ theorem sub_levelComp {ms B : List Match} (hB : B ∈ levelComp ms) : Sub (level
 theorem Sat.filter {τ : Env} {F L : List Match} (hs : Sat G τ F) (h : Condition.existential false L ∈ ncs F) :
     evalMatches G τ L = [] := by
   obtain ⟨m, hm, hc⟩ := List.mem_flatMap.1 h
-  have := (hs m hm).2 _ (List.mem_filter.1 hc).1
-  simpa [holds] using this
+  simpa [holds] using (hs m hm).2 _ (List.mem_filter.1 hc).1
 
 /-- **A tuple at which a unit's block holds passes each of the unit's negative
 conditions**: the block filters it, or holds its level and a level of one of
@@ -345,5 +344,16 @@ theorem dependentFeeds_defer {s : Specification} (hwf : ∀ d ∈ s.descendants,
     rw [show s.matchList ++ y.1.flatten = a ++ m :: (b ++ x :: c) by simpa using e] at h0
     exact (scopedMatches_append.1 h0).2
   exact passes_of_block (scoped_head hm) hB (hs.sub hsub)
+
+/-- `dependentFeeds_defer` of the read renamed first, as a port builds its
+feeds: each descendant well formed is enough. -/
+theorem dependentFeeds_defer_renamed {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (G : Graph) (env : Env) :
+    ∀ f ∈ dependentFeeds (withDistinctLabels s), ∃ d ∈ (withDistinctLabels s).descendants,
+      (∀ y ∈ names f.matchList, y ∈ declaredMatches d.matchList) ∧
+      ∀ a m b x c, d.matchList = a ++ m :: b ++ x :: c → m ∈ needed x (a ++ m :: b) →
+        (∃ y ∈ names (flatten [x]), y ∈ names f.matchList) →
+        ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns :=
+  dependentFeeds_defer (withDistinctLabels_descendants_wellFormed hwf) (withDistinctLabels_distinct s) G env
 
 end JinagaSpec

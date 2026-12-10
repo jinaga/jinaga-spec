@@ -6322,22 +6322,22 @@ proved for `dependentFeeds`.**
    needs a chain-based `mem_buildFeeds`: with the parent pinned, a child's
    feeds are not the flat feeds of a descendant (`Projection.paths`
    concatenates).
-2. `feeds_defer` (still open after #165 T9; screened by `check-feeds
-   dependent`). The design study expected the positional statement to be
-   false under option 2. No vector refutes it. On every feed vector the
-   positional check finds no violation in the dependent feeds. The argument:
-   a feed that does not bind `m` passes `m`'s conditions vacuously, and one
-   that binds it holds `m`'s state. The dependency statement the check also
-   tests holds on every vector (`violationsOn true`: binding `m` with what it
-   needs, and going on to a match that needs it). Neither is proved, so the
-   statement was not restated.
+2. `feeds_defer`. The positional statement is false of the dependent cut
+   (#165 T10, vector `dependent-positional-deferral`): an excluding feed at
+   a later unit that does not need `m` drops `m` and sends what `m`
+   excludes, with `env` binding only the givens. The design study expected
+   this; until T10 no vector showed it. The dependency statement
+   `violationsOn true` checks is proved (`dependentFeeds_defer`, renamed
+   form `dependentFeeds_defer_renamed`, #165 T10): a feed that binds a label
+   of a match needing `m`, directly or through others, passes `m`'s
+   negative conditions.
 3. `feeds_local`, `buildFeeds_nodup`, `buildFeeds_relabel` and
    `buildFeeds_legal`, and so the `_renamed` corollaries. The renaming ones
    need `needed` and `holdersOf` to commute with renaming. Since #165 T9,
    nodup is proved (`dependentFeeds_nodup`), with the renamed forms of nodup,
    cover and canonicity, which need no commuting: they rename first and
    apply the theorem to the renamed read. `feeds_local`, relabel and legal
-   are still open.
+   are still open after #165 T10.
 4. `buildFeeds_reorders`, with `ReadStep.reorder` (#155): the two orders of a
    legal reordering have dependent feeds of the same keys. Proved for reads
    apart (`dependentReadKeys_reorders`, #165 T7, its canonicity hypothesis
@@ -6354,7 +6354,7 @@ proved for `dependentFeeds`.**
    step is proved: `Specification.sameFeed_of_levelRel` (a form reads a
    level's existential conditions as one set, `LevelRel`, so a filter
    written on another match, or matches in another order, change no key).
-   The rest is a simulation, planned below. Still open after #165 T9, and
+   The rest is a simulation, planned below. Still open after #165 T10, and
    screened by `check-feeds dependent`.
 6. (Optional) each dependent excluding feed restricts today's.
 
@@ -7712,6 +7712,50 @@ cut. It is still not added: `SameRead.readKeys` reads `Specification.readKeys`,
 the written cut, whose keys a reordering changes on 23 of the vectors' 55
 apart reorderings. It matters only after a switch, and would then also need
 reorders to commute with `collapse` and `withDistinctLabels`.
+
+### The dependent cut defers what depends on an excluded entity (jinaga-spec#165, T10, 2026-12-10)
+
+**Proved.** Deferral in its dependency form (`dependentFeeds_defer`, under
+`feeds_defer`'s hypotheses, any graph and environment): a dependent feed
+that binds a label of a top-level match `x` needing `m`, directly or
+through others, sends only tuples that pass each of `m`'s negative
+conditions. Renamed first: `dependentFeeds_defer_renamed`. No new
+hypothesis.
+
+**How.** T9 expected to need the converse of `CutCovers`. It did not: a
+unit's block (`unitComp`, what the walk hands on for the unit) holds each
+condition's state, a filter or the condition's level with one of its own
+negative conditions' levels, so a tuple at which the block holds passes the
+condition (`passes_of_block`). What is left is syntactic: every dependent
+feed keeps, as a `Sub`, the block of every match that a match whose labels
+it binds needs (`walk_closed`). An excluding feed is its context, then the
+blocks of the units its unit needs, then what the unit declares
+(`excluding_prefix`), and `needed` is closed under needing within the
+matches before the unit (`needs_closed`). T9's `dependent_partner` gives
+the scope and nodup that turn a tuple of the feed into `Sat` of each block.
+
+**Found: positional deferral is false of the dependent cut.** Vector
+`dependent-positional-deferral`: given a group, a folder `a` of it, a
+document `d` of the folder excluded by an archive of the folder, and a tag
+`t` of the folder excluded by its own removal. The dependent excluding feed
+at the removal is `{a, t, x}`: the tag does not need the document, so the
+cut drops it, and on a graph with the folder archived the feed sends the
+tag. `feeds_defer`'s statement (binds a label after `m`, so passes `m`'s
+conditions) fails with `env` binding the givens only. `buildFeeds`'s feed
+`{a, d, t, x}` holds the document's filter and passes. `check-feeds
+mutants` asserts both (`positionalHolds`, `positionalMisses`). A switch to
+the dependent cut therefore restates the users of `feeds_defer` on the
+dependency form; it cannot transfer the positional one.
+
+**Not proved.** Theorem 5: no shorter route was found than the simulation
+planned above; T7's `LevelRel` relates a read's dependent feeds across
+writings, not a dependent feed to a written one, and T9's
+`dependent_partner` gives a written feed the dependent one keeps part of,
+not one of the same key. The page: the filter step transfers through T8's
+`restrict`, but an excluding feed's own filters need their cuts inside its
+cut, two closures not proved (see `docs/tiers.md`, T10). Relabel and legal
+were not attempted. Theorem 5 and the page stay on `check-feeds dependent`;
+deferral came off it.
 
 ## Where the proof effort went
 
