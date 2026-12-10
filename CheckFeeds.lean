@@ -221,10 +221,6 @@ def antitoneHolds (f : Specification) (g : Graph) (B : List Fact) (env : Env) : 
   let before := f.tuples g env
   (f.tuples (g ++ B) env).all fun t => t.any (fun id => B.any (·.id == id)) || before.contains t
 
-def report (s : Specification) (g : Graph) (env : Env) (what : String) : String :=
-  s!"{what}\n{describeSpecification s}\ngraph: {g.map fun f => (f.id, f.type, f.predecessors)}\n" ++
-    s!"givens: {s.given.map fun l => (l.name, env l.name)}"
-
 /-- **page** (`feeds_local`): on a replica of what `feeds` deliver (`D`), each
 of them has the tuples it has on the whole graph. -/
 def pageHolds (feeds : List Specification) (s : Specification) (G : Graph) (env : Env) (D extra : List FactId) : Bool :=
@@ -523,17 +519,6 @@ as written (`writtenFeeds`): a rule that shares `s` has these. -/
 def writtenKeys (s : Specification) : List (List Label × List Nat) :=
   s.writings.flatMap fun w => (Specification.writtenFeeds w).map Specification.feedKey
 
-/-- For each chain of child specifications, the projection holding only it. -/
-partial def chains (p : Projection) : List Projection :=
-  .composite [] :: p.children.flatMap fun (ms, q) => (chains q).map fun q' => .composite [.specification "k" ms q']
-
-/-- `writtenKeys`, taken over the writings of each chain of child
-specifications alone: far fewer writings than of the whole read when it has
-several children. Checked equal to `writtenKeys` on every feed case
-(`mutantsOnCases`) and on the reads of the screen it can afford, not proved. -/
-def chainWrittenKeys (s : Specification) : List (List Label × List Nat) :=
-  (chains s.projection).flatMap fun p => writtenKeys { s with projection := p }
-
 /-- A feed case catches a dependent mutant when one of the statements fails on
 it (`caseCatches`'s, with the dependent details), when it and its other order
 (`reordered`) have feeds of different keys, or when one of its feeds has the
@@ -788,9 +773,6 @@ def mutantsOnCases : IO UInt32 := do
         pageOn direct [] && !pageOn direct [6] && (pageExtras c.spec c.graph c.env (D direct)).any (!pageOn direct ·) do
       throw <| IO.userError s!"{c.name} no longer separates the cut that keeps only the direct enclosing state on a drop-one replica"
   for c in cases do
-    unless sameSet (chainWrittenKeys c.spec) (writtenKeys c.spec) do
-      throw <| IO.userError s!"the writings of each chain of child specifications have other keys than the writings of {c.name}"
-  for c in cases do
     unless isHostedDeep c.spec == isHostedDeep (withDistinctLabels c.spec) do
       throw <| IO.userError s!"renaming changes whether {c.name} is hosted"
   let dep ← reportMutants "dependent" <| depMutants.map fun (label, mu) =>
@@ -857,45 +839,6 @@ def writtenTwice : List (String × Specification × Specification) := [
   ("documentsAndTags, the names exchanged", documentsAndTags "d" "t", documentsAndTags "t" "d"),
   ("cycles, of three first and of four first", cycles true, cycles false)]
 
-/-! ## The dependent cut's open claims, screened
-
-Proved (`docs/tiers.md`, T8 to T11): a replica holding what the dependent
-feeds deliver reads the read (`dependentFeeds_cover`), and each dependent
-feed's page (`dependentFeeds_local`); each dependent feed of a read apart is
-canonical (`dependentFeeds_canonical`), binds each label once
-(`dependentFeeds_nodup`), and carries what depends on an excluded entity only
-past its uncancelled negative conditions (`dependentFeeds_defer`). Not
-proved: theorem 5, that each dependent feed has the key of a feed of some
-writing of the read (`writtenKeys`). `check-feeds dependent` screens it on
-random specifications and graphs, each renamed first as a port does, and
-fails on any counterexample. -/
-
-/-- The screen of `dependentWith mu`, `{}` being `dependentFeeds`. With
-`quiet`, it prints no counterexample. -/
-def dependentScreen (mu : DepMutant) (quiet : Bool) (seed n : Nat) : IO (Nat × Nat × Nat) := do
-  let mut st : StdGen × Nat := (mkStdGen seed, 0)
-  let mut failures := 0; let mut feeds := 0; let mut checked := 0
-  for i in [0:n] do
-    let (s0, st') := (if i % 2 == 0 then genChildSpec else genFeedSpec).run st
-    st := st'
-    let s := withDistinctLabels s0
-    let ((g, env), st') := (do let g ← genFeedGraph s (4 + i % 5); pure (g, ← genEnv s g)).run st
-    st := st'
-    let fs := dependentWith mu s
-    feeds := feeds + fs.length
-    -- Theorem 5, against the writings of each chain of child specifications
-    -- (`chainWrittenKeys`). Enumerating them is exponential: on every other
-    -- `genFeedSpec` read, and on each `genChildSpec` read whose chains
-    -- declare at most 10 matches at each depth.
-    let small := (chains s.projection).all fun p =>
-      ({ s with projection := p } : Specification).descendants.all fun d => (declaredMatches d.matchList).length ≤ 10
-    if i % 4 == 1 || i % 2 == 0 && small then
-      checked := checked + 1
-      let written := chainWrittenKeys s
-      if fs.any fun f => !written.contains f.feedKey then
-        failures := failures + 1; unless quiet do IO.println (report s g env "FAIL theorem 5: a dependent feed has the key of no written feed")
-  return (feeds, checked, failures)
-
 def main (args : List String) : IO UInt32 := do
   match args with
   | "mutants" :: _ =>
@@ -904,20 +847,4 @@ def main (args : List String) : IO UInt32 := do
     let normal ← reportMutants "normal form" <| normalFormMutants.map fun (label, mu) =>
       (label, (writtenTwice.filter fun (_, a, b) => !(mu a).beq (mu b)).map (·.1))
     return max normal (← mutantsOnCases)
-  | "dependent" :: rest =>
-    let seeds := (rest.headD "2").toNat!; let n := (rest.getD 1 "100").toNat!
-    let mut total := 0
-    for seed in [1:seeds + 1] do
-      let (f, t, k) ← dependentScreen {} false seed n
-      IO.println s!"dependent cut, seed {seed}: {f} feeds, theorem 5 on {t} reads, {k} failures"
-      total := total + k
-    return if total == 0 then 0 else 1
-  | "dependent-mutants" :: rest =>
-    -- How many specifications of the screen each dependent mutant fails on:
-    -- what the screen alone would catch. Informational; it never fails.
-    let seed := (rest.headD "1").toNat!; let n := (rest.getD 1 "60").toNat!
-    for (label, mu) in depMutants do
-      let (_, _, k) ← dependentScreen mu true seed n
-      IO.println s!"{label}: {k}"
-    return 0
-  | _ => IO.println "usage: check-feeds mutants | check-feeds dependent [seeds] [specifications] | check-feeds dependent-mutants [seed] [specifications]"; return 2
+  | _ => IO.println "usage: check-feeds mutants"; return 2

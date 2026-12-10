@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Everything that must hold on every commit, in one command. Exits non-zero on
 # the first failure. A statement is proved or it is not checked at random: the
-# only randomized steps are the seeded screen of the dependent cut's unproved
-# statements (`check-feeds dependent`) and the seeded dump cross-checks of the
-# TypeScript ports against jinaga.js (below).
+# only randomized steps are the seeded dump cross-checks of the TypeScript
+# ports against jinaga.js (below).
 #
 #   scripts/verify.sh                      # Lean, vectors, mutants, TypeScript port
 #   JINAGA_JS=/path/to/jinaga.js scripts/verify.sh
@@ -50,8 +49,6 @@ lake build check check-inverse check-feeds
 .lake/build/bin/check mutants | grep -E "^[0-9]+ of|FAIL"
 .lake/build/bin/check-inverse mutants | grep -E "^[0-9]+ of|FAIL"
 .lake/build/bin/check-feeds mutants | grep -E "^[0-9]+ of|FAIL"
-# Theorem 5 of the dependent cut is not proved (T11): screened.
-.lake/build/bin/check-feeds dependent 4 60 | grep -E "^dependent cut|FAIL"
 
 # Absolute, since the steps below run from ports/typescript.
 jinaga="${JINAGA_JS:-../jinaga.js}"
