@@ -6379,10 +6379,10 @@ proved for `dependentFeeds`.**
    step is proved: `Specification.sameFeed_of_levelRel` (a form reads a
    level's existential conditions as one set, `LevelRel`, so a filter
    written on another match, or matches in another order, change no key).
-   The rest is a simulation, planned below. Still open after #165 T11, and
-   screened by `check-feeds dependent`. Proved in #165 T12
-   (`dependentFeeds_written`), without the simulation; the screen is
-   removed.
+   The rest was a simulation, planned below. It was still open after #165
+   T11, and screened by `check-feeds dependent`. #165 T12 has since proved
+   it (`dependentFeeds_written`), without the simulation, and removed the
+   screen.
 6. (Optional) each dependent excluding feed restricts today's.
 
 **Theorem 5: the plan of its proof** (2026-12-07; not started beyond its
@@ -7612,8 +7612,8 @@ order. Cover and linkage of the dependent cut are not proved: `Cover.lean`
 and `tierBy_linked` are stated for `dep = false`. Cover is checked on every
 feed vector. That the dependent cut's K is at most the written cut's, feed
 by feed, is measured on every corpus, not proved. Neither cover, canonicity of every
-dependent feed, nor joins of the dependent feeds of a forked read is proved;
-`check-feeds dependent` screens all three on 34,329 random writings apart
+dependent feed, nor joins of the dependent feeds of a forked read was proved
+at T7; `check-feeds dependent` screened all three on 34,329 random writings apart
 with no counterexample, and `docs/tiers.md` (T7, decisions) names the two
 invariants of the walk a proof of cover needs. T8 has since proved cover,
 T9 canonicity, and T12 theorem 5, which removed the screen. Neither cut delivers a
@@ -7729,9 +7729,9 @@ its scoping lemmas assumed it, but no step read it. It was removed from
 `dependent_partner`. Canonicity therefore needs no rootedness; cover still
 assumes it, as `feeds_cover` does.
 
-**Not proved, and screened.** Theorem 5, deferral (in the dependency form
-`violationsOn true` checks) and the page. `check-feeds dependent` now
-screens those three on random specifications renamed apart and random
+**Not proved at T9, and screened.** Theorem 5, deferral (in the dependency
+form `violationsOn true` checks) and the page. `check-feeds dependent` then
+screened those three on random specifications renamed apart and random
 graphs: seeds 1 to 4 of 60 specifications, 4,896 dependent feeds, theorem 5
 on 60 specifications without children, no failure, and no flag from the
 positional deferral check. The screen alone catches three of the eleven
@@ -7835,7 +7835,7 @@ which asks a tuple to bind `m`'s prefix, a weaker statement than
 `feeds_defer`. They now use `positionalHolds`, the theorem's conclusion,
 and every mutant is still caught.
 
-**Not proved.** Theorem 5: no shorter route was found than the simulation
+**Not proved at T10.** Theorem 5: no shorter route was found than the simulation
 planned above; T7's `LevelRel` relates a read's dependent feeds across
 writings, not a dependent feed to a written one, and T9's
 `dependent_partner` gives a written feed the dependent one keeps part of,
@@ -7843,12 +7843,12 @@ not one of the same key. The page: the filter step transfers through T8's
 `restrict`, but an excluding feed's own filters need their cuts inside its
 cut. Of the two closures that needs, `needed` closed under needing is
 `needs_closed`; that a cut keeps the matches each condition it keeps
-depends on (`priorMatches` closed under its entries) is not proved, nor the
+depends on (`priorMatches` closed under its entries) was not proved, nor the
 walk invariant assembling them (see `docs/tiers.md`, T10). Relabel and
-legal were not attempted. Theorem 5 and the page stay on `check-feeds
-dependent`; deferral came off it. (Superseded for the page: T11 proved it,
-and it came off the screen; for theorem 5, T12 proved it, through
-`LevelRel`, and removed the screen.)
+legal were not attempted. Theorem 5 and the page stayed on `check-feeds
+dependent`; deferral came off it. T11 has since proved the page and taken
+it off the screen; T12 has since proved theorem 5, through `LevelRel`, and
+removed the screen.
 
 **Closure (a) is needed.** A cut that keeps, for a condition, only the
 state of the match it is written in, not of every match enclosing it
@@ -7900,7 +7900,7 @@ the cut drops (`around_closed`, `trips_closed`), and what a needed unit
 needs is needed (`needed_trans`).
 
 **The screen lost nothing.** The page came off `check-feeds dependent`,
-which now screens theorem 5 only. On `dependent-mutants 1 60` the mutant
+which then screened theorem 5 only, until T12 removed it. On `dependent-mutants 1 60` the mutant
 counts were the same with and without the page. The vector
 `dependent-page-enclosing` and its mutant stay in `check-feeds mutants`.
 

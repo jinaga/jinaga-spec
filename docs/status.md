@@ -549,7 +549,8 @@ last checked; check the issue before acting on one.
   the excluding feed at its condition, whose cut is inside what comes
   before the filter (`Backs`, `excluding_backs`): closure (a) is
   `around_closed`, closure (b) `needed_trans`. The page came off
-  `check-feeds dependent`, which now screens theorem 5 only; the vector
+  `check-feeds dependent`, which then screened theorem 5 only (T12 has since
+  removed it); the vector
   `dependent-page-enclosing` and its mutant stay in `check-feeds mutants`.
   T11 did not prove theorem 5 (T12 has since proved it), relabel and
   legal, that renaming keeps a read hosted, or #155. Reads still cut as written. See

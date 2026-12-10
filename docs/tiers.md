@@ -1142,7 +1142,8 @@ children follow (`projectionFeeds_corr`).
   pass into its levels. `tierBy_linked` needs the cut hooked
   (`levelFeeds_hangs`): each kept match joins one kept before it or the
   context, again by the closure. Neither is proved here.
-  `check-feeds dependent` (run by `scripts/verify.sh`) screens all three
+  At T7, `check-feeds dependent` (then run by `scripts/verify.sh`; T12 has
+  since removed it) screened all three
   claims on random specifications apart (`genFeedSpec`, `genChildSpec`) and
   their apart reorderings, including those that reorder a level nested in
   a condition or a child specification's: on seeds 1 to 30, 500
@@ -1588,8 +1589,8 @@ Reads still cut as written.
   `m` and passes each of `m`'s negative conditions. Its proof needs the
   converse of `CutCovers`: every tuple of the cut `cutAt true …` passes the
   conditions of each needed match whose states it keeps. Cover needed only
-  the other direction, so no lemma of T8 gives it. Since proved in T10
-  (`dependentFeeds_defer`), without that converse; the positional form is
+  the other direction, so no lemma of T8 gives it. T9 did not prove it;
+  T10 has since proved it (`dependentFeeds_defer`), without that converse; the positional form is
   false of the dependent cut (`dependent-positional-deferral`), and holds of
   a hosted read, a tier's included, with only the givens bound
   (`dependentFeeds_defer_hosted`).
@@ -1597,43 +1598,44 @@ Reads still cut as written.
   needs `E`'s witnesses delivered, and a witness of a filter in `E` is
   delivered by the excluding feed at that condition only when that feed's
   cut is contained in `E`'s, which needs the matches a cut keeps to be closed
-  under the cuts of their own conditions. Plausible, not proved. Since proved
-  in T11 (`dependentFeeds_local`).
+  under the cuts of their own conditions. T9 did not prove it; T11 has since
+  proved it (`dependentFeeds_local`).
 * `buildFeeds_relabel` and `buildFeeds_legal` for the dependent cut, and the
   rest of the theorems stated on `buildFeeds` (T8's list).
 
 ### The screen
 
-`check-feeds dependent` (`CheckFeeds.lean`, run by `scripts/verify.sh` as
-`dependent 4 60`) draws specifications (`genFeedSpec`, `genChildSpec`),
-renames each apart, draws a graph (`genFeedGraph`) and givens (`genEnv`),
-and fails on any dependent feed with the key of no written feed of a
+At T9, `check-feeds dependent` (`CheckFeeds.lean`, then run by
+`scripts/verify.sh` as `dependent 4 60`) drew specifications (`genFeedSpec`,
+`genChildSpec`), renamed each apart, drew a graph (`genFeedGraph`) and givens
+(`genEnv`), and failed on any dependent feed with the key of no written feed of a
 writing (`writtenKeys`), any dependency-form deferral violation
 (`violationsOn true`), or any feed that reads otherwise on a replica of
 what the dependent feeds deliver (`pageHolds`, with no extra facts and with
 all). Theorem 5 enumerates the writings, too many with child
-specifications, so it is screened on every fourth specification, all
+specifications, so it was screened on every fourth specification, all
 without children. On seeds 1 to 4: 4,896 dependent feeds, theorem 5 on 60
 specifications, no failure, and no positional deferral flag. About 17
-seconds. Aimed at the eleven dependent mutants on seed 1, it catches three
+seconds. Aimed at the eleven dependent mutants on seed 1, it caught three
 (`check-feeds dependent-mutants 1 60`, which prints each mutant's count)
 ("a needed match without the states of its conditions", "only the
 condition's match of the unit, and those that enclose it", option 3); the
-vectors catch all eleven. Since T10 the screen no longer checks deferral,
-proved in T10 (`dependentFeeds_defer`); the positional form is false
+vectors caught all eleven. T10 has since proved deferral
+(`dependentFeeds_defer`) and taken it off the screen; the positional form is false
 (`dependent-positional-deferral`): the screen's positional flag saw no
 failure on its draws, where a generator aimed at the case finds one (T10).
-Since T12 the screen is removed: theorem 5, all it still checked, is proved.
+T12 has since proved theorem 5, all the screen still checked, and removed it.
 
 ### Is the dependent cut fit to replace `buildFeeds` for reads?
 
 Not yet. Theorem 5 is what a replicator needs to match a read's dependent
-feed to a rule's established feed, and it is checked, not proved. Deferral
-and the page are checked on every feed vector and screened, not proved.
-Since T10, deferral is proved in its dependency form, and positionally for
-a hosted read with only the givens bound; the page is still open.
-Since proved in T11 (`dependentFeeds_local`), and theorem 5 in T12
-(`dependentFeeds_written`).
+feed to a rule's established feed, and at T9 it was checked, not proved. At
+T9, deferral and the page were checked on every feed vector and screened,
+not proved. T10 has since proved deferral in its dependency form, and
+positionally for a hosted read with only the givens bound; T11 has since
+proved the page (`dependentFeeds_local`); T12 has since proved theorem 5
+(`dependentFeeds_written`), for some writing apart that reorders the read,
+not for the writings a rule's feeds are cut from (T12, "the rule side").
 What switching would change is listed under T8, as T10 left it.
 
 ### The hypotheses and their checks
@@ -1789,24 +1791,25 @@ relies on that unproved preservation.
   closures. The part of the feed so far that the unit needs is closed under
   needing: `needs_closed` proves it, for any list of matches without
   repeats that names no later match (`NoForward`), so for a nested level
-  too, which the walk scopes the same way. Open: a condition a cut keeps
+  too, which the walk scopes the same way. Open at T10: a condition a cut keeps
   has the matches it depends on kept by the same cut (`priorMatches` closed
   under its entries), and the assembly of the two into a walk invariant.
   A cut without the closure fails the page (`dependent-page-enclosing`,
-  below). Since proved in T11 (`dependentFeeds_local`).
+  below). T11 has since proved both and the page (`dependentFeeds_local`).
 * That `withDistinctLabels` preserves `Hosted` (above).
 * `buildFeeds_relabel` and `buildFeeds_legal` for the dependent cut: not
   attempted.
 
 ### The screen
 
-`check-feeds dependent` no longer checks deferral (jinaga-spec#106): it
-screens theorem 5 and the page.
+At T10, `check-feeds dependent` no longer checked deferral
+(jinaga-spec#106): it screened theorem 5 and the page. T12 has since
+removed it.
 
 * **The page on drop-one replicas.** The screen checked the page on two
   replicas: the feeds' facts alone, and the whole graph. A cut that loses an
   enclosing match's state fails only on a replica between the two, so it
-  now also checks, for each fact the feeds do not deliver, the whole graph
+  then also checked, for each fact the feeds do not deliver, the whole graph
   without that fact and its successors (`dropOnes`, `pageExtras`), in the
   screen and on every feed vector (`depCaseCatches`).
 * **A mutant that breaks closure (a).** "Within a unit, keep only the state
@@ -1875,9 +1878,10 @@ only the dependency form.
 
 ### Is the dependent cut fit to replace `buildFeeds` for reads?
 
-Not yet: theorem 5 and the page are checked, not proved. Deferral holds in
-the dependency form for every read, and positionally for a hosted read
-with the givens bound. The list under T8 is as T10 left it.
+Not at T10: theorem 5 and the page were checked, not proved. Deferral holds
+in the dependency form for every read, and positionally for a hosted read
+with the givens bound. T11 has since proved the page, and T12 theorem 5;
+see T12 for the list under T8 as it now stands.
 
 ### The hypotheses and their checks
 
@@ -1928,8 +1932,8 @@ still cut as written.
 
 ### The screen
 
-`check-feeds dependent` no longer checks the page (jinaga-spec#106): it
-screens theorem 5 only. `check-feeds mutants` keeps the vector
+At T11, `check-feeds dependent` no longer checked the page
+(jinaga-spec#106): it screened theorem 5 only, until T12 removed it. `check-feeds mutants` keeps the vector
 `dependent-page-enclosing` and its assertions: `dependentFeeds` meets the
 page on every replica checked, and the mutant without closure (a)
 (`keepsEnclosing := false`) fails on a drop-one replica, which meets
