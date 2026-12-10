@@ -6315,7 +6315,8 @@ not read.
 **Open: checked on every feed vector (37, the random ones included), not
 proved for `dependentFeeds`.**
 
-1. `feeds_cover`, same statement. It needs a restriction lemma: every
+1. `feeds_cover`, same statement. Proved in #165 T8 (`dependentFeeds_cover`;
+   renamed form T9, `dependentFeeds_cover_renamed`). It needed a restriction lemma: every
    solution of the feed so far restricts to a solution of `Cut.feed`, and the
    condition's level is scoped in the givens and the cut's labels. It also
    needs a chain-based `mem_buildFeeds`: with the parent pinned, a child's
