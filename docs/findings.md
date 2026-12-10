@@ -8052,6 +8052,57 @@ with `dependentFeeds_local`. Feed identities would change.
 **Still open.** Renaming of the candidate ("Open claims"). jinaga-spec#145
 for today's rule side.
 
+### Placement onto the givens (jinaga-spec#165, T14, 2026-12-10)
+
+**Proved.** `placeGivens_read`, `placeGivens_readsOf` and
+`placeGivens_reads` (`Proofs/PlaceGivens.lean`): a well-formed
+specification placed onto its givens (`Specification.placeGivens`) reads
+the same rows and results, in the same order and as often, child
+specifications included, on a graph that holds each fact once. `place_read`
+and `place_readsOf` prove the same for `Specification.place`, with no graph
+hypothesis. `placeGivens` places each level, then moves each top-level
+condition that names no match onto a gate bound to a given that the
+level's path conditions join and the condition names.
+
+**Measured, not proved.** Placement removes the products of conditions
+that name only givens, or that are written later than their earliest binder
+(examples 1, 1', 3 and 3'; vectors `placement-*`). On probe C (469 reads),
+the read that only today's pair admitted, `dependent-unestablished-writing`,
+is admitted by both once placed, and no read is lost.
+
+**False: "placed, the candidate pair admits every read today's pair
+admits".** `placement-team-alerts` (family 2) and T13's
+`productOnlyWhenCut` are admitted today and refused by the candidate pair,
+written or placed. In each, the product comes from a condition that names
+an unknown and is already on its earliest binder.
+
+**Rejected designs.** Each is a mutant caught by a named vector:
+
+* the latest binder, as `relocateConditions` places a condition;
+* one gate for every given (`reduceGivenConditions`), and a gate on a given
+  the level does not join, the first draft. `Rule.check` refused one random
+  rule of probe C for that draft;
+* moving a condition out of its existential condition
+  (`nested-condition-on-an-outer-match`).
+
+**`relocateConditions` is not placement.** On 3,340 shaken lists it agreed
+with `place` on 2,189. Where they differ at the top level (634), `place`
+puts a condition on its binder or on the first match, earlier than
+`relocateConditions`, which never moves one before where it is written. On
+the inverse vectors they differ on one list, `given-condition-lost`. The
+inverses are left as they are.
+
+**Observation: the store model can hold a fact twice.** `Graph.accepts`
+checks a batch for freshness against the store, and `isIdsUnique` lets a
+batch list one fact twice, so `Replicator.step` stores both copies, and
+every read reports that fact's rows twice. jinaga.js keys facts by hash.
+`placeGivens_read` assumes `(G.map (·.id)).Nodup`; the store-order theorems
+assume `Graph.IdsUnique`, which allows the copy.
+
+**Open.** That `placeGivens` keeps every descendant well formed, and
+apartness: `check-feeds mutants` checks it on every feed case, and no read
+of probe C lost it. The set version without the graph hypothesis.
+
 ## Where the proof effort went
 
 | file | what it proves |

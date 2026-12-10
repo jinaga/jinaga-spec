@@ -336,6 +336,12 @@ counts and correspondence mutants, and three of how a read is decided
 the rule has established feeds: jinaga-spec#144); each must fail some
 vector. A read vector's `readFeedCount` and `readChecked` must match too.
 
+A vector with `placedDependentRuleReadAdmitted` (jinaga-spec#165 T14) also
+places its share and its read onto the givens with `placeGivens`
+(`place-givens.ts`, the port of `JinagaSpec/PlaceGivens.lean`): the placed
+forms must equal the vector's `placedShare` and `placedRead`, and the
+candidate pair's decision on them must match.
+
 A rule's writing feeds are those of its share specification's normal form
 renamed apart and collapsed (`collapsed`, `content-proof.ts`; `connectedWritings`,
 `content-store.ts`), as `Rule.connectedWritings` takes them. A read's feeds are those of its specification renamed
