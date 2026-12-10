@@ -1536,7 +1536,7 @@ Reads still cut as written.
   the old `names` forms follow by `names_within_declared`. `Sub` keeps a
   feed's existential conditions in order as well as its matches' paths, so
   a kept feed declares no more than its partner (`Sub.declared`, through
-  `count_declared`). Scope is `walk_scoped`, the scoping half of T8's
+  `declaredMatches_perm'`). Scope is `walk_scoped`, the scoping half of T8's
   `LevelCtx`.
 
 ### Decisions, with their reasons
