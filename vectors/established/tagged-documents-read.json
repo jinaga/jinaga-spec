@@ -178,7 +178,66 @@
  "established": 3,
  "description":
  "The rule `documentsWithTags` and the read `taggedDocuments`, the document written before the tag (jinaga-spec#156, counterexample 1). Its feeds, {d, x} and {d !x, t}, are each shared, so it is admitted, cut as written or at what each condition depends on (`dependentReadAdmitted`).",
+ "dependentRuleReadAdmitted": true,
  "dependentReadFeedsText":
  ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",
   "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n    t: Tag [\n        t->group: Group = g\n    ]\n}\n"],
- "dependentReadAdmitted": true}
+ "dependentReadAdmitted": true,
+ "dependentEstablishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Deleted", "name": "x"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Deleted", "name": "x"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "d"}]}],
+       "exists": false}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Deleted", "name": "x"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "d"}]}],
+       "exists": false}]},
+    {"unknown": {"type": "Tag", "name": "t"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}]}

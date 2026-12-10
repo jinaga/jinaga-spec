@@ -297,6 +297,10 @@ structure EstablishedCase where
   /-- Whether the vector gives the read's feeds cut at what each condition
   depends on (`dependentFeeds`, jinaga-spec#156), and its admission with them. -/
   dependentRead : Bool := false
+  /-- Whether the vector gives the rule's dependent established feeds
+  (`Rule.dependentEstablished`, jinaga-spec#165 T13), and the admission of
+  the read's dependent feeds against them: the candidate pair. -/
+  dependentRule : Bool := false
   /-- The established feed mutants (`establishedMutants`) it must catch. -/
   catches : List String := []
 
@@ -339,12 +343,20 @@ def establishedCases : List EstablishedCase := [
     description := "The rule `documentsWithTags` and the read `taggedDocuments`, the document written before the tag (jinaga-spec#156, counterexample 1). Its feeds, {d, x} and {d !x, t}, are each shared, so it is admitted, cut as written or at what each condition depends on (`dependentReadAdmitted`)."
     rule := { share := documentsWithTags, user := none }
     read := some (taggedDocuments false)
-    dependentRead := true },
+    dependentRead := true
+    dependentRule := true },
   { name := "tagged-documents-tag-first-read"
     description := "The rule `documentsWithTags` and the same read with the tag written first, which its scope allows (jinaga-spec#156, counterexample 1). Cut as written, the deletion's excluding feed is {t, d, x}, which no feed of the rule corresponds to: the read is refused, though it reads nothing the rule does not share. Cut at what the deletion depends on, it is {d, x}, and the read is admitted (`dependentReadAdmitted`), as it is written the other way."
     rule := { share := documentsWithTags, user := none }
     read := some (taggedDocuments true)
-    dependentRead := true },
+    dependentRead := true
+    dependentRule := true },
+  { name := "dependent-unestablished-writing-rule"
+    description := "The rule that shares the read of the feed vector `dependent-unestablished-writing` (jinaga-spec#165, T12, T13): a project's tasks, unless done, and unless the sprint is frozen, given a plan for the project in the sprint. Cut at what each condition depends on, the read's feeds include the joined {t, d}. Today's rule establishes the feeds of its feedable writings, and every writing that cuts {t, d} also cuts the product {t, f}, so none has that key: the read's dependent feeds are refused (`dependentReadAdmitted`). The rule's own dependent cut, each feed kept when joined (`Rule.dependentFeeds`), establishes {t, d} and not {t, f}, so the read is refused only for its product, which no rule may establish: the pair admits nothing more than the joined feeds (`dependentRuleReadAdmitted` is false, and {t, d} is among `dependentEstablishedFeeds`)."
+    rule := { share := unestablishedWriting, user := none }
+    read := some unestablishedWriting
+    dependentRead := true
+    dependentRule := true },
   { name := "load-swapped-givens"
     description := "The rule `pairedDocuments`: a pair of groups and a document of each, each not deleted, symmetric in its givens. Its 6 writing feeds make 5 established feeds. The feed that stops at `x`'s deletion and the one that stops at `y`'s are one feed only with the givens `a` and `b` swapped, so they are two established feeds: the rule's user query reads `a`, and under the one a reader's given is `a`, under the other `b`. A loader that keeps one feed of each class of isomorphism, ignoring which of the rule's givens each given is, keeps 3."
     rule := { share := pairedDocuments, user := some firstGroupMembers }

@@ -318,6 +318,16 @@ them, and no two are one (`Rule.established_spec`). The same for the life of
 a policy: an implementation computes them once, when it loads the policy. -/
 def Rule.established (R : Rule) : List Specification := establish R.writingFeeds
 
+/-- Of the established feeds `es`, those the pre-checks leave for the
+requested feed `f` (`Rule.candidates`). -/
+def candidatesIn (es : List Specification) (f : Specification) : List Specification :=
+  es.filter fun e => f.countsAgree e && decide (f.request.size ≤ e.form.size) && f.histogramsAgree e
+
+/-- Some of the established feeds `es` is one with `f`: the shape test
+(`Rule.shares`), over any list of established feeds. -/
+def sharesIn (es : List Specification) (f : Specification) : Bool :=
+  (candidatesIn es f).any fun e => !(f.requestCorrespondences e).isEmpty
+
 /-- The established feeds the pre-checks leave for the requested feed `f`: the
 counts check (`Specification.countsAgree`), then the size check, the request
 (`Specification.request`, collapsed) no larger than the feed, then the
@@ -326,8 +336,7 @@ correspondence is computed to, none of them refusing one
 (`Rule.correspondences_candidates`). None when `f` has more facts than every
 established feed (`Rule.candidates_larger`). What a request costs is bounded
 by the established feeds alone (`Rule.request_cost`). -/
-def Rule.candidates (R : Rule) (f : Specification) : List Specification :=
-  R.established.filter fun e => f.countsAgree e && decide (f.request.size ≤ e.form.size) && f.histogramsAgree e
+def Rule.candidates (R : Rule) (f : Specification) : List Specification := candidatesIn R.established f
 
 /-- The ways the rule `R` may cover the feed `f`: for each established feed
 `f'` the pre-checks leave (`Rule.candidates`) and each correspondence of
@@ -351,8 +360,7 @@ def Rule.covers (R : Rule) (u : Option User) (f : Proof) (g : Graph) : Bool :=
 
 /-- Some established feed of the rule is one with `f`: the shape test,
 which reads no graph. -/
-def Rule.shares (R : Rule) (f : Specification) : Bool :=
-  (R.candidates f).any fun e => !(f.requestCorrespondences e).isEmpty
+def Rule.shares (R : Rule) (f : Specification) : Bool := sharesIn R.established f
 
 /-- The proof has a feed, and every feed is one with some rule's feed:
 the shape test, which reads no graph. A read that fails it is refused on
@@ -365,6 +373,49 @@ some rule covers each one; different feeds may be covered by different rules.
 A specification with no feeds is refused. -/
 def Policy.distributes (P : Policy) (u : Option User) (p : Proof) (g : Graph) : Bool :=
   !p.feeds.isEmpty && p.feeds.all fun f => P.rules.any (·.covers u f g)
+
+/-! ## The dependent cut on both sides: a candidate (jinaga-spec#165 T13)
+
+Nothing below is used by a handler or a decision above: reads are still cut
+as written (`Specification.feeds`), and a rule's feeds are still its
+feedable writings' (`Rule.writingFeeds`). These are the pair a switch to the
+dependent cut (jinaga-spec#156) would put in their place, together
+(`docs/tiers.md`, T13). -/
+
+/-- A specification's feeds cut at what each condition depends on
+(`dependentFeeds`), renamed first, as `Specification.feeds` cuts as written. -/
+def Specification.dependentCut (s : Specification) : List Specification :=
+  JinagaSpec.dependentFeeds (withDistinctLabels s)
+
+/-- The proof's feeds cut at what each condition depends on, each run with
+the facts the proof binds to its givens: the read side of the candidate, as
+`Proof.feeds` is today's. -/
+def Proof.dependentFeeds (p : Proof) : List Proof := p.spec.collapsed.dependentCut.map p.feedProof
+
+/-- **A rule's dependent feeds**: the feeds of its share specification,
+renamed apart and collapsed (`Specification.collapsed`, as a read is), cut
+at what each condition depends on, each kept when it is joined
+(`isJoined`, as `Specification.isFeedable` asks of every feed of a writing:
+not a product). The filter is per feed: a product the rule's specification
+cuts costs that feed only, not the rule's other feeds (vector
+`dependent-unestablished-writing`). No writing is enumerated: the dependent
+cut of two writings has the same keys (`Specification.dependentCut_reorders`). -/
+def Rule.dependentFeeds (R : Rule) : List Specification :=
+  R.share.collapsed.dependentCut.filter isJoined
+
+/-- A rule's dependent established feeds: one of each class of its dependent
+feeds (`establish`), as `Rule.established` is of its writing feeds. -/
+def Rule.dependentEstablished (R : Rule) : List Specification := establish R.dependentFeeds
+
+/-- Some dependent established feed of the rule is one with `f`: the shape
+test of `Rule.shares`, over the dependent established feeds. -/
+def Rule.dependentShares (R : Rule) (f : Specification) : Bool := sharesIn R.dependentEstablished f
+
+/-- The shape test of `Policy.shares`, of the candidate pair: the proof has a
+dependent feed, and every one is one with some rule's dependent established
+feed. -/
+def Policy.dependentShares (P : Policy) (p : Proof) : Bool :=
+  !p.dependentFeeds.isEmpty && p.dependentFeeds.all fun f => P.rules.any (·.dependentShares f.spec)
 
 /-! ## Content: the rules' own specifications (jinaga-spec#88) -/
 

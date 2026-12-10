@@ -729,6 +729,27 @@ def writingMutants : List (String × (Specification → Specification → Bool))
 def writingCaseCatches (mu : Specification → Specification → Bool) (c : FeedCase) : Bool :=
   [c.reordered, c.moved, c.rewritten].any fun o => o.any fun t => mu c.spec t != c.spec.isWritingOf t
 
+/-- Rule sides of the dependent cut (jinaga-spec#165 T13): each maps a rule's
+share specification to its dependent feeds, before `establish`. The first
+is `Rule.dependentFeeds`; the others are the plausible wrong ones. -/
+def ruleSideMutants : List (String × (Specification → List Specification)) := [
+  ("rule side: drop every feed of a rule with a product (per rule, as isFeedable drops a writing)", fun r =>
+    let d := r.collapsed.dependentCut; if d.all isJoined then d else []),
+  ("rule side: no collapse", fun r => r.dependentCut.filter isJoined),
+  ("rule side: cut the collapsed normal form, which need not be a writing", fun r =>
+    r.normalize.collapsed.dependentCut.filter isJoined),
+  ("rule side: cut as written, per feed", fun r => (writtenFeeds (withDistinctLabels r.collapsed)).filter isJoined),
+  ("rule side: no joinedness filter", fun r => r.collapsed.dependentCut),
+  ("rule side: today's, the feedable writings' written feeds", fun r => ({ share := r, user := none } : Rule).writingFeeds)]
+
+/-- A rule side caught on the read `s` and the rule that shares it, its share
+`r`: the statement of `Rule.dependentShares_read` fails (a joined, canonical
+dependent feed of the read that no established feed shares), or that of
+`Rule.dependentEstablished_spec` (an established feed that is not joined). -/
+def ruleSideCatches (mu : Specification → List Specification) (s r : Specification) : Bool :=
+  let est := establish (mu r)
+  (s.collapsed.dependentCut.any fun f => isJoined f && f.canonical && !sharesIn est f) || est.any (!isJoined ·)
+
 /-- The product-free, bridged feed vectors whose other writing gets
 `placedFeeds` of other keys: option B's dependent cut reads which end a path
 condition is written on (`documents-of-one-author`, `docs/findings.md`). -/
@@ -781,6 +802,19 @@ def mutantsOnCases : IO UInt32 := do
         (dependentFeeds c.spec).any (fun f => isJoined f && !keys.contains f.readKey) &&
         (dependentFeeds c.spec).all (fun f => (writtenKeys c.spec).contains f.feedKey) do
       throw <| IO.userError s!"{c.name} no longer separates theorem 5 from the rule's established feeds"
+    -- T13: the rule side cut from the rule's own dependent cut establishes it.
+    let R : Rule := { share := c.spec, user := none }
+    unless (dependentFeeds c.spec).all (fun f => !isJoined f || R.dependentShares f) &&
+        (dependentFeeds c.spec).any (fun f => isJoined f && !(R.writingFeeds.map Specification.readKey).contains f.readKey) do
+      throw <| IO.userError s!"{c.name}: the dependent rule side does not establish what today's misses"
+  -- T13: the rule side, on every feed case, the rule written as the read and in its other order.
+  for c in cases do
+    let rules := c.spec :: c.reordered.toList.map withDistinctLabels
+    for r in rules do
+      if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).dependentFeeds) c.spec r then
+        throw <| IO.userError s!"the dependent rule side fails its statement on {c.name}"
+  let ruleSide ← reportMutants "rule side" <| ruleSideMutants.map fun (label, mu) =>
+    (label, (cases.filter fun c => ruleSideCatches mu c.spec c.spec).map (·.name))
   for c in cases do
     unless isHostedDeep c.spec == isHostedDeep (withDistinctLabels c.spec) do
       throw <| IO.userError s!"renaming changes whether {c.name} is hosted"
@@ -818,7 +852,7 @@ def mutantsOnCases : IO UInt32 := do
       (label, (cases.filter (canonWritingCatches mu)).map (·.name))
   let writing ← reportMutants "writing check" <| writingMutants.map fun (label, mu) =>
     (label, (feedCases.filter (writingCaseCatches mu)).map (·.name))
-  return max (max (max (max (max (max feed walk) dep) placed) canon) canonWriting) writing
+  return max (max (max (max (max (max (max feed walk) dep) placed) canon) canonWriting) writing) ruleSide
 
 /-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
 rule and the rule written again (`writtenTwice`) get different ones. -/

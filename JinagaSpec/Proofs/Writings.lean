@@ -162,7 +162,7 @@ theorem Rule.covers_normalize (hs : R.share.normalize = R'.share.normalize) (hu 
 
 /-- **Whether a rule shares a feed is the same in every writing of it.** -/
 theorem Rule.shares_normalize (hs : R.share.normalize = R'.share.normalize) : R.shares = R'.shares := by
-  funext f; simp only [Rule.shares, Rule.candidates, Rule.established_normalize hs]
+  funext f; simp only [Rule.shares, Rule.established_normalize hs]
 
 /-- **A rule written again has the same established feeds**: its unknowns
 renamed legally, and the matches of every level and the conditions of every
