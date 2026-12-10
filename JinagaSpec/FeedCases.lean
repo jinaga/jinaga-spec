@@ -389,6 +389,19 @@ def feedCases : List FeedCase := [
     givens := [("g", 0)]
     graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Archived", [("folder", 1)]⟩,
       ⟨3, "Document", [("folder", 1)]⟩, ⟨4, "Tag", [("folder", 1)]⟩, ⟨5, "Removed", [("tag", 4)]⟩] },
+  { name := "dependent-positional-deferral-bound"
+    description := "A group's folders, each folder's documents unless archived, and the folder's tags unless removed (jinaga-spec#165, T10). Unlike `dependent-positional-deferral`, the archive names the document it is written on, so the read is forked (`isForked`). The tag does not need the document, so the dependent excluding feed at the removal holds {a, t, x} and does not bind `d`. With only the givens bound, every tuple leaves `d` unbound and passes the archive vacuously (`dependentFeeds_defer_tier`). Bound to the archived document as well, the environment makes that feed's tuple fail the archive: the positional statement needs the environment to bind only the givens."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Folder" [path [r "group" "Group"] "g"],
+       unknown "d" "Document" [path [r "folder" "Folder"] "a",
+         notExists [unknown "z" "Archived" [path [r "document" "Document"] "d"]]],
+       unknown "t" "Tag" [path [r "folder" "Folder"] "a",
+         notExists [unknown "x" "Removed" [path [r "tag" "Tag"] "t"]]]]
+      (.composite [.fact "document" "d", .fact "tag" "t"])
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Document", [("folder", 1)]⟩,
+      ⟨3, "Archived", [("document", 2)]⟩, ⟨4, "Tag", [("folder", 1)]⟩, ⟨5, "Removed", [("tag", 4)]⟩] },
   { name := "nested-level-reordered"
     description := "A group's items unless reviewed by a review that has a comment and an unretracted note, the two written in either order (jinaga-spec#156, from the review of T7: a reordering below the top level). The restoration's level holds two matches that do not name each other. Cut at what the retraction depends on, its excluding feed holds the note, not the comment, in either order of the level, so the reorderings that reverse that level keep the dependent keys. Cut as written, it holds the comment only when the comment is written first."
     source := "jinaga/jinaga-spec#156"

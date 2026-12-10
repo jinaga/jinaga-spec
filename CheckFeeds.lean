@@ -135,35 +135,33 @@ def mutants : List (String × Mutant) := [
 /-! ## Deferral
 
 A new client must not receive the details of an entity that is excluded by a
-negative condition, none of whose witnesses has any cancelling fact
-(`feeds_defer`). Each feed must be a feed of some descendant, binding only its
-labels, that carries no such details of the descendant's entities. Over the
-descendant's top level, joined: for each prefix `p` through a match `m`, and
-each negative condition of `m` that is witnessed at `p` and none of whose
-witnesses has a fact of any of its own negative conditions, no tuple of the
-feed binds `p` and goes on to a match after `m`.
-
-Cut at what each condition depends on (`dependentFeeds`, jinaga-spec#156), an
-entity is `m` with the matches it needs (`needed`), and its details are the
-matches after it that need it, directly or through others: a feed may join
-`m` to a match that does not need it, as the read itself does. -/
+negative condition, none of whose witnesses has any cancelling fact.
+`positionalHolds` is `feeds_defer`'s conclusion, which `buildFeeds` meets
+(`feeds_defer`) and the dependent cut meets of a tier's read with only the
+givens bound (`dependentFeeds_defer_tier`). Cut at what each condition depends
+on (`dependentFeeds`, jinaga-spec#156), it fails of other reads
+(`positionalMisses`): an entity is `m` with the matches it needs (`needed`),
+and its details are the matches after it that need it, directly or through
+others, so a feed may join `m` to a match that does not need it, as the read
+itself does. `violationsOn` checks that dependency form
+(`dependentFeeds_defer`) of the dependent mutants. -/
 
 def keyOn (names : List Name) (e : Env) : List (Option FactId) := names.map e
 
-/-- How many excluded, uncancelled prefixes of `d`'s matches the feed `f` carries
-past their match. A prefix binds the top-level matches through `m`, each with
-its positive conditions joined: those are part of the entity. Its details are
-the top-level matches after `m`, a child specification's included. -/
-def violationsOn (dep : Bool) (d : Specification) (G : Graph) (env : Env) (f : Specification) : Nat := Id.run do
+/-- How many excluded, uncancelled entities of `d`'s top level the feed `f`
+carries the details of. An entity binds a match `m` with the matches it needs,
+each with its positive conditions joined; its details are the top-level
+matches after `m` that need it, a child specification's included. -/
+def violationsOn (d : Specification) (G : Graph) (env : Env) (f : Specification) : Nat := Id.run do
   let ts := evalMatches G env f.matchList
   let fn := names f.matchList
   let ms := d.matchList
   let mut n := 0
   for i in [0:ms.length] do
     let m := ms[i]!
-    let pre := flatten (if dep then needed m (ms.take i) ++ [m] else ms.take (i + 1))
+    let pre := flatten (needed m (ms.take i) ++ [m])
     let after := (List.range ms.length).filter fun j =>
-      i < j && (!dep || (needed ms[j]! (ms.take j)).any (·.unknown.name == m.unknown.name))
+      i < j && (needed ms[j]! (ms.take j)).any (·.unknown.name == m.unknown.name)
     let later := names (flatten (after.map (ms[·]!)))
     if later.any fn.contains then
       for p in evalMatches G env (pre.map Match.paths) do
@@ -178,9 +176,9 @@ def violationsOn (dep : Bool) (d : Specification) (G : Graph) (env : Env) (f : S
 
 /-- How many feeds are not a feed of a descendant of `s`, binding only its
 labels, that carries none of its excluded, uncancelled entities' details. -/
-def deferViolations (dep : Bool) (s : Specification) (G : Graph) (env : Env) (feeds : List Specification) : Nat :=
+def deferViolations (s : Specification) (G : Graph) (env : Env) (feeds : List Specification) : Nat :=
   (feeds.filter fun f => !s.descendants.any fun d =>
-    (names f.matchList).all (declaredMatches d.matchList).contains && violationsOn dep d G env f == 0).length
+    (names f.matchList).all (declaredMatches d.matchList).contains && violationsOn d G env f == 0).length
 
 /-- `feeds_defer`'s conclusion as the theorem states it: each feed binds only
 labels of some descendant and, wherever it binds a label of a top-level match
@@ -196,8 +194,12 @@ def positionalHolds (s : Specification) (G : Graph) (env : Env) (feeds : List Sp
           (evalMatches G env f.matchList).all fun τ => (negativesOf (d.matchList.drop i |>.take 1)).all (passes τ)
 
 /-- The vectors on which the positional deferral `feeds_defer` proves of
-`buildFeeds` fails of `dependentFeeds` (`docs/findings.md`, T10). -/
-def positionalMisses : List String := ["dependent-positional-deferral"]
+`buildFeeds` fails of `dependentFeeds` (`docs/findings.md`, T10), each with the
+labels other than the givens its environment binds. The first is outside every
+tier; the second is forked, and fails only with `d` bound, which
+`dependentFeeds_defer_tier` rules out. -/
+def positionalMisses : List (String × List (Name × FactId)) :=
+  [("dependent-positional-deferral", []), ("dependent-positional-deferral-bound", [("d", 2)])]
 
 /-! ## The checks -/
 
@@ -236,7 +238,7 @@ def caughtOn (mu : Mutant) (s : Specification) (G : Graph) (env : Env) (B : List
   !coverHolds s G env (deliveredWith mu s G env) extra ||
     (buildFeedsWith mu s).any (fun f => !antitoneHolds f G B env) ||
     !pageHolds (buildFeedsWith mu s) s G env (deliveredWith mu s G env) extra ||
-    deferViolations false s G env (buildFeedsWith mu s) > 0
+    !positionalHolds s G env (buildFeedsWith mu s)
 
 /-- A feed case catches a mutant when, with no extra facts or with all of them,
 a replica of its feeds breaks a statement, or when, as the case's facts arrive
@@ -514,7 +516,7 @@ def depCaseCatches (mu : DepMutant) (c : FeedCase) : Bool :=
   [[], all].any (fun extra =>
     !coverHolds c.spec c.graph c.env (delivered c.graph) extra ||
       !pageHolds fs c.spec c.graph c.env (delivered c.graph) extra) ||
-    deferViolations true c.spec c.graph c.env fs > 0 ||
+    deferViolations c.spec c.graph c.env fs > 0 ||
     (List.range c.graph.length).any (fun k => fs.any fun f => !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env) ||
     (c.reordered.any fun t => !sameSet (keys c.spec) (keys t)) ||
     (c.spec.isApart && c.spec.reorderings.any fun t => t.isApart &&
@@ -661,7 +663,7 @@ def canonCaseCatches (mu : CanonMutant) (c : FeedCase) : Bool :=
   ([c.reordered, c.moved, c.rewritten].any fun o => o.any fun t => !sameSet (keys c.spec) (keys t)) ||
     cutsAProduct c.spec fs ||
     [[], c.graph.map (·.id)].any (fun extra => !coverHolds c.spec c.graph c.env delivered extra) ||
-    deferViolations false c.spec.inCanonOrder c.graph c.env fs > 0 ||
+    !positionalHolds c.spec.inCanonOrder c.graph c.env fs ||
     (isDependentCut c.spec (canonFeeds c.spec) && !isDependentCut c.spec fs)
 
 /-- A rule of an established vector catches a canonical order mutant when one
@@ -736,11 +738,15 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"dependentFeeds differs from the dependent mutant family on {c.name}"
     if depCaseCatches {} c then
       throw <| IO.userError s!"a statement fails of dependentFeeds on {c.name}"
-  for c in cases.filter (positionalMisses.contains ·.name) do
-    unless positionalHolds c.spec c.graph c.env (buildFeeds c.spec) do
+  for (name, bound) in positionalMisses do
+    let some c := cases.find? (·.name == name) | throw <| IO.userError s!"no feed case {name}"
+    let env : Env := fun n => (bound.lookup n).orElse fun _ => c.env n
+    unless positionalHolds c.spec c.graph env (buildFeeds c.spec) do
       throw <| IO.userError s!"feeds_defer fails of buildFeeds on {c.name}"
-    if positionalHolds c.spec c.graph c.env (dependentFeeds c.spec) then
+    if positionalHolds c.spec c.graph env (dependentFeeds c.spec) then
       throw <| IO.userError s!"the positional deferral now holds of dependentFeeds on {c.name}"
+    if bound.isEmpty == isForked c.spec then
+      throw <| IO.userError s!"{c.name}: the positional deferral fails of a tier's read only with a label bound but the givens"
   let dep ← reportMutants "dependent" <| depMutants.map fun (label, mu) =>
     (label, (cases.filter (depCaseCatches mu)).map (·.name))
   for c in cases do
