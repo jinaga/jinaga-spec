@@ -772,6 +772,15 @@ def mutantsOnCases : IO UInt32 := do
     unless isContextChain c.spec && pageOn (dependentFeeds c.spec) [6] && pageOn (writtenFeeds c.spec) [6] &&
         pageOn direct [] && !pageOn direct [6] && (pageExtras c.spec c.graph c.env (D direct)).any (!pageOn direct ·) do
       throw <| IO.userError s!"{c.name} no longer separates the cut that keeps only the direct enclosing state on a drop-one replica"
+  -- Theorem 5 gives a writing, not a feedable one: the rule that shares this
+  -- read establishes every feed `buildFeeds` cuts, but not a joined
+  -- dependent feed, which a writing `isFeedable` drops cuts as written.
+  for c in cases.filter (·.name == "dependent-unestablished-writing") do
+    let keys := ({ share := c.spec, user := none } : Rule).writingFeeds.map Specification.readKey
+    unless (buildFeeds c.spec).all (keys.contains ·.readKey) &&
+        (dependentFeeds c.spec).any (fun f => isJoined f && !keys.contains f.readKey) &&
+        (dependentFeeds c.spec).all (fun f => (writtenKeys c.spec).contains f.feedKey) do
+      throw <| IO.userError s!"{c.name} no longer separates theorem 5 from the rule's established feeds"
   for c in cases do
     unless isHostedDeep c.spec == isHostedDeep (withDistinctLabels c.spec) do
       throw <| IO.userError s!"renaming changes whether {c.name} is hosted"
