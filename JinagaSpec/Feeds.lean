@@ -439,6 +439,31 @@ def DistinctLabels (s : Specification) : Prop := (declaredMatches s.matchList).N
 `∀ d ∈ s.descendants, DistinctLabels d` (`isDistinctLabelsDeep_iff`). -/
 def isDistinctLabelsDeep (s : Specification) : Bool := s.descendants.all fun d => decide (declaredMatches d.matchList).Nodup
 
+/-- The first match of a condition's level has a path condition joining
+`host`, the match the condition is written on. -/
+def joinsHost (host : Name) : List Match → Bool
+  | .mk _ cs :: _ => cs.any fun | .path pc => pc.labelRight == host | _ => false
+  | [] => false
+
+mutual
+  /-- Each existential condition, at any depth, has a first match joining the
+  match it is written on (`Hosted`, `hostedMatches_iff`). A tier's levels are
+  (`LevelBy.hosted`). -/
+  def hostedMatches : List Match → Bool
+    | [] => true
+    | .mk u cs :: rest => hostedConditions u.name cs && hostedMatches rest
+
+  def hostedConditions (host : Name) : List Condition → Bool
+    | [] => true
+    | .path _ :: cs => hostedConditions host cs
+    | .existential _ ms :: cs => joinsHost host ms && hostedMatches ms && hostedConditions host cs
+end
+
+/-- Each descendant is hosted: the check of
+`∀ d ∈ s.descendants, Hosted d.matchList` (`isHostedDeep_iff`), the hypothesis
+of `dependentFeeds_defer_hosted`. -/
+def isHostedDeep (s : Specification) : Bool := s.descendants.all fun d => hostedMatches d.matchList
+
 mutual
   /-- Every match, at any depth, has a path condition. `jinaga.js` refuses a
   match that does not begin with one. -/

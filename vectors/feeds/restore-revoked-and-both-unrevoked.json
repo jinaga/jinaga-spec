@@ -408,6 +408,7 @@
          "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
          "labelRight": "e"}]}],
      "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}}],
+  "hosted": true,
   "feeds":
   [{"text":
     "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n    d: Delete [\n        d->event: Event = e\n    ]\n}\n",

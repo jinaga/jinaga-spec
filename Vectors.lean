@@ -369,6 +369,7 @@ def feedVector (c : FeedCase) : Json :=
       ("placedFeeds", Json.arr ((placedFeeds s).map inverseToJson).toArray),
       ("canonFeeds", Json.arr ((canonFeeds s).map inverseToJson).toArray),
       ("built", Lean.toJson (walkBuilt s)),
+      ("hosted", Json.bool (isHostedDeep c.spec)),
       ("delivered", Json.arr (((delivered s c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
       ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered ++ moved ++ rewritten ++ reorderings))]
 

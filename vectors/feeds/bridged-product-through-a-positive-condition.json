@@ -721,6 +721,7 @@
          "rolesLeft": [{"predecessorType": "Hub", "name": "hub"}],
          "labelRight": "h"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "hosted": true,
   "feeds":
   [{"text":
     "(g: Group) {\n    a: Author [\n        a->group: Group = g\n    ]\n    p: Profile [\n        p->author: Author = a\n    ]\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n    ]\n    d: Deleted [\n        d->message: Message = m\n    ]\n}\n",

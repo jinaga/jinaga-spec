@@ -37,7 +37,7 @@ import { deepStrictEqual } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { withDistinctLabels } from "./distinct-labels.ts";
+import { isHostedDeep, withDistinctLabels } from "./distinct-labels.ts";
 import { feedKey, feedKeyPairs, isApart, readKey } from "./established.ts";
 import { isReorderOf } from "./writings.ts";
 import { canonFeedsOf, isWritingOf } from "./canon-order.ts";
@@ -194,6 +194,11 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
     if (same) structural++;
     // 3. Cut at what each condition depends on.
     if (strict) {
+        // The hypothesis of `dependentFeeds_defer_hosted`, checked as the port checks it.
+        if (isHostedDeep(v.specification) !== v.expected.hosted) {
+            failures++;
+            console.log(`FAIL ${v.name}: isHostedDeep is not ${v.expected.hosted}`);
+        }
         const dependent = (s: any) => normalize(implementation.dependentFeedsOf(withDistinctLabels(structuredClone(s))));
         try { deepStrictEqual(dependent(v.specification), normalize(v.expected.dependentFeeds.map((f: any) => f.specification))); }
         catch { failures++; console.log(`FAIL ${v.name}: dependent feeds differ from the vector's`); }

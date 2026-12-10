@@ -54,6 +54,18 @@ const declaredInProjection = (projection: Projection): string[] => projection.ty
 export const isDistinctLabelsDeep = (specification: Specification): boolean =>
     descendants(specification as any).every(d => new Set(declared(d.matches as any)).size === declared(d.matches as any).length);
 
+/** The first match of a condition's level joins `host` (`joinsHost`, JinagaSpec/Feeds.lean). */
+const joinsHost = (host: string, matches: Match[]): boolean =>
+    matches.length > 0 && matches[0].conditions.some(c => c.type === "path" && c.labelRight === host);
+
+/** Each existential condition, at any depth, has a first match joining the match it is written on (`hostedMatches`). */
+const hostedMatches = (matches: Match[]): boolean => matches.every(m => m.conditions.every(c =>
+    c.type === "path" || (joinsHost(m.unknown.name, c.matches) && hostedMatches(c.matches))));
+
+/** Each descendant is hosted (`isHostedDeep`, JinagaSpec/Feeds.lean): the hypothesis of `dependentFeeds_defer_hosted`. */
+export const isHostedDeep = (specification: Specification): boolean =>
+    descendants(specification as any).every(d => hostedMatches(d.matches as any));
+
 export function withDistinctLabels(specification: Specification): Specification {
     const givens = specification.given.map(g => g.label.name);
     // Every name the specification declares, its givens' conditions included,

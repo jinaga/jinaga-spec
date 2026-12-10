@@ -123,6 +123,7 @@
      "given":
      [{"label": {"type": "User", "name": "p1"}, "conditions": []},
       {"label": {"type": "Channel", "name": "p2"}, "conditions": []}]}}],
+  "hosted": true,
   "feeds":
   [{"text":
     "(p1: User, p2: Channel) {\n    m: Message [\n        m->channel: Channel = p2\n    ]\n    rd: Read [\n        rd->message: Message = m\n        rd->user: User = p1\n    ]\n}\n",

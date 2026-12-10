@@ -552,6 +552,7 @@
    {"row": [8],
     "children":
     [[{"row": [11], "children": []}], [{"row": [12], "children": []}]]}],
+  "hosted": true,
   "feeds":
   [{"text":
     "(r: Restaurant) {\n    s: Server [\n        s->restaurant: Restaurant = r\n    ]\n    st: Terminated [\n        st->server: Server = s\n    ]\n}\n",

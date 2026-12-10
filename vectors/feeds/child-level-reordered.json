@@ -177,6 +177,7 @@
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "nestedResults":
   [{"row": [1], "children": [[{"row": [2, 5], "children": []}]]}],
+  "hosted": true,
   "feeds":
   [{"text":
     "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n}\n",

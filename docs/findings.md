@@ -6326,11 +6326,13 @@ proved for `dependentFeeds`.**
    for some reads (#165 T10, vector `dependent-positional-deferral`): an
    excluding feed at a later unit that does not need `m` drops `m` and
    sends what `m` excludes, with `env` binding only the givens. That read
-   is outside every tier (`tierErrorsBy true true` reports `joinsBefore` on
-   the archive `z`, which joins the folder, not the document it is written
-   on). For a read of a tier from T4 to T6 with only the givens bound, it
-   holds (`dependentFeeds_defer_tier`, #165 T10); with `env` binding `m`
-   too it does not, even forked (`dependent-positional-deferral-bound`).
+   is not hosted: the archive `z` joins the folder, not the document it is
+   written on (so it is in no tier either: `tierErrorsBy true true` reports
+   `joinsBefore` on `z`). For a hosted read, each condition's first match
+   joining the match it is written on, with only the givens bound, it holds
+   (`dependentFeeds_defer_hosted`, #165 T10); every tier's read is hosted
+   (`tierBy_hosted`). With `env` binding `m` too it does not, even forked
+   (`dependent-positional-deferral-bound`).
    The design study expected a failure; until T10 no vector showed one.
    The dependency statement `violationsOn` checks is proved for every read
    (`dependentFeeds_defer`, renamed form `dependentFeeds_defer_renamed`,
@@ -7725,11 +7727,13 @@ reorders to commute with `collapse` and `withDistinctLabels`.
 that binds a label of a top-level match `x` needing `m`, directly or
 through others, sends only tuples that pass each of `m`'s negative
 conditions. Renamed first: `dependentFeeds_defer_renamed`. And
-`feeds_defer`'s positional statement for a tier's read
-(`dependentFeeds_defer_tier`, `s.TierBy several forks`, decided by
-`isTierBy`) when the environment binds no label but the givens, which the
-givens' binding does (`bindGivens_none`); renamed first,
-`dependentFeeds_defer_tier_renamed`.
+`feeds_defer`'s positional statement for a hosted read
+(`dependentFeeds_defer_hosted`: every descendant `Hosted`, decided by
+`isHostedDeep`, each existential condition's first match joining the match
+it is written on) when the environment binds no label but the givens,
+which the givens' binding does (`bindGivens_none`); renamed first,
+`dependentFeeds_defer_hosted_renamed`. A tier's read is hosted
+(`tierBy_hosted`), so `dependentFeeds_defer_tier` is a one-line corollary.
 
 **How.** T9 expected to need the converse of `CutCovers`. It did not: a
 unit's block (`unitComp`, what the walk hands on for the unit) holds each
@@ -7742,47 +7746,59 @@ feed is its context, then the blocks of the units its unit needs, then
 what the unit declares (`excluding_prefix`), and `needed` is closed under
 needing within the matches before the unit (`needs_closed`). T9's
 `dependent_partner` gives the scope and nodup that turn a tuple of the feed
-into `Sat` of each block. For the positional form in a tier: a feed that
-binds a label of `m`'s level keeps `m`'s block (`dependentFeeds_keeps`);
-one that binds none leaves them all unbound, the environment binding only
-givens, and in a tier each condition's first match joins the match it is
-written on (`LevelBy.hosted`), so the condition has no witness. This is the
-reviewer's argument.
+into `Sat` of each block. For the positional form: a feed that binds a
+label of `m`'s level keeps `m`'s block (`dependentFeeds_keeps`); one that
+binds none leaves them all unbound, the environment binding only givens,
+and in a hosted read each condition's first match joins one of them, so
+the condition has no witness. This is the reviewer's argument, first
+stated for the tiers; the second review saw that the proof reads only
+hosting, and the hypothesis was narrowed to it.
 
-**Found: positional deferral is false of the dependent cut outside the
-tiers.** Vector `dependent-positional-deferral`: given a group, a folder
-`a` of it, a document `d` of the folder excluded by an archive of the
-folder, and a tag `t` of the folder excluded by its own removal. The
+**Found: positional deferral is false of the dependent cut for a read that
+is not hosted.** Vector `dependent-positional-deferral`: given a group, a
+folder `a` of it, a document `d` of the folder excluded by an archive of
+the folder, and a tag `t` of the folder excluded by its own removal. The
 dependent excluding feed at the removal is `{a, t, x}`: the tag does not
 need the document, so the cut drops it, and on a graph with the folder
 archived the feed sends the tag. `feeds_defer`'s statement fails with
 `env` binding the givens only. `buildFeeds`'s feed `{a, d, t, x}` holds the
-document's filter and passes. The read is in no tier: the archive's first
-match joins the folder, not its host (`tierErrorsBy true true`:
-`joinsBefore` on `z`).
+document's filter and passes. The read is not hosted: the archive's first
+match `z` joins the folder, not its host `d`; it is in no tier either. A
+read can be hosted and in no tier: `dependent-positional-deferral-hosted`,
+a group's folders unless archived and the group's tags unless removed, the
+tag joining only the given, meets the statement.
 
-**Found: in a tier, only with the givens bound.** Vector
+**Found: hosted, only with the givens bound.** Vector
 `dependent-positional-deferral-bound`: the same read with the archive
-written on the document (`z->document = d`), which is forked. With `env`
-binding `d` to the archived document too, the feed `{a, t, x}` reads `d`
-from the environment and fails the archive. A replicator binds only a
-read's givens, so the hypothesis is the ordinary case. `check-feeds
-mutants` asserts both vectors (`positionalMisses`, each with the labels its
-environment binds besides the givens).
+written on the document (`z->document = d`), which is hosted and forked.
+With `env` binding `d` to the archived document too, the feed `{a, t, x}`
+reads `d` from the environment and fails the archive. A replicator binds
+only a read's givens, so the hypothesis is the ordinary case. `check-feeds
+mutants` asserts the three vectors (`positionalMisses`, each with the labels
+its environment binds besides the givens).
 
-**The tiers.** T4 and T5: each later match of a level needs the one before
-it, so the dependency form already reaches every match after `m` in its
-level; not stated as a theorem, and covered with the givens bound by
-`dependentFeeds_defer_tier`. T6, givens bound: proved; before the proof
-the reviewer's targeted generator found no failure in 7,912 graphs over
-1,978 forked reads with the risky pair, and with joins that leave the
-tiers found 846 in 22,240 graphs (both reproduced on the branch). T6 with
-`m` bound, and reads outside the tiers: false, as above.
-`canonFeeds_defer` and `feeds_defer_renamed`, the theorems that use
-`feeds_defer`, are stated for any environment; for a tier's read bound by
-its givens their dependent restatement is `dependentFeeds_defer_tier`, and
-nothing is lost there. Outside that case a switch keeps only the dependency
-form.
+**The tiers.** T4 and T5: an unproved argument claims the positional
+statement for any environment. A later match of a level joins only the one
+before it, so each match after `m` in its level needs `m`, and a child
+specification's feeds keep the parent's feed, `m` included, as their
+context. The reviewer checked a T4 read whose child `t` joins `a`, with `d`
+bound: the child's feed is `[a, d, t]`, and the statement holds. With only
+the givens bound, `dependentFeeds_defer_tier` covers these tiers. T6, givens
+bound: proved; before the proof the reviewer's targeted generator found no
+failure in 7,912 graphs over 1,978 forked reads with the risky pair, and
+with joins that leave the tiers found 846 in 22,240 graphs (both reproduced
+on the branch). T6 with `m` bound, and reads that are not hosted: false, as
+above. `canonFeeds_defer` and `feeds_defer_renamed`, the theorems that use
+`feeds_defer`, are stated for any environment; for a hosted read bound by
+its givens their dependent restatement is `dependentFeeds_defer_hosted`,
+and nothing is lost there. Outside that case a switch keeps only the
+dependency form.
+
+**Renaming.** The renamed forms take hosting (or the tier) of the renamed
+read. That `withDistinctLabels` preserves it is not proved; `isHostedDeep`
+agrees before and after renaming on every feed case (`check-feeds
+mutants`), and the TypeScript T6 runner checks `isForked` before renaming.
+This is a gap once reads switch to the dependent cut.
 
 **A weaker check gated the feed mutants.** `caughtOn` and
 `canonCaseCatches` caught `buildFeeds`' mutants with `violationsOn false`,

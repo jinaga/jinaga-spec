@@ -87,6 +87,7 @@
   "nestedResults":
   [{"row": [3], "children": [[{"row": [4], "children": []}]]},
    {"row": [6], "children": [[]]}],
+  "hosted": true,
   "feeds":
   [{"text": "(b: Blog) {\n    p: Post [\n        p->blog: Blog = b\n    ]\n}\n",
     "specification":

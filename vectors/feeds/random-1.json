@@ -374,6 +374,7 @@
          "rolesLeft": [{"predecessorType": "C", "name": "c"}],
          "labelRight": "u1"}]}],
      "given": [{"label": {"type": "R", "name": "p1"}, "conditions": []}]}}],
+  "hosted": false,
   "feeds":
   [{"text":
     "(p1: R) {\n    u1: C [\n        u1->r: R = p1\n    ]\n    e958: A [\n        e958->r: R = p1\n    ]\n    e959: B [\n        e959->r: R = p1\n        e959->c: C = u1\n    ]\n    e960: B [\n        e960->r: R = p1\n    ]\n}\n",

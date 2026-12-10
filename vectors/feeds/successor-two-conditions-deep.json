@@ -124,6 +124,7 @@
          "rolesLeft": [{"predecessorType": "Hide", "name": "hide"}],
          "labelRight": "h"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "hosted": true,
   "feeds":
   [{"text":
     "(g: Group) {\n    d: Document [\n        d = g->document: Document\n    ]\n    f: Flag [\n        f = d->flag: Flag\n    ]\n    h: Hide [\n        h = f->hide: Hide\n    ]\n    u: Unhide [\n        u->hide: Hide = h\n    ]\n}\n",

@@ -552,6 +552,7 @@
              "labelRight": "t"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "hosted": false,
   "feeds":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    d: Document [\n        d->folder: Folder = a\n    ]\n    z: Archived [\n        z->folder: Folder = a\n    ]\n}\n",

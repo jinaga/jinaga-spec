@@ -402,6 +402,18 @@ def feedCases : List FeedCase := [
     givens := [("g", 0)]
     graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Document", [("folder", 1)]⟩,
       ⟨3, "Archived", [("document", 2)]⟩, ⟨4, "Tag", [("folder", 1)]⟩, ⟨5, "Removed", [("tag", 4)]⟩] },
+  { name := "dependent-positional-deferral-hosted"
+    description := "A group's folders unless archived, and the group's tags unless removed (jinaga-spec#165, T10). Each condition's first match joins the match it is written on, so the read is hosted (`isHostedDeep`), but the tag joins only the given, so it is in no tier (`isForked` is false). The tag does not need the folder, so the dependent excluding feed at the removal holds {g, b, x} and does not bind `a`. With only the givens bound, every tuple of a feed that binds the tag and not the folder leaves `a` unbound and passes the archive vacuously: the positional deferral holds (`dependentFeeds_defer_hosted`)."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Folder" [path [r "group" "Group"] "g",
+         notExists [unknown "z" "Archived" [path [r "folder" "Folder"] "a"]]],
+       unknown "b" "Tag" [path [r "group" "Group"] "g",
+         notExists [unknown "x" "Removed" [path [r "tag" "Tag"] "b"]]]]
+      (.composite [.fact "folder" "a", .fact "tag" "b"])
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Archived", [("folder", 1)]⟩,
+      ⟨3, "Tag", [("group", 0)]⟩, ⟨4, "Removed", [("tag", 3)]⟩] },
   { name := "nested-level-reordered"
     description := "A group's items unless reviewed by a review that has a comment and an unretracted note, the two written in either order (jinaga-spec#156, from the review of T7: a reordering below the top level). The restoration's level holds two matches that do not name each other. Cut at what the retraction depends on, its excluding feed holds the note, not the comment, in either order of the level, so the reorderings that reverse that level keep the dependent keys. Cut as written, it holds the comment only when the comment is written first."
     source := "jinaga/jinaga-spec#156"

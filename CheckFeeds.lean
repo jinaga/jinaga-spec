@@ -195,9 +195,9 @@ def positionalHolds (s : Specification) (G : Graph) (env : Env) (feeds : List Sp
 
 /-- The vectors on which the positional deferral `feeds_defer` proves of
 `buildFeeds` fails of `dependentFeeds` (`docs/findings.md`, T10), each with the
-labels other than the givens its environment binds. The first is outside every
-tier; the second is forked, and fails only with `d` bound, which
-`dependentFeeds_defer_tier` rules out. -/
+labels other than the givens its environment binds. The first is not hosted
+(`isHostedDeep`: the archive joins the folder, not its host); the second is,
+and fails only with `d` bound, which `dependentFeeds_defer_hosted` rules out. -/
 def positionalMisses : List (String × List (Name × FactId)) :=
   [("dependent-positional-deferral", []), ("dependent-positional-deferral-bound", [("d", 2)])]
 
@@ -745,8 +745,14 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"feeds_defer fails of buildFeeds on {c.name}"
     if positionalHolds c.spec c.graph env (dependentFeeds c.spec) then
       throw <| IO.userError s!"the positional deferral now holds of dependentFeeds on {c.name}"
-    if bound.isEmpty == isForked c.spec then
-      throw <| IO.userError s!"{c.name}: the positional deferral fails of a tier's read only with a label bound but the givens"
+    if bound.isEmpty == isHostedDeep c.spec then
+      throw <| IO.userError s!"{c.name}: the positional deferral fails of a hosted read only with a label bound but the givens"
+  for c in cases.filter (·.name == "dependent-positional-deferral-hosted") do
+    unless isHostedDeep c.spec && !isForked c.spec && positionalHolds c.spec c.graph c.env (dependentFeeds c.spec) do
+      throw <| IO.userError s!"{c.name} is not a hosted read outside the tiers on which the positional deferral holds"
+  for c in cases do
+    unless isHostedDeep c.spec == isHostedDeep (withDistinctLabels c.spec) do
+      throw <| IO.userError s!"renaming changes whether {c.name} is hosted"
   let dep ← reportMutants "dependent" <| depMutants.map fun (label, mu) =>
     (label, (cases.filter (depCaseCatches mu)).map (·.name))
   for c in cases do

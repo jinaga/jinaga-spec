@@ -96,6 +96,7 @@
              "labelRight": "t"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Root", "name": "p1"}, "conditions": []}]}}],
+  "hosted": true,
   "feeds":
   [{"text":
     "(p1: Root) {\n    t: Task [\n        t->root: Root = p1\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",

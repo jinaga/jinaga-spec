@@ -14,13 +14,15 @@ A tuple at which every match of the block holds (`Sat`) passes each condition
 of every unit `x` needs (`walk_closed`): an excluding feed's cut keeps the
 blocks of the units its unit needs, and `needed` is closed under needing.
 
-`dependentFeeds_defer_tier`: of a tier's read, with only the givens bound,
-the positional statement `feeds_defer` makes of `buildFeeds`. A feed that
-binds a label of `m` keeps `m`'s block (`dependentFeeds_keeps`); one that
-binds none leaves `m`'s level unbound, and in a tier a condition's first
-match joins the match it is written on (`Hosted`), so it has no witness.
-Outside the tiers, or with another label bound, the positional statement is
-false of this cut (`dependent-positional-deferral`,
+`dependentFeeds_defer_hosted`: of a hosted read, each condition's first match
+joining the match it is written on (`Hosted`, decided by `isHostedDeep`), with
+only the givens bound, the positional statement `feeds_defer` makes of
+`buildFeeds`. A feed that binds a label of `m` keeps `m`'s block
+(`dependentFeeds_keeps`); one that binds none leaves `m`'s level unbound, so
+each of `m`'s conditions has no witness. A tier's read is hosted
+(`tierBy_hosted`). Of a read that is not hosted, or with another label bound,
+the positional statement can fail of this cut (`dependent-positional-deferral`,
+whose archive joins the folder rather than its host;
 `dependent-positional-deferral-bound`).
 -/
 namespace JinagaSpec
@@ -215,8 +217,9 @@ theorem needs_closed {D A L post : List Match} {z : Match} (hnd : D.Nodup) (hf :
     exact key ((by simpa [eD] using r2 : ReachIn D z x).trans (by simp [hD]) r1) (by
       rcases List.mem_append.1 (this ▸ (by simp : m ∈ a ++ m :: b)) with h | h <;> simp [h])
 
-/-- `F` keeps the block of each match that a match whose labels it binds
-needs: what `dependentFeeds_defer` asks of a feed of the matches `D`. -/
+/-- `F` keeps the block of each match `m` before a match `x` whose labels it
+binds, when `x` needs `m` or `F` binds a label of `m` itself: what
+`dependentFeeds_keeps` asks of a feed of the matches `D`. -/
 def KeepsNeeded (D F : List Match) : Prop :=
   ∀ a m b x c, D = a ++ m :: b ++ x :: c → (m ∈ needed x (a ++ m :: b) ∨ ∃ y ∈ names (flatten [m]), y ∈ names F) →
     (∃ y ∈ names (flatten [x]), y ∈ names F) → ∃ B ∈ unitComp m, Sub B F
@@ -374,8 +377,8 @@ conditions. So a new client is not sent what depends on an entity excluded by
 a fact that nothing has tried to cancel, a child specification's facts
 included. A feed may join `m` to a match that does not need it, as the read
 does: the positional `feeds_defer` does not hold of this cut for every read
-(`docs/findings.md`, `dependent-positional-deferral`); it does of a tier's
-(`dependentFeeds_defer_tier`). -/
+(`docs/findings.md`, `dependent-positional-deferral`); it does of a hosted
+read with only the givens bound (`dependentFeeds_defer_hosted`). -/
 theorem dependentFeeds_defer {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) (G : Graph) (env : Env) :
     ∀ f ∈ dependentFeeds s, ∃ d ∈ s.descendants, (∀ y ∈ names f.matchList, y ∈ declaredMatches d.matchList) ∧
@@ -446,6 +449,57 @@ theorem Hosted.negatives {ms : List Match} (h : Hosted ms) : ∀ ns ∈ negative
       simp only [names, List.map_cons, List.map_append, List.mem_cons, List.mem_append]
       exact .inr (.inr hx)
 
+theorem joinsHost_iff {h : Name} {ms : List Match} :
+    joinsHost h ms = true ↔ ∃ n rest pc, ms = n :: rest ∧ .path pc ∈ n.conditions ∧ pc.labelRight = h := by
+  match ms with
+  | [] => simp [joinsHost]
+  | .mk u cs :: rest =>
+    simp only [joinsHost, List.any_eq_true, List.cons.injEq]
+    constructor
+    · rintro ⟨c, hc, hj⟩
+      cases c with
+      | path pc => exact ⟨_, _, pc, ⟨rfl, rfl⟩, hc, by simpa using hj⟩
+      | existential => simp at hj
+    · rintro ⟨n, _, pc, ⟨rfl, rfl⟩, hc, rfl⟩
+      exact ⟨_, hc, by simp⟩
+
+mutual
+  /-- **`hostedMatches` decides `Hosted`.** -/
+  theorem hostedMatches_iff : ∀ ms : List Match, hostedMatches ms = true ↔ Hosted ms
+    | [] => by simp [hostedMatches]; exact .nil
+    | .mk u cs :: rest => by
+      rw [hostedMatches, Bool.and_eq_true, hostedConditions_iff u.name cs, hostedMatches_iff rest]
+      constructor
+      · rintro ⟨h, hr⟩
+        exact .cons (fun e ns hm => (h e ns hm).1) (fun e ns hm => (h e ns hm).2) hr
+      · intro h
+        cases h with
+        | cons hc hj hr => exact ⟨fun e ns hm => ⟨hc e ns hm, hj e ns hm⟩, hr⟩
+
+  theorem hostedConditions_iff (h : Name) : ∀ cs : List Condition, hostedConditions h cs = true ↔
+      ∀ e ns, .existential e ns ∈ cs → Hosted ns ∧ ∃ n rest pc, ns = n :: rest ∧ .path pc ∈ n.conditions ∧
+        pc.labelRight = h
+    | [] => by simp [hostedConditions]
+    | .path _ :: cs => by simp [hostedConditions, hostedConditions_iff h cs]
+    | .existential e ms :: cs => by
+      rw [hostedConditions, Bool.and_eq_true, Bool.and_eq_true, joinsHost_iff, hostedMatches_iff ms,
+        hostedConditions_iff h cs]
+      constructor
+      · rintro ⟨⟨hj, hm⟩, hr⟩ e' ns hmem
+        rcases List.mem_cons.1 hmem with he | hmem
+        · obtain ⟨rfl, rfl⟩ := Condition.existential.inj he
+          exact ⟨hm, hj⟩
+        · exact hr e' ns hmem
+      · intro hall
+        obtain ⟨hm, hj⟩ := hall e ms (.head _)
+        exact ⟨⟨hj, hm⟩, fun e' ns hmem => hall e' ns (.tail _ hmem)⟩
+end
+
+/-- **`isHostedDeep` decides that every descendant is hosted.** -/
+theorem isHostedDeep_iff (s : Specification) :
+    isHostedDeep s = true ↔ ∀ d ∈ s.descendants, Hosted d.matchList := by
+  simp only [isHostedDeep, List.all_eq_true, hostedMatches_iff]
+
 /-- A label of the flattened matches is one of a match's, flattened. -/
 theorem mem_names_flatten_split {y : Name} {b : List Match} (h : y ∈ names (flatten b)) :
     ∃ b1 x c, b = b1 ++ x :: c ∧ y ∈ names (flatten [x]) := by
@@ -470,18 +524,20 @@ theorem evalMatches_level_unbound {τ : Env} {n : Match} {rest : List Match} {pc
   have := hall (.path pc) (List.mem_filter.2 ⟨mem_flattenConditions_keep.2 ⟨hpc, rfl⟩, rfl⟩)
   simp [holds, PathCondition.holds, Env.bind, hne, hn] at this
 
-/-- **The dependent cut defers, positionally, a tier's read.** For a read of a
-tier from the fourth to the sixth (`s.TierBy several forks`, decided by
-`isTierBy`), with an environment that binds no label but the givens, each
+/-- **The dependent cut defers, positionally, a hosted read.** For a read each
+of whose existential conditions, at any depth and in every descendant, has a
+first match joining the match it is written on (`Hosted`, decided by
+`isHostedDeep`), with an environment that binds no label but the givens, each
 dependent feed is a feed of some descendant, binding only labels it declares,
 and if it binds a label of a top-level match after `m` (with its positive
 conditions joined), each of its tuples passes each of `m`'s negative
 conditions: `feeds_defer`'s statement. A feed that binds a label of `m` keeps
 `m`'s block (`dependentFeeds_keeps`); one that does not leaves every match of
 `m`'s level unbound, and each condition's first match joins one of them. -/
-theorem dependentFeeds_defer_tier {several forks : Bool} {s : Specification}
+theorem dependentFeeds_defer_hosted {s : Specification}
     (hwf : ∀ d ∈ s.descendants, WellFormed d) (hd : ∀ d ∈ s.descendants, DistinctLabels d)
-    (ht : s.TierBy several forks) (G : Graph) {env : Env} (henv : ∀ x, x ∉ s.given.map (·.name) → env x = none) :
+    (hh : ∀ d ∈ s.descendants, Hosted d.matchList) (G : Graph) {env : Env}
+    (henv : ∀ x, x ∉ s.given.map (·.name) → env x = none) :
     ∀ f ∈ dependentFeeds s, ∃ d ∈ s.descendants, (∀ y ∈ names f.matchList, y ∈ declaredMatches d.matchList) ∧
       ∀ a m b, d.matchList = a ++ m :: b → (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
         ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns := by
@@ -492,8 +548,7 @@ theorem dependentFeeds_defer_tier {several forks : Bool} {s : Specification}
   by_cases hb : ∃ y ∈ names (flatten [m]), y ∈ names f.matchList
   · exact h2 a m b1 x c (by simp [e]) (.inr hb) ⟨y, hyx, hy⟩ τ hτ ns hns
   have hm : m ∈ d.matchList := by simp [e]
-  obtain ⟨h, hh, n, rest, pc, rfl, hpc, rfl⟩ :=
-    ((tierBy_descendants .nil (fun _ _ => Hosted.append) LevelBy.hosted ht d hdd).of_mem hm).negatives ns hns
+  obtain ⟨h, hh, n, rest, pc, rfl, hpc, rfl⟩ := ((hh d hdd).of_mem hm).negatives ns hns
   have hgiv : pc.labelRight ∉ s.given.map (·.name) := by
     obtain ⟨p, -, rfl⟩ := List.mem_map.1 hdd
     exact wellNamed_declared _ _ (hwf _ hdd).wellNamed _
@@ -508,8 +563,25 @@ theorem dependentFeeds_defer_tier {several forks : Bool} {s : Specification}
   exact (List.nodup_append.1 (nodup_within (within_level [m]) hnd)).2.2 _ (by rwa [names_level]) _
     (List.mem_flatMap.2 ⟨_, hns, by obtain ⟨_, _⟩ := n; simp [declaredMatches]⟩)
 
+/-- **Every descendant of a tier is hosted**, so a tier's read
+(`s.TierBy several forks`, decided by `isTierBy`) meets
+`dependentFeeds_defer_hosted`'s hypothesis. -/
+theorem tierBy_hosted {several forks : Bool} {s : Specification} (ht : s.TierBy several forks) :
+    ∀ d ∈ s.descendants, Hosted d.matchList :=
+  tierBy_descendants .nil (fun _ _ => Hosted.append) LevelBy.hosted ht
+
+/-- **The dependent cut defers, positionally, a tier's read** from the fourth
+to the sixth (`isTierBy`), with only the givens bound. -/
+theorem dependentFeeds_defer_tier {several forks : Bool} {s : Specification}
+    (hwf : ∀ d ∈ s.descendants, WellFormed d) (hd : ∀ d ∈ s.descendants, DistinctLabels d)
+    (ht : s.TierBy several forks) (G : Graph) {env : Env} (henv : ∀ x, x ∉ s.given.map (·.name) → env x = none) :
+    ∀ f ∈ dependentFeeds s, ∃ d ∈ s.descendants, (∀ y ∈ names f.matchList, y ∈ declaredMatches d.matchList) ∧
+      ∀ a m b, d.matchList = a ++ m :: b → (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
+        ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns :=
+  dependentFeeds_defer_hosted hwf hd (tierBy_hosted ht) G henv
+
 /-- The environment a caller's facts give the givens binds no other label, as
-`dependentFeeds_defer_tier` asks. -/
+`dependentFeeds_defer_hosted` asks. -/
 theorem bindGivens_none (s : Specification) (facts : List FactId) :
     ∀ x, x ∉ s.given.map (·.name) → s.bindGivens facts x = none := fun x hx => by
   rw [Specification.bindGivens]
@@ -524,16 +596,16 @@ theorem bindGivens_none (s : Specification) (facts : List FactId) :
       simp only [List.zip_cons_cons, List.lookup, hxg]
       exact ih fs fun h => hx (.tail _ h)
 
-/-- `dependentFeeds_defer_tier` of the read renamed first, as a port builds its
-feeds, the tier checked of the renamed read (`isTierBy`). -/
-theorem dependentFeeds_defer_tier_renamed {several forks : Bool} {s : Specification}
-    (hwf : ∀ d ∈ s.descendants, WellFormed d) (ht : (withDistinctLabels s).TierBy several forks) (G : Graph)
-    {env : Env} (henv : ∀ x, x ∉ s.given.map (·.name) → env x = none) :
+/-- `dependentFeeds_defer_hosted` of the read renamed first, as a port builds
+its feeds, hosting checked of the renamed read (`isHostedDeep`). -/
+theorem dependentFeeds_defer_hosted_renamed {s : Specification}
+    (hwf : ∀ d ∈ s.descendants, WellFormed d) (hh : ∀ d ∈ (withDistinctLabels s).descendants, Hosted d.matchList)
+    (G : Graph) {env : Env} (henv : ∀ x, x ∉ s.given.map (·.name) → env x = none) :
     ∀ f ∈ dependentFeeds (withDistinctLabels s), ∃ d ∈ (withDistinctLabels s).descendants,
       (∀ y ∈ names f.matchList, y ∈ declaredMatches d.matchList) ∧
       ∀ a m b, d.matchList = a ++ m :: b → (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
         ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns :=
-  dependentFeeds_defer_tier (withDistinctLabels_descendants_wellFormed hwf) (withDistinctLabels_distinct s) ht G henv
+  dependentFeeds_defer_hosted (withDistinctLabels_descendants_wellFormed hwf) (withDistinctLabels_distinct s) hh G henv
 
 /-- `dependentFeeds_defer` of the read renamed first, as a port builds its
 feeds: each descendant well formed is enough. -/

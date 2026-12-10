@@ -228,6 +228,7 @@
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "g"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "hosted": true,
   "feeds":
   [{"text":
     "(g: Group) {\n    d: E2 [\n        d->group: Group = g\n    ]\n    x: E3 [\n        x->e2: E2 = d\n    ]\n}\n",
