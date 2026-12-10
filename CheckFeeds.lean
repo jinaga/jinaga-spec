@@ -798,7 +798,9 @@ graphs, each renamed first as a port does, and fails on any counterexample.
 It also counts, without failing, the feeds that the positional deferral
 check (`violationsOn false`) flags. -/
 
-def dependentScreen (seed n : Nat) : IO (Nat × Nat × Nat) := do
+/-- The screen of `dependentWith mu`, `{}` being `dependentFeeds`. With
+`quiet`, it prints no counterexample. -/
+def dependentScreen (mu : DepMutant) (quiet : Bool) (seed n : Nat) : IO (Nat × Nat × Nat) := do
   let mut st : StdGen × Nat := (mkStdGen seed, 0)
   let mut failures := 0; let mut positional := 0; let mut feeds := 0
   for i in [0:n] do
@@ -807,17 +809,17 @@ def dependentScreen (seed n : Nat) : IO (Nat × Nat × Nat) := do
     let s := withDistinctLabels s0
     let ((g, env), st') := (do let g ← genFeedGraph s (4 + i % 5); pure (g, ← genEnv s g)).run st
     st := st'
-    let fs := dependentFeeds s
+    let fs := dependentWith mu s
     feeds := feeds + fs.length
     let D := fs.flatMap fun f => (f.tuples g env).flatten
     -- Theorem 5 enumerates the writings, too many for a projection of
     -- child specifications: screened on specifications without them.
     if i % 4 == 1 && (let written := writtenKeys s; fs.any fun f => !written.contains f.feedKey) then
-      failures := failures + 1; IO.println (report s g env "FAIL theorem 5: a dependent feed has the key of no written feed")
+      failures := failures + 1; unless quiet do IO.println (report s g env "FAIL theorem 5: a dependent feed has the key of no written feed")
     if deferViolations true s g env fs > 0 then
-      failures := failures + 1; IO.println (report s g env "FAIL deferral: a dependent feed carries an excluded entity's details")
+      failures := failures + 1; unless quiet do IO.println (report s g env "FAIL deferral: a dependent feed carries an excluded entity's details")
     if [[], g.map (·.id)].any fun extra => !pageHolds fs s g env D extra then
-      failures := failures + 1; IO.println (report s g env "FAIL page: a dependent feed reads otherwise on a replica")
+      failures := failures + 1; unless quiet do IO.println (report s g env "FAIL page: a dependent feed reads otherwise on a replica")
     positional := positional + deferViolations false s g env fs
   return (feeds, failures, positional)
 
@@ -833,8 +835,16 @@ def main (args : List String) : IO UInt32 := do
     let seeds := (rest.headD "2").toNat!; let n := (rest.getD 1 "100").toNat!
     let mut total := 0
     for seed in [1:seeds + 1] do
-      let (f, k, p) ← dependentScreen seed n
+      let (f, k, p) ← dependentScreen {} false seed n
       IO.println s!"dependent cut, seed {seed}: {f} feeds, {k} failures, {p} positional deferral flags"
       total := total + k
     return if total == 0 then 0 else 1
-  | _ => IO.println "usage: check-feeds mutants | check-feeds dependent [seeds] [specifications]"; return 2
+  | "dependent-mutants" :: rest =>
+    -- How many specifications of the screen each dependent mutant fails on:
+    -- what the screen alone would catch. Informational; it never fails.
+    let seed := (rest.headD "1").toNat!; let n := (rest.getD 1 "60").toNat!
+    for (label, mu) in depMutants do
+      let (_, k, _) ← dependentScreen mu true seed n
+      IO.println s!"{label}: {k}"
+    return 0
+  | _ => IO.println "usage: check-feeds mutants | check-feeds dependent [seeds] [specifications] | check-feeds dependent-mutants [seed] [specifications]"; return 2

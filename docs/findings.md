@@ -7701,7 +7701,7 @@ screens those three on random specifications renamed apart and random
 graphs: seeds 1 to 4 of 60 specifications, 4,896 dependent feeds, theorem 5
 on 60 specifications without children, no failure, and no flag from the
 positional deferral check. The screen alone catches three of the eleven
-dependent mutants on seed 1. Deferral's proof needs the converse of
+dependent mutants on seed 1 (`check-feeds dependent-mutants 1 60`). Deferral's proof needs the converse of
 `CutCovers` (a tuple of the cut passes the conditions of each needed match
 whose states it keeps); the page needs the matches a cut keeps closed under
 the cuts of their own conditions. See `docs/tiers.md`, T9.
