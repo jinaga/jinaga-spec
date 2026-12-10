@@ -1592,8 +1592,8 @@ Reads still cut as written.
   needs `E`'s witnesses delivered, and a witness of a filter in `E` is
   delivered by the excluding feed at that condition only when that feed's
   cut is contained in `E`'s, which needs the matches a cut keeps to be closed
-  under the cuts of their own conditions. Plausible, not proved. Since proved
-  in T11 (`dependentFeeds_local`).
+  under the cuts of their own conditions. T9 did not prove it; T11 has since
+  proved it (`dependentFeeds_local`).
 * `buildFeeds_relabel` and `buildFeeds_legal` for the dependent cut, and the
   rest of the theorems stated on `buildFeeds` (T8's list).
 
@@ -1622,11 +1622,11 @@ failure on its draws, where a generator aimed at the case finds one (T10).
 ### Is the dependent cut fit to replace `buildFeeds` for reads?
 
 Not yet. Theorem 5 is what a replicator needs to match a read's dependent
-feed to a rule's established feed, and it is checked, not proved. Deferral
-and the page are checked on every feed vector and screened, not proved.
-Since T10, deferral is proved in its dependency form, and positionally for
-a hosted read with only the givens bound; the page is still open.
-Since proved in T11 (`dependentFeeds_local`).
+feed to a rule's established feed, and it is checked, not proved. At T9,
+deferral and the page were checked on every feed vector and screened, not
+proved. T10 has since proved deferral in its dependency form, and
+positionally for a hosted read with only the givens bound; T11 has since
+proved the page (`dependentFeeds_local`).
 What switching would change is listed under T8, as T10 left it.
 
 ### The hypotheses and their checks
@@ -1781,11 +1781,11 @@ relies on that unproved preservation.
   closures. The part of the feed so far that the unit needs is closed under
   needing: `needs_closed` proves it, for any list of matches without
   repeats that names no later match (`NoForward`), so for a nested level
-  too, which the walk scopes the same way. Open: a condition a cut keeps
+  too, which the walk scopes the same way. Open at T10: a condition a cut keeps
   has the matches it depends on kept by the same cut (`priorMatches` closed
   under its entries), and the assembly of the two into a walk invariant.
   A cut without the closure fails the page (`dependent-page-enclosing`,
-  below). Since proved in T11 (`dependentFeeds_local`).
+  below). T11 has since proved both and the page (`dependentFeeds_local`).
 * That `withDistinctLabels` preserves `Hosted` (above).
 * `buildFeeds_relabel` and `buildFeeds_legal` for the dependent cut: not
   attempted.
@@ -1866,9 +1866,10 @@ only the dependency form.
 
 ### Is the dependent cut fit to replace `buildFeeds` for reads?
 
-Not yet: theorem 5 and the page are checked, not proved. Deferral holds in
-the dependency form for every read, and positionally for a hosted read
-with the givens bound. The list under T8 is as T10 left it.
+Not at T10: theorem 5 and the page were checked, not proved. Deferral holds
+in the dependency form for every read, and positionally for a hosted read
+with the givens bound. T11 has since proved the page; see T11 for the list
+under T8 as it now stands.
 
 ### The hypotheses and their checks
 
