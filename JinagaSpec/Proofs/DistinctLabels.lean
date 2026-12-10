@@ -553,11 +553,6 @@ theorem PathsWellFormed.child {S : List Name} {p : Projection} (h : PathsWellFor
   rw [scopedMatches_append] at h1; rw [wellNamedMatches_append] at h2; rw [scopeAfter_append] at h3
   exact ⟨h1.2, h2.2, h3⟩
 
-theorem resultsAt_eq (g : Graph) (p : Projection) (σ : Env) :
-    p.resultsAt g σ = .mk (p.labels.map σ) (p.children.map fun c => (evalMatches g σ c.1).map (c.2.resultsAt g)) := by
-  rw [Projection.resultsAt]
-  simp [List.map_attach_eq_pmap, List.pmap_eq_map]
-
 /-- **Renaming keeps results, at every depth.** -/
 theorem renameProjection_resultsAt (g : Graph) : ∀ (p : Projection) (ρ : Name → Name) (D T S : List Name)
     (σ1 σ2 : Env), (∀ x ∈ D, x ∈ T) → Hygienic S ρ D → PathsWellFormed S p → Corresponds S ρ σ1 σ2 →

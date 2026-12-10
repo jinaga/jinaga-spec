@@ -158,6 +158,40 @@ mutual
       simp only [holds, evalMatches_bind_fresh ms env hu hd, List.isEmpty_map]
 end
 
+/-- A child specification's matches and projection name only labels its parent's projection names. -/
+theorem allLabels_child {p : Projection} {c : List Match × Projection} (hc : c ∈ p.children) {y : Name}
+    (h : y ∈ declaredInMatches c.1 ∨ y ∈ usedInMatches c.1 ∨ y ∈ c.2.allLabels) : y ∈ p.allLabels := by
+  cases p with
+  | fact => simp [Projection.children] at hc
+  | composite cs =>
+    simp only [Projection.children, Projection.allLabels] at hc ⊢
+    induction cs with
+    | nil => simp at hc
+    | cons d cs ih =>
+      simp only [Component.allLabelsList, List.mem_append]
+      cases d with
+      | specification n ms q =>
+        simp only [List.filterMap_cons, List.mem_cons] at hc
+        rcases hc with rfl | hc
+        · simp only [Component.allLabels, List.mem_append]; exact .inl (by rcases h with h | h | h <;> simp [h])
+        · exact .inr (ih hc)
+      | _ => exact .inr (ih (by simpa using hc))
+
+/-- **Binding a label the projection never names changes none of its results**, at any depth. -/
+theorem resultsAt_bind_fresh : ∀ (p : Projection) (σ : Env), x ∉ p.allLabels →
+    p.resultsAt G (σ.bind x v) = p.resultsAt G σ
+  | p, σ, hx => by
+    rw [resultsAt_eq, resultsAt_eq]
+    congr 1
+    · exact List.map_congr_left fun l hl => by
+        simp only [Env.bind, ite_eq_right_iff]; intro h; exact absurd (h ▸ Projection.labels_sub_allLabels _ l hl) hx
+    · refine List.map_congr_left fun c hc => ?_
+      rw [evalMatches_bind_fresh v c.1 σ (fun h => hx (allLabels_child hc (.inr (.inl h))))
+        (fun h => hx (allLabels_child hc (.inl h))), List.map_map]
+      exact List.map_congr_left fun τ _ => resultsAt_bind_fresh c.2 τ fun h => hx (allLabels_child hc (.inr (.inr h)))
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children hc
+
 end Fresh
 
 /-! ## A condition that names only givens tests the givens -/
@@ -323,6 +357,12 @@ theorem bindAll_off : ∀ (bs : List (Name × FactId)) (σ : Env) (y : Name), y 
     simp only [List.map_cons, List.mem_cons, not_or] at h
     simp [bindAll, Env.bind, h.1, bindAll_off bs σ y h.2]
 
+theorem resultsAt_bindAll : ∀ (bs : List (Name × FactId)) (σ : Env) (p : Projection),
+    (∀ y ∈ bs.map (·.1), y ∉ p.allLabels) → p.resultsAt G (bindAll bs σ) = p.resultsAt G σ
+  | [], _, _, _ => rfl
+  | (x, v) :: bs, σ, p, h => by
+    rw [bindAll, resultsAt_bind_fresh v p _ (h x (.head _)), resultsAt_bindAll bs σ p fun y hy => h y (.tail _ hy)]
+
 theorem declaredInMatches_append (a b : List Match) :
     declaredInMatches (a ++ b) = declaredInMatches a ++ declaredInMatches b := by
   induction a with
@@ -477,11 +517,15 @@ theorem givenHost_some {given : List Label} {ms : List Match} {c : Condition} {l
       simp only [usedGivens, List.mem_filter] at this
       exact this.1.1
 
-/-- **Lifting the conditions on the givens keeps the rows** of a
-well-formed specification, in order and as often, on a graph that holds each
-fact once. -/
-theorem liftGivens_read {t : Specification} (hwf : WellFormed t) (hG : (G.map (·.id)).Nodup) (env : Env) :
-    t.liftGivens.read G env = t.read G env := by
+@[simp] theorem liftGivens_given (t : Specification) : t.liftGivens.given = t.given := rfl
+@[simp] theorem liftGivens_projection (t : Specification) : t.liftGivens.projection = t.projection := rfl
+
+/-- **Lifting the conditions on the givens binds each gate's fresh label in
+each solution, and changes nothing else**, while the givens are facts of a
+graph that holds each fact once. -/
+theorem evalMatches_liftGivens {t : Specification} (hwf : WellFormed t) (hG : (G.map (·.id)).Nodup) (env : Env)
+    (hall : t.given.all (G.has env) = true) : ∃ bs : List (Name × FactId), (∀ y ∈ bs.map (·.1), y ∉ t.labels) ∧
+      evalMatches G env t.liftGivens.matchList = (evalMatches G env t.matchList).map (bindAll bs) := by
   let L := t.matchList
   let host := givenHost t.given L
   let p := fun c => (host c).isNone
@@ -507,55 +551,58 @@ theorem liftGivens_read {t : Specification} (hwf : WellFormed t) (hG : (G.map (�
     (fun c _ hpc m hm => by
       obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp (by simpa [p] using hpc)
       exact (givenHost_some hl).2.2 m hm) env
-  simp only [Specification.read, Specification.evaluate, hmatch]
-  show (if t.given.all (G.has env) then _ else _) = if t.given.all (G.has env) then _ else _
-  split
-  · rename_i hall
-    obtain ⟨bs, hbs, hg⟩ := evalMatches_gates hG gs (keepConditions p L)
-      (fun g hg => List.all_eq_true.mp hall _ (List.mem_filter.mp (hgs g hg).1).1)
-      (hxs ▸ freshLabels_nodup _ _)
-      (fun g hg c hc => (givenHost_some ((hgs g hg).2 c hc).2).2.1)
-      (fun x hx => by
-        rw [hxs] at hx
-        have hx := hfresh x hx
-        simp only [mem_labels, not_or] at hx
-        have hc : ∀ g ∈ gs, ∀ c ∈ g.2.2, x ∉ usedInCondition c ∧ x ∉ declaredInCondition c := fun g hg c hc =>
-          have h := labels_of_condition (y := x) ((hlifted c ((hgs g hg).2 c hc).1).1)
-          ⟨fun h' => hx.2.2.1 (h.1 h'), fun h' => hx.2.1 (h.2 h')⟩
-        refine ⟨fun h => ?_, fun h => hx.2.2.1 (labels_keepConditions.1 h),
-          fun h => hx.2.1 (labels_keepConditions.2 h), fun g hg h => ?_⟩
-        · obtain ⟨g, hg, h | h⟩ := mem_usedInMatches_gatesOf.mp h
-          · exact hx.1 (h ▸ List.mem_map_of_mem (List.mem_filter.mp (hgs g hg).1).1)
-          · obtain ⟨c, hc', h⟩ := mem_usedInConditions_iff.mp h
-            exact (hc g hg c hc').1 h
-        · obtain ⟨c, hc', h⟩ := mem_declaredInConditions_iff.mp h
-          exact (hc g hg c hc').2 h)
-    rw [hg, hstrip]
-    have hall' : (gs.flatMap (·.2.2)).all (holds G env "") = ((movable L).filter (!p ·)).all (holds G env "") := by
-      refine all_congr_iff _ fun c => ⟨fun h => ?_, fun h => ?_⟩
-      · obtain ⟨g, hg, hc⟩ := List.mem_flatMap.mp h
-        obtain ⟨hc, hh⟩ := (hgs g hg).2 c hc
-        obtain ⟨m, hm, hcm⟩ := (hlifted c hc).1
-        refine List.mem_filter.mpr ⟨List.mem_flatMap.mpr ⟨m, hm, List.mem_filter.mpr ⟨hcm, ?_⟩⟩, by simp [p, hh]⟩
-        simp [(givenHost_some hh).2.1]
-      · obtain ⟨hc, hpc⟩ := List.mem_filter.mp h
-        obtain ⟨l, hl⟩ : ∃ l, host c = some l := Option.isSome_iff_exists.mp (by simpa [p] using hpc)
-        obtain ⟨m, hm, hcm⟩ := List.mem_flatMap.mp hc
-        have hcl : c ∈ lifted := List.mem_flatMap.mpr ⟨m, hm, List.mem_filter.mpr ⟨(List.mem_filter.mp hcm).1, by simp [hl]⟩⟩
-        have hlo : l ∈ onto := List.mem_filter.mpr ⟨(givenHost_some hl).1, List.any_eq_true.mpr ⟨c, hcl, by simp [hl]⟩⟩
-        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hlo
-        refine List.mem_flatMap.mpr ⟨(xs[i]'(by omega), onto[i], lifted.filter (host · == some onto[i])),
-          List.mem_map.mpr ⟨(onto[i], xs[i]'(by omega)), ?_, rfl⟩, List.mem_filter.mpr ⟨hcl, by simp [hl]⟩⟩
-        have := List.getElem_mem (l := onto.zip xs) (n := i) (by simp only [List.length_zip]; omega)
-        rwa [List.getElem_zip] at this
-    rw [hall']
-    split
-    · simp only [List.map_map]
-      refine List.map_congr_left fun σ _ => List.map_congr_left fun y hy => bindAll_off bs σ y fun h => ?_
-      rw [hbs, hxs] at h
-      exact hfresh y h (mem_labels.mpr (Or.inr (Or.inr (Or.inr (Projection.labels_sub_allLabels _ y hy)))))
-    · rfl
-  · rfl
+  obtain ⟨bs, hbs, hg⟩ := evalMatches_gates hG gs (keepConditions p L)
+    (fun g hg => List.all_eq_true.mp hall _ (List.mem_filter.mp (hgs g hg).1).1)
+    (hxs ▸ freshLabels_nodup _ _)
+    (fun g hg c hc => (givenHost_some ((hgs g hg).2 c hc).2).2.1)
+    (fun x hx => by
+      rw [hxs] at hx
+      have hx := hfresh x hx
+      simp only [mem_labels, not_or] at hx
+      have hc : ∀ g ∈ gs, ∀ c ∈ g.2.2, x ∉ usedInCondition c ∧ x ∉ declaredInCondition c := fun g hg c hc =>
+        have h := labels_of_condition (y := x) ((hlifted c ((hgs g hg).2 c hc).1).1)
+        ⟨fun h' => hx.2.2.1 (h.1 h'), fun h' => hx.2.1 (h.2 h')⟩
+      refine ⟨fun h => ?_, fun h => hx.2.2.1 (labels_keepConditions.1 h),
+        fun h => hx.2.1 (labels_keepConditions.2 h), fun g hg h => ?_⟩
+      · obtain ⟨g, hg, h | h⟩ := mem_usedInMatches_gatesOf.mp h
+        · exact hx.1 (h ▸ List.mem_map_of_mem (List.mem_filter.mp (hgs g hg).1).1)
+        · obtain ⟨c, hc', h⟩ := mem_usedInConditions_iff.mp h
+          exact (hc g hg c hc').1 h
+      · obtain ⟨c, hc', h⟩ := mem_declaredInConditions_iff.mp h
+        exact (hc g hg c hc').2 h)
+  refine ⟨bs, fun y h => hfresh y (by rwa [hbs, hxs] at h), ?_⟩
+  have hall' : (gs.flatMap (·.2.2)).all (holds G env "") = ((movable L).filter (!p ·)).all (holds G env "") := by
+    refine all_congr_iff _ fun c => ⟨fun h => ?_, fun h => ?_⟩
+    · obtain ⟨g, hg, hc⟩ := List.mem_flatMap.mp h
+      obtain ⟨hc, hh⟩ := (hgs g hg).2 c hc
+      obtain ⟨m, hm, hcm⟩ := (hlifted c hc).1
+      refine List.mem_filter.mpr ⟨List.mem_flatMap.mpr ⟨m, hm, List.mem_filter.mpr ⟨hcm, ?_⟩⟩, by simp [p, hh]⟩
+      simp [(givenHost_some hh).2.1]
+    · obtain ⟨hc, hpc⟩ := List.mem_filter.mp h
+      obtain ⟨l, hl⟩ : ∃ l, host c = some l := Option.isSome_iff_exists.mp (by simpa [p] using hpc)
+      obtain ⟨m, hm, hcm⟩ := List.mem_flatMap.mp hc
+      have hcl : c ∈ lifted := List.mem_flatMap.mpr ⟨m, hm, List.mem_filter.mpr ⟨(List.mem_filter.mp hcm).1, by simp [hl]⟩⟩
+      have hlo : l ∈ onto := List.mem_filter.mpr ⟨(givenHost_some hl).1, List.any_eq_true.mpr ⟨c, hcl, by simp [hl]⟩⟩
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hlo
+      refine List.mem_flatMap.mpr ⟨(xs[i]'(by omega), onto[i], lifted.filter (host · == some onto[i])),
+        List.mem_map.mpr ⟨(onto[i], xs[i]'(by omega)), ?_, rfl⟩, List.mem_filter.mpr ⟨hcl, by simp [hl]⟩⟩
+      have := List.getElem_mem (l := onto.zip xs) (n := i) (by simp only [List.length_zip]; omega)
+      rwa [List.getElem_zip] at this
+  rw [hmatch, hg, hstrip, hall']
+  cases ((movable L).filter (!p ·)).all (holds G env "") <;> rfl
+
+/-- **Lifting the conditions on the givens keeps the rows** of a
+well-formed specification, in order and as often, on a graph that holds each
+fact once. -/
+theorem liftGivens_read {t : Specification} (hwf : WellFormed t) (hG : (G.map (·.id)).Nodup) (env : Env) :
+    t.liftGivens.read G env = t.read G env := by
+  simp only [Specification.read, Specification.evaluate, liftGivens_given, liftGivens_projection]
+  by_cases hall : t.given.all (G.has env) = true
+  · obtain ⟨bs, hfresh, he⟩ := evalMatches_liftGivens hwf hG env hall
+    simp only [hall, ite_true, he, List.map_map]
+    exact List.map_congr_left fun σ _ => List.map_congr_left fun y hy => bindAll_off bs σ y fun h =>
+      hfresh y h (mem_labels.mpr (Or.inr (Or.inr (Or.inr (Projection.labels_sub_allLabels _ y hy)))))
+  · simp [hall]
 
 /-! ## Placing keeps the rows and well-formedness -/
 
@@ -588,5 +635,66 @@ once (`Specification.placeGivens`). -/
 theorem placeGivens_read {s : Specification} (hwf : WellFormed s) (hG : (G.map (·.id)).Nodup) (env : Env) :
     s.placeGivens.read G env = s.read G env := by
   rw [Specification.placeGivens, liftGivens_read (wellFormed_place hwf) hG, place_read hwf]
+
+/-! ## With child specifications -/
+
+/-- **Placing keeps the results of every child specification**, when each
+path's matches are in scope and well named after the parent's. -/
+theorem placeProjection_resultsAt {A : List Name} : ∀ (p : Projection) (ms : List Match),
+    (∀ x ∈ p.paths, ScopedMatches A (ms ++ x.1) ∧ WellNamedMatches A (ms ++ x.1)) →
+      ∀ σ, (placeProjection p).resultsAt G σ = p.resultsAt G σ
+  | p, ms, h, σ => by
+    rw [resultsAt_eq, resultsAt_eq, labels_place, children_place, List.map_map]
+    congr 1
+    refine List.map_congr_left fun c hc => ?_
+    have hc' := fun y (hy : y ∈ c.2.paths) => h _ (mem_paths.mpr (.inr ⟨c, hc, y, hy, rfl⟩))
+    obtain ⟨hs, hw⟩ := hc' _ (mem_paths.mpr (.inl rfl))
+    simp only [List.append_nil] at hs hw
+    simp only [Function.comp_apply]
+    rw [evalMatches_placeLevel (scopedMatches_append.mp hs).2 (wellNamedMatches_append.mp hw).2]
+    exact List.map_congr_left fun τ _ => placeProjection_resultsAt c.2 (ms ++ c.1)
+      (fun y hy => by rw [List.append_assoc]; exact hc' y hy) τ
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children hc
+
+/-- **Placing keeps the results**, child specifications included, in order
+and as often, when every descendant is well formed. -/
+theorem place_readsOf {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d) (env : Env) :
+    s.place.readsOf G env = s.readsOf G env := by
+  have hp : ∀ x ∈ s.projection.paths, ScopedMatches (s.given.map (·.name)) (s.matchList ++ x.1) ∧
+      WellNamedMatches (s.given.map (·.name)) (s.matchList ++ x.1) := fun x hx =>
+    have hd := h _ (mem_descendants hx); ⟨hd.inScope, hd.wellNamed⟩
+  have h0 := h _ (mem_descendants (mem_paths.mpr (.inl rfl)))
+  simp only [List.append_nil] at h0
+  simp only [Specification.readsOf, Specification.place, Projection.resultsOf,
+    evalMatches_placeLevel h0.inScope h0.wellNamed]
+  split
+  · exact List.map_congr_left fun σ _ => placeProjection_resultsAt _ _ hp σ
+  · rfl
+
+/-- **Lifting the conditions on the givens keeps the results**, child
+specifications included, in order and as often. -/
+theorem liftGivens_readsOf {t : Specification} (hwf : WellFormed t) (hG : (G.map (·.id)).Nodup) (env : Env) :
+    t.liftGivens.readsOf G env = t.readsOf G env := by
+  simp only [Specification.readsOf, Projection.resultsOf, liftGivens_given, liftGivens_projection]
+  by_cases hall : t.given.all (G.has env) = true
+  · obtain ⟨bs, hfresh, he⟩ := evalMatches_liftGivens hwf hG env hall
+    simp only [hall, ite_true, he, List.map_map]
+    exact List.map_congr_left fun σ _ => resultsAt_bindAll bs σ _ fun y hy h =>
+      hfresh y hy (mem_labels.mpr (.inr (.inr (.inr h))))
+  · simp [hall]
+
+/-- **The specification placed onto its givens reads its results**, child
+specifications included, in the same order and as often, when every
+descendant is well formed, on a graph that holds each fact once. -/
+theorem placeGivens_readsOf {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d)
+    (hG : (G.map (·.id)).Nodup) (env : Env) : s.placeGivens.readsOf G env = s.readsOf G env := by
+  have h0 := h _ (mem_descendants (mem_paths.mpr (.inl rfl)))
+  simp only [List.append_nil] at h0
+  rw [Specification.placeGivens, liftGivens_readsOf (wellFormed_place h0) hG, place_readsOf h]
+
+theorem placeGivens_reads {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d)
+    (hG : (G.map (·.id)).Nodup) (env : Env) (r : Result) : s.placeGivens.Reads G env r ↔ s.Reads G env r := by
+  rw [reads_iff_readsOf, reads_iff_readsOf, placeGivens_readsOf h hG]
 
 end JinagaSpec

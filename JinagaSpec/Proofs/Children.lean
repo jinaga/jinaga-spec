@@ -409,6 +409,11 @@ theorem readsAt_map {G : Graph} {α : Type} {Q : List Match → Prop} (tr : α �
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children hc'
 
+theorem resultsAt_eq (g : Graph) (p : Projection) (σ : Env) :
+    p.resultsAt g σ = .mk (p.labels.map σ) (p.children.map fun c => (evalMatches g σ c.1).map (c.2.resultsAt g)) := by
+  rw [Projection.resultsAt]
+  simp [List.map_attach_eq_pmap, List.pmap_eq_map]
+
 /-- The result `resultsAt` builds from a solution is read from it. -/
 theorem readsAt_resultsAt (g : Graph) : ∀ (p : Projection) (σ : Env), p.ReadsAt g σ (p.resultsAt g σ)
   | p, σ => by
