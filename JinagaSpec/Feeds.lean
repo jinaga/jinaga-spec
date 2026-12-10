@@ -72,12 +72,13 @@ with the states of their conditions, the unit, and the states of the
 conditions on the matches of the unit that the condition's match depends on:
 those that enclose it and those it needs, at each level (`Cut`); filtered,
 restored and complete feeds are the same either way. A rule's feeds are cut
-as written, of each of its writings (`Rule.writingFeeds`), and each
+as written, of each of its feedable writings (`Rule.writingFeeds`). Each
 dependent feed of a read apart has the key of a feed cut as written of some
-writing of it (`dependentFeeds_written`, theorem 5), so a rule that shares
-the read establishes it. A read's feeds are cut as written until
-`dependentFeeds` has the theorems `buildFeeds` has; relabel and legal are
-still open (`docs/tiers.md`, T12).
+writing apart that reorders the read (`dependentFeeds_written`, theorem 5).
+That writing need not be one a rule's feeds are cut from: `isFeedable` can
+drop it (vector `dependent-unestablished-writing`). A read's feeds are cut
+as written until `dependentFeeds` has the theorems `buildFeeds` has
+(`docs/tiers.md`, T12).
 -/
 namespace JinagaSpec
 

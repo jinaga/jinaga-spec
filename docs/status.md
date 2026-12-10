@@ -525,15 +525,18 @@ last checked; check the issue before acting on one.
   `claude/zealous-rubin-dxp9dk-t12-theorem5`, after T11. Proved: every
   dependent feed of a read apart has the read key of a feed cut as written
   of some writing of the read, itself apart (`dependentFeeds_written`;
-  renamed form `dependentFeeds_written_renamed`), so a rule that shares the
-  read and writes that writing establishes it. The writing puts before the
+  renamed form `dependentFeeds_written_renamed`). Not that the rule that
+  shares the read establishes the feed: false for some reads apart, whose
+  writing `isFeedable` drops (vector `dependent-unestablished-writing`),
+  and open for reads whose dependent feeds are all joined (the
+  enumeration's completeness, #145; `isFeedable`; normalize and collapse).
+  The writing puts before the
   condition only what it depends on (`focusL`), where the two cuts agree
   (`exclusions_written`); T7's `LevelRel` and `readKey_levelRel` do the
   rest. `check-feeds dependent` and `dependent-mutants` are removed, with
   `chainWrittenKeys`; the dependent mutants' vectors stay in `check-feeds
   mutants`. Not proved: relabel and legal for the dependent cut, that
-  renaming keeps a read hosted, that the enumerated writings
-  (`writtenKeys`) hold the writing the proof builds (#104), and #155.
+  renaming keeps a read hosted, and #155.
   Reads still cut as written. See `docs/tiers.md`, T12.
 
 - jinaga-spec#165 T11, the dependent cut's page (2026-12-10), on
@@ -548,8 +551,8 @@ last checked; check the issue before acting on one.
   `around_closed`, closure (b) `needed_trans`. The page came off
   `check-feeds dependent`, which now screens theorem 5 only; the vector
   `dependent-page-enclosing` and its mutant stay in `check-feeds mutants`.
-  Not proved: theorem 5 (since proved in T12), relabel and legal, that
-  renaming keeps a read hosted, and #155. Reads still cut as written. See
+  T11 did not prove theorem 5 (T12 has since proved it), relabel and
+  legal, that renaming keeps a read hosted, or #155. Reads still cut as written. See
   `docs/tiers.md`, T11.
 
 - jinaga-spec#165 T10, the dependent cut defers (2026-12-10), on
@@ -565,9 +568,10 @@ last checked; check the issue before acting on one.
   a label but the givens bound (`dependent-positional-deferral-bound`).
   Unproved: that renaming keeps a read hosted (checked on every feed case). `buildFeeds`' mutants are now
   gated on `feeds_defer`'s conclusion (`positionalHolds`), not the weaker
-  `violationsOn false`. Deferral came off `check-feeds dependent`. Not
-  proved: theorem 5 and the page (since proved in T12 and T11; then still screened, no counterexample; the
-  screen now checks the page on drop-one replicas and theorem 5 on reads
+  `violationsOn false`. Deferral came off `check-feeds dependent`. T10 did
+  not prove theorem 5 or the page (T12 and T11 have since proved them); it
+  still screened them, with no counterexample: the
+  screen then checked the page on drop-one replicas and theorem 5 on reads
   with children, through `chainWrittenKeys`, checked equal to `writtenKeys`
   but not proved; a targeted search of about 150,000 reads found none
   either), relabel and legal (not attempted). The page needs closure (a):
@@ -583,9 +587,9 @@ last checked; check the issue before acting on one.
   `dependentFeeds_canonical_renamed`). The cut's scoping never read
   rootedness, which `CutInv.next`, `walk_cover`, `feedsBy_cover` and
   `dependent_partner` no longer assume. The `dependentCanonical` check, port
-  and vector field went. Not proved: theorem 5, deferral and the page
-  (since proved in T12, T10 and T11),
-  screened by `check-feeds dependent` (no counterexample) and checked on
+  and vector field went. T9 did not prove theorem 5, deferral or the page
+  (T12, T10 and T11 have since proved them); it
+  screened them by `check-feeds dependent` (no counterexample) and checked them on
   every feed vector; and relabel and legal (`buildFeeds_relabel`/`_legal`
   for this cut). The reordering generator (#155) is not added: `SameRead`
   reads the written cut, which reorders change; it matters only after a
@@ -599,7 +603,7 @@ last checked; check the issue before acting on one.
   one proof over the cut (`feedsBy_cover`, `walk_cover`, `CutInv`);
   `feeds_cover` is its written case, its statement unchanged. Not proved:
   that every dependent feed of a read apart is canonical (then screened by
-  `check-feeds dependent`; proved in T9), theorem 5 (proved in T12), and deferral, page,
+  `check-feeds dependent`; T9 has since proved it), theorem 5 (T12 has since proved it), and deferral, page,
   nodup and renaming for the dependent cut (nodup and renaming proved in
   T9), so it is not yet fit to replace
   `buildFeeds`. Reads still cut as written: switching is the maintainer's

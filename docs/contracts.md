@@ -172,7 +172,7 @@ order:
 | T9, the dependent cut is canonical | `isApart s`; for nodup, `isWellFormedDeep` and `isDistinctLabelsDeep`; renamed first, the written forms' checks, and for `dependentFeeds_canonical_renamed` `givensNamedOnce` (`hg`) | `dependentFeeds_canonical`: every feed canonical; `dependentFeeds_nodup`: each binds a label once; `dependentFeeds_nodup_renamed`, `dependentFeeds_cover_renamed`, `dependentFeeds_canonical_renamed`. Not proved: theorem 5 (since proved in T12, `dependentFeeds_written`), deferral (since proved in T10, `dependentFeeds_defer`; the positional form is false, `dependent-positional-deferral`), page (screened by `check-feeds dependent`) (since proved in T11, `dependentFeeds_local`), relabel and legal (`buildFeeds_relabel`/`_legal` for this cut) | `dependentFeedsOf` in `feed-builder.ts`, `isApart` in `established.ts` |
 | T10, the dependent cut defers | `isWellFormedDeep` and `isDistinctLabelsDeep`; renamed first, `isWellFormedDeep`; for the positional form, `isHostedDeep` (renamed first, of the renamed read; implied by `isTierBy`) and an environment binding only the givens, as `bindGivens` does | `dependentFeeds_defer`: a feed binding a label of a match that needs `m` passes `m`'s negative conditions; `dependentFeeds_defer_renamed`. `dependentFeeds_defer_hosted` (and `_renamed`, and `dependentFeeds_defer_tier`): `feeds_defer`'s positional statement for a hosted read. False for this cut: the positional form for a read that is not hosted (`dependent-positional-deferral`), or with a label but the givens bound (`dependent-positional-deferral-bound`). Not proved: theorem 5 (since proved in T12, `dependentFeeds_written`), page (screened by `check-feeds dependent`) (since proved in T11, `dependentFeeds_local`), relabel and legal | `dependentFeedsOf` in `feed-builder.ts`; the checks as for T6 |
 | T11, the dependent cut's page | `isWellFormedDeep` and `isRootedDeep`; the feeds are `dependentFeeds` of the renamed read | `dependentFeeds_local`: a replica holding what they deliver finds, for each feed, the replicator's solutions; `dependentFeeds_local_distinct`: the same for a read whose descendants declare each label once, not renamed. Not proved: theorem 5 (since proved in T12, `dependentFeeds_written`), relabel and legal | `dependentFeedsOf` in `feed-builder.ts`; the checks as for T6 |
-| T12, theorem 5 for the dependent cut | `isApart s`; renamed first, `isWellFormedDeep` and `givensNamedOnce` | `dependentFeeds_written`: every dependent feed has the read key of a feed cut as written (`Specification.writtenFeeds`) of some writing apart that reorders the read, so a rule writing it establishes the feed; `dependentFeeds_written_renamed`. Not proved: relabel and legal, that renaming keeps a read hosted, and that `writtenKeys`' enumerated writings hold the writing the proof builds (#104) | `dependentFeedsOf` in `feed-builder.ts`, `isApart` in `established.ts` |
+| T12, theorem 5 for the dependent cut | `isApart s`; renamed first, `isWellFormedDeep` and `givensNamedOnce` | `dependentFeeds_written`: every dependent feed has the read key of a feed cut as written (`Specification.writtenFeeds`) of some writing apart that reorders the read; `dependentFeeds_written_renamed`. False: that the rule sharing the read has a feed of that key (`dependent-unestablished-writing`). Not proved: the same for a read whose dependent feeds are all joined (enumeration, #145; `isFeedable`; normalize and collapse), relabel and legal, and that renaming keeps a read hosted | `dependentFeedsOf` in `feed-builder.ts`, `isApart` in `established.ts` |
 
 `isChain` alone is not enough: a chain that is not apart can have written
 feeds whose keys differ from the canonical ones (`vectors/chain/reused-label`).
@@ -222,11 +222,14 @@ So T5's and T6's caveat does not apply to the dependent cut, within
 `Specification.Reorders`. A writing that moves a condition to another match
 is not a reordering, and it can change the keys; `placedFeeds` addresses
 that. Cover and joins are proved since (T8), and canonicity, nodup and the
-renamed forms (T9), deferral (T10), the page (T11), and that each
-dependent feed has the key of a feed a rule establishes (theorem 5, T12).
-What the client cannot yet rely on: relabel and legal
-(`buildFeeds_relabel`/`_legal` for this cut). Reads still use `buildFeeds`
-(`docs/tiers.md`, T12).
+renamed forms (T9), deferral (T10) and the page (T11); and theorem 5
+(T12): each dependent feed has the key of a feed cut as written of some
+writing apart that reorders the read. What the client cannot yet rely on:
+that the rule which shares the read establishes each dependent feed (false
+for some reads apart, vector `dependent-unestablished-writing`; open for
+reads whose dependent feeds are all joined, `docs/tiers.md`, T12), and
+relabel and legal (`buildFeeds_relabel`/`_legal` for this cut). Reads still
+use `buildFeeds`.
 
 ## What is not covered
 

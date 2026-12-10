@@ -132,10 +132,12 @@ def Specification.feeds (s : Specification) : List Specification := buildFeeds (
 
 /-- The feeds of a writing of a rule: `writtenFeeds`, each excluding feed cut
 at the feed so far as the writing is written, renamed first. A rule's feeds
-are these, of each of its writings (`Rule.writingFeeds`). That each of a
-read's feeds cut at what its condition depends on (`dependentFeeds`) has the
-key of one of these, of some writing apart, is theorem 5 (jinaga-spec#156,
-`dependentFeeds_written`). -/
+are these, of each of its feedable writings (`Rule.writingFeeds`). Theorem 5
+(jinaga-spec#156, `dependentFeeds_written`): each of a read's feeds cut at
+what its condition depends on (`dependentFeeds`) has the key of one of these,
+of some writing apart that reorders the read. Not that a rule's writing
+feeds hold it: the writing can be one `isFeedable` drops (vector
+`dependent-unestablished-writing`). -/
 def Specification.writtenFeeds (s : Specification) : List Specification := JinagaSpec.writtenFeeds (withDistinctLabels s)
 
 /-- The facts the proof binds to the feed's givens. A feed keeps the givens it

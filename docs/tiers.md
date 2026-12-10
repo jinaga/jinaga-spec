@@ -24,7 +24,7 @@ tier accepts.
 | T5 | **Several conditions** (`isContextChainBy true`, `JinagaSpec/ContextChain.lean`) | T4 with clause 3 dropped: any number of existential conditions on a match, of either polarity, written in any order. Its feeds are cut as written, with no normalization; the order of a match's conditions can change them, and they are not claimed canonical. | Proved (below): no feed cut as written and no level is a product, in every writing; the feeds cover the read. |
 | T6 | **Forks** (`isForked`, `JinagaSpec/ContextChain.lean`) | T5 with clause 1 widened: every later match of a level joins some match in scope, an earlier match of its level or, in a condition or a child, a match of its context, never only a given, and may also join anything in scope; an existential condition's first match joins its host, and the condition may name the earlier matches of its host's level (the key gate). Feeds cut as written; they can depend on the order of a level's matches too. No cost gate: the excess of the written cut is measured, not refused. | Proved (below): no feed cut as written and no level is a product, in every writing that keeps it forked; the feeds cover the read. |
 | T7 | **Dependent cut** (`dependentFeeds`, `JinagaSpec/Feeds.lean`) | Not a new check: every read apart, each excluding feed cut at what its condition depends on (`Cut`) instead of as written. | Proved (below): every writing apart that only reorders (`Specification.Reorders`) has related dependent feeds, and the same keys when they are canonical. Cover and linkage: T8. |
-| T8 | **Dependent cut covers** (`dependentFeeds_cover`, `JinagaSpec/Proofs/DependentCover.lean`) | Not a new check: T7's cut, every read apart. | Proved (below): the dependent feeds cover the read under `feeds_cover`'s hypotheses, and no dependent feed of a tier apart is a product. Canonicity of the dependent feeds, theorem 5 and the other feed theorems for this cut are not proved (canonicity since proved in T9, deferral in T10, the page in T11, theorem 5 in T12). |
+| T8 | **Dependent cut covers** (`dependentFeeds_cover`, `JinagaSpec/Proofs/DependentCover.lean`) | Not a new check: T7's cut, every read apart. | Proved (below): the dependent feeds cover the read under `feeds_cover`'s hypotheses, and no dependent feed of a tier apart is a product. T8 did not prove canonicity of the dependent feeds, theorem 5 or the other feed theorems for this cut; T9 has since proved canonicity, T10 deferral, T11 the page and T12 theorem 5. |
 
 Each later stage widens the one before; the expression record below says how
 many specifications each would accept, measured with the phase-0
@@ -1428,9 +1428,12 @@ those hold for the dependent cut it should not replace `buildFeeds`:
 
 * **Theorem 5** (jinaga-spec#156; `Content.lean`, the note on
   `Specification.writtenFeeds`): each dependent feed of a read has the key
-  of a feed some writing of a rule writes. Checked on every feed vector, not
-  proved. Its last step, `Specification.sameFeed_of_levelRel`, is proved.
-  Still open after T10. Since proved in T12 (`dependentFeeds_written`).
+  of a feed some writing of a rule writes. T8 checked it on every feed
+  vector and did not prove it; its last step,
+  `Specification.sameFeed_of_levelRel`, was proved. It was still open after
+  T10. T12 has since proved it for some writing apart that reorders the
+  read (`dependentFeeds_written`), not for the writings a rule's feeds are
+  cut from (T12, "the rule side").
 * **That every dependent feed of a read apart is canonical**, the hypothesis
   of `dependentReadKeys_reorders`. Proved in T9.
 * **Deferral, page, nodup and renaming** for `dependentFeeds`, which
@@ -1568,11 +1571,12 @@ Reads still cut as written.
 ### Not proved
 
 * **Theorem 5**: each dependent feed of a read has the key of a feed of a
-  writing of it. Its last step (`Specification.sameFeed_of_levelRel`) is
-  proved; the simulation planned in `docs/findings.md` ("Theorem 5: the
-  plan of its proof") is not started. Checked on every feed vector
-  (`Vectors.lean`, `depCaseCatches`) and screened (below). Since proved in
-  T12 (`dependentFeeds_written`).
+  writing of it. T9 did not prove it: its last step
+  (`Specification.sameFeed_of_levelRel`) was proved, the simulation planned
+  in `docs/findings.md` ("Theorem 5: the plan of its proof") was not
+  started, and it was checked on every feed vector (`Vectors.lean`,
+  `depCaseCatches`) and screened (below). T12 has since proved it
+  (`dependentFeeds_written`).
 * **Deferral** (`feeds_defer`). The positional statement, for an arbitrary
   `env`, is not expected to carry over: a dependent excluding feed at a
   later unit that does not need `m` does not bind `m`, so if `env` binds
@@ -1772,9 +1776,9 @@ relies on that unproved preservation.
 
 ### Not proved
 
-* **Theorem 5**, as T9 left it. The simulation planned in
-  `docs/findings.md` is not started, and no shorter route through T7's
-  `LevelRel` or T9's `dependent_partner` was found. Since proved in T12
+* **Theorem 5**, as T9 left it. T10 did not start the simulation planned
+  in `docs/findings.md`, and found no shorter route through T7's
+  `LevelRel` or T9's `dependent_partner`. T12 has since proved it
   (`dependentFeeds_written`), through T7's `LevelRel`, not the simulation.
 * **The page** (`feeds_local`). The filter step transfers: a witness on the
   replicator of a condition, at a tuple of the feed so far, extends the
@@ -1860,9 +1864,8 @@ measured:
   condition depends on) was not caught, and the reads were capped at about
   10 to 14 declared matches.
 
-This is a screen, not a proof: theorem 5 and the page remain unproved.
-(Since proved: the page in T11, theorem 5 in T12, which removed the
-screen.)
+This was a screen, not a proof: T10 left theorem 5 and the page unproved.
+T11 has since proved the page, and T12 theorem 5, removing the screen.
 
 `buildFeeds`' mutants were gated on `violationsOn false`, weaker than
 `feeds_defer`: it required the tuple to bind `m`'s prefix. They are now
@@ -1940,8 +1943,8 @@ screen.
 
 ### Is the dependent cut fit to replace `buildFeeds` for reads?
 
-Not yet: theorem 5 is checked, not proved (since proved in T12). Cover,
-canonicity, nodup, deferral (dependency form, and positional for a hosted
+Not yet: T11 checked theorem 5 and did not prove it; T12 has since proved
+it. Cover, canonicity, nodup, deferral (dependency form, and positional for a hosted
 read with the givens bound) and the page are proved. Relabel and legal are not attempted,
 and that renaming keeps a read hosted is checked, not proved.
 
@@ -1962,12 +1965,12 @@ removes its screen. Reads still cut as written.
 * `dependentFeeds_written`: for `s` with `s.Apart`,
   `∀ f ∈ dependentFeeds s, ∃ w, s.Reorders w ∧ w.Apart ∧
   ∃ f' ∈ w.writtenFeeds, f'.readKey = f.readKey`. Each dependent feed of a
-  read is a feed, cut as written, of some writing of the read: the
-  writings `Rule.writingFeeds` takes and `writtenKeys` enumerates, with
-  `Specification.writtenFeeds` (the written cut of the writing renamed,
-  here the writing itself, since it is apart). So a rule that shares the
-  read, and writes `w`, establishes the dependent feed. The hypothesis is
-  the one `dependentFeeds_canonical` takes, and no other.
+  read has the key of a feed cut as written of some writing apart that
+  reorders the read, with `Specification.writtenFeeds` (the written cut of
+  the writing renamed, here the writing itself, since it is apart). The
+  writing is one the proof chooses, in `Reorders`; it need not be one the
+  rule that shares the read has feeds of (below, "the rule side"). The
+  hypothesis is the one `dependentFeeds_canonical` takes, and no other.
   `dependentFeeds_written_renamed` is the same for the read renamed first,
   under `dependentFeeds_canonical_renamed`'s hypotheses.
 * The writing. At the condition's level, and at each enclosing
@@ -1998,16 +2001,38 @@ What the screen lost: its last run (seeds 1 to 4, `dependent 4 60`) drew
 16.5 seconds. On `dependent-mutants 1 60` it caught five of the twelve
 dependent mutants (4, 9, 1, 2 and 9 reads); the vectors catch all twelve.
 It also checked theorem 5 against `writtenKeys`' enumeration of the
-writings, where the theorem quantifies over every writing (`Reorders`):
-that the enumeration holds every writing the proof builds is jinaga-spec#104's
-claim, still checked on the vectors, not proved.
+writings, where the theorem quantifies over every writing (`Reorders`).
+That the enumeration loses no feed up to key is jinaga-spec#145's open
+claim: no randomized check runs it now, and every feed vector still
+exercises it (`lake exe vectors` and `depCaseCatches` require each dependent
+feed to have the key of a feed of an enumerated writing).
 
 ### Is the dependent cut fit to replace `buildFeeds` for reads?
 
-Theorem 5, cover, canonicity, nodup, deferral (the dependency form, and the
-positional form for a hosted read with the givens bound) and the page are
-proved. Open:
+Not yet. Theorem 5, cover, canonicity, nodup, deferral (the dependency
+form, and the positional form for a hosted read with the givens bound) and
+the page are proved. Open:
 
+* **The rule side.** Theorem 5 gives a writing `w` the proof chooses, in
+  `Reorders`. The rule's feeds (`Rule.writingFeeds`) are those of
+  `R.share.normalize.collapsed.writings.filter isFeedable`. Three steps lie
+  between, and none is proved:
+  (a) the enumeration (`cutOrders`) loses no feed up to read key, the open
+  claim of jinaga-spec#145 (`docs/findings.md`, "Open claims");
+  (b) `isFeedable` keeps a writing with the feed: false without a
+  joinedness hypothesis. Vector `dependent-unestablished-writing` (a read
+  apart and rooted, in no tier) has a joined dependent feed {t, d} whose
+  every writing has a product feed {t, f}; `check-feeds mutants` asserts that
+  the rule sharing it establishes every feed `buildFeeds` cuts and not that
+  one, while theorem 5 holds of it;
+  (c) normalize and collapse: plausibly closed by
+  `Rule.writingFeeds_normalize`, `Rule.writingFeeds_collapse` and
+  `LegalRenaming.readKey` for a read collapsed first, as `Proof.feeds` does.
+  For reads whose dependent feeds are all joined, or in a tier, a probe of
+  3,216 random reads and every feed case found no dependent feed the rule
+  misses. One option, not a decision: build the rule side from each rule's
+  `dependentFeeds`, so that `dependentReadKeys_reorders` matches reorderings
+  without enumerating them.
 * `buildFeeds_relabel` and `buildFeeds_legal` for the dependent cut: not
   attempted. Theorem 5 does not give them: it relates a dependent feed to
   a written feed of another writing by key, not the feeds of a renamed read
