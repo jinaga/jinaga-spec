@@ -9,7 +9,7 @@ condition only what it depends on. At a level, the matches the unit needs
 first, then the unit, then the rest (`focus`); inside the unit, the
 condition's enclosing positive conditions first, and the condition first
 among its own match's negative conditions (`focus_trips`). Such a writing is
-a writing of the read (`Corr RM`), stays in scope (`Keeps`), and puts before
+a writing of the read (`Corr RM`), stays in scope (`KeepsScope`), and puts before
 the condition only conditions on matches it depends on (`Tight`).
 -/
 namespace JinagaSpec
@@ -17,17 +17,17 @@ namespace JinagaSpec
 /-! ## Writing a level again keeps it in scope -/
 
 /-- Writing `ms` as `ms'` keeps it in scope, wherever its labels are told apart. -/
-def Keeps (ms ms' : List Match) : Prop := ∀ S, ScopedMatches S ms → Distinct S ms → ScopedMatches S ms'
+def KeepsScope (ms ms' : List Match) : Prop := ∀ S, ScopedMatches S ms → Distinct S ms → ScopedMatches S ms'
 
-theorem Keeps.refl (ms : List Match) : Keeps ms ms := fun _ h _ => h
+theorem KeepsScope.refl (ms : List Match) : KeepsScope ms ms := fun _ h _ => h
 
 theorem distinct_prefix {S : List Name} {a b : List Match} (h : Distinct S (a ++ b)) : Distinct S a := by
   rw [Distinct, declared_append] at h
   exact ⟨(List.nodup_append.1 h.1).1, fun x hx => h.2 x (List.mem_append_left _ hx)⟩
 
 /-- Writings of the parts of a level are a writing of the level. -/
-theorem Keeps.append {a a' b b' : List Match} (ha : Keeps a a') (hb : Keeps b b') (hn : ∀ x, x ∈ names a ↔ x ∈ names a') :
-    Keeps (a ++ b) (a' ++ b') := fun S hs hd => by
+theorem KeepsScope.append {a a' b b' : List Match} (ha : KeepsScope a a') (hb : KeepsScope b b') (hn : ∀ x, x ∈ names a ↔ x ∈ names a') :
+    KeepsScope (a ++ b) (a' ++ b') := fun S hs hd => by
   rw [scopedMatches_append] at hs ⊢
   refine ⟨ha S hs.1 (distinct_prefix hd), scopedMatches_mono _ _ _ (fun x hx => ?_) (hb _ hs.2 hd.after)⟩
   rw [mem_scopeAfter] at hx ⊢; exact hx.imp_left (hn x).1
@@ -154,12 +154,12 @@ theorem Corr.rmTrans {a b c : List Match} (h : Corr RM a b) (h' : Corr RM b c) :
 theorem Corr.rmPerm {a a' b : List Match} (h : Corr RM a b) (hp : a.Perm a') : Corr RM a' b :=
   (h.rmSymm.perm hp).rmSymm
 
-theorem Keeps.trans {a b c : List Match} (h : Keeps a b) (h' : Keeps b c) (hc : Corr RM a b) : Keeps a c :=
+theorem KeepsScope.trans {a b c : List Match} (h : KeepsScope a b) (h' : KeepsScope b c) (hc : Corr RM a b) : KeepsScope a c :=
   fun S hs hd => h' S (h S hs hd) (hd.corr hc)
 
 /-- **A match with a condition written again, and moved first, keeps scope.** -/
-theorem keeps_unit {u : Label} {cs1 cs2 : List Condition} {e : Bool} {ns ns' : List Match} (hk : Keeps ns ns') :
-    Keeps [.mk u (cs1 ++ .existential e ns :: cs2)] [.mk u (.existential e ns' :: (cs1 ++ cs2))] := fun S hs hd => by
+theorem keeps_unit {u : Label} {cs1 cs2 : List Condition} {e : Bool} {ns ns' : List Match} (hk : KeepsScope ns ns') :
+    KeepsScope [.mk u (cs1 ++ .existential e ns :: cs2)] [.mk u (.existential e ns' :: (cs1 ++ cs2))] := fun S hs hd => by
   refine ⟨(scopedConditions_iff _).2 fun c hc => ?_, trivial⟩
   have hs' := (scopedConditions_iff _).1 hs.1
   rcases List.mem_cons.1 hc with rfl | hc
@@ -258,9 +258,9 @@ abbrev keep (x : Match) (pre : List Match) (y : Match) : Bool := (declaredMatche
 again, then the rest** is a writing of it that keeps scope, in which the
 unit needs every match before it. -/
 theorem neededFirst {S : List Name} {pre post : List Match} {x x' : Match} (hs : ScopedMatches S (pre ++ x :: post))
-    (hd : Distinct S (pre ++ x :: post)) (hr : RM x x') (hk : Keeps [x] [x']) :
+    (hd : Distinct S (pre ++ x :: post)) (hr : RM x x') (hk : KeepsScope [x] [x']) :
     Corr RM (pre ++ x :: post) (pre.filter (keep x pre) ++ x' :: (pre.filter (!keep x pre ·) ++ post)) ∧
-      Keeps (pre ++ x :: post) (pre.filter (keep x pre) ++ x' :: (pre.filter (!keep x pre ·) ++ post)) ∧
+      KeepsScope (pre ++ x :: post) (pre.filter (keep x pre) ++ x' :: (pre.filter (!keep x pre ·) ++ post)) ∧
       ∀ y ∈ pre.filter (keep x pre), y ∈ needed x pre := by
   have hf := noForward_of_distinct hs hd
   have hpre : (declaredMatches pre).Nodup := by
@@ -295,8 +295,8 @@ theorem neededFirst {S : List Name} {pre post : List Match} {x x' : Match} (hs :
       · exact hpw.2.2 a ha'.1 b (.tail _ hb)
   refine ⟨?_, ?_, hneed⟩
   · exact ((corr_rm_refl _).append (.cons hr (corr_rm_refl _))).rmPerm hp
-  · refine Keeps.trans (fun S' hs' hd' => scoped_perm hp hs' hd' hf') ?_ ((corr_rm_refl _).rmPerm hp)
-    exact (Keeps.refl _).append ((hk.append (Keeps.refl _) (by simp [names, hr.unknown]))) (fun _ => Iff.rfl)
+  · refine KeepsScope.trans (fun S' hs' hd' => scoped_perm hp hs' hd' hf') ?_ ((corr_rm_refl _).rmPerm hp)
+    exact (KeepsScope.refl _).append ((hk.append (KeepsScope.refl _) (by simp [names, hr.unknown]))) (fun _ => Iff.rfl)
 
 
 theorem corr_rc_refl (cs : List Condition) : Corr RC cs cs :=
@@ -312,8 +312,8 @@ mutual
   /-- **A level can be written so that one of its conditions, written again,
   comes after only those it depends on.** -/
   theorem focusL : ∀ (ms : List Match) (S : List Name), ScopedMatches S ms → Distinct S ms → ∀ t ∈ unitTrips ms,
-      ∀ n', Corr RM t.2 n' → Keeps t.2 n' →
-        ∃ ms', Corr RM ms ms' ∧ Keeps ms ms' ∧ Focused (unitTrips ms') t.1.1 t.1.2 n'
+      ∀ n', Corr RM t.2 n' → KeepsScope t.2 n' →
+        ∃ ms', Corr RM ms ms' ∧ KeepsScope ms ms' ∧ Focused (unitTrips ms') t.1.1 t.1.2 n'
     | ms, S, hs, hd, t, ht, n', hc, hk => by
       have hn := (names_sublist ms).nodup hd.1
       rw [unitTrips_level hn] at ht
@@ -348,7 +348,7 @@ mutual
   decreasing_by all_goals simp_wf; assumption
 
   theorem focusU : ∀ (m : Match) (S : List Name), ScopedMatches S [m] → Distinct S [m] → ∀ t ∈ unitTrips [m],
-      ∀ n', Corr RM t.2 n' → Keeps t.2 n' → ∃ m', RM m m' ∧ Keeps [m] [m'] ∧ Focused (unitTrips [m']) t.1.1 t.1.2 n'
+      ∀ n', Corr RM t.2 n' → KeepsScope t.2 n' → ∃ m', RM m m' ∧ KeepsScope [m] [m'] ∧ Focused (unitTrips [m']) t.1.1 t.1.2 n'
     | .mk u cs, S, hs, hd, t, ht, n', hc, hk => by
       rw [unitTrips_unit] at ht
       rcases List.mem_append.1 ht with ht | ht

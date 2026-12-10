@@ -16,7 +16,7 @@ with the condition after only what it depends on. Its feed there, after a
 partial feed related to the context, is the same either way, and related to
 this one. -/
 theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene G0 P [ms] →
-    ∀ F ∈ levelFeeds true (fun _ => []) X P [] ms, ∃ ms', Corr RM ms ms' ∧ Keeps ms ms' ∧
+    ∀ F ∈ levelFeeds true (fun _ => []) X P [] ms, ∃ ms', Corr RM ms ms' ∧ KeepsScope ms ms' ∧
       ∀ (P' : List Match) (G0' : List Name), Hygiene G0' P' [ms'] → LevelRel id X P' →
         ∃ F', F' ∈ levelFeeds true (fun _ => []) P' P' [] ms' ∧ F' ∈ levelFeeds false (fun _ => []) P' P' [] ms' ∧
           LevelRel id F F'
@@ -36,7 +36,7 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
       rw [negativesOf_eq, ht, List.map_append, eT1]; rfl
     have hyT := hygiene_hist _ _ hw (enm ▸ hygiene_unit hyB)
     -- the condition's level, written so that each feed after it is cut as written
-    obtain ⟨n', hcn, hkn, hT⟩ : ∃ n', Corr RM t.2 n' ∧ Keeps t.2 n' ∧ ∀ (Q' : List Match) (G0' : List Name) rest,
+    obtain ⟨n', hcn, hkn, hT⟩ : ∃ n', Corr RM t.2 n' ∧ KeepsScope t.2 n' ∧ ∀ (Q' : List Match) (G0' : List Name) rest,
         Hygiene G0' Q' (n' :: rest) →
         LevelRel id (cutAt true (walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m)
           (hs1.map fun q => (q.1.2, q.2))) (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m])
@@ -45,7 +45,7 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
           F' ∈ levelFeeds true (fun _ => []) (Q' ++ level n') (Q' ++ level n') [] N ∧
           F' ∈ levelFeeds false (fun _ => []) (Q' ++ level n') (Q' ++ level n') [] N) ∧ LevelRel id F F' := by
       rcases hF with rfl | ⟨N, hN, hF⟩
-      · exact ⟨t.2, corr_rm_refl _, Keeps.refl _, fun Q' _ _ _ hr => ⟨_, .inl rfl, hr⟩⟩
+      · exact ⟨t.2, corr_rm_refl _, KeepsScope.refl _, fun Q' _ _ _ hr => ⟨_, .inl rfl, hr⟩⟩
       have := restore_lt hm (by rw [enm]; simp) hN
       obtain ⟨N', hC, hK, hR⟩ := exclusions_written N _ _ G0 (hygiene_restore hyT hN) F hF
       obtain ⟨t', ht', rfl⟩ := List.mem_map.1 (negativesOf_eq t.2 ▸ hN)
@@ -162,9 +162,9 @@ termination_by ms => sizeOf ms
 
 /-- Each path of `p'` is one of `p`'s, its matches written again, keeping scope. -/
 def Writes (p p' : Projection) : Prop :=
-  ∀ x' ∈ p'.paths, ∃ x ∈ p.paths, x'.2.labels = x.2.labels ∧ Corr RM x.1 x'.1 ∧ Keeps x.1 x'.1
+  ∀ x' ∈ p'.paths, ∃ x ∈ p.paths, x'.2.labels = x.2.labels ∧ Corr RM x.1 x'.1 ∧ KeepsScope x.1 x'.1
 
-theorem Writes.refl (p : Projection) : Writes p p := fun x hx => ⟨x, hx, rfl, corr_rm_refl _, Keeps.refl _⟩
+theorem Writes.refl (p : Projection) : Writes p p := fun x hx => ⟨x, hx, rfl, corr_rm_refl _, KeepsScope.refl _⟩
 
 /-- A projection with one child specification written again. -/
 theorem replace_child : ∀ (cs : List Component) (c : List Match × Projection), c ∈ (Projection.composite cs).children →
@@ -212,7 +212,7 @@ def ProjWritten (p : Projection) (P : List Match) : Prop :=
 writing of both. -/
 theorem level_written {ms P : List Match} {p : Projection} {G0 : List Name} (hy : ∀ x ∈ p.paths, Hygiene G0 P [ms ++ x.1])
     (hk : ∀ B ∈ levelComp ms, ProjWritten p (P ++ B)) :
-    ∀ F ∈ levelFeeds true (projectionFeeds true p) P P [] ms, ∃ ms' p', Corr RM ms ms' ∧ Keeps ms ms' ∧
+    ∀ F ∈ levelFeeds true (projectionFeeds true p) P P [] ms, ∃ ms' p', Corr RM ms ms' ∧ KeepsScope ms ms' ∧
       ReordersProjection p p' ∧ Writes p p' ∧ ∀ (P' : List Match) (G0' : List Name), LevelRel id P P' →
         (∀ x ∈ p'.paths, Hygiene G0' P' [ms' ++ x.1]) → ∃ F', F' ∈ levelFeeds true (projectionFeeds true p') P' P' [] ms' ∧
           F' ∈ levelFeeds false (projectionFeeds false p') P' P' [] ms' ∧ LevelRel id F F' := fun F hF => by
@@ -223,7 +223,7 @@ theorem level_written {ms P : List Match} {p : Projection} {G0 : List Name} (hy 
     obtain ⟨F', h1, h2, h3⟩ := hR P' G0' (by simpa using hy' _ h0) hX
     exact ⟨F', (levelFeeds_mem true _ P' P' [] ms' F').2 (.inl h1), (levelFeeds_mem false _ P' P' [] ms' F').2 (.inl h2), h3⟩
   · obtain ⟨p', hRp, hW, hR⟩ := hk B hB F hF
-    refine ⟨ms, p', corr_rm_refl ms, Keeps.refl ms, hRp, hW, fun P' G0' hX hy' => ?_⟩
+    refine ⟨ms, p', corr_rm_refl ms, KeepsScope.refl ms, hRp, hW, fun P' G0' hX hy' => ?_⟩
     obtain ⟨F', h1, h2, h3⟩ := hR (P' ++ B) G0' (hX.append (levelRel_of_corr (corr_rm_refl B)))
       fun x hx => hygiene_comp (hy' x hx) hB
     exact ⟨F', (levelFeeds_mem true _ P' P' [] ms F').2 (.inr ⟨B, hB, h1⟩),
@@ -248,9 +248,9 @@ theorem projection_written : ∀ (p : Projection) (P : List Match) (G0 : List Na
     obtain ⟨cs', h1, h2, h3, h4⟩ := replace_child cs c hc ms' p'' hC hRp
     refine ⟨.composite cs', h1, fun x' hx' => ?_, fun P' G0' hX hy' => ?_⟩
     · rcases mem_paths.1 hx' with rfl | ⟨d, hd, y', hy', rfl⟩
-      · exact ⟨([], _), mem_paths.2 (.inl rfl), h4, .nil, Keeps.refl _⟩
+      · exact ⟨([], _), mem_paths.2 (.inl rfl), h4, .nil, KeepsScope.refl _⟩
       rcases h3 d hd with hd | rfl
-      · exact ⟨_, mem_paths.2 (.inr ⟨d, hd, y', hy', rfl⟩), rfl, corr_rm_refl _, Keeps.refl _⟩
+      · exact ⟨_, mem_paths.2 (.inr ⟨d, hd, y', hy', rfl⟩), rfl, corr_rm_refl _, KeepsScope.refl _⟩
       obtain ⟨y, hy0, hl, hCy, hKy⟩ := hW y' hy'
       exact ⟨_, mem_paths.2 (.inr ⟨c, hc, y, hy0, rfl⟩), hl, hC.append hCy, hK.append hKy (names_corr hC)⟩
     obtain ⟨F', hF1, hF2, hrF⟩ := hR P' G0' hX fun y hy0 => hy' _ (mem_paths.2 (.inr ⟨_, h2, y, hy0, rfl⟩))
@@ -265,7 +265,7 @@ termination_by p => sizeOf p
 
 /-- **A writing of a read apart, each level written again keeping scope, is apart.** -/
 theorem apart_written {s : Specification} {ms' : List Match} {p' : Projection} (hs : s.Apart)
-    (hC : Corr RM s.matchList ms') (hK : Keeps s.matchList ms') (hW : Writes s.projection p') :
+    (hC : Corr RM s.matchList ms') (hK : KeepsScope s.matchList ms') (hW : Writes s.projection p') :
     (⟨s.given, ms', p'⟩ : Specification).Apart := by
   have key : ∀ d ∈ (⟨s.given, ms', p'⟩ : Specification).descendants, WellFormed d ∧ DistinctLabels d := fun d hd => by
     obtain ⟨x', hx', rfl⟩ := List.mem_map.1 hd
