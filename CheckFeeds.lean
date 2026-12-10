@@ -783,6 +783,44 @@ def writtenTwice : List (String × Specification × Specification) := [
   ("documentsAndTags, the names exchanged", documentsAndTags "d" "t", documentsAndTags "t" "d"),
   ("cycles, of three first and of four first", cycles true, cycles false)]
 
+/-! ## The dependent cut's open claims, screened
+
+Proved (`docs/tiers.md`, T8 and T9): a replica holding what the dependent
+feeds deliver reads the read (`dependentFeeds_cover`), each dependent feed of
+a read apart is canonical (`dependentFeeds_canonical`), and binds each label
+once (`dependentFeeds_nodup`). Not proved: theorem 5, that each dependent feed
+has the key of a feed of some writing of the read (`writtenKeys`); deferral,
+each entity's details carried only past its uncancelled negative conditions
+(`violationsOn true`); and the page, each dependent feed reading on a replica
+of what they deliver what it reads on the whole graph (`pageHolds`).
+`check-feeds dependent` screens the three on random specifications and
+graphs, each renamed first as a port does, and fails on any counterexample.
+It also counts, without failing, the feeds that the positional deferral
+check (`violationsOn false`) flags. -/
+
+def dependentScreen (seed n : Nat) : IO (Nat × Nat × Nat) := do
+  let mut st : StdGen × Nat := (mkStdGen seed, 0)
+  let mut failures := 0; let mut positional := 0; let mut feeds := 0
+  for i in [0:n] do
+    let (s0, st') := (if i % 2 == 0 then genChildSpec else genFeedSpec).run st
+    st := st'
+    let s := withDistinctLabels s0
+    let ((g, env), st') := (do let g ← genFeedGraph s (4 + i % 5); pure (g, ← genEnv s g)).run st
+    st := st'
+    let fs := dependentFeeds s
+    feeds := feeds + fs.length
+    let D := fs.flatMap fun f => (f.tuples g env).flatten
+    -- Theorem 5 enumerates the writings, too many for a projection of
+    -- child specifications: screened on specifications without them.
+    if i % 4 == 1 && (let written := writtenKeys s; fs.any fun f => !written.contains f.feedKey) then
+      failures := failures + 1; IO.println (report s g env "FAIL theorem 5: a dependent feed has the key of no written feed")
+    if deferViolations true s g env fs > 0 then
+      failures := failures + 1; IO.println (report s g env "FAIL deferral: a dependent feed carries an excluded entity's details")
+    if [[], g.map (·.id)].any fun extra => !pageHolds fs s g env D extra then
+      failures := failures + 1; IO.println (report s g env "FAIL page: a dependent feed reads otherwise on a replica")
+    positional := positional + deferViolations false s g env fs
+  return (feeds, failures, positional)
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | "mutants" :: _ =>
@@ -791,4 +829,12 @@ def main (args : List String) : IO UInt32 := do
     let normal ← reportMutants "normal form" <| normalFormMutants.map fun (label, mu) =>
       (label, (writtenTwice.filter fun (_, a, b) => !(mu a).beq (mu b)).map (·.1))
     return max normal (← mutantsOnCases)
-  | _ => IO.println "usage: check-feeds mutants"; return 2
+  | "dependent" :: rest =>
+    let seeds := (rest.headD "2").toNat!; let n := (rest.getD 1 "100").toNat!
+    let mut total := 0
+    for seed in [1:seeds + 1] do
+      let (f, k, p) ← dependentScreen seed n
+      IO.println s!"dependent cut, seed {seed}: {f} feeds, {k} failures, {p} positional deferral flags"
+      total := total + k
+    return if total == 0 then 0 else 1
+  | _ => IO.println "usage: check-feeds mutants | check-feeds dependent [seeds] [specifications]"; return 2
