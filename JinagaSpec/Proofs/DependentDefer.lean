@@ -156,8 +156,7 @@ theorem excluding_prefix : ∀ (X P before ms F : List Match), F ∈ levelFeeds 
       · exact mem_declared_neg hN (mem_declared_level hy)
     rcases hF with rfl | ⟨N', hN', hF⟩
     · exact ⟨Bs, z, post, walkQ (level [z]) L ++ level N, e, hu, by rw [← hK]; simp only [List.append_assoc], hR⟩
-    have : sizeOf N' < sizeOf ms := Nat.lt_of_lt_of_le (Nat.lt_trans (sizeOf_negativesOf _ hN')
-      (sizeOf_negativesOf _ hN)) (sizeOf_unit_le (e ▸ List.mem_append_right _ (.head _)))
+    have := restore_lt (e ▸ List.mem_append_right _ (.head _)) hN hN'
     obtain ⟨Bs', z', post'', R', e', -, rfl, hR'⟩ := excluding_prefix _ _ _ _ _ hF
     refine ⟨Bs, z, post, _, e, hu, by rw [← hK]; simp only [List.append_assoc]; rfl, fun y hy => ?_⟩
     have hz' : ∀ y ∈ declaredMatches [z'], y ∈ declaredMatches [z] := fun y hy =>
@@ -524,6 +523,12 @@ theorem evalMatches_level_unbound {τ : Env} {n : Match} {rest : List Match} {pc
   have := hall (.path pc) (List.mem_filter.2 ⟨mem_flattenConditions_keep.2 ⟨hpc, rfl⟩, rfl⟩)
   simp [holds, PathCondition.holds, Env.bind, hne, hn] at this
 
+theorem nodup_unit {ms : List Match} {m : Match} (hnd : (declaredMatches ms).Nodup) (hm : m ∈ ms) :
+    (declaredMatches [m]).Nodup := by
+  obtain ⟨a, b, rfl⟩ := List.append_of_mem hm
+  rw [declared_append, show m :: b = [m] ++ b from rfl, declared_append] at hnd
+  exact (List.nodup_append.1 (List.nodup_append.1 hnd).2.1).1
+
 /-- **The dependent cut defers, positionally, a hosted read.** For a read each
 of whose existential conditions, at any depth and in every descendant, has a
 first match joining the match it is written on (`Hosted`, decided by
@@ -553,11 +558,7 @@ theorem dependentFeeds_defer_hosted {s : Specification}
     obtain ⟨p, -, rfl⟩ := List.mem_map.1 hdd
     exact wellNamed_declared _ _ (hwf _ hdd).wellNamed _
       (mem_declared.2 ⟨m, hm, mem_declared_level (by rwa [names_level])⟩)
-  have hnd : (declaredMatches [m]).Nodup := by
-    have := hd d hdd
-    rw [DistinctLabels, e, declared_append, show m :: (b1 ++ x :: c) = [m] ++ (b1 ++ x :: c) from rfl,
-      declared_append] at this
-    exact (List.nodup_append.1 (List.nodup_append.1 this).2.1).1
+  have hnd : (declaredMatches [m]).Nodup := nodup_unit (hd d hdd) hm
   refine .inl (evalMatches_level_unbound hpc ((evalMatches_frame hτ _ fun hmem => hb ⟨_, hh, hmem⟩).trans
     (henv _ hgiv)) ?_)
   exact (List.nodup_append.1 (nodup_within (within_level [m]) hnd)).2.2 _ (by rwa [names_level]) _

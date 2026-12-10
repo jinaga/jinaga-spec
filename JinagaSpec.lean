@@ -150,5 +150,6 @@ import JinagaSpec.Proofs.Forks
 import JinagaSpec.Proofs.DependentFeeds
 import JinagaSpec.Proofs.DependentDefer
 import JinagaSpec.Proofs.DependentCover
+import JinagaSpec.Proofs.DependentPage
 import JinagaSpec.Proofs.SeveralConditions
 import JinagaSpec.ContextChainCases

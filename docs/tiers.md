@@ -1439,8 +1439,8 @@ those hold for the dependent cut it should not replace `buildFeeds`:
   through `withDistinctLabels` (`feeds_defer_renamed`, `feeds_cover_renamed`,
   `buildFeeds_nodup_renamed`). T9 proved nodup and the renamed forms of
   nodup, cover and canonicity. T10 proved deferral in its dependency form,
-  and its renamed form; the positional form is false of this cut. The page
-  is still open.
+  and its renamed form; the positional form is false of this cut. T11
+  proved the page (`dependentFeeds_local`).
 
 Switching would change (as T10 left it):
 
@@ -1592,7 +1592,8 @@ Reads still cut as written.
   needs `E`'s witnesses delivered, and a witness of a filter in `E` is
   delivered by the excluding feed at that condition only when that feed's
   cut is contained in `E`'s, which needs the matches a cut keeps to be closed
-  under the cuts of their own conditions. Plausible, not proved.
+  under the cuts of their own conditions. T9 did not prove it; T11 has since
+  proved it (`dependentFeeds_local`).
 * `buildFeeds_relabel` and `buildFeeds_legal` for the dependent cut, and the
   rest of the theorems stated on `buildFeeds` (T8's list).
 
@@ -1621,10 +1622,11 @@ failure on its draws, where a generator aimed at the case finds one (T10).
 ### Is the dependent cut fit to replace `buildFeeds` for reads?
 
 Not yet. Theorem 5 is what a replicator needs to match a read's dependent
-feed to a rule's established feed, and it is checked, not proved. Deferral
-and the page are checked on every feed vector and screened, not proved.
-Since T10, deferral is proved in its dependency form, and positionally for
-a hosted read with only the givens bound; the page is still open.
+feed to a rule's established feed, and it is checked, not proved. At T9,
+deferral and the page were checked on every feed vector and screened, not
+proved. T10 has since proved deferral in its dependency form, and
+positionally for a hosted read with only the givens bound; T11 has since
+proved the page (`dependentFeeds_local`).
 What switching would change is listed under T8, as T10 left it.
 
 ### The hypotheses and their checks
@@ -1779,11 +1781,11 @@ relies on that unproved preservation.
   closures. The part of the feed so far that the unit needs is closed under
   needing: `needs_closed` proves it, for any list of matches without
   repeats that names no later match (`NoForward`), so for a nested level
-  too, which the walk scopes the same way. Open: a condition a cut keeps
+  too, which the walk scopes the same way. Open at T10: a condition a cut keeps
   has the matches it depends on kept by the same cut (`priorMatches` closed
   under its entries), and the assembly of the two into a walk invariant.
   A cut without the closure fails the page (`dependent-page-enclosing`,
-  below).
+  below). T11 has since proved both and the page (`dependentFeeds_local`).
 * That `withDistinctLabels` preserves `Hosted` (above).
 * `buildFeeds_relabel` and `buildFeeds_legal` for the dependent cut: not
   attempted.
@@ -1864,9 +1866,10 @@ only the dependency form.
 
 ### Is the dependent cut fit to replace `buildFeeds` for reads?
 
-Not yet: theorem 5 and the page are checked, not proved. Deferral holds in
-the dependency form for every read, and positionally for a hosted read
-with the givens bound. The list under T8 is as T10 left it.
+Not at T10: theorem 5 and the page were checked, not proved. Deferral holds
+in the dependency form for every read, and positionally for a hosted read
+with the givens bound. T11 has since proved the page; see T11 for the list
+under T8 as it now stands.
 
 ### The hypotheses and their checks
 
@@ -1876,6 +1879,72 @@ with the givens bound. The list under T8 is as T10 left it.
 | `∀ d ∈ s.descendants, Hosted d.matchList` (`dependentFeeds_defer_hosted`) | `isHostedDeep` (`isHostedDeep_iff`, through `hostedMatches_iff`) | `isHostedDeep` in `ports/typescript/distinct-labels.ts`, checked against each feed vector's `hosted` by `run-feed-vectors.ts` | `dependent-positional-deferral` (not hosted; the statement fails); positive: `dependent-positional-deferral-hosted` (hosted, in no tier; it holds) |
 | `s.TierBy several forks` (`dependentFeeds_defer_tier`, a corollary) | `isTierBy several forks` (`isTierBy_iff`) | `tierErrorsBy`, `isForked` in `ports/typescript/context-chain.ts`, as for T6 | the context-chain vectors with `forked: false`, as for T6 |
 | `env` binds no label but the givens | none needed: it is a property of how the read is bound, and `bindGivens_none` proves the givens' binding has it | — | `dependent-positional-deferral-bound` (`d` bound; the statement fails) |
+
+## T11: the dependent cut's page
+
+T10 left theorem 5 and the page open. This stage proves the page, with
+`feeds_local`'s hypotheses and no other, and leaves theorem 5 open. Reads
+still cut as written.
+
+### What is proved (`Proofs/DependentPage.lean`)
+
+* `dependentFeeds_local`: for `s` with each descendant `WellFormed` and
+  `RootedMatches`, a replica `g` with `Fresh g B` against the replicator's
+  graph `g ++ B`, an environment with `Settled B env`, and every fact the
+  dependent feeds of the renamed read deliver on `g ++ B` outside `B`
+  (`∀ id ∈ deliver (dependentFeeds (withDistinctLabels s)) (g ++ B) env, Outside B id`):
+  `∀ f ∈ dependentFeeds (withDistinctLabels s), ∀ σ,
+  σ ∈ evalMatches g env f.matchList ↔ σ ∈ evalMatches (g ++ B) env f.matchList`.
+  These are `feeds_local`'s hypotheses, for the dependent feeds. No tier, no
+  hosting, no environment hypothesis. `dependentFeeds_local_distinct` is
+  the same for a read whose descendants each declare a label once, not
+  renamed.
+* The argument. A feed's filter, at a tuple of the feed before it, holds on
+  the replicator if the excluding feed at that condition (`C ++ N`) has the
+  witnesses the replicator has, and its cut `C` keeps only what comes before
+  the filter (`Sub`, `restrict`): then each witness extends a tuple of `C`
+  to one of `C ++ N`, which binds only delivered facts. `Backs Out A F`
+  says this of every filter of `F` after `A`; `eval_backs` turns it into the
+  page, given that every feed of `Out` binds only facts the replica holds
+  (`feedsOf_settled`) and is scoped (`dependent_partner`).
+* Each dependent feed is backed (`excluding_backs`, `walk_backs`). An
+  excluding feed is the context, the blocks of the units its unit needs,
+  the unit's own level, and the states of the unit's conditions on the
+  matches its condition depends on. Each of its filters is backed if the
+  cut at that filter keeps only what this cut keeps. Two closures give it:
+  (a) a condition this cut keeps depends on no match this cut drops
+  (`around_closed`, `trips_closed`: of a unit's entries, one whose match
+  another depends on has its dependencies among that one's); (b) what a
+  needed unit needs is needed (`needed_trans`). The walk invariant is the
+  mutual `unit_backs` and `blocks_backs`.
+
+### The screen
+
+`check-feeds dependent` no longer checks the page (jinaga-spec#106): it
+screens theorem 5 only. `check-feeds mutants` keeps the vector
+`dependent-page-enclosing` and its assertions: `dependentFeeds` meets the
+page on every replica checked, and the mutant without closure (a)
+(`keepsEnclosing := false`) fails on a drop-one replica, which meets
+`Fresh` and the delivered-outside hypothesis, so the theorem rules it out.
+What the screen lost: on `dependent-mutants 1 60` the counts are the same
+with and without the page (4, 9, 1, 2 and 9 on the five it catches), so the
+page caught no mutant theorem 5 did not. On seeds 1 to 4 (`dependent 4 60`):
+4,896 dependent feeds, theorem 5 on 113 reads, no failure; 17.7 seconds,
+against 19.1 with the page, measured on the same machine.
+
+### Is the dependent cut fit to replace `buildFeeds` for reads?
+
+Not yet: theorem 5 is checked, not proved. Cover, canonicity, nodup,
+deferral (dependency form, and positional for a hosted read with the
+givens bound) and the page are proved. Relabel and legal are not attempted,
+and that renaming keeps a read hosted is checked, not proved.
+
+### The hypotheses and their checks
+
+No new hypothesis: `dependentFeeds_local` takes `feeds_local`'s, each with
+a check, port and negative vector as for `feeds_local` (`isWellFormedDeep`,
+`isRootedDeep`). `Fresh`, `Settled` and the delivered-outside hypothesis
+describe the replica, not the input.
 
 ## The expression record
 

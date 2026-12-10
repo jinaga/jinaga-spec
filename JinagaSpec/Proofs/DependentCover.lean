@@ -540,8 +540,7 @@ theorem excluding_partner {G0 : List Name} : ∀ (X P ms : List Match), LevelCtx
     · have hs := hok.sub.append (Sub.refl (level N))
       exact ⟨_, hin _ (.inl rfl), hs, scoped_append hok.cut (scoped_level hok.cond),
         (deep_excluding hDQ).within (by simpa [cutAt] using hs.declared)⟩
-    · have : sizeOf N' < sizeOf ms := Nat.lt_of_lt_of_le (Nat.lt_trans (sizeOf_negativesOf _ hN')
-        (sizeOf_negativesOf _ hN)) (sizeOf_unit_le (e ▸ List.mem_append_right _ (.head _)))
+    · have := restore_lt (e ▸ List.mem_append_right _ (.head _)) hN hN'
       obtain ⟨F', hF', hs⟩ := excluding_partner _ _ N' (LevelCtx.restore hok hQ hy hN') (deep_restore hDQ hN') _ F hF
       exact ⟨F', hin _ (.inr ⟨N', hN', hF'⟩), hs⟩
 termination_by _ _ ms => sizeOf ms
