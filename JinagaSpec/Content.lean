@@ -400,8 +400,11 @@ at what each condition depends on, each kept when it is joined
 (`isJoined`, as `Specification.isFeedable` asks of every feed of a writing:
 not a product). The filter is per feed: a product the rule's specification
 cuts costs that feed only, not the rule's other feeds (vector
-`dependent-unestablished-writing`). No writing is enumerated: the dependent
-cut of two writings has the same keys (`Specification.dependentCut_reorders`). -/
+`dependent-unestablished-writing`). No writing is enumerated: each joined
+dependent feed of a writing has a joined partner of the same key in the
+other's (`Specification.dependentCut_reorders`), so the rule establishes the
+joined dependent feeds of every read that reorders its share
+(`Rule.dependentShares_read_reorders`). -/
 def Rule.dependentFeeds (R : Rule) : List Specification :=
   R.share.collapsed.dependentCut.filter isJoined
 

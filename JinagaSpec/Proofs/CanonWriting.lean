@@ -778,9 +778,12 @@ theorem Specification.canonOrder_erase (s : Specification) : s.erase.canonOrder 
   rw [spreadSpec_of_erase]
   simp only [Specification.erase, canonProjection_erase]
 
-theorem buildFeeds_erase (s : Specification) : buildFeeds s.erase = buildFeeds s := by
-  have h := funext (Projection.projectionFeeds_erase false s.projection)
-  simp only [buildFeeds, buildFeedsBy, Specification.erase, h]; rfl
+/-- Feeds, either cut, ignore fact, field and hash projections. -/
+theorem buildFeedsBy_erase (dep : Bool) (s : Specification) : buildFeedsBy dep s.erase = buildFeedsBy dep s := by
+  have h := funext (Projection.projectionFeeds_erase dep s.projection)
+  simp only [buildFeedsBy, Specification.erase, h]; rfl
+
+theorem buildFeeds_erase (s : Specification) : buildFeeds s.erase = buildFeeds s := buildFeedsBy_erase false s
 
 theorem Projection.labels_erase : ∀ p : Projection, p.erase.labels = []
   | .fact _ => rfl

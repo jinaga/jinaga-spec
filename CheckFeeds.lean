@@ -807,9 +807,13 @@ def mutantsOnCases : IO UInt32 := do
     unless (dependentFeeds c.spec).all (fun f => !isJoined f || R.dependentShares f) &&
         (dependentFeeds c.spec).any (fun f => isJoined f && !(R.writingFeeds.map Specification.readKey).contains f.readKey) do
       throw <| IO.userError s!"{c.name}: the dependent rule side does not establish what today's misses"
-  -- T13: the rule side, on every feed case, the rule written as the read and in its other order.
+  -- T13: the rule side, on every feed case, the rule written as the read, in its other order
+  -- (`Rule.dependentShares_read_reorders`), with its projections erased (`Rule.dependentFeeds_erase`),
+  -- and with its unknowns renamed (checked, not proved).
   for c in cases do
-    let rules := c.spec :: c.reordered.toList.map withDistinctLabels
+    let gs := c.spec.given.map (·.name)
+    let renamed := fun (s : Specification) => s.relabel fun x => if gs.contains x then x else x ++ "_r"
+    let rules := [c.spec, renamed c.spec, c.spec.erase] ++ c.reordered.toList.flatMap fun t => [t, renamed t]
     for r in rules do
       if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).dependentFeeds) c.spec r then
         throw <| IO.userError s!"the dependent rule side fails its statement on {c.name}"
