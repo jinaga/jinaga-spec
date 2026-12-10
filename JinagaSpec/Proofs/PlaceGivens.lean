@@ -7,8 +7,10 @@ import JinagaSpec.Proofs.GivenConditions
 
 `placeGivens_read`: on a graph that holds each fact once, the placed
 specification reads the same rows, in the same order and with the same
-multiplicity. `placeGivens_reads`: with child specifications, it reads the same
-results. `placeGivens_wellFormed`: it keeps every descendant well formed.
+multiplicity. `placeGivens_readsOf`: with child specifications, the same
+results, as lists, when every descendant is well formed; `placeGivens_reads`
+as sets. That every descendant of the placed specification is well formed is
+not proved here (`wellFormed_place` gives the top level of `place`).
 
 A level reads as its path conditions, filtered by its existential conditions
 at each solution (`evalMatches_paths_filter`): an existential condition's
