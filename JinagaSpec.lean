@@ -148,6 +148,7 @@ import JinagaSpec.Proofs.ContextChain
 import JinagaSpec.Proofs.ContextChainFeeds
 import JinagaSpec.Proofs.Forks
 import JinagaSpec.Proofs.DependentFeeds
+import JinagaSpec.Proofs.DependentDefer
 import JinagaSpec.Proofs.DependentCover
 import JinagaSpec.Proofs.SeveralConditions
 import JinagaSpec.ContextChainCases

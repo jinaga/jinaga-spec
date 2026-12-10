@@ -182,6 +182,23 @@ def deferViolations (dep : Bool) (s : Specification) (G : Graph) (env : Env) (fe
   (feeds.filter fun f => !s.descendants.any fun d =>
     (names f.matchList).all (declaredMatches d.matchList).contains && violationsOn dep d G env f == 0).length
 
+/-- `feeds_defer`'s conclusion as the theorem states it: each feed binds only
+labels of some descendant and, wherever it binds a label of a top-level match
+after `m`, each of its tuples passes `m`'s negative conditions. Unlike
+`violationsOn`, a tuple need not bind `m`. -/
+def positionalHolds (s : Specification) (G : Graph) (env : Env) (feeds : List Specification) : Bool :=
+  let passes := fun (τ : Env) (ns : List Match) => (evalMatches G τ (level ns)).isEmpty ||
+    (evalMatches G τ (level ns)).any fun x => (negativesOf ns).any fun ns' => !(evalMatches G x (level ns')).isEmpty
+  feeds.all fun f => s.descendants.any fun d =>
+    (names f.matchList).all (declaredMatches d.matchList).contains &&
+      (List.range d.matchList.length).all fun i =>
+        !(names (flatten (d.matchList.drop (i + 1)))).any (names f.matchList).contains ||
+          (evalMatches G env f.matchList).all fun τ => (negativesOf (d.matchList.drop i |>.take 1)).all (passes τ)
+
+/-- The vectors on which the positional deferral `feeds_defer` proves of
+`buildFeeds` fails of `dependentFeeds` (`docs/findings.md`, T10). -/
+def positionalMisses : List String := ["dependent-positional-deferral"]
+
 /-! ## The checks -/
 
 def feedShape (ms : List Match) : Bool :=
@@ -719,6 +736,11 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"dependentFeeds differs from the dependent mutant family on {c.name}"
     if depCaseCatches {} c then
       throw <| IO.userError s!"a statement fails of dependentFeeds on {c.name}"
+  for c in cases.filter (positionalMisses.contains ·.name) do
+    unless positionalHolds c.spec c.graph c.env (buildFeeds c.spec) do
+      throw <| IO.userError s!"feeds_defer fails of buildFeeds on {c.name}"
+    if positionalHolds c.spec c.graph c.env (dependentFeeds c.spec) then
+      throw <| IO.userError s!"the positional deferral now holds of dependentFeeds on {c.name}"
   let dep ← reportMutants "dependent" <| depMutants.map fun (label, mu) =>
     (label, (cases.filter (depCaseCatches mu)).map (·.name))
   for c in cases do
@@ -785,22 +807,21 @@ def writtenTwice : List (String × Specification × Specification) := [
 
 /-! ## The dependent cut's open claims, screened
 
-Proved (`docs/tiers.md`, T8 and T9): a replica holding what the dependent
+Proved (`docs/tiers.md`, T8 to T10): a replica holding what the dependent
 feeds deliver reads the read (`dependentFeeds_cover`), each dependent feed of
-a read apart is canonical (`dependentFeeds_canonical`), and binds each label
-once (`dependentFeeds_nodup`). Not proved: theorem 5, that each dependent feed
-has the key of a feed of some writing of the read (`writtenKeys`); deferral,
-each entity's details carried only past its uncancelled negative conditions
-(`violationsOn true`); and the page, each dependent feed reading on a replica
-of what they deliver what it reads on the whole graph (`pageHolds`).
-`check-feeds dependent` screens the three on random specifications and
-graphs, each renamed first as a port does, and fails on any counterexample.
-It also counts, without failing, the feeds that the positional deferral
-check (`violationsOn false`) flags. -/
+a read apart is canonical (`dependentFeeds_canonical`), binds each label once
+(`dependentFeeds_nodup`), and carries what depends on an excluded entity only
+past its uncancelled negative conditions (`dependentFeeds_defer`). Not
+proved: theorem 5, that each dependent feed has the key of a feed of some
+writing of the read (`writtenKeys`); and the page, each dependent feed
+reading on a replica of what they deliver what it reads on the whole graph
+(`pageHolds`). `check-feeds dependent` screens the two on random
+specifications and graphs, each renamed first as a port does, and fails on
+any counterexample. -/
 
-def dependentScreen (seed n : Nat) : IO (Nat × Nat × Nat) := do
+def dependentScreen (seed n : Nat) : IO (Nat × Nat) := do
   let mut st : StdGen × Nat := (mkStdGen seed, 0)
-  let mut failures := 0; let mut positional := 0; let mut feeds := 0
+  let mut failures := 0; let mut feeds := 0
   for i in [0:n] do
     let (s0, st') := (if i % 2 == 0 then genChildSpec else genFeedSpec).run st
     st := st'
@@ -814,12 +835,9 @@ def dependentScreen (seed n : Nat) : IO (Nat × Nat × Nat) := do
     -- child specifications: screened on specifications without them.
     if i % 4 == 1 && (let written := writtenKeys s; fs.any fun f => !written.contains f.feedKey) then
       failures := failures + 1; IO.println (report s g env "FAIL theorem 5: a dependent feed has the key of no written feed")
-    if deferViolations true s g env fs > 0 then
-      failures := failures + 1; IO.println (report s g env "FAIL deferral: a dependent feed carries an excluded entity's details")
     if [[], g.map (·.id)].any fun extra => !pageHolds fs s g env D extra then
       failures := failures + 1; IO.println (report s g env "FAIL page: a dependent feed reads otherwise on a replica")
-    positional := positional + deferViolations false s g env fs
-  return (feeds, failures, positional)
+  return (feeds, failures)
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -833,8 +851,8 @@ def main (args : List String) : IO UInt32 := do
     let seeds := (rest.headD "2").toNat!; let n := (rest.getD 1 "100").toNat!
     let mut total := 0
     for seed in [1:seeds + 1] do
-      let (f, k, p) ← dependentScreen seed n
-      IO.println s!"dependent cut, seed {seed}: {f} feeds, {k} failures, {p} positional deferral flags"
+      let (f, k) ← dependentScreen seed n
+      IO.println s!"dependent cut, seed {seed}: {f} feeds, {k} failures"
       total := total + k
     return if total == 0 then 0 else 1
   | _ => IO.println "usage: check-feeds mutants | check-feeds dependent [seeds] [specifications]"; return 2
