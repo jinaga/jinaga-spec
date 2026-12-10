@@ -446,6 +446,17 @@ def feedCases : List FeedCase := [
     givens := [("p", 0), ("s", 1)]
     graph := [⟨0, "Project", []⟩, ⟨1, "Sprint", []⟩, ⟨2, "Plan", [("project", 0), ("sprint", 1)]⟩,
       ⟨3, "Task", [("project", 0)]⟩, ⟨4, "Done", [("task", 3)]⟩, ⟨5, "Task", [("project", 0)]⟩] },
+  { name := "nested-condition-on-an-outer-match"
+    description := "A project's tasks unless done, where a completion counts unless the task is on hold (jinaga-spec#165 T14). The hold names only the task, a match of the level above, but it is a condition of the completion, inside the task's negative condition: moved out beside it, the task would be withheld whenever it is on hold, and every completion would count. Placement moves a condition only among the matches of its own level (`Specification.placeGivens`), so it keeps the results: here both tasks, the one done while on hold and the one not done."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("p", "Project")]
+      [unknown "t" "Task" [path [r "project" "Project"] "p",
+        notExists [unknown "d" "Done" [path [r "task" "Task"] "t",
+          notExists [unknown "h" "Hold" [path [r "task" "Task"] "t"]]]]]]
+      (fact "t")
+    givens := [("p", 0)]
+    graph := [⟨0, "Project", []⟩, ⟨1, "Task", [("project", 0)]⟩, ⟨2, "Done", [("task", 1)]⟩,
+      ⟨3, "Hold", [("task", 1)]⟩, ⟨4, "Task", [("project", 0)]⟩] },
   { name := "dependent-rule-repeated-positive-condition"
     description := "A project's tasks that have a comment, the condition written twice (jinaga-spec#165, T13). A read collapses its repeated conditions before its feeds are cut (`Specification.collapsed`), so its dependent feeds hold one comment: {t, c1}. A rule that shares this read cut without collapsing its share specification has the feed {t, c1, c2} in its place, of another key, so it would not share the read's: the rule side collapses too (`Rule.dependentFeeds`)."
     source := "jinaga/jinaga-spec#165"

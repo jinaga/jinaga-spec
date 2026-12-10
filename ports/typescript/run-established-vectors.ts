@@ -41,6 +41,7 @@ import { connectedWritings, everyFeed, isConnectable, isFeedable, isKeyRunnable,
 import type { Rule } from "./content-store.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { dependentFeedsOf } from "./feed-builder.ts";
+import { placeGivens } from "./place-givens.ts";
 import { collapseSpecification, countsAgree, establish, feedKey, feedKeyPairs, firstOfKeys, formCountsAgree, histogram, isApart, readKey, repeatKey, request,
     size }
     from "./established.ts";
@@ -281,6 +282,17 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
                 dependentEstablishedFeeds: asJson(dest),
                 dependentRuleReadAdmitted: m.admitRead(dest, dshared, dependentFeedsOf(withDistinctLabels(collapsed(v.read))))[0],
             });
+            // Both placed onto the givens first (jinaga-spec#165 T14).
+            if (v.placedDependentRuleReadAdmitted !== undefined) {
+                const ps = placeGivens(v.share), pr = placeGivens(v.read);
+                const pest = establish(ruleDependentFeeds({ share: ps, user: null } as any));
+                const pshared = (f: Specification) => answer(m, pest, f).correspondences.length > 0;
+                Object.assign(out, {
+                    placedShare: asJson(ps),
+                    placedRead: asJson(pr),
+                    placedDependentRuleReadAdmitted: m.admitRead(pest, pshared, dependentFeedsOf(withDistinctLabels(collapsed(pr))))[0],
+                });
+            }
         }
     }
     return { out, est };
