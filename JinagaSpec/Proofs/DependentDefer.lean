@@ -13,6 +13,15 @@ A tuple at which every match of the block holds (`Sat`) passes each condition
 (`passes_of_block`). A dependent feed that binds a label of `x` keeps the block
 of every unit `x` needs (`walk_closed`): an excluding feed's cut keeps the
 blocks of the units its unit needs, and `needed` is closed under needing.
+
+`dependentFeeds_defer_tier`: of a tier's read, with only the givens bound,
+the positional statement `feeds_defer` makes of `buildFeeds`. A feed that
+binds a label of `m` keeps `m`'s block (`dependentFeeds_keeps`); one that
+binds none leaves `m`'s level unbound, and in a tier a condition's first
+match joins the match it is written on (`Hosted`), so it has no witness.
+Outside the tiers, or with another label bound, the positional statement is
+false of this cut (`dependent-positional-deferral`,
+`dependent-positional-deferral-bound`).
 -/
 namespace JinagaSpec
 

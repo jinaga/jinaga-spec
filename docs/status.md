@@ -525,10 +525,14 @@ last checked; check the issue before acting on one.
   `claude/zealous-rubin-dxp9dk-t10-open`, after T9. Proved: deferral in its
   dependency form (`dependentFeeds_defer`, renamed form
   `dependentFeeds_defer_renamed`): a dependent feed binding a label of a
-  match that needs `m` passes `m`'s negative conditions. False: the
-  positional `feeds_defer` of the dependent cut (vector
-  `dependent-positional-deferral`), so a switch restates its users rather
-  than transferring it. Deferral came off `check-feeds dependent`. Not
+  match that needs `m` passes `m`'s negative conditions. And the
+  positional `feeds_defer` for a read of a tier (T4 to T6, `isTierBy`) with
+  only the givens bound (`dependentFeeds_defer_tier`, `_renamed`). False:
+  the positional form outside the tiers (vector
+  `dependent-positional-deferral`), or with a label but the givens bound
+  (`dependent-positional-deferral-bound`). `buildFeeds`' mutants are now
+  gated on `feeds_defer`'s conclusion (`positionalHolds`), not the weaker
+  `violationsOn false`. Deferral came off `check-feeds dependent`. Not
   proved: theorem 5 and the page (still screened, no counterexample), relabel
   and legal (not attempted). Reads still cut as written. See
   `docs/tiers.md`, T10.
@@ -659,7 +663,8 @@ last checked; check the issue before acting on one.
   reordering generator (#155). Cover is proved
   (`dependentFeeds_cover`, #165 T8); nodup, canonicity and the renamed
   forms of nodup, cover and canonicity (#165 T9); deferral in its
-  dependency form, the positional form being false of this cut (#165 T10). Six mutants are each caught
+  dependency form, and positionally for a tier's read with the givens
+  bound (#165 T10). Six mutants are each caught
   by a named vector. `buildFeeds` switches to `dependentFeeds` once those are
   proved. The first version of the cut was false of theorem 5
   (`needed-sibling-in-a-unit`) and was corrected; the plan for theorem 5's

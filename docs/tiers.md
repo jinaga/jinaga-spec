@@ -1430,7 +1430,7 @@ those hold for the dependent cut it should not replace `buildFeeds`:
   `Specification.writtenFeeds`): each dependent feed of a read has the key
   of a feed some writing of a rule writes. Checked on every feed vector, not
   proved. Its last step, `Specification.sameFeed_of_levelRel`, is proved.
-  Still open after T9.
+  Still open after T10.
 * **That every dependent feed of a read apart is canonical**, the hypothesis
   of `dependentReadKeys_reorders`. Proved in T9.
 * **Deferral, page, nodup and renaming** for `dependentFeeds`, which
@@ -1583,7 +1583,10 @@ Reads still cut as written.
   `m` and passes each of `m`'s negative conditions. Its proof needs the
   converse of `CutCovers`: every tuple of the cut `cutAt true …` passes the
   conditions of each needed match whose states it keeps. Cover needed only
-  the other direction, so no lemma of T8 gives it.
+  the other direction, so no lemma of T8 gives it. Since proved in T10
+  (`dependentFeeds_defer`), without that converse; the positional form is
+  false of the dependent cut (`dependent-positional-deferral`), and holds of
+  a tier's read with only the givens bound (`dependentFeeds_defer_tier`).
 * **The page** (`feeds_local`). A dependent excluding feed `E ++ level N`
   needs `E`'s witnesses delivered, and a witness of a filter in `E` is
   delivered by the excluding feed at that condition only when that feed's
@@ -1609,13 +1612,18 @@ seconds. Aimed at the eleven dependent mutants on seed 1, it catches three
 (`check-feeds dependent-mutants 1 60`, which prints each mutant's count)
 ("a needed match without the states of its conditions", "only the
 condition's match of the unit, and those that enclose it", option 3); the
-vectors catch all eleven.
+vectors catch all eleven. Since T10 the screen no longer checks deferral,
+proved in T10 (`dependentFeeds_defer`); the positional form is false
+(`dependent-positional-deferral`): the screen's positional flag saw no
+failure on its draws, where a generator aimed at the case finds one (T10).
 
 ### Is the dependent cut fit to replace `buildFeeds` for reads?
 
 Not yet. Theorem 5 is what a replicator needs to match a read's dependent
 feed to a rule's established feed, and it is checked, not proved. Deferral
 and the page are checked on every feed vector and screened, not proved.
+Since T10, deferral is proved in its dependency form, and positionally for
+a tier's read with only the givens bound; the page is still open.
 What switching would change is listed under T8, as T10 left it.
 
 ### The hypotheses and their checks
@@ -1630,8 +1638,8 @@ vector. One hypothesis went: `dependentReadKeys_reorders`' canonicity.
 
 T9 left theorem 5, deferral and the page open for the dependent cut. This
 stage proves deferral in the form the screen checked, shows the positional
-form false, and leaves theorem 5 and the page open. Reads still cut as
-written.
+form false in general, proves it for a tier's read with only the givens
+bound, and leaves theorem 5 and the page open. Reads still cut as written.
 
 ### What is proved (`Proofs/DependentDefer.lean`)
 
@@ -1647,32 +1655,91 @@ written.
   sends a tuple only where each of `m`'s negative conditions is unwitnessed,
   or has a witness with a fact of one of its own negative conditions. This
   is what `violationsOn true` checked. `env` is arbitrary, as in
-  `feeds_defer`.
-* `dependentFeeds_defer_renamed`: the same of the read renamed first, each
-  descendant well formed.
-* The steps: `passes_of_block` (a tuple at which a unit's block holds passes
-  each of the unit's negative conditions), `excluding_prefix` (an excluding
-  feed of a level is its context, then the blocks of the units its unit
-  needs, then what the unit declares), `needs_closed` (what the unit, or a
-  match it needs, needs is before the level or needed by the unit), and
-  `walk_closed` (each dependent feed keeps the block of every match that a
-  match whose labels it binds needs). A tuple of the feed satisfies each
-  block it keeps (`Sat.sub`, T9's `dependent_partner` for scope and
-  nodup), so it passes.
+  `feeds_defer`. `dependentFeeds_defer_renamed` is the same of the read
+  renamed first.
+* `dependentFeeds_defer_tier`: `feeds_defer`'s statement, positional, of
+  the dependent cut, for a read of a tier from the fourth to the sixth.
+  Hypotheses: `feeds_defer`'s, `s.TierBy several forks` (decided by
+  `isTierBy several forks`, `isTierBy_iff`; T6 is `isForked`), and
+  `∀ x, x ∉ s.given.map (·.name) → env x = none`: the environment binds no
+  label but the givens. The givens' binding meets it
+  (`bindGivens_none`: `s.bindGivens facts` binds nothing else), so it is
+  satisfiable, and it is how a replicator binds a read. The conclusion:
+  every `f ∈ dependentFeeds s` has a descendant `d` whose labels it binds
+  only from `d`'s, and
+  `∀ a m b, d.matchList = a ++ m :: b → (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
+  ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns`.
+  `dependentFeeds_defer_tier_renamed` is the same of the read renamed
+  first, the tier checked of the renamed read, as a port checks it.
+* The steps. `dependentFeeds_keeps` widens `dependentFeeds_defer`: the
+  feed passes `m`'s conditions also when it binds a label of `m` itself
+  (`walk_closed`'s `KeepsNeeded` takes either premise). A feed of a tier
+  that binds no label of `m`'s level leaves each unbound, since the
+  environment binds only givens, and in a tier each condition's first
+  match joins the match the condition is written on (`Hosted`,
+  `LevelBy.hosted`, `Hosted.negatives`), so the condition has no witness
+  (`evalMatches_level_unbound`). `tierBy_descendants` generalizes
+  `tierBy_rooted` to any property of match lists closed under appending;
+  `EachChild.paths` replaces `EachChild.rooted`.
+* Deferral's own steps: `passes_of_block` (a tuple at which a unit's block
+  holds passes each of the unit's negative conditions), `excluding_prefix`
+  (an excluding feed of a level is its context, then the blocks of the
+  units its unit needs, then what the unit declares), `needs_closed` (what
+  the unit, or a match it needs, needs is before the level or needed by the
+  unit), and `walk_closed`.
 
 ### What is false
 
-`feeds_defer`'s positional statement: if a feed binds any label of a match
-after `m`, each of its tuples passes `m`'s negative conditions. The vector
-`dependent-positional-deferral` (`FeedCases.lean`) has a folder `a`, a
-document `d` of it excluded by an archive of the folder, and a tag `t` of
-the folder written after `d`, excluded by its own removal. The dependent
-excluding feed at the tag's removal is `{a, t, x}`: `t` does not need `d`, so
-the cut drops `d`, and the feed sends the tag of an archived folder. The
-statement fails there with `env` binding only the givens, where T9 expected
-a failure only for an `env` that binds `m`. `check-feeds mutants` asserts
-the positional statement of `buildFeeds` and its failure for
-`dependentFeeds` on this vector (`positionalHolds`, `positionalMisses`).
+`feeds_defer`'s positional statement, for every read: if a feed binds any
+label of a match after `m`, each of its tuples passes `m`'s negative
+conditions.
+
+* `dependent-positional-deferral` (`FeedCases.lean`): a folder `a`, a
+  document `d` of it excluded by an archive *of the folder*, and a tag `t`
+  of the folder, after `d`, excluded by its own removal. The dependent
+  excluding feed at the removal is `{a, t, x}`: `t` does not need `d`, so
+  the cut drops `d`, and the feed sends the tag of an archived folder. It
+  fails with `env` binding only the givens. The read is outside every tier:
+  `tierErrorsBy true true` reports `joinsBefore` on `z`, the archive's
+  first match joining `a` rather than its host `d`.
+* `dependent-positional-deferral-bound`: the same read with the archive
+  written on the document it names (`z->document = d`). It is forked
+  (`isForked`), so with only the givens bound the positional statement
+  holds (`dependentFeeds_defer_tier`). With `env` binding `d` to an
+  archived document as well, the feed `{a, t, x}` does not bind `d`, its
+  tuple reads `d` from the environment, and fails the archive. So the
+  theorem's environment hypothesis is needed.
+
+`check-feeds mutants` asserts, on each, that `buildFeeds` meets the
+positional statement and `dependentFeeds` does not, at the environment
+listed in `positionalMisses`, and that the first is not forked and the
+second is.
+
+The picture across the tiers, for the positional statement of the
+dependent cut:
+
+* T4 and T5 (context chains): a later match of a level joins only the one
+  before it, so each match after `m` in `m`'s level needs `m`, and the
+  dependency form gives the positional one there. That argument is not
+  stated as a theorem; `dependentFeeds_defer_tier` covers these tiers with
+  only the givens bound.
+* T6 (forks), only the givens bound: proved (`dependentFeeds_defer_tier`).
+  Before the proof, the reviewer's generator aimed at the case (forked
+  reads with a match that has negative conditions and a later match that
+  does not need it; not committed) found no failure in 7,912 graphs over
+  1,978 such reads, and the same generator with joins that leave the tiers
+  found 846 failures in 22,240 graphs over reads that are not forked. Both
+  counts were reproduced on this branch.
+* T6, `env` binding `m`: false (`dependent-positional-deferral-bound`).
+* Outside the tiers: false (`dependent-positional-deferral`).
+
+The theorems that use `feeds_defer`, `canonFeeds_defer`
+(`Proofs/CanonOrder.lean`) and `feeds_defer_renamed`
+(`Proofs/DistinctLabels.lean`), state it for any environment. A switch
+would restate them on `dependentFeeds_defer_tier` for a tier's read with
+the givens bound, which is how a read is bound, and on
+`dependentFeeds_defer` otherwise. Whether anything that relies on them needs
+the statement beyond that is not checked here.
 
 ### Not proved
 
@@ -1685,12 +1752,12 @@ the positional statement of `buildFeeds` and its failure for
   `Sub`) to a tuple of the excluding feed. What does not transfer is the
   excluding feed's own filters: `E ++ level N` reads the same on the replica
   only if each filter `E` keeps has its own cut inside `E`. That needs two
-  closures, neither proved: a condition a cut keeps has the matches it
-  depends on kept by the same cut (`priorMatches` closed under its
-  entries), and the part of the feed so far that the unit needs is closed
-  under the cuts of its conditions (`needed` closed under needing: if `u`
-  is needed by `w`, what `u` needs before it is needed by `w`, drafted and
-  dropped unused).
+  closures. The part of the feed so far that the unit needs is closed under
+  needing: `needs_closed` proves it, for any list of matches without
+  repeats that names no later match (`NoForward`), so for a nested level
+  too, which the walk scopes the same way. Open: a condition a cut keeps
+  has the matches it depends on kept by the same cut (`priorMatches` closed
+  under its entries), and the assembly of the two into a walk invariant.
 * `buildFeeds_relabel` and `buildFeeds_legal` for the dependent cut: not
   attempted.
 
@@ -1702,18 +1769,25 @@ dependent feeds, no failure, about 17 seconds. Aimed at the eleven
 dependent mutants (`dependent-mutants 1 60`) it catches the same three as
 in T9, with 3, 6 and 6 failures; the vectors catch all eleven.
 
+`buildFeeds`' mutants were gated on `violationsOn false`, weaker than
+`feeds_defer`: it required the tuple to bind `m`'s prefix. They are now
+gated on `positionalHolds`, `feeds_defer`'s conclusion (`caughtOn`,
+`canonCaseCatches`), and every mutant is still caught; `violationsOn` keeps
+only the dependency form.
+
 ### Is the dependent cut fit to replace `buildFeeds` for reads?
 
 Not yet: theorem 5 and the page are checked, not proved. Deferral holds in
-the dependency form; a switch would restate `feeds_defer`'s users on it
-rather than transfer `feeds_defer`. The list under T8 is as T10 left it.
+the dependency form for every read, and positionally for a tier's read with
+the givens bound. The list under T8 is as T10 left it.
 
 ### The hypotheses and their checks
 
-No new hypothesis. `dependentFeeds_defer` takes `feeds_defer`'s
-(`isWellFormedDeep`, `isDistinctLabelsDeep`), and the renamed form takes
-`feeds_defer_renamed`'s, each with a check, port and negative vector
-already.
+| Hypothesis | Check | Port | Negative vector |
+|---|---|---|---|
+| each descendant well formed, labels distinct (`dependentFeeds_defer`, `_keeps`, `_tier`) | `isWellFormedDeep`, `isDistinctLabelsDeep` | as for `feeds_defer` | as for `feeds_defer` |
+| `s.TierBy several forks` (`dependentFeeds_defer_tier`) | `isTierBy several forks` (`isTierBy_iff`) | `tierErrorsBy`, `isForked` in `ports/typescript/context-chain.ts`, as for T6 | the context-chain vectors with `forked: false`, as for T6; `dependent-positional-deferral` shows the statement failing without it |
+| `env` binds no label but the givens | none needed: it is a property of how the read is bound, and `bindGivens_none` proves the givens' binding has it | — | `dependent-positional-deferral-bound` (`d` bound; the statement fails) |
 
 ## The expression record
 
