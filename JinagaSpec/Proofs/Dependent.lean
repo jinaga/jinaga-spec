@@ -133,57 +133,85 @@ theorem Within.flatMap {α : Type} {f g : α → List Name} : ∀ {L : List α},
   | [], _ => Within.refl _
   | a :: L, h => by simpa using (h a (.head _)).append (Within.flatMap fun b hb => h b (.tail _ hb))
 
-/-- What a state adds names only labels its condition declares. -/
+theorem names_within_declared (F : List Match) : Within (names F) (declaredMatches F) :=
+  fun x => (names_sublist F).count_le x
+
+/-- A match with only path conditions declares only its own label. -/
+theorem declared_paths : ∀ L : List Match, declaredMatches (L.map Match.paths) = names (L.map Match.paths)
+  | [] => by simp [declaredMatches, names]
+  | .mk u cs :: L => by
+    have : ∀ cs : List Condition, declaredConditions (cs.filter (·.isPath)) = [] := fun cs => by
+      induction cs with
+      | nil => simp [declaredConditions]
+      | cons c cs ih => cases c <;> simp_all [Condition.isPath, declaredConditions]
+    simp [Match.paths, declaredMatches, names, this, declared_paths L]
+
+theorem declared_level (ms : List Match) : declaredMatches (level ms) = names (level ms) := declared_paths _
+
+/-- What a state adds declares only labels its condition declares. -/
 def StateWithin (p : List Match × Option (List Match)) : Prop :=
-  ∀ f, p.2 = some f → Within (names f) (declaredMatches p.1)
+  ∀ f, p.2 = some f → Within (declaredMatches f) (declaredMatches p.1)
+
+theorem declared_addLast (ns : List Match) : ∀ Q : List Match,
+    Within (declaredMatches (addLast (.existential false ns) Q)) (declaredMatches Q ++ declaredMatches ns)
+  | [] => fun x => by simp [addLast, declaredMatches]
+  | [.mk u cs] => fun x => by
+    simp [addLast, Match.addCondition, declaredMatches, declaredConditions_append, declaredConditions]
+  | m :: m' :: Q => fun x => by
+    have := declared_addLast ns (m' :: Q) x
+    rw [show addLast _ (m :: m' :: Q) = [m] ++ addLast (.existential false ns) (m' :: Q) from rfl,
+      show m :: m' :: Q = [m] ++ (m' :: Q) from rfl, declared_append, declared_append]
+    simp only [List.count_append] at this ⊢; omega
 
 theorem walkQ_within : ∀ (Q : List Match) (hist : List (List Match × Option (List Match))), (∀ p ∈ hist, StateWithin p) →
-    Within (names (walkQ Q hist)) (names Q ++ hist.flatMap (declaredMatches ·.1)) ∧ ∀ x ∈ names Q, x ∈ names (walkQ Q hist)
+    Within (declaredMatches (walkQ Q hist)) (declaredMatches Q ++ hist.flatMap (declaredMatches ·.1)) ∧
+      ∀ x ∈ names Q, x ∈ names (walkQ Q hist)
   | Q, [], _ => ⟨by simpa [walkQ] using Within.refl _, fun _ h => by simpa [walkQ] using h⟩
   | Q, (ns, none) :: hist, hw => by
     obtain ⟨h1, h2⟩ := walkQ_within (addLast (.existential false (level ns)) Q) hist fun p hp => hw p (.tail _ hp)
     simp only [walkQ, List.foldl_cons, Cut.applyState, names_addLast] at h1 h2 ⊢
     refine ⟨h1.trans fun x => ?_, h2⟩
-    simp only [List.flatMap_cons, List.count_append]; omega
+    have := declared_addLast (level ns) Q x; have := within_level ns x
+    rw [declared_level] at *
+    simp only [List.flatMap_cons, List.count_append] at *; omega
   | Q, (ns, some f) :: hist, hw => by
     obtain ⟨h1, h2⟩ := walkQ_within (Q ++ f) hist fun p hp => hw p (.tail _ hp)
     have hf := hw _ (.head _) f rfl
-    simp only [walkQ, List.foldl_cons, Cut.applyState, names_append] at h1 h2 ⊢
+    simp only [walkQ, List.foldl_cons, Cut.applyState, names_append, declared_append] at h1 h2 ⊢
     refine ⟨h1.trans fun x => ?_, fun x hx => h2 x (List.mem_append_left _ hx)⟩
     have := hf x
     simp only [List.flatMap_cons, List.count_append] at this ⊢; omega
 
-theorem state_within {ns n B : List Match} (hn : n ∈ negativesOf ns) (hB : Within (names B) (declaredMatches n)) :
-    Within (names (level ns ++ B)) (declaredMatches ns) := by
-  rw [names_append]
+theorem state_within {ns n B : List Match} (hn : n ∈ negativesOf ns) (hB : Within (declaredMatches B) (declaredMatches n)) :
+    Within (declaredMatches (level ns ++ B)) (declaredMatches ns) := by
+  rw [declared_append, declared_level]
   exact (Within.append_left _ (hB.trans (within_negative hn))).trans (within_level ns)
 
 theorem declared_flatMap : ∀ ms : List Match, declaredMatches ms = ms.flatMap fun m => declaredMatches [m]
   | [] => by simp [declaredMatches]
   | m :: ms => by rw [show m :: ms = [m] ++ ms from rfl, declared_append, declared_flatMap ms]; simp
 
-theorem names_flatten_units (Bs : List (Match × List Match)) :
-    names (Bs.map (·.2)).flatten = Bs.flatMap fun p => names p.2 := by
-  induction Bs with
-  | nil => rfl
-  | cons p Bs ih => simp [names_append, ih]
+theorem declared_flatten (L : List (List Match)) : declaredMatches L.flatten = L.flatMap declaredMatches := by
+  induction L with
+  | nil => simp [declaredMatches]
+  | cons p L ih => simp [declared_append, ih]
 
 mutual
-  /-- What a level hands on names only labels it declares. -/
-  theorem levelComp_within : ∀ (ms B : List Match), B ∈ levelComp ms → Within (names B) (declaredMatches ms)
+  /-- What a level hands on declares only labels it declares. -/
+  theorem levelComp_within : ∀ (ms B : List Match), B ∈ levelComp ms → Within (declaredMatches B) (declaredMatches ms)
     | ms, B, hB => by
       obtain ⟨Bs, e, hu, rfl⟩ := (mem_levelComp _ B).1 hB
-      rw [e, declared_flatMap, List.flatMap_map, names_flatten_units]
+      rw [e, declared_flatten, declared_flatMap, List.flatMap_map, List.flatMap_map]
       exact Within.flatMap fun p hp =>
         have : sizeOf [p.1] ≤ sizeOf ms := sizeOf_unit_le (e ▸ List.mem_map_of_mem hp)
         (unitComp_within p.1 p.2 (hu p hp)).1.trans (within_level _)
   termination_by ms => (sizeOf ms, 1)
   decreasing_by exact Prod.Lex.right' _ this (by omega)
 
-  /-- What a unit hands on names its level's labels, and labels its negative
-  conditions declare. -/
+  /-- What a unit hands on declares its level's labels, and labels its
+  negative conditions declare. -/
   theorem unitComp_within : ∀ (m : Match) (B : List Match), B ∈ unitComp m →
-      Within (names B) (names (level [m]) ++ (negativesOf [m]).flatMap declaredMatches) ∧
+      Within (declaredMatches B) (names (level [m]) ++ (negativesOf [m]).flatMap declaredMatches) ∧
         ∀ x ∈ names (level [m]), x ∈ names B
     | m, B, hB => by
       obtain ⟨hist, e, hw, rfl⟩ := (mem_negComp _ _ _).1 hB
@@ -194,7 +222,7 @@ mutual
           have : sizeOf n < sizeOf [m] := Nat.lt_trans (sizeOf_negativesOf _ hn)
             (sizeOf_negativesOf _ (e ▸ List.mem_map_of_mem hp))
           exact state_within hn (levelComp_within n B' hB')
-      rw [e, List.flatMap_map]; exact this
+      rw [e, List.flatMap_map, ← declared_level]; exact ⟨this.1, fun x hx => this.2 x (by rwa [← declared_level])⟩
   termination_by m => (sizeOf [m], 0)
   decreasing_by exact Prod.Lex.left _ _ this
 end
@@ -206,7 +234,8 @@ theorem hygiene_units {G0 : List Name} {rest : List Match} :
   | P, [], _, h => by simpa using h
   | P, (u, B) :: Bs, hu, h => by
     obtain ⟨hw, hg⟩ := unitComp_within u B (hu _ (.head _))
-    have h' := hygiene_rest (Q1 := P ++ B) h (by rw [names_append, names_append, List.append_assoc]; exact Within.append_left _ hw)
+    have h' := hygiene_rest (Q1 := P ++ B) h (by
+      rw [names_append, names_append, List.append_assoc]; exact Within.append_left _ ((names_within_declared B).trans hw))
       (fun x hx => by
         rw [names_append] at hx ⊢
         exact (List.mem_append.1 hx).elim (List.mem_append_left _) fun hx => List.mem_append_right _ (hg x hx))
@@ -224,7 +253,7 @@ theorem hygiene_hist {G0 : List Name} {rest : List (List Match)} :
       · exact hygiene_filter h
       · refine hygiene_after_restore h hn ?_ fun x hx => ?_
         · simp only [Cut.applyState, names_append, List.append_assoc]
-          exact Within.append_left _ (Within.append_left _ (levelComp_within n B hB))
+          exact Within.append_left _ (Within.append_left _ ((names_within_declared B).trans (levelComp_within n B hB)))
         · simp only [Cut.applyState, names_append, List.mem_append]; exact .inl hx
     exact hygiene_hist _ hist (fun p hp => hw p (.tail _ hp)) h'
 
@@ -340,7 +369,8 @@ theorem keep_eq {G0 : List Name} {P : List Match} {Bs : List (Match × List Matc
   refine filter_blocks _ Bs fun p hp x hx => Bool.eq_iff_iff.2 ?_
   have hp1 := List.mem_map_of_mem (f := (·.1)) hp
   have hxp : x.unknown.name ∈ declaredMatches [p.1] :=
-    mem_of_count_le ((unitComp_within _ _ (hu p hp)).1.trans (within_level _)) (List.mem_map_of_mem hx)
+    mem_of_count_le (((names_within_declared _).trans (unitComp_within _ _ (hu p hp)).1).trans (within_level _))
+      (List.mem_map_of_mem hx)
   rw [keep_iff hpre hp1, List.contains_iff_mem, mem_declared]
   exact ⟨fun ⟨v, hv, hxv⟩ => (eq_of_nodup_flatMap (declared_flatMap _ ▸ hpre) hp1 (needed_sub hv) hxp hxv) ▸ hv,
     fun h => ⟨_, h, hxp⟩⟩
@@ -540,6 +570,64 @@ theorem hygiene_comp {G0 : List Name} {P ms rest B : List Match} (h : Hygiene G0
     Hygiene G0 (P ++ B) [rest] := by
   obtain ⟨Bs, rfl, hu, rfl⟩ := (mem_levelComp ms B).1 hB
   exact hygiene_units P Bs hu h
+
+/-! ## Labels declared at any depth -/
+
+/-- Every label the partial feed and its pending conditions declare, at any
+depth (in a filter's level too), is declared once, and none is a given. -/
+structure Deep (G0 : List Name) (Q : List Match) (negs : List (List Match)) : Prop where
+  nodup : (declaredMatches Q ++ negs.flatMap declaredMatches).Nodup
+  ordinary : ∀ x ∈ declaredMatches Q ++ negs.flatMap declaredMatches, x ∉ G0
+
+theorem Deep.within {G0 : List Name} {Q Q' : List Match} {negs negs' : List (List Match)} (h : Deep G0 Q negs)
+    (hw : Within (declaredMatches Q' ++ negs'.flatMap declaredMatches) (declaredMatches Q ++ negs.flatMap declaredMatches)) :
+    Deep G0 Q' negs' :=
+  ⟨nodup_within hw h.nodup, fun x hx => h.ordinary x (mem_within hw hx)⟩
+
+theorem Hygiene.deep {G0 : List Name} {negs : List (List Match)} (h : Hygiene G0 [] negs) : Deep G0 [] negs :=
+  ⟨by simpa [names, declaredMatches] using h.nodup, fun x hx => h.ordinary x (by simpa [names, declaredMatches] using hx)⟩
+
+theorem deep_units {G0 : List Name} {rest : List Match} (P : List Match) (Bs : List (Match × List Match))
+    (hu : ∀ p ∈ Bs, p.2 ∈ unitComp p.1) (h : Deep G0 P [Bs.map (·.1) ++ rest]) :
+    Deep G0 (P ++ (Bs.map (·.2)).flatten) [rest] := h.within fun x => by
+  have hb : Within (declaredMatches (Bs.map (·.2)).flatten) (declaredMatches (Bs.map (·.1))) := by
+    rw [declared_flatten, declared_flatMap, List.flatMap_map, List.flatMap_map]
+    exact Within.flatMap fun p hp => (unitComp_within p.1 p.2 (hu p hp)).1.trans (within_level _)
+  have := hb x
+  simp only [declared_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.count_append] at *; omega
+
+theorem deep_comp {G0 : List Name} {P ms rest B : List Match} (h : Deep G0 P [ms ++ rest]) (hB : B ∈ levelComp ms) :
+    Deep G0 (P ++ B) [rest] := by
+  obtain ⟨Bs, rfl, hu, rfl⟩ := (mem_levelComp ms B).1 hB
+  exact deep_units P Bs hu h
+
+theorem deep_unit {G0 : List Name} {P : List Match} {m : Match} {rest : List Match} (h : Deep G0 P [m :: rest]) :
+    Deep G0 (P ++ level [m]) (negativesOf [m]) := h.within fun x => by
+  have := within_level [m] x; have := declared_cons m rest x
+  simp only [declared_append, declared_level, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.count_append] at *; omega
+
+theorem deep_hist {G0 : List Name} {rest : List (List Match)} (Q : List Match)
+    (hist : List (List Match × Option (List Match))) (hw : Walked hist) (h : Deep G0 Q (hist.map (·.1) ++ rest)) :
+    Deep G0 (walkQ Q hist) rest := h.within fun x => by
+  have := (walkQ_within Q hist fun p hp f hf => by
+    rcases hw p hp with h | ⟨n, hn, B, hB, h⟩
+    · rw [h] at hf; cases hf
+    · rw [h] at hf; cases hf; exact state_within hn (levelComp_within n B hB)).1 x
+  simp only [List.flatMap_append, List.flatMap_map, List.count_append] at *; omega
+
+theorem deep_restore {G0 : List Name} {Q N N' : List Match} {post : List (List Match)} (h : Deep G0 Q (N :: post))
+    (hN' : N' ∈ negativesOf N) : Deep G0 (Q ++ level N) [N'] := h.within fun x => by
+  have := within_level N x; have := within_negative hN' x
+  simp only [declared_append, declared_level, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.count_append] at *; omega
+
+/-- The excluding feed cut as written at a condition binds each label once, at any depth. -/
+theorem deep_excluding {G0 : List Name} {Q N : List Match} {post : List (List Match)} (h : Deep G0 Q (N :: post)) :
+    Deep G0 (Q ++ level N) [] := h.within fun x => by
+  have := within_level N x
+  simp only [declared_append, declared_level, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.count_append] at *; omega
+
+theorem deep_prefix {G0 : List Name} {P ms L : List Match} (h : Deep G0 P [ms ++ L]) : Deep G0 P [ms] :=
+  h.within fun x => by simp [declared_append, List.count_append]
 
 /-- **A projection written again has related feeds**, after related partial feeds. -/
 theorem projectionFeeds_corr : ∀ (p p' : Projection) (P P' : List Match) (G0 G0' : List Name), ReordersProjection p p' →

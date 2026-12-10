@@ -521,6 +521,22 @@ last checked; check the issue before acting on one.
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
 
+- jinaga-spec#165 T9, the dependent cut is canonical (2026-12-10), on
+  `claude/zealous-rubin-dxp9dk-t9-rest`, after T8. Proved: every dependent
+  feed of a read apart is canonical (`dependentFeeds_canonical`), so
+  `dependentReadKeys_reorders` no longer assumes it; every dependent feed
+  binds each label once (`dependentFeeds_nodup`); and the renamed forms
+  (`dependentFeeds_nodup_renamed`, `dependentFeeds_cover_renamed`,
+  `dependentFeeds_canonical_renamed`). The cut's scoping never read
+  rootedness, which `CutInv.next`, `walk_cover`, `feedsBy_cover` and
+  `dependent_partner` no longer assume. The `dependentCanonical` check, port
+  and vector field went. Not proved: theorem 5, deferral and the page,
+  screened by `check-feeds dependent` (no counterexample) and checked on
+  every feed vector; and relabel and legal (`buildFeeds_relabel`/`_legal`
+  for this cut). The reordering generator (#155) is not added: `SameRead`
+  reads the written cut, which reorders change; it matters only after a
+  switch. Reads still cut as written. See `docs/tiers.md`, T9.
+
 - jinaga-spec#165 T8, the dependent cut covers the read (2026-12-09), on
   `claude/zealous-rubin-dxp9dk-t8-cover`, stacked on T7. Proved: a replica
   holding what `dependentFeeds` delivers reads the read, under
@@ -528,9 +544,10 @@ last checked; check the issue before acting on one.
   of a tier apart is joined (`tierBy_dependent_linked`). The cover proof is
   one proof over the cut (`feedsBy_cover`, `walk_cover`, `CutInv`);
   `feeds_cover` is its written case, its statement unchanged. Not proved:
-  that every dependent feed of a read apart is canonical (still screened by
-  `check-feeds dependent`, now that alone), theorem 5, and deferral, page,
-  nodup and renaming for the dependent cut, so it is not yet fit to replace
+  that every dependent feed of a read apart is canonical (then screened by
+  `check-feeds dependent`; proved in T9), theorem 5, and deferral, page,
+  nodup and renaming for the dependent cut (nodup and renaming proved in
+  T9), so it is not yet fit to replace
   `buildFeeds`. Reads still cut as written: switching is the maintainer's
   decision, and what it would change (a read's feeds, keys and
   `Policy.shares`; not the rule side) is listed in `docs/tiers.md`, T8.
@@ -540,11 +557,12 @@ last checked; check the issue before acting on one.
   writing apart that reorders a read apart (`Specification.Reorders`,
   decided by `isReorderOf`) has related `dependentFeeds`
   (`dependentFeeds_reorders`) and, when all are canonical
-  (`dependentCanonical`), the same keys (`dependentReadKeys_reorders`).
+  (`dependentCanonical`; proved of every read apart in T9, and the
+  hypothesis dropped), the same keys (`dependentReadKeys_reorders`).
   `place` is not needed for reorderings; moving a condition to another match
   still changes the keys. Not proved here: cover, joins (both
-  since proved, T8) and canonicity of the dependent feeds (screened by
-  `check-feeds dependent`, no counterexample), and its K against the
+  since proved, T8) and canonicity of the dependent feeds (since proved,
+  T9), and its K against the
   written cut (measured, never higher). Neither cut delivers a superset of
   the other's facts (`deliver.mts`). Reads still cut as written. See `docs/tiers.md`, T7.
 
@@ -624,9 +642,11 @@ last checked; check the issue before acting on one.
   negative condition is written on are one established feed
   (`Specification.sameFeed_of_levelRel`), the last step of theorem 5. Checked
   on every feed vector, but not proved for `dependentFeeds`: theorem 5 (each
-  dependent feed has a writing feed's key), deferral, page, nodup,
-  renaming, and the reordering generator (#155). Cover is proved
-  (`dependentFeeds_cover`, #165 T8). Six mutants are each caught
+  dependent feed has a writing feed's key), deferral, page, relabel and
+  legal (`buildFeeds_relabel`/`_legal` for this cut), and the
+  reordering generator (#155). Cover is proved
+  (`dependentFeeds_cover`, #165 T8); nodup, canonicity and the renamed
+  forms of nodup, cover and canonicity (#165 T9). Six mutants are each caught
   by a named vector. `buildFeeds` switches to `dependentFeeds` once those are
   proved. The first version of the cut was false of theorem 5
   (`needed-sibling-in-a-unit`) and was corrected; the plan for theorem 5's
@@ -791,7 +811,10 @@ snapshotted. Things that differ from a local session:
   mutants`, `check-inverse mutants`, `check-feeds mutants`, and `lake exe
   vectors` for the content, fact read, stream, established feed, canonical
   labelling, cascade and connectivity mutants), and the TypeScript runners.
-  There is no randomized check: the drivers that screened proved statements
+  Two steps are randomized, both seeded: `check-feeds dependent`, which
+  screens statements not yet proved (the dependent cut's theorem 5,
+  deferral and page, #165 T9) and goes as each is proved, and the dump
+  cross-checks of the TypeScript ports against jinaga.js. The drivers that screened proved statements
   on random inputs (`check`, `check-inverse`, `check-feeds` and
   `check-content` in full, and `scripts/audit.sh`, which ran them) were
   removed (jinaga-spec#106), each mutant they searched for being caught by a

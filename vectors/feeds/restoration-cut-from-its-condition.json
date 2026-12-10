@@ -116,7 +116,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true}],
   "reorderedText":
   "(g: Group) {\n    a: Item [\n        a->group: Group = g\n        !E {\n            y: Closed [\n                y->item: Item = a\n                !E {\n                    z: Review [\n                        z->closed: Closed = y\n                        !E {\n                            w: Retracted [\n                                w->review: Review = z\n                            ]\n                        }\n                    ]\n                }\n            ]\n        }\n        !E {\n            x: Assigned [\n                x->item: Item = a\n            ]\n        }\n    ]\n} => a\n",

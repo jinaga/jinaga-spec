@@ -94,7 +94,6 @@
     "sameReadKeysAsWritten": true,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(t: Tenant) {\n    n: Name [\n        n->event: Event = e\n    ]\n    e: Event [\n        e->tenant: Tenant = t\n        !E {\n            d: Delete [\n                d->event: Event = e\n                !E {\n                    x: Restore [\n                        x->delete: Delete = d\n                    ]\n                }\n            ]\n        }\n    ]\n} => {\n    event = e\n    name = n\n}\n",
@@ -139,7 +138,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false},
    {"text":
     "(t: Tenant) {\n    n: Name [\n        n->event: Event = e\n    ]\n    e: Event [\n        !E {\n            d: Delete [\n                !E {\n                    x: Restore [\n                        x->delete: Delete = d\n                    ]\n                }\n                d->event: Event = e\n            ]\n        }\n        e->tenant: Tenant = t\n    ]\n} => {\n    event = e\n    name = n\n}\n",
@@ -184,7 +182,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false}],
   "placedFeeds":
   [{"text":

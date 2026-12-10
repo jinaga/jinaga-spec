@@ -346,7 +346,6 @@ def feedVector (c : FeedCase) : Json :=
   let reorderings := if !c.spec.isApart then [] else [("reorderings", Json.arr (c.spec.reorderings.map fun t =>
     Json.mkObj [("specification", specificationToJson t), ("text", Json.str (describeSpecification t)),
       ("apart", Json.bool t.isApart), ("reorderOf", Json.bool (c.spec.isReorderOf t)),
-      ("dependentCanonical", Json.bool (dependentCanonical c.spec && dependentCanonical t)),
       ("sameReadKeys", Json.bool (sameSet (readKeys c.spec) (readKeys t))),
       ("sameReadKeysAsWritten", Json.bool (sameSet ((buildFeeds c.spec).map Specification.readKey)
         ((buildFeeds t).map Specification.readKey)))]).toArray)]
@@ -2156,12 +2155,12 @@ def main (args : List String) : IO Unit := do
     unless (dependentFeeds s).all (written.contains ·.feedKey) do
       throw <| IO.userError s!"feed case {c.name}: a dependent feed has the key of no feed of a writing"
     -- Each other order of a read apart that is apart has the read's dependent
-    -- feed keys, when every dependent feed is canonical (`dependentReadKeys_reorders`).
+    -- feed keys (`dependentReadKeys_reorders`).
     if c.spec.isApart then
       for t in c.spec.reorderings do
         unless c.spec.isReorderOf t do
           throw <| IO.userError s!"feed case {c.name}: a reordering is not a reorder of the read"
-        if t.isApart && c.spec.isReorderOf t && dependentCanonical c.spec && dependentCanonical t &&
+        if t.isApart && c.spec.isReorderOf t &&
             !sameSet ((dependentFeeds c.spec).map Specification.readKey) ((dependentFeeds t).map Specification.readKey) then
           throw <| IO.userError s!"feed case {c.name}: an order apart has other dependent feed keys"
     IO.FS.writeFile (feedsDir / s!"{c.name}.json") ((feedVector c).pretty ++ "\n")

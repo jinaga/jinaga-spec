@@ -205,14 +205,13 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
             }
         }
         // Other orders of a read apart (`dependentReadKeys_reorders`): each
-        // apart, a reordering and canonical as the vector says, and with the
+        // apart and a reordering as the vector says, and with the
         // read's dependent feed keys exactly when the vector says so.
         const readKeysOf = (s: any) => implementation.dependentFeedsOf(structuredClone(s)).map(readKey);
         const writtenReadKeysOf = (s: any) => implementation.writtenFeedsOf(structuredClone(s)).map(readKey);
         for (const w of v.expected.reorderings ?? []) {
             const t = w.specification;
             if (isApart(t) !== w.apart || isReorderOf(v.specification, t) !== w.reorderOf ||
-                (implementation.dependentCanonical(v.specification) && implementation.dependentCanonical(t)) !== w.dependentCanonical ||
                 sameSet(readKeysOf(v.specification), readKeysOf(t)) !== w.sameReadKeys ||
                 sameSet(writtenReadKeysOf(v.specification), writtenReadKeysOf(t)) !== w.sameReadKeysAsWritten) {
                 failures++; console.log(`FAIL ${v.name}: the order ${w.text} does not agree with the vector`);

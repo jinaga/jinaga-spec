@@ -1084,9 +1084,10 @@ is not apart and is not covered. The relation is decided by
   possibly on another match of the feed. By symmetry this holds in both
   directions.
 * `dependentReadKeys_reorders`: the two reads' dependent feeds have the same
-  keys (`Specification.readKey`), as sets, when every dependent feed of
-  both is canonical (`dependentCanonical`, decided by
-  `dependentCanonical_iff`). `readKey_levelRel` is the step: two canonical
+  keys (`Specification.readKey`), as sets. T7 assumed every dependent feed
+  of both canonical (`dependentCanonical`); T9 proved that of every read
+  apart (`dependentFeeds_canonical`) and dropped the hypothesis and its
+  check. `readKey_levelRel` is the step: two canonical
   feeds of one given list with related matches have one key
   (`Specification.sameFeed_of_levelRel`).
 * Equality is as sets, not as lists. The statement says nothing of order or
@@ -1119,10 +1120,10 @@ children follow (`projectionFeeds_corr`).
   cut alone is the reordering one proved here.
 * **Keys need canonicity.** A non-canonical feed has no key (`readKey` is
   `none`), and `LevelRel` does not count repetitions, so the key statement
-  assumes it of both writings. On every vector, every dependent feed of an
-  apart writing is canonical (55 of 55 writings), and so on every random one
-  `check-feeds dependent` draws (below). That it always holds is not
-  proved. The walk carries `Hygiene` (`hygiene_units`, `hygiene_hist`,
+  assumed it of both writings. On every vector, every dependent feed of an
+  apart writing is canonical (55 of 55 writings). T9 proved it of every read
+  apart (`dependentFeeds_canonical`), and the hypothesis went. As T7 left
+  it, the walk carried `Hygiene` (`hygiene_units`, `hygiene_hist`,
   `hygiene_comp`), whose conjuncts are those of `Specification.canonical`
   but two: labels declared inside a feed's carried conditions, and scope
   against the givens the feed uses. The proof would carry those through
@@ -1269,14 +1270,18 @@ difference over a history is at most that.
 |---|---|---|---|---|
 | `s.Apart`, `t.Apart` | `isApart` | `Specification.isApart_iff` | `isApart` (`established.ts`) | the `reorderings` of `documents-of-one-author`, `documents-unless-linked`, `hidden-comment-in-a-folder` with `apart: false`: their dependent keys differ |
 | `s.Reorders t` | `Specification.isReorderOf` | `Specification.isReorderOf_iff` | `isReorderOf` (`writings.ts`) | the `moved` writings (`movedIsReorder: false`, on `candidate-taken`, `documents-unless-linked`, `hidden-comment-on-a-deleted-document` and 3 more): a condition on another match, and on all six other dependent keys |
-| `∀ f ∈ dependentFeeds s, f.canonical` (keys only) | `dependentCanonical` | `dependentCanonical_iff` | `dependentCanonical` (`feed-builder.ts`) | none that isolates it: on the vectors, only writings that are not apart have a non-canonical dependent feed, so a port whose `dependentCanonical` is `isApart` passes; no apart counterexample is known (`check-feeds dependent`) |
+
+T7 also assumed `∀ f ∈ dependentFeeds s, f.canonical` (keys only), checked
+by `dependentCanonical`. T9 proved it of every read apart
+(`dependentFeeds_canonical`), and the check, its port and its vector field
+went.
 
 Each feed vector of a read apart lists up to eight other orders of it
 (`Specification.reorderings`, `FeedCases.lean`): its top-level matches in
 other orders, each with its conditions as written and reversed, and, up to
 four, writings apart that reorder one level nested in a condition or one
 level of a child specification, at any depth. Each carries `apart`,
-`reorderOf`, `dependentCanonical`, `sameReadKeys` and
+`reorderOf`, `sameReadKeys` and
 `sameReadKeysAsWritten`. Of the 49 feed vectors, 43 are of a read apart and
 carry the list, 39 of them with at least one other order: 91 writings, 55
 of them apart. All 55 have the read's dependent keys, and 23 of them have
@@ -1285,7 +1290,7 @@ keys. `nested-level-reordered` reorders a restoration's level and
 `child-level-reordered` a child specification's; each keeps the dependent
 keys and changes the keys cut as written, and `random-children-2` reorders
 a child's level too. The generator throws if a reordering is not a reorder
-of the read (`isReorderOf`), or if an apart, canonical reordering has other
+of the read (`isReorderOf`), or if an apart reordering has other
 dependent keys. The port checks every flag, and `movedIsReorder` on each
 `moved` writing.
 
@@ -1361,10 +1366,12 @@ joined. Reads still cut as written.
 Not proved:
 
 * That every dependent feed of a read apart is canonical, the hypothesis of
-  `dependentReadKeys_reorders`. Still screened (`check-feeds dependent`, ten
-  seeds of 200 specifications, about 4,500 writings apart, no
-  counterexample). The canonical check reads labels declared at any depth
-  (`bindsOnceDeep`), and the cover proof tracks only a feed's own matches.
+  `dependentReadKeys_reorders`. T8 did not prove it, because the canonical
+  check reads labels declared at any depth (`bindsOnceDeep`) and the cover
+  proof tracks only a feed's own matches; T8 screened it instead (ten seeds
+  of 200 specifications, about 4,500 writings apart, no counterexample).
+  Since proved in T9 (`dependentFeeds_canonical`), and the screen no longer
+  checks it.
 * Cover of a read with a match that has no path condition. `feeds_cover`
   does not claim it of the written cut either.
 * The dependent cut's K against the written cut (measured in T7, never
@@ -1390,14 +1397,15 @@ Not proved:
   makes hookedness pass from the written feed to the dependent one, and the
   tier theorems' `Hangs` induction is not repeated for the new cut.
 * **Rootedness of the segment in the walk's invariant; of each feed from
-  its partner.** `CutInv.next`, which enters the next child segment, now
-  also receives that segment's `RootedMatches`, which the cut's scoping
-  needs (`LevelCtx.rooted`). This costs nothing: `feeds_cover` already
-  assumes every descendant rooted. That each dependent feed is rooted once
+  its partner.** `CutInv.next`, which enters the next child segment, also
+  received that segment's `RootedMatches`, which the cut's scoping was
+  thought to need (`LevelCtx.rooted`). T9 found it unread and removed it:
+  scoping needs no rootedness. That each dependent feed is rooted once
   is not carried in the invariant: a first draft proved it by its own walk
   (`walk_rootedOnce`, about 50 lines), and the simplification pass replaced
   that by `RootedOnce.of_sub` from the partner feed the joins proof already
-  builds.
+  builds. In T9 `walk_rootedOnce` returned as a seven-line corollary of
+  `levelFeeds_rootedOnce`, since the partner no longer carries rootedness.
 * **`tierBy_dependent_linked` assumes the read well formed with distinct
   labels**, which `tierBy_linked` does not. The cut is computed from
   `needed`, which is the dependency closure only on scoped levels whose
@@ -1406,7 +1414,8 @@ Not proved:
 * **The screen.** Cover and joins left `check-feeds dependent`. A guard
   that screened cover only on reads with an unrooted match ran on none of
   ~4,500 writings across ten seeds: the generator never makes one. So the
-  screen now checks canonicity alone.
+  screen then checked canonicity alone. T9 proved canonicity and aimed the
+  screen at theorem 5, deferral and the page.
 
 ### Is the dependent cut fit to replace `buildFeeds` for reads?
 
@@ -1421,15 +1430,17 @@ those hold for the dependent cut it should not replace `buildFeeds`:
   `Specification.writtenFeeds`): each dependent feed of a read has the key
   of a feed some writing of a rule writes. Checked on every feed vector, not
   proved. Its last step, `Specification.sameFeed_of_levelRel`, is proved.
+  Still open after T9.
 * **That every dependent feed of a read apart is canonical**, the hypothesis
-  of `dependentReadKeys_reorders`. Screened, no counterexample.
+  of `dependentReadKeys_reorders`. Proved in T9.
 * **Deferral, page, nodup and renaming** for `dependentFeeds`, which
   `docs/status.md` lists as unproved under jinaga-spec#156: the analogues of
   `feeds_defer`, `feeds_local`, `buildFeeds_nodup`, and of the renamed forms
   through `withDistinctLabels` (`feeds_defer_renamed`, `feeds_cover_renamed`,
-  `buildFeeds_nodup_renamed`). Of the #156 list, only cover is now proved.
+  `buildFeeds_nodup_renamed`). T9 proved nodup and the renamed forms of
+  nodup, cover and canonicity; deferral and the page are still open.
 
-Switching would change:
+Switching would change (as T9 left it):
 
 * **A read's feeds, and with them what the replicator decides.**
   `Specification.feeds` (`Content.lean`) is `buildFeeds` of the read
@@ -1454,7 +1465,22 @@ Switching would change:
   `buildFeeds_relabel`/`legal`, `buildFeeds_positivesLast` and
   `mem_buildFeeds`. 22 files of `Proofs/` mention `buildFeeds`. Each would
   need restating for `dependentFeeds`, or a proof that it transfers. Cover
-  (`dependentFeeds_cover`) and joins (`tierBy_dependent_linked`) now do.
+  (`dependentFeeds_cover`, `dependentFeeds_cover_renamed`), joins
+  (`tierBy_dependent_linked`), nodup (`dependentFeeds_nodup`,
+  `dependentFeeds_nodup_renamed`) and canonicity
+  (`dependentFeeds_canonical`, `dependentFeeds_canonical_renamed`) now do.
+  Deferral (`feeds_defer`, `feeds_defer_renamed`), the page
+  (`feeds_local`) and the rest of the list do not.
+* **What `SameRead` decides.** `SameRead`'s generators are `collapse` and
+  `rename`; its key theorem (`SameRead.readKeys`) reads
+  `Specification.readKeys`, the written cut of the read collapsed and
+  renamed apart.
+  A reordering is not a generator (jinaga-spec#155), and need not be while
+  reads cut as written, whose keys a reordering changes (23 of the 55 apart
+  reorderings on the vectors). After a switch, `dependentReadKeys_reorders`
+  is the statement a `ReadStep.reorder` would need, but adding it also needs
+  reorders to commute with `collapse` and `withDistinctLabels`, which
+  `Specification.readKeys` applies first; that is not proved.
 * **The ports and vectors.** `walkFeeds` in `ports/typescript/feed-builder.ts`
   would call `walkFeedsBy(true, …)` (`dependentFeedsOf` exists). Each feed
   vector's expected feeds and keys would be regenerated, and jinaga.js's
@@ -1476,6 +1502,123 @@ mutants`). So no mutant tests `dependentFeeds_cover`. The mutants drop
 matches from a cut, which loosens a feed rather than starving it, and the
 harness checks no cover; a mutant that breaks cover, and a cover check in
 `depCaseCatches` to catch it, were not added.
+
+## T9: the dependent cut is canonical, and binds each label once
+
+T8 left the dependent cut short of replacing `buildFeeds` by theorem 5,
+canonicity, and deferral, page, nodup and renaming. This stage proves
+canonicity, nodup and the renamed forms, and screens what it does not prove.
+Reads still cut as written.
+
+### What is proved
+
+* `dependentFeeds_canonical` (`Proofs/DependentFeeds.lean`):
+  `s.Apart → ∀ f ∈ dependentFeeds s, f.canonical = true`. So
+  `dependentReadKeys_reorders` drops its canonicity hypotheses:
+  `s.Apart → t.Apart → s.Reorders t → ∀ k, k ∈ (dependentFeeds s).map readKey ↔
+  k ∈ (dependentFeeds t).map readKey`.
+* `dependentFeeds_nodup`: under `buildFeeds_nodup`'s hypotheses (each
+  descendant `WellFormed` and `DistinctLabels`),
+  `∀ f ∈ dependentFeeds s, (names f.matchList).Nodup`.
+* The read renamed first, as a port builds its feeds
+  (`withDistinctLabels`), under the hypotheses of the written forms:
+  `dependentFeeds_nodup_renamed` (as `buildFeeds_nodup_renamed`),
+  `dependentFeeds_cover_renamed` (as `feeds_cover_renamed`, with the
+  dependent feeds' deliveries), and `dependentFeeds_canonical_renamed`
+  (each descendant well formed and the givens named once, as
+  `withDistinctLabels_apart`).
+* The step: `dependent_partner` now gives each dependent feed `F` a written
+  partner `F'` with `Sub F F'`, `F` scoped from the givens, and
+  `Deep G0 F []`: every label `F` declares, at any depth, declared once and
+  none a given. `Deep` (`Proofs/Dependent.lean`) is `Hygiene` over
+  `declaredMatches` rather than a feed's own labels; the walk's within
+  lemmas (`walkQ_within`, `state_within`, `levelComp_within`,
+  `unitComp_within`) were generalized from `names` to `declaredMatches`, and
+  the old `names` forms follow by `names_within_declared`. `Sub` keeps a
+  feed's existential conditions in order as well as its matches' paths, so
+  a kept feed declares no more than its partner (`Sub.declared`, through
+  `declaredMatches_perm'`). Scope is `walk_scoped`, the scoping half of T8's
+  `LevelCtx`.
+
+### Decisions, with their reasons
+
+* **Rootedness was never read.** T8's `LevelCtx` carried `RootedMatches`
+  of each segment (`ScopedRooted`), and `CutInv.next` received it. The
+  scoping argument does not use it, so it went: `CutInv.next`, `walk_cover`
+  and `feedsBy_cover` lose a hypothesis, `dependent_partner` no longer
+  assumes rootedness, and canonicity holds of every read apart, rooted or
+  not. Cover still assumes each descendant rooted, as `feeds_cover` does;
+  it now takes each written feed's `RootedOnce` from `walk_rootedOnce`, a
+  corollary of `levelFeeds_rootedOnce`.
+* **Canonicity carried through the partner, not the invariant.** `CutInv`
+  is what cover needs of a cut; `Deep` is threaded through
+  `excluding_partner` and `walk_partner` instead, which already walk both
+  cuts together, and transferred from the written feed by `Sub.declared`.
+* **The `dependentCanonical` check goes.** A randomized or vector check of
+  a proved statement adds no evidence (jinaga-spec#106): the check, its port
+  (`feed-builder.ts`, `run-feed-vectors.ts`), the vectors' field and its
+  screen are removed.
+
+### Not proved
+
+* **Theorem 5**: each dependent feed of a read has the key of a feed of a
+  writing of it. Its last step (`Specification.sameFeed_of_levelRel`) is
+  proved; the simulation planned in `docs/findings.md` ("Theorem 5: the
+  plan of its proof") is not started. Checked on every feed vector
+  (`Vectors.lean`, `depCaseCatches`) and screened (below).
+* **Deferral** (`feeds_defer`). The positional statement, for an arbitrary
+  `env`, is not expected to carry over: a dependent excluding feed at a
+  later unit that does not need `m` does not bind `m`, so if `env` binds
+  `m`'s label, `Passes` reads that binding. No counterexample was built;
+  `genEnv` binds only givens, and on the screen the positional check flags
+  no dependent feed. The
+  statement to prove is the dependency form `violationsOn true` checks:
+  a feed that binds a match needing `m`, directly or through others, binds
+  `m` and passes each of `m`'s negative conditions. Its proof needs the
+  converse of `CutCovers`: every tuple of the cut `cutAt true …` passes the
+  conditions of each needed match whose states it keeps. Cover needed only
+  the other direction, so no lemma of T8 gives it.
+* **The page** (`feeds_local`). A dependent excluding feed `E ++ level N`
+  needs `E`'s witnesses delivered, and a witness of a filter in `E` is
+  delivered by the excluding feed at that condition only when that feed's
+  cut is contained in `E`'s, which needs the matches a cut keeps to be closed
+  under the cuts of their own conditions. Plausible, not proved.
+* `buildFeeds_relabel` and `buildFeeds_legal` for the dependent cut, and the
+  rest of the theorems stated on `buildFeeds` (T8's list).
+
+### The screen
+
+`check-feeds dependent` (`CheckFeeds.lean`, run by `scripts/verify.sh` as
+`dependent 4 60`) draws specifications (`genFeedSpec`, `genChildSpec`),
+renames each apart, draws a graph (`genFeedGraph`) and givens (`genEnv`),
+and fails on any dependent feed with the key of no written feed of a
+writing (`writtenKeys`), any dependency-form deferral violation
+(`violationsOn true`), or any feed that reads otherwise on a replica of
+what the dependent feeds deliver (`pageHolds`, with no extra facts and with
+all). Theorem 5 enumerates the writings, too many with child
+specifications, so it is screened on every fourth specification, all
+without children. On seeds 1 to 4: 4,896 dependent feeds, theorem 5 on 60
+specifications, no failure, and no positional deferral flag. About 17
+seconds. Aimed at the eleven dependent mutants on seed 1, it catches three
+(`check-feeds dependent-mutants 1 60`, which prints each mutant's count)
+("a needed match without the states of its conditions", "only the
+condition's match of the unit, and those that enclose it", option 3); the
+vectors catch all eleven.
+
+### Is the dependent cut fit to replace `buildFeeds` for reads?
+
+Not yet. Theorem 5 is what a replicator needs to match a read's dependent
+feed to a rule's established feed, and it is checked, not proved. Deferral
+and the page are checked on every feed vector and screened, not proved.
+What switching would change is listed under T8, as T9 left it.
+
+### The hypotheses and their checks
+
+No new hypothesis. `dependentFeeds_canonical` assumes `s.Apart`
+(`isApart`, `Specification.isApart_iff`, `isApart` in `established.ts`;
+negative vectors as for T1), and the nodup and renamed forms take the
+written forms' hypotheses, each already with a check, port and negative
+vector. One hypothesis went: `dependentReadKeys_reorders`' canonicity.
 
 ## The expression record
 
