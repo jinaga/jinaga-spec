@@ -72,9 +72,12 @@ with the states of their conditions, the unit, and the states of the
 conditions on the matches of the unit that the condition's match depends on:
 those that enclose it and those it needs, at each level (`Cut`); filtered,
 restored and complete feeds are the same either way. A rule's feeds are cut
-as written, of each of its writings (`Rule.writingFeeds`). A read's feeds
-are cut as written until `dependentFeeds` has the theorems `buildFeeds` has
-(`docs/findings.md`, "Excluding feeds cut at what each condition depends on").
+as written, of each of its writings (`Rule.writingFeeds`), and each
+dependent feed of a read apart has the key of a feed cut as written of some
+writing of it (`dependentFeeds_written`, theorem 5), so a rule that shares
+the read establishes it. A read's feeds are cut as written until
+`dependentFeeds` has the theorems `buildFeeds` has; relabel and legal are
+still open (`docs/tiers.md`, T12).
 -/
 namespace JinagaSpec
 
@@ -414,8 +417,9 @@ abbrev buildFeeds : Specification → List Specification := buildFeedsBy false
 /-- The feeds of a read, each excluding feed cut at what its condition depends
 on (`Cut`), so that a match or a condition the condition does not depend on,
 wherever it is written, changes no feed (jinaga-spec#156). What
-`buildFeeds` becomes once its theorems are proved of it; the walk and the
-feed shape are already (`walkFeeds_eq`, `levelFeeds_shape`). -/
+`buildFeeds` becomes once its theorems are proved of it: the walk, the feed
+shape, cover, canonicity, nodup, deferral, the page and theorem 5 are
+(`docs/tiers.md`, T7 to T12); relabel and legal are not. -/
 abbrev dependentFeeds : Specification → List Specification := buildFeedsBy true
 
 /-- A feed's tuples on `g`: for each solution, the facts it binds to the feed's
