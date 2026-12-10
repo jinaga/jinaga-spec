@@ -157,4 +157,32 @@ theorem dependentReadKeys_reorders {s t : Specification} (hs : s.Apart) (ht : t.
         (by rw [h.1]; exact dependentFeeds_canonical ht _ hF')).symm
   exact ⟨one hs ht h, one ht hs h.symm⟩
 
+/-- **Every dependent feed binds each of its labels once**, under
+`buildFeeds_nodup`'s hypotheses. -/
+theorem dependentFeeds_nodup {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hd : ∀ d ∈ s.descendants, DistinctLabels d) : ∀ f ∈ dependentFeeds s, (names f.matchList).Nodup := by
+  intro f hf
+  obtain ⟨F, hF, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hf).1
+  obtain ⟨-, -, -, -, hD⟩ := dependent_partner hwf hd F hF
+  exact nodup_within (names_within_declared F) (by simpa using hD.nodup)
+
+/-! ## The read renamed first, as a port builds its feeds -/
+
+theorem dependentFeeds_nodup_renamed {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) :
+    ∀ f ∈ dependentFeeds (withDistinctLabels s), (names f.matchList).Nodup :=
+  dependentFeeds_nodup (withDistinctLabels_descendants_wellFormed hwf) (withDistinctLabels_distinct s)
+
+theorem dependentFeeds_canonical_renamed {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hg : (s.given.map (·.name)).Nodup) : ∀ f ∈ dependentFeeds (withDistinctLabels s), f.canonical = true :=
+  dependentFeeds_canonical (withDistinctLabels_apart hwf hg)
+
+theorem dependentFeeds_cover_renamed {g : Graph} {B : List Fact} {s : Specification}
+    (hwf : ∀ d ∈ s.descendants, WellFormed d) (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList) (hf : Fresh g B)
+    {env : Env} (henv : Settled B env) (hgiv : ∀ l ∈ s.given, g.has env l = true)
+    (hdel : ∀ id ∈ deliver (dependentFeeds (withDistinctLabels s)) (g ++ B) env, Outside B id) :
+    ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := fun r => by
+  rw [← withDistinctLabels_reads hwf, ← withDistinctLabels_reads hwf]
+  exact dependentFeeds_cover (withDistinctLabels_descendants_wellFormed hwf) (withDistinctLabels_distinct s)
+    (withDistinctLabels_rooted hr) hf henv hgiv hdel r
+
 end JinagaSpec
