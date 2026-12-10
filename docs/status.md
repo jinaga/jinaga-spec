@@ -526,18 +526,20 @@ last checked; check the issue before acting on one.
   #165, chosen over proving `cutOrders` complete (#145). A candidate rule
   side, `Rule.dependentFeeds`: the rule's collapsed share cut with
   `dependentFeeds`, each feed kept when `isJoined`. Proved: the rule whose
-  share collapses to the read's shares each joined, canonical dependent feed
-  of the read (`Rule.dependentShares_read`, `_apart`,
-  `Policy.dependentShares_read`); nothing established is a product
-  (`Rule.dependentEstablished_spec`); reorderings of the collapsed share cut
-  to the same keys (`Specification.dependentCut_reorders`).
+  share collapses to the read's, or to the read's in another order, shares
+  each joined dependent feed of the read (`Rule.dependentShares_read`,
+  `Rule.dependentShares_read_reorders`, `Policy.dependentShares_read`), no
+  writing enumerated; joinedness does not depend on the writing
+  (`isJoined_levelRel`, from `isConnected_iff`); nothing established is a
+  product (`Rule.dependentEstablished_spec`); the candidate ignores fact,
+  field and hash projections (`Rule.dependentFeeds_erase`).
   `dependent-unestablished-writing`'s {t, d} is established under it. Six
   rejected rule sides are mutants, each caught by a named vector.
   Nothing switched: `buildFeeds`, `Rule.writingFeeds` and `Policy.shares`
-  keep their meaning. Not proved: the filtered statement for a read that
-  only reorders the share, and renaming and copy choice for the candidate
-  (R1). What a switch would change, content storage included, is in
-  `docs/tiers.md`, T13.
+  keep their meaning. Not proved: renaming for the candidate (checked on
+  every feed case). Of the relations normalize gives today's rule side, a
+  probe found the candidate losing none. What a switch would change,
+  content storage included, is in `docs/tiers.md`, T13.
 
 - jinaga-spec#165 T12, theorem 5 for the dependent cut (2026-12-10), on
   `claude/zealous-rubin-dxp9dk-t12-theorem5`, after T11. Proved: every

@@ -2034,8 +2034,9 @@ the page are proved. Open:
   rule's own dependent cut (`Rule.dependentFeeds`), with no writing
   enumerated and joinedness asked of each feed, and proved that the rule
   sharing a read establishes each of the read's joined, canonical dependent
-  feeds (`Rule.dependentShares_read`). Today's rule side is unchanged, so
-  (a) to (c) still stand for it as written above (T13).
+  feeds (`Rule.dependentShares_read`), also when the read reorders the
+  rule's share (`Rule.dependentShares_read_reorders`). Today's rule side is
+  unchanged, so (a) to (c) still stand for it as written above (T13).
 * `buildFeeds_relabel` and `buildFeeds_legal` for the dependent cut: not
   attempted. Theorem 5 does not give them: it relates a dependent feed to
   a written feed of another writing by key, not the feeds of a renamed read
@@ -2087,22 +2088,52 @@ one definition of each and one proof (`establish_spec`, `mem_candidatesIn`,
   `f ∈ s.collapsed.dependentCut` with `isJoined f` and `f.canonical` has
   `R.dependentShares f`. This is the closing theorem: the rule sharing a
   read establishes each of the read's joined dependent feeds.
-* `Rule.dependentShares_read_apart`: the same with canonicity discharged,
-  for a read whose descendants are well formed and whose givens are named
-  once (`Specification.dependentCut_canonical`, from T9's
+* `Rule.dependentShares_read_reorders`: for a rule whose share, collapsed,
+  is the read collapsed in another order (`s.collapsed.Reorders
+  R.share.collapsed`), the read's descendants and the share's well formed
+  and the read's givens named once, every joined dependent feed of the read
+  is shared. This is the case option B exists for: the rule matches a read
+  written in another order, and no writing is enumerated. Canonicity is
+  discharged (`Specification.dependentCut_canonical`, from T9's
   `dependentFeeds_canonical_renamed`).
 * `Policy.dependentShares_read`: a policy holding such a rule admits the
   proof under the pair, when the proof has a dependent feed and each is
   joined.
+* `isJoined_levelRel` (`Proofs/Joined.lean`): **joinedness does not depend
+  on the writing**. Two feeds of the same givens related as a form reads
+  them (`LevelRel id`: the same unknowns and path conditions, the same
+  existential conditions, each written again, on any match of the level)
+  are joined together or not at all. It rests on `isConnected_iff`:
+  `isConnected`'s search, which runs as many rounds as there are labels,
+  succeeds exactly when every two labels of the matches are joined by a
+  path of their edges (`connectedOn_iff`; a round that reaches no new
+  label reaches none after it, and the labels bound the rounds). The
+  invariance then follows: the path conditions alone are the same in both
+  feeds (`LevelRel.paths_same`), and once they join the outer labels, an
+  existential condition joins its labels to whichever outer match it is
+  written on (`LevelRel.joins`). Inside a condition, matches written again
+  have the same labels and edges (`corr_conn`).
+* `Rule.dependentFeeds_erase`: the rule's dependent feeds ignore its fact,
+  field and hash projections (from `buildFeedsBy_erase`, generalized from
+  `buildFeeds_erase`).
 * `Rule.dependentEstablished_spec`: every dependent established feed is a
   canonical, joined dependent feed of the rule, so no product feed is ever
   established; every canonical dependent feed of the rule has one of the
   same feed among them. `Rule.dependentShares_iff` is the shape test, as
   `Rule.shares_iff`.
-* `Specification.dependentCut_reorders`: two specifications, well formed
-  with givens named once, whose collapsed forms reorder each other, have
-  dependent cuts of the same keys (from T7's `dependentReadKeys_reorders`).
-  This is why no writing need be enumerated.
+* `Specification.dependentCut_reorders`: of two specifications, well formed
+  with the first's givens named once, whose collapsed forms reorder each
+  other, each dependent feed of the first has a partner in the second's of
+  the same key and joined alike (T7's `dependentFeeds_reorders`,
+  `readKey_levelRel` and `isJoined_levelRel`). This is why no writing need be
+  enumerated.
+
+The equality form, `Rule.dependentShares_read`, stays: it takes no
+well-formedness, only the feed's canonicity. The reordering form needs the
+share well formed, which `Rule.check` gives every loaded rule, so it does
+not subsume the equality form at no cost. T13's first form for a read apart
+(`Rule.dependentShares_read_apart`) is gone: the reordering form covers it,
+for a rule that loads.
 
 Each hypothesis, and what goes wrong without it:
 
@@ -2111,8 +2142,10 @@ Each hypothesis, and what goes wrong without it:
 | `R.share.collapsed = s.collapsed` | the rule shares another specification |
 | `isJoined f` | the product feed {t, f} of `dependent-unestablished-writing`: the filter drops it, so it is never established |
 | `f.canonical` | a feed of a read that names a given twice (well formed, `givensNamedOnce` false), or of one with a label out of scope (not well formed), is joined but not canonical, and not shared; probe-checked |
-| `∀ d ∈ s.descendants, WellFormed d` (`_apart`) | the label out of scope, above |
-| givens named once (`_apart`) | the given named twice, above |
+| `∀ d ∈ s.descendants, WellFormed d` (`_reorders`) | the label out of scope, above |
+| givens named once (`_reorders`) | the given named twice, above |
+| `s.collapsed.Reorders R.share.collapsed` (`_reorders`) | the rule shares another specification |
+| `∀ d ∈ R.share.descendants, WellFormed d` (`_reorders`) | a share in an order its scope does not allow: each of the 20 feed cases whose top-level matches, reversed, are not well formed (`hidden-comment-in-a-folder` among them) has a joined dependent feed the reversed rule does not share. `Rule.check` refuses such a rule at load |
 | `p.dependentFeeds ≠ []` (policy) | `Policy.dependentShares` refuses an empty proof, as `Policy.shares` does |
 | every dependent feed joined (policy) | `dependent-unestablished-writing-rule`: refused under the pair for {t, f} alone |
 
@@ -2145,8 +2178,9 @@ the read and as reorderings of it.
 * **No rooted filter.** `Rule.check` refuses a rule that is not rooted, or
   not well formed, when the policy loads.
 * The chosen side missed no read, written or reordered; the joinedness of
-  key-equal feeds across reorderings never differed; under a legal renaming
-  of the unknowns its keys differed 0 of 389 times.
+  key-equal feeds across reorderings never differed (since proved,
+  `isJoined_levelRel`); under a legal renaming of the unknowns its keys
+  differed 0 of 389 times.
 
 ### The mutants
 
@@ -2155,7 +2189,8 @@ a named vector. A mutant is caught when some joined, canonical dependent feed
 of a read is not shared by the mutant's established feeds of the rule sharing
 it, or when the mutant establishes a feed that is not joined. The same loop
 asserts the real rule side never fails, over every feed case, with the rule
-written as the read and as its reordering.
+written as the read, renamed, with its projections erased, as its
+reordering, and as its reordering renamed.
 
 | Mutant | Caught by |
 |---|---|
@@ -2197,10 +2232,10 @@ Switching reads to `Proof.dependentFeeds` and rules to
   `Rule.established_rewrites`, `covers_normalize`, `shares_normalize` and
   the `Policy.*_rewrite` theorems (R1: a rule's feeds do not depend on how
   its share is written) hold today because normalize erases the writing.
-  The dependent side would need: joinedness invariant under `LevelRel id`
-  (probe-checked, not proved), the dependent cut invariant under renaming
-  (`buildFeeds_relabel` for the dependent cut, not attempted), and under the
-  choice of copy that collapse keeps.
+  For the dependent side, reordering is proved
+  (`Rule.dependentShares_read_reorders`) and so are dropped projections
+  (`Rule.dependentFeeds_erase`); renaming is not (below, "What normalize
+  gives today's rule side").
 * **T6 noninterference** (`binds_local`, `page_local`) uses
   `mem_connectedWritings` and that flat feeds are writing feeds. It would be
   re-proved with T8's `dependentFeeds_local`, `collapsed_rooted`, and that
@@ -2209,14 +2244,39 @@ Switching reads to `Proof.dependentFeeds` and rules to
 * `Tupled`, `Relevant` and T1 read `Rule.writingFeeds`, and every feed's
   identity and hash would change.
 
+### What normalize gives today's rule side, and what the candidate keeps
+
+Today's rule side cuts the writings of `R.share.normalize` (`erase`, then
+`leastNamed`), and the read's own feeds are compared by key. So a rule
+matches a read related to its share by:
+
+| Relation | Today's | The candidate |
+|---|---|---|
+| Matches and conditions reordered, at every depth | by construction (`Rule.established_rewrites`) | proved, `Rule.dependentShares_read_reorders` |
+| A condition repeated, collapsed | collapse, both sides | collapse, both sides (the copy kept is a renaming and reordering of the other) |
+| Fact, field and hash projections | erased by `normalize` | proved ignored, `Rule.dependentFeeds_erase` |
+| Unknowns renamed legally | by construction (`leastNamed`) | checked, not proved |
+| A condition written on another match (`moved`) | not a relation `normalize` erases | not either |
+
+The probe of the reordering question (298 reads: the feed cases and
+`genFeedSpec` seeds 1 to 3, well formed with givens named once, at most
+seven matches) compared, per relation, the candidate's established keys of
+the rule written each way and whether they share the read's joined
+dependent feeds, against today's established keys. Reordered (366 pairs),
+renamed (298), projections erased (298), renamed and reordered (298): the
+candidate missed none and its keys never changed, and today's never
+changed either. Moved (6 feed cases) and repeated (2): both sides change on
+every moved case and on `repeated-condition-counted-twice`, which are not
+relations either side keeps. So on this probe the candidate loses no
+relation today's keeps; the one it keeps unproved is renaming, which
+`check-feeds mutants` now checks on every feed case. No vector shows a loss.
+
 ### Not proved
 
-* The filtered statement for a read that only reorders the rule's share
-  (`R.share.collapsed.Reorders s.collapsed` in place of equality):
-  `dependentCut_reorders` gives equal keys, but carrying `isJoined` across
-  needs it invariant under `LevelRel id`. Probe-checked, not proved.
-* R1 for the dependent side, under renaming and under collapse's copy
-  choice: needs the dependent relabel lemmas, not attempted.
+* Renaming for the candidate (R1 under a legal renaming of the share's
+  unknowns): needs the dependent cut's `needed` and `around` sets to commute
+  with an injective renaming (`buildFeeds_relabel` for the dependent cut),
+  not attempted. Checked on every feed case and on 298 probe reads.
 * A read with any product dependent feed is still refused under the pair,
   as `dependent-unestablished-writing-rule` shows. It is admitted only if
   some tier accepts the product, as today.
@@ -2229,7 +2289,9 @@ No new check. Well-formedness of descendants is `isWellFormedDeep`
 have T9's and T12's negative vectors. `isJoined` is the filter itself, run
 by the rule side (port `isJoined`), not a hypothesis on the input. Canonicity
 is discharged by those two (`dependentCut_canonical`). The rule's own
-well-formedness and rootedness are `Rule.check`'s, at load.
+well-formedness (`_reorders`' `ht`) and rootedness are `Rule.check`'s, at
+load. `Reorders` between the two collapsed forms is `isReorderOf`
+(`Specification.isReorderOf_iff`).
 
 ## The expression record
 

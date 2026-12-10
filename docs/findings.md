@@ -4431,15 +4431,17 @@ feed the rule has), not soundness; the first two are jinaga-spec#145.
   `dependentFeeds`, so that `dependentReadKeys_reorders` matches
   reorderings without enumerating them. T12 left it open; T13 has since
   taken that option as a candidate (`Rule.dependentFeeds`) and proved the
-  claim for it, per joined feed (`Rule.dependentShares_read`). For today's
+  claim for it, per joined feed, for a read the rule's share reorders
+  (`Rule.dependentShares_read_reorders`). For today's
   rule side the claim stays open as stated.
-- **The candidate rule side under reordering and renaming** (#165 T13): a
-  read that only reorders the rule's share has each joined dependent feed
-  shared (`dependentCut_reorders` gives the keys; joinedness invariant under
-  `LevelRel id` is not proved), and the rule's dependent feeds do not depend
-  on its share's labels or collapse's copy choice (needs the dependent
-  relabel lemmas). A probe of 249 reads found no miss, no joinedness that
-  differed across reorderings, and no key that differed in 389 renamings.
+- **The candidate rule side under renaming** (#165 T13): the rule's
+  dependent feeds have the same keys whatever its share's unknowns are
+  named, and so whichever copy of a repeated condition collapse keeps
+  (needs the dependent relabel lemmas). Reordering
+  was part of this claim; T13 has since proved it
+  (`Rule.dependentShares_read_reorders`, with `isJoined_levelRel`). A probe
+  found no key that differed in 389 renamings, nor on 298 reads renamed and
+  renamed and reordered; `check-feeds mutants` checks it on every feed case.
 
 ### A repeated condition is one condition (jinaga-spec#143, 2026-12-06)
 
@@ -7970,11 +7972,17 @@ a rule whose share collapses to the read's, every joined, canonical feed of
 the read's dependent cut is shared by the rule's dependent established
 feeds (`Rule.dependentEstablished`, the rule's collapsed share cut with
 `dependentFeeds`, each feed kept when `isJoined`).
-`Rule.dependentShares_read_apart` discharges canonicity from well-formed
-descendants and givens named once; `Policy.dependentShares_read` lifts it
-to a policy; `Rule.dependentEstablished_spec` says nothing established is a
-product; `Specification.dependentCut_reorders` says reorderings of the
-collapsed share cut to the same keys, so nothing is enumerated. Nothing
+`Rule.dependentShares_read_reorders` extends it to a rule whose collapsed
+share is the read's collapsed form in another order, both well formed and
+the read's givens named once, so the rule matches a reordered read with no
+writing enumerated; `Policy.dependentShares_read` lifts that to a policy; `Rule.dependentEstablished_spec` says nothing established is a
+product; `Specification.dependentCut_reorders` gives each joined dependent feed of
+a read a joined partner of the same key in a reordering's cut, so nothing is
+enumerated. That needed joinedness to be the same for two feeds related as
+a form reads them: `isJoined_levelRel` (`Proofs/Joined.lean`), from
+`isConnected_iff`, which proves `isConnected`'s bounded search is graph
+connectivity. `Rule.dependentFeeds_erase` proves the candidate ignores fact,
+field and hash projections. Nothing
 switched: the pair (`Proof.dependentFeeds`, `Rule.dependentFeeds`) is a
 candidate, and `Policy.shares` keeps today's meaning.
 
@@ -8005,13 +8013,20 @@ descendants, not feeds), restate `feed_own`, `Rule.covers_iff`,
 `candidates_larger` through the now generic `establish_spec`,
 `correspondences_candidatesIn` and `sharesIn_establish_iff`, and lose R1
 (`Rule.established_normalize`, `_rewrites`, `covers_normalize`,
-`shares_normalize`, `Policy.*_rewrite`) by construction: it would need
-joinedness invariant under `LevelRel id` and the dependent relabel lemmas.
-T6's `binds_local` and `page_local` would be re-proved with
-`dependentFeeds_local`. Feed identities would change.
+`shares_normalize`, `Policy.*_rewrite`) by construction. What normalize
+gives today's rule side: reordering, collapse, dropped fact, field and hash
+projections, and legal renaming. The candidate has the first three proved
+(`Rule.dependentShares_read_reorders`, collapse on both sides,
+`Rule.dependentFeeds_erase`); renaming is checked, not proved. A probe of
+298 reads found the candidate losing no relation today's keeps: reordered,
+renamed, projections erased, and renamed and reordered, none missed and no
+key changed, on either side. A condition moved to another match, and a
+condition counted twice, change both sides alike; neither is a relation
+normalize erases. T6's `binds_local` and `page_local` would be re-proved
+with `dependentFeeds_local`. Feed identities would change.
 
-**Still open.** The two claims in "Open claims" (reordering and renaming of
-the candidate). jinaga-spec#145 for today's rule side.
+**Still open.** Renaming of the candidate ("Open claims"). jinaga-spec#145
+for today's rule side.
 
 ## Where the proof effort went
 
