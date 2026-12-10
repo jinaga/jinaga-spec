@@ -83,7 +83,6 @@
     "sameReadKeysAsWritten": true,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    b: Document [\n        b->folder: Folder = a\n    ]\n    a: Folder [\n        a->group: Group = g\n    ]\n    m: Comment [\n        m->document: Document = b\n        !E {\n            h: Hidden [\n                h->comment: Comment = m\n            ]\n        }\n    ]\n} => m\n",
@@ -121,7 +120,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false},
    {"text":
     "(g: Group) {\n    b: Document [\n        b->folder: Folder = a\n    ]\n    a: Folder [\n        a->group: Group = g\n    ]\n    m: Comment [\n        !E {\n            h: Hidden [\n                h->comment: Comment = m\n            ]\n        }\n        m->document: Document = b\n    ]\n} => m\n",
@@ -159,7 +157,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false},
    {"text":
     "(g: Group) {\n    b: Document [\n        b->folder: Folder = a\n    ]\n    m: Comment [\n        m->document: Document = b\n        !E {\n            h: Hidden [\n                h->comment: Comment = m\n            ]\n        }\n    ]\n    a: Folder [\n        a->group: Group = g\n    ]\n} => m\n",
@@ -197,7 +194,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false},
    {"text":
     "(g: Group) {\n    b: Document [\n        b->folder: Folder = a\n    ]\n    m: Comment [\n        !E {\n            h: Hidden [\n                h->comment: Comment = m\n            ]\n        }\n        m->document: Document = b\n    ]\n    a: Folder [\n        a->group: Group = g\n    ]\n} => m\n",
@@ -235,7 +231,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false},
    {"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    m: Comment [\n        m->document: Document = b\n        !E {\n            h: Hidden [\n                h->comment: Comment = m\n            ]\n        }\n    ]\n    b: Document [\n        b->folder: Folder = a\n    ]\n} => m\n",
@@ -273,7 +268,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false},
    {"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    m: Comment [\n        !E {\n            h: Hidden [\n                h->comment: Comment = m\n            ]\n        }\n        m->document: Document = b\n    ]\n    b: Document [\n        b->folder: Folder = a\n    ]\n} => m\n",
@@ -311,7 +305,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false},
    {"text":
     "(g: Group) {\n    m: Comment [\n        m->document: Document = b\n        !E {\n            h: Hidden [\n                h->comment: Comment = m\n            ]\n        }\n    ]\n    a: Folder [\n        a->group: Group = g\n    ]\n    b: Document [\n        b->folder: Folder = a\n    ]\n} => m\n",
@@ -349,7 +342,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false}],
   "placedFeeds":
   [{"text":

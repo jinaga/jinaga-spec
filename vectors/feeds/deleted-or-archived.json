@@ -77,7 +77,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true}],
   "reorderedText":
   "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            y: Archived [\n                y->document: Document = d\n            ]\n        }\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => d\n",

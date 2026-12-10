@@ -48,7 +48,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false}],
   "placedFeeds":
   [{"text":

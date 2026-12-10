@@ -1,4 +1,4 @@
-import JinagaSpec.Proofs.Dependent
+import JinagaSpec.Proofs.DependentCover
 import JinagaSpec.Proofs.ReadClass
 
 /-!
@@ -76,12 +76,6 @@ theorem Specification.isReorderOf_iff {s t : Specification} : s.isReorderOf t = 
   refine ⟨fun h => ?_, fun h => by rw [Specification.sorted_reorders h]⟩
   exact s.reorders_sorted.trans (specKey_inj h ▸ t.reorders_sorted.symm)
 
-/-- `∀ f ∈ dependentFeeds s, f.canonical`, decided. -/
-def dependentCanonical (s : Specification) : Bool := (dependentFeeds s).all (·.canonical)
-
-theorem dependentCanonical_iff (s : Specification) : dependentCanonical s = true ↔ ∀ f ∈ dependentFeeds s, f.canonical = true := by
-  simp [dependentCanonical]
-
 theorem hygiene_paths {s : Specification} (hs : s.Apart) {x : List Match × Projection} (hx : x ∈ s.projection.paths)
     {B : List Match} (hB : B ∈ levelComp s.matchList) : Hygiene (s.given.map (·.name)) B [x.1] := by
   have hd := mem_descendants hx
@@ -130,20 +124,37 @@ theorem readKey_levelRel {g : List Label} {F F' : List Match} (h : LevelRel id F
   simp only [Specification.readKey, hc, hc', ite_true, (he F).2, (he F').2, hk]
   simp [asFeed, hu]
 
-/-- **A read written again has the same dependent feed keys**, as a set, when
-the dependent feeds of both are canonical. -/
-theorem dependentReadKeys_reorders {s t : Specification} (hs : s.Apart) (ht : t.Apart) (h : s.Reorders t)
-    (hc : ∀ f ∈ dependentFeeds s, f.canonical = true) (hc' : ∀ f ∈ dependentFeeds t, f.canonical = true) (k) :
+/-- **Every dependent feed of a read apart is canonical**: it binds each label
+once, at any depth, none a given it uses, names only labels in scope, and
+the givens it uses have distinct names. -/
+theorem dependentFeeds_canonical {s : Specification} (hs : s.Apart) : ∀ f ∈ dependentFeeds s, f.canonical = true := by
+  intro f hf
+  simp only [dependentFeeds, buildFeedsBy, feedsOf, List.mem_filter, List.mem_map] at hf
+  obtain ⟨⟨F, hF, rfl⟩, -⟩ := hf
+  obtain ⟨-, -, -, hsc, hD⟩ := dependent_partner hs.1 hs.2.1 F hF
+  have hnd : (declaredMatches F).Nodup := by simpa using hD.nodup
+  have ho : ∀ x ∈ declaredMatches F, x ∉ s.given.map (·.name) := fun x hx => hD.ordinary x (by simpa using hx)
+  have hsub : ((usedGivens s.given F).map (·.name)).Sublist (s.given.map (·.name)) := List.filter_sublist.map _
+  simp only [Specification.canonical, asFeed_usedGiven, bindsOnceDeep, Bool.and_eq_true, decide_eq_true_eq,
+    List.all_eq_true, Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not]
+  refine ⟨hs.2.2.sublist hsub, ⟨hnd, fun x hx hu => ho x hx (hsub.subset hu)⟩, ?_⟩
+  refine isScopedMatches_complete _ _ (scopedMatches_shrink F _ _ hsc fun x hx hxG => ?_)
+  obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hxG
+  refine List.mem_map_of_mem (List.mem_filter.2 ⟨hl, ?_⟩)
+  simpa using used_free hx (fun hd => ho _ hd hxG) List.not_mem_nil
+
+/-- **A read written again has the same dependent feed keys**, as a set. -/
+theorem dependentReadKeys_reorders {s t : Specification} (hs : s.Apart) (ht : t.Apart) (h : s.Reorders t) (k) :
     k ∈ (dependentFeeds s).map Specification.readKey ↔ k ∈ (dependentFeeds t).map Specification.readKey := by
-  have one : ∀ {s t : Specification}, s.Apart → t.Apart → s.Reorders t → (∀ f ∈ dependentFeeds s, f.canonical = true) →
-      (∀ f ∈ dependentFeeds t, f.canonical = true) →
+  have one : ∀ {s t : Specification}, s.Apart → t.Apart → s.Reorders t →
       k ∈ (dependentFeeds s).map Specification.readKey → k ∈ (dependentFeeds t).map Specification.readKey :=
-    fun hs ht h hc hc' hk => by
+    fun hs ht h hk => by
       obtain ⟨f, hf, rfl⟩ := List.mem_map.1 hk
       obtain ⟨F, F', rfl, hF', hr⟩ := dependentFeeds_reorders hs ht h _ hf
       refine List.mem_map.2 ⟨_, hF', ?_⟩
       rw [← h.1]
-      exact (readKey_levelRel hr (hc _ hf) (by rw [h.1]; exact hc' _ hF')).symm
-  exact ⟨one hs ht h hc hc', one ht hs (h.symm) hc' hc⟩
+      exact (readKey_levelRel hr (dependentFeeds_canonical hs _ hf)
+        (by rw [h.1]; exact dependentFeeds_canonical ht _ hF')).symm
+  exact ⟨one hs ht h, one ht hs h.symm⟩
 
 end JinagaSpec

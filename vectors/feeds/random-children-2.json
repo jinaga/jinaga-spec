@@ -187,7 +187,6 @@
     "sameReadKeysAsWritten": true,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true}],
   "placedFeeds":
   [{"text":

@@ -494,15 +494,11 @@ def filtOf : List Match × Option (List Match) → List Condition
   | (ns, none) => [.existential false (level ns)]
   | (_, some f) => ncs f
 
-theorem mem_ncs_addLast {c : Condition} (hc : c.isPath = false) :
-    ∀ {Q : List Match}, Q ≠ [] → ∀ c', c' ∈ ncs (addLast c Q) ↔ c' ∈ ncs Q ∨ c' = c
-  | [.mk u cs], _, c' => by
-    simp [addLast, Match.addCondition, ncs, Match.conditions, hc]
-  | m :: m' :: Q, _, c' => by
-    rw [show addLast c (m :: m' :: Q) = m :: addLast c (m' :: Q) from rfl,
-      show ncs (m :: addLast c (m' :: Q)) = ncs [m] ++ ncs (addLast c (m' :: Q)) from ncs_append [m] _,
-      show ncs (m :: m' :: Q) = ncs [m] ++ ncs (m' :: Q) from ncs_append [m] _, List.mem_append, List.mem_append,
-      mem_ncs_addLast hc (List.cons_ne_nil _ _), or_assoc]
+theorem ncs_addLast {c : Condition} (hc : c.isPath = false) : ∀ {Q : List Match}, Q ≠ [] → ncs (addLast c Q) = ncs Q ++ [c]
+  | [.mk u cs], _ => by simp [addLast, Match.addCondition, ncs, Match.conditions, hc]
+  | m :: m' :: Q, _ => by
+    rw [show addLast c (m :: m' :: Q) = [m] ++ addLast c (m' :: Q) from rfl, ncs_append,
+      ncs_addLast hc (List.cons_ne_nil _ _), show m :: m' :: Q = [m] ++ (m' :: Q) from rfl, ncs_append, List.append_assoc]
 
 theorem paths_walkQ : ∀ (Q : List Match) (S : List (List Match × Option (List Match))),
     (walkQ Q S).map Match.paths = Q.map Match.paths ++ (S.flatMap fragOf).map Match.paths
@@ -516,17 +512,17 @@ theorem paths_walkQ : ∀ (Q : List Match) (S : List (List Match × Option (List
     simp only [walkQ, List.foldl_cons, Cut.applyState] at this ⊢
     rw [this]; simp [fragOf]
 
-theorem mem_ncs_walkQ : ∀ {Q : List Match} (S : List (List Match × Option (List Match))), Q ≠ [] →
-    ∀ c, c ∈ ncs (walkQ Q S) ↔ c ∈ ncs Q ∨ c ∈ S.flatMap filtOf
-  | Q, [], _, c => by simp [walkQ]
-  | Q, (ns, none) :: S, hQ, c => by
-    have := mem_ncs_walkQ (Q := addLast (.existential false (level ns)) Q) S (addLast_ne_nil _ hQ) c
+theorem ncs_walkQ : ∀ {Q : List Match} (S : List (List Match × Option (List Match))), Q ≠ [] →
+    ncs (walkQ Q S) = ncs Q ++ S.flatMap filtOf
+  | Q, [], _ => by simp [walkQ]
+  | Q, (ns, none) :: S, hQ => by
+    have := ncs_walkQ (Q := addLast (.existential false (level ns)) Q) S (addLast_ne_nil _ hQ)
     simp only [walkQ, List.foldl_cons, Cut.applyState] at this ⊢
-    rw [this, mem_ncs_addLast rfl hQ]; simp [filtOf, or_assoc]
-  | Q, (ns, some f) :: S, hQ, c => by
-    have := mem_ncs_walkQ (Q := Q ++ f) S (by simp [hQ]) c
+    rw [this, ncs_addLast rfl hQ]; simp [filtOf]
+  | Q, (ns, some f) :: S, hQ => by
+    have := ncs_walkQ (Q := Q ++ f) S (by simp [hQ])
     simp only [walkQ, List.foldl_cons, Cut.applyState] at this ⊢
-    rw [this, ncs_append]; simp [filtOf, or_assoc]
+    rw [this, ncs_append]; simp [filtOf]
 
 /-- Two states: both filtered, or both restored by related feeds. -/
 def StT (st st' : Option (List Match)) : Prop :=
@@ -540,8 +536,8 @@ theorem walkQ_rel {Q Q' : List Match} {S S' : List (List Match × Option (List M
     (h : LevelRel id Q Q') (hS : Both StRel S S') : LevelRel id (walkQ Q S) (walkQ Q' S') := by
   rw [levelRel_iff] at *
   rw [paths_walkQ, paths_walkQ]
-  refine ⟨h.1.append ?_, (h.2.append ?_).congr (fun c => by rw [mem_ncs_walkQ _ hQ, List.mem_append])
-    (fun c => by rw [mem_ncs_walkQ _ hQ', List.mem_append])⟩
+  rw [ncs_walkQ _ hQ, ncs_walkQ _ hQ']
+  refine ⟨h.1.append ?_, h.2.append ?_⟩
   · rw [List.map_flatMap, List.map_flatMap]
     refine hS.flatMap fun p p' ⟨_, hst⟩ => ?_
     rcases p with ⟨ns, st⟩; rcases p' with ⟨ns', st'⟩

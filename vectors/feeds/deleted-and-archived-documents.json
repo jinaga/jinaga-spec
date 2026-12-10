@@ -96,7 +96,6 @@
     "sameReadKeysAsWritten": true,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    d2: Document [\n        d2->group: Group = g\n        !E {\n            y: Archived [\n                y->document: Document = d2\n            ]\n        }\n    ]\n    d1: Document [\n        d1->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d1\n            ]\n        }\n    ]\n} => {\n    first = d1\n    second = d2\n}\n",
@@ -141,7 +140,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    d2: Document [\n        !E {\n            y: Archived [\n                y->document: Document = d2\n            ]\n        }\n        d2->group: Group = g\n    ]\n    d1: Document [\n        !E {\n            x: Deleted [\n                x->document: Document = d1\n            ]\n        }\n        d1->group: Group = g\n    ]\n} => {\n    first = d1\n    second = d2\n}\n",
@@ -186,7 +184,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true}],
   "reorderedText":
   "(g: Group) {\n    d1: Document [\n        d1->group: Group = g\n        !E {\n            y: Archived [\n                y->document: Document = d1\n            ]\n        }\n    ]\n    d2: Document [\n        d2->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d2\n            ]\n        }\n    ]\n} => {\n    first = d1\n    second = d2\n}\n",

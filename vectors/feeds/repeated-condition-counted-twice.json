@@ -205,7 +205,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    f: Document [\n        f->group: Group = g\n        !E {\n            z: Archived [\n                z->document: Document = f\n            ]\n        }\n        !E {\n            w: Hidden [\n                w->document: Document = f\n            ]\n        }\n    ]\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n    e: Note [\n        e->document: Document = d\n        !E {\n            y: Deleted [\n                y->document: Document = d\n            ]\n        }\n    ]\n} => {\n    document = d\n    note = e\n    other = f\n}\n",
@@ -275,7 +274,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    f: Document [\n        !E {\n            w: Hidden [\n                w->document: Document = f\n            ]\n        }\n        !E {\n            z: Archived [\n                z->document: Document = f\n            ]\n        }\n        f->group: Group = g\n    ]\n    d: Document [\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n        d->group: Group = g\n    ]\n    e: Note [\n        !E {\n            y: Deleted [\n                y->document: Document = d\n            ]\n        }\n        e->document: Document = d\n    ]\n} => {\n    document = d\n    note = e\n    other = f\n}\n",
@@ -345,7 +343,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    f: Document [\n        f->group: Group = g\n        !E {\n            z: Archived [\n                z->document: Document = f\n            ]\n        }\n        !E {\n            w: Hidden [\n                w->document: Document = f\n            ]\n        }\n    ]\n    e: Note [\n        e->document: Document = d\n        !E {\n            y: Deleted [\n                y->document: Document = d\n            ]\n        }\n    ]\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => {\n    document = d\n    note = e\n    other = f\n}\n",
@@ -415,7 +412,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false},
    {"text":
     "(g: Group) {\n    f: Document [\n        !E {\n            w: Hidden [\n                w->document: Document = f\n            ]\n        }\n        !E {\n            z: Archived [\n                z->document: Document = f\n            ]\n        }\n        f->group: Group = g\n    ]\n    e: Note [\n        !E {\n            y: Deleted [\n                y->document: Document = d\n            ]\n        }\n        e->document: Document = d\n    ]\n    d: Document [\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n        d->group: Group = g\n    ]\n} => {\n    document = d\n    note = e\n    other = f\n}\n",
@@ -485,7 +481,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false},
    {"text":
     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n    e: Note [\n        e->document: Document = d\n        !E {\n            y: Deleted [\n                y->document: Document = d\n            ]\n        }\n    ]\n    f: Document [\n        f->group: Group = g\n        !E {\n            z: Archived [\n                z->document: Document = f\n            ]\n        }\n        !E {\n            w: Hidden [\n                w->document: Document = f\n            ]\n        }\n    ]\n} => {\n    document = d\n    note = e\n    other = f\n}\n",
@@ -555,7 +550,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    d: Document [\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n        d->group: Group = g\n    ]\n    e: Note [\n        !E {\n            y: Deleted [\n                y->document: Document = d\n            ]\n        }\n        e->document: Document = d\n    ]\n    f: Document [\n        !E {\n            w: Hidden [\n                w->document: Document = f\n            ]\n        }\n        !E {\n            z: Archived [\n                z->document: Document = f\n            ]\n        }\n        f->group: Group = g\n    ]\n} => {\n    document = d\n    note = e\n    other = f\n}\n",
@@ -625,7 +619,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    e: Note [\n        e->document: Document = d\n        !E {\n            y: Deleted [\n                y->document: Document = d\n            ]\n        }\n    ]\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n    f: Document [\n        f->group: Group = g\n        !E {\n            z: Archived [\n                z->document: Document = f\n            ]\n        }\n        !E {\n            w: Hidden [\n                w->document: Document = f\n            ]\n        }\n    ]\n} => {\n    document = d\n    note = e\n    other = f\n}\n",
@@ -695,7 +688,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false}],
   "placedFeeds":
   [{"text":

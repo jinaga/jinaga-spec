@@ -37,7 +37,7 @@
 // so the feeds are those of the renamed specification.
 
 import { withDistinctLabels } from "./distinct-labels.ts";
-import { canonical, declaredMatches } from "./canonical.ts";
+import { declaredMatches } from "./canonical.ts";
 import { freeIn, isConnectedDeep, isWellFormed, usedGivens } from "./well-formed.ts";
 
 type Label = { name: string; type: string };
@@ -280,10 +280,6 @@ export const writtenFeedsOf = (specification: Specification): Specification[] =>
  * jinaga-spec#156), with no check of its input.
  */
 export const dependentFeedsOf = (specification: Specification): Specification[] => [...walkFeedsBy(true, specification)];
-
-/** Whether every dependent feed of `specification` is canonical (`dependentCanonical`): what `dependentReadKeys_reorders` assumes of a read and of its other order. */
-export const dependentCanonical = (specification: Specification): boolean =>
-    dependentFeedsOf(structuredClone(specification)).every(f => canonical(f as any));
 
 /*
  * Canonical placement (`Specification.place`, JinagaSpec/Place.lean,

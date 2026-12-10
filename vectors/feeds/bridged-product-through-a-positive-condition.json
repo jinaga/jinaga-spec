@@ -153,7 +153,6 @@
     "sameReadKeysAsWritten": true,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    b: Board [\n        b->group: Group = g\n    ]\n    a: Author [\n        a->group: Group = g\n        E {\n            p: Profile [\n                p->author: Author = a\n            ]\n        }\n    ]\n    m: Message [\n        m->board: Board = b\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n    ]\n    h: Hub [\n        h->group: Group = g\n        E {\n            y: Link [\n                y->author: Author = a\n                y->board: Board = b\n                y->hub: Hub = h\n            ]\n        }\n    ]\n} => m\n",
@@ -223,7 +222,6 @@
     "sameReadKeysAsWritten": true,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    b: Board [\n        b->group: Group = g\n    ]\n    a: Author [\n        E {\n            p: Profile [\n                p->author: Author = a\n            ]\n        }\n        a->group: Group = g\n    ]\n    m: Message [\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n        m->board: Board = b\n    ]\n    h: Hub [\n        E {\n            y: Link [\n                y->hub: Hub = h\n                y->board: Board = b\n                y->author: Author = a\n            ]\n        }\n        h->group: Group = g\n    ]\n} => m\n",
@@ -293,7 +291,6 @@
     "sameReadKeysAsWritten": true,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n    ]\n    a: Author [\n        a->group: Group = g\n        E {\n            p: Profile [\n                p->author: Author = a\n            ]\n        }\n    ]\n    h: Hub [\n        h->group: Group = g\n        E {\n            y: Link [\n                y->author: Author = a\n                y->board: Board = b\n                y->hub: Hub = h\n            ]\n        }\n    ]\n} => m\n",
@@ -363,7 +360,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n        m->board: Board = b\n    ]\n    a: Author [\n        E {\n            p: Profile [\n                p->author: Author = a\n            ]\n        }\n        a->group: Group = g\n    ]\n    h: Hub [\n        E {\n            y: Link [\n                y->hub: Hub = h\n                y->board: Board = b\n                y->author: Author = a\n            ]\n        }\n        h->group: Group = g\n    ]\n} => m\n",
@@ -433,7 +429,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n    ]\n    h: Hub [\n        h->group: Group = g\n        E {\n            y: Link [\n                y->author: Author = a\n                y->board: Board = b\n                y->hub: Hub = h\n            ]\n        }\n    ]\n    a: Author [\n        a->group: Group = g\n        E {\n            p: Profile [\n                p->author: Author = a\n            ]\n        }\n    ]\n} => m\n",
@@ -503,7 +498,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false},
    {"text":
     "(g: Group) {\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n        m->board: Board = b\n    ]\n    h: Hub [\n        E {\n            y: Link [\n                y->hub: Hub = h\n                y->board: Board = b\n                y->author: Author = a\n            ]\n        }\n        h->group: Group = g\n    ]\n    a: Author [\n        E {\n            p: Profile [\n                p->author: Author = a\n            ]\n        }\n        a->group: Group = g\n    ]\n} => m\n",
@@ -573,7 +567,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false},
    {"text":
     "(g: Group) {\n    a: Author [\n        a->group: Group = g\n        E {\n            p: Profile [\n                p->author: Author = a\n            ]\n        }\n    ]\n    m: Message [\n        m->board: Board = b\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n    ]\n    b: Board [\n        b->group: Group = g\n    ]\n    h: Hub [\n        h->group: Group = g\n        E {\n            y: Link [\n                y->author: Author = a\n                y->board: Board = b\n                y->hub: Hub = h\n            ]\n        }\n    ]\n} => m\n",
@@ -643,7 +636,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false}],
   "placedFeeds":
   [{"text":

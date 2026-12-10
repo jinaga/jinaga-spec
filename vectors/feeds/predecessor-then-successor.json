@@ -72,7 +72,6 @@
     "sameReadKeysAsWritten": true,
     "sameReadKeys": true,
     "reorderOf": true,
-    "dependentCanonical": true,
     "apart": true},
    {"text":
     "(g: Group) {\n    c: Comment [\n        c->document: Document = d\n    ]\n    d: Document [\n        d = g->document: Document\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n    ]\n} => c\n",
@@ -104,7 +103,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false},
    {"text":
     "(g: Group) {\n    c: Comment [\n        c->document: Document = d\n    ]\n    d: Document [\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n        d = g->document: Document\n    ]\n} => c\n",
@@ -136,7 +134,6 @@
     "sameReadKeysAsWritten": false,
     "sameReadKeys": false,
     "reorderOf": true,
-    "dependentCanonical": false,
     "apart": false}],
   "placedFeeds":
   [{"text":
