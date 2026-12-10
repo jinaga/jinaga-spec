@@ -1366,11 +1366,12 @@ joined. Reads still cut as written.
 Not proved:
 
 * That every dependent feed of a read apart is canonical, the hypothesis of
-  `dependentReadKeys_reorders`. Then screened (`check-feeds dependent`, ten
-  seeds of 200 specifications, about 4,500 writings apart, no
-  counterexample). The canonical check reads labels declared at any depth
-  (`bindsOnceDeep`), and the cover proof tracks only a feed's own matches.
-  Proved in T9 (`dependentFeeds_canonical`).
+  `dependentReadKeys_reorders`. T8 did not prove it, because the canonical
+  check reads labels declared at any depth (`bindsOnceDeep`) and the cover
+  proof tracks only a feed's own matches; T8 screened it instead (ten seeds
+  of 200 specifications, about 4,500 writings apart, no counterexample).
+  Since proved in T9 (`dependentFeeds_canonical`), and the screen no longer
+  checks it.
 * Cover of a read with a match that has no path condition. `feeds_cover`
   does not claim it of the written cut either.
 * The dependent cut's K against the written cut (measured in T7, never
