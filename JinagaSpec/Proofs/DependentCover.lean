@@ -512,11 +512,6 @@ theorem hooked_of_sub {G0 : List Name} {F F' : List Match} (h : Sub F F') (hs : 
   exact hooked_sublist h.1 hH (scoped_paths hs) (fun y hy hyT => (hG y (by simpa [names_paths] using hy) hyT).elim)
     fun _ => rfl
 
-/-- A restoration's level is smaller than the level of the unit it restores. -/
-theorem restore_lt {ms N N' : List Match} {m : Match} (hm : m ∈ ms) (hN : N ∈ negativesOf [m])
-    (hN' : N' ∈ negativesOf N) : sizeOf N' < sizeOf ms :=
-  Nat.lt_of_lt_of_le (negativesOf_lt hN hN') (sizeOf_unit_le hm)
-
 /-- Each excluding feed of a level, cut at what its condition depends on, keeps
 some of the one cut as written, and declares each label once, at any depth. -/
 theorem excluding_partner {G0 : List Name} : ∀ (X P ms : List Match), LevelCtx G0 X P [] ms → Deep G0 P [ms] →

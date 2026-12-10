@@ -1439,8 +1439,8 @@ those hold for the dependent cut it should not replace `buildFeeds`:
   through `withDistinctLabels` (`feeds_defer_renamed`, `feeds_cover_renamed`,
   `buildFeeds_nodup_renamed`). T9 proved nodup and the renamed forms of
   nodup, cover and canonicity. T10 proved deferral in its dependency form,
-  and its renamed form; the positional form is false of this cut. The page
-  is still open.
+  and its renamed form; the positional form is false of this cut. T11
+  proved the page (`dependentFeeds_local`).
 
 Switching would change (as T10 left it):
 
@@ -1592,7 +1592,8 @@ Reads still cut as written.
   needs `E`'s witnesses delivered, and a witness of a filter in `E` is
   delivered by the excluding feed at that condition only when that feed's
   cut is contained in `E`'s, which needs the matches a cut keeps to be closed
-  under the cuts of their own conditions. Plausible, not proved.
+  under the cuts of their own conditions. Plausible, not proved. Since proved
+  in T11 (`dependentFeeds_local`).
 * `buildFeeds_relabel` and `buildFeeds_legal` for the dependent cut, and the
   rest of the theorems stated on `buildFeeds` (T8's list).
 
@@ -1625,6 +1626,7 @@ feed to a rule's established feed, and it is checked, not proved. Deferral
 and the page are checked on every feed vector and screened, not proved.
 Since T10, deferral is proved in its dependency form, and positionally for
 a hosted read with only the givens bound; the page is still open.
+Since proved in T11 (`dependentFeeds_local`).
 What switching would change is listed under T8, as T10 left it.
 
 ### The hypotheses and their checks

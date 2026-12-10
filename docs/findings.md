@@ -7713,7 +7713,9 @@ positional deferral check. The screen alone catches three of the eleven
 dependent mutants on seed 1 (`check-feeds dependent-mutants 1 60`). Deferral's proof needs the converse of
 `CutCovers` (a tuple of the cut passes the conditions of each needed match
 whose states it keeps); the page needs the matches a cut keeps closed under
-the cuts of their own conditions. See `docs/tiers.md`, T9.
+the cuts of their own conditions. See `docs/tiers.md`, T9. (Superseded:
+T10 proved deferral and T11 the page, and each came off `check-feeds
+dependent`.)
 
 **The reordering generator (#155).** T9 proves the key statement for every
 read apart, which is what `ReadStep.reorder` would need of the dependent
@@ -7819,7 +7821,8 @@ cut. Of the two closures that needs, `needed` closed under needing is
 depends on (`priorMatches` closed under its entries) is not proved, nor the
 walk invariant assembling them (see `docs/tiers.md`, T10). Relabel and
 legal were not attempted. Theorem 5 and the page stay on `check-feeds
-dependent`; deferral came off it.
+dependent`; deferral came off it. (Superseded for the page: T11 proved it,
+and it came off the screen.)
 
 **Closure (a) is needed.** A cut that keeps, for a condition, only the
 state of the match it is written in, not of every match enclosing it
@@ -7850,6 +7853,30 @@ T6 and 9,569 outside the tiers (`chainWrittenKeys` matched `writtenKeys` on
 times, the theorem-5 mutants 26, 144, 88, 163 and 2 times. Blind spots: the
 "top-only" mutant was not caught, and reads were capped at about 10 to 14
 declared matches.
+
+### The dependent cut's page (jinaga-spec#165, T11, 2026-12-10)
+
+**Proved.** `dependentFeeds_local` (`Proofs/DependentPage.lean`): a replica
+holding what the dependent feeds of the renamed read deliver finds, for
+each dependent feed, the solutions the replicator finds, under
+`feeds_local`'s hypotheses and no other; `dependentFeeds_local_distinct`
+for a read whose descendants declare each label once, not renamed.
+
+**The route.** `Backs Out A F` says each filter of `F`, after `A`, has an
+excluding feed `C ++ N` among `Out` whose cut `C` keeps only what comes
+before the filter (`Sub`). `eval_backs` turns that into the page: a
+witness on the replicator extends the tuple's restriction to `C`
+(`restrict`) to a tuple of `C ++ N`, which binds only facts the replica
+holds. That each dependent feed's filters are backed (`excluding_backs`,
+`walk_backs`, through the mutual `unit_backs` and `blocks_backs`) takes
+the two closures T10 named: a condition a cut keeps depends on no match
+the cut drops (`around_closed`, `trips_closed`), and what a needed unit
+needs is needed (`needed_trans`).
+
+**The screen lost nothing.** The page came off `check-feeds dependent`,
+which now screens theorem 5 only. On `dependent-mutants 1 60` the mutant
+counts were the same with and without the page. The vector
+`dependent-page-enclosing` and its mutant stay in `check-feeds mutants`.
 
 ## Where the proof effort went
 

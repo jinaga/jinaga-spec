@@ -116,12 +116,6 @@ theorem mem_unitPairs {D : List Name} {u : Label} {cs : List Condition} {q : Mat
       ∃ q' ∈ pairsC cs, q = (q'.1, D ++ [u.name] ++ q'.2) := by
   simp [unitPairs, eq_comm]
 
-theorem nodup_unit {ms : List Match} {m : Match} (hnd : (declaredMatches ms).Nodup) (hm : m ∈ ms) :
-    (declaredMatches [m]).Nodup := by
-  obtain ⟨a, b, rfl⟩ := List.append_of_mem hm
-  rw [declared_append, show m :: b = [m] ++ b from rfl, declared_append] at hnd
-  exact (List.nodup_append.1 (List.nodup_append.1 hnd).2.1).1
-
 /-- An entry of a unit is named for a label the unit declares, and depends on
 what the unit needs and labels it declares. -/
 theorem unitPairs_mem {D : List Name} {m : Match} (hnd : (declaredMatches [m]).Nodup) {q : Match × List Name}

@@ -82,6 +82,11 @@ theorem sizeOf_unit_le : ∀ {ms : List Match} {m : Match}, m ∈ ms → sizeOf 
     · simp only [List.cons.sizeOf_spec, List.nil.sizeOf_spec]; cases rest <;> simp <;> omega
     · have := sizeOf_unit_le h; simp at this ⊢; omega
 
+/-- A restoration's level is smaller than the level of the unit it restores. -/
+theorem restore_lt {ms N N' : List Match} {m : Match} (hm : m ∈ ms) (hN : N ∈ negativesOf [m])
+    (hN' : N' ∈ negativesOf N) : sizeOf N' < sizeOf ms :=
+  Nat.lt_of_lt_of_le (negativesOf_lt hN hN') (sizeOf_unit_le hm)
+
 /-- A state of a condition, and its partner's. -/
 theorem negatives_corr {ms ms' : List Match} (h : Corr RM ms ms') : Corr (Corr RM) (negativesOf ms) (negativesOf ms') :=
   (corr_flatten h).flatMap fun _ _ hr => hr.negatives
@@ -496,8 +501,7 @@ theorem exclusions_corr : ∀ (ms ms' X X' P P' : List Match) (G0 G0' : List Nam
         rw [negativesOf_eq, ht, List.map_append, eT1]; rfl
       have hyN := hygiene_restore (hygiene_hist _ _ hw (enm ▸ hygiene_unit hyB)) hn
       have hyN' := hygiene_restore (hygiene_hist _ _ hw' (en' ▸ hygiene_unit hyB')) hn''
-      have : sizeOf n < sizeOf ms := Nat.lt_of_lt_of_le (Nat.lt_trans (sizeOf_negativesOf _ hn)
-        (sizeOf_negativesOf _ (by rw [enm]; simp))) (sizeOf_unit_le hm)
+      have := restore_lt hm (by rw [enm]; simp) hn
       obtain ⟨F', hF', hrF⟩ := exclusions_corr n n' _ _ _ _ G0 G0' hrn hyN hyN' hcut F hF
       exact ⟨F', (mem_levelFeeds_dep _ _ _ _ _).2 ⟨Bs', m', post', e'', fun p hp => (hR p hp).1,
         (mem_negFeeds_dep _ _ _ (by simp [level_ne_nil]) _).2 ⟨_, _, _, by simpa using en', hw', .inr ⟨n', hn'', hF'⟩⟩⟩, hrF⟩
