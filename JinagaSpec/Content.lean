@@ -137,7 +137,9 @@ are these, of each of its feedable writings (`Rule.writingFeeds`). Theorem 5
 what its condition depends on (`dependentFeeds`) has the key of one of these,
 of some writing apart that reorders the read. Not that a rule's writing
 feeds hold it: the writing can be one `isFeedable` drops (vector
-`dependent-unestablished-writing`). -/
+`dependent-unestablished-writing`). The candidate rule side cut from the
+rule's own dependent cut (`Rule.dependentFeeds`) does hold each joined one
+(`Rule.dependentShares_read`). -/
 def Specification.writtenFeeds (s : Specification) : List Specification := JinagaSpec.writtenFeeds (withDistinctLabels s)
 
 /-- The facts the proof binds to the feed's givens. A feed keeps the givens it

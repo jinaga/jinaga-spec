@@ -4429,7 +4429,17 @@ feed the rule has), not soundness; the first two are jinaga-spec#145.
   random reads with joined dependent feeds or in a tier, nor on any feed
   case. One option, not a decision: build the rule side from each rule's
   `dependentFeeds`, so that `dependentReadKeys_reorders` matches
-  reorderings without enumerating them.
+  reorderings without enumerating them. T12 left it open; T13 has since
+  taken that option as a candidate (`Rule.dependentFeeds`) and proved the
+  claim for it, per joined feed (`Rule.dependentShares_read`). For today's
+  rule side the claim stays open as stated.
+- **The candidate rule side under reordering and renaming** (#165 T13): a
+  read that only reorders the rule's share has each joined dependent feed
+  shared (`dependentCut_reorders` gives the keys; joinedness invariant under
+  `LevelRel id` is not proved), and the rule's dependent feeds do not depend
+  on its share's labels or collapse's copy choice (needs the dependent
+  relabel lemmas). A probe of 249 reads found no miss, no joinedness that
+  differed across reorderings, and no key that differed in 389 renamings.
 
 ### A repeated condition is one condition (jinaga-spec#143, 2026-12-06)
 
@@ -7945,11 +7955,63 @@ an independent review on genFeedSpec seed 9, then reduced. See "Open
 claims".
 
 **Still open.** That the rule sharing a read whose dependent feeds are all
-joined establishes each of them ("Open claims"). Relabel and legal
+joined establishes each of them ("Open claims"). T12 left it open for
+today's rule side; T13 has since proved it for a candidate rule side cut
+from the rule's own dependent cut (below). Relabel and legal
 (`buildFeeds_relabel`/`_legal` for the dependent cut): theorem 5 relates
 feeds of two writings by key, not the feeds of a renamed read to the
 renamed feeds, so it does not give them. That `withDistinctLabels`
 preserves `Hosted`. jinaga-spec#155.
+
+### The rule side, cut from the rule's own dependent cut (jinaga-spec#165, T13, 2026-12-10)
+
+**Proved.** `Rule.dependentShares_read` (`Proofs/DependentRule.lean`): for
+a rule whose share collapses to the read's, every joined, canonical feed of
+the read's dependent cut is shared by the rule's dependent established
+feeds (`Rule.dependentEstablished`, the rule's collapsed share cut with
+`dependentFeeds`, each feed kept when `isJoined`).
+`Rule.dependentShares_read_apart` discharges canonicity from well-formed
+descendants and givens named once; `Policy.dependentShares_read` lifts it
+to a policy; `Rule.dependentEstablished_spec` says nothing established is a
+product; `Specification.dependentCut_reorders` says reorderings of the
+collapsed share cut to the same keys, so nothing is enumerated. Nothing
+switched: the pair (`Proof.dependentFeeds`, `Rule.dependentFeeds`) is a
+candidate, and `Policy.shares` keeps today's meaning.
+
+**`dependent-unestablished-writing` is established** under the candidate:
+`check-feeds mutants` asserts that `R.dependentShares` holds of each joined
+dependent feed, {t, d} among them, where today's established feeds miss
+it. The read is still refused under the pair, for its product feed {t, f}
+(vector `dependent-unestablished-writing-rule`).
+
+**Decided on evidence** (a probe of 249 reads, each shared by the rule as
+written and reordered): joinedness per feed (per rule missed 17 reads);
+`isJoined`, not `Linked` (`Linked` ignores givens and would refuse
+`tagged-documents`; 106 feeds of 48 reads differ); collapse first (without
+it, a repeated positive condition is missed: vector
+`dependent-rule-repeated-positive-condition`); no normalize (cutting the
+normal form missed 35 reads, because the normal form is not a writing); no
+rooted filter (`Rule.check` refuses unrooted rules at load). The chosen side
+missed none.
+
+**Rejected rule sides**, each a mutant in `check-feeds mutants` with its
+vector (`docs/tiers.md`, T13): joinedness per rule; no collapse; cut the
+collapsed normal form; cut as written per feed; no joinedness filter
+(establishes a product); today's `Rule.writingFeeds`.
+
+**A switch would** keep `content_own`/`content_equivalent` (they read
+descendants, not feeds), restate `feed_own`, `Rule.covers_iff`,
+`mem_assignments`, `Policy.distributes_iff`, `request_cost` and
+`candidates_larger` through the now generic `establish_spec`,
+`correspondences_candidatesIn` and `sharesIn_establish_iff`, and lose R1
+(`Rule.established_normalize`, `_rewrites`, `covers_normalize`,
+`shares_normalize`, `Policy.*_rewrite`) by construction: it would need
+joinedness invariant under `LevelRel id` and the dependent relabel lemmas.
+T6's `binds_local` and `page_local` would be re-proved with
+`dependentFeeds_local`. Feed identities would change.
+
+**Still open.** The two claims in "Open claims" (reordering and renaming of
+the candidate). jinaga-spec#145 for today's rule side.
 
 ## Where the proof effort went
 

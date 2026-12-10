@@ -521,6 +521,24 @@ last checked; check the issue before acting on one.
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
 
+- jinaga-spec#165 T13, the rule side from the dependent cut (2026-12-10),
+  on `claude/zealous-rubin-dxp9dk-t13-rule-side`, after T12. Option B of
+  #165, chosen over proving `cutOrders` complete (#145). A candidate rule
+  side, `Rule.dependentFeeds`: the rule's collapsed share cut with
+  `dependentFeeds`, each feed kept when `isJoined`. Proved: the rule whose
+  share collapses to the read's shares each joined, canonical dependent feed
+  of the read (`Rule.dependentShares_read`, `_apart`,
+  `Policy.dependentShares_read`); nothing established is a product
+  (`Rule.dependentEstablished_spec`); reorderings of the collapsed share cut
+  to the same keys (`Specification.dependentCut_reorders`).
+  `dependent-unestablished-writing`'s {t, d} is established under it. Six
+  rejected rule sides are mutants, each caught by a named vector.
+  Nothing switched: `buildFeeds`, `Rule.writingFeeds` and `Policy.shares`
+  keep their meaning. Not proved: the filtered statement for a read that
+  only reorders the share, and renaming and copy choice for the candidate
+  (R1). What a switch would change, content storage included, is in
+  `docs/tiers.md`, T13.
+
 - jinaga-spec#165 T12, theorem 5 for the dependent cut (2026-12-10), on
   `claude/zealous-rubin-dxp9dk-t12-theorem5`, after T11. Proved: every
   dependent feed of a read apart has the read key of a feed cut as written
@@ -530,6 +548,7 @@ last checked; check the issue before acting on one.
   writing `isFeedable` drops (vector `dependent-unestablished-writing`),
   and open for reads whose dependent feeds are all joined (the
   enumeration's completeness, #145; `isFeedable`; normalize and collapse).
+  T12 left that open; T13 has since proved it for a candidate rule side.
   The writing puts before the
   condition only what it depends on (`focusL`), where the two cuts agree
   (`exclusions_written`); T7's `LevelRel` and `readKey_levelRel` do the
