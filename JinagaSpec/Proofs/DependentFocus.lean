@@ -22,10 +22,6 @@ def KeepsScope (ms ms' : List Match) : Prop := ∀ S, ScopedMatches S ms → Dis
 
 theorem KeepsScope.refl (ms : List Match) : KeepsScope ms ms := fun _ h _ => h
 
-theorem distinct_prefix {S : List Name} {a b : List Match} (h : Distinct S (a ++ b)) : Distinct S a := by
-  rw [Distinct, declared_append] at h
-  exact ⟨(List.nodup_append.1 h.1).1, fun x hx => h.2 x (List.mem_append_left _ hx)⟩
-
 /-- Writings of the parts of a level are a writing of the level. -/
 theorem KeepsScope.append {a a' b b' : List Match} (ha : KeepsScope a a') (hb : KeepsScope b b')
     (hn : ∀ x ∈ names a, x ∈ names a') :
@@ -43,39 +39,6 @@ theorem declared_corr_perm {ms ms' : List Match} (h : Corr RM ms ms') : (declare
 theorem Distinct.corr {S : List Name} {ms ms' : List Match} (h : Corr RM ms ms') (hd : Distinct S ms) : Distinct S ms' :=
   have hp := declared_corr_perm h
   ⟨hp.nodup_iff.1 hd.1, fun x hx => hd.2 x (hp.symm.subset hx)⟩
-
-mutual
-  /-- Matches that declare each label once, none in scope and none reserved,
-  are well named. -/
-  theorem wellNamed_of_distinct : ∀ (S : List Name) (ms : List Match), Distinct S ms →
-      (∀ x ∈ declaredMatches ms, isReserved x = false) → WellNamedMatches S ms
-    | _, [], _, _ => trivial
-    | S, .mk u cs :: rest, hd, hr => by
-      obtain ⟨hnd, hS⟩ := hd
-      simp only [declaredMatches, List.nodup_cons, List.mem_append, not_or, List.mem_cons, forall_eq_or_imp] at hnd hS hr
-      obtain ⟨⟨hu1, hu2⟩, hn⟩ := hnd
-      refine ⟨hS.1, hr.1, wellNamedConditions_of_distinct _ cs ⟨(List.nodup_append.1 hn).1, fun x hx h => ?_⟩
-        fun x hx => hr.2 x (.inl hx), wellNamed_of_distinct _ rest ⟨(List.nodup_append.1 hn).2.1, fun x hx h => ?_⟩
-        fun x hx => hr.2 x (.inr hx)⟩
-      · rcases List.mem_cons.1 h with rfl | h
-        · exact hu1 hx
-        · exact hS.2 x (.inl hx) h
-      · rcases List.mem_cons.1 h with rfl | h
-        · exact hu2 hx
-        · exact hS.2 x (.inr hx) h
-
-  theorem wellNamedConditions_of_distinct : ∀ (S : List Name) (cs : List Condition),
-      (declaredConditions cs).Nodup ∧ (∀ x ∈ declaredConditions cs, x ∉ S) →
-      (∀ x ∈ declaredConditions cs, isReserved x = false) → WellNamedConditions S cs
-    | _, [], _, _ => trivial
-    | S, .path _ :: cs, hd, hr => ⟨trivial, wellNamedConditions_of_distinct S cs (by simpa [declaredConditions] using hd)
-        (by simpa [declaredConditions] using hr)⟩
-    | S, .existential _ ms :: cs, ⟨hnd, hS⟩, hr => by
-      simp only [declaredConditions, List.mem_append] at hnd hS hr
-      exact ⟨wellNamed_of_distinct S ms ⟨(List.nodup_append.1 hnd).1, fun x hx => hS x (.inl hx)⟩ fun x hx => hr x (.inl hx),
-        wellNamedConditions_of_distinct S cs ⟨(List.nodup_append.1 hnd).2.1, fun x hx => hS x (.inr hx)⟩
-          fun x hx => hr x (.inr hx)⟩
-end
 
 /-! ## A level in an order that keeps each match after what it needs -/
 
@@ -219,9 +182,6 @@ theorem Focused.congr {T : List Trip} {h : Name} {A A' : List Name} {n' : List M
   obtain ⟨H1, q, H2, rfl, h1, h2, h3, h4⟩ := hf
   exact ⟨H1, q, H2, rfl, h1, fun x => (h2 x).trans (hA x), h3, fun r hr => (hA _).1 (h4 r hr)⟩
 
-/-- Whether the unit `x` needs `y`, of the matches `pre` before it. -/
-abbrev keep (x : Match) (pre : List Match) (y : Match) : Bool := (declaredMatches (needed x pre)).contains y.unknown.name
-
 /-- **A level with a unit's needed matches first, then the unit written
 again, then the rest** is a writing of it that keeps scope, in which the
 unit needs every match before it. -/
@@ -231,8 +191,7 @@ theorem neededFirst {S : List Name} {pre post : List Match} {x x' : Match} (hs :
       KeepsScope (pre ++ x :: post) (pre.filter (keep x pre) ++ x' :: (pre.filter (!keep x pre ·) ++ post)) ∧
       ∀ y ∈ pre.filter (keep x pre), y ∈ needed x pre := by
   have hf := noForward_of_distinct hs hd
-  have hpre : (declaredMatches pre).Nodup := by
-    have := hd.1; rw [declared_append] at this; exact (List.nodup_append.1 this).1
+  have hpre := (distinct_prefix hd).1
   have hneed : ∀ y ∈ pre.filter (keep x pre), y ∈ needed x pre := fun y hy =>
     (keep_iff hpre (List.mem_filter.1 hy).1).1 (List.mem_filter.1 hy).2
   have hmem := mem_needed (m := x) (post := post) pre [] (by simpa using hf)

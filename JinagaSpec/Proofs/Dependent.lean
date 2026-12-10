@@ -330,9 +330,16 @@ theorem head_of_hyg {G0 : List Name} {P : List Match} {m : Match} {post : List M
 theorem name_declared (u : Match) : u.unknown.name ∈ declaredMatches [u] := by
   obtain ⟨u, cs⟩ := u; simp [declaredMatches]
 
+theorem distinct_prefix {S : List Name} {a b : List Match} (h : Distinct S (a ++ b)) : Distinct S a := by
+  rw [Distinct, declared_append] at h
+  exact ⟨(List.nodup_append.1 h.1).1, fun x hx => h.2 x (List.mem_append_left _ hx)⟩
+
+/-- Whether the unit `x` needs `y`, of the matches `pre` before it. -/
+abbrev keep (x : Match) (pre : List Match) (y : Match) : Bool := (declaredMatches (needed x pre)).contains y.unknown.name
+
 /-- A match before `m` is needed exactly when `m`'s needed matches declare its label. -/
 theorem keep_iff {m u : Match} {pre : List Match} (hnd : (declaredMatches pre).Nodup) (hu : u ∈ pre) :
-    (declaredMatches (needed m pre)).contains u.unknown.name ↔ u ∈ needed m pre := by
+    keep m pre u ↔ u ∈ needed m pre := by
   rw [List.contains_iff_mem, mem_declared]
   refine ⟨fun ⟨v, hv, hx⟩ => ?_, fun h => ⟨u, h, name_declared u⟩⟩
   exact (eq_of_nodup_flatMap (declared_flatMap pre ▸ hnd) hu (needed_sub hv) (name_declared u) hx) ▸ hv
@@ -353,8 +360,8 @@ theorem filter_blocks (k : Match → Bool) : ∀ Bs : List (Match × List Match)
 units it needs handed on, in order. -/
 theorem keep_eq {G0 : List Name} {P : List Match} {Bs : List (Match × List Match)} {m : Match} {post : List Match}
     (h : Hygiene G0 P [Bs.map (·.1) ++ m :: post]) (hu : ∀ p ∈ Bs, p.2 ∈ unitComp p.1) :
-    (P ++ (Bs.map (·.2)).flatten).filter (fun x => (declaredMatches (needed m (Bs.map (·.1)))).contains x.unknown.name) =
-      ((Bs.filter fun p => (declaredMatches (needed m (Bs.map (·.1)))).contains p.1.unknown.name).map (·.2)).flatten := by
+    (P ++ (Bs.map (·.2)).flatten).filter (keep m (Bs.map (·.1))) =
+      ((Bs.filter fun p => keep m (Bs.map (·.1)) p.1).map (·.2)).flatten := by
   have hn := h.nodup
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, declared_append] at hn
   have hpre := (List.nodup_append.1 (List.nodup_append.1 hn).2.1).1
@@ -371,6 +378,25 @@ theorem keep_eq {G0 : List Name} {P : List Match} {Bs : List (Match × List Matc
   rw [keep_iff hpre hp1, List.contains_iff_mem, mem_declared]
   exact ⟨fun ⟨v, hv, hxv⟩ => (eq_of_nodup_flatMap (declared_flatMap _ ▸ hpre) hp1 (needed_sub hv) hxp hxv) ▸ hv,
     fun h => ⟨_, h, hxp⟩⟩
+
+/-- The states of a unit's conditions walked up to `t`, carried to a match it
+corresponds to: `t` and those after it unwalked. -/
+theorem trips_transport {m m' : Match} {S S' : List Name} (hr : RM m m')
+    (hS : ScopedMatches S [m] ∧ Distinct S [m]) (hS' : ScopedMatches S' [m'] ∧ Distinct S' [m'])
+    {hs1 : List (Trip × Option (List Match))} {t : Trip} {T2 : List Trip}
+    (ht : unitTrips [m] = hs1.map (·.1) ++ t :: T2) (hw : Walked (hs1.map fun q => (q.1.2, q.2))) :
+    ∃ hs' : List (Trip × Option (List Match)), hs'.map (·.1) = unitTrips [m'] ∧ (∀ p ∈ hs', StateOf p.1.2 p.2) ∧
+      Corr (fun p q => TR p.1 q.1 ∧ StT p.2 q.2) (hs1 ++ (t, none) :: T2.map (·, none)) hs' :=
+  (trips_corr (.cons hr .nil) hS.1 hS.2 hS'.1 hS'.2).transport
+    (W := fun t' st' => StateOf t'.2 st') (T := StT) (hs1 ++ (t, none) :: T2.map (·, none))
+    (by simp [ht, Function.comp_def])
+    (fun p hp => by
+      rcases List.mem_append.1 hp with hp | hp
+      · exact hw _ (List.mem_map_of_mem hp)
+      · rcases List.mem_cons.1 hp with rfl | hp
+        · exact .inl rfl
+        · obtain ⟨_, -, rfl⟩ := List.mem_map.1 hp; exact .inl rfl)
+    fun _ _ _ _ htr st hst => state_corr _ _ htr.2.2 st hst
 
 /-- **A level written again emits related excluding feeds**, cut at what each
 condition depends on: each feed of one has a partner in the other. -/
@@ -411,20 +437,8 @@ theorem exclusions_corr : ∀ (ms ms' X X' P P' : List Match) (G0 G0' : List Nam
     obtain ⟨t, T2, rfl, rfl, -⟩ := List.map_eq_cons_iff.1 eT2
     obtain ⟨hs1, h1, rfl⟩ := pair_up T1 hist eT1
     have hS := head_of_hyg hyB; have hS' := head_of_hyg hyB'
-    have hpre : (declaredMatches (Bs.map (·.1))).Nodup := by
-      have := hd.1; rw [e, declared_append] at this; exact (List.nodup_append.1 this).1
-    have hpre' : (declaredMatches (Bs'.map (·.1))).Nodup := by
-      have := hd'.1; rw [e'', declared_append] at this; exact (List.nodup_append.1 this).1
-    obtain ⟨hs', ehs', hW', hc⟩ := (trips_corr (.cons hr .nil) hS.1 hS.2 hS'.1 hS'.2).transport
-      (W := fun t' st' => StateOf t'.2 st') (T := StT) (hs1 ++ (t, none) :: T2.map (·, none))
-      (by simp [ht, h1, Function.comp_def])
-      (fun p hp => by
-        rcases List.mem_append.1 hp with hp | hp
-        · exact hw _ (List.mem_map_of_mem hp)
-        · rcases List.mem_cons.1 hp with rfl | hp
-          · exact .inl rfl
-          · obtain ⟨_, -, rfl⟩ := List.mem_map.1 hp; exact .inl rfl)
-      fun _ _ _ _ htr st hst => state_corr _ _ htr.2.2 st hst
+    have hpre := (distinct_prefix (e ▸ hd)).1; have hpre' := (distinct_prefix (e'' ▸ hd')).1
+    obtain ⟨hs', ehs', hW', hc⟩ := trips_transport hr hS hS' (h1 ▸ ht) hw
     obtain ⟨q, hq, htq, hst⟩ := hc.both.1 (t, none) (by simp)
     have hq2 : q.2 = none := by rcases hst with ⟨-, h⟩ | ⟨_, _, h, -⟩ <;> simp_all
     obtain ⟨H1, H2, rfl⟩ := List.append_of_mem hq

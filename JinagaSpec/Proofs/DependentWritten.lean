@@ -59,8 +59,6 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
     have hs' := hy'.inScope _ (.head _); have hd' := distinct_of_hygieneN hy' (.head _)
     have hf := noForward_of_distinct hs hd; have hf' := noForward_of_distinct hs' hd'
     have hn := (names_sublist _).nodup hd.1
-    have hpre : (declaredMatches (Bs.map (·.1))).Nodup := by
-      have := hd.1; rw [declared_append] at this; exact (List.nodup_append.1 this).1
     -- the units before `m'`: those `m` needs, with the blocks they handed on
     have eN : (Bs.filter fun p => keep m (Bs.map (·.1)) p.1).map (·.1) = (Bs.map (·.1)).filter (keep m (Bs.map (·.1))) := by
       rw [List.filter_map]; rfl
@@ -69,22 +67,12 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
     have hu'' : ∀ p ∈ Bs'', p.2 ∈ unitComp p.1 := fun p hp => hu p (List.mem_filter.1 (hB'' ▸ hp)).1
     have hyB' := hygiene_units P' Bs'' hu'' hy'
     have hS' := head_of_hyg hyB'
-    have hpre' : (declaredMatches (Bs''.map (·.1))).Nodup := by
-      have := hd'.1; rw [declared_append] at this; exact (List.nodup_append.1 this).1
+    have hpre' := (distinct_prefix hd').1
     have hneed : ∀ p ∈ Bs'', keep m' (Bs''.map (·.1)) p.1 := fun p hp =>
       (keep_iff hpre' (List.mem_map_of_mem hp)).2 (needed_corr_imp hC hr rfl rfl hf hf' hn
         (hall _ (List.mem_map_of_mem hp)) (List.mem_append_left _ (List.mem_map_of_mem hp)) (reordersMatches_refl _))
     -- the states of `m`'s conditions, carried to `m'`'s
-    obtain ⟨hs', ehs', hW', hc⟩ := (trips_corr (.cons hr .nil) hS.1 hS.2 hS'.1 hS'.2).transport
-      (W := fun t' st' => StateOf t'.2 st') (T := StT) (hs1 ++ (t, none) :: T2.map (·, none))
-      (by simp [ht, h1, Function.comp_def])
-      (fun p hp => by
-        rcases List.mem_append.1 hp with hp | hp
-        · exact hw _ (List.mem_map_of_mem hp)
-        · rcases List.mem_cons.1 hp with rfl | hp
-          · exact .inl rfl
-          · obtain ⟨_, -, rfl⟩ := List.mem_map.1 hp; exact .inl rfl)
-      fun _ _ _ _ htr st hst => state_corr _ _ htr.2.2 st hst
+    obtain ⟨hs', ehs', hW', hc⟩ := trips_transport hr hS hS' (h1 ▸ ht) hw
     rw [← ehs', List.map_eq_append_iff] at eG
     obtain ⟨H1, H2', rfl, rfl, eH2⟩ := eG
     obtain ⟨qq, H2, rfl, rfl, rfl⟩ := List.map_eq_cons_iff.1 eH2
@@ -269,8 +257,10 @@ theorem apart_written {s : Specification} {ms' : List Match} {p' : Projection} (
 it writes** (jinaga-spec#156): some writing `w` of the read (its matches and
 conditions, at every depth, in another order), itself apart, has a feed cut as
 written (`Specification.writtenFeeds`, as `Rule.writingFeeds` takes each
-writing's) with the dependent feed's key. So a rule that shares the read, and
-writes `w`, establishes the feed. The writing puts, at the condition's level
+writing's) with the dependent feed's key. The theorem chooses `w`; a rule's
+feeds come from the writings `writings` enumerates and `isFeedable` keeps,
+which need not include it (vector `dependent-unestablished-writing`). The
+writing puts, at the condition's level
 and at each enclosing restoration's, the unit's needed matches first, then the
 unit, the rest after; and inside the unit, the condition after only the
 conditions it depends on (`focusL`). -/

@@ -422,7 +422,7 @@ theorem LevelCtx.unit {G0 : List Name} {X P before : List Match} {m : Match} {po
     rcases hw with rfl | hw
     · exact .base hn
     · exact .step ((hneed w).1 hw).2 (by simp [needed_sub hw]) hn
-  have hkeep : ∀ q ∈ Bs.map (·.1), (declaredMatches (needed m (Bs.map (·.1)))).contains q.unknown.name = false →
+  have hkeep : ∀ q ∈ Bs.map (·.1), keep m (Bs.map (·.1)) q = false →
       q ∉ needed m (Bs.map (·.1)) := fun q hq hk hn => by rw [(keep_iff hpre hq).2 hn] at hk; cases hk
   -- the blocks the unit needs are scoped after the context, and the unit after them
   obtain ⟨hK, hK2⟩ := kept_scoped (fun u => (declaredMatches (needed m (Bs.map (·.1)))).contains u.unknown.name) Bs
