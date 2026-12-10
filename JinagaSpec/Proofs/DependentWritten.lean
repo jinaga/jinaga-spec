@@ -5,11 +5,6 @@ import JinagaSpec.Proofs.DependentFocus
 -/
 namespace JinagaSpec
 
-theorem hygiene_head {G0 : List Name} {Q ns : List Match} {rest : List (List Match)} (h : Hygiene G0 Q (ns :: rest)) :
-    Hygiene G0 Q [ns] :=
-  h.within (fun x => by simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.count_append]; omega)
-    fun n hn => h.inScope n (by simp at hn; simp [hn])
-
 /-- **Each excluding feed of a level, cut at what its condition depends on, is
 cut as written in some writing of the level**: one that keeps scope, written
 with the condition after only what it depends on. Its feed there, after a
@@ -50,18 +45,18 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
       obtain ⟨N', hC, hK, hR⟩ := exclusions_written N _ _ G0 (hygiene_restore hyT hN) F hF
       obtain ⟨t', ht', rfl⟩ := List.mem_map.1 (negativesOf_eq t.2 ▸ hN)
       obtain ⟨n', hcn, hkn, H1, q, H2, eq, -, -, hq, -⟩ :=
-        focusL t.2 _ (hyT.inScope _ (.head _)) (distinct_of_hyg (hygiene_head hyT)) t' ht' N' hC hK
+        focusL t.2 _ (hyT.inScope _ (.head _)) (distinct_of_hygieneN hyT (.head _)) t' ht' N' hC hK
       have hN' : N' ∈ negativesOf n' := by rw [negativesOf_eq, eq]; simp [hq]
       refine ⟨n', hcn, hkn, fun Q' G0' rest hy' hr => ?_⟩
       obtain ⟨F', h1, h2, h3⟩ := hR _ G0' (hygiene_restore hy' hN') hr
       exact ⟨F', .inr ⟨N', hN', h1, h2⟩, h3⟩
     -- the unit written with the condition first, and the level with what the unit needs first
     obtain ⟨m', hr, hkm, G1, q, G2, eG, -, hq2, hq3, htight⟩ := focusU m _ hS.1 hS.2 t (by rw [ht]; simp) n' hcn hkn
-    have hs := hy.inScope _ (.head _); have hd := distinct_of_hyg hy
+    have hs := hy.inScope _ (.head _); have hd := distinct_of_hygieneN hy (.head _)
     rw [e] at hs hd
     obtain ⟨hC, hK, hall⟩ := neededFirst hs hd hr hkm
     refine ⟨_, e ▸ hC, e ▸ hK, fun P' G0' hy' hX => ?_⟩
-    have hs' := hy'.inScope _ (.head _); have hd' := distinct_of_hyg hy'
+    have hs' := hy'.inScope _ (.head _); have hd' := distinct_of_hygieneN hy' (.head _)
     have hf := noForward_of_distinct hs hd; have hf' := noForward_of_distinct hs' hd'
     have hn := (names_sublist _).nodup hd.1
     have hpre : (declaredMatches (Bs.map (·.1))).Nodup := by
@@ -98,10 +93,9 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
       rw [negativesOf_eq, ht']; simp [Function.comp_def]
     have hw' : Walked (H1.map fun q => (q.1.2, q.2)) := fun p hp => by
       obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hp; exact hW' r (List.mem_append_left _ hr)
-    have hpr := trips_prec hS.2.1; have hpr' := trips_prec hS'.2.1
-    rw [ht] at hpr; rw [ht'] at hpr'
-    have hin : ∀ r ∈ H1, t.1.2.contains r.1.1.1 = true := fun r hr =>
-      List.contains_iff_mem.2 (htight _ (List.mem_map_of_mem hr))
+    -- the conditions before `qq` are all ones it depends on
+    have hH1 : H1.filter (fun r => qq.1.1.2.contains r.1.1.1) = H1 := List.filter_eq_self.2 fun r hr =>
+      List.contains_iff_mem.2 ((hq2 _).2 (htight _ (List.mem_map_of_mem hr)))
     -- cut where the condition depends, `m'`'s feed is cut as written
     have hQ' : P' ++ (Bs''.map (·.2)).flatten ++ level [m'] ≠ [] := by simp [level_ne_nil]
     have hcut : ∀ dep, cutAt dep (walkCut (Cut.unit P' (P' ++ (Bs''.map (·.2)).flatten) (Bs''.map (·.1)) m')
@@ -110,8 +104,7 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
       rintro (_ | _)
       · rfl
       show (walkCut _ _).feed = _
-      rw [unit_feed ht' H1 rfl, List.filter_eq_self.2 fun r hr => by
-        rw [List.contains_iff_mem, hq2]; exact List.contains_iff_mem.1 (hin r hr)]
+      rw [unit_feed ht' H1 rfl, hH1]
       simp only [Cut.unit]
       rw [keep_eq hy' hu'', List.filter_eq_self.2 hneed]
     -- the two excluding feeds are related
@@ -120,25 +113,12 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
         (walkQ (P' ++ (Bs''.map (·.2)).flatten ++ level [m']) (H1.map fun q => (q.1.2, q.2))) := by
       rw [unit_feed ht hs1 h1]
       have hf1 : hs1.filter (fun r => t.1.2.contains r.1.1.1) =
-          (hs1 ++ (t, none) :: T2.map (·, none)).filter (fun r => t.1.2.contains r.1.1.1) := by
-        rw [List.filter_append, (List.filter_eq_nil_iff (l := (t, none) :: T2.map (·, none))).2 fun r hr => ?_,
-          List.append_nil]
-        rcases List.mem_cons.1 hr with rfl | hr
-        · simpa [List.contains_iff_mem] using hpr.2 _ (by simp)
-        · obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hr
-          have := List.pairwise_append.1 hpr.1
-          simpa [List.contains_iff_mem] using (List.pairwise_cons.1 this.2.1).1 b hb
-      have hf1' : H1 = (H1 ++ qq :: H2).filter (fun r => t.1.2.contains r.1.1.1) := by
-        rw [List.filter_append, List.filter_eq_self.2 hin, (List.filter_eq_nil_iff (l := qq :: H2)).2 fun r hr => ?_,
-          List.append_nil]
-        rw [List.contains_iff_mem, ← hq2]
-        rcases List.mem_cons.1 hr with rfl | hr
-        · exact hpr'.2 _ (List.mem_append_right _ (.head _))
-        · have := List.pairwise_append.1 hpr'.1
-          exact (List.pairwise_cons.1 this.2.1).1 r.1 (List.mem_map_of_mem hr)
-      rw [hf1, hf1']
+          (hs1 ++ (t, none) :: T2.map (·, none)).filter (fun r => t.1.2.contains r.1.1.1) :=
+        (filter_prior (A := hs1) (b := (t, none)) hS.2.1 (by simp [ht, h1, Function.comp_def])).symm
+      rw [hf1, ← hH1, ← filter_prior hS'.2.1 ehs']
       refine walkQ_rel (by simp [Cut.unit, level_ne_nil]) hQ' ?_
-        ((hc.filter fun r r' hrr => by rw [hrr.1.1]).map (s := StRel) fun r r' hrr => ⟨hrr.1.2.2, hrr.2⟩).both
+        ((hc.filter fun r r' hrr => by rw [hrr.1.1, Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, hq2]).map
+          (s := StRel) fun r r' hrr => ⟨hrr.1.2.2, hrr.2⟩).both
       simp only [Cut.unit]
       rw [keep_eq (e ▸ hy) hu, hB'']
       exact (hX.append (levelRel_of_corr (corr_rm_refl _))).append (levelRel_of_corr (corr_level (.cons hr .nil)))
@@ -252,7 +232,7 @@ theorem projection_written : ∀ (p : Projection) (P : List Match) (G0 : List Na
       rcases h3 d hd with hd | rfl
       · exact ⟨_, mem_paths.2 (.inr ⟨d, hd, y', hy', rfl⟩), rfl, corr_rm_refl _, KeepsScope.refl _⟩
       obtain ⟨y, hy0, hl, hCy, hKy⟩ := hW y' hy'
-      exact ⟨_, mem_paths.2 (.inr ⟨c, hc, y, hy0, rfl⟩), hl, hC.append hCy, hK.append hKy (names_corr hC)⟩
+      exact ⟨_, mem_paths.2 (.inr ⟨c, hc, y, hy0, rfl⟩), hl, hC.append hCy, hK.append hKy fun x => (names_corr hC x).1⟩
     obtain ⟨F', hF1, hF2, hrF⟩ := hR P' G0' hX fun y hy0 => hy' _ (mem_paths.2 (.inr ⟨_, h2, y, hy0, rfl⟩))
     have mem : ∀ dep, F' ∈ levelFeeds dep (projectionFeeds dep p'') P' P' [] ms' →
         F' ∈ projectionFeeds dep (.composite cs') P' := fun dep h => by
@@ -276,7 +256,7 @@ theorem apart_written {s : Specification} {ms' : List Match} {p' : Projection} (
     have hD : Distinct (s.given.map (·.name)) (s.matchList ++ x.1) :=
       ⟨hdl, fun y hy => wellNamed_declared _ _ hwf.wellNamed y hy⟩
     have hD' := hD.corr hCL
-    refine ⟨⟨hwf.givensOrdinary, hK.append hKx (names_corr hC) _ hwf.inScope hD, wellNamed_of_distinct _ _ hD' fun y hy => ?_,
+    refine ⟨⟨hwf.givensOrdinary, (hK.append hKx fun x => (names_corr hC x).1) _ hwf.inScope hD, wellNamed_of_distinct _ _ hD' fun y hy => ?_,
       fun y hy => ?_⟩, hD'.1⟩
     · exact declaredInMatches_ordinary _ _ hwf.wellNamed y
         (by rw [declaredInMatches_eq]; exact (declared_corr hCL y).2 hy)

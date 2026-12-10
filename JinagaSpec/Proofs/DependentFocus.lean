@@ -6,11 +6,12 @@ import JinagaSpec.Proofs.DependentFeeds
 Theorem 5's writing (jinaga-spec#156): to make the excluding feed at a
 condition cut as written what the dependent cut makes of it, write before the
 condition only what it depends on. At a level, the matches the unit needs
-first, then the unit, then the rest (`focus`); inside the unit, the
-condition's enclosing positive conditions first, and the condition first
-among its own match's negative conditions (`focus_trips`). Such a writing is
-a writing of the read (`Corr RM`), stays in scope (`KeepsScope`), and puts before
-the condition only conditions on matches it depends on (`Tight`).
+first, then the unit, then the rest (`neededFirst`); inside the unit, the
+positive condition that holds the condition first, at each depth, and the
+condition first among its own match's negative conditions (`focusL`,
+`focusU`). Such a writing is a writing of the read (`Corr RM`), stays in
+scope (`KeepsScope`), and puts before the condition only conditions on matches
+it depends on (`Focused`).
 -/
 namespace JinagaSpec
 
@@ -26,46 +27,21 @@ theorem distinct_prefix {S : List Name} {a b : List Match} (h : Distinct S (a ++
   exact ⟨(List.nodup_append.1 h.1).1, fun x hx => h.2 x (List.mem_append_left _ hx)⟩
 
 /-- Writings of the parts of a level are a writing of the level. -/
-theorem KeepsScope.append {a a' b b' : List Match} (ha : KeepsScope a a') (hb : KeepsScope b b') (hn : ∀ x, x ∈ names a ↔ x ∈ names a') :
+theorem KeepsScope.append {a a' b b' : List Match} (ha : KeepsScope a a') (hb : KeepsScope b b')
+    (hn : ∀ x ∈ names a, x ∈ names a') :
     KeepsScope (a ++ b) (a' ++ b') := fun S hs hd => by
   rw [scopedMatches_append] at hs ⊢
   refine ⟨ha S hs.1 (distinct_prefix hd), scopedMatches_mono _ _ _ (fun x hx => ?_) (hb _ hs.2 hd.after)⟩
-  rw [mem_scopeAfter] at hx ⊢; exact hx.imp_left (hn x).1
+  rw [mem_scopeAfter] at hx ⊢; exact hx.imp_left (hn x)
 
-theorem corr_eq_perm {α : Type} {xs ys : List α} (h : Corr (· = ·) xs ys) : xs.Perm ys := by
-  obtain ⟨zs, rfl, h2, h3⟩ := h
-  rwa [List.map_congr_left fun p hp => h3 p hp]
-
-mutual
-  /-- A level written again declares the same labels. -/
-  theorem declared_corr_eq : ∀ (ms ms' : List Match), Corr RM ms ms' → Corr (· = ·) (declaredMatches ms) (declaredMatches ms')
-    | ms, ms', h => by
-      rw [declared_flatMap ms, declared_flatMap ms']
-      exact h.flatMap' fun m hm m' _ hr =>
-        have : sizeOf m < sizeOf ms := List.sizeOf_lt_of_mem hm
-        declared_rm_eq m m' hr
-  termination_by ms => sizeOf ms
-
-  theorem declared_rm_eq : ∀ (m m' : Match), RM m m' → Corr (· = ·) (declaredMatches [m]) (declaredMatches [m'])
-    | .mk u cs, .mk u' cs', h => by
-      obtain ⟨rfl, hc⟩ := rm_iff.1 h
-      simp only [declaredMatches, List.append_nil]
-      refine .cons rfl ?_
-      rw [declaredConditions_eq_flatMap, declaredConditions_eq_flatMap]
-      refine hc.flatMap' fun c hcm c' _ hrc => ?_
-      cases c with
-      | path => rw [rc_path.1 hrc]; simpa [declaredConditions] using (Corr.nil : Corr (· = ·) ([] : List Name) [])
-      | existential e ns =>
-        obtain ⟨ns', rfl, hns⟩ := rc_existential.1 hrc
-        have : sizeOf ns < 1 + sizeOf u + sizeOf cs := by
-          have := List.sizeOf_lt_of_mem hcm; simp at this; omega
-        simpa [declaredConditions] using declared_corr_eq ns ns' hns
-  termination_by m => sizeOf m
-  decreasing_by all_goals simp_wf; assumption
-end
+/-- A level written again declares the same labels. -/
+theorem declared_corr_perm {ms ms' : List Match} (h : Corr RM ms ms') : (declaredMatches ms).Perm (declaredMatches ms') := by
+  obtain ⟨l, hl, hp⟩ := reorders_corr.2 h
+  rw [← declaredInMatches_eq, ← declaredInMatches_eq]
+  exact (declaredInMatches_reorders _ l hl).trans (declaredInMatches_perm hp)
 
 theorem Distinct.corr {S : List Name} {ms ms' : List Match} (h : Corr RM ms ms') (hd : Distinct S ms) : Distinct S ms' :=
-  have hp := corr_eq_perm (declared_corr_eq ms ms' h)
+  have hp := declared_corr_perm h
   ⟨hp.nodup_iff.1 hd.1, fun x hx => hd.2 x (hp.symm.subset hx)⟩
 
 mutual
@@ -143,13 +119,9 @@ theorem scoped_perm : ∀ {L' L : List Match} {S : List Name}, L'.Perm L → Sco
         · exact hdis' _ hu _ hx rfl
       · exact hd.2 x (by rw [e]; rcases List.mem_append.1 hx with hx | hx <;> simp [hx]) h
 
-
 /-! ## Writing a level again -/
 
 theorem corr_rm_refl (ms : List Match) : Corr RM ms ms := reorders_corr.1 ⟨ms, reordersMatches_refl ms, .refl _⟩
-
-theorem Corr.rmTrans {a b c : List Match} (h : Corr RM a b) (h' : Corr RM b c) : Corr RM a c :=
-  (h.trans h').mono' fun x _ z _ ⟨y, h1, h2⟩ => rm_trans x y z h1 h2
 
 theorem Corr.rmPerm {a a' b : List Match} (h : Corr RM a b) (hp : a.Perm a') : Corr RM a' b :=
   (h.rmSymm.perm hp).rmSymm
@@ -169,10 +141,6 @@ theorem keeps_unit {u : Label} {cs1 cs2 : List Condition} {e : Bool} {ns ns' : L
   · exact hs' c (by rcases List.mem_append.1 hc with h | h <;> simp [h])
 
 /-! ## A unit's conditions, match by match -/
-
-/-- A condition of a unit: the match it is written on, the labels it depends
-on, and its level. -/
-abbrev Trip := (Name × List Name) × List Match
 
 /-- A condition with the labels `D` before those it depends on. -/
 abbrev Trip.pre (D : List Name) (t : Trip) : Trip := ((t.1.1, D ++ t.1.2), t.2)
@@ -296,8 +264,7 @@ theorem neededFirst {S : List Name} {pre post : List Match} {x x' : Match} (hs :
   refine ⟨?_, ?_, hneed⟩
   · exact ((corr_rm_refl _).append (.cons hr (corr_rm_refl _))).rmPerm hp
   · refine KeepsScope.trans (fun S' hs' hd' => scoped_perm hp hs' hd' hf') ?_ ((corr_rm_refl _).rmPerm hp)
-    exact (KeepsScope.refl _).append ((hk.append (KeepsScope.refl _) (by simp [names, hr.unknown]))) (fun _ => Iff.rfl)
-
+    exact (KeepsScope.refl _).append ((hk.append (KeepsScope.refl _) (by simp [names, hr.unknown]))) fun _ => id
 
 theorem corr_rc_refl (cs : List Condition) : Corr RC cs cs :=
   (corr_iff_reorders reordersConditions_iff).2 ⟨cs, reordersConditions_refl cs, .refl _⟩

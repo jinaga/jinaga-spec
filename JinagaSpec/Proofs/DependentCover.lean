@@ -403,7 +403,7 @@ theorem LevelCtx.unit {G0 : List Name} {X P before : List Match} {m : Match} {po
   obtain ⟨hs1, h1, rfl⟩ := pair_up T1 hist eT1
   rw [unit_feed ht hs1 h1]
   -- what the unit needs
-  have hdist := distinct_of_hyg hy
+  have hdist := distinct_of_hygieneN hy (.head _)
   have hnf := noForward_of_distinct (hy.inScope _ (.head _)) hdist
   have hdn := hdist.1
   rw [declared_append] at hdn

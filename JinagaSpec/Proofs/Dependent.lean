@@ -319,17 +319,9 @@ theorem unit_feed {X P before : List Match} {m : Match} {T1 T2 : List ((Name × 
 
 /-! ## The excluding feeds of a level written again -/
 
-theorem distinct_of_hyg {G0 : List Name} {P ms : List Match} (h : Hygiene G0 P [ms]) : Distinct (G0 ++ names P) ms := by
-  have hn := h.nodup; have ho := h.ordinary
-  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hn ho
-  refine ⟨(List.nodup_append.1 hn).2.1, fun x hx hS => ?_⟩
-  rcases List.mem_append.1 hS with hS | hS
-  · exact ho x (List.mem_append_right _ hx) hS
-  · exact (List.nodup_append.1 hn).2.2 x hS x hx rfl
-
 theorem head_of_hyg {G0 : List Name} {P : List Match} {m : Match} {post : List Match} (h : Hygiene G0 P [m :: post]) :
     ScopedMatches (G0 ++ names P) [m] ∧ Distinct (G0 ++ names P) [m] := by
-  have hd := distinct_of_hyg h
+  have hd := distinct_of_hygieneN h (.head _)
   have hsc := h.inScope _ (.head _)
   obtain ⟨u, cs⟩ := m
   rw [Distinct, show Match.mk u cs :: post = [.mk u cs] ++ post from rfl, declared_append] at hd
@@ -391,7 +383,7 @@ theorem exclusions_corr : ∀ (ms ms' X X' P P' : List Match) (G0 G0' : List Nam
     have hm : m ∈ ms := e ▸ List.mem_append_right _ (.head _)
     obtain ⟨m', hm', hr⟩ := h.both.1 m hm
     obtain ⟨pre', post', e'⟩ := List.append_of_mem hm'
-    have hd := distinct_of_hyg hy; have hd' := distinct_of_hyg hy'
+    have hd := distinct_of_hygieneN hy (.head _); have hd' := distinct_of_hygieneN hy' (.head _)
     have hsc := hy.inScope _ (.head _); have hsc' := hy'.inScope _ (.head _)
     have hf := noForward_of_distinct hsc hd; have hf' := noForward_of_distinct hsc' hd'
     have hn := (names_sublist ms).nodup hd.1; have hn' := (names_sublist ms').nodup hd'.1
@@ -448,28 +440,10 @@ theorem exclusions_corr : ∀ (ms ms' X X' P P' : List Match) (G0 G0' : List Nam
           ++ level q.1.2) := by
       refine LevelRel.append ?_ (levelRel_of_corr (corr_level htq.2.2))
       rw [unit_feed ht hs1 h1, unit_feed ht' H1 rfl]
-      have hnd := hS.2.1
-      have hnd' := hS'.2.1
-      have hpr := trips_prec hnd; have hpr' := trips_prec hnd'
-      rw [ht] at hpr; rw [ht'] at hpr'
-      -- the conditions `t` depends on are all walked before it
       have hf1 : hs1.filter (fun r => t.1.2.contains r.1.1.1) =
-          (hs1 ++ (t, none) :: T2.map (·, none)).filter (fun r => t.1.2.contains r.1.1.1) := by
-        rw [List.filter_append, (List.filter_eq_nil_iff (l := (t, none) :: T2.map (·, none))).2 fun r hr => ?_,
-          List.append_nil]
-        rcases List.mem_cons.1 hr with rfl | hr
-        · simpa [List.contains_iff_mem] using hpr.2 _ (by simp)
-        · obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hr
-          have := List.pairwise_append.1 hpr.1
-          simpa [List.contains_iff_mem] using (List.pairwise_cons.1 this.2.1).1 b hb
-      have hf1' : H1.filter (fun r => q.1.1.2.contains r.1.1.1) =
-          (H1 ++ q :: H2).filter (fun r => q.1.1.2.contains r.1.1.1) := by
-        rw [List.filter_append, (List.filter_eq_nil_iff (l := q :: H2)).2 fun r hr => ?_, List.append_nil]
-        rcases List.mem_cons.1 hr with rfl | hr
-        · simpa [List.contains_iff_mem] using hpr'.2 _ (by simp)
-        · have := List.pairwise_append.1 hpr'.1
-          simpa [List.contains_iff_mem] using (List.pairwise_cons.1 this.2.1).1 r.1 (List.mem_map_of_mem hr)
-      rw [hf1, hf1']
+          (hs1 ++ (t, none) :: T2.map (·, none)).filter (fun r => t.1.2.contains r.1.1.1) :=
+        (filter_prior (A := hs1) (b := (t, none)) hS.2.1 (by simp [ht, h1, Function.comp_def])).symm
+      rw [hf1, ← filter_prior hS'.2.1 ehs']
       refine walkQ_rel (by simp [Cut.unit, level_ne_nil]) (by simp [Cut.unit, level_ne_nil]) ?_
         ((hc.filter fun r r' hrr => by
           rw [Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, hrr.1.1, htq.2.1]).map (s := StRel)
