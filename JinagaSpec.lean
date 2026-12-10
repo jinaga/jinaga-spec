@@ -151,5 +151,6 @@ import JinagaSpec.Proofs.DependentFeeds
 import JinagaSpec.Proofs.DependentDefer
 import JinagaSpec.Proofs.DependentCover
 import JinagaSpec.Proofs.DependentPage
+import JinagaSpec.Proofs.DependentWritten
 import JinagaSpec.Proofs.SeveralConditions
 import JinagaSpec.ContextChainCases

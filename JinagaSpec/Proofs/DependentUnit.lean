@@ -61,9 +61,13 @@ mutual
       rw [List.zip_append hl1.symm, hz1, hz2, List.map_append]
 end
 
+/-- A condition of a unit: the match it is written on, the labels it depends
+on, and its level. -/
+abbrev Trip := (Name × List Name) × List Match
+
 /-- Each negative condition of a unit's level, with the match it is written on
 and the labels it depends on. -/
-def unitTrips (ms : List Match) : List ((Name × List Name) × List Match) :=
+def unitTrips (ms : List Match) : List Trip :=
   (pairsM [] ms).flatMap fun q => q.1.negatives.map fun ns => ((q.1.unknown.name, q.2), ns)
 
 theorem holdersOf_eq (ms : List Match) : holdersOf ms = (unitTrips ms).map (·.1) := by
@@ -308,5 +312,18 @@ theorem trips_prec {ms : List Match} (hnd : (declaredMatches ms).Nodup) :
   · obtain ⟨_, -, rfl⟩ := List.mem_map.1 hx; obtain ⟨_, -, rfl⟩ := List.mem_map.1 hy; exact h
   · obtain ⟨q, hq, ha⟩ := List.mem_flatMap.1 ha
     obtain ⟨_, -, rfl⟩ := List.mem_map.1 ha; exact hs q hq
+
+/-- **Of a unit's conditions, with data attached, those `b` depends on are
+before it.** -/
+theorem filter_prior {σ : Type} {ms : List Match} (hnd : (declaredMatches ms).Nodup) {A C : List (Trip × σ)}
+    {b : Trip × σ} (hT : (A ++ b :: C).map (·.1) = unitTrips ms) :
+    (A ++ b :: C).filter (fun r => b.1.1.2.contains r.1.1.1) = A.filter (fun r => b.1.1.2.contains r.1.1.1) := by
+  have hpr := trips_prec hnd
+  rw [← hT, List.map_append, List.map_cons] at hpr
+  rw [List.filter_append, (List.filter_eq_nil_iff (l := b :: C)).2 fun r hr => ?_, List.append_nil]
+  rw [List.contains_iff_mem]
+  rcases List.mem_cons.1 hr with rfl | hr
+  · exact hpr.2 _ (List.mem_append_right _ (.head _))
+  · exact (List.pairwise_cons.1 (List.pairwise_append.1 hpr.1).2.1).1 _ (List.mem_map_of_mem hr)
 
 end JinagaSpec

@@ -267,38 +267,48 @@ theorem arrange_hold {L : List Match} (hnd : (names L).Nodup) (rank : Name → N
 /-! ## Arranged, a level stays in scope -/
 
 mutual
-  /-- Matches that declare each label once, none in `A'`, are well named in
-  `A'` if they are in some scope. -/
-  theorem wellNamedMatches_rescope : ∀ (ms : List Match) (A A' : List Name), WellNamedMatches A ms →
-      (declaredMatches ms).Nodup → (∀ x ∈ declaredMatches ms, x ∉ A') → WellNamedMatches A' ms
-    | [], _, _, _, _, _ => trivial
-    | .mk u cs :: rest, _, A', ⟨_, h2, h3, h4⟩, hnd, hA' => by
-      simp only [declaredMatches, List.nodup_cons, List.mem_append, not_or] at hnd
-      rw [declaredMatches] at hA'
-      obtain ⟨hc, hr, -⟩ := List.nodup_append.mp hnd.2
-      have hin : ∀ {L : List Name}, (∀ x ∈ L, x ∈ declaredConditions cs ++ declaredMatches rest) → ∀ x ∈ L, x ∉ u.name :: A' :=
-        fun hL x hx hmem => by
-          rcases List.mem_cons.mp hmem with rfl | hmem
-          · rcases List.mem_append.mp (hL _ hx) with h | h
-            · exact hnd.1.1 h
-            · exact hnd.1.2 h
-          · exact hA' x (List.mem_cons_of_mem _ (hL x hx)) hmem
-      exact ⟨hA' _ (List.mem_cons_self ..), h2,
-        wellNamedConditions_rescope cs _ _ h3 hc (hin fun _ => List.mem_append_left _),
-        wellNamedMatches_rescope rest _ _ h4 hr (hin fun _ => List.mem_append_right _)⟩
+  /-- Matches that declare each label once, none in scope and none reserved,
+  are well named. -/
+  theorem wellNamed_of_distinct : ∀ (S : List Name) (ms : List Match), Distinct S ms →
+      (∀ x ∈ declaredMatches ms, isReserved x = false) → WellNamedMatches S ms
+    | _, [], _, _ => trivial
+    | S, .mk u cs :: rest, hd, hr => by
+      obtain ⟨hnd, hS⟩ := hd
+      simp only [declaredMatches, List.nodup_cons, List.mem_append, not_or, List.mem_cons, forall_eq_or_imp] at hnd hS hr
+      obtain ⟨⟨hu1, hu2⟩, hn⟩ := hnd
+      refine ⟨hS.1, hr.1, wellNamedConditions_of_distinct _ cs ⟨(List.nodup_append.1 hn).1, fun x hx h => ?_⟩
+        fun x hx => hr.2 x (.inl hx), wellNamed_of_distinct _ rest ⟨(List.nodup_append.1 hn).2.1, fun x hx h => ?_⟩
+        fun x hx => hr.2 x (.inr hx)⟩
+      · rcases List.mem_cons.1 h with rfl | h
+        · exact hu1 hx
+        · exact hS.2 x (.inl hx) h
+      · rcases List.mem_cons.1 h with rfl | h
+        · exact hu2 hx
+        · exact hS.2 x (.inr hx) h
 
-  theorem wellNamedConditions_rescope : ∀ (cs : List Condition) (A A' : List Name), WellNamedConditions A cs →
-      (declaredConditions cs).Nodup → (∀ x ∈ declaredConditions cs, x ∉ A') → WellNamedConditions A' cs
-    | [], _, _, _, _, _ => trivial
-    | .path _ :: cs, A, A', ⟨_, h⟩, hnd, hA' =>
-      ⟨trivial, wellNamedConditions_rescope cs A A' h (by simpa [declaredConditions] using hnd)
-        (by simpa [declaredConditions] using hA')⟩
-    | .existential _ ms :: cs, A, A', ⟨h1, h2⟩, hnd, hA' => by
-      simp only [declaredConditions, List.mem_append] at hnd hA'
-      obtain ⟨hm, hc, -⟩ := List.nodup_append.mp hnd
-      exact ⟨wellNamedMatches_rescope ms A A' h1 hm fun x hx => hA' x (.inl hx),
-        wellNamedConditions_rescope cs A A' h2 hc fun x hx => hA' x (.inr hx)⟩
+  theorem wellNamedConditions_of_distinct : ∀ (S : List Name) (cs : List Condition),
+      (declaredConditions cs).Nodup ∧ (∀ x ∈ declaredConditions cs, x ∉ S) →
+      (∀ x ∈ declaredConditions cs, isReserved x = false) → WellNamedConditions S cs
+    | _, [], _, _ => trivial
+    | S, .path _ :: cs, hd, hr => ⟨trivial, wellNamedConditions_of_distinct S cs (by simpa [declaredConditions] using hd)
+        (by simpa [declaredConditions] using hr)⟩
+    | S, .existential _ ms :: cs, ⟨hnd, hS⟩, hr => by
+      simp only [declaredConditions, List.mem_append] at hnd hS hr
+      exact ⟨wellNamed_of_distinct S ms ⟨(List.nodup_append.1 hnd).1, fun x hx => hS x (.inl hx)⟩ fun x hx => hr x (.inl hx),
+        wellNamedConditions_of_distinct S cs ⟨(List.nodup_append.1 hnd).2.1, fun x hx => hS x (.inr hx)⟩
+          fun x hx => hr x (.inr hx)⟩
 end
+
+/-- Matches that declare each label once, none in `A'`, are well named in `A'`
+if they are in some scope. -/
+theorem wellNamedMatches_rescope (ms : List Match) (A A' : List Name) (h : WellNamedMatches A ms)
+    (hnd : (declaredMatches ms).Nodup) (hA' : ∀ x ∈ declaredMatches ms, x ∉ A') : WellNamedMatches A' ms :=
+  wellNamed_of_distinct A' ms ⟨hnd, hA'⟩ fun x hx => declaredInMatches_ordinary ms A h x (by rw [declaredInMatches_eq]; exact hx)
+
+theorem wellNamedConditions_rescope (cs : List Condition) (A A' : List Name) (h : WellNamedConditions A cs)
+    (hnd : (declaredConditions cs).Nodup) (hA' : ∀ x ∈ declaredConditions cs, x ∉ A') : WellNamedConditions A' cs :=
+  wellNamedConditions_of_distinct A' cs ⟨hnd, hA'⟩
+    fun x hx => declaredInConditions_ordinary cs A h x (by rw [declaredInConditions_eq]; exact hx)
 
 /-- The scope of a match's path conditions: the matches before it, and `S`. -/
 theorem mem_outer {L : List Match} {S : List Name} {i : Nat} {x : Name} :

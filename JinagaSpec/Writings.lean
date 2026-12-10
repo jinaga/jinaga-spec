@@ -40,8 +40,10 @@ allows, then that match, then the rest likewise (`cutOrders`): at most
 likewise, but for one with no negative condition at any depth
 (`Condition.isPlain`), which is written in one place. The feeds this loses differ from one it keeps only in the order of
 their matches and in which match a filter is written on. That it loses no
-feed up to equivalence is an open claim, not proved and no longer checked
-(`docs/findings.md`, "Open claims").
+feed up to equivalence is an open claim (jinaga-spec#145), not proved and no
+longer checked at random; every feed vector still exercises it in part, since
+`lake exe vectors` requires each dependent feed to have the key of a feed of
+an enumerated writing (`docs/findings.md`, "Open claims").
 
 **The same writings for every writing.** The writings are enumerated from the
 specification's normal form (`Specification.normalize`, `NormalForm.lean`),
