@@ -88,6 +88,16 @@ export function graphOf(spec: any, seed: number, p: number, fanout: number, cap 
   return facts;
 }
 
+/** The givens, bound as `delivered` binds them. */
+export function givensOf(spec: any, g: Fact[]): Map<string, number> {
+  const givens = new Map<string, number>(), used = new Set<number>();
+  for (const gv of spec.given) {
+    const f = g.find(x => x.type === gv.label.type && !used.has(x.id)) ?? g.find(x => x.type === gv.label.type);
+    if (f) { givens.set(gv.label.name, f.id); used.add(f.id); }
+  }
+  return givens;
+}
+
 /** The distinct facts the feeds' rows bind to their unknowns, and the number of rows. */
 export function delivered(evalMatches: any, spec: any, feeds: any[], g: Fact[]): { facts: Set<number>; rows: number } {
   const facts = new Set<number>(); let rows = 0;
@@ -113,7 +123,7 @@ export const PS = [0, 0.5, 1];
 export const FANOUTS = [1, 2, 3];
 
 /** Compare the two cuts of one writing on its graphs, counting into `bump` and `maxS` under `tag`. */
-export function compareCuts(port: { buildFeeds: any; dependentFeedsOf: any; evalMatches: any; isLinked: any; level: any }, w: any, seed: number,
+export function compareCuts(port: { buildFeeds: any; dependentFeedsOf: any; evalMatches: any; isLinked: any; level: any; ownFeedsOf?: any; withhold?: any }, w: any, seed: number,
     tag: string, bump: (k: string) => void, maxS: (k: string, n: number) => void) {
   const written = port.buildFeeds(structuredClone(w)), dependent = port.dependentFeedsOf(structuredClone(w));
   // K, feed by feed, where the two walks list the same number of feeds (then
@@ -145,6 +155,23 @@ export function compareCuts(port: { buildFeeds: any; dependentFeedsOf: any; eval
       if (w > d) { bump(`${k}:${what}WrittenMore`); if (d === 0) bump(`${k}:${what}DependentNone`); else maxS(`${k}:max${what}WrittenOverDependent%`, Math.round(100 * w / d)); }
     };
     cmp("facts", fa, fb); cmp("rows", a.rows, b.rows);
+    // WITHHOLD=1 (jinaga-spec#165 T18): whether each cut withholds the details
+    // of every excluded entity (`withhold.ts`), and whether the facts the
+    // dependent cut sends beyond the written cut's are details.
+    if (port.withhold) {
+      const W = port.withhold, env = givensOf(w, g);
+      const r = W.reached(w, g, env);
+      for (const [cut, fs] of [["written", written], ["dependent", dependent], ["own", port.ownFeedsOf(structuredClone(w))]] as const)
+        if (!W.withholdsOn(fs, g, env, (x: number) => r.has(x))) {
+          bump(`${k}:${cut}DoesNotWithhold`);
+          if (process.env.LIST) console.log("NOT WITHHELD", cut, tag, JSON.stringify(w), JSON.stringify(g));
+        }
+      const extra = [...b.facts].filter(x => !a.facts.has(x));
+      if (extra.length > 0) {
+        bump(`${k}:dependentSendsMore`);
+        if (extra.some(x => !r.has(x))) bump(`${k}:dependentSendsMoreDetails`);
+      }
+    }
     if ([...a.facts].some(x => !b.facts.has(x))) { bump(`${k}:writtenNotSubsetOfDependent`); if (process.env.LIST) console.log("NOT SUBSET", tag, JSON.stringify(w), JSON.stringify(g)); }
     if ([...b.facts].some(x => !a.facts.has(x))) bump(`${k}:dependentNotSubsetOfWritten`);
   }

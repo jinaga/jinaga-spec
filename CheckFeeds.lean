@@ -1157,6 +1157,71 @@ def writtenTwice : List (String × Specification × Specification) := [
   ("documentsAndTags, the names exchanged", documentsAndTags "d" "t", documentsAndTags "t" "d"),
   ("cycles, of three first and of four first", cycles true, cycles false)]
 
+
+/-! ## Withholding (jinaga-spec#165 T18): the screen -/
+
+/-- The cuts and mutants `Withholds` is screened on. -/
+def withholdCuts : List (String × (Specification → List Specification)) :=
+  [("written", buildFeeds), ("dependent", dependentFeeds), ("own", ownFeeds)] ++
+  mutants.map (fun (l, mu) => (l, buildFeedsWith mu)) ++
+  depMutants.map (fun (l, mu) => (l, dependentWith mu)) ++
+  ownMutants.map (fun (l, mu) => (l, dependentWith mu))
+
+def withholdFails (s : Specification) (Fs : List Specification) (g : Graph) (env : Env) (extra : List FactId) : Bool :=
+  let reached := closure g (s.reachedBound g env)
+  let r := fun φ => reached.contains φ
+  !withholdsOn Fs g env r || !withholdsOn Fs g env (fun φ => r φ || extra.contains φ)
+
+def withholdScreen (seeds : Nat) (perSeed : Nat) : IO UInt32 := do
+  let cases := feedCases.map fun c => { c with spec := withDistinctLabels c.spec }
+  IO.println "== feed vectors"
+  for (label, cut) in withholdCuts do
+    let fails := cases.filter fun c => withholdFails c.spec (cut c.spec) c.graph c.env []
+    IO.println s!"{label}: {fails.length} of {cases.length} vectors fail {(fails.map (·.name)).take 8}"
+  IO.println "== random"
+  let mut counts : Std.HashMap String Nat := {}
+  let mut smallest : Std.HashMap String (Nat × String) := {}
+  let mut total := 0
+  for seed in [1:seeds + 1] do
+    let mut gen : StdGen × Nat := (mkStdGen seed, 0)
+    for i in [0:perSeed] do
+      let ((s, gs), g') := (do
+        let s ← if i % 2 == 0 then genFeedSpec else genChildSpec
+        let mut out := []
+        for k in [0:4] do
+          let g ← if k % 2 == 0 then genFeedGraph s (6 + 3 * k) else genGraph s (6 + 3 * k)
+          let env ← genEnv s g
+          -- Every other graph, a label besides the givens bound too.
+          let env ← if k % 2 == 1 && !g.isEmpty then do
+              let x ← pick (declaredMatches s.matchList)
+              let φ ← pick g
+              pure (env.bind x φ.id)
+            else pure env
+          let extra ← (List.range g.length).filterM fun _ => chance 1 2
+          out := out ++ [(g, env, extra)]
+        return (s, out)).run gen
+      gen := g'
+      unless feedReady s do continue
+      for (g, env, extra) in gs do
+        total := total + 1
+        for (label, cut) in withholdCuts do
+          if withholdFails s (cut s) g env extra then
+            if label == "own" then
+              let base := s.given.filterMap (env ·.name) ++ s.contexts.flatMap fun (c, _) =>
+                (evalMatches g env c).flatMap fun σ => (c.map (·.unknown.name)).filterMap σ
+              let r := closure g base
+              if !withholdsOn (cut s) g env r.contains then
+                counts := counts.insert "own, without exclusion" (counts.getD "own, without exclusion" 0 + 1)
+            counts := counts.insert label (counts.getD label 0 + 1)
+            let size := (describeSpecification s).length + 10 * g.length
+            if (smallest.get? label).all (size < ·.1) then
+              smallest := smallest.insert label (size, s!"seed {seed} #{i}: {describeSpecification s}\n  graph {repr (g.map fun f => (f.id, f.type, f.predecessors))}\n  givens {repr (s.given.map fun l => (l.name, env l.name))}")
+  IO.println s!"{total} graphs"
+  for label in (withholdCuts.map (·.1)) ++ ["own, without exclusion"] do
+    IO.println s!"{label}: {counts.getD label 0} fail"
+    if let some (_, d) := smallest.get? label then IO.println s!"  smallest: {d}"
+  return 0
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | "mutants" :: _ =>
@@ -1165,4 +1230,5 @@ def main (args : List String) : IO UInt32 := do
     let normal ← reportMutants "normal form" <| normalFormMutants.map fun (label, mu) =>
       (label, (writtenTwice.filter fun (_, a, b) => !(mu a).beq (mu b)).map (·.1))
     return max normal (← mutantsOnCases)
+  | ["withhold", seeds, n] => withholdScreen seeds.toNat! n.toNat!
   | _ => IO.println "usage: check-feeds mutants"; return 2
