@@ -133,6 +133,24 @@ theorem keepConditions_scoped (p : Condition → Bool) :
     refine ⟨⟨(scopedConditions_iff _).mpr fun c hc => (scopedConditions_iff _).mp h1 c (List.mem_filter.mp hc).1, r1⟩,
       ⟨w0, w1, (wellNamedConditions_iff _).mpr fun c hc => (wellNamedConditions_iff _).mp w2 c (List.mem_filter.mp hc).1, r2⟩⟩
 
+/-- **An existential condition of a level that names none of its matches is in
+the level's own scope `S`**, and well named there. -/
+theorem condition_scoped {L : List Match} {S : List Name} (hs : ScopedMatches S L) (hw : WellNamedMatches S L)
+    {m : Match} (hm : m ∈ L) {e : Bool} {b : List Match} (hc : .existential e b ∈ m.conditions)
+    (hfree : ∀ m ∈ L, (Condition.existential e b).freeLabels.contains m.unknown.name = false) :
+    ScopedMatches S b ∧ WellNamedMatches S b := by
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hm
+  have hsb : ScopedMatches _ b := (scopedConditions_iff _).mp ((allAt_iff.mp (scopedMatches_allAt.mp hs)) j hj) _ hc
+  have hwb : WellNamedMatches _ b :=
+    (wellNamedConditions_iff _).mp ((allAt_iff.mp (wellNamedMatches_allAt.mp hw)) j hj).2.2 _ hc
+  refine ⟨scopedMatches_restrict b _ S (b.map (·.unknown.name)) hsb hwb fun x hx h => ?_,
+    wellNamedMatches_antitone b _ S (fun x hx => (mem_inner hj).mpr (.inl hx)) hwb⟩
+  rcases h with h | h
+  · rcases (mem_inner hj).mp hx with hS | ⟨k, hk, -, rfl⟩
+    · exact hS
+    · have := hfree _ (List.getElem_mem hk); simp [Condition.freeLabels, h] at this
+  · exact absurd hx (wellNamed_names_notin hwb x h)
+
 /-- **Conditions that name no match of a level, only its scope `S`, test the
 scope**: the level reads its solutions without them while they hold, and none
 otherwise. `p` keeps the others, and every path condition. -/
@@ -157,28 +175,17 @@ theorem evalMatches_strip {L : List Match} {S : List Name} (hs : ScopedMatches S
       exact ⟨⟨m, hm, hc, hnp⟩, hpc⟩
     · rintro ⟨⟨m, hm, hc, hnp⟩, hpc⟩; exact ⟨_, ⟨m, hm, rfl⟩, List.mem_filter.mpr ⟨hc, hpc⟩, hnp⟩
   -- At a solution of the paths, a dropped condition reads what it reads at `env`.
-  have hsi := allAt_iff.mp (scopedMatches_allAt.mp hs)
-  have hwi := allAt_iff.mp (wellNamedMatches_allAt.mp hw)
   have hconst : ∀ σ ∈ evalMatches G env (L.map Match.paths), ∀ c ∈ (movable L).filter (!p ·),
       holds G σ "" c = holds G env "" c := by
     intro σ hσ c hc
     obtain ⟨hc, hpc⟩ := List.mem_filter.mp hc
     obtain ⟨m, hm, hcm⟩ := List.mem_flatMap.mp hc
     obtain ⟨hcm, hnp⟩ := List.mem_filter.mp hcm
-    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hm
     cases c with
     | path => simp [Condition.isPath] at hnp
     | existential e b =>
-      have hsb : ScopedMatches _ b := (scopedConditions_iff _).mp (hsi j hj) _ hcm
-      have hwb : WellNamedMatches _ b := (wellNamedConditions_iff _).mp (hwi j hj).2.2 _ hcm
-      have hS : ScopedMatches S b := scopedMatches_restrict b _ S (b.map (·.unknown.name)) hsb hwb fun x hx h => by
-        rcases h with h | h
-        · rcases (mem_inner hj).mp hx with hS | ⟨k, hk, -, rfl⟩
-          · exact hS
-          · have := hfree _ hc (by simpa using hpc) _ (List.getElem_mem hk)
-            simp [Condition.freeLabels, h] at this
-        · exact absurd hx (wellNamed_names_notin hwb x h)
-      refine holds_existential_agree hS (fun x hx => ?_) "" ""
+      refine holds_existential_agree (condition_scoped hs hw hm hcm (hfree _ hc (by simpa using hpc))).1
+        (fun x hx => ?_) "" ""
       exact evalMatches_frame hσ x fun h => wellNamed_names_notin hw x (by rw [← names, names_paths] at h; exact h) hx
   rw [evalMatches_paths_filter _ S env hs hw, evalMatches_paths_filter _ S env hs' hw', hpaths]
   have hsplit : ∀ σ, (movable L).all (holds G σ "") =
@@ -273,12 +280,6 @@ theorem resultsAt_bindAll : ∀ (bs : List (Name × FactId)) (σ : Env) (p : Pro
   | [], _, _, _ => rfl
   | (x, v) :: bs, σ, p, h => by
     rw [bindAll, resultsAt_bind_fresh v p _ (h x (.head _)), resultsAt_bindAll bs σ p fun y hy => h y (.tail _ hy)]
-
-theorem declaredInMatches_append (a b : List Match) :
-    declaredInMatches (a ++ b) = declaredInMatches a ++ declaredInMatches b := by
-  induction a with
-  | nil => rfl
-  | cons m a ih => obtain ⟨u, cs⟩ := m; simp [declaredInMatches, ih]
 
 theorem usedInMatches_append (a b : List Match) : usedInMatches (a ++ b) = usedInMatches a ++ usedInMatches b := by
   induction a with
@@ -399,6 +400,63 @@ theorem givenHost_some {given : List Label} {ms : List Match} {c : Condition} {l
 @[simp] theorem liftGivens_given (t : Specification) : t.liftGivens.given = t.given := rfl
 @[simp] theorem liftGivens_projection (t : Specification) : t.liftGivens.projection = t.projection := rfl
 
+/-- The gates `Specification.liftGivens` adds, before the matches: each
+label, the given it is bound to, and its conditions. -/
+def liftGates (t : Specification) : List (Name × Label × List Condition) :=
+  let host := givenHost t.given t.matchList
+  let lifted := t.matchList.flatMap fun m => m.conditions.filter (host · |>.isSome)
+  let onto := t.given.filter fun l => lifted.any (host · == some l)
+  (onto.zip (freshLabels t.labels onto.length)).map fun (l, x) => (x, l, lifted.filter (host · == some l))
+
+/-- Lifting the conditions on the givens: the gates, then the matches with
+the conditions that stay. -/
+theorem liftGivens_matchList (t : Specification) : t.liftGivens.matchList =
+    gatesOf (liftGates t) ++ keepConditions (fun c => (givenHost t.given t.matchList c).isNone) t.matchList := by
+  simp only [Specification.liftGivens, liftGates, gatesOf, keepConditions, List.map_map]; rfl
+
+/-- The conditions the gates hold: the level's that `givenHost` lifts, each on
+the gate of its given, and the gates' labels new and ordinary. Each lifted
+condition is held once when the givens are named once. -/
+theorem liftGates_spec (t : Specification) :
+    ((liftGates t).map (·.1)).Nodup ∧ (∀ x ∈ (liftGates t).map (·.1), x ∉ t.labels ∧ isReserved x = false) ∧
+    (∀ g ∈ liftGates t, g.2.1 ∈ t.given ∧ ∀ c ∈ g.2.2,
+      (∃ m ∈ t.matchList, c ∈ m.conditions) ∧ givenHost t.given t.matchList c = some g.2.1) ∧
+    (∀ c, c ∈ (liftGates t).flatMap (·.2.2) ↔
+      c ∈ (movable t.matchList).filter fun c => (givenHost t.given t.matchList c).isSome) ∧
+    ((t.given.map (·.name)).Nodup → ((liftGates t).flatMap (·.2.2)).Perm
+      ((movable t.matchList).filter fun c => (givenHost t.given t.matchList c).isSome)) := by
+  let host := givenHost t.given t.matchList
+  let lifted := t.matchList.flatMap fun m => m.conditions.filter (host · |>.isSome)
+  let onto := t.given.filter fun l => lifted.any (host · == some l)
+  let xs := freshLabels t.labels onto.length
+  have hzip : (onto.zip xs).map (·.1) = onto := List.map_fst_zip (by simp [xs, length_freshLabels])
+  have hxs : (liftGates t).map (·.1) = xs := by
+    simp only [liftGates, List.map_map]; exact List.map_snd_zip (by simp [length_freshLabels])
+  have hflat : (liftGates t).flatMap (·.2.2) = (onto.map some).flatMap fun b => lifted.filter (host · == b) := by
+    rw [List.flatMap_map, ← hzip, List.flatMap_map]; simp only [liftGates, List.flatMap_map]; rfl
+  have hlifted : lifted = (movable t.matchList).filter fun c => (host c).isSome := by
+    simp only [lifted, movable, List.filter_flatMap, List.filter_filter]
+    refine flatMap_congr fun m _ => List.filter_congr fun c _ => ?_
+    cases h : host c with
+    | none => simp
+    | some l => simp [(givenHost_some h).2.1]
+  have honto : ∀ c ∈ lifted, host c ∈ onto.map some := fun c hc => by
+    obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp (by rw [hlifted] at hc; exact (List.mem_filter.mp hc).2)
+    exact hl ▸ List.mem_map_of_mem (List.mem_filter.mpr ⟨(givenHost_some hl).1, List.any_eq_true.mpr ⟨c, hc, by simp [hl]⟩⟩)
+  refine ⟨hxs ▸ freshLabels_nodup _ _, fun x hx => ⟨freshLabels_fresh (hxs ▸ hx), freshLabels_ordinary (hxs ▸ hx)⟩,
+    fun g hg => ?_, fun c => ?_, fun hg => ?_⟩
+  · obtain ⟨⟨l, x⟩, hlx, rfl⟩ := List.mem_map.mp hg
+    refine ⟨(List.mem_filter.mp (List.of_mem_zip hlx).1).1, fun c hc => ?_⟩
+    obtain ⟨hc, hh⟩ := List.mem_filter.mp hc
+    obtain ⟨m, hm, hc⟩ := List.mem_flatMap.mp hc
+    exact ⟨⟨m, hm, (List.mem_filter.mp hc).1⟩, by simpa using hh⟩
+  · rw [hflat, ← hlifted]
+    simp only [List.mem_flatMap, List.mem_filter, beq_iff_eq]
+    exact ⟨fun ⟨_, _, hc, _⟩ => hc, fun hc => ⟨_, honto c hc, hc, rfl⟩⟩
+  · rw [hflat, ← hlifted]
+    have hon : onto.Nodup := (List.Pairwise.of_map (R := (· ≠ ·)) Label.name (fun _ _ h e => h (congrArg _ e)) hg).filter _
+    exact perm_flatMap_filter host (List.Pairwise.map some (fun _ _ h e => h (Option.some.inj e)) hon) honto
+
 /-- **Lifting the conditions on the givens binds each gate's fresh label in
 each solution, and repeats the solutions once for each copy of the givens'
 facts**: `n` times, and once on a graph that holds each fact once. -/
@@ -406,72 +464,39 @@ theorem evalMatches_liftGivens {t : Specification} (hwf : WellFormed t) (env : E
     (hall : ∀ l ∈ t.given, l.name ∈ freeInMatches [] (t.matchList.map Match.paths) → G.has env l = true) : ∃ (bs : List (Name × FactId)) (n : Nat), (∀ y ∈ bs.map (·.1), y ∉ t.labels) ∧
       0 < n ∧ ((G.map (·.id)).Nodup → n = 1) ∧
       evalMatches G env t.liftGivens.matchList = (List.replicate n ((evalMatches G env t.matchList).map (bindAll bs))).flatten := by
-  let L := t.matchList
-  let host := givenHost t.given L
-  let p := fun c => (host c).isNone
-  let lifted := L.flatMap fun m => m.conditions.filter (host · |>.isSome)
-  let onto := t.given.filter fun l => lifted.any (host · == some l)
-  let xs := freshLabels t.labels onto.length
-  let gs := (onto.zip xs).map fun (l, x) => (x, l, lifted.filter (host · == some l))
-  have hlen : xs.length = onto.length := length_freshLabels _ _
-  have hxs : gs.map (·.1) = xs := by
-    simp only [gs, List.map_map]; exact List.map_snd_zip (by omega)
-  have hfresh : ∀ x ∈ xs, x ∉ t.labels := fun _ h => freshLabels_fresh h
-  have hlifted : ∀ c ∈ lifted, (∃ m ∈ L, c ∈ m.conditions) ∧ ∃ l, host c = some l := fun c hc => by
-    obtain ⟨m, hm, hc⟩ := List.mem_flatMap.mp hc
-    obtain ⟨hc, hs⟩ := List.mem_filter.mp hc
-    exact ⟨⟨m, hm, hc⟩, Option.isSome_iff_exists.mp hs⟩
-  have hgs : ∀ g ∈ gs, g.2.1 ∈ onto ∧ ∀ c ∈ g.2.2, c ∈ lifted ∧ host c = some g.2.1 := fun g hg => by
-    obtain ⟨⟨l, x⟩, hlx, rfl⟩ := List.mem_map.mp hg
-    exact ⟨(List.of_mem_zip hlx).1, fun c hc => by simpa using List.mem_filter.mp hc⟩
-  have hmatch : t.liftGivens.matchList = gatesOf gs ++ keepConditions p L := by
-    simp only [Specification.liftGivens, gatesOf, keepConditions, gs, List.map_map]; rfl
+  let p := fun c => (givenHost t.given t.matchList c).isNone
+  obtain ⟨hnd, hfresh, hgs, hmem, -⟩ := liftGates_spec t
   have hstrip := evalMatches_strip (G := G) hwf.inScope hwf.wellNamed p
-    (fun c hc => by cases c <;> simp_all [p, host, givenHost, Condition.isPath])
+    (fun c hc => by cases c <;> simp_all [p, givenHost, Condition.isPath])
     (fun c _ hpc m hm => by
       obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp (by simpa [p] using hpc)
       exact (givenHost_some hl).2.2.1 m hm) env
-  obtain ⟨bs, n, hbs, hn, hn1, hg⟩ := evalMatches_gates gs (keepConditions p L)
+  obtain ⟨bs, n, hbs, hn, hn1, hg⟩ := evalMatches_gates (liftGates t) (keepConditions p t.matchList)
     (fun g hg => by
-      obtain ⟨c, hc, hh⟩ := List.any_eq_true.mp (List.mem_filter.mp (hgs g hg).1).2
-      exact hall _ (List.mem_filter.mp (hgs g hg).1).1 (givenHost_some (beq_iff_eq.mp hh)).2.2.2)
-    (hxs ▸ freshLabels_nodup _ _)
+      simp only [liftGates, List.mem_map] at hg
+      obtain ⟨⟨l, x⟩, hlx, rfl⟩ := hg
+      obtain ⟨hl, hany⟩ := List.mem_filter.mp (List.of_mem_zip hlx).1
+      obtain ⟨c, -, hh⟩ := List.any_eq_true.mp hany
+      exact hall l hl (givenHost_some (beq_iff_eq.mp hh)).2.2.2) hnd
     (fun g hg c hc => (givenHost_some ((hgs g hg).2 c hc).2).2.1)
     (fun x hx => by
-      rw [hxs] at hx
-      have hx := hfresh x hx
+      have hx := (hfresh x hx).1
       simp only [mem_labels, not_or] at hx
-      have hc : ∀ g ∈ gs, ∀ c ∈ g.2.2, x ∉ usedInCondition c ∧ x ∉ declaredInCondition c := fun g hg c hc =>
-        have h := labels_of_condition (y := x) ((hlifted c ((hgs g hg).2 c hc).1).1)
+      have hc : ∀ g ∈ liftGates t, ∀ c ∈ g.2.2, x ∉ usedInCondition c ∧ x ∉ declaredInCondition c := fun g hg c hc =>
+        have h := labels_of_condition (y := x) ((hgs g hg).2 c hc).1
         ⟨fun h' => hx.2.2.1 (h.1 h'), fun h' => hx.2.1 (h.2 h')⟩
       refine ⟨fun h => ?_, fun h => hx.2.2.1 (labels_keepConditions.1 h),
         fun h => hx.2.1 (labels_keepConditions.2 h), fun g hg h => ?_⟩
       · obtain ⟨g, hg, h | h⟩ := mem_usedInMatches_gatesOf.mp h
-        · exact hx.1 (h ▸ List.mem_map_of_mem (List.mem_filter.mp (hgs g hg).1).1)
+        · exact hx.1 (h ▸ List.mem_map_of_mem (hgs g hg).1)
         · obtain ⟨c, hc', h⟩ := mem_usedInConditions_iff.mp h
           exact (hc g hg c hc').1 h
       · obtain ⟨c, hc', h⟩ := mem_declaredInConditions_iff.mp h
         exact (hc g hg c hc').2 h)
-  refine ⟨bs, n, fun y h => hfresh y (by rwa [hbs, hxs] at h), hn, hn1, ?_⟩
-  have hall' : (gs.flatMap (·.2.2)).all (holds G env "") = ((movable L).filter (!p ·)).all (holds G env "") := by
-    refine all_congr_iff _ fun c => ⟨fun h => ?_, fun h => ?_⟩
-    · obtain ⟨g, hg, hc⟩ := List.mem_flatMap.mp h
-      obtain ⟨hc, hh⟩ := (hgs g hg).2 c hc
-      obtain ⟨m, hm, hcm⟩ := (hlifted c hc).1
-      refine List.mem_filter.mpr ⟨List.mem_flatMap.mpr ⟨m, hm, List.mem_filter.mpr ⟨hcm, ?_⟩⟩, by simp [p, hh]⟩
-      simp [(givenHost_some hh).2.1]
-    · obtain ⟨hc, hpc⟩ := List.mem_filter.mp h
-      obtain ⟨l, hl⟩ : ∃ l, host c = some l := Option.isSome_iff_exists.mp (by simpa [p] using hpc)
-      obtain ⟨m, hm, hcm⟩ := List.mem_flatMap.mp hc
-      have hcl : c ∈ lifted := List.mem_flatMap.mpr ⟨m, hm, List.mem_filter.mpr ⟨(List.mem_filter.mp hcm).1, by simp [hl]⟩⟩
-      have hlo : l ∈ onto := List.mem_filter.mpr ⟨(givenHost_some hl).1, List.any_eq_true.mpr ⟨c, hcl, by simp [hl]⟩⟩
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hlo
-      refine List.mem_flatMap.mpr ⟨(xs[i]'(by omega), onto[i], lifted.filter (host · == some onto[i])),
-        List.mem_map.mpr ⟨(onto[i], xs[i]'(by omega)), ?_, rfl⟩, List.mem_filter.mpr ⟨hcl, by simp [hl]⟩⟩
-      have := List.getElem_mem (l := onto.zip xs) (n := i) (by simp only [List.length_zip]; omega)
-      rwa [List.getElem_zip] at this
-  rw [hmatch, hg, hstrip, hall']
-  cases ((movable L).filter (!p ·)).all (holds G env "")
+  refine ⟨bs, n, fun y h => (hfresh y (hbs ▸ h)).1, hn, hn1, ?_⟩
+  rw [liftGivens_matchList, hg, hstrip, all_congr_iff (l' := (movable t.matchList).filter (!p ·)) _
+    fun c => (hmem c).trans (by simp [p])]
+  cases ((movable t.matchList).filter (!p ·)).all (holds G env "")
   · simp
   · rfl
 
@@ -545,5 +570,177 @@ theorem placeGivens_reads {s : Specification} (h : ∀ d ∈ s.descendants, Well
   simp only [List.append_nil] at h0
   obtain ⟨n, hn, -, he⟩ := liftGivens_readsOf (wellFormed_place h0) (G := G) env
   simp only [reads_iff_readsOf, Specification.placeGivens, he, mem_flatten_replicate hn, place_readsOf h]
+
+/-! ## Placing onto the givens keeps every descendant well formed -/
+
+theorem names_keepConditions (p : Condition → Bool) (L : List Match) : names (keepConditions p L) = names L := by
+  simp [keepConditions, names]
+
+theorem names_gatesOf (gs : List (Name × Label × List Condition)) : names (gatesOf gs) = gs.map (·.1) := by
+  simp [gatesOf, gateMatch, names]
+
+/-- What the matches of a path to a child specification declare, the projection names. -/
+theorem declaredIn_paths : ∀ (p : Projection) {x : List Match × Projection}, x ∈ p.paths →
+    ∀ y ∈ declaredInMatches x.1, y ∈ p.allLabels
+  | p, x, hx, y, hy => by
+    rcases mem_paths.mp hx with rfl | ⟨c, hc, z, hz, rfl⟩
+    · simp [declaredInMatches] at hy
+    · rw [declaredInMatches_append, List.mem_append] at hy
+      exact allLabels_child hc (hy.imp_right fun hy => .inr (declaredIn_paths c.2 hz y hy))
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children hc
+
+/-- **Gates are in scope and well named**: each bound to a label in scope,
+labelled anew with an ordinary label, its conditions in scope and well named
+there, none declaring a gate's label. -/
+theorem gates_scoped : ∀ (gs : List (Name × Label × List Condition)) {A : List Name},
+    (∀ g ∈ gs, g.2.1.name ∈ A ∧ g.1 ∉ A ∧ isReserved g.1 = false ∧ ScopedConditions A A g.2.2 ∧
+      WellNamedConditions A g.2.2 ∧ ∀ y ∈ gs.map (·.1), y ∉ declaredInConditions g.2.2) →
+    (gs.map (·.1)).Nodup → ScopedMatches A (gatesOf gs) ∧ WellNamedMatches A (gatesOf gs)
+  | [], _, _, _ => ⟨trivial, trivial⟩
+  | (x, l, cs) :: gs, A, h, hnd => by
+    simp only [List.map_cons, List.nodup_cons, List.mem_cons, forall_eq_or_imp] at h hnd
+    obtain ⟨⟨hl, hx, hr, hs, hw, hd⟩, h⟩ := h
+    have sub : ∀ y ∈ A, y ∈ x :: A := fun _ => List.mem_cons_of_mem _
+    have widen : ∀ {cs}, x ∉ declaredInConditions cs → WellNamedConditions A cs → WellNamedConditions (x :: A) cs :=
+      fun hx' => wellNamedConditions_widen _ A _ fun y hy => (List.mem_cons.mp hy).elim (fun e => .inr (e ▸ hx')) .inl
+    obtain ⟨r1, r2⟩ := gates_scoped gs (A := x :: A) (fun g hg => by
+      obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h g hg
+      exact ⟨sub _ h1, fun e => (List.mem_cons.mp e).elim (fun e => hnd.1 (e ▸ List.mem_map_of_mem hg)) h2, h3,
+        scopedConditions_mono _ _ _ _ _ sub sub h4, widen h6.1 h5, h6.2⟩) hnd.2
+    exact ⟨⟨⟨hl, scopedConditions_mono _ _ _ _ _ sub (fun _ => id) hs⟩, r1⟩, hx, hr, ⟨trivial, widen hd.1 hw⟩, r2⟩
+
+/-- **Lifting the conditions on the givens keeps every descendant well formed.** -/
+theorem wellFormed_liftGivens_descendants {t : Specification} (h : ∀ d ∈ t.descendants, WellFormed d) :
+    ∀ d ∈ t.liftGivens.descendants, WellFormed d := by
+  intro d hd
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hd
+  have h0 := h _ (mem_descendants (mem_paths.mpr (.inl rfl)))
+  simp only [List.append_nil] at h0
+  have hd := h _ (mem_descendants hx)
+  obtain ⟨hnd, hfresh, hgs, -, -⟩ := liftGates_spec t
+  -- What the lifted conditions and the rest declare, the specification names.
+  have hlab : ∀ y, y ∈ (liftGates t).map (·.1) → y ∉ t.labels := fun y hy => (hfresh y hy).1
+  obtain ⟨g1, g2⟩ := gates_scoped (liftGates t) (A := t.given.map (·.name)) (fun g hg => by
+    obtain ⟨hl, hc⟩ := hgs g hg
+    have hb : ∀ c ∈ g.2.2, ScopedCondition (t.given.map (·.name)) (t.given.map (·.name)) c ∧
+        WellNamedCondition (t.given.map (·.name)) c := fun c hc' => by
+      obtain ⟨⟨m, hm, hcm⟩, hh⟩ := hc c hc'
+      obtain ⟨-, hp, hfree, -⟩ := givenHost_some hh
+      cases c with
+      | path => simp [Condition.isPath] at hp
+      | existential e b => exact condition_scoped h0.inScope h0.wellNamed hm hcm hfree
+    refine ⟨List.mem_map_of_mem hl, fun e => hlab g.1 (List.mem_map_of_mem hg) (mem_labels.mpr (.inl e)),
+      (hfresh g.1 (List.mem_map_of_mem hg)).2, (scopedConditions_iff _).mpr fun c hc => (hb c hc).1,
+      (wellNamedConditions_iff _).mpr fun c hc => (hb c hc).2, fun y hy hy' => hlab y hy (mem_labels.mpr ?_)⟩
+    obtain ⟨c, hc', hy'⟩ := mem_declaredInConditions_iff.mp hy'
+    exact .inr (.inl ((labels_of_condition (hc c hc').1).2 hy'))) hnd
+  let p := fun c => (givenHost t.given t.matchList c).isNone
+  have hL := scopedMatches_append.mp hd.inScope
+  have hLw := wellNamedMatches_append.mp hd.wellNamed
+  obtain ⟨k1, k2⟩ := keepConditions_scoped p hL.1 hLw.1
+  have ha : scopeAfter (t.given.map (·.name)) (keepConditions p t.matchList) = scopeAfter (t.given.map (·.name)) t.matchList := by
+    rw [scopeAfter_eq, scopeAfter_eq, names_keepConditions]
+  have hm : (t.liftGivens.matchList ++ x.1).map (·.unknown.name) = (liftGates t).map (·.1) ++ names (t.matchList ++ x.1) := by
+    rw [liftGivens_matchList, ← names, names_append, names_append, names_gatesOf, names_keepConditions, names_append,
+      List.append_assoc]
+  refine ⟨hd.givensOrdinary, ?_, ?_, fun y hy => (hd.projected y hy).imp_right fun h => by rw [hm]; exact List.mem_append_right _ h⟩
+  · rw [liftGivens_matchList, List.append_assoc, scopedMatches_append]
+    refine ⟨g1, scopedMatches_mono _ _ _ (fun y hy => by rw [scopeAfter_eq]; exact List.mem_append_right _ hy) ?_⟩
+    exact scopedMatches_append.mpr ⟨k1, ha ▸ hL.2⟩
+  · rw [liftGivens_matchList, List.append_assoc, wellNamedMatches_append]
+    refine ⟨g2, wellNamedMatches_widen _ _ _ (fun y hy => ?_) (wellNamedMatches_append.mpr ⟨k2, ha ▸ hLw.2⟩)⟩
+    rw [scopeAfter_eq, List.mem_append, List.mem_reverse, names_gatesOf] at hy
+    refine hy.symm.imp id fun hy hy' => hlab y hy (mem_labels.mpr (.inr ?_))
+    rw [declaredInMatches_append, List.mem_append] at hy'
+    exact hy'.elim (fun h => .inl (labels_keepConditions.2 h)) fun h => .inr (.inr (declaredIn_paths _ hx y h))
+
+/-- **Placing onto the givens keeps every descendant well formed.** -/
+theorem wellFormed_placeGivens_descendants {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d) :
+    ∀ d ∈ s.placeGivens.descendants, WellFormed d :=
+  wellFormed_liftGivens_descendants (wellFormed_place_descendants h)
+
+/-! ## Placing onto the givens keeps what is declared, and the path conditions -/
+
+theorem movable_gatesOf (gs : List (Name × Label × List Condition)) (h : ∀ g ∈ gs, ∀ c ∈ g.2.2, c.isPath = false) :
+    movable (gatesOf gs) = gs.flatMap (·.2.2) := by
+  simp only [movable, gatesOf, gateMatch, List.flatMap_map]
+  refine flatMap_congr fun g hg => ?_
+  rw [Match.conditions_mk, List.filter_cons_of_neg (by simp [Condition.isPath]), List.filter_eq_self.mpr]
+  exact fun c hc => by simp [h g hg c hc]
+
+theorem movable_keepConditions (p : Condition → Bool) (L : List Match) :
+    movable (keepConditions p L) = (movable L).filter p := by
+  simp only [movable, keepConditions, List.flatMap_map, List.filter_flatMap, List.filter_filter, Match.conditions_mk,
+    Bool.and_comm]
+
+/-- **Lifting the conditions on the givens declares the gates' labels, and
+what the level declared**, when the givens are named once: each lifted
+condition goes onto one gate. -/
+theorem declared_liftGivens {t : Specification} (hg : (t.given.map (·.name)).Nodup) :
+    (declaredInMatches t.liftGivens.matchList).Perm ((liftGates t).map (·.1) ++ declaredInMatches t.matchList) := by
+  obtain ⟨-, -, hgs, -, hperm⟩ := liftGates_spec t
+  let p := fun c => (givenHost t.given t.matchList c).isNone
+  have hmov : (movable t.liftGivens.matchList).Perm (movable t.matchList) := by
+    rw [liftGivens_matchList, movable, List.flatMap_append, ← movable, ← movable,
+      movable_gatesOf _ fun g hg c hc => (givenHost_some ((hgs g hg).2 c hc).2).2.1, movable_keepConditions]
+    have e : (fun c => (givenHost t.given t.matchList c).isSome) = fun c => !p c :=
+      funext fun c => by simp only [p]; cases givenHost t.given t.matchList c <;> rfl
+    have := hperm hg
+    rw [e] at this
+    exact (this.append_right _).trans (List.perm_append_comm.trans (List.filter_append_perm p _))
+  refine (declaredIn_perm _).trans ?_
+  rw [liftGivens_matchList, names_append, names_gatesOf, names_keepConditions, ← liftGivens_matchList, List.append_assoc]
+  exact (((declaredInConditions_perm hmov).append_left _).trans (declaredIn_perm _).symm).append_left _
+
+/-- **Lifting the conditions on the givens keeps every match rooted**: each
+gate has its path condition to the given, each match keeps its own, and a
+lifted condition's matches are those it had. -/
+theorem rooted_liftGivens {t : Specification} (h : RootedMatches t.matchList) : RootedMatches t.liftGivens.matchList := by
+  obtain ⟨-, -, hgs, -, -⟩ := liftGates_spec t
+  rw [rootedMatches_iff] at h
+  have hc : ∀ m ∈ t.matchList, ∀ e b, .existential e b ∈ m.conditions → RootedMatches b := fun m hm =>
+    (rootedConditions_existentials _).1 (h m hm).2
+  rw [liftGivens_matchList, rootedMatches_append, rootedMatches_iff, rootedMatches_iff]
+  refine ⟨fun m hm => ?_, fun m hm => ?_⟩
+  · obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hm
+    refine ⟨⟨_, List.mem_cons_self, rfl⟩, (rootedConditions_existentials _).2 fun e b hb => ?_⟩
+    rcases List.mem_cons.mp hb with hb | hb
+    · cases hb
+    · obtain ⟨⟨m', hm', hcm⟩, -⟩ := (hgs g hg).2 _ hb
+      exact hc m' hm' e b hcm
+  · obtain ⟨m', hm', rfl⟩ := List.mem_map.mp hm
+    obtain ⟨⟨c, hcm, hp⟩, -⟩ := h m' hm'
+    refine ⟨⟨c, List.mem_filter.mpr ⟨hcm, ?_⟩, hp⟩, (rootedConditions_existentials _).2 fun e b hb =>
+      hc m' hm' e b (List.mem_filter.mp hb).1⟩
+    cases c with
+    | path => simp [givenHost]
+    | existential => simp [Condition.isPath] at hp
+
+/-- **Lifting the conditions on the givens keeps every descendant rooted.** -/
+theorem rooted_liftGivens_descendants {t : Specification} (h : ∀ d ∈ t.descendants, RootedMatches d.matchList) :
+    ∀ d ∈ t.liftGivens.descendants, RootedMatches d.matchList := by
+  intro d hd
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hd
+  have h0 := h _ (mem_descendants (mem_paths.mpr (.inl rfl)))
+  simp only [List.append_nil] at h0
+  exact rootedMatches_append.mpr ⟨rooted_liftGivens h0, (rootedMatches_append.mp (h _ (mem_descendants hx))).2⟩
+
+/-- **Placing onto the givens keeps every descendant rooted.** -/
+theorem rooted_placeGivens_descendants {s : Specification} (h : ∀ d ∈ s.descendants, RootedMatches d.matchList) :
+    ∀ d ∈ s.placeGivens.descendants, RootedMatches d.matchList :=
+  rooted_liftGivens_descendants (rooted_place_descendants h)
+
+/-- **Lifting the conditions on the givens declares, in each descendant, the
+gates' labels and what the descendant declared**, when the givens are named
+once. -/
+theorem declared_liftGivens_descendants {t : Specification} (hg : (t.given.map (·.name)).Nodup) :
+    ∀ d ∈ t.liftGivens.descendants, ∃ d' ∈ t.descendants,
+      (declaredInMatches d.matchList).Perm ((liftGates t).map (·.1) ++ declaredInMatches d'.matchList) := by
+  intro d hd
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hd
+  refine ⟨_, mem_descendants hx, ?_⟩
+  simp only [declaredInMatches_append, ← List.append_assoc]
+  exact (declared_liftGivens hg).append_right _
 
 end JinagaSpec

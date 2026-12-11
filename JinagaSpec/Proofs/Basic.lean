@@ -98,6 +98,37 @@ theorem span_loop_append (p : Match → Bool) :
 /-- The labels a list of matches binds. -/
 def names (ms : List Match) : List Name := ms.map (·.unknown.name)
 
+theorem scopeAfter_eq : ∀ (S : List Name) (ms : List Match), scopeAfter S ms = (names ms).reverse ++ S
+  | _, [] => rfl
+  | S, m :: ms => by simp [scopeAfter, scopeAfter_eq _ ms, names]
+
+theorem declaredInMatches_flatMap : ∀ ms : List Match,
+    declaredInMatches ms = ms.flatMap fun m => m.unknown.name :: declaredInConditions m.conditions
+  | [] => rfl
+  | .mk _ _ :: ms => by simp [declaredInMatches, declaredInMatches_flatMap ms]
+
+theorem declaredInConditions_flatMap : ∀ cs : List Condition, declaredInConditions cs = cs.flatMap declaredInCondition
+  | [] => rfl
+  | _ :: cs => by simp [declaredInConditions, declaredInConditions_flatMap cs]
+
+theorem declaredInMatches_perm {l l' : List Match} (hp : l.Perm l') :
+    (declaredInMatches l).Perm (declaredInMatches l') := by
+  rw [declaredInMatches_flatMap, declaredInMatches_flatMap]; exact hp.flatMap_right _
+
+theorem declaredInConditions_perm {l l' : List Condition} (hp : l.Perm l') :
+    (declaredInConditions l).Perm (declaredInConditions l') := by
+  rw [declaredInConditions_flatMap, declaredInConditions_flatMap]; exact hp.flatMap_right _
+
+theorem declaredInConditions_append (a b : List Condition) :
+    declaredInConditions (a ++ b) = declaredInConditions a ++ declaredInConditions b := by
+  simp [declaredInConditions_flatMap]
+
+theorem declaredInMatches_append (a b : List Match) :
+    declaredInMatches (a ++ b) = declaredInMatches a ++ declaredInMatches b := by
+  induction a with
+  | nil => rfl
+  | cons m a ih => obtain ⟨u, cs⟩ := m; simp [declaredInMatches, ih]
+
 theorem Graph.mem_of_factOf_eq_some {g : Graph} {id : FactId} {fact : Fact}
     (h : g.factOf id = some fact) : fact ∈ g := by
   unfold Graph.factOf at h

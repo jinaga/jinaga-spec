@@ -27,7 +27,7 @@
 // stream's last answer is the page the feed endpoint gives now
 // (`stream_current`).
 
-import { ContentStore, accepts, assignments, bound, userProof } from "./content-store.ts";
+import { ContentStore, accepts, assignments, bound, newIn, userProof } from "./content-store.ts";
 import type { Fact, FeedResponse, Proof, Reader, Rule } from "./content-store.ts";
 import { bindGivens } from "./content-proof.ts";
 import type { Graph } from "./content-proof.ts";
@@ -92,8 +92,9 @@ export class FeedStreams extends ContentStore {
     /** A batch the store accepts wakes each stream it may change, and answers it on the store with the batch (`Streams.step`, `save`). */
     save(batch: Fact[]): StreamAnswer[] {
         this.count++;
-        if (!accepts(this.store, batch)) return [];
-        const woken = this.subs.filter(x => this.wakes(batch, x));
+        const fresh = newIn(this.store, batch);
+        if (!accepts(this.store, fresh)) return [];
+        const woken = this.subs.filter(x => this.wakes(fresh, x));
         super.save(batch);
         for (const x of woken) x.last = this.answer(x);
         return woken.map(x => ({ stream: x.id, answer: x.last }));

@@ -1863,7 +1863,7 @@ theorem holds for every policy.
 | RR-4 | `confirms_eq_yields`, `keyProof_iff` (`keyProof_sound`, `keyProof_complete`) | the check `read` runs, `Proof.confirms` (bind the fact as a result and look for a solution), is `Proof.yields` on every proof whose descendants are well formed; on a canonical rule descendant's key proof, bound, it holds exactly when the descendant binds the key (`Specification.Binds`): a solution from the assignment binds an unknown to the key, the store holds the givens the descendant uses, and it passes `Specification.isKeyRunnable`, its key specification well formed (until 2026-12-04, also connected) |
 | RR-1 | `read_badRequest`, `Proof.bound_iff` | a read, by a user or anonymous, is 400 exactly when the proof is not `Proof.Bound`: a fact for every given, every descendant well formed, the specification connected, and every match at any depth with a path condition (jinaga-spec#101), which `Proof.bound` decides |
 | RW-6 | `write_tooLarge` | an authorized upload to a content-bearing fact that breaks the constraints is 413, and stores nothing, whether or not its bytes match the content hash |
-| | `Replicator.save_fresh`, `Replicator.run_closed` | a save stores the whole batch, and only if it is fresh, or nothing; after any history the store holds every predecessor of each fact it holds |
+| | `Replicator.run_save`, `Replicator.save_fresh`, `Replicator.run_closed` | a save stores the facts of the batch the store does not hold, each once, exactly when the batch is closed and collision-free, or nothing, and what it adds is fresh; after any history the store holds every predecessor of each fact it holds (since T15a; before, a save stored the whole batch, only if fresh) |
 
 SEC-1 to SEC-5 only say when the replicator may serve or store. A handler that
 never serves, or answers 403 where RR-7 wants 404, meets all five. The last
@@ -1924,22 +1924,22 @@ Decisions the statements forced:
 - **A given absent from the store is 403, not 400.** RR-1's 400 is for a proof
   with the wrong number of givens or an ill-formed specification. A missing
   given makes `read` empty (`Specification.read`), so the proof yields nothing.
-- **A save checks freshness and closure, and nothing else.** `save` takes a
-  batch and stores it only if it is fresh (`isFresh`, `isFresh_iff`: `Fresh`)
-  and closed (`isClosed`: every predecessor its facts name is in the store or
-  the batch), so the cache theorems below need no hypothesis on the history
-  (`Replicator.save_fresh`). Closure makes the store closed under
+- **A save checks closure and collisions, and nothing else.** As amended by
+  T15a: `save` takes the facts of the batch the store does not hold, each
+  once (`Graph.newIn`), and stores them only if they are closed
+  (`isClosed`: every predecessor they name is in the store or among them) and
+  collide with no fact (`isIdsUnique`). Closure makes the store closed under
   predecessors after any history (`Replicator.run_closed`), and on a closed
-  store a batch with the facts the store already holds dropped is fresh
-  (`Closed.fresh_new`): what a real replicator saves. Without the closure
-  check the store need not be closed: `save [Member -> group 1]` and then
-  `save [Group 1]` stores the membership and then refuses the group for good,
-  since the stored membership names it. Otherwise any batch is stored, so
-  SEC-1 to SEC-5 hold against every store. The fact store's own
-  authorization, and RW-2's combined fact-and-object request, are not
-  modelled. The vector `batch-not-fresh` is a batch that repeats a stored
-  fact, and `batch-not-closed` a membership saved before its group; neither
-  is stored.
+  store what a save adds is fresh (`fresh_of_accepts`,
+  `Replicator.save_fresh`), so the cache theorems below need no hypothesis on
+  the history. Without the closure check the store need not be closed: a
+  membership saved before its group would name a fact the store does not
+  hold. Otherwise any batch is stored, so SEC-1 to SEC-5 hold against every
+  store. The fact store's own authorization, and RW-2's combined
+  fact-and-object request, are not modelled. The vector `batch-not-closed`
+  is a membership saved before its group, not stored; `batch-repeats-stored`
+  a batch that repeats stored facts, stored without them. (Until T15a a save
+  also checked freshness, and refused a batch that repeated a stored fact.)
 
 **Confirming yields by binding the result (RR-4).** RR-4 asks the replicator
 to confirm that the proof yields the content fact, preferably by binding the
@@ -5703,8 +5703,8 @@ B` (`Reorder.lean`) containing `k`. Reads change the state, so a history
 
 | theorem | statement |
 |---|---|
-| `isFresh_iff` | the freshness check `save` runs decides `Fresh`, the hypothesis of `candidates_complete` |
-| `Replicator.save_fresh` | a save stores the whole batch, and only if it is fresh, or nothing |
+| `isFresh_iff` | `isFresh` decides `Fresh`, the hypothesis of `candidates_complete` |
+| `Replicator.save_fresh` | a save stores nothing, or the facts of the batch the store does not hold, which are fresh on a closed store (as amended by T15a) |
 | `yieldsWhere_stable` | for a bound proof and a fresh batch that `mayChange` does not flag, `yieldsWhere` is unchanged, whichever labels it selects |
 | `admits_stable` | for an entry with a bound proof that the save does not invalidate, `Policy.admits` is unchanged |
 | `cache_valid` | after any history, every cache entry's proof is bound and its decision is `Policy.admits` on the current store |
@@ -8127,9 +8127,74 @@ follows from it, and the list forms hold on every store
 the hypothesis on an arbitrary graph, and that the save `[fg, fg]` stores
 nothing (`doubledGiven`).
 
-**Open.** That `placeGivens` keeps every descendant well formed, and
-apartness: `check-feeds mutants` checks it on every feed case, and no read
-of probe C lost it.
+**Open, since closed by T15a.** That `placeGivens` keeps every descendant
+well formed, and apartness: `check-feeds mutants` checked it on every feed
+case, and no read of probe C lost it. T15a proves both.
+
+### What placement keeps, and a save that drops what it holds (jinaga-spec#165, T15a, 2026-12-11)
+
+**Proved: placement keeps the dependent cut's hypotheses.**
+`Specification.placeGivens` keeps every descendant well formed
+(`wellFormed_placeGivens_descendants`), rooted
+(`rooted_placeGivens_descendants`) and hosted
+(`hosted_placeGivens_descendants`), keeps every descendant's labels distinct
+when the givens are named once (`distinct_placeGivens_descendants`), and so
+keeps `Specification.Apart` (`Specification.Apart.placeGivens`). It does
+not keep distinct labels when a given is named twice:
+`(g: T, g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] } => u` placed
+declares `e` twice (`givenNamedTwice` in `check-feeds mutants`). That costs
+nothing: `Apart` and `Rule.dependentShares_read_reorders` already require
+the givens named once, and the dependent cut renames apart before cutting
+(`withDistinctLabels_distinct`), so T11's `dependentFeeds_local_distinct`
+applies to a placed form too. A finding on the way: a
+hosted, well-formed top level has nothing to lift (`liftGivens_hosted`), so
+on the reads the deferral theorem covers, placement onto the givens is
+`place` alone. `check-feeds mutants` dropped its well-formedness screen of
+`placeGivens` (jinaga-spec#106).
+
+**Decided: a save drops the facts the store holds and the repeats, and
+stores the rest** (maintainer, jinaga-spec#165 decision 4, widened during
+T15a to stored facts). Before, a batch that re-sent a stored fact was
+refused whole as not fresh, and one that listed a fact twice was refused
+whole by `isIdsUnique`; the model assumed a replicator first dropped what it
+would not store again (`Closed.fresh_new`), and left that step outside it.
+jinaga.js's `MemoryStore.save` does that step: it skips a fact it holds or
+has seen earlier in the batch. Now the model does too (`Graph.newIn`), and
+refuses a batch only on a collision (one id, two different facts, against
+the store or within the batch) or a missing predecessor.
+
+*Evidence.* `Graph.accepts_newIn` and `Replicator.run_save`: after any
+history, a save stores its new facts exactly when the batch as sent is
+closed and collision-free. `run_closed`, `run_nodup`, `run_idsUnique`,
+`Replicator.placeGivens_read` and `_readsOf` still hold with no hypothesis.
+The freshness check is removed rather than kept: on a closed store, which
+every history builds, what a save adds is fresh (`fresh_of_accepts`), so it
+could never refuse. `Closed.fresh_new` is deleted: it filtered by id, which
+is the swallowing mutant below, and `fresh_of_accepts` replaces it. The
+cache, hold and stream theorems take freshness from the step; `stream_sends`
+gains the hypothesis `Closed s.replicator.store`, which `Streams.run_closed`
+meets after any history.
+
+*Rejected: dropping by id.* Filtering the batch by the ids the store and
+the batch already hold (`Closed.fresh_new`'s filter) needs no equality on
+facts, but swallows a collision: `[plan, planInB]` would store the plan. It
+is a mutant caught by `batch-ids-not-unique`.
+
+*Rejected: keeping the old refusal.* Proved correct (`run_nodup` holds
+either way) and rejected by decision 4: a replicator that refuses a batch
+for repeating a fact refuses what jinaga.js accepts.
+
+*jinaga.js.* `MemoryStore.save` matches by reference (`factReferenceEquals`:
+type and hash). On one type and hash for two different facts it keeps the
+first, where the model refuses the batch; on one hash for two types it
+stores both, where the model, whose id is the hash, refuses. Either needs a
+forged or colliding hash. Not confirmed with the conformance runners, and
+not filed.
+
+*Vectors.* Every content vector's save steps record `new` in place of
+`fresh`. `batch-not-fresh` is replaced by `batch-repeats-stored`;
+`batch-repeats-a-fact` is new; `batch-ids-not-unique` adds a collision with
+a stored fact. No other save outcome changed.
 
 ### The switch: reads and rules cut alike, placed (jinaga-spec#165, T15b, 2026-12-11)
 

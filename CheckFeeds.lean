@@ -618,9 +618,8 @@ def policyOf (r : Specification) : Policy := {
 
 /-- A graph that holds one fact twice (the reviewer's counterexample to
 `placeGivens_read` without its hypothesis on the graph). No history builds
-it: a save refuses a batch that names a fact twice (`isIdsUnique`,
-`Replicator.run_nodup`), and the second element records that the save
-`[fg, fg]` stores nothing. The read
+it: a save stores each fact once (`Graph.newIn`, `Replicator.run_nodup`), and
+the second element records that the save `[fg, fg]` stores `fg` once. The read
 `(g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] } => u` binds the doubled fact
 only as a given, so as written it reads the U once; placed onto the givens,
 the gate on `g` ranges over both copies and reads it twice. As sets the two
@@ -637,6 +636,18 @@ def doubledGiven : Specification × Graph × Graph × Env :=
     mayCreate := fun _ _ _ => true
     rules := [] }
   (s, [fg, fg, fu], (Replicator.run P [.save [fg, fg]]).store, s.bindGivens [1])
+
+/-- A read whose given is named twice: every descendant well formed, rooted,
+and declaring each label once, but placed onto its givens it declares the
+condition's `e` twice, once under each gate (`["given", "e", "given2", "e",
+"u"]`). So `distinct_placeGivens_descendants` needs the givens named once
+(`Specification.givensNamedOnce`), as `Specification.Apart` does. The
+dependent cut renames apart first (`Specification.dependentCut`,
+`withDistinctLabels_distinct`), so T11's `dependentFeeds_local_distinct`
+applies to a placed form all the same. -/
+def givenNamedTwice : Specification :=
+  spec [("g", "T"), ("g", "T")]
+    [unknown "u" "U" [path [role "g" "T"] "g", notExists [unknown "e" "E" [path [role "g" "T"] "g"]]]] (fact "u")
 
 /-! ## The canonical order (jinaga-spec#156, canonical order + written cut)
 
@@ -950,21 +961,24 @@ def mutantsOnCases : IO UInt32 := do
         throw <| IO.userError s!"a feed of placedFeeds is a product on {c.name}"
   let placed ← reportMutants "placement" <| placeMutants.map fun (label, pm) =>
     (label, (cases.filter fun c => !placedMisses.contains c.name && placeCaseCatches pm c).map (·.name))
-  -- T14: placement onto the givens keeps the results and well-formedness, and is the lift family's.
+  -- T14: placement onto the givens keeps the results, and is the lift family's. That it keeps
+  -- every descendant well formed is proved (`wellFormed_placeGivens_descendants`, T15a).
   let placedCases := establishedCases.filter (·.placed)
   for c in cases do
     unless c.spec.placeGivens.read c.graph c.env == c.spec.read c.graph c.env do
       throw <| IO.userError s!"placeGivens changes the results of {c.name}"
-    unless !isWellFormedDeep c.spec || isWellFormedDeep c.spec.placeGivens do
-      throw <| IO.userError s!"placeGivens makes {c.name} ill formed"
   -- On a graph that holds a fact twice, placement repeats the rows: the same set, not the same list.
-  -- No history builds that graph: the save that names the fact twice stores nothing.
+  -- No history builds that graph: the save that names the fact twice stores it once.
   let (s, g, stored, env) := doubledGiven
   unless s.read g env == [[some 2]] && s.place.read g env == [[some 2]] &&
       s.placeGivens.read g env == [[some 2], [some 2]] do
     throw <| IO.userError s!"the doubled-given graph no longer shows placeGivens repeating rows: {s.placeGivens.read g env}"
-  unless stored.isEmpty do
-    throw <| IO.userError s!"a save that names a fact twice was stored: {stored.length} facts"
+  unless stored.map (·.id) == [1] do
+    throw <| IO.userError s!"a save that names a fact twice stored {stored.length} facts, not one"
+  -- Placement keeps distinct labels only when the givens are named once.
+  let t := givenNamedTwice
+  unless isWellFormedDeep t && isDistinctLabelsDeep t && !t.givensNamedOnce && !isDistinctLabelsDeep t.placeGivens do
+    throw <| IO.userError s!"a given named twice no longer shows placement declaring a label twice"
   for s in cases.map (·.spec) ++ placedCases.filterMap (·.read) do
     unless (liftWith (fun t => givenHost t.given t.matchList) s.place).beq s.placeGivens do
       throw <| IO.userError s!"placeGivens differs from the lift mutant family on {describeSpecification s}"

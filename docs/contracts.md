@@ -287,14 +287,17 @@ port's `isLegalRenaming` in `writings.ts`). Its check, `Proof.confirms`, assumes
 formed (`confirms_eq_yields`).
 `ports/typescript/content-store.ts` runs the same checks (`bound`), and
 also refuses a proof with conditions on a given, which Lean's `Specification`
-cannot express (`hasGivenConditions`). A save stores a batch only if `isFresh`
-(`isFresh_iff`: `Fresh`, the hypothesis of `candidates_complete`), which the
-proof cache's invalidation needs (`cached_read`, `Replicator.save_fresh`), and
-`isClosed`, every predecessor it names in the store or the batch, so the store
-is closed under predecessors after any history (`Replicator.run_closed`);
-`ContentStore.save` runs the same two checks. A replicator first drops the
-facts it already holds; on a closed store what remains is fresh
-(`Closed.fresh_new`). `isWellFormed`
+cannot express (`hasGivenConditions`). A save stores the facts of the batch
+the store does not hold, each once (`Graph.newIn`), if they pass `isClosed`,
+every predecessor they name in the store or among them, and `isIdsUnique`,
+no two different facts with one id; otherwise nothing
+(`Graph.accepts_newIn`, `Replicator.run_save`). So the store is closed under
+predecessors and holds each fact once after any history
+(`Replicator.run_closed`, `Replicator.run_nodup`), and what a save adds is
+fresh (`fresh_of_accepts`, `Replicator.save_fresh`), as the proof cache's
+invalidation needs (`cached_read`); `isFresh` (`isFresh_iff`) remains the
+check for `Fresh`, the hypothesis of `candidates_complete`.
+`ContentStore.save` runs the same steps (`newIn`, `accepts`). `isWellFormed`
 ignores conditions on givens. The reserved-label
 rule makes the second harmless for the split's own labels: no declaration site,
 modelled or not, can collide with a name it may not use.

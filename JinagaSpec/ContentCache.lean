@@ -120,13 +120,14 @@ def Request.event? : Request → Option Event
   | .event e => some e
   | _ => none
 
-/-- A save of a batch the store accepts (fresh and closed, `Graph.accepts`)
-drops every entry it may invalidate; a save the store refuses changes nothing.
+/-- A save whose new facts the store accepts (`Graph.newIn`, `Graph.accepts`)
+drops every entry they may invalidate; a save the store refuses changes nothing.
 An upload changes no fact, so no decision. -/
 def Cached.step (P : Policy) (c : Cached) : Request → Cached
   | .event (.save B) =>
     { replicator := c.replicator.step P (.save B),
-      cache := if c.replicator.store.accepts B then c.cache.filter (!P.invalidates c.replicator.store B ·)
+      cache := let D := c.replicator.store.newIn B
+        if c.replicator.store.accepts D then c.cache.filter (!P.invalidates c.replicator.store D ·)
         else c.cache }
   | .event e => { c with replicator := c.replicator.step P e }
   | .read u key p => (c.read P u key p).1

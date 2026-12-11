@@ -49,11 +49,12 @@
 // one of each class kept when the policy is loaded (`established`,
 // jinaga-spec#134).
 //
-// A save is a batch, stored only if it is fresh (`isFresh`,
-// JinagaSpec/Content.lean), which the cache's invalidation needs
-// (./content-cache.ts), and names no predecessor outside the store and the
-// batch (`isClosed`), so the store holds every predecessor of each fact it
-// holds (`Replicator.run_closed`).
+// A save stores the facts of the batch the store does not hold, each once
+// (`newIn`, JinagaSpec/Content.lean), if they name no predecessor outside the
+// store and themselves (`isClosed`) and collide with no fact (`isIdsUnique`).
+// So the store holds every predecessor of each fact it holds
+// (`Replicator.run_closed`), and what a save adds is fresh, which the cache's
+// invalidation needs (./content-cache.ts).
 
 import { bindGivens, confirms, evalMatches, feedForm, feeds, lazyFeeds, specificationFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
@@ -357,7 +358,11 @@ export const userProofs = (rules: Rule[], proof: Proof): Proof[] =>
 export const keyProofs = (rules: Rule[], proof: Proof): Proof[] =>
     rules.flatMap(r => contentMatches(r, proof).flatMap(([d, a]) => { const q = keyProof(d, a); return q ? [q] : []; }));
 
-/** No stored fact has the id of a fact of the batch, or names one as a predecessor (`isFresh`). */
+/**
+ * No stored fact has the id of a fact of the batch, or names one as a
+ * predecessor (`isFresh`). A save does not check it: what it stores is fresh
+ * on every store a history builds (`Replicator.save_fresh`).
+ */
 export const isFresh = (store: Fact[], batch: Fact[]): boolean =>
     batch.every(b => store.every(x => x.id !== b.id && x.predecessors.every(p => p.id !== b.id)));
 
@@ -365,22 +370,36 @@ export const isFresh = (store: Fact[], batch: Fact[]): boolean =>
 export const isClosed = (store: Fact[], batch: Fact[]): boolean =>
     batch.every(b => b.predecessors.every(p => [...store, ...batch].some(x => x.id === p.id)));
 
-/**
- * No two facts of the batch share an id, so a batch that lists a fact twice is
- * refused whole (`isIdsUnique`). As with freshness, this is a save after the
- * replicator has dropped what it would not store again; jinaga.js's
- * `MemoryStore.save` instead skips the repeat and stores the rest.
- */
-export const isIdsUnique = (batch: Fact[]): boolean =>
-    new Set(batch.map(b => b.id)).size === batch.length;
+/** The same fact: its id, type and predecessors, in order (`DecidableEq Fact`). */
+export const sameFact = (a: Fact, b: Fact): boolean =>
+    a.id === b.id && a.type === b.type && a.predecessors.length === b.predecessors.length &&
+    a.predecessors.every((p, i) => p.role === b.predecessors[i].role && p.id === b.predecessors[i].id);
 
 /**
- * A save stores the batch only if it is fresh and closed, and gives no id to
- * two facts (`Graph.accepts`): so the store holds each fact once
+ * The facts of the batch a save stores: each fact the store does not hold,
+ * once, in the order of the batch (`Graph.newIn`). jinaga.js's
+ * `MemoryStore.save` skips a fact it holds or has seen earlier in the batch.
+ */
+export const newIn = (store: Fact[], batch: Fact[]): Fact[] => {
+    const kept = batch.filter(b => !store.some(x => sameFact(x, b)));
+    return kept.filter((b, i) => kept.findIndex(x => sameFact(x, b)) === i);
+};
+
+/**
+ * No fact of the store or the batch other than a fact of the batch has its
+ * id (`isIdsUnique`): two different facts with one id are a collision.
+ */
+export const isIdsUnique = (store: Fact[], batch: Fact[]): boolean =>
+    batch.every(b => [...store, ...batch].every(x => x.id !== b.id || sameFact(x, b)));
+
+/**
+ * A save stores the new facts only if each predecessor they name is stored or
+ * among them, and none collides with a stored fact or another of them
+ * (`Graph.accepts`): so the store holds each fact once
  * (`Replicator.run_nodup`), which the store-order theorems assume.
  */
-export const accepts = (store: Fact[], batch: Fact[]): boolean =>
-    isFresh(store, batch) && isClosed(store, batch) && isIdsUnique(batch);
+export const accepts = (store: Fact[], fresh: Fact[]): boolean =>
+    isClosed(store, fresh) && isIdsUnique(store, fresh);
 
 export class ContentStore {
     readonly store: Fact[] = [];
@@ -389,9 +408,10 @@ export class ContentStore {
 
     constructor(protected readonly policy: Policy) {}
 
-    /** Store the batch if it is fresh and closed; otherwise leave the store as it is. */
+    /** Store the facts of the batch the store does not hold, if it accepts them; otherwise nothing. */
     save(batch: Fact[]) {
-        if (accepts(this.store, batch)) this.store.push(...batch);
+        const fresh = newIn(this.store, batch);
+        if (accepts(this.store, fresh)) this.store.push(...fresh);
     }
 
     /**

@@ -9,7 +9,8 @@ rule each mutant breaks, for `lake exe vectors`, which checks that the
 content vectors catch each one. Each breaks one of `read_returned` (T4),
 `admits_iff`, `admits_erase` (T5), `admits_local` (T6), `read_admitted`,
 SEC-2 to SEC-5, `read_badRequest`, `Replicator.save_fresh`,
-`Replicator.run_closed` and the hold's theorems, all proved. A
+`Replicator.run_save`, `Replicator.run_closed`, `Replicator.run_nodup`,
+`Replicator.run_idsUnique` and the hold's theorems, all proved. A
 mutant labelled `admits_iff:` admits more than the rules do, but only what
 some rule's own specification returns, so `read_returned` does not tell it
 apart: it tries an assignment no correspondence fixes, or skips a check
@@ -589,13 +590,16 @@ structure Mutant where
   repeatFirst : Bool := false
   /-- Bytes that do not match take the stored bytes of the same hash instead. -/
   hashShortcut : Bool := false
-  /-- A save stores a batch only if it is fresh. -/
-  checkFresh : Bool := true
-  /-- A save stores a batch only if the store and the batch hold every
-  predecessor it names. -/
+  /-- The facts of a batch a save stores (`Graph.newIn`). -/
+  newIn : Graph → List Fact → List Fact := Graph.newIn
+  /-- A save stores the new facts only if they are fresh: the check the
+  specification had before a save dropped the facts the store holds. -/
+  checkFresh : Bool := false
+  /-- A save stores the new facts only if the store and they hold every
+  predecessor they name. -/
   checkClosed : Bool := true
-  /-- A save stores a batch only if it gives no id to two different facts. -/
-  checkIdsUnique : Bool := true
+  /-- A save stores the new facts only if no two different facts share an id. -/
+  idsUnique : Graph → List Fact → Bool := isIdsUnique
 
 /-- `k` with `m`'s correspondences. -/
 def Mutant.prepare (m : Mutant) (k : Prepared) : Prepared :=
@@ -643,9 +647,9 @@ def writeWith (m : Mutant) (P : Policy) (r : Replicator) (user : Option User) (k
 
 def stepWith (m : Mutant) (P : Policy) (r : Replicator) : Event → Replicator
   | .save B =>
-    if (!m.checkFresh || isFresh r.store B) && (!m.checkClosed || isClosed r.store B) &&
-        (!m.checkIdsUnique || isIdsUnique B) then
-      { r with store := r.store ++ B }
+    let D := m.newIn r.store B
+    if (!m.checkFresh || isFresh r.store D) && (!m.checkClosed || isClosed r.store D) && m.idsUnique r.store D then
+      { r with store := r.store ++ D }
     else r
   | .write u key o => (writeWith m P r u key o).1
 
@@ -720,9 +724,16 @@ def mutants : List (String × Mutant) :=
   ("SEC-5: answer 404 before checking the proof", { existenceFirst := true }),
   ("SEC-5: answer a repeat upload before checking the writer", { repeatFirst := true }),
   ("write_tooLarge: check the hash before the constraints", { hashFirst := true }),
-  ("save_fresh: store a batch without checking it is fresh", { checkFresh := false }),
+  ("run_save: refuse a batch that repeats a fact the store holds",
+    { newIn := fun _ B => B.eraseDups, checkFresh := true }),
+  ("run_nodup: store again a fact the store holds", { newIn := fun _ B => B.eraseDups }),
+  ("run_save: refuse a batch that lists a fact twice",
+    { idsUnique := fun g D => isIdsUnique g D && decide (D.map (·.id)).Nodup, newIn := fun g B => B.filter (!g.contains ·) }),
+  ("run_nodup: store a fact the batch lists twice, twice", { newIn := fun g B => B.filter (!g.contains ·) }),
   ("run_closed: store a batch that names a predecessor not stored", { checkClosed := false }),
-  ("run_idsUnique: store a batch that gives one id to two facts", { checkIdsUnique := false }),
+  ("run_idsUnique: store a batch that gives one id to two facts", { idsUnique := fun _ _ => true }),
+  ("run_save: drop the facts whose ids are stored or earlier in the batch, so a collision is swallowed",
+    { newIn := fun g B => B.foldl (fun D b => if (g ++ D).any (·.id == b.id) then D else D ++ [b]) [] }),
   ("read_returned: a rule with a user query names an anonymous reader", { anonymous := .everyRule }),
   ("read_returned: read an anonymous reader as Alice", { anonymous := .asUser 100 }),
   ("read_admitted: refuse every anonymous read 401", { anonymous := .refused }),
@@ -932,8 +943,9 @@ def cachedReadWith (m : CacheMutant) (k : Prepared) (c : Cached) (user : Option 
 
 def cachedStepWith (m : CacheMutant) (k : Prepared) (c : Cached) : Request → Cached
   | .event (.save B) =>
-    if c.replicator.store.accepts B then
-      { replicator := c.replicator.step k.policy (.save B), cache := c.cache.filter (!m.invalidates k c.replicator.store B ·) }
+    let D := c.replicator.store.newIn B
+    if c.replicator.store.accepts D then
+      { replicator := c.replicator.step k.policy (.save B), cache := c.cache.filter (!m.invalidates k c.replicator.store D ·) }
     else c
   | .read u key p => (cachedReadWith m k c u key p).1
   | q => c.step k.policy q
@@ -1004,9 +1016,10 @@ def holdStepWith (m : HoldMutant) (k : Prepared) (h : MHolding) (q : Request) : 
   match q with
   | .event (.save B) =>
     let r := h.replicator.step k.policy (.save B)
-    if h.replicator.store.accepts B then
+    let D := h.replicator.store.newIn B
+    if h.replicator.store.accepts D then
       let (answered, held) := h.held.partition fun (x, _) =>
-        m.wakes k h.replicator.store B x && !holds r x.user x.key x.proof
+        m.wakes k h.replicator.store D x && !holds r x.user x.key x.proof
       ({ h' with replicator := r, held }, answered.map fun (x, start) => (x, m.answer k r x start))
     else ({ h' with replicator := r }, [])
   | .event e => ({ h' with replicator := h.replicator.step k.policy e }, [])
@@ -1122,8 +1135,9 @@ def streamStepWith (m : StreamMutant) (k : Prepared) (s : MStreams) :
   fun
   | .event (.save B) =>
     let r := s.replicator.step k.policy (.save B)
-    if s.replicator.store.accepts B then
-      let woken := fun ((x, css) : Subscription × List (List Corrs)) => m.wakes k s.replicator.store B x.user x.feed css
+    let D := s.replicator.store.newIn B
+    if s.replicator.store.accepts D then
+      let woken := fun ((x, css) : Subscription × List (List Corrs)) => m.wakes k s.replicator.store D x.user x.feed css
       let answer := fun ((x, css) : Subscription × List (List Corrs)) => k.feed r x.user x.feed css m.check m.badRequest
       let subs := s.subs.map fun xc => if woken xc then ({ xc.1 with last := answer xc }, xc.2) else xc
       ({ s with replicator := r, subs, count := s.count + 1 },

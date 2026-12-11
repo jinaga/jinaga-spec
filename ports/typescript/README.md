@@ -109,10 +109,12 @@ authorizes nothing. A read with no reader is anonymous (jinaga-spec#118): a
 proof no rule matches is 403 to every reader, and one the rules do not admit
 is 403 to a user and, to an anonymous reader, 401 with the challenge only
 when some rule with a user query matches the proof (`matchesNamed`, the port
-of `Policy.matchesNamed`), 403 otherwise. A save is a batch, stored only if it is fresh
-(`isFresh`) and closed (`isClosed`: every predecessor it names is in the
-store or the batch); the harness checks both against each save's `fresh` and
-`closed`. Every response and the objects stored at the end must equal the
+of `Policy.matchesNamed`), 403 otherwise. A save stores the facts of the batch the store
+does not hold, each once (`newIn`), if they are closed (`isClosed`: every
+predecessor they name is in the store or among them) and collide with no
+fact (`isIdsUnique`); the harness checks all three against each save's
+`new`, `closed` and `idsUnique`, and that the save adds exactly `new` or
+nothing. Every response and the objects stored at the end must equal the
 vector's. Two port-only cases, which the Lean generator cannot express, check
 that a reader's proof with conditions on a given is refused with 400 and a
 user query with them authorizes nothing. Each rule's `placeable` must equal
@@ -144,7 +146,7 @@ pruning only on those of at most 1000 leaves (`vectors/README.md`).
 Each history runs a second time against `content-cache.ts`, the port of
 `JinagaSpec/ContentCache.lean` (or the `CachedContentStore` that `CACHE_PORT`
 exports), which caches each read's decision per user, proof and key, and drops
-an entry when a fresh batch's inverse candidates (`buildInverses` of
+an entry when the inverse candidates of the facts a save adds (`buildInverses` of
 `inverse-candidates.ts`, each reordered by `reorderInverse`, read on the store with the whole batch, and every
 result when a given arrives) name the key for a rule's own specification the
 decision runs (`keyProofs`), or the user for a rule's user query

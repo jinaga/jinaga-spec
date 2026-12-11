@@ -389,18 +389,17 @@ theorem dependentFeeds_defer {s : Specification} (hwf : ∀ d ∈ s.descendants,
 
 /-! ## In a tier, a feed that does not bind a match passes its conditions -/
 
+/-- The first match of `ns` has a path condition joining the label `u`. -/
+abbrev JoinsHost (u : Name) (ns : List Match) : Prop :=
+  ∃ n rest pc, ns = n :: rest ∧ .path pc ∈ n.conditions ∧ pc.labelRight = u
+
 /-- Each existential condition, at every depth, has a match, and its first
 match has a path condition joining the match the condition is written on. -/
 inductive Hosted : List Match → Prop
   | nil : Hosted []
   | cons {u cs ms} : (∀ e ns, .existential e ns ∈ cs → Hosted ns) →
-      (∀ e ns, .existential e ns ∈ cs → ∃ n rest pc, ns = n :: rest ∧ .path pc ∈ n.conditions ∧ pc.labelRight = u.name) →
+      (∀ e ns, .existential e ns ∈ cs → JoinsHost u.name ns) →
       Hosted ms → Hosted (.mk u cs :: ms)
-
-theorem Hosted.append {a b : List Match} (ha : Hosted a) (hb : Hosted b) : Hosted (a ++ b) := by
-  induction ha with
-  | nil => exact hb
-  | cons hc hj _ _ ih => exact .cons hc hj ih
 
 theorem Hosted.of_mem {m : Match} : ∀ {ms : List Match}, Hosted ms → m ∈ ms → Hosted [m]
   | _ :: _, .cons hc hj hr, hm => (List.mem_cons.1 hm).elim (fun e => e ▸ .cons hc hj .nil) (hr.of_mem)
@@ -448,12 +447,11 @@ theorem Hosted.negatives {ms : List Match} (h : Hosted ms) : ∀ ns ∈ negative
       simp only [names, List.map_cons, List.map_append, List.mem_cons, List.mem_append]
       exact .inr (.inr hx)
 
-theorem joinsHost_iff {h : Name} {ms : List Match} :
-    joinsHost h ms = true ↔ ∃ n rest pc, ms = n :: rest ∧ .path pc ∈ n.conditions ∧ pc.labelRight = h := by
+theorem joinsHost_iff {h : Name} {ms : List Match} : joinsHost h ms = true ↔ JoinsHost h ms := by
   match ms with
   | [] => simp [joinsHost]
   | .mk u cs :: rest =>
-    simp only [joinsHost, List.any_eq_true, List.cons.injEq]
+    simp only [JoinsHost, joinsHost, List.any_eq_true, List.cons.injEq]
     constructor
     · rintro ⟨c, hc, hj⟩
       cases c with
@@ -476,8 +474,7 @@ mutual
         | cons hc hj hr => exact ⟨fun e ns hm => ⟨hc e ns hm, hj e ns hm⟩, hr⟩
 
   theorem hostedConditions_iff (h : Name) : ∀ cs : List Condition, hostedConditions h cs = true ↔
-      ∀ e ns, .existential e ns ∈ cs → Hosted ns ∧ ∃ n rest pc, ns = n :: rest ∧ .path pc ∈ n.conditions ∧
-        pc.labelRight = h
+      ∀ e ns, .existential e ns ∈ cs → Hosted ns ∧ JoinsHost h ns
     | [] => by simp [hostedConditions]
     | .path _ :: cs => by simp [hostedConditions, hostedConditions_iff h cs]
     | .existential e ms :: cs => by
@@ -493,6 +490,19 @@ mutual
         obtain ⟨hm, hj⟩ := hall e ms (.head _)
         exact ⟨⟨hj, hm⟩, fun e' ns hmem => hall e' ns (.tail _ hmem)⟩
 end
+
+/-- `Hosted`, match by match. -/
+theorem hosted_iff {ms : List Match} :
+    Hosted ms ↔ ∀ m ∈ ms, ∀ e ns, .existential e ns ∈ m.conditions → Hosted ns ∧ JoinsHost m.unknown.name ns := by
+  rw [← hostedMatches_iff]
+  induction ms with
+  | nil => simp [hostedMatches]
+  | cons m ms ih =>
+    obtain ⟨u, cs⟩ := m
+    rw [hostedMatches, Bool.and_eq_true, ih, hostedConditions_iff, List.forall_mem_cons]; rfl
+
+theorem hosted_append {a b : List Match} : Hosted (a ++ b) ↔ Hosted a ∧ Hosted b := by
+  rw [hosted_iff, hosted_iff, hosted_iff, List.forall_mem_append]
 
 /-- **`isHostedDeep` decides that every descendant is hosted.** -/
 theorem isHostedDeep_iff (s : Specification) :
@@ -569,7 +579,7 @@ theorem dependentFeeds_defer_hosted {s : Specification}
 `dependentFeeds_defer_hosted`'s hypothesis. -/
 theorem tierBy_hosted {several forks : Bool} {s : Specification} (ht : s.TierBy several forks) :
     ∀ d ∈ s.descendants, Hosted d.matchList :=
-  tierBy_descendants .nil (fun _ _ => Hosted.append) LevelBy.hosted ht
+  tierBy_descendants .nil (fun _ _ ha hb => hosted_append.2 ⟨ha, hb⟩) LevelBy.hosted ht
 
 /-- **The dependent cut defers, positionally, a tier's read** from the fourth
 to the sixth (`isTierBy`), with only the givens bound. -/

@@ -1489,9 +1489,10 @@ def contentVector (c : ContentCase) : Json := Id.run do
     let answers := Json.arr (as.map fun (x, r) => answerToJson x r).toArray
     match step with
     | .event (.save B) =>
+      let D := r.store.newIn B
       steps := steps.push (Json.mkObj ([("save", Json.arr (B.map factToJson).toArray),
-        ("fresh", isFresh r.store B), ("closed", isClosed r.store B),
-        ("idsUnique", isIdsUnique B)] ++
+        ("new", Json.arr (D.map fun b => Json.num b.id).toArray), ("closed", isClosed r.store D),
+        ("idsUnique", isIdsUnique r.store D)] ++
         if as.isEmpty then [] else [("answers", answers)]))
       r := r.step P (.save B)
     | .event (.write u k o) =>
@@ -1559,7 +1560,8 @@ def checkContentCases : IO Unit := do
     for label in c.catches do
       let caught ← match mutants.find? (·.1 == label), cacheMutants.find? (·.1 == label),
           holdMutants.find? (·.1 == label) with
-        | some (_, m), _, _ => pure ((c.runWith m k).1 != oracle)
+        -- A save's vector lists the facts it adds (`new`), so a store that ends otherwise is caught too.
+        | some (_, m), _, _ => let (out, r') := c.runWith m k; pure (out != oracle || r'.store.map (·.id) != r.store.map (·.id))
         | none, some (_, m), _ => pure (c.runCached m k != oracle)
         | none, none, some (_, m) => pure (c.runHold m k != holdOracle)
         | none, none, none => throw <| IO.userError s!"content case {c.name}: no mutant named {label}"
