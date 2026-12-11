@@ -1,8 +1,10 @@
 import JinagaSpec.Proofs.ContentCache
 import JinagaSpec.Proofs.ContentHold
-import JinagaSpec.Proofs.Serve
+import JinagaSpec.Proofs.ReadsRelevant
 import JinagaSpec.Proofs.Page
 import JinagaSpec.Proofs.PolicyCheck
+import JinagaSpec.Proofs.FeedFormTracks
+import JinagaSpec.Proofs.DependentPage
 
 /-!
 # Noninterference (jinaga-spec#88, T6; jinaga-spec#92)
@@ -49,25 +51,24 @@ Then the answer to `u` is the same on both, a refusal included:
   content read is held, read the store only through the naming. These need
   no `H`.
 * `admits_local`, `read_local`: the content decision and the content read's
-  answer, when every rule is connectable (`Rule.Connectable`), as it is of a
-  policy the loader accepts (`Policy.connectable_of_isValid`,
-  jinaga-spec#101): some
-  writing of it connects every feed and reads as it does, its canonical
-  descendants bind what the writing's do, and the writing's feeds are the
-  rule's (jinaga-spec#104).
+  answer, when every rule's share specification has well-formed descendants
+  and can be placed (`Rule.Placeable`), as of a policy the loader accepts
+  (`Policy.placeable_of_isValid`, jinaga-spec#101): each descendant of the
+  rule is tracked by a descendant of the form its feeds are cut from
+  (`Specification.feedForm_tracks`), which binds on `H` what it binds on the
+  store (jinaga-spec#165 T15).
 * `readFacts_local`: the fact read's answer, up to the order of rows; from
   `reads_local`, which says a read the rules allow reads on `H` what it
   reads on `H ++ B` (T3). A bound proof gives every match a path condition
   (`Proof.bound`, jinaga-spec#101), which T3 needs.
 * `feed_local`: the feed endpoint's answer, as a set of tuples, for every
-  feed, with nothing asked of the rules: a rule's feeds come from writings
-  that are well formed and give every match a path condition
-  (`Rule.connectedWritings`); from `page_local`, which
-  says a page of a feed a rule covers, through any correspondence, has on
-  `H` the tuples it has on `H ++ B`. A covered feed's solutions are those of
-  the rule's feed it corresponds to, on every graph
-  (`correspondences_sound`), and the rule's feeds read only what they
-  deliver (`feeds_local`, `Proofs/Page.lean`).
+  feed, with nothing asked of the rules: a rule has a feed only when its
+  placed form is well formed and gives every match a path condition
+  (`Rule.cut`); from `page_local`, which says a page of a feed a rule covers,
+  through any correspondence, has on `H` the tuples it has on `H ++ B`. A
+  covered feed's solutions are those of the rule's feed it corresponds to,
+  on every graph (`correspondences_sound`), and the rule's feeds read only
+  what they deliver (`dependentFeeds_local`, `Proofs/DependentPage.lean`).
 * `load_local`: `/load` gives `u` from `H ++ B` what it gives from `H`, when
   the pages recorded as served to `u` name no fact of `B`;
   `load_local_of_tupled`, when every fact recorded as served to `u` is
@@ -173,35 +174,38 @@ theorem reactive_congr {G G' : Graph} {p : Proof}
 
 /-! ### The content read -/
 
-/-- Whether a canonical descendant of a connectable rule binds an unknown to
-`key`, under an assignment for which the rule names `u`, reads only `H`: it
-binds what its pair in a connected writing of the rule binds
-(`Specification.binds_readsAs`), the pair's renaming binds the same facts
-(`withDistinctLabels_descendant`), and the renaming's flat feeds are feeds of
-the rule (`flatFeeds_cover`). -/
-theorem binds_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) (hcon : R.Connectable)
-    {d : Specification} (hd : d ∈ R.share.descendants) (hc : d.canonical = true) {a : Env} (ha : Settled B a)
+/-- Whether a descendant of a rule binds an unknown to `key`, under an
+assignment for which the rule names `u`, reads only `H`: a descendant of the
+form the rule is cut from tracks it (`Specification.feedForm_tracks`), and
+has on `H` the solutions it has on the store, since `B` holds no fact the
+rule's feeds tuple (`dependentFeeds_descendants`). The rule's share
+specification is to have well-formed descendants and be placeable
+(`Rule.Placeable`), as the loader asks (`Policy.placeable_of_isValid`). -/
+theorem binds_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules)
+    (hwf : ∀ d ∈ R.share.descendants, WellFormed d) (hp : R.Placeable)
+    {d : Specification} (hd : d ∈ R.share.descendants) {a : Env} (ha : Settled B a)
     (hn : R.names (H ++ B) u a = true) (key : FactId) : d.Binds (H ++ B) a key ↔ d.Binds H a key := by
-  obtain ⟨W, hW, hrs⟩ := hcon.readsAs
-  obtain ⟨dW, hdW, hb⟩ := Specification.binds_readsAs hrs hd hc
-  obtain ⟨hwf, hr, -⟩ := Rule.mem_connectedWritings hW
-  obtain ⟨d', hd', hiff⟩ := withDistinctLabels_descendant hwf hdW
-  have hcov := flatFeeds_cover (withDistinctLabels_ready hwf d' hd').1 (withDistinctLabels_ready hwf d' hd').2
-    (withDistinctLabels_rooted hr d' hd') hB.fresh ha fun f hf id hid => by
+  obtain ⟨dW, hdW, ht⟩ := R.share.feedForm_tracks hwf hp.1 hd
+  have hcut := Rule.cut_of_placeable (Rule.isPlaceable_iff.2 hp)
+  have he := dependentFeeds_descendants (withDistinctLabels_descendants_wellFormed (Specification.collapsed_wellFormed hp.1))
+    (withDistinctLabels_distinct _) (withDistinctLabels_rooted (Specification.collapsed_rooted hp.2)) hB.fresh ha
+    (fun id hid => by
+      obtain ⟨f, hf, hid⟩ := List.mem_flatMap.mp hid
       obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
-      exact hB.tupled id
-        ⟨R, hR, _, Rule.names_sound hn, f, Rule.mem_writingFeeds.2 ⟨W, hW, mem_buildFeeds.mpr ⟨d', hd', hf⟩⟩, t, ht, hid⟩
-  rw [hb, hb]
-  simp only [Specification.Binds, has_settled ha, hiff]
-  exact and_congr_right fun _ => and_congr_right fun _ => exists_congr fun σ => and_congr_left fun _ => (hcov σ).symm
+      exact hB.tupled id ⟨R, hR, _, Rule.names_sound hn, f, hcut ▸ hf, t, ht, hid⟩) dW hdW
+  simp only [Specification.Binds, has_settled ha]
+  refine and_congr_right fun _ => and_congr_right fun hg => ?_
+  have hg' : ∀ l ∈ d.usedGiven, (H ++ B).has a l = true := fun l hl => by rw [has_settled ha]; exact hg l hl
+  exact ⟨ht.binds hg' hg fun σ => (he σ).symm, ht.binds hg hg' he⟩
 
 /-- **T6, the content decision.** Two stores that share `H`, on which the
 rest is hidden from `u`, and on which the rules name `u` alike under the
 assignments the proof's correspondences fix, decide alike whether `u` reads
-the content of `key`: a refusal reads nothing else of the store. Each rule
-is to be connectable (`Rule.Connectable`, decided by `Rule.isConnectable`;
-the loader asks it, `Policy.connectable_of_isValid`). -/
-theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, R.Connectable)
+the content of `key`: a refusal reads nothing else of the store. Each rule's
+share specification is to have well-formed descendants and be placeable
+(`Rule.Placeable`, decided by `Rule.isPlaceable`; the loader asks both,
+`Policy.placeable_of_isValid`). -/
+theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, (∀ d ∈ R.share.descendants, WellFormed d) ∧ R.Placeable)
     {p : Proof} (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ d' a, R.Assigns p d' a → R.names (H ++ B) u a = R.names (H ++ B') u a) (key : FactId) :
     P.admits (H ++ B) u key p = P.admits (H ++ B') u key p := by
@@ -210,17 +214,16 @@ theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R
   refine exists_congr fun R => and_congr_right fun hR => exists_congr fun d' => exists_congr fun a =>
     and_congr_right fun hA => ?_
   have hna := hn R hR d' a hA
-  obtain ⟨hd', d, -, γ, hγ, rfl⟩ := hA
-  have hc := (canonical_of_correspondences hγ).2
+  obtain ⟨hd', d, -, γ, -, rfl⟩ := hA
   rw [hna]
   exact and_congr_right fun hn' =>
-    (binds_local hB hR (hcon R hR) hd' hc ((settled_bindGivens hg).assignment γ) (hna.trans hn') key).trans
-      (binds_local hB' hR (hcon R hR) hd' hc ((settled_bindGivens hg').assignment γ) hn' key).symm
+    (binds_local hB hR (hcon R hR).1 (hcon R hR).2 hd' ((settled_bindGivens hg).assignment γ) (hna.trans hn') key).trans
+      (binds_local hB' hR (hcon R hR).1 (hcon R hR).2 hd' ((settled_bindGivens hg').assignment γ) hn' key).symm
 
 /-- **T6, the content read.** On two such stores the answer to `u` is the
 same. With `read_objects_returned`, it reads the objects only where the rules
 return the key to `u`. -/
-theorem read_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, R.Connectable)
+theorem read_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, (∀ d ∈ R.share.descendants, WellFormed d) ∧ R.Placeable)
     {p : Proof} (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ d' a, R.Assigns p d' a → R.names (H ++ B) u a = R.names (H ++ B') u a) (key : FactId)
     (objects : List (FactId × Bytes)) :
@@ -279,20 +282,21 @@ theorem readFacts_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {p : Proof
 any correspondence, holds on the whole store the tuples it holds on `H`. The
 feed's solutions on a graph are those of the rule's feed it corresponds to
 (`correspondences_sound`), and the rule's feeds have on `H` the solutions
-they have on the store (`feeds_local`): a filter that failed only on the
-store would have a witness in a tuple of the rule's excluding feed. The
-rule's feed is one of a writing whose descendants are well formed and give
-every match a path condition (`Rule.mem_connectedWritings`), so nothing is
-asked of the rule. -/
+they have on the store (`dependentFeeds_local`): a filter that failed only on
+the store would have a witness in a tuple of a feed of the rule's cut. A rule
+has a feed only when its placed form is well formed and gives every match a
+path condition (`Rule.isPlaceable`), so nothing is asked of the rule. -/
 theorem page_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) {f : Proof} (hg : ∀ x ∈ f.givens, Outside B x) (hc : R.covers u f (H ++ B) = true) :
     ∀ t, t ∈ f.spec.tuples (H ++ B) (f.spec.bindGivens f.givens) ↔ t ∈ f.spec.tuples H (f.spec.bindGivens f.givens) := by
   obtain ⟨f', hf', γ, hγ, hn⟩ := Rule.covers_sound hc
-  obtain ⟨W, hW, hfW⟩ := Rule.mem_writingFeeds.1 hf'
-  obtain ⟨hwf, hr, -⟩ := Rule.mem_connectedWritings hW
-  have h := feeds_local hwf hr hB.fresh ((settled_bindGivens hg).assignment γ) (fun id hid => by
-    obtain ⟨f1, hf1, hid⟩ := List.mem_flatMap.mp hid
-    obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
-    exact hB.tupled id ⟨R, hR, _, hn, f1, Rule.mem_writingFeeds.2 ⟨W, hW, hf1⟩, t, ht, hid⟩) f' hfW
+  have hpl := Rule.isPlaceable_of_mem_cut (Rule.mem_cut hf')
+  obtain ⟨hpw, hpr⟩ := Rule.isPlaceable_iff.1 hpl
+  have hcut := Rule.cut_of_placeable hpl
+  have h := dependentFeeds_local (Specification.collapsed_wellFormed hpw) (Specification.collapsed_rooted hpr) hB.fresh
+    ((settled_bindGivens hg).assignment γ) (fun id hid => by
+      obtain ⟨f1, hf1, hid⟩ := List.mem_flatMap.mp hid
+      obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
+      exact hB.tupled id ⟨R, hR, _, hn, f1, hcut ▸ hf1, t, ht, hid⟩) f' (by have := Rule.mem_cut hf'; rwa [hcut] at this)
   have : ∀ σ, σ ∈ evalMatches (H ++ B) (f.spec.bindGivens f.givens) f.spec.matchList ↔
       σ ∈ evalMatches H (f.spec.bindGivens f.givens) f.spec.matchList := fun σ =>
     ⟨fun hσ => let ⟨σ', hσ', _, hk⟩ := correspondences_sound hγ hσ; hk H ((h σ').mpr hσ'),
@@ -313,8 +317,8 @@ theorem FeedResponse.Same.refl : ∀ a : FeedResponse, a.Same a
 is hidden from `u`, and on which the rules name `u` alike under the
 assignments the feed's correspondences fix, give `u` the same answer to a
 feed request: refused alike on both (400, 401 or 403), or pages of the same tuples. Nothing is asked
-of the rules: their feeds come from writings that are well formed and give
-every match a path condition (`Rule.connectedWritings`). -/
+of the rules: a rule has a feed only when its placed form is well formed and
+gives every match a path condition (`Rule.cut`). -/
 theorem feed_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {f : Proof} (hg : ∀ x ∈ f.givens, Outside B x) (hg' : ∀ x ∈ f.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ a ∈ R.assignments f, R.names (H ++ B) u a = R.names (H ++ B') u a)
     (objects objects' : List (FactId × Bytes)) :

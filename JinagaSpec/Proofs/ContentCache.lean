@@ -2,6 +2,7 @@ import JinagaSpec.ContentCache
 import JinagaSpec.Proofs.Content
 import JinagaSpec.Proofs.Stream
 import JinagaSpec.Proofs.WellFormedCheck
+import JinagaSpec.Proofs.PlaceGivens
 
 /-!
 # The cache never changes an answer (NF-2, SEC-7)
@@ -295,5 +296,21 @@ theorem cached_read_returned {P : Policy} {hs : List Request}
     (h : ((Cached.run P hs).read P u key p).2 = .ok o) : P.Returned (Cached.run P hs).replicator.store u key := by
   rw [(Cached.read_valid (cache_valid P hs) u key p).1] at h
   exact (read_returned h).1
+
+/-! ## Placement on a replica's store (jinaga-spec#165 T14) -/
+
+/-- **On a replica's store, the placed read is the read as written**, the
+same rows in the same order and as often, after any history: the store holds
+each fact once (`Replicator.run_nodup`). -/
+theorem Replicator.placeGivens_read {s : Specification} (hwf : WellFormed s) (P : Policy) (evs : List Event)
+    (env : Env) : s.placeGivens.read (Replicator.run P evs).store env = s.read (Replicator.run P evs).store env :=
+  JinagaSpec.placeGivens_read hwf (Replicator.run_nodup P evs) env
+
+/-- The same for results with child specifications, when every descendant is
+well formed. -/
+theorem Replicator.placeGivens_readsOf {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d) (P : Policy)
+    (evs : List Event) (env : Env) :
+    s.placeGivens.readsOf (Replicator.run P evs).store env = s.readsOf (Replicator.run P evs).store env :=
+  JinagaSpec.placeGivens_readsOf h (Replicator.run_nodup P evs) env
 
 end JinagaSpec

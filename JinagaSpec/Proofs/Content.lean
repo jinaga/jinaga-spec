@@ -257,15 +257,19 @@ theorem confirms_eq_yields {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, Well
 
 /-- What `Proof.bound` checks (RR-1): a fact for every given, every
 descendant of the specification well formed, which `confirms_eq_yields`
-assumes, the specification connected, and every match of every descendant
-with a path condition, which T3 (`reads_relevant`) assumes. -/
+and `placeGivens_reads` assume, and of the specification placed onto its
+givens, the form its feeds are cut from (`Specification.feedForm`): every
+descendant well formed, the whole connected, and every match of every
+descendant with a path condition, which T3 (`reads_relevant`) assumes. -/
 def Proof.Bound (p : Proof) : Prop :=
-  p.givens.length = p.spec.given.length ∧ (∀ d ∈ p.spec.descendants, WellFormed d) ∧ ConnectedDescendants p.spec ∧
-    ∀ d ∈ p.spec.descendants, RootedMatches d.matchList
+  p.givens.length = p.spec.given.length ∧ (∀ d ∈ p.spec.descendants, WellFormed d) ∧
+    (∀ d ∈ p.spec.placeGivens.descendants, WellFormed d) ∧ ConnectedDescendants p.spec.placeGivens ∧
+    ∀ d ∈ p.spec.placeGivens.descendants, RootedMatches d.matchList
 
 /-- **`Proof.bound_iff`.** `Proof.bound` decides `Proof.Bound`. -/
 theorem Proof.bound_iff (p : Proof) : p.bound = true ↔ p.Bound := by
-  simp [Proof.bound, Proof.Bound, isWellFormedDeep_iff, isConnectedDeep_iff, isRootedDeep_iff, Bool.and_assoc]
+  simp [Proof.bound, Proof.Bound, Specification.isBindable, isWellFormedDeep_iff, isConnectedDeep_iff, isRootedDeep_iff,
+    Bool.and_assoc]
 
 /-- With a bound proof, `read` asks `Policy.matches`, then `Policy.admits`. -/
 theorem Replicator.read_bound {P : Policy} {r : Replicator} (hb : p.bound = true) :
@@ -370,11 +374,11 @@ theorem Rule.Names_none {R : Rule} : R.Names g none a ↔ R.user = none := by
 theorem Rule.names_sound {R : Rule} (h : R.names g u a = true) : R.Names g u a :=
   (Rule.names_iff.1 h).imp_right fun ⟨q, hq, _, hy⟩ => ⟨q, hq, hy⟩
 
-/-- What a rule that covers a feed says: some writing feed of the rule
-(`Rule.writingFeeds`) corresponds to the feed, and under the assignment that
+/-- What a rule that covers a feed says: some feed of the rule
+(`Rule.feeds`) corresponds to the feed, and under the assignment that
 correspondence fixes the rule names `u` (`Rule.covers_iff`). -/
 theorem Rule.covers_sound {R : Rule} (h : R.covers u f g = true) :
-    ∃ f' ∈ R.writingFeeds, ∃ γ ∈ f.spec.correspondences f',
+    ∃ f' ∈ R.feeds, ∃ γ ∈ f.spec.correspondences f',
       R.Names g u (assignment γ (f.spec.bindGivens f.givens)) :=
   let ⟨f', hf', γ, hγ, hn⟩ := Rule.covers_iff.1 h
   ⟨f', hf', γ, hγ, Rule.names_sound hn⟩
@@ -394,13 +398,13 @@ theorem distributes_shares {P : Policy} (h : P.distributes u p g = true) : P.sha
   exact fun f hf => let ⟨R, hR, hc⟩ := h.2 f hf; ⟨R, hR, Rule.covers_shares hc⟩
 
 /-- What SEC-1 says of the rules, for a reader `u` of `p` on `g`: the proof's
-specification has a feed; and every feed of it corresponds to a writing feed
-of some rule (`Rule.writingFeeds`), and under the assignment that correspondence fixes the
+specification has a feed; and every feed of it corresponds to a feed
+of some rule (`Rule.feeds`), and under the assignment that correspondence fixes the
 rule names `u`. The fact read (`Policy.FactReadAuthorized`,
 `Proofs/FactRead.lean`) asks it. -/
 def Policy.Consistent (P : Policy) (g : Graph) (u : Option User) (p : Proof) : Prop :=
-  p.spec.collapsed.feeds ≠ [] ∧
-    ∀ f ∈ p.spec.collapsed.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.writingFeeds, ∃ γ ∈ f.correspondences f',
+  p.spec.feedForm.feeds ≠ [] ∧
+    ∀ f ∈ p.spec.feedForm.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.feeds, ∃ γ ∈ f.correspondences f',
       R.Names g u (assignment γ (f.bindGivens (p.feedGivens f)))
 
 /-- What `Policy.distributes` says: `Policy.Consistent`. -/

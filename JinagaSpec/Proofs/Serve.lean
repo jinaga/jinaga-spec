@@ -10,8 +10,8 @@ import JinagaSpec.Proofs.Repeated
 
 For a reader `u` (a user, or `none` for an anonymous reader, jinaga-spec#118)
 and a store `g`, a fact is *tupled* (`Policy.Tupled`) when it is in a tuple of
-a feed of some rule (`Rule.writingFeeds`: the feeds of each writing of its
-share specification that connects every feed), run with givens `a` under which
+a feed of some rule (`Rule.cut`: every feed of its share specification's feed
+form, products included), run with givens `a` under which
 the rule names `u` (`Rule.Names`: it has no user query, or `u` is a user its
 user query, run with `a`, yields). For an anonymous reader, that is the rules
 with no user query (`Policy.tupled_none`). It is *relevant*
@@ -33,7 +33,7 @@ is what `u` may receive.
   fact, its givens and every ancestor of them: the rest of the store, fresh
   to that part, changes nothing (`feeds_cover_renamed`). So per-feed
   permission is enough for facts.
-* **T7** `feed_own`: a rule's own feed, requested bound (`Proof.bound`: a
+* **T7** `feed_own`: a rule's own feed (`Rule.feeds`), requested bound (`Proof.bound`: a
   feed that is not is answered 400) with the facts of givens under which
   the rule names `u`, is served to `u`, if the feed is canonical
   (`Specification.canonical`) and uses every given the user query reads.
@@ -44,13 +44,13 @@ namespace JinagaSpec
 
 variable {g : Graph}
 
-/-- `x` is in a tuple of a feed of a writing of a rule's share specification
-that connects every feed (`Rule.writingFeeds`), run with givens under which
-the rule names `u`. Every such feed, not only the one of each class
-`Rule.established` keeps: their tuples hold the same facts, but no theorem
-says so, and T6 (`binds_local`) reads the feeds of one writing. -/
+/-- `x` is in a tuple of a feed of a rule (`Rule.cut`), run with givens under
+which the rule names `u`. Every feed of the rule's cut, products included,
+not only the joined ones it establishes: a joined feed's filters read the
+facts of the excluding feeds that back them, and T6 (`page_local`,
+`binds_local`) needs those hidden from no one the rule names. -/
 def Policy.Tupled (P : Policy) (g : Graph) (u : Option User) (x : FactId) : Prop :=
-  ∃ R ∈ P.rules, ∃ a, R.Names g u a ∧ ∃ f' ∈ R.writingFeeds, ∃ t ∈ f'.tuples g a, x ∈ t
+  ∃ R ∈ P.rules, ∃ a, R.Names g u a ∧ ∃ f' ∈ R.cut, ∃ t ∈ f'.tuples g a, x ∈ t
 
 /-- Relevant(u, g) (jinaga-spec#88): tupled, or an ancestor of a tupled fact. -/
 def Policy.Relevant (P : Policy) (g : Graph) (u : Option User) (x : FactId) : Prop :=
@@ -63,15 +63,25 @@ anonymous reader receives only facts those rules tuple, and with T6
 (`Policy.Hidden` at `none`) what it receives does not depend on facts no such
 rule tuples. -/
 theorem Policy.tupled_none {P : Policy} {x : FactId} :
-    P.Tupled g none x ↔ ∃ R ∈ P.rules, R.user = none ∧ ∃ a, ∃ f' ∈ R.writingFeeds, ∃ t ∈ f'.tuples g a, x ∈ t := by
+    P.Tupled g none x ↔ ∃ R ∈ P.rules, R.user = none ∧ ∃ a, ∃ f' ∈ R.cut, ∃ t ∈ f'.tuples g a, x ∈ t := by
   simp only [Policy.Tupled, Rule.Names_none]
   exact exists_congr fun R => and_congr_right fun _ =>
     ⟨fun ⟨a, h, hf⟩ => ⟨h, a, hf⟩, fun ⟨h, a, hf⟩ => ⟨a, h, hf⟩⟩
 
-/-- A feed that corresponds to a writing feed of a rule, under an assignment
+/-- A feed of the rule is in its cut. -/
+theorem Rule.cut_of_placeable {R : Rule} (hp : R.isPlaceable = true) : R.cut = R.share.feedForm.feeds := by
+  simp [Rule.cut, hp]
+
+/-- A rule's cut has no feed unless the rule can be placed. -/
+theorem Rule.isPlaceable_of_mem_cut {R : Rule} {f : Specification} (h : f ∈ R.cut) : R.isPlaceable = true := by
+  cases hp : R.isPlaceable <;> simp_all [Rule.cut]
+
+theorem Rule.mem_cut {R : Rule} {f : Specification} (h : f ∈ R.feeds) : f ∈ R.cut := (List.mem_filter.1 h).1
+
+/-- A feed that corresponds to a feed of a rule's cut, under an assignment
 by which the rule names `u`, has its facts tupled. -/
 theorem tupled_of_corresponds {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : Option User} {f : Proof}
-    {f' : Specification} (hf' : f' ∈ R.writingFeeds) {γ : List (Name × Name)} (hγ : γ ∈ f.spec.correspondences f')
+    {f' : Specification} (hf' : f' ∈ R.cut) {γ : List (Name × Name)} (hγ : γ ∈ f.spec.correspondences f')
     (hn : R.Names g u (assignment γ (f.spec.bindGivens f.givens)))
     {t : List FactId} (ht : t ∈ f.spec.tuples g (f.spec.bindGivens f.givens)) {x : FactId} (hx : x ∈ t) :
     P.Tupled g u x := by
@@ -86,7 +96,7 @@ theorem covers_tupled {P : Policy} {R : Rule} (hR : R ∈ P.rules) {u : Option U
     {t : List FactId} (ht : t ∈ f.spec.tuples g (f.spec.bindGivens f.givens)) {x : FactId} (hx : x ∈ t) :
     P.Tupled g u x :=
   let ⟨_, hf', _, hγ, hn⟩ := Rule.covers_sound hc
-  tupled_of_corresponds hR hf' hγ hn ht hx
+  tupled_of_corresponds hR (Rule.mem_cut hf') hγ hn ht hx
 
 /-- **T1, feed soundness.** Every fact a page of a feed gives `u` is tupled,
 on the store at the time of the page. -/
@@ -257,19 +267,29 @@ theorem filterMap_congr_mem {α β : Type} {f h : α → Option β} : ∀ {L : L
 
 /-- A feed's givens are some of its specification's. -/
 theorem feeds_given {s f : Specification} (hf : f ∈ s.feeds) : ∀ l ∈ f.given, l ∈ s.given := by
-  simp only [Specification.feeds, buildFeeds, buildFeedsBy, feedsOf, List.mem_filter, List.mem_map] at hf
+  simp only [Specification.feeds, dependentFeeds, buildFeedsBy, feedsOf, List.mem_filter, List.mem_map] at hf
   obtain ⟨⟨F, -, rfl⟩, -⟩ := hf
   intro l hl
   exact (List.mem_filter.mp hl).1
 
+/-- Placement adds no given. -/
+theorem Specification.placeGivens_given (s : Specification) : s.placeGivens.given = s.given := by
+  simp [Specification.placeGivens, Specification.place, Specification.liftGivens]
+
+/-- The form a read is cut from has the read's givens. -/
+theorem Specification.feedForm_given (s : Specification) : s.feedForm.given = s.given := by
+  simp [Specification.feedForm, Specification.collapsed, Specification.collapse_given, withDistinctLabels_eq,
+    Specification.placeGivens_given]
+
 /-- A feed of a bound proof, run with the facts the proof gives its givens,
 reads what it reads with the proof's own givens. -/
-theorem tuples_feedProof {p : Proof} (hb : p.bound = true) {f : Specification} (hf : f ∈ p.spec.collapsed.feeds)
+theorem tuples_feedProof {p : Proof} (hb : p.bound = true) {f : Specification} (hf : f ∈ p.spec.feedForm.feeds)
     (hc : f.canonical = true) {t : List FactId} (ht : t ∈ f.tuples g (p.spec.bindGivens p.givens)) :
     t ∈ f.tuples g (f.bindGivens (p.feedGivens f)) := by
   obtain ⟨-, -, hsc⟩ := canonical_spec hc
   have hall : ∀ l ∈ f.given, (p.spec.bindGivens p.givens l.name).isSome := fun l hl =>
-    lookup_zip_isSome (List.mem_map_of_mem (feeds_given hf l hl)) (by simpa using ((p.bound_iff.mp hb).1).symm)
+    lookup_zip_isSome (List.mem_map_of_mem (p.spec.feedForm_given ▸ feeds_given hf l hl))
+      (by simpa using ((p.bound_iff.mp hb).1).symm)
   have hag : Agree (f.usedGiven.map (·.name)) (p.spec.bindGivens p.givens) (f.bindGivens (p.feedGivens f)) :=
     fun n hn => by
       obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hn
@@ -277,29 +297,6 @@ theorem tuples_feedProof {p : Proof} (hb : p.bound = true) {f : Specification} (
   obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp ht
   obtain ⟨σ2, hσ2, hag2⟩ := evalMatches_agree g _ _ _ _ hsc hag σ hσ
   refine List.mem_map.mpr ⟨σ2, hσ2, filterMap_congr_mem fun z hz => (hag2 z (List.mem_append_right _ hz)).symm⟩
-
-/-- **T3, a read adds nothing.** A bound proof the rules let `u` run on the
-store `H ++ B` reads on `H` what it reads on the whole store, when `H` holds
-its givens, every fact tupled for `u`, and `B` is fresh to `H`: per-feed
-permission is enough for facts. With `H` the relevant facts and the givens'
-ancestors, in the store's order, the read is a function of them alone. -/
-theorem reads_relevant {P : Policy} {p : Proof} {u : Option User} {H B : Graph} (hb : p.bound = true)
-    (hd : P.distributes u p (H ++ B) = true) (hf : Fresh H B)
-    (henv : Settled B (p.spec.bindGivens p.givens))
-    (hgiv : ∀ l ∈ p.spec.given, H.has (p.spec.bindGivens p.givens) l = true)
-    (hrel : ∀ x, P.Tupled (H ++ B) u x → Outside B x) :
-    ∀ r, p.spec.Reads H (p.spec.bindGivens p.givens) r ↔ p.spec.Reads (H ++ B) (p.spec.bindGivens p.givens) r := by
-  intro r
-  rw [← Specification.collapsed_reads (p.bound_iff.mp hb).2.1, ← Specification.collapsed_reads (p.bound_iff.mp hb).2.1]
-  refine feeds_cover_renamed (Specification.collapsed_wellFormed (p.bound_iff.mp hb).2.1)
-    (Specification.collapsed_rooted (p.bound_iff.mp hb).2.2.2) hf henv hgiv (fun id hid => hrel id ?_) r
-  obtain ⟨f, hf', hid⟩ := List.mem_flatMap.mp hid
-  obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
-  simp only [Policy.distributes, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, Proof.feeds, List.mem_map,
-    forall_exists_index, and_imp, forall_apply_eq_imp_iff₂] at hd
-  obtain ⟨R, hR, hc⟩ := hd.2 f hf'
-  obtain ⟨_, _, γ, hγ, _⟩ := Rule.covers_sound hc
-  exact covers_tupled hR hc (tuples_feedProof hb hf' (canonical_of_correspondences hγ).1 ht) hid
 
 /-! ## T7: a rule's own feeds -/
 
@@ -314,14 +311,14 @@ theorem Rule.names_congr {R : Rule} {a b : Env} (h : ∀ l ∈ R.share.given, a 
     R.names g u a = R.names g u b := by
   simp only [Rule.names, Rule.userProof, mapM_congr_mem h]
 
-/-- **T7, own feeds.** A feed of any connected writing of a rule
-(`Rule.writingFeeds`), requested, bound, with facts of its givens under
+/-- **T7, own feeds.** A feed of a rule (`Rule.feeds`: joined, of its
+share specification's feed form), requested, bound, with facts of its givens under
 which the rule names `u`, is served to `u`, when the feed is canonical and
 uses every given of the share specification, or the rule has no user query.
 The rule covers it through the established feed of its class
 (`Rule.covers_iff`, jinaga-spec#134). -/
 theorem feed_own {P : Policy} {r : Replicator} {R : Rule} (hR : R ∈ P.rules) {f' : Specification}
-    (hf : f' ∈ R.writingFeeds) (hc : f'.canonical = true) {u : Option User} {a : Env} (hn : R.names r.store u a = true)
+    (hf : f' ∈ R.feeds) (hc : f'.canonical = true) {u : Option User} {a : Env} (hn : R.names r.store u a = true)
     (huse : R.user = none ∨ ∀ l ∈ R.share.given, l.name ∈ f'.usedGiven.map (·.name))
     {givens : List FactId} (hb : ({ spec := f', givens } : Proof).bound = true)
     (hgiv : ∀ l ∈ f'.usedGiven, f'.bindGivens givens l.name = a l.name) :

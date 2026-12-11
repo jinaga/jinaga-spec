@@ -1,5 +1,7 @@
 import JinagaSpec.Proofs.Serve
 import JinagaSpec.Proofs.ContentHold
+import JinagaSpec.Proofs.PlaceGivens
+import JinagaSpec.Proofs.FeedFormTracks
 
 /-!
 # Projection independence (jinaga-spec#88, T5)
@@ -135,11 +137,13 @@ theorem Specification.collapse_erase (s : Specification) : s.erase.collapse = s.
 theorem Specification.collapsed_erase (s : Specification) : s.erase.collapsed = s.collapsed.erase := by
   rw [Specification.collapsed, Specification.collapsed, withDistinctLabels_erase, Specification.collapse_erase]
 
+/-- Feeds, either cut, ignore fact, field and hash projections. -/
+theorem buildFeedsBy_erase (dep : Bool) (s : Specification) : buildFeedsBy dep s.erase = buildFeedsBy dep s := by
+  have h := funext (Projection.projectionFeeds_erase dep s.projection)
+  simp only [buildFeedsBy, Specification.erase, h]; rfl
+
 theorem Specification.feeds_erase (s : Specification) : s.erase.feeds = s.feeds := by
-  rw [Specification.feeds, Specification.feeds, withDistinctLabels_erase, buildFeeds, buildFeedsBy, buildFeedsBy]
-  simp only [Specification.erase]
-  rw [funext (Projection.projectionFeeds_erase _ (withDistinctLabels s).projection)]
-  rfl
+  simp only [Specification.feeds, dependentFeeds, withDistinctLabels_erase, buildFeedsBy_erase]
 
 
 /-! ## The content decision reads a descendant through its givens and matches -/
@@ -225,15 +229,175 @@ theorem decisions_key {R R' : Rule} (hu : R.user = R'.user) (hgv : R.share.given
 dropped. Its user query is kept: it projects the user. -/
 def Rule.erase (R : Rule) : Rule := { R with share := R.share.erase }
 
-/-- A rule's writing feeds are its erasure's: its writings drop the fact,
-field and hash projections already. -/
-theorem Rule.writingFeeds_erase (R : Rule) : R.erase.writingFeeds = R.writingFeeds := by
-  simp only [Rule.writingFeeds, Rule.connectedWritings, Specification.writings, Specification.normalize, Rule.erase,
-    Specification.erase, Projection.erase_erase]
+theorem Projection.labels_erase : ∀ p : Projection, p.erase.labels = []
+  | .fact _ => rfl
+  | .composite cs => by
+    rw [Projection.erase]
+    induction cs with
+    | nil => rfl
+    | cons c cs ih =>
+      cases c <;> simp_all [Component.eraseList, Projection.labels, Component.labels]
 
-/-- A rule's established feeds are its erasure's. -/
-theorem Rule.established_erase (R : Rule) : R.erase.established = R.established := by
-  simp only [Rule.established, Rule.writingFeeds_erase]
+theorem Projection.labels_erase_paths : ∀ (p : Projection), ∀ y ∈ p.erase.paths, y.2.labels = []
+  | p, y, hy => by
+    rcases mem_paths.1 hy with rfl | ⟨c, hc, z, hz, rfl⟩
+    · exact Projection.labels_erase p
+    · rw [Projection.children_erase] at hc
+      obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 hc
+      exact Projection.labels_erase_paths c0.2 z hz
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children hc0
+
+/-- Each descendant of `s` with its projections erased is one of `s`'s, its
+given and matches unchanged and its projection naming no label. -/
+theorem Specification.descendants_erase_shape (s : Specification) :
+    ∀ d ∈ s.erase.descendants, ∃ d0 ∈ s.descendants, d.given = d0.given ∧ d.matchList = d0.matchList ∧
+      d.projection.labels = [] := fun d hd => by
+  obtain ⟨d0, hd0, e⟩ := List.mem_map.1 (s.descendants_erase ▸ List.mem_map_of_mem (f := fun d : Specification => (d.given, d.matchList)) hd)
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hd
+  exact ⟨d0, hd0, (Prod.mk.inj e).1.symm, (Prod.mk.inj e).2.symm, Projection.labels_erase_paths _ y hy⟩
+
+/-- Erasing projections keeps every descendant well formed. -/
+theorem Specification.wellFormed_erase {s : Specification} (hs : ∀ d ∈ s.descendants, WellFormed d) :
+    ∀ d ∈ s.erase.descendants, WellFormed d := fun d hd' => by
+  obtain ⟨d0, hd0, hg, hm, hl⟩ := s.descendants_erase_shape d hd'
+  have w := hs d0 hd0
+  exact ⟨hg ▸ w.givensOrdinary, hg ▸ hm ▸ w.inScope, hg ▸ hm ▸ w.wellNamed, fun x hx => by simp [hl] at hx⟩
+
+/-- Erasing projections keeps every descendant well formed, as the check reads it. -/
+theorem isWellFormedDeep_erase {s : Specification} (h : isWellFormedDeep s = true) : isWellFormedDeep s.erase = true :=
+  (isWellFormedDeep_iff _).2 (Specification.wellFormed_erase ((isWellFormedDeep_iff _).1 h))
+
+/-- Erasing projections keeps the matches of every descendant. -/
+theorem isRootedDeep_erase (s : Specification) : isRootedDeep s.erase = isRootedDeep s := by
+  have h := congrArg (List.map Prod.snd) s.descendants_erase
+  have e : ∀ l : List Specification, (l.all fun x => isRootedMatches x.matchList) = (l.map (·.matchList)).all isRootedMatches :=
+    fun l => by simp [List.all_map, Function.comp_def]
+  simp only [List.map_map, Function.comp_def] at h
+  simp only [isRootedDeep, e, h]
+
+/-! ## Placement and erasure -/
+
+mutual
+  theorem placeProjection_erase : ∀ p : Projection, placeProjection p.erase = (placeProjection p).erase
+    | .fact _ => rfl
+    | .composite cs => by simp only [Projection.erase, placeProjection, placeComponents_erase cs]
+  theorem placeComponents_erase :
+      ∀ cs : List Component, placeComponents (Component.eraseList cs) = Component.eraseList (placeComponents cs)
+    | [] => rfl
+    | .specification n ms p :: cs => by
+      simp only [Component.eraseList, placeComponents, placeProjection_erase p, placeComponents_erase cs]
+    | .fact .. :: cs | .field .. :: cs | .hash .. :: cs => by
+      simp only [Component.eraseList, placeComponents, placeComponents_erase cs]
+end
+
+theorem Specification.place_erase (s : Specification) : s.erase.place = s.place.erase := by
+  simp only [Specification.place, Specification.erase, placeProjection_erase]
+
+/-- The first `k` labels free of `used` read only which labels `used` holds. -/
+theorem freshLabels_congr {u u' : List Name} (h : ∀ x, x ∈ u ↔ x ∈ u') (k : Nat) : freshLabels u k = freshLabels u' k := by
+  have ext : ∀ (v : List Name) (j : Nat), ((givenCandidates (v.length + k + j)).filter (!v.contains ·)).take k =
+      freshLabels v k := fun v j => by
+    have hc : givenCandidates (v.length + k + j) =
+        givenCandidates (v.length + k) ++ (List.range j).map fun i => s!"given{v.length + k + i + 2}" := by
+      simp [givenCandidates, List.range_add, List.map_map, Function.comp_def]
+    have hl : k ≤ ((givenCandidates (v.length + k)).filter (!v.contains ·)).length := by
+      have := length_freshLabels v k
+      simp only [freshLabels, List.length_take] at this
+      omega
+    rw [hc, List.filter_append, List.take_append_of_le_length hl]; rfl
+  have hp : (fun x => !u.contains x) = fun x => !u'.contains x := funext fun x =>
+    congrArg (!·) (Bool.eq_iff_iff.2 (by simp only [List.contains_iff_mem]; exact h x))
+  rw [← ext u u'.length, ← ext u' u.length, hp, show u.length + k + u'.length = u'.length + k + u.length by omega]
+
+theorem mem_allLabelsList {y : Name} : ∀ {cs : List Component}, y ∈ Component.allLabelsList cs ↔ ∃ c ∈ cs, y ∈ c.allLabels
+  | [] => by rw [Component.allLabelsList]; simp
+  | c :: cs => by rw [Component.allLabelsList]; simp [mem_allLabelsList (cs := cs)]
+
+theorem mem_eraseList {n : Name} {ms : List Match} {q : Projection} : ∀ {cs : List Component},
+    .specification n ms q ∈ cs → .specification n ms q.erase ∈ Component.eraseList cs
+  | [], h => absurd h List.not_mem_nil
+  | c :: cs, h => by
+    rcases List.mem_cons.mp h with rfl | h'
+    · simp [Component.eraseList]
+    · cases c <;> simp [Component.eraseList, mem_eraseList h']
+
+/-- Every label a projection names is named by its erasure or projected
+along one of its paths. -/
+theorem allLabels_projected : ∀ (p : Projection) {y : Name}, y ∈ p.allLabels →
+    y ∈ p.erase.allLabels ∨ ∃ x ∈ p.paths, y ∈ x.2.labels
+  | .fact l, y, h => .inr ⟨([], .fact l), mem_paths.mpr (.inl rfl), by simpa [Projection.allLabels, Projection.labels] using h⟩
+  | .composite cs, y, h => by
+    obtain ⟨c, hc, hy⟩ := mem_allLabelsList.mp h
+    have hin : ∀ {n ms q}, Component.specification n ms q ∈ cs → y ∈ declaredInMatches ms ∨ y ∈ usedInMatches ms ∨
+        y ∈ q.erase.allLabels → y ∈ (Projection.composite cs).erase.allLabels := fun hc' h' => by
+      simp only [Projection.erase, Projection.allLabels]
+      exact mem_allLabelsList.mpr ⟨_, mem_eraseList hc', by simpa [Component.allLabels] using h'⟩
+    cases c with
+    | specification n ms q =>
+      simp only [Component.allLabels, List.mem_append] at hy
+      rcases hy with (hy | hy) | hy
+      · exact .inl (hin hc (.inl hy))
+      · exact .inl (hin hc (.inr (.inl hy)))
+      · have hch : (ms, q) ∈ (Projection.composite cs).children := by
+          simp only [Projection.children, List.mem_filterMap]; exact ⟨_, hc, rfl⟩
+        rcases allLabels_projected q hy with h' | ⟨x, hx, hl⟩
+        · exact .inl (hin hc (.inr (.inr h')))
+        · exact .inr ⟨_, mem_paths.mpr (.inr ⟨_, hch, x, hx, rfl⟩), hl⟩
+    | _ =>
+      exact .inr ⟨([], _), mem_paths.mpr (.inl rfl), by
+        simp only [Projection.labels, List.mem_flatMap]; exact ⟨_, hc, by simpa [Component.labels, Component.allLabels] using hy⟩⟩
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children hch
+
+/-- **Erasing projections keeps the labels a placed specification names**,
+when its placed form's descendants are well formed: a projected label is in
+scope, so a given, a match of the level or a match on its path. -/
+theorem Specification.labels_erase {t : Specification} (hwf : ∀ d ∈ t.liftGivens.descendants, WellFormed d) (y : Name) :
+    y ∈ t.erase.labels ↔ y ∈ t.labels := by
+  simp only [mem_labels, Specification.erase]
+  refine ⟨fun h => h.imp_right (Or.imp_right (Or.imp_right (allLabels_erase _ y))), fun h => ?_⟩
+  rcases h with h | h | h | hy
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl h))
+  rcases allLabels_projected _ hy with h | ⟨x, hx, hl⟩
+  · exact .inr (.inr (.inr h))
+  have hd : (⟨t.given, t.liftGivens.matchList ++ x.1, x.2⟩ : Specification) ∈ t.liftGivens.descendants :=
+    mem_descendants hx
+  rcases (hwf _ hd).projected y hl with h | h
+  · exact .inl h
+  simp only [List.map_append, List.mem_append] at h
+  rcases h with h | h
+  · simp only [Specification.liftGivens, List.map_append, List.map_map, List.mem_append, List.mem_map,
+      Function.comp_def, gateMatch, Prod.exists] at h
+    rcases h with ⟨l, z, hz, rfl⟩ | ⟨m, hm, rfl⟩
+    · exact absurd (mem_labels.mpr (.inr (.inr (.inr hy)))) (freshLabels_fresh (List.of_mem_zip hz).2)
+    · exact .inr (.inl (names_sub_declaredIn (List.mem_map_of_mem (f := (·.unknown.name)) hm)))
+  · have hm : x.1 ∈ t.projection.erase.paths.map (·.1) := by
+      rw [Projection.paths_erase]; exact List.mem_map_of_mem hx
+    obtain ⟨x', hx', he⟩ := List.mem_map.mp hm
+    exact .inr (.inr (.inr (allLabels_path _ hx' (.inl (he ▸ names_sub_declaredIn h)))))
+
+/-- **Placement commutes with erasing projections**, for a specification
+whose placed form's descendants are well formed (`Rule.Placeable`). -/
+theorem Specification.placeGivens_erase {s : Specification} (hwf : ∀ d ∈ s.placeGivens.descendants, WellFormed d) :
+    s.erase.placeGivens = s.placeGivens.erase := by
+  have hl := freshLabels_congr (Specification.labels_erase hwf)
+  simp only [Specification.placeGivens, Specification.place_erase, Specification.liftGivens, hl]
+  rfl
+
+/-- A rule's established feeds are its erasure's, for a rule whose share
+specification can be placed (`Rule.Placeable`), as the loader asks
+(`Policy.placeable_of_isValid`). -/
+theorem Rule.established_erase {R : Rule} (hp : R.isPlaceable = true) : R.erase.established = R.established := by
+  have he := Specification.placeGivens_erase ((isWellFormedDeep_iff _).1 (by
+    simp only [Rule.isPlaceable, Bool.and_eq_true] at hp; exact hp.1))
+  have hp' : R.erase.isPlaceable = true := by
+    simp only [Rule.isPlaceable, Rule.erase, he, Bool.and_eq_true] at hp ⊢
+    exact ⟨isWellFormedDeep_erase hp.1, by rw [isRootedDeep_erase]; exact hp.2⟩
+  simp only [Rule.established, Rule.feeds, Rule.cut, hp, hp', ite_true]
+  simp only [Specification.feedForm, Rule.erase, he, Specification.collapsed_erase, Specification.feeds_erase]
 
 /-- `decisions_key` for a proof and its erasure. -/
 theorem decisions_proof_erase (R : Rule) (p : Proof) (g : Graph) (u : Option User) (key : FactId) :
@@ -286,16 +450,22 @@ theorem reactive_erase {P : Policy} (u : Option User) (p : Proof) (g : Graph) :
 
 /-- **T5, feeds.** Whether a rule covers a feed, and so the fact read's
 distribution check, does not depend on the fact, field and hash projections of
-the proof or of the rules' share specifications. -/
-theorem distributes_erase {P : Policy} (u : Option User) (p : Proof) (g : Graph) :
+the proof or of the rules' share specifications, for a proof whose placed
+form's descendants are well formed, as a bound proof's are, and rules that
+can be placed, as the loader asks. -/
+theorem distributes_erase {P : Policy} (u : Option User) (p : Proof) (g : Graph)
+    (hwf : ∀ d ∈ p.spec.placeGivens.descendants, WellFormed d) (hR : ∀ R ∈ P.rules, R.isPlaceable = true) :
     P.distributes u { p with spec := p.spec.erase } g = P.distributes u p g ∧
       ({ P with rules := P.rules.map Rule.erase } : Policy).distributes u p g = P.distributes u p g := by
   refine ⟨?_, ?_⟩
   · have hf : ({ p with spec := p.spec.erase } : Proof).feeds = p.feeds := by
-      simp only [Proof.feeds, Specification.collapsed_erase, Specification.feeds_erase]; rfl
+      simp only [Proof.feeds, Specification.feedForm, Specification.placeGivens_erase hwf, Specification.collapsed_erase,
+        Specification.feeds_erase]; rfl
     simp only [Policy.distributes, hf]
-  · simp only [Policy.distributes, List.any_map, Function.comp_def, Rule.covers, Rule.assignments, Rule.candidates,
-      Rule.established_erase]
+  · simp only [Policy.distributes, List.any_map, Function.comp_def]
+    congr 1
+    refine all_congr_mem fun f _ => any_congr_mem fun R hR' => ?_
+    simp only [Rule.covers, Rule.assignments, Rule.candidates, Rule.established_erase (hR R hR')]
     rfl
 
 /-- **T5, the feed endpoint.** A feed request whose specification differs

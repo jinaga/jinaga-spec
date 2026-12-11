@@ -9,10 +9,12 @@ A specification's meaning, the solutions of its matches, does not depend on
 the order its matches are written in, as long as the scope allows it, nor on
 the order of each match's conditions (jinaga-spec#94). Its feeds do: a feed is
 cut at a negative condition, and holds the matches written before it
-(`Feeds.lean`). So a rule's feeds are not those of the order it happens to be
-written in, but those of every order it could be written in
-(`Rule.writingFeeds`, `Content.lean`), and two writings of a rule have the same
-feeds by construction.
+(`Feeds.lean`). Until jinaga-spec#165 T15 a rule's feeds were those of every
+order it could be written in, cut as written; they are now its placed,
+collapsed form cut at what each condition depends on (`Rule.feeds`,
+`Content.lean`), which no order of writing changes up to keys
+(`Specification.feeds_reorders`). The writings are kept to state theorem 5
+(`dependentFeeds_written`) and to check the vectors' other orders.
 
 **A writing** of a specification (`Specification.writings`) is the
 specification with

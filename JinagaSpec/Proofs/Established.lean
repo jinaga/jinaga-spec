@@ -5,10 +5,10 @@ import JinagaSpec.Proofs.Collapse
 # Established feeds (jinaga-spec#134)
 
 What the established feeds are, and that a request decided against them
-admits what the rule's writing feeds admit.
+admits what the rule's feeds admit.
 
 * **The set** (`Rule.established_spec`): every established feed is a
-  canonical writing feed; every canonical writing feed is one established
+  canonical feed; every canonical feed is one established
   feed (`Specification.SameFeed`: the same used givens, and equivalent with
   each given paired with itself); and no two established feeds are one.
 * **The counts check never refuses an equivalence**
@@ -18,12 +18,12 @@ admits what the rule's writing feeds admit.
 * **Admission** (`Rule.mem_assignments`, `Rule.covers_iff`,
   `Rule.covers_iff_equiv`, `Rule.shares_iff`): the assignments a request
   tries are exactly those of every correspondence, every `γ`, to every
-  writing feed. So a rule covers a feed exactly when some writing feed is
+  feed. So a rule covers a feed exactly when some feed is
   equivalent to it under some bijection `γ` of the givens (`Form.EquivUnder`)
   under whose assignment the rule names the reader.
 
 One established feed relates a requested feed under the same correspondences
-as any writing feed of its class (`Specification.SameFeed.correspondences`):
+as any feed of its class (`Specification.SameFeed.correspondences`):
 their keys agree inside any order of the givens, so the key comparison of
 `Specification.correspondences` composes.
 -/
@@ -87,14 +87,14 @@ theorem establish_spec (fs : List Specification) :
       hk ((Specification.feedKey_eq_iff (hmem _ he).2 (hmem _ he').2).2 hs)
 
 /-- **The established set** (jinaga-spec#134): every established feed is a
-canonical writing feed of the rule; every canonical writing feed is one
+canonical feed of the rule; every canonical feed is one
 established feed (`Specification.SameFeed`); and no two established feeds are
-one. A writing feed that is not canonical corresponds to no feed. -/
+one. A feed that is not canonical corresponds to no feed. -/
 theorem Rule.established_spec (R : Rule) :
-    (∀ e ∈ R.established, e ∈ R.writingFeeds ∧ e.canonical = true) ∧
-      (∀ f ∈ R.writingFeeds, f.canonical = true → ∃ e ∈ R.established, e.SameFeed f) ∧
+    (∀ e ∈ R.established, e ∈ R.feeds ∧ e.canonical = true) ∧
+      (∀ f ∈ R.feeds, f.canonical = true → ∃ e ∈ R.established, e.SameFeed f) ∧
       R.established.Pairwise fun e e' => ¬e.SameFeed e' :=
-  establish_spec R.writingFeeds
+  establish_spec R.feeds
 
 /-! ## The counts check -/
 
@@ -281,16 +281,16 @@ theorem correspondences_candidatesIn {fs : List Specification} {f : Specificatio
     have hγ' := hs.correspondences hγ
     exact ⟨e, mem_candidatesIn he hγ', hγ'⟩
 
-/-- `correspondences_candidatesIn` for a rule: those to every writing feed. -/
+/-- `correspondences_candidatesIn` for a rule: those to every feed. -/
 theorem Rule.correspondences_candidates {R : Rule} {f : Specification} {γ : List (Name × Name)} :
-    (∃ e ∈ R.candidates f, γ ∈ f.correspondences e) ↔ ∃ f' ∈ R.writingFeeds, γ ∈ f.correspondences f' :=
+    (∃ e ∈ R.candidates f, γ ∈ f.correspondences e) ↔ ∃ f' ∈ R.feeds, γ ∈ f.correspondences f' :=
   correspondences_candidatesIn
 
 /-- **The assignments a request tries** are exactly those of every
-correspondence, every `γ`, of the feed to every writing feed of the rule. -/
+correspondence, every `γ`, of the feed to every feed of the rule. -/
 theorem Rule.mem_assignments {R : Rule} {f : Proof} {a : Env} :
     a ∈ R.assignments f ↔
-      ∃ f' ∈ R.writingFeeds, ∃ γ ∈ f.spec.correspondences f', a = assignment γ (f.spec.bindGivens f.givens) := by
+      ∃ f' ∈ R.feeds, ∃ γ ∈ f.spec.correspondences f', a = assignment γ (f.spec.bindGivens f.givens) := by
   simp only [Rule.assignments, requestCorrespondences_eq, List.mem_flatMap, List.mem_map]
   constructor
   · rintro ⟨e, he, γ, hγ, rfl⟩
@@ -301,10 +301,10 @@ theorem Rule.mem_assignments {R : Rule} {f : Proof} {a : Env} :
     exact ⟨e, he, γ, hγ, rfl⟩
 
 /-- **Admission** (jinaga-spec#134): the rule covers the feed for `u` on `g`
-exactly when some writing feed of the rule corresponds to it, under some
+exactly when some feed of the rule corresponds to it, under some
 `γ`, and the rule names `u` under the assignment `γ` fixes. -/
 theorem Rule.covers_iff {R : Rule} {u : Option User} {f : Proof} {g : Graph} :
-    R.covers u f g = true ↔ ∃ f' ∈ R.writingFeeds, ∃ γ ∈ f.spec.correspondences f',
+    R.covers u f g = true ↔ ∃ f' ∈ R.feeds, ∃ γ ∈ f.spec.correspondences f',
       R.names g u (assignment γ (f.spec.bindGivens f.givens)) = true := by
   simp only [Rule.covers, List.any_eq_true, Rule.mem_assignments]
   constructor
@@ -312,11 +312,11 @@ theorem Rule.covers_iff {R : Rule} {u : Option User} {f : Proof} {g : Graph} :
   · rintro ⟨f', hf', γ, hγ, hn⟩; exact ⟨_, ⟨f', hf', γ, hγ, rfl⟩, hn⟩
 
 /-- **Admission, by isomorphism**: the rule covers the feed for `u` on `g`
-exactly when some writing feed of the rule and the feed are canonical, and
+exactly when some feed of the rule and the feed are canonical, and
 equivalent (`Form.EquivUnder`) under some bijection `γ` of their used givens
 that keeps types, under whose assignment the rule names `u`. -/
 theorem Rule.covers_iff_equiv {R : Rule} {u : Option User} {f : Proof} {g : Graph} :
-    R.covers u f g = true ↔ ∃ f' ∈ R.writingFeeds, f.spec.canonical = true ∧ f'.canonical = true ∧
+    R.covers u f g = true ↔ ∃ f' ∈ R.feeds, f.spec.canonical = true ∧ f'.canonical = true ∧
       ∃ γ ∈ bijections f.spec.usedGiven f'.usedGiven, Form.EquivUnder γ f.spec.form f'.form ∧
         R.names g u (assignment γ (f.spec.bindGivens f.givens)) = true := by
   simp only [Rule.covers_iff, mem_correspondences]
@@ -338,18 +338,18 @@ theorem sharesIn_establish_iff {fs : List Specification} {f : Specification} :
     obtain ⟨e, he, hγ⟩ := correspondences_candidatesIn.2 ⟨f', hf', hγ⟩
     exact ⟨e, he, γ, hγ⟩
 
-/-- The shape test: some writing feed of the rule is one with `f`. -/
+/-- The shape test: some feed of the rule is one with `f`. -/
 theorem Rule.shares_iff {R : Rule} {f : Specification} :
-    R.shares f = true ↔ ∃ f' ∈ R.writingFeeds, f.equivalent f' = true :=
+    R.shares f = true ↔ ∃ f' ∈ R.feeds, f.equivalent f' = true :=
   sharesIn_establish_iff
 
 /-- **The distribution check over the established feeds**
 (`Policy.distributes`, the fact read and the feed endpoint): the proof has a
-feed, and each feed corresponds, under some `γ`, to a writing feed of some
+feed, and each feed corresponds, under some `γ`, to a feed of some
 rule that names `u` under the assignment `γ` fixes. Different feeds may be
 covered by different rules. -/
 theorem Policy.distributes_iff {P : Policy} {u : Option User} {p : Proof} {g : Graph} :
-    P.distributes u p g = true ↔ p.feeds ≠ [] ∧ ∀ f ∈ p.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.writingFeeds,
+    P.distributes u p g = true ↔ p.feeds ≠ [] ∧ ∀ f ∈ p.feeds, ∃ R ∈ P.rules, ∃ f' ∈ R.feeds,
       ∃ γ ∈ f.spec.correspondences f', R.names g u (assignment γ (f.spec.bindGivens f.givens)) = true := by
   simp only [Policy.distributes, Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff, List.all_eq_true,
     List.any_eq_true, Rule.covers_iff]

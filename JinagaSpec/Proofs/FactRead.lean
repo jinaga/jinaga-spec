@@ -161,7 +161,7 @@ theorem readFacts_authorized {P : Policy} {r : Replicator} (h : r.readFacts P u 
 
 /-- **No feeds, no read.** A bound proof with no feeds is refused with 403,
 whoever reads it and whatever the rules. -/
-theorem readFacts_feedless {P : Policy} {r : Replicator} (hf : p.spec.collapsed.feeds = []) (hb : p.bound = true) :
+theorem readFacts_feedless {P : Policy} {r : Replicator} (hf : p.spec.feedForm.feeds = []) (hb : p.bound = true) :
     r.readFacts P u p = .forbidden := by
   simp [readFacts_bound hb, Policy.shares, Proof.feeds, hf]
 

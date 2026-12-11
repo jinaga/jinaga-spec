@@ -33,7 +33,7 @@ namespace JinagaSpec
 
 /-- A read's feeds, in the order the walk yields them: `Proof.feeds`
 (`Proof.walkFeeds_eq`), built only as far as admission reads them. -/
-def Proof.walkFeeds (p : Proof) : List Proof := (JinagaSpec.walkFeeds (withDistinctLabels p.spec.collapsed)).map p.feedProof
+def Proof.walkFeeds (p : Proof) : List Proof := (walkFeedsBy true (withDistinctLabels p.spec.feedForm)).map p.feedProof
 
 /-- How many of `fs` are checked, in order, to decide whether `ok` holds of
 every one: up to and including the first it refuses, or all of them. -/

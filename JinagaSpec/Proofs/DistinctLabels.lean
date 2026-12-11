@@ -845,46 +845,85 @@ theorem renameProjection_paths : ∀ (p : Projection) (ρ : Name → Name) (D T 
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children hc
 
-/-- **Each descendant has a renamed descendant that binds the same facts.**
-A descendant of a specification whose descendants are well formed has a
-descendant of the renamed specification whose solutions, on every graph,
-bind the same facts to unknowns. -/
-theorem withDistinctLabels_descendant {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d)
-    {d : Specification} (hd : d ∈ s.descendants) :
-    ∃ d' ∈ (withDistinctLabels s).descendants, ∀ (g : Graph) (env : Env) (key : FactId),
-      (∃ σ ∈ evalMatches g env d.matchList, ∃ m ∈ d.matchList, σ m.unknown.name = some key) ↔
-        ∃ σ ∈ evalMatches g env d'.matchList, ∃ m ∈ d'.matchList, σ m.unknown.name = some key := by
+/-- **`d'` tracks `d` while `P` holds**: under a renaming that takes the
+unknowns of `d` to unknowns of `d'`, every solution of either, on a graph and
+from an environment for which `P` holds, has a solution of the other that
+binds those unknowns to the same facts. -/
+def Tracks (P : Graph → Env → Prop) (d d' : Specification) : Prop :=
+  ∃ ρ : Name → Name, (∀ n ∈ names d.matchList, ρ n ∈ names d'.matchList) ∧
+    ∀ g env, P g env → Alike (names d.matchList) ρ (evalMatches g env d.matchList) (evalMatches g env d'.matchList)
+
+theorem Tracks.trans {P : Graph → Env → Prop} {d d' d'' : Specification} (h1 : Tracks P d d') (h2 : Tracks P d' d'') :
+    Tracks P d d'' := by
+  obtain ⟨ρ, hρ, h1⟩ := h1
+  obtain ⟨ρ', hρ', h2⟩ := h2
+  refine ⟨ρ' ∘ ρ, fun n hn => hρ' _ (hρ n hn), fun g env hP => ⟨fun σ hσ => ?_, fun σ'' hσ'' => ?_⟩⟩
+  · obtain ⟨σ', hσ', hc⟩ := (h1 g env hP).1 σ hσ
+    obtain ⟨σ'', hσ'', hc'⟩ := (h2 g env hP).1 σ' hσ'
+    exact ⟨σ'', hσ'', fun x hx => (hc x hx).trans (hc' _ (hρ x hx))⟩
+  · obtain ⟨σ', hσ', hc'⟩ := (h2 g env hP).2 σ'' hσ''
+    obtain ⟨σ, hσ, hc⟩ := (h1 g env hP).2 σ' hσ'
+    exact ⟨σ, hσ, fun x hx => (hc x hx).trans (hc' _ (hρ x hx))⟩
+
+theorem Tracks.mono {P Q : Graph → Env → Prop} {d d' : Specification} (h : Tracks Q d d')
+    (hPQ : ∀ g env, P g env → Q g env) : Tracks P d d' :=
+  let ⟨ρ, hρ, hal⟩ := h; ⟨ρ, hρ, fun g env hP => hal g env (hPQ g env hP)⟩
+
+/-- Two descendants with the same unknowns and the same solutions track each other. -/
+theorem Tracks.of_mem {P : Graph → Env → Prop} {d d' : Specification} (hn : names d'.matchList = names d.matchList)
+    (h : ∀ g env, P g env → ∀ σ, σ ∈ evalMatches g env d'.matchList ↔ σ ∈ evalMatches g env d.matchList) :
+    Tracks P d d' :=
+  ⟨id, fun n h' => hn ▸ h', fun g env hP => ⟨fun σ hσ => ⟨σ, (h g env hP σ).2 hσ, fun _ _ => rfl⟩,
+    fun σ hσ => ⟨σ, (h g env hP σ).1 hσ, fun _ _ => rfl⟩⟩⟩
+
+/-- **A tracked descendant binds what its tracker binds**: when `d'` tracks
+`d` on two graphs and has the same solutions on both, `d` binds an unknown to
+`key` on the second if it does on the first. -/
+theorem Tracks.binds {P : Graph → Env → Prop} {d d' : Specification} (h : Tracks P d d') {g g' : Graph} {env : Env}
+    (hP : P g env) (hP' : P g' env)
+    (he : ∀ σ, σ ∈ evalMatches g env d'.matchList ↔ σ ∈ evalMatches g' env d'.matchList) {key : FactId} :
+    (∃ σ ∈ evalMatches g env d.matchList, ∃ m ∈ d.matchList, σ m.unknown.name = some key) →
+      ∃ σ ∈ evalMatches g' env d.matchList, ∃ m ∈ d.matchList, σ m.unknown.name = some key := by
+  rintro ⟨σ, hσ, m, hm, hk⟩
+  obtain ⟨ρ, -, hal⟩ := h
+  have hmn : m.unknown.name ∈ names d.matchList := List.mem_map_of_mem hm
+  obtain ⟨σ', hσ', hc⟩ := (hal g env hP).1 σ hσ
+  obtain ⟨σ2, hσ2, hc2⟩ := (hal g' env hP').2 σ' ((he σ').1 hσ')
+  exact ⟨σ2, hσ2, m, hm, (hc2 _ hmn).trans ((hc _ hmn).symm.trans hk)⟩
+
+/-- **Each descendant has a renamed descendant that tracks it**, on every
+graph: a descendant of a specification whose descendants are well formed has
+a descendant of the renamed specification whose solutions bind the same facts
+to its unknowns, renamed. -/
+theorem withDistinctLabels_tracks {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d)
+    {d : Specification} (hd : d ∈ s.descendants) (P : Graph → Env → Prop) :
+    ∃ d' ∈ (withDistinctLabels s).descendants, Tracks P d d' := by
   rw [descendants_wellFormed_iff] at h
   obtain ⟨-, h2, h3, h4⟩ := h
   obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hd
   rw [withDistinctLabels_eq]
   obtain ⟨x', hx', ρ', hsc, hal⟩ := renameProjection_paths s.projection _ _ _ _ (renameMatches_inv (inv_labelsOf s) _)
     (renameMatches_hygienic _ _ _ _ (hygienic_givens s)) h4 x hx
-  refine ⟨_, List.mem_map.mpr ⟨x', hx', rfl⟩, fun g env key => ?_⟩
   have hsa := renameMatches_scopeAfter id { taken := s.labelsOf, declared := s.given.map (·.name) } _ _ h3
   rw [hsa, List.map_id, ← scopeAfter_append, ← scopeAfter_append, scopeAfter_eq, scopeAfter_eq, List.map_append] at hsc
   have hnames := (List.append_inj' hsc (by simp)).1
   rw [List.map_reverse, List.reverse_inj] at hnames
+  have hin : ∀ n ∈ names (s.matchList ++ x.1), n ∈ scopeAfter (scopeAfter (s.given.map (·.name)) s.matchList) x.1 :=
+    fun n hn => by rw [← scopeAfter_append]; exact mem_scopeAfter.mpr (.inl hn)
+  refine ⟨_, List.mem_map.mpr ⟨x', hx', rfl⟩, ρ', fun n hn => hnames ▸ List.mem_map_of_mem hn, fun g env _ => ?_⟩
   have top := (renameMatches_eval g id _ _ s.matchList env env (inv_labelsOf s) (hygienic_givens s) h2 h3
     fun _ _ => rfl).exists_mem
   dsimp only
-  simp only [mem_evalMatches_append]
-  have hin : ∀ {m : Match}, m ∈ s.matchList ++ x.1 → m.unknown.name ∈ scopeAfter (scopeAfter (s.given.map (·.name)) s.matchList) x.1 :=
-    fun hm => by rw [← scopeAfter_append]; exact mem_scopeAfter.mpr (.inl (List.mem_map_of_mem hm))
+  simp only [Alike, mem_evalMatches_append]
   constructor
-  · rintro ⟨σ, ⟨τ, hτ, hσ⟩, m, hm, hk⟩
+  · rintro σ ⟨τ, hτ, hσ⟩
     obtain ⟨τ', hτ', hc⟩ := top.1 τ hτ
     obtain ⟨σ', hσ', hc'⟩ := (hal g τ τ' hc).1 σ hσ
-    have hmn : m.unknown.name ∈ names (s.matchList ++ x.1) := List.mem_map_of_mem hm
-    obtain ⟨m', hm', he⟩ := List.mem_map.mp (hnames ▸ List.mem_map_of_mem (f := ρ') hmn)
-    exact ⟨σ', ⟨τ', hτ', hσ'⟩, m', hm', he ▸ (hc' _ (hin hm)).symm.trans hk⟩
-  · rintro ⟨σ', ⟨τ', hτ', hσ'⟩, m', hm', hk⟩
+    exact ⟨σ', ⟨τ', hτ', hσ'⟩, fun n hn => hc' n (hin n hn)⟩
+  · rintro σ' ⟨τ', hτ', hσ'⟩
     obtain ⟨τ, hτ, hc⟩ := top.2 τ' hτ'
     obtain ⟨σ, hσ, hc'⟩ := (hal g τ τ' hc).2 σ' hσ'
-    have hmn : m'.unknown.name ∈ names _ := List.mem_map_of_mem hm'
-    obtain ⟨n, hn, he⟩ := List.mem_map.mp (hnames.symm ▸ hmn)
-    obtain ⟨m, hm, rfl⟩ := List.mem_map.mp hn
-    exact ⟨σ, ⟨τ, hτ, hσ⟩, m, hm, (hc' _ (hin hm)).trans (he ▸ hk)⟩
+    exact ⟨σ, ⟨τ, hτ, hσ⟩, fun n hn => hc' n (hin n hn)⟩
 
 /-! ## Rooted matches -/
 
