@@ -3093,6 +3093,8 @@ jinaga-spec#104, next.
 
 ### A rule's feeds are those of every writing of it (jinaga-spec#104, decided 2026-12-04)
 
+*Superseded by jinaga-spec#165 T15b: a rule's feeds are the joined feeds of its feed form, cut at what each condition depends on (`Rule.feeds`); no writing is enumerated. Kept as the record of the decision.*
+
 *Since #134 phase 2, `Rule.feeds`, the writing bound and its limit are
 deleted; a rule is read through its established feeds ("Established feeds",
 below). This section is the record of the #104 decision.*
@@ -5493,6 +5495,8 @@ specification as written:
   `Rule.fuelLeft`, also normalized every writing feed.)
 
 ### A policy is validated when it is loaded (jinaga-spec#101, decided 2026-12-04)
+
+*Since jinaga-spec#165 T15b the last check is `Rule.isPlaceable` (`notPlaceable`), not `Rule.isConnectable`.*
 
 jinaga-spec#92 proved T6 on the fact store under hypotheses that nothing
 checked: of the rules (for `admits_local` and `read_local`, since
@@ -8126,6 +8130,43 @@ nothing (`doubledGiven`).
 **Open.** That `placeGivens` keeps every descendant well formed, and
 apartness: `check-feeds mutants` checks it on every feed case, and no read
 of probe C lost it.
+
+### The switch: reads and rules cut alike, placed (jinaga-spec#165, T15b, 2026-12-11)
+
+Reads and rules are cut from the same form, `Specification.feedForm`
+(placed onto the givens, renamed apart, collapsed), at what each condition
+depends on. A rule keeps the joined feeds of its cut (`Rule.feeds`);
+Tupled reads all of it. `Proof.bound` checks the placed form. The written
+cut, the writings enumeration and the T13 candidates are gone from
+production; `docs/tiers.md`, T15b, lists what was deleted and why.
+
+* **Proved for production**: T6 (`binds_local` through
+  `Specification.feedForm_tracks`; `page_local`), T3 (`reads_relevant`), T5
+  (`distributes_erase`, `Rule.established_erase`, via
+  `Specification.placeGivens_erase`), and the rule side
+  (`Rule.shares_read_reorders`, `Policy.shares_read`). `binds_local` no
+  longer asks the share to be canonical: it follows each descendant of the
+  share through placement, lifting, renaming and collapse (`Tracks`).
+* **Decisions that changed** (established vectors, against the written
+  pair): gained `tagged-documents-tag-first-read`,
+  `placement-sprint-board-plan-last`, `placement-catalog-product-first`;
+  lost `dependent-product-only-when-cut-rule` and `placement-team-alerts`,
+  each for a product feed of a condition that names an unknown. The content
+  vector `rule-without-connected-order` now loads. On T14's probe C every
+  rule loads (425 before), `rand1.1` is newly bound, and no random read is
+  lost.
+* **Rejected**: placing one side only (gates on one side match nothing on
+  the other); dropping a whole rule for one product (as `isFeedable` dropped
+  a writing): it costs every feed of the rule for one product, and
+  `check-feeds mutants` catches it with a named vector.
+* **Not proved**: renaming invariance of the new cut (checked on the
+  renaming vectors); that placement keeps the placed form well formed and
+  rooted (checked by `isBindable`/`isPlaceable`; T15a proves it).
+* **jinaga.js**: it still cuts as written. The feed vectors did not change,
+  so no `jinagaMisses` entry was added. The five changed decisions are not
+  confirmed against jinaga.js's `DistributionEngine`: no runner exercises it
+  on the established vectors, so they are recorded as the spec's decisions,
+  not as divergences.
 
 ## Where the proof effort went
 
