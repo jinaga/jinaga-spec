@@ -163,12 +163,12 @@ structure CtxOK (G0 : List Name) (p : List Match × List (List Match)) : Prop wh
   fresh : ∀ x ∈ names p.1, x ∉ G0
   guards : ∀ ns ∈ p.2, ScopedMatches (G0 ++ names p.1) ns
 
-/-- **Each guard of a context has a witness context**: the context's own
-matches, some of them, then the guard's level, with fewer guards, each of the
-context's, and as a context without the level too. -/
+/-- **Each guard of a context has a witness context**: fewer of the context's
+matches, a context with some of its guards, then the guard's level, a context
+with some of those. -/
 def WitnessClosed (ctxs : List (List Match × List (List Match))) : Prop :=
   ∀ p ∈ ctxs, ∀ ns ∈ p.2, ∃ c gs, (c, gs) ∈ ctxs ∧ (∃ gs' ⊆ gs, (c ++ level ns, gs') ∈ ctxs) ∧ (∀ m ∈ c, m ∈ p.1) ∧
-    (∀ n ∈ gs, n ∈ p.2) ∧ gs.length < p.2.length
+    (∀ n ∈ gs, n ∈ p.2) ∧ c.length < p.1.length
 
 /-- The feed `F` passes the negative condition `ns` at each tuple at which
 its matches hold. -/
@@ -245,9 +245,9 @@ theorem witness_part {c L : List Match} {gs gs' : List (List Match)} (h1 : (c, g
   exact ⟨w'', hw''⟩
 
 /-- **Each guard of a context that passes on the part passes on `g`**, by
-induction on the number of guards: a witness on `g` that nothing cancels on
+induction on the number of matches: a witness on `g` that nothing cancels on
 the part lies in a witness context whose guards pass, so the part keeps it. -/
-theorem guards_part (hcl : WitnessClosed ctxs) : ∀ n, ∀ p ∈ ctxs, p.2.length < n → ∀ ρ ∈ evalMatches g env p.1,
+theorem guards_part (hcl : WitnessClosed ctxs) : ∀ n, ∀ p ∈ ctxs, p.1.length < n → ∀ ρ ∈ evalMatches g env p.1,
     (∀ ns ∈ p.2, Passes (g.part keep) ρ ns) → ∀ ns ∈ p.2, Passes g ρ ns
   | 0, _, _, h, _, _, _, _, _ => absurd h (Nat.not_lt_zero _)
   | n + 1, p, hp, hlt, ρ, hρ, hpass, ns, hns => by

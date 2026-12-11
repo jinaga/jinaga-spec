@@ -3579,8 +3579,8 @@ Each is settled by a vector or a `check-feeds mutants` assertion.
 
 * `withholds_of_backed`: if each context of `s` is hygienic (`CtxOK`: path
   conditions only, scoped, each label once and no given, its guards scoped
-  in it), each guard of a context has a witness context with fewer guards
-  (`WitnessClosed`), and each feed's labels and filters are backed by
+  in it), each guard of a context has a witness context with fewer matches
+  (`WitnessClosed`, by induction on the number of matches), and each feed's labels and filters are backed by
   contexts whose guards the feed passes at every tuple (`Backed`), with the
   feed scoped, binding each label once and no given, in the feed shape,
   then `Withholds s Fs`. The core is `feed_part`: a backed feed has the
@@ -3590,7 +3590,7 @@ Each is settled by a vector or a `check-feeds mutants` assertion.
   (`eval_part`, `walk_filter_eq`). The other shows a filter unwitnessed on
   the part is unwitnessed on the graph: a witness on the graph lies in a
   witness context, whose guards pass on the graph by induction on the
-  number of guards (`guards_part`), so the part keeps it
+  number of matches (`guards_part`), so the part keeps it
   (`witness_part`).
 * `withholds_of_checks`: `withholdChecks s Fs = true → Withholds s Fs`.
   The check decides each hypothesis above, with `Guards` replaced by the

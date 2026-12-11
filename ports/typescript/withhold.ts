@@ -135,7 +135,7 @@ export function backedBy(ctxs: Context[], F: Match[]): boolean {
 /** Each guard of a context has a witness context (`witnessClosed`). */
 export const witnessClosed = (ctxs: Context[]): boolean =>
     ctxs.every(p => p.guards.every(ns => ctxs.some(q =>
-        q.guards.length < p.guards.length && q.matches.every(m => p.matches.some(m2 => same(m2, m))) &&
+        q.matches.length < p.matches.length && q.matches.every(m => p.matches.some(m2 => same(m2, m))) &&
         q.guards.every(n => p.guards.some(n2 => same(n, n2))) &&
         ctxs.some(r => same(r.matches, [...q.matches, ...level(ns)]) && r.guards.every(n => q.guards.some(n2 => same(n, n2)))))));
 

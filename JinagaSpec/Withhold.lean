@@ -124,7 +124,7 @@ def withholdsOn (Fs : List Specification) (g : Graph) (env : Env) (keep : FactId
 `withholdChecks s Fs` decides a condition under which the feeds `Fs` withhold
 the details of every excluded entity of `s` on every graph
 (`withholds_of_checks`, `Proofs/Withhold.lean`): each context is hygienic,
-each guard of a context has a witness context with fewer guards, and each
+each guard of a context has a witness context with fewer matches, and each
 feed's labels and filters are backed by contexts whose guards it holds the
 states of. -/
 
@@ -147,12 +147,12 @@ def backedBy (ctxs : List (List Match × List (List Match))) (F : List Match) : 
           ctxs.any fun q => Match.beqList q.1 (p.1 ++ L) && q.2.all fun n => p.2.any (Match.beqList n)
       | _ => true
 
-/-- **Each guard of a context has a witness context**: some of the context's
-matches with fewer of its guards, a context, and the guard's level after
+/-- **Each guard of a context has a witness context**: fewer of the context's
+matches with some of its guards, a context, and the guard's level after
 them, a context with some of those guards. -/
 def witnessClosed (ctxs : List (List Match × List (List Match))) : Bool :=
   ctxs.all fun p => p.2.all fun ns => ctxs.any fun q =>
-    decide (q.2.length < p.2.length) && q.1.all (fun m => p.1.any (· == m)) &&
+    decide (q.1.length < p.1.length) && q.1.all (fun m => p.1.any (· == m)) &&
       q.2.all (fun n => p.2.any (Match.beqList n)) &&
       ctxs.any fun r => Match.beqList r.1 (q.1 ++ level ns) && r.2.all fun n => q.2.any (Match.beqList n)
 
