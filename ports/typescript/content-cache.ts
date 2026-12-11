@@ -2,7 +2,7 @@
 // line from JinagaSpec/ContentCache.lean.
 //
 // A decision is cached per user, proof (specification and givens) and content
-// key. Saving a fresh batch drops every entry whose decision it may change: for
+// key. A save drops every entry whose decision the facts it adds may change: for
 // some rule's own specification the decision runs (`Policy.keyProofs`) and the
 // key, or for some rule's user query (`Policy.userProofs`) and the user, some
 // specification or child specification has an inverse candidate
@@ -14,7 +14,10 @@
 // Proved: after any history of saves, uploads and reads, the cached store
 // answers every read as the uncached one does (`cached_read`), so every read,
 // cached or not, satisfies T4 at that moment (`cached_read_returned`).
-// The proof needs each batch to be fresh, which `save` checks (`accepts`).
+// The proof needs what a save adds to be fresh, which it is on the closed
+// store every history builds: a save adds only the facts the store does not
+// hold (`newIn`), and only if none collides with a stored fact (`accepts`,
+// `fresh_of_accepts`).
 //
 // The reactive hold (RR-6), ported from JinagaSpec/ContentHold.lean: `hold`
 // is a read that, while Reactive (`reactive`), waits up to a number of ticks
@@ -26,7 +29,7 @@
 // its deadline names answers 409, and a hold for 0 ticks gets 409 at once
 // (`held_expires`). Whether a read is held reads only the fact store (`held_noninterference`).
 
-import { ContentStore, accepts, bound, keyProofs, respond, userProofs } from "./content-store.ts";
+import { ContentStore, accepts, bound, keyProofs, newIn, respond, userProofs } from "./content-store.ts";
 import type { Fact, FactId, Proof, Reader, Response } from "./content-store.ts";
 import { bind, bindGivens, evalMatches, has } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
@@ -117,10 +120,11 @@ export class CachedContentStore extends ContentStore {
      * longer held (`Holding.step`).
      */
     save(batch: Fact[]): Answer[] {
-        if (!accepts(this.store, batch)) return [];
-        for (const [k, e] of [...this.cache]) if (this.invalidates(batch, e)) this.cache.delete(k);
+        const fresh = newIn(this.store, batch);
+        if (!accepts(this.store, fresh)) return [];
+        for (const [k, e] of [...this.cache]) if (this.invalidates(fresh, e)) this.cache.delete(k);
         const woken = new Set(this.held.filter(h =>
-            this.invalidates(batch, { user: h.user, proof: h.proof, key: h.key, admitted: false })));
+            this.invalidates(fresh, { user: h.user, proof: h.proof, key: h.key, admitted: false })));
         super.save(batch);
         const answered = this.held.filter(h => woken.has(h) && !this.holds(h.user, h.proof));
         this.held = this.held.filter(h => !answered.includes(h));

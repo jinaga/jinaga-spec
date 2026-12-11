@@ -699,7 +699,9 @@ def Replicator.read (P : Policy) (r : Replicator) (u : Option User) (key : FactI
     | some o => .ok o
 
 /-- The batch `B` is new to `g`: no fact of `g` has the id of a fact of `B`,
-or names one as a predecessor (`Fresh`, `Proofs/Fresh.lean`; `isFresh_iff`). -/
+or names one as a predecessor (`Fresh`, `Proofs/Fresh.lean`; `isFresh_iff`).
+A save does not check it: the batch it stores is fresh on every store a
+history builds (`Replicator.save_fresh`). -/
 def isFresh (g : Graph) (B : List Fact) : Bool :=
   B.all fun b => g.all fun x => x.id != b.id && x.predecessors.all (·.2 != b.id)
 
@@ -709,36 +711,40 @@ holds (`isClosed_iff`). -/
 def isClosed (g : Graph) (B : List Fact) : Bool :=
   B.all fun b => b.predecessors.all fun p => (g ++ B).any (·.id == p.2)
 
-/-- No two facts of `B` share an id (`isIdsUnique_iff`). A fact's id stands
-for its hash, so two different facts with one id would be a collision, and
-one fact listed twice would be stored twice. Nothing else keeps a batch from
-naming either. A real replicator stores each fact once: jinaga.js's
-`MemoryStore.save` skips a fact it already holds, including one earlier in
-the same batch, and stores the rest. The model takes the batch after that
-step, as it does for freshness (`Closed.fresh_new`): a save of a batch that
-still names a fact twice is refused whole, as one that names a stored fact
-is. -/
-def isIdsUnique (B : List Fact) : Bool := decide (B.map (·.id)).Nodup
+deriving instance DecidableEq for Fact
 
-/-- A save stores the batch `B` on `g` only if it is fresh and closed, and no
-two of its facts share an id: so no two facts of the store share an id
+/-- The facts of the batch `B` a save onto `g` stores: each fact `g` does not
+hold, once, in the order of `B`. jinaga.js's `MemoryStore.save` skips a fact
+it holds or has seen earlier in the batch, and stores the rest. -/
+def Graph.newIn (g : Graph) (B : List Fact) : List Fact := (B.filter (!g.contains ·)).eraseDups
+
+/-- No fact of `g` or `B` other than a fact of `B` has its id
+(`isIdsUnique_iff`). A fact's id stands for its hash, so two different facts
+with one id are a collision. -/
+def isIdsUnique (g : Graph) (B : List Fact) : Bool :=
+  B.all fun b => (g ++ B).all fun x => x.id != b.id || x == b
+
+/-- A save stores the facts `D` new to `g` only if each predecessor they name
+is stored or among them, and none collides with a stored fact or another of
+them: so the store holds each fact once, under its own id
 (`Replicator.run_nodup`). -/
-def Graph.accepts (g : Graph) (B : List Fact) : Bool := isFresh g B && isClosed g B && isIdsUnique B
+def Graph.accepts (g : Graph) (D : List Fact) : Bool := isClosed g D && isIdsUnique g D
 
 /-- What changes the replicator's state: a batch of facts saved through the
-normal path, or an upload. A read changes nothing. A batch is stored only if it
-is fresh, names no predecessor outside the store and the batch, and gives no
-id to two facts, and is otherwise ignored. So the store holds every predecessor of each fact it holds
-(`Replicator.run_closed`), and a batch from which a real replicator has
-dropped the facts it already stores is fresh (`Closed.fresh_new`). The fact
-store's own authorization is not modelled, so the theorems hold against every
-store. -/
+normal path, or an upload. A read changes nothing. A save stores the facts of
+the batch the store does not hold, each once (`Graph.newIn`), if they name no
+predecessor outside the store and themselves and no two different facts share
+an id; otherwise it stores nothing. So the store holds every predecessor of
+each fact it holds (`Replicator.run_closed`), each fact once
+(`Replicator.run_nodup`), and what a save adds is fresh
+(`Replicator.save_fresh`). The fact store's own authorization is not
+modelled, so the theorems hold against every store. -/
 inductive Event where
   | save (B : List Fact)
   | write (user : Option User) (key : FactId) (o : Bytes)
 
 def Replicator.step (P : Policy) (r : Replicator) : Event → Replicator
-  | .save B => if r.store.accepts B then { r with store := r.store ++ B } else r
+  | .save B => let D := r.store.newIn B; if r.store.accepts D then { r with store := r.store ++ D } else r
   | .write u key o => (r.write P u key o).1
 
 /-- The state after a history of events, from an empty replicator. -/

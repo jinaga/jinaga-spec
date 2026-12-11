@@ -25,7 +25,8 @@ import JinagaSpec.Proofs.Noninterference
   stream's page names is tupled then (T1, `feed_relevant`).
 * `stream_current`: after any history, each open stream's last answer is the
   page the feed endpoint gives now. Liveness and safety together, with no
-  hypothesis: a save the store accepts is fresh (`Replicator.save_fresh`).
+  hypothesis: on the closed store every history builds (`Streams.run_closed`),
+  what a save adds is fresh (`fresh_of_accepts`).
 -/
 namespace JinagaSpec
 
@@ -93,7 +94,7 @@ theorem stream_served {P : Policy} {s : Streams} {q : StreamRequest} {x : Subscr
     (ha : (x, resp) ∈ (s.step P q).2) : resp = (s.step P q).1.replicator.feed P x.user x.feed := by
   match q with
   | .event (.save B) =>
-    by_cases hB : s.replicator.store.accepts B
+    by_cases hB : s.replicator.store.accepts (s.replicator.store.newIn B)
     · simp only [Streams.step, hB, ite_true, List.mem_map, List.mem_filter, Prod.mk.injEq] at ha ⊢
       obtain ⟨y, -, rfl, rfl⟩ := ha
       rfl
@@ -114,12 +115,12 @@ theorem stream_relevant {P : Policy} {s : Streams} {q : StreamRequest} {x : Subs
 /-- **A woken stream is sent its page**: a fresh batch after which the page of
 `x`'s feed differs from the page before sends `x` the new page. -/
 theorem stream_sends {P : Policy} {s : Streams} {B : List Fact} {x : Subscription} (hx : x ∈ s.subs)
-    (hB : s.replicator.store.accepts B = true)
+    (hc : Closed s.replicator.store) (hB : s.replicator.store.accepts (s.replicator.store.newIn B) = true)
     (hd : ¬ ((s.step P (.event (.save B))).1.replicator.feed P x.user x.feed).Same
       (s.replicator.feed P x.user x.feed)) :
     (x, (s.step P (.event (.save B))).1.replicator.feed P x.user x.feed) ∈
       (s.step P (.event (.save B))).2 := by
-  have hw := feed_wakes (fresh_of_accepts hB) (by simp [Streams.step, hB, Replicator.step]) hd
+  have hw := feed_wakes (fresh_of_accepts hc hB) (by simp [Streams.step, hB, Replicator.step]) hd
   simp only [Streams.step, hB, ite_true, List.mem_map, List.mem_filter]
   exact ⟨x, ⟨hx, hw⟩, rfl⟩
 
@@ -127,11 +128,24 @@ theorem stream_sends {P : Policy} {s : Streams} {B : List Fact} {x : Subscriptio
 def Streams.Valid (P : Policy) (s : Streams) : Prop :=
   ∀ x ∈ s.subs, x.last.Same (s.replicator.feed P x.user x.feed)
 
-theorem Streams.step_valid {P : Policy} {s : Streams} (hv : s.Valid P) (q : StreamRequest) :
-    (s.step P q).1.Valid P := by
+/-- Every request keeps the store closed. -/
+theorem Streams.step_closed {P : Policy} {s : Streams} (hc : Closed s.replicator.store) (q : StreamRequest) :
+    Closed (s.step P q).1.replicator.store := by
+  match q with
+  | .event (.save B) => simp only [Streams.step]; split <;> exact Replicator.step_closed P hc _
+  | .event (.write ..) => exact Replicator.step_closed P hc _
+  | .subscribe .. => exact hc
+
+/-- The store is closed after any history, so `stream_sends` holds of every
+state a history builds. -/
+theorem Streams.run_closed (P : Policy) (hs : List StreamRequest) : Closed (Streams.run P hs).replicator.store :=
+  foldl_inv (P := fun s : Streams => Closed s.replicator.store) (fun _ q hc => Streams.step_closed hc q) hs .empty nofun
+
+theorem Streams.step_valid {P : Policy} {s : Streams} (hv : s.Valid P) (hc : Closed s.replicator.store)
+    (q : StreamRequest) : (s.step P q).1.Valid P := by
   match q with
   | .event (.save B) =>
-    by_cases hB : s.replicator.store.accepts B
+    by_cases hB : s.replicator.store.accepts (s.replicator.store.newIn B)
     · simp only [Streams.step, hB, ite_true, Streams.Valid, List.mem_map]
       rintro _ ⟨x, hx, rfl⟩
       split
@@ -140,7 +154,7 @@ theorem Streams.step_valid {P : Policy} {s : Streams} (hv : s.Valid P) (q : Stre
         rw [Replicator.step_accepts hB] at *
         refine (hv x hx).trans (FeedResponse.Same.symm ?_)
         exact Classical.byContradiction fun hd =>
-          hw (feed_wakes (fresh_of_accepts hB) rfl hd)
+          hw (feed_wakes (fresh_of_accepts hc hB) rfl hd)
     · simpa [Streams.step, Streams.Valid, hB, Replicator.step_refuses (Bool.eq_false_iff.2 hB)] using hv
   | .event (.write u k o) =>
     simpa [Streams.step, Streams.Valid, Replicator.step, Replicator.feed, Replicator.write_store] using hv
@@ -154,6 +168,8 @@ theorem Streams.step_valid {P : Policy} {s : Streams} (hv : s.Valid P) (q : Stre
 /-- **Every open stream is current**, after any history: its last answer is
 `Same` as the page the feed endpoint gives its reader now. -/
 theorem stream_current (P : Policy) (hs : List StreamRequest) : (Streams.run P hs).Valid P :=
-  foldl_inv (P := Streams.Valid P) (fun _ q hv => Streams.step_valid hv q) hs .empty fun _ h => nomatch h
+  (foldl_inv (P := fun s : Streams => s.Valid P ∧ Closed s.replicator.store)
+    (fun _ q hv => ⟨Streams.step_valid hv.1 hv.2 q, Streams.step_closed hv.2 q⟩) hs .empty
+    ⟨(fun _ h => nomatch h), nofun⟩).1
 
 end JinagaSpec

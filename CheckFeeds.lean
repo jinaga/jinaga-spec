@@ -611,9 +611,8 @@ def candidateAdmits (s : Specification) : Bool :=
 
 /-- A graph that holds one fact twice (the reviewer's counterexample to
 `placeGivens_read` without its hypothesis on the graph). No history builds
-it: a save refuses a batch that names a fact twice (`isIdsUnique`,
-`Replicator.run_nodup`), and the second element records that the save
-`[fg, fg]` stores nothing. The read
+it: a save stores each fact once (`Graph.newIn`, `Replicator.run_nodup`), and
+the second element records that the save `[fg, fg]` stores `fg` once. The read
 `(g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] } => u` binds the doubled fact
 only as a given, so as written it reads the U once; placed onto the givens,
 the gate on `g` ranges over both copies and reads it twice. As sets the two
@@ -955,13 +954,13 @@ def mutantsOnCases : IO UInt32 := do
     unless c.spec.placeGivens.read c.graph c.env == c.spec.read c.graph c.env do
       throw <| IO.userError s!"placeGivens changes the results of {c.name}"
   -- On a graph that holds a fact twice, placement repeats the rows: the same set, not the same list.
-  -- No history builds that graph: the save that names the fact twice stores nothing.
+  -- No history builds that graph: the save that names the fact twice stores it once.
   let (s, g, stored, env) := doubledGiven
   unless s.read g env == [[some 2]] && s.place.read g env == [[some 2]] &&
       s.placeGivens.read g env == [[some 2], [some 2]] do
     throw <| IO.userError s!"the doubled-given graph no longer shows placeGivens repeating rows: {s.placeGivens.read g env}"
-  unless stored.isEmpty do
-    throw <| IO.userError s!"a save that names a fact twice was stored: {stored.length} facts"
+  unless stored.map (·.id) == [1] do
+    throw <| IO.userError s!"a save that names a fact twice stored {stored.length} facts, not one"
   for s in cases.map (·.spec) ++ placedCases.filterMap (·.read) do
     unless (liftWith (fun t => givenHost t.given t.matchList) s.place).beq s.placeGivens do
       throw <| IO.userError s!"placeGivens differs from the lift mutant family on {describeSpecification s}"
