@@ -710,4 +710,15 @@ theorem dependentFeeds_defer_renamed {s : Specification} (hwf : ∀ d ∈ s.desc
         ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns :=
   dependentFeeds_defer (withDistinctLabels_descendants_wellFormed hwf) (withDistinctLabels_distinct s) G env
 
+/-- **The own-paths cut defers what it binds, renamed first**: `ownFeeds_defer`
+for the read the port cuts, under its first hypothesis alone. -/
+theorem ownFeeds_defer_renamed {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (G : Graph) (env : Env) :
+    ∀ f ∈ ownFeeds (withDistinctLabels s), ∃ d ∈ (withDistinctLabels s).descendants,
+      (∀ y ∈ names f.matchList, y ∈ declaredMatches d.matchList) ∧
+      ∀ a m b x c, d.matchList = a ++ m :: b ++ x :: c → (∃ y ∈ names (flatten [m]), y ∈ names f.matchList) →
+        (∃ y ∈ names (flatten [x]), y ∈ names f.matchList) →
+        ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns :=
+  ownFeeds_defer (withDistinctLabels_descendants_wellFormed hwf) (withDistinctLabels_distinct s) G env
+
 end JinagaSpec

@@ -152,11 +152,8 @@ theorem Rule.sharesBy_read_reorders {dep : Cutting} (hdep : dep ≠ .written) {R
     have := hR.1
     simp only [Specification.collapsed_given, Specification.erase, Specification.placeGivens_given] at this ⊢
     rwa [← this]
-  have hk' : ∀ e, f.equivalent e = f'.equivalent e := fun e => by
-    simp only [Specification.equivalent, Specification.correspondences_readKey hk.symm]
-  obtain ⟨e, he, hq⟩ := sharesIn_establish_iff.1
-    (Rule.sharesBy_read hp rfl hf' (hj' ▸ hj) (Specification.feedsBy_canonical hdep ht hg' f' hf'))
-  exact sharesIn_establish_iff.2 ⟨e, he, (hk' e).trans hq⟩
+  rw [sharesIn_establish_readKey _ hk.symm]
+  exact Rule.sharesBy_read hp rfl hf' (hj' ▸ hj) (Specification.feedsBy_canonical hdep ht hg' f' hf')
 
 /-- **The rule that shares a read in another order establishes its feeds**:
 for a cuttable rule whose share, placed, its fact, field and hash

@@ -465,7 +465,7 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Archived", [("folder", 1)]⟩,
       ⟨3, "Tag", [("group", 0)]⟩, ⟨4, "Removed", [("tag", 3)]⟩] },
   { name := "own-defer-through-a-sibling-condition"
-    description := "A group's documents unless removed, and unless linked to a folder of the group; the folders unless the group is frozen (jinaga-spec#165, T17). The freeze is written on the folder but names only the group, so the read is not hosted. The document needs the folder only through its link condition. Cut at what the removal's own paths need, its excluding feed holds {d, x}: it binds the document, which needs the folder, while the group is frozen, uncancelled, and binds no folder. So the dependency form `dependentFeeds_defer` proves of the dependent cut, whose excluding feed holds {a !z, d, x}, fails of `ownFeeds`; what `ownFeeds_defer` proves holds, since the feed binds no label of the folder."
+    description := "A group's documents unless removed, and unless linked to a folder of the group; the folders unless the group is frozen (jinaga-spec#165, T17). The freeze is written on the folder but names only the group, so the read is not hosted. The document needs the folder only through its link condition. Cut at what the removal's own paths need, its excluding feed holds {d, x}: it binds the document, which needs the folder, while the group is frozen, uncancelled, and binds no folder. So the dependency form `dependentFeeds_defer` proves of the dependent cut, whose excluding feed holds {a !z, d, x}, fails of `ownFeeds`; what `ownFeeds_defer` proves holds only because the feed binds no label of the folder. That is a loss, not a technicality: the own cut sends the document and its removal while every folder is excluded, and the dependent cut withholds them. `own-defer-hosted-deleted-folder` shows the same on a hosted read."
     source := "jinaga/jinaga-spec#165"
     spec := spec [("g", "Group")]
       [unknown "a" "Folder" [path [r "group" "Group"] "g",
@@ -477,6 +477,19 @@ def feedCases : List FeedCase := [
     givens := [("g", 0)]
     graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Frozen", [("group", 0)]⟩,
       ⟨3, "Document", [("group", 0)]⟩, ⟨4, "Removed", [("document", 3)]⟩] },
+  { name := "own-defer-hosted-deleted-folder"
+    description := "A group's folders unless deleted, and its documents unless removed and unless linked to such a folder (jinaga-spec#165, T17, from the review). The deletion names the folder, so the read is hosted (`isHostedDeep`). The only folder is deleted, so the read has no result. The document needs the folder only through its link condition. Cut at what each condition depends on, the removal's excluding feed holds {a !z, d, x} and the feeds deliver only the folder and its deletion. Cut at what the removal's own paths need, its excluding feed holds {d, x} and binds no folder, so the own feeds also deliver the document and its removal: the facts of a document for an excluded folder. Every form of deferral proved holds of the own feeds here, even the dependency form, vacuously: no tuple of {d, x} binds `a`, so the folder's deletion cannot be evaluated against it. When a match needs another only through a negative condition, the own cut sends its facts for an excluded match, hosted or not, where the dependent cut withholds them: the same mechanism that joins team alerts (`own-paths-team-alerts`). Whether that loss is acceptable is a requirements question for the maintainer."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Folder" [path [r "group" "Group"] "g",
+         notExists [unknown "z" "Deleted" [path [r "folder" "Folder"] "a"]]],
+       unknown "d" "Document" [path [r "group" "Group"] "g",
+         notExists [unknown "k" "Link" [path [r "document" "Document"] "d", path [r "folder" "Folder"] "a"]],
+         notExists [unknown "x" "Removed" [path [r "document" "Document"] "d"]]]]
+      (fact "d")
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Deleted", [("folder", 1)]⟩,
+      ⟨3, "Document", [("group", 0), ("folder", 1)]⟩, ⟨4, "Removed", [("document", 3)]⟩] },
   { name := "dependent-page-enclosing"
     description := "A root's A unless zapped (Z), that has a B unless yanked (Y), that has a C unless x-ed (X) (jinaga-spec#165, T10, closure (a) of the page). A context chain (T4). The C's match is written in the B's existential condition, which is written in the A's, so the X's excluding feed holds the states of both enclosing matches: {u !z, e !y, i, x}. A cut that keeps only the state of the match the condition is written in holds {u, e !y, i, x}: on the replica of the feeds' facts with the X and without the Y (a drop-one replica, `dropOnes`), the Z the feeds deliver no longer excludes the X, and that feed reads a tuple the whole graph does not have. The page holds on the replica with no extra facts."
     source := "jinaga/jinaga-spec#165"

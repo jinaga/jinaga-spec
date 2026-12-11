@@ -596,7 +596,8 @@ def depCaseCatches (mu : DepMutant) (c : FeedCase) : Bool := !(depCaseFails mu c
 /-- The feed vectors on which the own-paths cut fails theorem 5: a feed it
 cuts is a feed of no writing of the read cut as written (jinaga-spec#165 T16,
 `docs/tiers.md`). -/
-def ownUnwritten : List String := ["documents-unless-linked", "own-paths-team-alerts", "own-defer-through-a-sibling-condition"]
+def ownUnwritten : List String := ["documents-unless-linked", "own-paths-team-alerts", "own-defer-through-a-sibling-condition",
+  "own-defer-hosted-deleted-folder"]
 
 /-- The statements of `depCaseFails` not proved of the own-paths cut, which
 `check-feeds mutants` screens `ownFeeds` against. Cover, canonicity and
@@ -989,6 +990,19 @@ def mutantsOnCases : IO UInt32 := do
         !dependencyHolds false c.spec c.graph c.env (ownFeeds c.spec) &&
         dependencyHolds true c.spec c.graph c.env (ownFeeds c.spec) do
       throw <| IO.userError s!"{c.name} no longer separates the dependency form of deferral for the own-paths cut"
+  -- The own-paths cut sends the facts of a match for an excluded match it needs only through a
+  -- negative condition, on a hosted read too; the dependent cut withholds them. Every form of
+  -- deferral holds of both cuts here, the own cut's vacuously: no tuple of {d, x} binds the folder
+  -- (jinaga-spec#165 T17, from the review).
+  for c in cases.filter (·.name == "own-defer-hosted-deleted-folder") do
+    let D := fun fs => deliver fs c.graph c.env
+    unless isHostedDeep c.spec && (evalMatches c.graph c.env c.spec.matchList).isEmpty &&
+        !(D (dependentFeeds c.spec)).contains 3 && !(D (dependentFeeds c.spec)).contains 4 &&
+        (D (ownFeeds c.spec)).contains 3 && (D (ownFeeds c.spec)).contains 4 &&
+        dependencyHolds false c.spec c.graph c.env (dependentFeeds c.spec) &&
+        dependencyHolds false c.spec c.graph c.env (ownFeeds c.spec) &&
+        positionalHolds c.spec c.graph c.env (ownFeeds c.spec) do
+      throw <| IO.userError s!"{c.name} no longer shows the own-paths cut sending a document of a deleted folder"
   -- Closure (a) of the page: the mutant fails only on a drop-one replica.
   for c in cases.filter (·.name == "dependent-page-enclosing") do
     let D := fun (fs : List Specification) => fs.flatMap fun f => (f.tuples c.graph c.env).flatten

@@ -8298,12 +8298,23 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   folder's freeze naming only the group), the own excluding feed at the
   removal is {d, x}: it binds the document, which needs the folder, at a
   frozen group, and binds no folder, so it fails `dependentFeeds_defer`'s
-  statement. It carries no excluded folder, so the deferral requirement
-  (a new client is not sent an excluded entity's details) is not broken:
-  `ownFeeds_defer` proves that a feed binding a label of `m` and of a
-  later match passes `m`'s conditions, and for a hosted read with only the
-  givens bound the positional form holds of both cuts
-  (`cutFeeds_defer_hosted`). Both cuts read one theorem, `cutFeeds_keeps`.
+  statement. What holds is weaker: `ownFeeds_defer` proves that a feed
+  binding a label of `m` and of a later match passes `m`'s conditions, and
+  for a hosted read with only the givens bound the positional form holds
+  of both cuts (`cutFeeds_defer_hosted`). Both cuts read one theorem,
+  `cutFeeds_keeps`.
+* **The own-paths cut sends what the dependent cut withholds (T17, from
+  the review): open.** On `own-defer-hosted-deleted-folder`, a hosted read
+  (the folder's deletion names the folder) whose only folder is deleted,
+  the dependent cut delivers [1, 2] and the own cut [1, 2, 3, 4]: the
+  document of the deleted folder and its removal, through the excluding
+  feed {d, x}. Every deferral statement proved holds there only vacuously,
+  since no tuple of {d, x} binds the folder. When `x` needs `m` only
+  through a negative condition, the own cut sends the facts of `x` for an
+  excluded `m`, hosted or not; the dependent cut withholds them. This is
+  the mechanism that joins team alerts. Whether withholding them is a
+  requirement is a question for the maintainer; if it is, the own cut
+  cannot replace the dependent cut as it stands.
 * **The own-paths cut does not depend on the writing (T17): proved.**
   `cutFeeds_reorders` and `cutReadKeys_reorders` hold of every cut but the
   written one, under T7's hypotheses, so `ownFeeds_reorders` and

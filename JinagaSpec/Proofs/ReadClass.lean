@@ -46,10 +46,14 @@ theorem Specification.correspondences_readKey {f f' : Specification} (h : f.read
   cases hf : f.canonical <;> cases hf' : f'.canonical <;> simp_all
 
 /-- **Whether a rule shares a feed reads only its key.** -/
-theorem Rule.shares_readKey (R : Rule) {f f' : Specification} (h : f.readKey = f'.readKey) :
-    R.shares f = R.shares f' := by
-  rw [Bool.eq_iff_iff, Rule.shares_iff, Rule.shares_iff]
+theorem sharesIn_establish_readKey (fs : List Specification) {f f' : Specification} (h : f.readKey = f'.readKey) :
+    sharesIn (establish fs) f = sharesIn (establish fs) f' := by
+  rw [Bool.eq_iff_iff, sharesIn_establish_iff, sharesIn_establish_iff]
   simp only [Specification.equivalent, Specification.correspondences_readKey h]
+
+theorem Rule.shares_readKey (R : Rule) {f f' : Specification} (h : f.readKey = f'.readKey) :
+    R.shares f = R.shares f' :=
+  sharesIn_establish_readKey R.feeds h
 
 /-- **Whether a rule covers a feed reads only its key and its facts.** -/
 theorem Rule.covers_readKey (R : Rule) {u : Option User} {g : Graph} {q q' : Proof}
