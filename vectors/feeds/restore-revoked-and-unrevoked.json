@@ -68,7 +68,16 @@
   {"type": "Name", "predecessors": [{"role": "event", "id": 1}], "id": 7}],
  "givens": {"t": 0},
  "expected":
- {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [1, 2, 3, 4, 5, 6, 7],
+   "feeds": [1, 2, 3, 4, 5, 6, 7],
+   "feedFormFeeds": [1, 2, 3, 4, 5, 6, 7],
+   "dependentFeeds": [1, 2, 3, 4, 5, 6, 7]},
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [],
   "reorderings":

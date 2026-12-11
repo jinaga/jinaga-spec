@@ -38,7 +38,16 @@
   {"type": "Task", "predecessors": [{"role": "project", "id": 0}], "id": 3}],
  "givens": {"p": 0},
  "expected":
- {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [1, 2],
+   "feeds": [1, 2],
+   "feedFormFeeds": [1, 2],
+   "dependentFeeds": [1, 2]},
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[1]],
   "reorderings":

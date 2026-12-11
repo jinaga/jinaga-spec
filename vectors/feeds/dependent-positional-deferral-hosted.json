@@ -49,8 +49,17 @@
   {"type": "Removed", "predecessors": [{"role": "tag", "id": 3}], "id": 4}],
  "givens": {"g": 0},
  "expected":
- {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
-  "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [1, 2, 3, 4],
+   "feeds": [1, 2],
+   "feedFormFeeds": [1, 2, 3, 4],
+   "dependentFeeds": [1, 2, 3, 4]},
+  "withholdChecks": {"ownFeeds": true, "feeds": false, "dependentFeeds": true},
   "results": [],
   "reorderings":
   [{"text":

@@ -9,33 +9,6 @@ hygienic (`CtxOK`). Neither depends on the cut.
 -/
 namespace JinagaSpec
 
-/-- What a context of the unit `m` goes on to below it. -/
-def belowOf (m : Match) : List (List Match × List (List Match)) :=
-  ([], []) :: (negativesOf [m]).flatMap fun ns =>
-    (level ns, []) :: (negativesOf ns).flatMap fun ns' => (contextsIn [] ns').map fun p => (level ns ++ p.1, p.2)
-
-/-- The contexts of the unit `m` after the matches `B` of its level. -/
-def unitCtxs (B : List Match) (m : Match) : List (List Match × List (List Match)) :=
-  (belowOf m).map fun p => (level (needed m B ++ [m]) ++ p.1, negativesOf (needed m B) ++ p.2)
-
-theorem contextsIn_cons (B : List Match) (m : Match) (rest : List Match) :
-    contextsIn B (m :: rest) = unitCtxs B m ++ contextsIn (B ++ [m]) rest := by
-  rw [contextsIn]; simp [unitCtxs, belowOf]
-
-theorem mem_contextsIn : ∀ (B ms : List Match) (p : List Match × List (List Match)),
-    p ∈ contextsIn B ms ↔ ∃ a m b, ms = a ++ m :: b ∧ p ∈ unitCtxs (B ++ a) m
-  | B, [], p => by simp [contextsIn]
-  | B, m :: rest, p => by
-    rw [contextsIn_cons, List.mem_append, mem_contextsIn]
-    constructor
-    · rintro (h | ⟨a, m', b, rfl, h⟩)
-      · exact ⟨[], m, rest, rfl, by simpa using h⟩
-      · exact ⟨m :: a, m', b, rfl, by simpa using h⟩
-    · rintro ⟨_ | ⟨x, a⟩, m', b, e, h⟩
-      · simp only [List.nil_append, List.cons.injEq] at e; obtain ⟨rfl, rfl⟩ := e; exact .inl (by simpa using h)
-      · simp only [List.cons_append, List.cons.injEq] at e; obtain ⟨rfl, rfl⟩ := e
-        exact .inr ⟨a, m', b, rfl, by simpa using h⟩
-
 theorem needed_sublist {m : Match} : ∀ pre : List Match, (needed m pre).Sublist pre
   | [] => by simp [needed]
   | h :: t => by
@@ -131,62 +104,109 @@ theorem mem_negativesOf_unit {ns : List Match} : ∀ {L : List Match}, ns ∈ ne
 abbrev framed (c0 : List Match) (g0 : List (List Match)) (p : List Match × List (List Match)) :
     List Match × List (List Match) := (c0 ++ p.1, g0 ++ p.2)
 
-/-- Each guard of the frame has a witness context among `ctxs` within it. -/
-def FrameOK (ctxs : List (List Match × List (List Match))) (c0 : List Match) (g0 : List (List Match)) : Prop :=
-  ∀ ns ∈ g0, ∃ c gs, (c, gs) ∈ ctxs ∧ (∃ gs' ⊆ gs, (c ++ level ns, gs') ∈ ctxs) ∧ c.Sublist c0 ∧ gs ⊆ g0
+/-- Each guard of the frame has a smaller witness context within it: a
+context, then the guard's level, a witness context. -/
+def FrameOK (reps ctxs : List (List Match × List (List Match))) (c0 : List Match) (g0 : List (List Match)) : Prop :=
+  ∀ ns ∈ g0, ∃ c gs, (c, gs) ∈ ctxs ∧ (∃ gs' ⊆ gs, (c ++ level ns, gs') ∈ reps) ∧ c.Sublist c0 ∧ gs ⊆ g0 ∧
+    Smaller (c, gs) (c0, g0)
 
-theorem sizeOf_le_append (a b : List Match) : sizeOf b ≤ sizeOf (a ++ b) := by
-  induction a with
-  | nil => simp
-  | cons x a ih => simp only [List.cons_append, List.cons.sizeOf_spec]; omega
+/-- The witness contexts of a context's guards. -/
+abbrev HasWitness (reps ctxs : List (List Match × List (List Match))) (p : List Match × List (List Match)) : Prop :=
+  FrameOK reps ctxs p.1 p.2
+
+theorem smaller_append {q : List Match × List (List Match)} {c0 X : List Match} {g0 Y : List (List Match)}
+    (h : Smaller q (c0, g0)) : Smaller q (c0 ++ X, g0 ++ Y) := by
+  simp only [Smaller, Prod.lex_def, List.length_append] at h ⊢; omega
+
+theorem smaller_of {c c' : List Match} {gs gs' : List (List Match)} (h1 : c.length ≤ c'.length)
+    (h2 : gs.length < gs'.length) : Smaller (c, gs) (c', gs') := by
+  simp only [Smaller, Prod.lex_def]; omega
+
+/-- A frame stays a frame when it grows. -/
+theorem FrameOK.append {reps ctxs : List (List Match × List (List Match))} {c0 X : List Match} {g0 Y : List (List Match)}
+    (h : FrameOK reps ctxs c0 g0) : ∀ ns ∈ g0, ∃ c gs, (c, gs) ∈ ctxs ∧ (∃ gs' ⊆ gs, (c ++ level ns, gs') ∈ reps) ∧
+      c.Sublist (c0 ++ X) ∧ gs ⊆ g0 ++ Y ∧ Smaller (c, gs) (c0 ++ X, g0 ++ Y) := fun ns hns =>
+  let ⟨c, gs, h1, h2, hc, hg, hl⟩ := h ns hns
+  ⟨c, gs, h1, h2, hc.trans (List.sublist_append_left _ _), fun _ hn => List.mem_append_left _ (hg hn), smaller_append hl⟩
+
+/-- The witness of a guard of a unit `v` of a level: its plain context, then
+the guard's level, sublists of `L` and of its guards, and smaller. -/
+theorem unit_witness {v : Match} {a1 L : List Match} (hs : (needed v a1 ++ [v]).Sublist L) {ns : List Match}
+    (hns : ns ∈ negativesOf [v]) (c0 : List Match) (g0 : List (List Match)) :
+    (c0 ++ level (needed v a1 ++ [v])).Sublist (c0 ++ level L) ∧
+      g0 ++ negativesOf (needed v a1) ⊆ g0 ++ negativesOf L ∧
+      Smaller (c0 ++ level (needed v a1 ++ [v]), g0 ++ negativesOf (needed v a1)) (c0 ++ level L, g0 ++ negativesOf L) := by
+  have hn := negativesOf_sublist hs
+  have hl : (negativesOf (needed v a1)).length < (negativesOf (needed v a1 ++ [v])).length := by
+    rw [negativesOf_append, List.length_append]; have := List.length_pos_of_mem hns; omega
+  refine ⟨(level_sublist hs).append_left _, fun n h => ?_, smaller_of ?_ ?_⟩
+  · rcases List.mem_append.1 h with h | h
+    · exact List.mem_append_left _ h
+    · exact List.mem_append_right _ (hn.subset (by rw [negativesOf_append]; exact List.mem_append_left _ h))
+  · simpa using (level_sublist hs).length_le
+  · simpa using Nat.lt_of_lt_of_le hl hn.length_le
 
 section
-variable {ctxs : List (List Match × List (List Match))} {c0 : List Match} {g0 : List (List Match)}
+variable {reps ctxs : List (List Match × List (List Match))} {c0 : List Match} {g0 : List (List Match)}
 
-/-- The contexts of a unit `v` of a level, framed, are among `ctxs`. -/
-theorem unit_ctxs {ms a1 a2 : List Match} {v : Match} (hsub : ∀ p ∈ contextsIn [] ms, framed c0 g0 p ∈ ctxs)
+/-- The plain context and a witness context of a unit `v` of a level, framed,
+are a context and a witness context. -/
+theorem unit_ctxs {ms a1 a2 : List Match} {v : Match} (hsub : ∀ p ∈ levelContexts true ms, framed c0 g0 p ∈ ctxs)
+    (hrep : ∀ p ∈ levelContexts false ms, framed c0 g0 p ∈ reps)
     (e : ms = a1 ++ v :: a2) {ns : List Match} (hns : ns ∈ negativesOf [v]) :
     (c0 ++ level (needed v a1 ++ [v]), g0 ++ negativesOf (needed v a1)) ∈ ctxs ∧
-      (c0 ++ level (needed v a1 ++ [v]) ++ level ns, g0 ++ negativesOf (needed v a1)) ∈ ctxs := by
+      (c0 ++ level (needed v a1 ++ [v]) ++ level ns, g0 ++ negativesOf (needed v a1)) ∈ reps := by
   constructor
-  · simpa using hsub _ ((mem_contextsIn _ _ _).2 ⟨a1, v, a2, e, List.mem_map.2 ⟨([], []), .head _, rfl⟩⟩)
-  · simpa using hsub _ ((mem_contextsIn _ _ _).2 ⟨a1, v, a2, e, List.mem_map.2
-      ⟨(level ns, []), List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨ns, hns, .head _⟩), rfl⟩⟩)
+  · simpa using hsub _ (.tail _ ((mem_contextsIn _ _ _ _).2 ⟨a1, v, a2, e,
+      List.mem_map.2 ⟨([], []), by simp [belowOf], rfl⟩⟩))
+  · simpa using hrep _ (.tail _ ((mem_contextsIn _ _ _ _).2 ⟨a1, v, a2, e, List.mem_map.2
+      ⟨(level ns, []), by simp only [belowOf]; exact List.mem_append_right _ (List.mem_flatMap.2 ⟨ns, hns, .head _⟩),
+        rfl⟩⟩))
 
 /-- **A framed level adds to the frame what a unit needs**: each guard of a
 unit's needed matches has a witness context within them. -/
 theorem frameOK_needed {ms a b : List Match} {m : Match} (hnd : ms.Nodup)
-    (hsub : ∀ p ∈ contextsIn [] ms, framed c0 g0 p ∈ ctxs) (h0 : FrameOK ctxs c0 g0) (e : ms = a ++ m :: b) :
-    FrameOK ctxs (c0 ++ level (needed m a)) (g0 ++ negativesOf (needed m a)) := by
+    (hsub : ∀ p ∈ levelContexts true ms, framed c0 g0 p ∈ ctxs) (hrep : ∀ p ∈ levelContexts false ms, framed c0 g0 p ∈ reps)
+    (h0 : FrameOK reps ctxs c0 g0) (e : ms = a ++ m :: b) :
+    FrameOK reps ctxs (c0 ++ level (needed m a)) (g0 ++ negativesOf (needed m a)) := by
   intro ns hns
   rcases List.mem_append.1 hns with hns | hns
-  · obtain ⟨c, gs, h1, h2, hc, hg⟩ := h0 ns hns
-    exact ⟨c, gs, h1, h2, hc.trans (List.sublist_append_left _ _), fun n hn => List.mem_append_left _ (hg hn)⟩
+  · exact h0.append ns hns
   obtain ⟨v, hv, hnv⟩ := mem_negativesOf_unit hns
   obtain ⟨a1, a2, rfl⟩ := List.append_of_mem (needed_sub hv)
   have hnd' : (a1 ++ v :: a2).Nodup := (e ▸ hnd : (a1 ++ v :: a2 ++ m :: b).Nodup).sublist (by simp)
-  have hs := needed_unit_sublist hnd' hv
-  obtain ⟨h1, h2⟩ := unit_ctxs hsub (show ms = a1 ++ v :: (a2 ++ m :: b) by simp [e]) hnv
-  refine ⟨_, _, h1, ⟨_, fun _ h => h, h2⟩, (level_sublist hs).append_left _, fun n hn => ?_⟩
-  rcases List.mem_append.1 hn with hn | hn
-  · exact List.mem_append_left _ hn
-  · exact List.mem_append_right _ ((negativesOf_sublist ((List.sublist_append_left _ _).trans hs)).subset hn)
+  obtain ⟨h1, h2⟩ := unit_ctxs hsub hrep (show ms = a1 ++ v :: (a2 ++ m :: b) by simp [e]) hnv
+  obtain ⟨hc, hg, hl⟩ := unit_witness (needed_unit_sublist hnd' hv) hnv c0 g0
+  exact ⟨_, _, h1, ⟨_, fun _ h => h, h2⟩, hc, hg, hl⟩
+
+/-- A framed level adds itself to the frame: the witnesses of its row. -/
+theorem frameOK_level {ms : List Match} (hsub : ∀ p ∈ levelContexts true ms, framed c0 g0 p ∈ ctxs)
+    (hrep : ∀ p ∈ levelContexts false ms, framed c0 g0 p ∈ reps)
+    (h0 : FrameOK reps ctxs c0 g0) : FrameOK reps ctxs (c0 ++ level ms) (g0 ++ negativesOf ms) := by
+  intro ns hns
+  rcases List.mem_append.1 hns with hns | hns
+  · exact h0.append ns hns
+  obtain ⟨v, hv, hnv⟩ := mem_negativesOf_unit hns
+  obtain ⟨a1, a2, rfl⟩ := List.append_of_mem hv
+  obtain ⟨h1, h2⟩ := unit_ctxs hsub hrep rfl hnv
+  obtain ⟨hc, hg, hl⟩ := unit_witness (L := a1 ++ v :: a2)
+    (((needed_sublist a1).append (List.Sublist.refl [v])).trans (by simp)) hnv c0 g0
+  exact ⟨_, _, h1, ⟨_, fun _ h => h, h2⟩, hc, hg, hl⟩
 
 /-- **Each guard of a framed context has a witness context**, when each guard of
 the frame does, at any depth of restoration. -/
 theorem framed_closed (H : List Match → Prop)
     (hH : ∀ L, H L → L.Nodup ∧ ∀ m ∈ L, ∀ ns ∈ negativesOf [m], ∀ ns' ∈ negativesOf ns, H ns') :
     ∀ (ms : List Match) (c0 : List Match) (g0 : List (List Match)), H ms →
-      (∀ p ∈ contextsIn [] ms, framed c0 g0 p ∈ ctxs) → FrameOK ctxs c0 g0 →
-      ∀ p ∈ contextsIn [] ms, ∀ ns ∈ (framed c0 g0 p).2, ∃ c gs, (c, gs) ∈ ctxs ∧
-        (∃ gs' ⊆ gs, (c ++ level ns, gs') ∈ ctxs) ∧ c.Sublist (framed c0 g0 p).1 ∧ gs ⊆ (framed c0 g0 p).2 ∧
-        c.length < (framed c0 g0 p).1.length
-  | ms, c0, g0, hms, hsub, h0, p, hp, ns, hns => by
-    obtain ⟨a, m, b, e, hp⟩ := (mem_contextsIn _ _ _).1 hp
+      (∀ p ∈ levelContexts true ms, framed c0 g0 p ∈ ctxs) → (∀ p ∈ levelContexts false ms, framed c0 g0 p ∈ reps) →
+      FrameOK reps ctxs c0 g0 → ∀ p ∈ levelContexts true ms, HasWitness reps ctxs (framed c0 g0 p)
+  | ms, c0, g0, hms, hsub, hrep, h0, p, hp => by
+    rcases List.mem_cons.1 hp with rfl | hp
+    · exact frameOK_level hsub hrep h0
+    obtain ⟨a, m, b, e, hp⟩ := (mem_contextsIn _ _ _ _).1 hp
     obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hp
-    simp only [List.nil_append] at hsub ⊢
-    have hnd := (hH ms hms).1
-    have hf := frameOK_needed hnd hsub h0 e
+    simp only [List.nil_append] at hsub hrep ⊢
+    have hf := frameOK_needed (hH ms hms).1 hsub hrep h0 e
     have hlen : (c0 ++ level (needed m a)).length < (c0 ++ (level (needed m a ++ [m]) ++ r.1)).length := by
       simp only [level_append, List.length_append]
       have := List.length_pos_iff.2 (level_ne_nil m); omega
@@ -194,13 +214,15 @@ theorem framed_closed (H : List Match → Prop)
       rw [level_append, List.append_assoc]; exact (List.sublist_append_left _ _).append_left _
     have hg : g0 ++ negativesOf (needed m a) ⊆ g0 ++ (negativesOf (needed m a) ++ r.2) := fun n hn => by
       simp only [List.mem_append] at hn ⊢; rcases hn with h | h <;> simp [h]
+    intro ns hns
     simp only at hns ⊢
     rw [← List.append_assoc] at hns
     rcases List.mem_append.1 hns with hns | hns
-    · obtain ⟨c, gs, h1, h2, hc, hgs⟩ := hf ns hns
-      exact ⟨c, gs, h1, h2, hc.trans hsl, fun n hn => hg (hgs hn), Nat.lt_of_le_of_lt hc.length_le hlen⟩
+    · obtain ⟨c, gs, h1, h2, hc, hgs, -⟩ := hf ns hns
+      exact ⟨c, gs, h1, h2, hc.trans hsl, fun n hn => hg (hgs hn), Prod.Lex.left _ _ (Nat.lt_of_le_of_lt hc.length_le hlen)⟩
     -- A guard of a restoration below the unit.
-    simp only [belowOf, List.mem_cons, List.mem_flatMap, List.mem_map] at hr
+    simp only [belowOf, ↓reduceIte, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_flatMap,
+      List.mem_map] at hr
     rcases hr with rfl | ⟨ns0, hns0, rfl | ⟨ns', hns', p', hp', rfl⟩⟩
     · simp at hns
     · simp at hns
@@ -209,43 +231,26 @@ theorem framed_closed (H : List Match → Prop)
       have := sizeOf_negativesOf_unit (rest := b) ns0 hns0
       have := sizeOf_le_append a (m :: b)
       rw [e]; omega
+    have hbelow : ∀ plain, ∀ q ∈ levelContexts plain ns', (level (needed m a ++ [m]) ++ (level ns0 ++ q.1),
+        negativesOf (needed m a) ++ q.2) ∈ unitCtxs plain a m := fun plain q hq =>
+      List.mem_map.2 ⟨(level ns0 ++ q.1, q.2), List.mem_append_right _ (List.mem_flatMap.2 ⟨ns0, hns0,
+        List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨ns', hns', List.mem_map.2 ⟨q, hq, rfl⟩⟩)⟩), rfl⟩
     have ih := framed_closed H hH ns' (c0 ++ level (needed m a ++ [m]) ++ level ns0) (g0 ++ negativesOf (needed m a))
       ((hH ms hms).2 m (by simp [e]) ns0 hns0 ns' hns')
       (fun q hq => by
-        have := hsub _ ((mem_contextsIn _ _ _).2 ⟨a, m, b, e, List.mem_map.2 ⟨(level ns0 ++ q.1, q.2),
-          List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨ns0, hns0, List.mem_cons_of_mem _
-            (List.mem_flatMap.2 ⟨ns', hns', List.mem_map.2 ⟨q, hq, rfl⟩⟩)⟩), rfl⟩⟩)
-        simpa [framed, List.append_assoc] using this)
+        simpa [framed, List.append_assoc] using hsub _ (.tail _ ((mem_contextsIn _ _ _ _).2 ⟨a, m, b, e, hbelow true q hq⟩)))
+      (fun q hq => by
+        simpa [framed, List.append_assoc] using hrep _ (.tail _ ((mem_contextsIn _ _ _ _).2 ⟨a, m, b, e, hbelow false q hq⟩)))
       (fun n hn => by
-        obtain ⟨c, gs, h1, h2, hc, hgs⟩ := hf n hn
-        refine ⟨c, gs, h1, h2, hc.trans ?_, hgs⟩
-        rw [level_append, List.append_assoc, List.append_assoc]
-        exact (List.sublist_append_left _ _).append_left _)
+        obtain ⟨c, gs, h1, h2, hc, hgs, hl⟩ := hf n hn
+        refine ⟨c, gs, h1, h2, hc.trans ?_, hgs, ?_⟩
+        · rw [level_append, List.append_assoc, List.append_assoc]
+          exact (List.sublist_append_left _ _).append_left _
+        · have := smaller_append (X := level [m] ++ level ns0) (Y := []) hl
+          simpa [level_append, List.append_assoc] using this)
       p' hp' ns (by simp [hns])
     simpa [List.append_assoc] using ih
 termination_by ms => sizeOf ms
-
-/-- A framed level adds itself to the frame. -/
-theorem frameOK_level {ms : List Match} (hsub : ∀ p ∈ contextsIn [] ms, framed c0 g0 p ∈ ctxs)
-    (h0 : FrameOK ctxs c0 g0) : FrameOK ctxs (c0 ++ level ms) (g0 ++ negativesOf ms) := by
-  intro ns hns
-  rcases List.mem_append.1 hns with hns | hns
-  · obtain ⟨c, gs, h1, h2, hc, hg⟩ := h0 ns hns
-    exact ⟨c, gs, h1, h2, hc.trans (List.sublist_append_left _ _), fun n hn => List.mem_append_left _ (hg hn)⟩
-  obtain ⟨v, hv, hnv⟩ := mem_negativesOf_unit hns
-  obtain ⟨a1, a2, rfl⟩ := List.append_of_mem hv
-  obtain ⟨h1, h2⟩ := unit_ctxs hsub rfl hnv
-  have hs : (needed v a1 ++ [v]).Sublist (a1 ++ v :: a2) :=
-    ((needed_sublist a1).append (List.Sublist.refl [v])).trans (by simp)
-  refine ⟨_, _, h1, ⟨_, fun _ h => h, h2⟩, (level_sublist hs).append_left _, fun n hn => ?_⟩
-  rcases List.mem_append.1 hn with hn | hn
-  · exact List.mem_append_left _ hn
-  · exact List.mem_append_right _ ((negativesOf_sublist ((List.sublist_append_left _ _).trans hs)).subset hn)
-
-/-- The witness contexts of a level's contexts, and of its child specifications'. -/
-abbrev HasWitness (ctxs : List (List Match × List (List Match))) (p : List Match × List (List Match)) : Prop :=
-  ∀ ns ∈ p.2, ∃ c gs, (c, gs) ∈ ctxs ∧ (∃ gs' ⊆ gs, (c ++ level ns, gs') ∈ ctxs) ∧ c.Sublist p.1 ∧ gs ⊆ p.2 ∧
-    c.length < p.1.length
 
 /-- Distinct labels at every depth of restoration. -/
 theorem nodup_hered (L : List Match) (h : (declaredMatches L).Nodup) :
@@ -257,26 +262,32 @@ theorem nodup_hered (L : List Match) (h : (declaredMatches L).Nodup) :
   simp only [declared_append, List.count_append] at h2 h4 h5 ⊢; omega
 
 theorem children_closed : ∀ (p : Projection) (E : List Match), (∀ x ∈ p.paths, (declaredMatches (E ++ x.1)).Nodup) →
-    (∀ q ∈ childContexts E p, q ∈ ctxs) → FrameOK ctxs (level E) (negativesOf E) →
-    ∀ q ∈ childContexts E p, HasWitness ctxs q
-  | p, E, hp, hsub, h0, q, hq => by
-    rw [childContexts] at hq hsub
+    (∀ q ∈ childContexts true E p, q ∈ ctxs) → (∀ q ∈ childContexts false E p, q ∈ reps) →
+    FrameOK reps ctxs (level E) (negativesOf E) → ∀ q ∈ childContexts true E p, HasWitness reps ctxs q
+  | p, E, hp, hsub, hrep, h0, q, hq => by
+    rw [childContexts] at hq hsub hrep
     simp only [List.mem_flatMap, List.mem_attach, true_and, Subtype.exists, List.mem_append] at hq
-    obtain ⟨c, hc, hq | hq⟩ := hq
+    obtain ⟨c, hc, hq⟩ := hq
+    have hs : ∀ plain, (∀ q ∈ childContexts plain E p, q ∈ (if plain then ctxs else reps)) →
+        ∀ r ∈ levelContexts plain c.1, framed (level E) (negativesOf E) r ∈ (if plain then ctxs else reps) :=
+      fun plain h r hr => h _ (by
+        rw [childContexts]
+        exact List.mem_flatMap.2 ⟨⟨c, hc⟩, List.mem_attach _ _, List.mem_append_left _ (List.mem_map_of_mem hr)⟩)
+    have hs1 := hs true (by rw [childContexts]; simpa using hsub)
+    have hs2 := hs false (by rw [childContexts]; simpa using hrep)
+    simp only [↓reduceIte, Bool.false_eq_true] at hs1 hs2
+    rcases hq with hq | hq
     · have hc1 : (declaredMatches c.1).Nodup := by
         have := hp (c.1 ++ [], c.2) (mem_paths.2 (.inr ⟨c, hc, ([], c.2), by rw [Projection.paths]; simp, rfl⟩))
         rw [List.append_nil, declared_append] at this; exact (List.nodup_append.1 this).2.1
-      have hs : ∀ r ∈ contextsIn [] c.1, framed (level E) (negativesOf E) r ∈ ctxs := fun r hr =>
-        hsub _ (List.mem_flatMap.2 ⟨⟨c, hc⟩, List.mem_attach _ _, List.mem_append_left _ (List.mem_map_of_mem hr)⟩)
       obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hq
-      exact framed_closed (fun L => (declaredMatches L).Nodup) nodup_hered c.1 _ _ hc1 hs h0 r hr
-    · have hs : ∀ r ∈ contextsIn [] c.1, framed (level E) (negativesOf E) r ∈ ctxs := fun r hr =>
-        hsub _ (List.mem_flatMap.2 ⟨⟨c, hc⟩, List.mem_attach _ _, List.mem_append_left _ (List.mem_map_of_mem hr)⟩)
-      have hf := frameOK_level hs h0
+      exact framed_closed (fun L => (declaredMatches L).Nodup) nodup_hered c.1 _ _ hc1 hs1 hs2 h0 r hr
+    · have hf := frameOK_level hs1 hs2 h0
       rw [← level_append, ← negativesOf_append] at hf
       exact children_closed c.2 (E ++ c.1) (fun x hx => by
           simpa [List.append_assoc] using hp _ (mem_paths.2 (.inr ⟨c, hc, x, hx, rfl⟩)))
-        (fun q hq => hsub _ (List.mem_flatMap.2 ⟨⟨c, hc⟩, List.mem_attach _ _, List.mem_append_right _ hq⟩)) hf q hq
+        (fun q hq => hsub _ (List.mem_flatMap.2 ⟨⟨c, hc⟩, List.mem_attach _ _, List.mem_append_right _ hq⟩))
+        (fun q hq => hrep _ (List.mem_flatMap.2 ⟨⟨c, hc⟩, List.mem_attach _ _, List.mem_append_right _ hq⟩)) hf q hq
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
 
@@ -285,21 +296,23 @@ end
 /-- **The contexts of a read with distinct labels at every depth are closed
 under witnesses.** -/
 theorem contexts_witnessClosed {s : Specification} (hd : ∀ d ∈ s.descendants, DistinctLabels d) :
-    WitnessClosed s.contexts := by
-  have h0 : FrameOK s.contexts [] [] := nofun
-  have hs : ∀ p ∈ contextsIn [] s.matchList, framed [] [] p ∈ s.contexts := fun p hp =>
+    WitnessClosed s.reports s.contexts := by
+  have h0 : FrameOK s.reports s.contexts [] [] := nofun
+  have hs : ∀ p ∈ levelContexts true s.matchList, framed [] [] p ∈ s.contexts := fun p hp =>
     List.mem_append_left _ (by simpa [framed] using hp)
-  have hw : ∀ p ∈ s.contexts, HasWitness s.contexts p := by
+  have hr : ∀ p ∈ levelContexts false s.matchList, framed [] [] p ∈ s.reports := fun p hp =>
+    List.mem_append_left _ (by simpa [framed] using hp)
+  have hw : ∀ p ∈ s.contexts, HasWitness s.reports s.contexts p := by
     intro p hp
     rcases List.mem_append.1 hp with hp | hp
     · have := framed_closed (fun L => (declaredMatches L).Nodup) nodup_hered s.matchList [] [] (by
         have := hd _ (mem_descendants (s := s) (x := ([], s.projection)) (by rw [Projection.paths]; simp))
-        simpa [DistinctLabels] using this) hs h0 p hp
+        simpa [DistinctLabels] using this) hs hr h0 p hp
       simpa [framed] using this
-    · have hf := frameOK_level hs h0
+    · have hf := frameOK_level hs hr h0
       simp only [List.nil_append] at hf
       exact children_closed s.projection s.matchList (fun x hx => hd _ (mem_descendants hx))
-        (fun q hq => List.mem_append_right _ hq) hf p hp
+        (fun q hq => List.mem_append_right _ hq) (fun q hq => List.mem_append_right _ hq) hf p hp
   intro p hp ns hns
   obtain ⟨c, gs, h1, h2, hc, hg, hl⟩ := hw p hp ns hns
   exact ⟨c, gs, h1, h2, fun m hm => hc.subset hm, hg, hl⟩

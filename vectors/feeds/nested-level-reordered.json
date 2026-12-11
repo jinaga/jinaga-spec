@@ -58,8 +58,17 @@
   {"type": "Note", "predecessors": [{"role": "review", "id": 7}], "id": 8}],
  "givens": {"g": 0},
  "expected":
- {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
-  "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": true,
+   "feeds": false,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [1, 2, 4, 5, 6, 7],
+   "feeds": [1, 2, 3, 4, 5, 6, 7],
+   "feedFormFeeds": [1, 2, 4, 5, 6, 7],
+   "dependentFeeds": [1, 2, 4, 5, 6, 7]},
+  "withholdChecks": {"ownFeeds": true, "feeds": false, "dependentFeeds": true},
   "results": [],
   "reorderings":
   [{"text":
@@ -160,7 +169,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
-  "reached": [0, 1, 2, 3, 4, 5, 6, 7, 8],
+  "reached": [0, 1, 2, 4, 5, 6, 7],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n    y: Review [\n        y->item: Item = a\n    ]\n}\n",

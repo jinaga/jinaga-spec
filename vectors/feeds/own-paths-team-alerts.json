@@ -79,8 +79,17 @@
   {"type": "Alert", "predecessors": [{"role": "team", "id": 3}], "id": 9}],
  "givens": {"u": 1, "o": 0},
  "expected":
- {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
-  "withholdChecks": {"ownFeeds": false, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [2, 3, 4, 5, 6, 7, 8, 9],
+   "feeds": [2, 3, 4, 5, 6, 7, 8, 9],
+   "feedFormFeeds": [2, 3, 4, 5, 6, 7, 8, 9],
+   "dependentFeeds": [2, 3, 4, 5, 6, 7, 8, 9]},
+  "withholdChecks": {"ownFeeds": false, "feeds": false, "dependentFeeds": true},
   "results": [[9]],
   "reorderings":
   [{"text":

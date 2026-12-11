@@ -85,7 +85,16 @@
    "id": 7}],
  "givens": {"p1": 0},
  "expected":
- {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [1, 2, 3],
+   "feeds": [1, 2, 3],
+   "feedFormFeeds": [1, 2, 3],
+   "dependentFeeds": [1, 2, 3]},
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[1], [2]],
   "reorderings": [],

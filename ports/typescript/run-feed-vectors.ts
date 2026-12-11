@@ -35,6 +35,12 @@
 //    keys placed (`movedSameKeys`) and unplaced (`movedSameKeysUnplaced`).
 //    With PORT, its `ownFeedsOf` makes the vector's `ownFeeds`: cut at what
 //    each condition's own paths need (jinaga-spec#165 T16, a candidate).
+// 4. Withholding (jinaga-spec#165 T18): with PORT only, what the read's
+//    placed form reaches is the vector's `reached`, each cut's feeds withhold
+//    and send as `withholds` and `withholdSends` say, and each cut of the
+//    placed form passes `withholdChecks` as the vector says. Against
+//    jinaga.js nothing about withholding is checked or reported: run
+//    scripts/measure-tiers/order.mts with WITHHOLD=1 for that.
 import { deepStrictEqual } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -42,7 +48,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isHostedDeep, withDistinctLabels } from "./distinct-labels.ts";
 import { feedKey, feedKeyPairs, isApart, readKey } from "./established.ts";
 import { isReorderOf } from "./writings.ts";
-import { reached, withholdChecks, withholdsOn } from "./withhold.ts";
+import { deliver as deliverFeed, reached, withholdChecks, withholdForm, withholdsOn } from "./withhold.ts";
 import { canonFeedsOf, isWritingOf } from "./canon-order.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -235,24 +241,37 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
                 failures++; console.log(`FAIL ${v.name}: the order ${w.text} does not agree with the vector`);
             }
         }
-        // Withholding (jinaga-spec#165 T18, ./withhold.ts): what the read
-        // renamed apart reaches, and whether each cut's feeds deliver the same
-        // facts from the part of the graph that keeps only that.
+        // Withholding (jinaga-spec#165 T18, ./withhold.ts): what the read's
+        // placed form reaches; whether each cut of the read renamed apart, and
+        // production's (the dependent cut of the placed form), deliver the same
+        // facts from the part of the graph that keeps only that, and what each
+        // sends; and whether each cut of the placed form passes the
+        // sufficient check. Only with PORT: jinaga.js is not gated on
+        // withholding.
         {
             const s = withDistinctLabels(structuredClone(v.specification));
+            const t = withholdForm(structuredClone(v.specification));
             const env = new Map<string, number>(Object.entries(v.givens).map(([n, id]) => [n, id as number]));
-            const r = reached(s, v.graph, env);
+            const r = reached(t, v.graph, env);
             if (!sameSet([...r], v.expected.reached)) {
                 failures++; console.log(`FAIL ${v.name}: the read reaches ${JSON.stringify([...r].sort((a, b) => a - b))}, expected ${JSON.stringify(v.expected.reached)}`);
             }
             const cuts: [string, (s: any) => any[]][] = [["feeds", (s: any) => implementation.buildFeeds(s)],
                 ["dependentFeeds", (s: any) => implementation.dependentFeedsOf(s)], ["ownFeeds", (s: any) => implementation.ownFeedsOf(s)]];
-            for (const [name, cut] of cuts) {
-                if (withholdsOn(cut(structuredClone(s)), v.graph, env, (x: number) => r.has(x)) !== v.expected.withholds[name]) {
+            const sent: [string, any[]][] = [...cuts.map(([name, cut]) => [name, cut(structuredClone(s))] as [string, any[]]),
+                ["feedFormFeeds", implementation.dependentFeedsOf(structuredClone(t))]];
+            for (const [name, feeds] of sent) {
+                if (withholdsOn(feeds, v.graph, env, (x: number) => r.has(x)) !== v.expected.withholds[name]) {
                     failures++; console.log(`FAIL ${v.name}: ${name} ${v.expected.withholds[name] ? "does not withhold" : "withholds"}, unlike the vector`);
                 }
-                // The sufficient check of `withholds_of_checks`.
-                if (withholdChecks(s, cut(structuredClone(s))) !== v.expected.withholdChecks[name]) {
+                const sends = [...new Set(feeds.flatMap((f: any) => [...deliverFeed(f, v.graph, env)]))];
+                if (!sameSet(sends, v.expected.withholdSends[name])) {
+                    failures++; console.log(`FAIL ${v.name}: ${name} sends ${JSON.stringify(sends.sort((a, b) => a - b))}, expected ${JSON.stringify(v.expected.withholdSends[name])}`);
+                }
+            }
+            // The sufficient check of `withholds_of_checks`, of each cut of the placed form.
+            for (const [name, cut] of cuts) {
+                if (withholdChecks(t, cut(structuredClone(t))) !== v.expected.withholdChecks[name]) {
                     failures++; console.log(`FAIL ${v.name}: ${name} ${v.expected.withholdChecks[name] ? "fails" : "passes"} withholdChecks, unlike the vector`);
                 }
             }

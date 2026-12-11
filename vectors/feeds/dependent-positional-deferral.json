@@ -56,8 +56,17 @@
   {"type": "Removed", "predecessors": [{"role": "tag", "id": 4}], "id": 5}],
  "givens": {"g": 0},
  "expected":
- {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
-  "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": false,
+   "feeds": false,
+   "feedFormFeeds": true,
+   "dependentFeeds": false},
+  "withholdSends":
+  {"ownFeeds": [1, 2, 3, 4, 5],
+   "feeds": [1, 2, 3],
+   "feedFormFeeds": [1, 2],
+   "dependentFeeds": [1, 2, 3, 4, 5]},
+  "withholdChecks": {"ownFeeds": true, "feeds": false, "dependentFeeds": true},
   "results": [],
   "reorderings":
   [{"text":
@@ -460,7 +469,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
-  "reached": [0, 1, 2, 3, 4, 5],
+  "reached": [0, 1, 2],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    z: Archived [\n        z->folder: Folder = a\n    ]\n}\n",

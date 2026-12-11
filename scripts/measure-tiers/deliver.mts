@@ -160,7 +160,7 @@ export function compareCuts(port: { buildFeeds: any; dependentFeedsOf: any; eval
     // dependent cut sends beyond the written cut's are details.
     if (port.withhold) {
       const W = port.withhold, env = givensOf(w, g);
-      const r = W.reached(w, g, env);
+      const r = W.reached(W.withholdForm(structuredClone(w)), g, env);
       for (const [cut, fs] of [["written", written], ["dependent", dependent], ["own", port.ownFeedsOf(structuredClone(w))]] as const)
         if (!W.withholdsOn(fs, g, env, (x: number) => r.has(x))) {
           bump(`${k}:${cut}DoesNotWithhold`);

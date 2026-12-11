@@ -60,8 +60,17 @@
    "id": 4}],
  "givens": {"g": 0},
  "expected":
- {"withholds": {"ownFeeds": false, "feeds": true, "dependentFeeds": true},
-  "withholdChecks": {"ownFeeds": false, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [1, 2, 3, 4],
+   "feeds": [1, 2],
+   "feedFormFeeds": [0, 1, 2, 3, 4],
+   "dependentFeeds": [1, 2]},
+  "withholdChecks": {"ownFeeds": false, "feeds": false, "dependentFeeds": true},
   "results": [],
   "reorderings":
   [{"text":
@@ -223,7 +232,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
-  "reached": [0, 1, 2],
+  "reached": [0, 1, 2, 3, 4],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    z: Frozen [\n        z->group: Group = g\n    ]\n}\n",

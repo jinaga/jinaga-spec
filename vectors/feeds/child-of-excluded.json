@@ -103,7 +103,16 @@
   {"type": "Rate", "predecessors": [{"role": "server", "id": 8}], "id": 12}],
  "givens": {"r": 0},
  "expected":
- {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12],
+   "feeds": [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12],
+   "feedFormFeeds": [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12],
+   "dependentFeeds": [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12]},
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[1], [8]],
   "reorderings":

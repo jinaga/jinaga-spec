@@ -40,7 +40,16 @@
   {"type": "Mirror", "predecessors": [{"role": "account", "id": 3}], "id": 5}],
  "givens": {"p1": 0},
  "expected":
- {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [1, 2, 3, 4, 5],
+   "feeds": [1, 2, 3, 4, 5],
+   "feedFormFeeds": [1, 2, 3, 4, 5],
+   "dependentFeeds": [1, 2, 3, 4, 5]},
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[1]],
   "renamed":

@@ -48,7 +48,16 @@
   {"type": "Unhide", "predecessors": [{"role": "hide", "id": 0}], "id": 4}],
  "givens": {"g": 3},
  "expected":
- {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [0, 1, 2, 4],
+   "feeds": [0, 1, 2, 4],
+   "feedFormFeeds": [0, 1, 2, 4],
+   "dependentFeeds": [0, 1, 2, 4]},
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [],
   "reorderings":

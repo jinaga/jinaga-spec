@@ -372,14 +372,20 @@ def feedVector (c : FeedCase) : Json :=
       ("built", Lean.toJson (walkBuilt s)),
       ("hosted", Json.bool (isHostedDeep c.spec)),
       ("delivered", Json.arr (((delivered s c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
-      ("reached", Json.arr (((closure c.graph (s.reachedBound c.graph env)).mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
-      ("withholds", let r := closure c.graph (s.reachedBound c.graph env)
+      ("reached", Json.arr ((((c.spec.withholdForm.reached c.graph env).eraseDups).mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
+      ("withholds", let r := c.spec.withholdForm.reached c.graph env
         Json.mkObj [("feeds", Json.bool (withholdsOn (buildFeeds s) c.graph env r.contains)),
           ("dependentFeeds", Json.bool (withholdsOn (dependentFeeds s) c.graph env r.contains)),
-          ("ownFeeds", Json.bool (withholdsOn (ownFeeds s) c.graph env r.contains))]),
-      ("withholdChecks", Json.mkObj [("feeds", Json.bool (withholdChecks s (buildFeeds s))),
-          ("dependentFeeds", Json.bool (withholdChecks s (dependentFeeds s))),
-          ("ownFeeds", Json.bool (withholdChecks s (ownFeeds s)))]),
+          ("ownFeeds", Json.bool (withholdsOn (ownFeeds s) c.graph env r.contains)),
+          ("feedFormFeeds", Json.bool (withholdsOn (dependentFeeds c.spec.withholdForm) c.graph env r.contains))]),
+      ("withholdSends", let ids := (fun (Fs : List Specification) =>
+          Json.arr (((deliver Fs c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray)
+        Json.mkObj [("feeds", ids (buildFeeds s)), ("dependentFeeds", ids (dependentFeeds s)), ("ownFeeds", ids (ownFeeds s)),
+          ("feedFormFeeds", ids (dependentFeeds c.spec.withholdForm))]),
+      ("withholdChecks", let t := c.spec.withholdForm
+        Json.mkObj [("feeds", Json.bool (withholdChecks t (buildFeeds t))),
+          ("dependentFeeds", Json.bool (withholdChecks t (dependentFeeds t))),
+          ("ownFeeds", Json.bool (withholdChecks t (ownFeeds t)))]),
       ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered ++ moved ++ rewritten ++ reorderings))]
 
 /-- Random specifications shaped like an application's, each with a graph on

@@ -513,6 +513,58 @@ def feedCases : List FeedCase := [
     givens := [("g", 0)]
     graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Deleted", [("folder", 1)]⟩,
       ⟨3, "Tag", [("group", 0)]⟩] },
+  { name := "withhold-condition-on-the-later-match"
+    description := "A group's documents, written with a condition that names only the document's folder: unless the folder is deleted (jinaga-spec#165, T18, from the review). The condition excludes the folder, and with it its documents, wherever it is written: `moved` writes it on the folder. Withholding is stated on the placed form, which places the condition on the folder, so the read reaches the folder and its deletion and not the document, in both writings. Cut from the read as written, every cut sends the document; cut from the placed form, as production cuts, none does. Of the form as written, the document is reached through the witness context of its own condition."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Folder" [path [r "group" "Group"] "g"],
+       unknown "d" "Doc" [path [r "folder" "Folder"] "a",
+         notExists [unknown "x" "Deleted" [path [r "folder" "Folder"] "a"]]]]
+      (fact "d")
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Deleted", [("folder", 1)]⟩,
+      ⟨3, "Doc", [("folder", 1)]⟩]
+    moved := some <| spec [("g", "Group")]
+      [unknown "a" "Folder" [path [r "group" "Group"] "g",
+         notExists [unknown "x" "Deleted" [path [r "folder" "Folder"] "a"]]],
+       unknown "d" "Doc" [path [r "folder" "Folder"] "a"]]
+      (fact "d") },
+  { name := "withhold-product-revoked-membership"
+    description := "A company's projects, their documents, and the user's memberships of them unless revoked (jinaga-spec#165, T18, from the review). The document does not need the membership, but a row of the read binds both, so the read reaches a document only through a row whose membership is not revoked: with the only membership revoked, the document is withheld, and the project, the membership and its revocation are reached. Cut at what the revocation depends on, its excluding feed holds the project and the membership only, so the dependent cut withholds the document. Cut as written, the excluding feed holds the matches before the membership, the document among them, and sends it; so does jinaga.js's cut."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("c", "Company"), ("u", "User")]
+      [unknown "p" "Project" [path [r "company" "Company"] "c"],
+       unknown "d" "Document" [path [r "project" "Project"] "p"],
+       unknown "m" "Membership" [path [r "project" "Project"] "p", path [r "user" "User"] "u",
+         notExists [unknown "x" "Revoked" [path [r "membership" "Membership"] "m"]]]]
+      (fact "d")
+    givens := [("c", 0), ("u", 1)]
+    graph := [⟨0, "Company", []⟩, ⟨1, "User", []⟩, ⟨2, "Project", [("company", 0)]⟩,
+      ⟨3, "Membership", [("project", 2), ("user", 1)]⟩, ⟨4, "Revoked", [("membership", 3)]⟩,
+      ⟨5, "Document", [("project", 2)]⟩] },
+  { name := "withhold-deleted-again"
+    description := "A folder's documents unless deleted, a deletion undone by a restore, and each one's comments (jinaga-spec#165, T18, from the review). The document is deleted, restored, and deleted again: the second deletion has no restore, so the read excludes the document and has no result. `Passes` is one level deep: the condition passes when some witness has a canceller, and the first deletion has one, so the read's contexts reach the comment, and every cut sends it. A known gap of the requirement as stated (the maintainer's decision): feed filters that nest a negative inside a negative are a later stage of their own. Purges are unaffected, as jinaga-spec#20 forbids existential conditions in purge conditions."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("f", "Folder")]
+      [unknown "a" "Doc" [path [r "folder" "Folder"] "f",
+         notExists [unknown "d" "Delete" [path [r "doc" "Doc"] "a",
+           notExists [unknown "x" "Restore" [path [r "delete" "Delete"] "d"]]]]],
+       unknown "c" "Comment" [path [r "doc" "Doc"] "a"]]
+      (fact "c")
+    givens := [("f", 0)]
+    graph := [⟨0, "Folder", []⟩, ⟨1, "Doc", [("folder", 0)]⟩, ⟨2, "Delete", [("doc", 1)]⟩,
+      ⟨3, "Restore", [("delete", 2)]⟩, ⟨4, "Delete", [("doc", 1)]⟩, ⟨5, "Comment", [("doc", 1)]⟩] },
+  { name := "withhold-purge-sibling-condition"
+    description := "A store's orders unless cancelled and unless held (jinaga-spec#165, T18, from the review). The order is both, so the read has no result. A purge on the cancellation, under jinaga-spec#20, removes the order's descendants but its trigger, the cancellation: the hold among them. The requirement as stated reaches the hold through the witness context of its own condition, which the cancellation does not guard: the dependent cut, cut at what the hold depends on, sends it, and the written cut, whose excluding feed holds the order filtered by its cancellation, does not. The maintainer decided that a root's purge condition guards the root's other conditions, so that a hold is sent only for an order not cancelled and the trigger always: the next stage (T19) brings jinaga-spec#20's purge definitions in."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("s", "Store")]
+      [unknown "o" "Order" [path [r "store" "Store"] "s",
+         notExists [unknown "c" "Cancelled" [path [r "order" "Order"] "o"]],
+         notExists [unknown "h" "Hold" [path [r "order" "Order"] "o"]]]]
+      (fact "o")
+    givens := [("s", 0)]
+    graph := [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨2, "Cancelled", [("order", 1)]⟩,
+      ⟨3, "Hold", [("order", 1)]⟩] },
   { name := "dependent-page-enclosing"
     description := "A root's A unless zapped (Z), that has a B unless yanked (Y), that has a C unless x-ed (X) (jinaga-spec#165, T10, closure (a) of the page). A context chain (T4). The C's match is written in the B's existential condition, which is written in the A's, so the X's excluding feed holds the states of both enclosing matches: {u !z, e !y, i, x}. A cut that keeps only the state of the match the condition is written in holds {u, e !y, i, x}: on the replica of the feeds' facts with the X and without the Y (a drop-one replica, `dropOnes`), the Z the feeds deliver no longer excludes the X, and that feed reads a tuple the whole graph does not have. The page holds on the replica with no extra facts."
     source := "jinaga/jinaga-spec#165"

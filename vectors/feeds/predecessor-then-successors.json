@@ -25,7 +25,16 @@
   {"type": "Comment", "predecessors": [{"role": "post", "id": 0}], "id": 2}],
  "givens": {"c": 1},
  "expected":
- {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [0, 1, 2],
+   "feeds": [0, 1, 2],
+   "feedFormFeeds": [0, 1, 2],
+   "dependentFeeds": [0, 1, 2]},
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[1], [2]],
   "reorderings":

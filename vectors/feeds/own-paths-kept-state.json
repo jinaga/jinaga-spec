@@ -69,7 +69,16 @@
   {"type": "Block", "predecessors": [{"role": "kid", "id": 7}], "id": 9}],
  "givens": {"g": 0},
  "expected":
- {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [1, 2, 3, 4, 6, 7, 8, 9],
+   "feeds": [1, 2, 3, 4, 6, 7, 8, 9],
+   "feedFormFeeds": [1, 2, 3, 4, 6, 7, 8, 9],
+   "dependentFeeds": [1, 2, 3, 4, 6, 7, 8, 9]},
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[1, 6]],
   "reorderings":

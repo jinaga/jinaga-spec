@@ -1161,18 +1161,25 @@ def writtenTwice : List (String × Specification × Specification) := [
 /-! ## Withholding (jinaga-spec#165 T18)
 
 `Withholds` (`Withhold.lean`): each feed delivers, from any part of the graph
-that keeps what the read reaches, what it delivers from the whole graph. It is
-checked on two parts, what the read reaches alone and that with the odd facts
-besides, on every feed vector. The cuts that over-deliver are its mutants. -/
+that keeps what the read's placed form reaches, what it delivers from the
+whole graph. It is checked on two parts, what the read reaches alone and that
+with the odd facts besides, on every feed vector, of each cut applied to the
+read as written. `withholdChecks` is checked of each cut applied to the
+placed form, the form production cuts. The cuts that over-deliver are its
+mutants. -/
 
-/-- What `s` reaches on `g`, its ancestors closed by `closure` (as
-`Graph.ancestorsOf`, deduplicated). -/
-def reachedOn (s : Specification) (g : Graph) (env : Env) : List FactId := closure g (s.reachedBound g env)
+/-- What `s` reaches on `g`: what its placed form reaches, the reach
+`Withholds` takes. -/
+def reachedOn (s : Specification) (g : Graph) (env : Env) : List FactId := s.withholdForm.reached g env
 
 /-- `Withholds` fails of the feeds `Fs` of `s` on `g`, at one of the two parts. -/
 def withholdFails (s : Specification) (Fs : List Specification) (g : Graph) (env : Env) : Bool :=
   let r := reachedOn s g env
   !withholdsOn Fs g env r.contains || !withholdsOn Fs g env (fun φ => r.contains φ || φ % 2 == 1)
+
+/-- The cuts whose withholding is checked. -/
+def withholdCuts : List (String × (Specification → List Specification)) :=
+  [("buildFeeds", buildFeeds), ("dependentFeeds", dependentFeeds), ("ownFeeds", ownFeeds)]
 
 /-- The cuts that send what the read does not reach, each caught by a named
 vector: the own-paths cut and its mutants, and the feed and dependent mutants
@@ -1187,40 +1194,80 @@ def withholdMutants : List (String × (Specification → List Specification)) :=
     (fun (l, mu) => (l, dependentWith mu)) ++
   ownMutants.map (fun (l, mu) => (l, dependentWith mu))
 
-/-- The vectors on which the own-paths cut does not withhold (jinaga-spec#165 T17, T18). -/
-def ownSends : List String := ["own-defer-through-a-sibling-condition", "own-defer-hosted-deleted-folder"]
+/-- The vectors on which each cut, applied to the read as written, sends a
+fact the placed form does not reach. A condition written on a later match
+than the one it names is placed before the cut in production; as written,
+every cut sends the later match (`withhold-condition-on-the-later-match`,
+`dependent-positional-deferral`). Cut as written, an excluding feed holds
+the matches before its unit, so the written cut also sends a match beside an
+excluded one, which the read reaches through no row
+(`withhold-product-revoked-membership`, `nested-level-reordered`). -/
+def cutSends : List (String × List String) :=
+  [("buildFeeds", ["dependent-positional-deferral", "withhold-condition-on-the-later-match",
+     "withhold-product-revoked-membership", "nested-level-reordered"]),
+   ("dependentFeeds", ["dependent-positional-deferral", "withhold-condition-on-the-later-match"]),
+   ("ownFeeds", ["dependent-positional-deferral", "own-defer-hosted-deleted-folder", "withhold-condition-on-the-later-match"])]
+
+/-- The vectors on which each cut, applied to the placed form, fails
+`withholdChecks`, a sufficient check. The dependent cut, production's, fails
+it on none. -/
+def formFailsCheck : List (String × List String) :=
+  [("buildFeeds", ["dependent-positional-deferral", "dependent-positional-deferral-bound",
+     "dependent-positional-deferral-hosted", "own-defer-through-a-sibling-condition",
+     "withhold-product-revoked-membership", "dependent-unestablished-writing", "nested-level-reordered",
+     "child-level-reordered", "tagged-documents-tag-first", "deleted-and-archived-documents",
+     "repeated-condition-counted-twice", "bridged-product-through-a-positive-condition", "own-paths-team-alerts"]),
+   ("dependentFeeds", []),
+   ("ownFeeds", ["own-defer-through-a-sibling-condition", "own-defer-hosted-deleted-folder", "documents-unless-linked",
+     "own-paths-team-alerts"])]
 
 def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
   for c in cases do
-    -- The written and dependent cuts withhold on every graph by `withholds_of_checks`, from the
-    -- check below; the own cut is screened on the case's graph.
-    if withholdFails c.spec (ownFeeds c.spec) c.graph c.env != ownSends.contains c.name then
-      throw <| IO.userError s!"ownFeeds withholds on {c.name} other than the vectors say"
-    -- The sufficient check of `withholds_of_checks`, on every graph: the dependent cut and the
-    -- cut as written pass it, the own-paths cut fails it where it sends a detail.
-    for (label, cut) in [("buildFeeds", buildFeeds), ("dependentFeeds", dependentFeeds)] do
-      unless withholdChecks c.spec (cut c.spec) do
-        throw <| IO.userError s!"{label} fails withholdChecks on {c.name}"
-    if ownSends.contains c.name && withholdChecks c.spec (ownFeeds c.spec) then
-      throw <| IO.userError s!"ownFeeds passes withholdChecks on {c.name}, where it sends a detail"
-    -- The rule side (`Rule.feedsBy_withholds`): the dependent feeds of the renamed feed form.
-    let form := withDistinctLabels c.spec.feedForm
-    unless withholdChecks form (dependentFeeds form) do
-      throw <| IO.userError s!"the dependent feeds of the feed form of {c.name} fail withholdChecks"
-  let reach := fun (name : String) (yes no : List FactId) => do
+    let form := c.spec.withholdForm
+    for (label, cut) in withholdCuts do
+      -- Applied to the read as written, on the case's graph.
+      if withholdFails c.spec (cut c.spec) c.graph c.env != ((cutSends.lookup label).getD []).contains c.name then
+        throw <| IO.userError s!"{label} withholds on {c.name} other than the vectors say"
+      -- Applied to the placed form: the sufficient check of `withholds_of_checks`, on every graph.
+      let passes := withholdChecks form (cut form)
+      if passes == ((formFailsCheck.lookup label).getD []).contains c.name then
+        throw <| IO.userError s!"{label} of the placed form of {c.name} {if passes then "passes" else "fails"} withholdChecks, unlike the vectors"
+      if passes && withholdFails c.spec (cut form) c.graph c.env then
+        throw <| IO.userError s!"{label} of the placed form of {c.name} passes withholdChecks and sends a detail"
+  let find := fun (name : String) => do
     let some c := cases.find? (·.name == name) | throw <| IO.userError s!"no feed case {name}"
+    pure c
+  let reach := fun (name : String) (yes no : List FactId) => do
+    let c ← find name
     let r := reachedOn c.spec c.graph c.env
     unless yes.all r.contains && !no.any r.contains do
       throw <| IO.userError s!"{name}: the read reaches {r}, not {yes} without {no}"
+  -- What each cut, applied to the read as written, sends on the case's graph.
+  let sends := fun (name label : String) (ids : List FactId) => do
+    let c ← find name
+    let some cut := withholdCuts.lookup label | throw <| IO.userError s!"no cut {label}"
+    let d := (deliver (cut c.spec) c.graph c.env).eraseDups.mergeSort (· ≤ ·)
+    unless d == ids do throw <| IO.userError s!"{name}: {label} sends {d}, not {ids}"
   -- The excluded root and its trigger are reached, the details below them not (edge 4).
   reach "own-defer-hosted-deleted-folder" [0, 1, 2] [3, 4]
-  reach "own-defer-through-a-sibling-condition" [0, 1, 2] [3, 4]
   -- A positive condition joins its level: a project with no membership is not reached (edge 2).
   reach "withhold-project-without-membership" [0, 1, 4, 5, 6] [2, 3]
   -- A child's contexts hold the enclosing level whole, guarded (edge 3).
   reach "withhold-child-names-no-parent-match" [0, 1, 2] [3]
+  -- A row holds the level whole, guarded: a document beside a revoked membership is not reached.
+  reach "withhold-product-revoked-membership" [0, 1, 2, 3, 4] [5]
+  -- Of the placed form, a condition excludes the match it names, wherever it is written.
+  reach "withhold-condition-on-the-later-match" [0, 1, 2] [3]
+  -- Two gaps, open: each cut sends the comment of a document deleted again, whose first deletion
+  -- is restored (`Passes` is one level deep), and the dependent cut sends the hold of a
+  -- cancelled order, which a purge on the cancellation removes (T19).
+  for label in ["buildFeeds", "dependentFeeds", "ownFeeds"] do
+    sends "withhold-deleted-again" label [1, 2, 3, 4, 5]
+  sends "withhold-purge-sibling-condition" "buildFeeds" [1, 2]
+  sends "withhold-purge-sibling-condition" "dependentFeeds" [1, 2, 3]
   -- A given excluded by its condition: through the gate, the gate's condition guards every
-  -- match that names the given (edge 1); reduced without the gate, nothing names the gate.
+  -- match that names the given (edge 1); reduced, the gate names nothing, but it is in each row,
+  -- so its condition guards the row (edge 2).
   for c in gateCases do
     let s := withDistinctLabels c.spec.gated
     unless withholdChecks s (dependentFeeds s) && withholdChecks s (buildFeeds s) do
@@ -1228,16 +1275,19 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
   for c in gateCases.filter (·.name == "given-condition") do
     let gated := withDistinctLabels c.spec.gated
     let reduced := withDistinctLabels (reduceGivenConditions (givenConditionsLabel c.spec) c.spec)
-    let on := fun (s : Specification) => reachedOn s c.graph (s.bindGivens [0])
-    unless (on gated).contains 0 && !(on gated).contains 1 && (on reduced).contains 1 do
-      throw <| IO.userError s!"{c.name}: the closed group's item is reached through the gate, or not without it"
+    let on := fun (s : Specification) => s.reached c.graph (s.bindGivens [0])
+    unless (on gated).contains 0 && !(on gated).contains 1 && !(on reduced).contains 1 do
+      throw <| IO.userError s!"{c.name}: the closed group's item is reached, through the gate or without it"
   reportMutants "withholding" <| withholdMutants.map fun (label, cut) =>
     (label, (cases.filter fun c => withholdFails c.spec (cut c.spec) c.graph c.env).map (·.name))
 
 /-- The screen of `Withholds` on random specifications and graphs (`check-feeds withhold`),
-not run by `scripts/verify.sh`. -/
+not run by `scripts/verify.sh`: each cut applied to the read as written, on
+each graph; and applied to the placed form, `withholdChecks`, and on each
+graph where it fails. -/
 def withholdScreen (seeds : Nat) (perSeed : Nat) : IO UInt32 := do
-  let mut counts : Std.HashMap String Nat := {}
+  let mut written : Std.HashMap String Nat := {}
+  let mut placed : Std.HashMap String Nat := {}
   let mut checks : Std.HashMap String Nat := {}
   let mut total := 0
   let mut specs := 0
@@ -1261,24 +1311,24 @@ def withholdScreen (seeds : Nat) (perSeed : Nat) : IO UInt32 := do
       gen := g'
       unless feedReady s do continue
       specs := specs + 1
-      for (label, cut) in [("buildFeeds", buildFeeds), ("dependentFeeds", dependentFeeds), ("ownFeeds", ownFeeds)] do
-        unless withholdChecks s (cut s) do
+      let form := s.withholdForm
+      for (label, cut) in withholdCuts do
+        let passes := withholdChecks form (cut form)
+        unless passes do
           checks := checks.insert label (checks.getD label 0 + 1)
-          if label != "ownFeeds" then IO.println s!"CHECK {label} seed {seed} #{i}: {describeSpecification s}"
-      let form := withDistinctLabels s.feedForm
-      unless withholdChecks form (dependentFeeds form) do
-        checks := checks.insert "feedForm" (checks.getD "feedForm" 0 + 1)
-        IO.println s!"CHECK feedForm seed {seed} #{i}: {describeSpecification s}"
-      for (g, env) in gs do
-        total := total + 1
-        -- A cut that passes the check withholds on every graph (`withholds_of_checks`).
-        for (label, cut) in [("buildFeeds", buildFeeds), ("dependentFeeds", dependentFeeds), ("ownFeeds", ownFeeds)] do
-          if !withholdChecks s (cut s) && withholdFails s (cut s) g env then
-            counts := counts.insert label (counts.getD label 0 + 1)
-            if label != "ownFeeds" then IO.println s!"FAIL {label} seed {seed} #{i}: {describeSpecification s}"
-  IO.println s!"{total} graphs: {counts.toList}"
-  IO.println s!"{specs} specifications failing withholdChecks: {checks.toList}"
-  return if counts.contains "buildFeeds" || counts.contains "dependentFeeds" then 1 else 0
+          if label == "dependentFeeds" then IO.println s!"CHECK {label} seed {seed} #{i}: {describeSpecification s}"
+        for (g, env) in gs do
+          if withholdFails s (cut s) g env then
+            written := written.insert label (written.getD label 0 + 1)
+          -- A cut that passes the check withholds on every graph (`withholds_of_checks`).
+          if !passes && withholdFails s (cut form) g env then
+            placed := placed.insert label (placed.getD label 0 + 1)
+            if label == "dependentFeeds" then IO.println s!"FAIL {label} seed {seed} #{i}: {describeSpecification s}"
+      total := total + gs.length
+  IO.println s!"{total} graphs; cuts of the read as written that send a detail: {written.toList}"
+  IO.println s!"cuts of the placed form that send a detail: {placed.toList}"
+  IO.println s!"{specs} specifications; cuts of the placed form failing withholdChecks: {checks.toList}"
+  return if placed.contains "dependentFeeds" then 1 else 0
 
 def main (args : List String) : IO UInt32 := do
   match args with

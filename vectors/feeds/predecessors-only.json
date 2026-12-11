@@ -18,7 +18,13 @@
   {"type": "Post", "predecessors": [{"role": "author", "id": 0}], "id": 1}],
  "givens": {"p": 1},
  "expected":
- {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+ {"withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [], "feeds": [], "feedFormFeeds": [], "dependentFeeds": []},
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[0]],
   "reorderings": [],
