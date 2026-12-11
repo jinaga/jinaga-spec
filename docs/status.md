@@ -566,8 +566,12 @@ last checked; check the issue before acting on one.
   the written cut, and jinaga.js, send a match beside an excluded one
   (`withhold-product-revoked-membership`, not filed). Gaps decided: the
   purge sibling condition (T19) and nested negative filters (later stage),
-  standing decisions above. Open: whether witness contexts are guarded by
-  product partners (`own-defer-through-a-sibling-condition`); that every
+  standing decisions above. Production leaks the statement approves, pending the user's
+  decision: a partner's or item's own negative condition opens a path around
+  an excluded row's guard (`withhold-product-deleted-document`,
+  `withhold-frozen-group`, `withhold-closed-group-item`,
+  `withhold-revoked-grant-on-the-match`; the cut, placement and guards
+  unchanged until then). Open: that every
   dependent feed passes the check (the induction is stopped until the
   maintainer replies). See `docs/tiers.md`, T18.
 - jinaga-spec#165 T17, the own-paths cut's guarantees (2026-12-11), on

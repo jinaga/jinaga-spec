@@ -8347,11 +8347,14 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   (`withhold-project-without-membership`); a child reaches nothing through
   an excluded parent row (`withhold-child-names-no-parent-match`); a
   given's condition guards through T3's gate, and the reduced form's gate
-  row guards too (`given-condition`).
+  row guards too (`given-condition`), but the reduced form's guarantee, like
+  the row's of edge 2, holds only while the item has no negative condition
+  of its own (the leaks below).
 * **The written cut, and jinaga.js, send a match beside an excluded one
   (T18).** With rows guarded by every condition of their level, a project's
   document beside a revoked membership is a detail
-  (`withhold-product-revoked-membership`). The dependent cut withholds it:
+  (`withhold-product-revoked-membership`), so long as the document has no
+  negative condition of its own (the leaks below). The dependent cut withholds it:
   the revocation's excluding feed holds what the condition depends on. The
   written cut's excluding feed binds the matches before the membership, the
   document among them, and sends it; so does a fork whose deleted branch
@@ -8376,13 +8379,30 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   for an order that is not cancelled, and the trigger itself is always
   sent. T19 brings #20's purge definitions in to state it. Neither changes
   the statement or the cuts at T18.
-* **Open: witness contexts and product partners (T18).** Witness contexts
-  are not guarded by the matches their match forms a product with. Of a
-  placed form whose given condition is lifted onto a gate beside the
-  matches (`own-defer-through-a-sibling-condition`), the statement reaches,
-  and the dependent cut sends, a frozen group's document and its removal.
-  Guarding them would make the dependent cut fail; a question for the
-  maintainer.
+* **Production leaks on ordinary reads, which the statement approves
+  (T18, from the re-review).** A witness context is guarded only by the
+  conditions of the matches its match needs: not by those of the matches it
+  forms a product with, nor by a condition inside a positive condition. So
+  a partner's or an item's own negative condition opens a path around an
+  excluded row's guard, and production (the dependent cut of the placed
+  form) sends its facts:
+  - `withhold-product-deleted-document`: edge 2 with a deletion on the
+    document; the feed {p, d, y} sends the project, the document and its
+    deletion, `[2, 5, 6]`, whether the membership is revoked or absent, in
+    either writing;
+  - `withhold-frozen-group`: the freeze is lifted onto a gate; {d, x} sends
+    the document and its removal, `[3, 4]`;
+  - `withhold-closed-group-item`: a given condition, reduced; {i, x} sends
+    the item and its removal, `[2, 3]`;
+  - `withhold-revoked-grant-on-the-match`: a document's grant revoked
+    inside a positive condition; {d, a, x} sends `[2, 3, 5]` (jinaga.js
+    also sends the revocation).
+  Each vector is marked `withholdLeak`, and `check-feeds mutants` asserts
+  what production sends. The guarantees of edges 1 and 2 hold only while
+  the partner or item has no negative condition of its own. Taken to the
+  user; the cut, the placement and the statement's guards are unchanged
+  until the user decides. The `deliver.mts` count of "none of them a
+  detail" holds only against the current statement.
 * `Graph.ancestorsOf` now removes repeats each round, so `reached` is
   portable as it stands; the vectors and `check-feeds` use it directly
   instead of `CheckGen`'s `closure`.
