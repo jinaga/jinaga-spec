@@ -26,7 +26,7 @@ tier accepts.
 | T7 | **Dependent cut** (`dependentFeeds`, `JinagaSpec/Feeds.lean`) | Not a new check: every read apart, each excluding feed cut at what its condition depends on (`Cut`) instead of as written. | Proved (below): every writing apart that only reorders (`Specification.Reorders`) has related dependent feeds, and the same keys when they are canonical. Cover and linkage: T8. |
 | T8 | **Dependent cut covers** (`dependentFeeds_cover`, `JinagaSpec/Proofs/DependentCover.lean`) | Not a new check: T7's cut, every read apart. | Proved (below): the dependent feeds cover the read under `feeds_cover`'s hypotheses, and no dependent feed of a tier apart is a product. T8 did not prove canonicity of the dependent feeds, theorem 5 or the other feed theorems for this cut; T9 has since proved canonicity, T10 deferral, T11 the page and T12 theorem 5. |
 | T16 | **Own-paths cut** (`ownFeeds`, `JinagaSpec/Feeds.lean`), a candidate | Not a new check, and not production: each excluding feed cut at what its condition's own paths need (`Cut.ownFeed`), not at everything its host needs through its other conditions. | Proved (below): cover under `dependentFeeds_cover`'s hypotheses, canonicity, labels once, no product in a tier. Theorem 5 fails, by design. T7, T10, T11 and the rule side screened, not proved (T17 has since proved each, deferral in the forms that hold). Admits team alerts. |
-| T17 | **The own-paths cut's guarantees** (`Proofs/DependentPage.lean`) | Not a new check: T16's cut. | Proved (below): the page (`ownFeeds_local`), with the dependent cut's as a corollary of one generic theorem (`cutFeeds_local`); deferral of what a feed binds (`ownFeeds_defer`) and positionally of a hosted read (`cutFeeds_defer_hosted`); the order statement (`ownFeeds_reorders`, `ownReadKeys_reorders`, from `cutFeeds_reorders`); the rule side (`Rule.ownShares_read_reorders`, from `Rule.sharesBy_read_reorders`). False: deferral in the dependency form (`own-defer-through-a-sibling-condition`). Lost: a match needing an excluded one only through a negative condition is sent, hosted or not (`own-defer-hosted-deleted-folder`); open for the maintainer. |
+| T17 | **The own-paths cut's guarantees** (`Proofs/DependentPage.lean`) | Not a new check: T16's cut. | Proved (below): the page (`ownFeeds_local`), with the dependent cut's as a corollary of one generic theorem (`cutFeeds_local`); deferral of what a feed binds (`ownFeeds_defer`) and positionally of a hosted read (`cutFeeds_defer_hosted`); the order statement (`ownFeeds_reorders`, `ownReadKeys_reorders`, from `cutFeeds_reorders`); the rule side (`Rule.ownShares_read_reorders`, from `Rule.sharesBy_read_reorders`). False: deferral in the dependency form (`own-defer-through-a-sibling-condition`). Lost: a match needing an excluded one only through a negative condition is sent, hosted or not (`own-defer-hosted-deleted-folder`). The maintainer decided that withholding the details of an excluded entity is a requirement, so the own cut stays a candidate, not fit to switch; its generic proofs remain. |
 
 Each later stage widens the one before; the expression record below says how
 many specifications each would accept, measured with the phase-0
@@ -3301,11 +3301,11 @@ unchanged.
   proved each: the page (T11), deferral in the forms that hold (T10), the
   order statement (T7) and the rule side. It also found what the own cut
   loses: it sends the facts of a match for an excluded match it needs only
-  through a negative condition (`own-defer-hosted-deleted-folder`), an open
-  requirements question.
-* Whether to switch: the own cut gains team alerts and loses theorem 5,
-  the bridge to jinaga.js's cut. Switching needs jinaga.js and
-  jinaga-server to cut the same way, or a replacement for theorem 5.
+  through a negative condition (`own-defer-hosted-deleted-folder`).
+* Whether to switch: decided, no (T17, "Lost"). Withholding the details of
+  an excluded entity is a requirement, which the own cut breaks. Before
+  that decision the trade was team alerts against theorem 5, the bridge to
+  jinaga.js's cut.
 * Conditions that name a given and not their host (above) can make an own
   feed a product where the dependent one is joined, on the unplaced form.
   On the placed feed form none of the 5 found does; that placement always
@@ -3394,9 +3394,29 @@ cut by `dependentFeeds`.
   It is the same mechanism that joins team alerts: the own cut leaves out of
   a condition's excluding feed what the host needs only through another
   condition. `check-feeds mutants` asserts the vector's deliveries and the
-  vacuous deferral. **Open, for the maintainer**: is this withholding a
-  requirement? If it is, the own cut cannot replace the dependent cut as it
-  stands, and team alerts need another way to be joined.
+  vacuous deferral.
+* **Decided: withholding is a requirement** (the maintainer, on review of
+  this tier). A feed must not deliver the facts a read reaches only through
+  an entity it excludes, for three reasons:
+  1. *It controls information distribution.* A negative condition is how a
+     specification or a distribution rule revokes or narrows access. A feed
+     must not deliver facts that the specification reaches only through an
+     entity it excludes, and a rule's feeds must not either.
+  2. *It makes purges invisible.* Under jinaga-spec#20's design a read
+     complies when each purge-root label carries the purge condition as a
+     negative condition: the guard excludes the root before anything below
+     it is reached. A feed that drops the guard delivers the root's
+     descendants, so what it delivers depends on whether the purge ran, and
+     it can resend purged facts to a peer that already purged them.
+  3. *It limits the load on clients and other replicas*, which forward what
+     they hold.
+  So the own-paths cut stays a candidate and is not fit to switch as it
+  stands; team alerts need another way to be joined. Its generic proofs
+  (`cutFeeds_local`, `cutFeeds_keeps`, `cutFeeds_defer_hosted`,
+  `cutFeeds_reorders`, `Rule.sharesBy_read_reorders`) remain: the dependent
+  cut's theorems are their corollaries. Every deferral statement proved
+  holds of the own feeds on both vectors, so none of them states the
+  requirement; T18 states it as a theorem.
 
 ### The order statement (`Proofs/DependentFeeds.lean`)
 
