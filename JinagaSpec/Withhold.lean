@@ -102,17 +102,20 @@ ancestors of each, on `g`. -/
 def Specification.reached (s : Specification) (g : Graph) (env : Env) : List FactId :=
   g.ancestorsOf (s.reachedBound g env)
 
+/-- The part of `g` that `keep` keeps. -/
+def Graph.part (g : Graph) (keep : FactId → Bool) : Graph := g.filter (keep ·.id)
+
 /-- **The feeds withhold the details of every excluded entity of `s`**: each
 delivers, from any part of `g` that keeps what `s` reaches, what it delivers
 from `g`. -/
 def Withholds (s : Specification) (Fs : List Specification) : Prop :=
   ∀ (g : Graph) (env : Env) (keep : FactId → Bool), (∀ φ ∈ s.reached g env, keep φ = true) →
-    ∀ f ∈ Fs, ∀ φ, φ ∈ deliver [f] (g.filter (keep ·.id)) env ↔ φ ∈ deliver [f] g env
+    ∀ f ∈ Fs, ∀ φ, φ ∈ deliver [f] (g.part keep) env ↔ φ ∈ deliver [f] g env
 
 /-- `Withholds` at one graph, environment and part, decided: the check the
 screens and vectors run. -/
 def withholdsOn (Fs : List Specification) (g : Graph) (env : Env) (keep : FactId → Bool) : Bool :=
-  let g' := g.filter (keep ·.id)
+  let g' := g.part keep
   Fs.all fun f => let a := deliver [f] g' env; let b := deliver [f] g env; a.all b.contains && b.all a.contains
 
 
