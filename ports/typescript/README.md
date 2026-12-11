@@ -117,10 +117,7 @@ fact (`isIdsUnique`); the harness checks all three against each save's
 nothing. Every response and the objects stored at the end must equal the
 vector's. Two port-only cases, which the Lean generator cannot express, check
 that a reader's proof with conditions on a given is refused with 400 and a
-user query with them authorizes nothing. Each rule's `placeable` must equal
-`isPlaceable` (`content-store.ts`, the port of `Rule.isPlaceable`): its share
-specification, placed onto its givens (`place-givens.ts`), is well formed and
-rooted at every depth. Each rule's `refusal` must equal
+user query with them authorizes nothing. Each rule's `refusal` must equal
 `checkRule` (the port of `Rule.check`), and `checkPolicy` must name the first
 rule with one (below). A vector with `factReads` is also read
 with `fact-read.ts` under its rules and under `rewritten`, the same rules
@@ -171,15 +168,15 @@ throws with the index and refusal `checkPolicy` returns. `checkRule` runs,
 cheapest first, `isWellFormed` of the share specification (and no
 conditions on a given, as `bound` refuses them), `isRootedDeep`,
 `userBound` (the user query, if any, passes `bound` with the share
-specification's givens), and `isPlaceable`, and returns `notWellFormed`,
-`notRooted`, `userNotBound`, `notPlaceable`,
+specification's givens), and returns `notWellFormed`,
+`notRooted`, `userNotBound`,
 or null (`Rule.check`, decided by `Rule.check_eq_none`). The handlers do not
 call it: like Lean's, they run on any policy, and the vectors whose rules it
 refuses (`refusal` not null: `rule-declares-reserved-label`,
 `rule-match-without-a-path`, `rule-user-query-without-a-path`,
 `user-query-not-bound`) check what they answer all the same. T6 on the
 content read (`admits_local`, `read_local`) asks only that every rule's
-descendants be well formed and every rule placeable, which a policy
+descendants be well formed and rooted, which a policy
 `loadPolicy` accepts is.
 
 ### Anonymous readers and the 401 challenge
@@ -353,8 +350,8 @@ condition, at any depth, is one condition (jinaga-spec#143). A vector with a
 `read` gives the read's feeds, which of them some established feed
 corresponds to, and whether the read is admitted. A vector with `rewritten`
 gives that rule's established feeds and whether they, and their feed keys,
-are the rule's. A vector with `placeable` gives whether the loader finds the
-rule placeable, so a share that reuses a label and repeats a condition
+are the rule's. A vector with `loads` gives whether the loader accepts the
+rule (`Rule.check`), so a share that reuses a label and repeats a condition
 still loads. Seven more mutants change where the collapse runs: none, the
 read only, the rule only, the top level only, conditions written alike,
 conditions whose counts agree, and after building the feeds; three change

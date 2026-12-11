@@ -1409,12 +1409,10 @@ def refusalName : RuleRefusal → String
   | .notWellFormed => "notWellFormed"
   | .notRooted => "notRooted"
   | .userNotBound => "userNotBound"
-  | .notPlaceable => "notPlaceable"
 
 def rulesToJson (rules : List Rule) : Json :=
   Json.arr (rules.map fun r =>
     Json.mkObj [("share", specificationToJson r.share), ("shareText", describeSpecification r.share),
-      ("placeable", Json.bool r.isPlaceable),
       ("normalForm", specificationToJson r.share.normalize),
       ("refusal", match r.check with | some e => Json.str (refusalName e) | none => Json.null),
       ("user", match r.user with | some q => specificationToJson q | none => Json.null),
@@ -1841,7 +1839,7 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
   Json.mkObj ([("name", Json.str c.name), ("description", Json.str c.description), ("source", Json.str "jinaga-spec#134"),
     ("share", specificationToJson c.rule.share), ("shareText", Json.str (describeSpecification c.rule.share)),
     ("ruleFeeds", Lean.toJson ws.length), ("established", Lean.toJson est.length)] ++
-    (if c.placeable then [("placeable", Json.bool (m.placeable c.rule))] else []) ++ texts ++ request ++ read ++ rewritten)
+    (if c.loads then [("loads", Json.bool c.rule.check.isNone)] else []) ++ texts ++ request ++ read ++ rewritten)
 
 /-- Each case catches the mutants it names, and every mutant is caught by some
 case. -/

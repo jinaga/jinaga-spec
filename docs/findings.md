@@ -5496,7 +5496,7 @@ specification as written:
 
 ### A policy is validated when it is loaded (jinaga-spec#101, decided 2026-12-04)
 
-*Since jinaga-spec#165 T15b the last check is `Rule.isPlaceable` (`notPlaceable`), not `Rule.isConnectable`.*
+*Since jinaga-spec#165 T15b there is no fourth check: `Rule.isConnectable` was replaced by `notPlaceable`, which T15a's proofs made redundant (`Rule.Cuttable.placed`).*
 
 jinaga-spec#92 proved T6 on the fact store under hypotheses that nothing
 checked: of the rules (for `admits_local` and `read_local`, since
@@ -8230,13 +8230,30 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   {p, t, m, c}, not the resolution's (T14 named that one). The alert
   depends on the project through the resolution, so the cut puts the
   project in the retraction's feed without the assignment that joins it.
+* **Open candidate, not done: cut each condition's feed at what its own
+  paths need.** Team alerts (`placement-team-alerts`, example 2) is lost
+  only because the cut puts, into the retraction's excluding feed, every
+  label its host match depends on: the alert depends on the project
+  through its other condition, the resolution, so the feed is
+  {p, t, m, c} = Project `p->organization = o`, Team `t->lead = u`, Alert
+  `m->team = t`, Retraction `c->alert = m`, with nothing joining `p` to
+  `t` (`isJoined` false; evaluated on `teamAlerts.feedForm.feeds`). The
+  retraction's own paths name only `m`, so a feed holding `t`, `m` and
+  `c` would be joined, and the read would be admitted. Whether such a cut
+  still delivers every fact the read's filters need (the resolution's
+  filter on `m` reads `p`), and keeps `dependentFeeds_cover`, is not
+  established. The same shape is the content vector
+  `product-feed-proof`.
 * **Rejected**: placing one side only (gates on one side match nothing on
   the other); dropping a whole rule for one product (as `isFeedable` dropped
   a writing): it costs every feed of the rule for one product, and
   `check-feeds mutants` catches it with a named vector.
 * **Not proved**: renaming invariance of the new cut (checked on the
-  renaming vectors); that placement keeps the placed form well formed and
-  rooted (checked by `isBindable`/`isPlaceable`; T15a proves it).
+  renaming vectors); that a placed form rooted at every depth has a written
+  form rooted at every depth (checked), now that `isBindable` checks the
+  written form. That placement keeps the placed form well formed and
+  rooted was checked at run time until T15a proved it; the checks are gone
+  (`isBindable` reads the written form, `notPlaceable` is removed).
 * **jinaga.js**: it still cuts as written. The feed vectors did not change,
   so no `jinagaMisses` entry was added. The five changed decisions are not
   confirmed against jinaga.js's `DistributionEngine`: no runner exercises it

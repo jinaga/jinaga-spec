@@ -9,7 +9,7 @@ A rule's feeds are cut from its placed, collapsed form, renamed apart
 (`Specification.feedForm`), but the content read runs the rule's descendants
 as written (`Rule.contentMatches`). `Specification.feedForm_tracks` relates
 the two: each descendant of a specification whose descendants are well
-formed, and whose placed form's are, is tracked (`Tracks`) by a descendant of
+formed is tracked (`Tracks`) by a descendant of
 the renamed form, on every graph that holds the givens the descendant uses.
 Each step keeps the solutions, up to a renaming of the unknowns:
 
@@ -187,11 +187,11 @@ theorem freeIn_append_left {inner : List Name} {x : Name} {b : List Match} : ∀
 /-- **The form a specification is cut from tracks each of its descendants**
 (`Specification.feedForm`, renamed apart as `Specification.feeds` cuts it),
 on every graph that holds the givens the descendant uses: for a
-specification whose descendants are well formed, and whose placed form's
-are. -/
+specification whose descendants are well formed. -/
 theorem Specification.feedForm_tracks {s d : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
-    (hp : ∀ d ∈ s.placeGivens.descendants, WellFormed d) (hd : d ∈ s.descendants) :
+    (hd : d ∈ s.descendants) :
     ∃ d' ∈ (withDistinctLabels s.feedForm).descendants, Tracks (fun g env => ∀ l ∈ d.usedGiven, g.has env l = true) d d' := by
+  have hp := wellFormed_placeGivens_descendants hwf
   have h0 := hwf _ (mem_descendants (mem_paths.mpr (.inl rfl)))
   simp only [List.append_nil] at h0
   obtain ⟨dQ, hdQ, t1⟩ := s.place_tracks hd (hwf d hd) (fun g env => ∀ l ∈ d.usedGiven, g.has env l = true)

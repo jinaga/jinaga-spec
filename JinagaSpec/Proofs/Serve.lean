@@ -69,12 +69,12 @@ theorem Policy.tupled_none {P : Policy} {x : FactId} :
     ⟨fun ⟨a, h, hf⟩ => ⟨h, a, hf⟩, fun ⟨h, a, hf⟩ => ⟨a, h, hf⟩⟩
 
 /-- A feed of the rule is in its cut. -/
-theorem Rule.cut_of_placeable {R : Rule} (hp : R.isPlaceable = true) : R.cut = R.share.feedForm.feeds := by
+theorem Rule.cut_of_cuttable {R : Rule} (hp : R.isCuttable = true) : R.cut = R.share.feedForm.feeds := by
   simp [Rule.cut, hp]
 
-/-- A rule's cut has no feed unless the rule can be placed. -/
-theorem Rule.isPlaceable_of_mem_cut {R : Rule} {f : Specification} (h : f ∈ R.cut) : R.isPlaceable = true := by
-  cases hp : R.isPlaceable <;> simp_all [Rule.cut]
+/-- A rule's cut has no feed unless the rule can be cut. -/
+theorem Rule.isCuttable_of_mem_cut {R : Rule} {f : Specification} (h : f ∈ R.cut) : R.isCuttable = true := by
+  cases hp : R.isCuttable <;> simp_all [Rule.cut]
 
 theorem Rule.mem_cut {R : Rule} {f : Specification} (h : f ∈ R.feeds) : f ∈ R.cut := (List.mem_filter.1 h).1
 

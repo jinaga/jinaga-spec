@@ -29,7 +29,7 @@
 // (`establishedMutants`, ContentMutants.lean, but for the two that change
 // which feed is kept), and each mutant must fail some vector: the
 // vectors' `catches` in Lean (EstablishedCases.lean), here. A mutant that
-// changes the rule's feeds, or whether it is placeable, loads the rule again.
+// changes the rule's feeds loads the rule again.
 // A vector that places (jinaga-spec#165 T14, T15) gives the read and the
 // share placed onto their givens (`placedRead`, `placedShare`).
 import { isDeepStrictEqual } from "node:util";
@@ -40,7 +40,7 @@ import { bijections, canon, canonical, correspondences, eraseDups, equivalent, f
 import { isJoined, isWellFormed } from "./well-formed.ts";
 import type { Form, Pairs } from "./canonical.ts";
 import { collapsed, feedForm, specificationFeeds } from "./content-proof.ts";
-import { everyFeed, isPlaceable, ruleFeeds } from "./content-store.ts";
+import { checkRule, everyFeed, isCuttable, ruleFeeds } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { placeGivens } from "./place-givens.ts";
@@ -62,8 +62,6 @@ interface Mutant {
     ruleFeeds: (rule: Rule) => Specification[];
     /** A read's feeds, each a requested feed. */
     readFeeds: (s: Specification) => Specification[];
-    /** Whether the loader finds the rule placeable. */
-    placeable: (rule: Rule) => boolean;
     /** How a read is admitted, and how many of its feeds are checked (`admitRead`). */
     admitRead: (est: Specification[], shared: (f: Specification) => boolean, fs: Specification[]) => [boolean, number];
     /** A read with its labels renamed (jinaga-spec#149). */
@@ -95,7 +93,6 @@ const reference: Mutant = {
     firstFeed: false,
     ruleFeeds,
     readFeeds: s => specificationFeeds(feedForm(s)),
-    placeable: isPlaceable,
     admitRead: admitLazily,
     relabel,
     legal: isLegalRenaming,
@@ -119,7 +116,7 @@ const readFeedsWith = (K: (s: Specification) => Specification) => (s: Specificat
     specificationFeeds(K(withDistinctLabels(placeGivens(s)) as any));
 /** A rule's joined feeds, its share specification placed, renamed apart and changed by `K` (`ruleFeedsWith`). */
 const ruleFeedsWith = (K: (s: Specification) => Specification) => (rule: Rule) =>
-    isPlaceable(rule) ? specificationFeeds(K(withDistinctLabels(placeGivens(rule.share)) as any)).filter(f => isJoined(f)) : [];
+    isCuttable(rule) ? specificationFeeds(K(withDistinctLabels(placeGivens(rule.share)) as any)).filter(f => isJoined(f)) : [];
 /** A rule's joined feeds, its share specification not placed (`Specification.collapsed`). */
 const unplacedRuleFeeds = (rule: Rule) => specificationFeeds(collapsed(rule.share)).filter(f => isJoined(f));
 const ident = (s: Specification) => s;
@@ -243,7 +240,7 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
         out.ruleFeeds = ws.length;
         out.established = est.length;
         if (v.establishedFeeds !== undefined) out.establishedFeeds = asJson(est);
-        if (v.placeable !== undefined) out.placeable = m.placeable({ share: v.share, user: null } as any);
+        if (v.loads !== undefined) out.loads = checkRule({ share: v.share, user: null } as any) === null;
         if (v.rewritten !== undefined) {
             const est2 = establish(m.ruleFeeds({ share: v.rewritten, user: null } as any));
             const keys = (es: Specification[]) => JSON.stringify(es.map(f => feedKeyPairs(feedKey(f))));
@@ -319,7 +316,7 @@ console.log(`${vectors.length - new Set(problems.map(p => p.split(":")[0])).size
 let missed = 0;
 for (const [label, change] of mutants) {
     const m = { ...reference, ...change };
-    const reloads = "ruleFeeds" in change || "placeable" in change;
+    const reloads = "ruleFeeds" in change;
     if (loads.every(([v, est, out]) => (reloads && v.established > 64) ||
             isDeepStrictEqual(run(m, v, reloads ? undefined : est).out, reloads ? out : withoutLoad(out)))) {
         missed++;
@@ -331,7 +328,7 @@ process.exit(problems.length === 0 && missed === 0 ? 0 : 1);
 
 /** The answer but the load's fields. */
 function withoutLoad(out: any) {
-    const { ruleFeeds: _, established: __, establishedFeeds: ___, placeable: _e, rewrittenEstablishedFeeds: _a, rewrittenSameFeeds: _b,
+    const { ruleFeeds: _, established: __, establishedFeeds: ___, loads: _e, rewrittenEstablishedFeeds: _a, rewrittenSameFeeds: _b,
         rewrittenSameKeys: _c, rewrittenReadAdmitted: _d, ...rest } = out;
     return rest;
 }

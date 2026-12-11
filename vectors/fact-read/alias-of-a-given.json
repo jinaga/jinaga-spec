@@ -107,7 +107,6 @@
         "labelRight": "x"}]}],
     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
    "refusal": null,
-   "placeable": true,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":

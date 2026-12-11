@@ -118,7 +118,6 @@
     [{"label": {"type": "Group", "name": "g"}, "conditions": []},
      {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
    "refusal": null,
-   "placeable": true,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -211,7 +210,6 @@
      [{"label": {"type": "Group", "name": "g"}, "conditions": []},
       {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
     "refusal": null,
-    "placeable": true,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":

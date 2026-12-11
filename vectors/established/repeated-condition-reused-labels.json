@@ -142,8 +142,8 @@
           "labelRight": "a"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
- "placeable": true,
  "name": "repeated-condition-reused-labels",
+ "loads": true,
  "establishedFeedsText":
  ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    a: A [\n        a->doc: Document = d\n    ]\n    b: B [\n        b->doc: Document = d\n        b->a: A = a\n    ]\n}\n",
   "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            a: A [\n                a->doc: Document = d\n            ]\n            b: B [\n                b->doc: Document = d\n                b->a: A = a\n            ]\n        }\n    ]\n}\n"],
@@ -203,4 +203,4 @@
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
  "established": 2,
  "description":
- "The rule with `linkedFromA` and then the same condition written from `B` under the same labels `a` and `b` (`linkedFromBReused`), which well-formedness allows. The share binds each label twice, so it is not canonical, and the content read never reads it; its feed form, renamed apart and collapsed, binds each once and is canonical. The loader asks only that the share placed onto its givens is well formed and rooted (`Rule.isPlaceable`), so the rule loads (`placeable`), and the read with `linkedFromA` once is admitted."}
+ "The rule with `linkedFromA` and then the same condition written from `B` under the same labels `a` and `b` (`linkedFromBReused`), which well-formedness allows. The share binds each label twice, so it is not canonical, and the content read never reads it; its feed form, renamed apart and collapsed, binds each once and is canonical. The loader asks only that the share is well formed and rooted (`Rule.check`), so the rule loads (`loads`), and the read with `linkedFromA` once is admitted."}

@@ -501,9 +501,10 @@ harder to hide, but they are not a proof about the TypeScript.
    canonical form (jinaga-spec#88) proves T1 to T7, with a read's and a rule's
    feeds cut alike from their feed forms (jinaga-spec#165 T15), placed onto their
    givens and cut at what each condition depends on. T6 on the content read holds
-   for a policy the loader accepts, each rule placeable (`Rule.isPlaceable`,
-   `Rule.check`); that placement keeps a rule's descendants well formed is
-   checked, not proved here (`docs/status.md`, "Open work").
+   for a policy the loader accepts, each rule's share well formed and rooted
+   (`Rule.Cuttable`, `Rule.check`); placement keeps both
+   (`Rule.Cuttable.placed`, jinaga-spec#165 T15a), so the placed form is not
+   checked again.
 
 ## License
 

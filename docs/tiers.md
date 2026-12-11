@@ -2937,9 +2937,16 @@ none of them. No random read was lost.
   checked on the established vectors (`renamed-read` and the others), not
   proved. `sibling-conditions-swapped-rule` is admitted through a renaming
   `Rule.shares_read_reorders` does not cover.
-* **Placement keeps the hypotheses.** That `placeGivens` keeps every
-  descendant well formed and rooted is checked here (`isBindable`,
-  `isPlaceable`), and proved by the sibling T15a.
+* **Placement keeps the hypotheses.** Proved by T15a
+  (`wellFormed_placeGivens_descendants`, `rooted_placeGivens_descendants`),
+  and since the merge no longer checked at run time (below, "After T15a").
+* **The converse for rootedness.** `isBindable` now checks the written form
+  rooted where it checked the placed form. That a placed form rooted at
+  every depth has a written form rooted at every depth is not proved;
+  checked on 2987 generated reads with one path condition dropped, and on
+  hand cases with a match reached only through an existential condition,
+  none differs. Placement keeps each match's path conditions
+  (`paths_placeLevel`) and adds only gates, which have one.
 * **A read's feeds equal its collapse's.** `Proof.feeds_collapsed` stated it
   for the written cut; no decision here needs it.
 
@@ -2947,9 +2954,9 @@ none of them. No random read was lost.
 
 | Hypothesis | Theorem | Check | Port | Negative vector |
 |---|---|---|---|---|
-| `∀ d ∈ p.spec.placeGivens.descendants, WellFormed d` | `Rule.shares_read_reorders`, `Policy.shares_read`, `distributes_erase`, `reads_relevant` | `Proof.bound` (`isBindable`, `Proof.bound_iff`) | `bound`, `isBindable` | the well-formedness vectors, read through `bound` |
-| `R.isPlaceable = true` / `R.Placeable` | `Rule.shares_read*`, `binds_local`, `admits_local`, `read_local`, `Rule.established_erase` | `Rule.check` (`notPlaceable`, `Rule.isPlaceable_iff`, `Policy.placeable_of_isValid`) | `isPlaceable`, `checkRule` | none can exist once T15a lands: placement keeps both checks (`wellFormed_placeGivens_descendants`, `rooted_placeGivens_descendants`), so a rule `Rule.check` passes as written is placeable |
-| `∀ d ∈ R.share.descendants, WellFormed d` | `binds_local`, `admits_local`, `read_local` | `Rule.check` (`notWellFormed`) | `checkRule` | `rule-declares-reserved-label` |
+| `∀ d ∈ p.spec.descendants, WellFormed d` | `Rule.shares_read_reorders`, `Policy.shares_read`, `distributes_erase`, `reads_relevant` (each placed form by `wellFormed_placeGivens_descendants`) | `Proof.bound` (`isBindable`, `Proof.bound_iff`) | `bound`, `isBindable` | the well-formedness vectors, read through `bound` |
+| `∀ d ∈ p.spec.descendants, RootedMatches d.matchList` | `reads_relevant` (placed by `rooted_placeGivens_descendants`) | `Proof.bound` | `bound`, `isBindable` | `label-before-walk` |
+| `R.isCuttable = true` / `R.Cuttable` | `Rule.shares_read*`, `binds_local`, `admits_local`, `read_local`, `Rule.established_erase` (placed by `Rule.Cuttable.placed`) | `Rule.check` (`notWellFormed`, `notRooted`; `Rule.isCuttable_iff`, `Policy.cuttable_of_isValid`) | `isCuttable`, `checkRule` | `rule-declares-reserved-label`, `rule-match-without-a-path` |
 | `(p.spec.given.map (·.name)).Nodup` | `Rule.shares_read_reorders`, `Policy.shares_read`, `Policy.shares_bound` | `givensNamedOnce` | `givensNamedOnce` | the feed vectors' `givensNamedOnce` cases |
 | `p.bound = true` | `reads_relevant`, `Policy.shares_bound` | `Proof.bound` | `bound` | the RR-1 content and fact read vectors |
 | `∀ f ∈ p.feeds, isJoined f.spec = true` | `Policy.shares_read` | `Proof.bound`, from the joinedness commit (`Policy.shares_bound` discharges it) | `bound`, `isBindable` | `product-feed-proof`, `team-alerts-product` |
@@ -3005,10 +3012,51 @@ resolution, so the retraction's feed, cut at what it depends on, holds the
 project and the alert without the assignment between them. The
 resolution's own feed is joined.
 
+### After T15a: the placed form is no longer checked
+
+T15a (jinaga-spec#180) was merged into this branch. Its
+`wellFormed_placeGivens_descendants` and `rooted_placeGivens_descendants`
+discharge every hypothesis on the placed form that T15b had left to a run-time
+check:
+
+* **`Rule.isPlaceable` and the refusal `notPlaceable` are removed.**
+  `Rule.check` already refuses a share not well formed or not rooted at
+  every depth, and placed, such a share is both (`Rule.Cuttable.placed`), so
+  `notPlaceable` could never fire after the first two checks. `Rule.cut`
+  guards on the same two checks (`Rule.isCuttable`), so a rule the loader
+  would refuse still has no feeds and `page_local` still asks nothing of
+  the rules. `Rule.Placeable` and `Policy.placeable_of_isValid` become
+  `Rule.Cuttable` and `Policy.cuttable_of_isValid`; `binds_local` takes
+  `R.Cuttable` alone, its separate well-formedness hypothesis being part of
+  it. The vectors lose the `placeable` field; the established vector
+  `repeated-condition-reused-labels` gives `loads` (`Rule.check`) instead.
+* **`isBindable` checks the written form once.** It checked the written form
+  well formed and the placed form well formed, connected and rooted. Now:
+  written `isWellFormedDeep` and `isRootedDeep`, placed `isConnectedDeep`,
+  and every feed joined. The placed well-formedness check was implied by
+  the written one. The placed rootedness check is replaced by the written
+  one, which implies it, and which is the check `Rule.check` and jinaga.js's
+  parser make; the converse is checked, not proved (above). Connectedness
+  stays on the placed form: placement makes `rand1.1` connected, so
+  checking the written form instead would refuse a read the feeds serve.
+* **Hypotheses weakened to the written form**: `Specification.feedForm_tracks`,
+  `Specification.placeGivens_erase`, `distributes_erase`,
+  `Rule.shares_read_reorders` and `Policy.shares_read` take the written
+  form's descendants well formed.
+* **No vector decision changed.** The regenerated vectors differ only in the
+  removed `placeable` field and the descriptions that named it.
+
+The joinedness commit stays identifiable, but reverting it now conflicts
+with this step in `Specification.isBindable`, `Proof.Bound`,
+`Rule.UserBound` and `Policy.shares_bound`: a revert drops the last
+conjunct of each by hand, deletes `Policy.shares_bound`, restores the fact
+read mutant "keep a rule's product feeds" with `team-alerts-product`
+catching it, and regenerates the vectors.
+
 ### Port
 
 `ports/typescript/` follows line for line: `feedForm` and
-`specificationFeeds` (`content-proof.ts`), `isBindable`, `isPlaceable`, `cut`,
+`specificationFeeds` (`content-proof.ts`), `isBindable`, `isCuttable`, `cut`,
 `ruleFeeds`, `established` and `checkRule` (`content-store.ts`). Every
 runner passes every vector, and catches every mutant it runs. jinaga.js still
 cuts as written; the feed vectors are unchanged, so `jinagaMisses` gains no

@@ -110,7 +110,6 @@
          "exists": true}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
     "refusal": "notRooted",
-    "placeable": false,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":

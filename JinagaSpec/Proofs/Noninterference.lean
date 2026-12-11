@@ -51,9 +51,9 @@ Then the answer to `u` is the same on both, a refusal included:
   content read is held, read the store only through the naming. These need
   no `H`.
 * `admits_local`, `read_local`: the content decision and the content read's
-  answer, when every rule's share specification has well-formed descendants
-  and can be placed (`Rule.Placeable`), as of a policy the loader accepts
-  (`Policy.placeable_of_isValid`, jinaga-spec#101): each descendant of the
+  answer, when every rule's share specification has well-formed, rooted
+  descendants (`Rule.Cuttable`), as of a policy the loader accepts
+  (`Policy.cuttable_of_isValid`, jinaga-spec#101): each descendant of the
   rule is tracked by a descendant of the form its feeds are cut from
   (`Specification.feedForm_tracks`), which binds on `H` what it binds on the
   store (jinaga-spec#165 T15).
@@ -179,14 +179,14 @@ assignment for which the rule names `u`, reads only `H`: a descendant of the
 form the rule is cut from tracks it (`Specification.feedForm_tracks`), and
 has on `H` the solutions it has on the store, since `B` holds no fact the
 rule's feeds tuple (`dependentFeeds_descendants`). The rule's share
-specification is to have well-formed descendants and be placeable
-(`Rule.Placeable`), as the loader asks (`Policy.placeable_of_isValid`). -/
-theorem binds_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules)
-    (hwf : ∀ d ∈ R.share.descendants, WellFormed d) (hp : R.Placeable)
+specification is to have well-formed, rooted descendants (`Rule.Cuttable`),
+as the loader asks (`Policy.cuttable_of_isValid`). -/
+theorem binds_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) (hc : R.Cuttable)
     {d : Specification} (hd : d ∈ R.share.descendants) {a : Env} (ha : Settled B a)
     (hn : R.names (H ++ B) u a = true) (key : FactId) : d.Binds (H ++ B) a key ↔ d.Binds H a key := by
-  obtain ⟨dW, hdW, ht⟩ := R.share.feedForm_tracks hwf hp.1 hd
-  have hcut := Rule.cut_of_placeable (Rule.isPlaceable_iff.2 hp)
+  obtain ⟨dW, hdW, ht⟩ := R.share.feedForm_tracks hc.1 hd
+  have hcut := Rule.cut_of_cuttable (Rule.isCuttable_iff.2 hc)
+  have hp := hc.placed
   have he := dependentFeeds_descendants (withDistinctLabels_descendants_wellFormed (Specification.collapsed_wellFormed hp.1))
     (withDistinctLabels_distinct _) (withDistinctLabels_rooted (Specification.collapsed_rooted hp.2)) hB.fresh ha
     (fun id hid => by
@@ -202,10 +202,10 @@ theorem binds_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules)
 rest is hidden from `u`, and on which the rules name `u` alike under the
 assignments the proof's correspondences fix, decide alike whether `u` reads
 the content of `key`: a refusal reads nothing else of the store. Each rule's
-share specification is to have well-formed descendants and be placeable
-(`Rule.Placeable`, decided by `Rule.isPlaceable`; the loader asks both,
-`Policy.placeable_of_isValid`). -/
-theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, (∀ d ∈ R.share.descendants, WellFormed d) ∧ R.Placeable)
+share specification is to have well-formed, rooted descendants
+(`Rule.Cuttable`, decided by `Rule.isCuttable`; the loader asks it,
+`Policy.cuttable_of_isValid`). -/
+theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, R.Cuttable)
     {p : Proof} (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ d' a, R.Assigns p d' a → R.names (H ++ B) u a = R.names (H ++ B') u a) (key : FactId) :
     P.admits (H ++ B) u key p = P.admits (H ++ B') u key p := by
@@ -217,13 +217,13 @@ theorem admits_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R
   obtain ⟨hd', d, -, γ, -, rfl⟩ := hA
   rw [hna]
   exact and_congr_right fun hn' =>
-    (binds_local hB hR (hcon R hR).1 (hcon R hR).2 hd' ((settled_bindGivens hg).assignment γ) (hna.trans hn') key).trans
-      (binds_local hB' hR (hcon R hR).1 (hcon R hR).2 hd' ((settled_bindGivens hg').assignment γ) hn' key).symm
+    (binds_local hB hR (hcon R hR) hd' ((settled_bindGivens hg).assignment γ) (hna.trans hn') key).trans
+      (binds_local hB' hR (hcon R hR) hd' ((settled_bindGivens hg').assignment γ) hn' key).symm
 
 /-- **T6, the content read.** On two such stores the answer to `u` is the
 same. With `read_objects_returned`, it reads the objects only where the rules
 return the key to `u`. -/
-theorem read_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, (∀ d ∈ R.share.descendants, WellFormed d) ∧ R.Placeable)
+theorem read_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') (hcon : ∀ R ∈ P.rules, R.Cuttable)
     {p : Proof} (hg : ∀ x ∈ p.givens, Outside B x) (hg' : ∀ x ∈ p.givens, Outside B' x)
     (hn : ∀ R ∈ P.rules, ∀ d' a, R.Assigns p d' a → R.names (H ++ B) u a = R.names (H ++ B') u a) (key : FactId)
     (objects : List (FactId × Bytes)) :
@@ -284,14 +284,14 @@ feed's solutions on a graph are those of the rule's feed it corresponds to
 (`correspondences_sound`), and the rule's feeds have on `H` the solutions
 they have on the store (`dependentFeeds_local`): a filter that failed only on
 the store would have a witness in a tuple of a feed of the rule's cut. A rule
-has a feed only when its placed form is well formed and gives every match a
-path condition (`Rule.isPlaceable`), so nothing is asked of the rule. -/
+has a feed only when it is well formed and gives every match a path
+condition (`Rule.isCuttable`), so nothing is asked of the rule. -/
 theorem page_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) {f : Proof} (hg : ∀ x ∈ f.givens, Outside B x) (hc : R.covers u f (H ++ B) = true) :
     ∀ t, t ∈ f.spec.tuples (H ++ B) (f.spec.bindGivens f.givens) ↔ t ∈ f.spec.tuples H (f.spec.bindGivens f.givens) := by
   obtain ⟨f', hf', γ, hγ, hn⟩ := Rule.covers_sound hc
-  have hpl := Rule.isPlaceable_of_mem_cut (Rule.mem_cut hf')
-  obtain ⟨hpw, hpr⟩ := Rule.isPlaceable_iff.1 hpl
-  have hcut := Rule.cut_of_placeable hpl
+  have hpl := Rule.isCuttable_of_mem_cut (Rule.mem_cut hf')
+  obtain ⟨hpw, hpr⟩ := (Rule.isCuttable_iff.1 hpl).placed
+  have hcut := Rule.cut_of_cuttable hpl
   have h := dependentFeeds_local (Specification.collapsed_wellFormed hpw) (Specification.collapsed_rooted hpr) hB.fresh
     ((settled_bindGivens hg).assignment γ) (fun id hid => by
       obtain ⟨f1, hf1, hid⟩ := List.mem_flatMap.mp hid

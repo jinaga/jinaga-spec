@@ -282,9 +282,9 @@ structure EstablishedCase where
   user query: its established feeds, their feed keys and the read's
   admission are compared with the rule's (jinaga-spec#143). -/
   rewritten : Option Specification := none
-  /-- Whether the vector gives whether the loader finds the rule placeable
-  (`Rule.isPlaceable`). -/
-  placeable : Bool := false
+  /-- Whether the vector gives whether the loader accepts the rule
+  (`Rule.check`). -/
+  loads : Bool := false
   /-- Whether the vector gives how many of the read's feeds are distinct
   (`readDistinct`, by `Specification.feedKey`). -/
   countDistinct : Bool := false
@@ -592,10 +592,10 @@ def establishedCases : List EstablishedCase := [
     read := some (unlinkedDocuments [linkedFromA])
     catches := ["repeated: collapse conditions whose counts agree"] },
   { name := "repeated-condition-reused-labels"
-    description := "The rule with `linkedFromA` and then the same condition written from `B` under the same labels `a` and `b` (`linkedFromBReused`), which well-formedness allows. The share binds each label twice, so it is not canonical, and the content read never reads it; its feed form, renamed apart and collapsed, binds each once and is canonical. The loader asks only that the share placed onto its givens is well formed and rooted (`Rule.isPlaceable`), so the rule loads (`placeable`), and the read with `linkedFromA` once is admitted."
+    description := "The rule with `linkedFromA` and then the same condition written from `B` under the same labels `a` and `b` (`linkedFromBReused`), which well-formedness allows. The share binds each label twice, so it is not canonical, and the content read never reads it; its feed form, renamed apart and collapsed, binds each once and is canonical. The loader asks only that the share is well formed and rooted (`Rule.check`), so the rule loads (`loads`), and the read with `linkedFromA` once is admitted."
     rule := { share := unlinkedDocuments [linkedFromA, linkedFromBReused], user := none }
     read := some (unlinkedDocuments [linkedFromA])
-    placeable := true
+    loads := true
     catches := [] },
   { name := "renamed-read"
     description := "The rule `undeletedDocuments` and the read `undeletedDocuments` with `x` named `x1` and `d` named `doc` (jinaga-spec#149). The renaming is legal, the read is apart and the renamed read well formed, so the renamed read's feeds are the read's feeds renamed and have the same keys, and it is admitted as the read is: checked here, not proved since jinaga-spec#165 T15 (`docs/findings.md`). Keyed by their text, the two reads' feeds differ."

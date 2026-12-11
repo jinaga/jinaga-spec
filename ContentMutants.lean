@@ -253,8 +253,7 @@ of the user queries and the rules' `keySpec`s. -/
 def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := false) : Prepared :=
   let bounds := if memo then
       ((P.rules.filterMap (·.user)) ++ P.rules.flatMap (·.share.descendants.map (·.keySpec))).map fun q =>
-        (q, isWellFormedDeep q && isWellFormedDeep q.placeGivens,
-          isConnectedDeep q.placeGivens && isRootedDeep q.placeGivens && q.feedForm.feeds.all isJoined)
+        (q, isWellFormedDeep q, isConnectedDeep q.placeGivens && isRootedDeep q && q.feedForm.feeds.all isJoined)
     else []
   let cuts := P.rules.map Rule.cut
   let k : Prepared := { policy := P, cuts, rules := (default : Corr).rules P cuts, bounds }
@@ -274,8 +273,8 @@ well formed, or that it is connected, rooted and its feeds joined. -/
 def Prepared.bound (k : Prepared) (q : Proof) (wellFormed connected : Bool := true) : Bool :=
   let (w, c) := match k.bounds.find? (·.1 == q.spec) with
     | some (_, b) => b
-    | none => (isWellFormedDeep q.spec && isWellFormedDeep q.spec.placeGivens,
-        isConnectedDeep q.spec.placeGivens && isRootedDeep q.spec.placeGivens && q.spec.feedForm.feeds.all isJoined)
+    | none => (isWellFormedDeep q.spec,
+        isConnectedDeep q.spec.placeGivens && isRootedDeep q.spec && q.spec.feedForm.feeds.all isJoined)
   q.givens.length == q.spec.given.length && (!wellFormed || w) && (!connected || c)
 
 /-- `Rule.contentMatches`, rule by rule, each with the proof's descendant it
@@ -714,7 +713,7 @@ def mutants : List (String × Mutant) :=
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isRootedDeep p.spec }),
   ("RR-1: skip the check that every feed of the placed read is joined",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
-        isWellFormedDeep p.spec.placeGivens && isConnectedDeep p.spec.placeGivens && isRootedDeep p.spec.placeGivens }),
+        isConnectedDeep p.spec.placeGivens && isRootedDeep p.spec }),
   ("RR-1: skip the check that every match has a path condition",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isConnectedDeep p.spec }),
   ("SEC-2: store bytes without hashing them", { checkHash := false }),
@@ -1245,7 +1244,7 @@ def readFeedsWith (K : Specification → Specification) (s : Specification) : Li
 /-- A rule's joined feeds, built from its share specification placed, renamed
 apart and then changed by `K`: with `Specification.collapse`, `Rule.feeds`. -/
 def ruleFeedsWith (K : Specification → Specification) (R : Rule) : List Specification :=
-  if R.isPlaceable then (K (withDistinctLabels R.share.placeGivens)).feeds.filter isJoined else []
+  if R.isCuttable then (K (withDistinctLabels R.share.placeGivens)).feeds.filter isJoined else []
 
 /-- The key of a condition by what its counts read: a path condition as
 written, an existential condition by its flag and its unknowns' types. -/
@@ -1279,8 +1278,6 @@ structure EstablishedMutant where
   readFeeds : Specification → List Specification := fun s => s.feedForm.feeds
   /-- How a read is admitted, and how many of its feeds are checked. -/
   admitRead : List Specification → (Specification → Bool) → List Specification → Bool × Nat := admitLazily
-  /-- Whether the loader finds the rule placeable. -/
-  placeable : Rule → Bool := Rule.isPlaceable
   /-- A read with its labels renamed (jinaga-spec#149). -/
   relabel : (Name → Name) → Specification → Specification := Specification.relabel
   /-- Whether a renaming of a read is legal. -/

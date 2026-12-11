@@ -81,7 +81,6 @@
      [{"label": {"type": "Group", "name": "g"}, "conditions": []},
       {"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
     "refusal": null,
-    "placeable": true,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -120,4 +119,4 @@
  "name": "rule-without-connected-order",
  "expected": {"objects": [{"key": 10, "bytes": "plan"}]},
  "description":
- "The rule shares, with everyone, a group's documents beside a user's authors not banned. Nothing joins a document to an author, so in either order the feed of both is a product: until jinaga-spec#165 T15 the rule had no writing that connected every feed, and a loader refused the policy as not connectable. Cut at what each condition depends on, the ban's feed holds only the author and the ban, joined, and the rule keeps it, dropping the product (`Rule.feeds`). Placed onto its givens the share is well formed and rooted (`placeable`, `Rule.isPlaceable`), so the policy loads (`refusal` null, `Rule.check`). The content read matches rules by their canonical forms, and Alice's proof, a group's documents, has another: 403."}
+ "The rule shares, with everyone, a group's documents beside a user's authors not banned. Nothing joins a document to an author, so in either order the feed of both is a product: until jinaga-spec#165 T15 the rule had no writing that connected every feed, and a loader refused the policy as not connectable. Cut at what each condition depends on, the ban's feed holds only the author and the ban, joined, and the rule keeps it, dropping the product (`Rule.feeds`). The share is well formed and rooted, so the policy loads (`refusal` null, `Rule.check`). The content read matches rules by their canonical forms, and Alice's proof, a group's documents, has another: 403."}

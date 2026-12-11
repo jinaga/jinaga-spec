@@ -117,7 +117,6 @@
      [{"label": {"type": "Group", "name": "a"}, "conditions": []},
       {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
     "refusal": null,
-    "placeable": true,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":

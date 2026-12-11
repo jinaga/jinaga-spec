@@ -158,16 +158,15 @@ export const hasGivenConditions = (specification: Specification): boolean =>
 
 /**
  * What binding a specification checks (`Specification.isBindable`): every
- * descendant well formed, and, placed onto its givens (the form its feeds are
- * cut from), every descendant well formed, the whole connected, and every
- * match at any depth with a path condition; and every feed of its feed form
- * joined (jinaga-spec#165 T15b), so no feed it requests is a product.
+ * descendant well formed; placed onto its givens (the form its feeds are cut
+ * from), the whole connected; every match at any depth with a path
+ * condition; and every feed of its feed form joined (jinaga-spec#165 T15b),
+ * so no feed it requests is a product. The placed form is then well formed
+ * and rooted too (jinaga-spec#165 T15a), so it is not checked again.
  */
-export const isBindable = (s: Specification): boolean => {
-    const placed = placeGivens(s);
-    return isWellFormed(s) && isWellFormed(placed) && isConnectedDeep(placed) && isRootedDeep(placed) &&
+export const isBindable = (s: Specification): boolean =>
+    isWellFormed(s) && isConnectedDeep(placeGivens(s)) && isRootedDeep(s) &&
         specificationFeeds(feedForm(s)).every(f => isJoined(f));
-};
 
 /**
  * Every given is bound, no given carries conditions, and the specification
@@ -198,14 +197,12 @@ export function userProof(rule: Rule, a: Env): Proof | undefined {
 }
 
 /**
- * The rule's share specification can be cut (`Rule.isPlaceable`,
- * jinaga-spec#165 T15): placed onto its givens, every descendant is well
- * formed and every match at any depth has a path condition.
+ * The rule's share specification can be cut (`Rule.isCuttable`,
+ * jinaga-spec#165 T15): every descendant is well formed and every match at
+ * any depth has a path condition, the loader's first two checks. Placed onto
+ * its givens it is then too (jinaga-spec#165 T15a).
  */
-export const isPlaceable = (rule: Rule): boolean => {
-    const placed = placeGivens(rule.share);
-    return isWellFormed(placed) && isRootedDeep(placed);
-};
+export const isCuttable = (rule: Rule): boolean => isWellFormed(rule.share) && isRootedDeep(rule.share);
 
 /** Each rule's cut, feeds and established feeds, computed once per rule object: a constant of the policy. */
 const cutOf = new WeakMap<Rule, Specification[]>(), feedsOfRule = new WeakMap<Rule, Specification[]>(),
@@ -218,7 +215,7 @@ const cutOf = new WeakMap<Rule, Specification[]>(), feedsOfRule = new WeakMap<Ru
  */
 export const cut = (rule: Rule): Specification[] => {
     let fs = cutOf.get(rule);
-    if (!fs) cutOf.set(rule, fs = isPlaceable(rule) ? specificationFeeds(feedForm(rule.share)) : []);
+    if (!fs) cutOf.set(rule, fs = isCuttable(rule) ? specificationFeeds(feedForm(rule.share)) : []);
     return fs;
 };
 
@@ -278,7 +275,7 @@ export const keySpec = (d: Specification): Specification => ({
 export const isKeyRunnable = (d: Specification): boolean => isWellFormed(keySpec(d));
 
 /** Why a loader refuses a rule (`RuleRefusal`). */
-export type RuleRefusal = "notWellFormed" | "notRooted" | "userNotBound" | "notPlaceable";
+export type RuleRefusal = "notWellFormed" | "notRooted" | "userNotBound";
 
 /**
  * The rule's user query, if any, is one `bound` passes with the share
@@ -292,8 +289,8 @@ export const userBound = (rule: Rule): boolean =>
  * The loader's check of a rule (`Rule.check`, jinaga-spec#101): the first
  * refusal, in the order a loader runs them; or null. `Rule.check_eq_none`
  * proves it accepts exactly the rules whose share specification's
- * descendants are well formed and rooted, whose user query is bound, and
- * which are placeable; T6 on the content read assumes the last. No check refuses a rule for its size
+ * descendants are well formed and rooted, and whose user query is bound; T6
+ * on the content read assumes the first two. No check refuses a rule for its size
  * (jinaga-spec#113, #134).
  */
 export function checkRule(rule: Rule): RuleRefusal | null {
@@ -302,7 +299,6 @@ export function checkRule(rule: Rule): RuleRefusal | null {
     if (!isWellFormed(rule.share) || hasGivenConditions(rule.share)) return "notWellFormed";
     if (!isRootedDeep(rule.share)) return "notRooted";
     if (!userBound(rule)) return "userNotBound";
-    if (!isPlaceable(rule)) return "notPlaceable";
     return null;
 }
 

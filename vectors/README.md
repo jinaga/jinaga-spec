@@ -658,24 +658,24 @@ hash function:
   `Removal` of the membership and given back by a `Restore` of the removal, a
   Member's the membership's own user, and a user's own documents, hidden by a
   `Ban` and given back by an `Unban` (`ban-and-unban`), the user themselves.
-  Each rule carries `placeable` (`Rule.isPlaceable`, jinaga-spec#165 T15):
-  whether its share specification, placed onto its givens
-  (`Specification.placeGivens`), is well formed and rooted at every depth, so
-  that its feeds can be cut from its feed form. A rule's feeds are
+  A rule's feeds are cut from its feed form (`Specification.feedForm`,
+  jinaga-spec#165 T15) when its share is well formed and rooted at every
+  depth (`Rule.isCuttable`), which the loader checks, and then so is the
+  placed form (jinaga-spec#165 T15a). A rule's feeds are
   the same for the life of a policy: a port computes them once, when it
-  loads the policy (`ports/typescript/README.md`). A port must
-  compute the same. (`rule-without-connected-order`'s rule, refused before
-  T15 because no writing connected every feed, is placeable and loads.) Each rule also carries `refusal` (`Rule.check`,
+  loads the policy (`ports/typescript/README.md`).
+  (`rule-without-connected-order`'s rule, refused before
+  T15 because no writing connected every feed, loads.) Each rule carries `refusal` (`Rule.check`,
   jinaga-spec#101): why a loader refuses it, the first of `notWellFormed`
   (a descendant of its share specification not well formed), `notRooted` (a
   match at any depth with no path condition), `userNotBound` (a user query
   that `bound` would refuse with the share specification's givens: it would
-  name nobody) and `notPlaceable` (not `placeable`), or null if it
+  name nobody), or null if it
   accepts it. No rule is refused for its size (jinaga-spec#134):
   `rule-with-eight-marks`, eight negative conditions on one match, loads. A port's loader must compute the
   same and refuse a policy with any rule it refuses, naming the first; T6 on
   the content read (`admits_local`) asks only that every rule's descendants
-  be well formed and every rule placeable, as a policy it accepts is. The
+  be well formed and rooted, as a policy it accepts is. The
   negative vectors are `rule-declares-reserved-label`,
   `rule-match-without-a-path`, `rule-user-query-without-a-path` and
   `user-query-not-bound`; the
@@ -779,7 +779,7 @@ their reads expect 400 (RR-1).
   "policy": {
     "content": [ { "fact": 10, "hash": "#plan", "maxLength": 100 } ],
     "writers": [ { "user": 100, "fact": 10 } ],
-    "rules": [ { "share": { ... }, "shareText": "(g: Group) { d: Document [ ... ] } => d", "placeable": true, "normalForm": { ... },
+    "rules": [ { "share": { ... }, "shareText": "(g: Group) { d: Document [ ... ] } => d", "normalForm": { ... },
                  "user": { ... }, "userText": "(g: Group) { m: Member [ ... ] ... } => u" }, ... ]
   },
   "steps": [
@@ -1150,7 +1150,7 @@ and `lake exe vectors` refuses a set of cases that leaves one uncaught.
   "description": "...",
   "source": "jinaga-spec#83",
   "specification": { ... }, "text": "...",   // the specification every read runs
-  "rules": [ { "share": { ... }, "shareText": "...", "placeable": true, "normalForm": { ... }, "user": { ... }, "userText": "..." } ],
+  "rules": [ { "share": { ... }, "shareText": "...", "normalForm": { ... }, "user": { ... }, "userText": "..." } ],
   "steps": [
     { "save": [ { "id": 10, "type": "Document", "predecessors": [ { "role": "group", "id": 1 } ] } ] },
     { "read": { "user": 100, "givens": [1] },          // user null: an anonymous reader

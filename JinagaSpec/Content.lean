@@ -190,25 +190,27 @@ def Specification.isApart (s : Specification) : Bool :=
 
 /-- What binding a specification checks (RR-1), a proof's
 (`Proof.bound`) or a rule's user query's (`Rule.userBound`): every
-descendant well formed, and, placed onto its givens
-(`Specification.placeGivens`, the form its feeds are cut from), every
-descendant well formed, the whole connected (`isConnectedDeep`), and every
-match at any depth with a path condition (`isRootedDeep`); and every feed of
-its feed form joined (`isJoined`, jinaga-spec#165 T15b): no feed it would
-request is a product, which no rule establishes (`Rule.feeds`). -/
+descendant well formed, and every match at any depth with a path condition
+(`isRootedDeep`), as written; placed onto its givens
+(`Specification.placeGivens`, the form its feeds are cut from), the whole
+connected (`isConnectedDeep`); and every feed of its feed form joined
+(`isJoined`, jinaga-spec#165 T15b): no feed it would request is a product,
+which no rule establishes (`Rule.feeds`). The placed form is then well
+formed and rooted at every depth too (`wellFormed_placeGivens_descendants`,
+`rooted_placeGivens_descendants`), so it is not checked again. -/
 def Specification.isBindable (s : Specification) : Bool :=
-  isWellFormedDeep s && isWellFormedDeep s.placeGivens && isConnectedDeep s.placeGivens && isRootedDeep s.placeGivens &&
-    s.feedForm.feeds.all isJoined
+  isWellFormedDeep s && isConnectedDeep s.placeGivens && isRootedDeep s && s.feedForm.feeds.all isJoined
 
 /-- Every given is bound, the specification and each of its child
-specifications are well formed, and its feed form's source, the
-specification placed onto its givens (`Specification.placeGivens`, the form
-the feeds are cut from, jinaga-spec#165 T15), is well formed at every depth,
-connected (`isConnectedDeep`), and gives every match at any depth a path
-condition (`isRootedDeep`) (RR-1). The written form's well-formedness is what
-`Proof.confirms` and `placeGivens_reads` need; the placed form's, what the
-feeds need. That placement keeps every descendant well formed is not proved
-here, so it is checked. A proof that leaves a given unbound says nothing
+specifications are well formed and give every match at any depth a path
+condition (`isRootedDeep`), its feed form's source, the specification placed
+onto its givens (`Specification.placeGivens`, the form the feeds are cut
+from, jinaga-spec#165 T15), is connected (`isConnectedDeep`), and every feed
+is joined (RR-1, `Specification.isBindable`). The written form's
+well-formedness is what `Proof.confirms` and `placeGivens_reads` need; the
+placed form's, what the feeds need, follows from it
+(`wellFormed_placeGivens_descendants`, `rooted_placeGivens_descendants`,
+jinaga-spec#165 T15a). A proof that leaves a given unbound says nothing
 about which facts its reader can reach. The replicator's check
 (`Proof.confirms`) is `Proof.yields` only on well-formed descendants
 (`confirms_eq_yields`).
@@ -304,20 +306,20 @@ def Rule.names (R : Rule) (g : Graph) (u : Option User) (a : Env) : Bool :=
   R.user.isNone || (R.userProof a).any fun q => q.bound && u.any (q.confirms g)
 
 /-- **The rule's share specification can be cut** (jinaga-spec#165 T15):
-placed onto its givens (`Specification.placeGivens`), every descendant is well
-formed and every match at any depth has a path condition, so that each of
-its feeds reads only what its feeds deliver (`dependentFeeds_local`). A rule
-that fails it has no feeds (`Rule.cut`); the loader refuses it
-(`Rule.check`). -/
-def Rule.isPlaceable (R : Rule) : Bool := isWellFormedDeep R.share.placeGivens && isRootedDeep R.share.placeGivens
+every descendant is well formed and every match at any depth has a path
+condition, the loader's first two checks (`Rule.check`). Placed onto its
+givens it is then too (`Rule.Cuttable.placed`), so that each of its feeds
+reads only what its feeds deliver (`dependentFeeds_local`). A rule that fails
+it has no feeds (`Rule.cut`). -/
+def Rule.isCuttable (R : Rule) : Bool := isWellFormedDeep R.share && isRootedDeep R.share
 
 /-- **Every feed of the rule** (jinaga-spec#165 T15): its share specification's
 feed form (`Specification.feedForm`: placed onto its givens, renamed apart,
 collapsed), cut at what each condition depends on, products included. What
 Tupled(u, G) reads (`Policy.Tupled`): a joined feed's filters read the
 facts of the excluding feeds that back them, joined or not. None when the
-share cannot be cut (`Rule.isPlaceable`). -/
-def Rule.cut (R : Rule) : List Specification := if R.isPlaceable then R.share.feedForm.feeds else []
+share cannot be cut (`Rule.isCuttable`). -/
+def Rule.cut (R : Rule) : List Specification := if R.isCuttable then R.share.feedForm.feeds else []
 
 /-- **The rule's feeds**: its cut (`Rule.cut`), each feed kept when it is
 joined (`isJoined`: not a product). The filter is per feed: a product the
@@ -462,11 +464,6 @@ inductive RuleRefusal where
   nothing, so the rule would name nobody; jinaga.js refuses it when it loads
   the rule (`rule-user-query-without-a-path`). -/
   | userNotBound
-  /-- The share specification placed onto its givens is not well formed at
-  every depth, or has a match with no path condition (`Rule.isPlaceable`):
-  the rule has no feeds (`Rule.cut`), and T6 on the content read does not
-  cover it. -/
-  | notPlaceable
 deriving DecidableEq, Repr
 
 /-- The loader's check of a rule: the first refusal, in the order a loader
@@ -475,7 +472,6 @@ def Rule.check (R : Rule) : Option RuleRefusal :=
   if !isWellFormedDeep R.share then some .notWellFormed
   else if !isRootedDeep R.share then some .notRooted
   else if !R.userBound then some .userNotBound
-  else if !R.isPlaceable then some .notPlaceable
   else none
 
 /-- The loader's check of a policy: the first rule it refuses, by its index

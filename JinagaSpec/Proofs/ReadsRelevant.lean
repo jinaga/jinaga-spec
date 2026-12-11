@@ -27,7 +27,9 @@ theorem reads_relevant {P : Policy} {p : Proof} {u : Option User} {H B : Graph} 
     (hrel : ∀ x, P.Tupled (H ++ B) u x → Outside B x) :
     ∀ r, p.spec.Reads H (p.spec.bindGivens p.givens) r ↔ p.spec.Reads (H ++ B) (p.spec.bindGivens p.givens) r := by
   intro r
-  obtain ⟨-, hwf, hwfp, -, hrp, -⟩ := p.bound_iff.mp hb
+  obtain ⟨-, hwf, -, hr, -⟩ := p.bound_iff.mp hb
+  have hwfp := wellFormed_placeGivens_descendants hwf
+  have hrp := rooted_placeGivens_descendants hr
   rw [← placeGivens_reads hwf, ← placeGivens_reads hwf, ← Specification.collapsed_reads hwfp,
     ← Specification.collapsed_reads hwfp]
   refine dependentFeeds_cover_renamed (Specification.collapsed_wellFormed hwfp) (Specification.collapsed_rooted hrp) hf

@@ -10,16 +10,17 @@ A read and a rule are both cut from their placed, collapsed form
 the joined feeds of its cut (`Rule.feeds`). Proved here:
 
 * `Rule.shares_read`: **the rule that shares a read establishes its feeds**:
-  for a placeable rule whose share specification has the read's form, every
-  joined, canonical feed of the read is shared.
+  for a rule that can be cut (`Rule.isCuttable`) whose share specification
+  has the read's form, every joined, canonical feed of the read is shared.
 * `Specification.feeds_reorders`: each joined feed of a collapsed read has a
   joined partner of the same key among the feeds of any collapsed writing of
   it in another order (`Reorders`), both well formed and the read's givens
   named once (`dependentFeeds_reorders`, `readKey_levelRel`,
   `isJoined_levelRel`).
 * `Rule.shares_read_reorders`: **the rule that shares a read in another
-  order establishes its feeds**: for a placeable rule whose share, placed,
-  its fact, field and hash projections dropped and collapsed, is the read so
+  order establishes its feeds**: for a rule that can be cut
+  (`Rule.isCuttable`) whose share, placed, its fact, field and hash
+  projections dropped and collapsed, is the read so
   placed, dropped and collapsed in another order, every joined feed of the
   read is shared. No writing is enumerated.
 * `Policy.shares_read`: a policy with such a rule admits the read under the
@@ -35,13 +36,13 @@ namespace JinagaSpec
 theorem Specification.collapsed_given (s : Specification) : s.collapsed.given = s.given := by
   simp [Specification.collapsed, Specification.collapse_given, withDistinctLabels_eq]
 
-/-- **The rule that shares a read establishes its feeds**: when a placeable
+/-- **The rule that shares a read establishes its feeds**: when a cuttable
 rule's share specification has the read's form, every feed of the read that
 is joined and canonical is shared by the rule. -/
-theorem Rule.shares_read {R : Rule} {s : Specification} (hp : R.isPlaceable = true)
+theorem Rule.shares_read {R : Rule} {s : Specification} (hp : R.isCuttable = true)
     (hR : R.share.feedForm = s.feedForm) {f : Specification} (hf : f ∈ s.feedForm.feeds)
     (hj : isJoined f = true) (hc : f.canonical = true) : R.shares f = true :=
-  Rule.shares_iff.2 ⟨f, List.mem_filter.2 ⟨by rw [Rule.cut_of_placeable hp, hR]; exact hf, hj⟩, by
+  Rule.shares_iff.2 ⟨f, List.mem_filter.2 ⟨by rw [Rule.cut_of_cuttable hp, hR]; exact hf, hj⟩, by
     simp only [Specification.equivalent, Bool.not_eq_eq_eq_not, Bool.not_true, List.isEmpty_eq_false_iff_exists_mem]
     exact ⟨_, correspondences_refl hc⟩⟩
 
@@ -78,16 +79,17 @@ theorem Specification.feeds_reorders {s t : Specification} (hs : ∀ d ∈ s.des
     (readKey_levelRel hr (dependentFeeds_canonical as _ hf) (dependentFeeds_canonical at' _ (h.1 ▸ hF'))).symm⟩
 
 /-- **The rule that shares a read in another order establishes its feeds**:
-for a placeable rule whose share, placed, its fact, field and hash
+for a cuttable rule whose share, placed, its fact, field and hash
 projections dropped and collapsed, is the read so placed, dropped and
-collapsed in another order (`Reorders`), the read's placed form well formed
+collapsed in another order (`Reorders`), the read's descendants well formed
 and its givens named once, every joined feed of the read is shared. No
 writing is enumerated. -/
-theorem Rule.shares_read_reorders {R : Rule} {s : Specification} (hp : R.isPlaceable = true)
+theorem Rule.shares_read_reorders {R : Rule} {s : Specification} (hp : R.isCuttable = true)
     (hR : s.placeGivens.erase.collapsed.Reorders R.share.placeGivens.erase.collapsed)
-    (hs : ∀ d ∈ s.placeGivens.descendants, WellFormed d) (hg : (s.given.map (·.name)).Nodup) :
+    (hs : ∀ d ∈ s.descendants, WellFormed d) (hg : (s.given.map (·.name)).Nodup) :
     ∀ f ∈ s.feedForm.feeds, isJoined f = true → R.shares f = true := fun f hf hj => by
-  have ht := (isWellFormedDeep_iff _).1 (Bool.and_eq_true _ _ ▸ hp).1
+  have hs := wellFormed_placeGivens_descendants hs
+  have ht := wellFormed_placeGivens_descendants ((isWellFormedDeep_iff _).1 (Bool.and_eq_true _ _ ▸ hp).1)
   have he : ∀ t : Specification, t.placeGivens.erase.collapsed.feeds = t.feedForm.feeds := fun t => by
     rw [Specification.collapsed_erase, Specification.feeds_erase, Specification.feedForm]
   rw [← he] at hf
@@ -103,9 +105,9 @@ theorem Rule.shares_read_reorders {R : Rule} {s : Specification} (hp : R.isPlace
 
 /-- **A policy admits a read that a rule shares in another order**, under
 the shape test, when every feed of the read is joined. -/
-theorem Policy.shares_read {P : Policy} {R : Rule} (hR : R ∈ P.rules) (hp : R.isPlaceable = true) {p : Proof}
+theorem Policy.shares_read {P : Policy} {R : Rule} (hR : R ∈ P.rules) (hp : R.isCuttable = true) {p : Proof}
     (hs : p.spec.placeGivens.erase.collapsed.Reorders R.share.placeGivens.erase.collapsed)
-    (hwf : ∀ d ∈ p.spec.placeGivens.descendants, WellFormed d) (hg : (p.spec.given.map (·.name)).Nodup)
+    (hwf : ∀ d ∈ p.spec.descendants, WellFormed d) (hg : (p.spec.given.map (·.name)).Nodup)
     (hne : p.feeds ≠ []) (hj : ∀ f ∈ p.feeds, isJoined f.spec = true) : P.shares p = true := by
   simp only [Policy.shares, Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff, List.all_eq_true,
     List.any_eq_true]
@@ -115,13 +117,13 @@ theorem Policy.shares_read {P : Policy} {R : Rule} (hR : R ∈ P.rules) (hp : R.
 
 /-- **A bound read that a rule shares in another order is admitted** under
 the shape test: `Proof.bound` checks that every feed of the read is joined
-(`Specification.isBindable`), and its placed form well formed. -/
-theorem Policy.shares_bound {P : Policy} {R : Rule} (hR : R ∈ P.rules) (hp : R.isPlaceable = true) {p : Proof}
+(`Specification.isBindable`), and its descendants well formed. -/
+theorem Policy.shares_bound {P : Policy} {R : Rule} (hR : R ∈ P.rules) (hp : R.isCuttable = true) {p : Proof}
     (hs : p.spec.placeGivens.erase.collapsed.Reorders R.share.placeGivens.erase.collapsed) (hb : p.bound = true)
     (hg : (p.spec.given.map (·.name)).Nodup)
     (hne : p.feeds ≠ []) : P.shares p = true := by
   simp only [Proof.bound, Specification.isBindable, Bool.and_eq_true, List.all_eq_true] at hb
-  refine Policy.shares_read hR hp hs ((isWellFormedDeep_iff _).1 hb.2.1.1.1.2) hg hne fun q hq => ?_
+  refine Policy.shares_read hR hp hs ((isWellFormedDeep_iff _).1 hb.2.1.1.1) hg hne fun q hq => ?_
   obtain ⟨f, hf, rfl⟩ := List.mem_map.1 hq
   exact hb.2.2 f hf
 

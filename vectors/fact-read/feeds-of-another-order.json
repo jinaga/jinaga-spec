@@ -177,7 +177,6 @@
         "exists": false}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
    "refusal": null,
-   "placeable": true,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":

@@ -257,15 +257,16 @@ theorem confirms_eq_yields {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, Well
 
 /-- What `Proof.bound` checks (RR-1): a fact for every given, every
 descendant of the specification well formed, which `confirms_eq_yields`
-and `placeGivens_reads` assume, and of the specification placed onto its
-givens, the form its feeds are cut from (`Specification.feedForm`): every
-descendant well formed, the whole connected, and every match of every
-descendant with a path condition, which T3 (`reads_relevant`) assumes;
-and every feed of the feed form joined, which `Policy.shares_read` assumes. -/
+and `placeGivens_reads` assume, and every match of every descendant with a
+path condition; the specification placed onto its givens, the form its
+feeds are cut from (`Specification.feedForm`), connected; and every feed of
+the feed form joined, which `Policy.shares_read` assumes. The placed form is
+then well formed and rooted at every depth (`wellFormed_placeGivens_descendants`,
+`rooted_placeGivens_descendants`), which T3 (`reads_relevant`) assumes. -/
 def Proof.Bound (p : Proof) : Prop :=
   p.givens.length = p.spec.given.length ∧ (∀ d ∈ p.spec.descendants, WellFormed d) ∧
-    (∀ d ∈ p.spec.placeGivens.descendants, WellFormed d) ∧ ConnectedDescendants p.spec.placeGivens ∧
-    (∀ d ∈ p.spec.placeGivens.descendants, RootedMatches d.matchList) ∧ ∀ f ∈ p.spec.feedForm.feeds, isJoined f = true
+    ConnectedDescendants p.spec.placeGivens ∧ (∀ d ∈ p.spec.descendants, RootedMatches d.matchList) ∧
+    ∀ f ∈ p.spec.feedForm.feeds, isJoined f = true
 
 /-- **`Proof.bound_iff`.** `Proof.bound` decides `Proof.Bound`. -/
 theorem Proof.bound_iff (p : Proof) : p.bound = true ↔ p.Bound := by

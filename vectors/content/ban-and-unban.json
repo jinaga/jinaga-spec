@@ -140,7 +140,6 @@
          "labelRight": "g"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
     "refusal": null,
-    "placeable": true,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -210,7 +209,6 @@
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
     "refusal": null,
-    "placeable": true,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -290,7 +288,6 @@
          "labelRight": "d"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
     "refusal": null,
-    "placeable": true,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -357,7 +354,6 @@
          "labelRight": "d"}]}],
      "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
     "refusal": null,
-    "placeable": true,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -394,7 +390,6 @@
          "labelRight": "m"}]}],
      "given": [{"label": {"type": "Member", "name": "m"}, "conditions": []}]},
     "refusal": null,
-    "placeable": true,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -443,7 +438,6 @@
      "given":
      [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
     "refusal": null,
-    "placeable": true,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":

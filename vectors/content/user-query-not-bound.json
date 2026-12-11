@@ -100,7 +100,6 @@
          "labelRight": "g"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
     "refusal": "userNotBound",
-    "placeable": true,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":

@@ -28,7 +28,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Policy, Proof, Rule } from "./content-store.ts";
-import { checkPolicy, checkRule, cut, established, everyFeed, isPlaceable, shares } from "./content-store.ts";
+import { checkPolicy, checkRule, cut, established, everyFeed, shares } from "./content-store.ts";
 import { bindGivens, collapsed, feeds, specificationFeeds, writtenFeeds } from "./content-proof.ts";
 import { establish } from "./established.ts";
 import { FactReader as Reference, reaches } from "./fact-read.ts";
@@ -67,7 +67,6 @@ function failures(Reader: any): string[] {
     const out: string[] = [];
     for (const v of vectors) {
         v.rules.forEach((r: any, i: number) => {
-            if (isPlaceable(r) !== r.placeable) out.push(`${v.name} rule ${i}: isPlaceable is ${!r.placeable}`);
             if (checkRule(r) !== r.refusal) out.push(`${v.name} rule ${i}: checkRule is ${checkRule(r)}, expected ${r.refusal}`);
             if (!isDeepStrictEqual(asJson(normalize(r.share)), r.normalForm)) out.push(`${v.name} rule ${i}: another normal form`);
         });

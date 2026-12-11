@@ -380,24 +380,23 @@ theorem Specification.labels_erase {t : Specification} (hwf : ∀ d ∈ t.liftGi
     exact .inr (.inr (.inr (allLabels_path _ hx' (.inl (he ▸ names_sub_declaredIn h)))))
 
 /-- **Placement commutes with erasing projections**, for a specification
-whose placed form's descendants are well formed (`Rule.Placeable`). -/
-theorem Specification.placeGivens_erase {s : Specification} (hwf : ∀ d ∈ s.placeGivens.descendants, WellFormed d) :
+whose descendants are well formed. -/
+theorem Specification.placeGivens_erase {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d) :
     s.erase.placeGivens = s.placeGivens.erase := by
-  have hl := freshLabels_congr (Specification.labels_erase hwf)
+  have hl := freshLabels_congr (Specification.labels_erase (wellFormed_placeGivens_descendants hwf))
   simp only [Specification.placeGivens, Specification.place_erase, Specification.liftGivens, hl]
   rfl
 
 /-- A rule's established feeds are its erasure's, for a rule whose share
-specification can be placed (`Rule.Placeable`), as the loader asks
-(`Policy.placeable_of_isValid`). -/
-theorem Rule.established_erase {R : Rule} (hp : R.isPlaceable = true) : R.erase.established = R.established := by
-  have he := Specification.placeGivens_erase ((isWellFormedDeep_iff _).1 (by
-    simp only [Rule.isPlaceable, Bool.and_eq_true] at hp; exact hp.1))
-  have hp' : R.erase.isPlaceable = true := by
-    simp only [Rule.isPlaceable, Rule.erase, he, Bool.and_eq_true] at hp ⊢
-    exact ⟨isWellFormedDeep_erase hp.1, by rw [isRootedDeep_erase]; exact hp.2⟩
-  simp only [Rule.established, Rule.feeds, Rule.cut, hp, hp', ite_true]
-  simp only [Specification.feedForm, Rule.erase, he, Specification.collapsed_erase, Specification.feeds_erase]
+specification can be cut (`Rule.isCuttable`), as the loader asks
+(`Policy.cuttable_of_isValid`). -/
+theorem Rule.established_erase {R : Rule} (hp : R.isCuttable = true) : R.erase.established = R.established := by
+  simp only [Rule.isCuttable, Bool.and_eq_true] at hp
+  have he := Specification.placeGivens_erase ((isWellFormedDeep_iff _).1 hp.1)
+  have hp' : (isWellFormedDeep R.share.erase && isRootedDeep R.share.erase) = true := by
+    rw [isRootedDeep_erase, isWellFormedDeep_erase hp.1, hp.2]; rfl
+  simp only [Rule.established, Rule.feeds, Rule.cut, Rule.isCuttable, Rule.erase, hp.1, hp.2, hp', Bool.and_self, ite_true]
+  simp only [Specification.feedForm, he, Specification.collapsed_erase, Specification.feeds_erase]
 
 /-- `decisions_key` for a proof and its erasure. -/
 theorem decisions_proof_erase (R : Rule) (p : Proof) (g : Graph) (u : Option User) (key : FactId) :
@@ -450,11 +449,11 @@ theorem reactive_erase {P : Policy} (u : Option User) (p : Proof) (g : Graph) :
 
 /-- **T5, feeds.** Whether a rule covers a feed, and so the fact read's
 distribution check, does not depend on the fact, field and hash projections of
-the proof or of the rules' share specifications, for a proof whose placed
-form's descendants are well formed, as a bound proof's are, and rules that
-can be placed, as the loader asks. -/
+the proof or of the rules' share specifications, for a proof whose
+descendants are well formed, as a bound proof's are, and rules that can be
+cut, as the loader asks. -/
 theorem distributes_erase {P : Policy} (u : Option User) (p : Proof) (g : Graph)
-    (hwf : ∀ d ∈ p.spec.placeGivens.descendants, WellFormed d) (hR : ∀ R ∈ P.rules, R.isPlaceable = true) :
+    (hwf : ∀ d ∈ p.spec.descendants, WellFormed d) (hR : ∀ R ∈ P.rules, R.isCuttable = true) :
     P.distributes u { p with spec := p.spec.erase } g = P.distributes u p g ∧
       ({ P with rules := P.rules.map Rule.erase } : Policy).distributes u p g = P.distributes u p g := by
   refine ⟨?_, ?_⟩
