@@ -3636,6 +3636,16 @@ separates the cuts: the own cut fails it exactly where it sends a detail
   goes on to children, a needed match without its states, and #156's
   option 3.
 
+### Screens the proof makes redundant
+
+A cut whose feeds pass `withholdChecks` withholds on every graph, so
+`check-feeds mutants` no longer evaluates `Withholds` of the written and
+dependent cuts on each vector's graph, nor of the gate cases' feeds through
+their gate: it asserts the check instead. The random screen evaluates
+`Withholds` on its graphs only for a cut that fails the check, which leaves
+the own cut. `check-feeds mutants` takes 60.6 s, against 59.1 s at T17:
+the check of three cuts and a feed form on 63 cases.
+
 ### Port
 
 `ports/typescript/withhold.ts` ports `contexts`, `reached`, `withholdsOn`

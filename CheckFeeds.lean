@@ -1192,9 +1192,8 @@ def ownSends : List String := ["own-defer-through-a-sibling-condition", "own-def
 
 def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
   for c in cases do
-    for (label, cut) in [("buildFeeds", buildFeeds), ("dependentFeeds", dependentFeeds)] do
-      if withholdFails c.spec (cut c.spec) c.graph c.env then
-        throw <| IO.userError s!"{label} does not withhold on {c.name}"
+    -- The written and dependent cuts withhold on every graph by `withholds_of_checks`, from the
+    -- check below; the own cut is screened on the case's graph.
     if withholdFails c.spec (ownFeeds c.spec) c.graph c.env != ownSends.contains c.name then
       throw <| IO.userError s!"ownFeeds withholds on {c.name} other than the vectors say"
     -- The sufficient check of `withholds_of_checks`, on every graph: the dependent cut and the
@@ -1222,11 +1221,10 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
   reach "withhold-child-names-no-parent-match" [0, 1, 2] [3]
   -- A given excluded by its condition: through the gate, the gate's condition guards every
   -- match that names the given (edge 1); reduced without the gate, nothing names the gate.
-  for c in gateCases.filter (!·.graph.isEmpty) do
+  for c in gateCases do
     let s := withDistinctLabels c.spec.gated
-    let env := s.bindGivens (s.given.map fun _ => 0)
-    if withholdFails s (dependentFeeds s) c.graph env || withholdFails s (buildFeeds s) c.graph env then
-      throw <| IO.userError s!"the feeds of {c.name} through its gate do not withhold"
+    unless withholdChecks s (dependentFeeds s) && withholdChecks s (buildFeeds s) do
+      throw <| IO.userError s!"the feeds of {c.name} through its gate fail withholdChecks"
   for c in gateCases.filter (·.name == "given-condition") do
     let gated := withDistinctLabels c.spec.gated
     let reduced := withDistinctLabels (reduceGivenConditions (givenConditionsLabel c.spec) c.spec)
@@ -1273,8 +1271,9 @@ def withholdScreen (seeds : Nat) (perSeed : Nat) : IO UInt32 := do
         IO.println s!"CHECK feedForm seed {seed} #{i}: {describeSpecification s}"
       for (g, env) in gs do
         total := total + 1
+        -- A cut that passes the check withholds on every graph (`withholds_of_checks`).
         for (label, cut) in [("buildFeeds", buildFeeds), ("dependentFeeds", dependentFeeds), ("ownFeeds", ownFeeds)] do
-          if withholdFails s (cut s) g env then
+          if !withholdChecks s (cut s) && withholdFails s (cut s) g env then
             counts := counts.insert label (counts.getD label 0 + 1)
             if label != "ownFeeds" then IO.println s!"FAIL {label} seed {seed} #{i}: {describeSpecification s}"
   IO.println s!"{total} graphs: {counts.toList}"
