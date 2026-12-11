@@ -28,100 +28,6 @@ namespace JinagaSpec
 
 variable {G : Graph}
 
-/-! ## A level is its path conditions, filtered -/
-
-theorem all_filter_split {α : Type} (p q : α → Bool) (l : List α) :
-    l.all p = ((l.filter q).all p && (l.filter (!q ·)).all p) := by
-  rw [Bool.eq_iff_iff]
-  simp only [Bool.and_eq_true, List.all_eq_true, List.mem_filter]
-  refine ⟨fun h => ⟨fun x hx => h x hx.1, fun x hx => h x hx.1⟩, fun ⟨h1, h2⟩ x hx => ?_⟩
-  cases hq : q x
-  · exact h2 x ⟨hx, by simp [hq]⟩
-  · exact h1 x ⟨hx, hq⟩
-
-theorem movable_cons (u : Label) (cs : List Condition) (L : List Match) :
-    movable (.mk u cs :: L) = cs.filter (!·.isPath) ++ movable L := by simp [movable]
-
-/-- **A level reads as its path conditions, filtered by its existential
-conditions** at each solution, read at any host. -/
-theorem evalMatches_paths_filter : ∀ (L : List Match) (S : List Name) (env : Env),
-    ScopedMatches S L → WellNamedMatches S L →
-    evalMatches G env L = (evalMatches G env (L.map Match.paths)).filter fun σ => (movable L).all (holds G σ "")
-  | [], _, env, _, _ => by simp [evalMatches, movable]
-  | .mk u cs :: rest, S, env, ⟨hcs, hrest⟩, ⟨_, _, _, hwr⟩ => by
-    simp only [evalMatches, List.map_cons, Match.paths, List.filter_flatMap, movable_cons, List.all_append]
-    refine flatMap_congr fun f _ => ?_
-    let e := env.bind u.name f.id
-    -- At a solution of the rest, each condition of `u` reads what it reads at `e`.
-    have hconst : ∀ σ ∈ evalMatches G e (rest.map Match.paths),
-        (cs.filter (!·.isPath)).all (holds G σ "") = (cs.filter (!·.isPath)).all (holds G e u.name) := by
-      intro σ hσ
-      have hag : Agree (u.name :: S) e σ := fun x hx => (evalMatches_frame hσ x fun h =>
-        wellNamed_names_notin hwr x (by rw [← names, names_paths] at h; exact h) hx).symm
-      refine all_congr_mem fun c hc => ?_
-      obtain ⟨hc, hp⟩ := List.mem_filter.mp hc
-      rw [holds_host (by simpa using hp) σ "" u.name,
-        holds_agree G c u.name S e σ ((scopedConditions_iff _).mp hcs c hc) hag]
-    rw [allHold_split' cs, evalMatches_paths_filter rest (u.name :: S) e hrest hwr]
-    cases allHold G e u.name (cs.filter (·.isPath)) with
-    | false => simp
-    | true =>
-      have hf := List.filter_congr (p := fun σ => (cs.filter (!·.isPath)).all (holds G σ "") && (movable rest).all (holds G σ ""))
-        (q := fun σ => (cs.filter (!·.isPath)).all (holds G e u.name) && (movable rest).all (holds G σ ""))
-        fun σ hσ => by rw [hconst σ hσ]
-      simp only [Bool.true_and, ite_true]; rw [hf]
-      cases (cs.filter (!·.isPath)).all (holds G e u.name) <;> simp
-where
-  allHold_split' {σ : Env} {u : Name} (cs : List Condition) :
-      allHold G σ u cs = (allHold G σ u (cs.filter (·.isPath)) && (cs.filter (!·.isPath)).all (holds G σ u)) := by
-    rw [allHold_eq_all, allHold_eq_all, all_filter_split _ Condition.isPath]
-
-theorem all_congr_iff {α : Type} {l l' : List α} (p : α → Bool) (h : ∀ a, a ∈ l ↔ a ∈ l') : l.all p = l'.all p := by
-  simp only [List.all_eq, h]
-
-/-! ## Rehosting keeps the list of solutions -/
-
-theorem paths_rehost (L : List Match) : (rehost L).map Match.paths = L.map Match.paths :=
-  List.ext_getElem (by simp [length_rehost]) fun i h _ => by
-    have h0 : ((movable L).filter (hostOf L · == i)).filter (·.isPath) = [] :=
-      List.filter_eq_nil_iff.mpr fun c hc => by
-        obtain ⟨m, -, hc⟩ := List.mem_flatMap.mp (List.mem_filter.mp hc).1
-        simpa using (List.mem_filter.mp hc).2
-    simp only [List.getElem_map, getElem_rehost, Match.paths,
-      List.filter_append, h0, List.append_nil, List.filter_filter, Bool.and_self]
-    split; rename_i h; simp [h]
-
-theorem mem_movable_rehost {L : List Match} {c : Condition} : c ∈ movable (rehost L) ↔ c ∈ movable L := by
-  constructor
-  · intro h
-    obtain ⟨m, hm, hc⟩ := List.mem_flatMap.mp h
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
-    obtain ⟨hc, hp⟩ := List.mem_filter.mp hc
-    rw [getElem_rehost] at hc
-    rcases List.mem_append.mp hc with hc | hc
-    · simp [(List.mem_filter.mp hc).2] at hp
-    · exact (List.mem_filter.mp hc).1
-  · intro h
-    have hl : hostOf L c < (rehost L).length := by
-      rw [length_rehost]; exact hostOf_lt (by rintro rfl; simp [movable] at h)
-    refine List.mem_flatMap.mpr ⟨_, List.getElem_mem hl, List.mem_filter.mpr ⟨?_, ?_⟩⟩
-    · rw [getElem_rehost]; exact List.mem_append_right _ (List.mem_filter.mpr ⟨h, by simp⟩)
-    · obtain ⟨m, -, hc⟩ := List.mem_flatMap.mp h; exact (List.mem_filter.mp hc).2
-
-/-- **Rehosting keeps the list of solutions** of a level in scope and well
-named: the same solutions, in the same order, as often. -/
-theorem evalMatches_rehost {L : List Match} {S : List Name} (hs : ScopedMatches S L) (hw : WellNamedMatches S L)
-    (env : Env) : evalMatches G env (rehost L) = evalMatches G env L := by
-  obtain ⟨hs', hw'⟩ := rehost_scoped hs hw
-  rw [evalMatches_paths_filter _ S env hs' hw', evalMatches_paths_filter _ S env hs hw, paths_rehost]
-  exact List.filter_congr fun σ _ => all_congr_iff _ fun _ => mem_movable_rehost
-
-/-- **A level placed has the list of solutions of the level** (`placeLevel`). -/
-theorem evalMatches_placeLevel {ms : List Match} {A : List Name} (hs : ScopedMatches A ms) (hw : WellNamedMatches A ms)
-    (env : Env) : evalMatches G env (placeLevel ms) = evalMatches G env ms := by
-  obtain ⟨p1, p2, p3⟩ := placeIn_spec (G := G) ms A hs hw
-  rw [placeLevel, evalMatches_rehost p1 p2, p3]
-
 /-! ## Binding a label no match names -/
 
 section Fresh
@@ -281,21 +187,6 @@ theorem evalMatches_strip {L : List Match} {S : List Name} (hs : ScopedMatches S
 
 /-! ## A gate tests the givens -/
 
-theorem mem_declaredInConditions {c : Condition} :
-    ∀ {cs : List Condition}, c ∈ cs → ∀ x ∈ declaredInCondition c, x ∈ declaredInConditions cs
-  | _ :: _, .head _, _, hx => by simp [declaredInConditions, hx]
-  | _ :: _, .tail _ h, _, hx => by simp [declaredInConditions, mem_declaredInConditions h _ hx]
-
-/-- A label no match of a level names or declares, no condition of it does. -/
-theorem fresh_conditions {x : Name} {m : Match} : ∀ {ms : List Match}, m ∈ ms →
-    x ∉ usedInMatches ms → x ∉ declaredInMatches ms → x ∉ usedInConditions m.conditions ∧ x ∉ declaredInConditions m.conditions
-  | [], h, _, _ => absurd h List.not_mem_nil
-  | .mk _ _ :: _, h, hu, hd => by
-    simp only [usedInMatches, declaredInMatches, List.mem_append, List.mem_cons, not_or] at hu hd
-    rcases List.mem_cons.mp h with rfl | h
-    · exact ⟨hu.1, hd.1.2⟩
-    · exact fresh_conditions h hu.2 hd.2
-
 /-- An existential condition reads the same with a label it never names bound. -/
 theorem holds_existential_bind_fresh {x : Name} {c : Condition} (hc : c.isPath = false)
     (hu : x ∉ usedInCondition c) (hd : x ∉ declaredInCondition c) (env : Env) (v : FactId) (u u' : Name) :
@@ -319,7 +210,7 @@ theorem evalMatches_gate {x : Name} {l : Label} {cs : List Condition} {rest : Li
   have hc : ∀ v, allHold G (env.bind x v) x cs = cs.all (holds G env "") := fun v => by
     rw [allHold_eq_all]
     refine all_congr_mem fun c hc => holds_existential_bind_fresh (hcs c hc)
-      (fun h => hxc (mem_usedInConditions hc x h)) (fun h => hxcd (mem_declaredInConditions hc x h)) env v x ""
+      (fun h => hxc (mem_usedInConditions hc x h)) (fun h => hxcd (mem_declaredInConditions_iff.mpr ⟨_, hc, h⟩)) env v x ""
   have hp : ∀ f' : Fact, PathCondition.holds G (env.bind x f'.id) x ⟨[], l.name, []⟩ = decide (f'.id = id) := fun f' => by
     simp [PathCondition.holds, Env.bind, Ne.symm hxl, hid, Graph.walk]
   -- The facts of the given's type with its id: the given's fact, once.
@@ -436,32 +327,6 @@ theorem evalMatches_gates (hG : (G.map (·.id)).Nodup) {env : Env} : ∀ (gs : L
     cases cs.all (holds G env "") <;> cases (gs.flatMap (·.2.2)).all (holds G env "") <;>
       simp [bindAll, Function.comp_def]
 
-/-! ## The gates' labels -/
-
-theorem freshLabels_fresh {used : List Name} {k : Nat} {x : Name} (h : x ∈ freshLabels used k) : x ∉ used := by
-  simpa using (List.mem_filter.mp (List.mem_of_mem_take h)).2
-
-theorem freshLabels_nodup (used : List Name) (k : Nat) : (freshLabels used k).Nodup :=
-  ((List.take_sublist _ _).trans List.filter_sublist).nodup (givenCandidates_nodup _)
-
-theorem length_filter_add {α : Type} (f : α → Bool) (l : List α) :
-    (l.filter f).length + (l.filter (!f ·)).length = l.length := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => cases h : f a <;> simp [h] <;> omega
-
-/-- There are `k` fresh labels: at most `used.length` of the
-`used.length + k + 1` candidates are used. -/
-theorem length_freshLabels (used : List Name) (k : Nat) : (freshLabels used k).length = k := by
-  have hnd := givenCandidates_nodup (used.length + k)
-  have h1 := (hnd.sublist List.filter_sublist).length_le_of_subset (l₂ := used)
-    (l₁ := (("given" :: (List.range (used.length + k)).map fun i => s!"given{i + 2}").filter fun x => !!used.contains x))
-    fun x hx => by simpa using (List.mem_filter.mp hx).2
-  have h2 := length_filter_add (fun x => !used.contains x) ("given" :: (List.range (used.length + k)).map fun i => s!"given{i + 2}")
-  simp only [freshLabels, List.length_take]
-  simp only [Bool.not_not, List.length_cons, List.length_map, List.length_range] at h1 h2
-  omega
-
 /-! ## Lifting the conditions on the givens keeps the rows -/
 
 theorem mem_labels {s : Specification} {y : Name} : y ∈ s.labels ↔ y ∈ s.given.map (·.name) ∨
@@ -469,15 +334,6 @@ theorem mem_labels {s : Specification} {y : Name} : y ∈ s.labels ↔ y ∈ s.g
   have h0 : s.given.flatMap (fun _ => ([] : List Condition)) = [] := by induction s.given <;> simp [*]
   simp [Specification.labels, ConditionedSpecification.labels, ConditionedSpecification.ofSpecification,
     ConditionedSpecification.conditions, List.flatMap_map, h0, declaredInConditions, usedInConditions]
-
-theorem mem_usedInConditions_iff {y : Name} : ∀ {cs : List Condition}, y ∈ usedInConditions cs ↔ ∃ c ∈ cs, y ∈ usedInCondition c
-  | [] => by simp [usedInConditions]
-  | _ :: _ => by simp [usedInConditions, mem_usedInConditions_iff]
-
-theorem mem_declaredInConditions_iff {y : Name} :
-    ∀ {cs : List Condition}, y ∈ declaredInConditions cs ↔ ∃ c ∈ cs, y ∈ declaredInCondition c
-  | [] => by simp [declaredInConditions]
-  | _ :: _ => by simp [declaredInConditions, mem_declaredInConditions_iff]
 
 /-- What a condition of a level names or declares, the level does. -/
 theorem labels_of_condition {y : Name} {c : Condition} : ∀ {L : List Match}, (∃ m ∈ L, c ∈ m.conditions) →
@@ -487,7 +343,7 @@ theorem labels_of_condition {y : Name} {c : Condition} : ∀ {L : List Match}, (
     rcases List.mem_cons.mp hm with rfl | hm
     · simp only [Match.conditions_mk] at hc
       exact ⟨fun h => by simp [usedInMatches, mem_usedInConditions hc y h],
-        fun h => by simp [declaredInMatches, mem_declaredInConditions hc y h]⟩
+        fun h => by simp [declaredInMatches, mem_declaredInConditions_iff.mpr ⟨_, hc, h⟩]⟩
     · have := labels_of_condition (y := y) (L := rest) ⟨m, hm, hc⟩
       exact ⟨fun h => by simp [usedInMatches, this.1 h], fun h => by simp [declaredInMatches, this.2 h]⟩
 
@@ -606,31 +462,6 @@ theorem liftGivens_read {t : Specification} (hwf : WellFormed t) (hG : (G.map (�
       hfresh y h (mem_labels.mpr (Or.inr (Or.inr (Or.inr (Projection.labels_sub_allLabels _ y hy)))))
   · simp [hall]
 
-/-! ## Placing keeps the rows and well-formedness -/
-
-theorem names_placeIn : ∀ ms : List Match, names (placeIn ms) = names ms
-  | [] => by rw [placeIn]
-  | .mk u cs :: rest => by
-    have := names_placeIn rest
-    rw [placeIn]; simp only [names, List.map_cons, Match.unknown_mk] at this ⊢; rw [this]
-
-theorem names_placeLevel (ms : List Match) : names (placeLevel ms) = names ms := by
-  rw [placeLevel, names_rehost, names_placeIn]
-
-/-- **Placing keeps a well-formed specification well formed**, at its top level. -/
-theorem wellFormed_place {s : Specification} (hwf : WellFormed s) : WellFormed s.place := by
-  obtain ⟨p1, p2, -⟩ := placeIn_spec (G := []) s.matchList _ hwf.inScope hwf.wellNamed
-  obtain ⟨q1, q2⟩ := rehost_scoped p1 p2
-  refine ⟨hwf.givensOrdinary, q1, q2, fun x hx => ?_⟩
-  simp only [Specification.place, labels_place] at hx ⊢
-  have : x ∈ names (placeLevel s.matchList) ↔ x ∈ names s.matchList := by rw [names_placeLevel]
-  simpa [names] using (hwf.projected x hx).imp id this.mpr
-
-/-- **Placing keeps the rows** of a well-formed specification, in order and as often. -/
-theorem place_read {s : Specification} (hwf : WellFormed s) (env : Env) : s.place.read G env = s.read G env := by
-  simp only [Specification.read, Specification.evaluate, Specification.place, labels_place,
-    evalMatches_placeLevel hwf.inScope hwf.wellNamed]
-
 /-- **The specification placed onto its givens reads its rows**, in the same
 order and as often, when it is well formed, on a graph that holds each fact
 once (`Specification.placeGivens`). -/
@@ -639,40 +470,6 @@ theorem placeGivens_read {s : Specification} (hwf : WellFormed s) (hG : (G.map (
   rw [Specification.placeGivens, liftGivens_read (wellFormed_place hwf) hG, place_read hwf]
 
 /-! ## With child specifications -/
-
-/-- **Placing keeps the results of every child specification**, when each
-path's matches are in scope and well named after the parent's. -/
-theorem placeProjection_resultsAt {A : List Name} : ∀ (p : Projection) (ms : List Match),
-    (∀ x ∈ p.paths, ScopedMatches A (ms ++ x.1) ∧ WellNamedMatches A (ms ++ x.1)) →
-      ∀ σ, (placeProjection p).resultsAt G σ = p.resultsAt G σ
-  | p, ms, h, σ => by
-    rw [resultsAt_eq, resultsAt_eq, labels_place, children_place, List.map_map]
-    congr 1
-    refine List.map_congr_left fun c hc => ?_
-    have hc' := fun y (hy : y ∈ c.2.paths) => h _ (mem_paths.mpr (.inr ⟨c, hc, y, hy, rfl⟩))
-    obtain ⟨hs, hw⟩ := hc' _ (mem_paths.mpr (.inl rfl))
-    simp only [List.append_nil] at hs hw
-    simp only [Function.comp_apply]
-    rw [evalMatches_placeLevel (scopedMatches_append.mp hs).2 (wellNamedMatches_append.mp hw).2]
-    exact List.map_congr_left fun τ _ => placeProjection_resultsAt c.2 (ms ++ c.1)
-      (fun y hy => by rw [List.append_assoc]; exact hc' y hy) τ
-termination_by p => sizeOf p
-decreasing_by exact Projection.sizeOf_children hc
-
-/-- **Placing keeps the results**, child specifications included, in order
-and as often, when every descendant is well formed. -/
-theorem place_readsOf {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d) (env : Env) :
-    s.place.readsOf G env = s.readsOf G env := by
-  have hp : ∀ x ∈ s.projection.paths, ScopedMatches (s.given.map (·.name)) (s.matchList ++ x.1) ∧
-      WellNamedMatches (s.given.map (·.name)) (s.matchList ++ x.1) := fun x hx =>
-    have hd := h _ (mem_descendants hx); ⟨hd.inScope, hd.wellNamed⟩
-  have h0 := h _ (mem_descendants (mem_paths.mpr (.inl rfl)))
-  simp only [List.append_nil] at h0
-  simp only [Specification.readsOf, Specification.place, Projection.resultsOf,
-    evalMatches_placeLevel h0.inScope h0.wellNamed]
-  split
-  · exact List.map_congr_left fun σ _ => placeProjection_resultsAt _ _ hp σ
-  · rfl
 
 /-- **Lifting the conditions on the givens keeps the results**, child
 specifications included, in order and as often. -/

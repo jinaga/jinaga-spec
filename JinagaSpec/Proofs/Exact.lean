@@ -103,6 +103,15 @@ theorem mem_usedInConditions {c : Condition} :
   | _ :: _, .head _, _, hx => by simp [usedInConditions, hx]
   | _ :: _, .tail _ h, _, hx => by simp [usedInConditions, mem_usedInConditions h _ hx]
 
+theorem mem_usedInConditions_iff {y : Name} : ∀ {cs : List Condition}, y ∈ usedInConditions cs ↔ ∃ c ∈ cs, y ∈ usedInCondition c
+  | [] => by simp [usedInConditions]
+  | _ :: _ => by simp [usedInConditions, mem_usedInConditions_iff]
+
+theorem mem_declaredInConditions_iff {y : Name} :
+    ∀ {cs : List Condition}, y ∈ declaredInConditions cs ↔ ∃ c ∈ cs, y ∈ declaredInCondition c
+  | [] => by simp [declaredInConditions]
+  | _ :: _ => by simp [declaredInConditions, mem_declaredInConditions_iff]
+
 theorem usedInMatches_clear :
     ∀ ms : List Match, usedInMatches (ms.map fun m => .mk m.unknown []) = []
   | [] => rfl

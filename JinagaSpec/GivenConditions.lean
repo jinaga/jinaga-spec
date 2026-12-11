@@ -76,10 +76,19 @@ def ConditionedSpecification.labels (c : ConditionedSpecification) : List Name :
   c.given.map (·.1.name) ++ declaredInConditions c.conditions ++ usedInConditions c.conditions ++
     declaredInMatches c.matchList ++ usedInMatches c.matchList ++ c.projection.allLabels
 
+/-- The candidate labels for a new match: `given`, then `given2` up to
+`given{n + 1}`. -/
+def givenCandidates (n : Nat) : List Name := "given" :: (List.range n).map fun i => s!"given{i + 2}"
+
+/-- The first `k` of `given`, `given2`, `given3`, ... that are not in `used`.
+There are `used.length + k + 1` candidates, so `k` of them are free
+(`length_freshLabels`). -/
+def freshLabels (used : List Name) (k : Nat) : List Name :=
+  ((givenCandidates (used.length + k)).filter (!used.contains ·)).take k
+
 /-- The label of the match `reduceGivenConditions` adds: the first of `given`,
 `given2`, `given3`, ... that the specification does not name. -/
 def givenConditionsLabel (c : ConditionedSpecification) : Name :=
-  let candidates := "given" :: (List.range c.labels.length).map fun i => s!"given{i + 2}"
-  (candidates.find? (!c.labels.contains ·)).getD "given"
+  (freshLabels c.labels 1).head?.getD "given"
 
 end JinagaSpec

@@ -127,7 +127,7 @@ theorem candidates_complete_given (c : ConditionedSpecification) (x : Name)
 
 /-- The candidate labels for a new match, `given`, `given2`, `given3`, ..., are
 distinct. -/
-theorem givenCandidates_nodup (n : Nat) : ("given" :: (List.range n).map fun i => s!"given{i + 2}").Nodup := by
+theorem givenCandidates_nodup (n : Nat) : (givenCandidates n).Nodup := by
   refine List.nodup_cons.2 ⟨fun h => ?_, List.pairwise_map.2 (List.nodup_range.imp fun hne h => hne ?_)⟩
   · obtain ⟨i, -, hi⟩ := List.mem_map.1 h
     have := (String.append_right_inj "given").mp (hi.trans (String.append_empty (s := "given")).symm)
@@ -137,17 +137,37 @@ theorem givenCandidates_nodup (n : Nat) : ("given" :: (List.range n).map fun i =
     simp only [Nat.toString_eq_repr] at this
     exact Nat.add_right_cancel (Nat.repr_injective this)
 
-/-- **`givenConditionsLabel` is unused.** Its candidates are distinct, and
-there is one more of them than the specification has labels. -/
+theorem freshLabels_fresh {used : List Name} {k : Nat} {x : Name} (h : x ∈ freshLabels used k) : x ∉ used := by
+  simpa using (List.mem_filter.mp (List.mem_of_mem_take h)).2
+
+theorem freshLabels_nodup (used : List Name) (k : Nat) : (freshLabels used k).Nodup :=
+  ((List.take_sublist _ _).trans List.filter_sublist).nodup (givenCandidates_nodup _)
+
+theorem length_filter_add {α : Type} (f : α → Bool) (l : List α) :
+    (l.filter f).length + (l.filter (!f ·)).length = l.length := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => cases h : f a <;> simp [h] <;> omega
+
+/-- There are `k` fresh labels: at most `used.length` of the
+`used.length + k + 1` candidates are used. -/
+theorem length_freshLabels (used : List Name) (k : Nat) : (freshLabels used k).length = k := by
+  have hnd := givenCandidates_nodup (used.length + k)
+  have h1 := (hnd.sublist List.filter_sublist).length_le_of_subset (l₂ := used)
+    (l₁ := ((givenCandidates (used.length + k)).filter fun x => !!used.contains x))
+    fun x hx => by simpa using (List.mem_filter.mp hx).2
+  have h2 := length_filter_add (fun x => !used.contains x) (givenCandidates (used.length + k))
+  have h3 : (givenCandidates (used.length + k)).length = used.length + k + 1 := by simp [givenCandidates]
+  simp only [freshLabels, List.length_take]
+  simp only [Bool.not_not] at h1 h2
+  omega
+
+/-- **`givenConditionsLabel` is unused**: it is the one fresh label. -/
 theorem givenConditionsLabel_fresh (c : ConditionedSpecification) :
     givenConditionsLabel c ∉ c.labels := by
-  let cs := "given" :: (List.range c.labels.length).map fun i => s!"given{i + 2}"
-  show (cs.find? (!c.labels.contains ·)).getD "given" ∉ c.labels
-  cases hf : cs.find? (!c.labels.contains ·) with
-  | some x => simpa using List.find?_some hf
-  | none =>
-    have := (givenCandidates_nodup _).length_le_of_subset fun x hx => by simpa using List.find?_eq_none.mp hf x hx
-    simp at this; omega
+  obtain ⟨x, hx⟩ := List.length_eq_one_iff.mp (length_freshLabels c.labels 1)
+  have h := freshLabels_fresh (hx ▸ List.mem_singleton_self x : x ∈ freshLabels c.labels 1)
+  simpa [givenConditionsLabel, hx] using h
 
 /-- `givenConditionsLabel` meets the hypothesis on the new label of
 `read_reduceGivenConditions`, `candidates_complete_given` and

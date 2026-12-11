@@ -33,15 +33,10 @@ condition would change what it means (`hoist`'s two counterexamples,
 `docs/findings.md`), and moving it out of a child specification would drop a
 parent result where the child had no results.
 
-The gates take labels no part of the specification names (`freshLabels`, as
-`givenConditionsLabel` picks one).
+The gates take labels no part of the specification names (`freshLabels`,
+`GivenConditions.lean`, which `givenConditionsLabel` picks from too).
 -/
 namespace JinagaSpec
-
-/-- The first `k` of `given`, `given2`, `given3`, ... that are not in `used`.
-There are `used.length + k` candidates, so `k` of them are free. -/
-def freshLabels (used : List Name) (k : Nat) : List Name :=
-  (("given" :: (List.range (used.length + k)).map fun i => s!"given{i + 2}").filter (!used.contains ·)).take k
 
 /-- Where a top-level condition goes on the givens: an existential condition
 that names none of the matches `ms` goes onto the first given that both the
