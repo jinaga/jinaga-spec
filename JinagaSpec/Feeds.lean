@@ -410,17 +410,18 @@ is written: jinaga.js's cut, which theorem 5 (`dependentFeeds_written`)
 relates to `dependentFeeds`. -/
 abbrev writtenFeeds : Specification → List Specification := buildFeedsBy false
 
-/-- The feeds of a read. Each excluding feed is still cut at the feed so far,
-as the read is written (`writtenFeeds`), until the read side's theorems are
-proved of `dependentFeeds` (jinaga-spec#156). -/
+/-- The feeds of a specification cut as written (`writtenFeeds`): jinaga.js's
+cut, kept for theorem 5, for the vectors' other orders and for `delivered`.
+Production reads and rules are cut by `Specification.feeds`, from the form
+`Specification.feedForm` gives (`docs/tiers.md`, T15b). -/
 abbrev buildFeeds : Specification → List Specification := buildFeedsBy false
 
 /-- The feeds of a read, each excluding feed cut at what its condition depends
 on (`Cut`), so that a match or a condition the condition does not depend on,
-wherever it is written, changes no feed (jinaga-spec#156). What
-`buildFeeds` becomes once its theorems are proved of it: the walk, the feed
-shape, cover, canonicity, nodup, deferral, the page and theorem 5 are
-(`docs/tiers.md`, T7 to T12); relabel and legal are not. -/
+wherever it is written, changes no feed (jinaga-spec#156). Production
+reads and rules are cut by it (`Specification.feeds`, T15b). The walk, the
+feed shape, cover, canonicity, nodup, deferral, the page and theorem 5 are
+proved of it (`docs/tiers.md`, T7 to T12); relabel and legal are not. -/
 abbrev dependentFeeds : Specification → List Specification := buildFeedsBy true
 
 /-- A feed's tuples on `g`: for each solution, the facts it binds to the feed's

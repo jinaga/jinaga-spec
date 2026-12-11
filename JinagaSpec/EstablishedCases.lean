@@ -653,7 +653,7 @@ def establishedCases : List EstablishedCase := [
     read := some (projectTags ["p1", "p2", "p3", "p4"])
     catches := ["read: refuse a read with more feeds than the rule has established feeds"] },
   { name := "read-shared-restorations"
-    description := "The rule and the read `sharedRestorations 3 1`: three deletion conditions sharing one restoration, each with one of its own (jinaga-spec#144). The read has 40 feeds, of which 31 are distinct (`readDistinct`): the walk yields some feeds along more than one path. The read is admitted, and all 40 are checked. With n conditions and K shared restorations the feeds grow as (K + 2)^n and the distinct ones as about 2^n · C(n + K, K) (121 and 75 at n = 4, K = 1, measured with the port; the rule's load takes too long for a vector there). Whether the walk can yield each distinct feed once is open, jinaga-spec#151 (docs/findings.md, D6)."
+    description := "The rule and the read `sharedRestorations 3 1`: three deletion conditions sharing one restoration, each with one of its own (jinaga-spec#144). The read has 40 feeds, of which 21 are distinct (`readDistinct`; 31 under the cut as written, before T15b): the walk yields some feeds along more than one path. The read is admitted, and all 40 are checked. With n conditions and K shared restorations the feeds grow as (K + 2)^n (121 and 75 distinct at n = 4, K = 1, measured with the port under the cut as written, before T15b; the rule's load takes too long for a vector there). Whether the walk can yield each distinct feed once is open, jinaga-spec#151 (docs/findings.md, D6)."
     rule := { share := sharedRestorations 3 1, user := none }
     read := some (sharedRestorations 3 1)
     countDistinct := true }

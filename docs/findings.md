@@ -4841,8 +4841,9 @@ What is proved, and what is not (R4):
   givens `m`, of a degree `k` the policy bounds.
 - R4 is not met for permitted reads with shared restorations. The walk can
   yield one feed identity superpolynomially many times: 121 feeds against
-  75 distinct at n = 4, K = 1 (measured with the port), and 40 against 31 at
-  n = 3, K = 1 (`read-shared-restorations`). A permitted read checks every
+  75 distinct at n = 4, K = 1 (measured with the port under the cut as
+  written), and 40 against 21 at n = 3, K = 1 (`read-shared-restorations`;
+  31 under the cut as written, before T15b). A permitted read checks every
   one. This is open as jinaga-spec#151.
 
 **Measured** (the TypeScript port before and after, on one machine):
@@ -4991,7 +4992,7 @@ The other mutants first proposed are not mutants of this design:
     admitted.
 
   - `read-shared-restorations`: the reviewer's family below at n = 3,
-    K = 1: 40 feeds, 31 distinct (`readDistinct`), all 40 checked,
+    K = 1: 40 feeds, 21 distinct (`readDistinct`; 31 before T15b), all 40 checked,
     admitted.
 
   A read vector now gives `readFeedCount` and `readChecked`. It lists the

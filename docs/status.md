@@ -823,8 +823,9 @@ last checked; check the issue before acting on one.
   policy's established feeds (`Policy.shared_count`): polynomial in the
   read's givens, of a degree the policy bounds. R4 is not met for permitted
   reads with shared restorations: the walk can yield one identity
-  superpolynomially many times (121 against 75 distinct at n = 4, K = 1;
-  40 against 31 in `read-shared-restorations`), and a permitted read checks
+  superpolynomially many times (121 against 75 distinct at n = 4, K = 1,
+  under the cut as written; 40 against 21 in `read-shared-restorations`,
+  31 before T15b), and a permitted read checks
   every one. Open as jinaga-spec#151 (`docs/findings.md`, "A read's feeds,
   checked lazily", D6).
 
