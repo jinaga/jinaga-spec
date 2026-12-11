@@ -49,7 +49,7 @@ matches, which its first descendant checks, and projects only its unknowns. -/
 theorem isWellFormed_tupleSpec {f : Proof} (hb : f.bound = true) : isWellFormed f.spec.tupleSpec = true := by
   have hd : { f.spec with matchList := f.spec.matchList ++ [] } ∈ f.spec.descendants :=
     List.mem_map.2 ⟨([], f.spec.projection), by rw [Projection.paths]; exact List.mem_cons_self, rfl⟩
-  have := List.all_eq_true.1 (by simp_all [Proof.bound] : isWellFormedDeep f.spec = true) _ hd
+  have := List.all_eq_true.1 (by simp_all [Proof.bound, Specification.isBindable] : isWellFormedDeep f.spec = true) _ hd
   simp only [isWellFormed, Bool.and_eq_true, List.append_nil] at this ⊢
   exact ⟨this.1, by simpa [Specification.tupleSpec, Projection.labels, Component.labels] using
     fun x hx => Or.inr ⟨x, hx, rfl⟩⟩

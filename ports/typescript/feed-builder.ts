@@ -263,15 +263,15 @@ export function* walkFeedsBy(dependent: boolean, specification: Specification): 
     for (const matches of walk(dependent, specification)) yield asFeed(specification.given, matches);
 }
 
-/** A read's feeds, lazily (`walkFeeds`): cut as written until jinaga-spec#156 moves reads to `dependentFeedsOf`. */
+/** A specification's feeds, lazily, cut as written (`walkFeeds`): jinaga.js's `buildFeeds`. A read's feeds are `dependentFeedsOf` of its feed form (jinaga-spec#165 T15). */
 export const walkFeeds = (specification: Specification): Generator<Specification> => walkFeedsBy(false, specification);
 
 /** A read's feeds, with no check of its input (`walkFeeds`, `buildFeeds`). */
 export const feedsOf = (specification: Specification): Specification[] => [...walkFeeds(specification)];
 
 /**
- * The feeds of a writing, cut in the order it is written (`writtenFeeds`): a
- * rule's feeds are these, of each of its writings (`Rule.writingFeeds`).
+ * The feeds of a writing, cut in the order it is written (`writtenFeeds`):
+ * theorem 5 (`dependentFeeds_written`) relates them to `dependentFeedsOf`.
  */
 export const writtenFeedsOf = (specification: Specification): Specification[] => [...walkFeedsBy(false, specification)];
 
@@ -321,8 +321,8 @@ export const place = (s: Specification): Specification =>
 
 /**
  * The feeds of option B (`placedFeeds`, jinaga-spec#156): placed, then cut at
- * what each condition depends on. Checked on the feed vectors; not yet a
- * read's or a rule's feeds.
+ * what each condition depends on. Checked on the feed vectors; a read's and
+ * a rule's feeds are cut from `placeGivens` instead (jinaga-spec#165 T15).
  */
 export const placedFeedsOf = (specification: Specification): Specification[] => dependentFeedsOf(place(specification));
 

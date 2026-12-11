@@ -609,6 +609,20 @@ theorem walk_rootedOnce {s : Specification} (hwf : ∀ d ∈ s.descendants, Well
 
 variable {g : Graph} {B : List Fact}
 
+/-- **The dependent cut covers each descendant**: under
+`dependentFeeds_cover`'s hypotheses, givens aside, every descendant has on `g`
+the solutions it has on `g ++ B`. -/
+theorem dependentFeeds_descendants {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList)
+    (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    (hdel : ∀ id ∈ deliver (dependentFeeds s) (g ++ B) env, Outside B id) :
+    ∀ d ∈ s.descendants, ∀ σ, σ ∈ evalMatches g env d.matchList ↔ σ ∈ evalMatches (g ++ B) env d.matchList := by
+  have hy0 := segment_descendant (s := s) (by rw [Projection.segments]; exact List.mem_cons_self ..)
+  refine feedsBy_descendants hwf hd hf henv (cutInv_dep _ _ _)
+    (LevelCtx.top (hygiene_top (hwf _ hy0) (hd _ hy0))) (fun F hF => ?_) hdel
+  obtain ⟨F', hF', hsub, hsc, -⟩ := dependent_partner hwf hd F hF
+  exact (walk_rootedOnce hwf hd hr F' hF').of_sub hsub hsc
+
 /-- **The dependent cut covers the read.** A replica `g` that holds the givens
 and every fact the dependent feeds deliver on the replicator's graph `g ++ B`,
 where `B` is what of that graph the replica does not hold, reads what the
@@ -620,11 +634,11 @@ theorem dependentFeeds_cover {s : Specification} (hwf : ∀ d ∈ s.descendants,
     (hf : Fresh g B) {env : Env} (henv : Settled B env)
     (hgiv : ∀ l ∈ s.given, g.has env l = true) (hdel : ∀ id ∈ deliver (dependentFeeds s) (g ++ B) env, Outside B id) :
     ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := by
-  have hy0 := segment_descendant (s := s) (by rw [Projection.segments]; exact List.mem_cons_self ..)
-  refine feedsBy_cover hwf hd hf henv (cutInv_dep _ _ _)
-    (LevelCtx.top (hygiene_top (hwf _ hy0) (hd _ hy0))) (fun F hF => ?_) hgiv hdel
-  obtain ⟨F', hF', hsub, hsc, -⟩ := dependent_partner hwf hd F hF
-  exact (walk_rootedOnce hwf hd hr F' hF').of_sub hsub hsc
+  have hgivG : ∀ l ∈ s.given, (g ++ B).has env l = true := fun l hl => (has_settled henv l).symm ▸ hgiv l hl
+  intro r
+  simp only [Specification.Reads, List.all_eq_true.mpr hgiv, List.all_eq_true.mpr hgivG, true_and]
+  exact reads_congr _ _ _ (fun x hx => hd _ (mem_descendants hx))
+    (fun x hx => dependentFeeds_descendants hwf hd hr hf henv hdel _ (mem_descendants hx)) r
 
 /-- **No feed of a tier, cut at what each condition depends on, is a
 product**: each keeps some of a feed cut as written, scoped, and so is hooked

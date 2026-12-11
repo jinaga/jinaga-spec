@@ -231,8 +231,7 @@
         "labelRight": "b"}]}],
     "given":
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
-     {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
-   "connectable": true}],
+     {"label": {"type": "Group", "name": "b"}, "conditions": []}]}}],
  "name": "swapped-rule-givens",
  "description":
  "The rule `pairedDocuments`: a pair of groups `a` and `b`, a document of each, each not deleted, shared with the members of `a`. Its feed that stops at `x`'s deletion and the one that stops at `y`'s are one feed only with `a` and `b` swapped, so both are established feeds (jinaga-spec#134). A document of group A in the pair, and its deletion, are saved, and Alice, a member of A, and Mallory, a member of B, read the deletion, `g1` as A and `g2` as B. Under the first feed `g1` is `a`, A, which names Alice; under the second `g1` is `b`, so `a` is B, which names Mallory. Both are served; Eve is refused. A replicator that keeps one rule feed of each class of isomorphism, ignoring which of the rule's givens each given is, keeps one of the two and refuses Alice or Mallory."}

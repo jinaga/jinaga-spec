@@ -23,9 +23,7 @@
 // under the same rules written another way (`rewritten`): each read's answer
 // must equal `expected`, and each reader's Relevant(u, G) (`relevant` of the
 // store) must equal `relevant`, under both (jinaga-spec#104). Each rule's
-// `connectable` must equal the port's `isConnectable` (`Rule.isConnectable`):
-// whether some writing of it connects every feed and reads as it does, which
-// `admits_local` (T6) asks of every rule; and its `refusal` the port's
+// `refusal` must equal the port's
 // `checkRule` (`Rule.check`), the loader's check, null for a rule it accepts,
 // and `checkPolicy` must name the first rule refused (jinaga-spec#101);
 // and `normalForm` the port's
@@ -36,7 +34,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Fact, FactId, Policy, Proof } from "./content-store.ts";
-import { checkPolicy, checkRule, isClosed, isConnectable, isIdsUnique, newIn } from "./content-store.ts";
+import { checkPolicy, checkRule, isClosed, isIdsUnique, newIn } from "./content-store.ts";
 import { FactReader } from "./fact-read.ts";
 import { normalize } from "./writings.ts";
 
@@ -74,7 +72,6 @@ function run(Store: any, label: string): number {
         if (holds(v) && typeof store.hold !== "function") { skipped++; continue; }
         const problems: string[] = [];
         v.policy.rules.forEach((r: any, i: number) => {
-            if (isConnectable(r) !== r.connectable) problems.push(`rule ${i}: isConnectable is ${!r.connectable}`);
             if (checkRule(r) !== r.refusal) problems.push(`rule ${i}: checkRule is ${checkRule(r)}, expected ${r.refusal}`);
             try { deepStrictEqual(asJson(normalize(r.share)), r.normalForm); } catch { problems.push(`rule ${i}: another normal form`); }
         });

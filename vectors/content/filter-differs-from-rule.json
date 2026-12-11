@@ -108,8 +108,7 @@
              "labelRight": "u"}]}],
          "exists": false}]}],
      "given":
-     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
-    "connectable": true},
+     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]}},
    {"userText": "(u: Jinaga.User) {\n} => u\n",
     "user":
     {"projection": {"type": "fact", "label": "u"},
@@ -152,8 +151,7 @@
          "rolesLeft": [{"predecessorType": "Jinaga.User", "name": "owner"}],
          "labelRight": "u"}]}],
      "given":
-     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]},
-    "connectable": true}],
+     [{"label": {"type": "Jinaga.User", "name": "u"}, "conditions": []}]}}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

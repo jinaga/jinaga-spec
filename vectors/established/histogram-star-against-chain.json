@@ -1,5 +1,4 @@
-{"writingFeeds": 1,
- "source": "jinaga-spec#134",
+{"source": "jinaga-spec#134",
  "sized": [0],
  "shareText":
  "(g: Group) {\n    a: Node [\n        a->group: Group = g\n    ]\n    b: Node [\n        b->parent: Node = a\n    ]\n    c: Node [\n        c->parent: Node = b\n    ]\n} => c\n",
@@ -25,6 +24,7 @@
       "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
       "labelRight": "b"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "ruleFeeds": 1,
  "requestSize": 7,
  "name": "histogram-star-against-chain",
  "feedText":
@@ -52,28 +52,28 @@
       "labelRight": "a"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "establishedFeedsText":
- ["(g: Group) {\n    u0: Node [\n        u0->group: Group = g\n    ]\n    u1: Node [\n        u1->parent: Node = u0\n    ]\n    u2: Node [\n        u2->parent: Node = u1\n    ]\n}\n"],
+ ["(g: Group) {\n    a: Node [\n        a->group: Group = g\n    ]\n    b: Node [\n        b->parent: Node = a\n    ]\n    c: Node [\n        c->parent: Node = b\n    ]\n}\n"],
  "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Node", "name": "u0"},
+   [{"unknown": {"type": "Node", "name": "a"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
        "labelRight": "g"}]},
-    {"unknown": {"type": "Node", "name": "u1"},
+    {"unknown": {"type": "Node", "name": "b"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
-       "labelRight": "u0"}]},
-    {"unknown": {"type": "Node", "name": "u2"},
+       "labelRight": "a"}]},
+    {"unknown": {"type": "Node", "name": "c"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Node", "name": "parent"}],
-       "labelRight": "u1"}]}],
+       "labelRight": "b"}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
  "established": 1,
  "description":

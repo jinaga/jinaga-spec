@@ -108,8 +108,7 @@
          "rolesRight": [],
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "g"}]}],
-     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-    "connectable": false}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

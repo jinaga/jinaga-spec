@@ -1,7 +1,6 @@
 import JinagaSpec.PlaceGivens
 import JinagaSpec.Proofs.Place
 import JinagaSpec.Proofs.GivenConditions
-import JinagaSpec.Proofs.ContentCache
 
 /-!
 # Placement onto the givens reads what the specification reads (T14)
@@ -385,7 +384,8 @@ theorem labels_keepConditions {p : Condition → Bool} {y : Name} : ∀ {L : Lis
 
 theorem givenHost_some {given : List Label} {ms : List Match} {c : Condition} {l : Label}
     (h : givenHost given ms c = some l) :
-    l ∈ given ∧ c.isPath = false ∧ ∀ m ∈ ms, c.freeLabels.contains m.unknown.name = false := by
+    l ∈ given ∧ c.isPath = false ∧ (∀ m ∈ ms, c.freeLabels.contains m.unknown.name = false) ∧
+      l.name ∈ freeInMatches [] (ms.map Match.paths) := by
   cases c with
   | path => simp [givenHost] at h
   | existential e b =>
@@ -393,13 +393,16 @@ theorem givenHost_some {given : List Label} {ms : List Match} {c : Condition} {l
     split at h
     · simp at h
     · rename_i hn
-      refine ⟨?_, rfl, fun m hm => by simpa using fun h' => hn (List.any_eq_true.mpr ⟨m, hm, h'⟩)⟩
       have := List.mem_of_mem_head? h
-      simp only [usedGivens, List.mem_filter] at this
-      exact this.1.1
+      simp only [usedGivens, List.mem_filter, List.contains_iff_mem] at this
+      exact ⟨this.1.1, rfl, fun m hm => by simpa using fun h' => hn (List.any_eq_true.mpr ⟨m, hm, h'⟩), this.1.2⟩
 
 @[simp] theorem liftGivens_given (t : Specification) : t.liftGivens.given = t.given := rfl
 @[simp] theorem liftGivens_projection (t : Specification) : t.liftGivens.projection = t.projection := rfl
+
+/-- Placement adds no given. -/
+theorem Specification.placeGivens_given (s : Specification) : s.placeGivens.given = s.given := by
+  simp [Specification.placeGivens, Specification.place, Specification.liftGivens]
 
 /-- The gates `Specification.liftGivens` adds, before the matches: each
 label, the given it is bound to, and its conditions. -/
@@ -462,7 +465,7 @@ theorem liftGates_spec (t : Specification) :
 each solution, and repeats the solutions once for each copy of the givens'
 facts**: `n` times, and once on a graph that holds each fact once. -/
 theorem evalMatches_liftGivens {t : Specification} (hwf : WellFormed t) (env : Env)
-    (hall : t.given.all (G.has env) = true) : ∃ (bs : List (Name × FactId)) (n : Nat), (∀ y ∈ bs.map (·.1), y ∉ t.labels) ∧
+    (hall : ∀ l ∈ t.given, l.name ∈ freeInMatches [] (t.matchList.map Match.paths) → G.has env l = true) : ∃ (bs : List (Name × FactId)) (n : Nat), (∀ y ∈ bs.map (·.1), y ∉ t.labels) ∧
       0 < n ∧ ((G.map (·.id)).Nodup → n = 1) ∧
       evalMatches G env t.liftGivens.matchList = (List.replicate n ((evalMatches G env t.matchList).map (bindAll bs))).flatten := by
   let p := fun c => (givenHost t.given t.matchList c).isNone
@@ -471,9 +474,14 @@ theorem evalMatches_liftGivens {t : Specification} (hwf : WellFormed t) (env : E
     (fun c hc => by cases c <;> simp_all [p, givenHost, Condition.isPath])
     (fun c _ hpc m hm => by
       obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp (by simpa [p] using hpc)
-      exact (givenHost_some hl).2.2 m hm) env
+      exact (givenHost_some hl).2.2.1 m hm) env
   obtain ⟨bs, n, hbs, hn, hn1, hg⟩ := evalMatches_gates (liftGates t) (keepConditions p t.matchList)
-    (fun g hg => List.all_eq_true.mp hall _ (hgs g hg).1) hnd
+    (fun g hg => by
+      simp only [liftGates, List.mem_map] at hg
+      obtain ⟨⟨l, x⟩, hlx, rfl⟩ := hg
+      obtain ⟨hl, hany⟩ := List.mem_filter.mp (List.of_mem_zip hlx).1
+      obtain ⟨c, -, hh⟩ := List.any_eq_true.mp hany
+      exact hall l hl (givenHost_some (beq_iff_eq.mp hh)).2.2.2) hnd
     (fun g hg c hc => (givenHost_some ((hgs g hg).2 c hc).2).2.1)
     (fun x hx => by
       have hx := (hfresh x hx).1
@@ -503,7 +511,7 @@ theorem liftGivens_read {t : Specification} (hwf : WellFormed t) (env : Env) :
     ∃ n, 0 < n ∧ ((G.map (·.id)).Nodup → n = 1) ∧ t.liftGivens.read G env = (List.replicate n (t.read G env)).flatten := by
   simp only [Specification.read, Specification.evaluate, liftGivens_given, liftGivens_projection]
   by_cases hall : t.given.all (G.has env) = true
-  · obtain ⟨bs, n, hfresh, hn, hn1, he⟩ := evalMatches_liftGivens hwf env hall
+  · obtain ⟨bs, n, hfresh, hn, hn1, he⟩ := evalMatches_liftGivens hwf env fun l hl _ => List.all_eq_true.mp hall l hl
     refine ⟨n, hn, hn1, ?_⟩
     simp only [hall, ite_true, he, List.map_flatten, List.map_replicate, List.map_map]
     congr 2
@@ -538,7 +546,7 @@ theorem liftGivens_readsOf {t : Specification} (hwf : WellFormed t) (env : Env) 
       t.liftGivens.readsOf G env = (List.replicate n (t.readsOf G env)).flatten := by
   simp only [Specification.readsOf, Projection.resultsOf, liftGivens_given, liftGivens_projection]
   by_cases hall : t.given.all (G.has env) = true
-  · obtain ⟨bs, n, hfresh, hn, hn1, he⟩ := evalMatches_liftGivens hwf env hall
+  · obtain ⟨bs, n, hfresh, hn, hn1, he⟩ := evalMatches_liftGivens hwf env fun l hl _ => List.all_eq_true.mp hall l hl
     refine ⟨n, hn, hn1, ?_⟩
     simp only [hall, ite_true, he, List.map_flatten, List.map_replicate, List.map_map]
     congr 2
@@ -622,7 +630,7 @@ theorem wellFormed_liftGivens_descendants {t : Specification} (h : ∀ d ∈ t.d
     have hb : ∀ c ∈ g.2.2, ScopedCondition (t.given.map (·.name)) (t.given.map (·.name)) c ∧
         WellNamedCondition (t.given.map (·.name)) c := fun c hc' => by
       obtain ⟨⟨m, hm, hcm⟩, hh⟩ := hc c hc'
-      obtain ⟨-, hp, hfree⟩ := givenHost_some hh
+      obtain ⟨-, hp, hfree, -⟩ := givenHost_some hh
       cases c with
       | path => simp [Condition.isPath] at hp
       | existential e b => exact condition_scoped h0.inScope h0.wellNamed hm hcm hfree
@@ -738,19 +746,5 @@ theorem declared_liftGivens_descendants {t : Specification} (hg : (t.given.map (
   refine ⟨_, mem_descendants hx, ?_⟩
   simp only [declaredInMatches_append, ← List.append_assoc]
   exact (declared_liftGivens hg).append_right _
-
-/-- **On a replica's store, the placed read is the read as written**, the
-same rows in the same order and as often, after any history: the store holds
-each fact once (`Replicator.run_nodup`). -/
-theorem Replicator.placeGivens_read {s : Specification} (hwf : WellFormed s) (P : Policy) (evs : List Event)
-    (env : Env) : s.placeGivens.read (Replicator.run P evs).store env = s.read (Replicator.run P evs).store env :=
-  JinagaSpec.placeGivens_read hwf (Replicator.run_nodup P evs) env
-
-/-- The same for results with child specifications, when every descendant is
-well formed. -/
-theorem Replicator.placeGivens_readsOf {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d) (P : Policy)
-    (evs : List Event) (env : Env) :
-    s.placeGivens.readsOf (Replicator.run P evs).store env = s.readsOf (Replicator.run P evs).store env :=
-  JinagaSpec.placeGivens_readsOf h (Replicator.run_nodup P evs) env
 
 end JinagaSpec

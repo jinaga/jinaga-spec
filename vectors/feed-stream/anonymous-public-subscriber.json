@@ -60,8 +60,7 @@
         "rolesRight": [],
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "connectable": true}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
  "name": "anonymous-public-subscriber",
  "feed":
  {"projection": {"type": "composite", "components": []},

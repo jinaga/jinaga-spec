@@ -658,26 +658,27 @@ hash function:
   `Removal` of the membership and given back by a `Restore` of the removal, a
   Member's the membership's own user, and a user's own documents, hidden by a
   `Ban` and given back by an `Unban` (`ban-and-unban`), the user themselves.
-  Each rule carries `connectable` (`Rule.isConnectable`, jinaga-spec#104):
-  whether some writing of its share specification, in an order the scope
-  allows, connects every feed and reads as the rule does. A rule's feeds are
+  A rule's feeds are cut from its feed form (`Specification.feedForm`,
+  jinaga-spec#165 T15) when its share is well formed and rooted at every
+  depth (`Rule.isCuttable`), which the loader checks, and then so is the
+  placed form (jinaga-spec#165 T15a). A rule's feeds are
   the same for the life of a policy: a port computes them once, when it
-  loads the policy (`ports/typescript/README.md`). A port must
-  compute the same, and `rule-without-connected-order` has a rule for which
-  it is false. Each rule also carries `refusal` (`Rule.check`,
+  loads the policy (`ports/typescript/README.md`).
+  (`rule-without-connected-order`'s rule, refused before
+  T15 because no writing connected every feed, loads.) Each rule carries `refusal` (`Rule.check`,
   jinaga-spec#101): why a loader refuses it, the first of `notWellFormed`
   (a descendant of its share specification not well formed), `notRooted` (a
   match at any depth with no path condition), `userNotBound` (a user query
   that `bound` would refuse with the share specification's givens: it would
-  name nobody) and `notConnectable` (not `connectable`), or null if it
+  name nobody), or null if it
   accepts it. No rule is refused for its size (jinaga-spec#134):
   `rule-with-eight-marks`, eight negative conditions on one match, loads. A port's loader must compute the
   same and refuse a policy with any rule it refuses, naming the first; T6 on
-  the content read (`admits_local`) asks only that every rule be
-  connectable, as a policy it accepts is. The
+  the content read (`admits_local`) asks only that every rule's descendants
+  be well formed and rooted, as a policy it accepts is. The
   negative vectors are `rule-declares-reserved-label`,
-  `rule-match-without-a-path`, `rule-user-query-without-a-path`,
-  `user-query-not-bound` and `rule-without-connected-order`; the
+  `rule-match-without-a-path`, `rule-user-query-without-a-path` and
+  `user-query-not-bound`; the
   handlers answer under their rules all the same. Each rule also carries `normalForm`, the normal form of its share specification
   (`Specification.normalize`, `NormalForm.lean`: unknowns named `u0`, `u1`,
   ... canonically, matches and conditions sorted, projections dropped), which
@@ -736,11 +737,13 @@ end with, with the answer of `POST /read` (`expected`, as in `fact-read/`
 below); `rewritten`, the same rules written another way; and `relevant`, for
 each reader, Relevant(u, G) on that store (`Policy.Relevant`: the facts of
 every tuple of a feed of a rule, run with givens under which the rule names
-the reader, and their ancestors, sorted). A rule's feeds are those of every
-writing of it that connects every feed (its established feeds,
-`Rule.established`, one of each class, jinaga-spec#134), so the reads and
-Relevant(u, G) must be the same under `rules` and under `rewritten`
-(`Policy.distributes_rewrite`, `Policy.relevant_rewrite`).
+the reader, and their ancestors, sorted). A rule's feeds are the joined feeds of
+its placed form, cut once (`Rule.feeds`, jinaga-spec#165 T15b; its
+established feeds, `Rule.established`, are one of each class,
+jinaga-spec#134). The reads and Relevant(u, G) are expected to be the same
+under `rules` and under `rewritten`. No theorem says so: the generator checks
+it on each case (`contentRewriteHolds` in `Vectors.lean`) and refuses a case
+on which it fails.
 `rule-feed-not-joined`: the author-first proof is distributed under the
 document-first rule.
 
@@ -778,7 +781,7 @@ their reads expect 400 (RR-1).
   "policy": {
     "content": [ { "fact": 10, "hash": "#plan", "maxLength": 100 } ],
     "writers": [ { "user": 100, "fact": 10 } ],
-    "rules": [ { "share": { ... }, "shareText": "(g: Group) { d: Document [ ... ] } => d", "connectable": true, "normalForm": { ... },
+    "rules": [ { "share": { ... }, "shareText": "(g: Group) { d: Document [ ... ] } => d", "normalForm": { ... },
                  "user": { ... }, "userText": "(g: Group) { m: Member [ ... ] ... } => u" }, ... ]
   },
   "steps": [
@@ -988,22 +991,24 @@ requested feed with what the request finds (jinaga-spec#134,
   "description": "...",
   "source": "jinaga-spec#134",
   "share": { ... }, "shareText": "...",  // the rule's share specification
-  "writingFeeds": 300,                   // Rule.writingFeeds, how many
-  "established": 81,                     // Rule.established, how many
+  "ruleFeeds": 6,                        // Rule.feeds, how many
+  "established": 6,                      // Rule.established, how many
   "establishedFeeds": [ ... ],           // and which, in order, where at most 16
   "establishedFeedsText": [ "..." ],
   "feed": { ... }, "feedText": "...",    // a request vector only: the requested feed
-  "requestSize": 17,                     // Form.size of its request (Specification.request, collapsed)
-  "counted": [4],                        // places of the established feeds the counts check leaves
-  "sized": [4],                          // of those, the ones no smaller than the request
-  "candidates": [4],                     // of those, the ones whose histogram is the request's
+  "requestSize": 18,                     // Form.size of its request (Specification.request, collapsed)
+  "counted": [5],                        // places of the established feeds the counts check leaves
+  "sized": [5],                          // of those, the ones no smaller than the request
+  "candidates": [5],                     // of those, the ones whose histogram is the request's
   "correspondences": [                   // each candidate that corresponds, with every correspondence
-    { "established": 4, "correspondences": [[["g", "g"]]] }
+    { "established": 5, "correspondences": [[["h", "g"]]] }
   ]
 }
 ```
 
-A port must find as many writing feeds and established feeds, the same
+A port must find as many rule feeds (`Rule.feeds`: the joined feeds of the
+share's feed form, cut at what each condition depends on, jinaga-spec#165
+T15) and established feeds, the same
 established feeds in the same order where they are listed, and for a request
 the same `requestSize`, `counted`, `sized`, `candidates` and
 `correspondences`. Seventeen mutants are each caught by a vector that names it
@@ -1025,8 +1030,9 @@ level);
 collapse conditions whose counts agree, or no size check
 (`collapse-conditions-that-differ`); no histogram check
 (`histogram-star-against-chain`); the histogram with the givens in written
-order (`swapped-rule-givens`). `load-eight-negatives` (6930 writing feeds,
-1025 established) measures the load. `ports/typescript/run-established-vectors.ts`
+order (`swapped-rule-givens`). `load-eight-negatives` (9 feeds and 9
+established; 6930 and 1025 cut as written, of every writing, before T15)
+measures the load. `ports/typescript/run-established-vectors.ts`
 (`npm run established`) runs them, and runs the request with each mutant but
 the two that change the load, each of which must fail some vector. The two fact-read vectors
 `tied-givens-second-correspondence` and `swapped-rule-givens` show the same
@@ -1146,7 +1152,7 @@ and `lake exe vectors` refuses a set of cases that leaves one uncaught.
   "description": "...",
   "source": "jinaga-spec#83",
   "specification": { ... }, "text": "...",   // the specification every read runs
-  "rules": [ { "share": { ... }, "shareText": "...", "connectable": true, "normalForm": { ... }, "user": { ... }, "userText": "..." } ],
+  "rules": [ { "share": { ... }, "shareText": "...", "normalForm": { ... }, "user": { ... }, "userText": "..." } ],
   "steps": [
     { "save": [ { "id": 10, "type": "Document", "predecessors": [ { "role": "group", "id": 1 } ] } ] },
     { "read": { "user": 100, "givens": [1] },          // user null: an anonymous reader

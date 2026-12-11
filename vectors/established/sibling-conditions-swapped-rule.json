@@ -1,5 +1,4 @@
-{"writingFeeds": 2,
- "source": "jinaga-spec#134",
+{"source": "jinaga-spec#134",
  "shareText":
  "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n        E {\n            y: Mirror [\n                y->account: Account = a\n            ]\n        }\n        !E {\n            y: Freeze [\n                y->account: Account = a\n            ]\n        }\n    ]\n} => a\n",
  "share":
@@ -30,6 +29,7 @@
           "labelRight": "a"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]},
+ "ruleFeeds": 2,
  "readText":
  "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n        !E {\n            y: Freeze [\n                y->account: Account = a\n            ]\n        }\n        E {\n            y: Mirror [\n                y->account: Account = a\n            ]\n        }\n    ]\n} => a\n",
  "readShared": [true, true],
@@ -113,65 +113,71 @@
           "labelRight": "a"}]}],
       "exists": true}]}],
   "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]},
+ "placedShareText":
+ "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n        E {\n            y: Mirror [\n                y->account: Account = a\n            ]\n        }\n        !E {\n            y: Freeze [\n                y->account: Account = a\n            ]\n        }\n    ]\n} => a\n",
+ "placedShare":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Account", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
+      "labelRight": "p1"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Mirror", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
+          "labelRight": "a"}]}],
+      "exists": true},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Freeze", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
+          "labelRight": "a"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]},
+ "placedReadText":
+ "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n        !E {\n            y: Freeze [\n                y->account: Account = a\n            ]\n        }\n        E {\n            y: Mirror [\n                y->account: Account = a\n            ]\n        }\n    ]\n} => a\n",
+ "placedRead":
+ {"projection": {"type": "fact", "label": "a"},
+  "matches":
+  [{"unknown": {"type": "Account", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
+      "labelRight": "p1"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Freeze", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
+          "labelRight": "a"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Mirror", "name": "y"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
+          "labelRight": "a"}]}],
+      "exists": true}]}],
+  "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]},
  "name": "sibling-conditions-swapped-rule",
  "establishedFeedsText":
- ["(p1: Tenant) {\n    u0: Account [\n        u0->tenant: Tenant = p1\n    ]\n    u2: Mirror [\n        u2->account: Account = u0\n    ]\n    u1: Freeze [\n        u1->account: Account = u0\n    ]\n}\n",
-  "(p1: Tenant) {\n    u0: Account [\n        u0->tenant: Tenant = p1\n    ]\n    u2: Mirror [\n        u2->account: Account = u0\n        !E {\n            u1: Freeze [\n                u1->account: Account = u0\n            ]\n        }\n    ]\n}\n"],
+ ["(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n    ]\n    y: Mirror [\n        y->account: Account = a\n    ]\n    y2: Freeze [\n        y2->account: Account = a\n    ]\n}\n",
+  "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n    ]\n    y: Mirror [\n        y->account: Account = a\n        !E {\n            y2: Freeze [\n                y2->account: Account = a\n            ]\n        }\n    ]\n}\n"],
  "establishedFeeds":
- [{"projection": {"type": "composite", "components": []},
-   "matches":
-   [{"unknown": {"type": "Account", "name": "u0"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
-       "labelRight": "p1"}]},
-    {"unknown": {"type": "Mirror", "name": "u2"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
-       "labelRight": "u0"}]},
-    {"unknown": {"type": "Freeze", "name": "u1"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
-       "labelRight": "u0"}]}],
-   "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]},
-  {"projection": {"type": "composite", "components": []},
-   "matches":
-   [{"unknown": {"type": "Account", "name": "u0"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
-       "labelRight": "p1"}]},
-    {"unknown": {"type": "Mirror", "name": "u2"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
-       "labelRight": "u0"},
-      {"type": "existential",
-       "matches":
-       [{"unknown": {"type": "Freeze", "name": "u1"},
-         "conditions":
-         [{"type": "path",
-           "rolesRight": [],
-           "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
-           "labelRight": "u0"}]}],
-       "exists": false}]}],
-   "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]}],
- "established": 2,
- "description":
- "The rule shares `siblingConditionsShareName` with its two conditions swapped (jinaga-spec#165 T13, from the review). Written, the two are reorderings of each other (`isReorderOf`). Both conditions declare `y`, so renamed apart the two orders name the copies differently, and the collapsed forms are not reorderings of each other: `Rule.dependentShares_read_reorders` does not apply. The candidate pair admits the read all the same (`dependentRuleReadAdmitted`), through the renaming, which is checked, not proved.",
- "dependentRuleReadAdmitted": true,
- "dependentReadFeedsText":
- ["(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n    ]\n    y2: Mirror [\n        y2->account: Account = a\n    ]\n    y: Freeze [\n        y->account: Account = a\n    ]\n}\n",
-  "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n    ]\n    y2: Mirror [\n        y2->account: Account = a\n        !E {\n            y: Freeze [\n                y->account: Account = a\n            ]\n        }\n    ]\n}\n"],
- "dependentReadAdmitted": true,
- "dependentEstablishedFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
    [{"unknown": {"type": "Account", "name": "a"},
@@ -216,4 +222,7 @@
            "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
            "labelRight": "a"}]}],
        "exists": false}]}],
-   "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]}]}
+   "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]}],
+ "established": 2,
+ "description":
+ "The rule shares `siblingConditionsShareName` with its two conditions swapped (jinaga-spec#165 T13, from the review). Written, the two are reorderings of each other (`isReorderOf`). Both conditions declare `y`, so renamed apart the two orders name the copies differently, and the feed forms are not reorderings of each other: `Rule.shares_read_reorders` does not apply. The read is admitted all the same, through the renaming, which is checked, not proved."}

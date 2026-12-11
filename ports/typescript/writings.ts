@@ -1,7 +1,8 @@
 // A port of JinagaSpec/Writings.lean (jinaga-spec#104): every writing of a
-// specification in an order its scope allows. A rule's feeds are those of
-// every writing of its share specification that connects them
-// (`writingFeeds`, ./content-store.ts), not those of the order it is written in.
+// specification in an order its scope allows. Until jinaga-spec#165 T15 a
+// rule's feeds were those of every writing of its share specification that
+// connects them; they are now cut from its feed form (`ruleFeeds`,
+// ./content-store.ts). The writings remain to check the vectors' other orders.
 //
 // A writing has the matches of each level (its own, those of each
 // existential condition at any depth, and those of each child specification)

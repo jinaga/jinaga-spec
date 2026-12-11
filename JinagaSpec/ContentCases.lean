@@ -443,14 +443,30 @@ def documentsCommentedInGroup : Specification :=
 /-- `(g: Group, u: Jinaga.User) { d: Document [ d->group: Group = g ]
 a: Author [ a->user: Jinaga.User = u, !E { x: Ban [ x->author: Author = a ] } ] } => d`:
 a group's documents beside a user's authors not banned. Nothing joins a
-document to an author, so in either order the feed of both is a product: no
-writing connects every feed, and the rule has no feeds
-(`Rule.isConnectable`, jinaga-spec#104). -/
+document to an author, so in either order the feed of both is a product.
+Cut at what each condition depends on (jinaga-spec#165 T15), the ban's feed
+holds only the author and the ban, and is joined; the rule keeps it and
+drops the product (`Rule.feeds`). -/
 def documentsBesideAuthors : Specification :=
   spec [("g", "Group"), ("u", "Jinaga.User")]
     [unknown "d" "Document" [path [role "group" "Group"] "g"],
      unknown "a" "Author" [path [role "user" "Jinaga.User"] "u",
        notExists [unknown "x" "Ban" [path [role "author" "Author"] "a"]]]] (fact "d")
+
+/-- A group's documents beside a user's authors' comments not hidden from the
+document and not retracted, each author credited on the document: the
+shape of team alerts (jinaga-spec#165 T14, example 2). Placed onto its givens
+it is well formed, connected and rooted, but the retraction's feed holds the
+document and the comment without the credit that joins them, so it is a
+product (`isJoined`). -/
+def commentsBesideCredits : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "d" "Document" [path [role "group" "Group"] "g"],
+     unknown "a" "Author" [path [role "user" "Jinaga.User"] "u"],
+     unknown "z" "Credit" [path [role "author" "Author"] "a", path [role "document" "Document"] "d"],
+     unknown "c" "Comment" [path [role "author" "Author"] "a",
+       notExists [unknown "x" "Hide" [path [role "comment" "Comment"] "c", path [role "document" "Document"] "d"]],
+       notExists [unknown "y" "Retraction" [path [role "comment" "Comment"] "c"]]]] (fact "d")
 
 /-- `(g: Group) { d: Document [ d->group: Group = g ] } => { group = g }`: a
 group's documents, projecting only the group. -/
@@ -486,8 +502,8 @@ def markTypes : List String :=
 /-- `(g: Group) { d: Document [ d->group: Group = g, !E { x1: Deleted [
 x1->document: Document = d ] }, …, !E { x8: Superseded [ … ] } ] } => d`: a
 group's documents with none of eight marks. Eight negative conditions on one
-match: 6930 writing feeds, 1025 established feeds (`load-eight-negatives`),
-which a loader enumerates once (jinaga-spec#134). -/
+match: 9 feeds and 9 established feeds, cut at what each condition depends
+on (`load-eight-negatives`), which a loader builds once (jinaga-spec#134). -/
 def unmarkedDocuments : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" (path [role "group" "Group"] "g" ::
     (markTypes.zipIdx.map fun (t, i) => notExists [unknown s!"x{i + 1}" t [path [role "document" "Document"] "d"]]))] (fact "d")
@@ -506,8 +522,8 @@ structure ContentCase where
   steps : List ContentStep
   /-- Labels of the mutants (`ContentMutants.lean`) this case must catch. -/
   catches : List String
-  /-- The rules written another way: the same answers, the same Relevant(u, G)
-  (`Policy.distributes_rewrite`, `Policy.relevant_rewrite`). -/
+  /-- The rules written another way: the same answers, the same Relevant(u, G).
+  Checked by the generator (`contentRewriteHolds`), not proved. -/
   rewritten : List Rule := []
   /-- Fact reads (`Replicator.readFacts`) of `spec`, on the store the steps
   end with, each by a user or an anonymous reader (`none`). -/
@@ -756,6 +772,17 @@ def contentCases : List ContentCase := [
     (planStored ++ [.read alice 10 [1, 2]])
     ["RR-1: skip the connectedness check"]
     disconnectedDocuments,
+  make "product-feed-proof"
+    "The proof's specification, a group's documents beside a user's authors' comments, is well formed, connected and rooted, placed onto its givens or not. But the feed of the comments' retractions holds the document and the comment without the credit that joins them: a product, which no rule establishes (`Rule.feeds`). The proof is refused with 400 (`Proof.bound`, jinaga-spec#165 T15b)."
+    "RR-1, jinaga-spec#165"
+    (planStored ++ [.read alice 10 [1, alice]])
+    ["RR-1: skip the check that every feed of the placed read is joined"]
+    commentsBesideCredits,
+  make "user-query-with-a-product-feed"
+    "The rule shares a group's documents beside a user's authors' comments (`commentsBesideCredits`) with the users its user query, the same specification, names. Cut into feeds, the user query would have a product feed (`product-feed-proof`), but a user query is run as written (`Proof.confirms`), never cut into feeds, so the loader asks it only to be well formed, connected and rooted (`Specification.isRunnable`, `Rule.userBound`): the policy loads (`refusal` null). Alice's proof, a group's documents, has another canonical form than the rule's: 403."
+    "RR-1, jinaga-spec#165"
+    (planStored ++ [.read alice 10 [1]])
+    [] documentsInGroup [{ share := commentsBesideCredits, user := some commentsBesideCredits }],
   make "given-and-unknown-projected"
     "The proof projects the group, a given, and the document, an unknown, and has the canonical form of the rule for a group's documents. The rule's solution binds the plan to `d`, so Alice gets the bytes. It binds the group to no unknown: a given is not returned, projected or not, so 403."
     "RR-4, T4, jinaga-spec#88"
@@ -781,7 +808,7 @@ def contentCases : List ContentCase := [
     ["admits_iff: run a rule's user query without checking it is bound"]
     documentsInGroup [{ share := documentsInGroup, user := some (besideAGroup groupMembers) }],
   make "rule-without-connected-order"
-    "The rule shares, with everyone, a group's documents beside a user's authors not banned. Nothing joins a document to an author, so in either order the feed of both is a product: the rule has no writing that connects every feed (`connectable` false, `Rule.isConnectable`), and no feeds (jinaga-spec#104). The content read still matches rules by their canonical forms, and Alice's proof, a group's documents, has another: 403. A loader refuses the policy, naming the rule (`refusal` `notConnectable`, `Rule.check`, jinaga-spec#101): T6 on the content read (`admits_local`) covers only a policy it accepts."
+    "The rule shares, with everyone, a group's documents beside a user's authors not banned. Nothing joins a document to an author, so in either order the feed of both is a product: until jinaga-spec#165 T15 the rule had no writing that connected every feed, and a loader refused the policy as not connectable. Cut at what each condition depends on, the ban's feed holds only the author and the ban, joined, and the rule keeps it, dropping the product (`Rule.feeds`). The share is well formed and rooted, so the policy loads (`refusal` null, `Rule.check`). The content read matches rules by their canonical forms, and Alice's proof, a group's documents, has another: 403."
     "T6, jinaga-spec#104"
     (planStored ++ [.read alice 10 [1]])
     [] documentsInGroup [{ share := documentsBesideAuthors, user := none }],
@@ -807,12 +834,12 @@ def contentCases : List ContentCase := [
     planStored
     [] documentsInGroup [{ share := lopsided 4, user := none }],
   make "rule-with-eight-marks"
-    "The rule shares, with the group's members, a group's documents with none of eight marks: one match with eight negative conditions, `(g: Group) { d: Document [d->group: Group = g, !E { x1: Deleted [x1->document: Document = d] }, …, !E { x8: Superseded [x8->document: Document = d] }] } => d`. Its writings are many (6930 writing feeds, 1025 established feeds, `load-eight-negatives`), and the loader refuses no rule for its size (jinaga-spec#113, jinaga-spec#134): the policy's complexity is its author's choice, paid once at load, and it bounds what a request costs. The policy loads (`refusal` null). Alice's proof, a group's documents, has another canonical form: 403."
+    "The rule shares, with the group's members, a group's documents with none of eight marks: one match with eight negative conditions, `(g: Group) { d: Document [d->group: Group = g, !E { x1: Deleted [x1->document: Document = d] }, …, !E { x8: Superseded [x8->document: Document = d] }] } => d`. Cut at what each condition depends on it has 9 feeds and 9 established feeds (`load-eight-negatives`; cut as written, of every writing, it had 6930 and 1025 before jinaga-spec#165 T15), and the loader refuses no rule for its size (jinaga-spec#113, jinaga-spec#134): the policy's complexity is its author's choice, paid once at load, and it bounds what a request costs. The policy loads (`refusal` null). Alice's proof, a group's documents, has another canonical form: 403."
     "jinaga-spec#101, jinaga-spec#104, jinaga-spec#134"
     (planStored ++ [.read alice 10 [1]])
     [] documentsInGroup [{ share := unmarkedDocuments, user := some groupMembers }],
   { make "rule-feed-not-joined"
-    "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match. In that order the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's specification, as feeds, is not connected. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. The content read evaluates the rule's specification and never serves it as feeds, and the order of its matches is not part of its meaning, so the rule returns her reply to the plan, as it does written author first: 200. Her fact read of the same proof is served too: the rule's feeds are those of every order that connects them (`Rule.writingFeeds`, jinaga-spec#104), one of each class established when the policy is loaded (`Rule.established`, jinaga-spec#134), here the author first's. Relevant(u, G) is the same for the rule written either way (`rewritten`, `relevant`)."
+    "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match. In that order the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's specification, as feeds, is not connected. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. The content read evaluates the rule's specification and never serves it as feeds, and the order of its matches is not part of its meaning, so the rule returns her reply to the plan, as it does written author first: 200. Her fact read of the same proof is served too: the rule's feeds are cut at what each condition depends on from its feed form (`Rule.feeds`, jinaga-spec#165 T15), which no order of its matches changes up to keys (`Specification.feeds_reorders`), one of each class established when the policy is loaded (`Rule.established`, jinaga-spec#134). Relevant(u, G) is the same for the rule written either way (`rewritten`, `relevant`)."
     "RR-4, jinaga-spec#94"
     (planStored ++ [saveAll [aliceAuthor, reply], write alice 27 "reply", .read alice 27 [1, alice]])
     ["returns_indistinguishable: refuse a rule's key specification whose feeds, in the order written, are not joined"]

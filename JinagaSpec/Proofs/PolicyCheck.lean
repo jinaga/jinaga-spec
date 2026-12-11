@@ -1,4 +1,6 @@
-import JinagaSpec.Proofs.Writings
+import JinagaSpec.Proofs.ContentCache
+import JinagaSpec.Proofs.WellFormedCheck
+import JinagaSpec.Proofs.DistinctLabels
 
 /-!
 # Validating a policy (jinaga-spec#101)
@@ -12,15 +14,18 @@ must meet for the theorems to cover them:
 | each descendant of the share specification `WellFormed` | `isWellFormedDeep` | `isWellFormedDeep_iff` |
 | each descendant `RootedMatches` | `isRootedDeep` | `isRootedDeep_iff` |
 | the user query bound (`Rule.UserBound`) | `Rule.userBound` | `Rule.userBound_iff` |
-| `Rule.Connectable` | `Rule.isConnectable` | `Rule.isConnectable_iff` |
 
 `Rule.check_eq_none` assembles them; `Policy.isValid_iff` asks it of every
 rule, and `Policy.check_eq_none` and `Policy.check_some` say the loader
 refuses exactly an invalid policy, naming a rule it refuses.
 
-Only `Rule.Connectable` is read by a theorem (`admits_local`, `read_local`).
-A user query that is not bound counts for nothing in `Rule.names`
-(`Rule.userProof_bound` says a loaded rule's never is), so a rule with one
+Of these, T6 on the content read (`admits_local`, `read_local`) reads
+the share's well-formedness and rootedness (`Rule.Cuttable`,
+`Policy.cuttable_of_isValid`); placed onto its givens the share keeps both
+(`Rule.Cuttable.placed`, jinaga-spec#165 T15a), so the loader does not check
+the placed form again.
+A user query that is not runnable counts for nothing in `Rule.names`
+(`Rule.userProof_runnable` says a loaded rule's never is), so a rule with one
 would silently name nobody. Well-formedness and rootedness are language
 rules: jinaga.js's parser refuses a specification with a match that has no
 path condition (`matchStructureError`), and its loader refuses a
@@ -36,37 +41,59 @@ canonical labelling (jinaga-spec#114) takes no fuel.
 namespace JinagaSpec
 
 /-- The rule's user query, if any, takes the share specification's givens
-and passes what `Proof.Bound` asks of its specification. -/
+and passes what `Specification.isRunnable` checks. -/
 def Rule.UserBound (R : Rule) : Prop :=
   ∀ q, R.user = some q → q.given.length = R.share.given.length ∧ (∀ d ∈ q.descendants, WellFormed d) ∧
-    ConnectedDescendants q ∧ ∀ d ∈ q.descendants, RootedMatches d.matchList
+    ConnectedEach q ∧ ∀ d ∈ q.descendants, RootedMatches d.matchList
 
 theorem Rule.userBound_iff {R : Rule} : R.userBound = true ↔ R.UserBound := by
   cases h : R.user <;>
-    simp [Rule.userBound, Rule.UserBound, h, isWellFormedDeep_iff, isConnectedDeep_iff, isRootedDeep_iff, Bool.and_assoc]
+    simp [Rule.userBound, Rule.UserBound, h, Specification.isRunnable, isWellFormedDeep_iff, isConnectedEach_iff,
+      isRootedDeep_iff, Bool.and_assoc]
+
+/-- What `Rule.isCuttable` checks: the share specification has every
+descendant well formed and every match rooted. -/
+def Rule.Cuttable (R : Rule) : Prop :=
+  (∀ d ∈ R.share.descendants, WellFormed d) ∧ ∀ d ∈ R.share.descendants, RootedMatches d.matchList
+
+theorem Rule.isCuttable_iff {R : Rule} : R.isCuttable = true ↔ R.Cuttable := by
+  simp [Rule.isCuttable, Rule.Cuttable, isWellFormedDeep_iff, isRootedDeep_iff]
+
+/-- **A rule that can be cut can be placed**: its share specification placed
+onto its givens has every descendant well formed and every match rooted
+(jinaga-spec#165 T15a). -/
+theorem Rule.Cuttable.placed {R : Rule} (h : R.Cuttable) :
+    (∀ d ∈ R.share.placeGivens.descendants, WellFormed d) ∧
+      ∀ d ∈ R.share.placeGivens.descendants, RootedMatches d.matchList :=
+  ⟨wellFormed_placeGivens_descendants h.1, rooted_placeGivens_descendants h.2⟩
 
 /-- **A loaded rule's user query is never ignored.** Every proof the rule
-builds from its user query is bound, so `Rule.names` runs it. -/
-theorem Rule.userProof_bound {R : Rule} (h : R.userBound = true) {a : Env} {p : Proof} (hp : R.userProof a = some p) :
-    p.bound = true := by
+builds from its user query is runnable, so `Rule.names` runs it. -/
+theorem Rule.userProof_runnable {R : Rule} (h : R.userBound = true) {a : Env} {p : Proof} (hp : R.userProof a = some p) :
+    p.runnable = true := by
   simp only [Rule.userProof, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hp
   obtain ⟨q, hq, givens, hg, rfl⟩ := hp
-  obtain ⟨hl, hw, hc, hr⟩ := Rule.userBound_iff.1 h q hq
-  exact (Proof.bound_iff _).2 ⟨by rw [length_of_mapM hg, hl], hw, hc, hr⟩
+  cases hR : R.user with
+  | none => simp [hR] at hq
+  | some q' =>
+    simp only [Rule.userBound, hR, Option.all_some, Bool.and_eq_true, beq_iff_eq] at h
+    simp only [hR, Option.some.injEq] at hq
+    subst hq
+    simp only [Proof.runnable, Bool.and_eq_true, beq_iff_eq, length_of_mapM hg]
+    exact ⟨h.1.symm ▸ rfl, h.2⟩
 
 /-- What the loader asks of a rule (`Rule.check`). -/
 def Rule.Valid (R : Rule) : Prop :=
   (∀ d ∈ R.share.descendants, WellFormed d) ∧ (∀ d ∈ R.share.descendants, RootedMatches d.matchList) ∧
-    R.UserBound ∧ R.Connectable
+    R.UserBound
 
 /-- What the loader asks of a policy: every rule valid. -/
 def Policy.Valid (P : Policy) : Prop := ∀ R ∈ P.rules, R.Valid
 
 /-- **`Rule.check_eq_none`.** The loader accepts a rule exactly when it is valid. -/
 theorem Rule.check_eq_none {R : Rule} : R.check = none ↔ R.Valid := by
-  simp only [Rule.check, Rule.Valid, ← isWellFormedDeep_iff, ← isRootedDeep_iff, ← Rule.userBound_iff,
-    ← Rule.isConnectable_iff]
-  split <;> (try split) <;> (try split) <;> (try split) <;> (try split) <;> simp_all
+  simp only [Rule.check, Rule.Valid, ← isWellFormedDeep_iff, ← isRootedDeep_iff, ← Rule.userBound_iff]
+  split <;> (try split) <;> (try split) <;> (try split) <;> simp_all
 
 /-- **`Policy.isValid_iff`.** `Policy.isValid` decides `Policy.Valid`. -/
 theorem Policy.isValid_iff {P : Policy} : P.isValid = true ↔ P.Valid := by
@@ -88,10 +115,9 @@ theorem Policy.check_some {P : Policy} {i : Nat} {e : RuleRefusal} (h : P.check 
   cases heq
   exact ⟨R, List.mem_zipIdx_iff_getElem?.1 hm, he'⟩
 
-/-- A rule of a valid policy is connectable: what T6 on the content read asks. -/
-theorem Policy.connectable_of_isValid {P : Policy} (h : P.isValid = true) {R : Rule} (hR : R ∈ P.rules) :
-    R.Connectable :=
-  (Policy.isValid_iff.1 h R hR).2.2.2
+/-- A rule of a valid policy can be cut: what T6 on the content read asks. -/
+theorem Policy.cuttable_of_isValid {P : Policy} (h : P.isValid = true) {R : Rule} (hR : R ∈ P.rules) : R.Cuttable :=
+  ⟨(Policy.isValid_iff.1 h R hR).1, (Policy.isValid_iff.1 h R hR).2.1⟩
 
 /-! ## A loaded rule's key specifications are well formed -/
 

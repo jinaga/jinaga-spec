@@ -2777,6 +2777,366 @@ stream and fact read vectors did not change.
   hear the repeat: a statement about several replicas, out of this model.
 * `TierBy` under placement (not needed by the deferral theorem).
 
+## T15b: the switch
+
+T13 defined a rule side cut from the rule's own dependent cut, and T14
+placement onto the givens; neither was wired in. T15b makes them
+production. A read and a rule are cut alike, from the same form, and the
+writings are no longer enumerated.
+
+### The definitions (`Content.lean`)
+
+* `Specification.feedForm s := s.placeGivens.collapsed`: placed onto the
+  givens (T14), renamed apart, collapsed (jinaga-spec#143).
+* `Specification.feeds s := dependentFeeds (withDistinctLabels s)`: cut at
+  what each condition depends on (jinaga-spec#156). `Proof.feeds` and
+  `Specification.readKeys` read `p.spec.feedForm.feeds`.
+* `Specification.isBindable`: the written form `isWellFormedDeep` and
+  `isRootedDeep`, the placed form `isConnectedEach` (each descendant
+  connected over the givens it uses, renamed apart), and every feed of the
+  feed form joined. `Proof.bound` asks it. `isConnectedEach` is
+  `isConnectedDeep` without its second conjunct, that the feeds cut as
+  written be joined: the placed form is not cut as written.
+* `Specification.isRunnable`: `isWellFormedDeep`, `isConnectedEach` and
+  `isRootedDeep` of the written form. A user query is run, never cut into
+  feeds, so `Rule.userBound` asks this, not `isBindable`, and `Rule.names`
+  runs a user proof only when it is runnable (`Proof.runnable`).
+* `Rule.isCuttable`: the share is well formed and rooted at every depth.
+  `Rule.cut` is the share's feed form's feeds when it is, none
+  otherwise; `Rule.feeds := R.cut.filter isJoined`;
+  `Rule.established := establish R.feeds`. `Policy.Tupled` reads `R.cut`,
+  products included, since a joined feed's filters read the excluding feeds
+  behind them.
+* `Rule.check` refuses `notWellFormed`, `notRooted` and `userNotBound`;
+  `notConnectable` is gone, and no check replaces it (below, "After T15a").
+* Deleted: `Rule.writingFeeds`, `Rule.connectedWritings`,
+  `Specification.isFeedable`, `Rule.isConnectable`, `Specification.readsAs`,
+  and the T13 candidates (`dependentCut`, `Proof.dependentFeeds`,
+  `Rule.dependentFeeds`, `Rule.dependentEstablished`, `Rule.dependentShares`,
+  `Policy.dependentShares`). `Specification.writtenFeeds` and
+  `Specification.writings` stay: theorem 5 (`dependentFeeds_written`) and
+  the vectors' other orders read them, and jinaga.js still cuts as written.
+
+### Decisions, with their reasons
+
+* **Placement is part of determination.** Both sides are placed before they
+  are cut. Placing one side only gives feeds with gates that no established
+  feed of the other has; the mutants "place the read only" and "place the
+  rule only" are caught by `placement-sprint-board`.
+* **`Proof.bound` checks connectedness on the placed form**, the form the
+  feeds are cut from (T14's recommendation), and only connectedness. That
+  placement keeps every descendant well formed and rooted is T15a's
+  (`Proofs/PlacedForm.lean`, `Proofs/PlaceGivens.lean`), so those two are
+  checked on the written form, as `Rule.check` and jinaga.js's parser
+  check them (below, "After T15a"). Connectedness is not checked as
+  `isConnectedDeep`, which would also ask that the placed form's feeds cut
+  as written be joined: no feed is cut so, and asking it refused with 400
+  reads the feeds serve (below, "Vectors whose decision changes").
+* **A rule keeps each joined feed, per feed.** A product the rule's cut has
+  costs that feed only, not the whole rule (as `isFeedable` cost a writing).
+  The mutant "drop the rule if any feed is a product" is caught by
+  `dependent-product-only-when-cut-rule` (`check-feeds mutants`).
+* **Tupled reads the whole cut.** Products included, so T3 and T6 hold for
+  a reader whose rows are filtered by an excluding feed that is a product.
+
+### What is proved
+
+* T6 (`Proofs/Noninterference.lean`): `binds_local` now goes through
+  `Specification.feedForm_tracks` (`Proofs/FeedFormTracks.lean`): every
+  descendant of a rule's share is tracked, through placement, lifting,
+  renaming and collapse (`Tracks`, `Proofs/DistinctLabels.lean`), by a
+  descendant of the renamed feed form, and `dependentFeeds_descendants`
+  (`Proofs/DependentCover.lean`) covers each descendant with feeds of the
+  cut. The hypothesis that the share is canonical is gone; `binds_local`,
+  `admits_local` and `read_local` take each rule's descendants well formed
+  and the rule cuttable (`Rule.Cuttable`), which a policy the loader
+  accepts gives (`Policy.cuttable_of_isValid`). `page_local` holds via
+  `dependentFeeds_local`, with nothing asked of the rules.
+* T3 (`Proofs/ReadsRelevant.lean`): `reads_relevant`, via
+  `placeGivens_reads`, `collapsed_reads` and `dependentFeeds_cover_renamed`.
+* T5 (`Proofs/Projections.lean`): `Specification.placeGivens_erase`
+  (placement commutes with dropping fact, field and hash projections, for a
+  written form well formed at every depth), `Rule.established_erase`,
+  `distributes_erase` (the read's descendants well formed, `hwf`, and every
+  rule cuttable, `hR`).
+* The rule side (`Proofs/DependentRule.lean`): `Rule.shares_read`,
+  `Rule.shares_read_reorders` (the read's placed form, projections dropped
+  and collapsed, reorders the rule's: every joined feed of the read is
+  shared, no writing enumerated), `Policy.shares_read`,
+  `Specification.feeds_reorders`, `Specification.feeds_canonical`.
+* Restated for the production definitions and re-proved, unchanged in
+  statement: `feed_own`, `Rule.covers_iff`, `Rule.mem_assignments`,
+  `Policy.distributes_iff`, `Rule.request_cost`, `Rule.candidates_larger`,
+  `content_own`, `content_equivalent`, and the closing theorem.
+* R1: what normalize gave the old rule side is restated in part: that a
+  rule shares each joined feed of a read written in another order
+  (`Rule.shares_read_reorders`, `Specification.feeds_reorders`), and
+  projections (T5 above). That a rule written in another order decides
+  alike, and renaming, are checked, not proved (below).
+
+### Vectors whose decision changes
+
+Against the written pair (`readAdmitted` before T15b):
+
+| Vector | Before | After | Why |
+|---|---|---|---|
+| `tagged-documents-tag-first-read` | refused | admitted | cut at what the deletion depends on, its feed is {d, x} |
+| `placement-sprint-board-plan-last` (1') | refused | admitted, and bound | the freeze moves to a gate on the sprint |
+| `placement-catalog-product-first` (3') | refused | admitted, and bound | the verification moves to a gate on the customer |
+| `dependent-product-only-when-cut-rule` | admitted | refused | the comment's feed {a, y, m, c} is a product |
+| `placement-team-alerts` (2) | admitted | refused | the retraction's feed {p, t, m, c} is a product, placed or not |
+| content `rule-without-connected-order` | refused at load (`notConnectable`) | loads | placeable; the rule keeps its joined ban feed and drops the product |
+
+An earlier draft of this step, reviewed at 12b5046, checked the placed form
+with `isConnectedDeep`. Its second conjunct asks that the placed form's
+feeds cut as written be joined, and for 1', 3' and
+`placement-sprint-board-archived` they are not, so `Proof.bound` refused
+the three with 400 at every endpoint, though their established vectors were
+admitted: the archived sprint board was an undocumented loss. With
+`isConnectedEach` the three are bound. The fact read vectors
+`sprint-board-plan-last-placed` and `sprint-board-archived-placed` read 1'
+and the archived sprint board under their own rules: 200.
+
+`dependent-unestablished-writing-rule`, a loss under T13's unplaced
+candidate pair, is admitted: placement lifts the freeze onto a gate.
+Examples 1 and 3 were admitted by the written pair and stay admitted; they
+were gains against the unplaced candidate pair only. Feed tuples change in
+the fact read vector `ban-and-unban` (the placed form holds a gate), with
+the same answers. Four fact read vectors are new: `sprint-board-placed`,
+`team-alerts-product`, `sprint-board-plan-last-placed` and
+`sprint-board-archived-placed`; and one content vector,
+`user-query-with-a-product-feed`, whose rule's user query has a product
+feed and loads. The request vector `symmetric-marks` now requests
+the complete feed with its marks written in reverse order, since the feed
+it requested before, cut as written, is not one a read now requests.
+
+Probe C again (T14's 470 reads: the feed cases and `genFeedSpec` seeds 1 to
+5, each rule written as its read), with the production definitions: every
+rule loads (470; 425 before, the old loader refused 45 as not connectable),
+425 proofs are bound (423 before: `rand1.1`, a condition that names only a
+given written on the first match, is connected only placed, and
+`rand4.104`'s placed form is connected though its feeds cut as written are
+not joined; the draft's `isConnectedDeep` bound 424, refusing `rand4.104`),
+and 424 are admitted (422 before; `predecessors-only` is refused, as
+before). Every bound read's feeds are all joined, so the joinedness check
+below refuses none of them. No random read was lost.
+
+### Deleted theorems, and why
+
+* The writings glue (`Rule.mem_writingFeeds`, `Rule.mem_connectedWritings`,
+  `Rule.isConnectable_iff`, `Rule.Connectable.readsAs`,
+  `Specification.binds_readsAs`, `Rule.writingSource_readsOf`,
+  `Rule.writingFeeds_erase`, `Proofs/Writings.lean`): about definitions
+  production no longer has. `binds_local` no longer needs a writing that
+  reads as the share; it follows the share through its feed form instead.
+* The normal form's theorems on the rule side (`Rule.writingFeeds_normalize`,
+  `Rule.established_normalize`, `Rule.shares_normalize`,
+  `Rule.covers_normalize`, `Rule.assignments_normalize`,
+  `Rule.names_normalize`, `Rule.Names_normalize`,
+  `Specification.writings_normalize`) and what followed from them
+  (`Rule.established_rewrites`, `Policy.shares_rewrite`,
+  `Policy.distributes_rewrite`, `Policy.tupled_rewrite`,
+  `Policy.relevant_rewrite`): the rule side no longer normalizes.
+  `Rule.shares_read_reorders` restates only a part of them: a rule shares
+  each joined feed of a read in another order. That a rule written in
+  another order distributes, is relevant and tuples alike, and the renaming
+  half, are not proved for the new side (below). The vectors' `rewritten`
+  rules are checked by the generator (`contentRewriteHolds`).
+* The collapse theorems on the rule side (`Rule.writingFeeds_collapse`,
+  `Rule.established_collapse`, `Policy.shares_collapse`,
+  `Policy.distributes_collapse`, `Proof.feeds_collapsed`): stated about the
+  writings. The read's equality of feeds with its collapse's is not
+  restated (below).
+* `SameRead`, `ReadStep` and their lemmas, `Specification.readKeys_relabel`,
+  `Policy.shares_sameRead`, `Policy.distributes_sameRead`,
+  `undeletedTwice_sameRead`, `Policy.shares_undeletedTwice`,
+  `Policy.distributes_undeletedTwice`: the class of a read under renaming
+  and collapse, proved for the written cut. `Policy.shares_readKeys`,
+  `Policy.distributes_readKeys` and `undeletedTwice_collapse` remain.
+* The T13 candidates' theorems (`Rule.dependentShares_*`,
+  `Rule.dependentEstablished_spec`, `Rule.dependentFeeds_erase`,
+  `Specification.dependentCut_*`, `Policy.dependentShares_read`):
+  restated for production as the theorems above.
+* `withDistinctLabels_descendant`: replaced by `Tracks` and
+  `withDistinctLabels_tracks`, which compose along the feed form's chain.
+* `Policy.connectable_of_isValid`: replaced by `Policy.cuttable_of_isValid`.
+* `Rule.userProof_bound`: replaced by `Rule.userProof_runnable`, since a
+  user query is run, not cut, and need not be bound.
+
+### Not proved
+
+* **Renaming invariance of the cut.** That a legal renaming of a read or a
+  rule keeps its feeds' keys was proved for the written cut through the
+  normal form (`readKeys_relabel`); for the placed dependent cut it is
+  checked on the established vectors (`renamed-read` and the others), not
+  proved. `sibling-conditions-swapped-rule` is admitted through a renaming
+  `Rule.shares_read_reorders` does not cover.
+* **Placement keeps the hypotheses.** Proved by T15a
+  (`wellFormed_placeGivens_descendants`, `rooted_placeGivens_descendants`),
+  and since the merge no longer checked at run time (below, "After T15a").
+* **The converse for rootedness.** `isBindable` now checks the written form
+  rooted where it checked the placed form. That a placed form rooted at
+  every depth has a written form rooted at every depth is not proved;
+  checked on 2987 generated reads with one path condition dropped, and on
+  hand cases with a match reached only through an existential condition,
+  none differs. Placement keeps each match's path conditions
+  (`paths_placeLevel`) and adds only gates, which have one.
+* **A read's feeds equal its collapse's.** `Proof.feeds_collapsed` stated it
+  for the written cut; no decision here needs it.
+* **A rule written in another order decides alike.** The deleted
+  `Policy.distributes_rewrite`, `Policy.relevant_rewrite` and
+  `Policy.tupled_rewrite` said that a rule written another way distributes,
+  is relevant and tuples alike. Nothing restates them: the established
+  feeds of two writings of one rule can differ
+  (`EstablishedCases.lean`, `sibling-conditions-swapped-rule`), and
+  `Rule.shares_read_reorders` says only that each shares the read's joined
+  feeds. The content vectors' `rewritten` rules are checked by the
+  generator (`contentRewriteHolds`), not proved.
+
+### The hypotheses and their checks
+
+| Hypothesis | Theorem | Check | Port | Negative vector |
+|---|---|---|---|---|
+| `∀ d ∈ p.spec.descendants, WellFormed d` | `Rule.shares_read_reorders`, `Policy.shares_read`, `distributes_erase` (`hwf`), `reads_relevant` (each placed form by `wellFormed_placeGivens_descendants`) | `Proof.bound` (`isBindable`, `Proof.bound_iff`) | `bound`, `isBindable` | the well-formedness vectors, read through `bound` |
+| `ConnectedEach p.spec.placeGivens` | part of `p.bound` (`Proof.Bound`), read by no theorem but RR-1 | `Proof.bound` (`isConnectedEach_iff`) | `bound`, `isBindable`, `isConnectedEach` | `disconnected-proof` |
+| `∀ d ∈ p.spec.descendants, RootedMatches d.matchList` | `reads_relevant` (placed by `rooted_placeGivens_descendants`) | `Proof.bound` | `bound`, `isBindable` | `label-before-walk` |
+| `R.isCuttable = true` / `R.Cuttable` | `Rule.shares_read*`, `binds_local`, `admits_local`, `read_local`, `Rule.established_erase`, `distributes_erase` (`hR`, every rule of the policy) (placed by `Rule.Cuttable.placed`) | `Rule.check` (`notWellFormed`, `notRooted`; `Rule.isCuttable_iff`, `Policy.cuttable_of_isValid`) | `isCuttable`, `checkRule` | `rule-declares-reserved-label`, `rule-match-without-a-path` |
+| `(p.spec.given.map (·.name)).Nodup` | `Rule.shares_read_reorders`, `Policy.shares_read`, `Policy.shares_bound` | none in a handler: a precondition no endpoint enforces. `givensNamedOnce` decides it, and the feed vectors use it, but `Proof.bound` does not ask it. A read that names a given twice is answered, and falls outside these three theorems | `givensNamedOnce` (not called by a handler) | the feed vectors' `givensNamedOnce` cases |
+| `p.bound = true` | `reads_relevant`, `Policy.shares_bound` | `Proof.bound` | `bound` | the RR-1 content and fact read vectors |
+| `∀ f ∈ p.feeds, isJoined f.spec = true` | `Policy.shares_read` | `Proof.bound`, from the joinedness commit (`Policy.shares_bound` discharges it) | `bound`, `isBindable` | `product-feed-proof`, `team-alerts-product` |
+
+### The mutants
+
+* Fact read (`factMutants`): cut a rule as it is written
+  (`feeds-of-another-order`, `sprint-board-placed`); cut a rule without
+  placing its givens (`sprint-board-placed`); one feed of each plain
+  isomorphism class. "Keep a rule's product feeds" was caught by
+  `team-alerts-product` until `Proof.bound` checked joinedness (below).
+* Established feeds (`establishedMutants`): place neither side, the read
+  only, the rule only (`placement-sprint-board`); the collapse mutants,
+  re-anchored to the placed form. Two were dropped: comparing a writing with
+  the share at every descendant (`readsAs` is gone), and collapsing the
+  share as written (without placement and normal form it differs from
+  production only in renaming before collapsing, which no vector tells
+  apart; `collapsed_reads` needs the renaming).
+* `check-feeds mutants`: the six rule-side mutants, anchored to `Rule.feeds`,
+  and the placement family, each caught by a named vector; the established
+  cases whose read is the rule's share (`dependent-product-only-when-cut-rule`,
+  `placement-team-alerts`) catch the product mutants.
+
+### `Proof.bound` checks that every feed is joined (a separate commit)
+
+This step is its own commit, so it can be reverted alone.
+`Specification.isBindable` also asks that every feed of the feed form be
+joined (`s.feedForm.feeds.all isJoined`), and `Proof.Bound` gains the
+conjunct. (`Rule.UserBound` gained it too until the review of 12b5046: a
+user query is run, not cut, so it now asks `Specification.isRunnable`,
+without it, and the content vector `user-query-with-a-product-feed` loads a
+rule whose user query has a product feed.) No rule establishes a product
+(`Rule.feeds`), so a read that would request one is not admitted
+whichever rules a policy holds. With the check, it is refused with 400
+before any rule is consulted, as a disconnected read is.
+
+* Proved: `Policy.shares_bound` (`Proofs/DependentRule.lean`). A bound
+  proof whose placed form, projections dropped and collapsed, reorders a
+  cuttable rule's, with the read's givens named once, is shared. `Policy.shares_read`'s hypothesis
+  that every feed is joined is discharged by `Proof.bound`.
+* Decisions: the fact read vector `team-alerts-product` goes from 403 to
+  400, and the new content vector `product-feed-proof` (the shape of team
+  alerts, over documents and authors) is 400. No established or stream
+  decision changes. Probe C loses no read: every one of the 425 reads bound
+  without the check has every feed joined.
+* Mutants: the content mutant "RR-1: skip the check that every feed of the
+  placed read is joined" is caught by `product-feed-proof`. The fact read
+  mutant "keep a rule's product feeds" is dropped: with the check, no bound
+  read requests a product feed, so keeping the rule's products changes no
+  answer. The established mutants that keep products are still caught on
+  the rule side (`check-feeds mutants`).
+
+T14's account of example 2 above names the resolution's feed. The product
+is the retraction's: the alert depends on the project through the
+resolution, so the retraction's feed, cut at what it depends on, holds the
+project and the alert without the assignment between them. The
+resolution's own feed is joined.
+
+### After T15a: the placed form is no longer checked
+
+T15a (jinaga-spec#180) was merged into this branch. Its
+`wellFormed_placeGivens_descendants` and `rooted_placeGivens_descendants`
+discharge every hypothesis on the placed form that T15b had left to a run-time
+check:
+
+* **`Rule.isPlaceable` and the refusal `notPlaceable` are removed.**
+  `Rule.check` already refuses a share not well formed or not rooted at
+  every depth, and placed, such a share is both (`Rule.Cuttable.placed`), so
+  `notPlaceable` could never fire after the first two checks. `Rule.cut`
+  guards on the same two checks (`Rule.isCuttable`), so a rule the loader
+  would refuse still has no feeds and `page_local` still asks nothing of
+  the rules. `Rule.Placeable` and `Policy.placeable_of_isValid` become
+  `Rule.Cuttable` and `Policy.cuttable_of_isValid`; `binds_local` takes
+  `R.Cuttable` alone, its separate well-formedness hypothesis being part of
+  it. The vectors lose the `placeable` field; the established vector
+  `repeated-condition-reused-labels` gives `loads` (`Rule.check`) instead.
+* **`isBindable` checks the written form once.** It checked the written form
+  well formed and the placed form well formed, connected and rooted. Now:
+  written `isWellFormedDeep` and `isRootedDeep`, placed `isConnectedEach`
+  (after the review; `isConnectedDeep` at 12b5046), and every feed joined. The placed well-formedness check was implied by
+  the written one. The placed rootedness check is replaced by the written
+  one, which implies it, and which is the check `Rule.check` and jinaga.js's
+  parser make; the converse is checked, not proved (above). Connectedness
+  stays on the placed form: placement makes `rand1.1` connected, so
+  checking the written form instead would refuse a read the feeds serve.
+  It is checked per descendant only (`isConnectedEach`): `isConnectedDeep`
+  also asked that the placed form's feeds cut as written be joined, and
+  refused 1', 3', the archived sprint board and `rand4.104` (above).
+* **Hypotheses weakened to the written form**: `Specification.feedForm_tracks`,
+  `Specification.placeGivens_erase`, `distributes_erase`,
+  `Rule.shares_read_reorders` and `Policy.shares_read` take the written
+  form's descendants well formed.
+* **No vector decision changed** in that step. The regenerated vectors
+  differed only in the removed `placeable` field and the descriptions that
+  named it.
+
+The joinedness commit (69ad163) stays identifiable, but a `git revert` of it
+on this branch no longer applies cleanly. It conflicts in 14 paths:
+
+* `JinagaSpec/Content.lean` (`Specification.isBindable`'s last conjunct and
+  its docstring) and `ports/typescript/content-store.ts` (the same, ported);
+* `JinagaSpec/Proofs/Content.lean` (`Proof.Bound`, `Proof.bound_iff`);
+* `JinagaSpec/Proofs/PolicyCheck.lean` (`Rule.UserBound`: keep this
+  branch's side, which no longer has the conjunct);
+* `JinagaSpec/Proofs/DependentRule.lean` (delete `Policy.shares_bound`) and
+  `JinagaSpec/Proofs/ReadsRelevant.lean` (its header);
+* `ContentMutants.lean` (`Prepared.of`, `Prepared.bound`, and the RR-1
+  mutant "skip the check that every feed of the placed read is joined",
+  to delete);
+* `JinagaSpec/ContentCases.lean` (delete `product-feed-proof` and
+  `commentsBesideCredits` only if `user-query-with-a-product-feed`, which
+  reads it, is deleted or rewritten) and
+  `vectors/content/product-feed-proof.json` (deleted by the revert,
+  modified here: delete it);
+* `scripts/verify.sh` (drop `Policy.shares_bound` from the axioms list);
+* `docs/contracts.md`, `docs/findings.md`, `docs/status.md` and
+  `docs/tiers.md`.
+
+The revert also restores the fact read mutant "keep a rule's product feeds"
+with `team-alerts-product` catching it, and `team-alerts-product` back to
+403; then regenerate the vectors. After a revert, `Proof.bound` checks no
+joinedness at all (`isConnectedEach` asks only that each descendant be
+connected). What remains is on the rule side: a rule keeps only its joined
+feeds (`Rule.feeds`), so a read that requests a product feed is not shared
+and is refused 403 by `Policy.shares`, rather than 400 by `Proof.bound`.
+
+### Port
+
+`ports/typescript/` follows line for line: `feedForm` and
+`specificationFeeds` (`content-proof.ts`), `isBindable`, `isCuttable`, `cut`,
+`ruleFeeds`, `established` and `checkRule` (`content-store.ts`). Every
+runner passes every vector, and catches every mutant it runs. jinaga.js still
+cuts as written; the feed vectors are unchanged, so `jinagaMisses` gains no
+entry. No runner asks jinaga.js's distribution engine for the established
+or fact read decisions, so the five decisions above are not compared with it.
+
 ## The expression record
 
 How many specifications each tier accepts, of those `buildFeeds` accepts

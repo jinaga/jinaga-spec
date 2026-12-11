@@ -22,7 +22,7 @@ not: it builds no feed after that one, and checks none.
 - That is a bound on distinct feeds, not on what admission checks. The walk
   can yield one feed identity superpolynomially many times (121 feeds
   against 75 distinct at n = 4, K = 1; `read-shared-restorations`, 40
-  against 31), and a permitted read checks every one. So the cost of a
+  against 21; 31 under the cut as written, before T15b), and a permitted read checks every one. So the cost of a
   permitted read with shared restorations is not bounded by a polynomial in
   the policy: R4 is not met there, and that is open as jinaga-spec#151
   (`docs/findings.md`).
@@ -33,7 +33,7 @@ namespace JinagaSpec
 
 /-- A read's feeds, in the order the walk yields them: `Proof.feeds`
 (`Proof.walkFeeds_eq`), built only as far as admission reads them. -/
-def Proof.walkFeeds (p : Proof) : List Proof := (JinagaSpec.walkFeeds (withDistinctLabels p.spec.collapsed)).map p.feedProof
+def Proof.walkFeeds (p : Proof) : List Proof := (walkFeedsBy true (withDistinctLabels p.spec.feedForm)).map p.feedProof
 
 /-- How many of `fs` are checked, in order, to decide whether `ok` holds of
 every one: up to and including the first it refuses, or all of them. -/

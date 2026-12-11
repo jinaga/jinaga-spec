@@ -1,6 +1,6 @@
 import JinagaSpec.FeedIdentity
 import JinagaSpec.Proofs.Correspond
-import JinagaSpec.Proofs.Writings
+import JinagaSpec.Proofs.Serve
 
 /-!
 # One key, one feed (jinaga-spec#115, #129)
@@ -30,6 +30,13 @@ the canonical key decides of a form whose nodes are coloured (`canon_sound`,
   have one start fact; so the keys are one (`Form.key_complete`).
 -/
 namespace JinagaSpec
+
+/-- An item of a list has a partner in a list of the same length. -/
+theorem exists_mem_zip {α β : Type} {l₁ : List α} {l₂ : List β} (hl : l₁.length = l₂.length) {x : α}
+    (hx : x ∈ l₁) : ∃ y, (x, y) ∈ l₁.zip l₂ := by
+  rw [← List.map_fst_zip (l₁ := l₁) (l₂ := l₂) (by omega), List.mem_map] at hx
+  obtain ⟨⟨a, b⟩, h, rfl⟩ := hx
+  exact ⟨b, h⟩
 
 /-! ## Lists -/
 

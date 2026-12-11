@@ -1,14 +1,14 @@
 // Established feeds, ported line for line from JinagaSpec/Established.lean
 // (jinaga-spec#134).
 //
-// A rule's feeds are the feeds of every connected writing of its share
-// specification (`writingFeeds`, ./content-store.ts). The replicator
-// enumerates them once, when it loads the policy, and keeps one of each class
-// (`establish`): two writing feeds are one class when they use the same
+// A rule's feeds are the joined feeds of its share specification's feed form
+// (`ruleFeeds`, ./content-store.ts, jinaga-spec#165 T15). The replicator
+// builds them once, when it loads the policy, and keeps one of each class
+// (`establish`): two feeds are one class when they use the same
 // givens and their forms are equivalent with each given paired with itself,
 // which one canonical key per feed decides (`feedKey`). A rule's given is its
 // own colour, as a requested feed's given is coloured by its start fact: two
-// writing feeds equivalent only with two of the rule's givens swapped are two
+// feeds equivalent only with two of the rule's givens swapped are two
 // established feeds, since the rule's user query reads its givens by name.
 //
 // A request tests the feed against the established feeds the counts check

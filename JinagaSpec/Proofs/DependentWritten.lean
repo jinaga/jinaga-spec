@@ -256,11 +256,10 @@ theorem apart_written {s : Specification} {ms' : List Match} {p' : Projection} (
 /-- **Theorem 5: every dependent feed of a read apart is a feed some writing of
 it writes** (jinaga-spec#156): some writing `w` of the read (its matches and
 conditions, at every depth, in another order), itself apart, has a feed cut as
-written (`Specification.writtenFeeds`, as `Rule.writingFeeds` takes each
-writing's) with the dependent feed's key. The theorem chooses `w`; a rule's
-feeds come from the writings `writings` enumerates and `isFeedable` keeps,
-which need not include it (vector `dependent-unestablished-writing`). The
-writing puts, at the condition's level
+written (`Specification.writtenFeeds`) with the dependent feed's key. The
+theorem chooses `w`; the rule side that enumerated writings and kept the
+connected ones (before jinaga-spec#165 T15) need not have included it
+(vector `dependent-unestablished-writing`). The writing puts, at the condition's level
 and at each enclosing restoration's, the unit's needed matches first, then the
 unit, the rest after; and inside the unit, the condition after only the
 conditions it depends on (`focusL`). -/

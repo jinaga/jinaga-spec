@@ -172,8 +172,7 @@
         "exists": false}]}],
     "given":
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
-     {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
-   "connectable": true}],
+     {"label": {"type": "Group", "name": "b"}, "conditions": []}]}}],
  "name": "comments-in-the-shared-group",
  "description":
  "The rule's own specification, with the comment in `b`, group 4: Alice, its owner, reads her comment; Mallory is refused."}

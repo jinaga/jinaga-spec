@@ -4,7 +4,8 @@ import JinagaSpec.Proofs.Children
 /-!
 # Connected descendants
 
-* `isConnectedDeep_iff`: the check decides `ConnectedDescendants`.
+* `isConnectedDeep_iff`: the check decides `ConnectedDescendants`;
+  `isConnectedEach_iff`, its first clause alone.
 * `isConnected_asFeed`: a specification is connected exactly when its
   matches, as a feed, are. So clause 1 of `ConnectedDescendants`, at the
   specification itself, is `isConnected`.
@@ -15,6 +16,10 @@ it: `isJoined` is what "not a product" means here. `feeds_cover` and
 unchanged, and the check only refuses.
 -/
 namespace JinagaSpec
+
+/-- The check decides `ConnectedEach`. -/
+theorem isConnectedEach_iff (s : Specification) : isConnectedEach s = true ↔ ConnectedEach s := by
+  simp [isConnectedEach, ConnectedEach]
 
 /-- The check decides `ConnectedDescendants`. -/
 theorem isConnectedDeep_iff (s : Specification) : isConnectedDeep s = true ↔ ConnectedDescendants s := by

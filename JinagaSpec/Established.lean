@@ -3,20 +3,19 @@ import JinagaSpec.CanonKey
 /-!
 # Established feeds (jinaga-spec#134)
 
-A rule's feeds are the feeds of every connected writing of its share
-specification (`Rule.writingFeeds`, jinaga-spec#104). There are exponentially
-many writings, and many of their feeds are one feed written differently. The
-replicator enumerates them once, when it loads the policy, and keeps one feed
-of each class: the **established feeds** (`Rule.established`,
-`Content.lean`). A requested feed is then tested against them, never against
-the writings.
+A rule's feeds are the joined feeds of its share specification's placed,
+collapsed form, cut at what each condition depends on (`Rule.feeds`,
+jinaga-spec#165 T15). Several of them can be one feed written differently.
+The replicator computes them once, when it loads the policy, and keeps one
+feed of each class: the **established feeds** (`Rule.established`,
+`Content.lean`). A requested feed is then tested against them.
 
-**One class.** Two writing feeds of a rule are one established feed when they
+**One class.** Two feeds of a rule are one established feed when they
 use the same givens and their forms are equivalent with each given paired
 with itself (`Specification.SameFeed`, `Form.EquivUnder`): types, roles,
 negative conditions as nested structure, and each given standing for the
 rule's given of its name. A rule's given is its own colour, as a requested
-feed's given is coloured by its start fact (`Feed.colour`): a writing feed
+feed's given is coloured by its start fact (`Feed.colour`): a feed
 equivalent to another only when two of the rule's givens swap places is a
 different feed, since the rule's user query reads its givens by name
 (`swapped-givens`, `docs/findings.md`). The test compares one canonical key

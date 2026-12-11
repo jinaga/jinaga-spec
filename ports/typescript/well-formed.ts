@@ -179,6 +179,16 @@ export function isConnectedDeep(specification: Specification): boolean {
         feedsOf(renamed as any).every(isJoined);
 }
 
+/**
+ * Every descendant is connected over the givens it uses, renamed apart
+ * (`isConnectedEach`): the first clause of `isConnectedDeep`, without the
+ * feeds cut as written.
+ */
+export function isConnectedEach(specification: Specification): boolean {
+    const renamed = withDistinctLabels(structuredClone(specification)) as Specification;
+    return descendants(renamed).every(d => isConnected(asFeed(d.given, d.matches)));
+}
+
 /*
  * Product-free specifications (JinagaSpec/ProductFree.lean, jinaga-spec#156
  * option B), each over the specification renamed apart (`withDistinctLabels`):

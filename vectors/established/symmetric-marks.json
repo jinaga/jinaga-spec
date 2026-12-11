@@ -1,6 +1,5 @@
-{"writingFeeds": 300,
- "source": "jinaga-spec#134",
- "sized": [4],
+{"source": "jinaga-spec#134",
+ "sized": [5],
  "shareText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            m1: Mark [\n                m1->deleted: Document = d\n            ]\n        }\n        !E {\n            m2: Mark [\n                m2->archived: Document = d\n            ]\n        }\n        !E {\n            m3: Mark [\n                m3->hidden: Document = d\n            ]\n        }\n        !E {\n            m4: Mark [\n                m4->locked: Document = d\n            ]\n        }\n        !E {\n            m5: Mark [\n                m5->flagged: Document = d\n            ]\n        }\n    ]\n} => d\n",
  "share":
@@ -58,12 +57,13 @@
           "labelRight": "d"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
- "requestSize": 17,
+ "ruleFeeds": 6,
+ "requestSize": 18,
  "name": "symmetric-marks",
  "feedText":
- "(h: Group) {\n    e: Document [\n        e->group: Group = h\n        !E {\n            n5: Mark [\n                n5->flagged: Document = e\n            ]\n        }\n        !E {\n            n3: Mark [\n                n3->hidden: Document = e\n            ]\n        }\n        !E {\n            n2: Mark [\n                n2->archived: Document = e\n            ]\n        }\n        !E {\n            n1: Mark [\n                n1->deleted: Document = e\n            ]\n        }\n    ]\n    k: Mark [\n        k->locked: Document = e\n    ]\n} => k\n",
+ "(h: Group) {\n    e: Document [\n        e->group: Group = h\n        !E {\n            n5: Mark [\n                n5->flagged: Document = e\n            ]\n        }\n        !E {\n            n4: Mark [\n                n4->locked: Document = e\n            ]\n        }\n        !E {\n            n3: Mark [\n                n3->hidden: Document = e\n            ]\n        }\n        !E {\n            n2: Mark [\n                n2->archived: Document = e\n            ]\n        }\n        !E {\n            n1: Mark [\n                n1->deleted: Document = e\n            ]\n        }\n    ]\n} => e\n",
  "feed":
- {"projection": {"type": "fact", "label": "k"},
+ {"projection": {"type": "fact", "label": "e"},
   "matches":
   [{"unknown": {"type": "Document", "name": "e"},
     "conditions":
@@ -78,6 +78,15 @@
         [{"type": "path",
           "rolesRight": [],
           "rolesLeft": [{"predecessorType": "Document", "name": "flagged"}],
+          "labelRight": "e"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Mark", "name": "n4"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "locked"}],
           "labelRight": "e"}]}],
       "exists": false},
      {"type": "existential",
@@ -106,17 +115,148 @@
           "rolesRight": [],
           "rolesLeft": [{"predecessorType": "Document", "name": "deleted"}],
           "labelRight": "e"}]}],
-      "exists": false}]},
-   {"unknown": {"type": "Mark", "name": "k"},
-    "conditions":
-    [{"type": "path",
-      "rolesRight": [],
-      "rolesLeft": [{"predecessorType": "Document", "name": "locked"}],
-      "labelRight": "e"}]}],
+      "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "h"}, "conditions": []}]},
- "established": 81,
+ "establishedFeedsText":
+ ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    m1: Mark [\n        m1->deleted: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    m2: Mark [\n        m2->archived: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    m3: Mark [\n        m3->hidden: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    m4: Mark [\n        m4->locked: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    m5: Mark [\n        m5->flagged: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            m1: Mark [\n                m1->deleted: Document = d\n            ]\n        }\n        !E {\n            m2: Mark [\n                m2->archived: Document = d\n            ]\n        }\n        !E {\n            m3: Mark [\n                m3->hidden: Document = d\n            ]\n        }\n        !E {\n            m4: Mark [\n                m4->locked: Document = d\n            ]\n        }\n        !E {\n            m5: Mark [\n                m5->flagged: Document = d\n            ]\n        }\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Mark", "name": "m1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "deleted"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Mark", "name": "m2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "archived"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Mark", "name": "m3"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "hidden"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Mark", "name": "m4"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "locked"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Mark", "name": "m5"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "flagged"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Mark", "name": "m1"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "deleted"}],
+           "labelRight": "d"}]}],
+       "exists": false},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Mark", "name": "m2"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "archived"}],
+           "labelRight": "d"}]}],
+       "exists": false},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Mark", "name": "m3"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "hidden"}],
+           "labelRight": "d"}]}],
+       "exists": false},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Mark", "name": "m4"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "locked"}],
+           "labelRight": "d"}]}],
+       "exists": false},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Mark", "name": "m5"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "flagged"}],
+           "labelRight": "d"}]}],
+       "exists": false}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "established": 6,
  "description":
- "The rule `markedByRole`, five negative conditions of one type on one match told apart by their roles, and its feed that stops at the fourth mark, filtered by the four others written in reverse order. A mapping that pairs facts by type alone tries every pairing of the marks; colour refinement, which the canonical labelling runs, tells each mark by its role. The counts check leaves one of the 81 established feeds (`1 + 5 · 2⁴`, from 300 writing feeds), by the roles of the marks, and it corresponds.",
- "counted": [4],
- "correspondences": [{"established": 4, "correspondences": [[["h", "g"]]]}],
- "candidates": [4]}
+ "The rule `markedByRole`, five negative conditions of one type on one match told apart by their roles, and its complete feed with the marks written in reverse order and renamed, the feed a read so written requests (jinaga-spec#165 T15). A mapping that pairs facts by type alone tries every pairing of the marks; colour refinement, which the canonical labelling runs, tells each mark by its role. The counts check leaves one of the 6 established feeds (one per mark and the complete feed), and it corresponds.",
+ "counted": [5],
+ "correspondences": [{"established": 5, "correspondences": [[["h", "g"]]]}],
+ "candidates": [5]}

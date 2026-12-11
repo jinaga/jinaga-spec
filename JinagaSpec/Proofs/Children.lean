@@ -307,6 +307,27 @@ theorem reads_congr {g g' : Graph} (p : Projection) (ms : List Match) (env : Env
 section Top
 variable {g : Graph} {B : List Fact}
 
+/-- **The feeds cover each descendant, either cut**: every descendant has on
+`g` the solutions it has on `g ++ B`, for a cut at which each excluding feed
+covers its condition (`CutInv`), and each feed of whose walk is rooted and
+binds each of its labels once. No given need be held. -/
+theorem feedsBy_descendants {s : Specification} {dep : Bool} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    {Ctx : List Match → List Match → List Match → List Match → Prop}
+    (I : CutInv dep (s.given.map (·.name)) (g ++ B) env Ctx) (hC : Ctx [] [] [] s.matchList)
+    (hroot : ∀ F ∈ levelFeeds dep (projectionFeeds dep s.projection) [] [] [] s.matchList,
+      RootedOnce (s.given.map (·.name)) F)
+    (hdel : ∀ id ∈ deliver (buildFeedsBy dep s) (g ++ B) env, Outside B id) :
+    ∀ d ∈ s.descendants, ∀ σ, σ ∈ evalMatches g env d.matchList ↔ σ ∈ evalMatches (g ++ B) env d.matchList := by
+  have hall := feedsOf_settled hroot hf henv fun f hf id hid => hdel id (List.mem_flatMap.mpr ⟨f, hf, hid⟩)
+  intro d hd'
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hd'
+  rw [paths_segments] at hx
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
+  have hdy := segment_descendant hy
+  exact walk_cover (hwf _ hdy).inScope ⟨hd _ hdy, wellNamed_declared _ _ (hwf _ hdy).wellNamed⟩ hf henv I hC
+    (fun F hF => (mem_walk dep s F).2 ⟨y, hy, hF⟩) hall
+
 /-- **The feeds cover the specification, either cut**: as `feeds_cover`, for a
 cut at which each excluding feed covers its condition (`CutInv`), and each
 feed of whose walk is rooted and binds each of its labels once. -/
@@ -319,15 +340,10 @@ theorem feedsBy_cover {s : Specification} {dep : Bool} (hwf : ∀ d ∈ s.descen
     (hgiv : ∀ l ∈ s.given, g.has env l = true) (hdel : ∀ id ∈ deliver (buildFeedsBy dep s) (g ++ B) env, Outside B id) :
     ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := by
   have hgivG : ∀ l ∈ s.given, (g ++ B).has env l = true := fun l hl => (has_settled henv l).symm ▸ hgiv l hl
-  have hall := feedsOf_settled hroot hf henv fun f hf id hid => hdel id (List.mem_flatMap.mpr ⟨f, hf, hid⟩)
   intro r
   simp only [Specification.Reads, List.all_eq_true.mpr hgiv, List.all_eq_true.mpr hgivG, true_and]
-  refine reads_congr _ _ _ (fun x hx => hd _ (mem_descendants hx)) (fun x hx => ?_) r
-  rw [paths_segments] at hx
-  obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
-  have hdy := segment_descendant hy
-  exact walk_cover (hwf _ hdy).inScope ⟨hd _ hdy, wellNamed_declared _ _ (hwf _ hdy).wellNamed⟩ hf henv I hC
-    (fun F hF => (mem_walk dep s F).2 ⟨y, hy, hF⟩) hall
+  exact reads_congr _ _ _ (fun x hx => hd _ (mem_descendants hx))
+    (fun x hx => feedsBy_descendants hwf hd hf henv I hC hroot hdel _ (mem_descendants hx)) r
 
 /-- **The feeds cover the specification.** A replica `g` that holds the givens
 and every fact the feeds deliver on the replicator's graph `g ++ B`, where `B`

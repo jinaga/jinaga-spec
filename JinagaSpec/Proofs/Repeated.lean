@@ -5,28 +5,26 @@ import JinagaSpec.Proofs.DistinctLabels
 /-!
 # Repeated conditions (jinaga-spec#143)
 
-A read's feeds are built from its specification renamed apart and with its
-repeated conditions collapsed (`Specification.collapsed`, `Content.lean`), and
-a rule's writings from its share specification's normal form renamed apart
-and collapsed (`Rule.connectedWritings`, which reads what the normal form
-reads: `Rule.writingSource_readsOf`, `Proofs/Writings.lean`). Proved here:
+A read's and a rule's feeds are built from the specification placed onto its
+givens, renamed apart and with its repeated conditions collapsed
+(`Specification.feedForm`, `Specification.collapsed`, `Content.lean`).
+Proved here:
 
 * `Specification.collapsed_readsOf`, `Specification.collapsed_reads`: **the
   collapse reads what the specification reads**, child specifications
   included, on every graph, for every well-formed specification.
 * `Specification.collapse_collapse`, `Specification.collapsed_collapsed`:
-  **collapsing again changes nothing**, so `Proof.feeds_collapsed`: a read
-  and its collapsed form have the same feeds. A specification that declares
+  **collapsing again changes nothing**. A specification that declares
   each label once and its collapse are built from one specification
   (`Specification.collapse_collapsed`), and so are two whose collapses are
   equal (`Specification.collapsed_congr`).
 * `Specification.collapsed_wellFormed`, `Specification.collapsed_rooted`:
   what the feed theorems ask of a specification, its collapse has.
 
-`Policy.shares_collapse` and `Policy.distributes_collapse`
-(`Proofs/Writings.lean`) carry these to the policy's decisions, and
-`Rule.established_collapse` states the rule's side: two rules whose normal
-forms collapse to one normal form have the same established feeds.
+Since jinaga-spec#165 T15 the specification is placed before it is
+collapsed, so that a condition repeated on two matches is collapsed once
+both copies are on one host. That a read and its collapse have the same
+feeds is no longer by construction, and is not proved.
 
 That an existential condition's key decides its meaning
 (`repeatKey_existential`) is `Form.key_sound`'s: two conditions of one key
@@ -461,9 +459,9 @@ theorem Specification.collapse_collapsed {s : Specification} (hwf : ∀ d ∈ s.
 specification**, when each is well formed and declares each label once. Two
 that differ only by the labels of a repeat (`undeletedTwice` and
 `undeletedDocuments`) have different collapses, one the other with `x` named
-`x1`: they are one read under `SameRead` (`undeletedTwice_sameRead`,
-`Proofs/ReadClass.lean`), which a legal renaming generates, and so decided
-alike (`Policy.shares_sameRead`, `Policy.distributes_sameRead`). -/
+`x1` (`undeletedTwice_collapse`, `Proofs/ReadClass.lean`), a legal renaming.
+That the two are decided alike is not proved of the dependent cut the
+decisions read (jinaga-spec#165 T15b). -/
 theorem Specification.collapsed_congr {s t : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hwf' : ∀ d ∈ t.descendants, WellFormed d)
     (hd' : ∀ d ∈ t.descendants, DistinctLabels d) (h : s.collapse = t.collapse) : s.collapsed = t.collapsed := by
@@ -476,12 +474,5 @@ theorem Specification.collapsed_collapsed {s : Specification} (hwf : ∀ d ∈ s
   rw [Specification.collapsed_eq (Specification.collapsed_wellFormed hwf)
     (Specification.collapse_distinct (withDistinctLabels_distinct s)), Specification.collapsed,
     Specification.collapse_collapse]
-
-/-- **The read side.** A proof's feeds are those of the proof with its
-specification collapsed. -/
-theorem Proof.feeds_collapsed {p : Proof} (hwf : ∀ d ∈ p.spec.descendants, WellFormed d) :
-    ({ p with spec := p.spec.collapsed } : Proof).feeds = p.feeds := by
-  simp only [Proof.feeds, Specification.collapsed_collapsed hwf]
-  rfl
 
 end JinagaSpec

@@ -3,7 +3,7 @@ import JinagaSpec.Reorder
 import JinagaSpec.Connected
 import JinagaSpec.DistinctLabels
 import JinagaSpec.Canonical
-import JinagaSpec.Writings
+import JinagaSpec.PlaceGivens
 import JinagaSpec.Established
 
 /-!
@@ -103,8 +103,8 @@ structure Proof where
   givens : List FactId
 
 /-- A distribution rule, `share(share).with(user)`: the rule's feeds
-(`Rule.established`, those of the writings of the share specification that
-connect them, one of each class) may be read by the users its user query projects, run with the same
+(`Rule.established`: its share specification's joined feeds, one of each
+class) may be read by the users its user query projects, run with the same
 givens. A rule with no user query shares with everyone. -/
 structure Rule where
   share : Specification
@@ -126,20 +126,20 @@ structure Policy where
 
 /-! ## Feeds -/
 
-/-- The feeds of a read, as the feeds endpoint builds them: `buildFeeds`,
-renamed first (`withDistinctLabels`, jinaga/jinaga-spec#71). -/
-def Specification.feeds (s : Specification) : List Specification := buildFeeds (withDistinctLabels s)
+/-- The feeds of a specification: each excluding feed cut at what its
+condition depends on (`dependentFeeds`, jinaga-spec#156), renamed first
+(`withDistinctLabels`, jinaga/jinaga-spec#71). The feeds endpoint, the fact
+read and the rules all cut this way (jinaga-spec#165 T15), from the form
+`Specification.feedForm` gives. Which feeds it asks for does not depend on
+the order the matches and conditions are written in
+(`Specification.feeds_reorders`). -/
+def Specification.feeds (s : Specification) : List Specification := dependentFeeds (withDistinctLabels s)
 
-/-- The feeds of a writing of a rule: `writtenFeeds`, each excluding feed cut
-at the feed so far as the writing is written, renamed first. A rule's feeds
-are these, of each of its feedable writings (`Rule.writingFeeds`). Theorem 5
-(jinaga-spec#156, `dependentFeeds_written`): each of a read's feeds cut at
-what its condition depends on (`dependentFeeds`) has the key of one of these,
-of some writing apart that reorders the read. Not that a rule's writing
-feeds hold it: the writing can be one `isFeedable` drops (vector
-`dependent-unestablished-writing`). The candidate rule side cut from the
-rule's own dependent cut (`Rule.dependentFeeds`) does hold each joined one
-(`Rule.dependentShares_read`). -/
+/-- The feeds of a writing cut as it is written (`JinagaSpec.writtenFeeds`,
+each excluding feed cut at the feed so far), renamed first. No decision
+reads them since jinaga-spec#165 T15; theorem 5 (`dependentFeeds_written`)
+relates them to `Specification.feeds`, and jinaga.js's `buildFeeds` still
+cuts this way. -/
 def Specification.writtenFeeds (s : Specification) : List Specification := JinagaSpec.writtenFeeds (withDistinctLabels s)
 
 /-- The facts the proof binds to the feed's givens. A feed keeps the givens it
@@ -159,9 +159,16 @@ each label once and its collapse give the same one
 collapses are equal (`Specification.collapsed_congr`). -/
 def Specification.collapsed (s : Specification) : Specification := (withDistinctLabels s).collapse
 
+/-- **The form a read or a rule is cut from** (jinaga-spec#165 T15): placed
+onto its givens (`Specification.placeGivens`, T14), then renamed apart and
+collapsed (`Specification.collapsed`). It reads what the specification
+reads, on the store of any history (`Replicator.placeGivens_readsOf`) and as
+sets on any graph (`placeGivens_reads`, `Specification.collapsed_reads`). -/
+def Specification.feedForm (s : Specification) : Specification := s.placeGivens.collapsed
+
 /-- The proof's feeds, each run with the facts the proof binds to its givens:
-the feeds of its specification collapsed (`Specification.collapsed`). -/
-def Proof.feeds (p : Proof) : List Proof := p.spec.collapsed.feeds.map p.feedProof
+the feeds of its specification's feed form (`Specification.feedForm`). -/
+def Proof.feeds (p : Proof) : List Proof := p.spec.feedForm.feeds.map p.feedProof
 
 /-! ### A read's class (jinaga-spec#149) -/
 
@@ -173,7 +180,7 @@ def Specification.readKey (f : Specification) : Option (List Label × List Label
 
 /-- The keys of a read's feeds: what its decisions read of them. -/
 def Specification.readKeys (s : Specification) : List (Option (List Label × List Label × List Nat)) :=
-  s.collapsed.feeds.map Specification.readKey
+  s.feedForm.feeds.map Specification.readKey
 
 /-- Whether a read is apart (`Specification.Apart`, `Specification.isApart_iff`): it and
 each child specification are well formed and declare each label once, and its
@@ -181,10 +188,36 @@ givens are named once. -/
 def Specification.isApart (s : Specification) : Bool :=
   isWellFormedDeep s && isDistinctLabelsDeep s && decide (s.given.map (·.name)).Nodup
 
+/-- What a user query is checked for before it is run (`Rule.names`,
+`Rule.userBound`): every descendant well formed, connected
+(`isConnectedEach`) and with a path condition on every match at any depth
+(`isRootedDeep`), as written. A user query is run as written
+(`Proof.confirms`), never cut into feeds, so nothing is asked of feeds. -/
+def Specification.isRunnable (s : Specification) : Bool :=
+  isWellFormedDeep s && isConnectedEach s && isRootedDeep s
+
+/-- What binding a reader's specification checks (RR-1, `Proof.bound`):
+every descendant well formed, and every match at any depth with a path
+condition (`isRootedDeep`), as written; placed onto its givens
+(`Specification.placeGivens`, the form its feeds are cut from), every
+descendant connected (`isConnectedEach`); and every feed of its feed form joined
+(`isJoined`, jinaga-spec#165 T15b): no feed it would request is a product,
+which no rule establishes (`Rule.feeds`). The placed form is then well
+formed and rooted at every depth too (`wellFormed_placeGivens_descendants`,
+`rooted_placeGivens_descendants`), so it is not checked again. -/
+def Specification.isBindable (s : Specification) : Bool :=
+  isWellFormedDeep s && isConnectedEach s.placeGivens && isRootedDeep s && s.feedForm.feeds.all isJoined
+
 /-- Every given is bound, the specification and each of its child
-specifications are well formed, the specification is connected
-(`isConnectedDeep`), and every match at any depth has a path condition
-(`isRootedDeep`) (RR-1). A proof that leaves a given unbound says nothing
+specifications are well formed and give every match at any depth a path
+condition (`isRootedDeep`), its feed form's source, the specification placed
+onto its givens (`Specification.placeGivens`, the form the feeds are cut
+from, jinaga-spec#165 T15), has every descendant connected (`isConnectedEach`), and every feed
+is joined (RR-1, `Specification.isBindable`). The written form's
+well-formedness is what `Proof.confirms` and `placeGivens_reads` need; the
+placed form's, what the feeds need, follows from it
+(`wellFormed_placeGivens_descendants`, `rooted_placeGivens_descendants`,
+jinaga-spec#165 T15a). A proof that leaves a given unbound says nothing
 about which facts its reader can reach. The replicator's check
 (`Proof.confirms`) is `Proof.yields` only on well-formed descendants
 (`confirms_eq_yields`).
@@ -203,8 +236,12 @@ rooted (jinaga-spec#101).
 that has them. A port whose specification type can carry them (jinaga.js's
 does) refuses such a proof here too: `bound` in
 `ports/typescript/content-store.ts`. -/
-def Proof.bound (p : Proof) : Bool :=
-  p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isConnectedDeep p.spec && isRootedDeep p.spec
+def Proof.bound (p : Proof) : Bool := p.givens.length == p.spec.given.length && p.spec.isBindable
+
+/-- A user query run with facts for its givens: every given bound and the
+specification runnable (`Specification.isRunnable`). What `Rule.names` asks
+before it runs one. -/
+def Proof.runnable (p : Proof) : Bool := p.givens.length == p.spec.given.length && p.spec.isRunnable
 
 /-! ## What a proof yields
 
@@ -274,51 +311,47 @@ def Rule.userProof (R : Rule) (a : Env) : Option Proof :=
 names the reader `u` on `g`: it shares with everyone, or `u` is a user its
 user query yields. A rule with a user query never names an anonymous reader
 (`none`), and whether a rule names one reads no store (`Rule.names_none`).
-The replicator checks the user query with `Proof.confirms` on a bound user
-query (it is `Proof.yields` there, `confirms_eq_yields`); one that is not
-bound counts for nothing. -/
+The replicator checks the user query with `Proof.confirms` on a runnable
+user query (`Proof.runnable`; it is `Proof.yields` there,
+`confirms_eq_yields`); one that is not runnable counts for nothing. -/
 def Rule.names (R : Rule) (g : Graph) (u : Option User) (a : Env) : Bool :=
-  R.user.isNone || (R.userProof a).any fun q => q.bound && u.any (q.confirms g)
+  R.user.isNone || (R.userProof a).any fun q => q.runnable && u.any (q.confirms g)
 
-/-- The writing is one whose feeds the replicator serves: well formed (it is
-one of `Specification.writings`), every match at any depth has a path
-condition (`isRootedMatches`, as jinaga.js asks before it builds feeds), and
-every feed is joined (`isJoined`), so that none is a product. -/
-def Specification.isFeedable (W : Specification) : Bool := isRootedDeep W && W.writtenFeeds.all isJoined
+/-- **The rule's share specification can be cut** (jinaga-spec#165 T15):
+every descendant is well formed and every match at any depth has a path
+condition, the loader's first two checks (`Rule.check`). Placed onto its
+givens it is then too (`Rule.Cuttable.placed`), so that each of its feeds
+reads only what its feeds deliver (`dependentFeeds_local`). A rule that fails
+it has no feeds (`Rule.cut`). -/
+def Rule.isCuttable (R : Rule) : Bool := isWellFormedDeep R.share && isRootedDeep R.share
 
-/-- The writings of the rule's share specification whose feeds the replicator
-serves (jinaga-spec#104): the orders the scope allows, at every level, of its
-matches and of each match's existential conditions
-(`Specification.writings`), that connect every feed, of the share
-specification's normal form renamed apart and collapsed
-(`Specification.normalize`, `Specification.collapsed`, jinaga-spec#143). Two
-writings of a rule have the same ones (`Rule.writingFeeds_normalize`), and so
-do two rules whose normal forms collapse to one normal form
-(`Rule.writingFeeds_collapse`), such as a rule and the rule with a condition
-written again. Collapsing the normal form, not the share as written, keeps
-the first of two repeated conditions the same in every writing of the rule.
-Renaming apart first puts the collapse under `Specification.collapsed_readsOf`:
-what the writings are taken from reads what the normal form reads, a share
-that reuses a label included, whose non-canonical descendants
-`Rule.isConnectable` does not compare (`Specification.readsAs`). A rule some of whose
-matches have no path condition has none: jinaga.js asks every match to begin
-with one before it builds feeds, and policy validation (jinaga-spec#101)
-will refuse such a rule. -/
-def Rule.connectedWritings (R : Rule) : List Specification :=
-  R.share.normalize.collapsed.writings.filter Specification.isFeedable
+/-- **Every feed of the rule** (jinaga-spec#165 T15): its share specification's
+feed form (`Specification.feedForm`: placed onto its givens, renamed apart,
+collapsed), cut at what each condition depends on, products included. What
+Tupled(u, G) reads (`Policy.Tupled`): a joined feed's filters read the
+facts of the excluding feeds that back them, joined or not. None when the
+share cannot be cut (`Rule.isCuttable`). -/
+def Rule.cut (R : Rule) : List Specification := if R.isCuttable then R.share.feedForm.feeds else []
 
-/-- Every feed of every writing of the rule's share specification that
-connects every feed (jinaga-spec#104): what Tupled(u, G) reads
-(`Policy.Tupled`). -/
-def Rule.writingFeeds (R : Rule) : List Specification := R.connectedWritings.flatMap Specification.writtenFeeds
+/-- **The rule's feeds**: its cut (`Rule.cut`), each feed kept when it is
+joined (`isJoined`: not a product). The filter is per feed: a product the
+rule's specification cuts costs that feed only, not the rule's other feeds
+(vector `dependent-unestablished-writing`). No writing is enumerated: each
+joined feed of a collapsed writing has a joined partner of the same key in
+the other's (`Specification.feeds_reorders`), so the rule establishes the
+joined feeds of every read whose placed form, fact, field and hash
+projections dropped and collapsed, reorders its share's
+(`Rule.shares_read_reorders`). -/
+def Rule.feeds (R : Rule) : List Specification := R.cut.filter isJoined
 
 /-- The rule's **established feeds** (jinaga-spec#134): one feed of each
-class of its writing feeds (`Rule.writingFeeds`), two being one class when
-they use the same givens and are equivalent with each given paired with
-itself (`establish`, `Specification.SameFeed`). Every writing feed is one of
-them, and no two are one (`Rule.established_spec`). The same for the life of
-a policy: an implementation computes them once, when it loads the policy. -/
-def Rule.established (R : Rule) : List Specification := establish R.writingFeeds
+class of its feeds (`Rule.feeds`), two being one class when they use the
+same givens and are equivalent with each given paired with itself
+(`establish`, `Specification.SameFeed`). Each is a canonical, joined feed of
+the rule, and every canonical feed of the rule is one of them
+(`Rule.established_spec`). The same for the life of a policy: an
+implementation computes them once, when it loads the policy. -/
+def Rule.established (R : Rule) : List Specification := establish R.feeds
 
 /-- Of the established feeds `es`, those the pre-checks leave for the
 requested feed `f` (`Rule.candidates`). -/
@@ -348,12 +381,12 @@ def Rule.candidates (R : Rule) (f : Specification) : List Specification := candi
 the facts it gives `f'`'s givens, which are the share specification's givens
 of the same names. Only the assignments some correspondence fixes are tried,
 never every one that matches by type (jinaga/jinaga.js#477). They are those
-of every writing feed (`Rule.mem_assignments`). -/
+of every feed of the rule (`Rule.mem_assignments`). -/
 def Rule.assignments (R : Rule) (f : Proof) : List Env :=
   (R.candidates f.spec).flatMap fun f' =>
     (f.spec.requestCorrespondences f').map fun γ => assignment γ (f.spec.bindGivens f.givens)
 
-/-- The rule `R` covers the feed `f` for `u` on `g`: some writing feed of the
+/-- The rule `R` covers the feed `f` for `u` on `g`: some feed of the
 rule is one with `f` (`Specification.correspondences`: the same canonical
 form, tuple included), and the rule names `u` under the assignment that
 correspondence fixes (`Rule.covers_iff`). -/
@@ -375,53 +408,6 @@ some rule covers each one; different feeds may be covered by different rules.
 A specification with no feeds is refused. -/
 def Policy.distributes (P : Policy) (u : Option User) (p : Proof) (g : Graph) : Bool :=
   !p.feeds.isEmpty && p.feeds.all fun f => P.rules.any (·.covers u f g)
-
-/-! ## The dependent cut on both sides: a candidate (jinaga-spec#165 T13)
-
-Nothing below is used by a handler or a decision above: reads are still cut
-as written (`Specification.feeds`), and a rule's feeds are still its
-feedable writings' (`Rule.writingFeeds`). These are the pair a switch to the
-dependent cut (jinaga-spec#156) would put in their place, together
-(`docs/tiers.md`, T13). -/
-
-/-- A specification's feeds cut at what each condition depends on
-(`dependentFeeds`), renamed first, as `Specification.feeds` cuts as written. -/
-def Specification.dependentCut (s : Specification) : List Specification :=
-  JinagaSpec.dependentFeeds (withDistinctLabels s)
-
-/-- The proof's feeds cut at what each condition depends on, each run with
-the facts the proof binds to its givens: the read side of the candidate, as
-`Proof.feeds` is today's. -/
-def Proof.dependentFeeds (p : Proof) : List Proof := p.spec.collapsed.dependentCut.map p.feedProof
-
-/-- **A rule's dependent feeds**: the feeds of its share specification,
-renamed apart and collapsed (`Specification.collapsed`, as a read is), cut
-at what each condition depends on, each kept when it is joined
-(`isJoined`, as `Specification.isFeedable` asks of every feed of a writing:
-not a product). The filter is per feed: a product the rule's specification
-cuts costs that feed only, not the rule's other feeds (vector
-`dependent-unestablished-writing`). No writing is enumerated: each joined
-dependent feed of a writing has a joined partner of the same key in the
-other's (`Specification.dependentCut_reorders`), so the rule establishes the
-joined dependent feeds of every read whose form, fact, field and hash
-projections dropped and collapsed, reorders its share's so dropped and collapsed
-(`Rule.dependentShares_read_reorders`). -/
-def Rule.dependentFeeds (R : Rule) : List Specification :=
-  R.share.collapsed.dependentCut.filter isJoined
-
-/-- A rule's dependent established feeds: one of each class of its dependent
-feeds (`establish`), as `Rule.established` is of its writing feeds. -/
-def Rule.dependentEstablished (R : Rule) : List Specification := establish R.dependentFeeds
-
-/-- Some dependent established feed of the rule is one with `f`: the shape
-test of `Rule.shares`, over the dependent established feeds. -/
-def Rule.dependentShares (R : Rule) (f : Specification) : Bool := sharesIn R.dependentEstablished f
-
-/-- The shape test of `Policy.shares`, of the candidate pair: the proof has a
-dependent feed, and every one is one with some rule's dependent established
-feed. -/
-def Policy.dependentShares (P : Policy) (p : Proof) : Bool :=
-  !p.dependentFeeds.isEmpty && p.dependentFeeds.all fun f => P.rules.any (·.dependentShares f.spec)
 
 /-! ## Content: the rules' own specifications (jinaga-spec#88) -/
 
@@ -451,42 +437,12 @@ passes it (`Rule.check_keyRunnable`, `Proofs/PolicyCheck.lean`); the read
 still checks it, since it runs on any policy. -/
 def Specification.isKeyRunnable (d : Specification) : Bool := isWellFormedDeep d.keySpec
 
-/-- The writing `W` reads as `s` does: their descendants, paired in order,
-and of each pair whose descendant of `s` is canonical, the two pass
-`Specification.isKeyRunnable` alike and each corresponds to the other as it
-does to itself (`Specification.correspondences`). That is what the content
-read compares, so a canonical descendant of `s` binds what its pair binds
-(`Specification.binds_readsAs`). A descendant of `s` that is not canonical
-(it binds a label twice, or repeats a used given's name), corresponds to nothing, so the content read
-never reads it, and its pair is not compared: a writing collapsed from it
-(jinaga-spec#143) can bind each label once. A writing of `s` in another order its
-scope allows always does, as `check-content` found on random rules before it
-was removed (jinaga-spec#106); no theorem proves it, so this checks it. -/
-def Specification.readsAs (s W : Specification) : Bool :=
-  s.descendants.length == W.descendants.length &&
-    (s.descendants.zip W.descendants).all fun (d, d') =>
-      !d.canonical || (d.isKeyRunnable == d'.isKeyRunnable && d.correspondences d == d.correspondences d' &&
-        d'.correspondences d' == d'.correspondences d)
-
-/-- **The rule can be served as feeds** (jinaga-spec#104): some writing of its
-share specification in an order the scope allows connects every feed
-(`Rule.connectedWritings`), and reads as the rule does
-(`Specification.readsAs`). A rule with no connected writing has no feeds;
-one may have feeds and fail, as a rule whose matches are written out of the
-order its scope allows does. Policy validation
-(jinaga-spec#101) asks it of each rule (`Rule.check`); T6 on the content read assumes it
-(`admits_local`), and `Rule.isConnectable_iff` proves it decides
-`Rule.Connectable`. -/
-def Rule.isConnectable (R : Rule) : Bool := R.connectedWritings.any R.share.readsAs
-
 /-! ## Validating a policy at load (jinaga-spec#101)
 
 A replicator loads its policy once, and refuses one with a rule the theorems
 do not cover, naming the rule and why (`Policy.check`), rather than serve
 under it: a rule refused at each read would be silent to its author. The
-checks are in the order a loader runs them, cheapest first, so that the
-writings (`Rule.isConnectable`), which grow factorially with a level's
-matches, are enumerated only for a rule that passes the others. No check
+checks are in the order a loader runs them, cheapest first. No check
 refuses a rule for its size (jinaga-spec#113, #134): the policy's complexity
 is its author's choice, paid once at load, and it bounds what a request costs
 (`Rule.request_cost`). Each decides
@@ -495,14 +451,15 @@ content read (`admits_local`, `read_local`) is stated for a policy that
 passes (`Policy.isValid`), and every other theorem holds for every policy.
 The handlers do not ask it: they run on any policy, so the content read
 still checks each rule's descendant (`Specification.isKeyRunnable`) and user
-query (`Proof.bound`) as it runs them. -/
+query (`Proof.runnable`) as it runs them. -/
 
-/-- The rule's user query, if it has one, is bound whatever facts its givens
-are given (`Proof.bound` of every `Rule.userProof`, `Rule.userProof_bound`):
-it takes as many givens as the share specification, and every descendant is
-well formed, connected and rooted. -/
+/-- The rule's user query, if it has one, is runnable whatever facts its
+givens are given (`Proof.runnable` of every `Rule.userProof`,
+`Rule.userProof_runnable`): it takes as many givens as the share
+specification, and passes `Specification.isRunnable`. Nothing is asked of its
+feeds: a user query is run, never cut into feeds. -/
 def Rule.userBound (R : Rule) : Bool :=
-  R.user.all fun q => q.given.length == R.share.given.length && isWellFormedDeep q && isConnectedDeep q && isRootedDeep q
+  R.user.all fun q => q.given.length == R.share.given.length && q.isRunnable
 
 /-- Why the loader refuses a rule. -/
 inductive RuleRefusal where
@@ -513,17 +470,13 @@ inductive RuleRefusal where
   /-- Some match, at any depth, has no path condition (`isRootedDeep`), which
   jinaga.js's parser refuses. -/
   | notRooted
-  /-- The user query is not one `Proof.bound` passes with the share
+  /-- The user query is not one `Proof.runnable` passes with the share
   specification's givens: it takes another number of givens, or some
   descendant of it is not well formed, not connected, or has a match with no
   path condition (`Rule.userBound`). `Rule.names` counts such a query for
   nothing, so the rule would name nobody; jinaga.js refuses it when it loads
   the rule (`rule-user-query-without-a-path`). -/
   | userNotBound
-  /-- No writing of the share specification connects every feed and reads as
-  it does (`Rule.isConnectable`): the rule has no feeds, and T6 on the content
-  read does not cover it (`rule-without-connected-order`). -/
-  | notConnectable
 deriving DecidableEq, Repr
 
 /-- The loader's check of a rule: the first refusal, in the order a loader
@@ -532,7 +485,6 @@ def Rule.check (R : Rule) : Option RuleRefusal :=
   if !isWellFormedDeep R.share then some .notWellFormed
   else if !isRootedDeep R.share then some .notRooted
   else if !R.userBound then some .userNotBound
-  else if !R.isConnectable then some .notConnectable
   else none
 
 /-- The loader's check of a policy: the first rule it refuses, by its index

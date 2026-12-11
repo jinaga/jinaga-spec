@@ -24,6 +24,8 @@ import JinagaSpec.ProductFreeCases
 import JinagaSpec.Proofs.ProductFree
 import JinagaSpec.Proofs.Place
 import JinagaSpec.Proofs.PlaceGivens
+import JinagaSpec.Proofs.ReadsRelevant
+import JinagaSpec.Proofs.FeedFormTracks
 import JinagaSpec.Proofs.CanonOrder
 import JinagaSpec.Proofs.CanonInvariance
 import JinagaSpec.Proofs.CanonWriting
@@ -126,7 +128,6 @@ import JinagaSpec.Proofs.FactRead
 import JinagaSpec.NormalForm
 import JinagaSpec.Proofs.NormalForm
 import JinagaSpec.Writings
-import JinagaSpec.Proofs.Writings
 import JinagaSpec.Proofs.PolicyCheck
 import JinagaSpec.Proofs.StoreOrder
 import JinagaSpec.NormalFormCases

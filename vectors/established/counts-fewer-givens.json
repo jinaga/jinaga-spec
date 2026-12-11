@@ -1,5 +1,4 @@
-{"writingFeeds": 1,
- "source": "jinaga-spec#134",
+{"source": "jinaga-spec#134",
  "sized": [],
  "shareText":
  "(a: Group, b: Group) {\n    p: Pair [\n        p->group: Group = a\n        p->group: Group = b\n    ]\n} => p\n",
@@ -19,6 +18,7 @@
   "given":
   [{"label": {"type": "Group", "name": "a"}, "conditions": []},
    {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
+ "ruleFeeds": 1,
  "requestSize": 3,
  "name": "counts-fewer-givens",
  "feedText":
@@ -34,11 +34,11 @@
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "establishedFeedsText":
- ["(a: Group, b: Group) {\n    u0: Pair [\n        u0->group: Group = a\n        u0->group: Group = b\n    ]\n}\n"],
+ ["(a: Group, b: Group) {\n    p: Pair [\n        p->group: Group = a\n        p->group: Group = b\n    ]\n}\n"],
  "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Pair", "name": "u0"},
+   [{"unknown": {"type": "Pair", "name": "p"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
