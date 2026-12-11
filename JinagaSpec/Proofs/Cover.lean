@@ -1313,7 +1313,7 @@ theorem cover_of {G0 : List Name} {ms : List Match} (hsc : ScopedMatches G0 ms) 
     obtain ⟨σ0, hσ0, ag0⟩ := (nf (G := g) hsc hdist env).2 σ' hσ'g hvg
     exact eq_of_agree hσ0 hσ (fun x hx => (ag0 x hx).trans (ag x hx).symm) ▸ hσ0
 
-/-- **The walk of a level covers it**, cut either way: a replica that holds
+/-- **The walk of a level covers it**, whichever `Cutting`: a replica that holds
 every fact the walk's feeds `Out` deliver finds the replicator's solutions of
 the level, given that, where the excluding feeds are cut, each covers its
 condition (`CutInv`). The level is `ms`, then each of the levels `segs`, each

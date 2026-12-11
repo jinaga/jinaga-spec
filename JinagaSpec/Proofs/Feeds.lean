@@ -7,7 +7,7 @@ import JinagaSpec.Proofs.Reorder
 
 * `levelFeeds_written`, `negFeeds_written`: cut as written, the walk reads
   neither the level's context, nor the matches before the unit, nor the cut.
-* `buildFeedsBy_feedShape`: a feed, cut either way, has path conditions, and
+* `buildFeedsBy_feedShape`: a feed, whichever `Cutting`, has path conditions, and
   negative conditions over matches with only path conditions.
 * `feed_antitone`: so a tuple that is new to a feed binds a new fact, which is
   what paging by bookmark needs (`Proofs/Cursor.lean`).
@@ -26,7 +26,7 @@ theorem level_append (a b : List Match) : level (a ++ b) = level a ++ level b :=
 theorem negativesOf_append (a b : List Match) : negativesOf (a ++ b) = negativesOf a ++ negativesOf b := by
   simp [negativesOf, flatten_append]
 
-/-- One step of the walk of a unit's negative conditions, either cut. -/
+/-- One step of the walk of a unit's negative conditions, any cut. -/
 theorem negFeeds_cons (dep : Cutting) (k : List Match → List (List Match)) (c : Cut) (Q ns : List Match)
     (rest : List (List Match)) :
     negFeeds dep k c Q (ns :: rest) =
@@ -127,7 +127,7 @@ theorem addLast_shape {ns : List Match} (hns : PathsOnly ns) :
 /-- Each match of the cut's base, and of what each restored condition added,
 has one level of negative condition, over matches with only path
 conditions. -/
-def Cut.Shaped (c : Cut) : Prop := FeedShape c.base ∧ (∀ s ∈ c.states, ∀ ms, s.2.2 = some ms → FeedShape ms) ∧
+def Cut.Shaped (c : Cut) : Prop := (∀ s ∈ c.states, ∀ ms, s.2.2 = some ms → FeedShape ms) ∧
   ∀ seed, FeedShape (c.baseOf seed)
 
 theorem foldl_state_shape : ∀ (sts : List (Name × List Match × Option (List Match))) {L : List Match},
@@ -140,25 +140,22 @@ theorem foldl_state_shape : ∀ (sts : List (Name × List Match × Option (List 
       | some ms => exact hL.append (h _ List.mem_cons_self ms rfl))
     fun s hs => h s (List.mem_cons_of_mem _ hs)
 
-theorem Cut.Shaped.feed {c : Cut} (h : c.Shaped) : FeedShape c.feed :=
-  foldl_state_shape _ h.1 fun s hs => h.2.1 s (List.mem_filter.mp hs).1
-
-theorem Cut.Shaped.ownFeed {c : Cut} (h : c.Shaped) (N : List Match) : FeedShape (c.ownFeed N) :=
-  foldl_state_shape _ (h.2.2 _) fun s hs => h.2.1 s (List.mem_filter.mp hs).1
+theorem Cut.Shaped.feedAt {c : Cut} (h : c.Shaped) (seed : Match) : FeedShape (c.feedAt seed) :=
+  foldl_state_shape _ (h.2 seed) fun s hs => h.1 s (List.mem_filter.mp hs).1
 
 theorem Cut.Shaped.cutAt {c : Cut} (h : c.Shaped) {Q : List Match} (hQ : FeedShape Q) (dep : Cutting) (N : List Match) :
     FeedShape (cutAt dep c Q N) := by
   cases dep
   · exact hQ
-  · exact h.feed
-  · exact h.ownFeed N
+  · exact h.feedAt _
+  · exact h.feedAt _
 
 theorem Cut.Shaped.next {c : Cut} (h : c.Shaped) (ns : List Match) {st : Option (List Match)}
     (hst : ∀ ms, st = some ms → FeedShape ms) : (c.next ns st).Shaped :=
-  ⟨h.1, fun s hs ms he => by
+  ⟨fun s hs ms he => by
     rcases List.mem_append.mp hs with hs | hs
-    · exact h.2.1 s hs ms he
-    · simp at hs; subst hs; exact hst ms he, h.2.2⟩
+    · exact h.1 s hs ms he
+    · simp at hs; subst hs; exact hst ms he, h.2⟩
 
 theorem FeedShape.drop {Q : List Match} (h : FeedShape Q) (n : Nat) : FeedShape (Q.drop n) :=
   fun m hm => h m (List.mem_of_mem_drop hm)
@@ -171,8 +168,7 @@ mutual
     | X, P, before, m :: rest, hX, hP, F, hF => by
       rw [levelFeeds] at hF
       exact negFeeds_shape dep _ (fun Q hQ F hF => levelFeeds_shape dep k hk X Q _ rest hX hQ F hF) _ _ _
-        ⟨(hX.append fun x hx => hP x (List.mem_filter.mp hx).1).append (pathsOnly_paths _).shape, by simp [Cut.unit],
-          fun _ => (hX.append fun x hx => hP x (List.mem_filter.mp hx).1).append (pathsOnly_paths _).shape⟩
+        ⟨by simp [Cut.unit], fun _ => (hX.append fun x hx => hP x (List.mem_filter.mp hx).1).append (pathsOnly_paths _).shape⟩
         (hP.append (pathsOnly_paths _).shape) F hF
   termination_by _ _ _ ms => (sizeOf ms, 0)
   decreasing_by level_decreasing
@@ -198,7 +194,7 @@ mutual
 end
 
 /-- The feeds of a specification whose projection holds no child
-specification, cut either way. -/
+specification, whichever `Cutting`. -/
 def flatFeeds (dep : Cutting) (s : Specification) : List Specification :=
   feedsOf s (levelFeeds dep (fun P => [P]) [] [] [] s.matchList)
 
@@ -222,7 +218,7 @@ theorem projectionFeeds_shape (dep : Cutting) :
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
 
-/-- **Append-only.** Every feed, cut either way, has one level of negative
+/-- **Append-only.** Every feed, whichever `Cutting`, has one level of negative
 condition, over matches with only path conditions. -/
 theorem buildFeedsBy_feedShape (dep : Cutting) (s : Specification) : ∀ f ∈ buildFeedsBy dep s, FeedShape f.matchList := by
   intro f hf

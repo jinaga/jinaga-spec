@@ -87,21 +87,21 @@ theorem passes_of_block {τ : Env} {S : List Name} {m : Match} {B : List Match} 
 /-! ## What an excluding feed binds -/
 
 theorem walkCut_states : ∀ (c : Cut) (hist : List (List Match × Option (List Match))),
-    (walkCut c hist).base = c.base ∧
+    (walkCut c hist).host = c.host ∧ (walkCut c hist).baseOf = c.baseOf ∧
       (walkCut c hist).states.map (fun s => (s.2.1, s.2.2)) = c.states.map (fun s => (s.2.1, s.2.2)) ++ hist
   | c, [] => by simp [walkCut]
   | c, p :: hist => by
-    obtain ⟨h1, h2⟩ := walkCut_states (c.next p.1 p.2) hist
-    simp only [walkCut, List.foldl_cons] at h1 h2 ⊢
-    exact ⟨h1, by rw [h2]; simp [Cut.next]⟩
+    obtain ⟨h0, h1, h2⟩ := walkCut_states (c.next p.1 p.2) hist
+    simp only [walkCut, List.foldl_cons] at h0 h1 h2 ⊢
+    exact ⟨h0, h1, by rw [h2]; simp [Cut.next]⟩
 
 /-- The cut, after some of a unit's conditions are walked, is its base walked
 through some of their states. -/
 theorem cut_feed (c : Cut) (hc : c.states = []) (hist : List (List Match × Option (List Match))) :
-    ∃ L, (∀ p ∈ L, p ∈ hist) ∧ (walkCut c hist).feed = walkQ c.base L := by
-  obtain ⟨h1, h2⟩ := walkCut_states c hist
+    ∃ L, (∀ p ∈ L, p ∈ hist) ∧ (walkCut c hist).feed = walkQ (c.baseOf c.host) L := by
+  obtain ⟨h0, h1, h2⟩ := walkCut_states c hist
   rw [hc] at h2
-  refine ⟨_, fun p hp => ?_, by rw [Cut.feed, fold_state, h1]⟩
+  refine ⟨_, fun p hp => ?_, by rw [Cut.feed, Cut.feedAt, fold_state, h0, h1]⟩
   obtain ⟨s, hs, rfl⟩ := List.mem_map.1 hp
   have := List.mem_map_of_mem (f := fun s : Name × List Match × Option (List Match) => (s.2.1, s.2.2))
     (List.mem_filter.1 hs).1
@@ -133,10 +133,10 @@ theorem excluding_prefix : ∀ (X P before ms F : List Match), F ∈ levelFeeds 
     obtain ⟨hist, N, post', en, hw, hF⟩ := (mem_negFeeds_dep _ _ _ hne F).1 hF
     have hN : N ∈ negativesOf [z] := en ▸ List.mem_append_right _ (.head _)
     obtain ⟨L, hL, hfeed⟩ := cut_feed (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) z) rfl hist
-    simp only [cutAt, hfeed] at hF
+    simp only [cutAt, hfeed, show (Cut.unit X _ _ z).host = z from rfl] at hF
     generalize hK : (P ++ (Bs.map (·.2)).flatten).filter
       (fun x => (declaredMatches (needed z (before ++ Bs.map (·.1)))).contains x.unknown.name) = K
-    have hbase : walkQ (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) z).base L =
+    have hbase : walkQ ((Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) z).baseOf z) L =
         X ++ K ++ walkQ (level [z]) L := by
       rw [Cut.unit, ← hK]; exact walkQ_append _ _ (level_ne_nil z)
     rw [hbase] at hF

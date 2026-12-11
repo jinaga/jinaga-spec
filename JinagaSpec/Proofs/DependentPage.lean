@@ -292,7 +292,7 @@ mutual
       have hE := fun F hF => hR F ((mem_negFeeds_dep _ _ _ (by simp [level_ne_nil]) F).2 ⟨_, q.1.2, _, en, hw', hF⟩)
       have hsub : Sub ((walkCut (Cut.unit X P before m) (hs.map fun q => (q.1.2, q.2))).feed)
           (Cut.kept X P before m ++ walkQ (level [m]) ((hs.filter (keep ·.1.1.1)).map fun q => (q.1.2, q.2))) := by
-        rw [unit_feed ht' hs rfl, show (Cut.unit X P before m).base = Cut.kept X P before m ++ level [m] from rfl,
+        rw [unit_feed ht' hs rfl, show (Cut.unit X P before m).baseOf m = Cut.kept X P before m ++ level [m] from rfl,
           walkQ_append _ _ (level_ne_nil m)]
         refine (Sub.refl _).append (Sub.walkQ (Sub.refl _) (level_ne_nil m) (level_ne_nil m) ((List.Sublist.map _
           (filter_sublist_filter _ fun x hx hc => ?_))))
@@ -390,7 +390,7 @@ theorem excluding_backs : ∀ (X P ms : List Match), LevelCtx G0 X P [] ms →
       obtain ⟨T1, T2', ht, eT1, eT2⟩ := en'
       obtain ⟨t, T2, rfl, -, -⟩ := List.map_eq_cons_iff.1 eT2
       obtain ⟨hs1, h1, rfl⟩ := pair_up T1 hist eT1
-      rw [cutAt, unit_feed ht hs1 h1, show (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m).base =
+      rw [cutAt, unit_feed ht hs1 h1, show (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m).baseOf m =
         Cut.kept X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m ++ level [m] from rfl, walkQ_append _ _ (level_ne_nil m)]
       refine Backs.append (Backs.append (Backs.append hX ?_) ?_) (backs_paths (pathsOnly_paths _))
       · rw [keep_eq hy hu]

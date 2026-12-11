@@ -292,42 +292,47 @@ def holdersOf (ms : List Match) : List (Name × List Name) :=
   ((flatten ms).zip (priorMatches [] [] ms)).flatMap fun (x, e) => x.negatives.map fun _ => (x.unknown.name, e)
 
 /-- What an excluding feed at a negative condition of a unit holds before the
-condition's level (jinaga-spec#156). `base`: the level's context, the matches
-before the unit that it needs, with the states of their conditions, and the
-unit's matches. `holders`: for each condition of the unit still to walk, the
-match it is written on and the matches of the unit it depends on
-(`priorMatches`). `states`: each
-condition of the unit walked so far, with the match it is written on, its
-level, and its state: filtered (`none`) or restored, with what the
-restoration added. -/
+condition's level (jinaga-spec#156). `host`: the unit. `baseOf seed`: the
+level's context, the matches before the unit that `seed` needs, with the
+states of their conditions, and the unit's matches; the dependent cut's seed
+is the unit itself. `holders`: for each condition of the unit still to walk,
+the match it is written on and the matches of the unit it depends on
+(`priorMatches`). `states`: each condition of the unit walked so far, with
+the match it is written on, its level, and its state: filtered (`none`) or
+restored, with what the restoration added. -/
 structure Cut where
-  base : List Match
   holders : List (Name × List Name)
   states : List (Name × List Match × Option (List Match))
-  /-- The unit the cut is of. -/
   host : Match
-  /-- The base the cut would have if its unit needed only what `seed` needs:
-  `base` is `baseOf host`. Only the own-paths cut reads it (`Cut.ownFeed`). -/
   baseOf : Match → List Match
 
 /-- The cut of a unit `m` of a level, after the partial feed `P`, with the
 level's context `X` and its matches before the unit `before`: the context,
-the matches of `P` that the unit needs declare, and the unit's own. -/
+the matches of `P` that the seed needs declare, and the unit's own. -/
 def Cut.unit (X P before : List Match) (m : Match) : Cut :=
-  let baseOf := fun seed => X ++ P.filter (fun x => (declaredMatches (needed seed before)).contains x.unknown.name) ++ level [m]
-  ⟨baseOf m, holdersOf [m], [], m, baseOf⟩
+  ⟨holdersOf [m], [], m,
+    fun seed => X ++ P.filter (fun x => (declaredMatches (needed seed before)).contains x.unknown.name) ++ level [m]⟩
 
 /-- A condition's state, on a feed. -/
 def Cut.state (L : List Match) : Name × List Match × Option (List Match) → List Match
   | (_, ns, none) => addLast (.existential false (level ns)) L
   | (_, _, some ms) => L ++ ms
 
-/-- What the excluding feed at the next condition holds before its level:
-the base, then the state of each condition walked so far that is written on
-a match the condition's depends on (`priorMatches`). -/
-def Cut.feed (c : Cut) : List Match :=
-  let around := (c.holders.headD ("", [])).2
-  (c.states.filter fun s => around.contains s.1).foldl Cut.state c.base
+/-- The states the excluding feed at the next condition holds: those of the
+conditions walked so far that are written on a match the condition depends
+on (`priorMatches`). -/
+def Cut.held (c : Cut) : List (Name × List Match × Option (List Match)) :=
+  c.states.filter fun s => (c.holders.headD ("", [])).2.contains s.1
+
+/-- What the excluding feed at the next condition holds before its level,
+with the matches before the unit that `seed` needs: the base, then the
+states it holds. -/
+def Cut.feedAt (c : Cut) (seed : Match) : List Match :=
+  c.held.foldl Cut.state (c.baseOf seed)
+
+/-- What the excluding feed at the next condition holds before its level,
+cut at what the condition depends on: everything the unit needs. -/
+def Cut.feed (c : Cut) : List Match := c.feedAt c.host
 
 /-- The unit `m` as an excluding feed at one of its conditions holds it, cut
 at what that condition's own paths need (jinaga-spec#165 T16): the path
@@ -339,12 +344,11 @@ def Cut.seed (m : Match) (ns : List (List Match)) : Match :=
 
 /-- What the excluding feed at the condition `N` holds before its level, cut
 at what the condition's own paths need (jinaga-spec#165 T16, a candidate):
-`Cut.feed`, with only the matches before the unit that the unit's paths,
-`N` and the conditions whose states it holds need (`Cut.seed`), not those
-the unit needs only through its other negative conditions. -/
+only the matches before the unit that the unit's paths, `N` and the
+conditions whose states it holds need (`Cut.seed`), not those the unit
+needs only through its other negative conditions. -/
 def Cut.ownFeed (c : Cut) (N : List Match) : List Match :=
-  let kept := c.states.filter fun s => (c.holders.headD ("", [])).2.contains s.1
-  kept.foldl Cut.state (c.baseOf (Cut.seed c.host (N :: kept.map (·.2.1))))
+  c.feedAt (Cut.seed c.host (N :: c.held.map (·.2.1)))
 
 /-- Where an excluding feed is cut. -/
 inductive Cutting where

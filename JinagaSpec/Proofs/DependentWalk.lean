@@ -8,7 +8,7 @@ hands each feed that completes the level to its continuation. Which feeds
 complete it does not depend on the cut (`levelComp`, `negComp`): a unit's
 conditions are each filtered or restored, whatever the cut. So a walk's feeds
 are those it emits with no continuation, and those its continuation makes of
-each completion (`levelFeeds_mem`, `negFeeds_mem`), for either cut.
+each completion (`levelFeeds_mem`, `negFeeds_mem`), for any cut.
 -/
 namespace JinagaSpec
 

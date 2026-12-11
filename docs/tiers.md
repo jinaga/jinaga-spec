@@ -3163,15 +3163,16 @@ need instead, and proves what holds. Production is not switched.
   `.own`. `cutAt` gives the excluding feed: the feed so far, `Cut.feed`, or
   `Cut.ownFeed`. `writtenFeeds`, `buildFeeds` and `dependentFeeds` are
   unchanged (`buildFeedsBy .written`, `.dependent`).
-* `Cut` gains `host`, the unit, and `baseOf`: the base the cut would have
-  if the unit needed only what a given match needs. `Cut.unit` sets
-  `base := baseOf m`, so `Cut.feed` is unchanged.
+* `Cut`'s field `base` becomes `host`, the unit, and `baseOf seed`: the
+  context, the matches before the unit that `seed` needs, and the unit.
+  `Cut.feedAt c seed` folds the states the feed holds (`Cut.held`) over
+  `c.baseOf seed`. `Cut.feed c := c.feedAt c.host`, which is what it was.
 * `Cut.seed m ns` is the unit `m` with only the path conditions of its
   level (`level [m]`: its matches, its positive conditions joined) and the
-  negative conditions `ns`. `Cut.ownFeed c N` folds the kept states over
-  `c.baseOf (Cut.seed c.host (N :: kept))`: the context, the matches before
-  the unit that the unit's paths, the condition `N` (at every depth) and
-  the conditions whose states the feed keeps need, and the unit.
+  negative conditions `ns`. `Cut.ownFeed c N := c.feedAt (Cut.seed c.host
+  (N :: held))`: the context, the matches before the unit that the unit's
+  paths, the condition `N` (at every depth) and the conditions whose states
+  the feed holds need, and the unit.
 * `ownFeeds := buildFeedsBy .own`. Not production: `Specification.feeds`
   still reads `dependentFeeds`.
 
@@ -3206,8 +3207,9 @@ random screen found no graph where it fails. It was dropped, not adopted.
   in-scope labels scope the unit's level and, after it, the condition and
   the kept states. `LevelCtx.unit` discharges it for the dependent cut
   (seed `m`) and for the own cut (`Cut.seed`, `used_seed`,
-  `declared_seed`). `unit_kept` states the kept states once, and
-  `unit_feed` and `unit_ownFeed` follow from it.
+  `declared_seed`). `unit_kept` states the held states once,
+  `unit_feedAt` the feed at any seed, and `unit_feed` is it at the unit.
+  `Cut.Shaped.feedAt` and `Cut.WalksIn.feedAt` likewise serve every cut.
 * **No product in a tier** (`tierBy_own_linked`), **canonical**
   (`ownFeeds_canonical`, `s.Apart`), **labels once** (`ownFeeds_nodup`):
   corollaries of `tierBy_cut_linked`, `cutFeeds_canonical`,
@@ -3235,9 +3237,9 @@ the cover, page, defer, antitone, canonical, reorder and readKeys checks of
 the own cut on every feed vector; all hold, and theorem 5 fails exactly on
 the two vectors named. A random screen of 2 400 graphs over generated reads
 found no failing graph. The proofs of T7, T10 and T11 read the dependent
-cut's `Cut.feed` through `unit_feed`; the own cut's `unit_ownFeed` has the
-same shape with another seed, so the work is to restate their unit lemmas
-over a seed, as `LevelCtx.unitBy` does for cover.
+cut's `Cut.feed` through `unit_feed`, which is `unit_feedAt` at the unit;
+the own cut is `unit_feedAt` at another seed, so the work is to restate
+their unit lemmas over a seed, as `LevelCtx.unitBy` does for cover.
 
 ### Admissions, and their cost
 
@@ -3271,7 +3273,12 @@ over a seed, as `LevelCtx.unitBy` does for cover.
   naming the given `p1`. The dependent cut keeps `u1`, which joins `p1` and
   `p2`; the own cut keeps only `u2` and the condition. Such a condition is
   outside the tiers (no tier accepts it, so `tierBy_own_linked` does not
-  apply). Whether production binds these reads was not measured. Over the
+  apply). The products are on the read renamed, unplaced; on the placed
+  feed form, which production cuts, the own feeds of these 5 reads are
+  joined wherever the dependent ones are. Bound under production and the
+  own cut: 2 (seed 2 #77, seed 4 #224); bound under the own cut only: 1
+  (seed 4 #326, a gain); bound under neither: 2 (seed 5 #14, seed 6 #171).
+  No read is lost. This measures binding, not admission. Over the
   random feed-spec screen (6 seeds), reads with a product feed: 219
   dependent, 226 own.
 * Cost: the number of feeds never changes (an excluding feed is cut
@@ -3294,8 +3301,9 @@ unchanged.
   the bridge to jinaga.js's cut. Switching needs jinaga.js and
   jinaga-server to cut the same way, or a replacement for theorem 5.
 * Conditions that name a given and not their host (above) can make an own
-  feed a product where the dependent one is joined. They are outside the
-  tiers; a switch would refuse such a read if production binds it.
+  feed a product where the dependent one is joined, on the unplaced form.
+  On the placed feed form none of the 5 found does; that placement always
+  joins them is not proved.
 
 ## The expression record
 

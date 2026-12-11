@@ -57,8 +57,7 @@ theorem ite_filter {c : Bool} {X Y : List (List Match)} (hX : c = true → X = Y
 /-- What a cut holds walks a successor edge only if the feed so far does:
 its base, and what each condition it restored added. -/
 def Cut.WalksIn (c : Cut) (Q : List Match) : Prop :=
-  (walksSuccessor c.base → walksSuccessor Q) ∧
-    (∀ s ∈ c.states, ∀ ms, s.2.2 = some ms → walksSuccessor ms → walksSuccessor Q) ∧
+  (∀ s ∈ c.states, ∀ ms, s.2.2 = some ms → walksSuccessor ms → walksSuccessor Q) ∧
     ∀ seed, walksSuccessor (c.baseOf seed) → walksSuccessor Q
 
 theorem walksSuccessor_foldl_state : ∀ (sts : List (Name × List Match × Option (List Match))) (L : List Match),
@@ -74,24 +73,18 @@ theorem walksSuccessor_foldl_state : ∀ (sts : List (Name × List Match × Opti
         exact h.imp id fun h => ⟨_, List.mem_cons_self .., ms, rfl, h⟩
     · exact .inr ⟨s, List.mem_cons_of_mem _ hs, h⟩
 
-theorem Cut.WalksIn.feed {c : Cut} {Q : List Match} (h : c.WalksIn Q) (hc : walksSuccessor c.feed) :
-    walksSuccessor Q := by
+theorem Cut.WalksIn.feedAt {c : Cut} {Q : List Match} (h : c.WalksIn Q) (seed : Match)
+    (hc : walksSuccessor (c.feedAt seed)) : walksSuccessor Q := by
   rcases walksSuccessor_foldl_state _ _ hc with hb | ⟨s, hs, ms, he, hw⟩
-  · exact h.1 hb
-  · exact h.2.1 s (List.mem_filter.mp hs).1 ms he hw
-
-theorem Cut.WalksIn.ownFeed {c : Cut} {Q : List Match} (h : c.WalksIn Q) (N : List Match)
-    (hc : walksSuccessor (c.ownFeed N)) : walksSuccessor Q := by
-  rcases walksSuccessor_foldl_state _ _ hc with hb | ⟨s, hs, ms, he, hw⟩
-  · exact h.2.2 _ hb
-  · exact h.2.1 s (List.mem_filter.mp hs).1 ms he hw
+  · exact h.2 seed hb
+  · exact h.1 s (List.mem_filter.mp hs).1 ms he hw
 
 theorem Cut.WalksIn.next {c : Cut} {Q Q' : List Match} (h : c.WalksIn Q) (hQ : walksSuccessor Q → walksSuccessor Q')
     (ns : List Match) {st : Option (List Match)} (hst : ∀ ms, st = some ms → walksSuccessor ms → walksSuccessor Q') :
     (c.next ns st).WalksIn Q' := by
-  refine ⟨fun hb => hQ (h.1 hb), fun s hs ms he hw => ?_, fun seed hb => hQ (h.2.2 seed hb)⟩
+  refine ⟨fun s hs ms he hw => ?_, fun seed hb => hQ (h.2 seed hb)⟩
   rcases List.mem_append.mp hs with hs | hs
-  · exact hQ (h.2.1 s hs ms he hw)
+  · exact hQ (h.1 s hs ms he hw)
   · simp at hs; subst hs; exact hst ms he hw
 
 /-- What the excluding feed holds before its level walks a successor edge
@@ -100,8 +93,8 @@ theorem Cut.WalksIn.cut {c : Cut} {Q : List Match} (h : c.WalksIn Q) (dep : Cutt
     walksSuccessor (cutAt dep c Q N) → walksSuccessor Q := by
   cases dep
   · exact id
-  · exact h.feed
-  · exact h.ownFeed N
+  · exact h.feedAt _
+  · exact h.feedAt _
 
 theorem walksSuccessor_of_sub {a b : List Match} (h : ∀ x ∈ a, x ∈ b) (ha : walksSuccessor a) : walksSuccessor b := by
   obtain ⟨x, hx, e⟩ := List.any_eq_true.mp ha
@@ -129,14 +122,12 @@ mutual
         (fun Q => levelWalk dep k' kg X Q (before ++ [m]) rest) (kg || deepWalks rest)
         (Cut.unit X P before m)
         (P ++ level [m]) (negativesOf [m])
-        (have hb : ∀ seed, walksSuccessor ((Cut.unit X P before m).baseOf seed) → walksSuccessor (P ++ level [m]) :=
-          fun seed h => by
-            simp only [Cut.unit, walksSuccessor_append, Bool.or_eq_true] at h
-            rcases h with (h | h) | h
-            · exact hP (hX h)
-            · exact hP (walksSuccessor_of_sub (fun x hx => (List.mem_filter.mp hx).1) h)
-            · rw [walksSuccessor_append, h, Bool.or_true]
-         ⟨hb m, by simp [Cut.unit], hb⟩)
+        ⟨by simp [Cut.unit], fun seed h => by
+          simp only [Cut.unit, walksSuccessor_append, Bool.or_eq_true] at h
+          rcases h with (h | h) | h
+          · exact hP (hX h)
+          · exact hP (walksSuccessor_of_sub (fun x hx => (List.mem_filter.mp hx).1) h)
+          · rw [walksSuccessor_append, h, Bool.or_true]⟩
         fun Q hQ => by
           obtain ⟨i1, i2⟩ := levelWalk_eq dep k k' kg X Q (before ++ [m]) rest (fun h => hQ (hP (hX h)))
             fun Q' hQ' => hk Q' fun h => hQ' (hQ (hP h))

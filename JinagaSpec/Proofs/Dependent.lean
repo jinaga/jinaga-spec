@@ -269,12 +269,12 @@ theorem unitComp_nonempty (m : Match) : ∃ B, B ∈ unitComp m :=
     obtain ⟨_, _, rfl⟩ := List.mem_map.1 hp; exact .inl rfl, rfl⟩⟩
 
 theorem walkCut_eq : ∀ (c : Cut) (hist : List (List Match × Option (List Match))), hist.length ≤ c.holders.length →
-    walkCut c hist = ⟨c.base, c.holders.drop hist.length,
+    walkCut c hist = ⟨c.holders.drop hist.length,
       c.states ++ (c.holders.zip hist).map (fun z => (z.1.1, z.2.1, z.2.2)), c.host, c.baseOf⟩
   | c, [], _ => by simp [walkCut]
-  | ⟨base, [], states, _, _⟩, _ :: _, hl => by simp at hl
-  | ⟨base, h :: H, states, host, baseOf⟩, p :: hist, hl => by
-    have ih := walkCut_eq ⟨base, H, states ++ [(h.1, p.1, p.2)], host, baseOf⟩ hist (by simpa using hl)
+  | ⟨[], states, _, _⟩, _ :: _, hl => by simp at hl
+  | ⟨h :: H, states, host, baseOf⟩, p :: hist, hl => by
+    have ih := walkCut_eq ⟨H, states ++ [(h.1, p.1, p.2)], host, baseOf⟩ hist (by simpa using hl)
     simp only [walkCut, List.foldl_cons, Cut.next, List.headD_cons, List.tail_cons] at ih ⊢
     rw [ih]; simp
 
@@ -301,13 +301,13 @@ theorem unit_kept {X P before : List Match} {m : Match} {T1 T2 : List ((Name × 
     {t : (Name × List Name) × List Match} (ht : unitTrips [m] = T1 ++ t :: T2)
     (hs1 : List (((Name × List Name) × List Match) × Option (List Match))) (h1 : hs1.map (·.1) = T1) :
     let c := walkCut (Cut.unit X P before m) (hs1.map fun q => (q.1.2, q.2))
-    c.states.filter (fun s => (c.holders.headD ("", [])).2.contains s.1) =
-      (hs1.filter fun q => t.1.2.contains q.1.1.1).map (fun q => (q.1.1.1, q.1.2, q.2)) ∧
+    c.held = (hs1.filter fun q => t.1.2.contains q.1.1.1).map (fun q => (q.1.1.1, q.1.2, q.2)) ∧
     c.host = m ∧ c.baseOf = (Cut.unit X P before m).baseOf := by
   have hh : (Cut.unit X P before m).holders = (T1 ++ t :: T2).map (·.1) := by rw [Cut.unit, holdersOf_eq, ht]
   have hs : (Cut.unit X P before m).states = [] := rfl
   have hm : (Cut.unit X P before m).host = m := rfl
   generalize Cut.unit X P before m = c at hh hs hm ⊢
+  simp only [Cut.held]
   rw [walkCut_eq _ _ (by rw [hh]; simp [← h1])]
   have hz : ∀ (hs1 : List (((Name × List Name) × List Match) × Option (List Match))) (R : List (Name × List Name)),
       ((hs1.map (·.1.1)) ++ R).zip (hs1.map fun q => (q.1.2, q.2)) = hs1.map fun q => (q.1.1, (q.1.2, q.2)) := by
@@ -320,28 +320,25 @@ theorem unit_kept {X P before : List Match} {m : Match} {T1 T2 : List ((Name × 
   rw [show (Prod.fst ∘ Prod.fst : _ → Name × List Name) = (·.1.1) from rfl, hz]
   simp [List.filter_map, Function.comp_def]
 
-/-- **The excluding feed at a unit's condition**: the cut's base, then the
-state of each condition walked before it on a match it depends on. -/
+/-- **The excluding feed at a unit's condition**, for any seed: the cut's
+base at the seed, then the state of each condition walked before it on a
+match it depends on. -/
+theorem unit_feedAt {X P before : List Match} {m : Match} {T1 T2 : List ((Name × List Name) × List Match)}
+    {t : (Name × List Name) × List Match} (ht : unitTrips [m] = T1 ++ t :: T2)
+    (hs1 : List (((Name × List Name) × List Match) × Option (List Match))) (h1 : hs1.map (·.1) = T1) (seed : Match) :
+    (walkCut (Cut.unit X P before m) (hs1.map fun q => (q.1.2, q.2))).feedAt seed =
+      walkQ ((Cut.unit X P before m).baseOf seed) ((hs1.filter fun q => t.1.2.contains q.1.1.1).map fun q => (q.1.2, q.2)) := by
+  obtain ⟨hk, -, hb⟩ := unit_kept (X := X) (P := P) (before := before) ht hs1 h1
+  rw [Cut.feedAt, hk, hb, fold_state, List.map_map]; rfl
+
+/-- **The excluding feed at a unit's condition**, cut at what it depends on:
+`unit_feedAt` at the unit. -/
 theorem unit_feed {X P before : List Match} {m : Match} {T1 T2 : List ((Name × List Name) × List Match)}
     {t : (Name × List Name) × List Match} (ht : unitTrips [m] = T1 ++ t :: T2)
     (hs1 : List (((Name × List Name) × List Match) × Option (List Match))) (h1 : hs1.map (·.1) = T1) :
     (walkCut (Cut.unit X P before m) (hs1.map fun q => (q.1.2, q.2))).feed =
-      walkQ (Cut.unit X P before m).base ((hs1.filter fun q => t.1.2.contains q.1.1.1).map fun q => (q.1.2, q.2)) := by
-  have hb : (walkCut (Cut.unit X P before m) (hs1.map fun q => (q.1.2, q.2))).base = (Cut.unit X P before m).base := by
-    rw [walkCut_eq _ _ (by rw [Cut.unit, holdersOf_eq, ht]; simp [← h1])]
-  rw [Cut.feed, (unit_kept ht hs1 h1).1, hb, fold_state, List.map_map]; rfl
-
-/-- **The excluding feed at a unit's condition, cut at what its own paths
-need**: the base at what the unit's paths, the condition and the conditions
-whose states it holds need, then those states. -/
-theorem unit_ownFeed {X P before : List Match} {m : Match} {T1 T2 : List ((Name × List Name) × List Match)}
-    {t : (Name × List Name) × List Match} (ht : unitTrips [m] = T1 ++ t :: T2)
-    (hs1 : List (((Name × List Name) × List Match) × Option (List Match))) (h1 : hs1.map (·.1) = T1) (N : List Match) :
-    (walkCut (Cut.unit X P before m) (hs1.map fun q => (q.1.2, q.2))).ownFeed N =
-      walkQ ((Cut.unit X P before m).baseOf (Cut.seed m (N :: (hs1.filter fun q => t.1.2.contains q.1.1.1).map (·.1.2))))
-        ((hs1.filter fun q => t.1.2.contains q.1.1.1).map fun q => (q.1.2, q.2)) := by
-  obtain ⟨hk, hm, hb⟩ := unit_kept (X := X) (P := P) (before := before) ht hs1 h1
-  rw [Cut.ownFeed]; simp only [hk, hm, hb, fold_state, List.map_map]; rfl
+      walkQ ((Cut.unit X P before m).baseOf m) ((hs1.filter fun q => t.1.2.contains q.1.1.1).map fun q => (q.1.2, q.2)) := by
+  rw [Cut.feed, (unit_kept (X := X) (P := P) (before := before) ht hs1 h1).2.1, unit_feedAt ht hs1 h1]
 
 /-! ## The excluding feeds of a level written again -/
 

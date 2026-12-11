@@ -147,33 +147,35 @@ const holdersOf = (matches: Match[]): [string, string[]][] => {
 
 /**
  * What an excluding feed at a unit's negative condition holds before the
- * condition's level (`Cut`): `base`, the level's context, the matches the
- * unit needs with their conditions' states, and the unit's matches; the
- * matches the conditions still to walk are written on, with the matches
- * they depend on; and the unit's conditions walked so far, each with the match it is
- * written on and its state: filtered (`undefined`) or restored, with what the
- * restoration added.
+ * condition's level (`Cut`): the unit (`host`); `baseOf(seed)`, the level's
+ * context, the matches before the unit that `seed` needs with their
+ * conditions' states, and the unit's matches; the matches the conditions
+ * still to walk are written on, with the matches they depend on; and the
+ * unit's conditions walked so far, each with the match it is written on and
+ * its state: filtered (`undefined`) or restored, with what the restoration
+ * added.
  */
 type State = [string, Match[], Match[] | undefined];
-type Cut = {
-    base: Match[]; holders: [string, string[]][]; states: State[];
-    /** The unit the cut is of, and the base the cut has if the unit needed only what `seed` needs (`Cut.host`, `Cut.baseOf`). */
-    host: Match; baseOf: (seed: Match) => Match[];
-};
+type Cut = { holders: [string, string[]][]; states: State[]; host: Match; baseOf: (seed: Match) => Match[] };
 
 /** A condition's state, on what an excluding feed holds so far (`Cut.state`). */
 const cutState = (feed: Match[], [, ns, restored]: State): Match[] =>
     restored === undefined ? addLast({ type: "existential", exists: false, matches: level(ns) }, feed) : [...feed, ...restored];
 
 /**
- * An excluding feed at the next condition holds the base, then the state of
- * each condition walked so far that is written on a match this
- * condition's depends on (`Cut.feed`).
+ * The states the excluding feed at the next condition holds: those of the
+ * conditions walked so far written on a match it depends on (`Cut.held`).
  */
-const cutFeed = (c: Cut): Match[] => {
+const cutHeld = (c: Cut): State[] => {
     const around = (c.holders[0] ?? ["", []])[1];
-    return c.states.filter(([h]) => around.includes(h)).reduce(cutState, c.base);
+    return c.states.filter(([h]) => around.includes(h));
 };
+
+/** The base at `seed`, then the states held (`Cut.feedAt`). */
+const cutFeedAt = (c: Cut, seed: Match): Match[] => cutHeld(c).reduce(cutState, c.baseOf(seed));
+
+/** Cut at what the condition depends on: everything the unit needs (`Cut.feed`). */
+const cutFeed = (c: Cut): Match[] => cutFeedAt(c, c.host);
 
 /**
  * The unit `m` as an excluding feed at one of its conditions holds it, cut at
@@ -190,11 +192,8 @@ const cutSeed = (m: Match, ns: Match[][]): Match => ({
  * what the condition's own paths need (`Cut.ownFeed`, a candidate): the base at
  * what the unit's paths, `N` and the conditions whose states it holds need.
  */
-const cutOwnFeed = (c: Cut, N: Match[]): Match[] => {
-    const around = (c.holders[0] ?? ["", []])[1];
-    const kept = c.states.filter(([h]) => around.includes(h));
-    return kept.reduce(cutState, c.baseOf(cutSeed(c.host, [N, ...kept.map(([, ns]) => ns)])));
-};
+const cutOwnFeed = (c: Cut, N: Match[]): Match[] =>
+    cutFeedAt(c, cutSeed(c.host, [N, ...cutHeld(c).map(([, ns]) => ns)]));
 
 /** The cut after the next condition, in the state `restored` (`Cut.next`). */
 const cutNext = (c: Cut, ns: Match[], restored: Match[] | undefined): Cut =>
@@ -248,7 +247,7 @@ function* levelWalk(dependent: Cutting, k: Walk, kg: boolean, X: Match[], P: Mat
         const keep = needed(seed, before).flatMap(h => declaredMatches([h]));
         return [...X, ...P.filter(x => keep.includes(x.unknown.name)), ...level([m])];
     };
-    const cut: Cut = { base: baseOf(m), holders: holdersOf([m]), states: [], host: m, baseOf };
+    const cut: Cut = { holders: holdersOf([m]), states: [], host: m, baseOf };
     yield* negWalk(dependent, Q => levelWalk(dependent, k, kg, X, Q, [...before, m], rest), kg || deepWalks(rest), cut, [...P, ...level([m])], negativesOf([m]));
 }
 
@@ -297,7 +296,7 @@ export const asFeed = (given: { label: Label }[], matches: Match[]): Specificati
 
 /**
  * The feeds of a specification, with no check of its input, lazily, as the
- * walk yields them, cut either way (`walkFeedsBy`).
+ * walk yields them, whichever `Cutting` (`walkFeedsBy`).
  */
 export function* walkFeedsBy(dependent: Cutting, specification: Specification): Generator<Specification> {
     for (const matches of walk(dependent, specification)) yield asFeed(specification.given, matches);

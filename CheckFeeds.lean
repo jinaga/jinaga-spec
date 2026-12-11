@@ -421,31 +421,27 @@ mutual
 end
 
 def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) (after : List Match) : Cut :=
-  let baseOf := fun seed =>
-    X ++ P.filter (fun x => (declaredMatches (needed seed before)).contains x.unknown.name) ++ level [m]
-  if mu.wholeLevel then ⟨X ++ level (before ++ m :: after), (holdersOf [m]).map fun (h, _) => (h, []), [], m, baseOf⟩ else
-  let ns := if mu.keepsBefore then before else if mu.transitive then needed m before else before.filter m.needs
-  let kept := if mu.keepsStates then (P.filter fun x => (declaredMatches ns).contains x.unknown.name)
-    else (P.filter fun x => (names (flatten ns)).contains x.unknown.name).map Match.paths
+  if mu.wholeLevel then ⟨(holdersOf [m]).map fun (h, _) => (h, []), [], m, fun _ => X ++ level (before ++ m :: after)⟩ else
+  let ns := fun seed => if mu.keepsBefore then before else if mu.transitive then needed seed before else before.filter seed.needs
+  let kept := fun seed => if mu.keepsStates then (P.filter fun x => (declaredMatches (ns seed)).contains x.unknown.name)
+    else (P.filter fun x => (names (flatten (ns seed))).contains x.unknown.name).map Match.paths
   let holders := if mu.keepsNeededInUnit then holdersOf [m] else
     ((flatten [m]).zip (enclosingMatches (!mu.keepsEnclosing) [] [m])).flatMap fun (x, e) => x.negatives.map fun _ => (x.unknown.name, e)
-  ⟨X ++ kept ++ level [m], holders, [], m, baseOf⟩
+  ⟨holders, [], m, fun seed => X ++ kept seed ++ level [m]⟩
 
 /-- `Cut.ownFeed` with the rule `mu` changes. -/
 def DepMutant.ownFeed (mu : DepMutant) (c : Cut) (N : List Match) : List Match :=
-  let kept := c.states.filter fun s => (c.holders.headD ("", [])).2.contains s.1
   let cond := fun n => if mu.ownDeep then n else level n
-  let seed : Match := .mk c.host.unknown ((if mu.ownHostPaths then (level [c.host]).flatMap (·.conditions) else []) ++
-    ((cond N :: if mu.ownStates then kept.map (cond ·.2.1) else []).map (.existential false ·)))
-  kept.foldl Cut.state (c.baseOf seed)
+  c.feedAt (.mk c.host.unknown ((if mu.ownHostPaths then (level [c.host]).flatMap (·.conditions) else []) ++
+    ((cond N :: if mu.ownStates then c.held.map (cond ·.2.1) else []).map (.existential false ·))))
 
 /-- What the excluding feed at the cut's next condition holds before its
 level; `um` names the unit's matches. -/
 def DepMutant.feed (mu : DepMutant) (c : Cut) (um : List Name) : List Match :=
   let (h, around) := c.holders.headD ("", [])
-  if mu.keepsAllStates then c.states.foldl Cut.state c.base
+  if mu.keepsAllStates then c.states.foldl Cut.state (c.baseOf c.host)
   else if mu.keepsUnit then c.feed
-  else { c with base := c.base.filter fun x =>
+  else { c with baseOf := fun seed => (c.baseOf seed).filter fun x =>
     !um.contains x.unknown.name || x.unknown.name == h || around.contains x.unknown.name }.feed
 
 mutual

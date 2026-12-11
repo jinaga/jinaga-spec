@@ -525,7 +525,7 @@ theorem LevelCtx.unit {G0 : List Name} {X P before : List Match} {m : Match} {po
     refine ⟨scoped_level hmA, fun n hn => scoped_negativesOf hmA (hNin n ?_)⟩
     simpa [List.map_map, Function.comp_def] using hn
   | own =>
-    rw [cutAt, unit_ownFeed ht hs1 h1]
+    rw [cutAt, Cut.ownFeed, (unit_kept ht hs1 h1).1, (unit_kept ht hs1 h1).2.1, unit_feedAt ht hs1 h1, List.map_map]
     refine h.unitBy en hw hsub (S := Cut.seed m _) rfl (fun _ h => declared_seed hNin h) fun A hA => ?_
     refine ⟨scopedMatches_shrink _ _ A (scoped_level hm) fun x hx hxs => hA x (used_seed (.inl hx)) hxs,
       fun n hn => scopedMatches_shrink _ _ _ (scoped_negativesOf hm (hNin n ?_)) fun x hx hxs => ?_⟩

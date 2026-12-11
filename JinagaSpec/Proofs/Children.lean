@@ -114,7 +114,7 @@ theorem segments_ne_nil (p : Projection) : p.segments ≠ [] := by
   rw [Projection.segments]; exact List.cons_ne_nil _ _
 
 /-- **Going on to a projection's feeds is going on through the matches of each
-child specification of any of its paths**, either cut, each child's walk with
+child specification of any of its paths**, any cut, each child's walk with
 the feed it starts from as its context. -/
 theorem mem_projectionFeedsBy (dep : Cutting) : ∀ (p : Projection) (Q F : List Match),
     F ∈ projectionFeeds dep p Q ↔ ∃ x ∈ p.segments, F ∈ segK dep (fun P => [P]) x.1 Q
@@ -160,7 +160,7 @@ theorem mem_feedsOf {s : Specification} {Fs : List (List Match)} {α : Type} {X 
   · rintro ⟨⟨F, ⟨x, hx, hF⟩, rfl⟩, ht⟩; exact ⟨x, hx, ⟨F, hF, rfl⟩, ht⟩
   · rintro ⟨x, hx, ⟨F, hF, rfl⟩, ht⟩; exact ⟨⟨F, ⟨x, hx, hF⟩, rfl⟩, ht⟩
 
-/-- The walk of a specification, either cut, is the walk through its matches,
+/-- The walk of a specification, any cut, is the walk through its matches,
 then the matches of each child specification on a path of its projection,
 each walked with the feed it starts from as its context. -/
 theorem mem_walk (dep : Cutting) (s : Specification) (F : List Match) :
@@ -307,7 +307,7 @@ theorem reads_congr {g g' : Graph} (p : Projection) (ms : List Match) (env : Env
 section Top
 variable {g : Graph} {B : List Fact}
 
-/-- **The feeds cover each descendant, either cut**: every descendant has on
+/-- **The feeds cover each descendant, any cut**: every descendant has on
 `g` the solutions it has on `g ++ B`, for a cut at which each excluding feed
 covers its condition (`CutInv`), and each feed of whose walk is rooted and
 binds each of its labels once. No given need be held. -/
@@ -328,7 +328,7 @@ theorem feedsBy_descendants {s : Specification} {dep : Cutting} (hwf : ∀ d ∈
   exact walk_cover (hwf _ hdy).inScope ⟨hd _ hdy, wellNamed_declared _ _ (hwf _ hdy).wellNamed⟩ hf henv I hC
     (fun F hF => (mem_walk dep s F).2 ⟨y, hy, hF⟩) hall
 
-/-- **The feeds cover the specification, either cut**: as `feeds_cover`, for a
+/-- **The feeds cover the specification, any cut**: as `feeds_cover`, for a
 cut at which each excluding feed covers its condition (`CutInv`), and each
 feed of whose walk is rooted and binds each of its labels once. -/
 theorem feedsBy_cover {s : Specification} {dep : Cutting} (hwf : ∀ d ∈ s.descendants, WellFormed d)

@@ -139,7 +139,7 @@ theorem Specification.collapse_erase (s : Specification) : s.erase.collapse = s.
 theorem Specification.collapsed_erase (s : Specification) : s.erase.collapsed = s.collapsed.erase := by
   rw [Specification.collapsed, Specification.collapsed, withDistinctLabels_erase, Specification.collapse_erase]
 
-/-- Feeds, either cut, ignore fact, field and hash projections. -/
+/-- Feeds, any cut, ignore fact, field and hash projections. -/
 theorem buildFeedsBy_erase (dep : Cutting) (s : Specification) : buildFeedsBy dep s.erase = buildFeedsBy dep s := by
   have h := funext (Projection.projectionFeeds_erase dep s.projection)
   simp only [buildFeedsBy, Specification.erase, h]; rfl

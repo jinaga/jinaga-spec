@@ -1066,7 +1066,6 @@ mutual
     | c, Q, [], hQ, hR, _, F, hF => by rw [negFeeds] at hF; exact hk Q hQ hR F hF
     | c, Q, ns :: rest, hQ, hR, hn, F, hF => by
       rw [negFeeds] at hF
-      simp only [Bool.false_eq_true, ↓reduceIte] at hF
       obtain ⟨T, hT, hTQ, hns⟩ := hn ns (List.mem_cons_self ..)
       have hE : Hooked [] (Q ++ level ns) :=
         (hooked_append _ _ _).2 ⟨hQ, by simpa using hns.hooked (fun e => absurd e hT) hTQ⟩
