@@ -390,6 +390,15 @@ def retractedNotes : Specification :=
            notExists [unknown "y" "Undo" [path [r "retract" "Retract"] "x"]]]]]]]]
     (.composite [.fact "queue" "q", .fact "message" "m"])
 
+/-- The feed cases on which production sends facts a revoked or excluded row
+should withhold, and which `Withholds` as stated approves (jinaga-spec#165,
+T18, from the re-review): a known production leak each, pending the user's
+decision. A vector marks them (`withholdLeak`), so that a `withholds` of
+`true` there is not read as passing the requirement. -/
+def withholdLeaks : List String :=
+  ["withhold-product-deleted-document", "withhold-frozen-group", "withhold-closed-group-item",
+   "withhold-revoked-grant-on-the-match"]
+
 def feedCases : List FeedCase := [
   { name := "hidden-comment-in-a-folder"
     description := "A group's folders, their documents, and each document's comments unless hidden (jinaga-spec#156). The comment names only its document, and the document its folder: cut at what the hiding depends on, its excluding feed holds the folder too, through the document. A cut that keeps only the matches the comment names leaves the document's folder unbound, a feed no writing of the read has."
@@ -565,6 +574,64 @@ def feedCases : List FeedCase := [
     givens := [("s", 0)]
     graph := [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨2, "Cancelled", [("order", 1)]⟩,
       ⟨3, "Hold", [("order", 1)]⟩] },
+  { name := "withhold-product-deleted-document"
+    description := "Known production leak, pending the user's decision (jinaga-spec#165, T18, from the re-review). `withhold-product-revoked-membership` with a deletion on the document: a company's projects, their documents unless deleted, and the user's memberships of them unless revoked. The membership is revoked and the document deleted, so the read has no result. A row of the read guards the document by the revocation, but the deletion's witness context binds the project and the document only, guarded by nothing the document needs, so the statement reaches the document and its deletion and approves sending them. Production's feed for the deletion, {p, d, x}, sends the project, the document and its deletion, [2, 5, 6], whether the membership is revoked, as here, or absent. Edge 2's guarantee holds only while the partner match, the document, has no negative condition of its own. `moved` writes the membership first."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("c", "Company"), ("u", "User")]
+      [unknown "p" "Project" [path [r "company" "Company"] "c"],
+       unknown "d" "Document" [path [r "project" "Project"] "p",
+         notExists [unknown "y" "Deleted" [path [r "document" "Document"] "d"]]],
+       unknown "m" "Membership" [path [r "project" "Project"] "p", path [r "user" "User"] "u",
+         notExists [unknown "x" "Revoked" [path [r "membership" "Membership"] "m"]]]]
+      (fact "d")
+    givens := [("c", 0), ("u", 1)]
+    graph := [⟨0, "Company", []⟩, ⟨1, "User", []⟩, ⟨2, "Project", [("company", 0)]⟩,
+      ⟨3, "Membership", [("project", 2), ("user", 1)]⟩, ⟨4, "Revoked", [("membership", 3)]⟩,
+      ⟨5, "Document", [("project", 2)]⟩, ⟨6, "Deleted", [("document", 5)]⟩]
+    moved := some <| spec [("c", "Company"), ("u", "User")]
+      [unknown "p" "Project" [path [r "company" "Company"] "c"],
+       unknown "m" "Membership" [path [r "project" "Project"] "p", path [r "user" "User"] "u",
+         notExists [unknown "x" "Revoked" [path [r "membership" "Membership"] "m"]]],
+       unknown "d" "Document" [path [r "project" "Project"] "p",
+         notExists [unknown "y" "Deleted" [path [r "document" "Document"] "d"]]]]
+      (fact "d") },
+  { name := "withhold-frozen-group"
+    description := "Known production leak, pending the user's decision (jinaga-spec#165, T18, from the re-review). A group's folders unless the group is frozen, and its documents unless removed. The group is frozen, so the read has no result. Placement lifts the freeze, which names only the given, onto a gate; the row guards the document by it, but the removal's witness context, {d, x}, is guarded by nothing, so the statement reaches the document and its removal. Production's feed for the removal, {d, x}, sends them, [3, 4]. The given-condition guarantee holds only while the item has no negative condition of its own."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Folder" [path [r "group" "Group"] "g",
+         notExists [unknown "z" "Frozen" [path [r "group" "Group"] "g"]]],
+       unknown "d" "Document" [path [r "group" "Group"] "g",
+         notExists [unknown "x" "Removed" [path [r "document" "Document"] "d"]]]]
+      (fact "d")
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Frozen", [("group", 0)]⟩,
+      ⟨3, "Document", [("group", 0)]⟩, ⟨4, "Removed", [("document", 3)]⟩] },
+  { name := "withhold-closed-group-item"
+    description := "Known production leak, pending the user's decision (jinaga-spec#165, T18, from the re-review). A group's items unless removed, given the group unless closed: `given g [!E Closed(g)]`, reduced without a gate (`reduceGivenConditions`), which is the specification here. The group is closed, so the read has no result. The gate match `given` carries the closure and is in the row, but the removal's witness context, {i, x}, is guarded by nothing, so the statement reaches the item and its removal. The dependent cut of the placed form, production's, sends them, [2, 3]. Through T3's gate (`gated`) every match names the gate and the item is not reached. Edge 1's guarantee for the reduced form holds only while the item has no negative condition of its own."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("g", "Group")]
+      [unknown "given" "Group" [path [] "g",
+         notExists [unknown "z" "Closed" [path [r "group" "Group"] "g"]]],
+       unknown "i" "Item" [path [r "group" "Group"] "g",
+         notExists [unknown "x" "Removed" [path [r "item" "Item"] "i"]]]]
+      (fact "i")
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Closed", [("group", 0)]⟩,
+      ⟨2, "Item", [("group", 0)]⟩, ⟨3, "Removed", [("item", 2)]⟩] },
+  { name := "withhold-revoked-grant-on-the-match"
+    description := "Known production leak, pending the user's decision (jinaga-spec#165, T18, from the re-review). A project's documents that the user has access to, unless the access is revoked, and unless deleted. The only access is revoked, so the read has no result. The deletion's witness context binds the document and its access, guarded by nothing it needs, not by the revocation, which is a condition of the access inside the positive condition. So the statement reaches the document, the access and the deletion, and production's feed for the deletion, {d, a, x}, sends them, [2, 3, 5]: a document's facts to a user whose grant is revoked."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("p", "Project"), ("u", "User")]
+      [unknown "d" "Document" [path [r "project" "Project"] "p",
+         exists' [unknown "a" "Access" [path [r "document" "Document"] "d", path [r "user" "User"] "u",
+           notExists [unknown "q" "Revoked" [path [r "access" "Access"] "a"]]]],
+         notExists [unknown "x" "Deleted" [path [r "document" "Document"] "d"]]]]
+      (fact "d")
+    givens := [("p", 0), ("u", 1)]
+    graph := [⟨0, "Project", []⟩, ⟨1, "User", []⟩, ⟨2, "Document", [("project", 0)]⟩,
+      ⟨3, "Access", [("document", 2), ("user", 1)]⟩, ⟨4, "Revoked", [("access", 3)]⟩,
+      ⟨5, "Deleted", [("document", 2)]⟩] },
   { name := "dependent-page-enclosing"
     description := "A root's A unless zapped (Z), that has a B unless yanked (Y), that has a C unless x-ed (X) (jinaga-spec#165, T10, closure (a) of the page). A context chain (T4). The C's match is written in the B's existential condition, which is written in the A's, so the X's excluding feed holds the states of both enclosing matches: {u !z, e !y, i, x}. A cut that keeps only the state of the match the condition is written in holds {u, e !y, i, x}: on the replica of the feeds' facts with the X and without the Y (a drop-one replica, `dropOnes`), the Z the feeds deliver no longer excludes the X, and that feed reads a tuple the whole graph does not have. The page holds on the replica with no extra facts."
     source := "jinaga/jinaga-spec#165"

@@ -1198,15 +1198,17 @@ def withholdMutants : List (String × (Specification → List Specification)) :=
 fact the placed form does not reach. A condition written on a later match
 than the one it names is placed before the cut in production; as written,
 every cut sends the later match (`withhold-condition-on-the-later-match`,
-`dependent-positional-deferral`). Cut as written, an excluding feed holds
+`dependent-positional-deferral`), and the folder of a frozen group, whose
+freeze names only the given (`withhold-frozen-group`). Cut as written, an excluding feed holds
 the matches before its unit, so the written cut also sends a match beside an
 excluded one, which the read reaches through no row
 (`withhold-product-revoked-membership`, `nested-level-reordered`). -/
 def cutSends : List (String × List String) :=
   [("buildFeeds", ["dependent-positional-deferral", "withhold-condition-on-the-later-match",
-     "withhold-product-revoked-membership", "nested-level-reordered"]),
-   ("dependentFeeds", ["dependent-positional-deferral", "withhold-condition-on-the-later-match"]),
-   ("ownFeeds", ["dependent-positional-deferral", "own-defer-hosted-deleted-folder", "withhold-condition-on-the-later-match"])]
+     "withhold-product-revoked-membership", "nested-level-reordered", "withhold-frozen-group"]),
+   ("dependentFeeds", ["dependent-positional-deferral", "withhold-condition-on-the-later-match", "withhold-frozen-group"]),
+   ("ownFeeds", ["dependent-positional-deferral", "own-defer-hosted-deleted-folder", "withhold-condition-on-the-later-match",
+     "withhold-frozen-group"])]
 
 /-- The vectors on which each cut, applied to the placed form, fails
 `withholdChecks`, a sufficient check. The dependent cut, production's, fails
@@ -1216,7 +1218,8 @@ def formFailsCheck : List (String × List String) :=
      "dependent-positional-deferral-hosted", "own-defer-through-a-sibling-condition",
      "withhold-product-revoked-membership", "dependent-unestablished-writing", "nested-level-reordered",
      "child-level-reordered", "tagged-documents-tag-first", "deleted-and-archived-documents",
-     "repeated-condition-counted-twice", "bridged-product-through-a-positive-condition", "own-paths-team-alerts"]),
+     "repeated-condition-counted-twice", "bridged-product-through-a-positive-condition", "own-paths-team-alerts",
+     "withhold-product-deleted-document", "withhold-frozen-group", "withhold-closed-group-item"]),
    ("dependentFeeds", []),
    ("ownFeeds", ["own-defer-through-a-sibling-condition", "own-defer-hosted-deleted-folder", "documents-unless-linked",
      "own-paths-team-alerts"])]
@@ -1265,6 +1268,20 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
     sends "withhold-deleted-again" label [1, 2, 3, 4, 5]
   sends "withhold-purge-sibling-condition" "buildFeeds" [1, 2]
   sends "withhold-purge-sibling-condition" "dependentFeeds" [1, 2, 3]
+  -- Known production leaks, pending the user's decision: the statement reaches, and production
+  -- (the dependent cut of the placed form) sends, the facts of a partner or item excluded by a row
+  -- whose own negative condition's witness context no guard of the row covers.
+  let leaks := fun (name : String) (ids : List FactId) => do
+    let c ← find name
+    let d := (deliver c.spec.feedForm.feeds c.graph c.env).eraseDups.mergeSort (· ≤ ·)
+    unless c.spec.read c.graph c.env == [] && d == ids do
+      throw <| IO.userError s!"{name}: production sends {d}, not {ids}, or the read has results"
+  leaks "withhold-product-deleted-document" [2, 3, 4, 5, 6]
+  leaks "withhold-frozen-group" [0, 2, 3, 4]
+  leaks "withhold-closed-group-item" [0, 1, 2, 3]
+  leaks "withhold-revoked-grant-on-the-match" [2, 3, 5]
+  unless withholdLeaks.all ((cases.map (·.name)).contains ·) do
+    throw <| IO.userError "a known production leak names no feed case"
   -- A given excluded by its condition: through the gate, the gate's condition guards every
   -- match that names the given (edge 1); reduced, the gate names nothing, but it is in each row,
   -- so its condition guards the row (edge 2).

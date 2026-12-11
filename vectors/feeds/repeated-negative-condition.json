@@ -50,6 +50,7 @@
    "feeds": [1, 2, 3],
    "feedFormFeeds": [1, 2, 3],
    "dependentFeeds": [1, 2, 3]},
+  "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "rewrittenText":
   "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
