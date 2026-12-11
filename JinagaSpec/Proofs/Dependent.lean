@@ -5,10 +5,9 @@ import JinagaSpec.Proofs.DependentUnit
 
 A level and any writing of it (`Corr RM`: its matches, and at every depth
 their conditions and the matches of those, each in any order) hand on related
-partial feeds (`levelComp_corr`), and emit, cut at what each condition depends
-on, related excluding feeds (`exclusions_corr`): each feed of one has a
-partner in the other with the same unknowns and path conditions, and the same
-existential conditions, each with its matches written again (`LevelRel id`).
+partial feeds (`levelComp_corr`), and walk related states (`state_corr`).
+The excluding feeds they emit follow in `Proofs/DependentFeeds.lean`
+(`exclusions_corr`).
 -/
 namespace JinagaSpec
 
@@ -421,103 +420,6 @@ theorem trips_transport {m m' : Match} {S S' : List Name} (hr : RM m m')
         · obtain ⟨_, -, rfl⟩ := List.mem_map.1 hp; exact .inl rfl)
     fun _ _ _ _ htr st hst => state_corr _ _ htr.2.2 st hst
 
-/-- **A level written again emits related excluding feeds**, cut at what each
-condition depends on: each feed of one has a partner in the other. -/
-theorem exclusions_corr : ∀ (ms ms' X X' P P' : List Match) (G0 G0' : List Name), Corr RM ms ms' →
-    Hygiene G0 P [ms] → Hygiene G0' P' [ms'] → LevelRel id X X' → ∀ F ∈ levelFeeds .dependent (fun _ => []) X P [] ms,
-      ∃ F' ∈ levelFeeds .dependent (fun _ => []) X' P' [] ms', LevelRel id F F'
-  | ms, ms', X, X', P, P', G0, G0', h, hy, hy', hX, F, hF => by
-    obtain ⟨Bs, m, post, e, hu, hF⟩ := (mem_levelFeeds_dep _ _ _ _ _).1 hF
-    simp only [List.nil_append] at hF
-    have hm : m ∈ ms := e ▸ List.mem_append_right _ (.head _)
-    obtain ⟨m', hm', hr⟩ := h.both.1 m hm
-    obtain ⟨pre', post', e'⟩ := List.append_of_mem hm'
-    have hd := distinct_of_hygieneN hy (.head _); have hd' := distinct_of_hygieneN hy' (.head _)
-    have hsc := hy.inScope _ (.head _); have hsc' := hy'.inScope _ (.head _)
-    have hf := noForward_of_distinct hsc hd; have hf' := noForward_of_distinct hsc' hd'
-    have hn := (names_sublist ms).nodup hd.1; have hn' := (names_sublist ms').nodup hd'.1
-    -- what the units before `m'` hand on: a partner for each block before `m`
-    have hBn : (Bs.map fun p => p.1.unknown.name).Nodup := by
-      rw [e, names, List.map_append] at hn; simpa [List.map_map, Function.comp_def] using (List.nodup_append.1 hn).1
-    obtain ⟨Bs', eB', hR⟩ := choose_list (R := fun u' B' => B' ∈ unitComp u' ∧ ∀ p ∈ Bs, RM p.1 u' → LevelRel id p.2 B')
-      (L := pre') fun u' _ => by
-        by_cases hx : ∃ p ∈ Bs, RM p.1 u'
-        · obtain ⟨p, hp, hpu⟩ := hx
-          obtain ⟨B', hB', hrB⟩ := unitComp_corr _ _ hpu _ (hu p hp)
-          refine ⟨B', hB', fun q hq hqu => ?_⟩
-          rw [inj_of_nodup_map hBn hq hp ((hqu.unknown).trans hpu.unknown.symm ▸ rfl)]
-          exact hrB
-        · obtain ⟨B', hB'⟩ := unitComp_nonempty u'
-          exact ⟨B', hB', fun p hp hpu => (hx ⟨p, hp, hpu⟩).elim⟩
-    have e'' : ms' = Bs'.map (·.1) ++ m' :: post' := eB' ▸ e'
-    have hyB := hygiene_units P Bs hu (e ▸ hy)
-    have hyB' := hygiene_units P' Bs' (fun p hp => (hR p hp).1) (e'' ▸ hy')
-    -- the walk of `m`'s conditions, and its partner's
-    have hQ : P ++ (Bs.map (·.2)).flatten ++ level [m] ≠ [] := by simp [level_ne_nil]
-    obtain ⟨hist, ns, npost, en, hw, hF⟩ := (mem_negFeeds_dep _ _ _ hQ F).1 hF
-    rw [negativesOf_eq, List.map_eq_append_iff] at en
-    obtain ⟨T1, T2', ht, eT1, eT2⟩ := en
-    obtain ⟨t, T2, rfl, rfl, -⟩ := List.map_eq_cons_iff.1 eT2
-    obtain ⟨hs1, h1, rfl⟩ := pair_up T1 hist eT1
-    have hS := head_of_hyg hyB; have hS' := head_of_hyg hyB'
-    have hpre := (distinct_prefix (e ▸ hd)).1; have hpre' := (distinct_prefix (e'' ▸ hd')).1
-    obtain ⟨hs', ehs', hW', hc⟩ := trips_transport hr hS hS' (h1 ▸ ht) hw
-    obtain ⟨q, hq, htq, hst⟩ := hc.both.1 (t, none) (by simp)
-    have hq2 : q.2 = none := by rcases hst with ⟨-, h⟩ | ⟨_, _, h, -⟩ <;> simp_all
-    obtain ⟨H1, H2, rfl⟩ := List.append_of_mem hq
-    have ht' : unitTrips [m'] = H1.map (·.1) ++ q.1 :: H2.map (·.1) := by rw [← ehs']; simp
-    have en' : negativesOf [m'] = (H1.map fun q => (q.1.2, q.2)).map (·.1) ++ q.1.2 :: (H2.map (·.1)).map (·.2) := by
-      rw [negativesOf_eq, ht']; simp [Function.comp_def]
-    have hw' : Walked (H1.map fun q => (q.1.2, q.2)) := fun p hp => by
-      obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hp; exact hW' r (List.mem_append_left _ hr)
-    -- the cuts' feeds at `t` and at its partner
-    have hcut : LevelRel id ((walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m)
-          (hs1.map fun q => (q.1.2, q.2))).feed ++ level t.2)
-        ((walkCut (Cut.unit X' (P' ++ (Bs'.map (·.2)).flatten) (Bs'.map (·.1)) m') (H1.map fun q => (q.1.2, q.2))).feed
-          ++ level q.1.2) := by
-      refine LevelRel.append ?_ (levelRel_of_corr (corr_level htq.2.2))
-      rw [unit_feed ht hs1 h1, unit_feed ht' H1 rfl]
-      have hf1 : hs1.filter (fun r => t.1.2.contains r.1.1.1) =
-          (hs1 ++ (t, none) :: T2.map (·, none)).filter (fun r => t.1.2.contains r.1.1.1) :=
-        (filter_prior (A := hs1) (b := (t, none)) hS.2.1 (by simp [ht, h1, Function.comp_def])).symm
-      rw [hf1, ← filter_prior hS'.2.1 ehs']
-      refine walkQ_rel (by simp [Cut.unit, level_ne_nil]) (by simp [Cut.unit, level_ne_nil]) ?_
-        ((hc.filter fun r r' hrr => by
-          rw [Bool.eq_iff_iff, List.contains_iff_mem, List.contains_iff_mem, hrr.1.1, htq.2.1]).map (s := StRel)
-            fun r r' hrr => ⟨hrr.1.2.2, hrr.2⟩).both
-      refine (hX.append (levelRel_blocks (fun _ => by rw [keep_eq (e ▸ hy) hu, List.mem_flatten])
-        (fun _ => by rw [keep_eq (e'' ▸ hy') fun p hp => (hR p hp).1, List.mem_flatten])
-        ⟨fun b hb => ?_, fun b' hb' => ?_⟩)).append (levelRel_of_corr (corr_level (.cons hr .nil)))
-      · obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hb
-        obtain ⟨hp, hk⟩ := List.mem_filter.1 hp
-        have hneed := (keep_iff hpre (List.mem_map_of_mem hp)).1 hk
-        obtain ⟨u', hu', hru⟩ := h.both.1 p.1 (e ▸ List.mem_append_left _ (List.mem_map_of_mem hp))
-        have hneed' := needed_corr_imp h hr e e'' hf hf' hn hneed hu' hru
-        obtain ⟨p', hp', rfl⟩ := List.mem_map.1 (needed_sub hneed')
-        exact ⟨p'.2, List.mem_map_of_mem (List.mem_filter.2 ⟨hp', (keep_iff hpre' (List.mem_map_of_mem hp')).2 hneed'⟩),
-          (hR p' hp').2 p hp hru⟩
-      · obtain ⟨p', hp', rfl⟩ := List.mem_map.1 hb'
-        obtain ⟨hp', hk'⟩ := List.mem_filter.1 hp'
-        have hneed' := (keep_iff hpre' (List.mem_map_of_mem hp')).1 hk'
-        obtain ⟨u, hu, hru⟩ := h.both.2 p'.1 (e'' ▸ List.mem_append_left _ (List.mem_map_of_mem hp'))
-        have hneed := needed_corr_imp h.rmSymm (rm_symm _ _ hr) e'' e hf' hf hn' hneed' hu (rm_symm _ _ hru)
-        obtain ⟨p, hp, rfl⟩ := List.mem_map.1 (needed_sub hneed)
-        exact ⟨p.2, List.mem_map_of_mem (List.mem_filter.2 ⟨hp, (keep_iff hpre (List.mem_map_of_mem hp)).2 hneed⟩),
-          (hR p' hp').2 p hp hru⟩
-    rcases hF with rfl | ⟨n, hn, hF⟩
-    · exact ⟨_, (mem_levelFeeds_dep _ _ _ _ _).2 ⟨Bs', m', post', e'', fun p hp => (hR p hp).1,
-        (mem_negFeeds_dep _ _ _ (by simp [level_ne_nil]) _).2 ⟨_, _, _, by simpa using en', hw', .inl rfl⟩⟩, hcut⟩
-    · obtain ⟨n', hn'', hrn⟩ := (negatives_corr htq.2.2).both.1 n hn
-      have enm : negativesOf [m] = (hs1.map fun q => (q.1.2, q.2)).map (·.1) ++ t.2 :: T2.map (·.2) := by
-        rw [negativesOf_eq, ht, List.map_append, eT1]; rfl
-      have hyN := hygiene_restore (hygiene_hist _ _ hw (enm ▸ hygiene_unit hyB)) hn
-      have hyN' := hygiene_restore (hygiene_hist _ _ hw' (en' ▸ hygiene_unit hyB')) hn''
-      have := restore_lt hm (by rw [enm]; simp) hn
-      obtain ⟨F', hF', hrF⟩ := exclusions_corr n n' _ _ _ _ G0 G0' hrn hyN hyN' hcut F hF
-      exact ⟨F', (mem_levelFeeds_dep _ _ _ _ _).2 ⟨Bs', m', post', e'', fun p hp => (hR p hp).1,
-        (mem_negFeeds_dep _ _ _ (by simp [level_ne_nil]) _).2 ⟨_, _, _, by simpa using en', hw', .inr ⟨n', hn'', hF'⟩⟩⟩, hrF⟩
-termination_by ms => sizeOf ms
-
 /-! ## The dependent feeds of a specification written again -/
 
 theorem reorders_corr {ms ms' : List Match} : (∃ l, ReordersMatches ms l ∧ l.Perm ms') ↔ Corr RM ms ms' :=
@@ -567,19 +469,6 @@ theorem children_rel : ∀ (cs cs' : List Component), ReordersComponents cs cs' 
         · exact ih c hc
       | _ => simp [ReordersComponents] at h
     | _ => exact ih c hc
-
-/-- A level's feeds, and its partner's, related when the continuations are. -/
-theorem levelFeeds_corr {k k' : List Match → List (List Match)} {ms ms' X X' P P' : List Match} {G0 G0' : List Name}
-    (h : Corr RM ms ms') (hy : Hygiene G0 P [ms]) (hy' : Hygiene G0' P' [ms']) (hX : LevelRel id X X')
-    (hk : ∀ B ∈ levelComp ms, ∀ B' ∈ levelComp ms', LevelRel id B B' →
-      ∀ F ∈ k (P ++ B), ∃ F' ∈ k' (P' ++ B'), LevelRel id F F') :
-    ∀ F ∈ levelFeeds .dependent k X P [] ms, ∃ F' ∈ levelFeeds .dependent k' X' P' [] ms', LevelRel id F F' := fun F hF => by
-  rcases (levelFeeds_mem .dependent k X P [] ms F).1 hF with hF | ⟨B, hB, hF⟩
-  · obtain ⟨F', hF', hr⟩ := exclusions_corr ms ms' X X' P P' G0 G0' h hy hy' hX F hF
-    exact ⟨F', (levelFeeds_mem .dependent k' X' P' [] ms' F').2 (.inl hF'), hr⟩
-  · obtain ⟨B', hB', hrB⟩ := levelComp_corr ms ms' h B hB
-    obtain ⟨F', hF', hr⟩ := hk B hB B' hB' hrB F hF
-    exact ⟨F', (levelFeeds_mem .dependent k' X' P' [] ms' F').2 (.inr ⟨B', hB', hF'⟩), hr⟩
 
 theorem hygiene_comp {G0 : List Name} {P ms rest B : List Match} (h : Hygiene G0 P [ms ++ rest]) (hB : B ∈ levelComp ms) :
     Hygiene G0 (P ++ B) [rest] := by
@@ -643,32 +532,5 @@ theorem deep_excluding {G0 : List Name} {Q N : List Match} {post : List (List Ma
 
 theorem deep_prefix {G0 : List Name} {P ms L : List Match} (h : Deep G0 P [ms ++ L]) : Deep G0 P [ms] :=
   h.within fun x => by simp [declared_append, List.count_append]
-
-/-- **A projection written again has related feeds**, after related partial feeds. -/
-theorem projectionFeeds_corr : ∀ (p p' : Projection) (P P' : List Match) (G0 G0' : List Name), ReordersProjection p p' →
-    LevelRel id P P' → (∀ x ∈ p.paths, Hygiene G0 P [x.1]) → (∀ x ∈ p'.paths, Hygiene G0' P' [x.1]) →
-    ∀ F ∈ projectionFeeds .dependent p P, ∃ F' ∈ projectionFeeds .dependent p' P', LevelRel id F F'
-  | p, p', P, P', G0, G0', hr, hP, hy, hy', F, hF => by
-    rw [projectionFeeds] at hF
-    simp only [List.mem_cons, List.mem_flatMap, List.mem_attach, true_and, Subtype.exists] at hF
-    rcases hF with rfl | ⟨c, hc, hF⟩
-    · exact ⟨P', by rw [projectionFeeds]; exact .head _, hP⟩
-    obtain ⟨c', hc', hrc, hrp⟩ : ∃ c' ∈ p'.children, Corr RM c.1 c'.1 ∧ ReordersProjection c.2 c'.2 := by
-      cases p <;> cases p' <;> simp only [ReordersProjection] at hr
-      · simp [Projection.children] at hc
-      all_goals first | exact hr.elim | exact children_rel _ _ hr c hc
-    have := Projection.sizeOf_children hc
-    have hyc : ∀ y ∈ c.2.paths, Hygiene G0 P [c.1 ++ y.1] := fun y hy0 =>
-      hy _ (mem_paths.2 (.inr ⟨c, hc, y, hy0, rfl⟩))
-    have hyc' : ∀ y ∈ c'.2.paths, Hygiene G0' P' [c'.1 ++ y.1] := fun y hy0 =>
-      hy' _ (mem_paths.2 (.inr ⟨c', hc', y, hy0, rfl⟩))
-    obtain ⟨F', hF', hrF⟩ := levelFeeds_corr (k := projectionFeeds .dependent c.2) (k' := projectionFeeds .dependent c'.2) hrc
-      (by simpa using hyc _ (mem_paths.2 (.inl rfl))) (by simpa using hyc' _ (mem_paths.2 (.inl rfl))) hP
-      (fun B hB B' _ hrB => projectionFeeds_corr c.2 c'.2 (P ++ B) (P' ++ B') G0 G0' hrp (hP.append hrB)
-        (fun y hy0 => hygiene_comp (hyc y hy0) hB) (fun y hy0 => hygiene_comp (hyc' y hy0) ‹_›)) F hF
-    exact ⟨F', by
-      rw [projectionFeeds]
-      exact List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨⟨c', hc'⟩, List.mem_attach _ _, hF'⟩), hrF⟩
-termination_by p => sizeOf p
 
 end JinagaSpec

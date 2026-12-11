@@ -600,11 +600,14 @@ def ownUnwritten : List String := ["documents-unless-linked", "own-paths-team-al
 
 /-- The statements of `depCaseFails` not proved of the own-paths cut, which
 `check-feeds mutants` screens `ownFeeds` against. Cover, canonicity and
-antitone are proved for every cut but the written one (T16), the page
-(`cutFeeds_local`, T17) and deferral of what a feed binds (`ownFeeds_defer`,
+antitone are proved for every cut but the written one (T16); the page
+(`cutFeeds_local`, T17), deferral of what a feed binds (`ownFeeds_defer`,
 T17: a tuple that binds an excluded entity, as `violationsOn` counts, binds a
-label of it). -/
-def ownUnproved : List String := ["reorder", "readKeys", "written"]
+label of it) and the read keys of an order apart (`ownReadKeys_reorders`,
+T17) too. The feed keys of the other order, each renamed (`reorder`), stay
+screened: renaming is not in the order statement, as for the dependent cut.
+Theorem 5 is false of it (`ownUnwritten`). -/
+def ownUnproved : List String := ["reorder", "written"]
 
 /-- A feed case catches an own-paths mutant when a statement the own-paths
 cut keeps fails of it: any of `depCaseFails` but theorem 5. -/
@@ -1034,7 +1037,7 @@ def mutantsOnCases : IO UInt32 := do
     (label, (cases.filter (depCaseCatches mu)).map (·.name))
   -- The own-paths cut (jinaga-spec#165 T16), a candidate: the family with only `own` set makes
   -- `ownFeeds`; of the statements not proved of it (`ownUnproved`), all hold but theorem 5, which
-  -- fails on `ownUnwritten`.
+  -- fails exactly on `ownUnwritten`.
   for c in cases do
     unless (dependentWith { own := true } c.spec).map (·.matchList) == (ownFeeds c.spec).map (·.matchList) do
       throw <| IO.userError s!"ownFeeds differs from the own-paths mutant family on {c.name}"

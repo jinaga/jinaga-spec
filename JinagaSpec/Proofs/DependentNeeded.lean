@@ -158,14 +158,14 @@ theorem RM.needs {m m' h h' : Match} (hr : RM m m') (e : h.unknown.name = h'.unk
   · rw [key hr hn]
 
 /-- What a unit reaches, its writing reaches in the level written again. -/
-theorem ReachIn.corr {L L' : List Match} (hL : Corr RM L L') {m m' : Match} (hm : RM m m') :
+theorem ReachIn.corr {L L' : List Match} (hL : ∀ y ∈ L, ∃ y' ∈ L', RM y y') {m m' : Match} (hm : RM m m') :
     ∀ {h : Match}, ReachIn L m h → ∀ h', h.unknown.name = h'.unknown.name → ReachIn L' m' h' := by
   intro h hr
   induction hr with
   | base hn => intro h' e; exact .base (hm.needs e ▸ hn)
   | @step y h _ hy hn ih =>
     intro h' e
-    obtain ⟨y', hy', hry⟩ := hL.both.1 y hy
+    obtain ⟨y', hy', hry⟩ := hL y hy
     exact .step (ih y' (congrArg Label.name hry.unknown)) hy' (hry.needs e ▸ hn)
 
 theorem mem_declared {x : Name} : ∀ {ms : List Match}, x ∈ declaredMatches ms ↔ ∃ m ∈ ms, x ∈ declaredMatches [m]
@@ -234,7 +234,7 @@ theorem noForward_of_distinct {S : List Name} {ms : List Match} (hsc : ScopedMat
   noForward_of_scoped hsc ((names_sublist ms).nodup hd.1) fun x hx => hd.2 x ((names_sublist ms).subset hx)
 
 /-- **What a unit needs, its writing needs.** -/
-theorem needed_corr_imp {ms ms' pre post pre' post' : List Match} {m m' : Match} (hL : Corr RM ms ms')
+theorem needed_corr_imp {ms ms' pre post pre' post' : List Match} {m m' : Match} (hL : ∀ y ∈ ms, ∃ y' ∈ ms', RM y y')
     (hm : RM m m') (e : ms = pre ++ m :: post) (e' : ms' = pre' ++ m' :: post') (hf : NoForward ms)
     (hf' : NoForward ms') (hn : (names ms).Nodup) {h h' : Match} (hh : h ∈ needed m pre) (hh' : h' ∈ ms')
     (hrh : RM h h') : h' ∈ needed m' pre' := by
@@ -257,6 +257,6 @@ theorem declared_needed_imp {ms ms' pre post pre' post' : List Match} {m m' : Ma
   obtain ⟨h, hh, hx⟩ := mem_declared.1 hx
   have hpre := (mem_needed pre [] (by simpa [e] using hf) h).1 hh |>.1
   obtain ⟨h', hh', hrh⟩ := hL.both.1 h (by simp [e, hpre])
-  exact mem_declared.2 ⟨h', needed_corr_imp hL hm e e' hf hf' hn hh hh' hrh, (declared_corr (.cons hrh .nil) x).1 hx⟩
+  exact mem_declared.2 ⟨h', needed_corr_imp hL.both.1 hm e e' hf hf' hn hh hh' hrh, (declared_corr (.cons hrh .nil) x).1 hx⟩
 
 end JinagaSpec

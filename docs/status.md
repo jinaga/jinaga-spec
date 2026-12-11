@@ -535,7 +535,9 @@ last checked; check the issue before acting on one.
   nothing more to read the own cut. Deferral: the dependency form is
   false (`own-defer-through-a-sibling-condition`); proved, deferral of what
   a feed binds (`ownFeeds_defer`) and the hosted positional form
-  (`cutFeeds_defer_hosted`, generic). `check-feeds mutants` screens
+  (`cutFeeds_defer_hosted`, generic). The order statement
+  (`ownFeeds_reorders`, `ownReadKeys_reorders`, from the generic
+  `cutFeeds_reorders`). `check-feeds mutants` screens
   `ownFeeds` only for what is not proved of it (`ownUnproved`). See
   `docs/tiers.md`, T17.
 - jinaga-spec#165 T16, the own-paths cut (2026-12-11), on

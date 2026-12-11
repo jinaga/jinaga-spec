@@ -8304,6 +8304,16 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   later match passes `m`'s conditions, and for a hosted read with only the
   givens bound the positional form holds of both cuts
   (`cutFeeds_defer_hosted`). Both cuts read one theorem, `cutFeeds_keeps`.
+* **The own-paths cut does not depend on the writing (T17): proved.**
+  `cutFeeds_reorders` and `cutReadKeys_reorders` hold of every cut but the
+  written one, under T7's hypotheses, so `ownFeeds_reorders` and
+  `ownReadKeys_reorders` need nothing new. The step T7 lacked: the own cut
+  keeps the blocks its seed needs, and the seed is not in the level; with
+  the seed in its unit's place the level still names only matches before
+  each (`noForward_seedOf`), so `needed_corr_imp` carries over
+  (`needed_seedOf_corr`). The feed keys of the other order with each read
+  renamed are still screened, for both cuts: renaming is not in the
+  statement.
 * **Rejected**: placing one side only (gates on one side match nothing on
   the other); dropping a whole rule for one product (as `isFeedable` dropped
   a writing): it costs every feed of the rule for one product, and
