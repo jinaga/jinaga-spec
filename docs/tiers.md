@@ -25,6 +25,7 @@ tier accepts.
 | T6 | **Forks** (`isForked`, `JinagaSpec/ContextChain.lean`) | T5 with clause 1 widened: every later match of a level joins some match in scope, an earlier match of its level or, in a condition or a child, a match of its context, never only a given, and may also join anything in scope; an existential condition's first match joins its host, and the condition may name the earlier matches of its host's level (the key gate). Feeds cut as written; they can depend on the order of a level's matches too. No cost gate: the excess of the written cut is measured, not refused. | Proved (below): no feed cut as written and no level is a product, in every writing that keeps it forked; the feeds cover the read. |
 | T7 | **Dependent cut** (`dependentFeeds`, `JinagaSpec/Feeds.lean`) | Not a new check: every read apart, each excluding feed cut at what its condition depends on (`Cut`) instead of as written. | Proved (below): every writing apart that only reorders (`Specification.Reorders`) has related dependent feeds, and the same keys when they are canonical. Cover and linkage: T8. |
 | T8 | **Dependent cut covers** (`dependentFeeds_cover`, `JinagaSpec/Proofs/DependentCover.lean`) | Not a new check: T7's cut, every read apart. | Proved (below): the dependent feeds cover the read under `feeds_cover`'s hypotheses, and no dependent feed of a tier apart is a product. T8 did not prove canonicity of the dependent feeds, theorem 5 or the other feed theorems for this cut; T9 has since proved canonicity, T10 deferral, T11 the page and T12 theorem 5. |
+| T16 | **Own-paths cut** (`ownFeeds`, `JinagaSpec/Feeds.lean`), a candidate | Not a new check, and not production: each excluding feed cut at what its condition's own paths need (`Cut.ownFeed`), not at everything its host needs through its other conditions. | Proved (below): cover under `dependentFeeds_cover`'s hypotheses, canonicity, labels once, no product in a tier. Theorem 5 fails, by design. T7, T10, T11 and the rule side screened, not proved. Admits team alerts. |
 
 Each later stage widens the one before; the expression record below says how
 many specifications each would accept, measured with the phase-0
@@ -1340,8 +1341,8 @@ joined. Reads still cut as written.
   the excluding feed). `cutInv_false` gives it for the written cut, where
   the excluding feed is the feed so far, so `feeds_cover` is now
   `feedsBy_cover` with `cutInv_false`, its statement unchanged.
-  `cutInv_dep` gives it for the dependent cut.
-* `cutInv_dep` rests on `LevelCtx.unit`. A unit's cut keeps some of the
+  `cutInv_cut` gives it for the dependent cut.
+* `cutInv_cut` rests on `LevelCtx.unit`. A unit's cut keeps some of the
   feed so far, in order, each match with its path conditions, and some of
   its existential conditions (`Sub`); it is scoped from the givens; and the
   condition is scoped after it (`CutOK`). Then every tuple of the feed so
@@ -1352,7 +1353,7 @@ joined. Reads still cut as written.
   label's match (`needs_of_used`), and `needed` is closed under needing
   (`mem_needed`). `keep_eq` states what the cut keeps of the partial feed
   as a list: the blocks of the units the unit needs, in order.
-* `dependent_partner` (from `excluding_partner`, `walk_partner`): each
+* `cut_partner` (from `excluding_partner`, `walk_partner`): each
   dependent feed keeps some of a feed cut as written (`Sub`), and is scoped.
   Both theorems below rest on it.
 * Rootedness (`RootedOnce.of_sub`): every dependent feed is rooted and
@@ -1537,7 +1538,7 @@ Reads still cut as written.
   dependent feeds' deliveries), and `dependentFeeds_canonical_renamed`
   (each descendant well formed and the givens named once, as
   `withDistinctLabels_apart`).
-* The step: `dependent_partner` now gives each dependent feed `F` a written
+* The step: `cut_partner` now gives each dependent feed `F` a written
   partner `F'` with `Sub F F'`, `F` scoped from the givens, and
   `Deep G0 F []`: every label `F` declares, at any depth, declared once and
   none a given. `Deep` (`Proofs/Dependent.lean`) is `Hygiene` over
@@ -1555,7 +1556,7 @@ Reads still cut as written.
 * **Rootedness was never read.** T8's `LevelCtx` carried `RootedMatches`
   of each segment (`ScopedRooted`), and `CutInv.next` received it. The
   scoping argument does not use it, so it went: `CutInv.next`, `walk_cover`
-  and `feedsBy_cover` lose a hypothesis, `dependent_partner` no longer
+  and `feedsBy_cover` lose a hypothesis, `cut_partner` no longer
   assumes rootedness, and canonicity holds of every read apart, rooted or
   not. Cover still assumes each descendant rooted, as `feeds_cover` does;
   it now takes each written feed's `RootedOnce` from `walk_rootedOnce`, a
@@ -1780,7 +1781,7 @@ relies on that unproved preservation.
 
 * **Theorem 5**, as T9 left it. T10 did not start the simulation planned
   in `docs/findings.md`, and found no shorter route through T7's
-  `LevelRel` or T9's `dependent_partner`. T12 has since proved it
+  `LevelRel` or T9's `cut_partner`. T12 has since proved it
   (`dependentFeeds_written`), through T7's `LevelRel`, not the simulation.
 * **The page** (`feeds_local`). The filter step transfers: a witness on the
   replicator of a condition, at a tuple of the feed so far, extends the
@@ -1918,7 +1919,7 @@ still cut as written.
   to one of `C ++ N`, which binds only delivered facts. `Backs Out A F`
   says this of every filter of `F` after `A`; `eval_backs` turns it into the
   page, given that every feed of `Out` binds only facts the replica holds
-  (`feedsOf_settled`) and is scoped (`dependent_partner`).
+  (`feedsOf_settled`) and is scoped (`cut_partner`).
 * Each dependent feed is backed (`excluding_backs`, `walk_backs`). An
   excluding feed is the context, the blocks of the units its unit needs,
   the unit's own level, and the states of the unit's conditions on the
@@ -2845,7 +2846,7 @@ writings are no longer enumerated.
   `Specification.feedForm_tracks` (`Proofs/FeedFormTracks.lean`): every
   descendant of a rule's share is tracked, through placement, lifting,
   renaming and collapse (`Tracks`, `Proofs/DistinctLabels.lean`), by a
-  descendant of the renamed feed form, and `dependentFeeds_descendants`
+  descendant of the renamed feed form, and `cutFeeds_descendants`
   (`Proofs/DependentCover.lean`) covers each descendant with feeds of the
   cut. The hypothesis that the share is canonical is gone; `binds_local`,
   `admits_local` and `read_local` take each rule's descendants well formed
@@ -3136,6 +3137,160 @@ runner passes every vector, and catches every mutant it runs. jinaga.js still
 cuts as written; the feed vectors are unchanged, so `jinagaMisses` gains no
 entry. No runner asks jinaga.js's distribution engine for the established
 or fact read decisions, so the five decisions above are not compared with it.
+
+## T16: the own-paths cut, a candidate for family 2
+
+T15b loses team alerts (`placement-team-alerts`,
+`dependent-product-only-when-cut-rule`; the fact read vector
+`team-alerts-product` and the content vector `product-feed-proof` have the
+same shape) because the dependent cut
+puts into an excluding feed every match its host needs, including what the
+host needs only through another of its conditions. The alert `m` needs the
+project `p` through its resolution, so the retraction's excluding feed is
+{p, t, m, c}, with nothing joining `p` to `t`: a product, refused. T16 asks
+whether each excluding feed can be cut at what that condition's own paths
+need instead, and proves what holds. Production is not switched.
+
+### The candidate (`Feeds.lean`)
+
+* `Cutting` replaces the `Bool` that `buildFeedsBy`, `levelFeeds`,
+  `negFeeds` and `projectionFeeds` took: `.written`, `.dependent` and
+  `.own`. `cutAt` gives the excluding feed: the feed so far, `Cut.feed`, or
+  `Cut.ownFeed`. `writtenFeeds`, `buildFeeds` and `dependentFeeds` are
+  unchanged (`buildFeedsBy .written`, `.dependent`).
+* `Cut` gains `host`, the unit, and `baseOf`: the base the cut would have
+  if the unit needed only what a given match needs. `Cut.unit` sets
+  `base := baseOf m`, so `Cut.feed` is unchanged.
+* `Cut.seed m ns` is the unit `m` with only the path conditions of its
+  level (`level [m]`: its matches, its positive conditions joined) and the
+  negative conditions `ns`. `Cut.ownFeed c N` folds the kept states over
+  `c.baseOf (Cut.seed c.host (N :: kept))`: the context, the matches before
+  the unit that the unit's paths, the condition `N` (at every depth) and
+  the conditions whose states the feed keeps need, and the unit.
+* `ownFeeds := buildFeedsBy .own`. Not production: `Specification.feeds`
+  still reads `dependentFeeds`.
+
+Team alerts, own cut: [p, t, m, d], [t, m, c], [p, t, z, m]; the
+retraction's feed drops `p` and is joined. The resolution's feed, which
+holds `p`, is cut separately, so the resolution's filter on `m` still finds
+the project: that is what cover (below) proves.
+
+### Mutants, written before the statements (`check-feeds mutants`, `own paths`)
+
+| Mutant | Caught by |
+|---|---|
+| The seed without the unit's paths | cover and the page, on several vectors |
+| The seed without the conditions whose states the feed keeps | canonicity, `own-paths-kept-state` (new) |
+| The seed holds the condition's level only, not the conditions inside it | canonicity, `own-paths-restored-condition` (new) |
+| A restoration's inner levels cut from its level alone | cover, several vectors |
+
+A fifth candidate, pruning the restored context to what each inner level
+needs, is not a mutant: no statement but theorem 5 tells it apart, and the
+random screen found no graph where it fails. It was dropped, not adopted.
+
+### What is proved
+
+* **Cover** (`ownFeeds_cover`, `Proofs/DependentCover.lean`): under
+  `dependentFeeds_cover`'s hypotheses exactly (descendants well formed,
+  distinct labels, rooted; fresh facts; settled; givens present; every fact
+  delivered from outside the batch), a replica of the own feeds reads the
+  same. No new hypothesis, so no new check. Both cuts are now corollaries
+  of `cutFeeds_cover (hdep : dep ≠ .written)`, through `cutInv_cut`.
+* The shared step is `LevelCtx.unitBy`, stated for an arbitrary seed `S`
+  with the unit's name, declaring only what the unit declares, whose used
+  in-scope labels scope the unit's level and, after it, the condition and
+  the kept states. `LevelCtx.unit` discharges it for the dependent cut
+  (seed `m`) and for the own cut (`Cut.seed`, `used_seed`,
+  `declared_seed`). `unit_kept` states the kept states once, and
+  `unit_feed` and `unit_ownFeed` follow from it.
+* **No product in a tier** (`tierBy_own_linked`), **canonical**
+  (`ownFeeds_canonical`, `s.Apart`), **labels once** (`ownFeeds_nodup`):
+  corollaries of `tierBy_cut_linked`, `cutFeeds_canonical`,
+  `cutFeeds_nodup`, generic over `dep ≠ .written` like cover, through
+  `cut_partner` (each such feed keeps some of a feed cut as written).
+
+### What fails: theorem 5
+
+T12's theorem 5 (`dependentFeeds_written`: each feed is the written feed of
+some writing that reorders the read) fails for the own cut, on
+`documents-unless-linked` and `own-paths-team-alerts`. It fails by design:
+a match the unit needs only through a sibling condition is written before
+the unit in every writing, so the cut as written always puts it in the
+condition's feed, and a feed without it is no writing's. Theorem 5 is what
+tied the dependent cut to jinaga.js's written cut; for the own cut no such
+tie exists, and jinaga.js would have to cut this way itself.
+
+### Not attempted (screened)
+
+T7 (`dependentFeeds_reorders`: related feeds and equal keys across
+writings), T10 (deferral), T11 (the page) and the rule side
+(`Rule.shares_read_reorders`, `Policy.shares_read`, `Policy.shares_bound`,
+which rest on T7) were not re-proved for the own cut. `check-feeds` runs
+the cover, page, defer, antitone, canonical, reorder and readKeys checks of
+the own cut on every feed vector; all hold, and theorem 5 fails exactly on
+the two vectors named. A random screen of 2 400 graphs over generated reads
+found no failing graph. The proofs of T7, T10 and T11 read the dependent
+cut's `Cut.feed` through `unit_feed`; the own cut's `unit_ownFeed` has the
+same shape with another seed, so the work is to restate their unit lemmas
+over a seed, as `LevelCtx.unitBy` does for cover.
+
+### Admissions, and their cost
+
+* Established vectors (`ownReadAdmitted`, a new field):
+  `placement-team-alerts` and `dependent-product-only-when-cut-rule` go
+  from refused to admitted; their joined rule feeds go from 2 to 3. No
+  other vector changes.
+* Feed vectors (`ownFeeds`, a new field): among the vectors before T16,
+  the own feeds differ from the dependent feeds only on
+  `documents-unless-linked`. New vectors: `own-paths-team-alerts`,
+  `own-paths-kept-state`, `own-paths-restored-condition`.
+* Probe C (every feed vector and 600 random reads, 472 kept): production
+  binds 426 and admits 425, the own cut 427 and 426; the one gained is
+  `own-paths-team-alerts`. None lost. Read feeds 1 239 both ways; joined
+  rule feeds 1 155 against 1 156.
+* Family probe (the family generator, 6 seeds of 60, 182 reads kept with
+  at most 9 matches): production and the own cut both bind and admit 146;
+  none gained, none lost. Read feeds 2 755 both ways; joined rule feeds
+  2 624 against 2 625. Each read takes about 5 s to decide, so the
+  2 400-read probe planned was cut to this.
+* `team-alerts-product` and `product-feed-proof`: both specifications
+  (`teamAlerts`, `commentsBesideCredits`) are bindable under the own cut
+  and not under production; the own cut drops the product from each
+  (`commentsBesideCredits`: the retractions' feed {d, a, c, y} becomes
+  {a, c, y}). Their vectors are not regenerated with an own-cut field.
+* Products can also appear. Over 1 173 generated reads of the family
+  generator, renamed apart, no read has a product among its dependent
+  feeds and none among its own; 5 have own feeds with a product where the
+  dependent feeds are joined. Each has a condition that names a given and
+  not its host: `u2` joined to the given `p2`, with a negative condition
+  naming the given `p1`. The dependent cut keeps `u1`, which joins `p1` and
+  `p2`; the own cut keeps only `u2` and the condition. Such a condition is
+  outside the tiers (no tier accepts it, so `tierBy_own_linked` does not
+  apply). Whether production binds these reads was not measured. Over the
+  random feed-spec screen (6 seeds), reads with a product feed: 219
+  dependent, 226 own.
+* Cost: the number of feeds never changes (an excluding feed is cut
+  elsewhere, not added or removed); `read-restorable-twelve` has 8 191
+  both ways.
+
+### Port
+
+`ports/typescript/feed-builder.ts` follows: `cutSeed`, `cutOwnFeed`,
+`Cutting`, `cutAt`, `ownFeedsOf`. `run-feed-vectors.ts` checks the own
+feeds against each vector (59 of 59, covered, sending no more), and
+`run-established-vectors.ts` checks `ownReadAdmitted` (47 of 47) and
+catches its new mutant. jinaga.js cuts as written; its results are
+unchanged.
+
+### What remains open
+
+* T7, T10, T11 and the rule side for the own cut (above).
+* Whether to switch: the own cut gains team alerts and loses theorem 5,
+  the bridge to jinaga.js's cut. Switching needs jinaga.js and
+  jinaga-server to cut the same way, or a replacement for theorem 5.
+* Conditions that name a given and not their host (above) can make an own
+  feed a product where the dependent one is joined. They are outside the
+  tiers; a switch would refuse such a read if production binds it.
 
 ## The expression record
 

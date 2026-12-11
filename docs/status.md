@@ -528,6 +528,16 @@ last checked; check the issue before acting on one.
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
 
+- jinaga-spec#165 T16, the own-paths cut (2026-12-11), on
+  `claude/zealous-rubin-dxp9dk-t16-own-paths`, after T15b. A candidate,
+  not production: `ownFeeds` cuts each excluding feed at what its
+  condition's own paths need (`Cut.ownFeed`), so team alerts' retraction
+  feed is {t, m, c}, joined. Proved: cover under `dependentFeeds_cover`'s
+  hypotheses (`ownFeeds_cover`, through the generic `cutFeeds_cover`),
+  canonicity, labels once, no product in a tier. Fails, by design: theorem
+  5. Screened, not proved: T7, deferral, the page, the rule side. Gains
+  `placement-team-alerts` and `dependent-product-only-when-cut-rule`
+  (`ownReadAdmitted`), loses no vector. See `docs/tiers.md`, T16.
 - jinaga-spec#165 T15b, the switch (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t15-switch`, after T14. Reads and rules are
   cut alike: from the feed form (`Specification.feedForm`: placed onto the
@@ -685,7 +695,7 @@ last checked; check the issue before acting on one.
   (`dependentFeeds_nodup_renamed`, `dependentFeeds_cover_renamed`,
   `dependentFeeds_canonical_renamed`). The cut's scoping never read
   rootedness, which `CutInv.next`, `walk_cover`, `feedsBy_cover` and
-  `dependent_partner` no longer assume. The `dependentCanonical` check, port
+  `cut_partner` no longer assume. The `dependentCanonical` check, port
   and vector field went. T9 did not prove theorem 5, deferral or the page
   (T12, T10 and T11 have since proved them); it
   screened them by `check-feeds dependent` (no counterexample) and checked them on
