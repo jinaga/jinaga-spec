@@ -778,6 +778,11 @@ def contentCases : List ContentCase := [
     (planStored ++ [.read alice 10 [1, alice]])
     ["RR-1: skip the check that every feed of the placed read is joined"]
     commentsBesideCredits,
+  make "user-query-with-a-product-feed"
+    "The rule shares a group's documents beside a user's authors' comments (`commentsBesideCredits`) with the users its user query, the same specification, names. Cut into feeds, the user query would have a product feed (`product-feed-proof`), but a user query is run as written (`Proof.confirms`), never cut into feeds, so the loader asks it only to be well formed, connected and rooted (`Specification.isRunnable`, `Rule.userBound`): the policy loads (`refusal` null). Alice's proof, a group's documents, has another canonical form than the rule's: 403."
+    "RR-1, jinaga-spec#165"
+    (planStored ++ [.read alice 10 [1]])
+    [] documentsInGroup [{ share := commentsBesideCredits, user := some commentsBesideCredits }],
   make "given-and-unknown-projected"
     "The proof projects the group, a given, and the document, an unknown, and has the canonical form of the rule for a group's documents. The rule's solution binds the plan to `d`, so Alice gets the bytes. It binds the group to no unknown: a given is not returned, projected or not, so 403."
     "RR-4, T4, jinaga-spec#88"

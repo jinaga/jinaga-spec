@@ -24,8 +24,8 @@ the share's well-formedness and rootedness (`Rule.Cuttable`,
 `Policy.cuttable_of_isValid`); placed onto its givens the share keeps both
 (`Rule.Cuttable.placed`, jinaga-spec#165 T15a), so the loader does not check
 the placed form again.
-A user query that is not bound counts for nothing in `Rule.names`
-(`Rule.userProof_bound` says a loaded rule's never is), so a rule with one
+A user query that is not runnable counts for nothing in `Rule.names`
+(`Rule.userProof_runnable` says a loaded rule's never is), so a rule with one
 would silently name nobody. Well-formedness and rootedness are language
 rules: jinaga.js's parser refuses a specification with a match that has no
 path condition (`matchStructureError`), and its loader refuses a
@@ -41,15 +41,14 @@ canonical labelling (jinaga-spec#114) takes no fuel.
 namespace JinagaSpec
 
 /-- The rule's user query, if any, takes the share specification's givens
-and passes what `Proof.Bound` asks of its specification. -/
+and passes what `Specification.isRunnable` checks. -/
 def Rule.UserBound (R : Rule) : Prop :=
   ∀ q, R.user = some q → q.given.length = R.share.given.length ∧ (∀ d ∈ q.descendants, WellFormed d) ∧
-    ConnectedDescendants q.placeGivens ∧ (∀ d ∈ q.descendants, RootedMatches d.matchList) ∧
-    ∀ f ∈ q.feedForm.feeds, isJoined f = true
+    ConnectedEach q ∧ ∀ d ∈ q.descendants, RootedMatches d.matchList
 
 theorem Rule.userBound_iff {R : Rule} : R.userBound = true ↔ R.UserBound := by
   cases h : R.user <;>
-    simp [Rule.userBound, Rule.UserBound, h, Specification.isBindable, isWellFormedDeep_iff, isConnectedDeep_iff,
+    simp [Rule.userBound, Rule.UserBound, h, Specification.isRunnable, isWellFormedDeep_iff, isConnectedEach_iff,
       isRootedDeep_iff, Bool.and_assoc]
 
 /-- What `Rule.isCuttable` checks: the share specification has every
@@ -69,13 +68,19 @@ theorem Rule.Cuttable.placed {R : Rule} (h : R.Cuttable) :
   ⟨wellFormed_placeGivens_descendants h.1, rooted_placeGivens_descendants h.2⟩
 
 /-- **A loaded rule's user query is never ignored.** Every proof the rule
-builds from its user query is bound, so `Rule.names` runs it. -/
-theorem Rule.userProof_bound {R : Rule} (h : R.userBound = true) {a : Env} {p : Proof} (hp : R.userProof a = some p) :
-    p.bound = true := by
+builds from its user query is runnable, so `Rule.names` runs it. -/
+theorem Rule.userProof_runnable {R : Rule} (h : R.userBound = true) {a : Env} {p : Proof} (hp : R.userProof a = some p) :
+    p.runnable = true := by
   simp only [Rule.userProof, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hp
   obtain ⟨q, hq, givens, hg, rfl⟩ := hp
-  obtain ⟨hl, hw, hc, hr, hj⟩ := Rule.userBound_iff.1 h q hq
-  exact (Proof.bound_iff _).2 ⟨by rw [length_of_mapM hg, hl], hw, hc, hr, hj⟩
+  cases hR : R.user with
+  | none => simp [hR] at hq
+  | some q' =>
+    simp only [Rule.userBound, hR, Option.all_some, Bool.and_eq_true, beq_iff_eq] at h
+    simp only [hR, Option.some.injEq] at hq
+    subst hq
+    simp only [Proof.runnable, Bool.and_eq_true, beq_iff_eq, length_of_mapM hg]
+    exact ⟨h.1.symm ▸ rfl, h.2⟩
 
 /-- What the loader asks of a rule (`Rule.check`). -/
 def Rule.Valid (R : Rule) : Prop :=

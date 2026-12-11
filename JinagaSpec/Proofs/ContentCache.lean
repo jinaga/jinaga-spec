@@ -237,7 +237,7 @@ theorem Rule.names_stable {R : Rule} {g : Graph} {B : List Fact} {u : Option Use
     cases hq' : R.userProof a with
     | none => rfl
     | some q =>
-      exact confirms_stable (fun hb => (q.bound_iff.1 hb).2.1) hf
+      exact confirms_stable Proof.runnable_wellFormed hf
         (List.any_eq_false.1 h q (hq q hq') |> Bool.eq_false_iff.2)
 
 /-- Whether some way a rule matches the proof names `u` stands, when no user

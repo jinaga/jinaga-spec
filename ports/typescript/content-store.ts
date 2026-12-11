@@ -26,12 +26,14 @@
 // proof's own projection plays no part (T5).
 //
 // A read checks its proof itself: the givens' count, `isWellFormed`
-// (./well-formed.ts, every child specification included) and
-// `isConnectedDeep` for RR-1 (`Proof.bound`, `read_badRequest`). RR-1 also
+// (./well-formed.ts, every child specification included), `isRootedDeep`,
+// `isConnectedEach` of the placed form and every feed joined, for RR-1
+// (`Proof.bound`, `isBindable`, `read_badRequest`). RR-1 also
 // refuses a proof with conditions on a given (`hasGivenConditions`): Lean's
 // `Specification` has none, so no theorem covers one, and jinaga.js evaluates
 // them, so ignoring them would serve a reader they exclude. A user query is
-// checked the same way (`bound`, then `confirms`); one that is not bound
+// checked with `runnable` (well formed, connected and rooted as written; it is
+// never cut into feeds), then `confirms`; one that is not runnable
 // authorizes nothing. A rule's descendant is checked only by `isKeyRunnable`,
 // its key specification well formed, not connected: the read evaluates it and
 // never serves it as feeds, and the order its matches are written in, which
@@ -60,7 +62,7 @@ import { bindGivens, confirms, evalMatches, feedForm, feeds, lazyFeeds, specific
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, usedGiven } from "./canonical.ts";
 import { candidates, establish, lazyRequest, requestCorrespondences } from "./established.ts";
-import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
+import { descendants, isConnectedEach, isJoined, isWellFormed } from "./well-formed.ts";
 import { isRootedDeep } from "./writings.ts";
 import { placeGivens } from "./place-givens.ts";
 import type { Specification } from "./well-formed.ts";
@@ -165,8 +167,20 @@ export const hasGivenConditions = (specification: Specification): boolean =>
  * and rooted too (jinaga-spec#165 T15a), so it is not checked again.
  */
 export const isBindable = (s: Specification): boolean =>
-    isWellFormed(s) && isConnectedDeep(placeGivens(s)) && isRootedDeep(s) &&
+    isWellFormed(s) && isConnectedEach(placeGivens(s)) && isRootedDeep(s) &&
         specificationFeeds(feedForm(s)).every(f => isJoined(f));
+
+/**
+ * What a user query is checked for before it is run
+ * (`Specification.isRunnable`): every descendant well formed, connected and
+ * rooted, as written. A user query is run, never cut into feeds.
+ */
+export const isRunnable = (s: Specification): boolean => isWellFormed(s) && isConnectedEach(s) && isRootedDeep(s);
+
+/** A user query with facts for its givens, runnable (`Proof.runnable`). */
+export const runnable = (proof: Proof): boolean =>
+    proof.givens.length === proof.specification.given.length && !hasGivenConditions(proof.specification) &&
+    isRunnable(proof.specification);
 
 /**
  * Every given is bound, no given carries conditions, and the specification
@@ -283,7 +297,7 @@ export type RuleRefusal = "notWellFormed" | "notRooted" | "userNotBound";
  * and the rule names nobody.
  */
 export const userBound = (rule: Rule): boolean =>
-    rule.user === null || bound({ specification: rule.user, givens: rule.share.given.map(() => 0) } as Proof);
+    rule.user === null || runnable({ specification: rule.user, givens: rule.share.given.map(() => 0) } as Proof);
 
 /**
  * The loader's check of a rule (`Rule.check`, jinaga-spec#101): the first
@@ -413,13 +427,13 @@ export class ContentStore {
     /**
      * The rule, with its share specification's givens given the facts of
      * `a`, names the reader: it shares with everyone, or the reader is a user
-     * its user query, bound, yields (`Rule.names`). An anonymous reader is
+     * its user query, runnable, yields (`Rule.names`). An anonymous reader is
      * named only by a rule with no user query.
      */
     names(rule: Rule, user: Reader, a: Env): boolean {
         if (rule.user === null) return true;
         const q = userProof(rule, a);
-        return user !== null && q !== undefined && bound(q) && confirms(q.specification, q.givens, this.store, user);
+        return user !== null && q !== undefined && runnable(q) && confirms(q.specification, q.givens, this.store, user);
     }
 
     /** Some feed of the rule's share specification is one with the feed, and the rule names the reader under its assignment (`Rule.covers`). */
@@ -432,7 +446,7 @@ export class ContentStore {
      * those of every tuple of a feed of a rule's cut (`cut`), run with givens
      * under which the rule names the user. The assignments tried give each
      * given a stored fact of its type. The user query is asked with
-     * `confirms`, which is `Proof.yields` on a bound query (`confirms_eq_yields`).
+     * `confirms`, which is `Proof.yields` on a runnable query (`confirms_eq_yields`).
      */
     tupled(user: Reader): FactId[] {
         const out = new Set<FactId>();

@@ -253,7 +253,7 @@ of the user queries and the rules' `keySpec`s. -/
 def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := false) : Prepared :=
   let bounds := if memo then
       ((P.rules.filterMap (·.user)) ++ P.rules.flatMap (·.share.descendants.map (·.keySpec))).map fun q =>
-        (q, isWellFormedDeep q, isConnectedDeep q.placeGivens && isRootedDeep q && q.feedForm.feeds.all isJoined)
+        (q, isWellFormedDeep q, isConnectedEach q.placeGivens && isRootedDeep q && q.feedForm.feeds.all isJoined)
     else []
   let cuts := P.rules.map Rule.cut
   let k : Prepared := { policy := P, cuts, rules := (default : Corr).rules P cuts, bounds }
@@ -274,7 +274,7 @@ def Prepared.bound (k : Prepared) (q : Proof) (wellFormed connected : Bool := tr
   let (w, c) := match k.bounds.find? (·.1 == q.spec) with
     | some (_, b) => b
     | none => (isWellFormedDeep q.spec,
-        isConnectedDeep q.spec.placeGivens && isRootedDeep q.spec && q.spec.feedForm.feeds.all isJoined)
+        isConnectedEach q.spec.placeGivens && isRootedDeep q.spec && q.spec.feedForm.feeds.all isJoined)
   q.givens.length == q.spec.given.length && (!wellFormed || w) && (!connected || c)
 
 /-- `Rule.contentMatches`, rule by rule, each with the proof's descendant it
@@ -311,7 +311,7 @@ def Prepared.names (k : Prepared) (R : Rule) (g : Graph) (u : Option User) (a : 
     | .asUser v, none => some v
     | _, u => u
   R.user.isNone || (u.isNone && k.anonymous == .everyRule) ||
-    (R.userProof a).any fun q => (!bound || k.bound q) && u.any (q.confirms g)
+    (R.userProof a).any fun q => (!bound || q.runnable) && u.any (q.confirms g)
 
 /-- jinaga.js's alias (jinaga/jinaga.js#478): a path condition with no roles
 that is not its match's first adds no fact, so it is dropped. -/
@@ -513,7 +513,8 @@ def Admission.admits (m : Admission) (k : Prepared) (g : Graph) (u : Option User
     else
       let q := m.keySpec d
       ((d.usedGiven.mapM fun l => a l.name).any fun givens =>
-          k.bound { spec := d.keySpec, givens } m.keyWellFormed m.keyConnected) &&
+          givens.length == d.keySpec.given.length && (!m.keyWellFormed || isWellFormedDeep d.keySpec) &&
+            (!m.keyConnected || isConnectedDeep d.keySpec)) &&
         (!m.held || d.usedGiven.all (g.has a)) &&
         (evalMatches g a q.matchList).any fun σ => q.projection.labels.any (σ · == some key)
   if m.split then ms.any (fun (R, _, a) => names R a) && ms.any fun (_, d, a) => binds d a
@@ -713,9 +714,10 @@ def mutants : List (String × Mutant) :=
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isRootedDeep p.spec }),
   ("RR-1: skip the check that every feed of the placed read is joined",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
-        isConnectedDeep p.spec.placeGivens && isRootedDeep p.spec }),
+        isConnectedEach p.spec.placeGivens && isRootedDeep p.spec }),
   ("RR-1: skip the check that every match has a path condition",
-    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isConnectedDeep p.spec }),
+    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
+        isConnectedEach p.spec.placeGivens && p.spec.feedForm.feeds.all isJoined }),
   ("SEC-2: store bytes without hashing them", { checkHash := false }),
   ("SEC-3: authorize the fact's presence, not the writer", { mayCreate := fun _ _ _ _ => true }),
   ("SEC-3: map a key to stored bytes of the same hash", { hashShortcut := true }),

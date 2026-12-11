@@ -265,13 +265,18 @@ then well formed and rooted at every depth (`wellFormed_placeGivens_descendants`
 `rooted_placeGivens_descendants`), which T3 (`reads_relevant`) assumes. -/
 def Proof.Bound (p : Proof) : Prop :=
   p.givens.length = p.spec.given.length ∧ (∀ d ∈ p.spec.descendants, WellFormed d) ∧
-    ConnectedDescendants p.spec.placeGivens ∧ (∀ d ∈ p.spec.descendants, RootedMatches d.matchList) ∧
+    ConnectedEach p.spec.placeGivens ∧ (∀ d ∈ p.spec.descendants, RootedMatches d.matchList) ∧
     ∀ f ∈ p.spec.feedForm.feeds, isJoined f = true
 
 /-- **`Proof.bound_iff`.** `Proof.bound` decides `Proof.Bound`. -/
 theorem Proof.bound_iff (p : Proof) : p.bound = true ↔ p.Bound := by
-  simp [Proof.bound, Proof.Bound, Specification.isBindable, isWellFormedDeep_iff, isConnectedDeep_iff, isRootedDeep_iff,
+  simp [Proof.bound, Proof.Bound, Specification.isBindable, isWellFormedDeep_iff, isConnectedEach_iff, isRootedDeep_iff,
     Bool.and_assoc]
+
+/-- A runnable proof's descendants are well formed. -/
+theorem Proof.runnable_wellFormed {p : Proof} (h : p.runnable = true) : ∀ d ∈ p.spec.descendants, WellFormed d := by
+  simp only [Proof.runnable, Specification.isRunnable, Bool.and_eq_true] at h
+  exact (isWellFormedDeep_iff _).1 h.2.1.1
 
 /-- With a bound proof, `read` asks `Policy.matches`, then `Policy.admits`. -/
 theorem Replicator.read_bound {P : Policy} {r : Replicator} (hb : p.bound = true) :
@@ -357,10 +362,10 @@ def Rule.Names (R : Rule) (g : Graph) (u : Option User) (a : Env) : Prop :=
 user and the rule's user query, run with the facts of `a`, is bound and
 yields `u`. -/
 theorem Rule.names_iff {R : Rule} : R.names g u a = true ↔
-    R.user.isNone = true ∨ ∃ q, R.userProof a = some q ∧ q.bound = true ∧ u.any (q.yields g) = true := by
+    R.user.isNone = true ∨ ∃ q, R.userProof a = some q ∧ q.runnable = true ∧ u.any (q.yields g) = true := by
   simp only [Rule.names, Bool.or_eq_true, Option.any_eq_true, Bool.and_eq_true]
   exact or_congr_right (exists_congr fun q => and_congr_right fun _ => and_congr_right fun hb => by
-    rw [funext (confirms_eq_yields ((q.bound_iff.1 hb).2.1) g)])
+    rw [funext (confirms_eq_yields (Proof.runnable_wellFormed hb) g)])
 
 /-- **An anonymous reader is named by the rules with no user query, and only
 those** (jinaga-spec#118), on every store: a rule with a user query never

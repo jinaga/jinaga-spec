@@ -188,24 +188,31 @@ givens are named once. -/
 def Specification.isApart (s : Specification) : Bool :=
   isWellFormedDeep s && isDistinctLabelsDeep s && decide (s.given.map (·.name)).Nodup
 
-/-- What binding a specification checks (RR-1), a proof's
-(`Proof.bound`) or a rule's user query's (`Rule.userBound`): every
-descendant well formed, and every match at any depth with a path condition
-(`isRootedDeep`), as written; placed onto its givens
-(`Specification.placeGivens`, the form its feeds are cut from), the whole
-connected (`isConnectedDeep`); and every feed of its feed form joined
+/-- What a user query is checked for before it is run (`Rule.names`,
+`Rule.userBound`): every descendant well formed, connected
+(`isConnectedEach`) and with a path condition on every match at any depth
+(`isRootedDeep`), as written. A user query is run as written
+(`Proof.confirms`), never cut into feeds, so nothing is asked of feeds. -/
+def Specification.isRunnable (s : Specification) : Bool :=
+  isWellFormedDeep s && isConnectedEach s && isRootedDeep s
+
+/-- What binding a reader's specification checks (RR-1, `Proof.bound`):
+every descendant well formed, and every match at any depth with a path
+condition (`isRootedDeep`), as written; placed onto its givens
+(`Specification.placeGivens`, the form its feeds are cut from), every
+descendant connected (`isConnectedEach`); and every feed of its feed form joined
 (`isJoined`, jinaga-spec#165 T15b): no feed it would request is a product,
 which no rule establishes (`Rule.feeds`). The placed form is then well
 formed and rooted at every depth too (`wellFormed_placeGivens_descendants`,
 `rooted_placeGivens_descendants`), so it is not checked again. -/
 def Specification.isBindable (s : Specification) : Bool :=
-  isWellFormedDeep s && isConnectedDeep s.placeGivens && isRootedDeep s && s.feedForm.feeds.all isJoined
+  isWellFormedDeep s && isConnectedEach s.placeGivens && isRootedDeep s && s.feedForm.feeds.all isJoined
 
 /-- Every given is bound, the specification and each of its child
 specifications are well formed and give every match at any depth a path
 condition (`isRootedDeep`), its feed form's source, the specification placed
 onto its givens (`Specification.placeGivens`, the form the feeds are cut
-from, jinaga-spec#165 T15), is connected (`isConnectedDeep`), and every feed
+from, jinaga-spec#165 T15), has every descendant connected (`isConnectedEach`), and every feed
 is joined (RR-1, `Specification.isBindable`). The written form's
 well-formedness is what `Proof.confirms` and `placeGivens_reads` need; the
 placed form's, what the feeds need, follows from it
@@ -230,6 +237,11 @@ that has them. A port whose specification type can carry them (jinaga.js's
 does) refuses such a proof here too: `bound` in
 `ports/typescript/content-store.ts`. -/
 def Proof.bound (p : Proof) : Bool := p.givens.length == p.spec.given.length && p.spec.isBindable
+
+/-- A user query run with facts for its givens: every given bound and the
+specification runnable (`Specification.isRunnable`). What `Rule.names` asks
+before it runs one. -/
+def Proof.runnable (p : Proof) : Bool := p.givens.length == p.spec.given.length && p.spec.isRunnable
 
 /-! ## What a proof yields
 
@@ -299,11 +311,11 @@ def Rule.userProof (R : Rule) (a : Env) : Option Proof :=
 names the reader `u` on `g`: it shares with everyone, or `u` is a user its
 user query yields. A rule with a user query never names an anonymous reader
 (`none`), and whether a rule names one reads no store (`Rule.names_none`).
-The replicator checks the user query with `Proof.confirms` on a bound user
-query (it is `Proof.yields` there, `confirms_eq_yields`); one that is not
-bound counts for nothing. -/
+The replicator checks the user query with `Proof.confirms` on a runnable
+user query (`Proof.runnable`; it is `Proof.yields` there,
+`confirms_eq_yields`); one that is not runnable counts for nothing. -/
 def Rule.names (R : Rule) (g : Graph) (u : Option User) (a : Env) : Bool :=
-  R.user.isNone || (R.userProof a).any fun q => q.bound && u.any (q.confirms g)
+  R.user.isNone || (R.userProof a).any fun q => q.runnable && u.any (q.confirms g)
 
 /-- **The rule's share specification can be cut** (jinaga-spec#165 T15):
 every descendant is well formed and every match at any depth has a path
@@ -439,14 +451,15 @@ content read (`admits_local`, `read_local`) is stated for a policy that
 passes (`Policy.isValid`), and every other theorem holds for every policy.
 The handlers do not ask it: they run on any policy, so the content read
 still checks each rule's descendant (`Specification.isKeyRunnable`) and user
-query (`Proof.bound`) as it runs them. -/
+query (`Proof.runnable`) as it runs them. -/
 
-/-- The rule's user query, if it has one, is bound whatever facts its givens
-are given (`Proof.bound` of every `Rule.userProof`, `Rule.userProof_bound`):
-it takes as many givens as the share specification, and passes what binding
-a proof checks (`Specification.isBindable`). -/
+/-- The rule's user query, if it has one, is runnable whatever facts its
+givens are given (`Proof.runnable` of every `Rule.userProof`,
+`Rule.userProof_runnable`): it takes as many givens as the share
+specification, and passes `Specification.isRunnable`. Nothing is asked of its
+feeds: a user query is run, never cut into feeds. -/
 def Rule.userBound (R : Rule) : Bool :=
-  R.user.all fun q => q.given.length == R.share.given.length && q.isBindable
+  R.user.all fun q => q.given.length == R.share.given.length && q.isRunnable
 
 /-- Why the loader refuses a rule. -/
 inductive RuleRefusal where
@@ -457,7 +470,7 @@ inductive RuleRefusal where
   /-- Some match, at any depth, has no path condition (`isRootedDeep`), which
   jinaga.js's parser refuses. -/
   | notRooted
-  /-- The user query is not one `Proof.bound` passes with the share
+  /-- The user query is not one `Proof.runnable` passes with the share
   specification's givens: it takes another number of givens, or some
   descendant of it is not well formed, not connected, or has a match with no
   path condition (`Rule.userBound`). `Rule.names` counts such a query for

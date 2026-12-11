@@ -280,6 +280,16 @@ def factReadCases : List FactReadCase := [
     (sprintBoard false) [save sbProject, save sbSprint, save sbPlan, save sbTask, read alice [70, 71]]
     ["readFacts_bound: cut a rule as it is written", "readFacts_bound: cut a rule without placing its givens"]
     [{ share := sprintBoard false, user := none }] with source := "jinaga-spec#165" },
+  { make "sprint-board-plan-last-placed"
+    "The sprint board of `sprint-board-placed` with the plan written after the task (`sprintBoard true`, jinaga-spec#165 T14, example 1'), as rule and read. Written so, the read's feeds cut as written are products, so `isConnectedDeep` of the placed form, which also asks the feeds cut as written to be joined, refused it; `Proof.bound` asks the placed form only that every descendant be connected (`isConnectedEach`) and its feed form's feeds be joined, which they are once the freeze moves to a gate bound to the sprint. Alice is served the task: 200."
+    (sprintBoard true) [save sbProject, save sbSprint, save sbPlan, save sbTask, read alice [70, 71]]
+    []
+    [{ share := sprintBoard true, user := none }] with source := "jinaga-spec#165" },
+  { make "sprint-board-archived-placed"
+    "The sprint board of `sprint-board-placed` with a second condition on a given, the project unarchived (`sprintBoard false true`, jinaga-spec#165 T14), as rule and read. Placed onto the givens, the archive goes to a gate bound to the project and the freeze to one bound to the sprint; every descendant of the placed form is connected and every feed of its feed form joined, so the proof is bound and Alice is served the task: 200."
+    (sprintBoard false true) [save sbProject, save sbSprint, save sbPlan, save sbTask, read alice [70, 71]]
+    []
+    [{ share := sprintBoard false true, user := none }] with source := "jinaga-spec#165" },
   { make "team-alerts-product"
     "The rule shares team alerts with everyone (`teamAlerts`, jinaga-spec#165 T14, example 2), and Alice reads the same. The resolution names the alert and the project, both unknowns, so the alert depends on the project: cut at what it depends on, the retraction's excluding feed holds the project, the team, the alert and the retraction, without the assignment that joins the project to the team: a product, placed or not. A rule keeps only its joined feeds (`Rule.feeds`, jinaga-spec#165 T15), so no established feed would correspond to that feed of Alice's read; and a proof whose feed form has a product feed is not bound (`Proof.bound`, jinaga-spec#165 T15b), so she is refused 400 before any rule is consulted."
     teamAlerts [save taOrg, save taLead, read alice [80, 81]]

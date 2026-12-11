@@ -57,6 +57,19 @@ it. -/
 def isJoined (f : Specification) : Bool :=
   isConnected f && isConnected (asFeed f.given (f.matchList.map Match.paths))
 
+/-- Every descendant is connected over the givens it uses, the specification
+renamed apart (`withDistinctLabels`): clause 1 of `ConnectedDescendants`,
+without the written cut's feeds. What binding a proof asks of the placed form
+(`Specification.isBindable`), whose feeds are cut another way
+(`Specification.feedForm`), and what a user query, never cut into feeds,
+asks (`Specification.isRunnable`). -/
+def ConnectedEach (s : Specification) : Prop :=
+  ∀ d ∈ (withDistinctLabels s).descendants, isConnected (asFeed d.given d.matchList) = true
+
+/-- The check that decides `ConnectedEach` (`isConnectedEach_iff`). -/
+def isConnectedEach (s : Specification) : Bool :=
+  (withDistinctLabels s).descendants.all fun d => isConnected (asFeed d.given d.matchList)
+
 /-- Every descendant is connected over the givens it uses, and every feed is
 joined, the specification renamed apart (`withDistinctLabels`), as a port
 renames it before it builds feeds: sibling conditions may reuse a label,
