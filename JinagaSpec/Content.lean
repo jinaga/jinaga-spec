@@ -202,18 +202,21 @@ condition (`isRootedDeep`), as written; placed onto its givens
 (`Specification.placeGivens`, the form its feeds are cut from), every
 descendant connected (`isConnectedEach`); and every feed of its feed form joined
 (`isJoined`, jinaga-spec#165 T15b): no feed it would request is a product,
-which no rule establishes (`Rule.feeds`). The placed form is then well
+which no rule establishes (`Rule.feeds`); and its givens named once
+(`Specification.givensNamedOnce`), which the rule side
+(`Policy.shares_bound`) assumes. The placed form is then well
 formed and rooted at every depth too (`wellFormed_placeGivens_descendants`,
 `rooted_placeGivens_descendants`), so it is not checked again. -/
 def Specification.isBindable (s : Specification) : Bool :=
-  isWellFormedDeep s && isConnectedEach s.placeGivens && isRootedDeep s && s.feedForm.feeds.all isJoined
+  isWellFormedDeep s && isConnectedEach s.placeGivens && isRootedDeep s && s.feedForm.feeds.all isJoined &&
+    s.givensNamedOnce
 
 /-- Every given is bound, the specification and each of its child
 specifications are well formed and give every match at any depth a path
 condition (`isRootedDeep`), its feed form's source, the specification placed
 onto its givens (`Specification.placeGivens`, the form the feeds are cut
-from, jinaga-spec#165 T15), has every descendant connected (`isConnectedEach`), and every feed
-is joined (RR-1, `Specification.isBindable`). The written form's
+from, jinaga-spec#165 T15), has every descendant connected (`isConnectedEach`), every feed
+is joined, and no two givens share a name (RR-1, `Specification.isBindable`). The written form's
 well-formedness is what `Proof.confirms` and `placeGivens_reads` need; the
 placed form's, what the feeds need, follows from it
 (`wellFormed_placeGivens_descendants`, `rooted_placeGivens_descendants`,

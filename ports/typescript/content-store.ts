@@ -27,7 +27,8 @@
 //
 // A read checks its proof itself: the givens' count, `isWellFormed`
 // (./well-formed.ts, every child specification included), `isRootedDeep`,
-// `isConnectedEach` of the placed form and every feed joined, for RR-1
+// `isConnectedEach` of the placed form, every feed joined and the givens
+// named once, for RR-1
 // (`Proof.bound`, `isBindable`, `read_badRequest`). RR-1 also
 // refuses a proof with conditions on a given (`hasGivenConditions`): Lean's
 // `Specification` has none, so no theorem covers one, and jinaga.js evaluates
@@ -62,7 +63,7 @@ import { bindGivens, confirms, evalMatches, feedForm, feeds, lazyFeeds, specific
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, usedGiven } from "./canonical.ts";
 import { candidates, establish, lazyRequest, requestCorrespondences } from "./established.ts";
-import { descendants, isConnectedEach, isJoined, isWellFormed } from "./well-formed.ts";
+import { descendants, givensNamedOnce, isConnectedEach, isJoined, isWellFormed } from "./well-formed.ts";
 import { isRootedDeep } from "./writings.ts";
 import { placeGivens } from "./place-givens.ts";
 import type { Specification } from "./well-formed.ts";
@@ -162,13 +163,14 @@ export const hasGivenConditions = (specification: Specification): boolean =>
  * What binding a specification checks (`Specification.isBindable`): every
  * descendant well formed; placed onto its givens (the form its feeds are cut
  * from), the whole connected; every match at any depth with a path
- * condition; and every feed of its feed form joined (jinaga-spec#165 T15b),
- * so no feed it requests is a product. The placed form is then well formed
+ * condition; every feed of its feed form joined (jinaga-spec#165 T15b),
+ * so no feed it requests is a product; and no two givens sharing a name
+ * (`givensNamedOnce`). The placed form is then well formed
  * and rooted too (jinaga-spec#165 T15a), so it is not checked again.
  */
 export const isBindable = (s: Specification): boolean =>
     isWellFormed(s) && isConnectedEach(placeGivens(s)) && isRootedDeep(s) &&
-        specificationFeeds(feedForm(s)).every(f => isJoined(f));
+        specificationFeeds(feedForm(s)).every(f => isJoined(f)) && givensNamedOnce(s);
 
 /**
  * What a user query is checked for before it is run

@@ -66,6 +66,12 @@ inductive ContentStep where
 def documentsInGroup : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]] (fact "d")
 
+/-- `(g: Group, g: Group) { d: Document [ d->group: Group = g ] } => d`: a
+group's documents, with the given named twice. Well formed, connected and
+rooted, but its givens are not named once (`givensNamedOnce`). -/
+def documentsInGroupNamedTwice : Specification :=
+  spec [("g", "Group"), ("g", "Group")] [unknown "d" "Document" [path [role "group" "Group"] "g"]] (fact "d")
+
 /-- The same documents, as a child specification of their group:
 `(g: Group) { } => { documents = { d: Document [ d->group: Group = g ] } => d }`. -/
 def groupWithDocuments : Specification :=
@@ -1038,6 +1044,11 @@ def contentCases : List ContentCase := [
     "RR-3, jinaga-spec#88"
     (planStored ++ [.read alice 10 [1]])
     [] typeMismatch,
+  make "proof-names-a-given-twice"
+    "`(g: Group, g: Group) { d: Document [d->group: Group = g] } => d`, the rule's share specification with its given named twice, read by Alice, a member, with group A for both. It is well formed, connected and rooted, but two givens share a name, so which fact the walk starts from depends on how a replicator binds them, and the rule side's theorem (`Policy.shares_bound`) assumes each given named once. RR-1 refuses it (`Proof.bound`, `givensNamedOnce`, jinaga-spec#165 T15b): 400."
+    "RR-1, jinaga-spec#165"
+    (planStored ++ [.read alice 10 [1, 1]])
+    ["RR-1: skip the check that the givens are named once"] documentsInGroupNamedTwice,
   make "label-before-walk"
     "`(g: Group) { x: Document [E { c: Comment [c->doc: Document = x, c->group: Group = g] }] y: Note [y->doc: Document = x] } => y` is well formed and connected, but `x` has no path condition: only the existential condition reaches it. jinaga.js's parser refuses such a match, and so does RR-1 (`Proof.bound`, `isRootedDeep`, jinaga-spec#101): 400. T3 (`reads_relevant`) assumes every match has a path condition."
     "RR-1, jinaga-spec#101"
