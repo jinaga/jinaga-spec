@@ -2350,6 +2350,282 @@ well-formedness (`_reorders`' `ht`) and rootedness are `Rule.check`'s, at
 load. `Reorders` between the two forms, projections dropped and collapsed,
 is `isReorderOf` of them (`Specification.isReorderOf_iff`).
 
+## T14: placement onto the givens
+
+T13 left reads that the candidate pair refuses because one of their
+dependent feeds is a product. T14 asked whether a normal form for where a
+condition is written removes some of them. It defined placement onto the
+givens, proved that it keeps what a replica reads, and measured what it buys
+the candidate pair. Nothing switched: reads and rules are cut as written, as
+before.
+
+### The definitions (`PlaceGivens.lean`)
+
+* `Specification.place` (option B of jinaga-spec#156, `Place.lean`, already
+  defined): every existential condition, at every level, on the last match
+  of its level that it names, or on the first if it names none. On a well
+  formed level, the last match a condition names is its earliest binder
+  within the level.
+* `Specification.liftGivens`: each top-level existential condition that
+  names no top-level match goes onto a gate `x: T [x = g, conditions]`,
+  bound to a given `g`. There is one gate per given, in the givens' order,
+  before the matches. The given is the first one that the level's path
+  conditions join (`usedGivens given (ms.map Match.paths)`) and the
+  condition's own path conditions name (`givenHost`). With no such given,
+  the condition stays where `place` put it. The gates' labels are the first
+  of `given`, `given2`, ... that the specification does not name
+  (`freshLabels`).
+* `Specification.placeGivens s := s.place.liftGivens`.
+
+### Decisions, with their reasons
+
+* **Earliest, not latest.** `relocateConditions` (`Inverse.lean`, as
+  jinaga.js's `inverse.ts`) moves a condition to the later of where it is
+  written and its binder, so it only ever moves conditions later. Latest is
+  not a normal form: a condition written later than its binder stays there,
+  so two writings that differ only in where it is written keep different
+  feeds, and example 1 as written keeps its product. The mutant that puts
+  every condition on the level's last match is caught by four vectors.
+* **Gates at the top level only.** Only the top level has givens to bind.
+  A nested level, or a child specification's, keeps `place`'s first match
+  for a condition that names none of its matches. Moving a condition out of
+  its existential condition changes what it means: a mutant that does is
+  caught by the feed vector `nested-condition-on-an-outer-match`. Moving a
+  condition out of a child specification would filter the parent's rows.
+* **One gate per given, not one gate.** `reduceGivenConditions` puts every
+  condition on one gate, bound to the first given that has any. Here that
+  binds a condition to a given it does not name, and its feed is a product
+  (`placement-sprint-board-archived`).
+* **The gate's given is joined by the level.** A gate bound to a given that
+  only the condition names joins nothing else, so the projection feed is a
+  product (`placement-quarter-freeze`). The first draft made that choice,
+  and `Rule.check` refused one random rule of probe C for it.
+
+### What is proved (`Proofs/PlaceGivens.lean`)
+
+* `placeGivens_read (hwf : WellFormed s) (hG : (G.map (·.id)).Nodup)`: the
+  placed specification reads the same rows, in the same order and with the
+  same multiplicity, on a graph that holds each fact once.
+* `placeGivens_mem_read hwf`: the same rows as a set, on any graph.
+* `placeGivens_readsOf (h : ∀ d ∈ s.descendants, WellFormed d) hG`: the same
+  for results with child specifications, as lists. `placeGivens_reads h`
+  gives `Specification.Reads`, as sets, on any graph.
+* What lies between: `liftGivens_read` and `liftGivens_readsOf` state that
+  the gates repeat the whole list `n` times, for some `0 < n`, and once on a
+  graph that holds each fact once.
+* `Replicator.placeGivens_read` and `Replicator.placeGivens_readsOf`: on the
+  store of any history, the lists, with no hypothesis on the graph. A save
+  refuses a batch that names a fact twice, so the store holds each fact once
+  (`Replicator.run_nodup`).
+* `place_read` and `place_readsOf` prove the same for `place` alone, with no
+  hypothesis on the graph. `wellFormed_place` proves that `place` keeps the
+  top level well formed.
+
+The steps of the proof:
+
+* A level reads as its path conditions, filtered at each solution by its
+  existential conditions (`evalMatches_paths_filter`). So moving existential
+  conditions among a level's matches keeps the list of solutions
+  (`evalMatches_rehost`, `evalMatches_placeLevel`).
+* A condition that names only givens is a test of the givens
+  (`evalMatches_strip`).
+* A gate has one solution for each copy of the given's fact while its
+  conditions hold, and so one on a graph that holds each fact once
+  (`evalMatches_gate`, `evalMatches_gates`). Each binds only its
+  fresh label, and binding a label that nothing names changes nothing that
+  is read (`evalMatches_bind_fresh`, `resultsAt_bind_fresh`).
+* `evalMatches_liftGivens` puts these together, and both `liftGivens_read`
+  and `liftGivens_readsOf` follow from it.
+
+Each hypothesis is needed:
+
+* **Well-formedness.** The last match a condition names is its earliest
+  binder, and its truth does not depend on its host, only when every label
+  it names is in scope.
+* **`hG`, for the lists only.** The gate `x = g` has one solution per fact
+  whose id is `g`'s. On a graph that holds a fact twice, the gate has two
+  solutions and every row is read twice. The sets are the same, so
+  `placeGivens_mem_read` and `placeGivens_reads` do without it. No history
+  builds such a graph (`Replicator.run_nodup`).
+
+### What placement buys the candidate pair
+
+Each example is decided with the rule written as the read. `bound` is
+`Proof.bound`, today is `Policy.shares`, and candidate is
+`Policy.dependentShares`.
+
+| Example | Written | `place` | `placeGivens` |
+|---|---|---|---|
+| 1, sprint board (`placement-sprint-board`) | refused: {t, f} is a product | admitted: the freeze moves to the plan | admitted: the freeze moves to a gate on the sprint |
+| 1', the plan written last | refused, not bound | refused: the freeze's earliest binder is the task | admitted (still not bound) |
+| 3, catalog (`placement-catalog`) | refused | admitted | admitted |
+| 3', the product written first | refused | refused | admitted |
+| 2, team alerts (`placement-team-alerts`) | refused | refused | refused |
+
+Example 2 is family 2, and placement does not fix it. The resolution names
+the alert and the project, both unknowns, and it is already on its earliest
+binder. Its feed {p, t, m, d} does not need the assignment that joins the
+project to the team, written or placed.
+
+Probe C covered 470 reads: the feed cases, and `genFeedSpec` seeds 1 to 5
+(120 each), with at most seven matches and well formed. Each rule was
+written as its read.
+
+| Form | Loaded | Bound | Both pairs | Today's only | Candidate's only | Neither |
+|---|---|---|---|---|---|---|
+| written | 425 | 423 | 421 | 1 (`dependent-unestablished-writing`) | 0 | 1 (`predecessors-only`) |
+| `place` | 425 | 423 | 422 | 0 | 0 | 1 |
+| `placeGivens` | 425 | 424 | 423 | 0 | 0 | 1 |
+
+* The read bound only under `placeGivens` is `rand1.1`: a condition that
+  names only a given is written on the first match, where its feed was a
+  product.
+* No form lost well-formedness on any read.
+
+**False: "the candidate pair admits, placed, every read today's pair
+admits."**
+
+* `placement-team-alerts` (example 2) and `productOnlyWhenCut` (T13's
+  `dependent-product-only-when-cut-rule`) are both bound and admitted by
+  today's pair. The candidate pair refuses each, written and placed: each
+  product feed comes from a condition that names an unknown.
+* What placement buys is the family of conditions that name only givens,
+  and conditions written later than their earliest binder. That is
+  measured, not proved.
+
+### The mutants
+
+`check-feeds mutants` reports "placement onto the givens", and fails unless
+each mutant is caught by a named vector.
+
+* The four admission mutants are caught when the candidate pair decides an
+  established `placed` vector differently, the rule written as the read.
+* The boundary mutant is caught when a feed vector reads other rows.
+
+The same loop asserts, on every feed case, that `placeGivens` keeps the
+rows and keeps a well-formed read well formed. It also asserts that
+`placeGivens` is the lift family's own member (`liftWith`) on every feed
+case and placed read.
+
+| Mutant | Caught by |
+|---|---|
+| no gates, each level placed only | `placement-sprint-board-plan-last`, `placement-catalog-product-first` |
+| every condition on the level's last match (latest) | `placement-sprint-board`, `-archived`, `placement-quarter-freeze`, `placement-catalog` |
+| one gate, on the first given that takes one (`reduceGivenConditions`) | `placement-sprint-board-archived` |
+| a gate on the first given the condition names, joined or not | `placement-quarter-freeze` |
+| a condition moved out of its existential condition | `nested-condition-on-an-outer-match` (feed vector) |
+
+### Vectors and port
+
+* **Established vectors.** Eight, with `placed`. Each carries `placedShare`,
+  `placedRead` and `placedDependentRuleReadAdmitted`.
+  - Examples 1 and 3 as written: refused (`dependentRuleReadAdmitted`
+    false), admitted placed.
+  - 1' and 3': admitted only with gates.
+  - Example 2: still refused.
+  - Two vectors tell the gate's given apart.
+  - `placement-label-taken` labels the plan `given`, so the gate takes
+    `given2` (`freshLabels`).
+* **Feed vector.** `nested-condition-on-an-outer-match` is new.
+* **Port.** `ports/typescript/place-givens.ts` ports `freshLabels`,
+  `givenHost`, `liftGivens` and `placeGivens` line for line.
+  `run-established-vectors.ts` compares the placed forms and the decision:
+  47 of 47 pass.
+
+### Placement and `relocateConditions`
+
+They are not the same function. Over the lists `relocateConditions` is
+applied to, the inverse vectors' and 1,200 random specifications
+(`genSpec 3`, seeds 1 to 3), 3,340 lists in all:
+
+| Outcome | Lists |
+|---|---|
+| identical | 2,189 |
+| conditions on the same matches, in another order | 98 |
+| differ only below the top level (`place` also places nested levels) | 419 |
+| some top-level condition on another match | 634 |
+
+Where they differ at the top level, `place` puts the condition earlier.
+This is argued from the two definitions, not measured: the probe did not
+count the direction.
+
+* on its binder, where `relocateConditions` keeps it where it was written;
+* or on the first match, for a condition that names none.
+
+On the inverse vectors, 42 of 43 lists are identical. In
+`given-condition-lost`, on the list `[t, p1, given]`, the archive condition
+names only `p1`. `relocateConditions` keeps it on `given`, and `place` puts
+it on `p1`. So the inverses are not restated through `place`. The port and
+jinaga.js are unchanged.
+
+### What wiring placement in would change
+
+* **Both sides would place.** The read's dependent feeds would be cut from
+  `s.placeGivens` (then collapsed), and the rule's from
+  `share.placeGivens`. The vectors decide it that way. Placing only the
+  read gives feeds with gates that no established feed of the unplaced rule
+  has.
+* **What a replica reads is unchanged**, as a list, on the store of any
+  history (`Replicator.placeGivens_readsOf`). `content_own` and `content_equivalent`
+  follow descendants, whose results are those of the written form.
+* **Whether `Proof.bound` reads the placed or the written form is a
+  choice.**
+  - If it reads the written form, `isConnectedDeep` still refuses 1', 3'
+    and `rand1.1`, though the candidate pair admits their placed forms.
+  - If it reads the placed form, they are bound. The bound count of probe C
+    goes from 423 to 424.
+  - The consistent choice is the form the feeds are cut from: the placed
+    one. Then T7 to T13 are applied to the placed form. Their hypotheses are
+    checked on it, since that `placeGivens` keeps every descendant well
+    formed is not proved (below).
+  - T14 does not take the decision.
+* **Feed identities change.** They change for every read that has a lifted
+  or moved condition. The gates' labels and given paths enter the feeds.
+* **Inverses and jinaga.js stay as they are.** The inverses are computed
+  from the written form, and jinaga.js's `relocateConditions` keeps the
+  latest binder. jinaga.js cuts as written until it is ported.
+
+### Not proved
+
+* **Well-formedness of every descendant of `placeGivens`, and apartness.**
+  `wellFormed_place` proves the top level for `place`. The rest is checked
+  on every feed case by `check-feeds mutants`, and no read of probe C lost
+  it.
+* **What placement buys, as a theorem.** It is measured above, with the
+  counterexamples to the general claim.
+
+### The hypotheses and their checks
+
+| Hypothesis | Check | Port | Negative vector |
+|---|---|---|---|
+| `WellFormed s` | `isWellFormed` (`isWellFormed_iff`) | `isWellFormed` | the existing well-formedness vectors |
+| `∀ d ∈ s.descendants, WellFormed d` | `isWellFormedDeep` (`isWellFormedDeep_iff`) | `isWellFormed` | the existing well-formedness vectors |
+| `(G.map (·.id)).Nodup` | met by every store a history builds (`Replicator.run_nodup`) | `isIdsUnique` in `content-store.ts` | `batch-ids-not-unique`, and `doubledGiven` |
+
+The graph hypothesis is on the replica's store, not on the specification,
+and the store meets it. A save refuses a batch in which two facts share an
+id (`isIdsUnique`, in `Graph.accepts`), including one fact listed twice,
+whole, as freshness refuses a batch that names a fact the store holds. Both
+model a save after the replicator has dropped what it would not store again:
+jinaga.js's `MemoryStore.save` skips a fact it holds or saw earlier in the
+batch, and stores the rest. The model states that step for stored facts
+(`Closed.fresh_new`) and leaves it implicit for repeats within the batch. So no two facts of a
+store share an id (`Replicator.run_nodup`), and `Replicator.placeGivens_read`
+and `Replicator.placeGivens_readsOf` state the lists with no hypothesis on
+the graph. `Replicator.run_idsUnique`, which the store-order theorems use,
+is now a corollary.
+
+Before T14, `isIdsUnique` accepted two copies of one fact, so a batch that
+listed a fact twice was stored twice. No theorem relied on it: refusing it
+changed the statement of none, and no vector. On such a graph the written
+form reads a row twice only when a match ranges over the doubled fact, but
+placement doubles every row, since a gate ranges over the given's copies.
+`check-feeds mutants` records both halves (`doubledGiven`):
+`(g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] } => u` on the graph
+`[fg, fg, fu]` reads `[[some 2]]` written and placed by `place`, and
+`[[some 2], [some 2]]` placed onto the givens; and the save `[fg, fg]` stores
+nothing.
+
 ## The expression record
 
 How many specifications each tier accepts, of those `buildFeeds` accepts

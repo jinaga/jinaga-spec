@@ -537,6 +537,100 @@ def depCaseCatches (mu : DepMutant) (c : FeedCase) : Bool :=
       !sameSet ((dependentWith mu c.spec).map Specification.readKey) ((dependentWith mu t).map Specification.readKey)) ||
     fs.any fun f => !(writtenKeys c.spec).contains f.feedKey
 
+/-! ## Placement onto the givens (jinaga-spec#165 T14)
+
+`Specification.placeGivens` places each level (`Specification.place`), then
+lifts each top-level condition that names no match onto a gate bound to a
+given (`Specification.liftGivens`). Its mutants are one lift, `liftWith`,
+parameterized over the given each condition goes to, and two placements
+that do not lift. Each changes the candidate pair's decision on a named
+established vector (`placed`), the rule written as the read, or the results
+of a named feed vector. -/
+
+/-- `Specification.liftGivens` with the given each condition is lifted onto chosen by `host`. -/
+def liftWith (host : Specification → Condition → Option Label) (s : Specification) : Specification :=
+  let host := host s
+  let lifted := s.matchList.flatMap fun m => m.conditions.filter (host · |>.isSome)
+  let onto := s.given.filter fun l => lifted.any (host · == some l)
+  let gates := (onto.zip (freshLabels s.labels onto.length)).map fun (l, x) =>
+    gateMatch x l (lifted.filter (host · == some l))
+  { s with matchList := gates ++ s.matchList.map fun m => .mk m.unknown (m.conditions.filter (host · |>.isNone)) }
+
+/-- Every condition `givenHost` lifts, onto one gate, bound to the first given
+that takes one, as `reduceGivenConditions` builds its gate. -/
+def oneGateHost (s : Specification) (c : Condition) : Option Label :=
+  let h := givenHost s.given s.matchList
+  if (h c).isSome then (s.given.filter fun l => s.matchList.any fun m => m.conditions.any (h · == some l)).head?
+  else none
+
+/-- A condition that names no match onto the first given it names, joined by
+the level or not. -/
+def firstNamedHost (s : Specification) : Condition → Option Label
+  | .path _ => none
+  | c@(.existential _ cms) => if s.matchList.any (c.freeLabels.contains ·.unknown.name) then none
+      else (usedGivens s.given (cms.map Match.paths)).head?
+
+/-- Every top-level existential condition on the level's last match: the
+latest binder, where `relocateConditions` would leave none earlier. -/
+def lastPlace (s : Specification) : Specification :=
+  let ms := s.matchList
+  let cs := ms.flatMap (·.conditions.filter (!·.isPath))
+  { s with matchList := ms.zipIdx.map fun (m, i) =>
+      Match.mk m.unknown (m.conditions.filter (·.isPath) ++ (if i + 1 == ms.length then cs else [])) }
+
+/-- Each condition of a top-level existential condition's matches that names
+none of them moved out, beside the existential condition: across its boundary. -/
+def crossBoundary (s : Specification) : Specification :=
+  let cross := fun (m : Match) => Match.mk m.unknown (m.conditions.flatMap fun
+    | .existential e cms =>
+      let keep := fun (c : Condition) => c.isPath || c.freeLabels.any (cms.map (·.unknown.name)).contains
+      .existential e (cms.map fun n => .mk n.unknown (n.conditions.filter keep)) ::
+        cms.flatMap fun n => n.conditions.filter (!keep ·)
+    | c => [c])
+  let t := s.placeGivens
+  { t with matchList := t.matchList.map cross }
+
+def givensMutants : List (String × (Specification → Specification)) := [
+  ("givens: no gates, each level placed only", Specification.place),
+  ("givens: every condition on the level's last match", lastPlace),
+  ("givens: one gate for every lifted condition, on the first given that takes one",
+    fun s => liftWith oneGateHost s.place),
+  ("givens: a gate on the first given the condition names, joined or not",
+    fun s => liftWith firstNamedHost s.place),
+  ("givens: a condition moved out of the existential condition it is written in", crossBoundary)]
+
+/-- The candidate pair's decision on the read `s`, with the rule written as `s`. -/
+def candidateAdmits (s : Specification) : Bool :=
+  let P : Policy := {
+    hash := id
+    contentHash := fun _ => none
+    fits := fun _ _ => true
+    mayCreate := fun _ _ _ => true
+    rules := [{ share := s, user := none }] }
+  P.dependentShares { spec := s, givens := List.range s.given.length }
+
+/-- A graph that holds one fact twice (the reviewer's counterexample to
+`placeGivens_read` without its hypothesis on the graph). No history builds
+it: a save refuses a batch that names a fact twice (`isIdsUnique`,
+`Replicator.run_nodup`), and the second element records that the save
+`[fg, fg]` stores nothing. The read
+`(g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] } => u` binds the doubled fact
+only as a given, so as written it reads the U once; placed onto the givens,
+the gate on `g` ranges over both copies and reads it twice. As sets the two
+agree (`placeGivens_mem_read`, `placeGivens_reads`). -/
+def doubledGiven : Specification × Graph × Graph × Env :=
+  let s := spec [("g", "T")]
+    [unknown "u" "U" [path [role "g" "T"] "g", notExists [unknown "e" "E" [path [role "g" "T"] "g"]]]] (fact "u")
+  let fg : Fact := ⟨1, "T", []⟩
+  let fu : Fact := ⟨2, "U", [("g", 1)]⟩
+  let P : Policy := {
+    hash := id
+    contentHash := fun _ => none
+    fits := fun _ _ => true
+    mayCreate := fun _ _ _ => true
+    rules := [] }
+  (s, [fg, fg, fu], (Replicator.run P [.save [fg, fg]]).store, s.bindGivens [1])
+
 /-! ## The canonical order (jinaga-spec#156, canonical order + written cut)
 
 `canonFeeds` cuts the specification in canonical order as written
@@ -854,6 +948,27 @@ def mutantsOnCases : IO UInt32 := do
         throw <| IO.userError s!"a feed of placedFeeds is a product on {c.name}"
   let placed ← reportMutants "placement" <| placeMutants.map fun (label, pm) =>
     (label, (cases.filter fun c => !placedMisses.contains c.name && placeCaseCatches pm c).map (·.name))
+  -- T14: placement onto the givens keeps the results and well-formedness, and is the lift family's.
+  let placedCases := establishedCases.filter (·.placed)
+  for c in cases do
+    unless c.spec.placeGivens.read c.graph c.env == c.spec.read c.graph c.env do
+      throw <| IO.userError s!"placeGivens changes the results of {c.name}"
+    unless !isWellFormedDeep c.spec || isWellFormedDeep c.spec.placeGivens do
+      throw <| IO.userError s!"placeGivens makes {c.name} ill formed"
+  -- On a graph that holds a fact twice, placement repeats the rows: the same set, not the same list.
+  -- No history builds that graph: the save that names the fact twice stores nothing.
+  let (s, g, stored, env) := doubledGiven
+  unless s.read g env == [[some 2]] && s.place.read g env == [[some 2]] &&
+      s.placeGivens.read g env == [[some 2], [some 2]] do
+    throw <| IO.userError s!"the doubled-given graph no longer shows placeGivens repeating rows: {s.placeGivens.read g env}"
+  unless stored.isEmpty do
+    throw <| IO.userError s!"a save that names a fact twice was stored: {stored.length} facts"
+  for s in cases.map (·.spec) ++ placedCases.filterMap (·.read) do
+    unless (liftWith (fun t => givenHost t.given t.matchList) s.place).beq s.placeGivens do
+      throw <| IO.userError s!"placeGivens differs from the lift mutant family on {describeSpecification s}"
+  let givens ← reportMutants "placement onto the givens" <| givensMutants.map fun (label, mu) =>
+    (label, (cases.filter fun c => (mu c.spec).read c.graph c.env != c.spec.read c.graph c.env).map (·.name) ++
+      (placedCases.filter fun c => c.read.any fun s => candidateAdmits (mu s) != candidateAdmits s.placeGivens).map (·.name))
   for c in cases do
     unless (canonFeedsWith {} c.spec).map (·.matchList) == (canonFeeds c.spec).map (·.matchList) do
       throw <| IO.userError s!"canonFeeds differs from the canonical order mutant family on {c.name}"
@@ -872,7 +987,7 @@ def mutantsOnCases : IO UInt32 := do
       (label, (cases.filter (canonWritingCatches mu)).map (·.name))
   let writing ← reportMutants "writing check" <| writingMutants.map fun (label, mu) =>
     (label, (feedCases.filter (writingCaseCatches mu)).map (·.name))
-  return max (max (max (max (max (max (max feed walk) dep) placed) canon) canonWriting) writing) ruleSide
+  return max (max (max (max (max (max (max (max feed walk) dep) placed) givens) canon) canonWriting) writing) ruleSide
 
 /-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
 rule and the rule written again (`writtenTwice`) get different ones. -/

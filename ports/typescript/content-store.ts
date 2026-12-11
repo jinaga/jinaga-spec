@@ -381,16 +381,19 @@ export const isFresh = (store: Fact[], batch: Fact[]): boolean =>
 export const isClosed = (store: Fact[], batch: Fact[]): boolean =>
     batch.every(b => b.predecessors.every(p => [...store, ...batch].some(x => x.id === p.id)));
 
-/** No two facts of the batch share an id unless they are the same fact (`isIdsUnique`). */
+/**
+ * No two facts of the batch share an id, so a batch that lists a fact twice is
+ * refused whole (`isIdsUnique`). As with freshness, this is a save after the
+ * replicator has dropped what it would not store again; jinaga.js's
+ * `MemoryStore.save` instead skips the repeat and stores the rest.
+ */
 export const isIdsUnique = (batch: Fact[]): boolean =>
-    batch.every(a => batch.every(b => a.id !== b.id || (a.type === b.type &&
-        a.predecessors.length === b.predecessors.length &&
-        a.predecessors.every((p, i) => p.role === b.predecessors[i].role && p.id === b.predecessors[i].id))));
+    new Set(batch.map(b => b.id)).size === batch.length;
 
 /**
  * A save stores the batch only if it is fresh and closed, and gives no id to
- * two different facts (`Graph.accepts`): so the store's ids are unique
- * (`Replicator.run_idsUnique`), which the store-order theorems assume.
+ * two facts (`Graph.accepts`): so the store holds each fact once
+ * (`Replicator.run_nodup`), which the store-order theorems assume.
  */
 export const accepts = (store: Fact[], batch: Fact[]): boolean =>
     isFresh(store, batch) && isClosed(store, batch) && isIdsUnique(batch);

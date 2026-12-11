@@ -748,9 +748,10 @@ A save is a batch: `save` holds its facts, `fresh` says whether the batch
 is fresh on the store before it (`isFresh`: no stored fact has the id of one of
 its facts, or names one as a predecessor), and `closed` whether every
 predecessor its facts name is in the store or the batch (`isClosed`), and
-`idsUnique` whether no two of its facts share an id unless they are the same
-fact (`isIdsUnique`, jinaga-spec#101: the store-order theorems assume the
-store's ids unique, `Replicator.run_idsUnique`; `batch-ids-not-unique`). A
+`idsUnique` whether no two of its facts share an id, so that a batch naming
+one fact twice is refused too (`isIdsUnique`, jinaga-spec#101: every store
+then holds each fact once, `Replicator.run_nodup`, which the store-order
+theorems assume; `batch-ids-not-unique`). A
 batch that is not all three is not stored at all; a replicator first drops the facts it
 already holds, and what remains of a closed batch is then fresh
 (`Closed.fresh_new`).

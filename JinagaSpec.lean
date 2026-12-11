@@ -18,10 +18,12 @@ import JinagaSpec.Feeds
 import JinagaSpec.Walk
 import JinagaSpec.ProductFree
 import JinagaSpec.Place
+import JinagaSpec.PlaceGivens
 import JinagaSpec.CanonOrder
 import JinagaSpec.ProductFreeCases
 import JinagaSpec.Proofs.ProductFree
 import JinagaSpec.Proofs.Place
+import JinagaSpec.Proofs.PlaceGivens
 import JinagaSpec.Proofs.CanonOrder
 import JinagaSpec.Proofs.CanonInvariance
 import JinagaSpec.Proofs.CanonWriting

@@ -521,6 +521,25 @@ last checked; check the issue before acting on one.
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
 
+- jinaga-spec#165 T14, placement onto the givens (2026-12-10), on
+  `claude/zealous-rubin-dxp9dk-t14-placement`, after T13.
+  `Specification.placeGivens`: each level placed (`place`), then each
+  top-level condition that names no match lifted onto a gate bound to a
+  given the level joins. Proved: it reads the same rows and results, child
+  specifications included, in order and as often, for well-formed
+  descendants on a graph that holds each fact once (`placeGivens_readsOf`),
+  which every store a history builds is (`Replicator.run_nodup`: a save
+  refuses a batch that names a fact twice), and as sets on any graph
+  (`placeGivens_reads`).
+  Measured: it removes the products of conditions that name only givens or
+  are written late (examples 1 and 3; probe C's only read lost under the
+  candidate pair is admitted once placed). False in general: family 2
+  (`placement-team-alerts`) is still refused. `relocateConditions` differs
+  from it (latest binder), so the inverses are unchanged. Not proved: that
+  it keeps every descendant well formed (checked). Nothing switched; whether
+  `Proof.bound` would read the placed form is the user's decision. See
+  `docs/tiers.md`, T14.
+
 - jinaga-spec#165 T13, the rule side from the dependent cut (2026-12-10),
   on `claude/zealous-rubin-dxp9dk-t13-rule-side`, after T12. Option B of
   #165, chosen over proving `cutOrders` complete (#145). A candidate rule

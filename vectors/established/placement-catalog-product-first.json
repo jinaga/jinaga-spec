@@ -1,0 +1,363 @@
+{"writingFeeds": 2,
+ "source": "jinaga-spec#134",
+ "shareText":
+ "(s: Store, c: Customer) {\n    t: Product [\n        t->store: Store = s\n        E {\n            v: Verification [\n                v->customer: Customer = c\n            ]\n        }\n        !E {\n            x: Discontinued [\n                x->product: Product = t\n            ]\n        }\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = c\n    ]\n} => t\n",
+ "share":
+ {"projection": {"type": "fact", "label": "t"},
+  "matches":
+  [{"unknown": {"type": "Product", "name": "t"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+      "labelRight": "s"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Verification", "name": "v"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+          "labelRight": "c"}]}],
+      "exists": true},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Discontinued", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
+          "labelRight": "t"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Membership", "name": "l"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+      "labelRight": "s"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+      "labelRight": "c"}]}],
+  "given":
+  [{"label": {"type": "Store", "name": "s"}, "conditions": []},
+   {"label": {"type": "Customer", "name": "c"}, "conditions": []}]},
+ "readText":
+ "(s: Store, c: Customer) {\n    t: Product [\n        t->store: Store = s\n        E {\n            v: Verification [\n                v->customer: Customer = c\n            ]\n        }\n        !E {\n            x: Discontinued [\n                x->product: Product = t\n            ]\n        }\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = c\n    ]\n} => t\n",
+ "readShared": [false, true],
+ "readFeedsText":
+ ["(s: Store, c: Customer) {\n    t: Product [\n        t->store: Store = s\n    ]\n    v: Verification [\n        v->customer: Customer = c\n    ]\n    x: Discontinued [\n        x->product: Product = t\n    ]\n}\n",
+  "(s: Store, c: Customer) {\n    t: Product [\n        t->store: Store = s\n    ]\n    v: Verification [\n        v->customer: Customer = c\n        !E {\n            x: Discontinued [\n                x->product: Product = t\n            ]\n        }\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = c\n    ]\n}\n"],
+ "readFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Product", "name": "t"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+       "labelRight": "s"}]},
+    {"unknown": {"type": "Verification", "name": "v"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+       "labelRight": "c"}]},
+    {"unknown": {"type": "Discontinued", "name": "x"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
+       "labelRight": "t"}]}],
+   "given":
+   [{"label": {"type": "Store", "name": "s"}, "conditions": []},
+    {"label": {"type": "Customer", "name": "c"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Product", "name": "t"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+       "labelRight": "s"}]},
+    {"unknown": {"type": "Verification", "name": "v"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+       "labelRight": "c"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Discontinued", "name": "x"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
+           "labelRight": "t"}]}],
+       "exists": false}]},
+    {"unknown": {"type": "Membership", "name": "l"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+       "labelRight": "s"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+       "labelRight": "c"}]}],
+   "given":
+   [{"label": {"type": "Store", "name": "s"}, "conditions": []},
+    {"label": {"type": "Customer", "name": "c"}, "conditions": []}]}],
+ "readFeedCount": 2,
+ "readChecked": 1,
+ "readAdmitted": false,
+ "read":
+ {"projection": {"type": "fact", "label": "t"},
+  "matches":
+  [{"unknown": {"type": "Product", "name": "t"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+      "labelRight": "s"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Verification", "name": "v"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+          "labelRight": "c"}]}],
+      "exists": true},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Discontinued", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
+          "labelRight": "t"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Membership", "name": "l"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+      "labelRight": "s"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+      "labelRight": "c"}]}],
+  "given":
+  [{"label": {"type": "Store", "name": "s"}, "conditions": []},
+   {"label": {"type": "Customer", "name": "c"}, "conditions": []}]},
+ "placedShareText":
+ "(s: Store, c: Customer) {\n    given: Customer [\n        given = c\n        E {\n            v: Verification [\n                v->customer: Customer = c\n            ]\n        }\n    ]\n    t: Product [\n        t->store: Store = s\n        !E {\n            x: Discontinued [\n                x->product: Product = t\n            ]\n        }\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = c\n    ]\n} => t\n",
+ "placedShare":
+ {"projection": {"type": "fact", "label": "t"},
+  "matches":
+  [{"unknown": {"type": "Customer", "name": "given"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "c"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Verification", "name": "v"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+          "labelRight": "c"}]}],
+      "exists": true}]},
+   {"unknown": {"type": "Product", "name": "t"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+      "labelRight": "s"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Discontinued", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
+          "labelRight": "t"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Membership", "name": "l"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+      "labelRight": "s"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+      "labelRight": "c"}]}],
+  "given":
+  [{"label": {"type": "Store", "name": "s"}, "conditions": []},
+   {"label": {"type": "Customer", "name": "c"}, "conditions": []}]},
+ "placedReadText":
+ "(s: Store, c: Customer) {\n    given: Customer [\n        given = c\n        E {\n            v: Verification [\n                v->customer: Customer = c\n            ]\n        }\n    ]\n    t: Product [\n        t->store: Store = s\n        !E {\n            x: Discontinued [\n                x->product: Product = t\n            ]\n        }\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = c\n    ]\n} => t\n",
+ "placedRead":
+ {"projection": {"type": "fact", "label": "t"},
+  "matches":
+  [{"unknown": {"type": "Customer", "name": "given"},
+    "conditions":
+    [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "c"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Verification", "name": "v"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+          "labelRight": "c"}]}],
+      "exists": true}]},
+   {"unknown": {"type": "Product", "name": "t"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+      "labelRight": "s"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Discontinued", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
+          "labelRight": "t"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Membership", "name": "l"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+      "labelRight": "s"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+      "labelRight": "c"}]}],
+  "given":
+  [{"label": {"type": "Store", "name": "s"}, "conditions": []},
+   {"label": {"type": "Customer", "name": "c"}, "conditions": []}]},
+ "placedDependentRuleReadAdmitted": true,
+ "name": "placement-catalog-product-first",
+ "establishedFeedsText":
+ ["(s: Store, c: Customer) {\n    u0: Membership [\n        u0->customer: Customer = c\n        u0->store: Store = s\n    ]\n    u1: Product [\n        u1->store: Store = s\n    ]\n    u3: Verification [\n        u3->customer: Customer = c\n    ]\n    u2: Discontinued [\n        u2->product: Product = u1\n    ]\n}\n",
+  "(s: Store, c: Customer) {\n    u0: Membership [\n        u0->customer: Customer = c\n        u0->store: Store = s\n    ]\n    u1: Product [\n        u1->store: Store = s\n    ]\n    u3: Verification [\n        u3->customer: Customer = c\n        !E {\n            u2: Discontinued [\n                u2->product: Product = u1\n            ]\n        }\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Membership", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+       "labelRight": "c"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+       "labelRight": "s"}]},
+    {"unknown": {"type": "Product", "name": "u1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+       "labelRight": "s"}]},
+    {"unknown": {"type": "Verification", "name": "u3"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+       "labelRight": "c"}]},
+    {"unknown": {"type": "Discontinued", "name": "u2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
+       "labelRight": "u1"}]}],
+   "given":
+   [{"label": {"type": "Store", "name": "s"}, "conditions": []},
+    {"label": {"type": "Customer", "name": "c"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Membership", "name": "u0"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+       "labelRight": "c"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+       "labelRight": "s"}]},
+    {"unknown": {"type": "Product", "name": "u1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+       "labelRight": "s"}]},
+    {"unknown": {"type": "Verification", "name": "u3"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+       "labelRight": "c"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Discontinued", "name": "u2"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
+           "labelRight": "u1"}]}],
+       "exists": false}]}],
+   "given":
+   [{"label": {"type": "Store", "name": "s"}, "conditions": []},
+    {"label": {"type": "Customer", "name": "c"}, "conditions": []}]}],
+ "established": 2,
+ "description":
+ "The catalog with the product written first (jinaga-spec#165 T14, example 3'). As for the sprint board with the plan last, `Specification.place` leaves the verification on the product, and only the gate admits the read (`placedDependentRuleReadAdmitted`).",
+ "dependentRuleReadAdmitted": false,
+ "dependentReadFeedsText":
+ ["(s: Store, c: Customer) {\n    t: Product [\n        t->store: Store = s\n    ]\n    v: Verification [\n        v->customer: Customer = c\n    ]\n    x: Discontinued [\n        x->product: Product = t\n    ]\n}\n",
+  "(s: Store, c: Customer) {\n    t: Product [\n        t->store: Store = s\n    ]\n    v: Verification [\n        v->customer: Customer = c\n        !E {\n            x: Discontinued [\n                x->product: Product = t\n            ]\n        }\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = c\n    ]\n}\n"],
+ "dependentReadAdmitted": false,
+ "dependentEstablishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Product", "name": "t"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+       "labelRight": "s"}]},
+    {"unknown": {"type": "Verification", "name": "v"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+       "labelRight": "c"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Discontinued", "name": "x"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
+           "labelRight": "t"}]}],
+       "exists": false}]},
+    {"unknown": {"type": "Membership", "name": "l"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+       "labelRight": "s"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+       "labelRight": "c"}]}],
+   "given":
+   [{"label": {"type": "Store", "name": "s"}, "conditions": []},
+    {"label": {"type": "Customer", "name": "c"}, "conditions": []}]}]}

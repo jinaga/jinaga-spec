@@ -84,42 +84,47 @@ theorem Replicator.run_closed (P : Policy) (evs : List Event) : Closed (Replicat
         · exact hc x hx p hp
       · simpa [step, h] using hr
 
-theorem isIdsUnique_iff (B : List Fact) : isIdsUnique B = true ↔ Graph.IdsUnique B := by
-  simp only [isIdsUnique, Graph.IdsUnique, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq, Bool.and_eq_true,
-    beq_iff_eq]
-  refine ⟨fun h a ha b hb he => ?_, fun h a ha b hb => ?_⟩
-  · obtain ⟨ht, hp⟩ := (h a ha b hb).resolve_left (· he)
-    cases a; cases b; simp_all
-  · by_cases he : a.id = b.id
-    · exact .inr (by rw [h a ha b hb he]; exact ⟨rfl, rfl⟩)
-    · exact .inl he
+theorem isIdsUnique_iff (B : List Fact) : isIdsUnique B = true ↔ (B.map (·.id)).Nodup := by
+  simp [isIdsUnique]
 
-/-- A fresh batch whose ids are unique keeps a store's ids unique. -/
-theorem Graph.IdsUnique.append {g : Graph} {B : List Fact} (hg : g.IdsUnique) (hB : Graph.IdsUnique B)
-    (hf : Fresh g B) : (g ++ B).IdsUnique := by
-  intro a ha b hb he
-  rcases List.mem_append.1 ha with ha | ha <;> rcases List.mem_append.1 hb with hb | hb
-  · exact hg a ha b hb he
-  · exact absurd he (hf.idNew a ha b hb)
-  · exact absurd he.symm (hf.idNew b hb a ha)
-  · exact hB a ha b hb he
+/-- Two members of a list with the same image under a map whose images are
+distinct are equal. -/
+theorem List.eq_of_nodup_map {f : α → β} : ∀ {l : List α}, (l.map f).Nodup → ∀ {a b}, a ∈ l → b ∈ l → f a = f b → a = b
+  | [], _, _, _, ha, _, _ => nomatch ha
+  | _ :: _, h, _, _, ha, hb, he => by
+    simp only [List.map_cons, List.nodup_cons, List.mem_map, not_exists, not_and] at h
+    rcases List.mem_cons.1 ha with rfl | ha' <;> rcases List.mem_cons.1 hb with rfl | hb'
+    · rfl
+    · exact absurd he.symm (h.1 _ hb')
+    · exact absurd he (h.1 _ ha')
+    · exact eq_of_nodup_map h.2 ha' hb' he
 
-/-- **The store's ids are unique**, after any history: what the store-order
-theorems assume (`Replicator.read_perm`, `Proofs/StoreOrder.lean`). -/
-theorem Replicator.run_idsUnique (P : Policy) (evs : List Event) : (Replicator.run P evs).store.IdsUnique := by
+/-- **No two facts of the store share an id**, after any history: the store
+holds each fact once. This is the hypothesis of the list forms of
+`placeGivens_read` and `placeGivens_readsOf` (`Replicator.placeGivens_read`). -/
+theorem Replicator.run_nodup (P : Policy) (evs : List Event) : ((Replicator.run P evs).store.map (·.id)).Nodup := by
   unfold Replicator.run
-  suffices ∀ r : Replicator, r.store.IdsUnique → (evs.foldl (step P) r).store.IdsUnique from this _ nofun
+  suffices ∀ r : Replicator, (r.store.map (·.id)).Nodup → ((evs.foldl (step P) r).store.map (·.id)).Nodup from
+    this _ .nil
   induction evs with
   | nil => exact fun _ h => h
   | cons e evs ih =>
     refine fun r hr => ih _ ?_
     cases e with
-    | write u k o => show (r.write P u k o).1.store.IdsUnique; rw [write_store]; exact hr
+    | write u k o => show ((r.write P u k o).1.store.map (·.id)).Nodup; rw [write_store]; exact hr
     | save B =>
       by_cases h : r.store.accepts B
-      · simp only [step, h, ite_true]
-        exact hr.append ((isIdsUnique_iff B).1 (by simp_all [Graph.accepts])) (fresh_of_accepts h)
+      · simp only [step, h, ite_true, List.map_append, List.nodup_append, List.mem_map]
+        have hf := fresh_of_accepts h
+        refine ⟨hr, (isIdsUnique_iff B).1 (by simp_all [Graph.accepts]), ?_⟩
+        rintro _ ⟨x, hx, rfl⟩ _ ⟨b, hb, rfl⟩
+        exact hf.idNew x hx b hb
       · simpa [step, h] using hr
+
+/-- **The store's ids are unique**, after any history: what the store-order
+theorems assume (`Replicator.read_perm`, `Proofs/StoreOrder.lean`). -/
+theorem Replicator.run_idsUnique (P : Policy) (evs : List Event) : (Replicator.run P evs).store.IdsUnique :=
+  fun _ ha _ hb => List.eq_of_nodup_map (Replicator.run_nodup P evs) ha hb
 
 /-- On a closed store, a batch with the facts the store already holds dropped
 is fresh: what a real replicator saves. -/
@@ -137,11 +142,6 @@ theorem Proof.eq_of_beq {p q : Proof} (h : p.beq q = true) : p = q := by
   obtain ⟨⟨g', ms', pr'⟩, gs'⟩ := q
   simp only [Proof.beq, Bool.and_eq_true, beq_iff_eq] at h
   rw [h.1.1.1, Match.eq_of_beqList h.1.1.2, Projection.eq_of_beq h.1.2, h.2]
-
-theorem all_congr_mem {l : List α} {p q : α → Bool} (h : ∀ a ∈ l, p a = q a) : l.all p = l.all q := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => simp only [List.all_cons, h a (.head _), ih fun b hb => h b (.tail _ hb)]
 
 /-- **A fresh batch that `mayChange` does not flag leaves `yields` as it
 was**: whether a proof yields `k` depends only on which rows naming `k` it

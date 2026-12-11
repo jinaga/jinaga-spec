@@ -301,6 +301,10 @@ structure EstablishedCase where
   (`Rule.dependentEstablished`, jinaga-spec#165 T13), and the admission of
   the read's dependent feeds against them: the candidate pair. -/
   dependentRule : Bool := false
+  /-- Whether the vector gives the read and the rule's share placed onto the
+  givens (`Specification.placeGivens`, jinaga-spec#165 T14), and the candidate
+  pair's admission of the placed read against the placed rule. -/
+  placed : Bool := false
   /-- The established feed mutants (`establishedMutants`) it must catch. -/
   catches : List String := []
 
@@ -365,6 +369,58 @@ def siblingConditionsSwapped : Specification :=
       notExists [unknown "y" "Freeze" [path [r "account" "Account"] "a"]]]]
     (fact "a")
 
+/-! ## Placement onto the givens (jinaga-spec#165 T14) -/
+
+section Placement
+private def r (n t : Name) : Role := role n t
+
+/-- The sprint board (T14 example 1): a project's tasks, unless done, and
+unless the sprint is frozen, given a plan for the project in the sprint, the
+plan written first unless `planLast`, and labelled `plan`. The freeze names
+only the sprint, a given. -/
+def sprintBoard (planLast : Bool) (archive : Bool := false) (plan : Name := "l") : Specification :=
+  let l := unknown plan "Plan" [path [r "project" "Project"] "p", path [r "sprint" "Sprint"] "s"]
+  let t := unknown "t" "Task" ([path [r "project" "Project"] "p",
+    notExists [unknown "f" "Freeze" [path [r "sprint" "Sprint"] "s"]]] ++
+    (if archive then [notExists [unknown "a" "Archive" [path [r "project" "Project"] "p"]]] else []) ++
+    [notExists [unknown "d" "Done" [path [r "task" "Task"] "t"]]])
+  spec [("p", "Project"), ("s", "Sprint")] (if planLast then [t, l] else [l, t]) (fact "t")
+
+/-- The sprint board with the freeze naming a quarter too, a given only the
+freeze names, the quarter written first among the givens. -/
+def quarterFreeze : Specification :=
+  spec [("q", "Quarter"), ("p", "Project"), ("s", "Sprint")]
+    [unknown "l" "Plan" [path [r "project" "Project"] "p", path [r "sprint" "Sprint"] "s"],
+     unknown "t" "Task" [path [r "project" "Project"] "p",
+       notExists [unknown "f" "Freeze" [path [r "sprint" "Sprint"] "s", path [r "quarter" "Quarter"] "q"]],
+       notExists [unknown "d" "Done" [path [r "task" "Task"] "t"]]]]
+    (fact "t")
+
+/-- The catalog (T14 example 3): a store's products, unless discontinued,
+while the customer is verified, given the customer's membership in the store.
+The verification names only the customer, a given. -/
+def catalog (productFirst : Bool) : Specification :=
+  let l := unknown "l" "Membership" [path [r "store" "Store"] "s", path [r "customer" "Customer"] "c"]
+  let t := unknown "t" "Product" [path [r "store" "Store"] "s",
+    exists' [unknown "v" "Verification" [path [r "customer" "Customer"] "c"]],
+    notExists [unknown "x" "Discontinued" [path [r "product" "Product"] "t"]]]
+  spec [("s", "Store"), ("c", "Customer")] (if productFirst then [t, l] else [l, t]) (fact "t")
+
+/-- Team alerts (T14 example 2): an organization's projects, the user's
+teams, the team's assignment to the project, and the team's alerts, unless
+resolved for the project, unless retracted. The resolution names the project
+and the alert, both unknowns, and is on its earliest binder already. -/
+def teamAlerts : Specification :=
+  spec [("o", "Organization"), ("u", "User")]
+    [unknown "p" "Project" [path [r "organization" "Organization"] "o"],
+     unknown "t" "Team" [path [r "lead" "User"] "u"],
+     unknown "z" "Assignment" [path [r "team" "Team"] "t", path [r "project" "Project"] "p"],
+     unknown "m" "Alert" [path [r "team" "Team"] "t",
+       notExists [unknown "d" "Resolution" [path [r "alert" "Alert"] "m", path [r "project" "Project"] "p"]],
+       notExists [unknown "c" "Retraction" [path [r "alert" "Alert"] "m"]]]]
+    (fact "m")
+end Placement
+
 def establishedCases : List EstablishedCase := [
   { name := "tagged-documents-read"
     description := "The rule `documentsWithTags` and the read `taggedDocuments`, the document written before the tag (jinaga-spec#156, counterexample 1). Its feeds, {d, x} and {d !x, t}, are each shared, so it is admitted, cut as written or at what each condition depends on (`dependentReadAdmitted`)."
@@ -396,6 +452,62 @@ def establishedCases : List EstablishedCase := [
     read := some siblingConditionsShareName
     dependentRead := true
     dependentRule := true },
+  { name := "placement-sprint-board"
+    description := "The rule that shares the sprint board, and the read, as written (jinaga-spec#165 T14, example 1). The freeze names only the sprint, a given, and is written on the task. Cut at what it depends on, its excluding feed holds the task, {t, f}: a product, so the candidate pair refuses the read (`dependentRuleReadAdmitted` is false). Placed onto the givens (`Specification.placeGivens`), the freeze moves to a gate bound to the sprint, which the plan joins to the project, and the read is admitted (`placedDependentRuleReadAdmitted`)."
+    rule := { share := sprintBoard false, user := none }
+    read := some (sprintBoard false)
+    dependentRead := true
+    dependentRule := true
+    placed := true },
+  { name := "placement-sprint-board-plan-last"
+    description := "The sprint board with the plan written last (jinaga-spec#165 T14, example 1'). The freeze's earliest binder within the level is the task, the first match, so `Specification.place` leaves it there and its feed is still the product {t, f}. Only the gate admits it (`placedDependentRuleReadAdmitted`)."
+    rule := { share := sprintBoard true, user := none }
+    read := some (sprintBoard true)
+    dependentRead := true
+    dependentRule := true
+    placed := true },
+  { name := "placement-sprint-board-archived"
+    description := "The sprint board with a second condition on a given: the project unarchived (jinaga-spec#165 T14). Placed onto the givens, the archive goes to a gate bound to the project and the freeze to one bound to the sprint, and the read is admitted (`placedDependentRuleReadAdmitted`). One gate for both, bound to the project, would hold the freeze's feed {gate, f} with the gate on the project and the freeze on the sprint: a product."
+    rule := { share := sprintBoard false true, user := none }
+    read := some (sprintBoard false true)
+    dependentRead := true
+    dependentRule := true
+    placed := true },
+  { name := "placement-label-taken"
+    description := "The sprint board with the plan labelled `given`, the first label a gate would take (jinaga-spec#165 T14). Placed onto the givens, the freeze's gate takes the next label no part of the specification names, `given2` (`freshLabels`), and the read is admitted (`placedDependentRuleReadAdmitted`)."
+    rule := { share := sprintBoard false (plan := "given"), user := none }
+    read := some (sprintBoard false (plan := "given"))
+    dependentRead := true
+    dependentRule := true
+    placed := true },
+  { name := "placement-quarter-freeze"
+    description := "The sprint board with the freeze naming a quarter too, a given no match joins, written first among the givens (jinaga-spec#165 T14). Placed onto the givens, the freeze goes to a gate bound to the sprint, the first given both the level's path conditions and the freeze's name, and the read is admitted (`placedDependentRuleReadAdmitted`). A gate bound to the quarter, the first given the freeze names, joins nothing else of the level: its projection feed would be a product."
+    rule := { share := quarterFreeze, user := none }
+    read := some quarterFreeze
+    dependentRead := true
+    dependentRule := true
+    placed := true },
+  { name := "placement-catalog"
+    description := "The rule that shares the catalog, and the read, as written (jinaga-spec#165 T14, example 3). The verification, a positive condition, names only the customer, a given, and is written on the product: its feed {t, v} is a product, so the candidate pair refuses the read. Placed onto the givens, it moves to a gate bound to the customer, which the membership joins to the store, and the read is admitted (`placedDependentRuleReadAdmitted`)."
+    rule := { share := catalog false, user := none }
+    read := some (catalog false)
+    dependentRead := true
+    dependentRule := true
+    placed := true },
+  { name := "placement-catalog-product-first"
+    description := "The catalog with the product written first (jinaga-spec#165 T14, example 3'). As for the sprint board with the plan last, `Specification.place` leaves the verification on the product, and only the gate admits the read (`placedDependentRuleReadAdmitted`)."
+    rule := { share := catalog true, user := none }
+    read := some (catalog true)
+    dependentRead := true
+    dependentRule := true
+    placed := true },
+  { name := "placement-team-alerts"
+    description := "The rule that shares team alerts, and the read (jinaga-spec#165 T14, example 2: family 2). The resolution names the alert and the project, both unknowns, so it is on its earliest binder already, the alert, and no given gate takes it. Its feed {p, t, m, d} does not need the assignment that joins the project to the team: a product, written or placed. The candidate pair refuses the read, placed or not (`placedDependentRuleReadAdmitted` is false): placement does not fix this family."
+    rule := { share := teamAlerts, user := none }
+    read := some teamAlerts
+    dependentRead := true
+    dependentRule := true
+    placed := true },
   { name := "load-swapped-givens"
     description := "The rule `pairedDocuments`: a pair of groups and a document of each, each not deleted, symmetric in its givens. Its 6 writing feeds make 5 established feeds. The feed that stops at `x`'s deletion and the one that stops at `y`'s are one feed only with the givens `a` and `b` swapped, so they are two established feeds: the rule's user query reads `a`, and under the one a reader's given is `a`, under the other `b`. A loader that keeps one feed of each class of isomorphism, ignoring which of the rule's givens each given is, keeps 3."
     rule := { share := pairedDocuments, user := some firstGroupMembers }

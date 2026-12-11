@@ -8,13 +8,17 @@ import JinagaSpec.Proofs.Children
 /-!
 # Placement reads what the specification reads (jinaga-spec#156, option B)
 
-A level is a conjunction (`evalMatches_iff`), and an existential condition's
-truth does not read the match it is written on, so moving one changes no
-solution, as long as it stays in scope. It does: its host is the last match of
-its level it names, and every label it names is bound there
-(`scopedMatches_restrict`). So `rehost` keeps a well-scoped, well-named level
-so, with the same solutions (`rehost_mem`), and `placeLevel`, which rehosts
-every level at every depth, too (`placeLevel_mem`).
+A level reads as its path conditions, filtered at each solution by its
+existential conditions (`evalMatches_paths_filter`): an existential
+condition's truth does not read the match it is written on (`holds_host`),
+and at a solution of the whole level it reads what it read where it was
+written. It stays in scope: its host is the last match of its level it names,
+and every label it names is bound there (`rehost_scoped`). So `rehost` keeps
+the list of solutions of a well-scoped, well-named level, in order and as
+often (`evalMatches_rehost`), and `placeLevel`, which rehosts every level at
+every depth, too (`evalMatches_placeLevel`). The specification placed reads
+the same rows (`place_read`) and results, child specifications included
+(`place_readsOf`, `place_correct`).
 -/
 namespace JinagaSpec
 
@@ -223,42 +227,98 @@ theorem rehost_scoped {L : List Match} {S : List Name} (hs : ScopedMatches S L) 
       · exact (mem_inner hj).mpr (Or.inl hS)
       · exact (mem_inner hj).mpr (Or.inr ⟨k, hk, by omega, rfl⟩)
 
+/-! ## A level is its path conditions, filtered -/
+
+theorem all_filter_split {α : Type} (p q : α → Bool) (l : List α) :
+    l.all p = ((l.filter q).all p && (l.filter (!q ·)).all p) := by
+  rw [Bool.eq_iff_iff]
+  simp only [Bool.and_eq_true, List.all_eq_true, List.mem_filter]
+  refine ⟨fun h => ⟨fun x hx => h x hx.1, fun x hx => h x hx.1⟩, fun ⟨h1, h2⟩ x hx => ?_⟩
+  cases hq : q x
+  · exact h2 x ⟨hx, by simp [hq]⟩
+  · exact h1 x ⟨hx, hq⟩
+
+theorem movable_cons (u : Label) (cs : List Condition) (L : List Match) :
+    movable (.mk u cs :: L) = cs.filter (!·.isPath) ++ movable L := by simp [movable]
+
+/-- **A level reads as its path conditions, filtered by its existential
+conditions** at each solution, read at any host. -/
+theorem evalMatches_paths_filter : ∀ (L : List Match) (S : List Name) (env : Env),
+    ScopedMatches S L → WellNamedMatches S L →
+    evalMatches G env L = (evalMatches G env (L.map Match.paths)).filter fun σ => (movable L).all (holds G σ "")
+  | [], _, env, _, _ => by simp [evalMatches, movable]
+  | .mk u cs :: rest, S, env, ⟨hcs, hrest⟩, ⟨_, _, _, hwr⟩ => by
+    simp only [evalMatches, List.map_cons, Match.paths, List.filter_flatMap, movable_cons, List.all_append]
+    refine flatMap_congr fun f _ => ?_
+    let e := env.bind u.name f.id
+    -- At a solution of the rest, each condition of `u` reads what it reads at `e`.
+    have hconst : ∀ σ ∈ evalMatches G e (rest.map Match.paths),
+        (cs.filter (!·.isPath)).all (holds G σ "") = (cs.filter (!·.isPath)).all (holds G e u.name) := by
+      intro σ hσ
+      have hag : Agree (u.name :: S) e σ := fun x hx => (evalMatches_frame hσ x fun h =>
+        wellNamed_names_notin hwr x (by rw [← names, names_paths] at h; exact h) hx).symm
+      refine all_congr_mem fun c hc => ?_
+      obtain ⟨hc, hp⟩ := List.mem_filter.mp hc
+      rw [holds_host (by simpa using hp) σ "" u.name,
+        holds_agree G c u.name S e σ ((scopedConditions_iff _).mp hcs c hc) hag]
+    rw [allHold_split' cs, evalMatches_paths_filter rest (u.name :: S) e hrest hwr]
+    cases allHold G e u.name (cs.filter (·.isPath)) with
+    | false => simp
+    | true =>
+      have hf := List.filter_congr (p := fun σ => (cs.filter (!·.isPath)).all (holds G σ "") && (movable rest).all (holds G σ ""))
+        (q := fun σ => (cs.filter (!·.isPath)).all (holds G e u.name) && (movable rest).all (holds G σ ""))
+        fun σ hσ => by rw [hconst σ hσ]
+      simp only [Bool.true_and, ite_true]; rw [hf]
+      cases (cs.filter (!·.isPath)).all (holds G e u.name) <;> simp
+where
+  allHold_split' {σ : Env} {u : Name} (cs : List Condition) :
+      allHold G σ u cs = (allHold G σ u (cs.filter (·.isPath)) && (cs.filter (!·.isPath)).all (holds G σ u)) := by
+    rw [allHold_eq_all, allHold_eq_all, all_filter_split _ Condition.isPath]
+
+theorem all_congr_iff {α : Type} {l l' : List α} (p : α → Bool) (h : ∀ a, a ∈ l ↔ a ∈ l') : l.all p = l'.all p := by
+  simp only [List.all_eq, h]
+
+/-! ## Rehosting keeps the list of solutions -/
+
+theorem paths_rehost (L : List Match) : (rehost L).map Match.paths = L.map Match.paths :=
+  List.ext_getElem (by simp [length_rehost]) fun i h _ => by
+    have h0 : ((movable L).filter (hostOf L · == i)).filter (·.isPath) = [] :=
+      List.filter_eq_nil_iff.mpr fun c hc => by
+        obtain ⟨m, -, hc⟩ := List.mem_flatMap.mp (List.mem_filter.mp hc).1
+        simpa using (List.mem_filter.mp hc).2
+    simp only [List.getElem_map, getElem_rehost, Match.paths,
+      List.filter_append, h0, List.append_nil, List.filter_filter, Bool.and_self]
+    split; rename_i h; simp [h]
+
+theorem mem_movable_rehost {L : List Match} {c : Condition} : c ∈ movable (rehost L) ↔ c ∈ movable L := by
+  constructor
+  · intro h
+    obtain ⟨m, hm, hc⟩ := List.mem_flatMap.mp h
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+    obtain ⟨hc, hp⟩ := List.mem_filter.mp hc
+    rw [getElem_rehost] at hc
+    rcases List.mem_append.mp hc with hc | hc
+    · simp [(List.mem_filter.mp hc).2] at hp
+    · exact (List.mem_filter.mp hc).1
+  · intro h
+    have hl : hostOf L c < (rehost L).length := by
+      rw [length_rehost]; exact hostOf_lt (by rintro rfl; simp [movable] at h)
+    refine List.mem_flatMap.mpr ⟨_, List.getElem_mem hl, List.mem_filter.mpr ⟨?_, ?_⟩⟩
+    · rw [getElem_rehost]; exact List.mem_append_right _ (List.mem_filter.mpr ⟨h, by simp⟩)
+    · obtain ⟨m, -, hc⟩ := List.mem_flatMap.mp h; exact (List.mem_filter.mp hc).2
+
+/-- **Rehosting keeps the list of solutions** of a level in scope and well
+named: the same solutions, in the same order, as often. -/
+theorem evalMatches_rehost {L : List Match} {S : List Name} (hs : ScopedMatches S L) (hw : WellNamedMatches S L)
+    (env : Env) : evalMatches G env (rehost L) = evalMatches G env L := by
+  obtain ⟨hs', hw'⟩ := rehost_scoped hs hw
+  rw [evalMatches_paths_filter _ S env hs' hw', evalMatches_paths_filter _ S env hs hw, paths_rehost]
+  exact List.filter_congr fun σ _ => all_congr_iff _ fun _ => mem_movable_rehost
+
 /-- **Rehosting keeps the solutions** of a level in scope and well named. -/
 theorem rehost_mem {L : List Match} {S : List Name} (hs : ScopedMatches S L) (hw : WellNamedMatches S L)
     (env σ : Env) : σ ∈ evalMatches G env (rehost L) ↔ σ ∈ evalMatches G env L := by
-  obtain ⟨hs', hw'⟩ := rehost_scoped hs hw
-  rw [evalMatches_iff _ S env σ hs' hw'.nodup (wellNamed_names_notin hw'),
-    evalMatches_iff _ S env σ hs hw.nodup (wellNamed_names_notin hw)]
-  have ht : ∀ P : Label → Prop, (∀ m ∈ rehost L, P m.unknown) ↔ ∀ m ∈ L, P m.unknown := fun P => by
-    have : (∀ y ∈ (rehost L).map (·.unknown), P y) ↔ (∀ y ∈ L.map (·.unknown), P y) := by rw [unknowns_rehost]
-    simpa only [List.forall_mem_map] using this
-  have hold : (∀ m ∈ rehost L, allHold G σ m.unknown.name m.conditions = true) ↔
-      ∀ m ∈ L, allHold G σ m.unknown.name m.conditions = true := by
-    simp only [allHold_iff]
-    constructor
-    · intro h m hm c hc
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
-      cases hp : c.isPath
-      · have hl : hostOf L c < L.length := hostOf_lt (List.ne_nil_of_mem hm)
-        have := h ((rehost L)[hostOf L c]'(by simpa [length_rehost] using hl)) (List.getElem_mem _) c (by
-          rw [getElem_rehost]
-          exact List.mem_append_right _ (List.mem_filter.mpr ⟨List.mem_flatMap.mpr ⟨_, hm, List.mem_filter.mpr ⟨hc, by simp [hp]⟩⟩, by simp⟩))
-        rwa [holds_host hp σ _ L[i].unknown.name] at this
-      · have := h ((rehost L)[i]'(by simpa [length_rehost] using hi)) (List.getElem_mem _) c (by
-          rw [getElem_rehost]; exact List.mem_append_left _ (List.mem_filter.mpr ⟨hc, hp⟩))
-        simpa [getElem_rehost] using this
-    · intro h m hm c hc
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
-      rw [getElem_rehost] at hc ⊢
-      rcases List.mem_append.mp hc with hc | hc
-      · exact h _ (List.getElem_mem _) c (List.mem_filter.mp hc).1
-      · obtain ⟨m', hm', hc'⟩ := List.mem_flatMap.mp (List.mem_filter.mp hc).1
-        obtain ⟨hc', hp⟩ := List.mem_filter.mp hc'
-        rw [holds_host (by simpa using hp) σ _ m'.unknown.name]
-        exact h m' hm' c hc'
-  have hn : ∀ x, x ∈ names (rehost L) ↔ x ∈ names L := by simp [names_rehost]
-  exact ⟨fun h => ⟨fun x hx => h.frame x fun h' => hx ((hn x).mp h'), (ht fun u => ∃ x ∈ G, x.type = u.type ∧ σ u.name = some x.id).mp h.typed, hold.mp h.hold⟩,
-    fun h => ⟨fun x hx => h.frame x fun h' => hx ((hn x).mpr h'), (ht fun u => ∃ x ∈ G, x.type = u.type ∧ σ u.name = some x.id).mpr h.typed, hold.mpr h.hold⟩⟩
+  rw [evalMatches_rehost hs hw]
 
 /-! ## Placing every level -/
 
@@ -295,12 +355,17 @@ mutual
       simp [allHold, holds, this, c]
 end
 
+/-- **A level placed has the list of solutions of the level** (`placeLevel`). -/
+theorem evalMatches_placeLevel {ms : List Match} {A : List Name} (hs : ScopedMatches A ms) (hw : WellNamedMatches A ms)
+    (env : Env) : evalMatches G env (placeLevel ms) = evalMatches G env ms := by
+  obtain ⟨p1, p2, p3⟩ := placeIn_spec (G := G) ms A hs hw
+  rw [placeLevel, evalMatches_rehost p1 p2, p3]
+
 /-- **A level placed has the solutions of the level** (`placeLevel`), when it
 is in scope and well named. -/
 theorem placeLevel_mem {ms : List Match} {A : List Name} (hs : ScopedMatches A ms) (hw : WellNamedMatches A ms)
     (env σ : Env) : σ ∈ evalMatches G env (placeLevel ms) ↔ σ ∈ evalMatches G env ms := by
-  obtain ⟨p1, p2, p3⟩ := placeIn_spec (G := G) ms A hs hw
-  rw [placeLevel, rehost_mem p1 p2, p3]
+  rw [evalMatches_placeLevel hs hw]
 
 /-! ## The specification placed -/
 
@@ -329,21 +394,69 @@ theorem labels_place (p : Projection) : (placeProjection p).labels = p.labels :=
     | nil => simp [placeComponents]
     | cons c cs ih => cases c <;> simp [placeComponents, ih, Component.labels]
 
+/-! ## Placing keeps the rows and well-formedness -/
+
+theorem names_placeIn : ∀ ms : List Match, names (placeIn ms) = names ms
+  | [] => by rw [placeIn]
+  | .mk u cs :: rest => by
+    have := names_placeIn rest
+    rw [placeIn]; simp only [names, List.map_cons, Match.unknown_mk] at this ⊢; rw [this]
+
+theorem names_placeLevel (ms : List Match) : names (placeLevel ms) = names ms := by
+  rw [placeLevel, names_rehost, names_placeIn]
+
+/-- **Placing keeps a well-formed specification well formed**, at its top level. -/
+theorem wellFormed_place {s : Specification} (hwf : WellFormed s) : WellFormed s.place := by
+  obtain ⟨p1, p2, -⟩ := placeIn_spec (G := []) s.matchList _ hwf.inScope hwf.wellNamed
+  obtain ⟨q1, q2⟩ := rehost_scoped p1 p2
+  refine ⟨hwf.givensOrdinary, q1, q2, fun x hx => ?_⟩
+  simp only [Specification.place, labels_place] at hx ⊢
+  have : x ∈ names (placeLevel s.matchList) ↔ x ∈ names s.matchList := by rw [names_placeLevel]
+  simpa [names] using (hwf.projected x hx).imp id this.mpr
+
+/-- **Placing keeps the rows** of a well-formed specification, in order and as often. -/
+theorem place_read {s : Specification} (hwf : WellFormed s) (env : Env) : s.place.read G env = s.read G env := by
+  simp only [Specification.read, Specification.evaluate, Specification.place, labels_place,
+    evalMatches_placeLevel hwf.inScope hwf.wellNamed]
+
+/-- **Placing keeps the results of every child specification**, when each
+path's matches are in scope and well named after the parent's. -/
+theorem placeProjection_resultsAt {A : List Name} : ∀ (p : Projection) (ms : List Match),
+    (∀ x ∈ p.paths, ScopedMatches A (ms ++ x.1) ∧ WellNamedMatches A (ms ++ x.1)) →
+      ∀ σ, (placeProjection p).resultsAt G σ = p.resultsAt G σ
+  | p, ms, h, σ => by
+    rw [resultsAt_eq, resultsAt_eq, labels_place, children_place, List.map_map]
+    congr 1
+    refine List.map_congr_left fun c hc => ?_
+    have hc' := fun y (hy : y ∈ c.2.paths) => h _ (mem_paths.mpr (.inr ⟨c, hc, y, hy, rfl⟩))
+    obtain ⟨hs, hw⟩ := hc' _ (mem_paths.mpr (.inl rfl))
+    simp only [List.append_nil] at hs hw
+    simp only [Function.comp_apply]
+    rw [evalMatches_placeLevel (scopedMatches_append.mp hs).2 (wellNamedMatches_append.mp hw).2]
+    exact List.map_congr_left fun τ _ => placeProjection_resultsAt c.2 (ms ++ c.1)
+      (fun y hy => by rw [List.append_assoc]; exact hc' y hy) τ
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children hc
+
+/-- **Placing keeps the results**, child specifications included, in order
+and as often, when every descendant is well formed. -/
+theorem place_readsOf {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d) (env : Env) :
+    s.place.readsOf G env = s.readsOf G env := by
+  have hp : ∀ x ∈ s.projection.paths, ScopedMatches (s.given.map (·.name)) (s.matchList ++ x.1) ∧
+      WellNamedMatches (s.given.map (·.name)) (s.matchList ++ x.1) := fun x hx =>
+    have hd := h _ (mem_descendants hx); ⟨hd.inScope, hd.wellNamed⟩
+  have h0 := h _ (mem_descendants (mem_paths.mpr (.inl rfl)))
+  simp only [List.append_nil] at h0
+  simp only [Specification.readsOf, Specification.place, Projection.resultsOf,
+    evalMatches_placeLevel h0.inScope h0.wellNamed]
+  split
+  · exact List.map_congr_left fun σ _ => placeProjection_resultsAt _ _ hp σ
+  · rfl
+
 /-- **The specification placed reads what it reads** (`Specification.place`),
 when it and each child specification are well formed. -/
 theorem place_correct {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d) (env : Env) (r : Result) :
     s.place.Reads G env r ↔ s.Reads G env r := by
-  have hp : ∀ x ∈ s.projection.paths, ScopedMatches (s.given.map (·.name)) (s.matchList ++ x.1) ∧
-      WellNamedMatches (s.given.map (·.name)) (s.matchList ++ x.1) := fun x hx =>
-    have hd := h _ (List.mem_map_of_mem hx)
-    ⟨hd.inScope, hd.wellNamed⟩
-  have h0 := hp _ (mem_paths.mpr (Or.inl rfl))
-  rw [List.append_nil] at h0
-  simp only [Specification.Reads, Specification.place, Projection.Reads, placeLevel_mem h0.1 h0.2,
-    readsAt_map (Q := fun l => ScopedMatches (s.given.map (·.name)) l ∧ WellNamedMatches (s.given.map (·.name)) l)
-      (fun (_ : Unit) => placeProjection) (fun _ => placeLevel) (fun _ _ => ()) (fun _ => labels_place)
-      (fun _ => children_place)
-      (fun _ ms ms' _ _ h => placeLevel_mem (scopedMatches_append.mp h.1).2 (wellNamedMatches_append.mp h.2).2 _ _)
-      _ () _ _ _ hp]
+  rw [reads_iff_readsOf, reads_iff_readsOf, place_readsOf h]
 
 end JinagaSpec

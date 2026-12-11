@@ -8052,6 +8052,81 @@ with `dependentFeeds_local`. Feed identities would change.
 **Still open.** Renaming of the candidate ("Open claims"). jinaga-spec#145
 for today's rule side.
 
+### Placement onto the givens (jinaga-spec#165, T14, 2026-12-10)
+
+**Proved.** `placeGivens_read` and `placeGivens_readsOf`
+(`Proofs/PlaceGivens.lean`): a well-formed specification placed onto its
+givens (`Specification.placeGivens`) reads the same rows and results, in the
+same order and as often, child specifications included, on a graph that
+holds each fact once. `placeGivens_mem_read` and `placeGivens_reads`: the
+same as sets, on any graph. `Replicator.placeGivens_read` and
+`Replicator.placeGivens_readsOf`: the lists on every store a history
+builds, which holds each fact once (`Replicator.run_nodup`). Between the two, `liftGivens_read` and
+`liftGivens_readsOf`: the gates repeat the whole list `n` times, `n` the
+copies of the givens' facts. `place_read`
+and `place_readsOf` prove the same for `Specification.place`, with no graph
+hypothesis. `placeGivens` places each level, then moves each top-level
+condition that names no match onto a gate bound to a given that the
+level's path conditions join and the condition names.
+
+**Measured, not proved.** Placement removes the products of conditions
+that name only givens, or that are written later than their earliest binder
+(examples 1, 1', 3 and 3'; vectors `placement-*`). On probe C (470 reads),
+the read that only today's pair admitted, `dependent-unestablished-writing`,
+is admitted by both once placed, and no read is lost.
+
+**False: "placed, the candidate pair admits every read today's pair
+admits".** `placement-team-alerts` (family 2) and T13's
+`productOnlyWhenCut` are admitted today and refused by the candidate pair,
+written or placed. In each, the product comes from a condition that names
+an unknown and is already on its earliest binder.
+
+**Rejected designs.** Each is a mutant caught by a named vector:
+
+* the latest binder, as `relocateConditions` places a condition;
+* one gate for every given (`reduceGivenConditions`), and a gate on a given
+  the level does not join, the first draft. `Rule.check` refused one random
+  rule of probe C for that draft;
+* moving a condition out of its existential condition
+  (`nested-condition-on-an-outer-match`).
+
+**`relocateConditions` is not placement.** On 3,340 shaken lists it agreed
+with `place` on 2,189. Where they differ at the top level (634), `place`
+puts a condition on its binder or on the first match, earlier than
+`relocateConditions`, which never moves one before where it is written. On
+the inverse vectors they differ on one list, `given-condition-lost`. The
+inverses are left as they are.
+
+**Found in review, and fixed: the store model could hold a fact twice.**
+`Graph.accepts` checked a batch for freshness against the store only, and
+`isIdsUnique` let a batch list one fact twice, so `Replicator.step` stored
+both copies; `Replicator.run_idsUnique` gave `Graph.IdsUnique`, which allows
+the copy. On such a store the written form reads a row twice only when a
+match ranges over the doubled fact, but a gate ranges over the given's
+copies, so placement doubled every row: `(g: T) { u: U [u->g = g, !E { e: E
+[e->g = g] }] } => u` on the graph `[fg, fg, fu]` reads `[[some 2]]` as
+written and `[[some 2], [some 2]]` placed onto the givens. jinaga.js keys
+facts by hash, and its `MemoryStore.save` skips a fact it already holds,
+including one earlier in the same batch (`memory-store.ts`, lines 74 to 85).
+
+The maintainer decided that the model refuse such a batch, as no theorem
+relied on accepting it. Like freshness, the refusal is of the whole batch:
+the model saves a batch after the replicator has dropped what it would not
+store again, where `MemoryStore.save` drops the repeat and stores the rest
+(review of #179 pointed out the difference): `isIdsUnique` now requires the batch's ids to be
+distinct, and the port's `isIdsUnique` with it. With the stronger check, no
+theorem's statement changed, and no vector changed. Every store a history builds now
+holds each fact once (`Replicator.run_nodup`), `Replicator.run_idsUnique`
+follows from it, and the list forms hold on every store
+(`Replicator.placeGivens_read`, `Replicator.placeGivens_readsOf`).
+`check-feeds mutants` keeps the graph as a check that the list forms need
+the hypothesis on an arbitrary graph, and that the save `[fg, fg]` stores
+nothing (`doubledGiven`).
+
+**Open.** That `placeGivens` keeps every descendant well formed, and
+apartness: `check-feeds mutants` checks it on every feed case, and no read
+of probe C lost it.
+
 ## Where the proof effort went
 
 | file | what it proves |
