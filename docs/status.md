@@ -527,7 +527,10 @@ last checked; check the issue before acting on one.
   top-level condition that names no match lifted onto a gate bound to a
   given the level joins. Proved: it reads the same rows and results, child
   specifications included, in order and as often, for well-formed
-  descendants on a graph that holds each fact once (`placeGivens_readsOf`).
+  descendants on a graph that holds each fact once (`placeGivens_readsOf`),
+  and as sets on any graph (`placeGivens_reads`): the store model can hold a
+  fact twice, and placement then repeats rows (`doubledGiven`; refusing such
+  a batch is an open proposal in `docs/findings.md`).
   Measured: it removes the products of conditions that name only givens or
   are written late (examples 1 and 3; probe C's only read lost under the
   candidate pair is admitted once placed). False in general: family 2

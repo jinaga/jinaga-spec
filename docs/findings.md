@@ -8054,11 +8054,14 @@ for today's rule side.
 
 ### Placement onto the givens (jinaga-spec#165, T14, 2026-12-10)
 
-**Proved.** `placeGivens_read`, `placeGivens_readsOf` and
-`placeGivens_reads` (`Proofs/PlaceGivens.lean`): a well-formed
-specification placed onto its givens (`Specification.placeGivens`) reads
-the same rows and results, in the same order and as often, child
-specifications included, on a graph that holds each fact once. `place_read`
+**Proved.** `placeGivens_read` and `placeGivens_readsOf`
+(`Proofs/PlaceGivens.lean`): a well-formed specification placed onto its
+givens (`Specification.placeGivens`) reads the same rows and results, in the
+same order and as often, child specifications included, on a graph that
+holds each fact once. `placeGivens_mem_read` and `placeGivens_reads`: the
+same as sets, on any graph. Between the two, `liftGivens_read` and
+`liftGivens_readsOf`: the gates repeat the whole list `n` times, `n` the
+copies of the givens' facts. `place_read`
 and `place_readsOf` prove the same for `Specification.place`, with no graph
 hypothesis. `placeGivens` places each level, then moves each top-level
 condition that names no match onto a gate bound to a given that the
@@ -8066,7 +8069,7 @@ level's path conditions join and the condition names.
 
 **Measured, not proved.** Placement removes the products of conditions
 that name only givens, or that are written later than their earliest binder
-(examples 1, 1', 3 and 3'; vectors `placement-*`). On probe C (469 reads),
+(examples 1, 1', 3 and 3'; vectors `placement-*`). On probe C (470 reads),
 the read that only today's pair admitted, `dependent-unestablished-writing`,
 is admitted by both once placed, and no read is lost.
 
@@ -8092,16 +8095,32 @@ puts a condition on its binder or on the first match, earlier than
 the inverse vectors they differ on one list, `given-condition-lost`. The
 inverses are left as they are.
 
-**Observation: the store model can hold a fact twice.** `Graph.accepts`
-checks a batch for freshness against the store, and `isIdsUnique` lets a
-batch list one fact twice, so `Replicator.step` stores both copies, and
-every read reports that fact's rows twice. jinaga.js keys facts by hash.
-`placeGivens_read` assumes `(G.map (·.id)).Nodup`; the store-order theorems
-assume `Graph.IdsUnique`, which allows the copy.
+**Observation: the store model can hold a fact twice, and placement then
+changes multiplicity.** `Graph.accepts` checks a batch for freshness against
+the store only, and `isIdsUnique` lets a batch list one fact twice, so
+`Replicator.step` stores both copies; `Replicator.run_idsUnique` gives
+`Graph.IdsUnique`, which allows the copy, not `(store.map (·.id)).Nodup`.
+On such a store the written form reads a row twice only when a match ranges
+over the doubled fact: a fact bound only as a given is not doubled. Placed
+onto the givens, a gate ranges over the given's copies, and every row is
+doubled. Found in review: `(g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] }
+=> u` on the store of `Replicator.run P [.save [fg, fg], .save [fu]]` reads
+`[[some 2]]` as written and placed by `place`, and `[[some 2], [some 2]]`
+placed onto the givens. `check-feeds mutants` asserts this (`doubledGiven`).
+So `placeGivens_read` and `placeGivens_readsOf` keep their hypothesis
+`(G.map (·.id)).Nodup`, and the set forms do without it. jinaga.js keys
+facts by hash, and its `MemoryStore.save` skips a fact it already holds,
+including one earlier in the same batch (`memory-store.ts`, lines 74 to 85).
+
+**Open proposal: refuse a batch that names a fact twice.** Making
+`Graph.accepts` refuse such a batch (or `Replicator.step` store each fact
+once), as jinaga.js's `MemoryStore.save` does, would make every store's ids
+`Nodup`, and the list forms would then hold on every store the model
+reaches. The replica model is unchanged until that is decided.
 
 **Open.** That `placeGivens` keeps every descendant well formed, and
 apartness: `check-feeds mutants` checks it on every feed case, and no read
-of probe C lost it. The set version without the graph hypothesis.
+of probe C lost it.
 
 ## Where the proof effort went
 

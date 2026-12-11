@@ -9,7 +9,9 @@
  * order, before the matches. Its given is the first that the level's path
  * conditions join and that the condition's own path conditions name; with
  * none, the condition stays. Proven to keep what a replica reads, child
- * specifications included, in order and as often (`placeGivens_readsOf`).
+ * specifications included, on a well-formed read (every descendant), on a
+ * graph that holds each fact once (for rows in order and as often; as sets,
+ * on any graph) (`placeGivens_readsOf`, `placeGivens_reads`).
  * Not wired into any read or rule.
  */
 import { freeLabels, paths, place } from "./feed-builder.ts";

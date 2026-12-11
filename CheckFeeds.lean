@@ -609,6 +609,27 @@ def candidateAdmits (s : Specification) : Bool :=
     rules := [{ share := s, user := none }] }
   P.dependentShares { spec := s, givens := List.range s.given.length }
 
+/-- A store that holds one fact twice (the reviewer's counterexample to
+`placeGivens_read` without its hypothesis on the graph). `Graph.accepts`
+takes a batch that names the same fact twice: `isIdsUnique` allows two equal
+facts, and `isFresh` checks the batch against the store only. The read
+`(g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] } => u` binds the doubled fact
+only as a given, so as written it reads the U once; placed onto the givens,
+the gate on `g` ranges over both copies and reads it twice. As sets the two
+agree (`placeGivens_mem_read`, `placeGivens_reads`). -/
+def doubledGiven : Specification × Graph × Env :=
+  let s := spec [("g", "T")]
+    [unknown "u" "U" [path [role "g" "T"] "g", notExists [unknown "e" "E" [path [role "g" "T"] "g"]]]] (fact "u")
+  let fg : Fact := ⟨1, "T", []⟩
+  let fu : Fact := ⟨2, "U", [("g", 1)]⟩
+  let P : Policy := {
+    hash := id
+    contentHash := fun _ => none
+    fits := fun _ _ => true
+    mayCreate := fun _ _ _ => true
+    rules := [] }
+  (s, (Replicator.run P [.save [fg, fg], .save [fu]]).store, s.bindGivens [1])
+
 /-! ## The canonical order (jinaga-spec#156, canonical order + written cut)
 
 `canonFeeds` cuts the specification in canonical order as written
@@ -933,6 +954,11 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"placeGivens changes the results of {c.name}"
     unless !isWellFormedDeep c.spec || isWellFormedDeep c.spec.placeGivens do
       throw <| IO.userError s!"placeGivens makes {c.name} ill formed"
+  -- The store model admits a fact twice, and placement then repeats the rows: the same set, not the same list.
+  let (s, g, env) := doubledGiven
+  unless g.length == 3 && s.read g env == [[some 2]] && s.place.read g env == [[some 2]] &&
+      s.placeGivens.read g env == [[some 2], [some 2]] do
+    throw <| IO.userError s!"the doubled-given store no longer shows placeGivens repeating rows: {g.length} facts, {s.placeGivens.read g env}"
   for s in cases.map (·.spec) ++ placedCases.filterMap (·.read) do
     unless (liftWith (fun t => givenHost t.given t.matchList) s.place).beq s.placeGivens do
       throw <| IO.userError s!"placeGivens differs from the lift mutant family on {describeSpecification s}"

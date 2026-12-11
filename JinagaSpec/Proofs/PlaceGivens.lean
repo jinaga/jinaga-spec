@@ -7,22 +7,21 @@ import JinagaSpec.Proofs.GivenConditions
 
 `placeGivens_read`: on a graph that holds each fact once, the placed
 specification reads the same rows, in the same order and with the same
-multiplicity. `placeGivens_readsOf`: with child specifications, the same
-results, as lists, when every descendant is well formed; `placeGivens_reads`
-as sets. That every descendant of the placed specification is well formed is
-not proved here (`wellFormed_place` gives the top level of `place`).
+multiplicity; `placeGivens_mem_read`: the same set of rows on any graph.
+`placeGivens_readsOf` and `placeGivens_reads`: the same, with child
+specifications, when every descendant is well formed. That every descendant
+of the placed specification is well formed is not proved here
+(`wellFormed_place`, `Proofs/Place.lean`, gives the top level of `place`).
 
-A level reads as its path conditions, filtered by its existential conditions
-at each solution (`evalMatches_paths_filter`): an existential condition's
-truth does not read the match it is written on (`holds_host`), and at a
-solution of the whole level it reads what it read where it was written, since
-the matches after it bind no label in its scope. So moving existential
-conditions among a level's matches keeps the list of solutions, not only the
-set (`evalMatches_rehost`), and a condition that names only givens is a test
-of the givens (`evalMatches_strip`). A gate has one solution while its
-conditions hold, binding only its fresh label (`evalMatches_gate`), and
-binding a label no match names changes nothing they read
-(`evalMatches_bind_fresh`).
+`place` keeps the list of solutions (`evalMatches_placeLevel`,
+`Proofs/Place.lean`), and a condition that names only givens is a test of
+the givens (`evalMatches_strip`). A gate has one solution for each copy of
+its given's fact while its conditions hold, binding only its fresh label
+(`evalMatches_gate`), and binding a label no match names changes nothing they
+read (`evalMatches_bind_fresh`). So the gates repeat the whole list of
+solutions `n` times (`evalMatches_liftGivens`), once when the graph holds
+each fact once. The store model allows a fact twice (`doubledGiven` in
+`CheckFeeds.lean`), so only the sets are kept on every graph.
 -/
 namespace JinagaSpec
 
@@ -195,43 +194,58 @@ theorem holds_existential_bind_fresh {x : Name} {c : Condition} (hc : c.isPath =
   | path => simp [Condition.isPath] at hc
   | existential e ms => simp [holds, evalMatches_bind_fresh v ms env hu hd]
 
-/-- **A gate has one solution while its conditions hold, and none
-otherwise**, on a graph that holds each fact once and its given: it binds
-only its own label, to the given's fact. -/
+/-- `n` copies of `X`, one after another. -/
+theorem flatMap_eq_replicate {α β : Type} {X : List β} : ∀ {L : List α} {F : α → List β}, (∀ a ∈ L, F a = X) →
+    L.flatMap F = (List.replicate L.length X).flatten
+  | [], _, _ => rfl
+  | a :: L, F, h => by
+    rw [List.flatMap_cons, h a List.mem_cons_self, flatMap_eq_replicate fun b hb => h b (.tail _ hb)]; rfl
+
+theorem flatten_replicate_flatten {α : Type} (X : List α) (m n : Nat) :
+    (List.replicate m (List.replicate n X).flatten).flatten = (List.replicate (m * n) X).flatten := by
+  induction m with
+  | zero => simp
+  | succ m ih => rw [List.replicate_succ, List.flatten_cons, ih, Nat.succ_mul, Nat.add_comm, ← List.replicate_append_replicate,
+      List.flatten_append]
+
+theorem mem_flatten_replicate {α : Type} {X : List α} {n : Nat} (hn : 0 < n) {a : α} :
+    a ∈ (List.replicate n X).flatten ↔ a ∈ X := by
+  simp only [List.mem_flatten, List.mem_replicate]
+  exact ⟨fun ⟨_, ⟨_, h⟩, ha⟩ => h ▸ ha, fun ha => ⟨X, ⟨by omega, rfl⟩, ha⟩⟩
+
+/-- **A gate repeats its solutions while its conditions hold, and has none
+otherwise**: once for each copy of the given's fact the graph holds, so once
+on a graph that holds each fact once. It binds only its own label, to the
+given's fact. -/
 theorem evalMatches_gate {x : Name} {l : Label} {cs : List Condition} {rest : List Match} {env : Env}
-    (hG : (G.map (·.id)).Nodup) {id : FactId} (hid : env l.name = some id) {f : Fact} (hf : G.factOf id = some f)
+    {id : FactId} (hid : env l.name = some id) {f : Fact} (hf : G.factOf id = some f)
     (hft : f.type = l.type) (hxl : x ≠ l.name) (hcs : ∀ c ∈ cs, c.isPath = false)
     (hxc : x ∉ usedInConditions cs) (hxcd : x ∉ declaredInConditions cs)
     (hxr : x ∉ usedInMatches rest) (hxrd : x ∉ declaredInMatches rest) :
-    evalMatches G env (gateMatch x l cs :: rest) =
-      if cs.all (holds G env "") then (evalMatches G env rest).map (·.bind x id) else [] := by
+    ∃ n, 0 < n ∧ ((G.map (·.id)).Nodup → n = 1) ∧ evalMatches G env (gateMatch x l cs :: rest) =
+      if cs.all (holds G env "") then (List.replicate n ((evalMatches G env rest).map (·.bind x id))).flatten else [] := by
   have hfid : f.id = id := by simpa using List.find?_some hf
-  have hfG := Graph.mem_of_factOf_eq_some hf
   have hc : ∀ v, allHold G (env.bind x v) x cs = cs.all (holds G env "") := fun v => by
     rw [allHold_eq_all]
     refine all_congr_mem fun c hc => holds_existential_bind_fresh (hcs c hc)
       (fun h => hxc (mem_usedInConditions hc x h)) (fun h => hxcd (mem_declaredInConditions_iff.mpr ⟨_, hc, h⟩)) env v x ""
   have hp : ∀ f' : Fact, PathCondition.holds G (env.bind x f'.id) x ⟨[], l.name, []⟩ = decide (f'.id = id) := fun f' => by
     simp [PathCondition.holds, Env.bind, Ne.symm hxl, hid, Graph.walk]
-  -- The facts of the given's type with its id: the given's fact, once.
-  have hone : (G.filter (·.type == l.type)).filter (fun a : Fact => decide (a.id = id)) = [f] := by
-    have hsub : ((G.filter (·.type == l.type)).filter (fun a : Fact => decide (a.id = id))).map (·.id) ⊆ [id] := fun a ha => by
+  -- The copies of the given's fact: the facts of its type with its id.
+  let K := (G.filter (·.type == l.type)).filter (fun a : Fact => decide (a.id = id))
+  have hmem : f ∈ K := by simp [K, Graph.mem_of_factOf_eq_some hf, hft, hfid]
+  refine ⟨K.length, List.length_pos_of_mem hmem, fun hG => ?_, ?_⟩
+  · have hsub : K.map (·.id) ⊆ [id] := fun a ha => by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
       simpa using (List.mem_filter.mp hb).2
-    have hnd : (((G.filter (·.type == l.type)).filter (fun a : Fact => decide (a.id = id))).map (·.id)).Nodup :=
-      hG.sublist (List.Sublist.map _ ((List.filter_sublist).trans List.filter_sublist))
-    have hlen := hnd.length_le_of_subset hsub
-    have hmem : f ∈ (G.filter (·.type == l.type)).filter (fun a : Fact => decide (a.id = id)) := by simp [hfG, hft, hfid]
-    generalize (G.filter (·.type == l.type)).filter (fun a : Fact => decide (a.id = id)) = L at hmem hlen
-    match L, hmem, hlen with
-    | [], hm, _ => exact absurd hm List.not_mem_nil
-    | [_], hm, _ => rw [List.mem_singleton.mp hm]
-    | _ :: _ :: _, _, hl => simp at hl
+    have := (hG.sublist (List.Sublist.map _ ((List.filter_sublist).trans List.filter_sublist))).length_le_of_subset hsub
+    rw [List.length_map] at this
+    exact Nat.le_antisymm this (List.length_pos_of_mem hmem)
   simp only [gateMatch, evalMatches, allHold, holds, hc, hp, evalMatches_bind_fresh _ rest env hxr hxrd]
   cases cs.all (holds G env "")
   · simp
-  · simp only [Bool.and_true, flatMap_ite_filter, hone, ite_true]
-    simp [hfid]
+  · simp only [Bool.and_true, flatMap_ite_filter, ite_true]
+    exact flatMap_eq_replicate fun a ha => by simp [(by simpa using (List.mem_filter.mp ha).2 : a.id = id)]
 where
   flatMap_ite_filter {α β : Type} (L : List α) (q : α → Bool) (F : α → List β) :
       L.flatMap (fun a => if q a = true then F a else []) = (L.filter q).flatMap F := by
@@ -287,20 +301,22 @@ theorem mem_usedInMatches_gatesOf {y : Name} : ∀ {gs : List (Name × Label × 
     simp [gatesOf, gateMatch, usedInMatches, usedInConditions, usedInCondition, this, or_assoc]
 
 /-- **Gates test the givens**: while all their conditions hold, the matches
-after them read their solutions, each with the gates' labels bound; otherwise
-nothing. The gates' labels are new: named nowhere but by the gates, each once. -/
-theorem evalMatches_gates (hG : (G.map (·.id)).Nodup) {env : Env} : ∀ (gs : List (Name × Label × List Condition))
+after them read their solutions, each with the gates' labels bound, `n`
+times over, and once on a graph that holds each fact once; otherwise nothing.
+The gates' labels are new: named nowhere but by the gates, each once. -/
+theorem evalMatches_gates {env : Env} : ∀ (gs : List (Name × Label × List Condition))
     (rest : List Match), (∀ g ∈ gs, G.has env g.2.1) → (gs.map (·.1)).Nodup →
     (∀ g ∈ gs, ∀ c ∈ g.2.2, c.isPath = false) →
     (∀ x ∈ gs.map (·.1), x ∉ usedInMatches (gatesOf gs) ∧ x ∉ usedInMatches rest ∧ x ∉ declaredInMatches rest ∧
       ∀ g ∈ gs, x ∉ declaredInConditions g.2.2) →
-    ∃ bs : List (Name × FactId), bs.map (·.1) = gs.map (·.1) ∧
+    ∃ (bs : List (Name × FactId)) (n : Nat), bs.map (·.1) = gs.map (·.1) ∧ 0 < n ∧ ((G.map (·.id)).Nodup → n = 1) ∧
       evalMatches G env (gatesOf gs ++ rest) =
-        if (gs.flatMap (·.2.2)).all (holds G env "") then (evalMatches G env rest).map (bindAll bs) else []
-  | [], rest, _, _, _, _ => ⟨[], rfl, by simp [gatesOf, bindAll]⟩
+        if (gs.flatMap (·.2.2)).all (holds G env "") then
+          (List.replicate n ((evalMatches G env rest).map (bindAll bs))).flatten else []
+  | [], rest, _, _, _, _ => ⟨[], 1, rfl, Nat.one_pos, fun _ => rfl, by simp [gatesOf, bindAll]⟩
   | (x, l, cs) :: gs, rest, hhas, hnd, hp, hfresh => by
     simp only [List.map_cons, List.nodup_cons, List.mem_cons, forall_eq_or_imp] at hnd hfresh hhas hp
-    obtain ⟨bs, hbs, ih⟩ := evalMatches_gates hG gs rest hhas.2 hnd.2 hp.2 fun y hy => by
+    obtain ⟨bs, n, hbs, hn, hn1, ih⟩ := evalMatches_gates gs rest hhas.2 hnd.2 hp.2 fun y hy => by
       obtain ⟨h1, h2, h3, h4⟩ := hfresh.2 y hy
       refine ⟨fun h => h1 (mem_usedInMatches_gatesOf.mpr ?_), h2, h3, h4.2⟩
       obtain ⟨g, hg, h⟩ := mem_usedInMatches_gatesOf.mp h
@@ -320,12 +336,13 @@ theorem evalMatches_gates (hG : (G.map (·.id)).Nodup) {env : Env} : ∀ (gs : L
     have hxd : x ∉ declaredInMatches (gatesOf gs ++ rest) := by
       rw [declaredInMatches_append, List.mem_append, not_or, mem_declaredInMatches_gatesOf]
       refine ⟨fun ⟨g, hg, h⟩ => h.elim (fun e => hnd.1 (e ▸ List.mem_map_of_mem hg)) (h4.2 g hg), h3⟩
-    refine ⟨(x, id) :: bs, by simp [hbs], ?_⟩
-    have := evalMatches_gate hG hid hf hft (hu _ List.mem_cons_self).1 hp.1 (hu _ List.mem_cons_self).2 h4.1 hxu hxd
-    simp only [gatesOf, List.map_cons, List.cons_append] at this ih ⊢
-    rw [this, ih, List.flatMap_cons, List.all_append]
+    obtain ⟨m, hm, hm1, he⟩ :=
+      evalMatches_gate hid hf hft (hu _ List.mem_cons_self).1 hp.1 (hu _ List.mem_cons_self).2 h4.1 hxu hxd
+    refine ⟨(x, id) :: bs, m * n, by simp [hbs], Nat.mul_pos hm hn, fun hG => by rw [hm1 hG, hn1 hG], ?_⟩
+    simp only [gatesOf, List.map_cons, List.cons_append] at he ih ⊢
+    rw [he, ih, List.flatMap_cons, List.all_append, ← flatten_replicate_flatten]
     cases cs.all (holds G env "") <;> cases (gs.flatMap (·.2.2)).all (holds G env "") <;>
-      simp [bindAll, Function.comp_def]
+      simp [bindAll, Function.comp_def, List.map_flatten]
 
 /-! ## Lifting the conditions on the givens keeps the rows -/
 
@@ -379,11 +396,12 @@ theorem givenHost_some {given : List Label} {ms : List Match} {c : Condition} {l
 @[simp] theorem liftGivens_projection (t : Specification) : t.liftGivens.projection = t.projection := rfl
 
 /-- **Lifting the conditions on the givens binds each gate's fresh label in
-each solution, and changes nothing else**, while the givens are facts of a
-graph that holds each fact once. -/
-theorem evalMatches_liftGivens {t : Specification} (hwf : WellFormed t) (hG : (G.map (·.id)).Nodup) (env : Env)
-    (hall : t.given.all (G.has env) = true) : ∃ bs : List (Name × FactId), (∀ y ∈ bs.map (·.1), y ∉ t.labels) ∧
-      evalMatches G env t.liftGivens.matchList = (evalMatches G env t.matchList).map (bindAll bs) := by
+each solution, and repeats the solutions once for each copy of the givens'
+facts**: `n` times, and once on a graph that holds each fact once. -/
+theorem evalMatches_liftGivens {t : Specification} (hwf : WellFormed t) (env : Env)
+    (hall : t.given.all (G.has env) = true) : ∃ (bs : List (Name × FactId)) (n : Nat), (∀ y ∈ bs.map (·.1), y ∉ t.labels) ∧
+      0 < n ∧ ((G.map (·.id)).Nodup → n = 1) ∧
+      evalMatches G env t.liftGivens.matchList = (List.replicate n ((evalMatches G env t.matchList).map (bindAll bs))).flatten := by
   let L := t.matchList
   let host := givenHost t.given L
   let p := fun c => (host c).isNone
@@ -409,7 +427,7 @@ theorem evalMatches_liftGivens {t : Specification} (hwf : WellFormed t) (hG : (G
     (fun c _ hpc m hm => by
       obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp (by simpa [p] using hpc)
       exact (givenHost_some hl).2.2 m hm) env
-  obtain ⟨bs, hbs, hg⟩ := evalMatches_gates hG gs (keepConditions p L)
+  obtain ⟨bs, n, hbs, hn, hn1, hg⟩ := evalMatches_gates gs (keepConditions p L)
     (fun g hg => List.all_eq_true.mp hall _ (List.mem_filter.mp (hgs g hg).1).1)
     (hxs ▸ freshLabels_nodup _ _)
     (fun g hg c hc => (givenHost_some ((hgs g hg).2 c hc).2).2.1)
@@ -428,7 +446,7 @@ theorem evalMatches_liftGivens {t : Specification} (hwf : WellFormed t) (hG : (G
           exact (hc g hg c hc').1 h
       · obtain ⟨c, hc', h⟩ := mem_declaredInConditions_iff.mp h
         exact (hc g hg c hc').2 h)
-  refine ⟨bs, fun y h => hfresh y (by rwa [hbs, hxs] at h), ?_⟩
+  refine ⟨bs, n, fun y h => hfresh y (by rwa [hbs, hxs] at h), hn, hn1, ?_⟩
   have hall' : (gs.flatMap (·.2.2)).all (holds G env "") = ((movable L).filter (!p ·)).all (holds G env "") := by
     refine all_congr_iff _ fun c => ⟨fun h => ?_, fun h => ?_⟩
     · obtain ⟨g, hg, hc⟩ := List.mem_flatMap.mp h
@@ -447,41 +465,59 @@ theorem evalMatches_liftGivens {t : Specification} (hwf : WellFormed t) (hG : (G
       have := List.getElem_mem (l := onto.zip xs) (n := i) (by simp only [List.length_zip]; omega)
       rwa [List.getElem_zip] at this
   rw [hmatch, hg, hstrip, hall']
-  cases ((movable L).filter (!p ·)).all (holds G env "") <;> rfl
+  cases ((movable L).filter (!p ·)).all (holds G env "")
+  · simp
+  · rfl
 
-/-- **Lifting the conditions on the givens keeps the rows** of a
-well-formed specification, in order and as often, on a graph that holds each
+/-- **Lifting the conditions on the givens repeats the rows** of a
+well-formed specification, `n` times over: once on a graph that holds each
 fact once. -/
-theorem liftGivens_read {t : Specification} (hwf : WellFormed t) (hG : (G.map (·.id)).Nodup) (env : Env) :
-    t.liftGivens.read G env = t.read G env := by
+theorem liftGivens_read {t : Specification} (hwf : WellFormed t) (env : Env) :
+    ∃ n, 0 < n ∧ ((G.map (·.id)).Nodup → n = 1) ∧ t.liftGivens.read G env = (List.replicate n (t.read G env)).flatten := by
   simp only [Specification.read, Specification.evaluate, liftGivens_given, liftGivens_projection]
   by_cases hall : t.given.all (G.has env) = true
-  · obtain ⟨bs, hfresh, he⟩ := evalMatches_liftGivens hwf hG env hall
-    simp only [hall, ite_true, he, List.map_map]
+  · obtain ⟨bs, n, hfresh, hn, hn1, he⟩ := evalMatches_liftGivens hwf env hall
+    refine ⟨n, hn, hn1, ?_⟩
+    simp only [hall, ite_true, he, List.map_flatten, List.map_replicate, List.map_map]
+    congr 2
     exact List.map_congr_left fun σ _ => List.map_congr_left fun y hy => bindAll_off bs σ y fun h =>
       hfresh y h (mem_labels.mpr (Or.inr (Or.inr (Or.inr (Projection.labels_sub_allLabels _ y hy)))))
-  · simp [hall]
+  · exact ⟨1, Nat.one_pos, fun _ => rfl, by simp [hall]⟩
 
 /-- **The specification placed onto its givens reads its rows**, in the same
 order and as often, when it is well formed, on a graph that holds each fact
 once (`Specification.placeGivens`). -/
 theorem placeGivens_read {s : Specification} (hwf : WellFormed s) (hG : (G.map (·.id)).Nodup) (env : Env) :
     s.placeGivens.read G env = s.read G env := by
-  rw [Specification.placeGivens, liftGivens_read (wellFormed_place hwf) hG, place_read hwf]
+  obtain ⟨n, -, hn1, he⟩ := liftGivens_read (wellFormed_place hwf) (G := G) env
+  rw [Specification.placeGivens, he, hn1 hG, place_read hwf]
+  simp
+
+/-- **The specification placed onto its givens reads its rows, as a set**,
+when it is well formed, on any graph. A graph that holds a fact twice can
+change how often. -/
+theorem placeGivens_mem_read {s : Specification} (hwf : WellFormed s) (env : Env) (r : List (Option FactId)) :
+    r ∈ s.placeGivens.read G env ↔ r ∈ s.read G env := by
+  obtain ⟨n, hn, -, he⟩ := liftGivens_read (wellFormed_place hwf) (G := G) env
+  rw [Specification.placeGivens, he, mem_flatten_replicate hn, place_read hwf]
 
 /-! ## With child specifications -/
 
-/-- **Lifting the conditions on the givens keeps the results**, child
-specifications included, in order and as often. -/
-theorem liftGivens_readsOf {t : Specification} (hwf : WellFormed t) (hG : (G.map (·.id)).Nodup) (env : Env) :
-    t.liftGivens.readsOf G env = t.readsOf G env := by
+/-- **Lifting the conditions on the givens repeats the results**, child
+specifications included, `n` times over: once on a graph that holds each
+fact once. -/
+theorem liftGivens_readsOf {t : Specification} (hwf : WellFormed t) (env : Env) :
+    ∃ n, 0 < n ∧ ((G.map (·.id)).Nodup → n = 1) ∧
+      t.liftGivens.readsOf G env = (List.replicate n (t.readsOf G env)).flatten := by
   simp only [Specification.readsOf, Projection.resultsOf, liftGivens_given, liftGivens_projection]
   by_cases hall : t.given.all (G.has env) = true
-  · obtain ⟨bs, hfresh, he⟩ := evalMatches_liftGivens hwf hG env hall
-    simp only [hall, ite_true, he, List.map_map]
+  · obtain ⟨bs, n, hfresh, hn, hn1, he⟩ := evalMatches_liftGivens hwf env hall
+    refine ⟨n, hn, hn1, ?_⟩
+    simp only [hall, ite_true, he, List.map_flatten, List.map_replicate, List.map_map]
+    congr 2
     exact List.map_congr_left fun σ _ => resultsAt_bindAll bs σ _ fun y hy h =>
       hfresh y hy (mem_labels.mpr (.inr (.inr (.inr h))))
-  · simp [hall]
+  · exact ⟨1, Nat.one_pos, fun _ => rfl, by simp [hall]⟩
 
 /-- **The specification placed onto its givens reads its results**, child
 specifications included, in the same order and as often, when every
@@ -490,10 +526,18 @@ theorem placeGivens_readsOf {s : Specification} (h : ∀ d ∈ s.descendants, We
     (hG : (G.map (·.id)).Nodup) (env : Env) : s.placeGivens.readsOf G env = s.readsOf G env := by
   have h0 := h _ (mem_descendants (mem_paths.mpr (.inl rfl)))
   simp only [List.append_nil] at h0
-  rw [Specification.placeGivens, liftGivens_readsOf (wellFormed_place h0) hG, place_readsOf h]
+  obtain ⟨n, -, hn1, he⟩ := liftGivens_readsOf (wellFormed_place h0) (G := G) env
+  rw [Specification.placeGivens, he, hn1 hG, place_readsOf h]
+  simp
 
+/-- **The specification placed onto its givens reads its results, as
+sets**, child specifications included, when every descendant is well formed,
+on any graph. -/
 theorem placeGivens_reads {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d)
-    (hG : (G.map (·.id)).Nodup) (env : Env) (r : Result) : s.placeGivens.Reads G env r ↔ s.Reads G env r := by
-  rw [reads_iff_readsOf, reads_iff_readsOf, placeGivens_readsOf h hG]
+    (env : Env) (r : Result) : s.placeGivens.Reads G env r ↔ s.Reads G env r := by
+  have h0 := h _ (mem_descendants (mem_paths.mpr (.inl rfl)))
+  simp only [List.append_nil] at h0
+  obtain ⟨n, hn, -, he⟩ := liftGivens_readsOf (wellFormed_place h0) (G := G) env
+  simp only [reads_iff_readsOf, Specification.placeGivens, he, mem_flatten_replicate hn, place_readsOf h]
 
 end JinagaSpec

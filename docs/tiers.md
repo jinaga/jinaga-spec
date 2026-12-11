@@ -2405,10 +2405,14 @@ before.
 
 * `placeGivens_read (hwf : WellFormed s) (hG : (G.map (·.id)).Nodup)`: the
   placed specification reads the same rows, in the same order and with the
-  same multiplicity.
+  same multiplicity, on a graph that holds each fact once.
+* `placeGivens_mem_read hwf`: the same rows as a set, on any graph.
 * `placeGivens_readsOf (h : ∀ d ∈ s.descendants, WellFormed d) hG`: the same
-  for results with child specifications, as lists. `placeGivens_reads` gives
-  `Specification.Reads`, as sets.
+  for results with child specifications, as lists. `placeGivens_reads h`
+  gives `Specification.Reads`, as sets, on any graph.
+* What lies between: `liftGivens_read` and `liftGivens_readsOf` state that
+  the gates repeat the whole list `n` times, for some `0 < n`, and once on a
+  graph that holds each fact once.
 * `place_read` and `place_readsOf` prove the same for `place` alone, with no
   hypothesis on the graph. `wellFormed_place` proves that `place` keeps the
   top level well formed.
@@ -2421,8 +2425,9 @@ The steps of the proof:
   (`evalMatches_rehost`, `evalMatches_placeLevel`).
 * A condition that names only givens is a test of the givens
   (`evalMatches_strip`).
-* A gate has one solution while its conditions hold
-  (`evalMatches_gate`, `evalMatches_gates`). That solution binds only its
+* A gate has one solution for each copy of the given's fact while its
+  conditions hold, and so one on a graph that holds each fact once
+  (`evalMatches_gate`, `evalMatches_gates`). Each binds only its
   fresh label, and binding a label that nothing names changes nothing that
   is read (`evalMatches_bind_fresh`, `resultsAt_bind_fresh`).
 * `evalMatches_liftGivens` puts these together, and both `liftGivens_read`
@@ -2433,9 +2438,10 @@ Each hypothesis is needed:
 * **Well-formedness.** The last match a condition names is its earliest
   binder, and its truth does not depend on its host, only when every label
   it names is in scope.
-* **`hG`.** The gate `x = g` has one solution per fact whose id is `g`'s. On
-  a graph that holds a fact twice, the gate has two solutions and every row
-  is read twice.
+* **`hG`, for the lists only.** The gate `x = g` has one solution per fact
+  whose id is `g`'s. On a graph that holds a fact twice, the gate has two
+  solutions and every row is read twice. The sets are the same, so
+  `placeGivens_mem_read` and `placeGivens_reads` do without it.
 
 ### What placement buys the candidate pair
 
@@ -2456,15 +2462,15 @@ the alert and the project, both unknowns, and it is already on its earliest
 binder. Its feed {p, t, m, d} does not need the assignment that joins the
 project to the team, written or placed.
 
-Probe C covered 469 reads: the feed cases, and `genFeedSpec` seeds 1 to 5
+Probe C covered 470 reads: the feed cases, and `genFeedSpec` seeds 1 to 5
 (120 each), with at most seven matches and well formed. Each rule was
 written as its read.
 
 | Form | Loaded | Bound | Both pairs | Today's only | Candidate's only | Neither |
 |---|---|---|---|---|---|---|
-| written | 424 | 422 | 420 | 1 (`dependent-unestablished-writing`) | 0 | 1 (`predecessors-only`) |
-| `place` | 424 | 422 | 421 | 0 | 0 | 1 |
-| `placeGivens` | 424 | 423 | 422 | 0 | 0 | 1 |
+| written | 425 | 423 | 421 | 1 (`dependent-unestablished-writing`) | 0 | 1 (`predecessors-only`) |
+| `place` | 425 | 423 | 422 | 0 | 0 | 1 |
+| `placeGivens` | 425 | 424 | 423 | 0 | 0 | 1 |
 
 * The read bound only under `placeGivens` is `rand1.1`: a condition that
   names only a given is written on the first match, where its feed was a
@@ -2499,25 +2505,27 @@ case and placed read.
 | Mutant | Caught by |
 |---|---|
 | no gates, each level placed only | `placement-sprint-board-plan-last`, `placement-catalog-product-first` |
-| every condition on the level's last match (latest) | `placement-sprint-board`, `-archived`, `placement-quarter-freeze`, and one more |
+| every condition on the level's last match (latest) | `placement-sprint-board`, `-archived`, `placement-quarter-freeze`, `placement-catalog` |
 | one gate, on the first given that takes one (`reduceGivenConditions`) | `placement-sprint-board-archived` |
 | a gate on the first given the condition names, joined or not | `placement-quarter-freeze` |
 | a condition moved out of its existential condition | `nested-condition-on-an-outer-match` (feed vector) |
 
 ### Vectors and port
 
-* **Established vectors.** Seven, with `placed`. Each carries `placedShare`,
+* **Established vectors.** Eight, with `placed`. Each carries `placedShare`,
   `placedRead` and `placedDependentRuleReadAdmitted`.
   - Examples 1 and 3 as written: refused (`dependentRuleReadAdmitted`
     false), admitted placed.
   - 1' and 3': admitted only with gates.
   - Example 2: still refused.
   - Two vectors tell the gate's given apart.
+  - `placement-label-taken` labels the plan `given`, so the gate takes
+    `given2` (`freshLabels`).
 * **Feed vector.** `nested-condition-on-an-outer-match` is new.
 * **Port.** `ports/typescript/place-givens.ts` ports `freshLabels`,
   `givenHost`, `liftGivens` and `placeGivens` line for line.
   `run-established-vectors.ts` compares the placed forms and the decision:
-  46 of 46 pass.
+  47 of 47 pass.
 
 ### Placement and `relocateConditions`
 
@@ -2532,7 +2540,9 @@ applied to, the inverse vectors' and 1,200 random specifications
 | differ only below the top level (`place` also places nested levels) | 419 |
 | some top-level condition on another match | 634 |
 
-Where they differ at the top level, `place` puts the condition earlier:
+Where they differ at the top level, `place` puts the condition earlier.
+This is argued from the two definitions, not measured: the probe did not
+count the direction.
 
 * on its binder, where `relocateConditions` keeps it where it was written;
 * or on the first match, for a condition that names none.
@@ -2550,15 +2560,17 @@ jinaga.js are unchanged.
   `share.placeGivens`. The vectors decide it that way. Placing only the
   read gives feeds with gates that no established feed of the unplaced rule
   has.
-* **What a replica reads is unchanged.** This holds on graphs that hold each
-  fact once (`placeGivens_readsOf`). `content_own` and `content_equivalent`
+* **What a replica reads is unchanged as a set** (`placeGivens_reads`), and
+  as a list on graphs that hold each fact once (`placeGivens_readsOf`). The
+  store model allows a graph that holds a fact twice (below), and there
+  placement can change how often a row is read. `content_own` and `content_equivalent`
   follow descendants, whose results are those of the written form.
 * **Whether `Proof.bound` reads the placed or the written form is a
   choice.**
   - If it reads the written form, `isConnectedDeep` still refuses 1', 3'
     and `rand1.1`, though the candidate pair admits their placed forms.
   - If it reads the placed form, they are bound. The bound count of probe C
-    goes from 422 to 423.
+    goes from 423 to 424.
   - The consistent choice is the form the feeds are cut from: the placed
     one. Then T7 to T13 are applied to the placed form. Their hypotheses are
     checked on it, since that `placeGivens` keeps every descendant well
@@ -2576,7 +2588,6 @@ jinaga.js are unchanged.
   `wellFormed_place` proves the top level for `place`. The rest is checked
   on every feed case by `check-feeds mutants`, and no read of probe C lost
   it.
-* **The set version without `hG`.**
 * **What placement buys, as a theorem.** It is measured above, with the
   counterexamples to the general claim.
 
@@ -2592,9 +2603,18 @@ The graph hypothesis is on the replica's store, not on the specification.
 `place-givens.ts` takes no graph, so it has nothing to check. jinaga.js's
 stores key facts by hash. The Lean store model does not guarantee it:
 `Graph.accepts` checks a batch against the store and `isIdsUnique` within
-it, and a batch that lists one fact twice is stored twice. On such a store,
-every read already reports the fact's rows twice. `docs/findings.md`
-records this.
+it, and `isIdsUnique` accepts two copies of one fact. So a batch that lists
+one fact twice is stored twice. On such a store the written form reads a
+row twice only when a match ranges over the doubled fact. A fact bound only
+as a given is not doubled by the written form, but placement doubles every
+row: a gate ranges over the given's copies. So placement changes
+multiplicity on stores the model allows, and keeps the set.
+`check-feeds mutants` records the case (`doubledGiven`):
+`(g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] } => u` on the store of
+`Replicator.run P [.save [fg, fg], .save [fu]]` reads `[[some 2]]` written
+and placed by `place`, and `[[some 2], [some 2]]` placed onto the givens.
+`docs/findings.md` records this, and the open proposal to make the model
+refuse a batch that names a fact twice.
 
 ## The expression record
 

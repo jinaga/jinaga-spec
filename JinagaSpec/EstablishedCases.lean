@@ -376,9 +376,10 @@ private def r (n t : Name) : Role := role n t
 
 /-- The sprint board (T14 example 1): a project's tasks, unless done, and
 unless the sprint is frozen, given a plan for the project in the sprint, the
-plan written first. The freeze names only the sprint, a given. -/
-def sprintBoard (planLast : Bool) (archive : Bool := false) : Specification :=
-  let l := unknown "l" "Plan" [path [r "project" "Project"] "p", path [r "sprint" "Sprint"] "s"]
+plan written first unless `planLast`, and labelled `plan`. The freeze names
+only the sprint, a given. -/
+def sprintBoard (planLast : Bool) (archive : Bool := false) (plan : Name := "l") : Specification :=
+  let l := unknown plan "Plan" [path [r "project" "Project"] "p", path [r "sprint" "Sprint"] "s"]
   let t := unknown "t" "Task" ([path [r "project" "Project"] "p",
     notExists [unknown "f" "Freeze" [path [r "sprint" "Sprint"] "s"]]] ++
     (if archive then [notExists [unknown "a" "Archive" [path [r "project" "Project"] "p"]]] else []) ++
@@ -469,6 +470,13 @@ def establishedCases : List EstablishedCase := [
     description := "The sprint board with a second condition on a given: the project unarchived (jinaga-spec#165 T14). Placed onto the givens, the archive goes to a gate bound to the project and the freeze to one bound to the sprint, and the read is admitted (`placedDependentRuleReadAdmitted`). One gate for both, bound to the project, would hold the freeze's feed {gate, f} with the gate on the project and the freeze on the sprint: a product."
     rule := { share := sprintBoard false true, user := none }
     read := some (sprintBoard false true)
+    dependentRead := true
+    dependentRule := true
+    placed := true },
+  { name := "placement-label-taken"
+    description := "The sprint board with the plan labelled `given`, the first label a gate would take (jinaga-spec#165 T14). Placed onto the givens, the freeze's gate takes the next label no part of the specification names, `given2` (`freshLabels`), and the read is admitted (`placedDependentRuleReadAdmitted`)."
+    rule := { share := sprintBoard false (plan := "given"), user := none }
+    read := some (sprintBoard false (plan := "given"))
     dependentRead := true
     dependentRule := true
     placed := true },
