@@ -174,7 +174,7 @@ order:
 | T11, the dependent cut's page | `isWellFormedDeep` and `isRootedDeep`; the feeds are `dependentFeeds` of the renamed read | `dependentFeeds_local`: a replica holding what they deliver finds, for each feed, the replicator's solutions; `dependentFeeds_local_distinct`: the same for a read whose descendants declare each label once, not renamed. Not proved: theorem 5 (since proved in T12, `dependentFeeds_written`), relabel and legal | `dependentFeedsOf` in `feed-builder.ts`; the checks as for T6 |
 | T12, theorem 5 for the dependent cut | `isApart s`; renamed first, `isWellFormedDeep` and `givensNamedOnce` | `dependentFeeds_written`: every dependent feed has the read key of a feed cut as written (`Specification.writtenFeeds`) of some writing apart that reorders the read; `dependentFeeds_written_renamed`. False: that the rule sharing the read has a feed of that key (`dependent-unestablished-writing`). Not proved: the same for a read whose dependent feeds are all joined (enumeration, #145; `isFeedable`; normalize and collapse; T13 later proved it for the candidate rule side, `Rule.dependentShares_read`, for reads whose dependent feeds are joined), relabel and legal, and that renaming keeps a read hosted | `dependentFeedsOf` in `feed-builder.ts`, `isApart` in `established.ts` |
 | T13, the rule side from the dependent cut (candidate) | the read's descendants well formed (`isWellFormedDeep`) and givens named once (`givensNamedOnce`); the rule passes `Rule.check` at load (its share well formed); the rule's share, its fact, field and hash projections dropped and collapsed, is the read so dropped and collapsed or a reordering of it (`isReorderOf` of those forms, not of the forms as written: `sibling-conditions-swapped-rule`); the rule's feeds are `Rule.dependentFeeds` | `Rule.dependentShares_read_reorders` (and `Rule.dependentShares_read` for equal collapsed forms): every joined dependent feed of the read is shared by `Rule.dependentEstablished`, no writing enumerated; `Policy.dependentShares_read`: the policy admits the proof under the pair when every dependent feed is joined; `Rule.dependentEstablished_spec`: nothing established is a product; `isJoined_levelRel`: joinedness does not depend on the writing; `Specification.dependentCut_erase`: fact, field and hash projections ignored. Not proved: renaming of the share (R1 for this side; checked). Lost against today's pair: a read whose written feeds are all joined but which has a product dependent feed (`dependent-product-only-when-cut-rule`). Nothing switched: `Policy.shares` and `Rule.writingFeeds` keep their meaning | `ruleDependentFeeds` in `content-store.ts`, `givensNamedOnce` in `well-formed.ts` |
-| T14, placement onto the givens (not wired in) | for rows, `isWellFormed`; for results with child specifications, `isWellFormedDeep`; for the lists, a graph that holds each fact once (`(G.map (·.id)).Nodup`), which every store a history builds is (`Replicator.run_nodup`) | `placeGivens_read`, `placeGivens_readsOf`: `Specification.placeGivens` reads the same rows and results, in order and as often; `Replicator.placeGivens_read`, `Replicator.placeGivens_readsOf`: the same on every store, with no graph hypothesis; `placeGivens_mem_read`, `placeGivens_reads`: the same as sets, on any graph; `place_read`, `place_readsOf` for `place` with no graph hypothesis. Not proved: that every descendant stays well formed (checked on the feed cases). False: that placed, the candidate pair admits every read today's pair admits (`placement-team-alerts`) | `placeGivens` in `place-givens.ts` |
+| T14, placement onto the givens (not wired in) | for rows, `isWellFormed`; for results with child specifications, `isWellFormedDeep`; for the lists, a graph that holds each fact once (`(G.map (·.id)).Nodup`), which every store a history builds is (`Replicator.run_nodup`) | `placeGivens_read`, `placeGivens_readsOf`: `Specification.placeGivens` reads the same rows and results, in order and as often; `Replicator.placeGivens_read`, `Replicator.placeGivens_readsOf`: the same on every store, with no graph hypothesis; `placeGivens_mem_read`, `placeGivens_reads`: the same as sets, on any graph; `place_read`, `place_readsOf` for `place` with no graph hypothesis. T15a: every descendant stays well formed, rooted and hosted, and `Apart` is kept (`wellFormed_placeGivens_descendants`, `rooted_placeGivens_descendants`, `hosted_placeGivens_descendants`, `Specification.Apart.placeGivens`). False: that placed, the candidate pair admits every read today's pair admits (`placement-team-alerts`) | `placeGivens` in `place-givens.ts` |
 
 `isChain` alone is not enough: a chain that is not apart can have written
 feeds whose keys differ from the canonical ones (`vectors/chain/reused-label`).
@@ -284,14 +284,17 @@ port's `isLegalRenaming` in `writings.ts`). Its check, `Proof.confirms`, assumes
 formed (`confirms_eq_yields`).
 `ports/typescript/content-store.ts` runs the same checks (`bound`), and
 also refuses a proof with conditions on a given, which Lean's `Specification`
-cannot express (`hasGivenConditions`). A save stores a batch only if `isFresh`
-(`isFresh_iff`: `Fresh`, the hypothesis of `candidates_complete`), which the
-proof cache's invalidation needs (`cached_read`, `Replicator.save_fresh`), and
-`isClosed`, every predecessor it names in the store or the batch, so the store
-is closed under predecessors after any history (`Replicator.run_closed`);
-`ContentStore.save` runs the same two checks. A replicator first drops the
-facts it already holds; on a closed store what remains is fresh
-(`Closed.fresh_new`). `isWellFormed`
+cannot express (`hasGivenConditions`). A save stores the facts of the batch
+the store does not hold, each once (`Graph.newIn`), if they pass `isClosed`,
+every predecessor they name in the store or among them, and `isIdsUnique`,
+no two different facts with one id; otherwise nothing
+(`Graph.accepts_newIn`, `Replicator.run_save`). So the store is closed under
+predecessors and holds each fact once after any history
+(`Replicator.run_closed`, `Replicator.run_nodup`), and what a save adds is
+fresh (`fresh_of_accepts`, `Replicator.save_fresh`), as the proof cache's
+invalidation needs (`cached_read`); `isFresh` (`isFresh_iff`) remains the
+check for `Fresh`, the hypothesis of `candidates_complete`.
+`ContentStore.save` runs the same steps (`newIn`, `accepts`). `isWellFormed`
 ignores conditions on givens. The reserved-label
 rule makes the second harmless for the split's own labels: no declaration site,
 modelled or not, can collide with a name it may not use.

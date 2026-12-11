@@ -8123,9 +8123,66 @@ follows from it, and the list forms hold on every store
 the hypothesis on an arbitrary graph, and that the save `[fg, fg]` stores
 nothing (`doubledGiven`).
 
-**Open.** That `placeGivens` keeps every descendant well formed, and
-apartness: `check-feeds mutants` checks it on every feed case, and no read
-of probe C lost it.
+**Open, since closed by T15a.** That `placeGivens` keeps every descendant
+well formed, and apartness: `check-feeds mutants` checked it on every feed
+case, and no read of probe C lost it. T15a proves both.
+
+### What placement keeps, and a save that drops what it holds (jinaga-spec#165, T15a, 2026-12-11)
+
+**Proved: placement keeps the dependent cut's hypotheses.**
+`Specification.placeGivens` keeps every descendant well formed
+(`wellFormed_placeGivens_descendants`), rooted
+(`rooted_placeGivens_descendants`) and hosted
+(`hosted_placeGivens_descendants`), keeps every descendant's labels distinct
+when the givens are named once (`distinct_placeGivens_descendants`), and so
+keeps `Specification.Apart` (`Specification.Apart.placeGivens`). No
+hypothesis of T7 to T13 was found that it breaks. A finding on the way: a
+hosted, well-formed top level has nothing to lift (`liftGivens_hosted`), so
+on the reads the deferral theorem covers, placement onto the givens is
+`place` alone. `check-feeds mutants` dropped its well-formedness screen of
+`placeGivens` (jinaga-spec#106).
+
+**Decided: a save drops the facts the store holds and the repeats, and
+stores the rest** (maintainer, jinaga-spec#165 decision 4, widened during
+T15a to stored facts). Before, a batch that re-sent a stored fact was
+refused whole as not fresh, and one that listed a fact twice was refused
+whole by `isIdsUnique`; the model assumed a replicator first dropped what it
+would not store again (`Closed.fresh_new`), and left that step outside it.
+jinaga.js's `MemoryStore.save` does that step: it skips a fact it holds or
+has seen earlier in the batch. Now the model does too (`Graph.newIn`), and
+refuses a batch only on a collision (one id, two different facts, against
+the store or within the batch) or a missing predecessor.
+
+*Evidence.* `Graph.accepts_newIn` and `Replicator.run_save`: after any
+history, a save stores its new facts exactly when the batch as sent is
+closed and collision-free. `run_closed`, `run_nodup`, `run_idsUnique`,
+`Replicator.placeGivens_read` and `_readsOf` still hold with no hypothesis.
+The freshness check is removed rather than kept: on a closed store, which
+every history builds, what a save adds is fresh (`fresh_of_accepts`), so it
+could never refuse. `Closed.fresh_new` is deleted: it filtered by id, which
+is the swallowing mutant below, and `fresh_of_accepts` replaces it. The
+cache, hold and stream theorems take freshness from the step; `stream_sends`
+gains the hypothesis `Closed s.replicator.store`, which `Streams.run_closed`
+meets after any history.
+
+*Rejected: dropping by id.* Filtering the batch by the ids the store and
+the batch already hold (`Closed.fresh_new`'s filter) needs no equality on
+facts, but swallows a collision: `[plan, planInB]` would store the plan. It
+is a mutant caught by `batch-ids-not-unique`.
+
+*Rejected: keeping the old refusal.* Proved correct (`run_nodup` holds
+either way) and rejected by decision 4: a replicator that refuses a batch
+for repeating a fact refuses what jinaga.js accepts.
+
+*jinaga.js.* `MemoryStore.save` matches by reference (type and hash), so on
+a collision it keeps the first fact where the model refuses the batch. While
+the id is the content hash, a collision needs a forged or colliding hash;
+not confirmed with the conformance runners, and not filed.
+
+*Vectors.* Every content vector's save steps record `new` in place of
+`fresh`. `batch-not-fresh` is replaced by `batch-repeats-stored`;
+`batch-repeats-a-fact` is new; `batch-ids-not-unique` adds a collision with
+a stored fact. No other save outcome changed.
 
 ## Where the proof effort went
 
