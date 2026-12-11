@@ -201,7 +201,6 @@ const mutants: [string, any][] = [
     ["cut a rule as it is written", ruleFeedsOf(rule => writtenFeeds(rule.share).filter(f => isJoined(f)))],
     ["cut a rule without placing its givens",
         ruleFeedsOf(rule => specificationFeeds(collapsed(rule.share)).filter(f => isJoined(f)))],
-    ["keep a rule's product feeds", ruleFeedsOf(cut)],
     ["keep one rule feed of each isomorphism class, ignoring which of the rule's givens each given is",
         coversWith(correspondences, rule => cut(rule).filter(f => isJoined(f)).filter(canonical)
             .reduce((kept: Specification[], f) => kept.some(e => equivalent(e, f)) ? kept : [...kept, f], []))],

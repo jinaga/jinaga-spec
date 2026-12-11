@@ -912,11 +912,12 @@ def mutantsOnCases : IO UInt32 := do
       if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).feeds) c.spec r then
         throw <| IO.userError s!"the rule side fails its statement on {c.name}"
   -- A read the written cut admitted and the dependent cut refuses, for a product only the dependent
-  -- cut makes (jinaga-spec#165 T13); and a reordering of the written forms that is not one of the
-  -- collapsed forms.
+  -- cut makes (jinaga-spec#165 T13): no rule establishes it, and `Proof.bound` refuses it (T15b);
+  -- and a reordering of the written forms that is not one of the collapsed forms.
   let cx : Proof := { spec := productOnlyWhenCut, givens := [0, 1] }
-  unless cx.bound && !(policyOf productOnlyWhenCut).shares cx do
-    throw <| IO.userError "productOnlyWhenCut is no longer bound and refused"
+  unless !cx.bound && productOnlyWhenCut.feedForm.feeds.any (!isJoined ·) &&
+      !(policyOf productOnlyWhenCut).shares cx do
+    throw <| IO.userError "productOnlyWhenCut no longer has a product feed, or is bound or shared"
   let sib : Proof := { spec := siblingConditionsShareName, givens := [0] }
   unless siblingConditionsShareName.isReorderOf siblingConditionsSwapped &&
       !siblingConditionsShareName.collapsed.isReorderOf siblingConditionsSwapped.collapsed &&

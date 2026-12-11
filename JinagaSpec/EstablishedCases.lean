@@ -478,7 +478,7 @@ def establishedCases : List EstablishedCase := [
     read := some (catalog true)
     placed := true },
   { name := "placement-team-alerts"
-    description := "The rule that shares team alerts, and the read (jinaga-spec#165 T14, example 2: family 2). The resolution names the alert and the project, both unknowns, so it is on its earliest binder already, the alert, and no given gate takes it. Its feed {p, t, m, d} does not need the assignment that joins the project to the team: a product, written or placed. A rule keeps only its joined feeds (`Rule.feeds`), so the read is refused, placed or not: placement does not fix this family. Cut as written, every feed held the assignment, and the read was admitted until jinaga-spec#165 T15: a read the switch loses."
+    description := "The rule that shares team alerts, and the read (jinaga-spec#165 T14, example 2: family 2). The resolution names the alert and the project, both unknowns, so it is on its earliest binder already, the alert, and no given gate takes it. Its own feed {p, t, m, d} is joined, through the resolution. But the alert depends on the project through the resolution, so the retraction's feed, cut at what it depends on, is {p, t, m, c}, without the assignment that joins the project to the team: a product, placed or not. A rule keeps only its joined feeds (`Rule.feeds`), so the read is refused, placed or not: placement does not fix this family. Cut as written, every feed held the assignment, and the read was admitted until jinaga-spec#165 T15: a read the switch loses."
     rule := { share := teamAlerts, user := none }
     read := some teamAlerts
     placed := true },

@@ -193,9 +193,12 @@ def Specification.isApart (s : Specification) : Bool :=
 descendant well formed, and, placed onto its givens
 (`Specification.placeGivens`, the form its feeds are cut from), every
 descendant well formed, the whole connected (`isConnectedDeep`), and every
-match at any depth with a path condition (`isRootedDeep`). -/
+match at any depth with a path condition (`isRootedDeep`); and every feed of
+its feed form joined (`isJoined`, jinaga-spec#165 T15b): no feed it would
+request is a product, which no rule establishes (`Rule.feeds`). -/
 def Specification.isBindable (s : Specification) : Bool :=
-  isWellFormedDeep s && isWellFormedDeep s.placeGivens && isConnectedDeep s.placeGivens && isRootedDeep s.placeGivens
+  isWellFormedDeep s && isWellFormedDeep s.placeGivens && isConnectedDeep s.placeGivens && isRootedDeep s.placeGivens &&
+    s.feedForm.feeds.all isJoined
 
 /-- Every given is bound, the specification and each of its child
 specifications are well formed, and its feed form's source, the

@@ -43,7 +43,7 @@ and passes what `Proof.Bound` asks of its specification. -/
 def Rule.UserBound (R : Rule) : Prop :=
   ∀ q, R.user = some q → q.given.length = R.share.given.length ∧ (∀ d ∈ q.descendants, WellFormed d) ∧
     (∀ d ∈ q.placeGivens.descendants, WellFormed d) ∧ ConnectedDescendants q.placeGivens ∧
-    ∀ d ∈ q.placeGivens.descendants, RootedMatches d.matchList
+    (∀ d ∈ q.placeGivens.descendants, RootedMatches d.matchList) ∧ ∀ f ∈ q.feedForm.feeds, isJoined f = true
 
 theorem Rule.userBound_iff {R : Rule} : R.userBound = true ↔ R.UserBound := by
   cases h : R.user <;>
@@ -64,8 +64,8 @@ theorem Rule.userProof_bound {R : Rule} (h : R.userBound = true) {a : Env} {p : 
     p.bound = true := by
   simp only [Rule.userProof, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hp
   obtain ⟨q, hq, givens, hg, rfl⟩ := hp
-  obtain ⟨hl, hw, hwp, hc, hr⟩ := Rule.userBound_iff.1 h q hq
-  exact (Proof.bound_iff _).2 ⟨by rw [length_of_mapM hg, hl], hw, hwp, hc, hr⟩
+  obtain ⟨hl, hw, hwp, hc, hr, hj⟩ := Rule.userBound_iff.1 h q hq
+  exact (Proof.bound_iff _).2 ⟨by rw [length_of_mapM hg, hl], hw, hwp, hc, hr, hj⟩
 
 /-- What the loader asks of a rule (`Rule.check`). -/
 def Rule.Valid (R : Rule) : Prop :=

@@ -252,7 +252,8 @@ of the user queries and the rules' `keySpec`s. -/
 def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := false) : Prepared :=
   let bounds := if memo then
       ((P.rules.filterMap (·.user)) ++ P.rules.flatMap (·.share.descendants.map (·.keySpec))).map fun q =>
-        (q, isWellFormedDeep q && isWellFormedDeep q.placeGivens, isConnectedDeep q.placeGivens && isRootedDeep q.placeGivens)
+        (q, isWellFormedDeep q && isWellFormedDeep q.placeGivens,
+          isConnectedDeep q.placeGivens && isRootedDeep q.placeGivens && q.feedForm.feeds.all isJoined)
     else []
   let cuts := P.rules.map Rule.cut
   let k : Prepared := { policy := P, cuts, rules := (default : Corr).rules P cuts, bounds }
@@ -268,12 +269,12 @@ def Prepared.feeds (k : Prepared) (p : Proof) : List (Proof × List (List Corrs)
   fs.map fun (f, cs) => (p.feedProof f, cs)
 
 /-- `Proof.bound`; a mutant leaves out the check that the specification is
-well formed, or that it is connected and rooted. -/
+well formed, or that it is connected, rooted and its feeds joined. -/
 def Prepared.bound (k : Prepared) (q : Proof) (wellFormed connected : Bool := true) : Bool :=
   let (w, c) := match k.bounds.find? (·.1 == q.spec) with
     | some (_, b) => b
     | none => (isWellFormedDeep q.spec && isWellFormedDeep q.spec.placeGivens,
-        isConnectedDeep q.spec.placeGivens && isRootedDeep q.spec.placeGivens)
+        isConnectedDeep q.spec.placeGivens && isRootedDeep q.spec.placeGivens && q.spec.feedForm.feeds.all isJoined)
   q.givens.length == q.spec.given.length && (!wellFormed || w) && (!connected || c)
 
 /-- `Rule.contentMatches`, rule by rule, each with the proof's descendant it
@@ -707,6 +708,9 @@ def mutants : List (String × Mutant) :=
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormed p.spec }),
   ("RR-1: skip the connectedness check",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isRootedDeep p.spec }),
+  ("RR-1: skip the check that every feed of the placed read is joined",
+    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
+        isWellFormedDeep p.spec.placeGivens && isConnectedDeep p.spec.placeGivens && isRootedDeep p.spec.placeGivens }),
   ("RR-1: skip the check that every match has a path condition",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isConnectedDeep p.spec }),
   ("SEC-2: store bytes without hashing them", { checkHash := false }),
@@ -837,8 +841,6 @@ def factMutants : List (String × FactMutant) := [
     { corr := some (ruleFeedsOf fun R _ => R.share.writtenFeeds.filter isJoined) }),
   ("readFacts_bound: cut a rule without placing its givens",
     { corr := some (ruleFeedsOf fun R _ => R.share.collapsed.feeds.filter isJoined) }),
-  ("readFacts_bound: keep a rule's product feeds",
-    { corr := some (ruleFeedsOf fun _ cut => cut) }),
   ("readFacts_bound: keep one rule feed of each isomorphism class, ignoring which of the rule's givens each given is",
     { corr := some { (default : Corr) with ruleFeeds := fun _ cut => plainIsomorphism (cut.filter isJoined) } }),
   ("readFacts_bound: take only the first correspondence",

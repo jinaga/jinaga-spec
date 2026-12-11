@@ -114,4 +114,16 @@ theorem Policy.shares_read {P : Policy} {R : Rule} (hR : R ∈ P.rules) (hp : R.
   obtain ⟨f, hf, rfl⟩ := List.mem_map.1 hq
   exact Rule.shares_read_reorders hp hs hwf ht hg f hf (hj _ hq)
 
+/-- **A bound read that a rule shares in another order is admitted** under
+the shape test: `Proof.bound` checks that every feed of the read is joined
+(`Specification.isBindable`), and its placed form well formed. -/
+theorem Policy.shares_bound {P : Policy} {R : Rule} (hR : R ∈ P.rules) (hp : R.isPlaceable = true) {p : Proof}
+    (hs : p.spec.placeGivens.erase.collapsed.Reorders R.share.placeGivens.erase.collapsed) (hb : p.bound = true)
+    (ht : ∀ d ∈ R.share.placeGivens.descendants, WellFormed d) (hg : (p.spec.given.map (·.name)).Nodup)
+    (hne : p.feeds ≠ []) : P.shares p = true := by
+  simp only [Proof.bound, Specification.isBindable, Bool.and_eq_true, List.all_eq_true] at hb
+  refine Policy.shares_read hR hp hs ((isWellFormedDeep_iff _).1 hb.2.1.1.1.2) ht hg hne fun q hq => ?_
+  obtain ⟨f, hf, rfl⟩ := List.mem_map.1 hq
+  exact hb.2.2 f hf
+
 end JinagaSpec

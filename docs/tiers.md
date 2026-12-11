@@ -2719,7 +2719,7 @@ Against the written pair (`readAdmitted` before T15b):
 | `placement-sprint-board-plan-last` (1') | refused | admitted | the freeze moves to a gate on the sprint |
 | `placement-catalog-product-first` (3') | refused | admitted | the verification moves to a gate on the customer |
 | `dependent-product-only-when-cut-rule` | admitted | refused | the comment's feed {a, y, m, c} is a product |
-| `placement-team-alerts` (2) | admitted | refused | the resolution's feed {p, t, m, d} is a product, placed or not |
+| `placement-team-alerts` (2) | admitted | refused | the retraction's feed {p, t, m, c} is a product, placed or not |
 | content `rule-without-connected-order` | refused at load (`notConnectable`) | loads | placeable; the rule keeps its joined ban feed and drops the product |
 
 `dependent-unestablished-writing-rule`, a loss under T13's unplaced
@@ -2800,14 +2800,16 @@ none of them. No random read was lost.
 | `R.isPlaceable = true` / `R.Placeable` | `Rule.shares_read*`, `binds_local`, `admits_local`, `read_local`, `Rule.established_erase` | `Rule.check` (`notPlaceable`, `Rule.isPlaceable_iff`, `Policy.placeable_of_isValid`) | `isPlaceable`, `checkRule` | none can exist once T15a lands: placement keeps both checks (`wellFormed_placeGivens_descendants`, `rooted_placeGivens_descendants`), so a rule `Rule.check` passes as written is placeable |
 | `∀ d ∈ R.share.descendants, WellFormed d` | `binds_local`, `admits_local`, `read_local` | `Rule.check` (`notWellFormed`) | `checkRule` | `rule-declares-reserved-label` |
 | `(p.spec.given.map (·.name)).Nodup` | `Rule.shares_read_reorders`, `Policy.shares_read` | `givensNamedOnce` | `givensNamedOnce` | the feed vectors' `givensNamedOnce` cases |
-| `p.bound = true` | `reads_relevant` | `Proof.bound` | `bound` | the RR-1 content and fact read vectors |
+| `p.bound = true` | `reads_relevant`, `Policy.shares_bound` | `Proof.bound` | `bound` | the RR-1 content and fact read vectors |
+| `∀ f ∈ p.feeds, isJoined f.spec = true` | `Policy.shares_read` | `Proof.bound`, from the joinedness commit (`Policy.shares_bound` discharges it) | `bound`, `isBindable` | `product-feed-proof`, `team-alerts-product` |
 
 ### The mutants
 
 * Fact read (`factMutants`): cut a rule as it is written
   (`feeds-of-another-order`, `sprint-board-placed`); cut a rule without
-  placing its givens (`sprint-board-placed`); keep a rule's product feeds
-  (`team-alerts-product`); one feed of each plain isomorphism class.
+  placing its givens (`sprint-board-placed`); one feed of each plain
+  isomorphism class. "Keep a rule's product feeds" was caught by
+  `team-alerts-product` until `Proof.bound` checked joinedness (below).
 * Established feeds (`establishedMutants`): place neither side, the read
   only, the rule only (`placement-sprint-board`); the collapse mutants,
   re-anchored to the placed form. Two were dropped: comparing a writing with
@@ -2819,6 +2821,39 @@ none of them. No random read was lost.
   and the placement family, each caught by a named vector; the established
   cases whose read is the rule's share (`dependent-product-only-when-cut-rule`,
   `placement-team-alerts`) catch the product mutants.
+
+### `Proof.bound` checks that every feed is joined (a separate commit)
+
+This step is its own commit, so it can be reverted alone.
+`Specification.isBindable` also asks that every feed of the feed form be
+joined (`s.feedForm.feeds.all isJoined`), and `Proof.Bound` and
+`Rule.UserBound` gain the conjunct. No rule establishes a product
+(`Rule.feeds`), so a read that would request one is not admitted
+whichever rules a policy holds. With the check, it is refused with 400
+before any rule is consulted, as a disconnected read is.
+
+* Proved: `Policy.shares_bound` (`Proofs/DependentRule.lean`). A bound
+  proof whose placed form, projections dropped and collapsed, reorders a
+  placeable rule's, with that rule's placed descendants well formed and the
+  read's givens named once, is shared. `Policy.shares_read`'s hypothesis
+  that every feed is joined is discharged by `Proof.bound`.
+* Decisions: the fact read vector `team-alerts-product` goes from 403 to
+  400, and the new content vector `product-feed-proof` (the shape of team
+  alerts, over documents and authors) is 400. No established or stream
+  decision changes. Probe C loses no read: every one of the 424 reads bound
+  before the check has every feed joined.
+* Mutants: the content mutant "RR-1: skip the check that every feed of the
+  placed read is joined" is caught by `product-feed-proof`. The fact read
+  mutant "keep a rule's product feeds" is dropped: with the check, no bound
+  read requests a product feed, so keeping the rule's products changes no
+  answer. The established mutants that keep products are still caught on
+  the rule side (`check-feeds mutants`).
+
+T14's account of example 2 above names the resolution's feed. The product
+is the retraction's: the alert depends on the project through the
+resolution, so the retraction's feed, cut at what it depends on, holds the
+project and the alert without the assignment between them. The
+resolution's own feed is joined.
 
 ### Port
 

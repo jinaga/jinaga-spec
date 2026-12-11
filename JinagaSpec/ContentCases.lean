@@ -451,6 +451,21 @@ def documentsBesideAuthors : Specification :=
      unknown "a" "Author" [path [role "user" "Jinaga.User"] "u",
        notExists [unknown "x" "Ban" [path [role "author" "Author"] "a"]]]] (fact "d")
 
+/-- A group's documents beside a user's authors' comments not hidden from the
+document and not retracted, each author credited on the document: the
+shape of team alerts (jinaga-spec#165 T14, example 2). Placed onto its givens
+it is well formed, connected and rooted, but the retraction's feed holds the
+document and the comment without the credit that joins them, so it is a
+product (`isJoined`). -/
+def commentsBesideCredits : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "d" "Document" [path [role "group" "Group"] "g"],
+     unknown "a" "Author" [path [role "user" "Jinaga.User"] "u"],
+     unknown "z" "Credit" [path [role "author" "Author"] "a", path [role "document" "Document"] "d"],
+     unknown "c" "Comment" [path [role "author" "Author"] "a",
+       notExists [unknown "x" "Hide" [path [role "comment" "Comment"] "c", path [role "document" "Document"] "d"]],
+       notExists [unknown "y" "Retraction" [path [role "comment" "Comment"] "c"]]]] (fact "d")
+
 /-- `(g: Group) { d: Document [ d->group: Group = g ] } => { group = g }`: a
 group's documents, projecting only the group. -/
 def documentsProjectingGroup : Specification :=
@@ -755,6 +770,12 @@ def contentCases : List ContentCase := [
     (planStored ++ [.read alice 10 [1, 2]])
     ["RR-1: skip the connectedness check"]
     disconnectedDocuments,
+  make "product-feed-proof"
+    "The proof's specification, a group's documents beside a user's authors' comments, is well formed, connected and rooted, placed onto its givens or not. But the feed of the comments' retractions holds the document and the comment without the credit that joins them: a product, which no rule establishes (`Rule.feeds`). The proof is refused with 400 (`Proof.bound`, jinaga-spec#165 T15b)."
+    "RR-1, jinaga-spec#165"
+    (planStored ++ [.read alice 10 [1, alice]])
+    ["RR-1: skip the check that every feed of the placed read is joined"]
+    commentsBesideCredits,
   make "given-and-unknown-projected"
     "The proof projects the group, a given, and the document, an unknown, and has the canonical form of the rule for a group's documents. The rule's solution binds the plan to `d`, so Alice gets the bytes. It binds the group to no unknown: a given is not returned, projected or not, so 403."
     "RR-4, T4, jinaga-spec#88"

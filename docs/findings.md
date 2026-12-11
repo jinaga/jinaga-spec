@@ -8155,6 +8155,16 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   vector `rule-without-connected-order` now loads. On T14's probe C every
   rule loads (425 before), `rand1.1` is newly bound, and no random read is
   lost.
+* **`Proof.bound` checks joinedness** (a separate commit, revertible
+  alone): a proof any of whose feeds is a product is refused 400, since no
+  rule establishes a product. `Policy.shares_bound` then needs no
+  joinedness hypothesis. `team-alerts-product` goes from 403 to 400, the
+  new content vector `product-feed-proof` is 400, and probe C loses no
+  read.
+* **Team alerts, corrected**: the product is the retraction's feed
+  {p, t, m, c}, not the resolution's (T14 named that one). The alert
+  depends on the project through the resolution, so the cut puts the
+  project in the retraction's feed without the assignment that joins it.
 * **Rejected**: placing one side only (gates on one side match nothing on
   the other); dropping a whole rule for one product (as `isFeedable` dropped
   a writing): it costs every feed of the rule for one product, and

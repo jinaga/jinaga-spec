@@ -159,11 +159,13 @@ export const hasGivenConditions = (specification: Specification): boolean =>
  * What binding a specification checks (`Specification.isBindable`): every
  * descendant well formed, and, placed onto its givens (the form its feeds are
  * cut from), every descendant well formed, the whole connected, and every
- * match at any depth with a path condition.
+ * match at any depth with a path condition; and every feed of its feed form
+ * joined (jinaga-spec#165 T15b), so no feed it requests is a product.
  */
 export const isBindable = (s: Specification): boolean => {
     const placed = placeGivens(s);
-    return isWellFormed(s) && isWellFormed(placed) && isConnectedDeep(placed) && isRootedDeep(placed);
+    return isWellFormed(s) && isWellFormed(placed) && isConnectedDeep(placed) && isRootedDeep(placed) &&
+        specificationFeeds(feedForm(s)).every(f => isJoined(f));
 };
 
 /**

@@ -544,7 +544,10 @@ last checked; check the issue before acting on one.
   `tagged-documents-tag-first-read`, `placement-sprint-board-plan-last`,
   `placement-catalog-product-first`; lost
   `dependent-product-only-when-cut-rule`, `placement-team-alerts`; the
-  content vector `rule-without-connected-order` now loads. Not proved:
+  content vector `rule-without-connected-order` now loads. In a separate
+  commit, `Proof.bound` also checks that every feed of the feed form is
+  joined (`Policy.shares_bound`); a read with a product feed is refused
+  400. Not proved:
   renaming invariance of the cut (checked), that placement keeps a rule's
   descendants well formed (checked by `isBindable` and `isPlaceable`; the
   sibling T15a proves it). See `docs/tiers.md`, T15b.
