@@ -8323,25 +8323,69 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   own cut therefore stays a candidate and is not fit to switch; its
   generic proofs remain, and the dependent cut's theorems are their
   corollaries.
-* **Withholding, stated and proved from a check (T18).** `Withholds s Fs`
-  fixes what a read reaches from the read alone (its contexts: a match
-  with what it needs, then a negative condition's level and its cancellers'
-  levels; guarded by the conditions of what it needs), so it compares cuts.
-  It holds of the dependent and written cuts on every vector and fails for
-  the own cut on both T17 vectors. `withholds_of_checks` proves it, for
-  every graph, of any feeds that pass `withholdChecks`; the dependent and
-  written cuts pass it everywhere screened, the own cut fails it where it
-  sends a detail. Not proved: that the dependent cut always passes it.
-  Two edges were decided by what the read itself does: a positive
-  condition's witness is required, so a project with no membership is
-  excluded (`withhold-project-without-membership`); and a child reaches
-  nothing through an excluded parent row, even naming no parent match
-  (`withhold-child-names-no-parent-match`). A given's condition guards
-  through T3's gate, not when reduced without it (`given-condition`). The
-  excluded root and its trigger are reached, as #20 spares them.
-  A first draft of `reached` used `Graph.ancestorsOf`, which never
-  deduplicates and blew up on the random screen; the checks use
-  `CheckGen`'s `closure` for the same set.
+* **Withholding, stated on the placed form and proved from a check (T18).**
+  `Withholds s Fs` fixes what a read reaches from the read alone, so it
+  compares cuts. A level reaches a fact through a *row*: all of its matches,
+  guarded by every negative condition of the level, so a match is guarded by
+  the conditions of the matches it forms a product with, as the read's own
+  rows and its child specifications are. Witness contexts (a match with what
+  it needs, then a negative condition's level and its cancellers' levels,
+  guarded by the conditions of what it needs) reach the excluded entity and
+  its witness. The statement is taken of the placed form
+  (`Specification.withholdForm`: `feedForm`, renamed apart), so it does not
+  depend on the match a condition is written on
+  (`withhold-condition-on-the-later-match`: as written, a condition naming
+  only the folder but written on the document reaches the document through
+  its own witness context, and every cut of the read as written sends it;
+  no cut of the placed form does). `withholds_of_checks` proves it, for
+  every graph, of feeds cut from the placed form that pass `withholdChecks`
+  (`Specification.feeds_withholds`, `Rule.feedsBy_withholds`). The dependent
+  cut of the placed form passes it on every vector and every random read
+  screened; the own cut fails it where it sends a detail. Not proved: that
+  the dependent cut always passes it. Edges decided by the read itself: a
+  positive condition's witness is required
+  (`withhold-project-without-membership`); a child reaches nothing through
+  an excluded parent row (`withhold-child-names-no-parent-match`); a
+  given's condition guards through T3's gate, and the reduced form's gate
+  row guards too (`given-condition`).
+* **The written cut, and jinaga.js, send a match beside an excluded one
+  (T18).** With rows guarded by every condition of their level, a project's
+  document beside a revoked membership is a detail
+  (`withhold-product-revoked-membership`). The dependent cut withholds it:
+  the revocation's excluding feed holds what the condition depends on. The
+  written cut's excluding feed binds the matches before the membership, the
+  document among them, and sends it; so does a fork whose deleted branch
+  excludes its sibling (the hand read H1, on one graph of `deliver.mts`).
+  **jinaga.js diverges in the same way**: its excluding feed for the
+  revocation is {p, d, m, x}, which binds the document, and it delivers
+  Document 5 while the membership is revoked (confirmed with the
+  `jinaga-conformance` skill's `probe.mts feeds` on the vector). Not filed;
+  `run-feed-vectors` does not gate jinaga.js on withholding.
+* **Two requirement gaps, decided (T18).** Formal `¬Passes` is "the guard
+  has witnesses and none has a canceller", one level deep. (1) Deleted,
+  restored, deleted again (`withhold-deleted-again`): the read excludes the
+  document, but the first deletion's restore makes `Passes` hold, so every
+  cut sends the comment (`[1, 2, 3, 4, 5]`). **Decided: a known gap.** Feed
+  filters that nest a negative inside a negative will be a later stage of
+  their own; purges are unaffected, because #20 forbids existential
+  conditions in purge conditions. (2) A purge condition beside another
+  condition of the root (`withhold-purge-sibling-condition`): the statement
+  reaches the hold of a cancelled order, so the dependent cut sends it
+  (`[1, 2, 3]`) while the written does not (`[1, 2]`). **Decided: a root's
+  purge condition guards the root's other conditions**; a hold is sent only
+  for an order that is not cancelled, and the trigger itself is always
+  sent. T19 brings #20's purge definitions in to state it. Neither changes
+  the statement or the cuts at T18.
+* **Open: witness contexts and product partners (T18).** Witness contexts
+  are not guarded by the matches their match forms a product with. Of a
+  placed form whose given condition is lifted onto a gate beside the
+  matches (`own-defer-through-a-sibling-condition`), the statement reaches,
+  and the dependent cut sends, a frozen group's document and its removal.
+  Guarding them would make the dependent cut fail; a question for the
+  maintainer.
+* `Graph.ancestorsOf` now removes repeats each round, so `reached` is
+  portable as it stands; the vectors and `check-feeds` use it directly
+  instead of `CheckGen`'s `closure`.
 * **The own-paths cut does not depend on the writing (T17): proved.**
   `cutFeeds_reorders` and `cutReadKeys_reorders` hold of every cut but the
   written one, under T7's hypotheses, so `ownFeeds_reorders` and

@@ -123,8 +123,21 @@ last checked; check the issue before acting on one.
   withheld, or a feed resends purged facts to a peer that purged them; and
   replicas forward what they hold. The own-paths cut breaks it
   (`own-defer-hosted-deleted-folder`), so it is not switched. Stated as
-  `Withholds` (T18); a cut that changes must keep `withholdChecks` passing
-  on the vectors (`check-feeds mutants` asserts it).
+  `Withholds` (T18), of the placed form, with rows guarded by every
+  negative condition of their level; a cut that changes must keep
+  `withholdChecks` passing on the vectors (`check-feeds mutants` asserts it).
+- **A root's purge condition guards the root's other conditions** (decided
+  by the maintainer on review of jinaga-spec#165 T18, 2026-12-11). A hold of
+  an order is sent only for an order that is not cancelled, and the trigger
+  itself is always sent (`withhold-purge-sibling-condition`). T19 brings
+  jinaga-spec#20's purge definitions in to state it, on its own branch from
+  T18's head.
+- **Nested negative filters are a later stage** (decided 2026-12-11).
+  Deleted, restored, deleted again (`withhold-deleted-again`) is a known gap
+  of `Withholds`: `Passes` looks one level deep, so every cut sends the
+  details. Feed filters that nest a negative inside a negative will be a
+  stage of their own. Purges are unaffected: #20 forbids existential
+  conditions in purge conditions.
 - **Feeds must defer.** A new client skips the details of a deleted entity, and
   restorable deletes are common. The "levels" algorithm (no filters) was proved
   consistent and rejected for violating deferral: don't propose it again.
@@ -541,16 +554,22 @@ last checked; check the issue before acting on one.
 
 - jinaga-spec#165 T18, withholding (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t18-withholding`, after T17. Stated:
-  `Withholds s Fs` (`Withhold.lean`), each feed delivers from any part of a
+  `Withholds s Fs` (`Withhold.lean`), of the placed form
+  (`Specification.withholdForm`): each feed delivers from any part of a
   graph that keeps what the read reaches through entities it does not
-  exclude (`Specification.reached`) what it delivers from the graph.
-  Proved: `withholds_of_backed` and the sound check `withholds_of_checks`
-  (`withholdChecks`), the rule side `Rule.feedsBy_withholds`. The dependent
-  and written cuts pass the check on every vector, feed form and random
-  read screened; the own cut fails it, and fails `Withholds`, on both T17
-  vectors. Open: that every dependent feed passes the check (a structural
-  induction like `walk_closed`, with restoration levels and children). See
-  `docs/tiers.md`, T18.
+  exclude (`Specification.reached`: rows guarded by every negative
+  condition of their level, and witness contexts) what it delivers from the
+  graph. Proved: `withholds_of_backed` and the sound check
+  `withholds_of_checks` (`withholdChecks`), with `Specification.feeds_withholds`
+  and the rule side `Rule.feedsBy_withholds`. The dependent cut of the
+  placed form passes the check on every vector and random read screened;
+  the written cut, and jinaga.js, send a match beside an excluded one
+  (`withhold-product-revoked-membership`, not filed). Gaps decided: the
+  purge sibling condition (T19) and nested negative filters (later stage),
+  standing decisions above. Open: whether witness contexts are guarded by
+  product partners (`own-defer-through-a-sibling-condition`); that every
+  dependent feed passes the check (the induction is stopped until the
+  maintainer replies). See `docs/tiers.md`, T18.
 - jinaga-spec#165 T17, the own-paths cut's guarantees (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t17-own-page`, after T16. Not production.
   Proved: the page (`ownFeeds_local`), with `dependentFeeds_local` a
