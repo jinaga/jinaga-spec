@@ -38,7 +38,6 @@ theorem exists_mem_zip {α β : Type} {l₁ : List α} {l₂ : List β} (hl : l�
   obtain ⟨⟨a, b⟩, h, rfl⟩ := hx
   exact ⟨b, h⟩
 
-
 /-! ## Lists -/
 
 theorem filterMap_map_eq_filter {α β : Type} {φ : α → Option β} {g : β → α} (h : ∀ x e, φ x = some e → g e = x) :

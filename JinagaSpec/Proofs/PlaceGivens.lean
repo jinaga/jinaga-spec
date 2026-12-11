@@ -400,6 +400,10 @@ theorem givenHost_some {given : List Label} {ms : List Match} {c : Condition} {l
 @[simp] theorem liftGivens_given (t : Specification) : t.liftGivens.given = t.given := rfl
 @[simp] theorem liftGivens_projection (t : Specification) : t.liftGivens.projection = t.projection := rfl
 
+/-- Placement adds no given. -/
+theorem Specification.placeGivens_given (s : Specification) : s.placeGivens.given = s.given := by
+  simp [Specification.placeGivens, Specification.place, Specification.liftGivens]
+
 /-- The gates `Specification.liftGivens` adds, before the matches: each
 label, the given it is bound to, and its conditions. -/
 def liftGates (t : Specification) : List (Name × Label × List Condition) :=

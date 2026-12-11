@@ -373,11 +373,11 @@ theorem Specification.labels_erase {t : Specification} (hwf : ∀ d ∈ t.liftGi
       Function.comp_def, gateMatch, Prod.exists] at h
     rcases h with ⟨l, z, hz, rfl⟩ | ⟨m, hm, rfl⟩
     · exact absurd (mem_labels.mpr (.inr (.inr (.inr hy)))) (freshLabels_fresh (List.of_mem_zip hz).2)
-    · exact .inr (.inl (names_sub_declaredIn (List.mem_map_of_mem (f := (·.unknown.name)) hm)))
+    · exact .inr (.inl (declaredInMatches_eq _ ▸ names_sub_declared (List.mem_map_of_mem (f := (·.unknown.name)) hm)))
   · have hm : x.1 ∈ t.projection.erase.paths.map (·.1) := by
       rw [Projection.paths_erase]; exact List.mem_map_of_mem hx
     obtain ⟨x', hx', he⟩ := List.mem_map.mp hm
-    exact .inr (.inr (.inr (allLabels_path _ hx' (.inl (he ▸ names_sub_declaredIn h)))))
+    exact .inr (.inr (.inr (allLabels_path _ hx' (.inl (he ▸ declaredInMatches_eq _ ▸ names_sub_declared h)))))
 
 /-- **Placement commutes with erasing projections**, for a specification
 whose descendants are well formed. -/

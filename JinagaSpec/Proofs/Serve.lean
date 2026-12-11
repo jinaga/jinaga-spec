@@ -68,7 +68,7 @@ theorem Policy.tupled_none {P : Policy} {x : FactId} :
   exact exists_congr fun R => and_congr_right fun _ =>
     ⟨fun ⟨a, h, hf⟩ => ⟨h, a, hf⟩, fun ⟨h, a, hf⟩ => ⟨a, h, hf⟩⟩
 
-/-- A feed of the rule is in its cut. -/
+/-- A rule that can be cut is cut from its placed form. -/
 theorem Rule.cut_of_cuttable {R : Rule} (hp : R.isCuttable = true) : R.cut = R.share.feedForm.feeds := by
   simp [Rule.cut, hp]
 
@@ -76,6 +76,7 @@ theorem Rule.cut_of_cuttable {R : Rule} (hp : R.isCuttable = true) : R.cut = R.s
 theorem Rule.isCuttable_of_mem_cut {R : Rule} {f : Specification} (h : f ∈ R.cut) : R.isCuttable = true := by
   cases hp : R.isCuttable <;> simp_all [Rule.cut]
 
+/-- A feed of the rule is in its cut. -/
 theorem Rule.mem_cut {R : Rule} {f : Specification} (h : f ∈ R.feeds) : f ∈ R.cut := (List.mem_filter.1 h).1
 
 /-- A feed that corresponds to a feed of a rule's cut, under an assignment
@@ -272,14 +273,10 @@ theorem feeds_given {s f : Specification} (hf : f ∈ s.feeds) : ∀ l ∈ f.giv
   intro l hl
   exact (List.mem_filter.mp hl).1
 
-/-- Placement adds no given. -/
-theorem Specification.placeGivens_given (s : Specification) : s.placeGivens.given = s.given := by
-  simp [Specification.placeGivens, Specification.place, Specification.liftGivens]
-
 /-- The form a read is cut from has the read's givens. -/
 theorem Specification.feedForm_given (s : Specification) : s.feedForm.given = s.given := by
   simp [Specification.feedForm, Specification.collapsed, Specification.collapse_given, withDistinctLabels_eq,
-    Specification.placeGivens_given]
+    Specification.placeGivens, Specification.place, Specification.liftGivens]
 
 /-- A feed of a bound proof, run with the facts the proof gives its givens,
 reads what it reads with the proof's own givens. -/

@@ -94,9 +94,6 @@ theorem allLabels_path : ∀ (p : Projection) {x : List Match × Projection}, x 
 termination_by p => sizeOf p
 decreasing_by all_goals exact Projection.sizeOf_children hc
 
-theorem names_sub_declaredIn {ms : List Match} {y : Name} (h : y ∈ names ms) : y ∈ declaredInMatches ms :=
-  declaredInMatches_eq ms ▸ (names_sublist ms).subset h
-
 /-- **Lifting onto the givens tracks each descendant**, on every graph that
 holds the givens the top level's path conditions name: each solution gains
 the gates' labels, which no descendant names. -/
@@ -117,8 +114,8 @@ theorem Specification.liftGivens_tracks {t d : Specification} (hwf : WellFormed 
     subst hyz
     simp only [names, List.map_append, List.mem_append] at hz
     rcases hz with hz | hz
-    · exact .inr (.inl (names_sub_declaredIn hz))
-    · exact .inr (.inr (.inr (allLabels_path _ hx (.inl (names_sub_declaredIn hz)))))
+    · exact .inr (.inl (declaredInMatches_eq _ ▸ names_sub_declared hz))
+    · exact .inr (.inr (.inr (allLabels_path _ hx (.inl (declaredInMatches_eq _ ▸ names_sub_declared hz)))))
   have hx1 : ∀ y ∈ bs.map (·.1), y ∉ usedInMatches x.1 ∧ y ∉ declaredInMatches x.1 := fun y hy =>
     ⟨fun h => hfresh y hy (mem_labels.mpr (.inr (.inr (.inr (allLabels_path _ hx (.inr h)))))),
       fun h => hfresh y hy (mem_labels.mpr (.inr (.inr (.inr (allLabels_path _ hx (.inl h))))))⟩
