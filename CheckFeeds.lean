@@ -933,10 +933,14 @@ def ruleSideMutants : List (String × (Specification → List Specification)) :=
 /-- A rule side caught on the read `s` and the rule that shares it, its share
 `r`: the statement of `Rule.shares_read` fails (a joined, canonical feed of
 the read that no established feed shares), or that of
-`Rule.established_spec` (an established feed that is not joined). -/
-def ruleSideCatches (mu : Specification → List Specification) (s r : Specification) : Bool :=
+`Rule.established_spec` (an established feed that is not joined). The read's
+feeds are its feed form's, cut as `Specification.feeds` cuts unless `cut`
+says otherwise. -/
+def ruleSideCatches (mu : Specification → List Specification) (s r : Specification)
+    (cut : Specification → List Specification := dependentFeeds) : Bool :=
   let est := establish (mu r)
-  (s.feedForm.feeds.any fun f => isJoined f && f.canonical && !sharesIn est f) || est.any (!isJoined ·)
+  ((cut (withDistinctLabels s.feedForm)).any fun f => isJoined f && f.canonical && !sharesIn est f) ||
+    est.any (!isJoined ·)
 
 /-- The product-free, bridged feed vectors whose other writing gets
 `placedFeeds` of other keys: option B's dependent cut reads which end a path
@@ -1002,7 +1006,8 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"{c.name}: theorem 5 or the rule side no longer holds"
   -- The rule side, on every feed case, the rule written as the read, in its other order
   -- (`Rule.shares_read_reorders`), with its projections erased (`Rule.established_erase`),
-  -- and with its unknowns renamed (checked, not proved).
+  -- and with its unknowns renamed (checked, not proved). The same of the own-paths cut's rule
+  -- side (`Rule.ownShares_read_reorders`, jinaga-spec#165 T17), renaming checked here too.
   for c in cases do
     let gs := c.spec.given.map (·.name)
     let renamed := fun (s : Specification) => s.relabel fun x => if gs.contains x then x else x ++ "_r"
@@ -1010,6 +1015,8 @@ def mutantsOnCases : IO UInt32 := do
     for r in rules do
       if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).feeds) c.spec r then
         throw <| IO.userError s!"the rule side fails its statement on {c.name}"
+      if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).feedsBy .own) c.spec r ownFeeds then
+        throw <| IO.userError s!"the own-paths rule side fails its statement on {c.name}"
   -- A read the written cut admitted and the dependent cut refuses, for a product only the dependent
   -- cut makes (jinaga-spec#165 T13): no rule establishes it, and `Proof.bound` refuses it (T15b);
   -- and a reordering of the written forms that is not one of the collapsed forms.

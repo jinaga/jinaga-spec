@@ -537,7 +537,9 @@ last checked; check the issue before acting on one.
   a feed binds (`ownFeeds_defer`) and the hosted positional form
   (`cutFeeds_defer_hosted`, generic). The order statement
   (`ownFeeds_reorders`, `ownReadKeys_reorders`, from the generic
-  `cutFeeds_reorders`). `check-feeds mutants` screens
+  `cutFeeds_reorders`). The rule side (`Rule.ownShares_read_reorders`, from
+  the generic `Rule.sharesBy_read_reorders` over `Rule.feedsBy`).
+  `check-feeds mutants` screens
   `ownFeeds` only for what is not proved of it (`ownUnproved`). See
   `docs/tiers.md`, T17.
 - jinaga-spec#165 T16, the own-paths cut (2026-12-11), on

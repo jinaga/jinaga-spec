@@ -25,8 +25,8 @@ tier accepts.
 | T6 | **Forks** (`isForked`, `JinagaSpec/ContextChain.lean`) | T5 with clause 1 widened: every later match of a level joins some match in scope, an earlier match of its level or, in a condition or a child, a match of its context, never only a given, and may also join anything in scope; an existential condition's first match joins its host, and the condition may name the earlier matches of its host's level (the key gate). Feeds cut as written; they can depend on the order of a level's matches too. No cost gate: the excess of the written cut is measured, not refused. | Proved (below): no feed cut as written and no level is a product, in every writing that keeps it forked; the feeds cover the read. |
 | T7 | **Dependent cut** (`dependentFeeds`, `JinagaSpec/Feeds.lean`) | Not a new check: every read apart, each excluding feed cut at what its condition depends on (`Cut`) instead of as written. | Proved (below): every writing apart that only reorders (`Specification.Reorders`) has related dependent feeds, and the same keys when they are canonical. Cover and linkage: T8. |
 | T8 | **Dependent cut covers** (`dependentFeeds_cover`, `JinagaSpec/Proofs/DependentCover.lean`) | Not a new check: T7's cut, every read apart. | Proved (below): the dependent feeds cover the read under `feeds_cover`'s hypotheses, and no dependent feed of a tier apart is a product. T8 did not prove canonicity of the dependent feeds, theorem 5 or the other feed theorems for this cut; T9 has since proved canonicity, T10 deferral, T11 the page and T12 theorem 5. |
-| T16 | **Own-paths cut** (`ownFeeds`, `JinagaSpec/Feeds.lean`), a candidate | Not a new check, and not production: each excluding feed cut at what its condition's own paths need (`Cut.ownFeed`), not at everything its host needs through its other conditions. | Proved (below): cover under `dependentFeeds_cover`'s hypotheses, canonicity, labels once, no product in a tier. Theorem 5 fails, by design. T7, T10, T11 and the rule side screened, not proved (T17 has since proved the page, deferral of what a feed binds and the order statement). Admits team alerts. |
-| T17 | **The own-paths cut's guarantees** (`Proofs/DependentPage.lean`) | Not a new check: T16's cut. | Proved (below): the page (`ownFeeds_local`), with the dependent cut's as a corollary of one generic theorem (`cutFeeds_local`); deferral of what a feed binds (`ownFeeds_defer`) and positionally of a hosted read (`cutFeeds_defer_hosted`); the order statement (`ownFeeds_reorders`, `ownReadKeys_reorders`, from `cutFeeds_reorders`). False: deferral in the dependency form (`own-defer-through-a-sibling-condition`). |
+| T16 | **Own-paths cut** (`ownFeeds`, `JinagaSpec/Feeds.lean`), a candidate | Not a new check, and not production: each excluding feed cut at what its condition's own paths need (`Cut.ownFeed`), not at everything its host needs through its other conditions. | Proved (below): cover under `dependentFeeds_cover`'s hypotheses, canonicity, labels once, no product in a tier. Theorem 5 fails, by design. T7, T10, T11 and the rule side screened, not proved (T17 has since proved each, deferral in the forms that hold). Admits team alerts. |
+| T17 | **The own-paths cut's guarantees** (`Proofs/DependentPage.lean`) | Not a new check: T16's cut. | Proved (below): the page (`ownFeeds_local`), with the dependent cut's as a corollary of one generic theorem (`cutFeeds_local`); deferral of what a feed binds (`ownFeeds_defer`) and positionally of a hosted read (`cutFeeds_defer_hosted`); the order statement (`ownFeeds_reorders`, `ownReadKeys_reorders`, from `cutFeeds_reorders`); the rule side (`Rule.ownShares_read_reorders`, from `Rule.sharesBy_read_reorders`). False: deferral in the dependency form (`own-defer-through-a-sibling-condition`). |
 
 Each later stage widens the one before; the expression record below says how
 many specifications each would accept, measured with the phase-0
@@ -3298,7 +3298,8 @@ unchanged.
 ### What remains open
 
 * T7, T10, T11 and the rule side for the own cut (above). T17 has since
-  proved the page (T11) and deferral in the forms that hold (T10).
+  proved each: the page (T11), deferral in the forms that hold (T10), the
+  order statement (T7) and the rule side.
 * Whether to switch: the own cut gains team alerts and loses theorem 5,
   the bridge to jinaga.js's cut. Switching needs jinaga.js and
   jinaga-server to cut the same way, or a replacement for theorem 5.
@@ -3398,6 +3399,34 @@ cut by `dependentFeeds`.
   `projectionFeeds_corr` take the cut as a parameter and moved to
   `Proofs/DependentFeeds.lean`, after the seeds.
 
+### The rule side (`Proofs/DependentRule.lean`)
+
+* `Rule.feedsBy dep R`: the joined feeds of the share's feed form cut by
+  `dep`, none when the share cannot be cut. `Rule.feeds` is
+  `Rule.feedsBy .dependent` by definition (`Rule.feedsBy_dependent`), and
+  the established vectors' `ownReadAdmitted` now reads `Rule.feedsBy .own`
+  (`ownEstablished`, `ContentMutants.lean`), so the vectors, the screen and
+  the theorem name one rule.
+* `Rule.sharesBy_read_reorders (hdep : dep ≠ .written)`: under
+  `Rule.shares_read_reorders`' hypotheses exactly (a cuttable rule whose
+  placed, erased, collapsed share reorders the read's so formed; the read's
+  descendants well formed, its givens named once), every joined feed of
+  the read cut by `dep` is shared by the rule's feeds so cut. Its steps are
+  generic too: `Rule.sharesBy_read` (one form, no reordering),
+  `Specification.feedsBy_reorders` (from `cutFeeds_reorders`) and
+  `Specification.feedsBy_canonical`. `Rule.shares_read`,
+  `Specification.feeds_reorders`, `Specification.feeds_canonical` and
+  `Rule.shares_read_reorders` are now one-line corollaries, their statements
+  unchanged; `Rule.ownShares_read` and `Rule.ownShares_read_reorders` are
+  the own cut's. No new hypothesis, so no new check.
+* Not proved for either cut: a rule whose share is the read with its
+  unknowns renamed, and the policy statements (`Policy.shares_read`,
+  `Policy.shares_bound`), which read the proof's feeds through
+  `Specification.feeds`, the dependent cut's. `check-feeds mutants` now
+  checks the own cut's rule side on the same rules as the dependent one's,
+  renamed ones included (`ruleSideCatches` with the read cut by `ownFeeds`):
+  it holds on every feed case.
+
 ### The screen
 
 `check-feeds mutants` screened `ownFeeds` against every statement of
@@ -3419,7 +3448,8 @@ machine: the page checks of `ownFeeds` were a small part of it.
 
 No new hypothesis: `cutFeeds_local` and `ownFeeds_local` take
 `dependentFeeds_local`'s (`isWellFormedDeep`, `isRootedDeep`), the order
-statements T7's (`isApart`), and the deferral theorems take those of their
+statements T7's (`isApart`), the rule side T15's (`Rule.isCuttable`,
+`isReorderOf`, `isWellFormedDeep`, distinct givens), and the deferral theorems take those of their
 dependent namesakes (`isWellFormedDeep`, `isDistinctLabelsDeep`, and for
 the positional form `isHostedDeep` or `isTierBy`), each with its check, port
 and negative vector as for `feeds_local` and T10. `Fresh`, `Settled` and the

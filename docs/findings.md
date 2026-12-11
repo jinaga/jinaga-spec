@@ -8314,6 +8314,13 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   (`needed_seedOf_corr`). The feed keys of the other order with each read
   renamed are still screened, for both cuts: renaming is not in the
   statement.
+* **The own-paths cut's rule side (T17): proved.** A rule cut by the own
+  cut (`Rule.feedsBy .own`) whose placed, erased, collapsed share reorders
+  the read's establishes each joined own feed of the read
+  (`Rule.ownShares_read_reorders`), under exactly the hypotheses of
+  `Rule.shares_read_reorders`; both are corollaries of
+  `Rule.sharesBy_read_reorders`. A renamed share is checked, not proved,
+  for both cuts. The policy statements still read the dependent cut.
 * **Rejected**: placing one side only (gates on one side match nothing on
   the other); dropping a whole rule for one product (as `isFeedable` dropped
   a writing): it costs every feed of the rule for one product, and
