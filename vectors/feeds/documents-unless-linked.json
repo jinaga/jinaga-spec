@@ -67,6 +67,7 @@
  "givens": {"g": 0},
  "expected":
  {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "withholdChecks": {"ownFeeds": false, "feeds": true, "dependentFeeds": true},
   "results": [[2, 1], [2, 2]],
   "reorderings":
   [{"text":

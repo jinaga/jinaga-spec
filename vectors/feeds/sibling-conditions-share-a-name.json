@@ -41,6 +41,7 @@
  "givens": {"p1": 0},
  "expected":
  {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[1]],
   "renamed":
   {"text":

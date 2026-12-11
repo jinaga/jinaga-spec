@@ -377,6 +377,9 @@ def feedVector (c : FeedCase) : Json :=
         Json.mkObj [("feeds", Json.bool (withholdsOn (buildFeeds s) c.graph env r.contains)),
           ("dependentFeeds", Json.bool (withholdsOn (dependentFeeds s) c.graph env r.contains)),
           ("ownFeeds", Json.bool (withholdsOn (ownFeeds s) c.graph env r.contains))]),
+      ("withholdChecks", Json.mkObj [("feeds", Json.bool (withholdChecks s (buildFeeds s))),
+          ("dependentFeeds", Json.bool (withholdChecks s (dependentFeeds s))),
+          ("ownFeeds", Json.bool (withholdChecks s (ownFeeds s)))]),
       ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered ++ moved ++ rewritten ++ reorderings))]
 
 /-- Random specifications shaped like an application's, each with a graph on

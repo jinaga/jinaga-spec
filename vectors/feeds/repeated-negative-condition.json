@@ -41,6 +41,7 @@
  "givens": {"g": 0},
  "expected":
  {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "rewrittenText":
   "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
   "rewrittenSameKeysCanon": true,

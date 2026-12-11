@@ -42,7 +42,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isHostedDeep, withDistinctLabels } from "./distinct-labels.ts";
 import { feedKey, feedKeyPairs, isApart, readKey } from "./established.ts";
 import { isReorderOf } from "./writings.ts";
-import { reached, withholdsOn } from "./withhold.ts";
+import { reached, withholdChecks, withholdsOn } from "./withhold.ts";
 import { canonFeedsOf, isWritingOf } from "./canon-order.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -250,6 +250,10 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
             for (const [name, cut] of cuts) {
                 if (withholdsOn(cut(structuredClone(s)), v.graph, env, (x: number) => r.has(x)) !== v.expected.withholds[name]) {
                     failures++; console.log(`FAIL ${v.name}: ${name} ${v.expected.withholds[name] ? "does not withhold" : "withholds"}, unlike the vector`);
+                }
+                // The sufficient check of `withholds_of_checks`.
+                if (withholdChecks(s, cut(structuredClone(s))) !== v.expected.withholdChecks[name]) {
+                    failures++; console.log(`FAIL ${v.name}: ${name} ${v.expected.withholdChecks[name] ? "fails" : "passes"} withholdChecks, unlike the vector`);
                 }
             }
         }

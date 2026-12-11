@@ -152,7 +152,7 @@ that keeps, with their ancestors, the givens and every fact a context binds
 where its guards pass. A feed whose labels and filters are each backed by a
 context whose guards the feed passes (`Backed`) delivers the same facts from
 the part as from `g`, when each guard of a context has a witness context with
-fewer guards (`Closed`). -/
+fewer guards (`WitnessClosed`). -/
 
 /-- A context of a read: its matches have only path conditions, are scoped,
 bind each label once and no given; its guards are scoped in it. -/
@@ -221,8 +221,7 @@ theorem witness_part {c L : List Match} {gs gs' : List (List Match)} (h1 : (c, g
   have ok1 := hok _ h1; have ok2 := hok _ h2
   obtain ⟨ρ, hρ, aρ⟩ := eval_of_sat ok1.inScope hs hag
   have hL := (scopedMatches_append.1 ok2.inScope).2
-  have hagS : Agree (scopeAfter G0 c) σ ρ := fun x hx => aρ x (names_scopeAfter.1 hx)
-  obtain ⟨w', hw', aw⟩ := evalMatches_agree g L _ σ ρ hL hagS w hw
+  obtain ⟨w', hw', -⟩ := evalMatches_agree g L _ σ ρ hL (fun x hx => aρ x (names_scopeAfter.1 hx)) w hw
   have hnd := ok2.nodup; have hfr := ok2.fresh
   rw [names_append] at hnd hfr
   have hLfree : ∀ x ∈ G0 ++ names c, x ∉ names L := fun x hx hxL => by
@@ -260,12 +259,7 @@ theorem guards_part (hcl : WitnessClosed ctxs) : ∀ n, ∀ p ∈ ctxs, p.2.leng
         obtain ⟨c, gs, h1, ⟨gs', hsub, h2⟩, hc, hgs, hl⟩ := hcl p hp ns hns
         have ok := hok _ hp; have ok1 := hok _ h1
         have hag := agree_of_eval hρ ok.fresh
-        have hs : Sat g ρ c := (sat_of_eval ok.inScope ok.nodup ok.fresh hρ).of_paths fun m hm => by
-          have := (ok.paths m (hc m hm))
-          exact List.mem_map.2 ⟨m, hc m hm, by
-            obtain ⟨u, cs⟩ := m
-            simp only [Match.paths, Match.mk.injEq, true_and]
-            exact List.filter_eq_self.2 fun c hc => this c hc⟩
+        have hs : Sat g ρ c := fun m hm => sat_of_eval ok.inScope ok.nodup ok.fresh hρ m (hc m hm)
         obtain ⟨ρc, hρc, aρ⟩ := eval_of_sat ok1.inScope hs hag
         have hpc := guards_part hcl n _ h1 (by simp only at hl ⊢; omega) ρc hρc fun n' hn' =>
           passes_agree aρ (ok1.guards n' hn') (hpass n' (hgs n' hn'))
@@ -279,8 +273,8 @@ theorem feed_part (hcl : WitnessClosed ctxs) {F : List Match} (hb : Backed ctxs 
     (hnd : (names F).Nodup) (hfr : ∀ x ∈ names F, x ∉ G0) (hsh : FeedShape F) (τ : Env) :
     τ ∈ evalMatches (g.part keep) env F ↔ τ ∈ evalMatches g env F := by
   have hpass : ∀ {c gs}, (c, gs) ∈ ctxs → (∀ ns ∈ gs, Guards F ns) → ∀ {G : Graph}, Sat G τ F →
-      Agree G0 env τ → ∀ {ρ}, ρ ∈ evalMatches g env c → Agree (G0 ++ names c) τ ρ → ∀ ns ∈ gs, Passes G ρ ns :=
-    fun h1 hG _ hs _ _ _ aρ ns hns => passes_agree aρ ((hok _ h1).guards ns hns) (hG ns hns _ _ hs)
+      ∀ {ρ}, Agree (G0 ++ names c) τ ρ → ∀ ns ∈ gs, Passes G ρ ns :=
+    fun h1 hG _ hs _ aρ ns hns => passes_agree aρ ((hok _ h1).guards ns hns) (hG ns hns _ _ hs)
   constructor
   · intro hτ
     have hag := agree_of_eval hτ hfr
@@ -301,7 +295,7 @@ theorem feed_part (hcl : WitnessClosed ctxs) {F : List Match} (hb : Backed ctxs 
     have ok1 := hok _ h1
     have hs : Sat g τ c := (hs'.of_paths hcF).part_sub ok1.paths
     obtain ⟨ρ, hρ, aρ⟩ := eval_of_sat ok1.inScope hs hag
-    have hpg := guards_part hok hk hg hcl _ _ h1 (Nat.lt_succ_self _) ρ hρ (hpass h1 hG hs' hag hρ aρ)
+    have hpg := guards_part hok hk hg hcl _ _ h1 (Nat.lt_succ_self _) ρ hρ (hpass h1 hG hs' aρ)
     obtain ⟨w', hw'⟩ := witness_part hok hk hg h1 hsub h2 hag hs
       (fun ns hns => passes_agree aρ.symm (ok1.guards ns hns) (hpg ns hns)) hw
     simp [hc'] at hw'
@@ -314,7 +308,7 @@ theorem feed_part (hcl : WitnessClosed ctxs) {F : List Match} (hb : Backed ctxs 
     obtain ⟨p, hp, hxp, hpF, hG⟩ := hb.labels x hx
     have ok := hok _ hp
     obtain ⟨ρ, hρ, aρ⟩ := eval_of_sat ok.inScope (hs.of_paths hpF) hag
-    exact hk _ hp ρ hρ (hpass hp hG hs hag hρ aρ) x hxp id (by rw [← aρ x (List.mem_append_right _ hxp)]; exact hid)
+    exact hk _ hp ρ hρ (hpass hp hG hs aρ) x hxp id (by rw [← aρ x (List.mem_append_right _ hxp)]; exact hid)
 
 end
 

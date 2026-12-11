@@ -91,3 +91,69 @@ export const details = (s: Specification, feeds: Specification[], g: Graph, env:
     const r = reached(s, g, env);
     return [...new Set(feeds.flatMap(f => [...deliver(f, g, env)]))].filter(x => !r.has(x));
 };
+
+/* ---------------- A sufficient check (`withholdChecks`) ---------------- */
+
+/** Structural equality of matches, conditions and lists of them (`==`, `Match.beqList`). */
+const same = (a: unknown, b: unknown): boolean => {
+    if (a === b) return true;
+    if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    const ka = Object.keys(a), kb = Object.keys(b);
+    return ka.length === kb.length && ka.every(k => same((a as any)[k], (b as any)[k]));
+};
+
+/** Every path condition names a label in scope (`isScopedMatches`). */
+function isScopedMatches(scope: string[], ms: Match[]): boolean {
+    for (const m of ms) {
+        const inner = [m.unknown.name, ...scope];
+        if (!m.conditions.every(c => c.type === "path" ? scope.includes(c.labelRight) : isScopedMatches(inner, c.matches)))
+            return false;
+        scope = inner;
+    }
+    return true;
+}
+
+const pathOf = (m: Match): Match => ({ unknown: m.unknown, conditions: m.conditions.filter(c => c.type === "path") });
+const nodup = (xs: string[]) => new Set(xs).size === xs.length;
+
+/** The feed holds a state of the negative condition `ns` (`guardedBy`). */
+export const guardedBy = (F: Match[], ns: Match[]): boolean =>
+    F.some(m => m.conditions.some(c => same(c, { type: "existential", exists: false, matches: level(ns) }))) ||
+    negativesOf(ns).some(ns2 => [...level(ns), ...level(ns2)].every(m => F.some(m2 => same(pathOf(m2), m))));
+
+/** The contexts back the feed `F` (`backedBy`). */
+export function backedBy(ctxs: Context[], F: Match[]): boolean {
+    const has = (c: Match[]) => c.every(m => F.some(m2 => same(pathOf(m2), m)));
+    return F.every(x => ctxs.some(p => p.matches.some(m => m.unknown.name === x.unknown.name) && has(p.matches) &&
+            p.guards.every(ns => guardedBy(F, ns)))) &&
+        F.every(m => m.conditions.every(c => c.type !== "existential" || c.exists ||
+            ctxs.some(p => has(p.matches) && p.guards.every(ns => guardedBy(F, ns)) &&
+                ctxs.some(q => same(q.matches, [...p.matches, ...c.matches]) && q.guards.every(n => p.guards.some(n2 => same(n, n2)))))));
+}
+
+/** Each guard of a context has a witness context (`witnessClosed`). */
+export const witnessClosed = (ctxs: Context[]): boolean =>
+    ctxs.every(p => p.guards.every(ns => ctxs.some(q =>
+        q.guards.length < p.guards.length && q.matches.every(m => p.matches.some(m2 => same(m2, m))) &&
+        q.guards.every(n => p.guards.some(n2 => same(n, n2))) &&
+        ctxs.some(r => same(r.matches, [...q.matches, ...level(ns)]) && r.guards.every(n => q.guards.some(n2 => same(n, n2)))))));
+
+/** A context is hygienic (`contextOK`). */
+export const contextOK = (G0: string[], p: Context): boolean =>
+    p.matches.every(m => m.conditions.every(c => c.type === "path")) && isScopedMatches(G0, p.matches) &&
+    nodup(p.matches.map(m => m.unknown.name)) && p.matches.every(m => !G0.includes(m.unknown.name)) &&
+    p.guards.every(ns => isScopedMatches([...G0, ...p.matches.map(m => m.unknown.name)], ns));
+
+/** A feed is hygienic (`feedOK`). */
+export const feedOK = (G0: string[], F: Match[]): boolean =>
+    F.every(m => m.conditions.every(c => c.type === "path" ||
+        (!c.exists && c.matches.every(m2 => m2.conditions.every(c2 => c2.type === "path"))))) &&
+    isScopedMatches(G0, F) && nodup(F.map(m => m.unknown.name)) && F.every(m => !G0.includes(m.unknown.name));
+
+/** The check that the feeds withhold the details of every excluded entity of `s` (`withholdChecks`). */
+export function withholdChecks(s: Specification, feeds: Specification[]): boolean {
+    const G0 = s.given.map(l => l.label.name), ctxs = contexts(s);
+    return ctxs.every(p => contextOK(G0, p)) && witnessClosed(ctxs) &&
+        feeds.every(f => backedBy(ctxs, f.matches) && feedOK(G0, f.matches));
+}

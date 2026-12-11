@@ -80,6 +80,7 @@
  "givens": {"u": 1, "o": 0},
  "expected":
  {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "withholdChecks": {"ownFeeds": false, "feeds": true, "dependentFeeds": true},
   "results": [[9]],
   "reorderings":
   [{"text":

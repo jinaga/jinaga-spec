@@ -1204,6 +1204,10 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
         throw <| IO.userError s!"{label} fails withholdChecks on {c.name}"
     if ownSends.contains c.name && withholdChecks c.spec (ownFeeds c.spec) then
       throw <| IO.userError s!"ownFeeds passes withholdChecks on {c.name}, where it sends a detail"
+    -- The rule side (`Rule.feedsBy_withholds`): the dependent feeds of the renamed feed form.
+    let form := withDistinctLabels c.spec.feedForm
+    unless withholdChecks form (dependentFeeds form) do
+      throw <| IO.userError s!"the dependent feeds of the feed form of {c.name} fail withholdChecks"
   let reach := fun (name : String) (yes no : List FactId) => do
     let some c := cases.find? (·.name == name) | throw <| IO.userError s!"no feed case {name}"
     let r := reachedOn c.spec c.graph c.env
@@ -1263,6 +1267,10 @@ def withholdScreen (seeds : Nat) (perSeed : Nat) : IO UInt32 := do
         unless withholdChecks s (cut s) do
           checks := checks.insert label (checks.getD label 0 + 1)
           if label != "ownFeeds" then IO.println s!"CHECK {label} seed {seed} #{i}: {describeSpecification s}"
+      let form := withDistinctLabels s.feedForm
+      unless withholdChecks form (dependentFeeds form) do
+        checks := checks.insert "feedForm" (checks.getD "feedForm" 0 + 1)
+        IO.println s!"CHECK feedForm seed {seed} #{i}: {describeSpecification s}"
       for (g, env) in gs do
         total := total + 1
         for (label, cut) in [("buildFeeds", buildFeeds), ("dependentFeeds", dependentFeeds), ("ownFeeds", ownFeeds)] do
