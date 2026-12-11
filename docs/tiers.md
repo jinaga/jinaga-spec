@@ -2414,9 +2414,9 @@ before.
   the gates repeat the whole list `n` times, for some `0 < n`, and once on a
   graph that holds each fact once.
 * `Replicator.placeGivens_read` and `Replicator.placeGivens_readsOf`: on the
-  store of any history, the lists, with no hypothesis on the graph. A save
-  refuses a batch that names a fact twice, so the store holds each fact once
-  (`Replicator.run_nodup`).
+  store of any history, the lists, with no hypothesis on the graph. The store
+  holds each fact once (`Replicator.run_nodup`): since T15a a save drops the
+  facts it holds and the repeats in a batch (`Graph.newIn`).
 * `place_read` and `place_readsOf` prove the same for `place` alone, with no
   hypothesis on the graph. `wellFormed_place` proves that `place` keeps the
   top level well formed.
@@ -2588,9 +2588,8 @@ jinaga.js are unchanged.
 ### Not proved
 
 * **Well-formedness of every descendant of `placeGivens`, and apartness.**
-  `wellFormed_place` proves the top level for `place`. The rest is checked
-  on every feed case by `check-feeds mutants`, and no read of probe C lost
-  it.
+  `wellFormed_place` proves the top level for `place`. The rest was checked
+  on every feed case by `check-feeds mutants`, until T15a proved it.
 * **What placement buys, as a theorem.** It is measured above, with the
   counterexamples to the general claim.
 
@@ -2600,16 +2599,15 @@ jinaga.js are unchanged.
 |---|---|---|---|
 | `WellFormed s` | `isWellFormed` (`isWellFormed_iff`) | `isWellFormed` | the existing well-formedness vectors |
 | `∀ d ∈ s.descendants, WellFormed d` | `isWellFormedDeep` (`isWellFormedDeep_iff`) | `isWellFormed` | the existing well-formedness vectors |
-| `(G.map (·.id)).Nodup` | met by every store a history builds (`Replicator.run_nodup`) | `isIdsUnique` in `content-store.ts` | `batch-ids-not-unique`, and `doubledGiven` |
+| `(G.map (·.id)).Nodup` | met by every store a history builds (`Replicator.run_nodup`) | `newIn` and `isIdsUnique` in `content-store.ts` | `batch-ids-not-unique`, `batch-repeats-a-fact`, and `doubledGiven` |
 
 The graph hypothesis is on the replica's store, not on the specification,
-and the store meets it. A save refuses a batch in which two facts share an
-id (`isIdsUnique`, in `Graph.accepts`), including one fact listed twice,
-whole, as freshness refuses a batch that names a fact the store holds. Both
-model a save after the replicator has dropped what it would not store again:
-jinaga.js's `MemoryStore.save` skips a fact it holds or saw earlier in the
-batch, and stores the rest. The model states that step for stored facts
-(`Closed.fresh_new`) and leaves it implicit for repeats within the batch. So no two facts of a
+and the store meets it. As T14 left it, a save refused whole a batch in which
+two facts shared an id, including one fact listed twice, as freshness
+refused a batch that named a fact the store held. T15a replaces both
+refusals: a save drops the facts the store holds and the repeats
+(`Graph.newIn`), and refuses only a collision (`isIdsUnique g D`, in
+`Graph.accepts`; see T15a). So no two facts of a
 store share an id (`Replicator.run_nodup`), and `Replicator.placeGivens_read`
 and `Replicator.placeGivens_readsOf` state the lists with no hypothesis on
 the graph. `Replicator.run_idsUnique`, which the store-order theorems use,
@@ -2624,7 +2622,160 @@ placement doubles every row, since a gate ranges over the given's copies.
 `(g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] } => u` on the graph
 `[fg, fg, fu]` reads `[[some 2]]` written and placed by `place`, and
 `[[some 2], [some 2]]` placed onto the givens; and the save `[fg, fg]` stores
-nothing.
+nothing. (T15a changes the save: it now drops the repeat and stores `fg`
+once, and `doubledGiven` checks that.)
+
+## T15a: what placement keeps, and a save that drops what it holds
+
+Groundwork for switching reads and rules to the dependent cut with
+placement onto the givens (jinaga-spec#165). Two parts: the hypotheses of
+T7 to T13 that the placed form must still meet, and the save that drops the
+facts a store already holds (maintainer decision 4, widened by the
+maintainer to stored facts).
+
+### Placement keeps the dependent cut's hypotheses (`Proofs/Place.lean`, `Proofs/PlaceGivens.lean`, `Proofs/PlacedForm.lean`)
+
+Each of T7 to T13's hypotheses on the read, checked against
+`Specification.placeGivens`:
+
+| Hypothesis | Kept by `placeGivens` | Theorem |
+|---|---|---|
+| every descendant well formed | yes | `wellFormed_placeGivens_descendants` (via `wellFormed_place_descendants`, `wellFormed_liftGivens_descendants`) |
+| every descendant rooted (`RootedMatches`) | yes | `rooted_placeGivens_descendants` (via `rooted_place_descendants`, `rooted_liftGivens_descendants`) |
+| every descendant `DistinctLabels` | only when the givens are named once (`givensNamedOnce`); counterexample below | `distinct_placeGivens_descendants` |
+| givens named once, and the two above: `Specification.Apart` | yes | `Specification.Apart.placeGivens` |
+| every descendant `Hosted` (`dependentFeeds_defer_hosted`) | yes | `hosted_placeGivens_descendants` |
+
+`DistinctLabels` is not kept when a given is named twice:
+`(g: T, g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] } => u` has every
+descendant well formed, rooted and declaring each label once, but placed onto
+its givens it declares `["given", "e", "given2", "e", "u"]`: the lifted
+condition lands on a gate for each copy of `g`. `check-feeds mutants` checks
+this (`givenNamedTwice`, beside `doubledGiven`). So
+`distinct_placeGivens_descendants` takes the givens named once
+(`givensNamedOnce`), which `Specification.Apart` carries and
+`Rule.dependentShares_read_reorders` already requires (`hg`). T11's
+`dependentFeeds_local_distinct` does not require it, and needs no theorem
+from placement for it: the dependent cut renames apart before it cuts
+(`Specification.dependentCut` is `dependentFeeds (withDistinctLabels s)`),
+and every descendant of a renamed specification declares each label once,
+with no hypothesis (`withDistinctLabels_distinct`). Every other hypothesis
+is kept.
+
+`Hosted` holds for a simpler reason than the others: a hosted condition
+names its host match, which in a well-formed level is the last match it
+names, so `place` leaves it where it is (`hostOf_hosted`), and a hosted top
+level has nothing to lift (`liftGivens_hosted`: `t.liftGivens = t`). So on
+the specifications the deferral theorem covers, placement onto the givens is
+`place` alone. `place` still moves conditions: in
+`(g: T) { u: U [!E { e: E [e->u = u] }, u->g = g] } => u` it sorts the path
+condition ahead of the existential one.
+
+`TierBy` and the tier predicates were not examined: the deferral theorem
+(`dependentFeeds_defer_hosted`) needs only `Hosted`, and the tiers are
+corollaries.
+
+The `declaredIn*` lemmas, `scopeAfter_eq`, `rootedMatches_iff` and
+`flatMap_append_perm` had copies in two files each; each now lives once
+(`Proofs/Basic.lean`, `Proofs/Flat.lean`, `Proofs/Place.lean`).
+`wellNamedMatches_antitone` is a corollary of `wellNamedMatches_widen`, which
+also covers names a level does not declare.
+
+`check-feeds mutants` no longer screens that `placeGivens` keeps the feed
+cases well formed (jinaga-spec#106: a proved statement). It still checks
+that it keeps their results on the cases' graphs, beyond
+`placeGivens_read`'s hypotheses, and that it is the lift mutant family's
+member (`liftWith`).
+
+### A save drops what the store holds (`Content.lean`, `Proofs/ContentCache.lean`)
+
+`Replicator.step` on `.save B` takes the facts of `B` the store does not
+hold, each once, in the order of `B` (`Graph.newIn`, `List.eraseDups` after a
+filter), and stores them if they name no predecessor outside the store and
+themselves (`isClosed`) and none collides (`isIdsUnique g D`: no fact of the
+store or of `D` other than `b` itself has `b`'s id); otherwise it stores
+nothing. jinaga.js's `MemoryStore.save` (`src/memory/memory-store.ts`) skips
+a fact it holds or has seen earlier in the batch, and stores the rest. It
+matches by reference (`factReferenceEquals`: type and hash). On one type
+and hash for two different facts it keeps the first, where the model
+refuses the batch; on one hash for two types it stores both, where the
+model, whose id is the hash, refuses. Either needs a forged or colliding
+hash.
+
+The requirement, as a theorem: `Graph.accepts_newIn`. On a closed store that
+holds each fact once, the save stores its new facts exactly when the batch
+*as sent* is closed and collision-free (`isClosed g B && isIdsUnique g B`).
+`Replicator.run_save` states it for every store a history builds. So
+dropping neither hides a collision nor refuses a batch for repeating a fact.
+
+Where the dropping lives: in `Replicator.step`, and in the three steps that
+use the batch (`Cached.step`, `Holding.step`, `Streams.step`), each on the
+same `newIn`. It drops a fact equal to a stored or earlier one, not one with
+the same id: dropping by id would swallow a collision (mutant below). One
+check for collisions covers the store and the batch together; the separate
+freshness check is gone. On a closed store, what a save adds is fresh
+(`fresh_of_accepts`): a stored fact with a new fact's id would be that fact,
+which the batch no longer holds, and a stored fact names only stored facts.
+`isFresh` stays, as the check for the hypothesis `Fresh` of the inverse and
+stream theorems (`isFresh_iff`).
+
+| Theorem | Statement | Hypotheses |
+|---|---|---|
+| `Graph.accepts_newIn` | `g.accepts (g.newIn B) = (isClosed g B && isIdsUnique g B)` | `Closed g`, `g.IdsUnique` |
+| `Replicator.run_save` | after any history, a save stores the new facts exactly when the batch is closed and collision-free, else nothing | none |
+| `Replicator.save_fresh` | a save stores nothing or the new facts, which are fresh | `Closed r.store` |
+| `fresh_of_accepts` | what a save adds is fresh | `Closed g` |
+| `Replicator.run_closed`, `run_nodup`, `run_idsUnique` | the store is closed, and holds each fact once, under its own id | none |
+| `Holding.run_closed`, `Streams.run_closed` | the same for the hold's and the streams' stores | none |
+| `wake_on_invalidates`, `held_live`, `stream_sends` | as before, with the batch the save adds (`newIn`) | `stream_sends`: `Closed s.replicator.store` |
+
+`Replicator.placeGivens_read` and `_readsOf` still hold with no graph
+hypothesis.
+
+### The hypotheses and their checks
+
+| Hypothesis | Check | Port | Negative vector |
+|---|---|---|---|
+| `Closed g` | `isClosed [] g` (`isClosed_iff`) | `isClosed` | none: no history builds a store that is not closed (`run_closed`); `batch-not-closed` shows a batch that would break it refused |
+| `g.IdsUnique` | `isIdsUnique [] g` (`isIdsUnique_nil`) | `isIdsUnique` | none: no history builds one (`run_idsUnique`); `batch-ids-not-unique` shows the batches that would break it refused |
+| `∀ d ∈ s.descendants, WellFormed d` (placement theorems) | `isWellFormedDeep` | `isWellFormed` | the existing well-formedness vectors |
+| `Specification.Apart s` | `isApart` (`isApart_iff`, T8) | as T8 | as T8 |
+| `∀ d ∈ s.descendants, Hosted d.matchList` | `isHostedDeep` (`isHostedDeep_iff`, T10) | as T10 | as T10 |
+
+### The mutants
+
+Each is in `ContentMutants.lean` and caught by a named content vector. A
+mutant that stores a fact twice answers every request as the specification
+does (reads compare as sets), so the check also compares the store a
+mutant ends with; the vectors record what each save adds (`new`), and the
+port's runner checks its store grows by exactly that.
+
+| Mutant | Breaks | Caught by |
+|---|---|---|
+| refuse a batch that repeats a fact the store holds (the old freshness check) | `run_save` | `batch-repeats-stored` |
+| store again a fact the store holds | `run_nodup` | `batch-repeats-stored` |
+| refuse a batch that lists a fact twice (the old `isIdsUnique`) | `run_save` | `batch-repeats-a-fact` |
+| store a fact the batch lists twice, twice | `run_nodup` | `batch-repeats-a-fact` |
+| drop the facts whose ids are stored or earlier in the batch, swallowing a collision | `run_save` | `batch-ids-not-unique` |
+| store a batch that gives one id to two facts | `run_idsUnique` | `batch-ids-not-unique` |
+
+### Vectors
+
+Every content vector changed: each save step records `new`, the ids of the
+facts it adds, in place of `fresh`. No save's outcome changed in an existing
+vector: none re-sent a stored fact or listed one twice except the two
+below. `batch-not-fresh` is replaced by `batch-repeats-stored` (a batch
+re-sending group A and the plan with the plan's revision now stores the
+revision; before, it was refused whole). `batch-repeats-a-fact` is new
+(`[plan, plan]` stores the plan once). `batch-ids-not-unique` adds a later
+batch whose document collides with the stored plan, refused whole. The
+stream and fact read vectors did not change.
+
+### Not proved
+
+* That a replicator dropping what it holds converges with one that does not
+  hear the repeat: a statement about several replicas, out of this model.
+* `TierBy` under placement (not needed by the deferral theorem).
 
 ## The expression record
 

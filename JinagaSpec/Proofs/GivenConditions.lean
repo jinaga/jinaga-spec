@@ -143,6 +143,20 @@ theorem freshLabels_fresh {used : List Name} {k : Nat} {x : Name} (h : x ∈ fre
 theorem freshLabels_nodup (used : List Name) (k : Nat) : (freshLabels used k).Nodup :=
   ((List.take_sublist _ _).trans List.filter_sublist).nodup (givenCandidates_nodup _)
 
+theorem isReserved_given (t : String) : isReserved ("given" ++ t) = false := by
+  rw [isReserved, String.startsWith_string_eq_false_iff, String.toList_append]
+  intro h
+  simpa using h.getElem (i := 0) (by decide)
+
+/-- The fresh labels are ordinary: none is reserved for the split. -/
+theorem freshLabels_ordinary {used : List Name} {k : Nat} {x : Name} (h : x ∈ freshLabels used k) :
+    isReserved x = false := by
+  have := (List.mem_filter.mp (List.mem_of_mem_take h)).1
+  simp only [givenCandidates, List.mem_cons, List.mem_map] at this
+  rcases this with rfl | ⟨_, -, rfl⟩
+  · exact isReserved_given ""
+  · exact isReserved_given _
+
 theorem length_filter_add {α : Type} (f : α → Bool) (l : List α) :
     (l.filter f).length + (l.filter (!f ·)).length = l.length := by
   induction l with

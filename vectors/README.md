@@ -744,17 +744,18 @@ Relevant(u, G) must be the same under `rules` and under `rewritten`
 `rule-feed-not-joined`: the author-first proof is distributed under the
 document-first rule.
 
-A save is a batch: `save` holds its facts, `fresh` says whether the batch
-is fresh on the store before it (`isFresh`: no stored fact has the id of one of
-its facts, or names one as a predecessor), and `closed` whether every
-predecessor its facts name is in the store or the batch (`isClosed`), and
-`idsUnique` whether no two of its facts share an id, so that a batch naming
-one fact twice is refused too (`isIdsUnique`, jinaga-spec#101: every store
-then holds each fact once, `Replicator.run_nodup`, which the store-order
-theorems assume; `batch-ids-not-unique`). A
-batch that is not all three is not stored at all; a replicator first drops the facts it
-already holds, and what remains of a closed batch is then fresh
-(`Closed.fresh_new`).
+A save is a batch: `save` holds its facts, `new` the ids of the facts of it
+the store does not hold, each once, in the batch's order (`Graph.newIn`),
+`closed` whether every predecessor the new facts name is in the store or
+among them (`isClosed`), and `idsUnique` whether no fact of the store or the
+new facts other than a new fact itself has its id (`isIdsUnique`,
+jinaga-spec#101: every store then holds each fact once,
+`Replicator.run_nodup`, which the store-order theorems assume). The save
+adds exactly the `new` facts when both are true, and nothing otherwise
+(`Replicator.run_save`, jinaga-spec#165 T15a): a fact the store holds or the
+batch lists twice is dropped, not refused (`batch-repeats-stored`,
+`batch-repeats-a-fact`), and a collision refuses the batch whole
+(`batch-ids-not-unique`). What it adds is fresh (`fresh_of_accepts`).
 
 A content specification's givens carry no conditions: Lean's `Specification`
 cannot express them. The TypeScript store refuses a proof with conditions on a
@@ -781,7 +782,7 @@ their reads expect 400 (RR-1).
                  "user": { ... }, "userText": "(g: Group) { m: Member [ ... ] ... } => u" }, ... ]
   },
   "steps": [
-    { "save": [ { "id": 1, "type": "Group", "predecessors": [] } ], "fresh": true, "closed": true },
+    { "save": [ { "id": 1, "type": "Group", "predecessors": [] } ], "new": [1], "closed": true, "idsUnique": true },
     { "write": { "user": 100, "key": 10, "bytes": "plan" },          // user null: no token, 401
       "expected": { "status": 201, "code": "stored" } },
     { "read": { "user": 101, "key": 11, "givens": [2] },          // user null: an anonymous reader
@@ -807,7 +808,7 @@ uncached store, which does not hold, skips these cases.
 
 ```jsonc
     { "hold": { "user": 102, "key": 10, "givens": [1], "ticks": 2 }, "answers": [] },
-    { "save": [ ... ], "fresh": true, "closed": true,
+    { "save": [ ... ], "new": [ ... ], "closed": true, "idsUnique": true,
       "answers": [ { "hold": 3, "status": 200, "code": "ok", "bytes": "plan" } ] },
     { "tick": true, "answers": [ { "hold": 3, "status": 409, "code": "undecided" } ] }
 ```

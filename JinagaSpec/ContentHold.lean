@@ -84,8 +84,9 @@ def Holding.step (P : Policy) (h : Holding) (q : Request) : Holding × List (Hel
   match q with
   | .event (.save B) =>
     let r := h.replicator.step P (.save B)
-    let (held, answers) := if h.replicator.store.accepts B then
-      Holding.wake P r (P.wakes h.replicator.store B) h.held else (h.held, [])
+    let D := h.replicator.store.newIn B
+    let (held, answers) := if h.replicator.store.accepts D then
+      Holding.wake P r (P.wakes h.replicator.store D) h.held else (h.held, [])
     ({ h' with replicator := r, held }, answers)
   | .event e => ({ h' with replicator := h.replicator.step P e }, [])
   | .read .. => (h', [])

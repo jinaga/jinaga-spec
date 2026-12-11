@@ -853,23 +853,6 @@ theorem canonIn_paths (rank : Name → Nat) (ctx : List Name) : ∀ ms : List Ma
     | zero => simp [canonIn, mem_canonConds_path]
     | succ i => simpa [canonIn] using h2 i (by simpa using h) (by simpa [canonIn] using h')
 
-theorem rootedConditions_existentials : ∀ cs : List Condition,
-    RootedConditions cs ↔ ∀ e b, Condition.existential e b ∈ cs → RootedMatches b
-  | [] => by simp [RootedConditions]
-  | .path _ :: cs => by simp [RootedConditions, rootedConditions_existentials cs]
-  | .existential _ _ :: cs => by
-    simp only [RootedConditions, rootedConditions_existentials cs, List.mem_cons, Condition.existential.injEq]
-    constructor
-    · rintro ⟨h1, h2⟩ e b (⟨rfl, rfl⟩ | h)
-      · exact h1
-      · exact h2 e b h
-    · intro h; exact ⟨h _ _ (.inl ⟨rfl, rfl⟩), fun e b hb => h e b (.inr hb)⟩
-
-theorem rootedMatches_iff : ∀ ms : List Match,
-    RootedMatches ms ↔ ∀ m ∈ ms, (∃ c ∈ m.conditions, c.isPath = true) ∧ RootedConditions m.conditions
-  | [] => by simp [RootedMatches]
-  | .mk _ _ :: ms => by simp [RootedMatches, rootedMatches_iff ms, and_assoc]
-
 theorem declaredMatches_eq_flatMap' : ∀ ms : List Match,
     declaredMatches ms = ms.flatMap fun m => m.unknown.name :: declaredConditions m.conditions
   | [] => by simp [declaredMatches]

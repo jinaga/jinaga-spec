@@ -304,6 +304,33 @@ theorem rootedMatches_append {a b : List Match} : RootedMatches (a ++ b) ↔ Roo
   | nil => simp [RootedMatches]
   | cons m a ih => obtain ⟨u, cs⟩ := m; simp only [List.cons_append, RootedMatches, ih, and_assoc]
 
+theorem rootedConditions_existentials : ∀ cs : List Condition,
+    RootedConditions cs ↔ ∀ e b, Condition.existential e b ∈ cs → RootedMatches b
+  | [] => by simp [RootedConditions]
+  | .path _ :: cs => by simp [RootedConditions, rootedConditions_existentials cs]
+  | .existential _ _ :: cs => by
+    simp only [RootedConditions, rootedConditions_existentials cs, List.mem_cons, Condition.existential.injEq]
+    constructor
+    · rintro ⟨h1, h2⟩ e b (⟨rfl, rfl⟩ | h)
+      · exact h1
+      · exact h2 e b h
+    · intro h; exact ⟨h _ _ (.inl ⟨rfl, rfl⟩), fun e b hb => h e b (.inr hb)⟩
+
+theorem rootedMatches_iff : ∀ ms : List Match,
+    RootedMatches ms ↔ ∀ m ∈ ms, (∃ c ∈ m.conditions, c.isPath = true) ∧ RootedConditions m.conditions
+  | [] => by simp [RootedMatches]
+  | .mk _ _ :: ms => by simp [RootedMatches, rootedMatches_iff ms, and_assoc]
+
+/-- An existential condition's matches each have a path condition. -/
+def RootedCondition : Condition → Prop
+  | .path _ => True
+  | .existential _ ms => RootedMatches ms
+
+theorem rootedConditions_iff : ∀ cs : List Condition, RootedConditions cs ↔ ∀ c ∈ cs, RootedCondition c
+  | [] => by simp [RootedConditions]
+  | .path _ :: cs => by simp [RootedConditions, RootedCondition, rootedConditions_iff cs]
+  | .existential .. :: cs => by simp [RootedConditions, RootedCondition, rootedConditions_iff cs]
+
 /-- A match with a path condition. -/
 def HasPath (m : Match) : Prop := ∃ c ∈ m.conditions, c.isPath = true
 

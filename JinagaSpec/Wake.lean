@@ -105,8 +105,9 @@ page on the store that holds the batch. -/
 def Streams.step (P : Policy) (s : Streams) : StreamRequest → Streams × List (Subscription × FeedResponse)
   | .event (.save B) =>
     let r := s.replicator.step P (.save B)
-    if s.replicator.store.accepts B then
-      let woken (x : Subscription) := P.wakesFeed s.replicator.store B x.user x.feed
+    let D := s.replicator.store.newIn B
+    if s.replicator.store.accepts D then
+      let woken (x : Subscription) := P.wakesFeed s.replicator.store D x.user x.feed
       let answer (x : Subscription) := r.feed P x.user x.feed
       let subs := s.subs.map fun x => if woken x then { x with last := answer x } else x
       ({ s with replicator := r, subs, count := s.count + 1 },

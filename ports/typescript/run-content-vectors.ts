@@ -36,7 +36,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Fact, FactId, Policy, Proof } from "./content-store.ts";
-import { checkPolicy, checkRule, isClosed, isConnectable, isFresh, isIdsUnique } from "./content-store.ts";
+import { checkPolicy, checkRule, isClosed, isConnectable, isIdsUnique, newIn } from "./content-store.ts";
 import { FactReader } from "./fact-read.ts";
 import { normalize } from "./writings.ts";
 
@@ -88,10 +88,16 @@ function run(Store: any, label: string): number {
         v.steps.forEach((step: any, i: number) => {
             let actual;
             if (step.save) {
-                if (isFresh(store.store, step.save) !== step.fresh) problems.push(`step ${i}: isFresh is ${!step.fresh}`);
-                if (isClosed(store.store, step.save) !== step.closed) problems.push(`step ${i}: isClosed is ${!step.closed}`);
-                if (isIdsUnique(step.save) !== step.idsUnique) problems.push(`step ${i}: isIdsUnique is ${!step.idsUnique}`);
+                const fresh = newIn(store.store, step.save);
+                try { deepStrictEqual(fresh.map(b => b.id), step.new); }
+                catch { problems.push(`step ${i}: newIn is ${JSON.stringify(fresh.map(b => b.id))}, expected ${JSON.stringify(step.new)}`); }
+                if (isClosed(store.store, fresh) !== step.closed) problems.push(`step ${i}: isClosed is ${!step.closed}`);
+                if (isIdsUnique(store.store, fresh) !== step.idsUnique) problems.push(`step ${i}: isIdsUnique is ${!step.idsUnique}`);
+                // A save adds exactly its new facts, or nothing (`Replicator.run_save`).
+                const before = store.store.map((b: Fact) => b.id);
                 const answers = store.save(step.save as Fact[]);
+                try { deepStrictEqual(store.store.map((b: Fact) => b.id), step.closed && step.idsUnique ? [...before, ...step.new] : before); }
+                catch { problems.push(`step ${i}: the save stored ${JSON.stringify(store.store.map((b: Fact) => b.id).slice(before.length))}`); }
                 if (typeof store.hold === "function") expectAnswers(i, answers, step.answers);
                 return;
             }

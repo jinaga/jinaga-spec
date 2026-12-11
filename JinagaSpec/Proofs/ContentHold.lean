@@ -57,11 +57,11 @@ theorem holds_stable {P : Policy} {g : Graph} {B : List Fact} {x : Held} (hf : F
   simp only [Policy.wakes, Policy.invalidates, Bool.or_eq_false_iff] at hw
   simp only [Policy.holds, Policy.reactive, names_stable hf hw.2]
 
-theorem Replicator.step_accepts {P : Policy} {r : Replicator} (hB : r.store.accepts B = true) :
-    r.step P (.save B) = { r with store := r.store ++ B } := by
+theorem Replicator.step_accepts {P : Policy} {r : Replicator} (hB : r.store.accepts (r.store.newIn B) = true) :
+    r.step P (.save B) = { r with store := r.store ++ r.store.newIn B } := by
   simp [Replicator.step, hB]
 
-theorem Replicator.step_refuses {P : Policy} {r : Replicator} (hB : r.store.accepts B = false) :
+theorem Replicator.step_refuses {P : Policy} {r : Replicator} (hB : r.store.accepts (r.store.newIn B) = false) :
     r.step P (.save B) = r := by
   simp [Replicator.step, hB]
 
@@ -135,7 +135,20 @@ Reactive. -/
 def Holding.Valid (P : Policy) (h : Holding) : Prop :=
   ∀ x ∈ h.held, P.holds h.replicator.store x.user x.proof = true
 
-theorem Holding.step_valid {P : Policy} {h : Holding} (hv : h.Valid P) (q : Request) : (h.step P q).1.Valid P := by
+/-- Every request keeps the store closed. -/
+theorem Holding.step_closed {P : Policy} {h : Holding} (hc : Closed h.replicator.store) (q : Request) :
+    Closed (h.step P q).1.replicator.store := by
+  match q with
+  | .event e => cases e <;> simp only [Holding.step] <;> exact Replicator.step_closed P hc _
+  | .read .. => exact hc
+  | .hold .. => simp only [Holding.step]; split <;> (try split) <;> exact hc
+  | .tick => exact hc
+
+theorem Holding.run_closed (P : Policy) (hs : List Request) : Closed (Holding.run P hs).replicator.store :=
+  foldl_inv (P := fun h : Holding => Closed h.replicator.store) (fun _ q hc => Holding.step_closed hc q) hs _ nofun
+
+theorem Holding.step_valid {P : Policy} {h : Holding} (hv : h.Valid P) (hc : Closed h.replicator.store) (q : Request) :
+    (h.step P q).1.Valid P := by
   intro x hx
   match q with
   | .event (.save B) =>
@@ -145,8 +158,8 @@ theorem Holding.step_valid {P : Policy} {h : Holding} (hv : h.Valid P) (q : Requ
       rw [Replicator.step_accepts hB] at hx ⊢
       simp only [Holding.wake, List.partition_eq_filter_filter, List.mem_filter, Function.comp_apply,
         Bool.not_eq_true', Bool.and_eq_false_imp, Bool.not_eq_false'] at hx
-      cases hw : P.wakes h.replicator.store B x
-      · rw [holds_stable (fresh_of_accepts hB) hw]; exact hv x hx.1
+      cases hw : P.wakes h.replicator.store (h.replicator.store.newIn B) x
+      · rw [holds_stable (fresh_of_accepts hc hB) hw]; exact hv x hx.1
       · exact hx.2 hw
     · rw [Replicator.step_refuses (Bool.eq_false_iff.2 ‹_›)]; exact hv x hx
   | .event (.write u k o) =>
@@ -164,53 +177,53 @@ theorem Holding.step_valid {P : Policy} {h : Holding} (hv : h.Valid P) (q : Requ
     simp only [Holding.step, List.partition_eq_filter_filter, List.mem_filter] at hx
     exact hv x hx.1
 
-theorem Holding.run_valid (P : Policy) (hs : List Request) : (Holding.run P hs).Valid P := by
-  unfold Holding.run
-  suffices ∀ h : Holding, h.Valid P → (hs.foldl (fun h q => (h.step P q).1) h).Valid P from this _ nofun
-  induction hs with
-  | nil => exact fun _ h => h
-  | cons q hs ih => exact fun h hv => ih _ (h.step_valid hv q)
+theorem Holding.run_valid (P : Policy) (hs : List Request) : (Holding.run P hs).Valid P :=
+  (foldl_inv (P := fun h : Holding => h.Valid P ∧ Closed h.replicator.store)
+    (fun h q hv => ⟨h.step_valid hv.1 hv.2 q, Holding.step_closed hv.2 q⟩) hs Holding.empty ⟨(fun _ h => nomatch h), nofun⟩).1
 
 /-- **Waking on invalidation is re-evaluating every held read.** On a state
 whose held reads are Reactive, an accepted save that wakes only the held reads
 `Policy.invalidates` names leaves held, and answers, exactly the reads that
 re-evaluating every held read would. -/
-theorem Holding.wake_valid {P : Policy} {h : Holding} (hv : h.Valid P) (hB : h.replicator.store.accepts B = true) :
-    Holding.wake P (h.replicator.step P (.save B)) (P.wakes h.replicator.store B) h.held =
+theorem Holding.wake_valid {P : Policy} {h : Holding} (hv : h.Valid P) (hc : Closed h.replicator.store)
+    (hB : h.replicator.store.accepts (h.replicator.store.newIn B) = true) :
+    Holding.wake P (h.replicator.step P (.save B)) (P.wakes h.replicator.store (h.replicator.store.newIn B)) h.held =
       Holding.wake P (h.replicator.step P (.save B)) (fun _ => true) h.held := by
-  have : ∀ x ∈ h.held, (P.wakes h.replicator.store B x &&
+  have : ∀ x ∈ h.held, (P.wakes h.replicator.store (h.replicator.store.newIn B) x &&
       !P.holds (h.replicator.step P (.save B)).store x.user x.proof) =
       (true && !P.holds (h.replicator.step P (.save B)).store x.user x.proof) := fun x hx => by
     rw [Replicator.step_accepts hB]
-    cases hw : P.wakes h.replicator.store B x
-    · simp [holds_stable (fresh_of_accepts hB) hw, hv x hx]
+    cases hw : P.wakes h.replicator.store (h.replicator.store.newIn B) x
+    · simp [holds_stable (fresh_of_accepts hc hB) hw, hv x hx]
     · rfl
   simp only [Holding.wake, List.partition_congr this]
 
-theorem wake_on_invalidates (P : Policy) (hs : List Request) (hB : (Holding.run P hs).replicator.store.accepts B = true) :
-    Holding.wake P ((Holding.run P hs).replicator.step P (.save B)) (P.wakes (Holding.run P hs).replicator.store B)
-      (Holding.run P hs).held =
+theorem wake_on_invalidates (P : Policy) (hs : List Request)
+    (hB : (Holding.run P hs).replicator.store.accepts ((Holding.run P hs).replicator.store.newIn B) = true) :
+    Holding.wake P ((Holding.run P hs).replicator.step P (.save B))
+      (P.wakes (Holding.run P hs).replicator.store ((Holding.run P hs).replicator.store.newIn B)) (Holding.run P hs).held =
     Holding.wake P ((Holding.run P hs).replicator.step P (.save B)) (fun _ => true) (Holding.run P hs).held :=
-  Holding.wake_valid (Holding.run_valid P hs) hB
+  Holding.wake_valid (Holding.run_valid P hs) (Holding.run_closed P hs) hB
 
 /-- A held read that an accepted save admits is woken, answered as `read`
 answers an admitted reader, and held no longer. -/
-theorem Holding.live {P : Policy} {h : Holding} (hv : h.Valid P) (hx : x ∈ h.held)
-    (hB : h.replicator.store.accepts B = true) (ha : P.admits (h.replicator.store ++ B) x.user x.key x.proof = true) :
+theorem Holding.live {P : Policy} {h : Holding} (hv : h.Valid P) (hc : Closed h.replicator.store) (hx : x ∈ h.held)
+    (hB : h.replicator.store.accepts (h.replicator.store.newIn B) = true)
+    (ha : P.admits (h.replicator.store ++ h.replicator.store.newIn B) x.user x.key x.proof = true) :
     (x, match h.replicator.objects.lookup x.key with
       | none => .notUploaded
       | some o => .ok o) ∈ (h.step P (.event (.save B))).2 ∧ x ∉ (h.step P (.event (.save B))).1.held := by
   have hh := hv x hx
   simp only [Policy.holds, Policy.reactive, Bool.and_eq_true, Bool.not_eq_true'] at hh
   obtain ⟨hb, -, hd⟩ := hh
-  have hw : P.wakes h.replicator.store B x = true := by
-    cases hw : P.wakes h.replicator.store B x
+  have hw : P.wakes h.replicator.store (h.replicator.store.newIn B) x = true := by
+    cases hw : P.wakes h.replicator.store (h.replicator.store.newIn B) x
     · have := admits_stable (e := { user := x.user, proof := x.proof, key := x.key, admitted := false })
-        (fresh_of_accepts hB) hw
+        (fresh_of_accepts hc hB) hw
       rw [this] at ha
       simp [(admits_names ha).1] at hd
     · rfl
-  have hn : P.holds (h.replicator.store ++ B) x.user x.proof = false := by
+  have hn : P.holds (h.replicator.store ++ h.replicator.store.newIn B) x.user x.proof = false := by
     simp [Policy.holds, Policy.reactive, (admits_names ha).1]
   simp only [Holding.step, hB, ite_true, Replicator.step_accepts hB, Holding.wake,
     List.partition_eq_filter_filter, List.mem_map, List.mem_filter, Function.comp_apply, hw, hn]
@@ -222,13 +235,14 @@ admits is answered in that step with the object stored under its key then, or
 404 `not_uploaded` if there is none, and is held no longer: it is never
 answered 403 or 409. -/
 theorem held_live {P : Policy} {hs : List Request} (hx : x ∈ (Holding.run P hs).held)
-    (hB : (Holding.run P hs).replicator.store.accepts B = true)
-    (ha : P.admits ((Holding.run P hs).replicator.store ++ B) x.user x.key x.proof = true) :
+    (hB : (Holding.run P hs).replicator.store.accepts ((Holding.run P hs).replicator.store.newIn B) = true)
+    (ha : P.admits ((Holding.run P hs).replicator.store ++ (Holding.run P hs).replicator.store.newIn B)
+      x.user x.key x.proof = true) :
     (x, match (Holding.run P hs).replicator.objects.lookup x.key with
       | none => .notUploaded
       | some o => .ok o) ∈ ((Holding.run P hs).step P (.event (.save B))).2 ∧
     x ∉ ((Holding.run P hs).step P (.event (.save B))).1.held :=
-  Holding.live (Holding.run_valid P hs) hx hB ha
+  Holding.live (Holding.run_valid P hs) (Holding.run_closed P hs) hx hB ha
 
 /-! ## SEC-5 -/
 
@@ -265,9 +279,9 @@ theorem Holding.step_same {P : Policy} {h h' : Holding} (hs : h.Same h') (q : Re
   obtain ⟨rfl, rfl, rfl, rfl⟩ := hs
   match q with
   | .event (.save B) =>
-    by_cases hB : g.accepts B
-    · obtain ⟨h1, h2⟩ := wake_same (r := { store := g ++ B, objects := o }) (r' := { store := g ++ B, objects := o' })
-        rfl (P.wakes g B) held
+    by_cases hB : g.accepts (g.newIn B)
+    · obtain ⟨h1, h2⟩ := wake_same (r := { store := g ++ g.newIn B, objects := o })
+        (r' := { store := g ++ g.newIn B, objects := o' }) rfl (P.wakes g (g.newIn B)) held
       simp only [Holding.step, hB, ite_true, Replicator.step_accepts (r := { store := g, objects := _ }) hB]
       exact ⟨⟨rfl, h1, rfl, rfl⟩, h2⟩
     · simp only [Holding.step, hB, Bool.false_eq_true, ite_false,

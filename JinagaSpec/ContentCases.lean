@@ -20,8 +20,10 @@ too. Each case names the mutants of `ContentMutants.lean` it must catch, the
 handlers' and the cache's, and the generator refuses a case that does not
 catch them, or a set of cases that leaves a mutant uncaught.
 
-A save is a batch of facts, stored only if it is fresh (`isFresh`) and names
-no predecessor outside the store and the batch (`isClosed`).
+A save is a batch of facts. The facts of it the store does not hold, each
+once (`Graph.newIn`), are stored if they name no predecessor outside the store
+and themselves (`isClosed`) and no two different facts share an id
+(`isIdsUnique`); otherwise nothing is.
 
 The policy is data, so that a port's harness can supply it in place of its
 model, rules and hash function:
@@ -1072,18 +1074,29 @@ def contentCases : List ContentCase := [
     "NF-2, CR-3"
     [.read alice 13 [3], saveAll [groupC, minutes, aliceInC], .read alice 13 [3]]
     ["cached_read: read each fact of a batch alone"],
-  make "batch-not-fresh"
-    "A batch that repeats a fact the store holds is not fresh, and is not stored: the plan in it is not saved, so its upload is refused. A replicator first drops the facts it already holds; the plan alone is fresh, and is stored."
-    "NF-2, RW-2"
-    [saveAll [groupA, plan], write alice 10 "plan", save plan, write alice 10 "plan", .read alice 10 [1]]
-    ["save_fresh: store a batch without checking it is fresh"],
+  { make "batch-repeats-stored"
+    "A batch that repeats facts the store holds stores the rest: group A, held from the start, and the plan, saved before, are dropped, and the plan's revision is stored, so Alice's upload of it is stored and her fact read of group A's documents finds the plan and the revision. The save adds only the revision. A save that refused the batch, as one that is not fresh, would leave the revision unsaved; one that stored the batch whole would hold group A and the plan twice (`Replicator.run_save`, `Replicator.run_nodup`; jinaga.js's `MemoryStore.save` skips a fact it holds)."
+    "NF-2, RW-2, jinaga-spec#165"
+    [save plan, saveAll [groupA, plan, revision], write alice 19 "rev", .read alice 19 [1]]
+    ["run_save: refuse a batch that repeats a fact the store holds", "run_nodup: store again a fact the store holds"]
+    documentsInGroup [{ share := documentsInGroup, user := none }]
+    with rewritten := [{ share := documentsInGroup, user := none }], factReads := [(alice, [1])] },
+  { make "batch-repeats-a-fact"
+    "A batch that lists the plan twice stores it once: the save adds the plan, Alice's upload of it is stored, and her fact read of group A's documents finds it. A save that refused the batch would leave the plan unsaved; one that stored it whole would hold the plan twice (`Replicator.run_save`, `Replicator.run_nodup`; jinaga.js's `MemoryStore.save` skips a fact it has seen earlier in the batch)."
+    "NF-2, RW-2, jinaga-spec#165"
+    [saveAll [plan, plan], write alice 10 "plan", .read alice 10 [1]]
+    ["run_save: refuse a batch that lists a fact twice", "run_nodup: store a fact the batch lists twice, twice"]
+    documentsInGroup [{ share := documentsInGroup, user := none }]
+    with rewritten := [{ share := documentsInGroup, user := none }], factReads := [(alice, [1])] },
   make "batch-ids-not-unique"
-    "A batch that gives the plan's id to two different facts, the plan in group A and a document in group B, is not stored: which of them the store found for the id would depend on their order, and the store-order theorems assume no id names two facts (`Graph.IdsUnique`, `Replicator.run_idsUnique`, jinaga-spec#101). Its upload is refused. The plan alone is stored, and Alice reads it."
-    "NF-2, jinaga-spec#101"
-    [saveAll [plan, planInB], write alice 10 "plan", save plan, write alice 10 "plan", .read alice 10 [1]]
-    ["run_idsUnique: store a batch that gives one id to two facts"],
+    "A batch that gives the plan's id to two different facts, the plan in group A and a document in group B, is not stored: which of them the store found for the id would depend on their order, and the store-order theorems assume no id names two facts (`Graph.IdsUnique`, `Replicator.run_idsUnique`, jinaga-spec#101). Its upload is refused. The plan alone is stored, and Alice reads it. A later batch that brings the document in group B with the plan's revision collides with the stored plan, and is refused whole too: the revision is not saved, so its upload is refused (`Replicator.run_save`). Dropping the facts whose ids the store or the batch already holds, rather than the facts themselves, would swallow both collisions."
+    "NF-2, jinaga-spec#101, jinaga-spec#165"
+    [saveAll [plan, planInB], write alice 10 "plan", save plan, write alice 10 "plan", saveAll [planInB, revision],
+      write alice 19 "rev", .read alice 10 [1]]
+    ["run_idsUnique: store a batch that gives one id to two facts",
+     "run_save: drop the facts whose ids are stored or earlier in the batch, so a collision is swallowed"],
   make "batch-not-closed"
-    "A batch that names a predecessor neither the store nor the batch holds is not stored: Alice's membership of group C, saved before group C, is refused. Stored, it would name group C, so no batch holding group C, and the minutes in it, would be fresh again. Saved after group C, the membership is stored, and Alice reads the minutes."
+    "A batch that names a predecessor neither the store nor the batch holds is not stored: Alice's membership of group C, saved before group C, is refused. Stored, it would leave the store not closed: a fact naming a predecessor the store does not hold (`Replicator.run_closed`), on which what a later save adds need not be fresh. Saved after group C, the membership is stored, and Alice reads the minutes."
     "NF-2"
     [save aliceInC, saveAll [groupC, minutes], save aliceInC, write alice 13 "minutes", .read alice 13 [3]]
     ["run_closed: store a batch that names a predecessor not stored"],
