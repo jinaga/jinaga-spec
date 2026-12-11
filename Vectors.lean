@@ -366,6 +366,7 @@ def feedVector (c : FeedCase) : Json :=
     ("expected", Json.mkObj (renamed ++ [
       ("feeds", Json.arr ((buildFeeds s).map inverseToJson).toArray),
       ("dependentFeeds", Json.arr ((dependentFeeds s).map inverseToJson).toArray),
+      ("ownFeeds", Json.arr ((ownFeeds s).map inverseToJson).toArray),
       ("placedFeeds", Json.arr ((placedFeeds s).map inverseToJson).toArray),
       ("canonFeeds", Json.arr ((canonFeeds s).map inverseToJson).toArray),
       ("built", Lean.toJson (walkBuilt s)),
@@ -886,7 +887,7 @@ def contextChainVector (c : ContextChainCase) : Json :=
     ("forkErrors", Json.arr ((forkErrors s).map chainErrorToJson).toArray),
     ("rooted", isRootedDeep (withDistinctLabels s)),
     ("feedSizes", Json.arr ((buildFeeds (withDistinctLabels s)).map (Json.num ·.matchList.length)).toArray),
-    ("dependentFeedSizes", Json.arr ((buildFeedsBy true (withDistinctLabels s)).map (Json.num ·.matchList.length)).toArray)]
+    ("dependentFeedSizes", Json.arr ((buildFeedsBy .dependent (withDistinctLabels s)).map (Json.num ·.matchList.length)).toArray)]
 
 /-- The theorems of `Proofs/ContextChain.lean` and
 `Proofs/ContextChainFeeds.lean` on each case, and each mutant of the rule
@@ -986,7 +987,7 @@ def checkContextChainCases : IO Unit := do
         throw <| IO.userError s!"context-chain case {c.name}: renamed apart, not of the sixth tier apart, or a product"
   unless contextChainCases.any (fun c => c.forked &&
       let s := withDistinctLabels (reduceGivenConditions (givenConditionsLabel c.spec) c.spec)
-      ((buildFeeds s).zip (buildFeedsBy true s)).any fun (w, d) => w.matchList.length > d.matchList.length) do
+      ((buildFeeds s).zip (buildFeedsBy .dependent s)).any fun (w, d) => w.matchList.length > d.matchList.length) do
     throw <| IO.userError "no forked context-chain vector has a written feed larger than its dependent cut"
   for (label, mu, breaks) in forkMutants do
     let catches := contextChainCases.filter fun c =>
@@ -1811,6 +1812,10 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
             ("readShared", Json.arr (fs.map fun f => Json.bool (shared est f)).toArray)] else []
       [("read", specificationToJson s), ("readText", Json.str (describeSpecification s))] ++ listed ++
         [("readFeedCount", Lean.toJson fs.length), ("readChecked", Lean.toJson checked), ("readAdmitted", Json.bool admitted)] ++
+        -- Both sides cut at what each condition's own paths need (jinaga-spec#165 T16, a candidate).
+        (let o := ownEstablished
+         let estO := o.establish (o.ruleFeeds c.rule)
+         [("ownReadAdmitted", Json.bool (o.admitRead estO (fun f => !(o.answer estO f).2.2.2.2.isEmpty) (o.readFeeds s)).1)]) ++
         (if c.countDistinct then [("readDistinct", Lean.toJson (fs.map Specification.feedKey).eraseDups.length)] else []) ++
         -- The read and the rule placed onto the givens, the form both are cut
         -- from (jinaga-spec#165 T14, T15).
@@ -2155,6 +2160,11 @@ def main (args : List String) : IO Unit := do
     unless sameResults (c.spec.readsOf (replica c.spec c.graph c.env (deliver (dependentFeeds s) c.graph c.env) []) c.env)
         (c.spec.readsOf c.graph c.env) do
       throw <| IO.userError s!"feed case {c.name}: a replica holding what the dependent feeds deliver reads something else"
+    -- Cut at what each condition's own paths need (`ownFeeds`, jinaga-spec#165 T16, a candidate):
+    -- a replica holding what those feeds deliver reads the results too (`ownFeeds_cover`).
+    unless sameResults (c.spec.readsOf (replica c.spec c.graph c.env (deliver (ownFeeds s) c.graph c.env) []) c.env)
+        (c.spec.readsOf c.graph c.env) do
+      throw <| IO.userError s!"feed case {c.name}: a replica holding what the own-paths feeds deliver reads something else"
     let written := c.spec.writings.flatMap fun w => (Specification.writtenFeeds w).map Specification.feedKey
     unless (dependentFeeds s).all (written.contains ·.feedKey) do
       throw <| IO.userError s!"feed case {c.name}: a dependent feed has the key of no feed of a writing"

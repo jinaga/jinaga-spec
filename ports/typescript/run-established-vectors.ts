@@ -32,6 +32,9 @@
 // changes the rule's feeds loads the rule again.
 // A vector that places (jinaga-spec#165 T14, T15) gives the read and the
 // share placed onto their givens (`placedRead`, `placedShare`).
+// A read vector also gives the read's decision with both sides cut at what
+// each condition's own paths need (`ownReadAdmitted`, `ownEstablished`,
+// jinaga-spec#165 T16, a candidate).
 import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -43,6 +46,7 @@ import { collapsed, feedForm, specificationFeeds } from "./content-proof.ts";
 import { checkRule, everyFeed, isCuttable, ruleFeeds } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
+import { ownFeedsOf } from "./feed-builder.ts";
 import { placeGivens } from "./place-givens.ts";
 import { collapseSpecification, countsAgree, establish, feedKey, feedKeyPairs, firstOfKeys, formCountsAgree, histogram, isApart, readKey, repeatKey, request,
     size }
@@ -78,6 +82,9 @@ const admitLazily = (_est: Specification[], shared: (f: Specification) => boolea
     return i >= 0 ? [false, i + 1] : [fs.length > 0, fs.length];
 };
 
+/** A specification's feed form cut at what each condition's own paths need (`ownFeeds`, jinaga-spec#165 T16). */
+const ownFeedsOfForm = (s: Specification): Specification[] => ownFeedsOf(withDistinctLabels(feedForm(s)) as any) as any;
+
 /** The correspondences of `f` to `e`, labelling `r` in place of `f`'s request (`labelWith`). */
 const labelWith = (f: Specification, r: Form, e: Specification): Pairs[] =>
     !(canonical(f) && canonical(e)) ? [] : bijections(usedGiven(f), usedGiven(e)).filter(gamma =>
@@ -97,6 +104,13 @@ const reference: Mutant = {
     relabel,
     legal: isLegalRenaming,
     readKey,
+};
+
+/** Both sides cut at what each condition's own paths need (`ownEstablished`, ContentMutants.lean). */
+const own: Mutant = {
+    ...reference,
+    ruleFeeds: rule => isCuttable(rule) ? ownFeedsOfForm(rule.share).filter(f => isJoined(f)) : [],
+    readFeeds: ownFeedsOfForm,
 };
 
 /** `collapseMatches`, a match keeping the first of its conditions of each key under `key`, an existential condition's matches collapsed only if `deep` (`collapseMatchesWith`). */
@@ -309,6 +323,10 @@ for (const v of vectors) {
         if (!isDeepStrictEqual(value, v[field]))
             problems.push(`${v.name}: ${field} ${JSON.stringify(value)}, expected ${JSON.stringify(v[field])}`);
     loads.push([v, est, out]);
+    if (v.read !== undefined) {
+        const got = admitted(own, establish(own.ruleFeeds({ share: v.share, user: null } as any)), own.readFeeds(v.read));
+        if (got !== v.ownReadAdmitted) problems.push(`${v.name}: ownReadAdmitted ${got}, expected ${v.ownReadAdmitted}`);
+    }
     console.log(`  ${v.name}: ${(performance.now() - t0).toFixed(0)} ms`);
 }
 for (const p of problems) console.log(`FAIL ${p}`);

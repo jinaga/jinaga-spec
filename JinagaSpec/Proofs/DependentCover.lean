@@ -377,86 +377,162 @@ theorem LevelCtx.steps {G0 : List Name} {X : List Match} {rest : List Match} :
   | _, _, (u, B) :: Bs, h, hu => by
     simpa [List.append_assoc] using LevelCtx.steps Bs (h.step (hu _ (.head _))) fun p hp => hu p (.tail _ hp)
 
-/-- **The cut of a unit's condition keeps what the condition names**: it keeps
-some of the feed so far, it is scoped, and the condition is scoped after it. -/
-theorem LevelCtx.unit {G0 : List Name} {X P before : List Match} {m : Match} {post : List Match}
+theorem mem_declared_neg {ms n : List Match} (hn : n ∈ negativesOf ms) {y : Name} (hy : y ∈ declaredMatches n) :
+    y ∈ declaredMatches ms :=
+  mem_within (within_level ms) (List.mem_append_right _ (mem_within (within_negative hn) hy))
+
+theorem mem_usedInMatches_iff {x : Name} : ∀ {ms : List Match},
+    x ∈ usedInMatches ms ↔ ∃ m ∈ ms, ∃ c ∈ m.conditions, x ∈ usedInCondition c
+  | [] => by simp [usedInMatches]
+  | .mk u cs :: ms => by simp [usedInMatches, mem_usedInConditions_iff, mem_usedInMatches_iff (ms := ms)]
+
+/-- What the unit's paths and the conditions `ns` use, the seed uses. -/
+theorem used_seed {m : Match} {ns : List (List Match)} {x : Name}
+    (h : x ∈ usedInMatches (level [m]) ∨ ∃ n ∈ ns, x ∈ usedInMatches n) : x ∈ usedInMatches [Cut.seed m ns] := by
+  simp only [Cut.seed, usedInMatches, List.append_nil, mem_usedInConditions_iff, List.mem_append, List.mem_flatMap,
+    List.mem_map]
+  rcases h with h | ⟨n, hn, h⟩
+  · obtain ⟨m', hm', c, hc, hx⟩ := mem_usedInMatches_iff.1 h
+    exact ⟨c, .inl ⟨m', hm', hc⟩, hx⟩
+  · exact ⟨_, .inr ⟨n, hn, rfl⟩, h⟩
+
+/-- The seed declares only what the unit does, its conditions among the unit's. -/
+theorem declared_seed {m : Match} {ns : List (List Match)} (hns : ∀ n ∈ ns, n ∈ negativesOf [m]) {x : Name}
+    (h : x ∈ declaredMatches [Cut.seed m ns]) : x ∈ declaredMatches [m] := by
+  simp only [Cut.seed, declaredMatches, List.append_nil, List.mem_cons] at h
+  rcases h with h | h
+  · exact h ▸ name_declared m
+  obtain ⟨e, n, hc, hx⟩ := mem_declaredConditions.1 h
+  rcases List.mem_append.1 hc with hc | hc
+  · obtain ⟨m', hm', hc⟩ := List.mem_flatMap.1 hc
+    obtain ⟨⟨u, cs⟩, -, rfl⟩ := List.mem_map.1 hm'
+    simp [Match.paths, Condition.isPath] at hc
+  · obtain ⟨n', hn', he⟩ := List.mem_map.1 hc
+    cases he; exact mem_declared_neg (hns _ hn') hx
+
+/-- **The cut of a unit's condition at what a seed needs keeps what the
+condition names**: the base the cut has at what `S` needs (`Cut.baseOf`), then
+the conditions `kept` walked before the condition, keeps some of the feed so
+far, is scoped, and the condition is scoped after it, provided `S` is written
+on the unit's label, declares only what the unit does, and uses, of the
+labels in scope, every one the unit's level and those conditions name (`hT`). -/
+theorem LevelCtx.unitBy {G0 : List Name} {X P before : List Match} {m : Match} {post : List Match}
     (h : LevelCtx G0 X P before (m :: post)) {hist : List (List Match × Option (List Match))} {N : List Match}
-    {post' : List (List Match)} (en : negativesOf [m] = hist.map (·.1) ++ N :: post') (hw : Walked hist) :
-    CutOK G0 (walkCut (Cut.unit X P before m) hist).feed (walkQ (P ++ level [m]) hist) N ∧
+    {post' : List (List Match)} (en : negativesOf [m] = hist.map (·.1) ++ N :: post') (hw : Walked hist)
+    {S : Match} {kept : List (List Match × Option (List Match))} (hk : kept.Sublist hist)
+    (hSn : S.unknown.name = m.unknown.name) (hSd : ∀ x ∈ declaredMatches [S], x ∈ declaredMatches [m])
+    (hT : ∀ A : List Name, (∀ x ∈ usedInMatches [S], x ∈ scopeAfter (G0 ++ names X) before → x ∈ A) →
+      ScopedMatches A (level [m]) ∧ ∀ n ∈ N :: kept.map (·.1), ScopedMatches (A ++ names (level [m])) n) :
+    CutOK G0 (walkQ ((Cut.unit X P before m).baseOf S) kept) (walkQ (P ++ level [m]) hist) N ∧
       ScopedMatches G0 (walkQ (P ++ level [m]) hist) ∧ Hygiene G0 (walkQ (P ++ level [m]) hist) (N :: post') := by
   have hP := h.feed
   obtain ⟨P0, Bs, rfl, rfl, hu, hX, hy, hP0⟩ := h.blocks
   have hyB := hygiene_units P0 Bs hu hy
   have hyU := hygiene_unit hyB
   have hNin : ∀ p ∈ hist, p.1 ∈ negativesOf [m] := fun p hp => en ▸ List.mem_append_left _ (List.mem_map_of_mem hp)
-  have hN : N ∈ negativesOf [m] := en ▸ List.mem_append_right _ (.head _)
   have hQ : ScopedMatches G0 (walkQ (P0 ++ (Bs.map (·.2)).flatten ++ level [m]) hist) :=
     walk_scoped (scoped_append hP (scoped_level (scoped_head (hyB.inScope _ (.head _))))) hw
       fun p hp => hyU.inScope _ (hNin p hp)
   have hyQ : Hygiene G0 (walkQ (P0 ++ (Bs.map (·.2)).flatten ++ level [m]) hist) (N :: post') :=
     hygiene_hist _ hist hw (en ▸ hyU)
-  -- the conditions walked before `N`, paired with the entries of the unit's conditions
-  have en' := en
-  rw [negativesOf_eq, List.map_eq_append_iff] at en'
-  obtain ⟨T1, T2', ht, eT1, eT2⟩ := en'
-  obtain ⟨t, T2, rfl, eN, -⟩ := List.map_eq_cons_iff.1 eT2
-  obtain ⟨hs1, h1, rfl⟩ := pair_up T1 hist eT1
-  rw [unit_feed ht hs1 h1]
-  -- what the unit needs
+  -- what the seed needs
   have hdist := distinct_of_hygieneN hy (.head _)
   have hnf := noForward_of_distinct (hy.inScope _ (.head _)) hdist
   have hdn := hdist.1
   rw [declared_append] at hdn
   have hpre := (List.nodup_append.1 hdn).1
-  have hneed := fun z => mem_needed (m := m) (post := post) (Bs.map (·.1)) [] (by simpa using hnf) z
-  have hclose : ∀ w, (w = m ∨ w ∈ needed m (Bs.map (·.1))) → ∀ q ∈ Bs.map (·.1), q ∉ needed m (Bs.map (·.1)) →
+  have hnfS : NoForward ([] ++ Bs.map (·.1) ++ S :: []) := by
+    have hnf' : NoForward (Bs.map (·.1) ++ m :: post) := by simpa using hnf
+    refine List.pairwise_append.2 ⟨(List.pairwise_append.1 hnf').1, List.pairwise_singleton _ _, fun a ha b hb => ?_⟩
+    rw [List.mem_singleton.1 hb]
+    have := (List.pairwise_append.1 hnf').2.2 a ha m (.head _)
+    simpa [Match.needs, hSn] using this
+  have hneed := fun z => mem_needed (m := S) (post := []) (Bs.map (·.1)) [] hnfS z
+  have hclose : ∀ w, (w = S ∨ w ∈ needed S (Bs.map (·.1))) → ∀ q ∈ Bs.map (·.1), q ∉ needed S (Bs.map (·.1)) →
       q.unknown.name ∉ usedInMatches [w] := by
     intro w hw q hq hqn hused
     have hqd : q.unknown.name ∉ declaredMatches [w] := fun hd => by
       rcases hw with rfl | hw
       · exact (List.nodup_append.1 hdn).2.2 _ (mem_declared.2 ⟨q, hq, name_declared q⟩) _
-          (by rw [show w :: post = [w] ++ post from rfl, declared_append]; exact List.mem_append_left _ hd) rfl
+          (by rw [show m :: post = [m] ++ post from rfl, declared_append]; exact List.mem_append_left _ (hSd _ hd)) rfl
       · exact hqn ((eq_of_nodup_flatMap (declared_flatMap _ ▸ hpre) hq (needed_sub hw) (name_declared q) hd) ▸ hw)
     have hn := needs_of_used hused hqd
     refine hqn ((hneed q).2 ⟨hq, ?_⟩)
     rcases hw with rfl | hw
     · exact .base hn
     · exact .step ((hneed w).1 hw).2 (by simp [needed_sub hw]) hn
-  have hkeep : ∀ q ∈ Bs.map (·.1), keep m (Bs.map (·.1)) q = false →
-      q ∉ needed m (Bs.map (·.1)) := fun q hq hk hn => by rw [(keep_iff hpre hq).2 hn] at hk; cases hk
-  -- the blocks the unit needs are scoped after the context, and the unit after them
-  obtain ⟨hK, hK2⟩ := kept_scoped (fun u => (declaredMatches (needed m (Bs.map (·.1)))).contains u.unknown.name) Bs
+  have hkeep : ∀ q ∈ Bs.map (·.1), keep S (Bs.map (·.1)) q = false →
+      q ∉ needed S (Bs.map (·.1)) := fun q hq hk hn => by rw [(keep_iff hpre hq).2 hn] at hk; cases hk
+  -- the blocks the seed needs are scoped after the context, and the unit's level after them
+  obtain ⟨hK, hK2⟩ := kept_scoped (fun u => (declaredMatches (needed S (Bs.map (·.1)))).contains u.unknown.name) Bs
     (G0 ++ names X) (G0 ++ names X) [] (scopedMatches_append.1 h.inScope).1 (fun x hx => .inl hx)
     (fun p hp T hT => block_ok (hu p hp) T hT)
     fun p hp hkp x hx => ⟨List.not_mem_nil, fun q hq hkq e => hclose p.1 (.inr ((keep_iff hpre (List.mem_map_of_mem hp)).1 hkp))
       q.1 (List.mem_map_of_mem hq) (hkeep _ (List.mem_map_of_mem hq) hkq) (e ▸ hx)⟩
   rw [← keep_eq hy hu] at hK hK2
-  have hm : ScopedMatches (G0 ++ names X ++ names ((P0 ++ (Bs.map (·.2)).flatten).filter
-      fun x => (declaredMatches (needed m (Bs.map (·.1)))).contains x.unknown.name)) [m] :=
-    scopedMatches_shrink [m] _ _ (scoped_head (scopedMatches_append.1 h.inScope).2) fun x hx hxA =>
-      (hK2 x hxA).resolve_right fun h' => h'.elim (fun h => absurd h List.not_mem_nil) fun ⟨q, hq, hkq, e⟩ =>
-        hclose m (.inl rfl) q.1 (List.mem_map_of_mem hq) (hkeep _ (List.mem_map_of_mem hq) hkq) (e ▸ hx)
-  -- the cut's base: the context, those blocks, the unit
   show CutOK G0 (walkQ (X ++ _ ++ level [m]) _) _ _ ∧ _
   generalize hKd : (P0 ++ (Bs.map (·.2)).flatten).filter
-    (fun x => (declaredMatches (needed m (Bs.map (·.1)))).contains x.unknown.name) = K at hK hm ⊢
+    (fun x => (declaredMatches (needed S (Bs.map (·.1)))).contains x.unknown.name) = K at hK hK2 ⊢
+  obtain ⟨hm, hNb⟩ := hT (G0 ++ names X ++ names K) fun x hx hxA =>
+    (hK2 x hxA).resolve_right fun h' => h'.elim (fun h => absurd h List.not_mem_nil) fun ⟨q, hq, hkq, e⟩ =>
+      hclose S (.inl rfl) q.1 (List.mem_map_of_mem hq) (hkeep _ (List.mem_map_of_mem hq) hkq) (e ▸ hx)
   have hassoc : ∀ x ∈ G0 ++ names X ++ names K, x ∈ G0 ++ names (X ++ K) := fun x hx => by
     simpa only [names_append, List.append_assoc] using hx
   have hB : ScopedMatches G0 (X ++ K ++ level [m]) :=
-    scoped_append (scoped_append h.ctx hK) (scopedMatches_mono _ _ _ hassoc (scoped_level hm))
-  have hNb : ∀ n ∈ negativesOf [m], ScopedMatches (G0 ++ names (X ++ K ++ level [m])) n := fun n hn =>
-    scopedMatches_mono _ _ _ (fun x hx => by simpa only [names_append, List.append_assoc] using hx)
-      (scoped_negativesOf hm hn)
-  have hsubF := (List.filter_sublist (p := fun q => t.fst.snd.contains q.fst.fst.fst) (l := hs1)).map
-    fun q => (q.fst.snd, q.snd)
-  have hE := walk_scoped hB (fun p hp => hw p (hsubF.subset hp)) fun p hp => hNb _ (hNin p (hsubF.subset hp))
+    scoped_append (scoped_append h.ctx hK) (scopedMatches_mono _ _ _ hassoc hm)
+  have hNb' : ∀ n ∈ N :: kept.map (·.1), ScopedMatches (G0 ++ names (X ++ K ++ level [m])) n := fun n hn =>
+    scopedMatches_mono _ _ _ (fun x hx => by simpa only [names_append, List.append_assoc] using hx) (hNb n hn)
+  have hE := walk_scoped hB (fun p hp => hw p (hk.subset hp)) fun p hp => hNb' _ (.tail _ (List.mem_map_of_mem hp))
   refine ⟨⟨Sub.walkQ ((hX.append (Sub.of_sublist ?_)).append (Sub.refl _)) (by simp [level_ne_nil])
-    (by simp [level_ne_nil]) hsubF, hE, scopedMatches_mono _ _ _ (fun x hx => ?_) (hNb N hN)⟩, hQ, hyQ⟩
+    (by simp [level_ne_nil]) hk, hE, scopedMatches_mono _ _ _ (fun x hx => ?_) (hNb' N (.head _))⟩, hQ, hyQ⟩
   · rw [← hKd, keep_eq hy hu]; exact sublist_flatMap (fun p : Match × List Match => p.2) List.filter_sublist
   · rw [names_walkQ]
     rcases List.mem_append.1 hx with hx | hx
     · exact List.mem_append_left _ hx
     · exact List.mem_append_right _ (List.mem_append_left _ hx)
+
+/-- **The cut of a unit's condition keeps what the condition names**, cut at
+what the condition depends on or at what its own paths need: it keeps some of
+the feed so far, it is scoped, and the condition is scoped after it. -/
+theorem LevelCtx.unit {G0 : List Name} {X P before : List Match} {m : Match} {post : List Match}
+    (h : LevelCtx G0 X P before (m :: post)) {hist : List (List Match × Option (List Match))} {N : List Match}
+    {post' : List (List Match)} (en : negativesOf [m] = hist.map (·.1) ++ N :: post') (hw : Walked hist)
+    {dep : Cutting} (hdep : dep ≠ .written) :
+    CutOK G0 (cutAt dep (walkCut (Cut.unit X P before m) hist) (walkQ (P ++ level [m]) hist) N)
+        (walkQ (P ++ level [m]) hist) N ∧
+      ScopedMatches G0 (walkQ (P ++ level [m]) hist) ∧ Hygiene G0 (walkQ (P ++ level [m]) hist) (N :: post') := by
+  have en' := en
+  rw [negativesOf_eq, List.map_eq_append_iff] at en'
+  obtain ⟨T1, T2', ht, eT1, eT2⟩ := en'
+  obtain ⟨t, T2, rfl, eN, -⟩ := List.map_eq_cons_iff.1 eT2
+  obtain ⟨hs1, h1, rfl⟩ := pair_up T1 hist eT1
+  have hsub := (List.filter_sublist (p := fun q => t.fst.snd.contains q.fst.fst.fst) (l := hs1)).map
+    fun q => (q.fst.snd, q.snd)
+  have hm : ScopedMatches (scopeAfter (G0 ++ names X) before) [m] := scoped_head (scopedMatches_append.1 h.inScope).2
+  have hNin : ∀ n ∈ N :: ((hs1.filter fun q => t.1.2.contains q.1.1.1).map (·.1.2)), n ∈ negativesOf [m] := by
+    intro n hn
+    rcases List.mem_cons.1 hn with rfl | hn
+    · exact en ▸ List.mem_append_right _ (.head _)
+    · obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hn
+      exact en ▸ List.mem_append_left _ (List.mem_map_of_mem (List.mem_map_of_mem (f := fun q => (q.fst.snd, q.snd))
+        (List.mem_filter.1 hq).1))
+  cases dep with
+  | written => exact absurd rfl hdep
+  | dependent =>
+    rw [cutAt, unit_feed ht hs1 h1]
+    refine h.unitBy en hw hsub rfl (fun _ h => h) fun A hA => ?_
+    have hmA := scopedMatches_shrink [m] _ A hm hA
+    refine ⟨scoped_level hmA, fun n hn => scoped_negativesOf hmA (hNin n ?_)⟩
+    simpa [List.map_map, Function.comp_def] using hn
+  | own =>
+    rw [cutAt, unit_ownFeed ht hs1 h1]
+    refine h.unitBy en hw hsub (S := Cut.seed m _) rfl (fun _ h => declared_seed hNin h) fun A hA => ?_
+    refine ⟨scopedMatches_shrink _ _ A (scoped_level hm) fun x hx hxs => hA x (used_seed (.inl hx)) hxs,
+      fun n hn => scopedMatches_shrink _ _ _ (scoped_negativesOf hm (hNin n ?_)) fun x hx hxs => ?_⟩
+    · simpa [List.map_map, Function.comp_def] using hn
+    · rcases List.mem_append.1 hxs with hxs | hxs
+      · exact List.mem_append_left _ (hA x (used_seed (.inr ⟨n, by simpa [List.map_map, Function.comp_def] using hn, hx⟩)) hxs)
+      · exact List.mem_append_right _ hxs
 
 /-- A restoration through a condition of a unit's cut starts where the level
 context holds. -/
@@ -469,13 +545,14 @@ theorem LevelCtx.restore {G0 : List Name} {E Q N : List Match} {post' : List (Li
     scoped_append h.cut (scoped_level h.cond),
     by simpa [names_append, List.append_assoc] using scoped_negativesOf h.cond hN'⟩
 
-/-- **Cut at what each condition depends on, each excluding feed covers its
-condition**, wherever the walk enters a level. -/
-theorem cutInv_dep (G0 : List Name) (G : Graph) (env : Env) : CutInv true G0 G env (LevelCtx G0) where
+/-- **Cut at what each condition depends on, or at what its own paths need,
+each excluding feed covers its condition**, wherever the walk enters a level. -/
+theorem cutInv_cut {dep : Cutting} (hdep : dep ≠ .written) (G0 : List Name) (G : Graph) (env : Env) :
+    CutInv dep G0 G env (LevelCtx G0) where
   step := LevelCtx.step
   next := LevelCtx.next
   unit h hist N post' en hw := by
-    obtain ⟨hok, hQ, hy⟩ := h.unit en hw
+    obtain ⟨hok, hQ, hy⟩ := h.unit en hw hdep
     exact ⟨hok.covers hQ (List.nodup_append.1 hy.nodup).1 fun x hx => hy.ordinary x (List.mem_append_left _ hx),
       fun N' hN' => LevelCtx.restore hok hQ hy hN'⟩
 
@@ -514,9 +591,10 @@ theorem hooked_of_sub {G0 : List Name} {F F' : List Match} (h : Sub F F') (hs : 
 
 /-- Each excluding feed of a level, cut at what its condition depends on, keeps
 some of the one cut as written, and declares each label once, at any depth. -/
-theorem excluding_partner {G0 : List Name} : ∀ (X P ms : List Match), LevelCtx G0 X P [] ms → Deep G0 P [ms] →
-    ∀ X', ∀ F ∈ levelFeeds true (fun _ => []) X P [] ms,
-      ∃ F' ∈ levelFeeds false (fun _ => []) X' P [] ms, Sub F F' ∧ ScopedMatches G0 F ∧ Deep G0 F []
+theorem excluding_partner {G0 : List Name} {dep : Cutting} (hdep : dep ≠ .written) :
+    ∀ (X P ms : List Match), LevelCtx G0 X P [] ms → Deep G0 P [ms] →
+    ∀ X', ∀ F ∈ levelFeeds dep (fun _ => []) X P [] ms,
+      ∃ F' ∈ levelFeeds .written (fun _ => []) X' P [] ms, Sub F F' ∧ ScopedMatches G0 F ∧ Deep G0 F []
   | X, P, ms, h, hD, X', F, hF => by
     obtain ⟨Bs, m, post, e, hu, hF⟩ := (mem_levelFeeds_dep _ _ _ _ _).1 hF
     rw [e] at h
@@ -524,16 +602,16 @@ theorem excluding_partner {G0 : List Name} : ∀ (X P ms : List Match), LevelCtx
     simp only [List.nil_append] at hF hm
     have hne : P ++ (Bs.map (·.2)).flatten ++ level [m] ≠ [] := by simp [level_ne_nil]
     obtain ⟨hist, N, post', en, hw, hF⟩ := (mem_negFeeds_dep _ _ _ hne F).1 hF
-    obtain ⟨hok, hQ, hy⟩ := hm.unit en hw
+    obtain ⟨hok, hQ, hy⟩ := hm.unit en hw hdep
     have hDQ : Deep G0 (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist) (N :: post') :=
       deep_hist _ hist hw (en ▸ deep_unit (deep_units P Bs hu (by rwa [e] at hD)))
     have hN : N ∈ negativesOf [m] := en ▸ List.mem_append_right _ (.head _)
-    have hin : ∀ F', (F' = cutAt false (walkCut (Cut.unit X' (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m) hist)
-        (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist) ++ level N ∨ ∃ ns' ∈ negativesOf N,
-          F' ∈ levelFeeds false (fun _ => []) (cutAt false (walkCut (Cut.unit X' (P ++ (Bs.map (·.2)).flatten)
-            (Bs.map (·.1)) m) hist) (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist) ++ level N)
+    have hin : ∀ F', (F' = cutAt .written (walkCut (Cut.unit X' (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m) hist)
+        (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist) N ++ level N ∨ ∃ ns' ∈ negativesOf N,
+          F' ∈ levelFeeds .written (fun _ => []) (cutAt .written (walkCut (Cut.unit X' (P ++ (Bs.map (·.2)).flatten)
+            (Bs.map (·.1)) m) hist) (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist) N ++ level N)
             (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m]) hist ++ level N) [] ns') →
-        F' ∈ levelFeeds false (fun _ => []) X' P [] ms := fun F' hF' =>
+        F' ∈ levelFeeds .written (fun _ => []) X' P [] ms := fun F' hF' =>
       (mem_levelFeeds_dep _ _ _ _ _).2 ⟨Bs, m, post, e, hu, by
         simpa using (mem_negFeeds_dep _ _ _ hne F').2 ⟨hist, N, post', en, hw, hF'⟩⟩
     rcases hF with rfl | ⟨N', hN', hF⟩
@@ -541,26 +619,27 @@ theorem excluding_partner {G0 : List Name} : ∀ (X P ms : List Match), LevelCtx
       exact ⟨_, hin _ (.inl rfl), hs, scoped_append hok.cut (scoped_level hok.cond),
         (deep_excluding hDQ).within (by simpa [cutAt] using hs.declared)⟩
     · have := restore_lt (e ▸ List.mem_append_right _ (.head _)) hN hN'
-      obtain ⟨F', hF', hs⟩ := excluding_partner _ _ N' (LevelCtx.restore hok hQ hy hN') (deep_restore hDQ hN') _ F hF
+      obtain ⟨F', hF', hs⟩ := excluding_partner hdep _ _ N' (LevelCtx.restore hok hQ hy hN') (deep_restore hDQ hN') _ F hF
       exact ⟨F', hin _ (.inr ⟨N', hN', hF'⟩), hs⟩
 termination_by _ _ ms => sizeOf ms
 
 /-- Each feed of a level and the levels after it, cut at what each condition
 depends on, keeps some of one cut as written, and declares each label once, at
 any depth. -/
-theorem walk_partner {G0 : List Name} : ∀ (segs : List (List Match)) (X X' P ms : List Match), LevelCtx G0 X P [] ms →
+theorem walk_partner {G0 : List Name} {dep : Cutting} (hdep : dep ≠ .written) :
+    ∀ (segs : List (List Match)) (X X' P ms : List Match), LevelCtx G0 X P [] ms →
     Hygiene G0 P [ms ++ segs.flatten] → Deep G0 P [ms ++ segs.flatten] →
-    ∀ F ∈ levelFeeds true (segK true (fun P => [P]) segs) X P [] ms,
-      ∃ F' ∈ levelFeeds false (segK false (fun P => [P]) segs) X' P [] ms, Sub F F' ∧ ScopedMatches G0 F ∧ Deep G0 F []
+    ∀ F ∈ levelFeeds dep (segK dep (fun P => [P]) segs) X P [] ms,
+      ∃ F' ∈ levelFeeds .written (segK .written (fun P => [P]) segs) X' P [] ms, Sub F F' ∧ ScopedMatches G0 F ∧ Deep G0 F []
   | segs, X, X', P, ms, h, hy, hD, F, hF => by
-    rcases (levelFeeds_mem true _ X P [] ms F).1 hF with hF | ⟨B, hB, hF⟩
-    · obtain ⟨F', hF', hs⟩ := excluding_partner X P ms h (deep_prefix hD) X' F hF
-      exact ⟨F', (levelFeeds_mem false _ X' P [] ms F').2 (.inl hF'), hs⟩
+    rcases (levelFeeds_mem dep _ X P [] ms F).1 hF with hF | ⟨B, hB, hF⟩
+    · obtain ⟨F', hF', hs⟩ := excluding_partner hdep X P ms h (deep_prefix hD) X' F hF
+      exact ⟨F', (levelFeeds_mem .written _ X' P [] ms F').2 (.inl hF'), hs⟩
     have hyB := hygiene_comp hy hB
     have hDB := deep_comp hD hB
-    have hin : ∀ F', F' ∈ segK false (fun P => [P]) segs (P ++ B) →
-        F' ∈ levelFeeds false (segK false (fun P => [P]) segs) X' P [] ms :=
-      fun F' hF' => (levelFeeds_mem false _ X' P [] ms F').2 (.inr ⟨B, hB, hF'⟩)
+    have hin : ∀ F', F' ∈ segK .written (fun P => [P]) segs (P ++ B) →
+        F' ∈ levelFeeds .written (segK .written (fun P => [P]) segs) X' P [] ms :=
+      fun F' hF' => (levelFeeds_mem .written _ X' P [] ms F').2 (.inr ⟨B, hB, hF'⟩)
     obtain ⟨Bs, e, hu, rfl⟩ := (mem_levelComp ms B).1 hB
     have hB' := LevelCtx.steps (rest := []) Bs (by simpa [e] using h) hu
     match segs, hF, hin with
@@ -570,7 +649,7 @@ theorem walk_partner {G0 : List Name} : ∀ (segs : List (List Match)) (X X' P m
         hF ▸ hDB.within (by simp [declaredMatches, Within.refl])⟩
     | ms' :: segs', hF, hin =>
       rw [List.flatten_cons] at hyB hDB
-      obtain ⟨F', hF', hs⟩ := walk_partner segs' _ _ _ ms' (hB'.next hyB) hyB hDB F hF
+      obtain ⟨F', hF', hs⟩ := walk_partner hdep segs' _ _ _ ms' (hB'.next hyB) hyB hDB F hF
       exact ⟨F', hin F' hF', hs⟩
 termination_by segs => segs.length
 
@@ -585,23 +664,24 @@ theorem RootedOnce.of_sub {G0 : List Name} {F F' : List Match} (h : Sub F F') (h
       exact (hasPath_paths m).1 (e ▸ (hasPath_paths m').2 (h'.1.2 m' hm'))⟩,
     h.names.nodup h'.2.1, fun x hx => h'.2.2 x (h.names.subset hx)⟩
 
-/-- **Each dependent feed keeps some of a feed cut as written**, is scoped, and
-declares each label once, at any depth, none a given. -/
-theorem dependent_partner {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+/-- **Each feed cut at what its condition depends on, or at what its own
+paths need, keeps some of a feed cut as written**, is scoped, and declares
+each label once, at any depth, none a given. -/
+theorem cut_partner {dep : Cutting} (hdep : dep ≠ .written) {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) :
-    ∀ F ∈ levelFeeds true (projectionFeeds true s.projection) [] [] [] s.matchList,
-      ∃ F' ∈ levelFeeds false (projectionFeeds false s.projection) [] [] [] s.matchList,
+    ∀ F ∈ levelFeeds dep (projectionFeeds dep s.projection) [] [] [] s.matchList,
+      ∃ F' ∈ levelFeeds .written (projectionFeeds .written s.projection) [] [] [] s.matchList,
         Sub F F' ∧ ScopedMatches (s.given.map (·.name)) F ∧ Deep (s.given.map (·.name)) F [] := fun F hF => by
-  obtain ⟨y, hy, hF⟩ := (mem_walk true s F).1 hF
+  obtain ⟨y, hy, hF⟩ := (mem_walk dep s F).1 hF
   have hyg := hygiene_top (hwf _ (segment_descendant hy)) (hd _ (segment_descendant hy))
-  obtain ⟨F', hF', hs⟩ := walk_partner y.1 [] [] [] s.matchList (LevelCtx.top hyg) (by simpa using hyg)
+  obtain ⟨F', hF', hs⟩ := walk_partner hdep y.1 [] [] [] s.matchList (LevelCtx.top hyg) (by simpa using hyg)
     (by simpa using hyg.deep) F hF
-  exact ⟨F', (mem_walk false s F').2 ⟨y, hy, hF'⟩, hs⟩
+  exact ⟨F', (mem_walk .written s F').2 ⟨y, hy, hF'⟩, hs⟩
 
 /-- Cut as written, every feed of a specification is rooted once. -/
 theorem walk_rootedOnce {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList) :
-    ∀ F ∈ levelFeeds false (projectionFeeds false s.projection) [] [] [] s.matchList,
+    ∀ F ∈ levelFeeds .written (projectionFeeds .written s.projection) [] [] [] s.matchList,
       RootedOnce (s.given.map (·.name)) F := fun F hF => by
   obtain ⟨x, hx, hFx⟩ := (mem_walk_false s F).1 hF
   have hdx := mem_descendants hx
@@ -609,19 +689,34 @@ theorem walk_rootedOnce {s : Specification} (hwf : ∀ d ∈ s.descendants, Well
 
 variable {g : Graph} {B : List Fact}
 
-/-- **The dependent cut covers each descendant**: under
-`dependentFeeds_cover`'s hypotheses, givens aside, every descendant has on `g`
-the solutions it has on `g ++ B`. -/
-theorem dependentFeeds_descendants {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+/-- **The dependent cut, or the own-paths cut, covers each descendant**:
+under `dependentFeeds_cover`'s hypotheses, givens aside, every descendant has
+on `g` the solutions it has on `g ++ B`. -/
+theorem cutFeeds_descendants {dep : Cutting} (hdep : dep ≠ .written) {s : Specification}
+    (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList)
     (hf : Fresh g B) {env : Env} (henv : Settled B env)
-    (hdel : ∀ id ∈ deliver (dependentFeeds s) (g ++ B) env, Outside B id) :
+    (hdel : ∀ id ∈ deliver (buildFeedsBy dep s) (g ++ B) env, Outside B id) :
     ∀ d ∈ s.descendants, ∀ σ, σ ∈ evalMatches g env d.matchList ↔ σ ∈ evalMatches (g ++ B) env d.matchList := by
   have hy0 := segment_descendant (s := s) (by rw [Projection.segments]; exact List.mem_cons_self ..)
-  refine feedsBy_descendants hwf hd hf henv (cutInv_dep _ _ _)
+  refine feedsBy_descendants hwf hd hf henv (cutInv_cut hdep _ _ _)
     (LevelCtx.top (hygiene_top (hwf _ hy0) (hd _ hy0))) (fun F hF => ?_) hdel
-  obtain ⟨F', hF', hsub, hsc, -⟩ := dependent_partner hwf hd F hF
+  obtain ⟨F', hF', hsub, hsc, -⟩ := cut_partner hdep hwf hd F hF
   exact (walk_rootedOnce hwf hd hr F' hF').of_sub hsub hsc
+
+/-- The feeds cut at what each condition depends on, or at what its own paths
+need, cover the read, under `dependentFeeds_cover`'s hypotheses. -/
+theorem cutFeeds_cover {dep : Cutting} (hdep : dep ≠ .written) {s : Specification}
+    (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList)
+    (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    (hgiv : ∀ l ∈ s.given, g.has env l = true) (hdel : ∀ id ∈ deliver (buildFeedsBy dep s) (g ++ B) env, Outside B id) :
+    ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := by
+  have hgivG : ∀ l ∈ s.given, (g ++ B).has env l = true := fun l hl => (has_settled henv l).symm ▸ hgiv l hl
+  intro r
+  simp only [Specification.Reads, List.all_eq_true.mpr hgiv, List.all_eq_true.mpr hgivG, true_and]
+  exact reads_congr _ _ _ (fun x hx => hd _ (mem_descendants hx))
+    (fun x hx => cutFeeds_descendants hdep hwf hd hr hf henv hdel _ (mem_descendants hx)) r
 
 /-- **The dependent cut covers the read.** A replica `g` that holds the givens
 and every fact the dependent feeds deliver on the replicator's graph `g ++ B`,
@@ -633,23 +728,41 @@ theorem dependentFeeds_cover {s : Specification} (hwf : ∀ d ∈ s.descendants,
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList)
     (hf : Fresh g B) {env : Env} (henv : Settled B env)
     (hgiv : ∀ l ∈ s.given, g.has env l = true) (hdel : ∀ id ∈ deliver (dependentFeeds s) (g ++ B) env, Outside B id) :
-    ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := by
-  have hgivG : ∀ l ∈ s.given, (g ++ B).has env l = true := fun l hl => (has_settled henv l).symm ▸ hgiv l hl
-  intro r
-  simp only [Specification.Reads, List.all_eq_true.mpr hgiv, List.all_eq_true.mpr hgivG, true_and]
-  exact reads_congr _ _ _ (fun x hx => hd _ (mem_descendants hx))
-    (fun x hx => dependentFeeds_descendants hwf hd hr hf henv hdel _ (mem_descendants hx)) r
+    ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r :=
+  cutFeeds_cover (by decide) hwf hd hr hf henv hgiv hdel
 
-/-- **No feed of a tier, cut at what each condition depends on, is a
-product**: each keeps some of a feed cut as written, scoped, and so is hooked
-as that one is (`tierBy_linked`). -/
+/-- **The own-paths cut covers the read** (jinaga-spec#165 T16): under
+`dependentFeeds_cover`'s hypotheses, for the feeds cut at what each
+condition's own paths need (`ownFeeds`). -/
+theorem ownFeeds_cover {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList)
+    (hf : Fresh g B) {env : Env} (henv : Settled B env)
+    (hgiv : ∀ l ∈ s.given, g.has env l = true) (hdel : ∀ id ∈ deliver (ownFeeds s) (g ++ B) env, Outside B id) :
+    ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r :=
+  cutFeeds_cover (by decide) hwf hd hr hf henv hgiv hdel
+
+/-- **No feed of a tier, cut at what each condition depends on or at what its
+own paths need, is a product**: each keeps some of a feed cut as written,
+scoped, and so is hooked as that one is (`tierBy_linked`). -/
+theorem tierBy_cut_linked {dep : Cutting} (hdep : dep ≠ .written) {several forks : Bool} {s : Specification}
+    (hc : s.TierBy several forks)
+    (hwf : ∀ d ∈ s.descendants, WellFormed d) (hd : ∀ d ∈ s.descendants, DistinctLabels d) :
+    ∀ f ∈ buildFeedsBy dep s, Linked (level f.matchList) := fun f hf => by
+  refine Hooked.linked ?_
+  rw [level, flatten_shape (buildFeedsBy_feedShape dep s f hf), hooked_paths]
+  obtain ⟨F, hF, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hf).1
+  obtain ⟨F', hF', hsub, hsc, -⟩ := cut_partner hdep hwf hd F hF
+  exact hooked_of_sub hsub hsc (walk_rootedOnce hwf hd (tierBy_rooted hc) F' hF').2.2 (tierBy_walk_hooked hc F' hF')
+
+/-- **No dependent feed of a tier is a product.** -/
 theorem tierBy_dependent_linked {several forks : Bool} {s : Specification} (hc : s.TierBy several forks)
     (hwf : ∀ d ∈ s.descendants, WellFormed d) (hd : ∀ d ∈ s.descendants, DistinctLabels d) :
-    ∀ f ∈ dependentFeeds s, Linked (level f.matchList) := fun f hf => by
-  refine Hooked.linked ?_
-  rw [level, flatten_shape (buildFeedsBy_feedShape true s f hf), hooked_paths]
-  obtain ⟨F, hF, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hf).1
-  obtain ⟨F', hF', hsub, hsc, -⟩ := dependent_partner hwf hd F hF
-  exact hooked_of_sub hsub hsc (walk_rootedOnce hwf hd (tierBy_rooted hc) F' hF').2.2 (tierBy_walk_hooked hc F' hF')
+    ∀ f ∈ dependentFeeds s, Linked (level f.matchList) := tierBy_cut_linked (by decide) hc hwf hd
+
+/-- **No feed of a tier cut at what each condition's own paths need is a
+product** (jinaga-spec#165 T16). -/
+theorem tierBy_own_linked {several forks : Bool} {s : Specification} (hc : s.TierBy several forks)
+    (hwf : ∀ d ∈ s.descendants, WellFormed d) (hd : ∀ d ∈ s.descendants, DistinctLabels d) :
+    ∀ f ∈ ownFeeds s, Linked (level f.matchList) := tierBy_cut_linked (by decide) hc hwf hd
 
 end JinagaSpec

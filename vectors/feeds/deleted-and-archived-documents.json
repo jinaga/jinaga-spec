@@ -302,6 +302,79 @@
              "labelRight": "d2"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "ownFeeds":
+  [{"text":
+    "(g: Group) {\n    d1: Document [\n        d1->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d1\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Deleted", "name": "x"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d1"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    d2: Document [\n        d2->group: Group = g\n    ]\n    y: Archived [\n        y->document: Document = d2\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d2"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Archived", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d2"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    d1: Document [\n        d1->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d1\n            ]\n        }\n    ]\n    d2: Document [\n        d2->group: Group = g\n        !E {\n            y: Archived [\n                y->document: Document = d2\n            ]\n        }\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d1"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Document", "name": "d2"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Archived", "name": "y"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d2"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "hosted": true,
   "feeds":
   [{"text":

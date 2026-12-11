@@ -778,7 +778,7 @@ theorem Specification.canonOrder_erase (s : Specification) : s.erase.canonOrder 
   rw [spreadSpec_of_erase]
   simp only [Specification.erase, canonProjection_erase]
 
-theorem buildFeeds_erase (s : Specification) : buildFeeds s.erase = buildFeeds s := buildFeedsBy_erase false s
+theorem buildFeeds_erase (s : Specification) : buildFeeds s.erase = buildFeeds s := buildFeedsBy_erase .written s
 
 theorem Specification.Apart.erase {s : Specification} (hs : s.Apart) : s.erase.Apart := by
   refine ⟨Specification.wellFormed_erase hs.1, fun d hd' => ?_, hs.2.2⟩

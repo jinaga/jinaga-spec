@@ -309,6 +309,145 @@
              "labelRight": "z"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "ownFeeds":
+  [{"text":
+    "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n    x: Assigned [\n        x->item: Item = a\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Item", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Assigned", "name": "x"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n    y: Closed [\n        y->item: Item = a\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Item", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Closed", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    a: Item [\n        a->group: Group = g\n        !E {\n            x: Assigned [\n                x->item: Item = a\n            ]\n        }\n        !E {\n            y: Closed [\n                y->item: Item = a\n            ]\n        }\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Item", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Assigned", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+             "labelRight": "a"}]}],
+         "exists": false},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Closed", "name": "y"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+             "labelRight": "a"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n    y: Closed [\n        y->item: Item = a\n    ]\n    z: Review [\n        z->closed: Closed = y\n    ]\n    w: Retracted [\n        w->review: Review = z\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Item", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Closed", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Review", "name": "z"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Closed", "name": "closed"}],
+         "labelRight": "y"}]},
+      {"unknown": {"type": "Retracted", "name": "w"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Review", "name": "review"}],
+         "labelRight": "z"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    a: Item [\n        a->group: Group = g\n        !E {\n            x: Assigned [\n                x->item: Item = a\n            ]\n        }\n    ]\n    y: Closed [\n        y->item: Item = a\n    ]\n    z: Review [\n        z->closed: Closed = y\n        !E {\n            w: Retracted [\n                w->review: Review = z\n            ]\n        }\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Item", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Assigned", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+             "labelRight": "a"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Closed", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Review", "name": "z"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Closed", "name": "closed"}],
+         "labelRight": "y"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Retracted", "name": "w"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Review", "name": "review"}],
+             "labelRight": "z"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "hosted": true,
   "feeds":
   [{"text":

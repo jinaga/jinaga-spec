@@ -33,6 +33,8 @@
 //    (option B: placed, then cut so), and, for a vector with its conditions
 //    written on other matches (`moved`), the two writings' feeds have the same
 //    keys placed (`movedSameKeys`) and unplaced (`movedSameKeysUnplaced`).
+//    With PORT, its `ownFeedsOf` makes the vector's `ownFeeds`: cut at what
+//    each condition's own paths need (jinaga-spec#165 T16, a candidate).
 import { deepStrictEqual } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -185,7 +187,7 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
     // (`built`): a walk that builds every one and then filters does not.
     if (strict) {
         implementation.counter.built = 0;
-        for (const _ of implementation.walk(false, withDistinctLabels(structuredClone(v.specification)))) { /* count */ }
+        for (const _ of implementation.walk("written", withDistinctLabels(structuredClone(v.specification)))) { /* count */ }
         if (implementation.counter.built !== v.expected.built) {
             failures++;
             console.log(`FAIL ${v.name}: the walk builds ${implementation.counter.built} partial feeds, expected ${v.expected.built}`);
@@ -209,6 +211,9 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
         const dependent = (s: any) => normalize(implementation.dependentFeedsOf(withDistinctLabels(structuredClone(s))));
         try { deepStrictEqual(dependent(v.specification), normalize(v.expected.dependentFeeds.map((f: any) => f.specification))); }
         catch { failures++; console.log(`FAIL ${v.name}: dependent feeds differ from the vector's`); }
+        const own = (s: any) => normalize(implementation.ownFeedsOf(withDistinctLabels(structuredClone(s))));
+        try { deepStrictEqual(own(v.specification), normalize(v.expected.ownFeeds.map((f: any) => f.specification))); }
+        catch { failures++; console.log(`FAIL ${v.name}: own-paths feeds differ from the vector's`); }
         if (v.expected.reordered !== undefined) {
             const written = (s: any) => normalize(implementation.buildFeeds(structuredClone(s)));
             if (sameKeys(dependent(v.specification), dependent(v.expected.reordered)) !== v.expected.reorderedSameKeys ||

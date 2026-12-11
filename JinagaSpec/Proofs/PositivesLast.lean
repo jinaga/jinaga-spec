@@ -216,7 +216,7 @@ mutual
   /-- Cut as written, a level's feeds are the same with its positive
   conditions moved last. -/
   theorem levelFeeds_posLast (k : List Match → List (List Match)) :
-      ∀ X X' P before before' ms, levelFeeds false k X P before (posLastIn ms) = levelFeeds false k X' P before' ms
+      ∀ X X' P before before' ms, levelFeeds .written k X P before (posLastIn ms) = levelFeeds .written k X' P before' ms
     | X, X', P, before, before', [] => by simp [posLastIn, levelFeeds]
     | X, X', P, before, before', m :: rest => by
       have ih := fun Q => levelFeeds_posLast k X X' Q (before ++ posLastIn [m]) (before' ++ [m]) rest
@@ -227,19 +227,19 @@ mutual
   decreasing_by level_decreasing
 
   theorem negFeeds_posLast (k : List Match → List (List Match)) :
-      ∀ c c' Q negs, negFeeds false k c Q (negs.map posLastIn) = negFeeds false k c' Q negs
+      ∀ c c' Q negs, negFeeds .written k c Q (negs.map posLastIn) = negFeeds .written k c' Q negs
     | c, c', Q, [] => by simp [negFeeds]
     | c, c', Q, ns :: rest => by
       have ihr := fun c c' Q => negFeeds_posLast k c c' Q rest
       have ihl := fun ns' (_ : ns' ∈ negativesOf ns) =>
-        levelFeeds_posLast (fun Q' => negFeeds false k (c'.next ns (some (Q'.drop Q.length))) Q' rest)
+        levelFeeds_posLast (fun Q' => negFeeds .written k (c'.next ns (some (Q'.drop Q.length))) Q' rest)
           (Q ++ level ns) (Q ++ level ns) (Q ++ level ns) [] [] ns'
       rw [List.map_cons, negFeeds_false, negFeeds_false, level_posLastIn, ihr _ (c'.next ns none),
-        flatMap_attach_val (F := fun ns' => levelFeeds false _ _ _ _ ns'),
-        flatMap_attach_val (F := fun ns' => levelFeeds false _ _ _ _ ns'), negativesOf_posLastIn, List.flatMap_map]
+        flatMap_attach_val (F := fun ns' => levelFeeds .written _ _ _ _ ns'),
+        flatMap_attach_val (F := fun ns' => levelFeeds .written _ _ _ _ ns'), negativesOf_posLastIn, List.flatMap_map]
       refine congrArg (_ :: _ ++ ·) (flatMap_congr fun ns' h => ?_)
       rw [← ihl ns' h]
-      exact congrArg (levelFeeds false · _ _ _ _) (funext fun Q' => ihr _ _ Q')
+      exact congrArg (levelFeeds .written · _ _ _ _) (funext fun Q' => ihr _ _ Q')
   termination_by _ _ _ negs => (maxSize negs, negs.length)
   decreasing_by neg_decreasing
 end
@@ -255,7 +255,7 @@ theorem posLastProjection_children : ∀ p : Projection,
       cases c <;> simp [posLastComponents, ih]
 
 theorem projectionFeeds_posLast : ∀ (p : Projection) (P : List Match),
-    projectionFeeds false (posLastProjection p) P = projectionFeeds false p P
+    projectionFeeds .written (posLastProjection p) P = projectionFeeds .written p P
   | p, P => by
     rw [projectionFeeds_eq, projectionFeeds_eq, posLastProjection_children, List.flatMap_map]
     refine congrArg (_ :: ·) (flatMap_congr fun c hc => ?_)

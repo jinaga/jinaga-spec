@@ -228,6 +228,52 @@
          "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
          "labelRight": "g"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "ownFeeds":
+  [{"text":
+    "(g: Group) {\n    d: E2 [\n        d->group: Group = g\n    ]\n    x: E3 [\n        x->e2: E2 = d\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "E2", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "E3", "name": "x"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "E2", "name": "e2"}],
+         "labelRight": "d"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    d: E2 [\n        d->group: Group = g\n        !E {\n            x: E3 [\n                x->e2: E2 = d\n            ]\n        }\n    ]\n    t: E1 [\n        t->group: Group = g\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "E2", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "E3", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "E2", "name": "e2"}],
+             "labelRight": "d"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "E1", "name": "t"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "hosted": true,
   "feeds":
   [{"text":

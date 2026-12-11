@@ -100,6 +100,32 @@
          "labelRight": "t"}]}],
      "given":
      [{"label": {"type": "Project", "name": "p"}, "conditions": []}]}}],
+  "ownFeeds":
+  [{"text":
+    "(p: Project) {\n    t: Task [\n        t->project: Project = p\n    ]\n    c1: Comment [\n        c1->task: Task = t\n    ]\n    c2: Comment [\n        c2->task: Task = t\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Task", "name": "t"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"}]},
+      {"unknown": {"type": "Comment", "name": "c1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Task", "name": "task"}],
+         "labelRight": "t"}]},
+      {"unknown": {"type": "Comment", "name": "c2"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Task", "name": "task"}],
+         "labelRight": "t"}]}],
+     "given":
+     [{"label": {"type": "Project", "name": "p"}, "conditions": []}]}}],
   "hosted": true,
   "feeds":
   [{"text":

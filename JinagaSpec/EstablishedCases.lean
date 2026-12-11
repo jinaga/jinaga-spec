@@ -399,19 +399,6 @@ def catalog (productFirst : Bool) : Specification :=
     notExists [unknown "x" "Discontinued" [path [r "product" "Product"] "t"]]]
   spec [("s", "Store"), ("c", "Customer")] (if productFirst then [t, l] else [l, t]) (fact "t")
 
-/-- Team alerts (T14 example 2): an organization's projects, the user's
-teams, the team's assignment to the project, and the team's alerts, unless
-resolved for the project, unless retracted. The resolution names the project
-and the alert, both unknowns, and is on its earliest binder already. -/
-def teamAlerts : Specification :=
-  spec [("o", "Organization"), ("u", "User")]
-    [unknown "p" "Project" [path [r "organization" "Organization"] "o"],
-     unknown "t" "Team" [path [r "lead" "User"] "u"],
-     unknown "z" "Assignment" [path [r "team" "Team"] "t", path [r "project" "Project"] "p"],
-     unknown "m" "Alert" [path [r "team" "Team"] "t",
-       notExists [unknown "d" "Resolution" [path [r "alert" "Alert"] "m", path [r "project" "Project"] "p"]],
-       notExists [unknown "c" "Retraction" [path [r "alert" "Alert"] "m"]]]]
-    (fact "m")
 end Placement
 
 def establishedCases : List EstablishedCase := [

@@ -264,6 +264,7 @@
           "exists": false}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "ownReadAdmitted": false,
  "name": "read-restorable-twelve",
  "establishedFeedsText":
  ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x1: Deleted1 [\n        x1->document: Document = d\n    ]\n}\n",

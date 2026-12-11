@@ -90,7 +90,7 @@ mutual
       simp only [Component.eraseList, renameComponents, renameComponent, renameComponents_erase]
 end
 
-theorem Projection.projectionFeeds_erase (dep : Bool) :
+theorem Projection.projectionFeeds_erase (dep : Cutting) :
     ∀ (p : Projection) (P : List Match), projectionFeeds dep p.erase P = projectionFeeds dep p P
   | p, P => by
     rw [projectionFeeds, projectionFeeds]
@@ -140,7 +140,7 @@ theorem Specification.collapsed_erase (s : Specification) : s.erase.collapsed = 
   rw [Specification.collapsed, Specification.collapsed, withDistinctLabels_erase, Specification.collapse_erase]
 
 /-- Feeds, either cut, ignore fact, field and hash projections. -/
-theorem buildFeedsBy_erase (dep : Bool) (s : Specification) : buildFeedsBy dep s.erase = buildFeedsBy dep s := by
+theorem buildFeedsBy_erase (dep : Cutting) (s : Specification) : buildFeedsBy dep s.erase = buildFeedsBy dep s := by
   have h := funext (Projection.projectionFeeds_erase dep s.projection)
   simp only [buildFeedsBy, Specification.erase, h]; rfl
 

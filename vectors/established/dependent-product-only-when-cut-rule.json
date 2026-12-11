@@ -358,6 +358,7 @@
   "given":
   [{"label": {"type": "G1", "name": "g1"}, "conditions": []},
    {"label": {"type": "G2", "name": "g2"}, "conditions": []}]},
+ "ownReadAdmitted": true,
  "name": "dependent-product-only-when-cut-rule",
  "establishedFeedsText":
  ["(g1: G1, g2: G2) {\n    a: A [\n        a->g1: G1 = g1\n    ]\n    y: Y [\n        y->g2: G2 = g2\n    ]\n    m: M [\n        m->y: Y = y\n    ]\n    d: D [\n        d->m: M = m\n        d->a: A = a\n    ]\n}\n",

@@ -252,6 +252,7 @@
           "labelRight": "a"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "ownReadAdmitted": true,
  "name": "repeated-condition-reordered",
  "establishedFeedsText":
  ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    a: A [\n        a->doc: Document = d\n    ]\n    b: B [\n        b->doc: Document = d\n        b->a: A = a\n    ]\n}\n",

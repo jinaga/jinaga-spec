@@ -190,6 +190,7 @@
           "exists": false}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "ownReadAdmitted": true,
  "name": "read-shared-restorations",
  "established": 21,
  "description":

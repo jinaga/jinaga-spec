@@ -155,7 +155,11 @@ const holdersOf = (matches: Match[]): [string, string[]][] => {
  * restoration added.
  */
 type State = [string, Match[], Match[] | undefined];
-type Cut = { base: Match[]; holders: [string, string[]][]; states: State[] };
+type Cut = {
+    base: Match[]; holders: [string, string[]][]; states: State[];
+    /** The unit the cut is of, and the base the cut has if the unit needed only what `seed` needs (`Cut.host`, `Cut.baseOf`). */
+    host: Match; baseOf: (seed: Match) => Match[];
+};
 
 /** A condition's state, on what an excluding feed holds so far (`Cut.state`). */
 const cutState = (feed: Match[], [, ns, restored]: State): Match[] =>
@@ -171,9 +175,41 @@ const cutFeed = (c: Cut): Match[] => {
     return c.states.filter(([h]) => around.includes(h)).reduce(cutState, c.base);
 };
 
+/**
+ * The unit `m` as an excluding feed at one of its conditions holds it, cut at
+ * what that condition's own paths need (`Cut.seed`, jinaga-spec#165 T16): the
+ * path conditions of the unit's matches, and the negative conditions `ns`.
+ */
+const cutSeed = (m: Match, ns: Match[][]): Match => ({
+    unknown: m.unknown,
+    conditions: [...level([m]).flatMap(x => x.conditions), ...ns.map((matches): Condition => ({ type: "existential", exists: false, matches }))]
+});
+
+/**
+ * What the excluding feed at the condition `N` holds before its level, cut at
+ * what the condition's own paths need (`Cut.ownFeed`, a candidate): the base at
+ * what the unit's paths, `N` and the conditions whose states it holds need.
+ */
+const cutOwnFeed = (c: Cut, N: Match[]): Match[] => {
+    const around = (c.holders[0] ?? ["", []])[1];
+    const kept = c.states.filter(([h]) => around.includes(h));
+    return kept.reduce(cutState, c.baseOf(cutSeed(c.host, [N, ...kept.map(([, ns]) => ns)])));
+};
+
 /** The cut after the next condition, in the state `restored` (`Cut.next`). */
 const cutNext = (c: Cut, ns: Match[], restored: Match[] | undefined): Cut =>
-    ({ base: c.base, holders: c.holders.slice(1), states: [...c.states, [(c.holders[0] ?? ["", []])[0], ns, restored]] });
+    ({ ...c, holders: c.holders.slice(1), states: [...c.states, [(c.holders[0] ?? ["", []])[0], ns, restored]] });
+
+/**
+ * Where an excluding feed is cut (`Cutting`): at the whole feed so far, as
+ * written; at what its condition depends on; or at what its condition's own
+ * paths need (a candidate, jinaga-spec#165 T16).
+ */
+export type Cutting = "written" | "dependent" | "own";
+
+/** The excluding feed at `ns` before its level (`cutAt`). */
+const cutAt = (dep: Cutting, c: Cut, Q: Match[], ns: Match[]): Match[] =>
+    dep === "written" ? Q : dep === "dependent" ? cutFeed(c) : cutOwnFeed(c, ns);
 
 /*
  * The walk (`levelWalk`, `negWalk`, `projectionWalk`, JinagaSpec/Walk.lean):
@@ -183,9 +219,10 @@ const cutNext = (c: Cut, ns: Match[], restored: Match[] | undefined): Cut =>
  * says whether it can add a feed that walks one. It makes the feeds in the
  * same order (`walkFeeds_eq`).
  *
- * `dependent` says where an excluding feed is cut (jinaga-spec#156). With
- * `dependent` (`dependentFeeds`, not yet used by reads), it is cut at what its
- * condition depends on: the level's
+ * `dependent` says where an excluding feed is cut (`Cutting`, jinaga-spec#156).
+ * With "own" (`ownFeeds`, jinaga-spec#165 T16, a candidate), it is cut at what
+ * its condition's own paths need (`cutOwnFeed`). With "dependent"
+ * (`dependentFeeds`), it is cut at what its condition depends on: the level's
  * context `X` (a child specification's parent feed whole, or the excluding
  * feed a restoration goes on from), the matches before the unit that it needs
  * (`needed`) with every condition's state, the unit's matches, and the states
@@ -203,21 +240,24 @@ type Walk = (feed: Match[]) => Generator<Match[]>;
  */
 export const counter = { built: 0 };
 
-function* levelWalk(dependent: boolean, k: Walk, kg: boolean, X: Match[], P: Match[], before: Match[], matches: Match[]): Generator<Match[]> {
+function* levelWalk(dependent: Cutting, k: Walk, kg: boolean, X: Match[], P: Match[], before: Match[], matches: Match[]): Generator<Match[]> {
     if (matches.length === 0) { yield* k(P); return; }
     const [m, ...rest] = matches;
     counter.built++;
-    const keep = needed(m, before).flatMap(h => declaredMatches([h]));
-    const cut: Cut = { base: [...X, ...P.filter(x => keep.includes(x.unknown.name)), ...level([m])], holders: holdersOf([m]), states: [] };
+    const baseOf = (seed: Match): Match[] => {
+        const keep = needed(seed, before).flatMap(h => declaredMatches([h]));
+        return [...X, ...P.filter(x => keep.includes(x.unknown.name)), ...level([m])];
+    };
+    const cut: Cut = { base: baseOf(m), holders: holdersOf([m]), states: [], host: m, baseOf };
     yield* negWalk(dependent, Q => levelWalk(dependent, k, kg, X, Q, [...before, m], rest), kg || deepWalks(rest), cut, [...P, ...level([m])], negativesOf([m]));
 }
 
-function* negWalk(dependent: boolean, k: Walk, kg: boolean, c: Cut, Q: Match[], negs: Match[][]): Generator<Match[]> {
+function* negWalk(dependent: Cutting, k: Walk, kg: boolean, c: Cut, Q: Match[], negs: Match[][]): Generator<Match[]> {
     if (negs.length === 0) { yield* k(Q); return; }
     const [ns, ...rest] = negs;
     const after = kg || rest.some(deepWalks);
     const lvl = level(ns);
-    const E = [...(dependent ? cutFeed(c) : Q), ...lvl];
+    const E = [...cutAt(dependent, c, Q, ns), ...lvl];
     const R = [...Q, ...lvl];
     counter.built++;
     if (walksSuccessor(E)) yield E;
@@ -236,7 +276,7 @@ function* negWalk(dependent: boolean, k: Walk, kg: boolean, c: Cut, Q: Match[], 
  * projection. An excluding feed never reaches here, so it carries no child's
  * facts. A child's excluding feeds hold the parent feed whole.
  */
-const projectionWalk = (dependent: boolean, projection: Projection): Walk => function* (P) {
+const projectionWalk = (dependent: Cutting, projection: Projection): Walk => function* (P) {
     if (walksSuccessor(P)) yield P;
     for (const c of children(projection))
         if (walksSuccessor(P) || deepWalks(c.matches) || projectionGrows(c.projection))
@@ -244,7 +284,7 @@ const projectionWalk = (dependent: boolean, projection: Projection): Walk => fun
 };
 
 /** The partial feeds of a specification the walk builds: each one a feed (`walk`). */
-export const walk = (dependent: boolean, specification: Specification): Generator<Match[]> =>
+export const walk = (dependent: Cutting, specification: Specification): Generator<Match[]> =>
     levelWalk(dependent, projectionWalk(dependent, specification.projection), projectionGrows(specification.projection),
         [], [], [], specification.matches);
 
@@ -259,12 +299,12 @@ export const asFeed = (given: { label: Label }[], matches: Match[]): Specificati
  * The feeds of a specification, with no check of its input, lazily, as the
  * walk yields them, cut either way (`walkFeedsBy`).
  */
-export function* walkFeedsBy(dependent: boolean, specification: Specification): Generator<Specification> {
+export function* walkFeedsBy(dependent: Cutting, specification: Specification): Generator<Specification> {
     for (const matches of walk(dependent, specification)) yield asFeed(specification.given, matches);
 }
 
 /** A specification's feeds, lazily, cut as written (`walkFeeds`): jinaga.js's `buildFeeds`. A read's feeds are `dependentFeedsOf` of its feed form (jinaga-spec#165 T15). */
-export const walkFeeds = (specification: Specification): Generator<Specification> => walkFeedsBy(false, specification);
+export const walkFeeds = (specification: Specification): Generator<Specification> => walkFeedsBy("written", specification);
 
 /** A read's feeds, with no check of its input (`walkFeeds`, `buildFeeds`). */
 export const feedsOf = (specification: Specification): Specification[] => [...walkFeeds(specification)];
@@ -273,13 +313,20 @@ export const feedsOf = (specification: Specification): Specification[] => [...wa
  * The feeds of a writing, cut in the order it is written (`writtenFeeds`):
  * theorem 5 (`dependentFeeds_written`) relates them to `dependentFeedsOf`.
  */
-export const writtenFeedsOf = (specification: Specification): Specification[] => [...walkFeedsBy(false, specification)];
+export const writtenFeedsOf = (specification: Specification): Specification[] => [...walkFeedsBy("written", specification)];
 
 /**
  * A read's feeds cut at what each condition depends on (`dependentFeeds`,
  * jinaga-spec#156), with no check of its input.
  */
-export const dependentFeedsOf = (specification: Specification): Specification[] => [...walkFeedsBy(true, specification)];
+export const dependentFeedsOf = (specification: Specification): Specification[] => [...walkFeedsBy("dependent", specification)];
+
+/**
+ * A read's feeds cut at what each condition's own paths need (`ownFeeds`,
+ * jinaga-spec#165 T16): a candidate, not production. Checked on the feed
+ * vectors.
+ */
+export const ownFeedsOf = (specification: Specification): Specification[] => [...walkFeedsBy("own", specification)];
 
 /*
  * Canonical placement (`Specification.place`, JinagaSpec/Place.lean,

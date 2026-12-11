@@ -58,7 +58,8 @@ theorem ite_filter {c : Bool} {X Y : List (List Match)} (hX : c = true → X = Y
 its base, and what each condition it restored added. -/
 def Cut.WalksIn (c : Cut) (Q : List Match) : Prop :=
   (walksSuccessor c.base → walksSuccessor Q) ∧
-    ∀ s ∈ c.states, ∀ ms, s.2.2 = some ms → walksSuccessor ms → walksSuccessor Q
+    (∀ s ∈ c.states, ∀ ms, s.2.2 = some ms → walksSuccessor ms → walksSuccessor Q) ∧
+    ∀ seed, walksSuccessor (c.baseOf seed) → walksSuccessor Q
 
 theorem walksSuccessor_foldl_state : ∀ (sts : List (Name × List Match × Option (List Match))) (L : List Match),
     walksSuccessor (sts.foldl Cut.state L) →
@@ -77,23 +78,30 @@ theorem Cut.WalksIn.feed {c : Cut} {Q : List Match} (h : c.WalksIn Q) (hc : walk
     walksSuccessor Q := by
   rcases walksSuccessor_foldl_state _ _ hc with hb | ⟨s, hs, ms, he, hw⟩
   · exact h.1 hb
-  · exact h.2 s (List.mem_filter.mp hs).1 ms he hw
+  · exact h.2.1 s (List.mem_filter.mp hs).1 ms he hw
+
+theorem Cut.WalksIn.ownFeed {c : Cut} {Q : List Match} (h : c.WalksIn Q) (N : List Match)
+    (hc : walksSuccessor (c.ownFeed N)) : walksSuccessor Q := by
+  rcases walksSuccessor_foldl_state _ _ hc with hb | ⟨s, hs, ms, he, hw⟩
+  · exact h.2.2 _ hb
+  · exact h.2.1 s (List.mem_filter.mp hs).1 ms he hw
 
 theorem Cut.WalksIn.next {c : Cut} {Q Q' : List Match} (h : c.WalksIn Q) (hQ : walksSuccessor Q → walksSuccessor Q')
     (ns : List Match) {st : Option (List Match)} (hst : ∀ ms, st = some ms → walksSuccessor ms → walksSuccessor Q') :
     (c.next ns st).WalksIn Q' := by
-  refine ⟨fun hb => hQ (h.1 hb), fun s hs ms he hw => ?_⟩
+  refine ⟨fun hb => hQ (h.1 hb), fun s hs ms he hw => ?_, fun seed hb => hQ (h.2.2 seed hb)⟩
   rcases List.mem_append.mp hs with hs | hs
-  · exact hQ (h.2 s hs ms he hw)
+  · exact hQ (h.2.1 s hs ms he hw)
   · simp at hs; subst hs; exact hst ms he hw
 
 /-- What the excluding feed holds before its level walks a successor edge
 only if the feed so far does. -/
-theorem Cut.WalksIn.cut {c : Cut} {Q : List Match} (h : c.WalksIn Q) (dep : Bool) :
-    walksSuccessor (if dep then c.feed else Q) → walksSuccessor Q := by
+theorem Cut.WalksIn.cut {c : Cut} {Q : List Match} (h : c.WalksIn Q) (dep : Cutting) (N : List Match) :
+    walksSuccessor (cutAt dep c Q N) → walksSuccessor Q := by
   cases dep
   · exact id
   · exact h.feed
+  · exact h.ownFeed N
 
 theorem walksSuccessor_of_sub {a b : List Match} (h : ∀ x ∈ a, x ∈ b) (ha : walksSuccessor a) : walksSuccessor b := by
   obtain ⟨x, hx, e⟩ := List.any_eq_true.mp ha
@@ -105,7 +113,7 @@ mutual
   `kg` says whether `k` adds one, on each feed it is handed. Some feed of
   `levelFeeds` walks one exactly when the partial feed does, or `k` adds
   one, or the level does. -/
-  theorem levelWalk_eq (dep : Bool) (k k' : List Match → List (List Match)) (kg : Bool) :
+  theorem levelWalk_eq (dep : Cutting) (k k' : List Match → List (List Match)) (kg : Bool) :
       ∀ X P before ms, (walksSuccessor X → walksSuccessor P) →
         (∀ Q, (walksSuccessor P → walksSuccessor Q) →
           k' Q = (k Q).filter walksSuccessor ∧ (k Q).any walksSuccessor = (walksSuccessor Q || kg)) →
@@ -121,12 +129,14 @@ mutual
         (fun Q => levelWalk dep k' kg X Q (before ++ [m]) rest) (kg || deepWalks rest)
         (Cut.unit X P before m)
         (P ++ level [m]) (negativesOf [m])
-        ⟨fun h => by
-          simp only [Cut.unit, walksSuccessor_append, Bool.or_eq_true] at h
-          rcases h with (h | h) | h
-          · exact hP (hX h)
-          · exact hP (walksSuccessor_of_sub (fun x hx => (List.mem_filter.mp hx).1) h)
-          · rw [walksSuccessor_append, h, Bool.or_true], by simp [Cut.unit]⟩
+        (have hb : ∀ seed, walksSuccessor ((Cut.unit X P before m).baseOf seed) → walksSuccessor (P ++ level [m]) :=
+          fun seed h => by
+            simp only [Cut.unit, walksSuccessor_append, Bool.or_eq_true] at h
+            rcases h with (h | h) | h
+            · exact hP (hX h)
+            · exact hP (walksSuccessor_of_sub (fun x hx => (List.mem_filter.mp hx).1) h)
+            · rw [walksSuccessor_append, h, Bool.or_true]
+         ⟨hb m, by simp [Cut.unit], hb⟩)
         fun Q hQ => by
           obtain ⟨i1, i2⟩ := levelWalk_eq dep k k' kg X Q (before ++ [m]) rest (fun h => hQ (hP (hX h)))
             fun Q' hQ' => hk Q' fun h => hQ' (hQ (hP h))
@@ -141,7 +151,7 @@ mutual
   /-- **The walk of negative conditions**, as `levelWalk_eq`: some feed of
   `negFeeds` walks a successor edge exactly when the partial feed does, or
   `k` adds one, or the level of one of the conditions does, at any depth. -/
-  theorem negWalk_eq (dep : Bool) (k k' : List Match → List (List Match)) (kg : Bool) :
+  theorem negWalk_eq (dep : Cutting) (k k' : List Match → List (List Match)) (kg : Bool) :
       ∀ c Q negs, c.WalksIn Q →
         (∀ Q', (walksSuccessor Q → walksSuccessor Q') →
           k' Q' = (k Q').filter walksSuccessor ∧ (k Q').any walksSuccessor = (walksSuccessor Q' || kg)) →
@@ -159,11 +169,11 @@ mutual
       have ihl := fun ns' (_ : ns' ∈ negativesOf ns) =>
         levelWalk_eq dep (fun Q' => negFeeds dep k (c.next ns (some (Q'.drop Q.length))) Q' rest)
           (fun Q' => negWalk dep k' kg (c.next ns (some (Q'.drop Q.length))) Q' rest) (kg || rest.any deepWalks)
-          ((if dep then c.feed else Q) ++ level ns) (Q ++ level ns) [] ns'
+          (cutAt dep c Q ns ++ level ns) (Q ++ level ns) [] ns'
           (fun h => by
             rw [walksSuccessor_append, Bool.or_eq_true] at h
             rcases h with h | h
-            · exact hR (hc.cut dep h)
+            · exact hR (hc.cut dep ns h)
             · rw [walksSuccessor_append, h, Bool.or_true])
           fun Q' hQ' => by
             have hQQ : walksSuccessor Q → walksSuccessor Q' := fun h => hQ' (hR h)
@@ -180,14 +190,14 @@ mutual
         rw [(ihl ns' h).2]
       · have hY : ((negativesOf ns).attach.flatMap fun ⟨ns', _⟩ =>
             levelFeeds dep (fun Q' => negFeeds dep k (c.next ns (some (Q'.drop Q.length))) Q' rest)
-              ((if dep then c.feed else Q) ++ level ns) (Q ++ level ns) [] ns').any walksSuccessor =
+              (cutAt dep c Q ns ++ level ns) (Q ++ level ns) [] ns').any walksSuccessor =
             (negativesOf ns).any fun ns' => walksSuccessor (Q ++ level ns) || (kg || rest.any deepWalks) || deepWalks ns' := by
           rw [List.any_flatMap]; exact any_attach_congr fun ns' h => (ihl ns' h).2
-        have he := hc.cut dep
+        have he := hc.cut dep ns
         rw [negFeeds, List.any_cons, List.any_append, hY, hf.2, List.any_cons, deepWalks_eq ns]
         simp only [walksSuccessor_append]
         revert he
-        generalize walksSuccessor (if dep then c.feed else Q) = e, walksSuccessor Q = a,
+        generalize walksSuccessor (cutAt dep c Q ns) = e, walksSuccessor Q = a,
           walksSuccessor (level ns) = b, rest.any deepWalks = r
         cases e <;> cases a <;> cases b <;> cases kg <;> cases r <;> simp
   termination_by _ _ negs => (maxSize negs, negs.length)
@@ -197,7 +207,7 @@ end
 /-- **The walk of a projection** yields the feeds of `projectionFeeds` that
 walk a successor edge. Some feed of `projectionFeeds` walks one exactly when
 the positive feed does, or a child specification, at any depth, adds one. -/
-theorem projectionWalk_eq (dep : Bool) : ∀ p P, projectionWalk dep p P = (projectionFeeds dep p P).filter walksSuccessor ∧
+theorem projectionWalk_eq (dep : Cutting) : ∀ p P, projectionWalk dep p P = (projectionFeeds dep p P).filter walksSuccessor ∧
     (projectionFeeds dep p P).any walksSuccessor = (walksSuccessor P || projectionGrows p)
   | p, P => by
     have ih := fun c (_ : c ∈ p.children) => levelWalk_eq dep (projectionFeeds dep c.2) (projectionWalk dep c.2)
@@ -215,7 +225,7 @@ decreasing_by all_goals exact Projection.sizeOf_children ‹_›
 
 /-- **The walk makes `buildFeedsBy`' feeds**, in the same order, cut either
 way: those of the partial feeds `buildFeedsBy` builds that it keeps. -/
-theorem walkFeeds_eq (dep : Bool) (s : Specification) : walkFeedsBy dep s = buildFeedsBy dep s := by
+theorem walkFeeds_eq (dep : Cutting) (s : Specification) : walkFeedsBy dep s = buildFeedsBy dep s := by
   rw [walkFeedsBy, walk, buildFeedsBy, feedsOf, List.filter_map, (levelWalk_eq dep _ _ _ [] [] [] s.matchList id
     fun Q _ => projectionWalk_eq dep _ Q).1]
   rfl
@@ -224,7 +234,7 @@ theorem walkFeeds_eq (dep : Bool) (s : Specification) : walkFeedsBy dep s = buil
 partial feed walks a successor edge, or what follows does, or the level
 does. So the walk enters a level, and the branches `negWalk` and
 `projectionWalk` test the same way, only when it yields a feed. -/
-theorem levelWalk_ne_nil {dep : Bool} {k k' : List Match → List (List Match)} {kg : Bool} {X P before : List Match}
+theorem levelWalk_ne_nil {dep : Cutting} {k k' : List Match → List (List Match)} {kg : Bool} {X P before : List Match}
     (hX : walksSuccessor X → walksSuccessor P)
     (hk : ∀ Q, (walksSuccessor P → walksSuccessor Q) →
       k' Q = (k Q).filter walksSuccessor ∧ (k Q).any walksSuccessor = (walksSuccessor Q || kg))
@@ -234,7 +244,7 @@ theorem levelWalk_ne_nil {dep : Bool} {k k' : List Match → List (List Match)} 
 
 /-- **The walk of negative conditions yields a feed exactly when its test
 holds**, as `levelWalk_ne_nil`. -/
-theorem negWalk_ne_nil {dep : Bool} {k k' : List Match → List (List Match)} {kg : Bool} {c : Cut} {Q : List Match}
+theorem negWalk_ne_nil {dep : Cutting} {k k' : List Match → List (List Match)} {kg : Bool} {c : Cut} {Q : List Match}
     (hc : c.WalksIn Q)
     (hk : ∀ Q', (walksSuccessor Q → walksSuccessor Q') →
       k' Q' = (k Q').filter walksSuccessor ∧ (k Q').any walksSuccessor = (walksSuccessor Q' || kg))

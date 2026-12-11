@@ -31,7 +31,7 @@ mutual
   /-- A walk whose continuation hands each partial to any of the continuations
   `k' i` makes the feeds of any of the walks with `k' i`. Excluding feeds do not
   depend on the continuation, so `I` must not be empty. -/
-  theorem levelFeeds_mem_iff {ι : Type} (dep : Bool) (I : List ι) (hI : I ≠ []) :
+  theorem levelFeeds_mem_iff {ι : Type} (dep : Cutting) (I : List ι) (hI : I ≠ []) :
       ∀ (k : List Match → List (List Match)) (k' : ι → List Match → List (List Match)),
         (∀ Q F, F ∈ k Q ↔ ∃ i ∈ I, F ∈ k' i Q) →
         ∀ (X P before ms F : List Match), F ∈ levelFeeds dep k X P before ms ↔
@@ -44,7 +44,7 @@ mutual
   termination_by _ _ _ _ _ _ ms => (sizeOf ms, 0)
   decreasing_by level_decreasing
 
-  theorem negFeeds_mem_iff {ι : Type} (dep : Bool) (I : List ι) (hI : I ≠ []) :
+  theorem negFeeds_mem_iff {ι : Type} (dep : Cutting) (I : List ι) (hI : I ≠ []) :
       ∀ (k : List Match → List (List Match)) (k' : ι → List Match → List (List Match)),
         (∀ Q F, F ∈ k Q ↔ ∃ i ∈ I, F ∈ k' i Q) →
         ∀ (c : Cut) (Q : List Match) (negs : List (List Match)) (F : List Match),
@@ -53,9 +53,9 @@ mutual
     | k, k', hk, c, Q, ns :: rest, F => by
       have hl : ∀ ns' ∈ negativesOf ns,
           (F ∈ levelFeeds dep (fun Q' => negFeeds dep k (c.next ns (some (Q'.drop Q.length))) Q' rest)
-              ((if dep then c.feed else Q) ++ level ns) (Q ++ level ns) [] ns' ↔
+              (cutAt dep c Q ns ++ level ns) (Q ++ level ns) [] ns' ↔
             ∃ i ∈ I, F ∈ levelFeeds dep (fun Q' => negFeeds dep (k' i) (c.next ns (some (Q'.drop Q.length))) Q' rest)
-              ((if dep then c.feed else Q) ++ level ns) (Q ++ level ns) [] ns') := fun ns' _ =>
+              (cutAt dep c Q ns ++ level ns) (Q ++ level ns) [] ns') := fun ns' _ =>
         levelFeeds_mem_iff dep I hI _ _ (fun Q' F => negFeeds_mem_iff dep I hI k k' hk _ Q' rest F) _ _ _ ns' F
       have hn := negFeeds_mem_iff dep I hI k k' hk (c.next ns none) (addLast (.existential false (level ns)) Q) rest F
       obtain ⟨i0, hi0⟩ := List.exists_mem_of_ne_nil I hI
@@ -116,7 +116,7 @@ theorem segments_ne_nil (p : Projection) : p.segments ≠ [] := by
 /-- **Going on to a projection's feeds is going on through the matches of each
 child specification of any of its paths**, either cut, each child's walk with
 the feed it starts from as its context. -/
-theorem mem_projectionFeedsBy (dep : Bool) : ∀ (p : Projection) (Q F : List Match),
+theorem mem_projectionFeedsBy (dep : Cutting) : ∀ (p : Projection) (Q F : List Match),
     F ∈ projectionFeeds dep p Q ↔ ∃ x ∈ p.segments, F ∈ segK dep (fun P => [P]) x.1 Q
   | p, Q, F => by
     have hc : ∀ c ∈ p.children, (F ∈ levelFeeds dep (projectionFeeds dep c.2) Q Q [] c.1 ↔
@@ -138,17 +138,17 @@ decreasing_by exact Projection.sizeOf_children ‹_›
 
 /-- Cut as written, walking each child's matches in turn is walking them all. -/
 theorem segK_false : ∀ (segs : List (List Match)) (Q : List Match),
-    segK false (fun P => [P]) segs Q = levelFeeds false (fun P => [P]) [] Q [] segs.flatten
+    segK .written (fun P => [P]) segs Q = levelFeeds .written (fun P => [P]) [] Q [] segs.flatten
   | [], Q => by simp [segK, levelFeeds]
   | ms :: segs, Q => by
     rw [segK, List.flatten_cons, levelFeeds_append]
     simp only [levelFeeds_written_nil]
-    exact congrArg (levelFeeds false · [] Q [] ms) (funext (segK_false segs))
+    exact congrArg (levelFeeds .written · [] Q [] ms) (funext (segK_false segs))
 
 /-- Going on to a projection's feeds is going on through the matches of any of
 its paths. -/
 theorem mem_projectionFeeds (p : Projection) (Q F : List Match) :
-    F ∈ projectionFeeds false p Q ↔ ∃ x ∈ p.paths, F ∈ levelFeeds false (fun P => [P]) [] Q [] x.1 := by
+    F ∈ projectionFeeds .written p Q ↔ ∃ x ∈ p.paths, F ∈ levelFeeds .written (fun P => [P]) [] Q [] x.1 := by
   simp only [mem_projectionFeedsBy, paths_segments, segK_false, List.mem_map]
   exact ⟨fun ⟨x, hx, h⟩ => ⟨_, ⟨x, hx, rfl⟩, h⟩, fun ⟨_, ⟨x, hx, e⟩, h⟩ => ⟨x, hx, by subst e; exact h⟩⟩
 
@@ -163,7 +163,7 @@ theorem mem_feedsOf {s : Specification} {Fs : List (List Match)} {α : Type} {X 
 /-- The walk of a specification, either cut, is the walk through its matches,
 then the matches of each child specification on a path of its projection,
 each walked with the feed it starts from as its context. -/
-theorem mem_walk (dep : Bool) (s : Specification) (F : List Match) :
+theorem mem_walk (dep : Cutting) (s : Specification) (F : List Match) :
     F ∈ levelFeeds dep (projectionFeeds dep s.projection) [] [] [] s.matchList ↔
       ∃ x ∈ s.projection.segments, F ∈ levelFeeds dep (segK dep (fun P => [P]) x.1) [] [] [] s.matchList :=
   levelFeeds_mem_iff dep _ (segments_ne_nil _) _ _ (mem_projectionFeedsBy dep _) [] [] [] s.matchList F
@@ -171,14 +171,14 @@ theorem mem_walk (dep : Bool) (s : Specification) (F : List Match) :
 /-- Cut as written, the walk of a specification is the walks of the matches of
 its descendants. -/
 theorem mem_walk_false (s : Specification) (F : List Match) :
-    F ∈ levelFeeds false (projectionFeeds false s.projection) [] [] [] s.matchList ↔
-      ∃ x ∈ s.projection.paths, F ∈ levelFeeds false (fun P => [P]) [] [] [] (s.matchList ++ x.1) := by
-  rw [levelFeeds_mem_iff false _ (paths_ne_nil _) _ _ (mem_projectionFeeds _) [] [] [] s.matchList F]
+    F ∈ levelFeeds .written (projectionFeeds .written s.projection) [] [] [] s.matchList ↔
+      ∃ x ∈ s.projection.paths, F ∈ levelFeeds .written (fun P => [P]) [] [] [] (s.matchList ++ x.1) := by
+  rw [levelFeeds_mem_iff .written _ (paths_ne_nil _) _ _ (mem_projectionFeeds _) [] [] [] s.matchList F]
   simp only [levelFeeds_append, levelFeeds_written_nil]
 
 /-- **The feeds of a specification are the flat feeds of its descendants.** -/
 theorem mem_buildFeeds {s : Specification} {f : Specification} :
-    f ∈ buildFeeds s ↔ ∃ d ∈ s.descendants, f ∈ flatFeeds false d := by
+    f ∈ buildFeeds s ↔ ∃ d ∈ s.descendants, f ∈ flatFeeds .written d := by
   rw [buildFeeds, buildFeedsBy, mem_feedsOf (mem_walk_false s)]
   simp only [Specification.descendants, List.mem_map]
   constructor
@@ -190,7 +190,7 @@ theorem mem_buildFeeds {s : Specification} {f : Specification} :
 /-- **Append-only.** Every feed has one level of negative condition, over
 matches with only path conditions. -/
 theorem buildFeeds_feedShape (s : Specification) : ∀ f ∈ buildFeeds s, FeedShape f.matchList :=
-  buildFeedsBy_feedShape false s
+  buildFeedsBy_feedShape .written s
 
 /-- Every feed binds each of its labels once, none of them a given: what
 `feed_grow` needs, with `buildFeeds_feedShape`, to page it by bookmark. -/
@@ -311,7 +311,7 @@ variable {g : Graph} {B : List Fact}
 `g` the solutions it has on `g ++ B`, for a cut at which each excluding feed
 covers its condition (`CutInv`), and each feed of whose walk is rooted and
 binds each of its labels once. No given need be held. -/
-theorem feedsBy_descendants {s : Specification} {dep : Bool} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+theorem feedsBy_descendants {s : Specification} {dep : Cutting} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hf : Fresh g B) {env : Env} (henv : Settled B env)
     {Ctx : List Match → List Match → List Match → List Match → Prop}
     (I : CutInv dep (s.given.map (·.name)) (g ++ B) env Ctx) (hC : Ctx [] [] [] s.matchList)
@@ -331,7 +331,7 @@ theorem feedsBy_descendants {s : Specification} {dep : Bool} (hwf : ∀ d ∈ s.
 /-- **The feeds cover the specification, either cut**: as `feeds_cover`, for a
 cut at which each excluding feed covers its condition (`CutInv`), and each
 feed of whose walk is rooted and binds each of its labels once. -/
-theorem feedsBy_cover {s : Specification} {dep : Bool} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+theorem feedsBy_cover {s : Specification} {dep : Cutting} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hf : Fresh g B) {env : Env} (henv : Settled B env)
     {Ctx : List Match → List Match → List Match → List Match → Prop}
     (I : CutInv dep (s.given.map (·.name)) (g ++ B) env Ctx) (hC : Ctx [] [] [] s.matchList)

@@ -283,7 +283,7 @@ end Semantic
 /-! ## Walking the feeds -/
 
 section Walk
-variable {G : Graph} {env : Env} (Out : List (List Match)) (dep : Bool)
+variable {G : Graph} {env : Env} (Out : List (List Match)) (dep : Cutting)
 
 /-- Every feed the walk from `Q`, with `negs` to walk, produces is in `Out`. -/
 def Reached (k : List Match → List (List Match)) (c : Cut) (Q : List Match) (negs : List (List Match)) : Prop :=
@@ -298,7 +298,7 @@ variable {Out dep}
 the feed it starts from as its context and nothing before it, then hands on to
 `k`: the walk through the matches of each child specification on a path of
 the projection (`projectionFeeds`). -/
-def segK (dep : Bool) (k : List Match → List (List Match)) : List (List Match) → List Match → List (List Match)
+def segK (dep : Cutting) (k : List Match → List (List Match)) : List (List Match) → List Match → List (List Match)
   | [] => k
   | ms :: segs => fun P => levelFeeds dep (segK dep k segs) P P [] ms
 
@@ -319,7 +319,7 @@ theorem Reached.done {k : List Match → List (List Match)} {c : Cut} {Q : List 
     ∀ F ∈ k Q, F ∈ Out := fun F hF => h F (by rw [negFeeds]; exact hF)
 
 theorem Reached.emit {k : List Match → List (List Match)} {c : Cut} {Q N : List Match} {rest : List (List Match)}
-    (h : Reached Out dep k c Q (N :: rest)) : cutAt dep c Q ++ level N ∈ Out :=
+    (h : Reached Out dep k c Q (N :: rest)) : cutAt dep c Q N ++ level N ∈ Out :=
   h _ (by rw [negFeeds_cons]; exact List.mem_cons_self ..)
 
 theorem Reached.filter {k : List Match → List (List Match)} {c : Cut} {Q N : List Match} {rest : List (List Match)}
@@ -328,7 +328,7 @@ theorem Reached.filter {k : List Match → List (List Match)} {c : Cut} {Q N : L
 
 theorem Reached.restore {k : List Match → List (List Match)} {c : Cut} {Q N N' : List Match}
     {rest : List (List Match)} (h : Reached Out dep k c Q (N :: rest)) (hN' : N' ∈ negativesOf N) :
-    ReachedL Out dep (fun Q' => negFeeds dep k (c.next N (some (Q'.drop Q.length))) Q' rest) (cutAt dep c Q ++ level N)
+    ReachedL Out dep (fun Q' => negFeeds dep k (c.next N (some (Q'.drop Q.length))) Q' rest) (cutAt dep c Q N ++ level N)
       (Q ++ level N) [] N' :=
   fun F hF => h F (by
     rw [negFeeds_cons]
@@ -445,7 +445,7 @@ theorem restore_prep {G : Graph} {env : Env} {G0 : List Name} {Q N N' : List Mat
 /-! ## The walk completes a context it can pass -/
 
 section Complete
-variable {G : Graph} {env : Env} {Out : List (List Match)} {dep : Bool}
+variable {G : Graph} {env : Env} {Out : List (List Match)} {dep : Cutting}
 
 /-- The rest of a level is scoped after its first unit. -/
 theorem scoped_rest {G0 : List Name} {P : List Match} {m : Match} {rest : List Match}
@@ -724,13 +724,13 @@ def CutCovers (G : Graph) (env : Env) (E Q N : List Match) : Prop :=
 `negs`, from the cut `c` and the partial feed `Q`, whatever states those before
 each are walked in: each covers its condition, and each restoration through
 the condition starts where `Ctx` holds. -/
-def Good (dep : Bool) (Ctx : List Match → List Match → List Match → List Match → Prop) (G : Graph) (env : Env)
+def Good (dep : Cutting) (Ctx : List Match → List Match → List Match → List Match → Prop) (G : Graph) (env : Env)
     (c : Cut) (Q : List Match) (negs : List (List Match)) : Prop :=
   ∀ hist N post, negs = hist.map (·.1) ++ N :: post → Walked hist →
-    CutCovers G env (cutAt dep (walkCut c hist) (walkQ Q hist)) (walkQ Q hist) N ∧
-      ∀ N' ∈ negativesOf N, Ctx (cutAt dep (walkCut c hist) (walkQ Q hist) ++ level N) (walkQ Q hist ++ level N) [] N'
+    CutCovers G env (cutAt dep (walkCut c hist) (walkQ Q hist) N) (walkQ Q hist) N ∧
+      ∀ N' ∈ negativesOf N, Ctx (cutAt dep (walkCut c hist) (walkQ Q hist) N ++ level N) (walkQ Q hist ++ level N) [] N'
 
-theorem Good.step {dep : Bool} {Ctx : List Match → List Match → List Match → List Match → Prop} {G : Graph}
+theorem Good.step {dep : Cutting} {Ctx : List Match → List Match → List Match → List Match → Prop} {G : Graph}
     {env : Env} {c : Cut} {Q N : List Match} {rest : List (List Match)} {st : Option (List Match)}
     (h : Good dep Ctx G env c Q (N :: rest)) (hst : StateOf N st) :
     Good dep Ctx G env (c.next N st) (Cut.applyState Q (N, st)) rest :=
@@ -740,7 +740,7 @@ theorem Good.step {dep : Bool} {Ctx : List Match → List Match → List Match �
 /-- `Ctx` holds where the walk of each level the evidence walk enters starts,
 and the walk keeps it; and at each unit, it makes the unit's conditions
 `Good`. -/
-structure CutInv (dep : Bool) (G0 : List Name) (G : Graph) (env : Env)
+structure CutInv (dep : Cutting) (G0 : List Name) (G : Graph) (env : Env)
     (Ctx : List Match → List Match → List Match → List Match → Prop) : Prop where
   step : ∀ {X P before m post B}, Ctx X P before (m :: post) → B ∈ unitComp m → Ctx X (P ++ B) (before ++ [m]) post
   next : ∀ {X P before ms L}, Ctx X P before [] → Hygiene G0 P [ms ++ L] → Ctx P P [] ms
@@ -749,14 +749,14 @@ structure CutInv (dep : Bool) (G0 : List Name) (G : Graph) (env : Env)
 
 /-- Cut as written, each excluding feed is the feed so far, which covers its
 condition. -/
-theorem cutInv_false (G0 : List Name) (G : Graph) (env : Env) : CutInv false G0 G env fun _ _ _ _ => True :=
+theorem cutInv_false (G0 : List Name) (G : Graph) (env : Env) : CutInv .written G0 G env fun _ _ _ _ => True :=
   ⟨fun _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ _ _ => ⟨fun τ hτ x hx => ⟨x, mem_evalMatches_append.2 ⟨τ, hτ, hx⟩, fun _ _ => rfl⟩,
     fun _ _ => trivial⟩⟩
 
 /-! ## The walk delivers the evidence -/
 
 section Evidence
-variable {G : Graph} {B : List Fact} {env : Env} {Out : List (List Match)} {dep : Bool}
+variable {G : Graph} {B : List Fact} {env : Env} {Out : List (List Match)} {dep : Cutting}
   {Ctx : List Match → List Match → List Match → List Match → Prop}
 
 /-- Moving an evaluation of a level to an environment agreeing on its scope. -/
@@ -867,7 +867,7 @@ end Evidence
 /-! ## The walk delivers every valid canceller -/
 
 section Positive
-variable {G : Graph} {B : List Fact} {env : Env} {Out : List (List Match)} {dep : Bool}
+variable {G : Graph} {B : List Fact} {env : Env} {Out : List (List Match)} {dep : Cutting}
 
 /-- A continuation that lands: every partial handed to it, with a tuple agreeing
 with `ρ` on `A`, and labels within the budget `T` together with `Dk`, the
@@ -1134,7 +1134,7 @@ mutual
   theorem levelFeeds_rooted (G0 : List Name) (k : List Match → List (List Match)) :
       ∀ (X P before ms : List Match), Rooted G0 P → ScopedMatches (G0 ++ names P) ms → RootedMatches ms →
         (∀ Q, Rooted G0 Q → (∀ x ∈ names (P ++ level ms), x ∈ names Q) → ∀ F ∈ k Q, Rooted G0 F) →
-        ∀ F ∈ levelFeeds false k X P before ms, Rooted G0 F
+        ∀ F ∈ levelFeeds .written k X P before ms, Rooted G0 F
     | X, P, before, [], hP, _, _, hk, F, hF => by
       rw [levelFeeds] at hF; exact hk P hP (fun x hx => by simpa [level, flatten, flattenMatches] using hx) F hF
     | X, P, before, .mk u cs :: rest, hP, ⟨hcs, hrest⟩, hr, hk, F, hF => by
@@ -1173,7 +1173,7 @@ mutual
       ∀ (c : Cut) (Q : List Match) (negs : List (List Match)), Rooted G0 Q →
         (∀ ns ∈ negs, ScopedMatches (G0 ++ names Q) ns ∧ RootedMatches ns) →
         (∀ Q', Rooted G0 Q' → (∀ x ∈ names Q, x ∈ names Q') → ∀ F ∈ k Q', Rooted G0 F) →
-        ∀ F ∈ negFeeds false k c Q negs, Rooted G0 F
+        ∀ F ∈ negFeeds .written k c Q negs, Rooted G0 F
     | c, Q, [], hQ, _, hk, F, hF => by rw [negFeeds] at hF; exact hk Q hQ (fun _ h => h) F hF
     | c, Q, ns :: rest, hQ, hn, hk, F, hF => by
       rw [negFeeds_false] at hF
@@ -1215,7 +1215,7 @@ theorem hygiene_top {s : Specification} (hwf : WellFormed s) (hd : DistinctLabel
 
 /-- A feed binds each label the specification declares at most once. -/
 theorem levelFeeds_within {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s) :
-    ∀ F ∈ levelFeeds false (fun P => [P]) [] [] [] s.matchList, Within (names F) (declaredMatches s.matchList) := by
+    ∀ F ∈ levelFeeds .written (fun P => [P]) [] [] [] s.matchList, Within (names F) (declaredMatches s.matchList) := by
   intro F hF
   rcases levelFeeds_split (G := []) (env := fun _ => none) _ _ [] [] [] s.matchList (hygiene_top hwf hd) F hF with
     ⟨Q', hQ', hF⟩ | ⟨hw, -⟩
@@ -1224,7 +1224,7 @@ theorem levelFeeds_within {s : Specification} (hwf : WellFormed s) (hd : Distinc
 
 /-- Every flat feed binds each of its labels once. -/
 theorem flatFeeds_nodup {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s) :
-    ∀ f ∈ flatFeeds false s, (names f.matchList).Nodup := by
+    ∀ f ∈ flatFeeds .written s, (names f.matchList).Nodup := by
   intro f hf
   obtain ⟨hf, -⟩ := List.mem_filter.mp hf
   obtain ⟨F, hF, rfl⟩ := List.mem_map.mp hf
@@ -1265,7 +1265,7 @@ theorem feedsOf_settled {s : Specification} {Fs : List (List Match)}
 /-- Cut as written, every feed of the walk is rooted and binds each label once. -/
 theorem levelFeeds_rootedOnce {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
     (hr : RootedMatches s.matchList) :
-    ∀ F ∈ levelFeeds false (fun P => [P]) [] [] [] s.matchList, RootedOnce (s.given.map (·.name)) F := fun F hF =>
+    ∀ F ∈ levelFeeds .written (fun P => [P]) [] [] [] s.matchList, RootedOnce (s.given.map (·.name)) F := fun F hF =>
   have hw := levelFeeds_within hwf hd F hF
   ⟨levelFeeds_rooted _ _ [] [] [] s.matchList ⟨trivial, by simp⟩ (by simpa [names] using hwf.inScope) hr
       (fun Q hQ _ F hF => by simp at hF; exact hF ▸ hQ) F hF,
@@ -1274,8 +1274,8 @@ theorem levelFeeds_rootedOnce {s : Specification} (hwf : WellFormed s) (hd : Dis
 /-- Every tuple of every feed of the walk binds facts the replica holds. -/
 theorem feeds_settled {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
     (hr : RootedMatches s.matchList) (hf : Fresh g B) {env : Env} (henv : Settled B env)
-    (hdel : ∀ f ∈ flatFeeds false s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
-    ∀ F ∈ levelFeeds false (fun P => [P]) [] [] [] s.matchList, ∀ τ ∈ evalMatches (g ++ B) env F, Settled B τ :=
+    (hdel : ∀ f ∈ flatFeeds .written s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
+    ∀ F ∈ levelFeeds .written (fun P => [P]) [] [] [] s.matchList, ∀ τ ∈ evalMatches (g ++ B) env F, Settled B τ :=
   feedsOf_settled (levelFeeds_rootedOnce hwf hd hr) hf henv hdel
 
 /-- Two solutions from the same environment that agree on the matches' labels
@@ -1321,7 +1321,7 @@ walked with the feed it starts from as its context: a child specification's
 matches (`segK`). -/
 theorem walk_cover {G0 : List Name} {ms : List Match} {segs : List (List Match)}
     (hsc : ScopedMatches G0 (ms ++ segs.flatten)) (hdist : Distinct G0 (ms ++ segs.flatten)) (hf : Fresh g B)
-    {env : Env} (henv : Settled B env) {dep : Bool} {Out : List (List Match)}
+    {env : Env} (henv : Settled B env) {dep : Cutting} {Out : List (List Match)}
     {Ctx : List Match → List Match → List Match → List Match → Prop} (I : CutInv dep G0 (g ++ B) env Ctx)
     (hC : Ctx [] [] [] ms) (hR : ReachedL Out dep (segK dep (fun P => [P]) segs) [] [] [] ms)
     (hall : ∀ F ∈ Out, ∀ τ ∈ evalMatches (g ++ B) env F, Settled B τ) :
@@ -1354,7 +1354,7 @@ path condition (`RootedMatches`), so that a feed walking only to predecessors
 reaches nothing the replica does not hold. -/
 theorem flatFeeds_cover {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
     (hr : RootedMatches s.matchList) (hf : Fresh g B) {env : Env} (henv : Settled B env)
-    (hdel : ∀ f ∈ flatFeeds false s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
+    (hdel : ∀ f ∈ flatFeeds .written s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
     ∀ σ, σ ∈ evalMatches g env s.matchList ↔ σ ∈ evalMatches (g ++ B) env s.matchList := by
   have hdist : Distinct (s.given.map (·.name)) (s.matchList ++ List.flatten []) := by
     rw [List.flatten_nil, List.append_nil]; exact ⟨hd, wellNamed_declared _ _ hwf.wellNamed⟩

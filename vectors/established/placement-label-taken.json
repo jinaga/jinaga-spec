@@ -252,6 +252,7 @@
   "given":
   [{"label": {"type": "Project", "name": "p"}, "conditions": []},
    {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]},
+ "ownReadAdmitted": true,
  "name": "placement-label-taken",
  "establishedFeedsText":
  ["(s: Sprint) {\n    given2: Sprint [\n        given2 = s\n    ]\n    f: Freeze [\n        f->sprint: Sprint = s\n    ]\n}\n",

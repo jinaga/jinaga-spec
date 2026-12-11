@@ -283,7 +283,7 @@ theorem disjoint_of_nodup {A X : List Name} {B : List Name} (hw : Within (A ++ X
 
 mutual
   theorem levelFeeds_split (G0 : List Name) (k : List Match → List (List Match)) :
-      ∀ (X P before ms : List Match), Hygiene G0 P [ms] → ∀ F ∈ levelFeeds false k X P before ms,
+      ∀ (X P before ms : List Match), Hygiene G0 P [ms] → ∀ F ∈ levelFeeds .written k X P before ms,
         (∃ Q', HandedL G env P ms Q' ∧ F ∈ k Q') ∨
           (Within (names F) (names P ++ declaredMatches ms) ∧ Ext G env P F)
     | X, P, before, [], _, F, hF => by
@@ -386,7 +386,7 @@ mutual
 
   theorem negFeeds_split (G0 : List Name) (k : List Match → List (List Match)) :
       ∀ (c : Cut) (Q : List Match) (negs : List (List Match)), Q ≠ [] → Hygiene G0 Q negs →
-        ∀ F ∈ negFeeds false k c Q negs,
+        ∀ F ∈ negFeeds .written k c Q negs,
         (∃ Q', Handed G env Q Q negs (negs.flatMap declaredMatches) Q' ∧ F ∈ k Q') ∨
           (Within (names F) (names Q ++ negs.flatMap declaredMatches) ∧ Ext G env Q F)
     | c, Q, [], _, _, F, hF => by
@@ -501,7 +501,7 @@ has a witness with a fact of one of its own negative conditions
 (`feeds_defer`). -/
 theorem flatFeeds_defer {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
     {a b : List Match} {m : Match} (hs : s.matchList = a ++ m :: b) (G : Graph) (env : Env) :
-    ∀ f ∈ flatFeeds false s, (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
+    ∀ f ∈ flatFeeds .written s, (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
       ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns := by
   intro f hf ⟨y, hyb, hyf⟩ τ hτ ns hns
   obtain ⟨hf, -⟩ := List.mem_filter.mp hf

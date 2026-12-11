@@ -173,6 +173,7 @@
           "labelRight": "a"}]}],
       "exists": true}]}],
   "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]},
+ "ownReadAdmitted": true,
  "name": "sibling-conditions-swapped-rule",
  "establishedFeedsText":
  ["(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n    ]\n    y: Mirror [\n        y->account: Account = a\n    ]\n    y2: Freeze [\n        y2->account: Account = a\n    ]\n}\n",

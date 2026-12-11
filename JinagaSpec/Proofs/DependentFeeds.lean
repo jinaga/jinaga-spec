@@ -124,14 +124,16 @@ theorem readKey_levelRel {g : List Label} {F F' : List Match} (h : LevelRel id F
   simp only [Specification.readKey, hc, hc', ite_true, (he F).2, (he F').2, hk]
   simp [asFeed, hu]
 
-/-- **Every dependent feed of a read apart is canonical**: it binds each label
-once, at any depth, none a given it uses, names only labels in scope, and
-the givens it uses have distinct names. -/
-theorem dependentFeeds_canonical {s : Specification} (hs : s.Apart) : ∀ f ∈ dependentFeeds s, f.canonical = true := by
+/-- **Every feed of a read apart, cut at what each condition depends on or at
+what its own paths need, is canonical**: it binds each label once, at any
+depth, none a given it uses, names only labels in scope, and the givens it
+uses have distinct names. -/
+theorem cutFeeds_canonical {dep : Cutting} (hdep : dep ≠ .written) {s : Specification} (hs : s.Apart) :
+    ∀ f ∈ buildFeedsBy dep s, f.canonical = true := by
   intro f hf
-  simp only [dependentFeeds, buildFeedsBy, feedsOf, List.mem_filter, List.mem_map] at hf
+  simp only [buildFeedsBy, feedsOf, List.mem_filter, List.mem_map] at hf
   obtain ⟨⟨F, hF, rfl⟩, -⟩ := hf
-  obtain ⟨-, -, -, hsc, hD⟩ := dependent_partner hs.1 hs.2.1 F hF
+  obtain ⟨-, -, -, hsc, hD⟩ := cut_partner hdep hs.1 hs.2.1 F hF
   have hnd : (declaredMatches F).Nodup := by simpa using hD.nodup
   have ho : ∀ x ∈ declaredMatches F, x ∉ s.given.map (·.name) := fun x hx => hD.ordinary x (by simpa using hx)
   have hsub : ((usedGivens s.given F).map (·.name)).Sublist (s.given.map (·.name)) := List.filter_sublist.map _
@@ -142,6 +144,15 @@ theorem dependentFeeds_canonical {s : Specification} (hs : s.Apart) : ∀ f ∈ 
   obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hxG
   refine List.mem_map_of_mem (List.mem_filter.2 ⟨hl, ?_⟩)
   simpa using used_free hx (fun hd => ho _ hd hxG) List.not_mem_nil
+
+/-- **Every dependent feed of a read apart is canonical.** -/
+theorem dependentFeeds_canonical {s : Specification} (hs : s.Apart) : ∀ f ∈ dependentFeeds s, f.canonical = true :=
+  cutFeeds_canonical (by decide) hs
+
+/-- **Every feed of a read apart cut at what each condition's own paths need
+is canonical** (jinaga-spec#165 T16). -/
+theorem ownFeeds_canonical {s : Specification} (hs : s.Apart) : ∀ f ∈ ownFeeds s, f.canonical = true :=
+  cutFeeds_canonical (by decide) hs
 
 /-- **A read written again has the same dependent feed keys**, as a set. -/
 theorem dependentReadKeys_reorders {s t : Specification} (hs : s.Apart) (ht : t.Apart) (h : s.Reorders t) (k) :
@@ -157,14 +168,27 @@ theorem dependentReadKeys_reorders {s t : Specification} (hs : s.Apart) (ht : t.
         (by rw [h.1]; exact dependentFeeds_canonical ht _ hF')).symm
   exact ⟨one hs ht h, one ht hs h.symm⟩
 
-/-- **Every dependent feed binds each of its labels once**, under
-`buildFeeds_nodup`'s hypotheses. -/
-theorem dependentFeeds_nodup {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
-    (hd : ∀ d ∈ s.descendants, DistinctLabels d) : ∀ f ∈ dependentFeeds s, (names f.matchList).Nodup := by
+/-- **Every feed cut at what each condition depends on or at what its own
+paths need binds each of its labels once**, under `buildFeeds_nodup`'s
+hypotheses. -/
+theorem cutFeeds_nodup {dep : Cutting} (hdep : dep ≠ .written) {s : Specification}
+    (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hd : ∀ d ∈ s.descendants, DistinctLabels d) : ∀ f ∈ buildFeedsBy dep s, (names f.matchList).Nodup := by
   intro f hf
   obtain ⟨F, hF, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hf).1
-  obtain ⟨-, -, -, -, hD⟩ := dependent_partner hwf hd F hF
+  obtain ⟨-, -, -, -, hD⟩ := cut_partner hdep hwf hd F hF
   exact nodup_within (names_within_declared F) (by simpa using hD.nodup)
+
+/-- **Every dependent feed binds each of its labels once.** -/
+theorem dependentFeeds_nodup {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hd : ∀ d ∈ s.descendants, DistinctLabels d) : ∀ f ∈ dependentFeeds s, (names f.matchList).Nodup :=
+  cutFeeds_nodup (by decide) hwf hd
+
+/-- **Every feed cut at what each condition's own paths need binds each of
+its labels once** (jinaga-spec#165 T16). -/
+theorem ownFeeds_nodup {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
+    (hd : ∀ d ∈ s.descendants, DistinctLabels d) : ∀ f ∈ ownFeeds s, (names f.matchList).Nodup :=
+  cutFeeds_nodup (by decide) hwf hd
 
 /-! ## The read renamed first, as a port builds its feeds -/
 

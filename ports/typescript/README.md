@@ -75,6 +75,10 @@ differ from the vector's, so the other two are reported.
 written. The runner names the vectors on which that makes its two orders
 differ in feed keys (`jinagaCutsAsWritten`), and reports each as expected.
 Rules' feeds are cut as written (`writtenFeedsOf`).
+`ownFeedsOf` cuts each excluding feed at what its condition's own paths
+need (`ownFeeds`, jinaga-spec#165 T16, a candidate): the runner holds it to
+each vector's `ownFeeds`, and the established runner holds a read's decision
+with both sides so cut to `ownReadAdmitted`.
 
 ## Content vectors
 

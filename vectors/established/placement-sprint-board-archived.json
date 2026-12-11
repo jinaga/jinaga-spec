@@ -319,6 +319,7 @@
   "given":
   [{"label": {"type": "Project", "name": "p"}, "conditions": []},
    {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]},
+ "ownReadAdmitted": true,
  "name": "placement-sprint-board-archived",
  "establishedFeedsText":
  ["(p: Project) {\n    given: Project [\n        given = p\n    ]\n    a: Archive [\n        a->project: Project = p\n    ]\n}\n",

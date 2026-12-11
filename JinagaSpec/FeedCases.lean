@@ -351,6 +351,45 @@ def unestablishedWriting : Specification :=
        notExists [unknown "d" "Done" [path [r "task" "Task"] "t"]]]]
     (fact "t")
 
+/-- Team alerts (T14 example 2): an organization's projects, the user's
+teams, the team's assignment to the project, and the team's alerts, unless
+resolved for the project, unless retracted. The resolution names the project
+and the alert, both unknowns, and is on its earliest binder already. -/
+def teamAlerts : Specification :=
+  spec [("o", "Organization"), ("u", "User")]
+    [unknown "p" "Project" [path [r "organization" "Organization"] "o"],
+     unknown "t" "Team" [path [r "lead" "User"] "u"],
+     unknown "z" "Assignment" [path [r "team" "Team"] "t", path [r "project" "Project"] "p"],
+     unknown "m" "Alert" [path [r "team" "Team"] "t",
+       notExists [unknown "d" "Resolution" [path [r "alert" "Alert"] "m", path [r "project" "Project"] "p"]],
+       notExists [unknown "c" "Retraction" [path [r "alert" "Alert"] "m"]]]]
+    (fact "m")
+/-- A queue and a message, unless the message is acknowledged for the queue,
+with a kid of the message, unless blocked (jinaga-spec#165 T16). The block's
+excluding feed keeps the acknowledgement's state, a filter that names the
+queue. -/
+def ackedKids : Specification :=
+  spec [("g", "Group")]
+    [unknown "q" "Queue" [path [r "group" "Group"] "g"],
+     unknown "m" "Message" [path [r "group" "Group"] "g",
+       notExists [unknown "a" "Ack" [path [r "message" "Message"] "m", path [r "queue" "Queue"] "q"]],
+       exists' [unknown "k" "Kid" [path [r "message" "Message"] "m",
+         notExists [unknown "b" "Block" [path [r "kid" "Kid"] "k"]]]]]]
+    (.composite [.fact "queue" "q", .fact "message" "m"])
+
+/-- A queue and a message, unless the message has a note not retracted for
+the queue, a retraction counting unless undone (jinaga-spec#165 T16): the
+note's level names only the message, and the retraction inside it names the
+queue. -/
+def retractedNotes : Specification :=
+  spec [("g", "Group")]
+    [unknown "q" "Queue" [path [r "group" "Group"] "g"],
+     unknown "m" "Message" [path [r "group" "Group"] "g",
+       notExists [unknown "n" "Note" [path [r "message" "Message"] "m",
+         notExists [unknown "x" "Retract" [path [r "note" "Note"] "n", path [r "queue" "Queue"] "q",
+           notExists [unknown "y" "Undo" [path [r "retract" "Retract"] "x"]]]]]]]]
+    (.composite [.fact "queue" "q", .fact "message" "m"])
+
 def feedCases : List FeedCase := [
   { name := "hidden-comment-in-a-folder"
     description := "A group's folders, their documents, and each document's comments unless hidden (jinaga-spec#156). The comment names only its document, and the document its folder: cut at what the hiding depends on, its excluding feed holds the folder too, through the document. A cut that keeps only the matches the comment names leaves the document's folder unbound, a feed no writing of the read has."
@@ -826,7 +865,33 @@ def feedCases : List FeedCase := [
     givens := [("g", 0)]
     graph := [⟨0, "Group", []⟩, ⟨1, "Author", [("group", 0)]⟩, ⟨2, "Profile", [("author", 1)]⟩, ⟨3, "Board", [("group", 0)]⟩,
       ⟨4, "Message", [("board", 3)]⟩, ⟨5, "Deleted", [("message", 4)]⟩, ⟨6, "Message", [("board", 3)]⟩,
-      ⟨7, "Hub", [("group", 0)]⟩, ⟨8, "Link", [("author", 1), ("board", 3), ("hub", 7)]⟩] }]
+      ⟨7, "Hub", [("group", 0)]⟩, ⟨8, "Link", [("author", 1), ("board", 3), ("hub", 7)]⟩] },
+  { name := "own-paths-team-alerts"
+    description := "Team alerts (jinaga-spec#165 T14 example 2, T16): an organization's projects, the user's teams, the team's assignment to the project, and the team's alerts, unless resolved for the project, unless retracted. The resolution names the project, so the alert needs it, and cut at what each condition depends on the retraction's excluding feed holds the project, the team, the alert and the retraction, without the assignment that joins the project to the team: a product. Cut at what the retraction's own paths need (`ownFeeds`, a candidate), it holds the team, the alert and the retraction, which is joined. A replica of either cut's feeds reads the results."
+    source := "jinaga/jinaga-spec#165"
+    spec := teamAlerts
+    givens := [("o", 0), ("u", 1)]
+    graph := [⟨0, "Organization", []⟩, ⟨1, "User", []⟩, ⟨2, "Project", [("organization", 0)]⟩, ⟨3, "Team", [("lead", 1)]⟩,
+      ⟨4, "Assignment", [("team", 3), ("project", 2)]⟩, ⟨5, "Alert", [("team", 3)]⟩,
+      ⟨6, "Resolution", [("alert", 5), ("project", 2)]⟩, ⟨7, "Alert", [("team", 3)]⟩, ⟨8, "Retraction", [("alert", 7)]⟩,
+      ⟨9, "Alert", [("team", 3)]⟩] },
+  { name := "own-paths-kept-state"
+    description := "A queue and a message, unless acknowledged for the queue, with a kid unless blocked (jinaga-spec#165 T16). The block's excluding feed keeps the acknowledgement's state, a filter naming the queue, so cut at what the block's own paths need it holds the queue too: the conditions whose states a feed keeps are part of what its paths need. A cut whose seed leaves them out drops the queue and leaves the filter's queue unbound."
+    source := "jinaga/jinaga-spec#165"
+    spec := ackedKids
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Queue", [("group", 0)]⟩, ⟨2, "Message", [("group", 0)]⟩,
+      ⟨3, "Ack", [("message", 2), ("queue", 1)]⟩, ⟨4, "Kid", [("message", 2)]⟩, ⟨5, "Block", [("kid", 4)]⟩,
+      ⟨6, "Message", [("group", 0)]⟩, ⟨7, "Kid", [("message", 6)]⟩, ⟨8, "Kid", [("message", 6)]⟩, ⟨9, "Block", [("kid", 7)]⟩] },
+  { name := "own-paths-restored-condition"
+    description := "A queue and a message, unless it has a note not retracted for the queue, a retraction counting unless undone (jinaga-spec#165 T16). The note's level names only the message; the retraction inside it names the queue. Cut at what the note's own paths need, counting the conditions inside it, the note's excluding feed holds the queue, and so does the undo's excluding feed, which goes on from it. A cut whose seed holds the note's level only drops the queue, and the undo's excluding feed names a queue it does not bind: not canonical. The retraction's restoring feed holds the whole feed so far either way, so without a condition inside the restoration the two cuts serve alike."
+    source := "jinaga/jinaga-spec#165"
+    spec := retractedNotes
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Queue", [("group", 0)]⟩, ⟨2, "Message", [("group", 0)]⟩,
+      ⟨3, "Note", [("message", 2)]⟩, ⟨4, "Retract", [("note", 3), ("queue", 1)]⟩,
+      ⟨5, "Message", [("group", 0)]⟩, ⟨6, "Note", [("message", 5)]⟩, ⟨7, "Retract", [("note", 6), ("queue", 1)]⟩,
+      ⟨8, "Undo", [("retract", 7)]⟩] }]
 
 def FeedCase.env (c : FeedCase) : Env := c.spec.bindGivens (c.spec.given.map fun l => (c.givens.lookup l.name).getD 0)
 
