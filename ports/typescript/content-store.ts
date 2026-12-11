@@ -381,7 +381,12 @@ export const isFresh = (store: Fact[], batch: Fact[]): boolean =>
 export const isClosed = (store: Fact[], batch: Fact[]): boolean =>
     batch.every(b => b.predecessors.every(p => [...store, ...batch].some(x => x.id === p.id)));
 
-/** No two facts of the batch share an id, so a fact listed twice is refused (`isIdsUnique`). */
+/**
+ * No two facts of the batch share an id, so a batch that lists a fact twice is
+ * refused whole (`isIdsUnique`). As with freshness, this is a save after the
+ * replicator has dropped what it would not store again; jinaga.js's
+ * `MemoryStore.save` instead skips the repeat and stores the rest.
+ */
 export const isIdsUnique = (batch: Fact[]): boolean =>
     new Set(batch.map(b => b.id)).size === batch.length;
 

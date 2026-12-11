@@ -8110,7 +8110,10 @@ facts by hash, and its `MemoryStore.save` skips a fact it already holds,
 including one earlier in the same batch (`memory-store.ts`, lines 74 to 85).
 
 The maintainer decided that the model refuse such a batch, as no theorem
-relied on accepting it: `isIdsUnique` now requires the batch's ids to be
+relied on accepting it. Like freshness, the refusal is of the whole batch:
+the model saves a batch after the replicator has dropped what it would not
+store again, where `MemoryStore.save` drops the repeat and stores the rest
+(review of #179 pointed out the difference): `isIdsUnique` now requires the batch's ids to be
 distinct, and the port's `isIdsUnique` with it. With the stronger check, no
 theorem's statement changed, and no vector changed. Every store a history builds now
 holds each fact once (`Replicator.run_nodup`), `Replicator.run_idsUnique`

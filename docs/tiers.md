@@ -2604,9 +2604,12 @@ jinaga.js are unchanged.
 
 The graph hypothesis is on the replica's store, not on the specification,
 and the store meets it. A save refuses a batch in which two facts share an
-id (`isIdsUnique`, in `Graph.accepts`), including one fact listed twice, as
-jinaga.js's `MemoryStore.save` keys facts by hash and stores each once.
-Freshness already refuses a fact the store holds. So no two facts of a
+id (`isIdsUnique`, in `Graph.accepts`), including one fact listed twice,
+whole, as freshness refuses a batch that names a fact the store holds. Both
+model a save after the replicator has dropped what it would not store again:
+jinaga.js's `MemoryStore.save` skips a fact it holds or saw earlier in the
+batch, and stores the rest. The model states that step for stored facts
+(`Closed.fresh_new`) and leaves it implicit for repeats within the batch. So no two facts of a
 store share an id (`Replicator.run_nodup`), and `Replicator.placeGivens_read`
 and `Replicator.placeGivens_readsOf` state the lists with no hypothesis on
 the graph. `Replicator.run_idsUnique`, which the store-order theorems use,

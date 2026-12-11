@@ -711,9 +711,13 @@ def isClosed (g : Graph) (B : List Fact) : Bool :=
 
 /-- No two facts of `B` share an id (`isIdsUnique_iff`). A fact's id stands
 for its hash, so two different facts with one id would be a collision, and
-one fact listed twice would be stored twice; jinaga.js's `MemoryStore.save`
-refuses a batch that names a fact twice. Nothing else keeps a batch from
-naming either. -/
+one fact listed twice would be stored twice. Nothing else keeps a batch from
+naming either. A real replicator stores each fact once: jinaga.js's
+`MemoryStore.save` skips a fact it already holds, including one earlier in
+the same batch, and stores the rest. The model takes the batch after that
+step, as it does for freshness (`Closed.fresh_new`): a save of a batch that
+still names a fact twice is refused whole, as one that names a stored fact
+is. -/
 def isIdsUnique (B : List Fact) : Bool := decide (B.map (·.id)).Nodup
 
 /-- A save stores the batch `B` on `g` only if it is fresh and closed, and no
