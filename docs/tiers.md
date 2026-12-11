@@ -2793,8 +2793,9 @@ writings are no longer enumerated.
   `Specification.readKeys` read `p.spec.feedForm.feeds`.
 * `Specification.isBindable`: the written form `isWellFormedDeep` and
   `isRootedDeep`, the placed form `isConnectedEach` (each descendant
-  connected over the givens it uses, renamed apart), and every feed of the
-  feed form joined. `Proof.bound` asks it. `isConnectedEach` is
+  connected over the givens it uses, renamed apart), every feed of the
+  feed form joined, and the givens named once (`givensNamedOnce`).
+  `Proof.bound` asks it. `isConnectedEach` is
   `isConnectedDeep` without its second conjunct, that the feeds cut as
   written be joined: the placed form is not cut as written.
 * `Specification.isRunnable`: `isWellFormedDeep`, `isConnectedEach` and
@@ -3001,9 +3002,9 @@ below refuses none of them. No random read was lost.
 | `ConnectedEach p.spec.placeGivens` | part of `p.bound` (`Proof.Bound`), read by no theorem but RR-1 | `Proof.bound` (`isConnectedEach_iff`) | `bound`, `isBindable`, `isConnectedEach` | `disconnected-proof` |
 | `∀ d ∈ p.spec.descendants, RootedMatches d.matchList` | `reads_relevant` (placed by `rooted_placeGivens_descendants`) | `Proof.bound` | `bound`, `isBindable` | `label-before-walk` |
 | `R.isCuttable = true` / `R.Cuttable` | `Rule.shares_read*`, `binds_local`, `admits_local`, `read_local`, `Rule.established_erase`, `distributes_erase` (`hR`, every rule of the policy) (placed by `Rule.Cuttable.placed`) | `Rule.check` (`notWellFormed`, `notRooted`; `Rule.isCuttable_iff`, `Policy.cuttable_of_isValid`) | `isCuttable`, `checkRule` | `rule-declares-reserved-label`, `rule-match-without-a-path` |
-| `(p.spec.given.map (·.name)).Nodup` | `Rule.shares_read_reorders`, `Policy.shares_read`, `Policy.shares_bound` | none in a handler: a precondition no endpoint enforces. `givensNamedOnce` decides it, and the feed vectors use it, but `Proof.bound` does not ask it. A read that names a given twice is answered, and falls outside these three theorems | `givensNamedOnce` (not called by a handler) | the feed vectors' `givensNamedOnce` cases |
+| `(p.spec.given.map (·.name)).Nodup` | `Rule.shares_read_reorders`, `Policy.shares_read` (discharged from `p.bound` in `Policy.shares_bound`) | `Proof.bound` (`isBindable`, `givensNamedOnce`, `givensNamedOnce_iff`, `Proof.bound_iff`) | `bound`, `isBindable`, `givensNamedOnce` | `proof-names-a-given-twice` (content and fact read) |
 | `p.bound = true` | `reads_relevant`, `Policy.shares_bound` | `Proof.bound` | `bound` | the RR-1 content and fact read vectors |
-| `∀ f ∈ p.feeds, isJoined f.spec = true` | `Policy.shares_read` | `Proof.bound`, from the joinedness commit (`Policy.shares_bound` discharges it) | `bound`, `isBindable` | `product-feed-proof`, `team-alerts-product` |
+| `∀ f ∈ p.feeds, isJoined f.spec = true` | `Policy.shares_read` | `Proof.bound` (`Policy.shares_bound` discharges it) | `bound`, `isBindable` | `product-feed-proof`, `team-alerts-product` |
 
 ### The mutants
 
@@ -3024,9 +3025,9 @@ below refuses none of them. No random read was lost.
   cases whose read is the rule's share (`dependent-product-only-when-cut-rule`,
   `placement-team-alerts`) catch the product mutants.
 
-### `Proof.bound` checks that every feed is joined (a separate commit)
+### `Proof.bound` checks that every feed is joined (decided)
 
-This step is its own commit, so it can be reverted alone.
+Decided by the maintainer on review of jinaga-spec#181: the check stays.
 `Specification.isBindable` also asks that every feed of the feed form be
 joined (`s.feedForm.feeds.all isJoined`), and `Proof.Bound` gains the
 conjunct. (`Rule.UserBound` gained it too until the review of 12b5046: a
@@ -3039,8 +3040,9 @@ before any rule is consulted, as a disconnected read is.
 
 * Proved: `Policy.shares_bound` (`Proofs/DependentRule.lean`). A bound
   proof whose placed form, projections dropped and collapsed, reorders a
-  cuttable rule's, with the read's givens named once, is shared. `Policy.shares_read`'s hypothesis
-  that every feed is joined is discharged by `Proof.bound`.
+  cuttable rule's, is shared. `Policy.shares_read`'s hypotheses that every
+  feed is joined and that the givens are named once are discharged by
+  `Proof.bound` (below).
 * Decisions: the fact read vector `team-alerts-product` goes from 403 to
   400, and the new content vector `product-feed-proof` (the shape of team
   alerts, over documents and authors) is 400. No established or stream
@@ -3080,7 +3082,8 @@ check:
 * **`isBindable` checks the written form once.** It checked the written form
   well formed and the placed form well formed, connected and rooted. Now:
   written `isWellFormedDeep` and `isRootedDeep`, placed `isConnectedEach`
-  (after the review; `isConnectedDeep` at 12b5046), and every feed joined. The placed well-formedness check was implied by
+  (after the review; `isConnectedDeep` at 12b5046), every feed joined, and
+  (since the maintainer's decision, below) the givens named once. The placed well-formedness check was implied by
   the written one. The placed rootedness check is replaced by the written
   one, which implies it, and which is the check `Rule.check` and jinaga.js's
   parser make; the converse is checked, not proved (above). Connectedness
@@ -3097,35 +3100,37 @@ check:
   differed only in the removed `placeable` field and the descriptions that
   named it.
 
-The joinedness commit (69ad163) stays identifiable, but a `git revert` of it
-on this branch no longer applies cleanly. It conflicts in 14 paths:
+### `Proof.bound` refuses a read that names a given twice (decided)
 
-* `JinagaSpec/Content.lean` (`Specification.isBindable`'s last conjunct and
-  its docstring) and `ports/typescript/content-store.ts` (the same, ported);
-* `JinagaSpec/Proofs/Content.lean` (`Proof.Bound`, `Proof.bound_iff`);
-* `JinagaSpec/Proofs/PolicyCheck.lean` (`Rule.UserBound`: keep this
-  branch's side, which no longer has the conjunct);
-* `JinagaSpec/Proofs/DependentRule.lean` (delete `Policy.shares_bound`) and
-  `JinagaSpec/Proofs/ReadsRelevant.lean` (its header);
-* `ContentMutants.lean` (`Prepared.of`, `Prepared.bound`, and the RR-1
-  mutant "skip the check that every feed of the placed read is joined",
-  to delete);
-* `JinagaSpec/ContentCases.lean` (delete `product-feed-proof` and
-  `commentsBesideCredits` only if `user-query-with-a-product-feed`, which
-  reads it, is deleted or rewritten) and
-  `vectors/content/product-feed-proof.json` (deleted by the revert,
-  modified here: delete it);
-* `scripts/verify.sh` (drop `Policy.shares_bound` from the axioms list);
-* `docs/contracts.md`, `docs/findings.md`, `docs/status.md` and
-  `docs/tiers.md`.
+Decided by the maintainer on review of jinaga-spec#181.
+`Specification.isBindable` also asks `Specification.givensNamedOnce`
+(`(s.given.map (·.name)).Nodup`, `givensNamedOnce_iff`), and `Proof.Bound`
+gains the conjunct. Before, the rule side's theorems took it as a
+hypothesis no handler checked, so a read naming a given twice was answered
+outside them.
 
-The revert also restores the fact read mutant "keep a rule's product feeds"
-with `team-alerts-product` catching it, and `team-alerts-product` back to
-403; then regenerate the vectors. After a revert, `Proof.bound` checks no
-joinedness at all (`isConnectedEach` asks only that each descendant be
-connected). What remains is on the rule side: a rule keeps only its joined
-feeds (`Rule.feeds`), so a read that requests a product feed is not shared
-and is refused 403 by `Policy.shares`, rather than 400 by `Proof.bound`.
+* Proved: `Policy.shares_bound` loses its hypothesis `hg`: `p.bound` gives
+  it. `Rule.shares_read_reorders` and `Policy.shares_read` keep `hg`: they
+  are stated of any read, without `p.bound`, and `Policy.shares_bound` is
+  their caller that has it.
+* Not added to `Rule.check` or to `Specification.isRunnable`. No theorem
+  needs a rule's share or user query to name its givens once:
+  `Rule.shares_read_reorders` derives the share's from the read's through
+  `Reorders` (the two have one list of givens), `binds_local`,
+  `admits_local` and `read_local` read only `Rule.Cuttable`, and a user
+  query is run (`Proof.confirms`), which binds givens by position and asks
+  nothing of their names. Refusing such rules would refuse more than any
+  theorem needs.
+* Decisions: no existing vector names a given twice in a read, a feed or a
+  user query (the content and fact read vectors called `given-named-twice`
+  and `givens-equated` name each given once: their subjects are a jinaga.js
+  skeleton and two givens a match equates), so none changed. New negative
+  vectors: the content vector `proof-names-a-given-twice` and the fact read
+  vector `proof-names-a-given-twice`, both 400. Probe C is unchanged: 425
+  bound, 424 admitted (its random reads name each given once).
+* Mutants: the content mutant "RR-1: skip the check that the givens are
+  named once" is caught by `proof-names-a-given-twice`. The other RR-1
+  mutants keep the check, so each still skips one check only.
 
 ### Port
 

@@ -116,15 +116,15 @@ theorem Policy.shares_read {P : Policy} {R : Rule} (hR : R ∈ P.rules) (hp : R.
   exact Rule.shares_read_reorders hp hs hwf hg f hf (hj _ hq)
 
 /-- **A bound read that a rule shares in another order is admitted** under
-the shape test: `Proof.bound` checks that every feed of the read is joined
-(`Specification.isBindable`), and its descendants well formed. -/
+the shape test: `Proof.bound` checks that every feed of the read is joined,
+its givens named once and its descendants well formed
+(`Specification.isBindable`). -/
 theorem Policy.shares_bound {P : Policy} {R : Rule} (hR : R ∈ P.rules) (hp : R.isCuttable = true) {p : Proof}
     (hs : p.spec.placeGivens.erase.collapsed.Reorders R.share.placeGivens.erase.collapsed) (hb : p.bound = true)
-    (hg : (p.spec.given.map (·.name)).Nodup)
     (hne : p.feeds ≠ []) : P.shares p = true := by
-  simp only [Proof.bound, Specification.isBindable, Bool.and_eq_true, List.all_eq_true] at hb
-  refine Policy.shares_read hR hp hs ((isWellFormedDeep_iff _).1 hb.2.1.1.1) hg hne fun q hq => ?_
-  obtain ⟨f, hf, rfl⟩ := List.mem_map.1 hq
-  exact hb.2.2 f hf
+  obtain ⟨-, hwf, -, -, hj, hg⟩ := p.bound_iff.1 hb
+  exact Policy.shares_read hR hp hs hwf hg hne fun q hq => by
+    obtain ⟨f, hf, rfl⟩ := List.mem_map.1 hq
+    exact hj f hf
 
 end JinagaSpec

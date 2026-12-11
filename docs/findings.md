@@ -8241,13 +8241,20 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   feed. It now asks `Specification.isRunnable` (well formed, connected per
   descendant, rooted); `Rule.userProof_runnable` replaces
   `Rule.userProof_bound`. Vector: `user-query-with-a-product-feed` loads.
-* **`Proof.bound` checks joinedness** (a separate commit, revertible
-  alone): a proof any of whose feeds is a product is refused 400, since no
+* **`Proof.bound` checks joinedness** (decided by the maintainer on review
+  of jinaga-spec#181): a proof any of whose feeds is a product is refused 400, since no
   rule establishes a product. `Policy.shares_bound` then needs no
-  joinedness hypothesis. Its other hypothesis, the read's givens named once,
-  is a precondition no handler enforces (`givensNamedOnce` is not asked by
-  `Proof.bound`): a read that names a given twice is answered, outside the
-  theorem. `team-alerts-product` goes from 403 to 400, the
+  joinedness hypothesis.
+* **`Proof.bound` refuses a read that names a given twice** (decided by the
+  maintainer on review of jinaga-spec#181). Until then the rule side's
+  theorems assumed the givens named once and no handler checked it, so
+  such a read was answered outside them. `isBindable` now asks
+  `givensNamedOnce`, and `Policy.shares_bound` takes it from `p.bound`.
+  `Rule.check` and `Specification.isRunnable` do not ask it: no theorem
+  needs a rule's share or user query to name its givens once (the share's
+  follows from the read's through `Reorders`; a user query binds givens by
+  position). No existing vector changed; `proof-names-a-given-twice`
+  (content, fact read) is 400. `team-alerts-product` goes from 403 to 400, the
   new content vector `product-feed-proof` is 400, and probe C loses no
   read.
 * **Team alerts, corrected**: the product is the retraction's feed
