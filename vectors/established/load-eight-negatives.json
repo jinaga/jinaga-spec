@@ -1,5 +1,4 @@
-{"writingFeeds": 6930,
- "source": "jinaga-spec#134",
+{"source": "jinaga-spec#134",
  "shareText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x1: Deleted [\n                x1->document: Document = d\n            ]\n        }\n        !E {\n            x2: Archived [\n                x2->document: Document = d\n            ]\n        }\n        !E {\n            x3: Hidden [\n                x3->document: Document = d\n            ]\n        }\n        !E {\n            x4: Locked [\n                x4->document: Document = d\n            ]\n        }\n        !E {\n            x5: Flagged [\n                x5->document: Document = d\n            ]\n        }\n        !E {\n            x6: Expired [\n                x6->document: Document = d\n            ]\n        }\n        !E {\n            x7: Retracted [\n                x7->document: Document = d\n            ]\n        }\n        !E {\n            x8: Superseded [\n                x8->document: Document = d\n            ]\n        }\n    ]\n} => d\n",
  "share":
@@ -84,7 +83,220 @@
           "labelRight": "d"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "ruleFeeds": 9,
  "name": "load-eight-negatives",
- "established": 1025,
+ "establishedFeedsText":
+ ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x1: Deleted [\n        x1->document: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x2: Archived [\n        x2->document: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x3: Hidden [\n        x3->document: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x4: Locked [\n        x4->document: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x5: Flagged [\n        x5->document: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x6: Expired [\n        x6->document: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x7: Retracted [\n        x7->document: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x8: Superseded [\n        x8->document: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x1: Deleted [\n                x1->document: Document = d\n            ]\n        }\n        !E {\n            x2: Archived [\n                x2->document: Document = d\n            ]\n        }\n        !E {\n            x3: Hidden [\n                x3->document: Document = d\n            ]\n        }\n        !E {\n            x4: Locked [\n                x4->document: Document = d\n            ]\n        }\n        !E {\n            x5: Flagged [\n                x5->document: Document = d\n            ]\n        }\n        !E {\n            x6: Expired [\n                x6->document: Document = d\n            ]\n        }\n        !E {\n            x7: Retracted [\n                x7->document: Document = d\n            ]\n        }\n        !E {\n            x8: Superseded [\n                x8->document: Document = d\n            ]\n        }\n    ]\n}\n"],
+ "establishedFeeds":
+ [{"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Deleted", "name": "x1"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Archived", "name": "x2"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Hidden", "name": "x3"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Locked", "name": "x4"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Flagged", "name": "x5"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Expired", "name": "x6"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Retracted", "name": "x7"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]},
+    {"unknown": {"type": "Superseded", "name": "x8"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+       "labelRight": "d"}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  {"projection": {"type": "composite", "components": []},
+   "matches":
+   [{"unknown": {"type": "Document", "name": "d"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Deleted", "name": "x1"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "d"}]}],
+       "exists": false},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Archived", "name": "x2"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "d"}]}],
+       "exists": false},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Hidden", "name": "x3"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "d"}]}],
+       "exists": false},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Locked", "name": "x4"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "d"}]}],
+       "exists": false},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Flagged", "name": "x5"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "d"}]}],
+       "exists": false},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Expired", "name": "x6"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "d"}]}],
+       "exists": false},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Retracted", "name": "x7"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "d"}]}],
+       "exists": false},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Superseded", "name": "x8"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+           "labelRight": "d"}]}],
+       "exists": false}]}],
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "established": 9,
  "description":
- "The rule with eight negative conditions on one match (`rule-with-eight-marks`, `unmarkedDocuments`), which the loader accepts: it refuses no rule for its size (jinaga-spec#113, jinaga-spec#134). Its 6930 writing feeds make 1025 established feeds, `1 + 8 · 2⁷`, each mark's type telling them apart."}
+ "The rule with eight negative conditions on one match (`rule-with-eight-marks`, `unmarkedDocuments`), which the loader accepts: it refuses no rule for its size (jinaga-spec#113, jinaga-spec#134). Cut at what each condition depends on, each mark's feed holds the document and the mark alone: its 9 feeds, one per mark and the complete feed, make 9 established feeds, each mark's type telling them apart. Cut as written, of every writing, before jinaga-spec#165 T15, it had 6930 feeds and 1025 established feeds, `1 + 8 · 2⁷`."}

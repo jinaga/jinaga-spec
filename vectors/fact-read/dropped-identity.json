@@ -91,6 +91,7 @@
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
    "refusal": null,
+   "placeable": true,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -109,8 +110,7 @@
         "rolesRight": [],
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "connectable": true}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
  "name": "dropped-identity",
  "description":
  "The rule shares a group's documents that are in one of its archives (`e = d`) with the group's owner. Alice's proof drops `e = d`, and would return Mallory's document of group 5 in group 4's archive: its canonical form is not the rule's, so she is refused. jinaga.js drops `e = d` from the skeleton, and admits her (jinaga/jinaga.js#478). The rule's own specification is admitted (`archived-documents`)."}

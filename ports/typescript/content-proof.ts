@@ -3,8 +3,10 @@
 // `Proof.confirms`), with the naive evaluator it reads with (`evalMatches`,
 // JinagaSpec/Semantics.lean).
 //
-// A read's feeds are `buildFeeds` of its specification renamed first
-// (`withDistinctLabels`, ./distinct-labels.ts; `feedsOf`, ./feed-builder.ts),
+// A read's feeds are those of its specification's feed form: placed onto
+// its givens (`placeGivens`, ./place-givens.ts), renamed apart
+// (`withDistinctLabels`, ./distinct-labels.ts) and collapsed, then cut at
+// what each condition depends on (`dependentFeedsOf`, ./feed-builder.ts),
 // each run with the facts the proof binds to the givens it uses.
 //
 // `confirms`: for each specification and child specification of the proof,
@@ -24,7 +26,8 @@
 import { pinLabel, reorderInverse } from "./inverse-candidates.ts";
 import { descendants, projectedLabels } from "./well-formed.ts";
 import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
-import { feedsOf, walkFeeds, writtenFeedsOf } from "./feed-builder.ts";
+import { dependentFeedsOf, walkFeedsBy, writtenFeedsOf } from "./feed-builder.ts";
+import { placeGivens } from "./place-givens.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { collapseSpecification } from "./established.ts";
 import type { Fact, FactId, Proof } from "./content-store.ts";
@@ -133,13 +136,16 @@ export function feedGivens(proof: Proof, feed: Specification): FactId[] {
     return feed.given.map(l => env.get(l.label.name)).filter((id): id is FactId => id !== undefined);
 }
 
-/** A specification's feeds: `buildFeeds` of it renamed first (`Specification.feeds`). */
-export const specificationFeeds = (s: Specification): Specification[] => feedsOf(withDistinctLabels(s) as any) as any;
+/**
+ * A specification's feeds: cut at what each condition depends on, renamed
+ * first (`Specification.feeds`, jinaga-spec#156, #165 T15).
+ */
+export const specificationFeeds = (s: Specification): Specification[] => dependentFeedsOf(withDistinctLabels(s) as any) as any;
 
 /**
  * A writing's feeds, cut in the order it is written, renamed first
- * (`Specification.writtenFeeds`): a rule's feeds are these, of each of its
- * writings (jinaga-spec#156).
+ * (`Specification.writtenFeeds`). No decision reads them since
+ * jinaga-spec#165 T15; jinaga.js's `buildFeeds` still cuts this way.
  */
 export const writtenFeeds = (s: Specification): Specification[] => writtenFeedsOf(withDistinctLabels(s) as any) as any;
 
@@ -150,18 +156,26 @@ export const writtenFeeds = (s: Specification): Specification[] => writtenFeedsO
 export const collapsed = (s: Specification): Specification => collapseSpecification(withDistinctLabels(s) as any);
 
 /**
- * The proof's feeds: `buildFeeds` of its specification, renamed first, each
- * run with the facts the proof binds to its givens (`Proof.feeds`).
+ * The form a read or a rule is cut from (`Specification.feedForm`,
+ * jinaga-spec#165 T15): placed onto its givens (./place-givens.ts), then
+ * renamed apart and collapsed.
+ */
+export const feedForm = (s: Specification): Specification => collapsed(placeGivens(s));
+
+/**
+ * The proof's feeds: those of its specification's feed form
+ * (`Specification.feedForm`), each run with the facts the proof binds to its
+ * givens (`Proof.feeds`).
  */
 export const feeds = (proof: Proof): Proof[] => [...lazyFeeds(proof)];
 
 /**
  * The proof's feeds, lazily, in the order of `feeds`: the walk yields each
- * one as it is built (`walkFeeds`, JinagaSpec/Walk.lean), so a check that
+ * one as it is built (`walkFeedsBy`, JinagaSpec/Walk.lean), so a check that
  * stops at the first feed it refuses builds no feed after it
  * (jinaga-spec#144).
  */
 export function* lazyFeeds(proof: Proof): Generator<Proof> {
-    for (const f of walkFeeds(withDistinctLabels(collapsed(proof.specification)) as any) as Generator<any>)
+    for (const f of walkFeedsBy(true, withDistinctLabels(feedForm(proof.specification)) as any) as Generator<any>)
         yield { specification: f, givens: feedGivens(proof, f) };
 }

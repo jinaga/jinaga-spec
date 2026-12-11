@@ -1,5 +1,4 @@
-{"writingFeeds": 1,
- "source": "jinaga-spec#134",
+{"source": "jinaga-spec#134",
  "sized": [0],
  "shareText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n    y: Reason [\n        y->deleted: Deleted = x\n    ]\n} => y\n",
@@ -25,6 +24,7 @@
       "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
       "labelRight": "x"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "ruleFeeds": 1,
  "requestSize": 7,
  "name": "collapse-edge-both-ends-top",
  "feedText":
@@ -59,28 +59,28 @@
       "labelRight": "y"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "establishedFeedsText":
- ["(g: Group) {\n    u1: Document [\n        u1->group: Group = g\n    ]\n    u0: Deleted [\n        u0->document: Document = u1\n    ]\n    u2: Reason [\n        u2->deleted: Deleted = u0\n    ]\n}\n"],
+ ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n    y: Reason [\n        y->deleted: Deleted = x\n    ]\n}\n"],
  "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Document", "name": "u1"},
+   [{"unknown": {"type": "Document", "name": "d"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
        "labelRight": "g"}]},
-    {"unknown": {"type": "Deleted", "name": "u0"},
+    {"unknown": {"type": "Deleted", "name": "x"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-       "labelRight": "u1"}]},
-    {"unknown": {"type": "Reason", "name": "u2"},
+       "labelRight": "d"}]},
+    {"unknown": {"type": "Reason", "name": "y"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
-       "labelRight": "u0"}]}],
+       "labelRight": "x"}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
  "established": 1,
  "description":

@@ -98,13 +98,13 @@ structure Prep where
 
 /-- How the decision compares specifications: `Specification.correspondences`
 is `cmp` on the canonical forms of `pre` of each, with `pre` the identity,
-against each rule's feeds: `ruleFeeds` of the rule and its connected
-writings (`Rule.connectedWritings`), `Rule.established` by default; a mutant changes
+against each rule's feeds: `ruleFeeds` of the rule and its cut
+(`Rule.cut`), `Rule.established` by default; a mutant changes
 any of them. -/
 structure Corr where
   pre : Specification → Specification := id
   cmp : Prep → Prep → Corrs
-  ruleFeeds : Rule → List Specification → List Specification := fun _ ws => establish (ws.flatMap (·.feeds))
+  ruleFeeds : Rule → List Specification → List Specification := fun _ cut => establish (cut.filter isJoined)
 
 def Corr.prep (c : Corr) (s : Specification) : Prep :=
   let s := c.pre s
@@ -177,11 +177,11 @@ instance : Inhabited Corr := ⟨{ cmp := ({} : Compare).cmp }⟩
 specification's descendants, each with its `Prep`. -/
 abbrev Rules := List (Rule × List Prep × List (Specification × Prep))
 
-/-- The rules of `P`, given each one's connected writings, enumerated once
-(`Prepared.writings`). -/
-def Corr.rules (c : Corr) (P : Policy) (writings : List (List Specification)) : Rules :=
-  (P.rules.zip writings).map fun (R, ws) =>
-    (R, (c.ruleFeeds R ws).map c.prep, R.share.descendants.map fun d => (d, c.prep d))
+/-- The rules of `P`, given each one's cut, enumerated once
+(`Prepared.cuts`). -/
+def Corr.rules (c : Corr) (P : Policy) (cuts : List (List Specification)) : Rules :=
+  (P.rules.zip cuts).map fun (R, cut) =>
+    (R, (c.ruleFeeds R cut).map c.prep, R.share.descendants.map fun d => (d, c.prep d))
 
 /-- What `Policy.admits` and `Policy.distributes` compute from the
 specifications alone, once: each rule's feeds and descendants, the feeds of
@@ -200,8 +200,8 @@ structure Prepared where
   policy : Policy
   /-- The comparison: `Specification.correspondences`, or a mutant's. -/
   corr : Corr := default
-  /-- `Rule.connectedWritings` of each rule of `policy`. -/
-  writings : List (List Specification)
+  /-- `Rule.cut` of each rule of `policy`. -/
+  cuts : List (List Specification)
   rules : Rules
   /-- Each feed of each specification, its fact, field and hash projections
   dropped (`Specification.erase`, whose feeds are the specification's,
@@ -215,9 +215,10 @@ structure Prepared where
   specification shares its entry with every other that differs from it only
   there: `admits_erase`'s reads among them. -/
   contents : List (Specification × List (List (Specification × Specification × Corrs))) := []
-  /-- `isWellFormedDeep` and `isConnectedDeep` of each user query and key
-  specification (the second for a user query, and for the mutant that asks
-  it of a key specification). -/
+  /-- Whether each user query and key specification is well formed, written
+and placed, and whether placed it is connected and rooted
+(`Specification.isBindable`; the second for a user query, and for the mutant
+that asks it of a key specification). -/
   bounds : List (Specification × Bool × Bool) := []
   /-- How an anonymous reader is read: `named`, or a mutant's. -/
   anonymous : Anonymous := .named
@@ -242,7 +243,7 @@ their feeds' if `feeds`, and their descendants' if `contents`. A mutant of
 the fact read asks only the first, and one of the content read only the
 second. -/
 def Prepared.withCorr (k : Prepared) (c : Corr) (feeds contents : Bool) : Prepared :=
-  let k := { k with corr := c, rules := c.rules k.policy k.writings }
+  let k := { k with corr := c, rules := c.rules k.policy k.cuts }
   { k with specs := if feeds then k.specs.map (fun (s, fs) => (s, fs.map fun (f, _) => (f, k.corrsOf f))) else [],
            contents := if contents then k.contents.map (fun (s, _) => (s, k.contentsOf s)) else [] }
 
@@ -251,19 +252,19 @@ of the user queries and the rules' `keySpec`s. -/
 def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := false) : Prepared :=
   let bounds := if memo then
       ((P.rules.filterMap (·.user)) ++ P.rules.flatMap (·.share.descendants.map (·.keySpec))).map fun q =>
-        (q, isWellFormedDeep q, isConnectedDeep q && isRootedDeep q)
+        (q, isWellFormedDeep q && isWellFormedDeep q.placeGivens, isConnectedDeep q.placeGivens && isRootedDeep q.placeGivens)
     else []
-  let writings := P.rules.map Rule.connectedWritings
-  let k : Prepared := { policy := P, writings, rules := (default : Corr).rules P writings, bounds }
+  let cuts := P.rules.map Rule.cut
+  let k : Prepared := { policy := P, cuts, rules := (default : Corr).rules P cuts, bounds }
   let erased := (specs.map (·.erase)).eraseDups
-  { k with specs := erased.map (fun s => (s, s.feeds.map fun f => (f, k.corrsOf f))),
+  { k with specs := erased.map (fun s => (s, s.feedForm.feeds.map fun f => (f, k.corrsOf f))),
            contents := erased.map fun s => (s, k.contentsOf s) }
 
 /-- The feeds of `p`, each with its correspondences to each rule's feeds. -/
 def Prepared.feeds (k : Prepared) (p : Proof) : List (Proof × List (List Corrs)) :=
   let fs := match k.specs.find? (·.1 == p.spec.erase) with
     | some (_, fs) => fs
-    | none => p.spec.feeds.map fun f => (f, k.corrsOf f)
+    | none => p.spec.feedForm.feeds.map fun f => (f, k.corrsOf f)
   fs.map fun (f, cs) => (p.feedProof f, cs)
 
 /-- `Proof.bound`; a mutant leaves out the check that the specification is
@@ -271,7 +272,8 @@ well formed, or that it is connected and rooted. -/
 def Prepared.bound (k : Prepared) (q : Proof) (wellFormed connected : Bool := true) : Bool :=
   let (w, c) := match k.bounds.find? (·.1 == q.spec) with
     | some (_, b) => b
-    | none => (isWellFormedDeep q.spec, isConnectedDeep q.spec && isRootedDeep q.spec)
+    | none => (isWellFormedDeep q.spec && isWellFormedDeep q.spec.placeGivens,
+        isConnectedDeep q.spec.placeGivens && isRootedDeep q.spec.placeGivens)
   q.givens.length == q.spec.given.length && (!wellFormed || w) && (!connected || c)
 
 /-- `Rule.contentMatches`, rule by rule, each with the proof's descendant it
@@ -347,7 +349,7 @@ def everyAssignment : Corr :=
   { cmp := fun s t => if (({} : Compare).cmp s t).isEmpty then [] else bijections s.spec.usedGiven t.spec.usedGiven }
 
 /-- jinaga.js's aliases (jinaga/jinaga.js#478), dropped from a rule as it is
-written, before its writings sort its conditions. -/
+written, before it is placed and cut. -/
 def jinagaAliases : Corr :=
   { (default : Corr) with pre := (·.mapMatches fun _ => dropAliases),
                           ruleFeeds := fun R _ => Rule.established { R with share := R.share.mapMatches fun _ => dropAliases } }
@@ -355,10 +357,10 @@ def jinagaAliases : Corr :=
 /-- Two givens a specification equates merged into the first. -/
 def mergeGivens : Corr := { (default : Corr) with pre := (·.mapMatches fun s => mergeOuter (s.given.map (·.name))) }
 
-/-- A rule's feeds from the feeds of some of its writings, chosen from the
-rule and its connected writings (jinaga-spec#104). -/
-def ruleFeedsOf (writings : Rule → List Specification → List Specification) : Corr :=
-  { (default : Corr) with ruleFeeds := fun R ws => (writings R ws).flatMap (·.feeds) }
+/-- A rule's established feeds from other feeds, chosen from the rule and
+its cut. -/
+def ruleFeedsOf (feeds : Rule → List Specification → List Specification) : Corr :=
+  { (default : Corr) with ruleFeeds := fun R cut => establish (feeds R cut) }
 
 /-- One feed of each class of plain isomorphism (jinaga-spec#134's mutant):
 two feeds are one class when some bijection of their givens, whichever of
@@ -366,11 +368,6 @@ the rule's givens each is, makes them equivalent (`Specification.equivalent`),
 not only the one that pairs each given with itself. -/
 def plainIsomorphism (fs : List Specification) : List Specification :=
   (fs.filter (·.canonical)).foldl (fun kept f => if kept.any (·.equivalent f) then kept else kept ++ [f]) []
-
-/-- The order a rule is written in, if it connects every feed; otherwise the
-first connected writing. -/
-def writtenOrFirst (R : Rule) (ws : List Specification) : List Specification :=
-  if R.share.erase.isFeedable then [R.share.erase] else ws.take 1
 
 /-- The facts tupled for `u` on `g` (`Policy.Tupled`), each rule with its
 feeds: those of every tuple of a feed of a rule, run with givens under which
@@ -385,7 +382,7 @@ def tupledBy (rules : List (Rule × List Specification)) (g : Graph) (u : Option
 
 /-- Relevant(u, g) (`Policy.Relevant`): the facts tupled for `u`, and their ancestors. -/
 def relevantTo (P : Policy) (g : Graph) (u : Option User) : List FactId :=
-  closure g (tupledBy (P.rules.map fun R => (R, R.writingFeeds)) g u)
+  closure g (tupledBy (P.rules.map fun R => (R, R.cut)) g u)
 
 /-! ## Mutants of the distribution rules' check on feeds
 
@@ -836,14 +833,14 @@ def factMutants : List (String × FactMutant) := [
     { corr := some jinagaAliases }),
   ("readFacts_bound: merge two givens the matches equate, binding the first",
     { corr := some mergeGivens }),
-  ("readFacts_bound: build a rule's feeds in the order it is written",
-    { corr := some (ruleFeedsOf fun R _ => [R.share]) }),
-  ("readFacts_bound: build a rule's feeds in the order it is written if that connects them, else in the first connected order",
-    { corr := some (ruleFeedsOf writtenOrFirst) }),
-  ("readFacts_bound: build a rule's feeds in one connected order, the first of its normal form",
-    { corr := some (ruleFeedsOf fun _ ws => ws.take 1) }),
+  ("readFacts_bound: cut a rule as it is written",
+    { corr := some (ruleFeedsOf fun R _ => R.share.writtenFeeds.filter isJoined) }),
+  ("readFacts_bound: cut a rule without placing its givens",
+    { corr := some (ruleFeedsOf fun R _ => R.share.collapsed.feeds.filter isJoined) }),
+  ("readFacts_bound: keep a rule's product feeds",
+    { corr := some (ruleFeedsOf fun _ cut => cut) }),
   ("readFacts_bound: keep one rule feed of each isomorphism class, ignoring which of the rule's givens each given is",
-    { corr := some { (default : Corr) with ruleFeeds := fun _ ws => plainIsomorphism (ws.flatMap (·.feeds)) } }),
+    { corr := some { (default : Corr) with ruleFeeds := fun _ cut => plainIsomorphism (cut.filter isJoined) } }),
   ("readFacts_bound: take only the first correspondence",
     { corr := some { cmp := fun s t => (({} : Compare).cmp s t).take 1 } }),
   ("readFacts_authorized: a rule with a user query names an anonymous reader", { anonymous := .everyRule }),
@@ -1145,7 +1142,7 @@ def streamMutants : List (String × StreamMutant) := [
   ("RR-1: answer a feed that is not bound as one that is", { badRequest := false }),
   ("precision: wake a stream of a feed that is not bound", { gate := false }),
   ("stream_current: wake on the user queries of a rule's feeds in the order it is written",
-    { wakeCorr := some (ruleFeedsOf fun R _ => [R.share]) }),
+    { wakeCorr := some (ruleFeedsOf fun R _ => R.share.writtenFeeds) }),
   ("stream_served: a rule with a user query names an anonymous reader", { anonymous := .everyRule }),
   ("feed_unauthenticated: refuse an anonymous subscriber 403", { refusal := .forbidden }),
   ("feed_forbidden: refuse a user 401", { refusal := .unauthenticated }),
@@ -1224,24 +1221,15 @@ def collapseSpecWith {β : Type} [BEq β] (key : List Label → Condition → β
     Specification :=
   { s with matchList := collapseMatchesWith key deep s.given s.matchList }
 
-/-- A read's feeds, built from its specification renamed apart and then
-changed by `K`: with `Specification.collapse`, `Specification.collapsed`'s. -/
+/-- A read's feeds, built from its specification placed, renamed apart and
+then changed by `K`: with `Specification.collapse`, `Specification.feedForm`'s. -/
 def readFeedsWith (K : Specification → Specification) (s : Specification) : List Specification :=
-  (K (withDistinctLabels s)).feeds
+  (K (withDistinctLabels s.placeGivens)).feeds
 
-/-- `Specification.readsAs` comparing every pair of descendants, canonical or
-not: what it was before jinaga-spec#143. -/
-def readsAsEvery (s W : Specification) : Bool :=
-  s.descendants.length == W.descendants.length &&
-    (s.descendants.zip W.descendants).all fun (d, d') =>
-      d.isKeyRunnable == d'.isKeyRunnable && d.correspondences d == d.correspondences d' &&
-        d'.correspondences d' == d'.correspondences d
-
-/-- A rule's writing feeds, its writings those of its share specification's
-normal form renamed apart and changed by `K`: with `Specification.collapse`,
-`Rule.writingFeeds`. -/
-def writingFeedsWith (K : Specification → Specification) (R : Rule) : List Specification :=
-  ((K (withDistinctLabels R.share.normalize)).writings.filter Specification.isFeedable).flatMap Specification.feeds
+/-- A rule's joined feeds, built from its share specification placed, renamed
+apart and then changed by `K`: with `Specification.collapse`, `Rule.feeds`. -/
+def ruleFeedsWith (K : Specification → Specification) (R : Rule) : List Specification :=
+  if R.isPlaceable then (K (withDistinctLabels R.share.placeGivens)).feeds.filter isJoined else []
 
 /-- The key of a condition by what its counts read: a path condition as
 written, an existential condition by its flag and its unknowns' types. -/
@@ -1269,14 +1257,14 @@ structure EstablishedMutant where
   /-- The correspondences of `f`, its request `r`, to `e`. -/
   correspondences : Specification → Form → Specification → List (List (Name × Name)) := labelWith
   firstFeed : Bool := false
-  /-- The rule's writing feeds, the load reads. -/
-  writingFeeds : Rule → List Specification := Rule.writingFeeds
+  /-- The rule's feeds, the load reads. -/
+  ruleFeeds : Rule → List Specification := Rule.feeds
   /-- A read's feeds, each a requested feed. -/
-  readFeeds : Specification → List Specification := fun s => s.collapsed.feeds
+  readFeeds : Specification → List Specification := fun s => s.feedForm.feeds
   /-- How a read is admitted, and how many of its feeds are checked. -/
   admitRead : List Specification → (Specification → Bool) → List Specification → Bool × Nat := admitLazily
-  /-- Whether the loader finds the rule connectable. -/
-  connectable : Rule → Bool := Rule.isConnectable
+  /-- Whether the loader finds the rule placeable. -/
+  placeable : Rule → Bool := Rule.isPlaceable
   /-- A read with its labels renamed (jinaga-spec#149). -/
   relabel : (Name → Name) → Specification → Specification := Specification.relabel
   /-- Whether a renaming of a read is legal. -/
@@ -1341,25 +1329,25 @@ def establishedMutants : List (String × EstablishedMutant) := [
     { request := fun f => collapseWith (fun _ _ es => es.eraseDups) (fun N c c' => (c.canon N).2 == (c'.canon N).2) true
         (f.usedGiven.map (·.name)) f.form }),
   ("request: no size check", { size := false }),
-  ("repeated: no collapse", { writingFeeds := writingFeedsWith id, readFeeds := readFeedsWith id }),
-  ("repeated: collapse the read only", { writingFeeds := writingFeedsWith id }),
-  ("repeated: compare a writing with the share at every descendant, canonical or not",
-    { connectable := fun R => R.connectedWritings.any (readsAsEvery R.share) }),
-  ("repeated: collapse the share as written",
-    { writingFeeds := fun R => (R.share.collapse.writings.filter Specification.isFeedable).flatMap Specification.feeds }),
+  ("repeated: no collapse", { ruleFeeds := ruleFeedsWith id, readFeeds := readFeedsWith id }),
+  ("repeated: collapse the read only", { ruleFeeds := ruleFeedsWith id }),
+  ("placement: place neither the rule nor the read",
+    { ruleFeeds := fun R => R.share.collapsed.feeds.filter isJoined, readFeeds := fun s => s.collapsed.feeds }),
+  ("placement: place the read only", { ruleFeeds := fun R => R.share.collapsed.feeds.filter isJoined }),
+  ("placement: place the rule only", { readFeeds := fun s => s.collapsed.feeds }),
   ("repeated: collapse the rule only", { readFeeds := readFeedsWith id }),
   ("repeated: collapse the top level only",
-    { writingFeeds := writingFeedsWith (collapseSpecWith repeatKey false),
+    { ruleFeeds := ruleFeedsWith (collapseSpecWith repeatKey false),
       readFeeds := readFeedsWith (collapseSpecWith repeatKey false) }),
   ("repeated: collapse conditions written alike",
-    { writingFeeds := writingFeedsWith (collapseSpecWith (fun _ c => conditionKey c) true),
+    { ruleFeeds := ruleFeedsWith (collapseSpecWith (fun _ c => conditionKey c) true),
       readFeeds := readFeedsWith (collapseSpecWith (fun _ c => conditionKey c) true) }),
   ("repeated: collapse conditions whose counts agree",
-    { writingFeeds := writingFeedsWith (collapseSpecWith countsKey true),
+    { ruleFeeds := ruleFeedsWith (collapseSpecWith countsKey true),
       readFeeds := readFeedsWith (collapseSpecWith countsKey true) }),
   ("repeated: collapse after building the feeds",
-    { writingFeeds := fun R => (writingFeedsWith id R).map Specification.collapse,
-      readFeeds := fun s => s.feeds.map Specification.collapse }),
+    { ruleFeeds := fun R => (ruleFeedsWith id R).map Specification.collapse,
+      readFeeds := fun s => s.placeGivens.feeds.map Specification.collapse }),
   ("read: check every feed before deciding", { admitRead := fun _ sh fs => (!fs.isEmpty && fs.all sh, fs.length) }),
   ("read: admit at the first shared feed",
     { admitRead := fun _ sh fs => match fs.findIdx? sh with | some i => (true, i + 1) | none => (false, fs.length) }),

@@ -1,5 +1,4 @@
-{"writingFeeds": 2,
- "source": "jinaga-spec#134",
+{"source": "jinaga-spec#134",
  "shareText":
  "(g: Group, q: Project) {\n    d: Document [\n        d->group: Group = g\n    ]\n} => {\n    document = d\n    tagsq = {\n        tq: Tag [\n            tq->document: Document = d\n            tq->project: Project = q\n        ]\n    } => tq\n}\n",
  "share":
@@ -31,6 +30,7 @@
   "given":
   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
    {"label": {"type": "Project", "name": "q"}, "conditions": []}]},
+ "ruleFeeds": 2,
  "readText":
  "(g: Group, p1: Project, p2: Project, p3: Project, p4: Project) {\n    d: Document [\n        d->group: Group = g\n    ]\n} => {\n    document = d\n    tagsp1 = {\n        tp1: Tag [\n            tp1->document: Document = d\n            tp1->project: Project = p1\n        ]\n    } => tp1\n    tagsp2 = {\n        tp2: Tag [\n            tp2->document: Document = d\n            tp2->project: Project = p2\n        ]\n    } => tp2\n    tagsp3 = {\n        tp3: Tag [\n            tp3->document: Document = d\n            tp3->project: Project = p3\n        ]\n    } => tp3\n    tagsp4 = {\n        tp4: Tag [\n            tp4->document: Document = d\n            tp4->project: Project = p4\n        ]\n    } => tp4\n}\n",
  "readShared": [true, true, true, true, true],
@@ -213,12 +213,12 @@
    {"label": {"type": "Project", "name": "p4"}, "conditions": []}]},
  "name": "read-many-children",
  "establishedFeedsText":
- ["(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n}\n",
-  "(g: Group, q: Project) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Tag [\n        u1->document: Document = u0\n        u1->project: Project = q\n    ]\n}\n"],
+ ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+  "(g: Group, q: Project) {\n    d: Document [\n        d->group: Group = g\n    ]\n    tq: Tag [\n        tq->document: Document = d\n        tq->project: Project = q\n    ]\n}\n"],
  "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Document", "name": "u0"},
+   [{"unknown": {"type": "Document", "name": "d"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
@@ -227,18 +227,18 @@
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
   {"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Document", "name": "u0"},
+   [{"unknown": {"type": "Document", "name": "d"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
        "labelRight": "g"}]},
-    {"unknown": {"type": "Tag", "name": "u1"},
+    {"unknown": {"type": "Tag", "name": "tq"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-       "labelRight": "u0"},
+       "labelRight": "d"},
       {"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Project", "name": "project"}],

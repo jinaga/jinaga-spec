@@ -145,6 +145,7 @@
      [{"label": {"type": "Group", "name": "a"}, "conditions": []},
       {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
     "refusal": null,
+    "placeable": true,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -179,8 +180,7 @@
          "exists": false}]}],
      "given":
      [{"label": {"type": "Group", "name": "a"}, "conditions": []},
-      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
-    "connectable": true}],
+      {"label": {"type": "Group", "name": "b"}, "conditions": []}]}}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

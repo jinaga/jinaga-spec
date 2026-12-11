@@ -441,9 +441,10 @@ def documentsCommentedInGroup : Specification :=
 /-- `(g: Group, u: Jinaga.User) { d: Document [ d->group: Group = g ]
 a: Author [ a->user: Jinaga.User = u, !E { x: Ban [ x->author: Author = a ] } ] } => d`:
 a group's documents beside a user's authors not banned. Nothing joins a
-document to an author, so in either order the feed of both is a product: no
-writing connects every feed, and the rule has no feeds
-(`Rule.isConnectable`, jinaga-spec#104). -/
+document to an author, so in either order the feed of both is a product.
+Cut at what each condition depends on (jinaga-spec#165 T15), the ban's feed
+holds only the author and the ban, and is joined; the rule keeps it and
+drops the product (`Rule.feeds`). -/
 def documentsBesideAuthors : Specification :=
   spec [("g", "Group"), ("u", "Jinaga.User")]
     [unknown "d" "Document" [path [role "group" "Group"] "g"],
@@ -484,8 +485,8 @@ def markTypes : List String :=
 /-- `(g: Group) { d: Document [ d->group: Group = g, !E { x1: Deleted [
 x1->document: Document = d ] }, …, !E { x8: Superseded [ … ] } ] } => d`: a
 group's documents with none of eight marks. Eight negative conditions on one
-match: 6930 writing feeds, 1025 established feeds (`load-eight-negatives`),
-which a loader enumerates once (jinaga-spec#134). -/
+match: 9 feeds and 9 established feeds, cut at what each condition depends
+on (`load-eight-negatives`), which a loader builds once (jinaga-spec#134). -/
 def unmarkedDocuments : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" (path [role "group" "Group"] "g" ::
     (markTypes.zipIdx.map fun (t, i) => notExists [unknown s!"x{i + 1}" t [path [role "document" "Document"] "d"]]))] (fact "d")
@@ -779,7 +780,7 @@ def contentCases : List ContentCase := [
     ["admits_iff: run a rule's user query without checking it is bound"]
     documentsInGroup [{ share := documentsInGroup, user := some (besideAGroup groupMembers) }],
   make "rule-without-connected-order"
-    "The rule shares, with everyone, a group's documents beside a user's authors not banned. Nothing joins a document to an author, so in either order the feed of both is a product: the rule has no writing that connects every feed (`connectable` false, `Rule.isConnectable`), and no feeds (jinaga-spec#104). The content read still matches rules by their canonical forms, and Alice's proof, a group's documents, has another: 403. A loader refuses the policy, naming the rule (`refusal` `notConnectable`, `Rule.check`, jinaga-spec#101): T6 on the content read (`admits_local`) covers only a policy it accepts."
+    "The rule shares, with everyone, a group's documents beside a user's authors not banned. Nothing joins a document to an author, so in either order the feed of both is a product: until jinaga-spec#165 T15 the rule had no writing that connected every feed, and a loader refused the policy as not connectable. Cut at what each condition depends on, the ban's feed holds only the author and the ban, joined, and the rule keeps it, dropping the product (`Rule.feeds`). Placed onto its givens the share is well formed and rooted (`placeable`, `Rule.isPlaceable`), so the policy loads (`refusal` null, `Rule.check`). The content read matches rules by their canonical forms, and Alice's proof, a group's documents, has another: 403."
     "T6, jinaga-spec#104"
     (planStored ++ [.read alice 10 [1]])
     [] documentsInGroup [{ share := documentsBesideAuthors, user := none }],
@@ -805,12 +806,12 @@ def contentCases : List ContentCase := [
     planStored
     [] documentsInGroup [{ share := lopsided 4, user := none }],
   make "rule-with-eight-marks"
-    "The rule shares, with the group's members, a group's documents with none of eight marks: one match with eight negative conditions, `(g: Group) { d: Document [d->group: Group = g, !E { x1: Deleted [x1->document: Document = d] }, …, !E { x8: Superseded [x8->document: Document = d] }] } => d`. Its writings are many (6930 writing feeds, 1025 established feeds, `load-eight-negatives`), and the loader refuses no rule for its size (jinaga-spec#113, jinaga-spec#134): the policy's complexity is its author's choice, paid once at load, and it bounds what a request costs. The policy loads (`refusal` null). Alice's proof, a group's documents, has another canonical form: 403."
+    "The rule shares, with the group's members, a group's documents with none of eight marks: one match with eight negative conditions, `(g: Group) { d: Document [d->group: Group = g, !E { x1: Deleted [x1->document: Document = d] }, …, !E { x8: Superseded [x8->document: Document = d] }] } => d`. Cut at what each condition depends on it has 9 feeds and 9 established feeds (`load-eight-negatives`; cut as written, of every writing, it had 6930 and 1025 before jinaga-spec#165 T15), and the loader refuses no rule for its size (jinaga-spec#113, jinaga-spec#134): the policy's complexity is its author's choice, paid once at load, and it bounds what a request costs. The policy loads (`refusal` null). Alice's proof, a group's documents, has another canonical form: 403."
     "jinaga-spec#101, jinaga-spec#104, jinaga-spec#134"
     (planStored ++ [.read alice 10 [1]])
     [] documentsInGroup [{ share := unmarkedDocuments, user := some groupMembers }],
   { make "rule-feed-not-joined"
-    "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match. In that order the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's specification, as feeds, is not connected. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. The content read evaluates the rule's specification and never serves it as feeds, and the order of its matches is not part of its meaning, so the rule returns her reply to the plan, as it does written author first: 200. Her fact read of the same proof is served too: the rule's feeds are those of every order that connects them (`Rule.writingFeeds`, jinaga-spec#104), one of each class established when the policy is loaded (`Rule.established`, jinaga-spec#134), here the author first's. Relevant(u, G) is the same for the rule written either way (`rewritten`, `relevant`)."
+    "The rule shares, with everyone, the comments on a group's documents by a user's authors not banned, its document match written before its author match. In that order the feed that stops at the ban holds a document and an author with nothing joining them, so the rule's specification, as feeds, is not connected. Alice's proof writes the author first: the same canonical form, connected in that order, and bound. The content read evaluates the rule's specification and never serves it as feeds, and the order of its matches is not part of its meaning, so the rule returns her reply to the plan, as it does written author first: 200. Her fact read of the same proof is served too: the rule's feeds are cut at what each condition depends on from its feed form (`Rule.feeds`, jinaga-spec#165 T15), which no order of its matches changes up to keys (`Specification.feeds_reorders`), one of each class established when the policy is loaded (`Rule.established`, jinaga-spec#134). Relevant(u, G) is the same for the rule written either way (`rewritten`, `relevant`)."
     "RR-4, jinaga-spec#94"
     (planStored ++ [saveAll [aliceAuthor, reply], write alice 27 "reply", .read alice 27 [1, alice]])
     ["returns_indistinguishable: refuse a rule's key specification whose feeds, in the order written, are not joined"]

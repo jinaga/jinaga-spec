@@ -120,6 +120,7 @@
         "exists": false}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
    "refusal": null,
+   "placeable": true,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -159,8 +160,7 @@
             "rolesLeft": [{"predecessorType": "Tag", "name": "tag"}],
             "labelRight": "u2"}]}],
         "exists": false}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "connectable": true}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
  "name": "membership-arrives-other-writing",
  "feed":
  {"projection": {"type": "composite", "components": []},
@@ -185,4 +185,4 @@
       "labelRight": "c"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "description":
- "One rule shares, with a group's members, a group's documents' comments not hidden beside their tags not removed, written tags first. Both orders connect every feed, and their feeds differ: comments first, the feed that stops at the hidden comments holds no tag, and only that order has it. A rule's feeds are those of every order that connects them (`Rule.writingFeeds`, jinaga-spec#104), one of each class established (`Rule.established`, jinaga-spec#134). The plan's comment is saved and hidden, and Eve subscribes to group A's hidden comments, the comments-first feed: no rule names her, so she is refused. Her membership of group A is saved: the rule's user query, under the assignment the comments-first feed fixes, now names her, so the batch wakes the stream and it serves the hidden comment. A stream that wakes on the user queries of the rule's feeds in the order it is written finds none, and never asks again; a port that builds the rule's feeds in that order refuses her throughout."}
+ "One rule shares, with a group's members, a group's documents' comments not hidden beside their tags not removed, written tags first. Cut as written, the two orders' feeds differ: comments first, the feed that stops at the hidden comments holds no tag, and only that order has it. A rule's feeds are cut at what each condition depends on from its feed form (`Rule.feeds`, jinaga-spec#165 T15), whichever order it is written in, one of each class established (`Rule.established`, jinaga-spec#134). The plan's comment is saved and hidden, and Eve subscribes to group A's hidden comments, the comments-first feed: no rule names her, so she is refused. Her membership of group A is saved: the rule's user query, under the assignment the comments-first feed fixes, now names her, so the batch wakes the stream and it serves the hidden comment. A stream that wakes on the user queries of the rule's feeds in the order it is written finds none, and never asks again; a port that builds the rule's feeds in that order refuses her throughout."}

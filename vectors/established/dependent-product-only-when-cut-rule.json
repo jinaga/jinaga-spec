@@ -1,5 +1,4 @@
-{"writingFeeds": 6,
- "source": "jinaga-spec#134",
+{"source": "jinaga-spec#134",
  "shareText":
  "(g1: G1, g2: G2) {\n    a: A [\n        a->g1: G1 = g1\n    ]\n    y: Y [\n        y->g2: G2 = g2\n    ]\n    z: Z [\n        z->y: Y = y\n        z->a: A = a\n    ]\n    m: M [\n        m->y: Y = y\n        !E {\n            d: D [\n                d->m: M = m\n                d->a: A = a\n            ]\n        }\n        !E {\n            c: C [\n                c->m: M = m\n            ]\n        }\n    ]\n} => m\n",
  "share":
@@ -58,12 +57,13 @@
   "given":
   [{"label": {"type": "G1", "name": "g1"}, "conditions": []},
    {"label": {"type": "G2", "name": "g2"}, "conditions": []}]},
+ "ruleFeeds": 2,
  "readText":
  "(g1: G1, g2: G2) {\n    a: A [\n        a->g1: G1 = g1\n    ]\n    y: Y [\n        y->g2: G2 = g2\n    ]\n    z: Z [\n        z->y: Y = y\n        z->a: A = a\n    ]\n    m: M [\n        m->y: Y = y\n        !E {\n            d: D [\n                d->m: M = m\n                d->a: A = a\n            ]\n        }\n        !E {\n            c: C [\n                c->m: M = m\n            ]\n        }\n    ]\n} => m\n",
- "readShared": [true, true, true],
+ "readShared": [true, false, true],
  "readFeedsText":
- ["(g1: G1, g2: G2) {\n    a: A [\n        a->g1: G1 = g1\n    ]\n    y: Y [\n        y->g2: G2 = g2\n    ]\n    z: Z [\n        z->y: Y = y\n        z->a: A = a\n    ]\n    m: M [\n        m->y: Y = y\n    ]\n    d: D [\n        d->m: M = m\n        d->a: A = a\n    ]\n}\n",
-  "(g1: G1, g2: G2) {\n    a: A [\n        a->g1: G1 = g1\n    ]\n    y: Y [\n        y->g2: G2 = g2\n    ]\n    z: Z [\n        z->y: Y = y\n        z->a: A = a\n    ]\n    m: M [\n        m->y: Y = y\n        !E {\n            d: D [\n                d->m: M = m\n                d->a: A = a\n            ]\n        }\n    ]\n    c: C [\n        c->m: M = m\n    ]\n}\n",
+ ["(g1: G1, g2: G2) {\n    a: A [\n        a->g1: G1 = g1\n    ]\n    y: Y [\n        y->g2: G2 = g2\n    ]\n    m: M [\n        m->y: Y = y\n    ]\n    d: D [\n        d->m: M = m\n        d->a: A = a\n    ]\n}\n",
+  "(g1: G1, g2: G2) {\n    a: A [\n        a->g1: G1 = g1\n    ]\n    y: Y [\n        y->g2: G2 = g2\n    ]\n    m: M [\n        m->y: Y = y\n    ]\n    c: C [\n        c->m: M = m\n    ]\n}\n",
   "(g1: G1, g2: G2) {\n    a: A [\n        a->g1: G1 = g1\n    ]\n    y: Y [\n        y->g2: G2 = g2\n    ]\n    z: Z [\n        z->y: Y = y\n        z->a: A = a\n    ]\n    m: M [\n        m->y: Y = y\n        !E {\n            d: D [\n                d->m: M = m\n                d->a: A = a\n            ]\n        }\n        !E {\n            c: C [\n                c->m: M = m\n            ]\n        }\n    ]\n}\n"],
  "readFeeds":
  [{"projection": {"type": "composite", "components": []},
@@ -80,16 +80,6 @@
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
        "labelRight": "g2"}]},
-    {"unknown": {"type": "Z", "name": "z"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
-       "labelRight": "y"},
-      {"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "A", "name": "a"}],
-       "labelRight": "a"}]},
     {"unknown": {"type": "M", "name": "m"},
      "conditions":
      [{"type": "path",
@@ -123,35 +113,12 @@
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
        "labelRight": "g2"}]},
-    {"unknown": {"type": "Z", "name": "z"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
-       "labelRight": "y"},
-      {"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "A", "name": "a"}],
-       "labelRight": "a"}]},
     {"unknown": {"type": "M", "name": "m"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
-       "labelRight": "y"},
-      {"type": "existential",
-       "matches":
-       [{"unknown": {"type": "D", "name": "d"},
-         "conditions":
-         [{"type": "path",
-           "rolesRight": [],
-           "rolesLeft": [{"predecessorType": "M", "name": "m"}],
-           "labelRight": "m"},
-          {"type": "path",
-           "rolesRight": [],
-           "rolesLeft": [{"predecessorType": "A", "name": "a"}],
-           "labelRight": "a"}]}],
-       "exists": false}]},
+       "labelRight": "y"}]},
     {"unknown": {"type": "C", "name": "c"},
      "conditions":
      [{"type": "path",
@@ -217,9 +184,125 @@
    [{"label": {"type": "G1", "name": "g1"}, "conditions": []},
     {"label": {"type": "G2", "name": "g2"}, "conditions": []}]}],
  "readFeedCount": 3,
- "readChecked": 3,
- "readAdmitted": true,
+ "readChecked": 2,
+ "readAdmitted": false,
  "read":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G1", "name": "g1"}],
+      "labelRight": "g1"}]},
+   {"unknown": {"type": "Y", "name": "y"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
+      "labelRight": "g2"}]},
+   {"unknown": {"type": "Z", "name": "z"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
+      "labelRight": "y"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a"}]},
+   {"unknown": {"type": "M", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
+      "labelRight": "y"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "D", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "M", "name": "m"}],
+          "labelRight": "m"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "C", "name": "c"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "M", "name": "m"}],
+          "labelRight": "m"}]}],
+      "exists": false}]}],
+  "given":
+  [{"label": {"type": "G1", "name": "g1"}, "conditions": []},
+   {"label": {"type": "G2", "name": "g2"}, "conditions": []}]},
+ "placedShareText":
+ "(g1: G1, g2: G2) {\n    a: A [\n        a->g1: G1 = g1\n    ]\n    y: Y [\n        y->g2: G2 = g2\n    ]\n    z: Z [\n        z->y: Y = y\n        z->a: A = a\n    ]\n    m: M [\n        m->y: Y = y\n        !E {\n            d: D [\n                d->m: M = m\n                d->a: A = a\n            ]\n        }\n        !E {\n            c: C [\n                c->m: M = m\n            ]\n        }\n    ]\n} => m\n",
+ "placedShare":
+ {"projection": {"type": "fact", "label": "m"},
+  "matches":
+  [{"unknown": {"type": "A", "name": "a"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G1", "name": "g1"}],
+      "labelRight": "g1"}]},
+   {"unknown": {"type": "Y", "name": "y"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
+      "labelRight": "g2"}]},
+   {"unknown": {"type": "Z", "name": "z"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
+      "labelRight": "y"},
+     {"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+      "labelRight": "a"}]},
+   {"unknown": {"type": "M", "name": "m"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
+      "labelRight": "y"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "D", "name": "d"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "M", "name": "m"}],
+          "labelRight": "m"},
+         {"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "A", "name": "a"}],
+          "labelRight": "a"}]}],
+      "exists": false},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "C", "name": "c"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "M", "name": "m"}],
+          "labelRight": "m"}]}],
+      "exists": false}]}],
+  "given":
+  [{"label": {"type": "G1", "name": "g1"}, "conditions": []},
+   {"label": {"type": "G2", "name": "g2"}, "conditions": []}]},
+ "placedReadText":
+ "(g1: G1, g2: G2) {\n    a: A [\n        a->g1: G1 = g1\n    ]\n    y: Y [\n        y->g2: G2 = g2\n    ]\n    z: Z [\n        z->y: Y = y\n        z->a: A = a\n    ]\n    m: M [\n        m->y: Y = y\n        !E {\n            d: D [\n                d->m: M = m\n                d->a: A = a\n            ]\n        }\n        !E {\n            c: C [\n                c->m: M = m\n            ]\n        }\n    ]\n} => m\n",
+ "placedRead":
  {"projection": {"type": "fact", "label": "m"},
   "matches":
   [{"unknown": {"type": "A", "name": "a"},
@@ -277,263 +360,9 @@
    {"label": {"type": "G2", "name": "g2"}, "conditions": []}]},
  "name": "dependent-product-only-when-cut-rule",
  "establishedFeedsText":
- ["(g1: G1, g2: G2) {\n    u0: A [\n        u0->g1: G1 = g1\n    ]\n    u2: Y [\n        u2->g2: G2 = g2\n    ]\n    u3: Z [\n        u3->a: A = u0\n        u3->y: Y = u2\n    ]\n    u1: M [\n        u1->y: Y = u2\n    ]\n    u4: C [\n        u4->m: M = u1\n    ]\n}\n",
-  "(g1: G1, g2: G2) {\n    u0: A [\n        u0->g1: G1 = g1\n    ]\n    u2: Y [\n        u2->g2: G2 = g2\n    ]\n    u3: Z [\n        u3->a: A = u0\n        u3->y: Y = u2\n    ]\n    u1: M [\n        u1->y: Y = u2\n        !E {\n            u4: C [\n                u4->m: M = u1\n            ]\n        }\n    ]\n    u5: D [\n        u5->a: A = u0\n        u5->m: M = u1\n    ]\n}\n",
-  "(g1: G1, g2: G2) {\n    u0: A [\n        u0->g1: G1 = g1\n    ]\n    u2: Y [\n        u2->g2: G2 = g2\n    ]\n    u3: Z [\n        u3->a: A = u0\n        u3->y: Y = u2\n    ]\n    u1: M [\n        u1->y: Y = u2\n        !E {\n            u4: C [\n                u4->m: M = u1\n            ]\n        }\n        !E {\n            u5: D [\n                u5->a: A = u0\n                u5->m: M = u1\n            ]\n        }\n    ]\n}\n",
-  "(g1: G1, g2: G2) {\n    u0: A [\n        u0->g1: G1 = g1\n    ]\n    u2: Y [\n        u2->g2: G2 = g2\n    ]\n    u3: Z [\n        u3->a: A = u0\n        u3->y: Y = u2\n    ]\n    u1: M [\n        u1->y: Y = u2\n    ]\n    u5: D [\n        u5->a: A = u0\n        u5->m: M = u1\n    ]\n}\n",
-  "(g1: G1, g2: G2) {\n    u0: A [\n        u0->g1: G1 = g1\n    ]\n    u2: Y [\n        u2->g2: G2 = g2\n    ]\n    u3: Z [\n        u3->a: A = u0\n        u3->y: Y = u2\n    ]\n    u1: M [\n        u1->y: Y = u2\n        !E {\n            u5: D [\n                u5->a: A = u0\n                u5->m: M = u1\n            ]\n        }\n    ]\n    u4: C [\n        u4->m: M = u1\n    ]\n}\n"],
- "establishedFeeds":
- [{"projection": {"type": "composite", "components": []},
-   "matches":
-   [{"unknown": {"type": "A", "name": "u0"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "G1", "name": "g1"}],
-       "labelRight": "g1"}]},
-    {"unknown": {"type": "Y", "name": "u2"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
-       "labelRight": "g2"}]},
-    {"unknown": {"type": "Z", "name": "u3"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "A", "name": "a"}],
-       "labelRight": "u0"},
-      {"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
-       "labelRight": "u2"}]},
-    {"unknown": {"type": "M", "name": "u1"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
-       "labelRight": "u2"}]},
-    {"unknown": {"type": "C", "name": "u4"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "M", "name": "m"}],
-       "labelRight": "u1"}]}],
-   "given":
-   [{"label": {"type": "G1", "name": "g1"}, "conditions": []},
-    {"label": {"type": "G2", "name": "g2"}, "conditions": []}]},
-  {"projection": {"type": "composite", "components": []},
-   "matches":
-   [{"unknown": {"type": "A", "name": "u0"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "G1", "name": "g1"}],
-       "labelRight": "g1"}]},
-    {"unknown": {"type": "Y", "name": "u2"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
-       "labelRight": "g2"}]},
-    {"unknown": {"type": "Z", "name": "u3"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "A", "name": "a"}],
-       "labelRight": "u0"},
-      {"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
-       "labelRight": "u2"}]},
-    {"unknown": {"type": "M", "name": "u1"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
-       "labelRight": "u2"},
-      {"type": "existential",
-       "matches":
-       [{"unknown": {"type": "C", "name": "u4"},
-         "conditions":
-         [{"type": "path",
-           "rolesRight": [],
-           "rolesLeft": [{"predecessorType": "M", "name": "m"}],
-           "labelRight": "u1"}]}],
-       "exists": false}]},
-    {"unknown": {"type": "D", "name": "u5"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "A", "name": "a"}],
-       "labelRight": "u0"},
-      {"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "M", "name": "m"}],
-       "labelRight": "u1"}]}],
-   "given":
-   [{"label": {"type": "G1", "name": "g1"}, "conditions": []},
-    {"label": {"type": "G2", "name": "g2"}, "conditions": []}]},
-  {"projection": {"type": "composite", "components": []},
-   "matches":
-   [{"unknown": {"type": "A", "name": "u0"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "G1", "name": "g1"}],
-       "labelRight": "g1"}]},
-    {"unknown": {"type": "Y", "name": "u2"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
-       "labelRight": "g2"}]},
-    {"unknown": {"type": "Z", "name": "u3"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "A", "name": "a"}],
-       "labelRight": "u0"},
-      {"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
-       "labelRight": "u2"}]},
-    {"unknown": {"type": "M", "name": "u1"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
-       "labelRight": "u2"},
-      {"type": "existential",
-       "matches":
-       [{"unknown": {"type": "C", "name": "u4"},
-         "conditions":
-         [{"type": "path",
-           "rolesRight": [],
-           "rolesLeft": [{"predecessorType": "M", "name": "m"}],
-           "labelRight": "u1"}]}],
-       "exists": false},
-      {"type": "existential",
-       "matches":
-       [{"unknown": {"type": "D", "name": "u5"},
-         "conditions":
-         [{"type": "path",
-           "rolesRight": [],
-           "rolesLeft": [{"predecessorType": "A", "name": "a"}],
-           "labelRight": "u0"},
-          {"type": "path",
-           "rolesRight": [],
-           "rolesLeft": [{"predecessorType": "M", "name": "m"}],
-           "labelRight": "u1"}]}],
-       "exists": false}]}],
-   "given":
-   [{"label": {"type": "G1", "name": "g1"}, "conditions": []},
-    {"label": {"type": "G2", "name": "g2"}, "conditions": []}]},
-  {"projection": {"type": "composite", "components": []},
-   "matches":
-   [{"unknown": {"type": "A", "name": "u0"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "G1", "name": "g1"}],
-       "labelRight": "g1"}]},
-    {"unknown": {"type": "Y", "name": "u2"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
-       "labelRight": "g2"}]},
-    {"unknown": {"type": "Z", "name": "u3"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "A", "name": "a"}],
-       "labelRight": "u0"},
-      {"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
-       "labelRight": "u2"}]},
-    {"unknown": {"type": "M", "name": "u1"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
-       "labelRight": "u2"}]},
-    {"unknown": {"type": "D", "name": "u5"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "A", "name": "a"}],
-       "labelRight": "u0"},
-      {"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "M", "name": "m"}],
-       "labelRight": "u1"}]}],
-   "given":
-   [{"label": {"type": "G1", "name": "g1"}, "conditions": []},
-    {"label": {"type": "G2", "name": "g2"}, "conditions": []}]},
-  {"projection": {"type": "composite", "components": []},
-   "matches":
-   [{"unknown": {"type": "A", "name": "u0"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "G1", "name": "g1"}],
-       "labelRight": "g1"}]},
-    {"unknown": {"type": "Y", "name": "u2"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "G2", "name": "g2"}],
-       "labelRight": "g2"}]},
-    {"unknown": {"type": "Z", "name": "u3"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "A", "name": "a"}],
-       "labelRight": "u0"},
-      {"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
-       "labelRight": "u2"}]},
-    {"unknown": {"type": "M", "name": "u1"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Y", "name": "y"}],
-       "labelRight": "u2"},
-      {"type": "existential",
-       "matches":
-       [{"unknown": {"type": "D", "name": "u5"},
-         "conditions":
-         [{"type": "path",
-           "rolesRight": [],
-           "rolesLeft": [{"predecessorType": "A", "name": "a"}],
-           "labelRight": "u0"},
-          {"type": "path",
-           "rolesRight": [],
-           "rolesLeft": [{"predecessorType": "M", "name": "m"}],
-           "labelRight": "u1"}]}],
-       "exists": false}]},
-    {"unknown": {"type": "C", "name": "u4"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "M", "name": "m"}],
-       "labelRight": "u1"}]}],
-   "given":
-   [{"label": {"type": "G1", "name": "g1"}, "conditions": []},
-    {"label": {"type": "G2", "name": "g2"}, "conditions": []}]}],
- "established": 5,
- "description":
- "The rule that shares `productOnlyWhenCut` (jinaga-spec#165 T13, from the review). Cut as written, every feed of the read holds `z`, which joins `a` to `y`, so every feed is joined and today's pair admits it (`readAdmitted`). Cut at what each condition depends on, the comment's excluding feed {a, y, m, c} does not need `z`: a product. The candidate pair establishes every joined dependent feed of the rule and refuses the read for that one (`dependentRuleReadAdmitted` is false). A read today's pair admits and the candidate pair refuses: the switch would lose it.",
- "dependentRuleReadAdmitted": false,
- "dependentReadFeedsText":
  ["(g1: G1, g2: G2) {\n    a: A [\n        a->g1: G1 = g1\n    ]\n    y: Y [\n        y->g2: G2 = g2\n    ]\n    m: M [\n        m->y: Y = y\n    ]\n    d: D [\n        d->m: M = m\n        d->a: A = a\n    ]\n}\n",
-  "(g1: G1, g2: G2) {\n    a: A [\n        a->g1: G1 = g1\n    ]\n    y: Y [\n        y->g2: G2 = g2\n    ]\n    m: M [\n        m->y: Y = y\n    ]\n    c: C [\n        c->m: M = m\n    ]\n}\n",
   "(g1: G1, g2: G2) {\n    a: A [\n        a->g1: G1 = g1\n    ]\n    y: Y [\n        y->g2: G2 = g2\n    ]\n    z: Z [\n        z->y: Y = y\n        z->a: A = a\n    ]\n    m: M [\n        m->y: Y = y\n        !E {\n            d: D [\n                d->m: M = m\n                d->a: A = a\n            ]\n        }\n        !E {\n            c: C [\n                c->m: M = m\n            ]\n        }\n    ]\n}\n"],
- "dependentReadAdmitted": false,
- "dependentEstablishedFeeds":
+ "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
    [{"unknown": {"type": "A", "name": "a"},
@@ -621,4 +450,7 @@
        "exists": false}]}],
    "given":
    [{"label": {"type": "G1", "name": "g1"}, "conditions": []},
-    {"label": {"type": "G2", "name": "g2"}, "conditions": []}]}]}
+    {"label": {"type": "G2", "name": "g2"}, "conditions": []}]}],
+ "established": 2,
+ "description":
+ "The rule that shares `productOnlyWhenCut` (jinaga-spec#165 T13, from the review). Cut as written, every feed of the read holds `z`, which joins `a` to `y`, so every feed was joined and the read was admitted until T15. Cut at what each condition depends on, the comment's excluding feed {a, y, m, c} does not need `z`: a product, which placement does not move (the comment names only `m`). A rule keeps only its joined feeds (`Rule.feeds`), so the read is refused for that feed: a read the switch loses."}

@@ -94,6 +94,7 @@
         "labelRight": "g"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
    "refusal": null,
+   "placeable": true,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -109,8 +110,7 @@
         "rolesRight": [],
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "connectable": true}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
  "name": "alias-under-the-merged-rule",
  "description":
  "`merged-under-the-alias-rule` the other way round: the rule is the hand-merged form, and Alice reads with `e = d` after a path. She is served; Mallory is refused."}

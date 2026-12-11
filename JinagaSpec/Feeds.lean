@@ -71,16 +71,14 @@ holds the level's context, the matches before the unit that the unit needs
 with the states of their conditions, the unit, and the states of the
 conditions on the matches of the unit that the condition's match depends on:
 those that enclose it and those it needs, at each level (`Cut`); filtered,
-restored and complete feeds are the same either way. A rule's feeds are cut
-as written, of each of its feedable writings (`Rule.writingFeeds`). Each
-dependent feed of a read apart has the key of a feed cut as written of some
-writing apart that reorders the read (`dependentFeeds_written`, theorem 5).
-That writing need not be one a rule's feeds are cut from: `isFeedable` can
-drop it (vector `dependent-unestablished-writing`); a candidate rule side
-cut from the rule's own dependent cut holds each joined one
-(`Rule.dependentShares_read`, `docs/tiers.md`, T13). A read's feeds are cut
-as written until `dependentFeeds` has the theorems `buildFeeds` has
-(`docs/tiers.md`, T12).
+restored and complete feeds are the same either way. Each dependent feed of
+a read apart has the key of a feed cut as written of some writing apart that
+reorders the read (`dependentFeeds_written`, theorem 5). Reads and rules are
+both cut at what each condition depends on, from the form
+`Specification.feedForm` gives (placed onto the givens, renamed apart,
+collapsed), and a rule keeps each joined feed of its cut (`Rule.feeds`,
+`Rule.shares_read`, `docs/tiers.md`, T15). `buildFeeds`, cut as written,
+is jinaga.js's cut; theorem 5 relates the two.
 -/
 namespace JinagaSpec
 
@@ -408,8 +406,8 @@ def buildFeedsBy (dep : Bool) (s : Specification) : List Specification :=
   feedsOf s (levelFeeds dep (projectionFeeds dep s.projection) [] [] [] s.matchList)
 
 /-- The feeds of a writing, each excluding feed cut at the feed so far, as it
-is written: a rule's feeds are these, of each of its writings
-(`Rule.writingFeeds`). -/
+is written: jinaga.js's cut, which theorem 5 (`dependentFeeds_written`)
+relates to `dependentFeeds`. -/
 abbrev writtenFeeds : Specification → List Specification := buildFeedsBy false
 
 /-- The feeds of a read. Each excluding feed is still cut at the feed so far,

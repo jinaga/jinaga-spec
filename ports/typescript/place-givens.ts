@@ -13,7 +13,8 @@
  * graph that holds each fact once (for rows in order and as often; as sets,
  * on any graph) (`placeGivens_readsOf`, `placeGivens_reads`). Every
  * replica store holds each fact once (`Replicator.run_nodup`).
- * Not wired into any read or rule.
+ * Reads and rules are cut from it (`feedForm`, ./content-proof.ts,
+ * jinaga-spec#165 T15).
  */
 import { freeLabels, paths, place } from "./feed-builder.ts";
 import { usedGivens } from "./well-formed.ts";

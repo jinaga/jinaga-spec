@@ -3,8 +3,8 @@
 //
 //   npm run --silent established
 //
-// Each vector is a rule's share specification. The port's writing feeds
-// (`writingFeeds`, ./content-store.ts) must be as many as `writingFeeds`, and
+// Each vector is a rule's share specification. The port's rule feeds
+// (`ruleFeeds`, ./content-store.ts) must be as many as `ruleFeeds`, and
 // its established feeds (`establish`) as many as `established`, and, where
 // the vector lists them, the same feeds in the same order. A request vector
 // adds a requested feed: the size of its request (`request`, collapsed) must
@@ -16,7 +16,8 @@
 // per feed.
 //
 // A read vector (jinaga-spec#143) adds a read: its feeds (`feeds`,
-// ./content-proof.ts: renamed apart, its repeated conditions collapsed, built)
+// ./content-proof.ts: placed onto its givens, renamed apart, its repeated
+// conditions collapsed, cut at what each condition depends on)
 // must be `readFeeds`, and each is requested as above: whether some
 // established feed corresponds to it must be `readShared`, and whether every
 // one does `readAdmitted`. A read is decided lazily (jinaga-spec#144): its
@@ -26,27 +27,28 @@
 //
 // The request also runs with each mutant below in place of one of its steps
 // (`establishedMutants`, ContentMutants.lean, but for the two that change
-// which writing feed is kept), and each mutant must fail some vector: the
+// which feed is kept), and each mutant must fail some vector: the
 // vectors' `catches` in Lean (EstablishedCases.lean), here. A mutant that
-// changes the rule's writing feeds loads the rule again.
+// changes the rule's feeds, or whether it is placeable, loads the rule again.
+// A vector that places (jinaga-spec#165 T14, T15) gives the read and the
+// share placed onto their givens (`placedRead`, `placedShare`).
 import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bijections, canon, canonical, correspondences, eraseDups, equivalent, form, formEdgeKey, formNum, keyEq, labelEq, usedGiven } from "./canonical.ts";
-import { descendants, isWellFormed } from "./well-formed.ts";
+import { isJoined, isWellFormed } from "./well-formed.ts";
 import type { Form, Pairs } from "./canonical.ts";
-import { collapsed, specificationFeeds, writtenFeeds } from "./content-proof.ts";
-import { connectedWritings, everyFeed, isConnectable, isFeedable, isKeyRunnable, ruleDependentFeeds, writingFeeds } from "./content-store.ts";
+import { collapsed, feedForm, specificationFeeds } from "./content-proof.ts";
+import { everyFeed, isPlaceable, ruleFeeds } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
-import { dependentFeedsOf } from "./feed-builder.ts";
 import { placeGivens } from "./place-givens.ts";
 import { collapseSpecification, countsAgree, establish, feedKey, feedKeyPairs, firstOfKeys, formCountsAgree, histogram, isApart, readKey, repeatKey, request,
     size }
     from "./established.ts";
 import type { Condition, Label, Match, Specification } from "./well-formed.ts";
-import { isLegalRenaming, labelsIn, normalize, relabel, relabelMatches, renamingOf, writings } from "./writings.ts";
+import { isLegalRenaming, labelsIn, relabel, relabelMatches, renamingOf } from "./writings.ts";
 
 /** The request's steps, each one a mutant may change (`EstablishedMutant`, ContentMutants.lean). */
 interface Mutant {
@@ -56,12 +58,12 @@ interface Mutant {
     histogram: (f: Specification, r: Form, e: Specification) => boolean;
     correspondences: (f: Specification, r: Form, e: Specification) => Pairs[];
     firstFeed: boolean;
-    /** The rule's writing feeds, the load reads. */
-    writingFeeds: (rule: Rule) => Specification[];
+    /** The rule's feeds, the load reads. */
+    ruleFeeds: (rule: Rule) => Specification[];
     /** A read's feeds, each a requested feed. */
     readFeeds: (s: Specification) => Specification[];
-    /** Whether the loader finds the rule connectable. */
-    connectable: (rule: Rule) => boolean;
+    /** Whether the loader finds the rule placeable. */
+    placeable: (rule: Rule) => boolean;
     /** How a read is admitted, and how many of its feeds are checked (`admitRead`). */
     admitRead: (est: Specification[], shared: (f: Specification) => boolean, fs: Specification[]) => [boolean, number];
     /** A read with its labels renamed (jinaga-spec#149). */
@@ -91,21 +93,13 @@ const reference: Mutant = {
         keyEq(histogram(gamma.map(p => p[0]), r), histogram(gamma.map(p => p[1]), form(e)))),
     correspondences: labelWith,
     firstFeed: false,
-    writingFeeds,
-    readFeeds: s => specificationFeeds(collapsed(s)),
-    connectable: isConnectable,
+    ruleFeeds,
+    readFeeds: s => specificationFeeds(feedForm(s)),
+    placeable: isPlaceable,
     admitRead: admitLazily,
     relabel,
     legal: isLegalRenaming,
     readKey,
-};
-
-/** `readsAs` comparing every pair of descendants, canonical or not: what it was before jinaga-spec#143 (`readsAsEvery`). */
-const readsAsEvery = (s: Specification, w: Specification): boolean => {
-    const ds = descendants(s), ws = descendants(w);
-    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-    return ds.length === ws.length && ds.every((d, i) => isKeyRunnable(d) === isKeyRunnable(ws[i]) &&
-        same(correspondences(d, d), correspondences(d, ws[i])) && same(correspondences(ws[i], ws[i]), correspondences(ws[i], d)));
 };
 
 /** `collapseMatches`, a match keeping the first of its conditions of each key under `key`, an existential condition's matches collapsed only if `deep` (`collapseMatchesWith`). */
@@ -120,12 +114,14 @@ const collapseMatchesWith = (key: (L: Label[], c: Condition) => string, deep: bo
 /** A specification's matches collapsed as `collapseMatchesWith` does (`collapseSpecWith`). */
 const collapseSpecWith = (key: (L: Label[], c: Condition) => string, deep: boolean) => (s: Specification): Specification =>
     ({ ...s, matches: collapseMatchesWith(key, deep)(s.given.map(g => g.label), s.matches) });
-/** A read's feeds, its specification renamed apart and changed by `K` (`readFeedsWith`). */
+/** A read's feeds, its specification placed, renamed apart and changed by `K` (`readFeedsWith`). */
 const readFeedsWith = (K: (s: Specification) => Specification) => (s: Specification) =>
-    specificationFeeds(K(withDistinctLabels(s) as any));
-/** A rule's writing feeds, its share specification's normal form renamed apart and changed by `K` (`writingFeedsWith`). */
-const writingFeedsWith = (K: (s: Specification) => Specification) => (rule: Rule) =>
-    writings(K(withDistinctLabels(normalize(rule.share as any) as any) as any)).filter(isFeedable).flatMap(writtenFeeds);
+    specificationFeeds(K(withDistinctLabels(placeGivens(s)) as any));
+/** A rule's joined feeds, its share specification placed, renamed apart and changed by `K` (`ruleFeedsWith`). */
+const ruleFeedsWith = (K: (s: Specification) => Specification) => (rule: Rule) =>
+    isPlaceable(rule) ? specificationFeeds(K(withDistinctLabels(placeGivens(rule.share)) as any)).filter(f => isJoined(f)) : [];
+/** A rule's joined feeds, its share specification not placed (`Specification.collapsed`). */
+const unplacedRuleFeeds = (rule: Rule) => specificationFeeds(collapsed(rule.share)).filter(f => isJoined(f));
 const ident = (s: Specification) => s;
 const byRepeatKey = (L: Label[], c: Condition) => JSON.stringify(repeatKey(L, c));
 /** An existential condition by its flag and its unknowns' types (`countsKey`). */
@@ -189,23 +185,23 @@ const mutants: [string, Partial<Mutant>][] = [
     ["request: deduplicate path conditions as written",
         { request: f => collapseWith((_, __, es) => eraseDups(es, (a, b) => isDeepStrictEqual(a, b)), sameKey, true)(givenNames(f), form(f)) }],
     ["request: no size check", { size: false }],
-    ["repeated: no collapse", { writingFeeds: writingFeedsWith(ident), readFeeds: readFeedsWith(ident) }],
-    ["repeated: collapse the read only", { writingFeeds: writingFeedsWith(ident) }],
-    ["repeated: compare a writing with the share at every descendant, canonical or not",
-        { connectable: rule => connectedWritings(rule).some(w => readsAsEvery(rule.share, w)) }],
-    ["repeated: collapse the share as written",
-        { writingFeeds: rule => writings(collapseSpecification(rule.share)).filter(isFeedable).flatMap(writtenFeeds) }],
+    ["repeated: no collapse", { ruleFeeds: ruleFeedsWith(ident), readFeeds: readFeedsWith(ident) }],
+    ["repeated: collapse the read only", { ruleFeeds: ruleFeedsWith(ident) }],
+    ["placement: place neither the rule nor the read",
+        { ruleFeeds: unplacedRuleFeeds, readFeeds: s => specificationFeeds(collapsed(s)) }],
+    ["placement: place the read only", { ruleFeeds: unplacedRuleFeeds }],
+    ["placement: place the rule only", { readFeeds: s => specificationFeeds(collapsed(s)) }],
     ["repeated: collapse the rule only", { readFeeds: readFeedsWith(ident) }],
     ["repeated: collapse the top level only",
-        { writingFeeds: writingFeedsWith(collapseSpecWith(byRepeatKey, false)), readFeeds: readFeedsWith(collapseSpecWith(byRepeatKey, false)) }],
+        { ruleFeeds: ruleFeedsWith(collapseSpecWith(byRepeatKey, false)), readFeeds: readFeedsWith(collapseSpecWith(byRepeatKey, false)) }],
     ["repeated: collapse conditions written alike",
-        { writingFeeds: writingFeedsWith(collapseSpecWith((_, c) => JSON.stringify(c), true)),
+        { ruleFeeds: ruleFeedsWith(collapseSpecWith((_, c) => JSON.stringify(c), true)),
           readFeeds: readFeedsWith(collapseSpecWith((_, c) => JSON.stringify(c), true)) }],
     ["repeated: collapse conditions whose counts agree",
-        { writingFeeds: writingFeedsWith(collapseSpecWith(byCounts, true)), readFeeds: readFeedsWith(collapseSpecWith(byCounts, true)) }],
+        { ruleFeeds: ruleFeedsWith(collapseSpecWith(byCounts, true)), readFeeds: readFeedsWith(collapseSpecWith(byCounts, true)) }],
     ["repeated: collapse after building the feeds",
-        { writingFeeds: rule => writingFeedsWith(ident)(rule).map(collapseSpecification),
-          readFeeds: s => readFeedsWith(ident)(s).map(collapseSpecification) }],
+        { ruleFeeds: rule => ruleFeedsWith(ident)(rule).map(collapseSpecification),
+          readFeeds: s => specificationFeeds(placeGivens(s)).map(collapseSpecification) }],
     ["read: check every feed before deciding", { admitRead: (_, shared, fs) => [fs.length > 0 && fs.every(shared), fs.length] }],
     ["read: admit at the first shared feed", { admitRead: (_, shared, fs) => {
         const i = fs.findIndex(shared);
@@ -242,14 +238,14 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
     const out: any = {};
     let est = loaded;
     if (est === undefined) {
-        const ws = m.writingFeeds({ share: v.share, user: null } as any);
+        const ws = m.ruleFeeds({ share: v.share, user: null } as any);
         est = establish(ws);
-        out.writingFeeds = ws.length;
+        out.ruleFeeds = ws.length;
         out.established = est.length;
         if (v.establishedFeeds !== undefined) out.establishedFeeds = asJson(est);
-        if (v.connectable !== undefined) out.connectable = m.connectable({ share: v.share, user: null } as any);
+        if (v.placeable !== undefined) out.placeable = m.placeable({ share: v.share, user: null } as any);
         if (v.rewritten !== undefined) {
-            const est2 = establish(m.writingFeeds({ share: v.rewritten, user: null } as any));
+            const est2 = establish(m.ruleFeeds({ share: v.rewritten, user: null } as any));
             const keys = (es: Specification[]) => JSON.stringify(es.map(f => feedKeyPairs(feedKey(f))));
             Object.assign(out, {
                 rewrittenEstablishedFeeds: asJson(est2),
@@ -271,29 +267,8 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
         Object.assign(out, { readFeedCount: fs.length, readChecked, readAdmitted });
         if (v.readDistinct !== undefined) out.readDistinct = new Set(fs.map(f => JSON.stringify(feedKeyPairs(feedKey(f))))).size;
         if (v.renaming !== undefined) Object.assign(out, renamed(m, est, shared, v.read, v.renaming));
-        // Cut at what each condition depends on (jinaga-spec#156).
-        if (v.dependentReadAdmitted !== undefined)
-            out.dependentReadAdmitted = m.admitRead(est, shared, dependentFeedsOf(withDistinctLabels(collapsed(v.read))))[0];
-        // The rule cut at what each condition depends on too (jinaga-spec#165 T13).
-        if (v.dependentRuleReadAdmitted !== undefined) {
-            const dest = establish(ruleDependentFeeds({ share: v.share, user: null } as any));
-            const dshared = (f: Specification) => answer(m, dest, f).correspondences.length > 0;
-            Object.assign(out, {
-                dependentEstablishedFeeds: asJson(dest),
-                dependentRuleReadAdmitted: m.admitRead(dest, dshared, dependentFeedsOf(withDistinctLabels(collapsed(v.read))))[0],
-            });
-            // Both placed onto the givens first (jinaga-spec#165 T14).
-            if (v.placedDependentRuleReadAdmitted !== undefined) {
-                const ps = placeGivens(v.share), pr = placeGivens(v.read);
-                const pest = establish(ruleDependentFeeds({ share: ps, user: null } as any));
-                const pshared = (f: Specification) => answer(m, pest, f).correspondences.length > 0;
-                Object.assign(out, {
-                    placedShare: asJson(ps),
-                    placedRead: asJson(pr),
-                    placedDependentRuleReadAdmitted: m.admitRead(pest, pshared, dependentFeedsOf(withDistinctLabels(collapsed(pr))))[0],
-                });
-            }
-        }
+        // The read and the share placed onto their givens (jinaga-spec#165 T14, T15).
+        if (v.placedRead !== undefined) Object.assign(out, { placedShare: asJson(placeGivens(v.share)), placedRead: asJson(placeGivens(v.read)) });
     }
     return { out, est };
 }
@@ -344,7 +319,7 @@ console.log(`${vectors.length - new Set(problems.map(p => p.split(":")[0])).size
 let missed = 0;
 for (const [label, change] of mutants) {
     const m = { ...reference, ...change };
-    const reloads = "writingFeeds" in change || "connectable" in change;
+    const reloads = "ruleFeeds" in change || "placeable" in change;
     if (loads.every(([v, est, out]) => (reloads && v.established > 64) ||
             isDeepStrictEqual(run(m, v, reloads ? undefined : est).out, reloads ? out : withoutLoad(out)))) {
         missed++;
@@ -356,7 +331,7 @@ process.exit(problems.length === 0 && missed === 0 ? 0 : 1);
 
 /** The answer but the load's fields. */
 function withoutLoad(out: any) {
-    const { writingFeeds: _, established: __, establishedFeeds: ___, connectable: _e, rewrittenEstablishedFeeds: _a, rewrittenSameFeeds: _b,
+    const { ruleFeeds: _, established: __, establishedFeeds: ___, placeable: _e, rewrittenEstablishedFeeds: _a, rewrittenSameFeeds: _b,
         rewrittenSameKeys: _c, rewrittenReadAdmitted: _d, ...rest } = out;
     return rest;
 }

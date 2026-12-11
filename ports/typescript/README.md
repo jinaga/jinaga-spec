@@ -115,10 +115,10 @@ store or the batch); the harness checks both against each save's `fresh` and
 `closed`. Every response and the objects stored at the end must equal the
 vector's. Two port-only cases, which the Lean generator cannot express, check
 that a reader's proof with conditions on a given is refused with 400 and a
-user query with them authorizes nothing. Each rule's `connectable` must equal
-`isConnectable` (`content-store.ts`, the port of `Rule.isConnectable`): some
-writing of the rule (`writings.ts`, the port of `Writings.lean`) connects
-every feed and reads as the rule does. Each rule's `refusal` must equal
+user query with them authorizes nothing. Each rule's `placeable` must equal
+`isPlaceable` (`content-store.ts`, the port of `Rule.isPlaceable`): its share
+specification, placed onto its givens (`place-givens.ts`), is well formed and
+rooted at every depth. Each rule's `refusal` must equal
 `checkRule` (the port of `Rule.check`), and `checkPolicy` must name the first
 rule with one (below). A vector with `factReads` is also read
 with `fact-read.ts` under its rules and under `rewritten`, the same rules
@@ -169,15 +169,15 @@ throws with the index and refusal `checkPolicy` returns. `checkRule` runs,
 cheapest first, `isWellFormed` of the share specification (and no
 conditions on a given, as `bound` refuses them), `isRootedDeep`,
 `userBound` (the user query, if any, passes `bound` with the share
-specification's givens), and `isConnectable`, and returns `notWellFormed`,
-`notRooted`, `userNotBound`, `notConnectable`,
+specification's givens), and `isPlaceable`, and returns `notWellFormed`,
+`notRooted`, `userNotBound`, `notPlaceable`,
 or null (`Rule.check`, decided by `Rule.check_eq_none`). The handlers do not
 call it: like Lean's, they run on any policy, and the vectors whose rules it
 refuses (`refusal` not null: `rule-declares-reserved-label`,
 `rule-match-without-a-path`, `rule-user-query-without-a-path`,
-`user-query-not-bound`, `rule-without-connected-order`) check what
-they answer all the same. T6 on the content read (`admits_local`,
-`read_local`) asks only that every rule be connectable, which a policy
+`user-query-not-bound`) check what they answer all the same. T6 on the
+content read (`admits_local`, `read_local`) asks only that every rule's
+descendants be well formed and every rule placeable, which a policy
 `loadPolicy` accepts is.
 
 ### Anonymous readers and the 401 challenge
@@ -308,7 +308,7 @@ npm run established
 
 `established.ts` is the port of `JinagaSpec/Established.lean`
 (jinaga-spec#134). When a policy is loaded, `establish` keeps one of the
-rule's writing feeds (`writingFeeds`) of each class, keyed by `feedKey`: the
+rule's feeds (`ruleFeeds`) of each class, keyed by `feedKey`: the
 used givens and the canonical key with each given its own colour. A request
 filters the established feeds by `countsAgree`; once one passes, it
 collapses the requested feed's form (`collapse`, `request`, built once,
@@ -316,7 +316,7 @@ collapses the requested feed's form (`collapse`, `request`, built once,
 and filters by the request's `size`, then by
 `histogramsAgree` (`candidates`), and takes every correspondence to each,
 labelling the request (`requestCorrespondences`; `content-store.ts`,
-`assignments`). Lean proves that admits what every writing feed does under
+`assignments`). Lean proves that admits what every feed of the rule does under
 every correspondence (`Rule.covers_iff`), that no pre-check refuses a
 correspondence (`Rule.mem_candidates`), and that the request's cost is
 bounded by the established feeds (`Rule.request_cost`). `content-store.ts`
@@ -324,7 +324,7 @@ caches the established feeds per rule (`established`). Each
 `vectors/established/` vector's counts, established feeds, request size,
 the places each pre-check leaves and correspondences must match; the runner
 prints the load and request time of each. It also runs the request with
-each of thirty-two mutants (`establishedMutants`, `ContentMutants.lean`, but
+each of thirty-three mutants (`establishedMutants`, `ContentMutants.lean`, but
 the two that change the load): five of a renamed read (jinaga-spec#149:
 keys by text, relabel skipping child specifications, three legality checks,
 against `readKey`, `isApart` and `writings.ts`'s `relabel` and
@@ -337,29 +337,27 @@ counts and correspondence mutants, and three of how a read is decided
 the rule has established feeds: jinaga-spec#144); each must fail some
 vector. A read vector's `readFeedCount` and `readChecked` must match too.
 
-A vector with `placedDependentRuleReadAdmitted` (jinaga-spec#165 T14) also
-places its share and its read onto the givens with `placeGivens`
-(`place-givens.ts`, the port of `JinagaSpec/PlaceGivens.lean`): the placed
-forms must equal the vector's `placedShare` and `placedRead`, and the
-candidate pair's decision on them must match.
+A vector with `placedRead` (jinaga-spec#165 T14, T15) also places its share
+and its read onto the givens with `placeGivens` (`place-givens.ts`, the port
+of `JinagaSpec/PlaceGivens.lean`): the placed forms must equal the vector's
+`placedShare` and `placedRead`.
 
-A rule's writing feeds are those of its share specification's normal form
-renamed apart and collapsed (`collapsed`, `content-proof.ts`; `connectedWritings`,
-`content-store.ts`), as `Rule.connectedWritings` takes them. A read's feeds are those of its specification renamed
-apart and collapsed (`collapsed`, `content-proof.ts`). A repeated
+Since jinaga-spec#165 T15 a read and a rule are cut alike: from the feed form
+(`feedForm`, `content-proof.ts`: placed onto the givens, renamed apart and
+collapsed), at what each condition depends on (`specificationFeeds`). A
+rule's cut is `cut` and its feeds the joined ones of it (`ruleFeeds`,
+`content-store.ts`), as `Rule.cut` and `Rule.feeds` take them. A repeated
 condition, at any depth, is one condition (jinaga-spec#143). A vector with a
 `read` gives the read's feeds, which of them some established feed
 corresponds to, and whether the read is admitted. A vector with `rewritten`
 gives that rule's established feeds and whether they, and their feed keys,
-are the rule's. A vector with `connectable` gives whether the loader finds the rule
-connectable; `readsAs` compares a writing with the share only at the share's
-canonical descendants, so a share that reuses a label and repeats a
-condition still loads. Nine more mutants change where the collapse runs, or
-compare at every descendant: none, the
-read only, the rule only, the share as written rather than its normal form,
-the top level only, conditions written alike, conditions whose counts agree,
-after building the feeds, and `readsAs` at every descendant. Those that change the rule's writing feeds or how the loader finds it
-connectable reload it (`reloads`, `run-established-vectors.ts`).
+are the rule's. A vector with `placeable` gives whether the loader finds the
+rule placeable, so a share that reuses a label and repeats a condition
+still loads. Seven more mutants change where the collapse runs: none, the
+read only, the rule only, the top level only, conditions written alike,
+conditions whose counts agree, and after building the feeds; three change
+placement: neither side placed, the read only, the rule only. Those that
+change the rule's feeds reload it (`reloads`, `run-established-vectors.ts`).
 
 ## Content-hash vectors
 

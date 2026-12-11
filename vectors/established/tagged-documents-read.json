@@ -1,5 +1,4 @@
-{"writingFeeds": 3,
- "source": "jinaga-spec#134",
+{"source": "jinaga-spec#134",
  "shareText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => {\n    document = d\n    tags = {\n        t: Tag [\n            t->group: Group = g\n        ]\n    } => t\n}\n",
  "share":
@@ -34,6 +33,7 @@
           "labelRight": "d"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "ruleFeeds": 3,
  "readText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n    t: Tag [\n        t->group: Group = g\n    ]\n} => {\n    document = d\n    tag = t\n}\n",
  "readShared": [true, true],
@@ -112,78 +112,77 @@
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "placedShareText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n} => {\n    document = d\n    tags = {\n        t: Tag [\n            t->group: Group = g\n        ]\n    } => t\n}\n",
+ "placedShare":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "document", "label": "d"},
+    {"type": "specification",
+     "projection": {"type": "fact", "label": "t"},
+     "name": "tags",
+     "matches":
+     [{"unknown": {"type": "Tag", "name": "t"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]}]}]},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"}]}],
+      "exists": false}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "placedReadText":
+ "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n    t: Tag [\n        t->group: Group = g\n    ]\n} => {\n    document = d\n    tag = t\n}\n",
+ "placedRead":
+ {"projection":
+  {"type": "composite",
+   "components":
+   [{"type": "fact", "name": "document", "label": "d"},
+    {"type": "fact", "name": "tag", "label": "t"}]},
+  "matches":
+  [{"unknown": {"type": "Document", "name": "d"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"},
+     {"type": "existential",
+      "matches":
+      [{"unknown": {"type": "Deleted", "name": "x"},
+        "conditions":
+        [{"type": "path",
+          "rolesRight": [],
+          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+          "labelRight": "d"}]}],
+      "exists": false}]},
+   {"unknown": {"type": "Tag", "name": "t"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+      "labelRight": "g"}]}],
+  "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "name": "tagged-documents-read",
  "establishedFeedsText":
- ["(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Deleted [\n        u1->document: Document = u0\n    ]\n}\n",
-  "(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n        !E {\n            u1: Deleted [\n                u1->document: Document = u0\n            ]\n        }\n    ]\n}\n",
-  "(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n        !E {\n            u1: Deleted [\n                u1->document: Document = u0\n            ]\n        }\n    ]\n    u2: Tag [\n        u2->group: Group = g\n    ]\n}\n"],
- "establishedFeeds":
- [{"projection": {"type": "composite", "components": []},
-   "matches":
-   [{"unknown": {"type": "Document", "name": "u0"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-       "labelRight": "g"}]},
-    {"unknown": {"type": "Deleted", "name": "u1"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-       "labelRight": "u0"}]}],
-   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-  {"projection": {"type": "composite", "components": []},
-   "matches":
-   [{"unknown": {"type": "Document", "name": "u0"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-       "labelRight": "g"},
-      {"type": "existential",
-       "matches":
-       [{"unknown": {"type": "Deleted", "name": "u1"},
-         "conditions":
-         [{"type": "path",
-           "rolesRight": [],
-           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-           "labelRight": "u0"}]}],
-       "exists": false}]}],
-   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-  {"projection": {"type": "composite", "components": []},
-   "matches":
-   [{"unknown": {"type": "Document", "name": "u0"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-       "labelRight": "g"},
-      {"type": "existential",
-       "matches":
-       [{"unknown": {"type": "Deleted", "name": "u1"},
-         "conditions":
-         [{"type": "path",
-           "rolesRight": [],
-           "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-           "labelRight": "u0"}]}],
-       "exists": false}]},
-    {"unknown": {"type": "Tag", "name": "u2"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-       "labelRight": "g"}]}],
-   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
- "established": 3,
- "description":
- "The rule `documentsWithTags` and the read `taggedDocuments`, the document written before the tag (jinaga-spec#156, counterexample 1). Its feeds, {d, x} and {d !x, t}, are each shared, so it is admitted, cut as written or at what each condition depends on (`dependentReadAdmitted`).",
- "dependentRuleReadAdmitted": true,
- "dependentReadFeedsText":
  ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n}\n",
   "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n    t: Tag [\n        t->group: Group = g\n    ]\n}\n"],
- "dependentReadAdmitted": true,
- "dependentEstablishedFeeds":
+ "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
    [{"unknown": {"type": "Document", "name": "d"},
@@ -240,4 +239,7 @@
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
        "labelRight": "g"}]}],
-   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}]}
+   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
+ "established": 3,
+ "description":
+ "The rule `documentsWithTags` and the read `taggedDocuments`, the document written before the tag (jinaga-spec#156, counterexample 1). Its feeds, cut at what each condition depends on, {d, x} and the complete feed, are each shared, so it is admitted."}

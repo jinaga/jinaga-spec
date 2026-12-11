@@ -115,6 +115,7 @@
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
    "refusal": null,
+   "placeable": true,
    "normalForm":
    {"projection":
     {"type": "composite",
@@ -136,8 +137,8 @@
         "rolesRight": [],
         "rolesLeft": [],
         "labelRight": "d"}]}],
-    "given": [{"label": {"type": "Document", "name": "d"}, "conditions": []}]},
-   "connectable": true}],
+    "given":
+    [{"label": {"type": "Document", "name": "d"}, "conditions": []}]}}],
  "name": "alias-in-a-child",
  "description":
  "`(d: Document) { x: Document [x = d] } => { members = { m: Member [m->group: Group = x->group: Group] } => { doc = x mem = m } }`: the alias of the given is projected only in a child specification. Under a rule with the same share specification, refused for Alice."}

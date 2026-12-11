@@ -171,6 +171,7 @@
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
     "refusal": null,
+    "placeable": true,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -252,8 +253,7 @@
              "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
              "labelRight": "u0"}]}],
          "exists": false}]}],
-     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-    "connectable": true}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},
@@ -265,4 +265,4 @@
  "name": "rule-with-eight-marks",
  "expected": {"objects": [{"key": 10, "bytes": "plan"}]},
  "description":
- "The rule shares, with the group's members, a group's documents with none of eight marks: one match with eight negative conditions, `(g: Group) { d: Document [d->group: Group = g, !E { x1: Deleted [x1->document: Document = d] }, …, !E { x8: Superseded [x8->document: Document = d] }] } => d`. Its writings are many (6930 writing feeds, 1025 established feeds, `load-eight-negatives`), and the loader refuses no rule for its size (jinaga-spec#113, jinaga-spec#134): the policy's complexity is its author's choice, paid once at load, and it bounds what a request costs. The policy loads (`refusal` null). Alice's proof, a group's documents, has another canonical form: 403."}
+ "The rule shares, with the group's members, a group's documents with none of eight marks: one match with eight negative conditions, `(g: Group) { d: Document [d->group: Group = g, !E { x1: Deleted [x1->document: Document = d] }, …, !E { x8: Superseded [x8->document: Document = d] }] } => d`. Cut at what each condition depends on it has 9 feeds and 9 established feeds (`load-eight-negatives`; cut as written, of every writing, it had 6930 and 1025 before jinaga-spec#165 T15), and the loader refuses no rule for its size (jinaga-spec#113, jinaga-spec#134): the policy's complexity is its author's choice, paid once at load, and it bounds what a request costs. The policy loads (`refusal` null). Alice's proof, a group's documents, has another canonical form: 403."}

@@ -1409,12 +1409,12 @@ def refusalName : RuleRefusal → String
   | .notWellFormed => "notWellFormed"
   | .notRooted => "notRooted"
   | .userNotBound => "userNotBound"
-  | .notConnectable => "notConnectable"
+  | .notPlaceable => "notPlaceable"
 
 def rulesToJson (rules : List Rule) : Json :=
   Json.arr (rules.map fun r =>
     Json.mkObj [("share", specificationToJson r.share), ("shareText", describeSpecification r.share),
-      ("connectable", Json.bool r.isConnectable),
+      ("placeable", Json.bool r.isPlaceable),
       ("normalForm", specificationToJson r.share.normalize),
       ("refusal", match r.check with | some e => Json.str (refusalName e) | none => Json.null),
       ("user", match r.user with | some q => specificationToJson q | none => Json.null),
@@ -1772,7 +1772,7 @@ and each candidate that corresponds with every correspondence
 (`correspondences`). -/
 def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json :=
   let pairs (γ : List (Name × Name)) : Json := Json.arr (γ.map fun (a, b) => Json.arr #[Json.str a, Json.str b]).toArray
-  let ws := m.writingFeeds c.rule
+  let ws := m.ruleFeeds c.rule
   let est := m.establish ws
   let shared (est : List Specification) (f : Specification) : Bool := !(m.answer est f).2.2.2.2.isEmpty
   let request : List (String × Json) := match c.feed with
@@ -1812,26 +1812,13 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
       [("read", specificationToJson s), ("readText", Json.str (describeSpecification s))] ++ listed ++
         [("readFeedCount", Lean.toJson fs.length), ("readChecked", Lean.toJson checked), ("readAdmitted", Json.bool admitted)] ++
         (if c.countDistinct then [("readDistinct", Lean.toJson (fs.map Specification.feedKey).eraseDups.length)] else []) ++
-        -- Cut at what each condition depends on (jinaga-spec#156).
-        (if c.dependentRead then
-          let ds := dependentFeeds (withDistinctLabels s.collapsed)
-          [("dependentReadFeedsText", Json.arr (ds.map fun f => Json.str (describeSpecification f)).toArray),
-            ("dependentReadAdmitted", Json.bool (m.admitRead est (shared est) ds).1)] ++
-          -- The rule cut at what each condition depends on too (jinaga-spec#165 T13).
-          (if c.dependentRule then
-            let dest := m.establish c.rule.dependentFeeds
-            [("dependentEstablishedFeeds", Json.arr (dest.map specificationToJson).toArray),
-              ("dependentRuleReadAdmitted", Json.bool (m.admitRead dest (shared dest) ds).1)] ++
-            -- Both placed onto the givens first (jinaga-spec#165 T14).
-            (if c.placed then
-              let ps := c.rule.share.placeGivens
-              let pr := s.placeGivens
-              let pest := m.establish { c.rule with share := ps }.dependentFeeds
-              [("placedShare", specificationToJson ps), ("placedShareText", Json.str (describeSpecification ps)),
-                ("placedRead", specificationToJson pr), ("placedReadText", Json.str (describeSpecification pr)),
-                ("placedDependentRuleReadAdmitted", Json.bool
-                  (m.admitRead pest (shared pest) (dependentFeeds (withDistinctLabels pr.collapsed))).1)] else [])
-            else [])
+        -- The read and the rule placed onto the givens, the form both are cut
+        -- from (jinaga-spec#165 T14, T15).
+        (if c.placed then
+          let ps := c.rule.share.placeGivens
+          let pr := s.placeGivens
+          [("placedShare", specificationToJson ps), ("placedShareText", Json.str (describeSpecification ps)),
+            ("placedRead", specificationToJson pr), ("placedReadText", Json.str (describeSpecification pr))]
           else []) ++
         renamed s
   let readAdmitted (est : List Specification) : List Bool := c.read.toList.map fun s =>
@@ -1839,7 +1826,7 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
   let rewritten : List (String × Json) := match c.rewritten with
     | none => []
     | some s =>
-      let est' := m.establish (m.writingFeeds { c.rule with share := s })
+      let est' := m.establish (m.ruleFeeds { c.rule with share := s })
       [("rewritten", specificationToJson s), ("rewrittenText", Json.str (describeSpecification s)),
         ("rewrittenEstablishedFeeds", Json.arr (est'.map specificationToJson).toArray),
         ("rewrittenEstablishedFeedsText", Json.arr (est'.map fun e => Json.str (describeSpecification e)).toArray),
@@ -1851,8 +1838,8 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
         ("establishedFeedsText", Json.arr (est.map fun e => Json.str (describeSpecification e)).toArray)] else []
   Json.mkObj ([("name", Json.str c.name), ("description", Json.str c.description), ("source", Json.str "jinaga-spec#134"),
     ("share", specificationToJson c.rule.share), ("shareText", Json.str (describeSpecification c.rule.share)),
-    ("writingFeeds", Lean.toJson ws.length), ("established", Lean.toJson est.length)] ++
-    (if c.connectable then [("connectable", Json.bool (m.connectable c.rule))] else []) ++ texts ++ request ++ read ++ rewritten)
+    ("ruleFeeds", Lean.toJson ws.length), ("established", Lean.toJson est.length)] ++
+    (if c.placeable then [("placeable", Json.bool (m.placeable c.rule))] else []) ++ texts ++ request ++ read ++ rewritten)
 
 /-- Each case catches the mutants it names, and every mutant is caught by some
 case. -/

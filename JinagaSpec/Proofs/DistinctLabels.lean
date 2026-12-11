@@ -873,7 +873,7 @@ theorem Tracks.mono {P Q : Graph → Env → Prop} {d d' : Specification} (h : T
 theorem Tracks.of_mem {P : Graph → Env → Prop} {d d' : Specification} (hn : names d'.matchList = names d.matchList)
     (h : ∀ g env, P g env → ∀ σ, σ ∈ evalMatches g env d'.matchList ↔ σ ∈ evalMatches g env d.matchList) :
     Tracks P d d' :=
-  ⟨id, fun n h' => hn ▸ h', fun g env hP => ⟨fun σ hσ => ⟨σ, (h g env hP σ).2 hσ, fun _ _ => rfl⟩,
+  ⟨id, fun _ h' => hn ▸ h', fun g env hP => ⟨fun σ hσ => ⟨σ, (h g env hP σ).2 hσ, fun _ _ => rfl⟩,
     fun σ hσ => ⟨σ, (h g env hP σ).1 hσ, fun _ _ => rfl⟩⟩⟩
 
 /-- **A tracked descendant binds what its tracker binds**: when `d'` tracks

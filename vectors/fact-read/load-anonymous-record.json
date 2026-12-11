@@ -54,6 +54,7 @@
         "labelRight": "g"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
    "refusal": null,
+   "placeable": true,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -63,8 +64,7 @@
         "rolesRight": [],
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "connectable": true}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
  "name": "load-anonymous-record",
  "description":
  "Under a rule sharing a group's documents with everyone, an anonymous reader is served the plan's feed and loads the plan and its group, an ancestor. Alice was served nothing: she loads nothing, though the record is public. The record is keyed by the optional reader (`Replicator.load`); jinaga-server's `DistributedFactCache` lets any user load a batch recorded for no user."}

@@ -145,6 +145,17 @@ def pairAB : Fact := { id := 60, type := "Pair", predecessors := [("group", 1), 
 def pairedDoc : Fact := { id := 61, type := "Document", predecessors := [("pair", 60), ("group", 1)] }
 def pairedDocDeleted : Fact := { id := 62, type := "Deleted", predecessors := [("document", 61)] }
 
+/-- A project, a sprint, the project's plan in the sprint, and a task of the
+project (jinaga-spec#165 T15). -/
+def sbProject : Fact := { id := 70, type := "Project", predecessors := [] }
+def sbSprint : Fact := { id := 71, type := "Sprint", predecessors := [] }
+def sbPlan : Fact := { id := 72, type := "Plan", predecessors := [("project", 70), ("sprint", 71)] }
+def sbTask : Fact := { id := 73, type := "Task", predecessors := [("project", 70)] }
+
+/-- An organization and a team lead (jinaga-spec#165 T15). -/
+def taOrg : Fact := { id := 80, type := "Organization", predecessors := [] }
+def taLead : Fact := { id := 81, type := "User", predecessors := [] }
+
 def make (name description : String) (spec : Specification) (steps : List FactReadStep)
     (catches : List String := []) (rules : List Rule := defaultRules) : FactReadCase :=
   { name, description, source := "jinaga-spec#83", spec, rules, steps := .save initialFacts :: steps, catches }
@@ -264,12 +275,20 @@ def factReadCases : List FactReadCase := [
   make "match-without-a-path"
     "`(g: Group) { d: Document [E { c: Comment [c->document: Document = d, c->document: Document->group: Group = g] }] } => d`: a group's documents that have a comment in the group, `d` reached only through the existential condition. It is well formed and connected, but `d` has no path condition, which jinaga.js's parser refuses, and so does RR-1 (`Proof.bound`, `isRootedDeep`, jinaga-spec#101): 400 for Alice and for Eve. T3 (`reads_relevant`) and T6 on the fact read (`readFacts_local`) assume every match has a path condition."
     documentsCommentedInGroup [save plan, save comment, read alice [1], read eve [1]],
+  { make "sprint-board-placed"
+    "The rule shares the sprint board with everyone (`sprintBoard`, jinaga-spec#165 T14, example 1): a project's tasks, unless done, and unless the sprint is frozen, given a plan for the project in the sprint. Alice reads the same. The freeze names only the sprint, a given, and is written on the task: cut as written, or collapsed but not placed, its excluding feed holds the task and the freeze with nothing joining them, a product no rule establishes. Placed onto the givens (`Specification.placeGivens`) before it is cut (`Specification.feedForm`, `Rule.cut`, jinaga-spec#165 T15), the freeze moves to a gate bound to the sprint, which the plan joins to the project: every feed of the read is joined, and the rule establishes each of them. Alice is served the task. A replicator that cuts the rule as written, or without placing it, refuses her."
+    (sprintBoard false) [save sbProject, save sbSprint, save sbPlan, save sbTask, read alice [70, 71]]
+    ["readFacts_bound: cut a rule as it is written", "readFacts_bound: cut a rule without placing its givens"]
+    [{ share := sprintBoard false, user := none }] with source := "jinaga-spec#165" },
+  { make "team-alerts-product"
+    "The rule shares team alerts with everyone (`teamAlerts`, jinaga-spec#165 T14, example 2), and Alice reads the same. The resolution names the alert and the project, both unknowns: cut at what it depends on, its excluding feed holds the project, the team, the alert and the resolution, without the assignment that joins the project to the team: a product, placed or not. A rule keeps only its joined feeds (`Rule.feeds`, jinaga-spec#165 T15), so no established feed corresponds to that feed of Alice's read, and she is refused: 403. A replicator that keeps a rule's product feeds serves her."
+    teamAlerts [save taOrg, save taLead, read alice [80, 81]]
+    ["readFacts_bound: keep a rule's product feeds"]
+    [{ share := teamAlerts, user := none }] with source := "jinaga-spec#165" },
   { make "feeds-of-another-order"
-    "The rule shares a group's documents' comments not hidden beside their tags not removed, comments first, with the group's members. Alice reads the same, tags first. Both orders connect every feed, and their feeds differ: comments first, the feed that stops at the hidden comments holds no tag; tags first, the one that stops at the removed tags holds no comment. A rule's feeds are those of every order that connects them (`Rule.writingFeeds`, one of each class established, `Rule.established`), so Alice's are covered and she is served; Eve is refused. A replicator that builds a rule's feeds in the order it is written, or in one connected order (the first of the normal form's writings is comments first), refuses Alice."
+    "The rule shares a group's documents' comments not hidden beside their tags not removed, comments first, with the group's members. Alice reads the same, tags first. Cut as written, the two orders' feeds differ: comments first, the feed that stops at the hidden comments holds no tag; tags first, the one that stops at the removed tags holds no comment. Cut at what each condition depends on (jinaga-spec#165 T15), each condition's feed holds what it depends on whichever order the matches are written in (`Specification.feeds_reorders`), so the rule establishes each of Alice's feeds and she is served; Eve is refused. A replicator that cuts the rule as it is written refuses Alice."
     (commentsAndTags true) [save plan, read alice [1], read eve [1]]
-    ["readFacts_bound: build a rule's feeds in the order it is written",
-     "readFacts_bound: build a rule's feeds in the order it is written if that connects them, else in the first connected order",
-     "readFacts_bound: build a rule's feeds in one connected order, the first of its normal form"]
+    ["readFacts_bound: cut a rule as it is written"]
     [{ share := commentsAndTags false, user := some groupMembers }] with source := "jinaga-spec#104" },
   { make "anonymous-reads-public"
     "The only rule shares a group's documents with everyone: no user query. A read with no user is anonymous (jinaga-spec#118) and is served the plan, as jinaga-server serves public data; Alice, a named user, is served the same."

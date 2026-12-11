@@ -1,5 +1,4 @@
-{"writingFeeds": 3,
- "source": "jinaga-spec#134",
+{"source": "jinaga-spec#134",
  "sized": [],
  "shareText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n                !E {\n                    r: Restored [\n                        r->deleted: Deleted = x\n                    ]\n                }\n            ]\n        }\n    ]\n} => d\n",
@@ -31,6 +30,7 @@
           "exists": false}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "ruleFeeds": 3,
  "requestSize": 9,
  "name": "collapse-nested-repeat",
  "feedText":
@@ -73,28 +73,28 @@
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "establishedFeedsText":
- ["(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Deleted [\n        u1->document: Document = u0\n    ]\n}\n",
-  "(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n        !E {\n            u1: Deleted [\n                u1->document: Document = u0\n            ]\n        }\n    ]\n}\n",
-  "(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Deleted [\n        u1->document: Document = u0\n    ]\n    u2: Restored [\n        u2->deleted: Deleted = u1\n    ]\n}\n"],
+ ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n    r: Restored [\n        r->deleted: Deleted = x\n    ]\n}\n"],
  "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Document", "name": "u0"},
+   [{"unknown": {"type": "Document", "name": "d"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
        "labelRight": "g"}]},
-    {"unknown": {"type": "Deleted", "name": "u1"},
+    {"unknown": {"type": "Deleted", "name": "x"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-       "labelRight": "u0"}]}],
+       "labelRight": "d"}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
   {"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Document", "name": "u0"},
+   [{"unknown": {"type": "Document", "name": "d"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
@@ -102,34 +102,34 @@
        "labelRight": "g"},
       {"type": "existential",
        "matches":
-       [{"unknown": {"type": "Deleted", "name": "u1"},
+       [{"unknown": {"type": "Deleted", "name": "x"},
          "conditions":
          [{"type": "path",
            "rolesRight": [],
            "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-           "labelRight": "u0"}]}],
+           "labelRight": "d"}]}],
        "exists": false}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
   {"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Document", "name": "u0"},
+   [{"unknown": {"type": "Document", "name": "d"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
        "labelRight": "g"}]},
-    {"unknown": {"type": "Deleted", "name": "u1"},
+    {"unknown": {"type": "Deleted", "name": "x"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
-       "labelRight": "u0"}]},
-    {"unknown": {"type": "Restored", "name": "u2"},
+       "labelRight": "d"}]},
+    {"unknown": {"type": "Restored", "name": "r"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Deleted", "name": "deleted"}],
-       "labelRight": "u1"}]}],
+       "labelRight": "x"}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
  "established": 3,
  "description":

@@ -140,6 +140,7 @@
          "labelRight": "c4"}]}],
      "given": [{"label": {"type": "Folder", "name": "g"}, "conditions": []}]},
     "refusal": null,
+    "placeable": true,
     "normalForm":
     {"projection": {"type": "composite", "components": []},
      "matches":
@@ -227,8 +228,7 @@
          "rolesRight": [],
          "rolesLeft": [{"predecessorType": "Folder", "name": "parent"}],
          "labelRight": "u8"}]}],
-     "given": [{"label": {"type": "Folder", "name": "g"}, "conditions": []}]},
-    "connectable": true}],
+     "given": [{"label": {"type": "Folder", "name": "g"}, "conditions": []}]}}],
   "content":
   [{"maxLength": 100, "hash": "#plan", "fact": 10},
    {"maxLength": 100, "hash": "#plan", "fact": 11},

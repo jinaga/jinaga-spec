@@ -92,6 +92,7 @@
         "labelRight": "d"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
    "refusal": null,
+   "placeable": true,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -107,8 +108,7 @@
         "rolesRight": [{"predecessorType": "Jinaga.User", "name": "author"}],
         "rolesLeft": [],
         "labelRight": "u0"}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "connectable": true}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
  "name": "sub-feed-not-covered",
  "description":
  "The only rule shares the authors of a group's documents. The proof's feed, the group's documents, is a sub-feed of it (jinaga.js's `skeletonContains`), but its canonical form is not the rule feed's: Alice is refused. Equality only."}

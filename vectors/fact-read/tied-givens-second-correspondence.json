@@ -108,6 +108,7 @@
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
    "refusal": null,
+   "placeable": true,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -123,8 +124,7 @@
         "labelRight": "b"}]}],
     "given":
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
-     {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
-   "connectable": true}],
+     {"label": {"type": "Group", "name": "b"}, "conditions": []}]}}],
  "name": "tied-givens-second-correspondence",
  "description":
  "The rule `groupPair`, `(a: Group, b: Group) { p: Pair [p->group: Group = a, p->group: Group = b] } => p`, shared with the members of `a`. A pair of groups A and B is saved, and Alice, a member of A, reads the same feed with its givens named otherwise, `g1` as B and `g2` as A. Two correspondences relate the feed to the rule's, in this order: `g1` as `a`, which reads the members of B, and `g1` as `b`, which reads those of A. Only the second names Alice, so she is served, and only because every correspondence is tried, not the first (jinaga-spec#134); Eve is refused."}

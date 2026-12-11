@@ -599,15 +599,22 @@ def givensMutants : List (String × (Specification → Specification)) := [
     fun s => liftWith firstNamedHost s.place),
   ("givens: a condition moved out of the existential condition it is written in", crossBoundary)]
 
-/-- The candidate pair's decision on the read `s`, with the rule written as `s`. -/
-def candidateAdmits (s : Specification) : Bool :=
-  let P : Policy := {
-    hash := id
-    contentHash := fun _ => none
-    fits := fun _ _ => true
-    mayCreate := fun _ _ _ => true
-    rules := [{ share := s, user := none }] }
-  P.dependentShares { spec := s, givens := List.range s.given.length }
+/-- The shape test's decision on the read `s`, with the rule written as `s`,
+both placed by `place` before they are collapsed and cut: `Policy.shares`
+when `place` is `Specification.placeGivens` (checked on every placed case
+below). -/
+def admitsPlacedBy (place : Specification → Specification) (s : Specification) : Bool :=
+  let fs := (place s).collapsed.feeds
+  let est := establish (if isWellFormedDeep (place s) && isRootedDeep (place s) then fs.filter isJoined else [])
+  !fs.isEmpty && fs.all (sharesIn est ·)
+
+/-- The policy whose one rule shares `r` with everyone. -/
+def policyOf (r : Specification) : Policy := {
+  hash := id
+  contentHash := fun _ => none
+  fits := fun _ _ => true
+  mayCreate := fun _ _ _ => true
+  rules := [{ share := r, user := none }] }
 
 /-- A graph that holds one fact twice (the reviewer's counterexample to
 `placeGivens_read` without its hypothesis on the graph). No history builds
@@ -823,26 +830,26 @@ def writingMutants : List (String × (Specification → Specification → Bool))
 def writingCaseCatches (mu : Specification → Specification → Bool) (c : FeedCase) : Bool :=
   [c.reordered, c.moved, c.rewritten].any fun o => o.any fun t => mu c.spec t != c.spec.isWritingOf t
 
-/-- Rule sides of the dependent cut (jinaga-spec#165 T13): each maps a rule's
-share specification to its dependent feeds, before `establish`. The first
-is `Rule.dependentFeeds`; the others are the plausible wrong ones. -/
+/-- Rule sides (jinaga-spec#165 T13, T15): each maps a rule's share
+specification to its feeds, before `establish`. `Rule.feeds` is the first
+caught by none; the others are the plausible wrong ones. -/
 def ruleSideMutants : List (String × (Specification → List Specification)) := [
-  ("rule side: drop every feed of a rule with a product (per rule, as isFeedable drops a writing)", fun r =>
-    let d := r.collapsed.dependentCut; if d.all isJoined then d else []),
-  ("rule side: no collapse", fun r => r.dependentCut.filter isJoined),
+  ("rule side: drop every feed of a rule with a product (per rule, as isFeedable dropped a writing)", fun r =>
+    let d := r.feedForm.feeds; if d.all isJoined then d else []),
+  ("rule side: not placed onto the givens", fun r => r.collapsed.feeds.filter isJoined),
+  ("rule side: no collapse", fun r => (dependentFeeds (withDistinctLabels r.placeGivens)).filter isJoined),
   ("rule side: cut the collapsed normal form, which need not be a writing", fun r =>
-    r.normalize.collapsed.dependentCut.filter isJoined),
-  ("rule side: cut as written, per feed", fun r => (writtenFeeds (withDistinctLabels r.collapsed)).filter isJoined),
-  ("rule side: no joinedness filter", fun r => r.collapsed.dependentCut),
-  ("rule side: today's, the feedable writings' written feeds", fun r => ({ share := r, user := none } : Rule).writingFeeds)]
+    r.placeGivens.normalize.collapsed.feeds.filter isJoined),
+  ("rule side: cut as written, per feed", fun r => r.feedForm.writtenFeeds.filter isJoined),
+  ("rule side: no joinedness filter", fun r => r.feedForm.feeds)]
 
 /-- A rule side caught on the read `s` and the rule that shares it, its share
-`r`: the statement of `Rule.dependentShares_read` fails (a joined, canonical
-dependent feed of the read that no established feed shares), or that of
-`Rule.dependentEstablished_spec` (an established feed that is not joined). -/
+`r`: the statement of `Rule.shares_read` fails (a joined, canonical feed of
+the read that no established feed shares), or that of
+`Rule.established_spec` (an established feed that is not joined). -/
 def ruleSideCatches (mu : Specification → List Specification) (s r : Specification) : Bool :=
   let est := establish (mu r)
-  (s.collapsed.dependentCut.any fun f => isJoined f && f.canonical && !sharesIn est f) || est.any (!isJoined ·)
+  (s.feedForm.feeds.any fun f => isJoined f && f.canonical && !sharesIn est f) || est.any (!isJoined ·)
 
 /-- The product-free, bridged feed vectors whose other writing gets
 `placedFeeds` of other keys: option B's dependent cut reads which end a path
@@ -887,48 +894,42 @@ def mutantsOnCases : IO UInt32 := do
     unless isContextChain c.spec && pageOn (dependentFeeds c.spec) [6] && pageOn (writtenFeeds c.spec) [6] &&
         pageOn direct [] && !pageOn direct [6] && (pageExtras c.spec c.graph c.env (D direct)).any (!pageOn direct ·) do
       throw <| IO.userError s!"{c.name} no longer separates the cut that keeps only the direct enclosing state on a drop-one replica"
-  -- Theorem 5 gives a writing, not a feedable one: the rule that shares this
-  -- read establishes every feed `buildFeeds` cuts, but not a joined
-  -- dependent feed, which a writing `isFeedable` drops cuts as written.
+  -- Theorem 5 gives a writing, not a feedable one: every dependent feed of this read is a feed some
+  -- writing of it cuts as written, and the rule cut from its placed form establishes each joined one.
   for c in cases.filter (·.name == "dependent-unestablished-writing") do
-    let keys := ({ share := c.spec, user := none } : Rule).writingFeeds.map Specification.readKey
-    unless (buildFeeds c.spec).all (keys.contains ·.readKey) &&
-        (dependentFeeds c.spec).any (fun f => isJoined f && !keys.contains f.readKey) &&
-        (dependentFeeds c.spec).all (fun f => (writtenKeys c.spec).contains f.feedKey) do
-      throw <| IO.userError s!"{c.name} no longer separates theorem 5 from the rule's established feeds"
-    -- T13: the rule side cut from the rule's own dependent cut establishes it.
     let R : Rule := { share := c.spec, user := none }
-    unless (dependentFeeds c.spec).all (fun f => !isJoined f || R.dependentShares f) &&
-        (dependentFeeds c.spec).any (fun f => isJoined f && !(R.writingFeeds.map Specification.readKey).contains f.readKey) do
-      throw <| IO.userError s!"{c.name}: the dependent rule side does not establish what today's misses"
-  -- T13: the rule side, on every feed case, the rule written as the read, in its other order
-  -- (`Rule.dependentShares_read_reorders`), with its projections erased (`Rule.dependentFeeds_erase`),
+    unless (dependentFeeds c.spec).all (fun f => (writtenKeys c.spec).contains f.feedKey) &&
+        c.spec.feedForm.feeds.all (fun f => !isJoined f || R.shares f) do
+      throw <| IO.userError s!"{c.name}: theorem 5 or the rule side no longer holds"
+  -- The rule side, on every feed case, the rule written as the read, in its other order
+  -- (`Rule.shares_read_reorders`), with its projections erased (`Rule.established_erase`),
   -- and with its unknowns renamed (checked, not proved).
   for c in cases do
     let gs := c.spec.given.map (·.name)
     let renamed := fun (s : Specification) => s.relabel fun x => if gs.contains x then x else x ++ "_r"
     let rules := [c.spec, renamed c.spec, c.spec.erase] ++ c.reordered.toList.flatMap fun t => [t, renamed t]
     for r in rules do
-      if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).dependentFeeds) c.spec r then
-        throw <| IO.userError s!"the dependent rule side fails its statement on {c.name}"
-  -- T13: a read today's pair admits and the candidate refuses, for a product only the dependent
-  -- cut makes; and a reordering of the written forms that is not one of the collapsed forms.
-  let policyOf := fun (r : Specification) => ({
-    hash := id
-    contentHash := fun _ => none
-    fits := fun _ _ => true
-    mayCreate := fun _ _ _ => true
-    rules := [{ share := r, user := none }] } : Policy)
+      if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).feeds) c.spec r then
+        throw <| IO.userError s!"the rule side fails its statement on {c.name}"
+  -- A read the written cut admitted and the dependent cut refuses, for a product only the dependent
+  -- cut makes (jinaga-spec#165 T13); and a reordering of the written forms that is not one of the
+  -- collapsed forms.
   let cx : Proof := { spec := productOnlyWhenCut, givens := [0, 1] }
-  unless cx.bound && (policyOf productOnlyWhenCut).shares cx && !(policyOf productOnlyWhenCut).dependentShares cx do
-    throw <| IO.userError "productOnlyWhenCut is no longer admitted today and refused by the candidate pair"
+  unless cx.bound && !(policyOf productOnlyWhenCut).shares cx do
+    throw <| IO.userError "productOnlyWhenCut is no longer bound and refused"
   let sib : Proof := { spec := siblingConditionsShareName, givens := [0] }
   unless siblingConditionsShareName.isReorderOf siblingConditionsSwapped &&
       !siblingConditionsShareName.collapsed.isReorderOf siblingConditionsSwapped.collapsed &&
-      (policyOf siblingConditionsSwapped).dependentShares sib do
+      (policyOf siblingConditionsSwapped).shares sib do
     throw <| IO.userError "siblingConditionsSwapped no longer reorders the read only as written, or is refused"
+  -- The established cases whose read is the rule's share: two have a product in the placed cut.
+  let sameRule := establishedCases.filter fun c => c.read.any (·.beq c.rule.share)
+  for c in sameRule do
+    if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).feeds) c.rule.share c.rule.share then
+      throw <| IO.userError s!"the rule side fails its statement on {c.name}"
   let ruleSide ← reportMutants "rule side" <| ruleSideMutants.map fun (label, mu) =>
-    (label, (cases.filter fun c => ruleSideCatches mu c.spec c.spec).map (·.name))
+    (label, (cases.filter fun c => ruleSideCatches mu c.spec c.spec).map (·.name) ++
+      (sameRule.filter fun c => ruleSideCatches mu c.rule.share c.rule.share).map (·.name))
   for c in cases do
     unless isHostedDeep c.spec == isHostedDeep (withDistinctLabels c.spec) do
       throw <| IO.userError s!"renaming changes whether {c.name} is hosted"
@@ -966,9 +967,13 @@ def mutantsOnCases : IO UInt32 := do
   for s in cases.map (·.spec) ++ placedCases.filterMap (·.read) do
     unless (liftWith (fun t => givenHost t.given t.matchList) s.place).beq s.placeGivens do
       throw <| IO.userError s!"placeGivens differs from the lift mutant family on {describeSpecification s}"
+  for c in placedCases do
+    for s in c.read.toList do
+      unless admitsPlacedBy Specification.placeGivens s == (policyOf s).shares { spec := s, givens := List.range s.given.length } do
+        throw <| IO.userError s!"Policy.shares differs from the placement mutant family on {c.name}"
   let givens ← reportMutants "placement onto the givens" <| givensMutants.map fun (label, mu) =>
     (label, (cases.filter fun c => (mu c.spec).read c.graph c.env != c.spec.read c.graph c.env).map (·.name) ++
-      (placedCases.filter fun c => c.read.any fun s => candidateAdmits (mu s) != candidateAdmits s.placeGivens).map (·.name))
+      (placedCases.filter fun c => c.read.any fun s => admitsPlacedBy mu s != admitsPlacedBy Specification.placeGivens s).map (·.name))
   for c in cases do
     unless (canonFeedsWith {} c.spec).map (·.matchList) == (canonFeeds c.spec).map (·.matchList) do
       throw <| IO.userError s!"canonFeeds differs from the canonical order mutant family on {c.name}"

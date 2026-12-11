@@ -209,7 +209,9 @@ last checked; check the issue before acting on one.
   endpoint and `Policy.Tupled` read a rule's feeds, which are no longer
   built in written order (next decision).
 - **A rule's feeds are those of every connected writing of it**
-  (jinaga-spec#104, decided 2026-12-04; since jinaga-spec#134 the decisions
+  (superseded by jinaga-spec#165 T15b, 2026-12-11: a rule's feeds are the
+  joined feeds of its feed form, `Rule.feeds`; kept as the record of
+  jinaga-spec#104, decided 2026-12-04; since jinaga-spec#134 the decisions
   read `Rule.writingFeeds` through `Rule.established`, and its phase 2
   deleted `Rule.feeds`). `Rule.feeds` was the union of the
   feeds of the writings of the share specification
@@ -254,15 +256,16 @@ last checked; check the issue before acting on one.
   2026-12-04). `Policy.check` (`Content.lean`) names the first rule that
   `Rule.check` refuses, in the order: not well formed at some depth
   (`isWellFormedDeep`), a match without a path condition at some depth
-  (`isRootedDeep`), no connected writing (`Rule.isConnectable`), cheapest
-  first. (The bound on its writings, `writingBound` over 1000, was deleted in
+  (`isRootedDeep`), a user query not bound, and, since jinaga-spec#165
+  T15b, a share not placeable (`Rule.isPlaceable`; before it, no connected
+  writing, `Rule.isConnectable`), cheapest first. (The bound on its writings, `writingBound` over 1000, was deleted in
   jinaga-spec#134 phase 2: no rule is refused for its size.) Each test
   is proved to decide its hypothesis (`Proofs/PolicyCheck.lean`:
   `Rule.check_eq_none`, `Policy.isValid_iff`, `Policy.check_some`), and
   a loaded rule's user query is bound (`Rule.userBound`, refusal
   `userNotBound`, so no rule silently names nobody); `admits_local` and
-  `read_local` take only "every rule connectable", which a valid policy
-  gives (`Policy.connectable_of_isValid`). Ported as
+  `read_local` take only "every rule placeable, its descendants well
+  formed", which a valid policy gives (`Policy.placeable_of_isValid`). Ported as
   `checkRule`/`checkPolicy`/`loadPolicy`; each refusal has a vector
   (`refusal` in `rules`). The handlers stay total: they are defined on any
   policy and the loader keeps a refused one from reaching them, as
@@ -520,6 +523,31 @@ last checked; check the issue before acting on one.
   level's first match that joins none of its targets; 4 of jinaga.js's 29
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
+
+- jinaga-spec#165 T15b, the switch (2026-12-11), on
+  `claude/zealous-rubin-dxp9dk-t15-switch`, after T14. Reads and rules are
+  cut alike: from the feed form (`Specification.feedForm`: placed onto the
+  givens, renamed apart, collapsed), at what each condition depends on
+  (`Specification.feeds = dependentFeeds ∘ withDistinctLabels`). A rule
+  keeps each joined feed of its cut (`Rule.cut`, `Rule.feeds`); Tupled
+  reads the whole cut, products included. `Proof.bound` and
+  `Rule.userBound` check the placed form (`Specification.isBindable`), and
+  the loader refuses a rule whose placed share is not well formed or rooted
+  (`notPlaceable`, replacing `notConnectable`). Deleted: the writings glue
+  (`Rule.writingFeeds`, `connectedWritings`, `isFeedable`,
+  `isConnectable`, `readsAs`), the T13 candidates, and the theorems on
+  them. Proved again for the production definitions: T6 (`binds_local`
+  through `Specification.feedForm_tracks`, `page_local`), T3
+  (`reads_relevant`), T5 (`distributes_erase`, `Rule.established_erase`),
+  and the rule side (`Rule.shares_read`, `Rule.shares_read_reorders`,
+  `Policy.shares_read`). Vector decisions changed: gained
+  `tagged-documents-tag-first-read`, `placement-sprint-board-plan-last`,
+  `placement-catalog-product-first`; lost
+  `dependent-product-only-when-cut-rule`, `placement-team-alerts`; the
+  content vector `rule-without-connected-order` now loads. Not proved:
+  renaming invariance of the cut (checked), that placement keeps a rule's
+  descendants well formed (checked by `isBindable` and `isPlaceable`; the
+  sibling T15a proves it). See `docs/tiers.md`, T15b.
 
 - jinaga-spec#165 T14, placement onto the givens (2026-12-10), on
   `claude/zealous-rubin-dxp9dk-t14-placement`, after T13.
@@ -835,9 +863,9 @@ last checked; check the issue before acting on one.
   jinaga-spec#134 (2026-12-06): `Rule.covers`, `shares` and `distributes`
   and the port's handlers read every writing feed, through the established
   feeds, not the search, and `flatSearch` is deleted in #134's phase 2.
-  Phase 2 deleted them, with `writingBound` and `tooManyWritings`; the
-  loader's `isConnectable` and the established feeds still enumerate, once
-  per rule (S1).
+  Phase 2 deleted them, with `writingBound` and `tooManyWritings`; since
+  jinaga-spec#165 T15b no writing is enumerated: a rule's feeds are cut once,
+  from its feed form (S1).
 
 - jinaga-server's `/load` does not keep the session's duty
   (jinaga-spec#101, 2026-12-04): `DistributedFactCache` drops a recorded

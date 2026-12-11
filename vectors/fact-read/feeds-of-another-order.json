@@ -24,7 +24,7 @@
      "givens": [1],
      "expected": {"tuples": [], "status": 200, "code": "ok"}},
     {"text":
-     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    t: Tag [\n        t->doc: Document = d\n        !E {\n            x: Removed [\n                x->tag: Tag = t\n            ]\n        }\n    ]\n    c: Comment [\n        c->doc: Document = d\n    ]\n    h: Hidden [\n        h->comment: Comment = c\n    ]\n}\n",
+     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    c: Comment [\n        c->doc: Document = d\n    ]\n    h: Hidden [\n        h->comment: Comment = c\n    ]\n}\n",
      "givens": [1],
      "expected": {"tuples": [], "status": 200, "code": "ok"}},
     {"text":
@@ -39,7 +39,7 @@
      "givens": [1],
      "expected": {"status": 403, "code": "forbidden"}},
     {"text":
-     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    t: Tag [\n        t->doc: Document = d\n        !E {\n            x: Removed [\n                x->tag: Tag = t\n            ]\n        }\n    ]\n    c: Comment [\n        c->doc: Document = d\n    ]\n    h: Hidden [\n        h->comment: Comment = c\n    ]\n}\n",
+     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    c: Comment [\n        c->doc: Document = d\n    ]\n    h: Hidden [\n        h->comment: Comment = c\n    ]\n}\n",
      "givens": [1],
      "expected": {"status": 403, "code": "forbidden"}},
     {"text":
@@ -177,6 +177,7 @@
         "exists": false}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
    "refusal": null,
+   "placeable": true,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -216,8 +217,7 @@
             "rolesLeft": [{"predecessorType": "Tag", "name": "tag"}],
             "labelRight": "u2"}]}],
         "exists": false}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "connectable": true}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
  "name": "feeds-of-another-order",
  "description":
- "The rule shares a group's documents' comments not hidden beside their tags not removed, comments first, with the group's members. Alice reads the same, tags first. Both orders connect every feed, and their feeds differ: comments first, the feed that stops at the hidden comments holds no tag; tags first, the one that stops at the removed tags holds no comment. A rule's feeds are those of every order that connects them (`Rule.writingFeeds`, one of each class established, `Rule.established`), so Alice's are covered and she is served; Eve is refused. A replicator that builds a rule's feeds in the order it is written, or in one connected order (the first of the normal form's writings is comments first), refuses Alice."}
+ "The rule shares a group's documents' comments not hidden beside their tags not removed, comments first, with the group's members. Alice reads the same, tags first. Cut as written, the two orders' feeds differ: comments first, the feed that stops at the hidden comments holds no tag; tags first, the one that stops at the removed tags holds no comment. Cut at what each condition depends on (jinaga-spec#165 T15), each condition's feed holds what it depends on whichever order the matches are written in (`Specification.feeds_reorders`), so the rule establishes each of Alice's feeds and she is served; Eve is refused. A replicator that cuts the rule as it is written refuses Alice."}

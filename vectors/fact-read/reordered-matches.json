@@ -116,6 +116,7 @@
         "labelRight": "g"}]}],
     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
    "refusal": null,
+   "placeable": true,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -131,8 +132,7 @@
         "rolesRight": [],
         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
         "labelRight": "g"}]}],
-    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
-   "connectable": true}],
+    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
  "name": "reordered-matches",
  "description":
  "The rule shares a group's members and documents, members first, with the group's members. Alice reads them with the documents first. The canonical forms are equal: she reads the plan with her membership; Eve is refused. jinaga.js numbers facts in the order it walks them (jinaga/jinaga.js#362)."}

@@ -6,7 +6,7 @@ import JinagaSpec.FeedCases
 
 Rules and requested feeds for the established feed vectors
 (`vectors/established/`). A **load** case pins a rule's established feeds
-(`Rule.established`): how many writing feeds there are, how many established
+(`Rule.established`): how many feeds the rule keeps (`Rule.feeds`), how many established
 feeds they make, and, when there are few, each one's text. A **request** case
 adds a requested feed and pins the size of its request
 (`Specification.request`, collapsed), which established feeds the counts,
@@ -114,14 +114,14 @@ def markedByRole : Specification :=
   spec [("g", "Group")] [unknown "d" "Document" (path [role "group" "Group"] "g" ::
     (markRoles.zipIdx.map fun (r, i) => notExists [unknown s!"m{i + 1}" "Mark" [path [role r "Document"] "d"]]))] (fact "d")
 
-/-- `markedByRole`'s feed that stops at the fourth mark, filtered by the four
-others, its marks written in reverse order. -/
+/-- `markedByRole`'s complete feed, its marks written in reverse order and
+renamed: the feed a read of `markedByRole` so written requests, cut at what
+each condition depends on (jinaga-spec#165 T15). -/
 def markedByRoleFeed : Specification :=
   let mark (i : Nat) : Condition :=
     notExists [unknown s!"n{i + 1}" "Mark" [path [role (markRoles.getD i "") "Document"] "e"]]
   spec [("h", "Group")] [unknown "e" "Document" (path [role "group" "Group"] "h" ::
-      ([4, 2, 1, 0].map mark)),
-    unknown "k" "Mark" [path [role "locked" "Document"] "e"]] (fact "k")
+      ([4, 3, 2, 1, 0].map mark))] (fact "e")
 
 /-- Three tags on a document, each not removed:
 `(g: Group) { d: Document [ d->group: Group = g ] t1: Tag [ t1->document: Document = d, !E { r1: Removal [ r1->tag: Tag = t1 ] } ] … t3 } => d`.
@@ -282,9 +282,9 @@ structure EstablishedCase where
   user query: its established feeds, their feed keys and the read's
   admission are compared with the rule's (jinaga-spec#143). -/
   rewritten : Option Specification := none
-  /-- Whether the vector gives whether the loader finds the rule connectable
-  (`Rule.isConnectable`). -/
-  connectable : Bool := false
+  /-- Whether the vector gives whether the loader finds the rule placeable
+  (`Rule.isPlaceable`). -/
+  placeable : Bool := false
   /-- Whether the vector gives how many of the read's feeds are distinct
   (`readDistinct`, by `Specification.feedKey`). -/
   countDistinct : Bool := false
@@ -294,16 +294,9 @@ structure EstablishedCase where
   when both are well formed, whether their feeds have the same keys and the
   renamed read's admission (jinaga-spec#149). -/
   relabelBy : List (Name × Name) := []
-  /-- Whether the vector gives the read's feeds cut at what each condition
-  depends on (`dependentFeeds`, jinaga-spec#156), and its admission with them. -/
-  dependentRead : Bool := false
-  /-- Whether the vector gives the rule's dependent established feeds
-  (`Rule.dependentEstablished`, jinaga-spec#165 T13), and the admission of
-  the read's dependent feeds against them: the candidate pair. -/
-  dependentRule : Bool := false
   /-- Whether the vector gives the read and the rule's share placed onto the
-  givens (`Specification.placeGivens`, jinaga-spec#165 T14), and the candidate
-  pair's admission of the placed read against the placed rule. -/
+  givens (`Specification.placeGivens`, jinaga-spec#165 T14), the form both
+  are cut from. -/
   placed : Bool := false
   /-- The established feed mutants (`establishedMutants`) it must catch. -/
   catches : List String := []
@@ -423,101 +416,82 @@ end Placement
 
 def establishedCases : List EstablishedCase := [
   { name := "tagged-documents-read"
-    description := "The rule `documentsWithTags` and the read `taggedDocuments`, the document written before the tag (jinaga-spec#156, counterexample 1). Its feeds, {d, x} and {d !x, t}, are each shared, so it is admitted, cut as written or at what each condition depends on (`dependentReadAdmitted`)."
+    description := "The rule `documentsWithTags` and the read `taggedDocuments`, the document written before the tag (jinaga-spec#156, counterexample 1). Its feeds, cut at what each condition depends on, {d, x} and the complete feed, are each shared, so it is admitted."
     rule := { share := documentsWithTags, user := none }
     read := some (taggedDocuments false)
-    dependentRead := true
-    dependentRule := true },
+    placed := true },
   { name := "tagged-documents-tag-first-read"
-    description := "The rule `documentsWithTags` and the same read with the tag written first, which its scope allows (jinaga-spec#156, counterexample 1). Cut as written, the deletion's excluding feed is {t, d, x}, which no feed of the rule corresponds to: the read is refused, though it reads nothing the rule does not share. Cut at what the deletion depends on, it is {d, x}, and the read is admitted (`dependentReadAdmitted`), as it is written the other way."
+    description := "The rule `documentsWithTags` and the same read with the tag written first, which its scope allows (jinaga-spec#156, counterexample 1). Cut as written, the deletion's excluding feed would be {t, d, x}, which no feed of the rule corresponds to, and the read was refused until jinaga-spec#165 T15, though it reads nothing the rule does not share. Cut at what the deletion depends on, it is {d, x}, and the read is admitted, as it is written the other way: a read the switch gains."
     rule := { share := documentsWithTags, user := none }
     read := some (taggedDocuments true)
-    dependentRead := true
-    dependentRule := true },
+    placed := true },
   { name := "dependent-unestablished-writing-rule"
-    description := "The rule that shares the read of the feed vector `dependent-unestablished-writing` (jinaga-spec#165, T12, T13): a project's tasks, unless done, and unless the sprint is frozen, given a plan for the project in the sprint. Cut at what each condition depends on, the read's feeds include the joined {t, d}. Today's pair admits the read: its feeds cut as written are all joined and established (`readAdmitted`). Today's rule establishes the feeds of its feedable writings, and every writing that cuts {t, d} also cuts the product {t, f}, so none has that key: the read's dependent feeds against today's rule are refused (`dependentReadAdmitted`). The rule's own dependent cut, each feed kept when joined (`Rule.dependentFeeds`), establishes {t, d} and not {t, f}, so under the candidate pair the read is refused for its product feed alone (`dependentRuleReadAdmitted` is false, and {t, d} is among `dependentEstablishedFeeds`): a read today's pair admits and the candidate pair refuses."
+    description := "The rule that shares the read of the feed vector `dependent-unestablished-writing` (jinaga-spec#165, T12, T13, T15): a project's tasks, unless done, and unless the sprint is frozen, given a plan for the project in the sprint. Cut at what each condition depends on without placement, the freeze's feed is {t, f}, a product, and a rule that kept only joined feeds would refuse the read for it (T13's measurement). Placed onto the givens first (`Specification.feedForm`), the freeze moves to a gate bound to the sprint, its feed is {given, f}, joined, and the rule establishes every feed of the read: admitted, as it was under the written cut."
     rule := { share := unestablishedWriting, user := none }
     read := some unestablishedWriting
-    dependentRead := true
-    dependentRule := true },
+    placed := true },
   { name := "dependent-product-only-when-cut-rule"
-    description := "The rule that shares `productOnlyWhenCut` (jinaga-spec#165 T13, from the review). Cut as written, every feed of the read holds `z`, which joins `a` to `y`, so every feed is joined and today's pair admits it (`readAdmitted`). Cut at what each condition depends on, the comment's excluding feed {a, y, m, c} does not need `z`: a product. The candidate pair establishes every joined dependent feed of the rule and refuses the read for that one (`dependentRuleReadAdmitted` is false). A read today's pair admits and the candidate pair refuses: the switch would lose it."
+    description := "The rule that shares `productOnlyWhenCut` (jinaga-spec#165 T13, from the review). Cut as written, every feed of the read holds `z`, which joins `a` to `y`, so every feed was joined and the read was admitted until T15. Cut at what each condition depends on, the comment's excluding feed {a, y, m, c} does not need `z`: a product, which placement does not move (the comment names only `m`). A rule keeps only its joined feeds (`Rule.feeds`), so the read is refused for that feed: a read the switch loses."
     rule := { share := productOnlyWhenCut, user := none }
     read := some productOnlyWhenCut
-    dependentRead := true
-    dependentRule := true },
+    placed := true },
   { name := "sibling-conditions-swapped-rule"
-    description := "The rule shares `siblingConditionsShareName` with its two conditions swapped (jinaga-spec#165 T13, from the review). Written, the two are reorderings of each other (`isReorderOf`). Both conditions declare `y`, so renamed apart the two orders name the copies differently, and the collapsed forms are not reorderings of each other: `Rule.dependentShares_read_reorders` does not apply. The candidate pair admits the read all the same (`dependentRuleReadAdmitted`), through the renaming, which is checked, not proved."
+    description := "The rule shares `siblingConditionsShareName` with its two conditions swapped (jinaga-spec#165 T13, from the review). Written, the two are reorderings of each other (`isReorderOf`). Both conditions declare `y`, so renamed apart the two orders name the copies differently, and the feed forms are not reorderings of each other: `Rule.shares_read_reorders` does not apply. The read is admitted all the same, through the renaming, which is checked, not proved."
     rule := { share := siblingConditionsSwapped, user := none }
     read := some siblingConditionsShareName
-    dependentRead := true
-    dependentRule := true },
+    placed := true },
   { name := "placement-sprint-board"
-    description := "The rule that shares the sprint board, and the read, as written (jinaga-spec#165 T14, example 1). The freeze names only the sprint, a given, and is written on the task. Cut at what it depends on, its excluding feed holds the task, {t, f}: a product, so the candidate pair refuses the read (`dependentRuleReadAdmitted` is false). Placed onto the givens (`Specification.placeGivens`), the freeze moves to a gate bound to the sprint, which the plan joins to the project, and the read is admitted (`placedDependentRuleReadAdmitted`)."
+    description := "The rule that shares the sprint board, and the read, as written (jinaga-spec#165 T14, example 1). The freeze names only the sprint, a given, and is written on the task. Cut at what it depends on without placement, its excluding feed holds the task, {t, f}: a product. Placed onto the givens (`Specification.placeGivens`, the first step of `Specification.feedForm`), the freeze moves to a gate bound to the sprint, which the plan joins to the project, and the read is admitted (`placedRead`, `placedShare`). A replicator that places neither, or only one of the two, refuses it."
     rule := { share := sprintBoard false, user := none }
     read := some (sprintBoard false)
-    dependentRead := true
-    dependentRule := true
-    placed := true },
+    placed := true
+    catches := ["placement: place neither the rule nor the read", "placement: place the read only",
+      "placement: place the rule only"] },
   { name := "placement-sprint-board-plan-last"
-    description := "The sprint board with the plan written last (jinaga-spec#165 T14, example 1'). The freeze's earliest binder within the level is the task, the first match, so `Specification.place` leaves it there and its feed is still the product {t, f}. Only the gate admits it (`placedDependentRuleReadAdmitted`)."
+    description := "The sprint board with the plan written last (jinaga-spec#165 T14, example 1'). The freeze's earliest binder within the level is the task, the first match, so `Specification.place` leaves it there and its feed is still the product {t, f}. Cut as written the freeze's feed is that product too, so the read was refused until jinaga-spec#165 T15; placed onto the givens, the gate admits it: a read the switch gains."
     rule := { share := sprintBoard true, user := none }
     read := some (sprintBoard true)
-    dependentRead := true
-    dependentRule := true
     placed := true },
   { name := "placement-sprint-board-archived"
-    description := "The sprint board with a second condition on a given: the project unarchived (jinaga-spec#165 T14). Placed onto the givens, the archive goes to a gate bound to the project and the freeze to one bound to the sprint, and the read is admitted (`placedDependentRuleReadAdmitted`). One gate for both, bound to the project, would hold the freeze's feed {gate, f} with the gate on the project and the freeze on the sprint: a product."
+    description := "The sprint board with a second condition on a given: the project unarchived (jinaga-spec#165 T14). Placed onto the givens, the archive goes to a gate bound to the project and the freeze to one bound to the sprint, and the read is admitted. One gate for both, bound to the project, would hold the freeze's feed {gate, f} with the gate on the project and the freeze on the sprint: a product."
     rule := { share := sprintBoard false true, user := none }
     read := some (sprintBoard false true)
-    dependentRead := true
-    dependentRule := true
     placed := true },
   { name := "placement-label-taken"
-    description := "The sprint board with the plan labelled `given`, the first label a gate would take (jinaga-spec#165 T14). Placed onto the givens, the freeze's gate takes the next label no part of the specification names, `given2` (`freshLabels`), and the read is admitted (`placedDependentRuleReadAdmitted`)."
+    description := "The sprint board with the plan labelled `given`, the first label a gate would take (jinaga-spec#165 T14). Placed onto the givens, the freeze's gate takes the next label no part of the specification names, `given2` (`freshLabels`), and the read is admitted."
     rule := { share := sprintBoard false (plan := "given"), user := none }
     read := some (sprintBoard false (plan := "given"))
-    dependentRead := true
-    dependentRule := true
     placed := true },
   { name := "placement-quarter-freeze"
-    description := "The sprint board with the freeze naming a quarter too, a given no match joins, written first among the givens (jinaga-spec#165 T14). Placed onto the givens, the freeze goes to a gate bound to the sprint, the first given both the level's path conditions and the freeze's name, and the read is admitted (`placedDependentRuleReadAdmitted`). A gate bound to the quarter, the first given the freeze names, joins nothing else of the level: its projection feed would be a product."
+    description := "The sprint board with the freeze naming a quarter too, a given no match joins, written first among the givens (jinaga-spec#165 T14). Placed onto the givens, the freeze goes to a gate bound to the sprint, the first given both the level's path conditions and the freeze's name, and the read is admitted. A gate bound to the quarter, the first given the freeze names, joins nothing else of the level: its projection feed would be a product."
     rule := { share := quarterFreeze, user := none }
     read := some quarterFreeze
-    dependentRead := true
-    dependentRule := true
     placed := true },
   { name := "placement-catalog"
-    description := "The rule that shares the catalog, and the read, as written (jinaga-spec#165 T14, example 3). The verification, a positive condition, names only the customer, a given, and is written on the product: its feed {t, v} is a product, so the candidate pair refuses the read. Placed onto the givens, it moves to a gate bound to the customer, which the membership joins to the store, and the read is admitted (`placedDependentRuleReadAdmitted`)."
+    description := "The rule that shares the catalog, and the read, as written (jinaga-spec#165 T14, example 3). The verification, a positive condition, names only the customer, a given, and is written on the product: cut without placement its feed {t, v} is a product. Placed onto the givens, it moves to a gate bound to the customer, which the membership joins to the store, and the read is admitted."
     rule := { share := catalog false, user := none }
     read := some (catalog false)
-    dependentRead := true
-    dependentRule := true
     placed := true },
   { name := "placement-catalog-product-first"
-    description := "The catalog with the product written first (jinaga-spec#165 T14, example 3'). As for the sprint board with the plan last, `Specification.place` leaves the verification on the product, and only the gate admits the read (`placedDependentRuleReadAdmitted`)."
+    description := "The catalog with the product written first (jinaga-spec#165 T14, example 3'). As for the sprint board with the plan last, `Specification.place` leaves the verification on the product, and the verification's feed is that product cut as written too, so the read was refused until jinaga-spec#165 T15; placed onto the givens, the gate admits it: a read the switch gains."
     rule := { share := catalog true, user := none }
     read := some (catalog true)
-    dependentRead := true
-    dependentRule := true
     placed := true },
   { name := "placement-team-alerts"
-    description := "The rule that shares team alerts, and the read (jinaga-spec#165 T14, example 2: family 2). The resolution names the alert and the project, both unknowns, so it is on its earliest binder already, the alert, and no given gate takes it. Its feed {p, t, m, d} does not need the assignment that joins the project to the team: a product, written or placed. The candidate pair refuses the read, placed or not (`placedDependentRuleReadAdmitted` is false): placement does not fix this family."
+    description := "The rule that shares team alerts, and the read (jinaga-spec#165 T14, example 2: family 2). The resolution names the alert and the project, both unknowns, so it is on its earliest binder already, the alert, and no given gate takes it. Its feed {p, t, m, d} does not need the assignment that joins the project to the team: a product, written or placed. A rule keeps only its joined feeds (`Rule.feeds`), so the read is refused, placed or not: placement does not fix this family. Cut as written, every feed held the assignment, and the read was admitted until jinaga-spec#165 T15: a read the switch loses."
     rule := { share := teamAlerts, user := none }
     read := some teamAlerts
-    dependentRead := true
-    dependentRule := true
     placed := true },
   { name := "load-swapped-givens"
-    description := "The rule `pairedDocuments`: a pair of groups and a document of each, each not deleted, symmetric in its givens. Its 6 writing feeds make 5 established feeds. The feed that stops at `x`'s deletion and the one that stops at `y`'s are one feed only with the givens `a` and `b` swapped, so they are two established feeds: the rule's user query reads `a`, and under the one a reader's given is `a`, under the other `b`. A loader that keeps one feed of each class of isomorphism, ignoring which of the rule's givens each given is, keeps 3."
+    description := "The rule `pairedDocuments`: a pair of groups and a document of each, each not deleted, symmetric in its givens. Its 3 feeds, cut at what each condition depends on, make 3 established feeds. The feed that stops at `x`'s deletion and the one that stops at `y`'s are one feed only with the givens `a` and `b` swapped, so they are two established feeds: the rule's user query reads `a`, and under the one a reader's given is `a`, under the other `b`. A loader that keeps one feed of each class of isomorphism, ignoring which of the rule's givens each given is, keeps 2."
     rule := { share := pairedDocuments, user := some firstGroupMembers }
     catches := ["established: one feed of each isomorphism class, ignoring which given is which"] },
   { name := "load-three-tags"
-    description := "The rule `threeTags`: three alike tags on a document, each not removed. Its connected writings order the tags every way, and many of their feeds differ only in which tag is which: its 24 writing feeds make 4 established feeds. A loader that drops a writing feed only when it is written alike keeps 21."
+    description := "The rule `threeTags`: three alike tags on a document, each not removed. Cut at what each condition depends on, each removal's feed holds the document, its tag and the removal, and the three differ only in which tag is which: its 4 feeds make 2 established feeds. A loader that drops a feed only when it is written alike keeps more."
     rule := { share := threeTags, user := none }
     catches := ["established: drop a writing feed only when it is written alike"] },
   { name := "load-eight-negatives"
-    description := "The rule with eight negative conditions on one match (`rule-with-eight-marks`, `unmarkedDocuments`), which the loader accepts: it refuses no rule for its size (jinaga-spec#113, jinaga-spec#134). Its 6930 writing feeds make 1025 established feeds, `1 + 8 · 2⁷`, each mark's type telling them apart."
+    description := "The rule with eight negative conditions on one match (`rule-with-eight-marks`, `unmarkedDocuments`), which the loader accepts: it refuses no rule for its size (jinaga-spec#113, jinaga-spec#134). Cut at what each condition depends on, each mark's feed holds the document and the mark alone: its 9 feeds, one per mark and the complete feed, make 9 established feeds, each mark's type telling them apart. Cut as written, of every writing, before jinaga-spec#165 T15, it had 6930 feeds and 1025 established feeds, `1 + 8 · 2⁷`."
     rule := { share := unmarkedDocuments, user := some groupMembers } },
   { name := "tied-givens-second-correspondence"
     description := "The rule `groupPair`, symmetric in its two givens of one type, and the same feed requested with its givens named otherwise. Both bijections of the givens are correspondences, in this order: `g1` as `a`, then `g1` as `b`. A rule whose user query reads `a` names a reader under only one of them (the fact read case of the same name), so every correspondence is kept, not the first."
@@ -553,7 +527,7 @@ def establishedCases : List EstablishedCase := [
     feed := some onePair
     catches := ["established: counts ignore the used givens' types"] },
   { name := "symmetric-marks"
-    description := "The rule `markedByRole`, five negative conditions of one type on one match told apart by their roles, and its feed that stops at the fourth mark, filtered by the four others written in reverse order. A mapping that pairs facts by type alone tries every pairing of the marks; colour refinement, which the canonical labelling runs, tells each mark by its role. The counts check leaves one of the 81 established feeds (`1 + 5 · 2⁴`, from 300 writing feeds), by the roles of the marks, and it corresponds."
+    description := "The rule `markedByRole`, five negative conditions of one type on one match told apart by their roles, and its complete feed with the marks written in reverse order and renamed, the feed a read so written requests (jinaga-spec#165 T15). A mapping that pairs facts by type alone tries every pairing of the marks; colour refinement, which the canonical labelling runs, tells each mark by its role. The counts check leaves one of the 6 established feeds (one per mark and the complete feed), and it corresponds."
     rule := { share := markedByRole, user := none }
     feed := some markedByRoleFeed },
   { name := "collapse-nested-repeat"
@@ -582,7 +556,7 @@ def establishedCases : List EstablishedCase := [
     feed := some reasonOfDeletionBothEnds
     catches := ["request: deduplicate path conditions as written"] },
   { name := "repeated-condition-rule"
-    description := "The rule `undeletedTwice`, `undeletedDocuments` with its negative condition written twice under two labels (jinaga-spec#143). Its share specification is collapsed before its writings are taken (`Rule.connectedWritings`), so it has `undeletedDocuments`' 2 writing feeds and 2 established feeds. Built without the collapse, or collapsed only on the read's side, or with only conditions written alike collapsed (the two declare `x1` and `x2`), or with each feed collapsed after it is built, it has 3: the feed `d [!E {x1}], x2 [x2->document = d]` crosses the two copies, a feed `undeletedDocuments` does not have."
+    description := "The rule `undeletedTwice`, `undeletedDocuments` with its negative condition written twice under two labels (jinaga-spec#143). Its share specification is collapsed before it is cut (`Specification.feedForm`), so it has `undeletedDocuments`' 2 feeds and 2 established feeds. Built without the collapse, or collapsed only on the read's side, or with only conditions written alike collapsed (the two declare `x1` and `x2`), or with each feed collapsed after it is built, it has feeds `undeletedDocuments` does not have."
     rule := { share := undeletedTwice, user := none }
     catches := ["repeated: no collapse", "repeated: collapse the read only", "repeated: collapse conditions written alike",
       "repeated: collapse after building the feeds"] },
@@ -593,7 +567,7 @@ def establishedCases : List EstablishedCase := [
     catches := ["repeated: no collapse", "repeated: collapse the rule only", "repeated: collapse conditions written alike",
       "repeated: collapse after building the feeds"] },
   { name := "repeated-condition-nested-rule"
-    description := "The rule `restorableTwice`, the restoration written twice inside the deletion. The collapse is innermost first: the repeat inside the condition is dropped, and the rule has `restorableDocuments`' 3 writing feeds and 3 established feeds. Collapsed at the top level only, the two restorations are kept, and the rule has a writing feed more."
+    description := "The rule `restorableTwice`, the restoration written twice inside the deletion. The collapse is innermost first: the repeat inside the condition is dropped, and the rule has `restorableDocuments`' 3 feeds and 3 established feeds. Collapsed at the top level only, the two restorations are kept, and the rule has a feed more."
     rule := { share := restorableTwice, user := none }
     catches := ["repeated: collapse the top level only"] },
   { name := "repeated-condition-nested-read"
@@ -605,27 +579,26 @@ def establishedCases : List EstablishedCase := [
     description := "The rule `flaggedPair` and the read `flaggedPairBoth`, whose two negative conditions have agreeing counts but flag different documents. They are not one condition, so the read keeps both: of its 3 feeds the first is shared, the two that read the second document's flag are not, and the read is refused. A collapse that dropped a condition whose counts agree with one before it would read `flaggedPair` instead, a read that means something else, and admit it."
     rule := { share := flaggedPair, user := none }
     read := some flaggedPairBoth
-    catches := ["repeated: collapse conditions whose counts agree", "read: check every feed before deciding",
-      "read: admit at the first shared feed"] },
+    catches := ["read: admit at the first shared feed"] },
   { name := "repeated-condition-reordered"
-    description := "The rule with `linkedFromA` and then `linkedFromB`, one condition written from either end, and the same rule with the two in the other order (`rewritten`), which has the same normal form (the reviewer's counterexample on jinaga-spec#147). The share's normal form is collapsed, so both orders keep the same copy and have the same established feeds (`Rule.established_rewrites`), and the read with `linkedFromA` once is admitted under both. Collapsed as written, each keeps the copy written first, and the two orders have different established feeds, of the same feed keys."
+    description := "The rule with `linkedFromA` and then `linkedFromB`, one condition written from either end, and the same rule with the two in the other order (`rewritten`, the reviewer's counterexample on jinaga-spec#147). Each is collapsed as written (`Specification.feedForm`), so each keeps the copy written first, and the two orders have different established feeds, of the same feed keys (`rewrittenSameKeys`); the read with `linkedFromA` once is admitted under both. Until jinaga-spec#165 T15 the share's normal form was collapsed, and the two had the same established feeds; that a reordering keeps the keys is proved for reorderings of the feed form (`Specification.feeds_reorders`), and is checked here."
     rule := { share := unlinkedDocuments [linkedFromA, linkedFromB], user := none }
     rewritten := some (unlinkedDocuments [linkedFromB, linkedFromA])
-    read := some (unlinkedDocuments [linkedFromA])
-    catches := ["repeated: collapse the share as written"] },
+    read := some (unlinkedDocuments [linkedFromA]) },
   { name := "repeated-condition-written-differently"
     description := "The rule with `linkedFromA` once, and the rule with `linkedFromB` and then `linkedFromA` (`rewritten`): the same rule with the condition written again from the other end. Their normal forms collapse to different normal forms, the second keeping the copy from `B`, so their established feeds differ as written; their feed keys are the same, and the read with `linkedFromA` once is admitted under both. That rules such as these always have established feeds of the same feed keys is not proved (`docs/findings.md`, \"A repeated condition is one condition\")."
     rule := { share := unlinkedDocuments [linkedFromA], user := none }
     rewritten := some (unlinkedDocuments [linkedFromB, linkedFromA])
-    read := some (unlinkedDocuments [linkedFromA]) },
+    read := some (unlinkedDocuments [linkedFromA])
+    catches := ["repeated: collapse conditions whose counts agree"] },
   { name := "repeated-condition-reused-labels"
-    description := "The rule with `linkedFromA` and then the same condition written from `B` under the same labels `a` and `b` (`linkedFromBReused`), which well-formedness allows. The share binds each label twice, so it is not canonical, and the content read never reads it; the writings of its normal form renamed apart and collapsed bind each once and are canonical. The loader compares a writing with the share only at the share's canonical descendants (`Specification.readsAs`), so it finds the rule connectable, as it did before the collapse, and the read with `linkedFromA` once is admitted. Compared at every descendant, the share's correspondences (none) differ from the writing's, and the rule would be refused as not connectable."
+    description := "The rule with `linkedFromA` and then the same condition written from `B` under the same labels `a` and `b` (`linkedFromBReused`), which well-formedness allows. The share binds each label twice, so it is not canonical, and the content read never reads it; its feed form, renamed apart and collapsed, binds each once and is canonical. The loader asks only that the share placed onto its givens is well formed and rooted (`Rule.isPlaceable`), so the rule loads (`placeable`), and the read with `linkedFromA` once is admitted."
     rule := { share := unlinkedDocuments [linkedFromA, linkedFromBReused], user := none }
     read := some (unlinkedDocuments [linkedFromA])
-    connectable := true
-    catches := ["repeated: compare a writing with the share at every descendant, canonical or not"] },
+    placeable := true
+    catches := [] },
   { name := "renamed-read"
-    description := "The rule `undeletedDocuments` and the read `undeletedDocuments` with `x` named `x1` and `d` named `doc` (jinaga-spec#149). The renaming is legal, the read is apart and the renamed read well formed, so the renamed read's feeds are the read's feeds renamed and have the same keys (`Specification.readKeys_relabel`), and it is admitted as the read is (`Policy.shares_sameRead`). Keyed by their text, the two reads' feeds differ."
+    description := "The rule `undeletedDocuments` and the read `undeletedDocuments` with `x` named `x1` and `d` named `doc` (jinaga-spec#149). The renaming is legal, the read is apart and the renamed read well formed, so the renamed read's feeds are the read's feeds renamed and have the same keys, and it is admitted as the read is: checked here, not proved since jinaga-spec#165 T15 (`docs/findings.md`). Keyed by their text, the two reads' feeds differ."
     rule := { share := undeletedDocuments, user := none }
     read := some undeletedDocuments
     relabelBy := [("x", "x1"), ("d", "doc")]

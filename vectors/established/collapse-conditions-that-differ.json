@@ -1,5 +1,4 @@
-{"writingFeeds": 2,
- "source": "jinaga-spec#134",
+{"source": "jinaga-spec#134",
  "sized": [],
  "shareText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    e: Document [\n        e->group: Group = g\n        !E {\n            f: Flag [\n                f->target: Document = d\n            ]\n        }\n    ]\n} => e\n",
@@ -28,6 +27,7 @@
           "labelRight": "d"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "ruleFeeds": 2,
  "requestSize": 11,
  "name": "collapse-conditions-that-differ",
  "feedText":
@@ -67,39 +67,27 @@
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "establishedFeedsText":
- ["(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Document [\n        u1->group: Group = g\n    ]\n    u2: Flag [\n        u2->target: Document = u0\n    ]\n}\n",
-  "(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Document [\n        u1->group: Group = g\n        !E {\n            u2: Flag [\n                u2->target: Document = u0\n            ]\n        }\n    ]\n}\n"],
+ ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    f: Flag [\n        f->target: Document = d\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            f: Flag [\n                f->target: Document = d\n            ]\n        }\n    ]\n    e: Document [\n        e->group: Group = g\n    ]\n}\n"],
  "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Document", "name": "u0"},
+   [{"unknown": {"type": "Document", "name": "d"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
        "labelRight": "g"}]},
-    {"unknown": {"type": "Document", "name": "u1"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-       "labelRight": "g"}]},
-    {"unknown": {"type": "Flag", "name": "u2"},
+    {"unknown": {"type": "Flag", "name": "f"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Document", "name": "target"}],
-       "labelRight": "u0"}]}],
+       "labelRight": "d"}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
   {"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Document", "name": "u0"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-       "labelRight": "g"}]},
-    {"unknown": {"type": "Document", "name": "u1"},
+   [{"unknown": {"type": "Document", "name": "d"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
@@ -107,13 +95,19 @@
        "labelRight": "g"},
       {"type": "existential",
        "matches":
-       [{"unknown": {"type": "Flag", "name": "u2"},
+       [{"unknown": {"type": "Flag", "name": "f"},
          "conditions":
          [{"type": "path",
            "rolesRight": [],
            "rolesLeft": [{"predecessorType": "Document", "name": "target"}],
-           "labelRight": "u0"}]}],
-       "exists": false}]}],
+           "labelRight": "d"}]}],
+       "exists": false}]},
+    {"unknown": {"type": "Document", "name": "e"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+       "labelRight": "g"}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
  "established": 2,
  "description":

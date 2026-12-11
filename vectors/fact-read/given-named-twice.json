@@ -138,6 +138,7 @@
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
      {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
    "refusal": null,
+   "placeable": true,
    "normalForm":
    {"projection": {"type": "composite", "components": []},
     "matches":
@@ -172,8 +173,7 @@
         "exists": false}]}],
     "given":
     [{"label": {"type": "Group", "name": "a"}, "conditions": []},
-     {"label": {"type": "Group", "name": "b"}, "conditions": []}]},
-   "connectable": true}],
+     {"label": {"type": "Group", "name": "b"}, "conditions": []}]}}],
  "name": "given-named-twice",
  "description":
  "The rule shares, with the owner of `b`, the comments in `b` on documents primary in `a` and not flagged in `b`; the proof puts the comment in a third group `c`. jinaga.js's skeletons are equal, but the canonical forms are not: the proof's feed uses three givens, the rule's two. So Alice, the owner of group 4, is refused the comments of group 8. The rule's own specification is admitted (`comments-in-the-shared-group`)."}

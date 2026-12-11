@@ -1,5 +1,4 @@
-{"writingFeeds": 2,
- "source": "jinaga-spec#134",
+{"source": "jinaga-spec#134",
  "shareText":
  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n} => {\n    comments = {\n        c: Comment [\n            c->doc: Document = d\n        ]\n    } => c\n    doc = d\n}\n",
  "share":
@@ -25,6 +24,7 @@
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
       "labelRight": "g"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "ruleFeeds": 2,
  "renamingLegal": true,
  "renaming": [["d", "e"], ["c", "k"]],
  "renamedWellFormed": true,
@@ -115,12 +115,12 @@
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "name": "renamed-read-child",
  "establishedFeedsText":
- ["(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n}\n",
-  "(g: Group) {\n    u0: Document [\n        u0->group: Group = g\n    ]\n    u1: Comment [\n        u1->doc: Document = u0\n    ]\n}\n"],
+ ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",
+  "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    c: Comment [\n        c->doc: Document = d\n    ]\n}\n"],
  "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Document", "name": "u0"},
+   [{"unknown": {"type": "Document", "name": "d"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
@@ -129,18 +129,18 @@
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
   {"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Document", "name": "u0"},
+   [{"unknown": {"type": "Document", "name": "d"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
        "labelRight": "g"}]},
-    {"unknown": {"type": "Comment", "name": "u1"},
+    {"unknown": {"type": "Comment", "name": "c"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Document", "name": "doc"}],
-       "labelRight": "u0"}]}],
+       "labelRight": "d"}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}],
  "established": 2,
  "description":
