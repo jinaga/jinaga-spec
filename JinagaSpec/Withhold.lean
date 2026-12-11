@@ -119,4 +119,63 @@ def withholdsOn (Fs : List Specification) (g : Graph) (env : Env) (keep : FactId
   Fs.all fun f => let a := deliver [f] g' env; let b := deliver [f] g env; a.all b.contains && b.all a.contains
 
 
+/-! ## A sufficient check
+
+`withholdChecks s Fs` decides a condition under which the feeds `Fs` withhold
+the details of every excluded entity of `s` on every graph
+(`withholds_of_checks`, `Proofs/Withhold.lean`): each context is hygienic,
+each guard of a context has a witness context with fewer guards, and each
+feed's labels and filters are backed by contexts whose guards it holds the
+states of. -/
+
+/-- The feed `F` holds a state of the negative condition `ns`: it filters by
+its level, or has the paths of its level and of the level of one of its own
+negative conditions. -/
+def guardedBy (F ns : List Match) : Bool :=
+  F.any (fun m => m.conditions.any (· == .existential false (level ns))) ||
+    (negativesOf ns).any fun ns' => (level ns ++ level ns').all fun m => F.any (·.paths == m)
+
+/-- **The contexts back the feed `F`**: each label of `F` is bound by a
+context whose matches' paths `F` has, and whose guards `F` holds the states
+of; each filter of `F` is a context's level, after a context whose matches'
+paths `F` has and whose guards `F` holds the states of. -/
+def backedBy (ctxs : List (List Match × List (List Match))) (F : List Match) : Bool :=
+  let has := fun c : List Match => c.all fun m => F.any (·.paths == m)
+  (F.all fun x => ctxs.any fun p => p.1.any (·.unknown.name == x.unknown.name) && has p.1 && p.2.all (guardedBy F)) &&
+    F.all fun m => m.conditions.all fun
+      | .existential false L => ctxs.any fun p => has p.1 && p.2.all (guardedBy F) &&
+          ctxs.any fun q => Match.beqList q.1 (p.1 ++ L) && q.2.all fun n => p.2.any (Match.beqList n)
+      | _ => true
+
+/-- **Each guard of a context has a witness context**: some of the context's
+matches with fewer of its guards, a context, and the guard's level after
+them, a context with some of those guards. -/
+def witnessClosed (ctxs : List (List Match × List (List Match))) : Bool :=
+  ctxs.all fun p => p.2.all fun ns => ctxs.any fun q =>
+    decide (q.2.length < p.2.length) && q.1.all (fun m => p.1.any (· == m)) &&
+      q.2.all (fun n => p.2.any (Match.beqList n)) &&
+      ctxs.any fun r => Match.beqList r.1 (q.1 ++ level ns) && r.2.all fun n => q.2.any (Match.beqList n)
+
+/-- A context is hygienic: path conditions only, scoped, each label once and
+no given; its guards scoped in it. -/
+def contextOK (G0 : List Name) (p : List Match × List (List Match)) : Bool :=
+  p.1.all (·.conditions.all (·.isPath)) && isScopedMatches G0 p.1 && decide (p.1.map (·.unknown.name)).Nodup &&
+    p.1.all (fun m => !G0.contains m.unknown.name) && p.2.all (isScopedMatches (G0 ++ p.1.map (·.unknown.name)))
+
+/-- A feed is hygienic: path conditions and filters over path conditions,
+scoped, each label once and no given. -/
+def feedOK (G0 : List Name) (F : List Match) : Bool :=
+  F.all (·.conditions.all fun
+    | .path _ => true
+    | .existential false L => L.all (·.conditions.all (·.isPath))
+    | .existential true _ => false) &&
+    isScopedMatches G0 F && decide (F.map (·.unknown.name)).Nodup && F.all (fun m => !G0.contains m.unknown.name)
+
+/-- **The check that the feeds `Fs` withhold the details of every excluded
+entity of `s`** (`withholds_of_checks`). -/
+def withholdChecks (s : Specification) (Fs : List Specification) : Bool :=
+  let G0 := s.given.map (·.name)
+  s.contexts.all (contextOK G0) && witnessClosed s.contexts &&
+    Fs.all fun f => backedBy s.contexts f.matchList && feedOK G0 f.matchList
+
 end JinagaSpec

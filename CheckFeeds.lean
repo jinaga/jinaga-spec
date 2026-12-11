@@ -1197,6 +1197,13 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
         throw <| IO.userError s!"{label} does not withhold on {c.name}"
     if withholdFails c.spec (ownFeeds c.spec) c.graph c.env != ownSends.contains c.name then
       throw <| IO.userError s!"ownFeeds withholds on {c.name} other than the vectors say"
+    -- The sufficient check of `withholds_of_checks`, on every graph: the dependent cut and the
+    -- cut as written pass it, the own-paths cut fails it where it sends a detail.
+    for (label, cut) in [("buildFeeds", buildFeeds), ("dependentFeeds", dependentFeeds)] do
+      unless withholdChecks c.spec (cut c.spec) do
+        throw <| IO.userError s!"{label} fails withholdChecks on {c.name}"
+    if ownSends.contains c.name && withholdChecks c.spec (ownFeeds c.spec) then
+      throw <| IO.userError s!"ownFeeds passes withholdChecks on {c.name}, where it sends a detail"
   let reach := fun (name : String) (yes no : List FactId) => do
     let some c := cases.find? (·.name == name) | throw <| IO.userError s!"no feed case {name}"
     let r := reachedOn c.spec c.graph c.env
@@ -1229,7 +1236,9 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
 not run by `scripts/verify.sh`. -/
 def withholdScreen (seeds : Nat) (perSeed : Nat) : IO UInt32 := do
   let mut counts : Std.HashMap String Nat := {}
+  let mut checks : Std.HashMap String Nat := {}
   let mut total := 0
+  let mut specs := 0
   for seed in [1:seeds + 1] do
     let mut gen : StdGen × Nat := (mkStdGen seed, 0)
     for i in [0:perSeed] do
@@ -1249,6 +1258,11 @@ def withholdScreen (seeds : Nat) (perSeed : Nat) : IO UInt32 := do
         return (s, out)).run gen
       gen := g'
       unless feedReady s do continue
+      specs := specs + 1
+      for (label, cut) in [("buildFeeds", buildFeeds), ("dependentFeeds", dependentFeeds), ("ownFeeds", ownFeeds)] do
+        unless withholdChecks s (cut s) do
+          checks := checks.insert label (checks.getD label 0 + 1)
+          if label != "ownFeeds" then IO.println s!"CHECK {label} seed {seed} #{i}: {describeSpecification s}"
       for (g, env) in gs do
         total := total + 1
         for (label, cut) in [("buildFeeds", buildFeeds), ("dependentFeeds", dependentFeeds), ("ownFeeds", ownFeeds)] do
@@ -1256,6 +1270,7 @@ def withholdScreen (seeds : Nat) (perSeed : Nat) : IO UInt32 := do
             counts := counts.insert label (counts.getD label 0 + 1)
             if label != "ownFeeds" then IO.println s!"FAIL {label} seed {seed} #{i}: {describeSpecification s}"
   IO.println s!"{total} graphs: {counts.toList}"
+  IO.println s!"{specs} specifications failing withholdChecks: {checks.toList}"
   return if counts.contains "buildFeeds" || counts.contains "dependentFeeds" then 1 else 0
 
 def main (args : List String) : IO UInt32 := do

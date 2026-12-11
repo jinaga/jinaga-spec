@@ -1,4 +1,5 @@
 import JinagaSpec.Proofs.DependentDefer
+import JinagaSpec.Proofs.DependentRule
 import JinagaSpec.Proofs.FactRead
 import JinagaSpec.Proofs.Serve
 import JinagaSpec.Withhold
@@ -62,7 +63,7 @@ theorem walk_filter_eq {g : Graph} {keep : FactId → Bool} :
     exact ha.elim (· ▸ hpu) (.trans · hpu)
 
 /-- `id` and each of its ancestors are kept. -/
-def Kept (g : Graph) (keep : FactId → Bool) (id : FactId) : Prop := ∀ a, (a = id ∨ g.Ancestor a id) → keep a = true
+def KeptBy (g : Graph) (keep : FactId → Bool) (id : FactId) : Prop := ∀ a, (a = id ∨ g.Ancestor a id) → keep a = true
 
 theorem pathHolds_mono {g : Graph} {keep : FactId → Bool} {env : Env} {u : Name} {pc : PathCondition}
     (h : pc.holds (g.part keep) env u = true) : pc.holds g env u = true := by
@@ -74,7 +75,7 @@ theorem pathHolds_mono {g : Graph} {keep : FactId → Bool} {env : Env} {u : Nam
   · cases h
 
 theorem pathHolds_part {g : Graph} {keep : FactId → Bool} {env : Env} {u : Name} {pc : PathCondition}
-    (hu : ∀ id, env u = some id → Kept g keep id) (hr : ∀ id, env pc.labelRight = some id → Kept g keep id) :
+    (hu : ∀ id, env u = some id → KeptBy g keep id) (hr : ∀ id, env pc.labelRight = some id → KeptBy g keep id) :
     pc.holds (g.part keep) env u = pc.holds g env u := by
   unfold PathCondition.holds
   split
@@ -113,7 +114,7 @@ over path conditions. -/
 theorem eval_part {g : Graph} {keep : FactId → Bool} :
     ∀ {c : List Match} {S : List Name} {e σ : Env}, FeedShape c → ScopedMatches S c → (names c).Nodup →
       (∀ x ∈ names c, x ∉ S) → σ ∈ evalMatches g e c →
-      (∀ x ∈ S ++ names c, ∀ id, σ x = some id → Kept g keep id) → σ ∈ evalMatches (g.part keep) e c
+      (∀ x ∈ S ++ names c, ∀ id, σ x = some id → KeptBy g keep id) → σ ∈ evalMatches (g.part keep) e c
   | [], _, _, _, _, _, _, _, h, _ => h
   | .mk u cs :: rest, S, e, σ, hp, ⟨hcs, hsc⟩, hnd, hS, h, hk => by
     obtain ⟨f, hf, ht, hh, hr⟩ := mem_evalMatches_cons.1 h
@@ -166,7 +167,7 @@ structure CtxOK (G0 : List Name) (p : List Match × List (List Match)) : Prop wh
 matches, some of them, then the guard's level, with fewer guards, each of the
 context's, and as a context without the level too. -/
 def WitnessClosed (ctxs : List (List Match × List (List Match))) : Prop :=
-  ∀ p ∈ ctxs, ∀ ns ∈ p.2, ∃ c gs, (c, gs) ∈ ctxs ∧ (c ++ level ns, gs) ∈ ctxs ∧ (∀ m ∈ c, m ∈ p.1) ∧
+  ∀ p ∈ ctxs, ∀ ns ∈ p.2, ∃ c gs, (c, gs) ∈ ctxs ∧ (∃ gs' ⊆ gs, (c ++ level ns, gs') ∈ ctxs) ∧ (∀ m ∈ c, m ∈ p.1) ∧
     (∀ n ∈ gs, n ∈ p.2) ∧ gs.length < p.2.length
 
 /-- The feed `F` passes the negative condition `ns` at each tuple at which
@@ -179,7 +180,7 @@ is a context's level, after a context whose matches' paths the feed has and
 whose guards it passes. -/
 structure Backed (ctxs : List (List Match × List (List Match))) (F : List Match) : Prop where
   labels : ∀ x ∈ names F, ∃ p ∈ ctxs, x ∈ names p.1 ∧ (∀ m ∈ p.1, m ∈ F.map Match.paths) ∧ ∀ ns ∈ p.2, Guards F ns
-  filters : ∀ L, Condition.existential false L ∈ ncs F → ∃ c gs, (c, gs) ∈ ctxs ∧ (c ++ L, gs) ∈ ctxs ∧
+  filters : ∀ L, Condition.existential false L ∈ ncs F → ∃ c gs, (c, gs) ∈ ctxs ∧ (∃ gs' ⊆ gs, (c ++ L, gs') ∈ ctxs) ∧
     (∀ m ∈ c, m ∈ F.map Match.paths) ∧ ∀ ns ∈ gs, Guards F ns
 
 theorem Sat.of_paths {G : Graph} {τ : Env} {F c : List Match} (hs : Sat G τ F) (h : ∀ m ∈ c, m ∈ F.map Match.paths) :
@@ -207,13 +208,14 @@ section
 variable {g : Graph} {keep : FactId → Bool} {env : Env} {G0 : List Name} {ctxs : List (List Match × List (List Match))}
   (hok : ∀ p ∈ ctxs, CtxOK G0 p)
   (hk : ∀ p ∈ ctxs, ∀ ρ ∈ evalMatches g env p.1, (∀ ns ∈ p.2, Passes g ρ ns) →
-    ∀ x ∈ names p.1, ∀ id, ρ x = some id → Kept g keep id)
-  (hg : ∀ x ∈ G0, ∀ id, env x = some id → Kept g keep id)
+    ∀ x ∈ names p.1, ∀ id, ρ x = some id → KeptBy g keep id)
+  (hg : ∀ x ∈ G0, ∀ id, env x = some id → KeptBy g keep id)
 include hok hk hg
 
 /-- **A witness of a context's level, at a tuple at which the context's guards
 pass, is a witness on the part.** -/
-theorem witness_part {c L : List Match} {gs : List (List Match)} (h1 : (c, gs) ∈ ctxs) (h2 : (c ++ L, gs) ∈ ctxs)
+theorem witness_part {c L : List Match} {gs gs' : List (List Match)} (h1 : (c, gs) ∈ ctxs) (hsub : gs' ⊆ gs)
+    (h2 : (c ++ L, gs') ∈ ctxs)
     {σ : Env} (hag : Agree G0 env σ) (hs : Sat g σ c) (hp : ∀ ns ∈ gs, Passes g σ ns) {w : Env}
     (hw : w ∈ evalMatches g σ L) : ∃ w', w' ∈ evalMatches (g.part keep) σ L := by
   have ok1 := hok _ h1; have ok2 := hok _ h2
@@ -229,8 +231,8 @@ theorem witness_part {c L : List Match} {gs : List (List Match)} (h1 : (c, gs) �
     · exact (List.nodup_append.1 hnd).2.2 x hx x hxL rfl
   have hfw : ∀ x ∈ G0 ++ names c, w' x = ρ x := fun x hx => evalMatches_frame hw' x (hLfree x hx)
   have hw2 : w' ∈ evalMatches g env (c ++ L) := mem_evalMatches_append.2 ⟨ρ, hρ, hw'⟩
-  have hpw : ∀ ns ∈ gs, Passes g w' ns := fun ns hns =>
-    passes_agree (fun x hx => (aρ x hx).trans (hfw x hx).symm) (ok1.guards ns hns) (hp ns hns)
+  have hpw : ∀ ns ∈ gs', Passes g w' ns := fun ns hns =>
+    passes_agree (fun x hx => (aρ x hx).trans (hfw x hx).symm) (ok1.guards ns (hsub hns)) (hp ns (hsub hns))
   have hkw := hk _ h2 w' hw2 hpw
   have hag2 : Agree G0 env w' := agree_of_eval hw2 ok2.fresh
   have hw3 := eval_part (keep := keep) ok2.paths.shape ok2.inScope ok2.nodup ok2.fresh hw2 fun x hx id hid => by
@@ -255,7 +257,7 @@ theorem guards_part (hcl : WitnessClosed ctxs) : ∀ n, ∀ p ∈ ctxs, p.2.leng
       | nil => exact .inl hw
       | cons w ws =>
         exfalso
-        obtain ⟨c, gs, h1, h2, hc, hgs, hl⟩ := hcl p hp ns hns
+        obtain ⟨c, gs, h1, ⟨gs', hsub, h2⟩, hc, hgs, hl⟩ := hcl p hp ns hns
         have ok := hok _ hp; have ok1 := hok _ h1
         have hag := agree_of_eval hρ ok.fresh
         have hs : Sat g ρ c := (sat_of_eval ok.inScope ok.nodup ok.fresh hρ).of_paths fun m hm => by
@@ -267,7 +269,7 @@ theorem guards_part (hcl : WitnessClosed ctxs) : ∀ n, ∀ p ∈ ctxs, p.2.leng
         obtain ⟨ρc, hρc, aρ⟩ := eval_of_sat ok1.inScope hs hag
         have hpc := guards_part hcl n _ h1 (by simp only at hl ⊢; omega) ρc hρc fun n' hn' =>
           passes_agree aρ (ok1.guards n' hn') (hpass n' (hgs n' hn'))
-        obtain ⟨w', hw'⟩ := witness_part hok hk hg h1 h2 hag hs
+        obtain ⟨w', hw'⟩ := witness_part hok hk hg h1 hsub h2 hag hs
           (fun n' hn' => passes_agree aρ.symm (ok1.guards n' hn') (hpc n' hn')) (w := w) (by rw [hw]; exact .head _)
         simp [hnone] at hw'
     · exact .inr ⟨x, eval_part_sub (pathsOnly_paths _) hx, ns', hns', y, eval_part_sub (pathsOnly_paths _) hy⟩
@@ -295,12 +297,12 @@ theorem feed_part (hcl : WitnessClosed ctxs) {F : List Match} (hb : Backed ctxs 
       | existential => simp [Condition.isPath] at hp
     simp only [holds, beq_iff_eq, Bool.false_eq, Bool.not_eq_false', List.isEmpty_iff] at hc' ⊢
     refine List.eq_nil_iff_forall_not_mem.2 fun w hw => ?_
-    obtain ⟨c, gs, h1, h2, hcF, hG⟩ := hb.filters L (List.mem_flatMap.2 ⟨m, hm, List.mem_filter.2 ⟨hc, rfl⟩⟩)
+    obtain ⟨c, gs, h1, ⟨gs', hsub, h2⟩, hcF, hG⟩ := hb.filters L (List.mem_flatMap.2 ⟨m, hm, List.mem_filter.2 ⟨hc, rfl⟩⟩)
     have ok1 := hok _ h1
     have hs : Sat g τ c := (hs'.of_paths hcF).part_sub ok1.paths
     obtain ⟨ρ, hρ, aρ⟩ := eval_of_sat ok1.inScope hs hag
     have hpg := guards_part hok hk hg hcl _ _ h1 (Nat.lt_succ_self _) ρ hρ (hpass h1 hG hs' hag hρ aρ)
-    obtain ⟨w', hw'⟩ := witness_part hok hk hg h1 h2 hag hs
+    obtain ⟨w', hw'⟩ := witness_part hok hk hg h1 hsub h2 hag hs
       (fun ns hns => passes_agree aρ.symm (ok1.guards ns hns) (hpg ns hns)) hw
     simp [hc'] at hw'
   · intro hτ
@@ -339,18 +341,146 @@ theorem withholds_of_backed {s : Specification} {Fs : List Specification}
       (names f.matchList).Nodup ∧ (∀ x ∈ names f.matchList, x ∉ s.given.map (·.name)) ∧ FeedShape f.matchList) :
     Withholds s Fs := by
   intro g env keep hkeep f hf φ
-  have hkept : ∀ id ∈ s.reachedBound g env, Kept g keep id := fun id hid a ha =>
+  have hkept : ∀ id ∈ s.reachedBound g env, KeptBy g keep id := fun id hid a ha =>
     hkeep a (ha.elim (· ▸ self_mem_ancestorsOf hid) fun ha => ancestorsOf_complete ha (self_mem_ancestorsOf hid))
   have hk : ∀ p ∈ s.contexts, ∀ ρ ∈ evalMatches g env p.1, (∀ ns ∈ p.2, Passes g ρ ns) →
-      ∀ x ∈ names p.1, ∀ id, ρ x = some id → Kept g keep id := fun p hp ρ hρ hps x hx id hid =>
+      ∀ x ∈ names p.1, ∀ id, ρ x = some id → KeptBy g keep id := fun p hp ρ hρ hps x hx id hid =>
     hkept id (List.mem_append_right _ (List.mem_flatMap.2 ⟨p, hp, List.mem_flatMap.2 ⟨ρ,
       List.mem_filter.2 ⟨hρ, List.all_eq_true.2 fun ns hns => passes_iff.2 (hps ns hns)⟩,
       List.mem_filterMap.2 ⟨x, hx, hid⟩⟩⟩))
-  have hg : ∀ x ∈ s.given.map (·.name), ∀ id, env x = some id → Kept g keep id := fun x hx id hid => by
+  have hg : ∀ x ∈ s.given.map (·.name), ∀ id, env x = some id → KeptBy g keep id := fun x hx id hid => by
     obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hx
     exact hkept id (List.mem_append_left _ (List.mem_filterMap.2 ⟨l, hl, hid⟩))
   obtain ⟨hb, hsc, hnd, hfr, hsh⟩ := hF f hf
   simp only [deliver, Specification.tuples, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.mem_flatten,
     List.mem_map, feed_part hok hk hg hcl hb hsc hnd hfr hsh]
+
+/-! ## The check -/
+
+/-- `==` on matches is equality. -/
+theorem Match.eq_of_beq' {a b : Match} (h : (a == b) = true) : a = b := by
+  have := Match.eq_of_beqList (a := [a]) (b := [b]) h; simpa using this
+
+theorem mem_of_any_beqList {n : List Match} {l : List (List Match)} (h : ∃ n' ∈ l, Match.beqList n n' = true) :
+    n ∈ l := by
+  obtain ⟨n', hn', e⟩ := h; exact Match.eq_of_beqList e ▸ hn'
+
+theorem mem_paths_of_any {F : List Match} {m : Match} (h : ∃ m' ∈ F, (m'.paths == m) = true) : m ∈ F.map Match.paths := by
+  obtain ⟨m', hm', e⟩ := h; exact List.mem_map.2 ⟨m', hm', Match.eq_of_beq' e⟩
+
+/-- The labels the path conditions of `ms` name on their right. -/
+def rightsOf (ms : List Match) : List Name :=
+  ms.flatMap fun m => m.conditions.flatMap fun
+    | .path pc => [pc.labelRight]
+    | .existential .. => []
+
+/-- Every list of matches with only path conditions is scoped in a list that
+holds each label a path condition names on its right. -/
+theorem scoped_of_rights : ∀ {L : List Match} {S : List Name}, PathsOnly L →
+    (∀ m ∈ L, ∀ pc, Condition.path pc ∈ m.conditions → pc.labelRight ∈ S) → ScopedMatches S L
+  | [], _, _, _ => trivial
+  | .mk u cs :: rest, S, hp, h => by
+    refine ⟨?_, scoped_of_rights (fun m hm => hp m (.tail _ hm)) fun m hm pc hpc => .tail _ (h m (.tail _ hm) pc hpc)⟩
+    have : ∀ cs' : List Condition, (∀ c ∈ cs', c ∈ cs) → ScopedConditions (u.name :: S) S cs' := by
+      intro cs' hcs'
+      induction cs' with
+      | nil => trivial
+      | cons c cs' ih =>
+        refine ⟨?_, ih fun c hc => hcs' c (.tail _ hc)⟩
+        cases c with
+        | path pc => exact h _ (.head _) pc (hcs' _ (.head _))
+        | existential => simpa [Condition.isPath] using hp _ (.head _) _ (hcs' _ (.head _))
+    exact this cs fun _ h => h
+
+/-- A feed that holds a state of a negative condition passes it. -/
+theorem guards_of_guardedBy {F ns : List Match} (h : guardedBy F ns = true) : Guards F ns := by
+  intro G τ hs
+  rcases Bool.or_eq_true_iff.1 h with h | h
+  · obtain ⟨m, hm, h⟩ := List.any_eq_true.1 h
+    obtain ⟨c, hc, e⟩ := List.any_eq_true.1 h
+    cases Condition.eq_of_beq' e
+    exact .inl (by simpa [holds] using (hs m hm).2 _ hc)
+  · obtain ⟨ns', hns', h⟩ := List.any_eq_true.1 h
+    have hp : PathsOnly (level ns ++ level ns') := by
+      rw [level, level, ← List.map_append]; exact pathsOnly_paths _
+    obtain ⟨ρ, hρ, -⟩ := eval_of_sat (S := rightsOf (level ns ++ level ns'))
+      (scoped_of_rights hp fun m hm pc hpc => List.mem_flatMap.2 ⟨m, hm, List.mem_flatMap.2 ⟨_, hpc, by simp⟩⟩)
+      (hs.of_paths fun m hm => mem_paths_of_any (List.any_eq_true.1 (List.all_eq_true.1 h m hm))) (e := τ)
+      fun _ _ => rfl
+    obtain ⟨x, hx, hy⟩ := mem_evalMatches_append.1 hρ
+    exact .inr ⟨x, hx, ns', hns', ρ, hy⟩
+
+theorem backed_of_backedBy {ctxs : List (List Match × List (List Match))} {F : List Match}
+    (h : backedBy ctxs F = true) : Backed ctxs F := by
+  simp only [backedBy, Bool.and_eq_true, List.all_eq_true, List.any_eq_true] at h
+  obtain ⟨hl, hf⟩ := h
+  refine ⟨fun x hx => ?_, fun L hL => ?_⟩
+  · obtain ⟨m, hm, rfl⟩ := List.mem_map.1 hx
+    obtain ⟨p, hp, ⟨⟨y, hy, e⟩, hc⟩, hg⟩ := hl m hm
+    exact ⟨p, hp, List.mem_map.2 ⟨y, hy, beq_iff_eq.1 e⟩, fun m hm => mem_paths_of_any (hc m hm),
+      fun ns hns => guards_of_guardedBy (hg ns hns)⟩
+  · obtain ⟨m, hm, hc⟩ := List.mem_flatMap.1 hL
+    have := hf m hm _ (List.mem_filter.1 hc).1
+    simp only [Bool.and_eq_true, List.all_eq_true, List.any_eq_true] at this
+    obtain ⟨p, hp, ⟨hc, hg⟩, q, hq, e, hsub⟩ := this
+    refine ⟨p.1, p.2, hp, ⟨q.2, fun n hn => mem_of_any_beqList (hsub n hn), Match.eq_of_beqList e ▸ hq⟩,
+      fun m hm => mem_paths_of_any (hc m hm), fun ns hns => guards_of_guardedBy (hg ns hns)⟩
+
+theorem witnessClosed_iff {ctxs : List (List Match × List (List Match))} (h : witnessClosed ctxs = true) :
+    WitnessClosed ctxs := by
+  intro p hp ns hns
+  simp only [witnessClosed, List.all_eq_true, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨q, hq, ⟨⟨hl, hc⟩, hg⟩, r, hr, e, hsub⟩ := h p hp ns hns
+  exact ⟨q.1, q.2, hq, ⟨r.2, fun n hn => mem_of_any_beqList (hsub n hn), Match.eq_of_beqList e ▸ hr⟩,
+    fun m hm => by obtain ⟨m', hm', e⟩ := hc m hm; exact Match.eq_of_beq' e ▸ hm',
+    fun n hn => mem_of_any_beqList (hg n hn), hl⟩
+
+theorem ctxOK_of_contextOK {G0 : List Name} {p : List Match × List (List Match)} (h : contextOK G0 p = true) :
+    CtxOK G0 p := by
+  simp only [contextOK, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨hp, hs⟩, hnd⟩, hfr⟩, hg⟩ := h
+  exact ⟨fun m hm c hc => hp m hm c hc, isScopedMatches_spec _ _ hs, hnd,
+    fun x hx => by obtain ⟨m, hm, rfl⟩ := List.mem_map.1 hx; simpa using hfr m hm,
+    fun ns hns => isScopedMatches_spec _ _ (hg ns hns)⟩
+
+theorem feedOK_sound {G0 : List Name} {F : List Match} (h : feedOK G0 F = true) :
+    FeedShape F ∧ ScopedMatches G0 F ∧ (names F).Nodup ∧ ∀ x ∈ names F, x ∉ G0 := by
+  simp only [feedOK, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨hsh, hs⟩, hnd⟩, hfr⟩ := h
+  refine ⟨fun m hm c hc => ?_, isScopedMatches_spec _ _ hs, hnd,
+    fun x hx => by obtain ⟨m, hm, rfl⟩ := List.mem_map.1 hx; simpa using hfr m hm⟩
+  have := hsh m hm c hc
+  cases c with
+  | path => exact .inl rfl
+  | existential b L =>
+    cases b with
+    | true => simp at this
+    | false => exact .inr ⟨L, rfl, fun m hm c hc => List.all_eq_true.1 (List.all_eq_true.1 this m hm) c hc⟩
+
+/-- **The check is sound: feeds that pass `withholdChecks` withhold the details
+of every excluded entity of the read, on every graph.** -/
+theorem withholds_of_checks {s : Specification} {Fs : List Specification} (h : withholdChecks s Fs = true) :
+    Withholds s Fs := by
+  simp only [withholdChecks, Bool.and_eq_true, List.all_eq_true] at h
+  obtain ⟨⟨hok, hcl⟩, hF⟩ := h
+  refine withholds_of_backed (fun p hp => ctxOK_of_contextOK (hok p hp)) (witnessClosed_iff hcl) fun f hf => ?_
+  obtain ⟨hb, ho⟩ := hF f hf
+  obtain ⟨hsh, hsc, hnd, hfr⟩ := feedOK_sound ho
+  exact ⟨backed_of_backedBy hb, hsc, hnd, hfr, hsh⟩
+
+theorem Withholds.sub {s : Specification} {Fs Fs' : List Specification} (h : Withholds s Fs) (hs : ∀ f ∈ Fs', f ∈ Fs) :
+    Withholds s Fs' := fun g env keep hk f hf => h g env keep hk f (hs f hf)
+
+/-- **A rule's feeds withhold the details of every entity its share excludes**,
+cut by `dep`, when the feeds of its share's renamed feed form so cut pass the
+check: a rule's feeds are some of those. -/
+theorem Rule.feedsBy_withholds {dep : Cutting} {R : Rule}
+    (h : withholdChecks (withDistinctLabels R.share.feedForm) (buildFeedsBy dep (withDistinctLabels R.share.feedForm)) = true) :
+    Withholds (withDistinctLabels R.share.feedForm) (R.feedsBy dep) :=
+  (withholds_of_checks h).sub fun f hf => by
+    unfold Rule.feedsBy at hf
+    split at hf
+    · exact (List.mem_filter.1 hf).1
+    · simp at hf
 
 end JinagaSpec
