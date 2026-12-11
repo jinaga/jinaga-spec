@@ -1,6 +1,7 @@
 import JinagaSpec.PlaceGivens
 import JinagaSpec.Proofs.Place
 import JinagaSpec.Proofs.GivenConditions
+import JinagaSpec.Proofs.ContentCache
 
 /-!
 # Placement onto the givens reads what the specification reads (T14)
@@ -20,8 +21,12 @@ its given's fact while its conditions hold, binding only its fresh label
 (`evalMatches_gate`), and binding a label no match names changes nothing they
 read (`evalMatches_bind_fresh`). So the gates repeat the whole list of
 solutions `n` times (`evalMatches_liftGivens`), once when the graph holds
-each fact once. The store model allows a fact twice (`doubledGiven` in
-`CheckFeeds.lean`), so only the sets are kept on every graph.
+each fact once. A replica's store holds each fact once
+(`Replicator.run_nodup`), so on every store a history builds the placed read
+is the read as written, as a list (`Replicator.placeGivens_read`,
+`Replicator.placeGivens_readsOf`). On a graph that holds a fact twice, which
+no history builds, only the sets are kept (`doubledGiven` in
+`CheckFeeds.lean`).
 -/
 namespace JinagaSpec
 
@@ -539,5 +544,19 @@ theorem placeGivens_reads {s : Specification} (h : ∀ d ∈ s.descendants, Well
   simp only [List.append_nil] at h0
   obtain ⟨n, hn, -, he⟩ := liftGivens_readsOf (wellFormed_place h0) (G := G) env
   simp only [reads_iff_readsOf, Specification.placeGivens, he, mem_flatten_replicate hn, place_readsOf h]
+
+/-- **On a replica's store, the placed read is the read as written**, the
+same rows in the same order and as often, after any history: the store holds
+each fact once (`Replicator.run_nodup`). -/
+theorem Replicator.placeGivens_read {s : Specification} (hwf : WellFormed s) (P : Policy) (evs : List Event)
+    (env : Env) : s.placeGivens.read (Replicator.run P evs).store env = s.read (Replicator.run P evs).store env :=
+  JinagaSpec.placeGivens_read hwf (Replicator.run_nodup P evs) env
+
+/-- The same for results with child specifications, when every descendant is
+well formed. -/
+theorem Replicator.placeGivens_readsOf {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d) (P : Policy)
+    (evs : List Event) (env : Env) :
+    s.placeGivens.readsOf (Replicator.run P evs).store env = s.readsOf (Replicator.run P evs).store env :=
+  JinagaSpec.placeGivens_readsOf h (Replicator.run_nodup P evs) env
 
 end JinagaSpec

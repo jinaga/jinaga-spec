@@ -11,7 +11,8 @@
  * none, the condition stays. Proven to keep what a replica reads, child
  * specifications included, on a well-formed read (every descendant), on a
  * graph that holds each fact once (for rows in order and as often; as sets,
- * on any graph) (`placeGivens_readsOf`, `placeGivens_reads`).
+ * on any graph) (`placeGivens_readsOf`, `placeGivens_reads`). Every
+ * replica store holds each fact once (`Replicator.run_nodup`).
  * Not wired into any read or rule.
  */
 import { freeLabels, paths, place } from "./feed-builder.ts";

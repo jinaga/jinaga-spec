@@ -528,9 +528,9 @@ last checked; check the issue before acting on one.
   given the level joins. Proved: it reads the same rows and results, child
   specifications included, in order and as often, for well-formed
   descendants on a graph that holds each fact once (`placeGivens_readsOf`),
-  and as sets on any graph (`placeGivens_reads`): the store model can hold a
-  fact twice, and placement then repeats rows (`doubledGiven`; refusing such
-  a batch is an open proposal in `docs/findings.md`).
+  which every store a history builds is (`Replicator.run_nodup`: a save
+  refuses a batch that names a fact twice), and as sets on any graph
+  (`placeGivens_reads`).
   Measured: it removes the products of conditions that name only givens or
   are written late (examples 1 and 3; probe C's only read lost under the
   candidate pair is admitted once placed). False in general: family 2

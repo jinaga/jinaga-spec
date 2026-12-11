@@ -709,22 +709,22 @@ holds (`isClosed_iff`). -/
 def isClosed (g : Graph) (B : List Fact) : Bool :=
   B.all fun b => b.predecessors.all fun p => (g ++ B).any (·.id == p.2)
 
-/-- No two facts of `B` share an id unless they are the same fact
-(`Graph.IdsUnique`, `isIdsUnique_iff`). A fact's id stands for its hash, so
-two different facts with one id would be a collision; nothing else keeps a
-batch from naming two. -/
-def isIdsUnique (B : List Fact) : Bool :=
-  B.all fun a => B.all fun b => a.id != b.id || (a.type == b.type && a.predecessors == b.predecessors)
+/-- No two facts of `B` share an id (`isIdsUnique_iff`). A fact's id stands
+for its hash, so two different facts with one id would be a collision, and
+one fact listed twice would be stored twice; jinaga.js's `MemoryStore.save`
+refuses a batch that names a fact twice. Nothing else keeps a batch from
+naming either. -/
+def isIdsUnique (B : List Fact) : Bool := decide (B.map (·.id)).Nodup
 
 /-- A save stores the batch `B` on `g` only if it is fresh and closed, and no
-two of its facts share an id: so the store's ids are unique
-(`Replicator.run_idsUnique`). -/
+two of its facts share an id: so no two facts of the store share an id
+(`Replicator.run_nodup`). -/
 def Graph.accepts (g : Graph) (B : List Fact) : Bool := isFresh g B && isClosed g B && isIdsUnique B
 
 /-- What changes the replicator's state: a batch of facts saved through the
 normal path, or an upload. A read changes nothing. A batch is stored only if it
 is fresh, names no predecessor outside the store and the batch, and gives no
-id to two different facts, and is otherwise ignored. So the store holds every predecessor of each fact it holds
+id to two facts, and is otherwise ignored. So the store holds every predecessor of each fact it holds
 (`Replicator.run_closed`), and a batch from which a real replicator has
 dropped the facts it already stores is fresh (`Closed.fresh_new`). The fact
 store's own authorization is not modelled, so the theorems hold against every

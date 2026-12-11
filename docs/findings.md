@@ -8059,7 +8059,9 @@ for today's rule side.
 givens (`Specification.placeGivens`) reads the same rows and results, in the
 same order and as often, child specifications included, on a graph that
 holds each fact once. `placeGivens_mem_read` and `placeGivens_reads`: the
-same as sets, on any graph. Between the two, `liftGivens_read` and
+same as sets, on any graph. `Replicator.placeGivens_read` and
+`Replicator.placeGivens_readsOf`: the lists on every store a history
+builds, which holds each fact once (`Replicator.run_nodup`). Between the two, `liftGivens_read` and
 `liftGivens_readsOf`: the gates repeat the whole list `n` times, `n` the
 copies of the givens' facts. `place_read`
 and `place_readsOf` prove the same for `Specification.place`, with no graph
@@ -8095,28 +8097,28 @@ puts a condition on its binder or on the first match, earlier than
 the inverse vectors they differ on one list, `given-condition-lost`. The
 inverses are left as they are.
 
-**Observation: the store model can hold a fact twice, and placement then
-changes multiplicity.** `Graph.accepts` checks a batch for freshness against
-the store only, and `isIdsUnique` lets a batch list one fact twice, so
-`Replicator.step` stores both copies; `Replicator.run_idsUnique` gives
-`Graph.IdsUnique`, which allows the copy, not `(store.map (·.id)).Nodup`.
-On such a store the written form reads a row twice only when a match ranges
-over the doubled fact: a fact bound only as a given is not doubled. Placed
-onto the givens, a gate ranges over the given's copies, and every row is
-doubled. Found in review: `(g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] }
-=> u` on the store of `Replicator.run P [.save [fg, fg], .save [fu]]` reads
-`[[some 2]]` as written and placed by `place`, and `[[some 2], [some 2]]`
-placed onto the givens. `check-feeds mutants` asserts this (`doubledGiven`).
-So `placeGivens_read` and `placeGivens_readsOf` keep their hypothesis
-`(G.map (·.id)).Nodup`, and the set forms do without it. jinaga.js keys
+**Found in review, and fixed: the store model could hold a fact twice.**
+`Graph.accepts` checked a batch for freshness against the store only, and
+`isIdsUnique` let a batch list one fact twice, so `Replicator.step` stored
+both copies; `Replicator.run_idsUnique` gave `Graph.IdsUnique`, which allows
+the copy. On such a store the written form reads a row twice only when a
+match ranges over the doubled fact, but a gate ranges over the given's
+copies, so placement doubled every row: `(g: T) { u: U [u->g = g, !E { e: E
+[e->g = g] }] } => u` on the graph `[fg, fg, fu]` reads `[[some 2]]` as
+written and `[[some 2], [some 2]]` placed onto the givens. jinaga.js keys
 facts by hash, and its `MemoryStore.save` skips a fact it already holds,
 including one earlier in the same batch (`memory-store.ts`, lines 74 to 85).
 
-**Open proposal: refuse a batch that names a fact twice.** Making
-`Graph.accepts` refuse such a batch (or `Replicator.step` store each fact
-once), as jinaga.js's `MemoryStore.save` does, would make every store's ids
-`Nodup`, and the list forms would then hold on every store the model
-reaches. The replica model is unchanged until that is decided.
+The maintainer decided that the model refuse such a batch, as no theorem
+relied on accepting it: `isIdsUnique` now requires the batch's ids to be
+distinct, and the port's `isIdsUnique` with it. With the stronger check, no
+theorem's statement changed, and no vector changed. Every store a history builds now
+holds each fact once (`Replicator.run_nodup`), `Replicator.run_idsUnique`
+follows from it, and the list forms hold on every store
+(`Replicator.placeGivens_read`, `Replicator.placeGivens_readsOf`).
+`check-feeds mutants` keeps the graph as a check that the list forms need
+the hypothesis on an arbitrary graph, and that the save `[fg, fg]` stores
+nothing (`doubledGiven`).
 
 **Open.** That `placeGivens` keeps every descendant well formed, and
 apartness: `check-feeds mutants` checks it on every feed case, and no read

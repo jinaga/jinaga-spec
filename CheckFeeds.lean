@@ -609,15 +609,16 @@ def candidateAdmits (s : Specification) : Bool :=
     rules := [{ share := s, user := none }] }
   P.dependentShares { spec := s, givens := List.range s.given.length }
 
-/-- A store that holds one fact twice (the reviewer's counterexample to
-`placeGivens_read` without its hypothesis on the graph). `Graph.accepts`
-takes a batch that names the same fact twice: `isIdsUnique` allows two equal
-facts, and `isFresh` checks the batch against the store only. The read
+/-- A graph that holds one fact twice (the reviewer's counterexample to
+`placeGivens_read` without its hypothesis on the graph). No history builds
+it: a save refuses a batch that names a fact twice (`isIdsUnique`,
+`Replicator.run_nodup`), and the second element records that the save
+`[fg, fg]` stores nothing. The read
 `(g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] } => u` binds the doubled fact
 only as a given, so as written it reads the U once; placed onto the givens,
 the gate on `g` ranges over both copies and reads it twice. As sets the two
 agree (`placeGivens_mem_read`, `placeGivens_reads`). -/
-def doubledGiven : Specification × Graph × Env :=
+def doubledGiven : Specification × Graph × Graph × Env :=
   let s := spec [("g", "T")]
     [unknown "u" "U" [path [role "g" "T"] "g", notExists [unknown "e" "E" [path [role "g" "T"] "g"]]]] (fact "u")
   let fg : Fact := ⟨1, "T", []⟩
@@ -628,7 +629,7 @@ def doubledGiven : Specification × Graph × Env :=
     fits := fun _ _ => true
     mayCreate := fun _ _ _ => true
     rules := [] }
-  (s, (Replicator.run P [.save [fg, fg], .save [fu]]).store, s.bindGivens [1])
+  (s, [fg, fg, fu], (Replicator.run P [.save [fg, fg]]).store, s.bindGivens [1])
 
 /-! ## The canonical order (jinaga-spec#156, canonical order + written cut)
 
@@ -954,11 +955,14 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"placeGivens changes the results of {c.name}"
     unless !isWellFormedDeep c.spec || isWellFormedDeep c.spec.placeGivens do
       throw <| IO.userError s!"placeGivens makes {c.name} ill formed"
-  -- The store model admits a fact twice, and placement then repeats the rows: the same set, not the same list.
-  let (s, g, env) := doubledGiven
-  unless g.length == 3 && s.read g env == [[some 2]] && s.place.read g env == [[some 2]] &&
+  -- On a graph that holds a fact twice, placement repeats the rows: the same set, not the same list.
+  -- No history builds that graph: the save that names the fact twice stores nothing.
+  let (s, g, stored, env) := doubledGiven
+  unless s.read g env == [[some 2]] && s.place.read g env == [[some 2]] &&
       s.placeGivens.read g env == [[some 2], [some 2]] do
-    throw <| IO.userError s!"the doubled-given store no longer shows placeGivens repeating rows: {g.length} facts, {s.placeGivens.read g env}"
+    throw <| IO.userError s!"the doubled-given graph no longer shows placeGivens repeating rows: {s.placeGivens.read g env}"
+  unless stored.isEmpty do
+    throw <| IO.userError s!"a save that names a fact twice was stored: {stored.length} facts"
   for s in cases.map (·.spec) ++ placedCases.filterMap (·.read) do
     unless (liftWith (fun t => givenHost t.given t.matchList) s.place).beq s.placeGivens do
       throw <| IO.userError s!"placeGivens differs from the lift mutant family on {describeSpecification s}"

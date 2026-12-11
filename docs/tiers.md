@@ -2413,6 +2413,10 @@ before.
 * What lies between: `liftGivens_read` and `liftGivens_readsOf` state that
   the gates repeat the whole list `n` times, for some `0 < n`, and once on a
   graph that holds each fact once.
+* `Replicator.placeGivens_read` and `Replicator.placeGivens_readsOf`: on the
+  store of any history, the lists, with no hypothesis on the graph. A save
+  refuses a batch that names a fact twice, so the store holds each fact once
+  (`Replicator.run_nodup`).
 * `place_read` and `place_readsOf` prove the same for `place` alone, with no
   hypothesis on the graph. `wellFormed_place` proves that `place` keeps the
   top level well formed.
@@ -2441,7 +2445,8 @@ Each hypothesis is needed:
 * **`hG`, for the lists only.** The gate `x = g` has one solution per fact
   whose id is `g`'s. On a graph that holds a fact twice, the gate has two
   solutions and every row is read twice. The sets are the same, so
-  `placeGivens_mem_read` and `placeGivens_reads` do without it.
+  `placeGivens_mem_read` and `placeGivens_reads` do without it. No history
+  builds such a graph (`Replicator.run_nodup`).
 
 ### What placement buys the candidate pair
 
@@ -2560,10 +2565,8 @@ jinaga.js are unchanged.
   `share.placeGivens`. The vectors decide it that way. Placing only the
   read gives feeds with gates that no established feed of the unplaced rule
   has.
-* **What a replica reads is unchanged as a set** (`placeGivens_reads`), and
-  as a list on graphs that hold each fact once (`placeGivens_readsOf`). The
-  store model allows a graph that holds a fact twice (below), and there
-  placement can change how often a row is read. `content_own` and `content_equivalent`
+* **What a replica reads is unchanged**, as a list, on the store of any
+  history (`Replicator.placeGivens_readsOf`). `content_own` and `content_equivalent`
   follow descendants, whose results are those of the written form.
 * **Whether `Proof.bound` reads the placed or the written form is a
   choice.**
@@ -2597,24 +2600,28 @@ jinaga.js are unchanged.
 |---|---|---|---|
 | `WellFormed s` | `isWellFormed` (`isWellFormed_iff`) | `isWellFormed` | the existing well-formedness vectors |
 | `∀ d ∈ s.descendants, WellFormed d` | `isWellFormedDeep` (`isWellFormedDeep_iff`) | `isWellFormed` | the existing well-formedness vectors |
-| `(G.map (·.id)).Nodup` | decidable as stated | none (see below) | none (see below) |
+| `(G.map (·.id)).Nodup` | met by every store a history builds (`Replicator.run_nodup`) | `isIdsUnique` in `content-store.ts` | `batch-ids-not-unique`, and `doubledGiven` |
 
-The graph hypothesis is on the replica's store, not on the specification.
-`place-givens.ts` takes no graph, so it has nothing to check. jinaga.js's
-stores key facts by hash. The Lean store model does not guarantee it:
-`Graph.accepts` checks a batch against the store and `isIdsUnique` within
-it, and `isIdsUnique` accepts two copies of one fact. So a batch that lists
-one fact twice is stored twice. On such a store the written form reads a
-row twice only when a match ranges over the doubled fact. A fact bound only
-as a given is not doubled by the written form, but placement doubles every
-row: a gate ranges over the given's copies. So placement changes
-multiplicity on stores the model allows, and keeps the set.
-`check-feeds mutants` records the case (`doubledGiven`):
-`(g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] } => u` on the store of
-`Replicator.run P [.save [fg, fg], .save [fu]]` reads `[[some 2]]` written
-and placed by `place`, and `[[some 2], [some 2]]` placed onto the givens.
-`docs/findings.md` records this, and the open proposal to make the model
-refuse a batch that names a fact twice.
+The graph hypothesis is on the replica's store, not on the specification,
+and the store meets it. A save refuses a batch in which two facts share an
+id (`isIdsUnique`, in `Graph.accepts`), including one fact listed twice, as
+jinaga.js's `MemoryStore.save` keys facts by hash and stores each once.
+Freshness already refuses a fact the store holds. So no two facts of a
+store share an id (`Replicator.run_nodup`), and `Replicator.placeGivens_read`
+and `Replicator.placeGivens_readsOf` state the lists with no hypothesis on
+the graph. `Replicator.run_idsUnique`, which the store-order theorems use,
+is now a corollary.
+
+Before T14, `isIdsUnique` accepted two copies of one fact, so a batch that
+listed a fact twice was stored twice. No theorem relied on it: refusing it
+changed the statement of none, and no vector. On such a graph the written
+form reads a row twice only when a match ranges over the doubled fact, but
+placement doubles every row, since a gate ranges over the given's copies.
+`check-feeds mutants` records both halves (`doubledGiven`):
+`(g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] } => u` on the graph
+`[fg, fg, fu]` reads `[[some 2]]` written and placed by `place`, and
+`[[some 2], [some 2]]` placed onto the givens; and the save `[fg, fg]` stores
+nothing.
 
 ## The expression record
 

@@ -216,10 +216,11 @@ every user's.
   (`distributed-fact-cache.ts`), not when its facts stop being tupled
   (`docs/findings.md`). `refresh_tupled` is a safety fact about one refresh;
   no history of saves, serves and refreshes is proved to keep the duty.
-* **A batch's ids.** A save must refuse a batch that gives one id to two
-  different facts (`accepts`, `isIdsUnique`; vector
-  `batch-ids-not-unique`): the store-order theorems assume the store's ids
-  unique (`Replicator.run_idsUnique`).
+* **A batch's ids.** A save must refuse a batch in which two facts share an
+  id, including one fact listed twice (`accepts`, `isIdsUnique`; vector
+  `batch-ids-not-unique`): so the store holds each fact once
+  (`Replicator.run_nodup`), which the store-order theorems and the list
+  forms of placement assume.
 
 ## Fact read vectors
 
