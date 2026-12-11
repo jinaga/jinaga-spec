@@ -48,7 +48,7 @@
  "readFeedsText":
  ["(s: Sprint) {\n    given: Sprint [\n        given = s\n    ]\n    f: Freeze [\n        f->sprint: Sprint = s\n    ]\n}\n",
   "(p: Project) {\n    t: Task [\n        t->project: Project = p\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
-  "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = s\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n}\n"],
+  "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n}\n"],
  "readFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
@@ -100,7 +100,7 @@
       {"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Sprint", "name": "sprint"}],
-       "labelRight": "s"}]},
+       "labelRight": "given"}]},
     {"unknown": {"type": "Task", "name": "t"},
      "conditions":
      [{"type": "path",
@@ -163,7 +163,7 @@
   [{"label": {"type": "Project", "name": "p"}, "conditions": []},
    {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]},
  "placedShareText":
- "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = s\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n} => t\n",
+ "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n} => t\n",
  "placedShare":
  {"projection": {"type": "fact", "label": "t"},
   "matches":
@@ -188,7 +188,7 @@
      {"type": "path",
       "rolesRight": [],
       "rolesLeft": [{"predecessorType": "Sprint", "name": "sprint"}],
-      "labelRight": "s"}]},
+      "labelRight": "given"}]},
    {"unknown": {"type": "Task", "name": "t"},
     "conditions":
     [{"type": "path",
@@ -208,7 +208,7 @@
   [{"label": {"type": "Project", "name": "p"}, "conditions": []},
    {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]},
  "placedReadText":
- "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = s\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n} => t\n",
+ "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n} => t\n",
  "placedRead":
  {"projection": {"type": "fact", "label": "t"},
   "matches":
@@ -233,7 +233,7 @@
      {"type": "path",
       "rolesRight": [],
       "rolesLeft": [{"predecessorType": "Sprint", "name": "sprint"}],
-      "labelRight": "s"}]},
+      "labelRight": "given"}]},
    {"unknown": {"type": "Task", "name": "t"},
     "conditions":
     [{"type": "path",
@@ -257,7 +257,7 @@
  "establishedFeedsText":
  ["(s: Sprint) {\n    given: Sprint [\n        given = s\n    ]\n    f: Freeze [\n        f->sprint: Sprint = s\n    ]\n}\n",
   "(p: Project) {\n    t: Task [\n        t->project: Project = p\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
-  "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = s\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n}\n"],
+  "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n}\n"],
  "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
@@ -309,7 +309,7 @@
       {"type": "path",
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Sprint", "name": "sprint"}],
-       "labelRight": "s"}]},
+       "labelRight": "given"}]},
     {"unknown": {"type": "Task", "name": "t"},
      "conditions":
      [{"type": "path",

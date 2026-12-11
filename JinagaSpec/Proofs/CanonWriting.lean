@@ -218,10 +218,6 @@ theorem existentials_relabel (ms : List Match) :
   congr 1
   exact List.filter_congr fun c _ => by simp [isPath_relabel]
 
-omit hinj in
-theorem names_relabel (ms : List Match) : names (ms.map (relabelMatch σ)) = (names ms).map σ := by
-  simp only [names, List.map_map]; congr 1; funext m; cases m; rfl
-
 /-- A condition's free labels, renamed. -/
 theorem freeLabels_relabel {c : Condition} (hc : ∀ x ∈ condLabels c, x ∈ D) :
     (relabelCondition σ c).freeLabels = c.freeLabels.map σ := by

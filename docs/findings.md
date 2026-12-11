@@ -8400,8 +8400,14 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   Each vector is marked `withholdLeak`, and `check-feeds mutants` asserts
   what production sends. The guarantees of edges 1 and 2 hold only while
   the partner or item has no negative condition of its own. Taken to the
-  user; the cut, the placement and the statement's guards are unchanged
-  until the user decides. The `deliver.mts` count of "none of them a
+  user, who approved three fixes. Fix A (placement and the reduction name
+  the gate in the later matches) closes `withhold-frozen-group` and
+  `withhold-closed-group-item`: production now sends only the group and its
+  freeze or closure. The reduction's change also moves
+  `reduceGivenConditions` away from jinaga.js's port of it
+  (`src/specification/inverse-candidates.ts`), which still lets the matches
+  name the given; the rows are the same (`read_reduceGivenConditions`), only
+  the inverse text differs (`given-condition-lost`). The `deliver.mts` count of "none of them a
   detail" holds only against the current statement.
 * `Graph.ancestorsOf` now removes repeats each round, so `reached` is
   portable as it stands; the vectors and `check-feeds` use it directly

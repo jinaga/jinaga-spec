@@ -43,7 +43,7 @@
     [{"type": "path",
       "rolesRight": [],
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-      "labelRight": "g"}]}],
+      "labelRight": "given"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "reduced":
  {"projection": {"type": "fact", "label": "a"},
@@ -65,14 +65,13 @@
     [{"type": "path",
       "rolesRight": [],
       "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
-      "labelRight": "g"}]}],
+      "labelRight": "given"}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
  "name": "given-condition",
  "errors":
  [{"names": ["g"], "label": "given", "clause": "namesOnlyHost"},
-  {"names": ["g"], "label": "d", "clause": "joinsBefore"},
-  {"names": ["g"], "label": "a", "clause": "joinsBefore"}],
+  {"names": ["g"], "label": "d", "clause": "joinsBefore"}],
  "description":
- "A condition on the given: reduced onto a gate `given`, whose condition still names `g`, and the first match still joins `g`.",
+ "A condition on the given: reduced onto a gate `given`, whose condition still names `g`. The reduction names the gate in the matches (jinaga-spec#165, T18), so the first match joins the gate, not `g`; the condition naming `g` is still refused.",
  "chain": false,
  "apart": true}

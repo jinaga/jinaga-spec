@@ -629,9 +629,10 @@ def liftWith (host : Specification → Condition → Option Label) (s : Specific
   let host := host s
   let lifted := s.matchList.flatMap fun m => m.conditions.filter (host · |>.isSome)
   let onto := s.given.filter fun l => lifted.any (host · == some l)
-  let gates := (onto.zip (freshLabels s.labels onto.length)).map fun (l, x) =>
-    gateMatch x l (lifted.filter (host · == some l))
-  { s with matchList := gates ++ s.matchList.map fun m => .mk m.unknown (m.conditions.filter (host · |>.isNone)) }
+  let links := onto.zip (freshLabels s.labels onto.length)
+  let gates := links.map fun (l, x) => gateMatch x l (lifted.filter (host · == some l))
+  let kept := s.matchList.map fun m => .mk m.unknown (m.conditions.filter (host · |>.isNone))
+  { s with matchList := gates ++ relabelMatches (gateLabel links) kept }
 
 /-- Every condition `givenHost` lifts, onto one gate, bound to the first given
 that takes one, as `reduceGivenConditions` builds its gate. -/
@@ -1198,25 +1199,30 @@ def withholdMutants : List (String × (Specification → List Specification)) :=
 fact the placed form does not reach. A condition written on a later match
 than the one it names is placed before the cut in production; as written,
 every cut sends the later match (`withhold-condition-on-the-later-match`,
-`dependent-positional-deferral`), and the folder of a frozen group, whose
-freeze names only the given (`withhold-frozen-group`). Cut as written, an excluding feed holds
+`dependent-positional-deferral`). A condition naming only the given is moved
+onto a gate in production, and the gate is named in the later matches
+(jinaga-spec#165, T18); as written, every cut sends the folders of a frozen
+group (`withhold-frozen-group`, `own-defer-through-a-sibling-condition`), and
+the dependent and own cuts the items of a closed one
+(`withhold-closed-group-item`). Cut as written, an excluding feed holds
 the matches before its unit, so the written cut also sends a match beside an
 excluded one, which the read reaches through no row
 (`withhold-product-revoked-membership`, `nested-level-reordered`). -/
 def cutSends : List (String × List String) :=
   [("buildFeeds", ["dependent-positional-deferral", "withhold-condition-on-the-later-match",
-     "withhold-product-revoked-membership", "nested-level-reordered", "withhold-frozen-group"]),
-   ("dependentFeeds", ["dependent-positional-deferral", "withhold-condition-on-the-later-match", "withhold-frozen-group"]),
+     "withhold-product-revoked-membership", "nested-level-reordered", "withhold-frozen-group",
+     "own-defer-through-a-sibling-condition"]),
+   ("dependentFeeds", ["dependent-positional-deferral", "withhold-condition-on-the-later-match", "withhold-frozen-group",
+     "own-defer-through-a-sibling-condition", "withhold-closed-group-item"]),
    ("ownFeeds", ["dependent-positional-deferral", "own-defer-hosted-deleted-folder", "withhold-condition-on-the-later-match",
-     "withhold-frozen-group"])]
+     "withhold-frozen-group", "own-defer-through-a-sibling-condition", "withhold-closed-group-item"])]
 
 /-- The vectors on which each cut, applied to the placed form, fails
 `withholdChecks`, a sufficient check. The dependent cut, production's, fails
 it on none. -/
 def formFailsCheck : List (String × List String) :=
   [("buildFeeds", ["dependent-positional-deferral", "dependent-positional-deferral-bound",
-     "dependent-positional-deferral-hosted", "own-defer-through-a-sibling-condition",
-     "withhold-product-revoked-membership", "dependent-unestablished-writing", "nested-level-reordered",
+     "dependent-positional-deferral-hosted", "withhold-product-revoked-membership", "dependent-unestablished-writing", "nested-level-reordered",
      "child-level-reordered", "tagged-documents-tag-first", "deleted-and-archived-documents",
      "repeated-condition-counted-twice", "bridged-product-through-a-positive-condition", "own-paths-team-alerts",
      "withhold-product-deleted-document", "withhold-frozen-group", "withhold-closed-group-item"]),
@@ -1268,18 +1274,21 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
     sends "withhold-deleted-again" label [1, 2, 3, 4, 5]
   sends "withhold-purge-sibling-condition" "buildFeeds" [1, 2]
   sends "withhold-purge-sibling-condition" "dependentFeeds" [1, 2, 3]
-  -- Known production leaks, pending the user's decision: the statement reaches, and production
-  -- (the dependent cut of the placed form) sends, the facts of a partner or item excluded by a row
-  -- whose own negative condition's witness context no guard of the row covers.
-  let leaks := fun (name : String) (ids : List FactId) => do
+  -- What production (the dependent cut of the placed form) sends, of a read with no results.
+  let prod := fun (name : String) (ids : List FactId) => do
     let c ← find name
     let d := (deliver c.spec.feedForm.feeds c.graph c.env).eraseDups.mergeSort (· ≤ ·)
     unless c.spec.read c.graph c.env == [] && d == ids do
       throw <| IO.userError s!"{name}: production sends {d}, not {ids}, or the read has results"
-  leaks "withhold-product-deleted-document" [2, 3, 4, 5, 6]
-  leaks "withhold-frozen-group" [0, 2, 3, 4]
-  leaks "withhold-closed-group-item" [0, 1, 2, 3]
-  leaks "withhold-revoked-grant-on-the-match" [2, 3, 5]
+  -- Known production leaks, pending the new cut: the statement reaches, and production sends, the
+  -- facts of a partner excluded by a row whose own negative condition's witness context no guard
+  -- of the row covers.
+  prod "withhold-product-deleted-document" [2, 3, 4, 5, 6]
+  prod "withhold-revoked-grant-on-the-match" [2, 3, 5]
+  -- With the gate named in the later matches, a condition on the given guards them: production
+  -- sends the frozen or closed group and its freeze or closure, and no folder, document or item.
+  prod "withhold-frozen-group" [0, 2]
+  prod "withhold-closed-group-item" [0, 1]
   unless withholdLeaks.all ((cases.map (·.name)).contains ·) do
     throw <| IO.userError "a known production leak names no feed case"
   -- A given excluded by its condition: through the gate, the gate's condition guards every

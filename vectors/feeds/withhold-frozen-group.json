@@ -55,9 +55,9 @@
   "withholdSends":
   {"ownFeeds": [1, 2, 3, 4],
    "feeds": [1, 2],
-   "feedFormFeeds": [0, 2, 3, 4],
+   "feedFormFeeds": [0, 2],
    "dependentFeeds": [1, 2, 3, 4]},
-  "withholdLeak": true,
+  "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": false, "dependentFeeds": true},
   "results": [],
   "reorderings":
@@ -181,7 +181,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
-  "reached": [0, 2, 3, 4],
+  "reached": [0, 2],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    z: Frozen [\n        z->group: Group = g\n    ]\n}\n",
@@ -575,4 +575,4 @@
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "built": 6},
  "description":
- "Known production leak, pending the user's decision (jinaga-spec#165, T18, from the re-review). A group's folders unless the group is frozen, and its documents unless removed. The group is frozen, so the read has no result. Placement lifts the freeze, which names only the given, onto a gate; the row guards the document by it, but the removal's witness context, {d, x}, is guarded by nothing, so the statement reaches the document and its removal. Production's feed for the removal, {d, x}, sends them, [3, 4]. The given-condition guarantee holds only while the item has no negative condition of its own."}
+ "A group's folders unless the group is frozen, and its documents unless removed (jinaga-spec#165, T18, from the re-review). The group is frozen, so the read has no result. Placement lifts the freeze, which names only the given, onto a gate, and names the gate in the later matches: the folder and the document join the gate, so the freeze guards both, and the statement reaches neither. Production sends the group and its freeze, [0, 2]. Before the gate was named in the later matches, the document still joined the given, the removal's witness context, {d, x}, was guarded by nothing, and production's feed for the removal sent the document and its removal, [3, 4]: a leak, fixed in T18."}

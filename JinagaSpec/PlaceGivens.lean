@@ -60,15 +60,25 @@ def gateMatch (x : Name) (l : Label) (cs : List Condition) : Match :=
 def Specification.labels (s : Specification) : List Name :=
   (ConditionedSpecification.ofSpecification s).labels
 
+/-- The gate's label in place of the given it is bound to, for each pair
+`(given, gate)`, and every other label as it is. -/
+def gateLabel : List (Label × Name) → Name → Name
+  | [], l => l
+  | (g, x) :: rest, l => if l = g.name then x else gateLabel rest l
+
 /-- The top level's conditions that go onto a given (`givenHost`) moved onto
-gates, one for each such given, in the givens' order, before the matches. -/
+gates, one for each such given, in the givens' order, before the matches; and
+each gate named in the matches where they named its given (jinaga-spec#165,
+T18), so a match that names the given needs the gate, and the gate's
+conditions guard it and what it reaches. -/
 def Specification.liftGivens (s : Specification) : Specification :=
   let host := givenHost s.given s.matchList
   let lifted := s.matchList.flatMap fun m => m.conditions.filter (host · |>.isSome)
   let onto := s.given.filter fun l => lifted.any (host · == some l)
-  let gates := (onto.zip (freshLabels s.labels onto.length)).map fun (l, x) =>
-    gateMatch x l (lifted.filter (host · == some l))
-  { s with matchList := gates ++ s.matchList.map fun m => .mk m.unknown (m.conditions.filter (host · |>.isNone)) }
+  let links := onto.zip (freshLabels s.labels onto.length)
+  let gates := links.map fun (l, x) => gateMatch x l (lifted.filter (host · == some l))
+  let kept := s.matchList.map fun m => .mk m.unknown (m.conditions.filter (host · |>.isNone))
+  { s with matchList := gates ++ relabelMatches (gateLabel links) kept }
 
 /-- **The specification placed, onto its givens too**: every existential
 condition at every level on the last match of its level it names

@@ -349,6 +349,134 @@ theorem evalMatches_gates {env : Env} : ∀ (gs : List (Name × Label × List Co
     cases cs.all (holds G env "") <;> cases (gs.flatMap (·.2.2)).all (holds G env "") <;>
       simp [bindAll, Function.comp_def, List.map_flatten]
 
+/-! ## Naming each gate where the matches named its given -/
+
+theorem evalMatches_append_eq (gr : Graph) : ∀ (env : Env) (ms1 ms2 : List Match),
+    evalMatches gr env (ms1 ++ ms2) = (evalMatches gr env ms1).flatMap fun e => evalMatches gr e ms2
+  | env, [], ms2 => by simp [evalMatches]
+  | env, .mk u cs :: ms1, ms2 => by
+    simp only [List.cons_append, evalMatches, List.flatMap_assoc]
+    refine congrArg (fun F => List.flatMap F _) (funext fun f => ?_)
+    split <;> simp [evalMatches_append_eq gr _ ms1 ms2]
+
+/-- After the gates, each gate is bound to its given's fact. -/
+theorem gates_bound {gr : Graph} : ∀ {env e : Env} (gs : List (Name × Label × List Condition)),
+    (∀ g ∈ gs, ∀ h ∈ gs, g.1 ≠ h.2.1.name) → (gs.map (·.1)).Nodup →
+    e ∈ evalMatches gr env (gatesOf gs) → ∀ g ∈ gs, e g.1 = e g.2.1.name
+  | _, _, [], _, _, _ => by simp
+  | env, e, (x, l, cs) :: gs, hxl, hnd, he => by
+    obtain ⟨f, -, -, hc, he⟩ := mem_evalMatches_cons.mp (by simpa [gatesOf, gateMatch] using he)
+    simp only [List.map_cons, List.nodup_cons] at hnd
+    have hp : (env.bind x f.id) x = (env.bind x f.id) l.name :=
+      holds_identity (by simpa [allHold, holds] using (Bool.and_eq_true _ _ ▸ hc).1)
+    have hnames : ∀ y, (y = x ∨ y = l.name) → y ∉ (gatesOf gs).map (·.unknown.name) := fun y hy hy' => by
+      simp only [gatesOf, gateMatch, List.map_map, Function.comp_def, List.mem_map] at hy'
+      obtain ⟨h, hh, rfl⟩ := hy'
+      rcases hy with e1 | e1
+      · exact hnd.1 (List.mem_map.2 ⟨h, hh, e1⟩)
+      · exact hxl h (.tail _ hh) (x, l, cs) (.head _) e1
+    intro g hg
+    rcases List.mem_cons.1 hg with rfl | hg
+    · rw [evalMatches_frame he _ (hnames _ (.inl rfl)), evalMatches_frame he _ (hnames _ (.inr rfl))]; exact hp
+    · exact gates_bound gs (fun a ha b hb => hxl a (.tail _ ha) b (.tail _ hb)) hnd.2 he g hg
+
+/-- The pairs `(given, gate)` of gates. -/
+def gateLinks (gs : List (Name × Label × List Condition)) : List (Label × Name) := gs.map fun g => (g.2.1, g.1)
+
+theorem gateLabel_bound {e : Env} : ∀ {links : List (Label × Name)}, (∀ p ∈ links, e p.2 = e p.1.name) →
+    ∀ y, e (gateLabel links y) = e y
+  | [], _, _ => rfl
+  | (l, x) :: links, h, y => by
+    simp only [gateLabel]; split
+    · subst_vars; exact h _ (.head _)
+    · exact gateLabel_bound (fun p hp => h p (.tail _ hp)) y
+
+theorem gateLabel_moves {S : List Name} : ∀ {links : List (Label × Name)}, (∀ p ∈ links, p.1.name ∈ S ∧ p.2 ∈ S) →
+    MovesIn (gateLabel links) S
+  | [], _ => fun _ h => absurd rfl h
+  | (l, x) :: links, h => fun y hy => by
+    simp only [gateLabel] at hy ⊢; split
+    · subst_vars; exact h _ (.head _)
+    · split at hy
+      · contradiction
+      · exact gateLabel_moves (fun p hp => h p (.tail _ hp)) y hy
+
+theorem gateLabel_off {y : Name} : ∀ {links : List (Label × Name)}, (∀ p ∈ links, p.1.name ≠ y) → gateLabel links y = y
+  | [], _ => rfl
+  | (l, x) :: links, h => by
+    simp only [gateLabel]; rw [if_neg fun e => h _ (.head _) e.symm]; exact gateLabel_off fun p hp => h p (.tail _ hp)
+
+theorem gateLabel_nil : gateLabel [] = id := rfl
+
+/-- Naming the gates leaves a label, or names a gate. -/
+theorem gateLabel_cases (y : Name) : ∀ links : List (Label × Name),
+    gateLabel links y = y ∨ gateLabel links y ∈ links.map (·.2)
+  | [] => .inl rfl
+  | (l, x) :: links => by
+    simp only [gateLabel]; split
+    · exact .inr (.head _)
+    · exact (gateLabel_cases y links).imp_right (.tail _)
+
+mutual
+  /-- **Renaming labels a list of matches does not declare keeps it well named.** -/
+  theorem wellNamedMatches_relabel {f : Name → Name} : ∀ (S : List Name) (ms : List Match),
+      WellNamedMatches S ms → (∀ y ∈ declaredInMatches ms, f y = y) → WellNamedMatches S (relabelMatches f ms)
+    | _, [], _, _ => by simp only [relabelMatches]; trivial
+    | S, .mk u cs :: rest, ⟨h1, h2, h3, h4⟩, hf => by
+      have hu : f u.name = u.name := hf _ (by simp [declaredInMatches])
+      simp only [relabelMatches, hu]
+      exact ⟨h1, h2, wellNamedConditions_relabel _ cs h3 fun y hy => hf y (by simp [declaredInMatches, hy]),
+        wellNamedMatches_relabel _ rest h4 fun y hy => hf y (by simp [declaredInMatches, hy])⟩
+
+  theorem wellNamedConditions_relabel {f : Name → Name} : ∀ (S : List Name) (cs : List Condition),
+      WellNamedConditions S cs → (∀ y ∈ declaredInConditions cs, f y = y) →
+        WellNamedConditions S (relabelConditions f cs)
+    | _, [], _, _ => by simp only [relabelConditions]; trivial
+    | S, .path _ :: cs, ⟨_, h⟩, hf => by
+      simp only [relabelConditions]
+      exact ⟨trivial, wellNamedConditions_relabel S cs h fun y hy => hf y (by simp [declaredInConditions, declaredInCondition, hy])⟩
+    | S, .existential _ ms :: cs, ⟨h1, h2⟩, hf => by
+      simp only [relabelConditions]
+      exact ⟨wellNamedMatches_relabel S ms h1 fun y hy => hf y (by simp [declaredInConditions, declaredInCondition, hy]),
+        wellNamedConditions_relabel S cs h2 fun y hy => hf y (by simp [declaredInConditions, hy])⟩
+end
+
+mutual
+  /-- Renaming keeps every match rooted. -/
+  theorem rootedMatches_relabel {f : Name → Name} : ∀ ms : List Match, RootedMatches ms → RootedMatches (relabelMatches f ms)
+    | [], _ => by simp only [relabelMatches]; trivial
+    | .mk _ cs :: rest, h => by
+      simp only [RootedMatches] at h
+      obtain ⟨⟨c, hc, hp⟩, h2, h3⟩ := h
+      simp only [relabelMatches, RootedMatches]
+      refine ⟨⟨relabelCondition f c, ?_, by rwa [isPath_relabel]⟩, rootedConditions_relabel cs h2, rootedMatches_relabel rest h3⟩
+      rw [relabelConditions_eq]; exact List.mem_map_of_mem hc
+
+  theorem rootedConditions_relabel {f : Name → Name} : ∀ cs : List Condition, RootedConditions cs →
+      RootedConditions (relabelConditions f cs)
+    | [], _ => by simp only [relabelConditions]; trivial
+    | .path _ :: cs, h => by
+      simp only [relabelConditions, RootedConditions] at h ⊢; exact rootedConditions_relabel (f := f) cs h
+    | .existential _ ms :: cs, h => by
+      simp only [RootedConditions] at h
+      obtain ⟨h1, h2⟩ := h
+      simp only [relabelConditions, RootedConditions]; exact ⟨rootedMatches_relabel ms h1, rootedConditions_relabel cs h2⟩
+end
+
+/-- **Naming each gate where the matches after the gates named its given
+changes no solution.** -/
+theorem evalMatches_gates_relabel {gr : Graph} {env : Env} {gs : List (Name × Label × List Condition)}
+    {S : List Name} {L X : List Match} (hxl : ∀ g ∈ gs, ∀ h ∈ gs, g.1 ≠ h.2.1.name) (hnd : (gs.map (·.1)).Nodup)
+    (hS : ∀ g ∈ gs, g.2.1.name ∈ S ∧ g.1 ∈ S) (hw : WellNamedMatches S L) :
+    evalMatches gr env (gatesOf gs ++ (relabelMatches (gateLabel (gateLinks gs)) L ++ X)) =
+      evalMatches gr env (gatesOf gs ++ (L ++ X)) := by
+  rw [evalMatches_append_eq, evalMatches_append_eq]
+  refine flatMap_congr fun e he => ?_
+  have hb := gates_bound gs hxl hnd he
+  rw [evalMatches_append_eq, evalMatches_append_eq, evalMatches_subst gr _ S L e hw
+    (gateLabel_moves fun p hp => by obtain ⟨g, hg, rfl⟩ := List.mem_map.1 hp; exact hS g hg)
+    (gateLabel_bound fun p hp => by obtain ⟨g, hg, rfl⟩ := List.mem_map.1 hp; exact hb g hg)]
+
 /-! ## Lifting the conditions on the givens keeps the rows -/
 
 theorem mem_labels {s : Specification} {y : Name} : y ∈ s.labels ↔ y ∈ s.given.map (·.name) ∨
@@ -415,8 +543,12 @@ def liftGates (t : Specification) : List (Name × Label × List Condition) :=
 /-- Lifting the conditions on the givens: the gates, then the matches with
 the conditions that stay. -/
 theorem liftGivens_matchList (t : Specification) : t.liftGivens.matchList =
-    gatesOf (liftGates t) ++ keepConditions (fun c => (givenHost t.given t.matchList c).isNone) t.matchList := by
-  simp only [Specification.liftGivens, liftGates, gatesOf, keepConditions, List.map_map]; rfl
+    gatesOf (liftGates t) ++ relabelMatches (gateLabel (gateLinks (liftGates t)))
+      (keepConditions (fun c => (givenHost t.given t.matchList c).isNone) t.matchList) := by
+  simp only [Specification.liftGivens, liftGates, gatesOf, gateLinks, keepConditions, List.map_map]
+  congr 3
+  conv => lhs; rw [← List.map_id (List.zip _ _)]
+  rfl
 
 /-- The conditions the gates hold: the level's that `givenHost` lifts, each on
 the gate of its given, and the gates' labels new and ordinary. Each lifted
@@ -498,7 +630,19 @@ theorem evalMatches_liftGivens {t : Specification} (hwf : WellFormed t) (env : E
       · obtain ⟨c, hc', h⟩ := mem_declaredInConditions_iff.mp h
         exact (hc g hg c hc').2 h)
   refine ⟨bs, n, fun y h => (hfresh y (hbs ▸ h)).1, hn, hn1, ?_⟩
-  rw [liftGivens_matchList, hg, hstrip, all_congr_iff (l' := (movable t.matchList).filter (!p ·)) _
+  have hkw := (keepConditions_scoped p hwf.inScope hwf.wellNamed).2
+  have hrel := evalMatches_gates_relabel (gr := G) (env := env) (X := [])
+    (S := t.given.map (·.name) ++ (liftGates t).map (·.1))
+    (fun g hg h _ he => (hfresh g.1 (List.mem_map_of_mem hg)).1
+      (mem_labels.2 (.inl (he ▸ List.mem_map_of_mem (hgs h ‹_›).1)))) hnd
+    (fun g hg => ⟨List.mem_append_left _ (List.mem_map_of_mem (hgs g hg).1),
+      List.mem_append_right _ (List.mem_map_of_mem hg)⟩)
+    (wellNamedMatches_widen _ _ _ (fun x hx => by
+      rcases List.mem_append.1 hx with h | h
+      · exact .inl h
+      · exact .inr fun hd => (hfresh x h).1 (mem_labels.2 (.inr (.inl (labels_keepConditions.2 hd))))) hkw)
+  simp only [List.append_nil] at hrel
+  rw [liftGivens_matchList, hrel, hg, hstrip, all_congr_iff (l' := (movable t.matchList).filter (!p ·)) _
     fun c => (hmem c).trans (by simp [p])]
   cases ((movable t.matchList).filter (!p ·)).all (holds G env "")
   · simp
@@ -583,6 +727,31 @@ theorem names_keepConditions (p : Condition → Bool) (L : List Match) : names (
 theorem names_gatesOf (gs : List (Name × Label × List Condition)) : names (gatesOf gs) = gs.map (·.1) := by
   simp [gatesOf, gateMatch, names]
 
+/-- A renaming that fixes what a level declares keeps what it declares. -/
+theorem declaredIn_relabel_fixed {f : Name → Name} {L : List Match} (h : ∀ y ∈ declaredInMatches L, f y = y) :
+    declaredInMatches (relabelMatches f L) = declaredInMatches L := by
+  rw [declaredInMatches_relabel]; exact (List.map_congr_left h).trans (List.map_id _)
+
+/-- A renaming that fixes what a level declares keeps its matches' names. -/
+theorem names_relabel_fixed {f : Name → Name} {L : List Match} (h : ∀ y ∈ declaredInMatches L, f y = y) :
+    names (relabelMatches f L) = names L := by
+  rw [relabelMatches_eq, names_relabel]
+  exact (List.map_congr_left fun y hy => h y (by rw [declaredInMatches_eq]; exact (names_sublist L).subset hy)).trans
+    (List.map_id _)
+
+/-- **Naming the gates fixes what the level keeps declares**, when no given
+is declared there. -/
+theorem gateLabel_fixes {t : Specification} (p : Condition → Bool)
+    (h : ∀ l ∈ t.given, l.name ∉ declaredInMatches t.matchList) :
+    ∀ y ∈ declaredInMatches (keepConditions p t.matchList), gateLabel (gateLinks (liftGates t)) y = y :=
+  fun y hy => gateLabel_off fun q hq => by
+    obtain ⟨g, hg, rfl⟩ := List.mem_map.1 hq
+    exact fun e => h _ ((liftGates_spec t).2.2.1 g hg).1 (e ▸ labels_keepConditions.2 hy)
+
+theorem given_not_declared {t : Specification} (h : WellNamedMatches (t.given.map (·.name)) t.matchList) :
+    ∀ l ∈ t.given, l.name ∉ declaredInMatches t.matchList := fun l hl hd =>
+  wellNamed_declared _ _ h _ (by rw [← declaredInMatches_eq]; exact hd) (List.mem_map_of_mem hl)
+
 /-- What the matches of a path to a child specification declare, the projection names. -/
 theorem declaredIn_paths : ∀ (p : Projection) {x : List Match × Projection}, x ∈ p.paths →
     ∀ y ∈ declaredInMatches x.1, y ∈ p.allLabels
@@ -643,20 +812,36 @@ theorem wellFormed_liftGivens_descendants {t : Specification} (h : ∀ d ∈ t.d
   have hL := scopedMatches_append.mp hd.inScope
   have hLw := wellNamedMatches_append.mp hd.wellNamed
   obtain ⟨k1, k2⟩ := keepConditions_scoped p hL.1 hLw.1
-  have ha : scopeAfter (t.given.map (·.name)) (keepConditions p t.matchList) = scopeAfter (t.given.map (·.name)) t.matchList := by
-    rw [scopeAfter_eq, scopeAfter_eq, names_keepConditions]
+  let f := gateLabel (gateLinks (liftGates t))
+  have hfix := gateLabel_fixes p (given_not_declared h0.wellNamed)
+  have hkn : names (relabelMatches f (keepConditions p t.matchList)) = names t.matchList := by
+    rw [names_relabel_fixed hfix, names_keepConditions]
+  have ha : scopeAfter (t.given.map (·.name)) (relabelMatches f (keepConditions p t.matchList)) =
+      scopeAfter (t.given.map (·.name)) t.matchList := by
+    rw [scopeAfter_eq, scopeAfter_eq, hkn]
   have hm : (t.liftGivens.matchList ++ x.1).map (·.unknown.name) = (liftGates t).map (·.1) ++ names (t.matchList ++ x.1) := by
-    rw [liftGivens_matchList, ← names, names_append, names_append, names_gatesOf, names_keepConditions, names_append,
-      List.append_assoc]
+    rw [liftGivens_matchList, ← names, names_append, names_append, names_gatesOf, hkn, names_append, List.append_assoc]
+  have hsub : ∀ y ∈ t.given.map (·.name), y ∈ scopeAfter (t.given.map (·.name)) (gatesOf (liftGates t)) :=
+    fun y hy => by rw [scopeAfter_eq]; exact List.mem_append_right _ hy
   refine ⟨hd.givensOrdinary, ?_, ?_, fun y hy => (hd.projected y hy).imp_right fun h => by rw [hm]; exact List.mem_append_right _ h⟩
-  · rw [liftGivens_matchList, List.append_assoc, scopedMatches_append]
-    refine ⟨g1, scopedMatches_mono _ _ _ (fun y hy => by rw [scopeAfter_eq]; exact List.mem_append_right _ hy) ?_⟩
-    exact scopedMatches_append.mpr ⟨k1, ha ▸ hL.2⟩
+  · rw [liftGivens_matchList, List.append_assoc, scopedMatches_append, scopedMatches_append]
+    refine ⟨g1, scopedMatches_mono _ _ _ (fun y hy => ?_) (scopedMatches_relabel (f := f) k1),
+      scopedMatches_mono _ _ _ (fun y hy => ?_) (ha ▸ hL.2)⟩
+    · obtain ⟨z, hz, rfl⟩ := List.mem_map.1 hy
+      by_cases e : f z = z
+      · show f z ∈ _; rw [e]; exact hsub z hz
+      · refine (gateLabel_moves (S := scopeAfter (t.given.map (·.name)) (gatesOf (liftGates t))) (fun q hq => ?_) z e).2
+        obtain ⟨g, hg, rfl⟩ := List.mem_map.1 hq
+        refine ⟨hsub _ (List.mem_map_of_mem ((hgs g hg).1)), ?_⟩
+        rw [scopeAfter_eq, names_gatesOf]; exact List.mem_append_left _ (List.mem_reverse.2 (List.mem_map_of_mem hg))
+    · simp only [scopeAfter_eq, names_relabel_fixed hfix, liftGivens_given, List.mem_append] at hy ⊢
+      exact hy.imp_right .inr
   · rw [liftGivens_matchList, List.append_assoc, wellNamedMatches_append]
-    refine ⟨g2, wellNamedMatches_widen _ _ _ (fun y hy => ?_) (wellNamedMatches_append.mpr ⟨k2, ha ▸ hLw.2⟩)⟩
+    refine ⟨g2, wellNamedMatches_widen _ _ _ (fun y hy => ?_) (wellNamedMatches_append.mpr
+      ⟨wellNamedMatches_relabel _ _ k2 hfix, ha ▸ hLw.2⟩)⟩
     rw [scopeAfter_eq, List.mem_append, List.mem_reverse, names_gatesOf] at hy
     refine hy.symm.imp id fun hy hy' => hlab y hy (mem_labels.mpr (.inr ?_))
-    rw [declaredInMatches_append, List.mem_append] at hy'
+    rw [declaredInMatches_append, List.mem_append, declaredIn_relabel_fixed hfix] at hy'
     exact hy'.elim (fun h => .inl (labels_keepConditions.2 h)) fun h => .inr (.inr (declaredIn_paths _ hx y h))
 
 /-- **Placing onto the givens keeps every descendant well formed.** -/
@@ -681,20 +866,23 @@ theorem movable_keepConditions (p : Condition → Bool) (L : List Match) :
 /-- **Lifting the conditions on the givens declares the gates' labels, and
 what the level declared**, when the givens are named once: each lifted
 condition goes onto one gate. -/
-theorem declared_liftGivens {t : Specification} (hg : (t.given.map (·.name)).Nodup) :
+theorem declared_liftGivens {t : Specification} (hg : (t.given.map (·.name)).Nodup)
+    (hw : WellNamedMatches (t.given.map (·.name)) t.matchList) :
     (declaredInMatches t.liftGivens.matchList).Perm ((liftGates t).map (·.1) ++ declaredInMatches t.matchList) := by
   obtain ⟨-, -, hgs, -, hperm⟩ := liftGates_spec t
   let p := fun c => (givenHost t.given t.matchList c).isNone
-  have hmov : (movable t.liftGivens.matchList).Perm (movable t.matchList) := by
-    rw [liftGivens_matchList, movable, List.flatMap_append, ← movable, ← movable,
+  have hmov : (movable (gatesOf (liftGates t) ++ keepConditions p t.matchList)).Perm (movable t.matchList) := by
+    rw [movable, List.flatMap_append, ← movable, ← movable,
       movable_gatesOf _ fun g hg c hc => (givenHost_some ((hgs g hg).2 c hc).2).2.1, movable_keepConditions]
     have e : (fun c => (givenHost t.given t.matchList c).isSome) = fun c => !p c :=
       funext fun c => by simp only [p]; cases givenHost t.given t.matchList c <;> rfl
     have := hperm hg
     rw [e] at this
     exact (this.append_right _).trans (List.perm_append_comm.trans (List.filter_append_perm p _))
+  rw [liftGivens_matchList, declaredInMatches_append, declaredIn_relabel_fixed (gateLabel_fixes p (given_not_declared hw)),
+    ← declaredInMatches_append]
   refine (declaredIn_perm _).trans ?_
-  rw [liftGivens_matchList, names_append, names_gatesOf, names_keepConditions, ← liftGivens_matchList, List.append_assoc]
+  rw [names_append, names_gatesOf, names_keepConditions, List.append_assoc]
   exact (((declaredInConditions_perm hmov).append_left _).trans (declaredIn_perm _).symm).append_left _
 
 /-- **Lifting the conditions on the givens keeps every match rooted**: each
@@ -705,8 +893,8 @@ theorem rooted_liftGivens {t : Specification} (h : RootedMatches t.matchList) : 
   rw [rootedMatches_iff] at h
   have hc : ∀ m ∈ t.matchList, ∀ e b, .existential e b ∈ m.conditions → RootedMatches b := fun m hm =>
     (rootedConditions_existentials _).1 (h m hm).2
-  rw [liftGivens_matchList, rootedMatches_append, rootedMatches_iff, rootedMatches_iff]
-  refine ⟨fun m hm => ?_, fun m hm => ?_⟩
+  rw [liftGivens_matchList, rootedMatches_append]
+  refine ⟨(rootedMatches_iff _).2 fun m hm => ?_, rootedMatches_relabel _ ((rootedMatches_iff _).2 fun m hm => ?_)⟩
   · obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hm
     refine ⟨⟨_, List.mem_cons_self, rfl⟩, (rootedConditions_existentials _).2 fun e b hb => ?_⟩
     rcases List.mem_cons.mp hb with hb | hb
@@ -738,13 +926,14 @@ theorem rooted_placeGivens_descendants {s : Specification} (h : ∀ d ∈ s.desc
 /-- **Lifting the conditions on the givens declares, in each descendant, the
 gates' labels and what the descendant declared**, when the givens are named
 once. -/
-theorem declared_liftGivens_descendants {t : Specification} (hg : (t.given.map (·.name)).Nodup) :
+theorem declared_liftGivens_descendants {t : Specification} (hg : (t.given.map (·.name)).Nodup)
+    (hw : WellNamedMatches (t.given.map (·.name)) t.matchList) :
     ∀ d ∈ t.liftGivens.descendants, ∃ d' ∈ t.descendants,
       (declaredInMatches d.matchList).Perm ((liftGates t).map (·.1) ++ declaredInMatches d'.matchList) := by
   intro d hd
   obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hd
   refine ⟨_, mem_descendants hx, ?_⟩
   simp only [declaredInMatches_append, ← List.append_assoc]
-  exact (declared_liftGivens hg).append_right _
+  exact (declared_liftGivens hg hw).append_right _
 
 end JinagaSpec

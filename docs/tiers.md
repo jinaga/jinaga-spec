@@ -3560,15 +3560,15 @@ Each is settled by a vector or a `check-feeds mutants` assertion.
    (`ConditionedSpecification.gated`), every match that names the given names
    the gate, which carries the given's condition, so the condition guards
    every context below the given, and a closed group's items are not
-   reached (`given-condition`). Reduced without the gate
-   (`reduceGivenConditions`), the gate names nothing but is in every row, so
-   its condition guards the rows, and the items are not reached either. The
-   dependent and written feeds of every gate case with a graph pass the
-   check, through the gate. Reduced, this holds only while the item has no
-   negative condition of its own: an item's own condition has a witness
-   context that the gate's condition does not guard, so the statement
-   reaches the item and production sends it (`withhold-closed-group-item`,
-   a known production leak, below).
+   reached (`given-condition`). The reduction (`reduceGivenConditions`) and
+   placement (`liftGivens`) name their gate in the later matches too, where
+   they named the given (fix A, below), so the gate's condition guards every
+   match that names the given, and every witness context of such a match.
+   The dependent and written feeds of every gate case with a graph pass the
+   check, through the gate. Before fix A the reduction's matches still
+   joined the given: the gate's condition guarded the rows, but not an
+   item's own condition's witness context, so the statement reached the
+   item and production sent it (`withhold-closed-group-item`).
 2. **A match beside an excluded one.** A row guards a match by the
    conditions of every match of its level: a project's document beside a
    revoked membership is reached through no row
@@ -3633,22 +3633,46 @@ Production fails both. Neither changes the statement or the cuts at T18.
   is not cancelled, and the trigger itself is always sent. T19 brings #20's
   purge definitions in to state it.
 
-### Known production leaks (pending the user's decision)
+### Known production leaks (the user approved three fixes)
 
-Production (the dependent cut of the placed form) sends, on ordinary
+Production (the dependent cut of the placed form) sent, on ordinary
 reads, facts that a revoked or excluded row should withhold, and the
-statement approves each: a witness context is guarded only by the
+statement approved each: a witness context is guarded only by the
 conditions of the matches its match needs, not by those of the matches it
 forms a product with, nor by a condition inside a positive condition. So a
 partner's or an item's own negative condition opens a path around the row's
-guard. Each vector is marked (`withholdLeak`), and `check-feeds mutants`
-asserts what production sends; none is read as passing.
+guard. Each vector still open is marked (`withholdLeak`), and `check-feeds
+mutants` asserts what production sends; none is read as passing. The user
+approved three fixes: (A) placement names the gate in the later matches,
+(B) a new production cut, (C) the statement guards a witness context by the
+whole level.
+
+**Fix A, done.** `liftGivens` and `reduceGivenConditions` name the gate in
+the matches where they named its given (`gateLabel`, `substLabel`), as
+`gateGivenConditions` already did. A match that names the given then joins
+the gate, so the gate's conditions guard it and every witness context below
+it. `placeGivens_reads`, `placeGivens_readsOf`, `liftGivens_tracks`, and the
+preservation of well-formedness, rootedness, distinct labels (now under
+`WellFormed`, which says no match declares a given's name), `Apart` and
+`Hosted` are re-proved: after the gates, a gate is bound to its given's
+fact (`gates_bound`, the argument of `gate_binds_given`), so renaming the
+given to its gate changes no solution (`evalMatches_gates_relabel`, from
+`evalMatches_subst`). Production now withholds on `withhold-frozen-group`
+(sends `[0, 2]`) and `withhold-closed-group-item` (`[0, 1]`), which left the
+leak list. The placed form reaches less where a condition on the given
+excludes it: `reached` shrinks on those two and on
+`own-defer-through-a-sibling-condition` (`[0, 2]`, was `[0, 1, 2, 3, 4]`),
+whose cuts as written now each send the folder. The chain vector
+`given-condition` loses its `joinsBefore` error on `a` (still refused, by
+the condition naming `g`); established, fact-read, inverse and
+distinct-labels vectors change only in the text of the placed or reduced
+form (`l->customer = given`); no decision changes.
 
 | Vector | Read | Excluded by | Production sends | Feed |
 |---|---|---|---|---|
 | `withhold-product-deleted-document` | edge 2 plus `!E Deleted(d)` on the document; `moved` writes the membership first | the revoked (or absent) membership | `[2, 3, 4, 5, 6]`: the project, document 5 and its deletion 6 among them | `{p, d, y}` sends `[2, 5, 6]` |
-| `withhold-frozen-group` | `a [g, !E Frozen(g)]`, `d [g, !E Removed(d)]` | the freeze, lifted onto a gate | `[0, 2, 3, 4]` | `{d, x}` sends `[3, 4]` |
-| `withhold-closed-group-item` | `given g [!E Closed(g)]`, `i [group = g, !E Removed(i)]`, reduced | the closure on the gate | `[0, 1, 2, 3]` | `{i, x}` sends `[2, 3]` |
+| `withhold-frozen-group` (fixed by A: `[0, 2]`) | `a [g, !E Frozen(g)]`, `d [g, !E Removed(d)]` | the freeze, lifted onto a gate | `[0, 2, 3, 4]` | `{d, x}` sent `[3, 4]` |
+| `withhold-closed-group-item` (fixed by A: `[0, 1]`) | `given g [!E Closed(g)]`, `i [group = g, !E Removed(i)]`, reduced as before T18 | the closure on the gate | `[0, 1, 2, 3]` | `{i, x}` sent `[2, 3]` |
 | `withhold-revoked-grant-on-the-match` | `d [p, E Access(d, u) [!E Revoked], !E Deleted(d)]` | the revoked grant | `[2, 3, 5]` | `{d, a, x}` |
 
 Applied to the read as written, the written cut sends only `[2, 5, 6]`,
@@ -3707,12 +3731,13 @@ showed the statement weaker than the requirement, and is not resumed.
   and `withholdChecks` for the three cuts of the placed form, and whether the
 case is a known production leak (`withholdLeak`). On all 71:
   the dependent cut of the placed form withholds and passes the check, the
-  four known leaks included, which the statement approves. As written, the
-  dependent cut fails on `withhold-condition-on-the-later-match`,
-  `dependent-positional-deferral` and `withhold-frozen-group`; the written
-  cut on those three, `withhold-product-revoked-membership` and
-  `nested-level-reordered`; the own cut on those three and
-  `own-defer-hosted-deleted-folder`.
+  two known leaks still open included, which the statement approves. As
+  written (after fix A), the dependent cut fails on
+  `withhold-condition-on-the-later-match`, `dependent-positional-deferral`,
+  `withhold-frozen-group`, `own-defer-through-a-sibling-condition` and
+  `withhold-closed-group-item`; the written cut on the first four,
+  `withhold-product-revoked-membership` and `nested-level-reordered`; the
+  own cut on the dependent cut's five and `own-defer-hosted-deleted-folder`.
 * **Random screen** (`check-feeds withhold S N`, not in `verify.sh`):
   30 seeds of 500 random reads, half with child specifications, each on
   four graphs, every other with a label besides the givens bound: 15,000

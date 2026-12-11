@@ -392,12 +392,13 @@ def retractedNotes : Specification :=
 
 /-- The feed cases on which production sends facts a revoked or excluded row
 should withhold, and which `Withholds` as stated approves (jinaga-spec#165,
-T18, from the re-review): a known production leak each, pending the user's
-decision. A vector marks them (`withholdLeak`), so that a `withholds` of
-`true` there is not read as passing the requirement. -/
+T18, from the re-review): a known production leak each, pending the new cut.
+A vector marks them (`withholdLeak`), so that a `withholds` of `true` there
+is not read as passing the requirement. `withhold-frozen-group` and
+`withhold-closed-group-item` left the list when placement named the gate in
+the later matches. -/
 def withholdLeaks : List String :=
-  ["withhold-product-deleted-document", "withhold-frozen-group", "withhold-closed-group-item",
-   "withhold-revoked-grant-on-the-match"]
+  ["withhold-product-deleted-document", "withhold-revoked-grant-on-the-match"]
 
 def feedCases : List FeedCase := [
   { name := "hidden-comment-in-a-folder"
@@ -474,7 +475,7 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Archived", [("folder", 1)]⟩,
       ⟨3, "Tag", [("group", 0)]⟩, ⟨4, "Removed", [("tag", 3)]⟩] },
   { name := "own-defer-through-a-sibling-condition"
-    description := "A group's documents unless removed, and unless linked to a folder of the group; the folders unless the group is frozen (jinaga-spec#165, T17). The freeze is written on the folder but names only the group, so the read is not hosted. The document needs the folder only through its link condition. Cut at what the removal's own paths need, its excluding feed holds {d, x}: it binds the document, which needs the folder, while the group is frozen, uncancelled, and binds no folder. So the dependency form `dependentFeeds_defer` proves of the dependent cut, whose excluding feed holds {a !z, d, x}, fails of `ownFeeds`; what `ownFeeds_defer` proves holds only because the feed binds no label of the folder. That is a loss, not a technicality: the own cut sends the document and its removal while every folder is excluded, and the dependent cut withholds them. `own-defer-hosted-deleted-folder` shows the same on a hosted read. Withholding the details of an excluded entity is a requirement (the maintainer's decision), so the own cut is not fit to switch."
+    description := "A group's documents unless removed, and unless linked to a folder of the group; the folders unless the group is frozen (jinaga-spec#165, T17). The freeze is written on the folder but names only the group, so the read is not hosted. The document needs the folder only through its link condition. Cut at what the removal's own paths need, its excluding feed holds {d, x}: it binds the document, which needs the folder, while the group is frozen, uncancelled, and binds no folder. So the dependency form `dependentFeeds_defer` proves of the dependent cut, whose excluding feed holds {a !z, d, x}, fails of `ownFeeds`; what `ownFeeds_defer` proves holds only because the feed binds no label of the folder. That is a loss, not a technicality: the own cut sends the document and its removal while every folder is excluded, and the dependent cut withholds them. `own-defer-hosted-deleted-folder` shows the same on a hosted read. Withholding the details of an excluded entity is a requirement (the maintainer's decision), so the own cut is not fit to switch. Placed, the freeze goes onto a gate that the folder and the document join (T18), so on this graph the read reaches neither, and each cut of the read as written sends the folder: the dependent cut with the freeze, [1, 2], the own cut with the document and its removal too, [1, 2, 3, 4]. Production, the dependent cut of the placed form, sends the group and its freeze, [0, 2]."
     source := "jinaga/jinaga-spec#165"
     spec := spec [("g", "Group")]
       [unknown "a" "Folder" [path [r "group" "Group"] "g",
@@ -596,7 +597,7 @@ def feedCases : List FeedCase := [
          notExists [unknown "y" "Deleted" [path [r "document" "Document"] "d"]]]]
       (fact "d") },
   { name := "withhold-frozen-group"
-    description := "Known production leak, pending the user's decision (jinaga-spec#165, T18, from the re-review). A group's folders unless the group is frozen, and its documents unless removed. The group is frozen, so the read has no result. Placement lifts the freeze, which names only the given, onto a gate; the row guards the document by it, but the removal's witness context, {d, x}, is guarded by nothing, so the statement reaches the document and its removal. Production's feed for the removal, {d, x}, sends them, [3, 4]. The given-condition guarantee holds only while the item has no negative condition of its own."
+    description := "A group's folders unless the group is frozen, and its documents unless removed (jinaga-spec#165, T18, from the re-review). The group is frozen, so the read has no result. Placement lifts the freeze, which names only the given, onto a gate, and names the gate in the later matches: the folder and the document join the gate, so the freeze guards both, and the statement reaches neither. Production sends the group and its freeze, [0, 2]. Before the gate was named in the later matches, the document still joined the given, the removal's witness context, {d, x}, was guarded by nothing, and production's feed for the removal sent the document and its removal, [3, 4]: a leak, fixed in T18."
     source := "jinaga/jinaga-spec#165"
     spec := spec [("g", "Group")]
       [unknown "a" "Folder" [path [r "group" "Group"] "g",
@@ -608,7 +609,7 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Frozen", [("group", 0)]⟩,
       ⟨3, "Document", [("group", 0)]⟩, ⟨4, "Removed", [("document", 3)]⟩] },
   { name := "withhold-closed-group-item"
-    description := "Known production leak, pending the user's decision (jinaga-spec#165, T18, from the re-review). A group's items unless removed, given the group unless closed: `given g [!E Closed(g)]`, reduced without a gate (`reduceGivenConditions`), which is the specification here. The group is closed, so the read has no result. The gate match `given` carries the closure and is in the row, but the removal's witness context, {i, x}, is guarded by nothing, so the statement reaches the item and its removal. The dependent cut of the placed form, production's, sends them, [2, 3]. Through T3's gate (`gated`) every match names the gate and the item is not reached. Edge 1's guarantee for the reduced form holds only while the item has no negative condition of its own."
+    description := "A group's items unless removed, given the group unless closed: `given g [!E Closed(g)]`, reduced as `reduceGivenConditions` reduced it before T18, with the item still joining `g` (jinaga-spec#165, T18, from the re-review). The group is closed, so the read has no result. Placement lifts the closure, which names only the given, onto a gate and names the gate in the later matches, so the item joins it and the closure guards the item: production sends the group and its closure, [0, 1]. Before, the removal's witness context, {i, x}, was guarded by nothing and production sent the item and its removal, [2, 3]: a leak, fixed in T18, where `reduceGivenConditions` too came to name its gate in the matches."
     source := "jinaga/jinaga-spec#165"
     spec := spec [("g", "Group")]
       [unknown "given" "Group" [path [] "g",

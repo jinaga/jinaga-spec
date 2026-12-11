@@ -61,17 +61,17 @@
  "givens": {"g": 0},
  "expected":
  {"withholds":
-  {"ownFeeds": true,
-   "feeds": true,
+  {"ownFeeds": false,
+   "feeds": false,
    "feedFormFeeds": true,
-   "dependentFeeds": true},
+   "dependentFeeds": false},
   "withholdSends":
   {"ownFeeds": [1, 2, 3, 4],
    "feeds": [1, 2],
-   "feedFormFeeds": [0, 1, 2, 3, 4],
+   "feedFormFeeds": [0, 2],
    "dependentFeeds": [1, 2]},
   "withholdLeak": false,
-  "withholdChecks": {"ownFeeds": false, "feeds": false, "dependentFeeds": true},
+  "withholdChecks": {"ownFeeds": false, "feeds": true, "dependentFeeds": true},
   "results": [],
   "reorderings":
   [{"text":
@@ -233,7 +233,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
-  "reached": [0, 1, 2, 3, 4],
+  "reached": [0, 2],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    z: Frozen [\n        z->group: Group = g\n    ]\n}\n",
@@ -929,4 +929,4 @@
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "built": 8},
  "description":
- "A group's documents unless removed, and unless linked to a folder of the group; the folders unless the group is frozen (jinaga-spec#165, T17). The freeze is written on the folder but names only the group, so the read is not hosted. The document needs the folder only through its link condition. Cut at what the removal's own paths need, its excluding feed holds {d, x}: it binds the document, which needs the folder, while the group is frozen, uncancelled, and binds no folder. So the dependency form `dependentFeeds_defer` proves of the dependent cut, whose excluding feed holds {a !z, d, x}, fails of `ownFeeds`; what `ownFeeds_defer` proves holds only because the feed binds no label of the folder. That is a loss, not a technicality: the own cut sends the document and its removal while every folder is excluded, and the dependent cut withholds them. `own-defer-hosted-deleted-folder` shows the same on a hosted read. Withholding the details of an excluded entity is a requirement (the maintainer's decision), so the own cut is not fit to switch."}
+ "A group's documents unless removed, and unless linked to a folder of the group; the folders unless the group is frozen (jinaga-spec#165, T17). The freeze is written on the folder but names only the group, so the read is not hosted. The document needs the folder only through its link condition. Cut at what the removal's own paths need, its excluding feed holds {d, x}: it binds the document, which needs the folder, while the group is frozen, uncancelled, and binds no folder. So the dependency form `dependentFeeds_defer` proves of the dependent cut, whose excluding feed holds {a !z, d, x}, fails of `ownFeeds`; what `ownFeeds_defer` proves holds only because the feed binds no label of the folder. That is a loss, not a technicality: the own cut sends the document and its removal while every folder is excluded, and the dependent cut withholds them. `own-defer-hosted-deleted-folder` shows the same on a hosted read. Withholding the details of an excluded entity is a requirement (the maintainer's decision), so the own cut is not fit to switch. Placed, the freeze goes onto a gate that the folder and the document join (T18), so on this graph the read reaches neither, and each cut of the read as written sends the folder: the dependent cut with the freeze, [1, 2], the own cut with the document and its removal too, [1, 2, 3, 4]. Production, the dependent cut of the placed form, sends the group and its freeze, [0, 2]."}

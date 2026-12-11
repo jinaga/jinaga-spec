@@ -445,6 +445,9 @@ theorem names_relabelLabel (f : Name → Name) (L : List Label) :
     (L.map (relabelLabel f)).map (·.name) = (L.map (·.name)).map f := by
   simp [List.map_map, Function.comp_def, relabelLabel]
 
+theorem names_relabel {σ : Name → Name} (ms : List Match) : names (ms.map (relabelMatch σ)) = (names ms).map σ := by
+  simp only [names, List.map_map]; congr 1; funext m; cases m; rfl
+
 theorem declaredMatches_relabel (f : Name → Name) (ms : List Match) :
     declaredMatches (ms.map (relabelMatch f)) = (declaredMatches ms).map f := by
   rw [← declaredInMatches_eq, ← declaredInMatches_eq, ← relabelMatches_eq, declaredInMatches_relabel]

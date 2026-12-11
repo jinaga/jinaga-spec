@@ -1,4 +1,5 @@
 import JinagaSpec.Split
+import JinagaSpec.NormalForm
 
 /-!
 # Conditions on a given
@@ -58,15 +59,22 @@ def ConditionedSpecification.read (c : ConditionedSpecification) (g : Graph) (en
     List (List (Option FactId)) :=
   if c.conditionsHold g env then c.spec.read g env else []
 
+/-- The label `y` in place of `g`, and every other label as it is. -/
+def substLabel (g y : Name) (l : Name) : Name := if l = g then y else l
+
 /-- Move every condition on a given onto a new first match, labelled `x`, bound
-to the first given that has a condition. Without conditions, the specification
-is unchanged. -/
+to the first given that has a condition, and name the gate `x` in the matches
+where they named that given (jinaga-spec#165, T18): a match that names the
+given then needs the gate, so the gate's conditions guard it and what it
+reaches. The moved conditions and the projection still name the given. Without
+conditions, the specification is unchanged. -/
 def reduceGivenConditions (x : Name) (c : ConditionedSpecification) : Specification :=
   match c.given.find? (!·.2.isEmpty) with
   | some (g0, _) =>
     { c.spec with
       matchList := .mk { name := x, type := g0.type }
-        (.path { rolesLeft := [], labelRight := g0.name, rolesRight := [] } :: c.conditions) :: c.matchList }
+        (.path { rolesLeft := [], labelRight := g0.name, rolesRight := [] } :: c.conditions) ::
+          relabelMatches (substLabel g0.name x) c.matchList }
   | none => c.spec
 
 /-- Every label the specification names: its givens, every label declared or

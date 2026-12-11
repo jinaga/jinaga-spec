@@ -7,19 +7,22 @@ import JinagaSpec.WellFormed
 `reduceGivenConditions` moves the conditions on a given `g` onto a new first
 match, the **gate** `x: T [x = g, …]`. After it, `x` and `g` name one fact:
 the gate's path condition walks no role, so it holds only of the given's own
-fact. The reduction keeps both names, and that redundancy is what refuses a
-condition on a given in the first tier: the moved conditions still name `g`,
-not the gate they are written on, and the match written first still joins `g`,
-not the gate (`given-condition`, `ChainCases.lean`). Worse, a checker that
-reads `g` as joining nothing sees a product where there is none: the gate and
-the first match are each joined only to the given, so the reduction's feed
-`{x, a}` is not `Linked`, although its form, which merges the alias, is
-(`given-condition`, `GateCases.lean`).
+fact. The reduction names the gate in the matches where they named `g`
+(jinaga-spec#165, T18), so the gate's conditions guard them, but it keeps both
+names: the moved conditions and the projection still name `g`. That
+redundancy is what refuses a condition on a given in the first tier: the moved
+conditions name `g`, not the gate they are written on (`given-condition`,
+`ChainCases.lean`). Before T18 the match written first still joined `g`, and a
+checker that read `g` as joining nothing saw a product where there was none:
+the gate and the first match were each joined only to the given, so the
+reduction's feed `{x, a}` was not `Linked`, although its form, which merges the
+alias, is (`given-condition`, `GateCases.lean`).
 
 `gateGivenConditions` removes the redundancy: it reduces, and names the gate,
 `x`, wherever the specification named the given it is bound to, `g`, after the
-gate's own path condition: in the moved conditions, in the matches, and in the
-projection, its child specifications included. Only the gate's `x = g` still
+gate's own path condition: in the moved conditions and in the projection, its
+child specifications included, as well as in the matches, where the reduction
+already does. Only the gate's `x = g` still
 names `g`. Its rows, the facts its projection names, are the reduction's
 (`read_gateGivenConditions`, proved); its child specifications' results are
 the reduction's on the vectors' graphs (checked, not proved); and its feeds
@@ -36,9 +39,6 @@ tier's theorem on the gated specification, and the gate has no fan-out: every
 solution binds it to the given's own fact (`gate_binds_given`).
 -/
 namespace JinagaSpec
-
-/-- The label `y` in place of `g`, and every other label as it is. -/
-def substLabel (g y : Name) (l : Name) : Name := if l = g then y else l
 
 /-- **Reduce the conditions on the givens onto a gate, and name the gate
 wherever the given it is bound to was named.** The gate `x: T [x = g, …]` is

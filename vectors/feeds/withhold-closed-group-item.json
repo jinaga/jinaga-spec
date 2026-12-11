@@ -42,16 +42,16 @@
  "givens": {"g": 0},
  "expected":
  {"withholds":
-  {"ownFeeds": true,
+  {"ownFeeds": false,
    "feeds": true,
    "feedFormFeeds": true,
-   "dependentFeeds": true},
+   "dependentFeeds": false},
   "withholdSends":
   {"ownFeeds": [0, 1, 2, 3],
    "feeds": [0, 1],
-   "feedFormFeeds": [0, 1, 2, 3],
+   "feedFormFeeds": [0, 1],
    "dependentFeeds": [0, 1, 2, 3]},
-  "withholdLeak": true,
+  "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": false, "dependentFeeds": true},
   "results": [],
   "reorderings":
@@ -172,7 +172,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
-  "reached": [0, 1, 2, 3],
+  "reached": [0, 1],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    given: Group [\n        given = g\n    ]\n    z: Closed [\n        z->group: Group = g\n    ]\n}\n",
@@ -551,4 +551,4 @@
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "built": 6},
  "description":
- "Known production leak, pending the user's decision (jinaga-spec#165, T18, from the re-review). A group's items unless removed, given the group unless closed: `given g [!E Closed(g)]`, reduced without a gate (`reduceGivenConditions`), which is the specification here. The group is closed, so the read has no result. The gate match `given` carries the closure and is in the row, but the removal's witness context, {i, x}, is guarded by nothing, so the statement reaches the item and its removal. The dependent cut of the placed form, production's, sends them, [2, 3]. Through T3's gate (`gated`) every match names the gate and the item is not reached. Edge 1's guarantee for the reduced form holds only while the item has no negative condition of its own."}
+ "A group's items unless removed, given the group unless closed: `given g [!E Closed(g)]`, reduced as `reduceGivenConditions` reduced it before T18, with the item still joining `g` (jinaga-spec#165, T18, from the re-review). The group is closed, so the read has no result. Placement lifts the closure, which names only the given, onto a gate and names the gate in the later matches, so the item joins it and the closure guards the item: production sends the group and its closure, [0, 1]. Before, the removal's witness context, {i, x}, was guarded by nothing and production sent the item and its removal, [2, 3]: a leak, fixed in T18, where `reduceGivenConditions` too came to name its gate in the matches."}

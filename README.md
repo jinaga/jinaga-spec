@@ -459,7 +459,10 @@ arriving, and a condition on a given.
 
 `jinaga.js` passes every split and well-formedness vector. It passes the
 inverse vectors except the two with a condition on a given, which wait on the
-new label rule (jinaga/jinaga.js#371). `jinaga.net` runs a copy of the vectors
+new label rule (jinaga/jinaga.js#371). Its port of `reduceGivenConditions`
+lags jinaga-spec#165 T18, which names the gate in the matches where they named
+its given: `run-inverse-vectors.ts` reports that on `given-condition-lost`
+(`portLags`) rather than failing. `jinaga.net` runs a copy of the vectors
 pinned at `07d5788`, from before the vectors for a given arriving and for
 conditions on a given. `@jinaga/cascade-core` passes every cascade vector, in
 every order.

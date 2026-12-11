@@ -109,7 +109,7 @@
    "feedFormFeeds": [0, 1, 2, 4, 5, 6, 7],
    "dependentFeeds": [1, 2, 4, 5, 6, 7]},
   "withholdLeak": false,
-  "withholdChecks": {"ownFeeds": true, "feeds": false, "dependentFeeds": true},
+  "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[1], [5], [6]],
   "reorderings":
   [{"text":

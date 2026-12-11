@@ -21,50 +21,6 @@ import JinagaSpec.Proofs.GivenConditions
 -/
 namespace JinagaSpec
 
-/-! ## Naming a label by another that is bound alike -/
-
-/-- `σ` moves only labels of the scope `S`, and onto labels of `S`: a match
-that declares a label not in scope is neither moved nor moved onto. -/
-def MovesIn (σ : Name → Name) (S : List Name) : Prop := ∀ l, σ l ≠ l → l ∈ S ∧ σ l ∈ S
-
-theorem MovesIn.cons {σ : Name → Name} {S : List Name} (h : MovesIn σ S) (u : Name) : MovesIn σ (u :: S) :=
-  fun l hl => ⟨.tail _ (h l hl).1, .tail _ (h l hl).2⟩
-
-/-- Binding a label not in scope keeps each label bound as its image. -/
-theorem bind_invisible {σ : Name → Name} {S : List Name} (hm : MovesIn σ S) {u : Name} (hu : u ∉ S) {e : Env}
-    (he : ∀ l, e (σ l) = e l) (f : FactId) : ∀ l, (e.bind u f) (σ l) = (e.bind u f) l := fun l => by
-  by_cases hl : σ l = l
-  · rw [hl]
-  obtain ⟨h1, h2⟩ := hm l hl
-  have : l ≠ u := fun h => hu (h ▸ h1)
-  have : σ l ≠ u := fun h => hu (h ▸ h2)
-  simp [Env.bind, *]
-
-mutual
-  /-- **Naming a label by another bound alike changes no solution**, of
-  matches that declare no label in scope. -/
-  theorem evalMatches_subst (gr : Graph) (σ : Name → Name) : ∀ (S : List Name) (ms : List Match) (e : Env),
-      WellNamedMatches S ms → MovesIn σ S → (∀ l, e (σ l) = e l) →
-      evalMatches gr e (relabelMatches σ ms) = evalMatches gr e ms
-    | _, [], _, _, _, _ => by simp [relabelMatches]
-    | S, .mk u cs :: rest, e, ⟨hu, _, hwc, hwr⟩, hm, he => by
-      have hσu : σ u.name = u.name := Decidable.byContradiction fun h => hu (hm _ h).1
-      simp only [relabelMatches, evalMatches, hσu]
-      refine congrArg (fun F => List.flatMap F _) (funext fun f => ?_)
-      have he' := bind_invisible hm hu he f.id
-      rw [allHold_subst gr σ _ cs _ u.name hwc (hm.cons _) he', evalMatches_subst gr σ _ rest _ hwr (hm.cons _) he']
-
-  theorem allHold_subst (gr : Graph) (σ : Name → Name) : ∀ (S : List Name) (cs : List Condition) (e : Env) (u : Name),
-      WellNamedConditions S cs → MovesIn σ S → (∀ l, e (σ l) = e l) →
-      allHold gr e u (relabelConditions σ cs) = allHold gr e u cs
-    | _, [], _, _, _, _, _ => by simp [relabelConditions, allHold]
-    | S, .path pc :: cs, e, u, ⟨_, hw⟩, hm, he => by
-      simp only [relabelConditions, allHold, holds, PathCondition.holds, he, allHold_subst gr σ S cs e u hw hm he]
-    | S, .existential b ms :: cs, e, u, ⟨hw1, hw⟩, hm, he => by
-      simp only [relabelConditions, allHold, holds, evalMatches_subst gr σ S ms e hw1 hm he,
-        allHold_subst gr σ S cs e u hw hm he]
-end
-
 theorem labels_relabelProjection (σ : Name → Name) : ∀ p, (relabelProjection σ p).labels = p.labels.map σ
   | .fact _ => rfl
   | .composite cs => by
@@ -75,14 +31,6 @@ theorem labels_relabelProjection (σ : Name → Name) : ∀ p, (relabelProjectio
       cases c <;> simp [relabelComponents, Component.labels, ih]
 
 /-! ## The gate reads the reduction's rows -/
-
-/-- A path condition that walks no role holds only of the fact it names. -/
-theorem holds_identity {gr : Graph} {e : Env} {u l : Name}
-    (h : PathCondition.holds gr e u { rolesLeft := [], labelRight := l, rolesRight := [] } = true) : e u = e l := by
-  unfold PathCondition.holds at h
-  split at h
-  · simp_all [Graph.walk]
-  · simp at h
 
 /-- **Naming the gate where the specification named its given keeps the rows
 a replica reads**: the reduction's (`read_reduceGivenConditions`). -/
@@ -111,8 +59,7 @@ theorem read_gate_eq_reduce (c : ConditionedSpecification) (x : Name)
   have hx := holds_identity hp
   have he : ∀ l, (env.bind x f.id) (substLabel g0.name x l) = (env.bind x f.id) l := fun l => by
     unfold substLabel; split <;> simp_all
-  simp only [holds, hp, Bool.true_and, allHold_subst gr _ _ _ _ x hwc hm he,
-    evalMatches_subst gr _ _ _ _ hwm hm he]
+  simp only [holds, hp, Bool.true_and, allHold_subst gr _ _ _ _ x hwc hm he]
   split
   · refine List.map_congr_left fun e' he' => ?_
     rw [labels_relabelProjection, List.map_map]
@@ -121,7 +68,8 @@ theorem read_gate_eq_reduce (c : ConditionedSpecification) (x : Name)
     unfold substLabel
     split
     · subst_vars
-      have hn : ∀ y ∈ x :: c.spec.given.map (·.name), y ∉ c.matchList.map (·.unknown.name) := fun y hy hy' =>
+      have hn : ∀ y ∈ x :: c.spec.given.map (·.name), y ∉ names (relabelMatches (substLabel g0.name x) c.matchList) :=
+        fun y hy hy' =>
         wellNamed_declared _ _ hwm y ((names_sublist _).subset hy') hy
       rw [evalMatches_frame he' _ (hn _ (.head _)), evalMatches_frame he' _ (hn _ hg0), hx]
     · rfl

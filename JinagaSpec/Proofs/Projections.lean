@@ -371,11 +371,18 @@ theorem Specification.labels_erase {t : Specification} (hwf : ∀ d ∈ t.liftGi
   · exact .inl h
   simp only [List.map_append, List.mem_append] at h
   rcases h with h | h
-  · simp only [Specification.liftGivens, List.map_append, List.map_map, List.mem_append, List.mem_map,
-      Function.comp_def, gateMatch, Prod.exists] at h
-    rcases h with ⟨l, z, hz, rfl⟩ | ⟨m, hm, rfl⟩
-    · exact absurd (mem_labels.mpr (.inr (.inr (.inr hy)))) (freshLabels_fresh (List.of_mem_zip hz).2)
-    · exact .inr (.inl (declaredInMatches_eq _ ▸ names_sub_declared (List.mem_map_of_mem (f := (·.unknown.name)) hm)))
+  · have hfresh := (liftGates_spec t).2.1
+    have hy' := mem_labels.mpr (.inr (.inr (.inr hy)))
+    rw [liftGivens_matchList, List.map_append, List.mem_append] at h
+    change y ∈ names _ ∨ y ∈ names _ at h
+    rw [names_gatesOf, relabelMatches_eq, names_relabel, names_keepConditions] at h
+    rcases h with h | h
+    · exact absurd hy' (hfresh y h).1
+    obtain ⟨z, hz, rfl⟩ := List.mem_map.1 h
+    rcases gateLabel_cases z (gateLinks (liftGates t)) with e | e
+    · rw [e]; exact .inr (.inl (declaredInMatches_eq _ ▸ names_sub_declared hz))
+    · refine absurd hy' (hfresh _ ?_).1
+      simpa [gateLinks] using e
   · have hm : x.1 ∈ t.projection.erase.paths.map (·.1) := by
       rw [Projection.paths_erase]; exact List.mem_map_of_mem hx
     obtain ⟨x', hx', he⟩ := List.mem_map.mp hm

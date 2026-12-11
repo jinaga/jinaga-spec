@@ -35,11 +35,11 @@
      "givens": [71],
      "expected": {"tuples": [], "status": 200, "code": "ok"}},
     {"text":
-     "(p: Project) {\n    t: Task [\n        t->project: Project = p\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
+     "(p: Project) {\n    given: Project [\n        given = p\n        !E {\n            a: Archive [\n                a->project: Project = p\n            ]\n        }\n    ]\n    t: Task [\n        t->project: Project = given\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
      "givens": [70],
      "expected": {"tuples": [], "status": 200, "code": "ok"}},
     {"text":
-     "(p: Project, s: Sprint) {\n    given: Project [\n        given = p\n        !E {\n            a: Archive [\n                a->project: Project = p\n            ]\n        }\n    ]\n    given2: Sprint [\n        given2 = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = s\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n}\n",
+     "(p: Project, s: Sprint) {\n    given: Project [\n        given = p\n        !E {\n            a: Archive [\n                a->project: Project = p\n            ]\n        }\n    ]\n    given2: Sprint [\n        given2 = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = given\n        l->sprint: Sprint = given2\n    ]\n    t: Task [\n        t->project: Project = given\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n}\n",
      "givens": [70, 71],
      "expected": {"tuples": [[70, 71, 72, 73]], "status": 200, "code": "ok"}}],
    "expected":
