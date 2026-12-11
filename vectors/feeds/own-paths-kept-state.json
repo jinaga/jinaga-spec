@@ -69,7 +69,8 @@
   {"type": "Block", "predecessors": [{"role": "kid", "id": 7}], "id": 9}],
  "givens": {"g": 0},
  "expected":
- {"results": [[1, 6]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[1, 6]],
   "reorderings":
   [{"text":
     "(g: Group) {\n    q: Queue [\n        q->group: Group = g\n    ]\n    m: Message [\n        E {\n            k: Kid [\n                !E {\n                    b: Block [\n                        b->kid: Kid = k\n                    ]\n                }\n                k->message: Message = m\n            ]\n        }\n        !E {\n            a: Ack [\n                a->queue: Queue = q\n                a->message: Message = m\n            ]\n        }\n        m->group: Group = g\n    ]\n} => {\n    message = m\n    queue = q\n}\n",
@@ -242,6 +243,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
+  "reached": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    q: Queue [\n        q->group: Group = g\n    ]\n    m: Message [\n        m->group: Group = g\n    ]\n    k: Kid [\n        k->message: Message = m\n    ]\n    a: Ack [\n        a->message: Message = m\n        a->queue: Queue = q\n    ]\n}\n",

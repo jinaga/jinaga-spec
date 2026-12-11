@@ -39,7 +39,8 @@
   {"type": "Task", "predecessors": [{"role": "project", "id": 0}], "id": 4}],
  "givens": {"p": 0},
  "expected":
- {"results": [[1], [4]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[1], [4]],
   "reorderings":
   [{"text":
     "(p: Project) {\n    t: Task [\n        !E {\n            d: Done [\n                !E {\n                    h: Hold [\n                        h->task: Task = t\n                    ]\n                }\n                d->task: Task = t\n            ]\n        }\n        t->project: Project = p\n    ]\n} => t\n",
@@ -75,6 +76,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [0, 1, 2, 3, 4],
   "placedFeeds":
   [{"text":
     "(p: Project) {\n    t: Task [\n        t->project: Project = p\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",

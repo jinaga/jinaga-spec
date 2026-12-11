@@ -60,8 +60,10 @@
   {"type": "Event", "predecessors": [{"role": "tenant", "id": 0}], "id": 7}],
  "givens": {"t": 0},
  "expected":
- {"results": [[1], [7]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[1], [7]],
   "reorderings": [],
+  "reached": [0, 1, 2, 3, 4, 5, 6, 7],
   "placedFeeds":
   [{"text":
     "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n}\n",

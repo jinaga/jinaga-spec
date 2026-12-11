@@ -72,9 +72,23 @@ decreasing_by
     exact Nat.lt_trans (sizeOf_negativesOf _ h2) (sizeOf_negativesOf_unit _ h1)
   · omega
 
-/-- The contexts of a read: those of each descendant's matches. -/
+/-- The contexts of the child specifications of `p`, at every depth, inside
+the enclosing matches `E`: each context of a child's matches, after the
+enclosing level whole, guarded by every negative condition of it. A child's
+results are read per row of the enclosing specification, so a child reaches
+nothing through a row the enclosing level excludes, whether or not its
+matches name that row's labels; the feeds of a child go on from a feed of the
+whole enclosing level, filtered or restored (`projectionFeeds`). -/
+def childContexts (E : List Match) : Projection → List (List Match × List (List Match))
+  | p => p.children.attach.flatMap fun ⟨c, _⟩ =>
+    (contextsIn [] c.1).map (fun (cx, gs) => (level E ++ cx, negativesOf E ++ gs)) ++ childContexts (E ++ c.1) c.2
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children ‹_›
+
+/-- The contexts of a read: those of its matches, and those of its child
+specifications at every depth. -/
 def Specification.contexts (s : Specification) : List (List Match × List (List Match)) :=
-  s.descendants.flatMap fun d => contextsIn [] d.matchList
+  contextsIn [] s.matchList ++ childContexts s.matchList s.projection
 
 /-- Every given, and every fact a context of `s` binds where each of its
 guards passes, on `g`. -/

@@ -83,7 +83,8 @@
    "id": 8}],
  "givens": {"g": 0},
  "expected":
- {"results": [[6]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[6]],
   "reorderings":
   [{"text":
     "(g: Group) {\n    a: Author [\n        E {\n            p: Profile [\n                p->author: Author = a\n            ]\n        }\n        a->group: Group = g\n    ]\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n        m->board: Board = b\n    ]\n    h: Hub [\n        E {\n            y: Link [\n                y->hub: Hub = h\n                y->board: Board = b\n                y->author: Author = a\n            ]\n        }\n        h->group: Group = g\n    ]\n} => m\n",
@@ -637,6 +638,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
+  "reached": [0, 1, 2, 3, 4, 5, 6, 7, 8],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n    ]\n    d: Deleted [\n        d->message: Message = m\n    ]\n}\n",

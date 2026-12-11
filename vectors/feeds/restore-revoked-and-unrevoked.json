@@ -68,7 +68,8 @@
   {"type": "Name", "predecessors": [{"role": "event", "id": 1}], "id": 7}],
  "givens": {"t": 0},
  "expected":
- {"results": [],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [],
   "reorderings":
   [{"text":
     "(t: Tenant) {\n    e: Event [\n        !E {\n            d: Delete [\n                !E {\n                    x: Restore [\n                        !E {\n                            v: Revoke [\n                                !E {\n                                    z: Unrevoke [\n                                        z->revoke: Revoke = v\n                                    ]\n                                }\n                                v->restore: Restore = x\n                            ]\n                        }\n                        x->delete: Delete = d\n                    ]\n                }\n                d->event: Event = e\n            ]\n        }\n        e->tenant: Tenant = t\n    ]\n    n: Name [\n        n->event: Event = e\n    ]\n} => n\n",
@@ -250,6 +251,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
+  "reached": [0, 1, 2, 3, 4, 5, 6, 7],
   "placedFeeds":
   [{"text":
     "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n    d: Delete [\n        d->event: Event = e\n    ]\n}\n",

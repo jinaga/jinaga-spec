@@ -60,7 +60,8 @@
    "id": 5}],
  "givens": {"g": 0},
  "expected":
- {"results": [[3, 2]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[3, 2]],
   "reorderings":
   [{"text":
     "(g: Group) {\n    d1: Document [\n        !E {\n            x: Deleted [\n                x->document: Document = d1\n            ]\n        }\n        d1->group: Group = g\n    ]\n    d2: Document [\n        !E {\n            y: Archived [\n                y->document: Document = d2\n            ]\n        }\n        d2->author: Author = d1->author: Author\n        d2->group: Group = g\n    ]\n} => {\n    first = d1\n    second = d2\n}\n",
@@ -206,6 +207,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
+  "reached": [0, 1, 2, 3, 4, 5],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    d1: Document [\n        d1->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d1\n    ]\n}\n",

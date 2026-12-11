@@ -100,7 +100,8 @@
    "id": 7}],
  "givens": {"p1": 0},
  "expected":
- {"results": [[1], [2]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[1], [2]],
   "reorderings":
   [{"text":
     "(p1: R) {\n    u1: C [\n        u1->r: R = p1\n        u1->r: R = p1\n    ]\n} => {\n    k53124 = {\n        c53123: B [\n            c53123->c: C = u1\n        ]\n        c53121: C [\n            c53121->r: R = p1\n            E {\n                e53122: B [\n                    e53122->c: C = u1\n                    e53122->c: C = c53121\n                ]\n            }\n        ]\n    } => {\n        c53121 = c53121\n        c53123 = c53123\n    }\n    k53128 = {\n        c53125: C [\n            c53125->r: R = p1\n            !E {\n                e53126: C [\n                    e53126->c: C = c53125\n                    !E {\n                        e53127: C [\n                            e53127->r: R = p1\n                        ]\n                    }\n                ]\n            }\n        ]\n    } => {\n        c53125 = c53125\n    }\n    u1 = u1\n}\n",
@@ -188,6 +189,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [0, 1, 2, 3, 5, 7],
   "placedFeeds":
   [{"text":
     "(p1: R) {\n    u1: C [\n        u1->r: R = p1\n        u1->r: R = p1\n    ]\n}\n",

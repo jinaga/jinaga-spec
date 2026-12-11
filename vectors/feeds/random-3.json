@@ -48,7 +48,8 @@
    "id": 7}],
  "givens": {"p1": 0},
  "expected":
- {"results": [[1], [7]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[1], [7]],
   "reorderings":
   [{"text":
     "(p1: R) {\n    u1: B [\n        !E {\n            e8764: B [\n                !E {\n                    e8765: C [\n                        e8765->r: R = p1\n                    ]\n                }\n                e8764->b: B = u1\n            ]\n        }\n        u1->r: R = p1\n    ]\n} => u1\n",
@@ -84,6 +85,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [0, 1, 2, 3, 6, 7],
   "placedFeeds":
   [{"text":
     "(p1: R) {\n    u1: B [\n        u1->r: R = p1\n    ]\n    e8764: B [\n        e8764->b: B = u1\n    ]\n}\n",

@@ -372,6 +372,11 @@ def feedVector (c : FeedCase) : Json :=
       ("built", Lean.toJson (walkBuilt s)),
       ("hosted", Json.bool (isHostedDeep c.spec)),
       ("delivered", Json.arr (((delivered s c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
+      ("reached", Json.arr (((closure c.graph (s.reachedBound c.graph env)).mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
+      ("withholds", let r := closure c.graph (s.reachedBound c.graph env)
+        Json.mkObj [("feeds", Json.bool (withholdsOn (buildFeeds s) c.graph env r.contains)),
+          ("dependentFeeds", Json.bool (withholdsOn (dependentFeeds s) c.graph env r.contains)),
+          ("ownFeeds", Json.bool (withholdsOn (ownFeeds s) c.graph env r.contains))]),
       ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered ++ moved ++ rewritten ++ reorderings))]
 
 /-- Random specifications shaped like an application's, each with a graph on

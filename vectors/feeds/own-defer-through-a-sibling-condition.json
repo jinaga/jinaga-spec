@@ -60,7 +60,8 @@
    "id": 4}],
  "givens": {"g": 0},
  "expected":
- {"results": [],
+ {"withholds": {"ownFeeds": false, "feeds": true, "dependentFeeds": true},
+  "results": [],
   "reorderings":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        !E {\n            z: Frozen [\n                z->group: Group = g\n            ]\n        }\n        a->group: Group = g\n    ]\n    d: Document [\n        !E {\n            x: Removed [\n                x->document: Document = d\n            ]\n        }\n        !E {\n            k: Link [\n                k->folder: Folder = a\n                k->document: Document = d\n            ]\n        }\n        d->group: Group = g\n    ]\n} => d\n",
@@ -221,6 +222,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
+  "reached": [0, 1, 2],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    z: Frozen [\n        z->group: Group = g\n    ]\n}\n",

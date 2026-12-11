@@ -77,7 +77,8 @@
   {"type": "C", "predecessors": [{"role": "a", "id": 1}], "id": 7}],
  "givens": {"p2": 3, "p1": 0},
  "expected":
- {"results": [[2], [5]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[2], [5]],
   "reorderings":
   [{"text":
     "(p1: R, p2: A) {\n    u1: B [\n        !E {\n            e1715: A [\n                !E {\n                    e1718: A [\n                        E {\n                            e1719: A [\n                                e1719->r: R = p1\n                            ]\n                        }\n                        e1718->b: B = u1\n                    ]\n                }\n                E {\n                    e1716: A [\n                        !E {\n                            e1717: A [\n                                e1717->r: R = p1\n                            ]\n                        }\n                        e1716->b: B = u1\n                    ]\n                }\n                e1715->b: B = u1\n            ]\n        }\n        u1->r: R = p1\n    ]\n} => u1\n",
@@ -142,6 +143,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [0, 1, 2, 3, 4, 5],
   "placedFeeds":
   [{"text":
     "(p1: R) {\n    u1: B [\n        u1->r: R = p1\n    ]\n    e1715: A [\n        e1715->b: B = u1\n    ]\n    e1716: A [\n        e1716->b: B = u1\n    ]\n}\n",

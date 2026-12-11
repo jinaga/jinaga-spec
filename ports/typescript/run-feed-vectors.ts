@@ -42,6 +42,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isHostedDeep, withDistinctLabels } from "./distinct-labels.ts";
 import { feedKey, feedKeyPairs, isApart, readKey } from "./established.ts";
 import { isReorderOf } from "./writings.ts";
+import { reached, withholdsOn } from "./withhold.ts";
 import { canonFeedsOf, isWritingOf } from "./canon-order.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -232,6 +233,24 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
                 sameSet(readKeysOf(v.specification), readKeysOf(t)) !== w.sameReadKeys ||
                 sameSet(writtenReadKeysOf(v.specification), writtenReadKeysOf(t)) !== w.sameReadKeysAsWritten) {
                 failures++; console.log(`FAIL ${v.name}: the order ${w.text} does not agree with the vector`);
+            }
+        }
+        // Withholding (jinaga-spec#165 T18, ./withhold.ts): what the read
+        // renamed apart reaches, and whether each cut's feeds deliver the same
+        // facts from the part of the graph that keeps only that.
+        {
+            const s = withDistinctLabels(structuredClone(v.specification));
+            const env = new Map<string, number>(Object.entries(v.givens).map(([n, id]) => [n, id as number]));
+            const r = reached(s, v.graph, env);
+            if (!sameSet([...r], v.expected.reached)) {
+                failures++; console.log(`FAIL ${v.name}: the read reaches ${JSON.stringify([...r].sort((a, b) => a - b))}, expected ${JSON.stringify(v.expected.reached)}`);
+            }
+            const cuts: [string, (s: any) => any[]][] = [["feeds", (s: any) => implementation.buildFeeds(s)],
+                ["dependentFeeds", (s: any) => implementation.dependentFeedsOf(s)], ["ownFeeds", (s: any) => implementation.ownFeedsOf(s)]];
+            for (const [name, cut] of cuts) {
+                if (withholdsOn(cut(structuredClone(s)), v.graph, env, (x: number) => r.has(x)) !== v.expected.withholds[name]) {
+                    failures++; console.log(`FAIL ${v.name}: ${name} ${v.expected.withholds[name] ? "does not withhold" : "withholds"}, unlike the vector`);
+                }
             }
         }
         // Placed, then cut at what each condition depends on (option B).

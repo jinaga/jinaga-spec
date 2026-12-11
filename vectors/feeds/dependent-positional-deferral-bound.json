@@ -58,7 +58,8 @@
   {"type": "Removed", "predecessors": [{"role": "tag", "id": 4}], "id": 5}],
  "givens": {"g": 0},
  "expected":
- {"results": [],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [],
   "reorderings":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    d: Document [\n        !E {\n            z: Archived [\n                z->document: Document = d\n            ]\n        }\n        d->folder: Folder = a\n    ]\n    t: Tag [\n        !E {\n            x: Removed [\n                x->tag: Tag = t\n            ]\n        }\n        t->folder: Folder = a\n    ]\n} => {\n    document = d\n    tag = t\n}\n",
@@ -460,6 +461,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
+  "reached": [0, 1, 2, 3, 4, 5],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    d: Document [\n        d->folder: Folder = a\n    ]\n    z: Archived [\n        z->document: Document = d\n    ]\n}\n",

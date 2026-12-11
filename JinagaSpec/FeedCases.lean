@@ -490,6 +490,29 @@ def feedCases : List FeedCase := [
     givens := [("g", 0)]
     graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Deleted", [("folder", 1)]⟩,
       ⟨3, "Document", [("group", 0), ("folder", 1)]⟩, ⟨4, "Removed", [("document", 3)]⟩] },
+  { name := "withhold-project-without-membership"
+    description := "A company's projects that the user is a member of, and their documents (jinaga-spec#165, T18). Access is granted by a positive condition. Joined into the project's level, the membership is a match every context of the project binds, so a project with no membership is reached by no context, and neither are its documents: the read reaches only the project with a membership, its membership and its document. Every cut withholds the other project and its document."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("c", "Company"), ("u", "User")]
+      [unknown "p" "Project" [path [r "company" "Company"] "c",
+         exists' [unknown "m" "Membership" [path [r "project" "Project"] "p", path [r "user" "User"] "u"]]],
+       unknown "d" "Document" [path [r "project" "Project"] "p"]]
+      (fact "d")
+    givens := [("c", 0), ("u", 1)]
+    graph := [⟨0, "Company", []⟩, ⟨1, "User", []⟩, ⟨2, "Project", [("company", 0)]⟩, ⟨3, "Document", [("project", 2)]⟩,
+      ⟨4, "Project", [("company", 0)]⟩, ⟨5, "Membership", [("project", 4), ("user", 1)]⟩,
+      ⟨6, "Document", [("project", 4)]⟩] },
+  { name := "withhold-child-names-no-parent-match"
+    description := "A group's folders unless deleted, each with the group's tags as a child specification that names no label of the folder (jinaga-spec#165, T18). A child's results are read per row of the enclosing specification, so its contexts hold the enclosing level whole, guarded by its negative conditions: with the only folder deleted, the tag is reached through no row and is withheld. The child's feeds go on from a filtered or restored feed of the folder, so every cut withholds it; the folder and its deletion are reached and delivered."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("g", "Group")]
+      [unknown "a" "Folder" [path [r "group" "Group"] "g",
+         notExists [unknown "z" "Deleted" [path [r "folder" "Folder"] "a"]]]]
+      (.composite [.fact "folder" "a",
+        .specification "tags" [unknown "t" "Tag" [path [r "group" "Group"] "g"]] (fact "t")])
+    givens := [("g", 0)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Deleted", [("folder", 1)]⟩,
+      ⟨3, "Tag", [("group", 0)]⟩] },
   { name := "dependent-page-enclosing"
     description := "A root's A unless zapped (Z), that has a B unless yanked (Y), that has a C unless x-ed (X) (jinaga-spec#165, T10, closure (a) of the page). A context chain (T4). The C's match is written in the B's existential condition, which is written in the A's, so the X's excluding feed holds the states of both enclosing matches: {u !z, e !y, i, x}. A cut that keeps only the state of the match the condition is written in holds {u, e !y, i, x}: on the replica of the feeds' facts with the X and without the Y (a drop-one replica, `dropOnes`), the Z the feeds deliver no longer excludes the X, and that feed reads a tuple the whole graph does not have. The page holds on the replica with no extra facts."
     source := "jinaga/jinaga-spec#165"

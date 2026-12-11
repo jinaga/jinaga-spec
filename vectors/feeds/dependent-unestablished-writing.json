@@ -54,7 +54,8 @@
   {"type": "Task", "predecessors": [{"role": "project", "id": 0}], "id": 5}],
  "givens": {"s": 1, "p": 0},
  "expected":
- {"results": [[5]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[5]],
   "reorderings":
   [{"text":
     "(p: Project, s: Sprint) {\n    l: Plan [\n        l->sprint: Sprint = s\n        l->project: Project = p\n    ]\n    t: Task [\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n        t->project: Project = p\n    ]\n} => t\n",
@@ -194,6 +195,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [0, 1, 2, 3, 4, 5],
   "placedFeeds":
   [{"text":
     "(p: Project, s: Sprint) {\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = s\n    ]\n    f: Freeze [\n        f->sprint: Sprint = s\n    ]\n}\n",

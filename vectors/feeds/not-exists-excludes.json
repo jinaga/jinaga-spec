@@ -29,7 +29,8 @@
   {"type": "Task", "predecessors": [{"role": "root", "id": 0}], "id": 3}],
  "givens": {"p1": 0},
  "expected":
- {"results": [[3]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[3]],
   "reorderings":
   [{"text":
     "(p1: Root) {\n    t: Task [\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n        t->root: Root = p1\n    ]\n} => t\n",
@@ -56,6 +57,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [0, 1, 2, 3],
   "placedFeeds":
   [{"text":
     "(p1: Root) {\n    t: Task [\n        t->root: Root = p1\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",

@@ -18,8 +18,10 @@
   {"type": "Post", "predecessors": [{"role": "author", "id": 0}], "id": 1}],
  "givens": {"p": 1},
  "expected":
- {"results": [[0]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[0]],
   "reorderings": [],
+  "reached": [0, 1],
   "placedFeeds": [],
   "ownFeeds": [],
   "hosted": true,

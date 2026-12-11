@@ -1158,29 +1158,77 @@ def writtenTwice : List (String × Specification × Specification) := [
   ("cycles, of three first and of four first", cycles true, cycles false)]
 
 
-/-! ## Withholding (jinaga-spec#165 T18): the screen -/
+/-! ## Withholding (jinaga-spec#165 T18)
 
-/-- The cuts and mutants `Withholds` is screened on. -/
-def withholdCuts : List (String × (Specification → List Specification)) :=
-  [("written", buildFeeds), ("dependent", dependentFeeds), ("own", ownFeeds)] ++
-  mutants.map (fun (l, mu) => (l, buildFeedsWith mu)) ++
-  depMutants.map (fun (l, mu) => (l, dependentWith mu)) ++
+`Withholds` (`Withhold.lean`): each feed delivers, from any part of the graph
+that keeps what the read reaches, what it delivers from the whole graph. It is
+checked on two parts, what the read reaches alone and that with the odd facts
+besides, on every feed vector. The cuts that over-deliver are its mutants. -/
+
+/-- What `s` reaches on `g`, its ancestors closed by `closure` (as
+`Graph.ancestorsOf`, deduplicated). -/
+def reachedOn (s : Specification) (g : Graph) (env : Env) : List FactId := closure g (s.reachedBound g env)
+
+/-- `Withholds` fails of the feeds `Fs` of `s` on `g`, at one of the two parts. -/
+def withholdFails (s : Specification) (Fs : List Specification) (g : Graph) (env : Env) : Bool :=
+  let r := reachedOn s g env
+  !withholdsOn Fs g env r.contains || !withholdsOn Fs g env (fun φ => r.contains φ || φ % 2 == 1)
+
+/-- The cuts that send what the read does not reach, each caught by a named
+vector: the own-paths cut and its mutants, and the feed and dependent mutants
+that send an excluded entity's details. -/
+def withholdMutants : List (String × (Specification → List Specification)) :=
+  [("own: the own-paths cut", ownFeeds)] ++
+  (mutants.filter (·.1 ∈ ["an excluding feed goes on with the rest of the level", "no filters",
+    "a child specification's feeds drop the parent's filters", "an excluding feed goes on to child specifications"])).map
+    (fun (l, mu) => (l, buildFeedsWith mu)) ++
+  (depMutants.filter (·.1 ∈ ["dependent: a needed match without the states of its conditions",
+    "dependent: cut at the context and the unit's whole level, unfiltered (#156, option 3)"])).map
+    (fun (l, mu) => (l, dependentWith mu)) ++
   ownMutants.map (fun (l, mu) => (l, dependentWith mu))
 
-def withholdFails (s : Specification) (Fs : List Specification) (g : Graph) (env : Env) (extra : List FactId) : Bool :=
-  let reached := closure g (s.reachedBound g env)
-  let r := fun φ => reached.contains φ
-  !withholdsOn Fs g env r || !withholdsOn Fs g env (fun φ => r φ || extra.contains φ)
+/-- The vectors on which the own-paths cut does not withhold (jinaga-spec#165 T17, T18). -/
+def ownSends : List String := ["own-defer-through-a-sibling-condition", "own-defer-hosted-deleted-folder"]
 
+def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
+  for c in cases do
+    for (label, cut) in [("buildFeeds", buildFeeds), ("dependentFeeds", dependentFeeds)] do
+      if withholdFails c.spec (cut c.spec) c.graph c.env then
+        throw <| IO.userError s!"{label} does not withhold on {c.name}"
+    if withholdFails c.spec (ownFeeds c.spec) c.graph c.env != ownSends.contains c.name then
+      throw <| IO.userError s!"ownFeeds withholds on {c.name} other than the vectors say"
+  let reach := fun (name : String) (yes no : List FactId) => do
+    let some c := cases.find? (·.name == name) | throw <| IO.userError s!"no feed case {name}"
+    let r := reachedOn c.spec c.graph c.env
+    unless yes.all r.contains && !no.any r.contains do
+      throw <| IO.userError s!"{name}: the read reaches {r}, not {yes} without {no}"
+  -- The excluded root and its trigger are reached, the details below them not (edge 4).
+  reach "own-defer-hosted-deleted-folder" [0, 1, 2] [3, 4]
+  reach "own-defer-through-a-sibling-condition" [0, 1, 2] [3, 4]
+  -- A positive condition joins its level: a project with no membership is not reached (edge 2).
+  reach "withhold-project-without-membership" [0, 1, 4, 5, 6] [2, 3]
+  -- A child's contexts hold the enclosing level whole, guarded (edge 3).
+  reach "withhold-child-names-no-parent-match" [0, 1, 2] [3]
+  -- A given excluded by its condition: through the gate, the gate's condition guards every
+  -- match that names the given (edge 1); reduced without the gate, nothing names the gate.
+  for c in gateCases.filter (!·.graph.isEmpty) do
+    let s := withDistinctLabels c.spec.gated
+    let env := s.bindGivens (s.given.map fun _ => 0)
+    if withholdFails s (dependentFeeds s) c.graph env || withholdFails s (buildFeeds s) c.graph env then
+      throw <| IO.userError s!"the feeds of {c.name} through its gate do not withhold"
+  for c in gateCases.filter (·.name == "given-condition") do
+    let gated := withDistinctLabels c.spec.gated
+    let reduced := withDistinctLabels (reduceGivenConditions (givenConditionsLabel c.spec) c.spec)
+    let on := fun (s : Specification) => reachedOn s c.graph (s.bindGivens [0])
+    unless (on gated).contains 0 && !(on gated).contains 1 && (on reduced).contains 1 do
+      throw <| IO.userError s!"{c.name}: the closed group's item is reached through the gate, or not without it"
+  reportMutants "withholding" <| withholdMutants.map fun (label, cut) =>
+    (label, (cases.filter fun c => withholdFails c.spec (cut c.spec) c.graph c.env).map (·.name))
+
+/-- The screen of `Withholds` on random specifications and graphs (`check-feeds withhold`),
+not run by `scripts/verify.sh`. -/
 def withholdScreen (seeds : Nat) (perSeed : Nat) : IO UInt32 := do
-  let cases := feedCases.map fun c => { c with spec := withDistinctLabels c.spec }
-  IO.println "== feed vectors"
-  for (label, cut) in withholdCuts do
-    let fails := cases.filter fun c => withholdFails c.spec (cut c.spec) c.graph c.env []
-    IO.println s!"{label}: {fails.length} of {cases.length} vectors fail {(fails.map (·.name)).take 8}"
-  IO.println "== random"
   let mut counts : Std.HashMap String Nat := {}
-  let mut smallest : Std.HashMap String (Nat × String) := {}
   let mut total := 0
   for seed in [1:seeds + 1] do
     let mut gen : StdGen × Nat := (mkStdGen seed, 0)
@@ -1197,30 +1245,18 @@ def withholdScreen (seeds : Nat) (perSeed : Nat) : IO UInt32 := do
               let φ ← pick g
               pure (env.bind x φ.id)
             else pure env
-          let extra ← (List.range g.length).filterM fun _ => chance 1 2
-          out := out ++ [(g, env, extra)]
+          out := out ++ [(g, env)]
         return (s, out)).run gen
       gen := g'
       unless feedReady s do continue
-      for (g, env, extra) in gs do
+      for (g, env) in gs do
         total := total + 1
-        for (label, cut) in withholdCuts do
-          if withholdFails s (cut s) g env extra then
-            if label == "own" then
-              let base := s.given.filterMap (env ·.name) ++ s.contexts.flatMap fun (c, _) =>
-                (evalMatches g env c).flatMap fun σ => (c.map (·.unknown.name)).filterMap σ
-              let r := closure g base
-              if !withholdsOn (cut s) g env r.contains then
-                counts := counts.insert "own, without exclusion" (counts.getD "own, without exclusion" 0 + 1)
+        for (label, cut) in [("buildFeeds", buildFeeds), ("dependentFeeds", dependentFeeds), ("ownFeeds", ownFeeds)] do
+          if withholdFails s (cut s) g env then
             counts := counts.insert label (counts.getD label 0 + 1)
-            let size := (describeSpecification s).length + 10 * g.length
-            if (smallest.get? label).all (size < ·.1) then
-              smallest := smallest.insert label (size, s!"seed {seed} #{i}: {describeSpecification s}\n  graph {repr (g.map fun f => (f.id, f.type, f.predecessors))}\n  givens {repr (s.given.map fun l => (l.name, env l.name))}")
-  IO.println s!"{total} graphs"
-  for label in (withholdCuts.map (·.1)) ++ ["own, without exclusion"] do
-    IO.println s!"{label}: {counts.getD label 0} fail"
-    if let some (_, d) := smallest.get? label then IO.println s!"  smallest: {d}"
-  return 0
+            if label != "ownFeeds" then IO.println s!"FAIL {label} seed {seed} #{i}: {describeSpecification s}"
+  IO.println s!"{total} graphs: {counts.toList}"
+  return if counts.contains "buildFeeds" || counts.contains "dependentFeeds" then 1 else 0
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -1229,6 +1265,7 @@ def main (args : List String) : IO UInt32 := do
       unless a.normalize.beq b.normalize do throw <| IO.userError s!"{name} has two normal forms"
     let normal ← reportMutants "normal form" <| normalFormMutants.map fun (label, mu) =>
       (label, (writtenTwice.filter fun (_, a, b) => !(mu a).beq (mu b)).map (·.1))
-    return max normal (← mutantsOnCases)
+    let withhold ← withholdOnCases (feedCases.map fun c => { c with spec := withDistinctLabels c.spec })
+    return max (max normal (← mutantsOnCases)) withhold
   | ["withhold", seeds, n] => withholdScreen seeds.toNat! n.toNat!
   | _ => IO.println "usage: check-feeds mutants"; return 2

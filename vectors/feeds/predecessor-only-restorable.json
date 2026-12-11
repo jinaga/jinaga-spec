@@ -104,7 +104,8 @@
   {"type": "Group", "predecessors": [{"role": "document", "id": 2}], "id": 6}],
  "givens": {"g": 4},
  "expected":
- {"results": [],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [],
   "reorderings":
   [{"text":
     "(g: Group) {\n    d: Document [\n        !E {\n            f4: Flag4 [\n                !E {\n                    u4: Unflag4 [\n                        u4 = f4->unflag: Unflag4\n                    ]\n                }\n                f4 = d->flag4: Flag4\n            ]\n        }\n        !E {\n            f3: Flag3 [\n                !E {\n                    u3: Unflag3 [\n                        u3 = f3->unflag: Unflag3\n                    ]\n                }\n                f3 = d->flag3: Flag3\n            ]\n        }\n        !E {\n            f2: Flag2 [\n                !E {\n                    u2: Unflag2 [\n                        u2 = f2->unflag: Unflag2\n                    ]\n                }\n                f2 = d->flag2: Flag2\n            ]\n        }\n        !E {\n            f1: Flag1 [\n                !E {\n                    u1: Unflag1 [\n                        u1 = f1->unflag: Unflag1\n                    ]\n                }\n                f1 = d->flag1: Flag1\n            ]\n        }\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n        d = g->document: Document\n    ]\n} => d\n",
@@ -207,6 +208,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [3, 4, 5],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    d: Document [\n        d = g->document: Document\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",

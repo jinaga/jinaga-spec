@@ -41,7 +41,8 @@
   {"type": "Name", "predecessors": [{"role": "event", "id": 3}], "id": 5}],
  "givens": {"t": 0},
  "expected":
- {"results": [[1, 2]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[1, 2]],
   "renamed":
   {"text":
    "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n        !E {\n            n: Delete [\n                n->event: Event = e\n            ]\n        }\n    ]\n    n2: Name [\n        n2->event: Event = e\n    ]\n} => {\n    event = e\n    name = n2\n}\n",
@@ -74,6 +75,7 @@
         "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
         "labelRight": "e"}]}],
     "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}},
+  "reached": [0, 1, 2, 3, 4],
   "placedFeeds":
   [{"text":
     "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n    n: Delete [\n        n->event: Event = e\n    ]\n}\n",

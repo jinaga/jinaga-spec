@@ -59,7 +59,8 @@
   {"type": "Hidden", "predecessors": [{"role": "document", "id": 7}], "id": 8}],
  "givens": {"g": 0},
  "expected":
- {"results": [],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [],
   "reorderings":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        E {\n            c: Section [\n                !E {\n                    z: Archived [\n                        z->section: Section = c\n                    ]\n                }\n                c->folder: Folder = a\n            ]\n            b: Document [\n                !E {\n                    y: Hidden [\n                        y->document: Document = b\n                    ]\n                }\n                b->section: Section = c\n            ]\n        }\n        a->group: Group = g\n    ]\n} => a\n",
@@ -112,6 +113,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [0, 1, 2, 3, 4, 5, 6, 7, 8],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    c: Section [\n        c->folder: Folder = a\n    ]\n    b: Document [\n        b->section: Section = c\n    ]\n    z: Archived [\n        z->section: Section = c\n    ]\n}\n",

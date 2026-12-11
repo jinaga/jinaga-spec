@@ -77,7 +77,8 @@
   {"type": "Rate", "predecessors": [{"role": "server", "id": 6}], "id": 8}],
  "givens": {"r": 0},
  "expected":
- {"results": [[]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[]],
   "renamed":
   {"text":
    "(r: Restaurant) {\n    s: Server [\n        s->restaurant: Restaurant = r\n        !E {\n            st: Terminated [\n                st->server: Server = s\n                !E {\n                    sr: Rehired [\n                        sr->terminated: Terminated = st\n                    ]\n                }\n            ]\n        }\n    ]\n} => {\n    rates = {\n        sr2: Rate [\n            sr2->server: Server = s\n            !E {\n                next: Rate [\n                    next->prior: Rate = sr2\n                ]\n            }\n        ]\n    } => sr2\n}\n",
@@ -132,6 +133,7 @@
         "exists": false}]}],
     "given":
     [{"label": {"type": "Restaurant", "name": "r"}, "conditions": []}]}},
+  "reached": [0, 1, 2, 3, 4, 5, 6, 7],
   "placedFeeds":
   [{"text":
     "(r: Restaurant) {\n    s: Server [\n        s->restaurant: Restaurant = r\n    ]\n    st: Terminated [\n        st->server: Server = s\n    ]\n}\n",

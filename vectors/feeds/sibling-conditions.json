@@ -57,7 +57,8 @@
   {"type": "Mirror", "predecessors": [{"role": "account", "id": 1}], "id": 4}],
  "givens": {"p1": 0},
  "expected":
- {"results": [[1]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[1]],
   "reorderings":
   [{"text":
     "(p1: Tenant) {\n    a: Account [\n        E {\n            m: Mirror [\n                !E {\n                    x: Retired [\n                        x->mirror: Mirror = m\n                    ]\n                }\n                m->account: Account = a\n            ]\n        }\n        !E {\n            f: Freeze [\n                !E {\n                    u: Unfreeze [\n                        u->freeze: Freeze = f\n                    ]\n                }\n                f->account: Account = a\n            ]\n        }\n        a->tenant: Tenant = p1\n    ]\n} => a\n",
@@ -111,6 +112,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [0, 1, 2, 3, 4],
   "placedFeeds":
   [{"text":
     "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n    ]\n    m: Mirror [\n        m->account: Account = a\n    ]\n    f: Freeze [\n        f->account: Account = a\n    ]\n}\n",

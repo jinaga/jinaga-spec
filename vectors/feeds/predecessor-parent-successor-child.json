@@ -47,7 +47,8 @@
    "id": 6}],
  "givens": {"g": 4},
  "expected":
- {"results": [[3]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[3]],
   "reorderings":
   [{"text":
     "(g: Group) {\n    d: Document [\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n        d = g->document: Document\n    ]\n} => {\n    comments = {\n        c: Comment [\n            c->document: Document = d\n        ]\n    } => c\n    document = d\n}\n",
@@ -87,6 +88,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [3, 4, 6],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    d: Document [\n        d = g->document: Document\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n    ]\n    c: Comment [\n        c->document: Document = d\n    ]\n}\n",

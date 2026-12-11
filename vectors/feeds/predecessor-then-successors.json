@@ -25,7 +25,8 @@
   {"type": "Comment", "predecessors": [{"role": "post", "id": 0}], "id": 2}],
  "givens": {"c": 1},
  "expected":
- {"results": [[1], [2]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[1], [2]],
   "reorderings":
   [{"text":
     "(c: Comment) {\n    o: Comment [\n        o->post: Post = p\n    ]\n    p: Post [\n        p = c->post: Post\n    ]\n} => o\n",
@@ -49,6 +50,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
+  "reached": [0, 1, 2],
   "placedFeeds":
   [{"text":
     "(c: Comment) {\n    p: Post [\n        p = c->post: Post\n    ]\n    o: Comment [\n        o->post: Post = p\n    ]\n}\n",

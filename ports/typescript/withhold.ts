@@ -10,9 +10,8 @@
 // of the graph that keeps what the read reaches, what it delivers from the
 // whole graph (`withholdsOn`).
 
-import { descendants } from "./well-formed.ts";
 import type { Match, Specification } from "./well-formed.ts";
-import { level, needed, negativesOf } from "./feed-builder.ts";
+import { children, level, needed, negativesOf } from "./feed-builder.ts";
 import { evalMatches } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
 
@@ -39,8 +38,19 @@ export function contextsIn(before: Match[], ms: Match[]): Context[] {
     ];
 }
 
-/** The contexts of a read: those of each descendant's matches (`Specification.contexts`). */
-export const contexts = (s: Specification): Context[] => descendants(s).flatMap(d => contextsIn([], d.matches));
+/**
+ * The contexts of the child specifications of `p` inside the enclosing
+ * matches `E` (`childContexts`): each after the enclosing level whole, guarded
+ * by every negative condition of it.
+ */
+export const childContexts = (E: Match[], p: Specification["projection"]): Context[] =>
+    children(p).flatMap(c => [
+        ...contextsIn([], c.matches).map(x => ({ matches: [...level(E), ...x.matches], guards: [...negativesOf(E), ...x.guards] })),
+        ...childContexts([...E, ...c.matches], c.projection),
+    ]);
+
+/** The contexts of a read: its matches', and its child specifications' (`Specification.contexts`). */
+export const contexts = (s: Specification): Context[] => [...contextsIn([], s.matches), ...childContexts(s.matches, s.projection)];
 
 /** Every given, and every fact a context binds where each guard passes (`Specification.reachedBound`). */
 export const reachedBound = (s: Specification, g: Graph, env: Env): number[] => [
@@ -53,7 +63,8 @@ export const reachedBound = (s: Specification, g: Graph, env: Env): number[] => 
 export function ancestorsOf(g: Graph, ys: number[]): Set<number> {
     const out = new Set<number>(ys), todo = [...ys];
     while (todo.length > 0) {
-        const f = g.find(x => x.id === todo.pop());
+        const id = todo.pop();
+        const f = g.find(x => x.id === id);
         for (const p of f?.predecessors ?? []) if (!out.has(p.id)) { out.add(p.id); todo.push(p.id); }
     }
     return out;

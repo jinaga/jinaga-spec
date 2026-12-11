@@ -77,7 +77,8 @@
   {"type": "Note", "predecessors": [{"role": "document", "id": 1}], "id": 5}],
  "givens": {"g": 0},
  "expected":
- {"rewrittenText":
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "rewrittenText":
   "(g: Group) {\n    d: Document [\n        d->group: Group = g\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n    f: Document [\n        f->group: Group = g\n        !E {\n            z: Archived [\n                z->document: Document = f\n            ]\n        }\n        !E {\n            w: Hidden [\n                w->document: Document = f\n            ]\n        }\n    ]\n    e: Note [\n        e->document: Document = d\n    ]\n} => {\n    document = d\n    note = e\n    other = f\n}\n",
   "rewrittenSameKeysCanon": true,
   "rewrittenIsWriting": false,
@@ -689,6 +690,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
+  "reached": [0, 1, 2, 3, 4],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",

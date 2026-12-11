@@ -48,7 +48,8 @@
   {"type": "Hidden", "predecessors": [{"role": "comment", "id": 6}], "id": 7}],
  "givens": {"g": 0},
  "expected":
- {"results": [],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [],
   "reorderings":
   [{"text":
     "(g: Group) {\n    d: Document [\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n        d->group: Group = g\n    ]\n    c: Comment [\n        !E {\n            h: Hidden [\n                h->comment: Comment = c\n            ]\n        }\n        c->document: Document = d\n    ]\n} => c\n",
@@ -170,6 +171,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
+  "reached": [0, 1, 2, 5, 6, 7],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",

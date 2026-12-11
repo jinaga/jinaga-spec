@@ -42,7 +42,8 @@
    "id": 5}],
  "givens": {"g": 0},
  "expected":
- {"results": [[3]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[3]],
   "reorderings":
   [{"text":
     "(g: Group) {\n    d: Document [\n        !E {\n            y: Archived [\n                y->document: Document = d\n            ]\n        }\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n        d->group: Group = g\n    ]\n} => d\n",
@@ -112,6 +113,7 @@
            "labelRight": "d"}]}],
        "exists": false}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  "reached": [0, 1, 2, 3, 4, 5],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",

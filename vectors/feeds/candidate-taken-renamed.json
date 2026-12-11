@@ -52,7 +52,8 @@
   {"type": "Owner", "predecessors": [{"role": "account", "id": 4}], "id": 7}],
  "givens": {"p1": 0},
  "expected":
- {"results": [[1, 3]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[1, 3]],
   "reorderedText":
   "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n        !E {\n            y: Freeze [\n                y->account: Account = a\n            ]\n        }\n        E {\n            w: Mirror [\n                w->account: Account = a\n            ]\n        }\n    ]\n    y2: Owner [\n        y2->account: Account = a\n    ]\n} => {\n    account = a\n    owner = y2\n}\n",
   "reorderedSameKeysCanon": true,
@@ -138,6 +139,7 @@
         "rolesLeft": [{"predecessorType": "Account", "name": "account"}],
         "labelRight": "a"}]}],
     "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]}},
+  "reached": [0, 1, 2, 3, 4, 5, 6],
   "placedFeeds":
   [{"text":
     "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n    ]\n    y3: Mirror [\n        y3->account: Account = a\n    ]\n    y: Freeze [\n        y->account: Account = a\n    ]\n}\n",

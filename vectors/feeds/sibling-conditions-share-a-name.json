@@ -40,7 +40,8 @@
   {"type": "Mirror", "predecessors": [{"role": "account", "id": 3}], "id": 5}],
  "givens": {"p1": 0},
  "expected":
- {"results": [[1]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[1]],
   "renamed":
   {"text":
    "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n        !E {\n            y: Freeze [\n                y->account: Account = a\n            ]\n        }\n        E {\n            y2: Mirror [\n                y2->account: Account = a\n            ]\n        }\n    ]\n} => a\n",
@@ -72,6 +73,7 @@
             "labelRight": "a"}]}],
         "exists": true}]}],
     "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]}},
+  "reached": [0, 1, 2, 3, 4, 5],
   "placedFeeds":
   [{"text":
     "(p1: Tenant) {\n    a: Account [\n        a->tenant: Tenant = p1\n    ]\n    y2: Mirror [\n        y2->account: Account = a\n    ]\n    y: Freeze [\n        y->account: Account = a\n    ]\n}\n",

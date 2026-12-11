@@ -40,7 +40,8 @@
   {"type": "E1", "predecessors": [{"role": "group", "id": 0}], "id": 4}],
  "givens": {"g": 0},
  "expected":
- {"results": [[2, 4]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[2, 4]],
   "reorderings":
   [{"text":
     "(g: Group) {\n    d: E2 [\n        !E {\n            x: E3 [\n                x->e2: E2 = d\n            ]\n        }\n        d->group: Group = g\n    ]\n    t: E1 [\n        t->group: Group = g\n    ]\n} => {\n    document = d\n    tag = t\n}\n",
@@ -182,6 +183,7 @@
            "labelRight": "d"}]}],
        "exists": false}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+  "reached": [0, 1, 2, 3, 4],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    d: E2 [\n        d->group: Group = g\n    ]\n    x: E3 [\n        x->e2: E2 = d\n    ]\n}\n",

@@ -54,7 +54,8 @@
   {"type": "Document", "predecessors": [{"role": "item", "id": 1}], "id": 5}],
  "givens": {"g": 0},
  "expected":
- {"results": [[1]],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[1]],
   "reorderings":
   [{"text":
     "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n} => {\n    item = a\n    parts = {\n        d: Document [\n            d->item: Item = a\n            !E {\n                x: Deleted [\n                    x->document: Document = d\n                ]\n            }\n        ]\n        t: Tag [\n            t->item: Item = a\n        ]\n    } => {\n        document = d\n        tag = t\n    }\n}\n",
@@ -105,6 +106,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [0, 1, 2, 3, 4, 5],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n}\n",

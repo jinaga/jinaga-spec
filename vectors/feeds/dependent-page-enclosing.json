@@ -68,7 +68,8 @@
   {"type": "X", "predecessors": [{"role": "c", "id": 5}], "id": 6}],
  "givens": {"p1": 0},
  "expected":
- {"results": [],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [],
   "reorderings":
   [{"text":
     "(p1: R) {\n    u: A [\n        E {\n            e: B [\n                E {\n                    i: C [\n                        !E {\n                            x: X [\n                                x->c: C = i\n                            ]\n                        }\n                        i->b: B = e\n                    ]\n                }\n                !E {\n                    y: Y [\n                        y->b: B = e\n                    ]\n                }\n                e->a: A = u\n            ]\n        }\n        !E {\n            z: Z [\n                z->a: A = u\n            ]\n        }\n        u->r: R = p1\n    ]\n} => u\n",
@@ -131,6 +132,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [0, 1, 2, 3, 4, 5, 6],
   "placedFeeds":
   [{"text":
     "(p1: R) {\n    u: A [\n        u->r: R = p1\n    ]\n    e: B [\n        e->a: A = u\n    ]\n    i: C [\n        i->b: B = e\n    ]\n    z: Z [\n        z->a: A = u\n    ]\n}\n",

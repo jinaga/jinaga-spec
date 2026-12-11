@@ -48,7 +48,8 @@
   {"type": "Unhide", "predecessors": [{"role": "hide", "id": 0}], "id": 4}],
  "givens": {"g": 3},
  "expected":
- {"results": [],
+ {"withholds": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [],
   "reorderings":
   [{"text":
     "(g: Group) {\n    d: Document [\n        !E {\n            f: Flag [\n                !E {\n                    h: Hide [\n                        !E {\n                            u: Unhide [\n                                u->hide: Hide = h\n                            ]\n                        }\n                        h = f->hide: Hide\n                    ]\n                }\n                f = d->flag: Flag\n            ]\n        }\n        d = g->document: Document\n    ]\n} => d\n",
@@ -93,6 +94,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [0, 1, 2, 3, 4],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    d: Document [\n        d = g->document: Document\n    ]\n    f: Flag [\n        f = d->flag: Flag\n    ]\n    h: Hide [\n        h = f->hide: Hide\n    ]\n    u: Unhide [\n        u->hide: Hide = h\n    ]\n}\n",
