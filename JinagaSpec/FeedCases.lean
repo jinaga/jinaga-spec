@@ -340,6 +340,17 @@ def linkedAuthorsAndBoards (hubFirst : Bool := false) : Specification :=
       unknown "b" "Board" [path [r "group" "Group"] "g"]] ++ if hubFirst then [h, m] else [m, h])
     (fact "m")
 
+/-- A project's tasks, unless done, and unless the sprint is frozen, given a
+plan for the project in the sprint (jinaga-spec#165, T12, T13): the read of
+the vector `dependent-unestablished-writing`. -/
+def unestablishedWriting : Specification :=
+  spec [("p", "Project"), ("s", "Sprint")]
+    [unknown "l" "Plan" [path [r "project" "Project"] "p", path [r "sprint" "Sprint"] "s"],
+     unknown "t" "Task" [path [r "project" "Project"] "p",
+       notExists [unknown "f" "Freeze" [path [r "sprint" "Sprint"] "s"]],
+       notExists [unknown "d" "Done" [path [r "task" "Task"] "t"]]]]
+    (fact "t")
+
 def feedCases : List FeedCase := [
   { name := "hidden-comment-in-a-folder"
     description := "A group's folders, their documents, and each document's comments unless hidden (jinaga-spec#156). The comment names only its document, and the document its folder: cut at what the hiding depends on, its excluding feed holds the folder too, through the document. A cut that keeps only the matches the comment names leaves the document's folder unbound, a feed no writing of the read has."
@@ -431,15 +442,21 @@ def feedCases : List FeedCase := [
   { name := "dependent-unestablished-writing"
     description := "A project's tasks, unless done, and unless the sprint is frozen, given a plan for the project in the sprint (jinaga-spec#165, T12). A read apart and rooted, in no tier. Theorem 5 holds of it: the dependent excluding feed at the completion, {t, d}, is cut as written in the writing that puts the task first and the completion first among its conditions. But in that writing, and in every writing that puts the task first, the freeze's feed cut as written is {t, f}, a product (the freeze joins only the sprint), so `isFeedable` drops the writing. In the writings that put the plan first, the completion's feed holds the plan. So the rule that shares this read has no feed with the key of {t, d}: a rule that shares a read need not establish its dependent feeds, while it establishes every feed `buildFeeds` cuts."
     source := "jinaga/jinaga-spec#165"
-    spec := spec [("p", "Project"), ("s", "Sprint")]
-      [unknown "l" "Plan" [path [r "project" "Project"] "p", path [r "sprint" "Sprint"] "s"],
-       unknown "t" "Task" [path [r "project" "Project"] "p",
-         notExists [unknown "f" "Freeze" [path [r "sprint" "Sprint"] "s"]],
-         notExists [unknown "d" "Done" [path [r "task" "Task"] "t"]]]]
-      (fact "t")
+    spec := unestablishedWriting
     givens := [("p", 0), ("s", 1)]
     graph := [⟨0, "Project", []⟩, ⟨1, "Sprint", []⟩, ⟨2, "Plan", [("project", 0), ("sprint", 1)]⟩,
       ⟨3, "Task", [("project", 0)]⟩, ⟨4, "Done", [("task", 3)]⟩, ⟨5, "Task", [("project", 0)]⟩] },
+  { name := "dependent-rule-repeated-positive-condition"
+    description := "A project's tasks that have a comment, the condition written twice (jinaga-spec#165, T13). A read collapses its repeated conditions before its feeds are cut (`Specification.collapsed`), so its dependent feeds hold one comment: {t, c1}. A rule that shares this read cut without collapsing its share specification has the feed {t, c1, c2} in its place, of another key, so it would not share the read's: the rule side collapses too (`Rule.dependentFeeds`)."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("p", "Project")]
+      [unknown "t" "Task" [path [r "project" "Project"] "p",
+         exists' [unknown "c1" "Comment" [path [r "task" "Task"] "t"]],
+         exists' [unknown "c2" "Comment" [path [r "task" "Task"] "t"]]]]
+      (fact "t")
+    givens := [("p", 0)]
+    graph := [⟨0, "Project", []⟩, ⟨1, "Task", [("project", 0)]⟩, ⟨2, "Comment", [("task", 1)]⟩,
+      ⟨3, "Task", [("project", 0)]⟩] },
   { name := "nested-level-reordered"
     description := "A group's items unless reviewed by a review that has a comment and an unretracted note, the two written in either order (jinaga-spec#156, from the review of T7: a reordering below the top level). The restoration's level holds two matches that do not name each other. Cut at what the retraction depends on, its excluding feed holds the note, not the comment, in either order of the level, so the reorderings that reverse that level keep the dependent keys. Cut as written, it holds the comment only when the comment is written first."
     source := "jinaga/jinaga-spec#156"

@@ -76,7 +76,9 @@ as written, of each of its feedable writings (`Rule.writingFeeds`). Each
 dependent feed of a read apart has the key of a feed cut as written of some
 writing apart that reorders the read (`dependentFeeds_written`, theorem 5).
 That writing need not be one a rule's feeds are cut from: `isFeedable` can
-drop it (vector `dependent-unestablished-writing`). A read's feeds are cut
+drop it (vector `dependent-unestablished-writing`); a candidate rule side
+cut from the rule's own dependent cut holds each joined one
+(`Rule.dependentShares_read`, `docs/tiers.md`, T13). A read's feeds are cut
 as written until `dependentFeeds` has the theorems `buildFeeds` has
 (`docs/tiers.md`, T12).
 -/

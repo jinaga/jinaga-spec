@@ -69,15 +69,14 @@ theorem Specification.SameFeed.correspondences {e f' f : Specification} (hs : e.
 
 /-! ## The established set -/
 
-/-- **The established set** (jinaga-spec#134): every established feed is a
-canonical writing feed of the rule; every canonical writing feed is one
-established feed (`Specification.SameFeed`); and no two established feeds are
-one. A writing feed that is not canonical corresponds to no feed. -/
-theorem Rule.established_spec (R : Rule) :
-    (∀ e ∈ R.established, e ∈ R.writingFeeds ∧ e.canonical = true) ∧
-      (∀ f ∈ R.writingFeeds, f.canonical = true → ∃ e ∈ R.established, e.SameFeed f) ∧
-      R.established.Pairwise fun e e' => ¬e.SameFeed e' := by
-  have hmem : ∀ e ∈ R.established, e ∈ R.writingFeeds ∧ e.canonical = true := fun e he =>
+/-- **The established set of a list of feeds**: each is a canonical feed of
+the list; each canonical feed of the list is one of them
+(`Specification.SameFeed`); and no two are one. -/
+theorem establish_spec (fs : List Specification) :
+    (∀ e ∈ establish fs, e ∈ fs ∧ e.canonical = true) ∧
+      (∀ f ∈ fs, f.canonical = true → ∃ e ∈ establish fs, e.SameFeed f) ∧
+      (establish fs).Pairwise fun e e' => ¬e.SameFeed e' := by
+  have hmem : ∀ e ∈ establish fs, e ∈ fs ∧ e.canonical = true := fun e he =>
     List.mem_filter.1 (mem_of_mem_firstOfKeys he)
   refine ⟨hmem, fun f hf hc => ?_, ?_⟩
   · rcases firstOfKeys_complete (key := Specification.feedKey) (seen := []) (List.mem_filter.2 ⟨hf, hc⟩) with
@@ -86,6 +85,16 @@ theorem Rule.established_spec (R : Rule) :
     · exact ⟨e, he, (Specification.feedKey_eq_iff (hmem e he).2 hc).1 hk⟩
   · exact (firstOfKeys_distinct (key := Specification.feedKey)).2.imp_of_mem fun he he' hk hs =>
       hk ((Specification.feedKey_eq_iff (hmem _ he).2 (hmem _ he').2).2 hs)
+
+/-- **The established set** (jinaga-spec#134): every established feed is a
+canonical writing feed of the rule; every canonical writing feed is one
+established feed (`Specification.SameFeed`); and no two established feeds are
+one. A writing feed that is not canonical corresponds to no feed. -/
+theorem Rule.established_spec (R : Rule) :
+    (∀ e ∈ R.established, e ∈ R.writingFeeds ∧ e.canonical = true) ∧
+      (∀ f ∈ R.writingFeeds, f.canonical = true → ∃ e ∈ R.established, e.SameFeed f) ∧
+      R.established.Pairwise fun e e' => ¬e.SameFeed e' :=
+  establish_spec R.writingFeeds
 
 /-! ## The counts check -/
 
@@ -194,11 +203,15 @@ theorem histogramsAgree_of_correspondence {f e : Specification} {γ : List (Name
 
 /-- **No pre-check refuses a correspondence**: an established feed the
 requested feed corresponds to is a candidate. -/
-theorem Rule.mem_candidates {R : Rule} {f e : Specification} {γ : List (Name × Name)} (he : e ∈ R.established)
-    (hγ : γ ∈ f.correspondences e) : e ∈ R.candidates f :=
+theorem mem_candidatesIn {es : List Specification} {f e : Specification} {γ : List (Name × Name)} (he : e ∈ es)
+    (hγ : γ ∈ f.correspondences e) : e ∈ candidatesIn es f :=
   List.mem_filter.2 ⟨he, by
     simp only [countsAgree_of_correspondence hγ, size_of_correspondence hγ, histogramsAgree_of_correspondence hγ,
       decide_true, Bool.and_self]⟩
+
+theorem Rule.mem_candidates {R : Rule} {f e : Specification} {γ : List (Name × Name)} (he : e ∈ R.established)
+    (hγ : γ ∈ f.correspondences e) : e ∈ R.candidates f :=
+  mem_candidatesIn he hγ
 
 /-- **A feed larger than every established feed is refused by the counts
 check**: no established feed is left to compute a correspondence to, so the
@@ -256,17 +269,22 @@ theorem Rule.request_cost (R : Rule) (f : Specification) :
 
 /-! ## Admission -/
 
-/-- **The correspondences a request finds**, to the established feeds the
-pre-checks leave, are exactly those to every writing feed of the rule. -/
-theorem Rule.correspondences_candidates {R : Rule} {f : Specification} {γ : List (Name × Name)} :
-    (∃ e ∈ R.candidates f, γ ∈ f.correspondences e) ↔ ∃ f' ∈ R.writingFeeds, γ ∈ f.correspondences f' := by
+/-- **The correspondences a request finds**, to the established feeds of
+`fs` the pre-checks leave, are exactly those to every feed of `fs`. -/
+theorem correspondences_candidatesIn {fs : List Specification} {f : Specification} {γ : List (Name × Name)} :
+    (∃ e ∈ candidatesIn (establish fs) f, γ ∈ f.correspondences e) ↔ ∃ f' ∈ fs, γ ∈ f.correspondences f' := by
   constructor
   · rintro ⟨e, he, hγ⟩
-    exact ⟨e, ((Rule.established_spec R).1 e (List.mem_filter.1 he).1).1, hγ⟩
+    exact ⟨e, ((establish_spec fs).1 e (List.mem_filter.1 he).1).1, hγ⟩
   · rintro ⟨f', hf', hγ⟩
-    obtain ⟨e, he, hs⟩ := (Rule.established_spec R).2.1 f' hf' (mem_correspondences.1 hγ).2.1
+    obtain ⟨e, he, hs⟩ := (establish_spec fs).2.1 f' hf' (mem_correspondences.1 hγ).2.1
     have hγ' := hs.correspondences hγ
-    exact ⟨e, Rule.mem_candidates he hγ', hγ'⟩
+    exact ⟨e, mem_candidatesIn he hγ', hγ'⟩
+
+/-- `correspondences_candidatesIn` for a rule: those to every writing feed. -/
+theorem Rule.correspondences_candidates {R : Rule} {f : Specification} {γ : List (Name × Name)} :
+    (∃ e ∈ R.candidates f, γ ∈ f.correspondences e) ↔ ∃ f' ∈ R.writingFeeds, γ ∈ f.correspondences f' :=
+  correspondences_candidatesIn
 
 /-- **The assignments a request tries** are exactly those of every
 correspondence, every `γ`, of the feed to every writing feed of the rule. -/
@@ -306,18 +324,24 @@ theorem Rule.covers_iff_equiv {R : Rule} {u : Option User} {f : Proof} {g : Grap
   · rintro ⟨f', hf', γ, ⟨h1, h2, hb, hq⟩, hn⟩; exact ⟨f', hf', h1, h2, γ, hb, hq, hn⟩
   · rintro ⟨f', hf', h1, h2, γ, hb, hq, hn⟩; exact ⟨f', hf', γ, ⟨h1, h2, hb, hq⟩, hn⟩
 
-/-- The shape test: some writing feed of the rule is one with `f`. -/
-theorem Rule.shares_iff {R : Rule} {f : Specification} :
-    R.shares f = true ↔ ∃ f' ∈ R.writingFeeds, f.equivalent f' = true := by
-  simp only [Rule.shares, List.any_eq_true, Specification.equivalent, requestCorrespondences_eq, Bool.not_eq_eq_eq_not, Bool.not_true,
-    List.isEmpty_eq_false_iff_exists_mem]
+/-- The shape test over the established feeds of `fs`: some feed of `fs` is
+one with `f`. -/
+theorem sharesIn_establish_iff {fs : List Specification} {f : Specification} :
+    sharesIn (establish fs) f = true ↔ ∃ f' ∈ fs, f.equivalent f' = true := by
+  simp only [sharesIn, List.any_eq_true, Specification.equivalent, requestCorrespondences_eq, Bool.not_eq_eq_eq_not,
+    Bool.not_true, List.isEmpty_eq_false_iff_exists_mem]
   constructor
   · rintro ⟨e, he, γ, hγ⟩
-    obtain ⟨f', hf', hγ⟩ := Rule.correspondences_candidates.1 ⟨e, he, hγ⟩
+    obtain ⟨f', hf', hγ⟩ := correspondences_candidatesIn.1 ⟨e, he, hγ⟩
     exact ⟨f', hf', γ, hγ⟩
   · rintro ⟨f', hf', γ, hγ⟩
-    obtain ⟨e, he, hγ⟩ := Rule.correspondences_candidates.2 ⟨f', hf', hγ⟩
+    obtain ⟨e, he, hγ⟩ := correspondences_candidatesIn.2 ⟨f', hf', hγ⟩
     exact ⟨e, he, γ, hγ⟩
+
+/-- The shape test: some writing feed of the rule is one with `f`. -/
+theorem Rule.shares_iff {R : Rule} {f : Specification} :
+    R.shares f = true ↔ ∃ f' ∈ R.writingFeeds, f.equivalent f' = true :=
+  sharesIn_establish_iff
 
 /-- **The distribution check over the established feeds**
 (`Policy.distributes`, the fact read and the feed endpoint): the proof has a

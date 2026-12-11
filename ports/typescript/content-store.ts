@@ -62,6 +62,8 @@ import { candidates, establish, lazyRequest, requestCorrespondences } from "./es
 import { descendants, isConnectedDeep, isJoined, isWellFormed } from "./well-formed.ts";
 import { isRootedDeep, normalize, writings } from "./writings.ts";
 import type { Specification } from "./well-formed.ts";
+import { withDistinctLabels } from "./distinct-labels.ts";
+import { dependentFeedsOf } from "./feed-builder.ts";
 
 export type FactId = number;
 export type User = number;
@@ -204,6 +206,15 @@ export const writingFeeds = (rule: Rule): Specification[] => {
     if (!fs) writingFeedsCache.set(rule, fs = connectedWritings(rule).flatMap(writtenFeeds));
     return fs;
 };
+
+/**
+ * A candidate, not yet served (jinaga-spec#165 T13): the rule's dependent
+ * feeds (`Rule.dependentFeeds`), its share specification collapsed, cut at
+ * what each condition depends on, each feed kept when it is joined. No
+ * writing is enumerated, and a product costs only that feed.
+ */
+export const ruleDependentFeeds = (rule: Rule): Specification[] =>
+    dependentFeedsOf(withDistinctLabels(collapsed(rule.share))).filter(f => isJoined(f));
 
 /**
  * The rule's established feeds (`Rule.established`, jinaga-spec#134): one

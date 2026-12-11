@@ -1816,7 +1816,13 @@ def establishedVector (c : EstablishedCase) (m : EstablishedMutant := {}) : Json
         (if c.dependentRead then
           let ds := dependentFeeds (withDistinctLabels s.collapsed)
           [("dependentReadFeedsText", Json.arr (ds.map fun f => Json.str (describeSpecification f)).toArray),
-            ("dependentReadAdmitted", Json.bool (m.admitRead est (shared est) ds).1)] else []) ++
+            ("dependentReadAdmitted", Json.bool (m.admitRead est (shared est) ds).1)] ++
+          -- The rule cut at what each condition depends on too (jinaga-spec#165 T13).
+          (if c.dependentRule then
+            let dest := m.establish c.rule.dependentFeeds
+            [("dependentEstablishedFeeds", Json.arr (dest.map specificationToJson).toArray),
+              ("dependentRuleReadAdmitted", Json.bool (m.admitRead dest (shared dest) ds).1)] else [])
+          else []) ++
         renamed s
   let readAdmitted (est : List Specification) : List Bool := c.read.toList.map fun s =>
     (m.admitRead est (shared est) (m.readFeeds s)).1

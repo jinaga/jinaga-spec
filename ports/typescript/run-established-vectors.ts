@@ -37,7 +37,7 @@ import { bijections, canon, canonical, correspondences, eraseDups, equivalent, f
 import { descendants, isWellFormed } from "./well-formed.ts";
 import type { Form, Pairs } from "./canonical.ts";
 import { collapsed, specificationFeeds, writtenFeeds } from "./content-proof.ts";
-import { connectedWritings, everyFeed, isConnectable, isFeedable, isKeyRunnable, writingFeeds } from "./content-store.ts";
+import { connectedWritings, everyFeed, isConnectable, isFeedable, isKeyRunnable, ruleDependentFeeds, writingFeeds } from "./content-store.ts";
 import type { Rule } from "./content-store.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { dependentFeedsOf } from "./feed-builder.ts";
@@ -273,6 +273,15 @@ function run(m: Mutant, v: any, loaded?: Specification[]) {
         // Cut at what each condition depends on (jinaga-spec#156).
         if (v.dependentReadAdmitted !== undefined)
             out.dependentReadAdmitted = m.admitRead(est, shared, dependentFeedsOf(withDistinctLabels(collapsed(v.read))))[0];
+        // The rule cut at what each condition depends on too (jinaga-spec#165 T13).
+        if (v.dependentRuleReadAdmitted !== undefined) {
+            const dest = establish(ruleDependentFeeds({ share: v.share, user: null } as any));
+            const dshared = (f: Specification) => answer(m, dest, f).correspondences.length > 0;
+            Object.assign(out, {
+                dependentEstablishedFeeds: asJson(dest),
+                dependentRuleReadAdmitted: m.admitRead(dest, dshared, dependentFeedsOf(withDistinctLabels(collapsed(v.read))))[0],
+            });
+        }
     }
     return { out, est };
 }
