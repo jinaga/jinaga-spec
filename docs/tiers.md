@@ -25,7 +25,8 @@ tier accepts.
 | T6 | **Forks** (`isForked`, `JinagaSpec/ContextChain.lean`) | T5 with clause 1 widened: every later match of a level joins some match in scope, an earlier match of its level or, in a condition or a child, a match of its context, never only a given, and may also join anything in scope; an existential condition's first match joins its host, and the condition may name the earlier matches of its host's level (the key gate). Feeds cut as written; they can depend on the order of a level's matches too. No cost gate: the excess of the written cut is measured, not refused. | Proved (below): no feed cut as written and no level is a product, in every writing that keeps it forked; the feeds cover the read. |
 | T7 | **Dependent cut** (`dependentFeeds`, `JinagaSpec/Feeds.lean`) | Not a new check: every read apart, each excluding feed cut at what its condition depends on (`Cut`) instead of as written. | Proved (below): every writing apart that only reorders (`Specification.Reorders`) has related dependent feeds, and the same keys when they are canonical. Cover and linkage: T8. |
 | T8 | **Dependent cut covers** (`dependentFeeds_cover`, `JinagaSpec/Proofs/DependentCover.lean`) | Not a new check: T7's cut, every read apart. | Proved (below): the dependent feeds cover the read under `feeds_cover`'s hypotheses, and no dependent feed of a tier apart is a product. T8 did not prove canonicity of the dependent feeds, theorem 5 or the other feed theorems for this cut; T9 has since proved canonicity, T10 deferral, T11 the page and T12 theorem 5. |
-| T16 | **Own-paths cut** (`ownFeeds`, `JinagaSpec/Feeds.lean`), a candidate | Not a new check, and not production: each excluding feed cut at what its condition's own paths need (`Cut.ownFeed`), not at everything its host needs through its other conditions. | Proved (below): cover under `dependentFeeds_cover`'s hypotheses, canonicity, labels once, no product in a tier. Theorem 5 fails, by design. T7, T10, T11 and the rule side screened, not proved. Admits team alerts. |
+| T16 | **Own-paths cut** (`ownFeeds`, `JinagaSpec/Feeds.lean`), a candidate | Not a new check, and not production: each excluding feed cut at what its condition's own paths need (`Cut.ownFeed`), not at everything its host needs through its other conditions. | Proved (below): cover under `dependentFeeds_cover`'s hypotheses, canonicity, labels once, no product in a tier. Theorem 5 fails, by design. T7, T10, T11 and the rule side screened, not proved (T17 has since proved each, deferral in the forms that hold). Admits team alerts. |
+| T17 | **The own-paths cut's guarantees** (`Proofs/DependentPage.lean`) | Not a new check: T16's cut. | Proved (below): the page (`ownFeeds_local`), with the dependent cut's as a corollary of one generic theorem (`cutFeeds_local`); deferral of what a feed binds (`ownFeeds_defer`) and positionally of a hosted read (`cutFeeds_defer_hosted`); the order statement (`ownFeeds_reorders`, `ownReadKeys_reorders`, from `cutFeeds_reorders`); the rule side (`Rule.ownShares_read_reorders`, from `Rule.sharesBy_read_reorders`). False: deferral in the dependency form (`own-defer-through-a-sibling-condition`). Lost: a match needing an excluded one only through a negative condition is sent, hosted or not (`own-defer-hosted-deleted-folder`). The maintainer decided that withholding the details of an excluded entity is a requirement, so the own cut stays a candidate, not fit to switch; its generic proofs remain. |
 
 Each later stage widens the one before; the expression record below says how
 many specifications each would accept, measured with the phase-0
@@ -3296,14 +3297,207 @@ unchanged.
 
 ### What remains open
 
-* T7, T10, T11 and the rule side for the own cut (above).
-* Whether to switch: the own cut gains team alerts and loses theorem 5,
-  the bridge to jinaga.js's cut. Switching needs jinaga.js and
-  jinaga-server to cut the same way, or a replacement for theorem 5.
+* T7, T10, T11 and the rule side for the own cut (above). T17 has since
+  proved each: the page (T11), deferral in the forms that hold (T10), the
+  order statement (T7) and the rule side. It also found what the own cut
+  loses: it sends the facts of a match for an excluded match it needs only
+  through a negative condition (`own-defer-hosted-deleted-folder`).
+* Whether to switch: decided, no (T17, "Lost"). Withholding the details of
+  an excluded entity is a requirement, which the own cut breaks. Before
+  that decision the trade was team alerts against theorem 5, the bridge to
+  jinaga.js's cut.
 * Conditions that name a given and not their host (above) can make an own
   feed a product where the dependent one is joined, on the unplaced form.
   On the placed feed form none of the 5 found does; that placement always
   joins them is not proved.
+
+## T17: the own-paths cut's guarantees
+
+T16 proved cover for the own-paths cut and screened the rest. T17 proves
+what production would need to switch to it, in the order the switch needs
+them: the page, which `page_local` (`Proofs/Noninterference.lean`) reads
+through `dependentFeeds_local`; deferral; the order statement; and the rule
+side. Production is not switched: `Specification.feeds` and `Rule.cut` still
+cut by `dependentFeeds`.
+
+### The page (`Proofs/DependentPage.lean`)
+
+* `cutFeeds_local (hdep : dep ≠ .written)`: under `dependentFeeds_local`'s
+  hypotheses exactly (descendants `WellFormed` and `RootedMatches`, `Fresh g
+  B`, `Settled B env`, every fact the feeds of the renamed read deliver on
+  `g ++ B` outside `B`), each feed of `buildFeedsBy dep (withDistinctLabels
+  s)` has on `g` the solutions it has on `g ++ B`.
+  `cutFeeds_local_distinct` is the same for a read whose descendants each
+  declare a label once. `dependentFeeds_local`,
+  `dependentFeeds_local_distinct` and `ownFeeds_local` are one-line
+  corollaries, so `page_local` is unchanged and needs nothing more to read
+  the own cut. No new hypothesis, so no new check.
+* The argument is T11's, over a seed. An excluding feed is its cut's feed at
+  a seed (`cutAt_seedOf`, `Cutting.seedOf`): the unit for the dependent cut,
+  `Cut.seed` for the own cut. The walk of a unit is backed after what a
+  seed `S` keeps (`unit_backs`), provided `S` needs what the seed of each
+  excluding feed it holds needs. For the blocks a level hands on, `S` is
+  the unit, and a seed needs only what its unit needs, of the matches
+  before it (`seedOf_needs`, through `used_level`: flattening uses no label
+  the level did not). For an excluding feed, `S` is its own seed, and the
+  seed of each state it holds has fewer conditions (`seedOf_needs_mono`):
+  the states a held state holds are held too (closure (a),
+  `trips_closed`). `needed_mono` and `keep_mono` carry "needs no more" to
+  what each cut keeps.
+* `LevelCtx.unit`, which T16 proved by cases on the cut, is now one proof
+  through `cutAt_seedOf`, `used_seedOf` and `declared_seedOf`.
+
+### Deferral (`Proofs/DependentDefer.lean`)
+
+* **False: the dependency form.** `dependentFeeds_defer` says that a
+  dependent feed binding a label of a top-level match `x` that needs `m`
+  passes `m`'s negative conditions at each tuple. Of the own cut this fails,
+  on `own-defer-through-a-sibling-condition` (new feed vector, five facts): a
+  document `d` needs the folder `a` only through its link condition, and
+  the folder's freeze names only the group, so the read is not hosted. The
+  removal's excluding feed, cut at its own paths, is {d, x}: it binds `d`
+  and no folder, and with the group frozen its tuple fails the freeze. The
+  dependent cut's is {a !z, d, x}. The own feed sends the document and its
+  removal while every folder is excluded; the dependent cut withholds them
+  (below, "Lost"). The vector's check (`dependencyHolds`) asserts that the
+  form holds of `dependentFeeds` and fails of `ownFeeds`, and that the form
+  below holds.
+* **Proved: deferral of what a feed binds.** `ownFeeds_defer`, under
+  `dependentFeeds_defer`'s hypotheses (descendants well formed and declaring
+  each label once): a feed that binds a label of `m` and of a later
+  top-level match passes `m`'s negative conditions at each tuple. Both cuts
+  read it from one theorem, `cutFeeds_keeps (dep ≠ .written)`, whose
+  premise is "binds a label of `m`, or, for the dependent cut, `x` needs
+  `m`". `dependentFeeds_keeps` and so `dependentFeeds_defer` are its
+  corollaries. The proof is T10's, with an excluding feed's blocks those
+  its seed needs (`excluding_prefix`, `cut_feedAt`). The dependent cut's
+  extra premise is still discharged by `needs_closed`: the seed is the unit.
+* **Proved: the positional form of a hosted read.** `cutFeeds_defer_hosted`
+  (hosted descendants, the environment binding only the givens) needs only
+  the generic premise, so it holds of both cuts. `dependentFeeds_defer_hosted`
+  and `ownFeeds_defer_hosted` are corollaries, and `ownFeeds_defer_tier` and
+  `ownFeeds_defer_hosted_renamed` follow as their dependent namesakes do,
+  and `ownFeeds_defer_renamed` as `dependentFeeds_defer_renamed` does: the
+  read the port cuts.
+* **Lost: withholding a match that needs an excluded one only through a
+  negative condition.** On `own-defer-hosted-deleted-folder` (new feed
+  vector, from the review) the folder's condition is a deletion naming the
+  folder, so the read is hosted (`isHostedDeep`). The only folder is
+  deleted and the read has no result. The dependent cut delivers the
+  folder and its deletion, [1, 2]; the own cut delivers [1, 2, 3, 4], the
+  document of the deleted folder and its removal, through {d, x}. Every
+  form of deferral proved, and even the dependency form, holds of the own
+  feeds there, vacuously: no tuple of {d, x} binds `a`, so the deletion is
+  never evaluated against it. So when `x` needs `m` only through a negative
+  condition, the own cut sends the facts of `x` for an excluded `m`, on
+  hosted and non-hosted reads alike, and the dependent cut withholds them.
+  It is the same mechanism that joins team alerts: the own cut leaves out of
+  a condition's excluding feed what the host needs only through another
+  condition. `check-feeds mutants` asserts the vector's deliveries and the
+  vacuous deferral.
+* **Decided: withholding is a requirement** (the maintainer, on review of
+  this tier). A feed must not deliver the facts a read reaches only through
+  an entity it excludes, for three reasons:
+  1. *It controls information distribution.* A negative condition is how a
+     specification or a distribution rule revokes or narrows access. A feed
+     must not deliver facts that the specification reaches only through an
+     entity it excludes, and a rule's feeds must not either.
+  2. *It makes purges invisible.* Under jinaga-spec#20's design a read
+     complies when each purge-root label carries the purge condition as a
+     negative condition: the guard excludes the root before anything below
+     it is reached. A feed that drops the guard delivers the root's
+     descendants, so what it delivers depends on whether the purge ran, and
+     it can resend purged facts to a peer that already purged them.
+  3. *It limits the load on clients and other replicas*, which forward what
+     they hold.
+  So the own-paths cut stays a candidate and is not fit to switch as it
+  stands; team alerts need another way to be joined. Its generic proofs
+  (`cutFeeds_local`, `cutFeeds_keeps`, `cutFeeds_defer_hosted`,
+  `cutFeeds_reorders`, `Rule.sharesBy_read_reorders`) remain: the dependent
+  cut's theorems are their corollaries. Every deferral statement proved
+  holds of the own feeds on both vectors, so none of them states the
+  requirement; T18 states it as a theorem.
+
+### The order statement (`Proofs/DependentFeeds.lean`)
+
+* `cutFeeds_reorders (hdep : dep ≠ .written)`: under
+  `dependentFeeds_reorders`' hypotheses (`s.Apart`, `t.Apart`,
+  `s.Reorders t`), each feed of `buildFeedsBy dep s` has a partner in
+  `buildFeedsBy dep t` of the same givens, related by `LevelRel id`.
+  `cutReadKeys_reorders` gives the same read keys, as sets.
+  `dependentFeeds_reorders`, `dependentReadKeys_reorders`,
+  `ownFeeds_reorders` and `ownReadKeys_reorders` are one-line corollaries.
+  No new hypothesis, so no new check.
+* The argument is T7's, with the unit replaced by its seed. T7 showed that
+  a unit and its writing keep the blocks of the same units, because they
+  need the same matches before them (`needed_corr_imp`). The own cut keeps
+  the blocks its seed needs, and the seed is not in the level. So the seed
+  stands in for its unit: replacing a unit by its seed keeps every match
+  naming only matches before it (`noForward_seedOf`, since a seed needs only
+  what its unit needs of matches it does not declare, `seedOf_needs`), and
+  the seeds of a unit and of its writing, at conditions written again, are
+  written again (`rm_seedOf`). `needed_seedOf_corr` follows from
+  `needed_corr_imp` on the level with the seed in place of its unit, which
+  now asks only that each match of one level have a partner in the other,
+  not a correspondence of the two. `exclusions_corr`, `levelFeeds_corr` and
+  `projectionFeeds_corr` take the cut as a parameter and moved to
+  `Proofs/DependentFeeds.lean`, after the seeds.
+
+### The rule side (`Proofs/DependentRule.lean`)
+
+* `Rule.feedsBy dep R`: the joined feeds of the share's feed form cut by
+  `dep`, none when the share cannot be cut. `Rule.feeds` is
+  `Rule.feedsBy .dependent` by definition (`Rule.feedsBy_dependent`), and
+  the established vectors' `ownReadAdmitted` now reads `Rule.feedsBy .own`
+  (`ownEstablished`, `ContentMutants.lean`), so the vectors, the screen and
+  the theorem name one rule.
+* `Rule.sharesBy_read_reorders (hdep : dep ≠ .written)`: under
+  `Rule.shares_read_reorders`' hypotheses exactly (a cuttable rule whose
+  placed, erased, collapsed share reorders the read's so formed; the read's
+  descendants well formed, its givens named once), every joined feed of
+  the read cut by `dep` is shared by the rule's feeds so cut. Its steps are
+  generic too: `Rule.sharesBy_read` (one form, no reordering),
+  `Specification.feedsBy_reorders` (from `cutFeeds_reorders`) and
+  `Specification.feedsBy_canonical`. `Rule.shares_read`,
+  `Specification.feeds_reorders`, `Specification.feeds_canonical` and
+  `Rule.shares_read_reorders` are now one-line corollaries, their statements
+  unchanged; `Rule.ownShares_read` and `Rule.ownShares_read_reorders` are
+  the own cut's. No new hypothesis, so no new check.
+* Not proved for either cut: a rule whose share is the read with its
+  unknowns renamed, and the policy statements (`Policy.shares_read`,
+  `Policy.shares_bound`), which read the proof's feeds through
+  `Specification.feeds`, the dependent cut's. `check-feeds mutants` now
+  checks the own cut's rule side on the same rules as the dependent one's,
+  renamed ones included (`ruleSideCatches` with the read cut by `ownFeeds`):
+  it holds on every feed case.
+
+### The screen
+
+`check-feeds mutants` screened `ownFeeds` against every statement of
+`depCaseFails` but theorem 5. It now screens only those not proved of it
+(`ownUnproved`): cover, canonicity and antitone were already proved for
+every cut but the written one (T16, and `buildFeedsBy_feedShape` with
+`feed_antitone`), and the page, deferral and the read keys of an order
+apart are now (a tuple that binds an excluded entity, as `violationsOn`
+counts it, binds a label of it, so `ownFeeds_defer` covers the screen's
+`defer`, which therefore does not see the loss above; `ownReadKeys_reorders` covers `readKeys`, whose check is the
+theorem's hypotheses). The feed keys of the other order, each read renamed
+(`reorder`), stay screened: renaming is not in the order statement, for
+either cut (T7). So does theorem 5, which fails exactly on `ownUnwritten`. The mutant families still use every
+statement, so each own-paths mutant is caught as before (4 of 4).
+`check-feeds mutants` took 59.1 s, against 58.4 s before, on the same
+machine: the page checks of `ownFeeds` were a small part of it.
+
+### The hypotheses and their checks
+
+No new hypothesis: `cutFeeds_local` and `ownFeeds_local` take
+`dependentFeeds_local`'s (`isWellFormedDeep`, `isRootedDeep`), the order
+statements T7's (`isApart`), the rule side T15's (`Rule.isCuttable`,
+`isReorderOf`, `isWellFormedDeep`, distinct givens), and the deferral theorems take those of their
+dependent namesakes (`isWellFormedDeep`, `isDistinctLabelsDeep`, and for
+the positional form `isHostedDeep` or `isTierBy`), each with its check, port
+and negative vector as for `feeds_local` and T10. `Fresh`, `Settled` and the
+delivered-outside hypothesis describe the replica, not the input.
 
 ## The expression record
 

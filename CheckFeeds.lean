@@ -193,6 +193,22 @@ def positionalHolds (s : Specification) (G : Graph) (env : Env) (feeds : List Sp
         !(names (flatten (d.matchList.drop (i + 1)))).any (names f.matchList).contains ||
           (evalMatches G env f.matchList).all fun τ => (negativesOf (d.matchList.drop i |>.take 1)).all (passes τ)
 
+/-- `dependentFeeds_defer`'s conclusion, and with `bindsM` `ownFeeds_defer`'s:
+each feed binds only labels of some descendant and, wherever it binds a label
+of a top-level match `x` that needs `m` (and, with `bindsM`, a label of `m`),
+each of its tuples passes `m`'s negative conditions. -/
+def dependencyHolds (bindsM : Bool) (s : Specification) (G : Graph) (env : Env) (feeds : List Specification) : Bool :=
+  let passes := fun (τ : Env) (ns : List Match) => (evalMatches G τ (level ns)).isEmpty ||
+    (evalMatches G τ (level ns)).any fun x => (negativesOf ns).any fun ns' => !(evalMatches G x (level ns')).isEmpty
+  feeds.all fun f => s.descendants.any fun d =>
+    let ms := d.matchList
+    let binds := fun (x : Match) => (names (flatten [x])).any (names f.matchList).contains
+    (names f.matchList).all (declaredMatches ms).contains &&
+      (List.range ms.length).all fun i => (List.range ms.length).all fun j =>
+        !(i < j && (needed ms[j]! (ms.take j)).any (·.unknown.name == ms[i]!.unknown.name) && binds ms[j]! &&
+          (!bindsM || binds ms[i]!)) ||
+          (evalMatches G env f.matchList).all fun τ => (negativesOf [ms[i]!]).all (passes τ)
+
 /-- The vectors on which the positional deferral `feeds_defer` proves of
 `buildFeeds` fails of `dependentFeeds` (`docs/findings.md`, T10), each with the
 labels other than the givens its environment binds. The first is not hosted
@@ -554,20 +570,24 @@ def writtenKeys (s : Specification) : List (List Label × List Nat) :=
 other order (`reordered`) have feeds of different keys (`reorder`), or an
 order apart other read keys (`readKeys`); or one of its feeds has the key of
 no feed of a writing of the read (`written`, theorem 5). -/
-def depCaseFails (mu : DepMutant) (c : FeedCase) : List String :=
+def depCaseFails (mu : DepMutant) (c : FeedCase) (only : String → Bool := fun _ => true) : List String :=
   let fs := dependentWith mu c.spec
   let delivered := fun G => fs.flatMap fun f => (f.tuples G c.env).flatten
   let all := c.graph.map (·.id)
   let keys := fun s => (dependentWith mu (withDistinctLabels s)).map Specification.feedKey
-  [("cover", [[], all].any (fun extra => !coverHolds c.spec c.graph c.env (delivered c.graph) extra)),
-    ("page", (pageExtras c.spec c.graph c.env (delivered c.graph)).any (!pageHolds fs c.spec c.graph c.env (delivered c.graph) ·)),
-    ("defer", deferViolations c.spec c.graph c.env fs > 0),
-    ("antitone", (List.range c.graph.length).any (fun k => fs.any fun f => !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env)),
-    ("canonical", c.spec.isApart && fs.any (!·.canonical)),
-    ("reorder", c.reordered.any fun t => !sameSet (keys c.spec) (keys t)),
-    ("readKeys", c.spec.isApart && c.spec.reorderings.any fun t => t.isApart &&
+  let checks : List (String × (Unit → Bool)) :=
+    [("cover", fun _ => [[], all].any (fun extra => !coverHolds c.spec c.graph c.env (delivered c.graph) extra)),
+    ("page", fun _ => (pageExtras c.spec c.graph c.env (delivered c.graph)).any
+      (!pageHolds fs c.spec c.graph c.env (delivered c.graph) ·)),
+    ("defer", fun _ => deferViolations c.spec c.graph c.env fs > 0),
+    ("antitone", fun _ => (List.range c.graph.length).any (fun k => fs.any fun f =>
+      !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env)),
+    ("canonical", fun _ => c.spec.isApart && fs.any (!·.canonical)),
+    ("reorder", fun _ => c.reordered.any fun t => !sameSet (keys c.spec) (keys t)),
+    ("readKeys", fun _ => c.spec.isApart && c.spec.reorderings.any fun t => t.isApart &&
       !sameSet ((dependentWith mu c.spec).map Specification.readKey) ((dependentWith mu t).map Specification.readKey)),
-    ("written", fs.any fun f => !(writtenKeys c.spec).contains f.feedKey)].filterMap fun (n, b) => if b then some n else none
+    ("written", fun _ => fs.any fun f => !(writtenKeys c.spec).contains f.feedKey)]
+  checks.filterMap fun (n, b) => if only n && b () then some n else none
 
 /-- A feed case catches a dependent mutant when one of the statements fails on
 it (`depCaseFails`). -/
@@ -576,7 +596,19 @@ def depCaseCatches (mu : DepMutant) (c : FeedCase) : Bool := !(depCaseFails mu c
 /-- The feed vectors on which the own-paths cut fails theorem 5: a feed it
 cuts is a feed of no writing of the read cut as written (jinaga-spec#165 T16,
 `docs/tiers.md`). -/
-def ownUnwritten : List String := ["documents-unless-linked", "own-paths-team-alerts"]
+def ownUnwritten : List String := ["documents-unless-linked", "own-paths-team-alerts", "own-defer-through-a-sibling-condition",
+  "own-defer-hosted-deleted-folder"]
+
+/-- The statements of `depCaseFails` not proved of the own-paths cut, which
+`check-feeds mutants` screens `ownFeeds` against. Cover, canonicity and
+antitone are proved for every cut but the written one (T16); the page
+(`cutFeeds_local`, T17), deferral of what a feed binds (`ownFeeds_defer`,
+T17: a tuple that binds an excluded entity, as `violationsOn` counts, binds a
+label of it) and the read keys of an order apart (`ownReadKeys_reorders`,
+T17) too. The feed keys of the other order, each renamed (`reorder`), stay
+screened: renaming is not in the order statement, as for the dependent cut.
+Theorem 5 is false of it (`ownUnwritten`). -/
+def ownUnproved : List String := ["reorder", "written"]
 
 /-- A feed case catches an own-paths mutant when a statement the own-paths
 cut keeps fails of it: any of `depCaseFails` but theorem 5. -/
@@ -902,10 +934,14 @@ def ruleSideMutants : List (String × (Specification → List Specification)) :=
 /-- A rule side caught on the read `s` and the rule that shares it, its share
 `r`: the statement of `Rule.shares_read` fails (a joined, canonical feed of
 the read that no established feed shares), or that of
-`Rule.established_spec` (an established feed that is not joined). -/
-def ruleSideCatches (mu : Specification → List Specification) (s r : Specification) : Bool :=
+`Rule.established_spec` (an established feed that is not joined). The read's
+feeds are its feed form's, cut as `Specification.feeds` cuts unless `cut`
+says otherwise. -/
+def ruleSideCatches (mu : Specification → List Specification) (s r : Specification)
+    (cut : Specification → List Specification := dependentFeeds) : Bool :=
   let est := establish (mu r)
-  (s.feedForm.feeds.any fun f => isJoined f && f.canonical && !sharesIn est f) || est.any (!isJoined ·)
+  ((cut (withDistinctLabels s.feedForm)).any fun f => isJoined f && f.canonical && !sharesIn est f) ||
+    est.any (!isJoined ·)
 
 /-- The product-free, bridged feed vectors whose other writing gets
 `placedFeeds` of other keys: option B's dependent cut reads which end a path
@@ -947,6 +983,26 @@ def mutantsOnCases : IO UInt32 := do
   for c in cases.filter (·.name == "dependent-positional-deferral-hosted") do
     unless isHostedDeep c.spec && !isForked c.spec && positionalHolds c.spec c.graph c.env (dependentFeeds c.spec) do
       throw <| IO.userError s!"{c.name} is not a hosted read outside the tiers on which the positional deferral holds"
+  -- The dependency form of deferral holds of the dependent cut and not of the own-paths cut, which
+  -- meets it only where the feed binds `m` (`ownFeeds_defer`, jinaga-spec#165 T17).
+  for c in cases.filter (·.name == "own-defer-through-a-sibling-condition") do
+    unless !isHostedDeep c.spec && dependencyHolds false c.spec c.graph c.env (dependentFeeds c.spec) &&
+        !dependencyHolds false c.spec c.graph c.env (ownFeeds c.spec) &&
+        dependencyHolds true c.spec c.graph c.env (ownFeeds c.spec) do
+      throw <| IO.userError s!"{c.name} no longer separates the dependency form of deferral for the own-paths cut"
+  -- The own-paths cut sends the facts of a match for an excluded match it needs only through a
+  -- negative condition, on a hosted read too; the dependent cut withholds them. Every form of
+  -- deferral holds of both cuts here, the own cut's vacuously: no tuple of {d, x} binds the folder
+  -- (jinaga-spec#165 T17, from the review).
+  for c in cases.filter (·.name == "own-defer-hosted-deleted-folder") do
+    let D := fun fs => deliver fs c.graph c.env
+    unless isHostedDeep c.spec && (evalMatches c.graph c.env c.spec.matchList).isEmpty &&
+        !(D (dependentFeeds c.spec)).contains 3 && !(D (dependentFeeds c.spec)).contains 4 &&
+        (D (ownFeeds c.spec)).contains 3 && (D (ownFeeds c.spec)).contains 4 &&
+        dependencyHolds false c.spec c.graph c.env (dependentFeeds c.spec) &&
+        dependencyHolds false c.spec c.graph c.env (ownFeeds c.spec) &&
+        positionalHolds c.spec c.graph c.env (ownFeeds c.spec) do
+      throw <| IO.userError s!"{c.name} no longer shows the own-paths cut sending a document of a deleted folder"
   -- Closure (a) of the page: the mutant fails only on a drop-one replica.
   for c in cases.filter (·.name == "dependent-page-enclosing") do
     let D := fun (fs : List Specification) => fs.flatMap fun f => (f.tuples c.graph c.env).flatten
@@ -964,7 +1020,8 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"{c.name}: theorem 5 or the rule side no longer holds"
   -- The rule side, on every feed case, the rule written as the read, in its other order
   -- (`Rule.shares_read_reorders`), with its projections erased (`Rule.established_erase`),
-  -- and with its unknowns renamed (checked, not proved).
+  -- and with its unknowns renamed (checked, not proved). The same of the own-paths cut's rule
+  -- side (`Rule.ownShares_read_reorders`, jinaga-spec#165 T17), renaming checked here too.
   for c in cases do
     let gs := c.spec.given.map (·.name)
     let renamed := fun (s : Specification) => s.relabel fun x => if gs.contains x then x else x ++ "_r"
@@ -972,6 +1029,8 @@ def mutantsOnCases : IO UInt32 := do
     for r in rules do
       if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).feeds) c.spec r then
         throw <| IO.userError s!"the rule side fails its statement on {c.name}"
+      if ruleSideCatches (fun r => ({ share := r, user := none } : Rule).feedsBy .own) c.spec r ownFeeds then
+        throw <| IO.userError s!"the own-paths rule side fails its statement on {c.name}"
   -- A read the written cut admitted and the dependent cut refuses, for a product only the dependent
   -- cut makes (jinaga-spec#165 T13): no rule establishes it, and `Proof.bound` refuses it (T15b);
   -- and a reordering of the written forms that is not one of the collapsed forms.
@@ -998,11 +1057,12 @@ def mutantsOnCases : IO UInt32 := do
   let dep ← reportMutants "dependent" <| depMutants.map fun (label, mu) =>
     (label, (cases.filter (depCaseCatches mu)).map (·.name))
   -- The own-paths cut (jinaga-spec#165 T16), a candidate: the family with only `own` set makes
-  -- `ownFeeds`, every statement holds of it but theorem 5, which fails on `ownUnwritten`.
+  -- `ownFeeds`; of the statements not proved of it (`ownUnproved`), all hold but theorem 5, which
+  -- fails exactly on `ownUnwritten`.
   for c in cases do
     unless (dependentWith { own := true } c.spec).map (·.matchList) == (ownFeeds c.spec).map (·.matchList) do
       throw <| IO.userError s!"ownFeeds differs from the own-paths mutant family on {c.name}"
-    let fails := depCaseFails { own := true } c
+    let fails := depCaseFails { own := true } c ownUnproved.contains
     unless fails == (if ownUnwritten.contains c.name then ["written"] else []) do
       throw <| IO.userError s!"ownFeeds fails {fails} on {c.name}"
   let own ← reportMutants "own paths" <| ownMutants.map fun (label, mu) =>

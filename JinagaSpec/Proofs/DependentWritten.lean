@@ -69,7 +69,7 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
     have hS' := head_of_hyg hyB'
     have hpre' := (distinct_prefix hd').1
     have hneed : ∀ p ∈ Bs'', keep m' (Bs''.map (·.1)) p.1 := fun p hp =>
-      (keep_iff hpre' (List.mem_map_of_mem hp)).2 (needed_corr_imp hC hr rfl rfl hf hf' hn
+      (keep_iff hpre' (List.mem_map_of_mem hp)).2 (needed_corr_imp hC.both.1 hr rfl rfl hf hf' hn
         (hall _ (List.mem_map_of_mem hp)) (List.mem_append_left _ (List.mem_map_of_mem hp)) (reordersMatches_refl _))
     -- the states of `m`'s conditions, carried to `m'`'s
     obtain ⟨hs', ehs', hW', hc⟩ := trips_transport hr hS hS' (h1 ▸ ht) hw

@@ -114,6 +114,15 @@ last checked; check the issue before acting on one.
 - **Rooting is `isRootedDeep`** (decided 2026-12-05). jinaga.js relaxes its
   "first condition is a path condition" rule to it; the spec does not adopt
   the stricter rule.
+- **Feeds withhold the details of an excluded entity** (decided by the
+  maintainer on review of jinaga-spec#165 T17, 2026-12-11). A feed must not
+  deliver facts a read reaches only through an entity it excludes, and
+  neither must a rule's feeds. Three reasons: a negative condition is how a
+  specification or a rule revokes or narrows access; under jinaga-spec#20's
+  guard a purge stays invisible only if the purged root's descendants are
+  withheld, or a feed resends purged facts to a peer that purged them; and
+  replicas forward what they hold. The own-paths cut breaks it
+  (`own-defer-hosted-deleted-folder`), so it is not switched.
 - **Feeds must defer.** A new client skips the details of a deleted entity, and
   restorable deletes are common. The "levels" algorithm (no filters) was proved
   consistent and rejected for violating deferral: don't propose it again.
@@ -528,6 +537,25 @@ last checked; check the issue before acting on one.
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
 
+- jinaga-spec#165 T17, the own-paths cut's guarantees (2026-12-11), on
+  `claude/zealous-rubin-dxp9dk-t17-own-page`, after T16. Not production.
+  Proved: the page (`ownFeeds_local`), with `dependentFeeds_local` a
+  corollary of the same generic `cutFeeds_local`, so `page_local` needs
+  nothing more to read the own cut. Deferral: the dependency form is
+  false (`own-defer-through-a-sibling-condition`); proved, deferral of what
+  a feed binds (`ownFeeds_defer`) and the hosted positional form
+  (`cutFeeds_defer_hosted`, generic). Lost: when a match needs an excluded
+  one only through a negative condition, the own cut sends its facts,
+  hosted or not, where the dependent cut withholds them
+  (`own-defer-hosted-deleted-folder`), the mechanism that joins team
+  alerts. Withholding is a requirement (standing decision above), so the
+  own cut stays a candidate, not fit to switch; its generic proofs remain. The order statement
+  (`ownFeeds_reorders`, `ownReadKeys_reorders`, from the generic
+  `cutFeeds_reorders`). The rule side (`Rule.ownShares_read_reorders`, from
+  the generic `Rule.sharesBy_read_reorders` over `Rule.feedsBy`).
+  `check-feeds mutants` screens
+  `ownFeeds` only for what is not proved of it (`ownUnproved`). See
+  `docs/tiers.md`, T17.
 - jinaga-spec#165 T16, the own-paths cut (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t16-own-paths`, after T15b. A candidate,
   not production: `ownFeeds` cuts each excluding feed at what its

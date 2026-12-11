@@ -1297,9 +1297,11 @@ structure EstablishedMutant where
 /-- Both sides cut at what each condition's own paths need (`ownFeeds`,
 jinaga-spec#165 T16, a candidate): the rule keeps each joined feed of its
 share's feed form so cut, and a read's feeds are its feed form's so cut. The
-established vectors give the read's decision so (`ownReadAdmitted`). -/
+established vectors give the read's decision so (`ownReadAdmitted`).
+`Rule.ownShares_read_reorders` proves that such a rule establishes each
+joined feed of a read it shares in another order (jinaga-spec#165 T17). -/
 def ownEstablished : EstablishedMutant where
-  ruleFeeds R := (if R.isCuttable then ownFeeds (withDistinctLabels R.share.feedForm) else []).filter isJoined
+  ruleFeeds := Rule.feedsBy .own
   readFeeds s := ownFeeds (withDistinctLabels s.feedForm)
 
 /-- What a request answers: the request's size; the places of the

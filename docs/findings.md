@@ -8281,6 +8281,65 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   not proved. The own cut admits `placement-team-alerts` and
   `dependent-product-only-when-cut-rule` (vector field `ownReadAdmitted`)
   and loses no vector. Production still cuts by `dependentFeeds`.
+* **The own-paths cut's page (T17, `docs/tiers.md`): proved.**
+  `ownFeeds_local`: a replica holding what the own feeds of the renamed
+  read deliver finds, for each own feed, the solutions the replicator
+  finds, under `dependentFeeds_local`'s hypotheses and no other. Both are
+  corollaries of one theorem, `cutFeeds_local (dep ≠ .written)`: T11's
+  argument, with each excluding feed read as its cut's feed at a seed
+  (`cutAt_seedOf`), and the one new fact that a seed needs only what its
+  unit needs, of the matches before it (`seedOf_needs`). So `page_local`
+  would survive a switch to the own cut unchanged. `check-feeds mutants`
+  no longer screens `ownFeeds` for the page, cover, canonicity or antitone,
+  all proved.
+* **The own-paths cut's deferral (T17): the dependency form is false; what
+  a feed binds is deferred.** On `own-defer-through-a-sibling-condition`
+  (a document that needs a folder only through its link condition, the
+  folder's freeze naming only the group), the own excluding feed at the
+  removal is {d, x}: it binds the document, which needs the folder, at a
+  frozen group, and binds no folder, so it fails `dependentFeeds_defer`'s
+  statement. What holds is weaker: `ownFeeds_defer` proves that a feed
+  binding a label of `m` and of a later match passes `m`'s conditions, and
+  for a hosted read with only the givens bound the positional form holds
+  of both cuts (`cutFeeds_defer_hosted`). Both cuts read one theorem,
+  `cutFeeds_keeps`.
+* **The own-paths cut sends what the dependent cut withholds (T17, from
+  the review): decided, a loss that rules it out.** On `own-defer-hosted-deleted-folder`, a hosted read
+  (the folder's deletion names the folder) whose only folder is deleted,
+  the dependent cut delivers [1, 2] and the own cut [1, 2, 3, 4]: the
+  document of the deleted folder and its removal, through the excluding
+  feed {d, x}. Every deferral statement proved holds there only vacuously,
+  since no tuple of {d, x} binds the folder. When `x` needs `m` only
+  through a negative condition, the own cut sends the facts of `x` for an
+  excluded `m`, hosted or not; the dependent cut withholds them. This is
+  the mechanism that joins team alerts. **The maintainer decided that
+  withholding the details of an excluded entity is a requirement**: a
+  negative condition is how a specification or a distribution rule revokes
+  or narrows access, so neither a read's feeds nor a rule's may deliver
+  what is reached only through an excluded entity; under jinaga-spec#20's
+  guard a purge is invisible only if the feeds withhold the purged root's
+  descendants, or they resend purged facts to a peer that already purged
+  them; and replicas forward what they hold, so what is sent is load. The
+  own cut therefore stays a candidate and is not fit to switch; its
+  generic proofs remain, and the dependent cut's theorems are their
+  corollaries.
+* **The own-paths cut does not depend on the writing (T17): proved.**
+  `cutFeeds_reorders` and `cutReadKeys_reorders` hold of every cut but the
+  written one, under T7's hypotheses, so `ownFeeds_reorders` and
+  `ownReadKeys_reorders` need nothing new. The step T7 lacked: the own cut
+  keeps the blocks its seed needs, and the seed is not in the level; with
+  the seed in its unit's place the level still names only matches before
+  each (`noForward_seedOf`), so `needed_corr_imp` carries over
+  (`needed_seedOf_corr`). The feed keys of the other order with each read
+  renamed are still screened, for both cuts: renaming is not in the
+  statement.
+* **The own-paths cut's rule side (T17): proved.** A rule cut by the own
+  cut (`Rule.feedsBy .own`) whose placed, erased, collapsed share reorders
+  the read's establishes each joined own feed of the read
+  (`Rule.ownShares_read_reorders`), under exactly the hypotheses of
+  `Rule.shares_read_reorders`; both are corollaries of
+  `Rule.sharesBy_read_reorders`. A renamed share is checked, not proved,
+  for both cuts. The policy statements still read the dependent cut.
 * **Rejected**: placing one side only (gates on one side match nothing on
   the other); dropping a whole rule for one product (as `isFeedable` dropped
   a writing): it costs every feed of the rule for one product, and
