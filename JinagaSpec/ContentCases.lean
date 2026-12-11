@@ -1096,7 +1096,7 @@ def contentCases : List ContentCase := [
     ["run_idsUnique: store a batch that gives one id to two facts",
      "run_save: drop the facts whose ids are stored or earlier in the batch, so a collision is swallowed"],
   make "batch-not-closed"
-    "A batch that names a predecessor neither the store nor the batch holds is not stored: Alice's membership of group C, saved before group C, is refused. Stored, it would name group C, so no batch holding group C, and the minutes in it, would be fresh again. Saved after group C, the membership is stored, and Alice reads the minutes."
+    "A batch that names a predecessor neither the store nor the batch holds is not stored: Alice's membership of group C, saved before group C, is refused. Stored, it would leave the store not closed: a fact naming a predecessor the store does not hold (`Replicator.run_closed`), on which what a later save adds need not be fresh. Saved after group C, the membership is stored, and Alice reads the minutes."
     "NF-2"
     [save aliceInC, saveAll [groupC, minutes], save aliceInC, write alice 13 "minutes", .read alice 13 [3]]
     ["run_closed: store a batch that names a predecessor not stored"],

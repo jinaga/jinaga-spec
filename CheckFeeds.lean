@@ -630,6 +630,18 @@ def doubledGiven : Specification × Graph × Graph × Env :=
     rules := [] }
   (s, [fg, fg, fu], (Replicator.run P [.save [fg, fg]]).store, s.bindGivens [1])
 
+/-- A read whose given is named twice: every descendant well formed, rooted,
+and declaring each label once, but placed onto its givens it declares the
+condition's `e` twice, once under each gate (`["given", "e", "given2", "e",
+"u"]`). So `distinct_placeGivens_descendants` needs the givens named once
+(`Specification.givensNamedOnce`), as `Specification.Apart` does. The
+dependent cut renames apart first (`Specification.dependentCut`,
+`withDistinctLabels_distinct`), so T11's `dependentFeeds_local_distinct`
+applies to a placed form all the same. -/
+def givenNamedTwice : Specification :=
+  spec [("g", "T"), ("g", "T")]
+    [unknown "u" "U" [path [role "g" "T"] "g", notExists [unknown "e" "E" [path [role "g" "T"] "g"]]]] (fact "u")
+
 /-! ## The canonical order (jinaga-spec#156, canonical order + written cut)
 
 `canonFeeds` cuts the specification in canonical order as written
@@ -961,6 +973,10 @@ def mutantsOnCases : IO UInt32 := do
     throw <| IO.userError s!"the doubled-given graph no longer shows placeGivens repeating rows: {s.placeGivens.read g env}"
   unless stored.map (·.id) == [1] do
     throw <| IO.userError s!"a save that names a fact twice stored {stored.length} facts, not one"
+  -- Placement keeps distinct labels only when the givens are named once.
+  let t := givenNamedTwice
+  unless isWellFormedDeep t && isDistinctLabelsDeep t && !t.givensNamedOnce && !isDistinctLabelsDeep t.placeGivens do
+    throw <| IO.userError s!"a given named twice no longer shows placement declaring a label twice"
   for s in cases.map (·.spec) ++ placedCases.filterMap (·.read) do
     unless (liftWith (fun t => givenHost t.given t.matchList) s.place).beq s.placeGivens do
       throw <| IO.userError s!"placeGivens differs from the lift mutant family on {describeSpecification s}"

@@ -56,18 +56,6 @@ last of the level the condition names, so `place` leaves the condition where
 it is (`hostOf_hosted`), and `liftGivens` lifts none of the top level's
 (`liftGivens_hosted`). -/
 
-/-- The first match of `ns` joins the label `u`. -/
-abbrev JoinsHost (u : Name) (ns : List Match) : Prop :=
-  ∃ n rest pc, ns = n :: rest ∧ .path pc ∈ n.conditions ∧ pc.labelRight = u
-
-theorem hosted_iff : ∀ {ms : List Match},
-    Hosted ms ↔ ∀ m ∈ ms, ∀ e ns, .existential e ns ∈ m.conditions → Hosted ns ∧ JoinsHost m.unknown.name ns
-  | [] => ⟨fun _ => by simp, fun _ => .nil⟩
-  | .mk u cs :: ms => by
-    rw [List.forall_mem_cons, ← hosted_iff]
-    exact ⟨fun | .cons hc hj hr => ⟨fun e ns h => ⟨hc e ns h, hj e ns h⟩, hr⟩,
-      fun ⟨h, hr⟩ => .cons (fun e ns hm => (h e ns hm).1) (fun e ns hm => (h e ns hm).2) hr⟩
-
 /-- A condition whose first match joins a label from outside it names that label. -/
 theorem joins_free {u : Name} {e : Bool} {ns : List Match} (h : JoinsHost u ns) (hu : u ∉ names ns) :
     (Condition.existential e ns).freeLabels.contains u = true := by
@@ -150,9 +138,6 @@ theorem hosted_placeLevel {ms : List Match} {A : List Name} (hs : ScopedMatches 
     (h : Hosted ms) : Hosted (placeLevel ms) := by
   obtain ⟨p1, p2, -⟩ := placeIn_spec (G := []) ms A hs hw
   exact hosted_rehost p1 p2 (hosted_placeIn ms A hs hw h)
-
-theorem hosted_append {a b : List Match} : Hosted (a ++ b) ↔ Hosted a ∧ Hosted b := by
-  rw [hosted_iff, hosted_iff, hosted_iff, List.forall_mem_append]
 
 /-- Placing each of a list of levels keeps them hosted. -/
 theorem hosted_placeLevels : ∀ (Ls : List (List Match)) {A : List Name}, ScopedMatches A Ls.flatten →

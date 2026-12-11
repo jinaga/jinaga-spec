@@ -203,10 +203,6 @@ theorem wellNamedMatches_antitone (ms : List Match) (A A' : List Name) (hsub : �
     (h : WellNamedMatches A ms) : WellNamedMatches A' ms :=
   wellNamedMatches_widen ms A A' (fun x hx => .inl (hsub x hx)) h
 
-theorem wellNamedConditions_antitone (cs : List Condition) (A A' : List Name) (hsub : ∀ x ∈ A', x ∈ A)
-    (h : WellNamedConditions A cs) : WellNamedConditions A' cs :=
-  wellNamedConditions_widen cs A A' (fun x hx => .inl (hsub x hx)) h
-
 /-! ## Every label a scoped, well-named list of matches uses is ordinary
 
 A used label is either something already in scope (ordinary, by hypothesis) or

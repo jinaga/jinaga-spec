@@ -2414,9 +2414,9 @@ before.
   the gates repeat the whole list `n` times, for some `0 < n`, and once on a
   graph that holds each fact once.
 * `Replicator.placeGivens_read` and `Replicator.placeGivens_readsOf`: on the
-  store of any history, the lists, with no hypothesis on the graph. A save
-  refuses a batch that names a fact twice, so the store holds each fact once
-  (`Replicator.run_nodup`).
+  store of any history, the lists, with no hypothesis on the graph. The store
+  holds each fact once (`Replicator.run_nodup`): since T15a a save drops the
+  facts it holds and the repeats in a batch (`Graph.newIn`).
 * `place_read` and `place_readsOf` prove the same for `place` alone, with no
   hypothesis on the graph. `wellFormed_place` proves that `place` keeps the
   top level well formed.
@@ -2602,13 +2602,12 @@ jinaga.js are unchanged.
 | `(G.map (·.id)).Nodup` | met by every store a history builds (`Replicator.run_nodup`) | `newIn` and `isIdsUnique` in `content-store.ts` | `batch-ids-not-unique`, `batch-repeats-a-fact`, and `doubledGiven` |
 
 The graph hypothesis is on the replica's store, not on the specification,
-and the store meets it. A save refuses a batch in which two facts share an
-id (`isIdsUnique`, in `Graph.accepts`), including one fact listed twice,
-whole, as freshness refuses a batch that names a fact the store holds. Both
-model a save after the replicator has dropped what it would not store again:
-jinaga.js's `MemoryStore.save` skips a fact it holds or saw earlier in the
-batch, and stores the rest. The model states that step for stored facts
-(`Closed.fresh_new`) and leaves it implicit for repeats within the batch. So no two facts of a
+and the store meets it. As T14 left it, a save refused whole a batch in which
+two facts shared an id, including one fact listed twice, as freshness
+refused a batch that named a fact the store held. T15a replaces both
+refusals: a save drops the facts the store holds and the repeats
+(`Graph.newIn`), and refuses only a collision (`isIdsUnique g D`, in
+`Graph.accepts`; see T15a). So no two facts of a
 store share an id (`Replicator.run_nodup`), and `Replicator.placeGivens_read`
 and `Replicator.placeGivens_readsOf` state the lists with no hypothesis on
 the graph. `Replicator.run_idsUnique`, which the store-order theorems use,
@@ -2643,23 +2642,34 @@ Each of T7 to T13's hypotheses on the read, checked against
 |---|---|---|
 | every descendant well formed | yes | `wellFormed_placeGivens_descendants` (via `wellFormed_place_descendants`, `wellFormed_liftGivens_descendants`) |
 | every descendant rooted (`RootedMatches`) | yes | `rooted_placeGivens_descendants` (via `rooted_place_descendants`, `rooted_liftGivens_descendants`) |
-| every descendant `DistinctLabels` | yes, when the givens are named once | `distinct_placeGivens_descendants` |
+| every descendant `DistinctLabels` | only when the givens are named once (`givensNamedOnce`); counterexample below | `distinct_placeGivens_descendants` |
 | givens named once, and the two above: `Specification.Apart` | yes | `Specification.Apart.placeGivens` |
 | every descendant `Hosted` (`dependentFeeds_defer_hosted`) | yes | `hosted_placeGivens_descendants` |
 
-No hypothesis was found that placement breaks, so no counterexample
-vector. `DistinctLabels` needs the givens named once: `liftGivens` names
-its gates from `freshLabels` over the specification's labels, and a gate's
-conditions are the lifted ones, so a label declared in both stays apart
-only if the lifted conditions are counted once, which needs each given
-named once (`liftGates_spec`). `Apart` carries that hypothesis already.
+`DistinctLabels` is not kept when a given is named twice:
+`(g: T, g: T) { u: U [u->g = g, !E { e: E [e->g = g] }] } => u` has every
+descendant well formed, rooted and declaring each label once, but placed onto
+its givens it declares `["given", "e", "given2", "e", "u"]`: the lifted
+condition lands on a gate for each copy of `g`. `check-feeds mutants` checks
+this (`givenNamedTwice`, beside `doubledGiven`). So
+`distinct_placeGivens_descendants` takes the givens named once
+(`givensNamedOnce`), which `Specification.Apart` carries and
+`Rule.dependentShares_read_reorders` already requires (`hg`). T11's
+`dependentFeeds_local_distinct` does not require it, and needs no theorem
+from placement for it: the dependent cut renames apart before it cuts
+(`Specification.dependentCut` is `dependentFeeds (withDistinctLabels s)`),
+and every descendant of a renamed specification declares each label once,
+with no hypothesis (`withDistinctLabels_distinct`). Every other hypothesis
+is kept.
 
 `Hosted` holds for a simpler reason than the others: a hosted condition
 names its host match, which in a well-formed level is the last match it
 names, so `place` leaves it where it is (`hostOf_hosted`), and a hosted top
 level has nothing to lift (`liftGivens_hosted`: `t.liftGivens = t`). So on
-the specifications the deferral theorem covers, placement onto the givens
-changes nothing at the top level.
+the specifications the deferral theorem covers, placement onto the givens is
+`place` alone. `place` still moves conditions: in
+`(g: T) { u: U [!E { e: E [e->u = u] }, u->g = g] } => u` it sorts the path
+condition ahead of the existential one.
 
 `TierBy` and the tier predicates were not examined: the deferral theorem
 (`dependentFeeds_defer_hosted`) needs only `Hosted`, and the tiers are
@@ -2686,9 +2696,11 @@ themselves (`isClosed`) and none collides (`isIdsUnique g D`: no fact of the
 store or of `D` other than `b` itself has `b`'s id); otherwise it stores
 nothing. jinaga.js's `MemoryStore.save` (`src/memory/memory-store.ts`) skips
 a fact it holds or has seen earlier in the batch, and stores the rest. It
-matches by reference (type and hash), so where the model refuses a
-collision it keeps the first fact: the same outcome while the id is the
-content hash, since a collision then needs a forged or colliding hash.
+matches by reference (`factReferenceEquals`: type and hash). On one type
+and hash for two different facts it keeps the first, where the model
+refuses the batch; on one hash for two types it stores both, where the
+model, whose id is the hash, refuses. Either needs a forged or colliding
+hash.
 
 The requirement, as a theorem: `Graph.accepts_newIn`. On a closed store that
 holds each fact once, the save stores its new facts exactly when the batch

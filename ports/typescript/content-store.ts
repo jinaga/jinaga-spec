@@ -49,11 +49,12 @@
 // (`established`, jinaga-spec#134), so two writings of a rule share the same
 // proofs.
 //
-// A save is a batch, stored only if it is fresh (`isFresh`,
-// JinagaSpec/Content.lean), which the cache's invalidation needs
-// (./content-cache.ts), and names no predecessor outside the store and the
-// batch (`isClosed`), so the store holds every predecessor of each fact it
-// holds (`Replicator.run_closed`).
+// A save stores the facts of the batch the store does not hold, each once
+// (`newIn`, JinagaSpec/Content.lean), if they name no predecessor outside the
+// store and themselves (`isClosed`) and collide with no fact (`isIdsUnique`).
+// So the store holds every predecessor of each fact it holds
+// (`Replicator.run_closed`), and what a save adds is fresh, which the cache's
+// invalidation needs (./content-cache.ts).
 
 import { bindGivens, collapsed, confirms, evalMatches, feeds, lazyFeeds, writtenFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";

@@ -141,6 +141,17 @@ state a history builds. -/
 theorem Streams.run_closed (P : Policy) (hs : List StreamRequest) : Closed (Streams.run P hs).replicator.store :=
   foldl_inv (P := fun s : Streams => Closed s.replicator.store) (fun _ q hc => Streams.step_closed hc q) hs .empty nofun
 
+/-- **After any history, a woken stream is sent its page**: `stream_sends`
+on every state a history builds, whose store is closed. -/
+theorem stream_sends_run {P : Policy} {hs : List StreamRequest} {B : List Fact} {x : Subscription}
+    (hx : x ∈ (Streams.run P hs).subs)
+    (hB : (Streams.run P hs).replicator.store.accepts ((Streams.run P hs).replicator.store.newIn B) = true)
+    (hd : ¬ (((Streams.run P hs).step P (.event (.save B))).1.replicator.feed P x.user x.feed).Same
+      ((Streams.run P hs).replicator.feed P x.user x.feed)) :
+    (x, ((Streams.run P hs).step P (.event (.save B))).1.replicator.feed P x.user x.feed) ∈
+      ((Streams.run P hs).step P (.event (.save B))).2 :=
+  stream_sends hx (Streams.run_closed P hs) hB hd
+
 theorem Streams.step_valid {P : Policy} {s : Streams} (hv : s.Valid P) (hc : Closed s.replicator.store)
     (q : StreamRequest) : (s.step P q).1.Valid P := by
   match q with

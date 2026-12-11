@@ -457,4 +457,4 @@
  "name": "batch-not-closed",
  "expected": {"objects": [{"key": 13, "bytes": "minutes"}]},
  "description":
- "A batch that names a predecessor neither the store nor the batch holds is not stored: Alice's membership of group C, saved before group C, is refused. Stored, it would name group C, so no batch holding group C, and the minutes in it, would be fresh again. Saved after group C, the membership is stored, and Alice reads the minutes."}
+ "A batch that names a predecessor neither the store nor the batch holds is not stored: Alice's membership of group C, saved before group C, is refused. Stored, it would leave the store not closed: a fact naming a predecessor the store does not hold (`Replicator.run_closed`), on which what a later save adds need not be fresh. Saved after group C, the membership is stored, and Alice reads the minutes."}
