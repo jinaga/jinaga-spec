@@ -428,13 +428,6 @@ theorem typeIn_congr {ms ms' : List Match} (hu : (ms.map (·.unknown)).Perm (ms'
       rw [typeIn, List.find?_eq_none.2 fun m hm e => h ⟨m, hm, by simpa using e⟩]; rfl
     rw [hnone ms hy, hnone ms' hy']
 
-theorem flatMap_append_perm {α β : Type} (A B : α → List β) :
-    ∀ l : List α, (l.flatMap fun a => A a ++ B a).Perm (l.flatMap A ++ l.flatMap B)
-  | [] => .refl _
-  | a :: l => by
-    simp only [List.flatMap_cons, List.append_assoc]
-    exact .append_left _ (((flatMap_append_perm A B l).append_left _).trans (List.perm_append_comm_assoc _ _ _))
-
 /-- The key of a path condition from a unit's side. -/
 abbrev sideKey (ctx : List Name) (ms : List Match) (pc : PathCondition) : List Nat :=
   listKey roleKey pc.rolesLeft ++ endKey ctx ms pc.labelRight ++ listKey roleKey pc.rolesRight

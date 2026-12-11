@@ -118,16 +118,6 @@ theorem Specification.mem_descendants_collapse {s d' : Specification} (h : d' �
 
 /-! ## What the collapse keeps -/
 
-/-- An existential condition's matches each have a path condition. -/
-def RootedCondition : Condition → Prop
-  | .path _ => True
-  | .existential _ ms => RootedMatches ms
-
-theorem rootedConditions_iff : ∀ cs : List Condition, RootedConditions cs ↔ ∀ c ∈ cs, RootedCondition c
-  | [] => by simp [RootedConditions]
-  | .path _ :: cs => by simp [RootedConditions, RootedCondition, rootedConditions_iff cs]
-  | .existential .. :: cs => by simp [RootedConditions, RootedCondition, rootedConditions_iff cs]
-
 theorem declaredConditions_sublist {l l' : List Condition} (h : l.Sublist l') :
     (declaredConditions l).Sublist (declaredConditions l') := by
   induction h with

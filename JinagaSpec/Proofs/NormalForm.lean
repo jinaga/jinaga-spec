@@ -1,4 +1,5 @@
 import JinagaSpec.NormalForm
+import JinagaSpec.Proofs.Basic
 import JinagaSpec.Proofs.Label
 import Std.Data.String.ToNat
 
@@ -534,23 +535,6 @@ mutual
     | [], _ :: _, h, _ | _ :: _, [], h, _ | .path _ :: _, .existential .. :: _, h, _
     | .existential .. :: _, .path _ :: _, h, _ => by simp [ReordersConditions] at h
 end
-
-theorem declaredInMatches_flatMap : ∀ ms : List Match,
-    declaredInMatches ms = ms.flatMap fun m => m.unknown.name :: declaredInConditions m.conditions
-  | [] => rfl
-  | .mk _ _ :: ms => by simp [declaredInMatches, declaredInMatches_flatMap ms]
-
-theorem declaredInConditions_flatMap : ∀ cs : List Condition, declaredInConditions cs = cs.flatMap declaredInCondition
-  | [] => rfl
-  | _ :: cs => by simp [declaredInConditions, declaredInConditions_flatMap cs]
-
-theorem declaredInMatches_perm {l l' : List Match} (hp : l.Perm l') :
-    (declaredInMatches l).Perm (declaredInMatches l') := by
-  rw [declaredInMatches_flatMap, declaredInMatches_flatMap]; exact hp.flatMap_right _
-
-theorem declaredInConditions_perm {l l' : List Condition} (hp : l.Perm l') :
-    (declaredInConditions l).Perm (declaredInConditions l') := by
-  rw [declaredInConditions_flatMap, declaredInConditions_flatMap]; exact hp.flatMap_right _
 
 mutual
   /-- A reordering declares the same labels, as many times each. -/

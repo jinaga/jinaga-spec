@@ -89,6 +89,10 @@ def Projection.segments : Projection → List (List (List Match) × Projection)
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
 
+theorem mem_segments {p : Projection} {y : List (List Match) × Projection} :
+    y ∈ p.segments ↔ y = ([], p) ∨ ∃ c ∈ p.children, ∃ x ∈ c.2.segments, (c.1 :: x.1, x.2) = y := by
+  rw [Projection.segments]; simp
+
 theorem paths_segments : ∀ p : Projection, p.paths = p.segments.map fun x => (x.1.flatten, x.2)
   | p => by
     rw [Projection.paths, Projection.segments, List.map_cons, List.map_flatMap]

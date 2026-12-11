@@ -948,13 +948,12 @@ def mutantsOnCases : IO UInt32 := do
         throw <| IO.userError s!"a feed of placedFeeds is a product on {c.name}"
   let placed ← reportMutants "placement" <| placeMutants.map fun (label, pm) =>
     (label, (cases.filter fun c => !placedMisses.contains c.name && placeCaseCatches pm c).map (·.name))
-  -- T14: placement onto the givens keeps the results and well-formedness, and is the lift family's.
+  -- T14: placement onto the givens keeps the results, and is the lift family's. That it keeps
+  -- every descendant well formed is proved (`wellFormed_placeGivens_descendants`, T15a).
   let placedCases := establishedCases.filter (·.placed)
   for c in cases do
     unless c.spec.placeGivens.read c.graph c.env == c.spec.read c.graph c.env do
       throw <| IO.userError s!"placeGivens changes the results of {c.name}"
-    unless !isWellFormedDeep c.spec || isWellFormedDeep c.spec.placeGivens do
-      throw <| IO.userError s!"placeGivens makes {c.name} ill formed"
   -- On a graph that holds a fact twice, placement repeats the rows: the same set, not the same list.
   -- No history builds that graph: the save that names the fact twice stores nothing.
   let (s, g, stored, env) := doubledGiven

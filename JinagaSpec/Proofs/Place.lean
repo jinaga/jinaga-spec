@@ -414,6 +414,212 @@ theorem wellFormed_place {s : Specification} (hwf : WellFormed s) : WellFormed s
   have : x ∈ names (placeLevel s.matchList) ↔ x ∈ names s.matchList := by rw [names_placeLevel]
   simpa [names] using (hwf.projected x hx).imp id this.mpr
 
+/-! ## Placing keeps every descendant well formed -/
+
+/-- Each path of the placed projection is a path of the projection, each level placed. -/
+theorem segments_place : ∀ (p : Projection) {y : List (List Match) × Projection}, y ∈ (placeProjection p).segments →
+    ∃ z ∈ p.segments, y = (z.1.map placeLevel, placeProjection z.2)
+  | p, y, hy => by
+    rcases mem_segments.mp hy with rfl | ⟨c, hc, x, hx, rfl⟩
+    · exact ⟨([], p), mem_segments.mpr (.inl rfl), rfl⟩
+    · rw [children_place] at hc
+      obtain ⟨c', hc', rfl⟩ := List.mem_map.mp hc
+      obtain ⟨z, hz, rfl⟩ := segments_place c'.2 hx
+      exact ⟨(c'.1 :: z.1, z.2), mem_segments.mpr (.inr ⟨c', hc', z, hz, rfl⟩), rfl⟩
+termination_by p => sizeOf p
+decreasing_by exact Projection.sizeOf_children hc'
+
+theorem names_placeLevels (Ls : List (List Match)) : names (Ls.map placeLevel).flatten = names Ls.flatten := by
+  induction Ls with
+  | nil => rfl
+  | cons L Ls ih => simp only [List.map_cons, List.flatten_cons, names_append, names_placeLevel, ih]
+
+/-- **Placing each of a list of levels keeps them in scope and well named**,
+one after another. -/
+theorem placeLevels_scoped : ∀ (Ls : List (List Match)) {A : List Name}, ScopedMatches A Ls.flatten →
+    WellNamedMatches A Ls.flatten →
+      ScopedMatches A (Ls.map placeLevel).flatten ∧ WellNamedMatches A (Ls.map placeLevel).flatten
+  | [], _, _, _ => ⟨trivial, trivial⟩
+  | L :: Ls, A, hs, hw => by
+    rw [List.flatten_cons, scopedMatches_append] at hs
+    rw [List.flatten_cons, wellNamedMatches_append] at hw
+    obtain ⟨p1, p2, -⟩ := placeIn_spec (G := []) L A hs.1 hw.1
+    obtain ⟨q1, q2⟩ := rehost_scoped p1 p2
+    obtain ⟨r1, r2⟩ := placeLevels_scoped Ls hs.2 hw.2
+    have he : scopeAfter A (placeLevel L) = scopeAfter A L := by rw [scopeAfter_eq, scopeAfter_eq, names_placeLevel]
+    simp only [List.map_cons, List.flatten_cons, scopedMatches_append, wellNamedMatches_append, he]
+    exact ⟨⟨q1, r1⟩, q2, r2⟩
+
+/-- The descendants of the specification placed: each descendant's levels placed. -/
+theorem descendants_place {s : Specification} {d : Specification} (hd : d ∈ s.place.descendants) :
+    ∃ z ∈ s.projection.segments, d = ⟨s.given, ((s.matchList :: z.1).map placeLevel).flatten, placeProjection z.2⟩ := by
+  rw [Specification.descendants, paths_segments, List.map_map, List.mem_map] at hd
+  obtain ⟨y, hy, rfl⟩ := hd
+  obtain ⟨z, hz, rfl⟩ := segments_place _ hy
+  exact ⟨z, hz, rfl⟩
+
+/-- **Placing keeps every descendant well formed.** -/
+theorem wellFormed_place_descendants {s : Specification} (h : ∀ d ∈ s.descendants, WellFormed d) :
+    ∀ d ∈ s.place.descendants, WellFormed d := by
+  intro d hd
+  obtain ⟨z, hz, rfl⟩ := descendants_place hd
+  have hd := h _ (segment_descendant hz)
+  obtain ⟨hs, hw⟩ := placeLevels_scoped (s.matchList :: z.1) hd.inScope hd.wellNamed
+  refine ⟨hd.givensOrdinary, hs, hw, fun x hx => ?_⟩
+  rw [labels_place] at hx
+  have := names_placeLevels (s.matchList :: z.1)
+  simp only [names] at this
+  rw [this]
+  exact hd.projected x hx
+
+/-! ## Placing keeps what each level declares, and its path conditions -/
+
+theorem flatMap_append_perm {α β : Type} (f g : α → List β) :
+    ∀ L : List α, (L.flatMap fun a => f a ++ g a).Perm (L.flatMap f ++ L.flatMap g)
+  | [] => .refl _
+  | a :: L => by
+    simp only [List.flatMap_cons, List.append_assoc]
+    exact (((flatMap_append_perm f g L).append_left (g a)).trans (List.perm_append_comm_assoc _ _ _)).append_left (f a)
+
+/-- **Sorting a list into bins keeps it**: the bins are a list of keys
+without repeats, and every element's key is one of them. -/
+theorem perm_flatMap_filter {α β : Type} [BEq β] [LawfulBEq β] (f : α → β) :
+    ∀ {K : List β} {L : List α}, K.Nodup → (∀ a ∈ L, f a ∈ K) → (K.flatMap fun b => L.filter (f · == b)).Perm L
+  | [], L, _, h => by cases L with
+    | nil => exact .refl _
+    | cons a _ => exact absurd (h a List.mem_cons_self) List.not_mem_nil
+  | b :: K, L, hK, h => by
+    rw [List.flatMap_cons]
+    have hK' := List.nodup_cons.mp hK
+    have e : (K.flatMap fun b' => L.filter (f · == b')) = K.flatMap fun b' => (L.filter (!f · == b)).filter (f · == b') :=
+      flatMap_congr fun b' hb' => by
+        rw [List.filter_filter]
+        exact List.filter_congr fun a _ => by
+          by_cases h1 : f a = b' <;> simp [h1]; exact fun e => hK'.1 (e ▸ hb')
+    rw [e]
+    refine ((perm_flatMap_filter f hK'.2 fun a ha => ?_).append_left _).trans (List.filter_append_perm _ L)
+    obtain ⟨ha, hb⟩ := List.mem_filter.mp ha
+    exact (List.mem_cons.mp (h a ha)).resolve_left (by simpa using hb)
+
+theorem declaredInConditions_filter : ∀ cs : List Condition,
+    declaredInConditions (cs.filter (!·.isPath)) = declaredInConditions cs
+  | [] => rfl
+  | .path _ :: cs => by rw [List.filter_cons_of_neg (by simp [Condition.isPath]), declaredInConditions_filter cs]; rfl
+  | .existential _ _ :: cs => by
+    rw [List.filter_cons_of_pos (by simp [Condition.isPath]), declaredInConditions, declaredInConditions,
+      declaredInConditions_filter cs]
+
+/-- What a level declares: its unknowns, and what its existential conditions declare. -/
+theorem declaredIn_perm : ∀ L : List Match, (declaredInMatches L).Perm (names L ++ declaredInConditions (movable L))
+  | [] => .refl _
+  | .mk u cs :: L => by
+    rw [declaredInMatches, movable_cons, declaredInConditions_append, declaredInConditions_filter cs]
+    simp only [names, List.map_cons, List.cons_append]
+    exact (((declaredIn_perm L).append_left _).trans (List.perm_append_comm_assoc _ _ _)).cons _
+
+/-- The existential conditions of a level rehosted are the level's, in another order. -/
+theorem movable_rehost_perm (L : List Match) : (movable (rehost L)).Perm (movable L) := by
+  have e : movable (rehost L) = (List.range' 0 L.length).flatMap fun i => (movable L).filter (hostOf L · == i) := by
+    rw [movable, rehost, List.flatMap_map, ← List.zipIdx_map_snd 0 L, List.flatMap_map]
+    refine flatMap_congr fun ⟨m, i⟩ _ => ?_
+    show List.filter _ (List.filter _ _ ++ List.filter _ (movable L)) = _
+    rw [List.filter_append, List.filter_filter, List.filter_eq_nil_iff.mpr fun c _ => by cases c.isPath <;> simp,
+      List.nil_append, List.filter_eq_self.mpr fun c hc => ?_]
+    obtain ⟨m', -, hc⟩ := List.mem_flatMap.mp (List.mem_filter.mp hc).1
+    exact (List.mem_filter.mp hc).2
+  rw [e]
+  refine perm_flatMap_filter _ List.nodup_range' fun c hc => ?_
+  simpa using hostOf_lt (c := c) (by rintro rfl; simp [movable] at hc)
+
+theorem declared_rehost (L : List Match) : (declaredInMatches (rehost L)).Perm (declaredInMatches L) :=
+  (declaredIn_perm _).trans (by
+    rw [names_rehost]; exact ((declaredInConditions_perm (movable_rehost_perm L)).append_left _).trans (declaredIn_perm L).symm)
+
+/-- Each match of a level rehosted has the path conditions of the match, and
+existential conditions of the level. -/
+theorem mem_rehost {L : List Match} {m : Match} (hm : m ∈ rehost L) :
+    ∃ m' ∈ L, m.unknown = m'.unknown ∧ (∀ pc, .path pc ∈ m.conditions ↔ .path pc ∈ m'.conditions) ∧
+      ∀ e b, .existential e b ∈ m.conditions → .existential e b ∈ movable L := by
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+  rw [getElem_rehost]
+  refine ⟨_, List.getElem_mem _, rfl, fun pc => ?_, fun e b h => ?_⟩
+  · simp only [Match.conditions_mk, List.mem_append, List.mem_filter]
+    exact ⟨fun h => h.elim (·.1) fun h => absurd h.1 (by simp [movable, Condition.isPath]), fun h => .inl ⟨h, rfl⟩⟩
+  · rcases List.mem_append.mp h with h | h
+    · simp [Condition.isPath] at h
+    · exact (List.mem_filter.mp h).1
+
+/-- A level rehosted keeps its path conditions on each match, so each match
+that had one still does, and a condition rooted where it was is rooted where
+it goes. -/
+theorem rooted_rehost {L : List Match} (h : RootedMatches L) : RootedMatches (rehost L) := by
+  rw [rootedMatches_iff] at h ⊢
+  intro m hm
+  obtain ⟨m', hm', -, hp, he⟩ := mem_rehost hm
+  obtain ⟨⟨c, hc, hcp⟩, -⟩ := h m' hm'
+  refine ⟨⟨c, ?_, hcp⟩, (rootedConditions_existentials _).2 fun e b hb => ?_⟩
+  · cases c with
+    | path pc => exact (hp pc).2 hc
+    | existential => simp [Condition.isPath] at hcp
+  · obtain ⟨m'', hm'', hb⟩ := List.mem_flatMap.mp (he e b hb)
+    exact (rootedConditions_existentials _).1 (h m'' hm'').2 e b (List.mem_filter.mp hb).1
+
+mutual
+  /-- Placing the levels inside a level keeps what it declares, and keeps it rooted. -/
+  theorem placeIn_keeps : ∀ ms : List Match, (declaredInMatches (placeIn ms)).Perm (declaredInMatches ms) ∧
+      (RootedMatches ms → RootedMatches (placeIn ms))
+    | [] => by rw [placeIn]; exact ⟨.refl _, id⟩
+    | .mk u cs :: rest => by
+      obtain ⟨c1, c2, c3⟩ := placeInConditions_keeps cs
+      obtain ⟨r1, r2⟩ := placeIn_keeps rest
+      rw [placeIn, declaredInMatches, declaredInMatches, RootedMatches, RootedMatches]
+      exact ⟨(c1.append r1).cons _, fun ⟨⟨c, hc, hp⟩, h2, h3⟩ => ⟨c3 c hc hp, c2 h2, r2 h3⟩⟩
+
+  theorem placeInConditions_keeps : ∀ cs : List Condition,
+      (declaredInConditions (placeInConditions cs)).Perm (declaredInConditions cs) ∧
+      (RootedConditions cs → RootedConditions (placeInConditions cs)) ∧
+      ∀ c ∈ cs, c.isPath = true → ∃ c' ∈ placeInConditions cs, c'.isPath = true
+    | [] => by rw [placeInConditions]; exact ⟨.refl _, id, by simp⟩
+    | .path pc :: cs => by
+      obtain ⟨c1, c2, -⟩ := placeInConditions_keeps cs
+      rw [placeInConditions, declaredInConditions, declaredInConditions, RootedConditions, RootedConditions]
+      exact ⟨c1.append_left _, c2, fun _ _ _ => ⟨_, List.mem_cons_self, rfl⟩⟩
+    | .existential e ms :: cs => by
+      obtain ⟨c1, c2, c3⟩ := placeInConditions_keeps cs
+      obtain ⟨p1, p2⟩ := placeIn_keeps ms
+      rw [placeInConditions, declaredInConditions, declaredInConditions, RootedConditions, RootedConditions]
+      refine ⟨((declared_rehost _).trans p1).append c1, fun ⟨h1, h2⟩ => ⟨rooted_rehost (p2 h1), c2 h2⟩,
+        fun c hc hp => ?_⟩
+      rcases List.mem_cons.mp hc with rfl | hc
+      · simp [Condition.isPath] at hp
+      · obtain ⟨c', hc', hp'⟩ := c3 c hc hp; exact ⟨c', List.mem_cons_of_mem _ hc', hp'⟩
+end
+
+/-- **Placing each of a list of levels keeps what they declare, and keeps
+them rooted.** -/
+theorem placeLevels_keeps : ∀ Ls : List (List Match),
+    (declaredInMatches (Ls.map placeLevel).flatten).Perm (declaredInMatches Ls.flatten) ∧
+      (RootedMatches Ls.flatten → RootedMatches (Ls.map placeLevel).flatten)
+  | [] => ⟨.refl _, id⟩
+  | L :: Ls => by
+    obtain ⟨p1, p2⟩ := placeIn_keeps L
+    obtain ⟨r1, r2⟩ := placeLevels_keeps Ls
+    simp only [List.map_cons, List.flatten_cons, declaredInMatches_append, rootedMatches_append]
+    exact ⟨((declared_rehost _).trans p1).append r1, fun ⟨h1, h2⟩ => ⟨rooted_rehost (p2 h1), r2 h2⟩⟩
+
+/-- **Placing keeps every descendant rooted.** -/
+theorem rooted_place_descendants {s : Specification} (h : ∀ d ∈ s.descendants, RootedMatches d.matchList) :
+    ∀ d ∈ s.place.descendants, RootedMatches d.matchList := fun d hd => by
+  obtain ⟨z, hz, rfl⟩ := descendants_place hd
+  exact (placeLevels_keeps _).2 (h _ (segment_descendant hz))
+
+/-- **Placing declares, in each descendant, what a descendant declared.** -/
+theorem declared_place_descendants {s : Specification} :
+    ∀ d ∈ s.place.descendants, ∃ d' ∈ s.descendants, (declaredInMatches d.matchList).Perm (declaredInMatches d'.matchList) :=
+  fun d hd => by
+    obtain ⟨z, hz, rfl⟩ := descendants_place hd
+    exact ⟨_, segment_descendant hz, (placeLevels_keeps _).1⟩
+
 /-- **Placing keeps the rows** of a well-formed specification, in order and as often. -/
 theorem place_read {s : Specification} (hwf : WellFormed s) (env : Env) : s.place.read G env = s.read G env := by
   simp only [Specification.read, Specification.evaluate, Specification.place, labels_place,

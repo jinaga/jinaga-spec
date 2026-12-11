@@ -169,26 +169,43 @@ mutual
 end
 
 mutual
-  /-- Well named in a scope, well named in any smaller one. -/
-  theorem wellNamedMatches_antitone :
-      ∀ (ms : List Match) (A A' : List Name), (∀ x ∈ A', x ∈ A) → WellNamedMatches A ms → WellNamedMatches A' ms
+  /-- **Well named in a scope, well named in any other that adds only labels
+  the matches do not declare.** -/
+  theorem wellNamedMatches_widen :
+      ∀ (ms : List Match) (A A' : List Name), (∀ x ∈ A', x ∈ A ∨ x ∉ declaredInMatches ms) →
+        WellNamedMatches A ms → WellNamedMatches A' ms
     | [], _, _, _, _ => trivial
     | .mk u cs :: rest, A, A', hsub, ⟨h1, h2, h3, h4⟩ => by
-      have hsub' : ∀ x ∈ u.name :: A', x ∈ u.name :: A := fun x hx => by
+      have hsub' : ∀ D : List Name, (∀ x ∈ D, x ∈ declaredInMatches (.mk u cs :: rest)) →
+          ∀ x ∈ u.name :: A', x ∈ u.name :: A ∨ x ∉ D := fun D hD x hx => by
         rcases List.mem_cons.mp hx with rfl | hx
-        · exact List.mem_cons_self ..
-        · exact List.mem_cons_of_mem _ (hsub x hx)
-      exact ⟨fun h => h1 (hsub _ h), h2, wellNamedConditions_antitone cs _ _ hsub' h3,
-        wellNamedMatches_antitone rest _ _ hsub' h4⟩
+        · exact .inl List.mem_cons_self
+        · exact (hsub x hx).imp (List.mem_cons_of_mem _) fun h h' => h (hD x h')
+      refine ⟨fun h => (hsub _ h).elim h1 fun h => h (by simp [declaredInMatches]), h2,
+        wellNamedConditions_widen cs _ _ (hsub' _ fun x h => by simp [declaredInMatches, h]) h3,
+        wellNamedMatches_widen rest _ _ (hsub' _ fun x h => by simp [declaredInMatches, h]) h4⟩
 
-  theorem wellNamedConditions_antitone :
-      ∀ (cs : List Condition) (A A' : List Name), (∀ x ∈ A', x ∈ A) → WellNamedConditions A cs →
-        WellNamedConditions A' cs
+  theorem wellNamedConditions_widen :
+      ∀ (cs : List Condition) (A A' : List Name), (∀ x ∈ A', x ∈ A ∨ x ∉ declaredInConditions cs) →
+        WellNamedConditions A cs → WellNamedConditions A' cs
     | [], _, _, _, _ => trivial
-    | .path _ :: cs, A, A', hsub, ⟨_, h⟩ => ⟨trivial, wellNamedConditions_antitone cs A A' hsub h⟩
+    | .path _ :: cs, A, A', hsub, ⟨_, h⟩ =>
+      ⟨trivial, wellNamedConditions_widen cs A A' (by simpa [declaredInConditions, declaredInCondition] using hsub) h⟩
     | .existential _ ms :: cs, A, A', hsub, ⟨h1, h2⟩ =>
-      ⟨wellNamedMatches_antitone ms A A' hsub h1, wellNamedConditions_antitone cs A A' hsub h2⟩
+      ⟨wellNamedMatches_widen ms A A' (fun x hx => (hsub x hx).imp_right fun h h' => h (by
+          simp [declaredInConditions, declaredInCondition, h'])) h1,
+        wellNamedConditions_widen cs A A' (fun x hx => (hsub x hx).imp_right fun h h' => h (by
+          simp [declaredInConditions, h'])) h2⟩
 end
+
+/-- Well named in a scope, well named in any smaller one. -/
+theorem wellNamedMatches_antitone (ms : List Match) (A A' : List Name) (hsub : ∀ x ∈ A', x ∈ A)
+    (h : WellNamedMatches A ms) : WellNamedMatches A' ms :=
+  wellNamedMatches_widen ms A A' (fun x hx => .inl (hsub x hx)) h
+
+theorem wellNamedConditions_antitone (cs : List Condition) (A A' : List Name) (hsub : ∀ x ∈ A', x ∈ A)
+    (h : WellNamedConditions A cs) : WellNamedConditions A' cs :=
+  wellNamedConditions_widen cs A A' (fun x hx => .inl (hsub x hx)) h
 
 /-! ## Every label a scoped, well-named list of matches uses is ordinary
 

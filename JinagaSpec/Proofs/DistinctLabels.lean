@@ -814,10 +814,6 @@ label in scope as its new name is bound. -/
 def Alike (S : List Name) (ρ : Name → Name) (L L' : List Env) : Prop :=
   (∀ σ ∈ L, ∃ σ' ∈ L', Corresponds S ρ σ σ') ∧ ∀ σ' ∈ L', ∃ σ ∈ L, Corresponds S ρ σ σ'
 
-theorem scopeAfter_eq : ∀ (S : List Name) (ms : List Match), scopeAfter S ms = (names ms).reverse ++ S
-  | _, [] => rfl
-  | S, m :: ms => by simp [scopeAfter, scopeAfter_eq _ ms, names]
-
 /-- **Each path of a projection is a path of the renamed projection**, with
 the solutions of its matches, under some renaming of the scope after it. -/
 theorem renameProjection_paths : ∀ (p : Projection) (ρ : Name → Name) (D T S : List Name),
