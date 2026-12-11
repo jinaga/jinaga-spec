@@ -77,9 +77,10 @@ def Replicator.feed (P : Policy) (r : Replicator) (u : Option User) (f : Proof) 
 def Graph.preds (g : Graph) (y : FactId) : List FactId := ((g.factOf y).map fun f => f.predecessors.map (·.2)).getD []
 
 /-- Each fact `ys` names, and each of its predecessors, transitively, on `g`.
-Iterated once per fact of `g`, enough to reach every ancestor. -/
+Iterated once per fact of `g`, enough to reach every ancestor, each round
+without repeats, so a round costs no more than the facts it holds. -/
 def Graph.ancestorsOf (g : Graph) (ys : List FactId) : List FactId :=
-  (List.range (g.length + 1)).foldl (fun xs _ => xs ++ xs.flatMap g.preds) ys
+  (List.range (g.length + 1)).foldl (fun xs _ => (xs ++ xs.flatMap g.preds).eraseDups) ys
 
 /-- The facts named by the pages served, each with the reader it was served
 to: a user, or `none` for an anonymous reader. -/
