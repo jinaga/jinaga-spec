@@ -737,11 +737,13 @@ end with, with the answer of `POST /read` (`expected`, as in `fact-read/`
 below); `rewritten`, the same rules written another way; and `relevant`, for
 each reader, Relevant(u, G) on that store (`Policy.Relevant`: the facts of
 every tuple of a feed of a rule, run with givens under which the rule names
-the reader, and their ancestors, sorted). A rule's feeds are those of every
-writing of it that connects every feed (its established feeds,
-`Rule.established`, one of each class, jinaga-spec#134), so the reads and
-Relevant(u, G) must be the same under `rules` and under `rewritten`
-(`Policy.distributes_rewrite`, `Policy.relevant_rewrite`).
+the reader, and their ancestors, sorted). A rule's feeds are the joined feeds of
+its placed form, cut once (`Rule.feeds`, jinaga-spec#165 T15b; its
+established feeds, `Rule.established`, are one of each class,
+jinaga-spec#134). The reads and Relevant(u, G) are expected to be the same
+under `rules` and under `rewritten`. No theorem says so: the generator checks
+it on each case (`contentRewriteHolds` in `Vectors.lean`) and refuses a case
+on which it fails.
 `rule-feed-not-joined`: the author-first proof is distributed under the
 document-first rule.
 

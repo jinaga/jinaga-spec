@@ -256,7 +256,8 @@ last checked; check the issue before acting on one.
   2026-12-04). `Policy.check` (`Content.lean`) names the first rule that
   `Rule.check` refuses, in the order: not well formed at some depth
   (`isWellFormedDeep`), a match without a path condition at some depth
-  (`isRootedDeep`), and a user query not bound, cheapest first. (Until
+  (`isRootedDeep`), and a user query not runnable (`Rule.userBound`,
+`Specification.isRunnable`), cheapest first. (Until
   jinaga-spec#165 T15b a fourth refused a share with no connected writing,
   `Rule.isConnectable`; T15b replaced it with a check of the placed form,
   `notPlaceable`, which T15a's proofs made redundant and which was
@@ -546,16 +547,23 @@ last checked; check the issue before acting on one.
   and the rule side (`Rule.shares_read`, `Rule.shares_read_reorders`,
   `Policy.shares_read`). Vector decisions changed: gained
   `tagged-documents-tag-first-read`, `placement-sprint-board-plan-last`,
-  `placement-catalog-product-first`; lost
+  `placement-catalog-product-first` (admitted and bound); lost
   `dependent-product-only-when-cut-rule`, `placement-team-alerts`; the
-  content vector `rule-without-connected-order` now loads. In a separate
+  content vector `rule-without-connected-order` now loads. Probe C: 425 of
+  470 reads bound (423 before), 424 admitted (422 before). In a separate
   commit, `Proof.bound` also checks that every feed of the feed form is
   joined (`Policy.shares_bound`); a read with a product feed is refused
   400. After T15a merged, the placed form is no longer checked: written
   well-formedness and rootedness imply it (`Rule.Cuttable.placed`), so
-  `isBindable` checks the written form and `notPlaceable` is gone. Not
-  proved: renaming invariance of the cut (checked). See `docs/tiers.md`,
-  T15b.
+  `isBindable` checks the written form well formed and rooted, and
+  `notPlaceable` is gone. Connectedness is still checked on the placed
+  form, per descendant only (`isConnectedEach`): the draft's
+  `isConnectedDeep` also asked the placed form's feeds cut as written to be
+  joined, and refused 1', 3' and the archived sprint board with 400. A
+  user query is run, not cut: `Rule.userBound` asks
+  `Specification.isRunnable`, without the feed conjunct. Not proved:
+  renaming invariance of the cut, and that a rule written in another order
+  decides alike (both checked on vectors). See `docs/tiers.md`, T15b.
 - jinaga-spec#165 T15a, groundwork for the switch (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t15-groundwork`, after T14. Proved:
   `placeGivens` keeps every descendant well formed, rooted and hosted, and

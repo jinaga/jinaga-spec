@@ -14,7 +14,9 @@ erasure.
 
 * `feeds_erase`: a specification's feeds are its erasure's. So whether a rule
   covers a feed and the fact read's distribution check
-  (`distributes_erase`), and the feed endpoint's answer (`feed_erase`), do
+  (`distributes_erase`, for a read whose descendants are well formed, `hwf`,
+  under a policy whose rules are all cuttable, `hR`, as `Proof.bound` and a
+  loaded policy give), and the feed endpoint's answer (`feed_erase`), do
   not depend on them.
 * `admits_erase`, `admits_rules_erase`: neither does the content decision,
   which reads each descendant only through its givens and matches

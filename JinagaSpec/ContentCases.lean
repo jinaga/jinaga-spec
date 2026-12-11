@@ -522,8 +522,8 @@ structure ContentCase where
   steps : List ContentStep
   /-- Labels of the mutants (`ContentMutants.lean`) this case must catch. -/
   catches : List String
-  /-- The rules written another way: the same answers, the same Relevant(u, G)
-  (`Policy.distributes_rewrite`, `Policy.relevant_rewrite`). -/
+  /-- The rules written another way: the same answers, the same Relevant(u, G).
+  Checked by the generator (`contentRewriteHolds`), not proved. -/
   rewritten : List Rule := []
   /-- Fact reads (`Replicator.readFacts`) of `spec`, on the store the steps
   end with, each by a user or an anonymous reader (`none`). -/

@@ -1452,8 +1452,8 @@ def readResponseToJson : ReadResponse → Json
 
 /-- A content case's fact reads, on the store `r` its steps end with, and
 Relevant(u, G) for each of their readers: under its rules, and the same
-under the rules written another way (`Policy.distributes_rewrite`,
-`Policy.relevant_rewrite`), or the generator refuses the case. -/
+under the rules written another way, or the generator refuses the case
+(`contentRewriteHolds`; no theorem states this agreement). -/
 def contentFactReads (c : ContentCase) (r : Replicator) : List (String × Json) := Id.run do
   if c.factReads.isEmpty then return []
   let users : List (Option User) := (c.factReads.map (·.1)).eraseDups

@@ -93,19 +93,21 @@ descendant of the rule's share specification, conditions and tuple included
 (its correspondences are the bijections of the givens under which the two
 forms have one canonical key, `canon`, by the procedure of `label.ts`);
 under the assignment of givens that correspondence fixes, the rule's user
-query, bound, yields the reader by `confirms` (or the rule has none); and the
+query, runnable, yields the reader by `confirms` (or the rule has none); and the
 rule descendant's own matches, run with that assignment and projecting every
 unknown (`keySpec`, `keyProof`), bind the fact to an unknown by `confirms`
 (`contentMatches`, `returns`). The presented specification's projection plays
 no part. The store checks each proof itself: the given count, no conditions
 on a given (`hasGivenConditions`: Lean's `Specification` has none, so no
 theorem covers them), the deep `isWellFormed` of `well-formed.ts`,
-`isConnectedDeep` and `isRootedDeep` (`writings.ts`: every match at any
-depth has a path condition, jinaga-spec#101) (RR-1, `bound`). `confirms`, in `content-proof.ts`, the
+`isRootedDeep` (`writings.ts`: every match at any depth has a path
+condition, jinaga-spec#101), `isConnectedEach` of the placed form, and every
+feed of its feed form joined (RR-1, `bound`, `isBindable`). A user query is
+run, not cut: it asks the same without the feeds (`runnable`). `confirms`, in `content-proof.ts`, the
 port of `Proof.confirms` (RR-4), binds the fact to each projected label, pins
 it with `reorderInverse`'s `__f` and looks for a solution, with a port of the
-naive evaluator. A user query or key specification that is not bound
-authorizes nothing. A read with no reader is anonymous (jinaga-spec#118): a
+naive evaluator. A user query that is not runnable, or a key specification that is not
+bound, authorizes nothing. A read with no reader is anonymous (jinaga-spec#118): a
 proof no rule matches is 403 to every reader, and one the rules do not admit
 is 403 to a user and, to an anonymous reader, 401 with the challenge only
 when some rule with a user query matches the proof (`matchesNamed`, the port
@@ -167,7 +169,7 @@ a rule the theorems do not cover, naming the rule and why: `loadPolicy`
 throws with the index and refusal `checkPolicy` returns. `checkRule` runs,
 cheapest first, `isWellFormed` of the share specification (and no
 conditions on a given, as `bound` refuses them), `isRootedDeep`,
-`userBound` (the user query, if any, passes `bound` with the share
+`userBound` (the user query, if any, passes `runnable` with the share
 specification's givens), and returns `notWellFormed`,
 `notRooted`, `userNotBound`,
 or null (`Rule.check`, decided by `Rule.check_eq_none`). The handlers do not

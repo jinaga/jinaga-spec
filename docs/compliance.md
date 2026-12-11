@@ -145,6 +145,9 @@ would not deliver the speed the decision asks for.
     `ruleFeeds`);
   - the loader's `isConnectable` and cost check still enumerate, behind
     `tooManyWritings`.
+  - superseded by jinaga-spec#165 T15b: a rule is cut once, from its placed
+    form (`Rule.cut`, `Rule.feeds`), and `Rule.writingFeeds`, the union and
+    `isConnectable` are gone (`docs/tiers.md`, T15b).
 - **S5 (jinaga-spec#117). Vectors for the standard.** The S2 part is done:
   `vectors/normal-form/` carries each canonical form byte for byte and its
   key, pairs that are one writing or not, and the hard cases (`path-tree-4x3`,
