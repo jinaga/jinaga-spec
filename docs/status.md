@@ -563,7 +563,9 @@ last checked; check the issue before acting on one.
   470 reads bound (423 before), 424 admitted (422 before). In a separate
   commit, `Proof.bound` also checks that every feed of the feed form is
   joined (`Policy.shares_bound`); a read with a product feed is refused
-  400. After T15a merged, the placed form is no longer checked: written
+  400. Both that and refusing a read that names a given twice
+  (`givensNamedOnce` in `isBindable`) were decided by the maintainer on
+  review of jinaga-spec#181. After T15a merged, the placed form is no longer checked: written
   well-formedness and rootedness imply it (`Rule.Cuttable.placed`), so
   `isBindable` checks the written form well formed and rooted, and
   `notPlaceable` is gone. Connectedness is still checked on the placed

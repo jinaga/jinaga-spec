@@ -106,7 +106,8 @@ on a given (`hasGivenConditions`: Lean's `Specification` has none, so no
 theorem covers them), the deep `isWellFormed` of `well-formed.ts`,
 `isRootedDeep` (`writings.ts`: every match at any depth has a path
 condition, jinaga-spec#101), `isConnectedEach` of the placed form, and every
-feed of its feed form joined (RR-1, `bound`, `isBindable`). A user query is
+feed of its feed form joined, and no two givens sharing a name
+(`givensNamedOnce`) (RR-1, `bound`, `isBindable`). A user query is
 run, not cut: it asks the same without the feeds (`runnable`). `confirms`, in `content-proof.ts`, the
 port of `Proof.confirms` (RR-4), binds the fact to each projected label, pins
 it with `reorderInverse`'s `__f` and looks for a solution, with a port of the
