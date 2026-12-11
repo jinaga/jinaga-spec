@@ -122,7 +122,9 @@ last checked; check the issue before acting on one.
   guard a purge stays invisible only if the purged root's descendants are
   withheld, or a feed resends purged facts to a peer that purged them; and
   replicas forward what they hold. The own-paths cut breaks it
-  (`own-defer-hosted-deleted-folder`), so it is not switched.
+  (`own-defer-hosted-deleted-folder`), so it is not switched. Stated as
+  `Withholds` (T18); a cut that changes must keep `withholdChecks` passing
+  on the vectors (`check-feeds mutants` asserts it).
 - **Feeds must defer.** A new client skips the details of a deleted entity, and
   restorable deletes are common. The "levels" algorithm (no filters) was proved
   consistent and rejected for violating deferral: don't propose it again.
@@ -537,6 +539,18 @@ last checked; check the issue before acting on one.
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
 
+- jinaga-spec#165 T18, withholding (2026-12-11), on
+  `claude/zealous-rubin-dxp9dk-t18-withholding`, after T17. Stated:
+  `Withholds s Fs` (`Withhold.lean`), each feed delivers from any part of a
+  graph that keeps what the read reaches through entities it does not
+  exclude (`Specification.reached`) what it delivers from the graph.
+  Proved: `withholds_of_backed` and the sound check `withholds_of_checks`
+  (`withholdChecks`), the rule side `Rule.feedsBy_withholds`. The dependent
+  and written cuts pass the check on every vector, feed form and random
+  read screened; the own cut fails it, and fails `Withholds`, on both T17
+  vectors. Open: that every dependent feed passes the check (a structural
+  induction like `walk_closed`, with restoration levels and children). See
+  `docs/tiers.md`, T18.
 - jinaga-spec#165 T17, the own-paths cut's guarantees (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t17-own-page`, after T16. Not production.
   Proved: the page (`ownFeeds_local`), with `dependentFeeds_local` a

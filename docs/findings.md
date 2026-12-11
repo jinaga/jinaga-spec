@@ -8323,6 +8323,25 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   own cut therefore stays a candidate and is not fit to switch; its
   generic proofs remain, and the dependent cut's theorems are their
   corollaries.
+* **Withholding, stated and proved from a check (T18).** `Withholds s Fs`
+  fixes what a read reaches from the read alone (its contexts: a match
+  with what it needs, then a negative condition's level and its cancellers'
+  levels; guarded by the conditions of what it needs), so it compares cuts.
+  It holds of the dependent and written cuts on every vector and fails for
+  the own cut on both T17 vectors. `withholds_of_checks` proves it, for
+  every graph, of any feeds that pass `withholdChecks`; the dependent and
+  written cuts pass it everywhere screened, the own cut fails it where it
+  sends a detail. Not proved: that the dependent cut always passes it.
+  Two edges were decided by what the read itself does: a positive
+  condition's witness is required, so a project with no membership is
+  excluded (`withhold-project-without-membership`); and a child reaches
+  nothing through an excluded parent row, even naming no parent match
+  (`withhold-child-names-no-parent-match`). A given's condition guards
+  through T3's gate, not when reduced without it (`given-condition`). The
+  excluded root and its trigger are reached, as #20 spares them.
+  A first draft of `reached` used `Graph.ancestorsOf`, which never
+  deduplicates and blew up on the random screen; the checks use
+  `CheckGen`'s `closure` for the same set.
 * **The own-paths cut does not depend on the writing (T17): proved.**
   `cutFeeds_reorders` and `cutReadKeys_reorders` hold of every cut but the
   written one, under T7's hypotheses, so `ownFeeds_reorders` and
