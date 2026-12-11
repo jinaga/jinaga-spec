@@ -80,14 +80,14 @@ theorem Specification.feeds_reorders {s t : Specification} (hs : ∀ d ∈ s.des
 /-- **The rule that shares a read in another order establishes its feeds**:
 for a placeable rule whose share, placed, its fact, field and hash
 projections dropped and collapsed, is the read so placed, dropped and
-collapsed in another order (`Reorders`), both placed forms well formed and
-the read's givens named once, every joined feed of the read is shared. No
+collapsed in another order (`Reorders`), the read's placed form well formed
+and its givens named once, every joined feed of the read is shared. No
 writing is enumerated. -/
 theorem Rule.shares_read_reorders {R : Rule} {s : Specification} (hp : R.isPlaceable = true)
     (hR : s.placeGivens.erase.collapsed.Reorders R.share.placeGivens.erase.collapsed)
-    (hs : ∀ d ∈ s.placeGivens.descendants, WellFormed d) (ht : ∀ d ∈ R.share.placeGivens.descendants, WellFormed d)
-    (hg : (s.given.map (·.name)).Nodup) :
+    (hs : ∀ d ∈ s.placeGivens.descendants, WellFormed d) (hg : (s.given.map (·.name)).Nodup) :
     ∀ f ∈ s.feedForm.feeds, isJoined f = true → R.shares f = true := fun f hf hj => by
+  have ht := (isWellFormedDeep_iff _).1 (Bool.and_eq_true _ _ ▸ hp).1
   have he : ∀ t : Specification, t.placeGivens.erase.collapsed.feeds = t.feedForm.feeds := fun t => by
     rw [Specification.collapsed_erase, Specification.feeds_erase, Specification.feedForm]
   rw [← he] at hf
@@ -105,24 +105,23 @@ theorem Rule.shares_read_reorders {R : Rule} {s : Specification} (hp : R.isPlace
 the shape test, when every feed of the read is joined. -/
 theorem Policy.shares_read {P : Policy} {R : Rule} (hR : R ∈ P.rules) (hp : R.isPlaceable = true) {p : Proof}
     (hs : p.spec.placeGivens.erase.collapsed.Reorders R.share.placeGivens.erase.collapsed)
-    (hwf : ∀ d ∈ p.spec.placeGivens.descendants, WellFormed d)
-    (ht : ∀ d ∈ R.share.placeGivens.descendants, WellFormed d) (hg : (p.spec.given.map (·.name)).Nodup)
+    (hwf : ∀ d ∈ p.spec.placeGivens.descendants, WellFormed d) (hg : (p.spec.given.map (·.name)).Nodup)
     (hne : p.feeds ≠ []) (hj : ∀ f ∈ p.feeds, isJoined f.spec = true) : P.shares p = true := by
   simp only [Policy.shares, Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff, List.all_eq_true,
     List.any_eq_true]
   refine ⟨hne, fun q hq => ⟨R, hR, ?_⟩⟩
   obtain ⟨f, hf, rfl⟩ := List.mem_map.1 hq
-  exact Rule.shares_read_reorders hp hs hwf ht hg f hf (hj _ hq)
+  exact Rule.shares_read_reorders hp hs hwf hg f hf (hj _ hq)
 
 /-- **A bound read that a rule shares in another order is admitted** under
 the shape test: `Proof.bound` checks that every feed of the read is joined
 (`Specification.isBindable`), and its placed form well formed. -/
 theorem Policy.shares_bound {P : Policy} {R : Rule} (hR : R ∈ P.rules) (hp : R.isPlaceable = true) {p : Proof}
     (hs : p.spec.placeGivens.erase.collapsed.Reorders R.share.placeGivens.erase.collapsed) (hb : p.bound = true)
-    (ht : ∀ d ∈ R.share.placeGivens.descendants, WellFormed d) (hg : (p.spec.given.map (·.name)).Nodup)
+    (hg : (p.spec.given.map (·.name)).Nodup)
     (hne : p.feeds ≠ []) : P.shares p = true := by
   simp only [Proof.bound, Specification.isBindable, Bool.and_eq_true, List.all_eq_true] at hb
-  refine Policy.shares_read hR hp hs ((isWellFormedDeep_iff _).1 hb.2.1.1.1.2) ht hg hne fun q hq => ?_
+  refine Policy.shares_read hR hp hs ((isWellFormedDeep_iff _).1 hb.2.1.1.1.2) hg hne fun q hq => ?_
   obtain ⟨f, hf, rfl⟩ := List.mem_map.1 hq
   exact hb.2.2 f hf
 

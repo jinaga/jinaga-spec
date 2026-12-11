@@ -2799,7 +2799,7 @@ none of them. No random read was lost.
 | `∀ d ∈ p.spec.placeGivens.descendants, WellFormed d` | `Rule.shares_read_reorders`, `Policy.shares_read`, `distributes_erase`, `reads_relevant` | `Proof.bound` (`isBindable`, `Proof.bound_iff`) | `bound`, `isBindable` | the well-formedness vectors, read through `bound` |
 | `R.isPlaceable = true` / `R.Placeable` | `Rule.shares_read*`, `binds_local`, `admits_local`, `read_local`, `Rule.established_erase` | `Rule.check` (`notPlaceable`, `Rule.isPlaceable_iff`, `Policy.placeable_of_isValid`) | `isPlaceable`, `checkRule` | none can exist once T15a lands: placement keeps both checks (`wellFormed_placeGivens_descendants`, `rooted_placeGivens_descendants`), so a rule `Rule.check` passes as written is placeable |
 | `∀ d ∈ R.share.descendants, WellFormed d` | `binds_local`, `admits_local`, `read_local` | `Rule.check` (`notWellFormed`) | `checkRule` | `rule-declares-reserved-label` |
-| `(p.spec.given.map (·.name)).Nodup` | `Rule.shares_read_reorders`, `Policy.shares_read` | `givensNamedOnce` | `givensNamedOnce` | the feed vectors' `givensNamedOnce` cases |
+| `(p.spec.given.map (·.name)).Nodup` | `Rule.shares_read_reorders`, `Policy.shares_read`, `Policy.shares_bound` | `givensNamedOnce` | `givensNamedOnce` | the feed vectors' `givensNamedOnce` cases |
 | `p.bound = true` | `reads_relevant`, `Policy.shares_bound` | `Proof.bound` | `bound` | the RR-1 content and fact read vectors |
 | `∀ f ∈ p.feeds, isJoined f.spec = true` | `Policy.shares_read` | `Proof.bound`, from the joinedness commit (`Policy.shares_bound` discharges it) | `bound`, `isBindable` | `product-feed-proof`, `team-alerts-product` |
 
@@ -2834,8 +2834,7 @@ before any rule is consulted, as a disconnected read is.
 
 * Proved: `Policy.shares_bound` (`Proofs/DependentRule.lean`). A bound
   proof whose placed form, projections dropped and collapsed, reorders a
-  placeable rule's, with that rule's placed descendants well formed and the
-  read's givens named once, is shared. `Policy.shares_read`'s hypothesis
+  placeable rule's, with the read's givens named once, is shared. `Policy.shares_read`'s hypothesis
   that every feed is joined is discharged by `Proof.bound`.
 * Decisions: the fact read vector `team-alerts-product` goes from 403 to
   400, and the new content vector `product-feed-proof` (the shape of team

@@ -94,13 +94,8 @@ theorem allLabels_path : ∀ (p : Projection) {x : List Match × Projection}, x 
 termination_by p => sizeOf p
 decreasing_by all_goals exact Projection.sizeOf_children hc
 
-theorem names_sub_declaredIn : ∀ {ms : List Match} {y : Name}, y ∈ names ms → y ∈ declaredInMatches ms
-  | [], _, h => by simp [names] at h
-  | .mk u cs :: rest, y, h => by
-    simp only [names, List.map_cons, List.mem_cons] at h
-    rcases h with rfl | h
-    · simp [declaredInMatches]
-    · simp [declaredInMatches, names_sub_declaredIn (ms := rest) h]
+theorem names_sub_declaredIn {ms : List Match} {y : Name} (h : y ∈ names ms) : y ∈ declaredInMatches ms :=
+  declaredInMatches_eq ms ▸ (names_sublist ms).subset h
 
 /-- **Lifting onto the givens tracks each descendant**, on every graph that
 holds the givens the top level's path conditions name: each solution gains
