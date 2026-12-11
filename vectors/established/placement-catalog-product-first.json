@@ -236,6 +236,7 @@
   "given":
   [{"label": {"type": "Store", "name": "s"}, "conditions": []},
    {"label": {"type": "Customer", "name": "c"}, "conditions": []}]},
+ "ownReadAdmitted": true,
  "name": "placement-catalog-product-first",
  "establishedFeedsText":
  ["(s: Store) {\n    t: Product [\n        t->store: Store = s\n    ]\n    x: Discontinued [\n        x->product: Product = t\n    ]\n}\n",

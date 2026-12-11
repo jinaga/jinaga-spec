@@ -176,6 +176,6 @@ export const feeds = (proof: Proof): Proof[] => [...lazyFeeds(proof)];
  * (jinaga-spec#144).
  */
 export function* lazyFeeds(proof: Proof): Generator<Proof> {
-    for (const f of walkFeedsBy(true, withDistinctLabels(feedForm(proof.specification)) as any) as Generator<any>)
+    for (const f of walkFeedsBy("dependent", withDistinctLabels(feedForm(proof.specification)) as any) as Generator<any>)
         yield { specification: f, givens: feedGivens(proof, f) };
 }

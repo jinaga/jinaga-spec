@@ -92,6 +92,7 @@
           "labelRight": "d"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "ownReadAdmitted": true,
  "name": "repeated-condition-read",
  "establishedFeedsText":
  ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",

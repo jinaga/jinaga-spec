@@ -87,29 +87,25 @@ theorem passes_of_block {τ : Env} {S : List Name} {m : Match} {B : List Match} 
 /-! ## What an excluding feed binds -/
 
 theorem walkCut_states : ∀ (c : Cut) (hist : List (List Match × Option (List Match))),
-    (walkCut c hist).base = c.base ∧
+    (walkCut c hist).host = c.host ∧ (walkCut c hist).baseOf = c.baseOf ∧
       (walkCut c hist).states.map (fun s => (s.2.1, s.2.2)) = c.states.map (fun s => (s.2.1, s.2.2)) ++ hist
   | c, [] => by simp [walkCut]
   | c, p :: hist => by
-    obtain ⟨h1, h2⟩ := walkCut_states (c.next p.1 p.2) hist
-    simp only [walkCut, List.foldl_cons] at h1 h2 ⊢
-    exact ⟨h1, by rw [h2]; simp [Cut.next]⟩
+    obtain ⟨h0, h1, h2⟩ := walkCut_states (c.next p.1 p.2) hist
+    simp only [walkCut, List.foldl_cons] at h0 h1 h2 ⊢
+    exact ⟨h0, h1, by rw [h2]; simp [Cut.next]⟩
 
 /-- The cut, after some of a unit's conditions are walked, is its base walked
 through some of their states. -/
 theorem cut_feed (c : Cut) (hc : c.states = []) (hist : List (List Match × Option (List Match))) :
-    ∃ L, (∀ p ∈ L, p ∈ hist) ∧ (walkCut c hist).feed = walkQ c.base L := by
-  obtain ⟨h1, h2⟩ := walkCut_states c hist
+    ∃ L, (∀ p ∈ L, p ∈ hist) ∧ (walkCut c hist).feed = walkQ (c.baseOf c.host) L := by
+  obtain ⟨h0, h1, h2⟩ := walkCut_states c hist
   rw [hc] at h2
-  refine ⟨_, fun p hp => ?_, by rw [Cut.feed, fold_state, h1]⟩
+  refine ⟨_, fun p hp => ?_, by rw [Cut.feed, Cut.feedAt, fold_state, h0, h1]⟩
   obtain ⟨s, hs, rfl⟩ := List.mem_map.1 hp
   have := List.mem_map_of_mem (f := fun s : Name × List Match × Option (List Match) => (s.2.1, s.2.2))
     (List.mem_filter.1 hs).1
   rwa [h2, List.map_nil, List.nil_append] at this
-
-theorem mem_declared_neg {ms n : List Match} (hn : n ∈ negativesOf ms) {y : Name} (hy : y ∈ declaredMatches n) :
-    y ∈ declaredMatches ms :=
-  mem_within (within_level ms) (List.mem_append_right _ (mem_within (within_negative hn) hy))
 
 theorem mem_declared_level {ms : List Match} {y : Name} (hy : y ∈ names (level ms)) : y ∈ declaredMatches ms :=
   mem_within (within_level ms) (List.mem_append_left _ hy)
@@ -125,7 +121,7 @@ theorem frag_declared {p : List Match × Option (List Match)} (hp : StateOf p.1 
 
 /-- **An excluding feed of a level is its context, then the blocks its unit
 needs, then what the unit declares.** -/
-theorem excluding_prefix : ∀ (X P before ms F : List Match), F ∈ levelFeeds true (fun _ => []) X P before ms →
+theorem excluding_prefix : ∀ (X P before ms F : List Match), F ∈ levelFeeds .dependent (fun _ => []) X P before ms →
     ∃ (Bs : List (Match × List Match)) (z : Match) (post R : List Match), ms = Bs.map (·.1) ++ z :: post ∧
       (∀ p ∈ Bs, p.2 ∈ unitComp p.1) ∧
       F = X ++ (P ++ (Bs.map (·.2)).flatten).filter
@@ -137,10 +133,10 @@ theorem excluding_prefix : ∀ (X P before ms F : List Match), F ∈ levelFeeds 
     obtain ⟨hist, N, post', en, hw, hF⟩ := (mem_negFeeds_dep _ _ _ hne F).1 hF
     have hN : N ∈ negativesOf [z] := en ▸ List.mem_append_right _ (.head _)
     obtain ⟨L, hL, hfeed⟩ := cut_feed (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) z) rfl hist
-    simp only [cutAt, ite_true, hfeed] at hF
+    simp only [cutAt, hfeed, show (Cut.unit X _ _ z).host = z from rfl] at hF
     generalize hK : (P ++ (Bs.map (·.2)).flatten).filter
       (fun x => (declaredMatches (needed z (before ++ Bs.map (·.1)))).contains x.unknown.name) = K
-    have hbase : walkQ (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) z).base L =
+    have hbase : walkQ ((Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) z).baseOf z) L =
         X ++ K ++ walkQ (level [z]) L := by
       rw [Cut.unit, ← hK]; exact walkQ_append _ _ (level_ne_nil z)
     rw [hbase] at hF
@@ -244,12 +240,12 @@ excluding feed is the blocks before the level, those of the units its unit
 needs, and what the unit declares (`excluding_prefix`). -/
 theorem walk_closed : ∀ (segs : List (List Match)) (A P ms : List Match), P ∈ levelComp A →
     (declaredMatches (A ++ ms ++ segs.flatten)).Nodup → NoForward (A ++ ms ++ segs.flatten) →
-    ∀ F ∈ levelFeeds true (segK true (fun P => [P]) segs) P P [] ms,
+    ∀ F ∈ levelFeeds .dependent (segK .dependent (fun P => [P]) segs) P P [] ms,
       (∀ y ∈ names F, y ∈ declaredMatches (A ++ ms ++ segs.flatten)) ∧ KeepsNeeded (A ++ ms ++ segs.flatten) F
   | segs, A, P, ms, hP, hnd, hf, F, hF => by
     have hD : ∀ y, y ∈ declaredMatches (A ++ ms) → y ∈ declaredMatches (A ++ ms ++ segs.flatten) := fun y hy => by
       rw [declared_append]; exact List.mem_append_left _ hy
-    rcases (levelFeeds_mem true _ P P [] ms F).1 hF with hF | ⟨B, hB, hF⟩
+    rcases (levelFeeds_mem .dependent _ P P [] ms F).1 hF with hF | ⟨B, hB, hF⟩
     · obtain ⟨Bs, z, post, R, e, hu, rfl, hR⟩ := excluding_prefix _ _ _ _ _ hF
       simp only [List.nil_append] at hR ⊢
       generalize hK : (P ++ (Bs.map (·.2)).flatten).filter
@@ -346,7 +342,7 @@ theorem dependentFeeds_keeps {s : Specification} (hwf : ∀ d ∈ s.descendants,
         ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns := by
   intro f hf
   obtain ⟨F, hF, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hf).1
-  obtain ⟨y, hy, hFy⟩ := (mem_walk true s F).1 hF
+  obtain ⟨y, hy, hFy⟩ := (mem_walk .dependent s F).1 hF
   have hdd := segment_descendant hy
   have hw := hwf _ hdd
   have hdl : (declaredMatches (s.matchList ++ y.1.flatten)).Nodup := hd _ hdd
@@ -355,7 +351,7 @@ theorem dependentFeeds_keeps {s : Specification} (hwf : ∀ d ∈ s.descendants,
   have hfw := noForward_of_scoped hw.inScope ((names_sublist _).nodup hdl) hG
   obtain ⟨hnames, hk⟩ := walk_closed y.1 [] [] s.matchList (by simp [levelComp]) (by simpa using hdl)
     (by simpa using hfw) F hFy
-  obtain ⟨-, -, -, hsc, hD⟩ := dependent_partner hwf hd F hF
+  obtain ⟨-, -, -, hsc, hD⟩ := cut_partner (by decide) hwf hd F hF
   refine ⟨_, hdd, by simpa [asFeed] using hnames, fun a m b x c e hm hyx τ hτ => ?_⟩
   obtain ⟨B, hB, hsub⟩ := hk a m b x c (by simpa using e) hm hyx
   have hs : Sat G τ F := sat_of_eval hsc (nodup_within (names_within_declared F) (by simpa using hD.nodup))

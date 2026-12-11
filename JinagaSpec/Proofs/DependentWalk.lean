@@ -8,7 +8,7 @@ hands each feed that completes the level to its continuation. Which feeds
 complete it does not depend on the cut (`levelComp`, `negComp`): a unit's
 conditions are each filtered or restored, whatever the cut. So a walk's feeds
 are those it emits with no continuation, and those its continuation makes of
-each completion (`levelFeeds_mem`, `negFeeds_mem`), for either cut.
+each completion (`levelFeeds_mem`, `negFeeds_mem`), for any cut.
 -/
 namespace JinagaSpec
 
@@ -46,7 +46,7 @@ end
 mutual
   /-- **A walk's feeds are those it emits and those its continuation makes of
   what it hands on.** -/
-  theorem levelFeeds_mem (dep : Bool) (k : List Match → List (List Match)) :
+  theorem levelFeeds_mem (dep : Cutting) (k : List Match → List (List Match)) :
       ∀ (X P before ms F : List Match), F ∈ levelFeeds dep k X P before ms ↔
         F ∈ levelFeeds dep (fun _ => []) X P before ms ∨ ∃ B ∈ levelComp ms, F ∈ k (P ++ B)
     | X, P, before, [], F => by simp [levelFeeds, levelComp]
@@ -70,15 +70,15 @@ mutual
   termination_by _ _ _ ms => (sizeOf ms, 0)
   decreasing_by level_decreasing
 
-  theorem negFeeds_mem (dep : Bool) (k : List Match → List (List Match)) :
+  theorem negFeeds_mem (dep : Cutting) (k : List Match → List (List Match)) :
       ∀ (c : Cut) (P Q : List Match) (negs : List (List Match)), Q ≠ [] → ∀ F, F ∈ negFeeds dep k c (P ++ Q) negs ↔
         F ∈ negFeeds dep (fun _ => []) c (P ++ Q) negs ∨ ∃ Q' ∈ negComp Q negs, F ∈ k (P ++ Q')
     | c, P, Q, [], _, F => by simp [negFeeds, negComp]
     | c, P, Q, ns :: rest, hQ, F => by
       have hl : ∀ ns' ∈ negativesOf ns, ∀ k' : List Match → List (List Match),
           (F ∈ levelFeeds dep (fun Q' => negFeeds dep k' (c.next ns (some (Q'.drop (P ++ Q).length))) Q' rest)
-              ((if dep then c.feed else P ++ Q) ++ level ns) (P ++ Q ++ level ns) [] ns' ↔
-            F ∈ levelFeeds dep (fun _ => []) ((if dep then c.feed else P ++ Q) ++ level ns) (P ++ Q ++ level ns) [] ns' ∨
+              (cutAt dep c (P ++ Q) ns ++ level ns) (P ++ Q ++ level ns) [] ns' ↔
+            F ∈ levelFeeds dep (fun _ => []) (cutAt dep c (P ++ Q) ns ++ level ns) (P ++ Q ++ level ns) [] ns' ∨
               ∃ B ∈ levelComp ns', F ∈ negFeeds dep k' (c.next ns (some (level ns ++ B))) (P ++ (Q ++ level ns ++ B)) rest) :=
         fun ns' _ k' => by
           rw [levelFeeds_mem dep _ _ _ _ ns' F]
@@ -209,16 +209,16 @@ theorem mem_levelComp : ∀ (ms B : List Match),
 on**: at a condition `ns`, after those before it are walked in some state,
 the cut's feed then the condition's level; and the excluding feeds of the
 restoration through a negative condition of `ns`, whose context that is. -/
-theorem mem_negFeeds_dep {dep : Bool} : ∀ (c : Cut) (Q : List Match) (negs : List (List Match)), Q ≠ [] → ∀ F : List Match,
+theorem mem_negFeeds_dep {dep : Cutting} : ∀ (c : Cut) (Q : List Match) (negs : List (List Match)), Q ≠ [] → ∀ F : List Match,
     F ∈ negFeeds dep (fun _ => []) c Q negs ↔ ∃ hist ns post, negs = hist.map (·.1) ++ ns :: post ∧ Walked hist ∧
-      (F = cutAt dep (walkCut c hist) (walkQ Q hist) ++ level ns ∨ ∃ ns' ∈ negativesOf ns,
-        F ∈ levelFeeds dep (fun _ => []) (cutAt dep (walkCut c hist) (walkQ Q hist) ++ level ns) (walkQ Q hist ++ level ns) [] ns')
+      (F = cutAt dep (walkCut c hist) (walkQ Q hist) ns ++ level ns ∨ ∃ ns' ∈ negativesOf ns,
+        F ∈ levelFeeds dep (fun _ => []) (cutAt dep (walkCut c hist) (walkQ Q hist) ns ++ level ns) (walkQ Q hist ++ level ns) [] ns')
   | c, Q, [], _, F => by simp [negFeeds]
   | c, Q, ns :: rest, hQ, F => by
     have hl : ∀ ns' ∈ negativesOf ns,
         (F ∈ levelFeeds dep (fun Q' => negFeeds dep (fun _ => []) (c.next ns (some (Q'.drop Q.length))) Q' rest)
-            (cutAt dep c Q ++ level ns) (Q ++ level ns) [] ns' ↔
-          F ∈ levelFeeds dep (fun _ => []) (cutAt dep c Q ++ level ns) (Q ++ level ns) [] ns' ∨
+            (cutAt dep c Q ns ++ level ns) (Q ++ level ns) [] ns' ↔
+          F ∈ levelFeeds dep (fun _ => []) (cutAt dep c Q ns ++ level ns) (Q ++ level ns) [] ns' ∨
             ∃ B ∈ levelComp ns', F ∈ negFeeds dep (fun _ => []) (c.next ns (some (level ns ++ B))) (Q ++ level ns ++ B) rest) :=
       fun ns' _ => by
         rw [levelFeeds_mem dep _ _ _ _ ns' F]

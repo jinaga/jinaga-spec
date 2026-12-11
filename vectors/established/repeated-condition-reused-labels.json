@@ -142,6 +142,7 @@
           "labelRight": "a"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "ownReadAdmitted": true,
  "name": "repeated-condition-reused-labels",
  "loads": true,
  "establishedFeedsText":

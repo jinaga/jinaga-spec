@@ -135,6 +135,7 @@
           "labelRight": "e"}]}],
       "exists": false}]}],
   "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
+ "ownReadAdmitted": false,
  "name": "repeated-conditions-that-differ",
  "establishedFeedsText":
  ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    f: Flag [\n        f->target: Document = d\n    ]\n}\n",

@@ -50,8 +50,8 @@ theorem local_filter (hf : Fresh g B) (henv : Settled B env) {Q ns : List Match}
 mutual
   theorem levelFeeds_local (hf : Fresh g B) (henv : Settled B env) (k : List Match → List (List Match))
       (hk : ∀ Q, Local g B env Q → (∀ F ∈ k Q, Kept g B env F) → ∀ F ∈ k Q, Local g B env F) :
-      ∀ (X P before ms : List Match), Local g B env P → (∀ F ∈ levelFeeds false k X P before ms, Kept g B env F) →
-        ∀ F ∈ levelFeeds false k X P before ms, Local g B env F
+      ∀ (X P before ms : List Match), Local g B env P → (∀ F ∈ levelFeeds .written k X P before ms, Kept g B env F) →
+        ∀ F ∈ levelFeeds .written k X P before ms, Local g B env F
     | X, P, before, [], hP, hH, F, hF => by rw [levelFeeds] at hF hH; exact hk P hP hH F hF
     | X, P, before, m :: rest, hP, hH, F, hF => by
       rw [levelFeeds] at hF hH
@@ -63,7 +63,7 @@ mutual
   theorem negFeeds_local (hf : Fresh g B) (henv : Settled B env) (k : List Match → List (List Match))
       (hk : ∀ Q, Local g B env Q → (∀ F ∈ k Q, Kept g B env F) → ∀ F ∈ k Q, Local g B env F) :
       ∀ (c : Cut) (Q : List Match) (negs : List (List Match)), Local g B env Q →
-        (∀ F ∈ negFeeds false k c Q negs, Kept g B env F) → ∀ F ∈ negFeeds false k c Q negs, Local g B env F
+        (∀ F ∈ negFeeds .written k c Q negs, Kept g B env F) → ∀ F ∈ negFeeds .written k c Q negs, Local g B env F
     | c, Q, [], hQ, hH, F, hF => by rw [negFeeds] at hF hH; exact hk Q hQ hH F hF
     | c, Q, ns :: rest, hQ, hH, F, hF => by
       rw [negFeeds_false] at hF hH
@@ -87,8 +87,8 @@ end
 same solutions on the replica as on the replicator. -/
 theorem flatFeeds_local {s : Specification} (hwf : WellFormed s) (hd : DistinctLabels s)
     (hr : RootedMatches s.matchList) (hf : Fresh g B) (henv : Settled B env)
-    (hdel : ∀ f ∈ flatFeeds false s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
-    ∀ F ∈ levelFeeds false (fun P => [P]) [] [] [] s.matchList, ∀ σ,
+    (hdel : ∀ f ∈ flatFeeds .written s, ∀ id ∈ (f.tuples (g ++ B) env).flatten, Outside B id) :
+    ∀ F ∈ levelFeeds .written (fun P => [P]) [] [] [] s.matchList, ∀ σ,
       σ ∈ evalMatches g env F ↔ σ ∈ evalMatches (g ++ B) env F := by
   have hall := feeds_settled hwf hd hr hf henv hdel
   have hnd := fun F hF => nodup_within (levelFeeds_within hwf hd F hF) hd
@@ -96,7 +96,7 @@ theorem flatFeeds_local {s : Specification} (hwf : WellFormed s) (hd : DistinctL
   refine ⟨levelFeeds_local hf henv _ (fun Q hQ _ F hF => by simp at hF; exact hF ▸ hQ) [] [] [] _
     (fun σ hσ => by simpa [evalMatches] using hσ) (fun F hF => ⟨hnd F hF, hall F hF⟩) F hF σ, fun h => ?_⟩
   exact evalMatches_paths_antitone hf
-    (levelFeeds_shape false _ (fun Q hQ F hF => by simp at hF; exact hF ▸ hQ) [] [] [] _ (by simp [FeedShape])
+    (levelFeeds_shape .written _ (fun Q hQ F hF => by simp at hF; exact hF ▸ hQ) [] [] [] _ (by simp [FeedShape])
       (by simp [FeedShape]) F hF)
     (hnd F hF) henv h (hall F hF σ h)
 

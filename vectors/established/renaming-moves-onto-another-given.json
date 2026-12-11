@@ -71,6 +71,7 @@
   "given":
   [{"label": {"type": "Group", "name": "g"}, "conditions": []},
    {"label": {"type": "Group", "name": "h"}, "conditions": []}]},
+ "ownReadAdmitted": false,
  "name": "renaming-moves-onto-another-given",
  "establishedFeedsText":
  ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",

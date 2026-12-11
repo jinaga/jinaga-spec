@@ -1030,7 +1030,7 @@ mutual
       (hk : ∀ Q, Hooked [] Q → (∀ r ∈ R, r ∈ names Q) → ∀ F ∈ k Q, Hooked [] F) :
       ∀ (X P before ms : List Match) (ts : List Name), Hangs ts ms → Hooked [] P →
         (ts = [] → P = []) → (∀ t ∈ ts, t ∈ names P) → (∀ r ∈ R, r ∈ names P ∨ r ∈ names ms) →
-        ∀ F ∈ levelFeeds false k X P before ms, Hooked [] F
+        ∀ F ∈ levelFeeds .written k X P before ms, Hooked [] F
     | X, P, before, [], _, _, hP, _, _, hR, F, hF => by
       rw [levelFeeds] at hF
       exact hk P hP (fun r hr => (hR r hr).resolve_right (by simp [names])) F hF
@@ -1062,11 +1062,10 @@ mutual
       (hk : ∀ Q, Hooked [] Q → (∀ r ∈ R, r ∈ names Q) → ∀ F ∈ k Q, Hooked [] F) :
       ∀ (c : Cut) (Q : List Match) (negs : List (List Match)), Hooked [] Q → (∀ r ∈ R, r ∈ names Q) →
         (∀ ns ∈ negs, ∃ T, T ≠ [] ∧ (∀ t ∈ T, t ∈ names Q) ∧ Hangs T ns) →
-        ∀ F ∈ negFeeds false k c Q negs, Hooked [] F
+        ∀ F ∈ negFeeds .written k c Q negs, Hooked [] F
     | c, Q, [], hQ, hR, _, F, hF => by rw [negFeeds] at hF; exact hk Q hQ hR F hF
     | c, Q, ns :: rest, hQ, hR, hn, F, hF => by
       rw [negFeeds] at hF
-      simp only [Bool.false_eq_true, ↓reduceIte] at hF
       obtain ⟨T, hT, hTQ, hns⟩ := hn ns (List.mem_cons_self ..)
       have hE : Hooked [] (Q ++ level ns) :=
         (hooked_append _ _ _).2 ⟨hQ, by simpa using hns.hooked (fun e => absurd e hT) hTQ⟩
@@ -1096,7 +1095,7 @@ end
 
 theorem projectionFeeds_hangs :
     ∀ (p : Projection) (enc : List Name) (P : List Match), EachChild Hangs enc p → Hooked [] P →
-      (∀ e ∈ enc, e ∈ names P) → (enc = [] → P = []) → ∀ F ∈ projectionFeeds false p P, Hooked [] F
+      (∀ e ∈ enc, e ∈ names P) → (enc = [] → P = []) → ∀ F ∈ projectionFeeds .written p P, Hooked [] F
   | p, enc, P, hp, hP, he, h0, F, hF => by
     rw [projectionFeeds] at hF
     simp only [List.mem_cons, List.mem_flatMap, List.mem_attach, true_and, Subtype.exists] at hF
@@ -1127,7 +1126,7 @@ theorem Specification.TierBy.hangs {several forks : Bool} {s : Specification} (h
 one**, however its conditions are written: every match but the first has a
 path condition joining a match before it. -/
 theorem tierBy_walk_hooked {several forks : Bool} {s : Specification} (hc : s.TierBy several forks) :
-    ∀ F ∈ levelFeeds false (projectionFeeds false s.projection) [] [] [] s.matchList, Hooked [] F := fun F hF =>
+    ∀ F ∈ levelFeeds .written (projectionFeeds .written s.projection) [] [] [] s.matchList, Hooked [] F := fun F hF =>
   projectionFeeds_hangs (.composite [.specification "" s.matchList s.projection]) [] []
     (.mk (fun c hc' => by simp [Projection.children] at hc'; subst hc'; exact hc.hangs.1)
       (fun c hc' => by simp [Projection.children] at hc'; subst hc'; exact hc.hangs.2))
@@ -1144,7 +1143,7 @@ order, and forks. -/
 theorem tierBy_linked {several forks : Bool} {s : Specification} (hc : s.TierBy several forks) :
     ∀ f ∈ buildFeeds s, Linked (level f.matchList) := fun f hf => by
   refine Hooked.linked ?_
-  rw [level, flatten_shape (buildFeedsBy_feedShape false s f hf), hooked_paths]
+  rw [level, flatten_shape (buildFeedsBy_feedShape .written s f hf), hooked_paths]
   exact tierBy_hooked hc f hf
 
 /-- **Every feed of a context chain, cut as written, hangs each match from an

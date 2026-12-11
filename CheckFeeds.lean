@@ -385,6 +385,20 @@ structure DepMutant where
   /-- Only the top level is cut at what each condition depends on: a
   restoration's levels and a child specification's are cut as written. -/
   topOnly : Bool := false
+  /-- An excluding feed is cut at what its condition's own paths need
+  (`Cut.ownFeed`, `ownFeeds`, jinaga-spec#165 T16), not at what its unit
+  needs through its other conditions. -/
+  own : Bool := false
+  /-- With `own`, the seed holds the unit's path conditions. -/
+  ownHostPaths : Bool := true
+  /-- With `own`, the seed holds the conditions whose states the feed keeps. -/
+  ownStates : Bool := true
+  /-- With `own`, the seed holds the condition with the conditions inside it,
+  not only its level. -/
+  ownDeep : Bool := true
+  /-- A restoration's inner levels are cut from its own level alone, without
+  the excluding feed's context. -/
+  restoresFromLevel : Bool := false
 
 /-- The mutant a level below the top is cut with. -/
 def DepMutant.below (mu : DepMutant) : DepMutant := if mu.topOnly then { mu with dependent := false } else mu
@@ -407,21 +421,27 @@ mutual
 end
 
 def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) (after : List Match) : Cut :=
-  if mu.wholeLevel then ⟨X ++ level (before ++ m :: after), (holdersOf [m]).map fun (h, _) => (h, []), []⟩ else
-  let ns := if mu.keepsBefore then before else if mu.transitive then needed m before else before.filter m.needs
-  let kept := if mu.keepsStates then (P.filter fun x => (declaredMatches ns).contains x.unknown.name)
-    else (P.filter fun x => (names (flatten ns)).contains x.unknown.name).map Match.paths
+  if mu.wholeLevel then ⟨(holdersOf [m]).map fun (h, _) => (h, []), [], m, fun _ => X ++ level (before ++ m :: after)⟩ else
+  let ns := fun seed => if mu.keepsBefore then before else if mu.transitive then needed seed before else before.filter seed.needs
+  let kept := fun seed => if mu.keepsStates then (P.filter fun x => (declaredMatches (ns seed)).contains x.unknown.name)
+    else (P.filter fun x => (names (flatten (ns seed))).contains x.unknown.name).map Match.paths
   let holders := if mu.keepsNeededInUnit then holdersOf [m] else
     ((flatten [m]).zip (enclosingMatches (!mu.keepsEnclosing) [] [m])).flatMap fun (x, e) => x.negatives.map fun _ => (x.unknown.name, e)
-  ⟨X ++ kept ++ level [m], holders, []⟩
+  ⟨holders, [], m, fun seed => X ++ kept seed ++ level [m]⟩
+
+/-- `Cut.ownFeed` with the rule `mu` changes. -/
+def DepMutant.ownFeed (mu : DepMutant) (c : Cut) (N : List Match) : List Match :=
+  let cond := fun n => if mu.ownDeep then n else level n
+  c.feedAt (.mk c.host.unknown ((if mu.ownHostPaths then (level [c.host]).flatMap (·.conditions) else []) ++
+    ((cond N :: if mu.ownStates then c.held.map (cond ·.2.1) else []).map (.existential false ·))))
 
 /-- What the excluding feed at the cut's next condition holds before its
 level; `um` names the unit's matches. -/
 def DepMutant.feed (mu : DepMutant) (c : Cut) (um : List Name) : List Match :=
   let (h, around) := c.holders.headD ("", [])
-  if mu.keepsAllStates then c.states.foldl Cut.state c.base
+  if mu.keepsAllStates then c.states.foldl Cut.state (c.baseOf c.host)
   else if mu.keepsUnit then c.feed
-  else { c with base := c.base.filter fun x =>
+  else { c with baseOf := fun seed => (c.baseOf seed).filter fun x =>
     !um.contains x.unknown.name || x.unknown.name == h || around.contains x.unknown.name }.feed
 
 mutual
@@ -436,11 +456,11 @@ mutual
       (Q : List Match) : List (List Match) → List (List Match)
     | [] => k Q
     | ns :: rest =>
-      let E := (if mu.dependent then mu.feed c um else Q) ++ level ns
+      let E := (if !mu.dependent then Q else if mu.own then mu.ownFeed c ns else mu.feed c um) ++ level ns
       E :: (depNeg mu k (c.next ns none) um (addLast (.existential false (level ns)) Q) rest ++
         (negativesOf ns).flatMap fun ns' =>
           depLevel mu.below (fun Q' => depNeg mu k (c.next ns (some (Q'.drop Q.length))) um Q' rest)
-            (if mu.restoresFromWhole then Q ++ level ns else E) (Q ++ level ns) [] ns')
+            (if mu.restoresFromWhole then Q ++ level ns else if mu.restoresFromLevel then level ns else E) (Q ++ level ns) [] ns')
 end
 
 partial def depProjection (mu : DepMutant) (p : Projection) (P : List Match) : List (List Match) :=
@@ -463,6 +483,14 @@ def depMutants : List (String × DepMutant) := [
   ("dependent: keep every match of the level written before the unit", { keepsBefore := true }),
   ("dependent: a restoration's inner levels cut from the whole feed so far", { restoresFromWhole := true }),
   ("dependent: only the top level cut at what each condition depends on, the levels below cut as written", { topOnly := true })]
+
+/-- The wrong own-paths cuts (jinaga-spec#165 T16), each caught as a
+dependent mutant is (`depCaseCatches`). -/
+def ownMutants : List (String × DepMutant) := [
+  ("own: the seed without the unit's paths", { own := true, ownHostPaths := false }),
+  ("own: the seed without the conditions whose states the feed keeps", { own := true, ownStates := false }),
+  ("own: the seed holds the condition's level only", { own := true, ownDeep := false }),
+  ("own: a restoration's inner levels cut from its level alone", { own := true, restoresFromLevel := true })]
 
 /-! ## Canonical placement (jinaga-spec#156, option B)
 
@@ -519,23 +547,40 @@ as written (`writtenFeeds`): a rule that shares `s` has these. -/
 def writtenKeys (s : Specification) : List (List Label × List Nat) :=
   s.writings.flatMap fun w => (Specification.writtenFeeds w).map Specification.feedKey
 
-/-- A feed case catches a dependent mutant when one of the statements fails on
-it (`caseCatches`'s, with the dependent details), when it and its other order
-(`reordered`) have feeds of different keys, or when one of its feeds has the
-key of no feed of a writing of the read. -/
-def depCaseCatches (mu : DepMutant) (c : FeedCase) : Bool :=
+/-- The statements that fail of a dependent mutant on a feed case:
+`caseCatches`'s, with the dependent details (`cover`, `page`, `defer`,
+`antitone`); a feed of a read apart is not canonical (`canonical`,
+`dependentFeeds_canonical`): it names a label it does not bind; it and its
+other order (`reordered`) have feeds of different keys (`reorder`), or an
+order apart other read keys (`readKeys`); or one of its feeds has the key of
+no feed of a writing of the read (`written`, theorem 5). -/
+def depCaseFails (mu : DepMutant) (c : FeedCase) : List String :=
   let fs := dependentWith mu c.spec
   let delivered := fun G => fs.flatMap fun f => (f.tuples G c.env).flatten
   let all := c.graph.map (·.id)
   let keys := fun s => (dependentWith mu (withDistinctLabels s)).map Specification.feedKey
-  [[], all].any (fun extra => !coverHolds c.spec c.graph c.env (delivered c.graph) extra) ||
-    (pageExtras c.spec c.graph c.env (delivered c.graph)).any (!pageHolds fs c.spec c.graph c.env (delivered c.graph) ·) ||
-    deferViolations c.spec c.graph c.env fs > 0 ||
-    (List.range c.graph.length).any (fun k => fs.any fun f => !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env) ||
-    (c.reordered.any fun t => !sameSet (keys c.spec) (keys t)) ||
-    (c.spec.isApart && c.spec.reorderings.any fun t => t.isApart &&
-      !sameSet ((dependentWith mu c.spec).map Specification.readKey) ((dependentWith mu t).map Specification.readKey)) ||
-    fs.any fun f => !(writtenKeys c.spec).contains f.feedKey
+  [("cover", [[], all].any (fun extra => !coverHolds c.spec c.graph c.env (delivered c.graph) extra)),
+    ("page", (pageExtras c.spec c.graph c.env (delivered c.graph)).any (!pageHolds fs c.spec c.graph c.env (delivered c.graph) ·)),
+    ("defer", deferViolations c.spec c.graph c.env fs > 0),
+    ("antitone", (List.range c.graph.length).any (fun k => fs.any fun f => !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env)),
+    ("canonical", c.spec.isApart && fs.any (!·.canonical)),
+    ("reorder", c.reordered.any fun t => !sameSet (keys c.spec) (keys t)),
+    ("readKeys", c.spec.isApart && c.spec.reorderings.any fun t => t.isApart &&
+      !sameSet ((dependentWith mu c.spec).map Specification.readKey) ((dependentWith mu t).map Specification.readKey)),
+    ("written", fs.any fun f => !(writtenKeys c.spec).contains f.feedKey)].filterMap fun (n, b) => if b then some n else none
+
+/-- A feed case catches a dependent mutant when one of the statements fails on
+it (`depCaseFails`). -/
+def depCaseCatches (mu : DepMutant) (c : FeedCase) : Bool := !(depCaseFails mu c).isEmpty
+
+/-- The feed vectors on which the own-paths cut fails theorem 5: a feed it
+cuts is a feed of no writing of the read cut as written (jinaga-spec#165 T16,
+`docs/tiers.md`). -/
+def ownUnwritten : List String := ["documents-unless-linked", "own-paths-team-alerts"]
+
+/-- A feed case catches an own-paths mutant when a statement the own-paths
+cut keeps fails of it: any of `depCaseFails` but theorem 5. -/
+def ownCaseCatches (mu : DepMutant) (c : FeedCase) : Bool := (depCaseFails mu c).any (· != "written")
 
 /-! ## Placement onto the givens (jinaga-spec#165 T14)
 
@@ -867,6 +912,11 @@ def ruleSideCatches (mu : Specification → List Specification) (s r : Specifica
 condition is written on (`documents-of-one-author`, `docs/findings.md`). -/
 def placedMisses : List String := ["documents-of-one-author"]
 
+/-- The product-free, bridged feed vectors on which `placedFeeds` cuts a
+product: team alerts, whose dependent cut has a product placed or not
+(jinaga-spec#165 T14, example 2). -/
+def placedProducts : List String := ["own-paths-team-alerts"]
+
 /-- `lake exe check-feeds mutants`: each mutant of `buildFeeds` and of the
 walk is caught by some feed vector, and each mutant family with no rule
 changed is `buildFeeds`, or the walk. -/
@@ -877,7 +927,7 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"buildFeeds differs from the mutant family on {c.name}"
   let feed ← reportMutants "feed" <| mutants.map fun (label, mu) => (label, (cases.filter (caseCatches mu)).map (·.name))
   for c in cases do
-    unless walkWith {} c.spec == walk false c.spec do
+    unless walkWith {} c.spec == walk .written c.spec do
       throw <| IO.userError s!"the walk differs from the walk mutant family on {c.name}"
   let walk ← reportMutants "walk" <| walkMutants.map fun (label, mu) => (label, (cases.filter (walkCaseCatches mu)).map (·.name))
   for c in cases do
@@ -947,6 +997,16 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"renaming changes whether {c.name} is hosted"
   let dep ← reportMutants "dependent" <| depMutants.map fun (label, mu) =>
     (label, (cases.filter (depCaseCatches mu)).map (·.name))
+  -- The own-paths cut (jinaga-spec#165 T16), a candidate: the family with only `own` set makes
+  -- `ownFeeds`, every statement holds of it but theorem 5, which fails on `ownUnwritten`.
+  for c in cases do
+    unless (dependentWith { own := true } c.spec).map (·.matchList) == (ownFeeds c.spec).map (·.matchList) do
+      throw <| IO.userError s!"ownFeeds differs from the own-paths mutant family on {c.name}"
+    let fails := depCaseFails { own := true } c
+    unless fails == (if ownUnwritten.contains c.name then ["written"] else []) do
+      throw <| IO.userError s!"ownFeeds fails {fails} on {c.name}"
+  let own ← reportMutants "own paths" <| ownMutants.map fun (label, mu) =>
+    (label, (cases.filter (ownCaseCatches mu)).map (·.name))
   for c in cases do
     unless (placedWith {} c.spec).map (·.matchList) == (placedFeeds c.spec).map (·.matchList) do
       throw <| IO.userError s!"placedFeeds differs from the placement mutant family on {c.name}"
@@ -957,7 +1017,7 @@ def mutantsOnCases : IO UInt32 := do
       if !fails && placedMisses.contains c.name then
         throw <| IO.userError s!"placedFeeds now agrees on {c.name}: drop it from placedMisses"
       -- What option B's checks are for (`ProductFree.lean`): no feed is a product.
-      if (placedFeeds c.spec).any fun f => !isLinked (level f.matchList) then
+      if (placedFeeds c.spec).any (fun f => !isLinked (level f.matchList)) && !placedProducts.contains c.name then
         throw <| IO.userError s!"a feed of placedFeeds is a product on {c.name}"
   let placed ← reportMutants "placement" <| placeMutants.map fun (label, pm) =>
     (label, (cases.filter fun c => !placedMisses.contains c.name && placeCaseCatches pm c).map (·.name))
@@ -1007,7 +1067,7 @@ def mutantsOnCases : IO UInt32 := do
       (label, (cases.filter (canonWritingCatches mu)).map (·.name))
   let writing ← reportMutants "writing check" <| writingMutants.map fun (label, mu) =>
     (label, (feedCases.filter (writingCaseCatches mu)).map (·.name))
-  return max (max (max (max (max (max (max (max feed walk) dep) placed) givens) canon) canonWriting) writing) ruleSide
+  return max (max (max (max (max (max (max (max (max feed walk) dep) own) placed) givens) canon) canonWriting) writing) ruleSide
 
 /-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
 rule and the rule written again (`writtenTwice`) get different ones. -/

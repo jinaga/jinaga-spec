@@ -283,6 +283,7 @@
   [{"label": {"type": "Quarter", "name": "q"}, "conditions": []},
    {"label": {"type": "Project", "name": "p"}, "conditions": []},
    {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]},
+ "ownReadAdmitted": true,
  "name": "placement-quarter-freeze",
  "establishedFeedsText":
  ["(q: Quarter, s: Sprint) {\n    given: Sprint [\n        given = s\n    ]\n    f: Freeze [\n        f->sprint: Sprint = s\n        f->quarter: Quarter = q\n    ]\n}\n",

@@ -211,6 +211,7 @@
    {"label": {"type": "Project", "name": "p2"}, "conditions": []},
    {"label": {"type": "Project", "name": "p3"}, "conditions": []},
    {"label": {"type": "Project", "name": "p4"}, "conditions": []}]},
+ "ownReadAdmitted": true,
  "name": "read-many-children",
  "establishedFeedsText":
  ["(g: Group) {\n    d: Document [\n        d->group: Group = g\n    ]\n}\n",

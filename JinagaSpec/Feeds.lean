@@ -292,37 +292,81 @@ def holdersOf (ms : List Match) : List (Name × List Name) :=
   ((flatten ms).zip (priorMatches [] [] ms)).flatMap fun (x, e) => x.negatives.map fun _ => (x.unknown.name, e)
 
 /-- What an excluding feed at a negative condition of a unit holds before the
-condition's level (jinaga-spec#156). `base`: the level's context, the matches
-before the unit that it needs, with the states of their conditions, and the
-unit's matches. `holders`: for each condition of the unit still to walk, the
-match it is written on and the matches of the unit it depends on
-(`priorMatches`). `states`: each
-condition of the unit walked so far, with the match it is written on, its
-level, and its state: filtered (`none`) or restored, with what the
-restoration added. -/
+condition's level (jinaga-spec#156). `host`: the unit. `baseOf seed`: the
+level's context, the matches before the unit that `seed` needs, with the
+states of their conditions, and the unit's matches; the dependent cut's seed
+is the unit itself. `holders`: for each condition of the unit still to walk,
+the match it is written on and the matches of the unit it depends on
+(`priorMatches`). `states`: each condition of the unit walked so far, with
+the match it is written on, its level, and its state: filtered (`none`) or
+restored, with what the restoration added. -/
 structure Cut where
-  base : List Match
   holders : List (Name × List Name)
   states : List (Name × List Match × Option (List Match))
+  host : Match
+  baseOf : Match → List Match
 
 /-- The cut of a unit `m` of a level, after the partial feed `P`, with the
 level's context `X` and its matches before the unit `before`: the context,
-the matches of `P` that the unit needs declare, and the unit's own. -/
+the matches of `P` that the seed needs declare, and the unit's own. -/
 def Cut.unit (X P before : List Match) (m : Match) : Cut :=
-  ⟨X ++ P.filter (fun x => (declaredMatches (needed m before)).contains x.unknown.name) ++ level [m],
-    holdersOf [m], []⟩
+  ⟨holdersOf [m], [], m,
+    fun seed => X ++ P.filter (fun x => (declaredMatches (needed seed before)).contains x.unknown.name) ++ level [m]⟩
 
 /-- A condition's state, on a feed. -/
 def Cut.state (L : List Match) : Name × List Match × Option (List Match) → List Match
   | (_, ns, none) => addLast (.existential false (level ns)) L
   | (_, _, some ms) => L ++ ms
 
-/-- What the excluding feed at the next condition holds before its level:
-the base, then the state of each condition walked so far that is written on
-a match the condition's depends on (`priorMatches`). -/
-def Cut.feed (c : Cut) : List Match :=
-  let around := (c.holders.headD ("", [])).2
-  (c.states.filter fun s => around.contains s.1).foldl Cut.state c.base
+/-- The states the excluding feed at the next condition holds: those of the
+conditions walked so far that are written on a match the condition depends
+on (`priorMatches`). -/
+def Cut.held (c : Cut) : List (Name × List Match × Option (List Match)) :=
+  c.states.filter fun s => (c.holders.headD ("", [])).2.contains s.1
+
+/-- What the excluding feed at the next condition holds before its level,
+with the matches before the unit that `seed` needs: the base, then the
+states it holds. -/
+def Cut.feedAt (c : Cut) (seed : Match) : List Match :=
+  c.held.foldl Cut.state (c.baseOf seed)
+
+/-- What the excluding feed at the next condition holds before its level,
+cut at what the condition depends on: everything the unit needs. -/
+def Cut.feed (c : Cut) : List Match := c.feedAt c.host
+
+/-- The unit `m` as an excluding feed at one of its conditions holds it, cut
+at what that condition's own paths need (jinaga-spec#165 T16): the path
+conditions of the unit's matches, positive conditions joined, and the
+negative conditions `ns`, the condition and those whose states the feed
+holds. Not the unit's other negative conditions. -/
+def Cut.seed (m : Match) (ns : List (List Match)) : Match :=
+  .mk m.unknown ((level [m]).flatMap (·.conditions) ++ ns.map (.existential false ·))
+
+/-- What the excluding feed at the condition `N` holds before its level, cut
+at what the condition's own paths need (jinaga-spec#165 T16, a candidate):
+only the matches before the unit that the unit's paths, `N` and the
+conditions whose states it holds need (`Cut.seed`), not those the unit
+needs only through its other negative conditions. -/
+def Cut.ownFeed (c : Cut) (N : List Match) : List Match :=
+  c.feedAt (Cut.seed c.host (N :: c.held.map (·.2.1)))
+
+/-- Where an excluding feed is cut. -/
+inductive Cutting where
+  /-- At the whole feed so far, as the specification is written (`writtenFeeds`). -/
+  | written
+  /-- At what its condition depends on (`Cut.feed`, `dependentFeeds`). -/
+  | dependent
+  /-- At what its condition's own paths need (`Cut.ownFeed`, `ownFeeds`): a
+  candidate (jinaga-spec#165 T16), not production. -/
+  | own
+deriving DecidableEq
+
+/-- The excluding feed at the condition `N` of the partial feed `Q`, with the
+cut `c`, before the condition's level. -/
+def cutAt : Cutting → Cut → List Match → List Match → List Match
+  | .written, _, Q, _ => Q
+  | .dependent, c, _, _ => c.feed
+  | .own, c, _, N => c.ownFeed N
 
 /-- The cut after the next condition, in the state `st`. -/
 def Cut.next (c : Cut) (ns : List Match) (st : Option (List Match)) : Cut :=
@@ -334,11 +378,12 @@ mutual
   is walked (`negFeeds`). Each feed that completes the level is handed to `k`,
   which goes on with whatever encloses the level.
 
-  `dep` says where an excluding feed is cut. With `dep`, at what its
+  `dep` says where an excluding feed is cut (`cutAt`): at what its
   condition depends on (`Cut`): the level's context `X`, the matches of the
-  level before the unit (`before`) that the unit needs, and the unit. Without
-  it, at the whole feed so far, as the specification is written. -/
-  def levelFeeds (dep : Bool) (k : List Match → List (List Match)) (X P before : List Match) :
+  level before the unit (`before`) that the unit needs, and the unit; at what
+  its own paths need; or at the whole feed so far, as the specification is
+  written. -/
+  def levelFeeds (dep : Cutting) (k : List Match → List (List Match)) (X P before : List Match) :
       List Match → List (List Match)
     | [] => k P
     | m :: rest =>
@@ -354,11 +399,11 @@ mutual
   condition's level and restored, through the condition's level and the level
   of one of its own negative conditions, the excluding feed the context of
   that level. -/
-  def negFeeds (dep : Bool) (k : List Match → List (List Match)) (c : Cut) (Q : List Match) :
+  def negFeeds (dep : Cutting) (k : List Match → List (List Match)) (c : Cut) (Q : List Match) :
       List (List Match) → List (List Match)
     | [] => k Q
     | ns :: rest =>
-      let E := (if dep then c.feed else Q) ++ level ns
+      let E := cutAt dep c Q ns ++ level ns
       E :: (negFeeds dep k (c.next ns none) (addLast (.existential false (level ns)) Q) rest ++
         (negativesOf ns).attach.flatMap fun ⟨ns', _h⟩ =>
           levelFeeds dep (fun Q' => negFeeds dep k (c.next ns (some (Q'.drop Q.length))) Q' rest)
@@ -381,7 +426,7 @@ def traversesSuccessors (feed : Specification) : Bool := walksSuccessor feed.mat
 itself, and then the feeds of each child specification of the projection,
 walked after it, each going on in turn to the child's own projection. An
 excluding feed never reaches here, so it carries no child's facts. -/
-def projectionFeeds (dep : Bool) : Projection → List Match → List (List Match)
+def projectionFeeds (dep : Cutting) : Projection → List Match → List (List Match)
   | p, P => P :: p.children.attach.flatMap fun ⟨c, _⟩ => levelFeeds dep (projectionFeeds dep c.2) P P [] c.1
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
@@ -402,19 +447,19 @@ declared once, so that a feed binds each of its labels once. A port renames a
 specification that repeats one first (`withDistinctLabels`,
 `DistinctLabels.lean`), which keeps what it reads and establishes the
 hypothesis (`feeds_cover_renamed`, `Proofs/DistinctLabels.lean`). -/
-def buildFeedsBy (dep : Bool) (s : Specification) : List Specification :=
+def buildFeedsBy (dep : Cutting) (s : Specification) : List Specification :=
   feedsOf s (levelFeeds dep (projectionFeeds dep s.projection) [] [] [] s.matchList)
 
 /-- The feeds of a writing, each excluding feed cut at the feed so far, as it
 is written: jinaga.js's cut, which theorem 5 (`dependentFeeds_written`)
 relates to `dependentFeeds`. -/
-abbrev writtenFeeds : Specification → List Specification := buildFeedsBy false
+abbrev writtenFeeds : Specification → List Specification := buildFeedsBy .written
 
 /-- The feeds of a specification cut as written (`writtenFeeds`): jinaga.js's
 cut, kept for theorem 5, for the vectors' other orders and for `delivered`.
 Production reads and rules are cut by `Specification.feeds`, from the form
 `Specification.feedForm` gives (`docs/tiers.md`, T15b). -/
-abbrev buildFeeds : Specification → List Specification := buildFeedsBy false
+abbrev buildFeeds : Specification → List Specification := buildFeedsBy .written
 
 /-- The feeds of a read, each excluding feed cut at what its condition depends
 on (`Cut`), so that a match or a condition the condition does not depend on,
@@ -422,7 +467,12 @@ wherever it is written, changes no feed (jinaga-spec#156). Production
 reads and rules are cut by it (`Specification.feeds`, T15b). The walk, the
 feed shape, cover, canonicity, nodup, deferral, the page and theorem 5 are
 proved of it (`docs/tiers.md`, T7 to T12); relabel and legal are not. -/
-abbrev dependentFeeds : Specification → List Specification := buildFeedsBy true
+abbrev dependentFeeds : Specification → List Specification := buildFeedsBy .dependent
+
+/-- The feeds of a read, each excluding feed cut at what its condition's own
+paths need (`Cut.ownFeed`): a candidate for reads the dependent cut refuses
+for a product (jinaga-spec#165 T16, `docs/tiers.md`), not production. -/
+abbrev ownFeeds : Specification → List Specification := buildFeedsBy .own
 
 /-- A feed's tuples on `g`: for each solution, the facts it binds to the feed's
 unknowns, in order. These are what a page of the feed names. -/

@@ -1294,6 +1294,14 @@ structure EstablishedMutant where
   /-- What a read's decisions read of one of its feeds. -/
   readKey : Specification → String := fun f => toString (repr f.readKey)
 
+/-- Both sides cut at what each condition's own paths need (`ownFeeds`,
+jinaga-spec#165 T16, a candidate): the rule keeps each joined feed of its
+share's feed form so cut, and a read's feeds are its feed form's so cut. The
+established vectors give the read's decision so (`ownReadAdmitted`). -/
+def ownEstablished : EstablishedMutant where
+  ruleFeeds R := (if R.isCuttable then ownFeeds (withDistinctLabels R.share.feedForm) else []).filter isJoined
+  readFeeds s := ownFeeds (withDistinctLabels s.feedForm)
+
 /-- What a request answers: the request's size; the places of the
 established feeds the counts check leaves, of those the size check leaves,
 and of those the histogram check leaves; and each of the last with its

@@ -252,6 +252,7 @@
   "given":
   [{"label": {"type": "Project", "name": "p"}, "conditions": []},
    {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]},
+ "ownReadAdmitted": true,
  "name": "dependent-unestablished-writing-rule",
  "establishedFeedsText":
  ["(s: Sprint) {\n    given: Sprint [\n        given = s\n    ]\n    f: Freeze [\n        f->sprint: Sprint = s\n    ]\n}\n",

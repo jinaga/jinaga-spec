@@ -7748,7 +7748,7 @@ partner. A dependent feed declares no more than its written partner, since
 **Found.** T8's cut invariant carried `RootedMatches` of each segment and
 its scoping lemmas assumed it, but no step read it. It was removed from
 `LevelCtx`, `CutInv.next`, `walk_cover`, `feedsBy_cover` and
-`dependent_partner`. Canonicity therefore needs no rootedness; cover still
+`cut_partner`. Canonicity therefore needs no rootedness; cover still
 assumes it, as `feeds_cover` does.
 
 **Not proved at T9, and screened.** Theorem 5, deferral (in the dependency
@@ -7796,7 +7796,7 @@ it binds needs, or whose own labels it binds (`walk_closed`). An excluding
 feed is its context, then the blocks of the units its unit needs, then
 what the unit declares (`excluding_prefix`), and `needed` is closed under
 needing within the matches before the unit (`needs_closed`). T9's
-`dependent_partner` gives the scope and nodup that turn a tuple of the feed
+`cut_partner` gives the scope and nodup that turn a tuple of the feed
 into `Sat` of each block. For the positional form: a feed that binds a
 label of `m`'s level keeps `m`'s block (`dependentFeeds_keeps`); one that
 binds none leaves them all unbound, the environment binding only givens,
@@ -7860,7 +7860,7 @@ and every mutant is still caught.
 **Not proved at T10.** Theorem 5: no shorter route was found than the simulation
 planned above; T7's `LevelRel` relates a read's dependent feeds across
 writings, not a dependent feed to a written one, and T9's
-`dependent_partner` gives a written feed the dependent one keeps part of,
+`cut_partner` gives a written feed the dependent one keeps part of,
 not one of the same key. The page: the filter step transfers through T8's
 `restrict`, but an excluding feed's own filters need their cuts inside its
 cut. Of the two closures that needs, `needed` closed under needing is
@@ -8261,20 +8261,26 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   {p, t, m, c}, not the resolution's (T14 named that one). The alert
   depends on the project through the resolution, so the cut puts the
   project in the retraction's feed without the assignment that joins it.
-* **Open candidate, not done: cut each condition's feed at what its own
-  paths need.** Team alerts (`placement-team-alerts`, example 2) is lost
-  only because the cut puts, into the retraction's excluding feed, every
-  label its host match depends on: the alert depends on the project
-  through its other condition, the resolution, so the feed is
-  {p, t, m, c} = Project `p->organization = o`, Team `t->lead = u`, Alert
-  `m->team = t`, Retraction `c->alert = m`, with nothing joining `p` to
-  `t` (`isJoined` false; evaluated on `teamAlerts.feedForm.feeds`). The
-  retraction's own paths name only `m`, so a feed holding `t`, `m` and
-  `c` would be joined, and the read would be admitted. Whether such a cut
-  still delivers every fact the read's filters need (the resolution's
-  filter on `m` reads `p`), and keeps `dependentFeeds_cover`, is not
-  established. The same shape is the content vector
-  `product-feed-proof`.
+* **Cut each condition's feed at what its own paths need (T16,
+  `docs/tiers.md`): cover proved, theorem 5 fails, not switched.** Team
+  alerts (`placement-team-alerts`, example 2) is lost only because the cut
+  puts, into the retraction's excluding feed, every label its host match
+  depends on: the alert depends on the project through its other
+  condition, the resolution, so the feed is {p, t, m, c}, with nothing
+  joining `p` to `t`. The candidate `ownFeeds` (`Cut.ownFeed`) cuts each
+  excluding feed at what the unit's paths, the condition and the
+  conditions whose states the feed keeps need; the retraction's feed is
+  {t, m, c}, joined. The resolution's filter on `m` still reads `p`
+  through the resolution's own feed: `ownFeeds_cover` proves the own feeds
+  cover the read under `dependentFeeds_cover`'s hypotheses, with none
+  added. Canonicity, labels once and no product in a tier are proved too.
+  Theorem 5 fails for it by design (`documents-unless-linked`,
+  `own-paths-team-alerts`): a match needed only through a sibling
+  condition is written before the unit in every writing, so no writing's
+  cut as written drops it. T7, T10, T11 and the rule side were screened,
+  not proved. The own cut admits `placement-team-alerts` and
+  `dependent-product-only-when-cut-rule` (vector field `ownReadAdmitted`)
+  and loses no vector. Production still cuts by `dependentFeeds`.
 * **Rejected**: placing one side only (gates on one side match nothing on
   the other); dropping a whole rule for one product (as `isFeedable` dropped
   a writing): it costs every feed of the rule for one product, and
