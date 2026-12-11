@@ -532,7 +532,10 @@ last checked; check the issue before acting on one.
   `claude/zealous-rubin-dxp9dk-t17-own-page`, after T16. Not production.
   Proved: the page (`ownFeeds_local`), with `dependentFeeds_local` a
   corollary of the same generic `cutFeeds_local`, so `page_local` needs
-  nothing more to read the own cut. `check-feeds mutants` screens
+  nothing more to read the own cut. Deferral: the dependency form is
+  false (`own-defer-through-a-sibling-condition`); proved, deferral of what
+  a feed binds (`ownFeeds_defer`) and the hosted positional form
+  (`cutFeeds_defer_hosted`, generic). `check-feeds mutants` screens
   `ownFeeds` only for what is not proved of it (`ownUnproved`). See
   `docs/tiers.md`, T17.
 - jinaga-spec#165 T16, the own-paths cut (2026-12-11), on

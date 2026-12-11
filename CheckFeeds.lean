@@ -193,6 +193,22 @@ def positionalHolds (s : Specification) (G : Graph) (env : Env) (feeds : List Sp
         !(names (flatten (d.matchList.drop (i + 1)))).any (names f.matchList).contains ||
           (evalMatches G env f.matchList).all fun τ => (negativesOf (d.matchList.drop i |>.take 1)).all (passes τ)
 
+/-- `dependentFeeds_defer`'s conclusion, and with `bindsM` `ownFeeds_defer`'s:
+each feed binds only labels of some descendant and, wherever it binds a label
+of a top-level match `x` that needs `m` (and, with `bindsM`, a label of `m`),
+each of its tuples passes `m`'s negative conditions. -/
+def dependencyHolds (bindsM : Bool) (s : Specification) (G : Graph) (env : Env) (feeds : List Specification) : Bool :=
+  let passes := fun (τ : Env) (ns : List Match) => (evalMatches G τ (level ns)).isEmpty ||
+    (evalMatches G τ (level ns)).any fun x => (negativesOf ns).any fun ns' => !(evalMatches G x (level ns')).isEmpty
+  feeds.all fun f => s.descendants.any fun d =>
+    let ms := d.matchList
+    let binds := fun (x : Match) => (names (flatten [x])).any (names f.matchList).contains
+    (names f.matchList).all (declaredMatches ms).contains &&
+      (List.range ms.length).all fun i => (List.range ms.length).all fun j =>
+        !(i < j && (needed ms[j]! (ms.take j)).any (·.unknown.name == ms[i]!.unknown.name) && binds ms[j]! &&
+          (!bindsM || binds ms[i]!)) ||
+          (evalMatches G env f.matchList).all fun τ => (negativesOf [ms[i]!]).all (passes τ)
+
 /-- The vectors on which the positional deferral `feeds_defer` proves of
 `buildFeeds` fails of `dependentFeeds` (`docs/findings.md`, T10), each with the
 labels other than the givens its environment binds. The first is not hosted
@@ -580,13 +596,15 @@ def depCaseCatches (mu : DepMutant) (c : FeedCase) : Bool := !(depCaseFails mu c
 /-- The feed vectors on which the own-paths cut fails theorem 5: a feed it
 cuts is a feed of no writing of the read cut as written (jinaga-spec#165 T16,
 `docs/tiers.md`). -/
-def ownUnwritten : List String := ["documents-unless-linked", "own-paths-team-alerts"]
+def ownUnwritten : List String := ["documents-unless-linked", "own-paths-team-alerts", "own-defer-through-a-sibling-condition"]
 
 /-- The statements of `depCaseFails` not proved of the own-paths cut, which
 `check-feeds mutants` screens `ownFeeds` against. Cover, canonicity and
-antitone are proved for every cut but the written one (T16), and the page
-(`cutFeeds_local`, T17). -/
-def ownUnproved : List String := ["defer", "reorder", "readKeys", "written"]
+antitone are proved for every cut but the written one (T16), the page
+(`cutFeeds_local`, T17) and deferral of what a feed binds (`ownFeeds_defer`,
+T17: a tuple that binds an excluded entity, as `violationsOn` counts, binds a
+label of it). -/
+def ownUnproved : List String := ["reorder", "readKeys", "written"]
 
 /-- A feed case catches an own-paths mutant when a statement the own-paths
 cut keeps fails of it: any of `depCaseFails` but theorem 5. -/
@@ -957,6 +975,13 @@ def mutantsOnCases : IO UInt32 := do
   for c in cases.filter (·.name == "dependent-positional-deferral-hosted") do
     unless isHostedDeep c.spec && !isForked c.spec && positionalHolds c.spec c.graph c.env (dependentFeeds c.spec) do
       throw <| IO.userError s!"{c.name} is not a hosted read outside the tiers on which the positional deferral holds"
+  -- The dependency form of deferral holds of the dependent cut and not of the own-paths cut, which
+  -- meets it only where the feed binds `m` (`ownFeeds_defer`, jinaga-spec#165 T17).
+  for c in cases.filter (·.name == "own-defer-through-a-sibling-condition") do
+    unless !isHostedDeep c.spec && dependencyHolds false c.spec c.graph c.env (dependentFeeds c.spec) &&
+        !dependencyHolds false c.spec c.graph c.env (ownFeeds c.spec) &&
+        dependencyHolds true c.spec c.graph c.env (ownFeeds c.spec) do
+      throw <| IO.userError s!"{c.name} no longer separates the dependency form of deferral for the own-paths cut"
   -- Closure (a) of the page: the mutant fails only on a drop-one replica.
   for c in cases.filter (·.name == "dependent-page-enclosing") do
     let D := fun (fs : List Specification) => fs.flatMap fun f => (f.tuples c.graph c.env).flatten

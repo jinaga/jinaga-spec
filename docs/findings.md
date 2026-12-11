@@ -8292,6 +8292,18 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   would survive a switch to the own cut unchanged. `check-feeds mutants`
   no longer screens `ownFeeds` for the page, cover, canonicity or antitone,
   all proved.
+* **The own-paths cut's deferral (T17): the dependency form is false; what
+  a feed binds is deferred.** On `own-defer-through-a-sibling-condition`
+  (a document that needs a folder only through its link condition, the
+  folder's freeze naming only the group), the own excluding feed at the
+  removal is {d, x}: it binds the document, which needs the folder, at a
+  frozen group, and binds no folder, so it fails `dependentFeeds_defer`'s
+  statement. It carries no excluded folder, so the deferral requirement
+  (a new client is not sent an excluded entity's details) is not broken:
+  `ownFeeds_defer` proves that a feed binding a label of `m` and of a
+  later match passes `m`'s conditions, and for a hosted read with only the
+  givens bound the positional form holds of both cuts
+  (`cutFeeds_defer_hosted`). Both cuts read one theorem, `cutFeeds_keeps`.
 * **Rejected**: placing one side only (gates on one side match nothing on
   the other); dropping a whole rule for one product (as `isFeedable` dropped
   a writing): it costs every feed of the rule for one product, and

@@ -26,7 +26,7 @@ tier accepts.
 | T7 | **Dependent cut** (`dependentFeeds`, `JinagaSpec/Feeds.lean`) | Not a new check: every read apart, each excluding feed cut at what its condition depends on (`Cut`) instead of as written. | Proved (below): every writing apart that only reorders (`Specification.Reorders`) has related dependent feeds, and the same keys when they are canonical. Cover and linkage: T8. |
 | T8 | **Dependent cut covers** (`dependentFeeds_cover`, `JinagaSpec/Proofs/DependentCover.lean`) | Not a new check: T7's cut, every read apart. | Proved (below): the dependent feeds cover the read under `feeds_cover`'s hypotheses, and no dependent feed of a tier apart is a product. T8 did not prove canonicity of the dependent feeds, theorem 5 or the other feed theorems for this cut; T9 has since proved canonicity, T10 deferral, T11 the page and T12 theorem 5. |
 | T16 | **Own-paths cut** (`ownFeeds`, `JinagaSpec/Feeds.lean`), a candidate | Not a new check, and not production: each excluding feed cut at what its condition's own paths need (`Cut.ownFeed`), not at everything its host needs through its other conditions. | Proved (below): cover under `dependentFeeds_cover`'s hypotheses, canonicity, labels once, no product in a tier. Theorem 5 fails, by design. T7, T10, T11 and the rule side screened, not proved (T17 has since proved the page). Admits team alerts. |
-| T17 | **The own-paths cut's guarantees** (`Proofs/DependentPage.lean`) | Not a new check: T16's cut. | Proved (below): the page (`ownFeeds_local`), with the dependent cut's as a corollary of one generic theorem (`cutFeeds_local`). |
+| T17 | **The own-paths cut's guarantees** (`Proofs/DependentPage.lean`) | Not a new check: T16's cut. | Proved (below): the page (`ownFeeds_local`), with the dependent cut's as a corollary of one generic theorem (`cutFeeds_local`); deferral of what a feed binds (`ownFeeds_defer`) and positionally of a hosted read (`cutFeeds_defer_hosted`). False: deferral in the dependency form (`own-defer-through-a-sibling-condition`). |
 
 Each later stage widens the one before; the expression record below says how
 many specifications each would accept, measured with the phase-0
@@ -3298,7 +3298,7 @@ unchanged.
 ### What remains open
 
 * T7, T10, T11 and the rule side for the own cut (above). T17 has since
-  proved the page (T11).
+  proved the page (T11) and deferral in the forms that hold (T10).
 * Whether to switch: the own cut gains team alerts and loses theorem 5,
   the bridge to jinaga.js's cut. Switching needs jinaga.js and
   jinaga-server to cut the same way, or a replacement for theorem 5.
@@ -3343,13 +3343,45 @@ cut by `dependentFeeds`.
 * `LevelCtx.unit`, which T16 proved by cases on the cut, is now one proof
   through `cutAt_seedOf`, `used_seedOf` and `declared_seedOf`.
 
+### Deferral (`Proofs/DependentDefer.lean`)
+
+* **False: the dependency form.** `dependentFeeds_defer` says that a
+  dependent feed binding a label of a top-level match `x` that needs `m`
+  passes `m`'s negative conditions at each tuple. Of the own cut this fails,
+  on `own-defer-through-a-sibling-condition` (new feed vector, five facts): a
+  document `d` needs the folder `a` only through its link condition, and
+  the folder's freeze names only the group, so the read is not hosted. The
+  removal's excluding feed, cut at its own paths, is {d, x}: it binds `d`
+  and no folder, and with the group frozen its tuple fails the freeze. The
+  dependent cut's is {a !z, d, x}. A tuple that binds no folder carries no
+  excluded folder: `violationsOn`, the screen's measure, counts nothing
+  there. The vector's check (`dependencyHolds`) asserts that the form holds
+  of `dependentFeeds` and fails of `ownFeeds`, and that the form below holds.
+* **Proved: deferral of what a feed binds.** `ownFeeds_defer`, under
+  `dependentFeeds_defer`'s hypotheses (descendants well formed and declaring
+  each label once): a feed that binds a label of `m` and of a later
+  top-level match passes `m`'s negative conditions at each tuple. Both cuts
+  read it from one theorem, `cutFeeds_keeps (dep ≠ .written)`, whose
+  premise is "binds a label of `m`, or, for the dependent cut, `x` needs
+  `m`". `dependentFeeds_keeps` and so `dependentFeeds_defer` are its
+  corollaries. The proof is T10's, with an excluding feed's blocks those
+  its seed needs (`excluding_prefix`, `cut_feedAt`). The dependent cut's
+  extra premise is still discharged by `needs_closed`: the seed is the unit.
+* **Proved: the positional form of a hosted read.** `cutFeeds_defer_hosted`
+  (hosted descendants, the environment binding only the givens) needs only
+  the generic premise, so it holds of both cuts. `dependentFeeds_defer_hosted`
+  and `ownFeeds_defer_hosted` are corollaries, and `ownFeeds_defer_tier` and
+  `ownFeeds_defer_hosted_renamed` follow as their dependent namesakes do.
+
 ### The screen
 
 `check-feeds mutants` screened `ownFeeds` against every statement of
 `depCaseFails` but theorem 5. It now screens only those not proved of it
 (`ownUnproved`): cover, canonicity and antitone were already proved for
 every cut but the written one (T16, and `buildFeedsBy_feedShape` with
-`feed_antitone`), and the page is now. The mutant families still use every
+`feed_antitone`), and the page and deferral are now (a tuple that binds an
+excluded entity, as `violationsOn` counts it, binds a label of it, so
+`ownFeeds_defer` covers the screen's `defer`). The mutant families still use every
 statement, so each own-paths mutant is caught as before (4 of 4).
 `check-feeds mutants` took 59.1 s, against 58.4 s before, on the same
 machine: the page checks of `ownFeeds` were a small part of it.
@@ -3357,8 +3389,10 @@ machine: the page checks of `ownFeeds` were a small part of it.
 ### The hypotheses and their checks
 
 No new hypothesis: `cutFeeds_local` and `ownFeeds_local` take
-`dependentFeeds_local`'s (`isWellFormedDeep`, `isRootedDeep`, with their
-ports and negative vectors as for `feeds_local`). `Fresh`, `Settled` and the
+`dependentFeeds_local`'s (`isWellFormedDeep`, `isRootedDeep`), and the deferral theorems take those of their
+dependent namesakes (`isWellFormedDeep`, `isDistinctLabelsDeep`, and for
+the positional form `isHostedDeep` or `isTierBy`), each with its check, port
+and negative vector as for `feeds_local` and T10. `Fresh`, `Settled` and the
 delivered-outside hypothesis describe the replica, not the input.
 
 ## The expression record
