@@ -1,4 +1,5 @@
 import JinagaSpec.Proofs.Withhold
+import JinagaSpec.Proofs.DependentPage
 
 /-!
 # The contexts of a read are closed under witnesses
@@ -8,44 +9,6 @@ distinct labels has a witness context (`WitnessClosed`), and each context is
 hygienic (`CtxOK`). Neither depends on the cut.
 -/
 namespace JinagaSpec
-
-theorem needed_sublist {m : Match} : ∀ pre : List Match, (needed m pre).Sublist pre
-  | [] => by simp [needed]
-  | h :: t => by
-    change (if _ then h :: needed m t else needed m t).Sublist _
-    split
-    · exact (needed_sublist t).cons_cons h
-    · exact (needed_sublist t).cons h
-
-theorem needed_cons {m h x : Match} {t : List Match} (hx : x ∈ needed m t) : x ∈ needed m (h :: t) := by
-  change x ∈ (if _ then h :: needed m t else needed m t); split <;> simp [hx]
-
-/-- **What a needed match needs is needed.** -/
-theorem needed_closed {m v : Match} {a2 : List Match} : ∀ {a1 : List Match}, (a1 ++ v :: a2).Nodup →
-    v ∈ needed m (a1 ++ v :: a2) → ∀ x ∈ needed v a1, x ∈ needed m (a1 ++ v :: a2)
-  | [], _, _, x, hx => by simp [needed] at hx
-  | h :: a1, hnd, hv, x, hx => by
-    have hvh : v ≠ h := fun e => (List.nodup_cons.1 hnd).1 (by simp [e])
-    have hv' : v ∈ needed m (a1 ++ v :: a2) := by
-      change v ∈ (if _ then h :: needed m _ else needed m _) at hv
-      split at hv
-      · exact (List.mem_cons.1 hv).resolve_left hvh
-      · exact hv
-    have ih := needed_closed (List.nodup_cons.1 hnd).2 hv'
-    change x ∈ (if _ then h :: needed v a1 else needed v a1) at hx
-    split at hx
-    · rename_i hn
-      rcases List.mem_cons.1 hx with rfl | hx
-      · obtain ⟨y, hy, e⟩ := List.any_eq_true.1 hn
-        have hc : ((m :: needed m (a1 ++ v :: a2)).any fun y => y.needs x) = true :=
-          List.any_eq_true.2 ⟨y, (List.mem_cons.1 hy).elim (fun e => by rw [e]; exact .tail _ hv')
-            fun hy => .tail _ (ih y hy), e⟩
-        change x ∈ (if _ then x :: needed m _ else needed m _)
-        split
-        · exact .head _
-        · exact absurd hc ‹_›
-      · exact needed_cons (ih x hx)
-    · exact needed_cons (ih x hx)
 
 theorem sublist_of_subset_sublist {α : Type} : ∀ {a l1 l2 : List α}, a.Nodup → l1.Sublist a → l2.Sublist a →
     (∀ x ∈ l1, x ∈ l2) → l1.Sublist l2
@@ -69,7 +32,7 @@ theorem sublist_of_subset_sublist {α : Type} : ∀ {a l1 l2 : List α}, a.Nodup
 theorem needed_unit_sublist {m v : Match} {a1 a2 : List Match} (hnd : (a1 ++ v :: a2).Nodup)
     (hv : v ∈ needed m (a1 ++ v :: a2)) : (needed v a1 ++ [v]).Sublist (needed m (a1 ++ v :: a2)) :=
   sublist_of_subset_sublist hnd (((needed_sublist a1).append (List.Sublist.refl [v])).trans (by simp))
-    (needed_sublist _) fun x hx => (List.mem_append.1 hx).elim (needed_closed hnd hv x) fun hx => by
+    (needed_sublist _) fun x hx => (List.mem_append.1 hx).elim (needed_trans hv (fun h => (List.nodup_append.1 hnd).2.2 v h v (by simp) rfl) x) fun hx => by
       rw [List.mem_singleton.1 hx]; exact hv
 
 theorem level_sublist {a b : List Match} (h : a.Sublist b) : (level a).Sublist (level b) := by

@@ -428,10 +428,6 @@ theorem reports_sub (s : Specification) : ∀ p ∈ s.reports, p ∈ s.contexts 
 
 /-! ## The check -/
 
-/-- `==` on matches is equality. -/
-theorem Match.eq_of_beq' {a b : Match} (h : (a == b) = true) : a = b := by
-  have := Match.eq_of_beqList (a := [a]) (b := [b]) h; simpa using this
-
 theorem mem_of_any_beqList {n : List Match} {l : List (List Match)} (h : ∃ n' ∈ l, Match.beqList n n' = true) :
     n ∈ l := by
   obtain ⟨n', hn', e⟩ := h; exact Match.eq_of_beqList e ▸ hn'
