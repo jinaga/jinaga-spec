@@ -528,6 +528,13 @@ last checked; check the issue before acting on one.
   refusals, 1 of jinaga.net's 4 and 28 of the vectors' 151 are not
   products, and need more than `Hooked` (`docs/findings.md`).
 
+- jinaga-spec#165 T17, the own-paths cut's guarantees (2026-12-11), on
+  `claude/zealous-rubin-dxp9dk-t17-own-page`, after T16. Not production.
+  Proved: the page (`ownFeeds_local`), with `dependentFeeds_local` a
+  corollary of the same generic `cutFeeds_local`, so `page_local` needs
+  nothing more to read the own cut. `check-feeds mutants` screens
+  `ownFeeds` only for what is not proved of it (`ownUnproved`). See
+  `docs/tiers.md`, T17.
 - jinaga-spec#165 T16, the own-paths cut (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t16-own-paths`, after T15b. A candidate,
   not production: `ownFeeds` cuts each excluding feed at what its

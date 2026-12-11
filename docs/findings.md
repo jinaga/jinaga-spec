@@ -8281,6 +8281,17 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   not proved. The own cut admits `placement-team-alerts` and
   `dependent-product-only-when-cut-rule` (vector field `ownReadAdmitted`)
   and loses no vector. Production still cuts by `dependentFeeds`.
+* **The own-paths cut's page (T17, `docs/tiers.md`): proved.**
+  `ownFeeds_local`: a replica holding what the own feeds of the renamed
+  read deliver finds, for each own feed, the solutions the replicator
+  finds, under `dependentFeeds_local`'s hypotheses and no other. Both are
+  corollaries of one theorem, `cutFeeds_local (dep ≠ .written)`: T11's
+  argument, with each excluding feed read as its cut's feed at a seed
+  (`cutAt_seedOf`), and the one new fact that a seed needs only what its
+  unit needs, of the matches before it (`seedOf_needs`). So `page_local`
+  would survive a switch to the own cut unchanged. `check-feeds mutants`
+  no longer screens `ownFeeds` for the page, cover, canonicity or antitone,
+  all proved.
 * **Rejected**: placing one side only (gates on one side match nothing on
   the other); dropping a whole rule for one product (as `isFeedable` dropped
   a writing): it costs every feed of the rule for one product, and

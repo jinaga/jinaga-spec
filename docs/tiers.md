@@ -25,7 +25,8 @@ tier accepts.
 | T6 | **Forks** (`isForked`, `JinagaSpec/ContextChain.lean`) | T5 with clause 1 widened: every later match of a level joins some match in scope, an earlier match of its level or, in a condition or a child, a match of its context, never only a given, and may also join anything in scope; an existential condition's first match joins its host, and the condition may name the earlier matches of its host's level (the key gate). Feeds cut as written; they can depend on the order of a level's matches too. No cost gate: the excess of the written cut is measured, not refused. | Proved (below): no feed cut as written and no level is a product, in every writing that keeps it forked; the feeds cover the read. |
 | T7 | **Dependent cut** (`dependentFeeds`, `JinagaSpec/Feeds.lean`) | Not a new check: every read apart, each excluding feed cut at what its condition depends on (`Cut`) instead of as written. | Proved (below): every writing apart that only reorders (`Specification.Reorders`) has related dependent feeds, and the same keys when they are canonical. Cover and linkage: T8. |
 | T8 | **Dependent cut covers** (`dependentFeeds_cover`, `JinagaSpec/Proofs/DependentCover.lean`) | Not a new check: T7's cut, every read apart. | Proved (below): the dependent feeds cover the read under `feeds_cover`'s hypotheses, and no dependent feed of a tier apart is a product. T8 did not prove canonicity of the dependent feeds, theorem 5 or the other feed theorems for this cut; T9 has since proved canonicity, T10 deferral, T11 the page and T12 theorem 5. |
-| T16 | **Own-paths cut** (`ownFeeds`, `JinagaSpec/Feeds.lean`), a candidate | Not a new check, and not production: each excluding feed cut at what its condition's own paths need (`Cut.ownFeed`), not at everything its host needs through its other conditions. | Proved (below): cover under `dependentFeeds_cover`'s hypotheses, canonicity, labels once, no product in a tier. Theorem 5 fails, by design. T7, T10, T11 and the rule side screened, not proved. Admits team alerts. |
+| T16 | **Own-paths cut** (`ownFeeds`, `JinagaSpec/Feeds.lean`), a candidate | Not a new check, and not production: each excluding feed cut at what its condition's own paths need (`Cut.ownFeed`), not at everything its host needs through its other conditions. | Proved (below): cover under `dependentFeeds_cover`'s hypotheses, canonicity, labels once, no product in a tier. Theorem 5 fails, by design. T7, T10, T11 and the rule side screened, not proved (T17 has since proved the page). Admits team alerts. |
+| T17 | **The own-paths cut's guarantees** (`Proofs/DependentPage.lean`) | Not a new check: T16's cut. | Proved (below): the page (`ownFeeds_local`), with the dependent cut's as a corollary of one generic theorem (`cutFeeds_local`). |
 
 Each later stage widens the one before; the expression record below says how
 many specifications each would accept, measured with the phase-0
@@ -3296,7 +3297,8 @@ unchanged.
 
 ### What remains open
 
-* T7, T10, T11 and the rule side for the own cut (above).
+* T7, T10, T11 and the rule side for the own cut (above). T17 has since
+  proved the page (T11).
 * Whether to switch: the own cut gains team alerts and loses theorem 5,
   the bridge to jinaga.js's cut. Switching needs jinaga.js and
   jinaga-server to cut the same way, or a replacement for theorem 5.
@@ -3304,6 +3306,60 @@ unchanged.
   feed a product where the dependent one is joined, on the unplaced form.
   On the placed feed form none of the 5 found does; that placement always
   joins them is not proved.
+
+## T17: the own-paths cut's guarantees
+
+T16 proved cover for the own-paths cut and screened the rest. T17 proves
+what production would need to switch to it, in the order the switch needs
+them: the page, which `page_local` (`Proofs/Noninterference.lean`) reads
+through `dependentFeeds_local`; deferral; the order statement; and the rule
+side. Production is not switched: `Specification.feeds` and `Rule.cut` still
+cut by `dependentFeeds`.
+
+### The page (`Proofs/DependentPage.lean`)
+
+* `cutFeeds_local (hdep : dep ≠ .written)`: under `dependentFeeds_local`'s
+  hypotheses exactly (descendants `WellFormed` and `RootedMatches`, `Fresh g
+  B`, `Settled B env`, every fact the feeds of the renamed read deliver on
+  `g ++ B` outside `B`), each feed of `buildFeedsBy dep (withDistinctLabels
+  s)` has on `g` the solutions it has on `g ++ B`.
+  `cutFeeds_local_distinct` is the same for a read whose descendants each
+  declare a label once. `dependentFeeds_local`,
+  `dependentFeeds_local_distinct` and `ownFeeds_local` are one-line
+  corollaries, so `page_local` is unchanged and needs nothing more to read
+  the own cut. No new hypothesis, so no new check.
+* The argument is T11's, over a seed. An excluding feed is its cut's feed at
+  a seed (`cutAt_seedOf`, `Cutting.seedOf`): the unit for the dependent cut,
+  `Cut.seed` for the own cut. The walk of a unit is backed after what a
+  seed `S` keeps (`unit_backs`), provided `S` needs what the seed of each
+  excluding feed it holds needs. For the blocks a level hands on, `S` is
+  the unit, and a seed needs only what its unit needs, of the matches
+  before it (`seedOf_needs`, through `used_level`: flattening uses no label
+  the level did not). For an excluding feed, `S` is its own seed, and the
+  seed of each state it holds has fewer conditions (`seedOf_needs_mono`):
+  the states a held state holds are held too (closure (a),
+  `trips_closed`). `needed_mono` and `keep_mono` carry "needs no more" to
+  what each cut keeps.
+* `LevelCtx.unit`, which T16 proved by cases on the cut, is now one proof
+  through `cutAt_seedOf`, `used_seedOf` and `declared_seedOf`.
+
+### The screen
+
+`check-feeds mutants` screened `ownFeeds` against every statement of
+`depCaseFails` but theorem 5. It now screens only those not proved of it
+(`ownUnproved`): cover, canonicity and antitone were already proved for
+every cut but the written one (T16, and `buildFeedsBy_feedShape` with
+`feed_antitone`), and the page is now. The mutant families still use every
+statement, so each own-paths mutant is caught as before (4 of 4).
+`check-feeds mutants` took 59.1 s, against 58.4 s before, on the same
+machine: the page checks of `ownFeeds` were a small part of it.
+
+### The hypotheses and their checks
+
+No new hypothesis: `cutFeeds_local` and `ownFeeds_local` take
+`dependentFeeds_local`'s (`isWellFormedDeep`, `isRootedDeep`, with their
+ports and negative vectors as for `feeds_local`). `Fresh`, `Settled` and the
+delivered-outside hypothesis describe the replica, not the input.
 
 ## The expression record
 

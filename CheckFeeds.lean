@@ -554,20 +554,24 @@ def writtenKeys (s : Specification) : List (List Label × List Nat) :=
 other order (`reordered`) have feeds of different keys (`reorder`), or an
 order apart other read keys (`readKeys`); or one of its feeds has the key of
 no feed of a writing of the read (`written`, theorem 5). -/
-def depCaseFails (mu : DepMutant) (c : FeedCase) : List String :=
+def depCaseFails (mu : DepMutant) (c : FeedCase) (only : String → Bool := fun _ => true) : List String :=
   let fs := dependentWith mu c.spec
   let delivered := fun G => fs.flatMap fun f => (f.tuples G c.env).flatten
   let all := c.graph.map (·.id)
   let keys := fun s => (dependentWith mu (withDistinctLabels s)).map Specification.feedKey
-  [("cover", [[], all].any (fun extra => !coverHolds c.spec c.graph c.env (delivered c.graph) extra)),
-    ("page", (pageExtras c.spec c.graph c.env (delivered c.graph)).any (!pageHolds fs c.spec c.graph c.env (delivered c.graph) ·)),
-    ("defer", deferViolations c.spec c.graph c.env fs > 0),
-    ("antitone", (List.range c.graph.length).any (fun k => fs.any fun f => !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env)),
-    ("canonical", c.spec.isApart && fs.any (!·.canonical)),
-    ("reorder", c.reordered.any fun t => !sameSet (keys c.spec) (keys t)),
-    ("readKeys", c.spec.isApart && c.spec.reorderings.any fun t => t.isApart &&
+  let checks : List (String × (Unit → Bool)) :=
+    [("cover", fun _ => [[], all].any (fun extra => !coverHolds c.spec c.graph c.env (delivered c.graph) extra)),
+    ("page", fun _ => (pageExtras c.spec c.graph c.env (delivered c.graph)).any
+      (!pageHolds fs c.spec c.graph c.env (delivered c.graph) ·)),
+    ("defer", fun _ => deferViolations c.spec c.graph c.env fs > 0),
+    ("antitone", fun _ => (List.range c.graph.length).any (fun k => fs.any fun f =>
+      !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env)),
+    ("canonical", fun _ => c.spec.isApart && fs.any (!·.canonical)),
+    ("reorder", fun _ => c.reordered.any fun t => !sameSet (keys c.spec) (keys t)),
+    ("readKeys", fun _ => c.spec.isApart && c.spec.reorderings.any fun t => t.isApart &&
       !sameSet ((dependentWith mu c.spec).map Specification.readKey) ((dependentWith mu t).map Specification.readKey)),
-    ("written", fs.any fun f => !(writtenKeys c.spec).contains f.feedKey)].filterMap fun (n, b) => if b then some n else none
+    ("written", fun _ => fs.any fun f => !(writtenKeys c.spec).contains f.feedKey)]
+  checks.filterMap fun (n, b) => if only n && b () then some n else none
 
 /-- A feed case catches a dependent mutant when one of the statements fails on
 it (`depCaseFails`). -/
@@ -577,6 +581,12 @@ def depCaseCatches (mu : DepMutant) (c : FeedCase) : Bool := !(depCaseFails mu c
 cuts is a feed of no writing of the read cut as written (jinaga-spec#165 T16,
 `docs/tiers.md`). -/
 def ownUnwritten : List String := ["documents-unless-linked", "own-paths-team-alerts"]
+
+/-- The statements of `depCaseFails` not proved of the own-paths cut, which
+`check-feeds mutants` screens `ownFeeds` against. Cover, canonicity and
+antitone are proved for every cut but the written one (T16), and the page
+(`cutFeeds_local`, T17). -/
+def ownUnproved : List String := ["defer", "reorder", "readKeys", "written"]
 
 /-- A feed case catches an own-paths mutant when a statement the own-paths
 cut keeps fails of it: any of `depCaseFails` but theorem 5. -/
@@ -998,11 +1008,12 @@ def mutantsOnCases : IO UInt32 := do
   let dep ← reportMutants "dependent" <| depMutants.map fun (label, mu) =>
     (label, (cases.filter (depCaseCatches mu)).map (·.name))
   -- The own-paths cut (jinaga-spec#165 T16), a candidate: the family with only `own` set makes
-  -- `ownFeeds`, every statement holds of it but theorem 5, which fails on `ownUnwritten`.
+  -- `ownFeeds`; of the statements not proved of it (`ownUnproved`), all hold but theorem 5, which
+  -- fails on `ownUnwritten`.
   for c in cases do
     unless (dependentWith { own := true } c.spec).map (·.matchList) == (ownFeeds c.spec).map (·.matchList) do
       throw <| IO.userError s!"ownFeeds differs from the own-paths mutant family on {c.name}"
-    let fails := depCaseFails { own := true } c
+    let fails := depCaseFails { own := true } c ownUnproved.contains
     unless fails == (if ownUnwritten.contains c.name then ["written"] else []) do
       throw <| IO.userError s!"ownFeeds fails {fails} on {c.name}"
   let own ← reportMutants "own paths" <| ownMutants.map fun (label, mu) =>

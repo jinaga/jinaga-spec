@@ -410,6 +410,133 @@ theorem declared_seed {m : Match} {ns : List (List Match)} (hns : ∀ n ∈ ns, 
   · obtain ⟨n', hn', he⟩ := List.mem_map.1 hc
     cases he; exact mem_declared_neg (hns _ hn') hx
 
+mutual
+  /-- Flattening moves conditions, so every label it uses was used. -/
+  theorem used_flatten {x : Name} : ∀ ms : List Match, x ∈ usedInMatches (flatten ms) → x ∈ usedInMatches ms
+    | [], h => by simp [flatten, flattenMatches, usedInMatches] at h
+    | .mk u cs :: rest, h => by
+      rw [flatten, flattenMatches_cons] at h
+      simp only [usedInMatches, usedInMatches_append, List.mem_append] at h ⊢
+      rcases h with h | h | h
+      · exact .inl (used_flattenConditions cs (.inl h))
+      · exact .inl (used_flattenConditions cs (.inr h))
+      · exact .inr (used_flatten rest h)
+
+  theorem used_flattenConditions {x : Name} : ∀ cs : List Condition,
+      x ∈ usedInConditions (flattenConditions (fun _ => true) cs).1 ∨
+        x ∈ usedInMatches (flattenConditions (fun _ => true) cs).2 → x ∈ usedInConditions cs
+    | [], h => by simp [flattenConditions, usedInConditions, usedInMatches] at h
+    | c :: cs, h => by
+      have ih := used_flattenConditions (x := x) cs
+      rw [flattenConditions_cons] at h
+      simp only [usedInConditions, List.mem_append]
+      cases c with
+      | existential e ms =>
+        cases e with
+        | true =>
+          simp only [usedInMatches_append, List.mem_append] at h
+          rcases h with h | h | h
+          · exact .inr (ih (.inl h))
+          · exact .inl (used_flatten ms h)
+          · exact .inr (ih (.inr h))
+        | false =>
+          simp only [usedInConditions, List.mem_append] at h
+          exact (h.imp_left fun h => h.imp_right fun h => ih (.inl h)).elim (·.elim .inl .inr) fun h => .inr (ih (.inr h))
+      | path =>
+        simp only [usedInConditions, List.mem_append] at h
+        exact (h.imp_left fun h => h.imp_right fun h => ih (.inl h)).elim (·.elim .inl .inr) fun h => .inr (ih (.inr h))
+end
+
+/-- What a level, or one of its negative conditions, uses, the matches use. -/
+theorem used_level {ms : List Match} {x : Name}
+    (h : x ∈ usedInMatches (level ms) ∨ ∃ n ∈ negativesOf ms, x ∈ usedInMatches n) : x ∈ usedInMatches ms := by
+  refine used_flatten ms (mem_usedInMatches_iff.2 ?_)
+  rcases h with h | ⟨n, hn, h⟩
+  · obtain ⟨k, hk, c, hc, hx⟩ := mem_usedInMatches_iff.1 h
+    obtain ⟨⟨u, cs⟩, hk', rfl⟩ := List.mem_map.1 hk
+    exact ⟨_, hk', c, (List.mem_filter.1 hc).1, hx⟩
+  · obtain ⟨k, hk, hn⟩ := List.mem_flatMap.1 hn
+    exact ⟨k, hk, _, Match.mem_negatives.1 hn, h⟩
+
+/-- The seed an excluding feed is cut at (`cutAt`): the unit, or, cut at what
+the condition's own paths need, the unit's paths and the conditions `ns`. -/
+def Cutting.seedOf : Cutting → Match → List (List Match) → Match
+  | .own, m, ns => Cut.seed m ns
+  | _, m, _ => m
+
+/-- **An excluding feed is its cut's feed at a seed**: the unit, or the unit's
+paths, the condition and the conditions whose states it holds. -/
+theorem cutAt_seedOf {dep : Cutting} (hdep : dep ≠ .written) (c : Cut) (Q N : List Match) :
+    cutAt dep c Q N = c.feedAt (dep.seedOf c.host (N :: c.held.map (·.2.1))) := by
+  cases dep <;> first | exact absurd rfl hdep | rfl
+
+/-- A seed needs more as it holds more conditions. -/
+theorem seedOf_needs_mono {dep : Cutting} {m h : Match} {ns ns' : List (List Match)} (hs : ∀ n ∈ ns, n ∈ ns')
+    (hn : (dep.seedOf m ns).needs h = true) : (dep.seedOf m ns').needs h = true := by
+  cases dep with
+  | own =>
+    simp only [Cutting.seedOf, Cut.seed, Match.needs, Match.conditions, List.any_eq_true, List.mem_append,
+      List.mem_map] at hn ⊢
+    obtain ⟨c, hc, hx⟩ := hn
+    exact ⟨c, hc.imp_right fun ⟨n, hn, e⟩ => ⟨n, hs n hn, e⟩, hx⟩
+  | _ => exact hn
+
+/-- **What a seed needs, its unit needs**, of the matches the unit does not
+declare. -/
+theorem seedOf_needs {dep : Cutting} {m h : Match} {ns : List (List Match)} (hns : ∀ n ∈ ns, n ∈ negativesOf [m])
+    (hd : h.unknown.name ∉ declaredMatches [m]) (hn : (dep.seedOf m ns).needs h = true) : m.needs h = true := by
+  cases dep with
+  | own =>
+    refine needs_of_used (used_level ?_) hd
+    simp only [Cutting.seedOf, Cut.seed, Match.needs, Match.conditions, List.any_eq_true, List.mem_append,
+      List.contains_iff_mem] at hn
+    obtain ⟨c, hc | hc, hx⟩ := hn
+    · obtain ⟨k, hk, hc⟩ := List.mem_flatMap.1 hc
+      refine .inl (mem_usedInMatches_iff.2 ⟨k, hk, c, hc, ?_⟩)
+      cases c with
+      | path => simpa [Condition.freeLabels, usedInCondition] using hx
+      | existential => exact freeInMatches_used hx
+    · obtain ⟨n, hn, rfl⟩ := List.mem_map.1 hc
+      exact .inr ⟨n, hns n hn, freeInMatches_used hx⟩
+  | _ => exact hn
+
+/-- What the unit's paths and the conditions `ns` use, the seed uses. -/
+theorem used_seedOf {dep : Cutting} {m : Match} {ns : List (List Match)} (hns : ∀ n ∈ ns, n ∈ negativesOf [m]) {x : Name}
+    (h : x ∈ usedInMatches (level [m]) ∨ ∃ n ∈ ns, x ∈ usedInMatches n) : x ∈ usedInMatches [dep.seedOf m ns] := by
+  cases dep with
+  | own => exact used_seed h
+  | _ => exact used_level (h.imp_right fun ⟨n, hn, h⟩ => ⟨n, hns n hn, h⟩)
+
+/-- The seed declares only what the unit does. -/
+theorem declared_seedOf {dep : Cutting} {m : Match} {ns : List (List Match)} (hns : ∀ n ∈ ns, n ∈ negativesOf [m])
+    {x : Name} (h : x ∈ declaredMatches [dep.seedOf m ns]) : x ∈ declaredMatches [m] := by
+  cases dep with
+  | own => exact declared_seed hns h
+  | _ => exact h
+
+/-- `needed` is monotone in what the match needs. -/
+theorem needed_mono {S S' : Match} : ∀ {L : List Match}, (∀ h ∈ L, S.needs h = true → S'.needs h = true) →
+    ∀ x ∈ needed S L, x ∈ needed S' L
+  | [], _, _, h => h
+  | h :: L, hS, x, hx => by
+    have ih := needed_mono (L := L) fun y hy => hS y (.tail _ hy)
+    change x ∈ (if (S :: needed S L).any (·.needs h) then h :: needed S L else needed S L) at hx
+    change x ∈ (if (S' :: needed S' L).any (·.needs h) then h :: needed S' L else needed S' L)
+    have hc : (S :: needed S L).any (·.needs h) = true → (S' :: needed S' L).any (·.needs h) = true := by
+      simp only [List.any_cons, Bool.or_eq_true, List.any_eq_true]
+      exact Or.imp (hS h (.head _)) fun ⟨y, hy, e⟩ => ⟨y, ih y hy, e⟩
+    split at hx <;> split
+    · exact (List.mem_cons.1 hx).elim (· ▸ .head _) fun hx => .tail _ (ih x hx)
+    · exact absurd (hc ‹_›) ‹_›
+    · exact .tail _ (ih x hx)
+    · exact ih x hx
+
+/-- What a match keeps of those before it, a match that needs more keeps. -/
+theorem keep_mono {S S' : Match} {L : List Match} (h : ∀ v ∈ L, S.needs v = true → S'.needs v = true) (y : Match)
+    (hy : keep S L y = true) : keep S' L y = true := by
+  obtain ⟨v, hv, hx⟩ := mem_declared.1 (List.contains_iff_mem.1 hy)
+  exact List.contains_iff_mem.2 (mem_declared.2 ⟨v, needed_mono h v hv, hx⟩)
+
 /-- **The cut of a unit's condition at what a seed needs keeps what the
 condition names**: the base the cut has at what `S` needs (`Cut.baseOf`), then
 the conditions `kept` walked before the condition, keeps some of the feed so
@@ -516,23 +643,14 @@ theorem LevelCtx.unit {G0 : List Name} {X P before : List Match} {m : Match} {po
     · obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hn
       exact en ▸ List.mem_append_left _ (List.mem_map_of_mem (List.mem_map_of_mem (f := fun q => (q.fst.snd, q.snd))
         (List.mem_filter.1 hq).1))
-  cases dep with
-  | written => exact absurd rfl hdep
-  | dependent =>
-    rw [cutAt, unit_feed ht hs1 h1]
-    refine h.unitBy en hw hsub rfl (fun _ h => h) fun A hA => ?_
-    have hmA := scopedMatches_shrink [m] _ A hm hA
-    refine ⟨scoped_level hmA, fun n hn => scoped_negativesOf hmA (hNin n ?_)⟩
-    simpa [List.map_map, Function.comp_def] using hn
-  | own =>
-    rw [cutAt, Cut.ownFeed, (unit_kept ht hs1 h1).1, (unit_kept ht hs1 h1).2.1, unit_feedAt ht hs1 h1, List.map_map]
-    refine h.unitBy en hw hsub (S := Cut.seed m _) rfl (fun _ h => declared_seed hNin h) fun A hA => ?_
-    refine ⟨scopedMatches_shrink _ _ A (scoped_level hm) fun x hx hxs => hA x (used_seed (.inl hx)) hxs,
+  rw [cutAt_seedOf hdep, (unit_kept ht hs1 h1).1, (unit_kept ht hs1 h1).2.1, unit_feedAt ht hs1 h1, List.map_map]
+  refine h.unitBy en hw hsub (S := dep.seedOf m _) (by cases dep <;> rfl) (fun _ h => declared_seedOf hNin h)
+    fun A hA => ⟨scopedMatches_shrink _ _ A (scoped_level hm) fun x hx hxs => hA x (used_seedOf hNin (.inl hx)) hxs,
       fun n hn => scopedMatches_shrink _ _ _ (scoped_negativesOf hm (hNin n ?_)) fun x hx hxs => ?_⟩
-    · simpa [List.map_map, Function.comp_def] using hn
-    · rcases List.mem_append.1 hxs with hxs | hxs
-      · exact List.mem_append_left _ (hA x (used_seed (.inr ⟨n, by simpa [List.map_map, Function.comp_def] using hn, hx⟩)) hxs)
-      · exact List.mem_append_right _ hxs
+  · simpa [List.map_map, Function.comp_def] using hn
+  · rcases List.mem_append.1 hxs with hxs | hxs
+    · exact List.mem_append_left _ (hA x (used_seedOf hNin (.inr ⟨n, by simpa [List.map_map, Function.comp_def] using hn, hx⟩)) hxs)
+    · exact List.mem_append_right _ hxs
 
 /-- A restoration through a condition of a unit's cut starts where the level
 context holds. -/
