@@ -392,6 +392,7 @@
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsBefore": true,
   "grantSends": [1, 2, 4, 5, 6, 7],
   "grantFeeds":
   [{"text":

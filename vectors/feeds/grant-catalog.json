@@ -335,20 +335,15 @@
      [{"label": {"type": "Store", "name": "s"}, "conditions": []},
       {"label": {"type": "Customer", "name": "c"}, "conditions": []}]}}],
   "hosted": false,
+  "grantsBefore": true,
   "grantSends": [],
   "grantFeeds":
   [{"text":
-    "(s: Store, c: Customer) {\n    t: Product [\n        t->store: Store = s\n    ]\n    given: Customer [\n        given = c\n    ]\n    v: Verification [\n        v->customer: Customer = c\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = given\n    ]\n    x: Discontinued [\n        x->product: Product = t\n    ]\n}\n",
+    "(s: Store, c: Customer) {\n    given: Customer [\n        given = c\n    ]\n    v: Verification [\n        v->customer: Customer = c\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = given\n    ]\n    t: Product [\n        t->store: Store = s\n    ]\n    x: Discontinued [\n        x->product: Product = t\n    ]\n}\n",
     "specification":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Product", "name": "t"},
-       "conditions":
-       [{"type": "path",
-         "rolesRight": [],
-         "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
-         "labelRight": "s"}]},
-      {"unknown": {"type": "Customer", "name": "given"},
+     [{"unknown": {"type": "Customer", "name": "given"},
        "conditions":
        [{"type": "path",
          "rolesRight": [],
@@ -370,6 +365,12 @@
          "rolesRight": [],
          "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
          "labelRight": "given"}]},
+      {"unknown": {"type": "Product", "name": "t"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Store", "name": "store"}],
+         "labelRight": "s"}]},
       {"unknown": {"type": "Discontinued", "name": "x"},
        "conditions":
        [{"type": "path",

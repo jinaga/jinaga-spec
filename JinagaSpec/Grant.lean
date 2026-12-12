@@ -42,43 +42,6 @@ purge of what is neither changes no feed.
 -/
 namespace JinagaSpec
 
-/-- The givens of a form, and each gate with the given it is bound to. -/
-structure GrantCtx where
-  givens : List Name
-  gates : List (Name × Name)
-
-/-- The givens and gates of the top level of `s`. -/
-def Specification.grantCtx (s : Specification) : GrantCtx :=
-  let gs := s.given.map (·.name)
-  { givens := gs
-    gates := s.matchList.filterMap fun m => match m.paths.conditions with
-      | [.path pc] => if pc.rolesLeft.isEmpty && pc.rolesRight.isEmpty && gs.contains pc.labelRight
-          then some (m.unknown.name, pc.labelRight) else none
-      | _ => none }
-
-/-- The givens the path conditions of `ms` join, a gate counting as its given. -/
-def GrantCtx.reach (k : GrantCtx) (ms : List Match) : List Name :=
-  ((level ms).flatMap (·.conditions)).filterMap fun
-    | .path pc => if k.givens.contains pc.labelRight then some pc.labelRight else k.gates.lookup pc.labelRight
-    | _ => none
-
-/-- The matches of the level `L` written before `m`. -/
-def beforeIn (L : List Match) (m : Match) : List Match := L.takeWhile (·.unknown.name != m.unknown.name)
-
-/-- `p` joins a given that `m` and the matches it needs do not reach, and
-does not need `m`. -/
-def GrantCtx.joinsOther (k : GrantCtx) (L : List Match) (m p : Match) : Bool :=
-  let hr := k.reach (needed m (beforeIn L m) ++ [m])
-  (k.reach [p]).any (!hr.contains ·) && !(needed p (beforeIn L p)).any (·.unknown.name == m.unknown.name)
-
-/-- **The grants of `m` in its level `L`**: the matches other than `m` and
-those it needs that join a given it does not reach; of two that each join a
-given the other does not, the one written first is the grant. -/
-def GrantCtx.grants (k : GrantCtx) (L : List Match) (m : Match) : List Match :=
-  let nd := (needed m (beforeIn L m)).map (·.unknown.name)
-  L.filter fun p => p.unknown.name != m.unknown.name && !nd.contains p.unknown.name && k.joinsOther L m p &&
-    (!k.joinsOther L p m || (beforeIn L m).any (·.unknown.name == p.unknown.name))
-
 /-- **The grant closure of `m`**: its grants and the matches they need,
 without `m` and the matches it needs, in the level's order. -/
 def GrantCtx.closure (k : GrantCtx) (L : List Match) (m : Match) : List Match :=

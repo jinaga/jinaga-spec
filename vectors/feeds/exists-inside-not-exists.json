@@ -196,6 +196,7 @@
          "exists": false}]}],
      "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsBefore": true,
   "grantSends": [1, 3, 4, 5],
   "grantFeeds":
   [{"text":

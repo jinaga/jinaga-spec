@@ -263,6 +263,7 @@
   "nestedResults":
   [{"row": [1], "children": [[{"row": [2, 5], "children": []}]]}],
   "hosted": true,
+  "grantsBefore": true,
   "grantSends": [1, 2, 3, 4, 5],
   "grantFeeds":
   [{"text":

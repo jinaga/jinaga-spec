@@ -350,6 +350,7 @@
      [{"label": {"type": "Project", "name": "p"}, "conditions": []},
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsBefore": true,
   "grantSends": [2, 3, 5],
   "grantFeeds":
   [{"text":

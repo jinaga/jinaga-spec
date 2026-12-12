@@ -93,8 +93,7 @@ theorem Cut.WalksIn.cut {c : Cut} {Q : List Match} (h : c.WalksIn Q) (dep : Cutt
     walksSuccessor (cutAt dep c Q N) → walksSuccessor Q := by
   cases dep
   · exact id
-  · exact h.feedAt _
-  · exact h.feedAt _
+  all_goals exact h.feedAt _
 
 theorem walksSuccessor_of_sub {a b : List Match} (h : ∀ x ∈ a, x ∈ b) (ha : walksSuccessor a) : walksSuccessor b := by
   obtain ⟨x, hx, e⟩ := List.any_eq_true.mp ha
@@ -120,7 +119,7 @@ mutual
         rw [walksSuccessor_append, h]; rfl
       obtain ⟨h1, h2⟩ := negWalk_eq dep (fun Q => levelFeeds dep k X Q (before ++ [m]) rest)
         (fun Q => levelWalk dep k' kg X Q (before ++ [m]) rest) (kg || deepWalks rest)
-        (Cut.unit X P before m)
+        (Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m))
         (P ++ level [m]) (negativesOf [m])
         ⟨by simp [Cut.unit], fun seed h => by
           simp only [Cut.unit, walksSuccessor_append, Bool.or_eq_true] at h

@@ -47,10 +47,10 @@ theorem MonotoneCover.of_cover {s : Specification} {F : List Specification}
 
 /-- **The dependent cut, or the own-paths cut, has monotone cover**, under
 `cutFeeds_cover`'s hypotheses. -/
-theorem cutFeeds_monotone {dep : Cutting} (hdep : dep ≠ .written) {s : Specification}
+theorem cutFeeds_monotone {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) {s : Specification}
     (hwf : ∀ d ∈ s.descendants, WellFormed d) (hd : ∀ d ∈ s.descendants, DistinctLabels d)
     (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList) : MonotoneCover s (buildFeedsBy dep s) :=
-  .of_cover fun _ _ _ hf henv hgiv hdel => cutFeeds_cover hdep hwf hd hr hf henv hgiv hdel
+  .of_cover fun _ _ _ hf henv hgiv hdel => cutFeeds_cover hdep hpl hwf hd hr hf henv hgiv hdel
 
 /-- **Production's feeds cover the read**: the dependent cut of the feed form
 (`Specification.feedForm`: placed onto the givens, renamed apart, collapsed),

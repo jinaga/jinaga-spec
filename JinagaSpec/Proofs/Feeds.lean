@@ -66,7 +66,7 @@ mutual
         levelFeeds .written k X P before ms = levelFeeds .written k X' P before' ms
     | k, X, X', P, before, before', [] => by simp [levelFeeds]
     | k, X, X', P, before, before', m :: rest => by
-      rw [levelFeeds, levelFeeds, negFeeds_written _ _ (Cut.unit X' P before' m)]
+      rw [levelFeeds, levelFeeds, negFeeds_written _ _ (Cut.unit X' P (Cutting.written.hostsOf before') m m)]
       exact congrArg (negFeeds .written · _ _ _) (funext fun Q => levelFeeds_written k X X' Q _ _ rest)
   termination_by _ _ _ _ _ _ ms => (sizeOf ms, 0)
   decreasing_by level_decreasing
@@ -147,8 +147,7 @@ theorem Cut.Shaped.cutAt {c : Cut} (h : c.Shaped) {Q : List Match} (hQ : FeedSha
     FeedShape (cutAt dep c Q N) := by
   cases dep
   · exact hQ
-  · exact h.feedAt _
-  · exact h.feedAt _
+  all_goals exact h.feedAt _
 
 theorem Cut.Shaped.next {c : Cut} (h : c.Shaped) (ns : List Match) {st : Option (List Match)}
     (hst : ∀ ms, st = some ms → FeedShape ms) : (c.next ns st).Shaped :=

@@ -1259,7 +1259,8 @@ def formFailsCheck : List (String × List String) :=
      "child-level-reordered", "tagged-documents-tag-first", "deleted-and-archived-documents",
      "repeated-condition-counted-twice", "bridged-product-through-a-positive-condition", "own-paths-team-alerts",
      "withhold-product-deleted-document", "withhold-frozen-group", "withhold-closed-group-item", "grant-sprint-board",
-     "grant-catalog", "grant-pure-product-membership-first", "grant-pure-product-document-first"]),
+     "grant-catalog", "grant-pure-product-membership-first", "grant-pure-product-document-first", "grant-reinstated-membership",
+     "grant-kept-match"]),
    ("dependentFeeds", []),
    ("ownFeeds", ["own-defer-through-a-sibling-condition", "own-defer-hosted-deleted-folder", "documents-unless-linked",
      "own-paths-team-alerts"])]
@@ -1328,13 +1329,20 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
   -- feeds only where a host has a grant.
   for c in cases do
     let t := c.spec.withholdForm
-    unless withholdsPOn t c.spec.grantFeeds c.graph c.env (fun _ => false) &&
+    unless !t.isGrantsBefore || withholdsPOn t c.spec.grantFeeds c.graph c.env (fun _ => false) &&
         withholdsPOn t c.spec.grantFeeds c.graph c.env (fun φ => φ % 2 == 1) do
       throw <| IO.userError s!"{c.name}: cut G sends what the read does not permit"
+    -- Convergence and the page, of every read: a cut that kept a match without its grants
+    -- broke the page (`grant-kept-match`), and one that filtered a grant by its conditions'
+    -- levels broke convergence (`grant-reinstated-membership`).
+    let gd := fun G => c.spec.grantFeeds.flatMap fun f => (f.tuples G c.env).flatten
+    unless monotoneHolds c.spec c.graph c.env gd &&
+        (pageExtras c.spec c.graph c.env (gd c.graph)).all (pageHolds c.spec.grantFeeds c.spec c.graph c.env (gd c.graph) ·) do
+      throw <| IO.userError s!"{c.name}: a replica of cut G's feeds does not converge, or a page differs"
   let gChanged := (cases.filter fun c =>
     c.spec.grantFeeds.map describeSpecification != c.spec.feedForm.feeds.map describeSpecification).map (·.name)
-  unless gChanged == ["withhold-product-deleted-document", "grant-sprint-board", "grant-catalog",
-      "grant-pure-product-membership-first", "grant-pure-product-document-first", "dependent-unestablished-writing"] do
+  unless gChanged == ["grant-sprint-board", "grant-catalog", "grant-pure-product-membership-first",
+      "grant-pure-product-document-first", "grant-reinstated-membership", "grant-kept-match", "dependent-unestablished-writing"] do
     throw <| IO.userError s!"cut G changes the feeds of {gChanged}"
   let gSends := fun (name : String) (prodIds gIds : List FactId) => do
     let c ← find name
@@ -1346,7 +1354,15 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
   gSends "grant-sprint-board" [1, 2, 3, 4] [1, 4]
   gSends "grant-catalog" [2, 3] []
   gSends "grant-pure-product-membership-first" [3, 4] []
-  gSends "withhold-product-deleted-document" [2, 3, 4, 5, 6] [2, 3, 4]
+  -- Written document first, the membership is a grant written after its host, which the walk
+  -- has not reached: cut G sends what production does, and the read fails `isGrantsBefore`.
+  gSends "withhold-product-deleted-document" [2, 3, 4, 5, 6] [2, 3, 4, 5, 6]
+  -- The reinstated membership: production already withholds here; cut G sends the
+  -- reinstatement too (5), the state its walk needs to see the grant restored.
+  let c ← find "grant-reinstated-membership"
+  unless (deliver c.spec.feedForm.feeds c.graph c.env).eraseDups.mergeSort (· ≤ ·) == [2, 3, 4, 6, 7] &&
+      (deliver c.spec.grantFeeds c.graph c.env).eraseDups.mergeSort (· ≤ ·) == [2, 3, 4, 5, 6, 7] do
+    throw <| IO.userError "grant-reinstated-membership: the dependent cut and cut G do not send [2, 3, 4, 6, 7] and [2, 3, 4, 5, 6, 7]"
   -- Random reads with grants, on acyclic graphs: G delivers only what the read permits, and a
   -- replica of its feeds converges.
   let mut gst : StdGen × Nat := (mkStdGen 23, 0)
@@ -1365,11 +1381,12 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
     let t := s0.withholdForm
     let gf := s0.grantFeeds
     for (g, env) in gs do
-      unless withholdsPOn t gf g env (fun _ => false) do
+      unless !t.isGrantsBefore || withholdsPOn t gf g env (fun _ => false) do
         throw <| IO.userError s!"cut G sends what the read does not permit:\n{describeSpecification s0}"
-      unless monotoneHolds s0 g env (fun G => gf.flatMap fun f => (f.tuples G env).flatten) do
-        throw <| IO.userError s!"a replica of cut G's feeds does not converge:\n{describeSpecification s0}"
-  IO.println s!"Cut G: every feed case withheld as permitted; feeds changed only where grants exist; {gReads} random reads with acyclic graphs"
+      let gd := fun G => gf.flatMap fun f => (f.tuples G env).flatten
+      unless monotoneHolds s0 g env gd && (pageExtras s0 g env (gd g)).all (pageHolds gf s0 g env (gd g) ·) do
+        throw <| IO.userError s!"a replica of cut G's feeds does not converge, or a page differs:\n{describeSpecification s0}"
+  IO.println s!"Cut G: every feed case withheld as permitted, converging and paging; feeds changed only where grants exist; {gReads} random reads with acyclic graphs"
   unless withholdLeaks.all ((cases.map (·.name)).contains ·) do
     throw <| IO.userError "a known production leak names no feed case"
   -- A given excluded by its condition: through the gate, the gate's condition guards every

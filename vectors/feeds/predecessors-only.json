@@ -35,6 +35,7 @@
   "permitted": [0, 1],
   "ownFeeds": [],
   "hosted": true,
+  "grantsBefore": true,
   "grantSends": [],
   "grantFeeds": [],
   "feeds": [],

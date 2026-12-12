@@ -151,7 +151,7 @@ theorem needed_seedOf_corr {dep : Cutting} {ms ms' pre post pre' post' : List Ma
 /-- **A level written again emits related excluding feeds**, cut at what each
 condition depends on or at what its own paths need: each feed of one has a
 partner in the other. -/
-theorem exclusions_corr {dep : Cutting} (hdep : dep ≠ .written) :
+theorem exclusions_corr {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) :
     ∀ (ms ms' X X' P P' : List Match) (G0 G0' : List Name), Corr RM ms ms' →
     Hygiene G0 P [ms] → Hygiene G0' P' [ms'] → LevelRel id X X' → ∀ F ∈ levelFeeds dep (fun _ => []) X P [] ms,
       ∃ F' ∈ levelFeeds dep (fun _ => []) X' P' [] ms', LevelRel id F F'
@@ -201,13 +201,13 @@ theorem exclusions_corr {dep : Cutting} (hdep : dep ≠ .written) :
       obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hp; exact hW' r (List.mem_append_left _ hr)
     -- the cuts' feeds at `t` and at its partner
     have hcut : ∀ Q Q', LevelRel id
-        (cutAt dep (walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m) (hs1.map fun q => (q.1.2, q.2)))
+        (cutAt dep (walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (Bs.map (·.1))) m (dep.hostOf (Bs.map (·.1)) m)) (hs1.map fun q => (q.1.2, q.2)))
           Q t.2 ++ level t.2)
-        (cutAt dep (walkCut (Cut.unit X' (P' ++ (Bs'.map (·.2)).flatten) (Bs'.map (·.1)) m') (H1.map fun q => (q.1.2, q.2)))
+        (cutAt dep (walkCut (Cut.unit X' (P' ++ (Bs'.map (·.2)).flatten) (dep.hostsOf (Bs'.map (·.1))) m' (dep.hostOf (Bs'.map (·.1)) m')) (H1.map fun q => (q.1.2, q.2)))
           Q' q.1.2 ++ level q.1.2) := by
       intro Q Q'
       refine LevelRel.append ?_ (levelRel_of_corr (corr_level htq.2.2))
-      rw [cutAt_seedOf hdep, cutAt_seedOf hdep, (unit_kept ht hs1 h1).1, (unit_kept ht hs1 h1).2.1, unit_feedAt ht hs1 h1,
+      rw [hostsOf_plain hpl, hostsOf_plain hpl, hostOf_plain hpl, hostOf_plain hpl, cutAt_seedOf hdep, cutAt_seedOf hdep, (unit_kept ht hs1 h1).1, (unit_kept ht hs1 h1).2.1, unit_feedAt ht hs1 h1,
         (unit_kept ht' H1 rfl).1, (unit_kept ht' H1 rfl).2.1, unit_feedAt ht' H1 rfl]
       have eA : (hs1 ++ (t, none) :: T2.map (·, none) : List (Trip × Option (List Match))).map (·.1) = unitTrips [m] := by simp [ht, h1, Function.comp_def]
       rw [← filter_prior hS.2.1 eA, ← filter_prior hS'.2.1 ehs', List.map_map, List.map_map]
@@ -252,26 +252,26 @@ theorem exclusions_corr {dep : Cutting} (hdep : dep ≠ .written) :
       have hyN := hygiene_restore (hygiene_hist _ _ hw (enm ▸ hygiene_unit hyB)) hn
       have hyN' := hygiene_restore (hygiene_hist _ _ hw' (en' ▸ hygiene_unit hyB')) hn''
       have := restore_lt hm (by rw [enm]; simp) hn
-      obtain ⟨F', hF', hrF⟩ := exclusions_corr hdep n n' _ _ _ _ G0 G0' hrn hyN hyN' (hcut _ _) F hF
+      obtain ⟨F', hF', hrF⟩ := exclusions_corr hdep hpl n n' _ _ _ _ G0 G0' hrn hyN hyN' (hcut _ _) F hF
       exact ⟨F', (mem_levelFeeds_dep _ _ _ _ _).2 ⟨Bs', m', post', e'', fun p hp => (hR p hp).1,
         (mem_negFeeds_dep _ _ _ (by simp [level_ne_nil]) _).2 ⟨_, _, _, by simpa using en', hw', .inr ⟨n', hn'', hF'⟩⟩⟩, hrF⟩
 termination_by ms => sizeOf ms
 
 /-- A level's feeds, and its partner's, related when the continuations are. -/
-theorem levelFeeds_corr {dep : Cutting} (hdep : dep ≠ .written) {k k' : List Match → List (List Match)} {ms ms' X X' P P' : List Match} {G0 G0' : List Name}
+theorem levelFeeds_corr {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) {k k' : List Match → List (List Match)} {ms ms' X X' P P' : List Match} {G0 G0' : List Name}
     (h : Corr RM ms ms') (hy : Hygiene G0 P [ms]) (hy' : Hygiene G0' P' [ms']) (hX : LevelRel id X X')
     (hk : ∀ B ∈ levelComp ms, ∀ B' ∈ levelComp ms', LevelRel id B B' →
       ∀ F ∈ k (P ++ B), ∃ F' ∈ k' (P' ++ B'), LevelRel id F F') :
     ∀ F ∈ levelFeeds dep k X P [] ms, ∃ F' ∈ levelFeeds dep k' X' P' [] ms', LevelRel id F F' := fun F hF => by
   rcases (levelFeeds_mem dep k X P [] ms F).1 hF with hF | ⟨B, hB, hF⟩
-  · obtain ⟨F', hF', hr⟩ := exclusions_corr hdep ms ms' X X' P P' G0 G0' h hy hy' hX F hF
+  · obtain ⟨F', hF', hr⟩ := exclusions_corr hdep hpl ms ms' X X' P P' G0 G0' h hy hy' hX F hF
     exact ⟨F', (levelFeeds_mem dep k' X' P' [] ms' F').2 (.inl hF'), hr⟩
   · obtain ⟨B', hB', hrB⟩ := levelComp_corr ms ms' h B hB
     obtain ⟨F', hF', hr⟩ := hk B hB B' hB' hrB F hF
     exact ⟨F', (levelFeeds_mem dep k' X' P' [] ms' F').2 (.inr ⟨B', hB', hF'⟩), hr⟩
 
 /-- **A projection written again has related feeds**, after related partial feeds. -/
-theorem projectionFeeds_corr {dep : Cutting} (hdep : dep ≠ .written) : ∀ (p p' : Projection) (P P' : List Match) (G0 G0' : List Name), ReordersProjection p p' →
+theorem projectionFeeds_corr {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) : ∀ (p p' : Projection) (P P' : List Match) (G0 G0' : List Name), ReordersProjection p p' →
     LevelRel id P P' → (∀ x ∈ p.paths, Hygiene G0 P [x.1]) → (∀ x ∈ p'.paths, Hygiene G0' P' [x.1]) →
     ∀ F ∈ projectionFeeds dep p P, ∃ F' ∈ projectionFeeds dep p' P', LevelRel id F F'
   | p, p', P, P', G0, G0', hr, hP, hy, hy', F, hF => by
@@ -288,9 +288,9 @@ theorem projectionFeeds_corr {dep : Cutting} (hdep : dep ≠ .written) : ∀ (p 
       hy _ (mem_paths.2 (.inr ⟨c, hc, y, hy0, rfl⟩))
     have hyc' : ∀ y ∈ c'.2.paths, Hygiene G0' P' [c'.1 ++ y.1] := fun y hy0 =>
       hy' _ (mem_paths.2 (.inr ⟨c', hc', y, hy0, rfl⟩))
-    obtain ⟨F', hF', hrF⟩ := levelFeeds_corr hdep (k := projectionFeeds dep c.2) (k' := projectionFeeds dep c'.2) hrc
+    obtain ⟨F', hF', hrF⟩ := levelFeeds_corr hdep hpl (k := projectionFeeds dep c.2) (k' := projectionFeeds dep c'.2) hrc
       (by simpa using hyc _ (mem_paths.2 (.inl rfl))) (by simpa using hyc' _ (mem_paths.2 (.inl rfl))) hP
-      (fun B hB B' _ hrB => projectionFeeds_corr hdep c.2 c'.2 (P ++ B) (P' ++ B') G0 G0' hrp (hP.append hrB)
+      (fun B hB B' _ hrB => projectionFeeds_corr hdep hpl c.2 c'.2 (P ++ B) (P' ++ B') G0 G0' hrp (hP.append hrB)
         (fun y hy0 => hygiene_comp (hyc y hy0) hB) (fun y hy0 => hygiene_comp (hyc' y hy0) ‹_›)) F hF
     exact ⟨F', by
       rw [projectionFeeds]
@@ -312,15 +312,15 @@ feed has a partner among the feeds of any writing of it apart (its matches
 and conditions, at every depth, in another order): a feed of the same givens
 whose matches have the same unknowns and path conditions, and the same
 existential conditions, each written again (`LevelRel id`). -/
-theorem cutFeeds_reorders {dep : Cutting} (hdep : dep ≠ .written) {s t : Specification} (hs : s.Apart) (ht : t.Apart)
+theorem cutFeeds_reorders {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) {s t : Specification} (hs : s.Apart) (ht : t.Apart)
     (h : s.Reorders t) :
     ∀ f ∈ buildFeedsBy dep s, ∃ F F', f = asFeed s.given F ∧ asFeed t.given F' ∈ buildFeedsBy dep t ∧ LevelRel id F F' := by
   intro f hf
   simp only [buildFeedsBy, feedsOf, List.mem_filter, List.mem_map] at hf
   obtain ⟨⟨F, hF, rfl⟩, htr⟩ := hf
-  obtain ⟨F', hF', hr⟩ := levelFeeds_corr hdep (reorders_corr.1 h.2.1) (hygiene_level hs) (hygiene_level ht)
+  obtain ⟨F', hF', hr⟩ := levelFeeds_corr hdep hpl (reorders_corr.1 h.2.1) (hygiene_level hs) (hygiene_level ht)
     (levelRel_of_corr .nil) (fun B hB B' hB' hrB => by
-      simpa using projectionFeeds_corr hdep _ _ B B' _ _ h.2.2 hrB (fun x hx => hygiene_paths hs hx hB)
+      simpa using projectionFeeds_corr hdep hpl _ _ B B' _ _ h.2.2 hrB (fun x hx => hygiene_paths hs hx hB)
         (fun x hx => hygiene_paths ht hx hB')) F hF
   refine ⟨F, F', rfl, List.mem_filter.2 ⟨List.mem_map_of_mem hF', ?_⟩, hr⟩
   rw [← htr]; exact (walksSuccessor_rel hr.paths).symm
@@ -328,13 +328,13 @@ theorem cutFeeds_reorders {dep : Cutting} (hdep : dep ≠ .written) {s t : Speci
 /-- **The dependent feeds do not depend on the writing.** -/
 theorem dependentFeeds_reorders {s t : Specification} (hs : s.Apart) (ht : t.Apart) (h : s.Reorders t) :
     ∀ f ∈ dependentFeeds s, ∃ F F', f = asFeed s.given F ∧ asFeed t.given F' ∈ dependentFeeds t ∧ LevelRel id F F' :=
-  cutFeeds_reorders (by decide) hs ht h
+  cutFeeds_reorders (by decide) (fun _ h => by cases h) hs ht h
 
 /-- **The feeds cut at what each condition's own paths need do not depend on
 the writing** (jinaga-spec#165 T17). -/
 theorem ownFeeds_reorders {s t : Specification} (hs : s.Apart) (ht : t.Apart) (h : s.Reorders t) :
     ∀ f ∈ ownFeeds s, ∃ F F', f = asFeed s.given F ∧ asFeed t.given F' ∈ ownFeeds t ∧ LevelRel id F F' :=
-  cutFeeds_reorders (by decide) hs ht h
+  cutFeeds_reorders (by decide) (fun _ h => by cases h) hs ht h
 
 theorem asFeed_usedGiven (g : List Label) (F : List Match) : (asFeed g F).usedGiven = usedGivens g F := by
   simp [Specification.usedGiven, asFeed, usedGivens, List.filter_filter]
@@ -361,12 +361,12 @@ theorem readKey_levelRel {g : List Label} {F F' : List Match} (h : LevelRel id F
 what its own paths need, is canonical**: it binds each label once, at any
 depth, none a given it uses, names only labels in scope, and the givens it
 uses have distinct names. -/
-theorem cutFeeds_canonical {dep : Cutting} (hdep : dep ≠ .written) {s : Specification} (hs : s.Apart) :
+theorem cutFeeds_canonical {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) {s : Specification} (hs : s.Apart) :
     ∀ f ∈ buildFeedsBy dep s, f.canonical = true := by
   intro f hf
   simp only [buildFeedsBy, feedsOf, List.mem_filter, List.mem_map] at hf
   obtain ⟨⟨F, hF, rfl⟩, -⟩ := hf
-  obtain ⟨-, -, -, hsc, hD⟩ := cut_partner hdep hs.1 hs.2.1 F hF
+  obtain ⟨-, -, -, hsc, hD⟩ := cut_partner hdep hpl hs.1 hs.2.1 F hF
   have hnd : (declaredMatches F).Nodup := by simpa using hD.nodup
   have ho : ∀ x ∈ declaredMatches F, x ∉ s.given.map (·.name) := fun x hx => hD.ordinary x (by simpa using hx)
   have hsub : ((usedGivens s.given F).map (·.name)).Sublist (s.given.map (·.name)) := List.filter_sublist.map _
@@ -380,61 +380,61 @@ theorem cutFeeds_canonical {dep : Cutting} (hdep : dep ≠ .written) {s : Specif
 
 /-- **Every dependent feed of a read apart is canonical.** -/
 theorem dependentFeeds_canonical {s : Specification} (hs : s.Apart) : ∀ f ∈ dependentFeeds s, f.canonical = true :=
-  cutFeeds_canonical (by decide) hs
+  cutFeeds_canonical (by decide) (fun _ h => by cases h) hs
 
 /-- **Every feed of a read apart cut at what each condition's own paths need
 is canonical** (jinaga-spec#165 T16). -/
 theorem ownFeeds_canonical {s : Specification} (hs : s.Apart) : ∀ f ∈ ownFeeds s, f.canonical = true :=
-  cutFeeds_canonical (by decide) hs
+  cutFeeds_canonical (by decide) (fun _ h => by cases h) hs
 
 /-- **A read written again has the same feed keys**, as a set, cut at what
 each condition depends on or at what its own paths need. -/
-theorem cutReadKeys_reorders {dep : Cutting} (hdep : dep ≠ .written) {s t : Specification} (hs : s.Apart)
+theorem cutReadKeys_reorders {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) {s t : Specification} (hs : s.Apart)
     (ht : t.Apart) (h : s.Reorders t) (k) :
     k ∈ (buildFeedsBy dep s).map Specification.readKey ↔ k ∈ (buildFeedsBy dep t).map Specification.readKey := by
   have one : ∀ {s t : Specification}, s.Apart → t.Apart → s.Reorders t →
       k ∈ (buildFeedsBy dep s).map Specification.readKey → k ∈ (buildFeedsBy dep t).map Specification.readKey :=
     fun hs ht h hk => by
       obtain ⟨f, hf, rfl⟩ := List.mem_map.1 hk
-      obtain ⟨F, F', rfl, hF', hr⟩ := cutFeeds_reorders hdep hs ht h _ hf
+      obtain ⟨F, F', rfl, hF', hr⟩ := cutFeeds_reorders hdep hpl hs ht h _ hf
       refine List.mem_map.2 ⟨_, hF', ?_⟩
       rw [← h.1]
-      exact (readKey_levelRel hr (cutFeeds_canonical hdep hs _ hf)
-        (by rw [h.1]; exact cutFeeds_canonical hdep ht _ hF')).symm
+      exact (readKey_levelRel hr (cutFeeds_canonical hdep hpl hs _ hf)
+        (by rw [h.1]; exact cutFeeds_canonical hdep hpl ht _ hF')).symm
   exact ⟨one hs ht h, one ht hs h.symm⟩
 
 /-- **A read written again has the same dependent feed keys**, as a set. -/
 theorem dependentReadKeys_reorders {s t : Specification} (hs : s.Apart) (ht : t.Apart) (h : s.Reorders t) (k) :
     k ∈ (dependentFeeds s).map Specification.readKey ↔ k ∈ (dependentFeeds t).map Specification.readKey :=
-  cutReadKeys_reorders (by decide) hs ht h k
+  cutReadKeys_reorders (by decide) (fun _ h => by cases h) hs ht h k
 
 /-- **A read written again has the same own feed keys**, as a set
 (jinaga-spec#165 T17). -/
 theorem ownReadKeys_reorders {s t : Specification} (hs : s.Apart) (ht : t.Apart) (h : s.Reorders t) (k) :
     k ∈ (ownFeeds s).map Specification.readKey ↔ k ∈ (ownFeeds t).map Specification.readKey :=
-  cutReadKeys_reorders (by decide) hs ht h k
+  cutReadKeys_reorders (by decide) (fun _ h => by cases h) hs ht h k
 
 /-- **Every feed cut at what each condition depends on or at what its own
 paths need binds each of its labels once**, under `buildFeeds_nodup`'s
 hypotheses. -/
-theorem cutFeeds_nodup {dep : Cutting} (hdep : dep ≠ .written) {s : Specification}
+theorem cutFeeds_nodup {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) {s : Specification}
     (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) : ∀ f ∈ buildFeedsBy dep s, (names f.matchList).Nodup := by
   intro f hf
   obtain ⟨F, hF, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hf).1
-  obtain ⟨-, -, -, -, hD⟩ := cut_partner hdep hwf hd F hF
+  obtain ⟨-, -, -, -, hD⟩ := cut_partner hdep hpl hwf hd F hF
   exact nodup_within (names_within_declared F) (by simpa using hD.nodup)
 
 /-- **Every dependent feed binds each of its labels once.** -/
 theorem dependentFeeds_nodup {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) : ∀ f ∈ dependentFeeds s, (names f.matchList).Nodup :=
-  cutFeeds_nodup (by decide) hwf hd
+  cutFeeds_nodup (by decide) (fun _ h => by cases h) hwf hd
 
 /-- **Every feed cut at what each condition's own paths need binds each of
 its labels once** (jinaga-spec#165 T16). -/
 theorem ownFeeds_nodup {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hd : ∀ d ∈ s.descendants, DistinctLabels d) : ∀ f ∈ ownFeeds s, (names f.matchList).Nodup :=
-  cutFeeds_nodup (by decide) hwf hd
+  cutFeeds_nodup (by decide) (fun _ h => by cases h) hwf hd
 
 /-! ## The read renamed first, as a port builds its feeds -/
 

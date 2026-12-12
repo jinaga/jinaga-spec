@@ -122,7 +122,7 @@ theorem frag_declared {p : List Match × Option (List Match)} (hp : StateOf p.1 
 /-- **An excluding feed of a level is its context, then the blocks its seed
 needs, then what the unit declares**, cut at what its condition depends on
 (the seed its unit) or at what its own paths need. -/
-theorem excluding_prefix {dep : Cutting} (hdep : dep ≠ .written) : ∀ (X P before ms F : List Match),
+theorem excluding_prefix {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) : ∀ (X P before ms F : List Match),
     F ∈ levelFeeds dep (fun _ => []) X P before ms →
     ∃ (Bs : List (Match × List Match)) (z S : Match) (post R : List Match), ms = Bs.map (·.1) ++ z :: post ∧
       (∀ p ∈ Bs, p.2 ∈ unitComp p.1) ∧ (dep = .dependent → S = z) ∧
@@ -134,14 +134,15 @@ theorem excluding_prefix {dep : Cutting} (hdep : dep ≠ .written) : ∀ (X P be
     have hne : P ++ (Bs.map (·.2)).flatten ++ level [z] ≠ [] := by simp [level_ne_nil]
     obtain ⟨hist, N, post', en, hw, hF⟩ := (mem_negFeeds_dep _ _ _ hne F).1 hF
     have hN : N ∈ negativesOf [z] := en ▸ List.mem_append_right _ (.head _)
+    simp only [hostsOf_plain hpl] at hF
     rw [cutAt_seedOf hdep, (walkCut_states _ _).1] at hF
     generalize hSd : dep.seedOf _ _ = S at hF
     have hSz : dep = .dependent → S = z := by rintro rfl; exact hSd.symm
-    obtain ⟨L, hL, hfeed⟩ := cut_feedAt (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) z) rfl hist S
+    obtain ⟨L, hL, hfeed⟩ := cut_feedAt (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) z (dep.hostOf (before ++ Bs.map (·.1)) z)) rfl hist S
     rw [hfeed] at hF
     generalize hK : (P ++ (Bs.map (·.2)).flatten).filter
       (fun x => (declaredMatches (needed S (before ++ Bs.map (·.1)))).contains x.unknown.name) = K
-    have hbase : walkQ ((Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) z).baseOf S) L =
+    have hbase : walkQ ((Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) z (dep.hostOf (before ++ Bs.map (·.1)) z)).baseOf S) L =
         X ++ K ++ walkQ (level [z]) L := by
       rw [Cut.unit, ← hK]; exact walkQ_append _ _ (level_ne_nil z)
     rw [hbase] at hF
@@ -158,7 +159,7 @@ theorem excluding_prefix {dep : Cutting} (hdep : dep ≠ .written) : ∀ (X P be
     rcases hF with rfl | ⟨N', hN', hF⟩
     · exact ⟨Bs, z, S, post, walkQ (level [z]) L ++ level N, e, hu, hSz, by rw [← hK]; simp only [List.append_assoc], hR⟩
     have := restore_lt (e ▸ List.mem_append_right _ (.head _)) hN hN'
-    obtain ⟨Bs', z', S', post'', R', e', -, -, rfl, hR'⟩ := excluding_prefix hdep _ _ _ _ _ hF
+    obtain ⟨Bs', z', S', post'', R', e', -, -, rfl, hR'⟩ := excluding_prefix hdep hpl _ _ _ _ _ hF
     refine ⟨Bs, z, S, post, _, e, hu, hSz, by rw [← hK]; simp only [List.append_assoc]; rfl, fun y hy => ?_⟩
     have hz' : ∀ y ∈ declaredMatches [z'], y ∈ declaredMatches [z] := fun y hy =>
       mem_declared_neg hN (mem_declared_neg hN' (mem_declared.2 ⟨z', by rw [e']; simp, hy⟩))
@@ -246,7 +247,7 @@ cut at what each condition depends on, of each match that a match whose labels
 it binds needs**, and binds only labels its descendant declares: an excluding
 feed is the blocks before the level, those of the units its seed needs, and
 what the unit declares (`excluding_prefix`). -/
-theorem walk_closed {dep : Cutting} (hdep : dep ≠ .written) : ∀ (segs : List (List Match)) (A P ms : List Match),
+theorem walk_closed {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) : ∀ (segs : List (List Match)) (A P ms : List Match),
     P ∈ levelComp A → (declaredMatches (A ++ ms ++ segs.flatten)).Nodup → NoForward (A ++ ms ++ segs.flatten) →
     ∀ F ∈ levelFeeds dep (segK dep (fun P => [P]) segs) P P [] ms,
       (∀ y ∈ names F, y ∈ declaredMatches (A ++ ms ++ segs.flatten)) ∧ KeepsNeeded dep (A ++ ms ++ segs.flatten) F
@@ -254,7 +255,7 @@ theorem walk_closed {dep : Cutting} (hdep : dep ≠ .written) : ∀ (segs : List
     have hD : ∀ y, y ∈ declaredMatches (A ++ ms) → y ∈ declaredMatches (A ++ ms ++ segs.flatten) := fun y hy => by
       rw [declared_append]; exact List.mem_append_left _ hy
     rcases (levelFeeds_mem dep _ P P [] ms F).1 hF with hF | ⟨B, hB, hF⟩
-    · obtain ⟨Bs, z, S, post, R, e, hu, hSz, rfl, hR⟩ := excluding_prefix hdep _ _ _ _ _ hF
+    · obtain ⟨Bs, z, S, post, R, e, hu, hSz, rfl, hR⟩ := excluding_prefix hdep hpl _ _ _ _ _ hF
       simp only [List.nil_append] at hR ⊢
       generalize hK : (P ++ (Bs.map (·.2)).flatten).filter
         (fun x => (declaredMatches (needed S (Bs.map (·.1)))).contains x.unknown.name) = K
@@ -335,7 +336,7 @@ theorem walk_closed {dep : Cutting} (hdep : dep ≠ .written) : ∀ (segs : List
       | ms' :: segs', hF =>
         have e : A ++ ms ++ (ms' :: segs').flatten = A ++ ms ++ ms' ++ segs'.flatten := by simp
         rw [e] at hnd hf ⊢
-        exact walk_closed hdep segs' _ _ ms' hPB hnd hf F hF
+        exact walk_closed hdep hpl segs' _ _ ms' hPB hnd hf F hF
 termination_by segs => segs.length
 
 /-- **Each feed of a cut passes the negative conditions of each match whose
@@ -343,7 +344,7 @@ block it keeps**: of `m`, if it binds a label of a later top-level match `x`
 (with its positive conditions joined), and it binds a label of `m` itself or,
 cut at what each condition depends on, `x` needs `m`, directly or through
 others. -/
-theorem cutFeeds_keeps {dep : Cutting} (hdep : dep ≠ .written) {s : Specification}
+theorem cutFeeds_keeps {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) {s : Specification}
     (hwf : ∀ d ∈ s.descendants, WellFormed d) (hd : ∀ d ∈ s.descendants, DistinctLabels d) (G : Graph) (env : Env) :
     ∀ f ∈ buildFeedsBy dep s, ∃ d ∈ s.descendants, (∀ y ∈ names f.matchList, y ∈ declaredMatches d.matchList) ∧
       ∀ a m b x c, d.matchList = a ++ m :: b ++ x :: c →
@@ -359,9 +360,9 @@ theorem cutFeeds_keeps {dep : Cutting} (hdep : dep ≠ .written) {s : Specificat
   have hG : ∀ x ∈ names (s.matchList ++ y.1.flatten), x ∉ s.given.map (·.name) := fun x hx =>
     wellNamed_declared _ _ hw.wellNamed x ((names_sublist _).subset hx)
   have hfw := noForward_of_scoped hw.inScope ((names_sublist _).nodup hdl) hG
-  obtain ⟨hnames, hk⟩ := walk_closed hdep y.1 [] [] s.matchList (by simp [levelComp]) (by simpa using hdl)
+  obtain ⟨hnames, hk⟩ := walk_closed hdep hpl y.1 [] [] s.matchList (by simp [levelComp]) (by simpa using hdl)
     (by simpa using hfw) F hFy
-  obtain ⟨-, -, -, hsc, hD⟩ := cut_partner hdep hwf hd F hF
+  obtain ⟨-, -, -, hsc, hD⟩ := cut_partner hdep hpl hwf hd F hF
   refine ⟨_, hdd, by simpa [asFeed] using hnames, fun a m b x c e hm hyx τ hτ => ?_⟩
   obtain ⟨B, hB, hsub⟩ := hk a m b x c (by simpa using e) hm hyx
   have hs : Sat G τ F := sat_of_eval hsc (nodup_within (names_within_declared F) (by simpa using hD.nodup))
@@ -383,7 +384,7 @@ theorem dependentFeeds_keeps {s : Specification} (hwf : ∀ d ∈ s.descendants,
         (m ∈ needed x (a ++ m :: b) ∨ ∃ y ∈ names (flatten [m]), y ∈ names f.matchList) →
         (∃ y ∈ names (flatten [x]), y ∈ names f.matchList) →
         ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns := fun f hf =>
-  let ⟨d, hdd, h1, h2⟩ := cutFeeds_keeps (by decide) hwf hd G env f hf
+  let ⟨d, hdd, h1, h2⟩ := cutFeeds_keeps (by decide) (fun _ h => by cases h) hwf hd G env f hf
   ⟨d, hdd, h1, fun a m b x c e hm => h2 a m b x c e (hm.imp_left fun hm => ⟨rfl, hm⟩)⟩
 
 /-- **The dependent cut defers what depends on an excluded entity.** Each
@@ -421,7 +422,7 @@ theorem ownFeeds_defer {s : Specification} (hwf : ∀ d ∈ s.descendants, WellF
       ∀ a m b x c, d.matchList = a ++ m :: b ++ x :: c → (∃ y ∈ names (flatten [m]), y ∈ names f.matchList) →
         (∃ y ∈ names (flatten [x]), y ∈ names f.matchList) →
         ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns := fun f hf =>
-  let ⟨d, hdd, h1, h2⟩ := cutFeeds_keeps (by decide) hwf hd G env f hf
+  let ⟨d, hdd, h1, h2⟩ := cutFeeds_keeps (by decide) (fun _ h => by cases h) hwf hd G env f hf
   ⟨d, hdd, h1, fun a m b x c e hm => h2 a m b x c e (.inr hm)⟩
 
 /-! ## In a tier, a feed that does not bind a match passes its conditions -/
@@ -587,7 +588,7 @@ each of its tuples passes each of `m`'s negative conditions: `feeds_defer`'s
 statement. A feed that binds a label of `m` keeps `m`'s block
 (`cutFeeds_keeps`); one that does not leaves every match of `m`'s level
 unbound, and each condition's first match joins one of them. -/
-theorem cutFeeds_defer_hosted {dep : Cutting} (hdep : dep ≠ .written) {s : Specification}
+theorem cutFeeds_defer_hosted {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) {s : Specification}
     (hwf : ∀ d ∈ s.descendants, WellFormed d) (hd : ∀ d ∈ s.descendants, DistinctLabels d)
     (hh : ∀ d ∈ s.descendants, Hosted d.matchList) (G : Graph) {env : Env}
     (henv : ∀ x, x ∉ s.given.map (·.name) → env x = none) :
@@ -595,7 +596,7 @@ theorem cutFeeds_defer_hosted {dep : Cutting} (hdep : dep ≠ .written) {s : Spe
       ∀ a m b, d.matchList = a ++ m :: b → (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
         ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns := by
   intro f hf
-  obtain ⟨d, hdd, h1, h2⟩ := cutFeeds_keeps hdep hwf hd G env f hf
+  obtain ⟨d, hdd, h1, h2⟩ := cutFeeds_keeps hdep hpl hwf hd G env f hf
   refine ⟨d, hdd, h1, fun a m b e ⟨y, hyb, hy⟩ τ hτ ns hns => ?_⟩
   obtain ⟨b1, x, c, rfl, hyx⟩ := mem_names_flatten_split hyb
   by_cases hb : ∃ y ∈ names (flatten [m]), y ∈ names f.matchList
@@ -621,7 +622,7 @@ theorem dependentFeeds_defer_hosted {s : Specification}
     ∀ f ∈ dependentFeeds s, ∃ d ∈ s.descendants, (∀ y ∈ names f.matchList, y ∈ declaredMatches d.matchList) ∧
       ∀ a m b, d.matchList = a ++ m :: b → (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
         ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns :=
-  cutFeeds_defer_hosted (by decide) hwf hd hh G henv
+  cutFeeds_defer_hosted (by decide) (fun _ h => by cases h) hwf hd hh G henv
 
 /-- **The own-paths cut defers, positionally, a hosted read** (jinaga-spec#165
 T17): `cutFeeds_defer_hosted` for the own-paths cut. -/
@@ -632,7 +633,7 @@ theorem ownFeeds_defer_hosted {s : Specification}
     ∀ f ∈ ownFeeds s, ∃ d ∈ s.descendants, (∀ y ∈ names f.matchList, y ∈ declaredMatches d.matchList) ∧
       ∀ a m b, d.matchList = a ++ m :: b → (∃ y ∈ names (flatten b), y ∈ names f.matchList) →
         ∀ τ ∈ evalMatches G env f.matchList, ∀ ns ∈ negativesOf [m], Passes G τ ns :=
-  cutFeeds_defer_hosted (by decide) hwf hd hh G henv
+  cutFeeds_defer_hosted (by decide) (fun _ h => by cases h) hwf hd hh G henv
 
 /-- **Every descendant of a tier is hosted**, so a tier's read
 (`s.TierBy several forks`, decided by `isTierBy`) meets

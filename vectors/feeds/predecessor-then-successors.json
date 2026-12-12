@@ -105,6 +105,7 @@
      "given":
      [{"label": {"type": "Comment", "name": "c"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsBefore": true,
   "grantSends": [0, 1, 2],
   "grantFeeds":
   [{"text":

@@ -302,6 +302,7 @@
      [{"row": [1], "children": [[{"row": [3], "children": []}]]},
       {"row": [2], "children": [[{"row": [3], "children": []}]]}]]}],
   "hosted": false,
+  "grantsBefore": true,
   "grantSends": [1, 2, 3],
   "grantFeeds":
   [{"text": "(p1: R) {\n    u1: B [\n        u1->r: R = p1\n    ]\n}\n",

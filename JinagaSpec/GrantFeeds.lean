@@ -1,68 +1,51 @@
 import JinagaSpec.Grant
 
 /-!
-# Cut G: an excluding feed carries its host's grants (jinaga-spec#165, T18)
+# Cut G: an excluding feed carries its host's grants (jinaga-spec#165, T18b)
 
 The dependent cut (`dependentFeeds`) cuts a condition's excluding feed at
-what the condition depends on: the host and the matches it needs. Cut G adds
-the host's grant closure (`GrantCtx.closure`), each match with the states of
-its negative conditions as filters, never a partner that is not a grant, and
-never a partner's successor. So a deletion of a document travels only with
-a live membership: *a grant travels with what it grants*. A grant's own
-excluding feeds do not hold its host (the earlier match is the grant of a
-pure product), so no two excluding feeds guard each other.
+what the condition depends on: the host and the matches it needs, with the
+states of their conditions. Cut G (`Cutting.grant`) cuts it at the host
+naming its grants written before it (`Cutting.hostOf`): so the feed also
+holds each grant and what it needs, each in the state the walk has it in,
+filtered by its negative conditions or restored. It never holds a partner
+that is not a grant. So a deletion of a document travels only with a live
+membership: *a grant travels with what it grants*.
 
-The walk is `levelFeeds`'s, at the dependent cut, with the unit's cut
-extended (`grantUnit`); a level other than the top one has the same givens
-and gates, and no gate of its own.
+A grant's states are the walk's own, so a membership revoked and reinstated
+carries the deletion in its restored state (`grant-reinstated-membership`):
+filtering the grant by its negative conditions' levels alone, as T18's
+screened definition did, withheld the deletion from a replica that held
+the document, which then never converged.
+
+A grant written after its host is not held: the walk has not reached it.
+`isGrantsBefore` decides that every grant is written before its host, at
+the top level and in each child specification; what a read permits is
+withheld only then.
 -/
 namespace JinagaSpec
 
-/-- A match with its negative conditions as filters. -/
-def Match.withFilters (x : Match) : Match :=
-  .mk x.unknown (x.paths.conditions ++ x.negatives.map fun ns => .existential false (level ns))
+/-- Each grant of a match of the level `L` with a negative condition is
+written before it: only an excluding feed carries grants. -/
+def GrantCtx.grantsBefore (k : GrantCtx) (L : List Match) : Bool :=
+  L.all fun m => (negativesOf [m]).isEmpty ||
+    (k.grants L m).all fun p => (beforeIn L m).any (·.unknown.name == p.unknown.name)
 
-/-- The dependent cut of the unit `m`, with its grant closure in the level
-`before ++ m :: rest` after it, each with its states. -/
-def grantUnit (k : GrantCtx) (X P before : List Match) (m : Match) (rest : List Match) : Cut :=
-  let c := Cut.unit X P before m
-  let extra := (flatten (k.closure (before ++ m :: rest) m)).map Match.withFilters
-  { c with baseOf := fun seed => c.baseOf seed ++ extra }
-
-mutual
-  /-- `levelFeeds` at the dependent cut, each unit cut with its grants. -/
-  def grantLevelFeeds (g : GrantCtx) (k : List Match → List (List Match)) (X P before : List Match) :
-      List Match → List (List Match)
-    | [] => k P
-    | m :: rest =>
-      grantNegFeeds g (fun Q => grantLevelFeeds g k X Q (before ++ [m]) rest)
-        (grantUnit g X P before m rest) (P ++ level [m]) (negativesOf [m])
-  termination_by ms => (sizeOf ms, 0)
-  decreasing_by level_decreasing
-
-  /-- `negFeeds` at the dependent cut. -/
-  def grantNegFeeds (g : GrantCtx) (k : List Match → List (List Match)) (c : Cut) (Q : List Match) :
-      List (List Match) → List (List Match)
-    | [] => k Q
-    | ns :: rest =>
-      let E := c.feed ++ level ns
-      E :: (grantNegFeeds g k (c.next ns none) (addLast (.existential false (level ns)) Q) rest ++
-        (negativesOf ns).attach.flatMap fun ⟨ns', _h⟩ =>
-          grantLevelFeeds g (fun Q' => grantNegFeeds g k (c.next ns (some (Q'.drop Q.length))) Q' rest)
-            E (Q ++ level ns) [] ns')
-  termination_by negs => (maxSize negs, negs.length)
-  decreasing_by neg_decreasing
-end
-
-/-- `projectionFeeds` with each level cut with its grants. -/
-def grantProjectionFeeds (g : GrantCtx) : Projection → List Match → List (List Match)
-  | p, P => P :: p.children.attach.flatMap fun ⟨c, _⟩ => grantLevelFeeds g (grantProjectionFeeds g c.2) P P [] c.1
+/-- Each grant is written before its host, in each child specification of
+`p`, at every depth. -/
+def GrantCtx.grantsBeforeIn (k : GrantCtx) : Projection → Bool
+  | p => p.children.attach.all fun ⟨c, _⟩ => k.grantsBefore c.1 && k.grantsBeforeIn c.2
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
 
+/-- **Each grant is written before what it grants**, at the top level and
+in each child specification: the hypothesis cut G withholds under. For the
+developer: *write a grant before what it grants*. -/
+def Specification.isGrantsBefore (s : Specification) : Bool :=
+  s.grantCtx.grantsBefore s.matchList && s.grantCtx.grantsBeforeIn s.projection
+
 /-- **Cut G of a form**: each excluding feed with its host's grants. -/
-def grantFeeds (s : Specification) : List Specification :=
-  feedsOf s (grantLevelFeeds s.grantCtx (grantProjectionFeeds s.grantCtx s.projection) [] [] [] s.matchList)
+abbrev grantFeeds (s : Specification) : List Specification := buildFeedsBy (.grant s.grantCtx) s
 
 /-- Cut G of a read: of its placed form, renamed apart, as production cuts
 (`Specification.withholdForm`). -/

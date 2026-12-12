@@ -681,6 +681,38 @@ def feedCases : List FeedCase := [
     givens := [("o", 0), ("p", 1), ("u", 2)]
     graph := [⟨0, "Organization", []⟩, ⟨1, "Project", []⟩, ⟨2, "User", []⟩,
       ⟨3, "Document", [("project", 1), ("organization", 0)]⟩, ⟨4, "Deleted", [("document", 3)]⟩] },
+  { name := "grant-reinstated-membership"
+    description := "A company's projects, the user's memberships of them unless revoked, a revocation being cancelled by a reinstatement, and the projects' documents unless deleted (jinaga-spec#165, T18b, cut G). The membership was revoked and reinstated, so it stands; the document is deleted, so the read has no result. A replica that held the project, the membership and the document before the deletion shows the document until it holds the deletion. Cut G as screened in T18 carried the grant filtered by its revocation's level, so it withheld the deletion from that replica, which never converged; cut G carries the grant in the state the walk has it in, so the restored feed {p, m, x, z, d, y} sends the deletion, [2, 3, 4, 5, 6, 7]."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("c", "Company"), ("u", "User")]
+      [unknown "p" "Project" [path [r "company" "Company"] "c"],
+       unknown "m" "Membership" [path [r "project" "Project"] "p", path [r "user" "User"] "u",
+         notExists [unknown "x" "Revoked" [path [r "membership" "Membership"] "m",
+           notExists [unknown "z" "Reinstated" [path [r "revoked" "Revoked"] "x"]]]]],
+       unknown "d" "Document" [path [r "project" "Project"] "p",
+         notExists [unknown "y" "Deleted" [path [r "document" "Document"] "d"]]]]
+      (fact "d")
+    givens := [("c", 0), ("u", 1)]
+    graph := [⟨0, "Company", []⟩, ⟨1, "User", []⟩, ⟨2, "Project", [("company", 0)]⟩,
+      ⟨3, "Membership", [("project", 2), ("user", 1)]⟩, ⟨4, "Revoked", [("membership", 3)]⟩,
+      ⟨5, "Reinstated", [("revoked", 4)]⟩, ⟨6, "Document", [("project", 2)]⟩, ⟨7, "Deleted", [("document", 6)]⟩] },
+  { name := "grant-kept-match"
+    description := "A company's projects, the user's memberships unless revoked, the projects' documents unless deleted, and the user's comments on them unless hidden (jinaga-spec#165, T18b, cut G). The membership is revoked, the document deleted and the comment hidden, so the read has no result. The membership is a grant of the document, not of the comment, which joins the user itself. The hiding's excluding feed keeps the document with its deletion as a filter, and the deletion travels only with a live membership, so that filter is backed only if the hiding's feed keeps the document's grant too, with its state: {p, m !x, d !y, k, h}. Keeping the document without its grant, a replica holding the document, the comment and the hiding but not the deletion (a drop-one replica) reads a tuple of the hiding's feed the graph does not have: the page fails, and the feed would show a revoked member that the document was deleted."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("c", "Company"), ("u", "User")]
+      [unknown "p" "Project" [path [r "company" "Company"] "c"],
+       unknown "m" "Membership" [path [r "project" "Project"] "p", path [r "user" "User"] "u",
+         notExists [unknown "x" "Revoked" [path [r "membership" "Membership"] "m"]]],
+       unknown "d" "Document" [path [r "project" "Project"] "p",
+         notExists [unknown "y" "Deleted" [path [r "document" "Document"] "d"]]],
+       unknown "k" "Comment" [path [r "document" "Document"] "d", path [r "author" "User"] "u",
+         notExists [unknown "h" "Hidden" [path [r "comment" "Comment"] "k"]]]]
+      (fact "k")
+    givens := [("c", 0), ("u", 1)]
+    graph := [⟨0, "Company", []⟩, ⟨1, "User", []⟩, ⟨2, "Project", [("company", 0)]⟩,
+      ⟨3, "Membership", [("project", 2), ("user", 1)]⟩, ⟨4, "Revoked", [("membership", 3)]⟩,
+      ⟨5, "Document", [("project", 2)]⟩, ⟨6, "Deleted", [("document", 5)]⟩,
+      ⟨7, "Comment", [("document", 5), ("author", 1)]⟩, ⟨8, "Hidden", [("comment", 7)]⟩] },
   { name := "dependent-page-enclosing"
     description := "A root's A unless zapped (Z), that has a B unless yanked (Y), that has a C unless x-ed (X) (jinaga-spec#165, T10, closure (a) of the page). A context chain (T4). The C's match is written in the B's existential condition, which is written in the A's, so the X's excluding feed holds the states of both enclosing matches: {u !z, e !y, i, x}. A cut that keeps only the state of the match the condition is written in holds {u, e !y, i, x}: on the replica of the feeds' facts with the X and without the Y (a drop-one replica, `dropOnes`), the Z the feeds deliver no longer excludes the X, and that feed reads a tuple the whole graph does not have. The page holds on the replica with no extra facts."
     source := "jinaga/jinaga-spec#165"

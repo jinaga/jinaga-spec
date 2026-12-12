@@ -51,10 +51,10 @@ mutual
         F ∈ levelFeeds dep (fun _ => []) X P before ms ∨ ∃ B ∈ levelComp ms, F ∈ k (P ++ B)
     | X, P, before, [], F => by simp [levelFeeds, levelComp]
     | X, P, before, m :: rest, F => by
-      have hn := negFeeds_mem dep (fun Q => levelFeeds dep k X Q (before ++ [m]) rest) (Cut.unit X P before m) P
+      have hn := negFeeds_mem dep (fun Q => levelFeeds dep k X Q (before ++ [m]) rest) (Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m)) P
         (level [m]) (negativesOf [m]) (level_ne_nil m) F
       have hn' := negFeeds_mem dep (fun Q => levelFeeds dep (fun _ => []) X Q (before ++ [m]) rest)
-        (Cut.unit X P before m) P (level [m]) (negativesOf [m]) (level_ne_nil m) F
+        (Cut.unit X P (dep.hostsOf before) m (dep.hostOf before m)) P (level [m]) (negativesOf [m]) (level_ne_nil m) F
       simp only [levelFeeds, levelComp, List.mem_flatMap, List.mem_map] at hn hn' ⊢
       rw [hn, hn']
       constructor
@@ -263,7 +263,7 @@ do. -/
 theorem mem_levelFeeds_dep : ∀ (X P before ms F : List Match),
     F ∈ levelFeeds dep (fun _ => []) X P before ms ↔ ∃ (Bs : List (Match × List Match)) (m : Match) (post : List Match),
       ms = Bs.map (·.1) ++ m :: post ∧ (∀ p ∈ Bs, p.2 ∈ unitComp p.1) ∧
-        F ∈ negFeeds dep (fun _ => []) (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (before ++ Bs.map (·.1)) m)
+        F ∈ negFeeds dep (fun _ => []) (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (dep.hostsOf (before ++ Bs.map (·.1))) m (dep.hostOf (before ++ Bs.map (·.1)) m))
           (P ++ (Bs.map (·.2)).flatten ++ level [m]) (negativesOf [m])
   | X, P, before, [], F => by simp [levelFeeds]
   | X, P, before, m :: rest, F => by

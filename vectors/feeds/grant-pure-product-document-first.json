@@ -446,6 +446,7 @@
       {"label": {"type": "Project", "name": "p"}, "conditions": []},
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsBefore": true,
   "grantSends": [3, 4],
   "grantFeeds":
   [{"text":
@@ -474,22 +475,11 @@
      [{"label": {"type": "Organization", "name": "o"}, "conditions": []},
       {"label": {"type": "Project", "name": "p"}, "conditions": []}]}},
    {"text":
-    "(o: Organization, p: Project, u: User) {\n    m: Membership [\n        m->user: User = u\n        m->organization: Organization = o\n    ]\n    d: Document [\n        d->project: Project = p\n        d->organization: Organization = o\n        !E {\n            y: Deleted [\n                y->document: Document = d\n            ]\n        }\n    ]\n    x: Revoked [\n        x->membership: Membership = m\n    ]\n}\n",
+    "(o: Organization, p: Project, u: User) {\n    d: Document [\n        d->project: Project = p\n        d->organization: Organization = o\n        !E {\n            y: Deleted [\n                y->document: Document = d\n            ]\n        }\n    ]\n    m: Membership [\n        m->user: User = u\n        m->organization: Organization = o\n    ]\n    x: Revoked [\n        x->membership: Membership = m\n    ]\n}\n",
     "specification":
     {"projection": {"type": "composite", "components": []},
      "matches":
-     [{"unknown": {"type": "Membership", "name": "m"},
-       "conditions":
-       [{"type": "path",
-         "rolesRight": [],
-         "rolesLeft": [{"predecessorType": "User", "name": "user"}],
-         "labelRight": "u"},
-        {"type": "path",
-         "rolesRight": [],
-         "rolesLeft":
-         [{"predecessorType": "Organization", "name": "organization"}],
-         "labelRight": "o"}]},
-      {"unknown": {"type": "Document", "name": "d"},
+     [{"unknown": {"type": "Document", "name": "d"},
        "conditions":
        [{"type": "path",
          "rolesRight": [],
@@ -509,6 +499,17 @@
              "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
              "labelRight": "d"}]}],
          "exists": false}]},
+      {"unknown": {"type": "Membership", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+         "labelRight": "u"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft":
+         [{"predecessorType": "Organization", "name": "organization"}],
+         "labelRight": "o"}]},
       {"unknown": {"type": "Revoked", "name": "x"},
        "conditions":
        [{"type": "path",

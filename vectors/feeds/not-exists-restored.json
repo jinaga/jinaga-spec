@@ -351,6 +351,7 @@
          "labelRight": "e"}]}],
      "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsBefore": true,
   "grantSends": [1, 2, 3, 4],
   "grantFeeds":
   [{"text":

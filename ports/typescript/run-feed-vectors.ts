@@ -50,7 +50,7 @@ import { feedKey, feedKeyPairs, isApart, readKey } from "./established.ts";
 import { isReorderOf } from "./writings.ts";
 import { deliver as deliverFeed, reached, withholdChecks, withholdForm, withholdsOn } from "./withhold.ts";
 import { canonFeedsOf, isWritingOf } from "./canon-order.ts";
-import { grantFeedsOf, permitted, withholdsPOn } from "./grant.ts";
+import { grantFeedsOf, isGrantsBefore, permitted, withholdsPOn } from "./grant.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const jinagaJs = resolve(process.env.JINAGA_JS ?? join(here, "../../../jinaga.js"));
@@ -280,6 +280,9 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
             const G = grantFeedsOf(structuredClone(v.specification));
             try { deepStrictEqual(normalize(G), normalize(v.expected.grantFeeds.map((f: any) => f.specification))); }
             catch { failures++; console.log(`FAIL ${v.name}: cut G's feeds differ from the vector's`); }
+            if (isGrantsBefore(t) !== v.expected.grantsBefore) {
+                failures++; console.log(`FAIL ${v.name}: the read ${v.expected.grantsBefore ? "fails" : "passes"} isGrantsBefore, unlike the vector`);
+            }
             const gSends = [...new Set(G.flatMap((f: any) => [...deliverFeed(f, v.graph, env)]))];
             if (!sameSet(gSends, v.expected.grantSends)) {
                 failures++; console.log(`FAIL ${v.name}: cut G sends ${JSON.stringify(gSends.sort((a, b) => a - b))}, expected ${JSON.stringify(v.expected.grantSends)}`);

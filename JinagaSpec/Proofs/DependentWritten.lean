@@ -17,7 +17,7 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
           LevelRel id F F'
   | ms, X, P, G0, hy, F, hF => by
     obtain ⟨Bs, m, post, e, hu, hF⟩ := (mem_levelFeeds_dep _ _ _ _ _).1 hF
-    simp only [List.nil_append] at hF
+    simp only [List.nil_append, hostsOf_plain (dep := .dependent) (fun _ h => by cases h)] at hF
     have hm : m ∈ ms := e ▸ List.mem_append_right _ (.head _)
     have hyB := hygiene_units P Bs hu (e ▸ hy)
     have hS := head_of_hyg hyB
@@ -33,7 +33,7 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
     -- the condition's level, written so that each feed after it is cut as written
     obtain ⟨n', hcn, hkn, hT⟩ : ∃ n', Corr RM t.2 n' ∧ KeepsScope t.2 n' ∧ ∀ (Q' : List Match) (G0' : List Name) rest,
         Hygiene G0' Q' (n' :: rest) →
-        LevelRel id (cutAt .dependent (walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m)
+        LevelRel id (cutAt .dependent (walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m m)
           (hs1.map fun q => (q.1.2, q.2))) (walkQ (P ++ (Bs.map (·.2)).flatten ++ level [m])
           (hs1.map fun q => (q.1.2, q.2))) t.2 ++ level t.2) (Q' ++ level n') →
         ∃ F', (F' = Q' ++ level n' ∨ ∃ N ∈ negativesOf n',
@@ -86,20 +86,19 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
       List.contains_iff_mem.2 ((hq2 _).2 (htight _ (List.mem_map_of_mem hr)))
     -- cut where the condition depends, `m'`'s feed is cut as written
     have hQ' : P' ++ (Bs''.map (·.2)).flatten ++ level [m'] ≠ [] := by simp [level_ne_nil]
-    have hcut : ∀ dep, dep ≠ .own → cutAt dep (walkCut (Cut.unit P' (P' ++ (Bs''.map (·.2)).flatten) (Bs''.map (·.1)) m')
-        (H1.map fun q => (q.1.2, q.2))) (walkQ (P' ++ (Bs''.map (·.2)).flatten ++ level [m']) (H1.map fun q => (q.1.2, q.2)))
+    have hcut : ∀ dep, dep = .written ∨ dep = .dependent → cutAt dep (walkCut (Cut.unit P' (P' ++ (Bs''.map (·.2)).flatten)
+        (dep.hostsOf (Bs''.map (·.1))) m' (dep.hostOf (Bs''.map (·.1)) m')) (H1.map fun q => (q.1.2, q.2))) (walkQ (P' ++ (Bs''.map (·.2)).flatten ++ level [m']) (H1.map fun q => (q.1.2, q.2)))
           qq.1.2 =
         walkQ (P' ++ (Bs''.map (·.2)).flatten ++ level [m']) (H1.map fun q => (q.1.2, q.2)) := by
-      rintro (_ | _ | _) hdep
+      rintro dep (rfl | rfl)
       · rfl
-      rotate_left
-      · exact absurd rfl hdep
+      rw [hostsOf_plain (fun _ h => by cases h)]
       show (walkCut _ _).feed = _
       rw [unit_feed ht' H1 rfl, hH1]
-      simp only [Cut.unit]
+      simp only [Cut.unit, Cutting.hostOf]
       rw [keep_eq hy' hu'', List.filter_eq_self.2 hneed]
     -- the two excluding feeds are related
-    have hrel : LevelRel id ((walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m)
+    have hrel : LevelRel id ((walkCut (Cut.unit X (P ++ (Bs.map (·.2)).flatten) (Bs.map (·.1)) m m)
           (hs1.map fun q => (q.1.2, q.2))).feed)
         (walkQ (P' ++ (Bs''.map (·.2)).flatten ++ level [m']) (H1.map fun q => (q.1.2, q.2))) := by
       rw [unit_feed ht hs1 h1]
@@ -115,7 +114,7 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
       exact (hX.append (levelRel_of_corr (corr_rm_refl _))).append (levelRel_of_corr (corr_level (.cons hr .nil)))
     obtain ⟨F', hF', hrF⟩ := hT _ G0' _ (by rw [← hq3]; exact hygiene_hist _ _ hw' (en' ▸ hygiene_unit hyB'))
       (hrel.append (levelRel_of_corr (corr_level hcn)))
-    have mem : ∀ dep, dep ≠ .own → (F' = walkQ (P' ++ (Bs''.map (·.2)).flatten ++ level [m']) (H1.map fun q => (q.1.2, q.2)) ++ level n' ∨
+    have mem : ∀ dep, dep = .written ∨ dep = .dependent → (F' = walkQ (P' ++ (Bs''.map (·.2)).flatten ++ level [m']) (H1.map fun q => (q.1.2, q.2)) ++ level n' ∨
         ∃ N ∈ negativesOf n', F' ∈ levelFeeds dep (fun _ => [])
           (walkQ (P' ++ (Bs''.map (·.2)).flatten ++ level [m']) (H1.map fun q => (q.1.2, q.2)) ++ level n')
           (walkQ (P' ++ (Bs''.map (·.2)).flatten ++ level [m']) (H1.map fun q => (q.1.2, q.2)) ++ level n') [] N) →
@@ -124,8 +123,8 @@ theorem exclusions_written : ∀ (ms X P : List Match) (G0 : List Name), Hygiene
       (mem_levelFeeds_dep _ _ _ _ _).2 ⟨Bs'', m', _, rfl, hu'', by
         simpa using (mem_negFeeds_dep _ _ _ hQ' _).2 ⟨_, qq.1.2, _, en', hw', by rw [hcut dep hdep, hq3]; exact h⟩⟩
     rw [← eN]
-    exact ⟨F', mem .dependent nofun (hF'.imp_right fun ⟨N, hN, h, _⟩ => ⟨N, hN, h⟩),
-      mem .written nofun (hF'.imp_right fun ⟨N, hN, _, h⟩ => ⟨N, hN, h⟩), hrF⟩
+    exact ⟨F', mem .dependent (.inr rfl) (hF'.imp_right fun ⟨N, hN, h, _⟩ => ⟨N, hN, h⟩),
+      mem .written (.inl rfl) (hF'.imp_right fun ⟨N, hN, _, h⟩ => ⟨N, hN, h⟩), hrF⟩
 termination_by ms => sizeOf ms
 
 

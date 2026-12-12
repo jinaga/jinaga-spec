@@ -187,7 +187,7 @@ theorem binds_local (hB : P.Hidden u H B) {R : Rule} (hR : R ∈ P.rules) (hc : 
   obtain ⟨dW, hdW, ht⟩ := R.share.feedForm_tracks hc.1 hd
   have hcut := Rule.cut_of_cuttable (Rule.isCuttable_iff.2 hc)
   have hp := hc.placed
-  have he := cutFeeds_descendants (dep := .dependent) (by decide) (withDistinctLabels_descendants_wellFormed (Specification.collapsed_wellFormed hp.1))
+  have he := cutFeeds_descendants (dep := .dependent) (by decide) (fun _ h => by cases h) (withDistinctLabels_descendants_wellFormed (Specification.collapsed_wellFormed hp.1))
     (withDistinctLabels_distinct _) (withDistinctLabels_rooted (Specification.collapsed_rooted hp.2)) hB.fresh ha
     (fun id hid => by
       obtain ⟨f, hf, hid⟩ := List.mem_flatMap.mp hid

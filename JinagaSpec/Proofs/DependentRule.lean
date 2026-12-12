@@ -80,16 +80,16 @@ theorem Rule.ownShares_read {R : Rule} {s : Specification} (hp : R.isCuttable = 
 /-- A specification whose descendants are well formed and whose givens are
 named once has canonical feeds, collapsed, cut by any cut but the written
 one. -/
-theorem Specification.feedsBy_canonical {dep : Cutting} (hdep : dep ≠ .written) {s : Specification}
+theorem Specification.feedsBy_canonical {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) {s : Specification}
     (hwf : ∀ d ∈ s.descendants, WellFormed d) (hg : (s.given.map (·.name)).Nodup) :
     ∀ f ∈ buildFeedsBy dep (withDistinctLabels s.collapsed), f.canonical = true :=
-  cutFeeds_canonical hdep (withDistinctLabels_apart (Specification.collapsed_wellFormed hwf) (s.collapsed_given ▸ hg))
+  cutFeeds_canonical hdep hpl (withDistinctLabels_apart (Specification.collapsed_wellFormed hwf) (s.collapsed_given ▸ hg))
 
 /-- A specification whose descendants are well formed and whose givens are
 named once has canonical feeds, collapsed. -/
 theorem Specification.feeds_canonical {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hg : (s.given.map (·.name)).Nodup) : ∀ f ∈ s.collapsed.feeds, f.canonical = true :=
-  Specification.feedsBy_canonical (by decide) hwf hg
+  Specification.feedsBy_canonical (by decide) (fun _ h => by cases h) hwf hg
 
 /-- A specification whose descendants are well formed and whose givens are
 named once is apart once collapsed, and renaming it again changes nothing. -/
@@ -103,7 +103,7 @@ theorem Specification.collapsed_apart {s : Specification} (hwf : ∀ d ∈ s.des
 joined feed of a collapsed read has a joined partner of the same key among
 the feeds of any collapsed writing of it (`cutFeeds_reorders`,
 `isJoined_levelRel`, `readKey_levelRel`). -/
-theorem Specification.feedsBy_reorders {dep : Cutting} (hdep : dep ≠ .written) {s t : Specification}
+theorem Specification.feedsBy_reorders {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) {s t : Specification}
     (hs : ∀ d ∈ s.descendants, WellFormed d) (ht : ∀ d ∈ t.descendants, WellFormed d) (hg : (s.given.map (·.name)).Nodup)
     (h : s.collapsed.Reorders t.collapsed) :
     ∀ f ∈ buildFeedsBy dep (withDistinctLabels s.collapsed), ∃ f' ∈ buildFeedsBy dep (withDistinctLabels t.collapsed),
@@ -114,10 +114,10 @@ theorem Specification.feedsBy_reorders {dep : Cutting} (hdep : dep ≠ .written)
   obtain ⟨et, at'⟩ := Specification.collapsed_apart ht hg'
   rw [es, et]
   intro f hf
-  obtain ⟨F, F', rfl, hF', hr⟩ := cutFeeds_reorders hdep as at' h f hf
+  obtain ⟨F, F', rfl, hF', hr⟩ := cutFeeds_reorders hdep hpl as at' h f hf
   rw [← h.1] at hF'
   exact ⟨_, hF', (isJoined_levelRel hr).symm,
-    (readKey_levelRel hr (cutFeeds_canonical hdep as _ hf) (cutFeeds_canonical hdep at' _ (h.1 ▸ hF'))).symm⟩
+    (readKey_levelRel hr (cutFeeds_canonical hdep hpl as _ hf) (cutFeeds_canonical hdep hpl at' _ (h.1 ▸ hF'))).symm⟩
 
 /-- **The feeds of a writing**: each joined feed of a collapsed read has a
 joined partner of the same key among the feeds of any collapsed writing of
@@ -126,7 +126,7 @@ theorem Specification.feeds_reorders {s t : Specification} (hs : ∀ d ∈ s.des
     (ht : ∀ d ∈ t.descendants, WellFormed d) (hg : (s.given.map (·.name)).Nodup)
     (h : s.collapsed.Reorders t.collapsed) :
     ∀ f ∈ s.collapsed.feeds, ∃ f' ∈ t.collapsed.feeds, isJoined f' = isJoined f ∧ f'.readKey = f.readKey :=
-  Specification.feedsBy_reorders (by decide) hs ht hg h
+  Specification.feedsBy_reorders (by decide) (fun _ h => by cases h) hs ht hg h
 
 /-- **The rule that shares a read in another order establishes its feeds**,
 cut by any cut but the written one: for a cuttable rule whose share, placed,
@@ -134,7 +134,7 @@ its fact, field and hash projections dropped and collapsed, is the read so
 placed, dropped and collapsed in another order (`Reorders`), the read's
 descendants well formed and its givens named once, every joined feed of the
 read is shared. No writing is enumerated. -/
-theorem Rule.sharesBy_read_reorders {dep : Cutting} (hdep : dep ≠ .written) {R : Rule} {s : Specification}
+theorem Rule.sharesBy_read_reorders {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) {R : Rule} {s : Specification}
     (hp : R.isCuttable = true) (hR : s.placeGivens.erase.collapsed.Reorders R.share.placeGivens.erase.collapsed)
     (hs : ∀ d ∈ s.descendants, WellFormed d) (hg : (s.given.map (·.name)).Nodup) :
     ∀ f ∈ buildFeedsBy dep (withDistinctLabels s.feedForm), isJoined f = true →
@@ -145,7 +145,7 @@ theorem Rule.sharesBy_read_reorders {dep : Cutting} (hdep : dep ≠ .written) {R
       buildFeedsBy dep (withDistinctLabels t.feedForm) := fun t => by
     rw [Specification.collapsed_erase, withDistinctLabels_erase, buildFeedsBy_erase, Specification.feedForm]
   rw [← he] at hf
-  obtain ⟨f', hf', hj', hk⟩ := Specification.feedsBy_reorders hdep (Specification.wellFormed_erase hs)
+  obtain ⟨f', hf', hj', hk⟩ := Specification.feedsBy_reorders hdep hpl (Specification.wellFormed_erase hs)
     (Specification.wellFormed_erase ht) (by simpa [Specification.erase, Specification.placeGivens_given] using hg) hR f hf
   rw [he] at hf'
   have hg' : (R.share.placeGivens.given.map (·.name)).Nodup := by
@@ -153,7 +153,7 @@ theorem Rule.sharesBy_read_reorders {dep : Cutting} (hdep : dep ≠ .written) {R
     simp only [Specification.collapsed_given, Specification.erase, Specification.placeGivens_given] at this ⊢
     rwa [← this]
   rw [sharesIn_establish_readKey _ hk.symm]
-  exact Rule.sharesBy_read hp rfl hf' (hj' ▸ hj) (Specification.feedsBy_canonical hdep ht hg' f' hf')
+  exact Rule.sharesBy_read hp rfl hf' (hj' ▸ hj) (Specification.feedsBy_canonical hdep hpl ht hg' f' hf')
 
 /-- **The rule that shares a read in another order establishes its feeds**:
 for a cuttable rule whose share, placed, its fact, field and hash
@@ -165,7 +165,7 @@ theorem Rule.shares_read_reorders {R : Rule} {s : Specification} (hp : R.isCutta
     (hR : s.placeGivens.erase.collapsed.Reorders R.share.placeGivens.erase.collapsed)
     (hs : ∀ d ∈ s.descendants, WellFormed d) (hg : (s.given.map (·.name)).Nodup) :
     ∀ f ∈ s.feedForm.feeds, isJoined f = true → R.shares f = true :=
-  Rule.sharesBy_read_reorders (by decide) hp hR hs hg
+  Rule.sharesBy_read_reorders (by decide) (fun _ h => by cases h) hp hR hs hg
 
 /-- **The rule cut at each condition's own paths that shares a read in
 another order establishes its own feeds** (jinaga-spec#165 T17), under
@@ -174,7 +174,7 @@ theorem Rule.ownShares_read_reorders {R : Rule} {s : Specification} (hp : R.isCu
     (hR : s.placeGivens.erase.collapsed.Reorders R.share.placeGivens.erase.collapsed)
     (hs : ∀ d ∈ s.descendants, WellFormed d) (hg : (s.given.map (·.name)).Nodup) :
     ∀ f ∈ ownFeeds (withDistinctLabels s.feedForm), isJoined f = true → sharesIn (establish (R.feedsBy .own)) f = true :=
-  Rule.sharesBy_read_reorders (by decide) hp hR hs hg
+  Rule.sharesBy_read_reorders (by decide) (fun _ h => by cases h) hp hR hs hg
 
 /-- **A policy admits a read that a rule shares in another order**, under
 the shape test, when every feed of the read is joined. -/
