@@ -52,6 +52,20 @@ last checked; check the issue before acting on one.
     (`withhold-revoked-grant-on-the-match`) is part of the unit, not a
     partner, so neither P nor G withholds there; negatives below depth 2
     keep the existing rule.
+  - *T18b (in progress).* Cut G is `Cutting.grant`, and its grants travel
+    in the walk's own states (T18's form broke convergence,
+    `docs/findings.md`). For the developer: *write a grant before what it
+    grants* (`isGrantsBefore`). Next:
+    1. Prove cover, page, canonical and nodup for `.grant`, by generalizing
+       `LevelCtx.unitBy`, `keep_eq` and `blocks_backs` to `needed seed
+       (hostsOf before)`.
+    2. Prove P with a check-based theorem over `permittedContexts`, after
+       `withholds_of_backed`.
+    3. Put `isGrantsBefore`, and a refusal of a grant written as a positive
+       condition on its host, in the checks, with proofs, ports and
+       negative vectors.
+    4. Switch `Specification.feeds` and `Rule.cut`, the rule keeping its
+       grant products.
 - **Isomorphism is canonical labelling, with no arbitrary limits** (decided
   by the maintainer 2026-12-05). Implementations use a nauty-class algorithm
   (colour refinement, individualization and refinement, invariant and

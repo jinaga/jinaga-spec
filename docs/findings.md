@@ -8443,6 +8443,29 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
     fact after its predecessors. Counts quoted earlier for the rewrite
     screens included cyclic graphs; `genAcyclic` replaces it for these
     screens (sprint board 90, plan rewrite 70, freeze through the plan 15).
+* **T18's screened cut G did not converge; T18b carries grants in the walk's
+  states (jinaga-spec#165 T18b, `docs/tiers.md`).** T18's G filtered a
+  grant by its negative conditions' levels. A membership revoked and
+  reinstated was then filtered out, and the document's deletion never
+  reached a replica holding the document (`grant-reinstated-membership`).
+  The T18 random screen missed it because its graphs were too small; with
+  larger graphs, 4 of 3,000 reads failed. T18b's G (`Cutting.grant`) takes
+  each cut at the unit naming its grants written before it, so `needed`
+  keeps them in the walk's own states. The matches before the unit name
+  theirs too. Without that, the page fails (`grant-kept-match`). A grant
+  written after its host is not held. `isGrantsBefore` decides the
+  developer's rule, *write a grant before what it grants*. A refusal on it
+  would lose 2 established reads and 3 of probe C's 444 (the family probe is not measured).
+  Screened: P, monotone cover and the page on every feed case and on random
+  acyclic reads. Not proved, and not production.
+  - *Rejected: reordering grants first.* In the written order, pure products
+    can make a cycle of grants, and no theorem says a reorder keeps a read's
+    results.
+  - *`withhold-revoked-grant-on-the-match` cannot be closed in G.* Guarding
+    the deletion by the revocation, while the revocation's feed is guarded
+    by the deletion, sends neither when both happen, so convergence fails.
+    Unguarding the revocation breaks deferral. The plan is to refuse that
+    writing.
 * **A cut whose excluding feeds guard each other does not converge (T18,
   rejected designs).** Fix B, a new production cut, was screened in two
   forms: B', an excluding feed holds every partner with its states, and W,
