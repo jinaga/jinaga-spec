@@ -93,11 +93,13 @@ theorem mem_permitted_of_rep {t : Specification} {g : Graph} {env : Env} {p : Li
 the form `t` does not permit, on every graph.** -/
 theorem withholdsP_of_checks {t : Specification} {Fs : List Specification} (h : withholdPChecks t Fs = true) :
     WithholdsP t Fs := by
-  simp only [withholdPChecks, Bool.and_eq_true, List.all_eq_true] at h
-  obtain ⟨⟨hok, hcl⟩, hF⟩ := h
+  simp only [withholdPChecks] at h
+  generalize closedPart _ _ _ = ctxs at h
+  simp only [Bool.and_eq_true, List.all_eq_true] at h
+  obtain ⟨⟨⟨hokr, hok⟩, hcl⟩, hF⟩ := h
+  have hokr' := fun p hp => ctxOK_of_contextOK (hokr p hp)
   have hok' := fun p hp => ctxOK_of_contextOK (hok p hp)
-  have hrep : ∀ p ∈ t.permittedReps, p ∈ t.permittedCtxs := fun p hp => List.mem_append_left _ (List.mem_append_left _ hp)
-  have hfeed : ∀ f ∈ Fs, Backed t.permittedReps t.permittedCtxs f.matchList ∧ _ := fun f hf =>
+  have hfeed : ∀ f ∈ Fs, Backed t.permittedReps ctxs f.matchList ∧ _ := fun f hf =>
     have ⟨hb, ho⟩ := hF f hf; ⟨backed_of_backedBy hb, feedOK_sound ho⟩
   intro g env
   refine ⟨fun φ hφ => ?_, fun keep hkp _ f hf φ => ?_⟩
@@ -109,7 +111,7 @@ theorem withholdsP_of_checks {t : Specification} {Fs : List Specification} (h : 
     have hx : x ∈ names f.matchList := by simpa [names] using hx
     have hs := sat_of_eval hsc hnd hfr hτ
     obtain ⟨p, hp, hxp, hpF, hG⟩ := hb.labels x hx
-    have ok := hok' _ (hrep _ hp)
+    have ok := hokr' _ hp
     obtain ⟨ρ, hρ, aρ⟩ := eval_of_sat ok.inScope (hs.of_paths hpF) (agree_of_eval hτ hfr)
     exact mem_permitted_of_rep hp hρ (fun ns hns => passes_agree aρ (ok.guards ns hns) (hG ns hns _ _ hs)) hxp
       (by rw [← aρ x (List.mem_append_right _ hxp)]; exact hid)
@@ -117,7 +119,7 @@ theorem withholdsP_of_checks {t : Specification} {Fs : List Specification} (h : 
       hkp a (ha.elim (· ▸ hid) fun ha => ancestorsOf_complete ha hid)
     obtain ⟨hb, hsh, hsc, hnd, hfr⟩ := hfeed f hf
     simp only [deliver, Specification.tuples, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.mem_flatten,
-      List.mem_map, feed_part hok' hrep (fun p hp ρ hρ hps x hx id hid => hkept id (mem_permitted_of_rep hp hρ hps hx hid))
+      List.mem_map, feed_part hok' hokr' (fun p hp ρ hρ hps x hx id hid => hkept id (mem_permitted_of_rep hp hρ hps hx hid))
         (fun x hx id hid => by
           obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hx
           exact hkept id (self_mem_ancestorsOf (List.mem_append_left _ (List.mem_filterMap.2 ⟨l, hl, hid⟩))))

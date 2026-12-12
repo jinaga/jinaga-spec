@@ -23,16 +23,20 @@ grant*. This is the one place the relation reads the written order.
 
 **Permitted** (`Specification.permitted`). What `Specification.reached`
 reaches, except that a witness context binds, besides the host and the
-matches it needs, the host's grants and what they need
-(`GrantCtx.closure`), guarded by the grants' own negative conditions. So a
-fact is permitted through a witness context only while every grant of its
-host exists and none is revoked; a partner that is not a grant never
-restricts. A row binds its grants already.
+matches it needs, what the host needs cut G (`GrantCtx.hostNeeds`, the
+user's decision of 2026-12-12, jinaga-spec#165 T18b): its grants, the grants
+of each match it needs, and what they need, down the chain, guarded by
+their own negative conditions. *A grant travels with what it grants*,
+applied down the chain: a comment's hiding is permitted only with a live
+membership of the document the comment is on. So a fact is permitted
+through a witness context only while every grant on that chain exists and
+none is revoked; a partner that is not a grant never restricts. A row binds
+its grants already.
 
 The depth-2 limit: a witness context below a restoration (a negative
 condition inside a negative condition, and deeper) is reached as
-`Specification.reached` reaches it, with the grant closure of the top-level
-host added to its prefix; nothing is stated about grants of the matches of
+`Specification.reached` reaches it, with what the top-level host needs cut
+G added to its prefix; nothing is stated about grants of the matches of
 the restoration's own levels.
 
 **Withholding, as decided** (`WithholdsP`): each feed delivers only
@@ -42,32 +46,33 @@ purge of what is neither changes no feed.
 -/
 namespace JinagaSpec
 
-/-- **The grant closure of `m`**: its grants and the matches they need,
-without `m` and the matches it needs, in the level's order. -/
-def GrantCtx.closure (k : GrantCtx) (L : List Match) (m : Match) : List Match :=
-  let nd := (needed m (beforeIn L m)).map (·.unknown.name) ++ [m.unknown.name]
-  let names := (k.grants L m).flatMap fun p => (needed p (beforeIn L p) ++ [p]).map (·.unknown.name)
-  L.filter fun x => names.contains x.unknown.name && !nd.contains x.unknown.name
-
 /-- A context of what a read permits: its prefix, its witness level (empty
 for a row), and its guards. -/
 abbrev PContext := List Match × List Match × List (List Match)
 
+/-- **What the host `m` needs, cut G** (jinaga-spec#165 T18b): the matches
+of the level before it that the cut of `m`'s excluding feeds keeps
+(`Cutting.hostOf`, `Cutting.hostsOf`): those `m` needs, its grants, the
+grants of each match it needs, and what they need, down the chain. *A grant
+travels with what it grants*, and with what that grants. -/
+def GrantCtx.hostNeeds (k : GrantCtx) (before : List Match) (m : Match) : List Match :=
+  let nd := (needed ((Cutting.grant k).hostOf before m) ((Cutting.grant k).hostsOf before)).map (·.unknown.name)
+  before.filter fun x => nd.contains x.unknown.name
+
 /-- The witness contexts of the level `L`, after its matches `before`
-(`contextsIn` with the grants): each host's needed matches, the host, and
-its grant closure, then the level of one of its negative conditions and,
-or not, a context below one of that condition's own; guarded by the
-negative conditions of the needed matches and of the closure, and those of
-the contexts below. -/
+(`contextsIn` with the grants): what each host needs cut G
+(`GrantCtx.hostNeeds`) and the host, then the level of one of its negative
+conditions and, or not, a context below one of that condition's own;
+guarded by the negative conditions of what the host needs, and those of the
+contexts below. -/
 def grantContextsIn (k : GrantCtx) (before : List Match) : List Match → List PContext
   | [] => []
   | m :: rest =>
-    let cl := k.closure (before ++ m :: rest) m
+    let nd := k.hostNeeds before m
     let below : List (List Match × List (List Match)) := (negativesOf [m]).attach.flatMap fun ⟨ns, _⟩ =>
       (level ns, []) :: (negativesOf ns).attach.flatMap fun ⟨ns', _⟩ =>
         ((level ns', negativesOf ns') :: contextsIn false [] ns').map fun (c, gs) => (level ns ++ c, gs)
-    below.map (fun (c, gs) => (level (needed m before ++ [m]) ++ level cl, c,
-      negativesOf (needed m before) ++ negativesOf cl ++ gs)) ++ grantContextsIn k (before ++ [m]) rest
+    below.map (fun (c, gs) => (level (nd ++ [m]), c, negativesOf nd ++ gs)) ++ grantContextsIn k (before ++ [m]) rest
 
 /-- The contexts of a level: its row, guarded by every negative condition of
 it, and its witness contexts with grants. -/
@@ -129,21 +134,30 @@ list of matches, with its guards. -/
 def Specification.permittedReps (t : Specification) : List (List Match × List (List Match)) :=
   t.permittedContexts.map fun (pre, w, gs) => (pre ++ w, gs)
 
-/-- The contexts in which a guard's witness is evaluated: each context of
-what `t` permits, whole or its prefix alone where hygienic, and each
-unguarded context of `t` (`Specification.contexts`). -/
+/-- The contexts in which a guard's witness may be evaluated: each context
+of what `t` permits, whole and its prefix alone, and each context of `t`
+(`Specification.contexts`). -/
 def Specification.permittedCtxs (t : Specification) : List (List Match × List (List Match)) :=
-  t.permittedReps ++ ((t.permittedContexts.map fun (pre, _, gs) => (pre, gs)).filter
-    (contextOK (t.given.map (·.name)))) ++ t.contexts.filter (·.2.isEmpty)
+  t.permittedReps ++ (t.permittedContexts.map fun (p : PContext) => (p.1, p.2.2)) ++ t.contexts
+
+/-- The contexts of `ctxs` that keep a witness context in `ctxs` for each
+guard, `n` times over: after as many rounds as there are contexts, those left
+are witness-closed among themselves. -/
+def closedPart (reps : List (List Match × List (List Match))) :
+    Nat → List (List Match × List (List Match)) → List (List Match × List (List Match))
+  | 0, ctxs => ctxs
+  | n + 1, ctxs => closedPart reps n (ctxs.filter (witnessClosedAt reps ctxs))
 
 /-- **The check that the feeds `Fs` withhold what the form `t` does not
 permit** (`withholdsP_of_checks`): `withholdChecks` with the contexts of
-what `t` permits. -/
+what `t` permits, its witness contexts the hygienic contexts of
+`permittedCtxs` that are witness-closed among themselves (`closedPart`). -/
 def withholdPChecks (t : Specification) (Fs : List Specification) : Bool :=
   let G0 := t.given.map (·.name)
   let reps := t.permittedReps
-  let ctxs := t.permittedCtxs
-  ctxs.all (contextOK G0) && witnessClosed reps ctxs &&
+  let cand := t.permittedCtxs.filter (contextOK G0)
+  let ctxs := closedPart reps cand.length cand
+  reps.all (contextOK G0) && ctxs.all (contextOK G0) && witnessClosed reps ctxs &&
     Fs.all fun f => backedBy reps ctxs f.matchList && feedOK G0 f.matchList
 
 end JinagaSpec

@@ -464,6 +464,14 @@ mutual
     | .existential true ms :: cs => enclosingMatches direct outer ms ++ enclosingConditions direct outer cs
 end
 
+/-- The grant closure of `m`: its grants and the matches they need, without
+`m` and the matches it needs. T18's form, which the mutant of cut G with
+filters only reads. -/
+def JinagaSpec.GrantCtx.closure (k : GrantCtx) (L : List Match) (m : Match) : List Match :=
+  let nd := (needed m (beforeIn L m)).map (·.unknown.name) ++ [m.unknown.name]
+  let names := (k.grants L m).flatMap fun p => (needed p (beforeIn L p) ++ [p]).map (·.unknown.name)
+  L.filter fun x => names.contains x.unknown.name && !nd.contains x.unknown.name
+
 /-- A match with its negative conditions as filters of their levels: how
 T18's screened cut G held a grant, and how the mutant that keeps every
 partner holds one. -/
@@ -1391,18 +1399,17 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
         (pageExtras c.spec c.graph c.env (gd c.graph)).all (pageHolds c.spec.grantFeeds c.spec c.graph c.env (gd c.graph) ·) do
       throw <| IO.userError s!"{c.name}: a replica of cut G's feeds does not converge, or a page differs"
   -- P from the check (`withholdsP_of_checks`): cut G passes `withholdPChecks` on every case that
-  -- passes `isGrantsBefore` but `grant-kept-match`, where P is false of it. Without the revocation
-  -- and the deletion, the hiding's feed sends the live membership (3), a grant of the document
-  -- the comment needs, and no context of what the read permits binds it.
+  -- passes `isGrantsBefore`. On `grant-kept-match` without the revocation and the deletion, the
+  -- hiding's feed sends the live membership (3); what the comment needs cut G binds it.
   let pFails := (cases.filter fun c => c.spec.withholdForm.isGrantsBefore &&
     !withholdPChecks c.spec.withholdForm c.spec.grantFeeds).map (·.name)
-  unless pFails == ["grant-kept-match"] do
+  unless pFails.isEmpty do
     throw <| IO.userError s!"cut G fails withholdPChecks on {pFails}"
   for c in cases.filter (·.name == "grant-kept-match") do
     let g := c.graph.filter fun f => f.id != 4 && f.id != 6
-    unless !withholdsPOn c.spec.withholdForm c.spec.grantFeeds g c.env (fun _ => false) &&
-        (deliver c.spec.grantFeeds g c.env).contains 3 && !(c.spec.withholdForm.permitted g c.env).contains 3 do
-      throw <| IO.userError "grant-kept-match: cut G no longer sends the unpermitted live membership"
+    unless withholdsPOn c.spec.withholdForm c.spec.grantFeeds g c.env (fun _ => false) &&
+        (deliver c.spec.grantFeeds g c.env).contains 3 do
+      throw <| IO.userError "grant-kept-match: cut G does not send the live membership as permitted"
   let gChanged := (cases.filter fun c =>
     c.spec.grantFeeds.map describeSpecification != c.spec.feedForm.feeds.map describeSpecification).map (·.name)
   unless gChanged == ["grant-sprint-board", "grant-catalog", "grant-pure-product-membership-first",
@@ -1419,8 +1426,12 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
   gSends "grant-catalog" [2, 3] []
   gSends "grant-pure-product-membership-first" [3, 4] []
   -- Written document first, the membership is a grant written after its host, which the walk
-  -- has not reached: cut G sends what production does, and the read fails `isGrantsBefore`.
-  gSends "withhold-product-deleted-document" [2, 3, 4, 5, 6] [2, 3, 4, 5, 6]
+  -- has not reached: cut G sends what production does, and the read fails `isGrantsBefore`, so
+  -- it is refused.
+  let c ← find "withhold-product-deleted-document"
+  unless (deliver c.spec.grantFeeds c.graph c.env).eraseDups.mergeSort (· ≤ ·) == [2, 3, 4, 5, 6] &&
+      !c.spec.withholdForm.isGrantsBefore do
+    throw <| IO.userError "withhold-product-deleted-document: cut G does not send [2, 3, 4, 5, 6], or the read passes isGrantsBefore"
   -- The reinstated membership: production already withholds here; cut G sends the
   -- reinstatement too (5), the state its walk needs to see the grant restored.
   let c ← find "grant-reinstated-membership"
@@ -1444,6 +1455,8 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
     gReads := gReads + 1
     let t := s0.withholdForm
     let gf := s0.grantFeeds
+    unless !(t.isGrantsBefore && t.isGrantsOutside) || withholdPChecks t gf do
+      throw <| IO.userError s!"cut G fails withholdPChecks on a read that passes both refusals:\n{describeSpecification s0}"
     for (g, env) in gs do
       unless !t.isGrantsBefore || withholdsPOn t gf g env (fun _ => false) do
         throw <| IO.userError s!"cut G sends what the read does not permit:\n{describeSpecification s0}"

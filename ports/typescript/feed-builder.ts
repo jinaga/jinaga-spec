@@ -264,11 +264,11 @@ const cutAt = (dep: Cutting, c: Cut, Q: Match[], ns: Match[]): Match[] =>
     dep === "written" ? Q : dep === "own" ? cutOwnFeed(c, ns) : cutFeed(c);
 
 /** What the cut of the unit `m`, after `before`, is taken at (`Cutting.hostOf`). */
-const hostOfCut = (dep: Cutting, before: Match[], m: Match): Match =>
+export const hostOfCut = (dep: Cutting, before: Match[], m: Match): Match =>
     typeof dep === "object" ? withGrants(m, grants(dep.grant, [...before, m], m)) : m;
 
 /** The matches before a unit, each as its cut is taken at (`Cutting.hostsOf`). */
-const hostsOfCut = (dep: Cutting, L: Match[]): Match[] => L.map((x, i) => hostOfCut(dep, L.slice(0, i), x));
+export const hostsOfCut = (dep: Cutting, L: Match[]): Match[] => L.map((x, i) => hostOfCut(dep, L.slice(0, i), x));
 
 /*
  * The walk (`levelWalk`, `negWalk`, `projectionWalk`, JinagaSpec/Walk.lean):

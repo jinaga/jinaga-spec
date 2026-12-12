@@ -9,41 +9,40 @@
 // with what it grants: cut G takes each excluding feed of `m` at `m` naming
 // its grants written before it, so the feed holds them in the walk's own
 // states, and a read permits what a witness of one of `m`'s negative
-// conditions binds only together with its grant closure.
+// conditions binds only together with what `m` needs cut G (its grants,
+// the grants of what it needs, and so on down the chain).
 
 import type { Match, Specification } from "./well-formed.ts";
-import { beforeIn, children, flatten, grantCtx, grants, level, needed, negatives, negativesOf, paths, reach, walkFeedsBy } from "./feed-builder.ts";
+import { beforeIn, children, flatten, grantCtx, grants, hostOfCut, hostsOfCut, level, needed, negatives, negativesOf, paths, reach, walkFeedsBy } from "./feed-builder.ts";
 import type { GrantCtx } from "./feed-builder.ts";
 import { evalMatches } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
-import { ancestorsOf, backedBy, contexts, contextOK, contextsIn, feedOK, passes, witnessClosed, withholdForm, withholdsOn } from "./withhold.ts";
-
-/** The grant closure of `m`: its grants and what they need, without `m` and what it needs (`GrantCtx.closure`). */
-export const closure = (k: GrantCtx, L: Match[], m: Match): Match[] => {
-    const nd = [...needed(m, beforeIn(L, m)).map(x => x.unknown.name), m.unknown.name];
-    const names = grants(k, L, m).flatMap(p => [...needed(p, beforeIn(L, p)), p].map(x => x.unknown.name));
-    return L.filter(x => names.includes(x.unknown.name) && !nd.includes(x.unknown.name));
-};
+import { ancestorsOf, backedBy, contexts, contextOK, contextsIn, feedOK, passes, witnessClosed, witnessClosedAt, withholdForm, withholdsOn } from "./withhold.ts";
+import type { Context } from "./withhold.ts";
 
 /* ---------------- What a read permits ---------------- */
 
 /** A context of what a read permits: its prefix, its witness level, and its guards (`PContext`). */
 type PContext = { prefix: Match[]; witness: Match[]; guards: Match[][] };
 
-/** The witness contexts of the level after `before`, each host with its grant closure (`grantContextsIn`). */
+/** What the host `m` needs, cut G: those it needs, its grants, the grants of what it needs, and so on (`GrantCtx.hostNeeds`). */
+const hostNeeds = (k: GrantCtx, before: Match[], m: Match): Match[] => {
+    const nd = needed(hostOfCut({ grant: k }, before, m), hostsOfCut({ grant: k }, before)).map(x => x.unknown.name);
+    return before.filter(x => nd.includes(x.unknown.name));
+};
+
+/** The witness contexts of the level after `before`, each host with what it needs cut G (`grantContextsIn`). */
 function grantContextsIn(k: GrantCtx, before: Match[], ms: Match[]): PContext[] {
     if (ms.length === 0) return [];
     const [m, ...rest] = ms;
-    const cl = closure(k, [...before, ...ms], m);
+    const nd = hostNeeds(k, before, m);
     const below = negativesOf([m]).flatMap(ns => [
         { matches: level(ns), guards: [] as Match[][] },
         ...negativesOf(ns).flatMap(ns2 => [{ matches: level(ns2), guards: negativesOf(ns2) }, ...contextsIn(false, [], ns2)]
             .map(c => ({ matches: [...level(ns), ...c.matches], guards: c.guards }))),
     ]);
-    const need = needed(m, before);
     return [
-        ...below.map(c => ({ prefix: [...level([...need, m]), ...level(cl)], witness: c.matches,
-            guards: [...negativesOf(need), ...negativesOf(cl), ...c.guards] })),
+        ...below.map(c => ({ prefix: level([...nd, m]), witness: c.matches, guards: [...negativesOf(nd), ...c.guards] })),
         ...grantContextsIn(k, [...before, m], rest),
     ];
 }
@@ -90,15 +89,17 @@ export const withholdsPOn = (t: Specification, Fs: Specification[], g: Graph, en
     return deliverAll(Fs, g, env).every(x => r.has(x)) && withholdsOn(Fs, g, env, x => keep(x) || r.has(x) || w.has(x));
 };
 
-/** The check that the feeds withhold what the form `t` does not permit (`withholdPChecks`): each
- *  context of what `t` permits, prefix and witness level as one, backs the feeds; a guard's witness is
- *  evaluated in one of those, a hygienic prefix of one, or an unguarded context of `t`. */
+/** The contexts of `ctxs` witness-closed among themselves after `n` rounds (`closedPart`). */
+const closedPart = (reps: Context[], n: number, ctxs: Context[]): Context[] =>
+    n === 0 ? ctxs : closedPart(reps, n - 1, ctxs.filter(p => witnessClosedAt(reps, ctxs, p)));
+
+/** The check that the feeds withhold what the form `t` does not permit (`withholdPChecks`). */
 export function withholdPChecks(t: Specification, feeds: Specification[]): boolean {
     const G0 = t.given.map(l => l.label.name), pcs = permittedContexts(t);
     const reps = pcs.map(c => ({ matches: [...c.prefix, ...c.witness], guards: c.guards }));
-    const ctxs = [...reps, ...pcs.map(c => ({ matches: c.prefix, guards: c.guards })).filter(c => contextOK(G0, c)),
-        ...contexts(t).filter(c => c.guards.length === 0)];
-    return ctxs.every(p => contextOK(G0, p)) && witnessClosed(reps, ctxs) &&
+    const cand = [...reps, ...pcs.map(c => ({ matches: c.prefix, guards: c.guards })), ...contexts(t)].filter(c => contextOK(G0, c));
+    const ctxs = closedPart(reps, cand.length, cand);
+    return reps.every(p => contextOK(G0, p)) && ctxs.every(p => contextOK(G0, p)) && witnessClosed(reps, ctxs) &&
         feeds.every(f => backedBy(reps, ctxs, f.matches) && feedOK(G0, f.matches));
 }
 
