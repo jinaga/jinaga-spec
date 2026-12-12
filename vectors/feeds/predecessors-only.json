@@ -26,6 +26,7 @@
    "dependentFeeds": true},
   "withholdSends":
   {"ownFeeds": [], "feeds": [], "feedFormFeeds": [], "dependentFeeds": []},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[0]],

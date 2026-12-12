@@ -60,14 +60,16 @@ last checked; check the issue before acting on one.
     in the walk's own states (T18's form broke convergence,
     `docs/findings.md`). For the developer: *write a grant before what it
     grants* (`isGrantsBefore`). Next:
-    1. Prove cover, page, canonical and nodup for `.grant`, by generalizing
-       `LevelCtx.unitBy`, `keep_eq` and `blocks_backs` to `needed seed
-       (hostsOf before)`.
-    2. Prove P with a check-based theorem over `permittedContexts`, after
-       `withholds_of_backed`.
-    3. Put `isGrantsBefore`, and a refusal of a grant written as a positive
-       condition on its host, in the checks, with proofs, ports and
-       negative vectors.
+    1. Done: cover, monotone cover, page, hosted deferral, canonical,
+       nodup, tier-linked and `shares_read` for `.grant`
+       (`Proofs/Grant.lean`). Order is false of G.
+    2. P: `withholdsP_of_checks` is proved, but P as stated is false of G
+       on `grant-kept-match` (`docs/tiers.md`, T18b). Waiting on a
+       decision: bind a host's cut-G closure in what a read permits (the
+       check then passes everywhere measured), or another fix.
+    3. Put `isGrantsBefore`, and `isGrantsOutside` (written and measured),
+       in the checks, with proofs, ports and negative vectors. Whether to
+       refuse on `isGrantsBefore` is the user's decision.
     4. Switch `Specification.feeds` and `Rule.cut`, the rule keeping its
        grant products.
 - **Some previously allowed specifications may be rejected** (decided by

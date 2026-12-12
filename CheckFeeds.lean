@@ -1390,6 +1390,19 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
     unless monotoneHolds c.spec c.graph c.env gd &&
         (pageExtras c.spec c.graph c.env (gd c.graph)).all (pageHolds c.spec.grantFeeds c.spec c.graph c.env (gd c.graph) ·) do
       throw <| IO.userError s!"{c.name}: a replica of cut G's feeds does not converge, or a page differs"
+  -- P from the check (`withholdsP_of_checks`): cut G passes `withholdPChecks` on every case that
+  -- passes `isGrantsBefore` but `grant-kept-match`, where P is false of it. Without the revocation
+  -- and the deletion, the hiding's feed sends the live membership (3), a grant of the document
+  -- the comment needs, and no context of what the read permits binds it.
+  let pFails := (cases.filter fun c => c.spec.withholdForm.isGrantsBefore &&
+    !withholdPChecks c.spec.withholdForm c.spec.grantFeeds).map (·.name)
+  unless pFails == ["grant-kept-match"] do
+    throw <| IO.userError s!"cut G fails withholdPChecks on {pFails}"
+  for c in cases.filter (·.name == "grant-kept-match") do
+    let g := c.graph.filter fun f => f.id != 4 && f.id != 6
+    unless !withholdsPOn c.spec.withholdForm c.spec.grantFeeds g c.env (fun _ => false) &&
+        (deliver c.spec.grantFeeds g c.env).contains 3 && !(c.spec.withholdForm.permitted g c.env).contains 3 do
+      throw <| IO.userError "grant-kept-match: cut G no longer sends the unpermitted live membership"
   let gChanged := (cases.filter fun c =>
     c.spec.grantFeeds.map describeSpecification != c.spec.feedForm.feeds.map describeSpecification).map (·.name)
   unless gChanged == ["grant-sprint-board", "grant-catalog", "grant-pure-product-membership-first",

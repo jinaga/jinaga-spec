@@ -8456,9 +8456,23 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   theirs too. Without that, the page fails (`grant-kept-match`). A grant
   written after its host is not held. `isGrantsBefore` decides the
   developer's rule, *write a grant before what it grants*. A refusal on it
-  would lose 2 established reads and 3 of probe C's 444 (the family probe is not measured).
-  Screened: P, monotone cover and the page on every feed case and on random
-  acyclic reads. Not proved, and not production.
+  would lose 2 established reads, 3 of probe C's 444, and 11 of the family
+  probe's 182 reads. Proved of G: cover, monotone cover, the page, hosted
+  deferral, canonical feeds and nodup, a tier's feeds linked, and
+  `Rule.grantShares_read` (`Proofs/Grant.lean`). Order is false of G (the
+  pure-product pair). Not production.
+  - *P is false of G as T18 states it (`grant-kept-match`).* With no
+    revocation and no deletion, the hiding's feed sends the live membership,
+    a grant of the document the comment needs, which no context of what the
+    read permits binds. The random screen missed it. `withholdsP_of_checks`
+    proves P of feeds that pass `withholdPChecks`; G passes it on every other
+    feed case and every established read under `isGrantsBefore`. Letting a
+    witness context bind its host's cut-G closure (the grants of the matches
+    it needs too) makes the check pass everywhere; it changes the statement,
+    so it waits for a decision.
+  - *A refusal of a grant written as a positive condition on its host*
+    (`isGrantsOutside`, measured, not enforced) loses no established read, 1
+    of probe C (`withhold-revoked-grant-on-the-match`) and 3 of the family.
   - *Rejected: reordering grants first.* In the written order, pure products
     can make a cycle of grants, and no theorem says a reorder keeps a read's
     results.

@@ -50,7 +50,7 @@ import { feedKey, feedKeyPairs, isApart, readKey } from "./established.ts";
 import { isReorderOf } from "./writings.ts";
 import { deliver as deliverFeed, reached, withholdChecks, withholdForm, withholdsOn } from "./withhold.ts";
 import { canonFeedsOf, isWritingOf } from "./canon-order.ts";
-import { grantFeedsOf, isGrantsBefore, isGrantsOutside, permitted, withholdsPOn } from "./grant.ts";
+import { grantFeedsOf, isGrantsBefore, isGrantsOutside, permitted, withholdPChecks, withholdsPOn } from "./grant.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const jinagaJs = resolve(process.env.JINAGA_JS ?? join(here, "../../../jinaga.js"));
@@ -294,6 +294,9 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
                 if (withholdsPOn(t, feeds, v.graph, env, () => false) !== v.expected.withholdsP[name]) {
                     failures++; console.log(`FAIL ${v.name}: ${name} ${v.expected.withholdsP[name] ? "does not withhold" : "withholds"} what is not permitted, unlike the vector`);
                 }
+            }
+            if (withholdPChecks(t, G) !== v.expected.withholdPChecks) {
+                failures++; console.log(`FAIL ${v.name}: cut G ${v.expected.withholdPChecks ? "fails" : "passes"} withholdPChecks, unlike the vector`);
             }
             // The sufficient check of `withholds_of_checks`, of each cut of the placed form.
             for (const [name, cut] of cuts) {

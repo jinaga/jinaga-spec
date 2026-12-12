@@ -575,7 +575,7 @@ theorem hostsOf_concat (dep : Cutting) (L : List Match) (x : Match) :
   congr 1
   · apply List.ext_getElem (by simp)
     intro i h1 _
-    simp only [List.getElem_mapIdx, List.getElem_append_left (by simpa using h1)]
+    simp only [List.getElem_mapIdx]
     rw [List.take_append_of_le_length (by simp at h1; omega)]
   · simp
 

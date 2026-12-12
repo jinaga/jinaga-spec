@@ -391,6 +391,7 @@ def feedVector (c : FeedCase) : Json :=
       ("grantFeeds", Json.arr (c.spec.grantFeeds.map inverseToJson).toArray),
       ("grantsBefore", Json.bool c.spec.withholdForm.isGrantsBefore),
       ("grantsOutside", Json.bool c.spec.withholdForm.isGrantsOutside),
+      ("withholdPChecks", Json.bool (withholdPChecks c.spec.withholdForm c.spec.grantFeeds)),
       ("grantSends", Json.arr (((deliver c.spec.grantFeeds c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
       ("withholdsP", let t := c.spec.withholdForm
         Json.mkObj [("feedFormFeeds", Json.bool (withholdsPOn t c.spec.feedForm.feeds c.graph env (fun _ => false))),

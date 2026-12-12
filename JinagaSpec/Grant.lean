@@ -116,4 +116,34 @@ def withholdsPOn (t : Specification) (Fs : List Specification) (g : Graph) (env 
   let w := t.witnessed g env
   (deliver Fs g env).all r.contains && withholdsOn Fs g env (fun φ => keep φ || r.contains φ || w.contains φ)
 
+/-! ## A sufficient check of what a read permits
+
+`withholdPChecks t Fs` decides a condition under which the feeds `Fs`
+withhold what `t` does not permit (`withholdsP_of_checks`,
+`Proofs/Grant.lean`). It is `withholdChecks` with what a read permits in
+place of what it reaches: each context of what `t` permits, its prefix and
+witness level as one, backs the feeds' labels and filters. -/
+
+/-- Each context of what `t` permits, its prefix and witness level as one
+list of matches, with its guards. -/
+def Specification.permittedReps (t : Specification) : List (List Match × List (List Match)) :=
+  t.permittedContexts.map fun (pre, w, gs) => (pre ++ w, gs)
+
+/-- The contexts in which a guard's witness is evaluated: each context of
+what `t` permits, whole or its prefix alone where hygienic, and each
+unguarded context of `t` (`Specification.contexts`). -/
+def Specification.permittedCtxs (t : Specification) : List (List Match × List (List Match)) :=
+  t.permittedReps ++ ((t.permittedContexts.map fun (pre, _, gs) => (pre, gs)).filter
+    (contextOK (t.given.map (·.name)))) ++ t.contexts.filter (·.2.isEmpty)
+
+/-- **The check that the feeds `Fs` withhold what the form `t` does not
+permit** (`withholdsP_of_checks`): `withholdChecks` with the contexts of
+what `t` permits. -/
+def withholdPChecks (t : Specification) (Fs : List Specification) : Bool :=
+  let G0 := t.given.map (·.name)
+  let reps := t.permittedReps
+  let ctxs := t.permittedCtxs
+  ctxs.all (contextOK G0) && witnessClosed reps ctxs &&
+    Fs.all fun f => backedBy reps ctxs f.matchList && feedOK G0 f.matchList
+
 end JinagaSpec

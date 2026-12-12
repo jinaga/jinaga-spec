@@ -16,7 +16,7 @@ import { beforeIn, children, flatten, grantCtx, grants, level, needed, negatives
 import type { GrantCtx } from "./feed-builder.ts";
 import { evalMatches } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
-import { ancestorsOf, contextsIn, passes, withholdForm, withholdsOn } from "./withhold.ts";
+import { ancestorsOf, backedBy, contexts, contextOK, contextsIn, feedOK, passes, witnessClosed, withholdForm, withholdsOn } from "./withhold.ts";
 
 /** The grant closure of `m`: its grants and what they need, without `m` and what it needs (`GrantCtx.closure`). */
 export const closure = (k: GrantCtx, L: Match[], m: Match): Match[] => {
@@ -89,6 +89,18 @@ export const withholdsPOn = (t: Specification, Fs: Specification[], g: Graph, en
     const r = permitted(t, g, env), w = witnessed(t, g, env);
     return deliverAll(Fs, g, env).every(x => r.has(x)) && withholdsOn(Fs, g, env, x => keep(x) || r.has(x) || w.has(x));
 };
+
+/** The check that the feeds withhold what the form `t` does not permit (`withholdPChecks`): each
+ *  context of what `t` permits, prefix and witness level as one, backs the feeds; a guard's witness is
+ *  evaluated in one of those, a hygienic prefix of one, or an unguarded context of `t`. */
+export function withholdPChecks(t: Specification, feeds: Specification[]): boolean {
+    const G0 = t.given.map(l => l.label.name), pcs = permittedContexts(t);
+    const reps = pcs.map(c => ({ matches: [...c.prefix, ...c.witness], guards: c.guards }));
+    const ctxs = [...reps, ...pcs.map(c => ({ matches: c.prefix, guards: c.guards })).filter(c => contextOK(G0, c)),
+        ...contexts(t).filter(c => c.guards.length === 0)];
+    return ctxs.every(p => contextOK(G0, p)) && witnessClosed(reps, ctxs) &&
+        feeds.every(f => backedBy(reps, ctxs, f.matches) && feedOK(G0, f.matches));
+}
 
 /* ---------------- Cut G ---------------- */
 

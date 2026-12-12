@@ -66,6 +66,7 @@
    "feeds": [],
    "feedFormFeeds": [2, 3],
    "dependentFeeds": [2, 3, 4]},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": false, "dependentFeeds": true},
   "results": [],

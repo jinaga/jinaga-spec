@@ -111,6 +111,7 @@
    "feeds": [1, 2, 3, 5, 7],
    "feedFormFeeds": [1, 2, 3, 5, 7],
    "dependentFeeds": [1, 2, 3, 5, 7]},
+  "withholdPChecks": true,
   "withholdLeak": false,
   "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
   "results": [[1], [2]],
