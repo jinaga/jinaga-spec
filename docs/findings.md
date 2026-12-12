@@ -8323,6 +8323,153 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   own cut therefore stays a candidate and is not fit to switch; its
   generic proofs remain, and the dependent cut's theorems are their
   corollaries.
+* **Withholding, stated on the placed form and proved from a check (T18).**
+  `Withholds s Fs` fixes what a read reaches from the read alone, so it
+  compares cuts. A level reaches a fact through a *row*: all of its matches,
+  guarded by every negative condition of the level, so a match is guarded by
+  the conditions of the matches it forms a product with, as the read's own
+  rows and its child specifications are. Witness contexts (a match with what
+  it needs, then a negative condition's level and its cancellers' levels,
+  guarded by the conditions of what it needs) reach the excluded entity and
+  its witness. The statement is taken of the placed form
+  (`Specification.withholdForm`: `feedForm`, renamed apart), so it does not
+  depend on the match a condition is written on
+  (`withhold-condition-on-the-later-match`: as written, a condition naming
+  only the folder but written on the document reaches the document through
+  its own witness context, and every cut of the read as written sends it;
+  no cut of the placed form does). `withholds_of_checks` proves it, for
+  every graph, of feeds cut from the placed form that pass `withholdChecks`
+  (`Specification.feeds_withholds`, `Rule.feedsBy_withholds`). The dependent
+  cut of the placed form passes it on every vector and every random read
+  screened; the own cut fails it where it sends a detail. Not proved: that
+  the dependent cut always passes it. Edges decided by the read itself: a
+  positive condition's witness is required
+  (`withhold-project-without-membership`); a child reaches nothing through
+  an excluded parent row (`withhold-child-names-no-parent-match`); a
+  given's condition guards through T3's gate, and the reduced form's gate
+  row guards too (`given-condition`), but the reduced form's guarantee, like
+  the row's of edge 2, holds only while the item has no negative condition
+  of its own (the leaks below).
+* **The written cut, and jinaga.js, send a match beside an excluded one
+  (T18).** With rows guarded by every condition of their level, a project's
+  document beside a revoked membership is a detail
+  (`withhold-product-revoked-membership`), so long as the document has no
+  negative condition of its own (the leaks below). The dependent cut withholds it:
+  the revocation's excluding feed holds what the condition depends on. The
+  written cut's excluding feed binds the matches before the membership, the
+  document among them, and sends it; so does a fork whose deleted branch
+  excludes its sibling (the hand read H1, on one graph of `deliver.mts`).
+  **jinaga.js diverges in the same way**: its excluding feed for the
+  revocation is {p, d, m, x}, which binds the document, and it delivers
+  Document 5 while the membership is revoked (confirmed with the
+  `jinaga-conformance` skill's `probe.mts feeds` on the vector). Not filed;
+  `run-feed-vectors` does not gate jinaga.js on withholding.
+* **Two requirement gaps, decided (T18).** Formal `¬Passes` is "the guard
+  has witnesses and none has a canceller", one level deep. (1) Deleted,
+  restored, deleted again (`withhold-deleted-again`): the read excludes the
+  document, but the first deletion's restore makes `Passes` hold, so every
+  cut sends the comment (`[1, 2, 3, 4, 5]`). **Decided: a known gap.** Feed
+  filters that nest a negative inside a negative will be a later stage of
+  their own; purges are unaffected, because #20 forbids existential
+  conditions in purge conditions. (2) A purge condition beside another
+  condition of the root (`withhold-purge-sibling-condition`): the statement
+  reaches the hold of a cancelled order, so the dependent cut sends it
+  (`[1, 2, 3]`) while the written does not (`[1, 2]`). **Decided: a root's
+  purge condition guards the root's other conditions**; a hold is sent only
+  for an order that is not cancelled, and the trigger itself is always
+  sent. T19 brings #20's purge definitions in to state it. Neither changes
+  the statement or the cuts at T18.
+* **Production leaks on ordinary reads, which the statement approves
+  (T18, from the re-review).** A witness context is guarded only by the
+  conditions of the matches its match needs: not by those of the matches it
+  forms a product with, nor by a condition inside a positive condition. So
+  a partner's or an item's own negative condition opens a path around an
+  excluded row's guard, and production (the dependent cut of the placed
+  form) sent its facts on four vectors. Two remain open until G is
+  production (T18b); fix A, below, closed the other two:
+  - `withhold-product-deleted-document` (open): edge 2 with a deletion on
+    the document; the feed {p, d, y} sends the project, the document and its
+    deletion, `[2, 5, 6]`, whether the membership is revoked or absent, in
+    either writing;
+  - `withhold-frozen-group` (closed by fix A, now `[0, 2]`): the freeze is
+    lifted onto a gate; {d, x} sent the document and its removal, `[3, 4]`;
+  - `withhold-closed-group-item` (closed by fix A, now `[0, 1]`): a given
+    condition, reduced; {i, x} sent the item and its removal, `[2, 3]`;
+  - `withhold-revoked-grant-on-the-match` (open): a document's grant revoked
+    inside a positive condition; {d, a, x} sends `[2, 3, 5]` (jinaga.js
+    also sends the revocation).
+  Each vector is marked `withholdLeak`, and `check-feeds mutants` asserts
+  what production sends. The guarantees of edges 1 and 2 hold only while
+  the partner or item has no negative condition of its own. Taken to the
+  user, who approved three fixes. Fix A (placement and the reduction name
+  the gate in the later matches) closes `withhold-frozen-group` and
+  `withhold-closed-group-item`: production now sends only the group and its
+  freeze or closure. The reduction's change also moves
+  `reduceGivenConditions` away from jinaga.js's port of it
+  (`src/specification/inverse-candidates.ts`), which still lets the matches
+  name the given; the rows are the same (`read_reduceGivenConditions`), only
+  the inverse text differs (`given-condition-lost`). The `deliver.mts` count of "none of them a
+  detail" holds only against the current statement.
+* **A grant travels with what it grants (T18, design (d), adopted).** The
+  leaks above come from a partner that grants access to the host: the
+  membership beside the document, the verification beside the product.
+  Cut G holds the host's grants, with their states, in each of the host's
+  excluding feeds, and statement P permits a witness only with them
+  (`Grant.lean`, `GrantFeeds.lean`). On the named reads G fails P nowhere
+  and production fails it on every grant case; on the vectors G changes the
+  feeds of six, total feeds 197 for both, and monotone cover holds for both.
+  Admissions are unchanged (established 0 gained and 0 lost, probe C 438,
+  family 144); the cost is grant products, rule feeds that join two givens
+  only through a grant (1 established feed, 11 feeds of probe C, 37 of the
+  family), which the user admitted as the one exception to #55.
+  - *G is not a specification transform.* An existential copy of the grants
+    carries them only by existence: `level` strips negative conditions, so
+    the grants' states are lost.
+  - *P does not need the self-exclusion check.* G passes P on every read
+    screened, self-excluding reads included. A check refusing a negative
+    witness that shares a type with a positive binder or a given would
+    refuse the mutable-property idiom `!E{next: T [next->prior = cur]}`; the
+    refined form (no direct path with nonempty roles ordering the two)
+    refuses nothing established, but nothing needs it either.
+  - *Grants read the written order for pure products.* Written document
+    first, the document is the membership's grant, so its deletion is
+    permitted with no membership (`grant-pure-product-document-first`).
+  - *A grant in a positive condition on the host is not a partner*
+    (`withhold-revoked-grant-on-the-match`); guarding by the unit's own
+    positive conditions breaks four vectors, so it stays a known limit.
+  - *The given-host placement fix is not taken*: it loses the admissions of
+    `placement-sprint-board-plan-last` and `placement-catalog-product-first`,
+    and G alone already passes P where it would help.
+  - *Screens on `genGraph` were contaminated by cycles*: it does not order a
+    fact after its predecessors. Counts quoted earlier for the rewrite
+    screens included cyclic graphs; `genAcyclic` replaces it for these
+    screens (sprint board 90, plan rewrite 70, freeze through the plan 15).
+* **A cut whose excluding feeds guard each other does not converge (T18,
+  rejected designs).** Fix B, a new production cut, was screened in two
+  forms: B', an excluding feed holds every partner with its states, and W,
+  the partners written before the unit with their states. Each closes leaks
+  and keeps cover on every vector and 1,200 random graphs, and each fails
+  convergence: on `withhold-closed-group-item` the closure's feed is guarded
+  by the item not being removed and the removal's by the group not being
+  closed, so a replica that held the group and the item earlier is sent
+  neither and reads the item forever (B' on 11 vectors, B'' on the same 11,
+  W on 2). The cover screen had checked only the replica of the delivered
+  facts and the whole graph; the cover theorems were stated for every
+  replica that holds the delivered facts, which is what B' and W break.
+  The user decided that convergence comes first (`docs/status.md`):
+  monotone cover is now a theorem of production
+  (`Specification.feeds_monotone`), and `check-feeds mutants` checks it on
+  every down-closed earlier state, catching B' on
+  `withhold-closed-group-item`. A cut E that guards by the partners'
+  existence only, never their negatives, converges once siblings in one
+  positive condition stop guarding each other (E2), but sends the partner
+  itself on 9 vectors, document 5 beside the revoked membership among them,
+  loses the two `tagged-documents` admissions, and makes feeds of no written
+  key on 32 vectors (theorem 5); carrying the partner in a positive condition
+  instead breaks the page. Rejected for production.
+* `Graph.ancestorsOf` now removes repeats each round, so `reached` is
+  portable as it stands; the vectors and `check-feeds` use it directly
+  instead of `CheckGen`'s `closure`.
 * **The own-paths cut does not depend on the writing (T17): proved.**
   `cutFeeds_reorders` and `cutReadKeys_reorders` hold of every cut but the
   written one, under T7's hypotheses, so `ownFeeds_reorders` and

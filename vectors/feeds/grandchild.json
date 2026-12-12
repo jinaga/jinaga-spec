@@ -60,8 +60,22 @@
   {"type": "Event", "predecessors": [{"role": "tenant", "id": 0}], "id": 7}],
  "givens": {"t": 0},
  "expected":
- {"results": [[1], [7]],
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
+  "withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [1, 2, 3, 4, 5, 6, 7],
+   "feeds": [1, 2, 3, 4, 5, 6, 7],
+   "feedFormFeeds": [1, 2, 3, 4, 5, 6, 7],
+   "dependentFeeds": [1, 2, 3, 4, 5, 6, 7]},
+  "withholdLeak": false,
+  "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[1], [7]],
   "reorderings": [],
+  "reached": [0, 1, 2, 3, 4, 5, 6, 7],
   "placedFeeds":
   [{"text":
     "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n}\n",
@@ -156,6 +170,7 @@
              "labelRight": "x"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}}],
+  "permitted": [0, 1, 2, 3, 4, 5, 6, 7],
   "ownFeeds":
   [{"text":
     "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n}\n",
@@ -257,6 +272,101 @@
       {"row": [6], "children": [[]]}]]},
    {"row": [7], "children": [[]]}],
   "hosted": true,
+  "grantSends": [1, 2, 3, 4, 5, 6, 7],
+  "grantFeeds":
+  [{"text":
+    "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Event", "name": "e"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
+         "labelRight": "t"}]}],
+     "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}},
+   {"text":
+    "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n    n: Name [\n        n->event: Event = e\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Event", "name": "e"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
+         "labelRight": "t"}]},
+      {"unknown": {"type": "Name", "name": "n"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
+         "labelRight": "e"}]}],
+     "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}},
+   {"text":
+    "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n    n: Name [\n        n->event: Event = e\n    ]\n    x: Note [\n        x->name: Name = n\n    ]\n    rx: Retract [\n        rx->note: Note = x\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Event", "name": "e"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
+         "labelRight": "t"}]},
+      {"unknown": {"type": "Name", "name": "n"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
+         "labelRight": "e"}]},
+      {"unknown": {"type": "Note", "name": "x"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Name", "name": "name"}],
+         "labelRight": "n"}]},
+      {"unknown": {"type": "Retract", "name": "rx"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Note", "name": "note"}],
+         "labelRight": "x"}]}],
+     "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}},
+   {"text":
+    "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n    n: Name [\n        n->event: Event = e\n    ]\n    x: Note [\n        x->name: Name = n\n        !E {\n            rx: Retract [\n                rx->note: Note = x\n            ]\n        }\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Event", "name": "e"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Tenant", "name": "tenant"}],
+         "labelRight": "t"}]},
+      {"unknown": {"type": "Name", "name": "n"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Event", "name": "event"}],
+         "labelRight": "e"}]},
+      {"unknown": {"type": "Note", "name": "x"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Name", "name": "name"}],
+         "labelRight": "n"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Retract", "name": "rx"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Note", "name": "note"}],
+             "labelRight": "x"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Tenant", "name": "t"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(t: Tenant) {\n    e: Event [\n        e->tenant: Tenant = t\n    ]\n}\n",

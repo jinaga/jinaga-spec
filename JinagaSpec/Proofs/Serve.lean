@@ -141,7 +141,7 @@ theorem mem_ancestorsOf {ys : List FactId} {x : FactId} (h : x ∈ g.ancestorsOf
     ∃ y ∈ ys, x = y ∨ g.Ancestor x y := by
   refine foldl_inv (P := fun xs => ∀ z ∈ xs, ∃ y ∈ ys, z = y ∨ g.Ancestor z y) (fun xs _ hxs z hz => ?_) _ _
     (fun z hz => ⟨z, hz, .inl rfl⟩) x h
-  rcases List.mem_append.mp hz with hz | hz
+  rcases List.mem_append.mp (List.mem_eraseDups.1 hz) with hz | hz
   · exact hxs z hz
   · obtain ⟨w, hw, hz⟩ := List.mem_flatMap.mp hz
     cases hf : g.factOf w with
@@ -155,18 +155,18 @@ theorem mem_ancestorsOf {ys : List FactId} {x : FactId} (h : x ∈ g.ancestorsOf
 
 /-- `ys` after `n` rounds of adding predecessors: `Graph.ancestorsOf` is `g.length + 1` rounds. -/
 def Graph.rounds (g : Graph) (ys : List FactId) (n : Nat) : List FactId :=
-  (List.range n).foldl (fun xs _ => xs ++ xs.flatMap g.preds) ys
+  (List.range n).foldl (fun xs _ => (xs ++ xs.flatMap g.preds).eraseDups) ys
 
-theorem rounds_succ (ys : List FactId) (n : Nat) :
-    g.rounds ys (n + 1) = g.rounds ys n ++ (g.rounds ys n).flatMap g.preds := by
-  simp [Graph.rounds, List.range_succ]
+theorem mem_rounds_succ {ys : List FactId} {n : Nat} {x : FactId} :
+    x ∈ g.rounds ys (n + 1) ↔ x ∈ g.rounds ys n ++ (g.rounds ys n).flatMap g.preds := by
+  simp only [Graph.rounds, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, List.mem_eraseDups]
 
 /-- A fact new at a round ends a chain of that many facts of the graph, each
 new at its own round. -/
 theorem rounds_new {ys : List FactId} : ∀ (n : Nat) {y : FactId}, y ∈ g.rounds ys (n + 1) → y ∉ g.rounds ys n →
     ∃ l : List FactId, l.Nodup ∧ l.length = n + 1 ∧ ∀ z ∈ l, (g.factOf z).isSome ∧ z ∈ g.rounds ys n
   | n, y, hy, hny => by
-    rw [rounds_succ] at hy
+    rw [mem_rounds_succ] at hy
     obtain ⟨y', hy', hp⟩ := List.mem_flatMap.mp ((List.mem_append.mp hy).resolve_left hny)
     have hfact : (g.factOf y').isSome := by
       cases h : g.factOf y' with
@@ -176,12 +176,12 @@ theorem rounds_new {ys : List FactId} : ∀ (n : Nat) {y : FactId}, y ∈ g.roun
     | zero => exact ⟨[y'], by simp, rfl, by simpa using ⟨hfact, hy'⟩⟩
     | succ n =>
       have hny' : y' ∉ g.rounds ys n := fun h =>
-        hny (by rw [rounds_succ]; exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨y', h, hp⟩))
+        hny (by rw [mem_rounds_succ]; exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨y', h, hp⟩))
       obtain ⟨l, hnd, hlen, hl⟩ := rounds_new n hy' hny'
       refine ⟨y' :: l, List.nodup_cons.mpr ⟨fun h => hny' (hl y' h).2, hnd⟩, by simp [hlen], fun z hz => ?_⟩
       rcases List.mem_cons.mp hz with rfl | hz
       · exact ⟨hfact, hy'⟩
-      · exact ⟨(hl z hz).1, by rw [rounds_succ]; exact List.mem_append_left _ (hl z hz).2⟩
+      · exact ⟨(hl z hz).1, by rw [mem_rounds_succ]; exact List.mem_append_left _ (hl z hz).2⟩
 
 /-- **`/load` reaches every ancestor.** One round for each fact of the graph
 is enough: a fact new at the last round would end a chain of more facts than
@@ -198,7 +198,7 @@ theorem ancestorsOf_complete {ys : List FactId} {x y : FactId} (h : g.Ancestor x
         have := List.find?_some hf
         exact List.mem_map.mpr ⟨f, List.mem_of_find?_eq_some hf, by simpa using this⟩
       simp at this; omega
-    exact (rounds_succ ys g.length ▸ List.mem_append_right _
+    exact (mem_rounds_succ.2 <| List.mem_append_right _
       (List.mem_flatMap.mpr ⟨x, hsat, by simpa [Graph.preds, hf] using ⟨role, hp⟩⟩) : a ∈ g.rounds ys (g.length + 1))
   | trans _ _ ih1 ih2 => exact fun hy => ih1 (ih2 hy)
 
@@ -207,7 +207,7 @@ theorem self_mem_ancestorsOf {ys : List FactId} {y : FactId} (h : y ∈ ys) : y 
   have : ∀ n, y ∈ g.rounds ys n := fun n => by
     induction n with
     | zero => simpa [Graph.rounds] using h
-    | succ n ih => rw [rounds_succ]; exact List.mem_append_left _ ih
+    | succ n ih => rw [mem_rounds_succ]; exact List.mem_append_left _ ih
   exact this _
 
 /-- **T2, load closure.** Every fact `/load` gives `u` was asked for, and was

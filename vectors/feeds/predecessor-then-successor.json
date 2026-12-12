@@ -40,7 +40,20 @@
    "id": 6}],
  "givens": {"g": 4},
  "expected":
- {"results": [[6]],
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
+  "withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [3, 6],
+   "feeds": [3, 6],
+   "feedFormFeeds": [3, 6],
+   "dependentFeeds": [3, 6]},
+  "withholdLeak": false,
+  "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[6]],
   "reorderings":
   [{"text":
     "(g: Group) {\n    d: Document [\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n        d = g->document: Document\n    ]\n    c: Comment [\n        c->document: Document = d\n    ]\n} => c\n",
@@ -135,6 +148,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
+  "reached": [3, 4, 6],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    d: Document [\n        d = g->document: Document\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n    ]\n    c: Comment [\n        c->document: Document = d\n    ]\n}\n",
@@ -163,6 +177,7 @@
          "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
          "labelRight": "d"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "permitted": [3, 4, 6],
   "ownFeeds":
   [{"text":
     "(g: Group) {\n    d: Document [\n        d = g->document: Document\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n    ]\n    c: Comment [\n        c->document: Document = d\n    ]\n}\n",
@@ -192,6 +207,35 @@
          "labelRight": "d"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "hosted": true,
+  "grantSends": [3, 6],
+  "grantFeeds":
+  [{"text":
+    "(g: Group) {\n    d: Document [\n        d = g->document: Document\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n    ]\n    c: Comment [\n        c->document: Document = d\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Document", "name": "document"}],
+         "rolesLeft": [],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Flag", "name": "f"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [{"predecessorType": "Flag", "name": "flag"}],
+             "rolesLeft": [],
+             "labelRight": "d"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(g: Group) {\n    d: Document [\n        d = g->document: Document\n        !E {\n            f: Flag [\n                f = d->flag: Flag\n            ]\n        }\n    ]\n    c: Comment [\n        c->document: Document = d\n    ]\n}\n",

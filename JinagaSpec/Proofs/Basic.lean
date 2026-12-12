@@ -174,6 +174,10 @@ end
 /-- `==` on conditions is equality. -/
 theorem Condition.eq_of_beq' {a b : Condition} (h : (a == b) = true) : a = b := Condition.eq_of_beq h
 
+/-- `==` on matches is equality. -/
+theorem Match.eq_of_beq' {a b : Match} (h : (a == b) = true) : a = b := by
+  have := Match.eq_of_beqList (a := [a]) (b := [b]) h; simpa using this
+
 mutual
   theorem Projection.eq_of_beq : ∀ {a b : Projection}, Projection.beq a b = true → a = b
     | .fact _, .fact _, h => by simp [Projection.beq] at h; rw [h]

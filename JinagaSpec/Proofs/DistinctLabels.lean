@@ -5,6 +5,7 @@ import JinagaSpec.Proofs.Hoist
 import JinagaSpec.Proofs.Candidates
 import JinagaSpec.Proofs.Contested
 import JinagaSpec.GivenConditions
+import JinagaSpec.Proofs.NormalForm
 
 /-!
 # Renaming reused labels keeps results
@@ -1180,7 +1181,7 @@ keeps `DistinctLabels` of every descendant. -/
 
 /-! ### The inverse -/
 
-open List in
+open _root_.List in
 theorem relax_declared (gained : Bool) (cs : List Condition) :
     declaredConditions (relax gained cs) <+ declaredConditions cs := by
   unfold relax; split
@@ -1191,7 +1192,7 @@ theorem relax_declared (gained : Bool) (cs : List Condition) :
       | cons c cs ih => cases c <;> simp_all [declaredConditions, Condition.isPath]
     rw [this]; exact List.nil_sublist _
 
-open List in
+open _root_.List in
 theorem relaxMatches_declared (gained : Bool) (ms : List Match) :
     declaredMatches (relaxMatches gained ms) <+ declaredMatches ms := by
   unfold relaxMatches; split
@@ -1202,7 +1203,7 @@ theorem relaxMatches_declared (gained : Bool) (ms : List Match) :
       obtain ⟨u, cs⟩ := m
       simpa [declaredMatches] using (relax_declared false cs).append ih
 
-open List in
+open _root_.List in
 mutual
   /-- An inverse declares what the specification declares, less what a relaxed
   level drops. -/
@@ -1433,19 +1434,32 @@ def ConditionedSpecification.DistinctLabels (c : ConditionedSpecification) : Pro
   ∀ d ∈ c.spec.descendants, (declaredConditions c.conditions ++ declaredMatches d.matchList).Nodup
 
 /-- **Reducing conditions on a given keeps labels distinct**, counting the
-conditions, when its new label is one no descendant declares. -/
+conditions, when its new label is one no descendant declares, and no match
+declares a given's name (which the gate takes in the matches). -/
 theorem reduceGivenConditions_distinct {c : ConditionedSpecification} {x : Name} (hd : c.DistinctLabels)
-    (hx : ∀ d ∈ c.spec.descendants, x ∉ declaredConditions c.conditions ++ declaredMatches d.matchList) :
+    (hx : ∀ d ∈ c.spec.descendants, x ∉ declaredConditions c.conditions ++ declaredMatches d.matchList)
+    (hG : ∀ l ∈ c.given, l.1.name ∉ declaredMatches c.matchList) :
     ∀ d ∈ (reduceGivenConditions x c).descendants, DistinctLabels d := by
   unfold reduceGivenConditions
   simp only [ConditionedSpecification.DistinctLabels, Specification.descendants, List.forall_mem_map,
     ConditionedSpecification.spec] at hd hx
   split
-  · simp only [Specification.descendants, List.forall_mem_map, DistinctLabels, List.cons_append,
+  · rename_i g0 _ hfind
+    have hg0 := hG _ (List.mem_of_find?_eq_some hfind)
+    simp only [Specification.descendants, List.forall_mem_map, DistinctLabels, List.cons_append,
       declaredMatches, declaredConditions, declared_append]
     intro y hy
     rw [← declared_append, List.nodup_cons]
-    exact ⟨hx y hy, by simpa [declared_append, List.append_assoc] using hd y hy⟩
+    have hrel : declaredMatches (relabelMatches (substLabel g0.name x) c.matchList) =
+        (declaredMatches c.matchList).map (substLabel g0.name x) := by
+      rw [← declaredInMatches_eq, ← declaredInMatches_eq, declaredInMatches_relabel]
+    have hid : (declaredMatches c.matchList).map (substLabel g0.name x) = declaredMatches c.matchList := by
+      conv => rhs; rw [← List.map_id (declaredMatches c.matchList)]
+      exact List.map_congr_left fun z hz => by simp only [id, substLabel, ite_eq_right_iff]; intro e; exact absurd (e ▸ hz) hg0
+    rw [declared_append, hrel, hid]
+    have h1 := hx y hy; have h2 := hd y hy
+    rw [declared_append] at h1 h2
+    exact ⟨by simpa [List.append_assoc] using h1, by simpa [List.append_assoc] using h2⟩
   · simp only [Specification.descendants, List.forall_mem_map, DistinctLabels]
     exact fun y hy => (List.sublist_append_right _ _).nodup (hd y hy)
 

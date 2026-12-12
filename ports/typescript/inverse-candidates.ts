@@ -284,13 +284,23 @@ function labelsIn(matches: Match[]): string[] {
         isPath(c) ? [c.labelRight] : labelsIn(c.matches))]);
 }
 
+/** Each label `x` of the matches named `f(x)`, at every depth (`relabelMatches`). */
+function relabelMatches(f: (x: string) => string, ms: Match[]): Match[] {
+    return ms.map(m => ({
+        unknown: { ...m.unknown, name: f(m.unknown.name) },
+        conditions: m.conditions.map(c => isPath(c) ? { ...c, labelRight: f(c.labelRight) } : { ...c, matches: relabelMatches(f, c.matches) })
+    }));
+}
+
 /**
  * Move every condition on a given onto a new first match, bound to the first
  * given that has a condition. An existential condition does not read the match
  * it is written on, so one match serves every given's conditions. Its label is
  * the first of `given`, `given2`, `given3`, ... that the specification does
- * not name (`givenConditionsLabel`). Proven to keep what a replica reads
- * (`read_reduceGivenConditions`).
+ * not name (`givenConditionsLabel`). The matches name the new match where they
+ * named that given (`substLabel`), so its conditions guard them
+ * (jinaga-spec#165, T18); the moved conditions and the projection still name
+ * the given. Proven to keep what a replica reads (`read_reduceGivenConditions`).
  */
 export function reduceGivenConditions(specification: Specification): Specification {
     const first = specification.given.find(g => (g.conditions ?? []).length > 0);
@@ -311,7 +321,7 @@ export function reduceGivenConditions(specification: Specification): Specificati
                 unknown: { name: label, type: first.label.type },
                 conditions: [{ type: "path", rolesLeft: [], labelRight: first.label.name, rolesRight: [] }, ...conditions]
             },
-            ...specification.matches
+            ...relabelMatches(l => l === first.label.name ? label : l, specification.matches)
         ],
         projection: specification.projection
     };

@@ -186,20 +186,28 @@ def sameSet [BEq α] (a b : List α) : Bool :=
 
 /-- A graph as a replicator holds it: each fact points only to facts saved
 before it, so the predecessors of a fact are a small part of the graph. The
-first facts are of the givens' types, so the givens have successors. -/
-def genAcyclicGraph (s : Specification) (size : Nat) : Gen Graph := do
+first facts are of the givens' types, so the givens have successors. Each
+role is filled with chance `edge`. With `rich`, the first facts take each of
+the types in turn, givens' first, and a role is filled twice with chance 1/4,
+so that grants and their partners meet (the cut G screen). -/
+def genAcyclicGraph (s : Specification) (size : Nat) (edge : Nat × Nat := (2, 3)) (rich : Bool := false) :
+    Gen Graph := do
   let types := (s.given.map (·.type) ++ typesInMatches s.matchList).eraseDups
   let roles := (rolesInMatches s.matchList).eraseDups
   let types := if types.isEmpty then ["T"] else types
   let mut facts : Graph := []
   for i in [0:size] do
-    let type ← match s.given[i]? with | some l => pure l.type | none => pick types
+    let type ← if rich then do
+        let r ← pick types
+        pure (if i < types.length then types[i]! else r)
+      else match s.given[i]? with | some l => pure l.type | none => pick types
     let mut preds : List (Name × Nat) := []
     for role in roles do
-      if ← chance 2 3 then
+      if ← chance edge.1 edge.2 then
         let targets := (facts.filter (·.type == role.predecessorType)).map (·.id)
         if !targets.isEmpty then
           preds := (role.name, ← pick targets) :: preds
+          if rich then if ← chance 1 4 then preds := (role.name, ← pick targets) :: preds
     facts := facts ++ [{ id := i, type := type, predecessors := preds }]
   return facts
 
@@ -213,8 +221,9 @@ def feedTypes : List Name := ["A", "B", "C"]
 
 def toRole (type : Name) : Role := role type.toLower type
 
-partial def genSuccessor (maxDepth : Nat) (scope : List (Name × Name)) (name : Name) (depth : Nat) : Gen Match := do
-  let type ← pick feedTypes
+partial def genSuccessor (maxDepth : Nat) (scope : List (Name × Name)) (name : Name) (depth : Nat)
+    (types : List Name := feedTypes) : Gen Match := do
+  let type ← pick types
   let (parent, parentType) ← pick scope
   let mut conditions := [path [toRole parentType] parent]
   -- Sometimes a second path condition, joining another label in scope.
@@ -223,7 +232,7 @@ partial def genSuccessor (maxDepth : Nat) (scope : List (Name × Name)) (name : 
     conditions := conditions ++ [path [toRole otherType] other]
   for _ in [0:(← below 3)] do
     if depth < maxDepth then
-      let inner ← genSuccessor maxDepth ((name, type) :: scope) s!"e{← fresh}" (depth + 1)
+      let inner ← genSuccessor maxDepth ((name, type) :: scope) s!"e{← fresh}" (depth + 1) types
       conditions := conditions ++ [if ← chance 1 3 then exists' [inner] else notExists [inner]]
   return .mk { name := name, type := type } conditions
 
@@ -280,6 +289,23 @@ def genFeedGraph (s : Specification) (size : Nat) : Gen Graph := do
         preds := (target.type.toLower, target.id) :: preds
     facts := facts ++ [{ id := i, type := type, predecessors := preds }]
   return facts
+
+/-- A specification with two or three givens and matches of six types, each
+going on from a given or an earlier match: memberships, plans and products
+over the givens, where grants arise (jinaga-spec#165, T18). -/
+def genGrantSpec : Gen Specification := do
+  let types := ["A", "B", "C", "D", "E", "F"]
+  let given := [("p1", "R"), ("p2", "Q")] ++ (if ← chance 1 3 then [("p3", "S")] else [])
+  let mut scope := given
+  let mut matchList := []
+  for i in [0:(← below 3) + 2] do
+    let m ← genSuccessor 2 scope s!"u{i + 1}" 0 types
+    matchList := matchList ++ [m]
+    scope := scope ++ [(m.unknown.name, m.unknown.type)]
+  let labels := matchList.map (·.unknown.name)
+  let s : Specification := { given := givens given, matchList := matchList, projection := .composite (labels.map fun l => .fact l l) }
+  if ← chance 1 3 then return { s with projection := ← genChildProjection scope labels 0 }
+  return s
 
 /-- A result, as a string that does not depend on the order of the results of
 its child specifications, or on repeated ones, at any depth. -/

@@ -26,6 +26,16 @@ theorem level_append (a b : List Match) : level (a ++ b) = level a ++ level b :=
 theorem negativesOf_append (a b : List Match) : negativesOf (a ++ b) = negativesOf a ++ negativesOf b := by
   simp [negativesOf, flatten_append]
 
+/-- A map of lists of matches that sends `++` to `++` (`level`, `negativesOf`,
+`flatten`) keeps a sublist a sublist. -/
+theorem sublist_of_append_hom {β : Type} {f : List Match → List β} (hf : ∀ a b, f (a ++ b) = f a ++ f b)
+    {a b : List Match} (h : a.Sublist b) : (f a).Sublist (f b) := by
+  induction h with
+  | slnil => exact .refl _
+  | @cons l1 l2 x _ ih => rw [show x :: l2 = [x] ++ l2 from rfl, hf]; exact ih.trans (List.sublist_append_right _ _)
+  | @cons_cons l1 l2 x _ ih =>
+    rw [show x :: l1 = [x] ++ l1 from rfl, show x :: l2 = [x] ++ l2 from rfl, hf, hf]; exact ih.append_left _
+
 /-- One step of the walk of a unit's negative conditions, any cut. -/
 theorem negFeeds_cons (dep : Cutting) (k : List Match → List (List Match)) (c : Cut) (Q ns : List Match)
     (rest : List (List Match)) :

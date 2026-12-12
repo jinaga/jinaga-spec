@@ -173,15 +173,15 @@ theorem trips_corr {ms ms' : List Match} {S S' : List Name} (h : Corr RM ms ms')
 
 /-! ## A condition's dependencies are walked before it -/
 
-theorem needed_sub {m x : Match} : ∀ {pre : List Match}, x ∈ needed m pre → x ∈ pre
-  | [], h => by simp [needed] at h
-  | y :: pre, h => by
-    change x ∈ (if _ then y :: needed m pre else needed m pre) at h
-    split at h
-    · rcases List.mem_cons.1 h with rfl | h
-      · exact .head _
-      · exact .tail _ (needed_sub h)
-    · exact .tail _ (needed_sub h)
+theorem needed_sublist {m : Match} : ∀ pre : List Match, (needed m pre).Sublist pre
+  | [] => by simp [needed]
+  | h :: t => by
+    change (if _ then h :: needed m t else needed m t).Sublist _
+    split
+    · exact (needed_sublist t).cons_cons h
+    · exact (needed_sublist t).cons h
+
+theorem needed_sub {m x : Match} {pre : List Match} (h : x ∈ needed m pre) : x ∈ pre := (needed_sublist pre).subset h
 
 /-- No entry depends on the match of an entry at or after it. -/
 def PrecP (L : List (Match × List Name)) : Prop :=

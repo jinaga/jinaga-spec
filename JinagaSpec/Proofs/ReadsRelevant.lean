@@ -1,6 +1,4 @@
-import JinagaSpec.Proofs.Serve
-import JinagaSpec.Proofs.DependentFeeds
-import JinagaSpec.Proofs.PlaceGivens
+import JinagaSpec.Proofs.Monotone
 
 /-!
 # T3: a read adds nothing (jinaga-spec#88, #165 T15)
@@ -10,8 +8,8 @@ store that holds every tupled fact and its givens what it reads on the whole
 store. The read's feeds are cut from its feed form (`Specification.feedForm`:
 placed onto its givens, renamed apart, collapsed), and that form reads what
 the specification reads (`placeGivens_reads`, `Specification.collapsed_reads`),
-so the dependent cut's cover (`dependentFeeds_cover_renamed`, T8) carries to
-the specification as written.
+so the dependent cut's cover carries to the specification as written
+(`Specification.feedForm_cover`).
 -/
 namespace JinagaSpec
 
@@ -26,14 +24,8 @@ theorem reads_relevant {P : Policy} {p : Proof} {u : Option User} {H B : Graph} 
     (hgiv : ∀ l ∈ p.spec.given, H.has (p.spec.bindGivens p.givens) l = true)
     (hrel : ∀ x, P.Tupled (H ++ B) u x → Outside B x) :
     ∀ r, p.spec.Reads H (p.spec.bindGivens p.givens) r ↔ p.spec.Reads (H ++ B) (p.spec.bindGivens p.givens) r := by
-  intro r
   obtain ⟨-, hwf, -, hr, -⟩ := p.bound_iff.mp hb
-  have hwfp := wellFormed_placeGivens_descendants hwf
-  have hrp := rooted_placeGivens_descendants hr
-  rw [← placeGivens_reads hwf, ← placeGivens_reads hwf, ← Specification.collapsed_reads hwfp,
-    ← Specification.collapsed_reads hwfp]
-  refine dependentFeeds_cover_renamed (Specification.collapsed_wellFormed hwfp) (Specification.collapsed_rooted hrp) hf
-    henv (by rwa [← Specification.feedForm, Specification.feedForm_given]) (fun id hid => hrel id ?_) r
+  refine p.spec.feedForm_cover hwf hr hf henv hgiv fun id hid => hrel id ?_
   obtain ⟨f, hf', hid⟩ := List.mem_flatMap.mp hid
   obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid
   simp only [Policy.distributes, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, Proof.feeds, List.mem_map,

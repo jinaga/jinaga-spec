@@ -24,11 +24,11 @@
      "givens": [100],
      "expected": {"tuples": [], "status": 200, "code": "ok"}},
     {"text":
-     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n}\n",
+     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n    d: Document [\n        d->owner: Jinaga.User = given\n    ]\n}\n",
      "givens": [100],
      "expected": {"tuples": [[100, 14]], "status": 200, "code": "ok"}},
     {"text":
-     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n}\n",
+     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n    d: Document [\n        d->owner: Jinaga.User = given\n    ]\n}\n",
      "givens": [100],
      "expected": {"tuples": [], "status": 200, "code": "ok"}}],
    "expected":
@@ -42,11 +42,11 @@
      "givens": [100],
      "expected": {"tuples": [[100, 50]], "status": 200, "code": "ok"}},
     {"text":
-     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n}\n",
+     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n    d: Document [\n        d->owner: Jinaga.User = given\n    ]\n}\n",
      "givens": [100],
      "expected": {"tuples": [], "status": 200, "code": "ok"}},
     {"text":
-     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n}\n",
+     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n    d: Document [\n        d->owner: Jinaga.User = given\n    ]\n}\n",
      "givens": [100],
      "expected": {"tuples": [], "status": 200, "code": "ok"}}],
    "expected": {"status": 200, "results": [], "code": "ok"}},
@@ -59,11 +59,11 @@
      "givens": [100],
      "expected": {"tuples": [[100, 50]], "status": 200, "code": "ok"}},
     {"text":
-     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n}\n",
+     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n    d: Document [\n        d->owner: Jinaga.User = given\n    ]\n}\n",
      "givens": [100],
      "expected": {"tuples": [], "status": 200, "code": "ok"}},
     {"text":
-     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n}\n",
+     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n    d: Document [\n        d->owner: Jinaga.User = given\n    ]\n}\n",
      "givens": [100],
      "expected": {"tuples": [[100, 50, 51, 14]], "status": 200, "code": "ok"}}],
    "expected":
@@ -78,11 +78,11 @@
      "expected":
      {"tuples": [[100, 50], [100, 52]], "status": 200, "code": "ok"}},
     {"text":
-     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n}\n",
+     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n    d: Document [\n        d->owner: Jinaga.User = given\n    ]\n}\n",
      "givens": [100],
      "expected": {"tuples": [], "status": 200, "code": "ok"}},
     {"text":
-     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n}\n",
+     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n    d: Document [\n        d->owner: Jinaga.User = given\n    ]\n}\n",
      "givens": [100],
      "expected": {"tuples": [[100, 50, 51, 14]], "status": 200, "code": "ok"}}],
    "expected": {"status": 200, "results": [], "code": "ok"}},
@@ -93,11 +93,11 @@
      "givens": [100],
      "expected": {"status": 403, "code": "forbidden"}},
     {"text":
-     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n}\n",
+     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n        !E {\n            x: Ban [\n                x->user: Jinaga.User = u\n            ]\n        }\n    ]\n    d: Document [\n        d->owner: Jinaga.User = given\n    ]\n}\n",
      "givens": [100],
      "expected": {"status": 403, "code": "forbidden"}},
     {"text":
-     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n    d: Document [\n        d->owner: Jinaga.User = u\n    ]\n}\n",
+     "(u: Jinaga.User) {\n    given: Jinaga.User [\n        given = u\n    ]\n    x: Ban [\n        x->user: Jinaga.User = u\n    ]\n    r: Unban [\n        r->ban: Ban = x\n    ]\n    d: Document [\n        d->owner: Jinaga.User = given\n    ]\n}\n",
      "givens": [100],
      "expected": {"status": 403, "code": "forbidden"}}],
    "expected": {"status": 403, "code": "forbidden"}}],

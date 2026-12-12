@@ -19,7 +19,7 @@
 import { freeLabels, paths, place } from "./feed-builder.ts";
 import { usedGivens } from "./well-formed.ts";
 import type { Condition, Label, Match, Specification } from "./well-formed.ts";
-import { labelsIn } from "./writings.ts";
+import { labelsIn, relabelMatches } from "./writings.ts";
 
 /** The first `k` of `given`, `given2`, `given3`, ... not in `used` (`freshLabels`). */
 export function freshLabels(used: string[], k: number): string[] {
@@ -40,7 +40,14 @@ export function givenHost(given: { label: Label }[], ms: Match[], c: Condition):
 
 const sameLabel = (a: Label | undefined, b: Label) => a !== undefined && a.name === b.name && a.type === b.type;
 
-/** Each condition `givenHost` places onto a gate bound to its given (`Specification.liftGivens`). */
+/** The gate of the first link whose given is `l`, or `l` (`gateLabel`). */
+const gateLabel = (links: [Label, string][]) => (l: string): string => links.find(([g]) => g.name === l)?.[1] ?? l;
+
+/**
+ * Each condition `givenHost` places onto a gate bound to its given, and the
+ * gate named in the matches where they named its given (`Specification.liftGivens`,
+ * jinaga-spec#165 T18).
+ */
 export function liftGivens(s: Specification): Specification {
     const host = (c: Condition) => givenHost(s.given, s.matches, c);
     const lifted = s.matches.flatMap(m => m.conditions.filter(c => host(c) !== undefined));
@@ -51,7 +58,8 @@ export function liftGivens(s: Specification): Specification {
         conditions: [{ type: "path", rolesLeft: [], labelRight: g.label.name, rolesRight: [] } as Condition,
             ...lifted.filter(c => sameLabel(host(c), g.label))]
     }));
-    return { ...s, matches: [...gates, ...s.matches.map(m => ({ unknown: m.unknown, conditions: m.conditions.filter(c => host(c) === undefined) }))] };
+    const kept = s.matches.map(m => ({ unknown: m.unknown, conditions: m.conditions.filter(c => host(c) === undefined) }));
+    return { ...s, matches: [...gates, ...relabelMatches(gateLabel(onto.map((g, i) => [g.label, xs[i]])), kept)] };
 }
 
 /** The specification placed onto its givens (`Specification.placeGivens`). */

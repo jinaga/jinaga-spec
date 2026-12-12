@@ -68,7 +68,8 @@ import { randomFrom } from "./random.mts";
 
 const [portDir, nRandomS, seedS, ...corpora] = process.argv.slice(2);
 const imp = (f: string) => import(pathToFileURL(join(portDir, f)).href);
-const { buildFeeds, dependentFeedsOf, level } = await imp("feed-builder.ts");
+const { buildFeeds, dependentFeedsOf, ownFeedsOf, level } = await imp("feed-builder.ts");
+const withhold = process.env.WITHHOLD ? await imp("withhold.ts") : undefined;
 const { canonFeedsOf } = await imp("canon-order.ts");
 const { readKey, collapseSpecification } = await imp("established.ts");
 const { reduceGivenConditions } = await imp("inverse-candidates.ts");
@@ -343,7 +344,7 @@ function check(spec: any, corpus: string, source: string) {
   // DELIVER=1: only what each cut costs and delivers, on the first six writings
   // (deliver.mts); graph evaluation is exponential in a feed's length.
   if (process.env.DELIVER) {
-    ws.slice(0, 6).forEach((w, i) => compareCuts({ buildFeeds, dependentFeedsOf, evalMatches, isLinked, level }, w, Number(seedS) * 1000 + i,
+    ws.slice(0, 6).forEach((w, i) => compareCuts({ buildFeeds, dependentFeedsOf, evalMatches, isLinked, level, ownFeedsOf, withhold }, w, Number(seedS) * 1000 + i,
       tag.replace(/\+alias$/, ""), bump, maxS));
     return;
   }

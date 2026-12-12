@@ -38,7 +38,20 @@
   {"type": "Task", "predecessors": [{"role": "project", "id": 0}], "id": 3}],
  "givens": {"p": 0},
  "expected":
- {"results": [[1]],
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
+  "withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [1, 2],
+   "feeds": [1, 2],
+   "feedFormFeeds": [1, 2],
+   "dependentFeeds": [1, 2]},
+  "withholdLeak": false,
+  "withholdChecks": {"ownFeeds": true, "feeds": true, "dependentFeeds": true},
+  "results": [[1]],
   "reorderings":
   [{"text":
     "(p: Project) {\n    t: Task [\n        E {\n            c2: Comment [\n                c2->task: Task = t\n            ]\n        }\n        E {\n            c1: Comment [\n                c1->task: Task = t\n            ]\n        }\n        t->project: Project = p\n    ]\n} => t\n",
@@ -74,6 +87,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [0, 1, 2],
   "placedFeeds":
   [{"text":
     "(p: Project) {\n    t: Task [\n        t->project: Project = p\n    ]\n    c1: Comment [\n        c1->task: Task = t\n    ]\n    c2: Comment [\n        c2->task: Task = t\n    ]\n}\n",
@@ -100,6 +114,7 @@
          "labelRight": "t"}]}],
      "given":
      [{"label": {"type": "Project", "name": "p"}, "conditions": []}]}}],
+  "permitted": [0, 1, 2],
   "ownFeeds":
   [{"text":
     "(p: Project) {\n    t: Task [\n        t->project: Project = p\n    ]\n    c1: Comment [\n        c1->task: Task = t\n    ]\n    c2: Comment [\n        c2->task: Task = t\n    ]\n}\n",
@@ -127,6 +142,27 @@
      "given":
      [{"label": {"type": "Project", "name": "p"}, "conditions": []}]}}],
   "hosted": true,
+  "grantSends": [1, 2],
+  "grantFeeds":
+  [{"text":
+    "(p: Project) {\n    t: Task [\n        t->project: Project = p\n    ]\n    c1: Comment [\n        c1->task: Task = t\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Task", "name": "t"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"}]},
+      {"unknown": {"type": "Comment", "name": "c1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Task", "name": "task"}],
+         "labelRight": "t"}]}],
+     "given":
+     [{"label": {"type": "Project", "name": "p"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(p: Project) {\n    t: Task [\n        t->project: Project = p\n    ]\n    c1: Comment [\n        c1->task: Task = t\n    ]\n    c2: Comment [\n        c2->task: Task = t\n    ]\n}\n",

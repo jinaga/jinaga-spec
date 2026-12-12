@@ -33,10 +33,13 @@ theorem declared_descendant {t d : Specification} (hd : d ∈ t.descendants) :
 
 /-- **Placing onto the givens keeps each descendant declaring each label
 once**, when the givens are named once. -/
-theorem distinct_placeGivens_descendants {s : Specification} (hd : ∀ d ∈ s.descendants, DistinctLabels d)
-    (hg : (s.given.map (·.name)).Nodup) : ∀ d ∈ s.placeGivens.descendants, DistinctLabels d := by
+theorem distinct_placeGivens_descendants {s : Specification} (hw : ∀ d ∈ s.descendants, WellFormed d)
+    (hd : ∀ d ∈ s.descendants, DistinctLabels d) (hg : (s.given.map (·.name)).Nodup) :
+    ∀ d ∈ s.placeGivens.descendants, DistinctLabels d := by
   intro d h
-  obtain ⟨d', hd', hp⟩ := declared_liftGivens_descendants (t := s.place) hg d h
+  have h0 := hw _ (mem_descendants (mem_paths.mpr (.inl rfl)))
+  simp only [List.append_nil] at h0
+  obtain ⟨d', hd', hp⟩ := declared_liftGivens_descendants (t := s.place) hg (wellFormed_place h0).wellNamed d h
   obtain ⟨d'', hd'', hp'⟩ := declared_place_descendants d' hd'
   obtain ⟨hnd, hfresh, -⟩ := liftGates_spec s.place
   have h'' := hd d'' hd''
@@ -46,7 +49,7 @@ theorem distinct_placeGivens_descendants {s : Specification} (hd : ∀ d ∈ s.d
 
 /-- **Placing onto the givens keeps a read apart.** -/
 theorem Specification.Apart.placeGivens {s : Specification} (hs : s.Apart) : s.placeGivens.Apart :=
-  ⟨wellFormed_placeGivens_descendants hs.1, distinct_placeGivens_descendants hs.2.1 hs.2.2, hs.2.2⟩
+  ⟨wellFormed_placeGivens_descendants hs.1, distinct_placeGivens_descendants hs.1 hs.2.1 hs.2.2, hs.2.2⟩
 
 /-! ## Placement keeps a read hosted
 
@@ -173,7 +176,7 @@ theorem liftGivens_hosted {t : Specification} (hwf : WellFormed t) (h : Hosted t
   have := liftGivens_matchList t
   rw [hgates, hkeep] at this
   change { t with matchList := t.liftGivens.matchList } = t
-  rw [this]; rfl
+  rw [this, gateLinks, List.map_nil, gateLabel_nil, relabelMatches_id]; rfl
 
 /-- **Placing onto the givens keeps every descendant hosted**, when every
 descendant is well formed. -/

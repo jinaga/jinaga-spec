@@ -58,7 +58,20 @@
   {"type": "Note", "predecessors": [{"role": "review", "id": 7}], "id": 8}],
  "givens": {"g": 0},
  "expected":
- {"results": [],
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
+  "withholds":
+  {"ownFeeds": true,
+   "feeds": false,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [1, 2, 4, 5, 6, 7],
+   "feeds": [1, 2, 3, 4, 5, 6, 7],
+   "feedFormFeeds": [1, 2, 4, 5, 6, 7],
+   "dependentFeeds": [1, 2, 4, 5, 6, 7]},
+  "withholdLeak": false,
+  "withholdChecks": {"ownFeeds": true, "feeds": false, "dependentFeeds": true},
+  "results": [],
   "reorderings":
   [{"text":
     "(g: Group) {\n    a: Item [\n        !E {\n            y: Review [\n                !E {\n                    z1: Comment [\n                        z1->review: Review = y\n                    ]\n                    z2: Note [\n                        !E {\n                            w: Retracted [\n                                w->note: Note = z2\n                            ]\n                        }\n                        z2->review: Review = y\n                    ]\n                }\n                y->item: Item = a\n            ]\n        }\n        a->group: Group = g\n    ]\n} => a\n",
@@ -158,6 +171,7 @@
     "sameReadKeys": true,
     "reorderOf": true,
     "apart": true}],
+  "reached": [0, 1, 2, 4, 5, 6, 7],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n    y: Review [\n        y->item: Item = a\n    ]\n}\n",
@@ -267,6 +281,7 @@
              "labelRight": "z2"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "permitted": [0, 1, 2, 4, 5, 6, 7],
   "ownFeeds":
   [{"text":
     "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n    y: Review [\n        y->item: Item = a\n    ]\n}\n",
@@ -377,6 +392,116 @@
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "hosted": true,
+  "grantSends": [1, 2, 4, 5, 6, 7],
+  "grantFeeds":
+  [{"text":
+    "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n    y: Review [\n        y->item: Item = a\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Item", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Review", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    a: Item [\n        a->group: Group = g\n        !E {\n            y: Review [\n                y->item: Item = a\n            ]\n        }\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Item", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Review", "name": "y"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+             "labelRight": "a"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n    y: Review [\n        y->item: Item = a\n    ]\n    z2: Note [\n        z2->review: Review = y\n    ]\n    w: Retracted [\n        w->note: Note = z2\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Item", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Review", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Note", "name": "z2"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Review", "name": "review"}],
+         "labelRight": "y"}]},
+      {"unknown": {"type": "Retracted", "name": "w"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Note", "name": "note"}],
+         "labelRight": "z2"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n    y: Review [\n        y->item: Item = a\n    ]\n    z1: Comment [\n        z1->review: Review = y\n    ]\n    z2: Note [\n        z2->review: Review = y\n        !E {\n            w: Retracted [\n                w->note: Note = z2\n            ]\n        }\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Item", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Review", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Item", "name": "item"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Comment", "name": "z1"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Review", "name": "review"}],
+         "labelRight": "y"}]},
+      {"unknown": {"type": "Note", "name": "z2"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Review", "name": "review"}],
+         "labelRight": "y"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Retracted", "name": "w"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Note", "name": "note"}],
+             "labelRight": "z2"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(g: Group) {\n    a: Item [\n        a->group: Group = g\n    ]\n    y: Review [\n        y->item: Item = a\n    ]\n}\n",

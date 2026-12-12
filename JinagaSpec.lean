@@ -24,6 +24,7 @@ import JinagaSpec.ProductFreeCases
 import JinagaSpec.Proofs.ProductFree
 import JinagaSpec.Proofs.Place
 import JinagaSpec.Proofs.PlaceGivens
+import JinagaSpec.Proofs.Monotone
 import JinagaSpec.Proofs.ReadsRelevant
 import JinagaSpec.Proofs.FeedFormTracks
 import JinagaSpec.Proofs.CanonOrder
@@ -71,6 +72,9 @@ import JinagaSpec.Proofs.CanonKey
 import JinagaSpec.Proofs.CanonComplete
 import JinagaSpec.Proofs.Correspond
 import JinagaSpec.Serve
+import JinagaSpec.Withhold
+import JinagaSpec.Grant
+import JinagaSpec.GrantFeeds
 import JinagaSpec.Proofs.Serve
 import JinagaSpec.Proofs.Projections
 import JinagaSpec.Proofs.Page
@@ -152,6 +156,8 @@ import JinagaSpec.Proofs.ContextChainFeeds
 import JinagaSpec.Proofs.Forks
 import JinagaSpec.Proofs.DependentFeeds
 import JinagaSpec.Proofs.DependentDefer
+import JinagaSpec.Proofs.Withhold
+import JinagaSpec.Proofs.WithholdContexts
 import JinagaSpec.Proofs.PlacedForm
 import JinagaSpec.Proofs.DependentCover
 import JinagaSpec.Proofs.DependentPage

@@ -83,7 +83,20 @@
    "id": 8}],
  "givens": {"g": 0},
  "expected":
- {"results": [[6]],
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
+  "withholds":
+  {"ownFeeds": true,
+   "feeds": true,
+   "feedFormFeeds": true,
+   "dependentFeeds": true},
+  "withholdSends":
+  {"ownFeeds": [1, 2, 3, 4, 5, 6, 7, 8],
+   "feeds": [1, 2, 3, 4, 5, 6, 7, 8],
+   "feedFormFeeds": [1, 2, 3, 4, 5, 6, 7, 8],
+   "dependentFeeds": [1, 2, 3, 4, 5, 6, 7, 8]},
+  "withholdLeak": false,
+  "withholdChecks": {"ownFeeds": true, "feeds": false, "dependentFeeds": true},
+  "results": [[6]],
   "reorderings":
   [{"text":
     "(g: Group) {\n    a: Author [\n        E {\n            p: Profile [\n                p->author: Author = a\n            ]\n        }\n        a->group: Group = g\n    ]\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n        m->board: Board = b\n    ]\n    h: Hub [\n        E {\n            y: Link [\n                y->hub: Hub = h\n                y->board: Board = b\n                y->author: Author = a\n            ]\n        }\n        h->group: Group = g\n    ]\n} => m\n",
@@ -637,6 +650,7 @@
     "sameReadKeys": false,
     "reorderOf": true,
     "apart": false}],
+  "reached": [0, 1, 2, 3, 4, 5, 6, 7, 8],
   "placedFeeds":
   [{"text":
     "(g: Group) {\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n    ]\n    d: Deleted [\n        d->message: Message = m\n    ]\n}\n",
@@ -721,6 +735,7 @@
          "rolesLeft": [{"predecessorType": "Hub", "name": "hub"}],
          "labelRight": "h"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "permitted": [0, 1, 2, 3, 4, 5, 6, 7, 8],
   "ownFeeds":
   [{"text":
     "(g: Group) {\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n    ]\n    d: Deleted [\n        d->message: Message = m\n    ]\n}\n",
@@ -806,6 +821,91 @@
          "labelRight": "h"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "hosted": true,
+  "grantSends": [1, 2, 3, 4, 5, 6, 7, 8],
+  "grantFeeds":
+  [{"text":
+    "(g: Group) {\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n    ]\n    d: Deleted [\n        d->message: Message = m\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Board", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"}]},
+      {"unknown": {"type": "Deleted", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+         "labelRight": "m"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    a: Author [\n        a->group: Group = g\n    ]\n    p: Profile [\n        p->author: Author = a\n    ]\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n        !E {\n            d: Deleted [\n                d->message: Message = m\n            ]\n        }\n    ]\n    h: Hub [\n        h->group: Group = g\n    ]\n    y: Link [\n        y->author: Author = a\n        y->board: Board = b\n        y->hub: Hub = h\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Author", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Profile", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Board", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+             "labelRight": "m"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Hub", "name": "h"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Link", "name": "y"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Author", "name": "author"}],
+         "labelRight": "a"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Board", "name": "board"}],
+         "labelRight": "b"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Hub", "name": "hub"}],
+         "labelRight": "h"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(g: Group) {\n    a: Author [\n        a->group: Group = g\n    ]\n    p: Profile [\n        p->author: Author = a\n    ]\n    b: Board [\n        b->group: Group = g\n    ]\n    m: Message [\n        m->board: Board = b\n    ]\n    d: Deleted [\n        d->message: Message = m\n    ]\n}\n",

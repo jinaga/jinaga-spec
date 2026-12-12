@@ -3,6 +3,7 @@ import JinagaSpec.Proofs.Stream
 import JinagaSpec.Proofs.Derivation
 import JinagaSpec.Proofs.Main
 import JinagaSpec.Proofs.Hoist
+import JinagaSpec.Proofs.Relabel
 
 /-!
 # Conditions on a given, reduced
@@ -40,6 +41,58 @@ theorem scopedConditions_drop {x u : Name} {G : List Name} :
       · exact absurd hy hx.1
       · exact h
 
+/-! ## Naming a label by another that is bound alike -/
+
+/-- `σ` moves only labels of the scope `S`, and onto labels of `S`: a match
+that declares a label not in scope is neither moved nor moved onto. -/
+def MovesIn (σ : Name → Name) (S : List Name) : Prop := ∀ l, σ l ≠ l → l ∈ S ∧ σ l ∈ S
+
+theorem MovesIn.cons {σ : Name → Name} {S : List Name} (h : MovesIn σ S) (u : Name) : MovesIn σ (u :: S) :=
+  fun l hl => ⟨.tail _ (h l hl).1, .tail _ (h l hl).2⟩
+
+/-- Binding a label not in scope keeps each label bound as its image. -/
+theorem bind_invisible {σ : Name → Name} {S : List Name} (hm : MovesIn σ S) {u : Name} (hu : u ∉ S) {e : Env}
+    (he : ∀ l, e (σ l) = e l) (f : FactId) : ∀ l, (e.bind u f) (σ l) = (e.bind u f) l := fun l => by
+  by_cases hl : σ l = l
+  · rw [hl]
+  obtain ⟨h1, h2⟩ := hm l hl
+  have : l ≠ u := fun h => hu (h ▸ h1)
+  have : σ l ≠ u := fun h => hu (h ▸ h2)
+  simp [Env.bind, *]
+
+mutual
+  /-- **Naming a label by another bound alike changes no solution**, of
+  matches that declare no label in scope. -/
+  theorem evalMatches_subst (gr : Graph) (σ : Name → Name) : ∀ (S : List Name) (ms : List Match) (e : Env),
+      WellNamedMatches S ms → MovesIn σ S → (∀ l, e (σ l) = e l) →
+      evalMatches gr e (relabelMatches σ ms) = evalMatches gr e ms
+    | _, [], _, _, _, _ => by simp [relabelMatches]
+    | S, .mk u cs :: rest, e, ⟨hu, _, hwc, hwr⟩, hm, he => by
+      have hσu : σ u.name = u.name := Decidable.byContradiction fun h => hu (hm _ h).1
+      simp only [relabelMatches, evalMatches, hσu]
+      refine congrArg (fun F => List.flatMap F _) (funext fun f => ?_)
+      have he' := bind_invisible hm hu he f.id
+      rw [allHold_subst gr σ _ cs _ u.name hwc (hm.cons _) he', evalMatches_subst gr σ _ rest _ hwr (hm.cons _) he']
+
+  theorem allHold_subst (gr : Graph) (σ : Name → Name) : ∀ (S : List Name) (cs : List Condition) (e : Env) (u : Name),
+      WellNamedConditions S cs → MovesIn σ S → (∀ l, e (σ l) = e l) →
+      allHold gr e u (relabelConditions σ cs) = allHold gr e u cs
+    | _, [], _, _, _, _, _ => by simp [relabelConditions, allHold]
+    | S, .path pc :: cs, e, u, ⟨_, hw⟩, hm, he => by
+      simp only [relabelConditions, allHold, holds, PathCondition.holds, he, allHold_subst gr σ S cs e u hw hm he]
+    | S, .existential b ms :: cs, e, u, ⟨hw1, hw⟩, hm, he => by
+      simp only [relabelConditions, allHold, holds, evalMatches_subst gr σ S ms e hw1 hm he,
+        allHold_subst gr σ S cs e u hw hm he]
+end
+
+/-- A path condition that walks no role holds only of the fact it names. -/
+theorem holds_identity {gr : Graph} {e : Env} {u l : Name}
+    (h : PathCondition.holds gr e u { rolesLeft := [], labelRight := l, rolesRight := [] } = true) : e u = e l := by
+  unfold PathCondition.holds at h
+  split at h
+  · simp_all [Graph.walk]
+  · simp at h
+
 /-- **Reducing conditions on a given keeps what a replica reads.** -/
 theorem read_reduceGivenConditions (c : ConditionedSpecification) (x : Name)
     (hwf : WellFormed (reduceGivenConditions x c))
@@ -69,9 +122,55 @@ theorem read_reduceGivenConditions (c : ConditionedSpecification) (x : Name)
     have hxG : x ∉ G := hwn.1
     have hg0G : g0.name ∈ G := List.mem_map.mpr ⟨_, hmem, rfl⟩
     have hxg0 : g0.name ≠ x := fun h => hxG (h ▸ hg0G)
-    have hmsG : ScopedMatches G c.matchList :=
-      scopedMatches_shrink _ (x :: G) G hms fun y hy hyx =>
-        (List.mem_cons.mp hyx).resolve_left fun h => hxm (h ▸ hy)
+    -- The matches name the gate where they named `g0`; naming `g0` back recovers them.
+    let σ' : Name → Name := fun l => if l = x then g0.name else l
+    have hwnR := hwn.2.2.2
+    have hdecl : declaredMatches (relabelMatches (substLabel g0.name x) c.matchList) =
+        (declaredMatches c.matchList).map (substLabel g0.name x) := by
+      rw [relabelMatches_eq, declaredMatches_relabel]
+    have hxd : x ∉ declaredMatches c.matchList := fun h => by
+      have := wellNamed_declared _ _ hwnR (if x = g0.name then x else x)
+        (by rw [hdecl]; exact List.mem_map.2 ⟨x, h, rfl⟩)
+      simp at this
+    have hback : relabelMatches σ' (relabelMatches (substLabel g0.name x) c.matchList) =
+        c.matchList := by
+      rw [relabelMatches_relabel (h := id) _ fun y hy => ?_, relabelMatches_id]
+      have hyx : y ≠ x := fun e => by
+        rcases List.mem_append.1 hy with h | h
+        · exact hxd (e ▸ by rwa [declaredInMatches_eq] at h)
+        · exact hxm (e ▸ h)
+      simp only [σ', id, substLabel]; split <;> simp_all
+    have hmv : MovesIn σ' (x :: G) := fun l hl => by
+      by_cases h : l = x
+      · subst h; simp only [σ', ite_true]; exact ⟨.head _, .tail _ hg0G⟩
+      · simp [σ', h] at hl
+    have hevr : ∀ e : Env, e x = e g0.name →
+        evalMatches g e (relabelMatches (substLabel g0.name x) c.matchList) =
+          evalMatches g e c.matchList := fun e he => by
+      conv => rhs; rw [← hback]
+      exact (evalMatches_subst g σ' _ _ e hwnR hmv fun l => by simp only [σ']; split <;> simp_all).symm
+    have hmsG : ScopedMatches G c.matchList := by
+      have h := scopedMatches_relabel (f := σ') hms
+      rw [hback] at h
+      refine scopedMatches_shrink _ _ G h fun y hy hyS => ?_
+      simp only [List.map_cons, σ', ite_true, List.mem_cons] at hyS
+      rcases hyS with rfl | hyS
+      · exact hg0G
+      · obtain ⟨z, hz, e⟩ := List.mem_map.1 hyS
+        by_cases hzx : z = x
+        · exact absurd (hzx ▸ hz) hxG
+        · simp only [hzx, ite_false] at e; exact e ▸ hz
+    have hnames : (relabelMatches (substLabel g0.name x) c.matchList).map (·.unknown.name) =
+        c.matchList.map (·.unknown.name) := by
+      have := names_relabel (σ := substLabel g0.name x) c.matchList
+      simp only [names] at this
+      rw [relabelMatches_eq, this]
+      conv => rhs; rw [← List.map_id (c.matchList.map _)]
+      refine List.map_congr_left fun z hz => ?_
+      simp only [id, substLabel, ite_eq_right_iff]; intro e; subst e
+      exact (wellNamed_declared _ _ hwnR x
+        (by rw [hdecl]; exact List.mem_map.2 ⟨_, (names_sublist _).subset hz, by simp [substLabel]⟩)
+        (.head _)).elim
     have hcondsG : ScopedConditions (g0.name :: G) G c.conditions := scopedConditions_drop _ hconds hxc
     have hL : ∀ y ∈ c.projection.labels, y ∈ G ++ c.matchList.map (·.unknown.name) := by
       intro y hy
@@ -79,7 +178,7 @@ theorem read_reduceGivenConditions (c : ConditionedSpecification) (x : Name)
       · exact List.mem_append_left _ h
       · rcases List.mem_cons.mp h with rfl | h
         · exact absurd hy hxp
-        · exact List.mem_append_right _ h
+        · exact List.mem_append_right _ (hnames ▸ h)
     have hagree : ∀ v, Agree (g0.name :: G) (env.bind x v) env := fun v y hy => by
       have : y ∈ G := (List.mem_cons.mp hy).elim (· ▸ hg0G) id
       simp [Env.bind, show y ≠ x from fun h => hxG (h ▸ this)]
@@ -108,12 +207,14 @@ theorem read_reduceGivenConditions (c : ConditionedSpecification) (x : Name)
     · rintro ⟨e, he, rfl⟩
       obtain ⟨f', -, -, hall, hrest⟩ := mem_evalMatches_cons.mp he
       simp only [allHold, Bool.and_eq_true, hguard] at hall
+      rw [hevr _ (holds_identity (by simpa [holds] using hall.1))] at hrest
       simpa [hall.2] using (hrows _ _).mp ⟨e, hrest, rfl⟩
     · intro h
       rcases (Bool.eq_false_or_eq_true (c.conditionsHold g env)).symm with hc | hc
       · simp [hc] at h
       simp only [hc, ite_true, List.mem_map] at h
       obtain ⟨e, he, hr⟩ := (hrows f.id r).mpr h
+      rw [← hevr _ (by simp [Env.bind, hxg0, hid0, hfid])] at he
       refine ⟨e, mem_evalMatches_cons.mpr ⟨f, Graph.mem_of_factOf_eq_some hf, hft, ?_, he⟩, hr⟩
       simp [allHold, hguard, hc, holds, PathCondition.holds, Env.bind, hxg0, hid0, hfid, Graph.walk]
 

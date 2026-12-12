@@ -106,8 +106,10 @@ theorem Specification.liftGivens_tracks {t d : Specification} (hwf : WellFormed 
     fun g env hall => ?_⟩
   · simp only [names, List.map_append, List.mem_append] at hn ⊢
     refine hn.imp_left fun hn => ?_
-    simp only [Specification.liftGivens, List.map_append, List.map_map, List.mem_append]
-    exact .inr (by simpa [Function.comp_def] using hn)
+    rw [liftGivens_matchList, List.map_append, List.mem_append]
+    show _ ∨ _ ∈ names _
+    rw [names_relabel_fixed (gateLabel_fixes _ (given_not_declared hwf.wellNamed)), names_keepConditions]
+    exact .inr hn
   obtain ⟨bs, n, hfresh, hn, -, he⟩ := evalMatches_liftGivens hwf env hall
   have hlab : ∀ y ∈ bs.map (·.1), ∀ z ∈ names (t.matchList ++ x.1), y ≠ z := fun y hy z hz hyz => by
     refine hfresh y hy (mem_labels.mpr ?_)

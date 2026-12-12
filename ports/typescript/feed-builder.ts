@@ -61,7 +61,7 @@ export const negatives = (m: Match): Match[][] =>
  * match that holds it. What remains on each match is its path conditions and
  * its negative conditions.
  */
-function flatten(matches: Match[]): Match[] {
+export function flatten(matches: Match[]): Match[] {
     return matches.flatMap(m => [
         { unknown: m.unknown, conditions: m.conditions.filter(c => isPath(c) || !c.exists) },
         ...flatten(m.conditions.flatMap(c => c.type === "existential" && c.exists ? c.matches : []))
@@ -80,12 +80,12 @@ export const negativesOf = (matches: Match[]): Match[][] => flatten(matches).fla
  * Add a condition to the last match of the feed. Every label a filter names is
  * bound by then.
  */
-function addLast(condition: Condition, feed: Match[]): Match[] {
+export function addLast(condition: Condition, feed: Match[]): Match[] {
     return feed.map((m, i) => i === feed.length - 1 ? { ...m, conditions: [...m.conditions, condition] } : m);
 }
 
 /** Some match of the partial feed walks a successor edge (`walksSuccessor`). */
-const walksSuccessor = (ms: Match[]): boolean =>
+export const walksSuccessor = (ms: Match[]): boolean =>
     ms.some(m => m.conditions.some(c => isPath(c) && c.rolesLeft.length > 0));
 
 /**
@@ -140,7 +140,7 @@ const prior = (outer: string[], before: Match[], matches: Match[]): string[][] =
  * the label of the match it is written on and the labels of the matches whose
  * conditions every writing walks before it (`holdersOf`).
  */
-const holdersOf = (matches: Match[]): [string, string[]][] => {
+export const holdersOf = (matches: Match[]): [string, string[]][] => {
     const fl = flatten(matches), es = prior([], [], matches);
     return fl.flatMap((x, i) => negatives(x).map(() => [x.unknown.name, es[i]] as [string, string[]]));
 };
@@ -156,7 +156,7 @@ const holdersOf = (matches: Match[]): [string, string[]][] => {
  * added.
  */
 type State = [string, Match[], Match[] | undefined];
-type Cut = { holders: [string, string[]][]; states: State[]; host: Match; baseOf: (seed: Match) => Match[] };
+export type Cut = { holders: [string, string[]][]; states: State[]; host: Match; baseOf: (seed: Match) => Match[] };
 
 /** A condition's state, on what an excluding feed holds so far (`Cut.state`). */
 const cutState = (feed: Match[], [, ns, restored]: State): Match[] =>
@@ -175,7 +175,7 @@ const cutHeld = (c: Cut): State[] => {
 const cutFeedAt = (c: Cut, seed: Match): Match[] => cutHeld(c).reduce(cutState, c.baseOf(seed));
 
 /** Cut at what the condition depends on: everything the unit needs (`Cut.feed`). */
-const cutFeed = (c: Cut): Match[] => cutFeedAt(c, c.host);
+export const cutFeed = (c: Cut): Match[] => cutFeedAt(c, c.host);
 
 /**
  * The unit `m` as an excluding feed at one of its conditions holds it, cut at
@@ -196,7 +196,7 @@ const cutOwnFeed = (c: Cut, N: Match[]): Match[] =>
     cutFeedAt(c, cutSeed(c.host, [N, ...cutHeld(c).map(([, ns]) => ns)]));
 
 /** The cut after the next condition, in the state `restored` (`Cut.next`). */
-const cutNext = (c: Cut, ns: Match[], restored: Match[] | undefined): Cut =>
+export const cutNext = (c: Cut, ns: Match[], restored: Match[] | undefined): Cut =>
     ({ ...c, holders: c.holders.slice(1), states: [...c.states, [(c.holders[0] ?? ["", []])[0], ns, restored]] });
 
 /**
