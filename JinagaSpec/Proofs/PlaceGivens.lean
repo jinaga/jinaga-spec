@@ -404,7 +404,7 @@ theorem gateLabel_moves {S : List Name} : ∀ {links : List (Label × Name)}, (�
 theorem gateLabel_off {y : Name} : ∀ {links : List (Label × Name)}, (∀ p ∈ links, p.1.name ≠ y) → gateLabel links y = y
   | [], _ => rfl
   | (l, x) :: links, h => by
-    simp only [gateLabel]; rw [if_neg fun e => h _ (.head _) e.symm]; exact gateLabel_off fun p hp => h p (.tail _ hp)
+    simp only [gateLabel]; rw [ite_eq_right fun e => h _ (.head _) e.symm]; exact gateLabel_off fun p hp => h p (.tail _ hp)
 
 theorem gateLabel_nil : gateLabel [] = id := rfl
 
@@ -834,7 +834,7 @@ theorem wellFormed_liftGivens_descendants {t : Specification} (h : ∀ d ∈ t.d
         obtain ⟨g, hg, rfl⟩ := List.mem_map.1 hq
         refine ⟨hsub _ (List.mem_map_of_mem ((hgs g hg).1)), ?_⟩
         rw [scopeAfter_eq, names_gatesOf]; exact List.mem_append_left _ (List.mem_reverse.2 (List.mem_map_of_mem hg))
-    · simp only [scopeAfter_eq, names_relabel_fixed hfix, liftGivens_given, List.mem_append] at hy ⊢
+    · simp only [scopeAfter_eq, liftGivens_given, List.mem_append] at hy ⊢
       exact hy.imp_right .inr
   · rw [liftGivens_matchList, List.append_assoc, wellNamedMatches_append]
     refine ⟨g2, wellNamedMatches_widen _ _ _ (fun y hy => ?_) (wellNamedMatches_append.mpr

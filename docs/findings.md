@@ -8385,16 +8385,17 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   forms a product with, nor by a condition inside a positive condition. So
   a partner's or an item's own negative condition opens a path around an
   excluded row's guard, and production (the dependent cut of the placed
-  form) sends its facts:
-  - `withhold-product-deleted-document`: edge 2 with a deletion on the
-    document; the feed {p, d, y} sends the project, the document and its
+  form) sent its facts on four vectors. Two remain open until G is
+  production (T18b); fix A, below, closed the other two:
+  - `withhold-product-deleted-document` (open): edge 2 with a deletion on
+    the document; the feed {p, d, y} sends the project, the document and its
     deletion, `[2, 5, 6]`, whether the membership is revoked or absent, in
     either writing;
-  - `withhold-frozen-group`: the freeze is lifted onto a gate; {d, x} sends
-    the document and its removal, `[3, 4]`;
-  - `withhold-closed-group-item`: a given condition, reduced; {i, x} sends
-    the item and its removal, `[2, 3]`;
-  - `withhold-revoked-grant-on-the-match`: a document's grant revoked
+  - `withhold-frozen-group` (closed by fix A, now `[0, 2]`): the freeze is
+    lifted onto a gate; {d, x} sent the document and its removal, `[3, 4]`;
+  - `withhold-closed-group-item` (closed by fix A, now `[0, 1]`): a given
+    condition, reduced; {i, x} sent the item and its removal, `[2, 3]`;
+  - `withhold-revoked-grant-on-the-match` (open): a document's grant revoked
     inside a positive condition; {d, a, x} sends `[2, 3, 5]` (jinaga.js
     also sends the revocation).
   Each vector is marked `withholdLeak`, and `check-feeds mutants` asserts

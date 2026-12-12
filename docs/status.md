@@ -18,7 +18,8 @@ last checked; check the issue before acting on one.
      cut W) is ruled out.
   2. *Distribution.* Distribution rules are enforced, so a client never
      receives details of entities it is not permitted to receive. Withholding
-     is enforced through the rule side.
+     will be enforced through the rule side (T18b); it is not implemented
+     yet.
   3. *Purge.* Purged facts are not in feeds (T19, its own branch).
   4. *Minimal sharing.* Share only what 1 to 3 need. A read-side send beyond
      what a withholding rule permits is a load matter, measured and
@@ -32,16 +33,19 @@ last checked; check the issue before acting on one.
   match's grants and what they need, each with its own negative conditions
   (`Specification.permitted`); cut G sends an excluding feed with the same
   grants beside its unit (`grantFeeds`, `GrantFeeds.lean`). For the app
-  developer: *a grant travels with what it grants*. A document's deletion is
-  sent only to a reader whose membership lets them see the document.
+  developer: *a grant travels with what it grants*. Once G is production
+  (T18b), a document's deletion will be sent only to a reader whose
+  membership lets them see the document. Today production fails
+  `withholdsP` on the four grant and deleted-document vectors.
   - *Pure products.* When two matches each join a given the other does not,
     the one written first is the grant. For the developer: *write the match
     that grants access first.* Written the other way round, the document
     becomes the membership's grant and its deletion is permitted with no
     membership (`grant-pure-product-document-first`).
-  - *The rule-side exception.* A rule's feed may be a product (join two
-    givens with nothing between them) only because it carries a grant;
-    every other product stays refused. This is the unrestricted exception,
+  - *The rule-side exception.* A rule's feed will be allowed to be a
+    product (join two givens with nothing between them) only because it
+    carries a grant; every other product stays refused. Not implemented
+    yet (T18b). This is the unrestricted exception,
     chosen because it is the simplest to explain. Measured: 1 established
     feed, 5 rules (11 feeds) of probe C and 15 rules (37 feeds) of the rule
     family become grant products.
@@ -52,6 +56,11 @@ last checked; check the issue before acting on one.
     (`withhold-revoked-grant-on-the-match`) is part of the unit, not a
     partner, so neither P nor G withholds there; negatives below depth 2
     keep the existing rule.
+- **Some previously allowed specifications may be rejected** (decided by
+  the user 2026-12-12, jinaga-spec#165 T18): "We must also accept that we
+  might need to reject some specifications that were previously allowed."
+  It applies to T18b, which makes cut G production and implements the rule
+  side for grants.
 - **Isomorphism is canonical labelling, with no arbitrary limits** (decided
   by the maintainer 2026-12-05). Implementations use a nauty-class algorithm
   (colour refinement, individualization and refinement, invariant and
