@@ -434,6 +434,15 @@ structure DepMutant where
   each with the states of its conditions: the partners' negatives guard the
   witnesses, symmetrically (T18, cut B'). -/
   keepsPartners : Bool := false
+  /-- Cut G (`Cutting.grant`) with the form's grant context: each cut taken
+  at its unit naming its grants written before it. -/
+  grant : Option GrantCtx := none
+  /-- With `grant`, the matches before the unit name their own grants too
+  (`Cutting.hostsOf`), so a cut that keeps a match keeps its grants. -/
+  grantHosts : Bool := true
+  /-- With `grant`, T18's screened form instead: the unit's grant closure
+  after the cut, each grant with its negative conditions' levels as filters. -/
+  grantFilters : Bool := false
 
 /-- The mutant a level below the top is cut with. -/
 def DepMutant.below (mu : DepMutant) : DepMutant := if mu.topOnly then { mu with dependent := false } else mu
@@ -465,12 +474,17 @@ def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) (after
   if mu.keepsPartners then ⟨holdersOf [m], [], m, fun _ =>
     X ++ P.filter (fun x => (declaredMatches before).contains x.unknown.name) ++ level [m] ++ (flatten after).map Match.withFilters⟩ else
   if mu.wholeLevel then ⟨(holdersOf [m]).map fun (h, _) => (h, []), [], m, fun _ => X ++ level (before ++ m :: after)⟩ else
-  let ns := fun seed => if mu.keepsBefore then before else if mu.transitive then needed seed before else before.filter seed.needs
+  let (host, hosts, extra) := match mu.grant with
+    | none => (m, before, [])
+    | some k => if mu.grantFilters then (m, before, (flatten (k.closure (before ++ m :: after) m)).map Match.withFilters) else
+        (m.withGrants (k.grants (before ++ [m]) m),
+          if mu.grantHosts then before.mapIdx (fun i (x : Match) => x.withGrants (k.grants (before.take i ++ [x]) x)) else before, [])
+  let ns := fun seed => if mu.keepsBefore then before else if mu.transitive then needed seed hosts else before.filter seed.needs
   let kept := fun seed => if mu.keepsStates then (P.filter fun x => (declaredMatches (ns seed)).contains x.unknown.name)
     else (P.filter fun x => (names (flatten (ns seed))).contains x.unknown.name).map Match.paths
   let holders := if mu.keepsNeededInUnit then holdersOf [m] else
     ((flatten [m]).zip (enclosingMatches (!mu.keepsEnclosing) [] [m])).flatMap fun (x, e) => x.negatives.map fun _ => (x.unknown.name, e)
-  ⟨holders, [], m, fun seed => X ++ kept seed ++ level [m]⟩
+  ⟨holders, [], host, fun seed => X ++ kept seed ++ level [m] ++ extra⟩
 
 /-- `Cut.ownFeed` with the rule `mu` changes. -/
 def DepMutant.ownFeed (mu : DepMutant) (c : Cut) (N : List Match) : List Match :=
@@ -527,6 +541,30 @@ def depMutants : List (String × DepMutant) := [
   ("dependent: a restoration's inner levels cut from the whole feed so far", { restoresFromWhole := true }),
   ("dependent: only the top level cut at what each condition depends on, the levels below cut as written", { topOnly := true }),
   ("dependent: keep every partner, with its states (T18, cut B')", { keepsPartners := true })]
+
+/-- The wrong cuts G (jinaga-spec#165 T18b), each with the form's grant
+context supplied by `grantWith`. -/
+def grantMutants : List (String × DepMutant) := [
+  ("grant: T18's form, each grant after the cut with its conditions' levels as filters", { grantFilters := true }),
+  ("grant: the matches before the unit without their grants (no `hostsOf`)", { grantHosts := false })]
+
+/-- Cut G of a read with the rule `mu` changes, of its placed form, as
+`Specification.grantFeeds`. -/
+def grantWith (mu : DepMutant) (s : Specification) : List Specification :=
+  let t := s.withholdForm
+  dependentWith { mu with grant := some t.grantCtx } t
+
+/-- The statements cut G is screened for that fail of the mutant `mu` on a
+feed case: P where the read passes `isGrantsBefore`, monotone cover, and the
+page. -/
+def grantCaseFails (mu : DepMutant) (c : FeedCase) : List String :=
+  let fs := grantWith mu c.spec
+  let t := c.spec.withholdForm
+  let delivered := fun G => fs.flatMap fun f => (f.tuples G c.env).flatten
+  [("P", t.isGrantsBefore && !withholdsPOn t fs c.graph c.env (fun _ => false)),
+   ("monotone", !monotoneHolds c.spec c.graph c.env delivered),
+   ("page", (pageExtras c.spec c.graph c.env (delivered c.graph)).any (!pageHolds fs c.spec c.graph c.env (delivered c.graph) ·))]
+    |>.filterMap fun (n, b) => if b then some n else none
 
 /-- The wrong own-paths cuts (jinaga-spec#165 T16), each caught as a
 dependent mutant is (`depCaseCatches`). -/
@@ -1083,6 +1121,19 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"renaming changes whether {c.name} is hosted"
   let dep ← reportMutants "dependent" <| depMutants.map fun (label, mu) =>
     (label, (cases.filter (depCaseCatches mu)).map (·.name))
+  -- Cut G (T18b): the family with only `grant` set makes `Specification.grantFeeds`, and each
+  -- wrong form fails a statement G is screened for: T18's filters break convergence on
+  -- `grant-reinstated-membership`, and dropping `hostsOf` breaks the page on `grant-kept-match`.
+  for c in cases do
+    unless (grantWith {} c.spec).map describeSpecification == c.spec.grantFeeds.map describeSpecification do
+      throw <| IO.userError s!"grantFeeds differs from the grant mutant family on {c.name}"
+  let grant ← reportMutants "grant" <| grantMutants.map fun (label, mu) =>
+    (label, (cases.filter fun c => !(grantCaseFails mu c).isEmpty).map (·.name))
+  for (label, mu, name, stmt) in [("filters", ({ grantFilters := true } : DepMutant), "grant-reinstated-membership", "monotone"),
+      ("hostsOf", { grantHosts := false }, "grant-kept-match", "page")] do
+    for c in cases.filter (·.name == name) do
+      unless (grantCaseFails mu c).contains stmt do
+        throw <| IO.userError s!"the grant mutant without {label} no longer fails {stmt} on {name}"
   -- Monotone cover is what rules out a cut whose excluding feeds guard each other (T18): cut B'
   -- keeps every partner with its states, and on `withhold-closed-group-item` a replica that held
   -- the group and the item before the closure and the removal is sent neither.
@@ -1161,7 +1212,7 @@ def mutantsOnCases : IO UInt32 := do
       (label, (cases.filter (canonWritingCatches mu)).map (·.name))
   let writing ← reportMutants "writing check" <| writingMutants.map fun (label, mu) =>
     (label, (feedCases.filter (writingCaseCatches mu)).map (·.name))
-  return max (max (max (max (max (max (max (max (max feed walk) dep) own) placed) givens) canon) canonWriting) writing) ruleSide
+  return max (max (max (max (max (max (max (max (max (max feed walk) dep) own) placed) givens) canon) canonWriting) writing) ruleSide) grant
 
 /-- Normal forms that are not canonical (jinaga-spec#104), each caught when a
 rule and the rule written again (`writtenTwice`) get different ones. -/
