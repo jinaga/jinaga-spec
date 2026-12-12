@@ -25,7 +25,8 @@
   {"type": "Comment", "predecessors": [{"role": "post", "id": 0}], "id": 2}],
  "givens": {"c": 1},
  "expected":
- {"withholds":
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
+  "withholds":
   {"ownFeeds": true,
    "feeds": true,
    "feedFormFeeds": true,
@@ -82,6 +83,7 @@
          "labelRight": "p"}]}],
      "given":
      [{"label": {"type": "Comment", "name": "c"}, "conditions": []}]}}],
+  "permitted": [0, 1, 2],
   "ownFeeds":
   [{"text":
     "(c: Comment) {\n    p: Post [\n        p = c->post: Post\n    ]\n    o: Comment [\n        o->post: Post = p\n    ]\n}\n",
@@ -103,6 +105,27 @@
      "given":
      [{"label": {"type": "Comment", "name": "c"}, "conditions": []}]}}],
   "hosted": true,
+  "grantSends": [0, 1, 2],
+  "grantFeeds":
+  [{"text":
+    "(c: Comment) {\n    p: Post [\n        p = c->post: Post\n    ]\n    o: Comment [\n        o->post: Post = p\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Post", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [{"predecessorType": "Post", "name": "post"}],
+         "rolesLeft": [],
+         "labelRight": "c"}]},
+      {"unknown": {"type": "Comment", "name": "o"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Post", "name": "post"}],
+         "labelRight": "p"}]}],
+     "given":
+     [{"label": {"type": "Comment", "name": "c"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(c: Comment) {\n    p: Post [\n        p = c->post: Post\n    ]\n    o: Comment [\n        o->post: Post = p\n    ]\n}\n",

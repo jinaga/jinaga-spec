@@ -59,7 +59,8 @@
    "id": 5}],
  "givens": {"u": 1, "p": 0},
  "expected":
- {"withholds":
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
+  "withholds":
   {"ownFeeds": true,
    "feeds": true,
    "feedFormFeeds": true,
@@ -235,6 +236,7 @@
      "given":
      [{"label": {"type": "Project", "name": "p"}, "conditions": []},
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
+  "permitted": [0, 1, 2, 3, 4, 5],
   "ownFeeds":
   [{"text":
     "(p: Project, u: User) {\n    d: Document [\n        d->project: Project = p\n    ]\n    a: Access [\n        a->document: Document = d\n        a->user: User = u\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",
@@ -348,6 +350,119 @@
      [{"label": {"type": "Project", "name": "p"}, "conditions": []},
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "hosted": true,
+  "grantSends": [2, 3, 5],
+  "grantFeeds":
+  [{"text":
+    "(p: Project, u: User) {\n    d: Document [\n        d->project: Project = p\n    ]\n    a: Access [\n        a->document: Document = d\n        a->user: User = u\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"}]},
+      {"unknown": {"type": "Access", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+         "labelRight": "u"}]},
+      {"unknown": {"type": "Deleted", "name": "x"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"}]}],
+     "given":
+     [{"label": {"type": "Project", "name": "p"}, "conditions": []},
+      {"label": {"type": "User", "name": "u"}, "conditions": []}]}},
+   {"text":
+    "(p: Project, u: User) {\n    d: Document [\n        d->project: Project = p\n    ]\n    a: Access [\n        a->document: Document = d\n        a->user: User = u\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n    ]\n    q: Revoked [\n        q->access: Access = a\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"}]},
+      {"unknown": {"type": "Access", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+         "labelRight": "u"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Revoked", "name": "q"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Access", "name": "access"}],
+         "labelRight": "a"}]}],
+     "given":
+     [{"label": {"type": "Project", "name": "p"}, "conditions": []},
+      {"label": {"type": "User", "name": "u"}, "conditions": []}]}},
+   {"text":
+    "(p: Project, u: User) {\n    d: Document [\n        d->project: Project = p\n    ]\n    a: Access [\n        a->document: Document = d\n        a->user: User = u\n        !E {\n            x: Deleted [\n                x->document: Document = d\n            ]\n        }\n        !E {\n            q: Revoked [\n                q->access: Access = a\n            ]\n        }\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"}]},
+      {"unknown": {"type": "Access", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+         "labelRight": "d"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+         "labelRight": "u"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Document", "name": "document"}],
+             "labelRight": "d"}]}],
+         "exists": false},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Revoked", "name": "q"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Access", "name": "access"}],
+             "labelRight": "a"}]}],
+         "exists": false}]}],
+     "given":
+     [{"label": {"type": "Project", "name": "p"}, "conditions": []},
+      {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(p: Project, u: User) {\n    d: Document [\n        d->project: Project = p\n    ]\n    a: Access [\n        a->document: Document = d\n        a->user: User = u\n    ]\n    x: Deleted [\n        x->document: Document = d\n    ]\n}\n",

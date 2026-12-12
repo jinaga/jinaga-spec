@@ -35,7 +35,8 @@
   {"type": "Doc", "predecessors": [{"role": "folder", "id": 1}], "id": 3}],
  "givens": {"g": 0},
  "expected":
- {"withholds":
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
+  "withholds":
   {"ownFeeds": false,
    "feeds": false,
    "feedFormFeeds": true,
@@ -189,6 +190,7 @@
          "rolesLeft": [{"predecessorType": "Folder", "name": "folder"}],
          "labelRight": "a"}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "permitted": [0, 1, 2],
   "ownFeeds":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    d: Doc [\n        d->folder: Folder = a\n    ]\n    x: Deleted [\n        x->folder: Folder = a\n    ]\n}\n",
@@ -274,6 +276,53 @@
        "labelRight": "a"}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
   "hosted": false,
+  "grantSends": [1, 2],
+  "grantFeeds":
+  [{"text":
+    "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    x: Deleted [\n        x->folder: Folder = a\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Folder", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Deleted", "name": "x"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Folder", "name": "folder"}],
+         "labelRight": "a"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n        !E {\n            x: Deleted [\n                x->folder: Folder = a\n            ]\n        }\n    ]\n    d: Doc [\n        d->folder: Folder = a\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Folder", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Deleted", "name": "x"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Folder", "name": "folder"}],
+             "labelRight": "a"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Doc", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Folder", "name": "folder"}],
+         "labelRight": "a"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(g: Group) {\n    a: Folder [\n        a->group: Group = g\n    ]\n    d: Doc [\n        d->folder: Folder = a\n    ]\n    x: Deleted [\n        x->folder: Folder = a\n    ]\n}\n",

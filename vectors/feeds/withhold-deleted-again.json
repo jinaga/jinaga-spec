@@ -46,7 +46,8 @@
   {"type": "Comment", "predecessors": [{"role": "doc", "id": 1}], "id": 5}],
  "givens": {"f": 0},
  "expected":
- {"withholds":
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
+  "withholds":
   {"ownFeeds": true,
    "feeds": true,
    "feedFormFeeds": true,
@@ -257,6 +258,7 @@
          "rolesLeft": [{"predecessorType": "Doc", "name": "doc"}],
          "labelRight": "a"}]}],
      "given": [{"label": {"type": "Folder", "name": "f"}, "conditions": []}]}}],
+  "permitted": [0, 1, 2, 3, 4, 5],
   "ownFeeds":
   [{"text":
     "(f: Folder) {\n    a: Doc [\n        a->folder: Folder = f\n    ]\n    d: Delete [\n        d->doc: Doc = a\n    ]\n}\n",
@@ -334,6 +336,83 @@
          "labelRight": "a"}]}],
      "given": [{"label": {"type": "Folder", "name": "f"}, "conditions": []}]}}],
   "hosted": true,
+  "grantSends": [1, 2, 3, 4, 5],
+  "grantFeeds":
+  [{"text":
+    "(f: Folder) {\n    a: Doc [\n        a->folder: Folder = f\n    ]\n    d: Delete [\n        d->doc: Doc = a\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Doc", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Folder", "name": "folder"}],
+         "labelRight": "f"}]},
+      {"unknown": {"type": "Delete", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Doc", "name": "doc"}],
+         "labelRight": "a"}]}],
+     "given": [{"label": {"type": "Folder", "name": "f"}, "conditions": []}]}},
+   {"text":
+    "(f: Folder) {\n    a: Doc [\n        a->folder: Folder = f\n        !E {\n            d: Delete [\n                d->doc: Doc = a\n            ]\n        }\n    ]\n    c: Comment [\n        c->doc: Doc = a\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Doc", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Folder", "name": "folder"}],
+         "labelRight": "f"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Delete", "name": "d"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Doc", "name": "doc"}],
+             "labelRight": "a"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Doc", "name": "doc"}],
+         "labelRight": "a"}]}],
+     "given": [{"label": {"type": "Folder", "name": "f"}, "conditions": []}]}},
+   {"text":
+    "(f: Folder) {\n    a: Doc [\n        a->folder: Folder = f\n    ]\n    d: Delete [\n        d->doc: Doc = a\n    ]\n    x: Restore [\n        x->delete: Delete = d\n    ]\n    c: Comment [\n        c->doc: Doc = a\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Doc", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Folder", "name": "folder"}],
+         "labelRight": "f"}]},
+      {"unknown": {"type": "Delete", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Doc", "name": "doc"}],
+         "labelRight": "a"}]},
+      {"unknown": {"type": "Restore", "name": "x"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Delete", "name": "delete"}],
+         "labelRight": "d"}]},
+      {"unknown": {"type": "Comment", "name": "c"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Doc", "name": "doc"}],
+         "labelRight": "a"}]}],
+     "given": [{"label": {"type": "Folder", "name": "f"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(f: Folder) {\n    a: Doc [\n        a->folder: Folder = f\n    ]\n    d: Delete [\n        d->doc: Doc = a\n    ]\n}\n",

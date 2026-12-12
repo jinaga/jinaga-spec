@@ -69,7 +69,8 @@
   {"type": "Block", "predecessors": [{"role": "kid", "id": 7}], "id": 9}],
  "givens": {"g": 0},
  "expected":
- {"withholds":
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
+  "withholds":
   {"ownFeeds": true,
    "feeds": true,
    "feedFormFeeds": true,
@@ -379,6 +380,7 @@
              "labelRight": "k"}]}],
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
+  "permitted": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
   "ownFeeds":
   [{"text":
     "(g: Group) {\n    q: Queue [\n        q->group: Group = g\n    ]\n    m: Message [\n        m->group: Group = g\n    ]\n    k: Kid [\n        k->message: Message = m\n    ]\n    a: Ack [\n        a->message: Message = m\n        a->queue: Queue = q\n    ]\n}\n",
@@ -504,6 +506,131 @@
          "exists": false}]}],
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "hosted": true,
+  "grantSends": [1, 2, 3, 4, 6, 7, 8, 9],
+  "grantFeeds":
+  [{"text":
+    "(g: Group) {\n    q: Queue [\n        q->group: Group = g\n    ]\n    m: Message [\n        m->group: Group = g\n    ]\n    k: Kid [\n        k->message: Message = m\n    ]\n    a: Ack [\n        a->message: Message = m\n        a->queue: Queue = q\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Queue", "name": "q"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Kid", "name": "k"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+         "labelRight": "m"}]},
+      {"unknown": {"type": "Ack", "name": "a"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+         "labelRight": "m"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Queue", "name": "queue"}],
+         "labelRight": "q"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    q: Queue [\n        q->group: Group = g\n    ]\n    m: Message [\n        m->group: Group = g\n    ]\n    k: Kid [\n        k->message: Message = m\n        !E {\n            a: Ack [\n                a->message: Message = m\n                a->queue: Queue = q\n            ]\n        }\n    ]\n    b: Block [\n        b->kid: Kid = k\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Queue", "name": "q"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Kid", "name": "k"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+         "labelRight": "m"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Ack", "name": "a"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+             "labelRight": "m"},
+            {"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Queue", "name": "queue"}],
+             "labelRight": "q"}]}],
+         "exists": false}]},
+      {"unknown": {"type": "Block", "name": "b"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Kid", "name": "kid"}],
+         "labelRight": "k"}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}},
+   {"text":
+    "(g: Group) {\n    q: Queue [\n        q->group: Group = g\n    ]\n    m: Message [\n        m->group: Group = g\n    ]\n    k: Kid [\n        k->message: Message = m\n        !E {\n            a: Ack [\n                a->message: Message = m\n                a->queue: Queue = q\n            ]\n        }\n        !E {\n            b: Block [\n                b->kid: Kid = k\n            ]\n        }\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Queue", "name": "q"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Message", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Group", "name": "group"}],
+         "labelRight": "g"}]},
+      {"unknown": {"type": "Kid", "name": "k"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+         "labelRight": "m"},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Ack", "name": "a"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Message", "name": "message"}],
+             "labelRight": "m"},
+            {"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Queue", "name": "queue"}],
+             "labelRight": "q"}]}],
+         "exists": false},
+        {"type": "existential",
+         "matches":
+         [{"unknown": {"type": "Block", "name": "b"},
+           "conditions":
+           [{"type": "path",
+             "rolesRight": [],
+             "rolesLeft": [{"predecessorType": "Kid", "name": "kid"}],
+             "labelRight": "k"}]}],
+         "exists": false}]}],
+     "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(g: Group) {\n    q: Queue [\n        q->group: Group = g\n    ]\n    m: Message [\n        m->group: Group = g\n    ]\n    k: Kid [\n        k->message: Message = m\n    ]\n    a: Ack [\n        a->message: Message = m\n        a->queue: Queue = q\n    ]\n}\n",

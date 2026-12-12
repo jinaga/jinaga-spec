@@ -48,7 +48,8 @@
    "id": 6}],
  "givens": {"u": 1, "c": 0},
  "expected":
- {"withholds":
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
+  "withholds":
   {"ownFeeds": true,
    "feeds": true,
    "feedFormFeeds": true,
@@ -205,6 +206,7 @@
      "given":
      [{"label": {"type": "Company", "name": "c"}, "conditions": []},
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
+  "permitted": [0, 1, 4, 5, 6],
   "ownFeeds":
   [{"text":
     "(c: Company, u: User) {\n    p: Project [\n        p->company: Company = c\n    ]\n    m: Membership [\n        m->project: Project = p\n        m->user: User = u\n    ]\n    d: Document [\n        d->project: Project = p\n    ]\n}\n",
@@ -237,6 +239,38 @@
      [{"label": {"type": "Company", "name": "c"}, "conditions": []},
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "hosted": true,
+  "grantSends": [4, 5, 6],
+  "grantFeeds":
+  [{"text":
+    "(c: Company, u: User) {\n    p: Project [\n        p->company: Company = c\n    ]\n    m: Membership [\n        m->project: Project = p\n        m->user: User = u\n    ]\n    d: Document [\n        d->project: Project = p\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Project", "name": "p"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Company", "name": "company"}],
+         "labelRight": "c"}]},
+      {"unknown": {"type": "Membership", "name": "m"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"},
+        {"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "User", "name": "user"}],
+         "labelRight": "u"}]},
+      {"unknown": {"type": "Document", "name": "d"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+         "labelRight": "p"}]}],
+     "given":
+     [{"label": {"type": "Company", "name": "c"}, "conditions": []},
+      {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "feeds":
   [{"text":
     "(c: Company, u: User) {\n    p: Project [\n        p->company: Company = c\n    ]\n    m: Membership [\n        m->project: Project = p\n        m->user: User = u\n    ]\n    d: Document [\n        d->project: Project = p\n    ]\n}\n",

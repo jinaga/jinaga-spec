@@ -8409,6 +8409,40 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   name the given; the rows are the same (`read_reduceGivenConditions`), only
   the inverse text differs (`given-condition-lost`). The `deliver.mts` count of "none of them a
   detail" holds only against the current statement.
+* **A grant travels with what it grants (T18, design (d), adopted).** The
+  leaks above come from a partner that grants access to the host: the
+  membership beside the document, the verification beside the product.
+  Cut G holds the host's grants, with their states, in each of the host's
+  excluding feeds, and statement P permits a witness only with them
+  (`Grant.lean`, `GrantFeeds.lean`). On the named reads G fails P nowhere
+  and production fails it on every grant case; on the vectors G changes the
+  feeds of six, total feeds 197 for both, and monotone cover holds for both.
+  Admissions are unchanged (established 0 gained and 0 lost, probe C 438,
+  family 144); the cost is grant products, rule feeds that join two givens
+  only through a grant (1 established feed, 11 feeds of probe C, 37 of the
+  family), which the user admitted as the one exception to #55.
+  - *G is not a specification transform.* An existential copy of the grants
+    carries them only by existence: `level` strips negative conditions, so
+    the grants' states are lost.
+  - *P does not need the self-exclusion check.* G passes P on every read
+    screened, self-excluding reads included. A check refusing a negative
+    witness that shares a type with a positive binder or a given would
+    refuse the mutable-property idiom `!E{next: T [next->prior = cur]}`; the
+    refined form (no direct path with nonempty roles ordering the two)
+    refuses nothing established, but nothing needs it either.
+  - *Grants read the written order for pure products.* Written document
+    first, the document is the membership's grant, so its deletion is
+    permitted with no membership (`grant-pure-product-document-first`).
+  - *A grant in a positive condition on the host is not a partner*
+    (`withhold-revoked-grant-on-the-match`); guarding by the unit's own
+    positive conditions breaks four vectors, so it stays a known limit.
+  - *The given-host placement fix is not taken*: it loses the admissions of
+    `placement-sprint-board-plan-last` and `placement-catalog-product-first`,
+    and G alone already passes P where it would help.
+  - *Screens on `genGraph` were contaminated by cycles*: it does not order a
+    fact after its predecessors. Counts quoted earlier for the rewrite
+    screens included cyclic graphs; `genAcyclic` replaces it for these
+    screens (sprint board 90, plan rewrite 70, freeze through the plan 15).
 * **A cut whose excluding feeds guard each other does not converge (T18,
   rejected designs).** Fix B, a new production cut, was screened in two
   forms: B', an excluding feed holds every partner with its states, and W,

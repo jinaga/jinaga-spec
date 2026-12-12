@@ -1246,9 +1246,9 @@ def cutSends : List (String × List String) :=
      "withhold-product-revoked-membership", "nested-level-reordered", "withhold-frozen-group",
      "own-defer-through-a-sibling-condition"]),
    ("dependentFeeds", ["dependent-positional-deferral", "withhold-condition-on-the-later-match", "withhold-frozen-group",
-     "own-defer-through-a-sibling-condition", "withhold-closed-group-item"]),
+     "own-defer-through-a-sibling-condition", "withhold-closed-group-item", "grant-catalog"]),
    ("ownFeeds", ["dependent-positional-deferral", "own-defer-hosted-deleted-folder", "withhold-condition-on-the-later-match",
-     "withhold-frozen-group", "own-defer-through-a-sibling-condition", "withhold-closed-group-item"])]
+     "withhold-frozen-group", "own-defer-through-a-sibling-condition", "withhold-closed-group-item", "grant-catalog"])]
 
 /-- The vectors on which each cut, applied to the placed form, fails
 `withholdChecks`, a sufficient check. The dependent cut, production's, fails
@@ -1258,7 +1258,8 @@ def formFailsCheck : List (String × List String) :=
      "dependent-positional-deferral-hosted", "withhold-product-revoked-membership", "dependent-unestablished-writing", "nested-level-reordered",
      "child-level-reordered", "tagged-documents-tag-first", "deleted-and-archived-documents",
      "repeated-condition-counted-twice", "bridged-product-through-a-positive-condition", "own-paths-team-alerts",
-     "withhold-product-deleted-document", "withhold-frozen-group", "withhold-closed-group-item"]),
+     "withhold-product-deleted-document", "withhold-frozen-group", "withhold-closed-group-item", "grant-sprint-board",
+     "grant-catalog", "grant-pure-product-membership-first", "grant-pure-product-document-first"]),
    ("dependentFeeds", []),
    ("ownFeeds", ["own-defer-through-a-sibling-condition", "own-defer-hosted-deleted-folder", "documents-unless-linked",
      "own-paths-team-alerts"])]
@@ -1322,6 +1323,53 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
   -- sends the frozen or closed group and its freeze or closure, and no folder, document or item.
   prod "withhold-frozen-group" [0, 2]
   prod "withhold-closed-group-item" [0, 1]
+  -- Cut G (T18): a grant travels with what it grants. On every feed case, G delivers only what
+  -- the read permits, and the same from any part that keeps it and every witness; it changes the
+  -- feeds only where a host has a grant.
+  for c in cases do
+    let t := c.spec.withholdForm
+    unless withholdsPOn t c.spec.grantFeeds c.graph c.env (fun _ => false) &&
+        withholdsPOn t c.spec.grantFeeds c.graph c.env (fun φ => φ % 2 == 1) do
+      throw <| IO.userError s!"{c.name}: cut G sends what the read does not permit"
+  let gChanged := (cases.filter fun c =>
+    c.spec.grantFeeds.map describeSpecification != c.spec.feedForm.feeds.map describeSpecification).map (·.name)
+  unless gChanged == ["withhold-product-deleted-document", "grant-sprint-board", "grant-catalog",
+      "grant-pure-product-membership-first", "grant-pure-product-document-first", "dependent-unestablished-writing"] do
+    throw <| IO.userError s!"cut G changes the feeds of {gChanged}"
+  let gSends := fun (name : String) (prodIds gIds : List FactId) => do
+    let c ← find name
+    let srt := fun (l : List FactId) => l.eraseDups.mergeSort (· ≤ ·)
+    let t := c.spec.withholdForm
+    unless srt (deliver c.spec.feedForm.feeds c.graph c.env) == prodIds && srt (deliver c.spec.grantFeeds c.graph c.env) == gIds &&
+        !withholdsPOn t c.spec.feedForm.feeds c.graph c.env (fun _ => false) do
+      throw <| IO.userError s!"{name}: the dependent cut and cut G do not send {prodIds} and {gIds}"
+  gSends "grant-sprint-board" [1, 2, 3, 4] [1, 4]
+  gSends "grant-catalog" [2, 3] []
+  gSends "grant-pure-product-membership-first" [3, 4] []
+  gSends "withhold-product-deleted-document" [2, 3, 4, 5, 6] [2, 3, 4]
+  -- Random reads with grants, on acyclic graphs: G delivers only what the read permits, and a
+  -- replica of its feeds converges.
+  let mut gst : StdGen × Nat := (mkStdGen 23, 0)
+  let mut gReads := 0
+  for i in [0:120] do
+    let ((s0, gs), g') := (do
+      let s ← if i % 3 == 0 then genFeedSpec else genGrantSpec
+      let mut out := []
+      for k in [0:3] do
+        let g ← genAcyclic s (6 + k)
+        out := out ++ [(g, ← genEnv s g)]
+      return (s, out)).run gst
+    gst := g'
+    unless feedReady s0 && (declaredMatches s0.matchList).length ≤ 8 do continue
+    gReads := gReads + 1
+    let t := s0.withholdForm
+    let gf := s0.grantFeeds
+    for (g, env) in gs do
+      unless withholdsPOn t gf g env (fun _ => false) do
+        throw <| IO.userError s!"cut G sends what the read does not permit:\n{describeSpecification s0}"
+      unless monotoneHolds s0 g env (fun G => gf.flatMap fun f => (f.tuples G env).flatten) do
+        throw <| IO.userError s!"a replica of cut G's feeds does not converge:\n{describeSpecification s0}"
+  IO.println s!"Cut G: every feed case withheld as permitted; feeds changed only where grants exist; {gReads} random reads with acyclic graphs"
   unless withholdLeaks.all ((cases.map (·.name)).contains ·) do
     throw <| IO.userError "a known production leak names no feed case"
   -- A given excluded by its condition: through the gate, the gate's condition guards every

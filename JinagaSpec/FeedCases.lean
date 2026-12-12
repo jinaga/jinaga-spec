@@ -633,6 +633,54 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Project", []⟩, ⟨1, "User", []⟩, ⟨2, "Document", [("project", 0)]⟩,
       ⟨3, "Access", [("document", 2), ("user", 1)]⟩, ⟨4, "Revoked", [("access", 3)]⟩,
       ⟨5, "Deleted", [("document", 2)]⟩] },
+  { name := "grant-sprint-board"
+    description := "A project's tasks unless done, while the sprint is not frozen, given a plan for the project in the sprint (jinaga-spec#165, T18, cut G). There is no plan, so the read has no result. The plan joins the sprint, which the task does not reach, so it is a grant of the task, and the freeze's gate joins the sprint too. The dependent cut sends the task and its completion, with the sprint's freeze, [1, 2, 3, 4], to a client with no plan; cut G carries the plan in the completion's excluding feed and sends only the sprint and its freeze, [1, 4]: a grant travels with what it grants. The freeze is a condition on a given the client names; the plan needs its gate, so it is no grant of it, and the read permits it."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("p", "Project"), ("s", "Sprint")]
+      [unknown "l" "Plan" [path [r "project" "Project"] "p", path [r "sprint" "Sprint"] "s"],
+       unknown "t" "Task" [path [r "project" "Project"] "p",
+         notExists [unknown "f" "Freeze" [path [r "sprint" "Sprint"] "s"]],
+         notExists [unknown "d" "Done" [path [r "task" "Task"] "t"]]]]
+      (fact "t")
+    givens := [("p", 0), ("s", 1)]
+    graph := [⟨0, "Project", []⟩, ⟨1, "Sprint", []⟩, ⟨2, "Task", [("project", 0)]⟩,
+      ⟨3, "Done", [("task", 2)]⟩, ⟨4, "Freeze", [("sprint", 1)]⟩] },
+  { name := "grant-catalog"
+    description := "A store's products unless discontinued, while the customer is verified, given the customer's membership in the store (jinaga-spec#165, T18, cut G). There is no membership, so the read has no result. The membership joins the customer, which the product does not reach: a grant of the product. The dependent cut sends the product and its discontinuation; cut G sends neither."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("s", "Store"), ("c", "Customer")]
+      [unknown "l" "Membership" [path [r "store" "Store"] "s", path [r "customer" "Customer"] "c"],
+       unknown "t" "Product" [path [r "store" "Store"] "s",
+         exists' [unknown "v" "Verification" [path [r "customer" "Customer"] "c"]],
+         notExists [unknown "x" "Discontinued" [path [r "product" "Product"] "t"]]]]
+      (fact "t")
+    givens := [("s", 0), ("c", 1)]
+    graph := [⟨0, "Store", []⟩, ⟨1, "Customer", []⟩, ⟨2, "Product", [("store", 0)]⟩,
+      ⟨3, "Discontinued", [("product", 2)]⟩, ⟨4, "Verification", [("customer", 1)]⟩] },
+  { name := "grant-pure-product-membership-first"
+    description := "An organization's documents in a project unless deleted, with the user's memberships in the organization unless revoked, the membership written first (jinaga-spec#165, T18, cut G). Nothing joins the two but the givens: each joins a given the other does not (the user, the project), so the one written first, the membership, is the grant of the document. There is no membership, so the read has no result; the dependent cut sends the document and its deletion, [3, 4], and cut G sends neither."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("o", "Organization"), ("p", "Project"), ("u", "User")]
+      [unknown "m" "Membership" [path [r "user" "User"] "u", path [r "organization" "Organization"] "o",
+         notExists [unknown "x" "Revoked" [path [r "membership" "Membership"] "m"]]],
+       unknown "d" "Document" [path [r "project" "Project"] "p", path [r "organization" "Organization"] "o",
+         notExists [unknown "y" "Deleted" [path [r "document" "Document"] "d"]]]]
+      (fact "d")
+    givens := [("o", 0), ("p", 1), ("u", 2)]
+    graph := [⟨0, "Organization", []⟩, ⟨1, "Project", []⟩, ⟨2, "User", []⟩,
+      ⟨3, "Document", [("project", 1), ("organization", 0)]⟩, ⟨4, "Deleted", [("document", 3)]⟩] },
+  { name := "grant-pure-product-document-first"
+    description := "The same read with the document written first (jinaga-spec#165, T18, cut G). The one written first is the grant: the document is the membership's grant, and the membership is not the document's. So the deletion is permitted with no membership, and both cuts send the document and its deletion, [3, 4]. The written order is the one place grants read it: write the grant first."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("o", "Organization"), ("p", "Project"), ("u", "User")]
+      [unknown "d" "Document" [path [r "project" "Project"] "p", path [r "organization" "Organization"] "o",
+         notExists [unknown "y" "Deleted" [path [r "document" "Document"] "d"]]],
+       unknown "m" "Membership" [path [r "user" "User"] "u", path [r "organization" "Organization"] "o",
+         notExists [unknown "x" "Revoked" [path [r "membership" "Membership"] "m"]]]]
+      (fact "d")
+    givens := [("o", 0), ("p", 1), ("u", 2)]
+    graph := [⟨0, "Organization", []⟩, ⟨1, "Project", []⟩, ⟨2, "User", []⟩,
+      ⟨3, "Document", [("project", 1), ("organization", 0)]⟩, ⟨4, "Deleted", [("document", 3)]⟩] },
   { name := "dependent-page-enclosing"
     description := "A root's A unless zapped (Z), that has a B unless yanked (Y), that has a C unless x-ed (X) (jinaga-spec#165, T10, closure (a) of the page). A context chain (T4). The C's match is written in the B's existential condition, which is written in the A's, so the X's excluding feed holds the states of both enclosing matches: {u !z, e !y, i, x}. A cut that keeps only the state of the match the condition is written in holds {u, e !y, i, x}: on the replica of the feeds' facts with the X and without the Y (a drop-one replica, `dropOnes`), the Z the feeds deliver no longer excludes the X, and that feed reads a tuple the whole graph does not have. The page holds on the replica with no extra facts."
     source := "jinaga/jinaga-spec#165"

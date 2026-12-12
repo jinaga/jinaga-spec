@@ -3824,7 +3824,10 @@ placed form's, so both evaluate it on graphs. `check-feeds mutants` takes
 `withholdForm`, `withholdsOn` and `withholdChecks` line for line;
 `run-feed-vectors.ts` compares each with the vector, and what each cut
 sends (`withholdSends`), with `PORT` only: it does not gate jinaga.js on
-withholding. All 71 pass.
+withholding. `ports/typescript/grant.ts` ports the grants, `permitted`,
+`witnessed`, `withholdsPOn` and cut G, and the runner compares what the
+read permits, cut G's feeds and sends, and `withholdsP` of production and G.
+All 75 pass.
 
 ### The hypotheses and their checks
 
@@ -3840,6 +3843,111 @@ it, and `withhold-product-revoked-membership`, whose written feeds do.
 feeds: `witnessClosed` is proved of every read (`contexts_witnessClosed`),
 and no read fails `contextOK` on the vectors, so neither has one. The check
 is sufficient, not necessary: a cut can withhold on every graph and fail it.
+
+### Grants and cut G (design (d), adopted)
+
+The user adopted design (d) on 2026-12-12 (`docs/status.md`): *a grant
+travels with what it grants*.
+
+**Grants** (`JinagaSpec/Grant.lean`). A partner `p` of a match `m` in its
+level is a grant of `m` when `p` joins a given that `m` and the matches it
+needs do not reach, and `p` does not need `m` (`GrantCtx.joinsOther`). A
+gate (a top-level match whose only path condition is a bare path to a
+given) counts as its given (`Specification.grantCtx`, `GrantCtx.reach`).
+When the relation holds both ways, a *pure product*, only the match written
+first is the grant (`GrantCtx.grants`). For the developer: *when two matches
+each join a given the other doesn't, the one written first is the grant*.
+The grant closure (`GrantCtx.closure`) is the grants and the matches they
+need, without `m` and the matches it needs.
+
+**What a read permits** (statement P, `Specification.permitted`). The
+repository's contexts (`contextsIn`), with each witness context's prefix
+extended by the level of the host's grant closure and its guards by the
+closure's negative conditions. Rows, child contexts and depth 2 and below
+are unchanged: a context below a negative condition's own canceller keeps
+the existing rule (the depth-2 limit). `WithholdsP t Fs` says each feed
+delivers only permitted facts, and delivers the same facts from any part of
+the graph that keeps what is permitted and what the witness levels bind
+(`Specification.witnessed`, what a purge must spare for a negative condition
+to stay decided). `withholdsPOn` decides it at one graph.
+
+**Cut G** (`JinagaSpec/GrantFeeds.lean`). The dependent cut, with each
+unit's base extended by its grant closure, each match carrying its negative
+conditions as filters (`grantUnit`, `Match.withFilters`). It is a separate
+recursion, `grantLevelFeeds`/`grantNegFeeds`, not a `Cutting` variant: a
+`Cut.unit` sees neither the matches after the unit nor the givens, and the
+grants need both. `Specification.grantFeeds` cuts the placed form renamed
+apart, as production does.
+
+**What it changes.** G changes feeds only where grants exist: on the feed
+vectors, `withhold-product-deleted-document`, the four `grant-*` cases and
+`dependent-unestablished-writing`; every other vector's feeds are equal to
+production's (`check-feeds mutants` asserts the list). On every feed case,
+and on 62 random reads with acyclic graphs (`genGrantSpec`, `genAcyclic`),
+G passes `withholdsPOn` keeping only what P requires and keeping the odd-numbered facts too, and
+monotone cover. Production fails P on the leak and grant cases.
+
+| Vector | Production sends | G sends |
+|---|---|---|
+| `withhold-product-deleted-document` | `[2, 3, 4, 5, 6]` | `[2, 3, 4]` |
+| `grant-sprint-board` | `[1, 2, 3, 4]` | `[1, 4]` |
+| `grant-catalog` | `[2, 3]` | `[]` |
+| `grant-pure-product-membership-first` | `[3, 4]` | `[]` |
+| `grant-pure-product-document-first` | `[3, 4]` | `[3, 4]` (permitted) |
+
+**Costs.**
+* *Grant products.* A rule's feed that G cuts can be a product of two
+  givens only through a grant. The rule side admits exactly those, the
+  unrestricted exception. Measured: 1 established feed; 5 rules (11 feeds)
+  of probe C; 15 rules (37 feeds) of the rule family. No admission is lost:
+  established 0 gained and 0 lost, probe C 438 = 438, family 144 = 144.
+* *Theorem 5* (`dependentFeeds_written`): the screens show identical results
+  for production and G, and equal feed counts. It is not proved for G.
+* *Written order.* Grants read the written order only for pure products. On
+  `grant-pure-product-document-first` the document is the membership's grant,
+  so its deletion is permitted and sent with no membership. Writing the
+  membership first withholds it.
+
+**What P permits and what is sent (priority 4).** P is what a client may
+receive, not what it must. On `grant-sprint-board` G still sends the sprint
+and its freeze: the freeze is a condition on a given, the plan needs the
+gate, so the plan is not the gate's grant, and P permits the freeze. Sending
+less there is minimal sharing, measured and not refused.
+
+**The given-host fix, not taken.** Keeping a condition on a given on a match
+that joins the given cuts the copy-kept composite's failures of P from 15 to
+6, but loses the admissions of `placement-sprint-board-plan-last` and
+`placement-catalog-product-first` (the freeze or verification stays on a
+match that does not join the given, so its feed is a product and is
+refused). G alone gives 0 failures of P, so G subsumes it.
+
+**Self-exclusion is not a hypothesis.** G passes P on every read screened,
+self-excluding reads included, so the theorems do not take the check
+(minimal hypotheses). The check that refuses a negative witness sharing a
+type with a positive binder or a given would refuse the mutable-property
+idiom `!E{next: T [next->prior = cur]}`. A refined check, refusing only when
+no direct path condition with nonempty roles orders the two, refuses no
+vector and no established case; it is in the screens, not the spec, because
+nothing needs it.
+
+**Known limit.** A grant written as a positive condition on its host
+(`withhold-revoked-grant-on-the-match`: the access inside `E{}` on the
+document) is part of the unit, not a partner. P permits the revocation's
+neighbours and G sends `[2, 3, 5]`. Guarding by the unit's own positive
+conditions makes G fail four vectors (`needed-sibling-in-a-unit`,
+`withhold-revoked-grant-on-the-match`, `dependent-page-enclosing`,
+`own-paths-kept-state`), so it is left.
+
+**Gaps decided.** The purge sibling condition (T19) and re-deletion
+(`withhold-deleted-again`, known) are unchanged by G.
+
+**Open.** G is a checked definition with ported conformance, not yet
+production. Making `Specification.feeds` and `Rule.cut` use it, and the
+proofs (cover, monotone cover, page, deferral, order, canonical and nodup,
+tier-linked, `shares_read`, and `Specification.feeds_withholds` and
+`Rule.feeds_withholds` for P), need `Cut.unit` to take the matches after the
+unit and the grant context, which every proof that reads `cutAt_seedOf`, the
+prefix or the partner arguments relies on.
 
 ### What remains open
 

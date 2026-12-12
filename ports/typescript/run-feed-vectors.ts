@@ -50,6 +50,7 @@ import { feedKey, feedKeyPairs, isApart, readKey } from "./established.ts";
 import { isReorderOf } from "./writings.ts";
 import { deliver as deliverFeed, reached, withholdChecks, withholdForm, withholdsOn } from "./withhold.ts";
 import { canonFeedsOf, isWritingOf } from "./canon-order.ts";
+import { grantFeedsOf, permitted, withholdsPOn } from "./grant.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const jinagaJs = resolve(process.env.JINAGA_JS ?? join(here, "../../../jinaga.js"));
@@ -267,6 +268,25 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
                 const sends = [...new Set(feeds.flatMap((f: any) => [...deliverFeed(f, v.graph, env)]))];
                 if (!sameSet(sends, v.expected.withholdSends[name])) {
                     failures++; console.log(`FAIL ${v.name}: ${name} sends ${JSON.stringify(sends.sort((a, b) => a - b))}, expected ${JSON.stringify(v.expected.withholdSends[name])}`);
+                }
+            }
+            // What the placed form permits, cut G, what it sends, and whether
+            // production's feeds and cut G's withhold what is not permitted
+            // (./grant.ts, `WithholdsP` at the vector's graph).
+            const p = permitted(t, v.graph, env);
+            if (!sameSet([...p], v.expected.permitted)) {
+                failures++; console.log(`FAIL ${v.name}: the read permits ${JSON.stringify([...p].sort((a, b) => a - b))}, expected ${JSON.stringify(v.expected.permitted)}`);
+            }
+            const G = grantFeedsOf(structuredClone(v.specification));
+            try { deepStrictEqual(normalize(G), normalize(v.expected.grantFeeds.map((f: any) => f.specification))); }
+            catch { failures++; console.log(`FAIL ${v.name}: cut G's feeds differ from the vector's`); }
+            const gSends = [...new Set(G.flatMap((f: any) => [...deliverFeed(f, v.graph, env)]))];
+            if (!sameSet(gSends, v.expected.grantSends)) {
+                failures++; console.log(`FAIL ${v.name}: cut G sends ${JSON.stringify(gSends.sort((a, b) => a - b))}, expected ${JSON.stringify(v.expected.grantSends)}`);
+            }
+            for (const [name, feeds] of [["feedFormFeeds", implementation.dependentFeedsOf(structuredClone(t))], ["grantFeeds", G]] as [string, any[]][]) {
+                if (withholdsPOn(t, feeds, v.graph, env, () => false) !== v.expected.withholdsP[name]) {
+                    failures++; console.log(`FAIL ${v.name}: ${name} ${v.expected.withholdsP[name] ? "does not withhold" : "withholds"} what is not permitted, unlike the vector`);
                 }
             }
             // The sufficient check of `withholds_of_checks`, of each cut of the placed form.

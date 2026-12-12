@@ -387,6 +387,12 @@ def feedVector (c : FeedCase) : Json :=
           ("dependentFeeds", Json.bool (withholdChecks t (dependentFeeds t))),
           ("ownFeeds", Json.bool (withholdChecks t (ownFeeds t)))]),
       ("withholdLeak", Json.bool (withholdLeaks.contains c.name)),
+      ("permitted", Json.arr ((((c.spec.withholdForm.permitted c.graph env).eraseDups).mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
+      ("grantFeeds", Json.arr (c.spec.grantFeeds.map inverseToJson).toArray),
+      ("grantSends", Json.arr (((deliver c.spec.grantFeeds c.graph env).eraseDups.mergeSort (· ≤ ·)).map fun (id : FactId) => Json.num id).toArray),
+      ("withholdsP", let t := c.spec.withholdForm
+        Json.mkObj [("feedFormFeeds", Json.bool (withholdsPOn t c.spec.feedForm.feeds c.graph env (fun _ => false))),
+          ("grantFeeds", Json.bool (withholdsPOn t c.spec.grantFeeds c.graph env (fun _ => false)))]),
       ("results", rowsToJson (c.spec.read c.graph env))] ++ nested ++ reordered ++ moved ++ rewritten ++ reorderings))]
 
 /-- Random specifications shaped like an application's, each with a graph on

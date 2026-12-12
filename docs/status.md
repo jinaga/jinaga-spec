@@ -23,6 +23,35 @@ last checked; check the issue before acting on one.
   4. *Minimal sharing.* Share only what 1 to 3 need. A read-side send beyond
      what a withholding rule permits is a load matter, measured and
      documented, not refused.
+- **A grant travels with what it grants** (design (d), decided by the user
+  2026-12-12, jinaga-spec#165 T18). A match's *grants* are the other
+  matches of its level that join a given it and the matches it needs do not
+  reach (a gate, a match bound to a given by a bare path, counts as that
+  given), and that do not need it (`GrantCtx.grants`, `Grant.lean`). A read
+  permits a witness of a match's negative condition only together with the
+  match's grants and what they need, each with its own negative conditions
+  (`Specification.permitted`); cut G sends an excluding feed with the same
+  grants beside its unit (`grantFeeds`, `GrantFeeds.lean`). For the app
+  developer: *a grant travels with what it grants*. A document's deletion is
+  sent only to a reader whose membership lets them see the document.
+  - *Pure products.* When two matches each join a given the other does not,
+    the one written first is the grant. For the developer: *write the match
+    that grants access first.* Written the other way round, the document
+    becomes the membership's grant and its deletion is permitted with no
+    membership (`grant-pure-product-document-first`).
+  - *The rule-side exception.* A rule's feed may be a product (join two
+    givens with nothing between them) only because it carries a grant;
+    every other product stays refused. This is the unrestricted exception,
+    chosen because it is the simplest to explain. Measured: 1 established
+    feed, 5 rules (11 feeds) of probe C and 15 rules (37 feeds) of the rule
+    family become grant products.
+  - *Not taken:* the given-host placement fix (a condition on a given stays
+    on a match that joins the given). It loses two admissions and G
+    subsumes what it fixes.
+  - *Known limits:* a grant written as a positive condition on the host
+    (`withhold-revoked-grant-on-the-match`) is part of the unit, not a
+    partner, so neither P nor G withholds there; negatives below depth 2
+    keep the existing rule.
 - **Isomorphism is canonical labelling, with no arbitrary limits** (decided
   by the maintainer 2026-12-05). Implementations use a nauty-class algorithm
   (colour refinement, individualization and refinement, invariant and
@@ -590,7 +619,10 @@ last checked; check the issue before acting on one.
   `withhold-frozen-group` and `withhold-closed-group-item`; open,
   `withhold-product-deleted-document` and
   `withhold-revoked-grant-on-the-match`, for the new cut (B) and statement
-  (C). Open: that every
+  (C). The user then adopted design (d), grants (standing decision
+  above): `Grant.lean` states what a read permits (P) and `GrantFeeds.lean`
+  cut G, checked on every feed case and random acyclic reads, ported;
+  making G production, and its proofs, are open. Open: that every
   dependent feed passes the check (the induction is stopped until the
   maintainer replies). See `docs/tiers.md`, T18.
 - jinaga-spec#165 T17, the own-paths cut's guarantees (2026-12-11), on
