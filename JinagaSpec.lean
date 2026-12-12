@@ -24,6 +24,7 @@ import JinagaSpec.ProductFreeCases
 import JinagaSpec.Proofs.ProductFree
 import JinagaSpec.Proofs.Place
 import JinagaSpec.Proofs.PlaceGivens
+import JinagaSpec.Proofs.Monotone
 import JinagaSpec.Proofs.ReadsRelevant
 import JinagaSpec.Proofs.FeedFormTracks
 import JinagaSpec.Proofs.CanonOrder

@@ -232,6 +232,20 @@ deliver reads what the replicator reads. `readsOf` lists exactly the results
 def coverHolds (s : Specification) (g : Graph) (env : Env) (D extra : List FactId) : Bool :=
   sameResults (s.readsOf (replica s g env D extra) env) (s.readsOf g env)
 
+/-- Every predecessor-closed part of `g`, in its order: each state a replica
+may have held. -/
+def downSets (g : Graph) : List Graph :=
+  g.foldl (fun acc f => acc.flatMap fun S =>
+    if f.predecessors.all fun (_, p) => S.any (·.id == p) then [S, S ++ [f]] else [S]) [[]]
+
+/-- `MonotoneCover`'s conclusion on one graph (`Specification.feeds_monotone`):
+for every state `g0` a replica held earlier, a replica holding what the feeds
+delivered on `g0` and what they deliver on `g` reads what the replicator
+reads. With `g0` empty it is `feeds_cover`'s. -/
+def monotoneHolds (s : Specification) (g : Graph) (env : Env) (delivered : Graph → List FactId) : Bool :=
+  let dg := delivered g
+  (downSets g).all fun g0 => coverHolds s g env (delivered g0 ++ dg) []
+
 /-- Tuples of `f` after `B` whose facts were all in `g` were tuples before. -/
 def antitoneHolds (f : Specification) (g : Graph) (B : List Fact) (env : Env) : Bool :=
   let before := f.tuples g env
@@ -259,17 +273,18 @@ else, a tuple of one of its feeds appears behind a bookmark, a page of one of
 its feeds differs on the replica, or it sends a new client the details of an
 excluded entity. -/
 def caughtOn (mu : Mutant) (s : Specification) (G : Graph) (env : Env) (B : List Fact) (extra : List FactId) : Bool :=
-  !coverHolds s G env (deliveredWith mu s G env) extra ||
-    (buildFeedsWith mu s).any (fun f => !antitoneHolds f G B env) ||
+  (buildFeedsWith mu s).any (fun f => !antitoneHolds f G B env) ||
     !pageHolds (buildFeedsWith mu s) s G env (deliveredWith mu s G env) extra ||
     !positionalHolds s G env (buildFeedsWith mu s)
 
-/-- A feed case catches a mutant when, with no extra facts or with all of them,
-a replica of its feeds breaks a statement, or when, as the case's facts arrive
-in the order written, one of its feeds finds a tuple behind a bookmark. -/
+/-- A feed case catches a mutant when a replica of its feeds does not converge
+(`monotoneHolds`), when, with no extra facts or with all of them, a replica of
+its feeds breaks another statement, or when, as the case's facts arrive in the
+order written, one of its feeds finds a tuple behind a bookmark. -/
 def caseCatches (mu : Mutant) (c : FeedCase) : Bool :=
   let all := c.graph.map (·.id)
-  [[], all].any (fun extra => caughtOn mu c.spec c.graph c.env [] extra) ||
+  !monotoneHolds c.spec c.graph c.env (deliveredWith mu c.spec · c.env) ||
+    [[], all].any (fun extra => caughtOn mu c.spec c.graph c.env [] extra) ||
     (List.range c.graph.length).any fun k =>
       (buildFeedsWith mu c.spec).any fun f => !antitoneHolds f (c.graph.take k) (c.graph.drop k) c.env
 
@@ -415,6 +430,10 @@ structure DepMutant where
   /-- A restoration's inner levels are cut from its own level alone, without
   the excluding feed's context. -/
   restoresFromLevel : Bool := false
+  /-- An excluding feed holds every partner of the unit, before and after it,
+  each with the states of its conditions: the partners' negatives guard the
+  witnesses, symmetrically (T18, cut B'). -/
+  keepsPartners : Bool := false
 
 /-- The mutant a level below the top is cut with. -/
 def DepMutant.below (mu : DepMutant) : DepMutant := if mu.topOnly then { mu with dependent := false } else mu
@@ -436,7 +455,13 @@ mutual
     | .existential true ms :: cs => enclosingMatches direct outer ms ++ enclosingConditions direct outer cs
 end
 
+/-- A match with its negative conditions as filters. -/
+def withStates (x : Match) : Match :=
+  .mk x.unknown (x.paths.conditions ++ x.negatives.map fun ns => .existential false (level ns))
+
 def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) (after : List Match) : Cut :=
+  if mu.keepsPartners then ⟨holdersOf [m], [], m, fun _ =>
+    X ++ P.filter (fun x => (declaredMatches before).contains x.unknown.name) ++ level [m] ++ (flatten after).map withStates⟩ else
   if mu.wholeLevel then ⟨(holdersOf [m]).map fun (h, _) => (h, []), [], m, fun _ => X ++ level (before ++ m :: after)⟩ else
   let ns := fun seed => if mu.keepsBefore then before else if mu.transitive then needed seed before else before.filter seed.needs
   let kept := fun seed => if mu.keepsStates then (P.filter fun x => (declaredMatches (ns seed)).contains x.unknown.name)
@@ -498,7 +523,8 @@ def depMutants : List (String × DepMutant) := [
   ("dependent: keep the states of every condition of the unit walked before (#156, option 5)", { keepsAllStates := true }),
   ("dependent: keep every match of the level written before the unit", { keepsBefore := true }),
   ("dependent: a restoration's inner levels cut from the whole feed so far", { restoresFromWhole := true }),
-  ("dependent: only the top level cut at what each condition depends on, the levels below cut as written", { topOnly := true })]
+  ("dependent: only the top level cut at what each condition depends on, the levels below cut as written", { topOnly := true }),
+  ("dependent: keep every partner, with its states (T18, cut B')", { keepsPartners := true })]
 
 /-- The wrong own-paths cuts (jinaga-spec#165 T16), each caught as a
 dependent mutant is (`depCaseCatches`). -/
@@ -576,7 +602,7 @@ def depCaseFails (mu : DepMutant) (c : FeedCase) (only : String → Bool := fun 
   let all := c.graph.map (·.id)
   let keys := fun s => (dependentWith mu (withDistinctLabels s)).map Specification.feedKey
   let checks : List (String × (Unit → Bool)) :=
-    [("cover", fun _ => [[], all].any (fun extra => !coverHolds c.spec c.graph c.env (delivered c.graph) extra)),
+    [("monotone", fun _ => !monotoneHolds c.spec c.graph c.env delivered),
     ("page", fun _ => (pageExtras c.spec c.graph c.env (delivered c.graph)).any
       (!pageHolds fs c.spec c.graph c.env (delivered c.graph) ·)),
     ("defer", fun _ => deferViolations c.spec c.graph c.env fs > 0),
@@ -866,7 +892,7 @@ def canonCaseCatches (mu : CanonMutant) (c : FeedCase) : Bool :=
   let delivered := fs.flatMap fun f => (f.tuples c.graph c.env).flatten
   ([c.reordered, c.moved, c.rewritten].any fun o => o.any fun t => !sameSet (keys c.spec) (keys t)) ||
     cutsAProduct c.spec fs ||
-    [[], c.graph.map (·.id)].any (fun extra => !coverHolds c.spec c.graph c.env delivered extra) ||
+    !monotoneHolds c.spec c.graph c.env (fun G => fs.flatMap fun f => (f.tuples G c.env).flatten) ||
     !positionalHolds c.spec.inCanonOrder c.graph c.env fs ||
     (isDependentCut c.spec (canonFeeds c.spec) && !isDependentCut c.spec fs)
 
@@ -1057,6 +1083,13 @@ def mutantsOnCases : IO UInt32 := do
       throw <| IO.userError s!"renaming changes whether {c.name} is hosted"
   let dep ← reportMutants "dependent" <| depMutants.map fun (label, mu) =>
     (label, (cases.filter (depCaseCatches mu)).map (·.name))
+  -- Monotone cover is what rules out a cut whose excluding feeds guard each other (T18): cut B'
+  -- keeps every partner with its states, and on `withhold-closed-group-item` a replica that held
+  -- the group and the item before the closure and the removal is sent neither.
+  for c in cases.filter (·.name == "withhold-closed-group-item") do
+    unless (depCaseFails { keepsPartners := true } c).contains "monotone" &&
+        monotoneHolds c.spec c.graph c.env (fun G => (c.spec.feedForm.feeds).flatMap fun f => (f.tuples G c.env).flatten) do
+      throw <| IO.userError "monotone cover no longer separates production from cut B' on withhold-closed-group-item"
   -- The own-paths cut (jinaga-spec#165 T16), a candidate: the family with only `own` set makes
   -- `ownFeeds`; of the statements not proved of it (`ownUnproved`), all hold but theorem 5, which
   -- fails exactly on `ownUnwritten`.

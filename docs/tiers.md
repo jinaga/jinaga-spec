@@ -3508,6 +3508,50 @@ not deliver the facts a read reaches only through an entity it excludes, and
 neither must a rule's feeds. This tier states it as a property of a cut's
 feeds and proves it from a check the feeds pass.
 
+### The user's decision: convergence first
+
+Production keeps its cut, the dependent cut of the placed form, with fix A.
+The gaps are fixed in this order, a higher priority winning over a lower one
+(`docs/status.md`):
+
+1. **Convergence.** A client receives enough tuples to produce convergent
+   results.
+2. **Distribution.** Distribution rules are enforced, so a client never
+   receives details of entities it is not permitted to receive.
+3. **Purge.** Purged facts are not in feeds (T19, its own branch).
+4. **Minimal sharing.** Share only what 1 to 3 need.
+
+**Monotone cover** (`Proofs/Monotone.lean`) states convergence: a replica
+that holds the givens, what a cut's feeds delivered on an earlier graph `G0`,
+and what they deliver on the replicator's graph now, reads what the
+replicator reads (`MonotoneCover`). Production has it
+(`Specification.feeds_monotone`), and so does every cut at what each
+condition depends on or at what its own paths need (`cutFeeds_monotone`).
+Each follows from cover for every replica that holds the delivered facts
+(`MonotoneCover.of_cover`): the project's cover theorems were already stated
+for any such replica (`feeds_cover`, `cutFeeds_cover`,
+`Specification.feedForm_cover`), so a fact delivered earlier is one more
+fact the replica holds. `reads_relevant` now reads production's cover from
+`Specification.feedForm_cover`.
+
+The requirement rules out a cut whose excluding feeds guard each other. Cut
+B' (an excluding feed holds every partner with its states) and cut W (the
+partners written before the unit, with their states) were screened as fixes
+for the partner leaks below, and both fail it: on
+`withhold-closed-group-item`, a replica that held the group and the item
+before the closure and the removal is sent neither, because the closure's
+feed is guarded by the item not being removed and the removal's by the group
+not being closed, and it reads the item forever. B' fails on 11 vectors, W on
+2 (`needed-sibling-in-a-unit`, `dependent-page-enclosing`: matches in one
+positive condition guard each other). `check-feeds mutants` checked cover on
+the replica of the delivered facts alone, and with every fact, so it passed
+them; it now checks `monotoneHolds`, every down-closed earlier state, in
+place of those two replicas (its empty state is the first; with every fact
+the replica is the whole graph, which proves nothing). Cut B' is the
+dependent mutant "keep every partner, with its states", and `check-feeds
+mutants` asserts that `monotone` catches it on `withhold-closed-group-item`
+while production passes.
+
 ### The statement (`JinagaSpec/Withhold.lean`)
 
 * **Rows.** A level reaches a fact through a *row*: all of its matches, each
@@ -3801,10 +3845,10 @@ is sufficient, not necessary: a cut can withhold on every graph and fail it.
 
 * **Production leaks on ordinary reads** (above): production sends a
   partner's or an item's facts around the guard of an excluded row, on
-  four vectors, and the statement approves it. The guarantees of edges 1
-  and 2 hold only while the partner or item has no negative condition of
-  its own. Pending the user's decision; until then the cut, the placement
-  and the statement's guards are unchanged.
+  four vectors, and the statement approves it. The user decided
+  (convergence first, above): where a row showed in an earlier state, the
+  witnesses are needed for convergence and are not a leak; the rest, a
+  partner that is absent, is fixed through the rule side.
 * The two requirement gaps above: T19 (purge conditions), and a later stage
   (nested filters).
 * That `withholdChecks s.withholdForm s.feedForm.feeds` holds of every read,

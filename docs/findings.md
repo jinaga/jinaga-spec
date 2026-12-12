@@ -8409,6 +8409,29 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   name the given; the rows are the same (`read_reduceGivenConditions`), only
   the inverse text differs (`given-condition-lost`). The `deliver.mts` count of "none of them a
   detail" holds only against the current statement.
+* **A cut whose excluding feeds guard each other does not converge (T18,
+  rejected designs).** Fix B, a new production cut, was screened in two
+  forms: B', an excluding feed holds every partner with its states, and W,
+  the partners written before the unit with their states. Each closes leaks
+  and keeps cover on every vector and 1,200 random graphs, and each fails
+  convergence: on `withhold-closed-group-item` the closure's feed is guarded
+  by the item not being removed and the removal's by the group not being
+  closed, so a replica that held the group and the item earlier is sent
+  neither and reads the item forever (B' on 11 vectors, B'' on the same 11,
+  W on 2). The cover screen had checked only the replica of the delivered
+  facts and the whole graph; the cover theorems were stated for every
+  replica that holds the delivered facts, which is what B' and W break.
+  The user decided that convergence comes first (`docs/status.md`):
+  monotone cover is now a theorem of production
+  (`Specification.feeds_monotone`), and `check-feeds mutants` checks it on
+  every down-closed earlier state, catching B' on
+  `withhold-closed-group-item`. A cut E that guards by the partners'
+  existence only, never their negatives, converges once siblings in one
+  positive condition stop guarding each other (E2), but sends the partner
+  itself on 9 vectors, document 5 beside the revoked membership among them,
+  loses the two `tagged-documents` admissions, and makes feeds of no written
+  key on 32 vectors (theorem 5); carrying the partner in a positive condition
+  instead breaks the page. Rejected for production.
 * `Graph.ancestorsOf` now removes repeats each round, so `reached` is
   portable as it stands; the vectors and `check-feeds` use it directly
   instead of `CheckGen`'s `closure`.

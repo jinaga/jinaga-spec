@@ -6,6 +6,23 @@ last checked; check the issue before acting on one.
 
 ## Standing decisions
 
+- **Feeds: convergence, then distribution, then purge, then minimal sharing**
+  (decided by the user 2026-12-12, jinaga-spec#165 T18). Production keeps its
+  cut, the dependent cut of the placed form, and the gaps that can be fixed
+  are fixed in this order; a higher priority wins over a lower one:
+  1. *Convergence.* A client receives enough tuples to produce convergent
+     results: monotone cover (`MonotoneCover`, `Specification.feeds_monotone`).
+     An exclusion's witness is delivered whenever an earlier, down-closed
+     state could have shown a row through it, even when another exclusion
+     also applies, so a cut whose excluding feeds guard each other (cut B',
+     cut W) is ruled out.
+  2. *Distribution.* Distribution rules are enforced, so a client never
+     receives details of entities it is not permitted to receive. Withholding
+     is enforced through the rule side.
+  3. *Purge.* Purged facts are not in feeds (T19, its own branch).
+  4. *Minimal sharing.* Share only what 1 to 3 need. A read-side send beyond
+     what a withholding rule permits is a load matter, measured and
+     documented, not refused.
 - **Isomorphism is canonical labelling, with no arbitrary limits** (decided
   by the maintainer 2026-12-05). Implementations use a nauty-class algorithm
   (colour refinement, individualization and refinement, invariant and
