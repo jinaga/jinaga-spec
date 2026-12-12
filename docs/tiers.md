@@ -3903,6 +3903,8 @@ and on 62 random reads with acyclic graphs (`genGrantSpec`, `genAcyclic`),
 G passes `withholdsPOn` keeping only what P requires and keeping the odd-numbered facts too, and
 monotone cover. Production fails P on the leak and grant cases.
 
+**This G does not converge in general, and is superseded.** On larger graphs, T18b found reads where it breaks monotone cover (4 of 3,000): it holds a grant with only its conditions' levels as filters, so when a membership is revoked and then reinstated the grant is filtered out, and a replica that holds the document never receives the document's deletion. The screens above passed because their graphs were small. T18b replaces this G with one whose grants travel in the walk's own states (vector `grant-reinstated-membership`).
+
 | Vector | Production sends | G sends |
 |---|---|---|
 | `withhold-product-deleted-document` | `[2, 3, 4, 5, 6]` | `[2, 3, 4]` |
