@@ -4,9 +4,10 @@ import JinagaSpec.Proofs.DependentPage
 /-!
 # The contexts of a read are closed under witnesses
 
-`contexts_witnessClosed`: each guard of a context of a well-formed read with
-distinct labels has a witness context (`WitnessClosed`), and each context is
-hygienic (`CtxOK`). Neither depends on the cut.
+`contexts_witnessClosed`: each guard of a context of a read with distinct
+labels at every depth has a witness context (`WitnessClosed`). It does not
+depend on the cut. That each context is hygienic (`CtxOK`) is not proved
+here: `contextOK` decides it.
 -/
 namespace JinagaSpec
 
@@ -34,24 +35,6 @@ theorem needed_unit_sublist {m v : Match} {a1 a2 : List Match} (hnd : (a1 ++ v :
   sublist_of_subset_sublist hnd (((needed_sublist a1).append (List.Sublist.refl [v])).trans (by simp))
     (needed_sublist _) fun x hx => (List.mem_append.1 hx).elim (needed_trans hv (fun h => (List.nodup_append.1 hnd).2.2 v h v (by simp) rfl) x) fun hx => by
       rw [List.mem_singleton.1 hx]; exact hv
-
-theorem level_sublist {a b : List Match} (h : a.Sublist b) : (level a).Sublist (level b) := by
-  induction h with
-  | slnil => exact .refl _
-  | @cons l1 l2 x _ ih =>
-    rw [show x :: l2 = [x] ++ l2 from rfl, level_append]; exact ih.trans (List.sublist_append_right _ _)
-  | @cons_cons l1 l2 x _ ih =>
-    rw [show x :: l1 = [x] ++ l1 from rfl, show x :: l2 = [x] ++ l2 from rfl, level_append, level_append]
-    exact ih.append_left _
-
-theorem negativesOf_sublist {a b : List Match} (h : a.Sublist b) : (negativesOf a).Sublist (negativesOf b) := by
-  induction h with
-  | slnil => exact .refl _
-  | @cons l1 l2 x _ ih =>
-    rw [show x :: l2 = [x] ++ l2 from rfl, negativesOf_append]; exact ih.trans (List.sublist_append_right _ _)
-  | @cons_cons l1 l2 x _ ih =>
-    rw [show x :: l1 = [x] ++ l1 from rfl, show x :: l2 = [x] ++ l2 from rfl, negativesOf_append, negativesOf_append]
-    exact ih.append_left _
 
 theorem mem_negativesOf_unit {ns : List Match} : ∀ {L : List Match}, ns ∈ negativesOf L → ∃ v ∈ L, ns ∈ negativesOf [v]
   | [], h => by simp [negativesOf, flatten, flattenMatches] at h
@@ -99,14 +82,14 @@ theorem unit_witness {v : Match} {a1 L : List Match} (hs : (needed v a1 ++ [v]).
     (c0 ++ level (needed v a1 ++ [v])).Sublist (c0 ++ level L) ∧
       g0 ++ negativesOf (needed v a1) ⊆ g0 ++ negativesOf L ∧
       Smaller (c0 ++ level (needed v a1 ++ [v]), g0 ++ negativesOf (needed v a1)) (c0 ++ level L, g0 ++ negativesOf L) := by
-  have hn := negativesOf_sublist hs
+  have hn := sublist_of_append_hom negativesOf_append hs
   have hl : (negativesOf (needed v a1)).length < (negativesOf (needed v a1 ++ [v])).length := by
     rw [negativesOf_append, List.length_append]; have := List.length_pos_of_mem hns; omega
-  refine ⟨(level_sublist hs).append_left _, fun n h => ?_, smaller_of ?_ ?_⟩
+  refine ⟨(sublist_of_append_hom level_append hs).append_left _, fun n h => ?_, smaller_of ?_ ?_⟩
   · rcases List.mem_append.1 h with h | h
     · exact List.mem_append_left _ h
     · exact List.mem_append_right _ (hn.subset (by rw [negativesOf_append]; exact List.mem_append_left _ h))
-  · simpa using (level_sublist hs).length_le
+  · simpa using (sublist_of_append_hom level_append hs).length_le
   · simpa using Nat.lt_of_lt_of_le hl hn.length_le
 
 section

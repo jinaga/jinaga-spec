@@ -27,7 +27,7 @@ tier accepts.
 | T8 | **Dependent cut covers** (`dependentFeeds_cover`, `JinagaSpec/Proofs/DependentCover.lean`) | Not a new check: T7's cut, every read apart. | Proved (below): the dependent feeds cover the read under `feeds_cover`'s hypotheses, and no dependent feed of a tier apart is a product. T8 did not prove canonicity of the dependent feeds, theorem 5 or the other feed theorems for this cut; T9 has since proved canonicity, T10 deferral, T11 the page and T12 theorem 5. |
 | T16 | **Own-paths cut** (`ownFeeds`, `JinagaSpec/Feeds.lean`), a candidate | Not a new check, and not production: each excluding feed cut at what its condition's own paths need (`Cut.ownFeed`), not at everything its host needs through its other conditions. | Proved (below): cover under `dependentFeeds_cover`'s hypotheses, canonicity, labels once, no product in a tier. Theorem 5 fails, by design. T7, T10, T11 and the rule side screened, not proved (T17 has since proved each, deferral in the forms that hold). Admits team alerts. |
 | T17 | **The own-paths cut's guarantees** (`Proofs/DependentPage.lean`) | Not a new check: T16's cut. | Proved (below): the page (`ownFeeds_local`), with the dependent cut's as a corollary of one generic theorem (`cutFeeds_local`); deferral of what a feed binds (`ownFeeds_defer`) and positionally of a hosted read (`cutFeeds_defer_hosted`); the order statement (`ownFeeds_reorders`, `ownReadKeys_reorders`, from `cutFeeds_reorders`); the rule side (`Rule.ownShares_read_reorders`, from `Rule.sharesBy_read_reorders`). False: deferral in the dependency form (`own-defer-through-a-sibling-condition`). Lost: a match needing an excluded one only through a negative condition is sent, hosted or not (`own-defer-hosted-deleted-folder`). The maintainer decided that withholding the details of an excluded entity is a requirement, so the own cut stays a candidate, not fit to switch; its generic proofs remain. |
-| T18 | **Withholding** (`Withholds`, `JinagaSpec/Withhold.lean`; `Proofs/Withhold.lean`, `Proofs/WithholdContexts.lean`) | Not a new check on reads: a property of a cut's feeds. A feed delivers, from any part of a graph that keeps what the read's placed form reaches through entities it does not exclude (`Specification.reached`: rows guarded by every negative condition of their level, and witness contexts), what it delivers from the graph. | Proved (below): withholding from contexts that back each feed (`withholds_of_backed`), and the sound check `withholdChecks` (`withholds_of_checks`, `Specification.feeds_withholds`), the rule side as a corollary (`Rule.feedsBy_withholds`). The dependent cut of the placed form passes the check on every vector and 15,000 random reads (60,000 graphs); the written cut, and jinaga.js, send a match beside an excluded one (`withhold-product-revoked-membership`); the own cut fails on `own-defer-hosted-deleted-folder`. Production leaks, approved by the statement and pending the user's decision: a partner's or item's own negative condition opens a path around an excluded row's guard (four `withhold-*` vectors). Known gaps, decided: `withhold-deleted-again` (a later stage), `withhold-purge-sibling-condition` (T19). Open: that every dependent feed passes the check. |
+| T18 | **Withholding** (`Withholds`, `JinagaSpec/Withhold.lean`; `Proofs/Withhold.lean`, `Proofs/WithholdContexts.lean`) | Not a new check on reads: a property of a cut's feeds. A feed delivers, from any part of a graph that keeps what the read's placed form reaches through entities it does not exclude (`Specification.reached`: rows guarded by every negative condition of their level, and witness contexts), what it delivers from the graph. | Proved (below): withholding from contexts that back each feed (`withholds_of_backed`), and the sound check `withholdChecks` (`withholds_of_checks`, `Specification.feeds_withholds`), the rule side as a corollary (`Rule.feedsBy_withholds`). The dependent cut of the placed form passes the check on every vector and 15,000 random reads (60,000 graphs); the written cut, and jinaga.js, send a match beside an excluded one (`withhold-product-revoked-membership`); the own cut fails on `own-defer-hosted-deleted-folder`. Production leaks, approved by the statement and open until G is production (T18b): a partner's or item's own negative condition opens a path around an excluded row's guard (two `withhold-*` vectors; fix A closed two more). Known gaps, decided: `withhold-deleted-again` (a later stage), `withhold-purge-sibling-condition` (T19). Open: that every dependent feed passes the check. |
 
 Each later stage widens the one before; the expression record below says how
 many specifications each would accept, measured with the phase-0
@@ -394,7 +394,10 @@ criteria, in order:
    output and so the inverses built from it, which jinaga.js and Jinaga.NET
    check against the pinned inverse vectors: a ripple into two repositories,
    for no change in what is read or in any feed key. It is left as a later
-   choice, recorded here.
+   choice, recorded here. *Superseded by T18:* fix A folded the gate's name into
+   `liftGivens` and `reduceGivenConditions`, so the reduction's output and
+   its inverses changed after all (`given-condition-lost`); "unchanged" and
+   "left as a later choice" describe T3 only.
 
 **Mutants**, each caught by a named vector (`gateMutants`, `Vectors.lean`,
 and again in `run-gate-vectors.ts`). A case catches a mutant that decides it
@@ -3522,7 +3525,7 @@ The gaps are fixed in this order, a higher priority winning over a lower one
 4. **Minimal sharing.** Share only what 1 to 3 need.
 
 **Monotone cover** (`Proofs/Monotone.lean`) states convergence: a replica
-that holds the givens, what a cut's feeds delivered on an earlier graph `G0`,
+that holds the givens, what a cut's feeds delivered on any graph `G0` (an earlier state, say),
 and what they deliver on the replicator's graph now, reads what the
 replicator reads (`MonotoneCover`). Production has it
 (`Specification.feeds_monotone`), and so does every cut at what each
@@ -3531,7 +3534,10 @@ Each follows from cover for every replica that holds the delivered facts
 (`MonotoneCover.of_cover`): the project's cover theorems were already stated
 for any such replica (`feeds_cover`, `cutFeeds_cover`,
 `Specification.feedForm_cover`), so a fact delivered earlier is one more
-fact the replica holds. `reads_relevant` now reads production's cover from
+fact the replica holds. Conversely, for feeds that deliver nothing on the
+empty graph, monotone cover with `G0 = []` is cover (`MonotoneCover.cover`):
+the two are one requirement, and `MonotoneCover` is kept as its statement.
+`reads_relevant` now reads production's cover from
 `Specification.feedForm_cover`.
 
 The requirement rules out a cut whose excluding feeds guard each other. Cut
@@ -3708,9 +3714,16 @@ excludes it: `reached` shrinks on those two and on
 `own-defer-through-a-sibling-condition` (`[0, 2]`, was `[0, 1, 2, 3, 4]`),
 whose cuts as written now each send the folder. The chain vector
 `given-condition` loses its `joinsBefore` error on `a` (still refused, by
-the condition naming `g`); established, fact-read, inverse and
+the condition naming `g`). Fix A changes production placement: eight
+established vectors (`placement-catalog`, `placement-catalog-product-first`,
+`placement-label-taken`, `placement-quarter-freeze`, `placement-sprint-board`,
+`placement-sprint-board-archived`, `placement-sprint-board-plan-last`,
+`dependent-unestablished-writing-rule`) change their placed form and feeds,
+the later matches naming the gate (`l->customer = given`); four fact-read
+vectors change a step's placed text (`ban-and-unban`, `sprint-board-placed`,
+`sprint-board-archived-placed`, `sprint-board-plan-last-placed`); inverse and
 distinct-labels vectors change only in the text of the placed or reduced
-form (`l->customer = given`); no decision changes.
+form. No admission or decision changes.
 
 | Vector | Read | Excluded by | Production sends | Feed |
 |---|---|---|---|---|
@@ -3773,7 +3786,7 @@ showed the statement weaker than the requirement, and is not resumed.
   `withholds` and `withholdSends` for the three cuts applied to the read as
   written and for the dependent cut of the placed form (`feedFormFeeds`),
   and `withholdChecks` for the three cuts of the placed form, and whether the
-case is a known production leak (`withholdLeak`). On all 71:
+case is a known production leak (`withholdLeak`). On all 75:
   the dependent cut of the placed form withholds and passes the check, the
   two known leaks still open included, which the statement approves. As
   written (after fix A), the dependent cut fails on
@@ -3784,13 +3797,15 @@ case is a known production leak (`withholdLeak`). On all 71:
   own cut on the dependent cut's five and `own-defer-hosted-deleted-folder`.
 * **Random screen** (`check-feeds withhold S N`, not in `verify.sh`):
   30 seeds of 500 random reads, half with child specifications, each on
-  four graphs, every other with a label besides the givens bound: 15,000
-  reads and 60,000 graphs (9 min 49 s). The dependent cut of the placed
-  form passes the check on every read and withholds on every graph. Of the
-  placed form, the written cut fails the check on 3,818 reads and sends a
-  detail on 101 graphs (a match beside an excluded one), the own cut 210
-  and 36. Applied to the read as written, every cut sends a detail on
-  about 2% of the graphs (own 1,351, written 1,246, dependent 1,284): a
+  four acyclic graphs (`genFeedGraph` and `genAcyclicGraph`, alternately;
+  earlier counts used the cyclic `genGraph` for half of them), every other
+  with a label besides the givens bound: 15,000 reads and 60,000 graphs
+  (9 min 11 s). The dependent cut of the placed form passes the check on
+  every read and withholds on every graph. Of the placed form, the written
+  cut fails the check on 1,526 reads and sends a detail on 30 graphs (a
+  match beside an excluded one), the own cut 234 and 40. Applied to the
+  read as written, every cut sends a detail on about 3% of the graphs (own
+  1,896, written 1,714, dependent 1,844): a
   random read writes conditions on later matches than they name, which
   production's placement moves.
 * **The port on random and hand reads** (`deliver.mts`, `DELIVER=1 WITHHOLD=1`,
@@ -3840,7 +3855,8 @@ proved sound (`ctxOK_of_contextOK`, `witnessClosed_iff`,
 negative vectors: `own-defer-hosted-deleted-folder`, whose own feeds fail
 it, and `withhold-product-revoked-membership`, whose written feeds do.
 `contextOK` and `witnessClosed` concern the read's contexts, not the
-feeds: `witnessClosed` is proved of every read (`contexts_witnessClosed`),
+feeds: `witnessClosed` is proved of every read with distinct labels at
+every depth (`contexts_witnessClosed`),
 and no read fails `contextOK` on the vectors, so neither has one. The check
 is sufficient, not necessary: a cut can withhold on every graph and fail it.
 
@@ -3887,6 +3903,8 @@ and on 62 random reads with acyclic graphs (`genGrantSpec`, `genAcyclic`),
 G passes `withholdsPOn` keeping only what P requires and keeping the odd-numbered facts too, and
 monotone cover. Production fails P on the leak and grant cases.
 
+**This G does not converge in general, and is superseded.** On larger graphs, T18b found reads where it breaks monotone cover (4 of 3,000): it holds a grant with only its conditions' levels as filters, so when a membership is revoked and then reinstated the grant is filtered out, and a replica that holds the document never receives the document's deletion. The screens above passed because their graphs were small. T18b replaces this G with one whose grants travel in the walk's own states (vector `grant-reinstated-membership`; see "T18b: cut G in the walk's own states" below).
+
 | Vector | Production sends | G sends |
 |---|---|---|
 | `withhold-product-deleted-document` | `[2, 3, 4, 5, 6]` | `[2, 3, 4]` |
@@ -3897,8 +3915,8 @@ monotone cover. Production fails P on the leak and grant cases.
 
 **Costs.**
 * *Grant products.* A rule's feed that G cuts can be a product of two
-  givens only through a grant. The rule side admits exactly those, the
-  unrestricted exception. Measured: 1 established feed; 5 rules (11 feeds)
+  givens only through a grant. The rule side will admit exactly those, the
+  unrestricted exception (T18b; not implemented yet). Measured: 1 established feed; 5 rules (11 feeds)
   of probe C; 15 rules (37 feeds) of the rule family. No admission is lost:
   established 0 gained and 0 lost, probe C 438 = 438, family 144 = 144.
 * *Theorem 5* (`dependentFeeds_written`): the screens show identical results
@@ -4030,7 +4048,10 @@ The plan is in `docs/status.md`.
 
 * **Production leaks on ordinary reads** (above): production sends a
   partner's or an item's facts around the guard of an excluded row, on
-  four vectors, and the statement approves it. The user decided
+  two vectors (`withhold-product-deleted-document`,
+  `withhold-revoked-grant-on-the-match`; fix A closed
+  `withhold-frozen-group` and `withhold-closed-group-item`), and the
+  statement approves it. Both are open until G is production (T18b). The user decided
   (convergence first, above): where a row showed in an earlier state, the
   witnesses are needed for convergence and are not a leak; the rest, a
   partner that is absent, is fixed through the rule side.

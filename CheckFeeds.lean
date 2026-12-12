@@ -455,13 +455,15 @@ mutual
     | .existential true ms :: cs => enclosingMatches direct outer ms ++ enclosingConditions direct outer cs
 end
 
-/-- A match with its negative conditions as filters. -/
-def withStates (x : Match) : Match :=
+/-- A match with its negative conditions as filters of their levels: how
+T18's screened cut G held a grant, and how the mutant that keeps every
+partner holds one. -/
+def Match.withFilters (x : Match) : Match :=
   .mk x.unknown (x.paths.conditions ++ x.negatives.map fun ns => .existential false (level ns))
 
 def DepMutant.unit (mu : DepMutant) (X P before : List Match) (m : Match) (after : List Match) : Cut :=
   if mu.keepsPartners then ⟨holdersOf [m], [], m, fun _ =>
-    X ++ P.filter (fun x => (declaredMatches before).contains x.unknown.name) ++ level [m] ++ (flatten after).map withStates⟩ else
+    X ++ P.filter (fun x => (declaredMatches before).contains x.unknown.name) ++ level [m] ++ (flatten after).map Match.withFilters⟩ else
   if mu.wholeLevel then ⟨(holdersOf [m]).map fun (h, _) => (h, []), [], m, fun _ => X ++ level (before ++ m :: after)⟩ else
   let ns := fun seed => if mu.keepsBefore then before else if mu.transitive then needed seed before else before.filter seed.needs
   let kept := fun seed => if mu.keepsStates then (P.filter fun x => (declaredMatches (ns seed)).contains x.unknown.name)
@@ -599,7 +601,6 @@ no feed of a writing of the read (`written`, theorem 5). -/
 def depCaseFails (mu : DepMutant) (c : FeedCase) (only : String → Bool := fun _ => true) : List String :=
   let fs := dependentWith mu c.spec
   let delivered := fun G => fs.flatMap fun f => (f.tuples G c.env).flatten
-  let all := c.graph.map (·.id)
   let keys := fun s => (dependentWith mu (withDistinctLabels s)).map Specification.feedKey
   let checks : List (String × (Unit → Bool)) :=
     [("monotone", fun _ => !monotoneHolds c.spec c.graph c.env delivered),
@@ -889,7 +890,6 @@ the canonical feeds are the dependent cut's and the mutant's are not. -/
 def canonCaseCatches (mu : CanonMutant) (c : FeedCase) : Bool :=
   let fs := canonFeedsWith mu c.spec
   let keys := fun s => (canonFeedsWith mu s).map Specification.feedKey
-  let delivered := fs.flatMap fun f => (f.tuples c.graph c.env).flatten
   ([c.reordered, c.moved, c.rewritten].any fun o => o.any fun t => !sameSet (keys c.spec) (keys t)) ||
     cutsAProduct c.spec fs ||
     !monotoneHolds c.spec c.graph c.env (fun G => fs.flatMap fun f => (f.tuples G c.env).flatten) ||
@@ -1325,8 +1325,8 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
   prod "withhold-frozen-group" [0, 2]
   prod "withhold-closed-group-item" [0, 1]
   -- Cut G (T18): a grant travels with what it grants. On every feed case, G delivers only what
-  -- the read permits, and the same from any part that keeps it and every witness; it changes the
-  -- feeds only where a host has a grant.
+  -- the read permits, and the same from any part that keeps it and every witness, and a replica
+  -- of its feeds converges; it changes the feeds only where a host has a grant.
   for c in cases do
     let t := c.spec.withholdForm
     unless !t.isGrantsBefore || withholdsPOn t c.spec.grantFeeds c.graph c.env (fun _ => false) &&
@@ -1372,7 +1372,7 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
       let s ← if i % 3 == 0 then genFeedSpec else genGrantSpec
       let mut out := []
       for k in [0:3] do
-        let g ← genAcyclic s (6 + k)
+        let g ← genAcyclicGraph s (6 + k) (3, 4) true
         out := out ++ [(g, ← genEnv s g)]
       return (s, out)).run gst
     gst := g'
@@ -1422,7 +1422,7 @@ def withholdScreen (seeds : Nat) (perSeed : Nat) : IO UInt32 := do
         let s ← if i % 2 == 0 then genFeedSpec else genChildSpec
         let mut out := []
         for k in [0:4] do
-          let g ← if k % 2 == 0 then genFeedGraph s (6 + 3 * k) else genGraph s (6 + 3 * k)
+          let g ← if k % 2 == 0 then genFeedGraph s (6 + 3 * k) else genAcyclicGraph s (6 + 3 * k)
           let env ← genEnv s g
           -- Every other graph, a label besides the givens bound too.
           let env ← if k % 2 == 1 && !g.isEmpty then do
