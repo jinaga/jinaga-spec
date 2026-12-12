@@ -8444,6 +8444,39 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
     fact after its predecessors. Counts quoted earlier for the rewrite
     screens included cyclic graphs; `genAcyclic` replaces it for these
     screens (sprint board 90, plan rewrite 70, freeze through the plan 15).
+* **Production is cut G; two writings of a grant are refused (jinaga-spec#165
+  T18b, `docs/tiers.md`).** The user restated P (option (a)): a host's
+  witness context binds what its cut-G host needs, its grants, the grants of
+  the matches it needs, and what those need: *a grant travels with what it
+  grants*, applied down the chain. `withholdsP_of_checks` is re-proved for
+  it, and production passes `withholdPChecks` on every feed case that passes
+  `isGrantsBefore` and on 304 of 304 random reads that pass both refusals.
+  That every cut-G feed passes is checked, not proved. The user refused a
+  grant written after what it grants (`isGrantsBefore`, `grantAfter`;
+  2 established, 3 probe C and 11 family reads lost) and a grant written as a
+  positive condition on its host (`isGrantsOutside`, `grantInside`; 0, 1 and
+  3 lost), in `Proof.bound` and `Rule.check`. `Specification.feeds`,
+  `Rule.cut` and `Rule.feeds` are now cut G, a rule keeping its grant
+  products (`servedPair`). Every production theorem is re-established
+  except two, deleted and recorded: order for pure products
+  (`feeds_reorders`, `shares_read_reorders`; `Policy.shares_read` now takes
+  equal feed forms) and theorem 5 (checked on the feed vectors).
+  - *The feed endpoint refuses a grant product* (open). As a specification of
+    its own a grant product is a product and not connected, so `/feeds`
+    answers 400 for it; on `sprint-board-archived-placed` the read is
+    served and one of its feeds is not. Needs a decision.
+  - *The content generator's rewrite check never ran.* `contentVector`
+    guarded `contentRewriteHolds` with `panic!` in pure code, which the
+    compiled generator did not report; it now throws. It found one case,
+    `rule-feed-not-joined`, whose fact read differs by the rule's order
+    under cut G (a pure product); the vector no longer carries that read.
+  - *jinaga.js divergences* (`jinaga-conformance` probe). jinaga.js accepts
+    both refused writings: `validateSpecification` and `wellFormedErrors`
+    accept `grant-written-after-proof` and `grant-on-host-proof`, and nothing
+    in its rule loading refuses them. On `withhold-product-deleted-document`
+    its `buildFeeds` cuts as written and its first feed,
+    `(c: Company) { p, d, y: Deleted }`, sends the project, the document and
+    its deletion to any reader, [2, 5, 6], as the written cut does. Not filed.
 * **T18's screened cut G did not converge; T18b carries grants in the walk's
   states (jinaga-spec#165 T18b, `docs/tiers.md`).** T18's G filtered a
   grant by its negative conditions' levels. A membership revoked and
@@ -8460,7 +8493,7 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   probe's 182 reads. Proved of G: cover, monotone cover, the page, hosted
   deferral, canonical feeds and nodup, a tier's feeds linked, and
   `Rule.grantShares_read` (`Proofs/Grant.lean`). Order is false of G (the
-  pure-product pair). Not production.
+  pure-product pair). Production since the next entry.
   - *P is false of G as T18 states it (`grant-kept-match`).* With no
     revocation and no deletion, the hiding's feed sends the live membership,
     a grant of the document the comment needs, which no context of what the

@@ -6,9 +6,10 @@ import JinagaSpec.GrantFeeds
 /-!
 # Cut G (jinaga-spec#165 T18b)
 
-What is proved of cut G (`grantFeeds`): the general cut theorems, stated for
-every cut but the written one, name it here; and the check that a read's
-feeds withhold what it does not permit (`withholdPChecks`) is sound.
+What is proved of cut G (`grantFeeds`), production's cut since T18b
+(`Specification.feeds`): the general cut theorems, stated for every cut but
+the written one, name it here; and the check that a read's feeds withhold
+what it does not permit (`withholdPChecks`) is sound.
 -/
 namespace JinagaSpec
 
@@ -75,11 +76,13 @@ theorem Rule.grantShares_read {k : GrantCtx} {R : Rule} {s : Specification} (hp 
 /-! ## What a read permits
 
 `withholdPChecks` is sound (`withholdsP_of_checks`): P follows from the check,
-not from a proof about the cut. Of the feed cases that pass `isGrantsBefore`,
-cut G passes it on all but `grant-kept-match`, where P is false of cut G
-(`docs/tiers.md`, T18b): the hiding's feed sends the live membership, a grant
-of the document the comment needs, which no context of what the read permits
-binds. -/
+not from a proof about the cut. What a read permits binds, with each host,
+what its cut needs: its grants, the grants of the matches it needs, and what
+those need, transitively (`GrantCtx.hostNeeds`): *a grant travels with what it
+grants*, applied down the chain. Cut G, production since T18b, passes the
+check on every feed case that passes `isGrantsBefore` and on every random
+read that passes both refusals (`CheckFeeds.lean`); that it passes on every
+such read is checked, not proved (`docs/tiers.md`, T18b). -/
 
 theorem mem_permitted_of_rep {t : Specification} {g : Graph} {env : Env} {p : List Match × List (List Match)}
     (hp : p ∈ t.permittedReps) {ρ : Env} (hρ : ρ ∈ evalMatches g env p.1) (hps : ∀ ns ∈ p.2, Passes g ρ ns)

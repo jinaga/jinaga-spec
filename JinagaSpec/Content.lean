@@ -5,6 +5,7 @@ import JinagaSpec.DistinctLabels
 import JinagaSpec.Canonical
 import JinagaSpec.PlaceGivens
 import JinagaSpec.Established
+import JinagaSpec.GrantCheck
 
 /-!
 # Distribution-based content storage
@@ -126,14 +127,37 @@ structure Policy where
 
 /-! ## Feeds -/
 
-/-- The feeds of a specification: each excluding feed cut at what its
-condition depends on (`dependentFeeds`, jinaga-spec#156), renamed first
-(`withDistinctLabels`, jinaga/jinaga-spec#71). The feeds endpoint, the fact
-read and the rules all cut this way (jinaga-spec#165 T15), from the form
-`Specification.feedForm` gives. Which feeds it asks for does not depend on
-the order the matches and conditions are written in
-(`Specification.feeds_reorders`). -/
-def Specification.feeds (s : Specification) : List Specification := dependentFeeds (withDistinctLabels s)
+/-- The feeds of a specification: cut G (`Cutting.grant`, jinaga-spec#165
+T18b), each excluding feed cut at its host naming its grants, so that *a
+grant travels with what it grants*, renamed first (`withDistinctLabels`,
+jinaga/jinaga-spec#71). The feeds endpoint, the fact read and the rules all
+cut this way, from the form `Specification.feedForm` gives. Which feeds it
+asks for depends on the written order only where two matches each join a
+given the other does not (a pure product): the one written first is the
+grant (`GrantCtx.grants`). Elsewhere a reordering keeps the dependent cut's
+feeds (`Specification.dependentFeeds_reorders`, `docs/tiers.md` T18b). -/
+def Specification.feeds (s : Specification) : List Specification :=
+  buildFeedsBy (.grant (withDistinctLabels s).grantCtx) (withDistinctLabels s)
+
+/-- Each feed of cut G of the form `t`, beside the feed the dependent cut
+takes at the same place of the walk (`grantPairs_fst`: the first of each is
+cut G's feed, in order). -/
+def grantPairs (t : Specification) : List (Specification × Specification) :=
+  (((levelFeeds (.grant t.grantCtx) (projectionFeeds (.grant t.grantCtx) t.projection) [] [] [] t.matchList).zip
+    (levelFeeds .dependent (projectionFeeds .dependent t.projection) [] [] [] t.matchList)).map
+      fun (F, D) => (asFeed t.given F, asFeed t.given D)).filter (traversesSuccessors ·.1)
+
+/-- **A feed of cut G is served** when it is joined (`isJoined`), or is a
+*grant product*: a product only because it carries a grant, the dependent
+cut's feed at its place being joined. The one exception to #55 the user
+admitted (jinaga-spec#165 T18): every other product stays refused. -/
+def servedPair (q : Specification × Specification) : Bool := isJoined q.1 || isJoined q.2
+
+/-- The feeds of a specification that are served (`servedPair`): what a
+rule establishes (`Rule.feeds`), and what a read must have as all its feeds
+(`Specification.isBindable`). -/
+def Specification.servedFeeds (s : Specification) : List Specification :=
+  ((grantPairs (withDistinctLabels s)).filter servedPair).map (·.1)
 
 /-- The feeds of a writing cut as it is written (`JinagaSpec.writtenFeeds`,
 each excluding feed cut at the feed so far), renamed first. No decision
@@ -200,16 +224,20 @@ def Specification.isRunnable (s : Specification) : Bool :=
 every descendant well formed, and every match at any depth with a path
 condition (`isRootedDeep`), as written; placed onto its givens
 (`Specification.placeGivens`, the form its feeds are cut from), every
-descendant connected (`isConnectedEach`); and every feed of its feed form joined
-(`isJoined`, jinaga-spec#165 T15b): no feed it would request is a product,
-which no rule establishes (`Rule.feeds`); and its givens named once
-(`Specification.givensNamedOnce`), which the rule side
-(`Policy.shares_bound`) assumes. The placed form is then well
+descendant connected (`isConnectedEach`); every feed of its feed form served
+(`servedPair`, jinaga-spec#165 T15b, T18b): joined, or a grant product, so
+that no feed it would request is a product no rule establishes
+(`Rule.feeds`); its givens named once (`Specification.givensNamedOnce`),
+which the rule side (`Policy.shares_bound`) assumes; and, of its feed form,
+each grant written before what it grants (`isGrantsBefore`) and none as a
+positive condition on its host (`isGrantsOutside`), the two writings cut G
+refuses (jinaga-spec#165 T18b). The placed form is then well
 formed and rooted at every depth too (`wellFormed_placeGivens_descendants`,
 `rooted_placeGivens_descendants`), so it is not checked again. -/
 def Specification.isBindable (s : Specification) : Bool :=
-  isWellFormedDeep s && isConnectedEach s.placeGivens && isRootedDeep s && s.feedForm.feeds.all isJoined &&
-    s.givensNamedOnce
+  isWellFormedDeep s && isConnectedEach s.placeGivens && isRootedDeep s &&
+    (grantPairs (withDistinctLabels s.feedForm)).all servedPair && s.givensNamedOnce &&
+    (withDistinctLabels s.feedForm).isGrantsBefore && (withDistinctLabels s.feedForm).isGrantsOutside
 
 /-- Every given is bound, the specification and each of its child
 specifications are well formed and give every match at any depth a path
@@ -330,22 +358,23 @@ def Rule.isCuttable (R : Rule) : Bool := isWellFormedDeep R.share && isRootedDee
 
 /-- **Every feed of the rule** (jinaga-spec#165 T15): its share specification's
 feed form (`Specification.feedForm`: placed onto its givens, renamed apart,
-collapsed), cut at what each condition depends on, products included. What
+collapsed), cut G (`Specification.feeds`, T18b), products included. What
 Tupled(u, G) reads (`Policy.Tupled`): a joined feed's filters read the
 facts of the excluding feeds that back them, joined or not. None when the
 share cannot be cut (`Rule.isCuttable`). -/
 def Rule.cut (R : Rule) : List Specification := if R.isCuttable then R.share.feedForm.feeds else []
 
-/-- **The rule's feeds**: its cut (`Rule.cut`), each feed kept when it is
-joined (`isJoined`: not a product). The filter is per feed: a product the
-rule's specification cuts costs that feed only, not the rule's other feeds
-(vector `dependent-unestablished-writing`). No writing is enumerated: each
-joined feed of a collapsed writing has a joined partner of the same key in
-the other's (`Specification.feeds_reorders`), so the rule establishes the
-joined feeds of every read whose placed form, fact, field and hash
-projections dropped and collapsed, reorders its share's
-(`Rule.shares_read_reorders`). -/
-def Rule.feeds (R : Rule) : List Specification := R.cut.filter isJoined
+/-- **The rule's feeds**: the feeds of its cut (`Rule.cut`) that are served
+(`Specification.servedFeeds`): joined, or a grant product (jinaga-spec#165
+T18b). The filter is per feed: a product the rule's specification cuts
+costs that feed only, not the rule's other feeds (vector
+`dependent-unestablished-writing`). No writing is enumerated: the rule
+establishes the served feeds of every read with its share's feed form
+(`Rule.shares_read`). In another order it need not: where two matches each
+join a given the other does not, the one written first is the grant, and
+the two writings cut other feeds (`docs/tiers.md`, T18b); the dependent
+cut's rule shares every reordering (`Rule.sharesBy_read_reorders`). -/
+def Rule.feeds (R : Rule) : List Specification := if R.isCuttable then R.share.feedForm.servedFeeds else []
 
 /-- The rule's **established feeds** (jinaga-spec#134): one feed of each
 class of its feeds (`Rule.feeds`), two being one class when they use the
@@ -480,6 +509,16 @@ inductive RuleRefusal where
   nothing, so the rule would name nobody; jinaga.js refuses it when it loads
   the rule (`rule-user-query-without-a-path`). -/
   | userNotBound
+  /-- A grant is written after what it grants, at some level of the share's
+  form (`Specification.isGrantsBefore`, jinaga-spec#165 T18b): cut G holds a
+  host's grants in the walk's own states, and the walk has not reached it.
+  For the developer: *write a grant before what it grants*. -/
+  | grantAfter
+  /-- A grant is written as a positive condition on its host
+  (`Specification.isGrantsOutside`, `withhold-revoked-grant-on-the-match`):
+  its feeds and its host's would guard each other, and a replica would not
+  converge. For the developer: *write a grant as a match of its own*. -/
+  | grantInside
 deriving DecidableEq, Repr
 
 /-- The loader's check of a rule: the first refusal, in the order a loader
@@ -488,6 +527,8 @@ def Rule.check (R : Rule) : Option RuleRefusal :=
   if !isWellFormedDeep R.share then some .notWellFormed
   else if !isRootedDeep R.share then some .notRooted
   else if !R.userBound then some .userNotBound
+  else if !(withDistinctLabels R.share.feedForm).isGrantsBefore then some .grantAfter
+  else if !(withDistinctLabels R.share.feedForm).isGrantsOutside then some .grantInside
   else none
 
 /-- The loader's check of a policy: the first rule it refuses, by its index

@@ -1,4 +1,5 @@
 import JinagaSpec.Proofs.ContentCache
+import JinagaSpec.Proofs.GrantCheck
 import JinagaSpec.Proofs.WellFormedCheck
 import JinagaSpec.Proofs.DistinctLabels
 
@@ -14,6 +15,8 @@ must meet for the theorems to cover them:
 | each descendant of the share specification `WellFormed` | `isWellFormedDeep` | `isWellFormedDeep_iff` |
 | each descendant `RootedMatches` | `isRootedDeep` | `isRootedDeep_iff` |
 | the user query bound (`Rule.UserBound`) | `Rule.userBound` | `Rule.userBound_iff` |
+| no grant written after what it grants, in the share's form (`GrantsBefore`) | `isGrantsBefore` | `isGrantsBefore_iff` |
+| no grant written inside a condition on its host (`GrantsOutside`) | `isGrantsOutside` | `isGrantsOutside_iff` |
 
 `Rule.check_eq_none` assembles them; `Policy.isValid_iff` asks it of every
 rule, and `Policy.check_eq_none` and `Policy.check_some` say the loader
@@ -85,15 +88,16 @@ theorem Rule.userProof_runnable {R : Rule} (h : R.userBound = true) {a : Env} {p
 /-- What the loader asks of a rule (`Rule.check`). -/
 def Rule.Valid (R : Rule) : Prop :=
   (∀ d ∈ R.share.descendants, WellFormed d) ∧ (∀ d ∈ R.share.descendants, RootedMatches d.matchList) ∧
-    R.UserBound
+    R.UserBound ∧ (withDistinctLabels R.share.feedForm).GrantsBefore ∧ (withDistinctLabels R.share.feedForm).GrantsOutside
 
 /-- What the loader asks of a policy: every rule valid. -/
 def Policy.Valid (P : Policy) : Prop := ∀ R ∈ P.rules, R.Valid
 
 /-- **`Rule.check_eq_none`.** The loader accepts a rule exactly when it is valid. -/
 theorem Rule.check_eq_none {R : Rule} : R.check = none ↔ R.Valid := by
-  simp only [Rule.check, Rule.Valid, ← isWellFormedDeep_iff, ← isRootedDeep_iff, ← Rule.userBound_iff]
-  split <;> (try split) <;> (try split) <;> (try split) <;> simp_all
+  simp only [Rule.check, Rule.Valid, ← isWellFormedDeep_iff, ← isRootedDeep_iff, ← Rule.userBound_iff,
+    ← isGrantsBefore_iff, ← isGrantsOutside_iff]
+  split <;> (try split) <;> (try split) <;> (try split) <;> (try split) <;> (try split) <;> simp_all
 
 /-- **`Policy.isValid_iff`.** `Policy.isValid` decides `Policy.Valid`. -/
 theorem Policy.isValid_iff {P : Policy} : P.isValid = true ↔ P.Valid := by

@@ -226,4 +226,4 @@
    "given": [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]}],
  "established": 2,
  "description":
- "The rule shares `siblingConditionsShareName` with its two conditions swapped (jinaga-spec#165 T13, from the review). Written, the two are reorderings of each other (`isReorderOf`). Both conditions declare `y`, so renamed apart the two orders name the copies differently, and the feed forms are not reorderings of each other: `Rule.shares_read_reorders` does not apply. The read is admitted all the same, through the renaming, which is checked, not proved."}
+ "The rule shares `siblingConditionsShareName` with its two conditions swapped (jinaga-spec#165 T13, from the review). Written, the two are reorderings of each other (`isReorderOf`). Both conditions declare `y`, so renamed apart the two orders name the copies differently, and the feed forms are not reorderings of each other: `Rule.sharesBy_read_reorders` does not apply. The read is admitted all the same, through the renaming, which is checked, not proved."}

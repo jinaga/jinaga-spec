@@ -423,7 +423,7 @@ def establishedCases : List EstablishedCase := [
     read := some productOnlyWhenCut
     placed := true },
   { name := "sibling-conditions-swapped-rule"
-    description := "The rule shares `siblingConditionsShareName` with its two conditions swapped (jinaga-spec#165 T13, from the review). Written, the two are reorderings of each other (`isReorderOf`). Both conditions declare `y`, so renamed apart the two orders name the copies differently, and the feed forms are not reorderings of each other: `Rule.shares_read_reorders` does not apply. The read is admitted all the same, through the renaming, which is checked, not proved."
+    description := "The rule shares `siblingConditionsShareName` with its two conditions swapped (jinaga-spec#165 T13, from the review). Written, the two are reorderings of each other (`isReorderOf`). Both conditions declare `y`, so renamed apart the two orders name the copies differently, and the feed forms are not reorderings of each other: `Rule.sharesBy_read_reorders` does not apply. The read is admitted all the same, through the renaming, which is checked, not proved."
     rule := { share := siblingConditionsSwapped, user := none }
     read := some siblingConditionsShareName
     placed := true },
@@ -568,7 +568,7 @@ def establishedCases : List EstablishedCase := [
     read := some flaggedPairBoth
     catches := ["read: admit at the first shared feed"] },
   { name := "repeated-condition-reordered"
-    description := "The rule with `linkedFromA` and then `linkedFromB`, one condition written from either end, and the same rule with the two in the other order (`rewritten`, the reviewer's counterexample on jinaga-spec#147). Each is collapsed as written (`Specification.feedForm`), so each keeps the copy written first, and the two orders have different established feeds, of the same feed keys (`rewrittenSameKeys`); the read with `linkedFromA` once is admitted under both. Until jinaga-spec#165 T15 the share's normal form was collapsed, and the two had the same established feeds; that a reordering keeps the keys is proved for reorderings of the feed form (`Specification.feeds_reorders`), and is checked here."
+    description := "The rule with `linkedFromA` and then `linkedFromB`, one condition written from either end, and the same rule with the two in the other order (`rewritten`, the reviewer's counterexample on jinaga-spec#147). Each is collapsed as written (`Specification.feedForm`), so each keeps the copy written first, and the two orders have different established feeds, of the same feed keys (`rewrittenSameKeys`); the read with `linkedFromA` once is admitted under both. Until jinaga-spec#165 T15 the share's normal form was collapsed, and the two had the same established feeds; that a reordering keeps the keys is proved of the dependent cut for reorderings of the feed form (`Specification.feedsBy_reorders`), and is checked here, of production's cut G too (jinaga-spec#165 T18b), which keeps it except on a pure product."
     rule := { share := unlinkedDocuments [linkedFromA, linkedFromB], user := none }
     rewritten := some (unlinkedDocuments [linkedFromB, linkedFromA])
     read := some (unlinkedDocuments [linkedFromA]) },

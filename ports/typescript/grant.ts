@@ -109,15 +109,14 @@ export function withholdPChecks(t: Specification, feeds: Specification[]): boole
 const grantsBefore = (k: GrantCtx, L: Match[]): boolean =>
     L.every(m => negativesOf([m]).length === 0 || grants(k, L, m).every(p => beforeIn(L, m).some(x => x.unknown.name === p.unknown.name)));
 
-/** Each grant is written before its host in each child specification of `p` (`GrantCtx.grantsBeforeIn`). */
-const grantsBeforeIn = (k: GrantCtx, p: Specification["projection"]): boolean =>
-    children(p).every(c => grantsBefore(k, c.matches) && grantsBeforeIn(k, c.projection));
+/** The match lists of the child specifications of `p`, at every depth (`Projection.childLevels`). */
+const childLevels = (p: Specification["projection"]): Match[][] => children(p).flatMap(c => [c.matches, ...childLevels(c.projection)]);
 
-/** Each grant is written before what it grants (`Specification.isGrantsBefore`). */
-export const isGrantsBefore = (s: Specification): boolean => {
-    const k = grantCtx(s);
-    return grantsBefore(k, s.matches) && grantsBeforeIn(k, s.projection);
-};
+/** The levels of `s`: its matches, then each child specification's (`Specification.grantLevels`). */
+const grantLevels = (s: Specification): Match[][] => [s.matches, ...childLevels(s.projection)];
+
+/** Each grant is written before what it grants, at every level (`Specification.isGrantsBefore`). */
+export const isGrantsBefore = (s: Specification): boolean => grantLevels(s).every(L => grantsBefore(grantCtx(s), L));
 
 /** The matches inside the positive conditions of `m` that grant it access (`GrantCtx.innerGrants`). */
 const innerGrants = (k: GrantCtx, L: Match[], m: Match): Match[] => {
@@ -129,15 +128,8 @@ const innerGrants = (k: GrantCtx, L: Match[], m: Match): Match[] => {
 const grantsOutside = (k: GrantCtx, L: Match[]): boolean =>
     L.every(m => negatives(m).length === 0 || innerGrants(k, L, m).length === 0);
 
-/** In each child specification of `p` (`GrantCtx.grantsOutsideIn`). */
-const grantsOutsideIn = (k: GrantCtx, p: Specification["projection"]): boolean =>
-    children(p).every(c => grantsOutside(k, c.matches) && grantsOutsideIn(k, c.projection));
-
-/** No grant is written as a positive condition on its host (`Specification.isGrantsOutside`). */
-export const isGrantsOutside = (s: Specification): boolean => {
-    const k = grantCtx(s);
-    return grantsOutside(k, s.matches) && grantsOutsideIn(k, s.projection);
-};
+/** No grant is written as a positive condition on its host, at every level (`Specification.isGrantsOutside`). */
+export const isGrantsOutside = (s: Specification): boolean => grantLevels(s).every(L => grantsOutside(grantCtx(s), L));
 
 /** Cut G of a form: each excluding feed cut at its host naming its grants (`grantFeeds`). */
 export const grantFeedsOfForm = (s: Specification): Specification[] => [...walkFeedsBy({ grant: grantCtx(s) }, s)];

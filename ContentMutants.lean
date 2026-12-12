@@ -97,6 +97,15 @@ structure Prep where
   form : Form
   canonical : Bool
 
+/-- `Specification.isBindable`'s check that every feed of the feed form is
+served (`servedPair`). -/
+def feedsServed (q : Specification) : Bool := (grantPairs (withDistinctLabels q.feedForm)).all servedPair
+
+/-- `Specification.isBindable`'s two grant refusals (`isGrantsBefore`,
+`isGrantsOutside`), of the feed form. -/
+def grantsWritten (q : Specification) : Bool :=
+  (withDistinctLabels q.feedForm).isGrantsBefore && (withDistinctLabels q.feedForm).isGrantsOutside
+
 /-- How the decision compares specifications: `Specification.correspondences`
 is `cmp` on the canonical forms of `pre` of each, with `pre` the identity,
 against each rule's feeds: `ruleFeeds` of the rule and its cut
@@ -105,7 +114,7 @@ any of them. -/
 structure Corr where
   pre : Specification → Specification := id
   cmp : Prep → Prep → Corrs
-  ruleFeeds : Rule → List Specification → List Specification := fun _ cut => establish (cut.filter isJoined)
+  ruleFeeds : Rule → List Specification → List Specification := fun R _ => establish R.feeds
 
 def Corr.prep (c : Corr) (s : Specification) : Prep :=
   let s := c.pre s
@@ -254,7 +263,7 @@ def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := 
   let bounds := if memo then
       ((P.rules.filterMap (·.user)) ++ P.rules.flatMap (·.share.descendants.map (·.keySpec))).map fun q =>
         (q, isWellFormedDeep q,
-          isConnectedEach q.placeGivens && isRootedDeep q && q.feedForm.feeds.all isJoined && q.givensNamedOnce)
+          isConnectedEach q.placeGivens && isRootedDeep q && feedsServed q && q.givensNamedOnce && grantsWritten q)
     else []
   let cuts := P.rules.map Rule.cut
   let k : Prepared := { policy := P, cuts, rules := (default : Corr).rules P cuts, bounds }
@@ -276,8 +285,8 @@ def Prepared.bound (k : Prepared) (q : Proof) (wellFormed connected : Bool := tr
   let (w, c) := match k.bounds.find? (·.1 == q.spec) with
     | some (_, b) => b
     | none => (isWellFormedDeep q.spec,
-        isConnectedEach q.spec.placeGivens && isRootedDeep q.spec && q.spec.feedForm.feeds.all isJoined &&
-          q.spec.givensNamedOnce)
+        isConnectedEach q.spec.placeGivens && isRootedDeep q.spec && feedsServed q.spec &&
+          q.spec.givensNamedOnce && grantsWritten q.spec)
   q.givens.length == q.spec.given.length && (!wellFormed || w) && (!connected || c)
 
 /-- `Rule.contentMatches`, rule by rule, each with the proof's descendant it
@@ -716,15 +725,23 @@ def mutants : List (String × Mutant) :=
   ("RR-1: skip the connectedness check",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isRootedDeep p.spec &&
         p.spec.givensNamedOnce }),
-  ("RR-1: skip the check that every feed of the placed read is joined",
+  ("RR-1: skip the check that every feed of the placed read is served",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
-        isConnectedEach p.spec.placeGivens && isRootedDeep p.spec && p.spec.givensNamedOnce }),
+        isConnectedEach p.spec.placeGivens && isRootedDeep p.spec && p.spec.givensNamedOnce && grantsWritten p.spec }),
+  ("RR-1: skip the check that a grant is written before what it grants",
+    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
+        isConnectedEach p.spec.placeGivens && isRootedDeep p.spec && feedsServed p.spec && p.spec.givensNamedOnce &&
+        (withDistinctLabels p.spec.feedForm).isGrantsOutside }),
+  ("RR-1: skip the check that no grant is written as a condition on its host",
+    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
+        isConnectedEach p.spec.placeGivens && isRootedDeep p.spec && feedsServed p.spec && p.spec.givensNamedOnce &&
+        (withDistinctLabels p.spec.feedForm).isGrantsBefore }),
   ("RR-1: skip the check that every match has a path condition",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
-        isConnectedEach p.spec.placeGivens && p.spec.feedForm.feeds.all isJoined && p.spec.givensNamedOnce }),
+        isConnectedEach p.spec.placeGivens && feedsServed p.spec && p.spec.givensNamedOnce && grantsWritten p.spec }),
   ("RR-1: skip the check that the givens are named once",
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
-        isConnectedEach p.spec.placeGivens && isRootedDeep p.spec && p.spec.feedForm.feeds.all isJoined }),
+        isConnectedEach p.spec.placeGivens && isRootedDeep p.spec && feedsServed p.spec && grantsWritten p.spec }),
   ("SEC-2: store bytes without hashing them", { checkHash := false }),
   ("SEC-3: authorize the fact's presence, not the writer", { mayCreate := fun _ _ _ _ => true }),
   ("SEC-3: map a key to stored bytes of the same hash", { hashShortcut := true }),
@@ -859,9 +876,9 @@ def factMutants : List (String × FactMutant) := [
   ("readFacts_bound: cut a rule as it is written",
     { corr := some (ruleFeedsOf fun R _ => R.share.writtenFeeds.filter isJoined) }),
   ("readFacts_bound: cut a rule without placing its givens",
-    { corr := some (ruleFeedsOf fun R _ => R.share.collapsed.feeds.filter isJoined) }),
+    { corr := some (ruleFeedsOf fun R _ => R.share.collapsed.servedFeeds) }),
   ("readFacts_bound: keep one rule feed of each isomorphism class, ignoring which of the rule's givens each given is",
-    { corr := some { (default : Corr) with ruleFeeds := fun _ cut => plainIsomorphism (cut.filter isJoined) } }),
+    { corr := some { (default : Corr) with ruleFeeds := fun R _ => plainIsomorphism R.feeds } }),
   ("readFacts_bound: take only the first correspondence",
     { corr := some { cmp := fun s t => (({} : Compare).cmp s t).take 1 } }),
   ("readFacts_authorized: a rule with a user query names an anonymous reader", { anonymous := .everyRule }),
@@ -1253,7 +1270,7 @@ def readFeedsWith (K : Specification → Specification) (s : Specification) : Li
 /-- A rule's joined feeds, built from its share specification placed, renamed
 apart and then changed by `K`: with `Specification.collapse`, `Rule.feeds`. -/
 def ruleFeedsWith (K : Specification → Specification) (R : Rule) : List Specification :=
-  if R.isCuttable then (K (withDistinctLabels R.share.placeGivens)).feeds.filter isJoined else []
+  if R.isCuttable then (K (withDistinctLabels R.share.placeGivens)).servedFeeds else []
 
 /-- The key of a condition by what its counts read: a path condition as
 written, an existential condition by its flag and its unknowns' types. -/
@@ -1364,8 +1381,8 @@ def establishedMutants : List (String × EstablishedMutant) := [
   ("repeated: no collapse", { ruleFeeds := ruleFeedsWith id, readFeeds := readFeedsWith id }),
   ("repeated: collapse the read only", { ruleFeeds := ruleFeedsWith id }),
   ("placement: place neither the rule nor the read",
-    { ruleFeeds := fun R => R.share.collapsed.feeds.filter isJoined, readFeeds := fun s => s.collapsed.feeds }),
-  ("placement: place the read only", { ruleFeeds := fun R => R.share.collapsed.feeds.filter isJoined }),
+    { ruleFeeds := fun R => R.share.collapsed.servedFeeds, readFeeds := fun s => s.collapsed.feeds }),
+  ("placement: place the read only", { ruleFeeds := fun R => R.share.collapsed.servedFeeds }),
   ("placement: place the rule only", { readFeeds := fun s => s.collapsed.feeds }),
   ("repeated: collapse the rule only", { readFeeds := readFeedsWith id }),
   ("repeated: collapse the top level only",

@@ -11,10 +11,13 @@ the order of each match's conditions (jinaga-spec#94). Its feeds do: a feed is
 cut at a negative condition, and holds the matches written before it
 (`Feeds.lean`). Until jinaga-spec#165 T15 a rule's feeds were those of every
 order it could be written in, cut as written; they are now its placed,
-collapsed form cut at what each condition depends on (`Rule.feeds`,
-`Content.lean`), which no order of writing changes up to keys
-(`Specification.feeds_reorders`). The writings are kept to state theorem 5
-(`dependentFeeds_written`) and to check the vectors' other orders.
+collapsed form cut G (`Rule.feeds`, `Content.lean`, jinaga-spec#165 T18b).
+Cut at what each condition depends on, no order of writing changes the feeds
+up to keys (`Specification.feedsBy_reorders`); cut G keeps that except where
+two matches each join a given the other does not, the one written first
+being the grant. The writings are kept to state theorem 5
+(`dependentFeeds_written`, of the dependent cut; of cut G it is checked on the
+feed vectors) and to check the vectors' other orders.
 
 **A writing** of a specification (`Specification.writings`) is the
 specification with

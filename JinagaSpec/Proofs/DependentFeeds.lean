@@ -446,13 +446,13 @@ theorem dependentFeeds_canonical_renamed {s : Specification} (hwf : ∀ d ∈ s.
     (hg : (s.given.map (·.name)).Nodup) : ∀ f ∈ dependentFeeds (withDistinctLabels s), f.canonical = true :=
   dependentFeeds_canonical (withDistinctLabels_apart hwf hg)
 
-theorem dependentFeeds_cover_renamed {g : Graph} {B : List Fact} {s : Specification}
+theorem cutFeeds_cover_renamed {dep : Cutting} (hdep : dep ≠ .written) {g : Graph} {B : List Fact} {s : Specification}
     (hwf : ∀ d ∈ s.descendants, WellFormed d) (hr : ∀ d ∈ s.descendants, RootedMatches d.matchList) (hf : Fresh g B)
     {env : Env} (henv : Settled B env) (hgiv : ∀ l ∈ s.given, g.has env l = true)
-    (hdel : ∀ id ∈ deliver (dependentFeeds (withDistinctLabels s)) (g ++ B) env, Outside B id) :
+    (hdel : ∀ id ∈ deliver (buildFeedsBy dep (withDistinctLabels s)) (g ++ B) env, Outside B id) :
     ∀ r, s.Reads g env r ↔ s.Reads (g ++ B) env r := fun r => by
   rw [← withDistinctLabels_reads hwf, ← withDistinctLabels_reads hwf]
-  exact dependentFeeds_cover (withDistinctLabels_descendants_wellFormed hwf) (withDistinctLabels_distinct s)
+  exact cutFeeds_cover hdep (withDistinctLabels_descendants_wellFormed hwf) (withDistinctLabels_distinct s)
     (withDistinctLabels_rooted hr) hf henv hgiv hdel r
 
 end JinagaSpec

@@ -24,9 +24,9 @@
 // which `confirms`, like Lean's `Specification`, does not read.
 
 import { pinLabel, reorderInverse } from "./inverse-candidates.ts";
-import { descendants, projectedLabels } from "./well-formed.ts";
+import { descendants, isJoined, projectedLabels } from "./well-formed.ts";
 import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
-import { dependentFeedsOf, walkFeedsBy, writtenFeedsOf } from "./feed-builder.ts";
+import { grantCtx, grantPairsOf, walkFeedsBy, writtenFeedsOf } from "./feed-builder.ts";
 import { placeGivens } from "./place-givens.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { collapseSpecification } from "./established.ts";
@@ -137,10 +137,25 @@ export function feedGivens(proof: Proof, feed: Specification): FactId[] {
 }
 
 /**
- * A specification's feeds: cut at what each condition depends on, renamed
- * first (`Specification.feeds`, jinaga-spec#156, #165 T15).
+ * A specification's feeds: cut G, each excluding feed cut at its host naming
+ * its grants, so that a grant travels with what it grants, renamed first
+ * (`Specification.feeds`, jinaga-spec#165 T18b).
  */
-export const specificationFeeds = (s: Specification): Specification[] => dependentFeedsOf(withDistinctLabels(s) as any) as any;
+export const specificationFeeds = (s: Specification): Specification[] => {
+    const r = withDistinctLabels(s) as any;
+    return [...walkFeedsBy({ grant: grantCtx(r) }, r)] as any;
+};
+
+/**
+ * A feed of cut G is served when it is joined, or is a grant product: a
+ * product only because it carries a grant, the dependent cut's feed at its
+ * place being joined (`servedPair`).
+ */
+export const servedPair = ([f, d]: [Specification, Specification]): boolean => isJoined(f) || isJoined(d);
+
+/** The served feeds of a specification (`Specification.servedFeeds`): what a rule establishes. */
+export const servedFeeds = (s: Specification): Specification[] =>
+    grantPairsOf(withDistinctLabels(s) as any).filter(servedPair).map(([f]) => f) as any;
 
 /**
  * A writing's feeds, cut in the order it is written, renamed first
@@ -176,6 +191,7 @@ export const feeds = (proof: Proof): Proof[] => [...lazyFeeds(proof)];
  * (jinaga-spec#144).
  */
 export function* lazyFeeds(proof: Proof): Generator<Proof> {
-    for (const f of walkFeedsBy("dependent", withDistinctLabels(feedForm(proof.specification)) as any) as Generator<any>)
+    const form = withDistinctLabels(feedForm(proof.specification)) as any;
+    for (const f of walkFeedsBy({ grant: grantCtx(form) }, form) as Generator<any>)
         yield { specification: f, givens: feedGivens(proof, f) };
 }

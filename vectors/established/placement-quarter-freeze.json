@@ -52,7 +52,7 @@
  "readShared": [true, true, true],
  "readFeedsText":
  ["(q: Quarter, s: Sprint) {\n    given: Sprint [\n        given = s\n    ]\n    f: Freeze [\n        f->sprint: Sprint = s\n        f->quarter: Quarter = q\n    ]\n}\n",
-  "(p: Project) {\n    t: Task [\n        t->project: Project = p\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
+  "(q: Quarter, p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n                f->quarter: Quarter = q\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n    t: Task [\n        t->project: Project = p\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
   "(q: Quarter, p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n                f->quarter: Quarter = q\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n}\n"],
  "readFeeds":
  [{"projection": {"type": "composite", "components": []},
@@ -75,7 +75,33 @@
     {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]},
   {"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Task", "name": "t"},
+   [{"unknown": {"type": "Sprint", "name": "given"},
+     "conditions":
+     [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "s"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Freeze", "name": "f"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Sprint", "name": "sprint"}],
+           "labelRight": "s"},
+          {"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Quarter", "name": "quarter"}],
+           "labelRight": "q"}]}],
+       "exists": false}]},
+    {"unknown": {"type": "Plan", "name": "l"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+       "labelRight": "p"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Sprint", "name": "sprint"}],
+       "labelRight": "given"}]},
+    {"unknown": {"type": "Task", "name": "t"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
@@ -87,7 +113,10 @@
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Task", "name": "task"}],
        "labelRight": "t"}]}],
-   "given": [{"label": {"type": "Project", "name": "p"}, "conditions": []}]},
+   "given":
+   [{"label": {"type": "Quarter", "name": "q"}, "conditions": []},
+    {"label": {"type": "Project", "name": "p"}, "conditions": []},
+    {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]},
   {"projection": {"type": "composite", "components": []},
    "matches":
    [{"unknown": {"type": "Sprint", "name": "given"},
@@ -287,7 +316,7 @@
  "name": "placement-quarter-freeze",
  "establishedFeedsText":
  ["(q: Quarter, s: Sprint) {\n    given: Sprint [\n        given = s\n    ]\n    f: Freeze [\n        f->sprint: Sprint = s\n        f->quarter: Quarter = q\n    ]\n}\n",
-  "(p: Project) {\n    t: Task [\n        t->project: Project = p\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
+  "(q: Quarter, p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n                f->quarter: Quarter = q\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n    t: Task [\n        t->project: Project = p\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
   "(q: Quarter, p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n                f->quarter: Quarter = q\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n}\n"],
  "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
@@ -310,7 +339,33 @@
     {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]},
   {"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Task", "name": "t"},
+   [{"unknown": {"type": "Sprint", "name": "given"},
+     "conditions":
+     [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "s"},
+      {"type": "existential",
+       "matches":
+       [{"unknown": {"type": "Freeze", "name": "f"},
+         "conditions":
+         [{"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Sprint", "name": "sprint"}],
+           "labelRight": "s"},
+          {"type": "path",
+           "rolesRight": [],
+           "rolesLeft": [{"predecessorType": "Quarter", "name": "quarter"}],
+           "labelRight": "q"}]}],
+       "exists": false}]},
+    {"unknown": {"type": "Plan", "name": "l"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
+       "labelRight": "p"},
+      {"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Sprint", "name": "sprint"}],
+       "labelRight": "given"}]},
+    {"unknown": {"type": "Task", "name": "t"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
@@ -322,7 +377,10 @@
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Task", "name": "task"}],
        "labelRight": "t"}]}],
-   "given": [{"label": {"type": "Project", "name": "p"}, "conditions": []}]},
+   "given":
+   [{"label": {"type": "Quarter", "name": "q"}, "conditions": []},
+    {"label": {"type": "Project", "name": "p"}, "conditions": []},
+    {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]},
   {"projection": {"type": "composite", "components": []},
    "matches":
    [{"unknown": {"type": "Sprint", "name": "given"},

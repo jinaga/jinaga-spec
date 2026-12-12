@@ -4033,7 +4033,7 @@ A rule that keeps only its joined G feeds loses 3 established reads
 `placement-catalog-product-first`) and 1 of probe C. So the rule side needs
 the grant-product exception the user admitted.
 
-**`withhold-revoked-grant-on-the-match`: neither closed nor refused yet.**
+**`withhold-revoked-grant-on-the-match`: refused.**
 Closing it in G guards the deletion's feed by the revocation. But the
 revocation's feed is already guarded by the deletion: `d` encloses the
 access. When both happen, neither feed is sent, and convergence (the first
@@ -4041,8 +4041,8 @@ priority) fails. Leaving the revocation unguarded instead sends the details
 of a deleted document, which breaks deferral. The plan is to refuse a grant
 written as a positive condition on its host.
 
-That check is written and measured, not enforced:
-`Specification.isGrantsOutside` (`GrantFeeds.lean`, ported in `grant.ts`,
+That check, enforced since the user's decision (below):
+`Specification.isGrantsOutside` (`GrantCheck.lean`, ported in `grant.ts`,
 `grantsOutside` in each feed vector, negative vector
 `withhold-revoked-grant-on-the-match`). It refuses a host of an excluding
 feed that holds, inside a positive condition, a match with negative
@@ -4076,49 +4076,119 @@ family keeps `∀ k, dep ≠ .grant k`. *Theorem 5 does not reach G*: a feed of
 G holds a host's grants, which no writing's feed holds
 (`grant-kept-match`'s hiding feed holds the membership).
 
-**P is false of cut G as T18 states P.** `withholdsP_of_checks`
-(`Proofs/Grant.lean`) proves P of any feeds that pass `withholdPChecks`
-(`Grant.lean`, ported in `grant.ts`, `withholdPChecks` in each feed
-vector): `withholdChecks` with the contexts of what the read permits, a
-hygienic prefix of each, and the read's unguarded contexts. Cut G passes it
-on 70 of the 71 feed cases that pass `isGrantsBefore`, and on all 28
-established reads that do. It fails on `grant-kept-match`, and there P is
-false: on its graph without the revocation and the deletion, the hiding's
-feed `{p, m !x, d !y, k, h}` sends the live membership, a grant of the
-document the comment needs, and no context of what the read permits binds
-it. The comment's witness context binds the document but not its grants
-(`GrantCtx.closure` reads the host's own grants only). The random screen
-missed it. `CheckFeeds` now asserts the failure on that graph.
+**P, restated: a grant travels with what it grants, down the chain.** As
+T18 stated P it was false of cut G on `grant-kept-match`: on its graph
+without the revocation and the deletion, the hiding's feed
+`{p, m !x, d !y, k, h}` sends the live membership, a grant of the document
+the comment needs, and the comment's witness context bound the document but
+not its grants. The user decided (option (a)) to restate what a read
+permits: a host's witness context binds what its cut-G host needs, its
+grants, the grants of the matches it needs, and what those need,
+transitively (`GrantCtx.hostNeeds`, `Grant.lean`, ported in `grant.ts`).
+`withholdsP_of_checks` (`Proofs/Grant.lean`) proves P of any feeds that pass
+`withholdPChecks`, which now takes as its witness contexts the part of the
+candidates that is witness-closed among themselves (`closedPart`); the
+generic section of `Proofs/Withhold.lean` takes each context's soundness
+(`CtxOK`) in place of membership in one list.
 
-A variant of what a read permits, in which a host's witness context binds
-what its cut-G host needs (its grants, the grants of the matches it needs,
-and what they need), passes the screen on that graph and on every feed
-case, and the check passes cut G on all 71 cases and 28 established reads.
-It is a change to the statement of priority 2, so it waits for a decision.
-The alternative, dropping the grants of the needed matches from the
-hiding's feed, is the mutant without `hostsOf`, which fails the page on
-`grant-kept-match`.
+Screened before it was proved: production (cut G) passes `withholdPChecks`
+on every feed case that passes `isGrantsBefore` (71), on all 28 established
+reads that do, and on every random read that passes both refusals (304 of
+304 over 5 seeds; `check-feeds mutants` keeps 67 of them as a standing
+check), and `withholdsPOn` found no failure on 20 random graphs per read.
+On `grant-kept-match` without the revocation and the deletion, production
+now sends the membership as permitted (`CheckFeeds`). **P for G is not
+proved outright**: that every cut-G feed of a read passing both refusals
+passes `withholdPChecks` stays checked, on the vectors and the random reads,
+not proved.
 
 **Mutants.** The two broken cuts are check-feeds mutants (`grantMutants`):
 G with filters only, caught by monotone cover on `grant-reinstated-membership`,
 and G without `hostsOf`, caught by the page on `grant-kept-match`.
 
-**Not done at T18b.** Production still uses the dependent cut
-(`Specification.feeds`, `Rule.cut`). `isGrantsBefore` and `isGrantsOutside`
-are not in any check that refuses. P waits on the decision above. The plan
-is in `docs/status.md`.
+**The two refusals (user's decision).** Both are in the read's check
+(`Specification.isBindable`, so `Proof.bound`) and the loader's
+(`Rule.check`: `grantAfter`, `grantInside`), evaluated on the feed form
+renamed apart, at the top level and in each child specification
+(`GrantCheck.lean`). Each decides a proposition (`isGrantsBefore_iff`,
+`isGrantsOutside_iff`, `Proofs/GrantCheck.lean`), which `Proof.Bound` and
+`Rule.Valid` carry; each is ported (`grant.ts`, `content-store.ts`
+`isBindable` and `checkRule`) and has negative vectors on both sides
+(content `grant-written-after-proof` and `grant-on-host-proof`, 400; rules
+`rule-grant-written-after` and `rule-grant-on-host`, refused at load) and a
+content mutant each ("RR-1: skip the check that a grant is written before
+what it grants", "... no grant is written as a condition on its host").
+
+* *Write a grant before what it grants* (`isGrantsBefore`). Accepted cost:
+  2 established reads (`placement-sprint-board-plan-last`,
+  `placement-catalog-product-first`), 3 probe C reads
+  (`withhold-product-deleted-document`, `rand1.111`, `rand2.91`) and 11
+  family reads (listed above).
+* *Write a grant as a match of its own, not as a positive condition on its
+  host* (`isGrantsOutside`). Accepted cost: 0 established reads, 1 probe C
+  read (`withhold-revoked-grant-on-the-match`) and 3 family reads (`fam1.4`,
+  `fam1.57`, `fam5.49`).
+
+The two known leaks are exactly the reads the refusals take: cut G sends
+what the dependent cut sent on both, and both are refused (`CheckFeeds`).
+
+**Production is cut G.** `Specification.feeds` is cut G of the read renamed
+apart; `Proof.feeds`, `Proof.walkFeeds`, `Rule.cut` and the fact read follow.
+`Rule.feeds` keeps the served feeds of its share's feed form
+(`Specification.servedFeeds`): each feed of cut G paired with the dependent
+cut's at the same place of the walk (`grantPairs`; the places line up,
+`levelFeeds_length`, and the first of each pair is cut G's feed,
+`grantPairs_fst`), kept when either is joined (`servedPair`). The read's
+check asks every pair to be served. Re-established for the switched
+definitions:
+
+* convergence and the page (`Specification.feeds_monotone`, over
+  `cutFeeds_cover_renamed`; `Noninterference` over `cutFeeds_local`,
+  `cutFeeds_descendants`), canonical feeds (`Specification.feeds_canonical`),
+  the content and fact-read theorems over `Rule.mem_cut` (`servedFeeds_sub`),
+  `Rule.established_erase` (`grantPairs_erase`, `servedFeeds_erase`);
+* `Rule.shares_read`: a rule whose share has the read's feed form shares
+  every served, canonical feed of the read; `Policy.shares_read` and
+  `Policy.shares_bound` take that equality of feed forms
+  (`mem_servedFeeds_of_served`).
+
+What no longer holds, and what holds instead:
+
+* **Order, for pure products.** `Specification.feeds_reorders` and
+  `Rule.shares_read_reorders` are deleted: false of cut G. The pure product
+  written in each order (`grant-pure-product-membership-first`,
+  `-document-first`) separates them: neither's rule shares the other's
+  read, while the dependent cut's rule does (`CheckFeeds`). What is proved:
+  the reorder family of the dependent and own-paths cuts
+  (`Specification.feedsBy_reorders`, `Rule.sharesBy_read_reorders`,
+  `Rule.ownShares_read_reorders`), and production's rule side for the same
+  feed form. Checked, not proved: on every other feed vector's reorderings
+  production's rule shares the read. One content vector changed for it:
+  `rule-feed-not-joined`'s fact read (the rule written document first, the
+  proof author first) is now refused, and the vector no longer carries it.
+* **Theorem 5** (`dependentFeeds_written`) is proved of the dependent cut
+  only. Of cut G it is checked: on every feed case, each feed production
+  asks for is one some writing of its feed form cuts as written
+  (`CheckFeeds`).
+
+**Open: the feed endpoint refuses a grant product.** A grant product is a
+product as a specification of its own, and not connected, so `/feeds`
+answers 400 for it (`Replicator.feed` asks `Proof.bound` of the feed). On
+`sprint-board-archived-placed` (fact read) the read is bound and served,
+and its freeze's feed, which carries the archived project's gate as a grant
+of the sprint's gate, is refused when requested; the vector records it. A
+client that syncs by feeds does not receive that feed. Either the feed
+endpoint leaves products to `shares` (a rule establishes only served
+feeds), or a read with a grant product is refused; this needs a decision.
 
 ### What remains open
 
-* **Production leaks on ordinary reads** (above): production sends a
-  partner's or an item's facts around the guard of an excluded row, on
-  two vectors (`withhold-product-deleted-document`,
-  `withhold-revoked-grant-on-the-match`; fix A closed
-  `withhold-frozen-group` and `withhold-closed-group-item`), and the
-  statement approves it. Both are open until G is production (T18b). The user decided
-  (convergence first, above): where a row showed in an earlier state, the
-  witnesses are needed for convergence and are not a leak; the rest, a
-  partner that is absent, is fixed through the rule side.
+* **Production leaks on ordinary reads** (above): closed by refusal at
+  T18b. Production, now cut G, still sends the facts on the two vectors
+  (`withhold-product-deleted-document`, `withhold-revoked-grant-on-the-match`),
+  and each read is refused (`isGrantsBefore`, `isGrantsOutside`).
+* P for cut G is checked (`withholdPChecks`), not proved outright.
+* The feed endpoint refuses a grant product (T18b, above).
 * The two requirement gaps above: T19 (purge conditions), and a later stage
   (nested filters).
 * That `withholdChecks s.withholdForm s.feedForm.feeds` holds of every read,

@@ -144,8 +144,19 @@ theorem buildFeedsBy_erase (dep : Cutting) (s : Specification) : buildFeedsBy de
   have h := funext (Projection.projectionFeeds_erase dep s.projection)
   simp only [buildFeedsBy, Specification.erase, h]; rfl
 
+theorem Specification.grantCtx_erase (s : Specification) : s.erase.grantCtx = s.grantCtx := rfl
+
 theorem Specification.feeds_erase (s : Specification) : s.erase.feeds = s.feeds := by
-  simp only [Specification.feeds, dependentFeeds, withDistinctLabels_erase, buildFeedsBy_erase]
+  simp only [Specification.feeds, withDistinctLabels_erase, buildFeedsBy_erase, Specification.grantCtx_erase]
+
+theorem grantPairs_erase (s : Specification) : grantPairs s.erase = grantPairs s := by
+  have hg := funext (Projection.projectionFeeds_erase (.grant s.grantCtx) s.projection)
+  have hd := funext (Projection.projectionFeeds_erase .dependent s.projection)
+  have e : s.erase.grantCtx = s.grantCtx := rfl
+  unfold grantPairs; rw [e]; simp only [Specification.erase, hg, hd]
+
+theorem Specification.servedFeeds_erase (s : Specification) : s.erase.servedFeeds = s.servedFeeds := by
+  simp only [Specification.servedFeeds, withDistinctLabels_erase, grantPairs_erase]
 
 
 /-! ## The content decision reads a descendant through its givens and matches -/
@@ -404,8 +415,8 @@ theorem Rule.established_erase {R : Rule} (hp : R.isCuttable = true) : R.erase.e
   have he := Specification.placeGivens_erase ((isWellFormedDeep_iff _).1 hp.1)
   have hp' : (isWellFormedDeep R.share.erase && isRootedDeep R.share.erase) = true := by
     rw [isRootedDeep_erase, isWellFormedDeep_erase hp.1, hp.2]; rfl
-  simp only [Rule.established, Rule.feeds, Rule.cut, Rule.isCuttable, Rule.erase, hp.1, hp.2, hp', Bool.and_self, ite_true]
-  simp only [Specification.feedForm, he, Specification.collapsed_erase, Specification.feeds_erase]
+  simp only [Rule.established, Rule.feeds, Rule.isCuttable, Rule.erase, hp.1, hp.2, hp', Bool.and_self, ite_true]
+  simp only [Specification.feedForm, he, Specification.collapsed_erase, Specification.servedFeeds_erase]
 
 /-- `decisions_key` for a proof and its erasure. -/
 theorem decisions_proof_erase (R : Rule) (p : Proof) (g : Graph) (u : Option User) (key : FactId) :

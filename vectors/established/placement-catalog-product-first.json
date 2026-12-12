@@ -46,12 +46,21 @@
  "(s: Store, c: Customer) {\n    t: Product [\n        t->store: Store = s\n        E {\n            v: Verification [\n                v->customer: Customer = c\n            ]\n        }\n        !E {\n            x: Discontinued [\n                x->product: Product = t\n            ]\n        }\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = c\n    ]\n} => t\n",
  "readShared": [true, true],
  "readFeedsText":
- ["(s: Store) {\n    t: Product [\n        t->store: Store = s\n    ]\n    x: Discontinued [\n        x->product: Product = t\n    ]\n}\n",
+ ["(s: Store, c: Customer) {\n    given: Customer [\n        given = c\n    ]\n    v: Verification [\n        v->customer: Customer = c\n    ]\n    t: Product [\n        t->store: Store = s\n    ]\n    x: Discontinued [\n        x->product: Product = t\n    ]\n}\n",
   "(s: Store, c: Customer) {\n    given: Customer [\n        given = c\n    ]\n    v: Verification [\n        v->customer: Customer = c\n    ]\n    t: Product [\n        t->store: Store = s\n        !E {\n            x: Discontinued [\n                x->product: Product = t\n            ]\n        }\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = given\n    ]\n}\n"],
  "readFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Product", "name": "t"},
+   [{"unknown": {"type": "Customer", "name": "given"},
+     "conditions":
+     [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "c"}]},
+    {"unknown": {"type": "Verification", "name": "v"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+       "labelRight": "c"}]},
+    {"unknown": {"type": "Product", "name": "t"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
@@ -63,7 +72,9 @@
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
        "labelRight": "t"}]}],
-   "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]},
+   "given":
+   [{"label": {"type": "Store", "name": "s"}, "conditions": []},
+    {"label": {"type": "Customer", "name": "c"}, "conditions": []}]},
   {"projection": {"type": "composite", "components": []},
    "matches":
    [{"unknown": {"type": "Customer", "name": "given"},
@@ -239,12 +250,21 @@
  "ownReadAdmitted": true,
  "name": "placement-catalog-product-first",
  "establishedFeedsText":
- ["(s: Store) {\n    t: Product [\n        t->store: Store = s\n    ]\n    x: Discontinued [\n        x->product: Product = t\n    ]\n}\n",
+ ["(s: Store, c: Customer) {\n    given: Customer [\n        given = c\n    ]\n    v: Verification [\n        v->customer: Customer = c\n    ]\n    t: Product [\n        t->store: Store = s\n    ]\n    x: Discontinued [\n        x->product: Product = t\n    ]\n}\n",
   "(s: Store, c: Customer) {\n    given: Customer [\n        given = c\n    ]\n    v: Verification [\n        v->customer: Customer = c\n    ]\n    t: Product [\n        t->store: Store = s\n        !E {\n            x: Discontinued [\n                x->product: Product = t\n            ]\n        }\n    ]\n    l: Membership [\n        l->store: Store = s\n        l->customer: Customer = given\n    ]\n}\n"],
  "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
    "matches":
-   [{"unknown": {"type": "Product", "name": "t"},
+   [{"unknown": {"type": "Customer", "name": "given"},
+     "conditions":
+     [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "c"}]},
+    {"unknown": {"type": "Verification", "name": "v"},
+     "conditions":
+     [{"type": "path",
+       "rolesRight": [],
+       "rolesLeft": [{"predecessorType": "Customer", "name": "customer"}],
+       "labelRight": "c"}]},
+    {"unknown": {"type": "Product", "name": "t"},
      "conditions":
      [{"type": "path",
        "rolesRight": [],
@@ -256,7 +276,9 @@
        "rolesRight": [],
        "rolesLeft": [{"predecessorType": "Product", "name": "product"}],
        "labelRight": "t"}]}],
-   "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]},
+   "given":
+   [{"label": {"type": "Store", "name": "s"}, "conditions": []},
+    {"label": {"type": "Customer", "name": "c"}, "conditions": []}]},
   {"projection": {"type": "composite", "components": []},
    "matches":
    [{"unknown": {"type": "Customer", "name": "given"},

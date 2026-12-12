@@ -55,7 +55,7 @@
    "id": 4}],
  "givens": {"s": 0, "c": 1},
  "expected":
- {"withholdsP": {"grantFeeds": true, "feedFormFeeds": false},
+ {"withholdsP": {"grantFeeds": true, "feedFormFeeds": true},
   "withholds":
   {"ownFeeds": false,
    "feeds": true,
@@ -64,7 +64,7 @@
   "withholdSends":
   {"ownFeeds": [2, 3, 4],
    "feeds": [],
-   "feedFormFeeds": [2, 3],
+   "feedFormFeeds": [],
    "dependentFeeds": [2, 3, 4]},
   "withholdPChecks": true,
   "withholdLeak": false,

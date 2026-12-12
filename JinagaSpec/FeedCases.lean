@@ -392,9 +392,12 @@ def retractedNotes : Specification :=
 
 /-- The feed cases on which production sends facts a revoked or excluded row
 should withhold, and which `Withholds` as stated approves (jinaga-spec#165,
-T18, from the re-review): a known production leak each, pending the new cut.
-A vector marks them (`withholdLeak`), so that a `withholds` of `true` there
-is not read as passing the requirement. `withhold-frozen-group` and
+T18, from the re-review). Cut G sends them too, and each read is refused
+since T18b: the first writes a grant after what it grants
+(`Specification.isGrantsBefore`), the second writes it as a positive
+condition on its host (`Specification.isGrantsOutside`). A vector marks them
+(`withholdLeak`), so that a `withholds` of `true` there is not read as
+passing the requirement. `withhold-frozen-group` and
 `withhold-closed-group-item` left the list when placement named the gate in
 the later matches. -/
 def withholdLeaks : List String :=
@@ -475,7 +478,7 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Group", []⟩, ⟨1, "Folder", [("group", 0)]⟩, ⟨2, "Archived", [("folder", 1)]⟩,
       ⟨3, "Tag", [("group", 0)]⟩, ⟨4, "Removed", [("tag", 3)]⟩] },
   { name := "own-defer-through-a-sibling-condition"
-    description := "A group's documents unless removed, and unless linked to a folder of the group; the folders unless the group is frozen (jinaga-spec#165, T17). The freeze is written on the folder but names only the group, so the read is not hosted. The document needs the folder only through its link condition. Cut at what the removal's own paths need, its excluding feed holds {d, x}: it binds the document, which needs the folder, while the group is frozen, uncancelled, and binds no folder. So the dependency form `dependentFeeds_defer` proves of the dependent cut, whose excluding feed holds {a !z, d, x}, fails of `ownFeeds`; what `ownFeeds_defer` proves holds only because the feed binds no label of the folder. That is a loss, not a technicality: the own cut sends the document and its removal while every folder is excluded, and the dependent cut withholds them. `own-defer-hosted-deleted-folder` shows the same on a hosted read. Withholding the details of an excluded entity is a requirement (the maintainer's decision), so the own cut is not fit to switch. Placed, the freeze goes onto a gate that the folder and the document join (T18), so on this graph the read reaches neither, and each cut of the read as written sends the folder: the dependent cut with the freeze, [1, 2], the own cut with the document and its removal too, [1, 2, 3, 4]. Production, the dependent cut of the placed form, sends the group and its freeze, [0, 2]."
+    description := "A group's documents unless removed, and unless linked to a folder of the group; the folders unless the group is frozen (jinaga-spec#165, T17). The freeze is written on the folder but names only the group, so the read is not hosted. The document needs the folder only through its link condition. Cut at what the removal's own paths need, its excluding feed holds {d, x}: it binds the document, which needs the folder, while the group is frozen, uncancelled, and binds no folder. So the dependency form `dependentFeeds_defer` proves of the dependent cut, whose excluding feed holds {a !z, d, x}, fails of `ownFeeds`; what `ownFeeds_defer` proves holds only because the feed binds no label of the folder. That is a loss, not a technicality: the own cut sends the document and its removal while every folder is excluded, and the dependent cut withholds them. `own-defer-hosted-deleted-folder` shows the same on a hosted read. Withholding the details of an excluded entity is a requirement (the maintainer's decision), so the own cut is not fit to switch. Placed, the freeze goes onto a gate that the folder and the document join (T18), so on this graph the read reaches neither, and each cut of the read as written sends the folder: the dependent cut with the freeze, [1, 2], the own cut with the document and its removal too, [1, 2, 3, 4]. Production, cut G of the placed form as the dependent cut before it, sends the group and its freeze, [0, 2]."
     source := "jinaga/jinaga-spec#165"
     spec := spec [("g", "Group")]
       [unknown "a" "Folder" [path [r "group" "Group"] "g",
@@ -576,7 +579,7 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨2, "Cancelled", [("order", 1)]⟩,
       ⟨3, "Hold", [("order", 1)]⟩] },
   { name := "withhold-product-deleted-document"
-    description := "Known production leak, open until G is production (T18b) (jinaga-spec#165, T18, from the re-review). `withhold-product-revoked-membership` with a deletion on the document: a company's projects, their documents unless deleted, and the user's memberships of them unless revoked. The membership is revoked and the document deleted, so the read has no result. A row of the read guards the document by the revocation, but the deletion's witness context binds the project and the document only, guarded by nothing the document needs, so the statement reaches the document and its deletion and approves sending them. Production's feed for the deletion, {p, d, y}, sends the project, the document and its deletion, [2, 5, 6], whether the membership is revoked, as here, or absent. Edge 2's guarantee holds only while the partner match, the document, has no negative condition of its own. `moved` writes the membership first."
+    description := "Known leak, refused (jinaga-spec#165, T18, from the re-review; T18b). `withhold-product-revoked-membership` with a deletion on the document: a company's projects, their documents unless deleted, and the user's memberships of them unless revoked. The membership is revoked and the document deleted, so the read has no result. A row of the read guards the document by the revocation, but the deletion's witness context binds the project and the document only, guarded by nothing the document needs, so the statement reaches the document and its deletion and approves sending them. Production's feed for the deletion, {p, d, y}, sends the project, the document and its deletion, [2, 5, 6], whether the membership is revoked, as here, or absent. Edge 2's guarantee holds only while the partner match, the document, has no negative condition of its own. Cut G sends the same: the membership is a grant of the document written after it, which the walk has not reached, so the read is refused (`isGrantsBefore`, T18b). `moved` writes the membership first."
     source := "jinaga/jinaga-spec#165"
     spec := spec [("c", "Company"), ("u", "User")]
       [unknown "p" "Project" [path [r "company" "Company"] "c"],
@@ -621,7 +624,7 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Group", []⟩, ⟨1, "Closed", [("group", 0)]⟩,
       ⟨2, "Item", [("group", 0)]⟩, ⟨3, "Removed", [("item", 2)]⟩] },
   { name := "withhold-revoked-grant-on-the-match"
-    description := "Known production leak, open until G is production (T18b) (jinaga-spec#165, T18, from the re-review). A project's documents that the user has access to, unless the access is revoked, and unless deleted. The only access is revoked, so the read has no result. The deletion's witness context binds the document and its access, guarded by nothing it needs, not by the revocation, which is a condition of the access inside the positive condition. So the statement reaches the document, the access and the deletion, and production's feed for the deletion, {d, a, x}, sends them, [2, 3, 5]: a document's facts to a user whose grant is revoked."
+    description := "Known leak, refused (jinaga-spec#165, T18, from the re-review; T18b). A project's documents that the user has access to, unless the access is revoked, and unless deleted. The only access is revoked, so the read has no result. The deletion's witness context binds the document and its access, guarded by nothing it needs, not by the revocation, which is a condition of the access inside the positive condition. So the statement reaches the document, the access and the deletion, and production's feed for the deletion, {d, a, x}, sends them, [2, 3, 5]: a document's facts to a user whose grant is revoked. Cut G sends the same, and the read is refused: the access is a grant written as a positive condition on its host (`isGrantsOutside`, T18b)."
     source := "jinaga/jinaga-spec#165"
     spec := spec [("p", "Project"), ("u", "User")]
       [unknown "d" "Document" [path [r "project" "Project"] "p",
