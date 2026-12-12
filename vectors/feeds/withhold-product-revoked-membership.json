@@ -568,6 +568,7 @@
      [{"label": {"type": "Company", "name": "c"}, "conditions": []},
       {"label": {"type": "User", "name": "u"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [2, 3, 4],
   "grantFeeds":

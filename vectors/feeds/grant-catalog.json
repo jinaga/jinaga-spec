@@ -335,6 +335,7 @@
      [{"label": {"type": "Store", "name": "s"}, "conditions": []},
       {"label": {"type": "Customer", "name": "c"}, "conditions": []}]}}],
   "hosted": false,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [],
   "grantFeeds":

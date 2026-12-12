@@ -191,6 +191,7 @@
      [{"label": {"type": "User", "name": "p1"}, "conditions": []},
       {"label": {"type": "Channel", "name": "p2"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [2, 3, 4],
   "grantFeeds":

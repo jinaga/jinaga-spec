@@ -224,6 +224,7 @@
          "exists": false}]}],
      "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [1, 2, 3],
   "grantFeeds":

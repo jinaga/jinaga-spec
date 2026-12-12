@@ -194,6 +194,7 @@
      "given":
      [{"label": {"type": "Tenant", "name": "p1"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [1, 2, 3, 4, 5],
   "grantFeeds":

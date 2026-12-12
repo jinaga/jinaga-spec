@@ -1056,6 +1056,7 @@
        "labelRight": "d"}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
   "hosted": false,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [1, 2, 3, 4],
   "grantFeeds":

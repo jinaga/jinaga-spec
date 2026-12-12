@@ -336,6 +336,7 @@
          "labelRight": "a"}]}],
      "given": [{"label": {"type": "Folder", "name": "f"}, "conditions": []}]}}],
   "hosted": true,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [1, 2, 3, 4, 5],
   "grantFeeds":

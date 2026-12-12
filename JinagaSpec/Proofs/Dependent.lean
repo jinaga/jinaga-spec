@@ -356,15 +356,22 @@ theorem distinct_prefix {S : List Name} {a b : List Match} (h : Distinct S (a ++
   rw [Distinct, declared_append] at h
   exact ⟨(List.nodup_append.1 h.1).1, fun x hx => h.2 x (List.mem_append_left _ hx)⟩
 
+/-- Whether the matches `Nd` declare the label of `y`. -/
+abbrev keepBy (Nd : List Match) (y : Match) : Bool := (declaredMatches Nd).contains y.unknown.name
+
 /-- Whether the unit `x` needs `y`, of the matches `pre` before it. -/
-abbrev keep (x : Match) (pre : List Match) (y : Match) : Bool := (declaredMatches (needed x pre)).contains y.unknown.name
+abbrev keep (x : Match) (pre : List Match) (y : Match) : Bool := keepBy (needed x pre) y
+
+/-- A match of `pre` is one of `Nd ⊆ pre` exactly when `Nd` declares its label. -/
+theorem keepBy_iff {Nd : List Match} {u : Match} {pre : List Match} (hnd : (declaredMatches pre).Nodup)
+    (hNd : ∀ v ∈ Nd, v ∈ pre) (hu : u ∈ pre) : keepBy Nd u ↔ u ∈ Nd := by
+  rw [List.contains_iff_mem, mem_declared]
+  refine ⟨fun ⟨v, hv, hx⟩ => ?_, fun h => ⟨u, h, name_declared u⟩⟩
+  exact (eq_of_nodup_flatMap (declared_flatMap pre ▸ hnd) hu (hNd v hv) (name_declared u) hx) ▸ hv
 
 /-- A match before `m` is needed exactly when `m`'s needed matches declare its label. -/
 theorem keep_iff {m u : Match} {pre : List Match} (hnd : (declaredMatches pre).Nodup) (hu : u ∈ pre) :
-    keep m pre u ↔ u ∈ needed m pre := by
-  rw [List.contains_iff_mem, mem_declared]
-  refine ⟨fun ⟨v, hv, hx⟩ => ?_, fun h => ⟨u, h, name_declared u⟩⟩
-  exact (eq_of_nodup_flatMap (declared_flatMap pre ▸ hnd) hu (needed_sub hv) (name_declared u) hx) ▸ hv
+    keep m pre u ↔ u ∈ needed m pre := keepBy_iff hnd (fun _ => needed_sub) hu
 
 /-- Filtering blocks by a test each block's matches share with its unit keeps
 the blocks of the units that pass. -/
@@ -380,10 +387,10 @@ theorem filter_blocks (k : Match → Bool) : ∀ Bs : List (Match × List Match)
 
 /-- **What a unit's cut keeps of the partial feed before it**: the blocks the
 units it needs handed on, in order. -/
-theorem keep_eq {G0 : List Name} {P : List Match} {Bs : List (Match × List Match)} {m x : Match} {post : List Match}
-    (h : Hygiene G0 P [Bs.map (·.1) ++ m :: post]) (hu : ∀ p ∈ Bs, p.2 ∈ unitComp p.1) :
-    (P ++ (Bs.map (·.2)).flatten).filter (keep x (Bs.map (·.1))) =
-      ((Bs.filter fun p => keep x (Bs.map (·.1)) p.1).map (·.2)).flatten := by
+theorem keepBy_eq {G0 : List Name} {P : List Match} {Bs : List (Match × List Match)} {m : Match} {post : List Match}
+    (h : Hygiene G0 P [Bs.map (·.1) ++ m :: post]) (hu : ∀ p ∈ Bs, p.2 ∈ unitComp p.1)
+    {Nd : List Match} (hNd : ∀ v ∈ Nd, v ∈ Bs.map (·.1)) :
+    (P ++ (Bs.map (·.2)).flatten).filter (keepBy Nd) = ((Bs.filter fun p => keepBy Nd p.1).map (·.2)).flatten := by
   have hn := h.nodup
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, declared_append] at hn
   have hpre := (List.nodup_append.1 (List.nodup_append.1 hn).2.1).1
@@ -391,15 +398,21 @@ theorem keep_eq {G0 : List Name} {P : List Match} {Bs : List (Match × List Matc
     rw [List.contains_iff_mem] at hc
     obtain ⟨v, hv, hxv⟩ := mem_declared.1 hc
     exact (List.nodup_append.1 hn).2.2 _ (List.mem_map_of_mem hx) _
-      (List.mem_append_left _ (mem_declared.2 ⟨v, needed_sub hv, hxv⟩)) rfl, List.nil_append]
+      (List.mem_append_left _ (mem_declared.2 ⟨v, hNd v hv, hxv⟩)) rfl, List.nil_append]
   refine filter_blocks _ Bs fun p hp x hx => Bool.eq_iff_iff.2 ?_
   have hp1 := List.mem_map_of_mem (f := (·.1)) hp
   have hxp : x.unknown.name ∈ declaredMatches [p.1] :=
     mem_of_count_le (((names_within_declared _).trans (unitComp_within _ _ (hu p hp)).1).trans (within_level _))
       (List.mem_map_of_mem hx)
-  rw [keep_iff hpre hp1, List.contains_iff_mem, mem_declared]
-  exact ⟨fun ⟨v, hv, hxv⟩ => (eq_of_nodup_flatMap (declared_flatMap _ ▸ hpre) hp1 (needed_sub hv) hxp hxv) ▸ hv,
+  rw [keepBy_iff hpre hNd hp1, List.contains_iff_mem, mem_declared]
+  exact ⟨fun ⟨v, hv, hxv⟩ => (eq_of_nodup_flatMap (declared_flatMap _ ▸ hpre) hp1 (hNd v hv) hxp hxv) ▸ hv,
     fun h => ⟨_, h, hxp⟩⟩
+
+theorem keep_eq {G0 : List Name} {P : List Match} {Bs : List (Match × List Match)} {m x : Match} {post : List Match}
+    (h : Hygiene G0 P [Bs.map (·.1) ++ m :: post]) (hu : ∀ p ∈ Bs, p.2 ∈ unitComp p.1) :
+    (P ++ (Bs.map (·.2)).flatten).filter (keep x (Bs.map (·.1))) =
+      ((Bs.filter fun p => keep x (Bs.map (·.1)) p.1).map (·.2)).flatten :=
+  keepBy_eq h hu fun _ => needed_sub
 
 /-- The states of a unit's conditions walked up to `t`, carried to a match it
 corresponds to: `t` and those after it unwalked. -/

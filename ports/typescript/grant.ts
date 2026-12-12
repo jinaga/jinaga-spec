@@ -12,7 +12,7 @@
 // conditions binds only together with its grant closure.
 
 import type { Match, Specification } from "./well-formed.ts";
-import { beforeIn, children, grantCtx, grants, level, needed, negativesOf, walkFeedsBy } from "./feed-builder.ts";
+import { beforeIn, children, flatten, grantCtx, grants, level, needed, negatives, negativesOf, paths, reach, walkFeedsBy } from "./feed-builder.ts";
 import type { GrantCtx } from "./feed-builder.ts";
 import { evalMatches } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
@@ -104,6 +104,26 @@ const grantsBeforeIn = (k: GrantCtx, p: Specification["projection"]): boolean =>
 export const isGrantsBefore = (s: Specification): boolean => {
     const k = grantCtx(s);
     return grantsBefore(k, s.matches) && grantsBeforeIn(k, s.projection);
+};
+
+/** The matches inside the positive conditions of `m` that grant it access (`GrantCtx.innerGrants`). */
+const innerGrants = (k: GrantCtx, L: Match[], m: Match): Match[] => {
+    const hr = reach(k, [...needed(m, beforeIn(L, m)), paths(m)]);
+    return flatten([m]).slice(1).filter(p => negatives(p).length > 0 && reach(k, [paths(p)]).some(n => !hr.includes(n)));
+};
+
+/** No match of `L` with a negative condition holds a grant inside a positive condition (`GrantCtx.grantsOutside`). */
+const grantsOutside = (k: GrantCtx, L: Match[]): boolean =>
+    L.every(m => negatives(m).length === 0 || innerGrants(k, L, m).length === 0);
+
+/** In each child specification of `p` (`GrantCtx.grantsOutsideIn`). */
+const grantsOutsideIn = (k: GrantCtx, p: Specification["projection"]): boolean =>
+    children(p).every(c => grantsOutside(k, c.matches) && grantsOutsideIn(k, c.projection));
+
+/** No grant is written as a positive condition on its host (`Specification.isGrantsOutside`). */
+export const isGrantsOutside = (s: Specification): boolean => {
+    const k = grantCtx(s);
+    return grantsOutside(k, s.matches) && grantsOutsideIn(k, s.projection);
 };
 
 /** Cut G of a form: each excluding feed cut at its host naming its grants (`grantFeeds`). */

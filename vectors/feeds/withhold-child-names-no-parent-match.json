@@ -233,6 +233,7 @@
      "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]}}],
   "nestedResults": [],
   "hosted": true,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [1, 2],
   "grantFeeds":

@@ -380,6 +380,7 @@
      [{"label": {"type": "Restaurant", "name": "r"}, "conditions": []}]}}],
   "nestedResults": [{"row": [], "children": [[{"row": [4], "children": []}]]}],
   "hosted": true,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [1, 2, 3, 4, 6, 7],
   "grantFeeds":

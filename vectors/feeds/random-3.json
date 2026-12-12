@@ -228,6 +228,7 @@
          "labelRight": "p1"}]}],
      "given": [{"label": {"type": "R", "name": "p1"}, "conditions": []}]}}],
   "hosted": false,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [1, 2, 3, 7],
   "grantFeeds":

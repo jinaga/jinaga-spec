@@ -373,6 +373,7 @@
      [{"label": {"type": "Project", "name": "p"}, "conditions": []},
       {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]}}],
   "hosted": false,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [1, 4],
   "grantFeeds":

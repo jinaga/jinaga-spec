@@ -139,6 +139,7 @@
   [{"row": [3], "children": [[{"row": [4], "children": []}]]},
    {"row": [6], "children": [[]]}],
   "hosted": true,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [3, 4, 6],
   "grantFeeds":

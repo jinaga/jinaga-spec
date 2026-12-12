@@ -80,16 +80,16 @@ theorem Rule.ownShares_read {R : Rule} {s : Specification} (hp : R.isCuttable = 
 /-- A specification whose descendants are well formed and whose givens are
 named once has canonical feeds, collapsed, cut by any cut but the written
 one. -/
-theorem Specification.feedsBy_canonical {dep : Cutting} (hdep : dep ≠ .written) (hpl : ∀ k, dep ≠ .grant k) {s : Specification}
+theorem Specification.feedsBy_canonical {dep : Cutting} (hdep : dep ≠ .written) {s : Specification}
     (hwf : ∀ d ∈ s.descendants, WellFormed d) (hg : (s.given.map (·.name)).Nodup) :
     ∀ f ∈ buildFeedsBy dep (withDistinctLabels s.collapsed), f.canonical = true :=
-  cutFeeds_canonical hdep hpl (withDistinctLabels_apart (Specification.collapsed_wellFormed hwf) (s.collapsed_given ▸ hg))
+  cutFeeds_canonical hdep (withDistinctLabels_apart (Specification.collapsed_wellFormed hwf) (s.collapsed_given ▸ hg))
 
 /-- A specification whose descendants are well formed and whose givens are
 named once has canonical feeds, collapsed. -/
 theorem Specification.feeds_canonical {s : Specification} (hwf : ∀ d ∈ s.descendants, WellFormed d)
     (hg : (s.given.map (·.name)).Nodup) : ∀ f ∈ s.collapsed.feeds, f.canonical = true :=
-  Specification.feedsBy_canonical (by decide) (fun _ h => by cases h) hwf hg
+  Specification.feedsBy_canonical (by decide) hwf hg
 
 /-- A specification whose descendants are well formed and whose givens are
 named once is apart once collapsed, and renaming it again changes nothing. -/
@@ -117,7 +117,7 @@ theorem Specification.feedsBy_reorders {dep : Cutting} (hdep : dep ≠ .written)
   obtain ⟨F, F', rfl, hF', hr⟩ := cutFeeds_reorders hdep hpl as at' h f hf
   rw [← h.1] at hF'
   exact ⟨_, hF', (isJoined_levelRel hr).symm,
-    (readKey_levelRel hr (cutFeeds_canonical hdep hpl as _ hf) (cutFeeds_canonical hdep hpl at' _ (h.1 ▸ hF'))).symm⟩
+    (readKey_levelRel hr (cutFeeds_canonical hdep as _ hf) (cutFeeds_canonical hdep at' _ (h.1 ▸ hF'))).symm⟩
 
 /-- **The feeds of a writing**: each joined feed of a collapsed read has a
 joined partner of the same key among the feeds of any collapsed writing of
@@ -153,7 +153,7 @@ theorem Rule.sharesBy_read_reorders {dep : Cutting} (hdep : dep ≠ .written) (h
     simp only [Specification.collapsed_given, Specification.erase, Specification.placeGivens_given] at this ⊢
     rwa [← this]
   rw [sharesIn_establish_readKey _ hk.symm]
-  exact Rule.sharesBy_read hp rfl hf' (hj' ▸ hj) (Specification.feedsBy_canonical hdep hpl ht hg' f' hf')
+  exact Rule.sharesBy_read hp rfl hf' (hj' ▸ hj) (Specification.feedsBy_canonical hdep ht hg' f' hf')
 
 /-- **The rule that shares a read in another order establishes its feeds**:
 for a cuttable rule whose share, placed, its fact, field and hash

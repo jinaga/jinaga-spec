@@ -221,6 +221,7 @@
      "given":
      [{"label": {"type": "Project", "name": "p"}, "conditions": []}]}}],
   "hosted": false,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [1, 2, 3, 4],
   "grantFeeds":

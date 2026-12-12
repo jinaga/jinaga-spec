@@ -463,6 +463,7 @@
        "exists": false}]}],
    "given": [{"label": {"type": "Group", "name": "g"}, "conditions": []}]},
   "hosted": true,
+  "grantsOutside": true,
   "grantsBefore": true,
   "grantSends": [2, 3, 4, 5],
   "grantFeeds":
