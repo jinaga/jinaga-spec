@@ -133,12 +133,23 @@ for (const file of files) {
 
     // 2. The port.
     if (port) {
+        // A lagging port is excused only on the steps that run its own
+        // reduction (the reduction and the entry point); the inverses it
+        // builds from the vector's reduction are still checked.
+        const lag = portLags[v.name];
+        const reduced = v.expected.reduced?.specification ?? v.specification;
+        const reducing = (check: () => void) => {
+            try { check(); }
+            catch (e: any) {
+                if (lag) lagging.push(`${v.name}: ${lag}`);
+                else throw e;
+            }
+        };
         try {
             // A vector with conditions on its givens builds its inverses from
             // their reduction, which a port that exports one must match.
-            const reduced = v.expected.reduced?.specification ?? v.specification;
             if (v.expected.reduced && port.reduceGivenConditions) {
-                deepStrictEqual(normalize(port.reduceGivenConditions(structuredClone(v.specification))), reduced);
+                reducing(() => deepStrictEqual(normalize(port.reduceGivenConditions(structuredClone(v.specification))), reduced));
             }
             const built = port.buildInverses(structuredClone(reduced));
             deepStrictEqual(normalize(built), v.expected.inverses.map((i: any) => i.specification));
@@ -150,14 +161,11 @@ for (const file of files) {
             // sorts a composite projection's components in place
             // (jinaga/jinaga.js#313), so the components are compared in name
             // order.
-            deepStrictEqual(port.candidateInverses(structuredClone(v.specification)).map(byComponentName),
-                v.expected.reordered.map((i: any) => byComponentName(i.specification)));
+            reducing(() => deepStrictEqual(port.candidateInverses(structuredClone(v.specification)).map(byComponentName),
+                v.expected.reordered.map((i: any) => byComponentName(i.specification))));
         } catch (e: any) {
-            if (portLags[v.name]) lagging.push(`${v.name}: ${portLags[v.name]}`);
-            else {
-                portFailed++;
-                problems.push(`port: ${e.message.split("\n").slice(0, 12).join("\n")}`);
-            }
+            portFailed++;
+            problems.push(`port: ${e.message.split("\n").slice(0, 12).join("\n")}`);
         }
     }
 
@@ -195,8 +203,8 @@ for (const file of files) {
 console.log(`\n${files.length - failed} of ${files.length} inverse vectors pass against ${jinagaJs}` +
     (port ? ` (port included, ${portFailed} failing)` : ` (no port at ${portPath} yet)`));
 if (lagging.length > 0) {
-    console.log(`jinaga.js's port lags the specification on ${lagging.length}:`);
-    for (const l of lagging) console.log(`  ${l}`);
+    console.log(`jinaga.js's port lags the specification on ${new Set(lagging).size}:`);
+    for (const l of new Set(lagging)) console.log(`  ${l}`);
 }
 console.log(`today's invertSpecification misses changes on ${legacy.length} of ${files.length}:`);
 for (const l of legacy) console.log(`  ${l}`);
