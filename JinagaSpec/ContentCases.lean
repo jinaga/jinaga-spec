@@ -104,6 +104,24 @@ def grantWrittenAfter : Specification :=
        notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"]]],
      unknown "m" "Member" [path [role "group" "Group"] "g", path [role "user" "Jinaga.User"] "u"]] (fact "d")
 
+/-- `(g: Group, u: Jinaga.User) { d: Document [ d->group: Group = g ]
+m: Member [ m->group: Group = g, m->user: Jinaga.User = u, !E { x: Hidden [
+x->document: Document = d, !E { r: Restored [ r->hidden: Hidden = x,
+r->member: Member = m ] } ] } ] } => m`: the user's memberships of the group
+beside each document of it the member has not hidden, or has hidden and
+restored. Bound as cut G checks a read, but its restored feed
+`{d, m [!E {x}]}`, placed as a feed of its own, moves the hiding onto the
+document, and the membership, which joins the user, is then a grant of the
+document written after it (`Specification.isFeedBindable` fails of the feed,
+jinaga-spec#165 T18b). -/
+def feedNotBindable : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "d" "Document" [path [role "group" "Group"] "g"],
+     unknown "m" "Member" [path [role "group" "Group"] "g", path [role "user" "Jinaga.User"] "u",
+       notExists [unknown "x" "Hidden" [path [role "document" "Document"] "d",
+         notExists [unknown "r" "Restored" [path [role "hidden" "Hidden"] "x", path [role "member" "Member"] "m"]]]]]]
+    (fact "m")
+
 /-- `(g: Group, u: Jinaga.User) { d: Document [ d->group: Group = g,
 E { a: Access [ a->document: Document = d, a->user: Jinaga.User = u,
 !E { q: Revoked [ q->access: Access = a ] } ] },
@@ -488,6 +506,19 @@ def documentsBesideAuthors : Specification :=
      unknown "a" "Author" [path [role "user" "Jinaga.User"] "u",
        notExists [unknown "x" "Ban" [path [role "author" "Author"] "a"]]]] (fact "d")
 
+/-- `(g: Group, u: Jinaga.User) { d: Document [ d->group: Group = g ],
+a: Author [ a->user: Jinaga.User = u, !E { x: Hide [ x->author: Author = a,
+x->document: Document = d ] } ] } => d`: a group's documents beside a user's
+authors who have not hidden them. Placed onto its givens it is well formed,
+connected and rooted, and so is each of its feeds, but the feed that carries the
+hiding as a filter joins the document and the author only through that filter:
+its path conditions alone leave it a product (`isJoined`). -/
+def documentsBesideUnhidingAuthors : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "d" "Document" [path [role "group" "Group"] "g"],
+     unknown "a" "Author" [path [role "user" "Jinaga.User"] "u",
+       notExists [unknown "x" "Hide" [path [role "author" "Author"] "a", path [role "document" "Document"] "d"]]]] (fact "d")
+
 /-- A group's documents beside a user's authors' comments not hidden from the
 document and not retracted, each author credited on the document: the
 shape of team alerts (jinaga-spec#165 T14, example 2). Placed onto its givens
@@ -808,17 +839,28 @@ def contentCases : List ContentCase := [
     ["RR-1: skip the connectedness check"]
     disconnectedDocuments,
   make "product-feed-proof"
-    "The proof's specification, a group's documents beside a user's authors' comments, is well formed, connected and rooted, placed onto its givens or not. But the feed of the comments' retractions holds the document and the comment without the credit that joins them: a product, which no rule establishes (`Rule.feeds`). The proof is refused with 400 (`Proof.bound`, jinaga-spec#165 T15b)."
+    "The proof's specification, a group's documents beside a user's authors' comments, is well formed, connected and rooted, placed onto its givens or not. But the feed of the comments' retractions holds the document and the comment without the credit that joins them: a product, which no rule establishes (`Rule.feeds`). The proof is refused with 400 (`Proof.bound`, jinaga-spec#165 T15b). That feed, placed as a feed of its own, is not connected either, so the feed endpoint would refuse it too (`Specification.isFeedBindable`): a mutant that skips the joined check is still refused here, and `joined-through-negation-proof` catches it."
+    "RR-1, jinaga-spec#165"
+    (planStored ++ [.read alice 10 [1, alice]])
+    (spec := commentsBesideCredits),
+  make "joined-through-negation-proof"
+    "The proof's specification, a group's documents beside a user's authors who have not hidden them (`documentsBesideUnhidingAuthors`), is well formed, connected and rooted, placed onto its givens or not, and so is each of its feeds. But the feed that carries the hiding joins the document and the author only through the hiding's filter: its path conditions alone leave it a product, which no rule establishes (`isJoined`). The proof is refused with 400 (`Proof.bound`, jinaga-spec#165 T15b, T18b)."
     "RR-1, jinaga-spec#165"
     (planStored ++ [.read alice 10 [1, alice]])
     ["RR-1: skip the check that every feed of the placed read is joined"]
-    commentsBesideCredits,
+    documentsBesideUnhidingAuthors,
   make "grant-written-after-proof"
     "The proof's specification, a group's live documents given the user's membership of the group, written after them (`grantWrittenAfter`), is well formed, connected and rooted, and every feed of it is joined. But the membership joins the user, which the document does not: it is a grant of the document, and the document has a negative condition. Cut G holds a host's grants in the walk's own states, and the walk has not reached a grant written after its host, so the proof is refused with 400 (`Proof.bound`, `Specification.isGrantsBefore`, jinaga-spec#165 T18b). For the developer: write a grant before what it grants. Written membership first, the read is bound."
     "RR-1, jinaga-spec#165"
     (planStored ++ [.read alice 10 [1, alice]])
     ["RR-1: skip the check that a grant is written before what it grants"]
     grantWrittenAfter,
+  make "feed-not-bindable-proof"
+    "The proof's specification, the user's memberships of a group beside each of its documents the member has not hidden, or has hidden and restored (`feedNotBindable`), passes every check the feed endpoint makes of a feed: well formed, connected, rooted, every feed of cut G joined, and no grant written after what it grants. But one of its feeds does not: the restored feed, the membership with the document's hiding as a filter, placed as a feed of its own, moves the hiding onto the document, and the membership, which joins the user and does not need the document there, is a grant of the document written after it. The feed endpoint would refuse that feed with 400, so the read is refused with 400 too (`Proof.bound`, `Specification.isBindable`, jinaga-spec#165 T18b), and a bound read never has a feed the endpoint refuses (`Replicator.feed_of_bound`)."
+    "RR-1, jinaga-spec#165"
+    (planStored ++ [.read alice 10 [1, alice]])
+    ["RR-1: skip the check that every feed passes the feed endpoint's check"]
+    feedNotBindable,
   make "grant-on-host-proof"
     "The proof's specification, a group's live documents the user has access to, unless revoked (`grantOnHost`), writes the access, a grant of the document, as a positive condition on it. The feed of the deletion and the access's own would guard each other, and a replica would not converge, so the proof is refused with 400 (`Proof.bound`, `Specification.isGrantsOutside`, jinaga-spec#165 T18b). For the developer: write a grant as a match of its own, before what it grants."
     "RR-1, jinaga-spec#165"

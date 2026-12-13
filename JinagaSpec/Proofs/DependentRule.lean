@@ -180,7 +180,7 @@ theorem Policy.shares_read {P : Policy} {R : Rule} (hR : R ∈ P.rules) (hp : R.
 once and its descendants well formed (`Specification.isBindable`). -/
 theorem Policy.shares_bound {P : Policy} {R : Rule} (hR : R ∈ P.rules) (hp : R.isCuttable = true) {p : Proof}
     (hs : R.share.feedForm = p.spec.feedForm) (hb : p.bound = true) (hne : p.feeds ≠ []) : P.shares p = true := by
-  obtain ⟨-, hwf, -, -, hj, hg, -, -⟩ := p.bound_iff.1 hb
+  obtain ⟨⟨-, hwf, -, -, hj, hg, -⟩, -⟩ := p.bound_iff.1 hb
   exact Policy.shares_read hR hp hs hwf hg hne hj
 
 end JinagaSpec

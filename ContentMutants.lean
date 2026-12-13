@@ -101,10 +101,16 @@ structure Prep where
 joined. -/
 def feedsJoined (q : Specification) : Bool := q.feedForm.feeds.all isJoined
 
-/-- `Specification.isBindable`'s two grant refusals (`isGrantsBefore`,
+/-- `Specification.isFeedBindable`'s two grant refusals (`isGrantsBefore`,
 `isGrantsOutside`), of the feed form. -/
 def grantsWritten (q : Specification) : Bool :=
   (withDistinctLabels q.feedForm).isGrantsBefore && (withDistinctLabels q.feedForm).isGrantsOutside
+
+/-- `Proof.bound` with `check` for `Specification.isFeedBindable`, asked of the
+read and of each of its feeds: a mutant that leaves a check out leaves it out of
+both. -/
+def boundBy (check : Specification → Bool) (p : Proof) : Bool :=
+  p.givens.length == p.spec.given.length && check p.spec && p.spec.feedForm.feeds.all check
 
 /-- How the decision compares specifications: `Specification.correspondences`
 is `cmp` on the canonical forms of `pre` of each, with `pre` the identity,
@@ -257,7 +263,7 @@ def Prepared.withCorr (k : Prepared) (c : Corr) (feeds contents : Bool) : Prepar
   { k with specs := if feeds then k.specs.map (fun (s, fs) => (s, fs.map fun (f, _) => (f, k.corrsOf f))) else [],
            contents := if contents then k.contents.map (fun (s, _) => (s, k.contentsOf s)) else [] }
 
-/-- `P` prepared, with the feeds and descendants of `specs`, and `Proof.bound`
+/-- `P` prepared, with the feeds and descendants of `specs`, and `Proof.feedBound`
 of the user queries and the rules' `keySpec`s. -/
 def Prepared.of (P : Policy) (specs : List Specification := []) (memo : Bool := false) : Prepared :=
   let bounds := if memo then
@@ -278,9 +284,9 @@ def Prepared.feeds (k : Prepared) (p : Proof) : List (Proof × List (List Corrs)
     | none => p.spec.feedForm.feeds.map fun f => (f, k.corrsOf f)
   fs.map fun (f, cs) => (p.feedProof f, cs)
 
-/-- `Proof.bound`; a mutant leaves out the check that the specification is
-well formed, or that it is connected, rooted, its feeds joined and its givens
-named once. -/
+/-- `Proof.feedBound`, what the feed endpoint checks; a mutant leaves out the
+check that the specification is well formed, or that it is connected, rooted,
+its feeds joined and its givens named once. -/
 def Prepared.bound (k : Prepared) (q : Proof) (wellFormed connected : Bool := true) : Bool :=
   let (w, c) := match k.bounds.find? (·.1 == q.spec) with
     | some (_, b) => b
@@ -726,22 +732,22 @@ def mutants : List (String × Mutant) :=
     { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec && isRootedDeep p.spec &&
         p.spec.givensNamedOnce }),
   ("RR-1: skip the check that every feed of the placed read is joined",
-    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
-        isConnectedEach p.spec.placeGivens && isRootedDeep p.spec && p.spec.givensNamedOnce && grantsWritten p.spec }),
+    { bound := some <| boundBy fun q => isWellFormedDeep q && isConnectedEach q.placeGivens && isRootedDeep q &&
+        q.givensNamedOnce && grantsWritten q }),
   ("RR-1: skip the check that a grant is written before what it grants",
-    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
-        isConnectedEach p.spec.placeGivens && isRootedDeep p.spec && feedsJoined p.spec && p.spec.givensNamedOnce &&
-        (withDistinctLabels p.spec.feedForm).isGrantsOutside }),
+    { bound := some <| boundBy fun q => isWellFormedDeep q && isConnectedEach q.placeGivens && isRootedDeep q &&
+        feedsJoined q && q.givensNamedOnce && (withDistinctLabels q.feedForm).isGrantsOutside }),
   ("RR-1: skip the check that no grant is written as a condition on its host",
-    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
-        isConnectedEach p.spec.placeGivens && isRootedDeep p.spec && feedsJoined p.spec && p.spec.givensNamedOnce &&
-        (withDistinctLabels p.spec.feedForm).isGrantsBefore }),
+    { bound := some <| boundBy fun q => isWellFormedDeep q && isConnectedEach q.placeGivens && isRootedDeep q &&
+        feedsJoined q && q.givensNamedOnce && (withDistinctLabels q.feedForm).isGrantsBefore }),
+  ("RR-1: skip the check that every feed passes the feed endpoint's check",
+    { bound := some Proof.feedBound }),
   ("RR-1: skip the check that every match has a path condition",
-    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
-        isConnectedEach p.spec.placeGivens && feedsJoined p.spec && p.spec.givensNamedOnce && grantsWritten p.spec }),
+    { bound := some <| boundBy fun q => isWellFormedDeep q && isConnectedEach q.placeGivens && feedsJoined q &&
+        q.givensNamedOnce && grantsWritten q }),
   ("RR-1: skip the check that the givens are named once",
-    { bound := some fun p => p.givens.length == p.spec.given.length && isWellFormedDeep p.spec &&
-        isConnectedEach p.spec.placeGivens && isRootedDeep p.spec && feedsJoined p.spec && grantsWritten p.spec }),
+    { bound := some <| boundBy fun q => isWellFormedDeep q && isConnectedEach q.placeGivens && isRootedDeep q &&
+        feedsJoined q && grantsWritten q }),
   ("SEC-2: store bytes without hashing them", { checkHash := false }),
   ("SEC-3: authorize the fact's presence, not the writer", { mayCreate := fun _ _ _ _ => true }),
   ("SEC-3: map a key to stored bytes of the same hash", { hashShortcut := true }),

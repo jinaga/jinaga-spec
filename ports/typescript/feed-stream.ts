@@ -16,7 +16,7 @@
 //    membership is a candidate of a negative existential condition, so it
 //    wakes the stream, and so does its restore.
 //
-// A feed that is not bound (`bound`: well formed, connected, the right number
+// A feed that is not bound (`feedBound`: well formed, connected, the right number
 // of givens) is answered 400 on every store, so no batch wakes its stream. A
 // woken stream answers `feed` on the store with the batch, the same
 // distribution check as every page.
@@ -27,7 +27,7 @@
 // stream's last answer is the page the feed endpoint gives now
 // (`stream_current`).
 
-import { ContentStore, accepts, assignments, bound, newIn, userProof } from "./content-store.ts";
+import { ContentStore, accepts, assignments, feedBound, newIn, userProof } from "./content-store.ts";
 import type { Fact, FeedResponse, Proof, Reader, Rule } from "./content-store.ts";
 import { bindGivens } from "./content-proof.ts";
 import type { Graph } from "./content-proof.ts";
@@ -59,7 +59,7 @@ export function tuplesMayChange(feed: Proof, g: Graph, batch: Fact[]): boolean {
 
 /** Saving the batch wakes the user's stream of the feed (`Policy.wakesFeed`). */
 export const wakesFeed = (rules: Rule[], g: Graph, batch: Fact[], user: Reader, feed: Proof): boolean =>
-    bound(feed) && (tuplesMayChange(feed, g, batch) ||
+    feedBound(feed) && (tuplesMayChange(feed, g, batch) ||
         (user !== null && feedUserProofs(rules, feed).some(q => mayChange(q, g, batch, user))));
 
 /** An open stream: the request that opened it, its reader and feed, and the last answer sent (`Subscription`). */

@@ -27,7 +27,7 @@ batch wakes the stream (`Policy.wakesFeed`) when
   membership's removal wakes the stream, and its restore does too. No user
   query names an anonymous reader, so only the tuples wake its stream.
 
-A feed that is not bound (`Proof.bound`: well formed, connected, the right
+A feed that is not bound (`Proof.feedBound`: well formed, connected, the right
 number of givens) is answered 400 on every store (`Replicator.feed`), so no
 batch wakes its stream. A bound feed's `tupleSpec` is well formed
 (`isWellFormed_tupleSpec`), which the inverses' theorems ask.
@@ -74,7 +74,7 @@ def Proof.tuplesMayChange (f : Proof) (g : Graph) (B : List Fact) : Bool :=
 the feed is bound, and the batch may change its tuples, or whether some rule
 whose feeds correspond to `f` names `u`. -/
 def Policy.wakesFeed (P : Policy) (g : Graph) (B : List Fact) (u : Option User) (f : Proof) : Bool :=
-  f.bound && (f.tuplesMayChange g B || (P.feedUserProofs f).any fun q => u.any (q.mayChange g B))
+  f.feedBound && (f.tuplesMayChange g B || (P.feedUserProofs f).any fun q => u.any (q.mayChange g B))
 
 /-- An open stream: the `id`-th request, `user` (a user, or `none` for an
 anonymous reader) subscribing to the feed `feed`, and the last answer sent. -/

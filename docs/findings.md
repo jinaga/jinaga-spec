@@ -8479,12 +8479,15 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
     it, so `sprint-board-placed`'s complete feed was a product when re-cut
     and refused at `/feeds`. `grantCtx` now reads such a match as a gate of
     the first gate's given.
-  - *A bound read with a feed the endpoint refuses* (open). 1 of 439 bound
-    probe C reads and 7 of 126 bound family reads; the dependent cut had
-    none. A feed, placed and cut as a read of its own, has a product feed or
-    a grant written after its host (`closureGap`, `CheckFeeds.lean`, the
-    smallest). Needs a decision: the read's check asks each feed's check, or
-    the feed endpoint asks less of a feed.
+  - *A bound read with a feed the endpoint refuses* (decided). 1 of 439
+    bound probe C reads and 7 of 126 bound family reads had a feed that,
+    placed and cut as a read of its own, has a product feed or a grant
+    written after its host; the dependent cut had none. The user chose to
+    refuse such reads: `Specification.isBindable` asks each feed's
+    `isFeedBindable`, the check `/feeds` makes, and
+    `Replicator.feed_of_bound` proves `/feeds` refuses no feed of a bound
+    read. Cost: those 8 reads (`docs/tiers.md`, T18b). Negative vector
+    `feed-not-bindable-proof`.
   - *The content generator's rewrite check never ran.* `contentVector`
     guarded `contentRewriteHolds` with `panic!` in pure code, which the
     compiled generator did not report; it now throws. It found one case,

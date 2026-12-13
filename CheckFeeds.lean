@@ -1356,20 +1356,6 @@ def cutSends : List (String × List String) :=
    ("ownFeeds", ["dependent-positional-deferral", "own-defer-hosted-deleted-folder", "withhold-condition-on-the-later-match",
      "withhold-frozen-group", "own-defer-through-a-sibling-condition", "withhold-closed-group-item", "grant-catalog"])]
 
-/-- A bound read with a feed that is not bound (`check-feeds`, feed endpoint),
-from the random screen: the restored feed `{u1, u2 [!E {e: A [e->b = u1]}]}`,
-placed as a read of its own, moves the condition to `u1`, its earliest binder,
-and `u2`, which joins `p1`, is then a grant of `u1` written after it
-(`isGrantsBefore`). Read whole, the condition stays on `u2`, which the
-restoring match names. A known gap since jinaga-spec#165 T18b. -/
-def closureGap : Specification :=
-  spec [("p1", "R"), ("p2", "A")]
-    [unknown "u1" "B" [path [role "a" "A"] "p2"],
-     unknown "u2" "A" [path [role "r" "R"] "p1", path [role "a" "A"] "p2",
-       notExists [unknown "e" "A" [path [role "b" "B"] "u1",
-         notExists [unknown "e2" "A" [path [role "a" "A"] "e", path [role "a" "A"] "u2"]]]]]]
-    (fact "u2")
-
 /-- `Specification.grantCtx` without gate chains: a mutant (`check-feeds`,
 feed endpoint). -/
 def gateOnlyCtx (s : Specification) : GrantCtx :=
@@ -1385,15 +1371,15 @@ def feedsWithCtx (ctx : Specification → GrantCtx) (s : Specification) : List S
   let t := withDistinctLabels s
   buildFeedsBy (.grant (ctx t)) t
 
-/-- `Specification.isBindable`, its feeds cut with the grant context `ctx`. -/
-def bindableWith (ctx : Specification → GrantCtx) (s : Specification) : Bool :=
+/-- `Specification.isFeedBindable`, its feeds cut with the grant context `ctx`. -/
+def feedBindableWith (ctx : Specification → GrantCtx) (s : Specification) : Bool :=
   isWellFormedDeep s && isConnectedEach s.placeGivens && isRootedDeep s &&
     (feedsWithCtx ctx s.feedForm).all isJoined && s.givensNamedOnce &&
     (withDistinctLabels s.feedForm).isGrantsBefore && (withDistinctLabels s.feedForm).isGrantsOutside
 
-/-- A read bound with `ctx` has every feed bound with `ctx`. -/
-def feedsClosedWith (ctx : Specification → GrantCtx) (s : Specification) : Bool :=
-  !bindableWith ctx s || (feedsWithCtx ctx s.feedForm).all (bindableWith ctx)
+/-- `Specification.isBindable`, its feeds cut with the grant context `ctx`. -/
+def bindableWith (ctx : Specification → GrantCtx) (s : Specification) : Bool :=
+  feedBindableWith ctx s && (feedsWithCtx ctx s.feedForm).all (feedBindableWith ctx)
 
 /-- The vectors on which each cut, applied to the placed form, fails
 `withholdChecks`, a sufficient check. The dependent cut, production's, fails
@@ -1526,32 +1512,15 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
     unless withholdPChecks t s0.feedForm.feeds do
       throw <| IO.userError s!"production fails withholdPChecks on a read that passes both refusals:\n{describeSpecification s0}"
   IO.println s!"Cut G: production passes withholdPChecks on every feed case and {gReads} random reads that pass both refusals; it differs from the dependent cut only where grants exist"
-  -- The feed endpoint asks each feed it serves to be bound (`Replicator.feed`), so every feed of
-  -- a bound read must be bound as a read of its own, or a read is admitted and then a feed of it
-  -- refused. Checked, not proved: on every feed case, established read and random read. Placing
-  -- a feed's gate again leaves a gate bound to a gate, which `Specification.grantCtx` reads
-  -- as a gate of the same given; the mutant that does not refuses the sprint board's feed.
-  let mut closureReads : List (String × Specification) :=
-    cases.map (fun c => (c.name, c.spec)) ++ establishedCases.filterMap fun c => c.read.map (c.name, ·)
-  let mut cst : StdGen × Nat := (mkStdGen 29, 0)
-  for i in [0:120] do
-    let (s0, g') := (if i % 3 == 0 then genFeedSpec else genGrantSpec).run cst
-    cst := g'
-    if feedReady s0 && (declaredMatches s0.matchList).length ≤ 8 then
-      closureReads := closureReads ++ [(s!"random {i}", s0)]
-  let closureFails := fun (ctx : Specification → GrantCtx) =>
-    (closureReads.filter fun (_, s) => !feedsClosedWith ctx s).map (·.1)
-  unless closureReads.all (fun (_, s) => bindableWith Specification.grantCtx s == s.isBindable) do
+  -- A bound read's feeds all pass the feed endpoint's check (`Replicator.feed_of_bound`). Placing
+  -- a feed's gate again leaves a gate bound to a gate, which `Specification.grantCtx` reads as a
+  -- gate of the same given; the mutant that does not refuses the sprint board, whose complete
+  -- feed it cuts as a product.
+  let reads := cases.map (fun c => (c.name, c.spec)) ++ establishedCases.filterMap fun c => c.read.map (c.name, ·)
+  unless reads.all (fun (_, s) => bindableWith Specification.grantCtx s == s.isBindable) do
     throw <| IO.userError "bindableWith no longer restates Specification.isBindable"
-  let fails := closureFails Specification.grantCtx
-  unless fails.isEmpty do
-    throw <| IO.userError s!"a feed of a bound read is not bound: {fails}"
-  unless closureGap.isBindable && !feedsClosedWith Specification.grantCtx closureGap &&
-      closureGap.feedForm.feeds.any (fun f => !(withDistinctLabels f.feedForm).isGrantsBefore) do
-    throw <| IO.userError "closureGap no longer shows a bound read with a feed refused for a grant written after its host"
-  let bound := (closureReads.filter (·.2.isBindable)).length
-  IO.println s!"Feed endpoint: every feed of each of {bound} bound reads is bound, but not of closureGap's"
-  if (← reportMutants "feed endpoint" [("grantCtx: a gate bound to a gate is not a gate", closureFails gateOnlyCtx)]) != 0 then
+  if (← reportMutants "feed endpoint" [("grantCtx: a gate bound to a gate is not a gate",
+      (reads.filter fun (_, s) => bindableWith gateOnlyCtx s != s.isBindable).map (·.1))]) != 0 then
     throw <| IO.userError "a feed endpoint mutant is not caught"
   unless withholdLeaks.all ((cases.map (·.name)).contains ·) do
     throw <| IO.userError "a known production leak names no feed case"

@@ -8,7 +8,7 @@ facts:
 
 * `Replicator.feed`: a page of a feed. The request names a feed and the facts
   of its givens (a `Proof` whose specification is the feed). A feed that is
-  not bound (`Proof.bound`: well formed, connected, the right number of
+  not bound (`Proof.feedBound`: well formed, connected, the right number of
   givens) is refused with 400 on every store, as `/read` refuses a proof
   (RR-1). Otherwise it is answered with the feed's tuples on the current
   store if some rule covers the feed for the reader (`Rule.covers`,
@@ -49,7 +49,7 @@ namespace JinagaSpec
 inductive FeedResponse where
   /-- 200, with the feed's tuples. -/
   | page (tuples : List (List FactId))
-  /-- 400: the feed is not bound (`Proof.bound`). -/
+  /-- 400: the feed is not bound (`Proof.feedBound`). -/
   | badRequest
   /-- 401, with the challenge `WWW-Authenticate: Bearer`: no rule covers the
   feed for an anonymous reader (jinaga-spec#118). -/
@@ -63,12 +63,13 @@ def FeedResponse.refused (u : Option User) : FeedResponse :=
   if u.isNone then .unauthenticated else .forbidden
 
 /-- A page of the feed `f`, run with its givens: 400 if it is not bound
-(`Proof.bound`), as by `Replicator.read`; 403 to every reader if no rule has
+(`Proof.feedBound`: what `Replicator.read` checks, but not of the feed's own
+feeds); 403 to every reader if no rule has
 a feed one with it (`Rule.shares`, which reads no store); its tuples on the
 current store, if some rule covers it for the reader (`Rule.covers`);
 otherwise 403 to a user and 401 to an anonymous reader. -/
 def Replicator.feed (P : Policy) (r : Replicator) (u : Option User) (f : Proof) : FeedResponse :=
-  if !f.bound then .badRequest
+  if !f.feedBound then .badRequest
   else if !P.rules.any (·.shares f.spec) then .forbidden
   else if P.rules.any (·.covers u f r.store) then .page (f.spec.tuples r.store (f.spec.bindGivens f.givens))
   else .refused u

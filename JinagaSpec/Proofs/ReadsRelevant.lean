@@ -24,7 +24,7 @@ theorem reads_relevant {P : Policy} {p : Proof} {u : Option User} {H B : Graph} 
     (hgiv : ∀ l ∈ p.spec.given, H.has (p.spec.bindGivens p.givens) l = true)
     (hrel : ∀ x, P.Tupled (H ++ B) u x → Outside B x) :
     ∀ r, p.spec.Reads H (p.spec.bindGivens p.givens) r ↔ p.spec.Reads (H ++ B) (p.spec.bindGivens p.givens) r := by
-  obtain ⟨-, hwf, -, hr, -⟩ := p.bound_iff.mp hb
+  obtain ⟨⟨-, hwf, -, hr, -⟩, -⟩ := p.bound_iff.mp hb
   refine p.spec.feedForm_cover hwf hr hf henv hgiv fun id hid => hrel id ?_
   obtain ⟨f, hf', hid⟩ := List.mem_flatMap.mp hid
   obtain ⟨t, ht, hid⟩ := List.mem_flatten.mp hid

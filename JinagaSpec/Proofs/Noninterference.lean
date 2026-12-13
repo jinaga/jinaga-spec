@@ -324,7 +324,7 @@ theorem feed_local (hB : P.Hidden u H B) (hB' : P.Hidden u H B') {f : Proof} (hg
     (objects objects' : List (FactId × Bytes)) :
     (({ store := H ++ B, objects } : Replicator).feed P u f).Same
       (({ store := H ++ B', objects := objects' } : Replicator).feed P u f) := by
-  cases hb : f.bound; · simp [Replicator.feed, hb, FeedResponse.Same]
+  cases hb : f.feedBound; · simp [Replicator.feed, hb, FeedResponse.Same]
   simp only [Replicator.feed, hb, ← any_congr_mem fun R hR => covers_congr (hn R hR)]
   cases P.rules.any (·.shares f.spec); · exact .refl _
   simp only [Bool.not_true, Bool.false_eq_true, ite_false]

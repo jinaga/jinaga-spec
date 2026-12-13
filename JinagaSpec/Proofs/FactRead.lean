@@ -156,7 +156,7 @@ theorem readFacts_authorized {P : Policy} {r : Replicator} (h : r.readFacts P u 
   cases h
   rename_i ho hd
   simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true] at ho hd
-  exact ⟨distributes_consistent hd, fun res hr x hn => projectsOutputs_sound (p.bound_iff.1 hb).2.1 ho.2
+  exact ⟨distributes_consistent hd, fun res hr x hn => projectsOutputs_sound (p.bound_iff.1 hb).1.2.1 ho.2
     ((yields_iff_reads p r.store x).2 ⟨res, reads_of_mem_readsOf hr, hn⟩)⟩
 
 /-- **No feeds, no read.** A bound proof with no feeds is refused with 403,

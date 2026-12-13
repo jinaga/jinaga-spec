@@ -4173,20 +4173,30 @@ conditioned gates on different givens is joined
 (`placement-sprint-board-archived`), since a condition naming both givens
 goes onto the first (`givenHost`).
 
-What rule C costs, beyond the two grant refusals, against the dependent cut
-before T18b (both sides; scratch measurement, `Meas3.lean`):
+What rule C costs, with the two grant refusals and the feed endpoint's check
+of each feed (below), against the dependent cut before T18b (both sides;
+scratch measurement, `Meas3.lean`, re-run on the final rule):
 
-* established: the dependent cut admits 24 of 30 reads, rule C 21. Lost to
-  `isGrantsBefore`: `placement-sprint-board-plan-last`,
+| Corpus | Reads | Dependent admits | Rule C admits | Lost to `isGrantsBefore` | to `isGrantsOutside` | to a product feed | to a feed the endpoint refuses |
+|---|---|---|---|---|---|---|---|
+| established | 30 | 24 | 21 | 2 | 0 | 1 | 0 |
+| probe C | 491 | 444 | 438 | 3 | 1 | 1 | 1 |
+| family probe | 182 | 144 | 119 | 11 | 2 | 5 | 7 |
+
+* established: lost to `isGrantsBefore`: `placement-sprint-board-plan-last`,
   `placement-catalog-product-first`; to a product feed:
-  `placement-sprint-board-archived`. None gained.
-* probe C: 444 of 491, rule C 439. Lost to `isGrantsBefore`: 3
-  (`withhold-product-deleted-document`, `rand1.111`, `rand2.91`); to
-  `isGrantsOutside`: 1 (`withhold-revoked-grant-on-the-match`); to a
-  product feed: 1 (`rand4.104`).
-* the family probe (182 reads): 144, rule C 126. Lost to `isGrantsBefore`:
-  11 (as listed above); to `isGrantsOutside`: 2 (`fam1.57`, `fam5.49`); to a
-  product feed: 5 (`fam1.47`, `fam2.41`, `fam4.37`, `fam4.59`, `fam5.47`).
+  `placement-sprint-board-archived`.
+* probe C: lost to `isGrantsBefore`: `withhold-product-deleted-document`,
+  `rand1.111`, `rand2.91`; to `isGrantsOutside`:
+  `withhold-revoked-grant-on-the-match`; to a product feed: `rand4.104`; to a
+  feed the endpoint refuses: `rand1.71`.
+* the family probe: lost to `isGrantsBefore`: 11 (as listed above); to
+  `isGrantsOutside`: `fam1.57`, `fam5.49`; to a product feed: `fam1.47`,
+  `fam2.41`, `fam4.37`, `fam4.59`, `fam5.47`; to a feed the endpoint refuses:
+  `fam1.21`, `fam1.37`, `fam3.55`, `fam5.13`, `fam5.14`, `fam6.43`, `fam6.57`.
+
+Each read is counted under the first check that refuses it, in the order of
+the columns. None is gained.
 
 No read is lost on the rule side alone: every read rule C binds, the rule
 written as the read shares. A loader refusal for a rule whose cut has a
@@ -4201,7 +4211,7 @@ first version served the read and then refused its freeze's feed at `/feeds`
 (the vector records both answers).
 
 **A gate bound to a gate is a gate.** The feed endpoint places each feed
-again (`Replicator.feed` asks `Proof.bound` of the feed). Placing a feed whose
+again (`Replicator.feed` asks `Proof.feedBound` of the feed). Placing a feed whose
 gate already carries a condition leaves a second gate bound to the first
 (`given: Sprint [given = given2]`), which `Specification.grantCtx` read as no
 gate, so the plan, which names it, joined no given, was not a grant of the
@@ -4212,23 +4222,41 @@ match bound by a bare path to an earlier gate as a gate of that gate's given
 the negative vector, and the check-feeds mutant "grantCtx: a gate bound to a
 gate is not a gate" is caught by six cases' feeds).
 
-**Every feed of a bound read is bound: false of cut G.** The dependent cut
-had it on every read measured. Under cut G, `check-feeds mutants` finds it on
-every feed case, established read and 120 random reads (134 bound), but the
-wider probes do not: 1 of 439 bound probe C reads (`rand1.71`) and 7 of 126
-bound family reads (`fam1.21`, `fam1.37`, `fam3.55`, `fam5.13`, `fam5.14`,
-`fam6.43`, `fam6.57`) have a feed that, placed and cut as a read of its own,
-is refused: in 4 a feed of the feed is a product, in the others a grant is
-written after its host. Each such read is served, and that feed is refused
-at `/feeds`, which is what rule C was to rule out. `closureGap` in
-`CheckFeeds.lean` keeps the smallest (`rand1.71`): its restored feed
-`{u1, u2 [!E {e: A [e->b = u1]}]}`, placed as a read of its own, moves the
-condition to `u1`, and `u2`, which joins a given `u1` does not, is a grant of
-`u1` written after it, so `isGrantsBefore` refuses the feed. Read whole, the
-condition stays on `u2`, which a deeper condition names. Not fixed: closing it
-needs either the read's check to ask each feed's check too (refusing these 8
-reads), or the feed endpoint to ask less of a feed than of a read; a
-decision.
+**The feed endpoint accepts every feed of a bound read** (decided by the
+user, jinaga-spec#165 T18b). Under cut G a feed, placed and cut as a read of
+its own, need not pass what the read passes: 1 of probe C's reads (`rand1.71`)
+and 7 of the family probe's (`fam1.21`, `fam1.37`, `fam3.55`, `fam5.13`,
+`fam5.14`, `fam6.43`, `fam6.57`) passed the read's check while a feed of each
+did not, in 4 because a feed of the feed is a product, in the others because
+placement moves a condition onto an earlier match, and the match that joins
+a given it does not is then a grant written after it (`rand1.71`'s restored
+feed `{u1, u2 [!E {e: A [e->b = u1]}]}`). The dependent cut had none. Each
+was served, and that feed refused at `/feeds`.
+
+The read's check now asks each feed what the feed endpoint asks of it:
+`Specification.isFeedBindable` is the check `/feeds` makes
+(`Proof.feedBound`, `Replicator.feed`, `Policy.wakesFeed`), and
+`Specification.isBindable s := s.isFeedBindable && s.feedForm.feeds.all
+(·.isFeedBindable)` is the read's (`Proof.bound`, decided by
+`Proof.bound_iff`). What it buys is proved: `Proof.feedBound_of_bound`, each
+feed of a bound read, run with the facts the read gives its givens, is
+feed-bound, and `Replicator.feed_of_bound`, `/feeds` answers none of them
+400. The cost is the 8 reads above, which are refused with 400. The rule
+loader takes no new refusal. Ported in `content-store.ts` (`isFeedBindable`,
+`isBindable`, `feedBound`; the feed endpoint and the stream ask
+`feedBound`); negative vector `feed-not-bindable-proof` (the grant-after
+kind, hand-sized; no vector of the product kind is added, since the family
+reads that show it are large), caught mutant "RR-1: skip the check that every
+feed passes the feed endpoint's check". The `closureGap` screen in
+`CheckFeeds.lean` is gone (#106): the theorem covers it.
+
+Measured, not proved: the read's own check that every feed is joined decides
+none of the 703 reads above once each feed's check is asked (an unjoined
+feed is in each case also refused by its own check), so the mutant that
+skips it at the read alone is caught by no vector. The mutant that skips it
+at the read and its feeds is caught (`joined-through-negation-proof`: a feed
+joined only through a negative condition's filter, which is connected but
+not joined). The check stays, as part of what `/feeds` asks.
 
 What no longer holds, and what holds instead:
 
@@ -4278,8 +4306,6 @@ checked, since the parser refuses it first.
   and each read is refused (`isGrantsBefore`, `isGrantsOutside`).
 * P for cut G is checked (`withholdPChecks`), not proved outright.
 * Order for cut G is false, under rule C too (T18b, above).
-* A bound read can have a feed the feed endpoint refuses (`closureGap`,
-  T18b, above).
 * The two requirement gaps above: T19 (purge conditions), and a later stage
   (nested filters).
 * That `withholdChecks s.withholdForm s.feedForm.feeds` holds of every read,

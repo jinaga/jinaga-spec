@@ -162,7 +162,7 @@ export const hasGivenConditions = (specification: Specification): boolean =>
     specification.given.some(g => (g.conditions ?? []).length > 0);
 
 /**
- * What binding a specification checks (`Specification.isBindable`): every
+ * What the feed endpoint checks of a feed (`Specification.isFeedBindable`): every
  * descendant well formed; placed onto its givens (the form its feeds are cut
  * from), the whole connected; every match at any depth with a path
  * condition; every feed of its feed form joined (jinaga-spec#165 T15b), a
@@ -172,11 +172,19 @@ export const hasGivenConditions = (specification: Specification): boolean =>
  * (`isGrantsOutside`). The placed form is then well formed and rooted too
  * (jinaga-spec#165 T15a), so it is not checked again.
  */
-export const isBindable = (s: Specification): boolean => {
+export const isFeedBindable = (s: Specification): boolean => {
     if (!(isWellFormed(s) && isConnectedEach(placeGivens(s)) && isRootedDeep(s))) return false;
     const form = withDistinctLabels(feedForm(s)) as any;
     return specificationFeeds(feedForm(s)).every(f => isJoined(f)) && givensNamedOnce(s) && isGrantsBefore(form) && isGrantsOutside(form);
 };
+
+/**
+ * What binding a read checks (`Specification.isBindable`): the read passes the
+ * feed endpoint's check, and so does each of its feeds, so a bound read never
+ * has a feed that endpoint refuses (`Replicator.feed_of_bound`).
+ */
+export const isBindable = (s: Specification): boolean =>
+    isFeedBindable(s) && specificationFeeds(feedForm(s)).every(isFeedBindable);
 
 /**
  * What a user query is checked for before it is run
@@ -201,6 +209,11 @@ export const runnable = (proof: Proof): boolean =>
 export const bound = (proof: Proof): boolean =>
     proof.givens.length === proof.specification.given.length && !hasGivenConditions(proof.specification) &&
     isBindable(proof.specification);
+
+/** A feed with facts for its givens, which the feed endpoint serves (`Proof.feedBound`). */
+export const feedBound = (proof: Proof): boolean =>
+    proof.givens.length === proof.specification.given.length && !hasGivenConditions(proof.specification) &&
+    isFeedBindable(proof.specification);
 
 /**
  * The rule's user query, run with the facts `a` gives the share
@@ -499,13 +512,13 @@ export class ContentStore {
 
     /**
      * A page of the feed, run with its givens: 400 if it is not bound
-     * (`bound`, as `read` asks); 403 to every reader if no rule has a feed
+     * (`feedBound`); 403 to every reader if no rule has a feed
      * one with it (`shares`, which reads no store); its tuples, if some rule
      * covers it for the reader; otherwise 403 to a user and 401 to an
      * anonymous reader (`Replicator.feed`, JinagaSpec/Serve.lean).
      */
     feed(user: Reader, feed: Proof): FeedResponse {
-        if (!bound(feed)) return { status: 400, code: "bad_request" };
+        if (!feedBound(feed)) return { status: 400, code: "bad_request" };
         if (!this.policy.rules.some(r => shares(r, feed.specification))) return { status: 403, code: "forbidden" };
         if (!this.policy.rules.some(r => this.covers(r, user, feed))) return refused(user);
         return { status: 200, code: "ok", tuples: this.tuples(feed) };

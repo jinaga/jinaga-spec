@@ -480,10 +480,10 @@ theorem distributes_erase {P : Policy} (u : Option User) (p : Proof) (g : Graph)
 
 /-- **T5, the feed endpoint.** A feed request whose specification differs
 only in fact, field and hash projections gets the same answer, when both
-are bound or neither is (`Proof.bound` reads the projection: 400 for one
+are bound or neither is (`Proof.feedBound` reads the projection: 400 for one
 that names a label out of scope). -/
 theorem feed_erase {P : Policy} (r : Replicator) (user : Option User) (f : Proof)
-    (hb : ({ f with spec := f.spec.erase } : Proof).bound = f.bound) :
+    (hb : ({ f with spec := f.spec.erase } : Proof).feedBound = f.feedBound) :
     r.feed P user { f with spec := f.spec.erase } = r.feed P user f := by
   simp only [Replicator.feed, Rule.covers, Rule.assignments, hb]; rfl
 

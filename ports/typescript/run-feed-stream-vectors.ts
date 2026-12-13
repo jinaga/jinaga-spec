@@ -18,7 +18,7 @@ import { isDeepStrictEqual } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { bound, refused, shares, userProof } from "./content-store.ts";
+import { feedBound, refused, shares, userProof } from "./content-store.ts";
 import type { Fact, FeedResponse, Policy, Proof, Reader, Rule } from "./content-store.ts";
 import { bindGivens, writtenFeeds } from "./content-proof.ts";
 import { assignment, correspondences } from "./canonical.ts";
@@ -85,7 +85,7 @@ const wakesWith = (o: { users?: boolean; inverses?: (s: Specification) => Specif
     protected wakes(batch: Fact[], x: Subscription): boolean {
         const s = tupleSpec(x.feed.specification);
         const env = bindGivens(x.feed.specification, x.feed.givens);
-        return (o.gate === false || bound(x.feed)) && (o.every === true ||
+        return (o.gate === false || feedBound(x.feed)) && (o.every === true ||
             batch.some(b => s.given.some(l => env.get(l.label.name) === b.id)) ||
             candidatesWith(buildInverses, s, env, this.store, batch).length > 0 ||
             (o.users !== false && (o.userProofs ?? feedUserProofs)(this.policy.rules, x.feed).some(q =>

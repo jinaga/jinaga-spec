@@ -71,10 +71,11 @@ last checked; check the issue before acting on one.
     every feed joined (the pure-product pair, joined through the
     organization both name; the reorder theorems hold of the dependent cut
     only), theorem 5 (checked on the feed vectors), and P outright
-    (checked). Open: 8 screened reads (1 probe C, 7 family) are bound while
-    a feed of each, placed and cut as a read of its own, is refused, which
-    the dependent cut never did (`closureGap`, `docs/tiers.md`, T18b);
-    needs a decision.
+    (checked). Decided: a read is bound only when each of its feeds passes
+    the check `/feeds` makes (`Specification.isFeedBindable`), proved to
+    make `/feeds` accept every feed of a bound read
+    (`Replicator.feed_of_bound`); it refuses 8 measured reads (1 probe C, 7
+    family; `docs/tiers.md`, T18b).
 - **Some previously allowed specifications may be rejected** (decided by
   the user 2026-12-12, jinaga-spec#165 T18): "We must also accept that we
   might need to reject some specifications that were previously allowed."

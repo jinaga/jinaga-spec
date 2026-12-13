@@ -201,8 +201,9 @@ def Specification.isApart (s : Specification) : Bool :=
 def Specification.isRunnable (s : Specification) : Bool :=
   isWellFormedDeep s && isConnectedEach s && isRootedDeep s
 
-/-- What binding a reader's specification checks (RR-1, `Proof.bound`):
-every descendant well formed, and every match at any depth with a path
+/-- What the feed endpoint asks of a feed (`Proof.feedBound`), and what
+binding a reader's specification asks of it and of each of its feeds
+(`Specification.isBindable`): every descendant well formed, and every match at any depth with a path
 condition (`isRootedDeep`), as written; placed onto its givens
 (`Specification.placeGivens`, the form its feeds are cut from), every
 descendant connected (`isConnectedEach`); every feed of its feed form joined
@@ -215,10 +216,21 @@ positive condition on its host (`isGrantsOutside`), the two writings cut G
 refuses (jinaga-spec#165 T18b). The placed form is then well
 formed and rooted at every depth too (`wellFormed_placeGivens_descendants`,
 `rooted_placeGivens_descendants`), so it is not checked again. -/
-def Specification.isBindable (s : Specification) : Bool :=
+def Specification.isFeedBindable (s : Specification) : Bool :=
   isWellFormedDeep s && isConnectedEach s.placeGivens && isRootedDeep s &&
     s.feedForm.feeds.all isJoined && s.givensNamedOnce &&
     (withDistinctLabels s.feedForm).isGrantsBefore && (withDistinctLabels s.feedForm).isGrantsOutside
+
+/-- What binding a reader's specification checks (RR-1, `Proof.bound`): it
+passes what the feed endpoint asks of a feed (`Specification.isFeedBindable`),
+and so does each feed of its feed form, so that the feed endpoint accepts
+every feed of a bound read (`Replicator.feed_of_bound`, jinaga-spec#165
+T18b). A feed of cut G, placed and cut as a read of its own, need not pass
+it when the read does: placement can move a condition onto an earlier
+match, which then has a grant written after it (vector `feed-not-bindable-proof`),
+or a feed of the feed can be a product. -/
+def Specification.isBindable (s : Specification) : Bool :=
+  s.isFeedBindable && s.feedForm.feeds.all (·.isFeedBindable)
 
 /-- Every given is bound, the specification and each of its child
 specifications are well formed and give every match at any depth a path
@@ -249,6 +261,12 @@ that has them. A port whose specification type can carry them (jinaga.js's
 does) refuses such a proof here too: `bound` in
 `ports/typescript/content-store.ts`. -/
 def Proof.bound (p : Proof) : Bool := p.givens.length == p.spec.given.length && p.spec.isBindable
+
+/-- What the feed endpoint checks of a feed (`Replicator.feed`): every given
+bound, and the feed passes `Specification.isFeedBindable`. Unlike a read
+(`Proof.bound`), its own feeds are not checked: the endpoint serves the
+feed's tuples, and does not cut it. -/
+def Proof.feedBound (p : Proof) : Bool := p.givens.length == p.spec.given.length && p.spec.isFeedBindable
 
 /-- A user query run with facts for its givens: every given bound and the
 specification runnable (`Specification.isRunnable`). What `Rule.names` asks
