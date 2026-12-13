@@ -4159,6 +4159,45 @@ and cut G does not carry; that read's first feed is a product. **P for G is
 not proved outright**: that every cut-G feed of a bound read passes
 `withholdPChecks` is checked, and false of `rand5.17`.
 
+**Review of #186: nested hosts and gates below the top level.** Two
+findings, each confirmed by a probe before any change:
+
+* *A host inside a positive condition.* The walk cuts a negative condition
+  inside a positive condition as a condition of the enclosing unit, cut at
+  the unit's grants, so a grant of the level is carried or refused for a
+  nested host as for its unit (probe: a holder inside the document's
+  positive condition, its deletion, and a membership before or after the
+  document: carried before, refused by `isGrantsBefore` after). But
+  `isGrantsOutside` asked only whether the unit's own match had a negative
+  condition. With the deletion on a nested holder beside the access, the
+  read escaped it and, written access first, was bound, and cut G sent the
+  document, the access, its revocation, the holder and its deletion to a
+  user whose grant is revoked, as on `withhold-revoked-grant-on-the-match`
+  (P permits them there too). `isGrantsOutside` now refuses a unit that
+  holds a grant inside a positive condition beside any negative condition
+  outside that grant: on the unit's match or on a nested host. Negative
+  vectors `withhold-revoked-grant-beside-a-nested-host` (feeds),
+  `grant-beside-nested-host-proof` and `rule-grant-beside-nested-host`
+  (content, caught by the "no grant inside a condition" mutant).
+* *Gates in a child specification or a restoration.* `Specification.grantCtx`
+  read gates from the top level only, so a match that joins a given through
+  a gate declared below it reached no given there, and was no grant: a
+  child specification binding the user through `x = u`, `y = x` and a
+  membership naming `y`, with a note of the user's, was bound, and cut G
+  sent the document and its deletion with no membership, `[1, 2, 3, 4, 6]`,
+  where the same read naming `u` sends `[2]`. P agreed, since it reads the
+  same grants. `grantCtx` now reads gates from every match at every depth
+  (`deepMatches` over the matches and each child path; the forms it reads
+  are renamed apart, so a gate's label names it alone). Negative vector
+  `grant-through-a-child-gate`. A gate in a restoration is a grant of the
+  restoration's hosts like a gate at the top, so a read whose restoration
+  writes a gate its host does not need now has a product feed and is
+  refused, as at the top level.
+
+No existing vector changed. The cost table under rule C (below) was re-measured with both
+fixes: the nested-host refusal takes 3 more family reads (`fam2.44`,
+`fam5.42`, `fam6.13`, 119 to 116 admitted); the gates move no read.
+
 **Mutants.** The two broken cuts are check-feeds mutants (`grantMutants`):
 G with filters only, caught by monotone cover on `grant-reinstated-membership`,
 and G without `hostsOf`, caught by the page on `grant-kept-match`.
@@ -4238,18 +4277,23 @@ scratch measurement, `Meas3.lean`, re-run on the final rule):
 | Corpus | Reads | Dependent admits | Rule C admits | Lost to `isGrantsBefore` | to `isGrantsOutside` | to a product feed | to a feed the endpoint refuses |
 |---|---|---|---|---|---|---|---|
 | established | 30 | 24 | 21 | 2 | 0 | 1 | 0 |
-| probe C | 491 | 444 | 438 | 3 | 1 | 1 | 1 |
-| family probe | 182 | 144 | 119 | 11 | 2 | 5 | 7 |
+| probe C | 493 | 446 | 439 | 3 | 2 | 1 | 1 |
+| family probe | 182 | 144 | 116 | 11 | 5 | 5 | 7 |
 
 * established: lost to `isGrantsBefore`: `placement-sprint-board-plan-last`,
   `placement-catalog-product-first`; to a product feed:
   `placement-sprint-board-archived`.
-* probe C: lost to `isGrantsBefore`: `withhold-product-deleted-document`,
+* probe C (its feed cases now include the two from the review of #186): lost
+  to `isGrantsBefore`: `withhold-product-deleted-document`,
   `rand1.111`, `rand2.91`; to `isGrantsOutside`:
-  `withhold-revoked-grant-on-the-match`; to a product feed: `rand4.104`; to a
+  `withhold-revoked-grant-on-the-match`,
+  `withhold-revoked-grant-beside-a-nested-host`; to a product feed: `rand4.104`; to a
   feed the endpoint refuses: `rand1.71`.
 * the family probe: lost to `isGrantsBefore`: 11 (as listed above); to
-  `isGrantsOutside`: `fam1.57`, `fam5.49`; to a product feed: `fam1.47`,
+  `isGrantsOutside`: `fam1.57`, `fam5.49`, and, since the nested-host fix,
+  `fam2.44`, `fam5.42`, `fam6.13` (each a unit with a grant inside one
+  positive condition beside a negative condition inside another: in
+  `fam2.44`'s child, `e463` joins `p1` beside `e460`'s exclusion); to a product feed: `fam1.47`,
   `fam2.41`, `fam4.37`, `fam4.59`, `fam5.47`; to a feed the endpoint refuses:
   `fam1.21`, `fam1.37`, `fam3.55`, `fam5.13`, `fam5.14`, `fam6.43`, `fam6.57`.
 

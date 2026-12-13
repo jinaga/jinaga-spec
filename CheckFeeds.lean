@@ -1391,7 +1391,7 @@ def formFailsCheck : List (String × List String) :=
      "repeated-condition-counted-twice", "bridged-product-through-a-positive-condition", "own-paths-team-alerts",
      "withhold-product-deleted-document", "withhold-frozen-group", "withhold-closed-group-item", "grant-sprint-board",
      "grant-catalog", "grant-pure-product-membership-first", "grant-pure-product-document-first", "grant-reinstated-membership",
-     "grant-kept-match"]),
+     "grant-kept-match", "grant-through-a-child-gate"]),
    ("dependentFeeds", []),
    ("ownFeeds", ["own-defer-through-a-sibling-condition", "own-defer-hosted-deleted-folder", "documents-unless-linked",
      "own-paths-team-alerts"])]
@@ -1478,7 +1478,7 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
   let dep := fun (c : FeedCase) => dependentFeeds c.spec.withholdForm
   let gChanged := (cases.filter fun c =>
     c.spec.feedForm.feeds.map describeSpecification != (dep c).map describeSpecification).map (·.name)
-  unless gChanged == ["grant-sprint-board", "grant-catalog", "grant-pure-product-membership-first", "grant-pure-product-document-first",
+  unless gChanged == ["grant-through-a-child-gate", "grant-sprint-board", "grant-catalog", "grant-pure-product-membership-first", "grant-pure-product-document-first",
       "grant-reinstated-membership", "grant-kept-match", "dependent-unestablished-writing"] do
     throw <| IO.userError s!"cut G changes the feeds of {gChanged}"
   -- What the dependent cut sent, against production, where the dependent cut sent what the read

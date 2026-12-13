@@ -10,6 +10,6 @@ theorem isGrantsBefore_iff (s : Specification) : s.isGrantsBefore = true ↔ s.G
 /-- **`isGrantsOutside_iff`.** `Specification.isGrantsOutside` decides
 `Specification.GrantsOutside`. -/
 theorem isGrantsOutside_iff (s : Specification) : s.isGrantsOutside = true ↔ s.GrantsOutside := by
-  simp [Specification.isGrantsOutside, Specification.GrantsOutside, GrantCtx.grantsOutside, List.isEmpty_iff, Classical.or_iff_not_imp_left]
+  simp [Specification.isGrantsOutside, Specification.GrantsOutside, GrantCtx.grantsOutside]
 
 end JinagaSpec

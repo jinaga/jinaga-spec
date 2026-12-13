@@ -8513,6 +8513,16 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
     now read every level the walk cuts (`restorationLevels`); negative
     vectors `grant-after-in-restoration-proof`,
     `rule-grant-after-in-restoration`. No measured read changes column.
+  - *Nested hosts and gates below the top level* (found in the review of
+    #186, fixed). `isGrantsOutside` asked only of the unit's own match, so
+    a grant inside a positive condition beside a nested host's negative
+    condition escaped it, and a bound read sent a revoked user the
+    document's details (`withhold-revoked-grant-beside-a-nested-host`). And
+    `grantCtx` read gates from the top level only, so a grant reached
+    through a gate in a child specification was missed by the cut, P and
+    the refusals alike (`grant-through-a-child-gate`). Both fixed in Lean
+    and the port; the nested-host refusal costs 3 more family reads
+    (`fam2.44`, `fam5.42`, `fam6.13`); `docs/tiers.md`, T18b.
   - *The content generator's rewrite check never ran.* `contentVector`
     guarded `contentRewriteHolds` with `panic!` in pure code, which the
     compiled generator did not report; it now throws. It found one case,

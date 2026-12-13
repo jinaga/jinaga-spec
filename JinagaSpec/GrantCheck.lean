@@ -17,7 +17,8 @@ restoration below them (`restorationLevels`), in the read's check
   (`Specification.isGrantsOutside`, `withhold-revoked-grant-on-the-match`).
   Guarding the host's excluding feed by the grant's conditions, while the
   grant's own excluding feeds are guarded by the host's, would send neither
-  when both happen, and the replica would not converge. For the developer:
+  when both happen, and the replica would not converge. The host may be
+  the unit's match or a match inside another of its positive conditions. For the developer:
   *write a grant as a match of its own, not inside a condition*.
 
 Each decides a proposition (`isGrantsBefore_iff`, `isGrantsOutside_iff`,
@@ -73,10 +74,13 @@ def GrantCtx.innerGrants (k : GrantCtx) (L : List Match) (m : Match) : List Matc
   let hr := k.reach (needed m (beforeIn L m) ++ [m.paths])
   (flatten [m]).drop 1 |>.filter fun p => !p.negatives.isEmpty && (k.reach [p.paths]).any (!hr.contains ·)
 
-/-- No match of `L` with a negative condition holds a grant inside a
-positive condition. -/
+/-- No unit of `L` holds a grant inside a positive condition beside a
+negative condition outside that grant: on the unit's match itself, or on
+another match inside its positive conditions (a nested host). Only the
+grant's own negative conditions, and those of matches inside it, may share
+its unit. -/
 def GrantCtx.grantsOutside (k : GrantCtx) (L : List Match) : Bool :=
-  L.all fun m => m.negatives.isEmpty || (k.innerGrants L m).isEmpty
+  L.all fun m => (k.innerGrants L m).all fun p => (negativesOf [m]).length == (negativesOf [p]).length
 
 /-- **No grant is written as a positive condition on its host**, at every
 level. For the developer: *write a grant as a match of its own, not inside
@@ -85,6 +89,6 @@ def Specification.isGrantsOutside (s : Specification) : Bool := s.grantLevels.al
 
 /-- What `isGrantsOutside` decides (`isGrantsOutside_iff`). -/
 def Specification.GrantsOutside (s : Specification) : Prop :=
-  ∀ L ∈ s.grantLevels, ∀ m ∈ L, m.negatives ≠ [] → s.grantCtx.innerGrants L m = []
+  ∀ L ∈ s.grantLevels, ∀ m ∈ L, ∀ p ∈ s.grantCtx.innerGrants L m, (negativesOf [m]).length = (negativesOf [p]).length
 
 end JinagaSpec

@@ -370,13 +370,30 @@ structure GrantCtx where
   gates : List (Name × Name)
 deriving DecidableEq
 
-/-- The givens and gates of the top level of `s`. A match bound by a bare
-path to an earlier gate is a gate of that gate's given: placing a feed's
-gate onto its given again leaves such a chain (`Specification.placeGivens`). -/
+mutual
+  /-- Every match of the list, each followed by those of its conditions at
+  any depth, in the order they are written. -/
+  def deepMatches : List Match → List Match
+    | [] => []
+    | .mk u cs :: rest => .mk u cs :: (deepConditions cs ++ deepMatches rest)
+
+  def deepConditions : List Condition → List Match
+    | [] => []
+    | .path _ :: cs => deepConditions cs
+    | .existential _ ms :: cs => deepMatches ms ++ deepConditions cs
+end
+
+/-- The givens and gates of `s`, its gates read from every match at every
+depth: the top level, inside conditions, and in each child specification
+(`Projection.paths`). A match bound by a bare path to an earlier gate is a
+gate of that gate's given: placing a feed's gate onto its given again leaves
+such a chain (`Specification.placeGivens`), and a developer can write one in
+any level. Its forms are renamed apart (`withDistinctLabels`), so a gate's
+label names it alone, wherever it is declared. -/
 def Specification.grantCtx (s : Specification) : GrantCtx :=
   let gs := s.given.map (·.name)
   { givens := gs
-    gates := s.matchList.foldl (fun gates m => match m.paths.conditions with
+    gates := (deepMatches (s.matchList ++ (s.projection.paths.map (·.1)).flatten)).foldl (fun gates m => match m.paths.conditions with
       | [.path pc] =>
         if !(pc.rolesLeft.isEmpty && pc.rolesRight.isEmpty) then gates
         else if gs.contains pc.labelRight then gates ++ [(m.unknown.name, pc.labelRight)]

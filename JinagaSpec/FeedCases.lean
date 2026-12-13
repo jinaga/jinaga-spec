@@ -401,7 +401,7 @@ passing the requirement. `withhold-frozen-group` and
 `withhold-closed-group-item` left the list when placement named the gate in
 the later matches. -/
 def withholdLeaks : List String :=
-  ["withhold-product-deleted-document", "withhold-revoked-grant-on-the-match"]
+  ["withhold-product-deleted-document", "withhold-revoked-grant-on-the-match", "withhold-revoked-grant-beside-a-nested-host"]
 
 def feedCases : List FeedCase := [
   { name := "hidden-comment-in-a-folder"
@@ -636,6 +636,33 @@ def feedCases : List FeedCase := [
     graph := [⟨0, "Project", []⟩, ⟨1, "User", []⟩, ⟨2, "Document", [("project", 0)]⟩,
       ⟨3, "Access", [("document", 2), ("user", 1)]⟩, ⟨4, "Revoked", [("access", 3)]⟩,
       ⟨5, "Deleted", [("document", 2)]⟩] },
+  { name := "withhold-revoked-grant-beside-a-nested-host"
+    description := "Known leak, refused (jinaga-spec#165, T18b, from the review of #186). `withhold-revoked-grant-on-the-match` with the deletion on a holder of the document inside a positive condition, a nested host, written after the access. The only access is revoked, so the read has no result. The holder's deletion is walked as a condition of the document's unit, and its excluding feed holds the access without its revocation, so cut G sends the document, the access, its revocation, the holder and its deletion, [2, 3, 4, 5, 6], to a user whose grant is revoked. The read permits them, as it permits the original's. The document has no negative condition of its own, so a check that asked only of the unit's own match missed it; the read is refused: the access is a grant written as a positive condition beside a negative condition outside it (`isGrantsOutside`)."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("p", "Project"), ("u", "User")]
+      [unknown "d" "Document" [path [r "project" "Project"] "p",
+         exists' [unknown "a" "Access" [path [r "document" "Document"] "d", path [r "user" "User"] "u",
+           notExists [unknown "q" "Revoked" [path [r "access" "Access"] "a"]]]],
+         exists' [unknown "h" "Holder" [path [r "document" "Document"] "d",
+           notExists [unknown "x" "Deleted" [path [r "holder" "Holder"] "h"]]]]]]
+      (fact "d")
+    givens := [("p", 0), ("u", 1)]
+    graph := [⟨0, "Project", []⟩, ⟨1, "User", []⟩, ⟨2, "Document", [("project", 0)]⟩,
+      ⟨3, "Access", [("document", 2), ("user", 1)]⟩, ⟨4, "Revoked", [("access", 3)]⟩,
+      ⟨5, "Holder", [("document", 2)]⟩, ⟨6, "Deleted", [("holder", 5)]⟩] },
+  { name := "grant-through-a-child-gate"
+    description := "A group's teams, and in each, its documents unless deleted, given a note and a membership of the user's on the team (jinaga-spec#165, T18b, from the review of #186). The child specification binds the user through a chain of gates, `x = u` and `y = x`, and the membership names `y`. There is a note and no membership. The membership joins the user through the chain, which the document does not reach, so it is a grant of the document, as it is when it names `u` itself: the gates are read from every level (`Specification.grantCtx`). Cut G carries it in the deletion's excluding feed and sends only the team, [2]. Reading gates from the top level alone missed the grant: the feed carried the note and the gate but not the membership, and sent the document and its deletion, [1, 2, 3, 4, 6], to a client with no membership."
+    source := "jinaga/jinaga-spec#165"
+    spec := spec [("g", "Group"), ("u", "User")] [unknown "t" "Team" [path [r "group" "Group"] "g"]]
+      (.composite [.fact "t" "t", .specification "docs"
+        [unknown "x" "User" [path [] "u"], unknown "y" "User" [path [] "x"],
+         unknown "n" "Note" [path [r "user" "User"] "u", path [r "team" "Team"] "t"],
+         unknown "m" "Member" [path [r "user" "User"] "y", path [r "team" "Team"] "t"],
+         unknown "d" "Document" [path [r "team" "Team"] "t",
+           notExists [unknown "del" "Deleted" [path [r "document" "Document"] "d"]]]] (fact "d")])
+    givens := [("g", 0), ("u", 1)]
+    graph := [⟨0, "Group", []⟩, ⟨1, "User", []⟩, ⟨2, "Team", [("group", 0)]⟩,
+      ⟨3, "Document", [("team", 2)]⟩, ⟨4, "Deleted", [("document", 3)]⟩, ⟨6, "Note", [("user", 1), ("team", 2)]⟩] },
   { name := "grant-sprint-board"
     description := "A project's tasks unless done, while the sprint is not frozen, given a plan for the project in the sprint (jinaga-spec#165, T18, cut G). There is no plan, so the read has no result. The plan joins the sprint, which the task does not reach, so it is a grant of the task, and the freeze's gate joins the sprint too. The dependent cut sends the task and its completion, with the sprint's freeze, [1, 2, 3, 4], to a client with no plan; cut G carries the plan in the completion's excluding feed and sends only the sprint and its freeze, [1, 4]: a grant travels with what it grants. The freeze is a condition on a given the client names; the plan needs its gate, so it is no grant of it, and the read permits it."
     source := "jinaga/jinaga-spec#165"

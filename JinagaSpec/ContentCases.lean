@@ -157,6 +157,19 @@ def grantOnHost : Specification :=
          notExists [unknown "q" "Revoked" [path [role "access" "Access"] "a"]]]],
        notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"]]]] (fact "d")
 
+/-- `grantOnHost` with the deletion on a holder of the document inside a
+second positive condition, a nested host: the document has no negative
+condition of its own, but its unit does, outside the access
+(`Specification.isGrantsOutside` fails, as
+`withhold-revoked-grant-beside-a-nested-host`). -/
+def grantBesideNestedHost : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "d" "Document" [path [role "group" "Group"] "g",
+       exists' [unknown "a" "Access" [path [role "document" "Document"] "d", path [role "user" "Jinaga.User"] "u",
+         notExists [unknown "q" "Revoked" [path [role "access" "Access"] "a"]]]],
+       exists' [unknown "h" "Holder" [path [role "document" "Document"] "d",
+         notExists [unknown "x" "Deleted" [path [role "holder" "Holder"] "h"]]]]]] (fact "d")
+
 /-- `(d: Document) { } => d`: the content fact as its own given. -/
 def theDocument : Specification := spec [("d", "Document")] [] (fact "d")
 
@@ -892,6 +905,17 @@ def contentCases : List ContentCase := [
     "jinaga-spec#165"
     (planStored ++ [.read alice 10 [1]])
     [] documentsInGroup [{ share := grantWrittenAfter, user := none }],
+  make "grant-beside-nested-host-proof"
+    "The proof's specification, a group's documents the user has access to, unless revoked, with a holder not deleted (`grantBesideNestedHost`), writes the access, a grant of the document, as a positive condition on it, beside the holder's positive condition, which carries a negative condition of its own. The document has none, but its unit does, outside the access, so the holder's deletion and the access's revocation would guard each other as in `grant-on-host-proof`. The proof is refused with 400 (`Proof.bound`, `Specification.isGrantsOutside`, jinaga-spec#165 T18b)."
+    "RR-1, jinaga-spec#165"
+    (planStored ++ [.read alice 10 [1, alice]])
+    ["RR-1: skip the check that no grant is written as a condition on its host"]
+    grantBesideNestedHost,
+  make "rule-grant-beside-nested-host"
+    "The rule shares, with everyone, a group's documents the user has access to, unless revoked, with a holder not deleted (`grantBesideNestedHost`). A loader refuses the policy, naming the rule (`refusal` `grantInside`, `Rule.check`, jinaga-spec#165 T18b). Run all the same, Alice's proof, a group's documents, has another canonical form: 403."
+    "jinaga-spec#165"
+    (planStored ++ [.read alice 10 [1]])
+    [] documentsInGroup [{ share := grantBesideNestedHost, user := none }],
   make "rule-grant-on-host"
     "The rule shares, with everyone, a group's live documents the user has access to, unless revoked, the access a positive condition (`grantOnHost`). A loader refuses the policy, naming the rule (`refusal` `grantInside`, `Rule.check`, jinaga-spec#165 T18b): write a grant as a match of its own. Run all the same, Alice's proof, a group's documents, has another canonical form: 403."
     "jinaga-spec#165"

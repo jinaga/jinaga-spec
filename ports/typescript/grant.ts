@@ -138,9 +138,9 @@ const innerGrants = (k: GrantCtx, L: Match[], m: Match): Match[] => {
     return flatten([m]).slice(1).filter(p => negatives(p).length > 0 && reach(k, [paths(p)]).some(n => !hr.includes(n)));
 };
 
-/** No match of `L` with a negative condition holds a grant inside a positive condition (`GrantCtx.grantsOutside`). */
+/** No unit of `L` holds a grant inside a positive condition beside a negative condition outside it (`GrantCtx.grantsOutside`). */
 const grantsOutside = (k: GrantCtx, L: Match[]): boolean =>
-    L.every(m => negatives(m).length === 0 || innerGrants(k, L, m).length === 0);
+    L.every(m => innerGrants(k, L, m).every(p => negativesOf([m]).length === negativesOf([p]).length));
 
 /** No grant is written as a positive condition on its host, at every level (`Specification.isGrantsOutside`). */
 export const isGrantsOutside = (s: Specification): boolean => grantLevels(s).every(L => grantsOutside(grantCtx(s), L));

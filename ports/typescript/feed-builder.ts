@@ -204,11 +204,19 @@ export const cutNext = (c: Cut, ns: Match[], restored: Match[] | undefined): Cut
 /** The givens of a form, and each gate with the given it is bound to (`GrantCtx`). */
 export type GrantCtx = { givens: string[]; gates: [string, string][] };
 
-/** The givens and gates of the top level of `s` (`Specification.grantCtx`). */
+/** Every match of `ms`, each followed by those of its conditions at any depth (`deepMatches`). */
+const deepMatches = (ms: Match[]): Match[] =>
+    ms.flatMap(m => [m, ...m.conditions.flatMap((c: any) => c.type === "existential" ? deepMatches(c.matches) : [])]);
+
+/** The match lists of each path from the projection to a child specification (`Projection.paths`, first components). */
+const projectionPaths = (p: Specification["projection"]): Match[][] =>
+    [[], ...children(p).flatMap(c => projectionPaths(c.projection).map(x => [...c.matches, ...x]))];
+
+/** The givens and gates of `s`, its gates read from every match at every depth (`Specification.grantCtx`). */
 export const grantCtx = (s: Specification): GrantCtx => {
     const givens = s.given.map(g => g.label.name);
     const gates: [string, string][] = [];
-    for (const m of s.matches) {
+    for (const m of deepMatches([...s.matches, ...projectionPaths(s.projection).flat()])) {
         const cs = paths(m).conditions;
         if (cs.length !== 1) continue;
         const pc = cs[0] as any;

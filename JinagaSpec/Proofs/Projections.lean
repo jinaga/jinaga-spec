@@ -144,7 +144,8 @@ theorem buildFeedsBy_erase (dep : Cutting) (s : Specification) : buildFeedsBy de
   have h := funext (Projection.projectionFeeds_erase dep s.projection)
   simp only [buildFeedsBy, Specification.erase, h]; rfl
 
-theorem Specification.grantCtx_erase (s : Specification) : s.erase.grantCtx = s.grantCtx := rfl
+theorem Specification.grantCtx_erase (s : Specification) : s.erase.grantCtx = s.grantCtx := by
+  unfold Specification.grantCtx Specification.erase; rw [Projection.paths_erase]
 
 theorem Specification.feeds_erase (s : Specification) : s.erase.feeds = s.feeds := by
   simp only [Specification.feeds, withDistinctLabels_erase, buildFeedsBy_erase, Specification.grantCtx_erase]
