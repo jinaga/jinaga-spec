@@ -13,9 +13,11 @@ cut at a negative condition, and holds the matches written before it
 order it could be written in, cut as written; they are now its placed,
 collapsed form cut G (`Rule.feeds`, `Content.lean`, jinaga-spec#165 T18b).
 Cut at what each condition depends on, no order of writing changes the feeds
-up to keys (`Specification.feedsBy_reorders`); cut G keeps that except where
-two matches each join a given the other does not, the one written first
-being the grant. The writings are kept to state theorem 5
+up to keys (`Specification.feedsBy_reorders`). Cut G does not: where two
+matches each join a given the other does not, the one written first is the
+grant, and the two orders cut other feeds (`grant-pure-product-membership-first`).
+That it keeps the feeds everywhere else is checked on the feed vectors'
+reorderings (`CheckFeeds`), not proved. The writings are kept to state theorem 5
 (`dependentFeeds_written`, of the dependent cut; of cut G it is checked on the
 feed vectors) and to check the vectors' other orders.
 

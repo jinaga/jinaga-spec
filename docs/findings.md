@@ -8488,6 +8488,31 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
     `Replicator.feed_of_bound` proves `/feeds` refuses no feed of a bound
     read. Cost: those 8 reads (`docs/tiers.md`, T18b). Negative vector
     `feed-not-bindable-proof`.
+  - *P followed the cut* (found in review, fixed). The first restatement
+    of P took what a host needs from cut G's `hostOf`, which names only
+    grants written before the host, so P permitted the leak on
+    `withhold-product-deleted-document` (`permitted` `[0, …, 6]`) and
+    `withholdPChecks` held on every vector. `GrantCtx.hostNeeds` now reads
+    the host's grants from the whole level, and what they need and grant,
+    transitively; it reads no cut. P fails there again, as at T18, and the
+    read is refused (`isGrantsBefore`). On
+    `withhold-revoked-grant-on-the-match` P holds, as at T18: the access is
+    inside a condition, not a grant of the level; the refusal
+    (`isGrantsOutside`) closes it.
+  - *The check for P fails on one bound read* (open). On probe C,
+    `withholdPChecks` fails on `rand5.17`, a bound read: a grant of the host
+    sits in the prefix of a restoration whose match has a positive and a
+    negative condition, and the restoring feed is not backed. The dependent
+    cut fails the check too, and `withholdsPOn` finds no failure on 3,000
+    random graphs. Every bound feed case, established read and random grant
+    read passes. Smallest form in `docs/tiers.md`, T18b.
+  - *`isGrantsBefore` stopped at the child specifications* (found in review,
+    fixed). The walk cuts restorations at every depth with `hostOf` too; a
+    restore with its own negative condition beside a membership written
+    after it was refused only by the feed endpoint's check. Both refusals
+    now read every level the walk cuts (`restorationLevels`); negative
+    vectors `grant-after-in-restoration-proof`,
+    `rule-grant-after-in-restoration`. No measured read changes column.
   - *The content generator's rewrite check never ran.* `contentVector`
     guarded `contentRewriteHolds` with `panic!` in pure code, which the
     compiled generator did not report; it now throws. It found one case,

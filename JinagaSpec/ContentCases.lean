@@ -104,6 +104,26 @@ def grantWrittenAfter : Specification :=
        notExists [unknown "x" "Deleted" [path [role "document" "Document"] "d"]]],
      unknown "m" "Member" [path [role "group" "Group"] "g", path [role "user" "Jinaga.User"] "u"]] (fact "d")
 
+/-- `(g: Group, u: Jinaga.User) { d: Document [ d->group: Group = g,
+!E { y: Deleted [ y->document: Document = d, !E { z: Restore [
+z->deleted: Deleted = y, !E { w: Redelete [ w->restore: Restore = z ] } ]
+q: Member [ q->user: Jinaga.User = u, q->group: Group = g, !E { x: Revoked [
+x->member: Member = q ] } ] } ] } ] } => d`: a group's documents unless
+deleted, a deletion cancelled by a restore, unless redeleted, beside the
+user's live membership. In the restoration's level the membership joins the
+user, which the restore does not, so it is a grant of the restore, which has
+a negative condition: a grant written after what it grants, in a level the
+walk cuts below the top (`restorationLevels`, `Specification.isGrantsBefore`
+fails, jinaga-spec#165 T18b). -/
+def grantAfterInRestoration : Specification :=
+  spec [("g", "Group"), ("u", "Jinaga.User")]
+    [unknown "d" "Document" [path [role "group" "Group"] "g",
+      notExists [unknown "y" "Deleted" [path [role "document" "Document"] "d",
+        notExists [unknown "z" "Restore" [path [role "deleted" "Deleted"] "y",
+            notExists [unknown "w" "Redelete" [path [role "restore" "Restore"] "z"]]],
+          unknown "q" "Member" [path [role "user" "Jinaga.User"] "u", path [role "group" "Group"] "g",
+            notExists [unknown "x" "Revoked" [path [role "member" "Member"] "q"]]]]]]]] (fact "d")
+
 /-- `(g: Group, u: Jinaga.User) { d: Document [ d->group: Group = g ]
 m: Member [ m->group: Group = g, m->user: Jinaga.User = u, !E { x: Hidden [
 x->document: Document = d, !E { r: Restored [ r->hidden: Hidden = x,
@@ -877,6 +897,17 @@ def contentCases : List ContentCase := [
     "jinaga-spec#165"
     (planStored ++ [.read alice 10 [1]])
     [] documentsInGroup [{ share := grantOnHost, user := none }],
+  make "grant-after-in-restoration-proof"
+    "The proof's specification, a group's documents unless deleted, a deletion cancelled by a restore unless redeleted, beside the user's live membership (`grantAfterInRestoration`), writes the membership after the restore in the restoration's level. The membership joins the user, which the restore does not, so it is a grant of the restore, written after it, in a level the walk cuts below the top (`restorationLevels`). The proof is refused with 400 (`Proof.bound`, `Specification.isGrantsBefore`, jinaga-spec#165 T18b). For the developer: write a grant before what it grants, at every depth."
+    "RR-1, jinaga-spec#165"
+    (planStored ++ [.read alice 10 [1, alice]])
+    ["RR-1: skip the check that a grant is written before what it grants"]
+    grantAfterInRestoration,
+  make "rule-grant-after-in-restoration"
+    "The rule shares, with everyone, a group's documents unless deleted, a deletion cancelled by a restore unless redeleted, beside the user's live membership, written after the restore in the restoration's level (`grantAfterInRestoration`). A loader refuses the policy, naming the rule (`refusal` `grantAfter`, `Rule.check`, `restorationLevels`, jinaga-spec#165 T18b). Run all the same, Alice's proof, a group's documents, has another canonical form: 403."
+    "jinaga-spec#165"
+    (planStored ++ [.read alice 10 [1]])
+    [] documentsInGroup [{ share := grantAfterInRestoration, user := none }],
   make "user-query-with-a-product-feed"
     "The rule shares a group's documents beside a user's authors' comments (`commentsBesideCredits`) with the users its user query, the same specification, names. Cut into feeds, the user query would have a product feed (`product-feed-proof`), but a user query is run as written (`Proof.confirms`), never cut into feeds, so the loader asks it only to be well formed, connected and rooted (`Specification.isRunnable`, `Rule.userBound`): the policy loads (`refusal` null). Alice's proof, a group's documents, has another canonical form than the rule's: 403."
     "RR-1, jinaga-spec#165"

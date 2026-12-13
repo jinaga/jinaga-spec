@@ -23,10 +23,11 @@ grant*. This is the one place the relation reads the written order.
 
 **Permitted** (`Specification.permitted`). What `Specification.reached`
 reaches, except that a witness context binds, besides the host and the
-matches it needs, what the host needs cut G (`GrantCtx.hostNeeds`, the
-user's decision of 2026-12-12, jinaga-spec#165 T18b): its grants, the grants
-of each match it needs, and what they need, down the chain, guarded by
-their own negative conditions. *A grant travels with what it grants*,
+matches it needs, the host's grants, wherever they are written, and,
+transitively, what each of those needs and its grants (`GrantCtx.hostNeeds`,
+the user's decision of 2026-12-12, jinaga-spec#165 T18b), guarded by their
+own negative conditions. It reads neither the cut nor, beyond which of two
+grants is the grant (below), the written order. *A grant travels with what it grants*,
 applied down the chain: a comment's hiding is permitted only with a live
 membership of the document the comment is on. So a fact is permitted
 through a witness context only while every grant on that chain exists and
@@ -35,8 +36,8 @@ its grants already.
 
 The depth-2 limit: a witness context below a restoration (a negative
 condition inside a negative condition, and deeper) is reached as
-`Specification.reached` reaches it, with what the top-level host needs cut
-G added to its prefix; nothing is stated about grants of the matches of
+`Specification.reached` reaches it, with what the top-level host permits with
+it added to its prefix; nothing is stated about grants of the matches of
 the restoration's own levels.
 
 **Withholding, as decided** (`WithholdsP`): each feed delivers only
@@ -50,29 +51,36 @@ namespace JinagaSpec
 for a row), and its guards. -/
 abbrev PContext := List Match × List Match × List (List Match)
 
-/-- **What the host `m` needs, cut G** (jinaga-spec#165 T18b): the matches
-of the level before it that the cut of `m`'s excluding feeds keeps
-(`Cutting.hostOf`, `Cutting.hostsOf`): those `m` needs, its grants, the
-grants of each match it needs, and what they need, down the chain. *A grant
-travels with what it grants*, and with what that grants. -/
-def GrantCtx.hostNeeds (k : GrantCtx) (before : List Match) (m : Match) : List Match :=
-  let nd := (needed ((Cutting.grant k).hostOf before m) ((Cutting.grant k).hostsOf before)).map (·.unknown.name)
-  before.filter fun x => nd.contains x.unknown.name
+/-- **What the host `m` permits with it** in its level `L` (jinaga-spec#165
+T18b, the user's decision of 2026-12-12): the matches it needs, its grants
+(`GrantCtx.grants`, read from the whole level, wherever they are written),
+and, transitively, what each of those needs and its grants. *A grant
+travels with what it grants*, and with what that grants. Each step adds a
+match of `L` or ends, so `L.length` steps reach the closure. It reads no
+cut: what cut G holds is checked against it (`withholdPChecks`), not built
+into it. -/
+def GrantCtx.hostNeeds (k : GrantCtx) (L : List Match) (m : Match) : List Match :=
+  let step := fun (ns : List Name) =>
+    ns ++ ((L.filter fun x => x.unknown.name == m.unknown.name || ns.contains x.unknown.name).flatMap fun x =>
+      needed x (beforeIn L x) ++ k.grants L x).map (·.unknown.name)
+  let ns := Nat.repeat step L.length []
+  L.filter fun x => x.unknown.name != m.unknown.name && ns.contains x.unknown.name
 
 /-- The witness contexts of the level `L`, after its matches `before`
-(`contextsIn` with the grants): what each host needs cut G
-(`GrantCtx.hostNeeds`) and the host, then the level of one of its negative
-conditions and, or not, a context below one of that condition's own;
-guarded by the negative conditions of what the host needs, and those of the
-contexts below. -/
+(`contextsIn` with the grants): the host and what it permits with it
+(`GrantCtx.hostNeeds`), in the level's order, then the level of one of its
+negative conditions and, or not, a context below one of that condition's
+own; guarded by the negative conditions of what the host permits with it,
+and those of the contexts below. -/
 def grantContextsIn (k : GrantCtx) (before : List Match) : List Match → List PContext
   | [] => []
   | m :: rest =>
-    let nd := k.hostNeeds before m
+    let nd := k.hostNeeds (before ++ m :: rest) m
+    let pre := (before ++ m :: rest).filter fun x => x.unknown.name == m.unknown.name || nd.any (·.unknown.name == x.unknown.name)
     let below : List (List Match × List (List Match)) := (negativesOf [m]).attach.flatMap fun ⟨ns, _⟩ =>
       (level ns, []) :: (negativesOf ns).attach.flatMap fun ⟨ns', _⟩ =>
         ((level ns', negativesOf ns') :: contextsIn false [] ns').map fun (c, gs) => (level ns ++ c, gs)
-    below.map (fun (c, gs) => (level (nd ++ [m]), c, negativesOf nd ++ gs)) ++ grantContextsIn k (before ++ [m]) rest
+    below.map (fun (c, gs) => (level pre, c, negativesOf nd ++ gs)) ++ grantContextsIn k (before ++ [m]) rest
 
 /-- The contexts of a level: its row, guarded by every negative condition of
 it, and its witness contexts with grants. -/

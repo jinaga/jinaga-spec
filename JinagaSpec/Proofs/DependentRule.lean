@@ -150,7 +150,7 @@ theorem Rule.sharesBy_read_reorders {dep : Cutting} (hdep : dep ≠ .written) (h
 
 /-- **The rule cut at each condition's own paths that shares a read in
 another order establishes its own feeds** (jinaga-spec#165 T17), under
-`Rule.shares_read_reorders`' hypotheses. -/
+`Rule.sharesBy_read_reorders`' hypotheses. -/
 theorem Rule.ownShares_read_reorders {R : Rule} {s : Specification} (hp : R.isCuttable = true)
     (hR : s.placeGivens.erase.collapsed.Reorders R.share.placeGivens.erase.collapsed)
     (hs : ∀ d ∈ s.descendants, WellFormed d) (hg : (s.given.map (·.name)).Nodup) :

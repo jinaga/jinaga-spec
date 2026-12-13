@@ -1498,20 +1498,22 @@ def withholdOnCases (cases : List FeedCase) : IO UInt32 := do
   unless (deliver (dep c) c.graph c.env).eraseDups.mergeSort (· ≤ ·) == [2, 3, 4, 6, 7] &&
       (deliver c.spec.feedForm.feeds c.graph c.env).eraseDups.mergeSort (· ≤ ·) == [2, 3, 4, 5, 6, 7] do
     throw <| IO.userError "grant-reinstated-membership: the dependent cut and production do not send [2, 3, 4, 6, 7] and [2, 3, 4, 5, 6, 7]"
-  -- Random reads with grants: production passes `withholdPChecks` on every read that passes both
-  -- refusals. This is the part of P that stays checked, not proved.
+  -- Random reads with grants: production passes `withholdPChecks` on every bound read
+  -- (`Specification.isBindable`). This is the part of P that stays checked, not proved. Passing
+  -- both grant refusals is not enough: what a host needs can have a grant written after it,
+  -- which P permits only together and cut G does not carry; each such read measured has a
+  -- product feed, and is refused for it.
   let mut gst : StdGen × Nat := (mkStdGen 23, 0)
   let mut gReads := 0
   for i in [0:120] do
     let (s0, g') := (if i % 3 == 0 then genFeedSpec else genGrantSpec).run gst
     gst := g'
     unless feedReady s0 && (declaredMatches s0.matchList).length ≤ 8 do continue
-    let t := s0.withholdForm
-    unless t.isGrantsBefore && t.isGrantsOutside do continue
+    unless s0.isBindable do continue
     gReads := gReads + 1
-    unless withholdPChecks t s0.feedForm.feeds do
-      throw <| IO.userError s!"production fails withholdPChecks on a read that passes both refusals:\n{describeSpecification s0}"
-  IO.println s!"Cut G: production passes withholdPChecks on every feed case and {gReads} random reads that pass both refusals; it differs from the dependent cut only where grants exist"
+    unless withholdPChecks s0.withholdForm s0.feedForm.feeds do
+      throw <| IO.userError s!"production fails withholdPChecks on a bound read:\n{describeSpecification s0}"
+  IO.println s!"Cut G: production passes withholdPChecks on every feed case and {gReads} random bound reads; it differs from the dependent cut only where grants exist"
   -- A bound read's feeds all pass the feed endpoint's check (`Replicator.feed_of_bound`). Placing
   -- a feed's gate again leaves a gate bound to a gate, which `Specification.grantCtx` reads as a
   -- gate of the same given; the mutant that does not refuses the sprint board, whose complete

@@ -4,8 +4,9 @@ import JinagaSpec.Feeds
 # The two refusals cut G needs (jinaga-spec#165 T18b)
 
 The user decided on 2026-12-12 to refuse two writings of a read or a rule's
-share, each at the top level and in each child specification at every
-depth (`Projection.childLevels`), in the read's check
+share, each at every level the walk cuts: the top level, each child
+specification at every depth (`Projection.childLevels`), and each
+restoration below them (`restorationLevels`), in the read's check
 (`Specification.isBindable`) and the loader's (`Rule.check`):
 
 * **A grant written after what it grants** (`Specification.isGrantsBefore`).
@@ -30,8 +31,25 @@ def Projection.childLevels : Projection → List (List Match)
 termination_by p => sizeOf p
 decreasing_by exact Projection.sizeOf_children ‹_›
 
-/-- The levels of `s`: its matches, then each child specification's, at every depth. -/
-def Specification.grantLevels (s : Specification) : List (List Match) := s.matchList :: s.projection.childLevels
+/-- The levels the walk cuts below the level `ms` (`levelFeeds`, `negFeeds`):
+the level of each negative condition of a negative condition of one of its
+matches (a restoration), and the levels below that one, at every depth. -/
+def restorationLevels : List Match → List (List Match)
+  | [] => []
+  | m :: rest =>
+    ((negativesOf [m]).attach.flatMap fun ⟨ns, _⟩ => (negativesOf ns).attach.flatMap fun ⟨ns', _⟩ =>
+      ns' :: restorationLevels ns') ++ restorationLevels rest
+termination_by ms => sizeOf ms
+decreasing_by
+  all_goals simp_wf
+  · rename_i h1 h2
+    exact Nat.lt_trans (sizeOf_negativesOf _ h2) (sizeOf_negativesOf_unit _ h1)
+  · omega
+
+/-- The levels of `s` the walk cuts (`buildFeedsBy`): its matches and each
+child specification's, at every depth, and the restorations below each. -/
+def Specification.grantLevels (s : Specification) : List (List Match) :=
+  (s.matchList :: s.projection.childLevels).flatMap fun L => L :: restorationLevels L
 
 /-- Each grant of a match of the level `L` with a negative condition is
 written before it: only an excluding feed carries grants. -/

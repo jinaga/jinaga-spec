@@ -71,7 +71,11 @@ last checked; check the issue before acting on one.
     every feed joined (the pure-product pair, joined through the
     organization both name; the reorder theorems hold of the dependent cut
     only), theorem 5 (checked on the feed vectors), and P outright
-    (checked). Decided: a read is bound only when each of its feeds passes
+    (checked; the check fails on one bound probe C read, `rand5.17`, where
+    nothing found P false: open). P reads no cut: a host's grants come
+    from its whole level, with what they need and grant, transitively
+    (`GrantCtx.hostNeeds`). Both grant refusals read every level the walk
+    cuts, restorations included. Decided: a read is bound only when each of its feeds passes
     the check `/feeds` makes (`Specification.isFeedBindable`), proved to
     make `/feeds` accept every feed of a bound read
     (`Replicator.feed_of_bound`); it refuses 8 measured reads (1 probe C, 7

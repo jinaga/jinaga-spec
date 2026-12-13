@@ -3862,6 +3862,11 @@ is sufficient, not necessary: a cut can withhold on every graph and fail it.
 
 ### Grants and cut G (design (d), adopted)
 
+*Superseded in part.* T18b restated P (`GrantCtx.hostNeeds` in place of
+`GrantCtx.closure`) and replaced this section's cut G (`grantUnit`,
+`grantLevelFeeds`, `grantNegFeeds`) with `Cutting.grant`; those definitions
+no longer exist. What follows records T18 as it stood.
+
 The user adopted design (d) on 2026-12-12 (`docs/status.md`): *a grant
 travels with what it grants*.
 
@@ -3955,7 +3960,8 @@ document) is part of the unit, not a partner. P permits the revocation's
 neighbours and G sends `[2, 3, 5]`. Guarding by the unit's own positive
 conditions makes G fail four vectors (`needed-sibling-in-a-unit`,
 `withhold-revoked-grant-on-the-match`, `dependent-page-enclosing`,
-`own-paths-kept-state`), so it is left.
+`own-paths-kept-state`), so it was left. Since T18b the read is refused
+(`Specification.isGrantsOutside`, below).
 
 **Gaps decided.** The purge sibling condition (T19) and re-deletion
 (`withhold-deleted-again`, known) are unchanged by G.
@@ -3997,10 +4003,16 @@ in the written order: in one random read, `u4` is a one-way grant of `u1`
 and the pure products make `u1 → u4 → u3 → u2 → u1`. No theorem says a
 reorder keeps the results either. `Specification.isGrantsBefore` decides
 instead that every grant of a match with a negative condition is written
-before it, at the top level and in each child specification. For the
+before it, at every level the walk cuts: the top level, each child
+specification, and each restoration below them (`restorationLevels`; the
+first version stopped at the child specifications, and the review of T18b
+found a restoration with a grant written after its host, which only the
+feed endpoint's check refused). For the
 developer: *write a grant before what it grants*. Ported in `grant.ts`.
 Every feed vector records it (`grantsBefore`), and
-`withhold-product-deleted-document` is the negative vector. The check first
+`withhold-product-deleted-document` is the negative vector, with
+`grant-after-in-restoration-proof` and `rule-grant-after-in-restoration`
+for a restoration's level. The check first
 required this of every match. That refused `withhold-product-revoked-membership`,
 which production already withholds and where the document has no condition,
 so it now asks only of the hosts of excluding feeds.
@@ -4011,7 +4023,9 @@ acyclic reads (62 kept of 120), the same holds. G changes the feeds of 7
 vectors: the four grant cases, the two new ones, and
 `dependent-unestablished-writing`. `withhold-product-deleted-document` drops
 out, since its membership is written after the document: G sends what
-production sends, and P fails there.
+production sends, and P fails there (`permitted` `[0, 1, 2, 3, 4]`, sent
+`[2, 5, 6]`): P reads no cut, so a grant written after its host still
+restricts what the host's witness context binds.
 
 **What a refusal on `isGrantsBefore` costs.** Measured with both sides cut
 by G (a rule keeping every G feed of its share):
@@ -4049,7 +4063,9 @@ That check, enforced since the user's decision (below):
 `withhold-revoked-grant-on-the-match`). It refuses a host of an excluding
 feed that holds, inside a positive condition, a match with negative
 conditions of its own that joins a given the host's paths and the matches
-it needs do not reach. With production's admission:
+it needs do not reach, at the same levels as `isGrantsBefore`
+(`Specification.grantLevels`, restorations included since the review).
+With production's admission:
 
 * established: 0 of 30 fail it.
 * probe C: 3 of 491 fail it, of which production admits 1,
@@ -4084,25 +4100,64 @@ without the revocation and the deletion, the hiding's feed
 `{p, m !x, d !y, k, h}` sends the live membership, a grant of the document
 the comment needs, and the comment's witness context bound the document but
 not its grants. The user decided (option (a)) to restate what a read
-permits: a host's witness context binds what its cut-G host needs, its
-grants, the grants of the matches it needs, and what those need,
-transitively (`GrantCtx.hostNeeds`, `Grant.lean`, ported in `grant.ts`).
+permits: a host may also see the grants of what it needs, transitively. A
+host's witness context binds the matches it needs, its grants, and,
+transitively, what each of those needs and its grants
+(`GrantCtx.hostNeeds`, `Grant.lean`, ported in `grant.ts`). The grants are
+read from the whole level (`GrantCtx.grants`), wherever they are written:
+P reads neither the cut nor, beyond which of a pure product's two matches is
+the grant, the written order. A first version took what the host needs
+from cut G's own `hostOf`, which names only grants written before the host,
+so P followed the cut: it permitted the leak on
+`withhold-product-deleted-document` (`permitted` `[0, …, 6]`). The review
+of T18b caught it, and P now reads the whole level.
 `withholdsP_of_checks` (`Proofs/Grant.lean`) proves P of any feeds that pass
-`withholdPChecks`, which now takes as its witness contexts the part of the
+`withholdPChecks`, which takes as its witness contexts the part of the
 candidates that is witness-closed among themselves (`closedPart`); the
 generic section of `Proofs/Withhold.lean` takes each context's soundness
 (`CtxOK`) in place of membership in one list.
 
-Screened before it was proved: production (cut G) passes `withholdPChecks`
-on every feed case that passes `isGrantsBefore` (71), on all 28 established
-reads that do, and on every random read that passes both refusals (304 of
-304 over 5 seeds; `check-feeds mutants` keeps 67 of them as a standing
-check), and `withholdsPOn` found no failure on 20 random graphs per read.
-On `grant-kept-match` without the revocation and the deletion, production
-now sends the membership as permitted (`CheckFeeds`). **P for G is not
-proved outright**: that every cut-G feed of a read passing both refusals
-passes `withholdPChecks` stays checked, on the vectors and the random reads,
-not proved.
+What P says of the two refused leak vectors: on
+`withhold-product-deleted-document` it fails, as at T18, and the read is
+refused (`isGrantsBefore`). On `withhold-revoked-grant-on-the-match` it
+holds, as at T18: the access is inside a positive condition on the
+document, not a match of the level, so it is no grant there, and P permits
+what is sent (`[2, 3, 5]`). That leak is closed by the refusal
+(`isGrantsOutside`) alone.
+
+Screened on the reads the final rule binds (`Specification.isBindable`;
+scratch measurement): production (cut G) passes `withholdPChecks` on every
+bound feed case (69 of 72), every bound established read (25 of 30), and
+every bound random grant read (383 of 664 drawn with `genGrantSpec` and
+`genFeedSpec`, seed 23; `check-feeds mutants` keeps the bound ones of its 120
+as a standing check). **On probe C it fails the check on 1 bound read of 370,
+`rand5.17`.** Its smallest form found:
+
+```
+(p1: R, p2: A) {
+    u1: A [ u1->a: A = p2  u1->r: R = p1 ]
+    u2: B [ u2->a: A = p2
+        !E { e89: B [ e89->b: B = u2
+            !E { e90: C [ e90->b: B = u2
+                E { e91: A [ e91->b: B = u2 ] }
+                !E { e92: B [ e92->b: B = u2 ] } ] } ] } ]
+} => u2
+```
+
+`u1`, a grant of `u2`, is in the prefix of every context below `u2`'s
+condition, and the restoring feed that filters `e91` by `e92` is not backed
+(`backedBy`). The dependent cut fails the check there too, and without `u1`
+both pass; `withholdsPOn` finds no failure on 3,000 random graphs of the read.
+So the sufficient check does not cover this read; whether P holds of it is
+not proved, and nothing found it false. Open.
+
+Passing both grant refusals is not enough for the check: 31 of the random
+reads pass both and fail it, each refused by the rest of the final rule.
+In the one examined, what a host needs has a grant written after it (`u3`, a
+grant of `u1`, which `u2`'s condition names), which P permits only together
+and cut G does not carry; that read's first feed is a product. **P for G is
+not proved outright**: that every cut-G feed of a bound read passes
+`withholdPChecks` is checked, and false of `rand5.17`.
 
 **Mutants.** The two broken cuts are check-feeds mutants (`grantMutants`):
 G with filters only, caught by monotone cover on `grant-reinstated-membership`,
@@ -4304,7 +4359,9 @@ checked, since the parser refuses it first.
   T18b. Production, now cut G, still sends the facts on the two vectors
   (`withhold-product-deleted-document`, `withhold-revoked-grant-on-the-match`),
   and each read is refused (`isGrantsBefore`, `isGrantsOutside`).
-* P for cut G is checked (`withholdPChecks`), not proved outright.
+* P for cut G is checked (`withholdPChecks`), not proved outright, and the
+  check fails on one bound probe C read (`rand5.17`, above), where nothing
+  found P itself false.
 * Order for cut G is false, under rule C too (T18b, above).
 * The two requirement gaps above: T19 (purge conditions), and a later stage
   (nested filters).

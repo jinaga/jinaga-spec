@@ -9,11 +9,11 @@
 // with what it grants: cut G takes each excluding feed of `m` at `m` naming
 // its grants written before it, so the feed holds them in the walk's own
 // states, and a read permits what a witness of one of `m`'s negative
-// conditions binds only together with what `m` needs cut G (its grants,
-// the grants of what it needs, and so on down the chain).
+// conditions binds only together with what `m` permits with it (its grants
+// wherever written, what it needs, and theirs, transitively).
 
 import type { Match, Specification } from "./well-formed.ts";
-import { beforeIn, children, flatten, grantCtx, grants, hostOfCut, hostsOfCut, level, needed, negatives, negativesOf, paths, reach, walkFeedsBy } from "./feed-builder.ts";
+import { beforeIn, children, flatten, grantCtx, grants, level, needed, negatives, negativesOf, paths, reach, walkFeedsBy } from "./feed-builder.ts";
 import type { GrantCtx } from "./feed-builder.ts";
 import { evalMatches } from "./content-proof.ts";
 import type { Env, Graph } from "./content-proof.ts";
@@ -25,24 +25,33 @@ import type { Context } from "./withhold.ts";
 /** A context of what a read permits: its prefix, its witness level, and its guards (`PContext`). */
 type PContext = { prefix: Match[]; witness: Match[]; guards: Match[][] };
 
-/** What the host `m` needs, cut G: those it needs, its grants, the grants of what it needs, and so on (`GrantCtx.hostNeeds`). */
-const hostNeeds = (k: GrantCtx, before: Match[], m: Match): Match[] => {
-    const nd = needed(hostOfCut({ grant: k }, before, m), hostsOfCut({ grant: k }, before)).map(x => x.unknown.name);
-    return before.filter(x => nd.includes(x.unknown.name));
+/**
+ * What the host `m` permits with it in its level `L`: what it needs, its grants
+ * wherever they are written, and, transitively, what each of those needs and
+ * its grants (`GrantCtx.hostNeeds`). It reads no cut.
+ */
+const hostNeeds = (k: GrantCtx, L: Match[], m: Match): Match[] => {
+    let ns: string[] = [];
+    for (let i = 0; i < L.length; i++)
+        ns = [...ns, ...L.filter(x => x.unknown.name === m.unknown.name || ns.includes(x.unknown.name))
+            .flatMap(x => [...needed(x, beforeIn(L, x)), ...grants(k, L, x)]).map(x => x.unknown.name)];
+    return L.filter(x => x.unknown.name !== m.unknown.name && ns.includes(x.unknown.name));
 };
 
-/** The witness contexts of the level after `before`, each host with what it needs cut G (`grantContextsIn`). */
+/** The witness contexts of the level after `before`, each host with what it permits with it (`grantContextsIn`). */
 function grantContextsIn(k: GrantCtx, before: Match[], ms: Match[]): PContext[] {
     if (ms.length === 0) return [];
     const [m, ...rest] = ms;
-    const nd = hostNeeds(k, before, m);
+    const L = [...before, ...ms];
+    const nd = hostNeeds(k, L, m);
+    const pre = L.filter(x => x.unknown.name === m.unknown.name || nd.some(y => y.unknown.name === x.unknown.name));
     const below = negativesOf([m]).flatMap(ns => [
         { matches: level(ns), guards: [] as Match[][] },
         ...negativesOf(ns).flatMap(ns2 => [{ matches: level(ns2), guards: negativesOf(ns2) }, ...contextsIn(false, [], ns2)]
             .map(c => ({ matches: [...level(ns), ...c.matches], guards: c.guards }))),
     ]);
     return [
-        ...below.map(c => ({ prefix: level([...nd, m]), witness: c.matches, guards: [...negativesOf(nd), ...c.guards] })),
+        ...below.map(c => ({ prefix: level(pre), witness: c.matches, guards: [...negativesOf(nd), ...c.guards] })),
         ...grantContextsIn(k, [...before, m], rest),
     ];
 }
@@ -112,8 +121,13 @@ const grantsBefore = (k: GrantCtx, L: Match[]): boolean =>
 /** The match lists of the child specifications of `p`, at every depth (`Projection.childLevels`). */
 const childLevels = (p: Specification["projection"]): Match[][] => children(p).flatMap(c => [c.matches, ...childLevels(c.projection)]);
 
-/** The levels of `s`: its matches, then each child specification's (`Specification.grantLevels`). */
-const grantLevels = (s: Specification): Match[][] => [s.matches, ...childLevels(s.projection)];
+/** The restorations below the level `ms`, at every depth (`restorationLevels`). */
+const restorationLevels = (ms: Match[]): Match[][] =>
+    ms.flatMap(m => negativesOf([m]).flatMap(ns => negativesOf(ns).flatMap(ns2 => [ns2, ...restorationLevels(ns2)])));
+
+/** The levels of `s` the walk cuts: its matches, each child specification's, and the restorations below each (`Specification.grantLevels`). */
+const grantLevels = (s: Specification): Match[][] =>
+    [s.matches, ...childLevels(s.projection)].flatMap(L => [L, ...restorationLevels(L)]);
 
 /** Each grant is written before what it grants, at every level (`Specification.isGrantsBefore`). */
 export const isGrantsBefore = (s: Specification): boolean => grantLevels(s).every(L => grantsBefore(grantCtx(s), L));
