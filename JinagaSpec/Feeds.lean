@@ -370,14 +370,20 @@ structure GrantCtx where
   gates : List (Name × Name)
 deriving DecidableEq
 
-/-- The givens and gates of the top level of `s`. -/
+/-- The givens and gates of the top level of `s`. A match bound by a bare
+path to an earlier gate is a gate of that gate's given: placing a feed's
+gate onto its given again leaves such a chain (`Specification.placeGivens`). -/
 def Specification.grantCtx (s : Specification) : GrantCtx :=
   let gs := s.given.map (·.name)
   { givens := gs
-    gates := s.matchList.filterMap fun m => match m.paths.conditions with
-      | [.path pc] => if pc.rolesLeft.isEmpty && pc.rolesRight.isEmpty && gs.contains pc.labelRight
-          then some (m.unknown.name, pc.labelRight) else none
-      | _ => none }
+    gates := s.matchList.foldl (fun gates m => match m.paths.conditions with
+      | [.path pc] =>
+        if !(pc.rolesLeft.isEmpty && pc.rolesRight.isEmpty) then gates
+        else if gs.contains pc.labelRight then gates ++ [(m.unknown.name, pc.labelRight)]
+        else match gates.lookup pc.labelRight with
+          | some g => gates ++ [(m.unknown.name, g)]
+          | none => gates
+      | _ => gates) [] }
 
 /-- The givens the path conditions of `ms` join, a gate counting as its given. -/
 def GrantCtx.reach (k : GrantCtx) (ms : List Match) : List Name :=

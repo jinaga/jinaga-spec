@@ -41,10 +41,10 @@
   "given":
   [{"label": {"type": "Project", "name": "p"}, "conditions": []},
    {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]},
- "ruleFeeds": 3,
+ "ruleFeeds": 2,
  "readText":
  "(p: Project, s: Sprint) {\n    t: Task [\n        t->project: Project = p\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = s\n    ]\n} => t\n",
- "readShared": [true, true, true],
+ "readShared": [true, false, true],
  "readFeedsText":
  ["(s: Sprint) {\n    given: Sprint [\n        given = s\n    ]\n    f: Freeze [\n        f->sprint: Sprint = s\n    ]\n}\n",
   "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    t: Task [\n        t->project: Project = p\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
@@ -134,8 +134,8 @@
    [{"label": {"type": "Project", "name": "p"}, "conditions": []},
     {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]}],
  "readFeedCount": 3,
- "readChecked": 3,
- "readAdmitted": true,
+ "readChecked": 2,
+ "readAdmitted": false,
  "read":
  {"projection": {"type": "fact", "label": "t"},
   "matches":
@@ -270,7 +270,6 @@
  "name": "placement-sprint-board-plan-last",
  "establishedFeedsText":
  ["(s: Sprint) {\n    given: Sprint [\n        given = s\n    ]\n    f: Freeze [\n        f->sprint: Sprint = s\n    ]\n}\n",
-  "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    t: Task [\n        t->project: Project = p\n    ]\n    d: Done [\n        d->task: Task = t\n    ]\n}\n",
   "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n}\n"],
  "establishedFeeds":
  [{"projection": {"type": "composite", "components": []},
@@ -285,35 +284,6 @@
        "rolesLeft": [{"predecessorType": "Sprint", "name": "sprint"}],
        "labelRight": "s"}]}],
    "given": [{"label": {"type": "Sprint", "name": "s"}, "conditions": []}]},
-  {"projection": {"type": "composite", "components": []},
-   "matches":
-   [{"unknown": {"type": "Sprint", "name": "given"},
-     "conditions":
-     [{"type": "path", "rolesRight": [], "rolesLeft": [], "labelRight": "s"},
-      {"type": "existential",
-       "matches":
-       [{"unknown": {"type": "Freeze", "name": "f"},
-         "conditions":
-         [{"type": "path",
-           "rolesRight": [],
-           "rolesLeft": [{"predecessorType": "Sprint", "name": "sprint"}],
-           "labelRight": "s"}]}],
-       "exists": false}]},
-    {"unknown": {"type": "Task", "name": "t"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Project", "name": "project"}],
-       "labelRight": "p"}]},
-    {"unknown": {"type": "Done", "name": "d"},
-     "conditions":
-     [{"type": "path",
-       "rolesRight": [],
-       "rolesLeft": [{"predecessorType": "Task", "name": "task"}],
-       "labelRight": "t"}]}],
-   "given":
-   [{"label": {"type": "Project", "name": "p"}, "conditions": []},
-    {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]},
   {"projection": {"type": "composite", "components": []},
    "matches":
    [{"unknown": {"type": "Sprint", "name": "given"},
@@ -356,6 +326,6 @@
    "given":
    [{"label": {"type": "Project", "name": "p"}, "conditions": []},
     {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]}],
- "established": 3,
+ "established": 2,
  "description":
- "The sprint board with the plan written last (jinaga-spec#165 T14, example 1'). The freeze's earliest binder within the level is the task, the first match, so `Specification.place` leaves it there and its feed is still the product {t, f}. Cut as written the freeze's feed is that product too, so the read was refused until jinaga-spec#165 T15; placed onto the givens, the gate admits it: a read the switch gains."}
+ "The sprint board with the plan written last (jinaga-spec#165 T14, example 1'). The freeze's earliest binder within the level is the task, the first match, so `Specification.place` leaves it there and its feed is still the product {t, f}. Cut as written the freeze's feed is that product too, so the read was refused until jinaga-spec#165 T15; placed onto the givens, the gate admitted it, a read the switch gained. Since cut G (jinaga-spec#165 T18b) it is refused again: the plan joins the sprint, which the task does not reach, so it is a grant of the task, written after it (`isGrantsBefore`). Written plan first, it is admitted (`placement-sprint-board`)."}

@@ -1,5 +1,4 @@
 import JinagaSpec.Serve
-import JinagaSpec.Proofs.GrantPairs
 import JinagaSpec.Proofs.Correspond
 import JinagaSpec.Proofs.FactRead
 import JinagaSpec.Proofs.DistinctLabels
@@ -78,9 +77,7 @@ theorem Rule.isCuttable_of_mem_cut {R : Rule} {f : Specification} (h : f ∈ R.c
   cases hp : R.isCuttable <;> simp_all [Rule.cut]
 
 /-- A feed of the rule is in its cut. -/
-theorem Rule.mem_cut {R : Rule} {f : Specification} (h : f ∈ R.feeds) : f ∈ R.cut := by
-  unfold Rule.feeds at h; unfold Rule.cut
-  split at h <;> simp_all [servedFeeds_sub]
+theorem Rule.mem_cut {R : Rule} {f : Specification} (h : f ∈ R.feeds) : f ∈ R.cut := (List.mem_filter.1 h).1
 
 /-- A feed that corresponds to a feed of a rule's cut, under an assignment
 by which the rule names `u`, has its facts tupled. -/

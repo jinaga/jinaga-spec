@@ -37,7 +37,7 @@
     {"text":
      "(p: Project, s: Sprint) {\n    given: Sprint [\n        given = s\n        !E {\n            f: Freeze [\n                f->sprint: Sprint = s\n            ]\n        }\n    ]\n    t: Task [\n        t->project: Project = p\n        !E {\n            d: Done [\n                d->task: Task = t\n            ]\n        }\n    ]\n    l: Plan [\n        l->project: Project = p\n        l->sprint: Sprint = given\n    ]\n}\n",
      "givens": [70, 71],
-     "expected": {"tuples": [[71, 73, 72]], "status": 200, "code": "ok"}}],
+     "expected": {"status": 400, "code": "bad_request"}}],
    "expected": {"status": 400, "code": "bad_request"}}],
  "specification":
  {"projection": {"type": "fact", "label": "t"},
@@ -168,4 +168,4 @@
      {"label": {"type": "Sprint", "name": "s"}, "conditions": []}]}}],
  "name": "sprint-board-plan-last-placed",
  "description":
- "The sprint board of `sprint-board-placed` with the plan written after the task (`sprintBoard true`, jinaga-spec#165 T14, example 1'), as rule and read. Written so, the read's feeds cut as written are products, so `isConnectedDeep` of the placed form, which also asks the feeds cut as written to be joined, refused it; `Proof.bound` asks the placed form only that every descendant be connected (`isConnectedEach`) and its feed form's feeds be joined, which they are once the freeze moves to a gate bound to the sprint. Alice is served the task: 200."}
+ "The sprint board of `sprint-board-placed` with the plan written after the task (`sprintBoard true`, jinaga-spec#165 T14, example 1'), as rule and read. Written so, the read's feeds cut as written are products, so `isConnectedDeep` of the placed form, which also asks the feeds cut as written to be joined, refused it; `Proof.bound` asks the placed form only that every descendant be connected (`isConnectedEach`) and its feed form's feeds be joined, which they are once the freeze moves to a gate bound to the sprint. Alice was served the task. Since cut G (jinaga-spec#165 T18b) the proof is refused with 400: the plan joins the sprint, which the task does not reach, so it is a grant of the task, written after it (`isGrantsBefore`)."}

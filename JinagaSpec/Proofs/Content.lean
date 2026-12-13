@@ -261,7 +261,7 @@ descendant of the specification well formed, which `confirms_eq_yields`
 and `placeGivens_reads` assume, and every match of every descendant with a
 path condition; the specification placed onto its givens, the form its
 feeds are cut from (`Specification.feedForm`), connected; every feed of
-the feed form served (`servedPair`: joined, or a grant product), and the
+the feed form joined, a feed that carries a grant included, and the
 givens named once, which `Policy.shares_read` assumes; and no grant written
 after what it grants or inside a condition on it (`GrantsBefore`,
 `GrantsOutside`, jinaga-spec#165 T18b). The placed form is
@@ -270,7 +270,7 @@ then well formed and rooted at every depth (`wellFormed_placeGivens_descendants`
 def Proof.Bound (p : Proof) : Prop :=
   p.givens.length = p.spec.given.length ∧ (∀ d ∈ p.spec.descendants, WellFormed d) ∧
     ConnectedEach p.spec.placeGivens ∧ (∀ d ∈ p.spec.descendants, RootedMatches d.matchList) ∧
-    (∀ q ∈ grantPairs (withDistinctLabels p.spec.feedForm), servedPair q = true) ∧ (p.spec.given.map (·.name)).Nodup ∧
+    (∀ f ∈ p.spec.feedForm.feeds, isJoined f = true) ∧ (p.spec.given.map (·.name)).Nodup ∧
     (withDistinctLabels p.spec.feedForm).GrantsBefore ∧ (withDistinctLabels p.spec.feedForm).GrantsOutside
 
 /-- **`Proof.bound_iff`.** `Proof.bound` decides `Proof.Bound`. -/

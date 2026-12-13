@@ -43,13 +43,17 @@ last checked; check the issue before acting on one.
     that grants access first.* Written the other way round, the document
     becomes the membership's grant and its deletion is permitted with no
     membership (`grant-pure-product-document-first`).
-  - *The rule-side exception.* A rule's feed will be allowed to be a
-    product (join two givens with nothing between them) only because it
-    carries a grant; every other product stays refused (`servedPair`,
-    `Rule.feeds`, T18b). This is the unrestricted exception,
-    chosen because it is the simplest to explain. Measured: 1 established
-    feed, 5 rules (11 feeds) of probe C and 15 rules (37 feeds) of the rule
-    family become grant products.
+  - *No grant product is served (rule C, 2026-12-13).* Every feed of cut G
+    must be joined, on both sides, as before T18b: a read with a product
+    feed is refused (`Proof.bound`), and a rule keeps its joined feeds
+    (`Rule.feeds`). The user did not recall deciding the earlier exception
+    (a feed may be a product because it carries a grant) and asked to
+    establish this rule first, then measure the cost and benefit of a
+    weaker one. A given both name already joins two matches (`isJoined`),
+    so only grants that share no given with their host are refused: two
+    conditioned gates on different givens (`placement-sprint-board-archived`).
+    Cost beyond the two grant refusals: 1 established read, 1 probe C read
+    (`docs/tiers.md`, T18b).
   - *Not taken:* the given-host placement fix (a condition on a given stays
     on a match that joins the given). It loses two admissions and G
     subsumes what it fixes.
@@ -61,13 +65,16 @@ last checked; check the issue before acting on one.
     Both in `Proof.bound` and `Rule.check` (`grantAfter`, `grantInside`).
     Negatives below depth 2 keep the existing rule.
   - *T18b (2026-12-12).* Cut G is production (`Specification.feeds`,
-    `Rule.cut`, `Rule.feeds` keeping grant products). Proved: cover,
-    monotone cover, page, deferral, canonical feeds, the rule side for the
-    same feed form, and P from `withholdPChecks`. Not of G: order for pure
-    products (the reorder theorems hold of the dependent cut only), theorem
-    5 (checked on the feed vectors), and P outright (checked). Open: the
-    feed endpoint answers 400 for a grant product requested on its own
-    (`docs/tiers.md`, T18b); needs a decision.
+    `Rule.cut`, `Rule.feeds` its joined feeds). Proved: cover, monotone
+    cover, page, deferral, canonical feeds, the rule side for the same feed
+    form, and P from `withholdPChecks`. Not of G: order, false even with
+    every feed joined (the pure-product pair, joined through the
+    organization both name; the reorder theorems hold of the dependent cut
+    only), theorem 5 (checked on the feed vectors), and P outright
+    (checked). Open: 8 screened reads (1 probe C, 7 family) are bound while
+    a feed of each, placed and cut as a read of its own, is refused, which
+    the dependent cut never did (`closureGap`, `docs/tiers.md`, T18b);
+    needs a decision.
 - **Some previously allowed specifications may be rejected** (decided by
   the user 2026-12-12, jinaga-spec#165 T18): "We must also accept that we
   might need to reject some specifications that were previously allowed."

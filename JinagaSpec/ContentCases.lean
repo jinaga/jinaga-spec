@@ -811,10 +811,10 @@ def contentCases : List ContentCase := [
     "The proof's specification, a group's documents beside a user's authors' comments, is well formed, connected and rooted, placed onto its givens or not. But the feed of the comments' retractions holds the document and the comment without the credit that joins them: a product, which no rule establishes (`Rule.feeds`). The proof is refused with 400 (`Proof.bound`, jinaga-spec#165 T15b)."
     "RR-1, jinaga-spec#165"
     (planStored ++ [.read alice 10 [1, alice]])
-    ["RR-1: skip the check that every feed of the placed read is served"]
+    ["RR-1: skip the check that every feed of the placed read is joined"]
     commentsBesideCredits,
   make "grant-written-after-proof"
-    "The proof's specification, a group's live documents given the user's membership of the group, written after them (`grantWrittenAfter`), is well formed, connected and rooted, and every feed of it is served. But the membership joins the user, which the document does not: it is a grant of the document, and the document has a negative condition. Cut G holds a host's grants in the walk's own states, and the walk has not reached a grant written after its host, so the proof is refused with 400 (`Proof.bound`, `Specification.isGrantsBefore`, jinaga-spec#165 T18b). For the developer: write a grant before what it grants. Written membership first, the read is bound."
+    "The proof's specification, a group's live documents given the user's membership of the group, written after them (`grantWrittenAfter`), is well formed, connected and rooted, and every feed of it is joined. But the membership joins the user, which the document does not: it is a grant of the document, and the document has a negative condition. Cut G holds a host's grants in the walk's own states, and the walk has not reached a grant written after its host, so the proof is refused with 400 (`Proof.bound`, `Specification.isGrantsBefore`, jinaga-spec#165 T18b). For the developer: write a grant before what it grants. Written membership first, the read is bound."
     "RR-1, jinaga-spec#165"
     (planStored ++ [.read alice 10 [1, alice]])
     ["RR-1: skip the check that a grant is written before what it grants"]

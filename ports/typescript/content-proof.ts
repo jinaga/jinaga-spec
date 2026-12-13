@@ -24,9 +24,9 @@
 // which `confirms`, like Lean's `Specification`, does not read.
 
 import { pinLabel, reorderInverse } from "./inverse-candidates.ts";
-import { descendants, isJoined, projectedLabels } from "./well-formed.ts";
+import { descendants, projectedLabels } from "./well-formed.ts";
 import type { Condition, Label, Match, PathCondition, Specification } from "./well-formed.ts";
-import { grantCtx, grantPairsOf, walkFeedsBy, writtenFeedsOf } from "./feed-builder.ts";
+import { grantCtx, walkFeedsBy, writtenFeedsOf } from "./feed-builder.ts";
 import { placeGivens } from "./place-givens.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { collapseSpecification } from "./established.ts";
@@ -145,17 +145,6 @@ export const specificationFeeds = (s: Specification): Specification[] => {
     const r = withDistinctLabels(s) as any;
     return [...walkFeedsBy({ grant: grantCtx(r) }, r)] as any;
 };
-
-/**
- * A feed of cut G is served when it is joined, or is a grant product: a
- * product only because it carries a grant, the dependent cut's feed at its
- * place being joined (`servedPair`).
- */
-export const servedPair = ([f, d]: [Specification, Specification]): boolean => isJoined(f) || isJoined(d);
-
-/** The served feeds of a specification (`Specification.servedFeeds`): what a rule establishes. */
-export const servedFeeds = (s: Specification): Specification[] =>
-    grantPairsOf(withDistinctLabels(s) as any).filter(servedPair).map(([f]) => f) as any;
 
 /**
  * A writing's feeds, cut in the order it is written, renamed first

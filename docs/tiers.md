@@ -3915,8 +3915,9 @@ monotone cover. Production fails P on the leak and grant cases.
 
 **Costs.**
 * *Grant products.* A rule's feed that G cuts can be a product of two
-  givens only through a grant. The rule side will admit exactly those, the
-  unrestricted exception (T18b; not implemented yet). Measured: 1 established feed; 5 rules (11 feeds)
+  givens only through a grant. T18b first admitted exactly those, then
+  refused them (rule C, "No grant product is served" below). Measured
+  here: 1 established feed; 5 rules (11 feeds)
   of probe C; 15 rules (37 feeds) of the rule family. No admission is lost:
   established 0 gained and 0 lost, probe C 438 = 438, family 144 = 144.
 * *Theorem 5* (`dependentFeeds_written`): the screens show identical results
@@ -4030,8 +4031,9 @@ by G (a rule keeping every G feed of its share):
 
 A rule that keeps only its joined G feeds loses 3 established reads
 (`placement-sprint-board-plan-last`, `placement-sprint-board-archived`,
-`placement-catalog-product-first`) and 1 of probe C. So the rule side needs
-the grant-product exception the user admitted.
+`placement-catalog-product-first`) and 1 of probe C. Two of the three are
+refused anyway by `isGrantsBefore`; what refusing grant products costs on its
+own is measured under rule C below.
 
 **`withhold-revoked-grant-on-the-match`: refused.**
 Closing it in G guards the deletion's feed by the revocation. But the
@@ -4134,52 +4136,139 @@ what the dependent cut sent on both, and both are refused (`CheckFeeds`).
 
 **Production is cut G.** `Specification.feeds` is cut G of the read renamed
 apart; `Proof.feeds`, `Proof.walkFeeds`, `Rule.cut` and the fact read follow.
-`Rule.feeds` keeps the served feeds of its share's feed form
-(`Specification.servedFeeds`): each feed of cut G paired with the dependent
-cut's at the same place of the walk (`grantPairs`; the places line up,
-`levelFeeds_length`, and the first of each pair is cut G's feed,
-`grantPairs_fst`), kept when either is joined (`servedPair`). The read's
-check asks every pair to be served. Re-established for the switched
-definitions:
+Re-established for the switched definitions:
 
 * convergence and the page (`Specification.feeds_monotone`, over
   `cutFeeds_cover_renamed`; `Noninterference` over `cutFeeds_local`,
   `cutFeeds_descendants`), canonical feeds (`Specification.feeds_canonical`),
-  the content and fact-read theorems over `Rule.mem_cut` (`servedFeeds_sub`),
-  `Rule.established_erase` (`grantPairs_erase`, `servedFeeds_erase`);
+  the content and fact-read theorems over `Rule.mem_cut`,
+  `Rule.established_erase`;
 * `Rule.shares_read`: a rule whose share has the read's feed form shares
-  every served, canonical feed of the read; `Policy.shares_read` and
-  `Policy.shares_bound` take that equality of feed forms
-  (`mem_servedFeeds_of_served`).
+  every joined, canonical feed of the read; `Policy.shares_read` and
+  `Policy.shares_bound` take that equality of feed forms.
+
+**No grant product is served (rule C).** A *grant product* is a feed of cut
+G that is a product only because it carries a grant: the dependent cut's
+feed at its place is joined. The first version of T18b served them (a
+rule kept each feed of cut G whose dependent partner was joined, and a read
+asked that of every feed). The user did not recall deciding that a feed may
+be a product because it carries a grant, and chose instead to establish the
+stronger rule first: every feed of cut G must be joined (`isJoined`), as
+before T18b, on both sides. The read's check asks every feed of its feed form
+to be joined (`Specification.isBindable`, `Proof.Bound`), and a rule keeps the
+joined feeds of its cut (`Rule.feeds := R.cut.filter isJoined`, per feed, as
+the vector `dependent-unestablished-writing` has recorded since T15). The
+pairing of the two cuts (`grantPairs`, `servedFeeds`) is gone, with its
+lemmas and the port's walk of several cuts at once. The rule side is not
+refused for a product: a rule that cuts a product loses that feed only, which
+is the decision T15 made, and no grant product is served either way.
+
+What `isJoined` already counts: a given two matches both name joins them.
+So a grant that names its host's given is not a product; the grant products
+that rule C refuses are those where the grant and its host share no given:
+each side rooted at its own given. Placement onto the givens makes
+these: a gate on one given with a condition is a grant of a gate on another
+given with a condition, and nothing joins two gates. No placement of two
+conditioned gates on different givens is joined
+(`placement-sprint-board-archived`), since a condition naming both givens
+goes onto the first (`givenHost`).
+
+What rule C costs, beyond the two grant refusals, against the dependent cut
+before T18b (both sides; scratch measurement, `Meas3.lean`):
+
+* established: the dependent cut admits 24 of 30 reads, rule C 21. Lost to
+  `isGrantsBefore`: `placement-sprint-board-plan-last`,
+  `placement-catalog-product-first`; to a product feed:
+  `placement-sprint-board-archived`. None gained.
+* probe C: 444 of 491, rule C 439. Lost to `isGrantsBefore`: 3
+  (`withhold-product-deleted-document`, `rand1.111`, `rand2.91`); to
+  `isGrantsOutside`: 1 (`withhold-revoked-grant-on-the-match`); to a
+  product feed: 1 (`rand4.104`).
+* the family probe (182 reads): 144, rule C 126. Lost to `isGrantsBefore`:
+  11 (as listed above); to `isGrantsOutside`: 2 (`fam1.57`, `fam5.49`); to a
+  product feed: 5 (`fam1.47`, `fam2.41`, `fam4.37`, `fam4.59`, `fam5.47`).
+
+No read is lost on the rule side alone: every read rule C binds, the rule
+written as the read shares. A loader refusal for a rule whose cut has a
+product would refuse 5 of the 30 established rules
+(`dependent-product-only-when-cut-rule`, `placement-sprint-board-plan-last`,
+`placement-sprint-board-archived`, `placement-catalog-product-first`,
+`placement-team-alerts`), 3 of them products only under cut G; it is not
+taken, since the per-feed filter already serves no product.
+
+So rule C refuses `sprint-board-archived-placed` at the read, 400, where the
+first version served the read and then refused its freeze's feed at `/feeds`
+(the vector records both answers).
+
+**A gate bound to a gate is a gate.** The feed endpoint places each feed
+again (`Replicator.feed` asks `Proof.bound` of the feed). Placing a feed whose
+gate already carries a condition leaves a second gate bound to the first
+(`given: Sprint [given = given2]`), which `Specification.grantCtx` read as no
+gate, so the plan, which names it, joined no given, was not a grant of the
+task, and the complete feed of `sprint-board-placed` was a product when
+re-cut: the read was served and that feed refused. `grantCtx` now reads a
+match bound by a bare path to an earlier gate as a gate of that gate's given
+(ported in `feed-builder.ts`; the fact-read vector `sprint-board-placed` is
+the negative vector, and the check-feeds mutant "grantCtx: a gate bound to a
+gate is not a gate" is caught by six cases' feeds).
+
+**Every feed of a bound read is bound: false of cut G.** The dependent cut
+had it on every read measured. Under cut G, `check-feeds mutants` finds it on
+every feed case, established read and 120 random reads (134 bound), but the
+wider probes do not: 1 of 439 bound probe C reads (`rand1.71`) and 7 of 126
+bound family reads (`fam1.21`, `fam1.37`, `fam3.55`, `fam5.13`, `fam5.14`,
+`fam6.43`, `fam6.57`) have a feed that, placed and cut as a read of its own,
+is refused: in 4 a feed of the feed is a product, in the others a grant is
+written after its host. Each such read is served, and that feed is refused
+at `/feeds`, which is what rule C was to rule out. `closureGap` in
+`CheckFeeds.lean` keeps the smallest (`rand1.71`): its restored feed
+`{u1, u2 [!E {e: A [e->b = u1]}]}`, placed as a read of its own, moves the
+condition to `u1`, and `u2`, which joins a given `u1` does not, is a grant of
+`u1` written after it, so `isGrantsBefore` refuses the feed. Read whole, the
+condition stays on `u2`, which a deeper condition names. Not fixed: closing it
+needs either the read's check to ask each feed's check too (refusing these 8
+reads), or the feed endpoint to ask less of a feed than of a read; a
+decision.
 
 What no longer holds, and what holds instead:
 
-* **Order, for pure products.** `Specification.feeds_reorders` and
-  `Rule.shares_read_reorders` are deleted: false of cut G. The pure product
-  written in each order (`grant-pure-product-membership-first`,
-  `-document-first`) separates them: neither's rule shares the other's
-  read, while the dependent cut's rule does (`CheckFeeds`). What is proved:
-  the reorder family of the dependent and own-paths cuts
-  (`Specification.feedsBy_reorders`, `Rule.sharesBy_read_reorders`,
-  `Rule.ownShares_read_reorders`), and production's rule side for the same
-  feed form. Checked, not proved: on every other feed vector's reorderings
-  production's rule shares the read. One content vector changed for it:
-  `rule-feed-not-joined`'s fact read (the rule written document first, the
-  proof author first) is now refused, and the vector no longer carries it.
+* **Order, even with every feed joined.** `Specification.feeds_reorders` and
+  `Rule.shares_read_reorders` stay deleted: false of cut G under rule C too.
+  The counterexample is the pair `grant-pure-product-membership-first` and
+  `-document-first`: both bound, every feed joined (the membership and the
+  document both name the organization), and neither's rule shares the other's
+  read, while the dependent cut's rule does (`CheckFeeds`). The membership and
+  the document each join a given the other does not (the user, the project),
+  so the one written first is the grant: written membership first, the
+  deletion's feed is `{m !x, d, y}`; written document first, it is
+  `{d, y}` and the revocation's is `{d !y, m, x}`. Rule C cannot restore order:
+  the feeds that differ are joined. What is proved: the reorder family of the
+  dependent and own-paths cuts (`Specification.feedsBy_reorders`,
+  `Rule.sharesBy_read_reorders`, `Rule.ownShares_read_reorders`), and
+  production's rule side for the same feed form. Checked, not proved: on every
+  other feed vector's reorderings production's rule shares the read.
+  `rule-feed-not-joined`'s fact read stays out of its vector.
 * **Theorem 5** (`dependentFeeds_written`) is proved of the dependent cut
   only. Of cut G it is checked: on every feed case, each feed production
   asks for is one some writing of its feed form cuts as written
-  (`CheckFeeds`).
+  (`CheckFeeds`). Rule C changes no feed, so nothing changes here. The proof
+  (`exclusions_written`, `neededFirst`) moves what a unit needs first; for
+  cut G it would move what the unit's host naming its grants needs first,
+  over the hosts (`Cutting.hostsOf`). Not attempted in this stage.
 
-**Open: the feed endpoint refuses a grant product.** A grant product is a
-product as a specification of its own, and not connected, so `/feeds`
-answers 400 for it (`Replicator.feed` asks `Proof.bound` of the feed). On
-`sprint-board-archived-placed` (fact read) the read is bound and served,
-and its freeze's feed, which carries the archived project's gate as a grant
-of the sprint's gate, is refused when requested; the vector records it. A
-client that syncs by feeds does not receive that feed. Either the feed
-endpoint leaves products to `shares` (a rule establishes only served
-feeds), or a read with a grant product is refused; this needs a decision.
+**Candidate B, a shared given as a join, is rule C.** Option B, as put to
+the user, counted two matches that name the same given as joined, refusing
+only products whose sides are each rooted at their own given. `isJoined` already does (`isConnected` counts the givens
+a feed uses among its labels), so B admits exactly what C admits. A
+candidate that would gain is to count a *gate* as its given, so that a
+product of gates is a join on given ids: it would regain
+`placement-sprint-board-archived`, where each extra factor is one fact. It
+would also admit `rand4.104`, where one gate carries a positive condition, so
+that factor is every match of the condition: a true cross product. jinaga.js's
+parser refuses the freeze's feed as disconnected (`DisconnectedSpecificationError`,
+two subgraphs, checked with `probe.mts`), so accepting it needs jinaga.js's
+connectivity check and jinaga-server's `/feeds` changed; its SQL was not
+checked, since the parser refuses it first.
 
 ### What remains open
 
@@ -4188,7 +4277,9 @@ feeds), or a read with a grant product is refused; this needs a decision.
   (`withhold-product-deleted-document`, `withhold-revoked-grant-on-the-match`),
   and each read is refused (`isGrantsBefore`, `isGrantsOutside`).
 * P for cut G is checked (`withholdPChecks`), not proved outright.
-* The feed endpoint refuses a grant product (T18b, above).
+* Order for cut G is false, under rule C too (T18b, above).
+* A bound read can have a feed the feed endpoint refuses (`closureGap`,
+  T18b, above).
 * The two requirement gaps above: T19 (purge conditions), and a later stage
   (nested filters).
 * That `withholdChecks s.withholdForm s.feedForm.feeds` holds of every read,

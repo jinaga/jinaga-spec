@@ -28,8 +28,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Policy, Proof, Rule } from "./content-store.ts";
-import { checkPolicy, checkRule, established, everyFeed, ruleFeeds, shares } from "./content-store.ts";
-import { bindGivens, collapsed, feeds, servedFeeds, writtenFeeds } from "./content-proof.ts";
+import { checkPolicy, checkRule, cut, established, everyFeed, shares } from "./content-store.ts";
+import { bindGivens, collapsed, feeds, specificationFeeds, writtenFeeds } from "./content-proof.ts";
 import { establish } from "./established.ts";
 import { FactReader as Reference, reaches } from "./fact-read.ts";
 import type { Result } from "./fact-read.ts";
@@ -199,9 +199,9 @@ const mutants: [string, any][] = [
             rule => established({ ...rule, share: withoutAliases(rule.share) }))],
     ["cut a rule as it is written", ruleFeedsOf(rule => writtenFeeds(rule.share).filter(f => isJoined(f)))],
     ["cut a rule without placing its givens",
-        ruleFeedsOf(rule => servedFeeds(collapsed(rule.share)))],
+        ruleFeedsOf(rule => specificationFeeds(collapsed(rule.share)).filter(f => isJoined(f)))],
     ["keep one rule feed of each isomorphism class, ignoring which of the rule's givens each given is",
-        coversWith(correspondences, rule => ruleFeeds(rule).filter(canonical)
+        coversWith(correspondences, rule => cut(rule).filter(f => isJoined(f)).filter(canonical)
             .reduce((kept: Specification[], f) => kept.some(e => equivalent(e, f)) ? kept : [...kept, f], []))],
     ["take only the first correspondence", coversWith((s, t) => correspondences(s, t).slice(0, 1))],
     ["a rule with a user query names an anonymous reader", namesAnonymous(() => true)],

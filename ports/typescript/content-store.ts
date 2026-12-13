@@ -59,12 +59,11 @@
 // (`Replicator.run_closed`), and what a save adds is fresh, which the cache's
 // invalidation needs (./content-cache.ts).
 
-import { bindGivens, confirms, evalMatches, feedForm, feeds, lazyFeeds, servedFeeds, servedPair, specificationFeeds } from "./content-proof.ts";
+import { bindGivens, confirms, evalMatches, feedForm, feeds, lazyFeeds, specificationFeeds } from "./content-proof.ts";
 import type { Env } from "./content-proof.ts";
 import { assignment, correspondences, usedGiven } from "./canonical.ts";
 import { candidates, establish, lazyRequest, requestCorrespondences } from "./established.ts";
-import { descendants, givensNamedOnce, isConnectedEach, isWellFormed } from "./well-formed.ts";
-import { grantPairsOf } from "./feed-builder.ts";
+import { descendants, givensNamedOnce, isConnectedEach, isJoined, isWellFormed } from "./well-formed.ts";
 import { withDistinctLabels } from "./distinct-labels.ts";
 import { isGrantsBefore, isGrantsOutside } from "./grant.ts";
 import { isRootedDeep } from "./writings.ts";
@@ -166,8 +165,8 @@ export const hasGivenConditions = (specification: Specification): boolean =>
  * What binding a specification checks (`Specification.isBindable`): every
  * descendant well formed; placed onto its givens (the form its feeds are cut
  * from), the whole connected; every match at any depth with a path
- * condition; every feed of its feed form served (`servedPair`: joined, or
- * a grant product, jinaga-spec#165 T15b, T18b); no two givens sharing a name
+ * condition; every feed of its feed form joined (jinaga-spec#165 T15b), a
+ * feed that carries a grant included (T18b); no two givens sharing a name
  * (`givensNamedOnce`); and, of its feed form, each grant written before what
  * it grants (`isGrantsBefore`) and none as a positive condition on its host
  * (`isGrantsOutside`). The placed form is then well formed and rooted too
@@ -176,7 +175,7 @@ export const hasGivenConditions = (specification: Specification): boolean =>
 export const isBindable = (s: Specification): boolean => {
     if (!(isWellFormed(s) && isConnectedEach(placeGivens(s)) && isRootedDeep(s))) return false;
     const form = withDistinctLabels(feedForm(s)) as any;
-    return grantPairsOf(form).every(servedPair) && givensNamedOnce(s) && isGrantsBefore(form) && isGrantsOutside(form);
+    return specificationFeeds(feedForm(s)).every(f => isJoined(f)) && givensNamedOnce(s) && isGrantsBefore(form) && isGrantsOutside(form);
 };
 
 /**
@@ -241,10 +240,10 @@ export const cut = (rule: Rule): Specification[] => {
     return fs;
 };
 
-/** The rule's feeds (`Rule.feeds`): the served feeds of its share's feed form (`servedFeeds`), none when it cannot be cut. */
+/** The rule's feeds (`Rule.feeds`): its cut, each feed kept when it is joined. */
 export const ruleFeeds = (rule: Rule): Specification[] => {
     let fs = feedsOfRule.get(rule);
-    if (!fs) feedsOfRule.set(rule, fs = isCuttable(rule) ? servedFeeds(feedForm(rule.share)) : []);
+    if (!fs) feedsOfRule.set(rule, fs = cut(rule).filter(f => isJoined(f)));
     return fs;
 };
 

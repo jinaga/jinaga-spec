@@ -207,13 +207,16 @@ export type GrantCtx = { givens: string[]; gates: [string, string][] };
 /** The givens and gates of the top level of `s` (`Specification.grantCtx`). */
 export const grantCtx = (s: Specification): GrantCtx => {
     const givens = s.given.map(g => g.label.name);
-    const gates = s.matches.flatMap((m): [string, string][] => {
+    const gates: [string, string][] = [];
+    for (const m of s.matches) {
         const cs = paths(m).conditions;
-        if (cs.length !== 1) return [];
+        if (cs.length !== 1) continue;
         const pc = cs[0] as any;
-        return pc.type === "path" && pc.rolesLeft.length === 0 && pc.rolesRight.length === 0 && givens.includes(pc.labelRight)
-            ? [[m.unknown.name, pc.labelRight]] : [];
-    });
+        if (pc.type !== "path" || pc.rolesLeft.length !== 0 || pc.rolesRight.length !== 0) continue;
+        // A match bound to an earlier gate is a gate of that gate's given.
+        const g = givens.includes(pc.labelRight) ? pc.labelRight : gates.find(([x]) => x === pc.labelRight)?.[1];
+        if (g !== undefined) gates.push([m.unknown.name, g]);
+    }
     return { givens, gates };
 };
 
@@ -290,7 +293,7 @@ export const hostsOfCut = (dep: Cutting, L: Match[]): Match[] => L.map((x, i) =>
  * jinaga-spec#156 moves them) and writings (`writtenFeeds`, a rule's), as
  * jinaga.js does.
  */
-type Walk = (feed: Match[]) => Generator<Match[][]>;
+type Walk = (feed: Match[]) => Generator<Match[]>;
 
 /**
  * How many partial feeds the walk has built: one at each match of a level,
@@ -299,46 +302,35 @@ type Walk = (feed: Match[]) => Generator<Match[][]>;
  */
 export const counter = { built: 0 };
 
-/*
- * The walk is run for several cuts at once (`deps`), yielding, at each place,
- * each cut's feed there: only the excluding feeds and their contexts (`Xs`)
- * differ between cuts, and whether a branch is entered reads neither, so the
- * places line up (`levelFeeds_length`). A feed is yielded when the first
- * cut's walks a successor edge. With one cut it is the walk of that cut
- * (`walk`); with cut G and the dependent cut, each feed of cut G beside the
- * dependent cut's at its place (`grantPairs`).
- */
-function* levelWalk(deps: Cutting[], k: Walk, kg: boolean, Xs: Match[][], P: Match[], before: Match[], matches: Match[]): Generator<Match[][]> {
+function* levelWalk(dependent: Cutting, k: Walk, kg: boolean, X: Match[], P: Match[], before: Match[], matches: Match[]): Generator<Match[]> {
     if (matches.length === 0) { yield* k(P); return; }
     const [m, ...rest] = matches;
     counter.built++;
-    const cuts = deps.map((dependent, i): Cut => {
-        const hosts = hostsOfCut(dependent, before);
-        const baseOf = (seed: Match): Match[] => {
-            const keep = needed(seed, hosts).flatMap(h => declaredMatches([h]));
-            return [...Xs[i], ...P.filter(x => keep.includes(x.unknown.name)), ...level([m])];
-        };
-        return { holders: holdersOf([m]), states: [], host: hostOfCut(dependent, before, m), baseOf };
-    });
-    yield* negWalk(deps, Q => levelWalk(deps, k, kg, Xs, Q, [...before, m], rest), kg || deepWalks(rest), cuts, [...P, ...level([m])], negativesOf([m]));
+    const hosts = hostsOfCut(dependent, before);
+    const baseOf = (seed: Match): Match[] => {
+        const keep = needed(seed, hosts).flatMap(h => declaredMatches([h]));
+        return [...X, ...P.filter(x => keep.includes(x.unknown.name)), ...level([m])];
+    };
+    const cut: Cut = { holders: holdersOf([m]), states: [], host: hostOfCut(dependent, before, m), baseOf };
+    yield* negWalk(dependent, Q => levelWalk(dependent, k, kg, X, Q, [...before, m], rest), kg || deepWalks(rest), cut, [...P, ...level([m])], negativesOf([m]));
 }
 
-function* negWalk(deps: Cutting[], k: Walk, kg: boolean, cs: Cut[], Q: Match[], negs: Match[][]): Generator<Match[][]> {
+function* negWalk(dependent: Cutting, k: Walk, kg: boolean, c: Cut, Q: Match[], negs: Match[][]): Generator<Match[]> {
     if (negs.length === 0) { yield* k(Q); return; }
     const [ns, ...rest] = negs;
     const after = kg || rest.some(deepWalks);
     const lvl = level(ns);
-    const Es = deps.map((dependent, i) => [...cutAt(dependent, cs[i], Q, ns), ...lvl]);
+    const E = [...cutAt(dependent, c, Q, ns), ...lvl];
     const R = [...Q, ...lvl];
     counter.built++;
-    if (walksSuccessor(Es[0])) yield Es;
+    if (walksSuccessor(E)) yield E;
     if (walksSuccessor(Q) || after) {
         counter.built++;
-        yield* negWalk(deps, k, kg, cs.map(c => cutNext(c, ns, undefined)), addLast({ type: "existential", exists: false, matches: lvl }, Q), rest);
+        yield* negWalk(dependent, k, kg, cutNext(c, ns, undefined), addLast({ type: "existential", exists: false, matches: lvl }, Q), rest);
     }
     for (const canceller of negativesOf(ns))
         if (walksSuccessor(R) || after || deepWalks(canceller))
-            yield* levelWalk(deps, Q2 => negWalk(deps, k, kg, cs.map(c => cutNext(c, ns, Q2.slice(Q.length))), Q2, rest), after, Es, R, [], canceller);
+            yield* levelWalk(dependent, Q2 => negWalk(dependent, k, kg, cutNext(c, ns, Q2.slice(Q.length)), Q2, rest), after, E, R, [], canceller);
 }
 
 /**
@@ -347,29 +339,17 @@ function* negWalk(deps: Cutting[], k: Walk, kg: boolean, cs: Cut[], Q: Match[], 
  * projection. An excluding feed never reaches here, so it carries no child's
  * facts. A child's excluding feeds hold the parent feed whole.
  */
-const projectionWalk = (deps: Cutting[], projection: Projection): Walk => function* (P) {
-    if (walksSuccessor(P)) yield deps.map(() => P);
+const projectionWalk = (dependent: Cutting, projection: Projection): Walk => function* (P) {
+    if (walksSuccessor(P)) yield P;
     for (const c of children(projection))
         if (walksSuccessor(P) || deepWalks(c.matches) || projectionGrows(c.projection))
-            yield* levelWalk(deps, projectionWalk(deps, c.projection), projectionGrows(c.projection), deps.map(() => P), P, [], c.matches);
+            yield* levelWalk(dependent, projectionWalk(dependent, c.projection), projectionGrows(c.projection), P, P, [], c.matches);
 };
 
-/** The partial feeds of a specification the walk builds for each of `deps`, place by place. */
-const walkBy = (deps: Cutting[], specification: Specification): Generator<Match[][]> =>
-    levelWalk(deps, projectionWalk(deps, specification.projection), projectionGrows(specification.projection),
-        deps.map(() => []), [], [], specification.matches);
-
 /** The partial feeds of a specification the walk builds: each one a feed (`walk`). */
-export function* walk(dependent: Cutting, specification: Specification): Generator<Match[]> {
-    for (const [F] of walkBy([dependent], specification)) yield F;
-}
-
-/**
- * Each feed of cut G of the form `t`, beside the feed the dependent cut takes
- * at the same place of the walk (`grantPairs`, JinagaSpec/Content.lean).
- */
-export const grantPairsOf = (t: Specification): [Specification, Specification][] =>
-    [...walkBy([{ grant: grantCtx(t) }, "dependent"], t)].map(([F, D]) => [asFeed(t.given, F), asFeed(t.given, D)]);
+export const walk = (dependent: Cutting, specification: Specification): Generator<Match[]> =>
+    levelWalk(dependent, projectionWalk(dependent, specification.projection), projectionGrows(specification.projection),
+        [], [], [], specification.matches);
 
 /** Matches as a feed of `given`: with the givens they use, and no projection. */
 export const asFeed = (given: { label: Label }[], matches: Match[]): Specification => ({

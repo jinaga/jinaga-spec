@@ -8456,15 +8456,35 @@ production; `docs/tiers.md`, T15b, lists what was deleted and why.
   2 established, 3 probe C and 11 family reads lost) and a grant written as a
   positive condition on its host (`isGrantsOutside`, `grantInside`; 0, 1 and
   3 lost), in `Proof.bound` and `Rule.check`. `Specification.feeds`,
-  `Rule.cut` and `Rule.feeds` are now cut G, a rule keeping its grant
-  products (`servedPair`). Every production theorem is re-established
-  except two, deleted and recorded: order for pure products
-  (`feeds_reorders`, `shares_read_reorders`; `Policy.shares_read` now takes
-  equal feed forms) and theorem 5 (checked on the feed vectors).
-  - *The feed endpoint refuses a grant product* (open). As a specification of
-    its own a grant product is a product and not connected, so `/feeds`
-    answers 400 for it; on `sprint-board-archived-placed` the read is
-    served and one of its feeds is not. Needs a decision.
+  `Rule.cut` and `Rule.feeds` are now cut G, a rule keeping its joined
+  feeds. Every production theorem is re-established except two, deleted
+  and recorded: order (`feeds_reorders`, `shares_read_reorders`;
+  `Policy.shares_read` now takes equal feed forms) and theorem 5 (checked
+  on the feed vectors).
+  - *Grant products: served, then refused (rule C).* The first version
+    served a feed of cut G that is a product only because it carries a
+    grant. On `sprint-board-archived-placed` that served the read and then
+    refused its freeze's feed at `/feeds`, which asks the feed to be bound.
+    Rule C refuses every product feed, on both sides, so that read is
+    refused at the read, 400. Beyond the two grant refusals it costs 1
+    established read (`placement-sprint-board-archived`) and 1 probe C read
+    (`rand4.104`). `isJoined` already counts a given both name as a join, so
+    the candidate that does (option B) is rule C.
+  - *Order is false of cut G even with every feed joined.*
+    `grant-pure-product-membership-first` and `-document-first` are both
+    bound under rule C, joined through the organization both name, and
+    neither's rule shares the other's read.
+  - *A gate bound to a gate was not a gate.* The feed endpoint places each
+    feed again, which can bind a gate to a gate; `grantCtx` did not count
+    it, so `sprint-board-placed`'s complete feed was a product when re-cut
+    and refused at `/feeds`. `grantCtx` now reads such a match as a gate of
+    the first gate's given.
+  - *A bound read with a feed the endpoint refuses* (open). 1 of 439 bound
+    probe C reads and 7 of 126 bound family reads; the dependent cut had
+    none. A feed, placed and cut as a read of its own, has a product feed or
+    a grant written after its host (`closureGap`, `CheckFeeds.lean`, the
+    smallest). Needs a decision: the read's check asks each feed's check, or
+    the feed endpoint asks less of a feed.
   - *The content generator's rewrite check never ran.* `contentVector`
     guarded `contentRewriteHolds` with `panic!` in pure code, which the
     compiled generator did not report; it now throws. It found one case,
