@@ -4166,13 +4166,16 @@ and G without `hostsOf`, caught by the page on `grant-kept-match`.
 **The two refusals (user's decision).** Both are in the read's check
 (`Specification.isBindable`, so `Proof.bound`) and the loader's
 (`Rule.check`: `grantAfter`, `grantInside`), evaluated on the feed form
-renamed apart, at the top level and in each child specification
-(`GrantCheck.lean`). Each decides a proposition (`isGrantsBefore_iff`,
+renamed apart, at every level the walk cuts: the top level, each child
+specification and each restoration below them (`GrantCheck.lean`,
+`Specification.grantLevels`). Each decides a proposition (`isGrantsBefore_iff`,
 `isGrantsOutside_iff`, `Proofs/GrantCheck.lean`), which `Proof.Bound` and
 `Rule.Valid` carry; each is ported (`grant.ts`, `content-store.ts`
 `isBindable` and `checkRule`) and has negative vectors on both sides
 (content `grant-written-after-proof` and `grant-on-host-proof`, 400; rules
-`rule-grant-written-after` and `rule-grant-on-host`, refused at load) and a
+`rule-grant-written-after` and `rule-grant-on-host`, refused at load;
+for a restoration, `grant-after-in-restoration-proof` and
+`rule-grant-after-in-restoration`) and a
 content mutant each ("RR-1: skip the check that a grant is written before
 what it grants", "... no grant is written as a condition on its host").
 
