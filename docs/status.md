@@ -31,8 +31,11 @@ last checked; check the issue before acting on one.
      2026-12-15) makes requirement 3 a property of the store, but
      convergence after the replica's own purge is then false
      (`check-feeds purge`, four histories): the gap moves to requirement 1.
+     Trigger fetching (explored next, 2026-12-15) closes those four, but no
+     store of facts alone both converges and ignores arrival order, even
+     for one purge condition; a purge record per root passes every screen.
      Open, for the user to decide: which option (`docs/tiers.md`, T19,
-     "Purge on save").
+     "Trigger fetching").
   4. *Minimal sharing.* Share only what 1 to 3 need. A read-side send beyond
      what a withholding rule permits is a load matter, measured and
      documented, not refused.
@@ -668,7 +671,16 @@ last checked; check the issue before acting on one.
   jinaga.js and jinaga-server keep a purged fact that arrives after its
   trigger (`probe.mts purge-save`, not filed). Stopped for the user's
   choice among four options with their cost (`docs/tiers.md`, T19,
-  "Purge on save").
+  "Purge on save"). Trigger fetching, explored next (2026-12-15): a replica
+  reads the purge condition of each root it holds. With a store of facts
+  alone it fails convergence or arrival-order independence on six facts
+  and one purge condition; a purge record per root (the ids each root's
+  purge spares, decided on every fact saved, read by a replica holding the
+  root) passes every screen, 10,000 random graphs included, for purge
+  conditions `isTopped` decides. Holding a root's hash is not permission
+  (as for `/load`); a policy-load check needs roles, a per-request one
+  does not. Stopped for the user's choice (`docs/tiers.md`, T19, "Trigger
+  fetching"). Nothing in the spec changed.
 - jinaga-spec#165 T18, withholding (2026-12-11), on
   `claude/zealous-rubin-dxp9dk-t18-withholding`, after T17. Stated:
   `Withholds s Fs` (`Withhold.lean`), of the placed form

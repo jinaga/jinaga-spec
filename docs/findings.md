@@ -8836,6 +8836,65 @@ because convergence after the replica's own purge is false.
   that does not purge on save, which is jinaga.js and jinaga-server today.
   Not removed: the choice among the options comes first.
 
+### Trigger fetching (jinaga-spec#165, T19, explored 2026-12-15)
+
+The user's design: every replica purges on save, and a replica that holds
+a fact of a purge condition's root type reads that root's purge condition,
+given the root, so it learns the trigger of every root above a fact it
+holds, with no model of roles. Screened in `check-feeds purge` and
+`check-feeds trigger` (test file only), mutants first; stopped at the stop
+conditions. Details and options: `docs/tiers.md`, T19, "Trigger fetching".
+
+* **With trigger fetching, the four convergence counterexamples of purge on
+  save converge**, under every purge screened.
+* **False: convergence with a store of facts alone, for one purge
+  condition.** Line 3 of order 1, order 1 cancelled (2), order 7 cancelled
+  by a fact (8) that also points at line 3, line 9 of order 7 last. A
+  replica reading order 1's lines holds the same facts whether 8 exists or
+  not, so it purges line 3. A replicator that keeps 8 keeps line 3
+  (closure) and diverges from it (`lineBelowAnotherTrigger`, asserted
+  under "every trigger spared"); one that drops 8 holds what it would had
+  order 7 never been cancelled, so it keeps line 9 only when it arrives
+  last (`[1, 2, 7]` against `[1, 2, 7, 9]`, asserted under #20's purge of
+  each root on the store). The second branch has its own convergence
+  counterexample: a trigger purged by another root (orders 1 and 7, order
+  1's cancellation also pointing at order 7): the purge of order 7 removes
+  it, order 1's trigger read is then empty, and the replica keeps the line
+  the replicator purged (`triggerPurgedByAnother`).
+* **False: #20's purge of each root, decided on the store as purged, is
+  independent of arrival order, for any nonempty set of purge conditions**:
+  the history above has one, and `[1, 7, 8]` against `[1, 3, 7, 8]` on five
+  facts. A condition on the purge conditions cannot exclude it: it needs a
+  cancellation of one order that points at another order, or at a fact
+  below it, by a role no purge condition names.
+* **Screened true, not proved: a purge record.** Each root's purge decided
+  on every fact saved, the store keeping per purged root the ids its purge
+  spares, and the trigger read returning that record: convergence,
+  the store invariant and requirement 3 on every vector history and named
+  history, and convergence and arrival-order independence on 10,000 random
+  graphs of untyped roles (#20's purge of each root on the store fails
+  convergence on 16 and depends on the schedule on 29; sparing every
+  trigger fails convergence on 20). Order independence needs purge
+  conditions whose every result lies below one of its facts (`isTopped`,
+  decided from the text); a customer's note and flag joined only through
+  the customer defeat it. Every purge condition jinaga.js's and
+  jinaga.net's tests admit passes `isTopped`.
+* **Holding a root's hash is not permission to read its triggers.** The
+  spec's `/load` (`Replicator.load`, `Session.refresh`) already loads a fact
+  only for a reader a page named it or a successor to, and drops it on
+  revocation; a hash is computed from content, so a root with few fields
+  can be guessed. As a feed of facts, the trigger read sends triggers the
+  read does not permit on 3 of 11 purge vectors. The check the design
+  asked for at policy load ("a rule that shares a fact below a root shares
+  its triggers") needs roles; per request, `/load`'s reach decides it from
+  the pages the rules admitted.
+* **jinaga.js and jinaga-server** purge a root only when one of its
+  triggers is saved, decided on the store, and keep no record
+  (`probe.mts purge-save`, above), so they show both failures. They would
+  need: a purge record per root, purge on every save (dropping a late fact
+  a record purges), a record request per held root, and replicas that
+  apply it. Not filed: the design is not chosen.
+
 ## Where the proof effort went
 
 | file | what it proves |

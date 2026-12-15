@@ -1372,3 +1372,9 @@ the read never walks; `purge-two-valued-role`, a role naming a live root
 and a cancelled one). A port must deliver the purged fact there too: these
 vectors fix the feeds, not a refusal. `ports/typescript/run-purge-vectors.ts`
 (`npm run purge`) checks these.
+
+Purge on save and trigger fetching (a replica reading each held root's
+purge condition) are screened on these graphs' histories in
+`check-feeds purge`, not written as vectors: no design is chosen
+(`docs/tiers.md`, T19, "Trigger fetching"). Replicator and replica history
+vectors wait for that choice.

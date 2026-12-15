@@ -504,5 +504,7 @@ T19, `docs/tiers.md`) line for line: `isInstance`, `isPurgeOn`,
 graph wherever `spares` holds, and, on each negative vector of `spares`,
 that they send a fact the purge removes. It reads no jinaga.js, whose `buildFeeds`
 takes no purge condition; `probe.mts purge` in the `jinaga-conformance`
-skill compares jinaga.js's feeds on the same vectors.
+skill compares jinaga.js's feeds on the same vectors. Purge on save,
+trigger fetching and purge records are screened in `check-feeds purge`
+only; nothing of them is ported until a design is chosen.
 
