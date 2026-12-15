@@ -237,14 +237,58 @@ def Condition.paths : Condition → List PathCondition
 def Condition.passesRoot (pcs : List PurgeCondition) (c : Condition) : Bool :=
   c.paths.any fun p => p.innerRoles.any (isRootType pcs ·.predecessorType)
 
-/-- The match is guarded under the purge conditions `pcs`: of a root's type,
-it carries each purge condition on its type as a negative condition; and no
-condition on it, but a purge condition, holds a match of a root's type at
-any depth or a path condition through a root's type. -/
-def Match.isGuardedBy (pcs : List PurgeCondition) (m : Match) : Bool :=
-  pcs.all (fun pc => !pc.given.any (·.type == m.unknown.type) || m.negatives.any (pc.isInstance m.unknown)) &&
-  m.conditions.all fun c => c.isPurgeOn pcs m.unknown ||
+/-- The match carries each purge condition on its type as a negative
+condition on it (none, unless it is of a root's type). -/
+def Match.carriesPurge (pcs : List PurgeCondition) (m : Match) : Bool :=
+  pcs.all fun pc => !pc.given.any (·.type == m.unknown.type) || m.negatives.any (pc.isInstance m.unknown)
+
+/-- The match is guarded with nothing of a root's type below it: it carries
+its purge conditions, and no condition on it, but a purge condition, holds
+a match of a root's type at any depth or a path condition through a root's
+type. -/
+def Match.isGuardedFlat (pcs : List PurgeCondition) (m : Match) : Bool :=
+  m.carriesPurge pcs && m.conditions.all fun c => c.isPurgeOn pcs m.unknown ||
     (!(deepConditions [c]).any (isRootType pcs ·.unknown.type) && !c.passesRoot pcs)
+
+/-- Some match of `ms`, at any depth, is of a root's type. -/
+def holdsRoot (pcs : List PurgeCondition) (ms : List Match) : Bool := (deepMatches ms).any (isRootType pcs ·.unknown.type)
+
+mutual
+/-- The matches inside a condition of a unit that holds a root: a match of a
+root's type guarded with nothing of a root's type below it; any other with
+no negative condition but one that holds a root. -/
+def unitMatchesOk (pcs : List PurgeCondition) : List Match → Bool
+  | [] => true
+  | .mk u cs :: ms =>
+    (if isRootType pcs u.type then (Match.mk u cs).isGuardedFlat pcs else unitConditionsOk pcs u cs) && unitMatchesOk pcs ms
+
+/-- The conditions on the match whose unknown is `u`, in a unit that holds a
+root: each a purge condition, a path condition, a positive condition whose
+matches pass `unitMatchesOk`, or a negative one that holds a root and
+whose matches pass it. -/
+def unitConditionsOk (pcs : List PurgeCondition) (u : Label) : List Condition → Bool
+  | [] => true
+  | c :: cs => (c.isPurgeOn pcs u || match c with
+      | .path _ => true
+      | .existential true ms => unitMatchesOk pcs ms
+      | .existential false ms => holdsRoot pcs ms && unitMatchesOk pcs ms) && unitConditionsOk pcs u cs
+end
+
+/-- The match is guarded under the purge conditions `pcs`. It carries each
+purge condition on its type, and no condition on it, but a purge
+condition, holds a path condition through a root's type. A match of a
+root's type written inside a condition is reached through the level of the
+match the condition is on, so every excluding feed of a negative condition
+in that level sends it, while the nested root's own guard feed is cut with
+those negative conditions holding it back
+(`purge-guard-root-in-positive-condition`). So either no condition holds a
+match of a root's type at any depth (clause (b)), or the conditions hold
+no negative condition but purge conditions, conditions that hold a root,
+and what is written on a nested root (`unitConditionsOk`). -/
+def Match.isGuardedBy (pcs : List PurgeCondition) (m : Match) : Bool :=
+  m.carriesPurge pcs && m.conditions.all (fun c => c.isPurgeOn pcs m.unknown || !c.passesRoot pcs) &&
+    (m.conditions.all (fun c => c.isPurgeOn pcs m.unknown || !(deepConditions [c]).any (isRootType pcs ·.unknown.type)) ||
+      unitConditionsOk pcs m.unknown m.conditions)
 
 /-- **A guarded read** under the purge conditions `pcs`: no given of a
 root's type, and every match of the read and of each child specification
@@ -253,12 +297,39 @@ conditions (`isGuardedRead_iff`). -/
 def Specification.isGuardedRead (pcs : List PurgeCondition) (s : Specification) : Bool :=
   s.given.all (!isRootType pcs ·.type) && s.descendants.all fun d => d.matchList.all (·.isGuardedBy pcs)
 
+/-- What `Match.carriesPurge` decides. -/
+def Match.CarriesPurge (pcs : List PurgeCondition) (m : Match) : Prop :=
+  ∀ pc ∈ pcs, (∃ l ∈ pc.given, l.type = m.unknown.type) → ∃ ns ∈ m.negatives, pc.isInstance m.unknown ns = true
+
+/-- What `Match.isGuardedFlat` decides. -/
+def Match.GuardedFlat (pcs : List PurgeCondition) (m : Match) : Prop :=
+  m.CarriesPurge pcs ∧ ∀ c ∈ m.conditions, c.isPurgeOn pcs m.unknown = true ∨
+    ((∀ x ∈ deepConditions [c], ¬ RootType pcs x.unknown.type) ∧
+      ∀ p ∈ c.paths, ∀ r ∈ p.innerRoles, ¬ RootType pcs r.predecessorType)
+
+mutual
+/-- What `unitMatchesOk` decides. -/
+def UnitMatchesOk (pcs : List PurgeCondition) : List Match → Prop
+  | [] => True
+  | .mk u cs :: ms => (RootType pcs u.type → (Match.mk u cs).GuardedFlat pcs) ∧
+    (¬ RootType pcs u.type → UnitConditionsOk pcs u cs) ∧ UnitMatchesOk pcs ms
+
+/-- What `unitConditionsOk` decides. -/
+def UnitConditionsOk (pcs : List PurgeCondition) (u : Label) : List Condition → Prop
+  | [] => True
+  | c :: cs => (c.isPurgeOn pcs u = true ∨ match c with
+      | .path _ => True
+      | .existential true ms => UnitMatchesOk pcs ms
+      | .existential false ms => (∃ x ∈ deepMatches ms, RootType pcs x.unknown.type) ∧ UnitMatchesOk pcs ms) ∧
+    UnitConditionsOk pcs u cs
+end
+
 /-- What `Match.isGuardedBy` decides. -/
 def Match.GuardedBy (pcs : List PurgeCondition) (m : Match) : Prop :=
-  (∀ pc ∈ pcs, (∃ l ∈ pc.given, l.type = m.unknown.type) → ∃ ns ∈ m.negatives, pc.isInstance m.unknown ns = true) ∧
-    ∀ c ∈ m.conditions, c.isPurgeOn pcs m.unknown = true ∨
-      ((∀ x ∈ deepConditions [c], ¬ RootType pcs x.unknown.type) ∧
-        ∀ p ∈ c.paths, ∀ r ∈ p.innerRoles, ¬ RootType pcs r.predecessorType)
+  m.CarriesPurge pcs ∧
+    (∀ c ∈ m.conditions, c.isPurgeOn pcs m.unknown = true ∨ ∀ p ∈ c.paths, ∀ r ∈ p.innerRoles, ¬ RootType pcs r.predecessorType) ∧
+    ((∀ c ∈ m.conditions, c.isPurgeOn pcs m.unknown = true ∨ ∀ x ∈ deepConditions [c], ¬ RootType pcs x.unknown.type) ∨
+      UnitConditionsOk pcs m.unknown m.conditions)
 
 /-- **A guarded read**, the hypothesis `isGuardedRead` decides
 (`isGuardedRead_iff`). -/

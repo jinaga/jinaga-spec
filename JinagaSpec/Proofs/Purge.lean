@@ -123,19 +123,48 @@ theorem PurgeCondition.isTopped_iff {pc : PurgeCondition} : pc.isTopped = true �
 theorem isRootType_iff {pcs : List PurgeCondition} {t : Name} : isRootType pcs t = true ↔ RootType pcs t := by
   simp [isRootType, RootType]
 
-theorem Match.isGuardedBy_iff {pcs : List PurgeCondition} {m : Match} : m.isGuardedBy pcs = true ↔ m.GuardedBy pcs := by
-  simp only [Match.isGuardedBy, Match.GuardedBy, Condition.passesRoot, Bool.and_eq_true, List.all_eq_true,
-    Bool.or_eq_true, Bool.not_eq_true', List.any_eq_false, List.any_eq_true, beq_iff_eq, isRootType_iff,
-    not_exists, not_and]
-  refine and_congr (forall₂_congr fun pc _ => ?_) Iff.rfl
-  constructor
-  · rintro (h | h) hl
-    · obtain ⟨l, hl, he⟩ := hl; exact absurd (h l hl) (by simp [he])
+theorem Match.carriesPurge_iff {pcs : List PurgeCondition} {m : Match} : m.carriesPurge pcs = true ↔ m.CarriesPurge pcs := by
+  simp only [Match.carriesPurge, Match.CarriesPurge, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+    List.any_eq_false, List.any_eq_true, beq_iff_eq]
+  refine forall₂_congr fun pc _ => ⟨?_, fun h => ?_⟩
+  · rintro (h | h) ⟨l, hl, he⟩
+    · exact absurd (h l hl) (by simp [he])
     · exact h
-  · intro h
-    by_cases hl : ∃ l ∈ pc.given, l.type = m.unknown.type
+  · by_cases hl : ∃ l ∈ pc.given, l.type = m.unknown.type
     · exact .inr (h hl)
     · exact .inl fun l hl' he => hl ⟨l, hl', by simpa using he⟩
+
+theorem Match.isGuardedFlat_iff {pcs : List PurgeCondition} {m : Match} : m.isGuardedFlat pcs = true ↔ m.GuardedFlat pcs := by
+  simp only [Match.isGuardedFlat, Match.GuardedFlat, Condition.passesRoot, Bool.and_eq_true, List.all_eq_true,
+    Bool.or_eq_true, Bool.not_eq_true', List.any_eq_false, List.any_eq_true, isRootType_iff, not_exists, not_and,
+    Match.carriesPurge_iff]
+
+theorem holdsRoot_iff {pcs : List PurgeCondition} {ms : List Match} :
+    holdsRoot pcs ms = true ↔ ∃ x ∈ deepMatches ms, RootType pcs x.unknown.type := by
+  simp [holdsRoot, isRootType_iff]
+
+mutual
+theorem unitMatchesOk_iff {pcs : List PurgeCondition} : ∀ {ms : List Match}, unitMatchesOk pcs ms = true ↔ UnitMatchesOk pcs ms
+  | [] => by simp [unitMatchesOk, UnitMatchesOk]
+  | .mk u cs :: ms => by
+    by_cases h : RootType pcs u.type
+    · simp [unitMatchesOk, UnitMatchesOk, h, isRootType_iff.mpr h, Match.isGuardedFlat_iff, unitMatchesOk_iff (ms := ms)]
+    · have : isRootType pcs u.type = false := by simpa [← isRootType_iff] using h
+      simp [unitMatchesOk, UnitMatchesOk, h, this, unitConditionsOk_iff (cs := cs), unitMatchesOk_iff (ms := ms)]
+theorem unitConditionsOk_iff {pcs : List PurgeCondition} {u : Label} :
+    ∀ {cs : List Condition}, unitConditionsOk pcs u cs = true ↔ UnitConditionsOk pcs u cs
+  | [] => by simp [unitConditionsOk, UnitConditionsOk]
+  | .path _ :: cs => by simp [unitConditionsOk, UnitConditionsOk, unitConditionsOk_iff (cs := cs)]
+  | .existential true ms :: cs => by
+    simp [unitConditionsOk, UnitConditionsOk, unitConditionsOk_iff (cs := cs), unitMatchesOk_iff (ms := ms)]
+  | .existential false ms :: cs => by
+    simp [unitConditionsOk, UnitConditionsOk, unitConditionsOk_iff (cs := cs), unitMatchesOk_iff (ms := ms), holdsRoot_iff]
+end
+
+theorem Match.isGuardedBy_iff {pcs : List PurgeCondition} {m : Match} : m.isGuardedBy pcs = true ↔ m.GuardedBy pcs := by
+  simp only [Match.isGuardedBy, Match.GuardedBy, Condition.passesRoot, Bool.and_eq_true, Bool.or_eq_true,
+    List.all_eq_true, Bool.not_eq_true', List.any_eq_false, List.any_eq_true, isRootType_iff, not_exists, not_and,
+    Match.carriesPurge_iff, unitConditionsOk_iff, and_assoc]
 
 theorem Specification.isGuardedRead_iff {pcs : List PurgeCondition} {s : Specification} :
     s.isGuardedRead pcs = true ↔ s.GuardedRead pcs := by

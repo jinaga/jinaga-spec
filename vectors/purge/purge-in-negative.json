@@ -61,7 +61,7 @@
   {"type": "Hold", "predecessors": [{"role": "order", "id": 1}], "id": 3}],
  "givens": {"s": 0},
  "givenUp":
- "not a guarded read: the order is written inside a negative condition",
+ "a guarded read, but the purge does not spare what it permits (`purgeSpares`): the hold of the cancelled order is a witness of a restoration at depth 2, which the purge removes",
  "expected":
  {"withholdsP": true,
   "withholdPChecks": true,
@@ -115,7 +115,7 @@
     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
   "permitted": [0, 1, 2, 3, 5],
   "kept": [0, 1, 2, 5],
-  "guardedRead": false,
+  "guardedRead": true,
   "feeds":
   [{"text":
     "(s: Store) {\n    k: Clerk [\n        k->store: Store = s\n    ]\n    o: Order [\n        o->clerk: Clerk = k\n    ]\n}\n",
@@ -208,4 +208,4 @@
   "deliveredFromPurge": [1, 2, 5],
   "delivered": [1, 2, 3, 5]},
  "description":
- "Negative vector of `purgeSpares`: a store's clerks with no order that is neither cancelled nor held. The guarded order is inside a negative condition, so its hold is a witness of a restoration at depth 2, which the guard does not reach: the hold of the cancelled order is sent, and the purge removes it."}
+ "Negative vector of `purgeSpares`: a store's clerks with no order that is neither cancelled nor held. The guarded order is inside a negative condition, so its hold is a witness of a restoration at depth 2, which the guard does not reach: the hold of the cancelled order is sent, and the purge removes it. A guarded read (the clerk carries no other negative condition), and its feeds send the trigger."}

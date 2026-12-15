@@ -890,6 +890,62 @@ def pairRun (pcs : List PurgeCondition) (T S : Specification) (env : Env) (steps
     | some B => { st with R := savePurged pcs st.R B }
     | none => pairFetch pcs T S env st) {}
 
+/-! ### Roots inside conditions (jinaga-spec#165 T19b)
+
+Clause (b) at first refused every match of a root's type inside a
+condition. The counterexamples (`purge-guard-root-in-*`) need more: another
+negative condition on the same match. `Match.isGuardedBy` now admits a root
+inside a condition when the conditions hold no negative condition but
+purge conditions, conditions that hold a root, and what is written on the
+nested root (`unitConditionsOk`). This screen explores that boundary. -/
+
+/-- A clerk's read with an order written inside its conditions: in a
+positive or a negative condition, sometimes two deep, sometimes beside a
+suspension, a positive sibling, or a hold and a line on the order. -/
+def genNested (guard : Name → Condition) : Gen Specification := do
+  let mut ocs := [path [rl "k" "K"] "k", guard "o"]
+  if ← chance 1 3 then ocs := ocs ++ [notExists [unknown "h" "H" [path [rl "a" "A"] "o"]]]
+  if ← chance 1 3 then ocs := ocs ++ [exists' [unknown "l" "L" [path [rl "a" "A"] "o",
+    notExists [unknown "n" "N" [path [rl "l" "L"] "l"]]]]]
+  let o := unknown "o" "A" ocs
+  let inner : Condition ← do
+    if ← chance 1 4 then
+      -- Two deep: a suspension of the clerk, then the order beside it.
+      let w := unknown "w" "Z" [path [rl "k" "K"] "k"]
+      let wrap := if ← chance 1 2 then exists' [o] else notExists [o]
+      pure (if ← chance 2 3 then exists' [.mk w.unknown (w.conditions ++ [wrap])] else notExists [.mk w.unknown (w.conditions ++ [wrap])])
+    else pure (if ← chance 2 3 then exists' [o] else notExists [o])
+  let mut kcs := [path [rl "r" "R"] "s", inner]
+  if ← chance 1 2 then kcs := kcs ++ [notExists [unknown "z" "Z" [path [rl "k" "K"] "k"]]]
+  if ← chance 1 3 then kcs := kcs ++ [exists' [unknown "y" "Z" [path [rl "k" "K"] "k"]]]
+  if ← chance 1 4 then kcs := kcs.rotateRight 1
+  let mut comps : List Component := [.fact "k" "k"]
+  if ← chance 1 3 then comps := comps ++ [.specification "orders" [unknown "co" "A" [path [rl "k" "K"] "k", guard "co"]]
+    (.composite [.fact "co" "co"])]
+  return spec [("s", "R")] [unknown "k" "K" kcs] (.composite comps)
+
+/-- **Roots inside conditions on random graphs**: trigger delivery for
+each read `isGuardedRead` admits, and, for each it refuses, whether it
+delivers a root without its trigger. -/
+def nestedScreen (seeds perSeed : Nat) : IO (Std.HashMap String (Nat × Nat)) := do
+  let mut stats : Std.HashMap String (Nat × Nat) := {}
+  let tally := fun (m : Std.HashMap String (Nat × Nat)) (k : String) (fail : Bool) =>
+    let (n, f) := m.getD k (0, 0); m.insert k (n + 1, if fail then f + 1 else f)
+  for seed in [1:seeds + 1] do
+    let mut gen : StdGen × Nat := (mkStdGen seed, 0)
+    for i in [0:perSeed] do
+      let (pcs, guard) := guardedPcs.getD (i % 3) ([], fun _ => path [] "")
+      let ((T, g, env), g') := (do
+        let T ← genNested guard
+        let g ← genModelGraph (10 + (← below 10)) (← pick [0, 1, 3])
+        return (T, g, T.bindGivens [← pick [0, 1]])).run gen
+      gen := g'
+      unless feedReady T do continue
+      let ok := deliversTriggers pcs (T.feedsUnder pcs) g env
+      if T.isGuardedRead pcs then stats := tally stats "trigger delivery, a root inside a condition" !ok
+      else stats := tally stats "mutant: a root inside any condition, on the reads unitConditionsOk refuses" !ok
+  return stats
+
 /-- **The guarded screens on random graphs** (`check-feeds guarded seeds n`;
 `scripts/verify.sh` runs a few seeds through `purgeScreens`): counts, per
 statement, the runs it is checked on and fails on. A statement of T19b fails
@@ -978,7 +1034,7 @@ def otherRootHistory : Specification × Specification × List Step :=
 
 /-- The statements of T19b fail on no run; each mutant fails on some. -/
 def guardedOnScreen (seeds perSeed : Nat) : IO UInt32 := do
-  let stats ← guardedScreen seeds perSeed
+  let stats := (← nestedScreen seeds perSeed).fold (fun m k v => m.insert k v) (← guardedScreen seeds perSeed)
   let mut bad := false
   for (k, (n, f)) in stats.toList.mergeSort (fun a b => a.1 ≤ b.1) do
     IO.println s!"  {k}: fails on {f} of {n}"

@@ -145,7 +145,7 @@ def purgeCases : List PurgeCase := [
     givenUp := "a descendant reached around its root: the line is reached through its product, no feed of the read sends the cancellation, and a replica that held the line keeps it" },
   { feed := {
       name := "purge-in-negative",
-      description := "Negative vector of `purgeSpares`: a store's clerks with no order that is neither cancelled nor held. The guarded order is inside a negative condition, so its hold is a witness of a restoration at depth 2, which the guard does not reach: the hold of the cancelled order is sent, and the purge removes it.",
+      description := "Negative vector of `purgeSpares`: a store's clerks with no order that is neither cancelled nor held. The guarded order is inside a negative condition, so its hold is a witness of a restoration at depth 2, which the guard does not reach: the hold of the cancelled order is sent, and the purge removes it. A guarded read (the clerk carries no other negative condition), and its feeds send the trigger.",
       source := "jinaga/jinaga-spec#165",
       spec := spec [("s", "Store")] [unknown "k" "Clerk" [path [r "store" "Store"] "s",
         notExists [unknown "o" "Order" [path [r "clerk" "Clerk"] "k",
@@ -155,7 +155,7 @@ def purgeCases : List PurgeCase := [
       graph := [⟨0, "Store", []⟩, ⟨5, "Clerk", [("store", 0)]⟩, ⟨1, "Order", [("clerk", 5)]⟩,
         ⟨2, "Cancelled", [("order", 1)]⟩, ⟨3, "Hold", [("order", 1)]⟩] },
     pcs := [cancelPurge], root := 1, spares := false,
-    givenUp := "not a guarded read: the order is written inside a negative condition" },
+    givenUp := "a guarded read, but the purge does not spare what it permits (`purgeSpares`): the hold of the cancelled order is a witness of a restoration at depth 2, which the purge removes" },
   -- No check of the read's text implies `purgeSpares`: on an untyped graph, a fact any read permits can
   -- descend from a cancelled root the read never names.
   { feed := {
