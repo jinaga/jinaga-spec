@@ -208,6 +208,18 @@ def purgeCases : List PurgeCase := [
         ⟨3, "Cancelled", [("order", 2)]⟩, ⟨4, "Suspended", [("clerk", 1)]⟩] },
     pcs := [cancelPurge], root := 2,
     givenUp := "not a guarded read: the order is written inside a negative condition" },
+  { feed := {
+      name := "purge-unguarded-root-in-child",
+      description := "Not a guarded read (jinaga-spec#165 T19b): a store's clerks, each with its orders and their holds, the cancellation a purge condition; the order is written only in a child specification, without the purge condition. The order is cancelled and held. The child's feeds send the hold, which the purge removes. jinaga.js's `testSpecificationForCompliance` reads only the top-level matches, so it admits the read.",
+      source := "jinaga/jinaga-spec#165",
+      spec := spec [("s", "Store")] [unknown "k" "Clerk" [path [r "store" "Store"] "s"]]
+        (.composite [.fact "k" "k", .specification "orders" [unknown "o" "Order" [path [r "clerk" "Clerk"] "k"]]
+          (.composite [.fact "o" "o", .specification "holds" [unknown "h" "Hold" [path [r "order" "Order"] "o"]] (fact "h")])]),
+      givens := [("s", 0)],
+      graph := [⟨0, "Store", []⟩, ⟨1, "Clerk", [("store", 0)]⟩, ⟨2, "Order", [("clerk", 1)]⟩,
+        ⟨3, "Cancelled", [("order", 2)]⟩, ⟨4, "Hold", [("order", 2)]⟩] },
+    pcs := [cancelPurge], root := 2, spares := false,
+    givenUp := "not a guarded read: the order, written in a child specification, carries no purge condition" },
   -- The purge conditions' checks (`isShaped`, `isTopped`) and the graph's (`sparesTriggers`).
   { feed := {
       name := "purge-condition-not-topped",

@@ -16,5 +16,6 @@ def main (args : List String) : IO UInt32 := do
   | ["withhold", seeds, n] => withholdScreen seeds.toNat! n.toNat!
   | ["trigger", seeds, n] => triggerScreen seeds.toNat! n.toNat!
   | ["reach", seeds, n] => reachScreen seeds.toNat! n.toNat!
+  | ["guarded", seeds, n] => guardedOnScreen seeds.toNat! n.toNat!
   | ["purge"] => purgeScreens
   | _ => IO.println "usage: check-feeds mutants"; return 2
