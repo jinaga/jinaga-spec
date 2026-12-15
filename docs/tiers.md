@@ -3337,11 +3337,13 @@ contexts with what the host permits added to the prefix
 `permitted`, `witnessed` and P, are the flag off, unchanged. The check's
 candidate witness contexts (`permittedCtxs`) are now the plain contexts of
 what the read permits, and nothing else: the read's own plain contexts and the
-prefix-alone contexts are dropped. The prefix-alone contexts are among the plain
-ones, and dropping the read's own plain contexts changes no check result on any of the
-four corpora. `withholdsP_of_checks` is unchanged and needed no new hypothesis:
-its proof generalizes over the candidates, since `closedPart` keeps only
-witness-closed ones and the theorem asks nothing else of them. Ported in
+prefix-alone contexts are dropped. Neither is contained in the new candidates
+(a prefix-alone context keeps the witness level's guards), but dropping them
+changes no check result on any of the four corpora: measured, not structural.
+`withholdsP_of_checks` is unchanged and needed no new hypothesis: its proof
+generalizes `closedPart` away and uses only the check's own conjuncts on the
+contexts it keeps (`contextOK`, `witnessClosed`, `backedBy`), so it holds
+whatever candidates are offered. Ported in
 `grant.ts`.
 
 **Vector.** `grant-revoked-exemption`: a member's documents, unless the
