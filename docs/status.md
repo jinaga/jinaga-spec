@@ -71,8 +71,10 @@ last checked; check the issue before acting on one.
     every feed joined (the pure-product pair, joined through the
     organization both name; the reorder theorems hold of the dependent cut
     only), theorem 5 (checked on the feed vectors), and P outright
-    (checked; the check fails on one bound probe C read, `rand5.17`, where
-    nothing found P false: open). P reads no cut: a host's grants come
+    (checked: production passes the check on every bound read screened in
+    four corpora since T18c, whose check evaluates a guard's witness in
+    the plain contexts of what the read permits, so a grant in a context's
+    prefix is in its witness's too). P reads no cut: a host's grants come
     from its whole level, with what they need and grant, transitively
     (`GrantCtx.hostNeeds`). Both grant refusals read every level the walk
     cuts, restorations included. Decided: a read is bound only when each of its feeds passes
@@ -655,8 +657,11 @@ last checked; check the issue before acting on one.
   (C). The user then adopted design (d), grants (standing decision
   above): `Grant.lean` states what a read permits (P) and `GrantFeeds.lean`
   cut G, checked on every feed case and random acyclic reads, ported.
-  T18b made G production, with its proofs and the two grant refusals, on
-  `claude/zealous-rubin-dxp9dk-t18b-grant-cut`. Open: that every
+  T18b made G production, with its proofs and the two grant refusals
+  (merged, #186). T18c, on `claude/zealous-rubin-dxp9dk-t18c-restoring-check`,
+  takes the check's witness contexts from the plain contexts of what a read
+  permits, so production passes `withholdPChecks` on every bound read of the
+  four corpora (`rand5.17` closed). Open: that every
   dependent feed passes the check (the induction is stopped until the
   maintainer replies). See `docs/tiers.md`, T18.
 - jinaga-spec#165 T17, the own-paths cut's guarantees (2026-12-11), on

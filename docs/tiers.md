@@ -3299,6 +3299,94 @@ feeds against each vector (59 of 59, covered, sending no more), and
 catches its new mutant. jinaga.js cuts as written; its results are
 unchanged.
 
+### T18c: the check's witness contexts hold the grants
+
+`rand5.17` (T18b, above) was bound and failed `withholdPChecks`. The check
+was too narrow; P holds.
+
+**Why the feed was not backed.** The restoring feed filters the
+restoration's match by its own negative condition (`e92`). `backedBy`
+backs a filter by a context `p` that the feed holds, with a witness context
+of what the read permits that extends `p` by the filter's level. Here `p` is
+the context that permits the restoration: the host, its grant `u1`, the
+witness level and the restoration, guarded by `e92`. `p` must itself be
+witness-closed: its guard `e92` needs a context with the same matches and no
+guard. The check drew such contexts from the read's plain contexts
+(`Specification.contexts`, T18), which bind a host with what it needs but not
+its grants. Below a grant there was none, `closedPart` dropped `p`, and the
+filter went unbacked. Without `u1` the read's own plain context serves, which
+is why both cuts passed without it. Neither the positive condition nor `e89`'s
+path matters: any negative condition on a restoring match below a host with a
+grant failed the same way (probe: three variants without the positive
+condition, all bound, all failing before).
+
+**P holds there.** A witness that blocks a delivery of the restoring feed is
+bound, with the grant, by the witness context of the restoration's negative
+condition (prefix: the host and its grant; witness level: `e89`, `e90`, `e91`,
+`e92`), so it is witnessed and kept, and every fact the feed delivers is
+permitted by the context that permits the restoration. P held on all 728
+graphs enumerated for the minimized read (every predecessor-closed subset of
+a 14-fact graph with two documents, two freezes, exemptions and revocations of
+both kinds), and on 1,000 random graphs of each of six variants, `rand5.17`
+included.
+
+**The change.** `grantContextsIn` takes a `plain` flag, as `contextsIn` does:
+with it, each host's contexts include its plain ones, `contextsIn`'s plain
+contexts with what the host permits added to the prefix
+(`Specification.permittedContextsBy true`). `permittedContexts`, and so
+`permitted`, `witnessed` and P, are the flag off, unchanged. The check's
+candidate witness contexts (`permittedCtxs`) are now the plain contexts of
+what the read permits, and nothing else: the read's own plain contexts and the
+prefix-alone contexts are dropped. The prefix-alone contexts are among the plain
+ones, and dropping the read's own plain contexts changes no check result on any of the
+four corpora. `withholdsP_of_checks` is unchanged and needed no new hypothesis:
+its proof generalizes over the candidates, since `closedPart` keeps only
+witness-closed ones and the theorem asks nothing else of them. Ported in
+`grant.ts`.
+
+**Vector.** `grant-revoked-exemption`: a member's documents, unless the
+project is frozen and the document's exemption is revoked; `rand5.17`
+minimized, with domain names. Production passes the check, and sends
+`[2, 3, 4, 5, 6, 7, 8]`, all of it permitted. The dependent cut still fails
+the check there (it does not hold the grant). The port without the change
+fails the vector (`cut G fails withholdPChecks`). No existing vector changed.
+
+**Mutant** (`check-feeds mutants`). The over-broad extension that backs every
+restoring feed without a context (a feed binding a match of a restoration
+level needs only `feedOK`) passes the exemption's restoring feed filtered also by
+a comment on the document, which the read does not read. `withholdsPOn` refuses that feed
+on the vector's graph: the comment is neither permitted nor witnessed, and
+purging it changes what the feed delivers.
+
+**Measured** (`withholdPChecks` on the feeds of every bound read):
+
+| Corpus | Reads | Bound | Bound reads failing the check |
+|---|---|---|---|
+| feed cases | 75 | 71 | 0 |
+| established | 30 | 25 | 0 |
+| probe C | 419 | 370 | 0 (was 1, `rand5.17`) |
+| random grant reads | 664 | 383 | 0 |
+
+The cost table is unchanged: no refusal reads the check. The only movement
+is the new feed case, which is bound, so probe C's row reads 494 reads,
+dependent admits 447, C admits 440; every refusal column and list is as at
+T18b, and the family row is identical.
+
+**Not attempted: the check proved of cut G.** That cut G passes
+`withholdPChecks` on every bound read would make P a theorem of production,
+not a screen. It would take: hygiene of every context and feed from
+`WellFormed` and `DistinctLabels` of the renamed placed form; that
+`closedPart` reaches its fixpoint within its round count and keeps every
+plain context (each guard's witness context is its own plain context with
+one guard fewer, so an induction on guards); and the main part, that each
+feed of `buildFeedsBy (.grant k)` is backed: a correspondence between the
+walk's feeds (each a host's states with its grants written before it, plus
+a level, filtered or restored, in children and restorations) and
+`grantContextsIn`'s contexts, using `isGrantsBefore` to equate the grants
+the cut holds with those P permits, and `isGrantsOutside` for those inside
+conditions. The last part is the size of the cover proof for cut G or larger,
+not a short stage.
+
 ### What remains open
 
 * T7, T10, T11 and the rule side for the own cut (above). T17 has since
@@ -4148,8 +4236,8 @@ as a standing check). **On probe C it fails the check on 1 bound read of 370,
 condition, and the restoring feed that filters `e91` by `e92` is not backed
 (`backedBy`). The dependent cut fails the check there too, and without `u1`
 both pass; `withholdsPOn` finds no failure on 3,000 random graphs of the read.
-So the sufficient check does not cover this read; whether P holds of it is
-not proved, and nothing found it false. Open.
+So the sufficient check did not cover this read. Closed at T18c (below):
+the check was too narrow, and P holds.
 
 Passing both grant refusals is not enough for the check: 31 of the random
 reads pass both and fail it, each refused by the rest of the final rule.
@@ -4157,7 +4245,7 @@ In the one examined, what a host needs has a grant written after it (`u3`, a
 grant of `u1`, which `u2`'s condition names), which P permits only together
 and cut G does not carry; that read's first feed is a product. **P for G is
 not proved outright**: that every cut-G feed of a bound read passes
-`withholdPChecks` is checked, and false of `rand5.17`.
+`withholdPChecks` is checked, and was false of `rand5.17` until T18c.
 
 **Review of #186: nested hosts and gates below the top level.** Two
 findings, each confirmed by a probe before any change:
@@ -4406,9 +4494,9 @@ checked, since the parser refuses it first.
   T18b. Production, now cut G, still sends the facts on the two vectors
   (`withhold-product-deleted-document`, `withhold-revoked-grant-on-the-match`),
   and each read is refused (`isGrantsBefore`, `isGrantsOutside`).
-* P for cut G is checked (`withholdPChecks`), not proved outright, and the
-  check fails on one bound probe C read (`rand5.17`, above), where nothing
-  found P itself false.
+* P for cut G is checked (`withholdPChecks`), not proved outright. Since
+  T18c production passes the check on every bound read of the four corpora
+  screened (above).
 * Order for cut G is false, under rule C too (T18b, above).
 * The two requirement gaps above: T19 (purge conditions), and a later stage
   (nested filters).
