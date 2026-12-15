@@ -130,6 +130,9 @@ order under the purge of each root as jinaga-spec#20 defines it. -/
 /-- The purge vector named `n`. -/
 def purgeCaseNamed (n : String) : Option PurgeCase := purgeCases.find? (·.feed.name == n)
 
+/-- The ids of a store, sorted. -/
+def idsOf (g : Graph) : List FactId := (g.map (·.id)).mergeSort (· ≤ ·)
+
 /-- A save that keeps, of the store with the batch's new facts, what
 `keep` keeps for each root `roots` names. -/
 def saveBy (roots : Graph → Graph → List FactId) (keep : Graph → FactId → FactId → Bool) (g : Graph) (B : List Fact) : Graph :=
@@ -258,7 +261,7 @@ def purgeSaveOnCases : IO UInt32 := do
     unless replicator != replica do
       throw <| IO.userError s!"{n} no longer shows that a purged replica need not converge"
   let (pcs, h1, h2) := orderDependence
-  let ids := fun (h : List (List Fact)) => ((h.foldl (savePurged pcs) []).map (·.id)).mergeSort (· ≤ ·)
+  let ids := fun (h : List (List Fact)) => idsOf (h.foldl (savePurged pcs) [])
   IO.println s!"  the purge of each root, two arrival orders: {ids h1}, {ids h2}"
   unless ids h1 != ids h2 do throw <| IO.userError "the purge of each root no longer depends on arrival order"
   reportMutants "purge on save" <| saveMutants.map fun (label, save) =>
@@ -308,7 +311,7 @@ abbrev Saver := List PurgeCondition → Kept → List Fact → List (FactId × L
 /-- The facts of `g` whose type is the given type of a purge condition: the
 roots a replica reads the triggers of. -/
 def rootsIn (pcs : List PurgeCondition) (g : Graph) : List FactId :=
-  (g.filter fun f => pcs.any (·.given.any (·.type == f.type))).map (·.id)
+  (g.filter (isRootType pcs ·.type)).map (·.id)
 
 /-- `savePurged` (#20's purge of each held root, decided on the store), and
 the purge that spares every trigger and its ancestors from every root. -/
@@ -462,12 +465,6 @@ def earlierCounterexamples : List Named :=
   convergenceCounterexamples.map fun (n, s, givens, before, trigger) =>
     (n, [cancelPurge], s, givens, before.map (some [·]) ++ [none, some [trigger]])
 
-/-- A purge condition with two matches joined only through its given: not
-`topped`. -/
-def notePurge : PurgeCondition :=
-  spec [("cu", "Customer")] [unknown "a" "Note" [path [rl "customer" "Customer"] "cu"],
-    unknown "d" "Flag" [path [rl "customer" "Customer"] "cu"]] (.composite [])
-
 /-- **Arrival order.** Each entry is one set of facts in two schedules.
 The first three show #20's purge of each root on the store depending on the
 order, where sparing every trigger (`global`) and the records do not: one
@@ -495,10 +492,10 @@ def arrivalOrders : List (String × List PurgeCondition × List (List Fact) × L
   [("one purge condition, a trigger purged by another root", [cancelPurge], [[o1, o7, c7, c1, l]], [[o1, o7, c7, c1], [l]]),
    ("one purge condition, an ancestor of another order's cancellation", [cancelPurge], [[o1, o7, l3, c2, c8, l9]], [[o1, o7, l3, c2, c8], [l9]]),
    ("two roots, the cancellation purged by the batch's closing", pcs, h1, h2),
-   ("a purge condition not topped", [cancelPurge, notePurge], [[cu, r, a, c, d]], [[cu, r, a, c], [d]])]
+   ("a purge condition not topped, breaking sparesTriggers", [cancelPurge, noteFlagPurge], [[cu, r, a, c, d]], [[cu, r, a, c], [d]])]
 
 def triggerFetchOnCases : IO UInt32 := do
-  unless [cancelPurge, deletePurge, closePurge].all (·.isTopped) && !notePurge.isTopped do
+  unless [cancelPurge, deletePurge, closePurge].all (·.isTopped) && !noteFlagPurge.isTopped do
     throw <| IO.userError "isTopped no longer separates the purge conditions"
   let named := earlierCounterexamples ++ [triggerPurgedByAnother, ancestorOfAnotherTrigger, lineBelowAnotherTrigger]
   let failsOn := fun (d : Design) =>
@@ -520,7 +517,7 @@ def triggerFetchOnCases : IO UInt32 := do
     unless f == (expect.lookup n).getD [] do throw <| IO.userError s!"{n} fails on {f}"
   for (n, pcs, h1, h2) in arrivalOrders do
     let ids := fun (save : Saver) (h : List (List Fact)) =>
-      ((h.foldl (fun H B => save pcs H B []) { g := [] }).g.map (·.id)).mergeSort (· ≤ ·)
+      idsOf (h.foldl (fun H B => save pcs H B []) { g := [] }).g
     let pr := (ids perRoot h1, ids perRoot h2)
     let gl := (ids global h1, ids global h2)
     let rc := (ids saveRecorded h1, ids saveRecorded h2)
@@ -530,7 +527,7 @@ def triggerFetchOnCases : IO UInt32 := do
       throw <| IO.userError s!"{n}: order independence of the records or of global no longer follows isTopped"
   -- Order independence with records on every vector history, triggers first and last included.
   for c in purgeCases do
-    let ids := fun (h : List (List Fact)) => ((h.foldl (fun H B => saveRecorded c.pcs H B []) { g := [] }).g.map (·.id)).mergeSort (· ≤ ·)
+    let ids := fun (h : List (List Fact)) => idsOf (h.foldl (fun H B => saveRecorded c.pcs H B []) { g := [] }).g
     let all := ids [c.feed.graph]
     for (n, h) in purgeHistories c do
       unless ids h == all do throw <| IO.userError s!"with records, {c.feed.name} ({n}) depends on the order"
@@ -614,7 +611,7 @@ def triggerScreen (seeds perSeed : Nat) : IO UInt32 := do
         return (g, ← genSchedule g, ← genSchedule g)).run gen
       gen := g'
       total := total + 1
-      let store := fun (sv : Saver) (h : List Step) => ((runHistory pcs sv sv {} [] h).1.g.map (·.id)).mergeSort (· ≤ ·)
+      let store := fun (sv : Saver) (h : List Step) => idsOf (runHistory pcs sv sv {} [] h).1.g
       if store saveRecorded h1 != store saveRecorded h2 then orders := orders + 1
       if store perRoot h1 != store perRoot h2 then ordersPerRoot := ordersPerRoot + 1
       for (n, d) in designs do
@@ -893,8 +890,6 @@ def pairRun (pcs : List PurgeCondition) (T S : Specification) (env : Env) (steps
     | some B => { st with R := savePurged pcs st.R B }
     | none => pairFetch pcs T S env st) {}
 
-def idsOf (g : Graph) : List FactId := (g.map (·.id)).mergeSort (· ≤ ·)
-
 /-- **The guarded screens on random graphs** (`check-feeds guarded seeds n`;
 `scripts/verify.sh` runs a few seeds through `purgeScreens`): counts, per
 statement, the runs it is checked on and fails on. A statement of T19b fails
@@ -956,6 +951,12 @@ def guardedScreen (seeds perSeed : Nat) : IO (Std.HashMap String (Nat × Nat)) :
           ts.all (deliver F x.R env).contains)
   return stats
 
+/-- Order 1 cancelled (2), held (3), then the cancellation revoked (4),
+under a purge condition that is not of #20's shape (`revocablePurge`). -/
+def shapeHistory : Graph :=
+  [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨2, "Cancelled", [("order", 1)]⟩, ⟨3, "Hold", [("order", 1)]⟩,
+    ⟨4, "Revoked", [("cancelled", 2)]⟩]
+
 /-- A store's guarded orders (`T`), the notes of an order's lines (`S`),
 and the history: order 4 with line 6 and its note 7, a fetch, then line 6
 removed (8). -/
@@ -999,6 +1000,19 @@ def guardedOnCases : IO UInt32 := do
     for (n, h) in purgeHistories c do
       if c.feed.graph.sparesTriggers c.pcs && idsOf (h.foldl (savePurged c.pcs) []) != all then
         throw <| IO.userError s!"{c.feed.name} ({n}): sparesTriggers holds, but the store is not purgeRoots"
+  -- `isShaped` is a hypothesis of the store: a revocation arriving after the purge takes the trigger away,
+  -- and the hold the purge removed does not come back, with `sparesTriggers` holding.
+  let sh := shapeHistory
+  let shStore := idsOf (sh.foldl (fun g f => savePurged [revocablePurge] g [f]) [])
+  IO.println s!"  a purge condition not of #20's shape: the store {shStore}, purgeRoots {idsOf (Graph.purgeRoots sh [revocablePurge])}"
+  unless !revocablePurge.isShaped && sh.sparesTriggers [revocablePurge] && shStore != idsOf (sh.purgeRoots [revocablePurge]) do
+    throw <| IO.userError "the history no longer shows isShaped is needed"
+  -- A vector is outside the guarantee (`givenUp`) exactly when one of its defining conditions fails.
+  for c in purgeCases do
+    let t := c.feed.spec.purgeForm c.pcs
+    let inside := c.feed.spec.isGuardedRead c.pcs && purgeSpares t (t.purgeTags c.pcs) c.pcs c.feed.graph c.feed.env c.root &&
+      c.pcs.all (·.isShaped) && c.pcs.all (·.isTopped) && c.feed.graph.sparesTriggers c.pcs
+    unless inside == c.givenUp.isEmpty do throw <| IO.userError s!"{c.feed.name}: givenUp does not match its conditions"
   -- `S` needs `purgeSpares` at the other roots: a line of the order is removed, its note purged, and `S`,
   -- which does not guard the line, never sends the removal (seed 130 of `check-feeds guarded`, cut down).
   let (T, S, h) := otherRootHistory

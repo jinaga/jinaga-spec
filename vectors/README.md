@@ -1383,13 +1383,16 @@ vectors fix the feeds, not a refusal. `ports/typescript/run-purge-vectors.ts`
 
 A port also requires that a guarded read's feeds deliver the triggers of
 every root they deliver (`deliversTriggers`, screened in T19b), and that
-every vector whose read is not guarded carries a `givenUp`. Vectors whose
-`givenUp` is not empty lie outside T19b's guarantee: a read that is not
+a vector carries a `givenUp` exactly when the read is not guarded,
+`purgeSpares` fails, a purge condition is not shaped or not topped, or the
+graph breaks `sparesTriggers`. Vectors whose `givenUp` is not empty lie
+outside T19b's guarantee: a read that is not
 guarded (`purge-unguarded-root`, `purge-unguarded-root-in-child`,
 `purge-in-negative`, `purge-root-as-given`, and the two
 `purge-guard-root-in-*`, which carry the purge condition on every order
 but write it inside a condition and so withhold its trigger), a guarded
-read whose graph breaks `purgeSpares`, a purge condition not topped or not
+read whose graph breaks `purgeSpares` (among them
+`purge-path-through-root`, a path through a root type that no match binds), a purge condition not topped or not
 of #20's shape, and a graph that breaks `sparesTriggers`
 (`purge-triggers-not-spared`).
 

@@ -12,7 +12,9 @@
 // The T19b checks (guarded read, shaped and topped purge conditions, the
 // roots, purge on save, `sparesTriggers`) agree, the feeds of each guarded read
 // deliver the triggers of every root they deliver, and a vector is marked
-// as outside the guarantee (`givenUp`) whenever its read is not guarded.
+// as outside the guarantee (`givenUp`) exactly when the read is not guarded,
+// `purgeSpares` fails, a purge condition is not shaped or not topped, or the
+// graph breaks `sparesTriggers`.
 // jinaga.js has no purge input to `buildFeeds`, so this runner reads no
 // jinaga.js.
 
@@ -78,10 +80,14 @@ for (const file of readdirSync(vectorsDir).filter(f => f.endsWith(".json")).sort
         failures++;
         console.log(`FAIL ${v.name}: a guarded read, but its feeds deliver a root without its triggers`);
     }
-    // A vector whose read is not guarded is outside the guarantee, and says what is given up.
-    if (got.guardedRead === false && !(typeof v.givenUp === "string" && v.givenUp !== "")) {
+    // A vector is outside the guarantee, and says what is given up, exactly when one of its defining
+    // conditions fails: the read is guarded, the purge spares what it permits, the purge conditions are
+    // shaped and topped, and the graph spares the triggers.
+    const inside = got.guardedRead === true && got.spares === true && (got.shaped as boolean[]).every(x => x) &&
+        (got.topped as boolean[]).every(x => x) && got.sparesTriggers === true;
+    if (inside !== !(typeof v.givenUp === "string" && v.givenUp !== "")) {
         failures++;
-        console.log(`FAIL ${v.name}: guardedRead is ${got.guardedRead}, but givenUp is ${JSON.stringify(v.givenUp)}`);
+        console.log(`FAIL ${v.name}: ${inside ? "inside" : "outside"} the guarantee, but givenUp is ${JSON.stringify(v.givenUp)}`);
     }
     count++;
 }

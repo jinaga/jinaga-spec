@@ -220,10 +220,20 @@ def purgeCases : List PurgeCase := [
         ⟨3, "Cancelled", [("order", 2)]⟩, ⟨4, "Hold", [("order", 2)]⟩] },
     pcs := [cancelPurge], root := 2, spares := false,
     givenUp := "not a guarded read: the order, written in a child specification, carries no purge condition" },
+  { feed := {
+      name := "purge-path-through-root",
+      description := "A guarded read with a path through a root type (jinaga-spec#165 T19b): a store's lines, reached by `l->order: Order->store: Store = s`. No match is of the order's type, so `isGuardedRead` admits it, and no feed carries the cancellation; the purge of the cancelled order removes line 3, which the read permits (`purgeSpares` fails). jinaga.js's `testSpecificationForCompliance` refuses the read (`hasIntermediateType`).",
+      source := "jinaga/jinaga-spec#165",
+      spec := spec [("s", "Store")] [unknown "l" "Line" [path [r "order" "Order", r "store" "Store"] "s"]] (fact "l"),
+      givens := [("s", 0)],
+      graph := [⟨0, "Store", []⟩, ⟨1, "Order", [("store", 0)]⟩, ⟨2, "Cancelled", [("order", 1)]⟩,
+        ⟨3, "Line", [("order", 1)]⟩] },
+    pcs := [cancelPurge], root := 1, spares := false,
+    givenUp := "a path through a root type: no match binds the order, so the read is guarded and no feed sends the cancellation; the purge removes the line the read permits" },
   -- The purge conditions' checks (`isShaped`, `isTopped`) and the graph's (`sparesTriggers`).
   { feed := {
       name := "purge-condition-not-topped",
-      description := "Negative vector of `PurgeCondition.isTopped` (jinaga-spec#165 T19b): a customer is purged once it has a note and a flag, two matches joined only through the given. A result's facts are not all below one of them, so a store that receives the flag after another purge removed the note finds no result, and what purge on save keeps depends on the order facts arrive in (`check-feeds purge`, `a purge condition not topped`).",
+      description := "Negative vector of `PurgeCondition.isTopped` (jinaga-spec#165 T19b): a customer is purged once it has a note and a flag, two matches joined only through the given. A result's facts are not all below one of them. The only evidence that this matters is a history that also breaks `Graph.sparesTriggers` (`check-feeds purge`, `a purge condition not topped, breaking sparesTriggers`): the cancellation's purge removes the note, so purge on save depends on the order facts arrive in. Whether `isTopped` is needed once `sparesTriggers` holds is open.",
       source := "jinaga/jinaga-spec#165",
       spec := spec [("s", "Store")] [unknown "cu" "Customer" [path [r "store" "Store"] "s",
         notExists [unknown "a" "Note" [path [r "customer" "Customer"] "cu"],

@@ -143,9 +143,12 @@ condition's own excluding feed, which is never guarded (`guardTrips`). A
 such a match: its givens are of no root's type; every match of a root's
 type, in the read or a child specification, carries each purge condition
 on its type as a negative condition; and no match of a root's type is
-written inside an existential condition other than a purge condition (the
-level of a condition binds its matches with their path conditions only,
-so a root there is reached unguarded). An application reaches a root
+written inside an existential condition other than a purge condition. That
+last clause is conservative: the screened failure needs another condition
+on the enclosing match that holds back the excluding feed carrying the
+purge condition (a clerk's suspension beside the order's condition), and
+the clause also refuses a root inside a condition with no such sibling. An
+application reaches a root
 through a guarded read, then reads below it with a *secondary* read given
 the root.
 
@@ -155,9 +158,12 @@ deliver, on every graph; and a replica that reads it, and secondary reads
 given the roots it returned, reads what the replicator reads once both
 purge on save, where the purge spares what each read permits
 (`purgeSpares`). That the replicator's store does not depend on the order
-facts arrive in needs purge conditions of #20's shape (`isShaped`) whose
-results lie below one of their facts (`isTopped`), and a graph where no
-purge removes another root's trigger (`Graph.sparesTriggers`). -/
+facts arrive in needs purge conditions of #20's shape (`isShaped`) and a
+graph where no purge removes another root's trigger
+(`Graph.sparesTriggers`); both are hypotheses of convergence too. Purge
+conditions are also checked to be topped (`isTopped`), but the only
+evidence for it is a history that breaks `sparesTriggers` as well, so
+whether it is needed is open. -/
 
 /-- **A purge condition of #20's shape**: one given, and no existential
 condition (a negative one makes a trigger disappear as facts arrive; a
@@ -194,7 +200,9 @@ last from a match after it, so the given and every unknown are the last
 unknown's fact or ancestors of it. A batch that brings a result's last
 fact brings the whole result with it (batches carry their predecessors),
 so a store finds the result whatever order the facts arrive in. A purge
-condition whose two matches join only through its given is not topped. -/
+condition whose two matches join only through its given is not topped.
+The only history where that matters also breaks `Graph.sparesTriggers`, so
+whether purge on save needs `isTopped` is open. -/
 def PurgeCondition.isTopped (pc : PurgeCondition) : Bool :=
   !pc.matchList.isEmpty && pc.given.all (namesUp pc.matchList ·.name) && toppedFrom pc.matchList
 

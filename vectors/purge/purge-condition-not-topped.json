@@ -154,4 +154,4 @@
   "deliveredFromPurge": [1, 2, 3],
   "delivered": [1, 2, 3]},
  "description":
- "Negative vector of `PurgeCondition.isTopped` (jinaga-spec#165 T19b): a customer is purged once it has a note and a flag, two matches joined only through the given. A result's facts are not all below one of them, so a store that receives the flag after another purge removed the note finds no result, and what purge on save keeps depends on the order facts arrive in (`check-feeds purge`, `a purge condition not topped`)."}
+ "Negative vector of `PurgeCondition.isTopped` (jinaga-spec#165 T19b): a customer is purged once it has a note and a flag, two matches joined only through the given. A result's facts are not all below one of them. The only evidence that this matters is a history that also breaks `Graph.sparesTriggers` (`check-feeds purge`, `a purge condition not topped, breaking sparesTriggers`): the cancellation's purge removes the note, so purge on save depends on the order facts arrive in. Whether `isTopped` is needed once `sparesTriggers` holds is open."}

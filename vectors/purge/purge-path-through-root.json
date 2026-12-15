@@ -1,0 +1,87 @@
+{"text":
+ "(s: Store) {\n    l: Line [\n        l->order: Order->store: Store = s\n    ]\n} => l\n",
+ "specification":
+ {"projection": {"type": "fact", "label": "l"},
+  "matches":
+  [{"unknown": {"type": "Line", "name": "l"},
+    "conditions":
+    [{"type": "path",
+      "rolesRight": [],
+      "rolesLeft":
+      [{"predecessorType": "Order", "name": "order"},
+       {"predecessorType": "Store", "name": "store"}],
+      "labelRight": "s"}]}],
+  "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]},
+ "source": "jinaga/jinaga-spec#165",
+ "root": 1,
+ "purgeConditions":
+ [{"text":
+   "(o: Order) {\n    c: Cancelled [\n        c->order: Order = o\n    ]\n}\n",
+   "specification":
+   {"projection": {"type": "composite", "components": []},
+    "matches":
+    [{"unknown": {"type": "Cancelled", "name": "c"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft": [{"predecessorType": "Order", "name": "order"}],
+        "labelRight": "o"}]}],
+    "given": [{"label": {"type": "Order", "name": "o"}, "conditions": []}]}}],
+ "name": "purge-path-through-root",
+ "graph":
+ [{"type": "Store", "predecessors": [], "id": 0},
+  {"type": "Order", "predecessors": [{"role": "store", "id": 0}], "id": 1},
+  {"type": "Cancelled", "predecessors": [{"role": "order", "id": 1}], "id": 2},
+  {"type": "Line", "predecessors": [{"role": "order", "id": 1}], "id": 3}],
+ "givens": {"s": 0},
+ "givenUp":
+ "a path through a root type: no match binds the order, so the read is guarded and no feed sends the cancellation; the purge removes the line the read permits",
+ "expected":
+ {"withholdsP": true,
+  "withholdPChecks": true,
+  "triggers": [2],
+  "topped": [true],
+  "sparesTriggers": true,
+  "spares": false,
+  "shaped": [true],
+  "roots": [1],
+  "purgedRoots": [0, 1, 2],
+  "purgeTags": [],
+  "purgeForm":
+  {"text":
+   "(s: Store) {\n    l: Line [\n        l->order: Order->store: Store = s\n    ]\n} => l\n",
+   "specification":
+   {"projection": {"type": "fact", "label": "l"},
+    "matches":
+    [{"unknown": {"type": "Line", "name": "l"},
+      "conditions":
+      [{"type": "path",
+        "rolesRight": [],
+        "rolesLeft":
+        [{"predecessorType": "Order", "name": "order"},
+         {"predecessorType": "Store", "name": "store"}],
+        "labelRight": "s"}]}],
+    "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}},
+  "permitted": [0, 1, 3],
+  "kept": [0, 1, 2],
+  "guardedRead": true,
+  "feeds":
+  [{"text":
+    "(s: Store) {\n    l: Line [\n        l->order: Order->store: Store = s\n    ]\n}\n",
+    "specification":
+    {"projection": {"type": "composite", "components": []},
+     "matches":
+     [{"unknown": {"type": "Line", "name": "l"},
+       "conditions":
+       [{"type": "path",
+         "rolesRight": [],
+         "rolesLeft":
+         [{"predecessorType": "Order", "name": "order"},
+          {"predecessorType": "Store", "name": "store"}],
+         "labelRight": "s"}]}],
+     "given": [{"label": {"type": "Store", "name": "s"}, "conditions": []}]}}],
+  "deliversTriggers": true,
+  "deliveredFromPurge": [],
+  "delivered": [3]},
+ "description":
+ "A guarded read with a path through a root type (jinaga-spec#165 T19b): a store's lines, reached by `l->order: Order->store: Store = s`. No match is of the order's type, so `isGuardedRead` admits it, and no feed carries the cancellation; the purge of the cancelled order removes line 3, which the read permits (`purgeSpares` fails). jinaga.js's `testSpecificationForCompliance` refuses the read (`hasIntermediateType`)."}

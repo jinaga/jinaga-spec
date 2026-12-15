@@ -40,41 +40,27 @@ last checked; check the issue before acting on one.
   4. *Minimal sharing.* Share only what 1 to 3 need. A read-side send beyond
      what a withholding rule permits is a load matter, measured and
      documented, not refused.
-- **T19 lands as it stands; purge records are T19b** (decided by the user
-  2026-12-15, jinaga-spec#165). T19 gives no purge guarantee in
-  production: the replicator's policy carries no purge conditions, and
-  `feedsUnder_purge` holds under `withholdPChecks` and `purgeSpares`. T19b
-  is purge records: each root's purge decided on every save (every fact the
-  store has saved, not the store as purged); a per-root record of the ids
-  its purge spares, kept after the facts; a record read permitted by
-  `/load`'s reach (holding a hash is not permission); `isTopped` checked on
-  purge conditions. It starts with a proposed change to jinaga-spec#20.
-  T19b also checks each purge condition's shape where the policy loads it:
-  #20's one given, with no conditions on it, and no existential conditions.
-  `PurgeCondition` is any specification today, and `triggers` (Lean and
-  port) evaluates whatever it is given, so a negative existential could
-  make a trigger disappear as facts arrive. No T19 theorem reads the
-  shape, so the check lands with the stage whose theorems need it.
-  Why: with trigger fetching, no store of facts alone gives convergence,
-  arrival-order independence and #20's purge (argued; the two concrete
-  savers fail asserted histories), and the record design passes every
-  screen (`docs/tiers.md`, T19, "Trigger fetching").
-  **T19b stopped (2026-12-15)** at its first stop condition: with the
-  record read permitted by `/load`'s reach, convergence is false even with
-  records (three facts: `reachSmallest`, `check-feeds purge`), because the
-  reach is computed on the purged store. Waiting on the user's choice of
-  who may read a record (`docs/tiers.md`, T19b: reach taken before the
-  purge, records that keep removed ids, or holding the id); the proposed
-  change to jinaga-spec#20 is drafted, not posted.
-  **Purge records dropped; T19b is guarded reads** (decided by the user
-  2026-12-15): no per-purged-fact ids, no per-reader replicator state,
+- **T19 lands as it stands; T19b is guarded reads and purge on save**
+  (decided by the user 2026-12-15, jinaga-spec#165). T19 gives no purge
+  guarantee in production: the replicator's policy carries no purge
+  conditions, and `feedsUnder_purge` holds under `withholdPChecks` and
+  `purgeSpares`. History: T19b first specified purge records (a per-root
+  record of the ids each purge spares, read by a replica holding the
+  root). It stopped on who may read a record: permitted by `/load`'s reach
+  the design does not converge (`reachSmallest`, three facts, `check-feeds
+  purge`), and every permission that converged needed per-reader state or
+  treated holding an id as permission. Purge records were dropped
+  2026-12-15 for scalability; see guarded reads, below, and
+  `docs/tiers.md`, T19b, "Purge records".
+  **Guarded reads** (decided by the user 2026-12-15): no per-purged-fact ids, no per-reader replicator state,
   holding a hash is never permission, and the replicator never uses fact
   types, roles or arity. Every replica purges each root on save
   (`savePurged`); reads are guarded (`Specification.isGuardedRead`: no
   given of a root type, each match of a root type in the read and its child
   specifications carries its purge conditions, no other condition reaches
-  a root type); purge conditions are of #20's shape (`isShaped`) and
-  topped (`isTopped`); the graph keeps `sparesTriggers`. The checks are
+  a root type, a conservative clause); purge conditions are of #20's shape
+  (`isShaped`, a hypothesis of the store and of convergence) and topped
+  (`isTopped`, whose need is open); the graph keeps `sparesTriggers`. The checks are
   proved to decide their hypotheses and ported; trigger delivery, the
   store, pair convergence (a guarded top-level read with a secondary read
   given each root it returns) and the bounded oracle are screened, not
